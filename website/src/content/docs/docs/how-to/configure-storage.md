@@ -163,9 +163,12 @@ async fn upload_file(
     while let Some(field) = multipart.next_field().await.map_err(|_| {
         Error::BadRequest("could not read multipart".into())
     })? {
+        // The client picks this name. Keep only its last part so it cannot
+        // point into another directory, or better, generate your own name.
         let file_name = field
             .file_name()
-            .map(str::to_string)
+            .and_then(|name| std::path::Path::new(name).file_name())
+            .map(|name| name.to_owned())
             .ok_or_else(|| Error::BadRequest("file name not found".into()))?;
 
         let content = field
@@ -183,6 +186,10 @@ async fn upload_file(
 ```
 
 (Requires the `multipart` feature on the `axum` crate.)
+
+The local driver refuses keys containing `..`, `.`, a drive prefix, a
+backslash or a NUL byte, so a key cannot leave the configured root. Symlinks
+inside the root are still followed, so don't put one there that points out.
 
 ## 6. Stream large files instead of buffering them
 
