@@ -160,6 +160,13 @@ impl StoreDriver for LocalStore {
         let (_, from) = self.file(from)?;
         let (_, to) = self.file(to)?;
         tokio::fs::metadata(&from).await?;
+        if from == to {
+            return Err(io::Error::new(
+                io::ErrorKind::InvalidInput,
+                "cannot copy a file onto itself",
+            )
+            .into());
+        }
         Self::create_parent(&to).await?;
         tokio::fs::copy(&from, &to).await?;
         Ok(())
@@ -252,6 +259,57 @@ mod tests {
     use bytes::Bytes;
 
     use super::new_with_prefix;
+
+    #[rstest::rstest]
+    #[case("note.txt", "note.txt")]
+    #[case("docs/note.txt", "/docs//note.txt")]
+    #[case("/docs//note.txt", "docs/note.txt")]
+    #[tokio::test]
+    async fn copying_to_the_same_key_preserves_the_file(#[case] from: &str, #[case] to: &str) {
+        let tree = tree_fs::TreeBuilder::default()
+            .drop(true)
+            .create()
+            .expect("temp dir");
+        let storage =
+            crate::storage::Storage::single(new_with_prefix(&tree.root).expect("local store"));
+        let content = Bytes::from_static(b"keep these contents");
+        storage.upload(Path::new(from), &content).await.unwrap();
+
+        let copied = storage.copy(Path::new(from), Path::new(to)).await;
+
+        let actual: String = storage.download(Path::new(from)).await.unwrap();
+        assert_eq!(
+            actual.as_bytes(),
+            content.as_ref(),
+            "copy result: {copied:?}"
+        );
+        assert!(matches!(
+            copied,
+            Err(crate::storage::StorageError::Io(err))
+                if err.kind() == std::io::ErrorKind::InvalidInput
+        ));
+    }
+
+    #[tokio::test]
+    async fn copying_to_another_key_preserves_the_contents() {
+        let tree = tree_fs::TreeBuilder::default()
+            .drop(true)
+            .create()
+            .expect("temp dir");
+        let storage =
+            crate::storage::Storage::single(new_with_prefix(&tree.root).expect("local store"));
+        let content = Bytes::from_static(b"keep these contents");
+        let from = Path::new("note.txt");
+        let to = Path::new("copies/note.txt");
+        storage.upload(from, &content).await.unwrap();
+
+        storage.copy(from, to).await.unwrap();
+
+        for path in [from, to] {
+            let actual: String = storage.download(path).await.unwrap();
+            assert_eq!(actual.as_bytes(), content.as_ref());
+        }
+    }
 
     /// A key may not reach outside the store's root through any method.
     #[tokio::test]

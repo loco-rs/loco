@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### Fixed
+
+- Local storage refuses copying a file onto the same normalized key instead of truncating its contents and reporting success.
+
 ## 1.4.0 - 2026-11-30
 
 ### Security
