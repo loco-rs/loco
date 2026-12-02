@@ -1,0 +1,831 @@
+{
+  "file": "test/cases/validations/numericality_validation_test.rb",
+  "ruby": "3.3.6",
+  "activerecord": "8.1.4.1",
+  "tests": [
+    {
+      "id": "test/cases/validations/numericality_validation_test.rb::NumericalityValidationTest#test_aliased_attribute",
+      "class": "NumericalityValidationTest",
+      "name": "test_aliased_attribute",
+      "line": 160,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 165,
+          "occurrence": 0,
+          "kind": "refute_predicate",
+          "expected": "valid?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "refute",
+              "value": false
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/validations/numericality_validation_test.rb::NumericalityValidationTest#test_allow_nil_works_for_casted_value",
+      "class": "NumericalityValidationTest",
+      "name": "test_allow_nil_works_for_casted_value",
+      "line": 168,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 173,
+          "occurrence": 0,
+          "kind": "assert_predicate",
+          "expected": "valid?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/validations/numericality_validation_test.rb::NumericalityValidationTest#test_column_with_precision",
+      "class": "NumericalityValidationTest",
+      "name": "test_column_with_precision",
+      "line": 13,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 20,
+          "occurrence": 0,
+          "kind": "assert_predicate",
+          "expected": "valid?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/validations/numericality_validation_test.rb::NumericalityValidationTest#test_column_with_precision_higher_than_double_fig",
+      "class": "NumericalityValidationTest",
+      "name": "test_column_with_precision_higher_than_double_fig",
+      "line": 23,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 30,
+          "occurrence": 0,
+          "kind": "assert_predicate",
+          "expected": "valid?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 3
+    },
+    {
+      "id": "test/cases/validations/numericality_validation_test.rb::NumericalityValidationTest#test_column_with_scale",
+      "class": "NumericalityValidationTest",
+      "name": "test_column_with_scale",
+      "line": 33,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 40,
+          "occurrence": 0,
+          "kind": "refute_predicate",
+          "expected": "valid?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "refute",
+              "value": false
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/validations/numericality_validation_test.rb::NumericalityValidationTest#test_no_column_precision",
+      "class": "NumericalityValidationTest",
+      "name": "test_no_column_precision",
+      "line": 43,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 50,
+          "occurrence": 0,
+          "kind": "assert_predicate",
+          "expected": "valid?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/validations/numericality_validation_test.rb::NumericalityValidationTest#test_on_abstract_class",
+      "class": "NumericalityValidationTest",
+      "name": "test_on_abstract_class",
+      "line": 64,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 81,
+          "occurrence": 0,
+          "kind": "assert_predicate",
+          "expected": "valid?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/validations/numericality_validation_test.rb::NumericalityValidationTest#test_virtual_attribute",
+      "class": "NumericalityValidationTest",
+      "name": "test_virtual_attribute",
+      "line": 53,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 61,
+          "occurrence": 0,
+          "kind": "assert_predicate",
+          "expected": "valid?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/validations/numericality_validation_test.rb::NumericalityValidationTest#test_virtual_attribute_with_precision_and_scale",
+      "class": "NumericalityValidationTest",
+      "name": "test_virtual_attribute_with_precision_and_scale",
+      "line": 141,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 149,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 147,
+          "expected": {
+            "__decimal": "99.99"
+          },
+          "value": {
+            "__decimal": "99.99"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            }
+          ]
+        },
+        {
+          "line": 150,
+          "occurrence": 0,
+          "kind": "assert_predicate",
+          "at": 147,
+          "expected": "valid?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 149,
+          "occurrence": 1,
+          "kind": "assert_equal",
+          "at": 147,
+          "expected": {
+            "__decimal": "99.99"
+          },
+          "value": {
+            "__decimal": "99.99"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 150,
+          "occurrence": 1,
+          "kind": "assert_predicate",
+          "at": 147,
+          "expected": "valid?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 149,
+          "occurrence": 2,
+          "kind": "assert_equal",
+          "at": 147,
+          "expected": {
+            "__decimal": "99.99"
+          },
+          "value": {
+            "__decimal": "99.99"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 150,
+          "occurrence": 2,
+          "kind": "assert_predicate",
+          "at": 147,
+          "expected": "valid?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 155,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 153,
+          "expected": {
+            "__decimal": "100.0"
+          },
+          "value": {
+            "__decimal": "100.0"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 156,
+          "occurrence": 0,
+          "kind": "refute_predicate",
+          "at": 153,
+          "expected": "valid?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "refute",
+              "value": false
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 155,
+          "occurrence": 1,
+          "kind": "assert_equal",
+          "at": 153,
+          "expected": {
+            "__decimal": "100.0"
+          },
+          "value": {
+            "__decimal": "100.0"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 156,
+          "occurrence": 1,
+          "kind": "refute_predicate",
+          "at": 153,
+          "expected": "valid?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "refute",
+              "value": false
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 155,
+          "occurrence": 2,
+          "kind": "assert_equal",
+          "at": 153,
+          "expected": {
+            "__decimal": "100.0"
+          },
+          "value": {
+            "__decimal": "100.0"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 156,
+          "occurrence": 2,
+          "kind": "refute_predicate",
+          "at": 153,
+          "expected": "valid?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "refute",
+              "value": false
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/validations/numericality_validation_test.rb::NumericalityValidationTest#test_virtual_attribute_with_precision_round_down",
+      "class": "NumericalityValidationTest",
+      "name": "test_virtual_attribute_with_precision_round_down",
+      "line": 95,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 103,
+          "occurrence": 0,
+          "kind": "assert_predicate",
+          "expected": "valid?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/validations/numericality_validation_test.rb::NumericalityValidationTest#test_virtual_attribute_with_precision_round_half_even",
+      "class": "NumericalityValidationTest",
+      "name": "test_virtual_attribute_with_precision_round_half_even",
+      "line": 106,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 116,
+          "occurrence": 0,
+          "kind": "refute_predicate",
+          "expected": "valid?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "refute",
+              "value": false
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/validations/numericality_validation_test.rb::NumericalityValidationTest#test_virtual_attribute_with_precision_round_up",
+      "class": "NumericalityValidationTest",
+      "name": "test_virtual_attribute_with_precision_round_up",
+      "line": 119,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 127,
+          "occurrence": 0,
+          "kind": "refute_predicate",
+          "expected": "valid?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "refute",
+              "value": false
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/validations/numericality_validation_test.rb::NumericalityValidationTest#test_virtual_attribute_with_scale",
+      "class": "NumericalityValidationTest",
+      "name": "test_virtual_attribute_with_scale",
+      "line": 130,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 138,
+          "occurrence": 0,
+          "kind": "refute_predicate",
+          "expected": "valid?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "refute",
+              "value": false
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/validations/numericality_validation_test.rb::NumericalityValidationTest#test_virtual_attribute_without_precision",
+      "class": "NumericalityValidationTest",
+      "name": "test_virtual_attribute_without_precision",
+      "line": 84,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 92,
+          "occurrence": 0,
+          "kind": "assert_predicate",
+          "expected": "valid?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    }
+  ],
+  "kind": "activerecord",
+  "adapter": "postgresql",
+  "runs": 2
+}

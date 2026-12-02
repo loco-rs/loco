@@ -17,7 +17,7 @@ A Twitter-style network running since 2018: users follow each other (private acc
 
 ## 2. Schema
 
-Twelve tables. Logical types per A.7.
+Eleven tables. Logical types per A.7.
 
 ### 2.1 `users`
 

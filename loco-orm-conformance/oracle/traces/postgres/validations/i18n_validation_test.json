@@ -1,0 +1,800 @@
+{
+  "file": "test/cases/validations/i18n_validation_test.rb",
+  "ruby": "3.3.6",
+  "activerecord": "8.1.4.1",
+  "tests": [
+    {
+      "id": "test/cases/validations/i18n_validation_test.rb::I18nValidationTest#test_validates_associated_finds_custom_model_key_translation",
+      "class": "I18nValidationTest",
+      "name": "test_validates_associated_finds_custom_model_key_translation",
+      "line": 71,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 77,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [
+            "custom message"
+          ],
+          "value": [
+            "custom message"
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"topics\" (\"title\", \"author_email_address\", \"written_on\", \"created_at\", \"updated_at\") VALUES ($1, $2, $3, $4, $5) RETURNING \"id\"",
+              "name": "Topic Create",
+              "binds": [
+                "topic",
+                "test@test.com",
+                "2026-12-02 17:12:10.895572",
+                "2026-12-02 17:12:10.895555",
+                "2026-12-02 17:12:10.895555"
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            }
+          ],
+          "statements_volatile": true
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/validations/i18n_validation_test.rb::I18nValidationTest#test_validates_associated_finds_global_default_translation",
+      "class": "I18nValidationTest",
+      "name": "test_validates_associated_finds_global_default_translation",
+      "line": 80,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 85,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [
+            "global message"
+          ],
+          "value": [
+            "global message"
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"topics\" (\"title\", \"author_email_address\", \"written_on\", \"created_at\", \"updated_at\") VALUES ($1, $2, $3, $4, $5) RETURNING \"id\"",
+              "name": "Topic Create",
+              "binds": [
+                "topic",
+                "test@test.com",
+                "2026-12-02 17:12:10.882365",
+                "2026-12-02 17:12:10.882351",
+                "2026-12-02 17:12:10.882351"
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            }
+          ],
+          "statements_volatile": true
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/validations/i18n_validation_test.rb::I18nValidationTest#test_validates_associated_on_generated_message_given_custom_message",
+      "class": "I18nValidationTest",
+      "name": "test_validates_associated_on_generated_message_given_custom_message",
+      "line": 62,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 64,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": true,
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"topics\" (\"title\", \"author_email_address\", \"written_on\", \"created_at\", \"updated_at\") VALUES ($1, $2, $3, $4, $5) RETURNING \"id\"",
+              "name": "Topic Create",
+              "binds": [
+                "topic",
+                "test@test.com",
+                "2026-12-02 17:12:10.866857",
+                "2026-12-02 17:12:10.866840",
+                "2026-12-02 17:12:10.866840"
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            }
+          ],
+          "statements_volatile": true
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/validations/i18n_validation_test.rb::I18nValidationTest#test_validates_associated_on_generated_message_given_if_condition",
+      "class": "I18nValidationTest",
+      "name": "test_validates_associated_on_generated_message_given_if_condition",
+      "line": 62,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 64,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": true,
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"topics\" (\"title\", \"author_email_address\", \"written_on\", \"created_at\", \"updated_at\") VALUES ($1, $2, $3, $4, $5) RETURNING \"id\"",
+              "name": "Topic Create",
+              "binds": [
+                "topic",
+                "test@test.com",
+                "2026-12-02 17:12:10.839819",
+                "2026-12-02 17:12:10.839671",
+                "2026-12-02 17:12:10.839671"
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            }
+          ],
+          "statements_volatile": true
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 3
+    },
+    {
+      "id": "test/cases/validations/i18n_validation_test.rb::I18nValidationTest#test_validates_associated_on_generated_message_given_no_options",
+      "class": "I18nValidationTest",
+      "name": "test_validates_associated_on_generated_message_given_no_options",
+      "line": 62,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 64,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": true,
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"topics\" (\"title\", \"author_email_address\", \"written_on\", \"created_at\", \"updated_at\") VALUES ($1, $2, $3, $4, $5) RETURNING \"id\"",
+              "name": "Topic Create",
+              "binds": [
+                "topic",
+                "test@test.com",
+                "2026-12-02 17:12:10.877582",
+                "2026-12-02 17:12:10.877564",
+                "2026-12-02 17:12:10.877564"
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            }
+          ],
+          "statements_volatile": true
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/validations/i18n_validation_test.rb::I18nValidationTest#test_validates_associated_on_generated_message_given_on_condition",
+      "class": "I18nValidationTest",
+      "name": "test_validates_associated_on_generated_message_given_on_condition",
+      "line": 62,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 64,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": true,
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"topics\" (\"title\", \"author_email_address\", \"written_on\", \"created_at\", \"updated_at\") VALUES ($1, $2, $3, $4, $5) RETURNING \"id\"",
+              "name": "Topic Create",
+              "binds": [
+                "topic",
+                "test@test.com",
+                "2026-12-02 17:12:10.925865",
+                "2026-12-02 17:12:10.925850",
+                "2026-12-02 17:12:10.925850"
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            }
+          ],
+          "statements_volatile": true
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/validations/i18n_validation_test.rb::I18nValidationTest#test_validates_associated_on_generated_message_given_option_that_is_not_reserved",
+      "class": "I18nValidationTest",
+      "name": "test_validates_associated_on_generated_message_given_option_that_is_not_reserved",
+      "line": 62,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 64,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": true,
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"topics\" (\"title\", \"author_email_address\", \"written_on\", \"created_at\", \"updated_at\") VALUES ($1, $2, $3, $4, $5) RETURNING \"id\"",
+              "name": "Topic Create",
+              "binds": [
+                "topic",
+                "test@test.com",
+                "2026-12-02 17:12:10.861691",
+                "2026-12-02 17:12:10.861673",
+                "2026-12-02 17:12:10.861673"
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            }
+          ],
+          "statements_volatile": true
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/validations/i18n_validation_test.rb::I18nValidationTest#test_validates_associated_on_generated_message_given_unless_condition",
+      "class": "I18nValidationTest",
+      "name": "test_validates_associated_on_generated_message_given_unless_condition",
+      "line": 62,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 64,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": true,
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"topics\" (\"title\", \"author_email_address\", \"written_on\", \"created_at\", \"updated_at\") VALUES ($1, $2, $3, $4, $5) RETURNING \"id\"",
+              "name": "Topic Create",
+              "binds": [
+                "topic",
+                "test@test.com",
+                "2026-12-02 17:12:10.856658",
+                "2026-12-02 17:12:10.856640",
+                "2026-12-02 17:12:10.856640"
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            }
+          ],
+          "statements_volatile": true
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/validations/i18n_validation_test.rb::I18nValidationTest#test_validates_uniqueness_of_on_generated_message_given_custom_message",
+      "class": "I18nValidationTest",
+      "name": "test_validates_uniqueness_of_on_generated_message_given_custom_message",
+      "line": 51,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 54,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": true,
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT 1 AS one FROM \"topics\" WHERE \"topics\".\"title\" = $1 LIMIT $2",
+              "name": "Topic Exists?",
+              "binds": [
+                "unique!",
+                1
+              ]
+            },
+            {
+              "sql": "INSERT INTO \"topics\" (\"title\", \"author_email_address\", \"written_on\", \"created_at\", \"updated_at\") VALUES ($1, $2, $3, $4, $5) RETURNING \"id\"",
+              "name": "Topic Create",
+              "binds": [
+                "unique!",
+                "test@test.com",
+                "2026-12-02 17:12:10.913643",
+                "2026-12-02 17:12:10.913618",
+                "2026-12-02 17:12:10.913618"
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT 1 AS one FROM \"topics\" WHERE \"topics\".\"title\" = $1 LIMIT $2",
+              "name": "Topic Exists?",
+              "binds": [
+                "unique!",
+                1
+              ]
+            }
+          ],
+          "statements_volatile": true
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/validations/i18n_validation_test.rb::I18nValidationTest#test_validates_uniqueness_of_on_generated_message_given_if_condition",
+      "class": "I18nValidationTest",
+      "name": "test_validates_uniqueness_of_on_generated_message_given_if_condition",
+      "line": 51,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 54,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": true,
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT 1 AS one FROM \"topics\" WHERE \"topics\".\"title\" = $1 LIMIT $2",
+              "name": "Topic Exists?",
+              "binds": [
+                "unique!",
+                1
+              ]
+            },
+            {
+              "sql": "INSERT INTO \"topics\" (\"title\", \"author_email_address\", \"written_on\", \"created_at\", \"updated_at\") VALUES ($1, $2, $3, $4, $5) RETURNING \"id\"",
+              "name": "Topic Create",
+              "binds": [
+                "unique!",
+                "test@test.com",
+                "2026-12-02 17:12:10.907126",
+                "2026-12-02 17:12:10.907107",
+                "2026-12-02 17:12:10.907107"
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT 1 AS one FROM \"topics\" WHERE \"topics\".\"title\" = $1 LIMIT $2",
+              "name": "Topic Exists?",
+              "binds": [
+                "unique!",
+                1
+              ]
+            }
+          ],
+          "statements_volatile": true
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/validations/i18n_validation_test.rb::I18nValidationTest#test_validates_uniqueness_of_on_generated_message_given_no_options",
+      "class": "I18nValidationTest",
+      "name": "test_validates_uniqueness_of_on_generated_message_given_no_options",
+      "line": 51,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 54,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": true,
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT 1 AS one FROM \"topics\" WHERE \"topics\".\"title\" = $1 LIMIT $2",
+              "name": "Topic Exists?",
+              "binds": [
+                "unique!",
+                1
+              ]
+            },
+            {
+              "sql": "INSERT INTO \"topics\" (\"title\", \"author_email_address\", \"written_on\", \"created_at\", \"updated_at\") VALUES ($1, $2, $3, $4, $5) RETURNING \"id\"",
+              "name": "Topic Create",
+              "binds": [
+                "unique!",
+                "test@test.com",
+                "2026-12-02 17:12:10.872479",
+                "2026-12-02 17:12:10.872454",
+                "2026-12-02 17:12:10.872454"
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT 1 AS one FROM \"topics\" WHERE \"topics\".\"title\" = $1 LIMIT $2",
+              "name": "Topic Exists?",
+              "binds": [
+                "unique!",
+                1
+              ]
+            }
+          ],
+          "statements_volatile": true
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/validations/i18n_validation_test.rb::I18nValidationTest#test_validates_uniqueness_of_on_generated_message_given_on_condition",
+      "class": "I18nValidationTest",
+      "name": "test_validates_uniqueness_of_on_generated_message_given_on_condition",
+      "line": 51,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 54,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": true,
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT 1 AS one FROM \"topics\" WHERE \"topics\".\"title\" = $1 LIMIT $2",
+              "name": "Topic Exists?",
+              "binds": [
+                "unique!",
+                1
+              ]
+            },
+            {
+              "sql": "INSERT INTO \"topics\" (\"title\", \"author_email_address\", \"written_on\", \"created_at\", \"updated_at\") VALUES ($1, $2, $3, $4, $5) RETURNING \"id\"",
+              "name": "Topic Create",
+              "binds": [
+                "unique!",
+                "test@test.com",
+                "2026-12-02 17:12:10.921254",
+                "2026-12-02 17:12:10.921234",
+                "2026-12-02 17:12:10.921234"
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT 1 AS one FROM \"topics\" WHERE \"topics\".\"title\" = $1 LIMIT $2",
+              "name": "Topic Exists?",
+              "binds": [
+                "unique!",
+                1
+              ]
+            }
+          ],
+          "statements_volatile": true
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/validations/i18n_validation_test.rb::I18nValidationTest#test_validates_uniqueness_of_on_generated_message_given_option_that_is_not_reserved",
+      "class": "I18nValidationTest",
+      "name": "test_validates_uniqueness_of_on_generated_message_given_option_that_is_not_reserved",
+      "line": 51,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 54,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": true,
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT 1 AS one FROM \"topics\" WHERE \"topics\".\"title\" = $1 LIMIT $2",
+              "name": "Topic Exists?",
+              "binds": [
+                "unique!",
+                1
+              ]
+            },
+            {
+              "sql": "INSERT INTO \"topics\" (\"title\", \"author_email_address\", \"written_on\", \"created_at\", \"updated_at\") VALUES ($1, $2, $3, $4, $5) RETURNING \"id\"",
+              "name": "Topic Create",
+              "binds": [
+                "unique!",
+                "test@test.com",
+                "2026-12-02 17:12:10.890291",
+                "2026-12-02 17:12:10.890266",
+                "2026-12-02 17:12:10.890266"
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT 1 AS one FROM \"topics\" WHERE \"topics\".\"title\" = $1 LIMIT $2",
+              "name": "Topic Exists?",
+              "binds": [
+                "unique!",
+                1
+              ]
+            }
+          ],
+          "statements_volatile": true
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/validations/i18n_validation_test.rb::I18nValidationTest#test_validates_uniqueness_of_on_generated_message_given_unless_condition",
+      "class": "I18nValidationTest",
+      "name": "test_validates_uniqueness_of_on_generated_message_given_unless_condition",
+      "line": 51,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 54,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": true,
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT 1 AS one FROM \"topics\" WHERE \"topics\".\"title\" = $1 LIMIT $2",
+              "name": "Topic Exists?",
+              "binds": [
+                "unique!",
+                1
+              ]
+            },
+            {
+              "sql": "INSERT INTO \"topics\" (\"title\", \"author_email_address\", \"written_on\", \"created_at\", \"updated_at\") VALUES ($1, $2, $3, $4, $5) RETURNING \"id\"",
+              "name": "Topic Create",
+              "binds": [
+                "unique!",
+                "test@test.com",
+                "2026-12-02 17:12:10.901627",
+                "2026-12-02 17:12:10.901484",
+                "2026-12-02 17:12:10.901484"
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT 1 AS one FROM \"topics\" WHERE \"topics\".\"title\" = $1 LIMIT $2",
+              "name": "Topic Exists?",
+              "binds": [
+                "unique!",
+                1
+              ]
+            }
+          ],
+          "statements_volatile": true
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    }
+  ],
+  "kind": "activerecord",
+  "adapter": "postgresql",
+  "runs": 2
+}

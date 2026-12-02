@@ -1,0 +1,42 @@
+{
+  "file": "test/cases/table_metadata_test.rb",
+  "ruby": "3.3.6",
+  "activerecord": "8.1.4.1",
+  "tests": [
+    {
+      "id": "test/cases/table_metadata_test.rb::ActiveRecord::TableMetadataTest#test_#associated_table_creates_the_right_type_caster_for_joined_table_with_different_association_name",
+      "class": "ActiveRecord::TableMetadataTest",
+      "name": "test_#associated_table_creates_the_right_type_caster_for_joined_table_with_different_association_name",
+      "line": 8,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 13,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": {
+            "__class": "ActiveModel::Type::String"
+          },
+          "value": {
+            "__class": "ActiveModel::Type::String"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        }
+      ],
+      "trailing_statements": 0,
+      "schema_queries": 2
+    }
+  ],
+  "kind": "activerecord",
+  "adapter": "postgresql",
+  "runs": 2
+}
