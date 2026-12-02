@@ -800,3 +800,14 @@ Where one of these decides a test, triage it as **PART** and add tag `spec-ambig
 | running a filtered subset of migrations | NOT | deferred(migration-filter) |
 
 Reconcile note: a collection write (`<<`, `push`, `ids =`) used only as test setup does not make a row deferred; it can be rewritten as plain inserts. Only rows that assert the write's behaviour are deferred(association-collection-writes).
+
+## D66 corrections (SPEC wins; see DECISIONS D66)
+
+- `average` of a decimal: IN (§3.1 returns `Decimal`); slug average-decimal withdrawn.
+- uniqueness query count with an index / unchanged column: IN (§6.8 validates changed columns only); unique-validation-index applies only to rows asserting an index-backed skip.
+- RIGHT join: IN as LEFT with sides swapped (§4.4). FULL join stays deferred(full-join).
+- `find_by!`: IN as `find_by_or_not_found` / `.required()` (§11.1).
+- `change_table` block: IN as its individual ops; change-table only for `bulk: true` semantics.
+- association scopes / extensions: IN as call-site refinements (§11.3) when asserted rows are expressible.
+- `dependent: :destroy` asserting child hooks: deferred(dependent-child-hooks); asserting rows gone: IN.
+- schema-reflection, instrumentation, sti: deferred only when the introspection API, notification API or STI behaviour is the subject (D66.1).

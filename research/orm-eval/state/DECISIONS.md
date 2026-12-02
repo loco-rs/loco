@@ -130,3 +130,33 @@ F2c fixed the 15 G1 must-fix items; verify 4 is green V0–V4. These SPEC change
 6. `#[model]` generates a nameable `PostChanges<T>` struct with inherent setters, and `Model::Changes<T>` names it.
 7. A loaded row can be named as `post::With<(..)>` or `loco_orm::With<M, R>`, as well as with `loaded!`.
 8. `find_by_or_not_found` and `.required()` turn `Option` into `Error::NotFound` naming the model.
+
+## D66 — triage judges the asserted behaviour, not the Ruby spelling (after T2b, 23.2%)
+
+T2b found the T1e re-sort over-corrected: 62 of 92 sampled port→deferred moves disagree with a blind reading. Rules, binding on every triage pass:
+
+1. **Status follows what the test asserts.** Fixtures, setup and the instrument used to observe the result do not set the status.
+   - A catalog read used to observe a DDL effect or a default read back is harness work (`raw::query`, `check_schema`). The row is port when the DDL or insert is in the SPEC.
+   - `assert_queries_count`, `assert_no_queries` and `capture_sql` used to observe statement count or SQL shape are harness work: the conformance harness counts statements at the driver. The row is port. It is deferred(instrumentation) only when the subject is the notification API itself.
+   - An STI subclass, a HABTM fixture or a collection write used only to set up data is rewritten as plain models and inserts. Only the asserted behaviour counts.
+2. **Ruby syntax for a SPEC feature is port.**
+   - `change_table` is a block of individual ops: port.
+   - Association scopes and extensions are call-site refinements (`related(r).filter(..)`, §11.3): port when the asserted rows are expressible.
+   - `counter_cache`, `touch`, `after_write` rollback, `after_commit`, nested `with()` through `has_one`, `morph_to` with a custom name, `batches` with a key filter or limit, `rel.any(cond)`, `in_order_of` and typed projections are IN.
+   - RIGHT join is LEFT with the sides swapped. FULL join is NOT.
+   - `find_by!` is `find_by_or_not_found` / `.required()`.
+   - `avg` of a decimal returns `Decimal` (§3.1).
+   - Uniqueness validates changed columns only (§6.8).
+3. **na only when the subject has no Rust counterpart.**
+   - Arel node identity, equality, clone and visitor internals are R12; R09 is not used for them.
+   - `respond_to?` and method-missing are R09.
+   - A string SQL fragment that is the subject is R03. Where the string is incidental and a typed spelling exists, the row is port.
+   - Configuration knobs (query cache, isolation defaults, pool isolation), `annotate`, dirty tracking, acceptance and nested attributes are real features: deferred, never na.
+4. **compile-fail when the type system rejects the misuse.** Examples:
+   - insert into a `#[model(view)]`;
+   - `ReadUncommitted` where not offered;
+   - a lock on a `Replica`;
+   - `last` on a keyless model;
+   - a key changed in a changeset;
+   - an out-of-range literal.
+5. **SPEC.md wins over SPEC-CAPS.** SPEC-CAPS is fixed to match these rules.
