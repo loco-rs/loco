@@ -662,6 +662,68 @@ mod tests {
                 "render/mod.rs names `{forbidden}`"
             );
         }
+
+        // render/ddl.rs drives sea-query's schema builders (PANIC_AUDIT.md, U4).
+        let source = include_str!("ddl.rs");
+        let ddl = source.split("#[cfg(test)]").next().unwrap_or(source);
+        for forbidden in [
+            "cond_where",
+            "or_where",
+            "SubQueryOper",
+            "PgFunction",
+            "JoinOn",
+            "from_values",
+            "Value::Array",
+            "TableRef",
+            "search(",
+            "cycle(",
+            // alter options SQLite panics on; ddl.rs writes these as text
+            "modify_column",
+            ".add_foreign_key(",
+            "drop_foreign_key",
+            ".drop_constraint(",
+            // standalone index / FK statements and their table-ref panics
+            "Index::drop",
+            "ForeignKey::drop",
+            "IndexColumn",
+            ".index(",
+            "truncate",
+            "partition",
+            "auto_increment",
+            ".as_(",
+        ] {
+            assert!(
+                !ddl.contains(forbidden),
+                "render/ddl.rs names `{forbidden}`"
+            );
+        }
+        // Only `ColumnType::Custom` (no dialect-specific type panics) ...
+        assert_eq!(
+            ddl.matches("ColumnType::").count(),
+            ddl.matches("ColumnType::custom(").count(),
+            "render/ddl.rs builds a non-custom sea-query ColumnType"
+        );
+        // ... and every `ALTER TABLE` carries exactly one option (SQLite panics on 0 or >1).
+        for (at, _) in ddl.match_indices("alter(table)") {
+            let rest = &ddl[at + "alter(table)".len()..];
+            let option = [".add_column(", ".drop_column(", ".rename_column("]
+                .iter()
+                .filter(|o| rest.starts_with(**o))
+                .count();
+            assert_eq!(
+                option, 1,
+                "render/ddl.rs: `alter(table)` without one option"
+            );
+            let line = rest.split('\n').next().unwrap_or(rest);
+            let chained = [".add_column(", ".drop_column(", ".rename_column("]
+                .iter()
+                .map(|o| line.matches(o).count())
+                .sum::<usize>();
+            assert_eq!(
+                chained, 1,
+                "render/ddl.rs: `alter(table)` with several options"
+            );
+        }
     }
 
     #[test]

@@ -772,7 +772,7 @@ impl<'a> Migrator<'a> {
         match direction {
             Direction::Up => {
                 s.set_progress(entry.version, count(planned.len()), false)
-                    .await?
+                    .await?;
             }
             Direction::Down => s.delete_row(entry.version).await?,
         }
