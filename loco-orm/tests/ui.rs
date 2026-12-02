@@ -1,6 +1,6 @@
 //! Compile-time probes p1–p7 (SPEC §15) and the D54 Replica case. Every `p*` and
 //! `replica_*` file must fail to compile, and so must the `g1_*` files (the G1 review
-//! findings); `ok_*` files must compile.
+//! findings) and the `w1_*` files (D71); `ok_*` files must compile.
 //!
 //! The expected diagnostics (`.stderr`) are recorded by the verify pass, never by hand.
 
@@ -16,7 +16,9 @@
 #[test]
 fn ui() {
     let cases = trybuild::TestCases::new();
-    for probe in ["p1", "p2", "p3", "p4", "p5", "p6", "p7", "replica", "g1"] {
+    for probe in [
+        "p1", "p2", "p3", "p4", "p5", "p6", "p7", "replica", "g1", "w1",
+    ] {
         cases.compile_fail(format!("tests/ui/{probe}_*.rs"));
     }
     cases.pass("tests/ui/ok_*.rs");

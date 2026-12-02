@@ -5,7 +5,7 @@ use std::ops::{BitAnd, BitOr, Not};
 
 use crate::ast::{BinOp, Func, Node, Nulls, OrderAst};
 use crate::model::{Column, Model, Morph};
-use crate::scope::{Agg, Within};
+use crate::scope::{Agg, SameKey, ScopeKey, Union, Within};
 use crate::types::{
     Bind, Date, Decimal, Id, Json, LogicalType, NaiveDateTime, NotNull, Nullability, Nullable,
     SqlType, Time, Timestamp, Uuid,
@@ -100,6 +100,26 @@ impl<S> Cond<S> {
     pub fn never() -> Self {
         Self::from_node(Node::Const(false))
     }
+
+    /// Every condition of the list (`AND`); an empty list is `always()`.
+    #[must_use]
+    pub fn all_of<L: IntoIterator<Item = Self>>(conditions: L) -> Self {
+        Self::from_node(
+            conditions
+                .into_iter()
+                .fold(Node::Const(true), |acc, c| acc.and(c.node)),
+        )
+    }
+
+    /// Any condition of the list (`OR`); an empty list is `never()`.
+    #[must_use]
+    pub fn any_of<L: IntoIterator<Item = Self>>(conditions: L) -> Self {
+        Self::from_node(
+            conditions
+                .into_iter()
+                .fold(Node::Const(false), |acc, c| acc.or(c.node)),
+        )
+    }
 }
 
 impl<S> Clone for Cond<S> {
@@ -118,17 +138,28 @@ impl<S> IntoExpr for Cond<S> {
 }
 
 /// `a & b`: the two sides may read different tables; the result reads both.
-impl<A, B> BitAnd<Cond<B>> for Cond<A> {
-    type Output = Cond<(A, B)>;
-    fn bitand(self, rhs: Cond<B>) -> Cond<(A, B)> {
+impl<A, B> BitAnd<Cond<B>> for Cond<A>
+where
+    A: ScopeKey,
+    B: ScopeKey,
+    A::Key: SameKey<B::Key>,
+{
+    type Output = Cond<Union<A, B>>;
+    fn bitand(self, rhs: Cond<B>) -> Self::Output {
         Cond::from_node(self.node.and(rhs.node))
     }
 }
 
-/// `a | b`: the two sides may read different tables; the result reads both.
-impl<A, B> BitOr<Cond<B>> for Cond<A> {
-    type Output = Cond<(A, B)>;
-    fn bitor(self, rhs: Cond<B>) -> Cond<(A, B)> {
+/// `a | b`: the two sides may read different tables; the result reads both. Two
+/// conditions over the same table stay a condition over that table (D71.1).
+impl<A, B> BitOr<Cond<B>> for Cond<A>
+where
+    A: ScopeKey,
+    B: ScopeKey,
+    A::Key: SameKey<B::Key>,
+{
+    type Output = Cond<Union<A, B>>;
+    fn bitor(self, rhs: Cond<B>) -> Self::Output {
         Cond::from_node(self.node.or(rhs.node))
     }
 }

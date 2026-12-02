@@ -89,6 +89,14 @@ pub enum Node {
     },
     /// `CAST(expr AS type)`; only the types `render` knows are cast.
     Cast(Box<Self>, LogicalType),
+    /// `*`: every column of a derived table.
+    Star,
+    /// `expr [NOT] IN (SELECT …)` (D71.3).
+    InQuery {
+        expr: Box<Self>,
+        query: Box<SelectAst>,
+        negated: bool,
+    },
 }
 
 impl Node {
@@ -159,6 +167,48 @@ pub struct JoinAst {
     pub on: Node,
 }
 
+/// The strength of a row lock (D71.5).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum LockStrength {
+    Update,
+    NoKeyUpdate,
+    Share,
+    KeyShare,
+}
+
+/// What a row lock does when a row is already locked.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum LockWait {
+    Wait,
+    Nowait,
+    SkipLocked,
+}
+
+/// `FOR UPDATE` and its relatives.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct LockAst {
+    pub strength: LockStrength,
+    pub wait: LockWait,
+}
+
+/// A set operator between two selects (D71.6).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum SetOp {
+    Union,
+    UnionAll,
+    Intersect,
+    Except,
+}
+
+/// A common table expression: `name (columns) AS (query)` (D71.7).
+#[derive(Clone, Debug, PartialEq)]
+pub struct CteAst {
+    pub name: &'static str,
+    pub columns: Vec<&'static str>,
+    pub query: SelectAst,
+    pub recursive: bool,
+}
+
 /// A `SELECT`.
 #[derive(Clone, Debug, PartialEq)]
 pub struct SelectAst {
@@ -176,6 +226,15 @@ pub struct SelectAst {
     pub distinct: bool,
     /// `delete_all`/`update_all` may run without a filter.
     pub all_rows: bool,
+    /// `FOR UPDATE`, `FOR SHARE`, …
+    pub lock: Option<LockAst>,
+    /// Further selects combined with this one; their order and limit are their own.
+    pub set_ops: Vec<(SetOp, Self)>,
+    /// `WITH` clauses.
+    pub ctes: Vec<CteAst>,
+    /// A construct the builder accepted but cannot express; rendering reports it as
+    /// `Error::Unsupported` (e.g. `reverse_order` with no order and no key).
+    pub pending: Option<&'static str>,
 }
 
 impl SelectAst {
@@ -194,6 +253,10 @@ impl SelectAst {
             offset: None,
             distinct: false,
             all_rows: false,
+            lock: None,
+            set_ops: Vec::new(),
+            ctes: Vec::new(),
+            pending: None,
         }
     }
 
@@ -216,7 +279,8 @@ impl SelectAst {
     /// True when the filter is the constant false: the statement can return nothing,
     /// so it is not sent.
     pub fn is_empty_set(&self) -> bool {
-        matches!(self.filter, Some(Node::Const(false))) || self.limit == Some(0)
+        self.limit == Some(0)
+            || (self.set_ops.is_empty() && matches!(self.filter, Some(Node::Const(false))))
     }
 
     /// Keep at most `n` rows without widening a limit the caller already set.

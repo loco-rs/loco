@@ -488,9 +488,9 @@ impl<S> Cond<S> {
     pub fn any_of<I: IntoIterator<Item = Cond<S>>>(conds: I) -> Self;   // OR; empty ⇒ never (D69.4)
     pub fn raw<B: raw::Binds>(sql: &str, binds: B) -> Self;          // §4.12 (D68.1)
 }
-impl<S> BitAnd for Cond<S> { type Output = Cond<S>; }   // a & b
-impl<S> BitOr  for Cond<S> { type Output = Cond<S>; }   // a | b
-impl<S> Not    for Cond<S> { type Output = Cond<S>; }   // !a
+impl<A, B> BitAnd<Cond<B>> for Cond<A> { type Output = Cond<Union<A, B>>; }   // a & b (D71.1)
+impl<A, B> BitOr<Cond<B>>  for Cond<A> { type Output = Cond<Union<A, B>>; }   // a | b (D71.1)
+impl<S> Not for Cond<S> { type Output = Cond<S>; }                            // !a
 ```
 
 The operators are the one binary spelling: `&` and `|` also join conditions of
@@ -500,8 +500,16 @@ different scopes (the result reads both, D62.8). There are no `both`, `either`, 
 `S` is the scope the condition reads: `Cond<Post>` for conditions on `posts`,
 `Cond<(Post, User)>` when it reads two tables (a column-to-column comparison across
 models produces this directly; `Scope + V::Scope` in §3.2 denotes that: the same
-scope when both sides agree, the pair otherwise). `&`, `|`, `!` keep the scope and
-require both sides to have the same one; `both`/`either` join different scopes.
+scope when both sides agree, the pair otherwise). `Union<A, B>` is the same rule for
+`&` and `|`: two conditions on the same model stay `Cond<Post>`, so
+`fn recent() -> Cond<Post> { a & b }` type-checks; different scopes give the pair
+`Cond<(A, B)>`. `!` keeps the scope. Sameness is decided on a type-level key
+`#[model]` derives from the table name (`ScopeKey`, hidden), so no specialisation is
+needed; a tuple, `Opt<_>` or `Agg<_>` scope never merges and gives the pair (D71.1).
+`all_of`/`any_of` fold an iterator of same-scope conditions; `all_of([])` is
+`always()`, `any_of([])` is `never()`, and a constant side is simplified before
+rendering, so `any_of([])` makes the query an empty set that sends no statement
+(D71.2).
 `Option<Cond<S>>` is accepted wherever a condition is (`None` adds nothing), which is
 how optional filters compose without a mutable builder. Because a `None` leaves the
 query unfiltered, `delete_all` and `update_all` on a query with no filter return
@@ -544,7 +552,7 @@ impl<M: Model, S, L> Query<M, S, L> {
     pub fn filter<C, I>(self, cond: C) -> Self where C: IntoCond<S, I>;
     pub fn order_by<O, I>(self, order: O) -> Self where O: IntoOrder<S, I>;   // appends
     pub fn reorder<O, I>(self, order: O) -> Self where O: IntoOrder<S, I>;    // replaces
-    pub fn reverse_order(self) -> Self;      // flips each term and swaps nulls_first/last; unordered ⇒ key DESC; unordered and keyless ⇒ Err(Unsupported) at the terminal (D68.8)
+    pub fn reverse_order(self) -> Self;      // flips each term and swaps nulls_first/last; unordered ⇒ key DESC; unordered and keyless ⇒ Err(Unsupported) at the terminal (D68.8, D71.8); also on Select<S, T>
     pub fn limit(self, n: u64) -> Self;
     pub fn offset(self, n: u64) -> Self;
     pub fn distinct(self) -> Self;
@@ -553,18 +561,18 @@ impl<M: Model, S, L> Query<M, S, L> {
     // -- soft delete (only when M has #[soft_delete])
     pub fn with_deleted(self) -> Self where M: SoftDelete;
     pub fn only_deleted(self) -> Self where M: SoftDelete;
-    // -- locking (§4.8)
-    pub fn for_update(self) -> Self;
-    pub fn for_share(self) -> Self;
-    pub fn skip_locked(self) -> Self;
-    pub fn nowait(self) -> Self;
+    // -- locking (§4.8, D71.5): a Locked query runs only on a Lockable executor
+    pub fn for_update(self) -> Locked<M, S, L>;
+    pub fn for_no_key_update(self) -> Locked<M, S, L>;
+    pub fn for_share(self) -> Locked<M, S, L>;
+    pub fn for_key_share(self) -> Locked<M, S, L>;
     // -- joins (§4.4)
     pub fn join<R>(self, relation: R) -> Query<M, S::Plus<R::Target>, L> where R: Relation, R::Source: Within<S, _>;
     pub fn left_join<R>(self, relation: R) -> Query<M, S::Plus<Opt<R::Target>>, L> where R: Relation, R::Source: Within<S, _>;
     pub fn join_on<N: Model, C>(self, on: C) -> Query<M, S::Plus<N>, L> where C: IntoCond<S::Plus<N>, _>;
     pub fn left_join_on<N: Model, C>(self, on: C) -> Query<M, S::Plus<Opt<N>>, L> where C: IntoCond<S::Plus<N>, _>;
     pub fn join_as<A: Alias, R>(self, relation: R) -> Query<M, S::Plus<A>, L> where R: Relation<Target = A::Model>;
-    pub fn correlated<O: Model>(self) -> Query<M, S::Plus<Outer<O>>, L>;      // §4.9
+    pub fn correlate<O: Model>(self) -> Correlated<O, S::Plus<O>>;           // §4.9 (D71.4)
     // -- loading (§5.3); not available after select()
     pub fn with<P: Preload<M>>(self, relation: P) -> Query<M, S, L::Plus<P::Loaded>>;
     pub fn with_count<R: Relation<Source = M>>(self, relation: R) -> Query<M, S, L::Plus<Counted<R>>>;
@@ -572,9 +580,15 @@ impl<M: Model, S, L> Query<M, S, L> {
     pub fn select<P, I>(self, projection: P) -> Select<S, P::Output> where P: Projection<S, I>;
     pub fn select_as<T: ProjectionOf<M>>(self) -> Select<S, T>;
     pub fn group_by<G, I>(self, exprs: G) -> Grouped<M, S, G> where G: ExprList<S, I>;
-    // -- set operations (same M, no loads)
-    pub fn union(self, other: Query<M, S, ()>) -> Self;
-    pub fn union_all(self, other: Query<M, S, ()>) -> Self;
+    // -- set operations (same M; each arm keeps its own joins and filters, D71.6)
+    pub fn union<S2, L2>(self, other: Query<M, S2, L2>) -> Query<M, M, L>;
+    pub fn union_all<S2, L2>(self, other: Query<M, S2, L2>) -> Query<M, M, L>;
+    pub fn intersect<S2, L2>(self, other: Query<M, S2, L2>) -> Query<M, M, L>;
+    pub fn except<S2, L2>(self, other: Query<M, S2, L2>) -> Query<M, M, L>;
+    // -- CTEs (§4.11, D71.7)
+    pub fn with_cte<N, S2, L2>(self, cte: &Query<N, S2, L2>) -> Self;
+    // -- inspection (D71.8)
+    pub fn to_sql(&self, dialect: Dialect) -> Result<String>;
 }
 ```
 
@@ -606,7 +620,7 @@ All take `&E where E: Executor` last and return `impl Future<Output = Result<..>
 | `force_delete_all(db)` | `u64` | `M: SoftDelete` |
 | `scalar()` | scalar subquery expression | on `Select<S, T>` with a single column, §4.9 |
 | `explain(db)` | `String` | the dialect's `EXPLAIN` text |
-| `to_sql(dialect)` | `(String, usize)` | SQL text and bind count; for logs and tests, never for execution |
+| `to_sql(dialect)` | `Result<String>` | SQL text with placeholders, not a future and no executor; `Err(Unsupported)` exactly when the terminal would fail to render. For logs and tests, never for execution (D71.8; was `(String, usize)`) |
 
 ### 4.3 Ordering
 
@@ -740,29 +754,68 @@ cursor from one ordering cannot be passed to another.
 
 ### 4.8 Locking
 
-`for_update()` / `for_share()` with optional `skip_locked()` or `nowait()`.
-PostgreSQL renders them (`sea-query` `LockBehavior`,
-`backend/query_builder.rs:582-583`). SQLite has no row locks: the four methods are
-`Error::Unsupported` there (D20); the SQLite form of "lock, then decide" is a
-transaction begun with `TxOptions::immediate()` (§7.3). `nowait` contention is
-`Error::LockTimeout`.
+```rust
+pub struct Locked<M, S = M, L = ()> { /* private */ }
+impl<M: Model, S, L> Locked<M, S, L> {
+    pub fn skip_locked(self) -> Self;
+    pub fn nowait(self) -> Self;
+    pub fn to_sql(&self, dialect: Dialect) -> Result<String>;
+    pub fn all<E: Lockable>(self, db: &E) -> impl Future<Output = Result<Vec<..>>> + Send;
+    pub fn first<E: Lockable>(self, db: &E) -> ..;   // Option<..>
+    pub fn one<E: Lockable>(self, db: &E) -> ..;
+}
+impl<M: Keyed, S, L> Locked<M, S, L> {
+    pub fn find<E: Lockable>(self, key: M::Key, db: &E) -> ..;
+}
+```
+
+`for_update()`, `for_no_key_update()`, `for_share()`, `for_key_share()` refine a
+query into a `Locked`, which has only the row-returning terminals: `count`, `exists`
+and the writes are not available on it (a compile error). The terminals require
+`E: Lockable` — `Db`, `Connection`, `Transaction`, `Savepoint` — so a lock on a
+`Replica` is a compile error whose first line is
+`` `Replica` cannot take row locks; … `` (D71.5). PostgreSQL renders the clause;
+with joins it is `FOR UPDATE OF <table>` so only the queried table's rows are
+locked (the nullable side of an outer join cannot be). A lock on a
+`distinct`/grouped/derived select or on a set operation is `Error::Unsupported`.
+SQLite has no row locks: every lock is `Error::Unsupported` there (D20; sea-query's
+SQLite builder would drop the clause silently, `render/PANIC_AUDIT.md`); the SQLite
+form of "lock, then decide" is a transaction begun with `TxOptions::immediate()`
+(§7.3). `nowait` contention is `Error::LockTimeout`.
 
 ### 4.9 Subqueries
 
-A `Select<S, T>` with one column is a `Subquery<T>` for `in_query`, and `.scalar()`
-makes it an expression. `exists(query)`/`not_exists(query)` take any query. A
+```rust
+pub trait InQuery: Compare {             // blanket for every comparable expression; in the prelude
+    fn in_query<Q, I>(self, query: Q) -> Cond<Self::Scope> where Q: ValuesOf<Self::Type, I>;
+    fn not_in_query<Q, I>(self, query: Q) -> Cond<Self::Scope> where Q: ValuesOf<Self::Type, I>;
+}
+pub fn exists<Q: Subquery>(query: Q) -> Cond<Q::Out>;
+pub fn not_exists<Q: Subquery>(query: Q) -> Cond<Q::Out>;
+pub struct Correlated<O, S> { /* private */ }
+impl<O, S> Correlated<O, S> { pub fn filter<C, I>(self, cond: C) -> Self where C: IntoCond<S, I>; }
+```
+
+`in_query` takes a one-column `Select<S, T>` (or `Select<S, Option<T>>`) whose type
+is the left side's; any other select is a compile error,
+`` `…` is not a one-column select of `T` `` (D71.3). `.scalar()` stays planned
+(deferred: scalar-subquery). `exists(query)`/`not_exists(query)` take a `Query`,
+a `Select` or a `Correlated`; an uncorrelated subquery gives `Cond<()>`, which joins
+any scope. Both fold an empty-set subquery (`none()`, a constant-false filter,
+`limit(0)`) to a constant, and drop an order that has no limit or offset (D71.2). A
 subquery that refers to the enclosing query's table must say so:
 
 ```rust
 let captured = Payment::query()
-    .correlated::<Order>()                                   // Order's columns are in scope, not joined
+    .correlate::<Order>()                                    // Order's columns are in scope, not joined
     .filter(Payment::order_id.eq(Order::id) & Payment::kind.eq(PaymentKind::Capture));
 let pending = Order::filter(Order::status.eq(OrderStatus::Pending) & not_exists(captured));
 ```
 
-`Outer<O>` in a scope means "supplied by the enclosing statement"; a correlated
-query has no terminals (it cannot run alone) and its conditions type-check against
-both tables. Relation shorthands cover the common case (§5.4).
+`correlate::<O>()` returns a `Correlated<O, S + O>`: it has no terminals (it cannot
+run alone), its `filter` type-checks against both tables, and `exists` on it is a
+`Cond<O>`, so using it in a query over another model is the p3 scope error (D71.4).
+Relation shorthands cover the common case (§5.4).
 
 ### 4.10 Batches and streams
 
@@ -787,6 +840,16 @@ Rails `find_each` and `in_batches` are both `batches`; iterate the `Vec` for the
 former.
 
 ### 4.11 CTEs and derived tables
+
+Implemented (D71.7): a `#[model]` whose table does not exist is a CTE shape.
+`Query::<M>::cte(select)` takes a `Select<S, M::Row>` (the model's field types in
+order; `Option<T>` for a nullable field, the bare type for a one-field model) and
+returns an ordinary `Query<M>` rendered as `WITH "m" ("cols") AS (…) SELECT … FROM "m"`;
+`recursive_cte(base, |this| step)` is `WITH RECURSIVE … base UNION ALL step`, where
+`this` is the CTE itself, to be joined in the step. `q.with_cte(&cte)` attaches another
+query's CTEs so `q` can `join_on` the CTE model. A select of the wrong shape is a
+compile error (mismatched types). The `#[cte]` attribute and `#[derive(Row)]` below
+stay planned (deferred: raw-typed).
 
 A CTE is a model-shaped type backed by a query instead of a table:
 
@@ -2134,7 +2197,10 @@ Eloquent (and the Rust framework modelled on it, `research/orm-eval/laravel/REPO
 
 | Feature | PostgreSQL | SQLite | On the dialect without it |
 |---|---|---|---|
-| `for_update`, `for_share`, `skip_locked`, `nowait` | yes | no | `Unsupported`; use `TxOptions::immediate()` |
+| `for_update`, `for_no_key_update`, `for_share`, `for_key_share`, `skip_locked`, `nowait` (D71.5) | yes | no | `Unsupported` (sea-query would drop it silently); use `TxOptions::immediate()` |
+| `union`, `union_all`, `intersect`, `except` (D71.6) | yes; a right arm in parentheses | yes; an ordered or limited arm becomes `SELECT * FROM (…)` | — |
+| `INTERSECT` after `UNION`/`EXCEPT` (D71.6) | binds tighter | left to right | the left part is wrapped in `SELECT * FROM (…)`, so both read left to right |
+| `in_query`, `exists`, correlated subqueries, CTEs (D71.3, D71.4, D71.7) | yes | yes | — |
 | `distinct_on` | yes | no | `Unsupported` |
 | array columns, `contains`, `overlaps` | yes | no | `Unsupported` |
 | `ilike` | `ILIKE` | `lower(x) LIKE lower(p)` (ASCII folding only) | emulated; difference documented |
@@ -2158,6 +2224,8 @@ placeholders. Both are rendered by `render` as custom expressions
 
 A feature a dialect lacks is never silently approximated except where this table
 says "emulated"; `Unsupported` is returned by `render` before any statement is sent.
+Every sea-query `panic!`/`unimplemented!` site is listed in `src/render/PANIC_AUDIT.md`
+as unreachable or guarded by one of these checks, with a test (G2 exit, D71.9).
 Adding a dialect adds a column here and nothing to the API (§1.3 rule 8).
 
 ---

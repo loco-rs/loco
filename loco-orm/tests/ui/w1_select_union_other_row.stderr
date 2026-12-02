@@ -1,0 +1,15 @@
+error[E0308]: mismatched types
+ --> tests/ui/w1_select_union_other_row.rs:8:26
+  |
+8 |     let _ = titles.union(ids);
+  |                    ----- ^^^ expected `Select<_, String>`, found `Select<Post, Id<Post>>`
+  |                    |
+  |                    arguments to this method are incorrect
+  |
+  = note: expected struct `loco_orm::Select<_, String>`
+             found struct `loco_orm::Select<Post, loco_orm::Id<Post>>`
+note: method defined here
+ --> src/query/compose.rs
+  |
+  |     pub fn union<S2>(self, other: Select<S2, T>) -> Self {
+  |            ^^^^^

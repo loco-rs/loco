@@ -1,6 +1,12 @@
 //! Queries (SPEC §4): `Query<M, S, L>` returns `M` rows, may mention the tables in
 //! scope `S`, and loads the relations `L`.
 
+mod compose;
+
+pub use compose::{exists, not_exists, Correlated, InQuery, Locked};
+#[doc(hidden)]
+pub use compose::{Exact, Lockable, Optional, Shaped, Subquery, ValuesOf};
+
 use std::marker::PhantomData;
 
 use crate::ast::{BinOp, JoinAst, Node, OrderAst, SelectAst};
@@ -53,14 +59,13 @@ pub(crate) async fn fetch_models<M: Model, E: Executor>(ast: SelectAst, db: &E) 
 /// The number of rows the query returns: `SELECT COUNT(*)`, over a derived table when
 /// the query is distinct, grouped, limited or offset.
 pub(crate) async fn count_rows<E: Executor>(mut ast: SelectAst, db: &E) -> Result<i64> {
-    if matches!(ast.filter, Some(Node::Const(false))) {
-        return Ok(0);
-    }
-    if ast.limit == Some(0) {
+    if ast.is_empty_set() {
         return Ok(0);
     }
     let windowed = ast.limit.is_some() || ast.offset.is_some();
-    if windowed || ast.distinct || !ast.group_by.is_empty() || ast.having.is_some() {
+    if !ast.set_ops.is_empty() {
+        ast = ast.wrapped("__counted", vec![Node::CountStar]);
+    } else if windowed || ast.distinct || !ast.group_by.is_empty() || ast.having.is_some() {
         // The rows to count are the rows the query returns: count them as a derived
         // table. The order only matters when a limit or offset picks rows by it.
         if !windowed {

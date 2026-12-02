@@ -141,3 +141,140 @@ scope_plus!([A, B]);
 scope_plus!([A, B, C]);
 scope_plus!([A, B, C, D]);
 scope_plus!([A, B, C, D, E]);
+
+// -- Scope keys (D71.1) ------------------------------------------------------
+//
+// `Cond<A> & Cond<A>` stays `Cond<A>`. Stable Rust cannot ask whether two generic
+// types are equal, so every model carries a type-level key (`#[model]` writes a
+// 64-bit hash of its table name as 32 base-4 digit types) and `SameKey` compares
+// two keys digit by digit. Scopes that are not a single model have the key
+// `Never`, which equals nothing: their union stays a pair, as before.
+
+/// A type-level boolean.
+pub trait Bool {
+    /// `A` when true, `B` when false.
+    type If<A, B>;
+    /// Both true.
+    type And<O: Bool>: Bool;
+}
+
+/// Type-level true.
+pub struct True;
+/// Type-level false.
+pub struct False;
+
+impl Bool for True {
+    type If<A, B> = A;
+    type And<O: Bool> = O;
+}
+
+impl Bool for False {
+    type If<A, B> = B;
+    type And<O: Bool> = Self;
+}
+
+/// The key identifying a scope's table; written by `#[model]`.
+pub trait ScopeKey {
+    type Key;
+}
+
+/// Whether two keys are equal.
+pub trait SameKey<O> {
+    type Out: Bool;
+}
+
+/// One hex digit `D` followed by the rest `R` of a key.
+pub struct H<D, R>(PhantomData<fn() -> (D, R)>);
+/// The end of a key.
+pub struct End;
+/// The key of a scope that is not a single table.
+pub struct Never;
+
+impl<D, R, D2, R2> SameKey<H<D2, R2>> for H<D, R>
+where
+    D: SameKey<D2>,
+    R: SameKey<R2>,
+{
+    type Out = <D::Out as Bool>::And<R::Out>;
+}
+
+impl<D, R> SameKey<Never> for H<D, R> {
+    type Out = False;
+}
+
+impl SameKey<Self> for End {
+    type Out = True;
+}
+
+impl<X> SameKey<X> for Never {
+    type Out = False;
+}
+
+/// The scope of `a & b` or `a | b`: `A` when both read the same single table,
+/// otherwise both.
+pub type Union<A, B> =
+    <<<A as ScopeKey>::Key as SameKey<<B as ScopeKey>::Key>>::Out as Bool>::If<A, (A, B)>;
+
+/// A base-4 digit of a scope key.
+pub struct Q0;
+/// A base-4 digit of a scope key.
+pub struct Q1;
+/// A base-4 digit of a scope key.
+pub struct Q2;
+/// A base-4 digit of a scope key.
+pub struct Q3;
+
+macro_rules! digit_eq {
+    ($($a:ident $b:ident => $out:ident;)+) => {
+        $(impl SameKey<$b> for $a {
+            type Out = $out;
+        })+
+    };
+}
+
+digit_eq! {
+    Q0 Q0 => True;
+    Q0 Q1 => False;
+    Q0 Q2 => False;
+    Q0 Q3 => False;
+    Q1 Q0 => False;
+    Q1 Q1 => True;
+    Q1 Q2 => False;
+    Q1 Q3 => False;
+    Q2 Q0 => False;
+    Q2 Q1 => False;
+    Q2 Q2 => True;
+    Q2 Q3 => False;
+    Q3 Q0 => False;
+    Q3 Q1 => False;
+    Q3 Q2 => False;
+    Q3 Q3 => True;
+}
+
+impl ScopeKey for () {
+    type Key = Never;
+}
+
+impl<S> ScopeKey for Agg<S> {
+    type Key = Never;
+}
+
+impl<T> ScopeKey for Opt<T> {
+    type Key = Never;
+}
+
+macro_rules! tuple_key {
+    ($($t:ident),+) => {
+        impl<$($t),+> ScopeKey for ($($t,)+) {
+            type Key = Never;
+        }
+    };
+}
+
+tuple_key!(A, B);
+tuple_key!(A, B, C);
+tuple_key!(A, B, C, D);
+tuple_key!(A, B, C, D, E);
+tuple_key!(A, B, C, D, E, F);
+tuple_key!(A, B, C, D, E, F, G);
+tuple_key!(A, B, C, D, E, F, G, J);
