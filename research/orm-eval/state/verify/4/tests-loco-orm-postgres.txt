@@ -166,4 +166,14 @@ test [0m[1mtests/ui/p1_arithmetic_operand.rs[0m [should fail to compile] ... 
 [0mtest [0m[1mtests/ui/p7_gt_integer.rs[0m [should fail to compile] ... [0m[32mok
 [0mtest [0m[1mtests/ui/p7_nullable_lt_integer.rs[0m [should fail to compile] ... [0m[32mok
 [0mtest [0m[1mtests/ui/replica_create.rs[0m [should fail to compile] ... [0m[32mok
-[0mtest [0m[1mtests/ui/replica_delete.rs[0m [should fail to compile] ... 
+[0mtest [0m[1mtests/ui/replica_delete.rs[0m [should fail to compile] ... [0m[32mok
+[0mtest [0m[1mtests/ui/replica_delete_all.rs[0m [should fail to compile] ... [0m[32mok
+[0mtest [0m[1mtests/ui/replica_generic_executor.rs[0m [should fail to compile] ... [0m[32mok
+[0mtest [0m[1mtests/ui/replica_update.rs[0m [should fail to compile] ... [0m[32mok
+[0mtest [0m[1mtests/ui/replica_update_all.rs[0m [should fail to compile] ... [0m[32mok
+[0mtest [0m[1mtests/ui/g1_arithmetic_nullable_into_not_null.rs[0m [should fail to compile] ... [0m[32mok
+[0mtest [0m[1mtests/ui/g1_change_column_of_other_table.rs[0m [should fail to compile] ... [0m[32mok
+[0mtest [0m[1mtests/ui/g1_change_nullable_column_of_other_table.rs[0m [should fail to compile] ... [0m[32mok
+[0mtest [0m[1mtests/ui/g1_change_nullable_into_not_null.rs[0m [should fail to compile] ... [0m[32mok
+[0mtest [0m[1mtests/ui/g1_forged_cond.rs[0m [should fail to compile] ... [0m[32mok
+[0mtest [0m[1mtests/ui/g1_managed_timestamp_type.rs[0m [should fail to compile] ... 
