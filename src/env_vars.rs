@@ -43,18 +43,35 @@ pub const LOCO_DOTENV: &str = "LOCO_DOTENV";
 const PRODUCTION: &str = "production";
 
 /// The values read from `.env*` files, and which files they came from.
-#[derive(Debug, Default)]
+///
+/// `Debug` lists the variable names only: values are often secrets.
+#[derive(Default)]
 pub struct Dotenv {
     vars: HashMap<String, String>,
     files: Vec<PathBuf>,
 }
 
+impl std::fmt::Debug for Dotenv {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let mut keys: Vec<&String> = self.vars.keys().collect();
+        keys.sort();
+        f.debug_struct("Dotenv")
+            .field("keys", &keys)
+            .field("files", &self.files)
+            .finish()
+    }
+}
+
 impl Dotenv {
     /// Looks `name` up: the real environment first, then the files.
     fn lookup(&self, name: &str) -> Option<String> {
-        std::env::var(name)
-            .ok()
-            .or_else(|| self.vars.get(name).cloned())
+        self.lookup_with(name, |n| std::env::var(n).ok())
+    }
+
+    /// [`Self::lookup`] with the real environment injected, so tests need not
+    /// mutate the process environment.
+    fn lookup_with(&self, name: &str, real: impl Fn(&str) -> Option<String>) -> Option<String> {
+        real(name).or_else(|| self.vars.get(name).cloned())
     }
 
     /// The `.env*` files that were read, in the order they were applied.
@@ -73,9 +90,12 @@ pub fn var(name: &str) -> Option<String> {
         .map_or_else(|| std::env::var(name).ok(), |dotenv| dotenv.lookup(name))
 }
 
-/// Loads the `.env*` overlay for `env` from the current directory. Only the
-/// first call in a process does anything; config is loaded for one
-/// environment per process.
+/// Loads the `.env*` overlay for `env` from the current directory.
+///
+/// The overlay lives in a [`OnceLock`]: only the first call in a process does
+/// anything, and later calls (for another environment, or after the directory
+/// changed) are silently ignored. Config is loaded for one environment per
+/// process; tests that need another overlay use [`load_dotenv_from`].
 pub fn load_dotenv(env: &str) {
     DOTENV.get_or_init(|| {
         let allow_production = std::env::var(LOCO_DOTENV).as_deref() == Ok("1");
@@ -89,14 +109,14 @@ pub fn loaded() -> Option<&'static Dotenv> {
     DOTENV.get()
 }
 
-/// Reads `name` for choosing the environment itself (`LOCO_ENV` and
-/// friends). The environment is not known yet, so only the base `.env` is
-/// consulted, and nothing is cached.
-pub fn base_var(name: &str) -> Option<String> {
-    std::env::var(name).ok().or_else(|| {
-        let dir = std::env::current_dir().ok()?;
-        read_file(&dir.join(".env"))?.remove(name)
-    })
+/// Reads `name` from the base `.env` file only, for choosing the environment
+/// itself (`LOCO_ENV` and friends). The environment is not known yet, so the
+/// env-specific files cannot be consulted, and nothing is cached. The real
+/// environment is *not* consulted here: callers check every real variable
+/// before any file value, see `environment::resolve_from_env`.
+pub fn base_file_var(name: &str) -> Option<String> {
+    let dir = std::env::current_dir().ok()?;
+    read_file(&dir.join(".env"))?.remove(name)
 }
 
 /// Builds the overlay from `dir` without touching the process-wide one, so
@@ -130,18 +150,18 @@ fn read_file(path: &Path) -> Option<HashMap<String, String>> {
     let iter = match dotenvy::from_path_iter(path) {
         Ok(iter) => iter,
         Err(err) => {
-            warn(path, &err);
+            warn(path, None, &err);
             return None;
         }
     };
     let mut vars = HashMap::new();
-    for item in iter {
+    for (index, item) in iter.enumerate() {
         match item {
             Ok((key, value)) => {
                 vars.insert(key, value);
             }
             Err(err) => {
-                warn(path, &err);
+                warn(path, Some(index + 1), &err);
                 break;
             }
         }
@@ -149,11 +169,20 @@ fn read_file(path: &Path) -> Option<HashMap<String, String>> {
     Some(vars)
 }
 
-fn warn(path: &Path, err: &dotenvy::Error) {
+/// Reports a read failure by path and entry index only: dotenvy's error text
+/// embeds the offending line, which may be a secret.
+fn warn(path: &Path, entry: Option<usize>, err: &dotenvy::Error) {
     use std::io::Write;
+    let reason = match err {
+        dotenvy::Error::LineParse(..) => "malformed line",
+        dotenvy::Error::Io(_) => "I/O error",
+        dotenvy::Error::EnvVar(_) => "variable substitution failed",
+        _ => "unreadable",
+    };
+    let at = entry.map_or_else(String::new, |n| format!(" (entry {n})"));
     let _ = writeln!(
         std::io::stderr(),
-        "warning: could not read {}: {err}",
+        "warning: could not read {}{at}: {reason}; the rest of the file is skipped",
         path.display()
     );
 }
@@ -164,6 +193,16 @@ mod tests {
 
     fn write(dir: &Path, name: &str, content: &str) {
         std::fs::write(dir.join(name), content).expect("write .env file");
+    }
+
+    #[test]
+    fn debug_does_not_print_values() {
+        let dir = tempdir("debug");
+        write(&dir, ".env", "LOCO_DOTENV_TEST_SECRET=hunter2\n");
+        let dotenv = load_dotenv_from(&dir, "development", false);
+        let shown = format!("{dotenv:?}");
+        assert!(shown.contains("LOCO_DOTENV_TEST_SECRET"));
+        assert!(!shown.contains("hunter2"));
     }
 
     fn tempdir(name: &str) -> PathBuf {
@@ -183,17 +222,17 @@ mod tests {
     fn real_env_beats_dotenv() {
         let dir = tempdir("real-wins");
         write(&dir, ".env", "LOCO_DOTENV_TEST_REAL_WINS=from-file\n");
-        // SAFETY: the variable name is unique to this test.
-        unsafe { std::env::set_var("LOCO_DOTENV_TEST_REAL_WINS", "from-env") };
         let dotenv = load_dotenv_from(&dir, "development", false);
         assert_eq!(
-            dotenv.lookup("LOCO_DOTENV_TEST_REAL_WINS").as_deref(),
+            dotenv
+                .lookup_with("LOCO_DOTENV_TEST_REAL_WINS", |_| Some("from-env".into()))
+                .as_deref(),
             Some("from-env")
         );
-        // SAFETY: as above.
-        unsafe { std::env::remove_var("LOCO_DOTENV_TEST_REAL_WINS") };
         assert_eq!(
-            dotenv.lookup("LOCO_DOTENV_TEST_REAL_WINS").as_deref(),
+            dotenv
+                .lookup_with("LOCO_DOTENV_TEST_REAL_WINS", |_| None)
+                .as_deref(),
             Some("from-file")
         );
     }

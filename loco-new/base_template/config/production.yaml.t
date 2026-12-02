@@ -193,4 +193,5 @@ auth:
 # The app's own settings, read as `AppSettings` (src/settings.rs). A block
 # that does not match the struct fails boot.
 settings:
-  support_email: <%= get_env(name="SUPPORT_EMAIL", default="support@example.com") %>
+  # Required in production: no default, so a missing value fails boot.
+  support_email: <%= get_env(name="SUPPORT_EMAIL") %>

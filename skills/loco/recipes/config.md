@@ -139,6 +139,17 @@ boots with an empty secret instead of refusing to. Leave the default off there.
 
 **Never commit a real secret to `config/production.yaml`.** Interpolate it.
 
+## `.env` files: what to know
+
+- The overlay is loaded once per process (`OnceLock`): the first environment
+  loaded wins, later loads are ignored.
+- A real process variable always beats a `.env` value, including for
+  `LOCO_ENV`/`RAILS_ENV`/`NODE_ENV` themselves.
+- `${VAR}` substitution inside a `.env` file does not cross files.
+- Only `Environment::Production` skips `.env` files by default;
+  `Environment::Any("prod")` is not treated as production, so name it
+  `production`.
+
 ## `.env` files
 
 Outside production, Loco reads these from the app directory at boot, later
