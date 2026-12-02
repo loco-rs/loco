@@ -11,7 +11,7 @@ area = "arel"
 ruby = "test_construct"
 class = "Arel::Nodes::TestAscending"
 kind = "def"
-status = "untriaged"
+status = "na(R12)"
 
 [[test]]
 id = "arel__nodes__ascending__test_reverse"
@@ -20,7 +20,7 @@ area = "arel"
 ruby = "test_reverse"
 class = "Arel::Nodes::TestAscending"
 kind = "def"
-status = "untriaged"
+status = "na(R12)"
 
 [[test]]
 id = "arel__nodes__ascending__test_direction"
@@ -29,7 +29,7 @@ area = "arel"
 ruby = "test_direction"
 class = "Arel::Nodes::TestAscending"
 kind = "def"
-status = "untriaged"
+status = "na(R12)"
 
 [[test]]
 id = "arel__nodes__ascending__test_ascending"
@@ -38,7 +38,7 @@ area = "arel"
 ruby = "test_ascending?"
 class = "Arel::Nodes::TestAscending"
 kind = "def"
-status = "untriaged"
+status = "na(R12)"
 
 [[test]]
 id = "arel__nodes__ascending__test_descending"
@@ -47,7 +47,7 @@ area = "arel"
 ruby = "test_descending?"
 class = "Arel::Nodes::TestAscending"
 kind = "def"
-status = "untriaged"
+status = "na(R12)"
 
 [[test]]
 id = "arel__nodes__ascending__test_equality_with_same_ivars"
@@ -56,7 +56,7 @@ area = "arel"
 ruby = "test_equality_with_same_ivars"
 class = "Arel::Nodes::TestAscending"
 kind = "def"
-status = "untriaged"
+status = "na(R12)"
 
 [[test]]
 id = "arel__nodes__ascending__test_inequality_with_different_ivars"
@@ -65,4 +65,4 @@ area = "arel"
 ruby = "test_inequality_with_different_ivars"
 class = "Arel::Nodes::TestAscending"
 kind = "def"
-status = "untriaged"
+status = "na(R12)"

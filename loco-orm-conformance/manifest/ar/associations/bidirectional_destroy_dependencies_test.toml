@@ -11,7 +11,7 @@ area = "associations"
 ruby = "test_bidirectional_dependence_when_destroying_item_with_belongs_to_association"
 class = "BidirectionalDestroyDependenciesTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "associations__bidirectional_destroy_dependencies__test_bidirectional_dependence_when_destroying_item_with_has_one_association"
@@ -20,7 +20,7 @@ area = "associations"
 ruby = "test_bidirectional_dependence_when_destroying_item_with_has_one_association"
 class = "BidirectionalDestroyDependenciesTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "associations__bidirectional_destroy_dependencies__test_bidirectional_dependence_when_destroying_item_with_has_one_association_fails_first_time"
@@ -29,4 +29,4 @@ area = "associations"
 ruby = "test_bidirectional_dependence_when_destroying_item_with_has_one_association_fails_first_time"
 class = "BidirectionalDestroyDependenciesTest"
 kind = "def"
-status = "untriaged"
+status = "na(R09)"

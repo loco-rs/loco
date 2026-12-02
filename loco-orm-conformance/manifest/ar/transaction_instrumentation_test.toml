@@ -11,7 +11,7 @@ area = "transactions"
 ruby = "test_start_transaction_is_triggered_when_the_transaction_is_materialized"
 class = "TransactionInstrumentationTest"
 kind = "def"
-status = "untriaged"
+status = "na(R13)"
 
 [[test]]
 id = "transaction_instrumentation__test_start_transaction_is_not_triggered_for_ordinary_nested_calls"
@@ -20,7 +20,7 @@ area = "transactions"
 ruby = "test_start_transaction_is_not_triggered_for_ordinary_nested_calls"
 class = "TransactionInstrumentationTest"
 kind = "def"
-status = "untriaged"
+status = "na(R13)"
 
 [[test]]
 id = "transaction_instrumentation__test_start_transaction_is_triggered_for_requires_new"
@@ -29,7 +29,7 @@ area = "transactions"
 ruby = "test_start_transaction_is_triggered_for_requires_new"
 class = "TransactionInstrumentationTest"
 kind = "def"
-status = "untriaged"
+status = "na(R13)"
 
 [[test]]
 id = "transaction_instrumentation__test_transaction_instrumentation_on_commit"
@@ -38,7 +38,7 @@ area = "transactions"
 ruby = "test_transaction_instrumentation_on_commit"
 class = "TransactionInstrumentationTest"
 kind = "def"
-status = "untriaged"
+status = "na(R13)"
 
 [[test]]
 id = "transaction_instrumentation__test_transaction_instrumentation_on_rollback"
@@ -47,7 +47,7 @@ area = "transactions"
 ruby = "test_transaction_instrumentation_on_rollback"
 class = "TransactionInstrumentationTest"
 kind = "def"
-status = "untriaged"
+status = "na(R13)"
 
 [[test]]
 id = "transaction_instrumentation__test_transaction_instrumentation_with_savepoints"
@@ -56,7 +56,7 @@ area = "transactions"
 ruby = "test_transaction_instrumentation_with_savepoints"
 class = "TransactionInstrumentationTest"
 kind = "def"
-status = "untriaged"
+status = "na(R13)"
 
 [[test]]
 id = "transaction_instrumentation__test_transaction_instrumentation_with_restart_parent_transaction_on_commit"
@@ -65,7 +65,7 @@ area = "transactions"
 ruby = "test_transaction_instrumentation_with_restart_parent_transaction_on_commit"
 class = "TransactionInstrumentationTest"
 kind = "def"
-status = "untriaged"
+status = "na(R13)"
 
 [[test]]
 id = "transaction_instrumentation__test_transaction_instrumentation_with_restart_parent_transaction_on_rollback"
@@ -74,7 +74,7 @@ area = "transactions"
 ruby = "test_transaction_instrumentation_with_restart_parent_transaction_on_rollback"
 class = "TransactionInstrumentationTest"
 kind = "def"
-status = "untriaged"
+status = "na(R13)"
 
 [[test]]
 id = "transaction_instrumentation__test_transaction_instrumentation_with_unmaterialized_restart_parent_transactions"
@@ -83,7 +83,7 @@ area = "transactions"
 ruby = "test_transaction_instrumentation_with_unmaterialized_restart_parent_transactions"
 class = "TransactionInstrumentationTest"
 kind = "def"
-status = "untriaged"
+status = "na(R13)"
 
 [[test]]
 id = "transaction_instrumentation__test_transaction_instrumentation_with_materialized_restart_parent_transactions"
@@ -92,7 +92,7 @@ area = "transactions"
 ruby = "test_transaction_instrumentation_with_materialized_restart_parent_transactions"
 class = "TransactionInstrumentationTest"
 kind = "def"
-status = "untriaged"
+status = "na(R13)"
 
 [[test]]
 id = "transaction_instrumentation__test_transaction_instrumentation_with_restart_savepoint_parent_transactions"
@@ -101,7 +101,7 @@ area = "transactions"
 ruby = "test_transaction_instrumentation_with_restart_savepoint_parent_transactions"
 class = "TransactionInstrumentationTest"
 kind = "def"
-status = "untriaged"
+status = "na(R13)"
 
 [[test]]
 id = "transaction_instrumentation__test_transaction_instrumentation_with_restart_savepoint_parent_transactions_on_commit"
@@ -110,7 +110,7 @@ area = "transactions"
 ruby = "test_transaction_instrumentation_with_restart_savepoint_parent_transactions_on_commit"
 class = "TransactionInstrumentationTest"
 kind = "def"
-status = "untriaged"
+status = "na(R13)"
 
 [[test]]
 id = "transaction_instrumentation__test_transaction_instrumentation_only_fires_if_materialized"
@@ -119,7 +119,7 @@ area = "transactions"
 ruby = "test_transaction_instrumentation_only_fires_if_materialized"
 class = "TransactionInstrumentationTest"
 kind = "def"
-status = "untriaged"
+status = "na(R13)"
 
 [[test]]
 id = "transaction_instrumentation__test_transaction_instrumentation_only_fires_on_rollback_if_materialized"
@@ -128,7 +128,7 @@ area = "transactions"
 ruby = "test_transaction_instrumentation_only_fires_on_rollback_if_materialized"
 class = "TransactionInstrumentationTest"
 kind = "def"
-status = "untriaged"
+status = "na(R13)"
 
 [[test]]
 id = "transaction_instrumentation__test_reconnecting_after_materialized_transaction_starts_new_event"
@@ -137,7 +137,7 @@ area = "transactions"
 ruby = "test_reconnecting_after_materialized_transaction_starts_new_event"
 class = "TransactionInstrumentationTest"
 kind = "def"
-status = "untriaged"
+status = "na(R13)"
 
 [[test]]
 id = "transaction_instrumentation__test_transaction_instrumentation_fires_before_after_commit_callbacks"
@@ -146,7 +146,7 @@ area = "transactions"
 ruby = "test_transaction_instrumentation_fires_before_after_commit_callbacks"
 class = "TransactionInstrumentationTest"
 kind = "def"
-status = "untriaged"
+status = "na(R13)"
 
 [[test]]
 id = "transaction_instrumentation__test_transaction_instrumentation_fires_before_after_rollback_callbacks"
@@ -155,7 +155,7 @@ area = "transactions"
 ruby = "test_transaction_instrumentation_fires_before_after_rollback_callbacks"
 class = "TransactionInstrumentationTest"
 kind = "def"
-status = "untriaged"
+status = "na(R13)"
 
 [[test]]
 id = "transaction_instrumentation__test_transaction_instrumentation_on_failed_commit"
@@ -164,7 +164,7 @@ area = "transactions"
 ruby = "test_transaction_instrumentation_on_failed_commit"
 class = "TransactionInstrumentationTest"
 kind = "def"
-status = "untriaged"
+status = "na(R13)"
 
 [[test]]
 id = "transaction_instrumentation__test_transaction_instrumentation_on_failed_rollback"
@@ -173,7 +173,7 @@ area = "transactions"
 ruby = "test_transaction_instrumentation_on_failed_rollback"
 class = "TransactionInstrumentationTest"
 kind = "def"
-status = "untriaged"
+status = "na(R13)"
 
 [[test]]
 id = "transaction_instrumentation__test_transaction_instrumentation_on_failed_rollback_when_unmaterialized"
@@ -182,7 +182,7 @@ area = "transactions"
 ruby = "test_transaction_instrumentation_on_failed_rollback_when_unmaterialized"
 class = "TransactionInstrumentationTest"
 kind = "def"
-status = "untriaged"
+status = "na(R13)"
 
 [[test]]
 id = "transaction_instrumentation__test_transaction_instrumentation_on_broken_subscription"
@@ -191,4 +191,4 @@ area = "transactions"
 ruby = "test_transaction_instrumentation_on_broken_subscription"
 class = "TransactionInstrumentationTest"
 kind = "def"
-status = "untriaged"
+status = "na(R13)"

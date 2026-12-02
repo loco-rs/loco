@@ -11,7 +11,8 @@ area = "associations"
 ruby = "test_adding_macro_callbacks"
 class = "AssociationCallbacksTest"
 kind = "def"
-status = "untriaged"
+status = "na(R17)"
+decision = "D53"
 
 [[test]]
 id = "associations__callbacks__test_adding_with_proc_callbacks"
@@ -20,7 +21,8 @@ area = "associations"
 ruby = "test_adding_with_proc_callbacks"
 class = "AssociationCallbacksTest"
 kind = "def"
-status = "untriaged"
+status = "na(R17)"
+decision = "D53"
 
 [[test]]
 id = "associations__callbacks__test_removing_with_macro_callbacks"
@@ -29,7 +31,8 @@ area = "associations"
 ruby = "test_removing_with_macro_callbacks"
 class = "AssociationCallbacksTest"
 kind = "def"
-status = "untriaged"
+status = "na(R17)"
+decision = "D53"
 
 [[test]]
 id = "associations__callbacks__test_removing_with_proc_callbacks"
@@ -38,7 +41,8 @@ area = "associations"
 ruby = "test_removing_with_proc_callbacks"
 class = "AssociationCallbacksTest"
 kind = "def"
-status = "untriaged"
+status = "na(R17)"
+decision = "D53"
 
 [[test]]
 id = "associations__callbacks__test_multiple_callbacks"
@@ -47,7 +51,8 @@ area = "associations"
 ruby = "test_multiple_callbacks"
 class = "AssociationCallbacksTest"
 kind = "def"
-status = "untriaged"
+status = "na(R17)"
+decision = "D53"
 
 [[test]]
 id = "associations__callbacks__test_has_many_callbacks_halt_execution_when_abort_is_trown_when_adding_to_association"
@@ -56,7 +61,8 @@ area = "associations"
 ruby = "test_has_many_callbacks_halt_execution_when_abort_is_trown_when_adding_to_association"
 class = "AssociationCallbacksTest"
 kind = "def"
-status = "untriaged"
+status = "na(R17)"
+decision = "D53"
 
 [[test]]
 id = "associations__callbacks__test_has_many_callbacks_halt_execution_when_abort_is_trown_when_removing_from_association"
@@ -65,7 +71,8 @@ area = "associations"
 ruby = "test_has_many_callbacks_halt_execution_when_abort_is_trown_when_removing_from_association"
 class = "AssociationCallbacksTest"
 kind = "def"
-status = "untriaged"
+status = "na(R17)"
+decision = "D53"
 
 [[test]]
 id = "associations__callbacks__test_has_many_callbacks_with_create"
@@ -74,7 +81,8 @@ area = "associations"
 ruby = "test_has_many_callbacks_with_create"
 class = "AssociationCallbacksTest"
 kind = "def"
-status = "untriaged"
+status = "na(R17)"
+decision = "D53"
 
 [[test]]
 id = "associations__callbacks__test_has_many_callbacks_with_create_2"
@@ -83,7 +91,8 @@ area = "associations"
 ruby = "test_has_many_callbacks_with_create!"
 class = "AssociationCallbacksTest"
 kind = "def"
-status = "untriaged"
+status = "na(R17)"
+decision = "D53"
 
 [[test]]
 id = "associations__callbacks__test_has_many_callbacks_for_save_on_parent"
@@ -92,7 +101,7 @@ area = "associations"
 ruby = "test_has_many_callbacks_for_save_on_parent"
 class = "AssociationCallbacksTest"
 kind = "def"
-status = "untriaged"
+status = "na(R18)"
 
 [[test]]
 id = "associations__callbacks__test_has_many_callbacks_for_destroy_on_parent"
@@ -101,7 +110,8 @@ area = "associations"
 ruby = "test_has_many_callbacks_for_destroy_on_parent"
 class = "AssociationCallbacksTest"
 kind = "def"
-status = "untriaged"
+status = "na(R17)"
+decision = "D53"
 
 [[test]]
 id = "associations__callbacks__test_has_and_belongs_to_many_add_callback"
@@ -110,7 +120,8 @@ area = "associations"
 ruby = "test_has_and_belongs_to_many_add_callback"
 class = "AssociationCallbacksTest"
 kind = "def"
-status = "untriaged"
+status = "na(R17)"
+decision = "D47"
 
 [[test]]
 id = "associations__callbacks__test_has_and_belongs_to_many_before_add_called_before_save"
@@ -119,7 +130,8 @@ area = "associations"
 ruby = "test_has_and_belongs_to_many_before_add_called_before_save"
 class = "AssociationCallbacksTest"
 kind = "def"
-status = "untriaged"
+status = "na(R17)"
+decision = "D47"
 
 [[test]]
 id = "associations__callbacks__test_has_and_belongs_to_many_after_add_called_after_save"
@@ -128,7 +140,8 @@ area = "associations"
 ruby = "test_has_and_belongs_to_many_after_add_called_after_save"
 class = "AssociationCallbacksTest"
 kind = "def"
-status = "untriaged"
+status = "na(R17)"
+decision = "D47"
 
 [[test]]
 id = "associations__callbacks__test_has_and_belongs_to_many_remove_callback"
@@ -137,7 +150,8 @@ area = "associations"
 ruby = "test_has_and_belongs_to_many_remove_callback"
 class = "AssociationCallbacksTest"
 kind = "def"
-status = "untriaged"
+status = "na(R17)"
+decision = "D47"
 
 [[test]]
 id = "associations__callbacks__test_has_and_belongs_to_many_does_not_fire_callbacks_on_clear"
@@ -146,7 +160,8 @@ area = "associations"
 ruby = "test_has_and_belongs_to_many_does_not_fire_callbacks_on_clear"
 class = "AssociationCallbacksTest"
 kind = "def"
-status = "untriaged"
+status = "na(R17)"
+decision = "D47"
 
 [[test]]
 id = "associations__callbacks__test_has_and_belongs_to_many_callbacks_for_save_on_parent"
@@ -155,7 +170,8 @@ area = "associations"
 ruby = "test_has_and_belongs_to_many_callbacks_for_save_on_parent"
 class = "AssociationCallbacksTest"
 kind = "def"
-status = "untriaged"
+status = "na(R17)"
+decision = "D47"
 
 [[test]]
 id = "associations__callbacks__test_dont_add_if_before_callback_raises_exception"
@@ -164,4 +180,6 @@ area = "associations"
 ruby = "test_dont_add_if_before_callback_raises_exception"
 class = "AssociationCallbacksTest"
 kind = "def"
-status = "untriaged"
+status = "na(R17)"
+decision = "D53"
+

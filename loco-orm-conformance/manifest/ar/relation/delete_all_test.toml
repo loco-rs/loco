@@ -11,7 +11,7 @@ area = "querying"
 ruby = "test_destroy_all"
 class = "DeleteAllTest"
 kind = "def"
-status = "untriaged"
+status = "na(R01)"
 
 [[test]]
 id = "relation__delete_all__test_delete_all"
@@ -20,7 +20,7 @@ area = "querying"
 ruby = "test_delete_all"
 class = "DeleteAllTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "relation__delete_all__test_delete_all_return_value_ignores_cascades"
@@ -29,7 +29,7 @@ area = "querying"
 ruby = "test_delete_all_return_value_ignores_cascades"
 class = "DeleteAllTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "relation__delete_all__test_delete_all_with_index_hint"
@@ -38,7 +38,7 @@ area = "querying"
 ruby = "test_delete_all_with_index_hint"
 class = "DeleteAllTest"
 kind = "def"
-status = "untriaged"
+status = "na(R15)"
 
 [[test]]
 id = "relation__delete_all__test_delete_all_loaded"
@@ -47,7 +47,7 @@ area = "querying"
 ruby = "test_delete_all_loaded"
 class = "DeleteAllTest"
 kind = "def"
-status = "untriaged"
+status = "na(R01)"
 
 [[test]]
 id = "relation__delete_all__test_delete_all_with_group_by_and_having"
@@ -56,7 +56,7 @@ area = "querying"
 ruby = "test_delete_all_with_group_by_and_having"
 class = "DeleteAllTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "relation__delete_all__test_delete_all_with_group_by_and_having_without_joins"
@@ -65,7 +65,7 @@ area = "querying"
 ruby = "test_delete_all_with_group_by_and_having_without_joins"
 class = "DeleteAllTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "relation__delete_all__test_delete_all_with_unpermitted_relation_raises_error"
@@ -74,7 +74,7 @@ area = "querying"
 ruby = "test_delete_all_with_unpermitted_relation_raises_error"
 class = "DeleteAllTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "relation__delete_all__test_delete_all_with_joins_and_where_part_is_hash"
@@ -83,7 +83,7 @@ area = "querying"
 ruby = "test_delete_all_with_joins_and_where_part_is_hash"
 class = "DeleteAllTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "relation__delete_all__test_delete_all_with_joins_and_where_part_is_not_hash"
@@ -92,7 +92,7 @@ area = "querying"
 ruby = "test_delete_all_with_joins_and_where_part_is_not_hash"
 class = "DeleteAllTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "relation__delete_all__test_delete_all_with_left_joins"
@@ -101,7 +101,7 @@ area = "querying"
 ruby = "test_delete_all_with_left_joins"
 class = "DeleteAllTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "relation__delete_all__test_delete_all_with_includes"
@@ -110,7 +110,7 @@ area = "querying"
 ruby = "test_delete_all_with_includes"
 class = "DeleteAllTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "relation__delete_all__test_delete_all_with_order_and_limit_deletes_subset_only"
@@ -119,7 +119,7 @@ area = "querying"
 ruby = "test_delete_all_with_order_and_limit_deletes_subset_only"
 class = "DeleteAllTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "relation__delete_all__test_delete_all_with_order_and_limit_and_offset_deletes_subset_only"
@@ -128,7 +128,7 @@ area = "querying"
 ruby = "test_delete_all_with_order_and_limit_and_offset_deletes_subset_only"
 class = "DeleteAllTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "relation__delete_all__test_delete_all_composite_model_with_join_subquery"
@@ -137,4 +137,4 @@ area = "querying"
 ruby = "test_delete_all_composite_model_with_join_subquery"
 class = "DeleteAllTest"
 kind = "def"
-status = "untriaged"
+status = "port"

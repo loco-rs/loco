@@ -11,7 +11,7 @@ area = "migrations"
 ruby = "test_rename_index"
 class = "ActiveRecord::Migration::IndexTest"
 kind = "def"
-status = "untriaged"
+status = "deferred(rename-index)"
 
 [[test]]
 id = "migration__index__test_rename_index_with_symbol"
@@ -20,7 +20,7 @@ area = "migrations"
 ruby = "test_rename_index_with_symbol"
 class = "ActiveRecord::Migration::IndexTest"
 kind = "def"
-status = "untriaged"
+status = "deferred(rename-index)"
 
 [[test]]
 id = "migration__index__test_rename_index_preserves_where_clause"
@@ -29,7 +29,7 @@ area = "migrations"
 ruby = "test_rename_index_preserves_where_clause"
 class = "ActiveRecord::Migration::IndexTest"
 kind = "def"
-status = "untriaged"
+status = "deferred(rename-index)"
 
 [[test]]
 id = "migration__index__test_rename_index_too_long"
@@ -38,7 +38,7 @@ area = "migrations"
 ruby = "test_rename_index_too_long"
 class = "ActiveRecord::Migration::IndexTest"
 kind = "def"
-status = "untriaged"
+status = "deferred(rename-index)"
 
 [[test]]
 id = "migration__index__test_remove_nonexistent_index"
@@ -47,7 +47,7 @@ area = "migrations"
 ruby = "test_remove_nonexistent_index"
 class = "ActiveRecord::Migration::IndexTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "migration__index__test_add_index_works_with_long_index_names"
@@ -56,7 +56,7 @@ area = "migrations"
 ruby = "test_add_index_works_with_long_index_names"
 class = "ActiveRecord::Migration::IndexTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "migration__index__test_add_index_does_not_accept_too_long_index_names"
@@ -65,7 +65,7 @@ area = "migrations"
 ruby = "test_add_index_does_not_accept_too_long_index_names"
 class = "ActiveRecord::Migration::IndexTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "migration__index__test_add_index_which_already_exists_does_not_raise_error_with_option"
@@ -74,7 +74,7 @@ area = "migrations"
 ruby = "test_add_index_which_already_exists_does_not_raise_error_with_option"
 class = "ActiveRecord::Migration::IndexTest"
 kind = "def"
-status = "untriaged"
+status = "deferred(index-if-exists)"
 
 [[test]]
 id = "migration__index__test_add_index_with_if_not_exists_matches_exact_index"
@@ -83,7 +83,7 @@ area = "migrations"
 ruby = "test_add_index_with_if_not_exists_matches_exact_index"
 class = "ActiveRecord::Migration::IndexTest"
 kind = "def"
-status = "untriaged"
+status = "deferred(index-if-exists)"
 
 [[test]]
 id = "migration__index__test_add_index_fallback_to_short_name"
@@ -92,7 +92,7 @@ area = "migrations"
 ruby = "test_add_index_fallback_to_short_name"
 class = "ActiveRecord::Migration::IndexTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "migration__index__test_remove_index_which_does_not_exist_doesnt_raise_with_option"
@@ -101,7 +101,7 @@ area = "migrations"
 ruby = "test_remove_index_which_does_not_exist_doesnt_raise_with_option"
 class = "ActiveRecord::Migration::IndexTest"
 kind = "def"
-status = "untriaged"
+status = "deferred(index-if-exists)"
 
 [[test]]
 id = "migration__index__test_remove_index_with_name_which_does_not_exist_doesnt_raise_with_option"
@@ -110,7 +110,7 @@ area = "migrations"
 ruby = "test_remove_index_with_name_which_does_not_exist_doesnt_raise_with_option"
 class = "ActiveRecord::Migration::IndexTest"
 kind = "def"
-status = "untriaged"
+status = "deferred(index-if-exists)"
 
 [[test]]
 id = "migration__index__test_remove_index_with_column_array_which_does_not_exist_doesnt_raise_with_option"
@@ -119,7 +119,7 @@ area = "migrations"
 ruby = "test_remove_index_with_column_array_which_does_not_exist_doesnt_raise_with_option"
 class = "ActiveRecord::Migration::IndexTest"
 kind = "def"
-status = "untriaged"
+status = "deferred(index-if-exists)"
 
 [[test]]
 id = "migration__index__test_internal_index_with_name_matching_database_limit"
@@ -128,7 +128,7 @@ area = "migrations"
 ruby = "test_internal_index_with_name_matching_database_limit"
 class = "ActiveRecord::Migration::IndexTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "migration__index__test_index_symbol_names"
@@ -137,7 +137,7 @@ area = "migrations"
 ruby = "test_index_symbol_names"
 class = "ActiveRecord::Migration::IndexTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "migration__index__test_index_exists"
@@ -146,7 +146,7 @@ area = "migrations"
 ruby = "test_index_exists"
 class = "ActiveRecord::Migration::IndexTest"
 kind = "def"
-status = "untriaged"
+status = "na(R10)"
 
 [[test]]
 id = "migration__index__test_index_exists_on_multiple_columns"
@@ -155,7 +155,7 @@ area = "migrations"
 ruby = "test_index_exists_on_multiple_columns"
 class = "ActiveRecord::Migration::IndexTest"
 kind = "def"
-status = "untriaged"
+status = "na(R10)"
 
 [[test]]
 id = "migration__index__test_index_exists_with_custom_name_checks_columns"
@@ -164,7 +164,7 @@ area = "migrations"
 ruby = "test_index_exists_with_custom_name_checks_columns"
 class = "ActiveRecord::Migration::IndexTest"
 kind = "def"
-status = "untriaged"
+status = "na(R10)"
 
 [[test]]
 id = "migration__index__test_valid_index_options"
@@ -173,7 +173,7 @@ area = "migrations"
 ruby = "test_valid_index_options"
 class = "ActiveRecord::Migration::IndexTest"
 kind = "def"
-status = "untriaged"
+status = "compile-fail"
 
 [[test]]
 id = "migration__index__test_unique_index_exists"
@@ -182,7 +182,7 @@ area = "migrations"
 ruby = "test_unique_index_exists"
 class = "ActiveRecord::Migration::IndexTest"
 kind = "def"
-status = "untriaged"
+status = "na(R10)"
 
 [[test]]
 id = "migration__index__test_named_index_exists"
@@ -191,7 +191,7 @@ area = "migrations"
 ruby = "test_named_index_exists"
 class = "ActiveRecord::Migration::IndexTest"
 kind = "def"
-status = "untriaged"
+status = "na(R10)"
 
 [[test]]
 id = "migration__index__test_remove_named_index"
@@ -200,7 +200,7 @@ area = "migrations"
 ruby = "test_remove_named_index"
 class = "ActiveRecord::Migration::IndexTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "migration__index__test_add_index_attribute_length_limit"
@@ -209,7 +209,7 @@ area = "migrations"
 ruby = "test_add_index_attribute_length_limit"
 class = "ActiveRecord::Migration::IndexTest"
 kind = "def"
-status = "untriaged"
+status = "na(R15)"
 
 [[test]]
 id = "migration__index__test_add_index"
@@ -218,7 +218,7 @@ area = "migrations"
 ruby = "test_add_index"
 class = "ActiveRecord::Migration::IndexTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "migration__index__test_add_partial_index"
@@ -227,7 +227,7 @@ area = "migrations"
 ruby = "test_add_partial_index"
 class = "ActiveRecord::Migration::IndexTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "migration__index__test_add_index_with_included_column"
@@ -236,7 +236,7 @@ area = "migrations"
 ruby = "test_add_index_with_included_column"
 class = "ActiveRecord::Migration::IndexTest"
 kind = "def"
-status = "untriaged"
+status = "deferred(index-include)"
 
 [[test]]
 id = "migration__index__test_add_index_with_multiple_included_columns"
@@ -245,7 +245,7 @@ area = "migrations"
 ruby = "test_add_index_with_multiple_included_columns"
 class = "ActiveRecord::Migration::IndexTest"
 kind = "def"
-status = "untriaged"
+status = "deferred(index-include)"
 
 [[test]]
 id = "migration__index__test_add_index_with_included_column_and_where_clause"
@@ -254,7 +254,7 @@ area = "migrations"
 ruby = "test_add_index_with_included_column_and_where_clause"
 class = "ActiveRecord::Migration::IndexTest"
 kind = "def"
-status = "untriaged"
+status = "deferred(index-include)"
 
 [[test]]
 id = "migration__index__test_add_index_with_nulls_not_distinct_assert_exists_with_same_values"
@@ -263,7 +263,8 @@ area = "migrations"
 ruby = "test_add_index_with_nulls_not_distinct_assert_exists_with_same_values"
 class = "ActiveRecord::Migration::IndexTest"
 kind = "def"
-status = "untriaged"
+status = "port"
+dialects = ["postgres"]
 
 [[test]]
 id = "migration__index__test_add_index_with_nulls_not_distinct_assert_exists_with_different_values"
@@ -272,7 +273,8 @@ area = "migrations"
 ruby = "test_add_index_with_nulls_not_distinct_assert_exists_with_different_values"
 class = "ActiveRecord::Migration::IndexTest"
 kind = "def"
-status = "untriaged"
+status = "port"
+dialects = ["postgres"]
 
 [[test]]
 id = "migration__index__test_index_visibility_through_add_index"
@@ -281,7 +283,7 @@ area = "migrations"
 ruby = "test_index_visibility_through_add_index"
 class = "ActiveRecord::Migration::IndexTest"
 kind = "def"
-status = "untriaged"
+status = "na(R15)"
 
 [[test]]
 id = "migration__index__test_index_disabling_through_disable_index"
@@ -290,7 +292,7 @@ area = "migrations"
 ruby = "test_index_disabling_through_disable_index"
 class = "ActiveRecord::Migration::IndexTest"
 kind = "def"
-status = "untriaged"
+status = "na(R15)"
 
 [[test]]
 id = "migration__index__test_disable_and_enable_index_with_reserved_word_name"
@@ -299,4 +301,4 @@ area = "migrations"
 ruby = "test_disable_and_enable_index_with_reserved_word_name"
 class = "ActiveRecord::Migration::IndexTest"
 kind = "def"
-status = "untriaged"
+status = "na(R15)"

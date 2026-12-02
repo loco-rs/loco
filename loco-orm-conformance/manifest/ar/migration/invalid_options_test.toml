@@ -11,7 +11,7 @@ area = "migrations"
 ruby = "test_add_reference_with_invalid_options"
 class = "ActiveRecord::Migration::InvalidOptionsTest"
 kind = "def"
-status = "untriaged"
+status = "compile-fail"
 
 [[test]]
 id = "migration__invalid_options__test_add_column_with_invalid_options"
@@ -20,7 +20,7 @@ area = "migrations"
 ruby = "test_add_column_with_invalid_options"
 class = "ActiveRecord::Migration::InvalidOptionsTest"
 kind = "def"
-status = "untriaged"
+status = "compile-fail"
 
 [[test]]
 id = "migration__invalid_options__test_add_index_with_invalid_options"
@@ -29,7 +29,7 @@ area = "migrations"
 ruby = "test_add_index_with_invalid_options"
 class = "ActiveRecord::Migration::InvalidOptionsTest"
 kind = "def"
-status = "untriaged"
+status = "compile-fail"
 
 [[test]]
 id = "migration__invalid_options__test_change_column_with_invalid_options"
@@ -38,7 +38,7 @@ area = "migrations"
 ruby = "test_change_column_with_invalid_options"
 class = "ActiveRecord::Migration::InvalidOptionsTest"
 kind = "def"
-status = "untriaged"
+status = "compile-fail"
 
 [[test]]
 id = "migration__invalid_options__test_create_table_with_invalid_options"
@@ -47,4 +47,4 @@ area = "migrations"
 ruby = "test_create_table_with_invalid_options"
 class = "ActiveRecord::Migration::InvalidOptionsTest"
 kind = "def"
-status = "untriaged"
+status = "compile-fail"

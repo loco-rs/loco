@@ -11,7 +11,7 @@ area = "querying"
 ruby = "test_+_combines_two_where_clauses"
 class = "ActiveRecord::Relation::WhereClauseTest"
 kind = "test"
-status = "untriaged"
+status = "na(R12)"
 
 [[test]]
 id = "relation__where_clause__test_is_associative_but_not_commutative"
@@ -20,7 +20,7 @@ area = "querying"
 ruby = "test_+_is_associative,_but_not_commutative"
 class = "ActiveRecord::Relation::WhereClauseTest"
 kind = "test"
-status = "untriaged"
+status = "na(R12)"
 
 [[test]]
 id = "relation__where_clause__test_an_empty_where_clause_is_the_identity_value_for"
@@ -29,7 +29,7 @@ area = "querying"
 ruby = "test_an_empty_where_clause_is_the_identity_value_for_+"
 class = "ActiveRecord::Relation::WhereClauseTest"
 kind = "test"
-status = "untriaged"
+status = "na(R12)"
 
 [[test]]
 id = "relation__where_clause__test_merge_combines_two_where_clauses"
@@ -38,7 +38,7 @@ area = "querying"
 ruby = "test_merge_combines_two_where_clauses"
 class = "ActiveRecord::Relation::WhereClauseTest"
 kind = "test"
-status = "untriaged"
+status = "na(R12)"
 
 [[test]]
 id = "relation__where_clause__test_merge_keeps_the_right_side_when_two_equality_clauses_reference_the_same_column"
@@ -47,7 +47,7 @@ area = "querying"
 ruby = "test_merge_keeps_the_right_side,_when_two_equality_clauses_reference_the_same_column"
 class = "ActiveRecord::Relation::WhereClauseTest"
 kind = "test"
-status = "untriaged"
+status = "na(R12)"
 
 [[test]]
 id = "relation__where_clause__test_merge_removes_bind_parameters_matching_overlapping_equality_clauses"
@@ -56,7 +56,7 @@ area = "querying"
 ruby = "test_merge_removes_bind_parameters_matching_overlapping_equality_clauses"
 class = "ActiveRecord::Relation::WhereClauseTest"
 kind = "test"
-status = "untriaged"
+status = "na(R12)"
 
 [[test]]
 id = "relation__where_clause__test_merge_allows_for_columns_with_the_same_name_from_different_tables"
@@ -65,7 +65,7 @@ area = "querying"
 ruby = "test_merge_allows_for_columns_with_the_same_name_from_different_tables"
 class = "ActiveRecord::Relation::WhereClauseTest"
 kind = "test"
-status = "untriaged"
+status = "na(R12)"
 
 [[test]]
 id = "relation__where_clause__test_merge_with_or_and_correctly_handles_sql_literals_and_attributes"
@@ -74,7 +74,7 @@ area = "querying"
 ruby = "test_merge_with_or/and_correctly_handles_SQL_literals_and_attributes"
 class = "ActiveRecord::Relation::WhereClauseTest"
 kind = "test"
-status = "untriaged"
+status = "na(R12)"
 
 [[test]]
 id = "relation__where_clause__test_a_clause_knows_if_it_is_empty"
@@ -83,7 +83,7 @@ area = "querying"
 ruby = "test_a_clause_knows_if_it_is_empty"
 class = "ActiveRecord::Relation::WhereClauseTest"
 kind = "test"
-status = "untriaged"
+status = "na(R12)"
 
 [[test]]
 id = "relation__where_clause__test_invert_cannot_handle_nil"
@@ -92,7 +92,7 @@ area = "querying"
 ruby = "test_invert_cannot_handle_nil"
 class = "ActiveRecord::Relation::WhereClauseTest"
 kind = "test"
-status = "untriaged"
+status = "na(R12)"
 
 [[test]]
 id = "relation__where_clause__test_invert_wraps_the_ast_inside_a_nand_node"
@@ -101,7 +101,7 @@ area = "querying"
 ruby = "test_invert_wraps_the_ast_inside_a_NAND_node"
 class = "ActiveRecord::Relation::WhereClauseTest"
 kind = "test"
-status = "untriaged"
+status = "na(R12)"
 
 [[test]]
 id = "relation__where_clause__test_except_removes_binary_predicates_referencing_a_given_column"
@@ -110,7 +110,7 @@ area = "querying"
 ruby = "test_except_removes_binary_predicates_referencing_a_given_column"
 class = "ActiveRecord::Relation::WhereClauseTest"
 kind = "test"
-status = "untriaged"
+status = "na(R12)"
 
 [[test]]
 id = "relation__where_clause__test_except_jumps_over_unhandled_binds_like_with_or_correctly"
@@ -119,7 +119,7 @@ area = "querying"
 ruby = "test_except_jumps_over_unhandled_binds_(like_with_OR)_correctly"
 class = "ActiveRecord::Relation::WhereClauseTest"
 kind = "test"
-status = "untriaged"
+status = "na(R12)"
 
 [[test]]
 id = "relation__where_clause__test_ast_groups_its_predicates_with_and"
@@ -128,7 +128,7 @@ area = "querying"
 ruby = "test_ast_groups_its_predicates_with_AND"
 class = "ActiveRecord::Relation::WhereClauseTest"
 kind = "test"
-status = "untriaged"
+status = "na(R12)"
 
 [[test]]
 id = "relation__where_clause__test_ast_wraps_any_sql_literals_in_parenthesis"
@@ -137,7 +137,7 @@ area = "querying"
 ruby = "test_ast_wraps_any_SQL_literals_in_parenthesis"
 class = "ActiveRecord::Relation::WhereClauseTest"
 kind = "test"
-status = "untriaged"
+status = "na(R12)"
 
 [[test]]
 id = "relation__where_clause__test_ast_removes_any_empty_strings"
@@ -146,7 +146,7 @@ area = "querying"
 ruby = "test_ast_removes_any_empty_strings"
 class = "ActiveRecord::Relation::WhereClauseTest"
 kind = "test"
-status = "untriaged"
+status = "na(R12)"
 
 [[test]]
 id = "relation__where_clause__test_or_joins_the_two_clauses_using_or"
@@ -155,7 +155,7 @@ area = "querying"
 ruby = "test_or_joins_the_two_clauses_using_OR"
 class = "ActiveRecord::Relation::WhereClauseTest"
 kind = "test"
-status = "untriaged"
+status = "na(R12)"
 
 [[test]]
 id = "relation__where_clause__test_or_returns_an_empty_where_clause_when_either_side_is_empty"
@@ -164,7 +164,7 @@ area = "querying"
 ruby = "test_or_returns_an_empty_where_clause_when_either_side_is_empty"
 class = "ActiveRecord::Relation::WhereClauseTest"
 kind = "test"
-status = "untriaged"
+status = "na(R12)"
 
 [[test]]
 id = "relation__where_clause__test_or_places_common_conditions_before_the_or"
@@ -173,7 +173,7 @@ area = "querying"
 ruby = "test_or_places_common_conditions_before_the_OR"
 class = "ActiveRecord::Relation::WhereClauseTest"
 kind = "test"
-status = "untriaged"
+status = "na(R12)"
 
 [[test]]
 id = "relation__where_clause__test_or_can_detect_identical_or_as_being_a_common_condition"
@@ -182,7 +182,7 @@ area = "querying"
 ruby = "test_or_can_detect_identical_or_as_being_a_common_condition"
 class = "ActiveRecord::Relation::WhereClauseTest"
 kind = "test"
-status = "untriaged"
+status = "na(R12)"
 
 [[test]]
 id = "relation__where_clause__test_or_will_use_only_common_conditions_if_one_side_only_has_common_conditions"
@@ -191,7 +191,7 @@ area = "querying"
 ruby = "test_or_will_use_only_common_conditions_if_one_side_only_has_common_conditions"
 class = "ActiveRecord::Relation::WhereClauseTest"
 kind = "test"
-status = "untriaged"
+status = "na(R12)"
 
 [[test]]
 id = "relation__where_clause__test_supports_hash_equality"
@@ -200,4 +200,4 @@ area = "querying"
 ruby = "test_supports_hash_equality"
 class = "ActiveRecord::Relation::WhereClauseTest"
 kind = "test"
-status = "untriaged"
+status = "na(R12)"

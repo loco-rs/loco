@@ -11,7 +11,8 @@ area = "associations"
 ruby = "test_extension_on_has_many"
 class = "AssociationsExtensionsTest"
 kind = "def"
-status = "untriaged"
+status = "na(R17)"
+decision = "D53"
 
 [[test]]
 id = "associations__extension__test_extension_on_habtm"
@@ -20,7 +21,8 @@ area = "associations"
 ruby = "test_extension_on_habtm"
 class = "AssociationsExtensionsTest"
 kind = "def"
-status = "untriaged"
+status = "na(R17)"
+decision = "D47"
 
 [[test]]
 id = "associations__extension__test_named_extension_on_habtm"
@@ -29,7 +31,8 @@ area = "associations"
 ruby = "test_named_extension_on_habtm"
 class = "AssociationsExtensionsTest"
 kind = "def"
-status = "untriaged"
+status = "na(R17)"
+decision = "D47"
 
 [[test]]
 id = "associations__extension__test_named_two_extensions_on_habtm"
@@ -38,7 +41,8 @@ area = "associations"
 ruby = "test_named_two_extensions_on_habtm"
 class = "AssociationsExtensionsTest"
 kind = "def"
-status = "untriaged"
+status = "na(R17)"
+decision = "D47"
 
 [[test]]
 id = "associations__extension__test_named_extension_and_block_on_habtm"
@@ -47,7 +51,8 @@ area = "associations"
 ruby = "test_named_extension_and_block_on_habtm"
 class = "AssociationsExtensionsTest"
 kind = "def"
-status = "untriaged"
+status = "na(R17)"
+decision = "D47"
 
 [[test]]
 id = "associations__extension__test_extension_with_scopes"
@@ -56,7 +61,8 @@ area = "associations"
 ruby = "test_extension_with_scopes"
 class = "AssociationsExtensionsTest"
 kind = "def"
-status = "untriaged"
+status = "na(R17)"
+decision = "D53"
 
 [[test]]
 id = "associations__extension__test_extension_with_dirty_target"
@@ -65,7 +71,7 @@ area = "associations"
 ruby = "test_extension_with_dirty_target"
 class = "AssociationsExtensionsTest"
 kind = "def"
-status = "untriaged"
+status = "na(R01)"
 
 [[test]]
 id = "associations__extension__test_marshalling_extensions"
@@ -74,7 +80,7 @@ area = "associations"
 ruby = "test_marshalling_extensions"
 class = "AssociationsExtensionsTest"
 kind = "def"
-status = "untriaged"
+status = "na(R09)"
 
 [[test]]
 id = "associations__extension__test_marshalling_named_extensions"
@@ -83,7 +89,7 @@ area = "associations"
 ruby = "test_marshalling_named_extensions"
 class = "AssociationsExtensionsTest"
 kind = "def"
-status = "untriaged"
+status = "na(R09)"
 
 [[test]]
 id = "associations__extension__test_extension_name"
@@ -92,7 +98,8 @@ area = "associations"
 ruby = "test_extension_name"
 class = "AssociationsExtensionsTest"
 kind = "def"
-status = "untriaged"
+status = "na(R17)"
+decision = "D53"
 
 [[test]]
 id = "associations__extension__test_proxy_association_after_scoped"
@@ -101,7 +108,8 @@ area = "associations"
 ruby = "test_proxy_association_after_scoped"
 class = "AssociationsExtensionsTest"
 kind = "def"
-status = "untriaged"
+status = "na(R17)"
+decision = "D53"
 
 [[test]]
 id = "associations__extension__test_association_with_default_scope"
@@ -110,4 +118,6 @@ area = "associations"
 ruby = "test_association_with_default_scope"
 class = "AssociationsExtensionsTest"
 kind = "def"
-status = "untriaged"
+status = "na(R17)"
+decision = "D53"
+

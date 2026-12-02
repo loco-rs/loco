@@ -11,7 +11,7 @@ area = "migrations"
 ruby = "test_schema_migration_is_different_for_different_connections"
 class = "MultiDbMigratorTest"
 kind = "def"
-status = "untriaged"
+status = "na(R07)"
 
 [[test]]
 id = "multi_db_migrator__test_finds_migrations"
@@ -20,7 +20,7 @@ area = "migrations"
 ruby = "test_finds_migrations"
 class = "MultiDbMigratorTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "multi_db_migrator__test_migrations_status"
@@ -29,7 +29,7 @@ area = "migrations"
 ruby = "test_migrations_status"
 class = "MultiDbMigratorTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "multi_db_migrator__test_get_all_versions"
@@ -38,7 +38,7 @@ area = "migrations"
 ruby = "test_get_all_versions"
 class = "MultiDbMigratorTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "multi_db_migrator__test_finds_pending_migrations"
@@ -47,7 +47,7 @@ area = "migrations"
 ruby = "test_finds_pending_migrations"
 class = "MultiDbMigratorTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "multi_db_migrator__test_migrator_db_has_no_schema_migrations_table"
@@ -56,7 +56,7 @@ area = "migrations"
 ruby = "test_migrator_db_has_no_schema_migrations_table"
 class = "MultiDbMigratorTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "multi_db_migrator__test_migrator_forward"
@@ -65,7 +65,7 @@ area = "migrations"
 ruby = "test_migrator_forward"
 class = "MultiDbMigratorTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "multi_db_migrator__test_internal_metadata_stores_environment"
@@ -74,4 +74,4 @@ area = "migrations"
 ruby = "test_internal_metadata_stores_environment"
 class = "MultiDbMigratorTest"
 kind = "def"
-status = "untriaged"
+status = "deferred(internal-metadata)"

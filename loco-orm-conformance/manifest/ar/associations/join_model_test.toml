@@ -11,7 +11,7 @@ area = "associations"
 ruby = "test_has_many"
 class = "AssociationsJoinModelTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "associations__join_model__test_has_many_inherited"
@@ -20,7 +20,7 @@ area = "associations"
 ruby = "test_has_many_inherited"
 class = "AssociationsJoinModelTest"
 kind = "def"
-status = "untriaged"
+status = "na(R05)"
 
 [[test]]
 id = "associations__join_model__test_inherited_has_many"
@@ -29,7 +29,7 @@ area = "associations"
 ruby = "test_inherited_has_many"
 class = "AssociationsJoinModelTest"
 kind = "def"
-status = "untriaged"
+status = "na(R05)"
 
 [[test]]
 id = "associations__join_model__test_has_many_distinct_through_join_model"
@@ -38,7 +38,7 @@ area = "associations"
 ruby = "test_has_many_distinct_through_join_model"
 class = "AssociationsJoinModelTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "associations__join_model__test_has_many_distinct_through_count"
@@ -47,7 +47,7 @@ area = "associations"
 ruby = "test_has_many_distinct_through_count"
 class = "AssociationsJoinModelTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "associations__join_model__test_has_many_distinct_through_find"
@@ -56,7 +56,7 @@ area = "associations"
 ruby = "test_has_many_distinct_through_find"
 class = "AssociationsJoinModelTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "associations__join_model__test_polymorphic_has_many_going_through_join_model"
@@ -65,7 +65,7 @@ area = "associations"
 ruby = "test_polymorphic_has_many_going_through_join_model"
 class = "AssociationsJoinModelTest"
 kind = "def"
-status = "untriaged"
+status = "na(R01)"
 
 [[test]]
 id = "associations__join_model__test_count_polymorphic_has_many"
@@ -74,7 +74,7 @@ area = "associations"
 ruby = "test_count_polymorphic_has_many"
 class = "AssociationsJoinModelTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "associations__join_model__test_polymorphic_has_many_going_through_join_model_with_find"
@@ -83,7 +83,7 @@ area = "associations"
 ruby = "test_polymorphic_has_many_going_through_join_model_with_find"
 class = "AssociationsJoinModelTest"
 kind = "def"
-status = "untriaged"
+status = "na(R01)"
 
 [[test]]
 id = "associations__join_model__test_polymorphic_has_many_going_through_join_model_with_include_on_source_reflection"
@@ -92,7 +92,7 @@ area = "associations"
 ruby = "test_polymorphic_has_many_going_through_join_model_with_include_on_source_reflection"
 class = "AssociationsJoinModelTest"
 kind = "def"
-status = "untriaged"
+status = "na(R01)"
 
 [[test]]
 id = "associations__join_model__test_polymorphic_has_many_going_through_join_model_with_include_on_source_reflection_with_find"
@@ -101,7 +101,7 @@ area = "associations"
 ruby = "test_polymorphic_has_many_going_through_join_model_with_include_on_source_reflection_with_find"
 class = "AssociationsJoinModelTest"
 kind = "def"
-status = "untriaged"
+status = "na(R01)"
 
 [[test]]
 id = "associations__join_model__test_polymorphic_has_many_going_through_join_model_with_custom_select_and_joins"
@@ -110,7 +110,7 @@ area = "associations"
 ruby = "test_polymorphic_has_many_going_through_join_model_with_custom_select_and_joins"
 class = "AssociationsJoinModelTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "associations__join_model__test_polymorphic_has_many_going_through_join_model_with_custom_foreign_key"
@@ -119,7 +119,7 @@ area = "associations"
 ruby = "test_polymorphic_has_many_going_through_join_model_with_custom_foreign_key"
 class = "AssociationsJoinModelTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "associations__join_model__test_polymorphic_has_many_create_model_with_inheritance_and_custom_base_class"
@@ -128,7 +128,7 @@ area = "associations"
 ruby = "test_polymorphic_has_many_create_model_with_inheritance_and_custom_base_class"
 class = "AssociationsJoinModelTest"
 kind = "def"
-status = "untriaged"
+status = "na(R05)"
 
 [[test]]
 id = "associations__join_model__test_polymorphic_has_many_going_through_join_model_with_inheritance"
@@ -137,7 +137,7 @@ area = "associations"
 ruby = "test_polymorphic_has_many_going_through_join_model_with_inheritance"
 class = "AssociationsJoinModelTest"
 kind = "def"
-status = "untriaged"
+status = "na(R05)"
 
 [[test]]
 id = "associations__join_model__test_polymorphic_has_many_going_through_join_model_with_inheritance_with_custom_class_name"
@@ -146,7 +146,7 @@ area = "associations"
 ruby = "test_polymorphic_has_many_going_through_join_model_with_inheritance_with_custom_class_name"
 class = "AssociationsJoinModelTest"
 kind = "def"
-status = "untriaged"
+status = "na(R05)"
 
 [[test]]
 id = "associations__join_model__test_polymorphic_has_many_create_model_with_inheritance"
@@ -155,7 +155,7 @@ area = "associations"
 ruby = "test_polymorphic_has_many_create_model_with_inheritance"
 class = "AssociationsJoinModelTest"
 kind = "def"
-status = "untriaged"
+status = "na(R05)"
 
 [[test]]
 id = "associations__join_model__test_polymorphic_has_one_create_model_with_inheritance"
@@ -164,7 +164,7 @@ area = "associations"
 ruby = "test_polymorphic_has_one_create_model_with_inheritance"
 class = "AssociationsJoinModelTest"
 kind = "def"
-status = "untriaged"
+status = "na(R05)"
 
 [[test]]
 id = "associations__join_model__test_set_polymorphic_has_many"
@@ -173,7 +173,7 @@ area = "associations"
 ruby = "test_set_polymorphic_has_many"
 class = "AssociationsJoinModelTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "associations__join_model__test_set_polymorphic_has_one"
@@ -182,7 +182,7 @@ area = "associations"
 ruby = "test_set_polymorphic_has_one"
 class = "AssociationsJoinModelTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "associations__join_model__test_set_polymorphic_has_one_on_new_record"
@@ -191,7 +191,7 @@ area = "associations"
 ruby = "test_set_polymorphic_has_one_on_new_record"
 class = "AssociationsJoinModelTest"
 kind = "def"
-status = "untriaged"
+status = "na(R18)"
 
 [[test]]
 id = "associations__join_model__test_create_polymorphic_has_many_with_scope"
@@ -200,7 +200,7 @@ area = "associations"
 ruby = "test_create_polymorphic_has_many_with_scope"
 class = "AssociationsJoinModelTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "associations__join_model__test_create_bang_polymorphic_with_has_many_scope"
@@ -209,7 +209,7 @@ area = "associations"
 ruby = "test_create_bang_polymorphic_with_has_many_scope"
 class = "AssociationsJoinModelTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "associations__join_model__test_create_polymorphic_has_one_with_scope"
@@ -218,7 +218,7 @@ area = "associations"
 ruby = "test_create_polymorphic_has_one_with_scope"
 class = "AssociationsJoinModelTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "associations__join_model__test_delete_polymorphic_has_many_with_delete_all"
@@ -227,7 +227,7 @@ area = "associations"
 ruby = "test_delete_polymorphic_has_many_with_delete_all"
 class = "AssociationsJoinModelTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "associations__join_model__test_delete_polymorphic_has_many_with_destroy"
@@ -236,7 +236,7 @@ area = "associations"
 ruby = "test_delete_polymorphic_has_many_with_destroy"
 class = "AssociationsJoinModelTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "associations__join_model__test_delete_polymorphic_has_many_with_nullify"
@@ -245,7 +245,7 @@ area = "associations"
 ruby = "test_delete_polymorphic_has_many_with_nullify"
 class = "AssociationsJoinModelTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "associations__join_model__test_delete_polymorphic_has_one_with_destroy"
@@ -254,7 +254,7 @@ area = "associations"
 ruby = "test_delete_polymorphic_has_one_with_destroy"
 class = "AssociationsJoinModelTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "associations__join_model__test_delete_polymorphic_has_one_with_nullify"
@@ -263,7 +263,7 @@ area = "associations"
 ruby = "test_delete_polymorphic_has_one_with_nullify"
 class = "AssociationsJoinModelTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "associations__join_model__test_has_many_with_piggyback"
@@ -272,7 +272,7 @@ area = "associations"
 ruby = "test_has_many_with_piggyback"
 class = "AssociationsJoinModelTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "associations__join_model__test_create_through_has_many_with_piggyback"
@@ -281,7 +281,7 @@ area = "associations"
 ruby = "test_create_through_has_many_with_piggyback"
 class = "AssociationsJoinModelTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "associations__join_model__test_include_has_many_through"
@@ -290,7 +290,7 @@ area = "associations"
 ruby = "test_include_has_many_through"
 class = "AssociationsJoinModelTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "associations__join_model__test_include_polymorphic_has_one"
@@ -299,7 +299,7 @@ area = "associations"
 ruby = "test_include_polymorphic_has_one"
 class = "AssociationsJoinModelTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "associations__join_model__test_include_polymorphic_has_one_defined_in_abstract_parent"
@@ -308,7 +308,7 @@ area = "associations"
 ruby = "test_include_polymorphic_has_one_defined_in_abstract_parent"
 class = "AssociationsJoinModelTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "associations__join_model__test_include_polymorphic_has_many_through"
@@ -317,7 +317,7 @@ area = "associations"
 ruby = "test_include_polymorphic_has_many_through"
 class = "AssociationsJoinModelTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "associations__join_model__test_include_polymorphic_has_many"
@@ -326,7 +326,7 @@ area = "associations"
 ruby = "test_include_polymorphic_has_many"
 class = "AssociationsJoinModelTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "associations__join_model__test_has_many_find_all"
@@ -335,7 +335,7 @@ area = "associations"
 ruby = "test_has_many_find_all"
 class = "AssociationsJoinModelTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "associations__join_model__test_has_many_find_first"
@@ -344,7 +344,7 @@ area = "associations"
 ruby = "test_has_many_find_first"
 class = "AssociationsJoinModelTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "associations__join_model__test_has_many_with_hash_conditions"
@@ -353,7 +353,7 @@ area = "associations"
 ruby = "test_has_many_with_hash_conditions"
 class = "AssociationsJoinModelTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "associations__join_model__test_has_many_find_conditions"
@@ -362,7 +362,7 @@ area = "associations"
 ruby = "test_has_many_find_conditions"
 class = "AssociationsJoinModelTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "associations__join_model__test_has_many_array_methods_called_by_method_missing"
@@ -371,7 +371,7 @@ area = "associations"
 ruby = "test_has_many_array_methods_called_by_method_missing"
 class = "AssociationsJoinModelTest"
 kind = "def"
-status = "untriaged"
+status = "na(R02)"
 
 [[test]]
 id = "associations__join_model__test_has_many_going_through_join_model_with_custom_foreign_key"
@@ -380,7 +380,7 @@ area = "associations"
 ruby = "test_has_many_going_through_join_model_with_custom_foreign_key"
 class = "AssociationsJoinModelTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "associations__join_model__test_has_many_going_through_join_model_with_custom_primary_key"
@@ -389,7 +389,7 @@ area = "associations"
 ruby = "test_has_many_going_through_join_model_with_custom_primary_key"
 class = "AssociationsJoinModelTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "associations__join_model__test_has_many_going_through_polymorphic_join_model_with_custom_primary_key"
@@ -398,7 +398,7 @@ area = "associations"
 ruby = "test_has_many_going_through_polymorphic_join_model_with_custom_primary_key"
 class = "AssociationsJoinModelTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "associations__join_model__test_has_many_through_with_custom_primary_key_on_belongs_to_source"
@@ -407,7 +407,7 @@ area = "associations"
 ruby = "test_has_many_through_with_custom_primary_key_on_belongs_to_source"
 class = "AssociationsJoinModelTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "associations__join_model__test_has_many_through_with_custom_primary_key_on_has_many_source"
@@ -416,7 +416,7 @@ area = "associations"
 ruby = "test_has_many_through_with_custom_primary_key_on_has_many_source"
 class = "AssociationsJoinModelTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "associations__join_model__test_belongs_to_polymorphic_with_counter_cache"
@@ -425,7 +425,7 @@ area = "associations"
 ruby = "test_belongs_to_polymorphic_with_counter_cache"
 class = "AssociationsJoinModelTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "associations__join_model__test_unavailable_through_reflection"
@@ -434,7 +434,7 @@ area = "associations"
 ruby = "test_unavailable_through_reflection"
 class = "AssociationsJoinModelTest"
 kind = "def"
-status = "untriaged"
+status = "compile-fail"
 
 [[test]]
 id = "associations__join_model__test_exceptions_have_suggestions_for_fix"
@@ -443,7 +443,7 @@ area = "associations"
 ruby = "test_exceptions_have_suggestions_for_fix"
 class = "AssociationsJoinModelTest"
 kind = "def"
-status = "untriaged"
+status = "compile-fail"
 
 [[test]]
 id = "associations__join_model__test_has_many_through_join_model_with_conditions"
@@ -452,7 +452,7 @@ area = "associations"
 ruby = "test_has_many_through_join_model_with_conditions"
 class = "AssociationsJoinModelTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "associations__join_model__test_has_many_polymorphic"
@@ -461,7 +461,7 @@ area = "associations"
 ruby = "test_has_many_polymorphic"
 class = "AssociationsJoinModelTest"
 kind = "def"
-status = "untriaged"
+status = "compile-fail"
 
 [[test]]
 id = "associations__join_model__test_has_many_polymorphic_with_source_type"
@@ -470,7 +470,7 @@ area = "associations"
 ruby = "test_has_many_polymorphic_with_source_type"
 class = "AssociationsJoinModelTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "associations__join_model__test_has_many_polymorphic_associations_merges_through_scope"
@@ -479,7 +479,7 @@ area = "associations"
 ruby = "test_has_many_polymorphic_associations_merges_through_scope"
 class = "AssociationsJoinModelTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "associations__join_model__test_eager_has_many_polymorphic_with_source_type"
@@ -488,7 +488,7 @@ area = "associations"
 ruby = "test_eager_has_many_polymorphic_with_source_type"
 class = "AssociationsJoinModelTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "associations__join_model__test_has_many_through_has_many_find_all"
@@ -497,7 +497,7 @@ area = "associations"
 ruby = "test_has_many_through_has_many_find_all"
 class = "AssociationsJoinModelTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "associations__join_model__test_has_many_through_has_many_find_all_with_custom_class"
@@ -506,7 +506,7 @@ area = "associations"
 ruby = "test_has_many_through_has_many_find_all_with_custom_class"
 class = "AssociationsJoinModelTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "associations__join_model__test_has_many_through_has_many_find_first"
@@ -515,7 +515,7 @@ area = "associations"
 ruby = "test_has_many_through_has_many_find_first"
 class = "AssociationsJoinModelTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "associations__join_model__test_has_many_through_has_many_find_conditions"
@@ -524,7 +524,7 @@ area = "associations"
 ruby = "test_has_many_through_has_many_find_conditions"
 class = "AssociationsJoinModelTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "associations__join_model__test_has_many_through_has_many_find_by_id"
@@ -533,7 +533,7 @@ area = "associations"
 ruby = "test_has_many_through_has_many_find_by_id"
 class = "AssociationsJoinModelTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "associations__join_model__test_has_many_through_polymorphic_has_one"
@@ -542,7 +542,7 @@ area = "associations"
 ruby = "test_has_many_through_polymorphic_has_one"
 class = "AssociationsJoinModelTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "associations__join_model__test_has_many_through_polymorphic_has_many"
@@ -551,7 +551,7 @@ area = "associations"
 ruby = "test_has_many_through_polymorphic_has_many"
 class = "AssociationsJoinModelTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "associations__join_model__test_include_has_many_through_polymorphic_has_many"
@@ -560,7 +560,7 @@ area = "associations"
 ruby = "test_include_has_many_through_polymorphic_has_many"
 class = "AssociationsJoinModelTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "associations__join_model__test_eager_load_has_many_through_has_many"
@@ -569,7 +569,7 @@ area = "associations"
 ruby = "test_eager_load_has_many_through_has_many"
 class = "AssociationsJoinModelTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "associations__join_model__test_eager_load_has_many_through_has_many_with_conditions"
@@ -578,7 +578,7 @@ area = "associations"
 ruby = "test_eager_load_has_many_through_has_many_with_conditions"
 class = "AssociationsJoinModelTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "associations__join_model__test_eager_belongs_to_and_has_one_not_singularized"
@@ -587,7 +587,7 @@ area = "associations"
 ruby = "test_eager_belongs_to_and_has_one_not_singularized"
 class = "AssociationsJoinModelTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "associations__join_model__test_self_referential_has_many_through"
@@ -596,7 +596,7 @@ area = "associations"
 ruby = "test_self_referential_has_many_through"
 class = "AssociationsJoinModelTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "associations__join_model__test_add_to_self_referential_has_many_through"
@@ -605,7 +605,7 @@ area = "associations"
 ruby = "test_add_to_self_referential_has_many_through"
 class = "AssociationsJoinModelTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "associations__join_model__test_has_many_through_uses_conditions_specified_on_the_has_many_association"
@@ -614,7 +614,7 @@ area = "associations"
 ruby = "test_has_many_through_uses_conditions_specified_on_the_has_many_association"
 class = "AssociationsJoinModelTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "associations__join_model__test_has_many_through_uses_correct_attributes"
@@ -623,7 +623,7 @@ area = "associations"
 ruby = "test_has_many_through_uses_correct_attributes"
 class = "AssociationsJoinModelTest"
 kind = "def"
-status = "untriaged"
+status = "na(R11)"
 
 [[test]]
 id = "associations__join_model__test_associating_unsaved_records_with_has_many_through"
@@ -632,7 +632,7 @@ area = "associations"
 ruby = "test_associating_unsaved_records_with_has_many_through"
 class = "AssociationsJoinModelTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "associations__join_model__test_create_associate_when_adding_to_has_many_through"
@@ -641,7 +641,7 @@ area = "associations"
 ruby = "test_create_associate_when_adding_to_has_many_through"
 class = "AssociationsJoinModelTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "associations__join_model__test_add_to_join_table_with_no_id"
@@ -650,7 +650,7 @@ area = "associations"
 ruby = "test_add_to_join_table_with_no_id"
 class = "AssociationsJoinModelTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "associations__join_model__test_has_many_through_collection_size_doesnt_load_target_if_not_loaded"
@@ -659,7 +659,7 @@ area = "associations"
 ruby = "test_has_many_through_collection_size_doesnt_load_target_if_not_loaded"
 class = "AssociationsJoinModelTest"
 kind = "def"
-status = "untriaged"
+status = "na(R01)"
 
 [[test]]
 id = "associations__join_model__test_has_many_through_collection_size_uses_counter_cache_if_it_exists"
@@ -668,7 +668,7 @@ area = "associations"
 ruby = "test_has_many_through_collection_size_uses_counter_cache_if_it_exists"
 class = "AssociationsJoinModelTest"
 kind = "def"
-status = "untriaged"
+status = "na(R01)"
 
 [[test]]
 id = "associations__join_model__test_adding_junk_to_has_many_through_should_raise_type_mismatch"
@@ -677,7 +677,7 @@ area = "associations"
 ruby = "test_adding_junk_to_has_many_through_should_raise_type_mismatch"
 class = "AssociationsJoinModelTest"
 kind = "def"
-status = "untriaged"
+status = "compile-fail"
 
 [[test]]
 id = "associations__join_model__test_adding_to_has_many_through_should_return_self"
@@ -686,7 +686,7 @@ area = "associations"
 ruby = "test_adding_to_has_many_through_should_return_self"
 class = "AssociationsJoinModelTest"
 kind = "def"
-status = "untriaged"
+status = "na(R01)"
 
 [[test]]
 id = "associations__join_model__test_delete_associate_when_deleting_from_has_many_through_with_nonstandard_id"
@@ -695,7 +695,7 @@ area = "associations"
 ruby = "test_delete_associate_when_deleting_from_has_many_through_with_nonstandard_id"
 class = "AssociationsJoinModelTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "associations__join_model__test_delete_associate_when_deleting_from_has_many_through"
@@ -704,7 +704,7 @@ area = "associations"
 ruby = "test_delete_associate_when_deleting_from_has_many_through"
 class = "AssociationsJoinModelTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "associations__join_model__test_delete_associate_when_deleting_from_has_many_through_with_multiple_tags"
@@ -713,7 +713,7 @@ area = "associations"
 ruby = "test_delete_associate_when_deleting_from_has_many_through_with_multiple_tags"
 class = "AssociationsJoinModelTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "associations__join_model__test_deleting_junk_from_has_many_through_should_raise_type_mismatch"
@@ -722,7 +722,7 @@ area = "associations"
 ruby = "test_deleting_junk_from_has_many_through_should_raise_type_mismatch"
 class = "AssociationsJoinModelTest"
 kind = "def"
-status = "untriaged"
+status = "compile-fail"
 
 [[test]]
 id = "associations__join_model__test_deleting_by_integer_id_from_has_many_through"
@@ -731,7 +731,7 @@ area = "associations"
 ruby = "test_deleting_by_integer_id_from_has_many_through"
 class = "AssociationsJoinModelTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "associations__join_model__test_deleting_by_string_id_from_has_many_through"
@@ -740,7 +740,7 @@ area = "associations"
 ruby = "test_deleting_by_string_id_from_has_many_through"
 class = "AssociationsJoinModelTest"
 kind = "def"
-status = "untriaged"
+status = "compile-fail"
 
 [[test]]
 id = "associations__join_model__test_has_many_through_sum_uses_calculations"
@@ -749,7 +749,7 @@ area = "associations"
 ruby = "test_has_many_through_sum_uses_calculations"
 class = "AssociationsJoinModelTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "associations__join_model__test_calculations_on_has_many_through_should_disambiguate_fields"
@@ -758,7 +758,7 @@ area = "associations"
 ruby = "test_calculations_on_has_many_through_should_disambiguate_fields"
 class = "AssociationsJoinModelTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "associations__join_model__test_calculations_on_has_many_through_should_not_disambiguate_fields_unless_necessary"
@@ -767,7 +767,7 @@ area = "associations"
 ruby = "test_calculations_on_has_many_through_should_not_disambiguate_fields_unless_necessary"
 class = "AssociationsJoinModelTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "associations__join_model__test_has_many_through_has_many_with_sti"
@@ -776,7 +776,7 @@ area = "associations"
 ruby = "test_has_many_through_has_many_with_sti"
 class = "AssociationsJoinModelTest"
 kind = "def"
-status = "untriaged"
+status = "na(R05)"
 
 [[test]]
 id = "associations__join_model__test_distinct_has_many_through_should_retain_order"
@@ -785,7 +785,7 @@ area = "associations"
 ruby = "test_distinct_has_many_through_should_retain_order"
 class = "AssociationsJoinModelTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "associations__join_model__test_polymorphic_has_many"
@@ -794,7 +794,7 @@ area = "associations"
 ruby = "test_polymorphic_has_many"
 class = "AssociationsJoinModelTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "associations__join_model__test_polymorphic_has_one"
@@ -803,7 +803,7 @@ area = "associations"
 ruby = "test_polymorphic_has_one"
 class = "AssociationsJoinModelTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "associations__join_model__test_polymorphic_belongs_to"
@@ -812,7 +812,7 @@ area = "associations"
 ruby = "test_polymorphic_belongs_to"
 class = "AssociationsJoinModelTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "associations__join_model__test_preload_polymorphic_has_many_through"
@@ -821,7 +821,7 @@ area = "associations"
 ruby = "test_preload_polymorphic_has_many_through"
 class = "AssociationsJoinModelTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "associations__join_model__test_preload_polymorph_many_types"
@@ -830,7 +830,7 @@ area = "associations"
 ruby = "test_preload_polymorph_many_types"
 class = "AssociationsJoinModelTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "associations__join_model__test_preload_nil_polymorphic_belongs_to"
@@ -839,7 +839,7 @@ area = "associations"
 ruby = "test_preload_nil_polymorphic_belongs_to"
 class = "AssociationsJoinModelTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "associations__join_model__test_preload_polymorphic_has_many"
@@ -848,7 +848,7 @@ area = "associations"
 ruby = "test_preload_polymorphic_has_many"
 class = "AssociationsJoinModelTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "associations__join_model__test_belongs_to_shared_parent"
@@ -857,7 +857,7 @@ area = "associations"
 ruby = "test_belongs_to_shared_parent"
 class = "AssociationsJoinModelTest"
 kind = "def"
-status = "untriaged"
+status = "na(R01)"
 
 [[test]]
 id = "associations__join_model__test_has_many_through_include_uses_array_include_after_loaded"
@@ -866,7 +866,7 @@ area = "associations"
 ruby = "test_has_many_through_include_uses_array_include_after_loaded"
 class = "AssociationsJoinModelTest"
 kind = "def"
-status = "untriaged"
+status = "na(R01)"
 
 [[test]]
 id = "associations__join_model__test_has_many_through_include_checks_if_record_exists_if_target_not_loaded"
@@ -875,7 +875,7 @@ area = "associations"
 ruby = "test_has_many_through_include_checks_if_record_exists_if_target_not_loaded"
 class = "AssociationsJoinModelTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "associations__join_model__test_has_many_through_include_returns_false_for_non_matching_record_to_verify_scoping"
@@ -884,7 +884,7 @@ area = "associations"
 ruby = "test_has_many_through_include_returns_false_for_non_matching_record_to_verify_scoping"
 class = "AssociationsJoinModelTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "associations__join_model__test_has_many_through_goes_through_all_sti_classes"
@@ -893,7 +893,7 @@ area = "associations"
 ruby = "test_has_many_through_goes_through_all_sti_classes"
 class = "AssociationsJoinModelTest"
 kind = "def"
-status = "untriaged"
+status = "na(R05)"
 
 [[test]]
 id = "associations__join_model__test_has_many_with_pluralize_table_names_false"
@@ -902,7 +902,7 @@ area = "associations"
 ruby = "test_has_many_with_pluralize_table_names_false"
 class = "AssociationsJoinModelTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "associations__join_model__test_proper_error_message_for_eager_load_and_includes_association_errors"
@@ -911,7 +911,7 @@ area = "associations"
 ruby = "test_proper_error_message_for_eager_load_and_includes_association_errors"
 class = "AssociationsJoinModelTest"
 kind = "def"
-status = "untriaged"
+status = "compile-fail"
 
 [[test]]
 id = "associations__join_model__test_eager_association_with_scope_with_string_joins"
@@ -920,4 +920,4 @@ area = "associations"
 ruby = "test_eager_association_with_scope_with_string_joins"
 class = "AssociationsJoinModelTest"
 kind = "def"
-status = "untriaged"
+status = "port"

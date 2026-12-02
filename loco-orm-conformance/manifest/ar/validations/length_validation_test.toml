@@ -11,7 +11,7 @@ area = "validations"
 ruby = "test_validates_size_of_association"
 class = "LengthValidationTest"
 kind = "def"
-status = "untriaged"
+status = "na(R18)"
 
 [[test]]
 id = "validations__length_validation__test_validates_size_of_association_using_within"
@@ -20,7 +20,7 @@ area = "validations"
 ruby = "test_validates_size_of_association_using_within"
 class = "LengthValidationTest"
 kind = "def"
-status = "untriaged"
+status = "na(R18)"
 
 [[test]]
 id = "validations__length_validation__test_validates_size_of_association_utf8"
@@ -29,7 +29,7 @@ area = "validations"
 ruby = "test_validates_size_of_association_utf8"
 class = "LengthValidationTest"
 kind = "def"
-status = "untriaged"
+status = "na(R18)"
 
 [[test]]
 id = "validations__length_validation__test_validates_size_of_respects_records_marked_for_destruction"
@@ -38,7 +38,7 @@ area = "validations"
 ruby = "test_validates_size_of_respects_records_marked_for_destruction"
 class = "LengthValidationTest"
 kind = "def"
-status = "untriaged"
+status = "na(R18)"
 
 [[test]]
 id = "validations__length_validation__test_validates_length_of_virtual_attribute_on_model"
@@ -47,4 +47,4 @@ area = "validations"
 ruby = "test_validates_length_of_virtual_attribute_on_model"
 class = "LengthValidationTest"
 kind = "def"
-status = "untriaged"
+status = "na(R11)"

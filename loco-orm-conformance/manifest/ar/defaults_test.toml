@@ -11,7 +11,7 @@ area = "persistence"
 ruby = "test_nil_defaults_for_not_null_columns"
 class = "DefaultTest"
 kind = "def"
-status = "untriaged"
+status = "na(R10)"
 
 [[test]]
 id = "defaults__test_multiline_default_text"
@@ -20,7 +20,7 @@ area = "persistence"
 ruby = "test_multiline_default_text"
 class = "DefaultTest"
 kind = "def"
-status = "untriaged"
+status = "na(R10)"
 
 [[test]]
 id = "defaults__test_default_positive_integer"
@@ -29,7 +29,7 @@ area = "persistence"
 ruby = "test_default_positive_integer"
 class = "DefaultNumbersTest"
 kind = "def"
-status = "untriaged"
+status = "na(R10)"
 
 [[test]]
 id = "defaults__test_default_negative_integer"
@@ -38,7 +38,7 @@ area = "persistence"
 ruby = "test_default_negative_integer"
 class = "DefaultNumbersTest"
 kind = "def"
-status = "untriaged"
+status = "na(R10)"
 
 [[test]]
 id = "defaults__test_default_decimal_number"
@@ -47,7 +47,7 @@ area = "persistence"
 ruby = "test_default_decimal_number"
 class = "DefaultNumbersTest"
 kind = "def"
-status = "untriaged"
+status = "na(R10)"
 
 [[test]]
 id = "defaults__test_default_strings"
@@ -56,7 +56,7 @@ area = "persistence"
 ruby = "test_default_strings"
 class = "DefaultStringsTest"
 kind = "def"
-status = "untriaged"
+status = "na(R10)"
 
 [[test]]
 id = "defaults__test_default_strings_containing_single_quotes"
@@ -65,7 +65,7 @@ area = "persistence"
 ruby = "test_default_strings_containing_single_quotes"
 class = "DefaultStringsTest"
 kind = "def"
-status = "untriaged"
+status = "na(R10)"
 
 [[test]]
 id = "defaults__test_default_varbinary_string"
@@ -74,7 +74,7 @@ area = "persistence"
 ruby = "test_default_varbinary_string"
 class = "DefaultBinaryTest"
 kind = "def"
-status = "untriaged"
+status = "na(R10)"
 
 [[test]]
 id = "defaults__test_default_binary_string"
@@ -83,7 +83,7 @@ area = "persistence"
 ruby = "test_default_binary_string"
 class = "DefaultBinaryTest"
 kind = "def"
-status = "untriaged"
+status = "na(R10)"
 
 [[test]]
 id = "defaults__test_default_varbinary_string_that_looks_like_hex"
@@ -92,7 +92,7 @@ area = "persistence"
 ruby = "test_default_varbinary_string_that_looks_like_hex"
 class = "DefaultBinaryTest"
 kind = "def"
-status = "untriaged"
+status = "na(R10)"
 
 [[test]]
 id = "defaults__test_default_texts"
@@ -101,7 +101,7 @@ area = "persistence"
 ruby = "test_default_texts"
 class = "DefaultTextTest"
 kind = "def"
-status = "untriaged"
+status = "na(R10)"
 
 [[test]]
 id = "defaults__test_default_texts_containing_single_quotes"
@@ -110,7 +110,7 @@ area = "persistence"
 ruby = "test_default_texts_containing_single_quotes"
 class = "DefaultTextTest"
 kind = "def"
-status = "untriaged"
+status = "na(R10)"
 
 [[test]]
 id = "defaults__test_schema_dump_includes_default_expression"
@@ -119,7 +119,7 @@ area = "persistence"
 ruby = "test_schema_dump_includes_default_expression"
 class = "PostgresqlDefaultExpressionTest"
 kind = "test"
-status = "untriaged"
+status = "na(R10)"
 
 [[test]]
 id = "defaults__test_schema_dump_includes_default_expression_2"
@@ -128,7 +128,7 @@ area = "persistence"
 ruby = "test_schema_dump_includes_default_expression"
 class = "MysqlDefaultExpressionTest"
 kind = "test"
-status = "untriaged"
+status = "na(R15)"
 
 [[test]]
 id = "defaults__test_schema_dump_includes_default_expression_with_single_quotes_reflected_correctly"
@@ -137,7 +137,7 @@ area = "persistence"
 ruby = "test_schema_dump_includes_default_expression_with_single_quotes_reflected_correctly"
 class = "MysqlDefaultExpressionTest"
 kind = "test"
-status = "untriaged"
+status = "na(R15)"
 
 [[test]]
 id = "defaults__test_schema_dump_datetime_includes_default_expression"
@@ -146,7 +146,7 @@ area = "persistence"
 ruby = "test_schema_dump_datetime_includes_default_expression"
 class = "MysqlDefaultExpressionTest"
 kind = "test"
-status = "untriaged"
+status = "na(R15)"
 
 [[test]]
 id = "defaults__test_schema_dump_datetime_includes_precise_default_expression"
@@ -155,7 +155,7 @@ area = "persistence"
 ruby = "test_schema_dump_datetime_includes_precise_default_expression"
 class = "MysqlDefaultExpressionTest"
 kind = "test"
-status = "untriaged"
+status = "na(R15)"
 
 [[test]]
 id = "defaults__test_schema_dump_datetime_includes_precise_default_expression_with_on_update"
@@ -164,7 +164,7 @@ area = "persistence"
 ruby = "test_schema_dump_datetime_includes_precise_default_expression_with_on_update"
 class = "MysqlDefaultExpressionTest"
 kind = "test"
-status = "untriaged"
+status = "na(R15)"
 
 [[test]]
 id = "defaults__test_schema_dump_timestamp_includes_default_expression"
@@ -173,7 +173,7 @@ area = "persistence"
 ruby = "test_schema_dump_timestamp_includes_default_expression"
 class = "MysqlDefaultExpressionTest"
 kind = "test"
-status = "untriaged"
+status = "na(R15)"
 
 [[test]]
 id = "defaults__test_schema_dump_timestamp_includes_precise_default_expression"
@@ -182,7 +182,7 @@ area = "persistence"
 ruby = "test_schema_dump_timestamp_includes_precise_default_expression"
 class = "MysqlDefaultExpressionTest"
 kind = "test"
-status = "untriaged"
+status = "na(R15)"
 
 [[test]]
 id = "defaults__test_schema_dump_timestamp_includes_precise_default_expression_with_on_update"
@@ -191,7 +191,7 @@ area = "persistence"
 ruby = "test_schema_dump_timestamp_includes_precise_default_expression_with_on_update"
 class = "MysqlDefaultExpressionTest"
 kind = "test"
-status = "untriaged"
+status = "na(R15)"
 
 [[test]]
 id = "defaults__test_schema_dump_timestamp_without_default_expression"
@@ -200,7 +200,7 @@ area = "persistence"
 ruby = "test_schema_dump_timestamp_without_default_expression"
 class = "MysqlDefaultExpressionTest"
 kind = "test"
-status = "untriaged"
+status = "na(R15)"
 
 [[test]]
 id = "defaults__test_mysql_not_null_defaults_non_strict"
@@ -209,7 +209,7 @@ area = "persistence"
 ruby = "test_mysql_not_null_defaults_non_strict"
 class = "DefaultsTestWithoutTransactionalFixtures"
 kind = "def"
-status = "untriaged"
+status = "na(R15)"
 
 [[test]]
 id = "defaults__test_mysql_not_null_defaults_strict"
@@ -218,7 +218,7 @@ area = "persistence"
 ruby = "test_mysql_not_null_defaults_strict"
 class = "DefaultsTestWithoutTransactionalFixtures"
 kind = "def"
-status = "untriaged"
+status = "na(R15)"
 
 [[test]]
 id = "defaults__test_schema_dump_includes_default_expression_3"
@@ -227,4 +227,4 @@ area = "persistence"
 ruby = "test_schema_dump_includes_default_expression"
 class = "Sqlite3DefaultExpressionTest"
 kind = "test"
-status = "untriaged"
+status = "na(R10)"

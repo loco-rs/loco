@@ -11,7 +11,7 @@ area = "persistence"
 ruby = "test_to_key_with_default_primary_key"
 class = "PrimaryKeysTest"
 kind = "def"
-status = "untriaged"
+status = "na(R11)"
 
 [[test]]
 id = "primary_keys__test_to_key_with_customized_primary_key"
@@ -20,7 +20,7 @@ area = "persistence"
 ruby = "test_to_key_with_customized_primary_key"
 class = "PrimaryKeysTest"
 kind = "def"
-status = "untriaged"
+status = "na(R11)"
 
 [[test]]
 id = "primary_keys__test_to_key_with_composite_primary_key"
@@ -29,7 +29,7 @@ area = "persistence"
 ruby = "test_to_key_with_composite_primary_key"
 class = "PrimaryKeysTest"
 kind = "def"
-status = "untriaged"
+status = "na(R11)"
 
 [[test]]
 id = "primary_keys__test_read_attribute_id"
@@ -38,7 +38,7 @@ area = "persistence"
 ruby = "test_read_attribute_id"
 class = "PrimaryKeysTest"
 kind = "def"
-status = "untriaged"
+status = "na(R11)"
 
 [[test]]
 id = "primary_keys__test_read_attribute_with_custom_primary_key_does_not_return_it_when_reading_the_id_attribute"
@@ -47,7 +47,7 @@ area = "persistence"
 ruby = "test_read_attribute_with_custom_primary_key_does_not_return_it_when_reading_the_id_attribute"
 class = "PrimaryKeysTest"
 kind = "def"
-status = "untriaged"
+status = "na(R11)"
 
 [[test]]
 id = "primary_keys__test_read_attribute_with_composite_primary_key"
@@ -56,7 +56,7 @@ area = "persistence"
 ruby = "test_read_attribute_with_composite_primary_key"
 class = "PrimaryKeysTest"
 kind = "def"
-status = "untriaged"
+status = "na(R11)"
 
 [[test]]
 id = "primary_keys__test_to_key_with_primary_key_after_destroy"
@@ -65,7 +65,7 @@ area = "persistence"
 ruby = "test_to_key_with_primary_key_after_destroy"
 class = "PrimaryKeysTest"
 kind = "def"
-status = "untriaged"
+status = "na(R11)"
 
 [[test]]
 id = "primary_keys__test_id_was"
@@ -74,7 +74,7 @@ area = "persistence"
 ruby = "test_id_was"
 class = "PrimaryKeysTest"
 kind = "def"
-status = "untriaged"
+status = "na(R11)"
 
 [[test]]
 id = "primary_keys__test_id"
@@ -83,7 +83,7 @@ area = "persistence"
 ruby = "test_id?"
 class = "PrimaryKeysTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "primary_keys__test_integer_key"
@@ -92,7 +92,7 @@ area = "persistence"
 ruby = "test_integer_key"
 class = "PrimaryKeysTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "primary_keys__test_customized_primary_key_auto_assigns_on_save"
@@ -101,7 +101,7 @@ area = "persistence"
 ruby = "test_customized_primary_key_auto_assigns_on_save"
 class = "PrimaryKeysTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "primary_keys__test_customized_primary_key_can_be_get_before_saving"
@@ -110,7 +110,7 @@ area = "persistence"
 ruby = "test_customized_primary_key_can_be_get_before_saving"
 class = "PrimaryKeysTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "primary_keys__test_customized_string_primary_key_settable_before_save"
@@ -119,7 +119,7 @@ area = "persistence"
 ruby = "test_customized_string_primary_key_settable_before_save"
 class = "PrimaryKeysTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "primary_keys__test_update_with_non_primary_key_id_column"
@@ -128,7 +128,7 @@ area = "persistence"
 ruby = "test_update_with_non_primary_key_id_column"
 class = "PrimaryKeysTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "primary_keys__test_update_columns_with_non_primary_key_id_column"
@@ -137,7 +137,7 @@ area = "persistence"
 ruby = "test_update_columns_with_non_primary_key_id_column"
 class = "PrimaryKeysTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "primary_keys__test_string_key"
@@ -146,7 +146,7 @@ area = "persistence"
 ruby = "test_string_key"
 class = "PrimaryKeysTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "primary_keys__test_id_column_that_is_not_primary_key"
@@ -155,7 +155,7 @@ area = "persistence"
 ruby = "test_id_column_that_is_not_primary_key"
 class = "PrimaryKeysTest"
 kind = "def"
-status = "untriaged"
+status = "na(R09)"
 
 [[test]]
 id = "primary_keys__test_find_with_more_than_one_string_key"
@@ -164,7 +164,7 @@ area = "persistence"
 ruby = "test_find_with_more_than_one_string_key"
 class = "PrimaryKeysTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "primary_keys__test_primary_key_prefix"
@@ -173,7 +173,7 @@ area = "persistence"
 ruby = "test_primary_key_prefix"
 class = "PrimaryKeysTest"
 kind = "def"
-status = "untriaged"
+status = "na(R10)"
 
 [[test]]
 id = "primary_keys__test_delete_should_quote_pkey"
@@ -182,7 +182,7 @@ area = "persistence"
 ruby = "test_delete_should_quote_pkey"
 class = "PrimaryKeysTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "primary_keys__test_update_counters_should_quote_pkey_and_quote_counter_columns"
@@ -191,7 +191,7 @@ area = "persistence"
 ruby = "test_update_counters_should_quote_pkey_and_quote_counter_columns"
 class = "PrimaryKeysTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "primary_keys__test_find_with_one_id_should_quote_pkey"
@@ -200,7 +200,7 @@ area = "persistence"
 ruby = "test_find_with_one_id_should_quote_pkey"
 class = "PrimaryKeysTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "primary_keys__test_find_with_multiple_ids_should_quote_pkey"
@@ -209,7 +209,7 @@ area = "persistence"
 ruby = "test_find_with_multiple_ids_should_quote_pkey"
 class = "PrimaryKeysTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "primary_keys__test_instance_update_should_quote_pkey"
@@ -218,7 +218,7 @@ area = "persistence"
 ruby = "test_instance_update_should_quote_pkey"
 class = "PrimaryKeysTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "primary_keys__test_instance_destroy_should_quote_pkey"
@@ -227,7 +227,7 @@ area = "persistence"
 ruby = "test_instance_destroy_should_quote_pkey"
 class = "PrimaryKeysTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "primary_keys__test_primary_key_returns_value_if_it_exists"
@@ -236,7 +236,7 @@ area = "persistence"
 ruby = "test_primary_key_returns_value_if_it_exists"
 class = "PrimaryKeysTest"
 kind = "def"
-status = "untriaged"
+status = "na(R10)"
 
 [[test]]
 id = "primary_keys__test_primary_key_returns_nil_if_it_does_not_exist"
@@ -245,7 +245,7 @@ area = "persistence"
 ruby = "test_primary_key_returns_nil_if_it_does_not_exist"
 class = "PrimaryKeysTest"
 kind = "def"
-status = "untriaged"
+status = "na(R10)"
 
 [[test]]
 id = "primary_keys__test_quoted_primary_key_after_set_primary_key"
@@ -254,7 +254,7 @@ area = "persistence"
 ruby = "test_quoted_primary_key_after_set_primary_key"
 class = "PrimaryKeysTest"
 kind = "def"
-status = "untriaged"
+status = "na(R10)"
 
 [[test]]
 id = "primary_keys__test_auto_detect_primary_key_from_schema"
@@ -263,7 +263,7 @@ area = "persistence"
 ruby = "test_auto_detect_primary_key_from_schema"
 class = "PrimaryKeysTest"
 kind = "def"
-status = "untriaged"
+status = "na(R10)"
 
 [[test]]
 id = "primary_keys__test_primary_key_update_with_custom_key_name"
@@ -272,7 +272,7 @@ area = "persistence"
 ruby = "test_primary_key_update_with_custom_key_name"
 class = "PrimaryKeysTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "primary_keys__test_create_without_primary_key_no_extra_query"
@@ -281,7 +281,7 @@ area = "persistence"
 ruby = "test_create_without_primary_key_no_extra_query"
 class = "PrimaryKeysTest"
 kind = "def"
-status = "untriaged"
+status = "na(R13)"
 
 [[test]]
 id = "primary_keys__test_assign_id_raises_error_if_primary_key_doesnt_exist"
@@ -290,7 +290,7 @@ area = "persistence"
 ruby = "test_assign_id_raises_error_if_primary_key_doesnt_exist"
 class = "PrimaryKeysTest"
 kind = "def"
-status = "untriaged"
+status = "compile-fail"
 
 [[test]]
 id = "primary_keys__test_reconfiguring_primary_key_resets_composite_primary_key"
@@ -299,7 +299,7 @@ area = "persistence"
 ruby = "test_reconfiguring_primary_key_resets_composite_primary_key"
 class = "PrimaryKeysTest"
 kind = "def"
-status = "untriaged"
+status = "na(R10)"
 
 [[test]]
 id = "primary_keys__test_primary_key_values_present"
@@ -308,7 +308,7 @@ area = "persistence"
 ruby = "test_primary_key_values_present"
 class = "PrimaryKeysTest"
 kind = "def"
-status = "untriaged"
+status = "na(R11)"
 
 [[test]]
 id = "primary_keys__test_serial_with_quoted_sequence_name"
@@ -317,7 +317,8 @@ area = "persistence"
 ruby = "test_serial_with_quoted_sequence_name"
 class = "PrimaryKeysTest"
 kind = "def"
-status = "untriaged"
+status = "na(R10)"
+dialects = ["postgres"]
 
 [[test]]
 id = "primary_keys__test_serial_with_unquoted_sequence_name"
@@ -326,7 +327,8 @@ area = "persistence"
 ruby = "test_serial_with_unquoted_sequence_name"
 class = "PrimaryKeysTest"
 kind = "def"
-status = "untriaged"
+status = "na(R10)"
+dialects = ["postgres"]
 
 [[test]]
 id = "primary_keys__test_primary_key_with_integer"
@@ -335,7 +337,7 @@ area = "persistence"
 ruby = "test_primary_key_with_integer"
 class = "PrimaryKeyWithAutoIncrementTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "primary_keys__test_primary_key_with_bigint"
@@ -344,7 +346,7 @@ area = "persistence"
 ruby = "test_primary_key_with_bigint"
 class = "PrimaryKeyWithAutoIncrementTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "primary_keys__test_any_type_primary_key"
@@ -353,7 +355,7 @@ area = "persistence"
 ruby = "test_any_type_primary_key"
 class = "PrimaryKeyAnyTypeTest"
 kind = "def"
-status = "untriaged"
+status = "na(R10)"
 
 [[test]]
 id = "primary_keys__test_schema_dump_primary_key_includes_type_and_options"
@@ -362,7 +364,7 @@ area = "persistence"
 ruby = "test_schema_dump_primary_key_includes_type_and_options"
 class = "PrimaryKeyAnyTypeTest"
 kind = "test"
-status = "untriaged"
+status = "na(R10)"
 
 [[test]]
 id = "primary_keys__test_schema_typed_primary_key_column"
@@ -371,7 +373,7 @@ area = "persistence"
 ruby = "test_schema_typed_primary_key_column"
 class = "PrimaryKeyAnyTypeTest"
 kind = "test"
-status = "untriaged"
+status = "na(R10)"
 
 [[test]]
 id = "primary_keys__test_composite_primary_key"
@@ -380,7 +382,7 @@ area = "persistence"
 ruby = "test_composite_primary_key"
 class = "CompositePrimaryKeyTest"
 kind = "def"
-status = "untriaged"
+status = "na(R10)"
 
 [[test]]
 id = "primary_keys__test_composite_primary_key_with_reserved_words"
@@ -389,7 +391,7 @@ area = "persistence"
 ruby = "test_composite_primary_key_with_reserved_words"
 class = "CompositePrimaryKeyTest"
 kind = "def"
-status = "untriaged"
+status = "na(R10)"
 
 [[test]]
 id = "primary_keys__test_composite_primary_key_out_of_order"
@@ -398,7 +400,7 @@ area = "persistence"
 ruby = "test_composite_primary_key_out_of_order"
 class = "CompositePrimaryKeyTest"
 kind = "def"
-status = "untriaged"
+status = "na(R10)"
 
 [[test]]
 id = "primary_keys__test_assigning_a_composite_primary_key"
@@ -407,7 +409,7 @@ area = "persistence"
 ruby = "test_assigning_a_composite_primary_key"
 class = "CompositePrimaryKeyTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "primary_keys__test_reading_composite_primary_key_after_partial_select_returns_nil"
@@ -416,7 +418,7 @@ area = "persistence"
 ruby = "test_reading_composite_primary_key_after_partial_select_returns_nil"
 class = "CompositePrimaryKeyTest"
 kind = "def"
-status = "untriaged"
+status = "compile-fail"
 
 [[test]]
 id = "primary_keys__test_assigning_a_non_array_value_to_model_with_composite_primary_key_raises"
@@ -425,7 +427,7 @@ area = "persistence"
 ruby = "test_assigning_a_non_array_value_to_model_with_composite_primary_key_raises"
 class = "CompositePrimaryKeyTest"
 kind = "def"
-status = "untriaged"
+status = "compile-fail"
 
 [[test]]
 id = "primary_keys__test_id_was_composite"
@@ -434,7 +436,7 @@ area = "persistence"
 ruby = "test_id_was_composite"
 class = "CompositePrimaryKeyTest"
 kind = "def"
-status = "untriaged"
+status = "na(R11)"
 
 [[test]]
 id = "primary_keys__test_id_predicate_composite"
@@ -443,7 +445,7 @@ area = "persistence"
 ruby = "test_id_predicate_composite"
 class = "CompositePrimaryKeyTest"
 kind = "def"
-status = "untriaged"
+status = "na(R11)"
 
 [[test]]
 id = "primary_keys__test_derives_composite_primary_key"
@@ -452,7 +454,7 @@ area = "persistence"
 ruby = "test_derives_composite_primary_key"
 class = "CompositePrimaryKeyTest"
 kind = "def"
-status = "untriaged"
+status = "na(R10)"
 
 [[test]]
 id = "primary_keys__test_collectly_dump_composite_primary_key"
@@ -461,7 +463,7 @@ area = "persistence"
 ruby = "test_collectly_dump_composite_primary_key"
 class = "CompositePrimaryKeyTest"
 kind = "def"
-status = "untriaged"
+status = "na(R10)"
 
 [[test]]
 id = "primary_keys__test_dumping_composite_primary_key_out_of_order"
@@ -470,7 +472,7 @@ area = "persistence"
 ruby = "test_dumping_composite_primary_key_out_of_order"
 class = "CompositePrimaryKeyTest"
 kind = "def"
-status = "untriaged"
+status = "na(R10)"
 
 [[test]]
 id = "primary_keys__test_model_with_a_composite_primary_key"
@@ -479,7 +481,7 @@ area = "persistence"
 ruby = "test_model_with_a_composite_primary_key"
 class = "CompositePrimaryKeyTest"
 kind = "def"
-status = "untriaged"
+status = "na(R10)"
 
 [[test]]
 id = "primary_keys__test_primary_key_values_present_for_a_composite_pk_model"
@@ -488,7 +490,7 @@ area = "persistence"
 ruby = "test_primary_key_values_present_for_a_composite_pk_model"
 class = "CompositePrimaryKeyTest"
 kind = "def"
-status = "untriaged"
+status = "na(R11)"
 
 [[test]]
 id = "primary_keys__test_schema_dump_primary_key_integer_with_default_nil"
@@ -497,7 +499,7 @@ area = "persistence"
 ruby = "test_schema_dump_primary_key_integer_with_default_nil"
 class = "PrimaryKeyIntegerNilDefaultTest"
 kind = "def"
-status = "untriaged"
+status = "na(R10)"
 
 [[test]]
 id = "primary_keys__test_schema_dump_primary_key_bigint_with_default_nil"
@@ -506,7 +508,7 @@ area = "persistence"
 ruby = "test_schema_dump_primary_key_bigint_with_default_nil"
 class = "PrimaryKeyIntegerNilDefaultTest"
 kind = "def"
-status = "untriaged"
+status = "na(R10)"
 
 [[test]]
 id = "primary_keys__test_primary_key_column_type_with_serial_integer"
@@ -515,7 +517,7 @@ area = "persistence"
 ruby = "test_primary_key_column_type_with_serial/integer"
 class = "PrimaryKeyIntegerTest"
 kind = "test"
-status = "untriaged"
+status = "na(R10)"
 
 [[test]]
 id = "primary_keys__test_primary_key_with_serial_integer_are_automatically_numbered"
@@ -524,7 +526,7 @@ area = "persistence"
 ruby = "test_primary_key_with_serial/integer_are_automatically_numbered"
 class = "PrimaryKeyIntegerTest"
 kind = "test"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "primary_keys__test_schema_dump_primary_key_with_serial_integer"
@@ -533,7 +535,7 @@ area = "persistence"
 ruby = "test_schema_dump_primary_key_with_serial/integer"
 class = "PrimaryKeyIntegerTest"
 kind = "test"
-status = "untriaged"
+status = "na(R10)"
 
 [[test]]
 id = "primary_keys__test_primary_key_column_type_with_options"
@@ -542,7 +544,7 @@ area = "persistence"
 ruby = "test_primary_key_column_type_with_options"
 class = "PrimaryKeyIntegerTest"
 kind = "test"
-status = "untriaged"
+status = "na(R15)"
 
 [[test]]
 id = "primary_keys__test_bigint_primary_key_with_unsigned"
@@ -551,4 +553,4 @@ area = "persistence"
 ruby = "test_bigint_primary_key_with_unsigned"
 class = "PrimaryKeyIntegerTest"
 kind = "test"
-status = "untriaged"
+status = "na(R15)"

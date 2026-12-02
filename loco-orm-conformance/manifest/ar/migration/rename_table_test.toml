@@ -11,7 +11,7 @@ area = "migrations"
 ruby = "test_rename_table_should_work_with_reserved_words"
 class = "ActiveRecord::Migration::RenameTableTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "migration__rename_table__test_rename_table"
@@ -20,7 +20,7 @@ area = "migrations"
 ruby = "test_rename_table"
 class = "ActiveRecord::Migration::RenameTableTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "migration__rename_table__test_rename_table_raises_for_long_table_names"
@@ -29,7 +29,7 @@ area = "migrations"
 ruby = "test_rename_table_raises_for_long_table_names"
 class = "ActiveRecord::Migration::RenameTableTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "migration__rename_table__test_rename_table_with_an_index"
@@ -38,7 +38,8 @@ area = "migrations"
 ruby = "test_rename_table_with_an_index"
 class = "ActiveRecord::Migration::RenameTableTest"
 kind = "def"
-status = "untriaged"
+status = "port"
+raw = true
 
 [[test]]
 id = "migration__rename_table__test_rename_table_with_long_table_name_and_index"
@@ -47,7 +48,8 @@ area = "migrations"
 ruby = "test_rename_table_with_long_table_name_and_index"
 class = "ActiveRecord::Migration::RenameTableTest"
 kind = "def"
-status = "untriaged"
+status = "port"
+raw = true
 
 [[test]]
 id = "migration__rename_table__test_rename_table_does_not_rename_custom_named_index"
@@ -56,4 +58,5 @@ area = "migrations"
 ruby = "test_rename_table_does_not_rename_custom_named_index"
 class = "ActiveRecord::Migration::RenameTableTest"
 kind = "def"
-status = "untriaged"
+status = "port"
+raw = true

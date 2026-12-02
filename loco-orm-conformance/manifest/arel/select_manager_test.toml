@@ -11,7 +11,7 @@ area = "arel"
 ruby = "test_join_sources"
 class = "Arel::SelectManagerTest"
 kind = "def"
-status = "untriaged"
+status = "na(R03)"
 
 [[test]]
 id = "arel__select_manager__test_backwards_compatibility_project_accepts_symbols_as_sql_literals"
@@ -20,7 +20,7 @@ area = "arel"
 ruby = "test_backwards compatibility project accepts symbols as sql literals"
 class = "Arel::SelectManagerTest"
 kind = "it"
-status = "untriaged"
+status = "na(R03)"
 
 [[test]]
 id = "arel__select_manager__test_backwards_compatibility_order_accepts_symbols"
@@ -29,7 +29,7 @@ area = "arel"
 ruby = "test_backwards compatibility order accepts symbols"
 class = "Arel::SelectManagerTest"
 kind = "it"
-status = "untriaged"
+status = "na(R03)"
 
 [[test]]
 id = "arel__select_manager__test_backwards_compatibility_group_takes_a_symbol"
@@ -38,7 +38,7 @@ area = "arel"
 ruby = "test_backwards compatibility group takes a symbol"
 class = "Arel::SelectManagerTest"
 kind = "it"
-status = "untriaged"
+status = "na(R03)"
 
 [[test]]
 id = "arel__select_manager__test_backwards_compatibility_as_makes_an_as_node_by_grouping_the_ast"
@@ -47,7 +47,7 @@ area = "arel"
 ruby = "test_backwards compatibility as makes an AS node by grouping the AST"
 class = "Arel::SelectManagerTest"
 kind = "it"
-status = "untriaged"
+status = "na(R12)"
 
 [[test]]
 id = "arel__select_manager__test_backwards_compatibility_as_converts_right_to_sqlliteral_if_a_string"
@@ -56,7 +56,7 @@ area = "arel"
 ruby = "test_backwards compatibility as converts right to SqlLiteral if a string"
 class = "Arel::SelectManagerTest"
 kind = "it"
-status = "untriaged"
+status = "na(R12)"
 
 [[test]]
 id = "arel__select_manager__test_backwards_compatibility_as_can_make_a_subselect"
@@ -65,7 +65,7 @@ area = "arel"
 ruby = "test_backwards compatibility as can make a subselect"
 class = "Arel::SelectManagerTest"
 kind = "it"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "arel__select_manager__test_backwards_compatibility_from_ignores_strings_when_table_of_same_name_exists"
@@ -74,7 +74,7 @@ area = "arel"
 ruby = "test_backwards compatibility from ignores strings when table of same name exists"
 class = "Arel::SelectManagerTest"
 kind = "it"
-status = "untriaged"
+status = "na(R03)"
 
 [[test]]
 id = "arel__select_manager__test_backwards_compatibility_from_should_support_any_ast"
@@ -83,7 +83,7 @@ area = "arel"
 ruby = "test_backwards compatibility from should support any ast"
 class = "Arel::SelectManagerTest"
 kind = "it"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "arel__select_manager__test_backwards_compatibility_having_converts_strings_to_sqlliterals"
@@ -92,7 +92,7 @@ area = "arel"
 ruby = "test_backwards compatibility having converts strings to SQLLiterals"
 class = "Arel::SelectManagerTest"
 kind = "it"
-status = "untriaged"
+status = "na(R03)"
 
 [[test]]
 id = "arel__select_manager__test_backwards_compatibility_having_can_have_multiple_items_specified_separately"
@@ -101,7 +101,7 @@ area = "arel"
 ruby = "test_backwards compatibility having can have multiple items specified separately"
 class = "Arel::SelectManagerTest"
 kind = "it"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "arel__select_manager__test_backwards_compatibility_having_can_receive_any_node"
@@ -110,7 +110,7 @@ area = "arel"
 ruby = "test_backwards compatibility having can receive any node"
 class = "Arel::SelectManagerTest"
 kind = "it"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "arel__select_manager__test_backwards_compatibility_on_converts_to_sqlliterals"
@@ -119,7 +119,7 @@ area = "arel"
 ruby = "test_backwards compatibility on converts to sqlliterals"
 class = "Arel::SelectManagerTest"
 kind = "it"
-status = "untriaged"
+status = "na(R03)"
 
 [[test]]
 id = "arel__select_manager__test_backwards_compatibility_on_converts_to_sqlliterals_with_multiple_items"
@@ -128,7 +128,7 @@ area = "arel"
 ruby = "test_backwards compatibility on converts to sqlliterals with multiple items"
 class = "Arel::SelectManagerTest"
 kind = "it"
-status = "untriaged"
+status = "na(R03)"
 
 [[test]]
 id = "arel__select_manager__test_clone_creates_new_cores"
@@ -137,7 +137,7 @@ area = "arel"
 ruby = "test_clone creates new cores"
 class = "Arel::SelectManagerTest"
 kind = "it"
-status = "untriaged"
+status = "na(R09)"
 
 [[test]]
 id = "arel__select_manager__test_clone_makes_updates_to_the_correct_copy"
@@ -146,7 +146,7 @@ area = "arel"
 ruby = "test_clone makes updates to the correct copy"
 class = "Arel::SelectManagerTest"
 kind = "it"
-status = "untriaged"
+status = "na(R09)"
 
 [[test]]
 id = "arel__select_manager__test_initialize_uses_alias_in_sql"
@@ -155,7 +155,7 @@ area = "arel"
 ruby = "test_initialize uses alias in sql"
 class = "Arel::SelectManagerTest"
 kind = "it"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "arel__select_manager__test_skip_should_add_an_offset"
@@ -164,7 +164,7 @@ area = "arel"
 ruby = "test_skip should add an offset"
 class = "Arel::SelectManagerTest"
 kind = "it"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "arel__select_manager__test_skip_should_chain"
@@ -173,7 +173,7 @@ area = "arel"
 ruby = "test_skip should chain"
 class = "Arel::SelectManagerTest"
 kind = "it"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "arel__select_manager__test_offset_should_add_an_offset"
@@ -182,7 +182,7 @@ area = "arel"
 ruby = "test_offset should add an offset"
 class = "Arel::SelectManagerTest"
 kind = "it"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "arel__select_manager__test_offset_should_remove_an_offset"
@@ -191,7 +191,7 @@ area = "arel"
 ruby = "test_offset should remove an offset"
 class = "Arel::SelectManagerTest"
 kind = "it"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "arel__select_manager__test_offset_should_return_the_offset"
@@ -200,7 +200,7 @@ area = "arel"
 ruby = "test_offset should return the offset"
 class = "Arel::SelectManagerTest"
 kind = "it"
-status = "untriaged"
+status = "na(R12)"
 
 [[test]]
 id = "arel__select_manager__test_exists_should_create_an_exists_clause"
@@ -209,7 +209,7 @@ area = "arel"
 ruby = "test_exists should create an exists clause"
 class = "Arel::SelectManagerTest"
 kind = "it"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "arel__select_manager__test_exists_can_be_aliased"
@@ -218,7 +218,7 @@ area = "arel"
 ruby = "test_exists can be aliased"
 class = "Arel::SelectManagerTest"
 kind = "it"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "arel__select_manager__test_union_should_union_two_managers"
@@ -227,7 +227,7 @@ area = "arel"
 ruby = "test_union should union two managers"
 class = "Arel::SelectManagerTest"
 kind = "it"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "arel__select_manager__test_union_should_union_all"
@@ -236,7 +236,7 @@ area = "arel"
 ruby = "test_union should union all"
 class = "Arel::SelectManagerTest"
 kind = "it"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "arel__select_manager__test_intersect_should_intersect_two_managers"
@@ -245,7 +245,7 @@ area = "arel"
 ruby = "test_intersect should intersect two managers"
 class = "Arel::SelectManagerTest"
 kind = "it"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "arel__select_manager__test_except_should_except_two_managers"
@@ -254,7 +254,7 @@ area = "arel"
 ruby = "test_except should except two managers"
 class = "Arel::SelectManagerTest"
 kind = "it"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "arel__select_manager__test_with_should_support_basic_with"
@@ -263,7 +263,7 @@ area = "arel"
 ruby = "test_with should support basic WITH"
 class = "Arel::SelectManagerTest"
 kind = "it"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "arel__select_manager__test_with_should_support_with_recursive"
@@ -272,7 +272,7 @@ area = "arel"
 ruby = "test_with should support WITH RECURSIVE"
 class = "Arel::SelectManagerTest"
 kind = "it"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "arel__select_manager__test_ast_should_return_the_ast"
@@ -281,7 +281,7 @@ area = "arel"
 ruby = "test_ast should return the ast"
 class = "Arel::SelectManagerTest"
 kind = "it"
-status = "untriaged"
+status = "na(R12)"
 
 [[test]]
 id = "arel__select_manager__test_taken_should_return_limit"
@@ -290,7 +290,7 @@ area = "arel"
 ruby = "test_taken should return limit"
 class = "Arel::SelectManagerTest"
 kind = "it"
-status = "untriaged"
+status = "na(R12)"
 
 [[test]]
 id = "arel__select_manager__test_lock_adds_a_lock_node"
@@ -299,7 +299,7 @@ area = "arel"
 ruby = "test_lock adds a lock node"
 class = "Arel::SelectManagerTest"
 kind = "it"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "arel__select_manager__test_orders_returns_order_clauses"
@@ -308,7 +308,7 @@ area = "arel"
 ruby = "test_orders returns order clauses"
 class = "Arel::SelectManagerTest"
 kind = "it"
-status = "untriaged"
+status = "na(R12)"
 
 [[test]]
 id = "arel__select_manager__test_order_generates_order_clauses"
@@ -317,7 +317,7 @@ area = "arel"
 ruby = "test_order generates order clauses"
 class = "Arel::SelectManagerTest"
 kind = "it"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "arel__select_manager__test_order_takes_args"
@@ -326,7 +326,7 @@ area = "arel"
 ruby = "test_order takes *args"
 class = "Arel::SelectManagerTest"
 kind = "it"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "arel__select_manager__test_order_chains"
@@ -335,7 +335,7 @@ area = "arel"
 ruby = "test_order chains"
 class = "Arel::SelectManagerTest"
 kind = "it"
-status = "untriaged"
+status = "na(R12)"
 
 [[test]]
 id = "arel__select_manager__test_order_has_order_attributes"
@@ -344,7 +344,7 @@ area = "arel"
 ruby = "test_order has order attributes"
 class = "Arel::SelectManagerTest"
 kind = "it"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "arel__select_manager__test_on_takes_two_params"
@@ -353,7 +353,7 @@ area = "arel"
 ruby = "test_on takes two params"
 class = "Arel::SelectManagerTest"
 kind = "it"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "arel__select_manager__test_on_takes_three_params"
@@ -362,7 +362,7 @@ area = "arel"
 ruby = "test_on takes three params"
 class = "Arel::SelectManagerTest"
 kind = "it"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "arel__select_manager__test_should_hand_back_froms"
@@ -371,7 +371,7 @@ area = "arel"
 ruby = "test_should hand back froms"
 class = "Arel::SelectManagerTest"
 kind = "it"
-status = "untriaged"
+status = "na(R12)"
 
 [[test]]
 id = "arel__select_manager__test_should_create_and_nodes"
@@ -380,7 +380,7 @@ area = "arel"
 ruby = "test_should create and nodes"
 class = "Arel::SelectManagerTest"
 kind = "it"
-status = "untriaged"
+status = "na(R12)"
 
 [[test]]
 id = "arel__select_manager__test_should_create_insert_managers"
@@ -389,7 +389,7 @@ area = "arel"
 ruby = "test_should create insert managers"
 class = "Arel::SelectManagerTest"
 kind = "it"
-status = "untriaged"
+status = "na(R12)"
 
 [[test]]
 id = "arel__select_manager__test_should_create_join_nodes"
@@ -398,7 +398,7 @@ area = "arel"
 ruby = "test_should create join nodes"
 class = "Arel::SelectManagerTest"
 kind = "it"
-status = "untriaged"
+status = "na(R12)"
 
 [[test]]
 id = "arel__select_manager__test_should_create_join_nodes_with_a_full_outer_join_klass"
@@ -407,7 +407,7 @@ area = "arel"
 ruby = "test_should create join nodes with a full outer join klass"
 class = "Arel::SelectManagerTest"
 kind = "it"
-status = "untriaged"
+status = "na(R12)"
 
 [[test]]
 id = "arel__select_manager__test_should_create_join_nodes_with_an_outer_join_klass"
@@ -416,7 +416,7 @@ area = "arel"
 ruby = "test_should create join nodes with an outer join klass"
 class = "Arel::SelectManagerTest"
 kind = "it"
-status = "untriaged"
+status = "na(R12)"
 
 [[test]]
 id = "arel__select_manager__test_should_create_join_nodes_with_a_right_outer_join_klass"
@@ -425,7 +425,7 @@ area = "arel"
 ruby = "test_should create join nodes with a right outer join klass"
 class = "Arel::SelectManagerTest"
 kind = "it"
-status = "untriaged"
+status = "na(R12)"
 
 [[test]]
 id = "arel__select_manager__test_join_responds_to_join"
@@ -434,7 +434,7 @@ area = "arel"
 ruby = "test_join responds to join"
 class = "Arel::SelectManagerTest"
 kind = "it"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "arel__select_manager__test_join_takes_a_class"
@@ -443,7 +443,7 @@ area = "arel"
 ruby = "test_join takes a class"
 class = "Arel::SelectManagerTest"
 kind = "it"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "arel__select_manager__test_join_takes_the_full_outer_join_class"
@@ -452,7 +452,7 @@ area = "arel"
 ruby = "test_join takes the full outer join class"
 class = "Arel::SelectManagerTest"
 kind = "it"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "arel__select_manager__test_join_takes_the_right_outer_join_class"
@@ -461,7 +461,7 @@ area = "arel"
 ruby = "test_join takes the right outer join class"
 class = "Arel::SelectManagerTest"
 kind = "it"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "arel__select_manager__test_join_noops_on_nil"
@@ -470,7 +470,7 @@ area = "arel"
 ruby = "test_join noops on nil"
 class = "Arel::SelectManagerTest"
 kind = "it"
-status = "untriaged"
+status = "na(R04)"
 
 [[test]]
 id = "arel__select_manager__test_join_raises_emptyjoinerror_on_empty"
@@ -479,7 +479,7 @@ area = "arel"
 ruby = "test_join raises EmptyJoinError on empty"
 class = "Arel::SelectManagerTest"
 kind = "it"
-status = "untriaged"
+status = "compile-fail"
 
 [[test]]
 id = "arel__select_manager__test_outer_join_responds_to_join"
@@ -488,7 +488,7 @@ area = "arel"
 ruby = "test_outer join responds to join"
 class = "Arel::SelectManagerTest"
 kind = "it"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "arel__select_manager__test_outer_join_noops_on_nil"
@@ -497,7 +497,7 @@ area = "arel"
 ruby = "test_outer join noops on nil"
 class = "Arel::SelectManagerTest"
 kind = "it"
-status = "untriaged"
+status = "na(R04)"
 
 [[test]]
 id = "arel__select_manager__test_joins_returns_inner_join_sql"
@@ -506,7 +506,7 @@ area = "arel"
 ruby = "test_joins returns inner join sql"
 class = "Arel::SelectManagerTest"
 kind = "it"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "arel__select_manager__test_joins_returns_outer_join_sql"
@@ -515,7 +515,7 @@ area = "arel"
 ruby = "test_joins returns outer join sql"
 class = "Arel::SelectManagerTest"
 kind = "it"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "arel__select_manager__test_joins_can_have_a_non_table_alias_as_relation_name"
@@ -524,7 +524,7 @@ area = "arel"
 ruby = "test_joins can have a non-table alias as relation name"
 class = "Arel::SelectManagerTest"
 kind = "it"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "arel__select_manager__test_joins_joins_itself"
@@ -533,7 +533,7 @@ area = "arel"
 ruby = "test_joins joins itself"
 class = "Arel::SelectManagerTest"
 kind = "it"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "arel__select_manager__test_joins_returns_string_join_sql"
@@ -542,7 +542,7 @@ area = "arel"
 ruby = "test_joins returns string join sql"
 class = "Arel::SelectManagerTest"
 kind = "it"
-status = "untriaged"
+status = "na(R03)"
 
 [[test]]
 id = "arel__select_manager__test_group_takes_an_attribute"
@@ -551,7 +551,7 @@ area = "arel"
 ruby = "test_group takes an attribute"
 class = "Arel::SelectManagerTest"
 kind = "it"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "arel__select_manager__test_group_chains"
@@ -560,7 +560,7 @@ area = "arel"
 ruby = "test_group chains"
 class = "Arel::SelectManagerTest"
 kind = "it"
-status = "untriaged"
+status = "na(R12)"
 
 [[test]]
 id = "arel__select_manager__test_group_takes_multiple_args"
@@ -569,7 +569,7 @@ area = "arel"
 ruby = "test_group takes multiple args"
 class = "Arel::SelectManagerTest"
 kind = "it"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "arel__select_manager__test_group_makes_strings_literals"
@@ -578,7 +578,7 @@ area = "arel"
 ruby = "test_group makes strings literals"
 class = "Arel::SelectManagerTest"
 kind = "it"
-status = "untriaged"
+status = "na(R03)"
 
 [[test]]
 id = "arel__select_manager__test_window_definition_can_be_empty"
@@ -587,7 +587,7 @@ area = "arel"
 ruby = "test_window definition can be empty"
 class = "Arel::SelectManagerTest"
 kind = "it"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "arel__select_manager__test_window_definition_takes_an_order"
@@ -596,7 +596,7 @@ area = "arel"
 ruby = "test_window definition takes an order"
 class = "Arel::SelectManagerTest"
 kind = "it"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "arel__select_manager__test_window_definition_takes_an_order_with_multiple_columns"
@@ -605,7 +605,7 @@ area = "arel"
 ruby = "test_window definition takes an order with multiple columns"
 class = "Arel::SelectManagerTest"
 kind = "it"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "arel__select_manager__test_window_definition_takes_a_partition"
@@ -614,7 +614,7 @@ area = "arel"
 ruby = "test_window definition takes a partition"
 class = "Arel::SelectManagerTest"
 kind = "it"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "arel__select_manager__test_window_definition_takes_a_partition_and_an_order"
@@ -623,7 +623,7 @@ area = "arel"
 ruby = "test_window definition takes a partition and an order"
 class = "Arel::SelectManagerTest"
 kind = "it"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "arel__select_manager__test_window_definition_takes_a_partition_with_multiple_columns"
@@ -632,7 +632,7 @@ area = "arel"
 ruby = "test_window definition takes a partition with multiple columns"
 class = "Arel::SelectManagerTest"
 kind = "it"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "arel__select_manager__test_window_definition_takes_a_rows_frame_unbounded_preceding"
@@ -641,7 +641,7 @@ area = "arel"
 ruby = "test_window definition takes a rows frame, unbounded preceding"
 class = "Arel::SelectManagerTest"
 kind = "it"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "arel__select_manager__test_window_definition_takes_a_rows_frame_bounded_preceding"
@@ -650,7 +650,7 @@ area = "arel"
 ruby = "test_window definition takes a rows frame, bounded preceding"
 class = "Arel::SelectManagerTest"
 kind = "it"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "arel__select_manager__test_window_definition_takes_a_rows_frame_unbounded_following"
@@ -659,7 +659,7 @@ area = "arel"
 ruby = "test_window definition takes a rows frame, unbounded following"
 class = "Arel::SelectManagerTest"
 kind = "it"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "arel__select_manager__test_window_definition_takes_a_rows_frame_bounded_following"
@@ -668,7 +668,7 @@ area = "arel"
 ruby = "test_window definition takes a rows frame, bounded following"
 class = "Arel::SelectManagerTest"
 kind = "it"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "arel__select_manager__test_window_definition_takes_a_rows_frame_current_row"
@@ -677,7 +677,7 @@ area = "arel"
 ruby = "test_window definition takes a rows frame, current row"
 class = "Arel::SelectManagerTest"
 kind = "it"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "arel__select_manager__test_window_definition_takes_a_rows_frame_between_two_delimiters"
@@ -686,7 +686,7 @@ area = "arel"
 ruby = "test_window definition takes a rows frame, between two delimiters"
 class = "Arel::SelectManagerTest"
 kind = "it"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "arel__select_manager__test_window_definition_takes_a_range_frame_unbounded_preceding"
@@ -695,7 +695,7 @@ area = "arel"
 ruby = "test_window definition takes a range frame, unbounded preceding"
 class = "Arel::SelectManagerTest"
 kind = "it"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "arel__select_manager__test_window_definition_takes_a_range_frame_bounded_preceding"
@@ -704,7 +704,7 @@ area = "arel"
 ruby = "test_window definition takes a range frame, bounded preceding"
 class = "Arel::SelectManagerTest"
 kind = "it"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "arel__select_manager__test_window_definition_takes_a_range_frame_unbounded_following"
@@ -713,7 +713,7 @@ area = "arel"
 ruby = "test_window definition takes a range frame, unbounded following"
 class = "Arel::SelectManagerTest"
 kind = "it"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "arel__select_manager__test_window_definition_takes_a_range_frame_bounded_following"
@@ -722,7 +722,7 @@ area = "arel"
 ruby = "test_window definition takes a range frame, bounded following"
 class = "Arel::SelectManagerTest"
 kind = "it"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "arel__select_manager__test_window_definition_takes_a_range_frame_current_row"
@@ -731,7 +731,7 @@ area = "arel"
 ruby = "test_window definition takes a range frame, current row"
 class = "Arel::SelectManagerTest"
 kind = "it"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "arel__select_manager__test_window_definition_takes_a_range_frame_between_two_delimiters"
@@ -740,7 +740,7 @@ area = "arel"
 ruby = "test_window definition takes a range frame, between two delimiters"
 class = "Arel::SelectManagerTest"
 kind = "it"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "arel__select_manager__test_delete_copies_from"
@@ -749,7 +749,7 @@ area = "arel"
 ruby = "test_delete copies from"
 class = "Arel::SelectManagerTest"
 kind = "it"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "arel__select_manager__test_delete_copies_where"
@@ -758,7 +758,7 @@ area = "arel"
 ruby = "test_delete copies where"
 class = "Arel::SelectManagerTest"
 kind = "it"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "arel__select_manager__test_where_sql_gives_me_back_the_where_sql"
@@ -767,7 +767,7 @@ area = "arel"
 ruby = "test_where_sql gives me back the where sql"
 class = "Arel::SelectManagerTest"
 kind = "it"
-status = "untriaged"
+status = "na(R12)"
 
 [[test]]
 id = "arel__select_manager__test_where_sql_joins_wheres_with_and"
@@ -776,7 +776,7 @@ area = "arel"
 ruby = "test_where_sql joins wheres with AND"
 class = "Arel::SelectManagerTest"
 kind = "it"
-status = "untriaged"
+status = "na(R12)"
 
 [[test]]
 id = "arel__select_manager__test_where_sql_handles_database_specific_statements"
@@ -785,7 +785,7 @@ area = "arel"
 ruby = "test_where_sql handles database-specific statements"
 class = "Arel::SelectManagerTest"
 kind = "it"
-status = "untriaged"
+status = "na(R12)"
 
 [[test]]
 id = "arel__select_manager__test_where_sql_returns_nil_when_there_are_no_wheres"
@@ -794,7 +794,7 @@ area = "arel"
 ruby = "test_where_sql returns nil when there are no wheres"
 class = "Arel::SelectManagerTest"
 kind = "it"
-status = "untriaged"
+status = "na(R12)"
 
 [[test]]
 id = "arel__select_manager__test_update_creates_an_update_statement"
@@ -803,7 +803,7 @@ area = "arel"
 ruby = "test_update creates an update statement"
 class = "Arel::SelectManagerTest"
 kind = "it"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "arel__select_manager__test_update_takes_a_string"
@@ -812,7 +812,7 @@ area = "arel"
 ruby = "test_update takes a string"
 class = "Arel::SelectManagerTest"
 kind = "it"
-status = "untriaged"
+status = "na(R03)"
 
 [[test]]
 id = "arel__select_manager__test_update_copies_limits"
@@ -821,7 +821,7 @@ area = "arel"
 ruby = "test_update copies limits"
 class = "Arel::SelectManagerTest"
 kind = "it"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "arel__select_manager__test_update_copies_order"
@@ -830,7 +830,7 @@ area = "arel"
 ruby = "test_update copies order"
 class = "Arel::SelectManagerTest"
 kind = "it"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "arel__select_manager__test_update_copies_where_clauses"
@@ -839,7 +839,7 @@ area = "arel"
 ruby = "test_update copies where clauses"
 class = "Arel::SelectManagerTest"
 kind = "it"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "arel__select_manager__test_update_copies_where_clauses_when_nesting_is_triggered"
@@ -848,7 +848,7 @@ area = "arel"
 ruby = "test_update copies where clauses when nesting is triggered"
 class = "Arel::SelectManagerTest"
 kind = "it"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "arel__select_manager__test_project_takes_sql_literals"
@@ -857,7 +857,7 @@ area = "arel"
 ruby = "test_project takes sql literals"
 class = "Arel::SelectManagerTest"
 kind = "it"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "arel__select_manager__test_project_takes_multiple_args"
@@ -866,7 +866,7 @@ area = "arel"
 ruby = "test_project takes multiple args"
 class = "Arel::SelectManagerTest"
 kind = "it"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "arel__select_manager__test_project_takes_strings"
@@ -875,7 +875,7 @@ area = "arel"
 ruby = "test_project takes strings"
 class = "Arel::SelectManagerTest"
 kind = "it"
-status = "untriaged"
+status = "na(R03)"
 
 [[test]]
 id = "arel__select_manager__test_projections_reads_projections"
@@ -884,7 +884,7 @@ area = "arel"
 ruby = "test_projections reads projections"
 class = "Arel::SelectManagerTest"
 kind = "it"
-status = "untriaged"
+status = "na(R12)"
 
 [[test]]
 id = "arel__select_manager__test_projections_overwrites_projections"
@@ -893,7 +893,7 @@ area = "arel"
 ruby = "test_projections= overwrites projections"
 class = "Arel::SelectManagerTest"
 kind = "it"
-status = "untriaged"
+status = "na(R12)"
 
 [[test]]
 id = "arel__select_manager__test_take_knows_take"
@@ -902,7 +902,7 @@ area = "arel"
 ruby = "test_take knows take"
 class = "Arel::SelectManagerTest"
 kind = "it"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "arel__select_manager__test_take_chains"
@@ -911,7 +911,7 @@ area = "arel"
 ruby = "test_take chains"
 class = "Arel::SelectManagerTest"
 kind = "it"
-status = "untriaged"
+status = "na(R12)"
 
 [[test]]
 id = "arel__select_manager__test_take_removes_limit_when_nil_is_passed"
@@ -920,7 +920,7 @@ area = "arel"
 ruby = "test_take removes LIMIT when nil is passed"
 class = "Arel::SelectManagerTest"
 kind = "it"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "arel__select_manager__test_where_knows_where"
@@ -929,7 +929,7 @@ area = "arel"
 ruby = "test_where knows where"
 class = "Arel::SelectManagerTest"
 kind = "it"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "arel__select_manager__test_where_chains"
@@ -938,7 +938,7 @@ area = "arel"
 ruby = "test_where chains"
 class = "Arel::SelectManagerTest"
 kind = "it"
-status = "untriaged"
+status = "na(R12)"
 
 [[test]]
 id = "arel__select_manager__test_from_makes_sql"
@@ -947,7 +947,7 @@ area = "arel"
 ruby = "test_from makes sql"
 class = "Arel::SelectManagerTest"
 kind = "it"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "arel__select_manager__test_from_chains"
@@ -956,7 +956,7 @@ area = "arel"
 ruby = "test_from chains"
 class = "Arel::SelectManagerTest"
 kind = "it"
-status = "untriaged"
+status = "na(R12)"
 
 [[test]]
 id = "arel__select_manager__test_source_returns_the_join_source_of_the_select_core"
@@ -965,7 +965,7 @@ area = "arel"
 ruby = "test_source returns the join source of the select core"
 class = "Arel::SelectManagerTest"
 kind = "it"
-status = "untriaged"
+status = "na(R12)"
 
 [[test]]
 id = "arel__select_manager__test_distinct_sets_the_quantifier"
@@ -974,7 +974,7 @@ area = "arel"
 ruby = "test_distinct sets the quantifier"
 class = "Arel::SelectManagerTest"
 kind = "it"
-status = "untriaged"
+status = "na(R12)"
 
 [[test]]
 id = "arel__select_manager__test_distinct_chains"
@@ -983,7 +983,7 @@ area = "arel"
 ruby = "test_distinct chains"
 class = "Arel::SelectManagerTest"
 kind = "it"
-status = "untriaged"
+status = "na(R12)"
 
 [[test]]
 id = "arel__select_manager__test_distinct_on_sets_the_quantifier"
@@ -992,7 +992,7 @@ area = "arel"
 ruby = "test_distinct_on sets the quantifier"
 class = "Arel::SelectManagerTest"
 kind = "it"
-status = "untriaged"
+status = "na(R12)"
 
 [[test]]
 id = "arel__select_manager__test_distinct_on_chains"
@@ -1001,7 +1001,7 @@ area = "arel"
 ruby = "test_distinct_on chains"
 class = "Arel::SelectManagerTest"
 kind = "it"
-status = "untriaged"
+status = "na(R12)"
 
 [[test]]
 id = "arel__select_manager__test_comment_chains"
@@ -1010,7 +1010,7 @@ area = "arel"
 ruby = "test_comment chains"
 class = "Arel::SelectManagerTest"
 kind = "it"
-status = "untriaged"
+status = "na(R12)"
 
 [[test]]
 id = "arel__select_manager__test_comment_appends_a_comment_to_the_generated_query"
@@ -1019,4 +1019,5 @@ area = "arel"
 ruby = "test_comment appends a comment to the generated query"
 class = "Arel::SelectManagerTest"
 kind = "it"
-status = "untriaged"
+status = "na(R17)"
+decision = "D53"

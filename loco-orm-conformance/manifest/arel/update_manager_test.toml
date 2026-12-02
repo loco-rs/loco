@@ -11,7 +11,7 @@ area = "arel"
 ruby = "test_should not quote sql literals"
 class = "Arel::UpdateManagerTest"
 kind = "it"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "arel__update_manager__test_handles_limit_properly"
@@ -20,7 +20,7 @@ area = "arel"
 ruby = "test_handles limit properly"
 class = "Arel::UpdateManagerTest"
 kind = "it"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "arel__update_manager__test_having_sets_having"
@@ -29,7 +29,7 @@ area = "arel"
 ruby = "test_having sets having"
 class = "Arel::UpdateManagerTest"
 kind = "it"
-status = "untriaged"
+status = "na(R12)"
 
 [[test]]
 id = "arel__update_manager__test_group_adds_columns_to_the_ast_when_group_value_is_a_string"
@@ -38,7 +38,7 @@ area = "arel"
 ruby = "test_group adds columns to the AST when group value is a String"
 class = "Arel::UpdateManagerTest"
 kind = "it"
-status = "untriaged"
+status = "na(R12)"
 
 [[test]]
 id = "arel__update_manager__test_group_adds_columns_to_the_ast_when_group_value_is_a_symbol"
@@ -47,7 +47,7 @@ area = "arel"
 ruby = "test_group adds columns to the AST when group value is a Symbol"
 class = "Arel::UpdateManagerTest"
 kind = "it"
-status = "untriaged"
+status = "na(R12)"
 
 [[test]]
 id = "arel__update_manager__test_set_updates_with_null"
@@ -56,7 +56,7 @@ area = "arel"
 ruby = "test_set updates with null"
 class = "Arel::UpdateManagerTest"
 kind = "it"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "arel__update_manager__test_set_takes_a_string"
@@ -65,7 +65,7 @@ area = "arel"
 ruby = "test_set takes a string"
 class = "Arel::UpdateManagerTest"
 kind = "it"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "arel__update_manager__test_set_takes_a_list_of_lists"
@@ -74,7 +74,7 @@ area = "arel"
 ruby = "test_set takes a list of lists"
 class = "Arel::UpdateManagerTest"
 kind = "it"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "arel__update_manager__test_set_chains"
@@ -83,7 +83,7 @@ area = "arel"
 ruby = "test_set chains"
 class = "Arel::UpdateManagerTest"
 kind = "it"
-status = "untriaged"
+status = "na(R12)"
 
 [[test]]
 id = "arel__update_manager__test_table_generates_an_update_statement"
@@ -92,7 +92,7 @@ area = "arel"
 ruby = "test_table generates an update statement"
 class = "Arel::UpdateManagerTest"
 kind = "it"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "arel__update_manager__test_table_chains"
@@ -101,7 +101,7 @@ area = "arel"
 ruby = "test_table chains"
 class = "Arel::UpdateManagerTest"
 kind = "it"
-status = "untriaged"
+status = "na(R12)"
 
 [[test]]
 id = "arel__update_manager__test_table_generates_an_update_statement_with_joins"
@@ -110,7 +110,7 @@ area = "arel"
 ruby = "test_table generates an update statement with joins"
 class = "Arel::UpdateManagerTest"
 kind = "it"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "arel__update_manager__test_where_generates_a_where_clause"
@@ -119,7 +119,7 @@ area = "arel"
 ruby = "test_where generates a where clause"
 class = "Arel::UpdateManagerTest"
 kind = "it"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "arel__update_manager__test_where_chains"
@@ -128,7 +128,7 @@ area = "arel"
 ruby = "test_where chains"
 class = "Arel::UpdateManagerTest"
 kind = "it"
-status = "untriaged"
+status = "na(R12)"
 
 [[test]]
 id = "arel__update_manager__test_key_can_be_set"
@@ -137,7 +137,7 @@ area = "arel"
 ruby = "test_key can be set"
 class = "Arel::UpdateManagerTest"
 kind = "it"
-status = "untriaged"
+status = "na(R12)"
 
 [[test]]
 id = "arel__update_manager__test_key_can_be_accessed"
@@ -146,4 +146,4 @@ area = "arel"
 ruby = "test_key can be accessed"
 class = "Arel::UpdateManagerTest"
 kind = "it"
-status = "untriaged"
+status = "na(R12)"

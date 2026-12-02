@@ -11,7 +11,7 @@ area = "arel"
 ruby = "test_#as makes an AS node"
 class = "Arel::Nodes::AsTest"
 kind = "it"
-status = "untriaged"
+status = "na(R12)"
 
 [[test]]
 id = "arel__nodes__as__test_as_converts_right_to_sqlliteral_if_a_string"
@@ -20,7 +20,7 @@ area = "arel"
 ruby = "test_#as converts right to SqlLiteral if a string"
 class = "Arel::Nodes::AsTest"
 kind = "it"
-status = "untriaged"
+status = "na(R12)"
 
 [[test]]
 id = "arel__nodes__as__test_as_converts_right_to_sqlliteral_if_a_symbol"
@@ -29,7 +29,7 @@ area = "arel"
 ruby = "test_#as converts right to SqlLiteral if a symbol"
 class = "Arel::Nodes::AsTest"
 kind = "it"
-status = "untriaged"
+status = "na(R12)"
 
 [[test]]
 id = "arel__nodes__as__test_equality_is_equal_with_equal_ivars"
@@ -38,7 +38,7 @@ area = "arel"
 ruby = "test_equality is equal with equal ivars"
 class = "Arel::Nodes::AsTest"
 kind = "it"
-status = "untriaged"
+status = "na(R12)"
 
 [[test]]
 id = "arel__nodes__as__test_equality_is_not_equal_with_different_ivars"
@@ -47,7 +47,7 @@ area = "arel"
 ruby = "test_equality is not equal with different ivars"
 class = "Arel::Nodes::AsTest"
 kind = "it"
-status = "untriaged"
+status = "na(R12)"
 
 [[test]]
 id = "arel__nodes__as__test_to_cte_returns_a_cte_node_using_the_lhs_s_name_and_the_rhs_as_the_relation"
@@ -56,4 +56,4 @@ area = "arel"
 ruby = "test_#to_cte returns a Cte node using the LHS's name and the RHS as the relation"
 class = "Arel::Nodes::AsTest"
 kind = "it"
-status = "untriaged"
+status = "na(R12)"

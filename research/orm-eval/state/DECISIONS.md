@@ -57,3 +57,6 @@ Numbered decisions with rationale. Seeded from PLAN.md §0 and §0A; every API c
 | D51 | (P19) `delete_all`/`update_all` with order_by + limit render as `key IN (subquery)`. |
 | D52 | (P20) Adding a NOT NULL column without a default or an explicit backfill step is a `Configuration` error at migration build time. |
 | D53 | SPEC.md frozen at the commit that records D33. Changes after this need a decision id (KPI 10). |
+| D54 | SPEC fix (found by P1): `Primary: Executor` is declared (sealed; Db, Connection, Transaction, Savepoint, not Replica), and every `Suits` impl requires it. A typed write through a Replica is a compile error, as §7.1 intended; before this fix it compiled. |
+| D55 | SPEC fix (found by P1): nullable create setters take `impl Assign<col>`, as update setters do, so `.body("b")`, `String`, `Some(..)` and `None` all work. `impl Into<Option<String>>` rejected `&str`. |
+| D56 | Amends D49: the SQLite fallback for case-sensitive LIKE helpers is `instr`/`substr` (no escaping needed), not GLOB. SPEC §16.11 is the source. |

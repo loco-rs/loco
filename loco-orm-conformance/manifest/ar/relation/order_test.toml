@@ -11,7 +11,7 @@ area = "querying"
 ruby = "test_order_asc"
 class = "OrderTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "relation__order__test_order_desc"
@@ -20,7 +20,7 @@ area = "querying"
 ruby = "test_order_desc"
 class = "OrderTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "relation__order__test_order_with_association"
@@ -29,7 +29,7 @@ area = "querying"
 ruby = "test_order_with_association"
 class = "OrderTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "relation__order__test_order_with_association_alias"
@@ -38,4 +38,4 @@ area = "querying"
 ruby = "test_order_with_association_alias"
 class = "OrderTest"
 kind = "def"
-status = "untriaged"
+status = "port"

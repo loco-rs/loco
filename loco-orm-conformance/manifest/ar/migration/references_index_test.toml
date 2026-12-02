@@ -11,7 +11,7 @@ area = "migrations"
 ruby = "test_creates_index"
 class = "ActiveRecord::Migration::ReferencesIndexTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "migration__references_index__test_creates_invisible_index"
@@ -20,7 +20,7 @@ area = "migrations"
 ruby = "test_creates_invisible_index"
 class = "ActiveRecord::Migration::ReferencesIndexTest"
 kind = "def"
-status = "untriaged"
+status = "na(R15)"
 
 [[test]]
 id = "migration__references_index__test_creates_index_by_default_even_if_index_option_is_not_passed"
@@ -29,7 +29,7 @@ area = "migrations"
 ruby = "test_creates_index_by_default_even_if_index_option_is_not_passed"
 class = "ActiveRecord::Migration::ReferencesIndexTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "migration__references_index__test_does_not_create_index_explicit"
@@ -38,7 +38,7 @@ area = "migrations"
 ruby = "test_does_not_create_index_explicit"
 class = "ActiveRecord::Migration::ReferencesIndexTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "migration__references_index__test_creates_index_with_options"
@@ -47,7 +47,7 @@ area = "migrations"
 ruby = "test_creates_index_with_options"
 class = "ActiveRecord::Migration::ReferencesIndexTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "migration__references_index__test_creates_polymorphic_index"
@@ -56,7 +56,7 @@ area = "migrations"
 ruby = "test_creates_polymorphic_index"
 class = "ActiveRecord::Migration::ReferencesIndexTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "migration__references_index__test_creates_polymorphic_index_with_custom_name"
@@ -65,7 +65,7 @@ area = "migrations"
 ruby = "test_creates_polymorphic_index_with_custom_name"
 class = "ActiveRecord::Migration::ReferencesIndexTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "migration__references_index__test_creates_index_for_existing_table"
@@ -74,7 +74,7 @@ area = "migrations"
 ruby = "test_creates_index_for_existing_table"
 class = "ActiveRecord::Migration::ReferencesIndexTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "migration__references_index__test_creates_index_for_existing_table_even_if_index_option_is_not_passed"
@@ -83,7 +83,7 @@ area = "migrations"
 ruby = "test_creates_index_for_existing_table_even_if_index_option_is_not_passed"
 class = "ActiveRecord::Migration::ReferencesIndexTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "migration__references_index__test_does_not_create_index_for_existing_table_explicit"
@@ -92,7 +92,7 @@ area = "migrations"
 ruby = "test_does_not_create_index_for_existing_table_explicit"
 class = "ActiveRecord::Migration::ReferencesIndexTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "migration__references_index__test_creates_polymorphic_index_for_existing_table"
@@ -101,7 +101,7 @@ area = "migrations"
 ruby = "test_creates_polymorphic_index_for_existing_table"
 class = "ActiveRecord::Migration::ReferencesIndexTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "migration__references_index__test_creates_polymorphic_index_for_existing_table_with_custom_name"
@@ -110,4 +110,4 @@ area = "migrations"
 ruby = "test_creates_polymorphic_index_for_existing_table_with_custom_name"
 class = "ActiveRecord::Migration::ReferencesIndexTest"
 kind = "def"
-status = "untriaged"
+status = "port"

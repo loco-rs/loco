@@ -11,7 +11,7 @@ area = "querying"
 ruby = "test_compatible_values"
 class = "ActiveRecord::StructuralCompatibilityTest"
 kind = "def"
-status = "untriaged"
+status = "na(R12)"
 
 [[test]]
 id = "relation__structural_compatibility__test_incompatible_single_value_relations"
@@ -20,7 +20,7 @@ area = "querying"
 ruby = "test_incompatible_single_value_relations"
 class = "ActiveRecord::StructuralCompatibilityTest"
 kind = "def"
-status = "untriaged"
+status = "na(R12)"
 
 [[test]]
 id = "relation__structural_compatibility__test_incompatible_multi_value_relations"
@@ -29,7 +29,7 @@ area = "querying"
 ruby = "test_incompatible_multi_value_relations"
 class = "ActiveRecord::StructuralCompatibilityTest"
 kind = "def"
-status = "untriaged"
+status = "na(R12)"
 
 [[test]]
 id = "relation__structural_compatibility__test_incompatible_unscope"
@@ -38,4 +38,4 @@ area = "querying"
 ruby = "test_incompatible_unscope"
 class = "ActiveRecord::StructuralCompatibilityTest"
 kind = "def"
-status = "untriaged"
+status = "na(R12)"

@@ -11,7 +11,7 @@ area = "validations"
 ruby = "test_validates_uniqueness_of_on_generated_message_#{name}"
 class = "I18nValidationTest"
 kind = "test"
-status = "untriaged"
+status = "na(R14)"
 
 [[test]]
 id = "validations__i18n_validation__test_validates_associated_on_generated_message_name"
@@ -20,7 +20,7 @@ area = "validations"
 ruby = "test_validates_associated_on_generated_message_#{name}"
 class = "I18nValidationTest"
 kind = "test"
-status = "untriaged"
+status = "na(R14)"
 
 [[test]]
 id = "validations__i18n_validation__test_validates_associated_finds_custom_model_key_translation"
@@ -29,7 +29,7 @@ area = "validations"
 ruby = "test_validates_associated_finds_custom_model_key_translation"
 class = "I18nValidationTest"
 kind = "def"
-status = "untriaged"
+status = "na(R14)"
 
 [[test]]
 id = "validations__i18n_validation__test_validates_associated_finds_global_default_translation"
@@ -38,4 +38,4 @@ area = "validations"
 ruby = "test_validates_associated_finds_global_default_translation"
 class = "I18nValidationTest"
 kind = "def"
-status = "untriaged"
+status = "na(R14)"

@@ -11,7 +11,7 @@ area = "persistence"
 ruby = "test_finds_record_by_token"
 class = "TokenForTest"
 kind = "test"
-status = "untriaged"
+status = "na(R14)"
 
 [[test]]
 id = "token_for__test_returns_nil_when_record_is_not_found"
@@ -20,7 +20,7 @@ area = "persistence"
 ruby = "test_returns_nil_when_record_is_not_found"
 class = "TokenForTest"
 kind = "test"
-status = "untriaged"
+status = "na(R14)"
 
 [[test]]
 id = "token_for__test_raises_on_bang_when_record_is_not_found"
@@ -29,7 +29,7 @@ area = "persistence"
 ruby = "test_raises_on_bang_when_record_is_not_found"
 class = "TokenForTest"
 kind = "test"
-status = "untriaged"
+status = "na(R14)"
 
 [[test]]
 id = "token_for__test_raises_when_token_definition_does_not_exist"
@@ -38,7 +38,7 @@ area = "persistence"
 ruby = "test_raises_when_token_definition_does_not_exist"
 class = "TokenForTest"
 kind = "test"
-status = "untriaged"
+status = "na(R14)"
 
 [[test]]
 id = "token_for__test_does_not_find_record_when_token_is_invalid"
@@ -47,7 +47,7 @@ area = "persistence"
 ruby = "test_does_not_find_record_when_token_is_invalid"
 class = "TokenForTest"
 kind = "test"
-status = "untriaged"
+status = "na(R14)"
 
 [[test]]
 id = "token_for__test_does_not_find_record_when_token_is_for_a_different_purpose"
@@ -56,7 +56,7 @@ area = "persistence"
 ruby = "test_does_not_find_record_when_token_is_for_a_different_purpose"
 class = "TokenForTest"
 kind = "test"
-status = "untriaged"
+status = "na(R14)"
 
 [[test]]
 id = "token_for__test_finds_record_when_token_has_not_expired_and_embedded_data_has_not_changed"
@@ -65,7 +65,7 @@ area = "persistence"
 ruby = "test_finds_record_when_token_has_not_expired_and_embedded_data_has_not_changed"
 class = "TokenForTest"
 kind = "test"
-status = "untriaged"
+status = "na(R14)"
 
 [[test]]
 id = "token_for__test_does_not_find_record_when_token_has_expired"
@@ -74,7 +74,7 @@ area = "persistence"
 ruby = "test_does_not_find_record_when_token_has_expired"
 class = "TokenForTest"
 kind = "test"
-status = "untriaged"
+status = "na(R14)"
 
 [[test]]
 id = "token_for__test_tokens_do_not_expire_by_default"
@@ -83,7 +83,7 @@ area = "persistence"
 ruby = "test_tokens_do_not_expire_by_default"
 class = "TokenForTest"
 kind = "test"
-status = "untriaged"
+status = "na(R14)"
 
 [[test]]
 id = "token_for__test_does_not_find_record_when_expires_in_is_different"
@@ -92,7 +92,7 @@ area = "persistence"
 ruby = "test_does_not_find_record_when_expires_in_is_different"
 class = "TokenForTest"
 kind = "test"
-status = "untriaged"
+status = "na(R14)"
 
 [[test]]
 id = "token_for__test_does_not_find_record_when_embedded_data_is_different"
@@ -101,7 +101,7 @@ area = "persistence"
 ruby = "test_does_not_find_record_when_embedded_data_is_different"
 class = "TokenForTest"
 kind = "test"
-status = "untriaged"
+status = "na(R14)"
 
 [[test]]
 id = "token_for__test_supports_json_serializable_embedded_data"
@@ -110,7 +110,7 @@ area = "persistence"
 ruby = "test_supports_JSON-serializable_embedded_data"
 class = "TokenForTest"
 kind = "test"
-status = "untriaged"
+status = "na(R14)"
 
 [[test]]
 id = "token_for__test_finds_record_through_relation"
@@ -119,7 +119,7 @@ area = "persistence"
 ruby = "test_finds_record_through_relation"
 class = "TokenForTest"
 kind = "test"
-status = "untriaged"
+status = "na(R14)"
 
 [[test]]
 id = "token_for__test_finds_record_through_subclass"
@@ -128,7 +128,7 @@ area = "persistence"
 ruby = "test_finds_record_through_subclass"
 class = "TokenForTest"
 kind = "test"
-status = "untriaged"
+status = "na(R14)"
 
 [[test]]
 id = "token_for__test_subclasses_can_redefine_tokens"
@@ -137,7 +137,7 @@ area = "persistence"
 ruby = "test_subclasses_can_redefine_tokens"
 class = "TokenForTest"
 kind = "test"
-status = "untriaged"
+status = "na(R14)"
 
 [[test]]
 id = "token_for__test_finds_record_with_a_custom_primary_key"
@@ -146,7 +146,7 @@ area = "persistence"
 ruby = "test_finds_record_with_a_custom_primary_key"
 class = "TokenForTest"
 kind = "test"
-status = "untriaged"
+status = "na(R14)"
 
 [[test]]
 id = "token_for__test_finds_record_with_a_composite_primary_key"
@@ -155,7 +155,7 @@ area = "persistence"
 ruby = "test_finds_record_with_a_composite_primary_key"
 class = "TokenForTest"
 kind = "test"
-status = "untriaged"
+status = "na(R14)"
 
 [[test]]
 id = "token_for__test_raises_when_no_primary_key_has_been_declared"
@@ -164,4 +164,4 @@ area = "persistence"
 ruby = "test_raises_when_no_primary_key_has_been_declared"
 class = "TokenForTest"
 kind = "test"
-status = "untriaged"
+status = "na(R14)"

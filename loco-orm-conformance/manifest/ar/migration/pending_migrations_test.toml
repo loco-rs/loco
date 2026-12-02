@@ -11,7 +11,7 @@ area = "migrations"
 ruby = "test_errors_if_pending"
 class = "ActiveRecord::Migration::PendingMigrationsTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "migration__pending_migrations__test_checks_if_supported"
@@ -20,7 +20,7 @@ area = "migrations"
 ruby = "test_checks_if_supported"
 class = "ActiveRecord::Migration::PendingMigrationsTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "migration__pending_migrations__test_okay_with_no_migrations"
@@ -29,7 +29,7 @@ area = "migrations"
 ruby = "test_okay_with_no_migrations"
 class = "ActiveRecord::Migration::PendingMigrationsTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "migration__pending_migrations__test_understands_migrations_created_out_of_order"
@@ -38,7 +38,7 @@ area = "migrations"
 ruby = "test_understands_migrations_created_out_of_order"
 class = "ActiveRecord::Migration::PendingMigrationsTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "migration__pending_migrations__test_with_multiple_database"
@@ -47,7 +47,7 @@ area = "migrations"
 ruby = "test_with_multiple_database"
 class = "ActiveRecord::Migration::PendingMigrationsTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "migration__pending_migrations__test_with_stdlib_logger"
@@ -56,4 +56,4 @@ area = "migrations"
 ruby = "test_with_stdlib_logger"
 class = "ActiveRecord::Migration::PendingMigrationsTest"
 kind = "def"
-status = "untriaged"
+status = "na(R13)"

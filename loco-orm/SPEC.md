@@ -1027,7 +1027,7 @@ let post: Post = Post::new()
 ```rust
 impl<St> NewPost<St> {
     pub fn title(self, v: impl Value<post::title, String>) -> NewPost<St::With<post::title>>;   // required: changes the state
-    pub fn body(self, v: impl Into<Option<String>>) -> Self;                                    // nullable: optional setter
+    pub fn body(self, v: impl Assign<post::body>) -> Self;                                      // nullable: optional setter; accepts "b", String, Some(..), None (D55)
     pub fn votes(self, v: i32) -> Self;                                                         // defaulted: optional setter
 }
 impl NewPost<Ready> {                       // `Ready` = every required column set
@@ -1166,10 +1166,14 @@ restrict`, `counter_cache = field`, or `touch`, a write of that model is more th
 one statement. The macro then sets `Model::Write = MultiStatement`, and:
 
 ```rust
+pub trait Primary: Executor {}              // sealed: Db, Connection, Transaction, Savepoint; not Replica (D54)
 pub trait Suits<W: WriteKind> {}            // sealed
-impl<E: Executor> Suits<SingleStatement> for E {}
-impl<E: Atomic>   Suits<MultiStatement>  for E {}
+impl<E: Executor + Primary> Suits<SingleStatement> for E {}
+impl<E: Atomic + Primary>   Suits<MultiStatement>  for E {}
 ```
+
+Every typed write is bounded by `Suits<..>`, and every `Suits` impl requires `Primary`,
+so a write through a `Replica` does not compile (D54).
 
 so `create`, `update` and `delete` of such a model accept only a transaction or
 savepoint; passing the pool is a compile error that says why. Rails: every `save` and
@@ -2125,8 +2129,9 @@ Nothing here was compiled or run. Specific risks, each owned by a proof or cell:
     their expansion is not written.
 11. **SQLite `PRAGMA case_sensitive_like`** (§7.1) is deprecated in SQLite's
     documentation though still honoured; whether sqlx's bundled build keeps it, and
-    its effect on LIKE index use, is unverified. Fallback: render `GLOB`-free
-    `instr`/`substr` forms for `contains`/`starts_with`.
+    its effect on LIKE index use, is unverified. Fallback (D56, amends D49): render
+    `instr`/`substr` forms for `contains`/`starts_with`/`ends_with`; they need no
+    escaping and are case-sensitive. `GLOB` is not used.
 12. **Strict JSON extractors** (§9.4): the `jsonb_typeof` / `json_type` guard forms
     and their index behaviour were not run.
 13. **Corpus expressibility** (`docs/corpus-expressibility.md`) was classified by

@@ -11,7 +11,7 @@ area = "querying"
 ruby = "test_registering_new_handlers"
 class = "ActiveRecord::PredicateBuilderTest"
 kind = "def"
-status = "untriaged"
+status = "na(R12)"
 
 [[test]]
 id = "relation__predicate_builder__test_registering_new_handlers_for_association"
@@ -20,7 +20,7 @@ area = "querying"
 ruby = "test_registering_new_handlers_for_association"
 class = "ActiveRecord::PredicateBuilderTest"
 kind = "def"
-status = "untriaged"
+status = "na(R12)"
 
 [[test]]
 id = "relation__predicate_builder__test_registering_new_handlers_for_joins"
@@ -29,7 +29,7 @@ area = "querying"
 ruby = "test_registering_new_handlers_for_joins"
 class = "ActiveRecord::PredicateBuilderTest"
 kind = "def"
-status = "untriaged"
+status = "na(R12)"
 
 [[test]]
 id = "relation__predicate_builder__test_references_with_schema"
@@ -38,7 +38,7 @@ area = "querying"
 ruby = "test_references_with_schema"
 class = "ActiveRecord::PredicateBuilderTest"
 kind = "def"
-status = "untriaged"
+status = "na(R12)"
 
 [[test]]
 id = "relation__predicate_builder__test_build_from_hash_with_schema"
@@ -47,7 +47,7 @@ area = "querying"
 ruby = "test_build_from_hash_with_schema"
 class = "ActiveRecord::PredicateBuilderTest"
 kind = "def"
-status = "untriaged"
+status = "na(R12)"
 
 [[test]]
 id = "relation__predicate_builder__test_does_not_mutate"
@@ -56,4 +56,4 @@ area = "querying"
 ruby = "test_does_not_mutate"
 class = "ActiveRecord::PredicateBuilderTest"
 kind = "def"
-status = "untriaged"
+status = "na(R03)"

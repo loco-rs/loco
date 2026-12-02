@@ -11,7 +11,7 @@ area = "arel"
 ruby = "test_handles limit properly"
 class = "Arel::DeleteManagerTest"
 kind = "it"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "arel__delete_manager__test_from_uses_from"
@@ -20,7 +20,7 @@ area = "arel"
 ruby = "test_from uses from"
 class = "Arel::DeleteManagerTest"
 kind = "it"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "arel__delete_manager__test_from_chains"
@@ -29,7 +29,7 @@ area = "arel"
 ruby = "test_from chains"
 class = "Arel::DeleteManagerTest"
 kind = "it"
-status = "untriaged"
+status = "na(R12)"
 
 [[test]]
 id = "arel__delete_manager__test_where_uses_where_values"
@@ -38,7 +38,7 @@ area = "arel"
 ruby = "test_where uses where values"
 class = "Arel::DeleteManagerTest"
 kind = "it"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "arel__delete_manager__test_where_chains"
@@ -47,4 +47,4 @@ area = "arel"
 ruby = "test_where chains"
 class = "Arel::DeleteManagerTest"
 kind = "it"
-status = "untriaged"
+status = "na(R12)"

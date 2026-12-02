@@ -11,7 +11,7 @@ area = "querying"
 ruby = "test_or_with_relation"
 class = "ActiveRecord::OrTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "relation__or__test_or_identity"
@@ -20,7 +20,7 @@ area = "querying"
 ruby = "test_or_identity"
 class = "ActiveRecord::OrTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "relation__or__test_or_with_null_left"
@@ -29,7 +29,7 @@ area = "querying"
 ruby = "test_or_with_null_left"
 class = "ActiveRecord::OrTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "relation__or__test_or_with_null_right"
@@ -38,7 +38,7 @@ area = "querying"
 ruby = "test_or_with_null_right"
 class = "ActiveRecord::OrTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "relation__or__test_or_with_large_number"
@@ -47,7 +47,7 @@ area = "querying"
 ruby = "test_or_with_large_number"
 class = "ActiveRecord::OrTest"
 kind = "def"
-status = "untriaged"
+status = "compile-fail"
 
 [[test]]
 id = "relation__or__test_or_with_bind_params"
@@ -56,7 +56,7 @@ area = "querying"
 ruby = "test_or_with_bind_params"
 class = "ActiveRecord::OrTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "relation__or__test_or_with_null_both"
@@ -65,7 +65,7 @@ area = "querying"
 ruby = "test_or_with_null_both"
 class = "ActiveRecord::OrTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "relation__or__test_or_without_left_where"
@@ -74,7 +74,7 @@ area = "querying"
 ruby = "test_or_without_left_where"
 class = "ActiveRecord::OrTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "relation__or__test_or_without_right_where"
@@ -83,7 +83,7 @@ area = "querying"
 ruby = "test_or_without_right_where"
 class = "ActiveRecord::OrTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "relation__or__test_or_preserves_other_querying_methods"
@@ -92,7 +92,7 @@ area = "querying"
 ruby = "test_or_preserves_other_querying_methods"
 class = "ActiveRecord::OrTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "relation__or__test_or_with_incompatible_single_value_relations"
@@ -101,7 +101,7 @@ area = "querying"
 ruby = "test_or_with_incompatible_single_value_relations"
 class = "ActiveRecord::OrTest"
 kind = "def"
-status = "untriaged"
+status = "compile-fail"
 
 [[test]]
 id = "relation__or__test_or_with_incompatible_multi_value_relations"
@@ -110,7 +110,7 @@ area = "querying"
 ruby = "test_or_with_incompatible_multi_value_relations"
 class = "ActiveRecord::OrTest"
 kind = "def"
-status = "untriaged"
+status = "compile-fail"
 
 [[test]]
 id = "relation__or__test_or_with_unscope_where"
@@ -119,7 +119,7 @@ area = "querying"
 ruby = "test_or_with_unscope_where"
 class = "ActiveRecord::OrTest"
 kind = "def"
-status = "untriaged"
+status = "na(R06)"
 
 [[test]]
 id = "relation__or__test_or_with_unscope_where_column"
@@ -128,7 +128,7 @@ area = "querying"
 ruby = "test_or_with_unscope_where_column"
 class = "ActiveRecord::OrTest"
 kind = "def"
-status = "untriaged"
+status = "na(R06)"
 
 [[test]]
 id = "relation__or__test_or_with_unscope_order"
@@ -137,7 +137,7 @@ area = "querying"
 ruby = "test_or_with_unscope_order"
 class = "ActiveRecord::OrTest"
 kind = "def"
-status = "untriaged"
+status = "na(R06)"
 
 [[test]]
 id = "relation__or__test_or_with_incompatible_unscope"
@@ -146,7 +146,7 @@ area = "querying"
 ruby = "test_or_with_incompatible_unscope"
 class = "ActiveRecord::OrTest"
 kind = "def"
-status = "untriaged"
+status = "compile-fail"
 
 [[test]]
 id = "relation__or__test_or_when_grouping"
@@ -155,7 +155,7 @@ area = "querying"
 ruby = "test_or_when_grouping"
 class = "ActiveRecord::OrTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "relation__or__test_or_with_named_scope"
@@ -164,7 +164,7 @@ area = "querying"
 ruby = "test_or_with_named_scope"
 class = "ActiveRecord::OrTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "relation__or__test_or_inside_named_scope"
@@ -173,7 +173,7 @@ area = "querying"
 ruby = "test_or_inside_named_scope"
 class = "ActiveRecord::OrTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "relation__or__test_or_with_sti_relation"
@@ -182,7 +182,7 @@ area = "querying"
 ruby = "test_or_with_sti_relation"
 class = "ActiveRecord::OrTest"
 kind = "def"
-status = "untriaged"
+status = "na(R05)"
 
 [[test]]
 id = "relation__or__test_or_on_loaded_relation"
@@ -191,7 +191,7 @@ area = "querying"
 ruby = "test_or_on_loaded_relation"
 class = "ActiveRecord::OrTest"
 kind = "def"
-status = "untriaged"
+status = "na(R01)"
 
 [[test]]
 id = "relation__or__test_or_with_non_relation_object_raises_error"
@@ -200,7 +200,7 @@ area = "querying"
 ruby = "test_or_with_non_relation_object_raises_error"
 class = "ActiveRecord::OrTest"
 kind = "def"
-status = "untriaged"
+status = "compile-fail"
 
 [[test]]
 id = "relation__or__test_or_with_references_inequality"
@@ -209,7 +209,7 @@ area = "querying"
 ruby = "test_or_with_references_inequality"
 class = "ActiveRecord::OrTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "relation__or__test_or_with_scope_on_association"
@@ -218,7 +218,7 @@ area = "querying"
 ruby = "test_or_with_scope_on_association"
 class = "ActiveRecord::OrTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "relation__or__test_or_with_annotate"
@@ -227,7 +227,7 @@ area = "querying"
 ruby = "test_or_with_annotate"
 class = "ActiveRecord::OrTest"
 kind = "def"
-status = "untriaged"
+status = "na(R13)"
 
 [[test]]
 id = "relation__or__test_structurally_incompatible_values"
@@ -236,7 +236,7 @@ area = "querying"
 ruby = "test_structurally_incompatible_values"
 class = "ActiveRecord::OrTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "relation__or__test_too_many_or"
@@ -245,4 +245,4 @@ area = "querying"
 ruby = "test_too_many_or"
 class = "ActiveRecord::TooManyOrTest"
 kind = "def"
-status = "untriaged"
+status = "port"

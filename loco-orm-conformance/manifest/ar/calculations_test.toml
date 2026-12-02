@@ -11,7 +11,7 @@ area = "querying"
 ruby = "test_should_sum_field"
 class = "CalculationsTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "calculations__test_should_sum_arel_attribute"
@@ -20,7 +20,7 @@ area = "querying"
 ruby = "test_should_sum_arel_attribute"
 class = "CalculationsTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "calculations__test_should_sum_with_qualified_name_on_loaded"
@@ -29,7 +29,7 @@ area = "querying"
 ruby = "test_should_sum_with_qualified_name_on_loaded"
 class = "CalculationsTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "calculations__test_should_count_with_group_by_qualified_name_on_loaded"
@@ -38,7 +38,7 @@ area = "querying"
 ruby = "test_should_count_with_group_by_qualified_name_on_loaded"
 class = "CalculationsTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "calculations__test_should_average_field"
@@ -47,7 +47,7 @@ area = "querying"
 ruby = "test_should_average_field"
 class = "CalculationsTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "calculations__test_should_average_arel_attribute"
@@ -56,7 +56,7 @@ area = "querying"
 ruby = "test_should_average_arel_attribute"
 class = "CalculationsTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "calculations__test_should_average_distinct_field"
@@ -65,7 +65,7 @@ area = "querying"
 ruby = "test_should_average_distinct_field"
 class = "CalculationsTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "calculations__test_should_resolve_aliased_attributes"
@@ -74,7 +74,7 @@ area = "querying"
 ruby = "test_should_resolve_aliased_attributes"
 class = "CalculationsTest"
 kind = "def"
-status = "untriaged"
+status = "na(R11)"
 
 [[test]]
 id = "calculations__test_should_return_decimal_average_of_integer_field"
@@ -83,7 +83,7 @@ area = "querying"
 ruby = "test_should_return_decimal_average_of_integer_field"
 class = "CalculationsTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "calculations__test_should_return_integer_average_if_db_returns_such"
@@ -92,7 +92,7 @@ area = "querying"
 ruby = "test_should_return_integer_average_if_db_returns_such"
 class = "CalculationsTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "calculations__test_should_return_float_average_if_db_returns_such"
@@ -101,7 +101,7 @@ area = "querying"
 ruby = "test_should_return_float_average_if_db_returns_such"
 class = "CalculationsTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "calculations__test_should_return_decimal_average_if_db_returns_such"
@@ -110,7 +110,7 @@ area = "querying"
 ruby = "test_should_return_decimal_average_if_db_returns_such"
 class = "CalculationsTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "calculations__test_should_return_nil_as_average"
@@ -119,7 +119,7 @@ area = "querying"
 ruby = "test_should_return_nil_as_average"
 class = "CalculationsTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "calculations__test_should_get_maximum_of_field"
@@ -128,7 +128,7 @@ area = "querying"
 ruby = "test_should_get_maximum_of_field"
 class = "CalculationsTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "calculations__test_should_get_maximum_of_arel_attribute"
@@ -137,7 +137,7 @@ area = "querying"
 ruby = "test_should_get_maximum_of_arel_attribute"
 class = "CalculationsTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "calculations__test_should_get_maximum_of_field_with_include"
@@ -146,7 +146,7 @@ area = "querying"
 ruby = "test_should_get_maximum_of_field_with_include"
 class = "CalculationsTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "calculations__test_should_get_maximum_of_arel_attribute_with_include"
@@ -155,7 +155,7 @@ area = "querying"
 ruby = "test_should_get_maximum_of_arel_attribute_with_include"
 class = "CalculationsTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "calculations__test_should_get_minimum_of_field"
@@ -164,7 +164,7 @@ area = "querying"
 ruby = "test_should_get_minimum_of_field"
 class = "CalculationsTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "calculations__test_should_get_minimum_of_arel_attribute"
@@ -173,7 +173,7 @@ area = "querying"
 ruby = "test_should_get_minimum_of_arel_attribute"
 class = "CalculationsTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "calculations__test_should_group_by_field"
@@ -182,7 +182,7 @@ area = "querying"
 ruby = "test_should_group_by_field"
 class = "CalculationsTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "calculations__test_should_group_by_arel_attribute"
@@ -191,7 +191,7 @@ area = "querying"
 ruby = "test_should_group_by_arel_attribute"
 class = "CalculationsTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "calculations__test_should_group_by_multiple_fields"
@@ -200,7 +200,7 @@ area = "querying"
 ruby = "test_should_group_by_multiple_fields"
 class = "CalculationsTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "calculations__test_should_group_by_multiple_fields_when_table_name_is_too_long"
@@ -209,7 +209,7 @@ area = "querying"
 ruby = "test_should_group_by_multiple_fields_when_table_name_is_too_long"
 class = "CalculationsTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "calculations__test_should_group_by_multiple_fields_having_functions"
@@ -218,7 +218,7 @@ area = "querying"
 ruby = "test_should_group_by_multiple_fields_having_functions"
 class = "CalculationsTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "calculations__test_should_group_by_summed_field"
@@ -227,7 +227,7 @@ area = "querying"
 ruby = "test_should_group_by_summed_field"
 class = "CalculationsTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "calculations__test_should_group_by_distinct_summed_field"
@@ -236,7 +236,7 @@ area = "querying"
 ruby = "test_should_group_by_distinct_summed_field"
 class = "CalculationsTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "calculations__test_group_by_multiple_same_field"
@@ -245,7 +245,7 @@ area = "querying"
 ruby = "test_group_by_multiple_same_field"
 class = "CalculationsTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "calculations__test_should_generate_valid_sql_with_joins_and_group"
@@ -254,7 +254,7 @@ area = "querying"
 ruby = "test_should_generate_valid_sql_with_joins_and_group"
 class = "CalculationsTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "calculations__test_should_calculate_against_given_relation"
@@ -263,7 +263,7 @@ area = "querying"
 ruby = "test_should_calculate_against_given_relation"
 class = "CalculationsTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "calculations__test_should_not_use_alias_for_grouped_field"
@@ -272,7 +272,7 @@ area = "querying"
 ruby = "test_should_not_use_alias_for_grouped_field"
 class = "CalculationsTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "calculations__test_should_order_by_grouped_field"
@@ -281,7 +281,7 @@ area = "querying"
 ruby = "test_should_order_by_grouped_field"
 class = "CalculationsTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "calculations__test_should_order_by_calculation"
@@ -290,7 +290,7 @@ area = "querying"
 ruby = "test_should_order_by_calculation"
 class = "CalculationsTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "calculations__test_should_limit_calculation"
@@ -299,7 +299,7 @@ area = "querying"
 ruby = "test_should_limit_calculation"
 class = "CalculationsTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "calculations__test_should_limit_calculation_with_offset"
@@ -308,7 +308,7 @@ area = "querying"
 ruby = "test_should_limit_calculation_with_offset"
 class = "CalculationsTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "calculations__test_order_should_apply_before_count"
@@ -317,7 +317,7 @@ area = "querying"
 ruby = "test_order_should_apply_before_count"
 class = "CalculationsTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "calculations__test_limit_should_apply_before_count"
@@ -326,7 +326,7 @@ area = "querying"
 ruby = "test_limit_should_apply_before_count"
 class = "CalculationsTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "calculations__test_limit_should_apply_before_count_arel_attribute"
@@ -335,7 +335,7 @@ area = "querying"
 ruby = "test_limit_should_apply_before_count_arel_attribute"
 class = "CalculationsTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "calculations__test_count_should_shortcut_with_limit_zero"
@@ -344,7 +344,7 @@ area = "querying"
 ruby = "test_count_should_shortcut_with_limit_zero"
 class = "CalculationsTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "calculations__test_limit_is_kept"
@@ -353,7 +353,7 @@ area = "querying"
 ruby = "test_limit_is_kept"
 class = "CalculationsTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "calculations__test_offset_is_kept"
@@ -362,7 +362,7 @@ area = "querying"
 ruby = "test_offset_is_kept"
 class = "CalculationsTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "calculations__test_limit_with_offset_is_kept"
@@ -371,7 +371,7 @@ area = "querying"
 ruby = "test_limit_with_offset_is_kept"
 class = "CalculationsTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "calculations__test_no_limit_no_offset"
@@ -380,7 +380,7 @@ area = "querying"
 ruby = "test_no_limit_no_offset"
 class = "CalculationsTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "calculations__test_no_order_by_when_counting_all"
@@ -389,7 +389,7 @@ area = "querying"
 ruby = "test_no_order_by_when_counting_all"
 class = "CalculationsTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "calculations__test_count_on_invalid_columns_raises"
@@ -398,7 +398,7 @@ area = "querying"
 ruby = "test_count_on_invalid_columns_raises"
 class = "CalculationsTest"
 kind = "def"
-status = "untriaged"
+status = "compile-fail"
 
 [[test]]
 id = "calculations__test_apply_distinct_in_count"
@@ -407,7 +407,7 @@ area = "querying"
 ruby = "test_apply_distinct_in_count"
 class = "CalculationsTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "calculations__test_count_with_eager_loading_and_custom_order"
@@ -416,7 +416,7 @@ area = "querying"
 ruby = "test_count_with_eager_loading_and_custom_order"
 class = "CalculationsTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "calculations__test_count_with_eager_loading_and_custom_select_and_order"
@@ -425,7 +425,7 @@ area = "querying"
 ruby = "test_count_with_eager_loading_and_custom_select_and_order"
 class = "CalculationsTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "calculations__test_count_with_eager_loading_and_custom_order_and_distinct"
@@ -434,7 +434,7 @@ area = "querying"
 ruby = "test_count_with_eager_loading_and_custom_order_and_distinct"
 class = "CalculationsTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "calculations__test_distinct_count_all_with_custom_select_and_order"
@@ -443,7 +443,7 @@ area = "querying"
 ruby = "test_distinct_count_all_with_custom_select_and_order"
 class = "CalculationsTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "calculations__test_distinct_count_with_order_and_limit"
@@ -452,7 +452,7 @@ area = "querying"
 ruby = "test_distinct_count_with_order_and_limit"
 class = "CalculationsTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "calculations__test_distinct_count_with_order_and_offset"
@@ -461,7 +461,7 @@ area = "querying"
 ruby = "test_distinct_count_with_order_and_offset"
 class = "CalculationsTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "calculations__test_distinct_count_with_order_and_limit_and_offset"
@@ -470,7 +470,7 @@ area = "querying"
 ruby = "test_distinct_count_with_order_and_limit_and_offset"
 class = "CalculationsTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "calculations__test_distinct_joins_count_with_order_and_limit"
@@ -479,7 +479,7 @@ area = "querying"
 ruby = "test_distinct_joins_count_with_order_and_limit"
 class = "CalculationsTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "calculations__test_distinct_joins_count_with_order_and_offset"
@@ -488,7 +488,7 @@ area = "querying"
 ruby = "test_distinct_joins_count_with_order_and_offset"
 class = "CalculationsTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "calculations__test_distinct_joins_count_with_order_and_limit_and_offset"
@@ -497,7 +497,7 @@ area = "querying"
 ruby = "test_distinct_joins_count_with_order_and_limit_and_offset"
 class = "CalculationsTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "calculations__test_distinct_joins_count_with_group_by"
@@ -506,7 +506,7 @@ area = "querying"
 ruby = "test_distinct_joins_count_with_group_by"
 class = "CalculationsTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "calculations__test_distinct_count_with_group_by_and_order_and_limit"
@@ -515,7 +515,7 @@ area = "querying"
 ruby = "test_distinct_count_with_group_by_and_order_and_limit"
 class = "CalculationsTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "calculations__test_count_for_a_composite_primary_key_model"
@@ -524,7 +524,7 @@ area = "querying"
 ruby = "test_count_for_a_composite_primary_key_model"
 class = "CalculationsTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "calculations__test_group_by_count_for_a_composite_primary_key_model"
@@ -533,7 +533,7 @@ area = "querying"
 ruby = "test_group_by_count_for_a_composite_primary_key_model"
 class = "CalculationsTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "calculations__test_count_for_a_composite_primary_key_model_with_includes_and_references"
@@ -542,7 +542,7 @@ area = "querying"
 ruby = "test_count_for_a_composite_primary_key_model_with_includes_and_references"
 class = "CalculationsTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "calculations__test_group_by_a_belongs_to_association_with_a_composite_primary_key_model"
@@ -551,7 +551,7 @@ area = "querying"
 ruby = "test_group_by_a_belongs_to_association_with_a_composite_primary_key_model"
 class = "CalculationsTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "calculations__test_should_group_by_summed_field_having_condition"
@@ -560,7 +560,7 @@ area = "querying"
 ruby = "test_should_group_by_summed_field_having_condition"
 class = "CalculationsTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "calculations__test_should_group_by_summed_field_having_condition_from_select"
@@ -569,7 +569,7 @@ area = "querying"
 ruby = "test_should_group_by_summed_field_having_condition_from_select"
 class = "CalculationsTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "calculations__test_should_group_by_summed_association"
@@ -578,7 +578,7 @@ area = "querying"
 ruby = "test_should_group_by_summed_association"
 class = "CalculationsTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "calculations__test_should_sum_field_with_conditions"
@@ -587,7 +587,7 @@ area = "querying"
 ruby = "test_should_sum_field_with_conditions"
 class = "CalculationsTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "calculations__test_should_return_zero_if_sum_conditions_return_nothing"
@@ -596,7 +596,7 @@ area = "querying"
 ruby = "test_should_return_zero_if_sum_conditions_return_nothing"
 class = "CalculationsTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "calculations__test_sum_should_return_valid_values_for_decimals"
@@ -605,7 +605,7 @@ area = "querying"
 ruby = "test_sum_should_return_valid_values_for_decimals"
 class = "CalculationsTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "calculations__test_should_return_type_casted_values_with_group_and_expression"
@@ -614,7 +614,7 @@ area = "querying"
 ruby = "test_should_return_type_casted_values_with_group_and_expression"
 class = "CalculationsTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "calculations__test_should_group_by_summed_field_with_conditions"
@@ -623,7 +623,7 @@ area = "querying"
 ruby = "test_should_group_by_summed_field_with_conditions"
 class = "CalculationsTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "calculations__test_should_group_by_summed_field_with_conditions_and_having"
@@ -632,7 +632,7 @@ area = "querying"
 ruby = "test_should_group_by_summed_field_with_conditions_and_having"
 class = "CalculationsTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "calculations__test_should_group_by_fields_with_table_alias"
@@ -641,7 +641,7 @@ area = "querying"
 ruby = "test_should_group_by_fields_with_table_alias"
 class = "CalculationsTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "calculations__test_should_calculate_grouped_with_longer_field"
@@ -650,7 +650,7 @@ area = "querying"
 ruby = "test_should_calculate_grouped_with_longer_field"
 class = "CalculationsTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "calculations__test_should_calculate_with_invalid_field"
@@ -659,7 +659,7 @@ area = "querying"
 ruby = "test_should_calculate_with_invalid_field"
 class = "CalculationsTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "calculations__test_should_calculate_grouped_with_invalid_field"
@@ -668,7 +668,7 @@ area = "querying"
 ruby = "test_should_calculate_grouped_with_invalid_field"
 class = "CalculationsTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "calculations__test_should_calculate_grouped_association_with_invalid_field"
@@ -677,7 +677,7 @@ area = "querying"
 ruby = "test_should_calculate_grouped_association_with_invalid_field"
 class = "CalculationsTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "calculations__test_should_group_by_association_with_non_numeric_foreign_key"
@@ -686,7 +686,7 @@ area = "querying"
 ruby = "test_should_group_by_association_with_non_numeric_foreign_key"
 class = "CalculationsTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "calculations__test_should_calculate_grouped_association_with_foreign_key_option"
@@ -695,7 +695,7 @@ area = "querying"
 ruby = "test_should_calculate_grouped_association_with_foreign_key_option"
 class = "CalculationsTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "calculations__test_should_calculate_grouped_by_function"
@@ -704,7 +704,7 @@ area = "querying"
 ruby = "test_should_calculate_grouped_by_function"
 class = "CalculationsTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "calculations__test_should_calculate_grouped_by_function_with_table_alias"
@@ -713,7 +713,7 @@ area = "querying"
 ruby = "test_should_calculate_grouped_by_function_with_table_alias"
 class = "CalculationsTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "calculations__test_should_not_overshadow_enumerable_sum"
@@ -722,7 +722,7 @@ area = "querying"
 ruby = "test_should_not_overshadow_enumerable_sum"
 class = "CalculationsTest"
 kind = "def"
-status = "untriaged"
+status = "na(R09)"
 
 [[test]]
 id = "calculations__test_should_sum_scoped_field"
@@ -731,7 +731,7 @@ area = "querying"
 ruby = "test_should_sum_scoped_field"
 class = "CalculationsTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "calculations__test_should_sum_scoped_field_with_from"
@@ -740,7 +740,7 @@ area = "querying"
 ruby = "test_should_sum_scoped_field_with_from"
 class = "CalculationsTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "calculations__test_should_sum_scoped_field_with_conditions"
@@ -749,7 +749,7 @@ area = "querying"
 ruby = "test_should_sum_scoped_field_with_conditions"
 class = "CalculationsTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "calculations__test_should_group_by_scoped_field"
@@ -758,7 +758,7 @@ area = "querying"
 ruby = "test_should_group_by_scoped_field"
 class = "CalculationsTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "calculations__test_should_group_by_summed_field_through_association_and_having"
@@ -767,7 +767,7 @@ area = "querying"
 ruby = "test_should_group_by_summed_field_through_association_and_having"
 class = "CalculationsTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "calculations__test_should_count_selected_field_with_include"
@@ -776,7 +776,7 @@ area = "querying"
 ruby = "test_should_count_selected_field_with_include"
 class = "CalculationsTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "calculations__test_should_not_perform_joined_include_by_default"
@@ -785,7 +785,7 @@ area = "querying"
 ruby = "test_should_not_perform_joined_include_by_default"
 class = "CalculationsTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "calculations__test_should_perform_joined_include_when_referencing_included_tables"
@@ -794,7 +794,7 @@ area = "querying"
 ruby = "test_should_perform_joined_include_when_referencing_included_tables"
 class = "CalculationsTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "calculations__test_should_count_scoped_select"
@@ -803,7 +803,7 @@ area = "querying"
 ruby = "test_should_count_scoped_select"
 class = "CalculationsTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "calculations__test_should_count_scoped_select_with_options"
@@ -812,7 +812,7 @@ area = "querying"
 ruby = "test_should_count_scoped_select_with_options"
 class = "CalculationsTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "calculations__test_should_count_manual_select_with_include"
@@ -821,7 +821,7 @@ area = "querying"
 ruby = "test_should_count_manual_select_with_include"
 class = "CalculationsTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "calculations__test_should_count_manual_select_with_count_all"
@@ -830,7 +830,7 @@ area = "querying"
 ruby = "test_should_count_manual_select_with_count_all"
 class = "CalculationsTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "calculations__test_should_count_with_manual_distinct_select_and_distinct"
@@ -839,7 +839,7 @@ area = "querying"
 ruby = "test_should_count_with_manual_distinct_select_and_distinct"
 class = "CalculationsTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "calculations__test_should_count_manual_select_with_group_with_count_all"
@@ -848,7 +848,7 @@ area = "querying"
 ruby = "test_should_count_manual_select_with_group_with_count_all"
 class = "CalculationsTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "calculations__test_should_count_manual_with_count_all"
@@ -857,7 +857,7 @@ area = "querying"
 ruby = "test_should_count_manual_with_count_all"
 class = "CalculationsTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "calculations__test_count_selected_arel_attribute"
@@ -866,7 +866,7 @@ area = "querying"
 ruby = "test_count_selected_arel_attribute"
 class = "CalculationsTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "calculations__test_count_selected_arel_attributes"
@@ -875,7 +875,7 @@ area = "querying"
 ruby = "test_count_selected_arel_attributes"
 class = "CalculationsTest"
 kind = "def"
-status = "untriaged"
+status = "na(R15)"
 
 [[test]]
 id = "calculations__test_count_with_column_parameter"
@@ -884,7 +884,7 @@ area = "querying"
 ruby = "test_count_with_column_parameter"
 class = "CalculationsTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "calculations__test_count_with_arel_attribute"
@@ -893,7 +893,7 @@ area = "querying"
 ruby = "test_count_with_arel_attribute"
 class = "CalculationsTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "calculations__test_count_with_arel_star"
@@ -902,7 +902,7 @@ area = "querying"
 ruby = "test_count_with_arel_star"
 class = "CalculationsTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "calculations__test_count_with_distinct"
@@ -911,7 +911,7 @@ area = "querying"
 ruby = "test_count_with_distinct"
 class = "CalculationsTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "calculations__test_count_with_aliased_attribute"
@@ -920,7 +920,7 @@ area = "querying"
 ruby = "test_count_with_aliased_attribute"
 class = "CalculationsTest"
 kind = "def"
-status = "untriaged"
+status = "na(R11)"
 
 [[test]]
 id = "calculations__test_count_with_column_and_options_parameter"
@@ -929,7 +929,7 @@ area = "querying"
 ruby = "test_count_with_column_and_options_parameter"
 class = "CalculationsTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "calculations__test_should_count_field_in_joined_table"
@@ -938,7 +938,7 @@ area = "querying"
 ruby = "test_should_count_field_in_joined_table"
 class = "CalculationsTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "calculations__test_count_arel_attribute_in_joined_table_with"
@@ -947,7 +947,7 @@ area = "querying"
 ruby = "test_count_arel_attribute_in_joined_table_with"
 class = "CalculationsTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "calculations__test_count_selected_arel_attribute_in_joined_table"
@@ -956,7 +956,7 @@ area = "querying"
 ruby = "test_count_selected_arel_attribute_in_joined_table"
 class = "CalculationsTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "calculations__test_should_count_field_in_joined_table_with_group_by"
@@ -965,7 +965,7 @@ area = "querying"
 ruby = "test_should_count_field_in_joined_table_with_group_by"
 class = "CalculationsTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "calculations__test_should_count_field_in_joined_table_with_group_by_when_tables_share_column_names"
@@ -974,7 +974,7 @@ area = "querying"
 ruby = "test_should_count_field_in_joined_table_with_group_by_when_tables_share_column_names"
 class = "CalculationsTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "calculations__test_should_count_field_of_root_table_with_conflicting_group_by_column"
@@ -983,7 +983,7 @@ area = "querying"
 ruby = "test_should_count_field_of_root_table_with_conflicting_group_by_column"
 class = "CalculationsTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "calculations__test_count_with_no_parameters_isnt_deprecated"
@@ -992,7 +992,7 @@ area = "querying"
 ruby = "test_count_with_no_parameters_isnt_deprecated"
 class = "CalculationsTest"
 kind = "def"
-status = "untriaged"
+status = "na(R16)"
 
 [[test]]
 id = "calculations__test_count_with_too_many_parameters_raises"
@@ -1001,7 +1001,7 @@ area = "querying"
 ruby = "test_count_with_too_many_parameters_raises"
 class = "CalculationsTest"
 kind = "def"
-status = "untriaged"
+status = "compile-fail"
 
 [[test]]
 id = "calculations__test_count_with_order"
@@ -1010,7 +1010,7 @@ area = "querying"
 ruby = "test_count_with_order"
 class = "CalculationsTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "calculations__test_count_with_reverse_order"
@@ -1019,7 +1019,7 @@ area = "querying"
 ruby = "test_count_with_reverse_order"
 class = "CalculationsTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "calculations__test_count_with_where_and_order"
@@ -1028,7 +1028,7 @@ area = "querying"
 ruby = "test_count_with_where_and_order"
 class = "CalculationsTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "calculations__test_count_with_block"
@@ -1037,7 +1037,7 @@ area = "querying"
 ruby = "test_count_with_block"
 class = "CalculationsTest"
 kind = "def"
-status = "untriaged"
+status = "na(R09)"
 
 [[test]]
 id = "calculations__test_count_with_empty_in"
@@ -1046,7 +1046,7 @@ area = "querying"
 ruby = "test_count_with_empty_in"
 class = "CalculationsTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "calculations__test_should_sum_expression"
@@ -1055,7 +1055,7 @@ area = "querying"
 ruby = "test_should_sum_expression"
 class = "CalculationsTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "calculations__test_sum_expression_returns_zero_when_no_records_to_sum"
@@ -1064,7 +1064,7 @@ area = "querying"
 ruby = "test_sum_expression_returns_zero_when_no_records_to_sum"
 class = "CalculationsTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "calculations__test_count_with_from_option"
@@ -1073,7 +1073,7 @@ area = "querying"
 ruby = "test_count_with_from_option"
 class = "CalculationsTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "calculations__test_sum_with_from_option"
@@ -1082,7 +1082,7 @@ area = "querying"
 ruby = "test_sum_with_from_option"
 class = "CalculationsTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "calculations__test_average_with_from_option"
@@ -1091,7 +1091,7 @@ area = "querying"
 ruby = "test_average_with_from_option"
 class = "CalculationsTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "calculations__test_minimum_with_from_option"
@@ -1100,7 +1100,7 @@ area = "querying"
 ruby = "test_minimum_with_from_option"
 class = "CalculationsTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "calculations__test_maximum_with_from_option"
@@ -1109,7 +1109,7 @@ area = "querying"
 ruby = "test_maximum_with_from_option"
 class = "CalculationsTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "calculations__test_no_queries_for_empty_relation_on_count"
@@ -1118,7 +1118,7 @@ area = "querying"
 ruby = "test_no_queries_for_empty_relation_on_count"
 class = "CalculationsTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "calculations__test_no_queries_for_empty_relation_on_sum"
@@ -1127,7 +1127,7 @@ area = "querying"
 ruby = "test_no_queries_for_empty_relation_on_sum"
 class = "CalculationsTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "calculations__test_no_queries_for_empty_relation_on_average"
@@ -1136,7 +1136,7 @@ area = "querying"
 ruby = "test_no_queries_for_empty_relation_on_average"
 class = "CalculationsTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "calculations__test_no_queries_for_empty_relation_on_minimum"
@@ -1145,7 +1145,7 @@ area = "querying"
 ruby = "test_no_queries_for_empty_relation_on_minimum"
 class = "CalculationsTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "calculations__test_no_queries_for_empty_relation_on_maximum"
@@ -1154,7 +1154,7 @@ area = "querying"
 ruby = "test_no_queries_for_empty_relation_on_maximum"
 class = "CalculationsTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "calculations__test_maximum_with_not_auto_table_name_prefix_if_column_included"
@@ -1163,7 +1163,7 @@ area = "querying"
 ruby = "test_maximum_with_not_auto_table_name_prefix_if_column_included"
 class = "CalculationsTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "calculations__test_minimum_with_not_auto_table_name_prefix_if_column_included"
@@ -1172,7 +1172,7 @@ area = "querying"
 ruby = "test_minimum_with_not_auto_table_name_prefix_if_column_included"
 class = "CalculationsTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "calculations__test_sum_with_not_auto_table_name_prefix_if_column_included"
@@ -1181,7 +1181,7 @@ area = "querying"
 ruby = "test_sum_with_not_auto_table_name_prefix_if_column_included"
 class = "CalculationsTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "calculations__test_sum_with_grouped_calculation"
@@ -1190,7 +1190,7 @@ area = "querying"
 ruby = "test_sum_with_grouped_calculation"
 class = "CalculationsTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "calculations__test_from_option_with_specified_index"
@@ -1199,7 +1199,7 @@ area = "querying"
 ruby = "test_from_option_with_specified_index"
 class = "CalculationsTest"
 kind = "def"
-status = "untriaged"
+status = "na(R15)"
 
 [[test]]
 id = "calculations__test_from_option_with_table_different_than_class"
@@ -1208,7 +1208,7 @@ area = "querying"
 ruby = "test_from_option_with_table_different_than_class"
 class = "CalculationsTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "calculations__test_distinct_is_honored_when_used_with_count_operation_after_group"
@@ -1217,7 +1217,7 @@ area = "querying"
 ruby = "test_distinct_is_honored_when_used_with_count_operation_after_group"
 class = "CalculationsTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "calculations__test_pluck"
@@ -1226,7 +1226,7 @@ area = "querying"
 ruby = "test_pluck"
 class = "CalculationsTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "calculations__test_async_pluck_on_loaded_relation"
@@ -1235,7 +1235,7 @@ area = "querying"
 ruby = "test_async_pluck_on_loaded_relation"
 class = "CalculationsTest"
 kind = "def"
-status = "untriaged"
+status = "na(R13)"
 
 [[test]]
 id = "calculations__test_async_pluck_none_relation"
@@ -1244,7 +1244,7 @@ area = "querying"
 ruby = "test_async_pluck_none_relation"
 class = "CalculationsTest"
 kind = "def"
-status = "untriaged"
+status = "na(R13)"
 
 [[test]]
 id = "calculations__test_pluck_with_empty_in"
@@ -1253,7 +1253,7 @@ area = "querying"
 ruby = "test_pluck_with_empty_in"
 class = "CalculationsTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "calculations__test_pluck_without_column_names"
@@ -1262,7 +1262,7 @@ area = "querying"
 ruby = "test_pluck_without_column_names"
 class = "CalculationsTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "calculations__test_pluck_type_cast"
@@ -1271,7 +1271,7 @@ area = "querying"
 ruby = "test_pluck_type_cast"
 class = "CalculationsTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "calculations__test_pluck_type_cast_with_conflict_column_names"
@@ -1280,7 +1280,7 @@ area = "querying"
 ruby = "test_pluck_type_cast_with_conflict_column_names"
 class = "CalculationsTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "calculations__test_pluck_type_cast_with_joins_without_table_name_qualified_column"
@@ -1289,7 +1289,7 @@ area = "querying"
 ruby = "test_pluck_type_cast_with_joins_without_table_name_qualified_column"
 class = "CalculationsTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "calculations__test_pluck_type_cast_with_left_joins_without_table_name_qualified_column"
@@ -1298,7 +1298,7 @@ area = "querying"
 ruby = "test_pluck_type_cast_with_left_joins_without_table_name_qualified_column"
 class = "CalculationsTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "calculations__test_pluck_type_cast_with_eager_load_without_table_name_qualified_column"
@@ -1307,7 +1307,7 @@ area = "querying"
 ruby = "test_pluck_type_cast_with_eager_load_without_table_name_qualified_column"
 class = "CalculationsTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "calculations__test_pluck_with_type_cast_does_not_corrupt_the_query_cache"
@@ -1316,7 +1316,7 @@ area = "querying"
 ruby = "test_pluck_with_type_cast_does_not_corrupt_the_query_cache"
 class = "CalculationsTest"
 kind = "def"
-status = "untriaged"
+status = "na(R13)"
 
 [[test]]
 id = "calculations__test_pluck_and_distinct"
@@ -1325,7 +1325,7 @@ area = "querying"
 ruby = "test_pluck_and_distinct"
 class = "CalculationsTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "calculations__test_pluck_in_relation"
@@ -1334,7 +1334,7 @@ area = "querying"
 ruby = "test_pluck_in_relation"
 class = "CalculationsTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "calculations__test_pluck_on_aliased_attribute"
@@ -1343,7 +1343,7 @@ area = "querying"
 ruby = "test_pluck_on_aliased_attribute"
 class = "CalculationsTest"
 kind = "def"
-status = "untriaged"
+status = "na(R11)"
 
 [[test]]
 id = "calculations__test_pluck_with_serialization"
@@ -1352,7 +1352,7 @@ area = "querying"
 ruby = "test_pluck_with_serialization"
 class = "CalculationsTest"
 kind = "def"
-status = "untriaged"
+status = "na(R11)"
 
 [[test]]
 id = "calculations__test_pluck_with_qualified_column_name"
@@ -1361,7 +1361,7 @@ area = "querying"
 ruby = "test_pluck_with_qualified_column_name"
 class = "CalculationsTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "calculations__test_pluck_auto_table_name_prefix"
@@ -1370,7 +1370,7 @@ area = "querying"
 ruby = "test_pluck_auto_table_name_prefix"
 class = "CalculationsTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "calculations__test_pluck_if_table_included"
@@ -1379,7 +1379,7 @@ area = "querying"
 ruby = "test_pluck_if_table_included"
 class = "CalculationsTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "calculations__test_pluck_not_auto_table_name_prefix_if_column_joined"
@@ -1388,7 +1388,7 @@ area = "querying"
 ruby = "test_pluck_not_auto_table_name_prefix_if_column_joined"
 class = "CalculationsTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "calculations__test_pluck_with_selection_clause"
@@ -1397,7 +1397,7 @@ area = "querying"
 ruby = "test_pluck_with_selection_clause"
 class = "CalculationsTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "calculations__test_pluck_with_hash_argument"
@@ -1406,7 +1406,7 @@ area = "querying"
 ruby = "test_pluck_with_hash_argument"
 class = "CalculationsTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "calculations__test_pluck_with_hash_argument_with_multiple_tables"
@@ -1415,7 +1415,7 @@ area = "querying"
 ruby = "test_pluck_with_hash_argument_with_multiple_tables"
 class = "CalculationsTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "calculations__test_pluck_with_hash_argument_containing_non_existent_field"
@@ -1424,7 +1424,7 @@ area = "querying"
 ruby = "test_pluck_with_hash_argument_containing_non_existent_field"
 class = "CalculationsTest"
 kind = "def"
-status = "untriaged"
+status = "compile-fail"
 
 [[test]]
 id = "calculations__test_ids"
@@ -1433,7 +1433,7 @@ area = "querying"
 ruby = "test_ids"
 class = "CalculationsTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "calculations__test_ids_for_a_composite_primary_key"
@@ -1442,7 +1442,7 @@ area = "querying"
 ruby = "test_ids_for_a_composite_primary_key"
 class = "CalculationsTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "calculations__test_pluck_for_a_composite_primary_key"
@@ -1451,7 +1451,7 @@ area = "querying"
 ruby = "test_pluck_for_a_composite_primary_key"
 class = "CalculationsTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "calculations__test_ids_for_a_composite_primary_key_with_scope"
@@ -1460,7 +1460,7 @@ area = "querying"
 ruby = "test_ids_for_a_composite_primary_key_with_scope"
 class = "CalculationsTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "calculations__test_ids_for_a_composite_primary_key_on_loaded_relation"
@@ -1469,7 +1469,7 @@ area = "querying"
 ruby = "test_ids_for_a_composite_primary_key_on_loaded_relation"
 class = "CalculationsTest"
 kind = "def"
-status = "untriaged"
+status = "na(R01)"
 
 [[test]]
 id = "calculations__test_ids_with_scope"
@@ -1478,7 +1478,7 @@ area = "querying"
 ruby = "test_ids_with_scope"
 class = "CalculationsTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "calculations__test_ids_on_relation"
@@ -1487,7 +1487,7 @@ area = "querying"
 ruby = "test_ids_on_relation"
 class = "CalculationsTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "calculations__test_ids_on_loaded_relation"
@@ -1496,7 +1496,7 @@ area = "querying"
 ruby = "test_ids_on_loaded_relation"
 class = "CalculationsTest"
 kind = "def"
-status = "untriaged"
+status = "na(R01)"
 
 [[test]]
 id = "calculations__test_ids_on_loaded_relation_with_scope"
@@ -1505,7 +1505,7 @@ area = "querying"
 ruby = "test_ids_on_loaded_relation_with_scope"
 class = "CalculationsTest"
 kind = "def"
-status = "untriaged"
+status = "na(R01)"
 
 [[test]]
 id = "calculations__test_ids_async_on_loaded_relation"
@@ -1514,7 +1514,7 @@ area = "querying"
 ruby = "test_ids_async_on_loaded_relation"
 class = "CalculationsTest"
 kind = "def"
-status = "untriaged"
+status = "na(R13)"
 
 [[test]]
 id = "calculations__test_ids_with_contradicting_scope"
@@ -1523,7 +1523,7 @@ area = "querying"
 ruby = "test_ids_with_contradicting_scope"
 class = "CalculationsTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "calculations__test_ids_with_join"
@@ -1532,7 +1532,7 @@ area = "querying"
 ruby = "test_ids_with_join"
 class = "CalculationsTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "calculations__test_ids_with_polymorphic_relation_join"
@@ -1541,7 +1541,7 @@ area = "querying"
 ruby = "test_ids_with_polymorphic_relation_join"
 class = "CalculationsTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "calculations__test_ids_with_eager_load"
@@ -1550,7 +1550,7 @@ area = "querying"
 ruby = "test_ids_with_eager_load"
 class = "CalculationsTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "calculations__test_ids_with_preload"
@@ -1559,7 +1559,7 @@ area = "querying"
 ruby = "test_ids_with_preload"
 class = "CalculationsTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "calculations__test_ids_with_includes"
@@ -1568,7 +1568,7 @@ area = "querying"
 ruby = "test_ids_with_includes"
 class = "CalculationsTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "calculations__test_ids_with_includes_and_non_primary_key_order"
@@ -1577,7 +1577,7 @@ area = "querying"
 ruby = "test_ids_with_includes_and_non_primary_key_order"
 class = "CalculationsTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "calculations__test_ids_with_includes_and_scope"
@@ -1586,7 +1586,7 @@ area = "querying"
 ruby = "test_ids_with_includes_and_scope"
 class = "CalculationsTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "calculations__test_ids_with_includes_and_table_scope"
@@ -1595,7 +1595,7 @@ area = "querying"
 ruby = "test_ids_with_includes_and_table_scope"
 class = "CalculationsTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "calculations__test_ids_on_loaded_relation_with_includes_and_table_scope"
@@ -1604,7 +1604,7 @@ area = "querying"
 ruby = "test_ids_on_loaded_relation_with_includes_and_table_scope"
 class = "CalculationsTest"
 kind = "def"
-status = "untriaged"
+status = "na(R01)"
 
 [[test]]
 id = "calculations__test_ids_with_includes_limit_and_empty_result"
@@ -1613,7 +1613,7 @@ area = "querying"
 ruby = "test_ids_with_includes_limit_and_empty_result"
 class = "CalculationsTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "calculations__test_ids_with_includes_offset"
@@ -1622,7 +1622,7 @@ area = "querying"
 ruby = "test_ids_with_includes_offset"
 class = "CalculationsTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "calculations__test_pluck_with_includes_limit_and_empty_result"
@@ -1631,7 +1631,7 @@ area = "querying"
 ruby = "test_pluck_with_includes_limit_and_empty_result"
 class = "CalculationsTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "calculations__test_pluck_with_includes_offset"
@@ -1640,7 +1640,7 @@ area = "querying"
 ruby = "test_pluck_with_includes_offset"
 class = "CalculationsTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "calculations__test_pluck_with_join"
@@ -1649,7 +1649,7 @@ area = "querying"
 ruby = "test_pluck_with_join"
 class = "CalculationsTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "calculations__test_pluck_with_join_alias"
@@ -1658,7 +1658,7 @@ area = "querying"
 ruby = "test_pluck_with_join_alias"
 class = "CalculationsTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "calculations__test_group_by_with_order_by_virtual_count_attribute"
@@ -1667,7 +1667,8 @@ area = "querying"
 ruby = "test_group_by_with_order_by_virtual_count_attribute"
 class = "CalculationsTest"
 kind = "def"
-status = "untriaged"
+status = "port"
+dialects = ["postgres"]
 
 [[test]]
 id = "calculations__test_group_by_with_limit"
@@ -1676,7 +1677,7 @@ area = "querying"
 ruby = "test_group_by_with_limit"
 class = "CalculationsTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "calculations__test_group_by_with_offset"
@@ -1685,7 +1686,7 @@ area = "querying"
 ruby = "test_group_by_with_offset"
 class = "CalculationsTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "calculations__test_group_by_with_limit_and_offset"
@@ -1694,7 +1695,7 @@ area = "querying"
 ruby = "test_group_by_with_limit_and_offset"
 class = "CalculationsTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "calculations__test_group_by_with_quoted_count_and_order_by_alias"
@@ -1703,7 +1704,7 @@ area = "querying"
 ruby = "test_group_by_with_quoted_count_and_order_by_alias"
 class = "CalculationsTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "calculations__test_pluck_not_auto_table_name_prefix_if_column_included"
@@ -1712,7 +1713,7 @@ area = "querying"
 ruby = "test_pluck_not_auto_table_name_prefix_if_column_included"
 class = "CalculationsTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "calculations__test_pluck_multiple_columns"
@@ -1721,7 +1722,7 @@ area = "querying"
 ruby = "test_pluck_multiple_columns"
 class = "CalculationsTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "calculations__test_pluck_with_multiple_columns_and_selection_clause"
@@ -1730,7 +1731,7 @@ area = "querying"
 ruby = "test_pluck_with_multiple_columns_and_selection_clause"
 class = "CalculationsTest"
 kind = "def"
-status = "untriaged"
+status = "na(R03)"
 
 [[test]]
 id = "calculations__test_pluck_with_line_endings"
@@ -1739,7 +1740,7 @@ area = "querying"
 ruby = "test_pluck_with_line_endings"
 class = "CalculationsTest"
 kind = "def"
-status = "untriaged"
+status = "na(R03)"
 
 [[test]]
 id = "calculations__test_pluck_with_multiple_columns_and_includes"
@@ -1748,7 +1749,7 @@ area = "querying"
 ruby = "test_pluck_with_multiple_columns_and_includes"
 class = "CalculationsTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "calculations__test_pluck_with_reserved_words"
@@ -1757,7 +1758,7 @@ area = "querying"
 ruby = "test_pluck_with_reserved_words"
 class = "CalculationsTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "calculations__test_pluck_replaces_select_clause"
@@ -1766,7 +1767,7 @@ area = "querying"
 ruby = "test_pluck_replaces_select_clause"
 class = "CalculationsTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "calculations__test_pluck_with_qualified_name_on_loaded"
@@ -1775,7 +1776,7 @@ area = "querying"
 ruby = "test_pluck_with_qualified_name_on_loaded"
 class = "CalculationsTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "calculations__test_pluck_columns_with_same_name"
@@ -1784,7 +1785,7 @@ area = "querying"
 ruby = "test_pluck_columns_with_same_name"
 class = "CalculationsTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "calculations__test_pluck_functions_with_alias"
@@ -1793,7 +1794,7 @@ area = "querying"
 ruby = "test_pluck_functions_with_alias"
 class = "CalculationsTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "calculations__test_pluck_functions_without_alias"
@@ -1802,7 +1803,7 @@ area = "querying"
 ruby = "test_pluck_functions_without_alias"
 class = "CalculationsTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "calculations__test_calculation_with_polymorphic_relation"
@@ -1811,7 +1812,7 @@ area = "querying"
 ruby = "test_calculation_with_polymorphic_relation"
 class = "CalculationsTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "calculations__test_calculation_with_query_cache"
@@ -1820,7 +1821,7 @@ area = "querying"
 ruby = "test_calculation_with_query_cache"
 class = "CalculationsTest"
 kind = "def"
-status = "untriaged"
+status = "na(R13)"
 
 [[test]]
 id = "calculations__test_pluck_joined_with_polymorphic_relation"
@@ -1829,7 +1830,7 @@ area = "querying"
 ruby = "test_pluck_joined_with_polymorphic_relation"
 class = "CalculationsTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "calculations__test_pluck_loaded_relation"
@@ -1838,7 +1839,7 @@ area = "querying"
 ruby = "test_pluck_loaded_relation"
 class = "CalculationsTest"
 kind = "def"
-status = "untriaged"
+status = "na(R01)"
 
 [[test]]
 id = "calculations__test_pluck_loaded_relation_multiple_columns"
@@ -1847,7 +1848,7 @@ area = "querying"
 ruby = "test_pluck_loaded_relation_multiple_columns"
 class = "CalculationsTest"
 kind = "def"
-status = "untriaged"
+status = "na(R01)"
 
 [[test]]
 id = "calculations__test_pluck_loaded_relation_sql_fragment"
@@ -1856,7 +1857,7 @@ area = "querying"
 ruby = "test_pluck_loaded_relation_sql_fragment"
 class = "CalculationsTest"
 kind = "def"
-status = "untriaged"
+status = "na(R01)"
 
 [[test]]
 id = "calculations__test_pluck_loaded_relation_aliased_attribute"
@@ -1865,7 +1866,7 @@ area = "querying"
 ruby = "test_pluck_loaded_relation_aliased_attribute"
 class = "CalculationsTest"
 kind = "def"
-status = "untriaged"
+status = "na(R11)"
 
 [[test]]
 id = "calculations__test_pick_one"
@@ -1874,7 +1875,7 @@ area = "querying"
 ruby = "test_pick_one"
 class = "CalculationsTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "calculations__test_pick_two"
@@ -1883,7 +1884,7 @@ area = "querying"
 ruby = "test_pick_two"
 class = "CalculationsTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "calculations__test_pick_delegate_to_all"
@@ -1892,7 +1893,7 @@ area = "querying"
 ruby = "test_pick_delegate_to_all"
 class = "CalculationsTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "calculations__test_pick_loaded_relation"
@@ -1901,7 +1902,7 @@ area = "querying"
 ruby = "test_pick_loaded_relation"
 class = "CalculationsTest"
 kind = "def"
-status = "untriaged"
+status = "na(R01)"
 
 [[test]]
 id = "calculations__test_pick_loaded_relation_multiple_columns"
@@ -1910,7 +1911,7 @@ area = "querying"
 ruby = "test_pick_loaded_relation_multiple_columns"
 class = "CalculationsTest"
 kind = "def"
-status = "untriaged"
+status = "na(R01)"
 
 [[test]]
 id = "calculations__test_pick_loaded_relation_sql_fragment"
@@ -1919,7 +1920,7 @@ area = "querying"
 ruby = "test_pick_loaded_relation_sql_fragment"
 class = "CalculationsTest"
 kind = "def"
-status = "untriaged"
+status = "na(R01)"
 
 [[test]]
 id = "calculations__test_pick_loaded_relation_aliased_attribute"
@@ -1928,7 +1929,7 @@ area = "querying"
 ruby = "test_pick_loaded_relation_aliased_attribute"
 class = "CalculationsTest"
 kind = "def"
-status = "untriaged"
+status = "na(R11)"
 
 [[test]]
 id = "calculations__test_grouped_calculation_with_polymorphic_relation"
@@ -1937,7 +1938,7 @@ area = "querying"
 ruby = "test_grouped_calculation_with_polymorphic_relation"
 class = "CalculationsTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "calculations__test_calculation_grouped_by_association_doesnt_error_when_no_records_have_association"
@@ -1946,7 +1947,7 @@ area = "querying"
 ruby = "test_calculation_grouped_by_association_doesnt_error_when_no_records_have_association"
 class = "CalculationsTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "calculations__test_should_reference_correct_aliases_while_joining_tables_of_has_many_through_association"
@@ -1955,7 +1956,7 @@ area = "querying"
 ruby = "test_should_reference_correct_aliases_while_joining_tables_of_has_many_through_association"
 class = "CalculationsTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "calculations__test_sum_uses_enumerable_version_when_block_is_given"
@@ -1964,7 +1965,7 @@ area = "querying"
 ruby = "test_sum_uses_enumerable_version_when_block_is_given"
 class = "CalculationsTest"
 kind = "def"
-status = "untriaged"
+status = "na(R01)"
 
 [[test]]
 id = "calculations__test_having_with_strong_parameters"
@@ -1973,7 +1974,7 @@ area = "querying"
 ruby = "test_having_with_strong_parameters"
 class = "CalculationsTest"
 kind = "def"
-status = "untriaged"
+status = "na(R14)"
 
 [[test]]
 id = "calculations__test_count_takes_attribute_type_precedence_over_database_type"
@@ -1982,7 +1983,7 @@ area = "querying"
 ruby = "test_count_takes_attribute_type_precedence_over_database_type"
 class = "CalculationsTest"
 kind = "def"
-status = "untriaged"
+status = "na(R04)"
 
 [[test]]
 id = "calculations__test_sum_takes_attribute_type_precedence_over_database_type"
@@ -1991,7 +1992,7 @@ area = "querying"
 ruby = "test_sum_takes_attribute_type_precedence_over_database_type"
 class = "CalculationsTest"
 kind = "def"
-status = "untriaged"
+status = "na(R04)"
 
 [[test]]
 id = "calculations__test_group_by_attribute_with_custom_type"
@@ -2000,7 +2001,7 @@ area = "querying"
 ruby = "test_group_by_attribute_with_custom_type"
 class = "CalculationsTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "calculations__test_aggregate_attribute_on_enum_type"
@@ -2009,7 +2010,7 @@ area = "querying"
 ruby = "test_aggregate_attribute_on_enum_type"
 class = "CalculationsTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "calculations__test_minimum_and_maximum_on_non_numeric_type"
@@ -2018,7 +2019,7 @@ area = "querying"
 ruby = "test_minimum_and_maximum_on_non_numeric_type"
 class = "CalculationsTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "calculations__test_minimum_and_maximum_on_time_attributes"
@@ -2027,7 +2028,7 @@ area = "querying"
 ruby = "test_minimum_and_maximum_on_time_attributes"
 class = "CalculationsTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "calculations__test_minimum_and_maximum_on_tz_aware_attributes"
@@ -2036,7 +2037,8 @@ area = "querying"
 ruby = "test_minimum_and_maximum_on_tz_aware_attributes"
 class = "CalculationsTest"
 kind = "def"
-status = "untriaged"
+status = "na(R17)"
+decision = "D53"
 
 [[test]]
 id = "calculations__test_select_avg_with_group_by_as_virtual_attribute_with_sql"
@@ -2045,7 +2047,7 @@ area = "querying"
 ruby = "test_select_avg_with_group_by_as_virtual_attribute_with_sql"
 class = "CalculationsTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "calculations__test_select_avg_with_group_by_as_virtual_attribute_with_ar"
@@ -2054,7 +2056,7 @@ area = "querying"
 ruby = "test_select_avg_with_group_by_as_virtual_attribute_with_ar"
 class = "CalculationsTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "calculations__test_select_avg_with_joins_and_group_by_as_virtual_attribute_with_sql"
@@ -2063,7 +2065,7 @@ area = "querying"
 ruby = "test_select_avg_with_joins_and_group_by_as_virtual_attribute_with_sql"
 class = "CalculationsTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "calculations__test_select_avg_with_joins_and_group_by_as_virtual_attribute_with_ar"
@@ -2072,7 +2074,7 @@ area = "querying"
 ruby = "test_select_avg_with_joins_and_group_by_as_virtual_attribute_with_ar"
 class = "CalculationsTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "calculations__test_count_with_block_and_column_name_raises_an_error"
@@ -2081,7 +2083,7 @@ area = "querying"
 ruby = "test_count_with_block_and_column_name_raises_an_error"
 class = "CalculationsTest"
 kind = "def"
-status = "untriaged"
+status = "compile-fail"
 
 [[test]]
 id = "calculations__test_skip_query_cache_for_pluck"
@@ -2090,7 +2092,7 @@ area = "querying"
 ruby = "test_#skip_query_cache!_for_#pluck"
 class = "CalculationsTest"
 kind = "test"
-status = "untriaged"
+status = "na(R13)"
 
 [[test]]
 id = "calculations__test_skip_query_cache_for_ids"
@@ -2099,7 +2101,7 @@ area = "querying"
 ruby = "test_#skip_query_cache!_for_#ids"
 class = "CalculationsTest"
 kind = "test"
-status = "untriaged"
+status = "na(R13)"
 
 [[test]]
 id = "calculations__test_skip_query_cache_for_a_simple_calculation"
@@ -2108,7 +2110,7 @@ area = "querying"
 ruby = "test_#skip_query_cache!_for_a_simple_calculation"
 class = "CalculationsTest"
 kind = "test"
-status = "untriaged"
+status = "na(R13)"
 
 [[test]]
 id = "calculations__test_skip_query_cache_for_a_grouped_calculation"
@@ -2117,7 +2119,7 @@ area = "querying"
 ruby = "test_#skip_query_cache!_for_a_grouped_calculation"
 class = "CalculationsTest"
 kind = "test"
-status = "untriaged"
+status = "na(R13)"
 
 [[test]]
 id = "calculations__test_group_alias_is_properly_quoted"
@@ -2126,4 +2128,4 @@ area = "querying"
 ruby = "test_group_alias_is_properly_quoted"
 class = "CalculationsTest"
 kind = "test"
-status = "untriaged"
+status = "port"

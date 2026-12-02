@@ -11,7 +11,7 @@ area = "arel"
 ruby = "test_clone"
 class = "Arel::Nodes::TestSelectCore"
 kind = "def"
-status = "untriaged"
+status = "na(R12)"
 
 [[test]]
 id = "arel__nodes__select_core__test_set_quantifier"
@@ -20,7 +20,7 @@ area = "arel"
 ruby = "test_set_quantifier"
 class = "Arel::Nodes::TestSelectCore"
 kind = "def"
-status = "untriaged"
+status = "na(R12)"
 
 [[test]]
 id = "arel__nodes__select_core__test_equality_with_same_ivars"
@@ -29,7 +29,7 @@ area = "arel"
 ruby = "test_equality_with_same_ivars"
 class = "Arel::Nodes::TestSelectCore"
 kind = "def"
-status = "untriaged"
+status = "na(R12)"
 
 [[test]]
 id = "arel__nodes__select_core__test_inequality_with_different_ivars"
@@ -38,4 +38,4 @@ area = "arel"
 ruby = "test_inequality_with_different_ivars"
 class = "Arel::Nodes::TestSelectCore"
 kind = "def"
-status = "untriaged"
+status = "na(R12)"

@@ -11,7 +11,7 @@ area = "migrations"
 ruby = "test_column_positioning"
 class = "ActiveRecord::Migration::ColumnPositioningTest"
 kind = "def"
-status = "untriaged"
+status = "na(R15)"
 
 [[test]]
 id = "migration__column_positioning__test_add_column_with_positioning"
@@ -20,7 +20,7 @@ area = "migrations"
 ruby = "test_add_column_with_positioning"
 class = "ActiveRecord::Migration::ColumnPositioningTest"
 kind = "def"
-status = "untriaged"
+status = "na(R15)"
 
 [[test]]
 id = "migration__column_positioning__test_add_column_with_positioning_first"
@@ -29,7 +29,7 @@ area = "migrations"
 ruby = "test_add_column_with_positioning_first"
 class = "ActiveRecord::Migration::ColumnPositioningTest"
 kind = "def"
-status = "untriaged"
+status = "na(R15)"
 
 [[test]]
 id = "migration__column_positioning__test_add_column_with_positioning_after"
@@ -38,7 +38,7 @@ area = "migrations"
 ruby = "test_add_column_with_positioning_after"
 class = "ActiveRecord::Migration::ColumnPositioningTest"
 kind = "def"
-status = "untriaged"
+status = "na(R15)"
 
 [[test]]
 id = "migration__column_positioning__test_change_column_with_positioning"
@@ -47,7 +47,7 @@ area = "migrations"
 ruby = "test_change_column_with_positioning"
 class = "ActiveRecord::Migration::ColumnPositioningTest"
 kind = "def"
-status = "untriaged"
+status = "na(R15)"
 
 [[test]]
 id = "migration__column_positioning__test_add_reference_with_positioning_first"
@@ -56,7 +56,7 @@ area = "migrations"
 ruby = "test_add_reference_with_positioning_first"
 class = "ActiveRecord::Migration::ColumnPositioningTest"
 kind = "def"
-status = "untriaged"
+status = "na(R15)"
 
 [[test]]
 id = "migration__column_positioning__test_add_reference_with_positioning_after"
@@ -65,4 +65,4 @@ area = "migrations"
 ruby = "test_add_reference_with_positioning_after"
 class = "ActiveRecord::Migration::ColumnPositioningTest"
 kind = "def"
-status = "untriaged"
+status = "na(R15)"

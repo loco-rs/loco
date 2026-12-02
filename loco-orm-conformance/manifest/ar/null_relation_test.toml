@@ -11,7 +11,7 @@ area = "querying"
 ruby = "test_none"
 class = "NullRelationTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "null_relation__test_none_chainable"
@@ -20,7 +20,7 @@ area = "querying"
 ruby = "test_none_chainable"
 class = "NullRelationTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "null_relation__test_none_chainable_to_existing_scope_extension_method"
@@ -29,7 +29,8 @@ area = "querying"
 ruby = "test_none_chainable_to_existing_scope_extension_method"
 class = "NullRelationTest"
 kind = "def"
-status = "untriaged"
+status = "na(R17)"
+decision = "D53"
 
 [[test]]
 id = "null_relation__test_async_query_on_null_relation"
@@ -38,7 +39,7 @@ area = "querying"
 ruby = "test_async_query_on_null_relation"
 class = "NullRelationTest"
 kind = "def"
-status = "untriaged"
+status = "na(R13)"
 
 [[test]]
 id = "null_relation__test_none_chained_to_methods_firing_queries_straight_to_db"
@@ -47,7 +48,7 @@ area = "querying"
 ruby = "test_none_chained_to_methods_firing_queries_straight_to_db"
 class = "NullRelationTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "null_relation__test_null_relation_content_size_methods"
@@ -56,7 +57,7 @@ area = "querying"
 ruby = "test_null_relation_content_size_methods"
 class = "NullRelationTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "null_relation__test_null_relation_used_with_constraints"
@@ -65,7 +66,7 @@ area = "querying"
 ruby = "test_null_relation_used_with_constraints"
 class = "NullRelationTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "null_relation__test_null_relation_metadata_methods"
@@ -74,7 +75,7 @@ area = "querying"
 ruby = "test_null_relation_metadata_methods"
 class = "NullRelationTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "null_relation__test_null_relation_where_values_hash"
@@ -83,7 +84,7 @@ area = "querying"
 ruby = "test_null_relation_where_values_hash"
 class = "NullRelationTest"
 kind = "def"
-status = "untriaged"
+status = "na(R03)"
 
 [[test]]
 id = "null_relation__test_null_relation_method"
@@ -92,7 +93,7 @@ area = "querying"
 ruby = "test_null_relation_#{method}"
 class = "NullRelationTest"
 kind = "define_method"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "null_relation__test_null_relation_method_async"
@@ -101,7 +102,7 @@ area = "querying"
 ruby = "test_null_relation_#{method}_async"
 class = "NullRelationTest"
 kind = "define_method"
-status = "untriaged"
+status = "na(R13)"
 
 [[test]]
 id = "null_relation__test_null_relation_method_2"
@@ -110,7 +111,7 @@ area = "querying"
 ruby = "test_null_relation_#{method}"
 class = "NullRelationTest"
 kind = "define_method"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "null_relation__test_null_relation_method_async_2"
@@ -119,7 +120,7 @@ area = "querying"
 ruby = "test_null_relation_#{method}_async"
 class = "NullRelationTest"
 kind = "define_method"
-status = "untriaged"
+status = "na(R13)"
 
 [[test]]
 id = "null_relation__test_null_relation_in_where_condition"
@@ -128,4 +129,4 @@ area = "querying"
 ruby = "test_null_relation_in_where_condition"
 class = "NullRelationTest"
 kind = "def"
-status = "untriaged"
+status = "port"

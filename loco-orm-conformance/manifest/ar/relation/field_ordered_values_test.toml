@@ -11,7 +11,7 @@ area = "querying"
 ruby = "test_in_order_of"
 class = "FieldOrderedValuesTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "relation__field_ordered_values__test_in_order_of_empty"
@@ -20,7 +20,7 @@ area = "querying"
 ruby = "test_in_order_of_empty"
 class = "FieldOrderedValuesTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "relation__field_ordered_values__test_in_order_of_with_enums_values"
@@ -29,7 +29,7 @@ area = "querying"
 ruby = "test_in_order_of_with_enums_values"
 class = "FieldOrderedValuesTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "relation__field_ordered_values__test_in_order_of_with_enums_keys"
@@ -38,7 +38,7 @@ area = "querying"
 ruby = "test_in_order_of_with_enums_keys"
 class = "FieldOrderedValuesTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "relation__field_ordered_values__test_in_order_of_expression"
@@ -47,7 +47,7 @@ area = "querying"
 ruby = "test_in_order_of_expression"
 class = "FieldOrderedValuesTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "relation__field_ordered_values__test_in_order_of_with_string_column"
@@ -56,7 +56,7 @@ area = "querying"
 ruby = "test_in_order_of_with_string_column"
 class = "FieldOrderedValuesTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "relation__field_ordered_values__test_in_order_of_after_regular_order"
@@ -65,7 +65,7 @@ area = "querying"
 ruby = "test_in_order_of_after_regular_order"
 class = "FieldOrderedValuesTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "relation__field_ordered_values__test_in_order_of_with_nil"
@@ -74,7 +74,7 @@ area = "querying"
 ruby = "test_in_order_of_with_nil"
 class = "FieldOrderedValuesTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "relation__field_ordered_values__test_in_order_of_with_associations"
@@ -83,7 +83,7 @@ area = "querying"
 ruby = "test_in_order_of_with_associations"
 class = "FieldOrderedValuesTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "relation__field_ordered_values__test_in_order_of_with_filter_false"
@@ -92,7 +92,7 @@ area = "querying"
 ruby = "test_in_order_of_with_filter_false"
 class = "FieldOrderedValuesTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "relation__field_ordered_values__test_in_order_of_with_out_of_bound_integer"
@@ -101,7 +101,7 @@ area = "querying"
 ruby = "test_in_order_of_with_out_of_bound_integer"
 class = "FieldOrderedValuesTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "relation__field_ordered_values__test_in_order_of_with_out_of_bound_integer_does_not_match_nulls"
@@ -110,7 +110,7 @@ area = "querying"
 ruby = "test_in_order_of_with_out_of_bound_integer_does_not_match_nulls"
 class = "FieldOrderedValuesTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "relation__field_ordered_values__test_in_order_of_with_unknown_enum_key_does_not_match_nulls"
@@ -119,7 +119,7 @@ area = "querying"
 ruby = "test_in_order_of_with_unknown_enum_key_does_not_match_nulls"
 class = "FieldOrderedValuesTest"
 kind = "def"
-status = "untriaged"
+status = "compile-fail"
 
 [[test]]
 id = "relation__field_ordered_values__test_in_order_of_with_only_unrepresentable_values_does_not_build_empty_case"
@@ -128,7 +128,7 @@ area = "querying"
 ruby = "test_in_order_of_with_only_unrepresentable_values_does_not_build_empty_case"
 class = "FieldOrderedValuesTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "relation__field_ordered_values__test_in_order_of_with_column_from_cte"
@@ -137,4 +137,4 @@ area = "querying"
 ruby = "test_in_order_of_with_column_from_cte"
 class = "FieldOrderedValuesTest"
 kind = "def"
-status = "untriaged"
+status = "port"

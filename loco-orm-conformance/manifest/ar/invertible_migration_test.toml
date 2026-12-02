@@ -11,7 +11,7 @@ area = "migrations"
 ruby = "test_no_reverse"
 class = "ActiveRecord::InvertibleMigrationTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "invertible_migration__test_exception_on_removing_index_without_column_option"
@@ -20,7 +20,7 @@ area = "migrations"
 ruby = "test_exception_on_removing_index_without_column_option"
 class = "ActiveRecord::InvertibleMigrationTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "invertible_migration__test_migrate_up"
@@ -29,7 +29,7 @@ area = "migrations"
 ruby = "test_migrate_up"
 class = "ActiveRecord::InvertibleMigrationTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "invertible_migration__test_migrate_down"
@@ -38,7 +38,7 @@ area = "migrations"
 ruby = "test_migrate_down"
 class = "ActiveRecord::InvertibleMigrationTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "invertible_migration__test_migrate_revert"
@@ -47,7 +47,7 @@ area = "migrations"
 ruby = "test_migrate_revert"
 class = "ActiveRecord::InvertibleMigrationTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "invertible_migration__test_migrate_revert_change_table"
@@ -56,7 +56,7 @@ area = "migrations"
 ruby = "test_migrate_revert_change_table"
 class = "ActiveRecord::InvertibleMigrationTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "invertible_migration__test_migrate_revert_by_part"
@@ -65,7 +65,7 @@ area = "migrations"
 ruby = "test_migrate_revert_by_part"
 class = "ActiveRecord::InvertibleMigrationTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "invertible_migration__test_migrate_revert_whole_migration"
@@ -74,7 +74,7 @@ area = "migrations"
 ruby = "test_migrate_revert_whole_migration"
 class = "ActiveRecord::InvertibleMigrationTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "invertible_migration__test_migrate_nested_revert_whole_migration"
@@ -83,7 +83,7 @@ area = "migrations"
 ruby = "test_migrate_nested_revert_whole_migration"
 class = "ActiveRecord::InvertibleMigrationTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "invertible_migration__test_migrate_revert_transaction"
@@ -92,7 +92,7 @@ area = "migrations"
 ruby = "test_migrate_revert_transaction"
 class = "ActiveRecord::InvertibleMigrationTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "invertible_migration__test_migrate_revert_change_column_default"
@@ -101,7 +101,7 @@ area = "migrations"
 ruby = "test_migrate_revert_change_column_default"
 class = "ActiveRecord::InvertibleMigrationTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "invertible_migration__test_migrate_revert_change_column_comment"
@@ -110,7 +110,7 @@ area = "migrations"
 ruby = "test_migrate_revert_change_column_comment"
 class = "ActiveRecord::InvertibleMigrationTest"
 kind = "def"
-status = "untriaged"
+status = "deferred(schema-comments)"
 
 [[test]]
 id = "invertible_migration__test_migrate_revert_change_table_comment"
@@ -119,7 +119,7 @@ area = "migrations"
 ruby = "test_migrate_revert_change_table_comment"
 class = "ActiveRecord::InvertibleMigrationTest"
 kind = "def"
-status = "untriaged"
+status = "deferred(schema-comments)"
 
 [[test]]
 id = "invertible_migration__test_migrate_enable_and_disable_extension"
@@ -128,7 +128,7 @@ area = "migrations"
 ruby = "test_migrate_enable_and_disable_extension"
 class = "ActiveRecord::InvertibleMigrationTest"
 kind = "def"
-status = "untriaged"
+status = "deferred(pg-extensions)"
 
 [[test]]
 id = "invertible_migration__test_migrate_revert_drop_table"
@@ -137,7 +137,7 @@ area = "migrations"
 ruby = "test_migrate_revert_drop_table"
 class = "ActiveRecord::InvertibleMigrationTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "invertible_migration__test_revert_order"
@@ -146,7 +146,7 @@ area = "migrations"
 ruby = "test_revert_order"
 class = "ActiveRecord::InvertibleMigrationTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "invertible_migration__test_legacy_up"
@@ -155,7 +155,7 @@ area = "migrations"
 ruby = "test_legacy_up"
 class = "ActiveRecord::InvertibleMigrationTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "invertible_migration__test_legacy_down"
@@ -164,7 +164,7 @@ area = "migrations"
 ruby = "test_legacy_down"
 class = "ActiveRecord::InvertibleMigrationTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "invertible_migration__test_up"
@@ -173,7 +173,7 @@ area = "migrations"
 ruby = "test_up"
 class = "ActiveRecord::InvertibleMigrationTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "invertible_migration__test_down"
@@ -182,7 +182,7 @@ area = "migrations"
 ruby = "test_down"
 class = "ActiveRecord::InvertibleMigrationTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "invertible_migration__test_migrate_down_with_table_name_prefix"
@@ -191,7 +191,7 @@ area = "migrations"
 ruby = "test_migrate_down_with_table_name_prefix"
 class = "ActiveRecord::InvertibleMigrationTest"
 kind = "def"
-status = "untriaged"
+status = "deferred(table-name-prefix)"
 
 [[test]]
 id = "invertible_migration__test_migrations_can_handle_foreign_keys_to_specific_tables"
@@ -200,7 +200,7 @@ area = "migrations"
 ruby = "test_migrations_can_handle_foreign_keys_to_specific_tables"
 class = "ActiveRecord::InvertibleMigrationTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "invertible_migration__test_migrate_revert_add_index_with_name"
@@ -209,7 +209,7 @@ area = "migrations"
 ruby = "test_migrate_revert_add_index_with_name"
 class = "ActiveRecord::InvertibleMigrationTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "invertible_migration__test_migrate_revert_add_index_without_name_on_expression"
@@ -218,7 +218,7 @@ area = "migrations"
 ruby = "test_migrate_revert_add_index_without_name_on_expression"
 class = "ActiveRecord::InvertibleMigrationTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "invertible_migration__test_up_only"
@@ -227,7 +227,7 @@ area = "migrations"
 ruby = "test_up_only"
 class = "ActiveRecord::InvertibleMigrationTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "invertible_migration__test_migrate_revert_add_unique_constraint_with_invalid_option"
@@ -236,7 +236,7 @@ area = "migrations"
 ruby = "test_migrate_revert_add_unique_constraint_with_invalid_option"
 class = "ActiveRecord::InvertibleMigrationTest"
 kind = "def"
-status = "untriaged"
+status = "deferred(unique-constraints)"
 
 [[test]]
 id = "invertible_migration__test_migrate_revert_add_foreign_key_with_invalid_option"
@@ -245,7 +245,7 @@ area = "migrations"
 ruby = "test_migrate_revert_add_foreign_key_with_invalid_option"
 class = "ActiveRecord::InvertibleMigrationTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "invertible_migration__test_migrate_revert_add_check_constraint_with_invalid_option"
@@ -254,4 +254,4 @@ area = "migrations"
 ruby = "test_migrate_revert_add_check_constraint_with_invalid_option"
 class = "ActiveRecord::InvertibleMigrationTest"
 kind = "def"
-status = "untriaged"
+status = "port"

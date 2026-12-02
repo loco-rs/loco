@@ -11,7 +11,7 @@ area = "querying"
 ruby = "test_select_with_nil_argument"
 class = "ActiveRecord::SelectTest"
 kind = "def"
-status = "untriaged"
+status = "compile-fail"
 
 [[test]]
 id = "relation__select__test_select_with_non_field_values"
@@ -20,7 +20,8 @@ area = "querying"
 ruby = "test_select_with_non_field_values"
 class = "ActiveRecord::SelectTest"
 kind = "def"
-status = "untriaged"
+status = "port"
+raw = true
 
 [[test]]
 id = "relation__select__test_select_with_non_field_hash_values"
@@ -29,7 +30,7 @@ area = "querying"
 ruby = "test_select_with_non_field_hash_values"
 class = "ActiveRecord::SelectTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "relation__select__test_select_with_hash_argument"
@@ -38,7 +39,7 @@ area = "querying"
 ruby = "test_select_with_hash_argument"
 class = "ActiveRecord::SelectTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "relation__select__test_select_with_reserved_words_aliases"
@@ -47,7 +48,7 @@ area = "querying"
 ruby = "test_select_with_reserved_words_aliases"
 class = "ActiveRecord::SelectTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "relation__select__test_select_with_one_level_hash_argument"
@@ -56,7 +57,7 @@ area = "querying"
 ruby = "test_select_with_one_level_hash_argument"
 class = "ActiveRecord::SelectTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "relation__select__test_select_with_not_exists_field"
@@ -65,7 +66,7 @@ area = "querying"
 ruby = "test_select_with_not_exists_field"
 class = "ActiveRecord::SelectTest"
 kind = "def"
-status = "untriaged"
+status = "compile-fail"
 
 [[test]]
 id = "relation__select__test_select_with_hash_with_not_exists_field"
@@ -74,7 +75,7 @@ area = "querying"
 ruby = "test_select_with_hash_with_not_exists_field"
 class = "ActiveRecord::SelectTest"
 kind = "def"
-status = "untriaged"
+status = "compile-fail"
 
 [[test]]
 id = "relation__select__test_select_with_hash_array_value_with_not_exists_field"
@@ -83,7 +84,7 @@ area = "querying"
 ruby = "test_select_with_hash_array_value_with_not_exists_field"
 class = "ActiveRecord::SelectTest"
 kind = "def"
-status = "untriaged"
+status = "compile-fail"
 
 [[test]]
 id = "relation__select__test_select_with_hash_and_table_alias"
@@ -92,7 +93,7 @@ area = "querying"
 ruby = "test_select_with_hash_and_table_alias"
 class = "ActiveRecord::SelectTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "relation__select__test_select_with_invalid_nested_field"
@@ -101,7 +102,7 @@ area = "querying"
 ruby = "test_select_with_invalid_nested_field"
 class = "ActiveRecord::SelectTest"
 kind = "def"
-status = "untriaged"
+status = "compile-fail"
 
 [[test]]
 id = "relation__select__test_select_with_hash_argument_without_aliases"
@@ -110,7 +111,8 @@ area = "querying"
 ruby = "test_select_with_hash_argument_without_aliases"
 class = "ActiveRecord::SelectTest"
 kind = "def"
-status = "untriaged"
+status = "port"
+raw = true
 
 [[test]]
 id = "relation__select__test_select_with_hash_argument_with_few_tables"
@@ -119,7 +121,7 @@ area = "querying"
 ruby = "test_select_with_hash_argument_with_few_tables"
 class = "ActiveRecord::SelectTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "relation__select__test_reselect"
@@ -128,7 +130,7 @@ area = "querying"
 ruby = "test_reselect"
 class = "ActiveRecord::SelectTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "relation__select__test_reselect_with_default_scope_select"
@@ -137,7 +139,7 @@ area = "querying"
 ruby = "test_reselect_with_default_scope_select"
 class = "ActiveRecord::SelectTest"
 kind = "def"
-status = "untriaged"
+status = "na(R06)"
 
 [[test]]
 id = "relation__select__test_reselect_with_hash_argument"
@@ -146,7 +148,7 @@ area = "querying"
 ruby = "test_reselect_with_hash_argument"
 class = "ActiveRecord::SelectTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "relation__select__test_reselect_with_one_level_hash_argument"
@@ -155,7 +157,7 @@ area = "querying"
 ruby = "test_reselect_with_one_level_hash_argument"
 class = "ActiveRecord::SelectTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "relation__select__test_non_select_columns_wont_be_loaded"
@@ -164,7 +166,7 @@ area = "querying"
 ruby = "test_non_select_columns_wont_be_loaded"
 class = "ActiveRecord::SelectTest"
 kind = "def"
-status = "untriaged"
+status = "compile-fail"
 
 [[test]]
 id = "relation__select__test_merging_select_from_different_model"
@@ -173,7 +175,7 @@ area = "querying"
 ruby = "test_merging_select_from_different_model"
 class = "ActiveRecord::SelectTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "relation__select__test_type_casted_extra_select_with_eager_loading"
@@ -182,7 +184,7 @@ area = "querying"
 ruby = "test_type_casted_extra_select_with_eager_loading"
 class = "ActiveRecord::SelectTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "relation__select__test_aliased_select_using_as_with_joins_and_includes"
@@ -191,7 +193,7 @@ area = "querying"
 ruby = "test_aliased_select_using_as_with_joins_and_includes"
 class = "ActiveRecord::SelectTest"
 kind = "def"
-status = "untriaged"
+status = "na(R11)"
 
 [[test]]
 id = "relation__select__test_aliased_select_not_using_as_with_joins_and_includes"
@@ -200,7 +202,7 @@ area = "querying"
 ruby = "test_aliased_select_not_using_as_with_joins_and_includes"
 class = "ActiveRecord::SelectTest"
 kind = "def"
-status = "untriaged"
+status = "na(R11)"
 
 [[test]]
 id = "relation__select__test_star_select_with_joins_and_includes"
@@ -209,7 +211,7 @@ area = "querying"
 ruby = "test_star_select_with_joins_and_includes"
 class = "ActiveRecord::SelectTest"
 kind = "def"
-status = "untriaged"
+status = "na(R11)"
 
 [[test]]
 id = "relation__select__test_enumerate_columns_in_select_statements"
@@ -218,7 +220,7 @@ area = "querying"
 ruby = "test_enumerate_columns_in_select_statements"
 class = "ActiveRecord::SelectTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "relation__select__test_select_without_any_arguments"
@@ -227,7 +229,7 @@ area = "querying"
 ruby = "test_select_without_any_arguments"
 class = "ActiveRecord::SelectTest"
 kind = "def"
-status = "untriaged"
+status = "compile-fail"
 
 [[test]]
 id = "relation__select__test_select_with_block_without_any_arguments"
@@ -236,4 +238,4 @@ area = "querying"
 ruby = "test_select_with_block_without_any_arguments"
 class = "ActiveRecord::SelectTest"
 kind = "def"
-status = "untriaged"
+status = "compile-fail"

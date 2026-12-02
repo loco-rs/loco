@@ -11,7 +11,7 @@ area = "persistence"
 ruby = "test_dup"
 class = "ActiveRecord::DupTest"
 kind = "def"
-status = "untriaged"
+status = "na(R09)"
 
 [[test]]
 id = "dup__test_not_readonly"
@@ -20,7 +20,7 @@ area = "persistence"
 ruby = "test_not_readonly"
 class = "ActiveRecord::DupTest"
 kind = "def"
-status = "untriaged"
+status = "na(R09)"
 
 [[test]]
 id = "dup__test_is_readonly"
@@ -29,7 +29,7 @@ area = "persistence"
 ruby = "test_is_readonly"
 class = "ActiveRecord::DupTest"
 kind = "def"
-status = "untriaged"
+status = "na(R09)"
 
 [[test]]
 id = "dup__test_dup_not_persisted"
@@ -38,7 +38,7 @@ area = "persistence"
 ruby = "test_dup_not_persisted"
 class = "ActiveRecord::DupTest"
 kind = "def"
-status = "untriaged"
+status = "na(R09)"
 
 [[test]]
 id = "dup__test_dup_not_previously_new_record"
@@ -47,7 +47,7 @@ area = "persistence"
 ruby = "test_dup_not_previously_new_record"
 class = "ActiveRecord::DupTest"
 kind = "def"
-status = "untriaged"
+status = "na(R09)"
 
 [[test]]
 id = "dup__test_dup_not_destroyed"
@@ -56,7 +56,7 @@ area = "persistence"
 ruby = "test_dup_not_destroyed"
 class = "ActiveRecord::DupTest"
 kind = "def"
-status = "untriaged"
+status = "na(R09)"
 
 [[test]]
 id = "dup__test_dup_has_no_id"
@@ -65,7 +65,7 @@ area = "persistence"
 ruby = "test_dup_has_no_id"
 class = "ActiveRecord::DupTest"
 kind = "def"
-status = "untriaged"
+status = "na(R09)"
 
 [[test]]
 id = "dup__test_dup_with_modified_attributes"
@@ -74,7 +74,7 @@ area = "persistence"
 ruby = "test_dup_with_modified_attributes"
 class = "ActiveRecord::DupTest"
 kind = "def"
-status = "untriaged"
+status = "na(R09)"
 
 [[test]]
 id = "dup__test_dup_with_changes"
@@ -83,7 +83,7 @@ area = "persistence"
 ruby = "test_dup_with_changes"
 class = "ActiveRecord::DupTest"
 kind = "def"
-status = "untriaged"
+status = "na(R09)"
 
 [[test]]
 id = "dup__test_dup_topics_are_independent"
@@ -92,7 +92,7 @@ area = "persistence"
 ruby = "test_dup_topics_are_independent"
 class = "ActiveRecord::DupTest"
 kind = "def"
-status = "untriaged"
+status = "na(R09)"
 
 [[test]]
 id = "dup__test_dup_attributes_are_independent"
@@ -101,7 +101,7 @@ area = "persistence"
 ruby = "test_dup_attributes_are_independent"
 class = "ActiveRecord::DupTest"
 kind = "def"
-status = "untriaged"
+status = "na(R09)"
 
 [[test]]
 id = "dup__test_dup_timestamps_are_cleared"
@@ -110,7 +110,7 @@ area = "persistence"
 ruby = "test_dup_timestamps_are_cleared"
 class = "ActiveRecord::DupTest"
 kind = "def"
-status = "untriaged"
+status = "na(R09)"
 
 [[test]]
 id = "dup__test_dup_locking_column_is_cleared"
@@ -119,7 +119,7 @@ area = "persistence"
 ruby = "test_dup_locking_column_is_cleared"
 class = "ActiveRecord::DupTest"
 kind = "def"
-status = "untriaged"
+status = "na(R09)"
 
 [[test]]
 id = "dup__test_dup_locking_column_is_not_dirty"
@@ -128,7 +128,7 @@ area = "persistence"
 ruby = "test_dup_locking_column_is_not_dirty"
 class = "ActiveRecord::DupTest"
 kind = "def"
-status = "untriaged"
+status = "na(R09)"
 
 [[test]]
 id = "dup__test_dup_after_initialize_callbacks"
@@ -137,7 +137,7 @@ area = "persistence"
 ruby = "test_dup_after_initialize_callbacks"
 class = "ActiveRecord::DupTest"
 kind = "def"
-status = "untriaged"
+status = "na(R09)"
 
 [[test]]
 id = "dup__test_dup_validity_is_independent"
@@ -146,7 +146,7 @@ area = "persistence"
 ruby = "test_dup_validity_is_independent"
 class = "ActiveRecord::DupTest"
 kind = "def"
-status = "untriaged"
+status = "na(R09)"
 
 [[test]]
 id = "dup__test_dup_with_default_scope"
@@ -155,7 +155,7 @@ area = "persistence"
 ruby = "test_dup_with_default_scope"
 class = "ActiveRecord::DupTest"
 kind = "def"
-status = "untriaged"
+status = "na(R06)"
 
 [[test]]
 id = "dup__test_dup_without_primary_key"
@@ -164,7 +164,7 @@ area = "persistence"
 ruby = "test_dup_without_primary_key"
 class = "ActiveRecord::DupTest"
 kind = "def"
-status = "untriaged"
+status = "na(R09)"
 
 [[test]]
 id = "dup__test_dup_record_not_persisted_after_rollback_transaction"
@@ -173,4 +173,4 @@ area = "persistence"
 ruby = "test_dup_record_not_persisted_after_rollback_transaction"
 class = "ActiveRecord::DupTest"
 kind = "def"
-status = "untriaged"
+status = "na(R09)"

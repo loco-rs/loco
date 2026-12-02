@@ -11,7 +11,7 @@ area = "querying"
 ruby = "test_with_when_hash_is_passed_as_an_argument"
 class = "ActiveRecord::WithTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "relation__with__test_with_when_hash_with_multiple_elements_of_different_type_is_passed_as_an_argument"
@@ -20,7 +20,7 @@ area = "querying"
 ruby = "test_with_when_hash_with_multiple_elements_of_different_type_is_passed_as_an_argument"
 class = "ActiveRecord::WithTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "relation__with__test_with_when_invalid_argument_is_passed"
@@ -29,7 +29,7 @@ area = "querying"
 ruby = "test_with_when_invalid_argument_is_passed"
 class = "ActiveRecord::WithTest"
 kind = "def"
-status = "untriaged"
+status = "compile-fail"
 
 [[test]]
 id = "relation__with__test_multiple_with_calls"
@@ -38,7 +38,7 @@ area = "querying"
 ruby = "test_multiple_with_calls"
 class = "ActiveRecord::WithTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "relation__with__test_multiple_duplicate_with_calls"
@@ -47,7 +47,7 @@ area = "querying"
 ruby = "test_multiple_duplicate_with_calls"
 class = "ActiveRecord::WithTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "relation__with__test_count_after_with_call"
@@ -56,7 +56,7 @@ area = "querying"
 ruby = "test_count_after_with_call"
 class = "ActiveRecord::WithTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "relation__with__test_with_when_called_from_active_record_scope"
@@ -65,7 +65,7 @@ area = "querying"
 ruby = "test_with_when_called_from_active_record_scope"
 class = "ActiveRecord::WithTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "relation__with__test_with_when_invalid_params_are_passed"
@@ -74,7 +74,7 @@ area = "querying"
 ruby = "test_with_when_invalid_params_are_passed"
 class = "ActiveRecord::WithTest"
 kind = "def"
-status = "untriaged"
+status = "compile-fail"
 
 [[test]]
 id = "relation__with__test_with_when_passing_arrays"
@@ -83,7 +83,7 @@ area = "querying"
 ruby = "test_with_when_passing_arrays"
 class = "ActiveRecord::WithTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "relation__with__test_with_when_passing_single_item_array"
@@ -92,7 +92,7 @@ area = "querying"
 ruby = "test_with_when_passing_single_item_array"
 class = "ActiveRecord::WithTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "relation__with__test_with_recursive"
@@ -101,7 +101,7 @@ area = "querying"
 ruby = "test_with_recursive"
 class = "ActiveRecord::WithTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "relation__with__test_with_joins"
@@ -110,7 +110,7 @@ area = "querying"
 ruby = "test_with_joins"
 class = "ActiveRecord::WithTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "relation__with__test_with_left_joins"
@@ -119,7 +119,7 @@ area = "querying"
 ruby = "test_with_left_joins"
 class = "ActiveRecord::WithTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "relation__with__test_relation_with_raises_when_using_block"
@@ -128,7 +128,7 @@ area = "querying"
 ruby = "test_relation_with_raises_when_using_block"
 class = "ActiveRecord::WithTest"
 kind = "def"
-status = "untriaged"
+status = "compile-fail"
 
 [[test]]
 id = "relation__with__test_class_with_calls_object_with_when_given_a_block"
@@ -137,7 +137,7 @@ area = "querying"
 ruby = "test_class_with_calls_object_with_when_given_a_block"
 class = "ActiveRecord::WithTest"
 kind = "def"
-status = "untriaged"
+status = "na(R09)"
 
 [[test]]
 id = "relation__with__test_unscoping"
@@ -146,7 +146,8 @@ area = "querying"
 ruby = "test_unscoping"
 class = "ActiveRecord::WithTest"
 kind = "def"
-status = "untriaged"
+status = "na(R17)"
+decision = "D53"
 
 [[test]]
 id = "relation__with__test_common_table_expressions_are_unsupported"
@@ -155,4 +156,4 @@ area = "querying"
 ruby = "test_common_table_expressions_are_unsupported"
 class = "ActiveRecord::WithTest"
 kind = "def"
-status = "untriaged"
+status = "na(R15)"

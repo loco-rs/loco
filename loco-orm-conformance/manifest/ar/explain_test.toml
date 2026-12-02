@@ -11,7 +11,7 @@ area = "querying"
 ruby = "test_relation_explain"
 class = "ExplainTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "explain__test_collecting_queries_for_explain"
@@ -20,7 +20,7 @@ area = "querying"
 ruby = "test_collecting_queries_for_explain"
 class = "ExplainTest"
 kind = "def"
-status = "untriaged"
+status = "na(R13)"
 
 [[test]]
 id = "explain__test_relation_explain_with_average"
@@ -29,7 +29,7 @@ area = "querying"
 ruby = "test_relation_explain_with_average"
 class = "ExplainTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "explain__test_relation_explain_with_count"
@@ -38,7 +38,7 @@ area = "querying"
 ruby = "test_relation_explain_with_count"
 class = "ExplainTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "explain__test_relation_explain_with_count_and_argument"
@@ -47,7 +47,7 @@ area = "querying"
 ruby = "test_relation_explain_with_count_and_argument"
 class = "ExplainTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "explain__test_relation_explain_with_minimum"
@@ -56,7 +56,7 @@ area = "querying"
 ruby = "test_relation_explain_with_minimum"
 class = "ExplainTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "explain__test_relation_explain_with_maximum"
@@ -65,7 +65,7 @@ area = "querying"
 ruby = "test_relation_explain_with_maximum"
 class = "ExplainTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "explain__test_relation_explain_with_sum"
@@ -74,7 +74,7 @@ area = "querying"
 ruby = "test_relation_explain_with_sum"
 class = "ExplainTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "explain__test_relation_explain_with_first"
@@ -83,7 +83,7 @@ area = "querying"
 ruby = "test_relation_explain_with_first"
 class = "ExplainTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "explain__test_relation_explain_with_last"
@@ -92,7 +92,7 @@ area = "querying"
 ruby = "test_relation_explain_with_last"
 class = "ExplainTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "explain__test_relation_explain_with_pluck"
@@ -101,7 +101,7 @@ area = "querying"
 ruby = "test_relation_explain_with_pluck"
 class = "ExplainTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "explain__test_relation_explain_with_pluck_with_args"
@@ -110,7 +110,7 @@ area = "querying"
 ruby = "test_relation_explain_with_pluck_with_args"
 class = "ExplainTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "explain__test_exec_explain_with_no_binds"
@@ -119,7 +119,7 @@ area = "querying"
 ruby = "test_exec_explain_with_no_binds"
 class = "ExplainTest"
 kind = "def"
-status = "untriaged"
+status = "na(R13)"
 
 [[test]]
 id = "explain__test_exec_explain_with_binds"
@@ -128,4 +128,4 @@ area = "querying"
 ruby = "test_exec_explain_with_binds"
 class = "ExplainTest"
 kind = "def"
-status = "untriaged"
+status = "na(R13)"

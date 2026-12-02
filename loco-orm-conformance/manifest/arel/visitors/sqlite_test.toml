@@ -11,7 +11,7 @@ area = "arel"
 ruby = "test_defaults limit to -1"
 class = "Arel::Visitors::SqliteTest"
 kind = "it"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "arel__visitors__sqlite__test_does_not_support_locking"
@@ -20,7 +20,7 @@ area = "arel"
 ruby = "test_does not support locking"
 class = "Arel::Visitors::SqliteTest"
 kind = "it"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "arel__visitors__sqlite__test_nodes_isnotdistinctfrom_should_construct_a_valid_generic_sql_statement"
@@ -29,7 +29,7 @@ area = "arel"
 ruby = "test_Nodes::IsNotDistinctFrom should construct a valid generic SQL statement"
 class = "Arel::Visitors::SqliteTest"
 kind = "it"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "arel__visitors__sqlite__test_nodes_isnotdistinctfrom_should_handle_column_names_on_both_sides"
@@ -38,7 +38,7 @@ area = "arel"
 ruby = "test_Nodes::IsNotDistinctFrom should handle column names on both sides"
 class = "Arel::Visitors::SqliteTest"
 kind = "it"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "arel__visitors__sqlite__test_nodes_isnotdistinctfrom_should_handle_nil"
@@ -47,7 +47,7 @@ area = "arel"
 ruby = "test_Nodes::IsNotDistinctFrom should handle nil"
 class = "Arel::Visitors::SqliteTest"
 kind = "it"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "arel__visitors__sqlite__test_nodes_isdistinctfrom_should_handle_column_names_on_both_sides"
@@ -56,7 +56,7 @@ area = "arel"
 ruby = "test_Nodes::IsDistinctFrom should handle column names on both sides"
 class = "Arel::Visitors::SqliteTest"
 kind = "it"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "arel__visitors__sqlite__test_nodes_isdistinctfrom_should_handle_nil"
@@ -65,4 +65,4 @@ area = "arel"
 ruby = "test_Nodes::IsDistinctFrom should handle nil"
 class = "Arel::Visitors::SqliteTest"
 kind = "it"
-status = "untriaged"
+status = "port"

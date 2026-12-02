@@ -11,7 +11,8 @@ area = "associations"
 ruby = "test_marshal_dump"
 class = "HasAndBelongsToManyAssociationsTest"
 kind = "def"
-status = "untriaged"
+status = "na(R17)"
+decision = "D47"
 
 [[test]]
 id = "associations__has_and_belongs_to_many_associations__test_should_property_quote_string_primary_keys"
@@ -20,7 +21,8 @@ area = "associations"
 ruby = "test_should_property_quote_string_primary_keys"
 class = "HasAndBelongsToManyAssociationsTest"
 kind = "def"
-status = "untriaged"
+status = "na(R17)"
+decision = "D47"
 
 [[test]]
 id = "associations__has_and_belongs_to_many_associations__test_proper_usage_of_primary_keys_and_join_table"
@@ -29,7 +31,8 @@ area = "associations"
 ruby = "test_proper_usage_of_primary_keys_and_join_table"
 class = "HasAndBelongsToManyAssociationsTest"
 kind = "def"
-status = "untriaged"
+status = "na(R17)"
+decision = "D47"
 
 [[test]]
 id = "associations__has_and_belongs_to_many_associations__test_has_and_belongs_to_many"
@@ -38,7 +41,8 @@ area = "associations"
 ruby = "test_has_and_belongs_to_many"
 class = "HasAndBelongsToManyAssociationsTest"
 kind = "def"
-status = "untriaged"
+status = "na(R17)"
+decision = "D47"
 
 [[test]]
 id = "associations__has_and_belongs_to_many_associations__test_adding_single"
@@ -47,7 +51,8 @@ area = "associations"
 ruby = "test_adding_single"
 class = "HasAndBelongsToManyAssociationsTest"
 kind = "def"
-status = "untriaged"
+status = "na(R17)"
+decision = "D47"
 
 [[test]]
 id = "associations__has_and_belongs_to_many_associations__test_adding_type_mismatch"
@@ -56,7 +61,8 @@ area = "associations"
 ruby = "test_adding_type_mismatch"
 class = "HasAndBelongsToManyAssociationsTest"
 kind = "def"
-status = "untriaged"
+status = "na(R17)"
+decision = "D47"
 
 [[test]]
 id = "associations__has_and_belongs_to_many_associations__test_adding_from_the_project"
@@ -65,7 +71,8 @@ area = "associations"
 ruby = "test_adding_from_the_project"
 class = "HasAndBelongsToManyAssociationsTest"
 kind = "def"
-status = "untriaged"
+status = "na(R17)"
+decision = "D47"
 
 [[test]]
 id = "associations__has_and_belongs_to_many_associations__test_adding_from_the_project_fixed_timestamp"
@@ -74,7 +81,8 @@ area = "associations"
 ruby = "test_adding_from_the_project_fixed_timestamp"
 class = "HasAndBelongsToManyAssociationsTest"
 kind = "def"
-status = "untriaged"
+status = "na(R17)"
+decision = "D47"
 
 [[test]]
 id = "associations__has_and_belongs_to_many_associations__test_adding_multiple"
@@ -83,7 +91,8 @@ area = "associations"
 ruby = "test_adding_multiple"
 class = "HasAndBelongsToManyAssociationsTest"
 kind = "def"
-status = "untriaged"
+status = "na(R17)"
+decision = "D47"
 
 [[test]]
 id = "associations__has_and_belongs_to_many_associations__test_adding_a_collection"
@@ -92,7 +101,8 @@ area = "associations"
 ruby = "test_adding_a_collection"
 class = "HasAndBelongsToManyAssociationsTest"
 kind = "def"
-status = "untriaged"
+status = "na(R17)"
+decision = "D47"
 
 [[test]]
 id = "associations__has_and_belongs_to_many_associations__test_habtm_adding_before_save"
@@ -101,7 +111,8 @@ area = "associations"
 ruby = "test_habtm_adding_before_save"
 class = "HasAndBelongsToManyAssociationsTest"
 kind = "def"
-status = "untriaged"
+status = "na(R17)"
+decision = "D47"
 
 [[test]]
 id = "associations__has_and_belongs_to_many_associations__test_habtm_saving_multiple_relationships"
@@ -110,7 +121,8 @@ area = "associations"
 ruby = "test_habtm_saving_multiple_relationships"
 class = "HasAndBelongsToManyAssociationsTest"
 kind = "def"
-status = "untriaged"
+status = "na(R17)"
+decision = "D47"
 
 [[test]]
 id = "associations__has_and_belongs_to_many_associations__test_habtm_distinct_order_preserved"
@@ -119,7 +131,8 @@ area = "associations"
 ruby = "test_habtm_distinct_order_preserved"
 class = "HasAndBelongsToManyAssociationsTest"
 kind = "def"
-status = "untriaged"
+status = "na(R17)"
+decision = "D47"
 
 [[test]]
 id = "associations__has_and_belongs_to_many_associations__test_habtm_collection_size_from_build"
@@ -128,7 +141,8 @@ area = "associations"
 ruby = "test_habtm_collection_size_from_build"
 class = "HasAndBelongsToManyAssociationsTest"
 kind = "def"
-status = "untriaged"
+status = "na(R17)"
+decision = "D47"
 
 [[test]]
 id = "associations__has_and_belongs_to_many_associations__test_habtm_collection_size_from_params"
@@ -137,7 +151,8 @@ area = "associations"
 ruby = "test_habtm_collection_size_from_params"
 class = "HasAndBelongsToManyAssociationsTest"
 kind = "def"
-status = "untriaged"
+status = "na(R17)"
+decision = "D47"
 
 [[test]]
 id = "associations__has_and_belongs_to_many_associations__test_build"
@@ -146,7 +161,8 @@ area = "associations"
 ruby = "test_build"
 class = "HasAndBelongsToManyAssociationsTest"
 kind = "def"
-status = "untriaged"
+status = "na(R17)"
+decision = "D47"
 
 [[test]]
 id = "associations__has_and_belongs_to_many_associations__test_new_aliased_to_build"
@@ -155,7 +171,8 @@ area = "associations"
 ruby = "test_new_aliased_to_build"
 class = "HasAndBelongsToManyAssociationsTest"
 kind = "def"
-status = "untriaged"
+status = "na(R17)"
+decision = "D47"
 
 [[test]]
 id = "associations__has_and_belongs_to_many_associations__test_build_by_new_record"
@@ -164,7 +181,8 @@ area = "associations"
 ruby = "test_build_by_new_record"
 class = "HasAndBelongsToManyAssociationsTest"
 kind = "def"
-status = "untriaged"
+status = "na(R17)"
+decision = "D47"
 
 [[test]]
 id = "associations__has_and_belongs_to_many_associations__test_create"
@@ -173,7 +191,8 @@ area = "associations"
 ruby = "test_create"
 class = "HasAndBelongsToManyAssociationsTest"
 kind = "def"
-status = "untriaged"
+status = "na(R17)"
+decision = "D47"
 
 [[test]]
 id = "associations__has_and_belongs_to_many_associations__test_creation_respects_hash_condition"
@@ -182,7 +201,8 @@ area = "associations"
 ruby = "test_creation_respects_hash_condition"
 class = "HasAndBelongsToManyAssociationsTest"
 kind = "def"
-status = "untriaged"
+status = "na(R17)"
+decision = "D47"
 
 [[test]]
 id = "associations__has_and_belongs_to_many_associations__test_distinct_after_the_fact"
@@ -191,7 +211,8 @@ area = "associations"
 ruby = "test_distinct_after_the_fact"
 class = "HasAndBelongsToManyAssociationsTest"
 kind = "def"
-status = "untriaged"
+status = "na(R17)"
+decision = "D47"
 
 [[test]]
 id = "associations__has_and_belongs_to_many_associations__test_distinct_before_the_fact"
@@ -200,7 +221,8 @@ area = "associations"
 ruby = "test_distinct_before_the_fact"
 class = "HasAndBelongsToManyAssociationsTest"
 kind = "def"
-status = "untriaged"
+status = "na(R17)"
+decision = "D47"
 
 [[test]]
 id = "associations__has_and_belongs_to_many_associations__test_distinct_option_prevents_duplicate_push"
@@ -209,7 +231,8 @@ area = "associations"
 ruby = "test_distinct_option_prevents_duplicate_push"
 class = "HasAndBelongsToManyAssociationsTest"
 kind = "def"
-status = "untriaged"
+status = "na(R17)"
+decision = "D47"
 
 [[test]]
 id = "associations__has_and_belongs_to_many_associations__test_distinct_when_association_already_loaded"
@@ -218,7 +241,8 @@ area = "associations"
 ruby = "test_distinct_when_association_already_loaded"
 class = "HasAndBelongsToManyAssociationsTest"
 kind = "def"
-status = "untriaged"
+status = "na(R17)"
+decision = "D47"
 
 [[test]]
 id = "associations__has_and_belongs_to_many_associations__test_deleting"
@@ -227,7 +251,8 @@ area = "associations"
 ruby = "test_deleting"
 class = "HasAndBelongsToManyAssociationsTest"
 kind = "def"
-status = "untriaged"
+status = "na(R17)"
+decision = "D47"
 
 [[test]]
 id = "associations__has_and_belongs_to_many_associations__test_deleting_array"
@@ -236,7 +261,8 @@ area = "associations"
 ruby = "test_deleting_array"
 class = "HasAndBelongsToManyAssociationsTest"
 kind = "def"
-status = "untriaged"
+status = "na(R17)"
+decision = "D47"
 
 [[test]]
 id = "associations__has_and_belongs_to_many_associations__test_deleting_all"
@@ -245,7 +271,8 @@ area = "associations"
 ruby = "test_deleting_all"
 class = "HasAndBelongsToManyAssociationsTest"
 kind = "def"
-status = "untriaged"
+status = "na(R17)"
+decision = "D47"
 
 [[test]]
 id = "associations__has_and_belongs_to_many_associations__test_removing_associations_on_destroy"
@@ -254,7 +281,8 @@ area = "associations"
 ruby = "test_removing_associations_on_destroy"
 class = "HasAndBelongsToManyAssociationsTest"
 kind = "def"
-status = "untriaged"
+status = "na(R17)"
+decision = "D47"
 
 [[test]]
 id = "associations__has_and_belongs_to_many_associations__test_destroying"
@@ -263,7 +291,8 @@ area = "associations"
 ruby = "test_destroying"
 class = "HasAndBelongsToManyAssociationsTest"
 kind = "def"
-status = "untriaged"
+status = "na(R17)"
+decision = "D47"
 
 [[test]]
 id = "associations__has_and_belongs_to_many_associations__test_destroying_many"
@@ -272,7 +301,8 @@ area = "associations"
 ruby = "test_destroying_many"
 class = "HasAndBelongsToManyAssociationsTest"
 kind = "def"
-status = "untriaged"
+status = "na(R17)"
+decision = "D47"
 
 [[test]]
 id = "associations__has_and_belongs_to_many_associations__test_destroy_all"
@@ -281,7 +311,8 @@ area = "associations"
 ruby = "test_destroy_all"
 class = "HasAndBelongsToManyAssociationsTest"
 kind = "def"
-status = "untriaged"
+status = "na(R17)"
+decision = "D47"
 
 [[test]]
 id = "associations__has_and_belongs_to_many_associations__test_destroy_associations_destroys_multiple_associations"
@@ -290,7 +321,8 @@ area = "associations"
 ruby = "test_destroy_associations_destroys_multiple_associations"
 class = "HasAndBelongsToManyAssociationsTest"
 kind = "def"
-status = "untriaged"
+status = "na(R17)"
+decision = "D47"
 
 [[test]]
 id = "associations__has_and_belongs_to_many_associations__test_associations_with_conditions"
@@ -299,7 +331,8 @@ area = "associations"
 ruby = "test_associations_with_conditions"
 class = "HasAndBelongsToManyAssociationsTest"
 kind = "def"
-status = "untriaged"
+status = "na(R17)"
+decision = "D47"
 
 [[test]]
 id = "associations__has_and_belongs_to_many_associations__test_find_in_association"
@@ -308,7 +341,8 @@ area = "associations"
 ruby = "test_find_in_association"
 class = "HasAndBelongsToManyAssociationsTest"
 kind = "def"
-status = "untriaged"
+status = "na(R17)"
+decision = "D47"
 
 [[test]]
 id = "associations__has_and_belongs_to_many_associations__test_include_uses_array_include_after_loaded"
@@ -317,7 +351,8 @@ area = "associations"
 ruby = "test_include_uses_array_include_after_loaded"
 class = "HasAndBelongsToManyAssociationsTest"
 kind = "def"
-status = "untriaged"
+status = "na(R17)"
+decision = "D47"
 
 [[test]]
 id = "associations__has_and_belongs_to_many_associations__test_include_checks_if_record_exists_if_target_not_loaded"
@@ -326,7 +361,8 @@ area = "associations"
 ruby = "test_include_checks_if_record_exists_if_target_not_loaded"
 class = "HasAndBelongsToManyAssociationsTest"
 kind = "def"
-status = "untriaged"
+status = "na(R17)"
+decision = "D47"
 
 [[test]]
 id = "associations__has_and_belongs_to_many_associations__test_include_returns_false_for_non_matching_record_to_verify_scoping"
@@ -335,7 +371,8 @@ area = "associations"
 ruby = "test_include_returns_false_for_non_matching_record_to_verify_scoping"
 class = "HasAndBelongsToManyAssociationsTest"
 kind = "def"
-status = "untriaged"
+status = "na(R17)"
+decision = "D47"
 
 [[test]]
 id = "associations__has_and_belongs_to_many_associations__test_find_with_merged_options"
@@ -344,7 +381,8 @@ area = "associations"
 ruby = "test_find_with_merged_options"
 class = "HasAndBelongsToManyAssociationsTest"
 kind = "def"
-status = "untriaged"
+status = "na(R17)"
+decision = "D47"
 
 [[test]]
 id = "associations__has_and_belongs_to_many_associations__test_dynamic_find_should_respect_association_order"
@@ -353,7 +391,8 @@ area = "associations"
 ruby = "test_dynamic_find_should_respect_association_order"
 class = "HasAndBelongsToManyAssociationsTest"
 kind = "def"
-status = "untriaged"
+status = "na(R17)"
+decision = "D47"
 
 [[test]]
 id = "associations__has_and_belongs_to_many_associations__test_find_should_append_to_association_order"
@@ -362,7 +401,8 @@ area = "associations"
 ruby = "test_find_should_append_to_association_order"
 class = "HasAndBelongsToManyAssociationsTest"
 kind = "def"
-status = "untriaged"
+status = "na(R17)"
+decision = "D47"
 
 [[test]]
 id = "associations__has_and_belongs_to_many_associations__test_dynamic_find_all_should_respect_readonly_access"
@@ -371,7 +411,8 @@ area = "associations"
 ruby = "test_dynamic_find_all_should_respect_readonly_access"
 class = "HasAndBelongsToManyAssociationsTest"
 kind = "def"
-status = "untriaged"
+status = "na(R17)"
+decision = "D47"
 
 [[test]]
 id = "associations__has_and_belongs_to_many_associations__test_new_with_values_in_collection"
@@ -380,7 +421,8 @@ area = "associations"
 ruby = "test_new_with_values_in_collection"
 class = "HasAndBelongsToManyAssociationsTest"
 kind = "def"
-status = "untriaged"
+status = "na(R17)"
+decision = "D47"
 
 [[test]]
 id = "associations__has_and_belongs_to_many_associations__test_find_in_association_with_options"
@@ -389,7 +431,8 @@ area = "associations"
 ruby = "test_find_in_association_with_options"
 class = "HasAndBelongsToManyAssociationsTest"
 kind = "def"
-status = "untriaged"
+status = "na(R17)"
+decision = "D47"
 
 [[test]]
 id = "associations__has_and_belongs_to_many_associations__test_association_with_extend_option"
@@ -398,7 +441,8 @@ area = "associations"
 ruby = "test_association_with_extend_option"
 class = "HasAndBelongsToManyAssociationsTest"
 kind = "def"
-status = "untriaged"
+status = "na(R17)"
+decision = "D47"
 
 [[test]]
 id = "associations__has_and_belongs_to_many_associations__test_replace_with_less"
@@ -407,7 +451,8 @@ area = "associations"
 ruby = "test_replace_with_less"
 class = "HasAndBelongsToManyAssociationsTest"
 kind = "def"
-status = "untriaged"
+status = "na(R17)"
+decision = "D47"
 
 [[test]]
 id = "associations__has_and_belongs_to_many_associations__test_replace_with_new"
@@ -416,7 +461,8 @@ area = "associations"
 ruby = "test_replace_with_new"
 class = "HasAndBelongsToManyAssociationsTest"
 kind = "def"
-status = "untriaged"
+status = "na(R17)"
+decision = "D47"
 
 [[test]]
 id = "associations__has_and_belongs_to_many_associations__test_replace_on_new_object"
@@ -425,7 +471,8 @@ area = "associations"
 ruby = "test_replace_on_new_object"
 class = "HasAndBelongsToManyAssociationsTest"
 kind = "def"
-status = "untriaged"
+status = "na(R17)"
+decision = "D47"
 
 [[test]]
 id = "associations__has_and_belongs_to_many_associations__test_consider_type"
@@ -434,7 +481,8 @@ area = "associations"
 ruby = "test_consider_type"
 class = "HasAndBelongsToManyAssociationsTest"
 kind = "def"
-status = "untriaged"
+status = "na(R17)"
+decision = "D47"
 
 [[test]]
 id = "associations__has_and_belongs_to_many_associations__test_symbol_join_table"
@@ -443,7 +491,8 @@ area = "associations"
 ruby = "test_symbol_join_table"
 class = "HasAndBelongsToManyAssociationsTest"
 kind = "def"
-status = "untriaged"
+status = "na(R17)"
+decision = "D47"
 
 [[test]]
 id = "associations__has_and_belongs_to_many_associations__test_update_columns_after_push_without_duplicate_join_table_rows"
@@ -452,7 +501,8 @@ area = "associations"
 ruby = "test_update_columns_after_push_without_duplicate_join_table_rows"
 class = "HasAndBelongsToManyAssociationsTest"
 kind = "def"
-status = "untriaged"
+status = "na(R17)"
+decision = "D47"
 
 [[test]]
 id = "associations__has_and_belongs_to_many_associations__test_updating_attributes_on_non_rich_associations"
@@ -461,7 +511,8 @@ area = "associations"
 ruby = "test_updating_attributes_on_non_rich_associations"
 class = "HasAndBelongsToManyAssociationsTest"
 kind = "def"
-status = "untriaged"
+status = "na(R17)"
+decision = "D47"
 
 [[test]]
 id = "associations__has_and_belongs_to_many_associations__test_habtm_respects_select"
@@ -470,7 +521,8 @@ area = "associations"
 ruby = "test_habtm_respects_select"
 class = "HasAndBelongsToManyAssociationsTest"
 kind = "def"
-status = "untriaged"
+status = "na(R17)"
+decision = "D47"
 
 [[test]]
 id = "associations__has_and_belongs_to_many_associations__test_habtm_selects_all_columns_by_default"
@@ -479,7 +531,8 @@ area = "associations"
 ruby = "test_habtm_selects_all_columns_by_default"
 class = "HasAndBelongsToManyAssociationsTest"
 kind = "def"
-status = "untriaged"
+status = "na(R17)"
+decision = "D47"
 
 [[test]]
 id = "associations__has_and_belongs_to_many_associations__test_habtm_respects_select_query_method"
@@ -488,7 +541,8 @@ area = "associations"
 ruby = "test_habtm_respects_select_query_method"
 class = "HasAndBelongsToManyAssociationsTest"
 kind = "def"
-status = "untriaged"
+status = "na(R17)"
+decision = "D47"
 
 [[test]]
 id = "associations__has_and_belongs_to_many_associations__test_join_middle_table_alias"
@@ -497,7 +551,8 @@ area = "associations"
 ruby = "test_join_middle_table_alias"
 class = "HasAndBelongsToManyAssociationsTest"
 kind = "def"
-status = "untriaged"
+status = "na(R17)"
+decision = "D47"
 
 [[test]]
 id = "associations__has_and_belongs_to_many_associations__test_join_table_alias"
@@ -506,7 +561,8 @@ area = "associations"
 ruby = "test_join_table_alias"
 class = "HasAndBelongsToManyAssociationsTest"
 kind = "def"
-status = "untriaged"
+status = "na(R17)"
+decision = "D47"
 
 [[test]]
 id = "associations__has_and_belongs_to_many_associations__test_join_with_group"
@@ -515,7 +571,8 @@ area = "associations"
 ruby = "test_join_with_group"
 class = "HasAndBelongsToManyAssociationsTest"
 kind = "def"
-status = "untriaged"
+status = "na(R17)"
+decision = "D47"
 
 [[test]]
 id = "associations__has_and_belongs_to_many_associations__test_find_grouped"
@@ -524,7 +581,8 @@ area = "associations"
 ruby = "test_find_grouped"
 class = "HasAndBelongsToManyAssociationsTest"
 kind = "def"
-status = "untriaged"
+status = "na(R17)"
+decision = "D47"
 
 [[test]]
 id = "associations__has_and_belongs_to_many_associations__test_find_scoped_grouped"
@@ -533,7 +591,8 @@ area = "associations"
 ruby = "test_find_scoped_grouped"
 class = "HasAndBelongsToManyAssociationsTest"
 kind = "def"
-status = "untriaged"
+status = "na(R17)"
+decision = "D47"
 
 [[test]]
 id = "associations__has_and_belongs_to_many_associations__test_find_scoped_grouped_having"
@@ -542,7 +601,8 @@ area = "associations"
 ruby = "test_find_scoped_grouped_having"
 class = "HasAndBelongsToManyAssociationsTest"
 kind = "def"
-status = "untriaged"
+status = "na(R17)"
+decision = "D47"
 
 [[test]]
 id = "associations__has_and_belongs_to_many_associations__test_get_ids"
@@ -551,7 +611,8 @@ area = "associations"
 ruby = "test_get_ids"
 class = "HasAndBelongsToManyAssociationsTest"
 kind = "def"
-status = "untriaged"
+status = "na(R17)"
+decision = "D47"
 
 [[test]]
 id = "associations__has_and_belongs_to_many_associations__test_get_ids_for_loaded_associations"
@@ -560,7 +621,8 @@ area = "associations"
 ruby = "test_get_ids_for_loaded_associations"
 class = "HasAndBelongsToManyAssociationsTest"
 kind = "def"
-status = "untriaged"
+status = "na(R17)"
+decision = "D47"
 
 [[test]]
 id = "associations__has_and_belongs_to_many_associations__test_get_ids_for_unloaded_associations_does_not_load_them"
@@ -569,7 +631,8 @@ area = "associations"
 ruby = "test_get_ids_for_unloaded_associations_does_not_load_them"
 class = "HasAndBelongsToManyAssociationsTest"
 kind = "def"
-status = "untriaged"
+status = "na(R17)"
+decision = "D47"
 
 [[test]]
 id = "associations__has_and_belongs_to_many_associations__test_assign_ids"
@@ -578,7 +641,8 @@ area = "associations"
 ruby = "test_assign_ids"
 class = "HasAndBelongsToManyAssociationsTest"
 kind = "def"
-status = "untriaged"
+status = "na(R17)"
+decision = "D47"
 
 [[test]]
 id = "associations__has_and_belongs_to_many_associations__test_assign_ids_ignoring_blanks"
@@ -587,7 +651,8 @@ area = "associations"
 ruby = "test_assign_ids_ignoring_blanks"
 class = "HasAndBelongsToManyAssociationsTest"
 kind = "def"
-status = "untriaged"
+status = "na(R17)"
+decision = "D47"
 
 [[test]]
 id = "associations__has_and_belongs_to_many_associations__test_singular_ids_are_reloaded_after_collection_concat"
@@ -596,7 +661,8 @@ area = "associations"
 ruby = "test_singular_ids_are_reloaded_after_collection_concat"
 class = "HasAndBelongsToManyAssociationsTest"
 kind = "def"
-status = "untriaged"
+status = "na(R17)"
+decision = "D47"
 
 [[test]]
 id = "associations__has_and_belongs_to_many_associations__test_scoped_find_on_through_association_doesnt_return_read_only_records"
@@ -605,7 +671,8 @@ area = "associations"
 ruby = "test_scoped_find_on_through_association_doesnt_return_read_only_records"
 class = "HasAndBelongsToManyAssociationsTest"
 kind = "def"
-status = "untriaged"
+status = "na(R17)"
+decision = "D47"
 
 [[test]]
 id = "associations__has_and_belongs_to_many_associations__test_has_many_through_polymorphic_has_manys_works"
@@ -614,7 +681,8 @@ area = "associations"
 ruby = "test_has_many_through_polymorphic_has_manys_works"
 class = "HasAndBelongsToManyAssociationsTest"
 kind = "def"
-status = "untriaged"
+status = "na(R17)"
+decision = "D47"
 
 [[test]]
 id = "associations__has_and_belongs_to_many_associations__test_symbols_as_keys"
@@ -623,7 +691,8 @@ area = "associations"
 ruby = "test_symbols_as_keys"
 class = "HasAndBelongsToManyAssociationsTest"
 kind = "def"
-status = "untriaged"
+status = "na(R17)"
+decision = "D47"
 
 [[test]]
 id = "associations__has_and_belongs_to_many_associations__test_dynamic_find_should_respect_association_include"
@@ -632,7 +701,8 @@ area = "associations"
 ruby = "test_dynamic_find_should_respect_association_include"
 class = "HasAndBelongsToManyAssociationsTest"
 kind = "def"
-status = "untriaged"
+status = "na(R17)"
+decision = "D47"
 
 [[test]]
 id = "associations__has_and_belongs_to_many_associations__test_count"
@@ -641,7 +711,8 @@ area = "associations"
 ruby = "test_count"
 class = "HasAndBelongsToManyAssociationsTest"
 kind = "def"
-status = "untriaged"
+status = "na(R17)"
+decision = "D47"
 
 [[test]]
 id = "associations__has_and_belongs_to_many_associations__test_association_proxy_transaction_method_starts_transaction_in_association_class"
@@ -650,7 +721,8 @@ area = "associations"
 ruby = "test_association_proxy_transaction_method_starts_transaction_in_association_class"
 class = "HasAndBelongsToManyAssociationsTest"
 kind = "def"
-status = "untriaged"
+status = "na(R17)"
+decision = "D47"
 
 [[test]]
 id = "associations__has_and_belongs_to_many_associations__test_attributes_are_being_set_when_initialized_from_habtm_association_with_where_clause"
@@ -659,7 +731,8 @@ area = "associations"
 ruby = "test_attributes_are_being_set_when_initialized_from_habtm_association_with_where_clause"
 class = "HasAndBelongsToManyAssociationsTest"
 kind = "def"
-status = "untriaged"
+status = "na(R17)"
+decision = "D47"
 
 [[test]]
 id = "associations__has_and_belongs_to_many_associations__test_attributes_are_being_set_when_initialized_from_habtm_association_with_multiple_where_clauses"
@@ -668,7 +741,8 @@ area = "associations"
 ruby = "test_attributes_are_being_set_when_initialized_from_habtm_association_with_multiple_where_clauses"
 class = "HasAndBelongsToManyAssociationsTest"
 kind = "def"
-status = "untriaged"
+status = "na(R17)"
+decision = "D47"
 
 [[test]]
 id = "associations__has_and_belongs_to_many_associations__test_include_method_in_has_and_belongs_to_many_association_should_return_true_for_instance_added_with_build"
@@ -677,7 +751,8 @@ area = "associations"
 ruby = "test_include_method_in_has_and_belongs_to_many_association_should_return_true_for_instance_added_with_build"
 class = "HasAndBelongsToManyAssociationsTest"
 kind = "def"
-status = "untriaged"
+status = "na(R17)"
+decision = "D47"
 
 [[test]]
 id = "associations__has_and_belongs_to_many_associations__test_destruction_does_not_error_without_primary_key"
@@ -686,7 +761,8 @@ area = "associations"
 ruby = "test_destruction_does_not_error_without_primary_key"
 class = "HasAndBelongsToManyAssociationsTest"
 kind = "def"
-status = "untriaged"
+status = "na(R17)"
+decision = "D47"
 
 [[test]]
 id = "associations__has_and_belongs_to_many_associations__test_has_and_belongs_to_many_associations_on_new_records_use_null_relations"
@@ -695,7 +771,8 @@ area = "associations"
 ruby = "test_has_and_belongs_to_many_associations_on_new_records_use_null_relations"
 class = "HasAndBelongsToManyAssociationsTest"
 kind = "def"
-status = "untriaged"
+status = "na(R17)"
+decision = "D47"
 
 [[test]]
 id = "associations__has_and_belongs_to_many_associations__test_association_with_validate_false_does_not_run_associated_validation_callbacks_on_create"
@@ -704,7 +781,8 @@ area = "associations"
 ruby = "test_association_with_validate_false_does_not_run_associated_validation_callbacks_on_create"
 class = "HasAndBelongsToManyAssociationsTest"
 kind = "def"
-status = "untriaged"
+status = "na(R17)"
+decision = "D47"
 
 [[test]]
 id = "associations__has_and_belongs_to_many_associations__test_association_with_validate_false_does_not_run_associated_validation_callbacks_on_update"
@@ -713,7 +791,8 @@ area = "associations"
 ruby = "test_association_with_validate_false_does_not_run_associated_validation_callbacks_on_update"
 class = "HasAndBelongsToManyAssociationsTest"
 kind = "def"
-status = "untriaged"
+status = "na(R17)"
+decision = "D47"
 
 [[test]]
 id = "associations__has_and_belongs_to_many_associations__test_custom_join_table"
@@ -722,7 +801,8 @@ area = "associations"
 ruby = "test_custom_join_table"
 class = "HasAndBelongsToManyAssociationsTest"
 kind = "def"
-status = "untriaged"
+status = "na(R17)"
+decision = "D47"
 
 [[test]]
 id = "associations__has_and_belongs_to_many_associations__test_has_and_belongs_to_many_in_a_namespaced_model_pointing_to_a_namespaced_model"
@@ -731,7 +811,8 @@ area = "associations"
 ruby = "test_has_and_belongs_to_many_in_a_namespaced_model_pointing_to_a_namespaced_model"
 class = "HasAndBelongsToManyAssociationsTest"
 kind = "def"
-status = "untriaged"
+status = "na(R17)"
+decision = "D47"
 
 [[test]]
 id = "associations__has_and_belongs_to_many_associations__test_has_and_belongs_to_many_in_a_namespaced_model_pointing_to_a_non_namespaced_model"
@@ -740,7 +821,8 @@ area = "associations"
 ruby = "test_has_and_belongs_to_many_in_a_namespaced_model_pointing_to_a_non_namespaced_model"
 class = "HasAndBelongsToManyAssociationsTest"
 kind = "def"
-status = "untriaged"
+status = "na(R17)"
+decision = "D47"
 
 [[test]]
 id = "associations__has_and_belongs_to_many_associations__test_redefine_habtm"
@@ -749,7 +831,8 @@ area = "associations"
 ruby = "test_redefine_habtm"
 class = "HasAndBelongsToManyAssociationsTest"
 kind = "def"
-status = "untriaged"
+status = "na(R17)"
+decision = "D47"
 
 [[test]]
 id = "associations__has_and_belongs_to_many_associations__test_habtm_with_reflection_using_class_name_and_fixtures"
@@ -758,7 +841,8 @@ area = "associations"
 ruby = "test_habtm_with_reflection_using_class_name_and_fixtures"
 class = "HasAndBelongsToManyAssociationsTest"
 kind = "def"
-status = "untriaged"
+status = "na(R17)"
+decision = "D47"
 
 [[test]]
 id = "associations__has_and_belongs_to_many_associations__test_with_symbol_class_name"
@@ -767,7 +851,8 @@ area = "associations"
 ruby = "test_with_symbol_class_name"
 class = "HasAndBelongsToManyAssociationsTest"
 kind = "def"
-status = "untriaged"
+status = "na(R17)"
+decision = "D47"
 
 [[test]]
 id = "associations__has_and_belongs_to_many_associations__test_alternate_database"
@@ -776,7 +861,8 @@ area = "associations"
 ruby = "test_alternate_database"
 class = "HasAndBelongsToManyAssociationsTest"
 kind = "def"
-status = "untriaged"
+status = "na(R17)"
+decision = "D47"
 
 [[test]]
 id = "associations__has_and_belongs_to_many_associations__test_habtm_scope_can_unscope"
@@ -785,7 +871,8 @@ area = "associations"
 ruby = "test_habtm_scope_can_unscope"
 class = "HasAndBelongsToManyAssociationsTest"
 kind = "def"
-status = "untriaged"
+status = "na(R17)"
+decision = "D47"
 
 [[test]]
 id = "associations__has_and_belongs_to_many_associations__test_preloaded_associations_size"
@@ -794,7 +881,8 @@ area = "associations"
 ruby = "test_preloaded_associations_size"
 class = "HasAndBelongsToManyAssociationsTest"
 kind = "def"
-status = "untriaged"
+status = "na(R17)"
+decision = "D47"
 
 [[test]]
 id = "associations__has_and_belongs_to_many_associations__test_has_and_belongs_to_many_is_usable_with_belongs_to_required_by_default"
@@ -803,7 +891,8 @@ area = "associations"
 ruby = "test_has_and_belongs_to_many_is_usable_with_belongs_to_required_by_default"
 class = "HasAndBelongsToManyAssociationsTest"
 kind = "def"
-status = "untriaged"
+status = "na(R17)"
+decision = "D47"
 
 [[test]]
 id = "associations__has_and_belongs_to_many_associations__test_association_name_is_the_same_as_join_table_name"
@@ -812,7 +901,8 @@ area = "associations"
 ruby = "test_association_name_is_the_same_as_join_table_name"
 class = "HasAndBelongsToManyAssociationsTest"
 kind = "def"
-status = "untriaged"
+status = "na(R17)"
+decision = "D47"
 
 [[test]]
 id = "associations__has_and_belongs_to_many_associations__test_has_and_belongs_to_many_while_partial_inserts_false"
@@ -821,7 +911,8 @@ area = "associations"
 ruby = "test_has_and_belongs_to_many_while_partial_inserts_false"
 class = "HasAndBelongsToManyAssociationsTest"
 kind = "def"
-status = "untriaged"
+status = "na(R17)"
+decision = "D47"
 
 [[test]]
 id = "associations__has_and_belongs_to_many_associations__test_has_and_belongs_to_many_with_belongs_to"
@@ -830,7 +921,8 @@ area = "associations"
 ruby = "test_has_and_belongs_to_many_with_belongs_to"
 class = "HasAndBelongsToManyAssociationsTest"
 kind = "def"
-status = "untriaged"
+status = "na(R17)"
+decision = "D47"
 
 [[test]]
 id = "associations__has_and_belongs_to_many_associations__test_association"
@@ -839,7 +931,8 @@ area = "associations"
 ruby = "test_<association>"
 class = "DeprecatedHasAndBelongsToManyAssociationsTest"
 kind = "test"
-status = "untriaged"
+status = "na(R17)"
+decision = "D47"
 
 [[test]]
 id = "associations__has_and_belongs_to_many_associations__test_association_2"
@@ -848,7 +941,8 @@ area = "associations"
 ruby = "test_<association>="
 class = "DeprecatedHasAndBelongsToManyAssociationsTest"
 kind = "test"
-status = "untriaged"
+status = "na(R17)"
+decision = "D47"
 
 [[test]]
 id = "associations__has_and_belongs_to_many_associations__test_singular_association_ids"
@@ -857,7 +951,8 @@ area = "associations"
 ruby = "test_<singular_association>_ids"
 class = "DeprecatedHasAndBelongsToManyAssociationsTest"
 kind = "test"
-status = "untriaged"
+status = "na(R17)"
+decision = "D47"
 
 [[test]]
 id = "associations__has_and_belongs_to_many_associations__test_singular_association_ids_2"
@@ -866,4 +961,6 @@ area = "associations"
 ruby = "test_<singular_association>_ids="
 class = "DeprecatedHasAndBelongsToManyAssociationsTest"
 kind = "test"
-status = "untriaged"
+status = "na(R17)"
+decision = "D47"
+

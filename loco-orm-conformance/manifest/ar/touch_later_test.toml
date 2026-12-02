@@ -11,7 +11,7 @@ area = "persistence"
 ruby = "test_touch_later_raise_if_non_persisted"
 class = "TouchLaterTest"
 kind = "def"
-status = "untriaged"
+status = "deferred(touch-later)"
 
 [[test]]
 id = "touch_later__test_touch_later_dont_set_dirty_attributes"
@@ -20,7 +20,7 @@ area = "persistence"
 ruby = "test_touch_later_dont_set_dirty_attributes"
 class = "TouchLaterTest"
 kind = "def"
-status = "untriaged"
+status = "deferred(touch-later)"
 
 [[test]]
 id = "touch_later__test_touch_later_respects_no_touching_policy"
@@ -29,7 +29,7 @@ area = "persistence"
 ruby = "test_touch_later_respects_no_touching_policy"
 class = "TouchLaterTest"
 kind = "def"
-status = "untriaged"
+status = "deferred(touch-later)"
 
 [[test]]
 id = "touch_later__test_touch_later_update_the_attributes"
@@ -38,7 +38,7 @@ area = "persistence"
 ruby = "test_touch_later_update_the_attributes"
 class = "TouchLaterTest"
 kind = "def"
-status = "untriaged"
+status = "deferred(touch-later)"
 
 [[test]]
 id = "touch_later__test_touch_touches_immediately"
@@ -47,7 +47,7 @@ area = "persistence"
 ruby = "test_touch_touches_immediately"
 class = "TouchLaterTest"
 kind = "def"
-status = "untriaged"
+status = "deferred(touch-later)"
 
 [[test]]
 id = "touch_later__test_touch_later_an_association_dont_autosave_parent"
@@ -56,7 +56,7 @@ area = "persistence"
 ruby = "test_touch_later_an_association_dont_autosave_parent"
 class = "TouchLaterTest"
 kind = "def"
-status = "untriaged"
+status = "deferred(touch-later)"
 
 [[test]]
 id = "touch_later__test_touch_touches_immediately_with_a_custom_time"
@@ -65,7 +65,7 @@ area = "persistence"
 ruby = "test_touch_touches_immediately_with_a_custom_time"
 class = "TouchLaterTest"
 kind = "def"
-status = "untriaged"
+status = "deferred(touch-later)"
 
 [[test]]
 id = "touch_later__test_touch_later_dont_hit_the_db"
@@ -74,7 +74,7 @@ area = "persistence"
 ruby = "test_touch_later_dont_hit_the_db"
 class = "TouchLaterTest"
 kind = "def"
-status = "untriaged"
+status = "deferred(touch-later)"
 
 [[test]]
 id = "touch_later__test_touching_three_deep"
@@ -83,7 +83,7 @@ area = "persistence"
 ruby = "test_touching_three_deep"
 class = "TouchLaterTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "touch_later__test_touching_through_nested_attributes_without_before_committed_on_all_records"
@@ -92,7 +92,7 @@ area = "persistence"
 ruby = "test_touching_through_nested_attributes_without_before_committed_on_all_records"
 class = "TouchLaterTest"
 kind = "def"
-status = "untriaged"
+status = "na(R18)"
 
 [[test]]
 id = "touch_later__test_touching_through_nested_attributes_with_before_committed_on_all_records"
@@ -101,4 +101,4 @@ area = "persistence"
 ruby = "test_touching_through_nested_attributes_with_before_committed_on_all_records"
 class = "TouchLaterTest"
 kind = "def"
-status = "untriaged"
+status = "na(R18)"

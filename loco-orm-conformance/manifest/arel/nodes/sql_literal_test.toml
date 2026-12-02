@@ -11,7 +11,7 @@ area = "arel"
 ruby = "test_sql makes a sql literal node"
 class = "Arel::Nodes::SqlLiteralTest"
 kind = "it"
-status = "untriaged"
+status = "na(R12)"
 
 [[test]]
 id = "arel__nodes__sql_literal__test_count_makes_a_count_node"
@@ -20,7 +20,7 @@ area = "arel"
 ruby = "test_count makes a count node"
 class = "Arel::Nodes::SqlLiteralTest"
 kind = "it"
-status = "untriaged"
+status = "na(R12)"
 
 [[test]]
 id = "arel__nodes__sql_literal__test_count_makes_a_distinct_node"
@@ -29,7 +29,7 @@ area = "arel"
 ruby = "test_count makes a distinct node"
 class = "Arel::Nodes::SqlLiteralTest"
 kind = "it"
-status = "untriaged"
+status = "na(R12)"
 
 [[test]]
 id = "arel__nodes__sql_literal__test_equality_makes_an_equality_node"
@@ -38,7 +38,7 @@ area = "arel"
 ruby = "test_equality makes an equality node"
 class = "Arel::Nodes::SqlLiteralTest"
 kind = "it"
-status = "untriaged"
+status = "na(R12)"
 
 [[test]]
 id = "arel__nodes__sql_literal__test_equality_is_equal_with_equal_contents"
@@ -47,7 +47,7 @@ area = "arel"
 ruby = "test_equality is equal with equal contents"
 class = "Arel::Nodes::SqlLiteralTest"
 kind = "it"
-status = "untriaged"
+status = "na(R12)"
 
 [[test]]
 id = "arel__nodes__sql_literal__test_equality_is_not_equal_with_different_contents"
@@ -56,7 +56,7 @@ area = "arel"
 ruby = "test_equality is not equal with different contents"
 class = "Arel::Nodes::SqlLiteralTest"
 kind = "it"
-status = "untriaged"
+status = "na(R12)"
 
 [[test]]
 id = "arel__nodes__sql_literal__test_grouped_or_equality_makes_a_grouping_node_with_an_or_node"
@@ -65,7 +65,7 @@ area = "arel"
 ruby = "test_grouped \"or\" equality makes a grouping node with an or node"
 class = "Arel::Nodes::SqlLiteralTest"
 kind = "it"
-status = "untriaged"
+status = "na(R12)"
 
 [[test]]
 id = "arel__nodes__sql_literal__test_grouped_and_equality_makes_a_grouping_node_with_an_and_node"
@@ -74,7 +74,7 @@ area = "arel"
 ruby = "test_grouped \"and\" equality makes a grouping node with an and node"
 class = "Arel::Nodes::SqlLiteralTest"
 kind = "it"
-status = "untriaged"
+status = "na(R12)"
 
 [[test]]
 id = "arel__nodes__sql_literal__test_serialization_serializes_into_yaml"
@@ -83,7 +83,7 @@ area = "arel"
 ruby = "test_serialization serializes into YAML"
 class = "Arel::Nodes::SqlLiteralTest"
 kind = "it"
-status = "untriaged"
+status = "na(R09)"
 
 [[test]]
 id = "arel__nodes__sql_literal__test_addition_generates_a_fragments_node"
@@ -92,7 +92,7 @@ area = "arel"
 ruby = "test_addition generates a Fragments node"
 class = "Arel::Nodes::SqlLiteralTest"
 kind = "it"
-status = "untriaged"
+status = "na(R12)"
 
 [[test]]
 id = "arel__nodes__sql_literal__test_addition_fails_if_joined_with_something_that_is_not_an_arel_node"
@@ -101,4 +101,4 @@ area = "arel"
 ruby = "test_addition fails if joined with something that is not an Arel node"
 class = "Arel::Nodes::SqlLiteralTest"
 kind = "it"
-status = "untriaged"
+status = "na(R12)"
