@@ -58,7 +58,8 @@ area = "validations"
 ruby = "test_on_abstract_class"
 class = "NumericalityValidationTest"
 kind = "def"
-status = "na(R09)"
+status = "port"
+tags = ["t1f:was:na(R09)"]
 
 [[test]]
 id = "validations__numericality_validation__test_virtual_attribute_without_precision"

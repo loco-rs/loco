@@ -66,7 +66,8 @@ area = "querying"
 ruby = "test_query_cache_is_applied_to_all_connections"
 class = "QueryCacheTest"
 kind = "def"
-status = "na(R07)"
+status = "deferred(query-cache)"
+tags = ["t1f:was:na(R07)"]
 
 [[test]]
 id = "query_cache__test_cache_is_not_applied_when_config_is_false"
@@ -75,7 +76,8 @@ area = "querying"
 ruby = "test_cache_is_not_applied_when_config_is_false"
 class = "QueryCacheTest"
 kind = "def"
-status = "na(R07)"
+status = "deferred(query-cache)"
+tags = ["t1f:was:na(R07)"]
 
 [[test]]
 id = "query_cache__test_cache_is_applied_when_config_is_string"
@@ -84,7 +86,8 @@ area = "querying"
 ruby = "test_cache_is_applied_when_config_is_string"
 class = "QueryCacheTest"
 kind = "def"
-status = "na(R07)"
+status = "deferred(query-cache)"
+tags = ["t1f:was:na(R07)"]
 
 [[test]]
 id = "query_cache__test_cache_is_applied_when_config_is_integer"
@@ -93,7 +96,8 @@ area = "querying"
 ruby = "test_cache_is_applied_when_config_is_integer"
 class = "QueryCacheTest"
 kind = "def"
-status = "na(R07)"
+status = "deferred(query-cache)"
+tags = ["t1f:was:na(R07)"]
 
 [[test]]
 id = "query_cache__test_cache_is_applied_when_config_is_nil"
@@ -102,7 +106,8 @@ area = "querying"
 ruby = "test_cache_is_applied_when_config_is_nil"
 class = "QueryCacheTest"
 kind = "def"
-status = "na(R07)"
+status = "deferred(query-cache)"
+tags = ["t1f:was:na(R07)"]
 
 [[test]]
 id = "query_cache__test_query_cache_with_forked_processes"
@@ -111,7 +116,8 @@ area = "querying"
 ruby = "test_query_cache_with_forked_processes"
 class = "QueryCacheTest"
 kind = "def"
-status = "na(R07)"
+status = "deferred(query-cache)"
+tags = ["t1f:was:na(R07)"]
 
 [[test]]
 id = "query_cache__test_query_cache_across_threads"
@@ -120,7 +126,8 @@ area = "querying"
 ruby = "test_query_cache_across_threads"
 class = "QueryCacheTest"
 kind = "def"
-status = "na(R07)"
+status = "deferred(query-cache)"
+tags = ["t1f:was:na(R07)"]
 
 [[test]]
 id = "query_cache__test_middleware_delegates"
@@ -371,7 +378,8 @@ area = "querying"
 ruby = "test_cache_is_available_when_connection_is_connected"
 class = "QueryCacheTest"
 kind = "def"
-status = "na(R07)"
+status = "deferred(query-cache)"
+tags = ["t1f:was:na(R07)"]
 
 [[test]]
 id = "query_cache__test_cache_is_available_when_using_a_not_connected_connection"
@@ -380,7 +388,8 @@ area = "querying"
 ruby = "test_cache_is_available_when_using_a_not_connected_connection"
 class = "QueryCacheTest"
 kind = "def"
-status = "na(R07)"
+status = "deferred(query-cache)"
+tags = ["t1f:was:na(R07)"]
 
 [[test]]
 id = "query_cache__test_query_cache_executes_new_queries_within_block"
@@ -422,7 +431,8 @@ area = "querying"
 ruby = "test_query_cache_does_not_establish_connection_if_unconnected"
 class = "QueryCacheTest"
 kind = "def"
-status = "na(R07)"
+status = "deferred(query-cache)"
+tags = ["t1f:was:na(R07)"]
 
 [[test]]
 id = "query_cache__test_query_cache_is_enabled_on_connections_established_after_middleware_runs"
@@ -431,7 +441,8 @@ area = "querying"
 ruby = "test_query_cache_is_enabled_on_connections_established_after_middleware_runs"
 class = "QueryCacheTest"
 kind = "def"
-status = "na(R07)"
+status = "deferred(query-cache)"
+tags = ["t1f:was:na(R07)"]
 
 [[test]]
 id = "query_cache__test_query_caching_is_local_to_the_current_thread"
@@ -440,7 +451,8 @@ area = "querying"
 ruby = "test_query_caching_is_local_to_the_current_thread"
 class = "QueryCacheTest"
 kind = "def"
-status = "na(R07)"
+status = "deferred(query-cache)"
+tags = ["t1f:was:na(R07)"]
 
 [[test]]
 id = "query_cache__test_query_cache_is_enabled_on_all_connection_pools"
@@ -449,7 +461,8 @@ area = "querying"
 ruby = "test_query_cache_is_enabled_on_all_connection_pools"
 class = "QueryCacheTest"
 kind = "def"
-status = "na(R07)"
+status = "deferred(query-cache)"
+tags = ["t1f:was:na(R07)"]
 
 [[test]]
 id = "query_cache__test_clear_query_cache_is_called_on_all_connections"
@@ -458,7 +471,8 @@ area = "querying"
 ruby = "test_clear_query_cache_is_called_on_all_connections"
 class = "QueryCacheTest"
 kind = "def"
-status = "na(R07)"
+status = "deferred(query-cache)"
+tags = ["t1f:was:na(R07)"]
 
 [[test]]
 id = "query_cache__test_query_cache_is_enabled_in_threads_with_shared_connection"
@@ -467,7 +481,8 @@ area = "querying"
 ruby = "test_query_cache_is_enabled_in_threads_with_shared_connection"
 class = "QueryCacheTest"
 kind = "test"
-status = "na(R07)"
+status = "deferred(query-cache)"
+tags = ["t1f:was:na(R07)"]
 
 [[test]]
 id = "query_cache__test_query_cache_is_cleared_for_all_thread_when_a_connection_is_shared"
@@ -476,7 +491,8 @@ area = "querying"
 ruby = "test_query_cache_is_cleared_for_all_thread_when_a_connection_is_shared"
 class = "QueryCacheTest"
 kind = "test"
-status = "na(R07)"
+status = "deferred(query-cache)"
+tags = ["t1f:was:na(R07)"]
 
 [[test]]
 id = "query_cache__test_query_cache_uncached_dirties"

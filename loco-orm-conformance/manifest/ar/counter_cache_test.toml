@@ -307,8 +307,8 @@ area = "associations"
 ruby = "test_update_counters_in_a_polymorphic_relationship"
 class = "CounterCacheTest"
 kind = "test"
-status = "deferred(association-collection-writes)"
-tags = ["t1e:was:port"]
+status = "port"
+tags = ["t1e:was:port", "t1f:was:deferred(association-collection-writes)"]
 
 [[test]]
 id = "counter_cache__test_removing_association_updates_counter"

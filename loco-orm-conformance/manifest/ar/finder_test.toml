@@ -176,8 +176,8 @@ area = "querying"
 ruby = "test_exists_with_scope"
 class = "FinderTest"
 kind = "def"
-status = "deferred(create-with)"
-tags = ["t1e:was:port"]
+status = "port"
+tags = ["t1e:was:port", "t1f:was:deferred(create-with)"]
 
 [[test]]
 id = "finder__test_exists_uses_existing_scope"
@@ -796,8 +796,8 @@ area = "querying"
 ruby = "test_find_by_on_relation_with_large_number"
 class = "FinderTest"
 kind = "def"
-status = "port"
-tags = ["spec-ambiguous:§1"]
+status = "compile-fail"
+tags = ["spec-ambiguous:§1", "t1f:was:port"]
 
 [[test]]
 id = "finder__test_find_by_bang_on_relation_with_large_number"
@@ -1376,7 +1376,8 @@ area = "querying"
 ruby = "test_last_without_order_columns_and_raise_on_missing_required_finder_order_columns_disabled"
 class = "FinderTest"
 kind = "def"
-status = "na(R16)"
+status = "compile-fail"
+tags = ["t1f:was:na(R16)"]
 
 [[test]]
 id = "finder__test_last_with_at_least_primary_key"
@@ -1511,7 +1512,8 @@ area = "querying"
 ruby = "test_take_and_first_and_last_with_integer_should_return_an_array"
 class = "FinderTest"
 kind = "def"
-status = "na(R09)"
+status = "port"
+tags = ["t1f:was:na(R09)"]
 
 [[test]]
 id = "finder__test_unexisting_record_exception_handling"
@@ -1909,8 +1911,8 @@ area = "querying"
 ruby = "test_condition_local_time_interpolation_with_default_timezone_utc"
 class = "FinderTest"
 kind = "def"
-status = "deferred(time-zone-aware)"
-tags = ["spec-gap:12.20"]
+status = "port"
+tags = ["spec-gap:12.20", "t1f:was:deferred(time-zone-aware)"]
 
 [[test]]
 id = "finder__test_hash_condition_local_time_interpolation_with_default_timezone_utc"
@@ -1919,8 +1921,8 @@ area = "querying"
 ruby = "test_hash_condition_local_time_interpolation_with_default_timezone_utc"
 class = "FinderTest"
 kind = "def"
-status = "deferred(time-zone-aware)"
-tags = ["spec-gap:12.20"]
+status = "port"
+tags = ["spec-gap:12.20", "t1f:was:deferred(time-zone-aware)"]
 
 [[test]]
 id = "finder__test_bind_variables"
@@ -2245,8 +2247,8 @@ area = "querying"
 ruby = "test_find_with_order_on_included_associations_with_construct_finder_sql_for_association_limiting_and_is_distinct"
 class = "FinderTest"
 kind = "def"
-status = "deferred(eager-load-join)"
-tags = ["t1e:was:port"]
+status = "port"
+tags = ["t1e:was:port", "t1f:was:deferred(eager-load-join)"]
 
 [[test]]
 id = "finder__test_find_with_eager_loading_collection_and_ordering_by_collection_primary_key"
@@ -2255,8 +2257,8 @@ area = "querying"
 ruby = "test_find_with_eager_loading_collection_and_ordering_by_collection_primary_key"
 class = "FinderTest"
 kind = "def"
-status = "deferred(eager-load-join)"
-tags = ["t1e:was:port"]
+status = "port"
+tags = ["t1e:was:port", "t1f:was:deferred(eager-load-join)"]
 
 [[test]]
 id = "finder__test_find_with_nil_inside_set_passed_for_one_attribute"
@@ -2283,8 +2285,8 @@ area = "querying"
 ruby = "test_with_limiting_with_custom_select"
 class = "FinderTest"
 kind = "def"
-status = "deferred(eager-load-join)"
-tags = ["t1e:was:port"]
+status = "port"
+tags = ["t1e:was:port", "t1f:was:deferred(eager-load-join)"]
 
 [[test]]
 id = "finder__test_custom_select_takes_precedence_over_original_value"
@@ -2293,8 +2295,8 @@ area = "querying"
 ruby = "test_custom_select_takes_precedence_over_original_value"
 class = "FinderTest"
 kind = "def"
-status = "deferred(virtual-attributes)"
-tags = ["t1e:was:port"]
+status = "port"
+tags = ["t1e:was:port", "t1f:was:deferred(virtual-attributes)"]
 
 [[test]]
 id = "finder__test_eager_load_for_no_has_many_with_limit_and_joins_for_has_many"
@@ -2303,8 +2305,8 @@ area = "querying"
 ruby = "test_eager_load_for_no_has_many_with_limit_and_joins_for_has_many"
 class = "FinderTest"
 kind = "def"
-status = "deferred(eager-load-join)"
-tags = ["t1e:was:port"]
+status = "port"
+tags = ["t1e:was:port", "t1f:was:deferred(eager-load-join)"]
 
 [[test]]
 id = "finder__test_eager_load_for_no_has_many_with_limit_and_left_joins_for_has_many"
@@ -2313,8 +2315,8 @@ area = "querying"
 ruby = "test_eager_load_for_no_has_many_with_limit_and_left_joins_for_has_many"
 class = "FinderTest"
 kind = "def"
-status = "deferred(eager-load-join)"
-tags = ["t1e:was:port"]
+status = "port"
+tags = ["t1e:was:port", "t1f:was:deferred(eager-load-join)"]
 
 [[test]]
 id = "finder__test_find_one_message_on_primary_key"

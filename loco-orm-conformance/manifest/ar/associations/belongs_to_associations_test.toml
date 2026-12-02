@@ -11,9 +11,9 @@ area = "associations"
 ruby = "test_belongs_to"
 class = "BelongsToAssociationsTest"
 kind = "def"
-status = "deferred(instrumentation)"
+status = "port"
 decision = "D61"
-tags = ["was:na(R01)", "t1e:was:port"]
+tags = ["was:na(R01)", "t1e:was:port", "t1f:was:deferred(instrumentation)"]
 
 [[test]]
 id = "associations__belongs_to_associations__test_where_with_custom_primary_key"
@@ -97,9 +97,9 @@ area = "associations"
 ruby = "test_belongs_to_does_not_use_order_by"
 class = "BelongsToAssociationsTest"
 kind = "def"
-status = "deferred(instrumentation)"
+status = "port"
 decision = "D61"
-tags = ["was:na(R13)", "t1e:was:port"]
+tags = ["was:na(R13)", "t1e:was:port", "t1f:was:deferred(instrumentation)"]
 
 [[test]]
 id = "associations__belongs_to_associations__test_belongs_to_with_primary_key"
@@ -117,8 +117,8 @@ area = "associations"
 ruby = "test_belongs_to_with_primary_key_joins_on_correct_column"
 class = "BelongsToAssociationsTest"
 kind = "def"
-status = "deferred(instrumentation)"
-tags = ["t1e:was:port"]
+status = "port"
+tags = ["t1e:was:port", "t1f:was:deferred(instrumentation)"]
 
 [[test]]
 id = "associations__belongs_to_associations__test_optional_relation_can_be_set_per_model"
@@ -257,8 +257,8 @@ area = "associations"
 ruby = "test_eager_loading_with_primary_key"
 class = "BelongsToAssociationsTest"
 kind = "def"
-status = "deferred(collection-proxy)"
-tags = ["t1e:was:port"]
+status = "port"
+tags = ["t1e:was:port", "t1f:was:deferred(collection-proxy)"]
 
 [[test]]
 id = "associations__belongs_to_associations__test_eager_loading_with_primary_key_as_symbol"
@@ -267,8 +267,8 @@ area = "associations"
 ruby = "test_eager_loading_with_primary_key_as_symbol"
 class = "BelongsToAssociationsTest"
 kind = "def"
-status = "deferred(collection-proxy)"
-tags = ["t1e:was:port"]
+status = "port"
+tags = ["t1e:was:port", "t1f:was:deferred(collection-proxy)"]
 
 [[test]]
 id = "associations__belongs_to_associations__test_creating_the_belonging_object"
@@ -592,8 +592,8 @@ area = "associations"
 ruby = "test_belongs_to_counter"
 class = "BelongsToAssociationsTest"
 kind = "def"
-status = "deferred(collection-proxy)"
-tags = ["t1e:was:port"]
+status = "port"
+tags = ["t1e:was:port", "t1f:was:deferred(collection-proxy)"]
 
 [[test]]
 id = "associations__belongs_to_associations__test_belongs_to_counter_with_assigning_nil"
@@ -602,8 +602,8 @@ area = "associations"
 ruby = "test_belongs_to_counter_with_assigning_nil"
 class = "BelongsToAssociationsTest"
 kind = "def"
-status = "deferred(association-writers)"
-tags = ["t1e:was:port"]
+status = "port"
+tags = ["t1e:was:port", "t1f:was:deferred(association-writers)"]
 
 [[test]]
 id = "associations__belongs_to_associations__test_belongs_to_counter_with_assigning_new_object"
@@ -612,8 +612,8 @@ area = "associations"
 ruby = "test_belongs_to_counter_with_assigning_new_object"
 class = "BelongsToAssociationsTest"
 kind = "def"
-status = "deferred(collection-proxy)"
-tags = ["t1e:was:port"]
+status = "port"
+tags = ["t1e:was:port", "t1f:was:deferred(collection-proxy)"]
 
 [[test]]
 id = "associations__belongs_to_associations__test_belongs_to_with_primary_key_counter"
@@ -631,8 +631,8 @@ area = "associations"
 ruby = "test_belongs_to_counter_with_reassigning"
 class = "BelongsToAssociationsTest"
 kind = "def"
-status = "deferred(association-writers)"
-tags = ["t1e:was:port"]
+status = "port"
+tags = ["t1e:was:port", "t1f:was:deferred(association-writers)"]
 
 [[test]]
 id = "associations__belongs_to_associations__test_belongs_to_reassign_with_namespaced_models_and_counters"
@@ -641,8 +641,8 @@ area = "associations"
 ruby = "test_belongs_to_reassign_with_namespaced_models_and_counters"
 class = "BelongsToAssociationsTest"
 kind = "def"
-status = "deferred(association-writers)"
-tags = ["t1e:was:port"]
+status = "port"
+tags = ["t1e:was:port", "t1f:was:deferred(association-writers)"]
 
 [[test]]
 id = "associations__belongs_to_associations__test_belongs_to_counter_after_save"
@@ -651,8 +651,8 @@ area = "associations"
 ruby = "test_belongs_to_counter_after_save"
 class = "BelongsToAssociationsTest"
 kind = "def"
-status = "deferred(instrumentation)"
-tags = ["t1e:was:port"]
+status = "port"
+tags = ["t1e:was:port", "t1f:was:deferred(instrumentation)"]
 
 [[test]]
 id = "associations__belongs_to_associations__test_belongs_to_counter_after_touch"
@@ -671,8 +671,8 @@ area = "associations"
 ruby = "test_belongs_to_touch_with_reassigning"
 class = "BelongsToAssociationsTest"
 kind = "def"
-status = "deferred(touch-columns)"
-tags = ["t1e:was:port"]
+status = "port"
+tags = ["t1e:was:port", "t1f:was:deferred(touch-columns)"]
 
 [[test]]
 id = "associations__belongs_to_associations__test_belongs_to_with_touch_option_on_touch"
@@ -681,8 +681,8 @@ area = "associations"
 ruby = "test_belongs_to_with_touch_option_on_touch"
 class = "BelongsToAssociationsTest"
 kind = "def"
-status = "deferred(instrumentation)"
-tags = ["t1e:was:port"]
+status = "port"
+tags = ["t1e:was:port", "t1f:was:deferred(instrumentation)"]
 
 [[test]]
 id = "associations__belongs_to_associations__test_belongs_to_with_touch_on_multiple_records"
@@ -691,8 +691,8 @@ area = "associations"
 ruby = "test_belongs_to_with_touch_on_multiple_records"
 class = "BelongsToAssociationsTest"
 kind = "def"
-status = "deferred(instrumentation)"
-tags = ["t1e:was:port"]
+status = "port"
+tags = ["t1e:was:port", "t1f:was:deferred(instrumentation)"]
 
 [[test]]
 id = "associations__belongs_to_associations__test_belongs_to_with_touch_option_on_touch_without_updated_at_attributes"
@@ -701,8 +701,8 @@ area = "associations"
 ruby = "test_belongs_to_with_touch_option_on_touch_without_updated_at_attributes"
 class = "BelongsToAssociationsTest"
 kind = "def"
-status = "deferred(association-writers)"
-tags = ["t1e:was:port"]
+status = "port"
+tags = ["t1e:was:port", "t1f:was:deferred(association-writers)"]
 
 [[test]]
 id = "associations__belongs_to_associations__test_belongs_to_with_touch_option_on_touch_and_removed_parent"
@@ -711,8 +711,8 @@ area = "associations"
 ruby = "test_belongs_to_with_touch_option_on_touch_and_removed_parent"
 class = "BelongsToAssociationsTest"
 kind = "def"
-status = "deferred(instrumentation)"
-tags = ["t1e:was:port"]
+status = "port"
+tags = ["t1e:was:port", "t1f:was:deferred(instrumentation)"]
 
 [[test]]
 id = "associations__belongs_to_associations__test_belongs_to_with_touch_option_on_update"
@@ -721,8 +721,8 @@ area = "associations"
 ruby = "test_belongs_to_with_touch_option_on_update"
 class = "BelongsToAssociationsTest"
 kind = "def"
-status = "deferred(instrumentation)"
-tags = ["t1e:was:port"]
+status = "port"
+tags = ["t1e:was:port", "t1f:was:deferred(instrumentation)"]
 
 [[test]]
 id = "associations__belongs_to_associations__test_belongs_to_with_touch_option_on_empty_update"
@@ -731,8 +731,8 @@ area = "associations"
 ruby = "test_belongs_to_with_touch_option_on_empty_update"
 class = "BelongsToAssociationsTest"
 kind = "def"
-status = "deferred(instrumentation)"
-tags = ["t1e:was:port"]
+status = "port"
+tags = ["t1e:was:port", "t1f:was:deferred(instrumentation)"]
 
 [[test]]
 id = "associations__belongs_to_associations__test_belongs_to_with_touch_option_on_destroy"
@@ -741,8 +741,8 @@ area = "associations"
 ruby = "test_belongs_to_with_touch_option_on_destroy"
 class = "BelongsToAssociationsTest"
 kind = "def"
-status = "deferred(instrumentation)"
-tags = ["t1e:was:port"]
+status = "port"
+tags = ["t1e:was:port", "t1f:was:deferred(instrumentation)"]
 
 [[test]]
 id = "associations__belongs_to_associations__test_belongs_to_with_touch_option_on_destroy_with_destroyed_parent"
@@ -751,8 +751,8 @@ area = "associations"
 ruby = "test_belongs_to_with_touch_option_on_destroy_with_destroyed_parent"
 class = "BelongsToAssociationsTest"
 kind = "def"
-status = "deferred(instrumentation)"
-tags = ["t1e:was:port"]
+status = "port"
+tags = ["t1e:was:port", "t1f:was:deferred(instrumentation)"]
 
 [[test]]
 id = "associations__belongs_to_associations__test_belongs_to_with_touch_option_on_touch_and_reassigned_parent"
@@ -761,8 +761,8 @@ area = "associations"
 ruby = "test_belongs_to_with_touch_option_on_touch_and_reassigned_parent"
 class = "BelongsToAssociationsTest"
 kind = "def"
-status = "deferred(instrumentation)"
-tags = ["t1e:was:port"]
+status = "port"
+tags = ["t1e:was:port", "t1f:was:deferred(instrumentation)"]
 
 [[test]]
 id = "associations__belongs_to_associations__test_belongs_to_counter_after_update"
@@ -771,8 +771,8 @@ area = "associations"
 ruby = "test_belongs_to_counter_after_update"
 class = "BelongsToAssociationsTest"
 kind = "def"
-status = "deferred(collection-proxy)"
-tags = ["t1e:was:port"]
+status = "port"
+tags = ["t1e:was:port", "t1f:was:deferred(collection-proxy)"]
 
 [[test]]
 id = "associations__belongs_to_associations__test_belongs_to_counter_when_update_columns"
@@ -781,8 +781,8 @@ area = "associations"
 ruby = "test_belongs_to_counter_when_update_columns"
 class = "BelongsToAssociationsTest"
 kind = "def"
-status = "deferred(collection-proxy)"
-tags = ["t1e:was:port"]
+status = "port"
+tags = ["t1e:was:port", "t1f:was:deferred(collection-proxy)"]
 
 [[test]]
 id = "associations__belongs_to_associations__test_assignment_before_child_saved"
@@ -844,9 +844,9 @@ area = "associations"
 ruby = "test_dont_find_target_when_foreign_key_is_null"
 class = "BelongsToAssociationsTest"
 kind = "def"
-status = "deferred(instrumentation)"
+status = "port"
 decision = "D61"
-tags = ["was:na(R01)", "t1e:was:port"]
+tags = ["was:na(R01)", "t1e:was:port", "t1f:was:deferred(instrumentation)"]
 
 [[test]]
 id = "associations__belongs_to_associations__test_dont_find_target_when_saving_foreign_key_after_stale_association_loaded"
@@ -855,9 +855,9 @@ area = "associations"
 ruby = "test_dont_find_target_when_saving_foreign_key_after_stale_association_loaded"
 class = "BelongsToAssociationsTest"
 kind = "def"
-status = "deferred(instrumentation)"
+status = "port"
 decision = "D61"
-tags = ["was:na(R01)", "t1e:was:port"]
+tags = ["was:na(R01)", "t1e:was:port", "t1f:was:deferred(instrumentation)"]
 
 [[test]]
 id = "associations__belongs_to_associations__test_field_name_same_as_foreign_key"
@@ -875,8 +875,8 @@ area = "associations"
 ruby = "test_counter_cache"
 class = "BelongsToAssociationsTest"
 kind = "def"
-status = "deferred(association-writers)"
-tags = ["t1e:was:port"]
+status = "port"
+tags = ["t1e:was:port", "t1f:was:deferred(association-writers)"]
 
 [[test]]
 id = "associations__belongs_to_associations__test_counter_cache_double_destroy"
@@ -885,8 +885,8 @@ area = "associations"
 ruby = "test_counter_cache_double_destroy"
 class = "BelongsToAssociationsTest"
 kind = "def"
-status = "deferred(collection-proxy)"
-tags = ["t1e:was:port"]
+status = "compile-fail"
+tags = ["t1e:was:port", "t1f:was:deferred(collection-proxy)"]
 
 [[test]]
 id = "associations__belongs_to_associations__test_concurrent_counter_cache_double_destroy"
@@ -895,8 +895,8 @@ area = "associations"
 ruby = "test_concurrent_counter_cache_double_destroy"
 class = "BelongsToAssociationsTest"
 kind = "def"
-status = "deferred(collection-proxy)"
-tags = ["t1e:was:port"]
+status = "port"
+tags = ["t1e:was:port", "t1f:was:deferred(collection-proxy)"]
 
 [[test]]
 id = "associations__belongs_to_associations__test_custom_counter_cache"
@@ -905,8 +905,8 @@ area = "associations"
 ruby = "test_custom_counter_cache"
 class = "BelongsToAssociationsTest"
 kind = "def"
-status = "deferred(association-writers)"
-tags = ["t1e:was:port"]
+status = "port"
+tags = ["t1e:was:port", "t1f:was:deferred(association-writers)"]
 
 [[test]]
 id = "associations__belongs_to_associations__test_replace_counter_cache"
@@ -915,8 +915,8 @@ area = "associations"
 ruby = "test_replace_counter_cache"
 class = "BelongsToAssociationsTest"
 kind = "def"
-status = "deferred(association-writers)"
-tags = ["t1e:was:port"]
+status = "port"
+tags = ["t1e:was:port", "t1f:was:deferred(association-writers)"]
 
 [[test]]
 id = "associations__belongs_to_associations__test_association_assignment_sticks"
@@ -925,8 +925,8 @@ area = "associations"
 ruby = "test_association_assignment_sticks"
 class = "BelongsToAssociationsTest"
 kind = "def"
-status = "deferred(association-writers)"
-tags = ["t1e:was:port"]
+status = "port"
+tags = ["t1e:was:port", "t1f:was:deferred(association-writers)"]
 
 [[test]]
 id = "associations__belongs_to_associations__test_cant_save_readonly_association"
@@ -1136,9 +1136,9 @@ area = "associations"
 ruby = "test_destroying_child_with_unloaded_parent_and_foreign_key_and_touch_is_possible_with_has_many_inversing"
 class = "BelongsToAssociationsTest"
 kind = "def"
-status = "deferred(inverse-of)"
+status = "port"
 decision = "D61"
-tags = ["was:na(R01)", "t1e:was:port"]
+tags = ["was:na(R01)", "t1e:was:port", "t1f:was:deferred(inverse-of)"]
 
 [[test]]
 id = "associations__belongs_to_associations__test_polymorphic_reassignment_of_associated_id_updates_the_object"
@@ -1197,8 +1197,8 @@ area = "associations"
 ruby = "test_polymorphic_with_custom_name_counter_cache"
 class = "BelongsToAssociationsTest"
 kind = "def"
-status = "deferred(polymorphic)"
-tags = ["t1e:was:port"]
+status = "port"
+tags = ["t1e:was:port", "t1f:was:deferred(polymorphic)"]
 
 [[test]]
 id = "associations__belongs_to_associations__test_polymorphic_with_custom_name_touch_old_belongs_to_model"
@@ -1349,8 +1349,8 @@ area = "associations"
 ruby = "test_self_referential_belongs_to_with_counter_cache_assigning_nil"
 class = "BelongsToAssociationsTest"
 kind = "def"
-status = "deferred(association-writers)"
-tags = ["t1e:was:port"]
+status = "port"
+tags = ["t1e:was:port", "t1f:was:deferred(association-writers)"]
 
 [[test]]
 id = "associations__belongs_to_associations__test_belongs_to_with_id_assigning"
@@ -1368,7 +1368,8 @@ area = "associations"
 ruby = "test_belongs_to_with_out_of_range_value_assigning"
 class = "BelongsToAssociationsTest"
 kind = "def"
-status = "port"
+status = "compile-fail"
+tags = ["t1f:was:port"]
 
 [[test]]
 id = "associations__belongs_to_associations__test_polymorphic_with_custom_primary_key"
@@ -1386,9 +1387,9 @@ area = "associations"
 ruby = "test_destroying_polymorphic_child_with_unloaded_parent_and_touch_is_possible_with_has_many_inversing"
 class = "BelongsToAssociationsTest"
 kind = "def"
-status = "deferred(inverse-of)"
+status = "port"
 decision = "D61"
-tags = ["was:na(R01)", "t1e:was:port"]
+tags = ["was:na(R01)", "t1e:was:port", "t1f:was:deferred(inverse-of)"]
 
 [[test]]
 id = "associations__belongs_to_associations__test_polymorphic_with_false"
@@ -1417,9 +1418,9 @@ area = "associations"
 ruby = "test_reflect_the_most_recent_change"
 class = "BelongsToAssociationsTest"
 kind = "def"
-status = "deferred(association-writers)"
+status = "port"
 decision = "D61"
-tags = ["was:na(R01)", "t1e:was:port"]
+tags = ["was:na(R01)", "t1e:was:port", "t1f:was:deferred(association-writers)"]
 
 [[test]]
 id = "associations__belongs_to_associations__test_dangerous_association_name_raises_argumenterror"

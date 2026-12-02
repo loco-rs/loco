@@ -829,8 +829,8 @@ area = "arel"
 ruby = "test_the to_sql visitor Nodes::UnionAll encloses SELECT statements with parentheses"
 class = "Arel::Visitors::ToSQLTest"
 kind = "it"
-status = "na(R12)"
-tags = ["t1e:was:port"]
+status = "port"
+tags = ["t1e:was:port", "t1f:was:na(R12)"]
 
 [[test]]
 id = "arel__visitors__to_sql__test_the_to_sql_visitor_nodes_notin_should_know_how_to_visit"
@@ -1131,8 +1131,8 @@ area = "arel"
 ruby = "test_the to_sql visitor Nodes::Case allows chaining multiple conditions"
 class = "Arel::Visitors::ToSQLTest"
 kind = "it"
-status = "na(R12)"
-tags = ["t1e:was:port"]
+status = "port"
+tags = ["t1e:was:port", "t1f:was:na(R12)"]
 
 [[test]]
 id = "arel__visitors__to_sql__test_the_to_sql_visitor_nodes_case_supports_when_with_two_arguments_and_no_then"

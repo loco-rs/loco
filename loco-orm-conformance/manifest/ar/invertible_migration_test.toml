@@ -56,8 +56,8 @@ area = "migrations"
 ruby = "test_migrate_revert_change_table"
 class = "ActiveRecord::InvertibleMigrationTest"
 kind = "def"
-status = "deferred(change-table)"
-tags = ["t1e:was:port"]
+status = "port"
+tags = ["t1e:was:port", "t1f:was:deferred(change-table)"]
 
 [[test]]
 id = "invertible_migration__test_migrate_revert_by_part"

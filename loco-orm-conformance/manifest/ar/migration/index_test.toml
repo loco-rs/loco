@@ -56,8 +56,8 @@ area = "migrations"
 ruby = "test_add_index_works_with_long_index_names"
 class = "ActiveRecord::Migration::IndexTest"
 kind = "def"
-status = "deferred(schema-reflection)"
-tags = ["t1e:was:port"]
+status = "port"
+tags = ["t1e:was:port", "t1f:was:deferred(schema-reflection)"]
 
 [[test]]
 id = "migration__index__test_add_index_does_not_accept_too_long_index_names"
@@ -93,8 +93,8 @@ area = "migrations"
 ruby = "test_add_index_fallback_to_short_name"
 class = "ActiveRecord::Migration::IndexTest"
 kind = "def"
-status = "deferred(schema-reflection)"
-tags = ["t1e:was:port"]
+status = "port"
+tags = ["t1e:was:port", "t1f:was:deferred(schema-reflection)"]
 
 [[test]]
 id = "migration__index__test_remove_index_which_does_not_exist_doesnt_raise_with_option"
@@ -130,8 +130,8 @@ area = "migrations"
 ruby = "test_internal_index_with_name_matching_database_limit"
 class = "ActiveRecord::Migration::IndexTest"
 kind = "def"
-status = "deferred(schema-reflection)"
-tags = ["t1e:was:port"]
+status = "port"
+tags = ["t1e:was:port", "t1f:was:deferred(schema-reflection)"]
 
 [[test]]
 id = "migration__index__test_index_symbol_names"
@@ -140,8 +140,8 @@ area = "migrations"
 ruby = "test_index_symbol_names"
 class = "ActiveRecord::Migration::IndexTest"
 kind = "def"
-status = "deferred(schema-reflection)"
-tags = ["t1e:was:port"]
+status = "port"
+tags = ["t1e:was:port", "t1f:was:deferred(schema-reflection)"]
 
 [[test]]
 id = "migration__index__test_index_exists"
@@ -214,8 +214,8 @@ area = "migrations"
 ruby = "test_remove_named_index"
 class = "ActiveRecord::Migration::IndexTest"
 kind = "def"
-status = "deferred(schema-reflection)"
-tags = ["t1e:was:port"]
+status = "port"
+tags = ["t1e:was:port", "t1f:was:deferred(schema-reflection)"]
 
 [[test]]
 id = "migration__index__test_add_index_attribute_length_limit"
@@ -233,8 +233,8 @@ area = "migrations"
 ruby = "test_add_index"
 class = "ActiveRecord::Migration::IndexTest"
 kind = "def"
-status = "deferred(schema-reflection)"
-tags = ["t1e:was:port"]
+status = "port"
+tags = ["t1e:was:port", "t1f:was:deferred(schema-reflection)"]
 
 [[test]]
 id = "migration__index__test_add_partial_index"
@@ -243,8 +243,8 @@ area = "migrations"
 ruby = "test_add_partial_index"
 class = "ActiveRecord::Migration::IndexTest"
 kind = "def"
-status = "deferred(schema-reflection)"
-tags = ["t1e:was:port"]
+status = "port"
+tags = ["t1e:was:port", "t1f:was:deferred(schema-reflection)"]
 
 [[test]]
 id = "migration__index__test_add_index_with_included_column"
@@ -280,9 +280,9 @@ area = "migrations"
 ruby = "test_add_index_with_nulls_not_distinct_assert_exists_with_same_values"
 class = "ActiveRecord::Migration::IndexTest"
 kind = "def"
-status = "deferred(schema-reflection)"
+status = "port"
 dialects = ["postgres"]
-tags = ["t1e:was:port"]
+tags = ["t1e:was:port", "t1f:was:deferred(schema-reflection)"]
 
 [[test]]
 id = "migration__index__test_add_index_with_nulls_not_distinct_assert_exists_with_different_values"
@@ -291,9 +291,9 @@ area = "migrations"
 ruby = "test_add_index_with_nulls_not_distinct_assert_exists_with_different_values"
 class = "ActiveRecord::Migration::IndexTest"
 kind = "def"
-status = "deferred(schema-reflection)"
+status = "port"
 dialects = ["postgres"]
-tags = ["t1e:was:port"]
+tags = ["t1e:was:port", "t1f:was:deferred(schema-reflection)"]
 
 [[test]]
 id = "migration__index__test_index_visibility_through_add_index"

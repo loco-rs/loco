@@ -842,7 +842,8 @@ area = "migrations"
 ruby = "test_invert_drop_enum_without_values"
 class = "ActiveRecord::Migration::CommandRecorderTest"
 kind = "def"
-status = "port"
+status = "compile-fail"
+tags = ["t1f:was:port"]
 
 [[test]]
 id = "migration__command_recorder__test_invert_rename_enum"

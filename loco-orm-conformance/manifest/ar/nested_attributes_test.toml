@@ -132,9 +132,9 @@ area = "associations"
 ruby = "test_reject_if_with_indifferent_keys"
 class = "TestNestedAttributesInGeneral"
 kind = "def"
-status = "na(R04)"
+status = "deferred(nested-attributes)"
 decision = "D61"
-tags = ["was:na(R18)", "t1e:was:deferred(nested-attributes)"]
+tags = ["was:na(R18)", "t1e:was:deferred(nested-attributes)", "t1f:was:na(R04)"]
 
 [[test]]
 id = "nested_attributes__test_reject_if_with_a_proc_which_returns_true_always_for_has_one"
@@ -297,9 +297,9 @@ area = "associations"
 ruby = "test_should_define_an_attribute_writer_method_for_the_association"
 class = "TestNestedAttributesOnAHasOneAssociation"
 kind = "def"
-status = "na(R09)"
+status = "deferred(nested-attributes)"
 decision = "D61"
-tags = ["was:na(R18)", "t1e:was:deferred(nested-attributes)"]
+tags = ["was:na(R18)", "t1e:was:deferred(nested-attributes)", "t1f:was:na(R09)"]
 
 [[test]]
 id = "nested_attributes__test_should_build_a_new_record_if_there_is_no_id"
@@ -385,9 +385,9 @@ area = "associations"
 ruby = "test_should_take_a_hash_with_string_keys_and_update_the_associated_model"
 class = "TestNestedAttributesOnAHasOneAssociation"
 kind = "def"
-status = "na(R04)"
+status = "deferred(nested-attributes)"
 decision = "D61"
-tags = ["was:na(R18)", "t1e:was:deferred(nested-attributes)"]
+tags = ["was:na(R18)", "t1e:was:deferred(nested-attributes)", "t1f:was:na(R04)"]
 
 [[test]]
 id = "nested_attributes__test_should_modify_an_existing_record_if_there_is_a_matching_composite_id"
@@ -440,9 +440,9 @@ area = "associations"
 ruby = "test_should_also_work_with_a_HashWithIndifferentAccess"
 class = "TestNestedAttributesOnAHasOneAssociation"
 kind = "def"
-status = "na(R04)"
+status = "deferred(nested-attributes)"
 decision = "D61"
-tags = ["was:na(R18)", "t1e:was:deferred(nested-attributes)"]
+tags = ["was:na(R18)", "t1e:was:deferred(nested-attributes)", "t1f:was:na(R04)"]
 
 [[test]]
 id = "nested_attributes__test_should_work_with_update_as_well"
@@ -561,9 +561,9 @@ area = "associations"
 ruby = "test_should_define_an_attribute_writer_method_for_the_association"
 class = "TestNestedAttributesOnABelongsToAssociation"
 kind = "def"
-status = "na(R09)"
+status = "deferred(nested-attributes)"
 decision = "D61"
-tags = ["was:na(R18)", "t1e:was:deferred(nested-attributes)"]
+tags = ["was:na(R18)", "t1e:was:deferred(nested-attributes)", "t1f:was:na(R09)"]
 
 [[test]]
 id = "nested_attributes__test_should_build_a_new_record_if_there_is_no_id_2"
@@ -649,9 +649,9 @@ area = "associations"
 ruby = "test_should_take_a_hash_with_string_keys_and_update_the_associated_model"
 class = "TestNestedAttributesOnABelongsToAssociation"
 kind = "def"
-status = "na(R04)"
+status = "deferred(nested-attributes)"
 decision = "D61"
-tags = ["was:na(R18)", "t1e:was:deferred(nested-attributes)"]
+tags = ["was:na(R18)", "t1e:was:deferred(nested-attributes)", "t1f:was:na(R04)"]
 
 [[test]]
 id = "nested_attributes__test_should_modify_an_existing_record_if_there_is_a_matching_composite_id_2"
@@ -803,9 +803,9 @@ area = "associations"
 ruby = "test_should_define_an_attribute_writer_method_for_the_association"
 class = "NestedAttributesOnACollectionAssociationTests"
 kind = "def"
-status = "na(R09)"
+status = "deferred(nested-attributes)"
 decision = "D61"
-tags = ["was:na(R18)", "t1e:was:deferred(nested-attributes)"]
+tags = ["was:na(R18)", "t1e:was:deferred(nested-attributes)", "t1f:was:na(R09)"]
 
 [[test]]
 id = "nested_attributes__test_should_raise_an_unknownattributeerror_for_non_existing_nested_attributes_for_has_many"
@@ -836,9 +836,9 @@ area = "associations"
 ruby = "test_should_take_a_hash_with_string_keys_and_assign_the_attributes_to_the_associated_models"
 class = "NestedAttributesOnACollectionAssociationTests"
 kind = "def"
-status = "na(R04)"
+status = "deferred(nested-attributes)"
 decision = "D61"
-tags = ["was:na(R18)", "t1e:was:deferred(nested-attributes)"]
+tags = ["was:na(R18)", "t1e:was:deferred(nested-attributes)", "t1f:was:na(R04)"]
 
 [[test]]
 id = "nested_attributes__test_should_take_an_array_and_assign_the_attributes_to_the_associated_models"
@@ -858,9 +858,9 @@ area = "associations"
 ruby = "test_should_also_work_with_a_HashWithIndifferentAccess"
 class = "NestedAttributesOnACollectionAssociationTests"
 kind = "def"
-status = "na(R04)"
+status = "deferred(nested-attributes)"
 decision = "D61"
-tags = ["was:na(R18)", "t1e:was:deferred(nested-attributes)"]
+tags = ["was:na(R18)", "t1e:was:deferred(nested-attributes)", "t1f:was:na(R04)"]
 
 [[test]]
 id = "nested_attributes__test_should_take_a_hash_and_assign_the_attributes_to_the_associated_models"

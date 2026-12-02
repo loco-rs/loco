@@ -29,8 +29,8 @@ area = "migrations"
 ruby = "test_rename_table_raises_for_long_table_names"
 class = "ActiveRecord::Migration::RenameTableTest"
 kind = "def"
-status = "deferred(schema-reflection)"
-tags = ["t1e:was:port"]
+status = "port"
+tags = ["t1e:was:port", "t1f:was:deferred(schema-reflection)"]
 
 [[test]]
 id = "migration__rename_table__test_rename_table_with_an_index"
@@ -39,8 +39,8 @@ area = "migrations"
 ruby = "test_rename_table_with_an_index"
 class = "ActiveRecord::Migration::RenameTableTest"
 kind = "def"
-status = "deferred(schema-reflection)"
-tags = ["t1e:was:port"]
+status = "port"
+tags = ["t1e:was:port", "t1f:was:deferred(schema-reflection)"]
 raw = true
 
 [[test]]
@@ -50,8 +50,8 @@ area = "migrations"
 ruby = "test_rename_table_with_long_table_name_and_index"
 class = "ActiveRecord::Migration::RenameTableTest"
 kind = "def"
-status = "deferred(schema-reflection)"
-tags = ["t1e:was:port"]
+status = "port"
+tags = ["t1e:was:port", "t1f:was:deferred(schema-reflection)"]
 raw = true
 
 [[test]]
@@ -61,6 +61,6 @@ area = "migrations"
 ruby = "test_rename_table_does_not_rename_custom_named_index"
 class = "ActiveRecord::Migration::RenameTableTest"
 kind = "def"
-status = "deferred(schema-reflection)"
-tags = ["t1e:was:port"]
+status = "port"
+tags = ["t1e:was:port", "t1f:was:deferred(schema-reflection)"]
 raw = true

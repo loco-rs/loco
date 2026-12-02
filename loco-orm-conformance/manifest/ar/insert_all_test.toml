@@ -29,8 +29,8 @@ area = "persistence"
 ruby = "test_insert_with_type_casting_and_serialize_is_consistent"
 class = "InsertAllTest"
 kind = "def"
-status = "deferred(insert-returning-columns)"
-tags = ["t1e:was:port"]
+status = "port"
+tags = ["t1e:was:port", "t1f:was:deferred(insert-returning-columns)"]
 
 [[test]]
 id = "insert_all__test_insert_all"
@@ -434,8 +434,8 @@ area = "persistence"
 ruby = "test_upsert_all_does_not_update_primary_keys"
 class = "InsertAllTest"
 kind = "def"
-status = "deferred(upsert-expression-target)"
-tags = ["t1e:was:port"]
+status = "port"
+tags = ["t1e:was:port", "t1f:was:deferred(upsert-expression-target)"]
 
 [[test]]
 id = "insert_all__test_upsert_all_passing_both_on_duplicate_and_update_only_will_raise_an_error"
@@ -490,8 +490,8 @@ area = "persistence"
 ruby = "test_upsert_all_touches_updated_at_and_updated_on_when_values_change"
 class = "InsertAllTest"
 kind = "def"
-status = "deferred(record-timestamps)"
-tags = ["t1e:was:port"]
+status = "port"
+tags = ["t1e:was:port", "t1f:was:deferred(record-timestamps)"]
 
 [[test]]
 id = "insert_all__test_upsert_all_respects_updated_at_precision_when_touched_implicitly"
@@ -500,8 +500,8 @@ area = "persistence"
 ruby = "test_upsert_all_respects_updated_at_precision_when_touched_implicitly"
 class = "InsertAllTest"
 kind = "def"
-status = "deferred(record-timestamps)"
-tags = ["t1e:was:port"]
+status = "port"
+tags = ["t1e:was:port", "t1f:was:deferred(record-timestamps)"]
 
 [[test]]
 id = "insert_all__test_upsert_all_uses_given_updated_at_over_implicit_updated_at"
@@ -519,8 +519,8 @@ area = "persistence"
 ruby = "test_upsert_all_uses_given_updated_on_over_implicit_updated_on"
 class = "InsertAllTest"
 kind = "def"
-status = "deferred(record-timestamps)"
-tags = ["t1e:was:port"]
+status = "port"
+tags = ["t1e:was:port", "t1f:was:deferred(record-timestamps)"]
 
 [[test]]
 id = "insert_all__test_upsert_all_implicitly_sets_timestamps_on_create_when_model_record_timestamps_is_true"

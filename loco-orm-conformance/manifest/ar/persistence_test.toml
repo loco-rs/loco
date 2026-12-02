@@ -20,9 +20,9 @@ area = "persistence"
 ruby = "test_populates_autoincremented_id_pk_regardless_of_its_position_in_columns_list"
 class = "PersistenceTest"
 kind = "def"
-status = "deferred(schema-reflection)"
+status = "port"
 decision = "D61"
-tags = ["was:na(R10)", "t1e:was:port"]
+tags = ["was:na(R10)", "t1e:was:port", "t1f:was:deferred(schema-reflection)"]
 
 [[test]]
 id = "persistence__test_populates_non_primary_key_autoincremented_column_for_a_cpk_model"
@@ -820,7 +820,8 @@ area = "persistence"
 ruby = "test_update_attribute_in_before_validation_respects_callback_chain"
 class = "PersistenceTest"
 kind = "def"
-status = "port"
+status = "deferred(dirty-tracking)"
+tags = ["t1f:was:port"]
 
 [[test]]
 id = "persistence__test_update_attribute_does_not_run_sql_if_attribute_is_not_changed"
@@ -1290,7 +1291,8 @@ area = "persistence"
 ruby = "test_update_columns_with_one_changed_and_one_updated"
 class = "PersistenceTest"
 kind = "def"
-status = "port"
+status = "deferred(dirty-tracking)"
+tags = ["t1f:was:port"]
 
 [[test]]
 id = "persistence__test_update_columns_changing_id"
@@ -1431,9 +1433,9 @@ area = "persistence"
 ruby = "test_persist_inherited_class_with_different_table_name"
 class = "PersistenceTest"
 kind = "def"
-status = "deferred(sti)"
+status = "port"
 decision = "D61"
-tags = ["was:na(R05)"]
+tags = ["was:na(R05)", "t1f:was:deferred(sti)"]
 
 [[test]]
 id = "persistence__test_instantiate_creates_a_new_instance"

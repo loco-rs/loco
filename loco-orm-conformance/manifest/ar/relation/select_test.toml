@@ -41,8 +41,8 @@ area = "querying"
 ruby = "test_select_with_hash_argument"
 class = "ActiveRecord::SelectTest"
 kind = "def"
-status = "deferred(virtual-attributes)"
-tags = ["t1e:was:port"]
+status = "port"
+tags = ["t1e:was:port", "t1f:was:deferred(virtual-attributes)"]
 
 [[test]]
 id = "relation__select__test_select_with_reserved_words_aliases"
@@ -51,8 +51,8 @@ area = "querying"
 ruby = "test_select_with_reserved_words_aliases"
 class = "ActiveRecord::SelectTest"
 kind = "def"
-status = "deferred(virtual-attributes)"
-tags = ["t1e:was:port"]
+status = "port"
+tags = ["t1e:was:port", "t1f:was:deferred(virtual-attributes)"]
 
 [[test]]
 id = "relation__select__test_select_with_one_level_hash_argument"
@@ -61,8 +61,8 @@ area = "querying"
 ruby = "test_select_with_one_level_hash_argument"
 class = "ActiveRecord::SelectTest"
 kind = "def"
-status = "deferred(virtual-attributes)"
-tags = ["t1e:was:port"]
+status = "port"
+tags = ["t1e:was:port", "t1f:was:deferred(virtual-attributes)"]
 
 [[test]]
 id = "relation__select__test_select_with_not_exists_field"
@@ -98,8 +98,8 @@ area = "querying"
 ruby = "test_select_with_hash_and_table_alias"
 class = "ActiveRecord::SelectTest"
 kind = "def"
-status = "deferred(virtual-attributes)"
-tags = ["t1e:was:port"]
+status = "port"
+tags = ["t1e:was:port", "t1f:was:deferred(virtual-attributes)"]
 
 [[test]]
 id = "relation__select__test_select_with_invalid_nested_field"
@@ -128,8 +128,8 @@ area = "querying"
 ruby = "test_select_with_hash_argument_with_few_tables"
 class = "ActiveRecord::SelectTest"
 kind = "def"
-status = "deferred(virtual-attributes)"
-tags = ["t1e:was:port"]
+status = "port"
+tags = ["t1e:was:port", "t1f:was:deferred(virtual-attributes)"]
 
 [[test]]
 id = "relation__select__test_reselect"
@@ -198,8 +198,8 @@ area = "querying"
 ruby = "test_type_casted_extra_select_with_eager_loading"
 class = "ActiveRecord::SelectTest"
 kind = "def"
-status = "deferred(virtual-attributes)"
-tags = ["t1e:was:port"]
+status = "port"
+tags = ["t1e:was:port", "t1f:was:deferred(virtual-attributes)"]
 
 [[test]]
 id = "relation__select__test_aliased_select_using_as_with_joins_and_includes"
@@ -241,8 +241,8 @@ area = "querying"
 ruby = "test_enumerate_columns_in_select_statements"
 class = "ActiveRecord::SelectTest"
 kind = "def"
-status = "deferred(schema-reflection)"
-tags = ["t1e:was:port"]
+status = "port"
+tags = ["t1e:was:port", "t1f:was:deferred(schema-reflection)"]
 
 [[test]]
 id = "relation__select__test_select_without_any_arguments"

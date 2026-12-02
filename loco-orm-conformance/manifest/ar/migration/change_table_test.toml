@@ -11,8 +11,8 @@ area = "migrations"
 ruby = "test_references_column_type_adds_id"
 class = "ActiveRecord::Migration::TableTest"
 kind = "def"
-status = "deferred(change-table)"
-tags = ["t1e:was:port"]
+status = "port"
+tags = ["t1e:was:port", "t1f:was:deferred(change-table)"]
 
 [[test]]
 id = "migration__change_table__test_remove_references_column_type_removes_id"
@@ -21,8 +21,8 @@ area = "migrations"
 ruby = "test_remove_references_column_type_removes_id"
 class = "ActiveRecord::Migration::TableTest"
 kind = "def"
-status = "deferred(change-table)"
-tags = ["t1e:was:port"]
+status = "port"
+tags = ["t1e:was:port", "t1f:was:deferred(change-table)"]
 
 [[test]]
 id = "migration__change_table__test_add_belongs_to_works_like_add_references"
@@ -31,8 +31,8 @@ area = "migrations"
 ruby = "test_add_belongs_to_works_like_add_references"
 class = "ActiveRecord::Migration::TableTest"
 kind = "def"
-status = "deferred(change-table)"
-tags = ["t1e:was:port"]
+status = "port"
+tags = ["t1e:was:port", "t1f:was:deferred(change-table)"]
 
 [[test]]
 id = "migration__change_table__test_remove_belongs_to_works_like_remove_references"
@@ -41,8 +41,8 @@ area = "migrations"
 ruby = "test_remove_belongs_to_works_like_remove_references"
 class = "ActiveRecord::Migration::TableTest"
 kind = "def"
-status = "deferred(change-table)"
-tags = ["t1e:was:port"]
+status = "port"
+tags = ["t1e:was:port", "t1f:was:deferred(change-table)"]
 
 [[test]]
 id = "migration__change_table__test_references_column_type_with_polymorphic_adds_type"
@@ -51,8 +51,8 @@ area = "migrations"
 ruby = "test_references_column_type_with_polymorphic_adds_type"
 class = "ActiveRecord::Migration::TableTest"
 kind = "def"
-status = "deferred(change-table)"
-tags = ["t1e:was:port"]
+status = "port"
+tags = ["t1e:was:port", "t1f:was:deferred(change-table)"]
 
 [[test]]
 id = "migration__change_table__test_remove_references_column_type_with_polymorphic_removes_type"
@@ -61,8 +61,8 @@ area = "migrations"
 ruby = "test_remove_references_column_type_with_polymorphic_removes_type"
 class = "ActiveRecord::Migration::TableTest"
 kind = "def"
-status = "deferred(change-table)"
-tags = ["t1e:was:port"]
+status = "port"
+tags = ["t1e:was:port", "t1f:was:deferred(change-table)"]
 
 [[test]]
 id = "migration__change_table__test_references_column_type_with_polymorphic_and_options_null_is_false_adds_table_flag"
@@ -71,8 +71,8 @@ area = "migrations"
 ruby = "test_references_column_type_with_polymorphic_and_options_null_is_false_adds_table_flag"
 class = "ActiveRecord::Migration::TableTest"
 kind = "def"
-status = "deferred(change-table)"
-tags = ["t1e:was:port"]
+status = "port"
+tags = ["t1e:was:port", "t1f:was:deferred(change-table)"]
 
 [[test]]
 id = "migration__change_table__test_remove_references_column_type_with_polymorphic_and_options_null_is_false_removes_table_flag"
@@ -81,8 +81,8 @@ area = "migrations"
 ruby = "test_remove_references_column_type_with_polymorphic_and_options_null_is_false_removes_table_flag"
 class = "ActiveRecord::Migration::TableTest"
 kind = "def"
-status = "deferred(change-table)"
-tags = ["t1e:was:port"]
+status = "port"
+tags = ["t1e:was:port", "t1f:was:deferred(change-table)"]
 
 [[test]]
 id = "migration__change_table__test_references_column_type_with_polymorphic_and_type"
@@ -111,8 +111,8 @@ area = "migrations"
 ruby = "test_timestamps_creates_updated_at_and_created_at"
 class = "ActiveRecord::Migration::TableTest"
 kind = "def"
-status = "deferred(change-table)"
-tags = ["t1e:was:port"]
+status = "port"
+tags = ["t1e:was:port", "t1f:was:deferred(change-table)"]
 
 [[test]]
 id = "migration__change_table__test_remove_timestamps_creates_updated_at_and_created_at"
@@ -121,8 +121,8 @@ area = "migrations"
 ruby = "test_remove_timestamps_creates_updated_at_and_created_at"
 class = "ActiveRecord::Migration::TableTest"
 kind = "def"
-status = "deferred(change-table)"
-tags = ["t1e:was:port"]
+status = "port"
+tags = ["t1e:was:port", "t1f:was:deferred(change-table)"]
 
 [[test]]
 id = "migration__change_table__test_primary_key_creates_primary_key_column"
@@ -140,8 +140,8 @@ area = "migrations"
 ruby = "test_integer_creates_integer_column"
 class = "ActiveRecord::Migration::TableTest"
 kind = "def"
-status = "deferred(change-table)"
-tags = ["t1e:was:port"]
+status = "port"
+tags = ["t1e:was:port", "t1f:was:deferred(change-table)"]
 
 [[test]]
 id = "migration__change_table__test_bigint_creates_bigint_column"
@@ -150,8 +150,8 @@ area = "migrations"
 ruby = "test_bigint_creates_bigint_column"
 class = "ActiveRecord::Migration::TableTest"
 kind = "def"
-status = "deferred(change-table)"
-tags = ["t1e:was:port"]
+status = "port"
+tags = ["t1e:was:port", "t1f:was:deferred(change-table)"]
 
 [[test]]
 id = "migration__change_table__test_string_creates_string_column"
@@ -160,8 +160,8 @@ area = "migrations"
 ruby = "test_string_creates_string_column"
 class = "ActiveRecord::Migration::TableTest"
 kind = "def"
-status = "deferred(change-table)"
-tags = ["t1e:was:port"]
+status = "port"
+tags = ["t1e:was:port", "t1f:was:deferred(change-table)"]
 
 [[test]]
 id = "migration__change_table__test_json_creates_json_column"
@@ -170,8 +170,8 @@ area = "migrations"
 ruby = "test_json_creates_json_column"
 class = "ActiveRecord::Migration::TableTest"
 kind = "def"
-status = "deferred(change-table)"
-tags = ["t1e:was:port"]
+status = "port"
+tags = ["t1e:was:port", "t1f:was:deferred(change-table)"]
 
 [[test]]
 id = "migration__change_table__test_xml_creates_xml_column"
@@ -229,8 +229,8 @@ area = "migrations"
 ruby = "test_column_creates_column"
 class = "ActiveRecord::Migration::TableTest"
 kind = "def"
-status = "deferred(change-table)"
-tags = ["t1e:was:port"]
+status = "port"
+tags = ["t1e:was:port", "t1f:was:deferred(change-table)"]
 
 [[test]]
 id = "migration__change_table__test_column_creates_column_with_options"
@@ -239,8 +239,8 @@ area = "migrations"
 ruby = "test_column_creates_column_with_options"
 class = "ActiveRecord::Migration::TableTest"
 kind = "def"
-status = "deferred(change-table)"
-tags = ["t1e:was:port"]
+status = "port"
+tags = ["t1e:was:port", "t1f:was:deferred(change-table)"]
 
 [[test]]
 id = "migration__change_table__test_column_creates_column_with_index"
@@ -249,8 +249,8 @@ area = "migrations"
 ruby = "test_column_creates_column_with_index"
 class = "ActiveRecord::Migration::TableTest"
 kind = "def"
-status = "deferred(change-table)"
-tags = ["t1e:was:port"]
+status = "port"
+tags = ["t1e:was:port", "t1f:was:deferred(change-table)"]
 
 [[test]]
 id = "migration__change_table__test_column_creates_column_with_disabled_index"
@@ -295,8 +295,8 @@ area = "migrations"
 ruby = "test_index_creates_index"
 class = "ActiveRecord::Migration::TableTest"
 kind = "def"
-status = "deferred(change-table)"
-tags = ["t1e:was:port"]
+status = "port"
+tags = ["t1e:was:port", "t1f:was:deferred(change-table)"]
 
 [[test]]
 id = "migration__change_table__test_index_creates_index_with_options"
@@ -305,8 +305,8 @@ area = "migrations"
 ruby = "test_index_creates_index_with_options"
 class = "ActiveRecord::Migration::TableTest"
 kind = "def"
-status = "deferred(change-table)"
-tags = ["t1e:was:port"]
+status = "port"
+tags = ["t1e:was:port", "t1f:was:deferred(change-table)"]
 
 [[test]]
 id = "migration__change_table__test_index_exists"
@@ -346,8 +346,8 @@ area = "migrations"
 ruby = "test_change_changes_column"
 class = "ActiveRecord::Migration::TableTest"
 kind = "def"
-status = "deferred(change-table)"
-tags = ["t1e:was:port"]
+status = "port"
+tags = ["t1e:was:port", "t1f:was:deferred(change-table)"]
 
 [[test]]
 id = "migration__change_table__test_change_changes_column_with_options"
@@ -356,8 +356,8 @@ area = "migrations"
 ruby = "test_change_changes_column_with_options"
 class = "ActiveRecord::Migration::TableTest"
 kind = "def"
-status = "deferred(change-table)"
-tags = ["t1e:was:port"]
+status = "port"
+tags = ["t1e:was:port", "t1f:was:deferred(change-table)"]
 
 [[test]]
 id = "migration__change_table__test_change_default_changes_column"
@@ -366,8 +366,8 @@ area = "migrations"
 ruby = "test_change_default_changes_column"
 class = "ActiveRecord::Migration::TableTest"
 kind = "def"
-status = "deferred(change-table)"
-tags = ["t1e:was:port"]
+status = "port"
+tags = ["t1e:was:port", "t1f:was:deferred(change-table)"]
 
 [[test]]
 id = "migration__change_table__test_change_null_changes_column"
@@ -376,8 +376,8 @@ area = "migrations"
 ruby = "test_change_null_changes_column"
 class = "ActiveRecord::Migration::TableTest"
 kind = "def"
-status = "deferred(change-table)"
-tags = ["t1e:was:port"]
+status = "port"
+tags = ["t1e:was:port", "t1f:was:deferred(change-table)"]
 
 [[test]]
 id = "migration__change_table__test_remove_drops_single_column"
@@ -386,8 +386,8 @@ area = "migrations"
 ruby = "test_remove_drops_single_column"
 class = "ActiveRecord::Migration::TableTest"
 kind = "def"
-status = "deferred(change-table)"
-tags = ["t1e:was:port"]
+status = "port"
+tags = ["t1e:was:port", "t1f:was:deferred(change-table)"]
 
 [[test]]
 id = "migration__change_table__test_remove_drops_multiple_columns"
@@ -396,8 +396,8 @@ area = "migrations"
 ruby = "test_remove_drops_multiple_columns"
 class = "ActiveRecord::Migration::TableTest"
 kind = "def"
-status = "deferred(change-table)"
-tags = ["t1e:was:port"]
+status = "port"
+tags = ["t1e:was:port", "t1f:was:deferred(change-table)"]
 
 [[test]]
 id = "migration__change_table__test_remove_drops_multiple_columns_when_column_options_are_given"
@@ -406,8 +406,8 @@ area = "migrations"
 ruby = "test_remove_drops_multiple_columns_when_column_options_are_given"
 class = "ActiveRecord::Migration::TableTest"
 kind = "def"
-status = "deferred(change-table)"
-tags = ["t1e:was:port"]
+status = "port"
+tags = ["t1e:was:port", "t1f:was:deferred(change-table)"]
 
 [[test]]
 id = "migration__change_table__test_remove_index_removes_index_with_options"
@@ -416,8 +416,8 @@ area = "migrations"
 ruby = "test_remove_index_removes_index_with_options"
 class = "ActiveRecord::Migration::TableTest"
 kind = "def"
-status = "deferred(change-table)"
-tags = ["t1e:was:port"]
+status = "port"
+tags = ["t1e:was:port", "t1f:was:deferred(change-table)"]
 
 [[test]]
 id = "migration__change_table__test_rename_renames_column"
@@ -426,8 +426,8 @@ area = "migrations"
 ruby = "test_rename_renames_column"
 class = "ActiveRecord::Migration::TableTest"
 kind = "def"
-status = "deferred(change-table)"
-tags = ["t1e:was:port"]
+status = "port"
+tags = ["t1e:was:port", "t1f:was:deferred(change-table)"]
 
 [[test]]
 id = "migration__change_table__test_table_name_set"
@@ -445,8 +445,8 @@ area = "migrations"
 ruby = "test_check_constraint_creates_check_constraint"
 class = "ActiveRecord::Migration::TableTest"
 kind = "def"
-status = "deferred(change-table)"
-tags = ["t1e:was:port"]
+status = "port"
+tags = ["t1e:was:port", "t1f:was:deferred(change-table)"]
 
 [[test]]
 id = "migration__change_table__test_check_constraint_exists"
@@ -466,8 +466,8 @@ area = "migrations"
 ruby = "test_remove_check_constraint_removes_check_constraint"
 class = "ActiveRecord::Migration::TableTest"
 kind = "def"
-status = "deferred(change-table)"
-tags = ["t1e:was:port"]
+status = "port"
+tags = ["t1e:was:port", "t1f:was:deferred(change-table)"]
 
 [[test]]
 id = "migration__change_table__test_validate_check_constraint"

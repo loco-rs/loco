@@ -70,8 +70,8 @@ area = "transactions"
 ruby = "test_rollback_dirty_changes"
 class = "TransactionTest"
 kind = "def"
-status = "compile-fail"
-tags = ["t1e:was:port"]
+status = "deferred(dirty-tracking)"
+tags = ["t1e:was:port", "t1f:was:compile-fail"]
 
 [[test]]
 id = "transactions__test_transaction_does_not_apply_default_scope"
@@ -249,7 +249,8 @@ area = "transactions"
 ruby = "test_throw_from_transaction_commits"
 class = "TransactionTest"
 kind = "def"
-status = "na(R09)"
+status = "port"
+tags = ["t1f:was:na(R09)"]
 
 [[test]]
 id = "transactions__test_return_from_transaction_commits"
@@ -746,8 +747,8 @@ area = "transactions"
 ruby = "test_sqlite_add_column_in_transaction"
 class = "TransactionTest"
 kind = "def"
-status = "deferred(schema-reflection)"
-tags = ["t1e:was:port"]
+status = "port"
+tags = ["t1e:was:port", "t1f:was:deferred(schema-reflection)"]
 dialects = ["sqlite"]
 
 [[test]]
@@ -939,7 +940,8 @@ area = "transactions"
 ruby = "test_no_automatic_savepoint_for_inner_transaction"
 class = "TransactionsWithTransactionalFixturesTest"
 kind = "def"
-status = "port"
+status = "deferred(joinable-transactions)"
+tags = ["t1f:was:port"]
 
 [[test]]
 id = "transactions__test_the_uuid_is_lazily_computed"

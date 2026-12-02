@@ -62,7 +62,8 @@ area = "associations"
 ruby = "test_adding_type_mismatch"
 class = "HasAndBelongsToManyAssociationsTest"
 kind = "def"
-status = "deferred(habtm)"
+status = "compile-fail"
+tags = ["t1f:was:deferred(habtm)"]
 decision = "D61"
 
 [[test]]

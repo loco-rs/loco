@@ -189,8 +189,8 @@ area = "persistence"
 ruby = "test_touch_existing_lock_without_default_should_work_with_null_in_the_database"
 class = "OptimisticLockingTest"
 kind = "def"
-status = "na(R04)"
-tags = ["t1e:was:port"]
+status = "deferred(dirty-tracking)"
+tags = ["t1e:was:port", "t1f:was:na(R04)"]
 
 [[test]]
 id = "locking__test_update_lock_version_to_nil_without_validation_or_constraint_raises_error"
@@ -506,8 +506,8 @@ area = "persistence"
 ruby = "test_lock_sending_custom_lock_statement"
 class = "PessimisticLockingTest"
 kind = "def"
-status = "deferred(instrumentation)"
-tags = ["t1e:was:port"]
+status = "port"
+tags = ["t1e:was:port", "t1f:was:deferred(instrumentation)"]
 dialects = ["postgres"]
 
 [[test]]
@@ -517,8 +517,8 @@ area = "persistence"
 ruby = "test_with_lock_sets_isolation"
 class = "PessimisticLockingTest"
 kind = "def"
-status = "na(R09)"
-tags = ["t1e:was:port"]
+status = "compile-fail"
+tags = ["t1e:was:port", "t1f:was:na(R09)"]
 dialects = ["postgres"]
 
 [[test]]
@@ -528,8 +528,8 @@ area = "persistence"
 ruby = "test_with_lock_locks_with_no_args"
 class = "PessimisticLockingTest"
 kind = "def"
-status = "deferred(instrumentation)"
-tags = ["t1e:was:port"]
+status = "port"
+tags = ["t1e:was:port", "t1f:was:deferred(instrumentation)"]
 dialects = ["postgres"]
 
 [[test]]
@@ -557,7 +557,8 @@ area = "persistence"
 ruby = "test_lock_when_preventing_writes"
 class = "PessimisticLockingWhilePreventingWritesTest"
 kind = "def"
-status = "na(R07)"
+status = "compile-fail"
+tags = ["t1f:was:na(R07)"]
 
 [[test]]
 id = "locking__test_lock_when_not_preventing_writes_nested"
@@ -566,7 +567,8 @@ area = "persistence"
 ruby = "test_lock_when_not_preventing_writes_nested"
 class = "PessimisticLockingWhilePreventingWritesTest"
 kind = "def"
-status = "na(R07)"
+status = "port"
+tags = ["t1f:was:na(R07)"]
 
 [[test]]
 id = "locking__test_custom_lock_when_preventing_writes"
@@ -575,7 +577,8 @@ area = "persistence"
 ruby = "test_custom_lock_when_preventing_writes"
 class = "PessimisticLockingWhilePreventingWritesTest"
 kind = "def"
-status = "na(R07)"
+status = "compile-fail"
+tags = ["t1f:was:na(R07)"]
 
 [[test]]
 id = "locking__test_with_lock_when_not_preventing_writes"
@@ -593,7 +596,8 @@ area = "persistence"
 ruby = "test_with_lock_when_preventing_writes"
 class = "PessimisticLockingWhilePreventingWritesTest"
 kind = "def"
-status = "na(R07)"
+status = "compile-fail"
+tags = ["t1f:was:na(R07)"]
 
 [[test]]
 id = "locking__test_with_lock_when_not_preventing_writes_nested"
@@ -602,7 +606,8 @@ area = "persistence"
 ruby = "test_with_lock_when_not_preventing_writes_nested"
 class = "PessimisticLockingWhilePreventingWritesTest"
 kind = "def"
-status = "na(R07)"
+status = "port"
+tags = ["t1f:was:na(R07)"]
 
 [[test]]
 id = "locking__test_custom_with_lock_when_preventing_writes"
@@ -611,7 +616,8 @@ area = "persistence"
 ruby = "test_custom_with_lock_when_preventing_writes"
 class = "PessimisticLockingWhilePreventingWritesTest"
 kind = "def"
-status = "na(R07)"
+status = "compile-fail"
+tags = ["t1f:was:na(R07)"]
 
 [[test]]
 id = "locking__test_relation_lock_when_not_preventing_writes"
@@ -629,7 +635,8 @@ area = "persistence"
 ruby = "test_relation_lock_when_preventing_writes"
 class = "PessimisticLockingWhilePreventingWritesTest"
 kind = "def"
-status = "na(R07)"
+status = "compile-fail"
+tags = ["t1f:was:na(R07)"]
 
 [[test]]
 id = "locking__test_relation_lock_when_not_preventing_writes_nested"
@@ -638,7 +645,8 @@ area = "persistence"
 ruby = "test_relation_lock_when_not_preventing_writes_nested"
 class = "PessimisticLockingWhilePreventingWritesTest"
 kind = "def"
-status = "na(R07)"
+status = "port"
+tags = ["t1f:was:na(R07)"]
 
 [[test]]
 id = "locking__test_custom_relation_lock_when_preventing_writes"
@@ -647,4 +655,5 @@ area = "persistence"
 ruby = "test_custom_relation_lock_when_preventing_writes"
 class = "PessimisticLockingWhilePreventingWritesTest"
 kind = "def"
-status = "na(R07)"
+status = "compile-fail"
+tags = ["t1f:was:na(R07)"]

@@ -77,9 +77,9 @@ area = "persistence"
 ruby = "test_to_key_with_primary_key_after_destroy"
 class = "PrimaryKeysTest"
 kind = "def"
-status = "na(R09)"
+status = "port"
 decision = "D61"
-tags = ["was:na(R11)", "t1e:was:port"]
+tags = ["was:na(R11)", "t1e:was:port", "t1f:was:na(R09)"]
 
 [[test]]
 id = "primary_keys__test_id_was"
@@ -256,9 +256,9 @@ area = "persistence"
 ruby = "test_primary_key_returns_value_if_it_exists"
 class = "PrimaryKeysTest"
 kind = "def"
-status = "deferred(schema-reflection)"
+status = "port"
 decision = "D61"
-tags = ["was:na(R10)", "t1e:was:port"]
+tags = ["was:na(R10)", "t1e:was:port", "t1f:was:deferred(schema-reflection)"]
 
 [[test]]
 id = "primary_keys__test_primary_key_returns_nil_if_it_does_not_exist"
@@ -267,9 +267,9 @@ area = "persistence"
 ruby = "test_primary_key_returns_nil_if_it_does_not_exist"
 class = "PrimaryKeysTest"
 kind = "def"
-status = "deferred(schema-reflection)"
+status = "port"
 decision = "D61"
-tags = ["was:na(R10)", "t1e:was:port"]
+tags = ["was:na(R10)", "t1e:was:port", "t1f:was:deferred(schema-reflection)"]
 
 [[test]]
 id = "primary_keys__test_quoted_primary_key_after_set_primary_key"

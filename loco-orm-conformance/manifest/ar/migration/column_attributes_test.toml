@@ -11,8 +11,8 @@ area = "migrations"
 ruby = "test_add_column_newline_default"
 class = "ActiveRecord::Migration::ColumnAttributesTest"
 kind = "def"
-status = "deferred(schema-reflection)"
-tags = ["t1e:was:port"]
+status = "port"
+tags = ["t1e:was:port", "t1f:was:deferred(schema-reflection)"]
 
 [[test]]
 id = "migration__column_attributes__test_add_remove_single_field_using_string_arguments"
@@ -21,8 +21,8 @@ area = "migrations"
 ruby = "test_add_remove_single_field_using_string_arguments"
 class = "ActiveRecord::Migration::ColumnAttributesTest"
 kind = "def"
-status = "deferred(schema-reflection)"
-tags = ["t1e:was:port"]
+status = "port"
+tags = ["t1e:was:port", "t1f:was:deferred(schema-reflection)"]
 
 [[test]]
 id = "migration__column_attributes__test_add_remove_single_field_using_symbol_arguments"
@@ -31,8 +31,8 @@ area = "migrations"
 ruby = "test_add_remove_single_field_using_symbol_arguments"
 class = "ActiveRecord::Migration::ColumnAttributesTest"
 kind = "def"
-status = "deferred(schema-reflection)"
-tags = ["t1e:was:port"]
+status = "port"
+tags = ["t1e:was:port", "t1f:was:deferred(schema-reflection)"]
 
 [[test]]
 id = "migration__column_attributes__test_add_column_without_limit"
@@ -41,8 +41,8 @@ area = "migrations"
 ruby = "test_add_column_without_limit"
 class = "ActiveRecord::Migration::ColumnAttributesTest"
 kind = "def"
-status = "deferred(schema-reflection)"
-tags = ["t1e:was:port"]
+status = "port"
+tags = ["t1e:was:port", "t1f:was:deferred(schema-reflection)"]
 
 [[test]]
 id = "migration__column_attributes__test_unabstracted_database_dependent_types"
@@ -51,8 +51,8 @@ area = "migrations"
 ruby = "test_unabstracted_database_dependent_types"
 class = "ActiveRecord::Migration::ColumnAttributesTest"
 kind = "def"
-status = "deferred(schema-reflection)"
-tags = ["t1e:was:port"]
+status = "port"
+tags = ["t1e:was:port", "t1f:was:deferred(schema-reflection)"]
 
 [[test]]
 id = "migration__column_attributes__test_native_decimal_insert_manual_vs_automatic"
@@ -70,8 +70,8 @@ area = "migrations"
 ruby = "test_add_column_with_precision_and_scale"
 class = "ActiveRecord::Migration::ColumnAttributesTest"
 kind = "def"
-status = "deferred(schema-reflection)"
-tags = ["t1e:was:port"]
+status = "port"
+tags = ["t1e:was:port", "t1f:was:deferred(schema-reflection)"]
 
 [[test]]
 id = "migration__column_attributes__test_change_column_with_new_precision_and_scale"
@@ -80,8 +80,8 @@ area = "migrations"
 ruby = "test_change_column_with_new_precision_and_scale"
 class = "ActiveRecord::Migration::ColumnAttributesTest"
 kind = "def"
-status = "deferred(schema-reflection)"
-tags = ["t1e:was:port"]
+status = "port"
+tags = ["t1e:was:port", "t1f:was:deferred(schema-reflection)"]
 
 [[test]]
 id = "migration__column_attributes__test_change_column_preserve_other_column_precision_and_scale"
@@ -90,8 +90,8 @@ area = "migrations"
 ruby = "test_change_column_preserve_other_column_precision_and_scale"
 class = "ActiveRecord::Migration::ColumnAttributesTest"
 kind = "def"
-status = "deferred(schema-reflection)"
-tags = ["t1e:was:port"]
+status = "port"
+tags = ["t1e:was:port", "t1f:was:deferred(schema-reflection)"]
 
 [[test]]
 id = "migration__column_attributes__test_native_types"

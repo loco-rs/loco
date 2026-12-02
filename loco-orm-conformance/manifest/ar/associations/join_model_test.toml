@@ -42,8 +42,8 @@ area = "associations"
 ruby = "test_has_many_distinct_through_join_model"
 class = "AssociationsJoinModelTest"
 kind = "def"
-status = "deferred(association-scope)"
-tags = ["t1e:was:port"]
+status = "port"
+tags = ["t1e:was:port", "t1f:was:deferred(association-scope)"]
 
 [[test]]
 id = "associations__join_model__test_has_many_distinct_through_count"
@@ -52,8 +52,8 @@ area = "associations"
 ruby = "test_has_many_distinct_through_count"
 class = "AssociationsJoinModelTest"
 kind = "def"
-status = "deferred(association-scope)"
-tags = ["t1e:was:port"]
+status = "port"
+tags = ["t1e:was:port", "t1f:was:deferred(association-scope)"]
 
 [[test]]
 id = "associations__join_model__test_has_many_distinct_through_find"
@@ -62,8 +62,8 @@ area = "associations"
 ruby = "test_has_many_distinct_through_find"
 class = "AssociationsJoinModelTest"
 kind = "def"
-status = "deferred(association-scope)"
-tags = ["t1e:was:port"]
+status = "port"
+tags = ["t1e:was:port", "t1f:was:deferred(association-scope)"]
 
 [[test]]
 id = "associations__join_model__test_polymorphic_has_many_going_through_join_model"
@@ -92,9 +92,9 @@ area = "associations"
 ruby = "test_polymorphic_has_many_going_through_join_model_with_find"
 class = "AssociationsJoinModelTest"
 kind = "def"
-status = "port"
+status = "deferred(inverse-of)"
 decision = "D61"
-tags = ["was:na(R01)"]
+tags = ["was:na(R01)", "t1f:was:port"]
 
 [[test]]
 id = "associations__join_model__test_polymorphic_has_many_going_through_join_model_with_include_on_source_reflection"
@@ -125,8 +125,8 @@ area = "associations"
 ruby = "test_polymorphic_has_many_going_through_join_model_with_custom_select_and_joins"
 class = "AssociationsJoinModelTest"
 kind = "def"
-status = "deferred(association-scope)"
-tags = ["t1e:was:port"]
+status = "port"
+tags = ["t1e:was:port", "t1f:was:deferred(association-scope)"]
 
 [[test]]
 id = "associations__join_model__test_polymorphic_has_many_going_through_join_model_with_custom_foreign_key"
@@ -257,8 +257,8 @@ area = "associations"
 ruby = "test_delete_polymorphic_has_many_with_delete_all"
 class = "AssociationsJoinModelTest"
 kind = "def"
-status = "deferred(polymorphic)"
-tags = ["t1e:was:port"]
+status = "port"
+tags = ["t1e:was:port", "t1f:was:deferred(polymorphic)"]
 
 [[test]]
 id = "associations__join_model__test_delete_polymorphic_has_many_with_destroy"
@@ -267,8 +267,8 @@ area = "associations"
 ruby = "test_delete_polymorphic_has_many_with_destroy"
 class = "AssociationsJoinModelTest"
 kind = "def"
-status = "deferred(polymorphic)"
-tags = ["t1e:was:port"]
+status = "port"
+tags = ["t1e:was:port", "t1f:was:deferred(polymorphic)"]
 
 [[test]]
 id = "associations__join_model__test_delete_polymorphic_has_many_with_nullify"
@@ -277,8 +277,8 @@ area = "associations"
 ruby = "test_delete_polymorphic_has_many_with_nullify"
 class = "AssociationsJoinModelTest"
 kind = "def"
-status = "deferred(polymorphic)"
-tags = ["t1e:was:port"]
+status = "port"
+tags = ["t1e:was:port", "t1f:was:deferred(polymorphic)"]
 
 [[test]]
 id = "associations__join_model__test_delete_polymorphic_has_one_with_destroy"
@@ -287,8 +287,8 @@ area = "associations"
 ruby = "test_delete_polymorphic_has_one_with_destroy"
 class = "AssociationsJoinModelTest"
 kind = "def"
-status = "deferred(polymorphic)"
-tags = ["t1e:was:port"]
+status = "port"
+tags = ["t1e:was:port", "t1f:was:deferred(polymorphic)"]
 
 [[test]]
 id = "associations__join_model__test_delete_polymorphic_has_one_with_nullify"
@@ -297,8 +297,8 @@ area = "associations"
 ruby = "test_delete_polymorphic_has_one_with_nullify"
 class = "AssociationsJoinModelTest"
 kind = "def"
-status = "deferred(polymorphic)"
-tags = ["t1e:was:port"]
+status = "port"
+tags = ["t1e:was:port", "t1f:was:deferred(polymorphic)"]
 
 [[test]]
 id = "associations__join_model__test_has_many_with_piggyback"
@@ -307,8 +307,8 @@ area = "associations"
 ruby = "test_has_many_with_piggyback"
 class = "AssociationsJoinModelTest"
 kind = "def"
-status = "deferred(association-scope)"
-tags = ["t1e:was:port"]
+status = "port"
+tags = ["t1e:was:port", "t1f:was:deferred(association-scope)"]
 
 [[test]]
 id = "associations__join_model__test_create_through_has_many_with_piggyback"
@@ -327,8 +327,8 @@ area = "associations"
 ruby = "test_include_has_many_through"
 class = "AssociationsJoinModelTest"
 kind = "def"
-status = "na(R03)"
-tags = ["t1e:was:port"]
+status = "port"
+tags = ["t1e:was:port", "t1f:was:na(R03)"]
 
 [[test]]
 id = "associations__join_model__test_include_polymorphic_has_one"
@@ -393,8 +393,8 @@ area = "associations"
 ruby = "test_has_many_with_hash_conditions"
 class = "AssociationsJoinModelTest"
 kind = "def"
-status = "deferred(association-scope)"
-tags = ["t1e:was:port"]
+status = "port"
+tags = ["t1e:was:port", "t1f:was:deferred(association-scope)"]
 
 [[test]]
 id = "associations__join_model__test_has_many_find_conditions"
@@ -496,8 +496,8 @@ area = "associations"
 ruby = "test_has_many_through_join_model_with_conditions"
 class = "AssociationsJoinModelTest"
 kind = "def"
-status = "deferred(association-scope)"
-tags = ["t1e:was:port"]
+status = "port"
+tags = ["t1e:was:port", "t1f:was:deferred(association-scope)"]
 
 [[test]]
 id = "associations__join_model__test_has_many_polymorphic"
@@ -524,8 +524,8 @@ area = "associations"
 ruby = "test_has_many_polymorphic_associations_merges_through_scope"
 class = "AssociationsJoinModelTest"
 kind = "def"
-status = "deferred(association-scope)"
-tags = ["t1e:was:port"]
+status = "port"
+tags = ["t1e:was:port", "t1f:was:deferred(association-scope)"]
 
 [[test]]
 id = "associations__join_model__test_eager_has_many_polymorphic_with_source_type"
@@ -629,8 +629,8 @@ area = "associations"
 ruby = "test_eager_load_has_many_through_has_many_with_conditions"
 class = "AssociationsJoinModelTest"
 kind = "def"
-status = "deferred(association-scope)"
-tags = ["t1e:was:port"]
+status = "port"
+tags = ["t1e:was:port", "t1f:was:deferred(association-scope)"]
 
 [[test]]
 id = "associations__join_model__test_eager_belongs_to_and_has_one_not_singularized"
@@ -666,8 +666,8 @@ area = "associations"
 ruby = "test_has_many_through_uses_conditions_specified_on_the_has_many_association"
 class = "AssociationsJoinModelTest"
 kind = "def"
-status = "deferred(association-scope)"
-tags = ["t1e:was:port"]
+status = "port"
+tags = ["t1e:was:port", "t1f:was:deferred(association-scope)"]
 
 [[test]]
 id = "associations__join_model__test_has_many_through_uses_correct_attributes"
@@ -855,8 +855,8 @@ area = "associations"
 ruby = "test_distinct_has_many_through_should_retain_order"
 class = "AssociationsJoinModelTest"
 kind = "def"
-status = "deferred(association-scope)"
-tags = ["t1e:was:port"]
+status = "port"
+tags = ["t1e:was:port", "t1f:was:deferred(association-scope)"]
 
 [[test]]
 id = "associations__join_model__test_polymorphic_has_many"
@@ -1001,5 +1001,5 @@ area = "associations"
 ruby = "test_eager_association_with_scope_with_string_joins"
 class = "AssociationsJoinModelTest"
 kind = "def"
-status = "deferred(association-scope)"
-tags = ["t1e:was:port"]
+status = "na(R03)"
+tags = ["t1e:was:port", "t1f:was:deferred(association-scope)"]

@@ -11,8 +11,8 @@ area = "associations"
 ruby = "test_construct_finder_sql_applies_aliases_tables_on_association_conditions"
 class = "InnerJoinAssociationTest"
 kind = "def"
-status = "deferred(association-scope)"
-tags = ["t1e:was:port"]
+status = "port"
+tags = ["t1e:was:port", "t1f:was:deferred(association-scope)"]
 
 [[test]]
 id = "associations__inner_join_association__test_construct_finder_sql_does_not_table_name_collide_on_duplicate_associations"
@@ -100,8 +100,8 @@ area = "associations"
 ruby = "test_construct_finder_sql_ignores_empty_joins_hash"
 class = "InnerJoinAssociationTest"
 kind = "def"
-status = "na(R04)"
-tags = ["t1e:was:port"]
+status = "na(R03)"
+tags = ["t1e:was:port", "t1f:was:na(R04)"]
 
 [[test]]
 id = "associations__inner_join_association__test_construct_finder_sql_ignores_empty_joins_array"
@@ -129,8 +129,8 @@ area = "associations"
 ruby = "test_join_association_conditions_support_string_and_arel_expressions"
 class = "InnerJoinAssociationTest"
 kind = "def"
-status = "deferred(association-scope)"
-tags = ["t1e:was:port"]
+status = "port"
+tags = ["t1e:was:port", "t1f:was:deferred(association-scope)"]
 
 [[test]]
 id = "associations__inner_join_association__test_join_conditions_allow_nil_associations"
@@ -234,8 +234,8 @@ area = "associations"
 ruby = "test_find_with_conditions_on_reflection"
 class = "InnerJoinAssociationTest"
 kind = "def"
-status = "deferred(association-scope)"
-tags = ["t1e:was:port"]
+status = "port"
+tags = ["t1e:was:port", "t1f:was:deferred(association-scope)"]
 
 [[test]]
 id = "associations__inner_join_association__test_find_with_conditions_on_through_reflection"
@@ -244,8 +244,8 @@ area = "associations"
 ruby = "test_find_with_conditions_on_through_reflection"
 class = "InnerJoinAssociationTest"
 kind = "def"
-status = "deferred(association-scope)"
-tags = ["t1e:was:port"]
+status = "port"
+tags = ["t1e:was:port", "t1f:was:deferred(association-scope)"]
 
 [[test]]
 id = "associations__inner_join_association__test_the_default_scope_of_the_target_is_applied_when_joining_associations"

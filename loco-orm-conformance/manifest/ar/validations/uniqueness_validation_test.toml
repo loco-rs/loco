@@ -135,7 +135,8 @@ area = "validations"
 ruby = "test_validate_uniqueness_with_composed_attribute_scope"
 class = "UniquenessValidationTest"
 kind = "def"
-status = "na(R09)"
+status = "deferred(composed-of)"
+tags = ["t1f:was:na(R09)"]
 
 [[test]]
 id = "validations__uniqueness_validation__test_validate_uniqueness_with_object_arg"
@@ -330,8 +331,8 @@ area = "validations"
 ruby = "test_validate_uniqueness_of_custom_primary_key"
 class = "UniquenessValidationTest"
 kind = "def"
-status = "deferred(validate-changeset)"
-tags = ["t1e:was:port"]
+status = "compile-fail"
+tags = ["t1e:was:port", "t1f:was:deferred(validate-changeset)"]
 
 [[test]]
 id = "validations__uniqueness_validation__test_validate_uniqueness_without_primary_key"
@@ -350,8 +351,8 @@ area = "validations"
 ruby = "test_validate_uniqueness_ignores_itself_when_primary_key_changed"
 class = "UniquenessValidationTest"
 kind = "def"
-status = "deferred(validate-changeset)"
-tags = ["t1e:was:port"]
+status = "compile-fail"
+tags = ["t1e:was:port", "t1f:was:deferred(validate-changeset)"]
 
 [[test]]
 id = "validations__uniqueness_validation__test_validate_uniqueness_with_after_create_performing_save"
@@ -388,9 +389,9 @@ area = "validations"
 ruby = "test_new_record"
 class = "UniquenessValidationWithIndexTest"
 kind = "def"
-status = "deferred(unique-validation-index)"
+status = "port"
 decision = "D61"
-tags = ["was:na(R13)"]
+tags = ["was:na(R13)", "t1f:was:deferred(unique-validation-index)"]
 
 [[test]]
 id = "validations__uniqueness_validation__test_changing_non_unique_attribute"
@@ -421,9 +422,9 @@ area = "validations"
 ruby = "test_changing_non_unique_attribute_and_unique_attribute_is_nil"
 class = "UniquenessValidationWithIndexTest"
 kind = "def"
-status = "deferred(unique-validation-index)"
+status = "port"
 decision = "D61"
-tags = ["was:na(R13)"]
+tags = ["was:na(R13)", "t1f:was:deferred(unique-validation-index)"]
 
 [[test]]
 id = "validations__uniqueness_validation__test_conditions"
@@ -507,9 +508,9 @@ area = "validations"
 ruby = "test_index_of_sublist_of_columns"
 class = "UniquenessValidationWithIndexTest"
 kind = "def"
-status = "deferred(unique-validation-index)"
+status = "port"
 decision = "D61"
-tags = ["was:na(R13)"]
+tags = ["was:na(R13)", "t1f:was:deferred(unique-validation-index)"]
 
 [[test]]
 id = "validations__uniqueness_validation__test_index_of_columns_list_and_extra_columns"
@@ -540,5 +541,5 @@ area = "validations"
 ruby = "test_uniqueness_validation_for_model_with_composite_key"
 class = "UniquenessWithCompositeKey"
 kind = "def"
-status = "deferred(validate-changeset)"
-tags = ["t1e:was:port"]
+status = "port"
+tags = ["t1e:was:port", "t1f:was:deferred(validate-changeset)"]

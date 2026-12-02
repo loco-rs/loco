@@ -11,8 +11,8 @@ area = "callbacks"
 ruby = "test_before_commit_exception_should_pop_transaction_stack"
 class = "TransactionCallbacksTest"
 kind = "def"
-status = "na(R09)"
-tags = ["spec-gap:12.16", "t1e:was:deferred(transaction-callbacks)"]
+status = "deferred(transaction-callbacks)"
+tags = ["spec-gap:12.16", "t1e:was:deferred(transaction-callbacks)", "t1f:was:na(R09)"]
 
 [[test]]
 id = "transaction_callbacks__test_call_after_commit_after_transaction_commits"
@@ -121,7 +121,8 @@ area = "callbacks"
 ruby = "test_save_in_after_create_commit_wont_invoke_extra_after_create_commit"
 class = "TransactionCallbacksTest"
 kind = "def"
-status = "port"
+status = "deferred(after-commit-writes)"
+tags = ["t1f:was:port"]
 
 [[test]]
 id = "transaction_callbacks__test_only_call_after_commit_on_create_and_doesnt_leaky"
@@ -208,8 +209,8 @@ area = "callbacks"
 ruby = "test_call_after_rollback_when_commit_fails"
 class = "TransactionCallbacksTest"
 kind = "def"
-status = "na(R09)"
-tags = ["spec-gap:12.16", "t1e:was:deferred(transaction-callbacks)"]
+status = "deferred(transaction-callbacks)"
+tags = ["spec-gap:12.16", "t1e:was:deferred(transaction-callbacks)", "t1f:was:na(R09)"]
 
 [[test]]
 id = "transaction_callbacks__test_only_call_after_rollback_on_records_rolled_back_to_a_savepoint"
@@ -268,8 +269,8 @@ area = "callbacks"
 ruby = "test_after_commit_callback_should_not_rollback_state_that_already_been_succeeded"
 class = "TransactionCallbacksTest"
 kind = "def"
-status = "deferred(transaction-callbacks)"
-tags = ["spec-gap:12.16"]
+status = "port"
+tags = ["spec-gap:12.16", "t1f:was:deferred(transaction-callbacks)"]
 
 [[test]]
 id = "transaction_callbacks__test_after_rollback_callback_when_raise_should_restore_state"
@@ -337,8 +338,8 @@ area = "callbacks"
 ruby = "test_saving_two_records_that_override_object_id_should_run_after_rollback_callbacks_for_both"
 class = "TransactionCallbacksTest"
 kind = "def"
-status = "na(R09)"
-tags = ["spec-gap:12.16", "t1e:was:deferred(transaction-callbacks)"]
+status = "deferred(transaction-callbacks)"
+tags = ["spec-gap:12.16", "t1e:was:deferred(transaction-callbacks)", "t1f:was:na(R09)"]
 
 [[test]]
 id = "transaction_callbacks__test_after_commit_does_not_mutate_the_if_options_array"
@@ -404,7 +405,8 @@ area = "callbacks"
 ruby = "test_callbacks_run_in_reverse_order_defined_in_model_if_not_using_run_after_transaction_callbacks_in_order_defined"
 class = "CallbackOrderTest"
 kind = "def"
-status = "na(R16)"
+status = "deferred(callback-chain)"
+tags = ["t1f:was:na(R16)"]
 
 [[test]]
 id = "transaction_callbacks__test_trigger_once_on_multiple_deletion_within_transaction"
@@ -422,8 +424,8 @@ area = "callbacks"
 ruby = "test_trigger_once_on_multiple_deletions"
 class = "CallbacksOnDestroyUpdateActionRaceTest"
 kind = "def"
-status = "compile-fail"
-tags = ["t1e:was:port"]
+status = "port"
+tags = ["t1e:was:port", "t1f:was:compile-fail"]
 
 [[test]]
 id = "transaction_callbacks__test_trigger_once_on_multiple_deletions_in_a_transaction"
@@ -470,7 +472,8 @@ area = "callbacks"
 ruby = "test_created_callback_called_on_last_to_save_of_separate_instances_in_a_transaction"
 class = "CallbacksOnMultipleInstancesInATransactionTest"
 kind = "def"
-status = "port"
+status = "deferred(after-commit-dedupe)"
+tags = ["t1f:was:port"]
 
 [[test]]
 id = "transaction_callbacks__test_created_callback_called_on_first_to_save_in_transaction_with_old_configuration"
@@ -488,7 +491,8 @@ area = "callbacks"
 ruby = "test_updated_callback_called_on_last_to_save_of_separate_instances_in_a_transaction"
 class = "CallbacksOnMultipleInstancesInATransactionTest"
 kind = "def"
-status = "port"
+status = "deferred(after-commit-dedupe)"
+tags = ["t1f:was:port"]
 
 [[test]]
 id = "transaction_callbacks__test_updated_callback_called_on_first_to_save_in_transaction_with_old_configuration"
@@ -515,7 +519,8 @@ area = "callbacks"
 ruby = "test_updated_callback_called_on_first_to_save_when_followed_in_transaction_by_destroy_from_separate_instance_with_old_configuration"
 class = "CallbacksOnMultipleInstancesInATransactionTest"
 kind = "def"
-status = "na(R16)"
+status = "deferred(after-commit-dedupe)"
+tags = ["t1f:was:na(R16)"]
 
 [[test]]
 id = "transaction_callbacks__test_destroyed_callbacks_called_on_destroyed_instance_even_when_followed_by_update_from_separate_instances_in_a_transaction"

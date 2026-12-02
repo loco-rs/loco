@@ -33,9 +33,9 @@ area = "persistence"
 ruby = "test_default_positive_integer"
 class = "DefaultNumbersTest"
 kind = "def"
-status = "deferred(schema-reflection)"
+status = "port"
 decision = "D61"
-tags = ["was:na(R10)"]
+tags = ["was:na(R10)", "t1f:was:deferred(schema-reflection)"]
 
 [[test]]
 id = "defaults__test_default_negative_integer"
@@ -88,9 +88,9 @@ area = "persistence"
 ruby = "test_default_varbinary_string"
 class = "DefaultBinaryTest"
 kind = "def"
-status = "deferred(schema-reflection)"
+status = "port"
 decision = "D61"
-tags = ["was:na(R10)"]
+tags = ["was:na(R10)", "t1f:was:deferred(schema-reflection)"]
 
 [[test]]
 id = "defaults__test_default_binary_string"
