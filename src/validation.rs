@@ -242,7 +242,6 @@ pub trait Validatable {
 #[cfg(test)]
 mod tests {
 
-    use super::not_blank;
     use insta::assert_debug_snapshot;
     use rstest::rstest;
     use serde::Deserialize;
