@@ -787,3 +787,16 @@ Where one of these decides a test, triage it as **PART** and add tag `spec-ambig
 9. Empty inputs to `find_many`, `insert_many` and `upsert_many` are not specified.
 10. §12.17 says bulk inserts validate. §6.8 lists `upsert` but not `upsert_many` or
     `insert_into`.
+
+## T1e additions (slugs introduced by the re-sort, all NOT IN)
+
+| Feature | Status | Slug |
+|---|---|---|
+| `group(:association)` grouping by an association name | NOT | deferred(group-by-association) |
+| `valid?` on a persisted record re-running validations without a change set | NOT | deferred(validate-changeset) |
+| models over SQLite virtual tables (FTS5) | NOT | deferred(virtual-table) |
+| `LIKE ... ESCAPE` with a custom escape character | NOT | deferred(like-escape-char) |
+| `average` returning a decimal for decimal columns | NOT | deferred(average-decimal) |
+| running a filtered subset of migrations | NOT | deferred(migration-filter) |
+
+Reconcile note: a collection write (`<<`, `push`, `ids =`) used only as test setup does not make a row deferred; it can be rewritten as plain inserts. Only rows that assert the write's behaviour are deferred(association-collection-writes).
