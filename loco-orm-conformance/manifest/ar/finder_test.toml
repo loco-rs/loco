@@ -506,7 +506,7 @@ area = "querying"
 ruby = "test_include_on_unloaded_relation_with_match"
 class = "FinderTest"
 kind = "def"
-status = "deferred(relation_include)"
+status = "port"
 
 [[test]]
 id = "finder__test_include_on_unloaded_relation_without_match"
@@ -515,7 +515,7 @@ area = "querying"
 ruby = "test_include_on_unloaded_relation_without_match"
 class = "FinderTest"
 kind = "def"
-status = "deferred(relation_include)"
+status = "port"
 
 [[test]]
 id = "finder__test_include_on_unloaded_relation_with_mismatched_class"
@@ -533,7 +533,7 @@ area = "querying"
 ruby = "test_include_on_unloaded_relation_with_offset"
 class = "FinderTest"
 kind = "def"
-status = "deferred(relation_include)"
+status = "port"
 
 [[test]]
 id = "finder__test_include_on_unloaded_relation_with_limit"
@@ -542,7 +542,7 @@ area = "querying"
 ruby = "test_include_on_unloaded_relation_with_limit"
 class = "FinderTest"
 kind = "def"
-status = "deferred(relation_include)"
+status = "port"
 
 [[test]]
 id = "finder__test_include_on_unloaded_relation_with_having_referencing_aliased_select"
@@ -551,7 +551,7 @@ area = "querying"
 ruby = "test_include_on_unloaded_relation_with_having_referencing_aliased_select"
 class = "FinderTest"
 kind = "def"
-status = "deferred(relation_include)"
+status = "port"
 
 [[test]]
 id = "finder__test_include_on_loaded_relation_with_match"
@@ -578,7 +578,7 @@ area = "querying"
 ruby = "test_include_on_unloaded_relation_with_composite_primary_key"
 class = "FinderTest"
 kind = "def"
-status = "deferred(relation_include)"
+status = "port"
 
 [[test]]
 id = "finder__test_include_on_loaded_relation_with_composite_primary_key"
@@ -596,7 +596,7 @@ area = "querying"
 ruby = "test_member_on_unloaded_relation_with_match"
 class = "FinderTest"
 kind = "def"
-status = "deferred(relation_include)"
+status = "port"
 
 [[test]]
 id = "finder__test_member_on_unloaded_relation_without_match"
@@ -605,7 +605,7 @@ area = "querying"
 ruby = "test_member_on_unloaded_relation_without_match"
 class = "FinderTest"
 kind = "def"
-status = "deferred(relation_include)"
+status = "port"
 
 [[test]]
 id = "finder__test_member_on_unloaded_relation_with_mismatched_class"
@@ -623,7 +623,7 @@ area = "querying"
 ruby = "test_member_on_unloaded_relation_with_offset"
 class = "FinderTest"
 kind = "def"
-status = "deferred(relation_include)"
+status = "port"
 
 [[test]]
 id = "finder__test_member_on_unloaded_relation_with_limit"
@@ -632,7 +632,7 @@ area = "querying"
 ruby = "test_member_on_unloaded_relation_with_limit"
 class = "FinderTest"
 kind = "def"
-status = "deferred(relation_include)"
+status = "port"
 
 [[test]]
 id = "finder__test_member_on_loaded_relation_with_match"
@@ -659,7 +659,7 @@ area = "querying"
 ruby = "test_member_on_unloaded_relation_with_composite_primary_key"
 class = "FinderTest"
 kind = "def"
-status = "deferred(relation_include)"
+status = "port"
 
 [[test]]
 id = "finder__test_member_on_loaded_relation_with_composite_primary_key"
@@ -1289,8 +1289,7 @@ area = "querying"
 ruby = "test_first_without_order_columns_and_raise_on_missing_required_finder_order_columns_disabled"
 class = "FinderTest"
 kind = "def"
-status = "na(R17)"
-decision = "D53"
+status = "na(R16)"
 
 [[test]]
 id = "finder__test_first_with_at_least_primary_key"
@@ -1308,7 +1307,7 @@ area = "querying"
 ruby = "test_first_with_at_least_implict_order_column"
 class = "FinderTest"
 kind = "def"
-status = "deferred(implicit_order_column)"
+status = "deferred(implicit-order-column)"
 
 [[test]]
 id = "finder__test_last_without_order_columns"
@@ -1326,8 +1325,7 @@ area = "querying"
 ruby = "test_last_without_order_columns_and_raise_on_missing_required_finder_order_columns_disabled"
 class = "FinderTest"
 kind = "def"
-status = "na(R17)"
-decision = "D53"
+status = "na(R16)"
 
 [[test]]
 id = "finder__test_last_with_at_least_primary_key"
@@ -1345,7 +1343,7 @@ area = "querying"
 ruby = "test_last_with_at_least_implict_order_column"
 class = "FinderTest"
 kind = "def"
-status = "deferred(implicit_order_column)"
+status = "deferred(implicit-order-column)"
 
 [[test]]
 id = "finder__test_last_with_at_least_query_constraints"
@@ -1354,7 +1352,7 @@ area = "querying"
 ruby = "test_last_with_at_least_query_constraints"
 class = "FinderTest"
 kind = "def"
-status = "deferred(query_constraints)"
+status = "deferred(query-constraints)"
 
 [[test]]
 id = "finder__test_last_with_irreversible_order_value"
@@ -1399,7 +1397,7 @@ area = "querying"
 ruby = "test_implicit_order_column_is_configurable_with_a_single_value"
 class = "FinderTest"
 kind = "def"
-status = "deferred(implicit_order_column)"
+status = "deferred(implicit-order-column)"
 
 [[test]]
 id = "finder__test_implicit_order_column_is_configurable_with_multiple_values"
@@ -1408,7 +1406,7 @@ area = "querying"
 ruby = "test_implicit_order_column_is_configurable_with_multiple_values"
 class = "FinderTest"
 kind = "def"
-status = "deferred(implicit_order_column)"
+status = "deferred(implicit-order-column)"
 
 [[test]]
 id = "finder__test_ordering_does_not_append_primary_keys_or_query_constraints_if_passed_an_implicit_order_column_array_ending_in_nil"
@@ -1417,7 +1415,7 @@ area = "querying"
 ruby = "test_ordering_does_not_append_primary_keys_or_query_constraints_if_passed_an_implicit_order_column_array_ending_in_nil"
 class = "FinderTest"
 kind = "def"
-status = "deferred(implicit_order_column)"
+status = "deferred(implicit-order-column)"
 
 [[test]]
 id = "finder__test_implicit_order_set_to_primary_key"
@@ -1426,7 +1424,7 @@ area = "querying"
 ruby = "test_implicit_order_set_to_primary_key"
 class = "FinderTest"
 kind = "def"
-status = "deferred(implicit_order_column)"
+status = "deferred(implicit-order-column)"
 
 [[test]]
 id = "finder__test_implicit_order_for_model_without_primary_key"
@@ -1435,7 +1433,7 @@ area = "querying"
 ruby = "test_implicit_order_for_model_without_primary_key"
 class = "FinderTest"
 kind = "def"
-status = "deferred(implicit_order_column)"
+status = "deferred(implicit-order-column)"
 
 [[test]]
 id = "finder__test_implicit_order_column_reorders_query_constraints"
@@ -1444,7 +1442,7 @@ area = "querying"
 ruby = "test_implicit_order_column_reorders_query_constraints"
 class = "FinderTest"
 kind = "def"
-status = "deferred(implicit_order_column)"
+status = "deferred(implicit-order-column)"
 
 [[test]]
 id = "finder__test_implicit_order_column_prepends_query_constraints"
@@ -1453,7 +1451,7 @@ area = "querying"
 ruby = "test_implicit_order_column_prepends_query_constraints"
 class = "FinderTest"
 kind = "def"
-status = "deferred(implicit_order_column)"
+status = "deferred(implicit-order-column)"
 
 [[test]]
 id = "finder__test_take_and_first_and_last_with_integer_should_return_an_array"
@@ -1814,7 +1812,8 @@ ruby = "test_condition_utc_time_interpolation_with_default_timezone_local"
 class = "FinderTest"
 kind = "def"
 status = "na(R17)"
-decision = "D53"
+decision = "D60"
+tags = ["spec:12.20"]
 
 [[test]]
 id = "finder__test_hash_condition_utc_time_interpolation_with_default_timezone_local"
@@ -1824,7 +1823,8 @@ ruby = "test_hash_condition_utc_time_interpolation_with_default_timezone_local"
 class = "FinderTest"
 kind = "def"
 status = "na(R17)"
-decision = "D53"
+decision = "D60"
+tags = ["spec:12.20"]
 
 [[test]]
 id = "finder__test_condition_local_time_interpolation_with_default_timezone_utc"
@@ -1834,7 +1834,8 @@ ruby = "test_condition_local_time_interpolation_with_default_timezone_utc"
 class = "FinderTest"
 kind = "def"
 status = "na(R17)"
-decision = "D53"
+decision = "D60"
+tags = ["spec:12.20"]
 
 [[test]]
 id = "finder__test_hash_condition_local_time_interpolation_with_default_timezone_utc"
@@ -1844,7 +1845,8 @@ ruby = "test_hash_condition_local_time_interpolation_with_default_timezone_utc"
 class = "FinderTest"
 kind = "def"
 status = "na(R17)"
-decision = "D53"
+decision = "D60"
+tags = ["spec:12.20"]
 
 [[test]]
 id = "finder__test_bind_variables"
@@ -2420,7 +2422,7 @@ area = "querying"
 ruby = "test_#last_for_a_model_with_composite_query_constraints"
 class = "FinderTest"
 kind = "test"
-status = "deferred(query_constraints)"
+status = "deferred(query-constraints)"
 
 [[test]]
 id = "finder__test_first_for_a_model_with_composite_query_constraints"
@@ -2429,7 +2431,7 @@ area = "querying"
 ruby = "test_#first_for_a_model_with_composite_query_constraints"
 class = "FinderTest"
 kind = "test"
-status = "deferred(query_constraints)"
+status = "deferred(query-constraints)"
 
 [[test]]
 id = "finder__test_find_with_a_single_composite_primary_key"

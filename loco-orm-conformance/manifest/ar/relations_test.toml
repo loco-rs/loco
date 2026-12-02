@@ -714,7 +714,8 @@ ruby = "test_find_with_readonly_option"
 class = "RelationTest"
 kind = "def"
 status = "na(R17)"
-decision = "D53"
+decision = "D60"
+tags = ["spec:11:readonly"]
 
 [[test]]
 id = "relations__test_eager_association_loading_of_stis_with_multiple_references"
@@ -787,7 +788,8 @@ ruby = "test_preloading_with_associations_and_merges"
 class = "RelationTest"
 kind = "def"
 status = "na(R17)"
-decision = "D53"
+decision = "D60"
+tags = ["spec:11:merge"]
 
 [[test]]
 id = "relations__test_preloading_with_associations_default_scopes_and_merges"
@@ -815,7 +817,8 @@ ruby = "test_to_sql_on_eager_join"
 class = "RelationTest"
 kind = "def"
 status = "na(R17)"
-decision = "D53"
+decision = "D60"
+tags = ["spec:12.5"]
 
 [[test]]
 id = "relations__test_to_sql_on_scoped_proxy"
@@ -1311,7 +1314,8 @@ ruby = "test_build"
 class = "RelationTest"
 kind = "def"
 status = "na(R17)"
-decision = "D53"
+decision = "D60"
+tags = ["spec:12.7"]
 
 [[test]]
 id = "relations__test_scoped_build"
@@ -1321,7 +1325,8 @@ ruby = "test_scoped_build"
 class = "RelationTest"
 kind = "def"
 status = "na(R17)"
-decision = "D53"
+decision = "D60"
+tags = ["spec:12.7"]
 
 [[test]]
 id = "relations__test_create"
@@ -1331,7 +1336,8 @@ ruby = "test_create"
 class = "RelationTest"
 kind = "def"
 status = "na(R17)"
-decision = "D53"
+decision = "D60"
+tags = ["spec:12.7"]
 
 [[test]]
 id = "relations__test_create_bang"
@@ -1341,7 +1347,8 @@ ruby = "test_create_bang"
 class = "RelationTest"
 kind = "def"
 status = "na(R17)"
-decision = "D53"
+decision = "D60"
+tags = ["spec:12.7"]
 
 [[test]]
 id = "relations__test_create_with_polymorphic_association"
@@ -1351,7 +1358,8 @@ ruby = "test_create_with_polymorphic_association"
 class = "RelationTest"
 kind = "def"
 status = "na(R17)"
-decision = "D53"
+decision = "D60"
+tags = ["spec:12.7"]
 
 [[test]]
 id = "relations__test_new_with_array"
@@ -1361,7 +1369,8 @@ ruby = "test_new_with_array"
 class = "RelationTest"
 kind = "def"
 status = "na(R17)"
-decision = "D53"
+decision = "D60"
+tags = ["spec:12.7"]
 
 [[test]]
 id = "relations__test_build_with_array"
@@ -1371,7 +1380,8 @@ ruby = "test_build_with_array"
 class = "RelationTest"
 kind = "def"
 status = "na(R17)"
-decision = "D53"
+decision = "D60"
+tags = ["spec:12.7"]
 
 [[test]]
 id = "relations__test_create_with_array"
@@ -1381,7 +1391,8 @@ ruby = "test_create_with_array"
 class = "RelationTest"
 kind = "def"
 status = "na(R17)"
-decision = "D53"
+decision = "D60"
+tags = ["spec:12.7"]
 
 [[test]]
 id = "relations__test_create_with_block"
@@ -1400,7 +1411,8 @@ ruby = "test_create_bang_with_array"
 class = "RelationTest"
 kind = "def"
 status = "na(R17)"
-decision = "D53"
+decision = "D60"
+tags = ["spec:12.7"]
 
 [[test]]
 id = "relations__test_first_or_create"
@@ -1509,7 +1521,8 @@ ruby = "test_first_or_initialize"
 class = "RelationTest"
 kind = "def"
 status = "na(R17)"
-decision = "D53"
+decision = "D60"
+tags = ["spec:11:find_or_initialize_by"]
 
 [[test]]
 id = "relations__test_first_or_initialize_with_no_parameters"
@@ -1519,7 +1532,8 @@ ruby = "test_first_or_initialize_with_no_parameters"
 class = "RelationTest"
 kind = "def"
 status = "na(R17)"
-decision = "D53"
+decision = "D60"
+tags = ["spec:11:find_or_initialize_by"]
 
 [[test]]
 id = "relations__test_first_or_initialize_with_block"
@@ -1529,7 +1543,8 @@ ruby = "test_first_or_initialize_with_block"
 class = "RelationTest"
 kind = "def"
 status = "na(R17)"
-decision = "D53"
+decision = "D60"
+tags = ["spec:11:find_or_initialize_by"]
 
 [[test]]
 id = "relations__test_find_or_create_by"
@@ -1557,7 +1572,8 @@ ruby = "test_find_or_create_by_with_create_with"
 class = "RelationTest"
 kind = "def"
 status = "na(R17)"
-decision = "D53"
+decision = "D60"
+tags = ["spec:12.7"]
 
 [[test]]
 id = "relations__test_find_or_create_by_with_block"
@@ -1711,7 +1727,8 @@ ruby = "test_find_or_initialize_by"
 class = "RelationTest"
 kind = "def"
 status = "na(R17)"
-decision = "D53"
+decision = "D60"
+tags = ["spec:11:find_or_initialize_by"]
 
 [[test]]
 id = "relations__test_find_or_initialize_by_with_block"
@@ -1721,7 +1738,8 @@ ruby = "test_find_or_initialize_by_with_block"
 class = "RelationTest"
 kind = "def"
 status = "na(R17)"
-decision = "D53"
+decision = "D60"
+tags = ["spec:11:find_or_initialize_by"]
 
 [[test]]
 id = "relations__test_find_or_initialize_by_with_cpk_association"
@@ -1731,7 +1749,8 @@ ruby = "test_find_or_initialize_by_with_cpk_association"
 class = "RelationTest"
 kind = "def"
 status = "na(R17)"
-decision = "D53"
+decision = "D60"
+tags = ["spec:11:find_or_initialize_by"]
 
 [[test]]
 id = "relations__test_explicit_create_with"
@@ -1741,7 +1760,8 @@ ruby = "test_explicit_create_with"
 class = "RelationTest"
 kind = "def"
 status = "na(R17)"
-decision = "D53"
+decision = "D60"
+tags = ["spec:12.7"]
 
 [[test]]
 id = "relations__test_create_with_nested_attributes"
@@ -1760,7 +1780,8 @@ ruby = "test_except"
 class = "RelationTest"
 kind = "def"
 status = "na(R17)"
-decision = "D53"
+decision = "D60"
+tags = ["spec:11:only"]
 
 [[test]]
 id = "relations__test_only"
@@ -1770,7 +1791,8 @@ ruby = "test_only"
 class = "RelationTest"
 kind = "def"
 status = "na(R17)"
-decision = "D53"
+decision = "D60"
+tags = ["spec:11:only"]
 
 [[test]]
 id = "relations__test_anonymous_extension"
@@ -1780,7 +1802,8 @@ ruby = "test_anonymous_extension"
 class = "RelationTest"
 kind = "def"
 status = "na(R17)"
-decision = "D53"
+decision = "D60"
+tags = ["spec:11:extending"]
 
 [[test]]
 id = "relations__test_named_extension"
@@ -1790,7 +1813,8 @@ ruby = "test_named_extension"
 class = "RelationTest"
 kind = "def"
 status = "na(R17)"
-decision = "D53"
+decision = "D60"
+tags = ["spec:11:extending"]
 
 [[test]]
 id = "relations__test_order_by_relation_attribute"
@@ -1908,7 +1932,8 @@ ruby = "test_references_triggers_eager_loading"
 class = "RelationTest"
 kind = "def"
 status = "na(R17)"
-decision = "D53"
+decision = "D60"
+tags = ["spec:12.5"]
 
 [[test]]
 id = "relations__test_references_doesnt_trigger_eager_loading_if_reference_not_included"
@@ -1918,7 +1943,8 @@ ruby = "test_references_doesnt_trigger_eager_loading_if_reference_not_included"
 class = "RelationTest"
 kind = "def"
 status = "na(R17)"
-decision = "D53"
+decision = "D60"
+tags = ["spec:12.5"]
 
 [[test]]
 id = "relations__test_order_triggers_eager_loading"
@@ -1928,7 +1954,8 @@ ruby = "test_order_triggers_eager_loading"
 class = "RelationTest"
 kind = "def"
 status = "na(R17)"
-decision = "D53"
+decision = "D60"
+tags = ["spec:12.5"]
 
 [[test]]
 id = "relations__test_order_doesnt_trigger_eager_loading_when_ordering_using_the_owner_table"
@@ -1938,7 +1965,8 @@ ruby = "test_order_doesnt_trigger_eager_loading_when_ordering_using_the_owner_ta
 class = "RelationTest"
 kind = "def"
 status = "na(R17)"
-decision = "D53"
+decision = "D60"
+tags = ["spec:12.5"]
 
 [[test]]
 id = "relations__test_order_triggers_eager_loading_when_ordering_using_symbols"
@@ -1948,7 +1976,8 @@ ruby = "test_order_triggers_eager_loading_when_ordering_using_symbols"
 class = "RelationTest"
 kind = "def"
 status = "na(R17)"
-decision = "D53"
+decision = "D60"
+tags = ["spec:12.5"]
 
 [[test]]
 id = "relations__test_order_doesnt_trigger_eager_loading_when_ordering_using_owner_table_and_symbols"
@@ -1958,7 +1987,8 @@ ruby = "test_order_doesnt_trigger_eager_loading_when_ordering_using_owner_table_
 class = "RelationTest"
 kind = "def"
 status = "na(R17)"
-decision = "D53"
+decision = "D60"
+tags = ["spec:12.5"]
 
 [[test]]
 id = "relations__test_order_triggers_eager_loading_when_ordering_using_hash_syntax"
@@ -1968,7 +1998,8 @@ ruby = "test_order_triggers_eager_loading_when_ordering_using_hash_syntax"
 class = "RelationTest"
 kind = "def"
 status = "na(R17)"
-decision = "D53"
+decision = "D60"
+tags = ["spec:12.5"]
 
 [[test]]
 id = "relations__test_order_doesnt_trigger_eager_loading_when_ordering_using_the_owner_table_and_hash_syntax"
@@ -1978,7 +2009,8 @@ ruby = "test_order_doesnt_trigger_eager_loading_when_ordering_using_the_owner_ta
 class = "RelationTest"
 kind = "def"
 status = "na(R17)"
-decision = "D53"
+decision = "D60"
+tags = ["spec:12.5"]
 
 [[test]]
 id = "relations__test_automatically_added_where_references"
@@ -1988,7 +2020,8 @@ ruby = "test_automatically_added_where_references"
 class = "RelationTest"
 kind = "def"
 status = "na(R17)"
-decision = "D53"
+decision = "D60"
+tags = ["spec:12.5"]
 
 [[test]]
 id = "relations__test_automatically_added_where_not_references"
@@ -1998,7 +2031,8 @@ ruby = "test_automatically_added_where_not_references"
 class = "RelationTest"
 kind = "def"
 status = "na(R17)"
-decision = "D53"
+decision = "D60"
+tags = ["spec:12.5"]
 
 [[test]]
 id = "relations__test_automatically_added_having_references"
@@ -2008,7 +2042,8 @@ ruby = "test_automatically_added_having_references"
 class = "RelationTest"
 kind = "def"
 status = "na(R17)"
-decision = "D53"
+decision = "D60"
+tags = ["spec:12.5"]
 
 [[test]]
 id = "relations__test_automatically_added_order_references"
@@ -2018,7 +2053,8 @@ ruby = "test_automatically_added_order_references"
 class = "RelationTest"
 kind = "def"
 status = "na(R17)"
-decision = "D53"
+decision = "D60"
+tags = ["spec:12.5"]
 
 [[test]]
 id = "relations__test_automatically_added_reorder_references"
@@ -2028,7 +2064,8 @@ ruby = "test_automatically_added_reorder_references"
 class = "RelationTest"
 kind = "def"
 status = "na(R17)"
-decision = "D53"
+decision = "D60"
+tags = ["spec:12.5"]
 
 [[test]]
 id = "relations__test_order_with_reorder_nil_removes_the_order"
@@ -2226,7 +2263,9 @@ area = "querying"
 ruby = "test_loaded_relations_cannot_be_mutated_by_merge!"
 class = "RelationTest"
 kind = "test"
-status = "na(R09)"
+status = "na(R17)"
+decision = "D60"
+tags = ["spec:11:merge"]
 
 [[test]]
 id = "relations__test_loaded_relations_cannot_be_mutated_by_extending"
@@ -2235,7 +2274,9 @@ area = "querying"
 ruby = "test_loaded_relations_cannot_be_mutated_by_extending!"
 class = "RelationTest"
 kind = "test"
-status = "na(R09)"
+status = "na(R17)"
+decision = "D60"
+tags = ["spec:11:extending"]
 
 [[test]]
 id = "relations__test_relations_with_cached_arel_can_t_be_mutated_internal_api"
@@ -2425,7 +2466,8 @@ ruby = "test_unscope_with_subquery"
 class = "RelationTest"
 kind = "def"
 status = "na(R17)"
-decision = "D53"
+decision = "D60"
+tags = ["spec:11:unscope"]
 
 [[test]]
 id = "relations__test_unscope_with_merge"
@@ -2435,7 +2477,8 @@ ruby = "test_unscope_with_merge"
 class = "RelationTest"
 kind = "def"
 status = "na(R17)"
-decision = "D53"
+decision = "D60"
+tags = ["spec:11:unscope"]
 
 [[test]]
 id = "relations__test_unscope_with_unknown_column"
@@ -2445,7 +2488,8 @@ ruby = "test_unscope_with_unknown_column"
 class = "RelationTest"
 kind = "def"
 status = "na(R17)"
-decision = "D53"
+decision = "D60"
+tags = ["spec:11:unscope"]
 
 [[test]]
 id = "relations__test_unscope_specific_where_value"
@@ -2455,7 +2499,8 @@ ruby = "test_unscope_specific_where_value"
 class = "RelationTest"
 kind = "def"
 status = "na(R17)"
-decision = "D53"
+decision = "D60"
+tags = ["spec:11:unscope"]
 
 [[test]]
 id = "relations__test_unscope_with_aliased_column"
@@ -2465,7 +2510,8 @@ ruby = "test_unscope_with_aliased_column"
 class = "RelationTest"
 kind = "def"
 status = "na(R17)"
-decision = "D53"
+decision = "D60"
+tags = ["spec:11:unscope"]
 
 [[test]]
 id = "relations__test_unscope_with_table_name_qualified_column"
@@ -2475,7 +2521,8 @@ ruby = "test_unscope_with_table_name_qualified_column"
 class = "RelationTest"
 kind = "def"
 status = "na(R17)"
-decision = "D53"
+decision = "D60"
+tags = ["spec:11:unscope"]
 
 [[test]]
 id = "relations__test_unscope_with_table_name_qualified_hash"
@@ -2485,7 +2532,8 @@ ruby = "test_unscope_with_table_name_qualified_hash"
 class = "RelationTest"
 kind = "def"
 status = "na(R17)"
-decision = "D53"
+decision = "D60"
+tags = ["spec:11:unscope"]
 
 [[test]]
 id = "relations__test_unscope_with_arel_sql"
@@ -2495,7 +2543,8 @@ ruby = "test_unscope_with_arel_sql"
 class = "RelationTest"
 kind = "def"
 status = "na(R17)"
-decision = "D53"
+decision = "D60"
+tags = ["spec:11:unscope"]
 
 [[test]]
 id = "relations__test_unscope_grouped_where"
@@ -2505,7 +2554,8 @@ ruby = "test_unscope_grouped_where"
 class = "RelationTest"
 kind = "def"
 status = "na(R17)"
-decision = "D53"
+decision = "D60"
+tags = ["spec:11:unscope"]
 
 [[test]]
 id = "relations__test_unscope_with_double_dot_where"
@@ -2515,7 +2565,8 @@ ruby = "test_unscope_with_double_dot_where"
 class = "RelationTest"
 kind = "def"
 status = "na(R17)"
-decision = "D53"
+decision = "D60"
+tags = ["spec:11:unscope"]
 
 [[test]]
 id = "relations__test_unscope_with_triple_dot_where"
@@ -2525,7 +2576,8 @@ ruby = "test_unscope_with_triple_dot_where"
 class = "RelationTest"
 kind = "def"
 status = "na(R17)"
-decision = "D53"
+decision = "D60"
+tags = ["spec:11:unscope"]
 
 [[test]]
 id = "relations__test_locked_should_not_build_arel"

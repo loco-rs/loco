@@ -362,7 +362,9 @@ area = "querying"
 ruby = "test_unscope_after_reordering_and_combining"
 class = "DefaultScopingTest"
 kind = "def"
-status = "na(R06)"
+status = "na(R17)"
+decision = "D60"
+tags = ["spec:11:unscope"]
 
 [[test]]
 id = "scoping__default_scoping__test_unscope_with_where_attributes"
@@ -371,7 +373,9 @@ area = "querying"
 ruby = "test_unscope_with_where_attributes"
 class = "DefaultScopingTest"
 kind = "def"
-status = "na(R11)"
+status = "na(R17)"
+decision = "D60"
+tags = ["spec:11:unscope"]
 
 [[test]]
 id = "scoping__default_scoping__test_unscope_comparison_where_clauses"
@@ -380,7 +384,9 @@ area = "querying"
 ruby = "test_unscope_comparison_where_clauses"
 class = "DefaultScopingTest"
 kind = "def"
-status = "na(R06)"
+status = "na(R17)"
+decision = "D60"
+tags = ["spec:11:unscope"]
 
 [[test]]
 id = "scoping__default_scoping__test_unscope_multiple_where_clauses"
@@ -389,7 +395,9 @@ area = "querying"
 ruby = "test_unscope_multiple_where_clauses"
 class = "DefaultScopingTest"
 kind = "def"
-status = "na(R06)"
+status = "na(R17)"
+decision = "D60"
+tags = ["spec:11:unscope"]
 
 [[test]]
 id = "scoping__default_scoping__test_unscope_string_where_clauses_involved"
@@ -398,7 +406,9 @@ area = "querying"
 ruby = "test_unscope_string_where_clauses_involved"
 class = "DefaultScopingTest"
 kind = "def"
-status = "na(R06)"
+status = "na(R17)"
+decision = "D60"
+tags = ["spec:11:unscope"]
 
 [[test]]
 id = "scoping__default_scoping__test_unscope_with_grouping_attributes"
@@ -407,7 +417,9 @@ area = "querying"
 ruby = "test_unscope_with_grouping_attributes"
 class = "DefaultScopingTest"
 kind = "def"
-status = "na(R06)"
+status = "na(R17)"
+decision = "D60"
+tags = ["spec:11:unscope"]
 
 [[test]]
 id = "scoping__default_scoping__test_unscope_with_limit_in_query"
@@ -416,7 +428,9 @@ area = "querying"
 ruby = "test_unscope_with_limit_in_query"
 class = "DefaultScopingTest"
 kind = "def"
-status = "na(R06)"
+status = "na(R17)"
+decision = "D60"
+tags = ["spec:11:unscope"]
 
 [[test]]
 id = "scoping__default_scoping__test_order_to_unscope_reordering"
@@ -425,7 +439,9 @@ area = "querying"
 ruby = "test_order_to_unscope_reordering"
 class = "DefaultScopingTest"
 kind = "def"
-status = "na(R06)"
+status = "na(R17)"
+decision = "D60"
+tags = ["spec:11:unscope"]
 
 [[test]]
 id = "scoping__default_scoping__test_unscope_reverse_order"
@@ -434,7 +450,9 @@ area = "querying"
 ruby = "test_unscope_reverse_order"
 class = "DefaultScopingTest"
 kind = "def"
-status = "na(R06)"
+status = "na(R17)"
+decision = "D60"
+tags = ["spec:11:unscope"]
 
 [[test]]
 id = "scoping__default_scoping__test_unscope_select"
@@ -443,7 +461,9 @@ area = "querying"
 ruby = "test_unscope_select"
 class = "DefaultScopingTest"
 kind = "def"
-status = "na(R06)"
+status = "na(R17)"
+decision = "D60"
+tags = ["spec:11:unscope"]
 
 [[test]]
 id = "scoping__default_scoping__test_unscope_offset"
@@ -452,7 +472,9 @@ area = "querying"
 ruby = "test_unscope_offset"
 class = "DefaultScopingTest"
 kind = "def"
-status = "na(R06)"
+status = "na(R17)"
+decision = "D60"
+tags = ["spec:11:unscope"]
 
 [[test]]
 id = "scoping__default_scoping__test_unscope_joins_and_select_on_developers_projects"
@@ -461,7 +483,9 @@ area = "querying"
 ruby = "test_unscope_joins_and_select_on_developers_projects"
 class = "DefaultScopingTest"
 kind = "def"
-status = "na(R06)"
+status = "na(R17)"
+decision = "D60"
+tags = ["spec:11:unscope"]
 
 [[test]]
 id = "scoping__default_scoping__test_unscope_left_outer_joins"
@@ -470,7 +494,9 @@ area = "querying"
 ruby = "test_unscope_left_outer_joins"
 class = "DefaultScopingTest"
 kind = "def"
-status = "na(R06)"
+status = "na(R17)"
+decision = "D60"
+tags = ["spec:11:unscope"]
 
 [[test]]
 id = "scoping__default_scoping__test_unscope_left_joins"
@@ -479,7 +505,9 @@ area = "querying"
 ruby = "test_unscope_left_joins"
 class = "DefaultScopingTest"
 kind = "def"
-status = "na(R06)"
+status = "na(R17)"
+decision = "D60"
+tags = ["spec:11:unscope"]
 
 [[test]]
 id = "scoping__default_scoping__test_unscope_includes"
@@ -488,7 +516,9 @@ area = "querying"
 ruby = "test_unscope_includes"
 class = "DefaultScopingTest"
 kind = "def"
-status = "na(R06)"
+status = "na(R17)"
+decision = "D60"
+tags = ["spec:11:unscope"]
 
 [[test]]
 id = "scoping__default_scoping__test_unscope_eager_load"
@@ -497,7 +527,9 @@ area = "querying"
 ruby = "test_unscope_eager_load"
 class = "DefaultScopingTest"
 kind = "def"
-status = "na(R06)"
+status = "na(R17)"
+decision = "D60"
+tags = ["spec:11:unscope"]
 
 [[test]]
 id = "scoping__default_scoping__test_unscope_preloads"
@@ -506,7 +538,9 @@ area = "querying"
 ruby = "test_unscope_preloads"
 class = "DefaultScopingTest"
 kind = "def"
-status = "na(R06)"
+status = "na(R17)"
+decision = "D60"
+tags = ["spec:11:unscope"]
 
 [[test]]
 id = "scoping__default_scoping__test_unscope_having"
@@ -515,7 +549,9 @@ area = "querying"
 ruby = "test_unscope_having"
 class = "DefaultScopingTest"
 kind = "def"
-status = "na(R06)"
+status = "na(R17)"
+decision = "D60"
+tags = ["spec:11:unscope"]
 
 [[test]]
 id = "scoping__default_scoping__test_unscope_and_scope"
@@ -524,7 +560,9 @@ area = "querying"
 ruby = "test_unscope_and_scope"
 class = "DefaultScopingTest"
 kind = "def"
-status = "na(R06)"
+status = "na(R17)"
+decision = "D60"
+tags = ["spec:11:unscope"]
 
 [[test]]
 id = "scoping__default_scoping__test_unscope_errors_with_invalid_value"
@@ -533,7 +571,9 @@ area = "querying"
 ruby = "test_unscope_errors_with_invalid_value"
 class = "DefaultScopingTest"
 kind = "def"
-status = "na(R06)"
+status = "na(R17)"
+decision = "D60"
+tags = ["spec:11:unscope"]
 
 [[test]]
 id = "scoping__default_scoping__test_unscope_errors_with_non_where_hash_keys"
@@ -542,7 +582,9 @@ area = "querying"
 ruby = "test_unscope_errors_with_non_where_hash_keys"
 class = "DefaultScopingTest"
 kind = "def"
-status = "na(R06)"
+status = "na(R17)"
+decision = "D60"
+tags = ["spec:11:unscope"]
 
 [[test]]
 id = "scoping__default_scoping__test_unscope_errors_with_non_symbol_or_hash_arguments"
@@ -551,7 +593,9 @@ area = "querying"
 ruby = "test_unscope_errors_with_non_symbol_or_hash_arguments"
 class = "DefaultScopingTest"
 kind = "def"
-status = "na(R06)"
+status = "na(R17)"
+decision = "D60"
+tags = ["spec:11:unscope"]
 
 [[test]]
 id = "scoping__default_scoping__test_unscope_merging"
@@ -560,7 +604,9 @@ area = "querying"
 ruby = "test_unscope_merging"
 class = "DefaultScopingTest"
 kind = "def"
-status = "na(R06)"
+status = "na(R17)"
+decision = "D60"
+tags = ["spec:11:unscope"]
 
 [[test]]
 id = "scoping__default_scoping__test_order_in_default_scope_should_not_prevail"
@@ -614,7 +660,9 @@ area = "querying"
 ruby = "test_where_attribute_merge"
 class = "DefaultScopingTest"
 kind = "def"
-status = "na(R11)"
+status = "na(R17)"
+decision = "D60"
+tags = ["spec:12.7"]
 
 [[test]]
 id = "scoping__default_scoping__test_scope_composed_by_limit_and_then_offset_is_equal_to_scope_composed_by_offset_and_then_limit"
@@ -632,7 +680,9 @@ area = "querying"
 ruby = "test_create_with_merge"
 class = "DefaultScopingTest"
 kind = "def"
-status = "na(R11)"
+status = "na(R17)"
+decision = "D60"
+tags = ["spec:12.7"]
 
 [[test]]
 id = "scoping__default_scoping__test_create_with_using_both_string_and_symbol"
@@ -641,7 +691,9 @@ area = "querying"
 ruby = "test_create_with_using_both_string_and_symbol"
 class = "DefaultScopingTest"
 kind = "def"
-status = "na(R11)"
+status = "na(R17)"
+decision = "D60"
+tags = ["spec:12.7"]
 
 [[test]]
 id = "scoping__default_scoping__test_create_with_reset"
@@ -650,7 +702,9 @@ area = "querying"
 ruby = "test_create_with_reset"
 class = "DefaultScopingTest"
 kind = "def"
-status = "na(R11)"
+status = "na(R17)"
+decision = "D60"
+tags = ["spec:12.7"]
 
 [[test]]
 id = "scoping__default_scoping__test_create_with_takes_precedence_over_where"
@@ -659,7 +713,9 @@ area = "querying"
 ruby = "test_create_with_takes_precedence_over_where"
 class = "DefaultScopingTest"
 kind = "def"
-status = "na(R11)"
+status = "na(R17)"
+decision = "D60"
+tags = ["spec:12.7"]
 
 [[test]]
 id = "scoping__default_scoping__test_create_with_nested_attributes"
@@ -677,7 +733,9 @@ area = "querying"
 ruby = "test_create_with_empty_hash_will_not_reset"
 class = "DefaultScopingTest"
 kind = "def"
-status = "na(R11)"
+status = "na(R17)"
+decision = "D60"
+tags = ["spec:12.7"]
 
 [[test]]
 id = "scoping__default_scoping__test_unscoped_with_named_scope_should_not_have_default_scope"

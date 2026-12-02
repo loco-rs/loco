@@ -146,7 +146,9 @@ area = "associations"
 ruby = "test_find_with_implicit_inner_joins_without_select_does_not_imply_readonly"
 class = "InnerJoinAssociationTest"
 kind = "def"
-status = "na(R09)"
+status = "na(R17)"
+decision = "D60"
+tags = ["spec:11:readonly"]
 
 [[test]]
 id = "associations__inner_join_association__test_find_with_implicit_inner_joins_honors_readonly_with_select"
@@ -155,7 +157,9 @@ area = "associations"
 ruby = "test_find_with_implicit_inner_joins_honors_readonly_with_select"
 class = "InnerJoinAssociationTest"
 kind = "def"
-status = "na(R09)"
+status = "na(R17)"
+decision = "D60"
+tags = ["spec:11:readonly"]
 
 [[test]]
 id = "associations__inner_join_association__test_find_with_implicit_inner_joins_honors_readonly_false"
@@ -164,7 +168,9 @@ area = "associations"
 ruby = "test_find_with_implicit_inner_joins_honors_readonly_false"
 class = "InnerJoinAssociationTest"
 kind = "def"
-status = "na(R09)"
+status = "na(R17)"
+decision = "D60"
+tags = ["spec:11:readonly"]
 
 [[test]]
 id = "associations__inner_join_association__test_find_with_implicit_inner_joins_does_not_set_associations"

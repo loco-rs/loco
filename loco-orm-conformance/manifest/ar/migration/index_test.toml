@@ -74,7 +74,7 @@ area = "migrations"
 ruby = "test_add_index_which_already_exists_does_not_raise_error_with_option"
 class = "ActiveRecord::Migration::IndexTest"
 kind = "def"
-status = "deferred(index-if-exists)"
+status = "deferred(ddl-if-exists)"
 
 [[test]]
 id = "migration__index__test_add_index_with_if_not_exists_matches_exact_index"
@@ -83,7 +83,7 @@ area = "migrations"
 ruby = "test_add_index_with_if_not_exists_matches_exact_index"
 class = "ActiveRecord::Migration::IndexTest"
 kind = "def"
-status = "deferred(index-if-exists)"
+status = "deferred(ddl-if-exists)"
 
 [[test]]
 id = "migration__index__test_add_index_fallback_to_short_name"
@@ -101,7 +101,7 @@ area = "migrations"
 ruby = "test_remove_index_which_does_not_exist_doesnt_raise_with_option"
 class = "ActiveRecord::Migration::IndexTest"
 kind = "def"
-status = "deferred(index-if-exists)"
+status = "deferred(ddl-if-exists)"
 
 [[test]]
 id = "migration__index__test_remove_index_with_name_which_does_not_exist_doesnt_raise_with_option"
@@ -110,7 +110,7 @@ area = "migrations"
 ruby = "test_remove_index_with_name_which_does_not_exist_doesnt_raise_with_option"
 class = "ActiveRecord::Migration::IndexTest"
 kind = "def"
-status = "deferred(index-if-exists)"
+status = "deferred(ddl-if-exists)"
 
 [[test]]
 id = "migration__index__test_remove_index_with_column_array_which_does_not_exist_doesnt_raise_with_option"
@@ -119,7 +119,7 @@ area = "migrations"
 ruby = "test_remove_index_with_column_array_which_does_not_exist_doesnt_raise_with_option"
 class = "ActiveRecord::Migration::IndexTest"
 kind = "def"
-status = "deferred(index-if-exists)"
+status = "deferred(ddl-if-exists)"
 
 [[test]]
 id = "migration__index__test_internal_index_with_name_matching_database_limit"

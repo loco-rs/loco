@@ -47,7 +47,7 @@ area = "persistence"
 ruby = "test_saving_when_record_timestamps_is_false_doesnt_update_its_timestamp"
 class = "TimestampTest"
 kind = "def"
-status = "deferred(record_timestamps)"
+status = "deferred(record-timestamps)"
 
 [[test]]
 id = "timestamp__test_saving_when_instance_record_timestamps_is_false_doesnt_update_its_timestamp"
@@ -56,7 +56,7 @@ area = "persistence"
 ruby = "test_saving_when_instance_record_timestamps_is_false_doesnt_update_its_timestamp"
 class = "TimestampTest"
 kind = "def"
-status = "deferred(record_timestamps)"
+status = "deferred(record-timestamps)"
 
 [[test]]
 id = "timestamp__test_touching_updates_timestamp_with_given_time"
@@ -74,7 +74,7 @@ area = "persistence"
 ruby = "test_touching_an_attribute_updates_timestamp"
 class = "TimestampTest"
 kind = "def"
-status = "deferred(touch_columns)"
+status = "deferred(touch-columns)"
 
 [[test]]
 id = "timestamp__test_touching_update_at_attribute_as_symbol_updates_timestamp"
@@ -83,7 +83,7 @@ area = "persistence"
 ruby = "test_touching_update_at_attribute_as_symbol_updates_timestamp"
 class = "TimestampTest"
 kind = "def"
-status = "deferred(touch_columns)"
+status = "deferred(touch-columns)"
 
 [[test]]
 id = "timestamp__test_touching_an_attribute_updates_it"
@@ -92,7 +92,7 @@ area = "persistence"
 ruby = "test_touching_an_attribute_updates_it"
 class = "TimestampTest"
 kind = "def"
-status = "deferred(touch_columns)"
+status = "deferred(touch-columns)"
 
 [[test]]
 id = "timestamp__test_touching_an_attribute_updates_timestamp_with_given_time"
@@ -101,7 +101,7 @@ area = "persistence"
 ruby = "test_touching_an_attribute_updates_timestamp_with_given_time"
 class = "TimestampTest"
 kind = "def"
-status = "deferred(touch_columns)"
+status = "deferred(touch-columns)"
 
 [[test]]
 id = "timestamp__test_touching_many_attributes_updates_them"
@@ -110,7 +110,7 @@ area = "persistence"
 ruby = "test_touching_many_attributes_updates_them"
 class = "TimestampTest"
 kind = "def"
-status = "deferred(touch_columns)"
+status = "deferred(touch-columns)"
 
 [[test]]
 id = "timestamp__test_touching_a_record_without_timestamps_is_unexceptional"
@@ -227,7 +227,7 @@ area = "persistence"
 ruby = "test_saving_a_record_with_a_belongs_to_that_specifies_touching_a_specific_attribute_the_parent_should_update_that_attribute"
 class = "TimestampTest"
 kind = "def"
-status = "deferred(touch_columns)"
+status = "deferred(touch-columns)"
 
 [[test]]
 id = "timestamp__test_touching_a_record_with_a_belongs_to_that_uses_a_counter_cache_should_update_the_parent"
@@ -398,4 +398,4 @@ area = "persistence"
 ruby = "test_index_is_created_for_both_timestamps"
 class = "TimestampsWithoutTransactionTest"
 kind = "def"
-status = "deferred(timestamps_index)"
+status = "deferred(timestamps-index)"

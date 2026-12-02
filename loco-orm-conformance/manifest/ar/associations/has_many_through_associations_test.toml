@@ -938,7 +938,9 @@ area = "associations"
 ruby = "test_through_association_readonly_should_be_false"
 class = "HasManyThroughAssociationsTest"
 kind = "def"
-status = "na(R09)"
+status = "na(R17)"
+decision = "D60"
+tags = ["spec:11:readonly"]
 
 [[test]]
 id = "associations__has_many_through_associations__test_can_update_through_association"

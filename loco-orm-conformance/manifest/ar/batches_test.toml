@@ -201,7 +201,8 @@ ruby = "test_find_in_batches_should_error_on_ignore_the_order"
 class = "EachTest"
 kind = "def"
 status = "na(R17)"
-decision = "D53"
+decision = "D60"
+tags = ["spec:12.30"]
 
 [[test]]
 id = "batches__test_find_in_batches_should_not_error_if_config_overridden"
@@ -211,7 +212,8 @@ ruby = "test_find_in_batches_should_not_error_if_config_overridden"
 class = "EachTest"
 kind = "def"
 status = "na(R17)"
-decision = "D53"
+decision = "D60"
+tags = ["spec:12.30"]
 
 [[test]]
 id = "batches__test_find_in_batches_should_error_on_config_specified_to_error"
@@ -221,7 +223,8 @@ ruby = "test_find_in_batches_should_error_on_config_specified_to_error"
 class = "EachTest"
 kind = "def"
 status = "na(R17)"
-decision = "D53"
+decision = "D60"
+tags = ["spec:12.30"]
 
 [[test]]
 id = "batches__test_find_in_batches_should_not_error_by_default"
@@ -231,7 +234,8 @@ ruby = "test_find_in_batches_should_not_error_by_default"
 class = "EachTest"
 kind = "def"
 status = "na(R17)"
-decision = "D53"
+decision = "D60"
+tags = ["spec:12.30"]
 
 [[test]]
 id = "batches__test_find_in_batches_should_not_ignore_the_default_scope_if_it_is_other_then_order"
@@ -304,7 +308,8 @@ ruby = "test_in_batches_should_error_on_ignore_the_order"
 class = "EachTest"
 kind = "def"
 status = "na(R17)"
-decision = "D53"
+decision = "D60"
+tags = ["spec:12.30"]
 
 [[test]]
 id = "batches__test_in_batches_has_attribute_readers"

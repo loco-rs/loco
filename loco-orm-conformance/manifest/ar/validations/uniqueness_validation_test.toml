@@ -227,8 +227,7 @@ area = "validations"
 ruby = "test_validates_uniqueness_inside_scoping"
 class = "UniquenessValidationTest"
 kind = "def"
-status = "na(R17)"
-decision = "D53"
+status = "na(R06)"
 
 [[test]]
 id = "validations__uniqueness_validation__test_validate_uniqueness_with_columns_which_are_sql_keywords"

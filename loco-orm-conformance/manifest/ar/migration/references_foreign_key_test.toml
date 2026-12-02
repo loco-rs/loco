@@ -38,8 +38,7 @@ area = "migrations"
 ruby = "test_options_hash_can_be_passed"
 class = "ActiveRecord::Migration::ReferencesForeignKeyInCreateTest"
 kind = "test"
-status = "na(R17)"
-decision = "D53"
+status = "deferred(change-table)"
 
 [[test]]
 id = "migration__references_foreign_key__test_to_table_option_can_be_passed"
@@ -102,8 +101,7 @@ area = "migrations"
 ruby = "test_foreign_keys_can_be_created_while_changing_the_table"
 class = "ActiveRecord::Migration::ReferencesForeignKeyTest"
 kind = "test"
-status = "na(R17)"
-decision = "D53"
+status = "deferred(change-table)"
 
 [[test]]
 id = "migration__references_foreign_key__test_foreign_keys_are_not_added_by_default_when_changing_the_table"
@@ -112,8 +110,7 @@ area = "migrations"
 ruby = "test_foreign_keys_are_not_added_by_default_when_changing_the_table"
 class = "ActiveRecord::Migration::ReferencesForeignKeyTest"
 kind = "test"
-status = "na(R17)"
-decision = "D53"
+status = "deferred(change-table)"
 
 [[test]]
 id = "migration__references_foreign_key__test_foreign_keys_accept_options_when_changing_the_table"
@@ -122,8 +119,7 @@ area = "migrations"
 ruby = "test_foreign_keys_accept_options_when_changing_the_table"
 class = "ActiveRecord::Migration::ReferencesForeignKeyTest"
 kind = "test"
-status = "na(R17)"
-decision = "D53"
+status = "deferred(change-table)"
 
 [[test]]
 id = "migration__references_foreign_key__test_foreign_keys_cannot_be_added_to_polymorphic_relations_when_changing_the_table"
@@ -132,8 +128,7 @@ area = "migrations"
 ruby = "test_foreign_keys_cannot_be_added_to_polymorphic_relations_when_changing_the_table"
 class = "ActiveRecord::Migration::ReferencesForeignKeyTest"
 kind = "test"
-status = "na(R17)"
-decision = "D53"
+status = "deferred(change-table)"
 
 [[test]]
 id = "migration__references_foreign_key__test_foreign_key_column_can_be_removed"
@@ -160,8 +155,7 @@ area = "migrations"
 ruby = "test_foreign_key_methods_respect_pluralize_table_names"
 class = "ActiveRecord::Migration::ReferencesForeignKeyTest"
 kind = "test"
-status = "na(R17)"
-decision = "D53"
+status = "deferred(change-table)"
 
 [[test]]
 id = "migration__references_foreign_key__test_remove_reference_responds_to_if_exists_option"
@@ -188,8 +182,7 @@ area = "migrations"
 ruby = "test_references_foreign_key_with_prefix"
 class = "ActiveRecord::Migration::ReferencesForeignKeyTest"
 kind = "def"
-status = "na(R17)"
-decision = "D53"
+status = "deferred(table-name-prefix)"
 
 [[test]]
 id = "migration__references_foreign_key__test_references_foreign_key_with_suffix"
@@ -198,8 +191,7 @@ area = "migrations"
 ruby = "test_references_foreign_key_with_suffix"
 class = "ActiveRecord::Migration::ReferencesForeignKeyTest"
 kind = "def"
-status = "na(R17)"
-decision = "D53"
+status = "deferred(table-name-prefix)"
 
 [[test]]
 id = "migration__references_foreign_key__test_multiple_foreign_keys_can_be_added_to_the_same_table"

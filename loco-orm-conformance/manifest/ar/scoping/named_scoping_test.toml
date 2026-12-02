@@ -380,7 +380,9 @@ area = "querying"
 ruby = "test_should_create_with_bang_on_top_of_scope"
 class = "NamedScopingTest"
 kind = "def"
-status = "na(R11)"
+status = "na(R17)"
+decision = "D60"
+tags = ["spec:12.7"]
 
 [[test]]
 id = "scoping__named_scoping__test_should_build_on_top_of_chained_scopes"
@@ -632,7 +634,9 @@ area = "querying"
 ruby = "test_model_class_should_respond_to_extending"
 class = "NamedScopingTest"
 kind = "def"
-status = "na(R06)"
+status = "na(R17)"
+decision = "D60"
+tags = ["spec:11:extending"]
 
 [[test]]
 id = "scoping__named_scoping__test_model_class_should_respond_to_none"

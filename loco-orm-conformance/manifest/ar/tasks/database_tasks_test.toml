@@ -147,7 +147,8 @@ ruby = "test_ensure_db_dir"
 class = "ActiveRecord::DatabaseTasksDumpSchemaTest"
 kind = "def"
 status = "na(R17)"
-decision = "D53"
+decision = "D60"
+tags = ["spec:12.24"]
 
 [[test]]
 id = "tasks__database_tasks__test_db_dir_ignored_if_included_in_schema_dump"
@@ -157,7 +158,8 @@ ruby = "test_db_dir_ignored_if_included_in_schema_dump"
 class = "ActiveRecord::DatabaseTasksDumpSchemaTest"
 kind = "def"
 status = "na(R17)"
-decision = "D53"
+decision = "D60"
+tags = ["spec:12.24"]
 
 [[test]]
 id = "tasks__database_tasks__test_dump_all_only_dumps_same_schema_once"
@@ -167,7 +169,8 @@ ruby = "test_dump_all_only_dumps_same_schema_once"
 class = "ActiveRecord::DatabaseTasksDumpSchemaTest"
 kind = "def"
 status = "na(R17)"
-decision = "D53"
+decision = "D60"
+tags = ["spec:12.24"]
 
 [[test]]
 id = "tasks__database_tasks__test_dump_all_handles_path_normalization_for_deduplication"
@@ -177,7 +180,8 @@ ruby = "test_dump_all_handles_path_normalization_for_deduplication"
 class = "ActiveRecord::DatabaseTasksDumpSchemaTest"
 kind = "def"
 status = "na(R17)"
-decision = "D53"
+decision = "D60"
+tags = ["spec:12.24"]
 
 [[test]]
 id = "tasks__database_tasks__test_ignores_configurations_without_databases"
@@ -727,7 +731,8 @@ ruby = "test_#{k}_structure_dump"
 class = "ActiveRecord::DatabaseTasksStructureDumpTest"
 kind = "define_method"
 status = "na(R17)"
-decision = "D53"
+decision = "D60"
+tags = ["spec:12.24"]
 
 [[test]]
 id = "tasks__database_tasks__test_k_structure_load"
@@ -737,7 +742,8 @@ ruby = "test_#{k}_structure_load"
 class = "ActiveRecord::DatabaseTasksStructureLoadTest"
 kind = "define_method"
 status = "na(R17)"
-decision = "D53"
+decision = "D60"
+tags = ["spec:12.24"]
 
 [[test]]
 id = "tasks__database_tasks__test_check_schema_file"
@@ -747,7 +753,8 @@ ruby = "test_check_schema_file"
 class = "ActiveRecord::DatabaseTasksCheckSchemaFileTest"
 kind = "def"
 status = "na(R17)"
-decision = "D53"
+decision = "D60"
+tags = ["spec:12.24"]
 
 [[test]]
 id = "tasks__database_tasks__test_check_dump_filename_defaults"
@@ -757,7 +764,8 @@ ruby = "test_check_dump_filename_defaults"
 class = "ActiveRecord::DatabaseTasksCheckSchemaFileMethods"
 kind = "def"
 status = "na(R17)"
-decision = "D53"
+decision = "D60"
+tags = ["spec:12.24"]
 
 [[test]]
 id = "tasks__database_tasks__test_check_dump_filename_with_schema_env"
@@ -767,7 +775,8 @@ ruby = "test_check_dump_filename_with_schema_env"
 class = "ActiveRecord::DatabaseTasksCheckSchemaFileMethods"
 kind = "def"
 status = "na(R17)"
-decision = "D53"
+decision = "D60"
+tags = ["spec:12.24"]
 
 [[test]]
 id = "tasks__database_tasks__test_check_dump_filename_for_fmt_format"
@@ -777,7 +786,8 @@ ruby = "test_check_dump_filename_for_#{fmt}_format"
 class = "ActiveRecord::DatabaseTasksCheckSchemaFileMethods"
 kind = "define_method"
 status = "na(R17)"
-decision = "D53"
+decision = "D60"
+tags = ["spec:12.24"]
 
 [[test]]
 id = "tasks__database_tasks__test_check_dump_filename_defaults_for_non_primary_databases"
@@ -787,7 +797,8 @@ ruby = "test_check_dump_filename_defaults_for_non_primary_databases"
 class = "ActiveRecord::DatabaseTasksCheckSchemaFileMethods"
 kind = "def"
 status = "na(R17)"
-decision = "D53"
+decision = "D60"
+tags = ["spec:12.24"]
 
 [[test]]
 id = "tasks__database_tasks__test_setting_schema_dump_to_nil"
@@ -797,7 +808,8 @@ ruby = "test_setting_schema_dump_to_nil"
 class = "ActiveRecord::DatabaseTasksCheckSchemaFileMethods"
 kind = "def"
 status = "na(R17)"
-decision = "D53"
+decision = "D60"
+tags = ["spec:12.24"]
 
 [[test]]
 id = "tasks__database_tasks__test_check_dump_filename_with_schema_env_with_non_primary_databases"
@@ -807,7 +819,8 @@ ruby = "test_check_dump_filename_with_schema_env_with_non_primary_databases"
 class = "ActiveRecord::DatabaseTasksCheckSchemaFileMethods"
 kind = "def"
 status = "na(R17)"
-decision = "D53"
+decision = "D60"
+tags = ["spec:12.24"]
 
 [[test]]
 id = "tasks__database_tasks__test_check_dump_filename_for_fmt_format_with_non_primary_databases"
@@ -817,4 +830,5 @@ ruby = "test_check_dump_filename_for_#{fmt}_format_with_non_primary_databases"
 class = "ActiveRecord::DatabaseTasksCheckSchemaFileMethods"
 kind = "define_method"
 status = "na(R17)"
-decision = "D53"
+decision = "D60"
+tags = ["spec:12.24"]

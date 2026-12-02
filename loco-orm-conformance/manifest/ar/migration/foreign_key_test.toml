@@ -65,8 +65,7 @@ area = "migrations"
 ruby = "test_remove_foreign_key_by_column_in_change_table"
 class = "ActiveRecord::Migration::ForeignKeyChangeColumnTest"
 kind = "def"
-status = "na(R17)"
-decision = "D53"
+status = "deferred(change-table)"
 
 [[test]]
 id = "migration__foreign_key__test_foreign_keys_2"
@@ -237,8 +236,7 @@ area = "migrations"
 ruby = "test_foreign_key_exists_in_change_table"
 class = "ActiveRecord::Migration::ForeignKeyTest"
 kind = "def"
-status = "na(R17)"
-decision = "D53"
+status = "deferred(change-table)"
 
 [[test]]
 id = "migration__foreign_key__test_remove_constraint"
@@ -509,8 +507,7 @@ area = "migrations"
 ruby = "test_does_not_create_foreign_keys_when_bypassed_by_config"
 class = "ActiveRecord::Migration::ForeignKeyTest"
 kind = "def"
-status = "na(R17)"
-decision = "D53"
+status = "na(R15)"
 
 [[test]]
 id = "migration__foreign_key__test_schema_dumping"
@@ -573,8 +570,7 @@ area = "migrations"
 ruby = "test_add_foreign_key_with_prefix"
 class = "ActiveRecord::Migration::ForeignKeyTest"
 kind = "def"
-status = "na(R17)"
-decision = "D53"
+status = "deferred(table-name-prefix)"
 
 [[test]]
 id = "migration__foreign_key__test_add_foreign_key_with_suffix"
@@ -583,8 +579,7 @@ area = "migrations"
 ruby = "test_add_foreign_key_with_suffix"
 class = "ActiveRecord::Migration::ForeignKeyTest"
 kind = "def"
-status = "na(R17)"
-decision = "D53"
+status = "deferred(table-name-prefix)"
 
 [[test]]
 id = "migration__foreign_key__test_remove_foreign_key_with_prefix"
@@ -593,8 +588,7 @@ area = "migrations"
 ruby = "test_remove_foreign_key_with_prefix"
 class = "ActiveRecord::Migration::ForeignKeyTest"
 kind = "def"
-status = "na(R17)"
-decision = "D53"
+status = "deferred(table-name-prefix)"
 
 [[test]]
 id = "migration__foreign_key__test_remove_foreign_key_with_suffix"
@@ -603,8 +597,7 @@ area = "migrations"
 ruby = "test_remove_foreign_key_with_suffix"
 class = "ActiveRecord::Migration::ForeignKeyTest"
 kind = "def"
-status = "na(R17)"
-decision = "D53"
+status = "deferred(table-name-prefix)"
 
 [[test]]
 id = "migration__foreign_key__test_remove_foreign_key_with_if_exists_not_set"

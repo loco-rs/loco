@@ -236,7 +236,7 @@ area = "migrations"
 ruby = "test_migrate_revert_add_unique_constraint_with_invalid_option"
 class = "ActiveRecord::InvertibleMigrationTest"
 kind = "def"
-status = "deferred(unique-constraints)"
+status = "deferred(unique-constraint)"
 
 [[test]]
 id = "invertible_migration__test_migrate_revert_add_foreign_key_with_invalid_option"

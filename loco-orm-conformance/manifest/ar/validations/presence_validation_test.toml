@@ -74,6 +74,5 @@ area = "validations"
 ruby = "test_validates_presence_with_on_context"
 class = "PresenceValidationTest"
 kind = "def"
-status = "na(R17)"
-decision = "D53"
+status = "deferred(validation-contexts)"
 

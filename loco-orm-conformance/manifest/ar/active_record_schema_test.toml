@@ -21,7 +21,8 @@ ruby = "test_schema_without_version_is_the_current_version_schema"
 class = "ActiveRecordSchemaTest"
 kind = "def"
 status = "na(R17)"
-decision = "D53"
+decision = "D60"
+tags = ["spec:12.24"]
 
 [[test]]
 id = "active_record_schema__test_schema_version_accessor"
@@ -31,7 +32,8 @@ ruby = "test_schema_version_accessor"
 class = "ActiveRecordSchemaTest"
 kind = "def"
 status = "na(R17)"
-decision = "D53"
+decision = "D60"
+tags = ["spec:12.24"]
 
 [[test]]
 id = "active_record_schema__test_schema_define"
@@ -41,7 +43,8 @@ ruby = "test_schema_define"
 class = "ActiveRecordSchemaTest"
 kind = "def"
 status = "na(R17)"
-decision = "D53"
+decision = "D60"
+tags = ["spec:12.24"]
 
 [[test]]
 id = "active_record_schema__test_schema_define_with_table_name_prefix"
@@ -51,7 +54,8 @@ ruby = "test_schema_define_with_table_name_prefix"
 class = "ActiveRecordSchemaTest"
 kind = "def"
 status = "na(R17)"
-decision = "D53"
+decision = "D60"
+tags = ["spec:12.24"]
 
 [[test]]
 id = "active_record_schema__test_schema_raises_an_error_for_invalid_column_type"
@@ -70,7 +74,8 @@ ruby = "test_schema_subclass"
 class = "ActiveRecordSchemaTest"
 kind = "def"
 status = "na(R17)"
-decision = "D53"
+decision = "D60"
+tags = ["spec:12.24"]
 
 [[test]]
 id = "active_record_schema__test_normalize_version"

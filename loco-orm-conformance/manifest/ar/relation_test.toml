@@ -111,7 +111,8 @@ ruby = "test_scope_for_create"
 class = "ActiveRecord::RelationTest"
 kind = "def"
 status = "na(R17)"
-decision = "D53"
+decision = "D60"
+tags = ["spec:12.7"]
 
 [[test]]
 id = "relation__test_create_with_value"
@@ -121,7 +122,8 @@ ruby = "test_create_with_value"
 class = "ActiveRecord::RelationTest"
 kind = "def"
 status = "na(R17)"
-decision = "D53"
+decision = "D60"
+tags = ["spec:12.7"]
 
 [[test]]
 id = "relation__test_create_with_value_with_wheres"
@@ -131,7 +133,8 @@ ruby = "test_create_with_value_with_wheres"
 class = "ActiveRecord::RelationTest"
 kind = "def"
 status = "na(R17)"
-decision = "D53"
+decision = "D60"
+tags = ["spec:12.7"]
 
 [[test]]
 id = "relation__test_empty_scope"
@@ -195,7 +198,8 @@ ruby = "test_merging_a_hash_into_a_relation"
 class = "ActiveRecord::RelationTest"
 kind = "test"
 status = "na(R17)"
-decision = "D53"
+decision = "D60"
+tags = ["spec:11:merge"]
 
 [[test]]
 id = "relation__test_merging_an_empty_hash_into_a_relation"
@@ -205,7 +209,8 @@ ruby = "test_merging_an_empty_hash_into_a_relation"
 class = "ActiveRecord::RelationTest"
 kind = "test"
 status = "na(R17)"
-decision = "D53"
+decision = "D60"
+tags = ["spec:11:merge"]
 
 [[test]]
 id = "relation__test_merging_a_hash_with_unknown_keys_raises"
@@ -215,7 +220,8 @@ ruby = "test_merging_a_hash_with_unknown_keys_raises"
 class = "ActiveRecord::RelationTest"
 kind = "test"
 status = "na(R17)"
-decision = "D53"
+decision = "D60"
+tags = ["spec:11:merge"]
 
 [[test]]
 id = "relation__test_merging_nil_or_false_raises"
@@ -225,7 +231,8 @@ ruby = "test_merging_nil_or_false_raises"
 class = "ActiveRecord::RelationTest"
 kind = "test"
 status = "na(R17)"
-decision = "D53"
+decision = "D60"
+tags = ["spec:11:merge"]
 
 [[test]]
 id = "relation__test_values_returns_a_dup_of_the_values"
@@ -253,7 +260,8 @@ ruby = "test_merging_a_hash_interpolates_conditions"
 class = "ActiveRecord::RelationTest"
 kind = "test"
 status = "na(R17)"
-decision = "D53"
+decision = "D60"
+tags = ["spec:11:merge"]
 
 [[test]]
 id = "relation__test_merging_readonly_false"
@@ -263,7 +271,8 @@ ruby = "test_merging_readonly_false"
 class = "ActiveRecord::RelationTest"
 kind = "def"
 status = "na(R17)"
-decision = "D53"
+decision = "D60"
+tags = ["spec:11:merge"]
 
 [[test]]
 id = "relation__test_relation_merging_with_merged_joins_as_symbols"
@@ -273,7 +282,8 @@ ruby = "test_relation_merging_with_merged_joins_as_symbols"
 class = "ActiveRecord::RelationTest"
 kind = "def"
 status = "na(R17)"
-decision = "D53"
+decision = "D60"
+tags = ["spec:11:merge"]
 
 [[test]]
 id = "relation__test_relation_merging_with_merged_symbol_joins_keeps_inner_joins"
@@ -283,7 +293,8 @@ ruby = "test_relation_merging_with_merged_symbol_joins_keeps_inner_joins"
 class = "ActiveRecord::RelationTest"
 kind = "def"
 status = "na(R17)"
-decision = "D53"
+decision = "D60"
+tags = ["spec:11:merge"]
 
 [[test]]
 id = "relation__test_relation_merging_with_merged_symbol_joins_has_correct_size_and_count"
@@ -293,7 +304,8 @@ ruby = "test_relation_merging_with_merged_symbol_joins_has_correct_size_and_coun
 class = "ActiveRecord::RelationTest"
 kind = "def"
 status = "na(R17)"
-decision = "D53"
+decision = "D60"
+tags = ["spec:11:merge"]
 
 [[test]]
 id = "relation__test_relation_merging_with_merged_symbol_joins_is_aliased"
@@ -303,7 +315,8 @@ ruby = "test_relation_merging_with_merged_symbol_joins_is_aliased"
 class = "ActiveRecord::RelationTest"
 kind = "def"
 status = "na(R17)"
-decision = "D53"
+decision = "D60"
+tags = ["spec:11:merge"]
 
 [[test]]
 id = "relation__test_relation_with_merged_joins_aliased_works"
@@ -313,7 +326,8 @@ ruby = "test_relation_with_merged_joins_aliased_works"
 class = "ActiveRecord::RelationTest"
 kind = "def"
 status = "na(R17)"
-decision = "D53"
+decision = "D60"
+tags = ["spec:11:merge"]
 
 [[test]]
 id = "relation__test_relation_merging_with_joins_as_join_dependency_pick_proper_parent"
@@ -323,7 +337,8 @@ ruby = "test_relation_merging_with_joins_as_join_dependency_pick_proper_parent"
 class = "ActiveRecord::RelationTest"
 kind = "def"
 status = "na(R17)"
-decision = "D53"
+decision = "D60"
+tags = ["spec:11:merge"]
 
 [[test]]
 id = "relation__test_merge_raises_with_invalid_argument"
@@ -333,7 +348,8 @@ ruby = "test_merge_raises_with_invalid_argument"
 class = "ActiveRecord::RelationTest"
 kind = "def"
 status = "na(R17)"
-decision = "D53"
+decision = "D60"
+tags = ["spec:11:merge"]
 
 [[test]]
 id = "relation__test_respond_to_for_non_selected_element"
@@ -370,7 +386,8 @@ ruby = "test_relation_merging_with_merged_joins_as_strings"
 class = "ActiveRecord::RelationTest"
 kind = "def"
 status = "na(R17)"
-decision = "D53"
+decision = "D60"
+tags = ["spec:11:merge"]
 
 [[test]]
 id = "relation__test_relation_merging_keeps_joining_order"
@@ -380,7 +397,8 @@ ruby = "test_relation_merging_keeps_joining_order"
 class = "ActiveRecord::RelationTest"
 kind = "def"
 status = "na(R17)"
-decision = "D53"
+decision = "D60"
+tags = ["spec:11:merge"]
 
 [[test]]
 id = "relation__test_relation_with_annotation_includes_comment_in_to_sql"
@@ -390,7 +408,8 @@ ruby = "test_relation_with_annotation_includes_comment_in_to_sql"
 class = "ActiveRecord::RelationTest"
 kind = "def"
 status = "na(R17)"
-decision = "D53"
+decision = "D60"
+tags = ["spec:11:annotate"]
 
 [[test]]
 id = "relation__test_relation_with_annotation_includes_comment_in_sql"
@@ -400,7 +419,8 @@ ruby = "test_relation_with_annotation_includes_comment_in_sql"
 class = "ActiveRecord::RelationTest"
 kind = "def"
 status = "na(R17)"
-decision = "D53"
+decision = "D60"
+tags = ["spec:11:annotate"]
 
 [[test]]
 id = "relation__test_relation_with_annotation_chains_sql_comments"
@@ -410,7 +430,8 @@ ruby = "test_relation_with_annotation_chains_sql_comments"
 class = "ActiveRecord::RelationTest"
 kind = "def"
 status = "na(R17)"
-decision = "D53"
+decision = "D60"
+tags = ["spec:11:annotate"]
 
 [[test]]
 id = "relation__test_relation_with_annotation_filters_sql_comment_delimiters"
@@ -420,7 +441,8 @@ ruby = "test_relation_with_annotation_filters_sql_comment_delimiters"
 class = "ActiveRecord::RelationTest"
 kind = "def"
 status = "na(R17)"
-decision = "D53"
+decision = "D60"
+tags = ["spec:11:annotate"]
 
 [[test]]
 id = "relation__test_relation_with_annotation_includes_comment_in_count_query"
@@ -430,7 +452,8 @@ ruby = "test_relation_with_annotation_includes_comment_in_count_query"
 class = "ActiveRecord::RelationTest"
 kind = "def"
 status = "na(R17)"
-decision = "D53"
+decision = "D60"
+tags = ["spec:11:annotate"]
 
 [[test]]
 id = "relation__test_relation_with_annotation_includes_comment_in_update_all_query"
@@ -440,7 +463,8 @@ ruby = "test_relation_with_annotation_includes_comment_in_update_all_query"
 class = "ActiveRecord::RelationTest"
 kind = "def"
 status = "na(R17)"
-decision = "D53"
+decision = "D60"
+tags = ["spec:11:annotate"]
 
 [[test]]
 id = "relation__test_relation_with_annotation_includes_comment_in_delete_all_query"
@@ -450,7 +474,8 @@ ruby = "test_relation_with_annotation_includes_comment_in_delete_all_query"
 class = "ActiveRecord::RelationTest"
 kind = "def"
 status = "na(R17)"
-decision = "D53"
+decision = "D60"
+tags = ["spec:11:annotate"]
 
 [[test]]
 id = "relation__test_relation_without_annotation_does_not_include_an_empty_comment"
@@ -460,7 +485,8 @@ ruby = "test_relation_without_annotation_does_not_include_an_empty_comment"
 class = "ActiveRecord::RelationTest"
 kind = "def"
 status = "na(R17)"
-decision = "D53"
+decision = "D60"
+tags = ["spec:11:annotate"]
 
 [[test]]
 id = "relation__test_relation_with_optimizer_hints_filters_sql_comment_delimiters"
@@ -470,7 +496,8 @@ ruby = "test_relation_with_optimizer_hints_filters_sql_comment_delimiters"
 class = "ActiveRecord::RelationTest"
 kind = "def"
 status = "na(R17)"
-decision = "D53"
+decision = "D60"
+tags = ["spec:11:optimizer_hints"]
 
 [[test]]
 id = "relation__test_does_not_duplicate_optimizer_hints_on_merge"
@@ -480,7 +507,8 @@ ruby = "test_does_not_duplicate_optimizer_hints_on_merge"
 class = "ActiveRecord::RelationTest"
 kind = "def"
 status = "na(R17)"
-decision = "D53"
+decision = "D60"
+tags = ["spec:11:optimizer_hints"]
 
 [[test]]
 id = "relation__test_update_all_goes_through_normal_type_casting"
@@ -544,7 +572,8 @@ ruby = "test_can_unscope_empty_IN"
 class = "ActiveRecord::RelationTest"
 kind = "test"
 status = "na(R17)"
-decision = "D53"
+decision = "D60"
+tags = ["spec:11:unscope"]
 
 [[test]]
 id = "relation__test_no_queries_on_empty_relation_exists"

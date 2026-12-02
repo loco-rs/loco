@@ -110,7 +110,7 @@ area = "persistence"
 ruby = "test_insert_all_returns_requested_sql_fields"
 class = "InsertAllTest"
 kind = "def"
-status = "deferred(insert_returning_columns)"
+status = "deferred(insert-returning-columns)"
 
 [[test]]
 id = "insert_all__test_insert_all_can_skip_duplicate_records"
@@ -200,7 +200,7 @@ area = "persistence"
 ruby = "test_insert_all_and_upsert_all_with_expression_index"
 class = "InsertAllTest"
 kind = "def"
-status = "deferred(upsert_expression_target)"
+status = "deferred(upsert-expression-target)"
 
 [[test]]
 id = "insert_all__test_insert_all_and_upsert_all_raises_when_index_is_missing"
@@ -398,8 +398,7 @@ area = "persistence"
 ruby = "test_upsert_all_does_not_update_readonly_attributes"
 class = "InsertAllTest"
 kind = "def"
-status = "na(R17)"
-decision = "D53"
+status = "deferred(attr-readonly)"
 
 [[test]]
 id = "insert_all__test_upsert_all_does_not_update_primary_keys"
@@ -516,7 +515,7 @@ area = "persistence"
 ruby = "test_upsert_all_does_not_implicitly_set_timestamps_on_create_when_model_record_timestamps_is_false"
 class = "InsertAllTest"
 kind = "def"
-status = "deferred(record_timestamps)"
+status = "deferred(record-timestamps)"
 
 [[test]]
 id = "insert_all__test_upsert_all_implicitly_sets_timestamps_on_create_when_model_record_timestamps_is_false_but_overridden"
@@ -525,7 +524,7 @@ area = "persistence"
 ruby = "test_upsert_all_implicitly_sets_timestamps_on_create_when_model_record_timestamps_is_false_but_overridden"
 class = "InsertAllTest"
 kind = "def"
-status = "deferred(record_timestamps)"
+status = "deferred(record-timestamps)"
 
 [[test]]
 id = "insert_all__test_upsert_all_respects_created_at_precision_when_touched_implicitly"
@@ -561,7 +560,7 @@ area = "persistence"
 ruby = "test_upsert_all_does_not_implicitly_set_timestamps_on_update_when_model_record_timestamps_is_false"
 class = "InsertAllTest"
 kind = "def"
-status = "deferred(record_timestamps)"
+status = "deferred(record-timestamps)"
 
 [[test]]
 id = "insert_all__test_upsert_all_implicitly_sets_timestamps_on_update_when_model_record_timestamps_is_false_but_overridden"
@@ -570,7 +569,7 @@ area = "persistence"
 ruby = "test_upsert_all_implicitly_sets_timestamps_on_update_when_model_record_timestamps_is_false_but_overridden"
 class = "InsertAllTest"
 kind = "def"
-status = "deferred(record_timestamps)"
+status = "deferred(record-timestamps)"
 
 [[test]]
 id = "insert_all__test_upsert_all_implicitly_sets_timestamps_even_when_columns_are_aliased"
@@ -597,7 +596,7 @@ area = "persistence"
 ruby = "test_upsert_all_works_with_partitioned_indexes"
 class = "InsertAllTest"
 kind = "def"
-status = "deferred(partitioned_tables)"
+status = "deferred(partitioned-tables)"
 dialects = ["postgres"]
 
 [[test]]
@@ -617,7 +616,8 @@ ruby = "test_insert_all_on_relation"
 class = "InsertAllTest"
 kind = "def"
 status = "na(R17)"
-decision = "D53"
+decision = "D60"
+tags = ["spec:11:association-create"]
 
 [[test]]
 id = "insert_all__test_insert_all_on_relation_precedence"
@@ -627,7 +627,8 @@ ruby = "test_insert_all_on_relation_precedence"
 class = "InsertAllTest"
 kind = "def"
 status = "na(R17)"
-decision = "D53"
+decision = "D60"
+tags = ["spec:11:association-create"]
 
 [[test]]
 id = "insert_all__test_insert_all_resets_relation"
@@ -646,7 +647,8 @@ ruby = "test_insert_all_create_with"
 class = "InsertAllTest"
 kind = "def"
 status = "na(R17)"
-decision = "D53"
+decision = "D60"
+tags = ["spec:12.7"]
 
 [[test]]
 id = "insert_all__test_insert_all_has_many_through"
@@ -656,7 +658,8 @@ ruby = "test_insert_all_has_many_through"
 class = "InsertAllTest"
 kind = "def"
 status = "na(R17)"
-decision = "D53"
+decision = "D60"
+tags = ["spec:11:association-create"]
 
 [[test]]
 id = "insert_all__test_upsert_all_on_relation"
@@ -666,7 +669,8 @@ ruby = "test_upsert_all_on_relation"
 class = "InsertAllTest"
 kind = "def"
 status = "na(R17)"
-decision = "D53"
+decision = "D60"
+tags = ["spec:11:association-create"]
 
 [[test]]
 id = "insert_all__test_upsert_all_on_relation_precedence"
@@ -676,7 +680,8 @@ ruby = "test_upsert_all_on_relation_precedence"
 class = "InsertAllTest"
 kind = "def"
 status = "na(R17)"
-decision = "D53"
+decision = "D60"
+tags = ["spec:11:association-create"]
 
 [[test]]
 id = "insert_all__test_upsert_all_resets_relation"
@@ -695,7 +700,8 @@ ruby = "test_upsert_all_create_with"
 class = "InsertAllTest"
 kind = "def"
 status = "na(R17)"
-decision = "D53"
+decision = "D60"
+tags = ["spec:12.7"]
 
 [[test]]
 id = "insert_all__test_upsert_all_has_many_through"
@@ -705,7 +711,8 @@ ruby = "test_upsert_all_has_many_through"
 class = "InsertAllTest"
 kind = "def"
 status = "na(R17)"
-decision = "D53"
+decision = "D60"
+tags = ["spec:11:association-create"]
 
 [[test]]
 id = "insert_all__test_upsert_all_updates_using_provided_sql"

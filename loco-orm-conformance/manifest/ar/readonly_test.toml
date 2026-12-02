@@ -12,7 +12,8 @@ ruby = "test_cant_save_readonly_record"
 class = "ReadOnlyTest"
 kind = "def"
 status = "na(R17)"
-decision = "D53"
+decision = "D60"
+tags = ["spec:11:readonly"]
 
 [[test]]
 id = "readonly__test_cant_touch_readonly_record"
@@ -22,7 +23,8 @@ ruby = "test_cant_touch_readonly_record"
 class = "ReadOnlyTest"
 kind = "def"
 status = "na(R17)"
-decision = "D53"
+decision = "D60"
+tags = ["spec:11:readonly"]
 
 [[test]]
 id = "readonly__test_cant_touch_readonly_column"
@@ -31,8 +33,7 @@ area = "persistence"
 ruby = "test_cant_touch_readonly_column"
 class = "ReadOnlyTest"
 kind = "def"
-status = "na(R17)"
-decision = "D53"
+status = "deferred(attr-readonly)"
 
 [[test]]
 id = "readonly__test_cant_update_column_readonly_record"
@@ -42,7 +43,8 @@ ruby = "test_cant_update_column_readonly_record"
 class = "ReadOnlyTest"
 kind = "def"
 status = "na(R17)"
-decision = "D53"
+decision = "D60"
+tags = ["spec:11:readonly"]
 
 [[test]]
 id = "readonly__test_cant_update_columns_readonly_record"
@@ -52,7 +54,8 @@ ruby = "test_cant_update_columns_readonly_record"
 class = "ReadOnlyTest"
 kind = "def"
 status = "na(R17)"
-decision = "D53"
+decision = "D60"
+tags = ["spec:11:readonly"]
 
 [[test]]
 id = "readonly__test_find_with_readonly_option"
@@ -62,7 +65,8 @@ ruby = "test_find_with_readonly_option"
 class = "ReadOnlyTest"
 kind = "def"
 status = "na(R17)"
-decision = "D53"
+decision = "D60"
+tags = ["spec:11:readonly"]
 
 [[test]]
 id = "readonly__test_find_with_joins_option_does_not_imply_readonly"
@@ -72,7 +76,8 @@ ruby = "test_find_with_joins_option_does_not_imply_readonly"
 class = "ReadOnlyTest"
 kind = "def"
 status = "na(R17)"
-decision = "D53"
+decision = "D60"
+tags = ["spec:11:readonly"]
 
 [[test]]
 id = "readonly__test_has_many_find_readonly"
@@ -82,7 +87,8 @@ ruby = "test_has_many_find_readonly"
 class = "ReadOnlyTest"
 kind = "def"
 status = "na(R17)"
-decision = "D53"
+decision = "D60"
+tags = ["spec:11:readonly"]
 
 [[test]]
 id = "readonly__test_has_many_with_through_is_not_implicitly_marked_readonly"
@@ -92,7 +98,8 @@ ruby = "test_has_many_with_through_is_not_implicitly_marked_readonly"
 class = "ReadOnlyTest"
 kind = "def"
 status = "na(R17)"
-decision = "D53"
+decision = "D60"
+tags = ["spec:11:readonly"]
 
 [[test]]
 id = "readonly__test_has_many_with_through_is_not_implicitly_marked_readonly_while_finding_by_id"
@@ -102,7 +109,8 @@ ruby = "test_has_many_with_through_is_not_implicitly_marked_readonly_while_findi
 class = "ReadOnlyTest"
 kind = "def"
 status = "na(R17)"
-decision = "D53"
+decision = "D60"
+tags = ["spec:11:readonly"]
 
 [[test]]
 id = "readonly__test_has_many_with_through_is_not_implicitly_marked_readonly_while_finding_first"
@@ -112,7 +120,8 @@ ruby = "test_has_many_with_through_is_not_implicitly_marked_readonly_while_findi
 class = "ReadOnlyTest"
 kind = "def"
 status = "na(R17)"
-decision = "D53"
+decision = "D60"
+tags = ["spec:11:readonly"]
 
 [[test]]
 id = "readonly__test_has_many_with_through_is_not_implicitly_marked_readonly_while_finding_last"
@@ -122,7 +131,8 @@ ruby = "test_has_many_with_through_is_not_implicitly_marked_readonly_while_findi
 class = "ReadOnlyTest"
 kind = "def"
 status = "na(R17)"
-decision = "D53"
+decision = "D60"
+tags = ["spec:11:readonly"]
 
 [[test]]
 id = "readonly__test_readonly_scoping"
@@ -132,7 +142,8 @@ ruby = "test_readonly_scoping"
 class = "ReadOnlyTest"
 kind = "def"
 status = "na(R17)"
-decision = "D53"
+decision = "D60"
+tags = ["spec:11:readonly"]
 
 [[test]]
 id = "readonly__test_association_collection_method_missing_scoping_not_readonly"
@@ -142,4 +153,5 @@ ruby = "test_association_collection_method_missing_scoping_not_readonly"
 class = "ReadOnlyTest"
 kind = "def"
 status = "na(R17)"
-decision = "D53"
+decision = "D60"
+tags = ["spec:11:readonly"]

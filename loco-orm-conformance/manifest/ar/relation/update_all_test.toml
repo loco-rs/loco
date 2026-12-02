@@ -281,8 +281,7 @@ area = "querying"
 ruby = "test_update_all_cares_about_optimistic_locking"
 class = "UpdateAllTest"
 kind = "def"
-status = "na(R17)"
-decision = "D53"
+status = "port"
 
 [[test]]
 id = "relation__update_all__test_update_counters_cares_about_optimistic_locking"
@@ -291,8 +290,7 @@ area = "querying"
 ruby = "test_update_counters_cares_about_optimistic_locking"
 class = "UpdateAllTest"
 kind = "def"
-status = "na(R17)"
-decision = "D53"
+status = "port"
 
 [[test]]
 id = "relation__update_all__test_touch_all_cares_about_optimistic_locking"

@@ -75,7 +75,8 @@ ruby = "test_rewhere_on_root"
 class = "ActiveRecord::WhereTest"
 kind = "def"
 status = "na(R17)"
-decision = "D53"
+decision = "D60"
+tags = ["spec:11:rewhere"]
 
 [[test]]
 id = "relation__where__test_where_with_tuple_syntax"
@@ -570,8 +571,7 @@ area = "querying"
 ruby = "test_invert_where"
 class = "ActiveRecord::WhereTest"
 kind = "def"
-status = "na(R17)"
-decision = "D53"
+status = "port"
 
 [[test]]
 id = "relation__where__test_nested_conditional_on_enum"

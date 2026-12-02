@@ -120,7 +120,8 @@ ruby = "test_update_with_dirty_primary_key"
 class = "OptimisticLockingTest"
 kind = "def"
 status = "na(R17)"
-decision = "D53"
+decision = "D60"
+tags = ["spec:12.8"]
 
 [[test]]
 id = "locking__test_delete_with_dirty_primary_key"
@@ -130,7 +131,8 @@ ruby = "test_delete_with_dirty_primary_key"
 class = "OptimisticLockingTest"
 kind = "def"
 status = "na(R17)"
-decision = "D53"
+decision = "D60"
+tags = ["spec:12.8"]
 
 [[test]]
 id = "locking__test_destroy_with_dirty_primary_key"
@@ -140,7 +142,8 @@ ruby = "test_destroy_with_dirty_primary_key"
 class = "OptimisticLockingTest"
 kind = "def"
 status = "na(R17)"
-decision = "D53"
+decision = "D60"
+tags = ["spec:12.8"]
 
 [[test]]
 id = "locking__test_explicit_update_lock_column_raise_error"
@@ -302,8 +305,7 @@ area = "persistence"
 ruby = "test_readonly_attributes"
 class = "OptimisticLockingTest"
 kind = "def"
-status = "na(R17)"
-decision = "D53"
+status = "deferred(attr-readonly)"
 
 [[test]]
 id = "locking__test_quote_table_name_reserved_word_references"
@@ -449,7 +451,8 @@ ruby = "test_lock_raises_when_the_record_is_dirty"
 class = "PessimisticLockingTest"
 kind = "def"
 status = "na(R17)"
-decision = "D53"
+decision = "D60"
+tags = ["spec:12.8"]
 
 [[test]]
 id = "locking__test_locking_in_after_save_callback"

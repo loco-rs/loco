@@ -956,7 +956,7 @@ area = "persistence"
 ruby = "test_update_attribute_for_readonly_attribute"
 class = "PersistenceTest"
 kind = "def"
-status = "na(R09)"
+status = "deferred(attr-readonly)"
 
 [[test]]
 id = "persistence__test_update_attribute_with_one_updated"
@@ -992,7 +992,7 @@ area = "persistence"
 ruby = "test_update_attribute_for_readonly_attribute!"
 class = "PersistenceTest"
 kind = "def"
-status = "na(R09)"
+status = "deferred(attr-readonly)"
 
 [[test]]
 id = "persistence__test_update_attribute_with_one_updated_2"
@@ -1091,7 +1091,7 @@ area = "persistence"
 ruby = "test_update_column_for_readonly_attribute"
 class = "PersistenceTest"
 kind = "def"
-status = "na(R09)"
+status = "deferred(attr-readonly)"
 
 [[test]]
 id = "persistence__test_update_column_should_not_modify_updated_at"
@@ -1217,7 +1217,7 @@ area = "persistence"
 ruby = "test_update_columns_with_one_readonly_attribute"
 class = "PersistenceTest"
 kind = "def"
-status = "na(R09)"
+status = "deferred(attr-readonly)"
 
 [[test]]
 id = "persistence__test_update_columns_should_not_modify_updated_at"

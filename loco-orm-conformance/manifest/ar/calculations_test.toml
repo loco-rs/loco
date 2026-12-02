@@ -2038,7 +2038,8 @@ ruby = "test_minimum_and_maximum_on_tz_aware_attributes"
 class = "CalculationsTest"
 kind = "def"
 status = "na(R17)"
-decision = "D53"
+decision = "D60"
+tags = ["spec:12.20"]
 
 [[test]]
 id = "calculations__test_select_avg_with_group_by_as_virtual_attribute_with_sql"

@@ -92,8 +92,7 @@ area = "migrations"
 ruby = "test_invert_change_table"
 class = "ActiveRecord::Migration::CommandRecorderTest"
 kind = "def"
-status = "na(R17)"
-decision = "D53"
+status = "deferred(change-table)"
 
 [[test]]
 id = "migration__command_recorder__test_bulk_invert_change_table"
@@ -102,8 +101,7 @@ area = "migrations"
 ruby = "test_bulk_invert_change_table"
 class = "ActiveRecord::Migration::CommandRecorderTest"
 kind = "def"
-status = "na(R17)"
-decision = "D53"
+status = "deferred(change-table)"
 
 [[test]]
 id = "migration__command_recorder__test_invert_create_table"
@@ -166,8 +164,7 @@ area = "migrations"
 ruby = "test_invert_drop_table_with_multiple_tables"
 class = "ActiveRecord::Migration::CommandRecorderTest"
 kind = "def"
-status = "na(R17)"
-decision = "D53"
+status = "port"
 
 [[test]]
 id = "migration__command_recorder__test_invert_drop_table_with_multiple_tables_and_options"
@@ -176,8 +173,7 @@ area = "migrations"
 ruby = "test_invert_drop_table_with_multiple_tables_and_options"
 class = "ActiveRecord::Migration::CommandRecorderTest"
 kind = "def"
-status = "na(R17)"
-decision = "D53"
+status = "port"
 
 [[test]]
 id = "migration__command_recorder__test_invert_drop_table_with_multiple_tables_and_block"
@@ -186,8 +182,7 @@ area = "migrations"
 ruby = "test_invert_drop_table_with_multiple_tables_and_block"
 class = "ActiveRecord::Migration::CommandRecorderTest"
 kind = "def"
-status = "na(R17)"
-decision = "D53"
+status = "port"
 
 [[test]]
 id = "migration__command_recorder__test_invert_create_join_table"
@@ -286,8 +281,7 @@ area = "migrations"
 ruby = "test_invert_change_column_comment"
 class = "ActiveRecord::Migration::CommandRecorderTest"
 kind = "def"
-status = "na(R17)"
-decision = "D53"
+status = "deferred(schema-comments)"
 
 [[test]]
 id = "migration__command_recorder__test_invert_change_column_comment_with_from_and_to"
@@ -296,8 +290,7 @@ area = "migrations"
 ruby = "test_invert_change_column_comment_with_from_and_to"
 class = "ActiveRecord::Migration::CommandRecorderTest"
 kind = "def"
-status = "na(R17)"
-decision = "D53"
+status = "deferred(schema-comments)"
 
 [[test]]
 id = "migration__command_recorder__test_invert_change_column_comment_with_from_and_to_with_nil"
@@ -306,8 +299,7 @@ area = "migrations"
 ruby = "test_invert_change_column_comment_with_from_and_to_with_nil"
 class = "ActiveRecord::Migration::CommandRecorderTest"
 kind = "def"
-status = "na(R17)"
-decision = "D53"
+status = "deferred(schema-comments)"
 
 [[test]]
 id = "migration__command_recorder__test_invert_change_table_comment"
@@ -316,8 +308,7 @@ area = "migrations"
 ruby = "test_invert_change_table_comment"
 class = "ActiveRecord::Migration::CommandRecorderTest"
 kind = "def"
-status = "na(R17)"
-decision = "D53"
+status = "deferred(schema-comments)"
 
 [[test]]
 id = "migration__command_recorder__test_invert_change_table_comment_with_from_and_to"
@@ -326,8 +317,7 @@ area = "migrations"
 ruby = "test_invert_change_table_comment_with_from_and_to"
 class = "ActiveRecord::Migration::CommandRecorderTest"
 kind = "def"
-status = "na(R17)"
-decision = "D53"
+status = "deferred(schema-comments)"
 
 [[test]]
 id = "migration__command_recorder__test_invert_change_table_comment_with_from_and_to_with_nil"
@@ -336,8 +326,7 @@ area = "migrations"
 ruby = "test_invert_change_table_comment_with_from_and_to_with_nil"
 class = "ActiveRecord::Migration::CommandRecorderTest"
 kind = "def"
-status = "na(R17)"
-decision = "D53"
+status = "deferred(schema-comments)"
 
 [[test]]
 id = "migration__command_recorder__test_invert_change_column_null"
@@ -508,8 +497,7 @@ area = "migrations"
 ruby = "test_invert_rename_index"
 class = "ActiveRecord::Migration::CommandRecorderTest"
 kind = "def"
-status = "na(R17)"
-decision = "D53"
+status = "deferred(rename-index)"
 
 [[test]]
 id = "migration__command_recorder__test_invert_add_timestamps"

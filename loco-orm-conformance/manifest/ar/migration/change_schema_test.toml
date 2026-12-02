@@ -94,8 +94,7 @@ area = "migrations"
 ruby = "test_create_table_with_primary_key_prefix_as_table_name_with_underscore"
 class = "ActiveRecord::Migration::ChangeSchemaTest"
 kind = "def"
-status = "na(R17)"
-decision = "D53"
+status = "deferred(primary-key-prefix-type)"
 
 [[test]]
 id = "migration__change_schema__test_create_table_with_primary_key_prefix_as_table_name"
@@ -104,8 +103,7 @@ area = "migrations"
 ruby = "test_create_table_with_primary_key_prefix_as_table_name"
 class = "ActiveRecord::Migration::ChangeSchemaTest"
 kind = "def"
-status = "na(R17)"
-decision = "D53"
+status = "deferred(primary-key-prefix-type)"
 
 [[test]]
 id = "migration__change_schema__test_create_table_raises_when_redefining_primary_key_column"
@@ -286,7 +284,7 @@ area = "migrations"
 ruby = "test_drop_table_if_exists"
 class = "ActiveRecord::Migration::ChangeSchemaTest"
 kind = "def"
-status = "deferred(drop_table_if_exists)"
+status = "deferred(ddl-if-exists)"
 
 [[test]]
 id = "migration__change_schema__test_drop_tables_if_exists"
@@ -295,7 +293,7 @@ area = "migrations"
 ruby = "test_drop_tables_if_exists"
 class = "ActiveRecord::Migration::ChangeSchemaTest"
 kind = "def"
-status = "deferred(drop_table_if_exists)"
+status = "deferred(ddl-if-exists)"
 
 [[test]]
 id = "migration__change_schema__test_drop_table_if_exists_nothing_raised"
@@ -304,7 +302,7 @@ area = "migrations"
 ruby = "test_drop_table_if_exists_nothing_raised"
 class = "ActiveRecord::Migration::ChangeSchemaTest"
 kind = "def"
-status = "deferred(drop_table_if_exists)"
+status = "deferred(ddl-if-exists)"
 
 [[test]]
 id = "migration__change_schema__test_drop_tables_if_exists_nothing_raised"
@@ -313,7 +311,7 @@ area = "migrations"
 ruby = "test_drop_tables_if_exists_nothing_raised"
 class = "ActiveRecord::Migration::ChangeSchemaTest"
 kind = "def"
-status = "deferred(drop_table_if_exists)"
+status = "deferred(ddl-if-exists)"
 
 [[test]]
 id = "migration__change_schema__test_create_table_with_force_cascade_drops_dependent_objects"
@@ -322,5 +320,5 @@ area = "migrations"
 ruby = "test_create_table_with_force_cascade_drops_dependent_objects"
 class = "ActiveRecord::Migration::ChangeSchemaWithDependentObjectsTest"
 kind = "def"
-status = "deferred(create_table_force_cascade)"
+status = "deferred(create-table-force-cascade)"
 dialects = ["postgres"]

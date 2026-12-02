@@ -38,8 +38,7 @@ area = "migrations"
 ruby = "test_finds_migrations"
 class = "MigratorTest"
 kind = "def"
-status = "na(R17)"
-decision = "D53"
+status = "deferred(migration-paths)"
 
 [[test]]
 id = "migrator__test_finds_migrations_in_subdirectories"
@@ -48,8 +47,7 @@ area = "migrations"
 ruby = "test_finds_migrations_in_subdirectories"
 class = "MigratorTest"
 kind = "def"
-status = "na(R17)"
-decision = "D53"
+status = "deferred(migration-paths)"
 
 [[test]]
 id = "migrator__test_finds_migrations_from_two_directories"
@@ -58,8 +56,7 @@ area = "migrations"
 ruby = "test_finds_migrations_from_two_directories"
 class = "MigratorTest"
 kind = "def"
-status = "na(R17)"
-decision = "D53"
+status = "deferred(migration-paths)"
 
 [[test]]
 id = "migrator__test_finds_migrations_in_numbered_directory"
@@ -68,8 +65,7 @@ area = "migrations"
 ruby = "test_finds_migrations_in_numbered_directory"
 class = "MigratorTest"
 kind = "def"
-status = "na(R17)"
-decision = "D53"
+status = "deferred(migration-paths)"
 
 [[test]]
 id = "migrator__test_relative_migrations"
@@ -78,8 +74,7 @@ area = "migrations"
 ruby = "test_relative_migrations"
 class = "MigratorTest"
 kind = "def"
-status = "na(R17)"
-decision = "D53"
+status = "deferred(migration-paths)"
 
 [[test]]
 id = "migrator__test_finds_pending_migrations"
@@ -124,8 +119,7 @@ area = "migrations"
 ruby = "test_migrations_status_in_subdirectories"
 class = "MigratorTest"
 kind = "def"
-status = "na(R17)"
-decision = "D53"
+status = "deferred(migration-paths)"
 
 [[test]]
 id = "migrator__test_migrations_status_with_schema_define_in_subdirectories"
@@ -134,8 +128,7 @@ area = "migrations"
 ruby = "test_migrations_status_with_schema_define_in_subdirectories"
 class = "MigratorTest"
 kind = "def"
-status = "na(R17)"
-decision = "D53"
+status = "deferred(migration-paths)"
 
 [[test]]
 id = "migrator__test_migrations_status_from_two_directories"
@@ -144,8 +137,7 @@ area = "migrations"
 ruby = "test_migrations_status_from_two_directories"
 class = "MigratorTest"
 kind = "def"
-status = "na(R17)"
-decision = "D53"
+status = "deferred(migration-paths)"
 
 [[test]]
 id = "migrator__test_migrator_interleaved_migrations"

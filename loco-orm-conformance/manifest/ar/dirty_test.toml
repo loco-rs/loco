@@ -11,7 +11,9 @@ area = "persistence"
 ruby = "test_attribute_changes"
 class = "DirtyTest"
 kind = "def"
-status = "na(R11)"
+status = "na(R17)"
+decision = "D60"
+tags = ["spec:12.8"]
 
 [[test]]
 id = "dirty__test_time_attributes_changes_with_time_zone"
@@ -65,7 +67,9 @@ area = "persistence"
 ruby = "test_restore_attribute!"
 class = "DirtyTest"
 kind = "def"
-status = "na(R11)"
+status = "na(R17)"
+decision = "D60"
+tags = ["spec:12.8"]
 
 [[test]]
 id = "dirty__test_clear_attribute_change"
@@ -74,7 +78,9 @@ area = "persistence"
 ruby = "test_clear_attribute_change"
 class = "DirtyTest"
 kind = "def"
-status = "na(R11)"
+status = "na(R17)"
+decision = "D60"
+tags = ["spec:12.8"]
 
 [[test]]
 id = "dirty__test_nullable_number_not_marked_as_changed_if_new_value_is_blank"
@@ -164,7 +170,9 @@ area = "persistence"
 ruby = "test_attribute_will_change!"
 class = "DirtyTest"
 kind = "def"
-status = "na(R11)"
+status = "na(R17)"
+decision = "D60"
+tags = ["spec:12.8"]
 
 [[test]]
 id = "dirty__test_virtual_attribute_will_change"
@@ -227,7 +235,9 @@ area = "persistence"
 ruby = "test_changed_attributes_should_be_preserved_if_save_failure"
 class = "DirtyTest"
 kind = "def"
-status = "na(R11)"
+status = "na(R17)"
+decision = "D60"
+tags = ["spec:12.8"]
 
 [[test]]
 id = "dirty__test_reload_should_clear_changed_attributes"
@@ -236,7 +246,9 @@ area = "persistence"
 ruby = "test_reload_should_clear_changed_attributes"
 class = "DirtyTest"
 kind = "def"
-status = "na(R11)"
+status = "na(R17)"
+decision = "D60"
+tags = ["spec:12.8"]
 
 [[test]]
 id = "dirty__test_dup_objects_should_not_copy_dirty_flag_from_creator"
@@ -317,7 +329,9 @@ area = "persistence"
 ruby = "test_previous_changes"
 class = "DirtyTest"
 kind = "def"
-status = "na(R11)"
+status = "na(R17)"
+decision = "D60"
+tags = ["spec:12.8"]
 
 [[test]]
 id = "dirty__test_field_named_field"
@@ -407,7 +421,9 @@ area = "persistence"
 ruby = "test_attribute_changed?_doesn't_compute_in-place_changes_for_unrelated_attributes"
 class = "DirtyTest"
 kind = "test"
-status = "na(R11)"
+status = "na(R17)"
+decision = "D60"
+tags = ["spec:12.8"]
 
 [[test]]
 id = "dirty__test_attribute_will_change_doesn_t_try_to_save_non_persistable_attributes"
@@ -470,7 +486,9 @@ area = "persistence"
 ruby = "test_saved_change_to_attribute?_returns_whether_a_change_occurred_in_the_last_save"
 class = "DirtyTest"
 kind = "test"
-status = "na(R11)"
+status = "na(R17)"
+decision = "D60"
+tags = ["spec:12.8"]
 
 [[test]]
 id = "dirty__test_saved_change_to_attribute_returns_the_change_that_occurred_in_the_last_save"
@@ -479,7 +497,9 @@ area = "persistence"
 ruby = "test_saved_change_to_attribute_returns_the_change_that_occurred_in_the_last_save"
 class = "DirtyTest"
 kind = "test"
-status = "na(R11)"
+status = "na(R17)"
+decision = "D60"
+tags = ["spec:12.8"]
 
 [[test]]
 id = "dirty__test_attribute_before_last_save_returns_the_original_value_before_saving"
@@ -488,7 +508,9 @@ area = "persistence"
 ruby = "test_attribute_before_last_save_returns_the_original_value_before_saving"
 class = "DirtyTest"
 kind = "test"
-status = "na(R11)"
+status = "na(R17)"
+decision = "D60"
+tags = ["spec:12.8"]
 
 [[test]]
 id = "dirty__test_saved_changes_returns_whether_the_last_call_to_save_changed_anything"
@@ -497,7 +519,9 @@ area = "persistence"
 ruby = "test_saved_changes?_returns_whether_the_last_call_to_save_changed_anything"
 class = "DirtyTest"
 kind = "test"
-status = "na(R11)"
+status = "na(R17)"
+decision = "D60"
+tags = ["spec:12.8"]
 
 [[test]]
 id = "dirty__test_saved_changes_returns_a_hash_of_all_the_changes_that_occurred"
@@ -506,7 +530,9 @@ area = "persistence"
 ruby = "test_saved_changes_returns_a_hash_of_all_the_changes_that_occurred"
 class = "DirtyTest"
 kind = "test"
-status = "na(R11)"
+status = "na(R17)"
+decision = "D60"
+tags = ["spec:12.8"]
 
 [[test]]
 id = "dirty__test_changed_in_after_callbacks_returns_false"
@@ -515,7 +541,9 @@ area = "persistence"
 ruby = "test_changed?_in_after_callbacks_returns_false"
 class = "DirtyTest"
 kind = "test"
-status = "na(R11)"
+status = "na(R17)"
+decision = "D60"
+tags = ["spec:12.8"]
 
 [[test]]
 id = "dirty__test_changed_in_around_callbacks_after_yield_returns_false"
@@ -524,7 +552,9 @@ area = "persistence"
 ruby = "test_changed?_in_around_callbacks_after_yield_returns_false"
 class = "DirtyTest"
 kind = "test"
-status = "na(R11)"
+status = "na(R17)"
+decision = "D60"
+tags = ["spec:12.8"]
 
 [[test]]
 id = "dirty__test_partial_insert_off_with_unchanged_default_function_attribute"
@@ -560,4 +590,6 @@ area = "persistence"
 ruby = "test_attribute_changed?_properly_type_casts_enum_values"
 class = "DirtyTest"
 kind = "test"
-status = "na(R11)"
+status = "na(R17)"
+decision = "D60"
+tags = ["spec:12.8"]

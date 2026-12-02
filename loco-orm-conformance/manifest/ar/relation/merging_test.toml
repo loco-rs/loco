@@ -12,7 +12,8 @@ ruby = "test_merge_in_clause"
 class = "RelationMergingTest"
 kind = "def"
 status = "na(R17)"
-decision = "D53"
+decision = "D60"
+tags = ["spec:11:merge"]
 
 [[test]]
 id = "relation__merging__test_merge_between_clause"
@@ -22,7 +23,8 @@ ruby = "test_merge_between_clause"
 class = "RelationMergingTest"
 kind = "def"
 status = "na(R17)"
-decision = "D53"
+decision = "D60"
+tags = ["spec:11:merge"]
 
 [[test]]
 id = "relation__merging__test_merge_or_clause"
@@ -32,7 +34,8 @@ ruby = "test_merge_or_clause"
 class = "RelationMergingTest"
 kind = "def"
 status = "na(R17)"
-decision = "D53"
+decision = "D60"
+tags = ["spec:11:merge"]
 
 [[test]]
 id = "relation__merging__test_merge_not_in_clause"
@@ -42,7 +45,8 @@ ruby = "test_merge_not_in_clause"
 class = "RelationMergingTest"
 kind = "def"
 status = "na(R17)"
-decision = "D53"
+decision = "D60"
+tags = ["spec:11:merge"]
 
 [[test]]
 id = "relation__merging__test_merge_not_range_clause"
@@ -52,7 +56,8 @@ ruby = "test_merge_not_range_clause"
 class = "RelationMergingTest"
 kind = "def"
 status = "na(R17)"
-decision = "D53"
+decision = "D60"
+tags = ["spec:11:merge"]
 
 [[test]]
 id = "relation__merging__test_merge_doesnt_duplicate_same_clauses"
@@ -62,7 +67,8 @@ ruby = "test_merge_doesnt_duplicate_same_clauses"
 class = "RelationMergingTest"
 kind = "def"
 status = "na(R17)"
-decision = "D53"
+decision = "D60"
+tags = ["spec:11:merge"]
 
 [[test]]
 id = "relation__merging__test_relation_merging"
@@ -72,7 +78,8 @@ ruby = "test_relation_merging"
 class = "RelationMergingTest"
 kind = "def"
 status = "na(R17)"
-decision = "D53"
+decision = "D60"
+tags = ["spec:11:merge"]
 
 [[test]]
 id = "relation__merging__test_relation_to_sql"
@@ -91,7 +98,8 @@ ruby = "test_relation_merging_with_arel_equalities_keeps_last_equality"
 class = "RelationMergingTest"
 kind = "def"
 status = "na(R17)"
-decision = "D53"
+decision = "D60"
+tags = ["spec:11:merge"]
 
 [[test]]
 id = "relation__merging__test_relation_merging_with_arel_equalities_keeps_last_equality_with_non_attribute_left_hand"
@@ -101,7 +109,8 @@ ruby = "test_relation_merging_with_arel_equalities_keeps_last_equality_with_non_
 class = "RelationMergingTest"
 kind = "def"
 status = "na(R17)"
-decision = "D53"
+decision = "D60"
+tags = ["spec:11:merge"]
 
 [[test]]
 id = "relation__merging__test_relation_merging_with_eager_load"
@@ -111,7 +120,8 @@ ruby = "test_relation_merging_with_eager_load"
 class = "RelationMergingTest"
 kind = "def"
 status = "na(R17)"
-decision = "D53"
+decision = "D60"
+tags = ["spec:11:merge"]
 
 [[test]]
 id = "relation__merging__test_relation_merging_with_locks"
@@ -121,7 +131,8 @@ ruby = "test_relation_merging_with_locks"
 class = "RelationMergingTest"
 kind = "def"
 status = "na(R17)"
-decision = "D53"
+decision = "D60"
+tags = ["spec:11:merge"]
 
 [[test]]
 id = "relation__merging__test_relation_merging_with_preload"
@@ -131,7 +142,8 @@ ruby = "test_relation_merging_with_preload"
 class = "RelationMergingTest"
 kind = "def"
 status = "na(R17)"
-decision = "D53"
+decision = "D60"
+tags = ["spec:11:merge"]
 
 [[test]]
 id = "relation__merging__test_relation_merging_with_joins"
@@ -141,7 +153,8 @@ ruby = "test_relation_merging_with_joins"
 class = "RelationMergingTest"
 kind = "def"
 status = "na(R17)"
-decision = "D53"
+decision = "D60"
+tags = ["spec:11:merge"]
 
 [[test]]
 id = "relation__merging__test_relation_merging_with_left_outer_joins"
@@ -151,7 +164,8 @@ ruby = "test_relation_merging_with_left_outer_joins"
 class = "RelationMergingTest"
 kind = "def"
 status = "na(R17)"
-decision = "D53"
+decision = "D60"
+tags = ["spec:11:merge"]
 
 [[test]]
 id = "relation__merging__test_relation_merging_with_skip_query_cache"
@@ -170,7 +184,8 @@ ruby = "test_relation_merging_with_association"
 class = "RelationMergingTest"
 kind = "def"
 status = "na(R17)"
-decision = "D53"
+decision = "D60"
+tags = ["spec:11:merge"]
 
 [[test]]
 id = "relation__merging__test_merge_collapses_wheres_from_the_lhs_only"
@@ -180,7 +195,8 @@ ruby = "test_merge_collapses_wheres_from_the_LHS_only"
 class = "RelationMergingTest"
 kind = "test"
 status = "na(R17)"
-decision = "D53"
+decision = "D60"
+tags = ["spec:11:merge"]
 
 [[test]]
 id = "relation__merging__test_merging_reorders_bind_params"
@@ -190,7 +206,8 @@ ruby = "test_merging_reorders_bind_params"
 class = "RelationMergingTest"
 kind = "def"
 status = "na(R17)"
-decision = "D53"
+decision = "D60"
+tags = ["spec:11:merge"]
 
 [[test]]
 id = "relation__merging__test_merging_compares_symbols_and_strings_as_equal"
@@ -200,7 +217,8 @@ ruby = "test_merging_compares_symbols_and_strings_as_equal"
 class = "RelationMergingTest"
 kind = "def"
 status = "na(R17)"
-decision = "D53"
+decision = "D60"
+tags = ["spec:11:merge"]
 
 [[test]]
 id = "relation__merging__test_merging_with_from_clause"
@@ -210,7 +228,8 @@ ruby = "test_merging_with_from_clause"
 class = "RelationMergingTest"
 kind = "def"
 status = "na(R17)"
-decision = "D53"
+decision = "D60"
+tags = ["spec:11:merge"]
 
 [[test]]
 id = "relation__merging__test_merging_with_from_clause_on_different_class"
@@ -220,7 +239,8 @@ ruby = "test_merging_with_from_clause_on_different_class"
 class = "RelationMergingTest"
 kind = "def"
 status = "na(R17)"
-decision = "D53"
+decision = "D60"
+tags = ["spec:11:merge"]
 
 [[test]]
 id = "relation__merging__test_merging_with_order_with_binds"
@@ -230,7 +250,8 @@ ruby = "test_merging_with_order_with_binds"
 class = "RelationMergingTest"
 kind = "def"
 status = "na(R17)"
-decision = "D53"
+decision = "D60"
+tags = ["spec:11:merge"]
 
 [[test]]
 id = "relation__merging__test_merging_with_order_without_binds"
@@ -240,7 +261,8 @@ ruby = "test_merging_with_order_without_binds"
 class = "RelationMergingTest"
 kind = "def"
 status = "na(R17)"
-decision = "D53"
+decision = "D60"
+tags = ["spec:11:merge"]
 
 [[test]]
 id = "relation__merging__test_merging_annotations_respects_merge_order"
@@ -250,7 +272,8 @@ ruby = "test_merging_annotations_respects_merge_order"
 class = "RelationMergingTest"
 kind = "def"
 status = "na(R17)"
-decision = "D53"
+decision = "D60"
+tags = ["spec:11:merge"]
 
 [[test]]
 id = "relation__merging__test_merging_duplicated_annotations"
@@ -260,7 +283,8 @@ ruby = "test_merging_duplicated_annotations"
 class = "RelationMergingTest"
 kind = "def"
 status = "na(R17)"
-decision = "D53"
+decision = "D60"
+tags = ["spec:11:merge"]
 
 [[test]]
 id = "relation__merging__test_merging_where_relations"
@@ -270,7 +294,8 @@ ruby = "test_merging_where_relations"
 class = "MergingDifferentRelationsTest"
 kind = "test"
 status = "na(R17)"
-decision = "D53"
+decision = "D60"
+tags = ["spec:11:merge"]
 
 [[test]]
 id = "relation__merging__test_merging_order_relations"
@@ -280,7 +305,8 @@ ruby = "test_merging_order_relations"
 class = "MergingDifferentRelationsTest"
 kind = "test"
 status = "na(R17)"
-decision = "D53"
+decision = "D60"
+tags = ["spec:11:merge"]
 
 [[test]]
 id = "relation__merging__test_merging_order_relations_using_a_hash_argument"
@@ -290,7 +316,8 @@ ruby = "test_merging_order_relations_(using_a_hash_argument)"
 class = "MergingDifferentRelationsTest"
 kind = "test"
 status = "na(R17)"
-decision = "D53"
+decision = "D60"
+tags = ["spec:11:merge"]
 
 [[test]]
 id = "relation__merging__test_relation_merging_using_a_proc_argument"
@@ -300,7 +327,8 @@ ruby = "test_relation_merging_(using_a_proc_argument)"
 class = "MergingDifferentRelationsTest"
 kind = "test"
 status = "na(R17)"
-decision = "D53"
+decision = "D60"
+tags = ["spec:11:merge"]
 
 [[test]]
 id = "relation__merging__test_merging_where_relation_having_arel_equality_with_null_relation"
@@ -310,7 +338,8 @@ ruby = "test_merging_where_relation_having_arel_equality_with_null_relation"
 class = "MergingDifferentRelationsTest"
 kind = "test"
 status = "na(R17)"
-decision = "D53"
+decision = "D60"
+tags = ["spec:11:merge"]
 
 [[test]]
 id = "relation__merging__test_merging_relation_with_common_table_expression"
@@ -320,7 +349,8 @@ ruby = "test_merging_relation_with_common_table_expression"
 class = "MergingDifferentRelationsTest"
 kind = "test"
 status = "na(R17)"
-decision = "D53"
+decision = "D60"
+tags = ["spec:11:merge"]
 
 [[test]]
 id = "relation__merging__test_merging_multiple_relations_with_common_table_expression"
@@ -330,7 +360,8 @@ ruby = "test_merging_multiple_relations_with_common_table_expression"
 class = "MergingDifferentRelationsTest"
 kind = "test"
 status = "na(R17)"
-decision = "D53"
+decision = "D60"
+tags = ["spec:11:merge"]
 
 [[test]]
 id = "relation__merging__test_relation_merger_leaves_to_database_to_decide_what_to_do_when_multiple_ctes_with_same_alias_are_passed"
@@ -340,4 +371,5 @@ ruby = "test_relation_merger_leaves_to_database_to_decide_what_to_do_when_multip
 class = "MergingDifferentRelationsTest"
 kind = "test"
 status = "na(R17)"
-decision = "D53"
+decision = "D60"
+tags = ["spec:11:merge"]

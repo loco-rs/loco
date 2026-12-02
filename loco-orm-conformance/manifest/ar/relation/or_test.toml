@@ -119,7 +119,9 @@ area = "querying"
 ruby = "test_or_with_unscope_where"
 class = "ActiveRecord::OrTest"
 kind = "def"
-status = "na(R06)"
+status = "na(R17)"
+decision = "D60"
+tags = ["spec:11:unscope"]
 
 [[test]]
 id = "relation__or__test_or_with_unscope_where_column"
@@ -128,7 +130,9 @@ area = "querying"
 ruby = "test_or_with_unscope_where_column"
 class = "ActiveRecord::OrTest"
 kind = "def"
-status = "na(R06)"
+status = "na(R17)"
+decision = "D60"
+tags = ["spec:11:unscope"]
 
 [[test]]
 id = "relation__or__test_or_with_unscope_order"
@@ -137,7 +141,9 @@ area = "querying"
 ruby = "test_or_with_unscope_order"
 class = "ActiveRecord::OrTest"
 kind = "def"
-status = "na(R06)"
+status = "na(R17)"
+decision = "D60"
+tags = ["spec:11:unscope"]
 
 [[test]]
 id = "relation__or__test_or_with_incompatible_unscope"
