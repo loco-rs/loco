@@ -37,7 +37,10 @@ fn register_functions(tera: &mut Tera) {
 /// Tera instances. Not on the config renderer: no request is in scope there.
 fn register_app_functions(tera: &mut Tera) {
     #[cfg(feature = "auth_session")]
-    crate::controller::middleware::forgery_protection::tera_functions::register(tera);
+    {
+        crate::controller::middleware::forgery_protection::tera_functions::register(tera);
+        crate::controller::middleware::flash::tera_functions::register(tera);
+    }
     #[cfg(not(feature = "auth_session"))]
     let _ = tera;
 }

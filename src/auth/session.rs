@@ -59,14 +59,14 @@ use axum::{
     http::{header, request::Parts, StatusCode},
     response::{IntoResponse, IntoResponseParts, Response, ResponseParts},
 };
-use serde::{de::DeserializeOwned, Serialize};
+use serde::{de::DeserializeOwned, Deserialize, Serialize};
 use serde_json::Value;
 
 use super::{
     cookies::{self, CookieOptions, SignedCookies, DEFAULT_SESSION_COOKIE},
     session_store::{self, Op, Restored, SessionStore},
 };
-use crate::{app::AppContext, Error, Result};
+use crate::{app::AppContext, validation::ModelValidationErrors, Error, Result};
 
 /// The session key holding the signed-in user's id.
 pub const USER_ID_KEY: &str = "_uid";
@@ -78,6 +78,39 @@ const SERVER_SEAL_TTL: u64 = 60 * 60 * 24 * 365 * 10;
 /// Browsers drop cookies over 4096 bytes (name, value and attributes); stay
 /// well under so a full session is an error here, not a silent sign-out.
 const MAX_COOKIE_VALUE: usize = 3800;
+
+/// How long a flash cookie stays readable. A flash is meant for the very next
+/// page; this only bounds one that is never shown.
+const FLASH_SEAL_TTL: u64 = 60 * 60;
+
+/// Form fields [`Session::flash_input`] never carries over: a cookie the
+/// browser can read is no place for a secret.
+const SECRET_FIELDS: [&str; 3] = ["password", "password_confirmation", "current_password"];
+
+/// The name of the flash cookie that goes with the session cookie
+/// `session_cookie`.
+pub(crate) fn flash_cookie_name(session_cookie: &str) -> String {
+    format!("{session_cookie}_flash")
+}
+
+/// What survives one redirect: messages (`m`), field errors (`e`) and the
+/// submitted input (`i`). Kept in its own signed cookie, apart from the
+/// session data, so consuming it never rewrites the session.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+pub(crate) struct FlashData {
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub m: BTreeMap<String, String>,
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub e: BTreeMap<String, Vec<String>>,
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub i: BTreeMap<String, Value>,
+}
+
+impl FlashData {
+    pub(crate) fn is_empty(&self) -> bool {
+        self.m.is_empty() && self.e.is_empty() && self.i.is_empty()
+    }
+}
 
 /// The session. See the [module docs](self).
 ///
@@ -95,6 +128,8 @@ pub struct Session {
     /// Sign-in asked to be remembered ([`remember`](Self::remember)).
     remember: bool,
     server: Option<Server>,
+    /// Set once a flash method is called; written to its own cookie.
+    flash: Option<FlashData>,
 }
 
 /// What a server-side session knows beyond the data.
@@ -199,6 +234,7 @@ impl Session {
             dirty: false,
             remember: false,
             server: None,
+            flash: None,
         }
     }
 
@@ -355,6 +391,7 @@ impl Session {
                 restored,
                 refresh,
             }),
+            flash: None,
         })
     }
 
@@ -462,6 +499,101 @@ impl Session {
         self.data.is_empty()
     }
 
+    /// Carries `msg` across the next redirect under `key` (`"notice"`,
+    /// `"alert"`, ...), Rails' `flash[:notice] = ...`. The next HTML page
+    /// shows it with the `flash()` Tera function, or a handler reads it with
+    /// the [`Flash`] extractor; it is shown once. Return the session from the
+    /// handler.
+    ///
+    /// Flash data lives in its own signed cookie, so it works the same on
+    /// every session store and never rewrites a stored session.
+    ///
+    /// # Errors
+    ///
+    /// When the flash data would no longer fit in a cookie.
+    pub fn flash(mut self, key: &str, msg: impl Into<String>) -> Result<Self> {
+        self.flash_mut().m.insert(key.to_string(), msg.into());
+        self.check_flash_size("flash")?;
+        Ok(self)
+    }
+
+    /// Carries validation errors across the next redirect, read in templates
+    /// with `field_errors(name="title")`. Each message is the error's
+    /// `message`, or its `code` when it has none. Replaces errors flashed
+    /// earlier.
+    ///
+    /// # Errors
+    ///
+    /// When the flash data would no longer fit in a cookie.
+    pub fn flash_errors(mut self, errors: &ModelValidationErrors) -> Result<Self> {
+        let map = errors
+            .errors
+            .iter()
+            .map(|(field, list)| {
+                let messages = list
+                    .iter()
+                    .map(|e| e.message.clone().unwrap_or_else(|| e.code.clone()))
+                    .collect();
+                (field.clone(), messages)
+            })
+            .collect();
+        self.flash_mut().e = map;
+        self.check_flash_size("flash_errors")?;
+        Ok(self)
+    }
+
+    /// Carries the submitted form across the next redirect, read in
+    /// templates with `old(name="title")`. `input` must serialize to an
+    /// object; `password`, `password_confirmation` and `current_password`
+    /// are dropped, never echoed back. Replaces input flashed earlier.
+    ///
+    /// # Errors
+    ///
+    /// When `input` is not an object, or is too large for a cookie.
+    pub fn flash_input<T: Serialize>(mut self, input: &T) -> Result<Self> {
+        let Value::Object(fields) = serde_json::to_value(input)? else {
+            return Err(Error::Message(
+                "flash_input needs something that serializes to an object, such as the form \
+                 params struct"
+                    .to_string(),
+            ));
+        };
+        self.flash_mut().i = fields
+            .into_iter()
+            .filter(|(name, _)| !SECRET_FIELDS.contains(&name.as_str()))
+            .collect();
+        self.check_flash_size("flash_input")?;
+        Ok(self)
+    }
+
+    /// The flash being written, starting from one the browser still holds
+    /// (one no page has shown yet).
+    fn flash_mut(&mut self) -> &mut FlashData {
+        if self.flash.is_none() {
+            let held = self
+                .jar
+                .get(&flash_cookie_name(&self.name))
+                .and_then(|c| cookies::unseal::<FlashData>(c.value()))
+                .unwrap_or_default();
+            self.flash = Some(held);
+        }
+        self.flash.get_or_insert_default()
+    }
+
+    fn check_flash_size(&self, method: &str) -> Result<()> {
+        let Some(flash) = &self.flash else {
+            return Ok(());
+        };
+        let size = cookies::seal(flash, FLASH_SEAL_TTL)?.len();
+        if size > MAX_COOKIE_VALUE {
+            return Err(Error::Message(format!(
+                "{method} is too large for a cookie ({size} bytes encoded, over the \
+                 {MAX_COOKIE_VALUE} that fit); redirect with fewer or shorter fields"
+            )));
+        }
+        Ok(())
+    }
+
     fn touch(&mut self) {
         self.dirty = true;
     }
@@ -495,7 +627,19 @@ impl Session {
             dirty,
             remember,
             server,
+            flash,
         } = self;
+        let jar = match flash {
+            Some(flash) if !flash.is_empty() => {
+                let cookie = jar
+                    .options()
+                    .clone()
+                    .with_max_age(None)
+                    .cookie(flash_cookie_name(&name), cookies::seal(&flash, FLASH_SEAL_TTL)?);
+                jar.add(cookie)
+            }
+            _ => jar,
+        };
         let Some(server) = server else {
             if !dirty {
                 return Ok((jar, None));
@@ -645,6 +789,72 @@ impl IntoResponseParts for Session {
             }
             Err(err) => Err(err.into_response()),
         }
+    }
+}
+
+/// The flash a previous request left for this one: messages, field errors and
+/// old input. See [`Session::flash`].
+///
+/// Needs the `flash` middleware (part of the default stack, active when
+/// `auth.session` is configured); without it, or with nothing flashed, it is
+/// empty. Templates use the `flash()`, `old()` and `field_errors()` Tera
+/// functions instead and need no extractor.
+///
+/// ```rust,ignore
+/// async fn show(flash: Flash) -> Result<Response> {
+///     format::text(flash.get("notice").unwrap_or("no news"))
+/// }
+/// ```
+#[derive(Debug, Clone, Default)]
+pub struct Flash {
+    data: FlashData,
+}
+
+impl Flash {
+    pub(crate) const fn new(data: FlashData) -> Self {
+        Self { data }
+    }
+
+    /// The message flashed under `key`.
+    #[must_use]
+    pub fn get(&self, key: &str) -> Option<&str> {
+        self.data.m.get(key).map(String::as_str)
+    }
+
+    /// Every flashed message as `(key, message)`, ordered by key.
+    pub fn iter(&self) -> impl Iterator<Item = (&str, &str)> {
+        self.data.m.iter().map(|(k, v)| (k.as_str(), v.as_str()))
+    }
+
+    /// The validation messages flashed for `field`.
+    #[must_use]
+    pub fn errors(&self, field: &str) -> &[String] {
+        self.data.e.get(field).map_or(&[], Vec::as_slice)
+    }
+
+    /// The submitted value of `field`, as flashed by [`Session::flash_input`].
+    #[must_use]
+    pub fn old(&self, field: &str) -> Option<&Value> {
+        self.data.i.get(field)
+    }
+
+    /// Whether nothing was flashed.
+    #[must_use]
+    pub fn is_empty(&self) -> bool {
+        self.data.is_empty()
+    }
+}
+
+impl<S: Send + Sync> FromRequestParts<S> for Flash {
+    type Rejection = std::convert::Infallible;
+
+    async fn from_request_parts(parts: &mut Parts, _state: &S) -> Result<Self, Self::Rejection> {
+        Ok(parts
+            .extensions
+            .get::<FlashData>()
+            .cloned()
+            .map(Self::new)
+            .unwrap_or_default())
     }
 }
 
@@ -1252,5 +1462,142 @@ mod tests {
                 .await
                 .unwrap();
         assert_eq!(id, "u-9");
+    }
+
+    fn flashed(res: &Response) -> Option<FlashData> {
+        let jar = SignedCookies::from_headers(
+            &echo_cookies(res),
+            derive_key("session-test-secret"),
+            opts(),
+        );
+        jar.get(&flash_cookie_name("s"))
+            .and_then(|c| cookies::unseal::<FlashData>(c.value()))
+    }
+
+    #[test]
+    fn flash_sets_its_own_cookie_and_leaves_the_session_alone() {
+        let res = respond(
+            session(&HeaderMap::new())
+                .flash("notice", "Saved")
+                .unwrap(),
+        );
+        let cookies: Vec<_> = res.headers().get_all(header::SET_COOKIE).iter().collect();
+        assert_eq!(cookies.len(), 1, "only the flash cookie is written");
+        assert!(cookies[0].to_str().unwrap().starts_with("s_flash="));
+        let data = flashed(&res).unwrap();
+        assert_eq!(data.m.get("notice").map(String::as_str), Some("Saved"));
+        assert!(session(&echo_cookies(&res)).is_empty());
+    }
+
+    #[test]
+    fn flash_input_drops_secret_fields() {
+        let res = respond(
+            session(&HeaderMap::new())
+                .flash_input(&serde_json::json!({
+                    "email": "a@example.com",
+                    "password": "hunter2",
+                    "password_confirmation": "hunter2",
+                    "current_password": "hunter1",
+                }))
+                .unwrap(),
+        );
+        let data = flashed(&res).unwrap();
+        assert_eq!(data.i.len(), 1);
+        assert_eq!(data.i.get("email"), Some(&Value::from("a@example.com")));
+    }
+
+    #[test]
+    fn flash_input_needs_an_object() {
+        assert!(session(&HeaderMap::new()).flash_input(&vec![1, 2]).is_err());
+    }
+
+    #[test]
+    fn oversize_flash_input_is_an_error_that_names_the_fix() {
+        let err = session(&HeaderMap::new())
+            .flash_input(&serde_json::json!({ "bio": "x".repeat(5000) }))
+            .unwrap_err()
+            .to_string();
+        assert!(err.contains("flash_input"), "{err}");
+        assert!(err.contains("fewer or shorter fields"), "{err}");
+    }
+
+    #[test]
+    fn flash_errors_use_the_message_and_fall_back_to_the_code() {
+        use std::collections::HashMap;
+
+        use crate::validation::ValidationError;
+
+        let error = |code: &str, message: Option<&str>| ValidationError {
+            code: code.to_string(),
+            message: message.map(str::to_string),
+            params: HashMap::new(),
+        };
+        let errors = ModelValidationErrors {
+            errors: BTreeMap::from([(
+                "title".to_string(),
+                vec![error("length", Some("too short")), error("required", None)],
+            )]),
+        };
+        let res = respond(
+            session(&HeaderMap::new())
+                .flash_errors(&errors)
+                .unwrap(),
+        );
+        let data = flashed(&res).unwrap();
+        assert_eq!(
+            data.e.get("title"),
+            Some(&vec!["too short".to_string(), "required".to_string()])
+        );
+    }
+
+    #[test]
+    fn a_flash_not_yet_shown_is_kept_when_another_is_added() {
+        let first = respond(
+            session(&HeaderMap::new())
+                .flash("notice", "one")
+                .unwrap(),
+        );
+        let second = respond(
+            session(&echo_cookies(&first))
+                .flash("alert", "two")
+                .unwrap(),
+        );
+        let data = flashed(&second).unwrap();
+        assert_eq!(data.m.len(), 2);
+    }
+
+    #[test]
+    fn a_session_that_flashes_nothing_sets_no_flash_cookie() {
+        let res = respond(session(&HeaderMap::new()).set_user_id("u-1"));
+        assert!(flashed(&res).is_none());
+    }
+
+    #[tokio::test]
+    async fn the_flash_extractor_reads_what_the_middleware_stored() {
+        let mut data = FlashData::default();
+        data.m.insert("notice".to_string(), "Saved".to_string());
+        data.e
+            .insert("title".to_string(), vec!["blank".to_string()]);
+        data.i.insert("title".to_string(), Value::from(""));
+        let (mut p, ()) = Request::builder()
+            .extension(data)
+            .body(())
+            .unwrap()
+            .into_parts();
+        let flash = <Flash as FromRequestParts<()>>::from_request_parts(&mut p, &())
+            .await
+            .unwrap();
+        assert_eq!(flash.get("notice"), Some("Saved"));
+        assert_eq!(flash.errors("title"), ["blank".to_string()]);
+        assert_eq!(flash.errors("other"), [] as [String; 0]);
+        assert_eq!(flash.old("title"), Some(&Value::from("")));
+        assert_eq!(flash.iter().count(), 1);
+        assert!(!flash.is_empty());
+
+        let (mut bare, ()) = Request::builder().body(()).unwrap().into_parts();
+        let none = <Flash as FromRequestParts<()>>::from_request_parts(&mut bare, &())
+            .await
+            .unwrap();
+        assert!(none.is_empty());
     }
 }

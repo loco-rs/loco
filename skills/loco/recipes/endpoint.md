@@ -38,6 +38,55 @@ template they are filters: `{{ post.created_at | time_ago_in_words }} ago`,
 In Rust (mailers, JSON) the same functions live in
 `loco_rs::controller::views::helpers`.
 
+### Forms: post, redirect, flash (PRG)
+
+A form post answers with a redirect, never a re-rendered page (a refresh would
+resubmit). Carry the outcome across that one redirect with the session
+(`auth_session` feature, `auth.session` configured), Rails' `flash` and
+Laravel's `withErrors()->withInput()`:
+
+```rust no-syntax-check="handler fragment; Session, ModelError and the model are the app's"
+async fn create(
+    State(ctx): State<AppContext>,
+    session: Session,
+    Form(params): Form<PostParams>,
+) -> Result<Response> {
+    match posts::Model::create(&ctx.db, &params).await {
+        Ok(post) => Ok((
+            session.flash("notice", "Post created")?,
+            format::redirect(&format!("/posts/{}", post.id))?,
+        )
+            .into_response()),
+        Err(ModelError::Validation(errors)) => Ok((
+            session.flash_errors(&errors)?.flash_input(&params)?,
+            format::redirect("/posts/new")?,
+        )
+            .into_response()),
+        Err(e) => Err(e.into()),
+    }
+}
+```
+
+```jinja
+{% for kind, msg in flash() %}<div class="flash {{ kind }}">{{ msg }}</div>{% endfor %}
+<input name="title" value="{{ old(name="title") }}">
+{% for e in field_errors(name="title") %}<p class="error">{{ e }}</p>{% endfor %}
+```
+
+- `flash()` is every message (`flash(key="notice")` one); `old(name=, default=)`
+  is the submitted value; `field_errors(name=)` is the list of messages. Outside
+  a request they are empty, never an error. A handler can take the `Flash`
+  extractor instead (`flash.get("notice")`, `.errors(field)`, `.old(field)`).
+- `flash_input` drops `password`, `password_confirmation` and `current_password`
+  and needs a struct/object that serializes; keep the form small, it travels in
+  a cookie (over ~3.8 KB is an error naming the method).
+- A flash is shown once: the first `text/html` response that is not a redirect
+  consumes it, so it survives redirect chains and JSON/asset requests in between.
+  It lives in its own signed cookie (`<session cookie>_flash`), so it works on
+  the cookie, database and redis stores alike. It rides the `flash` middleware
+  of the default stack; keep it if you override `Hooks::middlewares`.
+- Not included: `flash.now` (render-only, no redirect) and `flash.keep`.
+
 ## Shape of a controller
 
 ```rust

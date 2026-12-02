@@ -13,6 +13,8 @@ pub mod compression;
 pub mod cors;
 pub mod etag;
 pub mod fallback;
+#[cfg(feature = "auth_session")]
+pub mod flash;
 pub mod forgery_protection;
 pub mod format;
 pub mod limit_payload;
@@ -202,6 +204,10 @@ pub fn default_middleware_stack(ctx: &AppContext) -> Vec<Box<dyn MiddlewareLayer
     // active with `auth.session.store: database | redis`.
     #[cfg(feature = "auth_session")]
     stack.insert(1, Box::new(auth_session::AuthSession::new(ctx)));
+    // Hands the flash cookie to extractors and Tera functions, and removes it
+    // once a page could have shown it; active when `auth.session` is set.
+    #[cfg(feature = "auth_session")]
+    stack.insert(2, Box::new(flash::FlashMessages::new(ctx)));
     stack
 }
 

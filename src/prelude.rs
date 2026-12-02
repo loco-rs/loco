@@ -46,7 +46,7 @@ pub use crate::auth::oauth::{Identity, OAuthFailure, OAuthHandler, SignIn};
 #[cfg(feature = "auth_session")]
 pub use crate::auth::{
     cookies::SignedCookies,
-    session::{CurrentUser, MaybeCurrentUser, Session, SessionUser},
+    session::{CurrentUser, Flash, MaybeCurrentUser, Session, SessionUser},
 };
 #[cfg(feature = "auth")]
 pub use crate::controller::extractor::auth;
