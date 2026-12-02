@@ -1,5 +1,5 @@
 [workspace]
-members = ["xtask", "loco-gen", "loco-macros", "loco-orm", "loco-orm-macros"]
+members = ["xtask", "loco-gen", "loco-macros", "loco-orm", "loco-orm-macros", "loco-orm-conformance"]
 exclude = ["starters", "examples", "tests/golden"]
 
 [workspace.package]
