@@ -713,9 +713,8 @@ area = "querying"
 ruby = "test_find_with_readonly_option"
 class = "RelationTest"
 kind = "def"
-status = "na(R17)"
-decision = "D60"
-tags = ["spec:11:readonly"]
+status = "deferred(readonly-records)"
+tags = ["spec-gap:11:readonly"]
 
 [[test]]
 id = "relations__test_eager_association_loading_of_stis_with_multiple_references"
@@ -787,9 +786,8 @@ area = "querying"
 ruby = "test_preloading_with_associations_and_merges"
 class = "RelationTest"
 kind = "def"
-status = "na(R17)"
-decision = "D60"
-tags = ["spec:11:merge"]
+status = "deferred(relation-merge)"
+tags = ["spec-gap:11:merge"]
 
 [[test]]
 id = "relations__test_preloading_with_associations_default_scopes_and_merges"
@@ -816,9 +814,8 @@ area = "querying"
 ruby = "test_to_sql_on_eager_join"
 class = "RelationTest"
 kind = "def"
-status = "na(R17)"
-decision = "D60"
-tags = ["spec:12.5"]
+status = "deferred(eager-load-join)"
+tags = ["spec-gap:12.5"]
 
 [[test]]
 id = "relations__test_to_sql_on_scoped_proxy"
@@ -1313,9 +1310,8 @@ area = "querying"
 ruby = "test_build"
 class = "RelationTest"
 kind = "def"
-status = "na(R17)"
-decision = "D60"
-tags = ["spec:12.7"]
+status = "deferred(create-with)"
+tags = ["spec-gap:12.7"]
 
 [[test]]
 id = "relations__test_scoped_build"
@@ -1324,9 +1320,8 @@ area = "querying"
 ruby = "test_scoped_build"
 class = "RelationTest"
 kind = "def"
-status = "na(R17)"
-decision = "D60"
-tags = ["spec:12.7"]
+status = "deferred(create-with)"
+tags = ["spec-gap:12.7"]
 
 [[test]]
 id = "relations__test_create"
@@ -1335,9 +1330,8 @@ area = "querying"
 ruby = "test_create"
 class = "RelationTest"
 kind = "def"
-status = "na(R17)"
-decision = "D60"
-tags = ["spec:12.7"]
+status = "deferred(create-with)"
+tags = ["spec-gap:12.7"]
 
 [[test]]
 id = "relations__test_create_bang"
@@ -1346,9 +1340,8 @@ area = "querying"
 ruby = "test_create_bang"
 class = "RelationTest"
 kind = "def"
-status = "na(R17)"
-decision = "D60"
-tags = ["spec:12.7"]
+status = "deferred(create-with)"
+tags = ["spec-gap:12.7"]
 
 [[test]]
 id = "relations__test_create_with_polymorphic_association"
@@ -1357,9 +1350,8 @@ area = "querying"
 ruby = "test_create_with_polymorphic_association"
 class = "RelationTest"
 kind = "def"
-status = "na(R17)"
-decision = "D60"
-tags = ["spec:12.7"]
+status = "deferred(create-with)"
+tags = ["spec-gap:12.7"]
 
 [[test]]
 id = "relations__test_new_with_array"
@@ -1368,9 +1360,8 @@ area = "querying"
 ruby = "test_new_with_array"
 class = "RelationTest"
 kind = "def"
-status = "na(R17)"
-decision = "D60"
-tags = ["spec:12.7"]
+status = "deferred(create-with)"
+tags = ["spec-gap:12.7"]
 
 [[test]]
 id = "relations__test_build_with_array"
@@ -1379,9 +1370,8 @@ area = "querying"
 ruby = "test_build_with_array"
 class = "RelationTest"
 kind = "def"
-status = "na(R17)"
-decision = "D60"
-tags = ["spec:12.7"]
+status = "deferred(create-with)"
+tags = ["spec-gap:12.7"]
 
 [[test]]
 id = "relations__test_create_with_array"
@@ -1390,9 +1380,8 @@ area = "querying"
 ruby = "test_create_with_array"
 class = "RelationTest"
 kind = "def"
-status = "na(R17)"
-decision = "D60"
-tags = ["spec:12.7"]
+status = "deferred(create-with)"
+tags = ["spec-gap:12.7"]
 
 [[test]]
 id = "relations__test_create_with_block"
@@ -1410,9 +1399,8 @@ area = "querying"
 ruby = "test_create_bang_with_array"
 class = "RelationTest"
 kind = "def"
-status = "na(R17)"
-decision = "D60"
-tags = ["spec:12.7"]
+status = "deferred(create-with)"
+tags = ["spec-gap:12.7"]
 
 [[test]]
 id = "relations__test_first_or_create"
@@ -1520,9 +1508,8 @@ area = "querying"
 ruby = "test_first_or_initialize"
 class = "RelationTest"
 kind = "def"
-status = "na(R17)"
-decision = "D60"
-tags = ["spec:11:find_or_initialize_by"]
+status = "deferred(find-or-initialize)"
+tags = ["spec-gap:11:find_or_initialize_by"]
 
 [[test]]
 id = "relations__test_first_or_initialize_with_no_parameters"
@@ -1531,9 +1518,8 @@ area = "querying"
 ruby = "test_first_or_initialize_with_no_parameters"
 class = "RelationTest"
 kind = "def"
-status = "na(R17)"
-decision = "D60"
-tags = ["spec:11:find_or_initialize_by"]
+status = "deferred(find-or-initialize)"
+tags = ["spec-gap:11:find_or_initialize_by"]
 
 [[test]]
 id = "relations__test_first_or_initialize_with_block"
@@ -1542,9 +1528,8 @@ area = "querying"
 ruby = "test_first_or_initialize_with_block"
 class = "RelationTest"
 kind = "def"
-status = "na(R17)"
-decision = "D60"
-tags = ["spec:11:find_or_initialize_by"]
+status = "deferred(find-or-initialize)"
+tags = ["spec-gap:11:find_or_initialize_by"]
 
 [[test]]
 id = "relations__test_find_or_create_by"
@@ -1571,9 +1556,8 @@ area = "querying"
 ruby = "test_find_or_create_by_with_create_with"
 class = "RelationTest"
 kind = "def"
-status = "na(R17)"
-decision = "D60"
-tags = ["spec:12.7"]
+status = "deferred(create-with)"
+tags = ["spec-gap:12.7"]
 
 [[test]]
 id = "relations__test_find_or_create_by_with_block"
@@ -1726,9 +1710,8 @@ area = "querying"
 ruby = "test_find_or_initialize_by"
 class = "RelationTest"
 kind = "def"
-status = "na(R17)"
-decision = "D60"
-tags = ["spec:11:find_or_initialize_by"]
+status = "deferred(find-or-initialize)"
+tags = ["spec-gap:11:find_or_initialize_by"]
 
 [[test]]
 id = "relations__test_find_or_initialize_by_with_block"
@@ -1737,9 +1720,8 @@ area = "querying"
 ruby = "test_find_or_initialize_by_with_block"
 class = "RelationTest"
 kind = "def"
-status = "na(R17)"
-decision = "D60"
-tags = ["spec:11:find_or_initialize_by"]
+status = "deferred(find-or-initialize)"
+tags = ["spec-gap:11:find_or_initialize_by"]
 
 [[test]]
 id = "relations__test_find_or_initialize_by_with_cpk_association"
@@ -1748,9 +1730,8 @@ area = "querying"
 ruby = "test_find_or_initialize_by_with_cpk_association"
 class = "RelationTest"
 kind = "def"
-status = "na(R17)"
-decision = "D60"
-tags = ["spec:11:find_or_initialize_by"]
+status = "deferred(find-or-initialize)"
+tags = ["spec-gap:11:find_or_initialize_by"]
 
 [[test]]
 id = "relations__test_explicit_create_with"
@@ -1759,9 +1740,8 @@ area = "querying"
 ruby = "test_explicit_create_with"
 class = "RelationTest"
 kind = "def"
-status = "na(R17)"
-decision = "D60"
-tags = ["spec:12.7"]
+status = "deferred(create-with)"
+tags = ["spec-gap:12.7"]
 
 [[test]]
 id = "relations__test_create_with_nested_attributes"
@@ -1779,9 +1759,8 @@ area = "querying"
 ruby = "test_except"
 class = "RelationTest"
 kind = "def"
-status = "na(R17)"
-decision = "D60"
-tags = ["spec:11:only"]
+status = "deferred(relation-only-except)"
+tags = ["spec-gap:11:only"]
 
 [[test]]
 id = "relations__test_only"
@@ -1790,9 +1769,8 @@ area = "querying"
 ruby = "test_only"
 class = "RelationTest"
 kind = "def"
-status = "na(R17)"
-decision = "D60"
-tags = ["spec:11:only"]
+status = "deferred(relation-only-except)"
+tags = ["spec-gap:11:only"]
 
 [[test]]
 id = "relations__test_anonymous_extension"
@@ -1801,9 +1779,8 @@ area = "querying"
 ruby = "test_anonymous_extension"
 class = "RelationTest"
 kind = "def"
-status = "na(R17)"
-decision = "D60"
-tags = ["spec:11:extending"]
+status = "deferred(relation-extending)"
+tags = ["spec-gap:11:extending"]
 
 [[test]]
 id = "relations__test_named_extension"
@@ -1812,9 +1789,8 @@ area = "querying"
 ruby = "test_named_extension"
 class = "RelationTest"
 kind = "def"
-status = "na(R17)"
-decision = "D60"
-tags = ["spec:11:extending"]
+status = "deferred(relation-extending)"
+tags = ["spec-gap:11:extending"]
 
 [[test]]
 id = "relations__test_order_by_relation_attribute"
@@ -1931,9 +1907,8 @@ area = "querying"
 ruby = "test_references_triggers_eager_loading"
 class = "RelationTest"
 kind = "def"
-status = "na(R17)"
-decision = "D60"
-tags = ["spec:12.5"]
+status = "deferred(eager-load-join)"
+tags = ["spec-gap:12.5"]
 
 [[test]]
 id = "relations__test_references_doesnt_trigger_eager_loading_if_reference_not_included"
@@ -1942,9 +1917,8 @@ area = "querying"
 ruby = "test_references_doesnt_trigger_eager_loading_if_reference_not_included"
 class = "RelationTest"
 kind = "def"
-status = "na(R17)"
-decision = "D60"
-tags = ["spec:12.5"]
+status = "deferred(eager-load-join)"
+tags = ["spec-gap:12.5"]
 
 [[test]]
 id = "relations__test_order_triggers_eager_loading"
@@ -1953,9 +1927,8 @@ area = "querying"
 ruby = "test_order_triggers_eager_loading"
 class = "RelationTest"
 kind = "def"
-status = "na(R17)"
-decision = "D60"
-tags = ["spec:12.5"]
+status = "deferred(eager-load-join)"
+tags = ["spec-gap:12.5"]
 
 [[test]]
 id = "relations__test_order_doesnt_trigger_eager_loading_when_ordering_using_the_owner_table"
@@ -1964,9 +1937,8 @@ area = "querying"
 ruby = "test_order_doesnt_trigger_eager_loading_when_ordering_using_the_owner_table"
 class = "RelationTest"
 kind = "def"
-status = "na(R17)"
-decision = "D60"
-tags = ["spec:12.5"]
+status = "deferred(eager-load-join)"
+tags = ["spec-gap:12.5"]
 
 [[test]]
 id = "relations__test_order_triggers_eager_loading_when_ordering_using_symbols"
@@ -1975,9 +1947,8 @@ area = "querying"
 ruby = "test_order_triggers_eager_loading_when_ordering_using_symbols"
 class = "RelationTest"
 kind = "def"
-status = "na(R17)"
-decision = "D60"
-tags = ["spec:12.5"]
+status = "deferred(eager-load-join)"
+tags = ["spec-gap:12.5"]
 
 [[test]]
 id = "relations__test_order_doesnt_trigger_eager_loading_when_ordering_using_owner_table_and_symbols"
@@ -1986,9 +1957,8 @@ area = "querying"
 ruby = "test_order_doesnt_trigger_eager_loading_when_ordering_using_owner_table_and_symbols"
 class = "RelationTest"
 kind = "def"
-status = "na(R17)"
-decision = "D60"
-tags = ["spec:12.5"]
+status = "deferred(eager-load-join)"
+tags = ["spec-gap:12.5"]
 
 [[test]]
 id = "relations__test_order_triggers_eager_loading_when_ordering_using_hash_syntax"
@@ -1997,9 +1967,8 @@ area = "querying"
 ruby = "test_order_triggers_eager_loading_when_ordering_using_hash_syntax"
 class = "RelationTest"
 kind = "def"
-status = "na(R17)"
-decision = "D60"
-tags = ["spec:12.5"]
+status = "deferred(eager-load-join)"
+tags = ["spec-gap:12.5"]
 
 [[test]]
 id = "relations__test_order_doesnt_trigger_eager_loading_when_ordering_using_the_owner_table_and_hash_syntax"
@@ -2008,9 +1977,8 @@ area = "querying"
 ruby = "test_order_doesnt_trigger_eager_loading_when_ordering_using_the_owner_table_and_hash_syntax"
 class = "RelationTest"
 kind = "def"
-status = "na(R17)"
-decision = "D60"
-tags = ["spec:12.5"]
+status = "deferred(eager-load-join)"
+tags = ["spec-gap:12.5"]
 
 [[test]]
 id = "relations__test_automatically_added_where_references"
@@ -2019,9 +1987,8 @@ area = "querying"
 ruby = "test_automatically_added_where_references"
 class = "RelationTest"
 kind = "def"
-status = "na(R17)"
-decision = "D60"
-tags = ["spec:12.5"]
+status = "deferred(eager-load-join)"
+tags = ["spec-gap:12.5"]
 
 [[test]]
 id = "relations__test_automatically_added_where_not_references"
@@ -2030,9 +1997,8 @@ area = "querying"
 ruby = "test_automatically_added_where_not_references"
 class = "RelationTest"
 kind = "def"
-status = "na(R17)"
-decision = "D60"
-tags = ["spec:12.5"]
+status = "deferred(eager-load-join)"
+tags = ["spec-gap:12.5"]
 
 [[test]]
 id = "relations__test_automatically_added_having_references"
@@ -2041,9 +2007,8 @@ area = "querying"
 ruby = "test_automatically_added_having_references"
 class = "RelationTest"
 kind = "def"
-status = "na(R17)"
-decision = "D60"
-tags = ["spec:12.5"]
+status = "deferred(eager-load-join)"
+tags = ["spec-gap:12.5"]
 
 [[test]]
 id = "relations__test_automatically_added_order_references"
@@ -2052,9 +2017,8 @@ area = "querying"
 ruby = "test_automatically_added_order_references"
 class = "RelationTest"
 kind = "def"
-status = "na(R17)"
-decision = "D60"
-tags = ["spec:12.5"]
+status = "deferred(eager-load-join)"
+tags = ["spec-gap:12.5"]
 
 [[test]]
 id = "relations__test_automatically_added_reorder_references"
@@ -2063,9 +2027,8 @@ area = "querying"
 ruby = "test_automatically_added_reorder_references"
 class = "RelationTest"
 kind = "def"
-status = "na(R17)"
-decision = "D60"
-tags = ["spec:12.5"]
+status = "deferred(eager-load-join)"
+tags = ["spec-gap:12.5"]
 
 [[test]]
 id = "relations__test_order_with_reorder_nil_removes_the_order"
@@ -2263,9 +2226,7 @@ area = "querying"
 ruby = "test_loaded_relations_cannot_be_mutated_by_merge!"
 class = "RelationTest"
 kind = "test"
-status = "na(R17)"
-decision = "D60"
-tags = ["spec:11:merge"]
+status = "na(R09)"
 
 [[test]]
 id = "relations__test_loaded_relations_cannot_be_mutated_by_extending"
@@ -2274,9 +2235,7 @@ area = "querying"
 ruby = "test_loaded_relations_cannot_be_mutated_by_extending!"
 class = "RelationTest"
 kind = "test"
-status = "na(R17)"
-decision = "D60"
-tags = ["spec:11:extending"]
+status = "na(R09)"
 
 [[test]]
 id = "relations__test_relations_with_cached_arel_can_t_be_mutated_internal_api"
@@ -2465,9 +2424,8 @@ area = "querying"
 ruby = "test_unscope_with_subquery"
 class = "RelationTest"
 kind = "def"
-status = "na(R17)"
-decision = "D60"
-tags = ["spec:11:unscope"]
+status = "deferred(unscope)"
+tags = ["spec-gap:11:unscope"]
 
 [[test]]
 id = "relations__test_unscope_with_merge"
@@ -2476,9 +2434,8 @@ area = "querying"
 ruby = "test_unscope_with_merge"
 class = "RelationTest"
 kind = "def"
-status = "na(R17)"
-decision = "D60"
-tags = ["spec:11:unscope"]
+status = "deferred(unscope)"
+tags = ["spec-gap:11:unscope"]
 
 [[test]]
 id = "relations__test_unscope_with_unknown_column"
@@ -2487,9 +2444,8 @@ area = "querying"
 ruby = "test_unscope_with_unknown_column"
 class = "RelationTest"
 kind = "def"
-status = "na(R17)"
-decision = "D60"
-tags = ["spec:11:unscope"]
+status = "deferred(unscope)"
+tags = ["spec-gap:11:unscope"]
 
 [[test]]
 id = "relations__test_unscope_specific_where_value"
@@ -2498,9 +2454,8 @@ area = "querying"
 ruby = "test_unscope_specific_where_value"
 class = "RelationTest"
 kind = "def"
-status = "na(R17)"
-decision = "D60"
-tags = ["spec:11:unscope"]
+status = "deferred(unscope)"
+tags = ["spec-gap:11:unscope"]
 
 [[test]]
 id = "relations__test_unscope_with_aliased_column"
@@ -2509,9 +2464,8 @@ area = "querying"
 ruby = "test_unscope_with_aliased_column"
 class = "RelationTest"
 kind = "def"
-status = "na(R17)"
-decision = "D60"
-tags = ["spec:11:unscope"]
+status = "deferred(unscope)"
+tags = ["spec-gap:11:unscope"]
 
 [[test]]
 id = "relations__test_unscope_with_table_name_qualified_column"
@@ -2520,9 +2474,8 @@ area = "querying"
 ruby = "test_unscope_with_table_name_qualified_column"
 class = "RelationTest"
 kind = "def"
-status = "na(R17)"
-decision = "D60"
-tags = ["spec:11:unscope"]
+status = "deferred(unscope)"
+tags = ["spec-gap:11:unscope"]
 
 [[test]]
 id = "relations__test_unscope_with_table_name_qualified_hash"
@@ -2531,9 +2484,8 @@ area = "querying"
 ruby = "test_unscope_with_table_name_qualified_hash"
 class = "RelationTest"
 kind = "def"
-status = "na(R17)"
-decision = "D60"
-tags = ["spec:11:unscope"]
+status = "deferred(unscope)"
+tags = ["spec-gap:11:unscope"]
 
 [[test]]
 id = "relations__test_unscope_with_arel_sql"
@@ -2542,9 +2494,8 @@ area = "querying"
 ruby = "test_unscope_with_arel_sql"
 class = "RelationTest"
 kind = "def"
-status = "na(R17)"
-decision = "D60"
-tags = ["spec:11:unscope"]
+status = "deferred(unscope)"
+tags = ["spec-gap:11:unscope"]
 
 [[test]]
 id = "relations__test_unscope_grouped_where"
@@ -2553,9 +2504,8 @@ area = "querying"
 ruby = "test_unscope_grouped_where"
 class = "RelationTest"
 kind = "def"
-status = "na(R17)"
-decision = "D60"
-tags = ["spec:11:unscope"]
+status = "deferred(unscope)"
+tags = ["spec-gap:11:unscope"]
 
 [[test]]
 id = "relations__test_unscope_with_double_dot_where"
@@ -2564,9 +2514,8 @@ area = "querying"
 ruby = "test_unscope_with_double_dot_where"
 class = "RelationTest"
 kind = "def"
-status = "na(R17)"
-decision = "D60"
-tags = ["spec:11:unscope"]
+status = "deferred(unscope)"
+tags = ["spec-gap:11:unscope"]
 
 [[test]]
 id = "relations__test_unscope_with_triple_dot_where"
@@ -2575,9 +2524,8 @@ area = "querying"
 ruby = "test_unscope_with_triple_dot_where"
 class = "RelationTest"
 kind = "def"
-status = "na(R17)"
-decision = "D60"
-tags = ["spec:11:unscope"]
+status = "deferred(unscope)"
+tags = ["spec-gap:11:unscope"]
 
 [[test]]
 id = "relations__test_locked_should_not_build_arel"

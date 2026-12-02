@@ -47,9 +47,8 @@ area = "transactions"
 ruby = "test_transaction_after_rollback_callback"
 class = "TransactionCallbacksTests"
 kind = "def"
-status = "na(R17)"
-decision = "D60"
-tags = ["spec:12.16"]
+status = "deferred(transaction-callbacks)"
+tags = ["spec-gap:12.16"]
 
 [[test]]
 id = "transactions__test_blank"

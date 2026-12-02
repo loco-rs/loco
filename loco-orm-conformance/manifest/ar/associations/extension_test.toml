@@ -11,9 +11,8 @@ area = "associations"
 ruby = "test_extension_on_has_many"
 class = "AssociationsExtensionsTest"
 kind = "def"
-status = "na(R17)"
-decision = "D60"
-tags = ["spec:11:association-extensions"]
+status = "deferred(association-extensions)"
+tags = ["spec-gap:11:association-extensions"]
 
 [[test]]
 id = "associations__extension__test_extension_on_habtm"
@@ -62,9 +61,8 @@ area = "associations"
 ruby = "test_extension_with_scopes"
 class = "AssociationsExtensionsTest"
 kind = "def"
-status = "na(R17)"
-decision = "D60"
-tags = ["spec:11:association-extensions"]
+status = "deferred(association-extensions)"
+tags = ["spec-gap:11:association-extensions"]
 
 [[test]]
 id = "associations__extension__test_extension_with_dirty_target"
@@ -100,9 +98,7 @@ area = "associations"
 ruby = "test_extension_name"
 class = "AssociationsExtensionsTest"
 kind = "def"
-status = "na(R17)"
-decision = "D60"
-tags = ["spec:11:association-extensions"]
+status = "na(R09)"
 
 [[test]]
 id = "associations__extension__test_proxy_association_after_scoped"
@@ -111,9 +107,8 @@ area = "associations"
 ruby = "test_proxy_association_after_scoped"
 class = "AssociationsExtensionsTest"
 kind = "def"
-status = "na(R17)"
-decision = "D60"
-tags = ["spec:11:association-extensions"]
+status = "deferred(association-extensions)"
+tags = ["spec-gap:11:association-extensions"]
 
 [[test]]
 id = "associations__extension__test_association_with_default_scope"

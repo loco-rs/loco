@@ -11,9 +11,8 @@ area = "callbacks"
 ruby = "test_initialize"
 class = "CallbacksTest"
 kind = "def"
-status = "na(R17)"
-decision = "D60"
-tags = ["spec:12.16"]
+status = "deferred(callback-chain)"
+tags = ["spec-gap:12.16"]
 
 [[test]]
 id = "callbacks__test_find"
@@ -22,9 +21,8 @@ area = "callbacks"
 ruby = "test_find"
 class = "CallbacksTest"
 kind = "def"
-status = "na(R17)"
-decision = "D60"
-tags = ["spec:12.16"]
+status = "deferred(callback-chain)"
+tags = ["spec-gap:12.16"]
 
 [[test]]
 id = "callbacks__test_new_valid"
@@ -33,9 +31,8 @@ area = "callbacks"
 ruby = "test_new_valid?"
 class = "CallbacksTest"
 kind = "def"
-status = "na(R17)"
-decision = "D60"
-tags = ["spec:12.16"]
+status = "deferred(callback-chain)"
+tags = ["spec-gap:12.16"]
 
 [[test]]
 id = "callbacks__test_existing_valid"
@@ -44,9 +41,8 @@ area = "callbacks"
 ruby = "test_existing_valid?"
 class = "CallbacksTest"
 kind = "def"
-status = "na(R17)"
-decision = "D60"
-tags = ["spec:12.16"]
+status = "deferred(callback-chain)"
+tags = ["spec-gap:12.16"]
 
 [[test]]
 id = "callbacks__test_create"
@@ -55,9 +51,8 @@ area = "callbacks"
 ruby = "test_create"
 class = "CallbacksTest"
 kind = "def"
-status = "na(R17)"
-decision = "D60"
-tags = ["spec:12.16"]
+status = "deferred(callback-chain)"
+tags = ["spec-gap:12.16"]
 
 [[test]]
 id = "callbacks__test_validate_on_create"
@@ -66,9 +61,8 @@ area = "callbacks"
 ruby = "test_validate_on_create"
 class = "CallbacksTest"
 kind = "def"
-status = "na(R17)"
-decision = "D60"
-tags = ["spec:12.16"]
+status = "deferred(callback-chain)"
+tags = ["spec-gap:12.16"]
 
 [[test]]
 id = "callbacks__test_validate_on_contextual_create"
@@ -77,9 +71,8 @@ area = "callbacks"
 ruby = "test_validate_on_contextual_create"
 class = "CallbacksTest"
 kind = "def"
-status = "na(R17)"
-decision = "D60"
-tags = ["spec:12.16"]
+status = "deferred(callback-chain)"
+tags = ["spec-gap:12.16"]
 
 [[test]]
 id = "callbacks__test_update"
@@ -88,9 +81,8 @@ area = "callbacks"
 ruby = "test_update"
 class = "CallbacksTest"
 kind = "def"
-status = "na(R17)"
-decision = "D60"
-tags = ["spec:12.16"]
+status = "deferred(callback-chain)"
+tags = ["spec-gap:12.16"]
 
 [[test]]
 id = "callbacks__test_validate_on_update"
@@ -99,9 +91,8 @@ area = "callbacks"
 ruby = "test_validate_on_update"
 class = "CallbacksTest"
 kind = "def"
-status = "na(R17)"
-decision = "D60"
-tags = ["spec:12.16"]
+status = "deferred(callback-chain)"
+tags = ["spec-gap:12.16"]
 
 [[test]]
 id = "callbacks__test_validate_on_contextual_update"
@@ -110,9 +101,8 @@ area = "callbacks"
 ruby = "test_validate_on_contextual_update"
 class = "CallbacksTest"
 kind = "def"
-status = "na(R17)"
-decision = "D60"
-tags = ["spec:12.16"]
+status = "deferred(callback-chain)"
+tags = ["spec-gap:12.16"]
 
 [[test]]
 id = "callbacks__test_destroy"
@@ -121,9 +111,8 @@ area = "callbacks"
 ruby = "test_destroy"
 class = "CallbacksTest"
 kind = "def"
-status = "na(R17)"
-decision = "D60"
-tags = ["spec:12.16"]
+status = "deferred(callback-chain)"
+tags = ["spec-gap:12.16"]
 
 [[test]]
 id = "callbacks__test_delete"
@@ -132,9 +121,8 @@ area = "callbacks"
 ruby = "test_delete"
 class = "CallbacksTest"
 kind = "def"
-status = "na(R17)"
-decision = "D60"
-tags = ["spec:12.16"]
+status = "deferred(callback-chain)"
+tags = ["spec-gap:12.16"]
 
 [[test]]
 id = "callbacks__test_before_create_throwing_abort"
@@ -152,9 +140,8 @@ area = "callbacks"
 ruby = "test_before_save_throwing_abort"
 class = "CallbacksTest"
 kind = "def"
-status = "na(R17)"
-decision = "D60"
-tags = ["spec:12.16"]
+status = "deferred(callback-chain)"
+tags = ["spec-gap:12.16"]
 
 [[test]]
 id = "callbacks__test_before_update_throwing_abort"
@@ -181,9 +168,8 @@ area = "callbacks"
 ruby = "test_callback_throwing_abort"
 class = "CallbacksTest"
 kind = "def"
-status = "na(R17)"
-decision = "D60"
-tags = ["spec:12.16"]
+status = "deferred(callback-chain)"
+tags = ["spec-gap:12.16"]
 
 [[test]]
 id = "callbacks__test_inheritance_of_callbacks"
@@ -192,9 +178,8 @@ area = "callbacks"
 ruby = "test_inheritance_of_callbacks"
 class = "CallbacksTest"
 kind = "def"
-status = "na(R17)"
-decision = "D60"
-tags = ["spec:12.16"]
+status = "deferred(callback-chain)"
+tags = ["spec-gap:12.16"]
 
 [[test]]
 id = "callbacks__test_before_save_doesnt_allow_on_option"

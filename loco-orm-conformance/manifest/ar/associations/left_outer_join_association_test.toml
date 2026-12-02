@@ -11,9 +11,8 @@ area = "associations"
 ruby = "test_merging_multiple_left_joins_from_different_associations"
 class = "LeftOuterJoinAssociationTest"
 kind = "def"
-status = "na(R17)"
-decision = "D60"
-tags = ["spec:11:merge"]
+status = "deferred(relation-merge)"
+tags = ["spec-gap:11:merge"]
 
 [[test]]
 id = "associations__left_outer_join_association__test_construct_finder_sql_applies_aliases_tables_on_association_conditions"
@@ -49,9 +48,8 @@ area = "associations"
 ruby = "test_merging_left_joins_should_be_left_joins"
 class = "LeftOuterJoinAssociationTest"
 kind = "def"
-status = "na(R17)"
-decision = "D60"
-tags = ["spec:11:merge"]
+status = "deferred(relation-merge)"
+tags = ["spec-gap:11:merge"]
 
 [[test]]
 id = "associations__left_outer_join_association__test_left_joins_aliases_left_outer_joins"

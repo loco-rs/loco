@@ -615,9 +615,8 @@ area = "persistence"
 ruby = "test_insert_all_on_relation"
 class = "InsertAllTest"
 kind = "def"
-status = "na(R17)"
-decision = "D60"
-tags = ["spec:11:association-create"]
+status = "deferred(association-insert-all)"
+tags = ["spec-gap:11:association-create"]
 
 [[test]]
 id = "insert_all__test_insert_all_on_relation_precedence"
@@ -626,9 +625,8 @@ area = "persistence"
 ruby = "test_insert_all_on_relation_precedence"
 class = "InsertAllTest"
 kind = "def"
-status = "na(R17)"
-decision = "D60"
-tags = ["spec:11:association-create"]
+status = "deferred(association-insert-all)"
+tags = ["spec-gap:11:association-create"]
 
 [[test]]
 id = "insert_all__test_insert_all_resets_relation"
@@ -646,9 +644,8 @@ area = "persistence"
 ruby = "test_insert_all_create_with"
 class = "InsertAllTest"
 kind = "def"
-status = "na(R17)"
-decision = "D60"
-tags = ["spec:12.7"]
+status = "deferred(create-with)"
+tags = ["spec-gap:12.7"]
 
 [[test]]
 id = "insert_all__test_insert_all_has_many_through"
@@ -657,9 +654,8 @@ area = "persistence"
 ruby = "test_insert_all_has_many_through"
 class = "InsertAllTest"
 kind = "def"
-status = "na(R17)"
-decision = "D60"
-tags = ["spec:11:association-create"]
+status = "deferred(association-insert-all)"
+tags = ["spec-gap:11:association-create"]
 
 [[test]]
 id = "insert_all__test_upsert_all_on_relation"
@@ -668,9 +664,8 @@ area = "persistence"
 ruby = "test_upsert_all_on_relation"
 class = "InsertAllTest"
 kind = "def"
-status = "na(R17)"
-decision = "D60"
-tags = ["spec:11:association-create"]
+status = "deferred(association-insert-all)"
+tags = ["spec-gap:11:association-create"]
 
 [[test]]
 id = "insert_all__test_upsert_all_on_relation_precedence"
@@ -679,9 +674,8 @@ area = "persistence"
 ruby = "test_upsert_all_on_relation_precedence"
 class = "InsertAllTest"
 kind = "def"
-status = "na(R17)"
-decision = "D60"
-tags = ["spec:11:association-create"]
+status = "deferred(association-insert-all)"
+tags = ["spec-gap:11:association-create"]
 
 [[test]]
 id = "insert_all__test_upsert_all_resets_relation"
@@ -699,9 +693,8 @@ area = "persistence"
 ruby = "test_upsert_all_create_with"
 class = "InsertAllTest"
 kind = "def"
-status = "na(R17)"
-decision = "D60"
-tags = ["spec:12.7"]
+status = "deferred(create-with)"
+tags = ["spec-gap:12.7"]
 
 [[test]]
 id = "insert_all__test_upsert_all_has_many_through"
@@ -710,9 +703,8 @@ area = "persistence"
 ruby = "test_upsert_all_has_many_through"
 class = "InsertAllTest"
 kind = "def"
-status = "na(R17)"
-decision = "D60"
-tags = ["spec:11:association-create"]
+status = "deferred(association-insert-all)"
+tags = ["spec-gap:11:association-create"]
 
 [[test]]
 id = "insert_all__test_upsert_all_updates_using_provided_sql"

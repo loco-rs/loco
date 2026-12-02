@@ -56,9 +56,8 @@ area = "querying"
 ruby = "test_extending!"
 class = "ActiveRecord::RelationMutationTest"
 kind = "test"
-status = "na(R17)"
-decision = "D60"
-tags = ["spec:11:extending"]
+status = "deferred(relation-extending)"
+tags = ["spec-gap:11:extending"]
 
 [[test]]
 id = "relation__mutation__test_extending_with_empty_args"
@@ -67,9 +66,8 @@ area = "querying"
 ruby = "test_extending!_with_empty_args"
 class = "ActiveRecord::RelationMutationTest"
 kind = "test"
-status = "na(R17)"
-decision = "D60"
-tags = ["spec:11:extending"]
+status = "deferred(relation-extending)"
+tags = ["spec-gap:11:extending"]
 
 [[test]]
 id = "relation__mutation__test_limit"
@@ -141,9 +139,8 @@ area = "querying"
 ruby = "test_create_with!"
 class = "ActiveRecord::RelationMutationTest"
 kind = "test"
-status = "na(R17)"
-decision = "D60"
-tags = ["spec:12.7"]
+status = "deferred(create-with)"
+tags = ["spec-gap:12.7"]
 
 [[test]]
 id = "relation__mutation__test_merge"
@@ -152,9 +149,8 @@ area = "querying"
 ruby = "test_merge!"
 class = "ActiveRecord::RelationMutationTest"
 kind = "test"
-status = "na(R17)"
-decision = "D60"
-tags = ["spec:11:merge"]
+status = "deferred(relation-merge)"
+tags = ["spec-gap:11:merge"]
 
 [[test]]
 id = "relation__mutation__test_merge_with_a_proc"
@@ -163,9 +159,8 @@ area = "querying"
 ruby = "test_merge_with_a_proc"
 class = "ActiveRecord::RelationMutationTest"
 kind = "test"
-status = "na(R17)"
-decision = "D60"
-tags = ["spec:11:merge"]
+status = "deferred(relation-merge)"
+tags = ["spec-gap:11:merge"]
 
 [[test]]
 id = "relation__mutation__test_none"
@@ -210,6 +205,5 @@ area = "querying"
 ruby = "test_#regroup!"
 class = "ActiveRecord::RelationMutationTest"
 kind = "test"
-status = "na(R17)"
-decision = "D60"
-tags = ["spec:11:regroup"]
+status = "deferred(regroup)"
+tags = ["spec-gap:11:regroup"]

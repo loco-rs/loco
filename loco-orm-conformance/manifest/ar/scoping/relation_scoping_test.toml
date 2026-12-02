@@ -209,9 +209,8 @@ area = "querying"
 ruby = "test_find_with_annotation_unscope"
 class = "RelationScopingTest"
 kind = "def"
-status = "na(R17)"
-decision = "D60"
-tags = ["spec:11:unscope"]
+status = "deferred(unscope)"
+tags = ["spec-gap:11:unscope"]
 
 [[test]]
 id = "scoping__relation_scoping__test_scoped_find_include"

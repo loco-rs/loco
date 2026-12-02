@@ -110,9 +110,8 @@ area = "querying"
 ruby = "test_scope_for_create"
 class = "ActiveRecord::RelationTest"
 kind = "def"
-status = "na(R17)"
-decision = "D60"
-tags = ["spec:12.7"]
+status = "deferred(create-with)"
+tags = ["spec-gap:12.7"]
 
 [[test]]
 id = "relation__test_create_with_value"
@@ -121,9 +120,8 @@ area = "querying"
 ruby = "test_create_with_value"
 class = "ActiveRecord::RelationTest"
 kind = "def"
-status = "na(R17)"
-decision = "D60"
-tags = ["spec:12.7"]
+status = "deferred(create-with)"
+tags = ["spec-gap:12.7"]
 
 [[test]]
 id = "relation__test_create_with_value_with_wheres"
@@ -132,9 +130,8 @@ area = "querying"
 ruby = "test_create_with_value_with_wheres"
 class = "ActiveRecord::RelationTest"
 kind = "def"
-status = "na(R17)"
-decision = "D60"
-tags = ["spec:12.7"]
+status = "deferred(create-with)"
+tags = ["spec-gap:12.7"]
 
 [[test]]
 id = "relation__test_empty_scope"
@@ -197,9 +194,8 @@ area = "querying"
 ruby = "test_merging_a_hash_into_a_relation"
 class = "ActiveRecord::RelationTest"
 kind = "test"
-status = "na(R17)"
-decision = "D60"
-tags = ["spec:11:merge"]
+status = "deferred(relation-merge)"
+tags = ["spec-gap:11:merge"]
 
 [[test]]
 id = "relation__test_merging_an_empty_hash_into_a_relation"
@@ -208,9 +204,8 @@ area = "querying"
 ruby = "test_merging_an_empty_hash_into_a_relation"
 class = "ActiveRecord::RelationTest"
 kind = "test"
-status = "na(R17)"
-decision = "D60"
-tags = ["spec:11:merge"]
+status = "deferred(relation-merge)"
+tags = ["spec-gap:11:merge"]
 
 [[test]]
 id = "relation__test_merging_a_hash_with_unknown_keys_raises"
@@ -219,9 +214,8 @@ area = "querying"
 ruby = "test_merging_a_hash_with_unknown_keys_raises"
 class = "ActiveRecord::RelationTest"
 kind = "test"
-status = "na(R17)"
-decision = "D60"
-tags = ["spec:11:merge"]
+status = "deferred(relation-merge)"
+tags = ["spec-gap:11:merge"]
 
 [[test]]
 id = "relation__test_merging_nil_or_false_raises"
@@ -230,9 +224,8 @@ area = "querying"
 ruby = "test_merging_nil_or_false_raises"
 class = "ActiveRecord::RelationTest"
 kind = "test"
-status = "na(R17)"
-decision = "D60"
-tags = ["spec:11:merge"]
+status = "deferred(relation-merge)"
+tags = ["spec-gap:11:merge"]
 
 [[test]]
 id = "relation__test_values_returns_a_dup_of_the_values"
@@ -259,9 +252,8 @@ area = "querying"
 ruby = "test_merging_a_hash_interpolates_conditions"
 class = "ActiveRecord::RelationTest"
 kind = "test"
-status = "na(R17)"
-decision = "D60"
-tags = ["spec:11:merge"]
+status = "deferred(relation-merge)"
+tags = ["spec-gap:11:merge"]
 
 [[test]]
 id = "relation__test_merging_readonly_false"
@@ -270,9 +262,8 @@ area = "querying"
 ruby = "test_merging_readonly_false"
 class = "ActiveRecord::RelationTest"
 kind = "def"
-status = "na(R17)"
-decision = "D60"
-tags = ["spec:11:merge"]
+status = "deferred(relation-merge)"
+tags = ["spec-gap:11:merge"]
 
 [[test]]
 id = "relation__test_relation_merging_with_merged_joins_as_symbols"
@@ -281,9 +272,8 @@ area = "querying"
 ruby = "test_relation_merging_with_merged_joins_as_symbols"
 class = "ActiveRecord::RelationTest"
 kind = "def"
-status = "na(R17)"
-decision = "D60"
-tags = ["spec:11:merge"]
+status = "deferred(relation-merge)"
+tags = ["spec-gap:11:merge"]
 
 [[test]]
 id = "relation__test_relation_merging_with_merged_symbol_joins_keeps_inner_joins"
@@ -292,9 +282,8 @@ area = "querying"
 ruby = "test_relation_merging_with_merged_symbol_joins_keeps_inner_joins"
 class = "ActiveRecord::RelationTest"
 kind = "def"
-status = "na(R17)"
-decision = "D60"
-tags = ["spec:11:merge"]
+status = "deferred(relation-merge)"
+tags = ["spec-gap:11:merge"]
 
 [[test]]
 id = "relation__test_relation_merging_with_merged_symbol_joins_has_correct_size_and_count"
@@ -303,9 +292,8 @@ area = "querying"
 ruby = "test_relation_merging_with_merged_symbol_joins_has_correct_size_and_count"
 class = "ActiveRecord::RelationTest"
 kind = "def"
-status = "na(R17)"
-decision = "D60"
-tags = ["spec:11:merge"]
+status = "deferred(relation-merge)"
+tags = ["spec-gap:11:merge"]
 
 [[test]]
 id = "relation__test_relation_merging_with_merged_symbol_joins_is_aliased"
@@ -314,9 +302,8 @@ area = "querying"
 ruby = "test_relation_merging_with_merged_symbol_joins_is_aliased"
 class = "ActiveRecord::RelationTest"
 kind = "def"
-status = "na(R17)"
-decision = "D60"
-tags = ["spec:11:merge"]
+status = "deferred(relation-merge)"
+tags = ["spec-gap:11:merge"]
 
 [[test]]
 id = "relation__test_relation_with_merged_joins_aliased_works"
@@ -325,9 +312,8 @@ area = "querying"
 ruby = "test_relation_with_merged_joins_aliased_works"
 class = "ActiveRecord::RelationTest"
 kind = "def"
-status = "na(R17)"
-decision = "D60"
-tags = ["spec:11:merge"]
+status = "deferred(relation-merge)"
+tags = ["spec-gap:11:merge"]
 
 [[test]]
 id = "relation__test_relation_merging_with_joins_as_join_dependency_pick_proper_parent"
@@ -336,9 +322,8 @@ area = "querying"
 ruby = "test_relation_merging_with_joins_as_join_dependency_pick_proper_parent"
 class = "ActiveRecord::RelationTest"
 kind = "def"
-status = "na(R17)"
-decision = "D60"
-tags = ["spec:11:merge"]
+status = "deferred(relation-merge)"
+tags = ["spec-gap:11:merge"]
 
 [[test]]
 id = "relation__test_merge_raises_with_invalid_argument"
@@ -347,9 +332,8 @@ area = "querying"
 ruby = "test_merge_raises_with_invalid_argument"
 class = "ActiveRecord::RelationTest"
 kind = "def"
-status = "na(R17)"
-decision = "D60"
-tags = ["spec:11:merge"]
+status = "deferred(relation-merge)"
+tags = ["spec-gap:11:merge"]
 
 [[test]]
 id = "relation__test_respond_to_for_non_selected_element"
@@ -385,9 +369,8 @@ area = "querying"
 ruby = "test_relation_merging_with_merged_joins_as_strings"
 class = "ActiveRecord::RelationTest"
 kind = "def"
-status = "na(R17)"
-decision = "D60"
-tags = ["spec:11:merge"]
+status = "deferred(relation-merge)"
+tags = ["spec-gap:11:merge"]
 
 [[test]]
 id = "relation__test_relation_merging_keeps_joining_order"
@@ -396,9 +379,8 @@ area = "querying"
 ruby = "test_relation_merging_keeps_joining_order"
 class = "ActiveRecord::RelationTest"
 kind = "def"
-status = "na(R17)"
-decision = "D60"
-tags = ["spec:11:merge"]
+status = "deferred(relation-merge)"
+tags = ["spec-gap:11:merge"]
 
 [[test]]
 id = "relation__test_relation_with_annotation_includes_comment_in_to_sql"
@@ -407,9 +389,8 @@ area = "querying"
 ruby = "test_relation_with_annotation_includes_comment_in_to_sql"
 class = "ActiveRecord::RelationTest"
 kind = "def"
-status = "na(R17)"
-decision = "D60"
-tags = ["spec:11:annotate"]
+status = "deferred(annotate)"
+tags = ["spec-gap:11:annotate"]
 
 [[test]]
 id = "relation__test_relation_with_annotation_includes_comment_in_sql"
@@ -418,9 +399,8 @@ area = "querying"
 ruby = "test_relation_with_annotation_includes_comment_in_sql"
 class = "ActiveRecord::RelationTest"
 kind = "def"
-status = "na(R17)"
-decision = "D60"
-tags = ["spec:11:annotate"]
+status = "deferred(annotate)"
+tags = ["spec-gap:11:annotate"]
 
 [[test]]
 id = "relation__test_relation_with_annotation_chains_sql_comments"
@@ -429,9 +409,8 @@ area = "querying"
 ruby = "test_relation_with_annotation_chains_sql_comments"
 class = "ActiveRecord::RelationTest"
 kind = "def"
-status = "na(R17)"
-decision = "D60"
-tags = ["spec:11:annotate"]
+status = "deferred(annotate)"
+tags = ["spec-gap:11:annotate"]
 
 [[test]]
 id = "relation__test_relation_with_annotation_filters_sql_comment_delimiters"
@@ -440,9 +419,8 @@ area = "querying"
 ruby = "test_relation_with_annotation_filters_sql_comment_delimiters"
 class = "ActiveRecord::RelationTest"
 kind = "def"
-status = "na(R17)"
-decision = "D60"
-tags = ["spec:11:annotate"]
+status = "deferred(annotate)"
+tags = ["spec-gap:11:annotate"]
 
 [[test]]
 id = "relation__test_relation_with_annotation_includes_comment_in_count_query"
@@ -451,9 +429,8 @@ area = "querying"
 ruby = "test_relation_with_annotation_includes_comment_in_count_query"
 class = "ActiveRecord::RelationTest"
 kind = "def"
-status = "na(R17)"
-decision = "D60"
-tags = ["spec:11:annotate"]
+status = "deferred(annotate)"
+tags = ["spec-gap:11:annotate"]
 
 [[test]]
 id = "relation__test_relation_with_annotation_includes_comment_in_update_all_query"
@@ -462,9 +439,8 @@ area = "querying"
 ruby = "test_relation_with_annotation_includes_comment_in_update_all_query"
 class = "ActiveRecord::RelationTest"
 kind = "def"
-status = "na(R17)"
-decision = "D60"
-tags = ["spec:11:annotate"]
+status = "deferred(annotate)"
+tags = ["spec-gap:11:annotate"]
 
 [[test]]
 id = "relation__test_relation_with_annotation_includes_comment_in_delete_all_query"
@@ -473,9 +449,8 @@ area = "querying"
 ruby = "test_relation_with_annotation_includes_comment_in_delete_all_query"
 class = "ActiveRecord::RelationTest"
 kind = "def"
-status = "na(R17)"
-decision = "D60"
-tags = ["spec:11:annotate"]
+status = "deferred(annotate)"
+tags = ["spec-gap:11:annotate"]
 
 [[test]]
 id = "relation__test_relation_without_annotation_does_not_include_an_empty_comment"
@@ -484,9 +459,8 @@ area = "querying"
 ruby = "test_relation_without_annotation_does_not_include_an_empty_comment"
 class = "ActiveRecord::RelationTest"
 kind = "def"
-status = "na(R17)"
-decision = "D60"
-tags = ["spec:11:annotate"]
+status = "deferred(annotate)"
+tags = ["spec-gap:11:annotate"]
 
 [[test]]
 id = "relation__test_relation_with_optimizer_hints_filters_sql_comment_delimiters"
@@ -495,9 +469,8 @@ area = "querying"
 ruby = "test_relation_with_optimizer_hints_filters_sql_comment_delimiters"
 class = "ActiveRecord::RelationTest"
 kind = "def"
-status = "na(R17)"
-decision = "D60"
-tags = ["spec:11:optimizer_hints"]
+status = "deferred(optimizer-hints)"
+tags = ["spec-gap:11:optimizer_hints"]
 
 [[test]]
 id = "relation__test_does_not_duplicate_optimizer_hints_on_merge"
@@ -506,9 +479,8 @@ area = "querying"
 ruby = "test_does_not_duplicate_optimizer_hints_on_merge"
 class = "ActiveRecord::RelationTest"
 kind = "def"
-status = "na(R17)"
-decision = "D60"
-tags = ["spec:11:optimizer_hints"]
+status = "deferred(optimizer-hints)"
+tags = ["spec-gap:11:optimizer_hints"]
 
 [[test]]
 id = "relation__test_update_all_goes_through_normal_type_casting"
@@ -571,9 +543,8 @@ area = "querying"
 ruby = "test_can_unscope_empty_IN"
 class = "ActiveRecord::RelationTest"
 kind = "test"
-status = "na(R17)"
-decision = "D60"
-tags = ["spec:11:unscope"]
+status = "deferred(unscope)"
+tags = ["spec-gap:11:unscope"]
 
 [[test]]
 id = "relation__test_no_queries_on_empty_relation_exists"

@@ -29,9 +29,8 @@ area = "querying"
 ruby = "test_none_chainable_to_existing_scope_extension_method"
 class = "NullRelationTest"
 kind = "def"
-status = "na(R17)"
-decision = "D60"
-tags = ["spec:11:extending"]
+status = "deferred(relation-extending)"
+tags = ["spec-gap:11:extending"]
 
 [[test]]
 id = "null_relation__test_async_query_on_null_relation"

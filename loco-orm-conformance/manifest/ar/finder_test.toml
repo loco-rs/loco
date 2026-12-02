@@ -1811,9 +1811,8 @@ area = "querying"
 ruby = "test_condition_utc_time_interpolation_with_default_timezone_local"
 class = "FinderTest"
 kind = "def"
-status = "na(R17)"
-decision = "D60"
-tags = ["spec:12.20"]
+status = "deferred(time-zone-aware)"
+tags = ["spec-gap:12.20"]
 
 [[test]]
 id = "finder__test_hash_condition_utc_time_interpolation_with_default_timezone_local"
@@ -1822,9 +1821,8 @@ area = "querying"
 ruby = "test_hash_condition_utc_time_interpolation_with_default_timezone_local"
 class = "FinderTest"
 kind = "def"
-status = "na(R17)"
-decision = "D60"
-tags = ["spec:12.20"]
+status = "deferred(time-zone-aware)"
+tags = ["spec-gap:12.20"]
 
 [[test]]
 id = "finder__test_condition_local_time_interpolation_with_default_timezone_utc"
@@ -1833,9 +1831,8 @@ area = "querying"
 ruby = "test_condition_local_time_interpolation_with_default_timezone_utc"
 class = "FinderTest"
 kind = "def"
-status = "na(R17)"
-decision = "D60"
-tags = ["spec:12.20"]
+status = "deferred(time-zone-aware)"
+tags = ["spec-gap:12.20"]
 
 [[test]]
 id = "finder__test_hash_condition_local_time_interpolation_with_default_timezone_utc"
@@ -1844,9 +1841,8 @@ area = "querying"
 ruby = "test_hash_condition_local_time_interpolation_with_default_timezone_utc"
 class = "FinderTest"
 kind = "def"
-status = "na(R17)"
-decision = "D60"
-tags = ["spec:12.20"]
+status = "deferred(time-zone-aware)"
+tags = ["spec-gap:12.20"]
 
 [[test]]
 id = "finder__test_bind_variables"

@@ -524,9 +524,8 @@ area = "associations"
 ruby = "test_cant_save_has_many_readonly_association"
 class = "HasManyAssociationsTest"
 kind = "def"
-status = "na(R17)"
-decision = "D60"
-tags = ["spec:11:readonly"]
+status = "deferred(readonly-records)"
+tags = ["spec-gap:11:readonly"]
 
 [[test]]
 id = "associations__has_many_associations__test_finding_default_orders"
@@ -1646,9 +1645,8 @@ area = "associations"
 ruby = "test_restrict_with_error"
 class = "HasManyAssociationsTest"
 kind = "def"
-status = "na(R17)"
-decision = "D60"
-tags = ["spec:12.9"]
+status = "deferred(restrict-with-error)"
+tags = ["spec-gap:12.9"]
 
 [[test]]
 id = "associations__has_many_associations__test_restrict_with_error_with_locale"
@@ -2458,9 +2456,8 @@ area = "associations"
 ruby = "test_association_with_extend_option"
 class = "HasManyAssociationsTest"
 kind = "test"
-status = "na(R17)"
-decision = "D60"
-tags = ["spec:11:association-extensions"]
+status = "deferred(association-extensions)"
+tags = ["spec-gap:11:association-extensions"]
 
 [[test]]
 id = "associations__has_many_associations__test_association_with_extend_option_with_multiple_extensions"
@@ -2469,9 +2466,8 @@ area = "associations"
 ruby = "test_association_with_extend_option_with_multiple_extensions"
 class = "HasManyAssociationsTest"
 kind = "test"
-status = "na(R17)"
-decision = "D60"
-tags = ["spec:11:association-extensions"]
+status = "deferred(association-extensions)"
+tags = ["spec-gap:11:association-extensions"]
 
 [[test]]
 id = "associations__has_many_associations__test_extend_option_affects_per_association"
@@ -2480,9 +2476,8 @@ area = "associations"
 ruby = "test_extend_option_affects_per_association"
 class = "HasManyAssociationsTest"
 kind = "test"
-status = "na(R17)"
-decision = "D60"
-tags = ["spec:11:association-extensions"]
+status = "deferred(association-extensions)"
+tags = ["spec-gap:11:association-extensions"]
 
 [[test]]
 id = "associations__has_many_associations__test_delete_record_with_complex_joins"
@@ -2716,9 +2711,8 @@ area = "associations"
 ruby = "test_destroy_does_not_raise_when_association_errors_on_destroy"
 class = "HasManyAssociationsTest"
 kind = "def"
-status = "na(R17)"
-decision = "D60"
-tags = ["spec:12.9"]
+status = "deferred(destroy-returns-false)"
+tags = ["spec-gap:12.9"]
 
 [[test]]
 id = "associations__has_many_associations__test_destroy_with_bang_bubbles_errors_from_associations"

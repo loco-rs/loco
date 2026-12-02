@@ -434,7 +434,8 @@ area = "associations"
 ruby = "test_raises_on_lazy_loading_a_strict_loading_habtm_relation"
 class = "StrictLoadingTest"
 kind = "def"
-status = "na(R01)"
+status = "deferred(strict-loading)"
+tags = ["needs:habtm"]
 
 [[test]]
 id = "strict_loading__test_raises_on_lazy_loading_a_habtm_relation_if_strict_loading_by_default"
@@ -443,7 +444,8 @@ area = "associations"
 ruby = "test_raises_on_lazy_loading_a_habtm_relation_if_strict_loading_by_default"
 class = "StrictLoadingTest"
 kind = "def"
-status = "na(R01)"
+status = "deferred(strict-loading)"
+tags = ["needs:habtm"]
 
 [[test]]
 id = "strict_loading__test_does_not_raise_on_eager_loading_a_strict_loading_habtm_relation"
@@ -452,7 +454,8 @@ area = "associations"
 ruby = "test_does_not_raise_on_eager_loading_a_strict_loading_habtm_relation"
 class = "StrictLoadingTest"
 kind = "def"
-status = "na(R01)"
+status = "deferred(strict-loading)"
+tags = ["needs:habtm"]
 
 [[test]]
 id = "strict_loading__test_does_not_raise_on_eager_loading_a_habtm_relation_if_strict_loading_by_default"
@@ -461,7 +464,8 @@ area = "associations"
 ruby = "test_does_not_raise_on_eager_loading_a_habtm_relation_if_strict_loading_by_default"
 class = "StrictLoadingTest"
 kind = "def"
-status = "na(R01)"
+status = "deferred(strict-loading)"
+tags = ["needs:habtm"]
 
 [[test]]
 id = "strict_loading__test_does_not_raise_when_checking_if_new_record_included_in_eager_loaded_habtm_relation"
@@ -470,7 +474,8 @@ area = "associations"
 ruby = "test_does_not_raise_when_checking_if_new_record_included_in_eager_loaded_habtm_relation"
 class = "StrictLoadingTest"
 kind = "def"
-status = "na(R01)"
+status = "deferred(strict-loading)"
+tags = ["needs:habtm"]
 
 [[test]]
 id = "strict_loading__test_strict_loading_violation_raises_by_default"
