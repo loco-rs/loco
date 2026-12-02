@@ -1,0 +1,39 @@
+{
+  "file": "test/cases/arel/nodes/and_test.rb",
+  "ruby": "3.3.6",
+  "activerecord": null,
+  "tests": [
+    {
+      "id": "test/cases/arel/nodes/and_test.rb::Arel::Nodes::AndTest::equality#test_0001_is equal with equal ivars",
+      "class": "Arel::Nodes::AndTest::equality",
+      "name": "test_0001_is equal with equal ivars",
+      "line": 9,
+      "outcome": "pass",
+      "compiles": [
+
+      ]
+    },
+    {
+      "id": "test/cases/arel/nodes/and_test.rb::Arel::Nodes::AndTest::equality#test_0002_is not equal with different ivars",
+      "class": "Arel::Nodes::AndTest::equality",
+      "name": "test_0002_is not equal with different ivars",
+      "line": 14,
+      "outcome": "pass",
+      "compiles": [
+
+      ]
+    },
+    {
+      "id": "test/cases/arel/nodes/and_test.rb::Arel::Nodes::AndTest::functions as node expression#test_0001_allows aliasing",
+      "class": "Arel::Nodes::AndTest::functions as node expression",
+      "name": "test_0001_allows aliasing",
+      "line": 21,
+      "outcome": "pass",
+      "compiles": [
+
+      ]
+    }
+  ],
+  "kind": "arel",
+  "runs": 2
+}

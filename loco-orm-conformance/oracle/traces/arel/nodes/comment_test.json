@@ -1,0 +1,29 @@
+{
+  "file": "test/cases/arel/nodes/comment_test.rb",
+  "ruby": "3.3.6",
+  "activerecord": null,
+  "tests": [
+    {
+      "id": "test/cases/arel/nodes/comment_test.rb::Arel::Nodes::CommentTest::equality#test_0001_is equal with equal contents",
+      "class": "Arel::Nodes::CommentTest::equality",
+      "name": "test_0001_is equal with equal contents",
+      "line": 10,
+      "outcome": "pass",
+      "compiles": [
+
+      ]
+    },
+    {
+      "id": "test/cases/arel/nodes/comment_test.rb::Arel::Nodes::CommentTest::equality#test_0002_is not equal with different contents",
+      "class": "Arel::Nodes::CommentTest::equality",
+      "name": "test_0002_is not equal with different contents",
+      "line": 15,
+      "outcome": "pass",
+      "compiles": [
+
+      ]
+    }
+  ],
+  "kind": "arel",
+  "runs": 2
+}

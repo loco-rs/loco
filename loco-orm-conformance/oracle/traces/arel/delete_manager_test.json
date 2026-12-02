@@ -1,0 +1,122 @@
+{
+  "file": "test/cases/arel/delete_manager_test.rb",
+  "ruby": "3.3.6",
+  "activerecord": null,
+  "tests": [
+    {
+      "id": "test/cases/arel/delete_manager_test.rb::Arel::DeleteManagerTest#test_0001_handles limit properly",
+      "class": "Arel::DeleteManagerTest",
+      "name": "test_0001_handles limit properly",
+      "line": 7,
+      "outcome": "pass",
+      "compiles": [
+        {
+          "occurrence": 0,
+          "line": 13,
+          "at": 13,
+          "node": "Arel::Nodes::DeleteStatement",
+          "own": {
+            "visitor": "Arel::Visitors::ToSql",
+            "collector": "Arel::Collectors::SQLString",
+            "value": "DELETE FROM \"users\" WHERE (\"users\".\"id\") IN (SELECT \"users\".\"id\" FROM \"users\" LIMIT 10)"
+          },
+          "dialects": {
+            "postgresql": {
+              "sql": "DELETE FROM \"users\" WHERE (\"users\".\"id\") IN (SELECT \"users\".\"id\" FROM \"users\" LIMIT 10)"
+            },
+            "mysql": {
+              "sql": "DELETE FROM \"users\" LIMIT 10"
+            },
+            "sqlite": {
+              "sql": "DELETE FROM \"users\" WHERE (\"users\".\"id\") IN (SELECT \"users\".\"id\" FROM \"users\" LIMIT 10)"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "test/cases/arel/delete_manager_test.rb::Arel::DeleteManagerTest::from#test_0001_uses from",
+      "class": "Arel::DeleteManagerTest::from",
+      "name": "test_0001_uses from",
+      "line": 17,
+      "outcome": "pass",
+      "compiles": [
+        {
+          "occurrence": 0,
+          "line": 21,
+          "at": 21,
+          "node": "Arel::Nodes::DeleteStatement",
+          "own": {
+            "visitor": "Arel::Visitors::ToSql",
+            "collector": "Arel::Collectors::SQLString",
+            "value": "DELETE FROM \"users\""
+          },
+          "dialects": {
+            "postgresql": {
+              "sql": "DELETE FROM \"users\""
+            },
+            "mysql": {
+              "sql": "DELETE FROM \"users\""
+            },
+            "sqlite": {
+              "sql": "DELETE FROM \"users\""
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "test/cases/arel/delete_manager_test.rb::Arel::DeleteManagerTest::from#test_0002_chains",
+      "class": "Arel::DeleteManagerTest::from",
+      "name": "test_0002_chains",
+      "line": 24,
+      "outcome": "pass",
+      "compiles": [
+
+      ]
+    },
+    {
+      "id": "test/cases/arel/delete_manager_test.rb::Arel::DeleteManagerTest::where#test_0001_uses where values",
+      "class": "Arel::DeleteManagerTest::where",
+      "name": "test_0001_uses where values",
+      "line": 32,
+      "outcome": "pass",
+      "compiles": [
+        {
+          "occurrence": 0,
+          "line": 37,
+          "at": 37,
+          "node": "Arel::Nodes::DeleteStatement",
+          "own": {
+            "visitor": "Arel::Visitors::ToSql",
+            "collector": "Arel::Collectors::SQLString",
+            "value": "DELETE FROM \"users\" WHERE \"users\".\"id\" = 10"
+          },
+          "dialects": {
+            "postgresql": {
+              "sql": "DELETE FROM \"users\" WHERE \"users\".\"id\" = 10"
+            },
+            "mysql": {
+              "sql": "DELETE FROM \"users\" WHERE \"users\".\"id\" = 10"
+            },
+            "sqlite": {
+              "sql": "DELETE FROM \"users\" WHERE \"users\".\"id\" = 10"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "test/cases/arel/delete_manager_test.rb::Arel::DeleteManagerTest::where#test_0002_chains",
+      "class": "Arel::DeleteManagerTest::where",
+      "name": "test_0002_chains",
+      "line": 40,
+      "outcome": "pass",
+      "compiles": [
+
+      ]
+    }
+  ],
+  "kind": "arel",
+  "runs": 2
+}

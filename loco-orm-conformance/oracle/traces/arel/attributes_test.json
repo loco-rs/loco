@@ -1,0 +1,39 @@
+{
+  "file": "test/cases/arel/attributes_test.rb",
+  "ruby": "3.3.6",
+  "activerecord": null,
+  "tests": [
+    {
+      "id": "test/cases/arel/attributes_test.rb::Arel::AttributesTest#test_0001_responds to lower",
+      "class": "Arel::AttributesTest",
+      "name": "test_0001_responds to lower",
+      "line": 7,
+      "outcome": "pass",
+      "compiles": [
+
+      ]
+    },
+    {
+      "id": "test/cases/arel/attributes_test.rb::Arel::AttributesTest::equality#test_0001_is equal with equal ivars",
+      "class": "Arel::AttributesTest::equality",
+      "name": "test_0001_is equal with equal ivars",
+      "line": 16,
+      "outcome": "pass",
+      "compiles": [
+
+      ]
+    },
+    {
+      "id": "test/cases/arel/attributes_test.rb::Arel::AttributesTest::equality#test_0002_is not equal with different ivars",
+      "class": "Arel::AttributesTest::equality",
+      "name": "test_0002_is not equal with different ivars",
+      "line": 21,
+      "outcome": "pass",
+      "compiles": [
+
+      ]
+    }
+  ],
+  "kind": "arel",
+  "runs": 2
+}

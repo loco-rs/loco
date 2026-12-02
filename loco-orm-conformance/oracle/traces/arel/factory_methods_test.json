@@ -1,0 +1,119 @@
+{
+  "file": "test/cases/arel/factory_methods_test.rb",
+  "ruby": "3.3.6",
+  "activerecord": null,
+  "tests": [
+    {
+      "id": "test/cases/arel/factory_methods_test.rb::Arel::FactoryMethods::TestFactoryMethods#test_cast",
+      "class": "Arel::FactoryMethods::TestFactoryMethods",
+      "name": "test_cast",
+      "line": 78,
+      "outcome": "pass",
+      "compiles": [
+
+      ]
+    },
+    {
+      "id": "test/cases/arel/factory_methods_test.rb::Arel::FactoryMethods::TestFactoryMethods#test_coalesce",
+      "class": "Arel::FactoryMethods::TestFactoryMethods",
+      "name": "test_coalesce",
+      "line": 69,
+      "outcome": "pass",
+      "compiles": [
+
+      ]
+    },
+    {
+      "id": "test/cases/arel/factory_methods_test.rb::Arel::FactoryMethods::TestFactoryMethods#test_create_and",
+      "class": "Arel::FactoryMethods::TestFactoryMethods",
+      "name": "test_create_and",
+      "line": 28,
+      "outcome": "pass",
+      "compiles": [
+
+      ]
+    },
+    {
+      "id": "test/cases/arel/factory_methods_test.rb::Arel::FactoryMethods::TestFactoryMethods#test_create_false",
+      "class": "Arel::FactoryMethods::TestFactoryMethods",
+      "name": "test_create_false",
+      "line": 57,
+      "outcome": "pass",
+      "compiles": [
+
+      ]
+    },
+    {
+      "id": "test/cases/arel/factory_methods_test.rb::Arel::FactoryMethods::TestFactoryMethods#test_create_join",
+      "class": "Arel::FactoryMethods::TestFactoryMethods",
+      "name": "test_create_join",
+      "line": 16,
+      "outcome": "pass",
+      "compiles": [
+
+      ]
+    },
+    {
+      "id": "test/cases/arel/factory_methods_test.rb::Arel::FactoryMethods::TestFactoryMethods#test_create_on",
+      "class": "Arel::FactoryMethods::TestFactoryMethods",
+      "name": "test_create_on",
+      "line": 46,
+      "outcome": "pass",
+      "compiles": [
+
+      ]
+    },
+    {
+      "id": "test/cases/arel/factory_methods_test.rb::Arel::FactoryMethods::TestFactoryMethods#test_create_string_join",
+      "class": "Arel::FactoryMethods::TestFactoryMethods",
+      "name": "test_create_string_join",
+      "line": 34,
+      "outcome": "pass",
+      "compiles": [
+
+      ]
+    },
+    {
+      "id": "test/cases/arel/factory_methods_test.rb::Arel::FactoryMethods::TestFactoryMethods#test_create_table_alias",
+      "class": "Arel::FactoryMethods::TestFactoryMethods",
+      "name": "test_create_table_alias",
+      "line": 22,
+      "outcome": "pass",
+      "compiles": [
+
+      ]
+    },
+    {
+      "id": "test/cases/arel/factory_methods_test.rb::Arel::FactoryMethods::TestFactoryMethods#test_create_true",
+      "class": "Arel::FactoryMethods::TestFactoryMethods",
+      "name": "test_create_true",
+      "line": 52,
+      "outcome": "pass",
+      "compiles": [
+
+      ]
+    },
+    {
+      "id": "test/cases/arel/factory_methods_test.rb::Arel::FactoryMethods::TestFactoryMethods#test_grouping",
+      "class": "Arel::FactoryMethods::TestFactoryMethods",
+      "name": "test_grouping",
+      "line": 40,
+      "outcome": "pass",
+      "compiles": [
+
+      ]
+    },
+    {
+      "id": "test/cases/arel/factory_methods_test.rb::Arel::FactoryMethods::TestFactoryMethods#test_lower",
+      "class": "Arel::FactoryMethods::TestFactoryMethods",
+      "name": "test_lower",
+      "line": 62,
+      "outcome": "pass",
+      "compiles": [
+
+      ]
+    }
+  ],
+  "kind": "arel",
+  "runs": 2
+}

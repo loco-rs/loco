@@ -1,0 +1,49 @@
+{
+  "file": "test/cases/arel/nodes/cte_test.rb",
+  "ruby": "3.3.6",
+  "activerecord": null,
+  "tests": [
+    {
+      "id": "test/cases/arel/nodes/cte_test.rb::Arel::Nodes::CteTest::#to_cte#test_0001_returns self",
+      "class": "Arel::Nodes::CteTest::#to_cte",
+      "name": "test_0001_returns self",
+      "line": 29,
+      "outcome": "pass",
+      "compiles": [
+
+      ]
+    },
+    {
+      "id": "test/cases/arel/nodes/cte_test.rb::Arel::Nodes::CteTest::#to_table#test_0001_returns an Arel::Table using the Cte's name",
+      "class": "Arel::Nodes::CteTest::#to_table",
+      "name": "test_0001_returns an Arel::Table using the Cte's name",
+      "line": 37,
+      "outcome": "pass",
+      "compiles": [
+
+      ]
+    },
+    {
+      "id": "test/cases/arel/nodes/cte_test.rb::Arel::Nodes::CteTest::equality#test_0001_is equal with equal ivars",
+      "class": "Arel::Nodes::CteTest::equality",
+      "name": "test_0001_is equal with equal ivars",
+      "line": 9,
+      "outcome": "pass",
+      "compiles": [
+
+      ]
+    },
+    {
+      "id": "test/cases/arel/nodes/cte_test.rb::Arel::Nodes::CteTest::equality#test_0002_is not equal with unequal ivars",
+      "class": "Arel::Nodes::CteTest::equality",
+      "name": "test_0002_is not equal with unequal ivars",
+      "line": 18,
+      "outcome": "pass",
+      "compiles": [
+
+      ]
+    }
+  ],
+  "kind": "arel",
+  "runs": 2
+}

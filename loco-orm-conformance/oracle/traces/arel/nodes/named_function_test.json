@@ -1,0 +1,39 @@
+{
+  "file": "test/cases/arel/nodes/named_function_test.rb",
+  "ruby": "3.3.6",
+  "activerecord": null,
+  "tests": [
+    {
+      "id": "test/cases/arel/nodes/named_function_test.rb::Arel::Nodes::TestNamedFunction#test_construct",
+      "class": "Arel::Nodes::TestNamedFunction",
+      "name": "test_construct",
+      "line": 8,
+      "outcome": "pass",
+      "compiles": [
+
+      ]
+    },
+    {
+      "id": "test/cases/arel/nodes/named_function_test.rb::Arel::Nodes::TestNamedFunction#test_equality_with_same_ivars",
+      "class": "Arel::Nodes::TestNamedFunction",
+      "name": "test_equality_with_same_ivars",
+      "line": 14,
+      "outcome": "pass",
+      "compiles": [
+
+      ]
+    },
+    {
+      "id": "test/cases/arel/nodes/named_function_test.rb::Arel::Nodes::TestNamedFunction#test_inequality_with_different_ivars",
+      "class": "Arel::Nodes::TestNamedFunction",
+      "name": "test_inequality_with_different_ivars",
+      "line": 22,
+      "outcome": "pass",
+      "compiles": [
+
+      ]
+    }
+  ],
+  "kind": "arel",
+  "runs": 2
+}

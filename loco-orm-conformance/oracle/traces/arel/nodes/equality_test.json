@@ -1,0 +1,80 @@
+{
+  "file": "test/cases/arel/nodes/equality_test.rb",
+  "ruby": "3.3.6",
+  "activerecord": null,
+  "tests": [
+    {
+      "id": "test/cases/arel/nodes/equality_test.rb::Arel::Nodes::EqualityTest#test_0001_is equal with equal ivars",
+      "class": "Arel::Nodes::EqualityTest",
+      "name": "test_0001_is equal with equal ivars",
+      "line": 51,
+      "outcome": "pass",
+      "compiles": [
+
+      ]
+    },
+    {
+      "id": "test/cases/arel/nodes/equality_test.rb::Arel::Nodes::EqualityTest#test_0002_is not equal with different ivars",
+      "class": "Arel::Nodes::EqualityTest",
+      "name": "test_0002_is not equal with different ivars",
+      "line": 56,
+      "outcome": "pass",
+      "compiles": [
+
+      ]
+    },
+    {
+      "id": "test/cases/arel/nodes/equality_test.rb::Arel::Nodes::EqualityTest::and#test_0001_makes and AND node",
+      "class": "Arel::Nodes::EqualityTest::and",
+      "name": "test_0001_makes and AND node",
+      "line": 41,
+      "outcome": "pass",
+      "compiles": [
+
+      ]
+    },
+    {
+      "id": "test/cases/arel/nodes/equality_test.rb::Arel::Nodes::EqualityTest::backwards compat::to_sql#test_0001_takes an engine",
+      "class": "Arel::Nodes::EqualityTest::backwards compat::to_sql",
+      "name": "test_0001_takes an engine",
+      "line": 11,
+      "outcome": "pass",
+      "compiles": [
+        {
+          "occurrence": 0,
+          "line": 23,
+          "at": 23,
+          "node": "Arel::Nodes::Equality",
+          "own": {
+            "visitor": "Arel::Visitors::ToSql",
+            "collector": "Arel::Collectors::SQLString",
+            "value": "\"users\".\"id\" = 10"
+          },
+          "dialects": {
+            "postgresql": {
+              "sql": "\"users\".\"id\" = 10"
+            },
+            "mysql": {
+              "sql": "\"users\".\"id\" = 10"
+            },
+            "sqlite": {
+              "sql": "\"users\".\"id\" = 10"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "test/cases/arel/nodes/equality_test.rb::Arel::Nodes::EqualityTest::or#test_0001_makes an OR node",
+      "class": "Arel::Nodes::EqualityTest::or",
+      "name": "test_0001_makes an OR node",
+      "line": 30,
+      "outcome": "pass",
+      "compiles": [
+
+      ]
+    }
+  ],
+  "kind": "arel",
+  "runs": 2
+}

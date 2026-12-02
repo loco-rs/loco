@@ -1,0 +1,71 @@
+{
+  "file": "test/cases/arel/nodes/homogeneous_in_test.rb",
+  "ruby": "3.3.6",
+  "activerecord": null,
+  "tests": [
+    {
+      "id": "test/cases/arel/nodes/homogeneous_in_test.rb::Arel::Nodes::HomogeneousInTest#test_custom_attribute_node",
+      "class": "Arel::Nodes::HomogeneousInTest",
+      "name": "test_custom_attribute_node",
+      "line": 17,
+      "outcome": "pass",
+      "compiles": [
+        {
+          "occurrence": 0,
+          "line": 26,
+          "at": 26,
+          "node": "Arel::Nodes::HomogeneousIn",
+          "own": {
+            "visitor": "Arel::Visitors::ToSql",
+            "collector": "Arel::Collectors::SQLString",
+            "value": "COALESCE(\"users\".\"nickname\", \"users\".\"name\") IN (?, ?)"
+          },
+          "dialects": {
+            "postgresql": {
+              "sql": "COALESCE(\"users\".\"nickname\", \"users\".\"name\") IN ($1, $2)"
+            },
+            "mysql": {
+              "sql": "COALESCE(\"users\".\"nickname\", \"users\".\"name\") IN (?, ?)"
+            },
+            "sqlite": {
+              "sql": "COALESCE(\"users\".\"nickname\", \"users\".\"name\") IN (?, ?)"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "test/cases/arel/nodes/homogeneous_in_test.rb::Arel::Nodes::HomogeneousInTest#test_in",
+      "class": "Arel::Nodes::HomogeneousInTest",
+      "name": "test_in",
+      "line": 7,
+      "outcome": "pass",
+      "compiles": [
+        {
+          "occurrence": 0,
+          "line": 12,
+          "at": 12,
+          "node": "Arel::Nodes::HomogeneousIn",
+          "own": {
+            "visitor": "Arel::Visitors::ToSql",
+            "collector": "Arel::Collectors::SQLString",
+            "value": "\"users\".\"name\" IN (?, ?)"
+          },
+          "dialects": {
+            "postgresql": {
+              "sql": "\"users\".\"name\" IN ($1, $2)"
+            },
+            "mysql": {
+              "sql": "\"users\".\"name\" IN (?, ?)"
+            },
+            "sqlite": {
+              "sql": "\"users\".\"name\" IN (?, ?)"
+            }
+          }
+        }
+      ]
+    }
+  ],
+  "kind": "arel",
+  "runs": 2
+}

@@ -1,0 +1,101 @@
+{
+  "file": "test/cases/arel/nodes/bin_test.rb",
+  "ruby": "3.3.6",
+  "activerecord": null,
+  "tests": [
+    {
+      "id": "test/cases/arel/nodes/bin_test.rb::Arel::Nodes::TestBin#test_default_to_sql",
+      "class": "Arel::Nodes::TestBin",
+      "name": "test_default_to_sql",
+      "line": 12,
+      "outcome": "pass",
+      "compiles": [
+        {
+          "occurrence": 0,
+          "line": 15,
+          "at": 15,
+          "node": "Arel::Nodes::Bin",
+          "own": {
+            "visitor": "Arel::Visitors::ToSql",
+            "collector": "Arel::Collectors::SQLString",
+            "value": "zomg"
+          },
+          "dialects": {
+            "postgresql": {
+              "sql": "zomg"
+            },
+            "mysql": {
+              "sql": "CAST(zomg AS BINARY)"
+            },
+            "sqlite": {
+              "sql": "zomg"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "test/cases/arel/nodes/bin_test.rb::Arel::Nodes::TestBin#test_equality_with_same_ivars",
+      "class": "Arel::Nodes::TestBin",
+      "name": "test_equality_with_same_ivars",
+      "line": 24,
+      "outcome": "pass",
+      "compiles": [
+
+      ]
+    },
+    {
+      "id": "test/cases/arel/nodes/bin_test.rb::Arel::Nodes::TestBin#test_inequality_with_different_ivars",
+      "class": "Arel::Nodes::TestBin",
+      "name": "test_inequality_with_different_ivars",
+      "line": 29,
+      "outcome": "pass",
+      "compiles": [
+
+      ]
+    },
+    {
+      "id": "test/cases/arel/nodes/bin_test.rb::Arel::Nodes::TestBin#test_mysql_to_sql",
+      "class": "Arel::Nodes::TestBin",
+      "name": "test_mysql_to_sql",
+      "line": 18,
+      "outcome": "pass",
+      "compiles": [
+        {
+          "occurrence": 0,
+          "line": 21,
+          "at": 21,
+          "node": "Arel::Nodes::Bin",
+          "own": {
+            "visitor": "Arel::Visitors::MySQL",
+            "collector": "Arel::Collectors::SQLString",
+            "value": "CAST(zomg AS BINARY)"
+          },
+          "dialects": {
+            "postgresql": {
+              "sql": "zomg"
+            },
+            "mysql": {
+              "sql": "CAST(zomg AS BINARY)"
+            },
+            "sqlite": {
+              "sql": "zomg"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "test/cases/arel/nodes/bin_test.rb::Arel::Nodes::TestBin#test_new",
+      "class": "Arel::Nodes::TestBin",
+      "name": "test_new",
+      "line": 8,
+      "outcome": "pass",
+      "compiles": [
+
+      ]
+    }
+  ],
+  "kind": "arel",
+  "runs": 2
+}

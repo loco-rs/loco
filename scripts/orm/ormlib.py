@@ -1,0 +1,142 @@
+"""Shared helpers for the ORM KPI and guard scripts (stdlib only).
+
+Paths, manifest loading, status grammar, libtest parsing and a tiny TOML writer.
+"""
+import json
+import os
+import re
+import tomllib
+
+L = "/home/user/loco"
+E = f"{L}/research/orm-eval"
+STATE = f"{E}/state"
+MANIFEST = f"{L}/loco-orm-conformance/manifest"
+REASONS = f"{MANIFEST}/reasons.toml"
+DIALECTS = ("sqlite", "postgres", "mysql")
+
+# Areas of the AR suite. The first seven are in scope (PLAN D6 adds migrations);
+# arel is its own area with its own shard set.
+IN_SCOPE = ("associations", "querying", "persistence", "callbacks",
+            "transactions", "migrations", "validations")
+AREAS = ("arel",) + IN_SCOPE
+
+STATUS_RE = re.compile(
+    r"^(?:untriaged|port|compile-fail|na\((?P<reason>R\d\d)\)|deferred\((?P<feature>[a-z0-9_:.-]+)\))$")
+IDENT_RE = re.compile(r"^[a-z][a-z0-9_]*$")
+LIBTEST_RE = re.compile(r"^test (?P<name>\S+) \.\.\. (?P<res>ok|FAILED|ignored)\b")
+RESULTS_RE = re.compile(r"^tests-(?P<suite>[a-z0-9_]+)-(?P<dialect>sqlite|postgres|mysql)(?:-(?P<variant>[a-z0-9_]+))?\.txt$")
+
+
+def parse_status(s):
+    """Return (kind, arg) for a status string, or None if invalid."""
+    m = STATUS_RE.match(s or "")
+    if not m:
+        return None
+    if m.group("reason"):
+        return ("na", m.group("reason"))
+    if m.group("feature"):
+        return ("deferred", m.group("feature"))
+    return (s, None)
+
+
+def load_toml(path):
+    with open(path, "rb") as f:
+        return tomllib.load(f)
+
+
+def shard_paths(manifest=MANIFEST):
+    out = []
+    for sub in ("ar", "arel"):
+        root = os.path.join(manifest, sub)
+        for d, _, files in os.walk(root):
+            out += [os.path.join(d, f) for f in files if f.endswith(".toml")]
+    return sorted(out)
+
+
+def load_manifest(manifest=MANIFEST):
+    """All rows, each with its shard's `scope` and `shard` path added."""
+    rows = []
+    for p in shard_paths(manifest):
+        doc = load_toml(p)
+        for r in doc.get("test", []):
+            r = dict(r)
+            r["scope"] = doc.get("scope", "in")
+            r["shard"] = os.path.relpath(p, manifest)
+            rows.append(r)
+    return rows
+
+
+def load_reasons(path=REASONS):
+    return load_toml(path) if os.path.exists(path) else {}
+
+
+def parse_libtest(path):
+    """{test name (last path segment): 'ok'|'FAILED'|'ignored'} from libtest output."""
+    res = {}
+    with open(path, encoding="utf-8", errors="replace") as f:
+        for line in f:
+            m = LIBTEST_RE.match(line.rstrip("\n"))
+            if m and " - " not in line:  # doctests look like `path - item (line N)`
+                res[m.group("name").rsplit("::", 1)[-1]] = m.group("res")
+    return res
+
+
+def load_results(verify_dir):
+    """{dialect: [ {name: result}, ... one per results file ]} for tests-*-<dialect>*.txt."""
+    out = {}
+    if not verify_dir or not os.path.isdir(verify_dir):
+        return out
+    for f in sorted(os.listdir(verify_dir)):
+        m = RESULTS_RE.match(f)
+        if m:
+            out.setdefault(m.group("dialect"), []).append(parse_libtest(os.path.join(verify_dir, f)))
+    return out
+
+
+def passed_on(test_id, runs):
+    """A test passes on a dialect only if every run of that dialect reported it ok."""
+    return bool(runs) and all(r.get(test_id) == "ok" for r in runs)
+
+
+def latest_verify(state=STATE):
+    d = os.path.join(state, "verify")
+    ns = [int(x) for x in os.listdir(d) if x.isdigit()] if os.path.isdir(d) else []
+    return os.path.join(d, str(max(ns))) if ns else None
+
+
+def read_json(path, default=None):
+    if not path or not os.path.exists(path):
+        return default
+    with open(path, encoding="utf-8") as f:
+        return json.load(f)
+
+
+def read_jsonl(path):
+    if not os.path.exists(path):
+        return []
+    with open(path, encoding="utf-8") as f:
+        return [json.loads(l) for l in f if l.strip()]
+
+
+# --- minimal TOML writer: str, bool, int, float, list of scalars ---
+
+def tval(v):
+    if isinstance(v, bool):
+        return "true" if v else "false"
+    if isinstance(v, (int, float)):
+        return repr(v)
+    if isinstance(v, str):
+        return json.dumps(v, ensure_ascii=False)  # JSON string escapes are valid TOML basic strings
+    if isinstance(v, (list, tuple)):
+        return "[" + ", ".join(tval(x) for x in v) + "]"
+    raise TypeError(f"cannot write {type(v).__name__} to TOML")
+
+
+def tkey(k):
+    return k if re.match(r"^[A-Za-z0-9_-]+$", k) else json.dumps(k)
+
+
+def write_text(path, text):
+    os.makedirs(os.path.dirname(path) or ".", exist_ok=True)
+    with open(path, "w", encoding="utf-8", newline="\n") as f:
+        f.write(text)

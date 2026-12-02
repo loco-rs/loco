@@ -1,0 +1,39 @@
+{
+  "file": "test/cases/arel/nodes/bind_param_test.rb",
+  "ruby": "3.3.6",
+  "activerecord": null,
+  "tests": [
+    {
+      "id": "test/cases/arel/nodes/bind_param_test.rb::Arel::Nodes::BindParamTest#test_0001_is equal to other bind params with the same value",
+      "class": "Arel::Nodes::BindParamTest",
+      "name": "test_0001_is equal to other bind params with the same value",
+      "line": 8,
+      "outcome": "pass",
+      "compiles": [
+
+      ]
+    },
+    {
+      "id": "test/cases/arel/nodes/bind_param_test.rb::Arel::Nodes::BindParamTest#test_0002_is not equal to other nodes",
+      "class": "Arel::Nodes::BindParamTest",
+      "name": "test_0002_is not equal to other nodes",
+      "line": 13,
+      "outcome": "pass",
+      "compiles": [
+
+      ]
+    },
+    {
+      "id": "test/cases/arel/nodes/bind_param_test.rb::Arel::Nodes::BindParamTest#test_0003_is not equal to bind params with different values",
+      "class": "Arel::Nodes::BindParamTest",
+      "name": "test_0003_is not equal to bind params with different values",
+      "line": 17,
+      "outcome": "pass",
+      "compiles": [
+
+      ]
+    }
+  ],
+  "kind": "arel",
+  "runs": 2
+}

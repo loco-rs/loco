@@ -1,0 +1,184 @@
+{
+  "file": "test/cases/arel/nodes/over_test.rb",
+  "ruby": "3.3.6",
+  "activerecord": null,
+  "tests": [
+    {
+      "id": "test/cases/arel/nodes/over_test.rb::Arel::Nodes::OverTest::as#test_0001_should alias the expression",
+      "class": "Arel::Nodes::OverTest::as",
+      "name": "test_0001_should alias the expression",
+      "line": 7,
+      "outcome": "pass",
+      "compiles": [
+        {
+          "occurrence": 0,
+          "line": 9,
+          "at": 9,
+          "node": "Arel::Nodes::As",
+          "own": {
+            "visitor": "Arel::Visitors::ToSql",
+            "collector": "Arel::Collectors::SQLString",
+            "value": "COUNT(\"users\".\"id\") OVER () AS foo"
+          },
+          "dialects": {
+            "postgresql": {
+              "sql": "COUNT(\"users\".\"id\") OVER () AS foo"
+            },
+            "mysql": {
+              "sql": "COUNT(\"users\".\"id\") OVER () AS foo"
+            },
+            "sqlite": {
+              "sql": "COUNT(\"users\".\"id\") OVER () AS foo"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "test/cases/arel/nodes/over_test.rb::Arel::Nodes::OverTest::equality#test_0001_is equal with equal ivars",
+      "class": "Arel::Nodes::OverTest::equality",
+      "name": "test_0001_is equal with equal ivars",
+      "line": 53,
+      "outcome": "pass",
+      "compiles": [
+
+      ]
+    },
+    {
+      "id": "test/cases/arel/nodes/over_test.rb::Arel::Nodes::OverTest::equality#test_0002_is not equal with different ivars",
+      "class": "Arel::Nodes::OverTest::equality",
+      "name": "test_0002_is not equal with different ivars",
+      "line": 61,
+      "outcome": "pass",
+      "compiles": [
+
+      ]
+    },
+    {
+      "id": "test/cases/arel/nodes/over_test.rb::Arel::Nodes::OverTest::with SQL literal#test_0001_should reference the window definition by name",
+      "class": "Arel::Nodes::OverTest::with SQL literal",
+      "name": "test_0001_should reference the window definition by name",
+      "line": 25,
+      "outcome": "pass",
+      "compiles": [
+        {
+          "occurrence": 0,
+          "line": 27,
+          "at": 27,
+          "node": "Arel::Nodes::Over",
+          "own": {
+            "visitor": "Arel::Visitors::ToSql",
+            "collector": "Arel::Collectors::SQLString",
+            "value": "COUNT(\"users\".\"id\") OVER foo"
+          },
+          "dialects": {
+            "postgresql": {
+              "sql": "COUNT(\"users\".\"id\") OVER foo"
+            },
+            "mysql": {
+              "sql": "COUNT(\"users\".\"id\") OVER foo"
+            },
+            "sqlite": {
+              "sql": "COUNT(\"users\".\"id\") OVER foo"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "test/cases/arel/nodes/over_test.rb::Arel::Nodes::OverTest::with expression#test_0001_should use definition in sub-expression",
+      "class": "Arel::Nodes::OverTest::with expression",
+      "name": "test_0001_should use definition in sub-expression",
+      "line": 43,
+      "outcome": "pass",
+      "compiles": [
+        {
+          "occurrence": 0,
+          "line": 46,
+          "at": 46,
+          "node": "Arel::Nodes::Over",
+          "own": {
+            "visitor": "Arel::Visitors::ToSql",
+            "collector": "Arel::Collectors::SQLString",
+            "value": "COUNT(\"users\".\"id\") OVER (ORDER BY \"users\".\"foo\")"
+          },
+          "dialects": {
+            "postgresql": {
+              "sql": "COUNT(\"users\".\"id\") OVER (ORDER BY \"users\".\"foo\")"
+            },
+            "mysql": {
+              "sql": "COUNT(\"users\".\"id\") OVER (ORDER BY \"users\".\"foo\")"
+            },
+            "sqlite": {
+              "sql": "COUNT(\"users\".\"id\") OVER (ORDER BY \"users\".\"foo\")"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "test/cases/arel/nodes/over_test.rb::Arel::Nodes::OverTest::with literal#test_0001_should reference the window definition by name",
+      "class": "Arel::Nodes::OverTest::with literal",
+      "name": "test_0001_should reference the window definition by name",
+      "line": 16,
+      "outcome": "pass",
+      "compiles": [
+        {
+          "occurrence": 0,
+          "line": 18,
+          "at": 18,
+          "node": "Arel::Nodes::Over",
+          "own": {
+            "visitor": "Arel::Visitors::ToSql",
+            "collector": "Arel::Collectors::SQLString",
+            "value": "COUNT(\"users\".\"id\") OVER \"foo\""
+          },
+          "dialects": {
+            "postgresql": {
+              "sql": "COUNT(\"users\".\"id\") OVER \"foo\""
+            },
+            "mysql": {
+              "sql": "COUNT(\"users\".\"id\") OVER \"foo\""
+            },
+            "sqlite": {
+              "sql": "COUNT(\"users\".\"id\") OVER \"foo\""
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "test/cases/arel/nodes/over_test.rb::Arel::Nodes::OverTest::with no expression#test_0001_should use empty definition",
+      "class": "Arel::Nodes::OverTest::with no expression",
+      "name": "test_0001_should use empty definition",
+      "line": 34,
+      "outcome": "pass",
+      "compiles": [
+        {
+          "occurrence": 0,
+          "line": 36,
+          "at": 36,
+          "node": "Arel::Nodes::Over",
+          "own": {
+            "visitor": "Arel::Visitors::ToSql",
+            "collector": "Arel::Collectors::SQLString",
+            "value": "COUNT(\"users\".\"id\") OVER ()"
+          },
+          "dialects": {
+            "postgresql": {
+              "sql": "COUNT(\"users\".\"id\") OVER ()"
+            },
+            "mysql": {
+              "sql": "COUNT(\"users\".\"id\") OVER ()"
+            },
+            "sqlite": {
+              "sql": "COUNT(\"users\".\"id\") OVER ()"
+            }
+          }
+        }
+      ]
+    }
+  ],
+  "kind": "arel",
+  "runs": 2
+}

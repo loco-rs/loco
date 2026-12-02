@@ -1,0 +1,29 @@
+{
+  "file": "test/cases/arel/nodes/node_test.rb",
+  "ruby": "3.3.6",
+  "activerecord": null,
+  "tests": [
+    {
+      "id": "test/cases/arel/nodes/node_test.rb::Arel::TestNode#test_all_nodes_are_nodes",
+      "class": "Arel::TestNode",
+      "name": "test_all_nodes_are_nodes",
+      "line": 11,
+      "outcome": "pass",
+      "compiles": [
+
+      ]
+    },
+    {
+      "id": "test/cases/arel/nodes/node_test.rb::Arel::TestNode#test_includes_factory_methods",
+      "class": "Arel::TestNode",
+      "name": "test_includes_factory_methods",
+      "line": 7,
+      "outcome": "pass",
+      "compiles": [
+
+      ]
+    }
+  ],
+  "kind": "arel",
+  "runs": 2
+}

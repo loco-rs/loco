@@ -1,0 +1,101 @@
+{
+  "file": "test/cases/arel/nodes/extract_test.rb",
+  "ruby": "3.3.6",
+  "activerecord": null,
+  "tests": [
+    {
+      "id": "test/cases/arel/nodes/extract_test.rb::Arel::Nodes::ExtractTest#test_0001_should extract field",
+      "class": "Arel::Nodes::ExtractTest",
+      "name": "test_0001_should extract field",
+      "line": 6,
+      "outcome": "pass",
+      "compiles": [
+        {
+          "occurrence": 0,
+          "line": 8,
+          "at": 8,
+          "node": "Arel::Nodes::Extract",
+          "own": {
+            "visitor": "Arel::Visitors::ToSql",
+            "collector": "Arel::Collectors::SQLString",
+            "value": "EXTRACT(DATE FROM \"users\".\"timestamp\")"
+          },
+          "dialects": {
+            "postgresql": {
+              "sql": "EXTRACT(DATE FROM \"users\".\"timestamp\")"
+            },
+            "mysql": {
+              "sql": "EXTRACT(DATE FROM \"users\".\"timestamp\")"
+            },
+            "sqlite": {
+              "sql": "EXTRACT(DATE FROM \"users\".\"timestamp\")"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "test/cases/arel/nodes/extract_test.rb::Arel::Nodes::ExtractTest::as#test_0001_should alias the extract",
+      "class": "Arel::Nodes::ExtractTest::as",
+      "name": "test_0001_should alias the extract",
+      "line": 14,
+      "outcome": "pass",
+      "compiles": [
+        {
+          "occurrence": 0,
+          "line": 16,
+          "at": 16,
+          "node": "Arel::Nodes::As",
+          "own": {
+            "visitor": "Arel::Visitors::ToSql",
+            "collector": "Arel::Collectors::SQLString",
+            "value": "EXTRACT(DATE FROM \"users\".\"timestamp\") AS foo"
+          },
+          "dialects": {
+            "postgresql": {
+              "sql": "EXTRACT(DATE FROM \"users\".\"timestamp\") AS foo"
+            },
+            "mysql": {
+              "sql": "EXTRACT(DATE FROM \"users\".\"timestamp\") AS foo"
+            },
+            "sqlite": {
+              "sql": "EXTRACT(DATE FROM \"users\".\"timestamp\") AS foo"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "test/cases/arel/nodes/extract_test.rb::Arel::Nodes::ExtractTest::as#test_0002_should not mutate the extract",
+      "class": "Arel::Nodes::ExtractTest::as",
+      "name": "test_0002_should not mutate the extract",
+      "line": 21,
+      "outcome": "pass",
+      "compiles": [
+
+      ]
+    },
+    {
+      "id": "test/cases/arel/nodes/extract_test.rb::Arel::Nodes::ExtractTest::equality#test_0001_is equal with equal ivars",
+      "class": "Arel::Nodes::ExtractTest::equality",
+      "name": "test_0001_is equal with equal ivars",
+      "line": 31,
+      "outcome": "pass",
+      "compiles": [
+
+      ]
+    },
+    {
+      "id": "test/cases/arel/nodes/extract_test.rb::Arel::Nodes::ExtractTest::equality#test_0002_is not equal with different ivars",
+      "class": "Arel::Nodes::ExtractTest::equality",
+      "name": "test_0002_is not equal with different ivars",
+      "line": 37,
+      "outcome": "pass",
+      "compiles": [
+
+      ]
+    }
+  ],
+  "kind": "arel",
+  "runs": 2
+}

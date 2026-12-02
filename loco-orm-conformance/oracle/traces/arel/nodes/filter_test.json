@@ -1,0 +1,102 @@
+{
+  "file": "test/cases/arel/nodes/filter_test.rb",
+  "ruby": "3.3.6",
+  "activerecord": null,
+  "tests": [
+    {
+      "id": "test/cases/arel/nodes/filter_test.rb::FilterTest::Filter#test_0001_should add filter to expression",
+      "class": "FilterTest::Filter",
+      "name": "test_0001_should add filter to expression",
+      "line": 9,
+      "outcome": "pass",
+      "compiles": [
+        {
+          "occurrence": 0,
+          "line": 11,
+          "at": 11,
+          "node": "Arel::Nodes::Filter",
+          "own": {
+            "visitor": "Arel::Visitors::ToSql",
+            "collector": "Arel::Collectors::SQLString",
+            "value": "COUNT(\"users\".\"id\") FILTER (WHERE \"users\".\"income\" >= 40000)"
+          },
+          "dialects": {
+            "postgresql": {
+              "sql": "COUNT(\"users\".\"id\") FILTER (WHERE \"users\".\"income\" >= 40000)"
+            },
+            "mysql": {
+              "sql": "COUNT(\"users\".\"id\") FILTER (WHERE \"users\".\"income\" >= 40000)"
+            },
+            "sqlite": {
+              "sql": "COUNT(\"users\".\"id\") FILTER (WHERE \"users\".\"income\" >= 40000)"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "test/cases/arel/nodes/filter_test.rb::FilterTest::Filter::as#test_0001_should alias the expression",
+      "class": "FilterTest::Filter::as",
+      "name": "test_0001_should alias the expression",
+      "line": 17,
+      "outcome": "pass",
+      "compiles": [
+        {
+          "occurrence": 0,
+          "line": 19,
+          "at": 19,
+          "node": "Arel::Nodes::As",
+          "own": {
+            "visitor": "Arel::Visitors::ToSql",
+            "collector": "Arel::Collectors::SQLString",
+            "value": "COUNT(\"users\".\"id\") FILTER (WHERE \"users\".\"income\" >= 40000) AS rich_users_count"
+          },
+          "dialects": {
+            "postgresql": {
+              "sql": "COUNT(\"users\".\"id\") FILTER (WHERE \"users\".\"income\" >= 40000) AS rich_users_count"
+            },
+            "mysql": {
+              "sql": "COUNT(\"users\".\"id\") FILTER (WHERE \"users\".\"income\" >= 40000) AS rich_users_count"
+            },
+            "sqlite": {
+              "sql": "COUNT(\"users\".\"id\") FILTER (WHERE \"users\".\"income\" >= 40000) AS rich_users_count"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "test/cases/arel/nodes/filter_test.rb::FilterTest::Filter::over#test_0001_should reference the window definition by name",
+      "class": "FilterTest::Filter::over",
+      "name": "test_0001_should reference the window definition by name",
+      "line": 26,
+      "outcome": "pass",
+      "compiles": [
+        {
+          "occurrence": 0,
+          "line": 29,
+          "at": 29,
+          "node": "Arel::Nodes::Over",
+          "own": {
+            "visitor": "Arel::Visitors::ToSql",
+            "collector": "Arel::Collectors::SQLString",
+            "value": "COUNT(\"users\".\"id\") FILTER (WHERE \"users\".\"income\" >= 40000) OVER (PARTITION BY \"users\".\"year\")"
+          },
+          "dialects": {
+            "postgresql": {
+              "sql": "COUNT(\"users\".\"id\") FILTER (WHERE \"users\".\"income\" >= 40000) OVER (PARTITION BY \"users\".\"year\")"
+            },
+            "mysql": {
+              "sql": "COUNT(\"users\".\"id\") FILTER (WHERE \"users\".\"income\" >= 40000) OVER (PARTITION BY \"users\".\"year\")"
+            },
+            "sqlite": {
+              "sql": "COUNT(\"users\".\"id\") FILTER (WHERE \"users\".\"income\" >= 40000) OVER (PARTITION BY \"users\".\"year\")"
+            }
+          }
+        }
+      ]
+    }
+  ],
+  "kind": "arel",
+  "runs": 2
+}

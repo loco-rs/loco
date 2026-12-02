@@ -1,0 +1,69 @@
+{
+  "file": "test/cases/arel/nodes/as_test.rb",
+  "ruby": "3.3.6",
+  "activerecord": null,
+  "tests": [
+    {
+      "id": "test/cases/arel/nodes/as_test.rb::Arel::Nodes::AsTest::#as#test_0001_makes an AS node",
+      "class": "Arel::Nodes::AsTest::#as",
+      "name": "test_0001_makes an AS node",
+      "line": 9,
+      "outcome": "pass",
+      "compiles": [
+
+      ]
+    },
+    {
+      "id": "test/cases/arel/nodes/as_test.rb::Arel::Nodes::AsTest::#as#test_0002_converts right to SqlLiteral if a string",
+      "class": "Arel::Nodes::AsTest::#as",
+      "name": "test_0002_converts right to SqlLiteral if a string",
+      "line": 16,
+      "outcome": "pass",
+      "compiles": [
+
+      ]
+    },
+    {
+      "id": "test/cases/arel/nodes/as_test.rb::Arel::Nodes::AsTest::#as#test_0003_converts right to SqlLiteral if a symbol",
+      "class": "Arel::Nodes::AsTest::#as",
+      "name": "test_0003_converts right to SqlLiteral if a symbol",
+      "line": 22,
+      "outcome": "pass",
+      "compiles": [
+
+      ]
+    },
+    {
+      "id": "test/cases/arel/nodes/as_test.rb::Arel::Nodes::AsTest::#to_cte#test_0001_returns a Cte node using the LHS's name and the RHS as the relation",
+      "class": "Arel::Nodes::AsTest::#to_cte",
+      "name": "test_0001_returns a Cte node using the LHS's name and the RHS as the relation",
+      "line": 42,
+      "outcome": "pass",
+      "compiles": [
+
+      ]
+    },
+    {
+      "id": "test/cases/arel/nodes/as_test.rb::Arel::Nodes::AsTest::equality#test_0001_is equal with equal ivars",
+      "class": "Arel::Nodes::AsTest::equality",
+      "name": "test_0001_is equal with equal ivars",
+      "line": 30,
+      "outcome": "pass",
+      "compiles": [
+
+      ]
+    },
+    {
+      "id": "test/cases/arel/nodes/as_test.rb::Arel::Nodes::AsTest::equality#test_0002_is not equal with different ivars",
+      "class": "Arel::Nodes::AsTest::equality",
+      "name": "test_0002_is not equal with different ivars",
+      "line": 35,
+      "outcome": "pass",
+      "compiles": [
+
+      ]
+    }
+  ],
+  "kind": "arel",
+  "runs": 2
+}

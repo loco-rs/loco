@@ -1,0 +1,39 @@
+{
+  "file": "test/cases/arel/nodes/update_statement_test.rb",
+  "ruby": "3.3.6",
+  "activerecord": null,
+  "tests": [
+    {
+      "id": "test/cases/arel/nodes/update_statement_test.rb::Arel::Nodes::UpdateStatementTest::#clone#test_0001_clones wheres and values",
+      "class": "Arel::Nodes::UpdateStatementTest::#clone",
+      "name": "test_0001_clones wheres and values",
+      "line": 7,
+      "outcome": "pass",
+      "compiles": [
+
+      ]
+    },
+    {
+      "id": "test/cases/arel/nodes/update_statement_test.rb::Arel::Nodes::UpdateStatementTest::equality#test_0001_is equal with equal ivars",
+      "class": "Arel::Nodes::UpdateStatementTest::equality",
+      "name": "test_0001_is equal with equal ivars",
+      "line": 22,
+      "outcome": "pass",
+      "compiles": [
+
+      ]
+    },
+    {
+      "id": "test/cases/arel/nodes/update_statement_test.rb::Arel::Nodes::UpdateStatementTest::equality#test_0002_is not equal with different ivars",
+      "class": "Arel::Nodes::UpdateStatementTest::equality",
+      "name": "test_0002_is not equal with different ivars",
+      "line": 45,
+      "outcome": "pass",
+      "compiles": [
+
+      ]
+    }
+  ],
+  "kind": "arel",
+  "runs": 2
+}

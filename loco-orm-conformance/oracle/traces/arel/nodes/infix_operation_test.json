@@ -1,0 +1,59 @@
+{
+  "file": "test/cases/arel/nodes/infix_operation_test.rb",
+  "ruby": "3.3.6",
+  "activerecord": null,
+  "tests": [
+    {
+      "id": "test/cases/arel/nodes/infix_operation_test.rb::Arel::Nodes::TestInfixOperation#test_construct",
+      "class": "Arel::Nodes::TestInfixOperation",
+      "name": "test_construct",
+      "line": 8,
+      "outcome": "pass",
+      "compiles": [
+
+      ]
+    },
+    {
+      "id": "test/cases/arel/nodes/infix_operation_test.rb::Arel::Nodes::TestInfixOperation#test_equality_with_same_ivars",
+      "class": "Arel::Nodes::TestInfixOperation",
+      "name": "test_equality_with_same_ivars",
+      "line": 31,
+      "outcome": "pass",
+      "compiles": [
+
+      ]
+    },
+    {
+      "id": "test/cases/arel/nodes/infix_operation_test.rb::Arel::Nodes::TestInfixOperation#test_inequality_with_different_ivars",
+      "class": "Arel::Nodes::TestInfixOperation",
+      "name": "test_inequality_with_different_ivars",
+      "line": 36,
+      "outcome": "pass",
+      "compiles": [
+
+      ]
+    },
+    {
+      "id": "test/cases/arel/nodes/infix_operation_test.rb::Arel::Nodes::TestInfixOperation#test_operation_alias",
+      "class": "Arel::Nodes::TestInfixOperation",
+      "name": "test_operation_alias",
+      "line": 15,
+      "outcome": "pass",
+      "compiles": [
+
+      ]
+    },
+    {
+      "id": "test/cases/arel/nodes/infix_operation_test.rb::Arel::Nodes::TestInfixOperation#test_operation_ordering",
+      "class": "Arel::Nodes::TestInfixOperation",
+      "name": "test_operation_ordering",
+      "line": 23,
+      "outcome": "pass",
+      "compiles": [
+
+      ]
+    }
+  ],
+  "kind": "arel",
+  "runs": 2
+}

@@ -1,0 +1,49 @@
+{
+  "file": "test/cases/arel/nodes/fragments_test.rb",
+  "ruby": "3.3.6",
+  "activerecord": null,
+  "tests": [
+    {
+      "id": "test/cases/arel/nodes/fragments_test.rb::Arel::Nodes::FragmentsTest::equality#test_0001_is equal with equal values",
+      "class": "Arel::Nodes::FragmentsTest::equality",
+      "name": "test_0001_is equal with equal values",
+      "line": 10,
+      "outcome": "pass",
+      "compiles": [
+
+      ]
+    },
+    {
+      "id": "test/cases/arel/nodes/fragments_test.rb::Arel::Nodes::FragmentsTest::equality#test_0002_is not equal with different values",
+      "class": "Arel::Nodes::FragmentsTest::equality",
+      "name": "test_0002_is not equal with different values",
+      "line": 15,
+      "outcome": "pass",
+      "compiles": [
+
+      ]
+    },
+    {
+      "id": "test/cases/arel/nodes/fragments_test.rb::Arel::Nodes::FragmentsTest::equality#test_0003_can be joined with other nodes",
+      "class": "Arel::Nodes::FragmentsTest::equality",
+      "name": "test_0003_can be joined with other nodes",
+      "line": 20,
+      "outcome": "pass",
+      "compiles": [
+
+      ]
+    },
+    {
+      "id": "test/cases/arel/nodes/fragments_test.rb::Arel::Nodes::FragmentsTest::equality#test_0004_fails if joined with something that is not an Arel node",
+      "class": "Arel::Nodes::FragmentsTest::equality",
+      "name": "test_0004_fails if joined with something that is not an Arel node",
+      "line": 29,
+      "outcome": "pass",
+      "compiles": [
+
+      ]
+    }
+  ],
+  "kind": "arel",
+  "runs": 2
+}

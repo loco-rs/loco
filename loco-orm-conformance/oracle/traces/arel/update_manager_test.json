@@ -1,0 +1,337 @@
+{
+  "file": "test/cases/arel/update_manager_test.rb",
+  "ruby": "3.3.6",
+  "activerecord": null,
+  "tests": [
+    {
+      "id": "test/cases/arel/update_manager_test.rb::Arel::UpdateManagerTest#test_0001_should not quote sql literals",
+      "class": "Arel::UpdateManagerTest",
+      "name": "test_0001_should not quote sql literals",
+      "line": 7,
+      "outcome": "pass",
+      "compiles": [
+        {
+          "occurrence": 0,
+          "line": 12,
+          "at": 12,
+          "node": "Arel::Nodes::UpdateStatement",
+          "own": {
+            "visitor": "Arel::Visitors::ToSql",
+            "collector": "Arel::Collectors::SQLString",
+            "value": "UPDATE \"users\" SET \"name\" = ?"
+          },
+          "dialects": {
+            "postgresql": {
+              "sql": "UPDATE \"users\" SET \"name\" = $1"
+            },
+            "mysql": {
+              "sql": "UPDATE \"users\" SET \"users\".\"name\" = ?"
+            },
+            "sqlite": {
+              "sql": "UPDATE \"users\" SET \"name\" = ?"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "test/cases/arel/update_manager_test.rb::Arel::UpdateManagerTest#test_0002_handles limit properly",
+      "class": "Arel::UpdateManagerTest",
+      "name": "test_0002_handles limit properly",
+      "line": 15,
+      "outcome": "pass",
+      "compiles": [
+        {
+          "occurrence": 0,
+          "line": 22,
+          "at": 22,
+          "node": "Arel::Nodes::UpdateStatement",
+          "own": {
+            "visitor": "Arel::Visitors::ToSql",
+            "collector": "Arel::Collectors::SQLString",
+            "value": "UPDATE \"users\" SET \"name\" = NULL WHERE ('id') IN (SELECT 'id' FROM \"users\" LIMIT 10)"
+          },
+          "dialects": {
+            "postgresql": {
+              "sql": "UPDATE \"users\" SET \"name\" = NULL WHERE ('id') IN (SELECT 'id' FROM \"users\" LIMIT 10)"
+            },
+            "mysql": {
+              "sql": "UPDATE \"users\" SET \"users\".\"name\" = NULL LIMIT 10"
+            },
+            "sqlite": {
+              "sql": "UPDATE \"users\" SET \"name\" = NULL WHERE ('id') IN (SELECT 'id' FROM \"users\" LIMIT 10)"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "test/cases/arel/update_manager_test.rb::Arel::UpdateManagerTest::group#test_0001_adds columns to the AST when group value is a String",
+      "class": "Arel::UpdateManagerTest::group",
+      "name": "test_0001_adds columns to the AST when group value is a String",
+      "line": 41,
+      "outcome": "pass",
+      "compiles": [
+
+      ]
+    },
+    {
+      "id": "test/cases/arel/update_manager_test.rb::Arel::UpdateManagerTest::group#test_0002_adds columns to the AST when group value is a Symbol",
+      "class": "Arel::UpdateManagerTest::group",
+      "name": "test_0002_adds columns to the AST when group value is a Symbol",
+      "line": 58,
+      "outcome": "pass",
+      "compiles": [
+
+      ]
+    },
+    {
+      "id": "test/cases/arel/update_manager_test.rb::Arel::UpdateManagerTest::having#test_0001_sets having",
+      "class": "Arel::UpdateManagerTest::having",
+      "name": "test_0001_sets having",
+      "line": 26,
+      "outcome": "pass",
+      "compiles": [
+
+      ]
+    },
+    {
+      "id": "test/cases/arel/update_manager_test.rb::Arel::UpdateManagerTest::key#test_0001_can be set",
+      "class": "Arel::UpdateManagerTest::key",
+      "name": "test_0001_can be set",
+      "line": 162,
+      "outcome": "pass",
+      "compiles": [
+
+      ]
+    },
+    {
+      "id": "test/cases/arel/update_manager_test.rb::Arel::UpdateManagerTest::key#test_0002_can be accessed",
+      "class": "Arel::UpdateManagerTest::key",
+      "name": "test_0002_can be accessed",
+      "line": 166,
+      "outcome": "pass",
+      "compiles": [
+
+      ]
+    },
+    {
+      "id": "test/cases/arel/update_manager_test.rb::Arel::UpdateManagerTest::set#test_0001_updates with null",
+      "class": "Arel::UpdateManagerTest::set",
+      "name": "test_0001_updates with null",
+      "line": 77,
+      "outcome": "pass",
+      "compiles": [
+        {
+          "occurrence": 0,
+          "line": 82,
+          "at": 82,
+          "node": "Arel::Nodes::UpdateStatement",
+          "own": {
+            "visitor": "Arel::Visitors::ToSql",
+            "collector": "Arel::Collectors::SQLString",
+            "value": "UPDATE \"users\" SET \"name\" = NULL"
+          },
+          "dialects": {
+            "postgresql": {
+              "sql": "UPDATE \"users\" SET \"name\" = NULL"
+            },
+            "mysql": {
+              "sql": "UPDATE \"users\" SET \"users\".\"name\" = NULL"
+            },
+            "sqlite": {
+              "sql": "UPDATE \"users\" SET \"name\" = NULL"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "test/cases/arel/update_manager_test.rb::Arel::UpdateManagerTest::set#test_0002_takes a string",
+      "class": "Arel::UpdateManagerTest::set",
+      "name": "test_0002_takes a string",
+      "line": 85,
+      "outcome": "pass",
+      "compiles": [
+        {
+          "occurrence": 0,
+          "line": 90,
+          "at": 90,
+          "node": "Arel::Nodes::UpdateStatement",
+          "own": {
+            "visitor": "Arel::Visitors::ToSql",
+            "collector": "Arel::Collectors::SQLString",
+            "value": "UPDATE \"users\" SET foo = bar"
+          },
+          "dialects": {
+            "postgresql": {
+              "sql": "UPDATE \"users\" SET foo = bar"
+            },
+            "mysql": {
+              "sql": "UPDATE \"users\" SET foo = bar"
+            },
+            "sqlite": {
+              "sql": "UPDATE \"users\" SET foo = bar"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "test/cases/arel/update_manager_test.rb::Arel::UpdateManagerTest::set#test_0003_takes a list of lists",
+      "class": "Arel::UpdateManagerTest::set",
+      "name": "test_0003_takes a list of lists",
+      "line": 93,
+      "outcome": "pass",
+      "compiles": [
+        {
+          "occurrence": 0,
+          "line": 98,
+          "at": 98,
+          "node": "Arel::Nodes::UpdateStatement",
+          "own": {
+            "visitor": "Arel::Visitors::ToSql",
+            "collector": "Arel::Collectors::SQLString",
+            "value": "UPDATE \"users\" SET \"id\" = 1, \"name\" = 'hello'"
+          },
+          "dialects": {
+            "postgresql": {
+              "sql": "UPDATE \"users\" SET \"id\" = 1, \"name\" = 'hello'"
+            },
+            "mysql": {
+              "sql": "UPDATE \"users\" SET \"users\".\"id\" = 1, \"users\".\"name\" = 'hello'"
+            },
+            "sqlite": {
+              "sql": "UPDATE \"users\" SET \"id\" = 1, \"name\" = 'hello'"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "test/cases/arel/update_manager_test.rb::Arel::UpdateManagerTest::set#test_0004_chains",
+      "class": "Arel::UpdateManagerTest::set",
+      "name": "test_0004_chains",
+      "line": 103,
+      "outcome": "pass",
+      "compiles": [
+
+      ]
+    },
+    {
+      "id": "test/cases/arel/update_manager_test.rb::Arel::UpdateManagerTest::table#test_0001_generates an update statement",
+      "class": "Arel::UpdateManagerTest::table",
+      "name": "test_0001_generates an update statement",
+      "line": 111,
+      "outcome": "pass",
+      "compiles": [
+        {
+          "occurrence": 0,
+          "line": 114,
+          "at": 114,
+          "node": "Arel::Nodes::UpdateStatement",
+          "own": {
+            "visitor": "Arel::Visitors::ToSql",
+            "collector": "Arel::Collectors::SQLString",
+            "value": "UPDATE \"users\""
+          },
+          "dialects": {
+            "postgresql": {
+              "sql": "UPDATE \"users\""
+            },
+            "mysql": {
+              "sql": "UPDATE \"users\""
+            },
+            "sqlite": {
+              "sql": "UPDATE \"users\""
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "test/cases/arel/update_manager_test.rb::Arel::UpdateManagerTest::table#test_0002_chains",
+      "class": "Arel::UpdateManagerTest::table",
+      "name": "test_0002_chains",
+      "line": 117,
+      "outcome": "pass",
+      "compiles": [
+
+      ]
+    },
+    {
+      "id": "test/cases/arel/update_manager_test.rb::Arel::UpdateManagerTest::table#test_0003_generates an update statement with joins",
+      "class": "Arel::UpdateManagerTest::table",
+      "name": "test_0003_generates an update statement with joins",
+      "line": 122,
+      "outcome": "pass",
+      "compiles": [
+        {
+          "occurrence": 0,
+          "line": 132,
+          "at": 132,
+          "node": "Arel::Nodes::UpdateStatement",
+          "own": {
+            "visitor": "Arel::Visitors::ToSql",
+            "collector": "Arel::Collectors::SQLString",
+            "value": "UPDATE \"users\" INNER JOIN \"posts\""
+          },
+          "dialects": {
+            "postgresql": {
+              "sql": "UPDATE \"users\" FROM CROSS JOIN \"posts\""
+            },
+            "mysql": {
+              "sql": "UPDATE \"users\" INNER JOIN \"posts\""
+            },
+            "sqlite": {
+              "sql": "UPDATE \"users\" FROM INNER JOIN \"posts\""
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "test/cases/arel/update_manager_test.rb::Arel::UpdateManagerTest::where#test_0001_generates a where clause",
+      "class": "Arel::UpdateManagerTest::where",
+      "name": "test_0001_generates a where clause",
+      "line": 137,
+      "outcome": "pass",
+      "compiles": [
+        {
+          "occurrence": 0,
+          "line": 142,
+          "at": 142,
+          "node": "Arel::Nodes::UpdateStatement",
+          "own": {
+            "visitor": "Arel::Visitors::ToSql",
+            "collector": "Arel::Collectors::SQLString",
+            "value": "UPDATE \"users\" WHERE \"users\".\"id\" = 1"
+          },
+          "dialects": {
+            "postgresql": {
+              "sql": "UPDATE \"users\" WHERE \"users\".\"id\" = 1"
+            },
+            "mysql": {
+              "sql": "UPDATE \"users\" WHERE \"users\".\"id\" = 1"
+            },
+            "sqlite": {
+              "sql": "UPDATE \"users\" WHERE \"users\".\"id\" = 1"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "test/cases/arel/update_manager_test.rb::Arel::UpdateManagerTest::where#test_0002_chains",
+      "class": "Arel::UpdateManagerTest::where",
+      "name": "test_0002_chains",
+      "line": 147,
+      "outcome": "pass",
+      "compiles": [
+
+      ]
+    }
+  ],
+  "kind": "arel",
+  "runs": 2
+}

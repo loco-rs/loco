@@ -1,0 +1,19 @@
+{
+  "file": "test/cases/arel/nodes_test.rb",
+  "ruby": "3.3.6",
+  "activerecord": null,
+  "tests": [
+    {
+      "id": "test/cases/arel/nodes_test.rb::Arel::Nodes::TestNodes#test_every_arel_nodes_have_hash_eql_eqeq_from_same_class",
+      "class": "Arel::Nodes::TestNodes",
+      "name": "test_every_arel_nodes_have_hash_eql_eqeq_from_same_class",
+      "line": 8,
+      "outcome": "pass",
+      "compiles": [
+
+      ]
+    }
+  ],
+  "kind": "arel",
+  "runs": 2
+}

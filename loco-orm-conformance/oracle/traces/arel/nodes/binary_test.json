@@ -1,0 +1,29 @@
+{
+  "file": "test/cases/arel/nodes/binary_test.rb",
+  "ruby": "3.3.6",
+  "activerecord": null,
+  "tests": [
+    {
+      "id": "test/cases/arel/nodes/binary_test.rb::Arel::Nodes::NodesTest::Binary::#hash#test_0001_generates a hash based on its value",
+      "class": "Arel::Nodes::NodesTest::Binary::#hash",
+      "name": "test_0001_generates a hash based on its value",
+      "line": 10,
+      "outcome": "pass",
+      "compiles": [
+
+      ]
+    },
+    {
+      "id": "test/cases/arel/nodes/binary_test.rb::Arel::Nodes::NodesTest::Binary::#hash#test_0002_generates a hash specific to its class",
+      "class": "Arel::Nodes::NodesTest::Binary::#hash",
+      "name": "test_0002_generates a hash specific to its class",
+      "line": 19,
+      "outcome": "pass",
+      "compiles": [
+
+      ]
+    }
+  ],
+  "kind": "arel",
+  "runs": 2
+}

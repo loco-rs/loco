@@ -1,0 +1,2452 @@
+{
+  "file": "test/cases/arel/attributes/attribute_test.rb",
+  "ruby": "3.3.6",
+  "activerecord": null,
+  "tests": [
+    {
+      "id": "test/cases/arel/attributes/attribute_test.rb::Arel::Attributes::AttributeTest::#asc#test_0001_should create an Ascending node",
+      "class": "Arel::Attributes::AttributeTest::#asc",
+      "name": "test_0001_should create an Ascending node",
+      "line": 1054,
+      "outcome": "pass",
+      "compiles": [
+
+      ]
+    },
+    {
+      "id": "test/cases/arel/attributes/attribute_test.rb::Arel::Attributes::AttributeTest::#asc#test_0002_should generate ASC in sql",
+      "class": "Arel::Attributes::AttributeTest::#asc",
+      "name": "test_0002_should generate ASC in sql",
+      "line": 1059,
+      "outcome": "pass",
+      "compiles": [
+        {
+          "occurrence": 0,
+          "line": 1063,
+          "at": 1063,
+          "node": "Arel::Nodes::SelectStatement",
+          "own": {
+            "visitor": "Arel::Visitors::ToSql",
+            "collector": "Arel::Collectors::SQLString",
+            "value": "SELECT \"users\".\"id\" FROM \"users\" ORDER BY \"users\".\"id\" ASC"
+          },
+          "dialects": {
+            "postgresql": {
+              "sql": "SELECT \"users\".\"id\" FROM \"users\" ORDER BY \"users\".\"id\" ASC"
+            },
+            "mysql": {
+              "sql": "SELECT \"users\".\"id\" FROM \"users\" ORDER BY \"users\".\"id\" ASC"
+            },
+            "sqlite": {
+              "sql": "SELECT \"users\".\"id\" FROM \"users\" ORDER BY \"users\".\"id\" ASC"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "test/cases/arel/attributes/attribute_test.rb::Arel::Attributes::AttributeTest::#average#test_0001_should create a AVG node",
+      "class": "Arel::Attributes::AttributeTest::#average",
+      "name": "test_0001_should create a AVG node",
+      "line": 313,
+      "outcome": "pass",
+      "compiles": [
+
+      ]
+    },
+    {
+      "id": "test/cases/arel/attributes/attribute_test.rb::Arel::Attributes::AttributeTest::#average#test_0002_should generate the proper SQL",
+      "class": "Arel::Attributes::AttributeTest::#average",
+      "name": "test_0002_should generate the proper SQL",
+      "line": 318,
+      "outcome": "pass",
+      "compiles": [
+        {
+          "occurrence": 0,
+          "line": 321,
+          "at": 321,
+          "node": "Arel::Nodes::SelectStatement",
+          "own": {
+            "visitor": "Arel::Visitors::ToSql",
+            "collector": "Arel::Collectors::SQLString",
+            "value": "SELECT AVG(\"users\".\"id\") FROM \"users\""
+          },
+          "dialects": {
+            "postgresql": {
+              "sql": "SELECT AVG(\"users\".\"id\") FROM \"users\""
+            },
+            "mysql": {
+              "sql": "SELECT AVG(\"users\".\"id\") FROM \"users\""
+            },
+            "sqlite": {
+              "sql": "SELECT AVG(\"users\".\"id\") FROM \"users\""
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "test/cases/arel/attributes/attribute_test.rb::Arel::Attributes::AttributeTest::#between#test_0001_can be constructed with a standard range",
+      "class": "Arel::Attributes::AttributeTest::#between",
+      "name": "test_0001_can be constructed with a standard range",
+      "line": 563,
+      "outcome": "pass",
+      "compiles": [
+
+      ]
+    },
+    {
+      "id": "test/cases/arel/attributes/attribute_test.rb::Arel::Attributes::AttributeTest::#between#test_0002_can be constructed with a range starting from -Infinity",
+      "class": "Arel::Attributes::AttributeTest::#between",
+      "name": "test_0002_can be constructed with a range starting from -Infinity",
+      "line": 576,
+      "outcome": "pass",
+      "compiles": [
+
+      ]
+    },
+    {
+      "id": "test/cases/arel/attributes/attribute_test.rb::Arel::Attributes::AttributeTest::#between#test_0003_can be constructed with a quoted range starting from -Infinity",
+      "class": "Arel::Attributes::AttributeTest::#between",
+      "name": "test_0003_can be constructed with a quoted range starting from -Infinity",
+      "line": 586,
+      "outcome": "pass",
+      "compiles": [
+
+      ]
+    },
+    {
+      "id": "test/cases/arel/attributes/attribute_test.rb::Arel::Attributes::AttributeTest::#between#test_0004_can be constructed with an exclusive range starting from -Infinity",
+      "class": "Arel::Attributes::AttributeTest::#between",
+      "name": "test_0004_can be constructed with an exclusive range starting from -Infinity",
+      "line": 596,
+      "outcome": "pass",
+      "compiles": [
+
+      ]
+    },
+    {
+      "id": "test/cases/arel/attributes/attribute_test.rb::Arel::Attributes::AttributeTest::#between#test_0005_can be constructed with a quoted exclusive range starting from -Infinity",
+      "class": "Arel::Attributes::AttributeTest::#between",
+      "name": "test_0005_can be constructed with a quoted exclusive range starting from -Infinity",
+      "line": 606,
+      "outcome": "pass",
+      "compiles": [
+
+      ]
+    },
+    {
+      "id": "test/cases/arel/attributes/attribute_test.rb::Arel::Attributes::AttributeTest::#between#test_0006_can be constructed with an infinite range",
+      "class": "Arel::Attributes::AttributeTest::#between",
+      "name": "test_0006_can be constructed with an infinite range",
+      "line": 616,
+      "outcome": "pass",
+      "compiles": [
+
+      ]
+    },
+    {
+      "id": "test/cases/arel/attributes/attribute_test.rb::Arel::Attributes::AttributeTest::#between#test_0007_can be constructed with a quoted infinite range",
+      "class": "Arel::Attributes::AttributeTest::#between",
+      "name": "test_0007_can be constructed with a quoted infinite range",
+      "line": 623,
+      "outcome": "pass",
+      "compiles": [
+
+      ]
+    },
+    {
+      "id": "test/cases/arel/attributes/attribute_test.rb::Arel::Attributes::AttributeTest::#between#test_0008_can be constructed with a range ending at Infinity",
+      "class": "Arel::Attributes::AttributeTest::#between",
+      "name": "test_0008_can be constructed with a range ending at Infinity",
+      "line": 630,
+      "outcome": "pass",
+      "compiles": [
+
+      ]
+    },
+    {
+      "id": "test/cases/arel/attributes/attribute_test.rb::Arel::Attributes::AttributeTest::#between#test_0009_can be constructed with a range implicitly starting at Infinity",
+      "class": "Arel::Attributes::AttributeTest::#between",
+      "name": "test_0009_can be constructed with a range implicitly starting at Infinity",
+      "line": 640,
+      "outcome": "pass",
+      "compiles": [
+
+      ]
+    },
+    {
+      "id": "test/cases/arel/attributes/attribute_test.rb::Arel::Attributes::AttributeTest::#between#test_0010_can be constructed with a range implicitly ending at Infinity",
+      "class": "Arel::Attributes::AttributeTest::#between",
+      "name": "test_0010_can be constructed with a range implicitly ending at Infinity",
+      "line": 650,
+      "outcome": "pass",
+      "compiles": [
+
+      ]
+    },
+    {
+      "id": "test/cases/arel/attributes/attribute_test.rb::Arel::Attributes::AttributeTest::#between#test_0011_can be constructed with an exclusive range implicitly ending at Infinity",
+      "class": "Arel::Attributes::AttributeTest::#between",
+      "name": "test_0011_can be constructed with an exclusive range implicitly ending at Infinity",
+      "line": 660,
+      "outcome": "pass",
+      "compiles": [
+
+      ]
+    },
+    {
+      "id": "test/cases/arel/attributes/attribute_test.rb::Arel::Attributes::AttributeTest::#between#test_0012_can be constructed with a quoted range ending at Infinity",
+      "class": "Arel::Attributes::AttributeTest::#between",
+      "name": "test_0012_can be constructed with a quoted range ending at Infinity",
+      "line": 670,
+      "outcome": "pass",
+      "compiles": [
+
+      ]
+    },
+    {
+      "id": "test/cases/arel/attributes/attribute_test.rb::Arel::Attributes::AttributeTest::#between#test_0013_can be constructed with an endless range starting from Infinity",
+      "class": "Arel::Attributes::AttributeTest::#between",
+      "name": "test_0013_can be constructed with an endless range starting from Infinity",
+      "line": 680,
+      "outcome": "pass",
+      "compiles": [
+
+      ]
+    },
+    {
+      "id": "test/cases/arel/attributes/attribute_test.rb::Arel::Attributes::AttributeTest::#between#test_0014_can be constructed with a beginless range ending in -Infinity",
+      "class": "Arel::Attributes::AttributeTest::#between",
+      "name": "test_0014_can be constructed with a beginless range ending in -Infinity",
+      "line": 687,
+      "outcome": "pass",
+      "compiles": [
+
+      ]
+    },
+    {
+      "id": "test/cases/arel/attributes/attribute_test.rb::Arel::Attributes::AttributeTest::#between#test_0015_can be constructed with an exclusive range",
+      "class": "Arel::Attributes::AttributeTest::#between",
+      "name": "test_0015_can be constructed with an exclusive range",
+      "line": 694,
+      "outcome": "pass",
+      "compiles": [
+
+      ]
+    },
+    {
+      "id": "test/cases/arel/attributes/attribute_test.rb::Arel::Attributes::AttributeTest::#between#test_0016_can be constructed with a range where the begin and end are equal",
+      "class": "Arel::Attributes::AttributeTest::#between",
+      "name": "test_0016_can be constructed with a range where the begin and end are equal",
+      "line": 710,
+      "outcome": "pass",
+      "compiles": [
+
+      ]
+    },
+    {
+      "id": "test/cases/arel/attributes/attribute_test.rb::Arel::Attributes::AttributeTest::#contains#test_0001_should create a Contains node",
+      "class": "Arel::Attributes::AttributeTest::#contains",
+      "name": "test_0001_should create a Contains node",
+      "line": 1086,
+      "outcome": "pass",
+      "compiles": [
+
+      ]
+    },
+    {
+      "id": "test/cases/arel/attributes/attribute_test.rb::Arel::Attributes::AttributeTest::#contains#test_0002_should generate @> in sql",
+      "class": "Arel::Attributes::AttributeTest::#contains",
+      "name": "test_0002_should generate @> in sql",
+      "line": 1091,
+      "outcome": "pass",
+      "compiles": [
+        {
+          "occurrence": 0,
+          "line": 1095,
+          "at": 1095,
+          "node": "Arel::Nodes::SelectStatement",
+          "own": {
+            "visitor": "Arel::Visitors::ToSql",
+            "collector": "Arel::Collectors::SQLString",
+            "value": "SELECT \"products\".\"id\" FROM \"products\" WHERE \"products\".\"tags\" @> '{foo,bar}'"
+          },
+          "dialects": {
+            "postgresql": {
+              "sql": "SELECT \"products\".\"id\" FROM \"products\" WHERE \"products\".\"tags\" @> '{foo,bar}'"
+            },
+            "mysql": {
+              "sql": "SELECT \"products\".\"id\" FROM \"products\" WHERE \"products\".\"tags\" @> '{foo,bar}'"
+            },
+            "sqlite": {
+              "sql": "SELECT \"products\".\"id\" FROM \"products\" WHERE \"products\".\"tags\" @> '{foo,bar}'"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "test/cases/arel/attributes/attribute_test.rb::Arel::Attributes::AttributeTest::#count#test_0001_should return a count node",
+      "class": "Arel::Attributes::AttributeTest::#count",
+      "name": "test_0001_should return a count node",
+      "line": 377,
+      "outcome": "pass",
+      "compiles": [
+
+      ]
+    },
+    {
+      "id": "test/cases/arel/attributes/attribute_test.rb::Arel::Attributes::AttributeTest::#count#test_0002_should take a distinct param",
+      "class": "Arel::Attributes::AttributeTest::#count",
+      "name": "test_0002_should take a distinct param",
+      "line": 382,
+      "outcome": "pass",
+      "compiles": [
+
+      ]
+    },
+    {
+      "id": "test/cases/arel/attributes/attribute_test.rb::Arel::Attributes::AttributeTest::#desc#test_0001_should create a Descending node",
+      "class": "Arel::Attributes::AttributeTest::#desc",
+      "name": "test_0001_should create a Descending node",
+      "line": 1070,
+      "outcome": "pass",
+      "compiles": [
+
+      ]
+    },
+    {
+      "id": "test/cases/arel/attributes/attribute_test.rb::Arel::Attributes::AttributeTest::#desc#test_0002_should generate DESC in sql",
+      "class": "Arel::Attributes::AttributeTest::#desc",
+      "name": "test_0002_should generate DESC in sql",
+      "line": 1075,
+      "outcome": "pass",
+      "compiles": [
+        {
+          "occurrence": 0,
+          "line": 1079,
+          "at": 1079,
+          "node": "Arel::Nodes::SelectStatement",
+          "own": {
+            "visitor": "Arel::Visitors::ToSql",
+            "collector": "Arel::Collectors::SQLString",
+            "value": "SELECT \"users\".\"id\" FROM \"users\" ORDER BY \"users\".\"id\" DESC"
+          },
+          "dialects": {
+            "postgresql": {
+              "sql": "SELECT \"users\".\"id\" FROM \"users\" ORDER BY \"users\".\"id\" DESC"
+            },
+            "mysql": {
+              "sql": "SELECT \"users\".\"id\" FROM \"users\" ORDER BY \"users\".\"id\" DESC"
+            },
+            "sqlite": {
+              "sql": "SELECT \"users\".\"id\" FROM \"users\" ORDER BY \"users\".\"id\" DESC"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "test/cases/arel/attributes/attribute_test.rb::Arel::Attributes::AttributeTest::#does_not_match#test_0001_should create a DoesNotMatch node",
+      "class": "Arel::Attributes::AttributeTest::#does_not_match",
+      "name": "test_0001_should create a DoesNotMatch node",
+      "line": 515,
+      "outcome": "pass",
+      "compiles": [
+
+      ]
+    },
+    {
+      "id": "test/cases/arel/attributes/attribute_test.rb::Arel::Attributes::AttributeTest::#does_not_match#test_0002_should generate NOT LIKE in sql",
+      "class": "Arel::Attributes::AttributeTest::#does_not_match",
+      "name": "test_0002_should generate NOT LIKE in sql",
+      "line": 520,
+      "outcome": "pass",
+      "compiles": [
+        {
+          "occurrence": 0,
+          "line": 524,
+          "at": 524,
+          "node": "Arel::Nodes::SelectStatement",
+          "own": {
+            "visitor": "Arel::Visitors::ToSql",
+            "collector": "Arel::Collectors::SQLString",
+            "value": "SELECT \"users\".\"id\" FROM \"users\" WHERE \"users\".\"name\" NOT LIKE '%bacon%'"
+          },
+          "dialects": {
+            "postgresql": {
+              "sql": "SELECT \"users\".\"id\" FROM \"users\" WHERE \"users\".\"name\" NOT ILIKE '%bacon%'"
+            },
+            "mysql": {
+              "sql": "SELECT \"users\".\"id\" FROM \"users\" WHERE \"users\".\"name\" NOT LIKE '%bacon%'"
+            },
+            "sqlite": {
+              "sql": "SELECT \"users\".\"id\" FROM \"users\" WHERE \"users\".\"name\" NOT LIKE '%bacon%'"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "test/cases/arel/attributes/attribute_test.rb::Arel::Attributes::AttributeTest::#does_not_match_all#test_0001_should create a Grouping node",
+      "class": "Arel::Attributes::AttributeTest::#does_not_match_all",
+      "name": "test_0001_should create a Grouping node",
+      "line": 547,
+      "outcome": "pass",
+      "compiles": [
+
+      ]
+    },
+    {
+      "id": "test/cases/arel/attributes/attribute_test.rb::Arel::Attributes::AttributeTest::#does_not_match_all#test_0002_should generate ANDs in sql",
+      "class": "Arel::Attributes::AttributeTest::#does_not_match_all",
+      "name": "test_0002_should generate ANDs in sql",
+      "line": 552,
+      "outcome": "pass",
+      "compiles": [
+        {
+          "occurrence": 0,
+          "line": 556,
+          "at": 556,
+          "node": "Arel::Nodes::SelectStatement",
+          "own": {
+            "visitor": "Arel::Visitors::ToSql",
+            "collector": "Arel::Collectors::SQLString",
+            "value": "SELECT \"users\".\"id\" FROM \"users\" WHERE (\"users\".\"name\" NOT LIKE '%chunky%' AND \"users\".\"name\" NOT LIKE '%bacon%')"
+          },
+          "dialects": {
+            "postgresql": {
+              "sql": "SELECT \"users\".\"id\" FROM \"users\" WHERE (\"users\".\"name\" NOT ILIKE '%chunky%' AND \"users\".\"name\" NOT ILIKE '%bacon%')"
+            },
+            "mysql": {
+              "sql": "SELECT \"users\".\"id\" FROM \"users\" WHERE (\"users\".\"name\" NOT LIKE '%chunky%' AND \"users\".\"name\" NOT LIKE '%bacon%')"
+            },
+            "sqlite": {
+              "sql": "SELECT \"users\".\"id\" FROM \"users\" WHERE (\"users\".\"name\" NOT LIKE '%chunky%' AND \"users\".\"name\" NOT LIKE '%bacon%')"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "test/cases/arel/attributes/attribute_test.rb::Arel::Attributes::AttributeTest::#does_not_match_any#test_0001_should create a Grouping node",
+      "class": "Arel::Attributes::AttributeTest::#does_not_match_any",
+      "name": "test_0001_should create a Grouping node",
+      "line": 531,
+      "outcome": "pass",
+      "compiles": [
+
+      ]
+    },
+    {
+      "id": "test/cases/arel/attributes/attribute_test.rb::Arel::Attributes::AttributeTest::#does_not_match_any#test_0002_should generate ORs in sql",
+      "class": "Arel::Attributes::AttributeTest::#does_not_match_any",
+      "name": "test_0002_should generate ORs in sql",
+      "line": 536,
+      "outcome": "pass",
+      "compiles": [
+        {
+          "occurrence": 0,
+          "line": 540,
+          "at": 540,
+          "node": "Arel::Nodes::SelectStatement",
+          "own": {
+            "visitor": "Arel::Visitors::ToSql",
+            "collector": "Arel::Collectors::SQLString",
+            "value": "SELECT \"users\".\"id\" FROM \"users\" WHERE (\"users\".\"name\" NOT LIKE '%chunky%' OR \"users\".\"name\" NOT LIKE '%bacon%')"
+          },
+          "dialects": {
+            "postgresql": {
+              "sql": "SELECT \"users\".\"id\" FROM \"users\" WHERE (\"users\".\"name\" NOT ILIKE '%chunky%' OR \"users\".\"name\" NOT ILIKE '%bacon%')"
+            },
+            "mysql": {
+              "sql": "SELECT \"users\".\"id\" FROM \"users\" WHERE (\"users\".\"name\" NOT LIKE '%chunky%' OR \"users\".\"name\" NOT LIKE '%bacon%')"
+            },
+            "sqlite": {
+              "sql": "SELECT \"users\".\"id\" FROM \"users\" WHERE (\"users\".\"name\" NOT LIKE '%chunky%' OR \"users\".\"name\" NOT LIKE '%bacon%')"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "test/cases/arel/attributes/attribute_test.rb::Arel::Attributes::AttributeTest::#eq#test_0001_should return an equality node",
+      "class": "Arel::Attributes::AttributeTest::#eq",
+      "name": "test_0001_should return an equality node",
+      "line": 391,
+      "outcome": "pass",
+      "compiles": [
+
+      ]
+    },
+    {
+      "id": "test/cases/arel/attributes/attribute_test.rb::Arel::Attributes::AttributeTest::#eq#test_0002_should generate = in sql",
+      "class": "Arel::Attributes::AttributeTest::#eq",
+      "name": "test_0002_should generate = in sql",
+      "line": 399,
+      "outcome": "pass",
+      "compiles": [
+        {
+          "occurrence": 0,
+          "line": 403,
+          "at": 403,
+          "node": "Arel::Nodes::SelectStatement",
+          "own": {
+            "visitor": "Arel::Visitors::ToSql",
+            "collector": "Arel::Collectors::SQLString",
+            "value": "SELECT \"users\".\"id\" FROM \"users\" WHERE \"users\".\"id\" = 10"
+          },
+          "dialects": {
+            "postgresql": {
+              "sql": "SELECT \"users\".\"id\" FROM \"users\" WHERE \"users\".\"id\" = 10"
+            },
+            "mysql": {
+              "sql": "SELECT \"users\".\"id\" FROM \"users\" WHERE \"users\".\"id\" = 10"
+            },
+            "sqlite": {
+              "sql": "SELECT \"users\".\"id\" FROM \"users\" WHERE \"users\".\"id\" = 10"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "test/cases/arel/attributes/attribute_test.rb::Arel::Attributes::AttributeTest::#eq#test_0003_should handle nil",
+      "class": "Arel::Attributes::AttributeTest::#eq",
+      "name": "test_0003_should handle nil",
+      "line": 408,
+      "outcome": "pass",
+      "compiles": [
+        {
+          "occurrence": 0,
+          "line": 412,
+          "at": 412,
+          "node": "Arel::Nodes::SelectStatement",
+          "own": {
+            "visitor": "Arel::Visitors::ToSql",
+            "collector": "Arel::Collectors::SQLString",
+            "value": "SELECT \"users\".\"id\" FROM \"users\" WHERE \"users\".\"id\" IS NULL"
+          },
+          "dialects": {
+            "postgresql": {
+              "sql": "SELECT \"users\".\"id\" FROM \"users\" WHERE \"users\".\"id\" IS NULL"
+            },
+            "mysql": {
+              "sql": "SELECT \"users\".\"id\" FROM \"users\" WHERE \"users\".\"id\" IS NULL"
+            },
+            "sqlite": {
+              "sql": "SELECT \"users\".\"id\" FROM \"users\" WHERE \"users\".\"id\" IS NULL"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "test/cases/arel/attributes/attribute_test.rb::Arel::Attributes::AttributeTest::#eq_all#test_0001_should create a Grouping node@1038",
+      "class": "Arel::Attributes::AttributeTest::#eq_all",
+      "name": "test_0001_should create a Grouping node",
+      "line": 1038,
+      "outcome": "pass",
+      "compiles": [
+
+      ]
+    },
+    {
+      "id": "test/cases/arel/attributes/attribute_test.rb::Arel::Attributes::AttributeTest::#eq_all#test_0001_should create a Grouping node@443",
+      "class": "Arel::Attributes::AttributeTest::#eq_all",
+      "name": "test_0001_should create a Grouping node",
+      "line": 443,
+      "outcome": "pass",
+      "compiles": [
+
+      ]
+    },
+    {
+      "id": "test/cases/arel/attributes/attribute_test.rb::Arel::Attributes::AttributeTest::#eq_all#test_0002_should generate ANDs in sql@1043",
+      "class": "Arel::Attributes::AttributeTest::#eq_all",
+      "name": "test_0002_should generate ANDs in sql",
+      "line": 1043,
+      "outcome": "pass",
+      "compiles": [
+        {
+          "occurrence": 0,
+          "line": 1047,
+          "at": 1047,
+          "node": "Arel::Nodes::SelectStatement",
+          "own": {
+            "visitor": "Arel::Visitors::ToSql",
+            "collector": "Arel::Collectors::SQLString",
+            "value": "SELECT \"users\".\"id\" FROM \"users\" WHERE (\"users\".\"id\" = 1 AND \"users\".\"id\" = 2)"
+          },
+          "dialects": {
+            "postgresql": {
+              "sql": "SELECT \"users\".\"id\" FROM \"users\" WHERE (\"users\".\"id\" = 1 AND \"users\".\"id\" = 2)"
+            },
+            "mysql": {
+              "sql": "SELECT \"users\".\"id\" FROM \"users\" WHERE (\"users\".\"id\" = 1 AND \"users\".\"id\" = 2)"
+            },
+            "sqlite": {
+              "sql": "SELECT \"users\".\"id\" FROM \"users\" WHERE (\"users\".\"id\" = 1 AND \"users\".\"id\" = 2)"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "test/cases/arel/attributes/attribute_test.rb::Arel::Attributes::AttributeTest::#eq_all#test_0002_should generate ANDs in sql@448",
+      "class": "Arel::Attributes::AttributeTest::#eq_all",
+      "name": "test_0002_should generate ANDs in sql",
+      "line": 448,
+      "outcome": "pass",
+      "compiles": [
+        {
+          "occurrence": 0,
+          "line": 452,
+          "at": 452,
+          "node": "Arel::Nodes::SelectStatement",
+          "own": {
+            "visitor": "Arel::Visitors::ToSql",
+            "collector": "Arel::Collectors::SQLString",
+            "value": "SELECT \"users\".\"id\" FROM \"users\" WHERE (\"users\".\"id\" = 1 AND \"users\".\"id\" = 2)"
+          },
+          "dialects": {
+            "postgresql": {
+              "sql": "SELECT \"users\".\"id\" FROM \"users\" WHERE (\"users\".\"id\" = 1 AND \"users\".\"id\" = 2)"
+            },
+            "mysql": {
+              "sql": "SELECT \"users\".\"id\" FROM \"users\" WHERE (\"users\".\"id\" = 1 AND \"users\".\"id\" = 2)"
+            },
+            "sqlite": {
+              "sql": "SELECT \"users\".\"id\" FROM \"users\" WHERE (\"users\".\"id\" = 1 AND \"users\".\"id\" = 2)"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "test/cases/arel/attributes/attribute_test.rb::Arel::Attributes::AttributeTest::#eq_all#test_0003_should not eat input",
+      "class": "Arel::Attributes::AttributeTest::#eq_all",
+      "name": "test_0003_should not eat input",
+      "line": 457,
+      "outcome": "pass",
+      "compiles": [
+
+      ]
+    },
+    {
+      "id": "test/cases/arel/attributes/attribute_test.rb::Arel::Attributes::AttributeTest::#eq_any#test_0001_should create a Grouping node",
+      "class": "Arel::Attributes::AttributeTest::#eq_any",
+      "name": "test_0001_should create a Grouping node",
+      "line": 419,
+      "outcome": "pass",
+      "compiles": [
+
+      ]
+    },
+    {
+      "id": "test/cases/arel/attributes/attribute_test.rb::Arel::Attributes::AttributeTest::#eq_any#test_0002_should generate ORs in sql",
+      "class": "Arel::Attributes::AttributeTest::#eq_any",
+      "name": "test_0002_should generate ORs in sql",
+      "line": 424,
+      "outcome": "pass",
+      "compiles": [
+        {
+          "occurrence": 0,
+          "line": 428,
+          "at": 428,
+          "node": "Arel::Nodes::SelectStatement",
+          "own": {
+            "visitor": "Arel::Visitors::ToSql",
+            "collector": "Arel::Collectors::SQLString",
+            "value": "SELECT \"users\".\"id\" FROM \"users\" WHERE (\"users\".\"id\" = 1 OR \"users\".\"id\" = 2)"
+          },
+          "dialects": {
+            "postgresql": {
+              "sql": "SELECT \"users\".\"id\" FROM \"users\" WHERE (\"users\".\"id\" = 1 OR \"users\".\"id\" = 2)"
+            },
+            "mysql": {
+              "sql": "SELECT \"users\".\"id\" FROM \"users\" WHERE (\"users\".\"id\" = 1 OR \"users\".\"id\" = 2)"
+            },
+            "sqlite": {
+              "sql": "SELECT \"users\".\"id\" FROM \"users\" WHERE (\"users\".\"id\" = 1 OR \"users\".\"id\" = 2)"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "test/cases/arel/attributes/attribute_test.rb::Arel::Attributes::AttributeTest::#eq_any#test_0003_should not eat input",
+      "class": "Arel::Attributes::AttributeTest::#eq_any",
+      "name": "test_0003_should not eat input",
+      "line": 433,
+      "outcome": "pass",
+      "compiles": [
+
+      ]
+    },
+    {
+      "id": "test/cases/arel/attributes/attribute_test.rb::Arel::Attributes::AttributeTest::#gt#test_0001_should create a GreaterThan node",
+      "class": "Arel::Attributes::AttributeTest::#gt",
+      "name": "test_0001_should create a GreaterThan node",
+      "line": 66,
+      "outcome": "pass",
+      "compiles": [
+
+      ]
+    },
+    {
+      "id": "test/cases/arel/attributes/attribute_test.rb::Arel::Attributes::AttributeTest::#gt#test_0002_should generate > in sql",
+      "class": "Arel::Attributes::AttributeTest::#gt",
+      "name": "test_0002_should generate > in sql",
+      "line": 71,
+      "outcome": "pass",
+      "compiles": [
+        {
+          "occurrence": 0,
+          "line": 75,
+          "at": 75,
+          "node": "Arel::Nodes::SelectStatement",
+          "own": {
+            "visitor": "Arel::Visitors::ToSql",
+            "collector": "Arel::Collectors::SQLString",
+            "value": "SELECT \"users\".\"id\" FROM \"users\" WHERE \"users\".\"id\" > 10"
+          },
+          "dialects": {
+            "postgresql": {
+              "sql": "SELECT \"users\".\"id\" FROM \"users\" WHERE \"users\".\"id\" > 10"
+            },
+            "mysql": {
+              "sql": "SELECT \"users\".\"id\" FROM \"users\" WHERE \"users\".\"id\" > 10"
+            },
+            "sqlite": {
+              "sql": "SELECT \"users\".\"id\" FROM \"users\" WHERE \"users\".\"id\" > 10"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "test/cases/arel/attributes/attribute_test.rb::Arel::Attributes::AttributeTest::#gt#test_0003_should handle comparing with a subquery",
+      "class": "Arel::Attributes::AttributeTest::#gt",
+      "name": "test_0003_should handle comparing with a subquery",
+      "line": 80,
+      "outcome": "pass",
+      "compiles": [
+        {
+          "occurrence": 0,
+          "line": 86,
+          "at": 86,
+          "node": "Arel::Nodes::SelectStatement",
+          "own": {
+            "visitor": "Arel::Visitors::ToSql",
+            "collector": "Arel::Collectors::SQLString",
+            "value": "SELECT * FROM \"users\" WHERE \"users\".\"karma\" > (SELECT AVG(\"users\".\"karma\") FROM \"users\")"
+          },
+          "dialects": {
+            "postgresql": {
+              "sql": "SELECT * FROM \"users\" WHERE \"users\".\"karma\" > (SELECT AVG(\"users\".\"karma\") FROM \"users\")"
+            },
+            "mysql": {
+              "sql": "SELECT * FROM \"users\" WHERE \"users\".\"karma\" > (SELECT AVG(\"users\".\"karma\") FROM \"users\")"
+            },
+            "sqlite": {
+              "sql": "SELECT * FROM \"users\" WHERE \"users\".\"karma\" > (SELECT AVG(\"users\".\"karma\") FROM \"users\")"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "test/cases/arel/attributes/attribute_test.rb::Arel::Attributes::AttributeTest::#gt#test_0004_should accept various data types.",
+      "class": "Arel::Attributes::AttributeTest::#gt",
+      "name": "test_0004_should accept various data types.",
+      "line": 91,
+      "outcome": "pass",
+      "compiles": [
+        {
+          "occurrence": 0,
+          "line": 95,
+          "at": 95,
+          "node": "Arel::Nodes::SelectStatement",
+          "own": {
+            "visitor": "Arel::Visitors::ToSql",
+            "collector": "Arel::Collectors::SQLString",
+            "value": "SELECT \"users\".\"id\" FROM \"users\" WHERE \"users\".\"name\" > 'fake_name'"
+          },
+          "dialects": {
+            "postgresql": {
+              "sql": "SELECT \"users\".\"id\" FROM \"users\" WHERE \"users\".\"name\" > 'fake_name'"
+            },
+            "mysql": {
+              "sql": "SELECT \"users\".\"id\" FROM \"users\" WHERE \"users\".\"name\" > 'fake_name'"
+            },
+            "sqlite": {
+              "sql": "SELECT \"users\".\"id\" FROM \"users\" WHERE \"users\".\"name\" > 'fake_name'"
+            }
+          }
+        },
+        {
+          "occurrence": 1,
+          "line": 99,
+          "at": 99,
+          "node": "Arel::Nodes::SelectStatement",
+          "own": {
+            "visitor": "Arel::Visitors::ToSql",
+            "collector": "Arel::Collectors::SQLString",
+            "value": "SELECT \"users\".\"id\" FROM \"users\" WHERE \"users\".\"name\" > 'fake_name' AND \"users\".\"created_at\" > '2026-12-02 16:49:30 +0000'"
+          },
+          "dialects": {
+            "postgresql": {
+              "sql": "SELECT \"users\".\"id\" FROM \"users\" WHERE \"users\".\"name\" > 'fake_name' AND \"users\".\"created_at\" > '2026-12-02 16:49:30 +0000'"
+            },
+            "mysql": {
+              "sql": "SELECT \"users\".\"id\" FROM \"users\" WHERE \"users\".\"name\" > 'fake_name' AND \"users\".\"created_at\" > '2026-12-02 16:49:30 +0000'"
+            },
+            "sqlite": {
+              "sql": "SELECT \"users\".\"id\" FROM \"users\" WHERE \"users\".\"name\" > 'fake_name' AND \"users\".\"created_at\" > '2026-12-02 16:49:30 +0000'"
+            }
+          },
+          "volatile": true
+        }
+      ]
+    },
+    {
+      "id": "test/cases/arel/attributes/attribute_test.rb::Arel::Attributes::AttributeTest::#gt_all#test_0001_should create a Grouping node",
+      "class": "Arel::Attributes::AttributeTest::#gt_all",
+      "name": "test_0001_should create a Grouping node",
+      "line": 120,
+      "outcome": "pass",
+      "compiles": [
+
+      ]
+    },
+    {
+      "id": "test/cases/arel/attributes/attribute_test.rb::Arel::Attributes::AttributeTest::#gt_all#test_0002_should generate ANDs in sql",
+      "class": "Arel::Attributes::AttributeTest::#gt_all",
+      "name": "test_0002_should generate ANDs in sql",
+      "line": 125,
+      "outcome": "pass",
+      "compiles": [
+        {
+          "occurrence": 0,
+          "line": 129,
+          "at": 129,
+          "node": "Arel::Nodes::SelectStatement",
+          "own": {
+            "visitor": "Arel::Visitors::ToSql",
+            "collector": "Arel::Collectors::SQLString",
+            "value": "SELECT \"users\".\"id\" FROM \"users\" WHERE (\"users\".\"id\" > 1 AND \"users\".\"id\" > 2)"
+          },
+          "dialects": {
+            "postgresql": {
+              "sql": "SELECT \"users\".\"id\" FROM \"users\" WHERE (\"users\".\"id\" > 1 AND \"users\".\"id\" > 2)"
+            },
+            "mysql": {
+              "sql": "SELECT \"users\".\"id\" FROM \"users\" WHERE (\"users\".\"id\" > 1 AND \"users\".\"id\" > 2)"
+            },
+            "sqlite": {
+              "sql": "SELECT \"users\".\"id\" FROM \"users\" WHERE (\"users\".\"id\" > 1 AND \"users\".\"id\" > 2)"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "test/cases/arel/attributes/attribute_test.rb::Arel::Attributes::AttributeTest::#gt_any#test_0001_should create a Grouping node",
+      "class": "Arel::Attributes::AttributeTest::#gt_any",
+      "name": "test_0001_should create a Grouping node",
+      "line": 104,
+      "outcome": "pass",
+      "compiles": [
+
+      ]
+    },
+    {
+      "id": "test/cases/arel/attributes/attribute_test.rb::Arel::Attributes::AttributeTest::#gt_any#test_0002_should generate ORs in sql",
+      "class": "Arel::Attributes::AttributeTest::#gt_any",
+      "name": "test_0002_should generate ORs in sql",
+      "line": 109,
+      "outcome": "pass",
+      "compiles": [
+        {
+          "occurrence": 0,
+          "line": 113,
+          "at": 113,
+          "node": "Arel::Nodes::SelectStatement",
+          "own": {
+            "visitor": "Arel::Visitors::ToSql",
+            "collector": "Arel::Collectors::SQLString",
+            "value": "SELECT \"users\".\"id\" FROM \"users\" WHERE (\"users\".\"id\" > 1 OR \"users\".\"id\" > 2)"
+          },
+          "dialects": {
+            "postgresql": {
+              "sql": "SELECT \"users\".\"id\" FROM \"users\" WHERE (\"users\".\"id\" > 1 OR \"users\".\"id\" > 2)"
+            },
+            "mysql": {
+              "sql": "SELECT \"users\".\"id\" FROM \"users\" WHERE (\"users\".\"id\" > 1 OR \"users\".\"id\" > 2)"
+            },
+            "sqlite": {
+              "sql": "SELECT \"users\".\"id\" FROM \"users\" WHERE (\"users\".\"id\" > 1 OR \"users\".\"id\" > 2)"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "test/cases/arel/attributes/attribute_test.rb::Arel::Attributes::AttributeTest::#gteq#test_0001_should create a GreaterThanOrEqual node",
+      "class": "Arel::Attributes::AttributeTest::#gteq",
+      "name": "test_0001_should create a GreaterThanOrEqual node",
+      "line": 136,
+      "outcome": "pass",
+      "compiles": [
+
+      ]
+    },
+    {
+      "id": "test/cases/arel/attributes/attribute_test.rb::Arel::Attributes::AttributeTest::#gteq#test_0002_should generate >= in sql",
+      "class": "Arel::Attributes::AttributeTest::#gteq",
+      "name": "test_0002_should generate >= in sql",
+      "line": 141,
+      "outcome": "pass",
+      "compiles": [
+        {
+          "occurrence": 0,
+          "line": 145,
+          "at": 145,
+          "node": "Arel::Nodes::SelectStatement",
+          "own": {
+            "visitor": "Arel::Visitors::ToSql",
+            "collector": "Arel::Collectors::SQLString",
+            "value": "SELECT \"users\".\"id\" FROM \"users\" WHERE \"users\".\"id\" >= 10"
+          },
+          "dialects": {
+            "postgresql": {
+              "sql": "SELECT \"users\".\"id\" FROM \"users\" WHERE \"users\".\"id\" >= 10"
+            },
+            "mysql": {
+              "sql": "SELECT \"users\".\"id\" FROM \"users\" WHERE \"users\".\"id\" >= 10"
+            },
+            "sqlite": {
+              "sql": "SELECT \"users\".\"id\" FROM \"users\" WHERE \"users\".\"id\" >= 10"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "test/cases/arel/attributes/attribute_test.rb::Arel::Attributes::AttributeTest::#gteq#test_0003_should accept various data types.",
+      "class": "Arel::Attributes::AttributeTest::#gteq",
+      "name": "test_0003_should accept various data types.",
+      "line": 150,
+      "outcome": "pass",
+      "compiles": [
+        {
+          "occurrence": 0,
+          "line": 154,
+          "at": 154,
+          "node": "Arel::Nodes::SelectStatement",
+          "own": {
+            "visitor": "Arel::Visitors::ToSql",
+            "collector": "Arel::Collectors::SQLString",
+            "value": "SELECT \"users\".\"id\" FROM \"users\" WHERE \"users\".\"name\" >= 'fake_name'"
+          },
+          "dialects": {
+            "postgresql": {
+              "sql": "SELECT \"users\".\"id\" FROM \"users\" WHERE \"users\".\"name\" >= 'fake_name'"
+            },
+            "mysql": {
+              "sql": "SELECT \"users\".\"id\" FROM \"users\" WHERE \"users\".\"name\" >= 'fake_name'"
+            },
+            "sqlite": {
+              "sql": "SELECT \"users\".\"id\" FROM \"users\" WHERE \"users\".\"name\" >= 'fake_name'"
+            }
+          }
+        },
+        {
+          "occurrence": 1,
+          "line": 158,
+          "at": 158,
+          "node": "Arel::Nodes::SelectStatement",
+          "own": {
+            "visitor": "Arel::Visitors::ToSql",
+            "collector": "Arel::Collectors::SQLString",
+            "value": "SELECT \"users\".\"id\" FROM \"users\" WHERE \"users\".\"name\" >= 'fake_name' AND \"users\".\"created_at\" >= '2026-12-02 16:49:30 +0000'"
+          },
+          "dialects": {
+            "postgresql": {
+              "sql": "SELECT \"users\".\"id\" FROM \"users\" WHERE \"users\".\"name\" >= 'fake_name' AND \"users\".\"created_at\" >= '2026-12-02 16:49:30 +0000'"
+            },
+            "mysql": {
+              "sql": "SELECT \"users\".\"id\" FROM \"users\" WHERE \"users\".\"name\" >= 'fake_name' AND \"users\".\"created_at\" >= '2026-12-02 16:49:30 +0000'"
+            },
+            "sqlite": {
+              "sql": "SELECT \"users\".\"id\" FROM \"users\" WHERE \"users\".\"name\" >= 'fake_name' AND \"users\".\"created_at\" >= '2026-12-02 16:49:30 +0000'"
+            }
+          },
+          "volatile": true
+        }
+      ]
+    },
+    {
+      "id": "test/cases/arel/attributes/attribute_test.rb::Arel::Attributes::AttributeTest::#gteq_all#test_0001_should create a Grouping node",
+      "class": "Arel::Attributes::AttributeTest::#gteq_all",
+      "name": "test_0001_should create a Grouping node",
+      "line": 179,
+      "outcome": "pass",
+      "compiles": [
+
+      ]
+    },
+    {
+      "id": "test/cases/arel/attributes/attribute_test.rb::Arel::Attributes::AttributeTest::#gteq_all#test_0002_should generate ANDs in sql",
+      "class": "Arel::Attributes::AttributeTest::#gteq_all",
+      "name": "test_0002_should generate ANDs in sql",
+      "line": 184,
+      "outcome": "pass",
+      "compiles": [
+        {
+          "occurrence": 0,
+          "line": 188,
+          "at": 188,
+          "node": "Arel::Nodes::SelectStatement",
+          "own": {
+            "visitor": "Arel::Visitors::ToSql",
+            "collector": "Arel::Collectors::SQLString",
+            "value": "SELECT \"users\".\"id\" FROM \"users\" WHERE (\"users\".\"id\" >= 1 AND \"users\".\"id\" >= 2)"
+          },
+          "dialects": {
+            "postgresql": {
+              "sql": "SELECT \"users\".\"id\" FROM \"users\" WHERE (\"users\".\"id\" >= 1 AND \"users\".\"id\" >= 2)"
+            },
+            "mysql": {
+              "sql": "SELECT \"users\".\"id\" FROM \"users\" WHERE (\"users\".\"id\" >= 1 AND \"users\".\"id\" >= 2)"
+            },
+            "sqlite": {
+              "sql": "SELECT \"users\".\"id\" FROM \"users\" WHERE (\"users\".\"id\" >= 1 AND \"users\".\"id\" >= 2)"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "test/cases/arel/attributes/attribute_test.rb::Arel::Attributes::AttributeTest::#gteq_any#test_0001_should create a Grouping node",
+      "class": "Arel::Attributes::AttributeTest::#gteq_any",
+      "name": "test_0001_should create a Grouping node",
+      "line": 163,
+      "outcome": "pass",
+      "compiles": [
+
+      ]
+    },
+    {
+      "id": "test/cases/arel/attributes/attribute_test.rb::Arel::Attributes::AttributeTest::#gteq_any#test_0002_should generate ORs in sql",
+      "class": "Arel::Attributes::AttributeTest::#gteq_any",
+      "name": "test_0002_should generate ORs in sql",
+      "line": 168,
+      "outcome": "pass",
+      "compiles": [
+        {
+          "occurrence": 0,
+          "line": 172,
+          "at": 172,
+          "node": "Arel::Nodes::SelectStatement",
+          "own": {
+            "visitor": "Arel::Visitors::ToSql",
+            "collector": "Arel::Collectors::SQLString",
+            "value": "SELECT \"users\".\"id\" FROM \"users\" WHERE (\"users\".\"id\" >= 1 OR \"users\".\"id\" >= 2)"
+          },
+          "dialects": {
+            "postgresql": {
+              "sql": "SELECT \"users\".\"id\" FROM \"users\" WHERE (\"users\".\"id\" >= 1 OR \"users\".\"id\" >= 2)"
+            },
+            "mysql": {
+              "sql": "SELECT \"users\".\"id\" FROM \"users\" WHERE (\"users\".\"id\" >= 1 OR \"users\".\"id\" >= 2)"
+            },
+            "sqlite": {
+              "sql": "SELECT \"users\".\"id\" FROM \"users\" WHERE (\"users\".\"id\" >= 1 OR \"users\".\"id\" >= 2)"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "test/cases/arel/attributes/attribute_test.rb::Arel::Attributes::AttributeTest::#in#test_0001_can be constructed with a subquery",
+      "class": "Arel::Attributes::AttributeTest::#in",
+      "name": "test_0001_can be constructed with a subquery",
+      "line": 722,
+      "outcome": "pass",
+      "compiles": [
+
+      ]
+    },
+    {
+      "id": "test/cases/arel/attributes/attribute_test.rb::Arel::Attributes::AttributeTest::#in#test_0002_can be constructed with a list",
+      "class": "Arel::Attributes::AttributeTest::#in",
+      "name": "test_0002_can be constructed with a list",
+      "line": 733,
+      "outcome": "pass",
+      "compiles": [
+
+      ]
+    },
+    {
+      "id": "test/cases/arel/attributes/attribute_test.rb::Arel::Attributes::AttributeTest::#in#test_0003_can be constructed with a random object",
+      "class": "Arel::Attributes::AttributeTest::#in",
+      "name": "test_0003_can be constructed with a random object",
+      "line": 747,
+      "outcome": "pass",
+      "compiles": [
+
+      ]
+    },
+    {
+      "id": "test/cases/arel/attributes/attribute_test.rb::Arel::Attributes::AttributeTest::#in#test_0004_should generate IN in sql",
+      "class": "Arel::Attributes::AttributeTest::#in",
+      "name": "test_0004_should generate IN in sql",
+      "line": 758,
+      "outcome": "pass",
+      "compiles": [
+        {
+          "occurrence": 0,
+          "line": 762,
+          "at": 762,
+          "node": "Arel::Nodes::SelectStatement",
+          "own": {
+            "visitor": "Arel::Visitors::ToSql",
+            "collector": "Arel::Collectors::SQLString",
+            "value": "SELECT \"users\".\"id\" FROM \"users\" WHERE \"users\".\"id\" IN (1, 2, 3)"
+          },
+          "dialects": {
+            "postgresql": {
+              "sql": "SELECT \"users\".\"id\" FROM \"users\" WHERE \"users\".\"id\" IN (1, 2, 3)"
+            },
+            "mysql": {
+              "sql": "SELECT \"users\".\"id\" FROM \"users\" WHERE \"users\".\"id\" IN (1, 2, 3)"
+            },
+            "sqlite": {
+              "sql": "SELECT \"users\".\"id\" FROM \"users\" WHERE \"users\".\"id\" IN (1, 2, 3)"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "test/cases/arel/attributes/attribute_test.rb::Arel::Attributes::AttributeTest::#in_all#test_0001_should create a Grouping node",
+      "class": "Arel::Attributes::AttributeTest::#in_all",
+      "name": "test_0001_should create a Grouping node",
+      "line": 785,
+      "outcome": "pass",
+      "compiles": [
+
+      ]
+    },
+    {
+      "id": "test/cases/arel/attributes/attribute_test.rb::Arel::Attributes::AttributeTest::#in_all#test_0002_should generate ANDs in sql",
+      "class": "Arel::Attributes::AttributeTest::#in_all",
+      "name": "test_0002_should generate ANDs in sql",
+      "line": 790,
+      "outcome": "pass",
+      "compiles": [
+        {
+          "occurrence": 0,
+          "line": 794,
+          "at": 794,
+          "node": "Arel::Nodes::SelectStatement",
+          "own": {
+            "visitor": "Arel::Visitors::ToSql",
+            "collector": "Arel::Collectors::SQLString",
+            "value": "SELECT \"users\".\"id\" FROM \"users\" WHERE (\"users\".\"id\" IN (1, 2) AND \"users\".\"id\" IN (3, 4))"
+          },
+          "dialects": {
+            "postgresql": {
+              "sql": "SELECT \"users\".\"id\" FROM \"users\" WHERE (\"users\".\"id\" IN (1, 2) AND \"users\".\"id\" IN (3, 4))"
+            },
+            "mysql": {
+              "sql": "SELECT \"users\".\"id\" FROM \"users\" WHERE (\"users\".\"id\" IN (1, 2) AND \"users\".\"id\" IN (3, 4))"
+            },
+            "sqlite": {
+              "sql": "SELECT \"users\".\"id\" FROM \"users\" WHERE (\"users\".\"id\" IN (1, 2) AND \"users\".\"id\" IN (3, 4))"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "test/cases/arel/attributes/attribute_test.rb::Arel::Attributes::AttributeTest::#in_any#test_0001_should create a Grouping node",
+      "class": "Arel::Attributes::AttributeTest::#in_any",
+      "name": "test_0001_should create a Grouping node",
+      "line": 769,
+      "outcome": "pass",
+      "compiles": [
+
+      ]
+    },
+    {
+      "id": "test/cases/arel/attributes/attribute_test.rb::Arel::Attributes::AttributeTest::#in_any#test_0002_should generate ORs in sql",
+      "class": "Arel::Attributes::AttributeTest::#in_any",
+      "name": "test_0002_should generate ORs in sql",
+      "line": 774,
+      "outcome": "pass",
+      "compiles": [
+        {
+          "occurrence": 0,
+          "line": 778,
+          "at": 778,
+          "node": "Arel::Nodes::SelectStatement",
+          "own": {
+            "visitor": "Arel::Visitors::ToSql",
+            "collector": "Arel::Collectors::SQLString",
+            "value": "SELECT \"users\".\"id\" FROM \"users\" WHERE (\"users\".\"id\" IN (1, 2) OR \"users\".\"id\" IN (3, 4))"
+          },
+          "dialects": {
+            "postgresql": {
+              "sql": "SELECT \"users\".\"id\" FROM \"users\" WHERE (\"users\".\"id\" IN (1, 2) OR \"users\".\"id\" IN (3, 4))"
+            },
+            "mysql": {
+              "sql": "SELECT \"users\".\"id\" FROM \"users\" WHERE (\"users\".\"id\" IN (1, 2) OR \"users\".\"id\" IN (3, 4))"
+            },
+            "sqlite": {
+              "sql": "SELECT \"users\".\"id\" FROM \"users\" WHERE (\"users\".\"id\" IN (1, 2) OR \"users\".\"id\" IN (3, 4))"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "test/cases/arel/attributes/attribute_test.rb::Arel::Attributes::AttributeTest::#lt#test_0001_should create a LessThan node",
+      "class": "Arel::Attributes::AttributeTest::#lt",
+      "name": "test_0001_should create a LessThan node",
+      "line": 195,
+      "outcome": "pass",
+      "compiles": [
+
+      ]
+    },
+    {
+      "id": "test/cases/arel/attributes/attribute_test.rb::Arel::Attributes::AttributeTest::#lt#test_0002_should generate < in sql",
+      "class": "Arel::Attributes::AttributeTest::#lt",
+      "name": "test_0002_should generate < in sql",
+      "line": 200,
+      "outcome": "pass",
+      "compiles": [
+        {
+          "occurrence": 0,
+          "line": 204,
+          "at": 204,
+          "node": "Arel::Nodes::SelectStatement",
+          "own": {
+            "visitor": "Arel::Visitors::ToSql",
+            "collector": "Arel::Collectors::SQLString",
+            "value": "SELECT \"users\".\"id\" FROM \"users\" WHERE \"users\".\"id\" < 10"
+          },
+          "dialects": {
+            "postgresql": {
+              "sql": "SELECT \"users\".\"id\" FROM \"users\" WHERE \"users\".\"id\" < 10"
+            },
+            "mysql": {
+              "sql": "SELECT \"users\".\"id\" FROM \"users\" WHERE \"users\".\"id\" < 10"
+            },
+            "sqlite": {
+              "sql": "SELECT \"users\".\"id\" FROM \"users\" WHERE \"users\".\"id\" < 10"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "test/cases/arel/attributes/attribute_test.rb::Arel::Attributes::AttributeTest::#lt#test_0003_should accept various data types.",
+      "class": "Arel::Attributes::AttributeTest::#lt",
+      "name": "test_0003_should accept various data types.",
+      "line": 209,
+      "outcome": "pass",
+      "compiles": [
+        {
+          "occurrence": 0,
+          "line": 213,
+          "at": 213,
+          "node": "Arel::Nodes::SelectStatement",
+          "own": {
+            "visitor": "Arel::Visitors::ToSql",
+            "collector": "Arel::Collectors::SQLString",
+            "value": "SELECT \"users\".\"id\" FROM \"users\" WHERE \"users\".\"name\" < 'fake_name'"
+          },
+          "dialects": {
+            "postgresql": {
+              "sql": "SELECT \"users\".\"id\" FROM \"users\" WHERE \"users\".\"name\" < 'fake_name'"
+            },
+            "mysql": {
+              "sql": "SELECT \"users\".\"id\" FROM \"users\" WHERE \"users\".\"name\" < 'fake_name'"
+            },
+            "sqlite": {
+              "sql": "SELECT \"users\".\"id\" FROM \"users\" WHERE \"users\".\"name\" < 'fake_name'"
+            }
+          }
+        },
+        {
+          "occurrence": 1,
+          "line": 217,
+          "at": 217,
+          "node": "Arel::Nodes::SelectStatement",
+          "own": {
+            "visitor": "Arel::Visitors::ToSql",
+            "collector": "Arel::Collectors::SQLString",
+            "value": "SELECT \"users\".\"id\" FROM \"users\" WHERE \"users\".\"name\" < 'fake_name' AND \"users\".\"created_at\" < '2026-12-02 16:49:30 +0000'"
+          },
+          "dialects": {
+            "postgresql": {
+              "sql": "SELECT \"users\".\"id\" FROM \"users\" WHERE \"users\".\"name\" < 'fake_name' AND \"users\".\"created_at\" < '2026-12-02 16:49:30 +0000'"
+            },
+            "mysql": {
+              "sql": "SELECT \"users\".\"id\" FROM \"users\" WHERE \"users\".\"name\" < 'fake_name' AND \"users\".\"created_at\" < '2026-12-02 16:49:30 +0000'"
+            },
+            "sqlite": {
+              "sql": "SELECT \"users\".\"id\" FROM \"users\" WHERE \"users\".\"name\" < 'fake_name' AND \"users\".\"created_at\" < '2026-12-02 16:49:30 +0000'"
+            }
+          },
+          "volatile": true
+        }
+      ]
+    },
+    {
+      "id": "test/cases/arel/attributes/attribute_test.rb::Arel::Attributes::AttributeTest::#lt_all#test_0001_should create a Grouping node",
+      "class": "Arel::Attributes::AttributeTest::#lt_all",
+      "name": "test_0001_should create a Grouping node",
+      "line": 238,
+      "outcome": "pass",
+      "compiles": [
+
+      ]
+    },
+    {
+      "id": "test/cases/arel/attributes/attribute_test.rb::Arel::Attributes::AttributeTest::#lt_all#test_0002_should generate ANDs in sql",
+      "class": "Arel::Attributes::AttributeTest::#lt_all",
+      "name": "test_0002_should generate ANDs in sql",
+      "line": 243,
+      "outcome": "pass",
+      "compiles": [
+        {
+          "occurrence": 0,
+          "line": 247,
+          "at": 247,
+          "node": "Arel::Nodes::SelectStatement",
+          "own": {
+            "visitor": "Arel::Visitors::ToSql",
+            "collector": "Arel::Collectors::SQLString",
+            "value": "SELECT \"users\".\"id\" FROM \"users\" WHERE (\"users\".\"id\" < 1 AND \"users\".\"id\" < 2)"
+          },
+          "dialects": {
+            "postgresql": {
+              "sql": "SELECT \"users\".\"id\" FROM \"users\" WHERE (\"users\".\"id\" < 1 AND \"users\".\"id\" < 2)"
+            },
+            "mysql": {
+              "sql": "SELECT \"users\".\"id\" FROM \"users\" WHERE (\"users\".\"id\" < 1 AND \"users\".\"id\" < 2)"
+            },
+            "sqlite": {
+              "sql": "SELECT \"users\".\"id\" FROM \"users\" WHERE (\"users\".\"id\" < 1 AND \"users\".\"id\" < 2)"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "test/cases/arel/attributes/attribute_test.rb::Arel::Attributes::AttributeTest::#lt_any#test_0001_should create a Grouping node",
+      "class": "Arel::Attributes::AttributeTest::#lt_any",
+      "name": "test_0001_should create a Grouping node",
+      "line": 222,
+      "outcome": "pass",
+      "compiles": [
+
+      ]
+    },
+    {
+      "id": "test/cases/arel/attributes/attribute_test.rb::Arel::Attributes::AttributeTest::#lt_any#test_0002_should generate ORs in sql",
+      "class": "Arel::Attributes::AttributeTest::#lt_any",
+      "name": "test_0002_should generate ORs in sql",
+      "line": 227,
+      "outcome": "pass",
+      "compiles": [
+        {
+          "occurrence": 0,
+          "line": 231,
+          "at": 231,
+          "node": "Arel::Nodes::SelectStatement",
+          "own": {
+            "visitor": "Arel::Visitors::ToSql",
+            "collector": "Arel::Collectors::SQLString",
+            "value": "SELECT \"users\".\"id\" FROM \"users\" WHERE (\"users\".\"id\" < 1 OR \"users\".\"id\" < 2)"
+          },
+          "dialects": {
+            "postgresql": {
+              "sql": "SELECT \"users\".\"id\" FROM \"users\" WHERE (\"users\".\"id\" < 1 OR \"users\".\"id\" < 2)"
+            },
+            "mysql": {
+              "sql": "SELECT \"users\".\"id\" FROM \"users\" WHERE (\"users\".\"id\" < 1 OR \"users\".\"id\" < 2)"
+            },
+            "sqlite": {
+              "sql": "SELECT \"users\".\"id\" FROM \"users\" WHERE (\"users\".\"id\" < 1 OR \"users\".\"id\" < 2)"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "test/cases/arel/attributes/attribute_test.rb::Arel::Attributes::AttributeTest::#lteq#test_0001_should create a LessThanOrEqual node",
+      "class": "Arel::Attributes::AttributeTest::#lteq",
+      "name": "test_0001_should create a LessThanOrEqual node",
+      "line": 254,
+      "outcome": "pass",
+      "compiles": [
+
+      ]
+    },
+    {
+      "id": "test/cases/arel/attributes/attribute_test.rb::Arel::Attributes::AttributeTest::#lteq#test_0002_should generate <= in sql",
+      "class": "Arel::Attributes::AttributeTest::#lteq",
+      "name": "test_0002_should generate <= in sql",
+      "line": 259,
+      "outcome": "pass",
+      "compiles": [
+        {
+          "occurrence": 0,
+          "line": 263,
+          "at": 263,
+          "node": "Arel::Nodes::SelectStatement",
+          "own": {
+            "visitor": "Arel::Visitors::ToSql",
+            "collector": "Arel::Collectors::SQLString",
+            "value": "SELECT \"users\".\"id\" FROM \"users\" WHERE \"users\".\"id\" <= 10"
+          },
+          "dialects": {
+            "postgresql": {
+              "sql": "SELECT \"users\".\"id\" FROM \"users\" WHERE \"users\".\"id\" <= 10"
+            },
+            "mysql": {
+              "sql": "SELECT \"users\".\"id\" FROM \"users\" WHERE \"users\".\"id\" <= 10"
+            },
+            "sqlite": {
+              "sql": "SELECT \"users\".\"id\" FROM \"users\" WHERE \"users\".\"id\" <= 10"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "test/cases/arel/attributes/attribute_test.rb::Arel::Attributes::AttributeTest::#lteq#test_0003_should accept various data types.",
+      "class": "Arel::Attributes::AttributeTest::#lteq",
+      "name": "test_0003_should accept various data types.",
+      "line": 268,
+      "outcome": "pass",
+      "compiles": [
+        {
+          "occurrence": 0,
+          "line": 272,
+          "at": 272,
+          "node": "Arel::Nodes::SelectStatement",
+          "own": {
+            "visitor": "Arel::Visitors::ToSql",
+            "collector": "Arel::Collectors::SQLString",
+            "value": "SELECT \"users\".\"id\" FROM \"users\" WHERE \"users\".\"name\" <= 'fake_name'"
+          },
+          "dialects": {
+            "postgresql": {
+              "sql": "SELECT \"users\".\"id\" FROM \"users\" WHERE \"users\".\"name\" <= 'fake_name'"
+            },
+            "mysql": {
+              "sql": "SELECT \"users\".\"id\" FROM \"users\" WHERE \"users\".\"name\" <= 'fake_name'"
+            },
+            "sqlite": {
+              "sql": "SELECT \"users\".\"id\" FROM \"users\" WHERE \"users\".\"name\" <= 'fake_name'"
+            }
+          }
+        },
+        {
+          "occurrence": 1,
+          "line": 276,
+          "at": 276,
+          "node": "Arel::Nodes::SelectStatement",
+          "own": {
+            "visitor": "Arel::Visitors::ToSql",
+            "collector": "Arel::Collectors::SQLString",
+            "value": "SELECT \"users\".\"id\" FROM \"users\" WHERE \"users\".\"name\" <= 'fake_name' AND \"users\".\"created_at\" <= '2026-12-02 16:49:30 +0000'"
+          },
+          "dialects": {
+            "postgresql": {
+              "sql": "SELECT \"users\".\"id\" FROM \"users\" WHERE \"users\".\"name\" <= 'fake_name' AND \"users\".\"created_at\" <= '2026-12-02 16:49:30 +0000'"
+            },
+            "mysql": {
+              "sql": "SELECT \"users\".\"id\" FROM \"users\" WHERE \"users\".\"name\" <= 'fake_name' AND \"users\".\"created_at\" <= '2026-12-02 16:49:30 +0000'"
+            },
+            "sqlite": {
+              "sql": "SELECT \"users\".\"id\" FROM \"users\" WHERE \"users\".\"name\" <= 'fake_name' AND \"users\".\"created_at\" <= '2026-12-02 16:49:30 +0000'"
+            }
+          },
+          "volatile": true
+        }
+      ]
+    },
+    {
+      "id": "test/cases/arel/attributes/attribute_test.rb::Arel::Attributes::AttributeTest::#lteq_all#test_0001_should create a Grouping node",
+      "class": "Arel::Attributes::AttributeTest::#lteq_all",
+      "name": "test_0001_should create a Grouping node",
+      "line": 297,
+      "outcome": "pass",
+      "compiles": [
+
+      ]
+    },
+    {
+      "id": "test/cases/arel/attributes/attribute_test.rb::Arel::Attributes::AttributeTest::#lteq_all#test_0002_should generate ANDs in sql",
+      "class": "Arel::Attributes::AttributeTest::#lteq_all",
+      "name": "test_0002_should generate ANDs in sql",
+      "line": 302,
+      "outcome": "pass",
+      "compiles": [
+        {
+          "occurrence": 0,
+          "line": 306,
+          "at": 306,
+          "node": "Arel::Nodes::SelectStatement",
+          "own": {
+            "visitor": "Arel::Visitors::ToSql",
+            "collector": "Arel::Collectors::SQLString",
+            "value": "SELECT \"users\".\"id\" FROM \"users\" WHERE (\"users\".\"id\" <= 1 AND \"users\".\"id\" <= 2)"
+          },
+          "dialects": {
+            "postgresql": {
+              "sql": "SELECT \"users\".\"id\" FROM \"users\" WHERE (\"users\".\"id\" <= 1 AND \"users\".\"id\" <= 2)"
+            },
+            "mysql": {
+              "sql": "SELECT \"users\".\"id\" FROM \"users\" WHERE (\"users\".\"id\" <= 1 AND \"users\".\"id\" <= 2)"
+            },
+            "sqlite": {
+              "sql": "SELECT \"users\".\"id\" FROM \"users\" WHERE (\"users\".\"id\" <= 1 AND \"users\".\"id\" <= 2)"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "test/cases/arel/attributes/attribute_test.rb::Arel::Attributes::AttributeTest::#lteq_any#test_0001_should create a Grouping node",
+      "class": "Arel::Attributes::AttributeTest::#lteq_any",
+      "name": "test_0001_should create a Grouping node",
+      "line": 281,
+      "outcome": "pass",
+      "compiles": [
+
+      ]
+    },
+    {
+      "id": "test/cases/arel/attributes/attribute_test.rb::Arel::Attributes::AttributeTest::#lteq_any#test_0002_should generate ORs in sql",
+      "class": "Arel::Attributes::AttributeTest::#lteq_any",
+      "name": "test_0002_should generate ORs in sql",
+      "line": 286,
+      "outcome": "pass",
+      "compiles": [
+        {
+          "occurrence": 0,
+          "line": 290,
+          "at": 290,
+          "node": "Arel::Nodes::SelectStatement",
+          "own": {
+            "visitor": "Arel::Visitors::ToSql",
+            "collector": "Arel::Collectors::SQLString",
+            "value": "SELECT \"users\".\"id\" FROM \"users\" WHERE (\"users\".\"id\" <= 1 OR \"users\".\"id\" <= 2)"
+          },
+          "dialects": {
+            "postgresql": {
+              "sql": "SELECT \"users\".\"id\" FROM \"users\" WHERE (\"users\".\"id\" <= 1 OR \"users\".\"id\" <= 2)"
+            },
+            "mysql": {
+              "sql": "SELECT \"users\".\"id\" FROM \"users\" WHERE (\"users\".\"id\" <= 1 OR \"users\".\"id\" <= 2)"
+            },
+            "sqlite": {
+              "sql": "SELECT \"users\".\"id\" FROM \"users\" WHERE (\"users\".\"id\" <= 1 OR \"users\".\"id\" <= 2)"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "test/cases/arel/attributes/attribute_test.rb::Arel::Attributes::AttributeTest::#matches#test_0001_should create a Matches node",
+      "class": "Arel::Attributes::AttributeTest::#matches",
+      "name": "test_0001_should create a Matches node",
+      "line": 467,
+      "outcome": "pass",
+      "compiles": [
+
+      ]
+    },
+    {
+      "id": "test/cases/arel/attributes/attribute_test.rb::Arel::Attributes::AttributeTest::#matches#test_0002_should generate LIKE in sql",
+      "class": "Arel::Attributes::AttributeTest::#matches",
+      "name": "test_0002_should generate LIKE in sql",
+      "line": 472,
+      "outcome": "pass",
+      "compiles": [
+        {
+          "occurrence": 0,
+          "line": 476,
+          "at": 476,
+          "node": "Arel::Nodes::SelectStatement",
+          "own": {
+            "visitor": "Arel::Visitors::ToSql",
+            "collector": "Arel::Collectors::SQLString",
+            "value": "SELECT \"users\".\"id\" FROM \"users\" WHERE \"users\".\"name\" LIKE '%bacon%'"
+          },
+          "dialects": {
+            "postgresql": {
+              "sql": "SELECT \"users\".\"id\" FROM \"users\" WHERE \"users\".\"name\" ILIKE '%bacon%'"
+            },
+            "mysql": {
+              "sql": "SELECT \"users\".\"id\" FROM \"users\" WHERE \"users\".\"name\" LIKE '%bacon%'"
+            },
+            "sqlite": {
+              "sql": "SELECT \"users\".\"id\" FROM \"users\" WHERE \"users\".\"name\" LIKE '%bacon%'"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "test/cases/arel/attributes/attribute_test.rb::Arel::Attributes::AttributeTest::#matches_all#test_0001_should create a Grouping node",
+      "class": "Arel::Attributes::AttributeTest::#matches_all",
+      "name": "test_0001_should create a Grouping node",
+      "line": 499,
+      "outcome": "pass",
+      "compiles": [
+
+      ]
+    },
+    {
+      "id": "test/cases/arel/attributes/attribute_test.rb::Arel::Attributes::AttributeTest::#matches_all#test_0002_should generate ANDs in sql",
+      "class": "Arel::Attributes::AttributeTest::#matches_all",
+      "name": "test_0002_should generate ANDs in sql",
+      "line": 504,
+      "outcome": "pass",
+      "compiles": [
+        {
+          "occurrence": 0,
+          "line": 508,
+          "at": 508,
+          "node": "Arel::Nodes::SelectStatement",
+          "own": {
+            "visitor": "Arel::Visitors::ToSql",
+            "collector": "Arel::Collectors::SQLString",
+            "value": "SELECT \"users\".\"id\" FROM \"users\" WHERE (\"users\".\"name\" LIKE '%chunky%' AND \"users\".\"name\" LIKE '%bacon%')"
+          },
+          "dialects": {
+            "postgresql": {
+              "sql": "SELECT \"users\".\"id\" FROM \"users\" WHERE (\"users\".\"name\" ILIKE '%chunky%' AND \"users\".\"name\" ILIKE '%bacon%')"
+            },
+            "mysql": {
+              "sql": "SELECT \"users\".\"id\" FROM \"users\" WHERE (\"users\".\"name\" LIKE '%chunky%' AND \"users\".\"name\" LIKE '%bacon%')"
+            },
+            "sqlite": {
+              "sql": "SELECT \"users\".\"id\" FROM \"users\" WHERE (\"users\".\"name\" LIKE '%chunky%' AND \"users\".\"name\" LIKE '%bacon%')"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "test/cases/arel/attributes/attribute_test.rb::Arel::Attributes::AttributeTest::#matches_any#test_0001_should create a Grouping node",
+      "class": "Arel::Attributes::AttributeTest::#matches_any",
+      "name": "test_0001_should create a Grouping node",
+      "line": 483,
+      "outcome": "pass",
+      "compiles": [
+
+      ]
+    },
+    {
+      "id": "test/cases/arel/attributes/attribute_test.rb::Arel::Attributes::AttributeTest::#matches_any#test_0002_should generate ORs in sql",
+      "class": "Arel::Attributes::AttributeTest::#matches_any",
+      "name": "test_0002_should generate ORs in sql",
+      "line": 488,
+      "outcome": "pass",
+      "compiles": [
+        {
+          "occurrence": 0,
+          "line": 492,
+          "at": 492,
+          "node": "Arel::Nodes::SelectStatement",
+          "own": {
+            "visitor": "Arel::Visitors::ToSql",
+            "collector": "Arel::Collectors::SQLString",
+            "value": "SELECT \"users\".\"id\" FROM \"users\" WHERE (\"users\".\"name\" LIKE '%chunky%' OR \"users\".\"name\" LIKE '%bacon%')"
+          },
+          "dialects": {
+            "postgresql": {
+              "sql": "SELECT \"users\".\"id\" FROM \"users\" WHERE (\"users\".\"name\" ILIKE '%chunky%' OR \"users\".\"name\" ILIKE '%bacon%')"
+            },
+            "mysql": {
+              "sql": "SELECT \"users\".\"id\" FROM \"users\" WHERE (\"users\".\"name\" LIKE '%chunky%' OR \"users\".\"name\" LIKE '%bacon%')"
+            },
+            "sqlite": {
+              "sql": "SELECT \"users\".\"id\" FROM \"users\" WHERE (\"users\".\"name\" LIKE '%chunky%' OR \"users\".\"name\" LIKE '%bacon%')"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "test/cases/arel/attributes/attribute_test.rb::Arel::Attributes::AttributeTest::#maximum#test_0001_should create a MAX node",
+      "class": "Arel::Attributes::AttributeTest::#maximum",
+      "name": "test_0001_should create a MAX node",
+      "line": 329,
+      "outcome": "pass",
+      "compiles": [
+
+      ]
+    },
+    {
+      "id": "test/cases/arel/attributes/attribute_test.rb::Arel::Attributes::AttributeTest::#maximum#test_0002_should generate proper SQL",
+      "class": "Arel::Attributes::AttributeTest::#maximum",
+      "name": "test_0002_should generate proper SQL",
+      "line": 334,
+      "outcome": "pass",
+      "compiles": [
+        {
+          "occurrence": 0,
+          "line": 337,
+          "at": 337,
+          "node": "Arel::Nodes::SelectStatement",
+          "own": {
+            "visitor": "Arel::Visitors::ToSql",
+            "collector": "Arel::Collectors::SQLString",
+            "value": "SELECT MAX(\"users\".\"id\") FROM \"users\""
+          },
+          "dialects": {
+            "postgresql": {
+              "sql": "SELECT MAX(\"users\".\"id\") FROM \"users\""
+            },
+            "mysql": {
+              "sql": "SELECT MAX(\"users\".\"id\") FROM \"users\""
+            },
+            "sqlite": {
+              "sql": "SELECT MAX(\"users\".\"id\") FROM \"users\""
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "test/cases/arel/attributes/attribute_test.rb::Arel::Attributes::AttributeTest::#minimum#test_0001_should create a Min node",
+      "class": "Arel::Attributes::AttributeTest::#minimum",
+      "name": "test_0001_should create a Min node",
+      "line": 345,
+      "outcome": "pass",
+      "compiles": [
+
+      ]
+    },
+    {
+      "id": "test/cases/arel/attributes/attribute_test.rb::Arel::Attributes::AttributeTest::#minimum#test_0002_should generate proper SQL",
+      "class": "Arel::Attributes::AttributeTest::#minimum",
+      "name": "test_0002_should generate proper SQL",
+      "line": 350,
+      "outcome": "pass",
+      "compiles": [
+        {
+          "occurrence": 0,
+          "line": 353,
+          "at": 353,
+          "node": "Arel::Nodes::SelectStatement",
+          "own": {
+            "visitor": "Arel::Visitors::ToSql",
+            "collector": "Arel::Collectors::SQLString",
+            "value": "SELECT MIN(\"users\".\"id\") FROM \"users\""
+          },
+          "dialects": {
+            "postgresql": {
+              "sql": "SELECT MIN(\"users\".\"id\") FROM \"users\""
+            },
+            "mysql": {
+              "sql": "SELECT MIN(\"users\".\"id\") FROM \"users\""
+            },
+            "sqlite": {
+              "sql": "SELECT MIN(\"users\".\"id\") FROM \"users\""
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "test/cases/arel/attributes/attribute_test.rb::Arel::Attributes::AttributeTest::#not_between#test_0001_can be constructed with a standard range",
+      "class": "Arel::Attributes::AttributeTest::#not_between",
+      "name": "test_0001_can be constructed with a standard range",
+      "line": 801,
+      "outcome": "pass",
+      "compiles": [
+
+      ]
+    },
+    {
+      "id": "test/cases/arel/attributes/attribute_test.rb::Arel::Attributes::AttributeTest::#not_between#test_0002_can be constructed with a range starting from -Infinity",
+      "class": "Arel::Attributes::AttributeTest::#not_between",
+      "name": "test_0002_can be constructed with a range starting from -Infinity",
+      "line": 819,
+      "outcome": "pass",
+      "compiles": [
+
+      ]
+    },
+    {
+      "id": "test/cases/arel/attributes/attribute_test.rb::Arel::Attributes::AttributeTest::#not_between#test_0003_can be constructed with a quoted range starting from -Infinity",
+      "class": "Arel::Attributes::AttributeTest::#not_between",
+      "name": "test_0003_can be constructed with a quoted range starting from -Infinity",
+      "line": 829,
+      "outcome": "pass",
+      "compiles": [
+
+      ]
+    },
+    {
+      "id": "test/cases/arel/attributes/attribute_test.rb::Arel::Attributes::AttributeTest::#not_between#test_0004_can be constructed with an exclusive range starting from -Infinity",
+      "class": "Arel::Attributes::AttributeTest::#not_between",
+      "name": "test_0004_can be constructed with an exclusive range starting from -Infinity",
+      "line": 839,
+      "outcome": "pass",
+      "compiles": [
+
+      ]
+    },
+    {
+      "id": "test/cases/arel/attributes/attribute_test.rb::Arel::Attributes::AttributeTest::#not_between#test_0005_can be constructed with a quoted exclusive range starting from -Infinity",
+      "class": "Arel::Attributes::AttributeTest::#not_between",
+      "name": "test_0005_can be constructed with a quoted exclusive range starting from -Infinity",
+      "line": 849,
+      "outcome": "pass",
+      "compiles": [
+
+      ]
+    },
+    {
+      "id": "test/cases/arel/attributes/attribute_test.rb::Arel::Attributes::AttributeTest::#not_between#test_0006_can be constructed with an infinite range",
+      "class": "Arel::Attributes::AttributeTest::#not_between",
+      "name": "test_0006_can be constructed with an infinite range",
+      "line": 859,
+      "outcome": "pass",
+      "compiles": [
+
+      ]
+    },
+    {
+      "id": "test/cases/arel/attributes/attribute_test.rb::Arel::Attributes::AttributeTest::#not_between#test_0007_can be constructed with a quoted infinite range",
+      "class": "Arel::Attributes::AttributeTest::#not_between",
+      "name": "test_0007_can be constructed with a quoted infinite range",
+      "line": 866,
+      "outcome": "pass",
+      "compiles": [
+
+      ]
+    },
+    {
+      "id": "test/cases/arel/attributes/attribute_test.rb::Arel::Attributes::AttributeTest::#not_between#test_0008_can be constructed with a range ending at Infinity",
+      "class": "Arel::Attributes::AttributeTest::#not_between",
+      "name": "test_0008_can be constructed with a range ending at Infinity",
+      "line": 873,
+      "outcome": "pass",
+      "compiles": [
+
+      ]
+    },
+    {
+      "id": "test/cases/arel/attributes/attribute_test.rb::Arel::Attributes::AttributeTest::#not_between#test_0009_can be constructed with a range implicitly starting at Infinity",
+      "class": "Arel::Attributes::AttributeTest::#not_between",
+      "name": "test_0009_can be constructed with a range implicitly starting at Infinity",
+      "line": 883,
+      "outcome": "pass",
+      "compiles": [
+
+      ]
+    },
+    {
+      "id": "test/cases/arel/attributes/attribute_test.rb::Arel::Attributes::AttributeTest::#not_between#test_0010_can be constructed with a range implicitly ending at Infinity",
+      "class": "Arel::Attributes::AttributeTest::#not_between",
+      "name": "test_0010_can be constructed with a range implicitly ending at Infinity",
+      "line": 893,
+      "outcome": "pass",
+      "compiles": [
+
+      ]
+    },
+    {
+      "id": "test/cases/arel/attributes/attribute_test.rb::Arel::Attributes::AttributeTest::#not_between#test_0011_can be constructed with a quoted range ending at Infinity",
+      "class": "Arel::Attributes::AttributeTest::#not_between",
+      "name": "test_0011_can be constructed with a quoted range ending at Infinity",
+      "line": 903,
+      "outcome": "pass",
+      "compiles": [
+
+      ]
+    },
+    {
+      "id": "test/cases/arel/attributes/attribute_test.rb::Arel::Attributes::AttributeTest::#not_between#test_0012_can be constructed with an endless range starting from Infinity",
+      "class": "Arel::Attributes::AttributeTest::#not_between",
+      "name": "test_0012_can be constructed with an endless range starting from Infinity",
+      "line": 913,
+      "outcome": "pass",
+      "compiles": [
+
+      ]
+    },
+    {
+      "id": "test/cases/arel/attributes/attribute_test.rb::Arel::Attributes::AttributeTest::#not_between#test_0013_can be constructed with a beginless range ending in -Infinity",
+      "class": "Arel::Attributes::AttributeTest::#not_between",
+      "name": "test_0013_can be constructed with a beginless range ending in -Infinity",
+      "line": 920,
+      "outcome": "pass",
+      "compiles": [
+
+      ]
+    },
+    {
+      "id": "test/cases/arel/attributes/attribute_test.rb::Arel::Attributes::AttributeTest::#not_between#test_0014_can be constructed with an exclusive range",
+      "class": "Arel::Attributes::AttributeTest::#not_between",
+      "name": "test_0014_can be constructed with an exclusive range",
+      "line": 927,
+      "outcome": "pass",
+      "compiles": [
+
+      ]
+    },
+    {
+      "id": "test/cases/arel/attributes/attribute_test.rb::Arel::Attributes::AttributeTest::#not_eq#test_0001_should create a NotEqual node",
+      "class": "Arel::Attributes::AttributeTest::#not_eq",
+      "name": "test_0001_should create a NotEqual node",
+      "line": 9,
+      "outcome": "pass",
+      "compiles": [
+
+      ]
+    },
+    {
+      "id": "test/cases/arel/attributes/attribute_test.rb::Arel::Attributes::AttributeTest::#not_eq#test_0002_should generate != in sql",
+      "class": "Arel::Attributes::AttributeTest::#not_eq",
+      "name": "test_0002_should generate != in sql",
+      "line": 14,
+      "outcome": "pass",
+      "compiles": [
+        {
+          "occurrence": 0,
+          "line": 18,
+          "at": 18,
+          "node": "Arel::Nodes::SelectStatement",
+          "own": {
+            "visitor": "Arel::Visitors::ToSql",
+            "collector": "Arel::Collectors::SQLString",
+            "value": "SELECT \"users\".\"id\" FROM \"users\" WHERE \"users\".\"id\" != 10"
+          },
+          "dialects": {
+            "postgresql": {
+              "sql": "SELECT \"users\".\"id\" FROM \"users\" WHERE \"users\".\"id\" != 10"
+            },
+            "mysql": {
+              "sql": "SELECT \"users\".\"id\" FROM \"users\" WHERE \"users\".\"id\" != 10"
+            },
+            "sqlite": {
+              "sql": "SELECT \"users\".\"id\" FROM \"users\" WHERE \"users\".\"id\" != 10"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "test/cases/arel/attributes/attribute_test.rb::Arel::Attributes::AttributeTest::#not_eq#test_0003_should handle nil",
+      "class": "Arel::Attributes::AttributeTest::#not_eq",
+      "name": "test_0003_should handle nil",
+      "line": 23,
+      "outcome": "pass",
+      "compiles": [
+        {
+          "occurrence": 0,
+          "line": 27,
+          "at": 27,
+          "node": "Arel::Nodes::SelectStatement",
+          "own": {
+            "visitor": "Arel::Visitors::ToSql",
+            "collector": "Arel::Collectors::SQLString",
+            "value": "SELECT \"users\".\"id\" FROM \"users\" WHERE \"users\".\"id\" IS NOT NULL"
+          },
+          "dialects": {
+            "postgresql": {
+              "sql": "SELECT \"users\".\"id\" FROM \"users\" WHERE \"users\".\"id\" IS NOT NULL"
+            },
+            "mysql": {
+              "sql": "SELECT \"users\".\"id\" FROM \"users\" WHERE \"users\".\"id\" IS NOT NULL"
+            },
+            "sqlite": {
+              "sql": "SELECT \"users\".\"id\" FROM \"users\" WHERE \"users\".\"id\" IS NOT NULL"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "test/cases/arel/attributes/attribute_test.rb::Arel::Attributes::AttributeTest::#not_eq_all#test_0001_should create a Grouping node",
+      "class": "Arel::Attributes::AttributeTest::#not_eq_all",
+      "name": "test_0001_should create a Grouping node",
+      "line": 50,
+      "outcome": "pass",
+      "compiles": [
+
+      ]
+    },
+    {
+      "id": "test/cases/arel/attributes/attribute_test.rb::Arel::Attributes::AttributeTest::#not_eq_all#test_0002_should generate ANDs in sql",
+      "class": "Arel::Attributes::AttributeTest::#not_eq_all",
+      "name": "test_0002_should generate ANDs in sql",
+      "line": 55,
+      "outcome": "pass",
+      "compiles": [
+        {
+          "occurrence": 0,
+          "line": 59,
+          "at": 59,
+          "node": "Arel::Nodes::SelectStatement",
+          "own": {
+            "visitor": "Arel::Visitors::ToSql",
+            "collector": "Arel::Collectors::SQLString",
+            "value": "SELECT \"users\".\"id\" FROM \"users\" WHERE (\"users\".\"id\" != 1 AND \"users\".\"id\" != 2)"
+          },
+          "dialects": {
+            "postgresql": {
+              "sql": "SELECT \"users\".\"id\" FROM \"users\" WHERE (\"users\".\"id\" != 1 AND \"users\".\"id\" != 2)"
+            },
+            "mysql": {
+              "sql": "SELECT \"users\".\"id\" FROM \"users\" WHERE (\"users\".\"id\" != 1 AND \"users\".\"id\" != 2)"
+            },
+            "sqlite": {
+              "sql": "SELECT \"users\".\"id\" FROM \"users\" WHERE (\"users\".\"id\" != 1 AND \"users\".\"id\" != 2)"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "test/cases/arel/attributes/attribute_test.rb::Arel::Attributes::AttributeTest::#not_eq_any#test_0001_should create a Grouping node",
+      "class": "Arel::Attributes::AttributeTest::#not_eq_any",
+      "name": "test_0001_should create a Grouping node",
+      "line": 34,
+      "outcome": "pass",
+      "compiles": [
+
+      ]
+    },
+    {
+      "id": "test/cases/arel/attributes/attribute_test.rb::Arel::Attributes::AttributeTest::#not_eq_any#test_0002_should generate ORs in sql",
+      "class": "Arel::Attributes::AttributeTest::#not_eq_any",
+      "name": "test_0002_should generate ORs in sql",
+      "line": 39,
+      "outcome": "pass",
+      "compiles": [
+        {
+          "occurrence": 0,
+          "line": 43,
+          "at": 43,
+          "node": "Arel::Nodes::SelectStatement",
+          "own": {
+            "visitor": "Arel::Visitors::ToSql",
+            "collector": "Arel::Collectors::SQLString",
+            "value": "SELECT \"users\".\"id\" FROM \"users\" WHERE (\"users\".\"id\" != 1 OR \"users\".\"id\" != 2)"
+          },
+          "dialects": {
+            "postgresql": {
+              "sql": "SELECT \"users\".\"id\" FROM \"users\" WHERE (\"users\".\"id\" != 1 OR \"users\".\"id\" != 2)"
+            },
+            "mysql": {
+              "sql": "SELECT \"users\".\"id\" FROM \"users\" WHERE (\"users\".\"id\" != 1 OR \"users\".\"id\" != 2)"
+            },
+            "sqlite": {
+              "sql": "SELECT \"users\".\"id\" FROM \"users\" WHERE (\"users\".\"id\" != 1 OR \"users\".\"id\" != 2)"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "test/cases/arel/attributes/attribute_test.rb::Arel::Attributes::AttributeTest::#not_in#test_0001_can be constructed with a subquery",
+      "class": "Arel::Attributes::AttributeTest::#not_in",
+      "name": "test_0001_can be constructed with a subquery",
+      "line": 947,
+      "outcome": "pass",
+      "compiles": [
+
+      ]
+    },
+    {
+      "id": "test/cases/arel/attributes/attribute_test.rb::Arel::Attributes::AttributeTest::#not_in#test_0002_can be constructed with a Union",
+      "class": "Arel::Attributes::AttributeTest::#not_in",
+      "name": "test_0002_can be constructed with a Union",
+      "line": 958,
+      "outcome": "pass",
+      "compiles": [
+        {
+          "occurrence": 0,
+          "line": 965,
+          "at": 965,
+          "node": "Arel::Nodes::In",
+          "own": {
+            "visitor": "Arel::Visitors::ToSql",
+            "collector": "Arel::Collectors::SQLString",
+            "value": "\"users\".\"id\" IN (( SELECT \"users\".\"id\" FROM \"users\" UNION SELECT \"users\".\"id\" FROM \"users\" ))"
+          },
+          "dialects": {
+            "postgresql": {
+              "sql": "\"users\".\"id\" IN (( SELECT \"users\".\"id\" FROM \"users\" UNION SELECT \"users\".\"id\" FROM \"users\" ))"
+            },
+            "mysql": {
+              "sql": "\"users\".\"id\" IN (( SELECT \"users\".\"id\" FROM \"users\" UNION SELECT \"users\".\"id\" FROM \"users\" ))"
+            },
+            "sqlite": {
+              "sql": "\"users\".\"id\" IN (( SELECT \"users\".\"id\" FROM \"users\" UNION SELECT \"users\".\"id\" FROM \"users\" ))"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "test/cases/arel/attributes/attribute_test.rb::Arel::Attributes::AttributeTest::#not_in#test_0003_can be constructed with a list",
+      "class": "Arel::Attributes::AttributeTest::#not_in",
+      "name": "test_0003_can be constructed with a list",
+      "line": 970,
+      "outcome": "pass",
+      "compiles": [
+
+      ]
+    },
+    {
+      "id": "test/cases/arel/attributes/attribute_test.rb::Arel::Attributes::AttributeTest::#not_in#test_0004_can be constructed with a random object",
+      "class": "Arel::Attributes::AttributeTest::#not_in",
+      "name": "test_0004_can be constructed with a random object",
+      "line": 984,
+      "outcome": "pass",
+      "compiles": [
+
+      ]
+    },
+    {
+      "id": "test/cases/arel/attributes/attribute_test.rb::Arel::Attributes::AttributeTest::#not_in#test_0005_should generate NOT IN in sql",
+      "class": "Arel::Attributes::AttributeTest::#not_in",
+      "name": "test_0005_should generate NOT IN in sql",
+      "line": 995,
+      "outcome": "pass",
+      "compiles": [
+        {
+          "occurrence": 0,
+          "line": 999,
+          "at": 999,
+          "node": "Arel::Nodes::SelectStatement",
+          "own": {
+            "visitor": "Arel::Visitors::ToSql",
+            "collector": "Arel::Collectors::SQLString",
+            "value": "SELECT \"users\".\"id\" FROM \"users\" WHERE \"users\".\"id\" NOT IN (1, 2, 3)"
+          },
+          "dialects": {
+            "postgresql": {
+              "sql": "SELECT \"users\".\"id\" FROM \"users\" WHERE \"users\".\"id\" NOT IN (1, 2, 3)"
+            },
+            "mysql": {
+              "sql": "SELECT \"users\".\"id\" FROM \"users\" WHERE \"users\".\"id\" NOT IN (1, 2, 3)"
+            },
+            "sqlite": {
+              "sql": "SELECT \"users\".\"id\" FROM \"users\" WHERE \"users\".\"id\" NOT IN (1, 2, 3)"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "test/cases/arel/attributes/attribute_test.rb::Arel::Attributes::AttributeTest::#not_in_all#test_0001_should create a Grouping node",
+      "class": "Arel::Attributes::AttributeTest::#not_in_all",
+      "name": "test_0001_should create a Grouping node",
+      "line": 1022,
+      "outcome": "pass",
+      "compiles": [
+
+      ]
+    },
+    {
+      "id": "test/cases/arel/attributes/attribute_test.rb::Arel::Attributes::AttributeTest::#not_in_all#test_0002_should generate ANDs in sql",
+      "class": "Arel::Attributes::AttributeTest::#not_in_all",
+      "name": "test_0002_should generate ANDs in sql",
+      "line": 1027,
+      "outcome": "pass",
+      "compiles": [
+        {
+          "occurrence": 0,
+          "line": 1031,
+          "at": 1031,
+          "node": "Arel::Nodes::SelectStatement",
+          "own": {
+            "visitor": "Arel::Visitors::ToSql",
+            "collector": "Arel::Collectors::SQLString",
+            "value": "SELECT \"users\".\"id\" FROM \"users\" WHERE (\"users\".\"id\" NOT IN (1, 2) AND \"users\".\"id\" NOT IN (3, 4))"
+          },
+          "dialects": {
+            "postgresql": {
+              "sql": "SELECT \"users\".\"id\" FROM \"users\" WHERE (\"users\".\"id\" NOT IN (1, 2) AND \"users\".\"id\" NOT IN (3, 4))"
+            },
+            "mysql": {
+              "sql": "SELECT \"users\".\"id\" FROM \"users\" WHERE (\"users\".\"id\" NOT IN (1, 2) AND \"users\".\"id\" NOT IN (3, 4))"
+            },
+            "sqlite": {
+              "sql": "SELECT \"users\".\"id\" FROM \"users\" WHERE (\"users\".\"id\" NOT IN (1, 2) AND \"users\".\"id\" NOT IN (3, 4))"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "test/cases/arel/attributes/attribute_test.rb::Arel::Attributes::AttributeTest::#not_in_any#test_0001_should create a Grouping node",
+      "class": "Arel::Attributes::AttributeTest::#not_in_any",
+      "name": "test_0001_should create a Grouping node",
+      "line": 1006,
+      "outcome": "pass",
+      "compiles": [
+
+      ]
+    },
+    {
+      "id": "test/cases/arel/attributes/attribute_test.rb::Arel::Attributes::AttributeTest::#not_in_any#test_0002_should generate ORs in sql",
+      "class": "Arel::Attributes::AttributeTest::#not_in_any",
+      "name": "test_0002_should generate ORs in sql",
+      "line": 1011,
+      "outcome": "pass",
+      "compiles": [
+        {
+          "occurrence": 0,
+          "line": 1015,
+          "at": 1015,
+          "node": "Arel::Nodes::SelectStatement",
+          "own": {
+            "visitor": "Arel::Visitors::ToSql",
+            "collector": "Arel::Collectors::SQLString",
+            "value": "SELECT \"users\".\"id\" FROM \"users\" WHERE (\"users\".\"id\" NOT IN (1, 2) OR \"users\".\"id\" NOT IN (3, 4))"
+          },
+          "dialects": {
+            "postgresql": {
+              "sql": "SELECT \"users\".\"id\" FROM \"users\" WHERE (\"users\".\"id\" NOT IN (1, 2) OR \"users\".\"id\" NOT IN (3, 4))"
+            },
+            "mysql": {
+              "sql": "SELECT \"users\".\"id\" FROM \"users\" WHERE (\"users\".\"id\" NOT IN (1, 2) OR \"users\".\"id\" NOT IN (3, 4))"
+            },
+            "sqlite": {
+              "sql": "SELECT \"users\".\"id\" FROM \"users\" WHERE (\"users\".\"id\" NOT IN (1, 2) OR \"users\".\"id\" NOT IN (3, 4))"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "test/cases/arel/attributes/attribute_test.rb::Arel::Attributes::AttributeTest::#overlaps#test_0001_should create an Overlaps node",
+      "class": "Arel::Attributes::AttributeTest::#overlaps",
+      "name": "test_0001_should create an Overlaps node",
+      "line": 1100,
+      "outcome": "pass",
+      "compiles": [
+
+      ]
+    },
+    {
+      "id": "test/cases/arel/attributes/attribute_test.rb::Arel::Attributes::AttributeTest::#overlaps#test_0002_should generate && in sql",
+      "class": "Arel::Attributes::AttributeTest::#overlaps",
+      "name": "test_0002_should generate && in sql",
+      "line": 1105,
+      "outcome": "pass",
+      "compiles": [
+        {
+          "occurrence": 0,
+          "line": 1109,
+          "at": 1109,
+          "node": "Arel::Nodes::SelectStatement",
+          "own": {
+            "visitor": "Arel::Visitors::ToSql",
+            "collector": "Arel::Collectors::SQLString",
+            "value": "SELECT \"products\".\"id\" FROM \"products\" WHERE \"products\".\"tags\" && '{foo,bar}'"
+          },
+          "dialects": {
+            "postgresql": {
+              "sql": "SELECT \"products\".\"id\" FROM \"products\" WHERE \"products\".\"tags\" && '{foo,bar}'"
+            },
+            "mysql": {
+              "sql": "SELECT \"products\".\"id\" FROM \"products\" WHERE \"products\".\"tags\" && '{foo,bar}'"
+            },
+            "sqlite": {
+              "sql": "SELECT \"products\".\"id\" FROM \"products\" WHERE \"products\".\"tags\" && '{foo,bar}'"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "test/cases/arel/attributes/attribute_test.rb::Arel::Attributes::AttributeTest::#sum#test_0001_should create a SUM node",
+      "class": "Arel::Attributes::AttributeTest::#sum",
+      "name": "test_0001_should create a SUM node",
+      "line": 361,
+      "outcome": "pass",
+      "compiles": [
+
+      ]
+    },
+    {
+      "id": "test/cases/arel/attributes/attribute_test.rb::Arel::Attributes::AttributeTest::#sum#test_0002_should generate the proper SQL",
+      "class": "Arel::Attributes::AttributeTest::#sum",
+      "name": "test_0002_should generate the proper SQL",
+      "line": 366,
+      "outcome": "pass",
+      "compiles": [
+        {
+          "occurrence": 0,
+          "line": 369,
+          "at": 369,
+          "node": "Arel::Nodes::SelectStatement",
+          "own": {
+            "visitor": "Arel::Visitors::ToSql",
+            "collector": "Arel::Collectors::SQLString",
+            "value": "SELECT SUM(\"users\".\"id\") FROM \"users\""
+          },
+          "dialects": {
+            "postgresql": {
+              "sql": "SELECT SUM(\"users\".\"id\") FROM \"users\""
+            },
+            "mysql": {
+              "sql": "SELECT SUM(\"users\".\"id\") FROM \"users\""
+            },
+            "sqlite": {
+              "sql": "SELECT SUM(\"users\".\"id\") FROM \"users\""
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "test/cases/arel/attributes/attribute_test.rb::Arel::Attributes::AttributeTest::equality::#to_sql#test_0001_should produce sql",
+      "class": "Arel::Attributes::AttributeTest::equality::#to_sql",
+      "name": "test_0001_should produce sql",
+      "line": 1115,
+      "outcome": "pass",
+      "compiles": [
+        {
+          "occurrence": 0,
+          "line": 1118,
+          "at": 1118,
+          "node": "Arel::Nodes::Equality",
+          "own": {
+            "visitor": "Arel::Visitors::ToSql",
+            "collector": "Arel::Collectors::SQLString",
+            "value": "\"users\".\"id\" = 1"
+          },
+          "dialects": {
+            "postgresql": {
+              "sql": "\"users\".\"id\" = 1"
+            },
+            "mysql": {
+              "sql": "\"users\".\"id\" = 1"
+            },
+            "sqlite": {
+              "sql": "\"users\".\"id\" = 1"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "test/cases/arel/attributes/attribute_test.rb::Arel::Attributes::AttributeTest::type casting#test_0001_does not type cast by default",
+      "class": "Arel::Attributes::AttributeTest::type casting",
+      "name": "test_0001_does not type cast by default",
+      "line": 1124,
+      "outcome": "pass",
+      "compiles": [
+        {
+          "occurrence": 0,
+          "line": 1129,
+          "at": 1129,
+          "node": "Arel::Nodes::Equality",
+          "own": {
+            "visitor": "Arel::Visitors::ToSql",
+            "collector": "Arel::Collectors::SQLString",
+            "value": "\"foo\".\"id\" = '1'"
+          },
+          "dialects": {
+            "postgresql": {
+              "sql": "\"foo\".\"id\" = '1'"
+            },
+            "mysql": {
+              "sql": "\"foo\".\"id\" = '1'"
+            },
+            "sqlite": {
+              "sql": "\"foo\".\"id\" = '1'"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "test/cases/arel/attributes/attribute_test.rb::Arel::Attributes::AttributeTest::type casting#test_0002_type casts when given an explicit caster",
+      "class": "Arel::Attributes::AttributeTest::type casting",
+      "name": "test_0002_type casts when given an explicit caster",
+      "line": 1132,
+      "outcome": "pass",
+      "compiles": [
+        {
+          "occurrence": 0,
+          "line": 1145,
+          "at": 1145,
+          "node": "Arel::Nodes::And",
+          "own": {
+            "visitor": "Arel::Visitors::ToSql",
+            "collector": "Arel::Collectors::SQLString",
+            "value": "\"foo\".\"id\" = 1 AND \"foo\".\"other_id\" = '2'"
+          },
+          "dialects": {
+            "postgresql": {
+              "sql": "\"foo\".\"id\" = 1 AND \"foo\".\"other_id\" = '2'"
+            },
+            "mysql": {
+              "sql": "\"foo\".\"id\" = 1 AND \"foo\".\"other_id\" = '2'"
+            },
+            "sqlite": {
+              "sql": "\"foo\".\"id\" = 1 AND \"foo\".\"other_id\" = '2'"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "test/cases/arel/attributes/attribute_test.rb::Arel::Attributes::AttributeTest::type casting#test_0003_does not type cast SqlLiteral nodes",
+      "class": "Arel::Attributes::AttributeTest::type casting",
+      "name": "test_0003_does not type cast SqlLiteral nodes",
+      "line": 1148,
+      "outcome": "pass",
+      "compiles": [
+        {
+          "occurrence": 0,
+          "line": 1157,
+          "at": 1157,
+          "node": "Arel::Nodes::Equality",
+          "own": {
+            "visitor": "Arel::Visitors::ToSql",
+            "collector": "Arel::Collectors::SQLString",
+            "value": "\"foo\".\"id\" = (select 1)"
+          },
+          "dialects": {
+            "postgresql": {
+              "sql": "\"foo\".\"id\" = (select 1)"
+            },
+            "mysql": {
+              "sql": "\"foo\".\"id\" = (select 1)"
+            },
+            "sqlite": {
+              "sql": "\"foo\".\"id\" = (select 1)"
+            }
+          }
+        }
+      ]
+    }
+  ],
+  "kind": "arel",
+  "runs": 2
+}

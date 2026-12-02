@@ -1,0 +1,69 @@
+{
+  "file": "test/cases/arel/nodes/window_test.rb",
+  "ruby": "3.3.6",
+  "activerecord": null,
+  "tests": [
+    {
+      "id": "test/cases/arel/nodes/window_test.rb::Arel::Nodes::WindowTest::equality#test_0001_is equal with equal ivars",
+      "class": "Arel::Nodes::WindowTest::equality",
+      "name": "test_0001_is equal with equal ivars",
+      "line": 9,
+      "outcome": "pass",
+      "compiles": [
+
+      ]
+    },
+    {
+      "id": "test/cases/arel/nodes/window_test.rb::Arel::Nodes::WindowTest::equality#test_0002_is not equal with different ivars",
+      "class": "Arel::Nodes::WindowTest::equality",
+      "name": "test_0002_is not equal with different ivars",
+      "line": 22,
+      "outcome": "pass",
+      "compiles": [
+
+      ]
+    },
+    {
+      "id": "test/cases/arel/nodes/window_test.rb::CurrentRow::equality#test_0001_is equal to other current row nodes",
+      "class": "CurrentRow::equality",
+      "name": "test_0001_is equal to other current row nodes",
+      "line": 69,
+      "outcome": "pass",
+      "compiles": [
+
+      ]
+    },
+    {
+      "id": "test/cases/arel/nodes/window_test.rb::CurrentRow::equality#test_0002_is not equal with other nodes",
+      "class": "CurrentRow::equality",
+      "name": "test_0002_is not equal with other nodes",
+      "line": 74,
+      "outcome": "pass",
+      "compiles": [
+
+      ]
+    },
+    {
+      "id": "test/cases/arel/nodes/window_test.rb::NamedWindow::equality#test_0001_is equal with equal ivars",
+      "class": "NamedWindow::equality",
+      "name": "test_0001_is equal with equal ivars",
+      "line": 39,
+      "outcome": "pass",
+      "compiles": [
+
+      ]
+    },
+    {
+      "id": "test/cases/arel/nodes/window_test.rb::NamedWindow::equality#test_0002_is not equal with different ivars",
+      "class": "NamedWindow::equality",
+      "name": "test_0002_is not equal with different ivars",
+      "line": 52,
+      "outcome": "pass",
+      "compiles": [
+
+      ]
+    }
+  ],
+  "kind": "arel",
+  "runs": 2
+}

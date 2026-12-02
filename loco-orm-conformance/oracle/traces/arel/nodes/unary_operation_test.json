@@ -1,0 +1,59 @@
+{
+  "file": "test/cases/arel/nodes/unary_operation_test.rb",
+  "ruby": "3.3.6",
+  "activerecord": null,
+  "tests": [
+    {
+      "id": "test/cases/arel/nodes/unary_operation_test.rb::Arel::Nodes::TestUnaryOperation#test_construct",
+      "class": "Arel::Nodes::TestUnaryOperation",
+      "name": "test_construct",
+      "line": 8,
+      "outcome": "pass",
+      "compiles": [
+
+      ]
+    },
+    {
+      "id": "test/cases/arel/nodes/unary_operation_test.rb::Arel::Nodes::TestUnaryOperation#test_equality_with_same_ivars",
+      "class": "Arel::Nodes::TestUnaryOperation",
+      "name": "test_equality_with_same_ivars",
+      "line": 30,
+      "outcome": "pass",
+      "compiles": [
+
+      ]
+    },
+    {
+      "id": "test/cases/arel/nodes/unary_operation_test.rb::Arel::Nodes::TestUnaryOperation#test_inequality_with_different_ivars",
+      "class": "Arel::Nodes::TestUnaryOperation",
+      "name": "test_inequality_with_different_ivars",
+      "line": 35,
+      "outcome": "pass",
+      "compiles": [
+
+      ]
+    },
+    {
+      "id": "test/cases/arel/nodes/unary_operation_test.rb::Arel::Nodes::TestUnaryOperation#test_operation_alias",
+      "class": "Arel::Nodes::TestUnaryOperation",
+      "name": "test_operation_alias",
+      "line": 14,
+      "outcome": "pass",
+      "compiles": [
+
+      ]
+    },
+    {
+      "id": "test/cases/arel/nodes/unary_operation_test.rb::Arel::Nodes::TestUnaryOperation#test_operation_ordering",
+      "class": "Arel::Nodes::TestUnaryOperation",
+      "name": "test_operation_ordering",
+      "line": 22,
+      "outcome": "pass",
+      "compiles": [
+
+      ]
+    }
+  ],
+  "kind": "arel",
+  "runs": 2
+}

@@ -1,0 +1,71 @@
+{
+  "file": "test/cases/arel/collectors/substitute_bind_collector_test.rb",
+  "ruby": "3.3.6",
+  "activerecord": null,
+  "tests": [
+    {
+      "id": "test/cases/arel/collectors/substitute_bind_collector_test.rb::Arel::Collectors::TestSubstituteBindCollector#test_compile",
+      "class": "Arel::Collectors::TestSubstituteBindCollector",
+      "name": "test_compile",
+      "line": 29,
+      "outcome": "pass",
+      "compiles": [
+        {
+          "occurrence": 0,
+          "line": 26,
+          "at": 34,
+          "node": "Arel::Nodes::SelectStatement",
+          "own": {
+            "visitor": "Arel::Visitors::ToSql",
+            "collector": "Arel::Collectors::SubstituteBinds",
+            "value": "SELECT FROM \"users\" WHERE \"users\".\"age\" = hello AND \"users\".\"name\" = world"
+          },
+          "dialects": {
+            "postgresql": {
+              "sql": "SELECT FROM \"users\" WHERE \"users\".\"age\" = $1 AND \"users\".\"name\" = $2"
+            },
+            "mysql": {
+              "sql": "SELECT FROM \"users\" WHERE \"users\".\"age\" = ? AND \"users\".\"name\" = ?"
+            },
+            "sqlite": {
+              "sql": "SELECT FROM \"users\" WHERE \"users\".\"age\" = ? AND \"users\".\"name\" = ?"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "test/cases/arel/collectors/substitute_bind_collector_test.rb::Arel::Collectors::TestSubstituteBindCollector#test_quoting_is_delegated_to_quoter",
+      "class": "Arel::Collectors::TestSubstituteBindCollector",
+      "name": "test_quoting_is_delegated_to_quoter",
+      "line": 38,
+      "outcome": "pass",
+      "compiles": [
+        {
+          "occurrence": 0,
+          "line": 26,
+          "at": 43,
+          "node": "Arel::Nodes::SelectStatement",
+          "own": {
+            "visitor": "Arel::Visitors::ToSql",
+            "collector": "Arel::Collectors::SubstituteBinds",
+            "value": "SELECT FROM \"users\" WHERE \"users\".\"age\" = \"hello\" AND \"users\".\"name\" = \"world\""
+          },
+          "dialects": {
+            "postgresql": {
+              "sql": "SELECT FROM \"users\" WHERE \"users\".\"age\" = $1 AND \"users\".\"name\" = $2"
+            },
+            "mysql": {
+              "sql": "SELECT FROM \"users\" WHERE \"users\".\"age\" = ? AND \"users\".\"name\" = ?"
+            },
+            "sqlite": {
+              "sql": "SELECT FROM \"users\" WHERE \"users\".\"age\" = ? AND \"users\".\"name\" = ?"
+            }
+          }
+        }
+      ]
+    }
+  ],
+  "kind": "arel",
+  "runs": 2
+}

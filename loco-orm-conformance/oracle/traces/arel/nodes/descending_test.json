@@ -1,0 +1,79 @@
+{
+  "file": "test/cases/arel/nodes/descending_test.rb",
+  "ruby": "3.3.6",
+  "activerecord": null,
+  "tests": [
+    {
+      "id": "test/cases/arel/nodes/descending_test.rb::Arel::Nodes::TestDescending#test_ascending?",
+      "class": "Arel::Nodes::TestDescending",
+      "name": "test_ascending?",
+      "line": 25,
+      "outcome": "pass",
+      "compiles": [
+
+      ]
+    },
+    {
+      "id": "test/cases/arel/nodes/descending_test.rb::Arel::Nodes::TestDescending#test_construct",
+      "class": "Arel::Nodes::TestDescending",
+      "name": "test_construct",
+      "line": 8,
+      "outcome": "pass",
+      "compiles": [
+
+      ]
+    },
+    {
+      "id": "test/cases/arel/nodes/descending_test.rb::Arel::Nodes::TestDescending#test_descending?",
+      "class": "Arel::Nodes::TestDescending",
+      "name": "test_descending?",
+      "line": 30,
+      "outcome": "pass",
+      "compiles": [
+
+      ]
+    },
+    {
+      "id": "test/cases/arel/nodes/descending_test.rb::Arel::Nodes::TestDescending#test_direction",
+      "class": "Arel::Nodes::TestDescending",
+      "name": "test_direction",
+      "line": 20,
+      "outcome": "pass",
+      "compiles": [
+
+      ]
+    },
+    {
+      "id": "test/cases/arel/nodes/descending_test.rb::Arel::Nodes::TestDescending#test_equality_with_same_ivars",
+      "class": "Arel::Nodes::TestDescending",
+      "name": "test_equality_with_same_ivars",
+      "line": 35,
+      "outcome": "pass",
+      "compiles": [
+
+      ]
+    },
+    {
+      "id": "test/cases/arel/nodes/descending_test.rb::Arel::Nodes::TestDescending#test_inequality_with_different_ivars",
+      "class": "Arel::Nodes::TestDescending",
+      "name": "test_inequality_with_different_ivars",
+      "line": 40,
+      "outcome": "pass",
+      "compiles": [
+
+      ]
+    },
+    {
+      "id": "test/cases/arel/nodes/descending_test.rb::Arel::Nodes::TestDescending#test_reverse",
+      "class": "Arel::Nodes::TestDescending",
+      "name": "test_reverse",
+      "line": 13,
+      "outcome": "pass",
+      "compiles": [
+
+      ]
+    }
+  ],
+  "kind": "arel",
+  "runs": 2
+}

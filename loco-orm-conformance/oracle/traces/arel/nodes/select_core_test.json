@@ -1,0 +1,70 @@
+{
+  "file": "test/cases/arel/nodes/select_core_test.rb",
+  "ruby": "3.3.6",
+  "activerecord": null,
+  "tests": [
+    {
+      "id": "test/cases/arel/nodes/select_core_test.rb::Arel::Nodes::TestSelectCore#test_clone",
+      "class": "Arel::Nodes::TestSelectCore",
+      "name": "test_clone",
+      "line": 8,
+      "outcome": "pass",
+      "compiles": [
+
+      ]
+    },
+    {
+      "id": "test/cases/arel/nodes/select_core_test.rb::Arel::Nodes::TestSelectCore#test_equality_with_same_ivars",
+      "class": "Arel::Nodes::TestSelectCore",
+      "name": "test_equality_with_same_ivars",
+      "line": 32,
+      "outcome": "pass",
+      "compiles": [
+
+      ]
+    },
+    {
+      "id": "test/cases/arel/nodes/select_core_test.rb::Arel::Nodes::TestSelectCore#test_inequality_with_different_ivars",
+      "class": "Arel::Nodes::TestSelectCore",
+      "name": "test_inequality_with_different_ivars",
+      "line": 53,
+      "outcome": "pass",
+      "compiles": [
+
+      ]
+    },
+    {
+      "id": "test/cases/arel/nodes/select_core_test.rb::Arel::Nodes::TestSelectCore#test_set_quantifier",
+      "class": "Arel::Nodes::TestSelectCore",
+      "name": "test_set_quantifier",
+      "line": 25,
+      "outcome": "pass",
+      "compiles": [
+        {
+          "occurrence": 0,
+          "line": 29,
+          "at": 29,
+          "node": "Arel::Nodes::SelectCore",
+          "own": {
+            "visitor": "Arel::Visitors::ToSql",
+            "collector": "Arel::Collectors::SQLString",
+            "value": "SELECT DISTINCT"
+          },
+          "dialects": {
+            "postgresql": {
+              "sql": "SELECT DISTINCT"
+            },
+            "mysql": {
+              "sql": "SELECT DISTINCT FROM DUAL"
+            },
+            "sqlite": {
+              "sql": "SELECT DISTINCT"
+            }
+          }
+        }
+      ]
+    }
+  ],
+  "kind": "arel",
+  "runs": 2
+}

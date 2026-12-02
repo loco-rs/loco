@@ -1,0 +1,84 @@
+{
+  "file": "test/cases/arel/collectors/composite_test.rb",
+  "ruby": "3.3.6",
+  "activerecord": null,
+  "tests": [
+    {
+      "id": "test/cases/arel/collectors/composite_test.rb::Arel::Collectors::TestComposite#test_composite_collector_performs_multiple_collections_at_once",
+      "class": "Arel::Collectors::TestComposite",
+      "name": "test_composite_collector_performs_multiple_collections_at_once",
+      "line": 36,
+      "outcome": "pass",
+      "compiles": [
+        {
+          "occurrence": 0,
+          "line": 21,
+          "at": 37,
+          "node": "Arel::Nodes::SelectStatement",
+          "own": {
+            "visitor": "Arel::Visitors::ToSql",
+            "collector": "Arel::Collectors::Composite",
+            "value": [
+              "SELECT FROM \"users\" WHERE \"users\".\"age\" = ? AND \"users\".\"name\" = ?",
+              [
+                "hello",
+                "world"
+              ]
+            ]
+          },
+          "dialects": {
+            "postgresql": {
+              "sql": "SELECT FROM \"users\" WHERE \"users\".\"age\" = $1 AND \"users\".\"name\" = $2"
+            },
+            "mysql": {
+              "sql": "SELECT FROM \"users\" WHERE \"users\".\"age\" = ? AND \"users\".\"name\" = ?"
+            },
+            "sqlite": {
+              "sql": "SELECT FROM \"users\" WHERE \"users\".\"age\" = ? AND \"users\".\"name\" = ?"
+            }
+          }
+        },
+        {
+          "occurrence": 1,
+          "line": 21,
+          "at": 41,
+          "node": "Arel::Nodes::SelectStatement",
+          "own": {
+            "visitor": "Arel::Visitors::ToSql",
+            "collector": "Arel::Collectors::Composite",
+            "value": [
+              "SELECT FROM \"users\" WHERE \"users\".\"age\" = ? AND \"users\".\"name\" = ?",
+              [
+                "hello2",
+                "world3"
+              ]
+            ]
+          },
+          "dialects": {
+            "postgresql": {
+              "sql": "SELECT FROM \"users\" WHERE \"users\".\"age\" = $1 AND \"users\".\"name\" = $2"
+            },
+            "mysql": {
+              "sql": "SELECT FROM \"users\" WHERE \"users\".\"age\" = ? AND \"users\".\"name\" = ?"
+            },
+            "sqlite": {
+              "sql": "SELECT FROM \"users\" WHERE \"users\".\"age\" = ? AND \"users\".\"name\" = ?"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "test/cases/arel/collectors/composite_test.rb::Arel::Collectors::TestComposite#test_retryable_on_composite_collector_propagates",
+      "class": "Arel::Collectors::TestComposite",
+      "name": "test_retryable_on_composite_collector_propagates",
+      "line": 46,
+      "outcome": "pass",
+      "compiles": [
+
+      ]
+    }
+  ],
+  "kind": "arel",
+  "runs": 2
+}

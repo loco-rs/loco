@@ -1,0 +1,69 @@
+{
+  "file": "test/cases/arel/nodes/case_test.rb",
+  "ruby": "3.3.6",
+  "activerecord": null,
+  "tests": [
+    {
+      "id": "test/cases/arel/nodes/case_test.rb::Arel::Nodes::NodesTest::Case::#as#test_0001_allows aliasing",
+      "class": "Arel::Nodes::NodesTest::Case::#as",
+      "name": "test_0001_allows aliasing",
+      "line": 85,
+      "outcome": "pass",
+      "compiles": [
+
+      ]
+    },
+    {
+      "id": "test/cases/arel/nodes/case_test.rb::Arel::Nodes::NodesTest::Case::#clone#test_0001_clones case, conditions and default",
+      "class": "Arel::Nodes::NodesTest::Case::#clone",
+      "name": "test_0001_clones case, conditions and default",
+      "line": 24,
+      "outcome": "pass",
+      "compiles": [
+
+      ]
+    },
+    {
+      "id": "test/cases/arel/nodes/case_test.rb::Arel::Nodes::NodesTest::Case::#initialize#test_0001_sets case expression from first argument",
+      "class": "Arel::Nodes::NodesTest::Case::#initialize",
+      "name": "test_0001_sets case expression from first argument",
+      "line": 10,
+      "outcome": "pass",
+      "compiles": [
+
+      ]
+    },
+    {
+      "id": "test/cases/arel/nodes/case_test.rb::Arel::Nodes::NodesTest::Case::#initialize#test_0002_sets default case from second argument",
+      "class": "Arel::Nodes::NodesTest::Case::#initialize",
+      "name": "test_0002_sets default case from second argument",
+      "line": 16,
+      "outcome": "pass",
+      "compiles": [
+
+      ]
+    },
+    {
+      "id": "test/cases/arel/nodes/case_test.rb::Arel::Nodes::NodesTest::Case::equality#test_0001_is equal with equal ivars",
+      "class": "Arel::Nodes::NodesTest::Case::equality",
+      "name": "test_0001_is equal with equal ivars",
+      "line": 46,
+      "outcome": "pass",
+      "compiles": [
+
+      ]
+    },
+    {
+      "id": "test/cases/arel/nodes/case_test.rb::Arel::Nodes::NodesTest::Case::equality#test_0002_is not equal with different ivars",
+      "class": "Arel::Nodes::NodesTest::Case::equality",
+      "name": "test_0002_is not equal with different ivars",
+      "line": 64,
+      "outcome": "pass",
+      "compiles": [
+
+      ]
+    }
+  ],
+  "kind": "arel",
+  "runs": 2
+}

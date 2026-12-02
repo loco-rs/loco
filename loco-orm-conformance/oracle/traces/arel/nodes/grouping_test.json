@@ -1,0 +1,60 @@
+{
+  "file": "test/cases/arel/nodes/grouping_test.rb",
+  "ruby": "3.3.6",
+  "activerecord": null,
+  "tests": [
+    {
+      "id": "test/cases/arel/nodes/grouping_test.rb::Arel::Nodes::GroupingTest#test_0001_should create Equality nodes",
+      "class": "Arel::Nodes::GroupingTest",
+      "name": "test_0001_should create Equality nodes",
+      "line": 8,
+      "outcome": "pass",
+      "compiles": [
+        {
+          "occurrence": 0,
+          "line": 10,
+          "at": 10,
+          "node": "Arel::Nodes::Equality",
+          "own": {
+            "visitor": "Arel::Visitors::ToSql",
+            "collector": "Arel::Collectors::SQLString",
+            "value": "('foo') = 'foo'"
+          },
+          "dialects": {
+            "postgresql": {
+              "sql": "('foo') = 'foo'"
+            },
+            "mysql": {
+              "sql": "('foo') = 'foo'"
+            },
+            "sqlite": {
+              "sql": "('foo') = 'foo'"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "test/cases/arel/nodes/grouping_test.rb::Arel::Nodes::GroupingTest::equality#test_0001_is equal with equal ivars",
+      "class": "Arel::Nodes::GroupingTest::equality",
+      "name": "test_0001_is equal with equal ivars",
+      "line": 14,
+      "outcome": "pass",
+      "compiles": [
+
+      ]
+    },
+    {
+      "id": "test/cases/arel/nodes/grouping_test.rb::Arel::Nodes::GroupingTest::equality#test_0002_is not equal with different ivars",
+      "class": "Arel::Nodes::GroupingTest::equality",
+      "name": "test_0002_is not equal with different ivars",
+      "line": 19,
+      "outcome": "pass",
+      "compiles": [
+
+      ]
+    }
+  ],
+  "kind": "arel",
+  "runs": 2
+}

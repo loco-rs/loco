@@ -1,0 +1,39 @@
+{
+  "file": "test/cases/arel/nodes/or_test.rb",
+  "ruby": "3.3.6",
+  "activerecord": null,
+  "tests": [
+    {
+      "id": "test/cases/arel/nodes/or_test.rb::Arel::Nodes::OrTest::#or#test_0001_makes an OR node",
+      "class": "Arel::Nodes::OrTest::#or",
+      "name": "test_0001_makes an OR node",
+      "line": 9,
+      "outcome": "pass",
+      "compiles": [
+
+      ]
+    },
+    {
+      "id": "test/cases/arel/nodes/or_test.rb::Arel::Nodes::OrTest::equality#test_0001_is equal with equal ivars",
+      "class": "Arel::Nodes::OrTest::equality",
+      "name": "test_0001_is equal with equal ivars",
+      "line": 24,
+      "outcome": "pass",
+      "compiles": [
+
+      ]
+    },
+    {
+      "id": "test/cases/arel/nodes/or_test.rb::Arel::Nodes::OrTest::equality#test_0002_is not equal with different ivars",
+      "class": "Arel::Nodes::OrTest::equality",
+      "name": "test_0002_is not equal with different ivars",
+      "line": 29,
+      "outcome": "pass",
+      "compiles": [
+
+      ]
+    }
+  ],
+  "kind": "arel",
+  "runs": 2
+}

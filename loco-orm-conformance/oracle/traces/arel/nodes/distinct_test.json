@@ -1,0 +1,29 @@
+{
+  "file": "test/cases/arel/nodes/distinct_test.rb",
+  "ruby": "3.3.6",
+  "activerecord": null,
+  "tests": [
+    {
+      "id": "test/cases/arel/nodes/distinct_test.rb::Arel::Nodes::DistinctTest::equality#test_0001_is equal to other distinct nodes",
+      "class": "Arel::Nodes::DistinctTest::equality",
+      "name": "test_0001_is equal to other distinct nodes",
+      "line": 9,
+      "outcome": "pass",
+      "compiles": [
+
+      ]
+    },
+    {
+      "id": "test/cases/arel/nodes/distinct_test.rb::Arel::Nodes::DistinctTest::equality#test_0002_is not equal with other nodes",
+      "class": "Arel::Nodes::DistinctTest::equality",
+      "name": "test_0002_is not equal with other nodes",
+      "line": 14,
+      "outcome": "pass",
+      "compiles": [
+
+      ]
+    }
+  ],
+  "kind": "arel",
+  "runs": 2
+}

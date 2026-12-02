@@ -1,0 +1,90 @@
+# frozen_string_literal: true
+
+# Arel recorder (PLAN §5.1). Loaded with `-r` before a Rails Arel test file.
+#
+# For every top-level Visitor#accept made by a ToSql-family visitor while a
+# test runs, it records the test visitor's own output and re-renders the same
+# node with the PostgreSQL, MySQL and SQLite visitors (each on a fresh
+# SQLString collector and the test's own FakeRecord connection, so quoting is
+# FakeRecord's: identifiers in double quotes, see support/fake_record.rb).
+
+require_relative "oracle_common"
+require "minitest"
+require "active_support"
+require "arel"
+
+module Oracle
+  DIALECTS = {
+    "postgresql" => "Arel::Visitors::PostgreSQL",
+    "mysql" => "Arel::Visitors::MySQL",
+    "sqlite" => "Arel::Visitors::SQLite",
+  }.freeze
+
+  class << self
+    attr_reader :compiles
+
+    def deep_copy(node)
+      Marshal.load(Marshal.dump(node))
+    rescue TypeError, ArgumentError
+      node.clone
+    end
+
+    def on_test_start(_test)
+      @compiles = []
+    end
+
+    def on_test_end(_test, entry)
+      entry["compiles"] = @compiles || []
+      @compiles = nil
+    end
+
+    # The MySQL and SQLite visitors mutate the node they render (they add a
+    # LIMIT to an OFFSET-only select), so each dialect renders a deep copy, on
+    # a pristine FakeRecord connection (tests may count calls on their own).
+    def render_dialect(klass_name, node)
+      copy = deep_copy(node)
+      visitor = Object.const_get(klass_name).new(FakeRecord::Connection.new)
+      { "sql" => visitor.accept(copy, Arel::Collectors::SQLString.new).value }
+    rescue StandardError, NotImplementedError => e
+      { "error" => e.class.name, "message" => e.message.to_s[0, 300] }
+    end
+  end
+
+  module AcceptHook
+    def accept(object, collector = nil)
+      return super if Thread.current[:oracle_arel_busy] || Oracle.current.nil? || !is_a?(Arel::Visitors::ToSql)
+
+      Thread.current[:oracle_arel_busy] = true
+      begin
+        line, at = Oracle.call_site
+        own = { "visitor" => self.class.name, "collector" => collector.class.name }
+        begin
+          result = super
+          own["value"] = Oracle.ser(result.respond_to?(:value) ? result.value : result)
+        rescue StandardError, NotImplementedError => e
+          own["error"] = e.class.name
+          own["message"] = e.message.to_s[0, 300]
+          raise
+        ensure
+          dialects = Oracle::DIALECTS.transform_values { |k| Oracle.render_dialect(k, object) }
+          c = Oracle.compiles
+          c << {
+            "occurrence" => c.size,
+            "line" => line,
+            "at" => at,
+            "node" => object.class.name,
+            "own" => own,
+            "dialects" => dialects,
+          } if c
+        end
+        result
+      ensure
+        Thread.current[:oracle_arel_busy] = false
+      end
+    end
+  end
+end
+
+Arel::Visitors::Visitor.prepend(Oracle::AcceptHook)
+Minitest::Test.prepend(Oracle::TestTracking)
+Minitest.after_run { Oracle.write!("kind" => "arel") }

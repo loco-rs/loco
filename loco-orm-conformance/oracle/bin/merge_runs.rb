@@ -1,0 +1,60 @@
+# frozen_string_literal: true
+
+# Stability pass (PLAN §5.1): every file is recorded twice. This merges run A
+# and run B into one trace: run A's values are kept, and any recorded item
+# (Arel compile or AR assertion) whose value differs between the runs gets
+# "volatile": true. A test whose outcome differs gets "flaky": true; a test
+# seen in only one run gets "unstable": true.
+#
+# Usage: ruby bin/merge_runs.rb A.json B.json OUT.json
+
+require "json"
+
+a_path, b_path, out_path = ARGV
+abort "usage: merge_runs.rb A B OUT" unless out_path
+
+a = JSON.parse(File.read(a_path))
+b = File.exist?(b_path) ? JSON.parse(File.read(b_path)) : { "tests" => [] }
+b_tests = b["tests"].to_h { |t| [t["id"], t] }
+
+# The part of an item that must be equal across runs.
+def comparable(item)
+  item.reject { |k, _| %w[volatile statements_volatile].include?(k) }
+end
+
+def item_key(item)
+  [item["line"], item["occurrence"], item["kind"]]
+end
+
+a["tests"].each do |t|
+  bt = b_tests.delete(t["id"])
+  unless bt
+    t["unstable"] = true
+    next
+  end
+  t["flaky"] = true if bt["outcome"] != t["outcome"]
+  %w[compiles assertions].each do |field|
+    next unless t[field]
+    others = (bt[field] || []).to_h { |i| [item_key(i), i] }
+    t[field].each do |item|
+      o = others[item_key(item)]
+      if o.nil?
+        item["volatile"] = true
+        next
+      end
+      # Statements are compared separately: a differing statement log does not
+      # make the asserted value volatile, but is flagged on its own.
+      sa = item["statements"]
+      sb = o["statements"]
+      ia = comparable(item).reject { |k, _| k == "statements" }
+      ib = comparable(o).reject { |k, _| k == "statements" }
+      item["volatile"] = true if ia != ib
+      item["statements_volatile"] = true if sa != sb
+    end
+  end
+end
+b_tests.each_value { |t| a["tests"] << t.merge("unstable" => true) }
+a["tests"].sort_by! { |t| t["id"] }
+a["runs"] = 2
+
+File.write(out_path, JSON.pretty_generate(a) + "\n")

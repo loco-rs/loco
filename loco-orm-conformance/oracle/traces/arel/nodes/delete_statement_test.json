@@ -1,0 +1,39 @@
+{
+  "file": "test/cases/arel/nodes/delete_statement_test.rb",
+  "ruby": "3.3.6",
+  "activerecord": null,
+  "tests": [
+    {
+      "id": "test/cases/arel/nodes/delete_statement_test.rb::Arel::Nodes::DeleteStatementTest::#clone#test_0001_clones wheres",
+      "class": "Arel::Nodes::DeleteStatementTest::#clone",
+      "name": "test_0001_clones wheres",
+      "line": 7,
+      "outcome": "pass",
+      "compiles": [
+
+      ]
+    },
+    {
+      "id": "test/cases/arel/nodes/delete_statement_test.rb::Arel::Nodes::DeleteStatementTest::equality#test_0001_is equal with equal ivars",
+      "class": "Arel::Nodes::DeleteStatementTest::equality",
+      "name": "test_0001_is equal with equal ivars",
+      "line": 18,
+      "outcome": "pass",
+      "compiles": [
+
+      ]
+    },
+    {
+      "id": "test/cases/arel/nodes/delete_statement_test.rb::Arel::Nodes::DeleteStatementTest::equality#test_0002_is not equal with different ivars",
+      "class": "Arel::Nodes::DeleteStatementTest::equality",
+      "name": "test_0002_is not equal with different ivars",
+      "line": 27,
+      "outcome": "pass",
+      "compiles": [
+
+      ]
+    }
+  ],
+  "kind": "arel",
+  "runs": 2
+}

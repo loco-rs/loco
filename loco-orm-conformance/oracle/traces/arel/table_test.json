@@ -1,0 +1,490 @@
+{
+  "file": "test/cases/arel/table_test.rb",
+  "ruby": "3.3.6",
+  "activerecord": null,
+  "tests": [
+    {
+      "id": "test/cases/arel/table_test.rb::Arel::TableTest#test_0001_should create join nodes",
+      "class": "Arel::TableTest",
+      "name": "test_0001_should create join nodes",
+      "line": 11,
+      "outcome": "pass",
+      "compiles": [
+
+      ]
+    },
+    {
+      "id": "test/cases/arel/table_test.rb::Arel::TableTest#test_0002_should create join nodes with a klass",
+      "class": "Arel::TableTest",
+      "name": "test_0002_should create join nodes with a klass",
+      "line": 18,
+      "outcome": "pass",
+      "compiles": [
+
+      ]
+    },
+    {
+      "id": "test/cases/arel/table_test.rb::Arel::TableTest#test_0003_should create join nodes with a klass",
+      "class": "Arel::TableTest",
+      "name": "test_0003_should create join nodes with a klass",
+      "line": 25,
+      "outcome": "pass",
+      "compiles": [
+
+      ]
+    },
+    {
+      "id": "test/cases/arel/table_test.rb::Arel::TableTest#test_0004_should create join nodes with a klass",
+      "class": "Arel::TableTest",
+      "name": "test_0004_should create join nodes with a klass",
+      "line": 32,
+      "outcome": "pass",
+      "compiles": [
+
+      ]
+    },
+    {
+      "id": "test/cases/arel/table_test.rb::Arel::TableTest#test_0005_should have a name",
+      "class": "Arel::TableTest",
+      "name": "test_0005_should have a name",
+      "line": 177,
+      "outcome": "pass",
+      "compiles": [
+
+      ]
+    },
+    {
+      "id": "test/cases/arel/table_test.rb::Arel::TableTest::[]::when given a Symbol#test_0001_manufactures an attribute if the symbol names an attribute within the relation",
+      "class": "Arel::TableTest::[]::when given a Symbol",
+      "name": "test_0001_manufactures an attribute if the symbol names an attribute within the relation",
+      "line": 183,
+      "outcome": "pass",
+      "compiles": [
+
+      ]
+    },
+    {
+      "id": "test/cases/arel/table_test.rb::Arel::TableTest::alias#test_0001_should create a node that proxies to a table",
+      "class": "Arel::TableTest::alias",
+      "name": "test_0001_should create a node that proxies to a table",
+      "line": 107,
+      "outcome": "pass",
+      "compiles": [
+
+      ]
+    },
+    {
+      "id": "test/cases/arel/table_test.rb::Arel::TableTest::backwards compat::join#test_0001_creates an outer join",
+      "class": "Arel::TableTest::backwards compat::join",
+      "name": "test_0001_creates an outer join",
+      "line": 83,
+      "outcome": "pass",
+      "compiles": [
+        {
+          "occurrence": 0,
+          "line": 88,
+          "at": 88,
+          "node": "Arel::Nodes::SelectStatement",
+          "own": {
+            "visitor": "Arel::Visitors::ToSql",
+            "collector": "Arel::Collectors::SQLString",
+            "value": "SELECT FROM \"users\" LEFT OUTER JOIN \"users\" \"users_2\" ON \"users\".\"id\" = \"users_2\".\"id\""
+          },
+          "dialects": {
+            "postgresql": {
+              "sql": "SELECT FROM \"users\" LEFT OUTER JOIN \"users\" \"users_2\" ON \"users\".\"id\" = \"users_2\".\"id\""
+            },
+            "mysql": {
+              "sql": "SELECT FROM \"users\" LEFT OUTER JOIN \"users\" \"users_2\" ON \"users\".\"id\" = \"users_2\".\"id\""
+            },
+            "sqlite": {
+              "sql": "SELECT FROM \"users\" LEFT OUTER JOIN \"users\" AS \"users_2\" ON \"users\".\"id\" = \"users_2\".\"id\""
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "test/cases/arel/table_test.rb::Arel::TableTest::backwards compat::join#test_0001_noops on nil",
+      "class": "Arel::TableTest::backwards compat::join",
+      "name": "test_0001_noops on nil",
+      "line": 57,
+      "outcome": "pass",
+      "compiles": [
+        {
+          "occurrence": 0,
+          "line": 60,
+          "at": 60,
+          "node": "Arel::Nodes::SelectStatement",
+          "own": {
+            "visitor": "Arel::Visitors::ToSql",
+            "collector": "Arel::Collectors::SQLString",
+            "value": "SELECT FROM \"users\""
+          },
+          "dialects": {
+            "postgresql": {
+              "sql": "SELECT FROM \"users\""
+            },
+            "mysql": {
+              "sql": "SELECT FROM \"users\""
+            },
+            "sqlite": {
+              "sql": "SELECT FROM \"users\""
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "test/cases/arel/table_test.rb::Arel::TableTest::backwards compat::join#test_0002_raises EmptyJoinError on empty",
+      "class": "Arel::TableTest::backwards compat::join",
+      "name": "test_0002_raises EmptyJoinError on empty",
+      "line": 63,
+      "outcome": "pass",
+      "compiles": [
+
+      ]
+    },
+    {
+      "id": "test/cases/arel/table_test.rb::Arel::TableTest::backwards compat::join#test_0003_takes a second argument for join type",
+      "class": "Arel::TableTest::backwards compat::join",
+      "name": "test_0003_takes a second argument for join type",
+      "line": 69,
+      "outcome": "pass",
+      "compiles": [
+        {
+          "occurrence": 0,
+          "line": 74,
+          "at": 74,
+          "node": "Arel::Nodes::SelectStatement",
+          "own": {
+            "visitor": "Arel::Visitors::ToSql",
+            "collector": "Arel::Collectors::SQLString",
+            "value": "SELECT FROM \"users\" LEFT OUTER JOIN \"users\" \"users_2\" ON \"users\".\"id\" = \"users_2\".\"id\""
+          },
+          "dialects": {
+            "postgresql": {
+              "sql": "SELECT FROM \"users\" LEFT OUTER JOIN \"users\" \"users_2\" ON \"users\".\"id\" = \"users_2\".\"id\""
+            },
+            "mysql": {
+              "sql": "SELECT FROM \"users\" LEFT OUTER JOIN \"users\" \"users_2\" ON \"users\".\"id\" = \"users_2\".\"id\""
+            },
+            "sqlite": {
+              "sql": "SELECT FROM \"users\" LEFT OUTER JOIN \"users\" AS \"users_2\" ON \"users\".\"id\" = \"users_2\".\"id\""
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "test/cases/arel/table_test.rb::Arel::TableTest::equality#test_0001_is equal with equal ivars",
+      "class": "Arel::TableTest::equality",
+      "name": "test_0001_is equal with equal ivars",
+      "line": 191,
+      "outcome": "pass",
+      "compiles": [
+
+      ]
+    },
+    {
+      "id": "test/cases/arel/table_test.rb::Arel::TableTest::equality#test_0002_is not equal with different ivars",
+      "class": "Arel::TableTest::equality",
+      "name": "test_0002_is not equal with different ivars",
+      "line": 198,
+      "outcome": "pass",
+      "compiles": [
+
+      ]
+    },
+    {
+      "id": "test/cases/arel/table_test.rb::Arel::TableTest::group#test_0001_should create a group",
+      "class": "Arel::TableTest::group",
+      "name": "test_0001_should create a group",
+      "line": 98,
+      "outcome": "pass",
+      "compiles": [
+        {
+          "occurrence": 0,
+          "line": 100,
+          "at": 100,
+          "node": "Arel::Nodes::SelectStatement",
+          "own": {
+            "visitor": "Arel::Visitors::ToSql",
+            "collector": "Arel::Collectors::SQLString",
+            "value": "SELECT FROM \"users\" GROUP BY \"users\".\"id\""
+          },
+          "dialects": {
+            "postgresql": {
+              "sql": "SELECT FROM \"users\" GROUP BY \"users\".\"id\""
+            },
+            "mysql": {
+              "sql": "SELECT FROM \"users\" GROUP BY \"users\".\"id\""
+            },
+            "sqlite": {
+              "sql": "SELECT FROM \"users\" GROUP BY \"users\".\"id\""
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "test/cases/arel/table_test.rb::Arel::TableTest::having#test_0001_adds a having clause",
+      "class": "Arel::TableTest::having",
+      "name": "test_0001_adds a having clause",
+      "line": 47,
+      "outcome": "pass",
+      "compiles": [
+        {
+          "occurrence": 0,
+          "line": 49,
+          "at": 49,
+          "node": "Arel::Nodes::SelectStatement",
+          "own": {
+            "visitor": "Arel::Visitors::ToSql",
+            "collector": "Arel::Collectors::SQLString",
+            "value": "SELECT FROM \"users\" HAVING \"users\".\"id\" = 10"
+          },
+          "dialects": {
+            "postgresql": {
+              "sql": "SELECT FROM \"users\" HAVING \"users\".\"id\" = 10"
+            },
+            "mysql": {
+              "sql": "SELECT FROM \"users\" HAVING \"users\".\"id\" = 10"
+            },
+            "sqlite": {
+              "sql": "SELECT FROM \"users\" HAVING \"users\".\"id\" = 10"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "test/cases/arel/table_test.rb::Arel::TableTest::new#test_0001_should accept a hash",
+      "class": "Arel::TableTest::new",
+      "name": "test_0001_should accept a hash",
+      "line": 115,
+      "outcome": "pass",
+      "compiles": [
+
+      ]
+    },
+    {
+      "id": "test/cases/arel/table_test.rb::Arel::TableTest::new#test_0002_ignores as if it equals name",
+      "class": "Arel::TableTest::new",
+      "name": "test_0002_ignores as if it equals name",
+      "line": 120,
+      "outcome": "pass",
+      "compiles": [
+
+      ]
+    },
+    {
+      "id": "test/cases/arel/table_test.rb::Arel::TableTest::new#test_0003_should accept literal SQL",
+      "class": "Arel::TableTest::new",
+      "name": "test_0003_should accept literal SQL",
+      "line": 125,
+      "outcome": "pass",
+      "compiles": [
+
+      ]
+    },
+    {
+      "id": "test/cases/arel/table_test.rb::Arel::TableTest::new#test_0004_should accept Arel nodes",
+      "class": "Arel::TableTest::new",
+      "name": "test_0004_should accept Arel nodes",
+      "line": 130,
+      "outcome": "pass",
+      "compiles": [
+
+      ]
+    },
+    {
+      "id": "test/cases/arel/table_test.rb::Arel::TableTest::order#test_0001_should take an order",
+      "class": "Arel::TableTest::order",
+      "name": "test_0001_should take an order",
+      "line": 138,
+      "outcome": "pass",
+      "compiles": [
+        {
+          "occurrence": 0,
+          "line": 140,
+          "at": 140,
+          "node": "Arel::Nodes::SelectStatement",
+          "own": {
+            "visitor": "Arel::Visitors::ToSql",
+            "collector": "Arel::Collectors::SQLString",
+            "value": "SELECT FROM \"users\" ORDER BY foo"
+          },
+          "dialects": {
+            "postgresql": {
+              "sql": "SELECT FROM \"users\" ORDER BY foo"
+            },
+            "mysql": {
+              "sql": "SELECT FROM \"users\" ORDER BY foo"
+            },
+            "sqlite": {
+              "sql": "SELECT FROM \"users\" ORDER BY foo"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "test/cases/arel/table_test.rb::Arel::TableTest::project#test_0001_can project",
+      "class": "Arel::TableTest::project",
+      "name": "test_0001_can project",
+      "line": 153,
+      "outcome": "pass",
+      "compiles": [
+        {
+          "occurrence": 0,
+          "line": 155,
+          "at": 155,
+          "node": "Arel::Nodes::SelectStatement",
+          "own": {
+            "visitor": "Arel::Visitors::ToSql",
+            "collector": "Arel::Collectors::SQLString",
+            "value": "SELECT * FROM \"users\""
+          },
+          "dialects": {
+            "postgresql": {
+              "sql": "SELECT * FROM \"users\""
+            },
+            "mysql": {
+              "sql": "SELECT * FROM \"users\""
+            },
+            "sqlite": {
+              "sql": "SELECT * FROM \"users\""
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "test/cases/arel/table_test.rb::Arel::TableTest::project#test_0002_takes multiple parameters",
+      "class": "Arel::TableTest::project",
+      "name": "test_0002_takes multiple parameters",
+      "line": 158,
+      "outcome": "pass",
+      "compiles": [
+        {
+          "occurrence": 0,
+          "line": 160,
+          "at": 160,
+          "node": "Arel::Nodes::SelectStatement",
+          "own": {
+            "visitor": "Arel::Visitors::ToSql",
+            "collector": "Arel::Collectors::SQLString",
+            "value": "SELECT *, * FROM \"users\""
+          },
+          "dialects": {
+            "postgresql": {
+              "sql": "SELECT *, * FROM \"users\""
+            },
+            "mysql": {
+              "sql": "SELECT *, * FROM \"users\""
+            },
+            "sqlite": {
+              "sql": "SELECT *, * FROM \"users\""
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "test/cases/arel/table_test.rb::Arel::TableTest::skip#test_0001_should add an offset",
+      "class": "Arel::TableTest::skip",
+      "name": "test_0001_should add an offset",
+      "line": 40,
+      "outcome": "pass",
+      "compiles": [
+        {
+          "occurrence": 0,
+          "line": 42,
+          "at": 42,
+          "node": "Arel::Nodes::SelectStatement",
+          "own": {
+            "visitor": "Arel::Visitors::ToSql",
+            "collector": "Arel::Collectors::SQLString",
+            "value": "SELECT FROM \"users\" OFFSET 2"
+          },
+          "dialects": {
+            "postgresql": {
+              "sql": "SELECT FROM \"users\" OFFSET 2"
+            },
+            "mysql": {
+              "sql": "SELECT FROM \"users\" LIMIT 18446744073709551615 OFFSET 2"
+            },
+            "sqlite": {
+              "sql": "SELECT FROM \"users\" LIMIT -1 OFFSET 2"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "test/cases/arel/table_test.rb::Arel::TableTest::take#test_0001_should add a limit",
+      "class": "Arel::TableTest::take",
+      "name": "test_0001_should add a limit",
+      "line": 145,
+      "outcome": "pass",
+      "compiles": [
+        {
+          "occurrence": 0,
+          "line": 148,
+          "at": 148,
+          "node": "Arel::Nodes::SelectStatement",
+          "own": {
+            "visitor": "Arel::Visitors::ToSql",
+            "collector": "Arel::Collectors::SQLString",
+            "value": "SELECT * FROM \"users\" LIMIT 1"
+          },
+          "dialects": {
+            "postgresql": {
+              "sql": "SELECT * FROM \"users\" LIMIT 1"
+            },
+            "mysql": {
+              "sql": "SELECT * FROM \"users\" LIMIT 1"
+            },
+            "sqlite": {
+              "sql": "SELECT * FROM \"users\" LIMIT 1"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "test/cases/arel/table_test.rb::Arel::TableTest::where#test_0001_returns a tree manager",
+      "class": "Arel::TableTest::where",
+      "name": "test_0001_returns a tree manager",
+      "line": 165,
+      "outcome": "pass",
+      "compiles": [
+        {
+          "occurrence": 0,
+          "line": 169,
+          "at": 169,
+          "node": "Arel::Nodes::SelectStatement",
+          "own": {
+            "visitor": "Arel::Visitors::ToSql",
+            "collector": "Arel::Collectors::SQLString",
+            "value": "SELECT \"users\".\"id\" FROM \"users\" WHERE \"users\".\"id\" = 1"
+          },
+          "dialects": {
+            "postgresql": {
+              "sql": "SELECT \"users\".\"id\" FROM \"users\" WHERE \"users\".\"id\" = 1"
+            },
+            "mysql": {
+              "sql": "SELECT \"users\".\"id\" FROM \"users\" WHERE \"users\".\"id\" = 1"
+            },
+            "sqlite": {
+              "sql": "SELECT \"users\".\"id\" FROM \"users\" WHERE \"users\".\"id\" = 1"
+            }
+          }
+        }
+      ]
+    }
+  ],
+  "kind": "arel",
+  "runs": 2
+}

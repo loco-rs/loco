@@ -1,0 +1,489 @@
+{
+  "file": "test/cases/arel/visitors/dot_test.rb",
+  "ruby": "3.3.6",
+  "activerecord": null,
+  "tests": [
+    {
+      "id": "test/cases/arel/visitors/dot_test.rb::Arel::Visitors::TestDot#test_ActiveModel_Attribute",
+      "class": "Arel::Visitors::TestDot",
+      "name": "test_ActiveModel_Attribute",
+      "line": 101,
+      "outcome": "pass",
+      "compiles": [
+
+      ]
+    },
+    {
+      "id": "test/cases/arel/visitors/dot_test.rb::Arel::Visitors::TestDot#test_Arel_Nodes_And",
+      "class": "Arel::Visitors::TestDot",
+      "name": "test_Arel_Nodes_And",
+      "line": 88,
+      "outcome": "pass",
+      "compiles": [
+
+      ]
+    },
+    {
+      "id": "test/cases/arel/visitors/dot_test.rb::Arel::Visitors::TestDot#test_Arel_Nodes_As",
+      "class": "Arel::Visitors::TestDot",
+      "name": "test_Arel_Nodes_As",
+      "line": 76,
+      "outcome": "pass",
+      "compiles": [
+
+      ]
+    },
+    {
+      "id": "test/cases/arel/visitors/dot_test.rb::Arel::Visitors::TestDot#test_Arel_Nodes_Assignment",
+      "class": "Arel::Visitors::TestDot",
+      "name": "test_Arel_Nodes_Assignment",
+      "line": 76,
+      "outcome": "pass",
+      "compiles": [
+
+      ]
+    },
+    {
+      "id": "test/cases/arel/visitors/dot_test.rb::Arel::Visitors::TestDot#test_Arel_Nodes_Avg",
+      "class": "Arel::Visitors::TestDot",
+      "name": "test_Arel_Nodes_Avg",
+      "line": 25,
+      "outcome": "pass",
+      "compiles": [
+
+      ]
+    },
+    {
+      "id": "test/cases/arel/visitors/dot_test.rb::Arel::Visitors::TestDot#test_Arel_Nodes_Between",
+      "class": "Arel::Visitors::TestDot",
+      "name": "test_Arel_Nodes_Between",
+      "line": 76,
+      "outcome": "pass",
+      "compiles": [
+
+      ]
+    },
+    {
+      "id": "test/cases/arel/visitors/dot_test.rb::Arel::Visitors::TestDot#test_Arel_Nodes_BindParam",
+      "class": "Arel::Visitors::TestDot",
+      "name": "test_Arel_Nodes_BindParam",
+      "line": 95,
+      "outcome": "pass",
+      "compiles": [
+
+      ]
+    },
+    {
+      "id": "test/cases/arel/visitors/dot_test.rb::Arel::Visitors::TestDot#test_Arel_Nodes_Case_and_friends",
+      "class": "Arel::Visitors::TestDot",
+      "name": "test_Arel_Nodes_Case_and_friends",
+      "line": 119,
+      "outcome": "pass",
+      "compiles": [
+
+      ]
+    },
+    {
+      "id": "test/cases/arel/visitors/dot_test.rb::Arel::Visitors::TestDot#test_Arel_Nodes_Casted",
+      "class": "Arel::Visitors::TestDot",
+      "name": "test_Arel_Nodes_Casted",
+      "line": 76,
+      "outcome": "pass",
+      "compiles": [
+
+      ]
+    },
+    {
+      "id": "test/cases/arel/visitors/dot_test.rb::Arel::Visitors::TestDot#test_Arel_Nodes_CurrentRow",
+      "class": "Arel::Visitors::TestDot",
+      "name": "test_Arel_Nodes_CurrentRow",
+      "line": 107,
+      "outcome": "pass",
+      "compiles": [
+
+      ]
+    },
+    {
+      "id": "test/cases/arel/visitors/dot_test.rb::Arel::Visitors::TestDot#test_Arel_Nodes_DeleteStatement",
+      "class": "Arel::Visitors::TestDot",
+      "name": "test_Arel_Nodes_DeleteStatement",
+      "line": 250,
+      "outcome": "pass",
+      "compiles": [
+
+      ]
+    },
+    {
+      "id": "test/cases/arel/visitors/dot_test.rb::Arel::Visitors::TestDot#test_Arel_Nodes_Distinct",
+      "class": "Arel::Visitors::TestDot",
+      "name": "test_Arel_Nodes_Distinct",
+      "line": 113,
+      "outcome": "pass",
+      "compiles": [
+
+      ]
+    },
+    {
+      "id": "test/cases/arel/visitors/dot_test.rb::Arel::Visitors::TestDot#test_Arel_Nodes_DoesNotMatch",
+      "class": "Arel::Visitors::TestDot",
+      "name": "test_Arel_Nodes_DoesNotMatch",
+      "line": 76,
+      "outcome": "pass",
+      "compiles": [
+
+      ]
+    },
+    {
+      "id": "test/cases/arel/visitors/dot_test.rb::Arel::Visitors::TestDot#test_Arel_Nodes_Equality",
+      "class": "Arel::Visitors::TestDot",
+      "name": "test_Arel_Nodes_Equality",
+      "line": 76,
+      "outcome": "pass",
+      "compiles": [
+
+      ]
+    },
+    {
+      "id": "test/cases/arel/visitors/dot_test.rb::Arel::Visitors::TestDot#test_Arel_Nodes_Exists",
+      "class": "Arel::Visitors::TestDot",
+      "name": "test_Arel_Nodes_Exists",
+      "line": 25,
+      "outcome": "pass",
+      "compiles": [
+
+      ]
+    },
+    {
+      "id": "test/cases/arel/visitors/dot_test.rb::Arel::Visitors::TestDot#test_Arel_Nodes_GreaterThan",
+      "class": "Arel::Visitors::TestDot",
+      "name": "test_Arel_Nodes_GreaterThan",
+      "line": 76,
+      "outcome": "pass",
+      "compiles": [
+
+      ]
+    },
+    {
+      "id": "test/cases/arel/visitors/dot_test.rb::Arel::Visitors::TestDot#test_Arel_Nodes_GreaterThanOrEqual",
+      "class": "Arel::Visitors::TestDot",
+      "name": "test_Arel_Nodes_GreaterThanOrEqual",
+      "line": 76,
+      "outcome": "pass",
+      "compiles": [
+
+      ]
+    },
+    {
+      "id": "test/cases/arel/visitors/dot_test.rb::Arel::Visitors::TestDot#test_Arel_Nodes_Group",
+      "class": "Arel::Visitors::TestDot",
+      "name": "test_Arel_Nodes_Group",
+      "line": 50,
+      "outcome": "pass",
+      "compiles": [
+
+      ]
+    },
+    {
+      "id": "test/cases/arel/visitors/dot_test.rb::Arel::Visitors::TestDot#test_Arel_Nodes_Grouping",
+      "class": "Arel::Visitors::TestDot",
+      "name": "test_Arel_Nodes_Grouping",
+      "line": 50,
+      "outcome": "pass",
+      "compiles": [
+
+      ]
+    },
+    {
+      "id": "test/cases/arel/visitors/dot_test.rb::Arel::Visitors::TestDot#test_Arel_Nodes_In",
+      "class": "Arel::Visitors::TestDot",
+      "name": "test_Arel_Nodes_In",
+      "line": 76,
+      "outcome": "pass",
+      "compiles": [
+
+      ]
+    },
+    {
+      "id": "test/cases/arel/visitors/dot_test.rb::Arel::Visitors::TestDot#test_Arel_Nodes_InfixOperation",
+      "class": "Arel::Visitors::TestDot",
+      "name": "test_Arel_Nodes_InfixOperation",
+      "line": 136,
+      "outcome": "pass",
+      "compiles": [
+
+      ]
+    },
+    {
+      "id": "test/cases/arel/visitors/dot_test.rb::Arel::Visitors::TestDot#test_Arel_Nodes_InsertStatement",
+      "class": "Arel::Visitors::TestDot",
+      "name": "test_Arel_Nodes_InsertStatement",
+      "line": 223,
+      "outcome": "pass",
+      "compiles": [
+
+      ]
+    },
+    {
+      "id": "test/cases/arel/visitors/dot_test.rb::Arel::Visitors::TestDot#test_Arel_Nodes_JoinSource",
+      "class": "Arel::Visitors::TestDot",
+      "name": "test_Arel_Nodes_JoinSource",
+      "line": 76,
+      "outcome": "pass",
+      "compiles": [
+
+      ]
+    },
+    {
+      "id": "test/cases/arel/visitors/dot_test.rb::Arel::Visitors::TestDot#test_Arel_Nodes_LessThan",
+      "class": "Arel::Visitors::TestDot",
+      "name": "test_Arel_Nodes_LessThan",
+      "line": 76,
+      "outcome": "pass",
+      "compiles": [
+
+      ]
+    },
+    {
+      "id": "test/cases/arel/visitors/dot_test.rb::Arel::Visitors::TestDot#test_Arel_Nodes_LessThanOrEqual",
+      "class": "Arel::Visitors::TestDot",
+      "name": "test_Arel_Nodes_LessThanOrEqual",
+      "line": 76,
+      "outcome": "pass",
+      "compiles": [
+
+      ]
+    },
+    {
+      "id": "test/cases/arel/visitors/dot_test.rb::Arel::Visitors::TestDot#test_Arel_Nodes_Limit",
+      "class": "Arel::Visitors::TestDot",
+      "name": "test_Arel_Nodes_Limit",
+      "line": 50,
+      "outcome": "pass",
+      "compiles": [
+
+      ]
+    },
+    {
+      "id": "test/cases/arel/visitors/dot_test.rb::Arel::Visitors::TestDot#test_Arel_Nodes_Matches",
+      "class": "Arel::Visitors::TestDot",
+      "name": "test_Arel_Nodes_Matches",
+      "line": 76,
+      "outcome": "pass",
+      "compiles": [
+
+      ]
+    },
+    {
+      "id": "test/cases/arel/visitors/dot_test.rb::Arel::Visitors::TestDot#test_Arel_Nodes_Max",
+      "class": "Arel::Visitors::TestDot",
+      "name": "test_Arel_Nodes_Max",
+      "line": 25,
+      "outcome": "pass",
+      "compiles": [
+
+      ]
+    },
+    {
+      "id": "test/cases/arel/visitors/dot_test.rb::Arel::Visitors::TestDot#test_Arel_Nodes_Min",
+      "class": "Arel::Visitors::TestDot",
+      "name": "test_Arel_Nodes_Min",
+      "line": 25,
+      "outcome": "pass",
+      "compiles": [
+
+      ]
+    },
+    {
+      "id": "test/cases/arel/visitors/dot_test.rb::Arel::Visitors::TestDot#test_Arel_Nodes_Not",
+      "class": "Arel::Visitors::TestDot",
+      "name": "test_Arel_Nodes_Not",
+      "line": 50,
+      "outcome": "pass",
+      "compiles": [
+
+      ]
+    },
+    {
+      "id": "test/cases/arel/visitors/dot_test.rb::Arel::Visitors::TestDot#test_Arel_Nodes_NotEqual",
+      "class": "Arel::Visitors::TestDot",
+      "name": "test_Arel_Nodes_NotEqual",
+      "line": 76,
+      "outcome": "pass",
+      "compiles": [
+
+      ]
+    },
+    {
+      "id": "test/cases/arel/visitors/dot_test.rb::Arel::Visitors::TestDot#test_Arel_Nodes_NotIn",
+      "class": "Arel::Visitors::TestDot",
+      "name": "test_Arel_Nodes_NotIn",
+      "line": 76,
+      "outcome": "pass",
+      "compiles": [
+
+      ]
+    },
+    {
+      "id": "test/cases/arel/visitors/dot_test.rb::Arel::Visitors::TestDot#test_Arel_Nodes_NotRegExp",
+      "class": "Arel::Visitors::TestDot",
+      "name": "test_Arel_Nodes_NotRegExp",
+      "line": 159,
+      "outcome": "pass",
+      "compiles": [
+
+      ]
+    },
+    {
+      "id": "test/cases/arel/visitors/dot_test.rb::Arel::Visitors::TestDot#test_Arel_Nodes_Offset",
+      "class": "Arel::Visitors::TestDot",
+      "name": "test_Arel_Nodes_Offset",
+      "line": 50,
+      "outcome": "pass",
+      "compiles": [
+
+      ]
+    },
+    {
+      "id": "test/cases/arel/visitors/dot_test.rb::Arel::Visitors::TestDot#test_Arel_Nodes_On",
+      "class": "Arel::Visitors::TestDot",
+      "name": "test_Arel_Nodes_On",
+      "line": 50,
+      "outcome": "pass",
+      "compiles": [
+
+      ]
+    },
+    {
+      "id": "test/cases/arel/visitors/dot_test.rb::Arel::Visitors::TestDot#test_Arel_Nodes_Or",
+      "class": "Arel::Visitors::TestDot",
+      "name": "test_Arel_Nodes_Or",
+      "line": 88,
+      "outcome": "pass",
+      "compiles": [
+
+      ]
+    },
+    {
+      "id": "test/cases/arel/visitors/dot_test.rb::Arel::Visitors::TestDot#test_Arel_Nodes_Ordering",
+      "class": "Arel::Visitors::TestDot",
+      "name": "test_Arel_Nodes_Ordering",
+      "line": 50,
+      "outcome": "pass",
+      "compiles": [
+
+      ]
+    },
+    {
+      "id": "test/cases/arel/visitors/dot_test.rb::Arel::Visitors::TestDot#test_Arel_Nodes_RegExp",
+      "class": "Arel::Visitors::TestDot",
+      "name": "test_Arel_Nodes_RegExp",
+      "line": 147,
+      "outcome": "pass",
+      "compiles": [
+
+      ]
+    },
+    {
+      "id": "test/cases/arel/visitors/dot_test.rb::Arel::Visitors::TestDot#test_Arel_Nodes_SelectCore",
+      "class": "Arel::Visitors::TestDot",
+      "name": "test_Arel_Nodes_SelectCore",
+      "line": 192,
+      "outcome": "pass",
+      "compiles": [
+
+      ]
+    },
+    {
+      "id": "test/cases/arel/visitors/dot_test.rb::Arel::Visitors::TestDot#test_Arel_Nodes_SelectStatement",
+      "class": "Arel::Visitors::TestDot",
+      "name": "test_Arel_Nodes_SelectStatement",
+      "line": 209,
+      "outcome": "pass",
+      "compiles": [
+
+      ]
+    },
+    {
+      "id": "test/cases/arel/visitors/dot_test.rb::Arel::Visitors::TestDot#test_Arel_Nodes_Sum",
+      "class": "Arel::Visitors::TestDot",
+      "name": "test_Arel_Nodes_Sum",
+      "line": 25,
+      "outcome": "pass",
+      "compiles": [
+
+      ]
+    },
+    {
+      "id": "test/cases/arel/visitors/dot_test.rb::Arel::Visitors::TestDot#test_Arel_Nodes_TableAlias",
+      "class": "Arel::Visitors::TestDot",
+      "name": "test_Arel_Nodes_TableAlias",
+      "line": 76,
+      "outcome": "pass",
+      "compiles": [
+
+      ]
+    },
+    {
+      "id": "test/cases/arel/visitors/dot_test.rb::Arel::Visitors::TestDot#test_Arel_Nodes_UnaryOperation",
+      "class": "Arel::Visitors::TestDot",
+      "name": "test_Arel_Nodes_UnaryOperation",
+      "line": 171,
+      "outcome": "pass",
+      "compiles": [
+
+      ]
+    },
+    {
+      "id": "test/cases/arel/visitors/dot_test.rb::Arel::Visitors::TestDot#test_Arel_Nodes_UnqualifiedColumn",
+      "class": "Arel::Visitors::TestDot",
+      "name": "test_Arel_Nodes_UnqualifiedColumn",
+      "line": 50,
+      "outcome": "pass",
+      "compiles": [
+
+      ]
+    },
+    {
+      "id": "test/cases/arel/visitors/dot_test.rb::Arel::Visitors::TestDot#test_Arel_Nodes_UpdateStatement",
+      "class": "Arel::Visitors::TestDot",
+      "name": "test_Arel_Nodes_UpdateStatement",
+      "line": 235,
+      "outcome": "pass",
+      "compiles": [
+
+      ]
+    },
+    {
+      "id": "test/cases/arel/visitors/dot_test.rb::Arel::Visitors::TestDot#test_Arel_Nodes_ValuesList",
+      "class": "Arel::Visitors::TestDot",
+      "name": "test_Arel_Nodes_ValuesList",
+      "line": 50,
+      "outcome": "pass",
+      "compiles": [
+
+      ]
+    },
+    {
+      "id": "test/cases/arel/visitors/dot_test.rb::Arel::Visitors::TestDot#test_Arel_Nodes_With",
+      "class": "Arel::Visitors::TestDot",
+      "name": "test_Arel_Nodes_With",
+      "line": 181,
+      "outcome": "pass",
+      "compiles": [
+
+      ]
+    },
+    {
+      "id": "test/cases/arel/visitors/dot_test.rb::Arel::Visitors::TestDot#test_named_function",
+      "class": "Arel::Visitors::TestDot",
+      "name": "test_named_function",
+      "line": 32,
+      "outcome": "pass",
+      "compiles": [
+
+      ]
+    }
+  ],
+  "kind": "arel",
+  "runs": 2
+}

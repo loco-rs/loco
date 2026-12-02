@@ -1,0 +1,1404 @@
+{
+  "file": "test/cases/arel/attributes/math_test.rb",
+  "ruby": "3.3.6",
+  "activerecord": null,
+  "tests": [
+    {
+      "id": "test/cases/arel/attributes/math_test.rb::Arel::Attributes::MathTest#test_0001_average should be compatible with *",
+      "class": "Arel::Attributes::MathTest",
+      "name": "test_0001_average should be compatible with *",
+      "line": 9,
+      "outcome": "pass",
+      "compiles": [
+        {
+          "occurrence": 0,
+          "line": 11,
+          "at": 11,
+          "node": "Arel::Nodes::Multiplication",
+          "own": {
+            "visitor": "Arel::Visitors::ToSql",
+            "collector": "Arel::Collectors::SQLString",
+            "value": "AVG(\"users\".\"id\") * 2"
+          },
+          "dialects": {
+            "postgresql": {
+              "sql": "AVG(\"users\".\"id\") * 2"
+            },
+            "mysql": {
+              "sql": "AVG(\"users\".\"id\") * 2"
+            },
+            "sqlite": {
+              "sql": "AVG(\"users\".\"id\") * 2"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "test/cases/arel/attributes/math_test.rb::Arel::Attributes::MathTest#test_0002_count should be compatible with *",
+      "class": "Arel::Attributes::MathTest",
+      "name": "test_0002_count should be compatible with *",
+      "line": 16,
+      "outcome": "pass",
+      "compiles": [
+        {
+          "occurrence": 0,
+          "line": 18,
+          "at": 18,
+          "node": "Arel::Nodes::Multiplication",
+          "own": {
+            "visitor": "Arel::Visitors::ToSql",
+            "collector": "Arel::Collectors::SQLString",
+            "value": "COUNT(\"users\".\"id\") * 2"
+          },
+          "dialects": {
+            "postgresql": {
+              "sql": "COUNT(\"users\".\"id\") * 2"
+            },
+            "mysql": {
+              "sql": "COUNT(\"users\".\"id\") * 2"
+            },
+            "sqlite": {
+              "sql": "COUNT(\"users\".\"id\") * 2"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "test/cases/arel/attributes/math_test.rb::Arel::Attributes::MathTest#test_0003_maximum should be compatible with *",
+      "class": "Arel::Attributes::MathTest",
+      "name": "test_0003_maximum should be compatible with *",
+      "line": 23,
+      "outcome": "pass",
+      "compiles": [
+        {
+          "occurrence": 0,
+          "line": 25,
+          "at": 25,
+          "node": "Arel::Nodes::Multiplication",
+          "own": {
+            "visitor": "Arel::Visitors::ToSql",
+            "collector": "Arel::Collectors::SQLString",
+            "value": "MAX(\"users\".\"id\") * 2"
+          },
+          "dialects": {
+            "postgresql": {
+              "sql": "MAX(\"users\".\"id\") * 2"
+            },
+            "mysql": {
+              "sql": "MAX(\"users\".\"id\") * 2"
+            },
+            "sqlite": {
+              "sql": "MAX(\"users\".\"id\") * 2"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "test/cases/arel/attributes/math_test.rb::Arel::Attributes::MathTest#test_0004_minimum should be compatible with *",
+      "class": "Arel::Attributes::MathTest",
+      "name": "test_0004_minimum should be compatible with *",
+      "line": 30,
+      "outcome": "pass",
+      "compiles": [
+        {
+          "occurrence": 0,
+          "line": 32,
+          "at": 32,
+          "node": "Arel::Nodes::Multiplication",
+          "own": {
+            "visitor": "Arel::Visitors::ToSql",
+            "collector": "Arel::Collectors::SQLString",
+            "value": "MIN(\"users\".\"id\") * 2"
+          },
+          "dialects": {
+            "postgresql": {
+              "sql": "MIN(\"users\".\"id\") * 2"
+            },
+            "mysql": {
+              "sql": "MIN(\"users\".\"id\") * 2"
+            },
+            "sqlite": {
+              "sql": "MIN(\"users\".\"id\") * 2"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "test/cases/arel/attributes/math_test.rb::Arel::Attributes::MathTest#test_0005_attribute node should be compatible with *",
+      "class": "Arel::Attributes::MathTest",
+      "name": "test_0005_attribute node should be compatible with *",
+      "line": 37,
+      "outcome": "pass",
+      "compiles": [
+        {
+          "occurrence": 0,
+          "line": 39,
+          "at": 39,
+          "node": "Arel::Nodes::Multiplication",
+          "own": {
+            "visitor": "Arel::Visitors::ToSql",
+            "collector": "Arel::Collectors::SQLString",
+            "value": "\"users\".\"id\" * 2"
+          },
+          "dialects": {
+            "postgresql": {
+              "sql": "\"users\".\"id\" * 2"
+            },
+            "mysql": {
+              "sql": "\"users\".\"id\" * 2"
+            },
+            "sqlite": {
+              "sql": "\"users\".\"id\" * 2"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "test/cases/arel/attributes/math_test.rb::Arel::Attributes::MathTest#test_0006_average should be compatible with /",
+      "class": "Arel::Attributes::MathTest",
+      "name": "test_0006_average should be compatible with /",
+      "line": 9,
+      "outcome": "pass",
+      "compiles": [
+        {
+          "occurrence": 0,
+          "line": 11,
+          "at": 11,
+          "node": "Arel::Nodes::Division",
+          "own": {
+            "visitor": "Arel::Visitors::ToSql",
+            "collector": "Arel::Collectors::SQLString",
+            "value": "AVG(\"users\".\"id\") / 2"
+          },
+          "dialects": {
+            "postgresql": {
+              "sql": "AVG(\"users\".\"id\") / 2"
+            },
+            "mysql": {
+              "sql": "AVG(\"users\".\"id\") / 2"
+            },
+            "sqlite": {
+              "sql": "AVG(\"users\".\"id\") / 2"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "test/cases/arel/attributes/math_test.rb::Arel::Attributes::MathTest#test_0007_count should be compatible with /",
+      "class": "Arel::Attributes::MathTest",
+      "name": "test_0007_count should be compatible with /",
+      "line": 16,
+      "outcome": "pass",
+      "compiles": [
+        {
+          "occurrence": 0,
+          "line": 18,
+          "at": 18,
+          "node": "Arel::Nodes::Division",
+          "own": {
+            "visitor": "Arel::Visitors::ToSql",
+            "collector": "Arel::Collectors::SQLString",
+            "value": "COUNT(\"users\".\"id\") / 2"
+          },
+          "dialects": {
+            "postgresql": {
+              "sql": "COUNT(\"users\".\"id\") / 2"
+            },
+            "mysql": {
+              "sql": "COUNT(\"users\".\"id\") / 2"
+            },
+            "sqlite": {
+              "sql": "COUNT(\"users\".\"id\") / 2"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "test/cases/arel/attributes/math_test.rb::Arel::Attributes::MathTest#test_0008_maximum should be compatible with /",
+      "class": "Arel::Attributes::MathTest",
+      "name": "test_0008_maximum should be compatible with /",
+      "line": 23,
+      "outcome": "pass",
+      "compiles": [
+        {
+          "occurrence": 0,
+          "line": 25,
+          "at": 25,
+          "node": "Arel::Nodes::Division",
+          "own": {
+            "visitor": "Arel::Visitors::ToSql",
+            "collector": "Arel::Collectors::SQLString",
+            "value": "MAX(\"users\".\"id\") / 2"
+          },
+          "dialects": {
+            "postgresql": {
+              "sql": "MAX(\"users\".\"id\") / 2"
+            },
+            "mysql": {
+              "sql": "MAX(\"users\".\"id\") / 2"
+            },
+            "sqlite": {
+              "sql": "MAX(\"users\".\"id\") / 2"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "test/cases/arel/attributes/math_test.rb::Arel::Attributes::MathTest#test_0009_minimum should be compatible with /",
+      "class": "Arel::Attributes::MathTest",
+      "name": "test_0009_minimum should be compatible with /",
+      "line": 30,
+      "outcome": "pass",
+      "compiles": [
+        {
+          "occurrence": 0,
+          "line": 32,
+          "at": 32,
+          "node": "Arel::Nodes::Division",
+          "own": {
+            "visitor": "Arel::Visitors::ToSql",
+            "collector": "Arel::Collectors::SQLString",
+            "value": "MIN(\"users\".\"id\") / 2"
+          },
+          "dialects": {
+            "postgresql": {
+              "sql": "MIN(\"users\".\"id\") / 2"
+            },
+            "mysql": {
+              "sql": "MIN(\"users\".\"id\") / 2"
+            },
+            "sqlite": {
+              "sql": "MIN(\"users\".\"id\") / 2"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "test/cases/arel/attributes/math_test.rb::Arel::Attributes::MathTest#test_0010_attribute node should be compatible with /",
+      "class": "Arel::Attributes::MathTest",
+      "name": "test_0010_attribute node should be compatible with /",
+      "line": 37,
+      "outcome": "pass",
+      "compiles": [
+        {
+          "occurrence": 0,
+          "line": 39,
+          "at": 39,
+          "node": "Arel::Nodes::Division",
+          "own": {
+            "visitor": "Arel::Visitors::ToSql",
+            "collector": "Arel::Collectors::SQLString",
+            "value": "\"users\".\"id\" / 2"
+          },
+          "dialects": {
+            "postgresql": {
+              "sql": "\"users\".\"id\" / 2"
+            },
+            "mysql": {
+              "sql": "\"users\".\"id\" / 2"
+            },
+            "sqlite": {
+              "sql": "\"users\".\"id\" / 2"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "test/cases/arel/attributes/math_test.rb::Arel::Attributes::MathTest#test_0011_average should be compatible with +",
+      "class": "Arel::Attributes::MathTest",
+      "name": "test_0011_average should be compatible with +",
+      "line": 46,
+      "outcome": "pass",
+      "compiles": [
+        {
+          "occurrence": 0,
+          "line": 48,
+          "at": 48,
+          "node": "Arel::Nodes::Grouping",
+          "own": {
+            "visitor": "Arel::Visitors::ToSql",
+            "collector": "Arel::Collectors::SQLString",
+            "value": "(AVG(\"users\".\"id\") + 2)"
+          },
+          "dialects": {
+            "postgresql": {
+              "sql": "(AVG(\"users\".\"id\") + 2)"
+            },
+            "mysql": {
+              "sql": "(AVG(\"users\".\"id\") + 2)"
+            },
+            "sqlite": {
+              "sql": "(AVG(\"users\".\"id\") + 2)"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "test/cases/arel/attributes/math_test.rb::Arel::Attributes::MathTest#test_0012_count should be compatible with +",
+      "class": "Arel::Attributes::MathTest",
+      "name": "test_0012_count should be compatible with +",
+      "line": 53,
+      "outcome": "pass",
+      "compiles": [
+        {
+          "occurrence": 0,
+          "line": 55,
+          "at": 55,
+          "node": "Arel::Nodes::Grouping",
+          "own": {
+            "visitor": "Arel::Visitors::ToSql",
+            "collector": "Arel::Collectors::SQLString",
+            "value": "(COUNT(\"users\".\"id\") + 2)"
+          },
+          "dialects": {
+            "postgresql": {
+              "sql": "(COUNT(\"users\".\"id\") + 2)"
+            },
+            "mysql": {
+              "sql": "(COUNT(\"users\".\"id\") + 2)"
+            },
+            "sqlite": {
+              "sql": "(COUNT(\"users\".\"id\") + 2)"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "test/cases/arel/attributes/math_test.rb::Arel::Attributes::MathTest#test_0013_maximum should be compatible with +",
+      "class": "Arel::Attributes::MathTest",
+      "name": "test_0013_maximum should be compatible with +",
+      "line": 60,
+      "outcome": "pass",
+      "compiles": [
+        {
+          "occurrence": 0,
+          "line": 62,
+          "at": 62,
+          "node": "Arel::Nodes::Grouping",
+          "own": {
+            "visitor": "Arel::Visitors::ToSql",
+            "collector": "Arel::Collectors::SQLString",
+            "value": "(MAX(\"users\".\"id\") + 2)"
+          },
+          "dialects": {
+            "postgresql": {
+              "sql": "(MAX(\"users\".\"id\") + 2)"
+            },
+            "mysql": {
+              "sql": "(MAX(\"users\".\"id\") + 2)"
+            },
+            "sqlite": {
+              "sql": "(MAX(\"users\".\"id\") + 2)"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "test/cases/arel/attributes/math_test.rb::Arel::Attributes::MathTest#test_0014_minimum should be compatible with +",
+      "class": "Arel::Attributes::MathTest",
+      "name": "test_0014_minimum should be compatible with +",
+      "line": 67,
+      "outcome": "pass",
+      "compiles": [
+        {
+          "occurrence": 0,
+          "line": 69,
+          "at": 69,
+          "node": "Arel::Nodes::Grouping",
+          "own": {
+            "visitor": "Arel::Visitors::ToSql",
+            "collector": "Arel::Collectors::SQLString",
+            "value": "(MIN(\"users\".\"id\") + 2)"
+          },
+          "dialects": {
+            "postgresql": {
+              "sql": "(MIN(\"users\".\"id\") + 2)"
+            },
+            "mysql": {
+              "sql": "(MIN(\"users\".\"id\") + 2)"
+            },
+            "sqlite": {
+              "sql": "(MIN(\"users\".\"id\") + 2)"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "test/cases/arel/attributes/math_test.rb::Arel::Attributes::MathTest#test_0015_attribute node should be compatible with +",
+      "class": "Arel::Attributes::MathTest",
+      "name": "test_0015_attribute node should be compatible with +",
+      "line": 74,
+      "outcome": "pass",
+      "compiles": [
+        {
+          "occurrence": 0,
+          "line": 76,
+          "at": 76,
+          "node": "Arel::Nodes::Grouping",
+          "own": {
+            "visitor": "Arel::Visitors::ToSql",
+            "collector": "Arel::Collectors::SQLString",
+            "value": "(\"users\".\"id\" + 2)"
+          },
+          "dialects": {
+            "postgresql": {
+              "sql": "(\"users\".\"id\" + 2)"
+            },
+            "mysql": {
+              "sql": "(\"users\".\"id\" + 2)"
+            },
+            "sqlite": {
+              "sql": "(\"users\".\"id\" + 2)"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "test/cases/arel/attributes/math_test.rb::Arel::Attributes::MathTest#test_0016_average should be compatible with -",
+      "class": "Arel::Attributes::MathTest",
+      "name": "test_0016_average should be compatible with -",
+      "line": 46,
+      "outcome": "pass",
+      "compiles": [
+        {
+          "occurrence": 0,
+          "line": 48,
+          "at": 48,
+          "node": "Arel::Nodes::Grouping",
+          "own": {
+            "visitor": "Arel::Visitors::ToSql",
+            "collector": "Arel::Collectors::SQLString",
+            "value": "(AVG(\"users\".\"id\") - 2)"
+          },
+          "dialects": {
+            "postgresql": {
+              "sql": "(AVG(\"users\".\"id\") - 2)"
+            },
+            "mysql": {
+              "sql": "(AVG(\"users\".\"id\") - 2)"
+            },
+            "sqlite": {
+              "sql": "(AVG(\"users\".\"id\") - 2)"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "test/cases/arel/attributes/math_test.rb::Arel::Attributes::MathTest#test_0017_count should be compatible with -",
+      "class": "Arel::Attributes::MathTest",
+      "name": "test_0017_count should be compatible with -",
+      "line": 53,
+      "outcome": "pass",
+      "compiles": [
+        {
+          "occurrence": 0,
+          "line": 55,
+          "at": 55,
+          "node": "Arel::Nodes::Grouping",
+          "own": {
+            "visitor": "Arel::Visitors::ToSql",
+            "collector": "Arel::Collectors::SQLString",
+            "value": "(COUNT(\"users\".\"id\") - 2)"
+          },
+          "dialects": {
+            "postgresql": {
+              "sql": "(COUNT(\"users\".\"id\") - 2)"
+            },
+            "mysql": {
+              "sql": "(COUNT(\"users\".\"id\") - 2)"
+            },
+            "sqlite": {
+              "sql": "(COUNT(\"users\".\"id\") - 2)"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "test/cases/arel/attributes/math_test.rb::Arel::Attributes::MathTest#test_0018_maximum should be compatible with -",
+      "class": "Arel::Attributes::MathTest",
+      "name": "test_0018_maximum should be compatible with -",
+      "line": 60,
+      "outcome": "pass",
+      "compiles": [
+        {
+          "occurrence": 0,
+          "line": 62,
+          "at": 62,
+          "node": "Arel::Nodes::Grouping",
+          "own": {
+            "visitor": "Arel::Visitors::ToSql",
+            "collector": "Arel::Collectors::SQLString",
+            "value": "(MAX(\"users\".\"id\") - 2)"
+          },
+          "dialects": {
+            "postgresql": {
+              "sql": "(MAX(\"users\".\"id\") - 2)"
+            },
+            "mysql": {
+              "sql": "(MAX(\"users\".\"id\") - 2)"
+            },
+            "sqlite": {
+              "sql": "(MAX(\"users\".\"id\") - 2)"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "test/cases/arel/attributes/math_test.rb::Arel::Attributes::MathTest#test_0019_minimum should be compatible with -",
+      "class": "Arel::Attributes::MathTest",
+      "name": "test_0019_minimum should be compatible with -",
+      "line": 67,
+      "outcome": "pass",
+      "compiles": [
+        {
+          "occurrence": 0,
+          "line": 69,
+          "at": 69,
+          "node": "Arel::Nodes::Grouping",
+          "own": {
+            "visitor": "Arel::Visitors::ToSql",
+            "collector": "Arel::Collectors::SQLString",
+            "value": "(MIN(\"users\".\"id\") - 2)"
+          },
+          "dialects": {
+            "postgresql": {
+              "sql": "(MIN(\"users\".\"id\") - 2)"
+            },
+            "mysql": {
+              "sql": "(MIN(\"users\".\"id\") - 2)"
+            },
+            "sqlite": {
+              "sql": "(MIN(\"users\".\"id\") - 2)"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "test/cases/arel/attributes/math_test.rb::Arel::Attributes::MathTest#test_0020_attribute node should be compatible with -",
+      "class": "Arel::Attributes::MathTest",
+      "name": "test_0020_attribute node should be compatible with -",
+      "line": 74,
+      "outcome": "pass",
+      "compiles": [
+        {
+          "occurrence": 0,
+          "line": 76,
+          "at": 76,
+          "node": "Arel::Nodes::Grouping",
+          "own": {
+            "visitor": "Arel::Visitors::ToSql",
+            "collector": "Arel::Collectors::SQLString",
+            "value": "(\"users\".\"id\" - 2)"
+          },
+          "dialects": {
+            "postgresql": {
+              "sql": "(\"users\".\"id\" - 2)"
+            },
+            "mysql": {
+              "sql": "(\"users\".\"id\" - 2)"
+            },
+            "sqlite": {
+              "sql": "(\"users\".\"id\" - 2)"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "test/cases/arel/attributes/math_test.rb::Arel::Attributes::MathTest#test_0021_average should be compatible with &",
+      "class": "Arel::Attributes::MathTest",
+      "name": "test_0021_average should be compatible with &",
+      "line": 46,
+      "outcome": "pass",
+      "compiles": [
+        {
+          "occurrence": 0,
+          "line": 48,
+          "at": 48,
+          "node": "Arel::Nodes::Grouping",
+          "own": {
+            "visitor": "Arel::Visitors::ToSql",
+            "collector": "Arel::Collectors::SQLString",
+            "value": "(AVG(\"users\".\"id\") & 2)"
+          },
+          "dialects": {
+            "postgresql": {
+              "sql": "(AVG(\"users\".\"id\") & 2)"
+            },
+            "mysql": {
+              "sql": "(AVG(\"users\".\"id\") & 2)"
+            },
+            "sqlite": {
+              "sql": "(AVG(\"users\".\"id\") & 2)"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "test/cases/arel/attributes/math_test.rb::Arel::Attributes::MathTest#test_0022_count should be compatible with &",
+      "class": "Arel::Attributes::MathTest",
+      "name": "test_0022_count should be compatible with &",
+      "line": 53,
+      "outcome": "pass",
+      "compiles": [
+        {
+          "occurrence": 0,
+          "line": 55,
+          "at": 55,
+          "node": "Arel::Nodes::Grouping",
+          "own": {
+            "visitor": "Arel::Visitors::ToSql",
+            "collector": "Arel::Collectors::SQLString",
+            "value": "(COUNT(\"users\".\"id\") & 2)"
+          },
+          "dialects": {
+            "postgresql": {
+              "sql": "(COUNT(\"users\".\"id\") & 2)"
+            },
+            "mysql": {
+              "sql": "(COUNT(\"users\".\"id\") & 2)"
+            },
+            "sqlite": {
+              "sql": "(COUNT(\"users\".\"id\") & 2)"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "test/cases/arel/attributes/math_test.rb::Arel::Attributes::MathTest#test_0023_maximum should be compatible with &",
+      "class": "Arel::Attributes::MathTest",
+      "name": "test_0023_maximum should be compatible with &",
+      "line": 60,
+      "outcome": "pass",
+      "compiles": [
+        {
+          "occurrence": 0,
+          "line": 62,
+          "at": 62,
+          "node": "Arel::Nodes::Grouping",
+          "own": {
+            "visitor": "Arel::Visitors::ToSql",
+            "collector": "Arel::Collectors::SQLString",
+            "value": "(MAX(\"users\".\"id\") & 2)"
+          },
+          "dialects": {
+            "postgresql": {
+              "sql": "(MAX(\"users\".\"id\") & 2)"
+            },
+            "mysql": {
+              "sql": "(MAX(\"users\".\"id\") & 2)"
+            },
+            "sqlite": {
+              "sql": "(MAX(\"users\".\"id\") & 2)"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "test/cases/arel/attributes/math_test.rb::Arel::Attributes::MathTest#test_0024_minimum should be compatible with &",
+      "class": "Arel::Attributes::MathTest",
+      "name": "test_0024_minimum should be compatible with &",
+      "line": 67,
+      "outcome": "pass",
+      "compiles": [
+        {
+          "occurrence": 0,
+          "line": 69,
+          "at": 69,
+          "node": "Arel::Nodes::Grouping",
+          "own": {
+            "visitor": "Arel::Visitors::ToSql",
+            "collector": "Arel::Collectors::SQLString",
+            "value": "(MIN(\"users\".\"id\") & 2)"
+          },
+          "dialects": {
+            "postgresql": {
+              "sql": "(MIN(\"users\".\"id\") & 2)"
+            },
+            "mysql": {
+              "sql": "(MIN(\"users\".\"id\") & 2)"
+            },
+            "sqlite": {
+              "sql": "(MIN(\"users\".\"id\") & 2)"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "test/cases/arel/attributes/math_test.rb::Arel::Attributes::MathTest#test_0025_attribute node should be compatible with &",
+      "class": "Arel::Attributes::MathTest",
+      "name": "test_0025_attribute node should be compatible with &",
+      "line": 74,
+      "outcome": "pass",
+      "compiles": [
+        {
+          "occurrence": 0,
+          "line": 76,
+          "at": 76,
+          "node": "Arel::Nodes::Grouping",
+          "own": {
+            "visitor": "Arel::Visitors::ToSql",
+            "collector": "Arel::Collectors::SQLString",
+            "value": "(\"users\".\"id\" & 2)"
+          },
+          "dialects": {
+            "postgresql": {
+              "sql": "(\"users\".\"id\" & 2)"
+            },
+            "mysql": {
+              "sql": "(\"users\".\"id\" & 2)"
+            },
+            "sqlite": {
+              "sql": "(\"users\".\"id\" & 2)"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "test/cases/arel/attributes/math_test.rb::Arel::Attributes::MathTest#test_0026_average should be compatible with |",
+      "class": "Arel::Attributes::MathTest",
+      "name": "test_0026_average should be compatible with |",
+      "line": 46,
+      "outcome": "pass",
+      "compiles": [
+        {
+          "occurrence": 0,
+          "line": 48,
+          "at": 48,
+          "node": "Arel::Nodes::Grouping",
+          "own": {
+            "visitor": "Arel::Visitors::ToSql",
+            "collector": "Arel::Collectors::SQLString",
+            "value": "(AVG(\"users\".\"id\") | 2)"
+          },
+          "dialects": {
+            "postgresql": {
+              "sql": "(AVG(\"users\".\"id\") | 2)"
+            },
+            "mysql": {
+              "sql": "(AVG(\"users\".\"id\") | 2)"
+            },
+            "sqlite": {
+              "sql": "(AVG(\"users\".\"id\") | 2)"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "test/cases/arel/attributes/math_test.rb::Arel::Attributes::MathTest#test_0027_count should be compatible with |",
+      "class": "Arel::Attributes::MathTest",
+      "name": "test_0027_count should be compatible with |",
+      "line": 53,
+      "outcome": "pass",
+      "compiles": [
+        {
+          "occurrence": 0,
+          "line": 55,
+          "at": 55,
+          "node": "Arel::Nodes::Grouping",
+          "own": {
+            "visitor": "Arel::Visitors::ToSql",
+            "collector": "Arel::Collectors::SQLString",
+            "value": "(COUNT(\"users\".\"id\") | 2)"
+          },
+          "dialects": {
+            "postgresql": {
+              "sql": "(COUNT(\"users\".\"id\") | 2)"
+            },
+            "mysql": {
+              "sql": "(COUNT(\"users\".\"id\") | 2)"
+            },
+            "sqlite": {
+              "sql": "(COUNT(\"users\".\"id\") | 2)"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "test/cases/arel/attributes/math_test.rb::Arel::Attributes::MathTest#test_0028_maximum should be compatible with |",
+      "class": "Arel::Attributes::MathTest",
+      "name": "test_0028_maximum should be compatible with |",
+      "line": 60,
+      "outcome": "pass",
+      "compiles": [
+        {
+          "occurrence": 0,
+          "line": 62,
+          "at": 62,
+          "node": "Arel::Nodes::Grouping",
+          "own": {
+            "visitor": "Arel::Visitors::ToSql",
+            "collector": "Arel::Collectors::SQLString",
+            "value": "(MAX(\"users\".\"id\") | 2)"
+          },
+          "dialects": {
+            "postgresql": {
+              "sql": "(MAX(\"users\".\"id\") | 2)"
+            },
+            "mysql": {
+              "sql": "(MAX(\"users\".\"id\") | 2)"
+            },
+            "sqlite": {
+              "sql": "(MAX(\"users\".\"id\") | 2)"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "test/cases/arel/attributes/math_test.rb::Arel::Attributes::MathTest#test_0029_minimum should be compatible with |",
+      "class": "Arel::Attributes::MathTest",
+      "name": "test_0029_minimum should be compatible with |",
+      "line": 67,
+      "outcome": "pass",
+      "compiles": [
+        {
+          "occurrence": 0,
+          "line": 69,
+          "at": 69,
+          "node": "Arel::Nodes::Grouping",
+          "own": {
+            "visitor": "Arel::Visitors::ToSql",
+            "collector": "Arel::Collectors::SQLString",
+            "value": "(MIN(\"users\".\"id\") | 2)"
+          },
+          "dialects": {
+            "postgresql": {
+              "sql": "(MIN(\"users\".\"id\") | 2)"
+            },
+            "mysql": {
+              "sql": "(MIN(\"users\".\"id\") | 2)"
+            },
+            "sqlite": {
+              "sql": "(MIN(\"users\".\"id\") | 2)"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "test/cases/arel/attributes/math_test.rb::Arel::Attributes::MathTest#test_0030_attribute node should be compatible with |",
+      "class": "Arel::Attributes::MathTest",
+      "name": "test_0030_attribute node should be compatible with |",
+      "line": 74,
+      "outcome": "pass",
+      "compiles": [
+        {
+          "occurrence": 0,
+          "line": 76,
+          "at": 76,
+          "node": "Arel::Nodes::Grouping",
+          "own": {
+            "visitor": "Arel::Visitors::ToSql",
+            "collector": "Arel::Collectors::SQLString",
+            "value": "(\"users\".\"id\" | 2)"
+          },
+          "dialects": {
+            "postgresql": {
+              "sql": "(\"users\".\"id\" | 2)"
+            },
+            "mysql": {
+              "sql": "(\"users\".\"id\" | 2)"
+            },
+            "sqlite": {
+              "sql": "(\"users\".\"id\" | 2)"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "test/cases/arel/attributes/math_test.rb::Arel::Attributes::MathTest#test_0031_average should be compatible with ^",
+      "class": "Arel::Attributes::MathTest",
+      "name": "test_0031_average should be compatible with ^",
+      "line": 46,
+      "outcome": "pass",
+      "compiles": [
+        {
+          "occurrence": 0,
+          "line": 48,
+          "at": 48,
+          "node": "Arel::Nodes::Grouping",
+          "own": {
+            "visitor": "Arel::Visitors::ToSql",
+            "collector": "Arel::Collectors::SQLString",
+            "value": "(AVG(\"users\".\"id\") ^ 2)"
+          },
+          "dialects": {
+            "postgresql": {
+              "sql": "(AVG(\"users\".\"id\") ^ 2)"
+            },
+            "mysql": {
+              "sql": "(AVG(\"users\".\"id\") ^ 2)"
+            },
+            "sqlite": {
+              "sql": "(AVG(\"users\".\"id\") ^ 2)"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "test/cases/arel/attributes/math_test.rb::Arel::Attributes::MathTest#test_0032_count should be compatible with ^",
+      "class": "Arel::Attributes::MathTest",
+      "name": "test_0032_count should be compatible with ^",
+      "line": 53,
+      "outcome": "pass",
+      "compiles": [
+        {
+          "occurrence": 0,
+          "line": 55,
+          "at": 55,
+          "node": "Arel::Nodes::Grouping",
+          "own": {
+            "visitor": "Arel::Visitors::ToSql",
+            "collector": "Arel::Collectors::SQLString",
+            "value": "(COUNT(\"users\".\"id\") ^ 2)"
+          },
+          "dialects": {
+            "postgresql": {
+              "sql": "(COUNT(\"users\".\"id\") ^ 2)"
+            },
+            "mysql": {
+              "sql": "(COUNT(\"users\".\"id\") ^ 2)"
+            },
+            "sqlite": {
+              "sql": "(COUNT(\"users\".\"id\") ^ 2)"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "test/cases/arel/attributes/math_test.rb::Arel::Attributes::MathTest#test_0033_maximum should be compatible with ^",
+      "class": "Arel::Attributes::MathTest",
+      "name": "test_0033_maximum should be compatible with ^",
+      "line": 60,
+      "outcome": "pass",
+      "compiles": [
+        {
+          "occurrence": 0,
+          "line": 62,
+          "at": 62,
+          "node": "Arel::Nodes::Grouping",
+          "own": {
+            "visitor": "Arel::Visitors::ToSql",
+            "collector": "Arel::Collectors::SQLString",
+            "value": "(MAX(\"users\".\"id\") ^ 2)"
+          },
+          "dialects": {
+            "postgresql": {
+              "sql": "(MAX(\"users\".\"id\") ^ 2)"
+            },
+            "mysql": {
+              "sql": "(MAX(\"users\".\"id\") ^ 2)"
+            },
+            "sqlite": {
+              "sql": "(MAX(\"users\".\"id\") ^ 2)"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "test/cases/arel/attributes/math_test.rb::Arel::Attributes::MathTest#test_0034_minimum should be compatible with ^",
+      "class": "Arel::Attributes::MathTest",
+      "name": "test_0034_minimum should be compatible with ^",
+      "line": 67,
+      "outcome": "pass",
+      "compiles": [
+        {
+          "occurrence": 0,
+          "line": 69,
+          "at": 69,
+          "node": "Arel::Nodes::Grouping",
+          "own": {
+            "visitor": "Arel::Visitors::ToSql",
+            "collector": "Arel::Collectors::SQLString",
+            "value": "(MIN(\"users\".\"id\") ^ 2)"
+          },
+          "dialects": {
+            "postgresql": {
+              "sql": "(MIN(\"users\".\"id\") ^ 2)"
+            },
+            "mysql": {
+              "sql": "(MIN(\"users\".\"id\") ^ 2)"
+            },
+            "sqlite": {
+              "sql": "(MIN(\"users\".\"id\") ^ 2)"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "test/cases/arel/attributes/math_test.rb::Arel::Attributes::MathTest#test_0035_attribute node should be compatible with ^",
+      "class": "Arel::Attributes::MathTest",
+      "name": "test_0035_attribute node should be compatible with ^",
+      "line": 74,
+      "outcome": "pass",
+      "compiles": [
+        {
+          "occurrence": 0,
+          "line": 76,
+          "at": 76,
+          "node": "Arel::Nodes::Grouping",
+          "own": {
+            "visitor": "Arel::Visitors::ToSql",
+            "collector": "Arel::Collectors::SQLString",
+            "value": "(\"users\".\"id\" ^ 2)"
+          },
+          "dialects": {
+            "postgresql": {
+              "sql": "(\"users\".\"id\" ^ 2)"
+            },
+            "mysql": {
+              "sql": "(\"users\".\"id\" ^ 2)"
+            },
+            "sqlite": {
+              "sql": "(\"users\".\"id\" ^ 2)"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "test/cases/arel/attributes/math_test.rb::Arel::Attributes::MathTest#test_0036_average should be compatible with <<",
+      "class": "Arel::Attributes::MathTest",
+      "name": "test_0036_average should be compatible with <<",
+      "line": 46,
+      "outcome": "pass",
+      "compiles": [
+        {
+          "occurrence": 0,
+          "line": 48,
+          "at": 48,
+          "node": "Arel::Nodes::Grouping",
+          "own": {
+            "visitor": "Arel::Visitors::ToSql",
+            "collector": "Arel::Collectors::SQLString",
+            "value": "(AVG(\"users\".\"id\") << 2)"
+          },
+          "dialects": {
+            "postgresql": {
+              "sql": "(AVG(\"users\".\"id\") << 2)"
+            },
+            "mysql": {
+              "sql": "(AVG(\"users\".\"id\") << 2)"
+            },
+            "sqlite": {
+              "sql": "(AVG(\"users\".\"id\") << 2)"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "test/cases/arel/attributes/math_test.rb::Arel::Attributes::MathTest#test_0037_count should be compatible with <<",
+      "class": "Arel::Attributes::MathTest",
+      "name": "test_0037_count should be compatible with <<",
+      "line": 53,
+      "outcome": "pass",
+      "compiles": [
+        {
+          "occurrence": 0,
+          "line": 55,
+          "at": 55,
+          "node": "Arel::Nodes::Grouping",
+          "own": {
+            "visitor": "Arel::Visitors::ToSql",
+            "collector": "Arel::Collectors::SQLString",
+            "value": "(COUNT(\"users\".\"id\") << 2)"
+          },
+          "dialects": {
+            "postgresql": {
+              "sql": "(COUNT(\"users\".\"id\") << 2)"
+            },
+            "mysql": {
+              "sql": "(COUNT(\"users\".\"id\") << 2)"
+            },
+            "sqlite": {
+              "sql": "(COUNT(\"users\".\"id\") << 2)"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "test/cases/arel/attributes/math_test.rb::Arel::Attributes::MathTest#test_0038_maximum should be compatible with <<",
+      "class": "Arel::Attributes::MathTest",
+      "name": "test_0038_maximum should be compatible with <<",
+      "line": 60,
+      "outcome": "pass",
+      "compiles": [
+        {
+          "occurrence": 0,
+          "line": 62,
+          "at": 62,
+          "node": "Arel::Nodes::Grouping",
+          "own": {
+            "visitor": "Arel::Visitors::ToSql",
+            "collector": "Arel::Collectors::SQLString",
+            "value": "(MAX(\"users\".\"id\") << 2)"
+          },
+          "dialects": {
+            "postgresql": {
+              "sql": "(MAX(\"users\".\"id\") << 2)"
+            },
+            "mysql": {
+              "sql": "(MAX(\"users\".\"id\") << 2)"
+            },
+            "sqlite": {
+              "sql": "(MAX(\"users\".\"id\") << 2)"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "test/cases/arel/attributes/math_test.rb::Arel::Attributes::MathTest#test_0039_minimum should be compatible with <<",
+      "class": "Arel::Attributes::MathTest",
+      "name": "test_0039_minimum should be compatible with <<",
+      "line": 67,
+      "outcome": "pass",
+      "compiles": [
+        {
+          "occurrence": 0,
+          "line": 69,
+          "at": 69,
+          "node": "Arel::Nodes::Grouping",
+          "own": {
+            "visitor": "Arel::Visitors::ToSql",
+            "collector": "Arel::Collectors::SQLString",
+            "value": "(MIN(\"users\".\"id\") << 2)"
+          },
+          "dialects": {
+            "postgresql": {
+              "sql": "(MIN(\"users\".\"id\") << 2)"
+            },
+            "mysql": {
+              "sql": "(MIN(\"users\".\"id\") << 2)"
+            },
+            "sqlite": {
+              "sql": "(MIN(\"users\".\"id\") << 2)"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "test/cases/arel/attributes/math_test.rb::Arel::Attributes::MathTest#test_0040_attribute node should be compatible with <<",
+      "class": "Arel::Attributes::MathTest",
+      "name": "test_0040_attribute node should be compatible with <<",
+      "line": 74,
+      "outcome": "pass",
+      "compiles": [
+        {
+          "occurrence": 0,
+          "line": 76,
+          "at": 76,
+          "node": "Arel::Nodes::Grouping",
+          "own": {
+            "visitor": "Arel::Visitors::ToSql",
+            "collector": "Arel::Collectors::SQLString",
+            "value": "(\"users\".\"id\" << 2)"
+          },
+          "dialects": {
+            "postgresql": {
+              "sql": "(\"users\".\"id\" << 2)"
+            },
+            "mysql": {
+              "sql": "(\"users\".\"id\" << 2)"
+            },
+            "sqlite": {
+              "sql": "(\"users\".\"id\" << 2)"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "test/cases/arel/attributes/math_test.rb::Arel::Attributes::MathTest#test_0041_average should be compatible with >>",
+      "class": "Arel::Attributes::MathTest",
+      "name": "test_0041_average should be compatible with >>",
+      "line": 46,
+      "outcome": "pass",
+      "compiles": [
+        {
+          "occurrence": 0,
+          "line": 48,
+          "at": 48,
+          "node": "Arel::Nodes::Grouping",
+          "own": {
+            "visitor": "Arel::Visitors::ToSql",
+            "collector": "Arel::Collectors::SQLString",
+            "value": "(AVG(\"users\".\"id\") >> 2)"
+          },
+          "dialects": {
+            "postgresql": {
+              "sql": "(AVG(\"users\".\"id\") >> 2)"
+            },
+            "mysql": {
+              "sql": "(AVG(\"users\".\"id\") >> 2)"
+            },
+            "sqlite": {
+              "sql": "(AVG(\"users\".\"id\") >> 2)"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "test/cases/arel/attributes/math_test.rb::Arel::Attributes::MathTest#test_0042_count should be compatible with >>",
+      "class": "Arel::Attributes::MathTest",
+      "name": "test_0042_count should be compatible with >>",
+      "line": 53,
+      "outcome": "pass",
+      "compiles": [
+        {
+          "occurrence": 0,
+          "line": 55,
+          "at": 55,
+          "node": "Arel::Nodes::Grouping",
+          "own": {
+            "visitor": "Arel::Visitors::ToSql",
+            "collector": "Arel::Collectors::SQLString",
+            "value": "(COUNT(\"users\".\"id\") >> 2)"
+          },
+          "dialects": {
+            "postgresql": {
+              "sql": "(COUNT(\"users\".\"id\") >> 2)"
+            },
+            "mysql": {
+              "sql": "(COUNT(\"users\".\"id\") >> 2)"
+            },
+            "sqlite": {
+              "sql": "(COUNT(\"users\".\"id\") >> 2)"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "test/cases/arel/attributes/math_test.rb::Arel::Attributes::MathTest#test_0043_maximum should be compatible with >>",
+      "class": "Arel::Attributes::MathTest",
+      "name": "test_0043_maximum should be compatible with >>",
+      "line": 60,
+      "outcome": "pass",
+      "compiles": [
+        {
+          "occurrence": 0,
+          "line": 62,
+          "at": 62,
+          "node": "Arel::Nodes::Grouping",
+          "own": {
+            "visitor": "Arel::Visitors::ToSql",
+            "collector": "Arel::Collectors::SQLString",
+            "value": "(MAX(\"users\".\"id\") >> 2)"
+          },
+          "dialects": {
+            "postgresql": {
+              "sql": "(MAX(\"users\".\"id\") >> 2)"
+            },
+            "mysql": {
+              "sql": "(MAX(\"users\".\"id\") >> 2)"
+            },
+            "sqlite": {
+              "sql": "(MAX(\"users\".\"id\") >> 2)"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "test/cases/arel/attributes/math_test.rb::Arel::Attributes::MathTest#test_0044_minimum should be compatible with >>",
+      "class": "Arel::Attributes::MathTest",
+      "name": "test_0044_minimum should be compatible with >>",
+      "line": 67,
+      "outcome": "pass",
+      "compiles": [
+        {
+          "occurrence": 0,
+          "line": 69,
+          "at": 69,
+          "node": "Arel::Nodes::Grouping",
+          "own": {
+            "visitor": "Arel::Visitors::ToSql",
+            "collector": "Arel::Collectors::SQLString",
+            "value": "(MIN(\"users\".\"id\") >> 2)"
+          },
+          "dialects": {
+            "postgresql": {
+              "sql": "(MIN(\"users\".\"id\") >> 2)"
+            },
+            "mysql": {
+              "sql": "(MIN(\"users\".\"id\") >> 2)"
+            },
+            "sqlite": {
+              "sql": "(MIN(\"users\".\"id\") >> 2)"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "test/cases/arel/attributes/math_test.rb::Arel::Attributes::MathTest#test_0045_attribute node should be compatible with >>",
+      "class": "Arel::Attributes::MathTest",
+      "name": "test_0045_attribute node should be compatible with >>",
+      "line": 74,
+      "outcome": "pass",
+      "compiles": [
+        {
+          "occurrence": 0,
+          "line": 76,
+          "at": 76,
+          "node": "Arel::Nodes::Grouping",
+          "own": {
+            "visitor": "Arel::Visitors::ToSql",
+            "collector": "Arel::Collectors::SQLString",
+            "value": "(\"users\".\"id\" >> 2)"
+          },
+          "dialects": {
+            "postgresql": {
+              "sql": "(\"users\".\"id\" >> 2)"
+            },
+            "mysql": {
+              "sql": "(\"users\".\"id\" >> 2)"
+            },
+            "sqlite": {
+              "sql": "(\"users\".\"id\" >> 2)"
+            }
+          }
+        }
+      ]
+    }
+  ],
+  "kind": "arel",
+  "runs": 2
+}

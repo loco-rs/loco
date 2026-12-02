@@ -1,0 +1,4395 @@
+{
+  "file": "test/cases/arel/visitors/to_sql_test.rb",
+  "ruby": "3.3.6",
+  "activerecord": null,
+  "tests": [
+    {
+      "id": "test/cases/arel/visitors/to_sql_test.rb::Arel::Visitors::ToSQLTest::the to_sql visitor#test_0001_works with BindParams",
+      "class": "Arel::Visitors::ToSQLTest::the to_sql visitor",
+      "name": "test_0001_works with BindParams",
+      "line": 21,
+      "outcome": "pass",
+      "compiles": [
+        {
+          "occurrence": 0,
+          "line": 18,
+          "at": 23,
+          "node": "Arel::Nodes::BindParam",
+          "own": {
+            "visitor": "Arel::Visitors::ToSql",
+            "collector": "Arel::Collectors::SQLString",
+            "value": "?"
+          },
+          "dialects": {
+            "postgresql": {
+              "sql": "$1"
+            },
+            "mysql": {
+              "sql": "?"
+            },
+            "sqlite": {
+              "sql": "?"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "test/cases/arel/visitors/to_sql_test.rb::Arel::Visitors::ToSQLTest::the to_sql visitor#test_0002_does not quote BindParams used as part of a ValuesList",
+      "class": "Arel::Visitors::ToSQLTest::the to_sql visitor",
+      "name": "test_0002_does not quote BindParams used as part of a ValuesList",
+      "line": 27,
+      "outcome": "pass",
+      "compiles": [
+        {
+          "occurrence": 0,
+          "line": 18,
+          "at": 30,
+          "node": "Arel::Nodes::ValuesList",
+          "own": {
+            "visitor": "Arel::Visitors::ToSql",
+            "collector": "Arel::Collectors::SQLString",
+            "value": "VALUES (?)"
+          },
+          "dialects": {
+            "postgresql": {
+              "sql": "VALUES ($1)"
+            },
+            "mysql": {
+              "sql": "VALUES (?)"
+            },
+            "sqlite": {
+              "sql": "VALUES (?)"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "test/cases/arel/visitors/to_sql_test.rb::Arel::Visitors::ToSQLTest::the to_sql visitor#test_0003_can define a dispatch method",
+      "class": "Arel::Visitors::ToSQLTest::the to_sql visitor",
+      "name": "test_0003_can define a dispatch method",
+      "line": 34,
+      "outcome": "pass",
+      "compiles": [
+
+      ]
+    },
+    {
+      "id": "test/cases/arel/visitors/to_sql_test.rb::Arel::Visitors::ToSQLTest::the to_sql visitor#test_0004_should not quote sql literals",
+      "class": "Arel::Visitors::ToSQLTest::the to_sql visitor",
+      "name": "test_0004_should not quote sql literals",
+      "line": 50,
+      "outcome": "pass",
+      "compiles": [
+        {
+          "occurrence": 0,
+          "line": 18,
+          "at": 52,
+          "node": "Arel::Attributes::Attribute",
+          "own": {
+            "visitor": "Arel::Visitors::ToSql",
+            "collector": "Arel::Collectors::SQLString",
+            "value": "\"users\".*"
+          },
+          "dialects": {
+            "postgresql": {
+              "sql": "\"users\".*"
+            },
+            "mysql": {
+              "sql": "\"users\".*"
+            },
+            "sqlite": {
+              "sql": "\"users\".*"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "test/cases/arel/visitors/to_sql_test.rb::Arel::Visitors::ToSQLTest::the to_sql visitor#test_0005_should visit named functions",
+      "class": "Arel::Visitors::ToSQLTest::the to_sql visitor",
+      "name": "test_0005_should visit named functions",
+      "line": 56,
+      "outcome": "pass",
+      "compiles": [
+        {
+          "occurrence": 0,
+          "line": 18,
+          "at": 58,
+          "node": "Arel::Nodes::NamedFunction",
+          "own": {
+            "visitor": "Arel::Visitors::ToSql",
+            "collector": "Arel::Collectors::SQLString",
+            "value": "omg(*)"
+          },
+          "dialects": {
+            "postgresql": {
+              "sql": "omg(*)"
+            },
+            "mysql": {
+              "sql": "omg(*)"
+            },
+            "sqlite": {
+              "sql": "omg(*)"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "test/cases/arel/visitors/to_sql_test.rb::Arel::Visitors::ToSQLTest::the to_sql visitor#test_0006_should chain predications on named functions",
+      "class": "Arel::Visitors::ToSQLTest::the to_sql visitor",
+      "name": "test_0006_should chain predications on named functions",
+      "line": 61,
+      "outcome": "pass",
+      "compiles": [
+        {
+          "occurrence": 0,
+          "line": 18,
+          "at": 63,
+          "node": "Arel::Nodes::Equality",
+          "own": {
+            "visitor": "Arel::Visitors::ToSql",
+            "collector": "Arel::Collectors::SQLString",
+            "value": "omg(*) = 2"
+          },
+          "dialects": {
+            "postgresql": {
+              "sql": "omg(*) = 2"
+            },
+            "mysql": {
+              "sql": "omg(*) = 2"
+            },
+            "sqlite": {
+              "sql": "omg(*) = 2"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "test/cases/arel/visitors/to_sql_test.rb::Arel::Visitors::ToSQLTest::the to_sql visitor#test_0007_should handle nil with named functions",
+      "class": "Arel::Visitors::ToSQLTest::the to_sql visitor",
+      "name": "test_0007_should handle nil with named functions",
+      "line": 67,
+      "outcome": "pass",
+      "compiles": [
+        {
+          "occurrence": 0,
+          "line": 18,
+          "at": 69,
+          "node": "Arel::Nodes::Equality",
+          "own": {
+            "visitor": "Arel::Visitors::ToSql",
+            "collector": "Arel::Collectors::SQLString",
+            "value": "omg(*) IS NULL"
+          },
+          "dialects": {
+            "postgresql": {
+              "sql": "omg(*) IS NULL"
+            },
+            "mysql": {
+              "sql": "omg(*) IS NULL"
+            },
+            "sqlite": {
+              "sql": "omg(*) IS NULL"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "test/cases/arel/visitors/to_sql_test.rb::Arel::Visitors::ToSQLTest::the to_sql visitor#test_0008_should mark collector as non-retryable when visiting named function",
+      "class": "Arel::Visitors::ToSQLTest::the to_sql visitor",
+      "name": "test_0008_should mark collector as non-retryable when visiting named function",
+      "line": 73,
+      "outcome": "pass",
+      "compiles": [
+        {
+          "occurrence": 0,
+          "line": 77,
+          "at": 77,
+          "node": "Arel::Nodes::NamedFunction",
+          "own": {
+            "visitor": "Arel::Visitors::ToSql",
+            "collector": "Arel::Collectors::SQLString",
+            "value": "ABS(\"users\")"
+          },
+          "dialects": {
+            "postgresql": {
+              "sql": "ABS(\"users\")"
+            },
+            "mysql": {
+              "sql": "ABS(\"users\")"
+            },
+            "sqlite": {
+              "sql": "ABS(\"users\")"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "test/cases/arel/visitors/to_sql_test.rb::Arel::Visitors::ToSQLTest::the to_sql visitor#test_0009_should mark collector as non-retryable when visiting SQL literal",
+      "class": "Arel::Visitors::ToSQLTest::the to_sql visitor",
+      "name": "test_0009_should mark collector as non-retryable when visiting SQL literal",
+      "line": 82,
+      "outcome": "pass",
+      "compiles": [
+        {
+          "occurrence": 0,
+          "line": 86,
+          "at": 86,
+          "node": "Arel::Nodes::SqlLiteral",
+          "own": {
+            "visitor": "Arel::Visitors::ToSql",
+            "collector": "Arel::Collectors::SQLString",
+            "value": "COUNT(*)"
+          },
+          "dialects": {
+            "postgresql": {
+              "sql": "COUNT(*)"
+            },
+            "mysql": {
+              "sql": "COUNT(*)"
+            },
+            "sqlite": {
+              "sql": "COUNT(*)"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "test/cases/arel/visitors/to_sql_test.rb::Arel::Visitors::ToSQLTest::the to_sql visitor#test_0010_should not change retryable if SQL literal is marked as retryable",
+      "class": "Arel::Visitors::ToSQLTest::the to_sql visitor",
+      "name": "test_0010_should not change retryable if SQL literal is marked as retryable",
+      "line": 91,
+      "outcome": "pass",
+      "compiles": [
+        {
+          "occurrence": 0,
+          "line": 95,
+          "at": 95,
+          "node": "Arel::Nodes::SqlLiteral",
+          "own": {
+            "visitor": "Arel::Visitors::ToSql",
+            "collector": "Arel::Collectors::SQLString",
+            "value": "COUNT(*)"
+          },
+          "dialects": {
+            "postgresql": {
+              "sql": "COUNT(*)"
+            },
+            "mysql": {
+              "sql": "COUNT(*)"
+            },
+            "sqlite": {
+              "sql": "COUNT(*)"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "test/cases/arel/visitors/to_sql_test.rb::Arel::Visitors::ToSQLTest::the to_sql visitor#test_0011_should mark collector as non-retryable if SQL literal is not retryable",
+      "class": "Arel::Visitors::ToSQLTest::the to_sql visitor",
+      "name": "test_0011_should mark collector as non-retryable if SQL literal is not retryable",
+      "line": 100,
+      "outcome": "pass",
+      "compiles": [
+        {
+          "occurrence": 0,
+          "line": 107,
+          "at": 107,
+          "node": "Arel::Nodes::As",
+          "own": {
+            "visitor": "Arel::Visitors::ToSql",
+            "collector": "Arel::Collectors::SQLString",
+            "value": "`product.id` AS `product.id`"
+          },
+          "dialects": {
+            "postgresql": {
+              "sql": "`product.id` AS `product.id`"
+            },
+            "mysql": {
+              "sql": "`product.id` AS `product.id`"
+            },
+            "sqlite": {
+              "sql": "`product.id` AS `product.id`"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "test/cases/arel/visitors/to_sql_test.rb::Arel::Visitors::ToSQLTest::the to_sql visitor#test_0012_should mark collector as non-retryable when visiting bound SQL literal",
+      "class": "Arel::Visitors::ToSQLTest::the to_sql visitor",
+      "name": "test_0012_should mark collector as non-retryable when visiting bound SQL literal",
+      "line": 112,
+      "outcome": "pass",
+      "compiles": [
+        {
+          "occurrence": 0,
+          "line": 116,
+          "at": 116,
+          "node": "Arel::Nodes::BoundSqlLiteral",
+          "own": {
+            "visitor": "Arel::Visitors::ToSql",
+            "collector": "Arel::Collectors::SQLString",
+            "value": "id IN (?, ?, ?)"
+          },
+          "dialects": {
+            "postgresql": {
+              "sql": "id IN ($1, $2, $3)"
+            },
+            "mysql": {
+              "sql": "id IN (?, ?, ?)"
+            },
+            "sqlite": {
+              "sql": "id IN (?, ?, ?)"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "test/cases/arel/visitors/to_sql_test.rb::Arel::Visitors::ToSQLTest::the to_sql visitor#test_0013_should mark collector as non-retryable when visiting insert statement node",
+      "class": "Arel::Visitors::ToSQLTest::the to_sql visitor",
+      "name": "test_0013_should mark collector as non-retryable when visiting insert statement node",
+      "line": 121,
+      "outcome": "pass",
+      "compiles": [
+        {
+          "occurrence": 0,
+          "line": 125,
+          "at": 125,
+          "node": "Arel::Nodes::InsertStatement",
+          "own": {
+            "visitor": "Arel::Visitors::ToSql",
+            "collector": "Arel::Collectors::SQLString",
+            "value": "INSERT INTO \"users\""
+          },
+          "dialects": {
+            "postgresql": {
+              "sql": "INSERT INTO \"users\""
+            },
+            "mysql": {
+              "sql": "INSERT INTO \"users\""
+            },
+            "sqlite": {
+              "sql": "INSERT INTO \"users\""
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "test/cases/arel/visitors/to_sql_test.rb::Arel::Visitors::ToSQLTest::the to_sql visitor#test_0014_should mark collector as non-retryable when visiting update statement node",
+      "class": "Arel::Visitors::ToSQLTest::the to_sql visitor",
+      "name": "test_0014_should mark collector as non-retryable when visiting update statement node",
+      "line": 130,
+      "outcome": "pass",
+      "compiles": [
+        {
+          "occurrence": 0,
+          "line": 134,
+          "at": 134,
+          "node": "Arel::Nodes::UpdateStatement",
+          "own": {
+            "visitor": "Arel::Visitors::ToSql",
+            "collector": "Arel::Collectors::SQLString",
+            "value": "UPDATE \"users\""
+          },
+          "dialects": {
+            "postgresql": {
+              "sql": "UPDATE \"users\""
+            },
+            "mysql": {
+              "sql": "UPDATE \"users\""
+            },
+            "sqlite": {
+              "sql": "UPDATE \"users\""
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "test/cases/arel/visitors/to_sql_test.rb::Arel::Visitors::ToSQLTest::the to_sql visitor#test_0015_should mark collector as non-retryable when visiting delete statement node",
+      "class": "Arel::Visitors::ToSQLTest::the to_sql visitor",
+      "name": "test_0015_should mark collector as non-retryable when visiting delete statement node",
+      "line": 139,
+      "outcome": "pass",
+      "compiles": [
+        {
+          "occurrence": 0,
+          "line": 143,
+          "at": 143,
+          "node": "Arel::Nodes::DeleteStatement",
+          "own": {
+            "visitor": "Arel::Visitors::ToSql",
+            "collector": "Arel::Collectors::SQLString",
+            "value": "DELETE FROM \"users\""
+          },
+          "dialects": {
+            "postgresql": {
+              "sql": "DELETE FROM \"users\""
+            },
+            "mysql": {
+              "sql": "DELETE FROM \"users\""
+            },
+            "sqlite": {
+              "sql": "DELETE FROM \"users\""
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "test/cases/arel/visitors/to_sql_test.rb::Arel::Visitors::ToSQLTest::the to_sql visitor#test_0016_should visit built-in functions",
+      "class": "Arel::Visitors::ToSQLTest::the to_sql visitor",
+      "name": "test_0016_should visit built-in functions",
+      "line": 148,
+      "outcome": "pass",
+      "compiles": [
+        {
+          "occurrence": 0,
+          "line": 18,
+          "at": 150,
+          "node": "Arel::Nodes::Count",
+          "own": {
+            "visitor": "Arel::Visitors::ToSql",
+            "collector": "Arel::Collectors::SQLString",
+            "value": "COUNT(*)"
+          },
+          "dialects": {
+            "postgresql": {
+              "sql": "COUNT(*)"
+            },
+            "mysql": {
+              "sql": "COUNT(*)"
+            },
+            "sqlite": {
+              "sql": "COUNT(*)"
+            }
+          }
+        },
+        {
+          "occurrence": 1,
+          "line": 18,
+          "at": 153,
+          "node": "Arel::Nodes::Sum",
+          "own": {
+            "visitor": "Arel::Visitors::ToSql",
+            "collector": "Arel::Collectors::SQLString",
+            "value": "SUM(*)"
+          },
+          "dialects": {
+            "postgresql": {
+              "sql": "SUM(*)"
+            },
+            "mysql": {
+              "sql": "SUM(*)"
+            },
+            "sqlite": {
+              "sql": "SUM(*)"
+            }
+          }
+        },
+        {
+          "occurrence": 2,
+          "line": 18,
+          "at": 156,
+          "node": "Arel::Nodes::Max",
+          "own": {
+            "visitor": "Arel::Visitors::ToSql",
+            "collector": "Arel::Collectors::SQLString",
+            "value": "MAX(*)"
+          },
+          "dialects": {
+            "postgresql": {
+              "sql": "MAX(*)"
+            },
+            "mysql": {
+              "sql": "MAX(*)"
+            },
+            "sqlite": {
+              "sql": "MAX(*)"
+            }
+          }
+        },
+        {
+          "occurrence": 3,
+          "line": 18,
+          "at": 159,
+          "node": "Arel::Nodes::Min",
+          "own": {
+            "visitor": "Arel::Visitors::ToSql",
+            "collector": "Arel::Collectors::SQLString",
+            "value": "MIN(*)"
+          },
+          "dialects": {
+            "postgresql": {
+              "sql": "MIN(*)"
+            },
+            "mysql": {
+              "sql": "MIN(*)"
+            },
+            "sqlite": {
+              "sql": "MIN(*)"
+            }
+          }
+        },
+        {
+          "occurrence": 4,
+          "line": 18,
+          "at": 162,
+          "node": "Arel::Nodes::Avg",
+          "own": {
+            "visitor": "Arel::Visitors::ToSql",
+            "collector": "Arel::Collectors::SQLString",
+            "value": "AVG(*)"
+          },
+          "dialects": {
+            "postgresql": {
+              "sql": "AVG(*)"
+            },
+            "mysql": {
+              "sql": "AVG(*)"
+            },
+            "sqlite": {
+              "sql": "AVG(*)"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "test/cases/arel/visitors/to_sql_test.rb::Arel::Visitors::ToSQLTest::the to_sql visitor#test_0017_should visit built-in functions operating on distinct values",
+      "class": "Arel::Visitors::ToSQLTest::the to_sql visitor",
+      "name": "test_0017_should visit built-in functions operating on distinct values",
+      "line": 165,
+      "outcome": "pass",
+      "compiles": [
+        {
+          "occurrence": 0,
+          "line": 18,
+          "at": 168,
+          "node": "Arel::Nodes::Count",
+          "own": {
+            "visitor": "Arel::Visitors::ToSql",
+            "collector": "Arel::Collectors::SQLString",
+            "value": "COUNT(DISTINCT *)"
+          },
+          "dialects": {
+            "postgresql": {
+              "sql": "COUNT(DISTINCT *)"
+            },
+            "mysql": {
+              "sql": "COUNT(DISTINCT *)"
+            },
+            "sqlite": {
+              "sql": "COUNT(DISTINCT *)"
+            }
+          }
+        },
+        {
+          "occurrence": 1,
+          "line": 18,
+          "at": 172,
+          "node": "Arel::Nodes::Sum",
+          "own": {
+            "visitor": "Arel::Visitors::ToSql",
+            "collector": "Arel::Collectors::SQLString",
+            "value": "SUM(DISTINCT *)"
+          },
+          "dialects": {
+            "postgresql": {
+              "sql": "SUM(DISTINCT *)"
+            },
+            "mysql": {
+              "sql": "SUM(DISTINCT *)"
+            },
+            "sqlite": {
+              "sql": "SUM(DISTINCT *)"
+            }
+          }
+        },
+        {
+          "occurrence": 2,
+          "line": 18,
+          "at": 176,
+          "node": "Arel::Nodes::Max",
+          "own": {
+            "visitor": "Arel::Visitors::ToSql",
+            "collector": "Arel::Collectors::SQLString",
+            "value": "MAX(DISTINCT *)"
+          },
+          "dialects": {
+            "postgresql": {
+              "sql": "MAX(DISTINCT *)"
+            },
+            "mysql": {
+              "sql": "MAX(DISTINCT *)"
+            },
+            "sqlite": {
+              "sql": "MAX(DISTINCT *)"
+            }
+          }
+        },
+        {
+          "occurrence": 3,
+          "line": 18,
+          "at": 180,
+          "node": "Arel::Nodes::Min",
+          "own": {
+            "visitor": "Arel::Visitors::ToSql",
+            "collector": "Arel::Collectors::SQLString",
+            "value": "MIN(DISTINCT *)"
+          },
+          "dialects": {
+            "postgresql": {
+              "sql": "MIN(DISTINCT *)"
+            },
+            "mysql": {
+              "sql": "MIN(DISTINCT *)"
+            },
+            "sqlite": {
+              "sql": "MIN(DISTINCT *)"
+            }
+          }
+        },
+        {
+          "occurrence": 4,
+          "line": 18,
+          "at": 184,
+          "node": "Arel::Nodes::Avg",
+          "own": {
+            "visitor": "Arel::Visitors::ToSql",
+            "collector": "Arel::Collectors::SQLString",
+            "value": "AVG(DISTINCT *)"
+          },
+          "dialects": {
+            "postgresql": {
+              "sql": "AVG(DISTINCT *)"
+            },
+            "mysql": {
+              "sql": "AVG(DISTINCT *)"
+            },
+            "sqlite": {
+              "sql": "AVG(DISTINCT *)"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "test/cases/arel/visitors/to_sql_test.rb::Arel::Visitors::ToSQLTest::the to_sql visitor#test_0018_works with lists",
+      "class": "Arel::Visitors::ToSQLTest::the to_sql visitor",
+      "name": "test_0018_works with lists",
+      "line": 187,
+      "outcome": "pass",
+      "compiles": [
+        {
+          "occurrence": 0,
+          "line": 18,
+          "at": 189,
+          "node": "Arel::Nodes::NamedFunction",
+          "own": {
+            "visitor": "Arel::Visitors::ToSql",
+            "collector": "Arel::Collectors::SQLString",
+            "value": "omg(*, *)"
+          },
+          "dialects": {
+            "postgresql": {
+              "sql": "omg(*, *)"
+            },
+            "mysql": {
+              "sql": "omg(*, *)"
+            },
+            "sqlite": {
+              "sql": "omg(*, *)"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "test/cases/arel/visitors/to_sql_test.rb::Arel::Visitors::ToSQLTest::the to_sql visitor#test_0019_should visit string subclass",
+      "class": "Arel::Visitors::ToSQLTest::the to_sql visitor",
+      "name": "test_0019_should visit string subclass",
+      "line": 271,
+      "outcome": "pass",
+      "compiles": [
+        {
+          "occurrence": 0,
+          "line": 18,
+          "at": 275,
+          "node": "Arel::Nodes::NotEqual",
+          "own": {
+            "visitor": "Arel::Visitors::ToSql",
+            "collector": "Arel::Collectors::SQLString",
+            "value": "\"users\".\"name\" != ':\\'('"
+          },
+          "dialects": {
+            "postgresql": {
+              "sql": "\"users\".\"name\" != ':\\'('"
+            },
+            "mysql": {
+              "sql": "\"users\".\"name\" != ':\\'('"
+            },
+            "sqlite": {
+              "sql": "\"users\".\"name\" != ':\\'('"
+            }
+          }
+        },
+        {
+          "occurrence": 1,
+          "line": 18,
+          "at": 275,
+          "node": "Arel::Nodes::NotEqual",
+          "own": {
+            "visitor": "Arel::Visitors::ToSql",
+            "collector": "Arel::Collectors::SQLString",
+            "value": "\"users\".\"name\" != ':\\'('"
+          },
+          "dialects": {
+            "postgresql": {
+              "sql": "\"users\".\"name\" != ':\\'('"
+            },
+            "mysql": {
+              "sql": "\"users\".\"name\" != ':\\'('"
+            },
+            "sqlite": {
+              "sql": "\"users\".\"name\" != ':\\'('"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "test/cases/arel/visitors/to_sql_test.rb::Arel::Visitors::ToSQLTest::the to_sql visitor#test_0020_should visit_Class",
+      "class": "Arel::Visitors::ToSQLTest::the to_sql visitor",
+      "name": "test_0020_should visit_Class",
+      "line": 282,
+      "outcome": "pass",
+      "compiles": [
+        {
+          "occurrence": 0,
+          "line": 18,
+          "at": 283,
+          "node": "Arel::Nodes::Quoted",
+          "own": {
+            "visitor": "Arel::Visitors::ToSql",
+            "collector": "Arel::Collectors::SQLString",
+            "value": "'DateTime'"
+          },
+          "dialects": {
+            "postgresql": {
+              "sql": "'DateTime'"
+            },
+            "mysql": {
+              "sql": "'DateTime'"
+            },
+            "sqlite": {
+              "sql": "'DateTime'"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "test/cases/arel/visitors/to_sql_test.rb::Arel::Visitors::ToSQLTest::the to_sql visitor#test_0021_should escape LIMIT",
+      "class": "Arel::Visitors::ToSQLTest::the to_sql visitor",
+      "name": "test_0021_should escape LIMIT",
+      "line": 286,
+      "outcome": "pass",
+      "compiles": [
+        {
+          "occurrence": 0,
+          "line": 18,
+          "at": 289,
+          "node": "Arel::Nodes::SelectStatement",
+          "own": {
+            "visitor": "Arel::Visitors::ToSql",
+            "collector": "Arel::Collectors::SQLString",
+            "value": "SELECT LIMIT 'omg'"
+          },
+          "dialects": {
+            "postgresql": {
+              "sql": "SELECT LIMIT 'omg'"
+            },
+            "mysql": {
+              "sql": "SELECT FROM DUAL LIMIT 'omg'"
+            },
+            "sqlite": {
+              "sql": "SELECT LIMIT 'omg'"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "test/cases/arel/visitors/to_sql_test.rb::Arel::Visitors::ToSQLTest::the to_sql visitor#test_0022_should contain a single space before ORDER BY",
+      "class": "Arel::Visitors::ToSQLTest::the to_sql visitor",
+      "name": "test_0022_should contain a single space before ORDER BY",
+      "line": 292,
+      "outcome": "pass",
+      "compiles": [
+        {
+          "occurrence": 0,
+          "line": 18,
+          "at": 295,
+          "node": "Arel::SelectManager",
+          "own": {
+            "visitor": "Arel::Visitors::ToSql",
+            "collector": "Arel::Collectors::SQLString",
+            "value": "(SELECT FROM \"users\" ORDER BY \"users\".\"name\")"
+          },
+          "dialects": {
+            "postgresql": {
+              "sql": "(SELECT FROM \"users\" ORDER BY \"users\".\"name\")"
+            },
+            "mysql": {
+              "sql": "(SELECT FROM \"users\" ORDER BY \"users\".\"name\")"
+            },
+            "sqlite": {
+              "sql": "(SELECT FROM \"users\" ORDER BY \"users\".\"name\")"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "test/cases/arel/visitors/to_sql_test.rb::Arel::Visitors::ToSQLTest::the to_sql visitor#test_0023_should quote LIMIT without column type coercion",
+      "class": "Arel::Visitors::ToSQLTest::the to_sql visitor",
+      "name": "test_0023_should quote LIMIT without column type coercion",
+      "line": 299,
+      "outcome": "pass",
+      "compiles": [
+        {
+          "occurrence": 0,
+          "line": 18,
+          "at": 302,
+          "node": "Arel::Nodes::SelectStatement",
+          "own": {
+            "visitor": "Arel::Visitors::ToSql",
+            "collector": "Arel::Collectors::SQLString",
+            "value": "SELECT FROM \"users\" WHERE \"users\".\"name\" = 0 LIMIT 1"
+          },
+          "dialects": {
+            "postgresql": {
+              "sql": "SELECT FROM \"users\" WHERE \"users\".\"name\" = 0 LIMIT 1"
+            },
+            "mysql": {
+              "sql": "SELECT FROM \"users\" WHERE \"users\".\"name\" = 0 LIMIT 1"
+            },
+            "sqlite": {
+              "sql": "SELECT FROM \"users\" WHERE \"users\".\"name\" = 0 LIMIT 1"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "test/cases/arel/visitors/to_sql_test.rb::Arel::Visitors::ToSQLTest::the to_sql visitor#test_0024_should visit_DateTime",
+      "class": "Arel::Visitors::ToSQLTest::the to_sql visitor",
+      "name": "test_0024_should visit_DateTime",
+      "line": 305,
+      "outcome": "pass",
+      "compiles": [
+        {
+          "occurrence": 0,
+          "line": 18,
+          "at": 309,
+          "node": "Arel::Nodes::Equality",
+          "own": {
+            "visitor": "Arel::Visitors::ToSql",
+            "collector": "Arel::Collectors::SQLString",
+            "value": "\"users\".\"created_at\" = '2026-12-02 16:49:30'"
+          },
+          "dialects": {
+            "postgresql": {
+              "sql": "\"users\".\"created_at\" = '2026-12-02 16:49:30'"
+            },
+            "mysql": {
+              "sql": "\"users\".\"created_at\" = '2026-12-02 16:49:30'"
+            },
+            "sqlite": {
+              "sql": "\"users\".\"created_at\" = '2026-12-02 16:49:30'"
+            }
+          },
+          "volatile": true
+        }
+      ]
+    },
+    {
+      "id": "test/cases/arel/visitors/to_sql_test.rb::Arel::Visitors::ToSQLTest::the to_sql visitor#test_0025_should visit_Float",
+      "class": "Arel::Visitors::ToSQLTest::the to_sql visitor",
+      "name": "test_0025_should visit_Float",
+      "line": 314,
+      "outcome": "pass",
+      "compiles": [
+        {
+          "occurrence": 0,
+          "line": 18,
+          "at": 316,
+          "node": "Arel::Nodes::Equality",
+          "own": {
+            "visitor": "Arel::Visitors::ToSql",
+            "collector": "Arel::Collectors::SQLString",
+            "value": "\"products\".\"price\" = 2.14"
+          },
+          "dialects": {
+            "postgresql": {
+              "sql": "\"products\".\"price\" = 2.14"
+            },
+            "mysql": {
+              "sql": "\"products\".\"price\" = 2.14"
+            },
+            "sqlite": {
+              "sql": "\"products\".\"price\" = 2.14"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "test/cases/arel/visitors/to_sql_test.rb::Arel::Visitors::ToSQLTest::the to_sql visitor#test_0026_should visit_Not",
+      "class": "Arel::Visitors::ToSQLTest::the to_sql visitor",
+      "name": "test_0026_should visit_Not",
+      "line": 320,
+      "outcome": "pass",
+      "compiles": [
+        {
+          "occurrence": 0,
+          "line": 18,
+          "at": 321,
+          "node": "Arel::Nodes::Not",
+          "own": {
+            "visitor": "Arel::Visitors::ToSql",
+            "collector": "Arel::Collectors::SQLString",
+            "value": "NOT (foo)"
+          },
+          "dialects": {
+            "postgresql": {
+              "sql": "NOT (foo)"
+            },
+            "mysql": {
+              "sql": "NOT (foo)"
+            },
+            "sqlite": {
+              "sql": "NOT (foo)"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "test/cases/arel/visitors/to_sql_test.rb::Arel::Visitors::ToSQLTest::the to_sql visitor#test_0027_should apply Not to the whole expression",
+      "class": "Arel::Visitors::ToSQLTest::the to_sql visitor",
+      "name": "test_0027_should apply Not to the whole expression",
+      "line": 325,
+      "outcome": "pass",
+      "compiles": [
+        {
+          "occurrence": 0,
+          "line": 18,
+          "at": 327,
+          "node": "Arel::Nodes::Not",
+          "own": {
+            "visitor": "Arel::Visitors::ToSql",
+            "collector": "Arel::Collectors::SQLString",
+            "value": "NOT (\"users\".\"id\" = 10 AND \"users\".\"id\" = 11)"
+          },
+          "dialects": {
+            "postgresql": {
+              "sql": "NOT (\"users\".\"id\" = 10 AND \"users\".\"id\" = 11)"
+            },
+            "mysql": {
+              "sql": "NOT (\"users\".\"id\" = 10 AND \"users\".\"id\" = 11)"
+            },
+            "sqlite": {
+              "sql": "NOT (\"users\".\"id\" = 10 AND \"users\".\"id\" = 11)"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "test/cases/arel/visitors/to_sql_test.rb::Arel::Visitors::ToSQLTest::the to_sql visitor#test_0028_should visit_As",
+      "class": "Arel::Visitors::ToSQLTest::the to_sql visitor",
+      "name": "test_0028_should visit_As",
+      "line": 331,
+      "outcome": "pass",
+      "compiles": [
+        {
+          "occurrence": 0,
+          "line": 18,
+          "at": 333,
+          "node": "Arel::Nodes::As",
+          "own": {
+            "visitor": "Arel::Visitors::ToSql",
+            "collector": "Arel::Collectors::SQLString",
+            "value": "foo AS bar"
+          },
+          "dialects": {
+            "postgresql": {
+              "sql": "foo AS bar"
+            },
+            "mysql": {
+              "sql": "foo AS bar"
+            },
+            "sqlite": {
+              "sql": "foo AS bar"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "test/cases/arel/visitors/to_sql_test.rb::Arel::Visitors::ToSQLTest::the to_sql visitor#test_0029_should visit_Integer",
+      "class": "Arel::Visitors::ToSQLTest::the to_sql visitor",
+      "name": "test_0029_should visit_Integer",
+      "line": 337,
+      "outcome": "pass",
+      "compiles": [
+        {
+          "occurrence": 0,
+          "line": 18,
+          "at": 338,
+          "node": "Integer",
+          "own": {
+            "visitor": "Arel::Visitors::ToSql",
+            "collector": "Arel::Collectors::SQLString",
+            "value": "8787878092"
+          },
+          "dialects": {
+            "postgresql": {
+              "sql": "8787878092"
+            },
+            "mysql": {
+              "sql": "8787878092"
+            },
+            "sqlite": {
+              "sql": "8787878092"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "test/cases/arel/visitors/to_sql_test.rb::Arel::Visitors::ToSQLTest::the to_sql visitor#test_0030_should visit_Hash",
+      "class": "Arel::Visitors::ToSQLTest::the to_sql visitor",
+      "name": "test_0030_should visit_Hash",
+      "line": 341,
+      "outcome": "pass",
+      "compiles": [
+        {
+          "occurrence": 0,
+          "line": 18,
+          "at": 342,
+          "node": "Arel::Nodes::Quoted",
+          "own": {
+            "visitor": "Arel::Visitors::ToSql",
+            "collector": "Arel::Collectors::SQLString",
+            "value": "'{:a=>1}'"
+          },
+          "dialects": {
+            "postgresql": {
+              "sql": "'{:a=>1}'"
+            },
+            "mysql": {
+              "sql": "'{:a=>1}'"
+            },
+            "sqlite": {
+              "sql": "'{:a=>1}'"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "test/cases/arel/visitors/to_sql_test.rb::Arel::Visitors::ToSQLTest::the to_sql visitor#test_0031_should visit_Set",
+      "class": "Arel::Visitors::ToSQLTest::the to_sql visitor",
+      "name": "test_0031_should visit_Set",
+      "line": 345,
+      "outcome": "pass",
+      "compiles": [
+        {
+          "occurrence": 0,
+          "line": 18,
+          "at": 346,
+          "node": "Set",
+          "own": {
+            "visitor": "Arel::Visitors::ToSql",
+            "collector": "Arel::Collectors::SQLString",
+            "value": "1, 2"
+          },
+          "dialects": {
+            "postgresql": {
+              "sql": "1, 2"
+            },
+            "mysql": {
+              "sql": "1, 2"
+            },
+            "sqlite": {
+              "sql": "1, 2"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "test/cases/arel/visitors/to_sql_test.rb::Arel::Visitors::ToSQLTest::the to_sql visitor#test_0032_should visit_BigDecimal",
+      "class": "Arel::Visitors::ToSQLTest::the to_sql visitor",
+      "name": "test_0032_should visit_BigDecimal",
+      "line": 349,
+      "outcome": "fail",
+      "message": "--- expected\n+++ actual\n@@ -1,3 +1,3 @@\n",
+      "compiles": [
+        {
+          "occurrence": 0,
+          "line": 18,
+          "at": 350,
+          "node": "Arel::Nodes::Quoted",
+          "own": {
+            "visitor": "Arel::Visitors::ToSql",
+            "collector": "Arel::Collectors::SQLString",
+            "value": "0.214e1"
+          },
+          "dialects": {
+            "postgresql": {
+              "sql": "0.214e1"
+            },
+            "mysql": {
+              "sql": "0.214e1"
+            },
+            "sqlite": {
+              "sql": "0.214e1"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "test/cases/arel/visitors/to_sql_test.rb::Arel::Visitors::ToSQLTest::the to_sql visitor#test_0033_should visit_Date",
+      "class": "Arel::Visitors::ToSQLTest::the to_sql visitor",
+      "name": "test_0033_should visit_Date",
+      "line": 353,
+      "outcome": "pass",
+      "compiles": [
+        {
+          "occurrence": 0,
+          "line": 18,
+          "at": 357,
+          "node": "Arel::Nodes::Equality",
+          "own": {
+            "visitor": "Arel::Visitors::ToSql",
+            "collector": "Arel::Collectors::SQLString",
+            "value": "\"users\".\"created_at\" = '2026-12-02'"
+          },
+          "dialects": {
+            "postgresql": {
+              "sql": "\"users\".\"created_at\" = '2026-12-02'"
+            },
+            "mysql": {
+              "sql": "\"users\".\"created_at\" = '2026-12-02'"
+            },
+            "sqlite": {
+              "sql": "\"users\".\"created_at\" = '2026-12-02'"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "test/cases/arel/visitors/to_sql_test.rb::Arel::Visitors::ToSQLTest::the to_sql visitor#test_0034_should visit_NilClass",
+      "class": "Arel::Visitors::ToSQLTest::the to_sql visitor",
+      "name": "test_0034_should visit_NilClass",
+      "line": 362,
+      "outcome": "pass",
+      "compiles": [
+        {
+          "occurrence": 0,
+          "line": 18,
+          "at": 363,
+          "node": "Arel::Nodes::Quoted",
+          "own": {
+            "visitor": "Arel::Visitors::ToSql",
+            "collector": "Arel::Collectors::SQLString",
+            "value": "NULL"
+          },
+          "dialects": {
+            "postgresql": {
+              "sql": "NULL"
+            },
+            "mysql": {
+              "sql": "NULL"
+            },
+            "sqlite": {
+              "sql": "NULL"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "test/cases/arel/visitors/to_sql_test.rb::Arel::Visitors::ToSQLTest::the to_sql visitor#test_0035_unsupported input should raise UnsupportedVisitError",
+      "class": "Arel::Visitors::ToSQLTest::the to_sql visitor",
+      "name": "test_0035_unsupported input should raise UnsupportedVisitError",
+      "line": 366,
+      "outcome": "pass",
+      "compiles": [
+        {
+          "occurrence": 0,
+          "line": 18,
+          "at": 367,
+          "node": "NilClass",
+          "own": {
+            "visitor": "Arel::Visitors::ToSql",
+            "collector": "Arel::Collectors::SQLString",
+            "error": "Arel::Visitors::UnsupportedVisitError",
+            "message": "Unsupported argument type: NilClass. Construct an Arel node instead."
+          },
+          "dialects": {
+            "postgresql": {
+              "error": "Arel::Visitors::UnsupportedVisitError",
+              "message": "Unsupported argument type: NilClass. Construct an Arel node instead."
+            },
+            "mysql": {
+              "error": "Arel::Visitors::UnsupportedVisitError",
+              "message": "Unsupported argument type: NilClass. Construct an Arel node instead."
+            },
+            "sqlite": {
+              "error": "Arel::Visitors::UnsupportedVisitError",
+              "message": "Unsupported argument type: NilClass. Construct an Arel node instead."
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "test/cases/arel/visitors/to_sql_test.rb::Arel::Visitors::ToSQLTest::the to_sql visitor#test_0036_should visit_Arel_SelectManager, which is a subquery",
+      "class": "Arel::Visitors::ToSQLTest::the to_sql visitor",
+      "name": "test_0036_should visit_Arel_SelectManager, which is a subquery",
+      "line": 371,
+      "outcome": "pass",
+      "compiles": [
+        {
+          "occurrence": 0,
+          "line": 18,
+          "at": 373,
+          "node": "Arel::SelectManager",
+          "own": {
+            "visitor": "Arel::Visitors::ToSql",
+            "collector": "Arel::Collectors::SQLString",
+            "value": "(SELECT bar FROM \"foo\")"
+          },
+          "dialects": {
+            "postgresql": {
+              "sql": "(SELECT bar FROM \"foo\")"
+            },
+            "mysql": {
+              "sql": "(SELECT bar FROM \"foo\")"
+            },
+            "sqlite": {
+              "sql": "(SELECT bar FROM \"foo\")"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "test/cases/arel/visitors/to_sql_test.rb::Arel::Visitors::ToSQLTest::the to_sql visitor#test_0037_should visit_Arel_Nodes_And",
+      "class": "Arel::Visitors::ToSQLTest::the to_sql visitor",
+      "name": "test_0037_should visit_Arel_Nodes_And",
+      "line": 376,
+      "outcome": "pass",
+      "compiles": [
+        {
+          "occurrence": 0,
+          "line": 18,
+          "at": 378,
+          "node": "Arel::Nodes::And",
+          "own": {
+            "visitor": "Arel::Visitors::ToSql",
+            "collector": "Arel::Collectors::SQLString",
+            "value": "\"users\".\"id\" = 10 AND \"users\".\"id\" = 11"
+          },
+          "dialects": {
+            "postgresql": {
+              "sql": "\"users\".\"id\" = 10 AND \"users\".\"id\" = 11"
+            },
+            "mysql": {
+              "sql": "\"users\".\"id\" = 10 AND \"users\".\"id\" = 11"
+            },
+            "sqlite": {
+              "sql": "\"users\".\"id\" = 10 AND \"users\".\"id\" = 11"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "test/cases/arel/visitors/to_sql_test.rb::Arel::Visitors::ToSQLTest::the to_sql visitor#test_0038_should visit_Arel_Nodes_Or",
+      "class": "Arel::Visitors::ToSQLTest::the to_sql visitor",
+      "name": "test_0038_should visit_Arel_Nodes_Or",
+      "line": 383,
+      "outcome": "pass",
+      "compiles": [
+        {
+          "occurrence": 0,
+          "line": 18,
+          "at": 385,
+          "node": "Arel::Nodes::Or",
+          "own": {
+            "visitor": "Arel::Visitors::ToSql",
+            "collector": "Arel::Collectors::SQLString",
+            "value": "\"users\".\"id\" = 10 OR \"users\".\"id\" = 11"
+          },
+          "dialects": {
+            "postgresql": {
+              "sql": "\"users\".\"id\" = 10 OR \"users\".\"id\" = 11"
+            },
+            "mysql": {
+              "sql": "\"users\".\"id\" = 10 OR \"users\".\"id\" = 11"
+            },
+            "sqlite": {
+              "sql": "\"users\".\"id\" = 10 OR \"users\".\"id\" = 11"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "test/cases/arel/visitors/to_sql_test.rb::Arel::Visitors::ToSQLTest::the to_sql visitor#test_0039_should visit_Arel_Nodes_Assignment",
+      "class": "Arel::Visitors::ToSQLTest::the to_sql visitor",
+      "name": "test_0039_should visit_Arel_Nodes_Assignment",
+      "line": 390,
+      "outcome": "pass",
+      "compiles": [
+        {
+          "occurrence": 0,
+          "line": 18,
+          "at": 396,
+          "node": "Arel::Nodes::Assignment",
+          "own": {
+            "visitor": "Arel::Visitors::ToSql",
+            "collector": "Arel::Collectors::SQLString",
+            "value": "\"id\" = \"id\""
+          },
+          "dialects": {
+            "postgresql": {
+              "sql": "\"id\" = \"id\""
+            },
+            "mysql": {
+              "sql": "\"users\".\"id\" = \"users\".\"id\""
+            },
+            "sqlite": {
+              "sql": "\"id\" = \"id\""
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "test/cases/arel/visitors/to_sql_test.rb::Arel::Visitors::ToSQLTest::the to_sql visitor#test_0040_should visit_TrueClass",
+      "class": "Arel::Visitors::ToSQLTest::the to_sql visitor",
+      "name": "test_0040_should visit_TrueClass",
+      "line": 401,
+      "outcome": "pass",
+      "compiles": [
+        {
+          "occurrence": 0,
+          "line": 18,
+          "at": 403,
+          "node": "Arel::Nodes::Equality",
+          "own": {
+            "visitor": "Arel::Visitors::ToSql",
+            "collector": "Arel::Collectors::SQLString",
+            "value": "\"users\".\"bool\" = 't'"
+          },
+          "dialects": {
+            "postgresql": {
+              "sql": "\"users\".\"bool\" = 't'"
+            },
+            "mysql": {
+              "sql": "\"users\".\"bool\" = 't'"
+            },
+            "sqlite": {
+              "sql": "\"users\".\"bool\" = 't'"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "test/cases/arel/visitors/to_sql_test.rb::Arel::Visitors::ToSQLTest::the to_sql visitor::Constants#test_0001_should handle true",
+      "class": "Arel::Visitors::ToSQLTest::the to_sql visitor::Constants",
+      "name": "test_0001_should handle true",
+      "line": 760,
+      "outcome": "pass",
+      "compiles": [
+        {
+          "occurrence": 0,
+          "line": 18,
+          "at": 762,
+          "node": "Arel::Nodes::True",
+          "own": {
+            "visitor": "Arel::Visitors::ToSql",
+            "collector": "Arel::Collectors::SQLString",
+            "value": "TRUE"
+          },
+          "dialects": {
+            "postgresql": {
+              "sql": "TRUE"
+            },
+            "mysql": {
+              "sql": "TRUE"
+            },
+            "sqlite": {
+              "sql": "TRUE"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "test/cases/arel/visitors/to_sql_test.rb::Arel::Visitors::ToSQLTest::the to_sql visitor::Constants#test_0002_should handle false",
+      "class": "Arel::Visitors::ToSQLTest::the to_sql visitor::Constants",
+      "name": "test_0002_should handle false",
+      "line": 767,
+      "outcome": "pass",
+      "compiles": [
+        {
+          "occurrence": 0,
+          "line": 18,
+          "at": 769,
+          "node": "Arel::Nodes::False",
+          "own": {
+            "visitor": "Arel::Visitors::ToSql",
+            "collector": "Arel::Collectors::SQLString",
+            "value": "FALSE"
+          },
+          "dialects": {
+            "postgresql": {
+              "sql": "FALSE"
+            },
+            "mysql": {
+              "sql": "FALSE"
+            },
+            "sqlite": {
+              "sql": "FALSE"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "test/cases/arel/visitors/to_sql_test.rb::Arel::Visitors::ToSQLTest::the to_sql visitor::Nodes::BoundSqlLiteral#test_0001_works with positional binds",
+      "class": "Arel::Visitors::ToSQLTest::the to_sql visitor::Nodes::BoundSqlLiteral",
+      "name": "test_0001_works with positional binds",
+      "line": 776,
+      "outcome": "pass",
+      "compiles": [
+        {
+          "occurrence": 0,
+          "line": 18,
+          "at": 778,
+          "node": "Arel::Nodes::BoundSqlLiteral",
+          "own": {
+            "visitor": "Arel::Visitors::ToSql",
+            "collector": "Arel::Collectors::SQLString",
+            "value": "id = ?"
+          },
+          "dialects": {
+            "postgresql": {
+              "sql": "id = $1"
+            },
+            "mysql": {
+              "sql": "id = ?"
+            },
+            "sqlite": {
+              "sql": "id = ?"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "test/cases/arel/visitors/to_sql_test.rb::Arel::Visitors::ToSQLTest::the to_sql visitor::Nodes::BoundSqlLiteral#test_0002_works with named binds",
+      "class": "Arel::Visitors::ToSQLTest::the to_sql visitor::Nodes::BoundSqlLiteral",
+      "name": "test_0002_works with named binds",
+      "line": 783,
+      "outcome": "pass",
+      "compiles": [
+        {
+          "occurrence": 0,
+          "line": 18,
+          "at": 785,
+          "node": "Arel::Nodes::BoundSqlLiteral",
+          "own": {
+            "visitor": "Arel::Visitors::ToSql",
+            "collector": "Arel::Collectors::SQLString",
+            "value": "id = ?"
+          },
+          "dialects": {
+            "postgresql": {
+              "sql": "id = $1"
+            },
+            "mysql": {
+              "sql": "id = ?"
+            },
+            "sqlite": {
+              "sql": "id = ?"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "test/cases/arel/visitors/to_sql_test.rb::Arel::Visitors::ToSQLTest::the to_sql visitor::Nodes::BoundSqlLiteral#test_0003_will only consider named binds starting with a letter",
+      "class": "Arel::Visitors::ToSQLTest::the to_sql visitor::Nodes::BoundSqlLiteral",
+      "name": "test_0003_will only consider named binds starting with a letter",
+      "line": 790,
+      "outcome": "pass",
+      "compiles": [
+        {
+          "occurrence": 0,
+          "line": 18,
+          "at": 792,
+          "node": "Arel::Nodes::BoundSqlLiteral",
+          "own": {
+            "visitor": "Arel::Visitors::ToSql",
+            "collector": "Arel::Collectors::SQLString",
+            "value": "id = :0abc"
+          },
+          "dialects": {
+            "postgresql": {
+              "sql": "id = :0abc"
+            },
+            "mysql": {
+              "sql": "id = :0abc"
+            },
+            "sqlite": {
+              "sql": "id = :0abc"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "test/cases/arel/visitors/to_sql_test.rb::Arel::Visitors::ToSQLTest::the to_sql visitor::Nodes::BoundSqlLiteral#test_0004_works with array values",
+      "class": "Arel::Visitors::ToSQLTest::the to_sql visitor::Nodes::BoundSqlLiteral",
+      "name": "test_0004_works with array values",
+      "line": 797,
+      "outcome": "pass",
+      "compiles": [
+        {
+          "occurrence": 0,
+          "line": 18,
+          "at": 799,
+          "node": "Arel::Nodes::BoundSqlLiteral",
+          "own": {
+            "visitor": "Arel::Visitors::ToSql",
+            "collector": "Arel::Collectors::SQLString",
+            "value": "id IN (?, ?, ?)"
+          },
+          "dialects": {
+            "postgresql": {
+              "sql": "id IN ($1, $2, $3)"
+            },
+            "mysql": {
+              "sql": "id IN (?, ?, ?)"
+            },
+            "sqlite": {
+              "sql": "id IN (?, ?, ?)"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "test/cases/arel/visitors/to_sql_test.rb::Arel::Visitors::ToSQLTest::the to_sql visitor::Nodes::BoundSqlLiteral#test_0005_refuses mixed binds",
+      "class": "Arel::Visitors::ToSQLTest::the to_sql visitor::Nodes::BoundSqlLiteral",
+      "name": "test_0005_refuses mixed binds",
+      "line": 804,
+      "outcome": "pass",
+      "compiles": [
+
+      ]
+    },
+    {
+      "id": "test/cases/arel/visitors/to_sql_test.rb::Arel::Visitors::ToSQLTest::the to_sql visitor::Nodes::BoundSqlLiteral#test_0006_requires positional binds to match the placeholders",
+      "class": "Arel::Visitors::ToSQLTest::the to_sql visitor::Nodes::BoundSqlLiteral",
+      "name": "test_0006_requires positional binds to match the placeholders",
+      "line": 810,
+      "outcome": "pass",
+      "compiles": [
+
+      ]
+    },
+    {
+      "id": "test/cases/arel/visitors/to_sql_test.rb::Arel::Visitors::ToSQLTest::the to_sql visitor::Nodes::BoundSqlLiteral#test_0007_requires all named bind params to be supplied",
+      "class": "Arel::Visitors::ToSQLTest::the to_sql visitor::Nodes::BoundSqlLiteral",
+      "name": "test_0007_requires all named bind params to be supplied",
+      "line": 820,
+      "outcome": "pass",
+      "compiles": [
+
+      ]
+    },
+    {
+      "id": "test/cases/arel/visitors/to_sql_test.rb::Arel::Visitors::ToSQLTest::the to_sql visitor::Nodes::BoundSqlLiteral#test_0008_ignores excess named parameters",
+      "class": "Arel::Visitors::ToSQLTest::the to_sql visitor::Nodes::BoundSqlLiteral",
+      "name": "test_0008_ignores excess named parameters",
+      "line": 826,
+      "outcome": "pass",
+      "compiles": [
+        {
+          "occurrence": 0,
+          "line": 18,
+          "at": 828,
+          "node": "Arel::Nodes::BoundSqlLiteral",
+          "own": {
+            "visitor": "Arel::Visitors::ToSql",
+            "collector": "Arel::Collectors::SQLString",
+            "value": "id = ?"
+          },
+          "dialects": {
+            "postgresql": {
+              "sql": "id = $1"
+            },
+            "mysql": {
+              "sql": "id = ?"
+            },
+            "sqlite": {
+              "sql": "id = ?"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "test/cases/arel/visitors/to_sql_test.rb::Arel::Visitors::ToSQLTest::the to_sql visitor::Nodes::BoundSqlLiteral#test_0009_quotes nested arrays",
+      "class": "Arel::Visitors::ToSQLTest::the to_sql visitor::Nodes::BoundSqlLiteral",
+      "name": "test_0009_quotes nested arrays",
+      "line": 833,
+      "outcome": "pass",
+      "compiles": [
+        {
+          "occurrence": 0,
+          "line": 18,
+          "at": 839,
+          "node": "Arel::Nodes::BoundSqlLiteral",
+          "own": {
+            "visitor": "Arel::Visitors::ToSql",
+            "collector": "Arel::Collectors::SQLString",
+            "value": "id IN (?, ?, ? * 2)"
+          },
+          "dialects": {
+            "postgresql": {
+              "sql": "id IN ($1, $2, $3 * 2)"
+            },
+            "mysql": {
+              "sql": "id IN (?, ?, ? * 2)"
+            },
+            "sqlite": {
+              "sql": "id IN (?, ?, ? * 2)"
+            }
+          }
+        },
+        {
+          "occurrence": 1,
+          "line": 18,
+          "at": 844,
+          "node": "Arel::Nodes::BoundSqlLiteral",
+          "own": {
+            "visitor": "Arel::Visitors::ToSql",
+            "collector": "Arel::Collectors::SQLString",
+            "value": "id IN (?, ?)"
+          },
+          "dialects": {
+            "postgresql": {
+              "sql": "id IN ($1, $2)"
+            },
+            "mysql": {
+              "sql": "id IN (?, ?)"
+            },
+            "sqlite": {
+              "sql": "id IN (?, ?)"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "test/cases/arel/visitors/to_sql_test.rb::Arel::Visitors::ToSQLTest::the to_sql visitor::Nodes::BoundSqlLiteral#test_0010_supports other bound literals as binds",
+      "class": "Arel::Visitors::ToSQLTest::the to_sql visitor::Nodes::BoundSqlLiteral",
+      "name": "test_0010_supports other bound literals as binds",
+      "line": 849,
+      "outcome": "pass",
+      "compiles": [
+        {
+          "occurrence": 0,
+          "line": 18,
+          "at": 851,
+          "node": "Arel::Nodes::BoundSqlLiteral",
+          "own": {
+            "visitor": "Arel::Visitors::ToSql",
+            "collector": "Arel::Collectors::SQLString",
+            "value": "?, ?, ?"
+          },
+          "dialects": {
+            "postgresql": {
+              "sql": "$1, $2, $3"
+            },
+            "mysql": {
+              "sql": "?, ?, ?"
+            },
+            "sqlite": {
+              "sql": "?, ?, ?"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "test/cases/arel/visitors/to_sql_test.rb::Arel::Visitors::ToSQLTest::the to_sql visitor::Nodes::Case#test_0001_supports simple case expressions",
+      "class": "Arel::Visitors::ToSQLTest::the to_sql visitor::Nodes::Case",
+      "name": "test_0001_supports simple case expressions",
+      "line": 923,
+      "outcome": "pass",
+      "compiles": [
+        {
+          "occurrence": 0,
+          "line": 18,
+          "at": 928,
+          "node": "Arel::Nodes::Case",
+          "own": {
+            "visitor": "Arel::Visitors::ToSql",
+            "collector": "Arel::Collectors::SQLString",
+            "value": "CASE \"users\".\"name\" WHEN 'foo' THEN 1 ELSE 0 END"
+          },
+          "dialects": {
+            "postgresql": {
+              "sql": "CASE \"users\".\"name\" WHEN 'foo' THEN 1 ELSE 0 END"
+            },
+            "mysql": {
+              "sql": "CASE \"users\".\"name\" WHEN 'foo' THEN 1 ELSE 0 END"
+            },
+            "sqlite": {
+              "sql": "CASE \"users\".\"name\" WHEN 'foo' THEN 1 ELSE 0 END"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "test/cases/arel/visitors/to_sql_test.rb::Arel::Visitors::ToSQLTest::the to_sql visitor::Nodes::Case#test_0002_supports extended case expressions",
+      "class": "Arel::Visitors::ToSQLTest::the to_sql visitor::Nodes::Case",
+      "name": "test_0002_supports extended case expressions",
+      "line": 933,
+      "outcome": "pass",
+      "compiles": [
+        {
+          "occurrence": 0,
+          "line": 18,
+          "at": 938,
+          "node": "Arel::Nodes::Case",
+          "own": {
+            "visitor": "Arel::Visitors::ToSql",
+            "collector": "Arel::Collectors::SQLString",
+            "value": "CASE WHEN \"users\".\"name\" IN ('foo', 'bar') THEN 1 ELSE 0 END"
+          },
+          "dialects": {
+            "postgresql": {
+              "sql": "CASE WHEN \"users\".\"name\" IN ('foo', 'bar') THEN 1 ELSE 0 END"
+            },
+            "mysql": {
+              "sql": "CASE WHEN \"users\".\"name\" IN ('foo', 'bar') THEN 1 ELSE 0 END"
+            },
+            "sqlite": {
+              "sql": "CASE WHEN \"users\".\"name\" IN ('foo', 'bar') THEN 1 ELSE 0 END"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "test/cases/arel/visitors/to_sql_test.rb::Arel::Visitors::ToSQLTest::the to_sql visitor::Nodes::Case#test_0003_works without default branch",
+      "class": "Arel::Visitors::ToSQLTest::the to_sql visitor::Nodes::Case",
+      "name": "test_0003_works without default branch",
+      "line": 943,
+      "outcome": "pass",
+      "compiles": [
+        {
+          "occurrence": 0,
+          "line": 18,
+          "at": 947,
+          "node": "Arel::Nodes::Case",
+          "own": {
+            "visitor": "Arel::Visitors::ToSql",
+            "collector": "Arel::Collectors::SQLString",
+            "value": "CASE \"users\".\"name\" WHEN 'foo' THEN 1 END"
+          },
+          "dialects": {
+            "postgresql": {
+              "sql": "CASE \"users\".\"name\" WHEN 'foo' THEN 1 END"
+            },
+            "mysql": {
+              "sql": "CASE \"users\".\"name\" WHEN 'foo' THEN 1 END"
+            },
+            "sqlite": {
+              "sql": "CASE \"users\".\"name\" WHEN 'foo' THEN 1 END"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "test/cases/arel/visitors/to_sql_test.rb::Arel::Visitors::ToSQLTest::the to_sql visitor::Nodes::Case#test_0004_allows chaining multiple conditions",
+      "class": "Arel::Visitors::ToSQLTest::the to_sql visitor::Nodes::Case",
+      "name": "test_0004_allows chaining multiple conditions",
+      "line": 952,
+      "outcome": "pass",
+      "compiles": [
+        {
+          "occurrence": 0,
+          "line": 18,
+          "at": 958,
+          "node": "Arel::Nodes::Case",
+          "own": {
+            "visitor": "Arel::Visitors::ToSql",
+            "collector": "Arel::Collectors::SQLString",
+            "value": "CASE \"users\".\"name\" WHEN 'foo' THEN 1 WHEN 'bar' THEN 2 ELSE 0 END"
+          },
+          "dialects": {
+            "postgresql": {
+              "sql": "CASE \"users\".\"name\" WHEN 'foo' THEN 1 WHEN 'bar' THEN 2 ELSE 0 END"
+            },
+            "mysql": {
+              "sql": "CASE \"users\".\"name\" WHEN 'foo' THEN 1 WHEN 'bar' THEN 2 ELSE 0 END"
+            },
+            "sqlite": {
+              "sql": "CASE \"users\".\"name\" WHEN 'foo' THEN 1 WHEN 'bar' THEN 2 ELSE 0 END"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "test/cases/arel/visitors/to_sql_test.rb::Arel::Visitors::ToSQLTest::the to_sql visitor::Nodes::Case#test_0005_supports #when with two arguments and no #then",
+      "class": "Arel::Visitors::ToSQLTest::the to_sql visitor::Nodes::Case",
+      "name": "test_0005_supports #when with two arguments and no #then",
+      "line": 963,
+      "outcome": "pass",
+      "compiles": [
+        {
+          "occurrence": 0,
+          "line": 18,
+          "at": 968,
+          "node": "Arel::Nodes::Case",
+          "own": {
+            "visitor": "Arel::Visitors::ToSql",
+            "collector": "Arel::Collectors::SQLString",
+            "value": "CASE \"users\".\"name\" WHEN 'foo' THEN 1 WHEN 'bar' THEN 0 END"
+          },
+          "dialects": {
+            "postgresql": {
+              "sql": "CASE \"users\".\"name\" WHEN 'foo' THEN 1 WHEN 'bar' THEN 0 END"
+            },
+            "mysql": {
+              "sql": "CASE \"users\".\"name\" WHEN 'foo' THEN 1 WHEN 'bar' THEN 0 END"
+            },
+            "sqlite": {
+              "sql": "CASE \"users\".\"name\" WHEN 'foo' THEN 1 WHEN 'bar' THEN 0 END"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "test/cases/arel/visitors/to_sql_test.rb::Arel::Visitors::ToSQLTest::the to_sql visitor::Nodes::Case#test_0006_can be chained as a predicate",
+      "class": "Arel::Visitors::ToSQLTest::the to_sql visitor::Nodes::Case",
+      "name": "test_0006_can be chained as a predicate",
+      "line": 973,
+      "outcome": "pass",
+      "compiles": [
+        {
+          "occurrence": 0,
+          "line": 18,
+          "at": 976,
+          "node": "Arel::Nodes::Case",
+          "own": {
+            "visitor": "Arel::Visitors::ToSql",
+            "collector": "Arel::Collectors::SQLString",
+            "value": "CASE \"users\".\"name\" WHEN 'foo' THEN 'bar' ELSE 'baz' END"
+          },
+          "dialects": {
+            "postgresql": {
+              "sql": "CASE \"users\".\"name\" WHEN 'foo' THEN 'bar' ELSE 'baz' END"
+            },
+            "mysql": {
+              "sql": "CASE \"users\".\"name\" WHEN 'foo' THEN 'bar' ELSE 'baz' END"
+            },
+            "sqlite": {
+              "sql": "CASE \"users\".\"name\" WHEN 'foo' THEN 'bar' ELSE 'baz' END"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "test/cases/arel/visitors/to_sql_test.rb::Arel::Visitors::ToSQLTest::the to_sql visitor::Nodes::Cte#test_0001_handles CTEs with no MATERIALIZED modifier",
+      "class": "Arel::Visitors::ToSQLTest::the to_sql visitor::Nodes::Cte",
+      "name": "test_0001_handles CTEs with no MATERIALIZED modifier",
+      "line": 1021,
+      "outcome": "pass",
+      "compiles": [
+        {
+          "occurrence": 0,
+          "line": 18,
+          "at": 1024,
+          "node": "Arel::Nodes::Cte",
+          "own": {
+            "visitor": "Arel::Visitors::ToSql",
+            "collector": "Arel::Collectors::SQLString",
+            "value": "\"foo\" AS (SELECT * FROM \"bar\")"
+          },
+          "dialects": {
+            "postgresql": {
+              "sql": "\"foo\" AS (SELECT * FROM \"bar\")"
+            },
+            "mysql": {
+              "sql": "\"foo\" AS (SELECT * FROM \"bar\")"
+            },
+            "sqlite": {
+              "sql": "\"foo\" AS (SELECT * FROM \"bar\")"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "test/cases/arel/visitors/to_sql_test.rb::Arel::Visitors::ToSQLTest::the to_sql visitor::Nodes::Cte#test_0002_handles CTEs with a MATERIALIZED modifier",
+      "class": "Arel::Visitors::ToSQLTest::the to_sql visitor::Nodes::Cte",
+      "name": "test_0002_handles CTEs with a MATERIALIZED modifier",
+      "line": 1029,
+      "outcome": "pass",
+      "compiles": [
+        {
+          "occurrence": 0,
+          "line": 18,
+          "at": 1032,
+          "node": "Arel::Nodes::Cte",
+          "own": {
+            "visitor": "Arel::Visitors::ToSql",
+            "collector": "Arel::Collectors::SQLString",
+            "value": "\"foo\" AS MATERIALIZED (SELECT * FROM \"bar\")"
+          },
+          "dialects": {
+            "postgresql": {
+              "sql": "\"foo\" AS MATERIALIZED (SELECT * FROM \"bar\")"
+            },
+            "mysql": {
+              "sql": "\"foo\" AS (SELECT * FROM \"bar\")"
+            },
+            "sqlite": {
+              "sql": "\"foo\" AS MATERIALIZED (SELECT * FROM \"bar\")"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "test/cases/arel/visitors/to_sql_test.rb::Arel::Visitors::ToSQLTest::the to_sql visitor::Nodes::Cte#test_0003_handles CTEs with a NOT MATERIALIZED modifier",
+      "class": "Arel::Visitors::ToSQLTest::the to_sql visitor::Nodes::Cte",
+      "name": "test_0003_handles CTEs with a NOT MATERIALIZED modifier",
+      "line": 1037,
+      "outcome": "pass",
+      "compiles": [
+        {
+          "occurrence": 0,
+          "line": 18,
+          "at": 1040,
+          "node": "Arel::Nodes::Cte",
+          "own": {
+            "visitor": "Arel::Visitors::ToSql",
+            "collector": "Arel::Collectors::SQLString",
+            "value": "\"foo\" AS NOT MATERIALIZED (SELECT * FROM \"bar\")"
+          },
+          "dialects": {
+            "postgresql": {
+              "sql": "\"foo\" AS NOT MATERIALIZED (SELECT * FROM \"bar\")"
+            },
+            "mysql": {
+              "sql": "\"foo\" AS (SELECT * FROM \"bar\")"
+            },
+            "sqlite": {
+              "sql": "\"foo\" AS NOT MATERIALIZED (SELECT * FROM \"bar\")"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "test/cases/arel/visitors/to_sql_test.rb::Arel::Visitors::ToSQLTest::the to_sql visitor::Nodes::DoesNotMatch#test_0001_should know how to visit",
+      "class": "Arel::Visitors::ToSQLTest::the to_sql visitor::Nodes::DoesNotMatch",
+      "name": "test_0001_should know how to visit",
+      "line": 431,
+      "outcome": "pass",
+      "compiles": [
+        {
+          "occurrence": 0,
+          "line": 18,
+          "at": 433,
+          "node": "Arel::Nodes::DoesNotMatch",
+          "own": {
+            "visitor": "Arel::Visitors::ToSql",
+            "collector": "Arel::Collectors::SQLString",
+            "value": "\"users\".\"name\" NOT LIKE 'foo%'"
+          },
+          "dialects": {
+            "postgresql": {
+              "sql": "\"users\".\"name\" NOT ILIKE 'foo%'"
+            },
+            "mysql": {
+              "sql": "\"users\".\"name\" NOT LIKE 'foo%'"
+            },
+            "sqlite": {
+              "sql": "\"users\".\"name\" NOT LIKE 'foo%'"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "test/cases/arel/visitors/to_sql_test.rb::Arel::Visitors::ToSQLTest::the to_sql visitor::Nodes::DoesNotMatch#test_0002_can handle ESCAPE",
+      "class": "Arel::Visitors::ToSQLTest::the to_sql visitor::Nodes::DoesNotMatch",
+      "name": "test_0002_can handle ESCAPE",
+      "line": 438,
+      "outcome": "pass",
+      "compiles": [
+        {
+          "occurrence": 0,
+          "line": 18,
+          "at": 440,
+          "node": "Arel::Nodes::DoesNotMatch",
+          "own": {
+            "visitor": "Arel::Visitors::ToSql",
+            "collector": "Arel::Collectors::SQLString",
+            "value": "\"users\".\"name\" NOT LIKE 'foo!%' ESCAPE '!'"
+          },
+          "dialects": {
+            "postgresql": {
+              "sql": "\"users\".\"name\" NOT ILIKE 'foo!%' ESCAPE '!'"
+            },
+            "mysql": {
+              "sql": "\"users\".\"name\" NOT LIKE 'foo!%' ESCAPE '!'"
+            },
+            "sqlite": {
+              "sql": "\"users\".\"name\" NOT LIKE 'foo!%' ESCAPE '!'"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "test/cases/arel/visitors/to_sql_test.rb::Arel::Visitors::ToSQLTest::the to_sql visitor::Nodes::DoesNotMatch#test_0003_can handle subqueries",
+      "class": "Arel::Visitors::ToSQLTest::the to_sql visitor::Nodes::DoesNotMatch",
+      "name": "test_0003_can handle subqueries",
+      "line": 445,
+      "outcome": "pass",
+      "compiles": [
+        {
+          "occurrence": 0,
+          "line": 18,
+          "at": 448,
+          "node": "Arel::Nodes::In",
+          "own": {
+            "visitor": "Arel::Visitors::ToSql",
+            "collector": "Arel::Collectors::SQLString",
+            "value": "\"users\".\"id\" IN (SELECT id FROM \"users\" WHERE \"users\".\"name\" NOT LIKE 'foo%')"
+          },
+          "dialects": {
+            "postgresql": {
+              "sql": "\"users\".\"id\" IN (SELECT id FROM \"users\" WHERE \"users\".\"name\" NOT ILIKE 'foo%')"
+            },
+            "mysql": {
+              "sql": "\"users\".\"id\" IN (SELECT id FROM \"users\" WHERE \"users\".\"name\" NOT LIKE 'foo%')"
+            },
+            "sqlite": {
+              "sql": "\"users\".\"id\" IN (SELECT id FROM \"users\" WHERE \"users\".\"name\" NOT LIKE 'foo%')"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "test/cases/arel/visitors/to_sql_test.rb::Arel::Visitors::ToSQLTest::the to_sql visitor::Nodes::Equality#test_0001_should escape strings",
+      "class": "Arel::Visitors::ToSQLTest::the to_sql visitor::Nodes::Equality",
+      "name": "test_0001_should escape strings",
+      "line": 193,
+      "outcome": "pass",
+      "compiles": [
+        {
+          "occurrence": 0,
+          "line": 18,
+          "at": 195,
+          "node": "Arel::Nodes::Equality",
+          "own": {
+            "visitor": "Arel::Visitors::ToSql",
+            "collector": "Arel::Collectors::SQLString",
+            "value": "\"users\".\"name\" = 'Aaron Patterson'"
+          },
+          "dialects": {
+            "postgresql": {
+              "sql": "\"users\".\"name\" = 'Aaron Patterson'"
+            },
+            "mysql": {
+              "sql": "\"users\".\"name\" = 'Aaron Patterson'"
+            },
+            "sqlite": {
+              "sql": "\"users\".\"name\" = 'Aaron Patterson'"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "test/cases/arel/visitors/to_sql_test.rb::Arel::Visitors::ToSQLTest::the to_sql visitor::Nodes::Equality#test_0002_should handle false",
+      "class": "Arel::Visitors::ToSQLTest::the to_sql visitor::Nodes::Equality",
+      "name": "test_0002_should handle false",
+      "line": 200,
+      "outcome": "pass",
+      "compiles": [
+        {
+          "occurrence": 0,
+          "line": 18,
+          "at": 203,
+          "node": "Arel::Nodes::Equality",
+          "own": {
+            "visitor": "Arel::Visitors::ToSql",
+            "collector": "Arel::Collectors::SQLString",
+            "value": "'f' = 'f'"
+          },
+          "dialects": {
+            "postgresql": {
+              "sql": "'f' = 'f'"
+            },
+            "mysql": {
+              "sql": "'f' = 'f'"
+            },
+            "sqlite": {
+              "sql": "'f' = 'f'"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "test/cases/arel/visitors/to_sql_test.rb::Arel::Visitors::ToSQLTest::the to_sql visitor::Nodes::Equality#test_0003_should handle nil",
+      "class": "Arel::Visitors::ToSQLTest::the to_sql visitor::Nodes::Equality",
+      "name": "test_0003_should handle nil",
+      "line": 207,
+      "outcome": "pass",
+      "compiles": [
+        {
+          "occurrence": 0,
+          "line": 18,
+          "at": 208,
+          "node": "Arel::Nodes::Equality",
+          "own": {
+            "visitor": "Arel::Visitors::ToSql",
+            "collector": "Arel::Collectors::SQLString",
+            "value": "\"users\".\"name\" IS NULL"
+          },
+          "dialects": {
+            "postgresql": {
+              "sql": "\"users\".\"name\" IS NULL"
+            },
+            "mysql": {
+              "sql": "\"users\".\"name\" IS NULL"
+            },
+            "sqlite": {
+              "sql": "\"users\".\"name\" IS NULL"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "test/cases/arel/visitors/to_sql_test.rb::Arel::Visitors::ToSQLTest::the to_sql visitor::Nodes::Fragments#test_0001_joins subexpressions",
+      "class": "Arel::Visitors::ToSQLTest::the to_sql visitor::Nodes::Fragments",
+      "name": "test_0001_joins subexpressions",
+      "line": 1047,
+      "outcome": "pass",
+      "compiles": [
+        {
+          "occurrence": 0,
+          "line": 18,
+          "at": 1049,
+          "node": "Arel::Nodes::Fragments",
+          "own": {
+            "visitor": "Arel::Visitors::ToSql",
+            "collector": "Arel::Collectors::SQLString",
+            "value": "SELECT foo, bar  FROM customers"
+          },
+          "dialects": {
+            "postgresql": {
+              "sql": "SELECT foo, bar  FROM customers"
+            },
+            "mysql": {
+              "sql": "SELECT foo, bar  FROM customers"
+            },
+            "sqlite": {
+              "sql": "SELECT foo, bar  FROM customers"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "test/cases/arel/visitors/to_sql_test.rb::Arel::Visitors::ToSQLTest::the to_sql visitor::Nodes::Fragments#test_0002_can be built by adding SQL fragments one at a time",
+      "class": "Arel::Visitors::ToSQLTest::the to_sql visitor::Nodes::Fragments",
+      "name": "test_0002_can be built by adding SQL fragments one at a time",
+      "line": 1052,
+      "outcome": "pass",
+      "compiles": [
+        {
+          "occurrence": 0,
+          "line": 18,
+          "at": 1056,
+          "node": "Arel::Nodes::Fragments",
+          "own": {
+            "visitor": "Arel::Visitors::ToSql",
+            "collector": "Arel::Collectors::SQLString",
+            "value": "SELECT foo, bar FROM customers GROUP BY foo"
+          },
+          "dialects": {
+            "postgresql": {
+              "sql": "SELECT foo, bar FROM customers GROUP BY foo"
+            },
+            "mysql": {
+              "sql": "SELECT foo, bar FROM customers GROUP BY foo"
+            },
+            "sqlite": {
+              "sql": "SELECT foo, bar FROM customers GROUP BY foo"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "test/cases/arel/visitors/to_sql_test.rb::Arel::Visitors::ToSQLTest::the to_sql visitor::Nodes::Grouping#test_0001_wraps nested groupings in brackets only once",
+      "class": "Arel::Visitors::ToSQLTest::the to_sql visitor::Nodes::Grouping",
+      "name": "test_0001_wraps nested groupings in brackets only once",
+      "line": 214,
+      "outcome": "pass",
+      "compiles": [
+        {
+          "occurrence": 0,
+          "line": 18,
+          "at": 215,
+          "node": "Arel::Nodes::Grouping",
+          "own": {
+            "visitor": "Arel::Visitors::ToSql",
+            "collector": "Arel::Collectors::SQLString",
+            "value": "('foo')"
+          },
+          "dialects": {
+            "postgresql": {
+              "sql": "('foo')"
+            },
+            "mysql": {
+              "sql": "('foo')"
+            },
+            "sqlite": {
+              "sql": "('foo')"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "test/cases/arel/visitors/to_sql_test.rb::Arel::Visitors::ToSQLTest::the to_sql visitor::Nodes::In#test_0001_should know how to visit",
+      "class": "Arel::Visitors::ToSQLTest::the to_sql visitor::Nodes::In",
+      "name": "test_0001_should know how to visit",
+      "line": 492,
+      "outcome": "pass",
+      "compiles": [
+        {
+          "occurrence": 0,
+          "line": 18,
+          "at": 494,
+          "node": "Arel::Nodes::In",
+          "own": {
+            "visitor": "Arel::Visitors::ToSql",
+            "collector": "Arel::Collectors::SQLString",
+            "value": "\"users\".\"id\" IN (1, 2, 3)"
+          },
+          "dialects": {
+            "postgresql": {
+              "sql": "\"users\".\"id\" IN (1, 2, 3)"
+            },
+            "mysql": {
+              "sql": "\"users\".\"id\" IN (1, 2, 3)"
+            },
+            "sqlite": {
+              "sql": "\"users\".\"id\" IN (1, 2, 3)"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "test/cases/arel/visitors/to_sql_test.rb::Arel::Visitors::ToSQLTest::the to_sql visitor::Nodes::In#test_0002_should return 1=0 when empty right which is always false",
+      "class": "Arel::Visitors::ToSQLTest::the to_sql visitor::Nodes::In",
+      "name": "test_0002_should return 1=0 when empty right which is always false",
+      "line": 499,
+      "outcome": "pass",
+      "compiles": [
+        {
+          "occurrence": 0,
+          "line": 18,
+          "at": 501,
+          "node": "Arel::Nodes::In",
+          "own": {
+            "visitor": "Arel::Visitors::ToSql",
+            "collector": "Arel::Collectors::SQLString",
+            "value": "1=0"
+          },
+          "dialects": {
+            "postgresql": {
+              "sql": "1=0"
+            },
+            "mysql": {
+              "sql": "1=0"
+            },
+            "sqlite": {
+              "sql": "1=0"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "test/cases/arel/visitors/to_sql_test.rb::Arel::Visitors::ToSQLTest::the to_sql visitor::Nodes::In#test_0003_can handle two dot ranges",
+      "class": "Arel::Visitors::ToSQLTest::the to_sql visitor::Nodes::In",
+      "name": "test_0003_can handle two dot ranges",
+      "line": 504,
+      "outcome": "pass",
+      "compiles": [
+        {
+          "occurrence": 0,
+          "line": 18,
+          "at": 506,
+          "node": "Arel::Nodes::Between",
+          "own": {
+            "visitor": "Arel::Visitors::ToSql",
+            "collector": "Arel::Collectors::SQLString",
+            "value": "\"users\".\"id\" BETWEEN 1 AND 3"
+          },
+          "dialects": {
+            "postgresql": {
+              "sql": "\"users\".\"id\" BETWEEN 1 AND 3"
+            },
+            "mysql": {
+              "sql": "\"users\".\"id\" BETWEEN 1 AND 3"
+            },
+            "sqlite": {
+              "sql": "\"users\".\"id\" BETWEEN 1 AND 3"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "test/cases/arel/visitors/to_sql_test.rb::Arel::Visitors::ToSQLTest::the to_sql visitor::Nodes::In#test_0004_can handle three dot ranges",
+      "class": "Arel::Visitors::ToSQLTest::the to_sql visitor::Nodes::In",
+      "name": "test_0004_can handle three dot ranges",
+      "line": 511,
+      "outcome": "pass",
+      "compiles": [
+        {
+          "occurrence": 0,
+          "line": 18,
+          "at": 513,
+          "node": "Arel::Nodes::And",
+          "own": {
+            "visitor": "Arel::Visitors::ToSql",
+            "collector": "Arel::Collectors::SQLString",
+            "value": "\"users\".\"id\" >= 1 AND \"users\".\"id\" < 3"
+          },
+          "dialects": {
+            "postgresql": {
+              "sql": "\"users\".\"id\" >= 1 AND \"users\".\"id\" < 3"
+            },
+            "mysql": {
+              "sql": "\"users\".\"id\" >= 1 AND \"users\".\"id\" < 3"
+            },
+            "sqlite": {
+              "sql": "\"users\".\"id\" >= 1 AND \"users\".\"id\" < 3"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "test/cases/arel/visitors/to_sql_test.rb::Arel::Visitors::ToSQLTest::the to_sql visitor::Nodes::In#test_0005_can handle ranges bounded by infinity",
+      "class": "Arel::Visitors::ToSQLTest::the to_sql visitor::Nodes::In",
+      "name": "test_0005_can handle ranges bounded by infinity",
+      "line": 518,
+      "outcome": "pass",
+      "compiles": [
+        {
+          "occurrence": 0,
+          "line": 18,
+          "at": 520,
+          "node": "Arel::Nodes::GreaterThanOrEqual",
+          "own": {
+            "visitor": "Arel::Visitors::ToSql",
+            "collector": "Arel::Collectors::SQLString",
+            "value": "\"users\".\"id\" >= 1"
+          },
+          "dialects": {
+            "postgresql": {
+              "sql": "\"users\".\"id\" >= 1"
+            },
+            "mysql": {
+              "sql": "\"users\".\"id\" >= 1"
+            },
+            "sqlite": {
+              "sql": "\"users\".\"id\" >= 1"
+            }
+          }
+        },
+        {
+          "occurrence": 1,
+          "line": 18,
+          "at": 524,
+          "node": "Arel::Nodes::LessThanOrEqual",
+          "own": {
+            "visitor": "Arel::Visitors::ToSql",
+            "collector": "Arel::Collectors::SQLString",
+            "value": "\"users\".\"id\" <= 3"
+          },
+          "dialects": {
+            "postgresql": {
+              "sql": "\"users\".\"id\" <= 3"
+            },
+            "mysql": {
+              "sql": "\"users\".\"id\" <= 3"
+            },
+            "sqlite": {
+              "sql": "\"users\".\"id\" <= 3"
+            }
+          }
+        },
+        {
+          "occurrence": 2,
+          "line": 18,
+          "at": 528,
+          "node": "Arel::Nodes::LessThan",
+          "own": {
+            "visitor": "Arel::Visitors::ToSql",
+            "collector": "Arel::Collectors::SQLString",
+            "value": "\"users\".\"id\" < 3"
+          },
+          "dialects": {
+            "postgresql": {
+              "sql": "\"users\".\"id\" < 3"
+            },
+            "mysql": {
+              "sql": "\"users\".\"id\" < 3"
+            },
+            "sqlite": {
+              "sql": "\"users\".\"id\" < 3"
+            }
+          }
+        },
+        {
+          "occurrence": 3,
+          "line": 18,
+          "at": 532,
+          "node": "Arel::Nodes::NotIn",
+          "own": {
+            "visitor": "Arel::Visitors::ToSql",
+            "collector": "Arel::Collectors::SQLString",
+            "value": "1=1"
+          },
+          "dialects": {
+            "postgresql": {
+              "sql": "1=1"
+            },
+            "mysql": {
+              "sql": "1=1"
+            },
+            "sqlite": {
+              "sql": "1=1"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "test/cases/arel/visitors/to_sql_test.rb::Arel::Visitors::ToSQLTest::the to_sql visitor::Nodes::In#test_0006_can handle subqueries",
+      "class": "Arel::Visitors::ToSQLTest::the to_sql visitor::Nodes::In",
+      "name": "test_0006_can handle subqueries",
+      "line": 535,
+      "outcome": "pass",
+      "compiles": [
+        {
+          "occurrence": 0,
+          "line": 18,
+          "at": 539,
+          "node": "Arel::Nodes::In",
+          "own": {
+            "visitor": "Arel::Visitors::ToSql",
+            "collector": "Arel::Collectors::SQLString",
+            "value": "\"users\".\"id\" IN (SELECT id FROM \"users\" WHERE \"users\".\"name\" = 'Aaron')"
+          },
+          "dialects": {
+            "postgresql": {
+              "sql": "\"users\".\"id\" IN (SELECT id FROM \"users\" WHERE \"users\".\"name\" = 'Aaron')"
+            },
+            "mysql": {
+              "sql": "\"users\".\"id\" IN (SELECT id FROM \"users\" WHERE \"users\".\"name\" = 'Aaron')"
+            },
+            "sqlite": {
+              "sql": "\"users\".\"id\" IN (SELECT id FROM \"users\" WHERE \"users\".\"name\" = 'Aaron')"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "test/cases/arel/visitors/to_sql_test.rb::Arel::Visitors::ToSQLTest::the to_sql visitor::Nodes::In#test_0007_is not preparable when an array",
+      "class": "Arel::Visitors::ToSQLTest::the to_sql visitor::Nodes::In",
+      "name": "test_0007_is not preparable when an array",
+      "line": 544,
+      "outcome": "pass",
+      "compiles": [
+        {
+          "occurrence": 0,
+          "line": 548,
+          "at": 548,
+          "node": "Arel::Nodes::In",
+          "own": {
+            "visitor": "Arel::Visitors::ToSql",
+            "collector": "Arel::Collectors::SQLString",
+            "value": "\"users\".\"id\" IN (1, 2, 3)"
+          },
+          "dialects": {
+            "postgresql": {
+              "sql": "\"users\".\"id\" IN (1, 2, 3)"
+            },
+            "mysql": {
+              "sql": "\"users\".\"id\" IN (1, 2, 3)"
+            },
+            "sqlite": {
+              "sql": "\"users\".\"id\" IN (1, 2, 3)"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "test/cases/arel/visitors/to_sql_test.rb::Arel::Visitors::ToSQLTest::the to_sql visitor::Nodes::In#test_0008_is preparable when a subselect",
+      "class": "Arel::Visitors::ToSQLTest::the to_sql visitor::Nodes::In",
+      "name": "test_0008_is preparable when a subselect",
+      "line": 552,
+      "outcome": "pass",
+      "compiles": [
+        {
+          "occurrence": 0,
+          "line": 558,
+          "at": 558,
+          "node": "Arel::Nodes::In",
+          "own": {
+            "visitor": "Arel::Visitors::ToSql",
+            "collector": "Arel::Collectors::SQLString",
+            "value": "\"users\".\"id\" IN (SELECT \"users\".\"id\" FROM \"users\" WHERE \"users\".\"name\" = 'Aaron')"
+          },
+          "dialects": {
+            "postgresql": {
+              "sql": "\"users\".\"id\" IN (SELECT \"users\".\"id\" FROM \"users\" WHERE \"users\".\"name\" = 'Aaron')"
+            },
+            "mysql": {
+              "sql": "\"users\".\"id\" IN (SELECT \"users\".\"id\" FROM \"users\" WHERE \"users\".\"name\" = 'Aaron')"
+            },
+            "sqlite": {
+              "sql": "\"users\".\"id\" IN (SELECT \"users\".\"id\" FROM \"users\" WHERE \"users\".\"name\" = 'Aaron')"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "test/cases/arel/visitors/to_sql_test.rb::Arel::Visitors::ToSQLTest::the to_sql visitor::Nodes::InfixOperation#test_0001_should handle Multiplication",
+      "class": "Arel::Visitors::ToSQLTest::the to_sql visitor::Nodes::InfixOperation",
+      "name": "test_0001_should handle Multiplication",
+      "line": 564,
+      "outcome": "pass",
+      "compiles": [
+        {
+          "occurrence": 0,
+          "line": 18,
+          "at": 566,
+          "node": "Arel::Nodes::Multiplication",
+          "own": {
+            "visitor": "Arel::Visitors::ToSql",
+            "collector": "Arel::Collectors::SQLString",
+            "value": "\"products\".\"price\" * \"currency_rates\".\"rate\""
+          },
+          "dialects": {
+            "postgresql": {
+              "sql": "\"products\".\"price\" * \"currency_rates\".\"rate\""
+            },
+            "mysql": {
+              "sql": "\"products\".\"price\" * \"currency_rates\".\"rate\""
+            },
+            "sqlite": {
+              "sql": "\"products\".\"price\" * \"currency_rates\".\"rate\""
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "test/cases/arel/visitors/to_sql_test.rb::Arel::Visitors::ToSQLTest::the to_sql visitor::Nodes::InfixOperation#test_0002_should handle Division",
+      "class": "Arel::Visitors::ToSQLTest::the to_sql visitor::Nodes::InfixOperation",
+      "name": "test_0002_should handle Division",
+      "line": 569,
+      "outcome": "pass",
+      "compiles": [
+        {
+          "occurrence": 0,
+          "line": 18,
+          "at": 571,
+          "node": "Arel::Nodes::Division",
+          "own": {
+            "visitor": "Arel::Visitors::ToSql",
+            "collector": "Arel::Collectors::SQLString",
+            "value": "\"products\".\"price\" / 5"
+          },
+          "dialects": {
+            "postgresql": {
+              "sql": "\"products\".\"price\" / 5"
+            },
+            "mysql": {
+              "sql": "\"products\".\"price\" / 5"
+            },
+            "sqlite": {
+              "sql": "\"products\".\"price\" / 5"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "test/cases/arel/visitors/to_sql_test.rb::Arel::Visitors::ToSQLTest::the to_sql visitor::Nodes::InfixOperation#test_0003_should handle Addition",
+      "class": "Arel::Visitors::ToSQLTest::the to_sql visitor::Nodes::InfixOperation",
+      "name": "test_0003_should handle Addition",
+      "line": 574,
+      "outcome": "pass",
+      "compiles": [
+        {
+          "occurrence": 0,
+          "line": 18,
+          "at": 576,
+          "node": "Arel::Nodes::Grouping",
+          "own": {
+            "visitor": "Arel::Visitors::ToSql",
+            "collector": "Arel::Collectors::SQLString",
+            "value": "(\"products\".\"price\" + 6)"
+          },
+          "dialects": {
+            "postgresql": {
+              "sql": "(\"products\".\"price\" + 6)"
+            },
+            "mysql": {
+              "sql": "(\"products\".\"price\" + 6)"
+            },
+            "sqlite": {
+              "sql": "(\"products\".\"price\" + 6)"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "test/cases/arel/visitors/to_sql_test.rb::Arel::Visitors::ToSQLTest::the to_sql visitor::Nodes::InfixOperation#test_0004_should handle Subtraction",
+      "class": "Arel::Visitors::ToSQLTest::the to_sql visitor::Nodes::InfixOperation",
+      "name": "test_0004_should handle Subtraction",
+      "line": 579,
+      "outcome": "pass",
+      "compiles": [
+        {
+          "occurrence": 0,
+          "line": 18,
+          "at": 581,
+          "node": "Arel::Nodes::Grouping",
+          "own": {
+            "visitor": "Arel::Visitors::ToSql",
+            "collector": "Arel::Collectors::SQLString",
+            "value": "(\"products\".\"price\" - 7)"
+          },
+          "dialects": {
+            "postgresql": {
+              "sql": "(\"products\".\"price\" - 7)"
+            },
+            "mysql": {
+              "sql": "(\"products\".\"price\" - 7)"
+            },
+            "sqlite": {
+              "sql": "(\"products\".\"price\" - 7)"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "test/cases/arel/visitors/to_sql_test.rb::Arel::Visitors::ToSQLTest::the to_sql visitor::Nodes::InfixOperation#test_0005_should handle Concatenation",
+      "class": "Arel::Visitors::ToSQLTest::the to_sql visitor::Nodes::InfixOperation",
+      "name": "test_0005_should handle Concatenation",
+      "line": 584,
+      "outcome": "pass",
+      "compiles": [
+        {
+          "occurrence": 0,
+          "line": 18,
+          "at": 587,
+          "node": "Arel::Nodes::Concat",
+          "own": {
+            "visitor": "Arel::Visitors::ToSql",
+            "collector": "Arel::Collectors::SQLString",
+            "value": "\"users\".\"name\" || \"users\".\"name\""
+          },
+          "dialects": {
+            "postgresql": {
+              "sql": "\"users\".\"name\" || \"users\".\"name\""
+            },
+            "mysql": {
+              "sql": " CONCAT(\"users\".\"name\", \"users\".\"name\") "
+            },
+            "sqlite": {
+              "sql": "\"users\".\"name\" || \"users\".\"name\""
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "test/cases/arel/visitors/to_sql_test.rb::Arel::Visitors::ToSQLTest::the to_sql visitor::Nodes::InfixOperation#test_0006_should handle Contains",
+      "class": "Arel::Visitors::ToSQLTest::the to_sql visitor::Nodes::InfixOperation",
+      "name": "test_0006_should handle Contains",
+      "line": 590,
+      "outcome": "pass",
+      "compiles": [
+        {
+          "occurrence": 0,
+          "line": 18,
+          "at": 593,
+          "node": "Arel::Nodes::Contains",
+          "own": {
+            "visitor": "Arel::Visitors::ToSql",
+            "collector": "Arel::Collectors::SQLString",
+            "value": "\"users\".\"name\" @> \"users\".\"name\""
+          },
+          "dialects": {
+            "postgresql": {
+              "sql": "\"users\".\"name\" @> \"users\".\"name\""
+            },
+            "mysql": {
+              "sql": "\"users\".\"name\" @> \"users\".\"name\""
+            },
+            "sqlite": {
+              "sql": "\"users\".\"name\" @> \"users\".\"name\""
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "test/cases/arel/visitors/to_sql_test.rb::Arel::Visitors::ToSQLTest::the to_sql visitor::Nodes::InfixOperation#test_0007_should handle Overlaps",
+      "class": "Arel::Visitors::ToSQLTest::the to_sql visitor::Nodes::InfixOperation",
+      "name": "test_0007_should handle Overlaps",
+      "line": 596,
+      "outcome": "pass",
+      "compiles": [
+        {
+          "occurrence": 0,
+          "line": 18,
+          "at": 599,
+          "node": "Arel::Nodes::Overlaps",
+          "own": {
+            "visitor": "Arel::Visitors::ToSql",
+            "collector": "Arel::Collectors::SQLString",
+            "value": "\"users\".\"name\" && \"users\".\"name\""
+          },
+          "dialects": {
+            "postgresql": {
+              "sql": "\"users\".\"name\" && \"users\".\"name\""
+            },
+            "mysql": {
+              "sql": "\"users\".\"name\" && \"users\".\"name\""
+            },
+            "sqlite": {
+              "sql": "\"users\".\"name\" && \"users\".\"name\""
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "test/cases/arel/visitors/to_sql_test.rb::Arel::Visitors::ToSQLTest::the to_sql visitor::Nodes::InfixOperation#test_0008_should handle BitwiseAnd",
+      "class": "Arel::Visitors::ToSQLTest::the to_sql visitor::Nodes::InfixOperation",
+      "name": "test_0008_should handle BitwiseAnd",
+      "line": 602,
+      "outcome": "pass",
+      "compiles": [
+        {
+          "occurrence": 0,
+          "line": 18,
+          "at": 604,
+          "node": "Arel::Nodes::Grouping",
+          "own": {
+            "visitor": "Arel::Visitors::ToSql",
+            "collector": "Arel::Collectors::SQLString",
+            "value": "(\"products\".\"bitmap\" & 16)"
+          },
+          "dialects": {
+            "postgresql": {
+              "sql": "(\"products\".\"bitmap\" & 16)"
+            },
+            "mysql": {
+              "sql": "(\"products\".\"bitmap\" & 16)"
+            },
+            "sqlite": {
+              "sql": "(\"products\".\"bitmap\" & 16)"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "test/cases/arel/visitors/to_sql_test.rb::Arel::Visitors::ToSQLTest::the to_sql visitor::Nodes::InfixOperation#test_0009_should handle BitwiseOr",
+      "class": "Arel::Visitors::ToSQLTest::the to_sql visitor::Nodes::InfixOperation",
+      "name": "test_0009_should handle BitwiseOr",
+      "line": 607,
+      "outcome": "pass",
+      "compiles": [
+        {
+          "occurrence": 0,
+          "line": 18,
+          "at": 609,
+          "node": "Arel::Nodes::Grouping",
+          "own": {
+            "visitor": "Arel::Visitors::ToSql",
+            "collector": "Arel::Collectors::SQLString",
+            "value": "(\"products\".\"bitmap\" | 16)"
+          },
+          "dialects": {
+            "postgresql": {
+              "sql": "(\"products\".\"bitmap\" | 16)"
+            },
+            "mysql": {
+              "sql": "(\"products\".\"bitmap\" | 16)"
+            },
+            "sqlite": {
+              "sql": "(\"products\".\"bitmap\" | 16)"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "test/cases/arel/visitors/to_sql_test.rb::Arel::Visitors::ToSQLTest::the to_sql visitor::Nodes::InfixOperation#test_0010_should handle BitwiseXor",
+      "class": "Arel::Visitors::ToSQLTest::the to_sql visitor::Nodes::InfixOperation",
+      "name": "test_0010_should handle BitwiseXor",
+      "line": 612,
+      "outcome": "pass",
+      "compiles": [
+        {
+          "occurrence": 0,
+          "line": 18,
+          "at": 614,
+          "node": "Arel::Nodes::Grouping",
+          "own": {
+            "visitor": "Arel::Visitors::ToSql",
+            "collector": "Arel::Collectors::SQLString",
+            "value": "(\"products\".\"bitmap\" ^ 16)"
+          },
+          "dialects": {
+            "postgresql": {
+              "sql": "(\"products\".\"bitmap\" ^ 16)"
+            },
+            "mysql": {
+              "sql": "(\"products\".\"bitmap\" ^ 16)"
+            },
+            "sqlite": {
+              "sql": "(\"products\".\"bitmap\" ^ 16)"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "test/cases/arel/visitors/to_sql_test.rb::Arel::Visitors::ToSQLTest::the to_sql visitor::Nodes::InfixOperation#test_0011_should handle BitwiseShiftLeft",
+      "class": "Arel::Visitors::ToSQLTest::the to_sql visitor::Nodes::InfixOperation",
+      "name": "test_0011_should handle BitwiseShiftLeft",
+      "line": 617,
+      "outcome": "pass",
+      "compiles": [
+        {
+          "occurrence": 0,
+          "line": 18,
+          "at": 619,
+          "node": "Arel::Nodes::Grouping",
+          "own": {
+            "visitor": "Arel::Visitors::ToSql",
+            "collector": "Arel::Collectors::SQLString",
+            "value": "(\"products\".\"bitmap\" << 4)"
+          },
+          "dialects": {
+            "postgresql": {
+              "sql": "(\"products\".\"bitmap\" << 4)"
+            },
+            "mysql": {
+              "sql": "(\"products\".\"bitmap\" << 4)"
+            },
+            "sqlite": {
+              "sql": "(\"products\".\"bitmap\" << 4)"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "test/cases/arel/visitors/to_sql_test.rb::Arel::Visitors::ToSQLTest::the to_sql visitor::Nodes::InfixOperation#test_0012_should handle BitwiseShiftRight",
+      "class": "Arel::Visitors::ToSQLTest::the to_sql visitor::Nodes::InfixOperation",
+      "name": "test_0012_should handle BitwiseShiftRight",
+      "line": 622,
+      "outcome": "pass",
+      "compiles": [
+        {
+          "occurrence": 0,
+          "line": 18,
+          "at": 624,
+          "node": "Arel::Nodes::Grouping",
+          "own": {
+            "visitor": "Arel::Visitors::ToSql",
+            "collector": "Arel::Collectors::SQLString",
+            "value": "(\"products\".\"bitmap\" >> 4)"
+          },
+          "dialects": {
+            "postgresql": {
+              "sql": "(\"products\".\"bitmap\" >> 4)"
+            },
+            "mysql": {
+              "sql": "(\"products\".\"bitmap\" >> 4)"
+            },
+            "sqlite": {
+              "sql": "(\"products\".\"bitmap\" >> 4)"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "test/cases/arel/visitors/to_sql_test.rb::Arel::Visitors::ToSQLTest::the to_sql visitor::Nodes::InfixOperation#test_0013_should handle arbitrary operators",
+      "class": "Arel::Visitors::ToSQLTest::the to_sql visitor::Nodes::InfixOperation",
+      "name": "test_0013_should handle arbitrary operators",
+      "line": 627,
+      "outcome": "pass",
+      "compiles": [
+        {
+          "occurrence": 0,
+          "line": 18,
+          "at": 633,
+          "node": "Arel::Nodes::InfixOperation",
+          "own": {
+            "visitor": "Arel::Visitors::ToSql",
+            "collector": "Arel::Collectors::SQLString",
+            "value": "\"products\".\"name\" && \"products\".\"name\""
+          },
+          "dialects": {
+            "postgresql": {
+              "sql": "\"products\".\"name\" && \"products\".\"name\""
+            },
+            "mysql": {
+              "sql": "\"products\".\"name\" && \"products\".\"name\""
+            },
+            "sqlite": {
+              "sql": "\"products\".\"name\" && \"products\".\"name\""
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "test/cases/arel/visitors/to_sql_test.rb::Arel::Visitors::ToSQLTest::the to_sql visitor::Nodes::IsDistinctFrom#test_0001_should handle column names on both sides",
+      "class": "Arel::Visitors::ToSQLTest::the to_sql visitor::Nodes::IsDistinctFrom",
+      "name": "test_0001_should handle column names on both sides",
+      "line": 257,
+      "outcome": "pass",
+      "compiles": [
+        {
+          "occurrence": 0,
+          "line": 18,
+          "at": 259,
+          "node": "Arel::Nodes::IsDistinctFrom",
+          "own": {
+            "visitor": "Arel::Visitors::ToSql",
+            "collector": "Arel::Collectors::SQLString",
+            "value": "CASE WHEN \"users\".\"first_name\" = \"users\".\"last_name\" OR (\"users\".\"first_name\" IS NULL AND \"users\".\"last_name\" IS NULL) THEN 0 ELSE 1 END = 1"
+          },
+          "dialects": {
+            "postgresql": {
+              "sql": "\"users\".\"first_name\" IS DISTINCT FROM \"users\".\"last_name\""
+            },
+            "mysql": {
+              "sql": "NOT \"users\".\"first_name\" <=> \"users\".\"last_name\""
+            },
+            "sqlite": {
+              "sql": "\"users\".\"first_name\" IS NOT \"users\".\"last_name\""
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "test/cases/arel/visitors/to_sql_test.rb::Arel::Visitors::ToSQLTest::the to_sql visitor::Nodes::IsDistinctFrom#test_0002_should handle nil",
+      "class": "Arel::Visitors::ToSQLTest::the to_sql visitor::Nodes::IsDistinctFrom",
+      "name": "test_0002_should handle nil",
+      "line": 264,
+      "outcome": "pass",
+      "compiles": [
+        {
+          "occurrence": 0,
+          "line": 18,
+          "at": 266,
+          "node": "Arel::Nodes::IsDistinctFrom",
+          "own": {
+            "visitor": "Arel::Visitors::ToSql",
+            "collector": "Arel::Collectors::SQLString",
+            "value": "\"users\".\"name\" IS NOT NULL"
+          },
+          "dialects": {
+            "postgresql": {
+              "sql": "\"users\".\"name\" IS DISTINCT FROM NULL"
+            },
+            "mysql": {
+              "sql": "NOT \"users\".\"name\" <=> NULL"
+            },
+            "sqlite": {
+              "sql": "\"users\".\"name\" IS NOT NULL"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "test/cases/arel/visitors/to_sql_test.rb::Arel::Visitors::ToSQLTest::the to_sql visitor::Nodes::IsNotDistinctFrom#test_0001_should construct a valid generic SQL statement",
+      "class": "Arel::Visitors::ToSQLTest::the to_sql visitor::Nodes::IsNotDistinctFrom",
+      "name": "test_0001_should construct a valid generic SQL statement",
+      "line": 235,
+      "outcome": "pass",
+      "compiles": [
+        {
+          "occurrence": 0,
+          "line": 18,
+          "at": 237,
+          "node": "Arel::Nodes::IsNotDistinctFrom",
+          "own": {
+            "visitor": "Arel::Visitors::ToSql",
+            "collector": "Arel::Collectors::SQLString",
+            "value": "CASE WHEN \"users\".\"name\" = 'Aaron Patterson' OR (\"users\".\"name\" IS NULL AND 'Aaron Patterson' IS NULL) THEN 0 ELSE 1 END = 0"
+          },
+          "dialects": {
+            "postgresql": {
+              "sql": "\"users\".\"name\" IS NOT DISTINCT FROM 'Aaron Patterson'"
+            },
+            "mysql": {
+              "sql": "\"users\".\"name\" <=> 'Aaron Patterson'"
+            },
+            "sqlite": {
+              "sql": "\"users\".\"name\" IS 'Aaron Patterson'"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "test/cases/arel/visitors/to_sql_test.rb::Arel::Visitors::ToSQLTest::the to_sql visitor::Nodes::IsNotDistinctFrom#test_0002_should handle column names on both sides",
+      "class": "Arel::Visitors::ToSQLTest::the to_sql visitor::Nodes::IsNotDistinctFrom",
+      "name": "test_0002_should handle column names on both sides",
+      "line": 242,
+      "outcome": "pass",
+      "compiles": [
+        {
+          "occurrence": 0,
+          "line": 18,
+          "at": 244,
+          "node": "Arel::Nodes::IsNotDistinctFrom",
+          "own": {
+            "visitor": "Arel::Visitors::ToSql",
+            "collector": "Arel::Collectors::SQLString",
+            "value": "CASE WHEN \"users\".\"first_name\" = \"users\".\"last_name\" OR (\"users\".\"first_name\" IS NULL AND \"users\".\"last_name\" IS NULL) THEN 0 ELSE 1 END = 0"
+          },
+          "dialects": {
+            "postgresql": {
+              "sql": "\"users\".\"first_name\" IS NOT DISTINCT FROM \"users\".\"last_name\""
+            },
+            "mysql": {
+              "sql": "\"users\".\"first_name\" <=> \"users\".\"last_name\""
+            },
+            "sqlite": {
+              "sql": "\"users\".\"first_name\" IS \"users\".\"last_name\""
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "test/cases/arel/visitors/to_sql_test.rb::Arel::Visitors::ToSQLTest::the to_sql visitor::Nodes::IsNotDistinctFrom#test_0003_should handle nil",
+      "class": "Arel::Visitors::ToSQLTest::the to_sql visitor::Nodes::IsNotDistinctFrom",
+      "name": "test_0003_should handle nil",
+      "line": 249,
+      "outcome": "pass",
+      "compiles": [
+        {
+          "occurrence": 0,
+          "line": 18,
+          "at": 251,
+          "node": "Arel::Nodes::IsNotDistinctFrom",
+          "own": {
+            "visitor": "Arel::Visitors::ToSql",
+            "collector": "Arel::Collectors::SQLString",
+            "value": "\"users\".\"name\" IS NULL"
+          },
+          "dialects": {
+            "postgresql": {
+              "sql": "\"users\".\"name\" IS NOT DISTINCT FROM NULL"
+            },
+            "mysql": {
+              "sql": "\"users\".\"name\" <=> NULL"
+            },
+            "sqlite": {
+              "sql": "\"users\".\"name\" IS NULL"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "test/cases/arel/visitors/to_sql_test.rb::Arel::Visitors::ToSQLTest::the to_sql visitor::Nodes::Matches#test_0001_should know how to visit",
+      "class": "Arel::Visitors::ToSQLTest::the to_sql visitor::Nodes::Matches",
+      "name": "test_0001_should know how to visit",
+      "line": 407,
+      "outcome": "pass",
+      "compiles": [
+        {
+          "occurrence": 0,
+          "line": 18,
+          "at": 409,
+          "node": "Arel::Nodes::Matches",
+          "own": {
+            "visitor": "Arel::Visitors::ToSql",
+            "collector": "Arel::Collectors::SQLString",
+            "value": "\"users\".\"name\" LIKE 'foo%'"
+          },
+          "dialects": {
+            "postgresql": {
+              "sql": "\"users\".\"name\" ILIKE 'foo%'"
+            },
+            "mysql": {
+              "sql": "\"users\".\"name\" LIKE 'foo%'"
+            },
+            "sqlite": {
+              "sql": "\"users\".\"name\" LIKE 'foo%'"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "test/cases/arel/visitors/to_sql_test.rb::Arel::Visitors::ToSQLTest::the to_sql visitor::Nodes::Matches#test_0002_can handle ESCAPE",
+      "class": "Arel::Visitors::ToSQLTest::the to_sql visitor::Nodes::Matches",
+      "name": "test_0002_can handle ESCAPE",
+      "line": 414,
+      "outcome": "pass",
+      "compiles": [
+        {
+          "occurrence": 0,
+          "line": 18,
+          "at": 416,
+          "node": "Arel::Nodes::Matches",
+          "own": {
+            "visitor": "Arel::Visitors::ToSql",
+            "collector": "Arel::Collectors::SQLString",
+            "value": "\"users\".\"name\" LIKE 'foo!%' ESCAPE '!'"
+          },
+          "dialects": {
+            "postgresql": {
+              "sql": "\"users\".\"name\" ILIKE 'foo!%' ESCAPE '!'"
+            },
+            "mysql": {
+              "sql": "\"users\".\"name\" LIKE 'foo!%' ESCAPE '!'"
+            },
+            "sqlite": {
+              "sql": "\"users\".\"name\" LIKE 'foo!%' ESCAPE '!'"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "test/cases/arel/visitors/to_sql_test.rb::Arel::Visitors::ToSQLTest::the to_sql visitor::Nodes::Matches#test_0003_can handle subqueries",
+      "class": "Arel::Visitors::ToSQLTest::the to_sql visitor::Nodes::Matches",
+      "name": "test_0003_can handle subqueries",
+      "line": 421,
+      "outcome": "pass",
+      "compiles": [
+        {
+          "occurrence": 0,
+          "line": 18,
+          "at": 424,
+          "node": "Arel::Nodes::In",
+          "own": {
+            "visitor": "Arel::Visitors::ToSql",
+            "collector": "Arel::Collectors::SQLString",
+            "value": "\"users\".\"id\" IN (SELECT id FROM \"users\" WHERE \"users\".\"name\" LIKE 'foo%')"
+          },
+          "dialects": {
+            "postgresql": {
+              "sql": "\"users\".\"id\" IN (SELECT id FROM \"users\" WHERE \"users\".\"name\" ILIKE 'foo%')"
+            },
+            "mysql": {
+              "sql": "\"users\".\"id\" IN (SELECT id FROM \"users\" WHERE \"users\".\"name\" LIKE 'foo%')"
+            },
+            "sqlite": {
+              "sql": "\"users\".\"id\" IN (SELECT id FROM \"users\" WHERE \"users\".\"name\" LIKE 'foo%')"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "test/cases/arel/visitors/to_sql_test.rb::Arel::Visitors::ToSQLTest::the to_sql visitor::Nodes::NotEqual#test_0001_should handle false",
+      "class": "Arel::Visitors::ToSQLTest::the to_sql visitor::Nodes::NotEqual",
+      "name": "test_0001_should handle false",
+      "line": 221,
+      "outcome": "pass",
+      "compiles": [
+        {
+          "occurrence": 0,
+          "line": 18,
+          "at": 223,
+          "node": "Arel::Nodes::NotEqual",
+          "own": {
+            "visitor": "Arel::Visitors::ToSql",
+            "collector": "Arel::Collectors::SQLString",
+            "value": "\"users\".\"active\" != 'f'"
+          },
+          "dialects": {
+            "postgresql": {
+              "sql": "\"users\".\"active\" != 'f'"
+            },
+            "mysql": {
+              "sql": "\"users\".\"active\" != 'f'"
+            },
+            "sqlite": {
+              "sql": "\"users\".\"active\" != 'f'"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "test/cases/arel/visitors/to_sql_test.rb::Arel::Visitors::ToSQLTest::the to_sql visitor::Nodes::NotEqual#test_0002_should handle nil",
+      "class": "Arel::Visitors::ToSQLTest::the to_sql visitor::Nodes::NotEqual",
+      "name": "test_0002_should handle nil",
+      "line": 227,
+      "outcome": "pass",
+      "compiles": [
+        {
+          "occurrence": 0,
+          "line": 18,
+          "at": 229,
+          "node": "Arel::Nodes::NotEqual",
+          "own": {
+            "visitor": "Arel::Visitors::ToSql",
+            "collector": "Arel::Collectors::SQLString",
+            "value": "\"users\".\"name\" IS NOT NULL"
+          },
+          "dialects": {
+            "postgresql": {
+              "sql": "\"users\".\"name\" IS NOT NULL"
+            },
+            "mysql": {
+              "sql": "\"users\".\"name\" IS NOT NULL"
+            },
+            "sqlite": {
+              "sql": "\"users\".\"name\" IS NOT NULL"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "test/cases/arel/visitors/to_sql_test.rb::Arel::Visitors::ToSQLTest::the to_sql visitor::Nodes::NotIn#test_0001_should know how to visit",
+      "class": "Arel::Visitors::ToSQLTest::the to_sql visitor::Nodes::NotIn",
+      "name": "test_0001_should know how to visit",
+      "line": 688,
+      "outcome": "pass",
+      "compiles": [
+        {
+          "occurrence": 0,
+          "line": 18,
+          "at": 690,
+          "node": "Arel::Nodes::NotIn",
+          "own": {
+            "visitor": "Arel::Visitors::ToSql",
+            "collector": "Arel::Collectors::SQLString",
+            "value": "\"users\".\"id\" NOT IN (1, 2, 3)"
+          },
+          "dialects": {
+            "postgresql": {
+              "sql": "\"users\".\"id\" NOT IN (1, 2, 3)"
+            },
+            "mysql": {
+              "sql": "\"users\".\"id\" NOT IN (1, 2, 3)"
+            },
+            "sqlite": {
+              "sql": "\"users\".\"id\" NOT IN (1, 2, 3)"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "test/cases/arel/visitors/to_sql_test.rb::Arel::Visitors::ToSQLTest::the to_sql visitor::Nodes::NotIn#test_0002_should return 1=1 when empty right which is always true",
+      "class": "Arel::Visitors::ToSQLTest::the to_sql visitor::Nodes::NotIn",
+      "name": "test_0002_should return 1=1 when empty right which is always true",
+      "line": 695,
+      "outcome": "pass",
+      "compiles": [
+        {
+          "occurrence": 0,
+          "line": 18,
+          "at": 697,
+          "node": "Arel::Nodes::NotIn",
+          "own": {
+            "visitor": "Arel::Visitors::ToSql",
+            "collector": "Arel::Collectors::SQLString",
+            "value": "1=1"
+          },
+          "dialects": {
+            "postgresql": {
+              "sql": "1=1"
+            },
+            "mysql": {
+              "sql": "1=1"
+            },
+            "sqlite": {
+              "sql": "1=1"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "test/cases/arel/visitors/to_sql_test.rb::Arel::Visitors::ToSQLTest::the to_sql visitor::Nodes::NotIn#test_0003_can handle two dot ranges",
+      "class": "Arel::Visitors::ToSQLTest::the to_sql visitor::Nodes::NotIn",
+      "name": "test_0003_can handle two dot ranges",
+      "line": 700,
+      "outcome": "pass",
+      "compiles": [
+        {
+          "occurrence": 0,
+          "line": 18,
+          "at": 702,
+          "node": "Arel::Nodes::Grouping",
+          "own": {
+            "visitor": "Arel::Visitors::ToSql",
+            "collector": "Arel::Collectors::SQLString",
+            "value": "(\"users\".\"id\" < 1 OR \"users\".\"id\" > 3)"
+          },
+          "dialects": {
+            "postgresql": {
+              "sql": "(\"users\".\"id\" < 1 OR \"users\".\"id\" > 3)"
+            },
+            "mysql": {
+              "sql": "(\"users\".\"id\" < 1 OR \"users\".\"id\" > 3)"
+            },
+            "sqlite": {
+              "sql": "(\"users\".\"id\" < 1 OR \"users\".\"id\" > 3)"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "test/cases/arel/visitors/to_sql_test.rb::Arel::Visitors::ToSQLTest::the to_sql visitor::Nodes::NotIn#test_0004_can handle three dot ranges",
+      "class": "Arel::Visitors::ToSQLTest::the to_sql visitor::Nodes::NotIn",
+      "name": "test_0004_can handle three dot ranges",
+      "line": 707,
+      "outcome": "pass",
+      "compiles": [
+        {
+          "occurrence": 0,
+          "line": 18,
+          "at": 709,
+          "node": "Arel::Nodes::Grouping",
+          "own": {
+            "visitor": "Arel::Visitors::ToSql",
+            "collector": "Arel::Collectors::SQLString",
+            "value": "(\"users\".\"id\" < 1 OR \"users\".\"id\" >= 3)"
+          },
+          "dialects": {
+            "postgresql": {
+              "sql": "(\"users\".\"id\" < 1 OR \"users\".\"id\" >= 3)"
+            },
+            "mysql": {
+              "sql": "(\"users\".\"id\" < 1 OR \"users\".\"id\" >= 3)"
+            },
+            "sqlite": {
+              "sql": "(\"users\".\"id\" < 1 OR \"users\".\"id\" >= 3)"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "test/cases/arel/visitors/to_sql_test.rb::Arel::Visitors::ToSQLTest::the to_sql visitor::Nodes::NotIn#test_0005_can handle ranges bounded by infinity",
+      "class": "Arel::Visitors::ToSQLTest::the to_sql visitor::Nodes::NotIn",
+      "name": "test_0005_can handle ranges bounded by infinity",
+      "line": 714,
+      "outcome": "pass",
+      "compiles": [
+        {
+          "occurrence": 0,
+          "line": 18,
+          "at": 716,
+          "node": "Arel::Nodes::LessThan",
+          "own": {
+            "visitor": "Arel::Visitors::ToSql",
+            "collector": "Arel::Collectors::SQLString",
+            "value": "\"users\".\"id\" < 1"
+          },
+          "dialects": {
+            "postgresql": {
+              "sql": "\"users\".\"id\" < 1"
+            },
+            "mysql": {
+              "sql": "\"users\".\"id\" < 1"
+            },
+            "sqlite": {
+              "sql": "\"users\".\"id\" < 1"
+            }
+          }
+        },
+        {
+          "occurrence": 1,
+          "line": 18,
+          "at": 720,
+          "node": "Arel::Nodes::GreaterThan",
+          "own": {
+            "visitor": "Arel::Visitors::ToSql",
+            "collector": "Arel::Collectors::SQLString",
+            "value": "\"users\".\"id\" > 3"
+          },
+          "dialects": {
+            "postgresql": {
+              "sql": "\"users\".\"id\" > 3"
+            },
+            "mysql": {
+              "sql": "\"users\".\"id\" > 3"
+            },
+            "sqlite": {
+              "sql": "\"users\".\"id\" > 3"
+            }
+          }
+        },
+        {
+          "occurrence": 2,
+          "line": 18,
+          "at": 724,
+          "node": "Arel::Nodes::GreaterThanOrEqual",
+          "own": {
+            "visitor": "Arel::Visitors::ToSql",
+            "collector": "Arel::Collectors::SQLString",
+            "value": "\"users\".\"id\" >= 3"
+          },
+          "dialects": {
+            "postgresql": {
+              "sql": "\"users\".\"id\" >= 3"
+            },
+            "mysql": {
+              "sql": "\"users\".\"id\" >= 3"
+            },
+            "sqlite": {
+              "sql": "\"users\".\"id\" >= 3"
+            }
+          }
+        },
+        {
+          "occurrence": 3,
+          "line": 18,
+          "at": 728,
+          "node": "Arel::Nodes::In",
+          "own": {
+            "visitor": "Arel::Visitors::ToSql",
+            "collector": "Arel::Collectors::SQLString",
+            "value": "1=0"
+          },
+          "dialects": {
+            "postgresql": {
+              "sql": "1=0"
+            },
+            "mysql": {
+              "sql": "1=0"
+            },
+            "sqlite": {
+              "sql": "1=0"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "test/cases/arel/visitors/to_sql_test.rb::Arel::Visitors::ToSQLTest::the to_sql visitor::Nodes::NotIn#test_0006_can handle subqueries",
+      "class": "Arel::Visitors::ToSQLTest::the to_sql visitor::Nodes::NotIn",
+      "name": "test_0006_can handle subqueries",
+      "line": 731,
+      "outcome": "pass",
+      "compiles": [
+        {
+          "occurrence": 0,
+          "line": 18,
+          "at": 735,
+          "node": "Arel::Nodes::NotIn",
+          "own": {
+            "visitor": "Arel::Visitors::ToSql",
+            "collector": "Arel::Collectors::SQLString",
+            "value": "\"users\".\"id\" NOT IN (SELECT id FROM \"users\" WHERE \"users\".\"name\" = 'Aaron')"
+          },
+          "dialects": {
+            "postgresql": {
+              "sql": "\"users\".\"id\" NOT IN (SELECT id FROM \"users\" WHERE \"users\".\"name\" = 'Aaron')"
+            },
+            "mysql": {
+              "sql": "\"users\".\"id\" NOT IN (SELECT id FROM \"users\" WHERE \"users\".\"name\" = 'Aaron')"
+            },
+            "sqlite": {
+              "sql": "\"users\".\"id\" NOT IN (SELECT id FROM \"users\" WHERE \"users\".\"name\" = 'Aaron')"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "test/cases/arel/visitors/to_sql_test.rb::Arel::Visitors::ToSQLTest::the to_sql visitor::Nodes::NotIn#test_0007_is not preparable when an array",
+      "class": "Arel::Visitors::ToSQLTest::the to_sql visitor::Nodes::NotIn",
+      "name": "test_0007_is not preparable when an array",
+      "line": 740,
+      "outcome": "pass",
+      "compiles": [
+        {
+          "occurrence": 0,
+          "line": 744,
+          "at": 744,
+          "node": "Arel::Nodes::NotIn",
+          "own": {
+            "visitor": "Arel::Visitors::ToSql",
+            "collector": "Arel::Collectors::SQLString",
+            "value": "\"users\".\"id\" NOT IN (1, 2, 3)"
+          },
+          "dialects": {
+            "postgresql": {
+              "sql": "\"users\".\"id\" NOT IN (1, 2, 3)"
+            },
+            "mysql": {
+              "sql": "\"users\".\"id\" NOT IN (1, 2, 3)"
+            },
+            "sqlite": {
+              "sql": "\"users\".\"id\" NOT IN (1, 2, 3)"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "test/cases/arel/visitors/to_sql_test.rb::Arel::Visitors::ToSQLTest::the to_sql visitor::Nodes::NotIn#test_0008_is preparable when a subselect",
+      "class": "Arel::Visitors::ToSQLTest::the to_sql visitor::Nodes::NotIn",
+      "name": "test_0008_is preparable when a subselect",
+      "line": 748,
+      "outcome": "pass",
+      "compiles": [
+        {
+          "occurrence": 0,
+          "line": 754,
+          "at": 754,
+          "node": "Arel::Nodes::NotIn",
+          "own": {
+            "visitor": "Arel::Visitors::ToSql",
+            "collector": "Arel::Collectors::SQLString",
+            "value": "\"users\".\"id\" NOT IN (SELECT \"users\".\"id\" FROM \"users\" WHERE \"users\".\"name\" = 'Aaron')"
+          },
+          "dialects": {
+            "postgresql": {
+              "sql": "\"users\".\"id\" NOT IN (SELECT \"users\".\"id\" FROM \"users\" WHERE \"users\".\"name\" = 'Aaron')"
+            },
+            "mysql": {
+              "sql": "\"users\".\"id\" NOT IN (SELECT \"users\".\"id\" FROM \"users\" WHERE \"users\".\"name\" = 'Aaron')"
+            },
+            "sqlite": {
+              "sql": "\"users\".\"id\" NOT IN (SELECT \"users\".\"id\" FROM \"users\" WHERE \"users\".\"name\" = 'Aaron')"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "test/cases/arel/visitors/to_sql_test.rb::Arel::Visitors::ToSQLTest::the to_sql visitor::Nodes::NotRegexp#test_0001_raises not implemented error",
+      "class": "Arel::Visitors::ToSQLTest::the to_sql visitor::Nodes::NotRegexp",
+      "name": "test_0001_raises not implemented error",
+      "line": 913,
+      "outcome": "pass",
+      "compiles": [
+        {
+          "occurrence": 0,
+          "line": 18,
+          "at": 916,
+          "node": "Arel::Nodes::NotRegexp",
+          "own": {
+            "visitor": "Arel::Visitors::ToSql",
+            "collector": "Arel::Collectors::SQLString",
+            "error": "NotImplementedError",
+            "message": "!~ not implemented for this db"
+          },
+          "dialects": {
+            "postgresql": {
+              "sql": "\"users\".\"name\" !~ 'foo%'"
+            },
+            "mysql": {
+              "sql": "\"users\".\"name\" NOT REGEXP 'foo%'"
+            },
+            "sqlite": {
+              "error": "NotImplementedError",
+              "message": "!~ not implemented for this db"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "test/cases/arel/visitors/to_sql_test.rb::Arel::Visitors::ToSQLTest::the to_sql visitor::Nodes::Ordering#test_0001_should know how to visit",
+      "class": "Arel::Visitors::ToSQLTest::the to_sql visitor::Nodes::Ordering",
+      "name": "test_0001_should know how to visit",
+      "line": 455,
+      "outcome": "pass",
+      "compiles": [
+        {
+          "occurrence": 0,
+          "line": 18,
+          "at": 457,
+          "node": "Arel::Nodes::Descending",
+          "own": {
+            "visitor": "Arel::Visitors::ToSql",
+            "collector": "Arel::Collectors::SQLString",
+            "value": "\"users\".\"id\" DESC"
+          },
+          "dialects": {
+            "postgresql": {
+              "sql": "\"users\".\"id\" DESC"
+            },
+            "mysql": {
+              "sql": "\"users\".\"id\" DESC"
+            },
+            "sqlite": {
+              "sql": "\"users\".\"id\" DESC"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "test/cases/arel/visitors/to_sql_test.rb::Arel::Visitors::ToSQLTest::the to_sql visitor::Nodes::Ordering#test_0002_should handle nulls first",
+      "class": "Arel::Visitors::ToSQLTest::the to_sql visitor::Nodes::Ordering",
+      "name": "test_0002_should handle nulls first",
+      "line": 462,
+      "outcome": "pass",
+      "compiles": [
+        {
+          "occurrence": 0,
+          "line": 18,
+          "at": 464,
+          "node": "Arel::Nodes::NullsFirst",
+          "own": {
+            "visitor": "Arel::Visitors::ToSql",
+            "collector": "Arel::Collectors::SQLString",
+            "value": "\"users\".\"id\" DESC NULLS FIRST"
+          },
+          "dialects": {
+            "postgresql": {
+              "sql": "\"users\".\"id\" DESC NULLS FIRST"
+            },
+            "mysql": {
+              "sql": "\"users\".\"id\" IS NOT NULL, \"users\".\"id\" DESC"
+            },
+            "sqlite": {
+              "sql": "\"users\".\"id\" DESC NULLS FIRST"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "test/cases/arel/visitors/to_sql_test.rb::Arel::Visitors::ToSQLTest::the to_sql visitor::Nodes::Ordering#test_0003_should handle nulls last",
+      "class": "Arel::Visitors::ToSQLTest::the to_sql visitor::Nodes::Ordering",
+      "name": "test_0003_should handle nulls last",
+      "line": 469,
+      "outcome": "pass",
+      "compiles": [
+        {
+          "occurrence": 0,
+          "line": 18,
+          "at": 471,
+          "node": "Arel::Nodes::NullsLast",
+          "own": {
+            "visitor": "Arel::Visitors::ToSql",
+            "collector": "Arel::Collectors::SQLString",
+            "value": "\"users\".\"id\" DESC NULLS LAST"
+          },
+          "dialects": {
+            "postgresql": {
+              "sql": "\"users\".\"id\" DESC NULLS LAST"
+            },
+            "mysql": {
+              "sql": "\"users\".\"id\" IS NULL, \"users\".\"id\" DESC"
+            },
+            "sqlite": {
+              "sql": "\"users\".\"id\" DESC NULLS LAST"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "test/cases/arel/visitors/to_sql_test.rb::Arel::Visitors::ToSQLTest::the to_sql visitor::Nodes::Ordering#test_0004_should handle nulls first reversed",
+      "class": "Arel::Visitors::ToSQLTest::the to_sql visitor::Nodes::Ordering",
+      "name": "test_0004_should handle nulls first reversed",
+      "line": 476,
+      "outcome": "pass",
+      "compiles": [
+        {
+          "occurrence": 0,
+          "line": 18,
+          "at": 478,
+          "node": "Arel::Nodes::NullsLast",
+          "own": {
+            "visitor": "Arel::Visitors::ToSql",
+            "collector": "Arel::Collectors::SQLString",
+            "value": "\"users\".\"id\" ASC NULLS LAST"
+          },
+          "dialects": {
+            "postgresql": {
+              "sql": "\"users\".\"id\" ASC NULLS LAST"
+            },
+            "mysql": {
+              "sql": "\"users\".\"id\" IS NULL, \"users\".\"id\" ASC"
+            },
+            "sqlite": {
+              "sql": "\"users\".\"id\" ASC NULLS LAST"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "test/cases/arel/visitors/to_sql_test.rb::Arel::Visitors::ToSQLTest::the to_sql visitor::Nodes::Ordering#test_0005_should handle nulls last reversed",
+      "class": "Arel::Visitors::ToSQLTest::the to_sql visitor::Nodes::Ordering",
+      "name": "test_0005_should handle nulls last reversed",
+      "line": 483,
+      "outcome": "pass",
+      "compiles": [
+        {
+          "occurrence": 0,
+          "line": 18,
+          "at": 485,
+          "node": "Arel::Nodes::NullsFirst",
+          "own": {
+            "visitor": "Arel::Visitors::ToSql",
+            "collector": "Arel::Collectors::SQLString",
+            "value": "\"users\".\"id\" ASC NULLS FIRST"
+          },
+          "dialects": {
+            "postgresql": {
+              "sql": "\"users\".\"id\" ASC NULLS FIRST"
+            },
+            "mysql": {
+              "sql": "\"users\".\"id\" IS NOT NULL, \"users\".\"id\" ASC"
+            },
+            "sqlite": {
+              "sql": "\"users\".\"id\" ASC NULLS FIRST"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "test/cases/arel/visitors/to_sql_test.rb::Arel::Visitors::ToSQLTest::the to_sql visitor::Nodes::Regexp#test_0001_raises not implemented error",
+      "class": "Arel::Visitors::ToSQLTest::the to_sql visitor::Nodes::Regexp",
+      "name": "test_0001_raises not implemented error",
+      "line": 903,
+      "outcome": "pass",
+      "compiles": [
+        {
+          "occurrence": 0,
+          "line": 18,
+          "at": 906,
+          "node": "Arel::Nodes::Regexp",
+          "own": {
+            "visitor": "Arel::Visitors::ToSql",
+            "collector": "Arel::Collectors::SQLString",
+            "error": "NotImplementedError",
+            "message": "~ not implemented for this db"
+          },
+          "dialects": {
+            "postgresql": {
+              "sql": "\"users\".\"name\" ~ 'foo%'"
+            },
+            "mysql": {
+              "sql": "\"users\".\"name\" REGEXP 'foo%'"
+            },
+            "sqlite": {
+              "error": "NotImplementedError",
+              "message": "~ not implemented for this db"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "test/cases/arel/visitors/to_sql_test.rb::Arel::Visitors::ToSQLTest::the to_sql visitor::Nodes::UnaryOperation#test_0001_should handle BitwiseNot",
+      "class": "Arel::Visitors::ToSQLTest::the to_sql visitor::Nodes::UnaryOperation",
+      "name": "test_0001_should handle BitwiseNot",
+      "line": 638,
+      "outcome": "pass",
+      "compiles": [
+        {
+          "occurrence": 0,
+          "line": 18,
+          "at": 640,
+          "node": "Arel::Nodes::BitwiseNot",
+          "own": {
+            "visitor": "Arel::Visitors::ToSql",
+            "collector": "Arel::Collectors::SQLString",
+            "value": " ~ \"products\".\"bitmap\""
+          },
+          "dialects": {
+            "postgresql": {
+              "sql": " ~ \"products\".\"bitmap\""
+            },
+            "mysql": {
+              "sql": " ~ \"products\".\"bitmap\""
+            },
+            "sqlite": {
+              "sql": " ~ \"products\".\"bitmap\""
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "test/cases/arel/visitors/to_sql_test.rb::Arel::Visitors::ToSQLTest::the to_sql visitor::Nodes::UnaryOperation#test_0002_should handle arbitrary operators",
+      "class": "Arel::Visitors::ToSQLTest::the to_sql visitor::Nodes::UnaryOperation",
+      "name": "test_0002_should handle arbitrary operators",
+      "line": 643,
+      "outcome": "pass",
+      "compiles": [
+        {
+          "occurrence": 0,
+          "line": 18,
+          "at": 645,
+          "node": "Arel::Nodes::UnaryOperation",
+          "own": {
+            "visitor": "Arel::Visitors::ToSql",
+            "collector": "Arel::Collectors::SQLString",
+            "value": " ! \"products\".\"active\""
+          },
+          "dialects": {
+            "postgresql": {
+              "sql": " ! \"products\".\"active\""
+            },
+            "mysql": {
+              "sql": " ! \"products\".\"active\""
+            },
+            "sqlite": {
+              "sql": " ! \"products\".\"active\""
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "test/cases/arel/visitors/to_sql_test.rb::Arel::Visitors::ToSQLTest::the to_sql visitor::Nodes::Union#test_0001_squashes parenthesis on multiple unions",
+      "class": "Arel::Visitors::ToSQLTest::the to_sql visitor::Nodes::Union",
+      "name": "test_0001_squashes parenthesis on multiple unions",
+      "line": 650,
+      "outcome": "pass",
+      "compiles": [
+        {
+          "occurrence": 0,
+          "line": 18,
+          "at": 653,
+          "node": "Arel::Nodes::Union",
+          "own": {
+            "visitor": "Arel::Visitors::ToSql",
+            "collector": "Arel::Collectors::SQLString",
+            "value": "( left UNION right UNION topright )"
+          },
+          "dialects": {
+            "postgresql": {
+              "sql": "( left UNION right UNION topright )"
+            },
+            "mysql": {
+              "sql": "( left UNION right UNION topright )"
+            },
+            "sqlite": {
+              "sql": "( left UNION right UNION topright )"
+            }
+          }
+        },
+        {
+          "occurrence": 1,
+          "line": 18,
+          "at": 656,
+          "node": "Arel::Nodes::Union",
+          "own": {
+            "visitor": "Arel::Visitors::ToSql",
+            "collector": "Arel::Collectors::SQLString",
+            "value": "( topleft UNION left UNION right )"
+          },
+          "dialects": {
+            "postgresql": {
+              "sql": "( topleft UNION left UNION right )"
+            },
+            "mysql": {
+              "sql": "( topleft UNION left UNION right )"
+            },
+            "sqlite": {
+              "sql": "( topleft UNION left UNION right )"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "test/cases/arel/visitors/to_sql_test.rb::Arel::Visitors::ToSQLTest::the to_sql visitor::Nodes::Union#test_0002_encloses SELECT statements with parentheses",
+      "class": "Arel::Visitors::ToSQLTest::the to_sql visitor::Nodes::Union",
+      "name": "test_0002_encloses SELECT statements with parentheses",
+      "line": 659,
+      "outcome": "pass",
+      "compiles": [
+        {
+          "occurrence": 0,
+          "line": 18,
+          "at": 664,
+          "node": "Arel::Nodes::Union",
+          "own": {
+            "visitor": "Arel::Visitors::ToSql",
+            "collector": "Arel::Collectors::SQLString",
+            "value": "( (SELECT FROM \"users\" WHERE \"users\".\"name\" = 0 LIMIT 1) UNION (SELECT FROM \"users\" WHERE \"users\".\"name\" = 1 LIMIT 1) )"
+          },
+          "dialects": {
+            "postgresql": {
+              "sql": "( (SELECT FROM \"users\" WHERE \"users\".\"name\" = 0 LIMIT 1) UNION (SELECT FROM \"users\" WHERE \"users\".\"name\" = 1 LIMIT 1) )"
+            },
+            "mysql": {
+              "sql": "( (SELECT FROM \"users\" WHERE \"users\".\"name\" = 0 LIMIT 1) UNION (SELECT FROM \"users\" WHERE \"users\".\"name\" = 1 LIMIT 1) )"
+            },
+            "sqlite": {
+              "sql": "( (SELECT FROM \"users\" WHERE \"users\".\"name\" = 0 LIMIT 1) UNION (SELECT FROM \"users\" WHERE \"users\".\"name\" = 1 LIMIT 1) )"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "test/cases/arel/visitors/to_sql_test.rb::Arel::Visitors::ToSQLTest::the to_sql visitor::Nodes::UnionAll#test_0001_squashes parenthesis on multiple union alls",
+      "class": "Arel::Visitors::ToSQLTest::the to_sql visitor::Nodes::UnionAll",
+      "name": "test_0001_squashes parenthesis on multiple union alls",
+      "line": 669,
+      "outcome": "pass",
+      "compiles": [
+        {
+          "occurrence": 0,
+          "line": 18,
+          "at": 672,
+          "node": "Arel::Nodes::UnionAll",
+          "own": {
+            "visitor": "Arel::Visitors::ToSql",
+            "collector": "Arel::Collectors::SQLString",
+            "value": "( left UNION ALL right UNION ALL topright )"
+          },
+          "dialects": {
+            "postgresql": {
+              "sql": "( left UNION ALL right UNION ALL topright )"
+            },
+            "mysql": {
+              "sql": "( left UNION ALL right UNION ALL topright )"
+            },
+            "sqlite": {
+              "sql": "( left UNION ALL right UNION ALL topright )"
+            }
+          }
+        },
+        {
+          "occurrence": 1,
+          "line": 18,
+          "at": 675,
+          "node": "Arel::Nodes::UnionAll",
+          "own": {
+            "visitor": "Arel::Visitors::ToSql",
+            "collector": "Arel::Collectors::SQLString",
+            "value": "( topleft UNION ALL left UNION ALL right )"
+          },
+          "dialects": {
+            "postgresql": {
+              "sql": "( topleft UNION ALL left UNION ALL right )"
+            },
+            "mysql": {
+              "sql": "( topleft UNION ALL left UNION ALL right )"
+            },
+            "sqlite": {
+              "sql": "( topleft UNION ALL left UNION ALL right )"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "test/cases/arel/visitors/to_sql_test.rb::Arel::Visitors::ToSQLTest::the to_sql visitor::Nodes::UnionAll#test_0002_encloses SELECT statements with parentheses",
+      "class": "Arel::Visitors::ToSQLTest::the to_sql visitor::Nodes::UnionAll",
+      "name": "test_0002_encloses SELECT statements with parentheses",
+      "line": 678,
+      "outcome": "pass",
+      "compiles": [
+        {
+          "occurrence": 0,
+          "line": 18,
+          "at": 683,
+          "node": "Arel::Nodes::UnionAll",
+          "own": {
+            "visitor": "Arel::Visitors::ToSql",
+            "collector": "Arel::Collectors::SQLString",
+            "value": "( (SELECT FROM \"users\" WHERE \"users\".\"name\" = 0 LIMIT 1) UNION ALL (SELECT FROM \"users\" WHERE \"users\".\"name\" = 1 LIMIT 1) )"
+          },
+          "dialects": {
+            "postgresql": {
+              "sql": "( (SELECT FROM \"users\" WHERE \"users\".\"name\" = 0 LIMIT 1) UNION ALL (SELECT FROM \"users\" WHERE \"users\".\"name\" = 1 LIMIT 1) )"
+            },
+            "mysql": {
+              "sql": "( (SELECT FROM \"users\" WHERE \"users\".\"name\" = 0 LIMIT 1) UNION ALL (SELECT FROM \"users\" WHERE \"users\".\"name\" = 1 LIMIT 1) )"
+            },
+            "sqlite": {
+              "sql": "( (SELECT FROM \"users\" WHERE \"users\".\"name\" = 0 LIMIT 1) UNION ALL (SELECT FROM \"users\" WHERE \"users\".\"name\" = 1 LIMIT 1) )"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "test/cases/arel/visitors/to_sql_test.rb::Arel::Visitors::ToSQLTest::the to_sql visitor::Nodes::With#test_0001_handles table aliases",
+      "class": "Arel::Visitors::ToSQLTest::the to_sql visitor::Nodes::With",
+      "name": "test_0001_handles table aliases",
+      "line": 983,
+      "outcome": "pass",
+      "compiles": [
+        {
+          "occurrence": 0,
+          "line": 18,
+          "at": 989,
+          "node": "Arel::Nodes::SelectStatement",
+          "own": {
+            "visitor": "Arel::Visitors::ToSql",
+            "collector": "Arel::Collectors::SQLString",
+            "value": "WITH expr1 AS (SELECT * FROM \"bar\"), expr2 AS (SELECT * FROM \"baz\") SELECT * FROM expr2"
+          },
+          "dialects": {
+            "postgresql": {
+              "sql": "WITH expr1 AS (SELECT * FROM \"bar\"), expr2 AS (SELECT * FROM \"baz\") SELECT * FROM expr2"
+            },
+            "mysql": {
+              "sql": "WITH expr1 AS (SELECT * FROM \"bar\"), expr2 AS (SELECT * FROM \"baz\") SELECT * FROM expr2"
+            },
+            "sqlite": {
+              "sql": "WITH expr1 AS (SELECT * FROM \"bar\"), expr2 AS (SELECT * FROM \"baz\") SELECT * FROM expr2"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "test/cases/arel/visitors/to_sql_test.rb::Arel::Visitors::ToSQLTest::the to_sql visitor::Nodes::With#test_0002_handles Cte nodes",
+      "class": "Arel::Visitors::ToSQLTest::the to_sql visitor::Nodes::With",
+      "name": "test_0002_handles Cte nodes",
+      "line": 994,
+      "outcome": "pass",
+      "compiles": [
+        {
+          "occurrence": 0,
+          "line": 18,
+          "at": 1002,
+          "node": "Arel::Nodes::SelectStatement",
+          "own": {
+            "visitor": "Arel::Visitors::ToSql",
+            "collector": "Arel::Collectors::SQLString",
+            "value": "WITH \"expr1\" AS (SELECT * FROM \"bar\") SELECT * FROM \"expr1\" WHERE \"expr1\".\"score\" > 5"
+          },
+          "dialects": {
+            "postgresql": {
+              "sql": "WITH \"expr1\" AS (SELECT * FROM \"bar\") SELECT * FROM \"expr1\" WHERE \"expr1\".\"score\" > 5"
+            },
+            "mysql": {
+              "sql": "WITH \"expr1\" AS (SELECT * FROM \"bar\") SELECT * FROM \"expr1\" WHERE \"expr1\".\"score\" > 5"
+            },
+            "sqlite": {
+              "sql": "WITH \"expr1\" AS (SELECT * FROM \"bar\") SELECT * FROM \"expr1\" WHERE \"expr1\".\"score\" > 5"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "test/cases/arel/visitors/to_sql_test.rb::Arel::Visitors::ToSQLTest::the to_sql visitor::Nodes::WithRecursive#test_0001_handles table aliases",
+      "class": "Arel::Visitors::ToSQLTest::the to_sql visitor::Nodes::WithRecursive",
+      "name": "test_0001_handles table aliases",
+      "line": 1009,
+      "outcome": "pass",
+      "compiles": [
+        {
+          "occurrence": 0,
+          "line": 18,
+          "at": 1014,
+          "node": "Arel::Nodes::SelectStatement",
+          "own": {
+            "visitor": "Arel::Visitors::ToSql",
+            "collector": "Arel::Collectors::SQLString",
+            "value": "WITH RECURSIVE expr1 AS (SELECT * FROM \"bar\") SELECT * FROM expr1"
+          },
+          "dialects": {
+            "postgresql": {
+              "sql": "WITH RECURSIVE expr1 AS (SELECT * FROM \"bar\") SELECT * FROM expr1"
+            },
+            "mysql": {
+              "sql": "WITH RECURSIVE expr1 AS (SELECT * FROM \"bar\") SELECT * FROM expr1"
+            },
+            "sqlite": {
+              "sql": "WITH RECURSIVE expr1 AS (SELECT * FROM \"bar\") SELECT * FROM expr1"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "test/cases/arel/visitors/to_sql_test.rb::Arel::Visitors::ToSQLTest::the to_sql visitor::Table#test_0001_should compile node names",
+      "class": "Arel::Visitors::ToSQLTest::the to_sql visitor::Table",
+      "name": "test_0001_should compile node names",
+      "line": 858,
+      "outcome": "pass",
+      "compiles": [
+        {
+          "occurrence": 0,
+          "line": 18,
+          "at": 860,
+          "node": "Arel::Nodes::Equality",
+          "own": {
+            "visitor": "Arel::Visitors::ToSql",
+            "collector": "Arel::Collectors::SQLString",
+            "value": "\"zomgusers\".\"id\" = '3'"
+          },
+          "dialects": {
+            "postgresql": {
+              "sql": "\"zomgusers\".\"id\" = '3'"
+            },
+            "mysql": {
+              "sql": "\"zomgusers\".\"id\" = '3'"
+            },
+            "sqlite": {
+              "sql": "\"zomgusers\".\"id\" = '3'"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "test/cases/arel/visitors/to_sql_test.rb::Arel::Visitors::ToSQLTest::the to_sql visitor::Table#test_0002_should compile literal SQL",
+      "class": "Arel::Visitors::ToSQLTest::the to_sql visitor::Table",
+      "name": "test_0002_should compile literal SQL",
+      "line": 865,
+      "outcome": "pass",
+      "compiles": [
+        {
+          "occurrence": 0,
+          "line": 18,
+          "at": 867,
+          "node": "Arel::Table",
+          "own": {
+            "visitor": "Arel::Visitors::ToSql",
+            "collector": "Arel::Collectors::SQLString",
+            "value": "generate_series(4, 2)"
+          },
+          "dialects": {
+            "postgresql": {
+              "sql": "generate_series(4, 2)"
+            },
+            "mysql": {
+              "sql": "generate_series(4, 2)"
+            },
+            "sqlite": {
+              "sql": "generate_series(4, 2)"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "test/cases/arel/visitors/to_sql_test.rb::Arel::Visitors::ToSQLTest::the to_sql visitor::Table#test_0003_should compile Arel nodes",
+      "class": "Arel::Visitors::ToSQLTest::the to_sql visitor::Table",
+      "name": "test_0003_should compile Arel nodes",
+      "line": 870,
+      "outcome": "pass",
+      "compiles": [
+        {
+          "occurrence": 0,
+          "line": 18,
+          "at": 872,
+          "node": "Arel::Nodes::NamedFunction",
+          "own": {
+            "visitor": "Arel::Visitors::ToSql",
+            "collector": "Arel::Collectors::SQLString",
+            "value": "generate_series(4, 2)"
+          },
+          "dialects": {
+            "postgresql": {
+              "sql": "generate_series(4, 2)"
+            },
+            "mysql": {
+              "sql": "generate_series(4, 2)"
+            },
+            "sqlite": {
+              "sql": "generate_series(4, 2)"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "test/cases/arel/visitors/to_sql_test.rb::Arel::Visitors::ToSQLTest::the to_sql visitor::Table#test_0004_should compile nodes with bind params",
+      "class": "Arel::Visitors::ToSQLTest::the to_sql visitor::Table",
+      "name": "test_0004_should compile nodes with bind params",
+      "line": 875,
+      "outcome": "pass",
+      "compiles": [
+        {
+          "occurrence": 0,
+          "line": 18,
+          "at": 878,
+          "node": "Arel::Nodes::NamedFunction",
+          "own": {
+            "visitor": "Arel::Visitors::ToSql",
+            "collector": "Arel::Collectors::SQLString",
+            "value": "generate_series(4, ?)"
+          },
+          "dialects": {
+            "postgresql": {
+              "sql": "generate_series(4, $1)"
+            },
+            "mysql": {
+              "sql": "generate_series(4, ?)"
+            },
+            "sqlite": {
+              "sql": "generate_series(4, ?)"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "test/cases/arel/visitors/to_sql_test.rb::Arel::Visitors::ToSQLTest::the to_sql visitor::TableAlias#test_0001_should use the underlying table for checking columns",
+      "class": "Arel::Visitors::ToSQLTest::the to_sql visitor::TableAlias",
+      "name": "test_0001_should use the underlying table for checking columns",
+      "line": 883,
+      "outcome": "pass",
+      "compiles": [
+        {
+          "occurrence": 0,
+          "line": 18,
+          "at": 885,
+          "node": "Arel::Nodes::Equality",
+          "own": {
+            "visitor": "Arel::Visitors::ToSql",
+            "collector": "Arel::Collectors::SQLString",
+            "value": "\"zomgusers\".\"id\" = '3'"
+          },
+          "dialects": {
+            "postgresql": {
+              "sql": "\"zomgusers\".\"id\" = '3'"
+            },
+            "mysql": {
+              "sql": "\"zomgusers\".\"id\" = '3'"
+            },
+            "sqlite": {
+              "sql": "\"zomgusers\".\"id\" = '3'"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "test/cases/arel/visitors/to_sql_test.rb::Arel::Visitors::ToSQLTest::the to_sql visitor::distinct on#test_0001_raises not implemented error",
+      "class": "Arel::Visitors::ToSQLTest::the to_sql visitor::distinct on",
+      "name": "test_0001_raises not implemented error",
+      "line": 892,
+      "outcome": "pass",
+      "compiles": [
+        {
+          "occurrence": 0,
+          "line": 18,
+          "at": 896,
+          "node": "Arel::Nodes::SelectCore",
+          "own": {
+            "visitor": "Arel::Visitors::ToSql",
+            "collector": "Arel::Collectors::SQLString",
+            "error": "NotImplementedError",
+            "message": "DISTINCT ON not implemented for this db"
+          },
+          "dialects": {
+            "postgresql": {
+              "sql": "SELECT DISTINCT ON ( aaron )"
+            },
+            "mysql": {
+              "error": "NotImplementedError",
+              "message": "DISTINCT ON not implemented for this db"
+            },
+            "sqlite": {
+              "error": "NotImplementedError",
+              "message": "DISTINCT ON not implemented for this db"
+            }
+          }
+        }
+      ]
+    }
+  ],
+  "kind": "arel",
+  "runs": 2
+}

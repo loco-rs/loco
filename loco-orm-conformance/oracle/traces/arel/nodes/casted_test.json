@@ -1,0 +1,19 @@
+{
+  "file": "test/cases/arel/nodes/casted_test.rb",
+  "ruby": "3.3.6",
+  "activerecord": null,
+  "tests": [
+    {
+      "id": "test/cases/arel/nodes/casted_test.rb::Arel::Nodes::CastedTest::#hash#test_0001_is equal when eql? returns true",
+      "class": "Arel::Nodes::CastedTest::#hash",
+      "name": "test_0001_is equal when eql? returns true",
+      "line": 9,
+      "outcome": "pass",
+      "compiles": [
+
+      ]
+    }
+  ],
+  "kind": "arel",
+  "runs": 2
+}

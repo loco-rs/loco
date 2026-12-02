@@ -1,0 +1,91 @@
+{
+  "file": "test/cases/arel/nodes/count_test.rb",
+  "ruby": "3.3.6",
+  "activerecord": null,
+  "tests": [
+    {
+      "id": "test/cases/arel/nodes/count_test.rb::Arel::Nodes::CountTest::as#test_0001_should alias the count",
+      "class": "Arel::Nodes::CountTest::as",
+      "name": "test_0001_should alias the count",
+      "line": 7,
+      "outcome": "pass",
+      "compiles": [
+        {
+          "occurrence": 0,
+          "line": 9,
+          "at": 9,
+          "node": "Arel::Nodes::As",
+          "own": {
+            "visitor": "Arel::Visitors::ToSql",
+            "collector": "Arel::Collectors::SQLString",
+            "value": "COUNT(\"users\".\"id\") AS foo"
+          },
+          "dialects": {
+            "postgresql": {
+              "sql": "COUNT(\"users\".\"id\") AS foo"
+            },
+            "mysql": {
+              "sql": "COUNT(\"users\".\"id\") AS foo"
+            },
+            "sqlite": {
+              "sql": "COUNT(\"users\".\"id\") AS foo"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "test/cases/arel/nodes/count_test.rb::Arel::Nodes::CountTest::eq#test_0001_should compare the count",
+      "class": "Arel::Nodes::CountTest::eq",
+      "name": "test_0001_should compare the count",
+      "line": 16,
+      "outcome": "pass",
+      "compiles": [
+        {
+          "occurrence": 0,
+          "line": 18,
+          "at": 18,
+          "node": "Arel::Nodes::Equality",
+          "own": {
+            "visitor": "Arel::Visitors::ToSql",
+            "collector": "Arel::Collectors::SQLString",
+            "value": "COUNT(\"users\".\"id\") = 2"
+          },
+          "dialects": {
+            "postgresql": {
+              "sql": "COUNT(\"users\".\"id\") = 2"
+            },
+            "mysql": {
+              "sql": "COUNT(\"users\".\"id\") = 2"
+            },
+            "sqlite": {
+              "sql": "COUNT(\"users\".\"id\") = 2"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "test/cases/arel/nodes/count_test.rb::Arel::Nodes::CountTest::equality#test_0001_is equal with equal ivars",
+      "class": "Arel::Nodes::CountTest::equality",
+      "name": "test_0001_is equal with equal ivars",
+      "line": 25,
+      "outcome": "pass",
+      "compiles": [
+
+      ]
+    },
+    {
+      "id": "test/cases/arel/nodes/count_test.rb::Arel::Nodes::CountTest::equality#test_0002_is not equal with different ivars",
+      "class": "Arel::Nodes::CountTest::equality",
+      "name": "test_0002_is not equal with different ivars",
+      "line": 30,
+      "outcome": "pass",
+      "compiles": [
+
+      ]
+    }
+  ],
+  "kind": "arel",
+  "runs": 2
+}

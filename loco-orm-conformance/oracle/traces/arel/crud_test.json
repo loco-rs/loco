@@ -1,0 +1,39 @@
+{
+  "file": "test/cases/arel/crud_test.rb",
+  "ruby": "3.3.6",
+  "activerecord": null,
+  "tests": [
+    {
+      "id": "test/cases/arel/crud_test.rb::Arel::CrudTest::delete#test_0001_should call delete on the connection",
+      "class": "Arel::CrudTest::delete",
+      "name": "test_0001_should call delete on the connection",
+      "line": 56,
+      "outcome": "pass",
+      "compiles": [
+
+      ]
+    },
+    {
+      "id": "test/cases/arel/crud_test.rb::Arel::CrudTest::insert#test_0001_should call insert on the connection",
+      "class": "Arel::CrudTest::insert",
+      "name": "test_0001_should call insert on the connection",
+      "line": 36,
+      "outcome": "pass",
+      "compiles": [
+
+      ]
+    },
+    {
+      "id": "test/cases/arel/crud_test.rb::Arel::CrudTest::update#test_0001_should call update on the connection",
+      "class": "Arel::CrudTest::update",
+      "name": "test_0001_should call update on the connection",
+      "line": 46,
+      "outcome": "pass",
+      "compiles": [
+
+      ]
+    }
+  ],
+  "kind": "arel",
+  "runs": 2
+}

@@ -1,0 +1,29 @@
+{
+  "file": "test/cases/arel/nodes/false_test.rb",
+  "ruby": "3.3.6",
+  "activerecord": null,
+  "tests": [
+    {
+      "id": "test/cases/arel/nodes/false_test.rb::Arel::Nodes::FalseTest::equality#test_0001_is equal to other false nodes",
+      "class": "Arel::Nodes::FalseTest::equality",
+      "name": "test_0001_is equal to other false nodes",
+      "line": 9,
+      "outcome": "pass",
+      "compiles": [
+
+      ]
+    },
+    {
+      "id": "test/cases/arel/nodes/false_test.rb::Arel::Nodes::FalseTest::equality#test_0002_is not equal with other nodes",
+      "class": "Arel::Nodes::FalseTest::equality",
+      "name": "test_0002_is not equal with other nodes",
+      "line": 14,
+      "outcome": "pass",
+      "compiles": [
+
+      ]
+    }
+  ],
+  "kind": "arel",
+  "runs": 2
+}

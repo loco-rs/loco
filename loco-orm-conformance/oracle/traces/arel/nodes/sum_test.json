@@ -1,0 +1,91 @@
+{
+  "file": "test/cases/arel/nodes/sum_test.rb",
+  "ruby": "3.3.6",
+  "activerecord": null,
+  "tests": [
+    {
+      "id": "test/cases/arel/nodes/sum_test.rb::Arel::Nodes::SumTest::as#test_0001_should alias the sum",
+      "class": "Arel::Nodes::SumTest::as",
+      "name": "test_0001_should alias the sum",
+      "line": 7,
+      "outcome": "pass",
+      "compiles": [
+        {
+          "occurrence": 0,
+          "line": 9,
+          "at": 9,
+          "node": "Arel::Nodes::As",
+          "own": {
+            "visitor": "Arel::Visitors::ToSql",
+            "collector": "Arel::Collectors::SQLString",
+            "value": "SUM(\"users\".\"id\") AS foo"
+          },
+          "dialects": {
+            "postgresql": {
+              "sql": "SUM(\"users\".\"id\") AS foo"
+            },
+            "mysql": {
+              "sql": "SUM(\"users\".\"id\") AS foo"
+            },
+            "sqlite": {
+              "sql": "SUM(\"users\".\"id\") AS foo"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "test/cases/arel/nodes/sum_test.rb::Arel::Nodes::SumTest::equality#test_0001_is equal with equal ivars",
+      "class": "Arel::Nodes::SumTest::equality",
+      "name": "test_0001_is equal with equal ivars",
+      "line": 16,
+      "outcome": "pass",
+      "compiles": [
+
+      ]
+    },
+    {
+      "id": "test/cases/arel/nodes/sum_test.rb::Arel::Nodes::SumTest::equality#test_0002_is not equal with different ivars",
+      "class": "Arel::Nodes::SumTest::equality",
+      "name": "test_0002_is not equal with different ivars",
+      "line": 21,
+      "outcome": "pass",
+      "compiles": [
+
+      ]
+    },
+    {
+      "id": "test/cases/arel/nodes/sum_test.rb::Arel::Nodes::SumTest::order#test_0001_should order the sum",
+      "class": "Arel::Nodes::SumTest::order",
+      "name": "test_0001_should order the sum",
+      "line": 28,
+      "outcome": "pass",
+      "compiles": [
+        {
+          "occurrence": 0,
+          "line": 30,
+          "at": 30,
+          "node": "Arel::Nodes::Descending",
+          "own": {
+            "visitor": "Arel::Visitors::ToSql",
+            "collector": "Arel::Collectors::SQLString",
+            "value": "SUM(\"users\".\"id\") DESC"
+          },
+          "dialects": {
+            "postgresql": {
+              "sql": "SUM(\"users\".\"id\") DESC"
+            },
+            "mysql": {
+              "sql": "SUM(\"users\".\"id\") DESC"
+            },
+            "sqlite": {
+              "sql": "SUM(\"users\".\"id\") DESC"
+            }
+          }
+        }
+      ]
+    }
+  ],
+  "kind": "arel",
+  "runs": 2
+}

@@ -1,0 +1,536 @@
+{
+  "file": "test/cases/arel/insert_manager_test.rb",
+  "ruby": "3.3.6",
+  "activerecord": null,
+  "tests": [
+    {
+      "id": "test/cases/arel/insert_manager_test.rb::Arel::InsertManagerTest::columns#test_0001_converts to sql",
+      "class": "Arel::InsertManagerTest::columns",
+      "name": "test_0001_converts to sql",
+      "line": 165,
+      "outcome": "pass",
+      "compiles": [
+        {
+          "occurrence": 0,
+          "line": 170,
+          "at": 170,
+          "node": "Arel::Nodes::InsertStatement",
+          "own": {
+            "visitor": "Arel::Visitors::ToSql",
+            "collector": "Arel::Collectors::SQLString",
+            "value": "INSERT INTO \"users\" (\"id\")"
+          },
+          "dialects": {
+            "postgresql": {
+              "sql": "INSERT INTO \"users\" (\"id\")"
+            },
+            "mysql": {
+              "sql": "INSERT INTO \"users\" (\"id\")"
+            },
+            "sqlite": {
+              "sql": "INSERT INTO \"users\" (\"id\")"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "test/cases/arel/insert_manager_test.rb::Arel::InsertManagerTest::combo#test_0001_combines columns and values list in order",
+      "class": "Arel::InsertManagerTest::combo",
+      "name": "test_0001_combines columns and values list in order",
+      "line": 201,
+      "outcome": "pass",
+      "compiles": [
+        {
+          "occurrence": 0,
+          "line": 209,
+          "at": 209,
+          "node": "Arel::Nodes::InsertStatement",
+          "own": {
+            "visitor": "Arel::Visitors::ToSql",
+            "collector": "Arel::Collectors::SQLString",
+            "value": "INSERT INTO \"users\" (\"id\", \"name\") VALUES (1, 'aaron'), (2, 'david')"
+          },
+          "dialects": {
+            "postgresql": {
+              "sql": "INSERT INTO \"users\" (\"id\", \"name\") VALUES (1, 'aaron'), (2, 'david')"
+            },
+            "mysql": {
+              "sql": "INSERT INTO \"users\" (\"id\", \"name\") VALUES (1, 'aaron'), (2, 'david')"
+            },
+            "sqlite": {
+              "sql": "INSERT INTO \"users\" (\"id\", \"name\") VALUES (1, 'aaron'), (2, 'david')"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "test/cases/arel/insert_manager_test.rb::Arel::InsertManagerTest::insert#test_0001_can create a ValuesList node",
+      "class": "Arel::InsertManagerTest::insert",
+      "name": "test_0001_can create a ValuesList node",
+      "line": 8,
+      "outcome": "pass",
+      "compiles": [
+
+      ]
+    },
+    {
+      "id": "test/cases/arel/insert_manager_test.rb::Arel::InsertManagerTest::insert#test_0002_allows sql literals",
+      "class": "Arel::InsertManagerTest::insert",
+      "name": "test_0002_allows sql literals",
+      "line": 16,
+      "outcome": "pass",
+      "compiles": [
+        {
+          "occurrence": 0,
+          "line": 20,
+          "at": 20,
+          "node": "Arel::Nodes::InsertStatement",
+          "own": {
+            "visitor": "Arel::Visitors::ToSql",
+            "collector": "Arel::Collectors::SQLString",
+            "value": "INSERT INTO \"users\" VALUES (*)"
+          },
+          "dialects": {
+            "postgresql": {
+              "sql": "INSERT INTO \"users\" VALUES (*)"
+            },
+            "mysql": {
+              "sql": "INSERT INTO \"users\" VALUES (*)"
+            },
+            "sqlite": {
+              "sql": "INSERT INTO \"users\" VALUES (*)"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "test/cases/arel/insert_manager_test.rb::Arel::InsertManagerTest::insert#test_0003_works with multiple values",
+      "class": "Arel::InsertManagerTest::insert",
+      "name": "test_0003_works with multiple values",
+      "line": 25,
+      "outcome": "pass",
+      "compiles": [
+        {
+          "occurrence": 0,
+          "line": 39,
+          "at": 39,
+          "node": "Arel::Nodes::InsertStatement",
+          "own": {
+            "visitor": "Arel::Visitors::ToSql",
+            "collector": "Arel::Collectors::SQLString",
+            "value": "INSERT INTO \"users\" (\"id\", \"name\") VALUES ('1', 'david'), ('2', 'kir'), ('3', DEFAULT)"
+          },
+          "dialects": {
+            "postgresql": {
+              "sql": "INSERT INTO \"users\" (\"id\", \"name\") VALUES ('1', 'david'), ('2', 'kir'), ('3', DEFAULT)"
+            },
+            "mysql": {
+              "sql": "INSERT INTO \"users\" (\"id\", \"name\") VALUES ('1', 'david'), ('2', 'kir'), ('3', DEFAULT)"
+            },
+            "sqlite": {
+              "sql": "INSERT INTO \"users\" (\"id\", \"name\") VALUES ('1', 'david'), ('2', 'kir'), ('3', DEFAULT)"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "test/cases/arel/insert_manager_test.rb::Arel::InsertManagerTest::insert#test_0004_literals in multiple values are not escaped",
+      "class": "Arel::InsertManagerTest::insert",
+      "name": "test_0004_literals in multiple values are not escaped",
+      "line": 44,
+      "outcome": "pass",
+      "compiles": [
+        {
+          "occurrence": 0,
+          "line": 56,
+          "at": 56,
+          "node": "Arel::Nodes::InsertStatement",
+          "own": {
+            "visitor": "Arel::Visitors::ToSql",
+            "collector": "Arel::Collectors::SQLString",
+            "value": "INSERT INTO \"users\" (\"name\") VALUES (*), (DEFAULT)"
+          },
+          "dialects": {
+            "postgresql": {
+              "sql": "INSERT INTO \"users\" (\"name\") VALUES (*), (DEFAULT)"
+            },
+            "mysql": {
+              "sql": "INSERT INTO \"users\" (\"name\") VALUES (*), (DEFAULT)"
+            },
+            "sqlite": {
+              "sql": "INSERT INTO \"users\" (\"name\") VALUES (*), (DEFAULT)"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "test/cases/arel/insert_manager_test.rb::Arel::InsertManagerTest::insert#test_0005_works with multiple single values",
+      "class": "Arel::InsertManagerTest::insert",
+      "name": "test_0005_works with multiple single values",
+      "line": 61,
+      "outcome": "pass",
+      "compiles": [
+        {
+          "occurrence": 0,
+          "line": 74,
+          "at": 74,
+          "node": "Arel::Nodes::InsertStatement",
+          "own": {
+            "visitor": "Arel::Visitors::ToSql",
+            "collector": "Arel::Collectors::SQLString",
+            "value": "INSERT INTO \"users\" (\"name\") VALUES ('david'), ('kir'), (DEFAULT)"
+          },
+          "dialects": {
+            "postgresql": {
+              "sql": "INSERT INTO \"users\" (\"name\") VALUES ('david'), ('kir'), (DEFAULT)"
+            },
+            "mysql": {
+              "sql": "INSERT INTO \"users\" (\"name\") VALUES ('david'), ('kir'), (DEFAULT)"
+            },
+            "sqlite": {
+              "sql": "INSERT INTO \"users\" (\"name\") VALUES ('david'), ('kir'), (DEFAULT)"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "test/cases/arel/insert_manager_test.rb::Arel::InsertManagerTest::insert#test_0006_inserts false",
+      "class": "Arel::InsertManagerTest::insert",
+      "name": "test_0006_inserts false",
+      "line": 79,
+      "outcome": "pass",
+      "compiles": [
+        {
+          "occurrence": 0,
+          "line": 84,
+          "at": 84,
+          "node": "Arel::Nodes::InsertStatement",
+          "own": {
+            "visitor": "Arel::Visitors::ToSql",
+            "collector": "Arel::Collectors::SQLString",
+            "value": "INSERT INTO \"users\" (\"bool\") VALUES ('f')"
+          },
+          "dialects": {
+            "postgresql": {
+              "sql": "INSERT INTO \"users\" (\"bool\") VALUES ('f')"
+            },
+            "mysql": {
+              "sql": "INSERT INTO \"users\" (\"bool\") VALUES ('f')"
+            },
+            "sqlite": {
+              "sql": "INSERT INTO \"users\" (\"bool\") VALUES ('f')"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "test/cases/arel/insert_manager_test.rb::Arel::InsertManagerTest::insert#test_0007_inserts null",
+      "class": "Arel::InsertManagerTest::insert",
+      "name": "test_0007_inserts null",
+      "line": 89,
+      "outcome": "pass",
+      "compiles": [
+        {
+          "occurrence": 0,
+          "line": 93,
+          "at": 93,
+          "node": "Arel::Nodes::InsertStatement",
+          "own": {
+            "visitor": "Arel::Visitors::ToSql",
+            "collector": "Arel::Collectors::SQLString",
+            "value": "INSERT INTO \"users\" (\"id\") VALUES (NULL)"
+          },
+          "dialects": {
+            "postgresql": {
+              "sql": "INSERT INTO \"users\" (\"id\") VALUES (NULL)"
+            },
+            "mysql": {
+              "sql": "INSERT INTO \"users\" (\"id\") VALUES (NULL)"
+            },
+            "sqlite": {
+              "sql": "INSERT INTO \"users\" (\"id\") VALUES (NULL)"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "test/cases/arel/insert_manager_test.rb::Arel::InsertManagerTest::insert#test_0008_inserts time",
+      "class": "Arel::InsertManagerTest::insert",
+      "name": "test_0008_inserts time",
+      "line": 98,
+      "outcome": "pass",
+      "compiles": [
+        {
+          "occurrence": 0,
+          "line": 106,
+          "at": 106,
+          "node": "Arel::Nodes::InsertStatement",
+          "own": {
+            "visitor": "Arel::Visitors::ToSql",
+            "collector": "Arel::Collectors::SQLString",
+            "value": "INSERT INTO \"users\" (\"created_at\") VALUES ('2026-12-02 16:49:30 +0000')"
+          },
+          "dialects": {
+            "postgresql": {
+              "sql": "INSERT INTO \"users\" (\"created_at\") VALUES ('2026-12-02 16:49:30 +0000')"
+            },
+            "mysql": {
+              "sql": "INSERT INTO \"users\" (\"created_at\") VALUES ('2026-12-02 16:49:30 +0000')"
+            },
+            "sqlite": {
+              "sql": "INSERT INTO \"users\" (\"created_at\") VALUES ('2026-12-02 16:49:30 +0000')"
+            }
+          },
+          "volatile": true
+        }
+      ]
+    },
+    {
+      "id": "test/cases/arel/insert_manager_test.rb::Arel::InsertManagerTest::insert#test_0009_takes a list of lists",
+      "class": "Arel::InsertManagerTest::insert",
+      "name": "test_0009_takes a list of lists",
+      "line": 111,
+      "outcome": "pass",
+      "compiles": [
+        {
+          "occurrence": 0,
+          "line": 116,
+          "at": 116,
+          "node": "Arel::Nodes::InsertStatement",
+          "own": {
+            "visitor": "Arel::Visitors::ToSql",
+            "collector": "Arel::Collectors::SQLString",
+            "value": "INSERT INTO \"users\" (\"id\", \"name\") VALUES (1, 'aaron')"
+          },
+          "dialects": {
+            "postgresql": {
+              "sql": "INSERT INTO \"users\" (\"id\", \"name\") VALUES (1, 'aaron')"
+            },
+            "mysql": {
+              "sql": "INSERT INTO \"users\" (\"id\", \"name\") VALUES (1, 'aaron')"
+            },
+            "sqlite": {
+              "sql": "INSERT INTO \"users\" (\"id\", \"name\") VALUES (1, 'aaron')"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "test/cases/arel/insert_manager_test.rb::Arel::InsertManagerTest::insert#test_0010_defaults the table",
+      "class": "Arel::InsertManagerTest::insert",
+      "name": "test_0010_defaults the table",
+      "line": 121,
+      "outcome": "pass",
+      "compiles": [
+        {
+          "occurrence": 0,
+          "line": 125,
+          "at": 125,
+          "node": "Arel::Nodes::InsertStatement",
+          "own": {
+            "visitor": "Arel::Visitors::ToSql",
+            "collector": "Arel::Collectors::SQLString",
+            "value": "INSERT INTO \"users\" (\"id\", \"name\") VALUES (1, 'aaron')"
+          },
+          "dialects": {
+            "postgresql": {
+              "sql": "INSERT INTO \"users\" (\"id\", \"name\") VALUES (1, 'aaron')"
+            },
+            "mysql": {
+              "sql": "INSERT INTO \"users\" (\"id\", \"name\") VALUES (1, 'aaron')"
+            },
+            "sqlite": {
+              "sql": "INSERT INTO \"users\" (\"id\", \"name\") VALUES (1, 'aaron')"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "test/cases/arel/insert_manager_test.rb::Arel::InsertManagerTest::insert#test_0011_noop for empty list",
+      "class": "Arel::InsertManagerTest::insert",
+      "name": "test_0011_noop for empty list",
+      "line": 130,
+      "outcome": "pass",
+      "compiles": [
+        {
+          "occurrence": 0,
+          "line": 135,
+          "at": 135,
+          "node": "Arel::Nodes::InsertStatement",
+          "own": {
+            "visitor": "Arel::Visitors::ToSql",
+            "collector": "Arel::Collectors::SQLString",
+            "value": "INSERT INTO \"users\" (\"id\") VALUES (1)"
+          },
+          "dialects": {
+            "postgresql": {
+              "sql": "INSERT INTO \"users\" (\"id\") VALUES (1)"
+            },
+            "mysql": {
+              "sql": "INSERT INTO \"users\" (\"id\") VALUES (1)"
+            },
+            "sqlite": {
+              "sql": "INSERT INTO \"users\" (\"id\") VALUES (1)"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "test/cases/arel/insert_manager_test.rb::Arel::InsertManagerTest::insert#test_0012_is chainable",
+      "class": "Arel::InsertManagerTest::insert",
+      "name": "test_0012_is chainable",
+      "line": 140,
+      "outcome": "pass",
+      "compiles": [
+
+      ]
+    },
+    {
+      "id": "test/cases/arel/insert_manager_test.rb::Arel::InsertManagerTest::into#test_0001_takes a Table and chains",
+      "class": "Arel::InsertManagerTest::into",
+      "name": "test_0001_takes a Table and chains",
+      "line": 149,
+      "outcome": "pass",
+      "compiles": [
+
+      ]
+    },
+    {
+      "id": "test/cases/arel/insert_manager_test.rb::Arel::InsertManagerTest::into#test_0002_converts to sql",
+      "class": "Arel::InsertManagerTest::into",
+      "name": "test_0002_converts to sql",
+      "line": 154,
+      "outcome": "pass",
+      "compiles": [
+        {
+          "occurrence": 0,
+          "line": 158,
+          "at": 158,
+          "node": "Arel::Nodes::InsertStatement",
+          "own": {
+            "visitor": "Arel::Visitors::ToSql",
+            "collector": "Arel::Collectors::SQLString",
+            "value": "INSERT INTO \"users\""
+          },
+          "dialects": {
+            "postgresql": {
+              "sql": "INSERT INTO \"users\""
+            },
+            "mysql": {
+              "sql": "INSERT INTO \"users\""
+            },
+            "sqlite": {
+              "sql": "INSERT INTO \"users\""
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "test/cases/arel/insert_manager_test.rb::Arel::InsertManagerTest::select#test_0001_accepts a select query in place of a VALUES clause",
+      "class": "Arel::InsertManagerTest::select",
+      "name": "test_0001_accepts a select query in place of a VALUES clause",
+      "line": 216,
+      "outcome": "pass",
+      "compiles": [
+        {
+          "occurrence": 0,
+          "line": 229,
+          "at": 229,
+          "node": "Arel::Nodes::InsertStatement",
+          "own": {
+            "visitor": "Arel::Visitors::ToSql",
+            "collector": "Arel::Collectors::SQLString",
+            "value": "INSERT INTO \"users\" (\"id\", \"name\") (SELECT 1, \"aaron\")"
+          },
+          "dialects": {
+            "postgresql": {
+              "sql": "INSERT INTO \"users\" (\"id\", \"name\") (SELECT 1, \"aaron\")"
+            },
+            "mysql": {
+              "sql": "INSERT INTO \"users\" (\"id\", \"name\") (SELECT 1, \"aaron\" FROM DUAL)"
+            },
+            "sqlite": {
+              "sql": "INSERT INTO \"users\" (\"id\", \"name\") (SELECT 1, \"aaron\")"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "test/cases/arel/insert_manager_test.rb::Arel::InsertManagerTest::values#test_0001_converts to sql",
+      "class": "Arel::InsertManagerTest::values",
+      "name": "test_0001_converts to sql",
+      "line": 177,
+      "outcome": "pass",
+      "compiles": [
+        {
+          "occurrence": 0,
+          "line": 183,
+          "at": 183,
+          "node": "Arel::Nodes::InsertStatement",
+          "own": {
+            "visitor": "Arel::Visitors::ToSql",
+            "collector": "Arel::Collectors::SQLString",
+            "value": "INSERT INTO \"users\" VALUES (1), (2)"
+          },
+          "dialects": {
+            "postgresql": {
+              "sql": "INSERT INTO \"users\" VALUES (1), (2)"
+            },
+            "mysql": {
+              "sql": "INSERT INTO \"users\" VALUES (1), (2)"
+            },
+            "sqlite": {
+              "sql": "INSERT INTO \"users\" VALUES (1), (2)"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "test/cases/arel/insert_manager_test.rb::Arel::InsertManagerTest::values#test_0002_accepts sql literals",
+      "class": "Arel::InsertManagerTest::values",
+      "name": "test_0002_accepts sql literals",
+      "line": 188,
+      "outcome": "pass",
+      "compiles": [
+        {
+          "occurrence": 0,
+          "line": 194,
+          "at": 194,
+          "node": "Arel::Nodes::InsertStatement",
+          "own": {
+            "visitor": "Arel::Visitors::ToSql",
+            "collector": "Arel::Collectors::SQLString",
+            "value": "INSERT INTO \"users\" DEFAULT VALUES"
+          },
+          "dialects": {
+            "postgresql": {
+              "sql": "INSERT INTO \"users\" DEFAULT VALUES"
+            },
+            "mysql": {
+              "sql": "INSERT INTO \"users\" DEFAULT VALUES"
+            },
+            "sqlite": {
+              "sql": "INSERT INTO \"users\" DEFAULT VALUES"
+            }
+          }
+        }
+      ]
+    }
+  ],
+  "kind": "arel",
+  "runs": 2
+}
