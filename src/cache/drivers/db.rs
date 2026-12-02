@@ -257,6 +257,173 @@ impl CacheDriver for Database {
         self.exec(&format!("DELETE FROM {TABLE}"), vec![]).await?;
         Ok(())
     }
+
+    /// Atomic: one `INSERT ... ON CONFLICT ("key") DO UPDATE ... RETURNING`
+    /// statement. The database serializes it against every other writer of
+    /// the row (Postgres row lock, `SQLite` single writer), in this process
+    /// or any other that shares the database.
+    ///
+    /// - No row: the insert stores `delta` with the TTL.
+    /// - Expired row (`expires_at <= now`, where now is the driver's clock
+    ///   and travels into the statement as `excluded.created_at`): reset to
+    ///   `delta` with the TTL, as if it were missing.
+    /// - Live row: `value + delta`, and the expiry is left alone.
+    ///
+    /// The `WHERE` of the update refuses a live value that is not an integer
+    /// (and, on `SQLite`, a sum that overflows), so the statement then
+    /// returns no row; that is reported as `NotAnInteger`. Postgres raises
+    /// on a `bigint` overflow instead, which maps to the same error.
+    async fn increment(
+        &self,
+        key: &str,
+        delta: i64,
+        ttl_on_create: Option<Duration>,
+    ) -> CacheResult<i64> {
+        self.ensure_table().await?;
+        let now = self.now_ms();
+        let expires_at = ttl_on_create.map(|ttl| now.saturating_add(millis(ttl)));
+        let expired = format!(
+            "({TABLE}.expires_at IS NOT NULL AND {TABLE}.expires_at <= excluded.created_at)"
+        );
+        let mut values: Vec<Value> = vec![
+            key.into(),
+            delta.to_string().into_bytes().into(),
+            expires_at.into(),
+            now.into(),
+            delta.into(),
+        ];
+        let (sum, is_integer) = if self.backend() == DatabaseBackend::Postgres {
+            // `{0,1}` and not `?`: `stmt` turns every `?` into a placeholder.
+            (
+                format!(
+                    "convert_to((convert_from({TABLE}.value, 'UTF8')::bigint + ?)::text, 'UTF8')"
+                ),
+                format!("convert_from({TABLE}.value, 'UTF8') ~ '^-{{0,1}}[0-9]+$'"),
+            )
+        } else {
+            // `SQLite` casts any text to an integer (`'abc'` is 0) and turns
+            // an overflowing sum into a float, so both are checked: the text
+            // must survive the round trip, and the sum must stay an integer.
+            values.push(delta.into());
+            let int = format!("CAST(CAST({TABLE}.value AS TEXT) AS INTEGER)");
+            (
+                format!("CAST(CAST({int} + ? AS TEXT) AS BLOB)"),
+                format!(
+                    "(CAST({int} AS TEXT) = CAST({TABLE}.value AS TEXT) \
+                     AND typeof({int} + ?) = 'integer')"
+                ),
+            )
+        };
+        let row = Row::find_by_statement(self.stmt(
+            &format!(
+                "INSERT INTO {TABLE} (\"key\", value, expires_at, created_at) \
+                 VALUES (?, ?, ?, ?) ON CONFLICT (\"key\") DO UPDATE SET \
+                 value = CASE WHEN {expired} THEN excluded.value ELSE {sum} END, \
+                 expires_at = CASE WHEN {expired} THEN excluded.expires_at \
+                 ELSE {TABLE}.expires_at END, \
+                 created_at = CASE WHEN {expired} THEN excluded.created_at \
+                 ELSE {TABLE}.created_at END \
+                 WHERE {expired} OR {is_integer} RETURNING value"
+            ),
+            values,
+        ))
+        .one(&self.db)
+        .await
+        .map_err(|err| {
+            // Postgres: `bigint out of range`, or a value past 19 digits.
+            let message = err.to_string();
+            if message.contains("out of range") || message.contains("invalid input syntax") {
+                CacheError::NotAnInteger(key.to_string())
+            } else {
+                CacheError::Database(err)
+            }
+        })?;
+        let value = row
+            .and_then(|row| String::from_utf8(row.value).ok())
+            .and_then(|text| text.parse::<i64>().ok())
+            .ok_or_else(|| CacheError::NotAnInteger(key.to_string()))?;
+        self.sweep_if_due().await?;
+        Ok(value)
+    }
+
+    /// Atomic: one `INSERT ... ON CONFLICT ("key") DO UPDATE ... WHERE`
+    /// statement. The insert wins when no row is there; the update replaces
+    /// the row only when the lock in it has expired on the driver's clock.
+    /// A live lock makes the `WHERE` false, nothing is written, and
+    /// `rows_affected` is 0. The primary key plus the row lock (Postgres) or
+    /// the single writer (`SQLite`) make this exclusive across every process
+    /// that shares the database.
+    async fn try_lock(&self, key: &str, token: &str, ttl: Duration) -> CacheResult<bool> {
+        let now = self.now_ms();
+        let taken = self
+            .exec(
+                &format!(
+                    "INSERT INTO {TABLE} (\"key\", value, expires_at, created_at) \
+                     VALUES (?, ?, ?, ?) ON CONFLICT (\"key\") DO UPDATE SET \
+                     value = excluded.value, expires_at = excluded.expires_at, \
+                     created_at = excluded.created_at \
+                     WHERE {TABLE}.expires_at IS NOT NULL AND {TABLE}.expires_at <= ?"
+                ),
+                vec![
+                    key.into(),
+                    token.as_bytes().to_vec().into(),
+                    Some(now.saturating_add(millis(ttl))).into(),
+                    now.into(),
+                    now.into(),
+                ],
+            )
+            .await?
+            == 1;
+        self.sweep_if_due().await?;
+        Ok(taken)
+    }
+
+    /// Compare-and-expire in one `UPDATE`: the row changes only while it
+    /// still holds this token and has not expired.
+    async fn extend_lock(&self, key: &str, token: &str, ttl: Duration) -> CacheResult<bool> {
+        let now = self.now_ms();
+        Ok(self
+            .exec(
+                &format!(
+                    "UPDATE {TABLE} SET expires_at = ? \
+                     WHERE \"key\" = ? AND value = ? AND expires_at > ?"
+                ),
+                vec![
+                    now.saturating_add(millis(ttl)).into(),
+                    key.into(),
+                    token.as_bytes().to_vec().into(),
+                    now.into(),
+                ],
+            )
+            .await?
+            == 1)
+    }
+
+    /// Compare-and-delete in one `DELETE`: the row goes only while it still
+    /// holds this token and has not expired, so a late release can never
+    /// remove the lock of whoever took over.
+    async fn unlock(&self, key: &str, token: &str) -> CacheResult<bool> {
+        Ok(self
+            .exec(
+                &format!("DELETE FROM {TABLE} WHERE \"key\" = ? AND value = ? AND expires_at > ?"),
+                vec![
+                    key.into(),
+                    token.as_bytes().to_vec().into(),
+                    self.now_ms().into(),
+                ],
+            )
+            .await?
+            == 1)
+    }
+
+    fn clock(&self) -> Option<&Clock> {
+        Some(&self.clock)
+    }
+}
+
+/// A TTL as whole milliseconds.
+fn millis(ttl: Duration) -> i64 {
+    i64::try_from(ttl.as_millis()).unwrap_or(i64::MAX)
 }
 
 #[cfg(test)]
@@ -416,5 +583,77 @@ mod tests {
         let db = crate::db::connect(&config).await.unwrap();
         behaves_like_a_cache(&Database::new(db.clone(), 100, 1000)).await;
         sweeps_expired_rows(db).await;
+    }
+
+    mod sqlite_contract {
+        use super::super::Database;
+        use crate::cache::{drivers::contract, Cache};
+        use crate::clock::Clock;
+        use crate::tests_cfg::config::get_sqlite_test_config;
+
+        async fn setup() -> (Cache, tree_fs::Tree) {
+            let (config, tree) = get_sqlite_test_config("contract");
+            let db = crate::db::connect(&config).await.unwrap();
+            (Cache::new(Box::new(Database::new(db, 100, 1000))), tree)
+        }
+
+        contract::cache_contract!(setup());
+
+        async fn with_clock() -> (Cache, Clock, tree_fs::Tree) {
+            let (config, tree) = get_sqlite_test_config("contract_clock");
+            let db = crate::db::connect(&config).await.unwrap();
+            let clock = Clock::system();
+            let driver = Database::new(db, 100, 1000).with_clock(clock.clone());
+            (Cache::new(Box::new(driver)), clock, tree)
+        }
+
+        #[tokio::test]
+        async fn lock_follows_the_clock() {
+            let (cache, clock, _tree) = with_clock().await;
+            contract::lock_follows_the_clock(&cache, &clock).await;
+        }
+
+        #[tokio::test]
+        async fn get_or_refresh_follows_the_clock() {
+            let (cache, clock, _tree) = with_clock().await;
+            contract::get_or_refresh_follows_the_clock(&cache, &clock).await;
+        }
+    }
+
+    mod postgres_contract {
+        use super::super::Database;
+        use crate::cache::{drivers::contract, Cache};
+        use crate::clock::Clock;
+        use crate::tests_cfg::postgres::{setup_postgres_database, TestPostgres};
+
+        async fn connect() -> (sea_orm::DatabaseConnection, TestPostgres) {
+            let (url, guard) = setup_postgres_database().await;
+            let mut config = crate::tests_cfg::config::get_database_config();
+            config.uri = url;
+            (crate::db::connect(&config).await.unwrap(), guard)
+        }
+
+        async fn setup() -> (Cache, TestPostgres) {
+            let (db, guard) = connect().await;
+            (Cache::new(Box::new(Database::new(db, 100, 1000))), guard)
+        }
+
+        contract::cache_contract!(setup());
+
+        #[tokio::test]
+        async fn lock_follows_the_clock() {
+            let (db, _guard) = connect().await;
+            let clock = Clock::system();
+            let driver = Database::new(db, 100, 1000).with_clock(clock.clone());
+            contract::lock_follows_the_clock(&Cache::new(Box::new(driver)), &clock).await;
+        }
+
+        #[tokio::test]
+        async fn get_or_refresh_follows_the_clock() {
+            let (db, _guard) = connect().await;
+            let clock = Clock::system();
+            let driver = Database::new(db, 100, 1000).with_clock(clock.clone());
+            contract::get_or_refresh_follows_the_clock(&Cache::new(Box::new(driver)), &clock).await;
+        }
     }
 }

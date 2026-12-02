@@ -136,4 +136,59 @@ mod tests {
     async fn get_is_always_a_miss() {
         assert_eq!(new().get("key").await.expect("get"), None);
     }
+
+    #[tokio::test]
+    async fn counters_and_locks_are_unsupported() {
+        use std::time::Duration;
+
+        use crate::cache::{Cache, CacheError, Refresh};
+
+        let ttl = Duration::from_secs(1);
+        let driver = new();
+        assert!(matches!(
+            driver.increment("key", 1, None).await,
+            Err(CacheError::Unsupported("increment"))
+        ));
+        assert!(matches!(
+            driver.try_lock("key", "token", ttl).await,
+            Err(CacheError::Unsupported("lock"))
+        ));
+        assert!(matches!(
+            driver.extend_lock("key", "token", ttl).await,
+            Err(CacheError::Unsupported("extend_lock"))
+        ));
+        assert!(matches!(
+            driver.unlock("key", "token").await,
+            Err(CacheError::Unsupported("unlock"))
+        ));
+        assert!(driver.clock().is_none());
+
+        // And so is everything `Cache` builds on them.
+        let cache = Cache::new(driver);
+        for result in [
+            cache.increment("key", 1).await,
+            cache.increment_with_expiry("key", 1, ttl).await,
+            cache.decrement("key", 1).await,
+            cache.decrement_with_expiry("key", 1, ttl).await,
+        ] {
+            assert!(matches!(result, Err(CacheError::Unsupported("increment"))));
+        }
+        assert!(matches!(
+            cache.lock("key", ttl).await,
+            Err(CacheError::Unsupported("lock"))
+        ));
+        let ran = cache
+            .with_lock("key", ttl, || async { Ok::<_, CacheError>(1) })
+            .await;
+        assert!(matches!(ran, Err(CacheError::Unsupported("lock"))));
+        let message = CacheError::Unsupported("lock").to_string();
+        assert!(message.contains("cache.kind"), "{message}");
+        // A miss computes, but the value cannot be stored.
+        let refreshed = cache
+            .get_or_refresh("key", Refresh::fresh(ttl), || async {
+                Ok::<_, CacheError>(1)
+            })
+            .await;
+        assert!(refreshed.is_err());
+    }
 }

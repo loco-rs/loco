@@ -131,7 +131,92 @@ ctx.cache.clear().await?;
 
 > **Redis caveat:** `Cache::clear()` on the Redis driver issues **`FLUSHDB`** — it flushes the *entire* Redis logical database, not just the keys your app put there. If other data (session store, queue, another app) shares that same Redis DB/instance, `clear()` will delete it too. Point cache at its own Redis DB (`redis://host:6379/1`, a separate `db` index) if you need to isolate it, and treat `clear()` as a blunt, whole-database operation.
 
-## 6. Verify
+## 6. Count things atomically with `increment`
+
+`increment` adds to an integer and returns the new value as one atomic step. A missing or expired key counts as `0`. Use it instead of `get` followed by `insert`, which loses updates when two requests overlap.
+
+```rust
+use std::time::Duration;
+
+// "5 login attempts per 10 minutes": the TTL is set when the counter is
+// created, and later calls do not move it.
+let attempts = ctx
+    .cache
+    .increment_with_expiry("login-attempts:42", 1, Duration::from_secs(600))
+    .await?;
+
+let left = ctx.cache.decrement("stock:7", 1).await?;
+
+// Counters are plain integers.
+let n: Option<i64> = ctx.cache.get("login-attempts:42").await?;
+```
+
+`increment` on a key holding anything but an integer, or past the `i64` range, returns `CacheError::NotAnInteger`.
+
+## 7. Let only one caller do the work with `lock`
+
+`lock` tries to take a named lock without waiting. It returns a guard, or `None` when the lock is held. Every lock has a TTL, so a crashed holder frees it.
+
+```rust
+use std::time::Duration;
+
+if let Some(lock) = ctx.cache.lock("rebuild:report", Duration::from_secs(30)).await? {
+    rebuild(&ctx).await?;
+    lock.extend(Duration::from_secs(30)).await?; // false if we no longer own it
+    lock.release().await?; // false if it expired or was taken over
+}
+```
+
+`with_lock` wraps that: it releases the lock whether the closure returns `Ok` or `Err`, and yields `None` when the lock was held.
+
+```rust
+use std::time::Duration;
+
+let report: Option<Report> = ctx
+    .cache
+    .with_lock("rebuild:report", Duration::from_secs(30), || rebuild(&ctx))
+    .await?;
+```
+
+The guard carries a random owner token; `release` and `extend` only act while the stored token is still theirs, so a late release never removes someone else's lock. A guard that is dropped without `release` keeps the lock until its TTL. The lock is not reentrant, and it is stored under `loco:lock:<key>`, apart from any cached value with the same name.
+
+Treat it as an efficiency lock: it prevents duplicate work. Anything that must never happen twice still needs a database constraint.
+
+## 8. Serve stale while one caller refreshes with `get_or_refresh`
+
+```rust
+use std::time::Duration;
+use loco_rs::cache::Refresh;
+
+// Fresh for 60 s, then served stale for up to 10 min while one caller refreshes.
+let feed: Feed = ctx
+    .cache
+    .get_or_refresh(
+        "feed:home",
+        Refresh::fresh(Duration::from_secs(60)).stale(Duration::from_secs(600)),
+        || async { Feed::build(&ctx.db).await },
+    )
+    .await?;
+```
+
+- **Fresh:** the stored value is returned.
+- **Stale:** one caller wins a lock, runs the closure inline, stores and returns the new value. The others get the old value immediately. If the closure fails, the winner gets the error and the old value stays until the stale window ends.
+- **Missing:** every caller runs the closure; there is nothing stale to serve.
+
+The key holds an envelope around the value, so read it only through `get_or_refresh`. Nothing is refreshed in the background.
+
+### What each driver guarantees
+
+| | `InMem` | `Redis` | `Database` |
+|---|---|---|---|
+| `increment` | Atomic under the store mutex. | Atomic: one Lua script (`INCRBY`, plus `PEXPIRE` when the call created the key). | Atomic: one `INSERT ... ON CONFLICT DO UPDATE ... RETURNING` statement. |
+| `lock` | Atomic in this process only. | `SET key token NX PX ttl`: atomic on a single node. Not Redlock; a failover can lose the lock. | One `INSERT ... ON CONFLICT DO UPDATE ... WHERE expired` statement; exclusive across every process sharing the database. |
+| `release` / `extend` | Compare under the mutex. | Lua compare-and-`DEL` / compare-and-`PEXPIRE`. | One `DELETE` / `UPDATE` that matches the token. |
+| Time source | The app's clock (`ctx.clock`). | The Redis server; it does not follow `ctx.clock.travel`. | The app's clock (`ctx.clock`). |
+
+The `Null` cache returns `CacheError::Unsupported` for all of these. An `InMem` lock or counter is per process: with more than one instance, use `Database` or `Redis`.
+
+## 9. Verify
 
 ```rust
 #[tokio::test]

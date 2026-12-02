@@ -12,7 +12,7 @@ use std::{
 use async_trait::async_trait;
 
 use super::CacheDriver;
-use crate::cache::CacheResult;
+use crate::cache::{CacheError, CacheResult};
 use crate::clock::Clock;
 use crate::config::InMemCacheConfig;
 
@@ -42,6 +42,10 @@ struct Store {
     /// Keys by when they were last used, oldest first.
     by_use: BTreeMap<u64, String>,
     clock: u64,
+    /// Held locks: key to owner token and expiry. They are kept out of
+    /// `entries` so that neither a value with the same name nor the LRU
+    /// eviction at `max_capacity` can drop a held lock.
+    locks: HashMap<String, (String, Option<Instant>)>,
 }
 
 #[derive(Debug)]
@@ -134,6 +138,17 @@ impl Store {
             self.by_use.remove(&entry.used);
         }
     }
+
+    /// Whether `token` owns the live lock `key`.
+    fn owns_lock(&self, key: &str, token: &str, now: Instant) -> bool {
+        self.locks.get(key).is_some_and(|(owner, expires_at)| {
+            owner == token && expires_at.is_none_or(|at| at > now)
+        })
+    }
+}
+
+fn not_an_integer(key: &str) -> CacheError {
+    CacheError::NotAnInteger(key.to_string())
 }
 
 #[async_trait]
@@ -212,6 +227,91 @@ impl CacheDriver for Inmem {
     async fn clear(&self) -> CacheResult<()> {
         self.with_store(|store, _| *store = Store::default());
         Ok(())
+    }
+
+    /// Atomic: the read, the parse and the write happen in one critical
+    /// section of the store `Mutex`, so two callers can never both read the
+    /// same old value. Time is the driver's clock (`clock.instant()`).
+    async fn increment(
+        &self,
+        key: &str,
+        delta: i64,
+        ttl_on_create: Option<Duration>,
+    ) -> CacheResult<i64> {
+        self.with_store(|store, now| {
+            let current = match store.get(key, now) {
+                Some(value) => Some(value.parse::<i64>().map_err(|_| not_an_integer(key))?),
+                None => None,
+            };
+            let Some(current) = current else {
+                // Missing or expired: the counter starts at `delta`, and this
+                // is the only place the TTL is set.
+                store.insert(
+                    key,
+                    &delta.to_string(),
+                    ttl_on_create,
+                    self.max_capacity,
+                    now,
+                );
+                return Ok(delta);
+            };
+            let next = current
+                .checked_add(delta)
+                .ok_or_else(|| not_an_integer(key))?;
+            // Written in place, so the entry keeps its expiry.
+            if let Some(entry) = store.entries.get_mut(key) {
+                entry.value = next.to_string();
+            }
+            Ok(next)
+        })
+    }
+
+    /// Atomic in this process only: check-and-set under the store `Mutex`.
+    /// Another instance of the app has its own map and its own locks; use
+    /// the Redis or Database cache when more than one instance runs.
+    async fn try_lock(&self, key: &str, token: &str, ttl: Duration) -> CacheResult<bool> {
+        Ok(self.with_store(|store, now| {
+            let held = store
+                .locks
+                .get(key)
+                .is_some_and(|(_, expires_at)| expires_at.is_none_or(|at| at > now));
+            if held {
+                return false;
+            }
+            // An expiry too far away to represent never comes.
+            store
+                .locks
+                .insert(key.to_string(), (token.to_string(), now.checked_add(ttl)));
+            true
+        }))
+    }
+
+    /// Compare-and-expire under the store `Mutex`.
+    async fn extend_lock(&self, key: &str, token: &str, ttl: Duration) -> CacheResult<bool> {
+        Ok(self.with_store(|store, now| {
+            if !store.owns_lock(key, token, now) {
+                return false;
+            }
+            store
+                .locks
+                .insert(key.to_string(), (token.to_string(), now.checked_add(ttl)));
+            true
+        }))
+    }
+
+    /// Compare-and-delete under the store `Mutex`.
+    async fn unlock(&self, key: &str, token: &str) -> CacheResult<bool> {
+        Ok(self.with_store(|store, now| {
+            if !store.owns_lock(key, token, now) {
+                return false;
+            }
+            store.locks.remove(key);
+            true
+        }))
+    }
+
+    fn clock(&self) -> Option<&Clock> {
+        Some(&self.clock)
     }
 }
 
@@ -335,5 +435,52 @@ mod tests {
         let none = Inmem::new(0);
         none.insert("a", "1").await.unwrap();
         assert!(!none.contains_key("a").await.unwrap());
+    }
+
+    mod contract {
+        use crate::cache::{
+            drivers::{contract, inmem::Inmem},
+            Cache,
+        };
+        use crate::clock::Clock;
+
+        #[allow(clippy::unused_async)]
+        async fn setup() -> (Cache, ()) {
+            (Cache::new(Box::new(Inmem::new(100))), ())
+        }
+
+        contract::cache_contract!(setup());
+
+        fn with_clock() -> (Cache, Clock) {
+            let clock = Clock::system();
+            let driver = Inmem::new(100).with_clock(clock.clone());
+            (Cache::new(Box::new(driver)), clock)
+        }
+
+        #[tokio::test]
+        async fn lock_follows_the_clock() {
+            let (cache, clock) = with_clock();
+            contract::lock_follows_the_clock(&cache, &clock).await;
+        }
+
+        #[tokio::test]
+        async fn get_or_refresh_follows_the_clock() {
+            let (cache, clock) = with_clock();
+            contract::get_or_refresh_follows_the_clock(&cache, &clock).await;
+        }
+
+        #[tokio::test]
+        async fn a_full_cache_never_evicts_a_held_lock() {
+            let cache = Cache::new(Box::new(Inmem::new(2)));
+            let lock = cache
+                .lock("job", std::time::Duration::from_secs(60))
+                .await
+                .unwrap()
+                .expect("free");
+            for i in 0..10 {
+                cache.insert(&format!("key{i}"), "v").await.unwrap();
+            }
+            assert!(lock.release().await.unwrap(), "still held by its owner");
+        }
     }
 }

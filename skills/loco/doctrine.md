@@ -284,3 +284,6 @@ If you produce any of these, the code is not idiomatic Loco:
 14. A hand-rolled uniqueness or existence query in a handler
     (`Entity::find().filter(..).count()` before an insert) → `Rules::unique` /
     `Rules::exists` in a `ValidateWith` impl, extracted with `ValidWith`.
+15. A counter kept with `ctx.cache.get` then `insert` (loses updates when two
+    requests overlap) → `ctx.cache.increment` / `increment_with_expiry`. The
+    same goes for a "is someone already doing this" flag → `ctx.cache.lock`.
