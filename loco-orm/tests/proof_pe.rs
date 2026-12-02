@@ -114,7 +114,7 @@ async fn transaction_blocks_commit_and_roll_back() -> Result<()> {
     let kept = db
         .transaction(async |tx| {
             let entry = record("kept", tx).await?;
-            Ok::<Entry, Error>(entry)
+            Ok(entry)
         })
         .await?;
     assert_eq!(kept.label, "kept");
@@ -140,10 +140,10 @@ async fn transaction_blocks_commit_and_roll_back() -> Result<()> {
         assert!(inner.is_err());
         tx.savepoint(async |sp| {
             record("second", sp).await?;
-            Ok::<(), Error>(())
+            Ok(())
         })
         .await?;
-        Ok::<(), Error>(())
+        Ok(())
     })
     .await?;
 
@@ -181,7 +181,7 @@ async fn boxed_transaction_block_is_send() -> Result<()> {
     let entry = assert_send(db.transaction_boxed(|tx| {
         Box::pin(async move {
             let entry = record("boxed", tx).await?;
-            Ok::<Entry, Error>(entry)
+            Ok(entry)
         })
     }))
     .await?;

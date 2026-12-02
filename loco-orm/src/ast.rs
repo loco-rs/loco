@@ -193,6 +193,7 @@ impl SelectAst {
             limit: None,
             offset: None,
             distinct: false,
+            all_rows: false,
         }
     }
 

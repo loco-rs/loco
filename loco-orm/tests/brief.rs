@@ -211,7 +211,7 @@ async fn scenario(db: &Db, ddl: &[&str]) -> Result<Doc> {
 
     // 9. transaction that fails: nothing it wrote may remain
     let outcome: std::result::Result<(), AppError> = db
-        .transaction(async |tx| {
+        .transaction_as(async |tx| {
             let carol = User::new()
                 .email("carol@x.test")
                 .name("carol")

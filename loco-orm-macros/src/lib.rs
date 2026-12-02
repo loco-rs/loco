@@ -108,6 +108,19 @@ fn type_text(ty: &Type) -> String {
     }
 }
 
+/// The type is `Timestamp` (or the `DateTime<Utc>` it stands for), by its last path
+/// segment.
+fn is_timestamp(ty: &Type) -> bool {
+    let Type::Path(path) = ty else { return false };
+    let Some(last) = path.path.segments.last() else {
+        return false;
+    };
+    if last.ident == "Timestamp" {
+        return last.arguments.is_empty();
+    }
+    last.ident == "DateTime" && last.arguments.to_token_stream().to_string().replace(' ', "") == "<Utc>"
+}
+
 fn option_inner(ty: &Type) -> Option<&Type> {
     let Type::Path(path) = ty else { return None };
     if path.qself.is_some() {
@@ -447,7 +460,19 @@ fn parse_field(field: &mut syn::Field) -> Result<FieldInfo> {
         Some(inner) => (inner.clone(), true),
         None => (field.ty.clone(), false),
     };
-    let managed = !unmanaged && !nullable && (name == "created_at" || name == "updated_at");
+    let timestamp_name = name == "created_at" || name == "updated_at";
+    let managed = !unmanaged && timestamp_name && !nullable && is_timestamp(&ty);
+    if timestamp_name && !unmanaged && !managed {
+        // SPEC §2.3: only a `Timestamp` field of that name is managed. Any other
+        // type would be written with the clock's timestamp, so it is refused.
+        return Err(Error::new_spanned(
+            &field.ty,
+            format!(
+                "`{name}` is managed by Loco and must be `Timestamp`; \
+                 add `#[timestamp(none)]` to manage this column yourself"
+            ),
+        ));
+    }
     let kind = match morph_attr {
         Some(attr) => {
             if nullable {
@@ -619,6 +644,7 @@ impl<'a> Generator<'a> {
         let model_name = &self.model_name;
         let table = &self.table;
         let loaded = &self.loaded;
+        let changes = &self.changes_trait;
         let new_shape = &self.new_shape;
 
         let mut infos = Vec::new();
@@ -772,6 +798,7 @@ impl<'a> Generator<'a> {
 
                 type Write = #p::SingleStatement;
                 type Loaded<L: #p::LoadSet<Self>> = #loaded<L>;
+                type Changes<T> = #changes<T>;
 
                 fn __loaded<L: #p::LoadSet<Self>>(model: Self, values: L::Values) -> #loaded<L> {
                     #loaded { model, values }
@@ -862,7 +889,7 @@ impl<'a> Generator<'a> {
                                 where
                                     V: #operand<O>,
                                 {
-                                    __rhs.__cond(#p::BinOp::#op)
+                                    __rhs.__cond(#p::Cmp::#op)
                                 }
                             }
                         });
@@ -870,11 +897,11 @@ impl<'a> Generator<'a> {
                             #[doc(hidden)]
                             #[diagnostic::on_unimplemented(message = #message, label = #label)]
                             pub trait #operand<O>: ::core::marker::Sized {
-                                fn __cond(self, __op: #p::BinOp) -> #p::Cond<O>;
+                                fn __cond(self, __op: #p::Cmp) -> #p::Cond<O>;
                             }
                             #[diagnostic::do_not_recommend]
                             impl<V: #p::Operand<#ident, #ty>> #operand<V::Out> for V {
-                                fn __cond(self, __op: #p::BinOp) -> #p::Cond<V::Out> {
+                                fn __cond(self, __op: #p::Cmp) -> #p::Cond<V::Out> {
                                     #p::compare(#ident, __op, self)
                                 }
                             }
@@ -892,9 +919,13 @@ impl<'a> Generator<'a> {
                         ] {
                             items.push(quote! {
                                 impl<R: #p::Operand<#ident, #ty>> ::core::ops::#op_trait<R> for #ident {
-                                    type Output = #p::Expr<R::Out, #ty, #null>;
+                                    type Output = #p::Expr<
+                                        R::Out,
+                                        #ty,
+                                        <#null as #p::Nullability>::Or<R::Null>,
+                                    >;
                                     fn #method(self, __rhs: R) -> Self::Output {
-                                        #p::arithmetic(self, #p::BinOp::#op, __rhs)
+                                        #p::arithmetic(self, #p::Arith::#op, __rhs)
                                     }
                                 }
                             });
@@ -1033,6 +1064,10 @@ impl<'a> Generator<'a> {
             #vis mod #module {
                 use super::*;
 
+                /// The row type of a query with the relations `R` loaded, in the order of
+                /// the `with` calls: `With<(author, comments)>`.
+                pub type With<R> = #p::With<#model, R>;
+
                 // Same-named types elsewhere make the compiler print `post::title`
                 // rather than a bare `title` in diagnostics.
                 #[doc(hidden)]
@@ -1113,7 +1148,6 @@ impl<'a> Generator<'a> {
     fn morph_marker(&self, field: &FieldInfo, morph: &MorphInfo) -> Tokens {
         let p = quote!(::loco_orm::__private);
         let model = self.model;
-        let table = &self.table;
         let ident = &field.ident;
         let type_column = format!("{}_type", field.column);
         let id_column = format!("{}_id", field.column);
@@ -1187,29 +1221,24 @@ impl<'a> Generator<'a> {
             }
             #(#target_impls)*
 
+            impl #p::Morph for #ident {
+                type Model = #model;
+                const TYPE_COLUMN: &'static str = #type_column;
+                const ID_COLUMN: &'static str = #id_column;
+            }
+
             impl #ident {
                 /// Rows that refer to exactly this record.
                 pub fn eq(self, __value: impl ::core::convert::Into<#key_enum>) -> #p::Cond<#model> {
                     let (__stored, __id) = match ::core::convert::Into::<#key_enum>::into(__value) {
                         #(#eq_arms,)*
                     };
-                    let __kind = #p::Node::column(#table, #type_column).binary(
-                        #p::BinOp::Eq,
-                        #p::Node::Bind(#p::Bind::Text(::std::string::String::from(__stored))),
-                    );
-                    let __key = #p::Node::column(#table, #id_column)
-                        .binary(#p::BinOp::Eq, #p::Node::Bind(__id));
-                    #p::Cond::from_node(__kind.and(__key))
+                    #p::morph_eq::<Self>(__stored, __id)
                 }
 
                 /// Rows that refer to a record of model `M`.
                 pub fn is_a<M: #target_trait>(self) -> #p::Cond<#model> {
-                    #p::Cond::from_node(#p::Node::column(#table, #type_column).binary(
-                        #p::BinOp::Eq,
-                        #p::Node::Bind(#p::Bind::Text(::std::string::String::from(
-                            <M as #target_trait>::STORED,
-                        ))),
-                    ))
+                    #p::morph_is::<Self>(<M as #target_trait>::STORED)
                 }
             }
 
@@ -1438,80 +1467,95 @@ impl<'a> Generator<'a> {
         let vis = self.vis;
         let model = self.model;
         let module = &self.module;
-        let changes_trait = &self.changes_trait;
-        let mut declarations = Vec::new();
-        let mut definitions = Vec::new();
+        let changes = &self.changes_trait;
+        let mut setters = Vec::new();
         for field in self.fields.iter().filter(|f| !f.key) {
             let ident = &field.ident;
             let ty = &field.ty;
-            let column = &field.column;
+            let doc = format!("Set `{}`.", ident.unraw());
             match &field.kind {
                 FieldKind::Plain if field.nullable => {
-                    declarations.push(quote! {
-                        fn #ident<W>(self, value: impl #p::AssignExpr<#module::#ident, W>) -> Self;
-                    });
-                    definitions.push(quote! {
-                        fn #ident<W>(self, value: impl #p::AssignExpr<#module::#ident, W>) -> Self {
-                            self.__set(
-                                #column,
-                                #p::AssignExpr::<#module::#ident, W>::assign_node(value),
-                            )
+                    setters.push(quote! {
+                        #[doc = #doc]
+                        pub fn #ident<V, W, I>(self, value: V) -> Self
+                        where
+                            V: #p::AssignExpr<#module::#ident, W>,
+                            <V as #p::AssignExpr<#module::#ident, W>>::Out: #p::Within<#model, I>,
+                        {
+                            Self(self.0.__assign::<#module::#ident, V, W, I>(value))
                         }
                     });
                 }
                 FieldKind::Plain => {
-                    declarations.push(quote! {
-                        fn #ident<V>(self, value: V) -> Self
+                    setters.push(quote! {
+                        #[doc = #doc]
+                        pub fn #ident<V, I>(self, value: V) -> Self
                         where
-                            V: #p::Present<#module::#ident, #ty> + #p::Operand<#module::#ident, #ty>;
-                    });
-                    definitions.push(quote! {
-                        fn #ident<V>(self, value: V) -> Self
-                        where
-                            V: #p::Present<#module::#ident, #ty> + #p::Operand<#module::#ident, #ty>
+                            V: #p::Present<#module::#ident, #ty>
+                                + #p::Operand<#module::#ident, #ty, Null = #p::NotNull>,
+                            <V as #p::Operand<#module::#ident, #ty>>::Out: #p::Within<#model, I>,
                         {
-                            self.__set(
-                                #column,
-                                #p::Operand::<#module::#ident, #ty>::operand_node(value),
-                            )
+                            Self(self.0.__put::<#module::#ident, V, I>(value))
                         }
                     });
                 }
                 FieldKind::Morph(morph) => {
                     let key_enum = &morph.key_enum;
-                    let type_column = format!("{}_type", field.column);
-                    let id_column = format!("{}_id", field.column);
                     let arms = morph.targets.iter().map(|target| {
                         let variant = &target.variant;
                         let stored = &target.stored;
                         quote! { #key_enum::#variant(id) => (#stored, #p::SqlType::to_bind(&id)) }
                     });
-                    declarations.push(quote! {
-                        fn #ident(self, value: impl ::core::convert::Into<#key_enum>) -> Self;
-                    });
-                    definitions.push(quote! {
-                        fn #ident(self, value: impl ::core::convert::Into<#key_enum>) -> Self {
+                    setters.push(quote! {
+                        #[doc = #doc]
+                        pub fn #ident(self, value: impl ::core::convert::Into<#key_enum>) -> Self {
                             let (stored, id) = match ::core::convert::Into::<#key_enum>::into(value) {
                                 #(#arms,)*
                             };
-                            self.__set(
-                                #type_column,
-                                #p::Node::Bind(#p::Bind::Text(::std::string::String::from(stored))),
-                            )
-                            .__set(#id_column, #p::Node::Bind(id))
+                            Self(self.0.__morph::<#module::#ident>(stored, id))
                         }
                     });
                 }
             }
         }
+        let keyed = self.fields.iter().any(|f| f.key);
+        let update = keyed.then(|| {
+            quote! {
+                impl #changes<#p::OneRow<#model>> {
+                    /// Write the columns whose value differs and return the stored row.
+                    pub async fn update<E>(self, db: &E) -> #p::Result<#model>
+                    where
+                        E: #p::Executor + #p::Suits<<#model as #p::Model>::Write>,
+                    {
+                        self.0.update(db).await
+                    }
+                }
+            }
+        });
         quote! {
-            /// The changeset setters of this model, one per column.
-            #vis trait #changes_trait: ::core::marker::Sized {
-                #(#declarations)*
+            /// The changeset of this model: one setter per column.
+            #vis struct #changes<T>(#p::Changes<#model, T>);
+
+            impl<T> ::core::convert::From<#p::Changes<#model, T>> for #changes<T> {
+                fn from(changes: #p::Changes<#model, T>) -> Self {
+                    Self(changes)
+                }
             }
 
-            impl<T> #changes_trait for #p::Changes<#model, T> {
-                #(#definitions)*
+            impl<T> #changes<T> {
+                #(#setters)*
+            }
+
+            #update
+
+            impl #changes<#p::ManyRows> {
+                /// One `UPDATE … WHERE`; returns the number of rows written.
+                pub async fn update_all<E>(self, db: &E) -> #p::Result<u64>
+                where
+                    E: #p::Executor + #p::Suits<<#model as #p::Model>::Write>,
+                {
+                    self.0.update_all(db).await
+                }
             }
         }
     }
@@ -1764,8 +1808,9 @@ fn db_enum_impl(args: Tokens, input: Tokens) -> Result<Tokens> {
         impl<X, T> #p::Present<X, T> for #name {}
         impl<X: #p::IntoExpr<Type = #name>> #p::Operand<X, #name> for #name {
             type Out = X::Scope;
-            fn operand_node(self) -> #p::Node {
-                #p::Node::Bind(#p::SqlType::to_bind(&self))
+            type Null = #p::NotNull;
+            fn operand_node(self) -> #p::Fragment {
+                #p::Fragment::from(#p::SqlType::to_bind(&self))
             }
         }
 
