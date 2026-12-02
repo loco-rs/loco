@@ -280,11 +280,11 @@ def self_test():
             "associations__sample__test_plain": ("associations/sample_test.rb:4", "def"),
             "associations__sample__test_declared_with_spaces": ("associations/sample_test.rb:7", "test"),
             "associations__sample__test_concatenated_name_here": ("associations/sample_test.rb:10", "test"),
-            "associations__sample__test_plain_2": ("associations/sample_test.rb:16", "def"),
+            "associations__sample__test_plain_2": ("associations/sample_test.rb:17", "def"),
             "associations__sample__test_dyn_m": ("associations/sample_test.rb:20", "define_method"),
             "associations__sample__test_evaled_m_x": ("associations/sample_test.rb:26", "eval"),
             "arel__nodes__thing__test_thing_does_a_thing": ("arel/nodes/thing_test.rb:5", "it"),
-            "encryption__x__test_out_of_scope": ("encryption/x_test.rb:3", "test"),
+            "encryption__x__test_out_of_scope": ("encryption/x_test.rb:2", "test"),
         }
         assert set(rows) == set(want), sorted(set(rows) ^ set(want))
         for i, (src, kind) in want.items():

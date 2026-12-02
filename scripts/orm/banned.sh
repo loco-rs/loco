@@ -1,0 +1,36 @@
+#!/usr/bin/env bash
+# Banned patterns in the ORM runtime (PLAN §6, KPI 6): ambient state and raw
+# sea-query escape hatches. Prints `file:line:text` per hit; exit 1 on any hit.
+#   banned.sh [DIR ...]   (default: loco-orm/src loco-orm-macros/src)
+#   banned.sh --self-test
+# Everywhere:      task_local!, thread_local!, lazy_static!, and a static /
+#                  OnceLock / LazyLock holding a pool, db or connection.
+# Outside render/: Expr::cust*, Alias::new.
+set -euo pipefail
+HERE="$(cd "$(dirname "$0")" && pwd)"
+L=/home/user/loco
+ANY='(task_local!|thread_local!|lazy_static!|static[[:space:]]+[A-Z_]+[[:space:]]*:[^=]*(Pool|Db|Conn|Connection)\b|(OnceLock|OnceCell|LazyLock|LazyCell)<[^>]*(Pool|Db|Conn|Connection))'
+RENDER_ONLY='(Expr::cust|Alias::new)'
+
+scan() {  # scan DIR...: print hits, comments (// ...) excluded
+  local d
+  for d in "$@"; do
+    [ -d "$d" ] || { echo "banned.sh: no such dir: $d" >&2; return 2; }
+    grep -rnE --include='*.rs' "$ANY" "$d" | grep -vE '^[^:]+:[0-9]+:[[:space:]]*//' || true
+    grep -rnE --include='*.rs' "$RENDER_ONLY" "$d" | grep -vE '^[^:]*/render/' \
+      | grep -vE '^[^:]+:[0-9]+:[[:space:]]*//' || true
+  done | sort
+}
+
+if [ "${1:-}" = "--help" ] || [ "${1:-}" = "-h" ]; then sed -n '2,8p' "$0" | sed 's/^# \{0,1\}//'; exit 0; fi
+if [ "${1:-}" = "--self-test" ]; then
+  fx="$HERE/testdata/banned"
+  got="$(cd "$fx" && scan src | cut -d: -f1,2)"
+  want="$(printf '%s\n' src/conn.rs:1 src/conn.rs:2 src/conn.rs:3 src/conn.rs:4 src/query.rs:2)"
+  [ "$got" = "$want" ] || { echo "banned.sh self-test FAILED"; diff <(echo "$want") <(echo "$got"); exit 1; }
+  echo "banned.sh self-test: ok"; exit 0
+fi
+[ $# -gt 0 ] || set -- "$L/loco-orm/src" "$L/loco-orm-macros/src"
+hits="$(scan "$@")"
+if [ -n "$hits" ]; then echo "$hits"; exit 1; fi
+echo "banned: ok" >&2

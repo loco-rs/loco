@@ -1,0 +1,8 @@
+[[exclude]]
+F = "upsert"
+D = "sqlite"
+reason = "dialect-lacks-feature"
+
+[[exclude]]
+D = "oracle"
+reason = "because"

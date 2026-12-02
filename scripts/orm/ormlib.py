@@ -140,3 +140,31 @@ def write_text(path, text):
     os.makedirs(os.path.dirname(path) or ".", exist_ok=True)
     with open(path, "w", encoding="utf-8", newline="\n") as f:
         f.write(text)
+
+
+def load_taxonomy(path):
+    """(version, {axis: [value ids]}) from maturity/taxonomy.toml.
+
+    Assumed shape (M-F1 owns the file): `version = N` and one table per axis,
+    `[axis.F]` ... `[axis.A]`, each with `values = [...]` whose items are ids or
+    tables with an `id` key. A top-level `omitted` section is ignored.
+    """
+    doc = load_toml(path)
+    axes = {}
+    for name, ax in doc.get("axis", {}).items():
+        axes[name] = [v["id"] if isinstance(v, dict) else v for v in ax.get("values", [])]
+    return doc.get("version"), axes
+
+
+DECISION_ROW_RE = re.compile(r"^\|\s*D(\d+)\s*\|(.*)$")
+
+
+def load_decisions(path):
+    """{number: row text} from the decision log table."""
+    out = {}
+    if os.path.exists(path):
+        for line in open(path, encoding="utf-8"):
+            m = DECISION_ROW_RE.match(line)
+            if m:
+                out[int(m.group(1))] = m.group(2)
+    return out
