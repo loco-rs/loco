@@ -9,9 +9,15 @@ Classes:
 - **U1–U7 — unreachable**: the panicking path needs an input render never builds.
   The APIs that lead there are listed in the guard test
   `render::tests::renderer_avoids_panicking_builder_apis`, which fails if
-  `render/mod.rs` ever names them.
+  `render/mod.rs` or `render/ddl.rs` ever names them (ddl.rs has its own list, plus
+  checks that the only sea-query index is the PK, every sea-query `ColumnType` is `custom`, and every `ALTER TABLE` carries
+  exactly one option).
   - U1 compile-time constant · U2 `Value` getters · U3 disabled feature (MySQL, `audit`)
-  - U4 DDL builders (none in W1; **W4 must re-audit when it adds DDL rendering**)
+  - U4 DDL builders, re-audited for W4's `render/ddl.rs`: ddl.rs hands sea-query only
+    `CREATE TABLE` (unaliased `Alias` names, `ColumnType::custom` + `extra`, PK index of
+    plain columns, inline FKs, named checks), `DROP TABLE`, `RENAME TABLE`, and `ALTER TABLE`
+    with exactly one `add_column`/`drop_column`/`rename_column`. Everything else (indexes,
+    later FKs/checks, column changes, enums, views) is text written by ddl.rs itself
   - U5 Postgres enum arrays · U6 `ANY`/`SOME`/`ALL` · U7 builder API render never calls
 - **G1 — guarded by a check with a test.**
 
@@ -23,12 +29,21 @@ Capability checks that are not panics but silent mis-renders, also guarded:
 | a lock on a compound (`UNION …`) select is invalid SQL | `compound_statement` returns `Unsupported` | `render::tests::row_locks_are_a_capability_check` |
 | a lock on a derived / `DISTINCT` / grouped select is rejected by PG | `lock_clause` returns `Unsupported` | same |
 | `reverse_order` with nothing to reverse | `SelectAst::pending` → `Unsupported` | `query::compose` unit test, `tests/w1_query.rs` |
+| DDL: a foreign key's name is written between quotes without doubling an embedded `"` (both builders) | `create_table` returns `Unsupported` for a FK name containing `"` | `render::ddl::tests::foreign_key_name_with_a_quote_is_a_capability_check` |
+| DDL: SQLite builder drops `CONSTRAINT "<name>"` before an inline foreign key (PG keeps it) | none — accepted: SQLite never reports FK names, the catalog keeps them, and removing one on SQLite is a rebuild | `render::ddl::tests::sqlite_inline_foreign_key_name_is_dropped` pins it |
+
+Also checked for ddl.rs's ops and found harmless: SQLite ignores `IF [NOT] EXISTS` on
+`ADD`/`DROP COLUMN` and `DROP TABLE` options (ddl.rs sets none); sea-query writes
+`ColumnType::Custom` and `extra` verbatim on both dialects, and quotes check names via
+`prepare_iden` (escaped).
 
 Not counted: the builders' `.unwrap()` on `write_str`/`write!` into a `String`, which
 cannot fail; and the `WITH` clause's `search`/`cycle` unwraps, which render never sets
 (guard test forbids `search(`/`cycle(`).
 
 Totals: G1 1, U1 1, U2 30, U3 15, U4 34, U5 2, U6 3, U7 8 — 94 sites, 0 reachable.
+W4 re-audit: all 34 U4 sites stay unreachable through `render/ddl.rs` (reasons per row);
+`table_ref_builder.rs:10` (U7) also holds for ddl.rs, which never builds a `TableRef`.
 
 | Site | Macro | Class | Why render cannot reach it |
 |---|---|---|---|
@@ -63,12 +78,12 @@ Totals: G1 1, U1 1, U2 30, U3 15, U4 34, U5 2, U6 3, U7 8 — 94 sites, 0 reacha
 | `value/with_time.rs:97` | `panic!` | U2 | typed getter/`ValueType`/`ValueTuple` conversion on a user-held `Value`; render never calls these (it matches `sq::Value` variants directly in `value_to_bind`) |
 | `value/with_time.rs:119` | `panic!` | U2 | typed getter/`ValueType`/`ValueTuple` conversion on a user-held `Value`; render never calls these (it matches `sq::Value` variants directly in `value_to_bind`) |
 | `value/with_uuid.rs:54` | `panic!` | U2 | typed getter/`ValueType`/`ValueTuple` conversion on a user-held `Value`; render never calls these (it matches `sq::Value` variants directly in `value_to_bind`) |
-| `backend/index_builder.rs:84` | `panic!` | U4 | DDL builder; W1 render builds no DDL statement (guard test). **Owned by W4 (migrations): re-audit at merge** |
+| `backend/index_builder.rs:84` | `panic!` | U4 | `IndexColumn::Expr`; the only index ddl.rs hands sea-query is the composite primary key, built with `.col(Alias)` → `IndexColumn::TableColumn`; expression indexes are written as text (guard test (`ddl.rs` section) forbids `IndexColumn`) |
 | `backend/query_builder.rs:713` | `unimplemented!` | U7 | `BinOper` wildcard; render only uses the named `BinOper` variants |
 | `backend/query_builder.rs:794` | `unimplemented!` | U7 | `Func::PgFunction`; render never builds it (guard test); functions go through `Func::cust` |
 | `backend/query_builder.rs:892` | `assert_ne!` | G1 | `assert_ne!` on an empty `WITH` clause; `with_clause` returns early when `ctes` is empty — test `render::tests::empty_with_clause_is_never_built` |
 | `backend/query_builder.rs:1035` | `unimplemented!` | U7 | `JoinOn::Columns`; render joins with `Condition` only (guard test) |
-| `backend/table_builder.rs:112` | `panic!` | U4 | DDL builder; W1 render builds no DDL statement (guard test). **Owned by W4 (migrations): re-audit at merge** |
+| `backend/table_builder.rs:112` | `panic!` | U4 | aliased `TableRef` in `CREATE`/`DROP`/`ALTER`/`RENAME TABLE`; ddl.rs passes only `Alias::new(name)` (unaliased `TableRef::Table`) (guard test (`ddl.rs` section) forbids `TableRef`, `.as_(`) |
 | `backend/table_ref_builder.rs:10` | `panic!` | U7 | `TableRef` with values in an `IDEN`-only position (DDL/`table_ref_iden`); render never passes a subquery `TableRef` there (guard test on `TableRef::SubQuery`) |
 | `backend/mysql/foreign_key.rs:10` | `panic!` | U3 | MySQL backend: feature `backend-mysql` is not enabled; render builds only `SqliteQueryBuilder`/`PostgresQueryBuilder` |
 | `backend/mysql/index.rs:60` | `panic!` | U3 | MySQL backend: feature `backend-mysql` is not enabled; render builds only `SqliteQueryBuilder`/`PostgresQueryBuilder` |
@@ -84,43 +99,43 @@ Totals: G1 1, U1 1, U2 30, U3 15, U4 34, U5 2, U6 3, U7 8 — 94 sites, 0 reacha
 | `backend/mysql/table.rs:155` | `panic!` | U3 | MySQL backend: feature `backend-mysql` is not enabled; render builds only `SqliteQueryBuilder`/`PostgresQueryBuilder` |
 | `backend/mysql/table.rs:294` | `panic!` | U3 | MySQL backend: feature `backend-mysql` is not enabled; render builds only `SqliteQueryBuilder`/`PostgresQueryBuilder` |
 | `backend/mysql/table.rs:300` | `panic!` | U3 | MySQL backend: feature `backend-mysql` is not enabled; render builds only `SqliteQueryBuilder`/`PostgresQueryBuilder` |
-| `backend/postgres/foreign_key.rs:103` | `panic!` | U4 | DDL builder; W1 render builds no DDL statement (guard test). **Owned by W4 (migrations): re-audit at merge** |
-| `backend/postgres/index.rs:80` | `panic!` | U4 | DDL builder; W1 render builds no DDL statement (guard test). **Owned by W4 (migrations): re-audit at merge** |
-| `backend/postgres/index.rs:83` | `panic!` | U4 | DDL builder; W1 render builds no DDL statement (guard test). **Owned by W4 (migrations): re-audit at merge** |
-| `backend/postgres/index.rs:103` | `panic!` | U4 | DDL builder; W1 render builds no DDL statement (guard test). **Owned by W4 (migrations): re-audit at merge** |
-| `backend/postgres/index.rs:111` | `panic!` | U4 | DDL builder; W1 render builds no DDL statement (guard test). **Owned by W4 (migrations): re-audit at merge** |
+| `backend/postgres/foreign_key.rs:103` | `panic!` | U4 | aliased FK `TableRef`; `to_tbl`/`from_tbl` take `Alias::new(name)` only (guard test (`ddl.rs` section) forbids `TableRef`) |
+| `backend/postgres/index.rs:80` | `panic!` | U4 | standalone `CREATE INDEX` table ref; ddl.rs writes `CREATE INDEX` as text; its one `Index::create()` is the PK passed to `TableCreateStatement::primary_key` (guard test asserts exactly one, forbids `IndexCreateStatement`/`.index(`); the PK index inside `CREATE TABLE` goes through `prepare_table_index_expression`, which renders no table |
+| `backend/postgres/index.rs:83` | `panic!` | U4 | same as `postgres/index.rs:80` (database-qualified table on a standalone index) |
+| `backend/postgres/index.rs:103` | `panic!` | U4 | `DROP INDEX` table ref; ddl.rs writes `DROP INDEX` as text (guard test (`ddl.rs` section) forbids `Index::drop`) |
+| `backend/postgres/index.rs:111` | `panic!` | U4 | same as `postgres/index.rs:103` |
 | `backend/postgres/query.rs:86` | `panic!` | U5 | `Value::Array(ArrayType::Enum)`; render never constructs `Value::Array` or `Value::Enum` (guard test) |
 | `backend/postgres/query.rs:395` | `panic!` | U5 | `Value::Array(ArrayType::Enum)`; render never constructs `Value::Array` or `Value::Enum` (guard test) |
-| `backend/postgres/table.rs:116` | `unimplemented!` | U4 | DDL builder; W1 render builds no DDL statement (guard test). **Owned by W4 (migrations): re-audit at merge** |
-| `backend/postgres/table.rs:128` | `panic!` | U4 | DDL builder; W1 render builds no DDL statement (guard test). **Owned by W4 (migrations): re-audit at merge** |
-| `backend/postgres/table.rs:249` | `panic!` | U4 | DDL builder; W1 render builds no DDL statement (guard test). **Owned by W4 (migrations): re-audit at merge** |
-| `backend/postgres/table.rs:272` | `panic!` | U4 | DDL builder; W1 render builds no DDL statement (guard test). **Owned by W4 (migrations): re-audit at merge** |
-| `backend/postgres/table.rs:311` | `unimplemented!` | U4 | DDL builder; W1 render builds no DDL statement (guard test). **Owned by W4 (migrations): re-audit at merge** |
-| `backend/postgres/table.rs:318` | `unimplemented!` | U4 | DDL builder; W1 render builds no DDL statement (guard test). **Owned by W4 (migrations): re-audit at merge** |
-| `backend/sqlite/foreign_key.rs:15` | `panic!` | U4 | DDL builder; W1 render builds no DDL statement (guard test). **Owned by W4 (migrations): re-audit at merge** |
-| `backend/sqlite/foreign_key.rs:26` | `panic!` | U4 | DDL builder; W1 render builds no DDL statement (guard test). **Owned by W4 (migrations): re-audit at merge** |
-| `backend/sqlite/foreign_key.rs:46` | `panic!` | U4 | DDL builder; W1 render builds no DDL statement (guard test). **Owned by W4 (migrations): re-audit at merge** |
-| `backend/sqlite/index.rs:39` | `panic!` | U4 | DDL builder; W1 render builds no DDL statement (guard test). **Owned by W4 (migrations): re-audit at merge** |
+| `backend/postgres/table.rs:116` | `unimplemented!` | U4 | `ColumnType::Year`; ddl.rs builds only `ColumnType::custom(..)` with the type text from `type_sql` (guard test (`ddl.rs` section): every `ColumnType::` is `custom(`) |
+| `backend/postgres/table.rs:128` | `panic!` | U4 | `ALTER TABLE` with no option; each of ddl.rs's three `alter(table)` calls chains exactly one of `add_column`/`drop_column`/`rename_column` (guard test checks; `render::ddl::tests::sea_query_ddl_paths_render_on_both_dialects` renders all three) |
+| `backend/postgres/table.rs:249` | `panic!` | U4 | `PartitionBy::Key`; ddl.rs never partitions (guard test (`ddl.rs` section) forbids `partition`) |
+| `backend/postgres/table.rs:272` | `panic!` | U4 | `PartitionValues::LessThan`; same as `postgres/table.rs:249` |
+| `backend/postgres/table.rs:311` | `unimplemented!` | U4 | `auto_increment` on a non-integer type; ddl.rs never sets sea-query's `auto_increment` — identity is text in `ColumnDef::extra` (guard test (`ddl.rs` section) forbids `auto_increment`) |
+| `backend/postgres/table.rs:318` | `unimplemented!` | U4 | same as `postgres/table.rs:311` |
+| `backend/sqlite/foreign_key.rs:15` | `panic!` | U4 | aliased FK `TableRef`; `Alias::new(name)` only (guard test (`ddl.rs` section) forbids `TableRef`) |
+| `backend/sqlite/foreign_key.rs:26` | `panic!` | U4 | FK drop outside `CREATE TABLE`; ddl.rs never builds `ForeignKey::drop`/`drop_foreign_key` (forbidden); SQLite removal is `pg_only` → rebuild |
+| `backend/sqlite/foreign_key.rs:46` | `panic!` | U4 | FK add outside `CREATE TABLE`; ddl.rs adds sea-query FKs only via `TableCreateStatement::foreign_key` (`Mode::Creation`); `add_foreign_key` is its own text and `pg_only` (guard test (`ddl.rs` section) forbids `.add_foreign_key(`) |
+| `backend/sqlite/index.rs:39` | `panic!` | U4 | standalone `CREATE INDEX` table ref; same as `postgres/index.rs:80` |
 | `backend/sqlite/query.rs:16` | `panic!` | U6 | `SubQueryOper::{Any,Some,All}`; render never uses `SubQueryOper` (guard test); `in_query`/`exists` render as `IN (SELECT …)` / `EXISTS (…)` |
 | `backend/sqlite/query.rs:17` | `panic!` | U6 | `SubQueryOper::{Any,Some,All}`; render never uses `SubQueryOper` (guard test); `in_query`/`exists` render as `IN (SELECT …)` / `EXISTS (…)` |
 | `backend/sqlite/query.rs:18` | `panic!` | U6 | `SubQueryOper::{Any,Some,All}`; render never uses `SubQueryOper` (guard test); `in_query`/`exists` render as `IN (SELECT …)` / `EXISTS (…)` |
-| `backend/sqlite/table.rs:33` | `panic!` | U4 | DDL builder; W1 render builds no DDL statement (guard test). **Owned by W4 (migrations): re-audit at merge** |
-| `backend/sqlite/table.rs:38` | `panic!` | U4 | DDL builder; W1 render builds no DDL statement (guard test). **Owned by W4 (migrations): re-audit at merge** |
-| `backend/sqlite/table.rs:41` | `panic!` | U4 | DDL builder; W1 render builds no DDL statement (guard test). **Owned by W4 (migrations): re-audit at merge** |
-| `backend/sqlite/table.rs:57` | `panic!` | U4 | DDL builder; W1 render builds no DDL statement (guard test). **Owned by W4 (migrations): re-audit at merge** |
-| `backend/sqlite/table.rs:70` | `panic!` | U4 | DDL builder; W1 render builds no DDL statement (guard test). **Owned by W4 (migrations): re-audit at merge** |
-| `backend/sqlite/table.rs:75` | `panic!` | U4 | DDL builder; W1 render builds no DDL statement (guard test). **Owned by W4 (migrations): re-audit at merge** |
-| `backend/sqlite/table.rs:80` | `panic!` | U4 | DDL builder; W1 render builds no DDL statement (guard test). **Owned by W4 (migrations): re-audit at merge** |
-| `backend/sqlite/table.rs:152` | `unimplemented!` | U4 | DDL builder; W1 render builds no DDL statement (guard test). **Owned by W4 (migrations): re-audit at merge** |
-| `backend/sqlite/table.rs:183` | `unimplemented!` | U4 | DDL builder; W1 render builds no DDL statement (guard test). **Owned by W4 (migrations): re-audit at merge** |
-| `backend/sqlite/table.rs:184` | `unimplemented!` | U4 | DDL builder; W1 render builds no DDL statement (guard test). **Owned by W4 (migrations): re-audit at merge** |
-| `backend/sqlite/table.rs:185` | `unimplemented!` | U4 | DDL builder; W1 render builds no DDL statement (guard test). **Owned by W4 (migrations): re-audit at merge** |
-| `backend/sqlite/table.rs:186` | `unimplemented!` | U4 | DDL builder; W1 render builds no DDL statement (guard test). **Owned by W4 (migrations): re-audit at merge** |
-| `backend/sqlite/table.rs:187` | `unimplemented!` | U4 | DDL builder; W1 render builds no DDL statement (guard test). **Owned by W4 (migrations): re-audit at merge** |
-| `backend/sqlite/table.rs:188` | `unimplemented!` | U4 | DDL builder; W1 render builds no DDL statement (guard test). **Owned by W4 (migrations): re-audit at merge** |
-| `backend/sqlite/table.rs:189` | `unimplemented!` | U4 | DDL builder; W1 render builds no DDL statement (guard test). **Owned by W4 (migrations): re-audit at merge** |
-| `backend/sqlite/table.rs:190` | `unimplemented!` | U4 | DDL builder; W1 render builds no DDL statement (guard test). **Owned by W4 (migrations): re-audit at merge** |
-| `backend/sqlite/table.rs:191` | `unimplemented!` | U4 | DDL builder; W1 render builds no DDL statement (guard test). **Owned by W4 (migrations): re-audit at merge** |
+| `backend/sqlite/table.rs:33` | `panic!` | U4 | `TRUNCATE`; never built (guard test (`ddl.rs` section) forbids `truncate`) |
+| `backend/sqlite/table.rs:38` | `panic!` | U4 | `ALTER TABLE` with no option; same as `postgres/table.rs:128` |
+| `backend/sqlite/table.rs:41` | `panic!` | U4 | `ALTER TABLE` with several options; each `alter(table)` line chains exactly one (guard test checks) |
+| `backend/sqlite/table.rs:57` | `panic!` | U4 | `modify_column`; never called — `change_column` is text and `pg_only` (guard test (`ddl.rs` section) forbids it) |
+| `backend/sqlite/table.rs:70` | `panic!` | U4 | `drop_foreign_key` alter option; forbidden by guard test (`ddl.rs` section) |
+| `backend/sqlite/table.rs:75` | `panic!` | U4 | `add_foreign_key` alter option; forbidden by guard test (`ddl.rs` section) |
+| `backend/sqlite/table.rs:80` | `panic!` | U4 | `drop_constraint` alter option; forbidden by guard test (`ddl.rs` section); constraint removal is text and `pg_only` |
+| `backend/sqlite/table.rs:152` | `unimplemented!` | U4 | non-SQLite `ColumnType` (Interval/Array/Vector/…); ddl.rs builds only `ColumnType::custom(..)`, and `type_sql` returns `Unsupported` for arrays on SQLite (guard test (`ddl.rs` section): every `ColumnType::` is `custom(`) |
+| `backend/sqlite/table.rs:183` | `unimplemented!` | U4 | non-SQLite `ColumnType` (Interval/Array/Vector/…); ddl.rs builds only `ColumnType::custom(..)`, and `type_sql` returns `Unsupported` for arrays on SQLite (guard test (`ddl.rs` section): every `ColumnType::` is `custom(`) |
+| `backend/sqlite/table.rs:184` | `unimplemented!` | U4 | non-SQLite `ColumnType` (Interval/Array/Vector/…); ddl.rs builds only `ColumnType::custom(..)`, and `type_sql` returns `Unsupported` for arrays on SQLite (guard test (`ddl.rs` section): every `ColumnType::` is `custom(`) |
+| `backend/sqlite/table.rs:185` | `unimplemented!` | U4 | non-SQLite `ColumnType` (Interval/Array/Vector/…); ddl.rs builds only `ColumnType::custom(..)`, and `type_sql` returns `Unsupported` for arrays on SQLite (guard test (`ddl.rs` section): every `ColumnType::` is `custom(`) |
+| `backend/sqlite/table.rs:186` | `unimplemented!` | U4 | non-SQLite `ColumnType` (Interval/Array/Vector/…); ddl.rs builds only `ColumnType::custom(..)`, and `type_sql` returns `Unsupported` for arrays on SQLite (guard test (`ddl.rs` section): every `ColumnType::` is `custom(`) |
+| `backend/sqlite/table.rs:187` | `unimplemented!` | U4 | non-SQLite `ColumnType` (Interval/Array/Vector/…); ddl.rs builds only `ColumnType::custom(..)`, and `type_sql` returns `Unsupported` for arrays on SQLite (guard test (`ddl.rs` section): every `ColumnType::` is `custom(`) |
+| `backend/sqlite/table.rs:188` | `unimplemented!` | U4 | non-SQLite `ColumnType` (Interval/Array/Vector/…); ddl.rs builds only `ColumnType::custom(..)`, and `type_sql` returns `Unsupported` for arrays on SQLite (guard test (`ddl.rs` section): every `ColumnType::` is `custom(`) |
+| `backend/sqlite/table.rs:189` | `unimplemented!` | U4 | non-SQLite `ColumnType` (Interval/Array/Vector/…); ddl.rs builds only `ColumnType::custom(..)`, and `type_sql` returns `Unsupported` for arrays on SQLite (guard test (`ddl.rs` section): every `ColumnType::` is `custom(`) |
+| `backend/sqlite/table.rs:190` | `unimplemented!` | U4 | non-SQLite `ColumnType` (Interval/Array/Vector/…); ddl.rs builds only `ColumnType::custom(..)`, and `type_sql` returns `Unsupported` for arrays on SQLite (guard test (`ddl.rs` section): every `ColumnType::` is `custom(`) |
+| `backend/sqlite/table.rs:191` | `unimplemented!` | U4 | non-SQLite `ColumnType` (Interval/Array/Vector/…); ddl.rs builds only `ColumnType::custom(..)`, and `type_sql` returns `Unsupported` for arrays on SQLite (guard test (`ddl.rs` section): every `ColumnType::` is `custom(`) |
 | `audit/select.rs:266` | `todo!` | U3 | `audit` feature is not enabled |
 | `query/condition.rs:677` | `panic!` | U7 | mixing `and_where`/`or_where` with `cond_where`; render only calls `and_where`/`and_having` (guard test) |
 | `query/condition.rs:702` | `panic!` | U7 | mixing `and_where`/`or_where` with `cond_where`; render only calls `and_where`/`and_having` (guard test) |

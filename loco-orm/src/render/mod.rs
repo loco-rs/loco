@@ -687,6 +687,7 @@ mod tests {
             "ForeignKey::drop",
             "IndexColumn",
             ".index(",
+            "IndexCreateStatement",
             "truncate",
             "partition",
             "auto_increment",
@@ -697,7 +698,13 @@ mod tests {
                 "render/ddl.rs names `{forbidden}`"
             );
         }
-        // Only `ColumnType::Custom` (no dialect-specific type panics) ...
+        // The only sea-query index is the primary key inside `CREATE TABLE` ...
+        assert_eq!(
+            ddl.matches("Index::create()").count(),
+            1,
+            "render/ddl.rs builds a standalone sea-query index"
+        );
+        // ... only `ColumnType::Custom` (no dialect-specific type panics) ...
         assert_eq!(
             ddl.matches("ColumnType::").count(),
             ddl.matches("ColumnType::custom(").count(),
