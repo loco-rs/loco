@@ -1,0 +1,293 @@
+//! Rust values in the oracle's JSON form.
+//!
+//! The Ruby recorder serialises every value with `ser` in
+//! `oracle/lib/oracle_common.rb`; [`Ser`] produces the same shape so a check can
+//! compare the two as JSON. The rules, Ruby on the left:
+//!
+//! | Ruby | JSON | Rust |
+//! |---|---|---|
+//! | `nil`, `true`, Integer, String | as is | `Option::None`, `bool`, integers, `String`/`&str` |
+//! | Float | number, or `{"__float": "Infinity"}` | `f32`, `f64` |
+//! | `BigDecimal` | `{"__decimal": "12.5"}` | [`Decimal`] |
+//! | `Time`, `DateTime`, `TimeWithZone` | `"2026-12-02T17:01:00.324225Z"` (UTC, microseconds) | [`Timestamp`], [`NaiveDateTime`] |
+//! | `Date` | `"2026-12-02"` | [`Date`] |
+//! | a `time` column | `"2000-01-01T14:28:00.000000Z"` | [`Time`] |
+//! | binary String | `{"__binary": base64}` | `Vec<u8>` that is not ASCII |
+//! | Array / Hash | array / object | `Vec`, slices, tuples / `serde_json::Value` |
+//! | AR record | `{"__record": class, "attributes": {...}}` | a model (see [`ser_model!`](crate::ser_model)) |
+//! | Exception | `{"__exception": class, "message": ..}` | `Err(loco_orm::Error)`, compared through `oracle/mappings.toml` |
+
+use base64::Engine as _;
+use loco_orm::__private::{Bind, Model};
+use loco_orm::{Date, Decimal, Id, Json, NaiveDateTime, Time, Timestamp, Uuid};
+use serde_json::{Map, Value, json};
+
+/// A value the oracle can compare: its JSON form under the Ruby recorder's rules.
+pub trait Ser {
+    /// The oracle JSON form of `self`.
+    fn ser(&self) -> Value;
+}
+
+impl<T: Ser + ?Sized> Ser for &T {
+    fn ser(&self) -> Value {
+        (**self).ser()
+    }
+}
+
+impl<T: Ser + ?Sized> Ser for Box<T> {
+    fn ser(&self) -> Value {
+        (**self).ser()
+    }
+}
+
+macro_rules! ser_int {
+    ($($t:ty),*) => {$(
+        impl Ser for $t {
+            fn ser(&self) -> Value {
+                json!(*self)
+            }
+        }
+    )*};
+}
+// `u8` is left out: `Vec<u8>` and `[u8]` are bytes, as in Ruby.
+ser_int!(i8, i16, i32, i64, u16, u32, u64, usize, isize);
+
+impl Ser for bool {
+    fn ser(&self) -> Value {
+        Value::Bool(*self)
+    }
+}
+
+impl Ser for f64 {
+    fn ser(&self) -> Value {
+        float(*self)
+    }
+}
+
+impl Ser for f32 {
+    fn ser(&self) -> Value {
+        // Through the shortest decimal form, so 0.1f32 is 0.1 and not 0.10000000149.
+        float(self.to_string().parse().unwrap_or(f64::NAN))
+    }
+}
+
+fn float(v: f64) -> Value {
+    if v.is_finite() {
+        json!(v)
+    } else {
+        let s = if v.is_nan() {
+            "NaN"
+        } else if v > 0.0 {
+            "Infinity"
+        } else {
+            "-Infinity"
+        };
+        json!({ "__float": s })
+    }
+}
+
+impl Ser for str {
+    fn ser(&self) -> Value {
+        Value::String(self.to_owned())
+    }
+}
+
+impl Ser for String {
+    fn ser(&self) -> Value {
+        Value::String(self.clone())
+    }
+}
+
+impl Ser for char {
+    fn ser(&self) -> Value {
+        Value::String(self.to_string())
+    }
+}
+
+impl<T: Ser> Ser for Option<T> {
+    fn ser(&self) -> Value {
+        self.as_ref().map_or(Value::Null, Ser::ser)
+    }
+}
+
+impl<T: Ser> Ser for [T] {
+    fn ser(&self) -> Value {
+        Value::Array(self.iter().map(Ser::ser).collect())
+    }
+}
+
+impl<T: Ser> Ser for Vec<T> {
+    fn ser(&self) -> Value {
+        self.as_slice().ser()
+    }
+}
+
+impl<T: Ser, const N: usize> Ser for [T; N] {
+    fn ser(&self) -> Value {
+        self.as_slice().ser()
+    }
+}
+
+macro_rules! ser_tuple {
+    ($($n:tt $t:ident),+) => {
+        impl<$($t: Ser),+> Ser for ($($t,)+) {
+            fn ser(&self) -> Value {
+                Value::Array(vec![$(self.$n.ser()),+])
+            }
+        }
+    };
+}
+ser_tuple!(0 A);
+ser_tuple!(0 A, 1 B);
+ser_tuple!(0 A, 1 B, 2 C);
+ser_tuple!(0 A, 1 B, 2 C, 3 D);
+ser_tuple!(0 A, 1 B, 2 C, 3 D, 4 E);
+
+impl Ser for Value {
+    fn ser(&self) -> Value {
+        self.clone()
+    }
+}
+
+impl<M, K: Ser> Ser for Id<M, K> {
+    fn ser(&self) -> Value {
+        self.get().ser()
+    }
+}
+
+impl<T: serde::Serialize> Ser for Json<T> {
+    fn ser(&self) -> Value {
+        serde_json::to_value(&self.0).unwrap_or(Value::Null)
+    }
+}
+
+impl Ser for Timestamp {
+    fn ser(&self) -> Value {
+        Value::String(self.format("%Y-%m-%dT%H:%M:%S%.6fZ").to_string())
+    }
+}
+
+impl Ser for NaiveDateTime {
+    fn ser(&self) -> Value {
+        Value::String(self.format("%Y-%m-%dT%H:%M:%S%.6fZ").to_string())
+    }
+}
+
+impl Ser for Date {
+    fn ser(&self) -> Value {
+        Value::String(self.format("%Y-%m-%d").to_string())
+    }
+}
+
+impl Ser for Time {
+    fn ser(&self) -> Value {
+        // Rails reads a `time` column as a Time on 2000-01-01.
+        Value::String(self.format("2000-01-01T%H:%M:%S%.6fZ").to_string())
+    }
+}
+
+impl Ser for Decimal {
+    fn ser(&self) -> Value {
+        json!({ "__decimal": decimal_string(*self) })
+    }
+}
+
+/// `BigDecimal#to_s("F")`: plain notation, at least one fractional digit.
+#[must_use]
+pub fn decimal_string(d: Decimal) -> String {
+    let s = d.normalize().to_string();
+    if s.contains('.') { s } else { format!("{s}.0") }
+}
+
+impl Ser for Uuid {
+    fn ser(&self) -> Value {
+        Value::String(self.to_string())
+    }
+}
+
+impl<T: Ser> Ser for loco_orm::Result<T> {
+    fn ser(&self) -> Value {
+        match self {
+            Ok(v) => v.ser(),
+            Err(e) => error_value(e),
+        }
+    }
+}
+
+/// `{"__exception": "<label>"}` for an error; [`crate::oracle`] maps the Rails class
+/// to a label through `oracle/mappings.toml` before comparing.
+#[must_use]
+pub fn error_value(e: &loco_orm::Error) -> Value {
+    json!({ "__exception": e.label(), "message": e.to_string() })
+}
+
+/// Bytes the way Ruby serialises a String read from a BLOB.
+#[must_use]
+pub fn bytes(b: &[u8]) -> Value {
+    if b.is_ascii() {
+        Value::String(String::from_utf8_lossy(b).into_owned())
+    } else {
+        json!({ "__binary": base64::engine::general_purpose::STANDARD.encode(b) })
+    }
+}
+
+impl Ser for [u8] {
+    fn ser(&self) -> Value {
+        bytes(self)
+    }
+}
+
+impl Ser for Vec<u8> {
+    fn ser(&self) -> Value {
+        bytes(self)
+    }
+}
+
+/// One column value of a record.
+#[must_use]
+pub fn bind(b: &Bind) -> Value {
+    match b {
+        Bind::Bool(v) => v.ser(),
+        Bind::I16(v) => v.ser(),
+        Bind::I32(v) => v.ser(),
+        Bind::I64(v) => v.ser(),
+        Bind::F32(v) => v.ser(),
+        Bind::F64(v) => v.ser(),
+        Bind::Text(v) => v.ser(),
+        Bind::Bytes(v) => bytes(v),
+        Bind::Timestamp(v) => v.ser(),
+        Bind::NaiveDateTime(v) => v.ser(),
+        Bind::Date(v) => v.ser(),
+        Bind::Time(v) => v.ser(),
+        Bind::Uuid(v) => v.ser(),
+        Bind::Decimal(v) => v.ser(),
+        Bind::Json(v) => v.clone(),
+        Bind::Unencodable(v) => json!({ "__opaque": "unencodable", "value": v }),
+        // `Bind::Null` and any variant added later
+        _ => Value::Null,
+    }
+}
+
+/// `{"__record": .., "attributes": {column: value}}` for a model. The class name is
+/// recorded for the diff only; the comparison looks at the attributes.
+#[must_use]
+pub fn record<M: Model>(m: &M) -> Value {
+    let mut attrs = Map::new();
+    for (col, b) in M::COLUMNS.iter().zip(m.__binds()) {
+        attrs.insert(col.name.to_owned(), bind(&b));
+    }
+    json!({ "__record": M::NAME, "attributes": attrs })
+}
+
+/// Implement [`Ser`] for model types (a blanket impl would overlap the others).
+/// `tools/gen_schema.py` emits one per skeleton.
+#[macro_export]
+macro_rules! ser_model {
+    ($($t:ty),+ $(,)?) => {$(
+        impl $crate::ser::Ser for $t {
+            fn ser(&self) -> ::serde_json::Value {
+                $crate::ser::record(self)
+            }
+        }
+    )+};
+}

@@ -12,12 +12,14 @@ pub struct UnusedBelongsTo {
     pub id: Id<UnusedBelongsTo>,
     pub unused_destroy_async_id: Option<i64>,
 }
+crate::ser_model!(UnusedBelongsTo);
 
 /// Table `unused_destroy_asyncs` (postgres+sqlite).
 #[model(table = "unused_destroy_asyncs")]
 pub struct UnusedDestroyAsync {
     pub id: Id<UnusedDestroyAsync>,
 }
+crate::ser_model!(UnusedDestroyAsync);
 
 /// Table `user_comments_counts` (postgres+sqlite).
 #[model(table = "user_comments_counts")]
@@ -26,6 +28,7 @@ pub struct UserCommentsCount {
     #[column(default)]
     pub comments_count: Option<i32>,
 }
+crate::ser_model!(UserCommentsCount);
 
 /// Table `users` (postgres+sqlite).
 #[model(table = "users")]
@@ -40,6 +43,7 @@ pub struct User {
     #[timestamp(none)]
     pub updated_at: Option<NaiveDateTime>,
 }
+crate::ser_model!(User);
 
 /// Table `uuid_children` (postgres only).
 #[model(table = "uuid_children")]
@@ -50,6 +54,7 @@ pub struct UuidChildren {
     pub name: Option<String>,
     pub uuid_parent_id: Option<Uuid>,
 }
+crate::ser_model!(UuidChildren);
 
 /// Table `uuid_comments` (postgres only).
 #[model(table = "uuid_comments")]
@@ -58,6 +63,7 @@ pub struct UuidComment {
     pub uuid: Uuid,
     pub content: Option<String>,
 }
+crate::ser_model!(UuidComment);
 
 /// Table `uuid_entries` (postgres only).
 #[model(table = "uuid_entries")]
@@ -67,6 +73,7 @@ pub struct UuidEntry {
     pub entryable_type: String,
     pub entryable_uuid: Uuid,
 }
+crate::ser_model!(UuidEntry);
 
 /// Table `uuid_items` (postgres only).
 #[model(table = "uuid_items")]
@@ -75,6 +82,7 @@ pub struct UuidItem {
     pub uuid: Uuid,
     pub title: Option<String>,
 }
+crate::ser_model!(UuidItem);
 
 /// Table `uuid_messages` (postgres only).
 #[model(table = "uuid_messages")]
@@ -83,6 +91,7 @@ pub struct UuidMessage {
     pub uuid: Uuid,
     pub subject: Option<String>,
 }
+crate::ser_model!(UuidMessage);
 
 /// Table `uuid_parents` (postgres only).
 #[model(table = "uuid_parents")]
@@ -92,3 +101,4 @@ pub struct UuidParent {
     pub id: Uuid,
     pub name: Option<String>,
 }
+crate::ser_model!(UuidParent);

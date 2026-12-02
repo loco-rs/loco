@@ -14,6 +14,7 @@ pub struct LegacyThing {
     #[column(default)]
     pub version: i32,
 }
+crate::ser_model!(LegacyThing);
 
 /// Table `lessons` (postgres+sqlite).
 #[model(table = "lessons")]
@@ -21,6 +22,7 @@ pub struct Lesson {
     pub id: Id<Lesson>,
     pub name: Option<String>,
 }
+crate::ser_model!(Lesson);
 
 // Table `lessons_students` (postgres+sqlite).
 // NOT GENERATED: no primary key; loco-orm does not support `#[model(key = ..)]` yet.
@@ -29,6 +31,7 @@ pub struct Lesson {
 //     pub lesson_id: Option<i64>,
 //     pub student_id: Option<i64>,
 // }
+// crate::ser_model!(LessonsStudent);
 
 /// Table `limitless_fields` (postgres only).
 #[model(table = "limitless_fields")]
@@ -37,6 +40,7 @@ pub struct LimitlessField {
     pub binary: Option<Vec<u8>>,
     pub text: Option<String>,
 }
+crate::ser_model!(LimitlessField);
 
 /// Table `line_item_discount_applications` (postgres+sqlite).
 #[model(table = "line_item_discount_applications")]
@@ -45,6 +49,7 @@ pub struct LineItemDiscountApplication {
     pub line_item_id: Option<i32>,
     pub discount_id: Option<i32>,
 }
+crate::ser_model!(LineItemDiscountApplication);
 
 /// Table `line_items` (postgres+sqlite).
 #[model(table = "line_items")]
@@ -53,12 +58,14 @@ pub struct LineItem {
     pub invoice_id: Option<i32>,
     pub amount: Option<i32>,
 }
+crate::ser_model!(LineItem);
 
 /// Table `lint_models` (postgres+sqlite).
 #[model(table = "lint_models")]
 pub struct LintModel {
     pub id: Id<LintModel>,
 }
+crate::ser_model!(LintModel);
 
 /// Table `lions` (postgres+sqlite).
 #[model(table = "lions")]
@@ -68,6 +75,7 @@ pub struct Lion {
     #[column(default)]
     pub is_vegetarian: Option<bool>,
 }
+crate::ser_model!(Lion);
 
 /// Table `liquid` (postgres+sqlite).
 #[model(table = "liquid")]
@@ -75,6 +83,7 @@ pub struct Liquid {
     pub id: Id<Liquid>,
     pub name: Option<String>,
 }
+crate::ser_model!(Liquid);
 
 /// Table `lock_without_defaults` (postgres+sqlite).
 #[model(table = "lock_without_defaults")]
@@ -87,6 +96,7 @@ pub struct LockWithoutDefault {
     #[timestamp(none)]
     pub updated_at: Option<NaiveDateTime>,
 }
+crate::ser_model!(LockWithoutDefault);
 
 /// Table `lock_without_defaults_cust` (postgres+sqlite).
 #[model(table = "lock_without_defaults_cust")]
@@ -99,3 +109,4 @@ pub struct LockWithoutDefaultsCust {
     #[timestamp(none)]
     pub updated_at: Option<NaiveDateTime>,
 }
+crate::ser_model!(LockWithoutDefaultsCust);

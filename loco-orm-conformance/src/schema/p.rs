@@ -12,6 +12,7 @@ pub struct PaintColor {
     pub id: Id<PaintColor>,
     pub non_poly_one_id: Option<i32>,
 }
+crate::ser_model!(PaintColor);
 
 /// Table `paint_textures` (postgres+sqlite).
 #[model(table = "paint_textures")]
@@ -19,6 +20,7 @@ pub struct PaintTexture {
     pub id: Id<PaintTexture>,
     pub non_poly_two_id: Option<i32>,
 }
+crate::ser_model!(PaintTexture);
 
 /// Table `paragraphs` (postgres+sqlite).
 #[model(table = "paragraphs")]
@@ -26,6 +28,7 @@ pub struct Paragraph {
     pub id: Id<Paragraph>,
     pub book_id: Option<i64>,
 }
+crate::ser_model!(Paragraph);
 
 // Table `parrot_treasures` (postgres+sqlite).
 // NOT GENERATED: no primary key; loco-orm does not support `#[model(key = ..)]` yet.
@@ -34,6 +37,7 @@ pub struct Paragraph {
 //     pub parrot_id: Option<i64>,
 //     pub treasure_id: Option<i64>,
 // }
+// crate::ser_model!(ParrotTreasure);
 
 /// Table `parrots` (postgres+sqlite).
 #[model(table = "parrots")]
@@ -56,6 +60,7 @@ pub struct Parrot {
     pub updated_at: Option<NaiveDateTime>,
     pub updated_on: Option<NaiveDateTime>,
 }
+crate::ser_model!(Parrot);
 
 // Table `parrots_pirates` (postgres+sqlite).
 // NOT GENERATED: no primary key; loco-orm does not support `#[model(key = ..)]` yet.
@@ -64,6 +69,7 @@ pub struct Parrot {
 //     pub parrot_id: Option<i64>,
 //     pub pirate_id: Option<i64>,
 // }
+// crate::ser_model!(ParrotsPirate);
 
 // Table `parrots_treasures` (postgres+sqlite).
 // NOT GENERATED: no primary key; loco-orm does not support `#[model(key = ..)]` yet.
@@ -72,6 +78,7 @@ pub struct Parrot {
 //     pub parrot_id: Option<i64>,
 //     pub treasure_id: Option<i64>,
 // }
+// crate::ser_model!(ParrotsTreasure);
 
 /// Table `people` (postgres+sqlite).
 #[model(table = "people")]
@@ -101,6 +108,7 @@ pub struct People {
     #[timestamp(none)]
     pub updated_at: NaiveDateTime,
 }
+crate::ser_model!(People);
 
 // Table `peoples_treasures` (postgres+sqlite).
 // NOT GENERATED: no primary key; loco-orm does not support `#[model(key = ..)]` yet.
@@ -109,6 +117,7 @@ pub struct People {
 //     pub rich_person_id: Option<i32>,
 //     pub treasure_id: Option<i32>,
 // }
+// crate::ser_model!(PeoplesTreasure);
 
 /// Table `personal_legacy_things` (postgres+sqlite).
 #[model(table = "personal_legacy_things")]
@@ -119,6 +128,7 @@ pub struct PersonalLegacyThing {
     #[column(default)]
     pub version: i32,
 }
+crate::ser_model!(PersonalLegacyThing);
 
 /// Table `pets` (postgres+sqlite).
 #[model(table = "pets")]
@@ -133,6 +143,7 @@ pub struct Pet {
     #[timestamp(none)]
     pub updated_at: NaiveDateTime,
 }
+crate::ser_model!(Pet);
 
 /// Table `pets_treasures` (postgres+sqlite).
 #[model(table = "pets_treasures")]
@@ -142,6 +153,7 @@ pub struct PetsTreasure {
     pub pet_id: Option<i32>,
     pub rainbow_color: Option<String>,
 }
+crate::ser_model!(PetsTreasure);
 
 /// Table `pirates` (postgres+sqlite).
 #[model(table = "pirates")]
@@ -153,6 +165,7 @@ pub struct Pirate {
     pub created_on: Option<NaiveDateTime>,
     pub updated_on: Option<NaiveDateTime>,
 }
+crate::ser_model!(Pirate);
 
 // Table `pk_autopopulated_by_a_trigger_records` (postgres only).
 // NOT GENERATED: no primary key; loco-orm does not support `#[model(key = ..)]` yet.
@@ -160,6 +173,7 @@ pub struct Pirate {
 // pub struct PkAutopopulatedByATriggerRecord {
 //     pub id: i32,
 // }
+// crate::ser_model!(PkAutopopulatedByATriggerRecord);
 
 /// Table `post_comments_counts` (postgres+sqlite).
 #[model(table = "post_comments_counts")]
@@ -168,6 +182,7 @@ pub struct PostCommentsCount {
     #[column(default)]
     pub comments_count: Option<i32>,
 }
+crate::ser_model!(PostCommentsCount);
 
 /// Table `postesques` (postgres+sqlite).
 #[model(table = "postesques")]
@@ -176,12 +191,14 @@ pub struct Postesque {
     pub author_name: Option<String>,
     pub author_id: Option<String>,
 }
+crate::ser_model!(Postesque);
 
 /// Table `postgresql_identity_table` (postgres only).
 #[model(table = "postgresql_identity_table")]
 pub struct PostgresqlIdentityTable {
     pub id: Id<PostgresqlIdentityTable, i32>,
 }
+crate::ser_model!(PostgresqlIdentityTable);
 
 /// Table `postgresql_oids` (postgres only).
 #[model(table = "postgresql_oids")]
@@ -189,6 +206,7 @@ pub struct PostgresqlOid {
     pub id: Id<PostgresqlOid>,
     // unmapped: obj_id oid
 }
+crate::ser_model!(PostgresqlOid);
 
 // Table `postgresql_partitioned_table` (postgres only).
 // NOT GENERATED: no primary key; loco-orm does not support `#[model(key = ..)]` yet.
@@ -199,6 +217,7 @@ pub struct PostgresqlOid {
 //     pub id: i32,
 //     pub number: Option<i32>,
 // }
+// crate::ser_model!(PostgresqlPartitionedTable);
 
 /// Table `postgresql_partitioned_table_parent` (postgres only).
 #[model(table = "postgresql_partitioned_table_parent")]
@@ -206,6 +225,7 @@ pub struct PostgresqlPartitionedTableParent {
     pub id: Id<PostgresqlPartitionedTableParent, i32>,
     pub number: Option<i32>,
 }
+crate::ser_model!(PostgresqlPartitionedTableParent);
 
 /// Table `postgresql_times` (postgres only).
 #[model(table = "postgresql_times")]
@@ -214,6 +234,7 @@ pub struct PostgresqlTime {
     // unmapped: time_interval interval
     // unmapped: scaled_time_interval interval(6)
 }
+crate::ser_model!(PostgresqlTime);
 
 /// Table `postgresql_timestamp_with_zones` (postgres only).
 #[model(table = "postgresql_timestamp_with_zones")]
@@ -221,6 +242,7 @@ pub struct PostgresqlTimestampWithZone {
     pub id: Id<PostgresqlTimestampWithZone, i32>,
     pub time: Option<Timestamp>,
 }
+crate::ser_model!(PostgresqlTimestampWithZone);
 
 /// Table `posts` (postgres+sqlite).
 #[model(table = "posts")]
@@ -247,6 +269,7 @@ pub struct Post {
     pub tags_with_nullify_count: Option<i32>,
     pub deleted_at: Option<NaiveDateTime>,
 }
+crate::ser_model!(Post);
 
 /// Table `price_estimates` (postgres+sqlite).
 #[model(table = "price_estimates")]
@@ -257,6 +280,7 @@ pub struct PriceEstimate {
     pub price: Option<i32>,
     pub currency: Option<String>,
 }
+crate::ser_model!(PriceEstimate);
 
 /// Table `prisoners` (postgres+sqlite).
 #[model(table = "prisoners")]
@@ -264,6 +288,7 @@ pub struct Prisoner {
     pub id: Id<Prisoner>,
     pub ship_id: Option<i64>,
 }
+crate::ser_model!(Prisoner);
 
 /// Table `product_types` (postgres+sqlite).
 #[model(table = "product_types")]
@@ -271,6 +296,7 @@ pub struct ProductType {
     pub id: Id<ProductType>,
     pub name: Option<String>,
 }
+crate::ser_model!(ProductType);
 
 /// Table `products` (postgres+sqlite).
 #[model(table = "products")]
@@ -282,6 +308,7 @@ pub struct Product {
     // unmapped: price numeric
     // unmapped: discounted_price numeric
 }
+crate::ser_model!(Product);
 
 /// Table `program_offerings` (postgres+sqlite).
 #[model(table = "program_offerings")]
@@ -291,6 +318,7 @@ pub struct ProgramOffering {
     pub program_id: Option<i32>,
     pub start_date: Option<NaiveDateTime>,
 }
+crate::ser_model!(ProgramOffering);
 
 /// Table `programs` (postgres+sqlite).
 #[model(table = "programs")]
@@ -298,6 +326,7 @@ pub struct Program {
     pub id: Id<Program>,
     pub name: Option<String>,
 }
+crate::ser_model!(Program);
 
 /// Table `projects` (postgres+sqlite).
 #[model(table = "projects")]
@@ -309,6 +338,7 @@ pub struct Project {
     pub firm_id: Option<i64>,
     pub mentor_id: Option<i32>,
 }
+crate::ser_model!(Project);
 
 /// Table `publications` (postgres+sqlite).
 #[model(table = "publications")]
@@ -317,3 +347,4 @@ pub struct Publication {
     pub name: Option<String>,
     pub editor_in_chief_id: Option<i32>,
 }
+crate::ser_model!(Publication);

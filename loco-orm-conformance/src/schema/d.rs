@@ -13,6 +13,7 @@ use loco_orm::prelude::*;
 //     pub dashboard_id: Option<String>,
 //     pub name: Option<String>,
 // }
+// crate::ser_model!(Dashboard);
 
 /// Table `defaults` (postgres+sqlite).
 #[model(table = "defaults")]
@@ -54,6 +55,7 @@ pub struct Default {
     #[column(default)]
     pub multiline_default: Option<String>,
 }
+crate::ser_model!(Default);
 
 /// Table `departments` (postgres+sqlite).
 #[model(table = "departments")]
@@ -61,6 +63,7 @@ pub struct Department {
     pub id: Id<Department>,
     pub hotel_id: Option<i32>,
 }
+crate::ser_model!(Department);
 
 /// Table `destroy_async_parent_soft_deletes` (postgres+sqlite).
 #[model(table = "destroy_async_parent_soft_deletes")]
@@ -70,6 +73,7 @@ pub struct DestroyAsyncParentSoftDelete {
     pub tags_count: Option<i32>,
     pub deleted: Option<bool>,
 }
+crate::ser_model!(DestroyAsyncParentSoftDelete);
 
 /// Table `destroy_async_parents` (postgres+sqlite).
 #[model(table = "destroy_async_parents")]
@@ -80,6 +84,7 @@ pub struct DestroyAsyncParent {
     #[column(default)]
     pub tags_count: Option<i32>,
 }
+crate::ser_model!(DestroyAsyncParent);
 
 /// Table `developers` (postgres+sqlite).
 #[model(table = "developers")]
@@ -96,6 +101,7 @@ pub struct Developer {
     pub legacy_created_on: Option<NaiveDateTime>,
     pub legacy_updated_on: Option<NaiveDateTime>,
 }
+crate::ser_model!(Developer);
 
 // Table `developers_projects` (postgres+sqlite).
 // NOT GENERATED: no primary key; loco-orm does not support `#[model(key = ..)]` yet.
@@ -107,6 +113,7 @@ pub struct Developer {
 //     #[column(default)]
 //     pub access_level: Option<i32>,
 // }
+// crate::ser_model!(DevelopersProject);
 
 /// Table `discounts` (postgres+sqlite).
 #[model(table = "discounts")]
@@ -114,6 +121,7 @@ pub struct Discount {
     pub id: Id<Discount>,
     pub amount: Option<i32>,
 }
+crate::ser_model!(Discount);
 
 /// Table `dl_keyed_belongs_to_soft_deletes` (postgres+sqlite).
 #[model(table = "dl_keyed_belongs_to_soft_deletes")]
@@ -122,6 +130,7 @@ pub struct DlKeyedBelongsToSoftDelete {
     pub destroy_async_parent_soft_delete_id: Option<i64>,
     pub deleted: Option<bool>,
 }
+crate::ser_model!(DlKeyedBelongsToSoftDelete);
 
 /// Table `dl_keyed_belongs_tos` (postgres+sqlite).
 #[model(table = "dl_keyed_belongs_tos")]
@@ -130,6 +139,7 @@ pub struct DlKeyedBelongsTo {
     pub belongs_key: i64,
     pub destroy_async_parent_id: Option<i64>,
 }
+crate::ser_model!(DlKeyedBelongsTo);
 
 /// Table `dl_keyed_has_manies` (postgres+sqlite).
 #[model(table = "dl_keyed_has_manies")]
@@ -138,6 +148,7 @@ pub struct DlKeyedHasMany {
     pub many_key: i64,
     pub destroy_async_parent_id: Option<i64>,
 }
+crate::ser_model!(DlKeyedHasMany);
 
 /// Table `dl_keyed_has_many_throughs` (postgres+sqlite).
 #[model(table = "dl_keyed_has_many_throughs")]
@@ -145,6 +156,7 @@ pub struct DlKeyedHasManyThrough {
     #[key]
     pub through_key: i64,
 }
+crate::ser_model!(DlKeyedHasManyThrough);
 
 /// Table `dl_keyed_has_ones` (postgres+sqlite).
 #[model(table = "dl_keyed_has_ones")]
@@ -154,6 +166,7 @@ pub struct DlKeyedHasOne {
     pub destroy_async_parent_id: Option<i64>,
     pub destroy_async_parent_soft_delete_id: Option<i64>,
 }
+crate::ser_model!(DlKeyedHasOne);
 
 /// Table `dl_keyed_joins` (postgres+sqlite).
 #[model(table = "dl_keyed_joins")]
@@ -163,6 +176,7 @@ pub struct DlKeyedJoin {
     pub destroy_async_parent_id: Option<i64>,
     pub dl_keyed_has_many_through_id: Option<i64>,
 }
+crate::ser_model!(DlKeyedJoin);
 
 /// Table `dog_lovers` (postgres+sqlite).
 #[model(table = "dog_lovers")]
@@ -175,6 +189,7 @@ pub struct DogLover {
     #[column(default)]
     pub dogs_count: Option<i32>,
 }
+crate::ser_model!(DogLover);
 
 /// Table `dogs` (postgres+sqlite).
 #[model(table = "dogs")]
@@ -185,6 +200,7 @@ pub struct Dog {
     pub dog_lover_id: Option<i32>,
     pub alias: Option<String>,
 }
+crate::ser_model!(Dog);
 
 /// Table `doubloons` (postgres+sqlite).
 #[model(table = "doubloons")]
@@ -193,6 +209,7 @@ pub struct Doubloon {
     pub pirate_id: Option<i32>,
     pub weight: Option<i32>,
 }
+crate::ser_model!(Doubloon);
 
 /// Table `drink_designers` (postgres+sqlite).
 #[model(table = "drink_designers")]
@@ -200,3 +217,4 @@ pub struct DrinkDesigner {
     pub id: Id<DrinkDesigner>,
     pub name: Option<String>,
 }
+crate::ser_model!(DrinkDesigner);

@@ -18,6 +18,7 @@ pub struct Tagging {
     #[column(name = "type")]
     pub type_: Option<String>,
 }
+crate::ser_model!(Tagging);
 
 /// Table `tags` (postgres+sqlite).
 #[model(table = "tags")]
@@ -27,6 +28,7 @@ pub struct Tag {
     #[column(default)]
     pub taggings_count: Option<i32>,
 }
+crate::ser_model!(Tag);
 
 /// Table `tasks` (postgres+sqlite).
 #[model(table = "tasks")]
@@ -35,6 +37,7 @@ pub struct Task {
     pub starting: Option<NaiveDateTime>,
     pub ending: Option<NaiveDateTime>,
 }
+crate::ser_model!(Task);
 
 /// Table `test_exclusion_constraints` (postgres only).
 #[model(table = "test_exclusion_constraints")]
@@ -47,6 +50,7 @@ pub struct TestExclusionConstraint {
     pub transaction_from: Option<Date>,
     pub transaction_to: Option<Date>,
 }
+crate::ser_model!(TestExclusionConstraint);
 
 /// Table `test_unique_constraints` (postgres only).
 #[model(table = "test_unique_constraints")]
@@ -57,6 +61,7 @@ pub struct TestUniqueConstraint {
     pub position_3: Option<i32>,
     pub position_4: Option<i32>,
 }
+crate::ser_model!(TestUniqueConstraint);
 
 /// Table `test_with_keyword_column_name` (postgres+sqlite).
 #[model(table = "test_with_keyword_column_name")]
@@ -64,6 +69,7 @@ pub struct TestWithKeywordColumnName {
     pub id: Id<TestWithKeywordColumnName>,
     pub desc: Option<String>,
 }
+crate::ser_model!(TestWithKeywordColumnName);
 
 /// Table `tires` (postgres+sqlite).
 #[model(table = "tires")]
@@ -71,6 +77,7 @@ pub struct Tire {
     pub id: Id<Tire>,
     pub car_id: Option<i32>,
 }
+crate::ser_model!(Tire);
 
 /// Table `toooooooooooooooooooooooooooooooooo_long_table_names` (postgres+sqlite).
 #[model(table = "toooooooooooooooooooooooooooooooooo_long_table_names")]
@@ -79,6 +86,7 @@ pub struct TooooooooooooooooooooooooooooooooooLongTableName {
     pub toooooooo_long_a_id: i64,
     pub toooooooo_long_b_id: i64,
 }
+crate::ser_model!(TooooooooooooooooooooooooooooooooooLongTableName);
 
 /// Table `topics` (postgres+sqlite).
 #[model(table = "topics")]
@@ -111,6 +119,7 @@ pub struct Topic {
     #[timestamp(none)]
     pub updated_at: Option<NaiveDateTime>,
 }
+crate::ser_model!(Topic);
 
 /// Table `toys` (postgres+sqlite).
 #[model(table = "toys")]
@@ -125,6 +134,7 @@ pub struct Toy {
     #[timestamp(none)]
     pub updated_at: NaiveDateTime,
 }
+crate::ser_model!(Toy);
 
 /// Table `traffic_lights` (postgres+sqlite).
 #[model(table = "traffic_lights")]
@@ -138,6 +148,7 @@ pub struct TrafficLight {
     #[timestamp(none)]
     pub updated_at: Option<NaiveDateTime>,
 }
+crate::ser_model!(TrafficLight);
 
 /// Table `translations` (postgres+sqlite).
 #[model(table = "translations")]
@@ -149,6 +160,7 @@ pub struct Translation {
     pub value: String,
     pub attachment_id: Option<i64>,
 }
+crate::ser_model!(Translation);
 
 /// Table `treasures` (postgres+sqlite).
 #[model(table = "treasures")]
@@ -161,6 +173,7 @@ pub struct Treasure {
     pub looter_id: Option<i64>,
     pub ship_id: Option<i64>,
 }
+crate::ser_model!(Treasure);
 
 /// Table `treaties` (postgres+sqlite).
 #[model(table = "treaties")]
@@ -169,6 +182,7 @@ pub struct Treaty {
     pub treaty_id: String,
     pub name: Option<String>,
 }
+crate::ser_model!(Treaty);
 
 /// Table `trees` (postgres+sqlite).
 #[model(table = "trees")]
@@ -178,12 +192,14 @@ pub struct Tree {
     #[timestamp(none)]
     pub updated_at: Option<NaiveDateTime>,
 }
+crate::ser_model!(Tree);
 
 /// Table `triangles` (postgres+sqlite).
 #[model(table = "triangles")]
 pub struct Triangle {
     pub id: Id<Triangle>,
 }
+crate::ser_model!(Triangle);
 
 /// Table `tuning_pegs` (postgres+sqlite).
 #[model(table = "tuning_pegs")]
@@ -192,3 +208,4 @@ pub struct TuningPeg {
     pub guitar_id: Option<i32>,
     pub pitch: Option<f64>,
 }
+crate::ser_model!(TuningPeg);

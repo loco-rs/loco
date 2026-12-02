@@ -12,6 +12,7 @@ pub struct Job {
     pub id: Id<Job>,
     pub ideal_reference_id: Option<i32>,
 }
+crate::ser_model!(Job);
 
 // Table `jobs_pool` (postgres+sqlite).
 // NOT GENERATED: no primary key; loco-orm does not support `#[model(key = ..)]` yet.
@@ -20,3 +21,4 @@ pub struct Job {
 //     pub job_id: i64,
 //     pub user_id: i64,
 // }
+// crate::ser_model!(JobsPool);

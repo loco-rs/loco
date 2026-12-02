@@ -1,0 +1,15 @@
+# SQL that differs from Rails' but means the same (PLAN §5.4). A check_sql that is
+# neither identical after normalisation nor an Arel fragment contained in the
+# captured statement passes only through an entry here, and only when its
+# `reason` holds structurally between the two texts (src/sql.rs `reason_holds`).
+#
+# reason is one of: redundant-parentheses, explicit-as, explicit-asc, bind-vs-literal.
+# `rails` and `loco` are compared after normalisation; dialect is sqlite | postgres.
+#
+# [[equivalent]]
+# test = "arel__attributes__attribute__test_gt_should_create_a_greater_than_node"
+# key = "L75"
+# dialect = "sqlite"
+# reason = "bind-vs-literal"
+# rails = 'SELECT "users"."id" FROM "users" WHERE "users"."id" > 10'
+# loco = 'SELECT "users"."id" FROM "users" WHERE "users"."id" > ?'

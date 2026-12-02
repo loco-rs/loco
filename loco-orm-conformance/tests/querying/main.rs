@@ -1,0 +1,89 @@
+//! Conformance tests, area `querying` (PLAN §4.5): one module per Rails test file,
+//! one test per manifest row, named exactly after its id. See PORTING.md.
+//!
+//! A module still written `mod x {}` has no ports yet; give it a file
+//! (`tests/querying/<module>.rs`) when porting its first test.
+#![allow(non_snake_case)]
+
+/// `annotate_test.rb`: 2 manifest rows, 0 `port`.
+mod annotate {}
+/// `asynchronous_queries_test.rb`: 11 manifest rows, 0 `port`.
+mod asynchronous_queries {}
+/// `batches_test.rb`: 110 manifest rows, 27 `port`.
+mod batches {}
+/// `bind_parameter_test.rb`: 17 manifest rows, 2 `port`.
+mod bind_parameter {}
+/// `calculations_test.rb`: 236 manifest rows, 168 `port`.
+mod calculations;
+/// `column_alias_test.rb`: 1 manifest rows, 0 `port`.
+mod column_alias {}
+/// `excluding_test.rb`: 13 manifest rows, 12 `port`.
+mod excluding {}
+/// `explain_test.rb`: 14 manifest rows, 11 `port`.
+mod explain {}
+/// `explain_subscriber_test.rb`: 8 manifest rows, 0 `port`.
+mod explain_subscriber {}
+/// `finder_test.rb`: 278 manifest rows, 166 `port`.
+mod finder {}
+/// `finder_respond_to_test.rb`: 9 manifest rows, 0 `port`.
+mod finder_respond_to {}
+/// `null_relation_test.rb`: 14 manifest rows, 7 `port`.
+mod null_relation {}
+/// `query_cache_test.rb`: 67 manifest rows, 0 `port`.
+mod query_cache {}
+/// `query_logs_test.rb`: 25 manifest rows, 0 `port`.
+mod query_logs {}
+/// `relation_test.rb`: 59 manifest rows, 7 `port`.
+mod relation {}
+/// `relation/and_test.rb`: 3 manifest rows, 1 `port`.
+mod relation__and {}
+/// `relation/delegation_test.rb`: 4 manifest rows, 0 `port`.
+mod relation__delegation {}
+/// `relation/delete_all_test.rb`: 15 manifest rows, 13 `port`.
+mod relation__delete_all {}
+/// `relation/field_ordered_values_test.rb`: 15 manifest rows, 12 `port`.
+mod relation__field_ordered_values {}
+/// `relation/load_async_test.rb`: 39 manifest rows, 0 `port`.
+mod relation__load_async {}
+/// `relation/merging_test.rb`: 34 manifest rows, 2 `port`.
+mod relation__merging {}
+/// `relation/mutation_test.rb`: 22 manifest rows, 0 `port`.
+mod relation__mutation {}
+/// `relation/or_test.rb`: 27 manifest rows, 16 `port`.
+mod relation__or {}
+/// `relation/order_test.rb`: 4 manifest rows, 4 `port`.
+mod relation__order {}
+/// `relation/predicate_builder_test.rb`: 6 manifest rows, 0 `port`.
+mod relation__predicate_builder {}
+/// `relation/select_test.rb`: 26 manifest rows, 7 `port`.
+mod relation__select {}
+/// `relation/structural_compatibility_test.rb`: 4 manifest rows, 0 `port`.
+mod relation__structural_compatibility {}
+/// `relation/update_all_test.rb`: 40 manifest rows, 11 `port`.
+mod relation__update_all {}
+/// `relation/where_test.rb`: 64 manifest rows, 38 `port`.
+mod relation__where {}
+/// `relation/where_chain_test.rb`: 54 manifest rows, 22 `port`.
+mod relation__where_chain {}
+/// `relation/where_clause_test.rb`: 22 manifest rows, 0 `port`.
+mod relation__where_clause {}
+/// `relation/with_test.rb`: 17 manifest rows, 11 `port`.
+mod relation__with {}
+/// `relations_test.rb`: 310 manifest rows, 111 `port`.
+mod relations {}
+/// `result_test.rb`: 15 manifest rows, 0 `port`.
+mod result {}
+/// `sanitize_test.rb`: 22 manifest rows, 1 `port`.
+mod sanitize {}
+/// `scoping/default_scoping_test.rb`: 96 manifest rows, 1 `port`.
+mod scoping__default_scoping {}
+/// `scoping/named_scoping_test.rb`: 73 manifest rows, 43 `port`.
+mod scoping__named_scoping {}
+/// `scoping/relation_scoping_test.rb`: 64 manifest rows, 7 `port`.
+mod scoping__relation_scoping {}
+/// `statement_cache_test.rb`: 13 manifest rows, 2 `port`.
+mod statement_cache {}
+/// `table_metadata_test.rb`: 1 manifest rows, 0 `port`.
+mod table_metadata {}
+/// `unsafe_raw_sql_test.rb`: 37 manifest rows, 10 `port`.
+mod unsafe_raw_sql {}

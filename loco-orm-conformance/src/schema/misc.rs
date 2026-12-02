@@ -12,3 +12,4 @@ pub struct T1NeedQuoting {
     pub id: Id<T1NeedQuoting>,
     pub name: Option<String>,
 }
+crate::ser_model!(T1NeedQuoting);

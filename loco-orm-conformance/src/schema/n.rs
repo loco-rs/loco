@@ -16,18 +16,21 @@ pub struct Node {
     #[timestamp(none)]
     pub updated_at: Option<NaiveDateTime>,
 }
+crate::ser_model!(Node);
 
 /// Table `non_poly_ones` (postgres+sqlite).
 #[model(table = "non_poly_ones")]
 pub struct NonPolyOne {
     pub id: Id<NonPolyOne>,
 }
+crate::ser_model!(NonPolyOne);
 
 /// Table `non_poly_twos` (postgres+sqlite).
 #[model(table = "non_poly_twos")]
 pub struct NonPolyTwo {
     pub id: Id<NonPolyTwo>,
 }
+crate::ser_model!(NonPolyTwo);
 
 // Table `non_primary_keys` (postgres+sqlite).
 // NOT GENERATED: no primary key; loco-orm does not support `#[model(key = ..)]` yet.
@@ -37,6 +40,7 @@ pub struct NonPolyTwo {
 //     #[timestamp(none)]
 //     pub created_at: Option<NaiveDateTime>,
 // }
+// crate::ser_model!(NonPrimaryKey);
 
 /// Table `notifications` (postgres+sqlite).
 #[model(table = "notifications")]
@@ -44,6 +48,7 @@ pub struct Notification {
     pub id: Id<Notification>,
     pub message: Option<String>,
 }
+crate::ser_model!(Notification);
 
 /// Table `numeric_data` (postgres+sqlite).
 #[model(table = "numeric_data")]
@@ -70,3 +75,4 @@ pub struct NumericData {
     #[column(decimal(55, 0))]
     pub atoms_in_universe: Option<Decimal>,
 }
+crate::ser_model!(NumericData);

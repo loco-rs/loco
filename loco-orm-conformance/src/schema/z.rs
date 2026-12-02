@@ -12,3 +12,4 @@ pub struct Zine {
     pub id: Id<Zine>,
     pub title: Option<String>,
 }
+crate::ser_model!(Zine);

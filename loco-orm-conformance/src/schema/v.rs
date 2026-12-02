@@ -13,6 +13,7 @@ pub struct Variant {
     pub product_id: Option<i64>,
     pub name: Option<String>,
 }
+crate::ser_model!(Variant);
 
 /// Table `vegetables` (postgres+sqlite).
 #[model(table = "vegetables")]
@@ -22,6 +23,7 @@ pub struct Vegetable {
     pub seller_id: Option<i32>,
     pub custom_type: Option<String>,
 }
+crate::ser_model!(Vegetable);
 
 /// Table `vertices` (postgres+sqlite).
 #[model(table = "vertices")]
@@ -29,3 +31,4 @@ pub struct Vertice {
     pub id: Id<Vertice>,
     pub label: Option<String>,
 }
+crate::ser_model!(Vertice);

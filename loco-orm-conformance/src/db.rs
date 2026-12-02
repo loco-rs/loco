@@ -1,0 +1,468 @@
+//! Per-test isolation (PLAN §5.3) and the Rails fixtures.
+//!
+//! - **SQLite**: every [`Cx`] is a fresh in-memory database with
+//!   `oracle/schema/sqlite.sql` and only the fixture sets the test declares.
+//! - **PostgreSQL**: once per process a template database is built from
+//!   `oracle/schema/postgres.sql` (under an advisory lock, reused while the schema
+//!   is unchanged) and cloned into `orm_conf_p<pid>`. Every test then runs in one
+//!   transaction that loads its fixtures and is rolled back when dropped.
+//!   TODO: the transactions area needs committed writes, so it will need a
+//!   template clone per test (`Cx::isolated`); see the README.
+//!
+//! Arel tests get their own small schema (`src/arel_schema.sql`: Arel's
+//! `FakeRecord` tables), because Arel's `users` and `products` are not the Rails
+//! test schema's.
+
+use std::fmt::Write as _;
+use std::path::Path;
+use std::sync::{Mutex, MutexGuard, OnceLock, PoisonError};
+
+use loco_orm::{ConnectOptions, Db, Transaction, raw};
+use serde_json::Value;
+use sqlx::{Connection as _, Executor as _};
+
+use crate::oracle::{self, Dialect};
+
+const AREL_SCHEMA: &str = include_str!("arel_schema.sql");
+
+/// One conformance test: its database and its oracle. Create it first thing in the
+/// test; the test's name (its manifest id) selects the recorded trace.
+pub struct Cx {
+    db: Db,
+    dialect: Dialect,
+    fixtures: Vec<Fixture>,
+    id: String,
+    _serial: MutexGuard<'static, ()>,
+}
+
+impl std::fmt::Debug for Cx {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("Cx").field("id", &self.id).field("dialect", &self.dialect).finish_non_exhaustive()
+    }
+}
+
+/// Tests in one process run one at a time: the SQL capture and the oracle state
+/// are process-wide.
+static SERIAL: Mutex<()> = Mutex::new(());
+
+fn test_id() -> String {
+    let t = std::thread::current();
+    let name = t.name().unwrap_or("");
+    let id = name.rsplit("::").next().unwrap_or(name);
+    assert!(
+        !id.is_empty() && id != "main",
+        "oracle: cannot tell the test name from thread {name:?}; run under libtest (`cargo test`)"
+    );
+    id.to_owned()
+}
+
+impl Cx {
+    /// An ActiveRecord-area test with the Rails fixture sets it declares
+    /// (`fixtures :accounts, :companies` -> `&["accounts", "companies"]`).
+    ///
+    /// # Panics
+    /// When the database cannot be set up or the test has no recorded trace.
+    pub async fn new(fixtures: &[&str]) -> Self {
+        Self::open(fixtures, false).await
+    }
+
+    /// An Arel-area test: the `FakeRecord` schema, no fixtures.
+    ///
+    /// # Panics
+    /// When the database cannot be set up or the test has no recorded trace.
+    pub async fn arel() -> Self {
+        Self::open(&[], true).await
+    }
+
+    async fn open(fixtures: &[&str], arel: bool) -> Self {
+        let serial = SERIAL.lock().unwrap_or_else(PoisonError::into_inner);
+        crate::sql::install();
+        let id = test_id();
+        let dialect = Dialect::current();
+        oracle::begin(&id, dialect);
+        let fixtures: Vec<Fixture> = fixtures.iter().flat_map(|s| load_fixture(s)).collect();
+        let db = match dialect {
+            Dialect::Sqlite => sqlite(arel, &fixtures).await,
+            Dialect::Postgres => postgres(arel).await,
+        };
+        Self { db, dialect, fixtures, id, _serial: serial }
+    }
+
+    /// The test's manifest id.
+    #[must_use]
+    pub fn id(&self) -> &str {
+        &self.id
+    }
+
+    /// The dialect of this run.
+    #[must_use]
+    pub const fn dialect(&self) -> Dialect {
+        self.dialect
+    }
+
+    /// The database. Outside a transaction on Postgres no fixtures are visible: use
+    /// [`Cx::tx`] unless the Rails test itself runs outside one.
+    #[must_use]
+    pub const fn db(&self) -> &Db {
+        &self.db
+    }
+
+    /// A transaction holding the declared fixtures, rolled back when dropped —
+    /// Rails' transactional tests. On SQLite the single in-memory connection is
+    /// held by the transaction while it lives.
+    ///
+    /// # Panics
+    /// When the transaction cannot start or the fixtures cannot be loaded.
+    pub async fn tx(&self) -> Transaction<'_> {
+        let tx = self.db.begin().await.unwrap_or_else(|e| panic!("oracle: BEGIN failed: {e}"));
+        if self.dialect == Dialect::Postgres && !self.fixtures.is_empty() {
+            run(&tx, "SET LOCAL session_replication_role = replica").await;
+            for f in &self.fixtures {
+                for t in &f.tables {
+                    if let Some(sql) = insert_sql(t, Dialect::Postgres) {
+                        run(&tx, &sql).await;
+                    }
+                }
+            }
+            run(&tx, "SET LOCAL session_replication_role = origin").await;
+            for f in &self.fixtures {
+                for t in &f.tables {
+                    if t.integer_id {
+                        let q = format!(
+                            "SELECT setval(pg_get_serial_sequence('{0}', 'id'), \
+                             (SELECT COALESCE(MAX(\"id\"), 0) + 1 FROM {0}), false)",
+                            quote_ident(&t.table)
+                        );
+                        run(&tx, &q).await;
+                    }
+                }
+            }
+        }
+        tx
+    }
+}
+
+impl Drop for Cx {
+    fn drop(&mut self) {
+        oracle::end();
+    }
+}
+
+async fn run<E: loco_orm::Primary>(db: &E, sql: &str) {
+    raw::execute(sql)
+        .run(db)
+        .await
+        .unwrap_or_else(|e| panic!("oracle: setup statement failed: {e}\n{}", truncate(sql)));
+}
+
+fn truncate(s: &str) -> &str {
+    s.get(..s.char_indices().nth(400).map_or(s.len(), |(i, _)| i)).unwrap_or(s)
+}
+
+fn statements(script: &str) -> impl Iterator<Item = &str> {
+    script
+        .split(";\n")
+        .map(|s| {
+            s.lines()
+                .filter(|l| !l.trim_start().starts_with("--"))
+                .collect::<Vec<_>>()
+                .join("\n")
+        })
+        .filter(|s| !s.trim().is_empty())
+        .map(|s| &*Box::leak(s.into_boxed_str()))
+        .collect::<Vec<_>>()
+        .into_iter()
+}
+
+// ---- SQLite -----------------------------------------------------------------------
+
+async fn sqlite(arel: bool, fixtures: &[Fixture]) -> Db {
+    let db = Db::connect_with(ConnectOptions::new("sqlite::memory:"))
+        .await
+        .unwrap_or_else(|e| panic!("oracle: cannot open SQLite: {e}"));
+    let schema: &str = if arel { AREL_SCHEMA } else { sqlite_schema() };
+    for s in sqlite_statements(schema) {
+        run(&db, s).await;
+    }
+    if !fixtures.is_empty() {
+        run(&db, "PRAGMA foreign_keys = OFF").await;
+        for f in fixtures {
+            for t in &f.tables {
+                if let Some(sql) = insert_sql(t, Dialect::Sqlite) {
+                    run(&db, &sql).await;
+                }
+            }
+        }
+        run(&db, "PRAGMA foreign_keys = ON").await;
+    }
+    if std::env::var("ORM_REVERSE_UNORDERED_SELECTS").is_ok_and(|v| v == "1") {
+        run(&db, "PRAGMA reverse_unordered_selects = ON").await;
+    }
+    db
+}
+
+fn sqlite_schema() -> &'static str {
+    static S: OnceLock<String> = OnceLock::new();
+    S.get_or_init(|| read(&oracle::root().join("oracle/schema/sqlite.sql")))
+}
+
+fn sqlite_statements(script: &'static str) -> &'static [&'static str] {
+    static CACHE: Mutex<Vec<(usize, &'static [&'static str])>> = Mutex::new(Vec::new());
+    let key = script.as_ptr() as usize;
+    let mut c = CACHE.lock().unwrap_or_else(PoisonError::into_inner);
+    if let Some((_, v)) = c.iter().find(|(k, _)| *k == key) {
+        return v;
+    }
+    let v: &'static [&'static str] = Box::leak(statements(script).collect::<Vec<_>>().into_boxed_slice());
+    c.push((key, v));
+    v
+}
+
+fn read(p: &Path) -> String {
+    std::fs::read_to_string(p).unwrap_or_else(|e| panic!("oracle: cannot read {}: {e}", p.display()))
+}
+
+// ---- PostgreSQL -------------------------------------------------------------------
+
+fn pg_base() -> (String, String) {
+    let url = std::env::var("ORM_PG_URL")
+        .unwrap_or_else(|_| panic!("oracle: ORM_DIALECT=postgres needs ORM_PG_URL"));
+    let (head, query) = url.split_once('?').map_or((url.as_str(), ""), |(h, q)| (h, q));
+    let base = head.rsplit_once('/').map_or(head, |(b, _)| b).to_owned();
+    (base, query.to_owned())
+}
+
+fn pg_url(db: &str, extra: &str) -> String {
+    let (base, query) = pg_base();
+    let q: Vec<&str> = [query.as_str(), extra].into_iter().filter(|s| !s.is_empty()).collect();
+    if q.is_empty() { format!("{base}/{db}") } else { format!("{base}/{db}?{}", q.join("&")) }
+}
+
+fn fnv(parts: &[&str]) -> u64 {
+    let mut h: u64 = 0xcbf2_9ce4_8422_2325;
+    for p in parts {
+        for b in p.bytes().chain(std::iter::once(0)) {
+            h ^= u64::from(b);
+            h = h.wrapping_mul(0x0100_0000_01b3);
+        }
+    }
+    h
+}
+
+/// The per-process clone, built on first use.
+static PG_DB: Mutex<Option<String>> = Mutex::new(None);
+
+async fn postgres(arel: bool) -> Db {
+    let existing = PG_DB.lock().unwrap_or_else(PoisonError::into_inner).clone();
+    let name = match existing {
+        Some(n) => n,
+        None => {
+            let n = build_pg().await.unwrap_or_else(|e| panic!("oracle: Postgres setup failed: {e}"));
+            *PG_DB.lock().unwrap_or_else(PoisonError::into_inner) = Some(n.clone());
+            n
+        }
+    };
+    let extra = if arel { "options=-c%20search_path%3Darel" } else { "" };
+    Db::connect_with(ConnectOptions::new(pg_url(&name, extra)).max_connections(2))
+        .await
+        .unwrap_or_else(|e| panic!("oracle: cannot connect to {name}: {e}"))
+}
+
+async fn build_pg() -> Result<String, sqlx::Error> {
+    let schema = read(&oracle::root().join("oracle/schema/postgres.sql"));
+    let tpl = format!("orm_conf_tpl_{:012x}", fnv(&[&schema, AREL_SCHEMA, "v1"]) & 0xffff_ffff_ffff);
+    let clone = format!("orm_conf_p{}", std::process::id());
+    let admin_url = std::env::var("ORM_PG_URL").unwrap_or_default();
+    let mut admin = sqlx::PgConnection::connect(&admin_url).await?;
+    admin.execute("SELECT pg_advisory_lock(7310071)").await?;
+    let result = async {
+        let dbs: Vec<(String,)> = sqlx::query_as("SELECT datname::text FROM pg_database WHERE datname LIKE 'orm\\_conf\\_%'")
+            .fetch_all(&mut admin)
+            .await?;
+        let dbs: Vec<String> = dbs.into_iter().map(|(d,)| d).collect();
+        for d in &dbs {
+            let stale = d.strip_prefix("orm_conf_p").is_some_and(|pid| {
+                pid.parse::<u32>().is_ok_and(|p| !Path::new(&format!("/proc/{p}")).exists())
+            }) || (d.starts_with("orm_conf_tpl_") && *d != tpl)
+                || d.ends_with("_building")
+                || *d == clone;
+            if stale {
+                admin.execute(sqlx::AssertSqlSafe(format!("DROP DATABASE IF EXISTS {} WITH (FORCE)", quote_ident(d)))).await?;
+            }
+        }
+        if !dbs.contains(&tpl) {
+            let building = format!("{tpl}_building");
+            admin.execute(sqlx::AssertSqlSafe(format!("CREATE DATABASE {}", quote_ident(&building)))).await?;
+            let mut c = sqlx::PgConnection::connect(&pg_url(&building, "")).await?;
+            sqlx::raw_sql(sqlx::AssertSqlSafe(schema)).execute(&mut c).await?;
+            let arel = format!("CREATE SCHEMA arel; SET search_path = arel; {AREL_SCHEMA}");
+            sqlx::raw_sql(sqlx::AssertSqlSafe(arel)).execute(&mut c).await?;
+            c.close().await?;
+            admin
+                .execute(sqlx::AssertSqlSafe(format!("ALTER DATABASE {} RENAME TO {}", quote_ident(&building), quote_ident(&tpl))))
+                .await?;
+        }
+        admin
+            .execute(sqlx::AssertSqlSafe(format!("CREATE DATABASE {} TEMPLATE {}", quote_ident(&clone), quote_ident(&tpl))))
+            .await?;
+        Ok::<_, sqlx::Error>(())
+    }
+    .await;
+    admin.execute("SELECT pg_advisory_unlock(7310071)").await?;
+    admin.close().await?;
+    result.map(|()| clone)
+}
+
+// ---- fixtures ----------------------------------------------------------------------
+
+/// One recorded fixture set (`oracle/fixtures/<set>.json`).
+#[derive(Clone, Debug)]
+pub struct Fixture {
+    /// The set name as Rails declares it (`"admin/accounts"`).
+    pub set: String,
+    /// The tables it fills.
+    pub tables: Vec<FixtureTable>,
+}
+
+/// The rows of one table in a fixture set.
+#[derive(Clone, Debug)]
+pub struct FixtureTable {
+    table: String,
+    columns: Vec<(String, String)>,
+    rows: Vec<serde_json::Map<String, Value>>,
+    integer_id: bool,
+}
+
+fn load_fixture(set: &str) -> Option<Fixture> {
+    static CACHE: Mutex<Vec<Fixture>> = Mutex::new(Vec::new());
+    let mut cache = CACHE.lock().unwrap_or_else(PoisonError::into_inner);
+    if let Some(f) = cache.iter().find(|f| f.set == set) {
+        return Some(f.clone());
+    }
+    let path = oracle::root().join(format!("oracle/fixtures/{}.json", set.replace('/', "__")));
+    if !path.exists() {
+        // Rails could not load some sets either (`_index.json` records why); a test
+        // declaring one gets the rest.
+        let index: Value = serde_json::from_str(&read(&oracle::root().join("oracle/fixtures/_index.json")))
+            .unwrap_or(Value::Null);
+        assert!(
+            index[set]["error"].is_string(),
+            "oracle: no recorded fixture set `{set}` ({})",
+            path.display()
+        );
+        return None;
+    }
+    let v: Value = serde_json::from_str(&read(&path))
+        .unwrap_or_else(|e| panic!("oracle: bad fixture file {}: {e}", path.display()));
+    let tables = v["tables"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .map(|t| {
+            let columns: Vec<(String, String)> = t["columns"]
+                .as_array()
+                .into_iter()
+                .flatten()
+                .map(|c| {
+                    (
+                        c["name"].as_str().unwrap_or("").to_owned(),
+                        c["sql_type"].as_str().unwrap_or("").to_ascii_lowercase(),
+                    )
+                })
+                .collect();
+            let integer_id = columns.iter().any(|(n, ty)| n == "id" && ty.contains("int"));
+            FixtureTable {
+                table: t["table"].as_str().unwrap_or("").to_owned(),
+                columns,
+                rows: t["rows"]
+                    .as_array()
+                    .into_iter()
+                    .flatten()
+                    .filter_map(|r| r.as_object().cloned())
+                    .collect(),
+                integer_id,
+            }
+        })
+        .collect();
+    let f = Fixture { set: set.to_owned(), tables };
+    cache.push(f.clone());
+    Some(f)
+}
+
+fn quote_ident(s: &str) -> String {
+    format!("\"{}\"", s.replace('"', "\"\""))
+}
+
+fn quote_str(s: &str) -> String {
+    format!("'{}'", s.replace('\'', "''"))
+}
+
+/// `"2003-07-16T14:28:11.223300Z"` -> `"2003-07-16 14:28:11.223300"`.
+fn iso_to_sql(s: &str) -> String {
+    s.trim_end_matches('Z').replacen('T', " ", 1)
+}
+
+fn literal(v: &Value, sql_type: &str, dialect: Dialect) -> String {
+    use base64::Engine as _;
+    match v {
+        Value::Null => "NULL".into(),
+        Value::Bool(b) => match (dialect, b) {
+            (Dialect::Sqlite, true) => "1".into(),
+            (Dialect::Sqlite, false) => "0".into(),
+            (Dialect::Postgres, true) => "TRUE".into(),
+            (Dialect::Postgres, false) => "FALSE".into(),
+        },
+        Value::Number(n) if dialect == Dialect::Postgres && sql_type.starts_with("bool") => {
+            if n.as_f64().is_some_and(|x| x != 0.0) { "TRUE".into() } else { "FALSE".into() }
+        }
+        Value::Number(n) => n.to_string(),
+        Value::String(s) => {
+            if sql_type.starts_with("datetime") || sql_type.starts_with("timestamp") {
+                quote_str(&iso_to_sql(s))
+            } else if sql_type.starts_with("time") {
+                // Rails records a time column as a Time on 2000-01-01.
+                let t = iso_to_sql(s);
+                quote_str(t.split_once(' ').map_or(&*t, |(_, time)| time))
+            } else {
+                quote_str(s)
+            }
+        }
+        Value::Object(o) if o.contains_key("__binary") => {
+            let b64 = o["__binary"].as_str().unwrap_or("");
+            match dialect {
+                Dialect::Sqlite => {
+                    let bytes = base64::engine::general_purpose::STANDARD.decode(b64).unwrap_or_default();
+                    let mut hex = String::with_capacity(bytes.len() * 2);
+                    for b in bytes {
+                        let _ = write!(hex, "{b:02x}");
+                    }
+                    format!("X'{hex}'")
+                }
+                Dialect::Postgres => format!("decode({}, 'base64')", quote_str(b64)),
+            }
+        }
+        other => quote_str(&other.to_string()),
+    }
+}
+
+fn insert_sql(t: &FixtureTable, dialect: Dialect) -> Option<String> {
+    if t.rows.is_empty() {
+        return None;
+    }
+    let cols: Vec<&(String, String)> =
+        t.columns.iter().filter(|(n, _)| t.rows.iter().any(|r| r.contains_key(n))).collect();
+    let mut sql = format!(
+        "INSERT INTO {} ({}) VALUES ",
+        quote_ident(&t.table),
+        cols.iter().map(|(n, _)| quote_ident(n)).collect::<Vec<_>>().join(", ")
+    );
+    for (i, r) in t.rows.iter().enumerate() {
+        if i > 0 {
+            sql.push_str(", ");
+        }
+        let vals: Vec<String> =
+            cols.iter().map(|(n, ty)| literal(r.get(n).unwrap_or(&Value::Null), ty, dialect)).collect();
+        let _ = write!(sql, "({})", vals.join(", "));
+    }
+    Some(sql)
+}

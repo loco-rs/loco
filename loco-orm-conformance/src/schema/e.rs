@@ -13,6 +13,7 @@ use loco_orm::prelude::*;
 //     pub source_id: i32,
 //     pub sink_id: i32,
 // }
+// crate::ser_model!(Edge);
 
 /// Table `editors` (postgres+sqlite).
 #[model(table = "editors")]
@@ -20,6 +21,7 @@ pub struct Editor {
     pub id: Id<Editor>,
     pub name: Option<String>,
 }
+crate::ser_model!(Editor);
 
 /// Table `editorships` (postgres+sqlite).
 #[model(table = "editorships")]
@@ -28,6 +30,7 @@ pub struct Editorship {
     pub publication_id: Option<String>,
     pub editor_id: Option<String>,
 }
+crate::ser_model!(Editorship);
 
 /// Table `electrons` (postgres+sqlite).
 #[model(table = "electrons")]
@@ -36,6 +39,7 @@ pub struct Electron {
     pub molecule_id: Option<i32>,
     pub name: Option<String>,
 }
+crate::ser_model!(Electron);
 
 /// Table `encrypted_books` (postgres+sqlite).
 #[model(table = "encrypted_books")]
@@ -53,6 +57,7 @@ pub struct EncryptedBook {
     #[timestamp(none)]
     pub updated_at: Option<NaiveDateTime>,
 }
+crate::ser_model!(EncryptedBook);
 
 /// Table `engines` (postgres+sqlite).
 #[model(table = "engines")]
@@ -60,6 +65,7 @@ pub struct Engine {
     pub id: Id<Engine>,
     pub car_id: Option<i64>,
 }
+crate::ser_model!(Engine);
 
 /// Table `enrollments` (postgres+sqlite).
 #[model(table = "enrollments")]
@@ -68,6 +74,7 @@ pub struct Enrollment {
     pub program_id: Option<i32>,
     pub member_id: Option<i32>,
 }
+crate::ser_model!(Enrollment);
 
 /// Table `entrants` (postgres+sqlite).
 #[model(table = "entrants")]
@@ -76,6 +83,7 @@ pub struct Entrant {
     pub name: String,
     pub course_id: i32,
 }
+crate::ser_model!(Entrant);
 
 /// Table `entries` (postgres+sqlite).
 #[model(table = "entries")]
@@ -87,6 +95,7 @@ pub struct Entry {
     #[timestamp(none)]
     pub updated_at: Option<NaiveDateTime>,
 }
+crate::ser_model!(Entry);
 
 /// Table `essays` (postgres+sqlite).
 #[model(table = "essays")]
@@ -101,6 +110,7 @@ pub struct Essay {
     pub author_id: Option<String>,
     pub book_id: Option<i64>,
 }
+crate::ser_model!(Essay);
 
 /// Table `events` (postgres+sqlite).
 #[model(table = "events")]
@@ -109,9 +119,11 @@ pub struct Event {
     #[column(max_len = 5)]
     pub title: Option<String>,
 }
+crate::ser_model!(Event);
 
 /// Table `eyes` (postgres+sqlite).
 #[model(table = "eyes")]
 pub struct Eye {
     pub id: Id<Eye>,
 }
+crate::ser_model!(Eye);

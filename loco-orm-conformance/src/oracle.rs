@@ -1,0 +1,811 @@
+//! The oracle: Rails' recorded outcomes, served to the ports (PLAN §5.3).
+//!
+//! A port calls three functions and nothing else:
+//!
+//! - [`check`]`(key, &value)` — `value` must equal what Rails recorded at `key`;
+//! - [`check_err`]`(key, &result)` — `result` must be the error Rails raised there;
+//! - [`check_sql`]`(key, &sql)` — captured SQL must match Rails' SQL (§5.4).
+//!
+//! **Keys** name a line of the Rails test file: `"L703"` is the assertion on line
+//! 703 (or the statement on line 703 that an assertion further down recorded as its
+//! `at` line), `"L703#1"` its second occurrence; without `#n` the occurrence is
+//! counted per test. In Arel tests the line is the one calling `to_sql`.
+//!
+//! The recorded trace is found from the running test's name, which is its manifest
+//! id: manifest row -> `src` (Rails file and line) -> `oracle/traces/<dialect>/` ->
+//! the trace test declared on that line. The dialect is `ORM_DIALECT` (`sqlite`, the
+//! default, or `postgres`).
+//!
+//! A recorded value Rails marked volatile (clock, random ids) or opaque is a skip,
+//! not a pass: it prints `oracle: SKIP` and is counted in the `ORACLE_REPORT` line.
+//! `ORACLE_PERTURB=1` corrupts every expected value (KPI 4): a port that still
+//! passes is hollow.
+
+use std::collections::HashMap;
+use std::fmt::Write as _;
+use std::io::Write as _;
+use std::path::{Path, PathBuf};
+use std::sync::{Arc, Mutex, MutexGuard, OnceLock, PoisonError};
+
+use serde_json::{Value, json};
+
+use crate::ser::Ser;
+use crate::sql::{self, Sql, Tok};
+
+/// The database a run targets, from `ORM_DIALECT`.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Dialect {
+    /// `ORM_DIALECT=sqlite` (the default).
+    Sqlite,
+    /// `ORM_DIALECT=postgres`; needs `ORM_PG_URL`.
+    Postgres,
+}
+
+impl Dialect {
+    /// The dialect of this run.
+    ///
+    /// # Panics
+    /// On an `ORM_DIALECT` other than `sqlite` or `postgres`.
+    #[must_use]
+    pub fn current() -> Self {
+        match std::env::var("ORM_DIALECT").as_deref() {
+            Err(_) | Ok("" | "sqlite") => Self::Sqlite,
+            Ok("postgres") => Self::Postgres,
+            Ok(other) => panic!("ORM_DIALECT must be sqlite or postgres, not {other:?}"),
+        }
+    }
+
+    /// The directory under `oracle/traces/` holding ActiveRecord traces.
+    #[must_use]
+    pub const fn trace_dir(self) -> &'static str {
+        match self {
+            Self::Sqlite => "sqlite",
+            Self::Postgres => "postgres",
+        }
+    }
+
+    /// The key of an Arel compile's `dialects` object.
+    #[must_use]
+    pub const fn arel_key(self) -> &'static str {
+        match self {
+            Self::Sqlite => "sqlite",
+            Self::Postgres => "postgresql",
+        }
+    }
+}
+
+/// The conformance crate's directory.
+#[must_use]
+pub fn root() -> &'static Path {
+    Path::new(env!("CARGO_MANIFEST_DIR"))
+}
+
+fn perturb_on() -> bool {
+    std::env::var("ORACLE_PERTURB").is_ok_and(|v| v == "1")
+}
+
+fn lock<T>(m: &Mutex<T>) -> MutexGuard<'_, T> {
+    m.lock().unwrap_or_else(PoisonError::into_inner)
+}
+
+// ---- manifest, traces, mappings ---------------------------------------------------
+
+/// One `[[test]]` row of the manifest.
+#[derive(Clone, Debug)]
+pub struct Row {
+    /// Manifest id (= the Rust test name).
+    pub id: String,
+    /// Rails file relative to `activerecord/test/cases/`.
+    pub file: String,
+    /// The line of the Rails test definition.
+    pub line: u64,
+    /// Area (= the test binary).
+    pub area: String,
+    /// Rails method / `it` name as the manifest spells it.
+    pub ruby: String,
+    /// Rails test class.
+    pub class: String,
+}
+
+fn manifest() -> &'static HashMap<String, Row> {
+    static M: OnceLock<HashMap<String, Row>> = OnceLock::new();
+    M.get_or_init(|| {
+        let mut out = HashMap::new();
+        let mut stack = vec![root().join("manifest")];
+        while let Some(dir) = stack.pop() {
+            let Ok(entries) = std::fs::read_dir(&dir) else { continue };
+            for e in entries.flatten() {
+                let p = e.path();
+                if p.is_dir() {
+                    stack.push(p);
+                } else if p.extension().is_some_and(|x| x == "toml") {
+                    read_shard(&p, &mut out);
+                }
+            }
+        }
+        out
+    })
+}
+
+fn read_shard(path: &Path, out: &mut HashMap<String, Row>) {
+    let text = std::fs::read_to_string(path).unwrap_or_default();
+    let Ok(doc) = text.parse::<toml::Table>() else { return };
+    let Some(tests) = doc.get("test").and_then(toml::Value::as_array) else { return };
+    for t in tests {
+        let s = |k: &str| t.get(k).and_then(toml::Value::as_str).unwrap_or("").to_owned();
+        let src = s("src");
+        let Some((file, line)) = src.rsplit_once(':') else { continue };
+        let row = Row {
+            id: s("id"),
+            file: file.to_owned(),
+            line: line.parse().unwrap_or(0),
+            area: s("area"),
+            ruby: s("ruby"),
+            class: s("class"),
+        };
+        out.insert(row.id.clone(), row);
+    }
+}
+
+/// The manifest row of a test id.
+///
+/// # Panics
+/// When the id is not in the manifest.
+#[must_use]
+pub fn row(id: &str) -> &'static Row {
+    manifest().get(id).unwrap_or_else(|| {
+        panic!(
+            "oracle: `{id}` is not a manifest id; a conformance test must be named \
+             exactly after its manifest row"
+        )
+    })
+}
+
+fn trace_file(path: &Path) -> Arc<Value> {
+    static CACHE: OnceLock<Mutex<HashMap<PathBuf, Arc<Value>>>> = OnceLock::new();
+    let mut cache = lock(CACHE.get_or_init(Mutex::default));
+    cache
+        .entry(path.to_owned())
+        .or_insert_with(|| {
+            let text = std::fs::read_to_string(path)
+                .unwrap_or_else(|e| panic!("oracle: cannot read {}: {e}", path.display()));
+            Arc::new(
+                serde_json::from_str(&text)
+                    .unwrap_or_else(|e| panic!("oracle: bad JSON in {}: {e}", path.display())),
+            )
+        })
+        .clone()
+}
+
+/// Rails exception class -> loco-orm error label, from `oracle/mappings.toml`.
+fn exceptions() -> &'static HashMap<String, String> {
+    static M: OnceLock<HashMap<String, String>> = OnceLock::new();
+    M.get_or_init(|| {
+        let path = root().join("oracle/mappings.toml");
+        let text = std::fs::read_to_string(&path).unwrap_or_default();
+        let doc: toml::Table = text
+            .parse()
+            .unwrap_or_else(|e| panic!("oracle: bad {}: {e}", path.display()));
+        doc.get("exceptions")
+            .and_then(toml::Value::as_table)
+            .map(|t| {
+                t.iter()
+                    .filter_map(|(k, v)| Some((k.clone(), variant_label(v.as_str()?))))
+                    .collect()
+            })
+            .unwrap_or_default()
+    })
+}
+
+/// `"Error::NotFound"` -> `"not_found"` (the variant's `Error::label`).
+fn variant_label(variant: &str) -> String {
+    let name = variant.rsplit("::").next().unwrap_or(variant);
+    let mut out = String::new();
+    for (i, ch) in name.chars().enumerate() {
+        if ch.is_ascii_uppercase() {
+            if i > 0 {
+                out.push('_');
+            }
+            out.push(ch.to_ascii_lowercase());
+        } else {
+            out.push(ch);
+        }
+    }
+    out
+}
+
+#[derive(Clone, Debug)]
+struct Equivalence {
+    test: String,
+    key: String,
+    dialect: String,
+    reason: String,
+    rails: Vec<Tok>,
+    loco: Vec<Tok>,
+}
+
+fn equivalences() -> &'static [Equivalence] {
+    static E: OnceLock<Vec<Equivalence>> = OnceLock::new();
+    E.get_or_init(|| {
+        let path = root().join("manifest/sql-equivalences.toml");
+        let text = std::fs::read_to_string(&path).unwrap_or_default();
+        let doc: toml::Table = text
+            .parse()
+            .unwrap_or_else(|e| panic!("oracle: bad {}: {e}", path.display()));
+        let rows = doc.get("equivalent").and_then(toml::Value::as_array);
+        rows.into_iter()
+            .flatten()
+            .map(|t| {
+                let s = |k: &str| t.get(k).and_then(toml::Value::as_str).unwrap_or("").to_owned();
+                Equivalence {
+                    test: s("test"),
+                    key: s("key"),
+                    dialect: s("dialect"),
+                    reason: s("reason"),
+                    rails: sql::tokens(&s("rails")),
+                    loco: sql::tokens(&s("loco")),
+                }
+            })
+            .collect()
+    })
+}
+
+// ---- per-test state ----------------------------------------------------------------
+
+#[derive(Debug, Default, Clone)]
+struct Tally {
+    checks: u32,
+    skips: u32,
+    identical: u32,
+    fragment: u32,
+    equivalent: u32,
+}
+
+struct State {
+    id: String,
+    dialect: Dialect,
+    arel: bool,
+    trace: Value,
+    file: PathBuf,
+    seen: HashMap<(u64, bool), usize>,
+    tally: Tally,
+}
+
+static STATE: Mutex<Option<State>> = Mutex::new(None);
+
+/// Start serving the trace of test `id` (called by [`crate::db::Cx`]).
+///
+/// # Panics
+/// When the id has no manifest row or no recorded trace.
+pub fn begin(id: &str, dialect: Dialect) {
+    let row = row(id);
+    let arel = row.area == "arel";
+    let rel = row.file.strip_suffix(".rb").unwrap_or(&row.file);
+    let file = if arel {
+        let rel = rel.strip_prefix("arel/").unwrap_or(rel);
+        root().join(format!("oracle/traces/arel/{rel}.json"))
+    } else {
+        root().join(format!("oracle/traces/{}/{rel}.json", dialect.trace_dir()))
+    };
+    let doc = trace_file(&file);
+    let tests = doc["tests"].as_array().map_or(&[][..], Vec::as_slice);
+    let at_line: Vec<&Value> = tests.iter().filter(|t| t["line"].as_u64() == Some(row.line)).collect();
+    let trace = match at_line.as_slice() {
+        [one] => (*one).clone(),
+        [] => panic!(
+            "oracle: no trace test on line {} of {} for `{id}`",
+            row.line,
+            file.display()
+        ),
+        many => {
+            let named: Vec<&&Value> = many
+                .iter()
+                .filter(|t| {
+                    let name = t["name"].as_str().unwrap_or("");
+                    let bare = strip_numbering(name);
+                    row.ruby.ends_with(bare)
+                })
+                .collect();
+            match named.as_slice() {
+                [one] => (**one).clone(),
+                _ => panic!(
+                    "oracle: {} trace tests on line {} of {} and none singled out by `{}` \
+                     (a dynamic template; see PORTING.md)",
+                    many.len(),
+                    row.line,
+                    file.display(),
+                    row.ruby
+                ),
+            }
+        }
+    };
+    *lock(&STATE) = Some(State {
+        id: id.to_owned(),
+        dialect,
+        arel,
+        trace,
+        file,
+        seen: HashMap::new(),
+        tally: Tally::default(),
+    });
+}
+
+fn strip_numbering(name: &str) -> &str {
+    // "test_0003_should handle nil" -> "should handle nil"
+    let rest = name.strip_prefix("test_").unwrap_or(name);
+    match rest.split_once('_') {
+        Some((n, tail)) if n.len() == 4 && n.bytes().all(|b| b.is_ascii_digit()) => tail,
+        _ => name,
+    }
+}
+
+/// Finish the current test: write its `ORACLE_REPORT` line and check that it ran
+/// at least one oracle call.
+///
+/// # Panics
+/// When the test made no oracle call at all (it would pass vacuously).
+pub fn end() {
+    let Some(st) = lock(&STATE).take() else { return };
+    let t = &st.tally;
+    let panicking = std::thread::panicking();
+    if let Ok(path) = std::env::var("ORACLE_REPORT") {
+        if !path.is_empty() {
+            let line = json!({
+                "id": st.id,
+                "dialect": st.dialect.trace_dir(),
+                "perturb": perturb_on(),
+                "checks": t.checks,
+                "skips": t.skips,
+                "sql": {"identical": t.identical, "fragment": t.fragment, "equivalent": t.equivalent},
+                "failed": panicking,
+            });
+            if let Ok(mut f) = std::fs::OpenOptions::new().create(true).append(true).open(&path) {
+                let _ = writeln!(f, "{line}");
+            }
+        }
+    }
+    if !panicking && t.checks == 0 && t.skips == 0 {
+        panic!("oracle: `{}` made no oracle call; a port must check something", st.id);
+    }
+}
+
+fn parse_key(key: &str) -> (u64, Option<usize>) {
+    let k = key.strip_prefix('L').unwrap_or_else(|| panic!("oracle: key {key:?} must look like \"L703\" or \"L703#1\""));
+    let (line, occ) = k.split_once('#').map_or((k, None), |(l, o)| (l, Some(o)));
+    let line = line.parse().unwrap_or_else(|_| panic!("oracle: bad line in key {key:?}"));
+    let occ = occ.map(|o| o.parse().unwrap_or_else(|_| panic!("oracle: bad occurrence in key {key:?}")));
+    (line, occ)
+}
+
+/// The recorded entry for `key`: an assertion (ActiveRecord) or a compile (Arel).
+fn lookup(st: &mut State, key: &str, sql_side: bool) -> Value {
+    let (line, explicit) = parse_key(key);
+    let counter = st.seen.entry((line, sql_side)).or_insert(0);
+    let occ = explicit.unwrap_or(*counter);
+    *counter = occ + 1;
+    let list_key = if st.arel { "compiles" } else { "assertions" };
+    let list = st.trace[list_key].as_array().map_or(&[][..], Vec::as_slice);
+    let on_line: Vec<&Value> = list.iter().filter(|a| a["line"].as_u64() == Some(line)).collect();
+    let found = if on_line.is_empty() {
+        list.iter().filter(|a| a["at"].as_u64() == Some(line)).nth(occ)
+    } else if st.arel {
+        on_line.get(occ).copied()
+    } else {
+        on_line
+            .iter()
+            .find(|a| a["occurrence"].as_u64() == Some(occ as u64))
+            .copied()
+    };
+    found.cloned().unwrap_or_else(|| {
+        let mut lines: Vec<u64> = list.iter().filter_map(|a| a["line"].as_u64()).collect();
+        lines.dedup();
+        panic!(
+            "oracle: `{}`: nothing recorded for key {key} (occurrence {occ}) in {}; \
+             recorded lines: {lines:?}",
+            st.id,
+            st.file.display()
+        )
+    })
+}
+
+// ---- expected values ---------------------------------------------------------------
+
+enum Expected {
+    Value(Value),
+    Skip(String),
+}
+
+fn arg(a: &Value, i: usize) -> Option<Value> {
+    a["expected"]["args"].get(i).cloned()
+}
+
+fn expected_of(a: &Value) -> Expected {
+    if a["passed"] == Value::Bool(false) {
+        return Expected::Skip("the Rails assertion itself failed".into());
+    }
+    if a["opaque"] == Value::Bool(true) {
+        return Expected::Skip("Rails recorded an opaque value".into());
+    }
+    let kind = a["kind"].as_str().unwrap_or("");
+    let (root, v) = match kind {
+        "assert_difference" => ("expected", arg(a, 1).unwrap_or_else(|| json!(1))),
+        "assert_no_difference" | "assert_no_queries" => ("expected", json!(0)),
+        "assert_queries_count" => ("expected", arg(a, 0).unwrap_or(Value::Null)),
+        "assert_changes" | "assert_no_changes" => {
+            let e = &a["expected"];
+            let mut m = serde_json::Map::new();
+            for k in ["from", "to"] {
+                if let Some(v) = e.get(k) {
+                    m.insert(k.into(), v.clone());
+                }
+            }
+            if m.is_empty() {
+                return Expected::Skip(format!("{kind} recorded no from/to value"));
+            }
+            ("expected", Value::Object(m))
+        }
+        _ => ("value", a["value"].clone()),
+    };
+    let mut v = v;
+    if a["volatile"] == Value::Bool(true) {
+        for p in a["volatile_paths"].as_array().into_iter().flatten().filter_map(Value::as_str) {
+            if p == root {
+                return Expected::Skip(format!("volatile ({p})"));
+            }
+            if let Some(rest) = p.strip_prefix(root) {
+                mask(&mut v, rest);
+            }
+        }
+    }
+    Expected::Value(v)
+}
+
+/// Replace the part of `v` at the recorder's path (`[0].attributes.updated_at`)
+/// with a mask that matches anything.
+fn mask(v: &mut Value, path: &str) {
+    let mut cur = v;
+    let mut rest = path;
+    while !rest.is_empty() {
+        let next = if let Some(r) = rest.strip_prefix('[') {
+            let (n, r) = r.split_once(']').unwrap_or((r, ""));
+            rest = r;
+            match n.parse::<usize>().ok().and_then(|i| cur.get_mut(i)) {
+                Some(x) => x,
+                None => return,
+            }
+        } else {
+            let r = rest.strip_prefix('.').unwrap_or(rest);
+            let end = r.find(['.', '[']).unwrap_or(r.len());
+            let (k, r2) = r.split_at(end);
+            rest = r2;
+            match cur.get_mut(k) {
+                Some(x) => x,
+                None => return,
+            }
+        };
+        cur = next;
+    }
+    *cur = json!({ "__masked": true });
+}
+
+/// `ORACLE_PERTURB=1`: a value that differs from `v` wherever `v` is compared.
+fn perturb(v: &Value) -> Value {
+    match v {
+        Value::Null => json!("__perturbed"),
+        Value::Bool(b) => Value::Bool(!b),
+        Value::Number(n) => n.as_i64().map_or_else(
+            || json!(n.as_f64().unwrap_or(0.0) + 1.0),
+            |i| json!(i.wrapping_add(1)),
+        ),
+        Value::String(s) => Value::String(format!("{s}\u{2060}perturbed")),
+        Value::Array(a) => {
+            let mut a = a.clone();
+            a.push(json!("__perturbed"));
+            Value::Array(a)
+        }
+        Value::Object(o) => {
+            let mut o = o.clone();
+            if o.contains_key("__masked") {
+                return json!("__perturbed");
+            }
+            if let Some(Value::String(c)) = o.get("__exception") {
+                o.insert("__exception".into(), json!(format!("{c}Perturbed")));
+            } else if let Some(Value::String(d)) = o.get("__decimal") {
+                o.insert("__decimal".into(), json!(format!("{d}1")));
+            } else if let Some(attrs) = o.get("attributes").cloned().filter(|_| o.contains_key("__record")) {
+                o.insert("attributes".into(), perturb(&attrs));
+            } else {
+                o.insert("__perturbed".into(), Value::Bool(true));
+            }
+            Value::Object(o)
+        }
+    }
+}
+
+// ---- comparison --------------------------------------------------------------------
+
+fn num_eq(a: &serde_json::Number, b: &serde_json::Number) -> bool {
+    match (a.as_i64(), b.as_i64()) {
+        (Some(x), Some(y)) => x == y,
+        _ => match (a.as_u64(), b.as_u64()) {
+            (Some(x), Some(y)) => x == y,
+            _ => a.as_f64() == b.as_f64(),
+        },
+    }
+}
+
+fn binary(v: &Value) -> Option<Vec<u8>> {
+    use base64::Engine as _;
+    match v {
+        Value::String(s) => Some(s.as_bytes().to_vec()),
+        Value::Object(o) => base64::engine::general_purpose::STANDARD
+            .decode(o.get("__binary")?.as_str()?)
+            .ok(),
+        _ => None,
+    }
+}
+
+fn decimal_of(v: &Value) -> Option<rust_decimal::Decimal> {
+    use std::str::FromStr as _;
+    match v {
+        Value::Object(o) => rust_decimal::Decimal::from_str(o.get("__decimal")?.as_str()?).ok(),
+        Value::Number(n) => n
+            .as_i64()
+            .map(rust_decimal::Decimal::from)
+            .or_else(|| rust_decimal::Decimal::from_str(&n.to_string()).ok()),
+        _ => None,
+    }
+}
+
+/// `Ok(())` when `actual` matches `expected`; otherwise the path of the first
+/// difference.
+fn compare(expected: &Value, actual: &Value, path: &str) -> Result<(), String> {
+    let fail = || Err(if path.is_empty() { "(root)".to_owned() } else { path.to_owned() });
+    match (expected, actual) {
+        (Value::Object(e), _) if e.contains_key("__masked") => Ok(()),
+        (Value::Number(a), Value::Number(b)) => if num_eq(a, b) { Ok(()) } else { fail() },
+        (Value::Object(e), Value::Object(a)) if e.contains_key("__exception") && a.contains_key("__exception") => {
+            let class = e["__exception"].as_str().unwrap_or("");
+            let got = a["__exception"].as_str().unwrap_or("");
+            match exceptions().get(class) {
+                Some(label) if label == got => Ok(()),
+                Some(_) => fail(),
+                None => Err(format!(
+                    "{path} (Rails raised {class}, which oracle/mappings.toml does not map)"
+                )),
+            }
+        }
+        (Value::Object(e), Value::Object(a)) if e.contains_key("__record") && a.contains_key("__record") => {
+            compare(&e["attributes"], &a["attributes"], &format!("{path}.attributes"))
+        }
+        (Value::Object(e), _) if e.contains_key("__decimal") => {
+            if decimal_of(expected).is_some() && decimal_of(expected) == decimal_of(actual) { Ok(()) } else { fail() }
+        }
+        (Value::Object(e), _) if e.contains_key("__binary") => {
+            if binary(expected) == binary(actual) { Ok(()) } else { fail() }
+        }
+        (Value::Array(e), Value::Array(a)) => {
+            if e.len() != a.len() {
+                return Err(format!("{path} (length {} vs {})", e.len(), a.len()));
+            }
+            for (i, (x, y)) in e.iter().zip(a).enumerate() {
+                compare(x, y, &format!("{path}[{i}]"))?;
+            }
+            Ok(())
+        }
+        (Value::Object(e), Value::Object(a)) => {
+            let mut keys: Vec<&String> = e.keys().chain(a.keys()).collect();
+            keys.sort();
+            keys.dedup();
+            for k in keys {
+                match (e.get(k), a.get(k)) {
+                    (Some(x), Some(y)) => compare(x, y, &format!("{path}.{k}"))?,
+                    _ => return Err(format!("{path}.{k} (present on one side only)")),
+                }
+            }
+            Ok(())
+        }
+        _ => if expected == actual { Ok(()) } else { fail() },
+    }
+}
+
+fn pretty(v: &Value) -> String {
+    serde_json::to_string_pretty(v).unwrap_or_else(|_| v.to_string())
+}
+
+fn skip(st: &mut State, key: &str, why: &str) {
+    st.tally.skips += 1;
+    eprintln!("oracle: SKIP {} {key}: {why}", st.id);
+}
+
+fn verify(key: &str, actual: &Value, what: &str) {
+    let mut guard = lock(&STATE);
+    let st = guard
+        .as_mut()
+        .unwrap_or_else(|| panic!("oracle: no test in progress; create a `Cx` first"));
+    assert!(!st.arel, "oracle: `{}`: Arel traces record SQL only; use check_sql", st.id);
+    let a = lookup(st, key, false);
+    let expected = match expected_of(&a) {
+        Expected::Skip(why) => return skip(st, key, &why),
+        Expected::Value(v) => v,
+    };
+    let expected = if perturb_on() { perturb(&expected) } else { expected };
+    match compare(&expected, actual, "") {
+        Ok(()) => st.tally.checks += 1,
+        Err(at) => {
+            let id = st.id.clone();
+            let dialect = st.dialect.trace_dir();
+            let kind = a["kind"].as_str().unwrap_or("?").to_owned();
+            drop(guard);
+            panic!(
+                "oracle: {what} mismatch in `{id}` at {key} ({kind}, {dialect}), first difference at {at}\n\
+                 --- Rails recorded\n{}\n+++ loco-orm produced\n{}",
+                pretty(&expected),
+                pretty(actual)
+            );
+        }
+    }
+}
+
+/// `value` must equal what Rails recorded at `key`.
+///
+/// # Panics
+/// On a mismatch, with both values and the first differing path.
+#[track_caller]
+pub fn check<T: Ser + ?Sized>(key: &str, value: &T) {
+    verify(key, &value.ser(), "value");
+}
+
+/// `result` must be the error Rails raised at `key` (mapped through
+/// `oracle/mappings.toml`).
+///
+/// # Panics
+/// When `result` is `Ok`, or a different error.
+#[track_caller]
+pub fn check_err<T: std::fmt::Debug>(key: &str, result: &loco_orm::Result<T>) {
+    let actual = match result {
+        Err(e) => crate::ser::error_value(e),
+        Ok(v) => json!({ "__ok": format!("{v:?}") }),
+    };
+    verify(key, &actual, "error");
+}
+
+/// SQL `sql` (from [`crate::sql::capture`]) must match the SQL Rails recorded at
+/// `key`: identical after normalisation, a contained Arel fragment, or an entry of
+/// `manifest/sql-equivalences.toml` whose reason holds (§5.4).
+///
+/// # Panics
+/// On a mismatch, with both statements normalised.
+#[track_caller]
+pub fn check_sql(key: &str, sql: &Sql) {
+    let mut guard = lock(&STATE);
+    let st = guard
+        .as_mut()
+        .unwrap_or_else(|| panic!("oracle: no test in progress; create a `Cx` first"));
+    let a = lookup(st, key, true);
+    let rails: Vec<String> = if st.arel {
+        let d = &a["dialects"][st.dialect.arel_key()];
+        match d["sql"].as_str() {
+            Some(s) => vec![s.to_owned()],
+            None => {
+                let msg = format!("Rails raised {} on this dialect", d["error"]);
+                return skip(st, key, &msg);
+            }
+        }
+    } else {
+        if a["statements_volatile"] == Value::Bool(true) {
+            return skip(st, key, "statements volatile");
+        }
+        a["statements"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .filter(|s| s["name"].as_str() != Some("TRANSACTION"))
+            .filter_map(|s| s["sql"].as_str().map(str::to_owned))
+            .filter(|s| !matches!(s.split_whitespace().next().map(str::to_ascii_uppercase).as_deref(), Some("BEGIN" | "COMMIT" | "ROLLBACK" | "SAVEPOINT" | "RELEASE")))
+            .collect()
+    };
+    let rails: Vec<String> = if perturb_on() {
+        rails.into_iter().map(|s| format!("{s} PERTURBED")).collect()
+    } else {
+        rails
+    };
+    let mut problems = String::new();
+    if rails.len() != sql.statements.len() {
+        let _ = write!(
+            problems,
+            "Rails sent {} statement(s), loco-orm {}\n",
+            rails.len(),
+            sql.statements.len()
+        );
+    }
+    let mut modes = Vec::new();
+    if problems.is_empty() {
+        for (r, l) in rails.iter().zip(&sql.statements) {
+            match mode(st, key, r, l) {
+                Ok(m) => modes.push(m),
+                Err(msg) => problems.push_str(&msg),
+            }
+        }
+    }
+    if problems.is_empty() {
+        for m in modes {
+            match m {
+                Mode::Identical => st.tally.identical += 1,
+                Mode::Fragment => st.tally.fragment += 1,
+                Mode::Equivalent(reason) => {
+                    st.tally.equivalent += 1;
+                    eprintln!("oracle: {} {key}: SQL equivalent ({reason})", st.id);
+                }
+            }
+        }
+        st.tally.checks += 1;
+        return;
+    }
+    let id = st.id.clone();
+    let dialect = st.dialect.trace_dir();
+    drop(guard);
+    let r: Vec<String> = rails.iter().map(|s| sql::render(&sql::tokens(s))).collect();
+    let l: Vec<String> = sql.statements.iter().map(|s| sql::render(&sql::tokens(s))).collect();
+    panic!(
+        "oracle: SQL mismatch in `{id}` at {key} ({dialect})\n{problems}\
+         --- Rails (normalised)\n{}\n+++ loco-orm (normalised)\n{}\n\
+         If the two are equivalent for a reason on the closed list (redundant-parentheses, \
+         explicit-as, explicit-asc, bind-vs-literal), add an entry to manifest/sql-equivalences.toml.",
+        r.join("\n"),
+        l.join("\n")
+    );
+}
+
+enum Mode {
+    Identical,
+    Fragment,
+    Equivalent(String),
+}
+
+fn mode(st: &State, key: &str, rails: &str, loco: &str) -> Result<Mode, String> {
+    let r = sql::tokens(rails);
+    let l = sql::tokens(loco);
+    if r == l {
+        return Ok(Mode::Identical);
+    }
+    if st.arel && sql::is_fragment(&r) && sql::contains(&l, &r) {
+        return Ok(Mode::Fragment);
+    }
+    let d = st.dialect.trace_dir();
+    for e in equivalences() {
+        if e.test == st.id && e.key == key && (e.dialect == d || e.dialect == "all") && e.rails == r && e.loco == l {
+            return match sql::reason_holds(&e.reason, &r, &l) {
+                Some(true) => Ok(Mode::Equivalent(e.reason.clone())),
+                Some(false) => Err(format!(
+                    "sql-equivalences.toml entry for {key} claims `{}`, which does not hold\n",
+                    e.reason
+                )),
+                None => Err(format!("sql-equivalences.toml: unknown reason `{}`\n", e.reason)),
+            };
+        }
+    }
+    Err("not identical, and no sql-equivalences.toml entry matches\n".into())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn labels() {
+        assert_eq!(variant_label("Error::NotFound"), "not_found");
+        assert_eq!(variant_label("ForeignKeyViolation"), "foreign_key_violation");
+    }
+
+    #[test]
+    fn masks_and_compares() {
+        let mut e = json!([{"__record": "A", "attributes": {"id": 1, "t": "x"}}]);
+        mask(&mut e, "[0].attributes.t");
+        let a = json!([{"__record": "B", "attributes": {"id": 1, "t": "y"}}]);
+        assert!(compare(&e, &a, "").is_ok());
+        assert!(compare(&perturb(&e), &a, "").is_err());
+        assert!(compare(&json!({"__decimal": "105.0"}), &json!({"__decimal": "105"}), "").is_ok());
+        assert!(compare(&json!(5), &json!(5.0), "").is_ok());
+    }
+}

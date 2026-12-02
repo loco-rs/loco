@@ -13,6 +13,7 @@ use loco_orm::prelude::*;
 //     pub id: String,
 //     pub info: Option<String>,
 // }
+// crate::ser_model!(GoofyStringId);
 
 /// Table `guids` (postgres+sqlite).
 #[model(table = "guids")]
@@ -21,6 +22,7 @@ pub struct Guid {
     #[column(name = "key")]
     pub key_: Option<String>,
 }
+crate::ser_model!(Guid);
 
 /// Table `guitars` (postgres+sqlite).
 #[model(table = "guitars")]
@@ -28,3 +30,4 @@ pub struct Guitar {
     pub id: Id<Guitar>,
     pub color: Option<String>,
 }
+crate::ser_model!(Guitar);

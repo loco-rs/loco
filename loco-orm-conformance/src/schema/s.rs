@@ -12,6 +12,7 @@ pub struct SchemaMigration {
     #[key]
     pub version: String,
 }
+crate::ser_model!(SchemaMigration);
 
 /// Table `sections` (postgres+sqlite).
 #[model(table = "sections")]
@@ -21,6 +22,7 @@ pub struct Section {
     pub session_id: Option<i64>,
     pub seminar_id: Option<i64>,
 }
+crate::ser_model!(Section);
 
 /// Table `seminars` (postgres+sqlite).
 #[model(table = "seminars")]
@@ -28,6 +30,7 @@ pub struct Seminar {
     pub id: Id<Seminar>,
     pub name: Option<String>,
 }
+crate::ser_model!(Seminar);
 
 /// Table `serialized_posts` (postgres+sqlite).
 #[model(table = "serialized_posts")]
@@ -36,6 +39,7 @@ pub struct SerializedPost {
     pub author_id: Option<i32>,
     pub title: String,
 }
+crate::ser_model!(SerializedPost);
 
 /// Table `sessions` (postgres+sqlite).
 #[model(table = "sessions")]
@@ -45,6 +49,7 @@ pub struct Session {
     pub end_date: Option<Date>,
     pub name: Option<String>,
 }
+crate::ser_model!(Session);
 
 /// Table `shape_expressions` (postgres+sqlite).
 #[model(table = "shape_expressions")]
@@ -55,6 +60,7 @@ pub struct ShapeExpression {
     pub shape_type: Option<String>,
     pub shape_id: Option<i32>,
 }
+crate::ser_model!(ShapeExpression);
 
 /// Table `sharded_blog_posts` (postgres+sqlite).
 #[model(table = "sharded_blog_posts")]
@@ -66,6 +72,7 @@ pub struct ShardedBlogPost {
     pub blog_id: Option<i32>,
     pub revision: Option<i32>,
 }
+crate::ser_model!(ShardedBlogPost);
 
 /// Table `sharded_blog_posts_tags` (postgres+sqlite).
 #[model(table = "sharded_blog_posts_tags")]
@@ -75,6 +82,7 @@ pub struct ShardedBlogPostsTag {
     pub blog_post_id: Option<i32>,
     pub tag_id: Option<i32>,
 }
+crate::ser_model!(ShardedBlogPostsTag);
 
 /// Table `sharded_blogs` (postgres+sqlite).
 #[model(table = "sharded_blogs")]
@@ -82,6 +90,7 @@ pub struct ShardedBlog {
     pub id: Id<ShardedBlog>,
     pub name: Option<String>,
 }
+crate::ser_model!(ShardedBlog);
 
 /// Table `sharded_comments` (postgres+sqlite).
 #[model(table = "sharded_comments")]
@@ -91,6 +100,7 @@ pub struct ShardedComment {
     pub blog_post_id: Option<i32>,
     pub blog_id: Option<i32>,
 }
+crate::ser_model!(ShardedComment);
 
 /// Table `sharded_tags` (postgres+sqlite).
 #[model(table = "sharded_tags")]
@@ -99,6 +109,7 @@ pub struct ShardedTag {
     pub name: Option<String>,
     pub blog_id: Option<i32>,
 }
+crate::ser_model!(ShardedTag);
 
 /// Table `ship_parts` (postgres+sqlite).
 #[model(table = "ship_parts")]
@@ -109,6 +120,7 @@ pub struct ShipPart {
     #[timestamp(none)]
     pub updated_at: Option<NaiveDateTime>,
 }
+crate::ser_model!(ShipPart);
 
 /// Table `shipping_line_discount_applications` (postgres+sqlite).
 #[model(table = "shipping_line_discount_applications")]
@@ -117,6 +129,7 @@ pub struct ShippingLineDiscountApplication {
     pub shipping_line_id: Option<i32>,
     pub discount_id: Option<i32>,
 }
+crate::ser_model!(ShippingLineDiscountApplication);
 
 /// Table `shipping_lines` (postgres+sqlite).
 #[model(table = "shipping_lines")]
@@ -125,6 +138,7 @@ pub struct ShippingLine {
     pub invoice_id: Option<i32>,
     pub amount: Option<i32>,
 }
+crate::ser_model!(ShippingLine);
 
 /// Table `ships` (postgres+sqlite).
 #[model(table = "ships")]
@@ -143,6 +157,7 @@ pub struct Ship {
     pub updated_at: Option<NaiveDateTime>,
     pub updated_on: Option<NaiveDateTime>,
 }
+crate::ser_model!(Ship);
 
 /// Table `shop_accounts` (postgres+sqlite).
 #[model(table = "shop_accounts")]
@@ -151,6 +166,7 @@ pub struct ShopAccount {
     pub customer_id: Option<i64>,
     pub customer_carrier_id: Option<i64>,
 }
+crate::ser_model!(ShopAccount);
 
 /// Table `sinks` (postgres+sqlite).
 #[model(table = "sinks")]
@@ -158,6 +174,7 @@ pub struct Sink {
     pub id: Id<Sink>,
     pub kitchen_id: Option<i64>,
 }
+crate::ser_model!(Sink);
 
 // Table `speedometers` (postgres+sqlite).
 // NOT GENERATED: no primary key; loco-orm does not support `#[model(key = ..)]` yet.
@@ -167,6 +184,7 @@ pub struct Sink {
 //     pub name: Option<String>,
 //     pub dashboard_id: Option<String>,
 // }
+// crate::ser_model!(Speedometer);
 
 /// Table `sponsors` (postgres+sqlite).
 #[model(table = "sponsors")]
@@ -178,12 +196,14 @@ pub struct Sponsor {
     pub sponsor_type: Option<String>,
     pub sponsor_id: Option<i64>,
 }
+crate::ser_model!(Sponsor);
 
 /// Table `squares` (postgres+sqlite).
 #[model(table = "squares")]
 pub struct Square {
     pub id: Id<Square>,
 }
+crate::ser_model!(Square);
 
 /// Table `squeaks` (postgres+sqlite).
 #[model(table = "squeaks")]
@@ -191,6 +211,7 @@ pub struct Squeak {
     pub id: Id<Squeak>,
     pub mouse_id: Option<i32>,
 }
+crate::ser_model!(Squeak);
 
 /// Table `strict_zines` (postgres+sqlite).
 #[model(table = "strict_zines")]
@@ -198,6 +219,7 @@ pub struct StrictZine {
     pub id: Id<StrictZine>,
     pub title: Option<String>,
 }
+crate::ser_model!(StrictZine);
 
 // Table `string_key_objects` (postgres+sqlite).
 // NOT GENERATED: no primary key; loco-orm does not support `#[model(key = ..)]` yet.
@@ -208,6 +230,7 @@ pub struct StrictZine {
 //     #[column(default)]
 //     pub lock_version: i32,
 // }
+// crate::ser_model!(StringKeyObject);
 
 /// Table `students` (postgres+sqlite).
 #[model(table = "students")]
@@ -217,6 +240,7 @@ pub struct Student {
     pub active: Option<bool>,
     pub college_id: Option<i32>,
 }
+crate::ser_model!(Student);
 
 // Table `subscribers` (postgres+sqlite).
 // NOT GENERATED: no primary key; loco-orm does not support `#[model(key = ..)]` yet.
@@ -230,6 +254,7 @@ pub struct Student {
 //     #[column(default)]
 //     pub update_count: i32,
 // }
+// crate::ser_model!(Subscriber);
 
 /// Table `subscriptions` (postgres+sqlite).
 #[model(table = "subscriptions")]
@@ -238,3 +263,4 @@ pub struct Subscription {
     pub subscriber_id: Option<String>,
     pub book_id: Option<i32>,
 }
+crate::ser_model!(Subscription);

@@ -13,9 +13,11 @@ pub struct Keyboard {
     pub key_number: i64,
     pub name: Option<String>,
 }
+crate::ser_model!(Keyboard);
 
 /// Table `kitchens` (postgres+sqlite).
 #[model(table = "kitchens")]
 pub struct Kitchen {
     pub id: Id<Kitchen>,
 }
+crate::ser_model!(Kitchen);

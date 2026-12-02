@@ -25,3 +25,31 @@ pub mod v;
 pub mod w;
 pub mod z;
 pub mod misc;
+
+/// Every skeleton by name: `use loco_orm_conformance::models::Account;`.
+pub mod all {
+    pub use super::a::*;
+    pub use super::b::*;
+    pub use super::c::*;
+    pub use super::d::*;
+    pub use super::e::*;
+    pub use super::f::*;
+    pub use super::g::*;
+    pub use super::h::*;
+    pub use super::i::*;
+    pub use super::j::*;
+    pub use super::k::*;
+    pub use super::l::*;
+    pub use super::m::*;
+    pub use super::n::*;
+    pub use super::o::*;
+    pub use super::p::*;
+    pub use super::r::*;
+    pub use super::s::*;
+    pub use super::t::*;
+    pub use super::u::*;
+    pub use super::v::*;
+    pub use super::w::*;
+    pub use super::z::*;
+    pub use super::misc::*;
+}

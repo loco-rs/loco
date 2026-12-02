@@ -21,12 +21,14 @@ pub struct Face {
     pub super_human_type: Option<String>,
     pub super_human_id: Option<i64>,
 }
+crate::ser_model!(Face);
 
 /// Table `families` (postgres+sqlite).
 #[model(table = "families")]
 pub struct Family {
     pub id: Id<Family>,
 }
+crate::ser_model!(Family);
 
 /// Table `family_trees` (postgres+sqlite).
 #[model(table = "family_trees")]
@@ -36,12 +38,14 @@ pub struct FamilyTree {
     pub member_id: Option<i64>,
     pub token: Option<String>,
 }
+crate::ser_model!(FamilyTree);
 
 /// Table `fk_object_to_point_tos` (postgres+sqlite).
 #[model(table = "fk_object_to_point_tos")]
 pub struct FkObjectToPointTo {
     pub id: Id<FkObjectToPointTo>,
 }
+crate::ser_model!(FkObjectToPointTo);
 
 /// Table `fk_pointing_to_non_existent_objects` (postgres+sqlite).
 #[model(table = "fk_pointing_to_non_existent_objects")]
@@ -49,6 +53,7 @@ pub struct FkPointingToNonExistentObject {
     pub id: Id<FkPointingToNonExistentObject>,
     pub fk_object_to_point_to_id: i64,
 }
+crate::ser_model!(FkPointingToNonExistentObject);
 
 /// Table `fk_test_has_fk` (postgres+sqlite).
 #[model(table = "fk_test_has_fk")]
@@ -56,6 +61,7 @@ pub struct FkTestHasFk {
     pub id: Id<FkTestHasFk>,
     pub fk_id: i64,
 }
+crate::ser_model!(FkTestHasFk);
 
 /// Table `fk_test_has_pk` (postgres+sqlite).
 #[model(table = "fk_test_has_pk")]
@@ -63,6 +69,7 @@ pub struct FkTestHasPk {
     #[key]
     pub pk_id: i64,
 }
+crate::ser_model!(FkTestHasPk);
 
 /// Table `friendships` (postgres+sqlite).
 #[model(table = "friendships")]
@@ -71,6 +78,7 @@ pub struct Friendship {
     pub friend_id: Option<i32>,
     pub follower_id: Option<i32>,
 }
+crate::ser_model!(Friendship);
 
 /// Table `frogs` (postgres+sqlite).
 #[model(table = "frogs")]
@@ -78,6 +86,7 @@ pub struct Frog {
     pub id: Id<Frog>,
     pub name: Option<String>,
 }
+crate::ser_model!(Frog);
 
 /// Table `funny_jokes` (postgres+sqlite).
 #[model(table = "funny_jokes")]
@@ -85,3 +94,4 @@ pub struct FunnyJoke {
     pub id: Id<FunnyJoke>,
     pub name: Option<String>,
 }
+crate::ser_model!(FunnyJoke);

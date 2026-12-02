@@ -1,0 +1,50 @@
+# Rails -> loco-orm vocabulary for the conformance oracle (PLAN §5.2).
+#
+# [values] documents how a recorded Ruby value is spelled on the Rust side; the
+# comparison itself follows the `ser` rules in src/ser.rs, which these restate.
+# [exceptions] is read by src/oracle.rs: a recorded `{"__exception": "<Rails
+# class>"}` matches a Rust `Err(e)` when the class maps to e's variant here. A
+# class that is not listed never matches: add it here, not in a test.
+
+[values]
+nil = "None"
+true = "true"
+false = "false"
+Integer = "i16 | i32 | i64 (any integer, compared numerically)"
+Float = "f32 | f64; NaN and the infinities as {\"__float\": ..}"
+BigDecimal = "Decimal, compared by value"
+String = "String | &str"
+"String (binary)" = "Vec<u8>"
+Date = "Date"
+Time = "Timestamp | NaiveDateTime, as UTC with microseconds"
+"time column" = "Time (Rails reads it on 2000-01-01)"
+Array = "Vec<T> | [T; N] | tuple"
+Hash = "serde_json::Value | Json<T>"
+"ActiveRecord::Base" = "a #[model] struct, compared by attributes"
+
+[exceptions]
+"ActiveRecord::RecordNotFound" = "Error::NotFound"
+"ActiveRecord::SoleRecordExceeded" = "Error::MultipleRows"
+"ActiveRecord::StaleObjectError" = "Error::Stale"
+"ActiveRecord::RecordInvalid" = "Error::Validation"
+"ActiveRecord::RecordNotSaved" = "Error::Validation"
+"ActiveRecord::RecordNotUnique" = "Error::UniqueViolation"
+"ActiveRecord::InvalidForeignKey" = "Error::ForeignKeyViolation"
+"ActiveRecord::NotNullViolation" = "Error::NotNullViolation"
+"ActiveRecord::CheckViolation" = "Error::CheckViolation"
+"ActiveRecord::ExclusionViolation" = "Error::ExclusionViolation"
+"ActiveRecord::RangeError" = "Error::ValueOutOfRange"
+"ActiveRecord::ValueTooLong" = "Error::ValueTooLong"
+"ActiveRecord::Deadlocked" = "Error::Deadlock"
+"ActiveRecord::SerializationFailure" = "Error::SerializationFailure"
+"ActiveRecord::LockWaitTimeout" = "Error::LockTimeout"
+"ActiveRecord::QueryCanceled" = "Error::StatementTimeout"
+"ActiveRecord::ReadOnlyError" = "Error::ReadOnly"
+"ActiveRecord::ReadOnlyRecord" = "Error::ReadOnly"
+"ActiveRecord::Rollback" = "Error::RolledBack"
+"ActiveRecord::ConnectionFailed" = "Error::ConnectionLost"
+"ActiveRecord::ConnectionNotEstablished" = "Error::ConnectionLost"
+"ActiveRecord::ConnectionTimeoutError" = "Error::PoolTimeout"
+"ActiveRecord::IrreversibleMigration" = "Error::Irreversible"
+"ActiveRecord::ConcurrentMigrationError" = "Error::MigrationLocked"
+"ActiveRecord::StatementInvalid" = "Error::Database"

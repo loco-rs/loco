@@ -13,6 +13,7 @@ pub struct Image {
     pub imageable_identifier: Option<i32>,
     pub imageable_class: Option<String>,
 }
+crate::ser_model!(Image);
 
 /// Table `inept_wizards` (postgres+sqlite).
 #[model(table = "inept_wizards")]
@@ -23,6 +24,7 @@ pub struct IneptWizard {
     #[column(name = "type")]
     pub type_: Option<String>,
 }
+crate::ser_model!(IneptWizard);
 
 /// Table `integer_limits` (postgres+sqlite).
 #[model(table = "integer_limits")]
@@ -38,6 +40,7 @@ pub struct IntegerLimit {
     pub c_int_7: Option<i64>,
     pub c_int_8: Option<i64>,
 }
+crate::ser_model!(IntegerLimit);
 
 /// Table `interests` (postgres+sqlite).
 #[model(table = "interests")]
@@ -49,6 +52,7 @@ pub struct Interest {
     pub polymorphic_human_type: Option<String>,
     pub zine_id: Option<i32>,
 }
+crate::ser_model!(Interest);
 
 /// Table `invoices` (postgres+sqlite).
 #[model(table = "invoices")]
@@ -58,6 +62,7 @@ pub struct Invoice {
     #[timestamp(none)]
     pub updated_at: Option<NaiveDateTime>,
 }
+crate::ser_model!(Invoice);
 
 /// Table `iris` (postgres+sqlite).
 #[model(table = "iris")]
@@ -66,6 +71,7 @@ pub struct Iris {
     pub eye_id: Option<i64>,
     pub color: Option<String>,
 }
+crate::ser_model!(Iris);
 
 /// Table `items` (postgres+sqlite).
 #[model(table = "items")]
@@ -73,3 +79,4 @@ pub struct Item {
     pub id: Id<Item>,
     pub name: Option<String>,
 }
+crate::ser_model!(Item);

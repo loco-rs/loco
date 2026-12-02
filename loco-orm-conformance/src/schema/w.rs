@@ -12,6 +12,7 @@ pub struct WarehouseThing {
     pub id: Id<WarehouseThing>,
     pub value: Option<i32>,
 }
+crate::ser_model!(WarehouseThing);
 
 /// Table `weirds` (postgres+sqlite).
 #[model(table = "weirds")]
@@ -23,6 +24,7 @@ pub struct Weird {
     pub ___: Option<String>,
     pub from: Option<String>,
 }
+crate::ser_model!(Weird);
 
 /// Table `wheels` (postgres+sqlite).
 #[model(table = "wheels")]
@@ -32,3 +34,4 @@ pub struct Wheel {
     pub wheelable_type: Option<String>,
     pub wheelable_id: Option<i64>,
 }
+crate::ser_model!(Wheel);

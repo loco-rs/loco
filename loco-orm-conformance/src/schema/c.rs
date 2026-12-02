@@ -11,6 +11,7 @@ use loco_orm::prelude::*;
 pub struct CakeDesigner {
     pub id: Id<CakeDesigner>,
 }
+crate::ser_model!(CakeDesigner);
 
 /// Table `CamelCase` (postgres+sqlite).
 #[model(table = "CamelCase")]
@@ -18,12 +19,14 @@ pub struct CamelCase {
     pub id: Id<CamelCase>,
     pub name: Option<String>,
 }
+crate::ser_model!(CamelCase);
 
 /// Table `carriers` (postgres+sqlite).
 #[model(table = "carriers")]
 pub struct Carrier {
     pub id: Id<Carrier>,
 }
+crate::ser_model!(Carrier);
 
 /// Table `cars` (postgres+sqlite).
 #[model(table = "cars")]
@@ -44,6 +47,7 @@ pub struct Car {
     #[timestamp(none)]
     pub updated_at: NaiveDateTime,
 }
+crate::ser_model!(Car);
 
 // Table `carts` (postgres+sqlite).
 // NOT GENERATED: 2-column primary key; loco-orm does not support `#[model(key = ..)]` yet.
@@ -53,6 +57,7 @@ pub struct Car {
 //     pub shop_id: i64,
 //     pub title: Option<String>,
 // }
+// crate::ser_model!(Cart);
 
 /// Table `categories` (postgres+sqlite).
 #[model(table = "categories")]
@@ -63,6 +68,7 @@ pub struct Category {
     pub type_: Option<String>,
     pub categorizations_count: Option<i32>,
 }
+crate::ser_model!(Category);
 
 /// Table `categories_posts` (postgres+sqlite).
 #[model(table = "categories_posts")]
@@ -71,6 +77,7 @@ pub struct CategoriesPost {
     pub category_id: i32,
     pub post_id: i32,
 }
+crate::ser_model!(CategoriesPost);
 
 /// Table `categorizations` (postgres+sqlite).
 #[model(table = "categorizations")]
@@ -82,6 +89,7 @@ pub struct Categorization {
     pub author_id: Option<i32>,
     pub special: Option<bool>,
 }
+crate::ser_model!(Categorization);
 
 /// Table `chat_messages` (postgres only).
 #[model(table = "chat_messages")]
@@ -91,6 +99,7 @@ pub struct ChatMessage {
     pub id: Uuid,
     pub content: Option<String>,
 }
+crate::ser_model!(ChatMessage);
 
 /// Table `chat_messages_custom_pk` (postgres only).
 #[model(table = "chat_messages_custom_pk")]
@@ -100,6 +109,7 @@ pub struct ChatMessagesCustomPk {
     pub message_id: Uuid,
     pub content: Option<String>,
 }
+crate::ser_model!(ChatMessagesCustomPk);
 
 /// Table `chefs` (postgres+sqlite).
 #[model(table = "chefs")]
@@ -115,12 +125,14 @@ pub struct Chef {
     #[timestamp(none)]
     pub updated_at: NaiveDateTime,
 }
+crate::ser_model!(Chef);
 
 /// Table `circles` (postgres+sqlite).
 #[model(table = "circles")]
 pub struct Circle {
     pub id: Id<Circle>,
 }
+crate::ser_model!(Circle);
 
 /// Table `citations` (postgres+sqlite).
 #[model(table = "citations")]
@@ -130,6 +142,7 @@ pub struct Citation {
     pub book2_id: Option<i64>,
     pub citation_id: Option<i64>,
 }
+crate::ser_model!(Citation);
 
 /// Table `clothing_items` (postgres+sqlite).
 #[model(table = "clothing_items")]
@@ -142,6 +155,7 @@ pub struct ClothingItem {
     pub size: Option<String>,
     pub description: Option<String>,
 }
+crate::ser_model!(ClothingItem);
 
 /// Table `clubs` (postgres+sqlite).
 #[model(table = "clubs")]
@@ -150,6 +164,7 @@ pub struct Club {
     pub name: Option<String>,
     pub category_id: Option<i32>,
 }
+crate::ser_model!(Club);
 
 /// Table `cold_jokes` (postgres+sqlite).
 #[model(table = "cold_jokes")]
@@ -157,6 +172,7 @@ pub struct ColdJoke {
     pub id: Id<ColdJoke>,
     pub cold_name: Option<String>,
 }
+crate::ser_model!(ColdJoke);
 
 /// Table `collections` (postgres+sqlite).
 #[model(table = "collections")]
@@ -164,6 +180,7 @@ pub struct Collection {
     pub id: Id<Collection>,
     pub name: Option<String>,
 }
+crate::ser_model!(Collection);
 
 /// Table `colnametests` (postgres+sqlite).
 #[model(table = "colnametests")]
@@ -171,6 +188,7 @@ pub struct Colnametest {
     pub id: Id<Colnametest>,
     pub references: i32,
 }
+crate::ser_model!(Colnametest);
 
 /// Table `columns` (postgres+sqlite).
 #[model(table = "columns")]
@@ -178,6 +196,7 @@ pub struct Column {
     pub id: Id<Column>,
     pub record_id: Option<i64>,
 }
+crate::ser_model!(Column);
 
 /// Table `comment_overlapping_counter_caches` (postgres+sqlite).
 #[model(table = "comment_overlapping_counter_caches")]
@@ -188,6 +207,7 @@ pub struct CommentOverlappingCounterCach {
     pub commentable_type: Option<String>,
     pub commentable_id: Option<i64>,
 }
+crate::ser_model!(CommentOverlappingCounterCach);
 
 /// Table `comments` (postgres+sqlite).
 #[model(table = "comments")]
@@ -217,6 +237,7 @@ pub struct Comment {
     pub comments: Option<i32>,
     pub company: Option<i32>,
 }
+crate::ser_model!(Comment);
 
 /// Table `companies` (postgres+sqlite).
 #[model(table = "companies")]
@@ -236,6 +257,7 @@ pub struct Company {
     #[column(default)]
     pub status: Option<i32>,
 }
+crate::ser_model!(Company);
 
 /// Table `computers` (postgres+sqlite).
 #[model(table = "computers")]
@@ -251,6 +273,7 @@ pub struct Computer {
     #[timestamp(none)]
     pub updated_at: NaiveDateTime,
 }
+crate::ser_model!(Computer);
 
 // Table `computers_developers` (postgres+sqlite).
 // NOT GENERATED: no primary key; loco-orm does not support `#[model(key = ..)]` yet.
@@ -263,6 +286,7 @@ pub struct Computer {
 //     #[timestamp(none)]
 //     pub updated_at: NaiveDateTime,
 // }
+// crate::ser_model!(ComputersDeveloper);
 
 /// Table `content` (postgres+sqlite).
 #[model(table = "content")]
@@ -272,6 +296,7 @@ pub struct Content {
     pub book_id: Option<i64>,
     pub book_destroy_async_id: Option<i64>,
 }
+crate::ser_model!(Content);
 
 /// Table `content_positions` (postgres+sqlite).
 #[model(table = "content_positions")]
@@ -279,6 +304,7 @@ pub struct ContentPosition {
     pub id: Id<ContentPosition>,
     pub content_id: Option<i32>,
 }
+crate::ser_model!(ContentPosition);
 
 /// Table `contracts` (postgres+sqlite).
 #[model(table = "contracts")]
@@ -290,6 +316,7 @@ pub struct Contract {
     #[column(name = "count")]
     pub count_: Option<i32>,
 }
+crate::ser_model!(Contract);
 
 /// Table `countries` (postgres+sqlite).
 #[model(table = "countries")]
@@ -298,6 +325,7 @@ pub struct Country {
     pub country_id: String,
     pub name: Option<String>,
 }
+crate::ser_model!(Country);
 
 // Table `countries_treaties` (postgres+sqlite).
 // NOT GENERATED: 2-column primary key; loco-orm does not support `#[model(key = ..)]` yet.
@@ -306,6 +334,7 @@ pub struct Country {
 //     pub country_id: String,
 //     pub treaty_id: String,
 // }
+// crate::ser_model!(CountriesTreaty);
 
 /// Table `cpk_authors` (postgres+sqlite).
 #[model(table = "cpk_authors")]
@@ -313,6 +342,7 @@ pub struct CpkAuthor {
     pub id: Id<CpkAuthor>,
     pub name: Option<String>,
 }
+crate::ser_model!(CpkAuthor);
 
 // Table `cpk_books` (postgres+sqlite).
 // NOT GENERATED: 2-column primary key; loco-orm does not support `#[model(key = ..)]` yet.
@@ -325,6 +355,7 @@ pub struct CpkAuthor {
 //     pub order_id: Option<i32>,
 //     pub shop_id: Option<i32>,
 // }
+// crate::ser_model!(CpkBook);
 
 /// Table `cpk_car_reviews` (postgres+sqlite).
 #[model(table = "cpk_car_reviews")]
@@ -335,6 +366,7 @@ pub struct CpkCarReview {
     pub comment: Option<String>,
     pub rating: Option<i32>,
 }
+crate::ser_model!(CpkCarReview);
 
 // Table `cpk_cars` (postgres+sqlite).
 // NOT GENERATED: 2-column primary key; loco-orm does not support `#[model(key = ..)]` yet.
@@ -343,6 +375,7 @@ pub struct CpkCarReview {
 //     pub make: String,
 //     pub model: String,
 // }
+// crate::ser_model!(CpkCar);
 
 // Table `cpk_chapters` (postgres+sqlite).
 // NOT GENERATED: 2-column primary key; loco-orm does not support `#[model(key = ..)]` yet.
@@ -353,6 +386,7 @@ pub struct CpkCarReview {
 //     pub book_id: Option<i32>,
 //     pub title: Option<String>,
 // }
+// crate::ser_model!(CpkChapter);
 
 /// Table `cpk_comments` (postgres+sqlite).
 #[model(table = "cpk_comments")]
@@ -363,6 +397,7 @@ pub struct CpkComment {
     pub commentable_type: Option<String>,
     pub text: Option<String>,
 }
+crate::ser_model!(CpkComment);
 
 /// Table `cpk_order_agreements` (postgres+sqlite).
 #[model(table = "cpk_order_agreements")]
@@ -371,6 +406,7 @@ pub struct CpkOrderAgreement {
     pub order_id: Option<i32>,
     pub signature: Option<String>,
 }
+crate::ser_model!(CpkOrderAgreement);
 
 // Table `cpk_order_tags` (postgres+sqlite).
 // NOT GENERATED: 2-column primary key; loco-orm does not support `#[model(key = ..)]` yet.
@@ -381,6 +417,7 @@ pub struct CpkOrderAgreement {
 //     pub attached_by: Option<String>,
 //     pub attached_reason: Option<String>,
 // }
+// crate::ser_model!(CpkOrderTag);
 
 /// Table `cpk_orders` (postgres+sqlite).
 #[model(table = "cpk_orders")]
@@ -395,6 +432,7 @@ pub struct CpkOrder {
     #[timestamp(none)]
     pub updated_at: NaiveDateTime,
 }
+crate::ser_model!(CpkOrder);
 
 // Table `cpk_postgresql_identity_table` (postgres only).
 // NOT GENERATED: 2-column primary key; loco-orm does not support `#[model(key = ..)]` yet.
@@ -403,6 +441,7 @@ pub struct CpkOrder {
 //     pub another_id: i32,
 //     pub id: i32,
 // }
+// crate::ser_model!(CpkPostgresqlIdentityTable);
 
 // Table `cpk_posts` (postgres+sqlite).
 // NOT GENERATED: 2-column primary key; loco-orm does not support `#[model(key = ..)]` yet.
@@ -411,6 +450,7 @@ pub struct CpkOrder {
 //     pub title: String,
 //     pub author: String,
 // }
+// crate::ser_model!(CpkPost);
 
 /// Table `cpk_posts_tags` (postgres+sqlite).
 #[model(table = "cpk_posts_tags")]
@@ -420,6 +460,7 @@ pub struct CpkPostsTag {
     pub post_author: Option<String>,
     pub tag_id: Option<i32>,
 }
+crate::ser_model!(CpkPostsTag);
 
 /// Table `cpk_reviews` (postgres+sqlite).
 #[model(table = "cpk_reviews")]
@@ -430,6 +471,7 @@ pub struct CpkReview {
     pub rating: Option<i32>,
     pub comment: Option<String>,
 }
+crate::ser_model!(CpkReview);
 
 /// Table `cpk_tags` (postgres+sqlite).
 #[model(table = "cpk_tags")]
@@ -437,6 +479,7 @@ pub struct CpkTag {
     pub id: Id<CpkTag>,
     pub name: String,
 }
+crate::ser_model!(CpkTag);
 
 /// Table `customer_carriers` (postgres+sqlite).
 #[model(table = "customer_carriers")]
@@ -445,6 +488,7 @@ pub struct CustomerCarrier {
     pub customer_id: Option<i64>,
     pub carrier_id: Option<i64>,
 }
+crate::ser_model!(CustomerCarrier);
 
 /// Table `customers` (postgres+sqlite).
 #[model(table = "customers")]
@@ -458,3 +502,4 @@ pub struct Customer {
     pub address_country: Option<String>,
     pub gps_location: Option<String>,
 }
+crate::ser_model!(Customer);

@@ -13,6 +13,7 @@ pub struct BigintArray {
     // unmapped: big_int_data_points bigint[]
     // unmapped: decimal_array_default numeric[]
 }
+crate::ser_model!(BigintArray);
 
 /// Table `binaries` (postgres+sqlite).
 #[model(table = "binaries")]
@@ -23,6 +24,7 @@ pub struct Binary {
     pub short_data: Option<Vec<u8>>,
     pub blob_data: Option<Vec<u8>>,
 }
+crate::ser_model!(Binary);
 
 /// Table `birds` (postgres+sqlite).
 #[model(table = "birds")]
@@ -32,6 +34,7 @@ pub struct Bird {
     pub color: Option<String>,
     pub pirate_id: Option<i32>,
 }
+crate::ser_model!(Bird);
 
 /// Table `book_identifiers` (postgres+sqlite).
 #[model(table = "book_identifiers")]
@@ -41,6 +44,7 @@ pub struct BookIdentifier {
     pub id_type: String,
     pub id_value: String,
 }
+crate::ser_model!(BookIdentifier);
 
 /// Table `books` (postgres+sqlite).
 #[model(table = "books")]
@@ -84,6 +88,7 @@ pub struct Book {
     pub updated_at: Option<NaiveDateTime>,
     pub updated_on: Option<Date>,
 }
+crate::ser_model!(Book);
 
 /// Table `booleans` (postgres+sqlite).
 #[model(table = "booleans")]
@@ -93,6 +98,7 @@ pub struct Boolean {
     #[column(default)]
     pub has_fun: bool,
 }
+crate::ser_model!(Boolean);
 
 /// Table `branches` (postgres+sqlite).
 #[model(table = "branches")]
@@ -100,6 +106,7 @@ pub struct Branch {
     pub id: Id<Branch>,
     pub branch_id: Option<i64>,
 }
+crate::ser_model!(Branch);
 
 /// Table `bulbs` (postgres+sqlite).
 #[model(table = "bulbs")]
@@ -112,3 +119,4 @@ pub struct Bulb {
     pub frickinawesome: Option<bool>,
     pub color: Option<String>,
 }
+crate::ser_model!(Bulb);

@@ -11,6 +11,7 @@ use loco_orm::prelude::*;
 pub struct Hardback {
     pub id: Id<Hardback>,
 }
+crate::ser_model!(Hardback);
 
 /// Table `having` (postgres+sqlite).
 #[model(table = "having")]
@@ -19,12 +20,14 @@ pub struct Having {
     #[column(name = "where")]
     pub where_: Option<String>,
 }
+crate::ser_model!(Having);
 
 /// Table `hotels` (postgres+sqlite).
 #[model(table = "hotels")]
 pub struct Hotel {
     pub id: Id<Hotel>,
 }
+crate::ser_model!(Hotel);
 
 /// Table `humans` (postgres+sqlite).
 #[model(table = "humans")]
@@ -32,3 +35,4 @@ pub struct Human {
     pub id: Id<Human>,
     pub name: Option<String>,
 }
+crate::ser_model!(Human);

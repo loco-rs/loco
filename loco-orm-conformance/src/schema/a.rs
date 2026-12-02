@@ -18,6 +18,7 @@ pub struct Account {
     #[timestamp(none)]
     pub updated_at: Option<NaiveDateTime>,
 }
+crate::ser_model!(Account);
 
 /// Table `admin_accounts` (postgres+sqlite).
 #[model(table = "admin_accounts")]
@@ -25,6 +26,7 @@ pub struct AdminAccount {
     pub id: Id<AdminAccount>,
     pub name: Option<String>,
 }
+crate::ser_model!(AdminAccount);
 
 /// Table `admin_user_jsons` (postgres+sqlite).
 #[model(table = "admin_user_jsons")]
@@ -48,6 +50,7 @@ pub struct AdminUserJson {
     pub params: Option<String>,
     pub account_id: Option<i64>,
 }
+crate::ser_model!(AdminUserJson);
 
 /// Table `admin_users` (postgres+sqlite).
 #[model(table = "admin_users")]
@@ -72,6 +75,7 @@ pub struct AdminUser {
     pub account_id: Option<i64>,
     pub json_options: Option<Json<serde_json::Value>>,
 }
+crate::ser_model!(AdminUser);
 
 /// Table `aircraft` (postgres+sqlite).
 #[model(table = "aircraft")]
@@ -84,6 +88,7 @@ pub struct Aircraft {
     #[column(default)]
     pub manufactured_at: Option<NaiveDateTime>,
 }
+crate::ser_model!(Aircraft);
 
 /// Table `ar_internal_metadata` (postgres+sqlite).
 #[model(table = "ar_internal_metadata")]
@@ -97,12 +102,14 @@ pub struct ArInternalMetadata {
     #[timestamp(none)]
     pub updated_at: NaiveDateTime,
 }
+crate::ser_model!(ArInternalMetadata);
 
 /// Table `articles` (postgres+sqlite).
 #[model(table = "articles")]
 pub struct Article {
     pub id: Id<Article>,
 }
+crate::ser_model!(Article);
 
 /// Table `articles_magazines` (postgres+sqlite).
 #[model(table = "articles_magazines")]
@@ -111,6 +118,7 @@ pub struct ArticlesMagazine {
     pub article_id: Option<i64>,
     pub magazine_id: Option<i64>,
 }
+crate::ser_model!(ArticlesMagazine);
 
 /// Table `articles_tags` (postgres+sqlite).
 #[model(table = "articles_tags")]
@@ -119,6 +127,7 @@ pub struct ArticlesTag {
     pub article_id: Option<i64>,
     pub tag_id: Option<i64>,
 }
+crate::ser_model!(ArticlesTag);
 
 /// Table `attachments` (postgres+sqlite).
 #[model(table = "attachments")]
@@ -127,6 +136,7 @@ pub struct Attachment {
     pub record_type: String,
     pub record_id: i64,
 }
+crate::ser_model!(Attachment);
 
 /// Table `audit_logs` (postgres+sqlite).
 #[model(table = "audit_logs")]
@@ -136,12 +146,14 @@ pub struct AuditLog {
     pub developer_id: i32,
     pub unvalidated_developer_id: Option<i32>,
 }
+crate::ser_model!(AuditLog);
 
 /// Table `author_addresses` (postgres+sqlite).
 #[model(table = "author_addresses")]
 pub struct AuthorAddress {
     pub id: Id<AuthorAddress>,
 }
+crate::ser_model!(AuthorAddress);
 
 /// Table `author_favorites` (postgres+sqlite).
 #[model(table = "author_favorites")]
@@ -150,6 +162,7 @@ pub struct AuthorFavorite {
     pub author_id: Option<i32>,
     pub favorite_author_id: Option<i32>,
 }
+crate::ser_model!(AuthorFavorite);
 
 /// Table `authors` (postgres+sqlite).
 #[model(table = "authors")]
@@ -162,6 +175,7 @@ pub struct Author {
     pub owned_essay_id: Option<String>,
     pub published_author_id: Option<i32>,
 }
+crate::ser_model!(Author);
 
 /// Table `auto_id_tests` (postgres+sqlite).
 #[model(table = "auto_id_tests")]
@@ -172,3 +186,4 @@ pub struct AutoIdTest {
     #[key]
     pub auto_id: i64,
 }
+crate::ser_model!(AutoIdTest);

@@ -13,6 +13,7 @@ pub struct RandomlyNamedTable1 {
     pub some_attribute: Option<String>,
     pub another_attribute: Option<i32>,
 }
+crate::ser_model!(RandomlyNamedTable1);
 
 /// Table `randomly_named_table2` (postgres+sqlite).
 #[model(table = "randomly_named_table2")]
@@ -21,6 +22,7 @@ pub struct RandomlyNamedTable2 {
     pub some_attribute: Option<String>,
     pub another_attribute: Option<i32>,
 }
+crate::ser_model!(RandomlyNamedTable2);
 
 /// Table `randomly_named_table3` (postgres+sqlite).
 #[model(table = "randomly_named_table3")]
@@ -29,6 +31,7 @@ pub struct RandomlyNamedTable3 {
     pub some_attribute: Option<String>,
     pub another_attribute: Option<i32>,
 }
+crate::ser_model!(RandomlyNamedTable3);
 
 /// Table `ratings` (postgres+sqlite).
 #[model(table = "ratings")]
@@ -37,6 +40,7 @@ pub struct Rating {
     pub comment_id: Option<i32>,
     pub value: Option<i32>,
 }
+crate::ser_model!(Rating);
 
 /// Table `readers` (postgres+sqlite).
 #[model(table = "readers")]
@@ -48,6 +52,7 @@ pub struct Reader {
     pub skimmer: Option<bool>,
     pub first_post_id: Option<i32>,
 }
+crate::ser_model!(Reader);
 
 /// Table `recipes` (postgres+sqlite).
 #[model(table = "recipes")]
@@ -56,6 +61,7 @@ pub struct Recipe {
     pub chef_id: Option<i32>,
     pub hotel_id: Option<i32>,
 }
+crate::ser_model!(Recipe);
 
 /// Table `recipients` (postgres+sqlite).
 #[model(table = "recipients")]
@@ -64,12 +70,14 @@ pub struct Recipient {
     pub message_id: Option<i32>,
     pub email_address: Option<String>,
 }
+crate::ser_model!(Recipient);
 
 /// Table `records` (postgres+sqlite).
 #[model(table = "records")]
 pub struct Record {
     pub id: Id<Record>,
 }
+crate::ser_model!(Record);
 
 /// Table `references` (postgres+sqlite).
 #[model(table = "references")]
@@ -81,6 +89,7 @@ pub struct Reference {
     #[column(default)]
     pub lock_version: Option<i32>,
 }
+crate::ser_model!(Reference);
 
 /// Table `rooms` (postgres+sqlite).
 #[model(table = "rooms")]
@@ -91,3 +100,4 @@ pub struct Room {
     pub landlord_id: Option<i64>,
     pub tenant_id: Option<i64>,
 }
+crate::ser_model!(Room);
