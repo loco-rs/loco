@@ -118,6 +118,40 @@ while a twin with the same key is already queued, it is cancelled rather than
 requeued, because the twin does the same work. `retry_failed` leaves such a job
 `failed`.
 
+## Delayed jobs
+
+To run a job later, not as soon as a worker is free:
+
+```rust no-syntax-check="call statements, not items"
+// perform_in(ctx: &AppContext, args: A, delay: std::time::Duration) -> Result<String>
+ReminderWorker::perform_in(&ctx, ReminderArgs { user_id }, Duration::from_secs(600)).await?;
+// perform_at(ctx: &AppContext, args: A, run_at: DateTime<Utc>) -> Result<String>
+ReminderWorker::perform_at(&ctx, ReminderArgs { user_id }, invoice.due_at).await?;
+```
+
+A `run_at` in the past means "now". Do not model this with a scheduler entry
+plus a "due" column.
+
+| Mode | Behaviour |
+|---|---|
+| `BackgroundQueue` | stored with `run_at`, invisible to workers until due; durable |
+| `ForegroundBlocking` | **runs immediately, the delay is ignored**, so tests see the side effect synchronously |
+| `BackgroundAsync` | sleeps in-process until `run_at`, then runs; not durable, lost on restart |
+
+On SQLite `run_at` is stored to the whole second (rounded down), so a sub-second delay
+runs as soon as a worker polls.
+
+`run_at` comes from the wall clock, not `ctx.clock`: the DB or a separate worker
+process decides when it is due. The lower-level form is
+`queue.enqueue_at(class, queue, args, tags, priority, run_at)`. A custom
+`QueueProvider` that does not override `enqueue_at` rejects future jobs rather
+than running them early.
+
+Redis limit: workers scan at most 1000 entries per queue by priority, so more
+than 1000 not-yet-due jobs at or above a due job's priority delay that job
+until they fall due. Prefer Postgres or SQLite when you schedule many jobs far
+ahead.
+
 ## Retries: return `Err`, set the policy on the worker
 
 A loop with `tokio::time::sleep` and an attempt counter adds no dependency and
