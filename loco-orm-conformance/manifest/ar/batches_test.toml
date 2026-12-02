@@ -65,7 +65,8 @@ area = "querying"
 ruby = "test_each_should_execute_if_id_is_in_select"
 class = "EachTest"
 kind = "def"
-status = "port"
+status = "na(R03)"
+tags = ["t1e:was:port"]
 
 [[test]]
 id = "batches__test_find_each_should_honor_limit_if_passed_a_block"
@@ -74,7 +75,8 @@ area = "querying"
 ruby = "test_find_each_should_honor_limit_if_passed_a_block"
 class = "EachTest"
 kind = "test"
-status = "port"
+status = "deferred(batches-range)"
+tags = ["t1e:was:port"]
 
 [[test]]
 id = "batches__test_find_each_should_honor_limit_if_no_block_is_passed"
@@ -83,7 +85,8 @@ area = "querying"
 ruby = "test_find_each_should_honor_limit_if_no_block_is_passed"
 class = "EachTest"
 kind = "test"
-status = "port"
+status = "deferred(batches-range)"
+tags = ["t1e:was:port"]
 
 [[test]]
 id = "batches__test_warn_if_order_scope_is_set"
@@ -92,9 +95,9 @@ area = "querying"
 ruby = "test_warn_if_order_scope_is_set"
 class = "EachTest"
 kind = "def"
-status = "deferred(instrumentation)"
+status = "deferred(batches-order-check)"
 decision = "D61"
-tags = ["was:na(R13)"]
+tags = ["was:na(R13)", "t1e:was:deferred(instrumentation)"]
 
 [[test]]
 id = "batches__test_logger_not_required"
@@ -159,7 +162,8 @@ area = "querying"
 ruby = "test_find_in_batches_should_quote_batch_order_with_desc_order"
 class = "EachTest"
 kind = "def"
-status = "port"
+status = "deferred(batches-order)"
+tags = ["t1e:was:port"]
 
 [[test]]
 id = "batches__test_each_should_raise_if_order_is_invalid"
@@ -168,7 +172,8 @@ area = "querying"
 ruby = "test_each_should_raise_if_order_is_invalid"
 class = "EachTest"
 kind = "def"
-status = "compile-fail"
+status = "deferred(batches-order)"
+tags = ["t1e:was:compile-fail"]
 
 [[test]]
 id = "batches__test_in_batches_without_block_should_raise_if_order_is_invalid"
@@ -177,7 +182,8 @@ area = "querying"
 ruby = "test_in_batches_without_block_should_raise_if_order_is_invalid"
 class = "EachTest"
 kind = "def"
-status = "compile-fail"
+status = "deferred(batches-order)"
+tags = ["t1e:was:compile-fail"]
 
 [[test]]
 id = "batches__test_find_in_batches_should_not_use_records_after_yielding_them_in_case_original_array_is_modified"
@@ -257,7 +263,8 @@ area = "querying"
 ruby = "test_find_in_batches_should_use_any_column_as_primary_key"
 class = "EachTest"
 kind = "def"
-status = "port"
+status = "deferred(batches-range)"
+tags = ["t1e:was:port"]
 
 [[test]]
 id = "batches__test_find_in_batches_should_use_any_column_as_primary_key_when_start_is_not_specified"
@@ -284,7 +291,8 @@ area = "querying"
 ruby = "test_find_in_batches_should_honor_limit_if_passed_a_block"
 class = "EachTest"
 kind = "test"
-status = "port"
+status = "deferred(batches-range)"
+tags = ["t1e:was:port"]
 
 [[test]]
 id = "batches__test_find_in_batches_should_honor_limit_if_no_block_is_passed"
@@ -293,7 +301,8 @@ area = "querying"
 ruby = "test_find_in_batches_should_honor_limit_if_no_block_is_passed"
 class = "EachTest"
 kind = "test"
-status = "port"
+status = "deferred(batches-range)"
+tags = ["t1e:was:port"]
 
 [[test]]
 id = "batches__test_in_batches_should_not_execute_any_query"
@@ -339,7 +348,8 @@ area = "querying"
 ruby = "test_in_batches_should_be_enumerable_if_no_block_given"
 class = "EachTest"
 kind = "def"
-status = "na(R09)"
+status = "deferred(in-batches-relation)"
+tags = ["t1e:was:na(R09)"]
 
 [[test]]
 id = "batches__test_in_batches_each_record_should_yield_record_if_block_is_given"
@@ -694,7 +704,8 @@ area = "querying"
 ruby = "test_in_batches_should_quote_batch_order"
 class = "EachTest"
 kind = "def"
-status = "port"
+status = "deferred(in-batches-relation)"
+tags = ["t1e:was:port"]
 
 [[test]]
 id = "batches__test_in_batches_should_quote_batch_order_with_desc_order"
@@ -703,7 +714,8 @@ area = "querying"
 ruby = "test_in_batches_should_quote_batch_order_with_desc_order"
 class = "EachTest"
 kind = "def"
-status = "port"
+status = "deferred(in-batches-relation)"
+tags = ["t1e:was:port"]
 
 [[test]]
 id = "batches__test_in_batches_enumerator_should_quote_batch_order_with_desc_order"
@@ -712,7 +724,8 @@ area = "querying"
 ruby = "test_in_batches_enumerator_should_quote_batch_order_with_desc_order"
 class = "EachTest"
 kind = "def"
-status = "na(R09)"
+status = "deferred(in-batches-relation)"
+tags = ["t1e:was:na(R09)"]
 
 [[test]]
 id = "batches__test_in_batches_enumerator_each_record_should_quote_batch_order_with_desc_order"
@@ -721,7 +734,8 @@ area = "querying"
 ruby = "test_in_batches_enumerator_each_record_should_quote_batch_order_with_desc_order"
 class = "EachTest"
 kind = "def"
-status = "na(R09)"
+status = "deferred(in-batches-relation)"
+tags = ["t1e:was:na(R09)"]
 
 [[test]]
 id = "batches__test_in_batches_should_not_use_records_after_yielding_them_in_case_original_array_is_modified"
@@ -750,7 +764,8 @@ area = "querying"
 ruby = "test_in_batches_should_use_any_column_as_primary_key"
 class = "EachTest"
 kind = "def"
-status = "port"
+status = "deferred(in-batches-relation)"
+tags = ["t1e:was:port"]
 
 [[test]]
 id = "batches__test_in_batches_should_use_any_column_as_primary_key_when_start_is_not_specified"
@@ -759,7 +774,8 @@ area = "querying"
 ruby = "test_in_batches_should_use_any_column_as_primary_key_when_start_is_not_specified"
 class = "EachTest"
 kind = "def"
-status = "port"
+status = "deferred(in-batches-relation)"
+tags = ["t1e:was:port"]
 
 [[test]]
 id = "batches__test_in_batches_should_return_an_enumerator"
@@ -849,7 +865,8 @@ area = "querying"
 ruby = "test_in_batches_should_return_limit_records_when_limit_is_less_than_batch_size_and_load_is_#{load}"
 class = "EachTest"
 kind = "test"
-status = "port"
+status = "deferred(in-batches-relation)"
+tags = ["t1e:was:port"]
 
 [[test]]
 id = "batches__test_in_batches_should_return_limit_records_when_limit_is_greater_than_batch_size_and_load_is_load"
@@ -858,7 +875,8 @@ area = "querying"
 ruby = "test_in_batches_should_return_limit_records_when_limit_is_greater_than_batch_size_and_load_is_#{load}"
 class = "EachTest"
 kind = "test"
-status = "port"
+status = "deferred(in-batches-relation)"
+tags = ["t1e:was:port"]
 
 [[test]]
 id = "batches__test_in_batches_should_return_limit_records_when_limit_is_greater_than_batch_size_with_use_ranges_and_load_is_load"
@@ -867,7 +885,8 @@ area = "querying"
 ruby = "test_in_batches_should_return_limit_records_when_limit_is_greater_than_batch_size_with_use_ranges_and_load_is_#{load}"
 class = "EachTest"
 kind = "test"
-status = "port"
+status = "deferred(in-batches-relation)"
+tags = ["t1e:was:port"]
 
 [[test]]
 id = "batches__test_in_batches_should_return_limit_records_when_limit_is_a_multiple_of_the_batch_size_and_load_is_load"
@@ -876,7 +895,8 @@ area = "querying"
 ruby = "test_in_batches_should_return_limit_records_when_limit_is_a_multiple_of_the_batch_size_and_load_is_#{load}"
 class = "EachTest"
 kind = "test"
-status = "port"
+status = "deferred(in-batches-relation)"
+tags = ["t1e:was:port"]
 
 [[test]]
 id = "batches__test_in_batches_should_return_no_records_if_the_limit_is_0_and_load_is_load"
@@ -885,7 +905,8 @@ area = "querying"
 ruby = "test_in_batches_should_return_no_records_if_the_limit_is_0_and_load_is_#{load}"
 class = "EachTest"
 kind = "test"
-status = "port"
+status = "deferred(in-batches-relation)"
+tags = ["t1e:was:port"]
 
 [[test]]
 id = "batches__test_in_batches_should_return_all_if_the_limit_is_greater_than_the_number_of_records_when_load_is_load"
@@ -894,7 +915,8 @@ area = "querying"
 ruby = "test_in_batches_should_return_all_if_the_limit_is_greater_than_the_number_of_records_when_load_is_#{load}"
 class = "EachTest"
 kind = "test"
-status = "port"
+status = "deferred(in-batches-relation)"
+tags = ["t1e:was:port"]
 
 [[test]]
 id = "batches__test_find_each_respects_table_alias"
@@ -903,7 +925,8 @@ area = "querying"
 ruby = "test_.find_each_respects_table_alias"
 class = "EachTest"
 kind = "test"
-status = "port"
+status = "na(R12)"
+tags = ["t1e:was:port"]
 
 [[test]]
 id = "batches__test_find_each_bypasses_the_query_cache_for_its_own_queries"
@@ -1005,7 +1028,8 @@ area = "querying"
 ruby = "test_.in_batches_with_scope_and_using_composite_primary_key"
 class = "EachTest"
 kind = "test"
-status = "port"
+status = "deferred(in-batches-relation)"
+tags = ["t1e:was:port"]
 
 [[test]]
 id = "batches__test_find_each_with_multiple_column_ordering_and_using_composite_primary_key"

@@ -41,6 +41,7 @@ ruby = "test_validates_uniqueness_with_nil_value"
 class = "UniquenessValidationTest"
 kind = "def"
 status = "port"
+tags = ["spec-ambiguous:6.8"]
 
 [[test]]
 id = "validations__uniqueness_validation__test_validates_uniqueness_with_validates"
@@ -58,7 +59,8 @@ area = "validations"
 ruby = "test_validate_uniqueness_when_integer_out_of_range"
 class = "UniquenessValidationTest"
 kind = "def"
-status = "na(R04)"
+status = "port"
+tags = ["t1e:was:na(R04)"]
 
 [[test]]
 id = "validations__uniqueness_validation__test_validate_uniqueness_when_integer_out_of_range_show_order_does_not_matter"
@@ -67,7 +69,8 @@ area = "validations"
 ruby = "test_validate_uniqueness_when_integer_out_of_range_show_order_does_not_matter"
 class = "UniquenessValidationTest"
 kind = "def"
-status = "na(R04)"
+status = "port"
+tags = ["t1e:was:na(R04)"]
 
 [[test]]
 id = "validations__uniqueness_validation__test_validates_uniqueness_with_newline_chars"
@@ -150,7 +153,8 @@ area = "validations"
 ruby = "test_validate_uniqueness_scoped_to_defining_class"
 class = "UniquenessValidationTest"
 kind = "def"
-status = "port"
+status = "deferred(sti)"
+tags = ["t1e:was:port"]
 
 [[test]]
 id = "validations__uniqueness_validation__test_validate_uniqueness_with_scope_array"
@@ -213,7 +217,8 @@ area = "validations"
 ruby = "test_validate_case_sensitive_uniqueness_with_attribute_passed_as_integer"
 class = "UniquenessValidationTest"
 kind = "def"
-status = "port"
+status = "na(R04)"
+tags = ["t1e:was:port"]
 
 [[test]]
 id = "validations__uniqueness_validation__test_validate_uniqueness_with_non_standard_table_names"
@@ -231,9 +236,9 @@ area = "validations"
 ruby = "test_validates_uniqueness_inside_scoping"
 class = "UniquenessValidationTest"
 kind = "def"
-status = "deferred(default-scope)"
+status = "deferred(scoping)"
 decision = "D61"
-tags = ["was:na(R06)"]
+tags = ["was:na(R06)", "t1e:was:deferred(default-scope)"]
 
 [[test]]
 id = "validations__uniqueness_validation__test_validate_uniqueness_with_columns_which_are_sql_keywords"
@@ -269,7 +274,8 @@ area = "validations"
 ruby = "test_validate_straight_inheritance_uniqueness"
 class = "UniquenessValidationTest"
 kind = "def"
-status = "port"
+status = "deferred(sti)"
+tags = ["t1e:was:port"]
 
 [[test]]
 id = "validations__uniqueness_validation__test_validate_uniqueness_with_conditions"
@@ -287,7 +293,8 @@ area = "validations"
 ruby = "test_validate_uniqueness_with_non_callable_conditions_is_not_supported"
 class = "UniquenessValidationTest"
 kind = "def"
-status = "compile-fail"
+status = "deferred(unique-conditions)"
+tags = ["t1e:was:compile-fail"]
 
 [[test]]
 id = "validations__uniqueness_validation__test_validate_uniqueness_with_conditions_with_record_arg"
@@ -323,7 +330,8 @@ area = "validations"
 ruby = "test_validate_uniqueness_of_custom_primary_key"
 class = "UniquenessValidationTest"
 kind = "def"
-status = "port"
+status = "deferred(validate-changeset)"
+tags = ["t1e:was:port"]
 
 [[test]]
 id = "validations__uniqueness_validation__test_validate_uniqueness_without_primary_key"
@@ -332,7 +340,8 @@ area = "validations"
 ruby = "test_validate_uniqueness_without_primary_key"
 class = "UniquenessValidationTest"
 kind = "def"
-status = "port"
+status = "compile-fail"
+tags = ["t1e:was:port"]
 
 [[test]]
 id = "validations__uniqueness_validation__test_validate_uniqueness_ignores_itself_when_primary_key_changed"
@@ -341,7 +350,8 @@ area = "validations"
 ruby = "test_validate_uniqueness_ignores_itself_when_primary_key_changed"
 class = "UniquenessValidationTest"
 kind = "def"
-status = "port"
+status = "deferred(validate-changeset)"
+tags = ["t1e:was:port"]
 
 [[test]]
 id = "validations__uniqueness_validation__test_validate_uniqueness_with_after_create_performing_save"
@@ -530,4 +540,5 @@ area = "validations"
 ruby = "test_uniqueness_validation_for_model_with_composite_key"
 class = "UniquenessWithCompositeKey"
 kind = "def"
-status = "port"
+status = "deferred(validate-changeset)"
+tags = ["t1e:was:port"]

@@ -11,7 +11,8 @@ area = "querying"
 ruby = "test_type_casting_nested_joins"
 class = "ActiveRecord::WhereTest"
 kind = "def"
-status = "compile-fail"
+status = "na(R04)"
+tags = ["t1e:was:compile-fail"]
 
 [[test]]
 id = "relation__where__test_where_with_through_association"
@@ -65,7 +66,8 @@ area = "querying"
 ruby = "test_where_with_invalid_value"
 class = "ActiveRecord::WhereTest"
 kind = "def"
-status = "compile-fail"
+status = "na(R04)"
+tags = ["t1e:was:compile-fail"]
 
 [[test]]
 id = "relation__where__test_rewhere_on_root"
@@ -342,7 +344,8 @@ area = "querying"
 ruby = "test_where_with_table_name"
 class = "ActiveRecord::WhereTest"
 kind = "def"
-status = "port"
+status = "na(R03)"
+tags = ["t1e:was:port"]
 
 [[test]]
 id = "relation__where__test_where_with_table_name_and_empty_hash"

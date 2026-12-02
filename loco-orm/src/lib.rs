@@ -82,8 +82,8 @@ pub mod __private {
     pub use crate::model::{Column, ColumnInfo, Keyed, Model, Morph, Writable};
     pub use crate::scope::Within;
     pub use crate::types::{
-        decode_nullable, decode_required, Bind, DbEnum, LogicalType, NotNull, Nullability, Nullable,
-        SqlType,
+        decode_nullable, decode_required, Bind, DbEnum, LogicalType, NotNull, Nullability,
+        Nullable, SqlType,
     };
     pub use crate::write::{insert, Changes, ManyRows, OneRow, Set, Unset};
     pub use std::future::Future;

@@ -118,7 +118,13 @@ fn is_timestamp(ty: &Type) -> bool {
     if last.ident == "Timestamp" {
         return last.arguments.is_empty();
     }
-    last.ident == "DateTime" && last.arguments.to_token_stream().to_string().replace(' ', "") == "<Utc>"
+    last.ident == "DateTime"
+        && last
+            .arguments
+            .to_token_stream()
+            .to_string()
+            .replace(' ', "")
+            == "<Utc>"
 }
 
 fn option_inner(ty: &Type) -> Option<&Type> {

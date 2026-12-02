@@ -10,10 +10,3 @@ error[E0599]: no method named `title` found for struct `NewPost<(Unset, Set)>` i
   | -------- method `title` not found for this struct
   |
   = note: the method was found for `NewPost<(S0, Unset)>`
-  = help: items from traits can only be used if the trait is implemented and in scope
-note: `PostChanges` defines an item `title`, perhaps you need to implement it
- --> tests/ui/support/models.rs
-  |
-  | #[model]
-  | ^^^^^^^^
-  = note: this error originates in the attribute macro `model` (in Nightly builds, run with -Z macro-backtrace for more info)

@@ -1,0 +1,11 @@
+error[E0433]: cannot find `Node` in `__private`
+ --> tests/ui/g1_private_node.rs:5:26
+  |
+5 |     loco_orm::__private::Node::column("users", "name")
+  |                          ^^^^ could not find `Node` in `__private`
+
+error[E0425]: cannot find type `Node` in module `loco_orm::__private`
+ --> tests/ui/g1_private_node.rs:4:35
+  |
+4 | fn case() -> loco_orm::__private::Node {
+  |                                   ^^^^ not found in `loco_orm::__private`

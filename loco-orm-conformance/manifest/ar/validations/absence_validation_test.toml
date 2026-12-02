@@ -42,9 +42,9 @@ area = "validations"
 ruby = "test_does_not_call_to_a_on_associations"
 class = "AbsenceValidationTest"
 kind = "def"
-status = "deferred(autosave)"
+status = "na(R09)"
 decision = "D61"
-tags = ["was:na(R18)"]
+tags = ["was:na(R18)", "t1e:was:deferred(autosave)"]
 
 [[test]]
 id = "validations__absence_validation__test_validates_absence_of_virtual_attribute_on_model"

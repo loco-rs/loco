@@ -65,7 +65,8 @@ area = "querying"
 ruby = "test_sanitize_sql_like_with_custom_escape_character"
 class = "SanitizeTest"
 kind = "def"
-status = "port"
+status = "deferred(like-escape-char)"
+tags = ["t1e:was:port"]
 
 [[test]]
 id = "sanitize__test_sanitize_sql_like_with_wildcard_as_escape_character"
@@ -74,7 +75,8 @@ area = "querying"
 ruby = "test_sanitize_sql_like_with_wildcard_as_escape_character"
 class = "SanitizeTest"
 kind = "def"
-status = "port"
+status = "deferred(like-escape-char)"
+tags = ["t1e:was:port"]
 
 [[test]]
 id = "sanitize__test_sanitize_sql_like_example_use_case"
@@ -83,7 +85,8 @@ area = "querying"
 ruby = "test_sanitize_sql_like_example_use_case"
 class = "SanitizeTest"
 kind = "def"
-status = "port"
+status = "na(R03)"
+tags = ["t1e:was:port"]
 
 [[test]]
 id = "sanitize__test_disallow_raw_sql_with_unknown_attribute_string"

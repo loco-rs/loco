@@ -860,6 +860,7 @@ pub fn length<X: IntoExpr<Type = String>>(expr: X) -> Expr<X::Scope, i64, X::Nul
 /// `#[model]` generates for numeric columns. The result is nullable when either side
 /// is.
 #[doc(hidden)]
+#[allow(clippy::type_complexity)]
 pub fn arithmetic<X, V>(
     left: X,
     op: Arith,
@@ -894,8 +895,8 @@ pub fn morph_is<P: Morph>(stored: &str) -> Cond<P::Model> {
 #[doc(hidden)]
 #[must_use]
 pub fn morph_eq<P: Morph>(stored: &str, id: Bind) -> Cond<P::Model> {
-    let key = Node::column(<P::Model as Model>::TABLE, P::ID_COLUMN)
-        .binary(BinOp::Eq, Node::Bind(id));
+    let key =
+        Node::column(<P::Model as Model>::TABLE, P::ID_COLUMN).binary(BinOp::Eq, Node::Bind(id));
     Cond::from_node(morph_kind::<P>(stored).and(key))
 }
 

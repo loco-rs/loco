@@ -470,7 +470,12 @@ impl Executor for Replica {
     fn __fetch(&self, statement: Statement) -> impl Future<Output = Result<Vec<Row>>> + Send {
         async move {
             let inner = &self.db.inner;
-            inner.replica.as_ref().unwrap_or(&inner.pool).fetch(statement).await
+            inner
+                .replica
+                .as_ref()
+                .unwrap_or(&inner.pool)
+                .fetch(statement)
+                .await
         }
     }
     fn __execute(&self, _statement: Statement) -> impl Future<Output = Result<u64>> + Send {
@@ -567,6 +572,7 @@ impl TxCore {
             core: self,
             name,
             open: true,
+            releasing: false,
             mark: lock(&self.after_commit).len(),
             rollback_only: AtomicBool::new(false),
         })
@@ -721,6 +727,8 @@ pub struct Savepoint<'a> {
     core: &'a TxCore,
     name: String,
     open: bool,
+    /// A `RELEASE` was sent and its outcome is not known yet.
+    releasing: bool,
     /// How many `after_commit` callbacks the transaction held when this opened.
     mark: usize,
     rollback_only: AtomicBool,
@@ -778,27 +786,28 @@ impl Savepoint<'_> {
     /// `RELEASE SAVEPOINT`. After `set_rollback_only` this rolls back instead and
     /// returns `Error::RolledBack`.
     ///
-    /// The savepoint counts as open until the statement has succeeded: a failed or
-    /// cancelled call rolls back, like a drop.
+    /// The savepoint counts as open until the statement has succeeded. A call that
+    /// fails or is cancelled part way leaves it unknown whether the release reached
+    /// the database, so the whole transaction is then marked rollback-only.
     pub async fn commit(mut self) -> Result<()> {
         if self.rollback_only.load(Ordering::Relaxed) {
             self.rollback().await?;
             return Err(Error::RolledBack);
         }
         let sql = format!("RELEASE SAVEPOINT {}", self.name);
+        self.releasing = true;
         self.core.execute(bare(sql)).await?;
         self.open = false;
         Ok(())
     }
 
-    /// `ROLLBACK TO SAVEPOINT`, then release it. A failed or cancelled call still
-    /// rolls back: the drop queues it for the next statement.
+    /// `ROLLBACK TO SAVEPOINT`. A failed or cancelled call still rolls back: the
+    /// drop queues the statement for the next one, and running it twice is harmless.
+    /// The savepoint itself is released with the enclosing transaction.
     pub async fn rollback(mut self) -> Result<()> {
         let back = format!("ROLLBACK TO SAVEPOINT {}", self.name);
-        let release = format!("RELEASE SAVEPOINT {}", self.name);
         self.core.execute(bare(back)).await?;
         self.discard_callbacks();
-        self.core.execute(bare(release)).await?;
         self.open = false;
         Ok(())
     }
@@ -806,12 +815,16 @@ impl Savepoint<'_> {
 
 impl Drop for Savepoint<'_> {
     fn drop(&mut self) {
-        if self.open {
-            self.discard_callbacks();
-            lock(&self.core.pending).extend([
-                format!("ROLLBACK TO SAVEPOINT {}", self.name),
-                format!("RELEASE SAVEPOINT {}", self.name),
-            ]);
+        if !self.open {
+            return;
+        }
+        self.discard_callbacks();
+        if self.releasing {
+            // The release may or may not have run; `ROLLBACK TO` a released
+            // savepoint is an error, so nothing is queued and nothing commits.
+            self.core.rollback_only.store(true, Ordering::Relaxed);
+        } else {
+            lock(&self.core.pending).push(format!("ROLLBACK TO SAVEPOINT {}", self.name));
         }
     }
 }

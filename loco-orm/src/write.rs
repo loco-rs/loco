@@ -244,7 +244,7 @@ fn plain_query<E: Executor>(query: &SelectAst, feature: &'static str, db: &E) ->
 
 /// A bulk write needs a filter, or `.all_rows()` to say that every row is meant. An
 /// `Option` condition that turned out `None` is no filter.
-fn filtered(query: &SelectAst, operation: &'static str) -> Result<()> {
+const fn filtered(query: &SelectAst, operation: &'static str) -> Result<()> {
     match query.filter {
         None | Some(Node::Const(true)) if !query.all_rows => {
             Err(Error::UnfilteredWrite { operation })

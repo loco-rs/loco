@@ -1,8 +1,13 @@
-error[E0599]: no method named `titel` found for struct `Changes<M, T>` in the current scope
+error[E0599]: no method named `titel` found for struct `PostChanges<T>` in the current scope
  --> tests/ui/p2_unknown_change_setter.rs:5:27
   |
 5 |     let _ = post.change().titel("x");
   |                           ^^^^^
+  |
+ ::: tests/ui/support/models.rs
+  |
+  | #[model]
+  | -------- method `titel` not found for this struct
   |
 help: there is a method `title` with a similar name
   |

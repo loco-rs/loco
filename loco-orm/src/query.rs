@@ -341,7 +341,8 @@ impl<M: Model, S, L> Query<M, S, L> {
             // then read it backwards.
             let mut reversed = Vec::with_capacity(terms.len());
             for (n, term) in terms.iter().enumerate() {
-                ast.columns.push(Node::Keyed(Box::new(term.expr.clone()), n));
+                ast.columns
+                    .push(Node::Keyed(Box::new(term.expr.clone()), n));
                 reversed.push(
                     OrderAst {
                         expr: Node::Key(n),
@@ -635,6 +636,16 @@ pub struct Select<S, T> {
     _marker: PhantomData<fn() -> S>,
 }
 
+impl<S, T> Clone for Select<S, T> {
+    fn clone(&self) -> Self {
+        Self {
+            ast: self.ast.clone(),
+            decode: self.decode,
+            _marker: PhantomData,
+        }
+    }
+}
+
 impl<S, T> Select<S, T> {
     /// Keep the rows matching a condition.
     pub fn filter<C, I>(mut self, condition: C) -> Self
@@ -695,13 +706,12 @@ impl<S, T> Select<S, T> {
         Ok(self.all(db).await?.into_iter().next())
     }
 
-    /// Exactly one row: `Error::NotFound` for none, `Error::MultipleRows` for more.
-
     /// The number of rows this select returns.
     pub async fn count<E: Executor>(self, db: &E) -> Result<i64> {
         count_rows::<E>(self.ast, db).await
     }
 
+    /// Exactly one row: `Error::NotFound` for none, `Error::MultipleRows` for more.
     pub async fn one<E: Executor>(mut self, db: &E) -> Result<T> {
         self.ast.cap(2);
         let mut rows = self.all(db).await?;

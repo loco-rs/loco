@@ -38,7 +38,8 @@ area = "arel"
 ruby = "test_should support DISTINCT ON"
 class = "Arel::Visitors::PostgresTest"
 kind = "it"
-status = "port"
+status = "na(R12)"
+tags = ["t1e:was:port"]
 dialects = ["postgres"]
 
 [[test]]
@@ -48,7 +49,8 @@ area = "arel"
 ruby = "test_should support DISTINCT"
 class = "Arel::Visitors::PostgresTest"
 kind = "it"
-status = "port"
+status = "na(R12)"
+tags = ["t1e:was:port"]
 
 [[test]]
 id = "arel__visitors__postgres__test_encloses_lateral_queries_in_parens"
@@ -102,7 +104,8 @@ area = "arel"
 ruby = "test_Nodes::Matches can handle subqueries"
 class = "Arel::Visitors::PostgresTest"
 kind = "it"
-status = "port"
+status = "na(R12)"
+tags = ["t1e:was:port"]
 
 [[test]]
 id = "arel__visitors__postgres__test_nodes_doesnotmatch_should_know_how_to_visit"
@@ -138,7 +141,8 @@ area = "arel"
 ruby = "test_Nodes::DoesNotMatch can handle subqueries"
 class = "Arel::Visitors::PostgresTest"
 kind = "it"
-status = "port"
+status = "na(R12)"
+tags = ["t1e:was:port"]
 
 [[test]]
 id = "arel__visitors__postgres__test_nodes_regexp_should_know_how_to_visit"
@@ -291,7 +295,8 @@ area = "arel"
 ruby = "test_Nodes::IsNotDistinctFrom should construct a valid generic SQL statement"
 class = "Arel::Visitors::PostgresTest"
 kind = "it"
-status = "deferred(is-distinct-from)"
+status = "port"
+tags = ["t1e:was:deferred(is-distinct-from)"]
 
 [[test]]
 id = "arel__visitors__postgres__test_nodes_isnotdistinctfrom_should_handle_column_names_on_both_sides"
@@ -309,7 +314,8 @@ area = "arel"
 ruby = "test_Nodes::IsNotDistinctFrom should handle nil"
 class = "Arel::Visitors::PostgresTest"
 kind = "it"
-status = "deferred(is-distinct-from)"
+status = "na(R12)"
+tags = ["t1e:was:deferred(is-distinct-from)"]
 
 [[test]]
 id = "arel__visitors__postgres__test_nodes_isdistinctfrom_should_handle_column_names_on_both_sides"
@@ -327,7 +333,8 @@ area = "arel"
 ruby = "test_Nodes::IsDistinctFrom should handle nil"
 class = "Arel::Visitors::PostgresTest"
 kind = "it"
-status = "deferred(is-distinct-from)"
+status = "na(R12)"
+tags = ["t1e:was:deferred(is-distinct-from)"]
 
 [[test]]
 id = "arel__visitors__postgres__test_nodes_infixoperation_should_handle_contains"
@@ -336,7 +343,8 @@ area = "arel"
 ruby = "test_Nodes::InfixOperation should handle Contains"
 class = "Arel::Visitors::PostgresTest"
 kind = "it"
-status = "port"
+status = "na(R12)"
+tags = ["t1e:was:port"]
 dialects = ["postgres"]
 
 [[test]]
@@ -346,5 +354,6 @@ area = "arel"
 ruby = "test_Nodes::InfixOperation should handle Overlaps"
 class = "Arel::Visitors::PostgresTest"
 kind = "it"
-status = "port"
+status = "na(R12)"
+tags = ["t1e:was:port"]
 dialects = ["postgres"]

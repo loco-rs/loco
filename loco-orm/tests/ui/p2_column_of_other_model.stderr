@@ -8,11 +8,3 @@ error[E0599]: no associated function or constant named `email` found for struct 
   |
   | pub struct Post {
   | --------------- associated function or constant `email` not found for this struct
-  |
-  = help: items from traits can only be used if the trait is implemented and in scope
-note: `UserChanges` defines an item `email`, perhaps you need to implement it
- --> tests/ui/support/models.rs
-  |
-  | #[model]
-  | ^^^^^^^^
-  = note: this error originates in the attribute macro `model` (in Nightly builds, run with -Z macro-backtrace for more info)

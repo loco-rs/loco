@@ -23,14 +23,12 @@ help: the following other types implement trait `Primary`
   | impl Primary for Savepoint<'_> {}
   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ `Savepoint<'_>`
   = note: required for `Replica` to implement `Suits<SingleStatement>`
-note: required by a bound in `Changes::<M, ManyRows>::update_all`
- --> src/write.rs
+note: required by a bound in `PostChanges::<ManyRows>::update_all`
+ --> tests/ui/support/models.rs
   |
-  |     pub async fn update_all<E>(self, db: &E) -> Result<u64>
-  |                  ---------- required by a bound in this associated function
-  |     where
-  |         E: Executor + Suits<M::Write>,
-  |                       ^^^^^^^^^^^^^^^ required by this bound in `Changes::<M, ManyRows>::update_all`
+  | #[model]
+  | ^^^^^^^^ required by this bound in `PostChanges::<ManyRows>::update_all`
+  = note: this error originates in the attribute macro `model` (in Nightly builds, run with -Z macro-backtrace for more info)
 
 error[E0277]: `Replica` is a read-only executor; typed writes need the primary (`Db`, `Connection`, `Transaction` or `Savepoint`)
  --> tests/ui/replica_update_all.rs:5:13
@@ -54,14 +52,12 @@ help: the following other types implement trait `Primary`
   | impl Primary for Savepoint<'_> {}
   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ `Savepoint<'_>`
   = note: required for `Replica` to implement `Suits<SingleStatement>`
-note: required by a bound in `Changes::<M, ManyRows>::update_all`
- --> src/write.rs
+note: required by a bound in `PostChanges::<ManyRows>::update_all`
+ --> tests/ui/support/models.rs
   |
-  |     pub async fn update_all<E>(self, db: &E) -> Result<u64>
-  |                  ---------- required by a bound in this associated function
-  |     where
-  |         E: Executor + Suits<M::Write>,
-  |                       ^^^^^^^^^^^^^^^ required by this bound in `Changes::<M, ManyRows>::update_all`
+  | #[model]
+  | ^^^^^^^^ required by this bound in `PostChanges::<ManyRows>::update_all`
+  = note: this error originates in the attribute macro `model` (in Nightly builds, run with -Z macro-backtrace for more info)
 
 error[E0277]: `Replica` is a read-only executor; typed writes need the primary (`Db`, `Connection`, `Transaction` or `Savepoint`)
  --> tests/ui/replica_update_all.rs:5:89
@@ -85,11 +81,9 @@ help: the following other types implement trait `Primary`
   | impl Primary for Savepoint<'_> {}
   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ `Savepoint<'_>`
   = note: required for `Replica` to implement `Suits<SingleStatement>`
-note: required by a bound in `Changes::<M, ManyRows>::update_all`
- --> src/write.rs
+note: required by a bound in `PostChanges::<ManyRows>::update_all`
+ --> tests/ui/support/models.rs
   |
-  |     pub async fn update_all<E>(self, db: &E) -> Result<u64>
-  |                  ---------- required by a bound in this associated function
-  |     where
-  |         E: Executor + Suits<M::Write>,
-  |                       ^^^^^^^^^^^^^^^ required by this bound in `Changes::<M, ManyRows>::update_all`
+  | #[model]
+  | ^^^^^^^^ required by this bound in `PostChanges::<ManyRows>::update_all`
+  = note: this error originates in the attribute macro `model` (in Nightly builds, run with -Z macro-backtrace for more info)
