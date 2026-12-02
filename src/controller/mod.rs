@@ -312,7 +312,7 @@ impl IntoResponse for Error {
                 err.status(),
                 ErrorDetail {
                     error: Some(err.code().to_string()),
-                    description: err.description(),
+                    description: crate::errors::HttpError::description(err.as_ref()),
                     errors: None,
                 },
             ),

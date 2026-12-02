@@ -99,7 +99,7 @@ impl Kind {
     }
 }
 
-fn check(status: CheckStatus, message: String, description: Option<String>) -> Check {
+fn make_check(status: CheckStatus, message: String, description: Option<String>) -> Check {
     Check {
         status,
         message,
@@ -108,7 +108,7 @@ fn check(status: CheckStatus, message: String, description: Option<String>) -> C
 }
 
 fn not_ok(message: String, fix: String) -> Check {
-    check(CheckStatus::NotOk, message, Some(fix))
+    make_check(CheckStatus::NotOk, message, Some(fix))
 }
 
 /// Whether `text` has a `mod <name>;` line (any visibility), ignoring
@@ -261,7 +261,7 @@ fn check_kind(kind: Kind, root: &Path, recorded: Option<&Recorded>) -> Vec<Check
     let dir = src.join(dir_name);
     if !dir.is_dir() {
         return if src.join(format!("{dir_name}.rs")).is_file() {
-            vec![check(
+            vec![make_check(
                 CheckStatus::NotConfigure,
                 format!("Wiring: src/{dir_name}.rs is a single-file module"),
                 Some(format!(
@@ -277,7 +277,7 @@ fn check_kind(kind: Kind, root: &Path, recorded: Option<&Recorded>) -> Vec<Check
         return vec![];
     }
     let Ok(mod_rs) = fs::read_to_string(dir.join("mod.rs")) else {
-        return vec![check(
+        return vec![make_check(
             CheckStatus::NotConfigure,
             format!("Wiring: src/{dir_name} has no mod.rs"),
             Some("its wiring is not checked".to_string()),
@@ -313,7 +313,7 @@ fn check_kind(kind: Kind, root: &Path, recorded: Option<&Recorded>) -> Vec<Check
             found.extend(runtime_problem(kind, stem, &text, recorded, &app_rs));
         }
         if kind == Kind::Mailers && !mailer_is_referenced(&src, path, stem) {
-            found.push(check(
+            found.push(make_check(
                 CheckStatus::NotConfigure,
                 format!("Wiring: mailer `mailers::{stem}` is never referenced outside its module"),
                 None,
@@ -322,7 +322,7 @@ fn check_kind(kind: Kind, root: &Path, recorded: Option<&Recorded>) -> Vec<Check
     }
 
     if found.is_empty() {
-        vec![check(
+        vec![make_check(
             CheckStatus::Ok,
             format!(
                 "Wiring: {dir_name}: {}, all {}",
@@ -345,7 +345,7 @@ async fn record_hooks<H: Hooks>(ctx: &AppContext) -> (Recorded, Vec<Check>) {
             // Redis or database connection is opened.
             if let Err(err) = H::connect_workers(ctx, &Queue::empty()).await {
                 record(|recorded| recorded.workers_unknown = true);
-                notes.push(check(
+                notes.push(make_check(
                     CheckStatus::NotConfigure,
                     "Wiring: could not run Hooks::connect_workers".to_string(),
                     Some(format!("worker registration is not verified: {err}")),
@@ -360,7 +360,7 @@ async fn record_hooks<H: Hooks>(ctx: &AppContext) -> (Recorded, Vec<Check>) {
 
 pub(crate) async fn check<H: Hooks>(ctx: &AppContext, root: &Path) -> Result<Vec<Check>> {
     if !root.join("src").is_dir() {
-        return Ok(vec![check(
+        return Ok(vec![make_check(
             CheckStatus::NotConfigure,
             "Wiring: no src/ directory here".to_string(),
             Some("run `cargo loco doctor --wiring` from the app root".to_string()),

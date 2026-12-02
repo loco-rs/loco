@@ -78,11 +78,6 @@ impl RouteEntry {
         }
     }
 
-    /// `GET /posts/{id} (app::posts::show)`.
-    fn describe(&self) -> String {
-        format!("{} {} ({})", self.method, self.uri, self.handler_label())
-    }
-
     fn handler_label(&self) -> &'static str {
         self.handler.unwrap_or("no handler identity")
     }

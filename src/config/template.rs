@@ -51,11 +51,12 @@ const CLOSE: &str = "%>";
 /// # Errors
 /// Returns an error if a tag is unterminated, if environment variables are
 /// missing, or if rendering fails.
+#[cfg(test)]
 pub fn render(content: &str) -> Result<String> {
     render_file(content, Path::new("config"))
 }
 
-/// [`render`], naming `file` in a missing-variables error.
+/// `render`, naming `file` in a missing-variables error.
 pub(crate) fn render_file(content: &str, file: &Path) -> Result<String> {
     warn_legacy_delimiters(content, &mut std::io::stderr());
 

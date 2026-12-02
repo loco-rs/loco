@@ -199,7 +199,7 @@ impl<T: validator::Validate> ValidatorTrait for T {
 #[diagnostic::on_unimplemented(
     message = "`{Self}` does not implement `Validatable`",
     label = "this type must implement `Validatable`",
-    note = "derive `Validate` on a params struct and implement `fn validator(&self) -> Box<dyn validator::Validate>` returning `Box::new(Validator { .. })`"
+    note = "derive `Validate` on a params struct and implement `fn validator(&self) -> Box<dyn validator::Validate>` returning `Box::new(Validator {{ .. }})`"
 )]
 pub trait Validatable {
     /// Perform validation
