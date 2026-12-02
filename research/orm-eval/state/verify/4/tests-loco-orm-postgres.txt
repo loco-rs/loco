@@ -176,4 +176,16 @@ test [0m[1mtests/ui/p1_arithmetic_operand.rs[0m [should fail to compile] ... 
 [0mtest [0m[1mtests/ui/g1_change_nullable_column_of_other_table.rs[0m [should fail to compile] ... [0m[32mok
 [0mtest [0m[1mtests/ui/g1_change_nullable_into_not_null.rs[0m [should fail to compile] ... [0m[32mok
 [0mtest [0m[1mtests/ui/g1_forged_cond.rs[0m [should fail to compile] ... [0m[32mok
-[0mtest [0m[1mtests/ui/g1_managed_timestamp_type.rs[0m [should fail to compile] ... 
+[0mtest [0m[1mtests/ui/g1_managed_timestamp_type.rs[0m [should fail to compile] ... [0m[32mok
+[0mtest [0m[1mtests/ui/g1_private_node.rs[0m [should fail to compile] ... [0m[32mok
+[0mtest [0m[1mtests/ui/g1_replica_create.rs[0m [should fail to compile] ... [0m[32mok
+[0mtest [0m[1mtests/ui/g1_replica_raw_execute.rs[0m [should fail to compile] ... [0m[32mok
+[0mtest [0m[1mtests/ui/g1_replica_raw_sql_execute.rs[0m [should fail to compile] ... [0m[32mok
+[0mtest [0m[1mtests/ui/ok_transaction_closure_send.rs[0m [should pass] ... [0m[32mok
+[0mtest [0m[1mtests/ui/ok_unmanaged_timestamp.rs[0m [should pass] ... [0m[32mok
+[0m
+
+test ui ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 40.92s
+
