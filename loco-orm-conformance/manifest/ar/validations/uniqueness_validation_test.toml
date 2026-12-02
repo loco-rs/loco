@@ -20,7 +20,7 @@ area = "validations"
 ruby = "test_validate_uniqueness_with_singleton_class"
 class = "UniquenessValidationTest"
 kind = "def"
-status = "port"
+status = "na(R09)"
 
 [[test]]
 id = "validations__uniqueness_validation__test_validate_uniqueness_with_alias_attribute"
@@ -29,7 +29,7 @@ area = "validations"
 ruby = "test_validate_uniqueness_with_alias_attribute"
 class = "UniquenessValidationTest"
 kind = "def"
-status = "port"
+status = "na(R11)"
 
 [[test]]
 id = "validations__uniqueness_validation__test_validates_uniqueness_with_nil_value"
@@ -56,7 +56,7 @@ area = "validations"
 ruby = "test_validate_uniqueness_when_integer_out_of_range"
 class = "UniquenessValidationTest"
 kind = "def"
-status = "port"
+status = "na(R04)"
 
 [[test]]
 id = "validations__uniqueness_validation__test_validate_uniqueness_when_integer_out_of_range_show_order_does_not_matter"
@@ -65,7 +65,7 @@ area = "validations"
 ruby = "test_validate_uniqueness_when_integer_out_of_range_show_order_does_not_matter"
 class = "UniquenessValidationTest"
 kind = "def"
-status = "port"
+status = "na(R04)"
 
 [[test]]
 id = "validations__uniqueness_validation__test_validates_uniqueness_with_newline_chars"
@@ -74,7 +74,7 @@ area = "validations"
 ruby = "test_validates_uniqueness_with_newline_chars"
 class = "UniquenessValidationTest"
 kind = "def"
-status = "port"
+status = "deferred(unique-case-insensitive)"
 
 [[test]]
 id = "validations__uniqueness_validation__test_validate_uniqueness_with_scope"
@@ -92,7 +92,7 @@ area = "validations"
 ruby = "test_validate_uniqueness_with_aliases"
 class = "UniquenessValidationTest"
 kind = "def"
-status = "port"
+status = "na(R11)"
 
 [[test]]
 id = "validations__uniqueness_validation__test_validate_uniqueness_with_scope_invalid_syntax"
@@ -101,7 +101,7 @@ area = "validations"
 ruby = "test_validate_uniqueness_with_scope_invalid_syntax"
 class = "UniquenessValidationTest"
 kind = "def"
-status = "port"
+status = "compile-fail"
 
 [[test]]
 id = "validations__uniqueness_validation__test_validate_uniqueness_with_object_scope"
@@ -128,7 +128,7 @@ area = "validations"
 ruby = "test_validate_uniqueness_with_composed_attribute_scope"
 class = "UniquenessValidationTest"
 kind = "def"
-status = "port"
+status = "na(R09)"
 
 [[test]]
 id = "validations__uniqueness_validation__test_validate_uniqueness_with_object_arg"
@@ -164,7 +164,7 @@ area = "validations"
 ruby = "test_validate_case_insensitive_uniqueness"
 class = "UniquenessValidationTest"
 kind = "def"
-status = "port"
+status = "deferred(unique-case-insensitive)"
 
 [[test]]
 id = "validations__uniqueness_validation__test_validate_case_sensitive_uniqueness_with_special_sql_like_chars"
@@ -182,7 +182,7 @@ area = "validations"
 ruby = "test_validate_case_insensitive_uniqueness_with_special_sql_like_chars"
 class = "UniquenessValidationTest"
 kind = "def"
-status = "port"
+status = "deferred(unique-case-insensitive)"
 
 [[test]]
 id = "validations__uniqueness_validation__test_validate_uniqueness_by_default_database_collation"
@@ -227,7 +227,8 @@ area = "validations"
 ruby = "test_validates_uniqueness_inside_scoping"
 class = "UniquenessValidationTest"
 kind = "def"
-status = "port"
+status = "na(R17)"
+decision = "D53"
 
 [[test]]
 id = "validations__uniqueness_validation__test_validate_uniqueness_with_columns_which_are_sql_keywords"
@@ -272,7 +273,7 @@ area = "validations"
 ruby = "test_validate_uniqueness_with_conditions"
 class = "UniquenessValidationTest"
 kind = "def"
-status = "port"
+status = "deferred(unique-conditions)"
 
 [[test]]
 id = "validations__uniqueness_validation__test_validate_uniqueness_with_non_callable_conditions_is_not_supported"
@@ -281,7 +282,7 @@ area = "validations"
 ruby = "test_validate_uniqueness_with_non_callable_conditions_is_not_supported"
 class = "UniquenessValidationTest"
 kind = "def"
-status = "port"
+status = "compile-fail"
 
 [[test]]
 id = "validations__uniqueness_validation__test_validate_uniqueness_with_conditions_with_record_arg"
@@ -290,7 +291,7 @@ area = "validations"
 ruby = "test_validate_uniqueness_with_conditions_with_record_arg"
 class = "UniquenessValidationTest"
 kind = "def"
-status = "port"
+status = "deferred(unique-conditions)"
 
 [[test]]
 id = "validations__uniqueness_validation__test_validate_uniqueness_on_existing_relation"
@@ -354,6 +355,7 @@ ruby = "test_validate_uniqueness_uuid"
 class = "UniquenessValidationTest"
 kind = "def"
 status = "port"
+dialects = ["postgres"]
 
 [[test]]
 id = "validations__uniqueness_validation__test_validate_uniqueness_regular_id"
@@ -371,7 +373,7 @@ area = "validations"
 ruby = "test_new_record"
 class = "UniquenessValidationWithIndexTest"
 kind = "def"
-status = "port"
+status = "na(R13)"
 
 [[test]]
 id = "validations__uniqueness_validation__test_changing_non_unique_attribute"
@@ -380,7 +382,7 @@ area = "validations"
 ruby = "test_changing_non_unique_attribute"
 class = "UniquenessValidationWithIndexTest"
 kind = "def"
-status = "port"
+status = "na(R13)"
 
 [[test]]
 id = "validations__uniqueness_validation__test_changing_unique_attribute"
@@ -389,7 +391,7 @@ area = "validations"
 ruby = "test_changing_unique_attribute"
 class = "UniquenessValidationWithIndexTest"
 kind = "def"
-status = "port"
+status = "na(R13)"
 
 [[test]]
 id = "validations__uniqueness_validation__test_changing_non_unique_attribute_and_unique_attribute_is_nil"
@@ -398,7 +400,7 @@ area = "validations"
 ruby = "test_changing_non_unique_attribute_and_unique_attribute_is_nil"
 class = "UniquenessValidationWithIndexTest"
 kind = "def"
-status = "port"
+status = "na(R13)"
 
 [[test]]
 id = "validations__uniqueness_validation__test_conditions"
@@ -407,7 +409,7 @@ area = "validations"
 ruby = "test_conditions"
 class = "UniquenessValidationWithIndexTest"
 kind = "def"
-status = "port"
+status = "na(R13)"
 
 [[test]]
 id = "validations__uniqueness_validation__test_case_sensitive"
@@ -416,7 +418,7 @@ area = "validations"
 ruby = "test_case_sensitive"
 class = "UniquenessValidationWithIndexTest"
 kind = "def"
-status = "port"
+status = "na(R13)"
 
 [[test]]
 id = "validations__uniqueness_validation__test_partial_index"
@@ -425,7 +427,7 @@ area = "validations"
 ruby = "test_partial_index"
 class = "UniquenessValidationWithIndexTest"
 kind = "def"
-status = "port"
+status = "na(R13)"
 
 [[test]]
 id = "validations__uniqueness_validation__test_non_unique_index"
@@ -434,7 +436,7 @@ area = "validations"
 ruby = "test_non_unique_index"
 class = "UniquenessValidationWithIndexTest"
 kind = "def"
-status = "port"
+status = "na(R13)"
 
 [[test]]
 id = "validations__uniqueness_validation__test_scope"
@@ -443,7 +445,7 @@ area = "validations"
 ruby = "test_scope"
 class = "UniquenessValidationWithIndexTest"
 kind = "def"
-status = "port"
+status = "na(R13)"
 
 [[test]]
 id = "validations__uniqueness_validation__test_uniqueness_on_relation"
@@ -452,7 +454,7 @@ area = "validations"
 ruby = "test_uniqueness_on_relation"
 class = "UniquenessValidationWithIndexTest"
 kind = "def"
-status = "port"
+status = "na(R13)"
 
 [[test]]
 id = "validations__uniqueness_validation__test_uniqueness_on_custom_relation_primary_key"
@@ -470,7 +472,7 @@ area = "validations"
 ruby = "test_index_of_sublist_of_columns"
 class = "UniquenessValidationWithIndexTest"
 kind = "def"
-status = "port"
+status = "na(R13)"
 
 [[test]]
 id = "validations__uniqueness_validation__test_index_of_columns_list_and_extra_columns"
@@ -479,7 +481,7 @@ area = "validations"
 ruby = "test_index_of_columns_list_and_extra_columns"
 class = "UniquenessValidationWithIndexTest"
 kind = "def"
-status = "port"
+status = "na(R13)"
 
 [[test]]
 id = "validations__uniqueness_validation__test_expression_index"
@@ -488,7 +490,7 @@ area = "validations"
 ruby = "test_expression_index"
 class = "UniquenessValidationWithIndexTest"
 kind = "def"
-status = "port"
+status = "na(R13)"
 
 [[test]]
 id = "validations__uniqueness_validation__test_uniqueness_validation_for_model_with_composite_key"
