@@ -33,7 +33,8 @@ area = "querying"
 ruby = "test_reverse_order"
 class = "RelationScopingTest"
 kind = "def"
-status = "port"
+status = "na(R03)"
+tags = ["t1e:was:port"]
 
 [[test]]
 id = "scoping__relation_scoping__test_reverse_order_with_arel_attribute"
@@ -78,7 +79,8 @@ area = "querying"
 ruby = "test_reverse_order_with_arel_attributes_and_strings"
 class = "RelationScopingTest"
 kind = "def"
-status = "port"
+status = "na(R03)"
+tags = ["t1e:was:port"]
 
 [[test]]
 id = "scoping__relation_scoping__test_double_reverse_order_produces_original_order"
@@ -87,7 +89,8 @@ area = "querying"
 ruby = "test_double_reverse_order_produces_original_order"
 class = "RelationScopingTest"
 kind = "def"
-status = "port"
+status = "na(R03)"
+tags = ["t1e:was:port"]
 
 [[test]]
 id = "scoping__relation_scoping__test_scoped_find"

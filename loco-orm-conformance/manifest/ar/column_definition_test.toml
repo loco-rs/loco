@@ -11,7 +11,8 @@ area = "migrations"
 ruby = "test_should_not_include_default_clause_when_default_is_null"
 class = "ActiveRecord::ConnectionAdapters::ColumnDefinitionTest"
 kind = "def"
-status = "port"
+status = "na(R12)"
+tags = ["t1e:was:port"]
 
 [[test]]
 id = "column_definition__test_should_include_default_clause_when_default_is_present"
@@ -20,7 +21,8 @@ area = "migrations"
 ruby = "test_should_include_default_clause_when_default_is_present"
 class = "ActiveRecord::ConnectionAdapters::ColumnDefinitionTest"
 kind = "def"
-status = "port"
+status = "na(R12)"
+tags = ["t1e:was:port"]
 
 [[test]]
 id = "column_definition__test_should_specify_not_null_if_null_option_is_false"
@@ -29,4 +31,5 @@ area = "migrations"
 ruby = "test_should_specify_not_null_if_null_option_is_false"
 class = "ActiveRecord::ConnectionAdapters::ColumnDefinitionTest"
 kind = "def"
-status = "port"
+status = "na(R12)"
+tags = ["t1e:was:port"]

@@ -47,7 +47,8 @@ area = "querying"
 ruby = "test_associated_merged_with_scope_on_association"
 class = "ActiveRecord::WhereChainTest"
 kind = "def"
-status = "port"
+status = "deferred(relation-merge)"
+tags = ["t1e:was:port"]
 
 [[test]]
 id = "relation__where_chain__test_associated_unscoped_merged_with_scope_on_association"
@@ -56,7 +57,8 @@ area = "querying"
 ruby = "test_associated_unscoped_merged_with_scope_on_association"
 class = "ActiveRecord::WhereChainTest"
 kind = "def"
-status = "port"
+status = "deferred(relation-merge)"
+tags = ["t1e:was:port"]
 
 [[test]]
 id = "relation__where_chain__test_associated_unscoped_merged_joined_with_scope_on_association"
@@ -65,7 +67,8 @@ area = "querying"
 ruby = "test_associated_unscoped_merged_joined_with_scope_on_association"
 class = "ActiveRecord::WhereChainTest"
 kind = "def"
-status = "port"
+status = "deferred(relation-merge)"
+tags = ["t1e:was:port"]
 
 [[test]]
 id = "relation__where_chain__test_associated_unscoped_merged_joined_extended_early_with_scope_on_association"
@@ -94,7 +97,8 @@ area = "querying"
 ruby = "test_associated_ordered_merged_with_scope_on_association"
 class = "ActiveRecord::WhereChainTest"
 kind = "def"
-status = "port"
+status = "deferred(relation-merge)"
+tags = ["t1e:was:port"]
 
 [[test]]
 id = "relation__where_chain__test_associated_ordered_merged_joined_with_scope_on_association"
@@ -103,7 +107,8 @@ area = "querying"
 ruby = "test_associated_ordered_merged_joined_with_scope_on_association"
 class = "ActiveRecord::WhereChainTest"
 kind = "def"
-status = "port"
+status = "deferred(relation-merge)"
+tags = ["t1e:was:port"]
 
 [[test]]
 id = "relation__where_chain__test_associated_with_enum"
@@ -112,7 +117,8 @@ area = "querying"
 ruby = "test_associated_with_enum"
 class = "ActiveRecord::WhereChainTest"
 kind = "def"
-status = "port"
+status = "deferred(association-scope)"
+tags = ["t1e:was:port"]
 
 [[test]]
 id = "relation__where_chain__test_associated_with_enum_ordered"
@@ -121,7 +127,8 @@ area = "querying"
 ruby = "test_associated_with_enum_ordered"
 class = "ActiveRecord::WhereChainTest"
 kind = "def"
-status = "port"
+status = "deferred(association-scope)"
+tags = ["t1e:was:port"]
 
 [[test]]
 id = "relation__where_chain__test_associated_with_enum_unscoped"
@@ -130,7 +137,8 @@ area = "querying"
 ruby = "test_associated_with_enum_unscoped"
 class = "ActiveRecord::WhereChainTest"
 kind = "def"
-status = "port"
+status = "deferred(association-scope)"
+tags = ["t1e:was:port"]
 
 [[test]]
 id = "relation__where_chain__test_associated_with_enum_extended_early"
@@ -231,7 +239,8 @@ area = "querying"
 ruby = "test_missing_merged_with_scope_on_association"
 class = "ActiveRecord::WhereChainTest"
 kind = "def"
-status = "port"
+status = "deferred(relation-merge)"
+tags = ["t1e:was:port"]
 
 [[test]]
 id = "relation__where_chain__test_missing_unscoped_merged_with_scope_on_association"
@@ -240,7 +249,8 @@ area = "querying"
 ruby = "test_missing_unscoped_merged_with_scope_on_association"
 class = "ActiveRecord::WhereChainTest"
 kind = "def"
-status = "port"
+status = "deferred(relation-merge)"
+tags = ["t1e:was:port"]
 
 [[test]]
 id = "relation__where_chain__test_missing_unscoped_merged_joined_with_scope_on_association"
@@ -249,7 +259,8 @@ area = "querying"
 ruby = "test_missing_unscoped_merged_joined_with_scope_on_association"
 class = "ActiveRecord::WhereChainTest"
 kind = "def"
-status = "port"
+status = "deferred(relation-merge)"
+tags = ["t1e:was:port"]
 
 [[test]]
 id = "relation__where_chain__test_missing_ordered_merged_with_scope_on_association"
@@ -258,7 +269,8 @@ area = "querying"
 ruby = "test_missing_ordered_merged_with_scope_on_association"
 class = "ActiveRecord::WhereChainTest"
 kind = "def"
-status = "port"
+status = "deferred(relation-merge)"
+tags = ["t1e:was:port"]
 
 [[test]]
 id = "relation__where_chain__test_missing_ordered_merged_joined_with_scope_on_association"
@@ -267,7 +279,8 @@ area = "querying"
 ruby = "test_missing_ordered_merged_joined_with_scope_on_association"
 class = "ActiveRecord::WhereChainTest"
 kind = "def"
-status = "port"
+status = "deferred(relation-merge)"
+tags = ["t1e:was:port"]
 
 [[test]]
 id = "relation__where_chain__test_missing_unscoped_merged_joined_extended_early_with_scope_on_association"
@@ -296,7 +309,8 @@ area = "querying"
 ruby = "test_missing_with_enum"
 class = "ActiveRecord::WhereChainTest"
 kind = "def"
-status = "port"
+status = "deferred(association-scope)"
+tags = ["t1e:was:port"]
 
 [[test]]
 id = "relation__where_chain__test_missing_with_enum_ordered"
@@ -305,7 +319,8 @@ area = "querying"
 ruby = "test_missing_with_enum_ordered"
 class = "ActiveRecord::WhereChainTest"
 kind = "def"
-status = "port"
+status = "deferred(association-scope)"
+tags = ["t1e:was:port"]
 
 [[test]]
 id = "relation__where_chain__test_missing_with_enum_unscoped"
@@ -314,7 +329,8 @@ area = "querying"
 ruby = "test_missing_with_enum_unscoped"
 class = "ActiveRecord::WhereChainTest"
 kind = "def"
-status = "port"
+status = "deferred(association-scope)"
+tags = ["t1e:was:port"]
 
 [[test]]
 id = "relation__where_chain__test_missing_with_enum_extended_early"

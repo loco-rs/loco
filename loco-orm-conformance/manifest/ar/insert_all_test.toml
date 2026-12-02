@@ -29,7 +29,8 @@ area = "persistence"
 ruby = "test_insert_with_type_casting_and_serialize_is_consistent"
 class = "InsertAllTest"
 kind = "def"
-status = "port"
+status = "deferred(insert-returning-columns)"
+tags = ["t1e:was:port"]
 
 [[test]]
 id = "insert_all__test_insert_all"
@@ -48,6 +49,7 @@ ruby = "test_insert_all_should_handle_empty_arrays"
 class = "InsertAllTest"
 kind = "def"
 status = "port"
+tags = ["spec-ambiguous:6.2"]
 
 [[test]]
 id = "insert_all__test_insert_all_raises_on_duplicate_records"
@@ -83,7 +85,8 @@ area = "persistence"
 ruby = "test_insert_all_returns_nothing_if_returning_is_empty"
 class = "InsertAllTest"
 kind = "def"
-status = "port"
+status = "deferred(insert-returning-columns)"
+tags = ["t1e:was:port"]
 
 [[test]]
 id = "insert_all__test_insert_all_returns_nothing_if_returning_is_false"
@@ -101,7 +104,8 @@ area = "persistence"
 ruby = "test_insert_all_returns_requested_fields"
 class = "InsertAllTest"
 kind = "def"
-status = "port"
+status = "deferred(insert-returning-columns)"
+tags = ["t1e:was:port"]
 
 [[test]]
 id = "insert_all__test_insert_all_returns_requested_sql_fields"
@@ -182,7 +186,8 @@ area = "persistence"
 ruby = "test_insert_all_will_raise_if_duplicates_are_skipped_only_for_a_certain_conflict_target"
 class = "InsertAllTest"
 kind = "def"
-status = "port"
+status = "deferred(upsert-expression-target)"
+tags = ["t1e:was:port"]
 
 [[test]]
 id = "insert_all__test_insert_all_and_upsert_all_with_index_finding_options"
@@ -191,7 +196,8 @@ area = "persistence"
 ruby = "test_insert_all_and_upsert_all_with_index_finding_options"
 class = "InsertAllTest"
 kind = "def"
-status = "port"
+status = "deferred(schema-reflection)"
+tags = ["t1e:was:port"]
 
 [[test]]
 id = "insert_all__test_insert_all_and_upsert_all_with_expression_index"
@@ -209,7 +215,8 @@ area = "persistence"
 ruby = "test_insert_all_and_upsert_all_raises_when_index_is_missing"
 class = "InsertAllTest"
 kind = "def"
-status = "port"
+status = "deferred(schema-reflection)"
+tags = ["t1e:was:port"]
 
 [[test]]
 id = "insert_all__test_insert_all_and_upsert_all_finds_index_with_inverted_unique_by_columns"
@@ -247,7 +254,8 @@ area = "persistence"
 ruby = "test_insert_all_and_upsert_all_raises_when_no_unique_index_found_for_composite_primary_key"
 class = "InsertAllTest"
 kind = "def"
-status = "port"
+status = "compile-fail"
+tags = ["t1e:was:port"]
 
 [[test]]
 id = "insert_all__test_insert_all_and_upsert_all_works_with_composite_primary_keys_when_unique_by_is_not_provided"
@@ -407,7 +415,8 @@ area = "persistence"
 ruby = "test_upsert_all_updates_existing_record_by_configured_primary_key_fails_when_database_supports_insert_conflict_target"
 class = "InsertAllTest"
 kind = "def"
-status = "port"
+status = "compile-fail"
+tags = ["t1e:was:port"]
 
 [[test]]
 id = "insert_all__test_upsert_all_does_not_update_readonly_attributes"
@@ -425,7 +434,8 @@ area = "persistence"
 ruby = "test_upsert_all_does_not_update_primary_keys"
 class = "InsertAllTest"
 kind = "def"
-status = "port"
+status = "deferred(upsert-expression-target)"
+tags = ["t1e:was:port"]
 
 [[test]]
 id = "insert_all__test_upsert_all_passing_both_on_duplicate_and_update_only_will_raise_an_error"
@@ -461,7 +471,8 @@ area = "persistence"
 ruby = "test_upsert_all_does_not_perform_an_upsert_if_a_partial_index_doesnt_apply"
 class = "InsertAllTest"
 kind = "def"
-status = "port"
+status = "deferred(upsert-expression-target)"
+tags = ["t1e:was:port"]
 
 [[test]]
 id = "insert_all__test_upsert_all_does_not_touch_updated_at_when_values_do_not_change"
@@ -479,7 +490,8 @@ area = "persistence"
 ruby = "test_upsert_all_touches_updated_at_and_updated_on_when_values_change"
 class = "InsertAllTest"
 kind = "def"
-status = "port"
+status = "deferred(record-timestamps)"
+tags = ["t1e:was:port"]
 
 [[test]]
 id = "insert_all__test_upsert_all_respects_updated_at_precision_when_touched_implicitly"
@@ -488,7 +500,8 @@ area = "persistence"
 ruby = "test_upsert_all_respects_updated_at_precision_when_touched_implicitly"
 class = "InsertAllTest"
 kind = "def"
-status = "port"
+status = "deferred(record-timestamps)"
+tags = ["t1e:was:port"]
 
 [[test]]
 id = "insert_all__test_upsert_all_uses_given_updated_at_over_implicit_updated_at"
@@ -506,7 +519,8 @@ area = "persistence"
 ruby = "test_upsert_all_uses_given_updated_on_over_implicit_updated_on"
 class = "InsertAllTest"
 kind = "def"
-status = "port"
+status = "deferred(record-timestamps)"
+tags = ["t1e:was:port"]
 
 [[test]]
 id = "insert_all__test_upsert_all_implicitly_sets_timestamps_on_create_when_model_record_timestamps_is_true"
@@ -524,7 +538,8 @@ area = "persistence"
 ruby = "test_upsert_all_does_not_implicitly_set_timestamps_on_create_when_model_record_timestamps_is_true_but_overridden"
 class = "InsertAllTest"
 kind = "def"
-status = "port"
+status = "deferred(record-timestamps)"
+tags = ["t1e:was:port"]
 
 [[test]]
 id = "insert_all__test_upsert_all_does_not_implicitly_set_timestamps_on_create_when_model_record_timestamps_is_false"
@@ -569,7 +584,8 @@ area = "persistence"
 ruby = "test_upsert_all_does_not_implicitly_set_timestamps_on_update_when_model_record_timestamps_is_true_but_overridden"
 class = "InsertAllTest"
 kind = "def"
-status = "port"
+status = "deferred(record-timestamps)"
+tags = ["t1e:was:port"]
 
 [[test]]
 id = "insert_all__test_upsert_all_does_not_implicitly_set_timestamps_on_update_when_model_record_timestamps_is_false"
@@ -655,9 +671,9 @@ area = "persistence"
 ruby = "test_insert_all_resets_relation"
 class = "InsertAllTest"
 kind = "def"
-status = "port"
+status = "deferred(association-insert-all)"
 decision = "D61"
-tags = ["was:na(R01)"]
+tags = ["was:na(R01)", "t1e:was:port"]
 
 [[test]]
 id = "insert_all__test_insert_all_create_with"
@@ -706,9 +722,9 @@ area = "persistence"
 ruby = "test_upsert_all_resets_relation"
 class = "InsertAllTest"
 kind = "def"
-status = "port"
+status = "deferred(association-insert-all)"
 decision = "D61"
-tags = ["was:na(R01)"]
+tags = ["was:na(R01)", "t1e:was:port"]
 
 [[test]]
 id = "insert_all__test_upsert_all_create_with"
