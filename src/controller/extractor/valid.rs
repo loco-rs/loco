@@ -62,9 +62,9 @@ use axum::{
     body::{Body, Bytes},
     extract::{
         rejection::{BytesRejection, FormRejection, JsonRejection},
-        FromRequest, Request,
+        FromRequest, FromRequestParts, Request,
     },
-    http::Method,
+    http::{request::Parts, Method, Uri},
     response::{IntoResponse, Response},
 };
 use serde::de::DeserializeOwned;
@@ -112,6 +112,12 @@ pub trait ValidPayload: sealed::Sealed + Sized {
     fn input(raw: &[u8]) -> Value;
 }
 
+/// The extractors [`Valid`] reads a body with: `Json<T>` and `Form<T>`.
+/// `Valid<Query<T>>` is a `FromRequestParts` instead, so it may sit anywhere
+/// in the argument list. Sealed through [`ValidPayload`].
+#[doc(hidden)]
+pub trait ValidBody: ValidPayload {}
+
 /// Reads the body once, within the configured body limit, and hands back a
 /// request that still has it.
 async fn buffer_body<S: Send + Sync>(
@@ -134,6 +140,9 @@ fn urlencoded_input(raw: &[u8]) -> Value {
 }
 
 impl<T> sealed::Sealed for axum::Json<T> {}
+impl<T: DeserializeOwned> ValidBody for axum::Json<T> {}
+impl<T: DeserializeOwned> ValidBody for crate::controller::Json<T> {}
+impl<T: DeserializeOwned> ValidBody for axum::Form<T> {}
 impl<T: DeserializeOwned> ValidPayload for axum::Json<T> {
     type Inner = T;
 
@@ -200,6 +209,16 @@ impl<T: DeserializeOwned> ValidPayload for axum::Form<T> {
     }
 }
 
+/// The query string of `uri`, parsed.
+fn query_payload<T: DeserializeOwned>(
+    uri: &Uri,
+) -> Result<(axum::extract::Query<T>, Bytes), Error> {
+    let raw = Bytes::copy_from_slice(uri.query().unwrap_or_default().as_bytes());
+    let payload = axum::extract::Query::<T>::try_from_uri(uri)
+        .map_err(|rejection| Error::BadRequest(format!("Invalid query string: {rejection}")))?;
+    Ok((payload, raw))
+}
+
 impl<T> sealed::Sealed for axum::extract::Query<T> {}
 impl<T: DeserializeOwned> ValidPayload for axum::extract::Query<T> {
     type Inner = T;
@@ -211,10 +230,7 @@ impl<T: DeserializeOwned> ValidPayload for axum::extract::Query<T> {
     // The trait method is `async`; nothing here awaits.
     #[allow(clippy::unused_async_trait_impl)]
     async fn extract<S: Send + Sync>(req: Request, _state: &S) -> Result<(Self, Bytes), Error> {
-        let raw = Bytes::copy_from_slice(req.uri().query().unwrap_or_default().as_bytes());
-        let payload = Self::try_from_uri(req.uri())
-            .map_err(|rejection| Error::BadRequest(format!("Invalid query string: {rejection}")))?;
-        Ok((payload, raw))
+        query_payload(req.uri())
     }
 
     fn input(raw: &[u8]) -> Value {
@@ -247,6 +263,13 @@ pub enum Invalid {
     Body(Error),
     /// A [`ValidateWith`] rule could not be checked, for example because the
     /// database query failed. This is a server error, not the caller's.
+    ///
+    /// It carries the underlying error, and converting the rejection into a
+    /// response (or an [`Error`]) yields that error's own status, normally a
+    /// `500`. Unlike [`Invalid::Fields`] there is nothing to show the user, so
+    /// a form handler should not flash it: [`Invalid::flash`] returns it as
+    /// `Err` so that `?` surfaces the failure instead of redirecting back to a
+    /// form that would fail the same way.
     Failed(Error),
 }
 
@@ -346,7 +369,7 @@ pub struct Valid<E>(pub E);
 impl<S, E> FromRequest<S> for Valid<E>
 where
     S: Send + Sync,
-    E: ValidPayload,
+    E: ValidBody,
     E::Inner: ValidatorTrait,
 {
     type Rejection = Invalid;
@@ -357,6 +380,29 @@ where
             return Err(Invalid::Fields {
                 errors,
                 input: E::input(&raw),
+            });
+        }
+        Ok(Self(payload))
+    }
+}
+
+/// `Valid<Query<T>>` reads the URI only, so it is a `FromRequestParts` and may
+/// sit anywhere in the argument list, not just last.
+impl<S, T> FromRequestParts<S> for Valid<axum::extract::Query<T>>
+where
+    S: Send + Sync,
+    T: DeserializeOwned + ValidatorTrait,
+{
+    type Rejection = Invalid;
+
+    // Nothing here awaits; the trait method is `async`.
+    #[allow(clippy::unused_async_trait_impl)]
+    async fn from_request_parts(parts: &mut Parts, _state: &S) -> Result<Self, Self::Rejection> {
+        let (payload, raw) = query_payload::<T>(&parts.uri).map_err(Invalid::Body)?;
+        if let Err(errors) = payload.inner().validate() {
+            return Err(Invalid::Fields {
+                errors,
+                input: <axum::extract::Query<T> as ValidPayload>::input(&raw),
             });
         }
         Ok(Self(payload))
@@ -436,6 +482,10 @@ impl<'a> Rules<'a> {
     /// Fails `field` with "has already been taken" when a row already has
     /// `value` in `column` (Rails: `validates :slug, uniqueness: true`).
     ///
+    /// A `NULL` value (an `Option` that is `None`) is skipped: unique indexes
+    /// do not count `NULL`s as equal either, and an optional field left empty
+    /// has nothing to collide with.
+    ///
     /// This check is a courtesy to the user, not the guarantee: two requests
     /// can both pass it. Keep the unique index; the request that loses that
     /// race gets `ModelError::EntityAlreadyExists` (`409`) from the insert.
@@ -452,6 +502,10 @@ impl<'a> Rules<'a> {
     where
         C: sea_orm::ColumnTrait + Send,
     {
+        let value = value.into();
+        if is_null(&value) {
+            return Ok(());
+        }
         let condition = sea_orm::Condition::all().add(column.eq(value));
         if self.any::<C>(condition).await? {
             self.add(field, taken());
@@ -460,7 +514,8 @@ impl<'a> Rules<'a> {
     }
 
     /// [`unique`](Self::unique) for an update: the row whose `pk_column` is
-    /// `pk` is not counted, so a record does not collide with itself.
+    /// `pk` is not counted, so a record does not collide with itself. A `NULL`
+    /// value is skipped, as in `unique`.
     ///
     /// # Errors
     ///
@@ -476,6 +531,10 @@ impl<'a> Rules<'a> {
     where
         C: sea_orm::ColumnTrait + Send,
     {
+        let value = value.into();
+        if is_null(&value) {
+            return Ok(());
+        }
         let condition = sea_orm::Condition::all()
             .add(column.eq(value))
             .add(pk_column.ne(pk));
@@ -563,6 +622,12 @@ impl<'a> Rules<'a> {
             .limit(1);
         Ok(self.db.query_one(&select).await?.is_some())
     }
+}
+
+/// Whether `value` is a SQL `NULL` of any type.
+#[cfg(feature = "with-db")]
+fn is_null(value: &sea_orm::sea_query::Value) -> bool {
+    *value == value.as_null()
 }
 
 #[cfg(feature = "with-db")]
@@ -668,6 +733,13 @@ mod tests {
             .uri(format!("/?{query}"))
             .body(Body::empty())
             .unwrap()
+    }
+
+    async fn query_valid(
+        req: HttpRequest<Body>,
+    ) -> Result<Valid<axum::extract::Query<Signup>>, Invalid> {
+        let (mut parts, _) = req.into_parts();
+        Valid::<axum::extract::Query<Signup>>::from_request_parts(&mut parts, &()).await
     }
 
     fn fields(invalid: Invalid) -> (ModelValidationErrors, Value) {
@@ -788,19 +860,14 @@ mod tests {
     #[tokio::test]
     async fn query_passes() {
         let req = query_request("username=alice&email=alice%40example.com");
-        let Valid(axum::extract::Query(signup)) =
-            Valid::<axum::extract::Query<Signup>>::from_request(req, &())
-                .await
-                .unwrap();
+        let Valid(axum::extract::Query(signup)) = query_valid(req).await.unwrap();
         assert_eq!(signup.username, "alice");
     }
 
     #[tokio::test]
     async fn query_field_failure_carries_errors_and_input() {
         let req = query_request("username=al&email=alice%40example.com");
-        let invalid = Valid::<axum::extract::Query<Signup>>::from_request(req, &())
-            .await
-            .unwrap_err();
+        let invalid = query_valid(req).await.unwrap_err();
         let (errors, input) = fields(invalid);
         assert!(errors.errors.contains_key("username"));
         assert_eq!(
@@ -812,14 +879,35 @@ mod tests {
     #[tokio::test]
     async fn query_missing_field_is_a_body_rejection() {
         let req = query_request("username=alice");
-        let invalid = Valid::<axum::extract::Query<Signup>>::from_request(req, &())
-            .await
-            .unwrap_err();
+        let invalid = query_valid(req).await.unwrap_err();
         assert!(
             matches!(invalid, Invalid::Body(Error::BadRequest(_))),
             "{invalid:?}"
         );
         assert_eq!(invalid.into_response().status(), StatusCode::BAD_REQUEST);
+    }
+
+    /// `Valid<Query<T>>` is a `FromRequestParts`, so it may precede a body
+    /// extractor.
+    #[tokio::test]
+    async fn query_may_come_before_the_body() {
+        use axum::{routing::post, Router};
+        use tower::ServiceExt;
+
+        async fn handler(
+            Valid(axum::extract::Query(q)): Valid<axum::extract::Query<Signup>>,
+            body: String,
+        ) -> String {
+            format!("{}:{body}", q.username)
+        }
+        let app = Router::new().route("/", post(handler));
+        let req = HttpRequest::builder()
+            .method(http::Method::POST)
+            .uri("/?username=alice&email=alice%40example.com")
+            .body(Body::from("payload"))
+            .unwrap();
+        let res = app.oneshot(req).await.unwrap();
+        assert_eq!(res.status(), StatusCode::OK);
     }
 
     #[tokio::test]

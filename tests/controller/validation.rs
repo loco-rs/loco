@@ -329,6 +329,27 @@ async fn unique_except_ignores_self() {
 }
 
 #[tokio::test]
+async fn unique_skips_a_null_value() {
+    let db = database().await;
+    let mut rules = Rules::new(&db);
+    rules
+        .unique("slug", posts::Column::Slug, None::<String>)
+        .await
+        .unwrap();
+    rules
+        .unique_except(
+            "slug",
+            posts::Column::Slug,
+            None::<String>,
+            posts::Column::Id,
+            1,
+        )
+        .await
+        .unwrap();
+    assert!(rules.is_empty());
+}
+
+#[tokio::test]
 async fn a_rule_that_cannot_be_checked_is_a_500() {
     let mut ctx = context(ValidationResponse::UnprocessableEntity).await;
     ctx.db

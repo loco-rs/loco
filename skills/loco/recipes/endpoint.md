@@ -539,7 +539,7 @@ run, and the handler only sees a value that passed. Rails' strong params plus
 ```rust no-syntax-check="handler fragment; the model is the app's"
 #[derive(Debug, Deserialize, Validate)]
 pub struct CreatePost {
-    #[validate(length(min = 1, message = "can't be blank"))]
+    #[validate(custom(function = "loco_rs::validation::not_blank"))]
     pub title: String,
     pub slug: String,
     pub category_id: i64,
