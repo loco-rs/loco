@@ -27,12 +27,13 @@ pub struct Paragraph {
     pub book_id: Option<i64>,
 }
 
-/// Table `parrot_treasures` (postgres+sqlite).
-#[model(table = "parrot_treasures", key = none)]
-pub struct ParrotTreasure {
-    pub parrot_id: Option<i64>,
-    pub treasure_id: Option<i64>,
-}
+// Table `parrot_treasures` (postgres+sqlite).
+// NOT GENERATED: no primary key; loco-orm does not support `#[model(key = ..)]` yet.
+// #[model(table = "parrot_treasures")]
+// pub struct ParrotTreasure {
+//     pub parrot_id: Option<i64>,
+//     pub treasure_id: Option<i64>,
+// }
 
 /// Table `parrots` (postgres+sqlite).
 #[model(table = "parrots")]
@@ -48,25 +49,29 @@ pub struct Parrot {
     pub updated_count: Option<i32>,
     #[column(default)]
     pub integer: Option<i32>,
+    #[timestamp(none)]
     pub created_at: Option<NaiveDateTime>,
     pub created_on: Option<NaiveDateTime>,
+    #[timestamp(none)]
     pub updated_at: Option<NaiveDateTime>,
     pub updated_on: Option<NaiveDateTime>,
 }
 
-/// Table `parrots_pirates` (postgres+sqlite).
-#[model(table = "parrots_pirates", key = none)]
-pub struct ParrotsPirate {
-    pub parrot_id: Option<i64>,
-    pub pirate_id: Option<i64>,
-}
+// Table `parrots_pirates` (postgres+sqlite).
+// NOT GENERATED: no primary key; loco-orm does not support `#[model(key = ..)]` yet.
+// #[model(table = "parrots_pirates")]
+// pub struct ParrotsPirate {
+//     pub parrot_id: Option<i64>,
+//     pub pirate_id: Option<i64>,
+// }
 
-/// Table `parrots_treasures` (postgres+sqlite).
-#[model(table = "parrots_treasures", key = none)]
-pub struct ParrotsTreasure {
-    pub parrot_id: Option<i64>,
-    pub treasure_id: Option<i64>,
-}
+// Table `parrots_treasures` (postgres+sqlite).
+// NOT GENERATED: no primary key; loco-orm does not support `#[model(key = ..)]` yet.
+// #[model(table = "parrots_treasures")]
+// pub struct ParrotsTreasure {
+//     pub parrot_id: Option<i64>,
+//     pub treasure_id: Option<i64>,
+// }
 
 /// Table `people` (postgres+sqlite).
 #[model(table = "people")]
@@ -91,16 +96,19 @@ pub struct People {
     pub born_at: Option<NaiveDateTime>,
     #[column(default)]
     pub cars_count: Option<i32>,
+    #[timestamp(none)]
     pub created_at: NaiveDateTime,
+    #[timestamp(none)]
     pub updated_at: NaiveDateTime,
 }
 
-/// Table `peoples_treasures` (postgres+sqlite).
-#[model(table = "peoples_treasures", key = none)]
-pub struct PeoplesTreasure {
-    pub rich_person_id: Option<i32>,
-    pub treasure_id: Option<i32>,
-}
+// Table `peoples_treasures` (postgres+sqlite).
+// NOT GENERATED: no primary key; loco-orm does not support `#[model(key = ..)]` yet.
+// #[model(table = "peoples_treasures")]
+// pub struct PeoplesTreasure {
+//     pub rich_person_id: Option<i32>,
+//     pub treasure_id: Option<i32>,
+// }
 
 /// Table `personal_legacy_things` (postgres+sqlite).
 #[model(table = "personal_legacy_things")]
@@ -120,7 +128,9 @@ pub struct Pet {
     pub name: Option<String>,
     pub owner_id: Option<i32>,
     pub integer: Option<i32>,
+    #[timestamp(none)]
     pub created_at: NaiveDateTime,
+    #[timestamp(none)]
     pub updated_at: NaiveDateTime,
 }
 
@@ -144,11 +154,12 @@ pub struct Pirate {
     pub updated_on: Option<NaiveDateTime>,
 }
 
-/// Table `pk_autopopulated_by_a_trigger_records` (postgres only).
-#[model(table = "pk_autopopulated_by_a_trigger_records", key = none)]
-pub struct PkAutopopulatedByATriggerRecord {
-    pub id: i32,
-}
+// Table `pk_autopopulated_by_a_trigger_records` (postgres only).
+// NOT GENERATED: no primary key; loco-orm does not support `#[model(key = ..)]` yet.
+// #[model(table = "pk_autopopulated_by_a_trigger_records")]
+// pub struct PkAutopopulatedByATriggerRecord {
+//     pub id: i32,
+// }
 
 /// Table `post_comments_counts` (postgres+sqlite).
 #[model(table = "post_comments_counts")]
@@ -179,14 +190,15 @@ pub struct PostgresqlOid {
     // unmapped: obj_id oid
 }
 
-/// Table `postgresql_partitioned_table` (postgres only).
-/// Inherits the columns of `postgresql_partitioned_table_parent` (PostgreSQL INHERITS).
-#[model(table = "postgresql_partitioned_table", key = none)]
-pub struct PostgresqlPartitionedTable {
-    #[column(default)]
-    pub id: i32,
-    pub number: Option<i32>,
-}
+// Table `postgresql_partitioned_table` (postgres only).
+// NOT GENERATED: no primary key; loco-orm does not support `#[model(key = ..)]` yet.
+// /// Inherits the columns of `postgresql_partitioned_table_parent` (PostgreSQL INHERITS).
+// #[model(table = "postgresql_partitioned_table")]
+// pub struct PostgresqlPartitionedTable {
+//     #[column(default)]
+//     pub id: i32,
+//     pub number: Option<i32>,
+// }
 
 /// Table `postgresql_partitioned_table_parent` (postgres only).
 #[model(table = "postgresql_partitioned_table_parent")]

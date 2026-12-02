@@ -13,9 +13,10 @@ pub struct Job {
     pub ideal_reference_id: Option<i32>,
 }
 
-/// Table `jobs_pool` (postgres+sqlite).
-#[model(table = "jobs_pool", key = none)]
-pub struct JobsPool {
-    pub job_id: i64,
-    pub user_id: i64,
-}
+// Table `jobs_pool` (postgres+sqlite).
+// NOT GENERATED: no primary key; loco-orm does not support `#[model(key = ..)]` yet.
+// #[model(table = "jobs_pool")]
+// pub struct JobsPool {
+//     pub job_id: i64,
+//     pub user_id: i64,
+// }

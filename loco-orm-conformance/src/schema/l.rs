@@ -22,12 +22,13 @@ pub struct Lesson {
     pub name: Option<String>,
 }
 
-/// Table `lessons_students` (postgres+sqlite).
-#[model(table = "lessons_students", key = none)]
-pub struct LessonsStudent {
-    pub lesson_id: Option<i64>,
-    pub student_id: Option<i64>,
-}
+// Table `lessons_students` (postgres+sqlite).
+// NOT GENERATED: no primary key; loco-orm does not support `#[model(key = ..)]` yet.
+// #[model(table = "lessons_students")]
+// pub struct LessonsStudent {
+//     pub lesson_id: Option<i64>,
+//     pub student_id: Option<i64>,
+// }
 
 /// Table `limitless_fields` (postgres only).
 #[model(table = "limitless_fields")]
@@ -81,7 +82,9 @@ pub struct LockWithoutDefault {
     pub id: Id<LockWithoutDefault>,
     pub title: Option<String>,
     pub lock_version: Option<i32>,
+    #[timestamp(none)]
     pub created_at: Option<NaiveDateTime>,
+    #[timestamp(none)]
     pub updated_at: Option<NaiveDateTime>,
 }
 
@@ -91,6 +94,8 @@ pub struct LockWithoutDefaultsCust {
     pub id: Id<LockWithoutDefaultsCust>,
     pub title: Option<String>,
     pub custom_lock_version: Option<i32>,
+    #[timestamp(none)]
     pub created_at: Option<NaiveDateTime>,
+    #[timestamp(none)]
     pub updated_at: Option<NaiveDateTime>,
 }

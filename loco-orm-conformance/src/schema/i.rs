@@ -55,6 +55,7 @@ pub struct Interest {
 pub struct Invoice {
     pub id: Id<Invoice>,
     pub balance: Option<i32>,
+    #[timestamp(none)]
     pub updated_at: Option<NaiveDateTime>,
 }
 

@@ -39,17 +39,20 @@ pub struct Car {
     pub custom_tires_count: Option<i32>,
     #[column(default)]
     pub lock_version: i32,
+    #[timestamp(none)]
     pub created_at: NaiveDateTime,
+    #[timestamp(none)]
     pub updated_at: NaiveDateTime,
 }
 
-/// Table `carts` (postgres+sqlite).
-#[model(table = "carts", key = (shop_id, id))]
-pub struct Cart {
-    pub id: i64,
-    pub shop_id: i64,
-    pub title: Option<String>,
-}
+// Table `carts` (postgres+sqlite).
+// NOT GENERATED: 2-column primary key; loco-orm does not support `#[model(key = ..)]` yet.
+// #[model(table = "carts", key = (shop_id, id))]
+// pub struct Cart {
+//     pub id: i64,
+//     pub shop_id: i64,
+//     pub title: Option<String>,
+// }
 
 /// Table `categories` (postgres+sqlite).
 #[model(table = "categories")]
@@ -107,7 +110,9 @@ pub struct Chef {
     pub department_id: Option<i32>,
     pub employable_list_type: Option<String>,
     pub employable_list_id: Option<i32>,
+    #[timestamp(none)]
     pub created_at: NaiveDateTime,
+    #[timestamp(none)]
     pub updated_at: NaiveDateTime,
 }
 
@@ -206,6 +211,7 @@ pub struct Comment {
     pub origin_id: Option<i32>,
     pub origin_type: Option<String>,
     pub developer_id: Option<i32>,
+    #[timestamp(none)]
     pub updated_at: Option<NaiveDateTime>,
     pub deleted_at: Option<NaiveDateTime>,
     pub comments: Option<i32>,
@@ -240,18 +246,23 @@ pub struct Computer {
     #[column(name = "extendedWarranty")]
     pub extended_warranty: i32,
     pub timezone: Option<i32>,
+    #[timestamp(none)]
     pub created_at: NaiveDateTime,
+    #[timestamp(none)]
     pub updated_at: NaiveDateTime,
 }
 
-/// Table `computers_developers` (postgres+sqlite).
-#[model(table = "computers_developers", key = none)]
-pub struct ComputersDeveloper {
-    pub computer_id: Option<i64>,
-    pub developer_id: Option<i64>,
-    pub created_at: NaiveDateTime,
-    pub updated_at: NaiveDateTime,
-}
+// Table `computers_developers` (postgres+sqlite).
+// NOT GENERATED: no primary key; loco-orm does not support `#[model(key = ..)]` yet.
+// #[model(table = "computers_developers")]
+// pub struct ComputersDeveloper {
+//     pub computer_id: Option<i64>,
+//     pub developer_id: Option<i64>,
+//     #[timestamp(none)]
+//     pub created_at: NaiveDateTime,
+//     #[timestamp(none)]
+//     pub updated_at: NaiveDateTime,
+// }
 
 /// Table `content` (postgres+sqlite).
 #[model(table = "content")]
@@ -288,12 +299,13 @@ pub struct Country {
     pub name: Option<String>,
 }
 
-/// Table `countries_treaties` (postgres+sqlite).
-#[model(table = "countries_treaties", key = (country_id, treaty_id))]
-pub struct CountriesTreaty {
-    pub country_id: String,
-    pub treaty_id: String,
-}
+// Table `countries_treaties` (postgres+sqlite).
+// NOT GENERATED: 2-column primary key; loco-orm does not support `#[model(key = ..)]` yet.
+// #[model(table = "countries_treaties", key = (country_id, treaty_id))]
+// pub struct CountriesTreaty {
+//     pub country_id: String,
+//     pub treaty_id: String,
+// }
 
 /// Table `cpk_authors` (postgres+sqlite).
 #[model(table = "cpk_authors")]
@@ -302,16 +314,17 @@ pub struct CpkAuthor {
     pub name: Option<String>,
 }
 
-/// Table `cpk_books` (postgres+sqlite).
-#[model(table = "cpk_books", key = (author_id, id))]
-pub struct CpkBook {
-    pub author_id: i32,
-    pub id: i32,
-    pub title: Option<String>,
-    pub revision: Option<i32>,
-    pub order_id: Option<i32>,
-    pub shop_id: Option<i32>,
-}
+// Table `cpk_books` (postgres+sqlite).
+// NOT GENERATED: 2-column primary key; loco-orm does not support `#[model(key = ..)]` yet.
+// #[model(table = "cpk_books", key = (author_id, id))]
+// pub struct CpkBook {
+//     pub author_id: i32,
+//     pub id: i32,
+//     pub title: Option<String>,
+//     pub revision: Option<i32>,
+//     pub order_id: Option<i32>,
+//     pub shop_id: Option<i32>,
+// }
 
 /// Table `cpk_car_reviews` (postgres+sqlite).
 #[model(table = "cpk_car_reviews")]
@@ -323,21 +336,23 @@ pub struct CpkCarReview {
     pub rating: Option<i32>,
 }
 
-/// Table `cpk_cars` (postgres+sqlite).
-#[model(table = "cpk_cars", key = (make, model))]
-pub struct CpkCar {
-    pub make: String,
-    pub model: String,
-}
+// Table `cpk_cars` (postgres+sqlite).
+// NOT GENERATED: 2-column primary key; loco-orm does not support `#[model(key = ..)]` yet.
+// #[model(table = "cpk_cars", key = (make, model))]
+// pub struct CpkCar {
+//     pub make: String,
+//     pub model: String,
+// }
 
-/// Table `cpk_chapters` (postgres+sqlite).
-#[model(table = "cpk_chapters", key = (author_id, id))]
-pub struct CpkChapter {
-    pub author_id: i32,
-    pub id: i32,
-    pub book_id: Option<i32>,
-    pub title: Option<String>,
-}
+// Table `cpk_chapters` (postgres+sqlite).
+// NOT GENERATED: 2-column primary key; loco-orm does not support `#[model(key = ..)]` yet.
+// #[model(table = "cpk_chapters", key = (author_id, id))]
+// pub struct CpkChapter {
+//     pub author_id: i32,
+//     pub id: i32,
+//     pub book_id: Option<i32>,
+//     pub title: Option<String>,
+// }
 
 /// Table `cpk_comments` (postgres+sqlite).
 #[model(table = "cpk_comments")]
@@ -357,14 +372,15 @@ pub struct CpkOrderAgreement {
     pub signature: Option<String>,
 }
 
-/// Table `cpk_order_tags` (postgres+sqlite).
-#[model(table = "cpk_order_tags", key = (order_id, tag_id))]
-pub struct CpkOrderTag {
-    pub order_id: i32,
-    pub tag_id: i32,
-    pub attached_by: Option<String>,
-    pub attached_reason: Option<String>,
-}
+// Table `cpk_order_tags` (postgres+sqlite).
+// NOT GENERATED: 2-column primary key; loco-orm does not support `#[model(key = ..)]` yet.
+// #[model(table = "cpk_order_tags", key = (order_id, tag_id))]
+// pub struct CpkOrderTag {
+//     pub order_id: i32,
+//     pub tag_id: i32,
+//     pub attached_by: Option<String>,
+//     pub attached_reason: Option<String>,
+// }
 
 /// Table `cpk_orders` (postgres+sqlite).
 #[model(table = "cpk_orders")]
@@ -374,23 +390,27 @@ pub struct CpkOrder {
     pub status: Option<String>,
     #[column(default)]
     pub books_count: Option<i32>,
+    #[timestamp(none)]
     pub created_at: NaiveDateTime,
+    #[timestamp(none)]
     pub updated_at: NaiveDateTime,
 }
 
-/// Table `cpk_postgresql_identity_table` (postgres only).
-#[model(table = "cpk_postgresql_identity_table", key = (another_id, id))]
-pub struct CpkPostgresqlIdentityTable {
-    pub another_id: i32,
-    pub id: i32,
-}
+// Table `cpk_postgresql_identity_table` (postgres only).
+// NOT GENERATED: 2-column primary key; loco-orm does not support `#[model(key = ..)]` yet.
+// #[model(table = "cpk_postgresql_identity_table", key = (another_id, id))]
+// pub struct CpkPostgresqlIdentityTable {
+//     pub another_id: i32,
+//     pub id: i32,
+// }
 
-/// Table `cpk_posts` (postgres+sqlite).
-#[model(table = "cpk_posts", key = (title, author))]
-pub struct CpkPost {
-    pub title: String,
-    pub author: String,
-}
+// Table `cpk_posts` (postgres+sqlite).
+// NOT GENERATED: 2-column primary key; loco-orm does not support `#[model(key = ..)]` yet.
+// #[model(table = "cpk_posts", key = (title, author))]
+// pub struct CpkPost {
+//     pub title: String,
+//     pub author: String,
+// }
 
 /// Table `cpk_posts_tags` (postgres+sqlite).
 #[model(table = "cpk_posts_tags")]

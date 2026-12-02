@@ -15,6 +15,7 @@ pub struct Account {
     pub credit_limit: Option<i32>,
     pub status: Option<String>,
     pub aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa: Option<i32>,
+    #[timestamp(none)]
     pub updated_at: Option<NaiveDateTime>,
 }
 
@@ -91,7 +92,9 @@ pub struct ArInternalMetadata {
     #[column(name = "key")]
     pub key_: String,
     pub value: Option<String>,
+    #[timestamp(none)]
     pub created_at: NaiveDateTime,
+    #[timestamp(none)]
     pub updated_at: NaiveDateTime,
 }
 

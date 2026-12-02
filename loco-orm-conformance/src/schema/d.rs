@@ -6,12 +6,13 @@
 
 use loco_orm::prelude::*;
 
-/// Table `dashboards` (postgres+sqlite).
-#[model(table = "dashboards", key = none)]
-pub struct Dashboard {
-    pub dashboard_id: Option<String>,
-    pub name: Option<String>,
-}
+// Table `dashboards` (postgres+sqlite).
+// NOT GENERATED: no primary key; loco-orm does not support `#[model(key = ..)]` yet.
+// #[model(table = "dashboards")]
+// pub struct Dashboard {
+//     pub dashboard_id: Option<String>,
+//     pub name: Option<String>,
+// }
 
 /// Table `defaults` (postgres+sqlite).
 #[model(table = "defaults")]
@@ -96,15 +97,16 @@ pub struct Developer {
     pub legacy_updated_on: Option<NaiveDateTime>,
 }
 
-/// Table `developers_projects` (postgres+sqlite).
-#[model(table = "developers_projects", key = none)]
-pub struct DevelopersProject {
-    pub developer_id: i32,
-    pub project_id: i32,
-    pub joined_on: Option<Date>,
-    #[column(default)]
-    pub access_level: Option<i32>,
-}
+// Table `developers_projects` (postgres+sqlite).
+// NOT GENERATED: no primary key; loco-orm does not support `#[model(key = ..)]` yet.
+// #[model(table = "developers_projects")]
+// pub struct DevelopersProject {
+//     pub developer_id: i32,
+//     pub project_id: i32,
+//     pub joined_on: Option<Date>,
+//     #[column(default)]
+//     pub access_level: Option<i32>,
+// }
 
 /// Table `discounts` (postgres+sqlite).
 #[model(table = "discounts")]

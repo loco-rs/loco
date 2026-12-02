@@ -53,6 +53,7 @@ pub struct Owner {
     #[key]
     pub owner_id: i64,
     pub name: Option<String>,
+    #[timestamp(none)]
     pub updated_at: Option<NaiveDateTime>,
     pub happy_at: Option<NaiveDateTime>,
     pub essay_id: Option<String>,

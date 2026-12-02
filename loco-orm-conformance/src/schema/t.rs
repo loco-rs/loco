@@ -106,7 +106,9 @@ pub struct Topic {
     pub type_: Option<String>,
     #[column(name = "group")]
     pub group_: Option<String>,
+    #[timestamp(none)]
     pub created_at: Option<NaiveDateTime>,
+    #[timestamp(none)]
     pub updated_at: Option<NaiveDateTime>,
 }
 
@@ -118,7 +120,9 @@ pub struct Toy {
     pub name: Option<String>,
     pub pet_id: Option<i32>,
     pub integer: Option<i32>,
+    #[timestamp(none)]
     pub created_at: NaiveDateTime,
+    #[timestamp(none)]
     pub updated_at: NaiveDateTime,
 }
 
@@ -129,7 +133,9 @@ pub struct TrafficLight {
     pub location: Option<String>,
     pub state: Option<String>,
     pub long_state: String,
+    #[timestamp(none)]
     pub created_at: Option<NaiveDateTime>,
+    #[timestamp(none)]
     pub updated_at: Option<NaiveDateTime>,
 }
 
@@ -169,6 +175,7 @@ pub struct Treaty {
 pub struct Tree {
     pub id: Id<Tree>,
     pub name: Option<String>,
+    #[timestamp(none)]
     pub updated_at: Option<NaiveDateTime>,
 }
 

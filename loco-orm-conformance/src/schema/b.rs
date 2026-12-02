@@ -10,7 +10,7 @@ use loco_orm::prelude::*;
 #[model(table = "bigint_array")]
 pub struct BigintArray {
     pub id: Id<BigintArray>,
-    pub big_int_data_points: Option<Vec<i64>>,
+    // unmapped: big_int_data_points bigint[]
     // unmapped: decimal_array_default numeric[]
 }
 
@@ -78,7 +78,9 @@ pub struct Book {
     pub boolean_status: Option<bool>,
     #[column(default)]
     pub tags_count: Option<i32>,
+    #[timestamp(none)]
     pub created_at: Option<NaiveDateTime>,
+    #[timestamp(none)]
     pub updated_at: Option<NaiveDateTime>,
     pub updated_on: Option<Date>,
 }

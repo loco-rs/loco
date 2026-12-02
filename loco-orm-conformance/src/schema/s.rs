@@ -106,6 +106,7 @@ pub struct ShipPart {
     pub id: Id<ShipPart>,
     pub name: Option<String>,
     pub ship_id: Option<i32>,
+    #[timestamp(none)]
     pub updated_at: Option<NaiveDateTime>,
 }
 
@@ -135,8 +136,10 @@ pub struct Ship {
     pub update_only_pirate_id: Option<i32>,
     #[column(default)]
     pub treasures_count: Option<i32>,
+    #[timestamp(none)]
     pub created_at: Option<NaiveDateTime>,
     pub created_on: Option<NaiveDateTime>,
+    #[timestamp(none)]
     pub updated_at: Option<NaiveDateTime>,
     pub updated_on: Option<NaiveDateTime>,
 }
@@ -156,13 +159,14 @@ pub struct Sink {
     pub kitchen_id: Option<i64>,
 }
 
-/// Table `speedometers` (postgres+sqlite).
-#[model(table = "speedometers", key = none)]
-pub struct Speedometer {
-    pub speedometer_id: Option<String>,
-    pub name: Option<String>,
-    pub dashboard_id: Option<String>,
-}
+// Table `speedometers` (postgres+sqlite).
+// NOT GENERATED: no primary key; loco-orm does not support `#[model(key = ..)]` yet.
+// #[model(table = "speedometers")]
+// pub struct Speedometer {
+//     pub speedometer_id: Option<String>,
+//     pub name: Option<String>,
+//     pub dashboard_id: Option<String>,
+// }
 
 /// Table `sponsors` (postgres+sqlite).
 #[model(table = "sponsors")]
@@ -195,14 +199,15 @@ pub struct StrictZine {
     pub title: Option<String>,
 }
 
-/// Table `string_key_objects` (postgres+sqlite).
-#[model(table = "string_key_objects", key = none)]
-pub struct StringKeyObject {
-    pub id: String,
-    pub name: Option<String>,
-    #[column(default)]
-    pub lock_version: i32,
-}
+// Table `string_key_objects` (postgres+sqlite).
+// NOT GENERATED: no primary key; loco-orm does not support `#[model(key = ..)]` yet.
+// #[model(table = "string_key_objects")]
+// pub struct StringKeyObject {
+//     pub id: String,
+//     pub name: Option<String>,
+//     #[column(default)]
+//     pub lock_version: i32,
+// }
 
 /// Table `students` (postgres+sqlite).
 #[model(table = "students")]
@@ -213,17 +218,18 @@ pub struct Student {
     pub college_id: Option<i32>,
 }
 
-/// Table `subscribers` (postgres+sqlite).
-#[model(table = "subscribers", key = none)]
-pub struct Subscriber {
-    pub nick: String,
-    pub name: Option<String>,
-    pub id: Option<i32>,
-    #[column(default)]
-    pub books_count: i32,
-    #[column(default)]
-    pub update_count: i32,
-}
+// Table `subscribers` (postgres+sqlite).
+// NOT GENERATED: no primary key; loco-orm does not support `#[model(key = ..)]` yet.
+// #[model(table = "subscribers")]
+// pub struct Subscriber {
+//     pub nick: String,
+//     pub name: Option<String>,
+//     pub id: Option<i32>,
+//     #[column(default)]
+//     pub books_count: i32,
+//     #[column(default)]
+//     pub update_count: i32,
+// }
 
 /// Table `subscriptions` (postgres+sqlite).
 #[model(table = "subscriptions")]

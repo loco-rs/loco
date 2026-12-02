@@ -71,8 +71,8 @@ auto_id_tests	value	integer	integer	yes		Option<i32>
 auto_id_tests	published_at	datetime(6)	timestamp without time zone	yes	CURRENT_TIMESTAMP	Option<NaiveDateTime>
 auto_id_tests	auto_id	integer	bigint	no	auto	i64
 bigint_array	id		bigint	no	auto	Id<BigintArray>
-bigint_array	big_int_data_points		bigint[]	yes		Option<Vec<i64>>
-bigint_array	decimal_array_default		numeric[]	yes	'{1.23,3.45}'::numeric[]	UNMAPPED(numeric without precision/scale (SPEC 2.3 requires decimal(p, s)))
+bigint_array	big_int_data_points		bigint[]	yes		UNMAPPED(array column: loco-orm has no array SqlType)
+bigint_array	decimal_array_default		numeric[]	yes	'{1.23,3.45}'::numeric[]	UNMAPPED(array column: loco-orm has no array SqlType)
 binaries	id	integer	bigint	no	auto	Id<Binary>
 binaries	name	varchar	character varying	yes		Option<String>
 binaries	data	blob	bytea	yes		Option<Vec<u8>>

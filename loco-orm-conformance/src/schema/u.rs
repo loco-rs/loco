@@ -35,7 +35,9 @@ pub struct User {
     pub auth_token: Option<String>,
     pub password_digest: Option<String>,
     pub recovery_password_digest: Option<String>,
+    #[timestamp(none)]
     pub created_at: Option<NaiveDateTime>,
+    #[timestamp(none)]
     pub updated_at: Option<NaiveDateTime>,
 }
 

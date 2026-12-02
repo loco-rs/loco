@@ -6,12 +6,13 @@
 
 use loco_orm::prelude::*;
 
-/// Table `edges` (postgres+sqlite).
-#[model(table = "edges", key = none)]
-pub struct Edge {
-    pub source_id: i32,
-    pub sink_id: i32,
-}
+// Table `edges` (postgres+sqlite).
+// NOT GENERATED: no primary key; loco-orm does not support `#[model(key = ..)]` yet.
+// #[model(table = "edges")]
+// pub struct Edge {
+//     pub source_id: i32,
+//     pub sink_id: i32,
+// }
 
 /// Table `editors` (postgres+sqlite).
 #[model(table = "editors")]
@@ -47,7 +48,9 @@ pub struct EncryptedBook {
     pub original_name: Option<String>,
     pub logo: Option<Vec<u8>>,
     pub metadata: Option<Json<serde_json::Value>>,
+    #[timestamp(none)]
     pub created_at: Option<NaiveDateTime>,
+    #[timestamp(none)]
     pub updated_at: Option<NaiveDateTime>,
 }
 
@@ -81,6 +84,7 @@ pub struct Entry {
     pub entryable_type: String,
     pub entryable_id: i32,
     pub account_id: i32,
+    #[timestamp(none)]
     pub updated_at: Option<NaiveDateTime>,
 }
 

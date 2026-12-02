@@ -6,12 +6,13 @@
 
 use loco_orm::prelude::*;
 
-/// Table `goofy_string_id` (postgres+sqlite).
-#[model(table = "goofy_string_id", key = none)]
-pub struct GoofyStringId {
-    pub id: String,
-    pub info: Option<String>,
-}
+// Table `goofy_string_id` (postgres+sqlite).
+// NOT GENERATED: no primary key; loco-orm does not support `#[model(key = ..)]` yet.
+// #[model(table = "goofy_string_id")]
+// pub struct GoofyStringId {
+//     pub id: String,
+//     pub info: Option<String>,
+// }
 
 /// Table `guids` (postgres+sqlite).
 #[model(table = "guids")]

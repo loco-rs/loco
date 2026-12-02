@@ -177,10 +177,8 @@ def map_pg(typ):
     """-> (rust, attrs[list]) or raise Unmapped."""
     ty = typ.strip()
     if ty.endswith("[]"):
-        inner, attrs = map_pg(ty[:-2])
-        if attrs:
-            raise Unmapped("array of constrained scalar")
-        return f"Vec<{inner}>", []
+        # loco-orm has no SqlType for arrays (gap, noted in the README)
+        raise Unmapped("array column: loco-orm has no array SqlType")
     m = re.match(r"^character varying(?:\((\d+)\))?$", ty)
     if m:
         return "String", ([f"max_len = {m.group(1)}"] if m.group(1) else [])
@@ -322,9 +320,7 @@ def main():
         if p and p.get("inherits"):
             out.append(f"/// Inherits the columns of `{p['inherits']}` (PostgreSQL INHERITS).")
         attr = [f'table = "{rs(tb)}"']
-        if len(pk) == 0:
-            attr.append("key = none")
-        elif len(pk) > 1:
+        if len(pk) > 1:
             if len(pk) > 4:
                 out.append(f"/// NOTE: {len(pk)}-column primary key; SPEC 2.2 allows 2-4 columns.")
             attr.append("key = (" + ", ".join(field_name(k)[0] for k in pk) + ")")
@@ -388,6 +384,10 @@ def main():
             tsv.append("\t".join([tb, cn, sqt, pgt, "yes" if c["nullable"] else "no", default, ty]))
             if colattrs:
                 attrs_line.append("#[column(" + ", ".join(colattrs) + ")]")
+            if cn in ("created_at", "updated_at") and ty != "Timestamp":
+                # Rails' timestamps are `timestamp without time zone` and may be NULL;
+                # loco-orm manages only a NOT NULL `Timestamp`, so these are unmanaged.
+                attrs_line.append("#[timestamp(none)]")
             for a in attrs_line:
                 out.append("    " + a)
             tail = []
@@ -397,6 +397,12 @@ def main():
                 tail.append("generated column (STORED); read-only in the database")
             out.append(f"    pub {f}: {ty}," + (f"  // {'; '.join(tail)}" if tail else ""))
         out.append("}")
+        if len(pk) != 1:
+            # loco-orm supports a single key only (`#[model(key = ..)]` is not supported yet):
+            # the skeleton is kept as a comment so the table stays visible.
+            why = "no primary key" if not pk else f"{len(pk)}-column primary key"
+            out = ["// " + out[0][4:], f"// NOT GENERATED: {why}; loco-orm does not support `#[model(key = ..)]` yet."] + [
+                "// " + l if l else "//" for l in out[1:]]
         b = tb[0].lower() if tb[0].isalpha() else "misc"
         buckets.setdefault(b, []).append("\n".join(out))
     os.makedirs(OUT, exist_ok=True)

@@ -13,6 +13,7 @@ pub struct Node {
     pub tree_id: Option<i32>,
     pub parent_id: Option<i32>,
     pub name: Option<String>,
+    #[timestamp(none)]
     pub updated_at: Option<NaiveDateTime>,
 }
 
@@ -28,12 +29,14 @@ pub struct NonPolyTwo {
     pub id: Id<NonPolyTwo>,
 }
 
-/// Table `non_primary_keys` (postgres+sqlite).
-#[model(table = "non_primary_keys", key = none)]
-pub struct NonPrimaryKey {
-    pub id: Option<i32>,
-    pub created_at: Option<NaiveDateTime>,
-}
+// Table `non_primary_keys` (postgres+sqlite).
+// NOT GENERATED: no primary key; loco-orm does not support `#[model(key = ..)]` yet.
+// #[model(table = "non_primary_keys")]
+// pub struct NonPrimaryKey {
+//     pub id: Option<i32>,
+//     #[timestamp(none)]
+//     pub created_at: Option<NaiveDateTime>,
+// }
 
 /// Table `notifications` (postgres+sqlite).
 #[model(table = "notifications")]

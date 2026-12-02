@@ -12,40 +12,44 @@ pub struct Magazine {
     pub id: Id<Magazine>,
 }
 
-/// Table `mateys` (postgres+sqlite).
-#[model(table = "mateys", key = none)]
-pub struct Matey {
-    pub pirate_id: Option<i32>,
-    pub target_id: Option<i32>,
-    pub weight: Option<i32>,
-}
+// Table `mateys` (postgres+sqlite).
+// NOT GENERATED: no primary key; loco-orm does not support `#[model(key = ..)]` yet.
+// #[model(table = "mateys")]
+// pub struct Matey {
+//     pub pirate_id: Option<i32>,
+//     pub target_id: Option<i32>,
+//     pub weight: Option<i32>,
+// }
 
-/// Table `measurements` (postgres only).
-#[model(table = "measurements", key = none)]
-pub struct Measurement {
-    pub city_id: String,
-    pub logdate: Date,
-    pub peaktemp: Option<i32>,
-    pub unitsales: Option<i32>,
-}
+// Table `measurements` (postgres only).
+// NOT GENERATED: no primary key; loco-orm does not support `#[model(key = ..)]` yet.
+// #[model(table = "measurements")]
+// pub struct Measurement {
+//     pub city_id: String,
+//     pub logdate: Date,
+//     pub peaktemp: Option<i32>,
+//     pub unitsales: Option<i32>,
+// }
 
-/// Table `measurements_concepcion` (postgres only).
-#[model(table = "measurements_concepcion", key = none)]
-pub struct MeasurementsConcepcion {
-    pub city_id: String,
-    pub logdate: Date,
-    pub peaktemp: Option<i32>,
-    pub unitsales: Option<i32>,
-}
+// Table `measurements_concepcion` (postgres only).
+// NOT GENERATED: no primary key; loco-orm does not support `#[model(key = ..)]` yet.
+// #[model(table = "measurements_concepcion")]
+// pub struct MeasurementsConcepcion {
+//     pub city_id: String,
+//     pub logdate: Date,
+//     pub peaktemp: Option<i32>,
+//     pub unitsales: Option<i32>,
+// }
 
-/// Table `measurements_toronto` (postgres only).
-#[model(table = "measurements_toronto", key = none)]
-pub struct MeasurementsToronto {
-    pub city_id: String,
-    pub logdate: Date,
-    pub peaktemp: Option<i32>,
-    pub unitsales: Option<i32>,
-}
+// Table `measurements_toronto` (postgres only).
+// NOT GENERATED: no primary key; loco-orm does not support `#[model(key = ..)]` yet.
+// #[model(table = "measurements_toronto")]
+// pub struct MeasurementsToronto {
+//     pub city_id: String,
+//     pub logdate: Date,
+//     pub peaktemp: Option<i32>,
+//     pub unitsales: Option<i32>,
+// }
 
 /// Table `member_details` (postgres+sqlite).
 #[model(table = "member_details")]
@@ -56,12 +60,13 @@ pub struct MemberDetail {
     pub extra_data: Option<String>,
 }
 
-/// Table `member_friends` (postgres+sqlite).
-#[model(table = "member_friends", key = none)]
-pub struct MemberFriend {
-    pub member_id: Option<i32>,
-    pub friend_id: Option<i32>,
-}
+// Table `member_friends` (postgres+sqlite).
+// NOT GENERATED: no primary key; loco-orm does not support `#[model(key = ..)]` yet.
+// #[model(table = "member_friends")]
+// pub struct MemberFriend {
+//     pub member_id: Option<i32>,
+//     pub friend_id: Option<i32>,
+// }
 
 /// Table `member_types` (postgres+sqlite).
 #[model(table = "member_types")]
@@ -91,7 +96,9 @@ pub struct Membership {
     pub favorite: Option<bool>,
     #[column(name = "type")]
     pub type_: Option<i32>,
+    #[timestamp(none)]
     pub created_at: Option<NaiveDateTime>,
+    #[timestamp(none)]
     pub updated_at: Option<NaiveDateTime>,
 }
 
@@ -107,6 +114,7 @@ pub struct Mentor {
 pub struct Message {
     pub id: Id<Message>,
     pub subject: Option<String>,
+    #[timestamp(none)]
     pub updated_at: Option<NaiveDateTime>,
 }
 
@@ -124,14 +132,15 @@ pub struct Minimalistic {
     pub expires_at: Option<i64>,
 }
 
-/// Table `minivans` (postgres+sqlite).
-#[model(table = "minivans", key = none)]
-pub struct Minivan {
-    pub minivan_id: Option<String>,
-    pub name: Option<String>,
-    pub speedometer_id: Option<String>,
-    pub color: Option<String>,
-}
+// Table `minivans` (postgres+sqlite).
+// NOT GENERATED: no primary key; loco-orm does not support `#[model(key = ..)]` yet.
+// #[model(table = "minivans")]
+// pub struct Minivan {
+//     pub minivan_id: Option<String>,
+//     pub name: Option<String>,
+//     pub speedometer_id: Option<String>,
+//     pub color: Option<String>,
+// }
 
 /// Table `mixed_case_monkeys` (postgres+sqlite).
 #[model(table = "mixed_case_monkeys")]
@@ -149,7 +158,9 @@ pub struct Mixin {
     pub id: Id<Mixin>,
     pub parent_id: Option<i32>,
     pub pos: Option<i32>,
+    #[timestamp(none)]
     pub created_at: Option<NaiveDateTime>,
+    #[timestamp(none)]
     pub updated_at: Option<NaiveDateTime>,
     pub lft: Option<i32>,
     pub rgt: Option<i32>,
