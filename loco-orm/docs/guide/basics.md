@@ -2,10 +2,12 @@
 
 Maps to the Rails guide *Active Record Basics*. Contract: `../../SPEC.md`.
 
-Every Rust block in the guide is a complete doctest. Lines starting with `#` are
-hidden when rendered; they import the prelude and the bookstore models printed in
-§3 and wrap the body in `async fn run(db: &Db) -> Result<()>`. Blocks that declare
-items (models, migrations) stand alone.
+Examples are compiled against the bookstore of §3 (the attributes marked planned
+there are left out for the check). Lines starting with `#` are hidden when
+rendered; they import the prelude and the bookstore models and wrap the body in
+`async fn run(db: &Db) -> Result<()>`. The prelude exports a sort term called
+`Order`, so the bookstore's `Order` model is imported by name. A block marked
+*Not yet implemented* is the planned API and is not compiled; it uses `rust,ignore`.
 
 ## 1. What Loco ORM is
 
@@ -68,7 +70,8 @@ live table.
 
 The bookstore used throughout the guide:
 
-```rust
+> Not yet implemented — planned (deferred: model-validate, lock-version, db-enum-int, relation-through, relation-as, composite-keys).
+```rust,ignore
 use loco_orm::prelude::*;
 
 #[db_enum(text)]
@@ -263,7 +266,7 @@ pub struct LegacyCustomer {
 ### 5.1 Create
 
 ```rust
-# use loco_orm::{prelude::*, guide::bookstore::*};
+# use loco_orm::{prelude::*, guide::bookstore::{*, Order}};
 # async fn run(db: &Db, author: Author, supplier: Supplier) -> Result<()> {
 let book: Book = Book::new()
     .author_id(author.id)
@@ -291,7 +294,7 @@ create shape (not yet a `Book`) and a `Book` (a stored row).
 ### 5.2 Read
 
 ```rust
-# use loco_orm::{prelude::*, guide::bookstore::*};
+# use loco_orm::{prelude::*, guide::bookstore::{*, Order}};
 # async fn run(db: &Db, id: Id<Book>) -> Result<()> {
 let all: Vec<Book> = Book::all(db).await?;
 let first: Option<Book> = Book::query().first(db).await?;
@@ -312,7 +315,7 @@ compile; neither does `Book::isnb`. The querying chapter covers the rest.
 ### 5.3 Update
 
 ```rust
-# use loco_orm::{prelude::*, guide::bookstore::*};
+# use loco_orm::{prelude::*, guide::bookstore::{*, Order}};
 # async fn run(db: &Db, book: Book) -> Result<()> {
 let book: Book = book.change()
     .title("The Rust Programming Language, 2nd edition")
@@ -336,7 +339,7 @@ row instead of mutating the old one. A setter also takes an expression, which is
 counters are bumped without a read-modify-write race:
 
 ```rust
-# use loco_orm::{prelude::*, guide::bookstore::*};
+# use loco_orm::{prelude::*, guide::bookstore::{*, Order}};
 # async fn run(db: &Db, book: Book) -> Result<()> {
 let book = book.change().views(Book::views + 1).update(db).await?;
 # let _ = book;
@@ -346,7 +349,7 @@ let book = book.change().views(Book::views + 1).update(db).await?;
 ### 5.4 Delete
 
 ```rust
-# use loco_orm::{prelude::*, guide::bookstore::*};
+# use loco_orm::{prelude::*, guide::bookstore::{*, Order}};
 # async fn run(db: &Db, book: Book) -> Result<()> {
 book.delete(db).await?;
 
@@ -364,7 +367,8 @@ and `delete_all` on a query (one statement, no hooks).
 Field rules are attributes; they run before any statement of `create`, `update`,
 `insert_many` and `upsert`:
 
-```rust
+> Not yet implemented — planned (deferred: model-validate).
+```rust,ignore
 use loco_orm::prelude::*;
 
 fn is_slug(s: &String) -> bool {
@@ -396,8 +400,9 @@ pub struct Article {
 
 A failed validation is `Error::Validation`:
 
-```rust
-# use loco_orm::{prelude::*, guide::bookstore::*};
+> Not yet implemented — planned (deferred: model-validate).
+```rust,ignore
+# use loco_orm::{prelude::*, guide::bookstore::{*, Order}};
 # async fn run(db: &Db, customer: Customer, book: Book) -> Result<()> {
 let result = Review::new()
     .customer_id(customer.id)
@@ -427,7 +432,8 @@ handle `Error::UniqueViolation`.
 Rails callbacks become five functions on one trait, opted into with
 `#[model(hooks)]`:
 
-```rust
+> Not yet implemented — planned (deferred: model-hooks).
+```rust,ignore
 use loco_orm::prelude::*;
 
 #[model(hooks)]
@@ -462,7 +468,8 @@ surrounding transaction has committed. Bulk operations (`insert_many`, `update_a
 
 Migrations live in the application, in `src/migrations/`, one module per migration:
 
-```rust
+> Not yet implemented — planned (deferred: migrations).
+```rust,ignore
 use loco_orm::migrate::prelude::*;
 
 pub struct Migration;
@@ -486,7 +493,8 @@ impl Change for Migration {
 }
 ```
 
-```rust
+> Not yet implemented — planned (deferred: migrations).
+```rust,ignore
 # mod m20261202_101500_create_authors { use loco_orm::migrate::prelude::*; pub struct Migration; impl Change for Migration {} }
 # mod m20261202_101600_create_books { use loco_orm::migrate::prelude::*; pub struct Migration; impl Change for Migration {} }
 // src/migrations/mod.rs
@@ -496,7 +504,8 @@ loco_orm::migrations![
 ];
 ```
 
-```rust
+> Not yet implemented — planned (deferred: migrations).
+```rust,ignore
 # use loco_orm::prelude::*;
 # use loco_orm::migrate::{Migrations, Migrator};
 # async fn run(db: &Db, all: Migrations) -> Result<()> {
@@ -522,7 +531,7 @@ In a Loco app: `cargo loco generate migration`, `cargo loco db migrate`,
 Relations are declared as attributes on the struct and used as typed constants:
 
 ```rust
-# use loco_orm::{prelude::*, guide::bookstore::*};
+# use loco_orm::{prelude::*, guide::bookstore::{*, Order}};
 # async fn run(db: &Db, author: Author) -> Result<()> {
 // A query for one record's children.
 let books: Vec<Book> = author.related(Author::books).order_by(Book::title).all(db).await?;
@@ -546,7 +555,7 @@ Not part of the Rails basics guide, but needed from day one because Loco never o
 one implicitly:
 
 ```rust
-# use loco_orm::{prelude::*, guide::bookstore::*};
+# use loco_orm::{prelude::*, guide::bookstore::{*, Order}};
 # async fn run(db: &Db, customer: Customer, book: Book) -> Result<()> {
 let order: Order = db.transaction(async |tx| {
     let order = Order::new()
@@ -556,7 +565,7 @@ let order: Order = db.transaction(async |tx| {
         .create(tx)
         .await?;
     LineItem::new().order_id(order.id).book_id(book.id).quantity(1).create(tx).await?;
-    Ok::<_, Error>(order)
+    Ok(order)
 }).await?;
 # let _ = order;
 # Ok(()) }
