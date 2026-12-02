@@ -2,7 +2,8 @@
 //!
 //! [`Session::flash`](crate::auth::session::Session::flash),
 //! `flash_errors` and `flash_input` write a small signed cookie
-//! (`<session cookie name>_flash`). This middleware reads it on the next
+//! (`<session cookie name>_flash`, also encrypted with the
+//! `auth_session_encrypted` feature). This middleware reads it on the next
 //! request, so handlers get it through the
 //! [`Flash`](crate::auth::session::Flash) extractor and templates through
 //! the `flash()`, `old()` and `field_errors()` Tera functions, then removes
@@ -12,6 +13,12 @@
 //! `text/html`. It therefore survives a redirect chain, and a JSON, image or
 //! asset request that happens in between, and is shown exactly once (Phoenix's
 //! rule; Rails' "the very next request" loses flashes to a favicon hit).
+//! `HEAD` requests and prefetches (`Sec-Purpose: prefetch` and its
+//! `Purpose` / `X-Purpose` / `X-Sec-Purpose` / `X-Moz` forms, which Turbo
+//! and browsers send for hover and speculative loads) never consume it.
+//!
+//! A page that shows a flash and flashes something new in the same response
+//! carries only the new messages on; the ones it showed are not shown again.
 //!
 //! Part of [`default_middleware_stack`](super::default_middleware_stack);
 //! active when `auth.session` is configured and does nothing for a request
@@ -21,9 +28,9 @@
 
 use axum::{
     extract::Request,
-    http::{header, HeaderValue},
+    http::{header, HeaderMap, HeaderValue, Method},
     middleware::{from_fn, Next},
-    response::Response,
+    response::{IntoResponse, Response},
     Router as AXRouter,
 };
 use serde::Serialize;
@@ -32,7 +39,9 @@ use crate::{
     app::AppContext,
     auth::{
         cookies::{self, CookieOptions, Key, SignedCookies},
-        session::{flash_cookie_name, FlashData, Session},
+        session::{
+            add_flash_cookie, flash_cookie_name, read_flash, FlashData, FreshFlash, Session,
+        },
     },
     controller::middleware::MiddlewareLayer,
     Result,
@@ -64,7 +73,16 @@ impl FlashMessages {
             .as_ref()
             .is_some_and(|auth| auth.session.is_some());
         let key = if configured {
-            cookies::key(ctx).ok()
+            match cookies::key(ctx) {
+                Ok(key) => Some(key),
+                Err(err) => {
+                    tracing::warn!(
+                        error = %err,
+                        "flash messages are disabled: the cookie key is unavailable"
+                    );
+                    None
+                }
+            }
         } else {
             None
         };
@@ -102,15 +120,82 @@ impl MiddlewareLayer for FlashMessages {
     }
 }
 
-/// Whether `res` writes (not removes) the cookie `name`.
-fn sets_cookie(res: &Response, name: &str) -> bool {
-    let prefix = format!("{name}=");
-    let removal = format!("{name}=;");
+/// Whether the `Set-Cookie` value `value` is for the cookie `name`.
+fn is_for(value: &HeaderValue, name: &str) -> bool {
+    value
+        .to_str()
+        .ok()
+        .and_then(|v| v.split_once('='))
+        .is_some_and(|(n, _)| n.trim() == name)
+}
+
+/// Whether `res` writes or removes the cookie `name`.
+fn touches_cookie(res: &Response, name: &str) -> bool {
     res.headers()
         .get_all(header::SET_COOKIE)
         .iter()
-        .filter_map(|v| v.to_str().ok())
-        .any(|v| v.starts_with(&prefix) && !v.starts_with(&removal))
+        .any(|v| is_for(v, name))
+}
+
+/// Whether the request is a prefetch, which may never be shown.
+fn is_prefetch(headers: &HeaderMap) -> bool {
+    [
+        "sec-purpose",
+        "purpose",
+        "x-purpose",
+        "x-sec-purpose",
+        "x-moz",
+    ]
+    .iter()
+    .any(|name| {
+        headers
+            .get(*name)
+            .and_then(|v| v.to_str().ok())
+            .is_some_and(|v| v.to_ascii_lowercase().contains("prefetch"))
+    })
+}
+
+/// Replaces whatever `res` sets for the cookie `name` with a flash carrying
+/// only `fresh`, or with a removal when there is nothing fresh.
+fn replace_flash(
+    res: &mut Response,
+    name: &str,
+    fresh: &FlashData,
+    key: &Key,
+    options: &CookieOptions,
+) {
+    let kept: Vec<HeaderValue> = res
+        .headers()
+        .get_all(header::SET_COOKIE)
+        .iter()
+        .filter(|v| !is_for(v, name))
+        .cloned()
+        .collect();
+    let headers = res.headers_mut();
+    headers.remove(header::SET_COOKIE);
+    for value in kept {
+        headers.append(header::SET_COOKIE, value);
+    }
+    let written = if fresh.is_empty() {
+        None
+    } else {
+        let jar = SignedCookies::from_headers(&HeaderMap::new(), key.clone(), options.clone());
+        match add_flash_cookie(jar, fresh, name) {
+            Ok(jar) => (jar, ())
+                .into_response()
+                .headers()
+                .get(header::SET_COOKIE)
+                .cloned(),
+            Err(err) => {
+                tracing::warn!(error = %err, "could not write the flash cookie");
+                None
+            }
+        }
+    };
+    let value = written.or_else(|| HeaderValue::from_str(&options.removal(name).to_string()).ok());
+    if let Some(value) = value {
+        headers.append(header::SET_COOKIE, value);
+    }
 }
 
 /// Whether `res` is a page that could have shown the flash.
@@ -130,22 +215,28 @@ async fn run(
     mut req: Request,
     next: Next,
 ) -> Response {
+    let consumes = req.method() != Method::HEAD && !is_prefetch(req.headers());
     let jar = SignedCookies::from_headers(req.headers(), key.clone(), options.clone());
-    let held = jar.get(cookie);
-    let data = held
-        .as_ref()
-        .and_then(|c| cookies::unseal::<FlashData>(c.value()))
-        .unwrap_or_default();
+    let held = jar.get(cookie).is_some();
+    let data = read_flash(&jar, cookie).unwrap_or_default();
     req.extensions_mut().insert(data.clone());
 
     let mut res = CURRENT.scope(data, next.run(req)).await;
+    let fresh = res.extensions_mut().remove::<FreshFlash>();
 
-    if held.is_some()
-        && is_page(&res)
-        && !sets_cookie(&res, cookie)
-        && let Ok(value) = HeaderValue::from_str(&options.removal(cookie).to_string())
-    {
-        res.headers_mut().append(header::SET_COOKIE, value);
+    if !(held && consumes && is_page(&res)) {
+        return res;
+    }
+    match fresh {
+        // This page showed the held flash and flashed more: carry on only
+        // the new part.
+        Some(FreshFlash(fresh)) => replace_flash(&mut res, cookie, &fresh, key, options),
+        None if !touches_cookie(&res, cookie) => {
+            if let Ok(value) = HeaderValue::from_str(&options.removal(cookie).to_string()) {
+                res.headers_mut().append(header::SET_COOKIE, value);
+            }
+        }
+        None => {}
     }
     res
 }
@@ -220,7 +311,7 @@ mod tests {
     }
 
     fn render(template: &str, scope: Option<FlashData>) -> String {
-        let mut tera = crate::tera::instance();
+        let mut tera = crate::tera::view_instance();
         tera.add_raw_template("t.html", template).unwrap();
         let render = || tera.render("t.html", &tera::Context::new()).unwrap();
         match scope {
@@ -252,6 +343,19 @@ mod tests {
     }
 
     #[test]
+    fn old_input_is_escaped_inside_an_attribute() {
+        let mut data = FlashData::default();
+        data.i.insert(
+            "title".to_string(),
+            serde_json::Value::from(r#"a" autofocus onfocus="alert(1)"#),
+        );
+        let out = render(r#"<input value="{{ old(name="title") }}">"#, Some(data));
+        assert!(out.contains("&quot;"), "{out}");
+        assert!(!out.contains(r#"a" autofocus"#), "{out}");
+        assert!(!out.contains(r#"onfocus="alert"#), "{out}");
+    }
+
+    #[test]
     fn missing_entries_are_empty_and_old_takes_a_default() {
         let out = render(
             r#"[{{ flash(key="nope") }}][{{ old(name="nope") }}][{{ old(name="nope", default="d") }}][{% for e in field_errors(name="nope") %}x{% endfor %}]"#,
@@ -274,7 +378,7 @@ mod tests {
         fn mine(_: tera::Kwargs, _: &tera::State<'_>) -> tera::TeraResult<tera::Value> {
             Ok(tera::Value::from("mine"))
         }
-        let mut tera = crate::tera::instance();
+        let mut tera = crate::tera::view_instance();
         tera.register_function("flash", mine);
         tera.add_raw_template("t.html", "{{ flash() }}").unwrap();
         assert_eq!(
@@ -302,18 +406,77 @@ mod tests {
     }
 
     #[test]
-    fn a_response_that_writes_a_new_flash_is_told_from_one_that_removes_it() {
+    fn a_response_that_writes_or_removes_the_flash_is_recognised() {
         let mut res = response(StatusCode::OK, None);
         res.headers_mut()
             .append(header::SET_COOKIE, "s_flash=abc; Path=/".parse().unwrap());
-        assert!(sets_cookie(&res, "s_flash"));
-        assert!(!sets_cookie(&res, "other"));
+        assert!(touches_cookie(&res, "s_flash"));
+        assert!(!touches_cookie(&res, "other"));
+        assert!(!touches_cookie(&res, "s"), "a prefix is not a match");
 
         let mut res = response(StatusCode::OK, None);
         res.headers_mut().append(
             header::SET_COOKIE,
             "s_flash=; Path=/; Max-Age=0".parse().unwrap(),
         );
-        assert!(!sets_cookie(&res, "s_flash"));
+        assert!(touches_cookie(&res, "s_flash"));
+    }
+
+    #[test]
+    fn prefetches_are_recognised() {
+        let headers = |name: &str, value: &str| {
+            let mut headers = HeaderMap::new();
+            headers.insert(
+                axum::http::HeaderName::from_bytes(name.as_bytes()).unwrap(),
+                value.parse().unwrap(),
+            );
+            headers
+        };
+        assert!(is_prefetch(&headers("Sec-Purpose", "prefetch")));
+        assert!(is_prefetch(&headers("Sec-Purpose", "prefetch;prerender")));
+        assert!(is_prefetch(&headers("Purpose", "prefetch")));
+        assert!(is_prefetch(&headers("X-Sec-Purpose", "prefetch")));
+        assert!(is_prefetch(&headers("X-Moz", "prefetch")));
+        assert!(!is_prefetch(&headers("Accept", "text/html")));
+        assert!(!is_prefetch(&HeaderMap::new()));
+    }
+
+    #[test]
+    fn replacing_the_flash_keeps_other_cookies() {
+        let key = cookies::derive_key("flash-test-secret");
+        let options = CookieOptions {
+            secure: false,
+            max_age: None,
+        };
+        let mut res = response(StatusCode::OK, Some("text/html"));
+        res.headers_mut()
+            .append(header::SET_COOKIE, "s=1; Path=/".parse().unwrap());
+        res.headers_mut()
+            .append(header::SET_COOKIE, "s_flash=old; Path=/".parse().unwrap());
+
+        let mut fresh = FlashData::default();
+        fresh.m.insert("alert".to_string(), "new".to_string());
+        replace_flash(&mut res, "s_flash", &fresh, &key, &options);
+        let set: Vec<&str> = res
+            .headers()
+            .get_all(header::SET_COOKIE)
+            .iter()
+            .map(|v| v.to_str().unwrap())
+            .collect();
+        assert_eq!(set.len(), 2, "{set:?}");
+        assert_eq!(set[0], "s=1; Path=/");
+        assert!(set[1].starts_with("s_flash=") && !set[1].starts_with("s_flash=old"));
+        let echoed = crate::auth::cookies::tests::echo_cookies(&res);
+        let jar = SignedCookies::from_headers(&echoed, key.clone(), options.clone());
+        assert_eq!(read_flash(&jar, "s_flash").unwrap(), fresh);
+
+        replace_flash(&mut res, "s_flash", &FlashData::default(), &key, &options);
+        let last = res
+            .headers()
+            .get_all(header::SET_COOKIE)
+            .iter()
+            .last()
+            .unwrap();
+        assert!(last.to_str().unwrap().starts_with("s_flash=;"), "{last:?}");
     }
 }

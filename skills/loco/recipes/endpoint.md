@@ -69,6 +69,7 @@ async fn create(
 
 ```jinja
 {% for kind, msg in flash() %}<div class="flash {{ kind }}">{{ msg }}</div>{% endfor %}
+{% for e in field_errors(name="base") %}<p class="error">{{ e }}</p>{% endfor %}
 <input name="title" value="{{ old(name="title") }}">
 {% for e in field_errors(name="title") %}<p class="error">{{ e }}</p>{% endfor %}
 ```
@@ -77,14 +78,28 @@ async fn create(
   is the submitted value; `field_errors(name=)` is the list of messages. Outside
   a request they are empty, never an error. A handler can take the `Flash`
   extractor instead (`flash.get("notice")`, `.errors(field)`, `.old(field)`).
-- `flash_input` drops `password`, `password_confirmation` and `current_password`
-  and needs a struct/object that serializes; keep the form small, it travels in
-  a cookie (over ~3.8 KB is an error naming the method).
+- Errors that belong to no single field (a struct-level
+  `#[validate(schema(..))]` rule, a form that could not be parsed) are under
+  `base`, Rails' `errors[:base]`; render them once at the top of the form. A
+  real field named `base` shares that list, so do not name one `base`.
+- `flash_input` drops secrets the way Rails' `filter_parameters` does: any field
+  whose name contains `passw`, `secret`, `token`, `_key`, `crypt`, `salt`,
+  `certificate`, `otp`, `ssn`, `cvv` or `cvc`, in any case and at any depth of
+  nested objects and arrays. It needs a struct/object that serializes. Keep the
+  form small: the flash cookie holds about 2 KB (over is an error naming the
+  method), since it rides along with the session and CSRF cookies.
 - A flash is shown once: the first `text/html` response that is not a redirect
   consumes it, so it survives redirect chains and JSON/asset requests in between.
-  It lives in its own signed cookie (`<session cookie>_flash`), so it works on
-  the cookie, database and redis stores alike. It rides the `flash` middleware
-  of the default stack; keep it if you override `Hooks::middlewares`.
+  `HEAD` requests and prefetches (`Sec-Purpose: prefetch`, Turbo's hover
+  prefetch) do not consume it. A page that shows a flash and flashes again
+  passes on only the new messages.
+- It lives in its own signed cookie (`<session cookie>_flash`; encrypted too with
+  the `auth_session_encrypted` feature), so it works on the cookie, database and
+  redis stores alike. `session.clear()` / `renew()` drop a flash not yet shown;
+  flash after them (`session.clear().flash("notice", "Signed out")?`). It rides
+  the `flash` middleware of the default stack; keep it if you override
+  `Hooks::middlewares`. The `flash()`, `old()` and `field_errors()` functions
+  exist in view templates, not in mailer templates.
 - Not included: `flash.now` (render-only, no redirect) and `flash.keep`.
 
 ## Shape of a controller

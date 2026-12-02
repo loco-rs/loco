@@ -63,7 +63,7 @@ use serde::{de::DeserializeOwned, Deserialize, Serialize};
 use serde_json::Value;
 
 use super::{
-    cookies::{self, CookieOptions, SignedCookies, DEFAULT_SESSION_COOKIE},
+    cookies::{self, CookieOptions, Key, SignedCookies, DEFAULT_SESSION_COOKIE},
     session_store::{self, Op, Restored, SessionStore},
 };
 use crate::{app::AppContext, validation::ModelValidationErrors, Error, Result};
@@ -83,14 +83,119 @@ const MAX_COOKIE_VALUE: usize = 3800;
 /// page; this only bounds one that is never shown.
 const FLASH_SEAL_TTL: u64 = 60 * 60;
 
-/// Form fields [`Session::flash_input`] never carries over: a cookie the
-/// browser can read is no place for a secret.
-const SECRET_FIELDS: [&str; 3] = ["password", "password_confirmation", "current_password"];
+/// The flash cookie's budget, encoded. A request carries the session, flash
+/// and CSRF cookies together and servers cap the `Cookie` header near 8 KB,
+/// so the flash, which is meant for a few messages and one form, gets about
+/// half of what a single cookie could hold.
+const MAX_FLASH_VALUE: usize = 2048;
+
+/// Parts of a field name that keep the field out of [`Session::flash_input`],
+/// matched case-insensitively anywhere in the name and at any depth: Rails'
+/// `filter_parameters` defaults, minus `email`, which a form wants back.
+const FILTERED_FIELDS: [&str; 11] = [
+    "passw",
+    "secret",
+    "token",
+    "_key",
+    "crypt",
+    "salt",
+    "certificate",
+    "otp",
+    "ssn",
+    "cvv",
+    "cvc",
+];
 
 /// The name of the flash cookie that goes with the session cookie
 /// `session_cookie`.
 pub(crate) fn flash_cookie_name(session_cookie: &str) -> String {
     format!("{session_cookie}_flash")
+}
+
+/// Whether [`Session::flash_input`] drops the field `name`.
+fn is_filtered(name: &str) -> bool {
+    let name = name.to_ascii_lowercase();
+    FILTERED_FIELDS.iter().any(|part| name.contains(part))
+}
+
+/// `value` without the filtered fields of every object in it, however deeply
+/// nested in objects and arrays.
+fn without_secrets(value: Value) -> Value {
+    match value {
+        Value::Object(fields) => Value::Object(
+            fields
+                .into_iter()
+                .filter(|(name, _)| !is_filtered(name))
+                .map(|(name, value)| (name, without_secrets(value)))
+                .collect(),
+        ),
+        Value::Array(items) => Value::Array(items.into_iter().map(without_secrets).collect()),
+        other => other,
+    }
+}
+
+/// The flash cookie's value: sealed, and with `auth_session_encrypted` also
+/// encrypted, so old input is unreadable by the browser too. The cookie is
+/// signed on top, like every cookie in the jar.
+fn encode_flash(flash: &FlashData, key: &Key, cookie: &str) -> Result<String> {
+    encrypt_flash(cookies::seal(flash, FLASH_SEAL_TTL)?, key, cookie)
+}
+
+/// Reads a value written by [`encode_flash`].
+fn decode_flash(value: &str, key: &Key, cookie: &str) -> Option<FlashData> {
+    cookies::unseal(&decrypt_flash(value, key, cookie)?)
+}
+
+#[cfg(feature = "auth_session_encrypted")]
+fn encrypt_flash(sealed: String, key: &Key, cookie: &str) -> Result<String> {
+    let mut jar = ::cookie::CookieJar::new();
+    jar.private_mut(key)
+        .add(cookies::Cookie::new(cookie.to_string(), sealed));
+    jar.get(cookie)
+        .map(|c| c.value().to_string())
+        .ok_or_else(|| Error::Message("the flash cookie could not be encrypted".to_string()))
+}
+
+#[cfg(not(feature = "auth_session_encrypted"))]
+#[allow(clippy::unnecessary_wraps)] // the encrypting twin can fail
+fn encrypt_flash(sealed: String, _key: &Key, _cookie: &str) -> Result<String> {
+    Ok(sealed)
+}
+
+#[cfg(feature = "auth_session_encrypted")]
+fn decrypt_flash(value: &str, key: &Key, cookie: &str) -> Option<String> {
+    ::cookie::CookieJar::new()
+        .private(key)
+        .decrypt(cookies::Cookie::new(cookie.to_string(), value.to_string()))
+        .map(|c| c.value().to_string())
+}
+
+#[cfg(not(feature = "auth_session_encrypted"))]
+#[allow(clippy::unnecessary_wraps)] // the decrypting twin can fail
+fn decrypt_flash(value: &str, _key: &Key, _cookie: &str) -> Option<String> {
+    Some(value.to_string())
+}
+
+/// Adds the flash cookie `cookie` carrying `flash` to `jar`.
+pub(crate) fn add_flash_cookie(
+    jar: SignedCookies,
+    flash: &FlashData,
+    cookie: &str,
+) -> Result<SignedCookies> {
+    let value = encode_flash(flash, jar.key(), cookie)?;
+    let cookie = jar
+        .options()
+        .clone()
+        .with_max_age(None)
+        .cookie(cookie.to_string(), value);
+    Ok(jar.add(cookie))
+}
+
+/// The flash the browser holds in the cookie `cookie`, if it verifies and has
+/// not expired.
+pub(crate) fn read_flash(jar: &SignedCookies, cookie: &str) -> Option<FlashData> {
+    jar.get(cookie)
+        .and_then(|c| decode_flash(c.value(), jar.key(), cookie))
 }
 
 /// What survives one redirect: messages (`m`), field errors (`e`) and the
@@ -112,6 +217,28 @@ impl FlashData {
     }
 }
 
+/// What this request flashed, put on the response when it was merged into a
+/// flash the browser still held: if this response is the page that shows
+/// the held flash, the `flash` middleware writes only this, so the held
+/// messages are not shown a second time.
+#[derive(Debug, Clone)]
+pub(crate) struct FreshFlash(pub FlashData);
+
+/// The flash a [`Session`] writes.
+#[derive(Clone, Default)]
+struct FlashState {
+    /// What the cookie will carry: the held flash plus this request's
+    /// additions. `None` until a flash method is called.
+    data: Option<FlashData>,
+    /// Only what this request flashed.
+    fresh: FlashData,
+    /// `data` started from a flash the browser still holds.
+    seeded: bool,
+    /// [`Session::clear`] (or `renew`) ran: a held flash goes with the
+    /// session it was set in.
+    cleared: bool,
+}
+
 /// The session. See the [module docs](self).
 ///
 /// What `auth.session.store` selects is invisible here: the same calls work on
@@ -128,8 +255,8 @@ pub struct Session {
     /// Sign-in asked to be remembered ([`remember`](Self::remember)).
     remember: bool,
     server: Option<Server>,
-    /// Set once a flash method is called; written to its own cookie.
-    flash: Option<FlashData>,
+    /// Written to its own cookie.
+    flash: FlashState,
 }
 
 /// What a server-side session knows beyond the data.
@@ -234,7 +361,7 @@ impl Session {
             dirty: false,
             remember: false,
             server: None,
-            flash: None,
+            flash: FlashState::default(),
         }
     }
 
@@ -391,7 +518,7 @@ impl Session {
                 restored,
                 refresh,
             }),
-            flash: None,
+            flash: FlashState::default(),
         })
     }
 
@@ -434,10 +561,18 @@ impl Session {
     /// Ends the session: empties it and deletes its cookie. On a server-side
     /// store the stored session, and this browser's remember-me token, are
     /// deleted too.
+    ///
+    /// A flash not yet shown (old input included) ends with it, as does one
+    /// flashed earlier in this request; flash after `clear()` for a message
+    /// on the next page (`session.clear().flash("notice", "Signed out")`).
     #[must_use]
     pub fn clear(mut self) -> Self {
         self.data.clear();
         self.dirty = true;
+        self.flash = FlashState {
+            cleared: true,
+            ..FlashState::default()
+        };
         if let Some(server) = &mut self.server {
             server.cleared = true;
         }
@@ -505,14 +640,18 @@ impl Session {
     /// the [`Flash`] extractor; it is shown once. Return the session from the
     /// handler.
     ///
-    /// Flash data lives in its own signed cookie, so it works the same on
-    /// every session store and never rewrites a stored session.
+    /// Flash data lives in its own signed cookie (encrypted too with the
+    /// `auth_session_encrypted` feature), so it works the same on every
+    /// session store and never rewrites a stored session. It holds about
+    /// 2 KB: a few messages and one form's input.
     ///
     /// # Errors
     ///
     /// When the flash data would no longer fit in a cookie.
     pub fn flash(mut self, key: &str, msg: impl Into<String>) -> Result<Self> {
-        self.flash_mut().m.insert(key.to_string(), msg.into());
+        let msg = msg.into();
+        self.flash_mut().m.insert(key.to_string(), msg.clone());
+        self.flash.fresh.m.insert(key.to_string(), msg);
         self.check_flash_size("flash")?;
         Ok(self)
     }
@@ -526,15 +665,20 @@ impl Session {
     ///
     /// When the flash data would no longer fit in a cookie.
     pub fn flash_errors(mut self, errors: &ModelValidationErrors) -> Result<Self> {
-        self.flash_mut().e = errors.messages();
+        let messages = errors.messages();
+        self.flash_mut().e.clone_from(&messages);
+        self.flash.fresh.e = messages;
         self.check_flash_size("flash_errors")?;
         Ok(self)
     }
 
     /// Carries the submitted form across the next redirect, read in
     /// templates with `old(name="title")`. `input` must serialize to an
-    /// object; `password`, `password_confirmation` and `current_password`
-    /// are dropped, never echoed back. Replaces input flashed earlier.
+    /// object. Secrets are dropped, never echoed back: like Rails'
+    /// `filter_parameters`, any field whose name contains `passw`, `secret`,
+    /// `token`, `_key`, `crypt`, `salt`, `certificate`, `otp`, `ssn`, `cvv`
+    /// or `cvc` (in any case), in nested objects and arrays too. Replaces
+    /// input flashed earlier.
     ///
     /// # Errors
     ///
@@ -547,37 +691,42 @@ impl Session {
                     .to_string(),
             ));
         };
-        self.flash_mut().i = fields
+        let fields: BTreeMap<String, Value> = fields
             .into_iter()
-            .filter(|(name, _)| !SECRET_FIELDS.contains(&name.as_str()))
+            .filter(|(name, _)| !is_filtered(name))
+            .map(|(name, value)| (name, without_secrets(value)))
             .collect();
+        self.flash_mut().i.clone_from(&fields);
+        self.flash.fresh.i = fields;
         self.check_flash_size("flash_input")?;
         Ok(self)
     }
 
     /// The flash being written, starting from one the browser still holds
-    /// (one no page has shown yet).
+    /// (one no page has shown yet, carried through a redirect chain) unless
+    /// the session was cleared.
     fn flash_mut(&mut self) -> &mut FlashData {
-        if self.flash.is_none() {
-            let held = self
-                .jar
-                .get(&flash_cookie_name(&self.name))
-                .and_then(|c| cookies::unseal::<FlashData>(c.value()))
-                .unwrap_or_default();
-            self.flash = Some(held);
+        if self.flash.data.is_none() {
+            let held = if self.flash.cleared {
+                None
+            } else {
+                read_flash(&self.jar, &flash_cookie_name(&self.name))
+            };
+            self.flash.seeded = held.as_ref().is_some_and(|held| !held.is_empty());
+            self.flash.data = Some(held.unwrap_or_default());
         }
-        self.flash.get_or_insert_default()
+        self.flash.data.get_or_insert_default()
     }
 
     fn check_flash_size(&self, method: &str) -> Result<()> {
-        let Some(flash) = &self.flash else {
+        let Some(flash) = &self.flash.data else {
             return Ok(());
         };
-        let size = cookies::seal(flash, FLASH_SEAL_TTL)?.len();
-        if size > MAX_COOKIE_VALUE {
+        let size = encode_flash(flash, self.jar.key(), &flash_cookie_name(&self.name))?.len();
+        if size > MAX_FLASH_VALUE {
             return Err(Error::Message(format!(
-                "{method} is too large for a cookie ({size} bytes encoded, over the \
-                 {MAX_COOKIE_VALUE} that fit); redirect with fewer or shorter fields"
+                "{method} is too large for the flash cookie ({size} bytes encoded, over its \
+                 {MAX_FLASH_VALUE}); redirect with fewer or shorter fields"
             )));
         }
         Ok(())
@@ -606,20 +755,13 @@ impl Session {
         Ok(jar)
     }
 
-    /// Adds the flash cookie to the jar when there is a flash to carry.
-    fn with_flash(
-        jar: SignedCookies,
-        flash: Option<FlashData>,
-        name: &str,
-    ) -> Result<SignedCookies> {
-        match flash {
-            Some(flash) if !flash.is_empty() => {
-                let cookie = jar.options().clone().with_max_age(None).cookie(
-                    flash_cookie_name(name),
-                    cookies::seal(&flash, FLASH_SEAL_TTL)?,
-                );
-                Ok(jar.add(cookie))
-            }
+    /// Adds the flash cookie to the jar when there is a flash to carry, and
+    /// removes the one the browser holds when the session was cleared.
+    fn with_flash(jar: SignedCookies, flash: FlashState, name: &str) -> Result<SignedCookies> {
+        let cookie = flash_cookie_name(name);
+        match flash.data {
+            Some(data) if !data.is_empty() => add_flash_cookie(jar, &data, &cookie),
+            _ if flash.cleared && jar.get(&cookie).is_some() => Ok(jar.remove(&cookie)),
             _ => Ok(jar),
         }
     }
@@ -779,6 +921,10 @@ impl IntoResponseParts for Session {
 
     fn into_response_parts(self, res: ResponseParts) -> Result<ResponseParts, Self::Error> {
         let server_side = self.server.is_some();
+        let fresh = self
+            .flash
+            .seeded
+            .then(|| FreshFlash(self.flash.fresh.clone()));
         match self.finalize() {
             Ok((jar, pending)) => {
                 let mut res = jar
@@ -786,6 +932,9 @@ impl IntoResponseParts for Session {
                     .map_err(|never| match never {})?;
                 if server_side {
                     res.extensions_mut().insert(Handled);
+                }
+                if let Some(fresh) = fresh {
+                    res.extensions_mut().insert(fresh);
                 }
                 if let Some(mut pending) = pending {
                     if let Some(earlier) = res.extensions_mut().remove::<Pending>() {
@@ -1480,8 +1629,7 @@ mod tests {
             derive_key("session-test-secret"),
             opts(),
         );
-        jar.get(&flash_cookie_name("s"))
-            .and_then(|c| cookies::unseal::<FlashData>(c.value()))
+        read_flash(&jar, &flash_cookie_name("s"))
     }
 
     #[test]
@@ -1510,6 +1658,75 @@ mod tests {
         let data = flashed(&res).unwrap();
         assert_eq!(data.i.len(), 1);
         assert_eq!(data.i.get("email"), Some(&Value::from("a@example.com")));
+    }
+
+    #[test]
+    fn flash_input_drops_secrets_by_name_part_at_any_depth() {
+        let res = respond(
+            session(&HeaderMap::new())
+                .flash_input(&serde_json::json!({
+                    "title": "Hi",
+                    "Password": "x",
+                    "user[password]": "x",
+                    "api_key": "x",
+                    "AuthToken": "x",
+                    "otp_code": "x",
+                    "card": { "number_last4": "4242", "CVC": "123", "cvv2": "123" },
+                    "user": {
+                        "name": "ann",
+                        "client_secret": "x",
+                        "keys": [{ "label": "laptop", "private_key": "x" }],
+                    },
+                    "tags": ["a", "b"],
+                }))
+                .unwrap(),
+        );
+        assert_eq!(
+            serde_json::to_value(flashed(&res).unwrap().i).unwrap(),
+            serde_json::json!({
+                "title": "Hi",
+                "card": { "number_last4": "4242" },
+                "user": { "name": "ann", "keys": [{ "label": "laptop" }] },
+                "tags": ["a", "b"],
+            })
+        );
+    }
+
+    #[test]
+    fn the_flash_cookie_never_carries_filtered_input() {
+        let res = respond(
+            session(&HeaderMap::new())
+                .flash_input(&serde_json::json!({ "nested": [{ "password": "hunter2" }] }))
+                .unwrap(),
+        );
+        let data = serde_json::to_string(&flashed(&res).unwrap()).unwrap();
+        assert!(!data.contains("hunter2"), "{data}");
+        assert!(!data.contains("password"), "{data}");
+    }
+
+    #[cfg(feature = "auth_session_encrypted")]
+    #[test]
+    fn the_flash_cookie_is_encrypted() {
+        use base64::{engine::general_purpose::URL_SAFE_NO_PAD, Engine as _};
+
+        let res = respond(session(&HeaderMap::new()).flash("notice", "Saved").unwrap());
+        let raw = res
+            .headers()
+            .get(header::SET_COOKIE)
+            .unwrap()
+            .to_str()
+            .unwrap()
+            .to_string();
+        // A signed-only cookie would carry base64url JSON with the message.
+        let readable = raw
+            .split(['=', ';', '.'])
+            .filter_map(|part| URL_SAFE_NO_PAD.decode(part).ok())
+            .any(|bytes| String::from_utf8_lossy(&bytes).contains("Saved"));
+        assert!(!readable, "{raw}");
+        assert_eq!(
+            flashed(&res).unwrap().m.get("notice").map(String::as_str),
+            Some("Saved")
+        );
     }
 
     #[test]
@@ -1562,6 +1779,54 @@ mod tests {
         );
         let data = flashed(&second).unwrap();
         assert_eq!(data.m.len(), 2);
+    }
+
+    #[test]
+    fn a_merged_flash_tells_the_middleware_what_is_new() {
+        let first = respond(session(&HeaderMap::new()).flash("notice", "one").unwrap());
+        assert!(first.extensions().get::<FreshFlash>().is_none());
+        let second = respond(
+            session(&echo_cookies(&first))
+                .flash("alert", "two")
+                .unwrap(),
+        );
+        let fresh = &second.extensions().get::<FreshFlash>().unwrap().0;
+        assert_eq!(fresh.m.len(), 1);
+        assert_eq!(fresh.m.get("alert").map(String::as_str), Some("two"));
+    }
+
+    #[test]
+    fn clear_and_renew_drop_a_flash_not_yet_shown() {
+        let held = respond(
+            session(&HeaderMap::new())
+                .flash_input(&serde_json::json!({ "title": "old" }))
+                .unwrap(),
+        );
+        for res in [
+            respond(session(&echo_cookies(&held)).clear()),
+            respond(session(&echo_cookies(&held)).renew().set_user_id("u-1")),
+        ] {
+            assert!(
+                res.headers()
+                    .get_all(header::SET_COOKIE)
+                    .iter()
+                    .any(|c| c.to_str().unwrap().starts_with("s_flash=;")),
+                "the held flash is removed"
+            );
+            assert!(flashed(&res).is_none());
+        }
+
+        // A flash after clear() starts afresh.
+        let res = respond(
+            session(&echo_cookies(&held))
+                .clear()
+                .flash("notice", "Signed out")
+                .unwrap(),
+        );
+        let data = flashed(&res).unwrap();
+        assert!(data.i.is_empty(), "old input is gone");
+        assert_eq!(data.m.get("notice").map(String::as_str), Some("Signed out"));
+        assert!(res.extensions().get::<FreshFlash>().is_none());
     }
 
     #[test]

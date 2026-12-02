@@ -78,7 +78,7 @@ impl TeraView {
             .to_str()
             .ok_or_else(|| Error::string("invalid glob"))?;
 
-        let mut tera = crate::tera::instance();
+        let mut tera = crate::tera::view_instance();
         post_process(&mut tera)?;
 
         // Read every match first, then register the whole set in ONE call.
