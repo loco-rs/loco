@@ -160,3 +160,5 @@ T2b found the T1e re-sort over-corrected: 62 of 92 sampled port→deferred moves
    - a key changed in a changeset;
    - an out-of-range literal.
 5. **SPEC.md wins over SPEC-CAPS.** SPEC-CAPS is fixed to match these rules.
+
+D66 addendum: a `change_table` test that mocks the connection (`expect :add_reference ...`) asserts that the block op maps to a specific schema operation. loco-orm records migration ops (§10.6), so the mapping is observable as the recorded op list, and the row is port. A mock of a Ruby method with no recorded or SQL counterpart stays na(R09).
