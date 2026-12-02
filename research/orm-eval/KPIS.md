@@ -1,6 +1,6 @@
 # Loco ORM: goals and KPIs
 
-Status: proposed 2026-12-02, awaiting owner approval. Companion to `PLAN.md`.
+Status: approved 2026-12-02; amended 2026-12-02 by the owner to drop MySQL (D31). Companion to `PLAN.md`.
 
 **Goal.** Loco gets its own typed ORM and migrations: sea-query renders the SQL, sqlx drives it, and Sea-ORM is gone. Its maturity is modelled and measured, not claimed.
 
@@ -13,8 +13,8 @@ Every number is computed by a script from test output. Terms used below:
 
 | # | KPI | How it is measured | Target | Checked |
 |---|---|---|---|---|
-| 1 | SQL matches Arel | Rails' Arel tests are run and their SQL recorded for SQLite, Postgres and MySQL. Loco's SQL must be identical, or proven equivalent by running both. | 100% triaged; 100% of applicable tests pass on all 3 databases; ≤10% need raw SQL | every verify; G2 |
-| 2 | Behaviour matches ActiveRecord | Rails' own tests (about 7,600 in scope) are run and every asserted value is recorded. Rust ports are compared against the recordings. | 100% triaged; ≥98% of applicable tests pass on SQLite and Postgres; MySQL ≥95% or reported "not measured" | every verify; final |
+| 1 | SQL matches Arel | Rails' Arel tests are run and their SQL recorded for SQLite and Postgres. Loco's SQL must be identical, or proven equivalent by running both. | 100% triaged; 100% of applicable tests pass on both databases; ≤10% need raw SQL | every verify; G2 |
+| 2 | Behaviour matches ActiveRecord | Rails' own tests (6,806 in scope) are run and every asserted value is recorded. Rust ports are compared against the recordings. | 100% triaged; ≥98% of applicable tests pass on SQLite and Postgres | every verify; final |
 | 3 | "Not applicable" is honest | A fixed list of reasons, plus an independent re-check of a random 10% | ≤5% disagreement | each area gate |
 | 4 | No hollow tests | Expected values are deliberately corrupted; every test must then fail | 0 still passing | every verify |
 
@@ -36,7 +36,7 @@ Every number is computed by a script from test output. Terms used below:
 |---|---|---|---|---|
 | 12 | Maturity space covered | A file lists the whole space: feature × database × data shape × execution context × failure mode × kind of app. Each run reports which cells it actually executed. | 100% of applicable single cells and applicable pairs executed and passing; every excluded cell has a reason from a fixed list | every round; final |
 | 13 | Test apps agree with ActiveRecord | 10 synthetic apps, plus 2 apps held back and never seen during development. Each workload step runs in Loco and in ActiveRecord on the same data, and both the returned values and the final database contents are compared. | 12/12 apps; 0 unexplained differences | every round; final |
-| 14 | Random queries agree | Generated queries are checked three ways: against ActiveRecord, across the three databases, and against logical rules the database itself must satisfy | 0 unexplained mismatches in the last 3 rounds | every round |
+| 14 | Random queries agree | Generated queries are checked three ways: against ActiveRecord, across the two databases, and against logical rules the database itself must satisfy | 0 unexplained mismatches in the last 3 rounds | every round |
 | 15 | Faults and concurrency are handled | Scripted failures: dropped connections, deadlocks, serialization failures, timeouts, an exhausted connection pool, cancelled operations, concurrent writers | 100% of scenarios: no panic, no hang, no wrong data, a typed error, and the pool recovers | every round |
 | 16 | Maturity curve | New distinct bugs found per round, logged with cause and fix | Stop when 3 rounds in a row find 0 serious bugs and at most 1 minor one, each round includes new material, and the estimated number of bugs still hidden is below 1 | every round |
 

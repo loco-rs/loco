@@ -33,16 +33,7 @@ WHERE bs."resource_id" <> b."resource_id"
    OR bs."slot_start" < b."starts_at"
    OR bs."slot_start" >= b."ends_at" + s."buffer_minutes" * INTERVAL '1 minute';
 
--- @id booking.inv02
--- @dialects mysql
--- @desc slot rows match their booking's resource and occupancy
-SELECT bs."resource_id", bs."slot_start"
-FROM "booking_slots" bs
-JOIN "bookings" b ON b."id" = bs."booking_id"
-JOIN "services" s ON s."id" = b."service_id"
-WHERE bs."resource_id" <> b."resource_id"
-   OR bs."slot_start" < b."starts_at"
-   OR bs."slot_start" >= TIMESTAMPADD(MINUTE, s."buffer_minutes", b."ends_at");
+-- removed (D31, MySQL dropped): booking.inv02 mysql variant.
 
 -- @id booking.inv02
 -- @dialects sqlite
@@ -71,12 +62,7 @@ SELECT b."id"
 FROM "bookings" b JOIN "services" s ON s."id" = b."service_id"
 WHERE b."ends_at" <> b."starts_at" + s."duration_minutes" * INTERVAL '1 minute';
 
--- @id booking.inv04
--- @dialects mysql
--- @desc duration equals the service's duration
-SELECT b."id"
-FROM "bookings" b JOIN "services" s ON s."id" = b."service_id"
-WHERE b."ends_at" <> TIMESTAMPADD(MINUTE, s."duration_minutes", b."starts_at");
+-- removed (D31, MySQL dropped): booking.inv04 mysql variant.
 
 -- @id booking.inv04
 -- @dialects sqlite
@@ -98,16 +84,7 @@ WHERE CAST(EXTRACT(MINUTE FROM "slot_start") AS INTEGER) % 15 <> 0
    OR EXTRACT(SECOND FROM "slot_start") <> 0;
 -- PostgreSQL EXTRACT(SECOND) includes the fraction, so it also catches microseconds.
 
--- @id booking.inv05
--- @dialects mysql
--- @desc starts and slots on the 15-minute grid
-SELECT 'bookings' AS t, CAST("id" AS CHAR) AS k FROM "bookings"
-WHERE MINUTE("starts_at") % 15 <> 0 OR SECOND("starts_at") <> 0
-   OR MICROSECOND("starts_at") <> 0
-UNION ALL
-SELECT 'booking_slots', CAST("booking_id" AS CHAR) FROM "booking_slots"
-WHERE MINUTE("slot_start") % 15 <> 0 OR SECOND("slot_start") <> 0
-   OR MICROSECOND("slot_start") <> 0;
+-- removed (D31, MySQL dropped): booking.inv05 mysql variant.
 
 -- @id booking.inv05
 -- @dialects sqlite
@@ -156,13 +133,7 @@ HAVING MIN("position") <> 1 OR MAX("position") <> COUNT(*);
 SELECT "id" FROM "customers"
 WHERE "email" <> LOWER("email");
 
--- @id booking.inv09
--- @dialects mysql
--- @desc customer e-mail has no ASCII upper-case letter
-SELECT "id" FROM "customers"
-WHERE CAST("email" AS BINARY) <> CAST(LOWER("email") AS BINARY);
--- [D] MySQL's default collation is case-insensitive, so the plain comparison never fires there.
--- LOWER also folds non-ASCII letters on some dialects; anchors and generated e-mails are ASCII.
+-- removed (D31, MySQL dropped): booking.inv09 mysql variant.
 
 -- @id booking.inv10
 -- @dialects all

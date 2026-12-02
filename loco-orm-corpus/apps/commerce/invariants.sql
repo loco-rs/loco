@@ -23,7 +23,7 @@ LEFT JOIN (
 WHERE l.on_hand <> COALESCE(s.oh, 0) OR l.reserved <> COALESCE(s.rs, 0);
 
 -- @id commerce.inv03
--- @dialects postgres,mysql
+-- @dialects postgres
 -- @desc line_total = quantity * unit_price - discount_amount
 SELECT li.id FROM line_items li
 WHERE li.line_total <> li.quantity * li.unit_price - li.discount_amount;
@@ -35,7 +35,7 @@ SELECT li.id FROM line_items li
 WHERE ABS(li.line_total - (li.quantity * li.unit_price - li.discount_amount)) > 0.005;
 
 -- @id commerce.inv04
--- @dialects postgres,mysql
+-- @dialects postgres
 -- @desc order subtotal, discount_total, tax_total equal the sums over lines
 SELECT o.id
 FROM orders o
@@ -67,7 +67,7 @@ WHERE ABS(o.subtotal - COALESCE(s.sub, 0)) > 0.005
    OR ABS(o.tax_total - COALESCE(s.tax, 0)) > 0.005;
 
 -- @id commerce.inv05
--- @dialects postgres,mysql
+-- @dialects postgres
 -- @desc total = subtotal - discount_total + shipping_total + tax_total
 SELECT o.id FROM orders o
 WHERE o.total <> o.subtotal - o.discount_total + o.shipping_total + o.tax_total;
@@ -79,7 +79,7 @@ SELECT o.id FROM orders o
 WHERE ABS(o.total - (o.subtotal - o.discount_total + o.shipping_total + o.tax_total)) > 0.005;
 
 -- @id commerce.inv06
--- @dialects postgres,mysql
+-- @dialects postgres
 -- @desc refunded_total = succeeded refunds <= succeeded captures
 SELECT o.id
 FROM orders o
@@ -103,7 +103,7 @@ WHERE ABS(o.refunded_total - (
         WHERE p.order_id = o.id AND p.kind = 'capture' AND p.status = 'succeeded') > 0.005;
 
 -- @id commerce.inv07
--- @dialects postgres,mysql
+-- @dialects postgres
 -- @desc captured statuses have captures summing to total; pending/cancelled have none
 SELECT o.id
 FROM orders o
@@ -154,7 +154,7 @@ FROM discount_codes d
 WHERE d.times_used <> (SELECT COUNT(*) FROM order_discounts od WHERE od.discount_code_id = d.id);
 
 -- @id commerce.inv10
--- @dialects postgres,mysql
+-- @dialects postgres
 -- @desc customer orders_count and total_spent match their orders
 SELECT c.id
 FROM customers c
@@ -197,12 +197,7 @@ SELECT o.id FROM orders o
 WHERE (o.placed_at IS NULL AND o.number NOT LIKE 'IMP-%')
    OR (o.number NOT LIKE 'IMP-%' AND o.number <> '#' || CAST(1000 + o.id AS VARCHAR(20)));
 
--- @id commerce.inv13
--- @dialects mysql
--- @desc placed_at NULL only for IMP- orders; other numbers are CONCAT('#', 1000 + id)
-SELECT o.id FROM orders o
-WHERE (o.placed_at IS NULL AND o.number NOT LIKE 'IMP-%')
-   OR (o.number NOT LIKE 'IMP-%' AND o.number <> CONCAT('#', 1000 + o.id));
+-- removed (D31, MySQL dropped): commerce.inv13 mysql variant.
 
 -- @id commerce.inv14
 -- @dialects all

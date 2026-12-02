@@ -12,16 +12,7 @@ WHERE (c.parent_id IS NULL AND (c.path <> '/' || c.slug OR c.depth <> 0))
                                     OR c.depth <> p.depth + 1
                                     OR c.site_id <> p.site_id));
 
--- @id cms.inv01
--- @dialects mysql
--- @desc path, depth and site follow from the parent
-SELECT c.id
-FROM pages c
-LEFT JOIN pages p ON p.id = c.parent_id
-WHERE (c.parent_id IS NULL AND (c.path <> CONCAT('/', c.slug) OR c.depth <> 0))
-   OR (c.parent_id IS NOT NULL AND (c.path <> CONCAT(p.path, '/', c.slug)
-                                    OR c.depth <> p.depth + 1
-                                    OR c.site_id <> p.site_id));
+-- removed (D31, MySQL dropped): cms.inv01 mysql variant.
 
 -- @id cms.inv02
 -- @dialects all

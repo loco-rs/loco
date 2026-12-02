@@ -15,7 +15,7 @@ LEFT JOIN (
 WHERE o."total" <> COALESCE(l.s, 0);
 
 -- @id legacy.inv02
--- @dialects postgres,mysql
+-- @dialects postgres
 -- @desc EXT = round(QTY * PRICE, 2), half away from zero
 SELECT "order_no", "LINE_NO" FROM "ORDLINE"
 WHERE "EXT" <> ROUND("QTY" * "PRICE", 2);
@@ -46,13 +46,7 @@ WHERE x."NOTE_TYPE" = 'O'
     SELECT 1 FROM "order" o
     WHERE CAST(o."order_no" AS VARCHAR(20)) = x."NOTE_KEY");
 
--- @id legacy.inv04a
--- @dialects mysql
--- @desc order notes name existing orders
-SELECT x."NOTE_KEY", x."SEQ" FROM "NOTES" x
-WHERE x."NOTE_TYPE" = 'O'
-  AND NOT EXISTS (SELECT 1 FROM "order" o
-                  WHERE CAST(o."order_no" AS CHAR) = x."NOTE_KEY");
+-- removed (D31, MySQL dropped): legacy.inv04a mysql variant.
 
 -- @id legacy.inv04b
 -- @dialects all

@@ -6,10 +6,7 @@
 -- @desc occurred_on is the UTC date of occurred_at
 SELECT e.id FROM events e WHERE e.occurred_on <> CAST(e.occurred_at AS date);
 
--- @id analytics.inv01
--- @dialects mysql
--- @desc occurred_on is the UTC date of occurred_at
-SELECT e.id FROM events e WHERE e.occurred_on <> DATE(e.occurred_at);
+-- removed (D31, MySQL dropped): analytics.inv01 mysql variant.
 
 -- @id analytics.inv01
 -- @dialects sqlite
@@ -37,7 +34,7 @@ FROM events e JOIN visits v ON v.id = e.visit_id
 WHERE e.property_id <> v.property_id OR e.visitor_id <> v.visitor_id;
 
 -- @id analytics.inv04
--- @dialects postgres,mysql
+-- @dialects postgres
 -- @desc visit revenue equals the sum of its event revenue
 SELECT v.id FROM visits v
 WHERE v.revenue <> (SELECT COALESCE(SUM(e.revenue), 0) FROM events e WHERE e.visit_id = v.id);
@@ -90,7 +87,7 @@ WHERE r.metric = 'pageviews' AND r.dimension = '' AND r.day < CAST(:now_day AS d
                     AND e.name = 'pageview' AND e.is_bot = FALSE);
 
 -- @id analytics.inv08
--- @dialects mysql,sqlite
+-- @dialects sqlite
 -- @desc pageviews total rollups equal non-bot pageview events per UTC day (days before NOW's day)
 -- @params :now_day=date
 -- :now_day is bound by the harness to the UTC date of NOW as 'YYYY-MM-DD'.

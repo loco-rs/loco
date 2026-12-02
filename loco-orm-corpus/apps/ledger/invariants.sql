@@ -7,7 +7,7 @@
 -- binary floating point; sums are compared with a tolerance of 0.00005 there.
 
 -- @id ledger.inv01
--- @dialects postgres,mysql
+-- @dialects postgres
 -- @desc entries balance per journal and currency
 SELECT "journal_id", "currency" FROM "entries"
 GROUP BY "journal_id", "currency"
@@ -38,7 +38,7 @@ JOIN "journals" j ON j."id" = e."journal_id"
 WHERE e."currency" <> a."currency" OR a."book_id" <> j."book_id";
 
 -- @id ledger.inv04
--- @dialects postgres,mysql
+-- @dialects postgres
 -- @desc cached balance and count match posted entries
 SELECT a."id"
 FROM "accounts" a
@@ -118,7 +118,7 @@ GROUP BY a."book_id", a."overdraft_group"
 HAVING SUM(CASE WHEN a."kind" IN ('asset','expense') THEN a."balance" ELSE -a."balance" END) < 0;
 
 -- @id ledger.inv11
--- @dialects postgres,mysql
+-- @dialects postgres
 -- @desc amounts respect the currency's minor units
 SELECT e."id"
 FROM "entries" e JOIN "currencies" c ON c."code" = e."currency"

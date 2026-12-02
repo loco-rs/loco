@@ -21,7 +21,7 @@ export ORM_MYSQL_URL=mysql://root:orm@127.0.0.1:3306/orm_test
 ./record_arel.sh                 # traces/arel/
 ./record_all.sh sqlite3 4        # traces/sqlite/   (4 parallel workers)
 ./record_all.sh postgresql 4     # traces/postgres/
-./record_all.sh trilogy 4        # traces/mysql/
+./record_all.sh trilogy 4        # traces/mysql/   (UNUSED, see below)
 ./dump.sh                        # schema/*.sql (all three) + fixtures/ (from SQLite)
 ruby bin/inscope.rb $RAILS_DIR/activerecord > inscope.tsv   # only if the scope rules change
 ruby bin/stats.rb                # the counts table below
@@ -92,6 +92,9 @@ loads (the timestamps Rails fills at load time).
 
 ## Caveats
 
+- **MySQL is not a target (owner decision D31).** `traces/mysql/` (89 of 138 files; the
+  run was stopped partway) and `schema/mysql.sql` are kept as-is but are **unused**,
+  unmaintained, and left out of `TRACES.sha256`. Do not consume them.
 - `mysql2` 0.5.6 does not build here (no libmysqlclient headers). MySQL is recorded
   with Rails' other MySQL adapter, `trilogy` (`ARCONN=trilogy`). Output dir is `mysql`.
 - Arel files cannot run one per process (`NameError Arel::Nodes::ActiveModel`), so
@@ -110,3 +113,35 @@ loads (the timestamps Rails fills at load time).
   `raises_*`, ...); the dump log lists them.
 
 ## Counts
+
+`ruby bin/stats.rb` on this tree. "passed" excludes skips. "volatile" counts recorded
+items marked volatile; "opaque" counts items holding an `__opaque` value.
+
+| area | files | tests ran | passed in Rails | skipped | flaky/unstable | assertions | volatile | opaque |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| arel (compiles; 446 tests produced SQL) | 59 | 772 | 771 | 0 | 0 | 480 | 6 | 0 |
+| sqlite / associations | 32 | 2313 | 2312 | 1 | 0 | 5627 | 325 | 28 |
+| sqlite / callbacks | 4 | 94 | 94 | 0 | 0 | 185 | 12 | 1 |
+| sqlite / migrations | 32 | 841 | 826 | 11 | 3 | 2582 | 45 | 30 |
+| sqlite / persistence | 17 | 618 | 614 | 4 | 0 | 1682 | 201 | 8 |
+| sqlite / querying | 41 | 2069 | 2067 | 2 | 0 | 4541 | 329 | 104 |
+| sqlite / transactions | 3 | 128 | 128 | 0 | 0 | 377 | 13 | 15 |
+| sqlite / validations | 9 | 142 | 141 | 1 | 0 | 342 | 5 | 0 |
+| **sqlite total** | 138 | 6205 | 6182 | 19 | 3 | 15336 | 930 | 186 |
+| postgres / associations | 32 | 2313 | 2313 | 0 | 0 | 5631 | 627 | 28 |
+| postgres / callbacks | 4 | 94 | 94 | 0 | 0 | 185 | 13 | 1 |
+| postgres / migrations | 32 | 983 | 980 | 3 | 0 | 3060 | 15 | 48 |
+| postgres / persistence | 17 | 629 | 625 | 4 | 0 | 1705 | 216 | 8 |
+| postgres / querying | 41 | 2074 | 2071 | 3 | 0 | 4554 | 374 | 95 |
+| postgres / transactions | 3 | 150 | 150 | 0 | 0 | 443 | 11 | 16 |
+| postgres / validations | 9 | 143 | 143 | 0 | 0 | 345 | 5 | 0 |
+| **postgres total** | 138 | 6386 | 6376 | 10 | 0 | 15923 | 1261 | 196 |
+
+The non-passing SQLite tests are in `tasks/database_tasks_test.rb`. That file fails in
+Rails on seed 1 only (3 tests are `flaky`) and has 1 error on both seeds.
+
+Sizes (uncompressed): traces/arel 752K, traces/sqlite 28M, traces/postgres 44M,
+schema/ 392K (sqlite.sql 46K, postgres.sql 260K), fixtures/ 12M. That is under the
+100 MB threshold, so nothing is gzipped.
+
+Fixtures: 149 sets. 116 load alone on SQLite; 33 record an error in `_index.json`.

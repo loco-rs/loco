@@ -142,12 +142,7 @@ WHERE LENGTH("sha256") <> 64
    OR "sha256" <> LOWER("sha256")
    OR LENGTH(TRIM(TRANSLATE("sha256", '0123456789abcdef', '                '))) <> 0;
 
--- @id messaging.inv12
--- @dialects mysql
--- @desc sha256 is 64 lowercase hex characters
-SELECT "id" FROM "attachments"
-WHERE CHAR_LENGTH("sha256") <> 64
-   OR NOT REGEXP_LIKE("sha256", '^[0-9a-f]{64}$', 'c');
+-- removed (D31, MySQL dropped): messaging.inv12 mysql variant.
 
 -- @id messaging.inv12
 -- @dialects sqlite
