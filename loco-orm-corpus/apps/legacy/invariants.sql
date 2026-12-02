@@ -1,7 +1,6 @@
 -- legacy invariants. Each query returns zero rows at any quiescent point.
 -- Format: apps/CONVENTIONS.md section 10.
--- Portability: identifiers are double-quoted (ANSI). On MySQL run with
---   SET SESSION sql_mode = CONCAT(@@sql_mode, ',ANSI_QUOTES');
+-- Portability: identifiers are double-quoted (ANSI); Postgres and SQLite need nothing special.
 -- Every name is quoted because the schema is made of reserved words and mixed case.
 
 -- @id legacy.inv01

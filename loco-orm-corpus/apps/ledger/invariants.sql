@@ -1,8 +1,7 @@
 -- ledger invariants. Each query returns zero rows at any quiescent point.
 -- Format: apps/CONVENTIONS.md section 10.
--- Portability: identifiers are double-quoted (ANSI). On MySQL run with
---   SET SESSION sql_mode = CONCAT(@@sql_mode, ',ANSI_QUOTES');
--- Booleans use TRUE/FALSE literals (SQLite >= 3.23, MySQL, PostgreSQL).
+-- Portability: identifiers are double-quoted (ANSI); Postgres and SQLite need nothing special.
+-- Booleans use TRUE/FALSE literals (SQLite >= 3.23, PostgreSQL).
 -- [D] On SQLite, decimal columns have NUMERIC affinity and arithmetic runs in
 -- binary floating point; sums are compared with a tolerance of 0.00005 there.
 

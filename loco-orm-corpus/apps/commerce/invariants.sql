@@ -1,6 +1,6 @@
 -- commerce invariants. Each query returns zero rows at any quiescent point.
 -- Format: apps/CONVENTIONS.md section 10. Decimal equalities use a 0.005 tolerance on
--- SQLite (REAL storage) and are exact on Postgres and MySQL.
+-- SQLite (REAL storage) and are exact on Postgres.
 
 -- @id commerce.inv01
 -- @dialects all

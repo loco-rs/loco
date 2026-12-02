@@ -4,8 +4,7 @@
 -- in SPEC §4 for M34 and for conversation 'acme-drifted' before M33; the
 -- harness excludes the conversation id 00000000-0000-4000-8000-0001000000cf
 -- = A(207) by binding :drifted_id, or passes an id that matches nothing).
--- Portability: identifiers are double-quoted (ANSI). On MySQL run with
---   SET SESSION sql_mode = CONCAT(@@sql_mode, ',ANSI_QUOTES');
+-- Portability: identifiers are double-quoted (ANSI); Postgres and SQLite need nothing special.
 -- Booleans use TRUE/FALSE literals.
 -- messaging.inv03's R6 part (dm_key equals the sorted member ids) is checked by the
 -- harness in application code.
@@ -150,8 +149,7 @@ WHERE LENGTH("sha256") <> 64
 SELECT "id" FROM "attachments"
 WHERE LENGTH("sha256") <> 64
    OR "sha256" GLOB '*[^0-9a-f]*';
--- [D] MySQL has no TRANSLATE and compares case-insensitively under the default
--- collation, hence REGEXP_LIKE with match type 'c' (case-sensitive).
+-- [D] REGEXP_LIKE with match type 'c' is case-sensitive.
 
 -- @id messaging.inv13
 -- @dialects all

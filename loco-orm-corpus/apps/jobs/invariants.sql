@@ -1,8 +1,7 @@
 -- jobs invariants. Each query returns zero rows at any quiescent point.
 -- Format: apps/CONVENTIONS.md section 10.
--- Portability: identifiers are double-quoted (ANSI). On MySQL run with
---   SET SESSION sql_mode = CONCAT(@@sql_mode, ',ANSI_QUOTES');
--- Booleans use TRUE/FALSE literals (SQLite >= 3.23, MySQL, PostgreSQL).
+-- Portability: identifiers are double-quoted (ANSI); Postgres and SQLite need nothing special.
+-- Booleans use TRUE/FALSE literals (SQLite >= 3.23, PostgreSQL).
 
 -- @id jobs.inv01
 -- @dialects all

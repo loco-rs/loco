@@ -4,7 +4,7 @@ import re, sys, pathlib, tomllib
 
 HERE = pathlib.Path(__file__).resolve().parent
 TAX = HERE.parent / "maturity" / "taxonomy.toml"
-DIALECTS = {"sqlite", "postgres", "mysql"}
+DIALECTS = {"sqlite", "postgres"}  # D31: MySQL dropped
 errors = []
 
 

@@ -16,7 +16,7 @@ WHERE (c.parent_id IS NULL AND (c.path <> '/' || c.slug OR c.depth <> 0))
 
 -- @id cms.inv02
 -- @dialects all
--- @desc the parent chain of every page reaches a root within 900 steps (MySQL cte_max_recursion_depth defaults to 1000)
+-- @desc the parent chain of every page reaches a root within 900 steps
 WITH RECURSIVE chain (start_id, cur_id, steps) AS (
   SELECT id, parent_id, 1 FROM pages WHERE parent_id IS NOT NULL
   UNION ALL

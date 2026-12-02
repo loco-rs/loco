@@ -1,10 +1,9 @@
 -- booking invariants. Each query returns zero rows at any quiescent point.
 -- Format: apps/CONVENTIONS.md section 10.
--- Portability: identifiers are double-quoted (ANSI). On MySQL run with
---   SET SESSION sql_mode = CONCAT(@@sql_mode, ',ANSI_QUOTES');
+-- Portability: identifiers are double-quoted (ANSI); Postgres and SQLite need nothing special.
 -- Booleans use TRUE/FALSE literals.
 -- Date arithmetic is not portable, so the default text is PostgreSQL and
--- MySQL/SQLite variants follow where needed. SQLite timestamps are ISO-8601
+-- SQLite variants follow where needed. SQLite timestamps are ISO-8601
 -- TEXT; strftime/julianday parsing of 6 fractional digits is unverified.
 -- booking.inv11 (local_date agrees with starts_at in the location zone) is checked
 -- by the harness in application code; it has no SQL form here.
