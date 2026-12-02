@@ -33,7 +33,8 @@ area = "migrations"
 ruby = "test_add_check_constraint"
 class = "ActiveRecord::Migration::CheckConstraintTest"
 kind = "def"
-status = "port"
+status = "deferred(schema-reflection)"
+tags = ["t1e:was:port"]
 
 [[test]]
 id = "migration__check_constraint__test_add_check_constraint_with_if_not_exists_options"
@@ -51,7 +52,8 @@ area = "migrations"
 ruby = "test_add_constraint_with_same_name_to_different_table"
 class = "ActiveRecord::Migration::CheckConstraintTest"
 kind = "def"
-status = "port"
+status = "deferred(schema-reflection)"
+tags = ["t1e:was:port"]
 
 [[test]]
 id = "migration__check_constraint__test_add_check_constraint_with_non_existent_table_raises"
@@ -175,7 +177,8 @@ area = "migrations"
 ruby = "test_remove_constraint"
 class = "ActiveRecord::Migration::CheckConstraintTest"
 kind = "def"
-status = "port"
+status = "deferred(schema-reflection)"
+tags = ["t1e:was:port"]
 dialects = ["postgres"]
 
 [[test]]
@@ -185,7 +188,8 @@ area = "migrations"
 ruby = "test_remove_check_constraint"
 class = "ActiveRecord::Migration::CheckConstraintTest"
 kind = "def"
-status = "port"
+status = "deferred(schema-reflection)"
+tags = ["t1e:was:port"]
 
 [[test]]
 id = "migration__check_constraint__test_removing_check_constraint_with_if_exists_option"
@@ -212,7 +216,8 @@ area = "migrations"
 ruby = "test_add_constraint_from_change_table_with_options"
 class = "ActiveRecord::Migration::CheckConstraintTest"
 kind = "def"
-status = "port"
+status = "deferred(change-table)"
+tags = ["t1e:was:port"]
 
 [[test]]
 id = "migration__check_constraint__test_remove_constraint_from_change_table_with_options"
@@ -221,7 +226,8 @@ area = "migrations"
 ruby = "test_remove_constraint_from_change_table_with_options"
 class = "ActiveRecord::Migration::CheckConstraintTest"
 kind = "def"
-status = "port"
+status = "deferred(change-table)"
+tags = ["t1e:was:port"]
 
 [[test]]
 id = "migration__check_constraint__test_check_constraint_violation_on_insert"

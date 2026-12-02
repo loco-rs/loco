@@ -85,7 +85,8 @@ area = "migrations"
 ruby = "test_create_table_with_if_not_exists_true"
 class = "MigrationTest"
 kind = "def"
-status = "port"
+status = "deferred(ddl-if-exists)"
+tags = ["t1e:was:port"]
 
 [[test]]
 id = "migration__test_create_table_raises_for_long_table_names"
@@ -112,7 +113,8 @@ area = "migrations"
 ruby = "test_create_table_with_indexes_and_if_not_exists_true"
 class = "MigrationTest"
 kind = "def"
-status = "port"
+status = "deferred(ddl-if-exists)"
+tags = ["t1e:was:port"]
 
 [[test]]
 id = "migration__test_create_table_with_force_true_does_not_drop_nonexisting_table"
@@ -121,7 +123,8 @@ area = "migrations"
 ruby = "test_create_table_with_force_true_does_not_drop_nonexisting_table"
 class = "MigrationTest"
 kind = "def"
-status = "port"
+status = "deferred(ddl-if-exists)"
+tags = ["t1e:was:port"]
 
 [[test]]
 id = "migration__test_remove_column_with_if_not_exists_not_set"
@@ -139,7 +142,8 @@ area = "migrations"
 ruby = "test_remove_column_with_if_exists_set"
 class = "MigrationTest"
 kind = "def"
-status = "port"
+status = "deferred(ddl-if-exists)"
+tags = ["t1e:was:port"]
 
 [[test]]
 id = "migration__test_add_column_with_if_not_exists_not_set"
@@ -157,7 +161,8 @@ area = "migrations"
 ruby = "test_add_column_with_if_not_exists_set_to_true"
 class = "MigrationTest"
 kind = "def"
-status = "port"
+status = "deferred(ddl-if-exists)"
+tags = ["t1e:was:port"]
 
 [[test]]
 id = "migration__test_add_column_with_casted_type_if_not_exists_set_to_true"
@@ -166,7 +171,8 @@ area = "migrations"
 ruby = "test_add_column_with_casted_type_if_not_exists_set_to_true"
 class = "MigrationTest"
 kind = "def"
-status = "port"
+status = "deferred(ddl-if-exists)"
+tags = ["t1e:was:port"]
 
 [[test]]
 id = "migration__test_add_column_with_if_not_exists_set_to_true_does_not_raise_if_type_is_different"
@@ -175,7 +181,8 @@ area = "migrations"
 ruby = "test_add_column_with_if_not_exists_set_to_true_does_not_raise_if_type_is_different"
 class = "MigrationTest"
 kind = "def"
-status = "port"
+status = "deferred(ddl-if-exists)"
+tags = ["t1e:was:port"]
 
 [[test]]
 id = "migration__test_migration_instance_has_connection"
@@ -202,7 +209,8 @@ area = "migrations"
 ruby = "test_respond_to_for_migration_method"
 class = "MigrationTest"
 kind = "def"
-status = "na(R02)"
+status = "na(R09)"
+tags = ["t1e:was:na(R02)"]
 
 [[test]]
 id = "migration__test_add_table_with_decimals"
@@ -492,9 +500,9 @@ area = "migrations"
 ruby = "test_migrator_generates_valid_lock_id"
 class = "MigrationTest"
 kind = "def"
-status = "port"
+status = "na(R09)"
 decision = "D61"
-tags = ["was:na(R14)"]
+tags = ["was:na(R14)", "t1e:was:port"]
 
 [[test]]
 id = "migration__test_generate_migrator_advisory_lock_id"
@@ -503,9 +511,9 @@ area = "migrations"
 ruby = "test_generate_migrator_advisory_lock_id"
 class = "MigrationTest"
 kind = "def"
-status = "port"
+status = "na(R09)"
 decision = "D61"
-tags = ["was:na(R14)"]
+tags = ["was:na(R14)", "t1e:was:port"]
 
 [[test]]
 id = "migration__test_migrator_one_up_with_unavailable_lock"
@@ -570,8 +578,9 @@ area = "migrations"
 ruby = "test_add_and_remove_index"
 class = "IndexForTableWithSchemaMigrationTest"
 kind = "def"
-status = "port"
+status = "deferred(pg-schemas)"
 dialects = ["postgres"]
+tags = ["t1e:was:port"]
 
 [[test]]
 id = "migration__test_adding_multiple_columns"
@@ -827,9 +836,9 @@ area = "migrations"
 ruby = "test_unknown_migration_version_should_raise_an_argument_error"
 class = "CopyMigrationsTest"
 kind = "def"
-status = "port"
+status = "na(R16)"
 decision = "D61"
-tags = ["was:na(R14)"]
+tags = ["was:na(R14)", "t1e:was:port"]
 
 [[test]]
 id = "migration__test_migration_raises_if_timestamp_greater_than_14_digits"
@@ -865,9 +874,9 @@ area = "migrations"
 ruby = "test_migration_succeeds_despite_future_timestamp_if_validate_timestamps_is_false"
 class = "CopyMigrationsTest::MigrationValidationTest"
 kind = "def"
-status = "deferred(database-tasks)"
+status = "deferred(migration-timestamp-validation)"
 decision = "D61"
-tags = ["was:na(R14)"]
+tags = ["was:na(R14)", "t1e:was:deferred(database-tasks)"]
 
 [[test]]
 id = "migration__test_migration_succeeds_despite_future_timestamp_if_timestamped_migrations_is_false"
@@ -876,9 +885,9 @@ area = "migrations"
 ruby = "test_migration_succeeds_despite_future_timestamp_if_timestamped_migrations_is_false"
 class = "CopyMigrationsTest::MigrationValidationTest"
 kind = "def"
-status = "deferred(database-tasks)"
+status = "deferred(migration-timestamp-validation)"
 decision = "D61"
-tags = ["was:na(R14)"]
+tags = ["was:na(R14)", "t1e:was:deferred(database-tasks)"]
 
 [[test]]
 id = "migration__test_copied_migrations_at_timestamp_boundary_are_valid"

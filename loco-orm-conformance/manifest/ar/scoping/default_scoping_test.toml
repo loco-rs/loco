@@ -712,9 +712,9 @@ area = "querying"
 ruby = "test_where_attribute"
 class = "DefaultScopingTest"
 kind = "def"
-status = "deferred(default-scope)"
+status = "deferred(create-with)"
 decision = "D61"
-tags = ["was:na(R11)"]
+tags = ["was:na(R11)", "t1e:was:deferred(default-scope)"]
 
 [[test]]
 id = "scoping__default_scoping__test_where_attribute_merge"
@@ -733,7 +733,8 @@ area = "querying"
 ruby = "test_scope_composed_by_limit_and_then_offset_is_equal_to_scope_composed_by_offset_and_then_limit"
 class = "DefaultScopingTest"
 kind = "def"
-status = "port"
+status = "na(R09)"
+tags = ["t1e:was:port"]
 
 [[test]]
 id = "scoping__default_scoping__test_create_with_merge"

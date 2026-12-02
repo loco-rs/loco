@@ -44,9 +44,9 @@ area = "validations"
 ruby = "test_validates_associated_without_marked_for_destruction"
 class = "AssociationValidationTest"
 kind = "def"
-status = "deferred(autosave)"
+status = "deferred(validates-associated)"
 decision = "D61"
-tags = ["was:na(R18)"]
+tags = ["was:na(R18)", "t1e:was:deferred(autosave)"]
 
 [[test]]
 id = "validations__association_validation__test_validates_associated_with_custom_message_using_quotes"
@@ -86,7 +86,8 @@ area = "validations"
 ruby = "test_validates_presence_of_belongs_to_association__existing_parent"
 class = "AssociationValidationTest"
 kind = "def"
-status = "port"
+status = "deferred(collection-proxy)"
+tags = ["t1e:was:port"]
 
 [[test]]
 id = "validations__association_validation__test_validates_associated_with_custom_context"

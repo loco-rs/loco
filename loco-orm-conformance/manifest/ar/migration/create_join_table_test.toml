@@ -155,7 +155,8 @@ area = "migrations"
 ruby = "test_drop_join_table_with_drop_table_options"
 class = "ActiveRecord::Migration::CreateJoinTableTest"
 kind = "def"
-status = "port"
+status = "deferred(ddl-if-exists)"
+tags = ["t1e:was:port"]
 
 [[test]]
 id = "migration__create_join_table__test_drop_join_table_with_column_options"

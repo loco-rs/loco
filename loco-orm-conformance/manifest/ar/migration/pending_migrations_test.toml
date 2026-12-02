@@ -47,7 +47,8 @@ area = "migrations"
 ruby = "test_with_multiple_database"
 class = "ActiveRecord::Migration::PendingMigrationsTest"
 kind = "def"
-status = "port"
+status = "deferred(multi-db)"
+tags = ["t1e:was:port"]
 
 [[test]]
 id = "migration__pending_migrations__test_with_stdlib_logger"

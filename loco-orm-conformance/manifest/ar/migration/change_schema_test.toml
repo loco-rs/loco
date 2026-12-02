@@ -11,7 +11,8 @@ area = "migrations"
 ruby = "test_create_table_without_id"
 class = "ActiveRecord::Migration::ChangeSchemaTest"
 kind = "def"
-status = "port"
+status = "deferred(schema-reflection)"
+tags = ["t1e:was:port"]
 
 [[test]]
 id = "migration__change_schema__test_add_column_with_primary_key_attribute"
@@ -20,7 +21,8 @@ area = "migrations"
 ruby = "test_add_column_with_primary_key_attribute"
 class = "ActiveRecord::Migration::ChangeSchemaTest"
 kind = "def"
-status = "port"
+status = "deferred(schema-reflection)"
+tags = ["t1e:was:port"]
 
 [[test]]
 id = "migration__change_schema__test_create_table_adds_id"
@@ -29,7 +31,8 @@ area = "migrations"
 ruby = "test_create_table_adds_id"
 class = "ActiveRecord::Migration::ChangeSchemaTest"
 kind = "def"
-status = "port"
+status = "deferred(schema-reflection)"
+tags = ["t1e:was:port"]
 
 [[test]]
 id = "migration__change_schema__test_create_table_with_not_null_column"
@@ -47,7 +50,8 @@ area = "migrations"
 ruby = "test_create_table_with_defaults"
 class = "ActiveRecord::Migration::ChangeSchemaTest"
 kind = "def"
-status = "port"
+status = "deferred(schema-reflection)"
+tags = ["t1e:was:port"]
 
 [[test]]
 id = "migration__change_schema__test_add_column_with_array"
@@ -56,7 +60,8 @@ area = "migrations"
 ruby = "test_add_column_with_array"
 class = "ActiveRecord::Migration::ChangeSchemaTest"
 kind = "def"
-status = "port"
+status = "deferred(schema-reflection)"
+tags = ["t1e:was:port"]
 dialects = ["postgres"]
 
 [[test]]
@@ -66,7 +71,8 @@ area = "migrations"
 ruby = "test_create_table_with_array_column"
 class = "ActiveRecord::Migration::ChangeSchemaTest"
 kind = "def"
-status = "port"
+status = "deferred(schema-reflection)"
+tags = ["t1e:was:port"]
 dialects = ["postgres"]
 
 [[test]]
@@ -76,7 +82,8 @@ area = "migrations"
 ruby = "test_create_table_with_bigint"
 class = "ActiveRecord::Migration::ChangeSchemaTest"
 kind = "def"
-status = "port"
+status = "deferred(schema-reflection)"
+tags = ["t1e:was:port"]
 
 [[test]]
 id = "migration__change_schema__test_create_table_with_limits"
@@ -85,7 +92,8 @@ area = "migrations"
 ruby = "test_create_table_with_limits"
 class = "ActiveRecord::Migration::ChangeSchemaTest"
 kind = "def"
-status = "port"
+status = "deferred(schema-reflection)"
+tags = ["t1e:was:port"]
 
 [[test]]
 id = "migration__change_schema__test_create_table_with_primary_key_prefix_as_table_name_with_underscore"
@@ -139,7 +147,8 @@ area = "migrations"
 ruby = "test_create_table_with_timestamps_should_create_datetime_columns"
 class = "ActiveRecord::Migration::ChangeSchemaTest"
 kind = "def"
-status = "port"
+status = "deferred(schema-reflection)"
+tags = ["t1e:was:port"]
 
 [[test]]
 id = "migration__change_schema__test_create_table_with_timestamps_should_create_datetime_columns_with_options"
@@ -148,7 +157,8 @@ area = "migrations"
 ruby = "test_create_table_with_timestamps_should_create_datetime_columns_with_options"
 class = "ActiveRecord::Migration::ChangeSchemaTest"
 kind = "def"
-status = "port"
+status = "deferred(schema-reflection)"
+tags = ["t1e:was:port"]
 
 [[test]]
 id = "migration__change_schema__test_create_table_without_a_block"
@@ -157,7 +167,8 @@ area = "migrations"
 ruby = "test_create_table_without_a_block"
 class = "ActiveRecord::Migration::ChangeSchemaTest"
 kind = "def"
-status = "port"
+status = "deferred(schema-reflection)"
+tags = ["t1e:was:port"]
 
 [[test]]
 id = "migration__change_schema__test_add_column_not_null_without_default"
@@ -184,7 +195,8 @@ area = "migrations"
 ruby = "test_add_column_with_timestamp_type"
 class = "ActiveRecord::Migration::ChangeSchemaTest"
 kind = "def"
-status = "port"
+status = "deferred(schema-reflection)"
+tags = ["t1e:was:port"]
 
 [[test]]
 id = "migration__change_schema__test_add_column_with_postgresql_datetime_type"
@@ -193,7 +205,8 @@ area = "migrations"
 ruby = "test_add_column_with_postgresql_datetime_type"
 class = "ActiveRecord::Migration::ChangeSchemaTest"
 kind = "def"
-status = "port"
+status = "deferred(schema-reflection)"
+tags = ["t1e:was:port"]
 
 [[test]]
 id = "migration__change_schema__test_add_column_with_datetime_in_timestamptz_mode"
@@ -202,7 +215,8 @@ area = "migrations"
 ruby = "test_add_column_with_datetime_in_timestamptz_mode"
 class = "ActiveRecord::Migration::ChangeSchemaTest"
 kind = "def"
-status = "port"
+status = "deferred(schema-reflection)"
+tags = ["t1e:was:port"]
 dialects = ["postgres"]
 
 [[test]]
@@ -212,7 +226,8 @@ area = "migrations"
 ruby = "test_change_column_with_timestamp_type"
 class = "ActiveRecord::Migration::ChangeSchemaTest"
 kind = "def"
-status = "port"
+status = "deferred(schema-reflection)"
+tags = ["t1e:was:port"]
 
 [[test]]
 id = "migration__change_schema__test_change_column_quotes_column_names"
@@ -230,7 +245,8 @@ area = "migrations"
 ruby = "test_keeping_default_and_notnull_constraints_on_change"
 class = "ActiveRecord::Migration::ChangeSchemaTest"
 kind = "def"
-status = "port"
+status = "deferred(schema-reflection)"
+tags = ["t1e:was:port"]
 
 [[test]]
 id = "migration__change_schema__test_change_column_null"
@@ -239,7 +255,8 @@ area = "migrations"
 ruby = "test_change_column_null"
 class = "ActiveRecord::Migration::ChangeSchemaTest"
 kind = "def"
-status = "port"
+status = "deferred(schema-reflection)"
+tags = ["t1e:was:port"]
 
 [[test]]
 id = "migration__change_schema__test_column_exists"

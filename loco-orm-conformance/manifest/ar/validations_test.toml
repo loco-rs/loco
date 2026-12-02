@@ -130,7 +130,8 @@ area = "validations"
 ruby = "test_throw_away_typing"
 class = "ValidationsTest"
 kind = "def"
-status = "compile-fail"
+status = "na(R04)"
+tags = ["t1e:was:compile-fail"]
 
 [[test]]
 id = "validations__test_validates_acceptance_of_with_undefined_attribute_methods"
@@ -150,7 +151,8 @@ area = "validations"
 ruby = "test_validates_acceptance_of_as_database_column"
 class = "ValidationsTest"
 kind = "def"
-status = "port"
+status = "deferred(virtual-attributes)"
+tags = ["t1e:was:port"]
 
 [[test]]
 id = "validations__test_validators"

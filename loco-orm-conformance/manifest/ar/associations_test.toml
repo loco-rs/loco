@@ -11,7 +11,8 @@ area = "associations"
 ruby = "test_eager_loading_should_not_change_count_of_children"
 class = "AssociationsTest"
 kind = "def"
-status = "port"
+status = "na(R03)"
+tags = ["t1e:was:port"]
 
 [[test]]
 id = "associations__test_allocated_record_can_see_assocations"
@@ -71,7 +72,8 @@ area = "associations"
 ruby = "test_include_with_order_works"
 class = "AssociationsTest"
 kind = "def"
-status = "port"
+status = "na(R03)"
+tags = ["t1e:was:port"]
 
 [[test]]
 id = "associations__test_bad_collection_keys"
@@ -89,9 +91,9 @@ area = "associations"
 ruby = "test_should_construct_new_finder_sql_after_create"
 class = "AssociationsTest"
 kind = "def"
-status = "port"
+status = "deferred(collection-proxy)"
 decision = "D61"
-tags = ["was:na(R01)"]
+tags = ["was:na(R01)", "t1e:was:port"]
 
 [[test]]
 id = "associations__test_force_reload"
@@ -100,9 +102,9 @@ area = "associations"
 ruby = "test_force_reload"
 class = "AssociationsTest"
 kind = "def"
-status = "port"
+status = "deferred(collection-proxy)"
 decision = "D61"
-tags = ["was:na(R01)"]
+tags = ["was:na(R01)", "t1e:was:port"]
 
 [[test]]
 id = "associations__test_using_limitable_reflections_helper"
@@ -169,7 +171,8 @@ area = "associations"
 ruby = "test_belongs_to_a_model_with_composite_primary_key_uses_composite_pk_in_sql"
 class = "AssociationsTest"
 kind = "def"
-status = "port"
+status = "deferred(instrumentation)"
+tags = ["t1e:was:port"]
 
 [[test]]
 id = "associations__test_querying_by_whole_associated_records_using_query_constraints"
@@ -214,7 +217,8 @@ area = "associations"
 ruby = "test_belongs_to_with_explicit_composite_foreign_key"
 class = "AssociationsTest"
 kind = "def"
-status = "port"
+status = "deferred(instrumentation)"
+tags = ["t1e:was:port"]
 
 [[test]]
 id = "associations__test_cpk_model_has_many_records_by_id_attribute"
@@ -232,7 +236,8 @@ area = "associations"
 ruby = "test_has_many_association_from_a_model_with_query_constraints_different_from_the_association"
 class = "AssociationsTest"
 kind = "def"
-status = "port"
+status = "deferred(instrumentation)"
+tags = ["t1e:was:port"]
 
 [[test]]
 id = "associations__test_query_constraints_over_three_without_defining_explicit_foreign_key_query_constraints_raises"
@@ -250,7 +255,8 @@ area = "associations"
 ruby = "test_model_with_composite_query_constraints_has_many_association_sql"
 class = "AssociationsTest"
 kind = "def"
-status = "port"
+status = "deferred(instrumentation)"
+tags = ["t1e:was:port"]
 
 [[test]]
 id = "associations__test_belongs_to_association_does_not_use_parent_query_constraints_if_not_configured_to"
@@ -259,7 +265,8 @@ area = "associations"
 ruby = "test_belongs_to_association_does_not_use_parent_query_constraints_if_not_configured_to"
 class = "AssociationsTest"
 kind = "def"
-status = "port"
+status = "deferred(association-writers)"
+tags = ["t1e:was:port"]
 
 [[test]]
 id = "associations__test_polymorphic_belongs_to_uses_parent_query_constraints"
@@ -286,7 +293,8 @@ area = "associations"
 ruby = "test_append_composite_foreign_key_has_many_association"
 class = "AssociationsTest"
 kind = "def"
-status = "port"
+status = "deferred(collection-proxy)"
+tags = ["t1e:was:port"]
 
 [[test]]
 id = "associations__test_nullify_composite_foreign_key_has_many_association"
@@ -295,7 +303,8 @@ area = "associations"
 ruby = "test_nullify_composite_foreign_key_has_many_association"
 class = "AssociationsTest"
 kind = "def"
-status = "port"
+status = "deferred(collection-proxy)"
+tags = ["t1e:was:port"]
 
 [[test]]
 id = "associations__test_assign_persisted_composite_foreign_key_belongs_to_association"
@@ -304,7 +313,8 @@ area = "associations"
 ruby = "test_assign_persisted_composite_foreign_key_belongs_to_association"
 class = "AssociationsTest"
 kind = "def"
-status = "port"
+status = "deferred(association-writers)"
+tags = ["t1e:was:port"]
 
 [[test]]
 id = "associations__test_nullify_composite_foreign_key_belongs_to_association"
@@ -313,7 +323,8 @@ area = "associations"
 ruby = "test_nullify_composite_foreign_key_belongs_to_association"
 class = "AssociationsTest"
 kind = "def"
-status = "port"
+status = "deferred(association-writers)"
+tags = ["t1e:was:port"]
 
 [[test]]
 id = "associations__test_assign_composite_foreign_key_belongs_to_association"
@@ -322,7 +333,8 @@ area = "associations"
 ruby = "test_assign_composite_foreign_key_belongs_to_association"
 class = "AssociationsTest"
 kind = "def"
-status = "port"
+status = "deferred(association-writers)"
+tags = ["t1e:was:port"]
 
 [[test]]
 id = "associations__test_query_constraints_that_dont_include_the_primary_key_raise_with_a_single_column"
@@ -349,7 +361,8 @@ area = "associations"
 ruby = "test_assign_belongs_to_cpk_model_by_id_attribute"
 class = "AssociationsTest"
 kind = "def"
-status = "port"
+status = "deferred(association-writers)"
+tags = ["t1e:was:port"]
 
 [[test]]
 id = "associations__test_append_composite_foreign_key_has_many_association_with_autosave"
@@ -380,7 +393,8 @@ area = "associations"
 ruby = "test_append_composite_has_many_through_association"
 class = "AssociationsTest"
 kind = "def"
-status = "port"
+status = "deferred(collection-proxy)"
+tags = ["t1e:was:port"]
 
 [[test]]
 id = "associations__test_append_composite_has_many_through_association_with_autosave"
@@ -400,7 +414,8 @@ area = "associations"
 ruby = "test_nullify_composite_has_many_through_association"
 class = "AssociationsTest"
 kind = "def"
-status = "port"
+status = "deferred(collection-proxy)"
+tags = ["t1e:was:port"]
 
 [[test]]
 id = "associations__test_using_query_constraints_warns_about_changing_behavior"
@@ -482,9 +497,9 @@ area = "associations"
 ruby = "test_save_on_parent_does_not_load_target"
 class = "AssociationProxyTest"
 kind = "def"
-status = "port"
+status = "deferred(collection-proxy)"
 decision = "D61"
-tags = ["was:na(R01)"]
+tags = ["was:na(R01)", "t1e:was:port"]
 
 [[test]]
 id = "associations__test_load_does_load_target"
@@ -493,9 +508,9 @@ area = "associations"
 ruby = "test_load_does_load_target"
 class = "AssociationProxyTest"
 kind = "def"
-status = "port"
+status = "deferred(collection-proxy)"
 decision = "D61"
-tags = ["was:na(R01)"]
+tags = ["was:na(R01)", "t1e:was:port"]
 
 [[test]]
 id = "associations__test_inspect_does_not_reload_a_not_yet_loaded_target"
@@ -551,9 +566,9 @@ area = "associations"
 ruby = "test_reload_returns_association"
 class = "AssociationProxyTest"
 kind = "def"
-status = "port"
+status = "deferred(collection-proxy)"
 decision = "D61"
-tags = ["was:na(R01)"]
+tags = ["was:na(R01)", "t1e:was:port"]
 
 [[test]]
 id = "associations__test_proxy_association_accessor"
@@ -580,7 +595,8 @@ area = "associations"
 ruby = "test_getting_a_scope_from_an_association"
 class = "AssociationProxyTest"
 kind = "test"
-status = "port"
+status = "deferred(collection-proxy)"
+tags = ["t1e:was:port"]
 
 [[test]]
 id = "associations__test_proxy_object_is_cached"
@@ -618,9 +634,9 @@ area = "associations"
 ruby = "test_first!_works_on_loaded_associations"
 class = "AssociationProxyTest"
 kind = "test"
-status = "port"
+status = "deferred(collection-proxy)"
 decision = "D61"
-tags = ["was:na(R01)"]
+tags = ["was:na(R01)", "t1e:was:port"]
 
 [[test]]
 id = "associations__test_pluck_uses_loaded_target"
@@ -629,9 +645,9 @@ area = "associations"
 ruby = "test_pluck_uses_loaded_target"
 class = "AssociationProxyTest"
 kind = "def"
-status = "port"
+status = "deferred(collection-proxy)"
 decision = "D61"
-tags = ["was:na(R01)"]
+tags = ["was:na(R01)", "t1e:was:port"]
 
 [[test]]
 id = "associations__test_pick_uses_loaded_target"
@@ -640,9 +656,9 @@ area = "associations"
 ruby = "test_pick_uses_loaded_target"
 class = "AssociationProxyTest"
 kind = "def"
-status = "port"
+status = "deferred(collection-proxy)"
 decision = "D61"
-tags = ["was:na(R01)"]
+tags = ["was:na(R01)", "t1e:was:port"]
 
 [[test]]
 id = "associations__test_reset_unloads_target"
@@ -651,9 +667,9 @@ area = "associations"
 ruby = "test_reset_unloads_target"
 class = "AssociationProxyTest"
 kind = "def"
-status = "port"
+status = "deferred(collection-proxy)"
 decision = "D61"
-tags = ["was:na(R01)"]
+tags = ["was:na(R01)", "t1e:was:port"]
 
 [[test]]
 id = "associations__test_target_merging_ignores_persisted_in_memory_records"
@@ -695,9 +711,9 @@ area = "associations"
 ruby = "test_size_differentiates_between_new_and_persisted_in_memory_records_when_loaded_records_are_empty"
 class = "AssociationProxyTest"
 kind = "def"
-status = "port"
+status = "deferred(collection-proxy)"
 decision = "D61"
-tags = ["was:na(R01)"]
+tags = ["was:na(R01)", "t1e:was:port"]
 
 [[test]]
 id = "associations__test_habtm_association_redefinition_callbacks_should_differ_and_not_inherited"
@@ -786,7 +802,8 @@ area = "associations"
 ruby = "test_preload_with_scope"
 class = "PreloaderTest"
 kind = "def"
-status = "port"
+status = "deferred(collection-proxy)"
+tags = ["t1e:was:port"]
 
 [[test]]
 id = "associations__test_preload_makes_correct_number_of_queries_on_array"
@@ -795,7 +812,8 @@ area = "associations"
 ruby = "test_preload_makes_correct_number_of_queries_on_array"
 class = "PreloaderTest"
 kind = "def"
-status = "port"
+status = "deferred(instrumentation)"
+tags = ["t1e:was:port"]
 
 [[test]]
 id = "associations__test_preload_makes_correct_number_of_queries_on_relation"
@@ -804,7 +822,8 @@ area = "associations"
 ruby = "test_preload_makes_correct_number_of_queries_on_relation"
 class = "PreloaderTest"
 kind = "def"
-status = "port"
+status = "deferred(instrumentation)"
+tags = ["t1e:was:port"]
 
 [[test]]
 id = "associations__test_preload_does_not_concatenate_duplicate_records"
@@ -813,7 +832,8 @@ area = "associations"
 ruby = "test_preload_does_not_concatenate_duplicate_records"
 class = "PreloaderTest"
 kind = "def"
-status = "port"
+status = "deferred(collection-proxy)"
+tags = ["t1e:was:port"]
 
 [[test]]
 id = "associations__test_preload_for_hmt_with_conditions"
@@ -831,7 +851,8 @@ area = "associations"
 ruby = "test_preload_groups_queries_with_same_scope"
 class = "PreloaderTest"
 kind = "def"
-status = "port"
+status = "deferred(instrumentation)"
+tags = ["t1e:was:port"]
 
 [[test]]
 id = "associations__test_preload_grouped_queries_with_already_loaded_records"
@@ -860,7 +881,8 @@ area = "associations"
 ruby = "test_preload_grouped_queries_of_through_records"
 class = "PreloaderTest"
 kind = "def"
-status = "port"
+status = "deferred(instrumentation)"
+tags = ["t1e:was:port"]
 
 [[test]]
 id = "associations__test_preload_through_records_with_already_loaded_middle_record"
@@ -880,7 +902,8 @@ area = "associations"
 ruby = "test_preload_with_instance_dependent_scope"
 class = "PreloaderTest"
 kind = "def"
-status = "port"
+status = "deferred(association-scope)"
+tags = ["t1e:was:port"]
 
 [[test]]
 id = "associations__test_preload_with_instance_dependent_through_scope"
@@ -889,7 +912,8 @@ area = "associations"
 ruby = "test_preload_with_instance_dependent_through_scope"
 class = "PreloaderTest"
 kind = "def"
-status = "port"
+status = "deferred(association-scope)"
+tags = ["t1e:was:port"]
 
 [[test]]
 id = "associations__test_preload_with_through_instance_dependent_scope"
@@ -898,7 +922,8 @@ area = "associations"
 ruby = "test_preload_with_through_instance_dependent_scope"
 class = "PreloaderTest"
 kind = "def"
-status = "port"
+status = "deferred(association-scope)"
+tags = ["t1e:was:port"]
 
 [[test]]
 id = "associations__test_some_already_loaded_associations"
@@ -927,7 +952,8 @@ area = "associations"
 ruby = "test_preload_groups_queries_with_same_scope_at_second_level"
 class = "PreloaderTest"
 kind = "def"
-status = "port"
+status = "deferred(instrumentation)"
+tags = ["t1e:was:port"]
 
 [[test]]
 id = "associations__test_preload_groups_queries_with_same_sql_at_second_level"
@@ -936,7 +962,8 @@ area = "associations"
 ruby = "test_preload_groups_queries_with_same_sql_at_second_level"
 class = "PreloaderTest"
 kind = "def"
-status = "port"
+status = "deferred(instrumentation)"
+tags = ["t1e:was:port"]
 
 [[test]]
 id = "associations__test_preload_with_grouping_sets_inverse_association"
@@ -956,7 +983,8 @@ area = "associations"
 ruby = "test_preload_can_group_separate_levels"
 class = "PreloaderTest"
 kind = "def"
-status = "port"
+status = "deferred(instrumentation)"
+tags = ["t1e:was:port"]
 
 [[test]]
 id = "associations__test_preload_can_group_multi_level_ping_pong_through"
@@ -974,7 +1002,8 @@ area = "associations"
 ruby = "test_preload_does_not_group_same_class_different_scope"
 class = "PreloaderTest"
 kind = "def"
-status = "port"
+status = "deferred(instrumentation)"
+tags = ["t1e:was:port"]
 
 [[test]]
 id = "associations__test_preload_does_not_group_same_scope_different_key_name"
@@ -983,7 +1012,8 @@ area = "associations"
 ruby = "test_preload_does_not_group_same_scope_different_key_name"
 class = "PreloaderTest"
 kind = "def"
-status = "port"
+status = "deferred(instrumentation)"
+tags = ["t1e:was:port"]
 
 [[test]]
 id = "associations__test_multi_database_polymorphic_preload_with_same_table_name"
@@ -1142,7 +1172,8 @@ area = "associations"
 ruby = "test_preload_has_many_association_with_composite_foreign_key"
 class = "PreloaderTest"
 kind = "def"
-status = "port"
+status = "deferred(collection-proxy)"
+tags = ["t1e:was:port"]
 
 [[test]]
 id = "associations__test_preload_belongs_to_association_with_composite_foreign_key"
@@ -1151,7 +1182,8 @@ area = "associations"
 ruby = "test_preload_belongs_to_association_with_composite_foreign_key"
 class = "PreloaderTest"
 kind = "def"
-status = "port"
+status = "deferred(collection-proxy)"
+tags = ["t1e:was:port"]
 
 [[test]]
 id = "associations__test_preload_loaded_belongs_to_association_with_composite_foreign_key"
@@ -1160,9 +1192,9 @@ area = "associations"
 ruby = "test_preload_loaded_belongs_to_association_with_composite_foreign_key"
 class = "PreloaderTest"
 kind = "def"
-status = "port"
+status = "deferred(collection-proxy)"
 decision = "D61"
-tags = ["was:na(R01)"]
+tags = ["was:na(R01)", "t1e:was:port"]
 
 [[test]]
 id = "associations__test_preload_has_many_through_association_with_composite_query_constraints"
@@ -1171,7 +1203,8 @@ area = "associations"
 ruby = "test_preload_has_many_through_association_with_composite_query_constraints"
 class = "PreloaderTest"
 kind = "def"
-status = "port"
+status = "deferred(collection-proxy)"
+tags = ["t1e:was:port"]
 
 [[test]]
 id = "associations__test_preloads_has_many_on_model_with_a_composite_primary_key_through_id_attribute"

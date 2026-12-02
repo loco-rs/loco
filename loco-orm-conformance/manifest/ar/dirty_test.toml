@@ -96,7 +96,8 @@ area = "persistence"
 ruby = "test_nullable_number_not_marked_as_changed_if_new_value_is_blank"
 class = "DirtyTest"
 kind = "def"
-status = "compile-fail"
+status = "na(R04)"
+tags = ["t1e:was:compile-fail"]
 
 [[test]]
 id = "dirty__test_nullable_decimal_not_marked_as_changed_if_new_value_is_blank"
@@ -105,7 +106,8 @@ area = "persistence"
 ruby = "test_nullable_decimal_not_marked_as_changed_if_new_value_is_blank"
 class = "DirtyTest"
 kind = "def"
-status = "compile-fail"
+status = "na(R04)"
+tags = ["t1e:was:compile-fail"]
 
 [[test]]
 id = "dirty__test_nullable_float_not_marked_as_changed_if_new_value_is_blank"
@@ -114,7 +116,8 @@ area = "persistence"
 ruby = "test_nullable_float_not_marked_as_changed_if_new_value_is_blank"
 class = "DirtyTest"
 kind = "def"
-status = "compile-fail"
+status = "na(R04)"
+tags = ["t1e:was:compile-fail"]
 
 [[test]]
 id = "dirty__test_nullable_datetime_not_marked_as_changed_if_new_value_is_blank"
@@ -123,7 +126,8 @@ area = "persistence"
 ruby = "test_nullable_datetime_not_marked_as_changed_if_new_value_is_blank"
 class = "DirtyTest"
 kind = "def"
-status = "compile-fail"
+status = "na(R04)"
+tags = ["t1e:was:compile-fail"]
 
 [[test]]
 id = "dirty__test_integer_zero_to_string_zero_not_marked_as_changed"
@@ -132,7 +136,8 @@ area = "persistence"
 ruby = "test_integer_zero_to_string_zero_not_marked_as_changed"
 class = "DirtyTest"
 kind = "def"
-status = "compile-fail"
+status = "na(R04)"
+tags = ["t1e:was:compile-fail"]
 
 [[test]]
 id = "dirty__test_integer_zero_to_integer_zero_not_marked_as_changed"
@@ -141,7 +146,8 @@ area = "persistence"
 ruby = "test_integer_zero_to_integer_zero_not_marked_as_changed"
 class = "DirtyTest"
 kind = "def"
-status = "port"
+status = "deferred(dirty-tracking)"
+tags = ["t1e:was:port"]
 
 [[test]]
 id = "dirty__test_float_zero_to_string_zero_not_marked_as_changed"
@@ -150,7 +156,8 @@ area = "persistence"
 ruby = "test_float_zero_to_string_zero_not_marked_as_changed"
 class = "DirtyTest"
 kind = "def"
-status = "compile-fail"
+status = "na(R04)"
+tags = ["t1e:was:compile-fail"]
 
 [[test]]
 id = "dirty__test_zero_to_blank_marked_as_changed"
@@ -159,7 +166,8 @@ area = "persistence"
 ruby = "test_zero_to_blank_marked_as_changed"
 class = "DirtyTest"
 kind = "def"
-status = "compile-fail"
+status = "na(R04)"
+tags = ["t1e:was:compile-fail"]
 
 [[test]]
 id = "dirty__test_object_should_be_changed_if_any_attribute_is_changed"
@@ -168,7 +176,8 @@ area = "persistence"
 ruby = "test_object_should_be_changed_if_any_attribute_is_changed"
 class = "DirtyTest"
 kind = "def"
-status = "port"
+status = "deferred(dirty-tracking)"
+tags = ["t1e:was:port"]
 
 [[test]]
 id = "dirty__test_attribute_will_change"
@@ -209,7 +218,8 @@ area = "persistence"
 ruby = "test_attribute_should_be_compared_with_type_cast"
 class = "DirtyTest"
 kind = "def"
-status = "compile-fail"
+status = "na(R04)"
+tags = ["t1e:was:compile-fail"]
 
 [[test]]
 id = "dirty__test_string_attribute_should_compare_with_typecast_symbol_after_update"
@@ -218,7 +228,8 @@ area = "persistence"
 ruby = "test_string_attribute_should_compare_with_typecast_symbol_after_update"
 class = "DirtyTest"
 kind = "def"
-status = "compile-fail"
+status = "na(R04)"
+tags = ["t1e:was:compile-fail"]
 
 [[test]]
 id = "dirty__test_partial_update"
@@ -359,9 +370,9 @@ area = "persistence"
 ruby = "test_field_named_field"
 class = "DirtyTest"
 kind = "def"
-status = "deferred(dirty-tracking)"
+status = "deferred(virtual-attributes)"
 decision = "D61"
-tags = ["was:na(R11)"]
+tags = ["was:na(R11)", "t1e:was:deferred(dirty-tracking)"]
 
 [[test]]
 id = "dirty__test_datetime_attribute_can_be_updated_with_fractional_seconds"
@@ -370,7 +381,8 @@ area = "persistence"
 ruby = "test_datetime_attribute_can_be_updated_with_fractional_seconds"
 class = "DirtyTest"
 kind = "def"
-status = "port"
+status = "deferred(dirty-tracking)"
+tags = ["t1e:was:port"]
 
 [[test]]
 id = "dirty__test_datetime_attribute_doesnt_change_if_zone_is_modified_in_string"
@@ -458,9 +470,9 @@ area = "persistence"
 ruby = "test_attribute_will_change!_doesn't_try_to_save_non-persistable_attributes"
 class = "DirtyTest"
 kind = "test"
-status = "deferred(dirty-tracking)"
+status = "deferred(virtual-attributes)"
 decision = "D61"
-tags = ["was:na(R11)"]
+tags = ["was:na(R11)", "t1e:was:deferred(dirty-tracking)"]
 
 [[test]]
 id = "dirty__test_virtual_attributes_are_not_written_with_partial_writes_off"
@@ -576,8 +588,8 @@ area = "persistence"
 ruby = "test_changed?_in_around_callbacks_after_yield_returns_false"
 class = "DirtyTest"
 kind = "test"
-status = "deferred(dirty-tracking)"
-tags = ["spec-gap:12.8"]
+status = "deferred(callback-chain)"
+tags = ["spec-gap:12.8", "t1e:was:deferred(dirty-tracking)"]
 
 [[test]]
 id = "dirty__test_partial_insert_off_with_unchanged_default_function_attribute"

@@ -178,9 +178,9 @@ area = "persistence"
 ruby = "test_lock_without_default_sets_version_to_zero"
 class = "OptimisticLockingTest"
 kind = "def"
-status = "port"
+status = "na(R04)"
 decision = "D61"
-tags = ["was:na(R11)"]
+tags = ["was:na(R11)", "t1e:was:port"]
 
 [[test]]
 id = "locking__test_touch_existing_lock_without_default_should_work_with_null_in_the_database"
@@ -189,7 +189,8 @@ area = "persistence"
 ruby = "test_touch_existing_lock_without_default_should_work_with_null_in_the_database"
 class = "OptimisticLockingTest"
 kind = "def"
-status = "port"
+status = "na(R04)"
+tags = ["t1e:was:port"]
 
 [[test]]
 id = "locking__test_update_lock_version_to_nil_without_validation_or_constraint_raises_error"
@@ -243,7 +244,8 @@ area = "persistence"
 ruby = "test_lock_without_default_should_work_with_null_in_the_database"
 class = "OptimisticLockingTest"
 kind = "def"
-status = "port"
+status = "na(R04)"
+tags = ["t1e:was:port"]
 
 [[test]]
 id = "locking__test_update_with_lock_version_without_default_should_work_on_dirty_value_before_type_cast"
@@ -252,7 +254,8 @@ area = "persistence"
 ruby = "test_update_with_lock_version_without_default_should_work_on_dirty_value_before_type_cast"
 class = "OptimisticLockingTest"
 kind = "def"
-status = "port"
+status = "na(R04)"
+tags = ["t1e:was:port"]
 
 [[test]]
 id = "locking__test_destroy_with_lock_version_without_default_should_work_on_dirty_value_before_type_cast"
@@ -261,7 +264,8 @@ area = "persistence"
 ruby = "test_destroy_with_lock_version_without_default_should_work_on_dirty_value_before_type_cast"
 class = "OptimisticLockingTest"
 kind = "def"
-status = "port"
+status = "na(R04)"
+tags = ["t1e:was:port"]
 
 [[test]]
 id = "locking__test_lock_without_default_queries_count"
@@ -279,9 +283,9 @@ area = "persistence"
 ruby = "test_lock_with_custom_column_without_default_sets_version_to_zero"
 class = "OptimisticLockingTest"
 kind = "def"
-status = "port"
+status = "na(R04)"
 decision = "D61"
-tags = ["was:na(R11)"]
+tags = ["was:na(R11)", "t1e:was:port"]
 
 [[test]]
 id = "locking__test_lock_with_custom_column_without_default_should_work_with_null_in_the_database"
@@ -290,7 +294,8 @@ area = "persistence"
 ruby = "test_lock_with_custom_column_without_default_should_work_with_null_in_the_database"
 class = "OptimisticLockingTest"
 kind = "def"
-status = "port"
+status = "na(R04)"
+tags = ["t1e:was:port"]
 
 [[test]]
 id = "locking__test_lock_with_custom_column_without_default_queries_count"
@@ -408,7 +413,8 @@ area = "persistence"
 ruby = "test_destroy_existing_object_with_locking_column_value_null_in_the_database"
 class = "OptimisticLockingWithSchemaChangeTest"
 kind = "def"
-status = "port"
+status = "na(R04)"
+tags = ["t1e:was:port"]
 
 [[test]]
 id = "locking__test_destroy_stale_object"
@@ -490,7 +496,8 @@ area = "persistence"
 ruby = "test_with_lock_configures_transaction"
 class = "PessimisticLockingTest"
 kind = "def"
-status = "port"
+status = "na(R09)"
+tags = ["t1e:was:port"]
 
 [[test]]
 id = "locking__test_lock_sending_custom_lock_statement"
@@ -499,7 +506,8 @@ area = "persistence"
 ruby = "test_lock_sending_custom_lock_statement"
 class = "PessimisticLockingTest"
 kind = "def"
-status = "port"
+status = "deferred(instrumentation)"
+tags = ["t1e:was:port"]
 dialects = ["postgres"]
 
 [[test]]
@@ -509,7 +517,8 @@ area = "persistence"
 ruby = "test_with_lock_sets_isolation"
 class = "PessimisticLockingTest"
 kind = "def"
-status = "port"
+status = "na(R09)"
+tags = ["t1e:was:port"]
 dialects = ["postgres"]
 
 [[test]]
@@ -519,7 +528,8 @@ area = "persistence"
 ruby = "test_with_lock_locks_with_no_args"
 class = "PessimisticLockingTest"
 kind = "def"
-status = "port"
+status = "deferred(instrumentation)"
+tags = ["t1e:was:port"]
 dialects = ["postgres"]
 
 [[test]]

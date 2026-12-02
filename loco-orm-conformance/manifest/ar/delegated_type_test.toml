@@ -132,7 +132,8 @@ area = "associations"
 ruby = "test_touch_account"
 class = "DelegatedTypeTest"
 kind = "test"
-status = "port"
+status = "deferred(delegated-type)"
+tags = ["t1e:was:port"]
 
 [[test]]
 id = "delegated_type__test_builder_method"

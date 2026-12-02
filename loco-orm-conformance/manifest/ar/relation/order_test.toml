@@ -29,7 +29,8 @@ area = "querying"
 ruby = "test_order_with_association"
 class = "OrderTest"
 kind = "def"
-status = "port"
+status = "deferred(eager-load-join)"
+tags = ["t1e:was:port"]
 
 [[test]]
 id = "relation__order__test_order_with_association_alias"
@@ -38,4 +39,5 @@ area = "querying"
 ruby = "test_order_with_association_alias"
 class = "OrderTest"
 kind = "def"
-status = "port"
+status = "deferred(eager-load-join)"
+tags = ["t1e:was:port"]

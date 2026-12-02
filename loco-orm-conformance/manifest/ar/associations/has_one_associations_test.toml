@@ -11,9 +11,9 @@ area = "associations"
 ruby = "test_has_one"
 class = "HasOneAssociationsTest"
 kind = "def"
-status = "port"
+status = "deferred(instrumentation)"
 decision = "D61"
-tags = ["was:na(R01)"]
+tags = ["was:na(R01)", "t1e:was:port"]
 
 [[test]]
 id = "associations__has_one_associations__test_has_one_does_not_use_order_by"
@@ -22,9 +22,9 @@ area = "associations"
 ruby = "test_has_one_does_not_use_order_by"
 class = "HasOneAssociationsTest"
 kind = "def"
-status = "port"
+status = "deferred(instrumentation)"
 decision = "D61"
-tags = ["was:na(R13)"]
+tags = ["was:na(R13)", "t1e:was:port"]
 
 [[test]]
 id = "associations__has_one_associations__test_has_one_cache_nils"
@@ -33,9 +33,9 @@ area = "associations"
 ruby = "test_has_one_cache_nils"
 class = "HasOneAssociationsTest"
 kind = "def"
-status = "port"
+status = "deferred(instrumentation)"
 decision = "D61"
-tags = ["was:na(R01)"]
+tags = ["was:na(R01)", "t1e:was:port"]
 
 [[test]]
 id = "associations__has_one_associations__test_with_select"
@@ -44,7 +44,8 @@ area = "associations"
 ruby = "test_with_select"
 class = "HasOneAssociationsTest"
 kind = "def"
-status = "port"
+status = "deferred(association-scope)"
+tags = ["t1e:was:port"]
 
 [[test]]
 id = "associations__has_one_associations__test_finding_using_primary_key"
@@ -277,7 +278,8 @@ area = "associations"
 ruby = "test_restrict_with_error"
 class = "HasOneAssociationsTest"
 kind = "def"
-status = "port"
+status = "deferred(restrict-with-error)"
+tags = ["t1e:was:port"]
 
 [[test]]
 id = "associations__has_one_associations__test_restrict_with_error_with_locale"
@@ -297,9 +299,9 @@ area = "associations"
 ruby = "test_successful_build_association"
 class = "HasOneAssociationsTest"
 kind = "def"
-status = "deferred(association-writers)"
+status = "deferred(collection-proxy)"
 decision = "D61"
-tags = ["was:na(R18)"]
+tags = ["was:na(R18)", "t1e:was:deferred(association-writers)"]
 
 [[test]]
 id = "associations__has_one_associations__test_build_association_dont_create_transaction"
@@ -308,9 +310,9 @@ area = "associations"
 ruby = "test_build_association_dont_create_transaction"
 class = "HasOneAssociationsTest"
 kind = "def"
-status = "deferred(association-writers)"
+status = "deferred(collection-proxy)"
 decision = "D61"
-tags = ["was:na(R18)"]
+tags = ["was:na(R18)", "t1e:was:deferred(association-writers)"]
 
 [[test]]
 id = "associations__has_one_associations__test_building_the_associated_object_with_implicit_sti_base_class"
@@ -352,9 +354,9 @@ area = "associations"
 ruby = "test_building_the_associated_object_with_an_invalid_type"
 class = "HasOneAssociationsTest"
 kind = "def"
-status = "deferred(association-writers)"
+status = "deferred(sti)"
 decision = "D61"
-tags = ["was:na(R05)"]
+tags = ["was:na(R05)", "t1e:was:deferred(association-writers)"]
 
 [[test]]
 id = "associations__has_one_associations__test_building_the_associated_object_with_an_unrelated_type"
@@ -363,9 +365,9 @@ area = "associations"
 ruby = "test_building_the_associated_object_with_an_unrelated_type"
 class = "HasOneAssociationsTest"
 kind = "def"
-status = "deferred(association-writers)"
+status = "deferred(sti)"
 decision = "D61"
-tags = ["was:na(R05)"]
+tags = ["was:na(R05)", "t1e:was:deferred(association-writers)"]
 
 [[test]]
 id = "associations__has_one_associations__test_build_and_create_should_not_happen_within_scope"
@@ -441,9 +443,9 @@ area = "associations"
 ruby = "test_reload_association"
 class = "HasOneAssociationsTest"
 kind = "def"
-status = "port"
+status = "deferred(collection-proxy)"
 decision = "D61"
-tags = ["was:na(R01)"]
+tags = ["was:na(R01)", "t1e:was:port"]
 
 [[test]]
 id = "associations__has_one_associations__test_reload_association_with_query_cache"
@@ -463,9 +465,9 @@ area = "associations"
 ruby = "test_reset_association"
 class = "HasOneAssociationsTest"
 kind = "def"
-status = "port"
+status = "deferred(collection-proxy)"
 decision = "D61"
-tags = ["was:na(R01)"]
+tags = ["was:na(R01)", "t1e:was:port"]
 
 [[test]]
 id = "associations__has_one_associations__test_build"
@@ -556,7 +558,8 @@ area = "associations"
 ruby = "test_cant_save_readonly_association"
 class = "HasOneAssociationsTest"
 kind = "def"
-status = "compile-fail"
+status = "deferred(readonly-records)"
+tags = ["t1e:was:compile-fail"]
 
 [[test]]
 id = "associations__has_one_associations__test_has_one_proxy_should_not_respond_to_private_methods"
@@ -627,9 +630,9 @@ area = "associations"
 ruby = "test_creation_failure_replaces_existing_without_dependent_option"
 class = "HasOneAssociationsTest"
 kind = "def"
-status = "deferred(sti)"
+status = "deferred(association-writers)"
 decision = "D61"
-tags = ["was:na(R18)"]
+tags = ["was:na(R18)", "t1e:was:deferred(sti)"]
 
 [[test]]
 id = "associations__has_one_associations__test_creation_failure_replaces_existing_with_dependent_option"
@@ -660,9 +663,9 @@ area = "associations"
 ruby = "test_replacement_failure_due_to_existing_record_should_raise_error"
 class = "HasOneAssociationsTest"
 kind = "def"
-status = "deferred(sti)"
+status = "deferred(association-writers)"
 decision = "D61"
-tags = ["was:na(R18)"]
+tags = ["was:na(R18)", "t1e:was:deferred(sti)"]
 
 [[test]]
 id = "associations__has_one_associations__test_replacement_failure_due_to_new_record_should_raise_error"
@@ -700,9 +703,9 @@ area = "associations"
 ruby = "test_build_with_block"
 class = "HasOneAssociationsTest"
 kind = "def"
-status = "deferred(association-writers)"
+status = "na(R09)"
 decision = "D61"
-tags = ["was:na(R18)"]
+tags = ["was:na(R18)", "t1e:was:deferred(association-writers)"]
 
 [[test]]
 id = "associations__has_one_associations__test_create_with_block"
@@ -711,9 +714,9 @@ area = "associations"
 ruby = "test_create_with_block"
 class = "HasOneAssociationsTest"
 kind = "def"
-status = "deferred(association-writers)"
+status = "na(R09)"
 decision = "D61"
-tags = ["was:na(R18)"]
+tags = ["was:na(R18)", "t1e:was:deferred(association-writers)"]
 
 [[test]]
 id = "associations__has_one_associations__test_create_bang_with_block"
@@ -722,9 +725,9 @@ area = "associations"
 ruby = "test_create_bang_with_block"
 class = "HasOneAssociationsTest"
 kind = "def"
-status = "deferred(association-writers)"
+status = "na(R09)"
 decision = "D61"
-tags = ["was:na(R18)"]
+tags = ["was:na(R18)", "t1e:was:deferred(association-writers)"]
 
 [[test]]
 id = "associations__has_one_associations__test_association_attributes_are_available_to_after_initialize"
@@ -744,9 +747,9 @@ area = "associations"
 ruby = "test_has_one_transaction"
 class = "HasOneAssociationsTest"
 kind = "def"
-status = "port"
+status = "deferred(association-writers)"
 decision = "D61"
-tags = ["was:na(R08)"]
+tags = ["was:na(R08)", "t1e:was:port"]
 
 [[test]]
 id = "associations__has_one_associations__test_has_one_assignment_dont_trigger_save_on_change_of_same_object"
@@ -808,7 +811,8 @@ area = "associations"
 ruby = "test_with_polymorphic_has_one_with_custom_columns_name"
 class = "HasOneAssociationsTest"
 kind = "def"
-status = "port"
+status = "deferred(association-writers)"
+tags = ["t1e:was:port"]
 
 [[test]]
 id = "associations__has_one_associations__test_dangerous_association_name_raises_argumenterror"
@@ -826,7 +830,8 @@ area = "associations"
 ruby = "test_has_one_with_touch_option_on_create"
 class = "HasOneAssociationsTest"
 kind = "def"
-status = "port"
+status = "deferred(nested-attributes)"
+tags = ["t1e:was:port"]
 
 [[test]]
 id = "associations__has_one_associations__test_polymorphic_has_one_with_touch_option_on_create_wont_cache_association_so_fetching_after_transaction_commit_works"
@@ -835,7 +840,8 @@ area = "associations"
 ruby = "test_polymorphic_has_one_with_touch_option_on_create_wont_cache_association_so_fetching_after_transaction_commit_works"
 class = "HasOneAssociationsTest"
 kind = "def"
-status = "port"
+status = "deferred(autosave)"
+tags = ["t1e:was:port"]
 
 [[test]]
 id = "associations__has_one_associations__test_polymorphic_has_one_with_touch_option_on_update_will_touch_record_by_fetching_from_database_if_needed"
@@ -844,7 +850,8 @@ area = "associations"
 ruby = "test_polymorphic_has_one_with_touch_option_on_update_will_touch_record_by_fetching_from_database_if_needed"
 class = "HasOneAssociationsTest"
 kind = "def"
-status = "port"
+status = "deferred(autosave)"
+tags = ["t1e:was:port"]
 
 [[test]]
 id = "associations__has_one_associations__test_has_one_with_touch_option_on_update"
@@ -853,7 +860,8 @@ area = "associations"
 ruby = "test_has_one_with_touch_option_on_update"
 class = "HasOneAssociationsTest"
 kind = "def"
-status = "port"
+status = "deferred(instrumentation)"
+tags = ["t1e:was:port"]
 
 [[test]]
 id = "associations__has_one_associations__test_has_one_with_touch_option_on_touch"
@@ -862,7 +870,8 @@ area = "associations"
 ruby = "test_has_one_with_touch_option_on_touch"
 class = "HasOneAssociationsTest"
 kind = "def"
-status = "port"
+status = "deferred(instrumentation)"
+tags = ["t1e:was:port"]
 
 [[test]]
 id = "associations__has_one_associations__test_has_one_with_touch_option_on_destroy"
@@ -871,7 +880,8 @@ area = "associations"
 ruby = "test_has_one_with_touch_option_on_destroy"
 class = "HasOneAssociationsTest"
 kind = "def"
-status = "port"
+status = "deferred(instrumentation)"
+tags = ["t1e:was:port"]
 
 [[test]]
 id = "associations__has_one_associations__test_has_one_with_touch_option_on_empty_update"
@@ -880,7 +890,8 @@ area = "associations"
 ruby = "test_has_one_with_touch_option_on_empty_update"
 class = "HasOneAssociationsTest"
 kind = "def"
-status = "port"
+status = "deferred(instrumentation)"
+tags = ["t1e:was:port"]
 
 [[test]]
 id = "associations__has_one_associations__test_has_one_double_belongs_to_destroys_both_from_either_end"
@@ -898,7 +909,8 @@ area = "associations"
 ruby = "test_association_enum_works_properly"
 class = "HasOneAssociationsTest"
 kind = "def"
-status = "port"
+status = "deferred(association-writers)"
+tags = ["t1e:was:port"]
 
 [[test]]
 id = "associations__has_one_associations__test_association_enum_works_properly_with_nested_join"
@@ -907,7 +919,8 @@ area = "associations"
 ruby = "test_association_enum_works_properly_with_nested_join"
 class = "HasOneAssociationsTest"
 kind = "def"
-status = "port"
+status = "deferred(association-writers)"
+tags = ["t1e:was:port"]
 
 [[test]]
 id = "associations__has_one_associations__test_destroyed_by_association_set_in_child_destroy_callback_on_parent_destroy"
@@ -949,9 +962,9 @@ area = "associations"
 ruby = "test_has_one_with_touch_option_on_nonpersisted_built_associations_doesnt_update_parent"
 class = "HasOneAssociationsTest"
 kind = "def"
-status = "port"
+status = "deferred(collection-proxy)"
 decision = "D61"
-tags = ["was:na(R18)"]
+tags = ["was:na(R18)", "t1e:was:port"]
 
 [[test]]
 id = "associations__has_one_associations__test_composite_primary_key_malformed_association_class"
@@ -989,9 +1002,9 @@ area = "associations"
 ruby = "test_<association>"
 class = "DeprecatedHasOneAssociationsTest"
 kind = "test"
-status = "port"
+status = "deferred(deprecated-associations)"
 decision = "D61"
-tags = ["was:na(R01)"]
+tags = ["was:na(R01)", "t1e:was:port"]
 
 [[test]]
 id = "associations__has_one_associations__test_association_2"
@@ -1000,9 +1013,9 @@ area = "associations"
 ruby = "test_<association>="
 class = "DeprecatedHasOneAssociationsTest"
 kind = "test"
-status = "deferred(association-writers)"
+status = "deferred(deprecated-associations)"
 decision = "D61"
-tags = ["was:na(R01)"]
+tags = ["was:na(R01)", "t1e:was:deferred(association-writers)"]
 
 [[test]]
 id = "associations__has_one_associations__test_reload_association_2"
@@ -1011,9 +1024,9 @@ area = "associations"
 ruby = "test_reload_<association>"
 class = "DeprecatedHasOneAssociationsTest"
 kind = "test"
-status = "port"
+status = "deferred(deprecated-associations)"
 decision = "D61"
-tags = ["was:na(R01)"]
+tags = ["was:na(R01)", "t1e:was:port"]
 
 [[test]]
 id = "associations__has_one_associations__test_reset_association_2"
@@ -1022,9 +1035,9 @@ area = "associations"
 ruby = "test_reset_<association>"
 class = "DeprecatedHasOneAssociationsTest"
 kind = "test"
-status = "port"
+status = "deferred(deprecated-associations)"
 decision = "D61"
-tags = ["was:na(R01)"]
+tags = ["was:na(R01)", "t1e:was:port"]
 
 [[test]]
 id = "associations__has_one_associations__test_build_association"
@@ -1033,9 +1046,9 @@ area = "associations"
 ruby = "test_build_<association>"
 class = "DeprecatedHasOneAssociationsTest"
 kind = "test"
-status = "deferred(association-writers)"
+status = "deferred(deprecated-associations)"
 decision = "D61"
-tags = ["was:na(R18)"]
+tags = ["was:na(R18)", "t1e:was:deferred(association-writers)"]
 
 [[test]]
 id = "associations__has_one_associations__test_create_association_2"
@@ -1044,7 +1057,8 @@ area = "associations"
 ruby = "test_create_<association>"
 class = "DeprecatedHasOneAssociationsTest"
 kind = "test"
-status = "port"
+status = "deferred(deprecated-associations)"
+tags = ["t1e:was:port"]
 
 [[test]]
 id = "associations__has_one_associations__test_create_association_3"
@@ -1053,7 +1067,8 @@ area = "associations"
 ruby = "test_create_<association>!"
 class = "DeprecatedHasOneAssociationsTest"
 kind = "test"
-status = "port"
+status = "deferred(deprecated-associations)"
+tags = ["t1e:was:port"]
 
 [[test]]
 id = "associations__has_one_associations__test_parent_destroy_not_deprecated"
@@ -1062,7 +1077,8 @@ area = "associations"
 ruby = "test_parent_destroy_(not_deprecated)"
 class = "DeprecatedHasOneAssociationsTest"
 kind = "test"
-status = "na(R16)"
+status = "deferred(deprecated-associations)"
+tags = ["t1e:was:na(R16)"]
 
 [[test]]
 id = "associations__has_one_associations__test_parent_destroy_deprecated"
@@ -1071,4 +1087,5 @@ area = "associations"
 ruby = "test_parent_destroy_(deprecated)"
 class = "DeprecatedHasOneAssociationsTest"
 kind = "test"
-status = "na(R16)"
+status = "deferred(deprecated-associations)"
+tags = ["t1e:was:na(R16)"]

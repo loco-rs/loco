@@ -11,7 +11,8 @@ area = "migrations"
 ruby = "test_creates_reference_id_column"
 class = "ActiveRecord::Migration::ReferencesStatementsTest"
 kind = "def"
-status = "port"
+status = "deferred(schema-reflection)"
+tags = ["t1e:was:port"]
 
 [[test]]
 id = "migration__references_statements__test_primary_key_and_references_columns_should_be_identical_type"
@@ -20,7 +21,8 @@ area = "migrations"
 ruby = "test_primary_key_and_references_columns_should_be_identical_type"
 class = "ActiveRecord::Migration::ReferencesStatementsTest"
 kind = "def"
-status = "port"
+status = "deferred(schema-reflection)"
+tags = ["t1e:was:port"]
 
 [[test]]
 id = "migration__references_statements__test_does_not_create_reference_type_column"
@@ -29,7 +31,8 @@ area = "migrations"
 ruby = "test_does_not_create_reference_type_column"
 class = "ActiveRecord::Migration::ReferencesStatementsTest"
 kind = "def"
-status = "port"
+status = "deferred(schema-reflection)"
+tags = ["t1e:was:port"]
 
 [[test]]
 id = "migration__references_statements__test_creates_reference_type_column"
@@ -38,7 +41,8 @@ area = "migrations"
 ruby = "test_creates_reference_type_column"
 class = "ActiveRecord::Migration::ReferencesStatementsTest"
 kind = "def"
-status = "port"
+status = "deferred(schema-reflection)"
+tags = ["t1e:was:port"]
 
 [[test]]
 id = "migration__references_statements__test_does_not_create_reference_id_index_if_index_is_false"
@@ -47,7 +51,8 @@ area = "migrations"
 ruby = "test_does_not_create_reference_id_index_if_index_is_false"
 class = "ActiveRecord::Migration::ReferencesStatementsTest"
 kind = "def"
-status = "port"
+status = "deferred(schema-reflection)"
+tags = ["t1e:was:port"]
 
 [[test]]
 id = "migration__references_statements__test_create_reference_id_index_even_if_index_option_is_not_passed"
@@ -56,7 +61,8 @@ area = "migrations"
 ruby = "test_create_reference_id_index_even_if_index_option_is_not_passed"
 class = "ActiveRecord::Migration::ReferencesStatementsTest"
 kind = "def"
-status = "port"
+status = "deferred(schema-reflection)"
+tags = ["t1e:was:port"]
 
 [[test]]
 id = "migration__references_statements__test_creates_polymorphic_index"
@@ -65,7 +71,8 @@ area = "migrations"
 ruby = "test_creates_polymorphic_index"
 class = "ActiveRecord::Migration::ReferencesStatementsTest"
 kind = "def"
-status = "port"
+status = "deferred(schema-reflection)"
+tags = ["t1e:was:port"]
 
 [[test]]
 id = "migration__references_statements__test_creates_reference_type_column_with_default"
@@ -74,7 +81,8 @@ area = "migrations"
 ruby = "test_creates_reference_type_column_with_default"
 class = "ActiveRecord::Migration::ReferencesStatementsTest"
 kind = "def"
-status = "port"
+status = "deferred(schema-reflection)"
+tags = ["t1e:was:port"]
 
 [[test]]
 id = "migration__references_statements__test_creates_reference_type_column_with_not_null"
@@ -83,7 +91,8 @@ area = "migrations"
 ruby = "test_creates_reference_type_column_with_not_null"
 class = "ActiveRecord::Migration::ReferencesStatementsTest"
 kind = "def"
-status = "port"
+status = "deferred(schema-reflection)"
+tags = ["t1e:was:port"]
 
 [[test]]
 id = "migration__references_statements__test_does_not_share_options_with_reference_type_column"
@@ -92,7 +101,8 @@ area = "migrations"
 ruby = "test_does_not_share_options_with_reference_type_column"
 class = "ActiveRecord::Migration::ReferencesStatementsTest"
 kind = "def"
-status = "port"
+status = "deferred(schema-reflection)"
+tags = ["t1e:was:port"]
 
 [[test]]
 id = "migration__references_statements__test_creates_named_index"
@@ -101,7 +111,8 @@ area = "migrations"
 ruby = "test_creates_named_index"
 class = "ActiveRecord::Migration::ReferencesStatementsTest"
 kind = "def"
-status = "port"
+status = "deferred(schema-reflection)"
+tags = ["t1e:was:port"]
 
 [[test]]
 id = "migration__references_statements__test_creates_named_unique_index"
@@ -110,7 +121,8 @@ area = "migrations"
 ruby = "test_creates_named_unique_index"
 class = "ActiveRecord::Migration::ReferencesStatementsTest"
 kind = "def"
-status = "port"
+status = "deferred(schema-reflection)"
+tags = ["t1e:was:port"]
 
 [[test]]
 id = "migration__references_statements__test_creates_reference_id_with_specified_type"
@@ -119,7 +131,8 @@ area = "migrations"
 ruby = "test_creates_reference_id_with_specified_type"
 class = "ActiveRecord::Migration::ReferencesStatementsTest"
 kind = "def"
-status = "port"
+status = "deferred(schema-reflection)"
+tags = ["t1e:was:port"]
 
 [[test]]
 id = "migration__references_statements__test_deletes_reference_id_column"
@@ -128,7 +141,8 @@ area = "migrations"
 ruby = "test_deletes_reference_id_column"
 class = "ActiveRecord::Migration::ReferencesStatementsTest"
 kind = "def"
-status = "port"
+status = "deferred(schema-reflection)"
+tags = ["t1e:was:port"]
 
 [[test]]
 id = "migration__references_statements__test_deletes_reference_id_index"
@@ -137,7 +151,8 @@ area = "migrations"
 ruby = "test_deletes_reference_id_index"
 class = "ActiveRecord::Migration::ReferencesStatementsTest"
 kind = "def"
-status = "port"
+status = "deferred(schema-reflection)"
+tags = ["t1e:was:port"]
 
 [[test]]
 id = "migration__references_statements__test_does_not_delete_reference_type_column"
@@ -146,7 +161,8 @@ area = "migrations"
 ruby = "test_does_not_delete_reference_type_column"
 class = "ActiveRecord::Migration::ReferencesStatementsTest"
 kind = "def"
-status = "port"
+status = "deferred(schema-reflection)"
+tags = ["t1e:was:port"]
 
 [[test]]
 id = "migration__references_statements__test_deletes_reference_type_column"
@@ -155,7 +171,8 @@ area = "migrations"
 ruby = "test_deletes_reference_type_column"
 class = "ActiveRecord::Migration::ReferencesStatementsTest"
 kind = "def"
-status = "port"
+status = "deferred(schema-reflection)"
+tags = ["t1e:was:port"]
 
 [[test]]
 id = "migration__references_statements__test_deletes_polymorphic_index"
@@ -164,7 +181,8 @@ area = "migrations"
 ruby = "test_deletes_polymorphic_index"
 class = "ActiveRecord::Migration::ReferencesStatementsTest"
 kind = "def"
-status = "port"
+status = "deferred(schema-reflection)"
+tags = ["t1e:was:port"]
 
 [[test]]
 id = "migration__references_statements__test_add_belongs_to_alias"
@@ -173,7 +191,8 @@ area = "migrations"
 ruby = "test_add_belongs_to_alias"
 class = "ActiveRecord::Migration::ReferencesStatementsTest"
 kind = "def"
-status = "port"
+status = "deferred(schema-reflection)"
+tags = ["t1e:was:port"]
 
 [[test]]
 id = "migration__references_statements__test_remove_belongs_to_alias"
@@ -182,7 +201,8 @@ area = "migrations"
 ruby = "test_remove_belongs_to_alias"
 class = "ActiveRecord::Migration::ReferencesStatementsTest"
 kind = "def"
-status = "port"
+status = "deferred(schema-reflection)"
+tags = ["t1e:was:port"]
 
 [[test]]
 id = "migration__references_statements__test_responds_to_if_exists_option"
