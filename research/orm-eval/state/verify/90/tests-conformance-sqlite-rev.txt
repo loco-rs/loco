@@ -1,0 +1,1 @@
+   Compiling loco-orm-macros v0.1.0 (/home/user/loco/loco-orm-macros)

@@ -118,319 +118,319 @@ na = ""
 [[heading]]
 guide = "active_record_migrations"
 path = "Migration Overview"
-anchor = ""
+anchor = "migrations.md#1-migration-overview"
 na = ""
 
 [[heading]]
 guide = "active_record_migrations"
 path = "Generating Migration Files"
-anchor = ""
+anchor = "migrations.md#2-generating-migration-files"
 na = ""
 
 [[heading]]
 guide = "active_record_migrations"
 path = "Generating Migration Files > Creating a Standalone Migration"
-anchor = ""
+anchor = "migrations.md#2-generating-migration-files"
 na = ""
 
 [[heading]]
 guide = "active_record_migrations"
 path = "Generating Migration Files > Creating a New Table"
-anchor = ""
+anchor = "migrations.md#31-creating-a-table"
 na = ""
 
 [[heading]]
 guide = "active_record_migrations"
 path = "Generating Migration Files > Adding Columns"
-anchor = ""
+anchor = "migrations.md#37-changing-tables"
 na = ""
 
 [[heading]]
 guide = "active_record_migrations"
 path = "Generating Migration Files > Removing Columns"
-anchor = ""
+anchor = "migrations.md#37-changing-tables"
 na = ""
 
 [[heading]]
 guide = "active_record_migrations"
 path = "Generating Migration Files > Creating Associations"
-anchor = ""
+anchor = "migrations.md#33-associations-and-references"
 na = ""
 
 [[heading]]
 guide = "active_record_migrations"
 path = "Generating Migration Files > Other Generators that Create Migrations"
-anchor = ""
+anchor = "migrations.md#2-generating-migration-files"
 na = ""
 
 [[heading]]
 guide = "active_record_migrations"
 path = "Generating Migration Files > Passing Modifiers"
-anchor = ""
+anchor = "migrations.md#21-passing-modifiers"
 na = ""
 
 [[heading]]
 guide = "active_record_migrations"
 path = "Updating Migrations"
-anchor = ""
+anchor = "migrations.md#3-writing-a-migration"
 na = ""
 
 [[heading]]
 guide = "active_record_migrations"
 path = "Updating Migrations > Creating a Table"
-anchor = ""
+anchor = "migrations.md#31-creating-a-table"
 na = ""
 
 [[heading]]
 guide = "active_record_migrations"
 path = "Updating Migrations > Creating a Table > Associations"
-anchor = ""
+anchor = "migrations.md#33-associations-and-references"
 na = ""
 
 [[heading]]
 guide = "active_record_migrations"
 path = "Updating Migrations > Creating a Table > Primary Keys"
-anchor = ""
+anchor = "migrations.md#32-primary-keys-and-composite-primary-keys"
 na = ""
 
 [[heading]]
 guide = "active_record_migrations"
 path = "Updating Migrations > Creating a Table > Database Options"
-anchor = ""
+anchor = "migrations.md#310-execute-sql"
 na = ""
 
 [[heading]]
 guide = "active_record_migrations"
 path = "Updating Migrations > Creating a Table > Comments"
-anchor = ""
+anchor = "migrations.md#35-column-modifiers"
 na = ""
 
 [[heading]]
 guide = "active_record_migrations"
 path = "Updating Migrations > Creating a Join Table"
-anchor = ""
+anchor = "migrations.md#34-creating-a-join-table"
 na = ""
 
 [[heading]]
 guide = "active_record_migrations"
 path = "Updating Migrations > Changing Tables"
-anchor = ""
+anchor = "migrations.md#37-changing-tables"
 na = ""
 
 [[heading]]
 guide = "active_record_migrations"
 path = "Updating Migrations > Changing Columns"
-anchor = ""
+anchor = "migrations.md#38-changing-columns"
 na = ""
 
 [[heading]]
 guide = "active_record_migrations"
 path = "Updating Migrations > Column Modifiers"
-anchor = ""
+anchor = "migrations.md#35-column-modifiers"
 na = ""
 
 [[heading]]
 guide = "active_record_migrations"
 path = "Updating Migrations > References"
-anchor = ""
+anchor = "migrations.md#33-associations-and-references"
 na = ""
 
 [[heading]]
 guide = "active_record_migrations"
 path = "Updating Migrations > Foreign Keys"
-anchor = ""
+anchor = "migrations.md#36-indexes-checks-and-foreign-keys"
 na = ""
 
 [[heading]]
 guide = "active_record_migrations"
 path = "Updating Migrations > Composite Primary Keys"
-anchor = ""
+anchor = "migrations.md#32-primary-keys-and-composite-primary-keys"
 na = ""
 
 [[heading]]
 guide = "active_record_migrations"
 path = "Updating Migrations > Execute SQL"
-anchor = ""
+anchor = "migrations.md#310-execute-sql"
 na = ""
 
 [[heading]]
 guide = "active_record_migrations"
 path = "Updating Migrations > Using the `change` Method"
-anchor = ""
+anchor = "migrations.md#41-using-the-change-method"
 na = ""
 
 [[heading]]
 guide = "active_record_migrations"
 path = "Updating Migrations > Using `reversible`"
-anchor = ""
+anchor = "migrations.md#42-using-the-updown-methods"
 na = ""
 
 [[heading]]
 guide = "active_record_migrations"
 path = "Updating Migrations > Using the `up`/`down` Methods"
-anchor = ""
+anchor = "migrations.md#42-using-the-updown-methods"
 na = ""
 
 [[heading]]
 guide = "active_record_migrations"
 path = "Updating Migrations > Throwing an error to prevent reverts"
-anchor = ""
+anchor = "migrations.md#42-using-the-updown-methods"
 na = ""
 
 [[heading]]
 guide = "active_record_migrations"
 path = "Updating Migrations > Reverting Previous Migrations"
-anchor = ""
+anchor = "migrations.md#43-reverting-previous-migrations"
 na = ""
 
 [[heading]]
 guide = "active_record_migrations"
 path = "Running Migrations"
-anchor = ""
+anchor = "migrations.md#5-running-migrations"
 na = ""
 
 [[heading]]
 guide = "active_record_migrations"
 path = "Running Migrations > Rolling Back"
-anchor = ""
+anchor = "migrations.md#5-running-migrations"
 na = ""
 
 [[heading]]
 guide = "active_record_migrations"
 path = "Running Migrations > Rolling Back > Transactions"
-anchor = ""
+anchor = "migrations.md#61-transactions"
 na = ""
 
 [[heading]]
 guide = "active_record_migrations"
 path = "Running Migrations > Setting Up the Database"
-anchor = ""
+anchor = "migrations.md#5-running-migrations"
 na = ""
 
 [[heading]]
 guide = "active_record_migrations"
 path = "Running Migrations > Preparing the Database"
-anchor = ""
+anchor = "migrations.md#5-running-migrations"
 na = ""
 
 [[heading]]
 guide = "active_record_migrations"
 path = "Running Migrations > Resetting the Database"
-anchor = ""
+anchor = "migrations.md#5-running-migrations"
 na = ""
 
 [[heading]]
 guide = "active_record_migrations"
 path = "Running Migrations > Running Specific Migrations"
-anchor = ""
+anchor = "migrations.md#5-running-migrations"
 na = ""
 
 [[heading]]
 guide = "active_record_migrations"
 path = "Running Migrations > Running Migrations in Different Environments"
-anchor = ""
+anchor = "migrations.md#5-running-migrations"
 na = ""
 
 [[heading]]
 guide = "active_record_migrations"
 path = "Running Migrations > Changing the Output of Running Migrations"
-anchor = ""
+anchor = "migrations.md#52-changing-the-output"
 na = ""
 
 [[heading]]
 guide = "active_record_migrations"
 path = "Running Migrations > Rails Migration Version Control"
-anchor = ""
+anchor = "migrations.md#51-status-and-version-control"
 na = ""
 
 [[heading]]
 guide = "active_record_migrations"
 path = "Changing Existing Migrations"
-anchor = ""
+anchor = "migrations.md#51-status-and-version-control"
 na = ""
 
 [[heading]]
 guide = "active_record_migrations"
 path = "Schema Dumping and You"
-anchor = ""
+anchor = "migrations.md#9-not-covered"
 na = ""
 
 [[heading]]
 guide = "active_record_migrations"
 path = "Schema Dumping and You > What are Schema Files for?"
-anchor = ""
+anchor = "migrations.md#9-not-covered"
 na = ""
 
 [[heading]]
 guide = "active_record_migrations"
 path = "Schema Dumping and You > Types of Schema Dumps"
-anchor = ""
+anchor = "migrations.md#9-not-covered"
 na = ""
 
 [[heading]]
 guide = "active_record_migrations"
 path = "Schema Dumping and You > Types of Schema Dumps > Using the default `:ruby` schema"
-anchor = ""
+anchor = "migrations.md#9-not-covered"
 na = ""
 
 [[heading]]
 guide = "active_record_migrations"
 path = "Schema Dumping and You > Types of Schema Dumps > Using the `:sql` schema dumper"
-anchor = ""
+anchor = "migrations.md#9-not-covered"
 na = ""
 
 [[heading]]
 guide = "active_record_migrations"
 path = "Schema Dumping and You > Schema Dumps and Source Control"
-anchor = ""
+anchor = "migrations.md#9-not-covered"
 na = ""
 
 [[heading]]
 guide = "active_record_migrations"
 path = "Active Record and Referential Integrity"
-anchor = ""
+anchor = "migrations.md#82-referential-integrity"
 na = ""
 
 [[heading]]
 guide = "active_record_migrations"
 path = "Migrations and Seed Data"
-anchor = ""
+anchor = "migrations.md#9-not-covered"
 na = ""
 
 [[heading]]
 guide = "active_record_migrations"
 path = "Old Migrations"
-anchor = ""
+anchor = "migrations.md#9-not-covered"
 na = ""
 
 [[heading]]
 guide = "active_record_migrations"
 path = "Old Migrations > Migrations from Engines"
-anchor = ""
+anchor = "migrations.md#9-not-covered"
 na = ""
 
 [[heading]]
 guide = "active_record_migrations"
 path = "Miscellaneous"
-anchor = ""
+anchor = "migrations.md#32-primary-keys-and-composite-primary-keys"
 na = ""
 
 [[heading]]
 guide = "active_record_migrations"
 path = "Miscellaneous > Using UUIDs instead of IDs for Primary Keys"
-anchor = ""
+anchor = "migrations.md#32-primary-keys-and-composite-primary-keys"
 na = ""
 
 [[heading]]
 guide = "active_record_migrations"
 path = "Miscellaneous > Using UUIDs instead of IDs for Primary Keys > Enabling UUIDs in Rails"
-anchor = ""
+anchor = "migrations.md#32-primary-keys-and-composite-primary-keys"
 na = ""
 
 [[heading]]
 guide = "active_record_migrations"
 path = "Miscellaneous > Data Migrations"
-anchor = ""
+anchor = "migrations.md#42-using-the-updown-methods"
 na = ""
 
 [[heading]]

@@ -3,6 +3,8 @@
 
 use crate::types::{Bind, LogicalType};
 
+pub mod ddl;
+
 /// A binary operator.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum BinOp {

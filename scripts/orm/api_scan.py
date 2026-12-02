@@ -17,7 +17,8 @@ Walks public items from the crate root (following local re-exports) and fails on
             loco-orm/docs/guide) never mentions and that is not in UNGUIDED_OK below.
             What an application can name is what the guide teaches (D69.12).
 `str-name` skips DB_REPORTED: fields that carry a name the database reported back in an
-error. They are output data, never a way to address a column (D69.10).
+error. They are output data, never a way to address a column (D69.10). It also skips
+STR_NAME_OK_PREFIXES: the migrations DSL, which names tables no model describes (D72).
 Writes {violations: [...]} as JSON (--json FILE) and optionally a sorted API index
 (--index-out FILE: one line per public item, used by ratchet.py).
 
@@ -40,6 +41,10 @@ DB_REPORTED = {
     "loco_orm::error::Violation.column",
     "loco_orm::error::Error.column",
 }
+# D72: a migration names tables and columns that have no model (yet, or any more), so
+# the schema DSL and the drift report take and carry names as strings. Exempt from
+# `str-name` by path prefix; nothing outside `loco_orm::migrate` is covered.
+STR_NAME_OK_PREFIXES = ("loco_orm::migrate::",)
 # Public items the guide does not need to teach (D69.12). Keep this short: an entry is
 # either std-shaped plumbing every Rust reader knows or a name reachable only from an
 # error value.
@@ -145,7 +150,7 @@ class Scan:
             self.flag(rule, where, detail)
 
     def check_name_pos(self, where, name, rendered):
-        if where in DB_REPORTED:
+        if where in DB_REPORTED or where.startswith(STR_NAME_OK_PREFIXES):
             return
         if NAME_POS.match(name or "") and STR_TY.search(rendered):
             self.flag("str-name", where, f"{name}: {rendered}")

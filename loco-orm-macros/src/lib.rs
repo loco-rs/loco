@@ -41,6 +41,18 @@ pub fn db_enum(args: TokenStream, input: TokenStream) -> TokenStream {
     }
 }
 
+/// Declare the migration modules of a directory and `pub fn all() -> Migrations`; the
+/// version is parsed from each module name, and a repeated version does not compile.
+#[proc_macro]
+pub fn migrations(input: TokenStream) -> TokenStream {
+    match migration_list::expand(input.into()) {
+        Ok(tokens) => tokens.into(),
+        Err(error) => error.to_compile_error().into(),
+    }
+}
+
+mod migration_list;
+
 // ---------------------------------------------------------------------------
 // names
 

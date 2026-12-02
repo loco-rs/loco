@@ -70,8 +70,8 @@ table compiled into the macro; when it guesses wrong, say so:
   holding any `serde` type), `Id<M>`, and every `#[db_enum]`.
 
 Rails reads the columns from the database at boot. Loco reads them from the struct
-at compile time. `db.check_schema::<Book>()` (planned, deferred: schema-check) will
-report any difference from the live table.
+at compile time. `db.check_schema::<Book>()` reports any difference from the live
+table (`migrations.md` §7).
 
 ## 3. Creating models
 
@@ -504,8 +504,7 @@ surrounding transaction has committed. Bulk operations (`insert_many`, `update_a
 
 Migrations live in the application, in `src/migrations/`, one module per migration:
 
-> Not yet implemented — planned (deferred: migrations).
-```rust,ignore
+```rust
 use loco_orm::migrate::prelude::*;
 
 pub struct Migration;
@@ -529,19 +528,15 @@ impl Change for Migration {
 }
 ```
 
-> Not yet implemented — planned (deferred: migrations).
 ```rust,ignore
-# mod m20261202_101500_create_authors { use loco_orm::migrate::prelude::*; pub struct Migration; impl Change for Migration {} }
-# mod m20261202_101600_create_books { use loco_orm::migrate::prelude::*; pub struct Migration; impl Change for Migration {} }
-// src/migrations/mod.rs
+// src/migrations/mod.rs — not compiled here: the macro declares file modules.
 loco_orm::migrations![
     m20261202_101500_create_authors,
     m20261202_101600_create_books,
 ];
 ```
 
-> Not yet implemented — planned (deferred: migrations).
-```rust,ignore
+```rust
 # use loco_orm::prelude::*;
 # use loco_orm::migrate::{Migrations, Migrator};
 # async fn run(db: &Db, all: Migrations) -> Result<()> {
@@ -560,7 +555,8 @@ strings here on purpose: a migration is a frozen record of a past schema and mus
 keep compiling after the model has moved on.
 
 In a Loco app: `cargo loco generate migration`, `cargo loco db migrate`,
-`cargo loco db rollback`, `cargo loco db status`.
+`cargo loco db rollback`, `cargo loco db status`. The full DSL, the runner and the
+SQLite rebuilds are in `migrations.md`.
 
 ## 9. Associations
 

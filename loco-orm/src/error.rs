@@ -205,13 +205,13 @@ pub enum Error {
         dialect: Dialect,
     },
     /// A migration cannot be reversed.
-    Irreversible { version: String, operation: String },
+    Irreversible { version: i64, operation: String },
     /// Another process holds the migration lock.
     MigrationLocked,
     /// A migration stopped half way.
     MigrationDirty {
-        version: String,
-        completed_operations: usize,
+        version: i64,
+        completed_operations: u32,
     },
     /// Any other database error.
     Database(DatabaseError),
