@@ -25,6 +25,18 @@
   },
   "owner": {
     "kpis_approved": "2026-12-02",
-    "workflow_tool": "declined: run fan-outs as manual agent batches, token-conscious"
+    "workflow_tool": "declined: run fan-outs as manual agent batches, token-conscious",
+    "status_page": "https://claude.ai/artifact/6Eo6Up24tZQacsovpjgmyx (scratchpad/orm-status.html): republish on every unit landing; per-phase progress + wall-clock estimate from measured times only, 'not enough data' until measured"
+  },
+  "timing": {
+    "phase0_start": "16:44",
+    "O2_min": 16,
+    "MF1_min": 19,
+    "MO1b_min": 26,
+    "MO1a_min": 29,
+    "rails_record_min": {
+      "sqlite_138_files": 3.8,
+      "postgres_138_files": 6.6
+    }
   }
 }

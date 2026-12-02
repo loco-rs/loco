@@ -1,0 +1,89 @@
+{
+  "file": "test/cases/migration/logger_test.rb",
+  "ruby": "3.3.6",
+  "activerecord": "8.1.4.1",
+  "tests": [
+    {
+      "id": "test/cases/migration/logger_test.rb::ActiveRecord::Migration::LoggerTest#test_migration_should_be_run_without_logger",
+      "class": "ActiveRecord::Migration::LoggerTest",
+      "name": "test_migration_should_be_run_without_logger",
+      "line": 30,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 34,
+          "occurrence": 0,
+          "kind": "assert_nothing_raised",
+          "expected": {
+            "args": [
+
+            ]
+          },
+          "value": [
+            {
+              "__opaque": "ActiveRecord::Migration::LoggerTest::Migration"
+            },
+            {
+              "__opaque": "ActiveRecord::Migration::LoggerTest::Migration"
+            },
+            {
+              "__opaque": "ActiveRecord::Migration::LoggerTest::Migration"
+            }
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "opaque": true,
+          "statements": [
+            {
+              "sql": "SELECT `schema_migrations`.`version` FROM `schema_migrations` ORDER BY `schema_migrations`.`version` ASC",
+              "name": "ActiveRecord::SchemaMigration Load"
+            },
+            {
+              "sql": "SELECT GET_LOCK('8619105623712113040', 0)",
+              "name": null
+            },
+            {
+              "sql": "SELECT `schema_migrations`.`version` FROM `schema_migrations` ORDER BY `schema_migrations`.`version` ASC",
+              "name": "ActiveRecord::SchemaMigration Load"
+            },
+            {
+              "sql": "SELECT * FROM `ar_internal_metadata` WHERE `ar_internal_metadata`.`key` = 'environment' ORDER BY `ar_internal_metadata`.`key` ASC LIMIT 1",
+              "name": "ActiveRecord::InternalMetadata Load"
+            },
+            {
+              "sql": "UPDATE `ar_internal_metadata` SET `ar_internal_metadata`.`value` = 'arunit', `ar_internal_metadata`.`updated_at` = '2026-12-02 17:19:02.148718' WHERE `ar_internal_metadata`.`key` = 'environment'",
+              "name": "ActiveRecord::InternalMetadata Update"
+            },
+            {
+              "sql": "INSERT INTO `schema_migrations` (`version`) VALUES ('1')",
+              "name": "ActiveRecord::SchemaMigration Create"
+            },
+            {
+              "sql": "INSERT INTO `schema_migrations` (`version`) VALUES ('2')",
+              "name": "ActiveRecord::SchemaMigration Create"
+            },
+            {
+              "sql": "INSERT INTO `schema_migrations` (`version`) VALUES ('3')",
+              "name": "ActiveRecord::SchemaMigration Create"
+            },
+            {
+              "sql": "SELECT RELEASE_LOCK('8619105623712113040')",
+              "name": null
+            }
+          ],
+          "statements_volatile": true
+        }
+      ],
+      "trailing_statements": 4,
+      "schema_queries": 4
+    }
+  ],
+  "kind": "activerecord",
+  "adapter": "trilogy",
+  "runs": 2
+}

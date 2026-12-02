@@ -1,0 +1,1767 @@
+{
+  "file": "test/cases/delegated_type_test.rb",
+  "ruby": "3.3.6",
+  "activerecord": "8.1.4.1",
+  "tests": [
+    {
+      "id": "test/cases/delegated_type_test.rb::DelegatedTypeTest#test_accessor",
+      "class": "DelegatedTypeTest",
+      "name": "test_accessor",
+      "line": 73,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 74,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": true,
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT `accounts`.* FROM `accounts` WHERE `accounts`.`id` = 1 LIMIT 1",
+              "name": "Account Load"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO `messages` (`subject`, `updated_at`) VALUES ('Hello world!', '2026-12-02 17:16:42.115639')",
+              "name": "Message Create"
+            },
+            {
+              "sql": "SELECT `entries`.* FROM `entries` WHERE `entries`.`entryable_id` = 7 AND `entries`.`entryable_type` = 'Message' LIMIT 1",
+              "name": "Entry Load"
+            },
+            {
+              "sql": "INSERT INTO `entries` (`entryable_type`, `entryable_id`, `account_id`, `updated_at`) VALUES ('Message', 7, 1, '2026-12-02 17:16:42.118209')",
+              "name": "Entry Create"
+            },
+            {
+              "sql": "UPDATE `accounts` SET `accounts`.`updated_at` = '2026-12-02 17:16:42.119182' WHERE `accounts`.`id` = 1",
+              "name": "Account Update"
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT `comments`.* FROM `comments` WHERE `comments`.`id` = 1 LIMIT 1",
+              "name": "Comment Load"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO `entries` (`entryable_type`, `entryable_id`, `account_id`, `updated_at`) VALUES ('Comment', 1, 1, '2026-12-02 17:16:42.123317')",
+              "name": "Entry Create"
+            },
+            {
+              "sql": "UPDATE `accounts` SET `accounts`.`updated_at` = '2026-12-02 17:16:42.127208' WHERE `accounts`.`id` = 1",
+              "name": "Account Update"
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT `posts`.* FROM `posts` WHERE `posts`.`id` = 1 LIMIT 1",
+              "name": "Post Load"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO `entries` (`entryable_type`, `entryable_id`, `account_id`, `updated_at`) VALUES ('Post', 1, 1, '2026-12-02 17:16:42.129682')",
+              "name": "Entry Create"
+            },
+            {
+              "sql": "UPDATE `accounts` SET `accounts`.`updated_at` = '2026-12-02 17:16:42.130996' WHERE `accounts`.`id` = 1",
+              "name": "Account Update"
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            }
+          ],
+          "statements_volatile": true
+        },
+        {
+          "line": 75,
+          "occurrence": 0,
+          "kind": "assert_nil",
+          "value": null,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 77,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": true,
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 78,
+          "occurrence": 0,
+          "kind": "assert_nil",
+          "value": null,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/delegated_type_test.rb::DelegatedTypeTest#test_association_id",
+      "class": "DelegatedTypeTest",
+      "name": "test_association_id",
+      "line": 81,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 82,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": 5,
+          "value": 5,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT `accounts`.* FROM `accounts` WHERE `accounts`.`id` = 1 LIMIT 1",
+              "name": "Account Load"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO `messages` (`subject`, `updated_at`) VALUES ('Hello world!', '2026-12-02 17:16:42.065402')",
+              "name": "Message Create"
+            },
+            {
+              "sql": "SELECT `entries`.* FROM `entries` WHERE `entries`.`entryable_id` = 5 AND `entries`.`entryable_type` = 'Message' LIMIT 1",
+              "name": "Entry Load"
+            },
+            {
+              "sql": "INSERT INTO `entries` (`entryable_type`, `entryable_id`, `account_id`, `updated_at`) VALUES ('Message', 5, 1, '2026-12-02 17:16:42.067846')",
+              "name": "Entry Create"
+            },
+            {
+              "sql": "UPDATE `accounts` SET `accounts`.`updated_at` = '2026-12-02 17:16:42.068853' WHERE `accounts`.`id` = 1",
+              "name": "Account Update"
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT `comments`.* FROM `comments` WHERE `comments`.`id` = 1 LIMIT 1",
+              "name": "Comment Load"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO `entries` (`entryable_type`, `entryable_id`, `account_id`, `updated_at`) VALUES ('Comment', 1, 1, '2026-12-02 17:16:42.072008')",
+              "name": "Entry Create"
+            },
+            {
+              "sql": "UPDATE `accounts` SET `accounts`.`updated_at` = '2026-12-02 17:16:42.073233' WHERE `accounts`.`id` = 1",
+              "name": "Account Update"
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT `posts`.* FROM `posts` WHERE `posts`.`id` = 1 LIMIT 1",
+              "name": "Post Load"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO `entries` (`entryable_type`, `entryable_id`, `account_id`, `updated_at`) VALUES ('Post', 1, 1, '2026-12-02 17:16:42.075980')",
+              "name": "Entry Create"
+            },
+            {
+              "sql": "UPDATE `accounts` SET `accounts`.`updated_at` = '2026-12-02 17:16:42.077242' WHERE `accounts`.`id` = 1",
+              "name": "Account Update"
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            }
+          ],
+          "volatile": true,
+          "volatile_paths": [
+            "expected",
+            "value"
+          ],
+          "statements_volatile": true
+        },
+        {
+          "line": 83,
+          "occurrence": 0,
+          "kind": "assert_nil",
+          "value": null,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 85,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": 1,
+          "value": 1,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 86,
+          "occurrence": 0,
+          "kind": "assert_nil",
+          "value": null,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/delegated_type_test.rb::DelegatedTypeTest#test_association_uuid",
+      "class": "DelegatedTypeTest",
+      "name": "test_association_uuid",
+      "line": 89,
+      "outcome": "skip",
+      "message": "Skipped, no message given",
+      "assertions": [
+
+      ],
+      "trailing_statements": 27,
+      "schema_queries": 12
+    },
+    {
+      "id": "test/cases/delegated_type_test.rb::DelegatedTypeTest#test_builder_method",
+      "class": "DelegatedTypeTest",
+      "name": "test_builder_method",
+      "line": 113,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 114,
+          "occurrence": 0,
+          "kind": "assert_respond_to",
+          "expected": "build_entryable",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT `accounts`.* FROM `accounts` WHERE `accounts`.`id` = 1 LIMIT 1",
+              "name": "Account Load"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO `messages` (`subject`, `updated_at`) VALUES ('Hello world!', '2026-12-02 17:16:41.975387')",
+              "name": "Message Create"
+            },
+            {
+              "sql": "SELECT `entries`.* FROM `entries` WHERE `entries`.`entryable_id` = 2 AND `entries`.`entryable_type` = 'Message' LIMIT 1",
+              "name": "Entry Load"
+            },
+            {
+              "sql": "INSERT INTO `entries` (`entryable_type`, `entryable_id`, `account_id`, `updated_at`) VALUES ('Message', 2, 1, '2026-12-02 17:16:41.980554')",
+              "name": "Entry Create"
+            },
+            {
+              "sql": "UPDATE `accounts` SET `accounts`.`updated_at` = '2026-12-02 17:16:41.981706' WHERE `accounts`.`id` = 1",
+              "name": "Account Update"
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT `comments`.* FROM `comments` WHERE `comments`.`id` = 1 LIMIT 1",
+              "name": "Comment Load"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO `entries` (`entryable_type`, `entryable_id`, `account_id`, `updated_at`) VALUES ('Comment', 1, 1, '2026-12-02 17:16:41.985461')",
+              "name": "Entry Create"
+            },
+            {
+              "sql": "UPDATE `accounts` SET `accounts`.`updated_at` = '2026-12-02 17:16:41.986921' WHERE `accounts`.`id` = 1",
+              "name": "Account Update"
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT `posts`.* FROM `posts` WHERE `posts`.`id` = 1 LIMIT 1",
+              "name": "Post Load"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO `entries` (`entryable_type`, `entryable_id`, `account_id`, `updated_at`) VALUES ('Post', 1, 1, '2026-12-02 17:16:41.989659')",
+              "name": "Entry Create"
+            },
+            {
+              "sql": "UPDATE `accounts` SET `accounts`.`updated_at` = '2026-12-02 17:16:41.990991' WHERE `accounts`.`id` = 1",
+              "name": "Account Update"
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            }
+          ],
+          "statements_volatile": true
+        },
+        {
+          "line": 115,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": {
+            "__class": "Message"
+          },
+          "value": {
+            "__class": "Message"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/delegated_type_test.rb::DelegatedTypeTest#test_delegated_class",
+      "class": "DelegatedTypeTest",
+      "name": "test_delegated_class",
+      "line": 31,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 32,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": {
+            "__class": "Message"
+          },
+          "value": {
+            "__class": "Message"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT `accounts`.* FROM `accounts` WHERE `accounts`.`id` = 1 LIMIT 1",
+              "name": "Account Load"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO `messages` (`subject`, `updated_at`) VALUES ('Hello world!', '2026-12-02 17:16:42.001977')",
+              "name": "Message Create"
+            },
+            {
+              "sql": "SELECT `entries`.* FROM `entries` WHERE `entries`.`entryable_id` = 3 AND `entries`.`entryable_type` = 'Message' LIMIT 1",
+              "name": "Entry Load"
+            },
+            {
+              "sql": "INSERT INTO `entries` (`entryable_type`, `entryable_id`, `account_id`, `updated_at`) VALUES ('Message', 3, 1, '2026-12-02 17:16:42.005198')",
+              "name": "Entry Create"
+            },
+            {
+              "sql": "UPDATE `accounts` SET `accounts`.`updated_at` = '2026-12-02 17:16:42.006477' WHERE `accounts`.`id` = 1",
+              "name": "Account Update"
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT `comments`.* FROM `comments` WHERE `comments`.`id` = 1 LIMIT 1",
+              "name": "Comment Load"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO `entries` (`entryable_type`, `entryable_id`, `account_id`, `updated_at`) VALUES ('Comment', 1, 1, '2026-12-02 17:16:42.009742')",
+              "name": "Entry Create"
+            },
+            {
+              "sql": "UPDATE `accounts` SET `accounts`.`updated_at` = '2026-12-02 17:16:42.011083' WHERE `accounts`.`id` = 1",
+              "name": "Account Update"
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT `posts`.* FROM `posts` WHERE `posts`.`id` = 1 LIMIT 1",
+              "name": "Post Load"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO `entries` (`entryable_type`, `entryable_id`, `account_id`, `updated_at`) VALUES ('Post', 1, 1, '2026-12-02 17:16:42.014540')",
+              "name": "Entry Create"
+            },
+            {
+              "sql": "UPDATE `accounts` SET `accounts`.`updated_at` = '2026-12-02 17:16:42.015747' WHERE `accounts`.`id` = 1",
+              "name": "Account Update"
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            }
+          ],
+          "statements_volatile": true
+        },
+        {
+          "line": 33,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": {
+            "__class": "Comment"
+          },
+          "value": {
+            "__class": "Comment"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/delegated_type_test.rb::DelegatedTypeTest#test_delegated_class_with_custom_foreign_type",
+      "class": "DelegatedTypeTest",
+      "name": "test_delegated_class_with_custom_foreign_type",
+      "line": 36,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 37,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": {
+            "__class": "Message"
+          },
+          "value": {
+            "__class": "Message"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT `accounts`.* FROM `accounts` WHERE `accounts`.`id` = 1 LIMIT 1",
+              "name": "Account Load"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO `messages` (`subject`, `updated_at`) VALUES ('Hello world!', '2026-12-02 17:16:42.358557')",
+              "name": "Message Create"
+            },
+            {
+              "sql": "SELECT `entries`.* FROM `entries` WHERE `entries`.`entryable_id` = 13 AND `entries`.`entryable_type` = 'Message' LIMIT 1",
+              "name": "Entry Load"
+            },
+            {
+              "sql": "INSERT INTO `entries` (`entryable_type`, `entryable_id`, `account_id`, `updated_at`) VALUES ('Message', 13, 1, '2026-12-02 17:16:42.361077')",
+              "name": "Entry Create"
+            },
+            {
+              "sql": "UPDATE `accounts` SET `accounts`.`updated_at` = '2026-12-02 17:16:42.361959' WHERE `accounts`.`id` = 1",
+              "name": "Account Update"
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT `comments`.* FROM `comments` WHERE `comments`.`id` = 1 LIMIT 1",
+              "name": "Comment Load"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO `entries` (`entryable_type`, `entryable_id`, `account_id`, `updated_at`) VALUES ('Comment', 1, 1, '2026-12-02 17:16:42.364464')",
+              "name": "Entry Create"
+            },
+            {
+              "sql": "UPDATE `accounts` SET `accounts`.`updated_at` = '2026-12-02 17:16:42.367146' WHERE `accounts`.`id` = 1",
+              "name": "Account Update"
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT `posts`.* FROM `posts` WHERE `posts`.`id` = 1 LIMIT 1",
+              "name": "Post Load"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO `entries` (`entryable_type`, `entryable_id`, `account_id`, `updated_at`) VALUES ('Post', 1, 1, '2026-12-02 17:16:42.373121')",
+              "name": "Entry Create"
+            },
+            {
+              "sql": "UPDATE `accounts` SET `accounts`.`updated_at` = '2026-12-02 17:16:42.375534' WHERE `accounts`.`id` = 1",
+              "name": "Account Update"
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            }
+          ],
+          "statements_volatile": true
+        },
+        {
+          "line": 38,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": {
+            "__class": "Comment"
+          },
+          "value": {
+            "__class": "Comment"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 39,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": {
+            "__class": "Post"
+          },
+          "value": {
+            "__class": "Post"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/delegated_type_test.rb::DelegatedTypeTest#test_delegated_type_name",
+      "class": "DelegatedTypeTest",
+      "name": "test_delegated_type_name",
+      "line": 42,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 43,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "message",
+          "value": "message",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT `accounts`.* FROM `accounts` WHERE `accounts`.`id` = 1 LIMIT 1",
+              "name": "Account Load"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO `messages` (`subject`, `updated_at`) VALUES ('Hello world!', '2026-12-02 17:16:42.086484')",
+              "name": "Message Create"
+            },
+            {
+              "sql": "SELECT `entries`.* FROM `entries` WHERE `entries`.`entryable_id` = 6 AND `entries`.`entryable_type` = 'Message' LIMIT 1",
+              "name": "Entry Load"
+            },
+            {
+              "sql": "INSERT INTO `entries` (`entryable_type`, `entryable_id`, `account_id`, `updated_at`) VALUES ('Message', 6, 1, '2026-12-02 17:16:42.089032')",
+              "name": "Entry Create"
+            },
+            {
+              "sql": "UPDATE `accounts` SET `accounts`.`updated_at` = '2026-12-02 17:16:42.090077' WHERE `accounts`.`id` = 1",
+              "name": "Account Update"
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT `comments`.* FROM `comments` WHERE `comments`.`id` = 1 LIMIT 1",
+              "name": "Comment Load"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO `entries` (`entryable_type`, `entryable_id`, `account_id`, `updated_at`) VALUES ('Comment', 1, 1, '2026-12-02 17:16:42.093098')",
+              "name": "Entry Create"
+            },
+            {
+              "sql": "UPDATE `accounts` SET `accounts`.`updated_at` = '2026-12-02 17:16:42.094422' WHERE `accounts`.`id` = 1",
+              "name": "Account Update"
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT `posts`.* FROM `posts` WHERE `posts`.`id` = 1 LIMIT 1",
+              "name": "Post Load"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO `entries` (`entryable_type`, `entryable_id`, `account_id`, `updated_at`) VALUES ('Post', 1, 1, '2026-12-02 17:16:42.097321')",
+              "name": "Entry Create"
+            },
+            {
+              "sql": "UPDATE `accounts` SET `accounts`.`updated_at` = '2026-12-02 17:16:42.098948' WHERE `accounts`.`id` = 1",
+              "name": "Account Update"
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            }
+          ],
+          "statements_volatile": true
+        },
+        {
+          "line": 44,
+          "occurrence": 0,
+          "kind": "assert_predicate",
+          "expected": "message?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 46,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "comment",
+          "value": "comment",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 47,
+          "occurrence": 0,
+          "kind": "assert_predicate",
+          "expected": "comment?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/delegated_type_test.rb::DelegatedTypeTest#test_delegated_type_predicates",
+      "class": "DelegatedTypeTest",
+      "name": "test_delegated_type_predicates",
+      "line": 50,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 51,
+          "occurrence": 0,
+          "kind": "assert_predicate",
+          "expected": "message?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT `accounts`.* FROM `accounts` WHERE `accounts`.`id` = 1 LIMIT 1",
+              "name": "Account Load"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO `messages` (`subject`, `updated_at`) VALUES ('Hello world!', '2026-12-02 17:16:42.136788')",
+              "name": "Message Create"
+            },
+            {
+              "sql": "SELECT `entries`.* FROM `entries` WHERE `entries`.`entryable_id` = 8 AND `entries`.`entryable_type` = 'Message' LIMIT 1",
+              "name": "Entry Load"
+            },
+            {
+              "sql": "INSERT INTO `entries` (`entryable_type`, `entryable_id`, `account_id`, `updated_at`) VALUES ('Message', 8, 1, '2026-12-02 17:16:42.143010')",
+              "name": "Entry Create"
+            },
+            {
+              "sql": "UPDATE `accounts` SET `accounts`.`updated_at` = '2026-12-02 17:16:42.146418' WHERE `accounts`.`id` = 1",
+              "name": "Account Update"
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT `comments`.* FROM `comments` WHERE `comments`.`id` = 1 LIMIT 1",
+              "name": "Comment Load"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO `entries` (`entryable_type`, `entryable_id`, `account_id`, `updated_at`) VALUES ('Comment', 1, 1, '2026-12-02 17:16:42.149464')",
+              "name": "Entry Create"
+            },
+            {
+              "sql": "UPDATE `accounts` SET `accounts`.`updated_at` = '2026-12-02 17:16:42.152599' WHERE `accounts`.`id` = 1",
+              "name": "Account Update"
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT `posts`.* FROM `posts` WHERE `posts`.`id` = 1 LIMIT 1",
+              "name": "Post Load"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO `entries` (`entryable_type`, `entryable_id`, `account_id`, `updated_at`) VALUES ('Post', 1, 1, '2026-12-02 17:16:42.155607')",
+              "name": "Entry Create"
+            },
+            {
+              "sql": "UPDATE `accounts` SET `accounts`.`updated_at` = '2026-12-02 17:16:42.157003' WHERE `accounts`.`id` = 1",
+              "name": "Account Update"
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            }
+          ],
+          "statements_volatile": true
+        },
+        {
+          "line": 52,
+          "occurrence": 0,
+          "kind": "refute",
+          "value": false,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 54,
+          "occurrence": 0,
+          "kind": "assert_predicate",
+          "expected": "comment?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 55,
+          "occurrence": 0,
+          "kind": "refute",
+          "value": false,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/delegated_type_test.rb::DelegatedTypeTest#test_delegated_type_predicates_with_custom_foreign_type",
+      "class": "DelegatedTypeTest",
+      "name": "test_delegated_type_predicates_with_custom_foreign_type",
+      "line": 58,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 59,
+          "occurrence": 0,
+          "kind": "assert_predicate",
+          "expected": "post?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT `accounts`.* FROM `accounts` WHERE `accounts`.`id` = 1 LIMIT 1",
+              "name": "Account Load"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO `messages` (`subject`, `updated_at`) VALUES ('Hello world!', '2026-12-02 17:16:42.283932')",
+              "name": "Message Create"
+            },
+            {
+              "sql": "SELECT `entries`.* FROM `entries` WHERE `entries`.`entryable_id` = 11 AND `entries`.`entryable_type` = 'Message' LIMIT 1",
+              "name": "Entry Load"
+            },
+            {
+              "sql": "INSERT INTO `entries` (`entryable_type`, `entryable_id`, `account_id`, `updated_at`) VALUES ('Message', 11, 1, '2026-12-02 17:16:42.286524')",
+              "name": "Entry Create"
+            },
+            {
+              "sql": "UPDATE `accounts` SET `accounts`.`updated_at` = '2026-12-02 17:16:42.290063' WHERE `accounts`.`id` = 1",
+              "name": "Account Update"
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT `comments`.* FROM `comments` WHERE `comments`.`id` = 1 LIMIT 1",
+              "name": "Comment Load"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO `entries` (`entryable_type`, `entryable_id`, `account_id`, `updated_at`) VALUES ('Comment', 1, 1, '2026-12-02 17:16:42.294596')",
+              "name": "Entry Create"
+            },
+            {
+              "sql": "UPDATE `accounts` SET `accounts`.`updated_at` = '2026-12-02 17:16:42.298132' WHERE `accounts`.`id` = 1",
+              "name": "Account Update"
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT `posts`.* FROM `posts` WHERE `posts`.`id` = 1 LIMIT 1",
+              "name": "Post Load"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO `entries` (`entryable_type`, `entryable_id`, `account_id`, `updated_at`) VALUES ('Post', 1, 1, '2026-12-02 17:16:42.303026')",
+              "name": "Entry Create"
+            },
+            {
+              "sql": "UPDATE `accounts` SET `accounts`.`updated_at` = '2026-12-02 17:16:42.306571' WHERE `accounts`.`id` = 1",
+              "name": "Account Update"
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            }
+          ],
+          "statements_volatile": true
+        },
+        {
+          "line": 60,
+          "occurrence": 0,
+          "kind": "refute",
+          "value": false,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 61,
+          "occurrence": 0,
+          "kind": "refute",
+          "value": false,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/delegated_type_test.rb::DelegatedTypeTest#test_delegated_types",
+      "class": "DelegatedTypeTest",
+      "name": "test_delegated_types",
+      "line": 27,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 28,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [
+            "Message",
+            "Comment"
+          ],
+          "value": [
+            "Message",
+            "Comment"
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT `accounts`.* FROM `accounts` WHERE `accounts`.`id` = 1 LIMIT 1",
+              "name": "Account Load"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO `messages` (`subject`, `updated_at`) VALUES ('Hello world!', '2026-12-02 17:16:42.234349')",
+              "name": "Message Create"
+            },
+            {
+              "sql": "SELECT `entries`.* FROM `entries` WHERE `entries`.`entryable_id` = 10 AND `entries`.`entryable_type` = 'Message' LIMIT 1",
+              "name": "Entry Load"
+            },
+            {
+              "sql": "INSERT INTO `entries` (`entryable_type`, `entryable_id`, `account_id`, `updated_at`) VALUES ('Message', 10, 1, '2026-12-02 17:16:42.236585')",
+              "name": "Entry Create"
+            },
+            {
+              "sql": "UPDATE `accounts` SET `accounts`.`updated_at` = '2026-12-02 17:16:42.238127' WHERE `accounts`.`id` = 1",
+              "name": "Account Update"
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT `comments`.* FROM `comments` WHERE `comments`.`id` = 1 LIMIT 1",
+              "name": "Comment Load"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO `entries` (`entryable_type`, `entryable_id`, `account_id`, `updated_at`) VALUES ('Comment', 1, 1, '2026-12-02 17:16:42.243530')",
+              "name": "Entry Create"
+            },
+            {
+              "sql": "UPDATE `accounts` SET `accounts`.`updated_at` = '2026-12-02 17:16:42.245571' WHERE `accounts`.`id` = 1",
+              "name": "Account Update"
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT `posts`.* FROM `posts` WHERE `posts`.`id` = 1 LIMIT 1",
+              "name": "Post Load"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO `entries` (`entryable_type`, `entryable_id`, `account_id`, `updated_at`) VALUES ('Post', 1, 1, '2026-12-02 17:16:42.252120')",
+              "name": "Entry Create"
+            },
+            {
+              "sql": "UPDATE `accounts` SET `accounts`.`updated_at` = '2026-12-02 17:16:42.254466' WHERE `accounts`.`id` = 1",
+              "name": "Account Update"
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            }
+          ],
+          "statements_volatile": true
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/delegated_type_test.rb::DelegatedTypeTest#test_scope",
+      "class": "DelegatedTypeTest",
+      "name": "test_scope",
+      "line": 64,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 65,
+          "occurrence": 0,
+          "kind": "assert_predicate",
+          "expected": "message?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT `accounts`.* FROM `accounts` WHERE `accounts`.`id` = 1 LIMIT 1",
+              "name": "Account Load"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO `messages` (`subject`, `updated_at`) VALUES ('Hello world!', '2026-12-02 17:16:42.023234')",
+              "name": "Message Create"
+            },
+            {
+              "sql": "SELECT `entries`.* FROM `entries` WHERE `entries`.`entryable_id` = 4 AND `entries`.`entryable_type` = 'Message' LIMIT 1",
+              "name": "Entry Load"
+            },
+            {
+              "sql": "INSERT INTO `entries` (`entryable_type`, `entryable_id`, `account_id`, `updated_at`) VALUES ('Message', 4, 1, '2026-12-02 17:16:42.025673')",
+              "name": "Entry Create"
+            },
+            {
+              "sql": "UPDATE `accounts` SET `accounts`.`updated_at` = '2026-12-02 17:16:42.026776' WHERE `accounts`.`id` = 1",
+              "name": "Account Update"
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT `comments`.* FROM `comments` WHERE `comments`.`id` = 1 LIMIT 1",
+              "name": "Comment Load"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO `entries` (`entryable_type`, `entryable_id`, `account_id`, `updated_at`) VALUES ('Comment', 1, 1, '2026-12-02 17:16:42.031472')",
+              "name": "Entry Create"
+            },
+            {
+              "sql": "UPDATE `accounts` SET `accounts`.`updated_at` = '2026-12-02 17:16:42.035954' WHERE `accounts`.`id` = 1",
+              "name": "Account Update"
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT `posts`.* FROM `posts` WHERE `posts`.`id` = 1 LIMIT 1",
+              "name": "Post Load"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO `entries` (`entryable_type`, `entryable_id`, `account_id`, `updated_at`) VALUES ('Post', 1, 1, '2026-12-02 17:16:42.043688')",
+              "name": "Entry Create"
+            },
+            {
+              "sql": "UPDATE `accounts` SET `accounts`.`updated_at` = '2026-12-02 17:16:42.045256' WHERE `accounts`.`id` = 1",
+              "name": "Account Update"
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT `entries`.* FROM `entries` WHERE `entries`.`entryable_type` = 'Message' ORDER BY `entries`.`id` ASC LIMIT 1",
+              "name": "Entry Load"
+            }
+          ],
+          "statements_volatile": true
+        },
+        {
+          "line": 66,
+          "occurrence": 0,
+          "kind": "assert_predicate",
+          "expected": "comment?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "SELECT `entries`.* FROM `entries` WHERE `entries`.`entryable_type` = 'Comment' ORDER BY `entries`.`id` ASC LIMIT 1",
+              "name": "Entry Load"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/delegated_type_test.rb::DelegatedTypeTest#test_scope_with_custom_foreign_type",
+      "class": "DelegatedTypeTest",
+      "name": "test_scope_with_custom_foreign_type",
+      "line": 69,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 70,
+          "occurrence": 0,
+          "kind": "assert_predicate",
+          "expected": "post?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT `accounts`.* FROM `accounts` WHERE `accounts`.`id` = 1 LIMIT 1",
+              "name": "Account Load"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO `messages` (`subject`, `updated_at`) VALUES ('Hello world!', '2026-12-02 17:16:42.314745')",
+              "name": "Message Create"
+            },
+            {
+              "sql": "SELECT `entries`.* FROM `entries` WHERE `entries`.`entryable_id` = 12 AND `entries`.`entryable_type` = 'Message' LIMIT 1",
+              "name": "Entry Load"
+            },
+            {
+              "sql": "INSERT INTO `entries` (`entryable_type`, `entryable_id`, `account_id`, `updated_at`) VALUES ('Message', 12, 1, '2026-12-02 17:16:42.317436')",
+              "name": "Entry Create"
+            },
+            {
+              "sql": "UPDATE `accounts` SET `accounts`.`updated_at` = '2026-12-02 17:16:42.318243' WHERE `accounts`.`id` = 1",
+              "name": "Account Update"
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT `comments`.* FROM `comments` WHERE `comments`.`id` = 1 LIMIT 1",
+              "name": "Comment Load"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO `entries` (`entryable_type`, `entryable_id`, `account_id`, `updated_at`) VALUES ('Comment', 1, 1, '2026-12-02 17:16:42.321962')",
+              "name": "Entry Create"
+            },
+            {
+              "sql": "UPDATE `accounts` SET `accounts`.`updated_at` = '2026-12-02 17:16:42.326386' WHERE `accounts`.`id` = 1",
+              "name": "Account Update"
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT `posts`.* FROM `posts` WHERE `posts`.`id` = 1 LIMIT 1",
+              "name": "Post Load"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO `entries` (`entryable_type`, `entryable_id`, `account_id`, `updated_at`) VALUES ('Post', 1, 1, '2026-12-02 17:16:42.331352')",
+              "name": "Entry Create"
+            },
+            {
+              "sql": "UPDATE `accounts` SET `accounts`.`updated_at` = '2026-12-02 17:16:42.333411' WHERE `accounts`.`id` = 1",
+              "name": "Account Update"
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT `entries`.* FROM `entries` WHERE `entries`.`entryable_type` = 'Post' ORDER BY `entries`.`id` ASC LIMIT 1",
+              "name": "Entry Load"
+            }
+          ],
+          "statements_volatile": true
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/delegated_type_test.rb::DelegatedTypeTest#test_touch_account",
+      "class": "DelegatedTypeTest",
+      "name": "test_touch_account",
+      "line": 99,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 108,
+          "occurrence": 0,
+          "kind": "refute_equal",
+          "expected": "2026-12-02T17:16:47.000000Z",
+          "value": "2026-12-02T17:16:42.181041Z",
+          "inner": [
+            {
+              "kind": "refute",
+              "value": false
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT `accounts`.* FROM `accounts` WHERE `accounts`.`id` = 1 LIMIT 1",
+              "name": "Account Load"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO `messages` (`subject`, `updated_at`) VALUES ('Hello world!', '2026-12-02 17:16:42.164384')",
+              "name": "Message Create"
+            },
+            {
+              "sql": "SELECT `entries`.* FROM `entries` WHERE `entries`.`entryable_id` = 9 AND `entries`.`entryable_type` = 'Message' LIMIT 1",
+              "name": "Entry Load"
+            },
+            {
+              "sql": "INSERT INTO `entries` (`entryable_type`, `entryable_id`, `account_id`, `updated_at`) VALUES ('Message', 9, 1, '2026-12-02 17:16:42.166413')",
+              "name": "Entry Create"
+            },
+            {
+              "sql": "UPDATE `accounts` SET `accounts`.`updated_at` = '2026-12-02 17:16:42.167170' WHERE `accounts`.`id` = 1",
+              "name": "Account Update"
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT `comments`.* FROM `comments` WHERE `comments`.`id` = 1 LIMIT 1",
+              "name": "Comment Load"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO `entries` (`entryable_type`, `entryable_id`, `account_id`, `updated_at`) VALUES ('Comment', 1, 1, '2026-12-02 17:16:42.170148')",
+              "name": "Entry Create"
+            },
+            {
+              "sql": "UPDATE `accounts` SET `accounts`.`updated_at` = '2026-12-02 17:16:42.171425' WHERE `accounts`.`id` = 1",
+              "name": "Account Update"
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT `posts`.* FROM `posts` WHERE `posts`.`id` = 1 LIMIT 1",
+              "name": "Post Load"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO `entries` (`entryable_type`, `entryable_id`, `account_id`, `updated_at`) VALUES ('Post', 1, 1, '2026-12-02 17:16:42.173789')",
+              "name": "Entry Create"
+            },
+            {
+              "sql": "UPDATE `accounts` SET `accounts`.`updated_at` = '2026-12-02 17:16:42.181041' WHERE `accounts`.`id` = 1",
+              "name": "Account Update"
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO `recipients` (`message_id`, `email_address`) VALUES (9, 'test@test.com')",
+              "name": "Recipient Create"
+            },
+            {
+              "sql": "SELECT `entries`.* FROM `entries` WHERE `entries`.`entryable_id` = 9 AND `entries`.`entryable_type` = 'Message' LIMIT 1",
+              "name": "Entry Load"
+            },
+            {
+              "sql": "UPDATE `entries` SET `entries`.`updated_at` = '2026-12-02 17:16:47' WHERE `entries`.`id` = 25",
+              "name": "Entry Update"
+            },
+            {
+              "sql": "SELECT `accounts`.* FROM `accounts` WHERE `accounts`.`id` = 1 LIMIT 1",
+              "name": "Account Load"
+            },
+            {
+              "sql": "UPDATE `messages` SET `messages`.`updated_at` = '2026-12-02 17:16:47' WHERE `messages`.`id` = 9",
+              "name": "Message Update"
+            },
+            {
+              "sql": "UPDATE `entries` SET `entries`.`updated_at` = '2026-12-02 17:16:47' WHERE `entries`.`id` = 25",
+              "name": "Entry Update"
+            },
+            {
+              "sql": "UPDATE `accounts` SET `accounts`.`updated_at` = '2026-12-02 17:16:47' WHERE `accounts`.`id` = 1",
+              "name": "Account Update"
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT `entries`.* FROM `entries` WHERE `entries`.`id` = 25 LIMIT 1",
+              "name": "Entry Load"
+            },
+            {
+              "sql": "SELECT `accounts`.* FROM `accounts` WHERE `accounts`.`id` = 1 LIMIT 1",
+              "name": "Account Load"
+            }
+          ],
+          "volatile": true,
+          "volatile_paths": [
+            "expected",
+            "value"
+          ],
+          "statements_volatile": true
+        },
+        {
+          "line": 109,
+          "occurrence": 0,
+          "kind": "refute_equal",
+          "expected": "2026-12-02T17:16:47.000000Z",
+          "value": "2026-12-02T17:16:42.166413Z",
+          "inner": [
+            {
+              "kind": "refute",
+              "value": false
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "SELECT `entries`.* FROM `entries` WHERE `entries`.`id` = 25 LIMIT 1",
+              "name": "Entry Load"
+            }
+          ],
+          "volatile": true,
+          "volatile_paths": [
+            "expected",
+            "value"
+          ],
+          "statements_volatile": true
+        },
+        {
+          "line": 110,
+          "occurrence": 0,
+          "kind": "refute_equal",
+          "expected": "2026-12-02T17:16:47.000000Z",
+          "value": "2026-12-02T17:16:42.164384Z",
+          "inner": [
+            {
+              "kind": "refute",
+              "value": false
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "SELECT `entries`.* FROM `entries` WHERE `entries`.`id` = 25 LIMIT 1",
+              "name": "Entry Load"
+            },
+            {
+              "sql": "SELECT `messages`.* FROM `messages` WHERE `messages`.`id` = 9 LIMIT 1",
+              "name": "Message Load"
+            }
+          ],
+          "volatile": true,
+          "volatile_paths": [
+            "expected",
+            "value"
+          ],
+          "statements_volatile": true
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 2
+    }
+  ],
+  "kind": "activerecord",
+  "adapter": "trilogy",
+  "runs": 2
+}

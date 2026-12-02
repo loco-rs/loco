@@ -1,0 +1,1530 @@
+{
+  "file": "test/cases/migration/check_constraint_test.rb",
+  "ruby": "3.3.6",
+  "activerecord": "8.1.4.1",
+  "tests": [
+    {
+      "id": "test/cases/migration/check_constraint_test.rb::ActiveRecord::Migration::CheckConstraintTest#test_add_check_constraint",
+      "class": "ActiveRecord::Migration::CheckConstraintTest",
+      "name": "test_add_check_constraint",
+      "line": 102,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 106,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": 1,
+          "value": 1,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "DROP TABLE IF EXISTS `trades`",
+              "name": null
+            },
+            {
+              "sql": "CREATE TABLE `trades` (`id` bigint NOT NULL AUTO_INCREMENT PRIMARY KEY, `price` int, `quantity` int)",
+              "name": null
+            },
+            {
+              "sql": "DROP TABLE IF EXISTS `purchases`",
+              "name": null
+            },
+            {
+              "sql": "CREATE TABLE `purchases` (`id` bigint NOT NULL AUTO_INCREMENT PRIMARY KEY, `price` int, `quantity` int)",
+              "name": null
+            },
+            {
+              "sql": "DROP TABLE IF EXISTS `constraint_test`",
+              "name": null
+            },
+            {
+              "sql": "CREATE TABLE `constraint_test` (`id` bigint NOT NULL AUTO_INCREMENT PRIMARY KEY, `options` json DEFAULT NULL)",
+              "name": null
+            },
+            {
+              "sql": "ALTER TABLE `trades` ADD CONSTRAINT chk_rails_2189e9f96c CHECK (quantity > 0)",
+              "name": null
+            }
+          ]
+        },
+        {
+          "line": 109,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "trades",
+          "value": "trades",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 110,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "chk_rails_2189e9f96c",
+          "value": "chk_rails_2189e9f96c",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 113,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "`quantity` > 0",
+          "value": "`quantity` > 0",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        }
+      ],
+      "trailing_statements": 5,
+      "schema_queries": 1
+    },
+    {
+      "id": "test/cases/migration/check_constraint_test.rb::ActiveRecord::Migration::CheckConstraintTest#test_add_check_constraint_with_if_not_exists_options",
+      "class": "ActiveRecord::Migration::CheckConstraintTest",
+      "name": "test_add_check_constraint_with_if_not_exists_options",
+      "line": 119,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 122,
+          "occurrence": 0,
+          "kind": "assert_nothing_raised",
+          "expected": {
+            "args": [
+
+            ]
+          },
+          "value": null,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "DROP TABLE IF EXISTS `trades`",
+              "name": null
+            },
+            {
+              "sql": "CREATE TABLE `trades` (`id` bigint NOT NULL AUTO_INCREMENT PRIMARY KEY, `price` int, `quantity` int)",
+              "name": null
+            },
+            {
+              "sql": "DROP TABLE IF EXISTS `purchases`",
+              "name": null
+            },
+            {
+              "sql": "CREATE TABLE `purchases` (`id` bigint NOT NULL AUTO_INCREMENT PRIMARY KEY, `price` int, `quantity` int)",
+              "name": null
+            },
+            {
+              "sql": "DROP TABLE IF EXISTS `constraint_test`",
+              "name": null
+            },
+            {
+              "sql": "CREATE TABLE `constraint_test` (`id` bigint NOT NULL AUTO_INCREMENT PRIMARY KEY, `options` json DEFAULT NULL)",
+              "name": null
+            },
+            {
+              "sql": "ALTER TABLE `trades` ADD CONSTRAINT chk_rails_2189e9f96c CHECK (quantity > 0)",
+              "name": null
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 5,
+      "schema_queries": 1
+    },
+    {
+      "id": "test/cases/migration/check_constraint_test.rb::ActiveRecord::Migration::CheckConstraintTest#test_add_check_constraint_with_non_existent_table_raises",
+      "class": "ActiveRecord::Migration::CheckConstraintTest",
+      "name": "test_add_check_constraint_with_non_existent_table_raises",
+      "line": 146,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 147,
+          "occurrence": 0,
+          "kind": "assert_raises",
+          "expected": {
+            "args": [
+              {
+                "__class": "ActiveRecord::StatementInvalid"
+              }
+            ]
+          },
+          "value": {
+            "__exception": "ActiveRecord::StatementInvalid",
+            "message": "Trilogy::ProtocolError: 1146: Table 'orm_oracle_w1_1.refunds' doesn't exist (trilogy_query_recv)"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "DROP TABLE IF EXISTS `trades`",
+              "name": null
+            },
+            {
+              "sql": "CREATE TABLE `trades` (`id` bigint NOT NULL AUTO_INCREMENT PRIMARY KEY, `price` int, `quantity` int)",
+              "name": null
+            },
+            {
+              "sql": "DROP TABLE IF EXISTS `purchases`",
+              "name": null
+            },
+            {
+              "sql": "CREATE TABLE `purchases` (`id` bigint NOT NULL AUTO_INCREMENT PRIMARY KEY, `price` int, `quantity` int)",
+              "name": null
+            },
+            {
+              "sql": "DROP TABLE IF EXISTS `constraint_test`",
+              "name": null
+            },
+            {
+              "sql": "CREATE TABLE `constraint_test` (`id` bigint NOT NULL AUTO_INCREMENT PRIMARY KEY, `options` json DEFAULT NULL)",
+              "name": null
+            },
+            {
+              "sql": "ALTER TABLE `refunds` ADD CONSTRAINT quantity_check CHECK (quantity > 0)",
+              "name": null
+            }
+          ]
+        },
+        {
+          "line": 150,
+          "occurrence": 0,
+          "kind": "assert_match",
+          "expected": {
+            "__regexp": "refunds"
+          },
+          "value": "Trilogy::ProtocolError: 1146: Table 'orm_oracle_w1_1.refunds' doesn't exist (trilogy_query_recv)",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": 53
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        }
+      ],
+      "trailing_statements": 5,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/migration/check_constraint_test.rb::ActiveRecord::Migration::CheckConstraintTest#test_add_constraint_from_change_table_with_options",
+      "class": "ActiveRecord::Migration::CheckConstraintTest",
+      "name": "test_add_constraint_from_change_table_with_options",
+      "line": 298,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 304,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "trades",
+          "value": "trades",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "DROP TABLE IF EXISTS `trades`",
+              "name": null
+            },
+            {
+              "sql": "CREATE TABLE `trades` (`id` bigint NOT NULL AUTO_INCREMENT PRIMARY KEY, `price` int, `quantity` int)",
+              "name": null
+            },
+            {
+              "sql": "DROP TABLE IF EXISTS `purchases`",
+              "name": null
+            },
+            {
+              "sql": "CREATE TABLE `purchases` (`id` bigint NOT NULL AUTO_INCREMENT PRIMARY KEY, `price` int, `quantity` int)",
+              "name": null
+            },
+            {
+              "sql": "DROP TABLE IF EXISTS `constraint_test`",
+              "name": null
+            },
+            {
+              "sql": "CREATE TABLE `constraint_test` (`id` bigint NOT NULL AUTO_INCREMENT PRIMARY KEY, `options` json DEFAULT NULL)",
+              "name": null
+            },
+            {
+              "sql": "ALTER TABLE `trades` ADD CONSTRAINT price_check CHECK (price > 0)",
+              "name": null
+            }
+          ]
+        },
+        {
+          "line": 305,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "price_check",
+          "value": "price_check",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        }
+      ],
+      "trailing_statements": 5,
+      "schema_queries": 1
+    },
+    {
+      "id": "test/cases/migration/check_constraint_test.rb::ActiveRecord::Migration::CheckConstraintTest#test_add_invalid_check_constraint",
+      "class": "ActiveRecord::Migration::CheckConstraintTest",
+      "name": "test_add_invalid_check_constraint",
+      "line": 211,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 215,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": 1,
+          "value": 1,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "DROP TABLE IF EXISTS `trades`",
+              "name": null
+            },
+            {
+              "sql": "CREATE TABLE `trades` (`id` bigint NOT NULL AUTO_INCREMENT PRIMARY KEY, `price` int, `quantity` int)",
+              "name": null
+            },
+            {
+              "sql": "DROP TABLE IF EXISTS `purchases`",
+              "name": null
+            },
+            {
+              "sql": "CREATE TABLE `purchases` (`id` bigint NOT NULL AUTO_INCREMENT PRIMARY KEY, `price` int, `quantity` int)",
+              "name": null
+            },
+            {
+              "sql": "DROP TABLE IF EXISTS `constraint_test`",
+              "name": null
+            },
+            {
+              "sql": "CREATE TABLE `constraint_test` (`id` bigint NOT NULL AUTO_INCREMENT PRIMARY KEY, `options` json DEFAULT NULL)",
+              "name": null
+            },
+            {
+              "sql": "ALTER TABLE `trades` ADD CONSTRAINT quantity_check CHECK (quantity > 0)",
+              "name": null
+            }
+          ]
+        },
+        {
+          "line": 218,
+          "occurrence": 0,
+          "kind": "assert_predicate",
+          "expected": "validated?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        }
+      ],
+      "trailing_statements": 5,
+      "schema_queries": 1
+    },
+    {
+      "id": "test/cases/migration/check_constraint_test.rb::ActiveRecord::Migration::CheckConstraintTest#test_added_check_constraint_ensures_valid_values",
+      "class": "ActiveRecord::Migration::CheckConstraintTest",
+      "name": "test_added_check_constraint_ensures_valid_values",
+      "line": 153,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 156,
+          "occurrence": 0,
+          "kind": "assert_raises",
+          "expected": {
+            "args": [
+              {
+                "__class": "ActiveRecord::StatementInvalid"
+              }
+            ]
+          },
+          "value": {
+            "__exception": "ActiveRecord::StatementInvalid",
+            "message": "Trilogy::ProtocolError: 1305: SAVEPOINT active_record_1 does not exist (trilogy_query_recv)"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "DROP TABLE IF EXISTS `trades`",
+              "name": null
+            },
+            {
+              "sql": "CREATE TABLE `trades` (`id` bigint NOT NULL AUTO_INCREMENT PRIMARY KEY, `price` int, `quantity` int)",
+              "name": null
+            },
+            {
+              "sql": "DROP TABLE IF EXISTS `purchases`",
+              "name": null
+            },
+            {
+              "sql": "CREATE TABLE `purchases` (`id` bigint NOT NULL AUTO_INCREMENT PRIMARY KEY, `price` int, `quantity` int)",
+              "name": null
+            },
+            {
+              "sql": "DROP TABLE IF EXISTS `constraint_test`",
+              "name": null
+            },
+            {
+              "sql": "CREATE TABLE `constraint_test` (`id` bigint NOT NULL AUTO_INCREMENT PRIMARY KEY, `options` json DEFAULT NULL)",
+              "name": null
+            },
+            {
+              "sql": "ALTER TABLE `trades` ADD CONSTRAINT quantity_check CHECK (quantity > 0)",
+              "name": null
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO `trades` (`quantity`) VALUES (-1)",
+              "name": "ActiveRecord::Migration::CheckConstraintTest::Trade Create"
+            },
+            {
+              "sql": "ROLLBACK TO SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 4,
+      "schema_queries": 5
+    },
+    {
+      "id": "test/cases/migration/check_constraint_test.rb::ActiveRecord::Migration::CheckConstraintTest#test_check_constraint_exists",
+      "class": "ActiveRecord::Migration::CheckConstraintTest",
+      "name": "test_check_constraint_exists",
+      "line": 222,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 225,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": true,
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "DROP TABLE IF EXISTS `trades`",
+              "name": null
+            },
+            {
+              "sql": "CREATE TABLE `trades` (`id` bigint NOT NULL AUTO_INCREMENT PRIMARY KEY, `price` int, `quantity` int)",
+              "name": null
+            },
+            {
+              "sql": "DROP TABLE IF EXISTS `purchases`",
+              "name": null
+            },
+            {
+              "sql": "CREATE TABLE `purchases` (`id` bigint NOT NULL AUTO_INCREMENT PRIMARY KEY, `price` int, `quantity` int)",
+              "name": null
+            },
+            {
+              "sql": "DROP TABLE IF EXISTS `constraint_test`",
+              "name": null
+            },
+            {
+              "sql": "CREATE TABLE `constraint_test` (`id` bigint NOT NULL AUTO_INCREMENT PRIMARY KEY, `options` json DEFAULT NULL)",
+              "name": null
+            },
+            {
+              "sql": "ALTER TABLE `trades` ADD CONSTRAINT quantity_check CHECK (quantity > 0)",
+              "name": null
+            }
+          ]
+        },
+        {
+          "line": 226,
+          "occurrence": 0,
+          "kind": "refute",
+          "value": false,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 227,
+          "occurrence": 0,
+          "kind": "refute",
+          "value": false,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        }
+      ],
+      "trailing_statements": 5,
+      "schema_queries": 3
+    },
+    {
+      "id": "test/cases/migration/check_constraint_test.rb::ActiveRecord::Migration::CheckConstraintTest#test_check_constraint_exists_ensures_required_options",
+      "class": "ActiveRecord::Migration::CheckConstraintTest",
+      "name": "test_check_constraint_exists_ensures_required_options",
+      "line": 230,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 232,
+          "occurrence": 0,
+          "kind": "assert_raises",
+          "expected": {
+            "args": [
+              {
+                "__class": "ArgumentError"
+              }
+            ]
+          },
+          "value": {
+            "__exception": "ArgumentError",
+            "message": "At least one of :name or :expression must be supplied"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "DROP TABLE IF EXISTS `trades`",
+              "name": null
+            },
+            {
+              "sql": "CREATE TABLE `trades` (`id` bigint NOT NULL AUTO_INCREMENT PRIMARY KEY, `price` int, `quantity` int)",
+              "name": null
+            },
+            {
+              "sql": "DROP TABLE IF EXISTS `purchases`",
+              "name": null
+            },
+            {
+              "sql": "CREATE TABLE `purchases` (`id` bigint NOT NULL AUTO_INCREMENT PRIMARY KEY, `price` int, `quantity` int)",
+              "name": null
+            },
+            {
+              "sql": "DROP TABLE IF EXISTS `constraint_test`",
+              "name": null
+            },
+            {
+              "sql": "CREATE TABLE `constraint_test` (`id` bigint NOT NULL AUTO_INCREMENT PRIMARY KEY, `options` json DEFAULT NULL)",
+              "name": null
+            },
+            {
+              "sql": "ALTER TABLE `trades` ADD CONSTRAINT quantity_check CHECK (quantity > 0)",
+              "name": null
+            }
+          ]
+        },
+        {
+          "line": 235,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "At least one of :name or :expression must be supplied",
+          "value": "At least one of :name or :expression must be supplied",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        }
+      ],
+      "trailing_statements": 5,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/migration/check_constraint_test.rb::ActiveRecord::Migration::CheckConstraintTest#test_check_constraints",
+      "class": "ActiveRecord::Migration::CheckConstraintTest",
+      "name": "test_check_constraints",
+      "line": 43,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 45,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": 1,
+          "value": 1,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "DROP TABLE IF EXISTS `trades`",
+              "name": null
+            },
+            {
+              "sql": "CREATE TABLE `trades` (`id` bigint NOT NULL AUTO_INCREMENT PRIMARY KEY, `price` int, `quantity` int)",
+              "name": null
+            },
+            {
+              "sql": "DROP TABLE IF EXISTS `purchases`",
+              "name": null
+            },
+            {
+              "sql": "CREATE TABLE `purchases` (`id` bigint NOT NULL AUTO_INCREMENT PRIMARY KEY, `price` int, `quantity` int)",
+              "name": null
+            },
+            {
+              "sql": "DROP TABLE IF EXISTS `constraint_test`",
+              "name": null
+            },
+            {
+              "sql": "CREATE TABLE `constraint_test` (`id` bigint NOT NULL AUTO_INCREMENT PRIMARY KEY, `options` json DEFAULT NULL)",
+              "name": null
+            }
+          ]
+        },
+        {
+          "line": 48,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "products",
+          "value": "products",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 49,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "products_price_check",
+          "value": "products_price_check",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 52,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "`price` > `discounted_price`",
+          "value": "`price` > `discounted_price`",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 65,
+          "occurrence": 0,
+          "kind": "assert_includes",
+          "value": "json_schema_valid(_utf8mb4' { \"oneOf\": [ { \"type\": \"null\" }, { \"type\": \"array\", \"minItems\": 1, \"items\": { \"type\": \"integer\", \"minimum\": 0 } } ] }',`options`)",
+          "expected": "json_schema_valid",
+          "inner": [
+            {
+              "kind": "assert_operator",
+              "value": "json_schema_valid(_utf8mb4' { \"oneOf\": [ { \"type\": \"null\" }, { \"type\": \"array\", \"minItems\": 1, \"items\": { \"type\": \"integer\", \"minimum\": 0 } } ] }',`options`)"
+            },
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "ALTER TABLE `constraint_test` ADD CONSTRAINT non_empty_test_array CHECK (json_schema_valid(_utf8mb4'\n        {\n          \"oneOf\": [\n            {\n              \"type\": \"null\"\n            },\n            {\n              \"type\": \"array\",\n              \"minItems\": 1,\n              \"items\": {\n                \"type\": \"integer\",\n                \"minimum\": 0\n              }\n            }\n          ]\n        }',`options`)\n)",
+              "name": null
+            }
+          ]
+        },
+        {
+          "line": 66,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "json_schema_valid(_utf8mb4' { \"oneOf\": [ { \"type\": \"null\" }, { \"type\": \"array\", \"minItems\": 1, \"items\": { \"type\": \"integer\", \"minimum\": 0 } } ] }',`options`)",
+          "value": "json_schema_valid(_utf8mb4' { \"oneOf\": [ { \"type\": \"null\" }, { \"type\": \"array\", \"minItems\": 1, \"items\": { \"type\": \"integer\", \"minimum\": 0 } } ] }',`options`)",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        }
+      ],
+      "trailing_statements": 6,
+      "schema_queries": 4
+    },
+    {
+      "id": "test/cases/migration/check_constraint_test.rb::ActiveRecord::Migration::CheckConstraintTest#test_remove_check_constraint",
+      "class": "ActiveRecord::Migration::CheckConstraintTest",
+      "name": "test_remove_check_constraint",
+      "line": 248,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 252,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": 2,
+          "value": 2,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "DROP TABLE IF EXISTS `trades`",
+              "name": null
+            },
+            {
+              "sql": "CREATE TABLE `trades` (`id` bigint NOT NULL AUTO_INCREMENT PRIMARY KEY, `price` int, `quantity` int)",
+              "name": null
+            },
+            {
+              "sql": "DROP TABLE IF EXISTS `purchases`",
+              "name": null
+            },
+            {
+              "sql": "CREATE TABLE `purchases` (`id` bigint NOT NULL AUTO_INCREMENT PRIMARY KEY, `price` int, `quantity` int)",
+              "name": null
+            },
+            {
+              "sql": "DROP TABLE IF EXISTS `constraint_test`",
+              "name": null
+            },
+            {
+              "sql": "CREATE TABLE `constraint_test` (`id` bigint NOT NULL AUTO_INCREMENT PRIMARY KEY, `options` json DEFAULT NULL)",
+              "name": null
+            },
+            {
+              "sql": "ALTER TABLE `trades` ADD CONSTRAINT price_check CHECK (price > 0)",
+              "name": null
+            },
+            {
+              "sql": "ALTER TABLE `trades` ADD CONSTRAINT quantity_check CHECK (quantity > 0)",
+              "name": null
+            }
+          ]
+        },
+        {
+          "line": 254,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": 1,
+          "value": 1,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "ALTER TABLE `trades` DROP CHECK quantity_check",
+              "name": null
+            }
+          ]
+        },
+        {
+          "line": 257,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "trades",
+          "value": "trades",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 258,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "price_check",
+          "value": "price_check",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 261,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "`price` > 0",
+          "value": "`price` > 0",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 267,
+          "occurrence": 0,
+          "kind": "assert_empty",
+          "value": [
+
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "ALTER TABLE `trades` DROP CHECK price_check",
+              "name": null
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 5,
+      "schema_queries": 6
+    },
+    {
+      "id": "test/cases/migration/check_constraint_test.rb::ActiveRecord::Migration::CheckConstraintTest#test_remove_constraint",
+      "class": "ActiveRecord::Migration::CheckConstraintTest",
+      "name": "test_remove_constraint",
+      "line": 239,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 242,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": 1,
+          "value": 1,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "DROP TABLE IF EXISTS `trades`",
+              "name": null
+            },
+            {
+              "sql": "CREATE TABLE `trades` (`id` bigint NOT NULL AUTO_INCREMENT PRIMARY KEY, `price` int, `quantity` int)",
+              "name": null
+            },
+            {
+              "sql": "DROP TABLE IF EXISTS `purchases`",
+              "name": null
+            },
+            {
+              "sql": "CREATE TABLE `purchases` (`id` bigint NOT NULL AUTO_INCREMENT PRIMARY KEY, `price` int, `quantity` int)",
+              "name": null
+            },
+            {
+              "sql": "DROP TABLE IF EXISTS `constraint_test`",
+              "name": null
+            },
+            {
+              "sql": "CREATE TABLE `constraint_test` (`id` bigint NOT NULL AUTO_INCREMENT PRIMARY KEY, `options` json DEFAULT NULL)",
+              "name": null
+            },
+            {
+              "sql": "ALTER TABLE `trades` ADD CONSTRAINT quantity_check CHECK (quantity > 0)",
+              "name": null
+            }
+          ]
+        },
+        {
+          "line": 244,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": 0,
+          "value": 0,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "ALTER TABLE `trades` DROP CONSTRAINT `quantity_check`",
+              "name": null
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 5,
+      "schema_queries": 2
+    },
+    {
+      "id": "test/cases/migration/check_constraint_test.rb::ActiveRecord::Migration::CheckConstraintTest#test_remove_constraint_from_change_table_with_options",
+      "class": "ActiveRecord::Migration::CheckConstraintTest",
+      "name": "test_remove_constraint_from_change_table_with_options",
+      "line": 308,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 315,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": 0,
+          "value": 0,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "DROP TABLE IF EXISTS `trades`",
+              "name": null
+            },
+            {
+              "sql": "CREATE TABLE `trades` (`id` bigint NOT NULL AUTO_INCREMENT PRIMARY KEY, `price` int, `quantity` int)",
+              "name": null
+            },
+            {
+              "sql": "DROP TABLE IF EXISTS `purchases`",
+              "name": null
+            },
+            {
+              "sql": "CREATE TABLE `purchases` (`id` bigint NOT NULL AUTO_INCREMENT PRIMARY KEY, `price` int, `quantity` int)",
+              "name": null
+            },
+            {
+              "sql": "DROP TABLE IF EXISTS `constraint_test`",
+              "name": null
+            },
+            {
+              "sql": "CREATE TABLE `constraint_test` (`id` bigint NOT NULL AUTO_INCREMENT PRIMARY KEY, `options` json DEFAULT NULL)",
+              "name": null
+            },
+            {
+              "sql": "ALTER TABLE `trades` ADD CONSTRAINT price_check CHECK (price > 0)",
+              "name": null
+            },
+            {
+              "sql": "ALTER TABLE `trades` DROP CHECK price_check",
+              "name": null
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 5,
+      "schema_queries": 2
+    },
+    {
+      "id": "test/cases/migration/check_constraint_test.rb::ActiveRecord::Migration::CheckConstraintTest#test_remove_non_existing_check_constraint",
+      "class": "ActiveRecord::Migration::CheckConstraintTest",
+      "name": "test_remove_non_existing_check_constraint",
+      "line": 292,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 293,
+          "occurrence": 0,
+          "kind": "assert_raises",
+          "expected": {
+            "args": [
+              {
+                "__class": "ArgumentError"
+              }
+            ]
+          },
+          "value": {
+            "__exception": "ArgumentError",
+            "message": "Table 'trades' has no check constraint for {:name=>\"nonexistent\"}"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "DROP TABLE IF EXISTS `trades`",
+              "name": null
+            },
+            {
+              "sql": "CREATE TABLE `trades` (`id` bigint NOT NULL AUTO_INCREMENT PRIMARY KEY, `price` int, `quantity` int)",
+              "name": null
+            },
+            {
+              "sql": "DROP TABLE IF EXISTS `purchases`",
+              "name": null
+            },
+            {
+              "sql": "CREATE TABLE `purchases` (`id` bigint NOT NULL AUTO_INCREMENT PRIMARY KEY, `price` int, `quantity` int)",
+              "name": null
+            },
+            {
+              "sql": "DROP TABLE IF EXISTS `constraint_test`",
+              "name": null
+            },
+            {
+              "sql": "CREATE TABLE `constraint_test` (`id` bigint NOT NULL AUTO_INCREMENT PRIMARY KEY, `options` json DEFAULT NULL)",
+              "name": null
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 5,
+      "schema_queries": 1
+    },
+    {
+      "id": "test/cases/migration/check_constraint_test.rb::ActiveRecord::Migration::CheckConstraintTest#test_removing_check_constraint_with_if_exists_option",
+      "class": "ActiveRecord::Migration::CheckConstraintTest",
+      "name": "test_removing_check_constraint_with_if_exists_option",
+      "line": 270,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 273,
+          "occurrence": 0,
+          "kind": "assert_nothing_raised",
+          "expected": {
+            "args": [
+
+            ]
+          },
+          "value": {
+            "__opaque": "Trilogy::Result"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "opaque": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "DROP TABLE IF EXISTS `trades`",
+              "name": null
+            },
+            {
+              "sql": "CREATE TABLE `trades` (`id` bigint NOT NULL AUTO_INCREMENT PRIMARY KEY, `price` int, `quantity` int)",
+              "name": null
+            },
+            {
+              "sql": "DROP TABLE IF EXISTS `purchases`",
+              "name": null
+            },
+            {
+              "sql": "CREATE TABLE `purchases` (`id` bigint NOT NULL AUTO_INCREMENT PRIMARY KEY, `price` int, `quantity` int)",
+              "name": null
+            },
+            {
+              "sql": "DROP TABLE IF EXISTS `constraint_test`",
+              "name": null
+            },
+            {
+              "sql": "CREATE TABLE `constraint_test` (`id` bigint NOT NULL AUTO_INCREMENT PRIMARY KEY, `options` json DEFAULT NULL)",
+              "name": null
+            },
+            {
+              "sql": "ALTER TABLE `trades` ADD CONSTRAINT quantity_check CHECK (quantity > 0)",
+              "name": null
+            },
+            {
+              "sql": "ALTER TABLE `trades` DROP CHECK quantity_check",
+              "name": null
+            }
+          ]
+        },
+        {
+          "line": 277,
+          "occurrence": 0,
+          "kind": "assert_nothing_raised",
+          "expected": {
+            "args": [
+
+            ]
+          },
+          "value": null,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 281,
+          "occurrence": 0,
+          "kind": "assert_raises",
+          "expected": {
+            "args": [
+              {
+                "__class": "ArgumentError"
+              }
+            ]
+          },
+          "value": {
+            "__exception": "ArgumentError",
+            "message": "Table 'trades' has no check constraint for {:name=>\"quantity_check\"}"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 285,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "Table 'trades' has no check constraint for {:name=>\"quantity_check\"}",
+          "value": "Table 'trades' has no check constraint for {:name=>\"quantity_check\"}",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 287,
+          "occurrence": 0,
+          "kind": "assert_nothing_raised",
+          "expected": {
+            "args": [
+
+            ]
+          },
+          "value": null,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        }
+      ],
+      "trailing_statements": 5,
+      "schema_queries": 5
+    },
+    {
+      "id": "test/cases/migration/check_constraint_test.rb::CheckConstraintViolationTest#test_check_constraint_violation_on_insert",
+      "class": "CheckConstraintViolationTest",
+      "name": "test_check_constraint_violation_on_insert",
+      "line": 340,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 341,
+          "occurrence": 0,
+          "kind": "assert_raises",
+          "expected": {
+            "args": [
+              {
+                "__class": "ActiveRecord::CheckViolation"
+              }
+            ]
+          },
+          "value": {
+            "__exception": "ActiveRecord::CheckViolation",
+            "message": "Trilogy::ProtocolError: 3819: Check constraint 'price_check' is violated. (trilogy_query_recv)"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "DROP TABLE IF EXISTS `trades`",
+              "name": null
+            },
+            {
+              "sql": "CREATE TABLE `trades` (`id` bigint NOT NULL AUTO_INCREMENT PRIMARY KEY, `price` int, `quantity` int, CONSTRAINT price_check CHECK (price > 0))",
+              "name": null
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO `trades` (`price`, `quantity`) VALUES (-10, 5)",
+              "name": "CheckConstraintViolationTest::Trade Create"
+            },
+            {
+              "sql": "ROLLBACK",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 1,
+      "schema_queries": 3
+    },
+    {
+      "id": "test/cases/migration/check_constraint_test.rb::CheckConstraintViolationTest#test_check_constraint_violation_on_update",
+      "class": "CheckConstraintViolationTest",
+      "name": "test_check_constraint_violation_on_update",
+      "line": 346,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 349,
+          "occurrence": 0,
+          "kind": "assert_raises",
+          "expected": {
+            "args": [
+              {
+                "__class": "ActiveRecord::CheckViolation"
+              }
+            ]
+          },
+          "value": {
+            "__exception": "ActiveRecord::CheckViolation",
+            "message": "Trilogy::ProtocolError: 3819: Check constraint 'price_check' is violated. (trilogy_query_recv)"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "DROP TABLE IF EXISTS `trades`",
+              "name": null
+            },
+            {
+              "sql": "CREATE TABLE `trades` (`id` bigint NOT NULL AUTO_INCREMENT PRIMARY KEY, `price` int, `quantity` int, CONSTRAINT price_check CHECK (price > 0))",
+              "name": null
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO `trades` (`price`, `quantity`) VALUES (100, 5)",
+              "name": "CheckConstraintViolationTest::Trade Create"
+            },
+            {
+              "sql": "COMMIT",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "UPDATE `trades` SET `trades`.`price` = -10 WHERE `trades`.`id` = 1",
+              "name": "CheckConstraintViolationTest::Trade Update"
+            },
+            {
+              "sql": "ROLLBACK",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 1,
+      "schema_queries": 0
+    }
+  ],
+  "kind": "activerecord",
+  "adapter": "trilogy",
+  "runs": 2
+}
