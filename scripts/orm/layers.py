@@ -2,10 +2,10 @@
 """Layering rules of PLAN §1.3, checked by grepping `use` and qualified paths.
 
   1. sea_query appears only under loco-orm/src/render/.
-  2. sqlx and sea_query_sqlx appear only under driver/ (sqlx also under raw/).
-  3. Module dependencies point one way: model/relation/persist/... -> query/cond
-     -> render -> driver; schema and migrate use only render and driver; shared
-     modules (error, value, ...) import only shared modules.
+  2. sqlx and sea_query_sqlx appear only under driver/.
+  3. Module dependencies point one way, by RANK below: query > model/load/write/
+     expr/scope/raw > exec > driver > render > ast > types > error. `types` may
+     name only the driver's `Row`, through `crate::driver::Row`.
   4. loco-orm never depends on loco-rs or axum, and uses no tokio task-locals.
 Comments are stripped before matching; `super::` paths are not followed.
 Prints one `file:line: message` per violation; exit 1 if any.
@@ -19,15 +19,19 @@ import re
 import sys
 
 # Rank: a module may import modules of equal or lower rank (rule 3). Shared = 0.
-RANK = {"model": 4, "relation": 4, "preload": 4, "persist": 4, "validate": 4, "hooks": 4,
-        "paginate": 4, "tx": 4, "query": 3, "cond": 3, "column": 3, "render": 2, "driver": 1,
-        "raw": 1, "error": 0, "value": 0, "types": 0}
-RESTRICTED = {"schema": {"render", "driver"}, "migrate": {"render", "driver", "schema"}}
+# Real modules of loco-orm/src (D63.6). model, load, write, expr, scope and raw are peers that
+# call each other; `query` builds them and ranks above all. `render` and `driver` sit below `exec`.
+RANK = {"error": 0, "types": 1, "ast": 2, "render": 3, "driver": 4, "exec": 5,
+        "expr": 6, "scope": 6, "model": 6, "load": 6, "write": 6, "raw": 6, "query": 7}
+RESTRICTED = {}  # module -> the only modules it may import (none at present)
+# (module, dep) pairs allowed upward, and only for the symbol named: `types` decodes from the
+# driver's `Row` through the re-export `crate::driver::Row` (D63.6).
+ONLY_SYMBOL = {("types", "driver"): re.compile(r"\bdriver::(Row\b|\{[^}]*\bRow\b)")}
 EXEMPT = {"lib", "prelude"}  # the crate root and the prelude re-export everything
 EXTERNAL = [  # (regex, modules where allowed)
     (re.compile(r"\bsea_query_sqlx\b"), {"driver"}),
     (re.compile(r"\bsea_query\b(?!_)"), {"render"}),
-    (re.compile(r"\bsqlx\b"), {"driver", "raw"}),
+    (re.compile(r"\bsqlx\b"), {"driver"}),
     (re.compile(r"\b(loco_rs|axum)\b"), set()),
     (re.compile(r"\btask_local!"), set()),
 ]
@@ -77,8 +81,11 @@ def check_file(path, rel):
                 out.append(f"{rel}:{n}: `{m.group(0)}` not allowed in module `{mod}`")
     if mod in EXEMPT:
         return out
+    lines = text.splitlines()
     for n, dep in crate_refs(text):
         if dep == mod or dep in EXEMPT:
+            continue
+        if (mod, dep) in ONLY_SYMBOL and ONLY_SYMBOL[(mod, dep)].search(lines[n - 1]):
             continue
         if mod in RESTRICTED:
             ok = dep in RESTRICTED[mod] or RANK.get(dep) == 0
@@ -120,10 +127,12 @@ def self_test():
         "Cargo.toml:6: loco-orm must not depend on `axum`",
         "driver/mod.rs:3: `driver` must not depend on `query`",
         "model.rs:2: `sea_query` not allowed in module `model`",
-        "query/mod.rs:4: `query` must not depend on `model`",
         "raw.rs:1: `sea_query_sqlx` not allowed in module `raw`",
+        "raw.rs:2: `sqlx` not allowed in module `raw`",
+        "render/mod.rs:1: `render` must not depend on `driver`",
         "render/mod.rs:5: `sqlx` not allowed in module `render`",
-        "schema.rs:2: `schema` must not depend on `query`",
+        "types.rs:2: `types` must not depend on `driver`",
+        "types.rs:3: `types` must not depend on `query`",
     ]
     assert got == want, "\n".join(got)
     print("layers.py self-test: ok")

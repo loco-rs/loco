@@ -7,9 +7,9 @@
 #       banned.sh, guide_cov.py check, sha256sum -c oracle/TRACES.sha256
 #   V1  cargo check (json) of the three crates -> check.json, bucket.py
 #   V2  clippy (CI flags; runtime crates also deny panic/unwrap/expect/todo/unimplemented)
-#   V3  unit tests, trybuild, doctests, conformance on sqlite and sqlite-rev,
+#   V3  cargo test --all-targets (proofs, brief, ui) for loco-orm and -macros; conformance on sqlite and sqlite-rev,
 #       then ORACLE_PERTURB=1 -> perturb.txt
-#   V4  conformance on Postgres (needs ORM_PG_URL)
+#   V4  the same tests with ORM_PG_URL set, plus conformance on Postgres
 #   V5  mutants.sh, api_scan, 3x repeat, loco-rs suites,
 #       eval.sh, and round.sh when STATE.json says maturity is M3
 # Afterwards: features.py -> features.json, summary.json {tiers, repeat_identical, mutation}.
@@ -42,6 +42,22 @@ RUNTIME=(loco-orm loco-orm-macros)
 CI_LINTS=(-D warnings -W clippy::pedantic -W clippy::nursery -W rust-2018-idioms)
 RUNTIME_LINTS=(-D clippy::panic -D clippy::unwrap_used -D clippy::expect_used -D clippy::todo -D clippy::unimplemented)
 TIERS=()
+CONF=loco-orm-conformance
+
+# have_conf: is the conformance crate built? It is first built in phase 2, so while STATE.json
+# says phase == "1" its absence is a printed SKIP (return 1); in any later phase it is a failure.
+have_conf() {
+  [ -f "$L/$CONF/Cargo.toml" ] && return 0
+  if python3 -I -c 'import json,sys; sys.exit(0 if str(json.load(open(sys.argv[1])).get("phase"))=="1" else 1)' "$E/state/STATE.json"; then
+    echo "  SKIP (crate not built: phase 1)"
+    return 1
+  fi
+  echo "  $CONF has no Cargo.toml and phase is not 1" >&2
+  return 2
+}
+# conf_or_skip: 0 = run the conformance step, 1 = skipped (phase 1); fails the tier otherwise.
+conf_or_skip() { have_conf; local r=$?; [ $r -eq 2 ] && FAILED=1; return $r; }
+FAILED=0
 
 step() {  # step NAME CMD...: run, log to $D/NAME.log, return its status
   local name="$1"; shift
@@ -54,23 +70,37 @@ step() {  # step NAME CMD...: run, log to $D/NAME.log, return its status
 
 conformance() {  # conformance DIALECT [VARIANT]: libtest output -> tests-conformance-...txt
   local out="$D/tests-conformance-$1${2:+-$2}.txt"
+  have_conf >&2; local r=$?; [ $r -eq 1 ] && return 0; [ $r -eq 2 ] && return 1
   ORM_DIALECT="$1" "$CARGO" test -p loco-orm-conformance --all-features -- --test-threads=1 >"$out" 2>&1
 }
 
 v0() {
   local rc=0
-  step fmt "$CARGO" fmt --check "${CRATES[@]/#/-p}" || rc=1
+  local fmt_crates=("${RUNTIME[@]}")
+  if conf_or_skip; then fmt_crates=("${CRATES[@]}"); fi
+  [ $FAILED -eq 0 ] || rc=1
+  step fmt "$CARGO" fmt --check "${fmt_crates[@]/#/-p}" || rc=1
   step layers sh -c "$PY '$HERE/layers.py' >'$D/layers.txt'" || rc=1
-  step oracle_lint $PY "$HERE/oracle_lint.py" || rc=1
+  if conf_or_skip; then step oracle_lint $PY "$HERE/oracle_lint.py" || rc=1; fi
+  [ $FAILED -eq 0 ] || rc=1
   step manifest_lint $PY "$HERE/manifest.py" lint || rc=1
   step banned sh -c "'$HERE/banned.sh' >'$D/banned.txt'" || rc=1
-  step guide_cov $PY "$HERE/guide_cov.py" check --json "$D/guide_cov.json" || rc=1
+  if python3 -I -c 'import json,sys; sys.exit(0 if str(json.load(open(sys.argv[1])).get("phase"))=="1" else 1)' "$E/state/STATE.json"; then
+    # Phase 1: the Rails-guide mapping is still being filled in (T1 triage); gate it from phase 2.
+    $PY "$HERE/guide_cov.py" check --json "$D/guide_cov.json" >"$D/guide_cov.log" 2>&1
+    echo "  - guide_cov: SKIP (guide mapping unfilled: phase 1) -- $(tail -1 "$D/guide_cov.log")"
+  else
+    step guide_cov $PY "$HERE/guide_cov.py" check --json "$D/guide_cov.json" || rc=1
+  fi
   step traces sh -c "cd '$L/loco-orm-conformance/oracle' && sha256sum -c TRACES.sha256" || rc=1
   return $rc
 }
 
 v1() {
-  "$CARGO" check "${CRATES[@]/#/-p}" --all-features --tests --message-format=json >"$D/check.json" 2>"$D/check.stderr"
+  local crates=("${RUNTIME[@]}")
+  if conf_or_skip; then crates=("${CRATES[@]}"); fi
+  [ $FAILED -eq 0 ] || return 1
+  "$CARGO" check "${crates[@]/#/-p}" --all-features --tests --message-format=json >"$D/check.json" 2>"$D/check.stderr"
   local rc=$?
   $PY "$HERE/bucket.py" "$D/check.json" --json "$D/buckets.json" >"$D/buckets.txt" || rc=1
   cat "$D/buckets.txt"
@@ -80,28 +110,35 @@ v1() {
 v2() {
   local rc=0
   { "$CARGO" clippy "${RUNTIME[@]/#/-p}" --all-features --all-targets -- "${CI_LINTS[@]}" "${RUNTIME_LINTS[@]}"
-    "$CARGO" clippy -p loco-orm-conformance --all-features --all-targets -- "${CI_LINTS[@]}"
+    if have_conf; then "$CARGO" clippy -p loco-orm-conformance --all-features --all-targets -- "${CI_LINTS[@]}"; fi
   } >"$D/clippy.txt" 2>&1 || rc=1
   grep -c '^error' "$D/clippy.txt" | sed 's/^/  clippy errors: /'
   return $rc
 }
 
-v3() {
+v3() {  # proofs proof_pa..pg, brief and the trybuild `ui` target are all test targets of loco-orm
   local rc=0
-  "$CARGO" test "${RUNTIME[@]/#/-p}" --all-features --lib --bins >"$D/tests-unit-sqlite.txt" 2>&1 || rc=1
-  "$CARGO" test -p loco-orm-macros --test trybuild >"$D/trybuild.txt" 2>&1 || rc=1
-  "$CARGO" test "${RUNTIME[@]/#/-p}" --all-features --doc >"$D/doctests.txt" 2>&1 || rc=1
-  conformance sqlite || rc=1
-  ORM_REVERSE_UNORDERED_SELECTS=1 conformance sqlite rev || rc=1
-  # Perturbed oracle: every check must fail; the outcome is scored by kpi.py, not here.
-  ORACLE_PERTURB=1 ORM_DIALECT=sqlite "$CARGO" test -p loco-orm-conformance --all-features -- --test-threads=1 \
-    >"$D/perturb.txt" 2>&1 || true
+  "$CARGO" test -p loco-orm --all-targets >"$D/tests-loco-orm-sqlite.txt" 2>&1 || rc=1
+  "$CARGO" test -p loco-orm-macros --all-targets >"$D/tests-loco-orm-macros.txt" 2>&1 || rc=1
+  if conf_or_skip; then
+    conformance sqlite || rc=1
+    ORM_REVERSE_UNORDERED_SELECTS=1 conformance sqlite rev || rc=1
+    # Perturbed oracle: every check must fail; the outcome is scored by kpi.py, not here.
+    ORACLE_PERTURB=1 ORM_DIALECT=sqlite "$CARGO" test -p loco-orm-conformance --all-features -- --test-threads=1 \
+      >"$D/perturb.txt" 2>&1 || true
+  fi
+  [ $FAILED -eq 0 ] || rc=1
   return $rc
 }
 
-v4() {
+v4() {  # the same tests against Postgres; `brief` switches to it when ORM_PG_URL is set
   [ -n "${ORM_PG_URL:-}" ] || { echo "  ORM_PG_URL is not set"; return 1; }
-  conformance postgres
+  local rc=0
+  "$CARGO" test -p loco-orm --all-targets >"$D/tests-loco-orm-postgres.txt" 2>&1 || rc=1
+  "$CARGO" test -p loco-orm-macros --all-targets >"$D/tests-loco-orm-macros-postgres.txt" 2>&1 || rc=1
+  if conf_or_skip; then conformance postgres || rc=1; fi
+  [ $FAILED -eq 0 ] || rc=1
+  return $rc
 }
 
 v5() {

@@ -53,16 +53,25 @@ toolchain 1.98. Public type re-exports from other crates are exactly: `chrono`
 
 | Module | May import | Purpose |
 |---|---|---|
-| `model`, `column`, `relation`, `preload`, `persist`, `validate`, `hooks`, `paginate` | `query`, `cond`, `tx`, `error`, `types` | the application-facing surface |
-| `query`, `cond` | `render`, `tx`, `error`, `types` | Loco's own query representation (an AST owned by Loco) |
-| `render` | `sea_query` | **the only module that names `sea_query`**; turns Loco's AST into `(String, Vec<Bind>)` |
-| `driver` | `sqlx`, `sea_query_sqlx` | **the only module that names `sqlx`**; pool, connection, statement execution, row access, error translation |
-| `tx` | `driver` | executors, transactions, savepoints, retry, deadlines |
-| `schema` (DSL), `migrate` (runner) | `render`, `driver`, `tx`, `error` | never import `model` or `query` |
-| `raw` | `driver`, `tx`, `error`, `types` | the named escape hatch |
+| `error` | none | `Error`, `Result`, `Dialect`, violation and validation types |
+| `types` | `error`; `driver::Row` only | `Bind`, `SqlType`, `Id`, `Timestamp` and the other column value types |
+| `ast` | `types` | Loco's own statement representation: `Node`, `SelectAst`, `Statement` |
+| `render` | `ast`, `types`, `error`; `sea_query` | **the only module that names `sea_query`**; turns the AST into `(String, Vec<Bind>)` |
+| `driver` | `ast`, `types`, `error`; `sqlx` | **the only module that names `sqlx`**; pools, connections, statement execution, `Row`, error translation |
+| `exec` | `driver`, `ast`, `types`, `error` | `Executor`, transactions, savepoints, `Suits` |
+| `expr` | `model`, `scope`, `ast`, `types` | typed columns, conditions, ordering, aggregates |
+| `scope` | `model`, `types` | scope tuples and nullability markers (`Within`, `Opt`) |
+| `model` | `exec`, `expr`, `load`, `write`, `ast`, `types` | the `Model` trait, `Column`, `Keyed`, finders |
+| `load` | `exec`, `expr`, `model`, `ast`, `types` | relations, preload sets, `Loaded` |
+| `write` | `exec`, `model`, `ast`, `types` | `Changes`, insert, update and delete |
+| `raw` | `exec`, `ast`, `types`, `error` | the named escape hatch |
+| `query` | everything above | `Query`, `Select`, `Page`; builds on `model`, `load` and `write` |
 
-1. Dependencies point one way: `model → query → render → driver`. No cycle, no
-   upward import.
+(Amended by D63.6; checked by `scripts/orm/layers.py`.)
+
+1. Dependencies point one way: `query → model/load/write → exec → driver → render → ast → types → error`
+   (peers among `model`, `load`, `write`, `expr`, `scope` and `raw` may call each
+   other). No upward import.
 2. `loco-orm` never depends on `loco-rs`, `axum`, or a tokio task-local.
 3. No public signature contains a `sea_query` or `sqlx` type. `Error` carries codes
    and messages as strings, never a driver error value.
