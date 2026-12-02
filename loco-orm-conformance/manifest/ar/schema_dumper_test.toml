@@ -630,9 +630,9 @@ area = "migrations"
 ruby = "test_timestamps_schema_dump_before_rails_7"
 class = "SchemaDumperTest"
 kind = "def"
-status = "deferred(schema-dump)"
+status = "na(R16)"
 decision = "D61"
-tags = ["was:na(R10)"]
+tags = ["was:na(R10)", "t1e:was:deferred(schema-dump)"]
 
 [[test]]
 id = "schema_dumper__test_timestamps_schema_dump_before_rails_7_with_timestamptz_setting"
@@ -641,9 +641,9 @@ area = "migrations"
 ruby = "test_timestamps_schema_dump_before_rails_7_with_timestamptz_setting"
 class = "SchemaDumperTest"
 kind = "def"
-status = "deferred(schema-dump)"
+status = "na(R16)"
 decision = "D61"
-tags = ["was:na(R10)"]
+tags = ["was:na(R10)", "t1e:was:deferred(schema-dump)"]
 
 [[test]]
 id = "schema_dumper__test_schema_dump_when_changing_datetime_type_for_an_existing_app"
@@ -685,9 +685,9 @@ area = "migrations"
 ruby = "test_schema_dump_with_correct_timestamp_types_via_add_column_before_rails_7"
 class = "SchemaDumperTest"
 kind = "def"
-status = "deferred(schema-dump)"
+status = "na(R16)"
 decision = "D61"
-tags = ["was:na(R10)"]
+tags = ["was:na(R10)", "t1e:was:deferred(schema-dump)"]
 
 [[test]]
 id = "schema_dumper__test_schema_dump_with_correct_timestamp_types_via_add_column_before_rails_7_with_timestamptz_setting"
@@ -696,9 +696,9 @@ area = "migrations"
 ruby = "test_schema_dump_with_correct_timestamp_types_via_add_column_before_rails_7_with_timestamptz_setting"
 class = "SchemaDumperTest"
 kind = "def"
-status = "deferred(schema-dump)"
+status = "na(R16)"
 decision = "D61"
-tags = ["was:na(R10)"]
+tags = ["was:na(R10)", "t1e:was:deferred(schema-dump)"]
 
 [[test]]
 id = "schema_dumper__test_schema_dump_with_correct_timestamp_types_via_add_column_with_type_as_string"
@@ -707,9 +707,9 @@ area = "migrations"
 ruby = "test_schema_dump_with_correct_timestamp_types_via_add_column_with_type_as_string"
 class = "SchemaDumperTest"
 kind = "def"
-status = "deferred(schema-dump)"
+status = "na(R16)"
 decision = "D61"
-tags = ["was:na(R10)"]
+tags = ["was:na(R10)", "t1e:was:deferred(schema-dump)"]
 
 [[test]]
 id = "schema_dumper__test_schema_dump_defaults_with_universally_supported_types"

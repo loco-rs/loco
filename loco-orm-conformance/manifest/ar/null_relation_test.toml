@@ -68,7 +68,8 @@ area = "querying"
 ruby = "test_null_relation_used_with_constraints"
 class = "NullRelationTest"
 kind = "def"
-status = "port"
+status = "deferred(relation-merge)"
+tags = ["t1e:was:port"]
 
 [[test]]
 id = "null_relation__test_null_relation_metadata_methods"
@@ -77,7 +78,8 @@ area = "querying"
 ruby = "test_null_relation_metadata_methods"
 class = "NullRelationTest"
 kind = "def"
-status = "port"
+status = "na(R03)"
+tags = ["t1e:was:port"]
 
 [[test]]
 id = "null_relation__test_null_relation_where_values_hash"

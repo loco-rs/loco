@@ -56,7 +56,8 @@ area = "querying"
 ruby = "test_find_with_proc_parameter_and_block"
 class = "FinderTest"
 kind = "def"
-status = "na(R04)"
+status = "na(R09)"
+tags = ["t1e:was:na(R04)"]
 
 [[test]]
 id = "finder__test_find_with_ids_returning_ordered"
@@ -128,7 +129,8 @@ area = "querying"
 ruby = "test_find_with_ids_with_id_out_of_range"
 class = "FinderTest"
 kind = "def"
-status = "port"
+status = "compile-fail"
+tags = ["t1e:was:port", "spec-ambiguous:§1"]
 
 [[test]]
 id = "finder__test_find_passing_active_record_object_is_not_permitted"
@@ -164,7 +166,8 @@ area = "querying"
 ruby = "test_exists"
 class = "FinderTest"
 kind = "def"
-status = "port"
+status = "na(R03)"
+tags = ["t1e:was:port"]
 
 [[test]]
 id = "finder__test_exists_with_scope"
@@ -173,7 +176,8 @@ area = "querying"
 ruby = "test_exists_with_scope"
 class = "FinderTest"
 kind = "def"
-status = "port"
+status = "deferred(create-with)"
+tags = ["t1e:was:port"]
 
 [[test]]
 id = "finder__test_exists_uses_existing_scope"
@@ -200,7 +204,8 @@ area = "querying"
 ruby = "test_exists_with_polymorphic_relation"
 class = "FinderTest"
 kind = "def"
-status = "port"
+status = "na(R03)"
+tags = ["t1e:was:port"]
 
 [[test]]
 id = "finder__test_exists_with_string"
@@ -247,7 +252,8 @@ area = "querying"
 ruby = "test_exists_returns_true_with_one_record_and_no_args"
 class = "FinderTest"
 kind = "def"
-status = "compile-fail"
+status = "port"
+tags = ["t1e:was:compile-fail"]
 
 [[test]]
 id = "finder__test_exists_returns_false_with_false_arg"
@@ -256,7 +262,8 @@ area = "querying"
 ruby = "test_exists_returns_false_with_false_arg"
 class = "FinderTest"
 kind = "def"
-status = "compile-fail"
+status = "na(R04)"
+tags = ["t1e:was:compile-fail"]
 
 [[test]]
 id = "finder__test_exists_with_loaded_relation"
@@ -373,6 +380,7 @@ ruby = "test_exists_with_large_number"
 class = "FinderTest"
 kind = "def"
 status = "port"
+tags = ["spec-ambiguous:§1"]
 
 [[test]]
 id = "finder__test_exists_with_joins"
@@ -565,7 +573,8 @@ area = "querying"
 ruby = "test_include_on_unloaded_relation_with_having_referencing_aliased_select"
 class = "FinderTest"
 kind = "def"
-status = "port"
+status = "na(R03)"
+tags = ["t1e:was:port"]
 
 [[test]]
 id = "finder__test_include_on_loaded_relation_with_match"
@@ -748,7 +757,8 @@ area = "querying"
 ruby = "test_find_with_large_number"
 class = "FinderTest"
 kind = "def"
-status = "port"
+status = "compile-fail"
+tags = ["t1e:was:port", "spec-ambiguous:§1"]
 
 [[test]]
 id = "finder__test_find_by_with_large_number"
@@ -757,7 +767,8 @@ area = "querying"
 ruby = "test_find_by_with_large_number"
 class = "FinderTest"
 kind = "def"
-status = "port"
+status = "compile-fail"
+tags = ["t1e:was:port", "spec-ambiguous:§1"]
 
 [[test]]
 id = "finder__test_find_by_id_with_large_number"
@@ -776,6 +787,7 @@ ruby = "test_find_on_relation_with_large_number"
 class = "FinderTest"
 kind = "def"
 status = "port"
+tags = ["spec-ambiguous:§1"]
 
 [[test]]
 id = "finder__test_find_by_on_relation_with_large_number"
@@ -785,6 +797,7 @@ ruby = "test_find_by_on_relation_with_large_number"
 class = "FinderTest"
 kind = "def"
 status = "port"
+tags = ["spec-ambiguous:§1"]
 
 [[test]]
 id = "finder__test_find_by_bang_on_relation_with_large_number"
@@ -794,6 +807,7 @@ ruby = "test_find_by_bang_on_relation_with_large_number"
 class = "FinderTest"
 kind = "def"
 status = "port"
+tags = ["spec-ambiguous:§1"]
 
 [[test]]
 id = "finder__test_find_an_empty_array"
@@ -803,6 +817,7 @@ ruby = "test_find_an_empty_array"
 class = "FinderTest"
 kind = "def"
 status = "port"
+tags = ["spec-ambiguous:§1"]
 
 [[test]]
 id = "finder__test_find_doesnt_have_implicit_ordering"
@@ -829,7 +844,8 @@ area = "querying"
 ruby = "test_find_with_group_and_sanitized_having_method"
 class = "FinderTest"
 kind = "def"
-status = "port"
+status = "na(R03)"
+tags = ["t1e:was:port"]
 
 [[test]]
 id = "finder__test_find_with_entire_select_statement"
@@ -1268,6 +1284,7 @@ ruby = "test_take_and_first_and_last_with_integer_should_use_sql_limit"
 class = "FinderTest"
 kind = "def"
 status = "port"
+tags = ["spec-ambiguous:§1"]
 
 [[test]]
 id = "finder__test_last_with_integer_and_order_should_keep_the_order"
@@ -1523,7 +1540,8 @@ area = "querying"
 ruby = "test_find_on_array_conditions"
 class = "FinderTest"
 kind = "def"
-status = "port"
+status = "na(R03)"
+tags = ["t1e:was:port"]
 
 [[test]]
 id = "finder__test_find_on_hash_conditions"
@@ -1911,7 +1929,8 @@ area = "querying"
 ruby = "test_bind_variables"
 class = "FinderTest"
 kind = "def"
-status = "port"
+status = "na(R03)"
+tags = ["t1e:was:port"]
 
 [[test]]
 id = "finder__test_bind_variables_with_quotes"
@@ -1920,7 +1939,8 @@ area = "querying"
 ruby = "test_bind_variables_with_quotes"
 class = "FinderTest"
 kind = "def"
-status = "port"
+status = "na(R03)"
+tags = ["t1e:was:port"]
 
 [[test]]
 id = "finder__test_named_bind_variables_with_quotes"
@@ -1929,7 +1949,8 @@ area = "querying"
 ruby = "test_named_bind_variables_with_quotes"
 class = "FinderTest"
 kind = "def"
-status = "port"
+status = "na(R03)"
+tags = ["t1e:was:port"]
 
 [[test]]
 id = "finder__test_named_bind_variables"
@@ -1938,7 +1959,8 @@ area = "querying"
 ruby = "test_named_bind_variables"
 class = "FinderTest"
 kind = "def"
-status = "port"
+status = "na(R03)"
+tags = ["t1e:was:port"]
 
 [[test]]
 id = "finder__test_count_by_sql"
@@ -2127,7 +2149,8 @@ area = "querying"
 ruby = "test_joins_dont_clobber_id"
 class = "FinderTest"
 kind = "def"
-status = "port"
+status = "na(R03)"
+tags = ["t1e:was:port"]
 
 [[test]]
 id = "finder__test_joins_with_string_array"
@@ -2136,7 +2159,8 @@ area = "querying"
 ruby = "test_joins_with_string_array"
 class = "FinderTest"
 kind = "def"
-status = "port"
+status = "na(R03)"
+tags = ["t1e:was:port"]
 
 [[test]]
 id = "finder__test_find_by_id_with_conditions_with_or"
@@ -2145,7 +2169,8 @@ area = "querying"
 ruby = "test_find_by_id_with_conditions_with_or"
 class = "FinderTest"
 kind = "def"
-status = "port"
+status = "na(R03)"
+tags = ["t1e:was:port"]
 
 [[test]]
 id = "finder__test_find_ignores_previously_inserted_record"
@@ -2154,7 +2179,8 @@ area = "querying"
 ruby = "test_find_ignores_previously_inserted_record"
 class = "FinderTest"
 kind = "def"
-status = "compile-fail"
+status = "port"
+tags = ["t1e:was:compile-fail"]
 
 [[test]]
 id = "finder__test_find_by_empty_ids"
@@ -2172,7 +2198,8 @@ area = "querying"
 ruby = "test_find_by_empty_in_condition"
 class = "FinderTest"
 kind = "def"
-status = "port"
+status = "na(R03)"
+tags = ["t1e:was:port"]
 
 [[test]]
 id = "finder__test_find_by_records"
@@ -2181,7 +2208,8 @@ area = "querying"
 ruby = "test_find_by_records"
 class = "FinderTest"
 kind = "def"
-status = "port"
+status = "na(R03)"
+tags = ["t1e:was:port"]
 
 [[test]]
 id = "finder__test_select_value"
@@ -2217,7 +2245,8 @@ area = "querying"
 ruby = "test_find_with_order_on_included_associations_with_construct_finder_sql_for_association_limiting_and_is_distinct"
 class = "FinderTest"
 kind = "def"
-status = "port"
+status = "deferred(eager-load-join)"
+tags = ["t1e:was:port"]
 
 [[test]]
 id = "finder__test_find_with_eager_loading_collection_and_ordering_by_collection_primary_key"
@@ -2226,7 +2255,8 @@ area = "querying"
 ruby = "test_find_with_eager_loading_collection_and_ordering_by_collection_primary_key"
 class = "FinderTest"
 kind = "def"
-status = "port"
+status = "deferred(eager-load-join)"
+tags = ["t1e:was:port"]
 
 [[test]]
 id = "finder__test_find_with_nil_inside_set_passed_for_one_attribute"
@@ -2253,7 +2283,8 @@ area = "querying"
 ruby = "test_with_limiting_with_custom_select"
 class = "FinderTest"
 kind = "def"
-status = "port"
+status = "deferred(eager-load-join)"
+tags = ["t1e:was:port"]
 
 [[test]]
 id = "finder__test_custom_select_takes_precedence_over_original_value"
@@ -2262,7 +2293,8 @@ area = "querying"
 ruby = "test_custom_select_takes_precedence_over_original_value"
 class = "FinderTest"
 kind = "def"
-status = "port"
+status = "deferred(virtual-attributes)"
+tags = ["t1e:was:port"]
 
 [[test]]
 id = "finder__test_eager_load_for_no_has_many_with_limit_and_joins_for_has_many"
@@ -2271,7 +2303,8 @@ area = "querying"
 ruby = "test_eager_load_for_no_has_many_with_limit_and_joins_for_has_many"
 class = "FinderTest"
 kind = "def"
-status = "port"
+status = "deferred(eager-load-join)"
+tags = ["t1e:was:port"]
 
 [[test]]
 id = "finder__test_eager_load_for_no_has_many_with_limit_and_left_joins_for_has_many"
@@ -2280,7 +2313,8 @@ area = "querying"
 ruby = "test_eager_load_for_no_has_many_with_limit_and_left_joins_for_has_many"
 class = "FinderTest"
 kind = "def"
-status = "port"
+status = "deferred(eager-load-join)"
+tags = ["t1e:was:port"]
 
 [[test]]
 id = "finder__test_find_one_message_on_primary_key"
@@ -2343,7 +2377,8 @@ area = "querying"
 ruby = "test_find_by_with_non-hash_conditions_returns_the_first_matching_record"
 class = "FinderTest"
 kind = "test"
-status = "port"
+status = "na(R03)"
+tags = ["t1e:was:port"]
 
 [[test]]
 id = "finder__test_find_by_with_multi_arg_conditions_returns_the_first_matching_record"
@@ -2352,7 +2387,8 @@ area = "querying"
 ruby = "test_find_by_with_multi-arg_conditions_returns_the_first_matching_record"
 class = "FinderTest"
 kind = "test"
-status = "port"
+status = "na(R03)"
+tags = ["t1e:was:port"]
 
 [[test]]
 id = "finder__test_find_by_with_range_conditions_returns_the_first_matching_record"
@@ -2406,7 +2442,8 @@ area = "querying"
 ruby = "test_find_by!_with_non-hash_conditions_returns_the_first_matching_record"
 class = "FinderTest"
 kind = "test"
-status = "port"
+status = "na(R03)"
+tags = ["t1e:was:port"]
 
 [[test]]
 id = "finder__test_find_by_with_multi_arg_conditions_returns_the_first_matching_record_2"
@@ -2415,7 +2452,8 @@ area = "querying"
 ruby = "test_find_by!_with_multi-arg_conditions_returns_the_first_matching_record"
 class = "FinderTest"
 kind = "test"
-status = "port"
+status = "na(R03)"
+tags = ["t1e:was:port"]
 
 [[test]]
 id = "finder__test_find_by_doesn_t_have_implicit_ordering_2"
@@ -2433,7 +2471,8 @@ area = "querying"
 ruby = "test_find_by!_raises_RecordNotFound_if_the_record_is_missing"
 class = "FinderTest"
 kind = "test"
-status = "port"
+status = "na(R03)"
+tags = ["t1e:was:port"]
 
 [[test]]
 id = "finder__test_find_on_a_scope_does_not_perform_statement_caching"
@@ -2523,6 +2562,7 @@ ruby = "test_find_with_an_empty_array_on_a_composite_primary_key"
 class = "FinderTest"
 kind = "test"
 status = "port"
+tags = ["spec-ambiguous:§1"]
 
 [[test]]
 id = "finder__test_find_with_a_multiple_sets_of_composite_primary_key"

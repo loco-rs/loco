@@ -342,9 +342,9 @@ area = "querying"
 ruby = "test_respond_to_for_non_selected_element"
 class = "ActiveRecord::RelationTest"
 kind = "def"
-status = "compile-fail"
+status = "na(R09)"
 decision = "D61"
-tags = ["was:na(R11)"]
+tags = ["was:na(R11)", "t1e:was:compile-fail"]
 
 [[test]]
 id = "relation__test_select_quotes_when_using_from_clause"
@@ -353,7 +353,8 @@ area = "querying"
 ruby = "test_select_quotes_when_using_from_clause"
 class = "ActiveRecord::RelationTest"
 kind = "def"
-status = "port"
+status = "deferred(from-subquery)"
+tags = ["t1e:was:port"]
 
 [[test]]
 id = "relation__test_selecting_aliased_attribute_quotes_column_name_when_from_is_used"
@@ -362,7 +363,8 @@ area = "querying"
 ruby = "test_selecting_aliased_attribute_quotes_column_name_when_from_is_used"
 class = "ActiveRecord::RelationTest"
 kind = "def"
-status = "port"
+status = "deferred(from-subquery)"
+tags = ["t1e:was:port"]
 
 [[test]]
 id = "relation__test_relation_merging_with_merged_joins_as_strings"
@@ -491,7 +493,8 @@ area = "querying"
 ruby = "test_update_all_goes_through_normal_type_casting"
 class = "ActiveRecord::RelationTest"
 kind = "def"
-status = "port"
+status = "deferred(virtual-attributes)"
+tags = ["t1e:was:port"]
 
 [[test]]
 id = "relation__test_skip_preloading_after_arel_has_been_generated"
@@ -537,6 +540,7 @@ ruby = "test_runs_queries_when_using_pick_with_aggregate_expression_despite_empt
 class = "ActiveRecord::RelationTest"
 kind = "test"
 status = "port"
+tags = ["spec-ambiguous:§3.2"]
 
 [[test]]
 id = "relation__test_can_unscope_empty_in"

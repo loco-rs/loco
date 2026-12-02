@@ -29,7 +29,8 @@ area = "associations"
 ruby = "test_eager_with_has_one_through_join_model_with_conditions_on_the_through"
 class = "EagerAssociationTest"
 kind = "def"
-status = "port"
+status = "deferred(association-scope)"
+tags = ["t1e:was:port"]
 
 [[test]]
 id = "associations__eager__test_should_work_inverse_of_with_eager_load"
@@ -38,7 +39,8 @@ area = "associations"
 ruby = "test_should_work_inverse_of_with_eager_load"
 class = "EagerAssociationTest"
 kind = "def"
-status = "port"
+status = "deferred(inverse-of)"
+tags = ["t1e:was:port"]
 
 [[test]]
 id = "associations__eager__test_loading_with_one_association"
@@ -56,7 +58,8 @@ area = "associations"
 ruby = "test_loading_with_one_association_with_non_preload"
 class = "EagerAssociationTest"
 kind = "def"
-status = "port"
+status = "deferred(eager-load-join)"
+tags = ["t1e:was:port"]
 
 [[test]]
 id = "associations__eager__test_loading_conditions_with_or"
@@ -74,7 +77,8 @@ area = "associations"
 ruby = "test_loading_polymorphic_association_with_mixed_table_conditions"
 class = "EagerAssociationTest"
 kind = "def"
-status = "port"
+status = "deferred(association-scope)"
+tags = ["t1e:was:port"]
 
 [[test]]
 id = "associations__eager__test_loading_association_with_string_joins"
@@ -83,7 +87,8 @@ area = "associations"
 ruby = "test_loading_association_with_string_joins"
 class = "EagerAssociationTest"
 kind = "def"
-status = "port"
+status = "deferred(association-scope)"
+tags = ["t1e:was:port"]
 
 [[test]]
 id = "associations__eager__test_loading_with_scope_including_joins"
@@ -92,7 +97,8 @@ area = "associations"
 ruby = "test_loading_with_scope_including_joins"
 class = "EagerAssociationTest"
 kind = "def"
-status = "port"
+status = "deferred(association-scope)"
+tags = ["t1e:was:port"]
 
 [[test]]
 id = "associations__eager__test_loading_association_with_same_table_joins"
@@ -101,7 +107,8 @@ area = "associations"
 ruby = "test_loading_association_with_same_table_joins"
 class = "EagerAssociationTest"
 kind = "def"
-status = "port"
+status = "deferred(association-scope)"
+tags = ["t1e:was:port"]
 
 [[test]]
 id = "associations__eager__test_loading_association_with_intersection_joins"
@@ -110,7 +117,8 @@ area = "associations"
 ruby = "test_loading_association_with_intersection_joins"
 class = "EagerAssociationTest"
 kind = "def"
-status = "port"
+status = "deferred(association-scope)"
+tags = ["t1e:was:port"]
 
 [[test]]
 id = "associations__eager__test_loading_associations_dont_leak_instance_state"
@@ -119,7 +127,8 @@ area = "associations"
 ruby = "test_loading_associations_dont_leak_instance_state"
 class = "EagerAssociationTest"
 kind = "def"
-status = "port"
+status = "deferred(readonly-records)"
+tags = ["t1e:was:port"]
 
 [[test]]
 id = "associations__eager__test_with_ordering"
@@ -263,7 +272,8 @@ area = "associations"
 ruby = "test_finding_with_includes_on_has_one_association_with_same_include_includes_only_once"
 class = "EagerAssociationTest"
 kind = "def"
-status = "port"
+status = "deferred(association-scope)"
+tags = ["t1e:was:port"]
 
 [[test]]
 id = "associations__eager__test_finding_with_includes_on_belongs_to_association_with_same_include_includes_only_once"
@@ -326,7 +336,8 @@ area = "associations"
 ruby = "test_loading_from_an_association_that_has_a_hash_of_conditions"
 class = "EagerAssociationTest"
 kind = "def"
-status = "port"
+status = "deferred(association-scope)"
+tags = ["t1e:was:port"]
 
 [[test]]
 id = "associations__eager__test_loading_with_no_associations"
@@ -533,7 +544,8 @@ area = "associations"
 ruby = "test_eager_association_loading_with_belongs_to_and_limit_and_multiple_associations"
 class = "EagerAssociationTest"
 kind = "def"
-status = "port"
+status = "deferred(association-scope)"
+tags = ["t1e:was:port"]
 
 [[test]]
 id = "associations__eager__test_eager_association_loading_with_belongs_to_and_limit_and_offset_and_multiple_associations"
@@ -542,7 +554,8 @@ area = "associations"
 ruby = "test_eager_association_loading_with_belongs_to_and_limit_and_offset_and_multiple_associations"
 class = "EagerAssociationTest"
 kind = "def"
-status = "port"
+status = "deferred(association-scope)"
+tags = ["t1e:was:port"]
 
 [[test]]
 id = "associations__eager__test_eager_association_loading_with_belongs_to_inferred_foreign_key_from_association_name"
@@ -632,7 +645,8 @@ area = "associations"
 ruby = "test_eager_association_loading_with_explicit_join"
 class = "EagerAssociationTest"
 kind = "def"
-status = "port"
+status = "na(R03)"
+tags = ["t1e:was:port"]
 
 [[test]]
 id = "associations__eager__test_eager_with_has_many_through"
@@ -703,7 +717,8 @@ area = "associations"
 ruby = "test_eager_with_has_many_through_join_model_with_conditions"
 class = "EagerAssociationTest"
 kind = "def"
-status = "port"
+status = "deferred(association-scope)"
+tags = ["t1e:was:port"]
 
 [[test]]
 id = "associations__eager__test_eager_with_has_many_through_join_model_with_conditions_on_top_level"
@@ -795,7 +810,8 @@ area = "associations"
 ruby = "test_eager_with_has_many_and_limit_and_high_offset_and_multiple_array_conditions"
 class = "EagerAssociationTest"
 kind = "def"
-status = "port"
+status = "deferred(eager-load-join)"
+tags = ["t1e:was:port"]
 
 [[test]]
 id = "associations__eager__test_eager_with_has_many_and_limit_and_high_offset_and_multiple_hash_conditions"
@@ -804,7 +820,8 @@ area = "associations"
 ruby = "test_eager_with_has_many_and_limit_and_high_offset_and_multiple_hash_conditions"
 class = "EagerAssociationTest"
 kind = "def"
-status = "port"
+status = "deferred(eager-load-join)"
+tags = ["t1e:was:port"]
 
 [[test]]
 id = "associations__eager__test_count_eager_with_has_many_and_limit_and_high_offset"
@@ -1122,7 +1139,8 @@ area = "associations"
 ruby = "test_eager_with_multiple_associations_with_same_table_has_one"
 class = "EagerAssociationTest"
 kind = "def"
-status = "port"
+status = "deferred(association-scope)"
+tags = ["t1e:was:port"]
 
 [[test]]
 id = "associations__eager__test_eager_with_multiple_associations_with_same_table_belongs_to"
@@ -1131,7 +1149,8 @@ area = "associations"
 ruby = "test_eager_with_multiple_associations_with_same_table_belongs_to"
 class = "EagerAssociationTest"
 kind = "def"
-status = "port"
+status = "deferred(association-scope)"
+tags = ["t1e:was:port"]
 
 [[test]]
 id = "associations__eager__test_eager_with_valid_association_as_string_not_symbol"
@@ -1158,7 +1177,8 @@ area = "associations"
 ruby = "test_preconfigured_includes_with_belongs_to"
 class = "EagerAssociationTest"
 kind = "def"
-status = "port"
+status = "deferred(association-scope)"
+tags = ["t1e:was:port"]
 
 [[test]]
 id = "associations__eager__test_preconfigured_includes_with_has_one"
@@ -1167,7 +1187,8 @@ area = "associations"
 ruby = "test_preconfigured_includes_with_has_one"
 class = "EagerAssociationTest"
 kind = "def"
-status = "port"
+status = "deferred(association-scope)"
+tags = ["t1e:was:port"]
 
 [[test]]
 id = "associations__eager__test_eager_association_with_scope_with_joins"
@@ -1176,7 +1197,8 @@ area = "associations"
 ruby = "test_eager_association_with_scope_with_joins"
 class = "EagerAssociationTest"
 kind = "def"
-status = "port"
+status = "deferred(association-scope)"
+tags = ["t1e:was:port"]
 
 [[test]]
 id = "associations__eager__test_preconfigured_includes_with_has_many"
@@ -1185,7 +1207,8 @@ area = "associations"
 ruby = "test_preconfigured_includes_with_has_many"
 class = "EagerAssociationTest"
 kind = "def"
-status = "port"
+status = "deferred(association-scope)"
+tags = ["t1e:was:port"]
 
 [[test]]
 id = "associations__eager__test_preconfigured_includes_with_habtm"
@@ -1214,7 +1237,8 @@ area = "associations"
 ruby = "test_count_with_include"
 class = "EagerAssociationTest"
 kind = "def"
-status = "port"
+status = "deferred(association-scope)"
+tags = ["t1e:was:port"]
 
 [[test]]
 id = "associations__eager__test_association_loading_notification"
@@ -1312,7 +1336,8 @@ area = "associations"
 ruby = "test_eager_loading_with_conditions_on_string_joined_table_preloads"
 class = "EagerAssociationTest"
 kind = "def"
-status = "port"
+status = "na(R03)"
+tags = ["t1e:was:port"]
 
 [[test]]
 id = "associations__eager__test_eager_loading_with_select_on_joined_table_preloads"
@@ -1321,7 +1346,8 @@ area = "associations"
 ruby = "test_eager_loading_with_select_on_joined_table_preloads"
 class = "EagerAssociationTest"
 kind = "def"
-status = "port"
+status = "na(R03)"
+tags = ["t1e:was:port"]
 
 [[test]]
 id = "associations__eager__test_eager_loading_with_conditions_on_join_model_preloads"
@@ -1420,7 +1446,8 @@ area = "associations"
 ruby = "test_preloading_has_many_through_with_distinct"
 class = "EagerAssociationTest"
 kind = "def"
-status = "port"
+status = "deferred(association-scope)"
+tags = ["t1e:was:port"]
 
 [[test]]
 id = "associations__eager__test_preloading_has_one_using_reorder"
@@ -1429,7 +1456,8 @@ area = "associations"
 ruby = "test_preloading_has_one_using_reorder"
 class = "EagerAssociationTest"
 kind = "def"
-status = "port"
+status = "deferred(association-scope)"
+tags = ["t1e:was:port"]
 
 [[test]]
 id = "associations__eager__test_preloading_polymorphic_with_custom_foreign_type"
@@ -1447,7 +1475,8 @@ area = "associations"
 ruby = "test_joins_with_includes_should_preload_via_joins"
 class = "EagerAssociationTest"
 kind = "def"
-status = "port"
+status = "deferred(eager-load-join)"
+tags = ["t1e:was:port"]
 
 [[test]]
 id = "associations__eager__test_join_eager_with_empty_order_should_generate_valid_sql"
@@ -1484,7 +1513,8 @@ area = "associations"
 ruby = "test_preloading_has_many_through_with_custom_scope"
 class = "EagerAssociationTest"
 kind = "def"
-status = "port"
+status = "deferred(association-scope)"
+tags = ["t1e:was:port"]
 
 [[test]]
 id = "associations__eager__test_scoping_with_a_circular_preload"
@@ -1546,7 +1576,8 @@ area = "associations"
 ruby = "test_preloading_does_not_cache_has_many_association_subset_when_preloaded_with_a_through_association"
 class = "EagerAssociationTest"
 kind = "test"
-status = "port"
+status = "deferred(association-scope)"
+tags = ["t1e:was:port"]
 
 [[test]]
 id = "associations__eager__test_preloading_a_through_association_twice_does_not_reset_it"
@@ -1555,7 +1586,8 @@ area = "associations"
 ruby = "test_preloading_a_through_association_twice_does_not_reset_it"
 class = "EagerAssociationTest"
 kind = "test"
-status = "port"
+status = "deferred(association-scope)"
+tags = ["t1e:was:port"]
 
 [[test]]
 id = "associations__eager__test_works_in_combination_with_order_symbol_and_reorder_symbol"
@@ -1582,7 +1614,8 @@ area = "associations"
 ruby = "test_preloading_the_same_association_twice_works"
 class = "EagerAssociationTest"
 kind = "test"
-status = "port"
+status = "deferred(association-scope)"
+tags = ["t1e:was:port"]
 
 [[test]]
 id = "associations__eager__test_preloading_with_a_polymorphic_association_and_using_the_existential_predicate"
@@ -1600,7 +1633,8 @@ area = "associations"
 ruby = "test_preloading_associations_with_string_joins_and_order_references"
 class = "EagerAssociationTest"
 kind = "test"
-status = "port"
+status = "na(R03)"
+tags = ["t1e:was:port"]
 
 [[test]]
 id = "associations__eager__test_including_associations_with_where_not_adds_implicit_references"
@@ -1618,7 +1652,8 @@ area = "associations"
 ruby = "test_including_association_based_on_sql_condition_and_no_database_column"
 class = "EagerAssociationTest"
 kind = "test"
-status = "port"
+status = "na(R03)"
+tags = ["t1e:was:port"]
 
 [[test]]
 id = "associations__eager__test_preloading_of_instance_dependent_associations_is_supported"
@@ -1690,7 +1725,8 @@ area = "associations"
 ruby = "test_preloading_readonly_association"
 class = "EagerAssociationTest"
 kind = "test"
-status = "port"
+status = "deferred(readonly-records)"
+tags = ["t1e:was:port"]
 
 [[test]]
 id = "associations__eager__test_eager_loading_non_readonly_association"
@@ -1699,7 +1735,8 @@ area = "associations"
 ruby = "test_eager-loading_non-readonly_association"
 class = "EagerAssociationTest"
 kind = "test"
-status = "port"
+status = "deferred(readonly-records)"
+tags = ["t1e:was:port"]
 
 [[test]]
 id = "associations__eager__test_eager_loading_readonly_association"
@@ -1708,7 +1745,8 @@ area = "associations"
 ruby = "test_eager-loading_readonly_association"
 class = "EagerAssociationTest"
 kind = "test"
-status = "port"
+status = "deferred(readonly-records)"
+tags = ["t1e:was:port"]
 
 [[test]]
 id = "associations__eager__test_preloading_a_polymorphic_association_with_references_to_the_associated_table"
@@ -1843,7 +1881,8 @@ area = "associations"
 ruby = "test_preloading_has_many_with_cpk_and_explicit_select"
 class = "EagerAssociationTest"
 kind = "test"
-status = "port"
+status = "na(R03)"
+tags = ["t1e:was:port"]
 
 [[test]]
 id = "associations__eager__test_preloading_has_one_with_cpk"

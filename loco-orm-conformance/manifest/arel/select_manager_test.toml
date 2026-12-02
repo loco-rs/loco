@@ -65,7 +65,8 @@ area = "arel"
 ruby = "test_backwards compatibility as can make a subselect"
 class = "Arel::SelectManagerTest"
 kind = "it"
-status = "port"
+status = "deferred(from-subquery)"
+tags = ["t1e:was:port"]
 
 [[test]]
 id = "arel__select_manager__test_backwards_compatibility_from_ignores_strings_when_table_of_same_name_exists"
@@ -83,7 +84,8 @@ area = "arel"
 ruby = "test_backwards compatibility from should support any ast"
 class = "Arel::SelectManagerTest"
 kind = "it"
-status = "port"
+status = "deferred(from-subquery)"
+tags = ["t1e:was:port"]
 
 [[test]]
 id = "arel__select_manager__test_backwards_compatibility_having_converts_strings_to_sqlliterals"
@@ -245,7 +247,8 @@ area = "arel"
 ruby = "test_intersect should intersect two managers"
 class = "Arel::SelectManagerTest"
 kind = "it"
-status = "port"
+status = "deferred(set-ops)"
+tags = ["t1e:was:port"]
 
 [[test]]
 id = "arel__select_manager__test_except_should_except_two_managers"
@@ -254,7 +257,8 @@ area = "arel"
 ruby = "test_except should except two managers"
 class = "Arel::SelectManagerTest"
 kind = "it"
-status = "port"
+status = "deferred(set-ops)"
+tags = ["t1e:was:port"]
 
 [[test]]
 id = "arel__select_manager__test_with_should_support_basic_with"
@@ -452,7 +456,8 @@ area = "arel"
 ruby = "test_join takes the full outer join class"
 class = "Arel::SelectManagerTest"
 kind = "it"
-status = "port"
+status = "deferred(full-join)"
+tags = ["t1e:was:port"]
 
 [[test]]
 id = "arel__select_manager__test_join_takes_the_right_outer_join_class"
@@ -461,7 +466,8 @@ area = "arel"
 ruby = "test_join takes the right outer join class"
 class = "Arel::SelectManagerTest"
 kind = "it"
-status = "port"
+status = "deferred(full-join)"
+tags = ["t1e:was:port"]
 
 [[test]]
 id = "arel__select_manager__test_join_noops_on_nil"
@@ -524,7 +530,8 @@ area = "arel"
 ruby = "test_joins can have a non-table alias as relation name"
 class = "Arel::SelectManagerTest"
 kind = "it"
-status = "port"
+status = "deferred(from-subquery)"
+tags = ["t1e:was:port"]
 
 [[test]]
 id = "arel__select_manager__test_joins_joins_itself"
@@ -587,7 +594,8 @@ area = "arel"
 ruby = "test_window definition can be empty"
 class = "Arel::SelectManagerTest"
 kind = "it"
-status = "port"
+status = "deferred(named-window)"
+tags = ["t1e:was:port"]
 
 [[test]]
 id = "arel__select_manager__test_window_definition_takes_an_order"
@@ -596,7 +604,8 @@ area = "arel"
 ruby = "test_window definition takes an order"
 class = "Arel::SelectManagerTest"
 kind = "it"
-status = "port"
+status = "deferred(named-window)"
+tags = ["t1e:was:port"]
 
 [[test]]
 id = "arel__select_manager__test_window_definition_takes_an_order_with_multiple_columns"
@@ -605,7 +614,8 @@ area = "arel"
 ruby = "test_window definition takes an order with multiple columns"
 class = "Arel::SelectManagerTest"
 kind = "it"
-status = "port"
+status = "deferred(named-window)"
+tags = ["t1e:was:port"]
 
 [[test]]
 id = "arel__select_manager__test_window_definition_takes_a_partition"
@@ -614,7 +624,8 @@ area = "arel"
 ruby = "test_window definition takes a partition"
 class = "Arel::SelectManagerTest"
 kind = "it"
-status = "port"
+status = "deferred(named-window)"
+tags = ["t1e:was:port"]
 
 [[test]]
 id = "arel__select_manager__test_window_definition_takes_a_partition_and_an_order"
@@ -623,7 +634,8 @@ area = "arel"
 ruby = "test_window definition takes a partition and an order"
 class = "Arel::SelectManagerTest"
 kind = "it"
-status = "port"
+status = "deferred(named-window)"
+tags = ["t1e:was:port"]
 
 [[test]]
 id = "arel__select_manager__test_window_definition_takes_a_partition_with_multiple_columns"
@@ -632,7 +644,8 @@ area = "arel"
 ruby = "test_window definition takes a partition with multiple columns"
 class = "Arel::SelectManagerTest"
 kind = "it"
-status = "port"
+status = "deferred(named-window)"
+tags = ["t1e:was:port"]
 
 [[test]]
 id = "arel__select_manager__test_window_definition_takes_a_rows_frame_unbounded_preceding"
@@ -641,7 +654,8 @@ area = "arel"
 ruby = "test_window definition takes a rows frame, unbounded preceding"
 class = "Arel::SelectManagerTest"
 kind = "it"
-status = "port"
+status = "deferred(named-window)"
+tags = ["t1e:was:port"]
 
 [[test]]
 id = "arel__select_manager__test_window_definition_takes_a_rows_frame_bounded_preceding"
@@ -650,7 +664,8 @@ area = "arel"
 ruby = "test_window definition takes a rows frame, bounded preceding"
 class = "Arel::SelectManagerTest"
 kind = "it"
-status = "port"
+status = "deferred(named-window)"
+tags = ["t1e:was:port"]
 
 [[test]]
 id = "arel__select_manager__test_window_definition_takes_a_rows_frame_unbounded_following"
@@ -659,7 +674,8 @@ area = "arel"
 ruby = "test_window definition takes a rows frame, unbounded following"
 class = "Arel::SelectManagerTest"
 kind = "it"
-status = "port"
+status = "deferred(named-window)"
+tags = ["t1e:was:port"]
 
 [[test]]
 id = "arel__select_manager__test_window_definition_takes_a_rows_frame_bounded_following"
@@ -668,7 +684,8 @@ area = "arel"
 ruby = "test_window definition takes a rows frame, bounded following"
 class = "Arel::SelectManagerTest"
 kind = "it"
-status = "port"
+status = "deferred(named-window)"
+tags = ["t1e:was:port"]
 
 [[test]]
 id = "arel__select_manager__test_window_definition_takes_a_rows_frame_current_row"
@@ -677,7 +694,8 @@ area = "arel"
 ruby = "test_window definition takes a rows frame, current row"
 class = "Arel::SelectManagerTest"
 kind = "it"
-status = "port"
+status = "deferred(named-window)"
+tags = ["t1e:was:port"]
 
 [[test]]
 id = "arel__select_manager__test_window_definition_takes_a_rows_frame_between_two_delimiters"
@@ -686,7 +704,8 @@ area = "arel"
 ruby = "test_window definition takes a rows frame, between two delimiters"
 class = "Arel::SelectManagerTest"
 kind = "it"
-status = "port"
+status = "deferred(named-window)"
+tags = ["t1e:was:port"]
 
 [[test]]
 id = "arel__select_manager__test_window_definition_takes_a_range_frame_unbounded_preceding"
@@ -695,7 +714,8 @@ area = "arel"
 ruby = "test_window definition takes a range frame, unbounded preceding"
 class = "Arel::SelectManagerTest"
 kind = "it"
-status = "port"
+status = "deferred(named-window)"
+tags = ["t1e:was:port"]
 
 [[test]]
 id = "arel__select_manager__test_window_definition_takes_a_range_frame_bounded_preceding"
@@ -704,7 +724,8 @@ area = "arel"
 ruby = "test_window definition takes a range frame, bounded preceding"
 class = "Arel::SelectManagerTest"
 kind = "it"
-status = "port"
+status = "deferred(named-window)"
+tags = ["t1e:was:port"]
 
 [[test]]
 id = "arel__select_manager__test_window_definition_takes_a_range_frame_unbounded_following"
@@ -713,7 +734,8 @@ area = "arel"
 ruby = "test_window definition takes a range frame, unbounded following"
 class = "Arel::SelectManagerTest"
 kind = "it"
-status = "port"
+status = "deferred(named-window)"
+tags = ["t1e:was:port"]
 
 [[test]]
 id = "arel__select_manager__test_window_definition_takes_a_range_frame_bounded_following"
@@ -722,7 +744,8 @@ area = "arel"
 ruby = "test_window definition takes a range frame, bounded following"
 class = "Arel::SelectManagerTest"
 kind = "it"
-status = "port"
+status = "deferred(named-window)"
+tags = ["t1e:was:port"]
 
 [[test]]
 id = "arel__select_manager__test_window_definition_takes_a_range_frame_current_row"
@@ -731,7 +754,8 @@ area = "arel"
 ruby = "test_window definition takes a range frame, current row"
 class = "Arel::SelectManagerTest"
 kind = "it"
-status = "port"
+status = "deferred(named-window)"
+tags = ["t1e:was:port"]
 
 [[test]]
 id = "arel__select_manager__test_window_definition_takes_a_range_frame_between_two_delimiters"
@@ -740,7 +764,8 @@ area = "arel"
 ruby = "test_window definition takes a range frame, between two delimiters"
 class = "Arel::SelectManagerTest"
 kind = "it"
-status = "port"
+status = "deferred(named-window)"
+tags = ["t1e:was:port"]
 
 [[test]]
 id = "arel__select_manager__test_delete_copies_from"
@@ -749,7 +774,8 @@ area = "arel"
 ruby = "test_delete copies from"
 class = "Arel::SelectManagerTest"
 kind = "it"
-status = "port"
+status = "na(R12)"
+tags = ["t1e:was:port"]
 
 [[test]]
 id = "arel__select_manager__test_delete_copies_where"
@@ -758,7 +784,8 @@ area = "arel"
 ruby = "test_delete copies where"
 class = "Arel::SelectManagerTest"
 kind = "it"
-status = "port"
+status = "na(R12)"
+tags = ["t1e:was:port"]
 
 [[test]]
 id = "arel__select_manager__test_where_sql_gives_me_back_the_where_sql"
@@ -803,7 +830,8 @@ area = "arel"
 ruby = "test_update creates an update statement"
 class = "Arel::SelectManagerTest"
 kind = "it"
-status = "port"
+status = "na(R12)"
+tags = ["t1e:was:port"]
 
 [[test]]
 id = "arel__select_manager__test_update_takes_a_string"
@@ -821,7 +849,8 @@ area = "arel"
 ruby = "test_update copies limits"
 class = "Arel::SelectManagerTest"
 kind = "it"
-status = "port"
+status = "na(R12)"
+tags = ["t1e:was:port"]
 
 [[test]]
 id = "arel__select_manager__test_update_copies_order"
@@ -830,7 +859,8 @@ area = "arel"
 ruby = "test_update copies order"
 class = "Arel::SelectManagerTest"
 kind = "it"
-status = "port"
+status = "na(R12)"
+tags = ["t1e:was:port"]
 
 [[test]]
 id = "arel__select_manager__test_update_copies_where_clauses"
@@ -839,7 +869,8 @@ area = "arel"
 ruby = "test_update copies where clauses"
 class = "Arel::SelectManagerTest"
 kind = "it"
-status = "port"
+status = "na(R12)"
+tags = ["t1e:was:port"]
 
 [[test]]
 id = "arel__select_manager__test_update_copies_where_clauses_when_nesting_is_triggered"
@@ -848,7 +879,8 @@ area = "arel"
 ruby = "test_update copies where clauses when nesting is triggered"
 class = "Arel::SelectManagerTest"
 kind = "it"
-status = "port"
+status = "na(R12)"
+tags = ["t1e:was:port"]
 
 [[test]]
 id = "arel__select_manager__test_project_takes_sql_literals"
@@ -857,7 +889,8 @@ area = "arel"
 ruby = "test_project takes sql literals"
 class = "Arel::SelectManagerTest"
 kind = "it"
-status = "port"
+status = "na(R03)"
+tags = ["t1e:was:port"]
 
 [[test]]
 id = "arel__select_manager__test_project_takes_multiple_args"
@@ -866,7 +899,8 @@ area = "arel"
 ruby = "test_project takes multiple args"
 class = "Arel::SelectManagerTest"
 kind = "it"
-status = "port"
+status = "na(R03)"
+tags = ["t1e:was:port"]
 
 [[test]]
 id = "arel__select_manager__test_project_takes_strings"

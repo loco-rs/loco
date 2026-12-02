@@ -29,7 +29,8 @@ area = "persistence"
 ruby = "test_touching_a_record_updates_its_timestamp"
 class = "TimestampTest"
 kind = "def"
-status = "port"
+status = "deferred(dirty-tracking)"
+tags = ["t1e:was:port"]
 
 [[test]]
 id = "timestamp__test_touching_a_record_with_default_scope_that_excludes_it_updates_its_timestamp"
@@ -67,7 +68,8 @@ area = "persistence"
 ruby = "test_touching_updates_timestamp_with_given_time"
 class = "TimestampTest"
 kind = "def"
-status = "port"
+status = "deferred(touch-columns)"
+tags = ["t1e:was:port"]
 
 [[test]]
 id = "timestamp__test_touching_an_attribute_updates_timestamp"
@@ -130,7 +132,8 @@ area = "persistence"
 ruby = "test_touching_a_no_touching_object"
 class = "TimestampTest"
 kind = "def"
-status = "na(R07)"
+status = "deferred(suppress)"
+tags = ["t1e:was:na(R07)"]
 
 [[test]]
 id = "timestamp__test_touching_related_objects"
@@ -139,7 +142,8 @@ area = "persistence"
 ruby = "test_touching_related_objects"
 class = "TimestampTest"
 kind = "def"
-status = "na(R07)"
+status = "deferred(suppress)"
+tags = ["t1e:was:na(R07)"]
 
 [[test]]
 id = "timestamp__test_global_no_touching"
@@ -148,7 +152,8 @@ area = "persistence"
 ruby = "test_global_no_touching"
 class = "TimestampTest"
 kind = "def"
-status = "na(R07)"
+status = "deferred(suppress)"
+tags = ["t1e:was:na(R07)"]
 
 [[test]]
 id = "timestamp__test_no_touching_threadsafe"
@@ -157,7 +162,8 @@ area = "persistence"
 ruby = "test_no_touching_threadsafe"
 class = "TimestampTest"
 kind = "def"
-status = "na(R07)"
+status = "deferred(suppress)"
+tags = ["t1e:was:na(R07)"]
 
 [[test]]
 id = "timestamp__test_no_touching_with_callbacks"
@@ -166,7 +172,8 @@ area = "persistence"
 ruby = "test_no_touching_with_callbacks"
 class = "TimestampTest"
 kind = "def"
-status = "na(R07)"
+status = "deferred(suppress)"
+tags = ["t1e:was:na(R07)"]
 
 [[test]]
 id = "timestamp__test_saving_an_unchanged_record_with_a_mutating_before_save_callback_updates_its_timestamp"
@@ -220,9 +227,9 @@ area = "persistence"
 ruby = "test_saving_a_new_record_belonging_to_invalid_parent_with_touch_should_not_raise_exception"
 class = "TimestampTest"
 kind = "def"
-status = "port"
+status = "deferred(autosave)"
 decision = "D61"
-tags = ["was:na(R18)"]
+tags = ["was:na(R18)", "t1e:was:port"]
 
 [[test]]
 id = "timestamp__test_saving_a_record_with_a_belongs_to_that_specifies_touching_a_specific_attribute_the_parent_should_update_that_attribute"

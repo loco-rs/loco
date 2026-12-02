@@ -11,7 +11,8 @@ area = "arel"
 ruby = "test_equality is equal to other true nodes"
 class = "Arel::Nodes::TrueTest"
 kind = "it"
-status = "na(R12)"
+status = "na(R09)"
+tags = ["t1e:was:na(R12)"]
 
 [[test]]
 id = "arel__nodes__true__test_equality_is_not_equal_with_other_nodes"
@@ -20,4 +21,5 @@ area = "arel"
 ruby = "test_equality is not equal with other nodes"
 class = "Arel::Nodes::TrueTest"
 kind = "it"
-status = "na(R12)"
+status = "na(R09)"
+tags = ["t1e:was:na(R12)"]

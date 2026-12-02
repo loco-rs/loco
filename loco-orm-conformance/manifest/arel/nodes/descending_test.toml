@@ -56,7 +56,8 @@ area = "arel"
 ruby = "test_equality_with_same_ivars"
 class = "Arel::Nodes::TestDescending"
 kind = "def"
-status = "na(R12)"
+status = "na(R09)"
+tags = ["t1e:was:na(R12)"]
 
 [[test]]
 id = "arel__nodes__descending__test_inequality_with_different_ivars"
@@ -65,4 +66,5 @@ area = "arel"
 ruby = "test_inequality_with_different_ivars"
 class = "Arel::Nodes::TestDescending"
 kind = "def"
-status = "na(R12)"
+status = "na(R09)"
+tags = ["t1e:was:na(R12)"]

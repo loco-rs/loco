@@ -12,6 +12,7 @@ ruby = "test_has_many_through_has_many_with_has_many_through_source_reflection"
 class = "NestedThroughAssociationsTest"
 kind = "def"
 status = "port"
+tags = ["spec-ambiguous:5.1"]
 
 [[test]]
 id = "associations__nested_through_associations__test_has_many_through_has_many_with_has_many_through_source_reflection_preload"
@@ -21,6 +22,7 @@ ruby = "test_has_many_through_has_many_with_has_many_through_source_reflection_p
 class = "NestedThroughAssociationsTest"
 kind = "def"
 status = "port"
+tags = ["spec-ambiguous:5.1"]
 
 [[test]]
 id = "associations__nested_through_associations__test_has_many_through_has_many_with_has_many_through_source_reflection_preload_via_joins"
@@ -30,6 +32,7 @@ ruby = "test_has_many_through_has_many_with_has_many_through_source_reflection_p
 class = "NestedThroughAssociationsTest"
 kind = "def"
 status = "port"
+tags = ["spec-ambiguous:4.4"]
 
 [[test]]
 id = "associations__nested_through_associations__test_has_many_through_has_many_through_with_has_many_source_reflection"
@@ -39,6 +42,7 @@ ruby = "test_has_many_through_has_many_through_with_has_many_source_reflection"
 class = "NestedThroughAssociationsTest"
 kind = "def"
 status = "port"
+tags = ["spec-ambiguous:5.1"]
 
 [[test]]
 id = "associations__nested_through_associations__test_has_many_through_has_many_through_with_has_many_source_reflection_preload"
@@ -48,6 +52,7 @@ ruby = "test_has_many_through_has_many_through_with_has_many_source_reflection_p
 class = "NestedThroughAssociationsTest"
 kind = "def"
 status = "port"
+tags = ["spec-ambiguous:5.1"]
 
 [[test]]
 id = "associations__nested_through_associations__test_has_many_through_has_many_through_with_has_many_source_reflection_preload_via_joins"
@@ -57,6 +62,7 @@ ruby = "test_has_many_through_has_many_through_with_has_many_source_reflection_p
 class = "NestedThroughAssociationsTest"
 kind = "def"
 status = "port"
+tags = ["spec-ambiguous:4.4"]
 
 [[test]]
 id = "associations__nested_through_associations__test_has_many_through_has_one_with_has_one_through_source_reflection"
@@ -66,6 +72,7 @@ ruby = "test_has_many_through_has_one_with_has_one_through_source_reflection"
 class = "NestedThroughAssociationsTest"
 kind = "def"
 status = "port"
+tags = ["spec-ambiguous:5.1"]
 
 [[test]]
 id = "associations__nested_through_associations__test_has_many_through_has_one_with_has_one_through_source_reflection_preload"
@@ -75,6 +82,7 @@ ruby = "test_has_many_through_has_one_with_has_one_through_source_reflection_pre
 class = "NestedThroughAssociationsTest"
 kind = "def"
 status = "port"
+tags = ["spec-ambiguous:5.1"]
 
 [[test]]
 id = "associations__nested_through_associations__test_has_many_through_has_one_with_has_one_through_source_reflection_preload_via_joins"
@@ -84,6 +92,7 @@ ruby = "test_has_many_through_has_one_with_has_one_through_source_reflection_pre
 class = "NestedThroughAssociationsTest"
 kind = "def"
 status = "port"
+tags = ["spec-ambiguous:4.4"]
 
 [[test]]
 id = "associations__nested_through_associations__test_has_many_through_has_one_through_with_has_one_source_reflection"
@@ -93,6 +102,7 @@ ruby = "test_has_many_through_has_one_through_with_has_one_source_reflection"
 class = "NestedThroughAssociationsTest"
 kind = "def"
 status = "port"
+tags = ["spec-ambiguous:5.1"]
 
 [[test]]
 id = "associations__nested_through_associations__test_has_many_through_has_one_through_with_has_one_source_reflection_preload"
@@ -102,6 +112,7 @@ ruby = "test_has_many_through_has_one_through_with_has_one_source_reflection_pre
 class = "NestedThroughAssociationsTest"
 kind = "def"
 status = "port"
+tags = ["spec-ambiguous:5.1"]
 
 [[test]]
 id = "associations__nested_through_associations__test_has_many_through_has_one_through_with_has_one_source_reflection_preload_via_joins"
@@ -111,6 +122,7 @@ ruby = "test_has_many_through_has_one_through_with_has_one_source_reflection_pre
 class = "NestedThroughAssociationsTest"
 kind = "def"
 status = "port"
+tags = ["spec-ambiguous:4.4"]
 
 [[test]]
 id = "associations__nested_through_associations__test_has_many_through_has_one_with_has_many_through_source_reflection"
@@ -120,6 +132,7 @@ ruby = "test_has_many_through_has_one_with_has_many_through_source_reflection"
 class = "NestedThroughAssociationsTest"
 kind = "def"
 status = "port"
+tags = ["spec-ambiguous:5.1"]
 
 [[test]]
 id = "associations__nested_through_associations__test_has_many_through_has_one_with_has_many_through_source_reflection_preload"
@@ -129,6 +142,7 @@ ruby = "test_has_many_through_has_one_with_has_many_through_source_reflection_pr
 class = "NestedThroughAssociationsTest"
 kind = "def"
 status = "port"
+tags = ["spec-ambiguous:5.1"]
 
 [[test]]
 id = "associations__nested_through_associations__test_has_many_through_has_one_with_has_many_through_source_reflection_preload_via_joins"
@@ -138,6 +152,7 @@ ruby = "test_has_many_through_has_one_with_has_many_through_source_reflection_pr
 class = "NestedThroughAssociationsTest"
 kind = "def"
 status = "port"
+tags = ["spec-ambiguous:4.4"]
 
 [[test]]
 id = "associations__nested_through_associations__test_has_many_through_has_one_through_with_has_many_source_reflection"
@@ -147,6 +162,7 @@ ruby = "test_has_many_through_has_one_through_with_has_many_source_reflection"
 class = "NestedThroughAssociationsTest"
 kind = "def"
 status = "port"
+tags = ["spec-ambiguous:5.1"]
 
 [[test]]
 id = "associations__nested_through_associations__test_has_many_through_has_one_through_with_has_many_source_reflection_preload"
@@ -156,6 +172,7 @@ ruby = "test_has_many_through_has_one_through_with_has_many_source_reflection_pr
 class = "NestedThroughAssociationsTest"
 kind = "def"
 status = "port"
+tags = ["spec-ambiguous:5.1"]
 
 [[test]]
 id = "associations__nested_through_associations__test_has_many_through_has_one_through_with_has_many_source_reflection_preload_via_joins"
@@ -165,6 +182,7 @@ ruby = "test_has_many_through_has_one_through_with_has_many_source_reflection_pr
 class = "NestedThroughAssociationsTest"
 kind = "def"
 status = "port"
+tags = ["spec-ambiguous:4.4"]
 
 [[test]]
 id = "associations__nested_through_associations__test_has_many_through_has_many_with_has_and_belongs_to_many_source_reflection"
@@ -264,6 +282,7 @@ ruby = "test_has_many_through_has_many_through_with_belongs_to_source_reflection
 class = "NestedThroughAssociationsTest"
 kind = "def"
 status = "port"
+tags = ["spec-ambiguous:5.1"]
 
 [[test]]
 id = "associations__nested_through_associations__test_has_many_through_has_many_through_with_belongs_to_source_reflection_preload"
@@ -273,6 +292,7 @@ ruby = "test_has_many_through_has_many_through_with_belongs_to_source_reflection
 class = "NestedThroughAssociationsTest"
 kind = "def"
 status = "port"
+tags = ["spec-ambiguous:5.1"]
 
 [[test]]
 id = "associations__nested_through_associations__test_has_many_through_has_many_through_with_belongs_to_source_reflection_preload_via_joins"
@@ -282,6 +302,7 @@ ruby = "test_has_many_through_has_many_through_with_belongs_to_source_reflection
 class = "NestedThroughAssociationsTest"
 kind = "def"
 status = "port"
+tags = ["spec-ambiguous:4.4"]
 
 [[test]]
 id = "associations__nested_through_associations__test_has_many_through_belongs_to_with_has_many_through_source_reflection"
@@ -291,6 +312,7 @@ ruby = "test_has_many_through_belongs_to_with_has_many_through_source_reflection
 class = "NestedThroughAssociationsTest"
 kind = "def"
 status = "port"
+tags = ["spec-ambiguous:5.1"]
 
 [[test]]
 id = "associations__nested_through_associations__test_has_many_through_belongs_to_with_has_many_through_source_reflection_preload"
@@ -300,6 +322,7 @@ ruby = "test_has_many_through_belongs_to_with_has_many_through_source_reflection
 class = "NestedThroughAssociationsTest"
 kind = "def"
 status = "port"
+tags = ["spec-ambiguous:5.1"]
 
 [[test]]
 id = "associations__nested_through_associations__test_has_many_through_belongs_to_with_has_many_through_source_reflection_preload_via_joins"
@@ -309,6 +332,7 @@ ruby = "test_has_many_through_belongs_to_with_has_many_through_source_reflection
 class = "NestedThroughAssociationsTest"
 kind = "def"
 status = "port"
+tags = ["spec-ambiguous:4.4"]
 
 [[test]]
 id = "associations__nested_through_associations__test_has_one_through_has_one_with_has_one_through_source_reflection"
@@ -318,6 +342,7 @@ ruby = "test_has_one_through_has_one_with_has_one_through_source_reflection"
 class = "NestedThroughAssociationsTest"
 kind = "def"
 status = "port"
+tags = ["spec-ambiguous:5.1"]
 
 [[test]]
 id = "associations__nested_through_associations__test_has_one_through_has_one_with_has_one_through_source_reflection_preload"
@@ -327,6 +352,7 @@ ruby = "test_has_one_through_has_one_with_has_one_through_source_reflection_prel
 class = "NestedThroughAssociationsTest"
 kind = "def"
 status = "port"
+tags = ["spec-ambiguous:5.1"]
 
 [[test]]
 id = "associations__nested_through_associations__test_has_one_through_has_one_with_has_one_through_source_reflection_preload_via_joins"
@@ -336,6 +362,7 @@ ruby = "test_has_one_through_has_one_with_has_one_through_source_reflection_prel
 class = "NestedThroughAssociationsTest"
 kind = "def"
 status = "port"
+tags = ["spec-ambiguous:4.4"]
 
 [[test]]
 id = "associations__nested_through_associations__test_has_one_through_has_one_through_with_belongs_to_source_reflection"
@@ -345,6 +372,7 @@ ruby = "test_has_one_through_has_one_through_with_belongs_to_source_reflection"
 class = "NestedThroughAssociationsTest"
 kind = "def"
 status = "port"
+tags = ["spec-ambiguous:5.1"]
 
 [[test]]
 id = "associations__nested_through_associations__test_joins_and_includes_from_through_models_not_included_in_association"
@@ -365,6 +393,7 @@ ruby = "test_has_one_through_has_one_through_with_belongs_to_source_reflection_p
 class = "NestedThroughAssociationsTest"
 kind = "def"
 status = "port"
+tags = ["spec-ambiguous:5.1"]
 
 [[test]]
 id = "associations__nested_through_associations__test_has_one_through_has_one_through_with_belongs_to_source_reflection_preload_via_joins"
@@ -374,6 +403,7 @@ ruby = "test_has_one_through_has_one_through_with_belongs_to_source_reflection_p
 class = "NestedThroughAssociationsTest"
 kind = "def"
 status = "port"
+tags = ["spec-ambiguous:4.4"]
 
 [[test]]
 id = "associations__nested_through_associations__test_distinct_has_many_through_a_has_many_through_association_on_source_reflection"
@@ -383,6 +413,7 @@ ruby = "test_distinct_has_many_through_a_has_many_through_association_on_source_
 class = "NestedThroughAssociationsTest"
 kind = "def"
 status = "port"
+tags = ["spec-ambiguous:5.1"]
 
 [[test]]
 id = "associations__nested_through_associations__test_distinct_has_many_through_a_has_many_through_association_on_through_reflection"
@@ -428,6 +459,7 @@ ruby = "test_has_many_through_with_foreign_key_option_on_source_reflection"
 class = "NestedThroughAssociationsTest"
 kind = "def"
 status = "port"
+tags = ["spec-ambiguous:5.1"]
 
 [[test]]
 id = "associations__nested_through_associations__test_has_many_through_with_sti_on_through_reflection"
@@ -476,7 +508,8 @@ area = "associations"
 ruby = "test_nested_has_many_through_with_conditions_on_through_associations"
 class = "NestedThroughAssociationsTest"
 kind = "def"
-status = "port"
+status = "deferred(association-scope)"
+tags = ["t1e:was:port"]
 
 [[test]]
 id = "associations__nested_through_associations__test_nested_has_many_through_with_conditions_on_through_associations_preload"
@@ -485,7 +518,8 @@ area = "associations"
 ruby = "test_nested_has_many_through_with_conditions_on_through_associations_preload"
 class = "NestedThroughAssociationsTest"
 kind = "def"
-status = "port"
+status = "deferred(association-scope)"
+tags = ["t1e:was:port"]
 
 [[test]]
 id = "associations__nested_through_associations__test_nested_has_many_through_with_conditions_on_through_associations_preload_via_joins"
@@ -494,7 +528,8 @@ area = "associations"
 ruby = "test_nested_has_many_through_with_conditions_on_through_associations_preload_via_joins"
 class = "NestedThroughAssociationsTest"
 kind = "def"
-status = "port"
+status = "deferred(association-scope)"
+tags = ["t1e:was:port"]
 
 [[test]]
 id = "associations__nested_through_associations__test_nested_has_many_through_with_conditions_on_source_associations"
@@ -503,7 +538,8 @@ area = "associations"
 ruby = "test_nested_has_many_through_with_conditions_on_source_associations"
 class = "NestedThroughAssociationsTest"
 kind = "def"
-status = "port"
+status = "deferred(association-scope)"
+tags = ["t1e:was:port"]
 
 [[test]]
 id = "associations__nested_through_associations__test_nested_has_many_through_with_conditions_on_source_associations_preload"
@@ -512,7 +548,8 @@ area = "associations"
 ruby = "test_nested_has_many_through_with_conditions_on_source_associations_preload"
 class = "NestedThroughAssociationsTest"
 kind = "def"
-status = "port"
+status = "deferred(association-scope)"
+tags = ["t1e:was:port"]
 
 [[test]]
 id = "associations__nested_through_associations__test_through_association_preload_doesnt_reset_source_association_if_already_preloaded"
@@ -521,7 +558,8 @@ area = "associations"
 ruby = "test_through_association_preload_doesnt_reset_source_association_if_already_preloaded"
 class = "NestedThroughAssociationsTest"
 kind = "def"
-status = "port"
+status = "deferred(association-scope)"
+tags = ["t1e:was:port"]
 
 [[test]]
 id = "associations__nested_through_associations__test_nested_has_many_through_with_conditions_on_source_associations_preload_via_joins"
@@ -530,7 +568,8 @@ area = "associations"
 ruby = "test_nested_has_many_through_with_conditions_on_source_associations_preload_via_joins"
 class = "NestedThroughAssociationsTest"
 kind = "def"
-status = "port"
+status = "deferred(association-scope)"
+tags = ["t1e:was:port"]
 
 [[test]]
 id = "associations__nested_through_associations__test_nested_has_many_through_with_foreign_key_option_on_the_source_reflection_through_reflection"
@@ -540,6 +579,7 @@ ruby = "test_nested_has_many_through_with_foreign_key_option_on_the_source_refle
 class = "NestedThroughAssociationsTest"
 kind = "def"
 status = "port"
+tags = ["spec-ambiguous:5.1"]
 
 [[test]]
 id = "associations__nested_through_associations__test_nested_has_many_through_should_not_be_autosaved"
@@ -586,7 +626,8 @@ area = "associations"
 ruby = "test_has_many_through_polymorphic_with_scope"
 class = "NestedThroughAssociationsTest"
 kind = "def"
-status = "port"
+status = "deferred(association-scope)"
+tags = ["t1e:was:port"]
 
 [[test]]
 id = "associations__nested_through_associations__test_has_many_through_reset_source_reflection_after_loading_is_complete"
@@ -596,3 +637,4 @@ ruby = "test_has_many_through_reset_source_reflection_after_loading_is_complete"
 class = "NestedThroughAssociationsTest"
 kind = "def"
 status = "port"
+tags = ["spec-ambiguous:5.1"]

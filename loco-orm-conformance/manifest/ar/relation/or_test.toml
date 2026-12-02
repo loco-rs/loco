@@ -101,7 +101,8 @@ area = "querying"
 ruby = "test_or_with_incompatible_single_value_relations"
 class = "ActiveRecord::OrTest"
 kind = "def"
-status = "compile-fail"
+status = "deferred(relation-merge)"
+tags = ["t1e:was:compile-fail"]
 
 [[test]]
 id = "relation__or__test_or_with_incompatible_multi_value_relations"
@@ -110,7 +111,8 @@ area = "querying"
 ruby = "test_or_with_incompatible_multi_value_relations"
 class = "ActiveRecord::OrTest"
 kind = "def"
-status = "compile-fail"
+status = "deferred(relation-merge)"
+tags = ["t1e:was:compile-fail"]
 
 [[test]]
 id = "relation__or__test_or_with_unscope_where"
@@ -149,7 +151,8 @@ area = "querying"
 ruby = "test_or_with_incompatible_unscope"
 class = "ActiveRecord::OrTest"
 kind = "def"
-status = "compile-fail"
+status = "deferred(relation-merge)"
+tags = ["t1e:was:compile-fail"]
 
 [[test]]
 id = "relation__or__test_or_when_grouping"
@@ -245,7 +248,8 @@ area = "querying"
 ruby = "test_structurally_incompatible_values"
 class = "ActiveRecord::OrTest"
 kind = "def"
-status = "port"
+status = "deferred(relation-merge)"
+tags = ["t1e:was:port"]
 
 [[test]]
 id = "relation__or__test_too_many_or"

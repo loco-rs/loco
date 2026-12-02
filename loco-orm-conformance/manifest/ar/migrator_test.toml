@@ -30,6 +30,7 @@ ruby = "test_migrator_with_missing_version_numbers"
 class = "MigratorTest"
 kind = "def"
 status = "port"
+tags = ["spec-ambiguous:§10.4"]
 
 [[test]]
 id = "migrator__test_finds_migrations"

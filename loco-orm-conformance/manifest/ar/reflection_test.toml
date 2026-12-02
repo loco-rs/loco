@@ -642,7 +642,8 @@ area = "associations"
 ruby = "test_includes_accepts_strings"
 class = "ReflectionTest"
 kind = "def"
-status = "port"
+status = "na(R04)"
+tags = ["t1e:was:port"]
 
 [[test]]
 id = "reflection__test_reflect_on_association_accepts_symbols"
@@ -695,9 +696,9 @@ area = "associations"
 ruby = "test_name_error_from_incidental_code_is_not_converted_to_name_error_for_association"
 class = "ReflectionTest"
 kind = "def"
-status = "compile-fail"
+status = "na(R09)"
 decision = "D61"
-tags = ["was:na(R10)"]
+tags = ["was:na(R10)", "t1e:was:compile-fail"]
 
 [[test]]
 id = "reflection__test_automatic_inverse_suppresses_name_error_for_association"
@@ -717,9 +718,9 @@ area = "associations"
 ruby = "test_automatic_inverse_does_not_suppress_name_error_from_incidental_code"
 class = "ReflectionTest"
 kind = "def"
-status = "compile-fail"
+status = "na(R09)"
 decision = "D61"
-tags = ["was:na(R10)"]
+tags = ["was:na(R10)", "t1e:was:compile-fail"]
 
 [[test]]
 id = "reflection__test_association_primary_key_uses_explicit_primary_key_option_as_first_priority"
@@ -783,7 +784,8 @@ area = "associations"
 ruby = "test_has_many"
 class = "DeprecatedReflectionsTest"
 kind = "test"
-status = "na(R16)"
+status = "deferred(deprecated-associations)"
+tags = ["t1e:was:na(R16)"]
 
 [[test]]
 id = "reflection__test_has_one"
@@ -792,7 +794,8 @@ area = "associations"
 ruby = "test_has_one"
 class = "DeprecatedReflectionsTest"
 kind = "test"
-status = "na(R16)"
+status = "deferred(deprecated-associations)"
+tags = ["t1e:was:na(R16)"]
 
 [[test]]
 id = "reflection__test_has_many_through"
@@ -801,7 +804,8 @@ area = "associations"
 ruby = "test_has_many_:through"
 class = "DeprecatedReflectionsTest"
 kind = "test"
-status = "na(R16)"
+status = "deferred(deprecated-associations)"
+tags = ["t1e:was:na(R16)"]
 
 [[test]]
 id = "reflection__test_has_one_through"
@@ -810,7 +814,8 @@ area = "associations"
 ruby = "test_has_one_:through"
 class = "DeprecatedReflectionsTest"
 kind = "test"
-status = "na(R16)"
+status = "deferred(deprecated-associations)"
+tags = ["t1e:was:na(R16)"]
 
 [[test]]
 id = "reflection__test_belongs_to"
@@ -819,7 +824,8 @@ area = "associations"
 ruby = "test_belongs_to"
 class = "DeprecatedReflectionsTest"
 kind = "test"
-status = "na(R16)"
+status = "deferred(deprecated-associations)"
+tags = ["t1e:was:na(R16)"]
 
 [[test]]
 id = "reflection__test_has_and_belongs_to_many"
@@ -828,4 +834,5 @@ area = "associations"
 ruby = "test_has_and_belongs_to_many"
 class = "DeprecatedReflectionsTest"
 kind = "test"
-status = "na(R16)"
+status = "deferred(deprecated-associations)"
+tags = ["t1e:was:na(R16)"]

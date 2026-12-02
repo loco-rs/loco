@@ -11,7 +11,8 @@ area = "transactions"
 ruby = "test_transaction_open?"
 class = "TransactionCallbacksTests"
 kind = "def"
-status = "na(R07)"
+status = "na(R09)"
+tags = ["t1e:was:na(R07)"]
 
 [[test]]
 id = "transactions__test_after_all_transactions_commit"
@@ -20,7 +21,8 @@ area = "transactions"
 ruby = "test_after_all_transactions_commit"
 class = "TransactionCallbacksTests"
 kind = "def"
-status = "na(R07)"
+status = "port"
+tags = ["t1e:was:na(R07)"]
 
 [[test]]
 id = "transactions__test_after_current_transaction_commit_multidb_nested_transactions"
@@ -29,7 +31,8 @@ area = "transactions"
 ruby = "test_after_current_transaction_commit_multidb_nested_transactions"
 class = "TransactionCallbacksTests"
 kind = "def"
-status = "na(R07)"
+status = "deferred(multi-db)"
+tags = ["t1e:was:na(R07)"]
 
 [[test]]
 id = "transactions__test_transaction_after_commit_callback"
@@ -57,7 +60,8 @@ area = "transactions"
 ruby = "test_blank?"
 class = "TransactionTest"
 kind = "def"
-status = "na(R07)"
+status = "na(R09)"
+tags = ["t1e:was:na(R07)"]
 
 [[test]]
 id = "transactions__test_rollback_dirty_changes"
@@ -66,7 +70,8 @@ area = "transactions"
 ruby = "test_rollback_dirty_changes"
 class = "TransactionTest"
 kind = "def"
-status = "port"
+status = "compile-fail"
+tags = ["t1e:was:port"]
 
 [[test]]
 id = "transactions__test_transaction_does_not_apply_default_scope"
@@ -86,7 +91,8 @@ area = "transactions"
 ruby = "test_rollback_dirty_changes_even_with_raise_during_rollback_removes_from_pool"
 class = "TransactionTest"
 kind = "def"
-status = "na(R07)"
+status = "na(R09)"
+tags = ["t1e:was:na(R07)"]
 
 [[test]]
 id = "transactions__test_rollback_dirty_changes_even_with_raise_during_rollback_doesnt_commit_transaction"
@@ -95,7 +101,8 @@ area = "transactions"
 ruby = "test_rollback_dirty_changes_even_with_raise_during_rollback_doesnt_commit_transaction"
 class = "TransactionTest"
 kind = "def"
-status = "na(R07)"
+status = "na(R09)"
+tags = ["t1e:was:na(R07)"]
 
 [[test]]
 id = "transactions__test_connection_removed_from_pool_when_commit_raises_and_rollback_raises"
@@ -104,7 +111,8 @@ area = "transactions"
 ruby = "test_connection_removed_from_pool_when_commit_raises_and_rollback_raises"
 class = "TransactionTest"
 kind = "def"
-status = "na(R07)"
+status = "na(R09)"
+tags = ["t1e:was:na(R07)"]
 
 [[test]]
 id = "transactions__test_connection_removed_from_pool_when_begin_raises_after_successfully_beginning_a_transaction"
@@ -113,7 +121,8 @@ area = "transactions"
 ruby = "test_connection_removed_from_pool_when_begin_raises_after_successfully_beginning_a_transaction"
 class = "TransactionTest"
 kind = "def"
-status = "na(R07)"
+status = "na(R09)"
+tags = ["t1e:was:na(R07)"]
 
 [[test]]
 id = "transactions__test_connection_removed_from_pool_when_thread_killed_in_begin_after_successfully_beginning_a_transaction"
@@ -122,7 +131,8 @@ area = "transactions"
 ruby = "test_connection_removed_from_pool_when_thread_killed_in_begin_after_successfully_beginning_a_transaction"
 class = "TransactionTest"
 kind = "def"
-status = "na(R07)"
+status = "na(R09)"
+tags = ["t1e:was:na(R07)"]
 
 [[test]]
 id = "transactions__test_rollback_dirty_changes_multiple_saves"
@@ -131,7 +141,8 @@ area = "transactions"
 ruby = "test_rollback_dirty_changes_multiple_saves"
 class = "TransactionTest"
 kind = "def"
-status = "port"
+status = "compile-fail"
+tags = ["t1e:was:port"]
 
 [[test]]
 id = "transactions__test_rollback_dirty_changes_then_retry_save"
@@ -140,7 +151,8 @@ area = "transactions"
 ruby = "test_rollback_dirty_changes_then_retry_save"
 class = "TransactionTest"
 kind = "def"
-status = "port"
+status = "compile-fail"
+tags = ["t1e:was:port"]
 
 [[test]]
 id = "transactions__test_rollback_dirty_changes_then_retry_save_on_new_record"
@@ -149,7 +161,8 @@ area = "transactions"
 ruby = "test_rollback_dirty_changes_then_retry_save_on_new_record"
 class = "TransactionTest"
 kind = "def"
-status = "port"
+status = "compile-fail"
+tags = ["t1e:was:port"]
 
 [[test]]
 id = "transactions__test_rollback_dirty_changes_then_retry_save_on_new_record_with_autosave_association"
@@ -169,7 +182,8 @@ area = "transactions"
 ruby = "test_persisted_in_a_model_with_custom_primary_key_after_failed_save"
 class = "TransactionTest"
 kind = "def"
-status = "na(R09)"
+status = "compile-fail"
+tags = ["t1e:was:na(R09)"]
 
 [[test]]
 id = "transactions__test_raise_after_destroy"
@@ -178,7 +192,8 @@ area = "transactions"
 ruby = "test_raise_after_destroy"
 class = "TransactionTest"
 kind = "def"
-status = "na(R09)"
+status = "compile-fail"
+tags = ["t1e:was:na(R09)"]
 
 [[test]]
 id = "transactions__test_successful"
@@ -196,7 +211,8 @@ area = "transactions"
 ruby = "test_add_to_null_transaction"
 class = "TransactionTest"
 kind = "def"
-status = "na(R07)"
+status = "na(R09)"
+tags = ["t1e:was:na(R07)"]
 
 [[test]]
 id = "transactions__test_successful_with_return_outside_inner_transaction"
@@ -205,7 +221,8 @@ area = "transactions"
 ruby = "test_successful_with_return_outside_inner_transaction"
 class = "TransactionTest"
 kind = "def"
-status = "port"
+status = "na(R09)"
+tags = ["t1e:was:port"]
 
 [[test]]
 id = "transactions__test_deprecation_on_ruby_timeout_outside_inner_transaction"
@@ -250,7 +267,8 @@ area = "transactions"
 ruby = "test_number_of_transactions_in_commit"
 class = "TransactionTest"
 kind = "def"
-status = "na(R07)"
+status = "na(R09)"
+tags = ["t1e:was:na(R07)"]
 
 [[test]]
 id = "transactions__test_successful_with_instance_method"
@@ -299,7 +317,8 @@ area = "transactions"
 ruby = "test_raising_exception_in_nested_transaction_restore_state_in_save"
 class = "TransactionTest"
 kind = "def"
-status = "na(R09)"
+status = "compile-fail"
+tags = ["t1e:was:na(R09)"]
 
 [[test]]
 id = "transactions__test_transaction_state_is_cleared_when_record_is_persisted"
@@ -317,9 +336,9 @@ area = "transactions"
 ruby = "test_update_should_rollback_on_failure"
 class = "TransactionTest"
 kind = "def"
-status = "port"
+status = "deferred(association-collection-writes)"
 decision = "D61"
-tags = ["was:na(R08)"]
+tags = ["was:na(R08)", "t1e:was:port"]
 
 [[test]]
 id = "transactions__test_update_should_rollback_on_failure_2"
@@ -328,9 +347,9 @@ area = "transactions"
 ruby = "test_update_should_rollback_on_failure!"
 class = "TransactionTest"
 kind = "def"
-status = "port"
+status = "deferred(association-collection-writes)"
 decision = "D61"
-tags = ["was:na(R08)"]
+tags = ["was:na(R08)", "t1e:was:port"]
 
 [[test]]
 id = "transactions__test_cancellation_from_before_destroy_rollbacks_in_destroy"
@@ -372,9 +391,9 @@ area = "transactions"
 ruby = "test_callback_rollback_in_create"
 class = "TransactionTest"
 kind = "def"
-status = "port"
+status = "compile-fail"
 decision = "D61"
-tags = ["was:na(R08)"]
+tags = ["was:na(R08)", "t1e:was:port"]
 
 [[test]]
 id = "transactions__test_callback_rollback_in_create_with_record_invalid_exception"
@@ -383,9 +402,9 @@ area = "transactions"
 ruby = "test_callback_rollback_in_create_with_record_invalid_exception"
 class = "TransactionTest"
 kind = "def"
-status = "port"
+status = "compile-fail"
 decision = "D61"
-tags = ["was:na(R08)"]
+tags = ["was:na(R08)", "t1e:was:port"]
 
 [[test]]
 id = "transactions__test_callback_rollback_in_create_with_rollback_exception"
@@ -394,9 +413,9 @@ area = "transactions"
 ruby = "test_callback_rollback_in_create_with_rollback_exception"
 class = "TransactionTest"
 kind = "def"
-status = "port"
+status = "compile-fail"
 decision = "D61"
-tags = ["was:na(R08)"]
+tags = ["was:na(R08)", "t1e:was:port"]
 
 [[test]]
 id = "transactions__test_nested_explicit_transactions"
@@ -414,7 +433,8 @@ area = "transactions"
 ruby = "test_nested_transaction_with_new_transaction_applies_parent_state_on_rollback"
 class = "TransactionTest"
 kind = "def"
-status = "na(R09)"
+status = "compile-fail"
+tags = ["t1e:was:na(R09)"]
 
 [[test]]
 id = "transactions__test_nested_transaction_without_new_transaction_applies_parent_state_on_rollback"
@@ -423,7 +443,8 @@ area = "transactions"
 ruby = "test_nested_transaction_without_new_transaction_applies_parent_state_on_rollback"
 class = "TransactionTest"
 kind = "def"
-status = "na(R09)"
+status = "compile-fail"
+tags = ["t1e:was:na(R09)"]
 
 [[test]]
 id = "transactions__test_double_nested_transaction_applies_parent_state_on_rollback"
@@ -432,7 +453,8 @@ area = "transactions"
 ruby = "test_double_nested_transaction_applies_parent_state_on_rollback"
 class = "TransactionTest"
 kind = "def"
-status = "na(R09)"
+status = "compile-fail"
+tags = ["t1e:was:na(R09)"]
 
 [[test]]
 id = "transactions__test_manually_rolling_back_a_transaction"
@@ -513,7 +535,8 @@ area = "transactions"
 ruby = "test_savepoints_name"
 class = "TransactionTest"
 kind = "def"
-status = "na(R07)"
+status = "na(R09)"
+tags = ["t1e:was:na(R07)"]
 
 [[test]]
 id = "transactions__test_rollback_when_commit_raises"
@@ -522,7 +545,8 @@ area = "transactions"
 ruby = "test_rollback_when_commit_raises"
 class = "TransactionTest"
 kind = "def"
-status = "na(R07)"
+status = "na(R09)"
+tags = ["t1e:was:na(R07)"]
 
 [[test]]
 id = "transactions__test_rollback_when_saving_a_frozen_record"
@@ -549,7 +573,8 @@ area = "transactions"
 ruby = "test_restore_active_record_state_for_all_records_in_a_transaction"
 class = "TransactionTest"
 kind = "def"
-status = "na(R09)"
+status = "compile-fail"
+tags = ["t1e:was:na(R09)"]
 
 [[test]]
 id = "transactions__test_restore_frozen_state_after_double_destroy"
@@ -558,7 +583,8 @@ area = "transactions"
 ruby = "test_restore_frozen_state_after_double_destroy"
 class = "TransactionTest"
 kind = "def"
-status = "na(R09)"
+status = "compile-fail"
+tags = ["t1e:was:na(R09)"]
 
 [[test]]
 id = "transactions__test_restore_new_record_after_double_save"
@@ -567,7 +593,8 @@ area = "transactions"
 ruby = "test_restore_new_record_after_double_save"
 class = "TransactionTest"
 kind = "def"
-status = "na(R09)"
+status = "compile-fail"
+tags = ["t1e:was:na(R09)"]
 
 [[test]]
 id = "transactions__test_dont_restore_new_record_in_subsequent_transaction"
@@ -576,7 +603,8 @@ area = "transactions"
 ruby = "test_dont_restore_new_record_in_subsequent_transaction"
 class = "TransactionTest"
 kind = "def"
-status = "na(R09)"
+status = "compile-fail"
+tags = ["t1e:was:na(R09)"]
 
 [[test]]
 id = "transactions__test_restore_previously_new_record_after_double_save"
@@ -585,7 +613,8 @@ area = "transactions"
 ruby = "test_restore_previously_new_record_after_double_save"
 class = "TransactionTest"
 kind = "def"
-status = "na(R09)"
+status = "compile-fail"
+tags = ["t1e:was:na(R09)"]
 
 [[test]]
 id = "transactions__test_restore_composite_id_after_rollback"
@@ -594,7 +623,8 @@ area = "transactions"
 ruby = "test_restore_composite_id_after_rollback"
 class = "TransactionTest"
 kind = "def"
-status = "na(R09)"
+status = "compile-fail"
+tags = ["t1e:was:na(R09)"]
 
 [[test]]
 id = "transactions__test_rollback_on_composite_key_model"
@@ -612,7 +642,8 @@ area = "transactions"
 ruby = "test_restore_id_after_rollback"
 class = "TransactionTest"
 kind = "def"
-status = "na(R09)"
+status = "compile-fail"
+tags = ["t1e:was:na(R09)"]
 
 [[test]]
 id = "transactions__test_restore_custom_primary_key_after_rollback"
@@ -621,7 +652,8 @@ area = "transactions"
 ruby = "test_restore_custom_primary_key_after_rollback"
 class = "TransactionTest"
 kind = "def"
-status = "na(R09)"
+status = "compile-fail"
+tags = ["t1e:was:na(R09)"]
 
 [[test]]
 id = "transactions__test_assign_id_after_rollback"
@@ -630,7 +662,8 @@ area = "transactions"
 ruby = "test_assign_id_after_rollback"
 class = "TransactionTest"
 kind = "def"
-status = "na(R09)"
+status = "compile-fail"
+tags = ["t1e:was:na(R09)"]
 
 [[test]]
 id = "transactions__test_assign_custom_primary_key_after_rollback"
@@ -639,7 +672,8 @@ area = "transactions"
 ruby = "test_assign_custom_primary_key_after_rollback"
 class = "TransactionTest"
 kind = "def"
-status = "na(R09)"
+status = "compile-fail"
+tags = ["t1e:was:na(R09)"]
 
 [[test]]
 id = "transactions__test_read_attribute_after_rollback"
@@ -648,9 +682,9 @@ area = "transactions"
 ruby = "test_read_attribute_after_rollback"
 class = "TransactionTest"
 kind = "def"
-status = "deferred(transaction-callbacks)"
+status = "compile-fail"
 decision = "D61"
-tags = ["was:na(R11)"]
+tags = ["was:na(R11)", "t1e:was:deferred(transaction-callbacks)"]
 
 [[test]]
 id = "transactions__test_read_attribute_with_custom_primary_key_after_rollback"
@@ -659,9 +693,9 @@ area = "transactions"
 ruby = "test_read_attribute_with_custom_primary_key_after_rollback"
 class = "TransactionTest"
 kind = "def"
-status = "deferred(transaction-callbacks)"
+status = "compile-fail"
 decision = "D61"
-tags = ["was:na(R11)"]
+tags = ["was:na(R11)", "t1e:was:deferred(transaction-callbacks)"]
 
 [[test]]
 id = "transactions__test_write_attribute_after_rollback"
@@ -670,9 +704,9 @@ area = "transactions"
 ruby = "test_write_attribute_after_rollback"
 class = "TransactionTest"
 kind = "def"
-status = "deferred(transaction-callbacks)"
+status = "compile-fail"
 decision = "D61"
-tags = ["was:na(R11)"]
+tags = ["was:na(R11)", "t1e:was:deferred(transaction-callbacks)"]
 
 [[test]]
 id = "transactions__test_write_attribute_with_custom_primary_key_after_rollback"
@@ -681,9 +715,9 @@ area = "transactions"
 ruby = "test_write_attribute_with_custom_primary_key_after_rollback"
 class = "TransactionTest"
 kind = "def"
-status = "deferred(transaction-callbacks)"
+status = "compile-fail"
 decision = "D61"
-tags = ["was:na(R11)"]
+tags = ["was:na(R11)", "t1e:was:deferred(transaction-callbacks)"]
 
 [[test]]
 id = "transactions__test_rollback_of_frozen_records"
@@ -692,7 +726,8 @@ area = "transactions"
 ruby = "test_rollback_of_frozen_records"
 class = "TransactionTest"
 kind = "def"
-status = "na(R09)"
+status = "compile-fail"
+tags = ["t1e:was:na(R09)"]
 
 [[test]]
 id = "transactions__test_rollback_for_freshly_persisted_records"
@@ -701,7 +736,8 @@ area = "transactions"
 ruby = "test_rollback_for_freshly_persisted_records"
 class = "TransactionTest"
 kind = "def"
-status = "na(R09)"
+status = "compile-fail"
+tags = ["t1e:was:na(R09)"]
 
 [[test]]
 id = "transactions__test_sqlite_add_column_in_transaction"
@@ -710,7 +746,8 @@ area = "transactions"
 ruby = "test_sqlite_add_column_in_transaction"
 class = "TransactionTest"
 kind = "def"
-status = "port"
+status = "deferred(schema-reflection)"
+tags = ["t1e:was:port"]
 dialects = ["sqlite"]
 
 [[test]]
@@ -730,7 +767,8 @@ area = "transactions"
 ruby = "test_transactions_state_from_rollback"
 class = "TransactionTest"
 kind = "def"
-status = "na(R07)"
+status = "na(R09)"
+tags = ["t1e:was:na(R07)"]
 
 [[test]]
 id = "transactions__test_transactions_state_from_commit"
@@ -739,7 +777,8 @@ area = "transactions"
 ruby = "test_transactions_state_from_commit"
 class = "TransactionTest"
 kind = "def"
-status = "na(R07)"
+status = "na(R09)"
+tags = ["t1e:was:na(R07)"]
 
 [[test]]
 id = "transactions__test_mark_transaction_state_as_committed"
@@ -748,7 +787,8 @@ area = "transactions"
 ruby = "test_mark_transaction_state_as_committed"
 class = "TransactionTest"
 kind = "def"
-status = "na(R07)"
+status = "na(R09)"
+tags = ["t1e:was:na(R07)"]
 
 [[test]]
 id = "transactions__test_mark_transaction_state_as_rolledback"
@@ -757,7 +797,8 @@ area = "transactions"
 ruby = "test_mark_transaction_state_as_rolledback"
 class = "TransactionTest"
 kind = "def"
-status = "na(R07)"
+status = "na(R09)"
+tags = ["t1e:was:na(R07)"]
 
 [[test]]
 id = "transactions__test_mark_transaction_state_as_nil"
@@ -766,7 +807,8 @@ area = "transactions"
 ruby = "test_mark_transaction_state_as_nil"
 class = "TransactionTest"
 kind = "def"
-status = "na(R07)"
+status = "na(R09)"
+tags = ["t1e:was:na(R07)"]
 
 [[test]]
 id = "transactions__test_transaction_rollback_with_primarykeyless_tables"
@@ -811,7 +853,8 @@ area = "transactions"
 ruby = "test_nested_transactions_after_disable_lazy_transactions"
 class = "TransactionTest"
 kind = "def"
-status = "na(R07)"
+status = "deferred(lazy-transactions)"
+tags = ["t1e:was:na(R07)"]
 
 [[test]]
 id = "transactions__test_prepared_statement_materializes_transaction"
@@ -847,7 +890,8 @@ area = "transactions"
 ruby = "test_accessing_raw_connection_materializes_transaction"
 class = "TransactionTest"
 kind = "def"
-status = "na(R07)"
+status = "deferred(raw-connection)"
+tags = ["t1e:was:na(R07)"]
 
 [[test]]
 id = "transactions__test_accessing_raw_connection_disables_lazy_transactions"
@@ -856,7 +900,8 @@ area = "transactions"
 ruby = "test_accessing_raw_connection_disables_lazy_transactions"
 class = "TransactionTest"
 kind = "def"
-status = "na(R07)"
+status = "deferred(raw-connection)"
+tags = ["t1e:was:na(R07)"]
 
 [[test]]
 id = "transactions__test_checking_in_connection_reenables_lazy_transactions"
@@ -865,7 +910,8 @@ area = "transactions"
 ruby = "test_checking_in_connection_reenables_lazy_transactions"
 class = "TransactionTest"
 kind = "def"
-status = "na(R07)"
+status = "deferred(lazy-transactions)"
+tags = ["t1e:was:na(R07)"]
 
 [[test]]
 id = "transactions__test_transactions_can_be_manually_materialized"
@@ -874,7 +920,8 @@ area = "transactions"
 ruby = "test_transactions_can_be_manually_materialized"
 class = "TransactionTest"
 kind = "def"
-status = "na(R07)"
+status = "deferred(lazy-transactions)"
+tags = ["t1e:was:na(R07)"]
 
 [[test]]
 id = "transactions__test_automatic_savepoint_in_outer_transaction"
@@ -901,7 +948,8 @@ area = "transactions"
 ruby = "test_the_uuid_is_lazily_computed"
 class = "TransactionUUIDTest"
 kind = "def"
-status = "na(R07)"
+status = "na(R09)"
+tags = ["t1e:was:na(R07)"]
 
 [[test]]
 id = "transactions__test_the_uuid_for_regular_transactions_is_generated_and_memoized"
@@ -910,7 +958,8 @@ area = "transactions"
 ruby = "test_the_uuid_for_regular_transactions_is_generated_and_memoized"
 class = "TransactionUUIDTest"
 kind = "def"
-status = "na(R07)"
+status = "na(R09)"
+tags = ["t1e:was:na(R07)"]
 
 [[test]]
 id = "transactions__test_the_uuid_for_null_transactions_is_nil"
@@ -919,7 +968,8 @@ area = "transactions"
 ruby = "test_the_uuid_for_null_transactions_is_nil"
 class = "TransactionUUIDTest"
 kind = "def"
-status = "na(R07)"
+status = "na(R09)"
+tags = ["t1e:was:na(R07)"]
 
 [[test]]
 id = "transactions__test_transaction_per_thread"

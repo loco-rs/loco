@@ -1129,7 +1129,8 @@ area = "arel"
 ruby = "test_equality #to_sql should produce sql"
 class = "Arel::Attributes::AttributeTest"
 kind = "it"
-status = "port"
+status = "na(R12)"
+tags = ["t1e:was:port"]
 
 [[test]]
 id = "arel__attributes__attribute__test_type_casting_does_not_type_cast_by_default"

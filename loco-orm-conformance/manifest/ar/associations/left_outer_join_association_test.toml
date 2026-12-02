@@ -21,7 +21,8 @@ area = "associations"
 ruby = "test_construct_finder_sql_applies_aliases_tables_on_association_conditions"
 class = "LeftOuterJoinAssociationTest"
 kind = "def"
-status = "port"
+status = "deferred(association-scope)"
+tags = ["t1e:was:port"]
 
 [[test]]
 id = "associations__left_outer_join_association__test_construct_finder_sql_does_not_table_name_collide_on_duplicate_associations"
@@ -94,7 +95,8 @@ area = "associations"
 ruby = "test_construct_finder_sql_ignores_empty_left_outer_joins_hash"
 class = "LeftOuterJoinAssociationTest"
 kind = "def"
-status = "port"
+status = "na(R04)"
+tags = ["t1e:was:port"]
 
 [[test]]
 id = "associations__left_outer_join_association__test_construct_finder_sql_ignores_empty_left_outer_joins_array"
@@ -103,7 +105,8 @@ area = "associations"
 ruby = "test_construct_finder_sql_ignores_empty_left_outer_joins_array"
 class = "LeftOuterJoinAssociationTest"
 kind = "def"
-status = "port"
+status = "na(R04)"
+tags = ["t1e:was:port"]
 
 [[test]]
 id = "associations__left_outer_join_association__test_left_outer_joins_forbids_to_use_string_as_argument"
@@ -121,7 +124,8 @@ area = "associations"
 ruby = "test_left_outer_joins_with_string_join"
 class = "LeftOuterJoinAssociationTest"
 kind = "def"
-status = "port"
+status = "na(R03)"
+tags = ["t1e:was:port"]
 
 [[test]]
 id = "associations__left_outer_join_association__test_left_outer_joins_with_arel_join"
@@ -159,7 +163,8 @@ area = "associations"
 ruby = "test_does_not_override_select"
 class = "LeftOuterJoinAssociationTest"
 kind = "def"
-status = "port"
+status = "na(R03)"
+tags = ["t1e:was:port"]
 
 [[test]]
 id = "associations__left_outer_join_association__test_the_default_scope_of_the_target_is_applied_when_joining_associations"

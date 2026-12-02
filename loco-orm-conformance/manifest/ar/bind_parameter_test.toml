@@ -95,7 +95,8 @@ area = "querying"
 ruby = "test_bind_from_join_in_subquery"
 class = "ActiveRecord::BindParameterTest"
 kind = "def"
-status = "port"
+status = "deferred(from-subquery)"
+tags = ["t1e:was:port"]
 
 [[test]]
 id = "bind_parameter__test_binds_are_logged"

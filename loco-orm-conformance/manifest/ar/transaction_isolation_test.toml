@@ -21,7 +21,8 @@ area = "transactions"
 ruby = "test_current_transaction.isolation_returns_nil_when_no_transaction"
 class = "TransactionIsolationUnsupportedTest"
 kind = "test"
-status = "na(R07)"
+status = "na(R09)"
+tags = ["t1e:was:na(R07)"]
 
 [[test]]
 id = "transaction_isolation__test_read_uncommitted"
@@ -172,7 +173,8 @@ area = "transactions"
 ruby = "test_current_transaction.isolation_returns_nil_when_no_transaction"
 class = "TransactionIsolationTest"
 kind = "test"
-status = "na(R07)"
+status = "na(R09)"
+tags = ["t1e:was:na(R07)"]
 
 [[test]]
 id = "transaction_isolation__test_current_transaction_isolation_returns_explicitly_set_isolation_level"
@@ -181,7 +183,8 @@ area = "transactions"
 ruby = "test_current_transaction.isolation_returns_explicitly_set_isolation_level"
 class = "TransactionIsolationTest"
 kind = "test"
-status = "na(R07)"
+status = "na(R09)"
+tags = ["t1e:was:na(R07)"]
 
 [[test]]
 id = "transaction_isolation__test_current_transaction_isolation_returns_parent_isolation_for_nested_transactions"
@@ -190,7 +193,8 @@ area = "transactions"
 ruby = "test_current_transaction.isolation_returns_parent_isolation_for_nested_transactions"
 class = "TransactionIsolationTest"
 kind = "test"
-status = "na(R07)"
+status = "na(R09)"
+tags = ["t1e:was:na(R07)"]
 
 [[test]]
 id = "transaction_isolation__test_current_transaction_isolation_returns_nil_for_transactions_without_explicit_isolation"
@@ -199,7 +203,8 @@ area = "transactions"
 ruby = "test_current_transaction.isolation_returns_nil_for_transactions_without_explicit_isolation"
 class = "TransactionIsolationTest"
 kind = "test"
-status = "na(R07)"
+status = "na(R09)"
+tags = ["t1e:was:na(R07)"]
 
 [[test]]
 id = "transaction_isolation__test_starting_a_transaction_with_isolation_does_not_raise_an_error"
@@ -218,7 +223,8 @@ area = "transactions"
 ruby = "test_starting_a_transaction_with_isolation_sets_the_isolation_level"
 class = "TransactionIsolationWithTransactionalTestsTest"
 kind = "test"
-status = "na(R07)"
+status = "na(R09)"
+tags = ["t1e:was:na(R07)"]
 
 [[test]]
 id = "transaction_isolation__test_starting_a_transaction_with_a_different_isolation_level_raises_an_error"
