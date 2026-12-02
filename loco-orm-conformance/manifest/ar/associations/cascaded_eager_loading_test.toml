@@ -209,8 +209,8 @@ area = "associations"
 ruby = "test_eager_association_loading_with_recursive_cascading_four_levels_has_and_belongs_to_many"
 class = "CascadedEagerLoadingTest"
 kind = "def"
-status = "na(R17)"
-decision = "D47"
+status = "deferred(habtm)"
+decision = "D61"
 
 [[test]]
 id = "associations__cascaded_eager_loading__test_eager_association_loading_with_cascaded_interdependent_one_level_and_two_levels"

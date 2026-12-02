@@ -272,8 +272,8 @@ area = "associations"
 ruby = "test_has_and_belongs_to_many_reflection"
 class = "ReflectionTest"
 kind = "def"
-status = "na(R17)"
-decision = "D47"
+status = "deferred(habtm)"
+decision = "D61"
 
 [[test]]
 id = "reflection__test_has_many_through_reflection"

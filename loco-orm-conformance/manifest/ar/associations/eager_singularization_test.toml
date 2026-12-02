@@ -38,8 +38,8 @@ area = "associations"
 ruby = "test_eager_no_extra_singularization_has_and_belongs_to_many"
 class = "EagerSingularizationTest"
 kind = "def"
-status = "na(R17)"
-decision = "D47"
+status = "deferred(habtm)"
+decision = "D61"
 
 [[test]]
 id = "associations__eager_singularization__test_eager_no_extra_singularization_has_many_through_belongs_to"

@@ -21,8 +21,8 @@ area = "associations"
 ruby = "test_extension_on_habtm"
 class = "AssociationsExtensionsTest"
 kind = "def"
-status = "na(R17)"
-decision = "D47"
+status = "deferred(habtm)"
+decision = "D61"
 
 [[test]]
 id = "associations__extension__test_named_extension_on_habtm"
@@ -31,8 +31,8 @@ area = "associations"
 ruby = "test_named_extension_on_habtm"
 class = "AssociationsExtensionsTest"
 kind = "def"
-status = "na(R17)"
-decision = "D47"
+status = "deferred(habtm)"
+decision = "D61"
 
 [[test]]
 id = "associations__extension__test_named_two_extensions_on_habtm"
@@ -41,8 +41,8 @@ area = "associations"
 ruby = "test_named_two_extensions_on_habtm"
 class = "AssociationsExtensionsTest"
 kind = "def"
-status = "na(R17)"
-decision = "D47"
+status = "deferred(habtm)"
+decision = "D61"
 
 [[test]]
 id = "associations__extension__test_named_extension_and_block_on_habtm"
@@ -51,8 +51,8 @@ area = "associations"
 ruby = "test_named_extension_and_block_on_habtm"
 class = "AssociationsExtensionsTest"
 kind = "def"
-status = "na(R17)"
-decision = "D47"
+status = "deferred(habtm)"
+decision = "D61"
 
 [[test]]
 id = "associations__extension__test_extension_with_scopes"

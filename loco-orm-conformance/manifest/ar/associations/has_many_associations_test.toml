@@ -885,8 +885,8 @@ area = "associations"
 ruby = "test_create_with_bang_on_habtm_when_parent_is_new_raises"
 class = "HasManyAssociationsTest"
 kind = "def"
-status = "na(R17)"
-decision = "D47"
+status = "deferred(habtm)"
+decision = "D61"
 
 [[test]]
 id = "associations__has_many_associations__test_adding_a_mismatch_class"
