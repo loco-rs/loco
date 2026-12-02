@@ -255,7 +255,9 @@ pub async fn run_all<H: crate::app::Hooks>(
     Ok(checks)
 }
 
-/// Finds code that exists but is never reached: a file under `src/controllers`,
+/// Finds code that exists but is never reached.
+///
+/// That is a file under `src/controllers`,
 /// `workers`, `tasks`, `mailers` or `initializers` that its `mod.rs` does not
 /// declare, and a worker, task or controller that the app's hooks
 /// ([`Hooks::connect_workers`](crate::app::Hooks::connect_workers),

@@ -93,8 +93,9 @@ impl MiddlewareLayer for ErrorPages {
     }
 }
 
-/// Renders `errors/<status>.html` for a browser's error response; see the
-/// [module docs](self). Usable on its own with
+/// Renders `errors/<status>.html` for a browser's error response.
+///
+/// See the [module docs](self). Usable on its own with
 /// `axum::middleware::from_fn(error_pages_middleware)`, inside the layer
 /// that adds `ViewEngine<TeraView>`.
 pub async fn error_pages_middleware(req: Request, next: Next) -> Response {
@@ -119,7 +120,12 @@ pub async fn error_pages_middleware(req: Request, next: Next) -> Response {
 /// which prefers `Content-Type`: a browser's form post is
 /// `application/x-www-form-urlencoded` but still wants a page back.
 fn wants_html(req: &Request) -> bool {
-    if req.uri().path().ends_with(".json") {
+    if req
+        .uri()
+        .path()
+        .rsplit_once('.')
+        .is_some_and(|(_, ext)| ext.eq_ignore_ascii_case("json"))
+    {
         return false;
     }
     if matches!(req.extensions().get::<RespondTo>(), Some(RespondTo::Json)) {

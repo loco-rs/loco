@@ -119,7 +119,7 @@ impl Drop for CollectGuard {
 /// # Errors
 /// [`Error::MissingEnvVars`] when variables are missing, otherwise whatever
 /// rendering returns.
-pub(crate) fn render_config_string(tera_template: &str, file: &Path) -> Result<String> {
+pub fn render_config_string(tera_template: &str, file: &Path) -> Result<String> {
     MISSING_ENV.with(|missing| *missing.borrow_mut() = Some(BTreeSet::new()));
     let guard = CollectGuard;
     let rendered = render_string(tera_template, &serde_json::json!({}));

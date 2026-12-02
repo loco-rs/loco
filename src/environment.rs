@@ -26,8 +26,9 @@ impl From<String> for Environment {
     }
 }
 
-/// The environment name from `LOCO_ENV`, `RAILS_ENV` or `NODE_ENV`, in that
-/// order, falling back to `development`. Each is read from the real
+/// The environment name from `LOCO_ENV`, `RAILS_ENV` or `NODE_ENV`.
+///
+/// Read in that order, falling back to `development`. Each is read from the real
 /// environment first, then from the base `.env` file (only the base one: the
 /// env-specific files cannot be chosen before the environment is known).
 #[must_use]

@@ -38,7 +38,7 @@ use crate::{app::AppContext, controller::scope, Error, Result};
 
 /// A handler's identity: its type, and the type's name for messages.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(crate) struct HandlerId {
+pub struct HandlerId {
     type_id: TypeId,
     name: &'static str,
 }
@@ -211,12 +211,12 @@ fn parse(uri: &str) -> Vec<Piece<'_>> {
     while let Some(pos) = rest.find(['{', '}']) {
         literal.push_str(&rest[..pos]);
         let tail = &rest[pos..];
-        if tail.starts_with("{{") {
+        if let Some(after) = tail.strip_prefix("{{") {
             literal.push('{');
-            rest = &tail[2..];
-        } else if tail.starts_with("}}") {
+            rest = after;
+        } else if let Some(after) = tail.strip_prefix("}}") {
             literal.push('}');
-            rest = &tail[2..];
+            rest = after;
         } else if let Some(end) = tail.find('}').filter(|_| tail.starts_with('{')) {
             if !literal.is_empty() {
                 pieces.push(Piece::Literal(std::mem::take(&mut literal)));
@@ -422,10 +422,11 @@ impl RouteTable {
     pub fn path_by_name(&self, name: &str, params: &BTreeMap<String, String>) -> Result<String> {
         let mut candidates: Vec<(TypeId, &'static str)> = Vec::new();
         for entry in self.entries() {
-            if let (Some(id), Some(full)) = (entry.id, entry.handler) {
-                if name_matches(full, name) && !candidates.iter().any(|(seen, _)| *seen == id) {
-                    candidates.push((id, full));
-                }
+            if let (Some(id), Some(full)) = (entry.id, entry.handler)
+                && name_matches(full, name)
+                && !candidates.iter().any(|(seen, _)| *seen == id)
+            {
+                candidates.push((id, full));
             }
         }
         match candidates.as_slice() {
@@ -525,7 +526,7 @@ where
 /// What [`check`] found: `errors` stop the boot, `warnings` are logged once,
 /// `notes` are for `cargo loco routes` and debug logs.
 #[derive(Debug, Default, Clone, PartialEq, Eq)]
-pub(crate) struct RouteReport {
+pub struct RouteReport {
     pub(crate) errors: Vec<String>,
     pub(crate) warnings: Vec<String>,
     pub(crate) notes: Vec<String>,
@@ -552,6 +553,38 @@ impl RouteReport {
     }
 }
 
+/// One warning per handler routed at more than one path, where `path()` by
+/// handler name cannot tell which URL is meant.
+fn ambiguous_handler_warnings(entries: &[RouteEntry]) -> Vec<String> {
+    let mut warnings = Vec::new();
+    let mut by_handler: Vec<(TypeId, &'static str, Vec<&str>)> = Vec::new();
+    for entry in entries {
+        let (Some(id), Some(name)) = (entry.id, entry.handler) else {
+            continue;
+        };
+        let uri = entry.uri.as_str();
+        match by_handler.iter_mut().find(|(seen, ..)| *seen == id) {
+            Some((_, _, uris)) => {
+                if !uris.contains(&uri) {
+                    uris.push(uri);
+                }
+            }
+            None => by_handler.push((id, name, vec![uri])),
+        }
+    }
+    for (_, name, uris) in &by_handler {
+        if uris.len() > 1 {
+            warnings.push(format!(
+                "{name} is routed at {} paths ({}): path({name}, ..) is ambiguous; use \
+                 RouteTable::path_at",
+                uris.len(),
+                uris.join(", ")
+            ));
+        }
+    }
+    warnings
+}
+
 /// Finds every route conflict in one pass, where the router itself stops at
 /// the first one and names no controller.
 ///
@@ -559,7 +592,7 @@ impl RouteReport {
 /// two path patterns the same request matches (`/posts/{id}` and
 /// `/posts/{slug}`), whatever their methods, because the router keeps one
 /// tree for all methods.
-pub(crate) fn check(entries: &[RouteEntry]) -> RouteReport {
+pub fn check(entries: &[RouteEntry]) -> RouteReport {
     let mut report = RouteReport::default();
 
     let mut by_route: BTreeMap<(&str, &str), Vec<&RouteEntry>> = BTreeMap::new();
@@ -619,41 +652,17 @@ pub(crate) fn check(entries: &[RouteEntry]) -> RouteReport {
         }
     }
 
-    let mut by_handler: Vec<(TypeId, &'static str, Vec<&str>)> = Vec::new();
-    for entry in entries {
-        let (Some(id), Some(name)) = (entry.id, entry.handler) else {
-            continue;
-        };
-        let uri = entry.uri.as_str();
-        match by_handler.iter_mut().find(|(seen, ..)| *seen == id) {
-            Some((_, _, uris)) => {
-                if !uris.contains(&uri) {
-                    uris.push(uri);
-                }
-            }
-            None => by_handler.push((id, name, vec![uri])),
-        }
-    }
-    for (_, name, uris) in &by_handler {
-        if uris.len() > 1 {
-            report.warnings.push(format!(
-                "{name} is routed at {} paths ({}): path({name}, ..) is ambiguous; use \
-                 RouteTable::path_at",
-                uris.len(),
-                uris.join(", ")
-            ));
-        }
-    }
+    report.warnings.extend(ambiguous_handler_warnings(entries));
 
     for uri in by_uri.keys() {
-        if let Some(twin) = uri.strip_suffix('/').filter(|twin| !twin.is_empty()) {
-            if by_uri.contains_key(twin) {
-                report.warnings.push(format!(
-                    "{twin} and {uri} are different routes: {}; {}",
-                    at(twin),
-                    at(uri)
-                ));
-            }
+        if let Some(twin) = uri.strip_suffix('/').filter(|twin| !twin.is_empty())
+            && by_uri.contains_key(twin)
+        {
+            report.warnings.push(format!(
+                "{twin} and {uri} are different routes: {}; {}",
+                at(twin),
+                at(uri)
+            ));
         }
         if let Some(wildcard_at) = uri.find("{*") {
             let prefix = &uri[..wildcard_at];
@@ -690,7 +699,7 @@ pub(crate) fn check(entries: &[RouteEntry]) -> RouteReport {
 }
 
 /// Logs what [`check`] found that does not stop the boot.
-pub(crate) fn log_report(report: &RouteReport) {
+pub fn log_report(report: &RouteReport) {
     if !report.warnings.is_empty() {
         tracing::warn!("{}", report.warning_message());
     }
@@ -713,7 +722,7 @@ pub(crate) fn log_report(report: &RouteReport) {
 /// The journal is a thread-local: `Hooks::routes` is a sync fn, so the routes
 /// are built and mounted on one thread. Routes built on another thread get no
 /// identity.
-pub(crate) mod journal {
+pub mod journal {
     use std::cell::RefCell;
 
     use axum::http::Method;
@@ -750,7 +759,7 @@ pub(crate) mod journal {
 
     /// An owned copy of `uri` that always has a buffer, so that it has an
     /// address the journal can key on (an empty `String` has none).
-    pub(crate) fn owned_uri(uri: &str) -> String {
+    pub fn owned_uri(uri: &str) -> String {
         let mut owned = String::with_capacity(uri.len().max(1));
         owned.push_str(uri);
         owned
@@ -758,7 +767,7 @@ pub(crate) mod journal {
 
     /// Notes that the route at `uri` runs the handler `id`.
     #[allow(clippy::ptr_arg)]
-    pub(crate) fn record(uri: &String, method: &Method, id: HandlerId) {
+    pub fn record(uri: &String, method: &Method, id: HandlerId) {
         let Some(key) = key(uri) else { return };
         with_notes(|notes| {
             notes.retain(|note| note.key != key);
@@ -777,7 +786,7 @@ pub(crate) mod journal {
     /// A new `uri` string with no identity: whatever was noted at its
     /// address is stale.
     #[allow(clippy::ptr_arg)]
-    pub(crate) fn forget(uri: &String) {
+    pub fn forget(uri: &String) {
         let Some(key) = key(uri) else { return };
         with_notes(|notes| notes.retain(|note| note.key != key));
     }
@@ -785,7 +794,7 @@ pub(crate) mod journal {
     /// The route at `from` now lives at `to`: `nest` rewrote its uri
     /// (`moved`), or the handler was cloned (`!moved`, both are routes).
     #[allow(clippy::ptr_arg)]
-    pub(crate) fn follow(from: &String, to: &String, moved: bool) {
+    pub fn follow(from: &String, to: &String, moved: bool) {
         let Some(to_key) = key(to) else { return };
         with_notes(|notes| {
             notes.retain(|note| note.key != to_key);
@@ -814,7 +823,7 @@ pub(crate) mod journal {
     /// Takes the identity noted for the route at `uri`, if the note still
     /// describes it: same buffer, same text, same single method.
     #[allow(clippy::ptr_arg)]
-    pub(crate) fn claim(uri: &String, actions: &[Method]) -> Option<HandlerId> {
+    pub fn claim(uri: &String, actions: &[Method]) -> Option<HandlerId> {
         let key = key(uri)?;
         with_notes(|notes| {
             let index = notes.iter().position(|note| note.key == key)?;
@@ -826,16 +835,16 @@ pub(crate) mod journal {
 
     /// Runs `build` (the app's `Hooks::routes`) on a fresh journal, so the
     /// table holds only what that call built and mounted.
-    pub(crate) fn fresh<R>(build: impl FnOnce() -> R) -> R {
+    pub fn fresh<R>(build: impl FnOnce() -> R) -> R {
         with_notes(Vec::clear);
-        let built = build();
+        let result = build();
         with_notes(Vec::clear);
-        built
+        result
     }
 }
 
 /// The Tera side of [`path`].
-pub(crate) mod tera_functions {
+pub mod tera_functions {
     use std::collections::BTreeMap;
 
     use tera::{Kwargs, State, TeraResult, Value};

@@ -44,7 +44,7 @@ const PRODUCTION: &str = "production";
 
 /// The values read from `.env*` files, and which files they came from.
 #[derive(Debug, Default)]
-pub(crate) struct Dotenv {
+pub struct Dotenv {
     vars: HashMap<String, String>,
     files: Vec<PathBuf>,
 }
@@ -67,7 +67,7 @@ static DOTENV: OnceLock<Dotenv> = OnceLock::new();
 
 /// Reads an environment variable: the real process environment first, then
 /// the `.env` overlay loaded by [`load_dotenv`].
-pub(crate) fn var(name: &str) -> Option<String> {
+pub fn var(name: &str) -> Option<String> {
     DOTENV
         .get()
         .map_or_else(|| std::env::var(name).ok(), |dotenv| dotenv.lookup(name))
@@ -76,7 +76,7 @@ pub(crate) fn var(name: &str) -> Option<String> {
 /// Loads the `.env*` overlay for `env` from the current directory. Only the
 /// first call in a process does anything; config is loaded for one
 /// environment per process.
-pub(crate) fn load_dotenv(env: &str) {
+pub fn load_dotenv(env: &str) {
     DOTENV.get_or_init(|| {
         let allow_production = std::env::var(LOCO_DOTENV).as_deref() == Ok("1");
         let dir = std::env::current_dir().unwrap_or_else(|_| PathBuf::from("."));
@@ -85,14 +85,14 @@ pub(crate) fn load_dotenv(env: &str) {
 }
 
 /// The overlay as loaded, or `None` if [`load_dotenv`] has not run yet.
-pub(crate) fn loaded() -> Option<&'static Dotenv> {
+pub fn loaded() -> Option<&'static Dotenv> {
     DOTENV.get()
 }
 
 /// Reads `name` for choosing the environment itself (`LOCO_ENV` and
 /// friends). The environment is not known yet, so only the base `.env` is
 /// consulted, and nothing is cached.
-pub(crate) fn base_var(name: &str) -> Option<String> {
+pub fn base_var(name: &str) -> Option<String> {
     std::env::var(name).ok().or_else(|| {
         let dir = std::env::current_dir().ok()?;
         read_file(&dir.join(".env"))?.remove(name)
@@ -101,7 +101,7 @@ pub(crate) fn base_var(name: &str) -> Option<String> {
 
 /// Builds the overlay from `dir` without touching the process-wide one, so
 /// tests can run side by side.
-pub(crate) fn load_dotenv_from(dir: &Path, env: &str, allow_production: bool) -> Dotenv {
+pub fn load_dotenv_from(dir: &Path, env: &str, allow_production: bool) -> Dotenv {
     let mut dotenv = Dotenv::default();
     if env == PRODUCTION && !allow_production {
         return dotenv;

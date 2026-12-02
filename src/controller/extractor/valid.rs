@@ -208,6 +208,8 @@ impl<T: DeserializeOwned> ValidPayload for axum::extract::Query<T> {
         &self.0
     }
 
+    // The trait method is `async`; nothing here awaits.
+    #[allow(clippy::unused_async_trait_impl)]
     async fn extract<S: Send + Sync>(req: Request, _state: &S) -> Result<(Self, Bytes), Error> {
         let raw = Bytes::copy_from_slice(req.uri().query().unwrap_or_default().as_bytes());
         let payload = Self::try_from_uri(req.uri())
@@ -392,7 +394,9 @@ pub trait ValidateWith: Send + Sync {
     ) -> impl Future<Output = crate::Result<()>> + Send;
 }
 
-/// Collects the failures of database-backed rules. [`ValidWith`] hands one
+/// Collects the failures of database-backed rules.
+///
+/// [`ValidWith`] hands one
 /// to [`ValidateWith::validate_with`]; build one yourself with
 /// [`Rules::new`] for a check the extractor cannot make, such as an update
 /// that needs the id from the path.

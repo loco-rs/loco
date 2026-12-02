@@ -29,7 +29,7 @@ use crate::{
 
 /// What the hooks registered while the recorder was installed.
 #[derive(Debug, Default, Clone, PartialEq, Eq)]
-pub(crate) struct Recorded {
+pub struct Recorded {
     /// `type_name` of each worker passed to `Queue::register*`.
     pub workers: Vec<String>,
     /// `type_name` of each task passed to `Tasks::register`.
@@ -46,7 +46,7 @@ tokio::task_local! {
 
 /// Applies `f` to the recorder of the running `check_wiring`; does nothing
 /// anywhere else (a failed `try_with`).
-pub(crate) fn record(f: impl FnOnce(&mut Recorded)) {
+pub fn record(f: impl FnOnce(&mut Recorded)) {
     let _ = RECORDER.try_with(|cell| f(&mut cell.borrow_mut()));
 }
 
@@ -358,7 +358,7 @@ async fn record_hooks<H: Hooks>(ctx: &AppContext) -> (Recorded, Vec<Check>) {
         .await
 }
 
-pub(crate) async fn check<H: Hooks>(ctx: &AppContext, root: &Path) -> Result<Vec<Check>> {
+pub async fn check<H: Hooks>(ctx: &AppContext, root: &Path) -> Result<Vec<Check>> {
     if !root.join("src").is_dir() {
         return Ok(vec![make_check(
             CheckStatus::NotConfigure,

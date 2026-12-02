@@ -355,7 +355,7 @@ impl CacheDriver for Database {
     /// that shares the database.
     async fn try_lock(&self, key: &str, token: &str, ttl: Duration) -> CacheResult<bool> {
         let now = self.now_ms();
-        let taken = self
+        let acquired = self
             .exec(
                 &format!(
                     "INSERT INTO {TABLE} (\"key\", value, expires_at, created_at) \
@@ -375,7 +375,7 @@ impl CacheDriver for Database {
             .await?
             == 1;
         self.sweep_if_due().await?;
-        Ok(taken)
+        Ok(acquired)
     }
 
     /// Compare-and-expire in one `UPDATE`: the row changes only while it

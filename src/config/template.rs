@@ -57,7 +57,7 @@ pub fn render(content: &str) -> Result<String> {
 }
 
 /// `render`, naming `file` in a missing-variables error.
-pub(crate) fn render_file(content: &str, file: &Path) -> Result<String> {
+pub fn render_file(content: &str, file: &Path) -> Result<String> {
     warn_legacy_delimiters(content, &mut std::io::stderr());
 
     let translated = to_tera_syntax(content)?;

@@ -42,7 +42,6 @@ use crate::Error;
 ///         .route("/users", post(create_user))
 /// }
 /// ```
-
 #[deprecated(
     since = "1.5.0",
     note = "use `Valid<Json<T>>` (or `Valid<Form<T>>` / `Valid<Query<T>>`); see recipes/endpoint.md"
@@ -77,7 +76,6 @@ pub struct JsonValidateWithMessage<T>(pub T);
 ///         .route("/users", post(create_user))
 /// }
 /// ```
-
 #[deprecated(
     since = "1.5.0",
     note = "use `Valid<Json<T>>` (or `Valid<Form<T>>` / `Valid<Query<T>>`); see recipes/endpoint.md"
@@ -113,7 +111,6 @@ pub struct FormValidateWithMessage<T>(pub T);
 ///         .route("/users", post(create_user))
 /// }
 /// ```
-
 #[deprecated(
     since = "1.5.0",
     note = "use `Valid<Json<T>>` (or `Valid<Form<T>>` / `Valid<Query<T>>`); see recipes/endpoint.md"
@@ -148,7 +145,6 @@ pub struct JsonValidate<T>(pub T);
 ///         .route("/users", post(create_user))
 /// }
 /// ```
-
 #[deprecated(
     since = "1.5.0",
     note = "use `Valid<Json<T>>` (or `Valid<Form<T>>` / `Valid<Query<T>>`); see recipes/endpoint.md"
@@ -183,7 +179,6 @@ pub struct FormValidate<T>(pub T);
 ///         .route("/users", get(get_user))
 /// }
 /// ```
-
 #[deprecated(
     since = "1.5.0",
     note = "use `Valid<Json<T>>` (or `Valid<Form<T>>` / `Valid<Query<T>>`); see recipes/endpoint.md"
@@ -219,7 +214,6 @@ pub struct QueryValidateWithMessage<T>(pub T);
 ///         .route("/users", get(get_user))
 /// }
 /// ```
-
 #[deprecated(
     since = "1.5.0",
     note = "use `Valid<Json<T>>` (or `Valid<Form<T>>` / `Valid<Query<T>>`); see recipes/endpoint.md"

@@ -578,9 +578,9 @@ async fn setup_routes<H: Hooks>(
     let app = H::before_routes(app_context).await?;
     // On a fresh route journal, so the route table holds exactly what this
     // call builds and mounts.
-    let routes = journal::fresh(|| H::routes(app_context));
-    let app = routes.to_router::<H>(app_context.clone(), app)?;
-    let mut router = H::after_routes(app, app_context).await?;
+    let declared = journal::fresh(|| H::routes(app_context));
+    let mounted = declared.to_router::<H>(app_context.clone(), app)?;
+    let mut router = H::after_routes(mounted, app_context).await?;
 
     for initializer in initializers {
         router = initializer.after_routes(router, app_context).await?;

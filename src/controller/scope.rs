@@ -19,14 +19,14 @@ tokio::task_local! {
 
 /// Runs `future` with `errors` as the config error responses are built from.
 #[allow(clippy::future_not_send)]
-pub(crate) async fn with_errors<F: Future>(errors: Arc<Errors>, future: F) -> F::Output {
+pub async fn with_errors<F: Future>(errors: Arc<Errors>, future: F) -> F::Output {
     ERRORS.scope(errors, future).await
 }
 
 /// How the request being served answers a failed validation. Outside a
 /// request (a unit test calling `into_response()` directly) it is the
 /// default, [`ValidationResponse::Legacy`].
-pub(crate) fn validation_response() -> ValidationResponse {
+pub fn validation_response() -> ValidationResponse {
     ERRORS
         .try_with(|errors| errors.validation_response)
         .unwrap_or_default()
@@ -34,11 +34,11 @@ pub(crate) fn validation_response() -> ValidationResponse {
 
 /// Runs `future` with `routes` as the table `path()` builds URLs from.
 #[allow(clippy::future_not_send)]
-pub(crate) async fn with_routes<F: Future>(routes: RouteTable, future: F) -> F::Output {
+pub async fn with_routes<F: Future>(routes: RouteTable, future: F) -> F::Output {
     ROUTES.scope(routes, future).await
 }
 
 /// The route table of the request being served; `None` outside a request.
-pub(crate) fn routes() -> Option<RouteTable> {
+pub fn routes() -> Option<RouteTable> {
     ROUTES.try_with(Clone::clone).ok()
 }

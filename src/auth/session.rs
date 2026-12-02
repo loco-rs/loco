@@ -606,6 +606,43 @@ impl Session {
         Ok(jar)
     }
 
+    /// Adds the flash cookie to the jar when there is a flash to carry.
+    fn with_flash(
+        jar: SignedCookies,
+        flash: Option<FlashData>,
+        name: &str,
+    ) -> Result<SignedCookies> {
+        match flash {
+            Some(flash) if !flash.is_empty() => {
+                let cookie = jar.options().clone().with_max_age(None).cookie(
+                    flash_cookie_name(name),
+                    cookies::seal(&flash, FLASH_SEAL_TTL)?,
+                );
+                Ok(jar.add(cookie))
+            }
+            _ => Ok(jar),
+        }
+    }
+
+    /// The cookies for a session kept entirely in a signed cookie.
+    fn cookie_only(
+        jar: SignedCookies,
+        data: &BTreeMap<String, Value>,
+        name: String,
+        max_age: u64,
+        dirty: bool,
+    ) -> Result<(SignedCookies, Option<Pending>)> {
+        if !dirty {
+            return Ok((jar, None));
+        }
+        if data.is_empty() {
+            return Ok((jar.remove(&name), None));
+        }
+        let value = cookies::seal(data, max_age)?;
+        let cookie = jar.options().cookie(name, value);
+        Ok((jar.add(cookie), None))
+    }
+
     /// The cookies to send and the store writes to make.
     fn finalize(self) -> Result<(SignedCookies, Option<Pending>)> {
         let Self {
@@ -618,26 +655,9 @@ impl Session {
             server,
             flash,
         } = self;
-        let jar = match flash {
-            Some(flash) if !flash.is_empty() => {
-                let cookie = jar.options().clone().with_max_age(None).cookie(
-                    flash_cookie_name(&name),
-                    cookies::seal(&flash, FLASH_SEAL_TTL)?,
-                );
-                jar.add(cookie)
-            }
-            _ => jar,
-        };
+        let jar = Self::with_flash(jar, flash, &name)?;
         let Some(server) = server else {
-            if !dirty {
-                return Ok((jar, None));
-            }
-            if data.is_empty() {
-                return Ok((jar.remove(&name), None));
-            }
-            let value = cookies::seal(&data, max_age)?;
-            let cookie = jar.options().cookie(name, value);
-            return Ok((jar.add(cookie), None));
+            return Self::cookie_only(jar, &data, name, max_age, dirty);
         };
         if !dirty {
             return Ok((jar, None));
@@ -836,6 +856,8 @@ impl Flash {
 impl<S: Send + Sync> FromRequestParts<S> for Flash {
     type Rejection = std::convert::Infallible;
 
+    // The trait method is `async`; nothing here awaits.
+    #[allow(clippy::unused_async_trait_impl)]
     async fn from_request_parts(parts: &mut Parts, _state: &S) -> Result<Self, Self::Rejection> {
         Ok(parts
             .extensions

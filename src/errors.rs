@@ -329,8 +329,9 @@ pub mod __private {
     pub use axum::http::StatusCode;
 }
 
-/// The `snake_case` code a status answers with when nothing more specific is
-/// given: `"not_found"` for `404`, `"conflict"` for `409`,
+/// The `snake_case` code a status answers with when nothing more specific is given.
+///
+/// `"not_found"` for `404`, `"conflict"` for `409`,
 /// `"internal_server_error"` for `500`. The same words the framework's own
 /// error bodies use.
 ///
