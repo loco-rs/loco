@@ -11,7 +11,8 @@ area = "migrations"
 ruby = "test_schema_migration_is_different_for_different_connections"
 class = "MultiDbMigratorTest"
 kind = "def"
-status = "na(R07)"
+status = "na(R09)"
+tags = ["t1e:was:na(R07)"]
 
 [[test]]
 id = "multi_db_migrator__test_finds_migrations"
@@ -56,7 +57,8 @@ area = "migrations"
 ruby = "test_migrator_db_has_no_schema_migrations_table"
 class = "MultiDbMigratorTest"
 kind = "def"
-status = "port"
+status = "deferred(schema-reflection)"
+tags = ["t1e:was:port"]
 
 [[test]]
 id = "multi_db_migrator__test_migrator_forward"

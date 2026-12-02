@@ -83,44 +83,36 @@ area = "querying"
 ruby = "test_cast_values_returns_rows_after_type_casting"
 class = "ActiveRecord::ResultTest"
 kind = "test"
-status = "port"
+status = "deferred(schema-reflection)"
 decision = "D61"
-tags = ["was:na(R11)"]
-
-[[test]]
+tags = ["was:na(R11)", "t1e:was:port"][[test]]
 id = "result__test_cast_values_uses_identity_type_for_unknown_types"
 src = "result_test.rb:92"
 area = "querying"
 ruby = "test_cast_values_uses_identity_type_for_unknown_types"
 class = "ActiveRecord::ResultTest"
 kind = "test"
-status = "port"
+status = "deferred(schema-reflection)"
 decision = "D61"
-tags = ["was:na(R11)"]
-
-[[test]]
+tags = ["was:na(R11)", "t1e:was:port"][[test]]
 id = "result__test_cast_values_returns_single_dimensional_array_if_single_column"
 src = "result_test.rb:101"
 area = "querying"
 ruby = "test_cast_values_returns_single_dimensional_array_if_single_column"
 class = "ActiveRecord::ResultTest"
 kind = "test"
-status = "port"
+status = "deferred(schema-reflection)"
 decision = "D61"
-tags = ["was:na(R11)"]
-
-[[test]]
+tags = ["was:na(R11)", "t1e:was:port"][[test]]
 id = "result__test_cast_values_can_receive_types_to_use_instead"
 src = "result_test.rb:110"
 area = "querying"
 ruby = "test_cast_values_can_receive_types_to_use_instead"
 class = "ActiveRecord::ResultTest"
 kind = "test"
-status = "port"
+status = "deferred(schema-reflection)"
 decision = "D61"
-tags = ["was:na(R11)"]
-
-[[test]]
+tags = ["was:na(R11)", "t1e:was:port"][[test]]
 id = "result__test_each_when_two_columns_have_the_same_name"
 src = "result_test.rb:119"
 area = "querying"
@@ -145,6 +137,6 @@ area = "querying"
 ruby = "test_column_types_handles_nil_types_in_the_column_types_array"
 class = "ActiveRecord::ResultTest"
 kind = "test"
-status = "port"
+status = "deferred(schema-reflection)"
 decision = "D61"
-tags = ["was:na(R11)"]
+tags = ["was:na(R11)", "t1e:was:port"]

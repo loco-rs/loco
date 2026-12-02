@@ -56,7 +56,8 @@ area = "arel"
 ruby = "test_insert inserts false"
 class = "Arel::InsertManagerTest"
 kind = "it"
-status = "port"
+status = "na(R12)"
+tags = ["t1e:was:port"]
 
 [[test]]
 id = "arel__insert_manager__test_insert_inserts_null"
@@ -65,7 +66,8 @@ area = "arel"
 ruby = "test_insert inserts null"
 class = "Arel::InsertManagerTest"
 kind = "it"
-status = "port"
+status = "na(R12)"
+tags = ["t1e:was:port"]
 
 [[test]]
 id = "arel__insert_manager__test_insert_inserts_time"
@@ -74,7 +76,8 @@ area = "arel"
 ruby = "test_insert inserts time"
 class = "Arel::InsertManagerTest"
 kind = "it"
-status = "port"
+status = "na(R12)"
+tags = ["t1e:was:port"]
 
 [[test]]
 id = "arel__insert_manager__test_insert_takes_a_list_of_lists"
@@ -83,7 +86,8 @@ area = "arel"
 ruby = "test_insert takes a list of lists"
 class = "Arel::InsertManagerTest"
 kind = "it"
-status = "port"
+status = "na(R12)"
+tags = ["t1e:was:port"]
 
 [[test]]
 id = "arel__insert_manager__test_insert_defaults_the_table"
@@ -92,7 +96,8 @@ area = "arel"
 ruby = "test_insert defaults the table"
 class = "Arel::InsertManagerTest"
 kind = "it"
-status = "port"
+status = "na(R12)"
+tags = ["t1e:was:port"]
 
 [[test]]
 id = "arel__insert_manager__test_insert_noop_for_empty_list"
@@ -101,7 +106,8 @@ area = "arel"
 ruby = "test_insert noop for empty list"
 class = "Arel::InsertManagerTest"
 kind = "it"
-status = "port"
+status = "na(R12)"
+tags = ["t1e:was:port"]
 
 [[test]]
 id = "arel__insert_manager__test_insert_is_chainable"
@@ -146,7 +152,8 @@ area = "arel"
 ruby = "test_values converts to sql"
 class = "Arel::InsertManagerTest"
 kind = "it"
-status = "port"
+status = "na(R12)"
+tags = ["t1e:was:port"]
 
 [[test]]
 id = "arel__insert_manager__test_values_accepts_sql_literals"
@@ -164,7 +171,8 @@ area = "arel"
 ruby = "test_combo combines columns and values list in order"
 class = "Arel::InsertManagerTest"
 kind = "it"
-status = "port"
+status = "na(R12)"
+tags = ["t1e:was:port"]
 
 [[test]]
 id = "arel__insert_manager__test_select_accepts_a_select_query_in_place_of_a_values_clause"
@@ -173,4 +181,6 @@ area = "arel"
 ruby = "test_select accepts a select query in place of a VALUES clause"
 class = "Arel::InsertManagerTest"
 kind = "it"
-status = "port"
+status = "na(R12)"
+tags = ["t1e:was:port"]
+

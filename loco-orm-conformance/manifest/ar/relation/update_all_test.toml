@@ -11,7 +11,8 @@ area = "querying"
 ruby = "test_update_all_with_scope"
 class = "UpdateAllTest"
 kind = "def"
-status = "port"
+status = "deferred(update-all-joined-expr)"
+tags = ["t1e:was:port"]
 
 [[test]]
 id = "relation__update_all__test_update_all_with_non_standard_table_name"
@@ -38,7 +39,8 @@ area = "querying"
 ruby = "test_update_all_with_group_by"
 class = "UpdateAllTest"
 kind = "def"
-status = "port"
+status = "deferred(update-all-joined-expr)"
+tags = ["t1e:was:port"]
 
 [[test]]
 id = "relation__update_all__test_update_all_with_group_by_and_having_without_joins"
@@ -56,7 +58,8 @@ area = "querying"
 ruby = "test_update_all_with_joins_and_limit"
 class = "UpdateAllTest"
 kind = "def"
-status = "port"
+status = "deferred(update-all-joined-expr)"
+tags = ["t1e:was:port"]
 
 [[test]]
 id = "relation__update_all__test_update_all_with_unpermitted_relation_raises_error"
@@ -83,7 +86,8 @@ area = "querying"
 ruby = "test_dynamic_update_all_with_a_through_join"
 class = "UpdateAllTest"
 kind = "def"
-status = "port"
+status = "deferred(update-all-joined-expr)"
+tags = ["t1e:was:port"]
 
 [[test]]
 id = "relation__update_all__test_dynamic_update_all_with_one_join_on_the_target_and_one_indirect_join"
@@ -110,7 +114,8 @@ area = "querying"
 ruby = "test_update_all_with_left_joins"
 class = "UpdateAllTest"
 kind = "def"
-status = "port"
+status = "deferred(update-all-joined-expr)"
+tags = ["t1e:was:port"]
 
 [[test]]
 id = "relation__update_all__test_update_all_with_left_outer_joins_can_reference_joined_table"
@@ -137,7 +142,8 @@ area = "querying"
 ruby = "test_update_all_with_self_left_joins_can_reference_joined_table"
 class = "UpdateAllTest"
 kind = "def"
-status = "port"
+status = "deferred(update-all-joined-expr)"
+tags = ["t1e:was:port"]
 
 [[test]]
 id = "relation__update_all__test_update_all_with_left_joins_composite_primary_key_can_reference_joined_table"
@@ -146,7 +152,8 @@ area = "querying"
 ruby = "test_update_all_with_left_joins_composite_primary_key_can_reference_joined_table"
 class = "UpdateAllTest"
 kind = "def"
-status = "port"
+status = "deferred(update-all-joined-expr)"
+tags = ["t1e:was:port"]
 
 [[test]]
 id = "relation__update_all__test_update_all_with_left_joins_unqualified_set_reference_is_ambiguous"
@@ -173,7 +180,8 @@ area = "querying"
 ruby = "test_update_all_with_includes"
 class = "UpdateAllTest"
 kind = "def"
-status = "port"
+status = "deferred(update-all-joined-expr)"
+tags = ["t1e:was:port"]
 
 [[test]]
 id = "relation__update_all__test_update_all_with_joins_and_limit_and_order"
@@ -182,7 +190,8 @@ area = "querying"
 ruby = "test_update_all_with_joins_and_limit_and_order"
 class = "UpdateAllTest"
 kind = "def"
-status = "port"
+status = "deferred(update-all-joined-expr)"
+tags = ["t1e:was:port"]
 
 [[test]]
 id = "relation__update_all__test_update_all_with_joins_and_offset_and_order"
@@ -191,7 +200,8 @@ area = "querying"
 ruby = "test_update_all_with_joins_and_offset_and_order"
 class = "UpdateAllTest"
 kind = "def"
-status = "port"
+status = "deferred(update-all-joined-expr)"
+tags = ["t1e:was:port"]
 
 [[test]]
 id = "relation__update_all__test_update_counters_with_joins"
@@ -200,7 +210,8 @@ area = "querying"
 ruby = "test_update_counters_with_joins"
 class = "UpdateAllTest"
 kind = "def"
-status = "port"
+status = "deferred(update-all-joined-expr)"
+tags = ["t1e:was:port"]
 
 [[test]]
 id = "relation__update_all__test_touch_all_updates_records_timestamps"
@@ -328,7 +339,8 @@ area = "querying"
 ruby = "test_update_all_composite_model_with_join_subquery"
 class = "UpdateAllTest"
 kind = "def"
-status = "port"
+status = "deferred(update-all-joined-expr)"
+tags = ["t1e:was:port"]
 
 [[test]]
 id = "relation__update_all__test_update_all_ignores_order_without_limit_from_association"
@@ -355,7 +367,8 @@ area = "querying"
 ruby = "test_update_all_with_order_and_limit_updates_subset_only"
 class = "UpdateAllTest"
 kind = "def"
-status = "port"
+status = "deferred(association-scope)"
+tags = ["t1e:was:port"]
 
 [[test]]
 id = "relation__update_all__test_update_all_with_order_and_limit_and_offset_updates_subset_only"
@@ -364,4 +377,6 @@ area = "querying"
 ruby = "test_update_all_with_order_and_limit_and_offset_updates_subset_only"
 class = "UpdateAllTest"
 kind = "def"
-status = "port"
+status = "deferred(association-scope)"
+tags = ["t1e:was:port"]
+

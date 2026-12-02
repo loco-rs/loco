@@ -119,7 +119,8 @@ area = "migrations"
 ruby = "test_invert_create_table_with_if_not_exists"
 class = "ActiveRecord::Migration::CommandRecorderTest"
 kind = "def"
-status = "port"
+status = "deferred(ddl-if-exists)"
+tags = ["t1e:was:port"]
 
 [[test]]
 id = "migration__command_recorder__test_invert_create_table_with_options_and_block"
@@ -146,7 +147,8 @@ area = "migrations"
 ruby = "test_invert_drop_table_with_if_exists"
 class = "ActiveRecord::Migration::CommandRecorderTest"
 kind = "def"
-status = "port"
+status = "deferred(ddl-if-exists)"
+tags = ["t1e:was:port"]
 
 [[test]]
 id = "migration__command_recorder__test_invert_drop_table_without_a_block_nor_option"
@@ -164,7 +166,8 @@ area = "migrations"
 ruby = "test_invert_drop_table_with_multiple_tables"
 class = "ActiveRecord::Migration::CommandRecorderTest"
 kind = "def"
-status = "port"
+status = "compile-fail"
+tags = ["t1e:was:port"]
 
 [[test]]
 id = "migration__command_recorder__test_invert_drop_table_with_multiple_tables_and_options"
@@ -173,7 +176,8 @@ area = "migrations"
 ruby = "test_invert_drop_table_with_multiple_tables_and_options"
 class = "ActiveRecord::Migration::CommandRecorderTest"
 kind = "def"
-status = "port"
+status = "compile-fail"
+tags = ["t1e:was:port"]
 
 [[test]]
 id = "migration__command_recorder__test_invert_drop_table_with_multiple_tables_and_block"
@@ -182,7 +186,8 @@ area = "migrations"
 ruby = "test_invert_drop_table_with_multiple_tables_and_block"
 class = "ActiveRecord::Migration::CommandRecorderTest"
 kind = "def"
-status = "port"
+status = "compile-fail"
+tags = ["t1e:was:port"]
 
 [[test]]
 id = "migration__command_recorder__test_invert_create_join_table"
@@ -236,7 +241,8 @@ area = "migrations"
 ruby = "test_invert_add_column_if_not_exists"
 class = "ActiveRecord::Migration::CommandRecorderTest"
 kind = "def"
-status = "port"
+status = "deferred(ddl-if-exists)"
+tags = ["t1e:was:port"]
 
 [[test]]
 id = "migration__command_recorder__test_invert_change_column"
@@ -569,8 +575,9 @@ area = "migrations"
 ruby = "test_invert_enable_extension"
 class = "ActiveRecord::Migration::CommandRecorderTest"
 kind = "def"
-status = "port"
+status = "deferred(pg-extensions)"
 dialects = ["postgres"]
+tags = ["t1e:was:port"]
 
 [[test]]
 id = "migration__command_recorder__test_invert_disable_extension"
@@ -579,8 +586,9 @@ area = "migrations"
 ruby = "test_invert_disable_extension"
 class = "ActiveRecord::Migration::CommandRecorderTest"
 kind = "def"
-status = "port"
+status = "deferred(pg-extensions)"
 dialects = ["postgres"]
+tags = ["t1e:was:port"]
 
 [[test]]
 id = "migration__command_recorder__test_invert_create_schema"
@@ -589,8 +597,9 @@ area = "migrations"
 ruby = "test_invert_create_schema"
 class = "ActiveRecord::Migration::CommandRecorderTest"
 kind = "def"
-status = "port"
+status = "deferred(pg-schemas)"
 dialects = ["postgres"]
+tags = ["t1e:was:port"]
 
 [[test]]
 id = "migration__command_recorder__test_invert_drop_schema"
@@ -599,8 +608,9 @@ area = "migrations"
 ruby = "test_invert_drop_schema"
 class = "ActiveRecord::Migration::CommandRecorderTest"
 kind = "def"
-status = "port"
+status = "deferred(pg-schemas)"
 dialects = ["postgres"]
+tags = ["t1e:was:port"]
 
 [[test]]
 id = "migration__command_recorder__test_invert_add_foreign_key"
@@ -645,7 +655,8 @@ area = "migrations"
 ruby = "test_invert_remove_foreign_key_if_exists"
 class = "ActiveRecord::Migration::CommandRecorderTest"
 kind = "def"
-status = "port"
+status = "deferred(ddl-if-exists)"
+tags = ["t1e:was:port"]
 
 [[test]]
 id = "migration__command_recorder__test_invert_add_foreign_key_with_column_and_name"
@@ -735,7 +746,8 @@ area = "migrations"
 ruby = "test_invert_add_check_constraint_if_not_exists"
 class = "ActiveRecord::Migration::CommandRecorderTest"
 kind = "def"
-status = "port"
+status = "deferred(ddl-if-exists)"
+tags = ["t1e:was:port"]
 
 [[test]]
 id = "migration__command_recorder__test_invert_remove_check_constraint"
@@ -762,7 +774,8 @@ area = "migrations"
 ruby = "test_invert_remove_check_constraint_if_exists"
 class = "ActiveRecord::Migration::CommandRecorderTest"
 kind = "def"
-status = "port"
+status = "deferred(ddl-if-exists)"
+tags = ["t1e:was:port"]
 
 [[test]]
 id = "migration__command_recorder__test_invert_add_unique_constraint_constraint_with_using_index"
@@ -771,7 +784,8 @@ area = "migrations"
 ruby = "test_invert_add_unique_constraint_constraint_with_using_index"
 class = "ActiveRecord::Migration::CommandRecorderTest"
 kind = "def"
-status = "port"
+status = "deferred(unique-constraint)"
+tags = ["t1e:was:port"]
 
 [[test]]
 id = "migration__command_recorder__test_invert_remove_unique_constraint_constraint"
@@ -780,7 +794,8 @@ area = "migrations"
 ruby = "test_invert_remove_unique_constraint_constraint"
 class = "ActiveRecord::Migration::CommandRecorderTest"
 kind = "def"
-status = "port"
+status = "deferred(unique-constraint)"
+tags = ["t1e:was:port"]
 
 [[test]]
 id = "migration__command_recorder__test_invert_remove_unique_constraint_constraint_without_options"
@@ -789,7 +804,8 @@ area = "migrations"
 ruby = "test_invert_remove_unique_constraint_constraint_without_options"
 class = "ActiveRecord::Migration::CommandRecorderTest"
 kind = "def"
-status = "port"
+status = "deferred(unique-constraint)"
+tags = ["t1e:was:port"]
 
 [[test]]
 id = "migration__command_recorder__test_invert_remove_unique_constraint_constraint_without_columns"
@@ -798,7 +814,8 @@ area = "migrations"
 ruby = "test_invert_remove_unique_constraint_constraint_without_columns"
 class = "ActiveRecord::Migration::CommandRecorderTest"
 kind = "def"
-status = "port"
+status = "deferred(unique-constraint)"
+tags = ["t1e:was:port"]
 
 [[test]]
 id = "migration__command_recorder__test_invert_create_enum"
@@ -834,8 +851,9 @@ area = "migrations"
 ruby = "test_invert_rename_enum"
 class = "ActiveRecord::Migration::CommandRecorderTest"
 kind = "def"
-status = "port"
+status = "deferred(enum-rename)"
 dialects = ["postgres"]
+tags = ["t1e:was:port"]
 
 [[test]]
 id = "migration__command_recorder__test_invert_rename_enum_with_to_option"
@@ -844,8 +862,9 @@ area = "migrations"
 ruby = "test_invert_rename_enum_with_to_option"
 class = "ActiveRecord::Migration::CommandRecorderTest"
 kind = "def"
-status = "port"
+status = "deferred(enum-rename)"
 dialects = ["postgres"]
+tags = ["t1e:was:port"]
 
 [[test]]
 id = "migration__command_recorder__test_invert_add_enum_value"
@@ -863,8 +882,9 @@ area = "migrations"
 ruby = "test_invert_rename_enum_value"
 class = "ActiveRecord::Migration::CommandRecorderTest"
 kind = "def"
-status = "port"
+status = "deferred(enum-rename)"
 dialects = ["postgres"]
+tags = ["t1e:was:port"]
 
 [[test]]
 id = "migration__command_recorder__test_invert_rename_enum_value_without_from"
@@ -873,8 +893,9 @@ area = "migrations"
 ruby = "test_invert_rename_enum_value_without_from"
 class = "ActiveRecord::Migration::CommandRecorderTest"
 kind = "def"
-status = "port"
+status = "deferred(enum-rename)"
 dialects = ["postgres"]
+tags = ["t1e:was:port"]
 
 [[test]]
 id = "migration__command_recorder__test_invert_rename_enum_value_without_to"
@@ -883,8 +904,9 @@ area = "migrations"
 ruby = "test_invert_rename_enum_value_without_to"
 class = "ActiveRecord::Migration::CommandRecorderTest"
 kind = "def"
-status = "port"
+status = "deferred(enum-rename)"
 dialects = ["postgres"]
+tags = ["t1e:was:port"]
 
 [[test]]
 id = "migration__command_recorder__test_invert_create_virtual_table"
@@ -893,8 +915,9 @@ area = "migrations"
 ruby = "test_invert_create_virtual_table"
 class = "ActiveRecord::Migration::CommandRecorderTest"
 kind = "def"
-status = "port"
+status = "deferred(virtual-table)"
 dialects = ["sqlite"]
+tags = ["t1e:was:port"]
 
 [[test]]
 id = "migration__command_recorder__test_invert_drop_virtual_table"
@@ -903,8 +926,9 @@ area = "migrations"
 ruby = "test_invert_drop_virtual_table"
 class = "ActiveRecord::Migration::CommandRecorderTest"
 kind = "def"
-status = "port"
+status = "deferred(virtual-table)"
 dialects = ["sqlite"]
+tags = ["t1e:was:port"]
 
 [[test]]
 id = "migration__command_recorder__test_invert_drop_virtual_table_without_options"
@@ -913,8 +937,9 @@ area = "migrations"
 ruby = "test_invert_drop_virtual_table_without_options"
 class = "ActiveRecord::Migration::CommandRecorderTest"
 kind = "def"
-status = "port"
+status = "deferred(virtual-table)"
 dialects = ["sqlite"]
+tags = ["t1e:was:port"]
 
 [[test]]
 id = "migration__command_recorder__test_invert_drop_virtual_table_without_values"
@@ -923,5 +948,7 @@ area = "migrations"
 ruby = "test_invert_drop_virtual_table_without_values"
 class = "ActiveRecord::Migration::CommandRecorderTest"
 kind = "def"
-status = "port"
+status = "deferred(virtual-table)"
 dialects = ["sqlite"]
+tags = ["t1e:was:port"]
+

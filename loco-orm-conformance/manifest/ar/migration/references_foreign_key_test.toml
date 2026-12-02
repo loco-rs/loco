@@ -11,7 +11,8 @@ area = "migrations"
 ruby = "test_foreign_keys_can_be_created_with_the_table"
 class = "ActiveRecord::Migration::ReferencesForeignKeyInCreateTest"
 kind = "test"
-status = "port"
+status = "deferred(schema-reflection)"
+tags = ["t1e:was:port"]
 
 [[test]]
 id = "migration__references_foreign_key__test_no_foreign_key_is_created_by_default"
@@ -20,7 +21,8 @@ area = "migrations"
 ruby = "test_no_foreign_key_is_created_by_default"
 class = "ActiveRecord::Migration::ReferencesForeignKeyInCreateTest"
 kind = "test"
-status = "port"
+status = "deferred(schema-reflection)"
+tags = ["t1e:was:port"]
 
 [[test]]
 id = "migration__references_foreign_key__test_foreign_keys_can_be_created_in_one_query_when_index_is_not_added"
@@ -47,7 +49,8 @@ area = "migrations"
 ruby = "test_to_table_option_can_be_passed"
 class = "ActiveRecord::Migration::ReferencesForeignKeyInCreateTest"
 kind = "test"
-status = "port"
+status = "deferred(schema-reflection)"
+tags = ["t1e:was:port"]
 
 [[test]]
 id = "migration__references_foreign_key__test_deferrable_false_option_can_be_passed"
@@ -56,7 +59,8 @@ area = "migrations"
 ruby = "test_deferrable:_false_option_can_be_passed"
 class = "ActiveRecord::Migration::ReferencesForeignKeyInCreateTest"
 kind = "test"
-status = "port"
+status = "deferred(schema-reflection)"
+tags = ["t1e:was:port"]
 
 [[test]]
 id = "migration__references_foreign_key__test_deferrable_immediate_option_can_be_passed"
@@ -65,7 +69,8 @@ area = "migrations"
 ruby = "test_deferrable:_:immediate_option_can_be_passed"
 class = "ActiveRecord::Migration::ReferencesForeignKeyInCreateTest"
 kind = "test"
-status = "port"
+status = "deferred(schema-reflection)"
+tags = ["t1e:was:port"]
 
 [[test]]
 id = "migration__references_foreign_key__test_deferrable_deferred_option_can_be_passed"
@@ -74,7 +79,8 @@ area = "migrations"
 ruby = "test_deferrable:_:deferred_option_can_be_passed"
 class = "ActiveRecord::Migration::ReferencesForeignKeyInCreateTest"
 kind = "test"
-status = "port"
+status = "deferred(schema-reflection)"
+tags = ["t1e:was:port"]
 
 [[test]]
 id = "migration__references_foreign_key__test_deferrable_and_on_delete_update_option_can_be_passed"
@@ -83,7 +89,8 @@ area = "migrations"
 ruby = "test_deferrable_and_on_(delete|update)_option_can_be_passed"
 class = "ActiveRecord::Migration::ReferencesForeignKeyInCreateTest"
 kind = "test"
-status = "port"
+status = "deferred(schema-reflection)"
+tags = ["t1e:was:port"]
 
 [[test]]
 id = "migration__references_foreign_key__test_foreign_keys_cannot_be_added_to_polymorphic_relations_when_creating_the_table"
@@ -137,7 +144,8 @@ area = "migrations"
 ruby = "test_foreign_key_column_can_be_removed"
 class = "ActiveRecord::Migration::ReferencesForeignKeyTest"
 kind = "test"
-status = "port"
+status = "deferred(schema-reflection)"
+tags = ["t1e:was:port"]
 
 [[test]]
 id = "migration__references_foreign_key__test_removing_column_removes_foreign_key"
@@ -146,7 +154,8 @@ area = "migrations"
 ruby = "test_removing_column_removes_foreign_key"
 class = "ActiveRecord::Migration::ReferencesForeignKeyTest"
 kind = "test"
-status = "port"
+status = "deferred(schema-reflection)"
+tags = ["t1e:was:port"]
 
 [[test]]
 id = "migration__references_foreign_key__test_foreign_key_methods_respect_pluralize_table_names"
@@ -164,7 +173,8 @@ area = "migrations"
 ruby = "test_remove_reference_responds_to_if_exists_option"
 class = "ActiveRecord::Migration::ReferencesForeignKeyTest"
 kind = "test"
-status = "port"
+status = "deferred(ddl-if-exists)"
+tags = ["t1e:was:port"]
 
 [[test]]
 id = "migration__references_foreign_key__test_add_reference_responds_to_if_not_exists_option"
@@ -173,7 +183,8 @@ area = "migrations"
 ruby = "test_add_reference_responds_to_if_not_exists_option"
 class = "ActiveRecord::Migration::ReferencesForeignKeyTest"
 kind = "test"
-status = "port"
+status = "deferred(ddl-if-exists)"
+tags = ["t1e:was:port"]
 
 [[test]]
 id = "migration__references_foreign_key__test_references_foreign_key_with_prefix"
@@ -200,7 +211,8 @@ area = "migrations"
 ruby = "test_multiple_foreign_keys_can_be_added_to_the_same_table"
 class = "ActiveRecord::Migration::ReferencesForeignKeyTest"
 kind = "test"
-status = "port"
+status = "deferred(schema-reflection)"
+tags = ["t1e:was:port"]
 
 [[test]]
 id = "migration__references_foreign_key__test_multiple_foreign_keys_can_be_removed_to_the_selected_one"
@@ -209,4 +221,6 @@ area = "migrations"
 ruby = "test_multiple_foreign_keys_can_be_removed_to_the_selected_one"
 class = "ActiveRecord::Migration::ReferencesForeignKeyTest"
 kind = "test"
-status = "port"
+status = "deferred(schema-reflection)"
+tags = ["t1e:was:port"]
+

@@ -92,7 +92,8 @@ area = "migrations"
 ruby = "test_schema_load_with_multiple_indexes_for_column_of_different_names"
 class = "ActiveRecordSchemaTest"
 kind = "def"
-status = "port"
+status = "deferred(schema-reflection)"
+tags = ["t1e:was:port"]
 
 [[test]]
 id = "active_record_schema__test_schema_load_for_index_visibility"
@@ -110,8 +111,9 @@ area = "migrations"
 ruby = "test_timestamps_with_and_without_zones"
 class = "ActiveRecordSchemaTest"
 kind = "def"
-status = "port"
+status = "deferred(schema-reflection)"
 dialects = ["postgres"]
+tags = ["t1e:was:port"]
 
 [[test]]
 id = "active_record_schema__test_timestamps_with_implicit_default_on_create_table"
@@ -120,7 +122,8 @@ area = "migrations"
 ruby = "test_timestamps_with_implicit_default_on_create_table"
 class = "ActiveRecordSchemaTest"
 kind = "def"
-status = "port"
+status = "deferred(schema-reflection)"
+tags = ["t1e:was:port"]
 
 [[test]]
 id = "active_record_schema__test_timestamps_with_implicit_default_on_change_table"
@@ -129,7 +132,8 @@ area = "migrations"
 ruby = "test_timestamps_with_implicit_default_on_change_table"
 class = "ActiveRecordSchemaTest"
 kind = "def"
-status = "port"
+status = "deferred(change-table)"
+tags = ["t1e:was:port"]
 
 [[test]]
 id = "active_record_schema__test_timestamps_with_implicit_default_on_change_table_with_bulk"
@@ -138,7 +142,8 @@ area = "migrations"
 ruby = "test_timestamps_with_implicit_default_on_change_table_with_bulk"
 class = "ActiveRecordSchemaTest"
 kind = "def"
-status = "port"
+status = "deferred(change-table)"
+tags = ["t1e:was:port"]
 
 [[test]]
 id = "active_record_schema__test_timestamps_with_implicit_default_on_add_timestamps"
@@ -147,4 +152,6 @@ area = "migrations"
 ruby = "test_timestamps_with_implicit_default_on_add_timestamps"
 class = "ActiveRecordSchemaTest"
 kind = "def"
-status = "port"
+status = "deferred(schema-reflection)"
+tags = ["t1e:was:port"]
+

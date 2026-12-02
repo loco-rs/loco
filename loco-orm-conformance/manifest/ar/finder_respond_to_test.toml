@@ -11,7 +11,8 @@ area = "querying"
 ruby = "test_should_preserve_normal_respond_to_behavior_on_base"
 class = "FinderRespondToTest"
 kind = "def"
-status = "na(R02)"
+status = "na(R09)"
+tags = ["t1e:was:na(R02)"]
 
 [[test]]
 id = "finder_respond_to__test_should_preserve_normal_respond_to_behavior_and_respond_to_newly_added_method"
@@ -20,7 +21,8 @@ area = "querying"
 ruby = "test_should_preserve_normal_respond_to_behavior_and_respond_to_newly_added_method"
 class = "FinderRespondToTest"
 kind = "def"
-status = "na(R02)"
+status = "na(R09)"
+tags = ["t1e:was:na(R02)"]
 
 [[test]]
 id = "finder_respond_to__test_should_preserve_normal_respond_to_behavior_and_respond_to_standard_object_method"
@@ -29,7 +31,8 @@ area = "querying"
 ruby = "test_should_preserve_normal_respond_to_behavior_and_respond_to_standard_object_method"
 class = "FinderRespondToTest"
 kind = "def"
-status = "na(R02)"
+status = "na(R09)"
+tags = ["t1e:was:na(R02)"]
 
 [[test]]
 id = "finder_respond_to__test_should_respond_to_find_by_one_attribute_before_caching"

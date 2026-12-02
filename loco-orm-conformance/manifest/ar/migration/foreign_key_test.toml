@@ -22,7 +22,8 @@ area = "migrations"
 ruby = "test_change_column_of_parent_table"
 class = "ActiveRecord::Migration::ForeignKeyChangeColumnTest"
 kind = "def"
-status = "port"
+status = "deferred(schema-reflection)"
+tags = ["t1e:was:port"]
 
 [[test]]
 id = "migration__foreign_key__test_rename_column_of_child_table"
@@ -31,7 +32,8 @@ area = "migrations"
 ruby = "test_rename_column_of_child_table"
 class = "ActiveRecord::Migration::ForeignKeyChangeColumnTest"
 kind = "def"
-status = "port"
+status = "deferred(schema-reflection)"
+tags = ["t1e:was:port"]
 
 [[test]]
 id = "migration__foreign_key__test_rename_reference_column_of_child_table"
@@ -40,7 +42,8 @@ area = "migrations"
 ruby = "test_rename_reference_column_of_child_table"
 class = "ActiveRecord::Migration::ForeignKeyChangeColumnTest"
 kind = "def"
-status = "port"
+status = "deferred(schema-reflection)"
+tags = ["t1e:was:port"]
 
 [[test]]
 id = "migration__foreign_key__test_remove_reference_column_of_child_table"
@@ -49,7 +52,8 @@ area = "migrations"
 ruby = "test_remove_reference_column_of_child_table"
 class = "ActiveRecord::Migration::ForeignKeyChangeColumnTest"
 kind = "def"
-status = "port"
+status = "deferred(schema-reflection)"
+tags = ["t1e:was:port"]
 
 [[test]]
 id = "migration__foreign_key__test_remove_foreign_key_by_column"
@@ -58,7 +62,8 @@ area = "migrations"
 ruby = "test_remove_foreign_key_by_column"
 class = "ActiveRecord::Migration::ForeignKeyChangeColumnTest"
 kind = "def"
-status = "port"
+status = "deferred(schema-reflection)"
+tags = ["t1e:was:port"]
 
 [[test]]
 id = "migration__foreign_key__test_remove_foreign_key_by_column_in_change_table"
@@ -87,7 +92,8 @@ area = "migrations"
 ruby = "test_add_foreign_key_inferes_column"
 class = "ActiveRecord::Migration::ForeignKeyTest"
 kind = "def"
-status = "port"
+status = "deferred(schema-reflection)"
+tags = ["t1e:was:port"]
 
 [[test]]
 id = "migration__foreign_key__test_add_foreign_key_with_column"
@@ -96,7 +102,8 @@ area = "migrations"
 ruby = "test_add_foreign_key_with_column"
 class = "ActiveRecord::Migration::ForeignKeyTest"
 kind = "def"
-status = "port"
+status = "deferred(schema-reflection)"
+tags = ["t1e:was:port"]
 
 [[test]]
 id = "migration__foreign_key__test_add_foreign_key_with_if_not_exists_to_already_referenced_table"
@@ -105,7 +112,8 @@ area = "migrations"
 ruby = "test_add_foreign_key_with_if_not_exists_to_already_referenced_table"
 class = "ActiveRecord::Migration::ForeignKeyTest"
 kind = "def"
-status = "port"
+status = "deferred(ddl-if-exists)"
+tags = ["t1e:was:port"]
 
 [[test]]
 id = "migration__foreign_key__test_add_foreign_key_with_if_not_exists_considers_primary_key_option"
@@ -114,7 +122,8 @@ area = "migrations"
 ruby = "test_add_foreign_key_with_if_not_exists_considers_primary_key_option"
 class = "ActiveRecord::Migration::ForeignKeyTest"
 kind = "def"
-status = "port"
+status = "deferred(ddl-if-exists)"
+tags = ["t1e:was:port"]
 
 [[test]]
 id = "migration__foreign_key__test_remove_foreign_key_with_multiple_keys_between_tables"
@@ -123,7 +132,8 @@ area = "migrations"
 ruby = "test_remove_foreign_key_with_multiple_keys_between_tables"
 class = "ActiveRecord::Migration::ForeignKeyTest"
 kind = "def"
-status = "port"
+status = "deferred(schema-reflection)"
+tags = ["t1e:was:port"]
 
 [[test]]
 id = "migration__foreign_key__test_add_foreign_key_with_non_standard_primary_key"
@@ -132,7 +142,8 @@ area = "migrations"
 ruby = "test_add_foreign_key_with_non_standard_primary_key"
 class = "ActiveRecord::Migration::ForeignKeyTest"
 kind = "def"
-status = "port"
+status = "deferred(schema-reflection)"
+tags = ["t1e:was:port"]
 
 [[test]]
 id = "migration__foreign_key__test_add_on_delete_restrict_foreign_key"
@@ -141,7 +152,8 @@ area = "migrations"
 ruby = "test_add_on_delete_restrict_foreign_key"
 class = "ActiveRecord::Migration::ForeignKeyTest"
 kind = "def"
-status = "port"
+status = "deferred(schema-reflection)"
+tags = ["t1e:was:port"]
 
 [[test]]
 id = "migration__foreign_key__test_add_on_delete_cascade_foreign_key"
@@ -150,7 +162,8 @@ area = "migrations"
 ruby = "test_add_on_delete_cascade_foreign_key"
 class = "ActiveRecord::Migration::ForeignKeyTest"
 kind = "def"
-status = "port"
+status = "deferred(schema-reflection)"
+tags = ["t1e:was:port"]
 
 [[test]]
 id = "migration__foreign_key__test_add_on_delete_nullify_foreign_key"
@@ -159,7 +172,8 @@ area = "migrations"
 ruby = "test_add_on_delete_nullify_foreign_key"
 class = "ActiveRecord::Migration::ForeignKeyTest"
 kind = "def"
-status = "port"
+status = "deferred(schema-reflection)"
+tags = ["t1e:was:port"]
 
 [[test]]
 id = "migration__foreign_key__test_on_update_and_on_delete_raises_with_invalid_values"
@@ -177,7 +191,8 @@ area = "migrations"
 ruby = "test_add_foreign_key_with_on_update"
 class = "ActiveRecord::Migration::ForeignKeyTest"
 kind = "def"
-status = "port"
+status = "deferred(schema-reflection)"
+tags = ["t1e:was:port"]
 
 [[test]]
 id = "migration__foreign_key__test_add_foreign_key_with_non_existent_from_table_raises"
@@ -257,7 +272,8 @@ area = "migrations"
 ruby = "test_remove_constraint"
 class = "ActiveRecord::Migration::ForeignKeyTest"
 kind = "def"
-status = "port"
+status = "deferred(schema-reflection)"
+tags = ["t1e:was:port"]
 
 [[test]]
 id = "migration__foreign_key__test_remove_foreign_key_inferes_column"
@@ -266,7 +282,8 @@ area = "migrations"
 ruby = "test_remove_foreign_key_inferes_column"
 class = "ActiveRecord::Migration::ForeignKeyTest"
 kind = "def"
-status = "port"
+status = "deferred(schema-reflection)"
+tags = ["t1e:was:port"]
 
 [[test]]
 id = "migration__foreign_key__test_remove_foreign_key_by_column_2"
@@ -275,7 +292,8 @@ area = "migrations"
 ruby = "test_remove_foreign_key_by_column"
 class = "ActiveRecord::Migration::ForeignKeyTest"
 kind = "def"
-status = "port"
+status = "deferred(schema-reflection)"
+tags = ["t1e:was:port"]
 
 [[test]]
 id = "migration__foreign_key__test_remove_foreign_key_by_symbol_column"
@@ -284,7 +302,8 @@ area = "migrations"
 ruby = "test_remove_foreign_key_by_symbol_column"
 class = "ActiveRecord::Migration::ForeignKeyTest"
 kind = "def"
-status = "port"
+status = "deferred(schema-reflection)"
+tags = ["t1e:was:port"]
 
 [[test]]
 id = "migration__foreign_key__test_remove_foreign_key_by_name"
@@ -293,7 +312,8 @@ area = "migrations"
 ruby = "test_remove_foreign_key_by_name"
 class = "ActiveRecord::Migration::ForeignKeyTest"
 kind = "def"
-status = "port"
+status = "deferred(schema-reflection)"
+tags = ["t1e:was:port"]
 
 [[test]]
 id = "migration__foreign_key__test_remove_foreign_key_if_exists_and_custom_column"
@@ -302,7 +322,8 @@ area = "migrations"
 ruby = "test_remove_foreign_key_if_exists_and_custom_column"
 class = "ActiveRecord::Migration::ForeignKeyTest"
 kind = "def"
-status = "port"
+status = "deferred(ddl-if-exists)"
+tags = ["t1e:was:port"]
 
 [[test]]
 id = "migration__foreign_key__test_remove_foreign_non_existing_foreign_key_raises"
@@ -320,7 +341,8 @@ area = "migrations"
 ruby = "test_remove_foreign_key_by_the_select_one_on_the_same_table"
 class = "ActiveRecord::Migration::ForeignKeyTest"
 kind = "def"
-status = "port"
+status = "deferred(schema-reflection)"
+tags = ["t1e:was:port"]
 
 [[test]]
 id = "migration__foreign_key__test_remove_foreign_key_with_restrict_action"
@@ -329,7 +351,8 @@ area = "migrations"
 ruby = "test_remove_foreign_key_with_restrict_action"
 class = "ActiveRecord::Migration::ForeignKeyTest"
 kind = "def"
-status = "port"
+status = "deferred(schema-reflection)"
+tags = ["t1e:was:port"]
 
 [[test]]
 id = "migration__foreign_key__test_add_invalid_foreign_key"
@@ -432,7 +455,8 @@ area = "migrations"
 ruby = "test_deferrable_foreign_key"
 class = "ActiveRecord::Migration::ForeignKeyTest"
 kind = "def"
-status = "port"
+status = "deferred(schema-reflection)"
+tags = ["t1e:was:port"]
 
 [[test]]
 id = "migration__foreign_key__test_not_deferrable_foreign_key"
@@ -441,7 +465,8 @@ area = "migrations"
 ruby = "test_not_deferrable_foreign_key"
 class = "ActiveRecord::Migration::ForeignKeyTest"
 kind = "def"
-status = "port"
+status = "deferred(schema-reflection)"
+tags = ["t1e:was:port"]
 
 [[test]]
 id = "migration__foreign_key__test_deferrable_initially_deferred_foreign_key"
@@ -450,7 +475,8 @@ area = "migrations"
 ruby = "test_deferrable_initially_deferred_foreign_key"
 class = "ActiveRecord::Migration::ForeignKeyTest"
 kind = "def"
-status = "port"
+status = "deferred(schema-reflection)"
+tags = ["t1e:was:port"]
 
 [[test]]
 id = "migration__foreign_key__test_deferrable_initially_immediate_foreign_key"
@@ -459,7 +485,8 @@ area = "migrations"
 ruby = "test_deferrable_initially_immediate_foreign_key"
 class = "ActiveRecord::Migration::ForeignKeyTest"
 kind = "def"
-status = "port"
+status = "deferred(schema-reflection)"
+tags = ["t1e:was:port"]
 
 [[test]]
 id = "migration__foreign_key__test_schema_dumping_with_defferable"
@@ -523,8 +550,9 @@ area = "migrations"
 ruby = "test_foreign_key_to_table_in_quoted_schema"
 class = "ActiveRecord::Migration::ForeignKeyTest"
 kind = "def"
-status = "port"
+status = "deferred(pg-schemas)"
 dialects = ["postgres"]
+tags = ["t1e:was:port"]
 
 [[test]]
 id = "migration__foreign_key__test_does_not_create_foreign_keys_when_bypassed_by_config"
@@ -586,7 +614,8 @@ area = "migrations"
 ruby = "test_add_foreign_key_is_reversible"
 class = "ActiveRecord::Migration::ForeignKeyTest"
 kind = "def"
-status = "port"
+status = "deferred(schema-reflection)"
+tags = ["t1e:was:port"]
 
 [[test]]
 id = "migration__foreign_key__test_foreign_key_constraint_is_not_cached_incorrectly"
@@ -595,7 +624,8 @@ area = "migrations"
 ruby = "test_foreign_key_constraint_is_not_cached_incorrectly"
 class = "ActiveRecord::Migration::ForeignKeyTest"
 kind = "def"
-status = "port"
+status = "deferred(schema-dump)"
+tags = ["t1e:was:port"]
 
 [[test]]
 id = "migration__foreign_key__test_add_foreign_key_with_prefix"
@@ -640,7 +670,8 @@ area = "migrations"
 ruby = "test_remove_foreign_key_with_if_exists_not_set"
 class = "ActiveRecord::Migration::ForeignKeyTest"
 kind = "def"
-status = "port"
+status = "deferred(schema-reflection)"
+tags = ["t1e:was:port"]
 
 [[test]]
 id = "migration__foreign_key__test_remove_foreign_key_with_if_exists_set"
@@ -649,7 +680,8 @@ area = "migrations"
 ruby = "test_remove_foreign_key_with_if_exists_set"
 class = "ActiveRecord::Migration::ForeignKeyTest"
 kind = "def"
-status = "port"
+status = "deferred(ddl-if-exists)"
+tags = ["t1e:was:port"]
 
 [[test]]
 id = "migration__foreign_key__test_add_foreign_key_with_if_not_exists_not_set"
@@ -658,7 +690,8 @@ area = "migrations"
 ruby = "test_add_foreign_key_with_if_not_exists_not_set"
 class = "ActiveRecord::Migration::ForeignKeyTest"
 kind = "def"
-status = "port"
+status = "deferred(schema-reflection)"
+tags = ["t1e:was:port"]
 
 [[test]]
 id = "migration__foreign_key__test_add_foreign_key_with_if_not_exists_set"
@@ -667,7 +700,8 @@ area = "migrations"
 ruby = "test_add_foreign_key_with_if_not_exists_set"
 class = "ActiveRecord::Migration::ForeignKeyTest"
 kind = "def"
-status = "port"
+status = "deferred(ddl-if-exists)"
+tags = ["t1e:was:port"]
 
 [[test]]
 id = "migration__foreign_key__test_add_foreign_key_preserves_existing_column_types"
@@ -676,7 +710,8 @@ area = "migrations"
 ruby = "test_add_foreign_key_preserves_existing_column_types"
 class = "ActiveRecord::Migration::ForeignKeyTest"
 kind = "def"
-status = "port"
+status = "deferred(schema-reflection)"
+tags = ["t1e:was:port"]
 
 [[test]]
 id = "migration__foreign_key__test_add_composite_foreign_key_raises_without_options"
@@ -694,7 +729,8 @@ area = "migrations"
 ruby = "test_add_composite_foreign_key_infers_column"
 class = "ActiveRecord::Migration::CompositeForeignKeyTest"
 kind = "def"
-status = "port"
+status = "deferred(schema-reflection)"
+tags = ["t1e:was:port"]
 
 [[test]]
 id = "migration__foreign_key__test_add_composite_foreign_key_raises_if_column_and_primary_key_sizes_mismatch"
@@ -734,7 +770,8 @@ area = "migrations"
 ruby = "test_remove_foreign_key"
 class = "ActiveRecord::Migration::CompositeForeignKeyTest"
 kind = "def"
-status = "port"
+status = "deferred(schema-reflection)"
+tags = ["t1e:was:port"]
 
 [[test]]
 id = "migration__foreign_key__test_schema_dumping_2"
