@@ -102,3 +102,12 @@ Documented in the guide:
 Changes:
 - 3: the SPEC §15 p4 example is amended to match the canonical probe.
 - 5: NOT NULL setter given `None` must print p6 wording. It is added to the fix round, not accepted.
+
+## D63 — Changes the compiler forced in F2b (accepted)
+
+1. Each column gets inherent `eq/ne/gt/…` methods with a literal p1/p7 message, because `{T}` prints the full path.
+2. Loaded accessors go through `SameSet`, so p5 is E0277; `Load` and `LoadSet` need `'static`.
+3. A `Present` guard trait sits on the NOT NULL change setters.
+4. `#[diagnostic::do_not_recommend]` is on two `Within` impls, which keeps p3 at 30 lines or fewer.
+5. Crate-level clippy allows, as F2b listed. Each is reviewed at G1, and none is a runtime-lint exception.
+6. The layer map follows the real modules. `query` sits above `model`, `load` and `write`; it builds them. `types` may name the driver `Row` only through the driver module's re-export. `layers.py` RANK is updated to match, and the SPEC §1.3 module list is patched.
