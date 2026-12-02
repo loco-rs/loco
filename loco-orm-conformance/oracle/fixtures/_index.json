@@ -478,7 +478,9 @@
     }
   },
   "pirates": {
-    "error": "ArgumentError: comparison of Array with Array failed"
+    "tables": {
+      "pirates": 4
+    }
   },
   "posts": {
     "tables": {

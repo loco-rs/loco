@@ -798,10 +798,10 @@
               "name": "Developer Create",
               "binds": [
                 "alice",
-                "2026-12-02 16:55:36.811357",
-                "2026-12-02 16:55:36.811357",
-                "2026-12-02 16:55:36.811357",
-                "2026-12-02 16:55:36.811357"
+                "2026-12-02 17:02:00.758413",
+                "2026-12-02 17:02:00.758413",
+                "2026-12-02 17:02:00.758413",
+                "2026-12-02 17:02:00.758413"
               ]
             },
             {
@@ -850,10 +850,10 @@
               "name": "Developer Create",
               "binds": [
                 "bob",
-                "2026-12-02 16:55:36.828875",
-                "2026-12-02 16:55:36.828875",
-                "2026-12-02 16:55:36.828875",
-                "2026-12-02 16:55:36.828875"
+                "2026-12-02 17:02:00.795687",
+                "2026-12-02 17:02:00.795687",
+                "2026-12-02 17:02:00.795687",
+                "2026-12-02 17:02:00.795687"
               ]
             },
             {
@@ -972,10 +972,10 @@
               "salary": 70000,
               "firm_id": null,
               "mentor_id": null,
-              "legacy_created_at": "2026-12-02T16:55:36.932109Z",
-              "legacy_updated_at": "2026-12-02T16:55:36.932109Z",
-              "legacy_created_on": "2026-12-02T16:55:36.932109Z",
-              "legacy_updated_on": "2026-12-02T16:55:36.932109Z",
+              "legacy_created_at": "2026-12-02T17:02:01.032141Z",
+              "legacy_updated_at": "2026-12-02T17:02:01.032141Z",
+              "legacy_created_on": "2026-12-02T17:02:01.032141Z",
+              "legacy_updated_on": "2026-12-02T17:02:01.032141Z",
               "last_name": null
             }
           },
@@ -987,10 +987,10 @@
               "salary": 70000,
               "firm_id": null,
               "mentor_id": null,
-              "legacy_created_at": "2026-12-02T16:55:36.932109Z",
-              "legacy_updated_at": "2026-12-02T16:55:36.932109Z",
-              "legacy_created_on": "2026-12-02T16:55:36.932109Z",
-              "legacy_updated_on": "2026-12-02T16:55:36.932109Z",
+              "legacy_created_at": "2026-12-02T17:02:01.032141Z",
+              "legacy_updated_at": "2026-12-02T17:02:01.032141Z",
+              "legacy_created_on": "2026-12-02T17:02:01.032141Z",
+              "legacy_updated_on": "2026-12-02T17:02:01.032141Z",
               "last_name": null
             }
           },
@@ -1008,7 +1008,7 @@
             },
             {
               "sql": "INSERT INTO \"projects\" (\"type\") VALUES (?) RETURNING \"id\"",
-              "name": "#<Class:0x00007ff497c45d40> Create",
+              "name": "#<Class:0x00007f5f93b67e58> Create",
               "binds": [
                 "Project"
               ]
@@ -1026,10 +1026,10 @@
               "name": "Developer Create",
               "binds": [
                 "alice",
-                "2026-12-02 16:55:36.932109",
-                "2026-12-02 16:55:36.932109",
-                "2026-12-02 16:55:36.932109",
-                "2026-12-02 16:55:36.932109"
+                "2026-12-02 17:02:01.032141",
+                "2026-12-02 17:02:01.032141",
+                "2026-12-02 17:02:01.032141",
+                "2026-12-02 17:02:01.032141"
               ]
             },
             {
@@ -1172,7 +1172,7 @@
               "name": null
             },
             {
-              "sql": "DELETE FROM \"author_addresses\";\nDELETE FROM \"authors\";\nDELETE FROM \"developers\";\nDELETE FROM \"computers_developers\";\nDELETE FROM \"posts\";\nDELETE FROM \"projects\";\nINSERT INTO \"author_addresses\" (\"id\") VALUES (1), (2), (3), (4);\nINSERT INTO \"authors\" (\"id\", \"name\", \"author_address_id\", \"author_address_extra_id\", \"organization_id\", \"owned_essay_id\", \"published_author_id\") VALUES (1, 'David', 1, 2, 'No Such Agency', 'A Modest Proposal', NULL), (2, 'Mary', 3, NULL, NULL, NULL, NULL), (3, 'Bob', 4, NULL, NULL, NULL, NULL);\nINSERT INTO \"developers\" (\"id\", \"name\", \"first_name\", \"salary\", \"firm_id\", \"mentor_id\", \"legacy_created_at\", \"legacy_updated_at\", \"legacy_created_on\", \"legacy_updated_on\") VALUES (1, 'David', NULL, 80000, NULL, NULL, '2026-12-02 16:55:36.697188', '2026-12-02 16:55:36.697188', '2026-12-02 16:55:36.697188', '2026-12-02 16:55:36.697188'), (2, 'Jamis', NULL, 150000, NULL, NULL, '2026-12-02 16:55:36.697188', '2026-12-02 16:55:36.697188', '2026-12-02 16:55:36.697188', '2026-12-02 16:55:36.697188'), (3, 'fixture_3', NULL, 100000, NULL, NULL, '2026-12-02 16:55:36.697188', '2026-12-02 16:55:36.697188', '2026-12-02 16:55:36.697188', '2026-12-02 16:55:36.697188'), (4, 'fixture_4', NULL, 100000, NULL, NULL, '2026-12-02 16:55:36.697188', '2026-12-02 16:55:36.697188', '2026-12-02 16:55:36.697188', '2026-12-02 16:55:36.697188'), (5, 'fixture_5', NULL, 100000, NULL, NULL, '2026-12-02 16:55:36.697188', '2026-12-02 16:55:36.697188', '2026-12-02 16:55:36.697188', '2026-12-02 16:55:36.697188'), (6, 'fixture_6', NULL, 100000, NULL, NULL, '2026-12-02 16:55:36.697188', '2026-12-02 16:55:36.697188', '2026-12-02 16:55:36.697188', '2026-12-02 16:55:36.697188'), (7, 'fixture_7', NULL, 100000, NULL, NULL, '2026-12-02 16:55:36.697188', '2026-12-02 16:55:36.697188', '2026-12-02 16:55:36.697188', '2026-12-02 16:55:36.697188'), (8, 'fixture_8', NULL, 100000, NULL, NULL, '2026-12-02 16:55:36.697188', '2026-12-02 16:55:36.697188', '2026-12-02 16:55:36.697188', '2026-12-02 16:55:36.697188'), (9, 'fixture_9', NULL, 100000, NULL, NULL, '2026-12-02 16:55:36.697188', '2026-12-02 16:55:36.697188', '2026-12-02 16:55:36.697188', '2026-12-02 16:55:36.697188'), (10, 'fixture_10', NULL, 100000, NULL, NULL, '2026-12-02 16:55:36.697188', '2026-12-02 16:55:36.697188', '2026-12-02 16:55:36.697188', '2026-12-02 16:55:36.697188'), (11, 'Jamis', NULL, 9000, NULL, NULL, '2026-12-02 16:55:36.697188', '2026-12-02 16:55:36.697188', '2026-12-02 16:55:36.697188', '2026-12-02 16:55:36.697188');\nINSERT INTO \"computers_developers\" (\"computer_id\", \"developer_id\", \"created_at\", \"updated_at\") VALUES (536958526, 1, '2026-12-02 16:55:36.697188', '2026-12-02 16:55:36.697188');\nINSERT INTO \"posts\" (\"id\", \"author_id\", \"title\", \"body\", \"type\", \"legacy_comments_count\", \"taggings_with_delete_all_count\", \"taggings_with_destroy_count\", \"tags_count\", \"indestructible_tags_count\", \"tags_with_destroy_count\", \"tags_with_nullify_count\", \"deleted_at\") VALUES (1, 1, 'Welcome to the weblog', 'Such a lovely day', 'Post', 2, '0', '0', 1, '0', '0', '0', NULL), (2, 1, 'So I was thinking', 'Like I hopefully always am', 'SpecialPost', 1, '0', '0', 1, '0', '0', '0', NULL), (3, 0, 'I don''t have any comments', 'I just don''t want to', 'Post', '0', '0', '0', '0', '0', '0', '0', NULL), (4, 1, 'sti comments', 'hello', 'Post', 5, '0', '0', '0', '0', '0', '0', NULL), (5, 1, 'sti me', 'hello', 'StiPost', 2, '0', '0', '0', '0', '0', '0', NULL), (6, 1, 'habtm sti test', 'hello', 'Post', '0', '0', '0', '0', '0', '0', '0', NULL), (7, 2, 'eager loading with OR''d conditions', 'hello', 'Post', 1, '0', '0', 3, '0', '0', '0', NULL), (8, 3, 'misc post by bob', 'hello', 'Post', '0', '0', '0', 1, '0', '0', '0', NULL), (9, 2, 'misc post by mary', 'hullo', 'Post', '0', '0', '0', 1, '0', '0', '0', NULL), (10, 3, 'other post by bob', 'hello', 'Post', '0', '0', '0', 1, '0', '0', '0', NULL), (11, 2, 'other post by mary', 'hello', 'Post', '0', '0', '0', 1, '0', '0', '0', NULL);\nINSERT INTO \"projects\" (\"id\", \"name\", \"type\", \"firm_id\", \"mentor_id\") VALUES (2, 'Active Controller', NULL, NULL, NULL), (1, 'Active Record', NULL, NULL, NULL)",
+              "sql": "DELETE FROM \"author_addresses\";\nDELETE FROM \"authors\";\nDELETE FROM \"developers\";\nDELETE FROM \"computers_developers\";\nDELETE FROM \"posts\";\nDELETE FROM \"projects\";\nINSERT INTO \"author_addresses\" (\"id\") VALUES (1), (2), (3), (4);\nINSERT INTO \"authors\" (\"id\", \"name\", \"author_address_id\", \"author_address_extra_id\", \"organization_id\", \"owned_essay_id\", \"published_author_id\") VALUES (1, 'David', 1, 2, 'No Such Agency', 'A Modest Proposal', NULL), (2, 'Mary', 3, NULL, NULL, NULL, NULL), (3, 'Bob', 4, NULL, NULL, NULL, NULL);\nINSERT INTO \"developers\" (\"id\", \"name\", \"first_name\", \"salary\", \"firm_id\", \"mentor_id\", \"legacy_created_at\", \"legacy_updated_at\", \"legacy_created_on\", \"legacy_updated_on\") VALUES (1, 'David', NULL, 80000, NULL, NULL, '2026-12-02 17:02:00.586166', '2026-12-02 17:02:00.586166', '2026-12-02 17:02:00.586166', '2026-12-02 17:02:00.586166'), (2, 'Jamis', NULL, 150000, NULL, NULL, '2026-12-02 17:02:00.586166', '2026-12-02 17:02:00.586166', '2026-12-02 17:02:00.586166', '2026-12-02 17:02:00.586166'), (3, 'fixture_3', NULL, 100000, NULL, NULL, '2026-12-02 17:02:00.586166', '2026-12-02 17:02:00.586166', '2026-12-02 17:02:00.586166', '2026-12-02 17:02:00.586166'), (4, 'fixture_4', NULL, 100000, NULL, NULL, '2026-12-02 17:02:00.586166', '2026-12-02 17:02:00.586166', '2026-12-02 17:02:00.586166', '2026-12-02 17:02:00.586166'), (5, 'fixture_5', NULL, 100000, NULL, NULL, '2026-12-02 17:02:00.586166', '2026-12-02 17:02:00.586166', '2026-12-02 17:02:00.586166', '2026-12-02 17:02:00.586166'), (6, 'fixture_6', NULL, 100000, NULL, NULL, '2026-12-02 17:02:00.586166', '2026-12-02 17:02:00.586166', '2026-12-02 17:02:00.586166', '2026-12-02 17:02:00.586166'), (7, 'fixture_7', NULL, 100000, NULL, NULL, '2026-12-02 17:02:00.586166', '2026-12-02 17:02:00.586166', '2026-12-02 17:02:00.586166', '2026-12-02 17:02:00.586166'), (8, 'fixture_8', NULL, 100000, NULL, NULL, '2026-12-02 17:02:00.586166', '2026-12-02 17:02:00.586166', '2026-12-02 17:02:00.586166', '2026-12-02 17:02:00.586166'), (9, 'fixture_9', NULL, 100000, NULL, NULL, '2026-12-02 17:02:00.586166', '2026-12-02 17:02:00.586166', '2026-12-02 17:02:00.586166', '2026-12-02 17:02:00.586166'), (10, 'fixture_10', NULL, 100000, NULL, NULL, '2026-12-02 17:02:00.586166', '2026-12-02 17:02:00.586166', '2026-12-02 17:02:00.586166', '2026-12-02 17:02:00.586166'), (11, 'Jamis', NULL, 9000, NULL, NULL, '2026-12-02 17:02:00.586166', '2026-12-02 17:02:00.586166', '2026-12-02 17:02:00.586166', '2026-12-02 17:02:00.586166');\nINSERT INTO \"computers_developers\" (\"computer_id\", \"developer_id\", \"created_at\", \"updated_at\") VALUES (536958526, 1, '2026-12-02 17:02:00.586166', '2026-12-02 17:02:00.586166');\nINSERT INTO \"posts\" (\"id\", \"author_id\", \"title\", \"body\", \"type\", \"legacy_comments_count\", \"taggings_with_delete_all_count\", \"taggings_with_destroy_count\", \"tags_count\", \"indestructible_tags_count\", \"tags_with_destroy_count\", \"tags_with_nullify_count\", \"deleted_at\") VALUES (1, 1, 'Welcome to the weblog', 'Such a lovely day', 'Post', 2, '0', '0', 1, '0', '0', '0', NULL), (2, 1, 'So I was thinking', 'Like I hopefully always am', 'SpecialPost', 1, '0', '0', 1, '0', '0', '0', NULL), (3, 0, 'I don''t have any comments', 'I just don''t want to', 'Post', '0', '0', '0', '0', '0', '0', '0', NULL), (4, 1, 'sti comments', 'hello', 'Post', 5, '0', '0', '0', '0', '0', '0', NULL), (5, 1, 'sti me', 'hello', 'StiPost', 2, '0', '0', '0', '0', '0', '0', NULL), (6, 1, 'habtm sti test', 'hello', 'Post', '0', '0', '0', '0', '0', '0', '0', NULL), (7, 2, 'eager loading with OR''d conditions', 'hello', 'Post', 1, '0', '0', 3, '0', '0', '0', NULL), (8, 3, 'misc post by bob', 'hello', 'Post', '0', '0', '0', 1, '0', '0', '0', NULL), (9, 2, 'misc post by mary', 'hullo', 'Post', '0', '0', '0', 1, '0', '0', '0', NULL), (10, 3, 'other post by bob', 'hello', 'Post', '0', '0', '0', 1, '0', '0', '0', NULL), (11, 2, 'other post by mary', 'hello', 'Post', '0', '0', '0', 1, '0', '0', '0', NULL);\nINSERT INTO \"projects\" (\"id\", \"name\", \"type\", \"firm_id\", \"mentor_id\") VALUES (2, 'Active Controller', NULL, NULL, NULL), (1, 'Active Record', NULL, NULL, NULL)",
               "name": "Fixtures Load"
             },
             {
@@ -1269,10 +1269,10 @@
               "binds": [
                 "Jack",
                 95000,
-                "2026-12-02 16:55:36.750791",
-                "2026-12-02 16:55:36.750791",
-                "2026-12-02 16:55:36.750791",
-                "2026-12-02 16:55:36.750791"
+                "2026-12-02 17:02:00.671461",
+                "2026-12-02 17:02:00.671461",
+                "2026-12-02 17:02:00.671461",
+                "2026-12-02 17:02:00.671461"
               ]
             },
             {

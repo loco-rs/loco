@@ -49,8 +49,8 @@
           "location": "UK",
           "state": "---\n- Green\n- Red\n- Orange\n",
           "long_state": "---\n- Green, go ahead\n- Red, wait\n- Orange, caution light is about to switch\n",
-          "created_at": "2026-12-02T17:00:33.646951Z",
-          "updated_at": "2026-12-02T17:00:33.646951Z"
+          "created_at": "2026-12-02T17:01:03.977924Z",
+          "updated_at": "2026-12-02T17:01:03.977924Z"
         }
       ],
       "volatile_columns": [

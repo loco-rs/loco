@@ -235,7 +235,7 @@
             },
             {
               "sql": "INSERT INTO \"guitars\" DEFAULT VALUES RETURNING \"id\"",
-              "name": "#<Class:0x00007f690b8c2000> Create"
+              "name": "#<Class:0x00007f78b3913a38> Create"
             },
             {
               "sql": "RELEASE SAVEPOINT active_record_1",
@@ -247,7 +247,7 @@
             },
             {
               "sql": "INSERT INTO \"tuning_pegs\" (\"guitar_id\", \"pitch\") VALUES (?, ?) RETURNING \"id\"",
-              "name": "#<Class:0x00007f690b8c9620> Create",
+              "name": "#<Class:0x00007f78b391add8> Create",
               "binds": [
                 1,
                 1.0
@@ -263,7 +263,7 @@
             },
             {
               "sql": "INSERT INTO \"tuning_pegs\" (\"guitar_id\", \"pitch\") VALUES (?, ?) RETURNING \"id\"",
-              "name": "#<Class:0x00007f690b8c9620> Create",
+              "name": "#<Class:0x00007f78b391add8> Create",
               "binds": [
                 1,
                 2.0
@@ -445,7 +445,7 @@
             },
             {
               "sql": "INSERT INTO \"guitars\" DEFAULT VALUES RETURNING \"id\"",
-              "name": "#<Class:0x00007f690b140ca0> Create"
+              "name": "#<Class:0x00007f78b31cf010> Create"
             },
             {
               "sql": "RELEASE SAVEPOINT active_record_1",

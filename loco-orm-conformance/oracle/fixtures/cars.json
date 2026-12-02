@@ -80,8 +80,8 @@
           "bulbs_count": 0,
           "custom_tires_count": 0,
           "lock_version": 0,
-          "created_at": "2026-12-02T17:00:30.006832Z",
-          "updated_at": "2026-12-02T17:00:30.006832Z"
+          "created_at": "2026-12-02T17:01:00.374148Z",
+          "updated_at": "2026-12-02T17:01:00.374148Z"
         },
         {
           "id": 2,
@@ -93,8 +93,8 @@
           "bulbs_count": 0,
           "custom_tires_count": 0,
           "lock_version": 0,
-          "created_at": "2026-12-02T17:00:30.006832Z",
-          "updated_at": "2026-12-02T17:00:30.006832Z"
+          "created_at": "2026-12-02T17:01:00.374148Z",
+          "updated_at": "2026-12-02T17:01:00.374148Z"
         }
       ],
       "volatile_columns": [

@@ -187,7 +187,8 @@
             {
               "kind": "refute_operator",
               "value": {
-                "__opaque": "Regexp"
+                "__regexp": "INNER JOIN",
+                "options": 0
               }
             },
             {
@@ -204,7 +205,6 @@
             }
           ],
           "passed": true,
-          "opaque": true,
           "statements": [
 
           ]
@@ -222,7 +222,8 @@
             {
               "kind": "refute_operator",
               "value": {
-                "__opaque": "Regexp"
+                "__regexp": "INNER JOIN",
+                "options": 0
               }
             },
             {
@@ -239,7 +240,6 @@
             }
           ],
           "passed": true,
-          "opaque": true,
           "statements": [
 
           ]
@@ -405,7 +405,8 @@
             {
               "kind": "refute_operator",
               "value": {
-                "__opaque": "Regexp"
+                "__regexp": "INNER JOIN",
+                "options": 0
               }
             },
             {
@@ -422,7 +423,6 @@
             }
           ],
           "passed": true,
-          "opaque": true,
           "statements": [
 
           ]
@@ -440,7 +440,8 @@
             {
               "kind": "refute_operator",
               "value": {
-                "__opaque": "Regexp"
+                "__regexp": "INNER JOIN",
+                "options": 0
               }
             },
             {
@@ -457,7 +458,6 @@
             }
           ],
           "passed": true,
-          "opaque": true,
           "statements": [
 
           ]
@@ -508,10 +508,10 @@
               "salary": 70000,
               "firm_id": 16,
               "mentor_id": null,
-              "legacy_created_at": "2026-12-02T16:56:04.523024Z",
-              "legacy_updated_at": "2026-12-02T16:56:04.523024Z",
-              "legacy_created_on": "2026-12-02T16:56:04.523024Z",
-              "legacy_updated_on": "2026-12-02T16:56:04.523024Z",
+              "legacy_created_at": "2026-12-02T17:02:29.401252Z",
+              "legacy_updated_at": "2026-12-02T17:02:29.401252Z",
+              "legacy_created_on": "2026-12-02T17:02:29.401252Z",
+              "legacy_updated_on": "2026-12-02T17:02:29.401252Z",
               "last_name": null
             }
           },
@@ -523,10 +523,10 @@
               "salary": 70000,
               "firm_id": 16,
               "mentor_id": null,
-              "legacy_created_at": "2026-12-02T16:56:04.523024Z",
-              "legacy_updated_at": "2026-12-02T16:56:04.523024Z",
-              "legacy_created_on": "2026-12-02T16:56:04.523024Z",
-              "legacy_updated_on": "2026-12-02T16:56:04.523024Z",
+              "legacy_created_at": "2026-12-02T17:02:29.401252Z",
+              "legacy_updated_at": "2026-12-02T17:02:29.401252Z",
+              "legacy_created_on": "2026-12-02T17:02:29.401252Z",
+              "legacy_updated_on": "2026-12-02T17:02:29.401252Z",
               "last_name": null
             }
           },
@@ -559,7 +559,7 @@
               "name": null
             },
             {
-              "sql": "DELETE FROM \"clubs\";\nDELETE FROM \"companies\";\nDELETE FROM \"developers\";\nDELETE FROM \"computers_developers\";\nDELETE FROM \"members\";\nDELETE FROM \"memberships\";\nDELETE FROM \"organizations\";\nDELETE FROM \"projects\";\nINSERT INTO \"clubs\" (\"id\", \"name\", \"category_id\") VALUES (1068705287, 'Banana appreciation society', 1), (828473226, 'Moustache and Eyebrow Fancier Club', NULL), (818171476, 'Skull and bones', 2);\nINSERT INTO \"companies\" (\"id\", \"type\", \"firm_id\", \"firm_name\", \"name\", \"client_of\", \"rating\", \"account_id\", \"description\", \"status\") VALUES (2, 'Client', 1, '37signals', 'Summit', 2, '1', NULL, '', '0'), (1, 'Firm', 1, NULL, '37signals', NULL, '1', NULL, '', '0'), (3, 'Client', 1, NULL, 'Microsoft', 1, '1', NULL, '', '0'), (4, 'Firm', NULL, NULL, 'Flamboyant Software', NULL, '1', NULL, '', '0'), (5, 'Client', 4, NULL, 'Ex Nihilo', 4, '1', NULL, '', '0'), (10, 'Client', 4, NULL, 'Ex Nihilo Part Deux', 4, '1', NULL, '', '0'), (6, 'DependentFirm', NULL, NULL, 'RailsCore', NULL, '1', NULL, '', '0'), (7, NULL, NULL, NULL, 'Leetsoft', 6, '1', NULL, '', '0'), (8, NULL, NULL, NULL, 'Jadedpixel', 6, '1', NULL, '', '0'), (9, 'ExclusivelyDependentFirm', NULL, NULL, 'Odegy', NULL, '1', NULL, '', '0'), (11, 'Client', 1, '37signals', 'Apex', 1, '1', NULL, '', '0'), (15, 'Firm', NULL, NULL, 'RVshare', NULL, '1', NULL, '', '0');\nINSERT INTO \"developers\" (\"id\", \"name\", \"first_name\", \"salary\", \"firm_id\", \"mentor_id\", \"legacy_created_at\", \"legacy_updated_at\", \"legacy_created_on\", \"legacy_updated_on\") VALUES (1, 'David', NULL, 80000, NULL, NULL, '2026-12-02 16:56:04.455728', '2026-12-02 16:56:04.455728', '2026-12-02 16:56:04.455728', '2026-12-02 16:56:04.455728'), (2, 'Jamis', NULL, 150000, NULL, NULL, '2026-12-02 16:56:04.455728', '2026-12-02 16:56:04.455728', '2026-12-02 16:56:04.455728', '2026-12-02 16:56:04.455728'), (3, 'fixture_3', NULL, 100000, NULL, NULL, '2026-12-02 16:56:04.455728', '2026-12-02 16:56:04.455728', '2026-12-02 16:56:04.455728', '2026-12-02 16:56:04.455728'), (4, 'fixture_4', NULL, 100000, NULL, NULL, '2026-12-02 16:56:04.455728', '2026-12-02 16:56:04.455728', '2026-12-02 16:56:04.455728', '2026-12-02 16:56:04.455728'), (5, 'fixture_5', NULL, 100000, NULL, NULL, '2026-12-02 16:56:04.455728', '2026-12-02 16:56:04.455728', '2026-12-02 16:56:04.455728', '2026-12-02 16:56:04.455728'), (6, 'fixture_6', NULL, 100000, NULL, NULL, '2026-12-02 16:56:04.455728', '2026-12-02 16:56:04.455728', '2026-12-02 16:56:04.455728', '2026-12-02 16:56:04.455728'), (7, 'fixture_7', NULL, 100000, NULL, NULL, '2026-12-02 16:56:04.455728', '2026-12-02 16:56:04.455728', '2026-12-02 16:56:04.455728', '2026-12-02 16:56:04.455728'), (8, 'fixture_8', NULL, 100000, NULL, NULL, '2026-12-02 16:56:04.455728', '2026-12-02 16:56:04.455728', '2026-12-02 16:56:04.455728', '2026-12-02 16:56:04.455728'), (9, 'fixture_9', NULL, 100000, NULL, NULL, '2026-12-02 16:56:04.455728', '2026-12-02 16:56:04.455728', '2026-12-02 16:56:04.455728', '2026-12-02 16:56:04.455728'), (10, 'fixture_10', NULL, 100000, NULL, NULL, '2026-12-02 16:56:04.455728', '2026-12-02 16:56:04.455728', '2026-12-02 16:56:04.455728', '2026-12-02 16:56:04.455728'), (11, 'Jamis', NULL, 9000, NULL, NULL, '2026-12-02 16:56:04.455728', '2026-12-02 16:56:04.455728', '2026-12-02 16:56:04.455728', '2026-12-02 16:56:04.455728');\nINSERT INTO \"computers_developers\" (\"computer_id\", \"developer_id\", \"created_at\", \"updated_at\") VALUES (536958526, 1, '2026-12-02 16:56:04.455728', '2026-12-02 16:56:04.455728');\nINSERT INTO \"members\" (\"id\", \"name\", \"member_type_id\", \"admittable_type\", \"admittable_id\") VALUES (1, 'Groucho Marx', 1, NULL, NULL), (2, 'Englebert Humperdink', 2, NULL, NULL), (3, 'Blarpy Winkup', NULL, NULL, NULL);\nINSERT INTO \"memberships\" (\"id\", \"joined_on\", \"club_id\", \"member_id\", \"favorite\", \"type\", \"created_at\", \"updated_at\") VALUES (692363461, '2026-11-11 16:56:04', 1068705287, 1, FALSE, 1, '2026-12-02 16:56:04.458479', '2026-12-02 16:56:04.458479'), (13776802, '2026-11-11 16:56:04', 828473226, 1, TRUE, 0, '2026-12-02 16:56:04.458479', '2026-12-02 16:56:04.458479'), (793078945, '2026-11-04 16:56:04', 1068705287, 2, FALSE, 1, '2026-12-02 16:56:04.458479', '2026-12-02 16:56:04.458479'), (612195514, '2026-11-04 16:56:04', 818171476, 3, FALSE, 1, '2026-12-02 16:56:04.458479', '2026-12-02 16:56:04.458479'), (472451046, '2026-11-11 16:56:04', 1068705287, 1, FALSE, 2, '2026-12-02 16:56:04.458479', '2026-12-02 16:56:04.458479'), (743374230, '2026-11-11 16:56:04', 1068705287, 1, FALSE, 3, '2026-12-02 16:56:04.458479', '2026-12-02 16:56:04.458479');\nINSERT INTO \"organizations\" (\"id\", \"name\") VALUES (61818053, 'No Such Agency'), (467475935, 'Discordians');\nINSERT INTO \"projects\" (\"id\", \"name\", \"type\", \"firm_id\", \"mentor_id\") VALUES (2, 'Active Controller', NULL, NULL, NULL), (1, 'Active Record', NULL, NULL, NULL)",
+              "sql": "DELETE FROM \"clubs\";\nDELETE FROM \"companies\";\nDELETE FROM \"developers\";\nDELETE FROM \"computers_developers\";\nDELETE FROM \"members\";\nDELETE FROM \"memberships\";\nDELETE FROM \"organizations\";\nDELETE FROM \"projects\";\nINSERT INTO \"clubs\" (\"id\", \"name\", \"category_id\") VALUES (1068705287, 'Banana appreciation society', 1), (828473226, 'Moustache and Eyebrow Fancier Club', NULL), (818171476, 'Skull and bones', 2);\nINSERT INTO \"companies\" (\"id\", \"type\", \"firm_id\", \"firm_name\", \"name\", \"client_of\", \"rating\", \"account_id\", \"description\", \"status\") VALUES (2, 'Client', 1, '37signals', 'Summit', 2, '1', NULL, '', '0'), (1, 'Firm', 1, NULL, '37signals', NULL, '1', NULL, '', '0'), (3, 'Client', 1, NULL, 'Microsoft', 1, '1', NULL, '', '0'), (4, 'Firm', NULL, NULL, 'Flamboyant Software', NULL, '1', NULL, '', '0'), (5, 'Client', 4, NULL, 'Ex Nihilo', 4, '1', NULL, '', '0'), (10, 'Client', 4, NULL, 'Ex Nihilo Part Deux', 4, '1', NULL, '', '0'), (6, 'DependentFirm', NULL, NULL, 'RailsCore', NULL, '1', NULL, '', '0'), (7, NULL, NULL, NULL, 'Leetsoft', 6, '1', NULL, '', '0'), (8, NULL, NULL, NULL, 'Jadedpixel', 6, '1', NULL, '', '0'), (9, 'ExclusivelyDependentFirm', NULL, NULL, 'Odegy', NULL, '1', NULL, '', '0'), (11, 'Client', 1, '37signals', 'Apex', 1, '1', NULL, '', '0'), (15, 'Firm', NULL, NULL, 'RVshare', NULL, '1', NULL, '', '0');\nINSERT INTO \"developers\" (\"id\", \"name\", \"first_name\", \"salary\", \"firm_id\", \"mentor_id\", \"legacy_created_at\", \"legacy_updated_at\", \"legacy_created_on\", \"legacy_updated_on\") VALUES (1, 'David', NULL, 80000, NULL, NULL, '2026-12-02 17:02:29.351287', '2026-12-02 17:02:29.351287', '2026-12-02 17:02:29.351287', '2026-12-02 17:02:29.351287'), (2, 'Jamis', NULL, 150000, NULL, NULL, '2026-12-02 17:02:29.351287', '2026-12-02 17:02:29.351287', '2026-12-02 17:02:29.351287', '2026-12-02 17:02:29.351287'), (3, 'fixture_3', NULL, 100000, NULL, NULL, '2026-12-02 17:02:29.351287', '2026-12-02 17:02:29.351287', '2026-12-02 17:02:29.351287', '2026-12-02 17:02:29.351287'), (4, 'fixture_4', NULL, 100000, NULL, NULL, '2026-12-02 17:02:29.351287', '2026-12-02 17:02:29.351287', '2026-12-02 17:02:29.351287', '2026-12-02 17:02:29.351287'), (5, 'fixture_5', NULL, 100000, NULL, NULL, '2026-12-02 17:02:29.351287', '2026-12-02 17:02:29.351287', '2026-12-02 17:02:29.351287', '2026-12-02 17:02:29.351287'), (6, 'fixture_6', NULL, 100000, NULL, NULL, '2026-12-02 17:02:29.351287', '2026-12-02 17:02:29.351287', '2026-12-02 17:02:29.351287', '2026-12-02 17:02:29.351287'), (7, 'fixture_7', NULL, 100000, NULL, NULL, '2026-12-02 17:02:29.351287', '2026-12-02 17:02:29.351287', '2026-12-02 17:02:29.351287', '2026-12-02 17:02:29.351287'), (8, 'fixture_8', NULL, 100000, NULL, NULL, '2026-12-02 17:02:29.351287', '2026-12-02 17:02:29.351287', '2026-12-02 17:02:29.351287', '2026-12-02 17:02:29.351287'), (9, 'fixture_9', NULL, 100000, NULL, NULL, '2026-12-02 17:02:29.351287', '2026-12-02 17:02:29.351287', '2026-12-02 17:02:29.351287', '2026-12-02 17:02:29.351287'), (10, 'fixture_10', NULL, 100000, NULL, NULL, '2026-12-02 17:02:29.351287', '2026-12-02 17:02:29.351287', '2026-12-02 17:02:29.351287', '2026-12-02 17:02:29.351287'), (11, 'Jamis', NULL, 9000, NULL, NULL, '2026-12-02 17:02:29.351287', '2026-12-02 17:02:29.351287', '2026-12-02 17:02:29.351287', '2026-12-02 17:02:29.351287');\nINSERT INTO \"computers_developers\" (\"computer_id\", \"developer_id\", \"created_at\", \"updated_at\") VALUES (536958526, 1, '2026-12-02 17:02:29.351287', '2026-12-02 17:02:29.351287');\nINSERT INTO \"members\" (\"id\", \"name\", \"member_type_id\", \"admittable_type\", \"admittable_id\") VALUES (1, 'Groucho Marx', 1, NULL, NULL), (2, 'Englebert Humperdink', 2, NULL, NULL), (3, 'Blarpy Winkup', NULL, NULL, NULL);\nINSERT INTO \"memberships\" (\"id\", \"joined_on\", \"club_id\", \"member_id\", \"favorite\", \"type\", \"created_at\", \"updated_at\") VALUES (692363461, '2026-11-11 17:02:29', 1068705287, 1, FALSE, 1, '2026-12-02 17:02:29.354116', '2026-12-02 17:02:29.354116'), (13776802, '2026-11-11 17:02:29', 828473226, 1, TRUE, 0, '2026-12-02 17:02:29.354116', '2026-12-02 17:02:29.354116'), (793078945, '2026-11-04 17:02:29', 1068705287, 2, FALSE, 1, '2026-12-02 17:02:29.354116', '2026-12-02 17:02:29.354116'), (612195514, '2026-11-04 17:02:29', 818171476, 3, FALSE, 1, '2026-12-02 17:02:29.354116', '2026-12-02 17:02:29.354116'), (472451046, '2026-11-11 17:02:29', 1068705287, 1, FALSE, 2, '2026-12-02 17:02:29.354116', '2026-12-02 17:02:29.354116'), (743374230, '2026-11-11 17:02:29', 1068705287, 1, FALSE, 3, '2026-12-02 17:02:29.354116', '2026-12-02 17:02:29.354116');\nINSERT INTO \"organizations\" (\"id\", \"name\") VALUES (61818053, 'No Such Agency'), (467475935, 'Discordians');\nINSERT INTO \"projects\" (\"id\", \"name\", \"type\", \"firm_id\", \"mentor_id\") VALUES (2, 'Active Controller', NULL, NULL, NULL), (1, 'Active Record', NULL, NULL, NULL)",
               "name": "Fixtures Load"
             },
             {
@@ -672,10 +672,10 @@
               "binds": [
                 "Gorbypuff",
                 16,
-                "2026-12-02 16:56:04.523024",
-                "2026-12-02 16:56:04.523024",
-                "2026-12-02 16:56:04.523024",
-                "2026-12-02 16:56:04.523024"
+                "2026-12-02 17:02:29.401252",
+                "2026-12-02 17:02:29.401252",
+                "2026-12-02 17:02:29.401252",
+                "2026-12-02 17:02:29.401252"
               ]
             },
             {
@@ -801,7 +801,8 @@
             {
               "kind": "refute_operator",
               "value": {
-                "__opaque": "Regexp"
+                "__regexp": "INNER JOIN",
+                "options": 0
               }
             },
             {
@@ -818,7 +819,6 @@
             }
           ],
           "passed": true,
-          "opaque": true,
           "statements": [
 
           ]
@@ -836,7 +836,8 @@
             {
               "kind": "refute_operator",
               "value": {
-                "__opaque": "Regexp"
+                "__regexp": "INNER JOIN",
+                "options": 0
               }
             },
             {
@@ -853,7 +854,6 @@
             }
           ],
           "passed": true,
-          "opaque": true,
           "statements": [
 
           ]

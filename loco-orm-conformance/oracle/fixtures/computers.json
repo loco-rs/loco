@@ -56,8 +56,8 @@
           "developer": 1,
           "extendedWarranty": 1,
           "timezone": 1,
-          "created_at": "2026-12-02T17:00:33.362645Z",
-          "updated_at": "2026-12-02T17:00:33.362645Z"
+          "created_at": "2026-12-02T17:01:03.666218Z",
+          "updated_at": "2026-12-02T17:01:03.666218Z"
         },
         {
           "id": 536958526,
@@ -65,8 +65,8 @@
           "developer": 1,
           "extendedWarranty": 1,
           "timezone": 1,
-          "created_at": "2026-12-02T17:00:33.362645Z",
-          "updated_at": "2026-12-02T17:00:33.362645Z"
+          "created_at": "2026-12-02T17:01:03.666218Z",
+          "updated_at": "2026-12-02T17:01:03.666218Z"
         }
       ],
       "volatile_columns": [

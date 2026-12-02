@@ -45,10 +45,14 @@
           "occurrence": 0,
           "kind": "assert_equal",
           "expected": {
-            "__opaque": "ActiveRecord::Reflection::HasManyReflection"
+            "__reflection": "has_many",
+            "name": "car_reviews",
+            "active_record": "Cpk::Car"
           },
           "value": {
-            "__opaque": "ActiveRecord::Reflection::HasManyReflection"
+            "__reflection": "has_many",
+            "name": "car_reviews",
+            "active_record": "Cpk::Car"
           },
           "inner": [
             {
@@ -57,7 +61,6 @@
             }
           ],
           "passed": true,
-          "opaque": true,
           "statements": [
 
           ]
@@ -144,8 +147,8 @@
               "sql": "INSERT INTO \"books\" (\"created_at\", \"updated_at\", \"updated_on\") VALUES (?, ?, ?) RETURNING \"id\"",
               "name": "Book Create",
               "binds": [
-                "2026-12-02 16:56:10.527580",
-                "2026-12-02 16:56:10.527580",
+                "2026-12-02 17:02:33.525369",
+                "2026-12-02 17:02:33.525369",
                 "2026-12-02"
               ]
             },
@@ -273,7 +276,7 @@
               "origin_id": null,
               "origin_type": null,
               "developer_id": null,
-              "updated_at": "2026-12-02T16:56:10.480658Z",
+              "updated_at": "2026-12-02T17:02:33.480207Z",
               "deleted_at": null,
               "comments": null,
               "company": null
@@ -297,7 +300,7 @@
               "origin_id": null,
               "origin_type": null,
               "developer_id": null,
-              "updated_at": "2026-12-02T16:56:10.480658Z",
+              "updated_at": "2026-12-02T17:02:33.480207Z",
               "deleted_at": null,
               "comments": null,
               "company": null
@@ -412,7 +415,7 @@
               "origin_id": null,
               "origin_type": null,
               "developer_id": null,
-              "updated_at": "2026-12-02T16:56:10.480658Z",
+              "updated_at": "2026-12-02T17:02:33.480207Z",
               "deleted_at": null,
               "comments": null,
               "company": null
@@ -436,7 +439,7 @@
               "origin_id": null,
               "origin_type": null,
               "developer_id": null,
-              "updated_at": "2026-12-02T16:56:10.480658Z",
+              "updated_at": "2026-12-02T17:02:33.480207Z",
               "deleted_at": null,
               "comments": null,
               "company": null
@@ -471,7 +474,7 @@
               "name": null
             },
             {
-              "sql": "DELETE FROM \"books\";\nDELETE FROM \"cars\";\nDELETE FROM \"comments\";\nDELETE FROM \"ratings\";\nINSERT INTO \"books\" (\"id\", \"author_id\", \"format\", \"format_record_id\", \"format_record_type\", \"name\", \"status\", \"last_read\", \"nullable_status\", \"language\", \"author_visibility\", \"illustrator_visibility\", \"font_size\", \"difficulty\", \"rating\", \"cover\", \"symbol_status\", \"isbn\", \"external_id\", \"original_name\", \"published_on\", \"boolean_status\", \"tags_count\", \"created_at\", \"updated_at\", \"updated_on\") VALUES (1, 1, 'paperback', NULL, NULL, 'Agile Web Development with Rails', 2, 3, NULL, 0, 0, 0, 1, 1, NULL, 'soft', 'proposed', NULL, NULL, NULL, NULL, TRUE, '0', '2026-12-02 16:56:10.477153', '2026-12-02 16:56:10.477153', '2026-12-02'), (2, 1, 'ebook', NULL, NULL, 'Ruby for Rails', 0, 2, NULL, '0', '0', '0', '0', '0', NULL, 'hard', 'proposed', NULL, NULL, NULL, NULL, NULL, '0', '2026-12-02 16:56:10.477153', '2026-12-02 16:56:10.477153', '2026-12-02'), (3, 1, 'hardcover', NULL, NULL, 'Domain-Driven Design', 2, NULL, NULL, '0', '0', '0', '0', '0', NULL, 'hard', 'proposed', NULL, NULL, NULL, NULL, NULL, '0', '2026-12-02 16:56:10.477153', '2026-12-02 16:56:10.477153', '2026-12-02'), (4, 1, NULL, NULL, NULL, 'Thoughtleadering', '0', '0', NULL, '0', '0', '0', '0', '0', NULL, 'hard', 'proposed', NULL, NULL, NULL, NULL, NULL, '0', '2026-12-02 16:56:10.477153', '2026-12-02 16:56:10.477153', '2026-12-02');\nINSERT INTO \"cars\" (\"id\", \"person_id\", \"name\", \"engines_count\", \"wheels_count\", \"wheels_owned_at\", \"bulbs_count\", \"custom_tires_count\", \"lock_version\", \"created_at\", \"updated_at\") VALUES (1, 1, 'honda', 0, '0', NULL, 0, 0, '0', '2026-12-02 16:56:10.479663', '2026-12-02 16:56:10.479663'), (2, 2, 'zyke', 0, '0', NULL, 0, 0, '0', '2026-12-02 16:56:10.479663', '2026-12-02 16:56:10.479663');\nINSERT INTO \"comments\" (\"id\", \"post_id\", \"body\", \"type\", \"label\", \"tags_count\", \"children_count\", \"parent_id\", \"author_type\", \"author_id\", \"resource_id\", \"resource_type\", \"origin_id\", \"origin_type\", \"developer_id\", \"updated_at\", \"deleted_at\", \"comments\", \"company\") VALUES (1, 1, 'Thank you for the welcome', 'Comment', '0', '0', '0', NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, '2026-12-02 16:56:10.480658', NULL, NULL, NULL), (2, 1, 'Thank you again for the welcome', 'Comment', '0', '0', '0', 1, NULL, NULL, NULL, NULL, NULL, NULL, NULL, '2026-12-02 16:56:10.480658', NULL, NULL, NULL), (3, 2, 'Don''t think too hard', 'SpecialComment', '0', '0', '0', NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, '2026-12-02 16:56:10.480658', NULL, NULL, NULL), (5, 4, 'Very Special type', 'VerySpecialComment', '0', '0', '0', NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, '2026-12-02 16:56:10.480658', NULL, NULL, NULL), (6, 4, 'Special type', 'SpecialComment', '0', '0', '0', NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, '2026-12-02 16:56:10.480658', NULL, NULL, NULL), (7, 4, 'Special type 2', 'SpecialComment', '0', '0', '0', NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, '2026-12-02 16:56:10.480658', NULL, NULL, NULL), (8, 4, 'Normal type', 'Comment', '0', '0', '0', NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, '2026-12-02 16:56:10.480658', NULL, NULL, NULL), (9, 5, 'Normal type', 'Comment', '0', '0', '0', NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, '2026-12-02 16:56:10.480658', NULL, NULL, NULL), (10, 5, 'Special Type', 'SpecialComment', '0', '0', '0', NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, '2026-12-02 16:56:10.480658', NULL, NULL, NULL), (11, 7, 'go wild', 'SpecialComment', '0', '0', '0', NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, '2026-12-02 16:56:10.480658', NULL, NULL, NULL), (12, 4, 'Sub special comment', 'SubSpecialComment', '0', '0', '0', NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, '2026-12-02 16:56:10.480658', NULL, NULL, NULL), (13, 5, 'afrase', 'Comment', '0', '0', '0', NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, '2026-12-02 16:56:10.480658', NULL, NULL, 15);\nINSERT INTO \"ratings\" (\"id\", \"comment_id\", \"value\") VALUES (1, 8, 1), (2, 6, 1), (3, 12, 1)",
+              "sql": "DELETE FROM \"books\";\nDELETE FROM \"cars\";\nDELETE FROM \"comments\";\nDELETE FROM \"ratings\";\nINSERT INTO \"books\" (\"id\", \"author_id\", \"format\", \"format_record_id\", \"format_record_type\", \"name\", \"status\", \"last_read\", \"nullable_status\", \"language\", \"author_visibility\", \"illustrator_visibility\", \"font_size\", \"difficulty\", \"rating\", \"cover\", \"symbol_status\", \"isbn\", \"external_id\", \"original_name\", \"published_on\", \"boolean_status\", \"tags_count\", \"created_at\", \"updated_at\", \"updated_on\") VALUES (1, 1, 'paperback', NULL, NULL, 'Agile Web Development with Rails', 2, 3, NULL, 0, 0, 0, 1, 1, NULL, 'soft', 'proposed', NULL, NULL, NULL, NULL, TRUE, '0', '2026-12-02 17:02:33.477118', '2026-12-02 17:02:33.477118', '2026-12-02'), (2, 1, 'ebook', NULL, NULL, 'Ruby for Rails', 0, 2, NULL, '0', '0', '0', '0', '0', NULL, 'hard', 'proposed', NULL, NULL, NULL, NULL, NULL, '0', '2026-12-02 17:02:33.477118', '2026-12-02 17:02:33.477118', '2026-12-02'), (3, 1, 'hardcover', NULL, NULL, 'Domain-Driven Design', 2, NULL, NULL, '0', '0', '0', '0', '0', NULL, 'hard', 'proposed', NULL, NULL, NULL, NULL, NULL, '0', '2026-12-02 17:02:33.477118', '2026-12-02 17:02:33.477118', '2026-12-02'), (4, 1, NULL, NULL, NULL, 'Thoughtleadering', '0', '0', NULL, '0', '0', '0', '0', '0', NULL, 'hard', 'proposed', NULL, NULL, NULL, NULL, NULL, '0', '2026-12-02 17:02:33.477118', '2026-12-02 17:02:33.477118', '2026-12-02');\nINSERT INTO \"cars\" (\"id\", \"person_id\", \"name\", \"engines_count\", \"wheels_count\", \"wheels_owned_at\", \"bulbs_count\", \"custom_tires_count\", \"lock_version\", \"created_at\", \"updated_at\") VALUES (1, 1, 'honda', 0, '0', NULL, 0, 0, '0', '2026-12-02 17:02:33.479216', '2026-12-02 17:02:33.479216'), (2, 2, 'zyke', 0, '0', NULL, 0, 0, '0', '2026-12-02 17:02:33.479216', '2026-12-02 17:02:33.479216');\nINSERT INTO \"comments\" (\"id\", \"post_id\", \"body\", \"type\", \"label\", \"tags_count\", \"children_count\", \"parent_id\", \"author_type\", \"author_id\", \"resource_id\", \"resource_type\", \"origin_id\", \"origin_type\", \"developer_id\", \"updated_at\", \"deleted_at\", \"comments\", \"company\") VALUES (1, 1, 'Thank you for the welcome', 'Comment', '0', '0', '0', NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, '2026-12-02 17:02:33.480207', NULL, NULL, NULL), (2, 1, 'Thank you again for the welcome', 'Comment', '0', '0', '0', 1, NULL, NULL, NULL, NULL, NULL, NULL, NULL, '2026-12-02 17:02:33.480207', NULL, NULL, NULL), (3, 2, 'Don''t think too hard', 'SpecialComment', '0', '0', '0', NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, '2026-12-02 17:02:33.480207', NULL, NULL, NULL), (5, 4, 'Very Special type', 'VerySpecialComment', '0', '0', '0', NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, '2026-12-02 17:02:33.480207', NULL, NULL, NULL), (6, 4, 'Special type', 'SpecialComment', '0', '0', '0', NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, '2026-12-02 17:02:33.480207', NULL, NULL, NULL), (7, 4, 'Special type 2', 'SpecialComment', '0', '0', '0', NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, '2026-12-02 17:02:33.480207', NULL, NULL, NULL), (8, 4, 'Normal type', 'Comment', '0', '0', '0', NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, '2026-12-02 17:02:33.480207', NULL, NULL, NULL), (9, 5, 'Normal type', 'Comment', '0', '0', '0', NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, '2026-12-02 17:02:33.480207', NULL, NULL, NULL), (10, 5, 'Special Type', 'SpecialComment', '0', '0', '0', NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, '2026-12-02 17:02:33.480207', NULL, NULL, NULL), (11, 7, 'go wild', 'SpecialComment', '0', '0', '0', NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, '2026-12-02 17:02:33.480207', NULL, NULL, NULL), (12, 4, 'Sub special comment', 'SubSpecialComment', '0', '0', '0', NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, '2026-12-02 17:02:33.480207', NULL, NULL, NULL), (13, 5, 'afrase', 'Comment', '0', '0', '0', NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, '2026-12-02 17:02:33.480207', NULL, NULL, 15);\nINSERT INTO \"ratings\" (\"id\", \"comment_id\", \"value\") VALUES (1, 8, 1), (2, 6, 1), (3, 12, 1)",
               "name": "Fixtures Load"
             },
             {
@@ -604,10 +607,14 @@
           "occurrence": 0,
           "kind": "assert_equal",
           "expected": {
-            "__opaque": "ActiveRecord::Reflection::BelongsToReflection"
+            "__reflection": "belongs_to",
+            "name": "comment",
+            "active_record": "Rating"
           },
           "value": {
-            "__opaque": "ActiveRecord::Reflection::BelongsToReflection"
+            "__reflection": "belongs_to",
+            "name": "comment",
+            "active_record": "Rating"
           },
           "inner": [
             {
@@ -616,7 +623,6 @@
             }
           ],
           "passed": true,
-          "opaque": true,
           "statements": [
 
           ]
@@ -667,10 +673,14 @@
           "occurrence": 0,
           "kind": "assert_equal",
           "expected": {
-            "__opaque": "ActiveRecord::Reflection::BelongsToReflection"
+            "__reflection": "belongs_to",
+            "name": "post",
+            "active_record": "Comment"
           },
           "value": {
-            "__opaque": "ActiveRecord::Reflection::BelongsToReflection"
+            "__reflection": "belongs_to",
+            "name": "post",
+            "active_record": "Comment"
           },
           "inner": [
             {
@@ -679,7 +689,6 @@
             }
           ],
           "passed": true,
-          "opaque": true,
           "statements": [
 
           ]
@@ -730,10 +739,14 @@
           "occurrence": 0,
           "kind": "assert_equal",
           "expected": {
-            "__opaque": "ActiveRecord::Reflection::BelongsToReflection"
+            "__reflection": "belongs_to",
+            "name": "account",
+            "active_record": "Admin::User"
           },
           "value": {
-            "__opaque": "ActiveRecord::Reflection::BelongsToReflection"
+            "__reflection": "belongs_to",
+            "name": "account",
+            "active_record": "Admin::User"
           },
           "inner": [
             {
@@ -742,7 +755,6 @@
             }
           ],
           "passed": true,
-          "opaque": true,
           "statements": [
 
           ]
@@ -810,10 +822,14 @@
           "occurrence": 0,
           "kind": "assert_equal",
           "expected": {
-            "__opaque": "ActiveRecord::Reflection::BelongsToReflection"
+            "__reflection": "belongs_to",
+            "name": "author",
+            "active_record": "Post"
           },
           "value": {
-            "__opaque": "ActiveRecord::Reflection::BelongsToReflection"
+            "__reflection": "belongs_to",
+            "name": "author",
+            "active_record": "Post"
           },
           "inner": [
             {
@@ -822,7 +838,6 @@
             }
           ],
           "passed": true,
-          "opaque": true,
           "statements": [
 
           ]
@@ -872,10 +887,14 @@
           "occurrence": 0,
           "kind": "assert_equal",
           "expected": {
-            "__opaque": "ActiveRecord::Reflection::BelongsToReflection"
+            "__reflection": "belongs_to",
+            "name": "author",
+            "active_record": "Post"
           },
           "value": {
-            "__opaque": "ActiveRecord::Reflection::BelongsToReflection"
+            "__reflection": "belongs_to",
+            "name": "author",
+            "active_record": "Post"
           },
           "inner": [
             {
@@ -884,7 +903,6 @@
             }
           ],
           "passed": true,
-          "opaque": true,
           "statements": [
 
           ]
@@ -905,10 +923,10 @@
           "occurrence": 0,
           "kind": "assert",
           "value": {
-            "__opaque": "Proc"
+            "__proc": 55,
+            "lambda": false
           },
           "passed": true,
-          "opaque": true,
           "statements": [
             {
               "sql": "BEGIN deferred TRANSACTION",
@@ -966,10 +984,14 @@
           "kind": "assert_equal",
           "at": 125,
           "expected": {
-            "__opaque": "ActiveRecord::Reflection::BelongsToReflection"
+            "__reflection": "belongs_to",
+            "name": "company",
+            "active_record": "SpecialContract"
           },
           "value": {
-            "__opaque": "ActiveRecord::Reflection::BelongsToReflection"
+            "__reflection": "belongs_to",
+            "name": "company",
+            "active_record": "SpecialContract"
           },
           "inner": [
             {
@@ -978,7 +1000,6 @@
             }
           ],
           "passed": true,
-          "opaque": true,
           "statements": [
 
           ]
@@ -989,7 +1010,9 @@
           "kind": "refute_equal",
           "at": 125,
           "expected": {
-            "__opaque": "ActiveRecord::Reflection::HasManyReflection"
+            "__reflection": "has_many",
+            "name": "special_contracts",
+            "active_record": "Company"
           },
           "value": null,
           "inner": [
@@ -1003,7 +1026,6 @@
             }
           ],
           "passed": true,
-          "opaque": true,
           "statements": [
 
           ]
@@ -1055,10 +1077,14 @@
           "occurrence": 0,
           "kind": "assert_equal",
           "expected": {
-            "__opaque": "ActiveRecord::Reflection::BelongsToReflection"
+            "__reflection": "belongs_to",
+            "name": "car",
+            "active_record": "Cpk::CarReview"
           },
           "value": {
-            "__opaque": "ActiveRecord::Reflection::BelongsToReflection"
+            "__reflection": "belongs_to",
+            "name": "car",
+            "active_record": "Cpk::CarReview"
           },
           "inner": [
             {
@@ -1067,7 +1093,6 @@
             }
           ],
           "passed": true,
-          "opaque": true,
           "statements": [
 
           ]
@@ -1121,7 +1146,7 @@
               "name": "Book Update",
               "binds": [
                 1,
-                "2026-12-02 16:56:10.504735",
+                "2026-12-02 17:02:33.504101",
                 4
               ]
             },
@@ -1162,10 +1187,10 @@
           "occurrence": 0,
           "kind": "assert",
           "value": {
-            "__opaque": "Proc"
+            "__proc": 55,
+            "lambda": false
           },
           "passed": true,
-          "opaque": true,
           "statements": [
 
           ]
@@ -1271,7 +1296,7 @@
               "binds": [
                 1,
                 1,
-                "2026-12-02 16:56:10.564211",
+                "2026-12-02 17:02:33.559776",
                 1
               ]
             },
@@ -1369,10 +1394,14 @@
           "occurrence": 0,
           "kind": "assert_equal",
           "expected": {
-            "__opaque": "ActiveRecord::Reflection::BelongsToReflection"
+            "__reflection": "belongs_to",
+            "name": "car",
+            "active_record": "Bulb"
           },
           "value": {
-            "__opaque": "ActiveRecord::Reflection::BelongsToReflection"
+            "__reflection": "belongs_to",
+            "name": "car",
+            "active_record": "Bulb"
           },
           "inner": [
             {
@@ -1381,7 +1410,6 @@
             }
           ],
           "passed": true,
-          "opaque": true,
           "statements": [
 
           ]
@@ -1414,10 +1442,14 @@
           "occurrence": 0,
           "kind": "assert_equal",
           "expected": {
-            "__opaque": "ActiveRecord::Reflection::HasOneReflection"
+            "__reflection": "has_one",
+            "name": "bulb",
+            "active_record": "Car"
           },
           "value": {
-            "__opaque": "ActiveRecord::Reflection::HasOneReflection"
+            "__reflection": "has_one",
+            "name": "bulb",
+            "active_record": "Car"
           },
           "inner": [
             {
@@ -1426,7 +1458,6 @@
             }
           ],
           "passed": true,
-          "opaque": true,
           "statements": [
 
           ]
@@ -1477,10 +1508,14 @@
           "occurrence": 0,
           "kind": "assert_equal",
           "expected": {
-            "__opaque": "ActiveRecord::Reflection::HasOneReflection"
+            "__reflection": "has_one",
+            "name": "mixed_case_monkey",
+            "active_record": "Human"
           },
           "value": {
-            "__opaque": "ActiveRecord::Reflection::HasOneReflection"
+            "__reflection": "has_one",
+            "name": "mixed_case_monkey",
+            "active_record": "Human"
           },
           "inner": [
             {
@@ -1489,7 +1524,6 @@
             }
           ],
           "passed": true,
-          "opaque": true,
           "statements": [
 
           ]
@@ -1522,10 +1556,14 @@
           "occurrence": 0,
           "kind": "assert_equal",
           "expected": {
-            "__opaque": "ActiveRecord::Reflection::BelongsToReflection"
+            "__reflection": "belongs_to",
+            "name": "human",
+            "active_record": "MixedCaseMonkey"
           },
           "value": {
-            "__opaque": "ActiveRecord::Reflection::BelongsToReflection"
+            "__reflection": "belongs_to",
+            "name": "human",
+            "active_record": "MixedCaseMonkey"
           },
           "inner": [
             {
@@ -1534,7 +1572,6 @@
             }
           ],
           "passed": true,
-          "opaque": true,
           "statements": [
 
           ]
@@ -1555,10 +1592,10 @@
           "occurrence": 0,
           "kind": "assert",
           "value": {
-            "__opaque": "Proc"
+            "__proc": 55,
+            "lambda": false
           },
           "passed": true,
-          "opaque": true,
           "statements": [
             {
               "sql": "BEGIN deferred TRANSACTION",
@@ -1616,10 +1653,14 @@
           "kind": "assert_equal",
           "at": 139,
           "expected": {
-            "__opaque": "ActiveRecord::Reflection::BelongsToReflection"
+            "__reflection": "belongs_to",
+            "name": "author",
+            "active_record": "Post"
           },
           "value": {
-            "__opaque": "ActiveRecord::Reflection::BelongsToReflection"
+            "__reflection": "belongs_to",
+            "name": "author",
+            "active_record": "Post"
           },
           "inner": [
             {
@@ -1628,7 +1669,6 @@
             }
           ],
           "passed": true,
-          "opaque": true,
           "statements": [
 
           ]
@@ -1639,10 +1679,14 @@
           "kind": "refute_equal",
           "at": 139,
           "expected": {
-            "__opaque": "ActiveRecord::Reflection::HasOneReflection"
+            "__reflection": "has_one",
+            "name": "recent_post",
+            "active_record": "Author"
           },
           "value": {
-            "__opaque": "ActiveRecord::Reflection::HasOneReflection"
+            "__reflection": "has_one",
+            "name": "post",
+            "active_record": "Author"
           },
           "inner": [
             {
@@ -1655,7 +1699,6 @@
             }
           ],
           "passed": true,
-          "opaque": true,
           "statements": [
 
           ]
@@ -1706,10 +1749,14 @@
           "occurrence": 0,
           "kind": "assert_equal",
           "expected": {
-            "__opaque": "ActiveRecord::Reflection::HasOneReflection"
+            "__reflection": "has_one",
+            "name": "room",
+            "active_record": "User"
           },
           "value": {
-            "__opaque": "ActiveRecord::Reflection::HasOneReflection"
+            "__reflection": "has_one",
+            "name": "room",
+            "active_record": "User"
           },
           "inner": [
             {
@@ -1718,7 +1765,6 @@
             }
           ],
           "passed": true,
-          "opaque": true,
           "statements": [
 
           ]
@@ -1753,7 +1799,9 @@
           "occurrence": 0,
           "kind": "refute_equal",
           "expected": {
-            "__opaque": "ActiveRecord::Reflection::HasOneReflection"
+            "__reflection": "has_one",
+            "name": "room",
+            "active_record": "User"
           },
           "value": null,
           "inner": [
@@ -1767,7 +1815,6 @@
             }
           ],
           "passed": true,
-          "opaque": true,
           "statements": [
 
           ]
@@ -1812,10 +1859,10 @@
               "sql": "INSERT INTO \"users\" (\"token\", \"auth_token\", \"created_at\", \"updated_at\") VALUES (?, ?, ?, ?) RETURNING \"id\"",
               "name": "User Create",
               "binds": [
-                "UBzNrEWe33TC5xdZicBePfoV",
-                "m2nm61xq8knEdjbKrXVsugjP1XEb4xCXA6WG",
-                "2026-12-02 16:56:10.518895",
-                "2026-12-02 16:56:10.518895"
+                "VnCGytpRTm3cT5nNYW58tN1f",
+                "DFn7jQ6TGHN5HAL3XV3zVHY2C8gM69HaM6s4",
+                "2026-12-02 17:02:33.517056",
+                "2026-12-02 17:02:33.517056"
               ]
             },
             {
@@ -1872,24 +1919,24 @@
             "__record": "User",
             "attributes": {
               "id": 1,
-              "token": "UBzNrEWe33TC5xdZicBePfoV",
-              "auth_token": "m2nm61xq8knEdjbKrXVsugjP1XEb4xCXA6WG",
+              "token": "VnCGytpRTm3cT5nNYW58tN1f",
+              "auth_token": "DFn7jQ6TGHN5HAL3XV3zVHY2C8gM69HaM6s4",
               "password_digest": null,
               "recovery_password_digest": null,
-              "created_at": "2026-12-02T16:56:10.518895Z",
-              "updated_at": "2026-12-02T16:56:10.518895Z"
+              "created_at": "2026-12-02T17:02:33.517056Z",
+              "updated_at": "2026-12-02T17:02:33.517056Z"
             }
           },
           "value": {
             "__record": "User",
             "attributes": {
               "id": 1,
-              "token": "UBzNrEWe33TC5xdZicBePfoV",
-              "auth_token": "m2nm61xq8knEdjbKrXVsugjP1XEb4xCXA6WG",
+              "token": "VnCGytpRTm3cT5nNYW58tN1f",
+              "auth_token": "DFn7jQ6TGHN5HAL3XV3zVHY2C8gM69HaM6s4",
               "password_digest": null,
               "recovery_password_digest": null,
-              "created_at": "2026-12-02T16:56:10.518895Z",
-              "updated_at": "2026-12-02T16:56:10.518895Z"
+              "created_at": "2026-12-02T17:02:33.517056Z",
+              "updated_at": "2026-12-02T17:02:33.517056Z"
             }
           },
           "inner": [
@@ -2129,10 +2176,14 @@
           "occurrence": 0,
           "kind": "assert_equal",
           "expected": {
-            "__opaque": "ActiveRecord::Reflection::BelongsToReflection"
+            "__reflection": "belongs_to",
+            "name": "human",
+            "active_record": "Face"
           },
           "value": {
-            "__opaque": "ActiveRecord::Reflection::BelongsToReflection"
+            "__reflection": "belongs_to",
+            "name": "human",
+            "active_record": "Face"
           },
           "inner": [
             {
@@ -2141,7 +2192,6 @@
             }
           ],
           "passed": true,
-          "opaque": true,
           "statements": [
             {
               "sql": "BEGIN deferred TRANSACTION",
@@ -2158,10 +2208,14 @@
           "occurrence": 0,
           "kind": "assert_equal",
           "expected": {
-            "__opaque": "ActiveRecord::Reflection::BelongsToReflection"
+            "__reflection": "belongs_to",
+            "name": "human",
+            "active_record": "Interest"
           },
           "value": {
-            "__opaque": "ActiveRecord::Reflection::BelongsToReflection"
+            "__reflection": "belongs_to",
+            "name": "human",
+            "active_record": "Interest"
           },
           "inner": [
             {
@@ -2170,7 +2224,6 @@
             }
           ],
           "passed": true,
-          "opaque": true,
           "statements": [
 
           ]
@@ -2180,10 +2233,14 @@
           "occurrence": 0,
           "kind": "assert_equal",
           "expected": {
-            "__opaque": "ActiveRecord::Reflection::HasOneReflection"
+            "__reflection": "has_one",
+            "name": "face",
+            "active_record": "Human"
           },
           "value": {
-            "__opaque": "ActiveRecord::Reflection::HasOneReflection"
+            "__reflection": "has_one",
+            "name": "face",
+            "active_record": "Human"
           },
           "inner": [
             {
@@ -2192,7 +2249,6 @@
             }
           ],
           "passed": true,
-          "opaque": true,
           "statements": [
 
           ]
@@ -2321,7 +2377,9 @@
           },
           "value": {
             ":wheels": {
-              "__opaque": "ActiveRecord::Reflection::HasManyReflection"
+              "__reflection": "has_many",
+              "name": "wheels",
+              "active_record": null
             }
           },
           "inner": [
@@ -2331,7 +2389,6 @@
             }
           ],
           "passed": true,
-          "opaque": true,
           "statements": [
             {
               "sql": "BEGIN deferred TRANSACTION",
@@ -2354,7 +2411,9 @@
           },
           "value": {
             ":engine": {
-              "__opaque": "ActiveRecord::Reflection::HasOneReflection"
+              "__reflection": "has_one",
+              "name": "engine",
+              "active_record": null
             }
           },
           "inner": [
@@ -2364,7 +2423,6 @@
             }
           ],
           "passed": true,
-          "opaque": true,
           "statements": [
 
           ]
@@ -2380,7 +2438,9 @@
           },
           "value": {
             ":car": {
-              "__opaque": "ActiveRecord::Reflection::BelongsToReflection"
+              "__reflection": "belongs_to",
+              "name": "car",
+              "active_record": null
             }
           },
           "inner": [
@@ -2390,7 +2450,6 @@
             }
           ],
           "passed": true,
-          "opaque": true,
           "statements": [
 
           ]
@@ -2636,10 +2695,10 @@
               "binds": [
                 "Gorbypuff",
                 1,
-                "2026-12-02 16:56:10.463440",
-                "2026-12-02 16:56:10.463440",
-                "2026-12-02 16:56:10.463440",
-                "2026-12-02 16:56:10.463440"
+                "2026-12-02 17:02:33.464987",
+                "2026-12-02 17:02:33.464987",
+                "2026-12-02 17:02:33.464987",
+                "2026-12-02 17:02:33.464987"
               ]
             },
             {
@@ -4624,7 +4683,7 @@
               "name": "Comment Update",
               "binds": [
                 2,
-                "2026-12-02 16:56:10.689038",
+                "2026-12-02 17:02:33.683287",
                 1
               ]
             },
@@ -5329,8 +5388,8 @@
               "name": "Cpk::Order Create",
               "binds": [
                 "paid",
-                "2026-12-02 16:56:10.661223",
-                "2026-12-02 16:56:10.661223"
+                "2026-12-02 17:02:33.655939",
+                "2026-12-02 17:02:33.655939"
               ]
             },
             {
@@ -5402,7 +5461,7 @@
                 1,
                 "New Comment",
                 1,
-                "2026-12-02 16:56:10.702964"
+                "2026-12-02 17:02:33.696413"
               ]
             },
             {

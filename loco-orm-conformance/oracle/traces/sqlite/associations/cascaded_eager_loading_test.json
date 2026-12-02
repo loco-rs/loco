@@ -280,8 +280,8 @@
               "insures": 0,
               "born_at": null,
               "cars_count": 1,
-              "created_at": "2026-12-02T16:55:36.984332Z",
-              "updated_at": "2026-12-02T16:55:36.984332Z"
+              "created_at": "2026-12-02T17:02:01.501718Z",
+              "updated_at": "2026-12-02T17:02:01.501718Z"
             }
           },
           "value": {
@@ -301,8 +301,8 @@
               "insures": 0,
               "born_at": null,
               "cars_count": 1,
-              "created_at": "2026-12-02T16:55:36.984332Z",
-              "updated_at": "2026-12-02T16:55:36.984332Z"
+              "created_at": "2026-12-02T17:02:01.501718Z",
+              "updated_at": "2026-12-02T17:02:01.501718Z"
             }
           },
           "inner": [
@@ -673,8 +673,8 @@
                 "parent_title": null,
                 "type": "Reply",
                 "group": null,
-                "created_at": "2026-12-02T16:55:36.988743Z",
-                "updated_at": "2026-12-02T16:55:36.988743Z"
+                "created_at": "2026-12-02T17:02:01.504965Z",
+                "updated_at": "2026-12-02T17:02:01.504965Z"
               }
             },
             {
@@ -697,8 +697,8 @@
                 "parent_title": null,
                 "type": "Reply",
                 "group": null,
-                "created_at": "2026-12-02T16:55:36.988743Z",
-                "updated_at": "2026-12-02T16:55:36.988743Z"
+                "created_at": "2026-12-02T17:02:01.504965Z",
+                "updated_at": "2026-12-02T17:02:01.504965Z"
               }
             }
           ],
@@ -722,8 +722,8 @@
               "parent_title": null,
               "type": "Reply",
               "group": null,
-              "created_at": "2026-12-02T16:55:36.988743Z",
-              "updated_at": "2026-12-02T16:55:36.988743Z"
+              "created_at": "2026-12-02T17:02:01.504965Z",
+              "updated_at": "2026-12-02T17:02:01.504965Z"
             }
           },
           "inner": [
@@ -750,8 +750,8 @@
                     "parent_title": null,
                     "type": "Reply",
                     "group": null,
-                    "created_at": "2026-12-02T16:55:36.988743Z",
-                    "updated_at": "2026-12-02T16:55:36.988743Z"
+                    "created_at": "2026-12-02T17:02:01.504965Z",
+                    "updated_at": "2026-12-02T17:02:01.504965Z"
                   }
                 },
                 {
@@ -774,8 +774,8 @@
                     "parent_title": null,
                     "type": "Reply",
                     "group": null,
-                    "created_at": "2026-12-02T16:55:36.988743Z",
-                    "updated_at": "2026-12-02T16:55:36.988743Z"
+                    "created_at": "2026-12-02T17:02:01.504965Z",
+                    "updated_at": "2026-12-02T17:02:01.504965Z"
                   }
                 }
               ]
@@ -865,8 +865,8 @@
                 "parent_title": null,
                 "type": "Reply",
                 "group": null,
-                "created_at": "2026-12-02T16:55:36.988743Z",
-                "updated_at": "2026-12-02T16:55:36.988743Z"
+                "created_at": "2026-12-02T17:02:01.504965Z",
+                "updated_at": "2026-12-02T17:02:01.504965Z"
               }
             },
             {
@@ -889,8 +889,8 @@
                 "parent_title": null,
                 "type": "Reply",
                 "group": null,
-                "created_at": "2026-12-02T16:55:36.988743Z",
-                "updated_at": "2026-12-02T16:55:36.988743Z"
+                "created_at": "2026-12-02T17:02:01.504965Z",
+                "updated_at": "2026-12-02T17:02:01.504965Z"
               }
             }
           ],
@@ -914,8 +914,8 @@
               "parent_title": null,
               "type": null,
               "group": null,
-              "created_at": "2026-12-02T16:55:36.988743Z",
-              "updated_at": "2026-12-02T16:55:36.988743Z"
+              "created_at": "2026-12-02T17:02:01.504965Z",
+              "updated_at": "2026-12-02T17:02:01.504965Z"
             }
           },
           "inner": [
@@ -942,8 +942,8 @@
                     "parent_title": null,
                     "type": "Reply",
                     "group": null,
-                    "created_at": "2026-12-02T16:55:36.988743Z",
-                    "updated_at": "2026-12-02T16:55:36.988743Z"
+                    "created_at": "2026-12-02T17:02:01.504965Z",
+                    "updated_at": "2026-12-02T17:02:01.504965Z"
                   }
                 },
                 {
@@ -966,8 +966,8 @@
                     "parent_title": null,
                     "type": "Reply",
                     "group": null,
-                    "created_at": "2026-12-02T16:55:36.988743Z",
-                    "updated_at": "2026-12-02T16:55:36.988743Z"
+                    "created_at": "2026-12-02T17:02:01.504965Z",
+                    "updated_at": "2026-12-02T17:02:01.504965Z"
                   }
                 }
               ]
@@ -1063,8 +1063,8 @@
               "parent_title": null,
               "type": null,
               "group": null,
-              "created_at": "2026-12-02T16:55:36.988743Z",
-              "updated_at": "2026-12-02T16:55:36.988743Z"
+              "created_at": "2026-12-02T17:02:01.504965Z",
+              "updated_at": "2026-12-02T17:02:01.504965Z"
             }
           },
           "value": {
@@ -1087,8 +1087,8 @@
               "parent_title": null,
               "type": null,
               "group": null,
-              "created_at": "2026-12-02T16:55:36.988743Z",
-              "updated_at": "2026-12-02T16:55:36.988743Z"
+              "created_at": "2026-12-02T17:02:01.504965Z",
+              "updated_at": "2026-12-02T17:02:01.504965Z"
             }
           },
           "inner": [
@@ -1353,7 +1353,7 @@
               "credit_limit": 50,
               "status": "active",
               "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa": null,
-              "updated_at": "2026-12-02T16:55:36.971319Z"
+              "updated_at": "2026-12-02T17:02:01.488303Z"
             }
           },
           "value": {
@@ -1365,7 +1365,7 @@
               "credit_limit": 50,
               "status": "active",
               "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa": null,
-              "updated_at": "2026-12-02T16:55:36.971319Z"
+              "updated_at": "2026-12-02T17:02:01.488303Z"
             }
           },
           "inner": [
@@ -1441,7 +1441,7 @@
               "credit_limit": 50,
               "status": "active",
               "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa": null,
-              "updated_at": "2026-12-02T16:55:36.971319Z"
+              "updated_at": "2026-12-02T17:02:01.488303Z"
             }
           },
           "value": {
@@ -1453,7 +1453,7 @@
               "credit_limit": 50,
               "status": "active",
               "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa": null,
-              "updated_at": "2026-12-02T16:55:36.971319Z"
+              "updated_at": "2026-12-02T17:02:01.488303Z"
             }
           },
           "inner": [
@@ -1529,7 +1529,7 @@
               "credit_limit": 50,
               "status": "active",
               "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa": null,
-              "updated_at": "2026-12-02T16:55:36.971319Z"
+              "updated_at": "2026-12-02T17:02:01.488303Z"
             }
           },
           "value": {
@@ -1541,7 +1541,7 @@
               "credit_limit": 50,
               "status": "active",
               "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa": null,
-              "updated_at": "2026-12-02T16:55:36.971319Z"
+              "updated_at": "2026-12-02T17:02:01.488303Z"
             }
           },
           "inner": [
@@ -2305,12 +2305,12 @@
               "binds": [
                 "gaga",
                 "test@test.com",
-                "2026-12-02 16:55:37.263666",
+                "2026-12-02 17:02:01.797019",
                 "--- boo-boo\n",
                 1,
                 "Reply",
-                "2026-12-02 16:55:37.263577",
-                "2026-12-02 16:55:37.263577"
+                "2026-12-02 17:02:01.796955",
+                "2026-12-02 17:02:01.796955"
               ]
             },
             {
@@ -2549,7 +2549,7 @@
               "name": null
             },
             {
-              "sql": "DELETE FROM \"accounts\";\nDELETE FROM \"author_addresses\";\nDELETE FROM \"authors\";\nDELETE FROM \"categories\";\nDELETE FROM \"categorizations\";\nDELETE FROM \"comments\";\nDELETE FROM \"companies\";\nDELETE FROM \"edges\";\nDELETE FROM \"mixins\";\nDELETE FROM \"people\";\nDELETE FROM \"posts\";\nDELETE FROM \"topics\";\nDELETE FROM \"vertices\";\nINSERT INTO \"accounts\" (\"id\", \"firm_id\", \"firm_name\", \"credit_limit\", \"status\", \"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\", \"updated_at\") VALUES (1, 1, '37signals', 50, 'active', NULL, '2026-12-02 16:55:36.971319'), (2, NULL, NULL, 50, NULL, NULL, '2026-12-02 16:55:36.971319'), (3, 6, NULL, 50, 'suspended', NULL, '2026-12-02 16:55:36.971319'), (4, 2, NULL, 60, 'trial', NULL, '2026-12-02 16:55:36.971319'), (5, 6, NULL, 55, 'active', NULL, '2026-12-02 16:55:36.971319'), (6, 9, NULL, 53, 'trial', NULL, '2026-12-02 16:55:36.971319');\nINSERT INTO \"author_addresses\" (\"id\") VALUES (1), (2), (3), (4);\nINSERT INTO \"authors\" (\"id\", \"name\", \"author_address_id\", \"author_address_extra_id\", \"organization_id\", \"owned_essay_id\", \"published_author_id\") VALUES (1, 'David', 1, 2, 'No Such Agency', 'A Modest Proposal', NULL), (2, 'Mary', 3, NULL, NULL, NULL, NULL), (3, 'Bob', 4, NULL, NULL, NULL, NULL);\nINSERT INTO \"categories\" (\"id\", \"name\", \"type\", \"categorizations_count\") VALUES (1, 'General', 'Category', NULL), (2, 'Technology', 'Category', NULL), (3, 'Special category', 'SpecialCategory', NULL), (4, 'Cooking', 'Category', NULL), (100, 'A special category in a subdir file', 'SpecialCategory', NULL), (101, 'Another special category', 'SpecialCategory', NULL), (102, 'A special category in an arbitrarily named subsubdir file', 'SpecialCategory', NULL);\nINSERT INTO \"categorizations\" (\"id\", \"category_id\", \"named_category_name\", \"post_id\", \"author_id\", \"special\") VALUES (1, 1, NULL, 1, 1, NULL), (2, 3, NULL, 2, 2, NULL), (3, 1, NULL, 2, 2, NULL), (4, 2, NULL, 8, 3, NULL);\nINSERT INTO \"comments\" (\"id\", \"post_id\", \"body\", \"type\", \"label\", \"tags_count\", \"children_count\", \"parent_id\", \"author_type\", \"author_id\", \"resource_id\", \"resource_type\", \"origin_id\", \"origin_type\", \"developer_id\", \"updated_at\", \"deleted_at\", \"comments\", \"company\") VALUES (1, 1, 'Thank you for the welcome', 'Comment', '0', '0', '0', NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, '2026-12-02 16:55:36.979392', NULL, NULL, NULL), (2, 1, 'Thank you again for the welcome', 'Comment', '0', '0', '0', 1, NULL, NULL, NULL, NULL, NULL, NULL, NULL, '2026-12-02 16:55:36.979392', NULL, NULL, NULL), (3, 2, 'Don''t think too hard', 'SpecialComment', '0', '0', '0', NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, '2026-12-02 16:55:36.979392', NULL, NULL, NULL), (5, 4, 'Very Special type', 'VerySpecialComment', '0', '0', '0', NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, '2026-12-02 16:55:36.979392', NULL, NULL, NULL), (6, 4, 'Special type', 'SpecialComment', '0', '0', '0', NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, '2026-12-02 16:55:36.979392', NULL, NULL, NULL), (7, 4, 'Special type 2', 'SpecialComment', '0', '0', '0', NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, '2026-12-02 16:55:36.979392', NULL, NULL, NULL), (8, 4, 'Normal type', 'Comment', '0', '0', '0', NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, '2026-12-02 16:55:36.979392', NULL, NULL, NULL), (9, 5, 'Normal type', 'Comment', '0', '0', '0', NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, '2026-12-02 16:55:36.979392', NULL, NULL, NULL), (10, 5, 'Special Type', 'SpecialComment', '0', '0', '0', NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, '2026-12-02 16:55:36.979392', NULL, NULL, NULL), (11, 7, 'go wild', 'SpecialComment', '0', '0', '0', NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, '2026-12-02 16:55:36.979392', NULL, NULL, NULL), (12, 4, 'Sub special comment', 'SubSpecialComment', '0', '0', '0', NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, '2026-12-02 16:55:36.979392', NULL, NULL, NULL), (13, 5, 'afrase', 'Comment', '0', '0', '0', NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, '2026-12-02 16:55:36.979392', NULL, NULL, 15);\nINSERT INTO \"companies\" (\"id\", \"type\", \"firm_id\", \"firm_name\", \"name\", \"client_of\", \"rating\", \"account_id\", \"description\", \"status\") VALUES (2, 'Client', 1, '37signals', 'Summit', 2, '1', NULL, '', '0'), (1, 'Firm', 1, NULL, '37signals', NULL, '1', NULL, '', '0'), (3, 'Client', 1, NULL, 'Microsoft', 1, '1', NULL, '', '0'), (4, 'Firm', NULL, NULL, 'Flamboyant Software', NULL, '1', NULL, '', '0'), (5, 'Client', 4, NULL, 'Ex Nihilo', 4, '1', NULL, '', '0'), (10, 'Client', 4, NULL, 'Ex Nihilo Part Deux', 4, '1', NULL, '', '0'), (6, 'DependentFirm', NULL, NULL, 'RailsCore', NULL, '1', NULL, '', '0'), (7, NULL, NULL, NULL, 'Leetsoft', 6, '1', NULL, '', '0'), (8, NULL, NULL, NULL, 'Jadedpixel', 6, '1', NULL, '', '0'), (9, 'ExclusivelyDependentFirm', NULL, NULL, 'Odegy', NULL, '1', NULL, '', '0'), (11, 'Client', 1, '37signals', 'Apex', 1, '1', NULL, '', '0'), (15, 'Firm', NULL, NULL, 'RVshare', NULL, '1', NULL, '', '0');\nINSERT INTO \"edges\" (\"source_id\", \"sink_id\") VALUES (1, 2), (2, 3), (3, 4), (4, 5);\nINSERT INTO \"mixins\" (\"id\", \"parent_id\", \"pos\", \"created_at\", \"updated_at\", \"lft\", \"rgt\", \"root_id\", \"type\") VALUES (3001, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL), (3002, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL), (3003, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL), (3004, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL), (3005, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL), (3006, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL), (3007, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL), (3008, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL), (3009, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL), (3010, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL), (4001, 0, NULL, NULL, NULL, 1, 20, 42, 'NestedSetWithStringScope'), (4002, 4001, NULL, NULL, NULL, 2, 7, 42, 'NestedSetWithStringScope'), (4003, 4002, NULL, NULL, NULL, 3, 4, 42, 'NestedSetWithStringScope'), (4004, 4002, NULL, NULL, NULL, 5, 6, 42, 'NestedSetWithStringScope'), (4005, 4001, NULL, NULL, NULL, 14, 13, 42, 'NestedSetWithStringScope'), (4006, 4005, NULL, NULL, NULL, 9, 10, 42, 'NestedSetWithStringScope'), (4007, 4005, NULL, NULL, NULL, 11, 12, 42, 'NestedSetWithStringScope'), (4008, 4001, NULL, NULL, NULL, 8, 19, 42, 'NestedSetWithStringScope'), (4009, 4008, NULL, NULL, NULL, 15, 16, 42, 'NestedSetWithStringScope'), (4010, 4008, NULL, NULL, NULL, 17, 18, 42, 'NestedSetWithStringScope');\nINSERT INTO \"people\" (\"id\", \"first_name\", \"primary_contact_id\", \"gender\", \"number1_fan_id\", \"lock_version\", \"comments\", \"followers_count\", \"friends_too_count\", \"best_friend_id\", \"best_friend_of_id\", \"insures\", \"born_at\", \"cars_count\", \"created_at\", \"updated_at\") VALUES (1, 'Michael', 2, 'M', 3, '0', NULL, 1, 1, NULL, NULL, '0', NULL, 1, '2026-12-02 16:55:36.984332', '2026-12-02 16:55:36.984332'), (2, 'David', 3, 'M', 1, '0', NULL, 1, 1, NULL, NULL, '0', NULL, 1, '2026-12-02 16:55:36.984332', '2026-12-02 16:55:36.984332'), (3, 'Susan', 2, 'F', 1, '0', NULL, 1, 1, NULL, NULL, '0', NULL, '0', '2026-12-02 16:55:36.984332', '2026-12-02 16:55:36.984332');\nINSERT INTO \"posts\" (\"id\", \"author_id\", \"title\", \"body\", \"type\", \"legacy_comments_count\", \"taggings_with_delete_all_count\", \"taggings_with_destroy_count\", \"tags_count\", \"indestructible_tags_count\", \"tags_with_destroy_count\", \"tags_with_nullify_count\", \"deleted_at\") VALUES (1, 1, 'Welcome to the weblog', 'Such a lovely day', 'Post', 2, '0', '0', 1, '0', '0', '0', NULL), (2, 1, 'So I was thinking', 'Like I hopefully always am', 'SpecialPost', 1, '0', '0', 1, '0', '0', '0', NULL), (3, 0, 'I don''t have any comments', 'I just don''t want to', 'Post', '0', '0', '0', '0', '0', '0', '0', NULL), (4, 1, 'sti comments', 'hello', 'Post', 5, '0', '0', '0', '0', '0', '0', NULL), (5, 1, 'sti me', 'hello', 'StiPost', 2, '0', '0', '0', '0', '0', '0', NULL), (6, 1, 'habtm sti test', 'hello', 'Post', '0', '0', '0', '0', '0', '0', '0', NULL), (7, 2, 'eager loading with OR''d conditions', 'hello', 'Post', 1, '0', '0', 3, '0', '0', '0', NULL), (8, 3, 'misc post by bob', 'hello', 'Post', '0', '0', '0', 1, '0', '0', '0', NULL), (9, 2, 'misc post by mary', 'hullo', 'Post', '0', '0', '0', 1, '0', '0', '0', NULL), (10, 3, 'other post by bob', 'hello', 'Post', '0', '0', '0', 1, '0', '0', '0', NULL), (11, 2, 'other post by mary', 'hello', 'Post', '0', '0', '0', 1, '0', '0', '0', NULL);\nINSERT INTO \"topics\" (\"id\", \"title\", \"author_name\", \"author_email_address\", \"written_on\", \"bonus_time\", \"last_read\", \"content\", \"important\", \"binary_content\", \"approved\", \"replies_count\", \"unique_replies_count\", \"parent_id\", \"parent_title\", \"type\", \"group\", \"created_at\", \"updated_at\") VALUES (1, 'The First Topic', 'David', 'david@loudthinking.com', '2003-07-16 14:28:11.223300', '2000-01-01 14:28:00', '2004-04-15', '--- Have a nice day\n...\n', NULL, NULL, FALSE, 1, '0', NULL, NULL, NULL, NULL, '2026-12-02 16:55:36.988743', '2026-12-02 16:55:36.988743'), (2, 'The Second Topic of the day', 'Mary', NULL, '2004-07-15 14:28:00.009900', NULL, NULL, '--- Have a nice day\n...\n', NULL, NULL, TRUE, 0, '0', 1, NULL, 'Reply', NULL, '2026-12-02 16:55:36.988743', '2026-12-02 16:55:36.988743'), (3, 'The Third Topic of the day', 'Carl', NULL, '2012-08-12 20:24:22.129346', NULL, NULL, '--- I''m a troll\n...\n', NULL, NULL, TRUE, 1, '0', NULL, NULL, NULL, NULL, '2026-12-02 16:55:36.988743', '2026-12-02 16:55:36.988743'), (4, 'The Fourth Topic of the day', 'Carl', NULL, '2006-07-15 14:28:00.009900', NULL, NULL, '--- Why not?\n...\n', NULL, NULL, TRUE, '0', '0', 3, NULL, 'Reply', NULL, '2026-12-02 16:55:36.988743', '2026-12-02 16:55:36.988743'), (5, 'The Fifth Topic of the day', 'Jason', NULL, '2013-07-13 11:11:00.009900', NULL, NULL, '--- Omakase\n...\n', NULL, NULL, TRUE, '0', '0', NULL, NULL, NULL, NULL, '2026-12-02 16:55:36.988743', '2026-12-02 16:55:36.988743');\nINSERT INTO \"vertices\" (\"id\", \"label\") VALUES (1, NULL), (2, NULL), (3, NULL), (4, NULL), (5, NULL)",
+              "sql": "DELETE FROM \"accounts\";\nDELETE FROM \"author_addresses\";\nDELETE FROM \"authors\";\nDELETE FROM \"categories\";\nDELETE FROM \"categorizations\";\nDELETE FROM \"comments\";\nDELETE FROM \"companies\";\nDELETE FROM \"edges\";\nDELETE FROM \"mixins\";\nDELETE FROM \"people\";\nDELETE FROM \"posts\";\nDELETE FROM \"topics\";\nDELETE FROM \"vertices\";\nINSERT INTO \"accounts\" (\"id\", \"firm_id\", \"firm_name\", \"credit_limit\", \"status\", \"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\", \"updated_at\") VALUES (1, 1, '37signals', 50, 'active', NULL, '2026-12-02 17:02:01.488303'), (2, NULL, NULL, 50, NULL, NULL, '2026-12-02 17:02:01.488303'), (3, 6, NULL, 50, 'suspended', NULL, '2026-12-02 17:02:01.488303'), (4, 2, NULL, 60, 'trial', NULL, '2026-12-02 17:02:01.488303'), (5, 6, NULL, 55, 'active', NULL, '2026-12-02 17:02:01.488303'), (6, 9, NULL, 53, 'trial', NULL, '2026-12-02 17:02:01.488303');\nINSERT INTO \"author_addresses\" (\"id\") VALUES (1), (2), (3), (4);\nINSERT INTO \"authors\" (\"id\", \"name\", \"author_address_id\", \"author_address_extra_id\", \"organization_id\", \"owned_essay_id\", \"published_author_id\") VALUES (1, 'David', 1, 2, 'No Such Agency', 'A Modest Proposal', NULL), (2, 'Mary', 3, NULL, NULL, NULL, NULL), (3, 'Bob', 4, NULL, NULL, NULL, NULL);\nINSERT INTO \"categories\" (\"id\", \"name\", \"type\", \"categorizations_count\") VALUES (1, 'General', 'Category', NULL), (2, 'Technology', 'Category', NULL), (3, 'Special category', 'SpecialCategory', NULL), (4, 'Cooking', 'Category', NULL), (100, 'A special category in a subdir file', 'SpecialCategory', NULL), (101, 'Another special category', 'SpecialCategory', NULL), (102, 'A special category in an arbitrarily named subsubdir file', 'SpecialCategory', NULL);\nINSERT INTO \"categorizations\" (\"id\", \"category_id\", \"named_category_name\", \"post_id\", \"author_id\", \"special\") VALUES (1, 1, NULL, 1, 1, NULL), (2, 3, NULL, 2, 2, NULL), (3, 1, NULL, 2, 2, NULL), (4, 2, NULL, 8, 3, NULL);\nINSERT INTO \"comments\" (\"id\", \"post_id\", \"body\", \"type\", \"label\", \"tags_count\", \"children_count\", \"parent_id\", \"author_type\", \"author_id\", \"resource_id\", \"resource_type\", \"origin_id\", \"origin_type\", \"developer_id\", \"updated_at\", \"deleted_at\", \"comments\", \"company\") VALUES (1, 1, 'Thank you for the welcome', 'Comment', '0', '0', '0', NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, '2026-12-02 17:02:01.497453', NULL, NULL, NULL), (2, 1, 'Thank you again for the welcome', 'Comment', '0', '0', '0', 1, NULL, NULL, NULL, NULL, NULL, NULL, NULL, '2026-12-02 17:02:01.497453', NULL, NULL, NULL), (3, 2, 'Don''t think too hard', 'SpecialComment', '0', '0', '0', NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, '2026-12-02 17:02:01.497453', NULL, NULL, NULL), (5, 4, 'Very Special type', 'VerySpecialComment', '0', '0', '0', NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, '2026-12-02 17:02:01.497453', NULL, NULL, NULL), (6, 4, 'Special type', 'SpecialComment', '0', '0', '0', NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, '2026-12-02 17:02:01.497453', NULL, NULL, NULL), (7, 4, 'Special type 2', 'SpecialComment', '0', '0', '0', NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, '2026-12-02 17:02:01.497453', NULL, NULL, NULL), (8, 4, 'Normal type', 'Comment', '0', '0', '0', NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, '2026-12-02 17:02:01.497453', NULL, NULL, NULL), (9, 5, 'Normal type', 'Comment', '0', '0', '0', NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, '2026-12-02 17:02:01.497453', NULL, NULL, NULL), (10, 5, 'Special Type', 'SpecialComment', '0', '0', '0', NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, '2026-12-02 17:02:01.497453', NULL, NULL, NULL), (11, 7, 'go wild', 'SpecialComment', '0', '0', '0', NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, '2026-12-02 17:02:01.497453', NULL, NULL, NULL), (12, 4, 'Sub special comment', 'SubSpecialComment', '0', '0', '0', NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, '2026-12-02 17:02:01.497453', NULL, NULL, NULL), (13, 5, 'afrase', 'Comment', '0', '0', '0', NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, '2026-12-02 17:02:01.497453', NULL, NULL, 15);\nINSERT INTO \"companies\" (\"id\", \"type\", \"firm_id\", \"firm_name\", \"name\", \"client_of\", \"rating\", \"account_id\", \"description\", \"status\") VALUES (2, 'Client', 1, '37signals', 'Summit', 2, '1', NULL, '', '0'), (1, 'Firm', 1, NULL, '37signals', NULL, '1', NULL, '', '0'), (3, 'Client', 1, NULL, 'Microsoft', 1, '1', NULL, '', '0'), (4, 'Firm', NULL, NULL, 'Flamboyant Software', NULL, '1', NULL, '', '0'), (5, 'Client', 4, NULL, 'Ex Nihilo', 4, '1', NULL, '', '0'), (10, 'Client', 4, NULL, 'Ex Nihilo Part Deux', 4, '1', NULL, '', '0'), (6, 'DependentFirm', NULL, NULL, 'RailsCore', NULL, '1', NULL, '', '0'), (7, NULL, NULL, NULL, 'Leetsoft', 6, '1', NULL, '', '0'), (8, NULL, NULL, NULL, 'Jadedpixel', 6, '1', NULL, '', '0'), (9, 'ExclusivelyDependentFirm', NULL, NULL, 'Odegy', NULL, '1', NULL, '', '0'), (11, 'Client', 1, '37signals', 'Apex', 1, '1', NULL, '', '0'), (15, 'Firm', NULL, NULL, 'RVshare', NULL, '1', NULL, '', '0');\nINSERT INTO \"edges\" (\"source_id\", \"sink_id\") VALUES (1, 2), (2, 3), (3, 4), (4, 5);\nINSERT INTO \"mixins\" (\"id\", \"parent_id\", \"pos\", \"created_at\", \"updated_at\", \"lft\", \"rgt\", \"root_id\", \"type\") VALUES (3001, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL), (3002, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL), (3003, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL), (3004, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL), (3005, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL), (3006, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL), (3007, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL), (3008, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL), (3009, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL), (3010, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL), (4001, 0, NULL, NULL, NULL, 1, 20, 42, 'NestedSetWithStringScope'), (4002, 4001, NULL, NULL, NULL, 2, 7, 42, 'NestedSetWithStringScope'), (4003, 4002, NULL, NULL, NULL, 3, 4, 42, 'NestedSetWithStringScope'), (4004, 4002, NULL, NULL, NULL, 5, 6, 42, 'NestedSetWithStringScope'), (4005, 4001, NULL, NULL, NULL, 14, 13, 42, 'NestedSetWithStringScope'), (4006, 4005, NULL, NULL, NULL, 9, 10, 42, 'NestedSetWithStringScope'), (4007, 4005, NULL, NULL, NULL, 11, 12, 42, 'NestedSetWithStringScope'), (4008, 4001, NULL, NULL, NULL, 8, 19, 42, 'NestedSetWithStringScope'), (4009, 4008, NULL, NULL, NULL, 15, 16, 42, 'NestedSetWithStringScope'), (4010, 4008, NULL, NULL, NULL, 17, 18, 42, 'NestedSetWithStringScope');\nINSERT INTO \"people\" (\"id\", \"first_name\", \"primary_contact_id\", \"gender\", \"number1_fan_id\", \"lock_version\", \"comments\", \"followers_count\", \"friends_too_count\", \"best_friend_id\", \"best_friend_of_id\", \"insures\", \"born_at\", \"cars_count\", \"created_at\", \"updated_at\") VALUES (1, 'Michael', 2, 'M', 3, '0', NULL, 1, 1, NULL, NULL, '0', NULL, 1, '2026-12-02 17:02:01.501718', '2026-12-02 17:02:01.501718'), (2, 'David', 3, 'M', 1, '0', NULL, 1, 1, NULL, NULL, '0', NULL, 1, '2026-12-02 17:02:01.501718', '2026-12-02 17:02:01.501718'), (3, 'Susan', 2, 'F', 1, '0', NULL, 1, 1, NULL, NULL, '0', NULL, '0', '2026-12-02 17:02:01.501718', '2026-12-02 17:02:01.501718');\nINSERT INTO \"posts\" (\"id\", \"author_id\", \"title\", \"body\", \"type\", \"legacy_comments_count\", \"taggings_with_delete_all_count\", \"taggings_with_destroy_count\", \"tags_count\", \"indestructible_tags_count\", \"tags_with_destroy_count\", \"tags_with_nullify_count\", \"deleted_at\") VALUES (1, 1, 'Welcome to the weblog', 'Such a lovely day', 'Post', 2, '0', '0', 1, '0', '0', '0', NULL), (2, 1, 'So I was thinking', 'Like I hopefully always am', 'SpecialPost', 1, '0', '0', 1, '0', '0', '0', NULL), (3, 0, 'I don''t have any comments', 'I just don''t want to', 'Post', '0', '0', '0', '0', '0', '0', '0', NULL), (4, 1, 'sti comments', 'hello', 'Post', 5, '0', '0', '0', '0', '0', '0', NULL), (5, 1, 'sti me', 'hello', 'StiPost', 2, '0', '0', '0', '0', '0', '0', NULL), (6, 1, 'habtm sti test', 'hello', 'Post', '0', '0', '0', '0', '0', '0', '0', NULL), (7, 2, 'eager loading with OR''d conditions', 'hello', 'Post', 1, '0', '0', 3, '0', '0', '0', NULL), (8, 3, 'misc post by bob', 'hello', 'Post', '0', '0', '0', 1, '0', '0', '0', NULL), (9, 2, 'misc post by mary', 'hullo', 'Post', '0', '0', '0', 1, '0', '0', '0', NULL), (10, 3, 'other post by bob', 'hello', 'Post', '0', '0', '0', 1, '0', '0', '0', NULL), (11, 2, 'other post by mary', 'hello', 'Post', '0', '0', '0', 1, '0', '0', '0', NULL);\nINSERT INTO \"topics\" (\"id\", \"title\", \"author_name\", \"author_email_address\", \"written_on\", \"bonus_time\", \"last_read\", \"content\", \"important\", \"binary_content\", \"approved\", \"replies_count\", \"unique_replies_count\", \"parent_id\", \"parent_title\", \"type\", \"group\", \"created_at\", \"updated_at\") VALUES (1, 'The First Topic', 'David', 'david@loudthinking.com', '2003-07-16 14:28:11.223300', '2000-01-01 14:28:00', '2004-04-15', '--- Have a nice day\n...\n', NULL, NULL, FALSE, 1, '0', NULL, NULL, NULL, NULL, '2026-12-02 17:02:01.504965', '2026-12-02 17:02:01.504965'), (2, 'The Second Topic of the day', 'Mary', NULL, '2004-07-15 14:28:00.009900', NULL, NULL, '--- Have a nice day\n...\n', NULL, NULL, TRUE, 0, '0', 1, NULL, 'Reply', NULL, '2026-12-02 17:02:01.504965', '2026-12-02 17:02:01.504965'), (3, 'The Third Topic of the day', 'Carl', NULL, '2012-08-12 20:24:22.129346', NULL, NULL, '--- I''m a troll\n...\n', NULL, NULL, TRUE, 1, '0', NULL, NULL, NULL, NULL, '2026-12-02 17:02:01.504965', '2026-12-02 17:02:01.504965'), (4, 'The Fourth Topic of the day', 'Carl', NULL, '2006-07-15 14:28:00.009900', NULL, NULL, '--- Why not?\n...\n', NULL, NULL, TRUE, '0', '0', 3, NULL, 'Reply', NULL, '2026-12-02 17:02:01.504965', '2026-12-02 17:02:01.504965'), (5, 'The Fifth Topic of the day', 'Jason', NULL, '2013-07-13 11:11:00.009900', NULL, NULL, '--- Omakase\n...\n', NULL, NULL, TRUE, '0', '0', NULL, NULL, NULL, NULL, '2026-12-02 17:02:01.504965', '2026-12-02 17:02:01.504965');\nINSERT INTO \"vertices\" (\"id\", \"label\") VALUES (1, NULL), (2, NULL), (3, NULL), (4, NULL), (5, NULL)",
               "name": "Fixtures Load"
             },
             {
@@ -3423,7 +3423,7 @@
                 "a response",
                 "Author",
                 2,
-                "2026-12-02 16:55:37.293304"
+                "2026-12-02 17:02:01.824030"
               ]
             },
             {
@@ -3475,7 +3475,7 @@
                 "a response",
                 "Author",
                 3,
-                "2026-12-02 16:55:37.297405"
+                "2026-12-02 17:02:01.828736"
               ]
             },
             {
@@ -3537,7 +3537,7 @@
                 "origin_id": null,
                 "origin_type": null,
                 "developer_id": null,
-                "updated_at": "2026-12-02T16:55:37.297405Z",
+                "updated_at": "2026-12-02T17:02:01.828736Z",
                 "deleted_at": null,
                 "comments": null,
                 "company": null
@@ -3563,7 +3563,7 @@
                 "origin_id": null,
                 "origin_type": null,
                 "developer_id": null,
-                "updated_at": "2026-12-02T16:55:37.297405Z",
+                "updated_at": "2026-12-02T17:02:01.828736Z",
                 "deleted_at": null,
                 "comments": null,
                 "company": null
@@ -3664,7 +3664,7 @@
                 "a response",
                 "Author",
                 2,
-                "2026-12-02 16:55:37.277443"
+                "2026-12-02 17:02:01.808537"
               ]
             },
             {
@@ -3716,7 +3716,7 @@
                 "a response",
                 "Author",
                 3,
-                "2026-12-02 16:55:37.282369"
+                "2026-12-02 17:02:01.813751"
               ]
             },
             {

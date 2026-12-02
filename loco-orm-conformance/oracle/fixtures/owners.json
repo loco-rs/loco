@@ -43,14 +43,14 @@
         {
           "owner_id": 1,
           "name": "blackbeard",
-          "updated_at": "2026-12-02T17:00:33.528820Z",
+          "updated_at": "2026-12-02T17:01:03.855004Z",
           "happy_at": "2150-10-10T16:00:00.000000Z",
           "essay_id": "A Modest Proposal"
         },
         {
           "owner_id": 2,
           "name": "ashley",
-          "updated_at": "2026-12-02T17:00:33.528820Z",
+          "updated_at": "2026-12-02T17:01:03.855004Z",
           "happy_at": null,
           "essay_id": null
         }

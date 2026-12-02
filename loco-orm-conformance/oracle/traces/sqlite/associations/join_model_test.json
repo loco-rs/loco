@@ -3241,8 +3241,8 @@
               "name": "Book Create",
               "binds": [
                 "Getting Real",
-                "2026-12-02 16:56:11.247159",
-                "2026-12-02 16:56:11.247159",
+                "2026-12-02 17:02:33.575731",
+                "2026-12-02 17:02:33.575731",
                 "2026-12-02"
               ]
             },
@@ -3266,7 +3266,7 @@
               "sql": "UPDATE \"books\" SET \"updated_at\" = ?, \"updated_on\" = ? WHERE \"books\".\"id\" = ?",
               "name": "Book Update",
               "binds": [
-                "2026-12-02 16:56:11.252977",
+                "2026-12-02 17:02:33.580788",
                 "2026-12-02",
                 1
               ]
@@ -3321,8 +3321,8 @@
                 "published_on": null,
                 "boolean_status": null,
                 "tags_count": 0,
-                "created_at": "2026-12-02T16:56:11.247159Z",
-                "updated_at": "2026-12-02T16:56:11.247159Z",
+                "created_at": "2026-12-02T17:02:33.575731Z",
+                "updated_at": "2026-12-02T17:02:33.575731Z",
                 "updated_on": "2026-12-02"
               }
             }
@@ -4573,7 +4573,7 @@
           },
           "value": {
             "__exception": "ActiveRecord::AssociationTypeMismatch",
-            "message": "Tag(#3880) expected, got #<Object:0x00007f5f2cd92398> which is an instance of Object(#2140)"
+            "message": "Tag(#3880) expected, got #<Object:0x00007f49eea071b8> which is an instance of Object(#2140)"
           },
           "inner": [
             {
@@ -6991,7 +6991,7 @@
               "binds": [
                 12,
                 "test",
-                "2026-12-02 16:56:12.105604"
+                "2026-12-02 17:02:34.109065"
               ]
             },
             {
@@ -7060,7 +7060,7 @@
               "origin_id": null,
               "origin_type": null,
               "developer_id": null,
-              "updated_at": "2026-12-02T16:56:11.141196Z",
+              "updated_at": "2026-12-02T17:02:33.445947Z",
               "deleted_at": null,
               "comments": null,
               "company": null
@@ -7084,7 +7084,7 @@
               "origin_id": null,
               "origin_type": null,
               "developer_id": null,
-              "updated_at": "2026-12-02T16:56:11.141196Z",
+              "updated_at": "2026-12-02T17:02:33.445947Z",
               "deleted_at": null,
               "comments": null,
               "company": null
@@ -7169,7 +7169,7 @@
               "origin_id": null,
               "origin_type": null,
               "developer_id": null,
-              "updated_at": "2026-12-02T16:56:11.141196Z",
+              "updated_at": "2026-12-02T17:02:33.445947Z",
               "deleted_at": null,
               "comments": null,
               "company": null
@@ -7193,7 +7193,7 @@
               "origin_id": null,
               "origin_type": null,
               "developer_id": null,
-              "updated_at": "2026-12-02T16:56:11.141196Z",
+              "updated_at": "2026-12-02T17:02:33.445947Z",
               "deleted_at": null,
               "comments": null,
               "company": null
@@ -7278,7 +7278,7 @@
               "origin_id": null,
               "origin_type": null,
               "developer_id": null,
-              "updated_at": "2026-12-02T16:56:11.141196Z",
+              "updated_at": "2026-12-02T17:02:33.445947Z",
               "deleted_at": null,
               "comments": null,
               "company": null
@@ -7302,7 +7302,7 @@
               "origin_id": null,
               "origin_type": null,
               "developer_id": null,
-              "updated_at": "2026-12-02T16:56:11.141196Z",
+              "updated_at": "2026-12-02T17:02:33.445947Z",
               "deleted_at": null,
               "comments": null,
               "company": null
@@ -7389,7 +7389,7 @@
               "origin_id": null,
               "origin_type": null,
               "developer_id": null,
-              "updated_at": "2026-12-02T16:56:11.141196Z",
+              "updated_at": "2026-12-02T17:02:33.445947Z",
               "deleted_at": null,
               "comments": null,
               "company": null
@@ -7413,7 +7413,7 @@
               "origin_id": null,
               "origin_type": null,
               "developer_id": null,
-              "updated_at": "2026-12-02T16:56:11.141196Z",
+              "updated_at": "2026-12-02T17:02:33.445947Z",
               "deleted_at": null,
               "comments": null,
               "company": null
@@ -7499,7 +7499,7 @@
               "origin_id": null,
               "origin_type": null,
               "developer_id": null,
-              "updated_at": "2026-12-02T16:56:11.141196Z",
+              "updated_at": "2026-12-02T17:02:33.445947Z",
               "deleted_at": null,
               "comments": null,
               "company": null
@@ -7523,7 +7523,7 @@
               "origin_id": null,
               "origin_type": null,
               "developer_id": null,
-              "updated_at": "2026-12-02T16:56:11.141196Z",
+              "updated_at": "2026-12-02T17:02:33.445947Z",
               "deleted_at": null,
               "comments": null,
               "company": null
@@ -7610,7 +7610,7 @@
                 "origin_id": null,
                 "origin_type": null,
                 "developer_id": null,
-                "updated_at": "2026-12-02T16:56:11.141196Z",
+                "updated_at": "2026-12-02T17:02:33.445947Z",
                 "deleted_at": null,
                 "comments": null,
                 "company": null
@@ -7638,7 +7638,7 @@
                   "origin_id": null,
                   "origin_type": null,
                   "developer_id": null,
-                  "updated_at": "2026-12-02T16:56:11.141196Z",
+                  "updated_at": "2026-12-02T17:02:33.445947Z",
                   "deleted_at": null,
                   "comments": null,
                   "company": null
@@ -14493,7 +14493,7 @@
               "name": null
             },
             {
-              "sql": "DELETE FROM \"author_addresses\";\nDELETE FROM \"author_favorites\";\nDELETE FROM \"authors\";\nDELETE FROM \"books\";\nDELETE FROM \"categories\";\nDELETE FROM \"categorizations\";\nDELETE FROM \"comments\";\nDELETE FROM \"edges\";\nDELETE FROM \"items\";\nDELETE FROM \"posts\";\nDELETE FROM \"taggings\";\nDELETE FROM \"tags\";\nDELETE FROM \"vertices\";\nINSERT INTO \"author_addresses\" (\"id\") VALUES (1), (2), (3), (4);\nINSERT INTO \"author_favorites\" (\"id\", \"author_id\", \"favorite_author_id\") VALUES (1, 1, 2);\nINSERT INTO \"authors\" (\"id\", \"name\", \"author_address_id\", \"author_address_extra_id\", \"organization_id\", \"owned_essay_id\", \"published_author_id\") VALUES (1, 'David', 1, 2, 'No Such Agency', 'A Modest Proposal', NULL), (2, 'Mary', 3, NULL, NULL, NULL, NULL), (3, 'Bob', 4, NULL, NULL, NULL, NULL);\nINSERT INTO \"books\" (\"id\", \"author_id\", \"format\", \"format_record_id\", \"format_record_type\", \"name\", \"status\", \"last_read\", \"nullable_status\", \"language\", \"author_visibility\", \"illustrator_visibility\", \"font_size\", \"difficulty\", \"rating\", \"cover\", \"symbol_status\", \"isbn\", \"external_id\", \"original_name\", \"published_on\", \"boolean_status\", \"tags_count\", \"created_at\", \"updated_at\", \"updated_on\") VALUES (1, 1, 'paperback', NULL, NULL, 'Agile Web Development with Rails', 2, 3, NULL, 0, 0, 0, 1, 1, NULL, 'soft', 'proposed', NULL, NULL, NULL, NULL, TRUE, '0', '2026-12-02 16:56:11.137490', '2026-12-02 16:56:11.137490', '2026-12-02'), (2, 1, 'ebook', NULL, NULL, 'Ruby for Rails', 0, 2, NULL, '0', '0', '0', '0', '0', NULL, 'hard', 'proposed', NULL, NULL, NULL, NULL, NULL, '0', '2026-12-02 16:56:11.137490', '2026-12-02 16:56:11.137490', '2026-12-02'), (3, 1, 'hardcover', NULL, NULL, 'Domain-Driven Design', 2, NULL, NULL, '0', '0', '0', '0', '0', NULL, 'hard', 'proposed', NULL, NULL, NULL, NULL, NULL, '0', '2026-12-02 16:56:11.137490', '2026-12-02 16:56:11.137490', '2026-12-02'), (4, 1, NULL, NULL, NULL, 'Thoughtleadering', '0', '0', NULL, '0', '0', '0', '0', '0', NULL, 'hard', 'proposed', NULL, NULL, NULL, NULL, NULL, '0', '2026-12-02 16:56:11.137490', '2026-12-02 16:56:11.137490', '2026-12-02');\nINSERT INTO \"categories\" (\"id\", \"name\", \"type\", \"categorizations_count\") VALUES (1, 'General', 'Category', NULL), (2, 'Technology', 'Category', NULL), (3, 'Special category', 'SpecialCategory', NULL), (4, 'Cooking', 'Category', NULL), (100, 'A special category in a subdir file', 'SpecialCategory', NULL), (101, 'Another special category', 'SpecialCategory', NULL), (102, 'A special category in an arbitrarily named subsubdir file', 'SpecialCategory', NULL);\nINSERT INTO \"categorizations\" (\"id\", \"category_id\", \"named_category_name\", \"post_id\", \"author_id\", \"special\") VALUES (1, 1, NULL, 1, 1, NULL), (2, 3, NULL, 2, 2, NULL), (3, 1, NULL, 2, 2, NULL), (4, 2, NULL, 8, 3, NULL);\nINSERT INTO \"comments\" (\"id\", \"post_id\", \"body\", \"type\", \"label\", \"tags_count\", \"children_count\", \"parent_id\", \"author_type\", \"author_id\", \"resource_id\", \"resource_type\", \"origin_id\", \"origin_type\", \"developer_id\", \"updated_at\", \"deleted_at\", \"comments\", \"company\") VALUES (1, 1, 'Thank you for the welcome', 'Comment', '0', '0', '0', NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, '2026-12-02 16:56:11.141196', NULL, NULL, NULL), (2, 1, 'Thank you again for the welcome', 'Comment', '0', '0', '0', 1, NULL, NULL, NULL, NULL, NULL, NULL, NULL, '2026-12-02 16:56:11.141196', NULL, NULL, NULL), (3, 2, 'Don''t think too hard', 'SpecialComment', '0', '0', '0', NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, '2026-12-02 16:56:11.141196', NULL, NULL, NULL), (5, 4, 'Very Special type', 'VerySpecialComment', '0', '0', '0', NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, '2026-12-02 16:56:11.141196', NULL, NULL, NULL), (6, 4, 'Special type', 'SpecialComment', '0', '0', '0', NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, '2026-12-02 16:56:11.141196', NULL, NULL, NULL), (7, 4, 'Special type 2', 'SpecialComment', '0', '0', '0', NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, '2026-12-02 16:56:11.141196', NULL, NULL, NULL), (8, 4, 'Normal type', 'Comment', '0', '0', '0', NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, '2026-12-02 16:56:11.141196', NULL, NULL, NULL), (9, 5, 'Normal type', 'Comment', '0', '0', '0', NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, '2026-12-02 16:56:11.141196', NULL, NULL, NULL), (10, 5, 'Special Type', 'SpecialComment', '0', '0', '0', NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, '2026-12-02 16:56:11.141196', NULL, NULL, NULL), (11, 7, 'go wild', 'SpecialComment', '0', '0', '0', NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, '2026-12-02 16:56:11.141196', NULL, NULL, NULL), (12, 4, 'Sub special comment', 'SubSpecialComment', '0', '0', '0', NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, '2026-12-02 16:56:11.141196', NULL, NULL, NULL), (13, 5, 'afrase', 'Comment', '0', '0', '0', NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, '2026-12-02 16:56:11.141196', NULL, NULL, 15);\nINSERT INTO \"edges\" (\"source_id\", \"sink_id\") VALUES (1, 2), (2, 3), (3, 4), (4, 5);\nINSERT INTO \"items\" (\"id\", \"name\") VALUES (1, 'Godfather');\nINSERT INTO \"posts\" (\"id\", \"author_id\", \"title\", \"body\", \"type\", \"legacy_comments_count\", \"taggings_with_delete_all_count\", \"taggings_with_destroy_count\", \"tags_count\", \"indestructible_tags_count\", \"tags_with_destroy_count\", \"tags_with_nullify_count\", \"deleted_at\") VALUES (1, 1, 'Welcome to the weblog', 'Such a lovely day', 'Post', 2, '0', '0', 1, '0', '0', '0', NULL), (2, 1, 'So I was thinking', 'Like I hopefully always am', 'SpecialPost', 1, '0', '0', 1, '0', '0', '0', NULL), (3, 0, 'I don''t have any comments', 'I just don''t want to', 'Post', '0', '0', '0', '0', '0', '0', '0', NULL), (4, 1, 'sti comments', 'hello', 'Post', 5, '0', '0', '0', '0', '0', '0', NULL), (5, 1, 'sti me', 'hello', 'StiPost', 2, '0', '0', '0', '0', '0', '0', NULL), (6, 1, 'habtm sti test', 'hello', 'Post', '0', '0', '0', '0', '0', '0', '0', NULL), (7, 2, 'eager loading with OR''d conditions', 'hello', 'Post', 1, '0', '0', 3, '0', '0', '0', NULL), (8, 3, 'misc post by bob', 'hello', 'Post', '0', '0', '0', 1, '0', '0', '0', NULL), (9, 2, 'misc post by mary', 'hullo', 'Post', '0', '0', '0', 1, '0', '0', '0', NULL), (10, 3, 'other post by bob', 'hello', 'Post', '0', '0', '0', 1, '0', '0', '0', NULL), (11, 2, 'other post by mary', 'hello', 'Post', '0', '0', '0', 1, '0', '0', '0', NULL);\nINSERT INTO \"taggings\" (\"id\", \"tag_id\", \"super_tag_id\", \"taggable_type\", \"taggable_id\", \"comment\", \"type\") VALUES (1, 1, 2, 'Post', 1, NULL, NULL), (2, 1, NULL, 'Post', 2, NULL, NULL), (3, 1, NULL, 'FakeModel', 1, NULL, NULL), (4, 1, NULL, 'Item', 1, NULL, NULL), (5, 1, NULL, NULL, NULL, NULL, NULL), (6, 2, NULL, 'Post', 8, NULL, NULL), (7, 2, NULL, 'Post', 9, NULL, NULL), (8, 3, NULL, 'Post', 8, 'first', NULL), (9, 3, NULL, 'Post', 8, 'second', NULL), (10, 3, NULL, 'Post', 10, 'first', NULL), (11, 3, NULL, 'Post', 11, 'first', NULL), (12, NULL, NULL, 'Rating', 2, NULL, NULL), (13, NULL, NULL, 'Rating', 1, NULL, NULL);\nINSERT INTO \"tags\" (\"id\", \"name\", \"taggings_count\") VALUES (1, 'General', '0'), (2, 'Misc', '0'), (3, 'Blue', '0');\nINSERT INTO \"vertices\" (\"id\", \"label\") VALUES (1, NULL), (2, NULL), (3, NULL), (4, NULL), (5, NULL)",
+              "sql": "DELETE FROM \"author_addresses\";\nDELETE FROM \"author_favorites\";\nDELETE FROM \"authors\";\nDELETE FROM \"books\";\nDELETE FROM \"categories\";\nDELETE FROM \"categorizations\";\nDELETE FROM \"comments\";\nDELETE FROM \"edges\";\nDELETE FROM \"items\";\nDELETE FROM \"posts\";\nDELETE FROM \"taggings\";\nDELETE FROM \"tags\";\nDELETE FROM \"vertices\";\nINSERT INTO \"author_addresses\" (\"id\") VALUES (1), (2), (3), (4);\nINSERT INTO \"author_favorites\" (\"id\", \"author_id\", \"favorite_author_id\") VALUES (1, 1, 2);\nINSERT INTO \"authors\" (\"id\", \"name\", \"author_address_id\", \"author_address_extra_id\", \"organization_id\", \"owned_essay_id\", \"published_author_id\") VALUES (1, 'David', 1, 2, 'No Such Agency', 'A Modest Proposal', NULL), (2, 'Mary', 3, NULL, NULL, NULL, NULL), (3, 'Bob', 4, NULL, NULL, NULL, NULL);\nINSERT INTO \"books\" (\"id\", \"author_id\", \"format\", \"format_record_id\", \"format_record_type\", \"name\", \"status\", \"last_read\", \"nullable_status\", \"language\", \"author_visibility\", \"illustrator_visibility\", \"font_size\", \"difficulty\", \"rating\", \"cover\", \"symbol_status\", \"isbn\", \"external_id\", \"original_name\", \"published_on\", \"boolean_status\", \"tags_count\", \"created_at\", \"updated_at\", \"updated_on\") VALUES (1, 1, 'paperback', NULL, NULL, 'Agile Web Development with Rails', 2, 3, NULL, 0, 0, 0, 1, 1, NULL, 'soft', 'proposed', NULL, NULL, NULL, NULL, TRUE, '0', '2026-12-02 17:02:33.442361', '2026-12-02 17:02:33.442361', '2026-12-02'), (2, 1, 'ebook', NULL, NULL, 'Ruby for Rails', 0, 2, NULL, '0', '0', '0', '0', '0', NULL, 'hard', 'proposed', NULL, NULL, NULL, NULL, NULL, '0', '2026-12-02 17:02:33.442361', '2026-12-02 17:02:33.442361', '2026-12-02'), (3, 1, 'hardcover', NULL, NULL, 'Domain-Driven Design', 2, NULL, NULL, '0', '0', '0', '0', '0', NULL, 'hard', 'proposed', NULL, NULL, NULL, NULL, NULL, '0', '2026-12-02 17:02:33.442361', '2026-12-02 17:02:33.442361', '2026-12-02'), (4, 1, NULL, NULL, NULL, 'Thoughtleadering', '0', '0', NULL, '0', '0', '0', '0', '0', NULL, 'hard', 'proposed', NULL, NULL, NULL, NULL, NULL, '0', '2026-12-02 17:02:33.442361', '2026-12-02 17:02:33.442361', '2026-12-02');\nINSERT INTO \"categories\" (\"id\", \"name\", \"type\", \"categorizations_count\") VALUES (1, 'General', 'Category', NULL), (2, 'Technology', 'Category', NULL), (3, 'Special category', 'SpecialCategory', NULL), (4, 'Cooking', 'Category', NULL), (100, 'A special category in a subdir file', 'SpecialCategory', NULL), (101, 'Another special category', 'SpecialCategory', NULL), (102, 'A special category in an arbitrarily named subsubdir file', 'SpecialCategory', NULL);\nINSERT INTO \"categorizations\" (\"id\", \"category_id\", \"named_category_name\", \"post_id\", \"author_id\", \"special\") VALUES (1, 1, NULL, 1, 1, NULL), (2, 3, NULL, 2, 2, NULL), (3, 1, NULL, 2, 2, NULL), (4, 2, NULL, 8, 3, NULL);\nINSERT INTO \"comments\" (\"id\", \"post_id\", \"body\", \"type\", \"label\", \"tags_count\", \"children_count\", \"parent_id\", \"author_type\", \"author_id\", \"resource_id\", \"resource_type\", \"origin_id\", \"origin_type\", \"developer_id\", \"updated_at\", \"deleted_at\", \"comments\", \"company\") VALUES (1, 1, 'Thank you for the welcome', 'Comment', '0', '0', '0', NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, '2026-12-02 17:02:33.445947', NULL, NULL, NULL), (2, 1, 'Thank you again for the welcome', 'Comment', '0', '0', '0', 1, NULL, NULL, NULL, NULL, NULL, NULL, NULL, '2026-12-02 17:02:33.445947', NULL, NULL, NULL), (3, 2, 'Don''t think too hard', 'SpecialComment', '0', '0', '0', NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, '2026-12-02 17:02:33.445947', NULL, NULL, NULL), (5, 4, 'Very Special type', 'VerySpecialComment', '0', '0', '0', NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, '2026-12-02 17:02:33.445947', NULL, NULL, NULL), (6, 4, 'Special type', 'SpecialComment', '0', '0', '0', NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, '2026-12-02 17:02:33.445947', NULL, NULL, NULL), (7, 4, 'Special type 2', 'SpecialComment', '0', '0', '0', NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, '2026-12-02 17:02:33.445947', NULL, NULL, NULL), (8, 4, 'Normal type', 'Comment', '0', '0', '0', NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, '2026-12-02 17:02:33.445947', NULL, NULL, NULL), (9, 5, 'Normal type', 'Comment', '0', '0', '0', NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, '2026-12-02 17:02:33.445947', NULL, NULL, NULL), (10, 5, 'Special Type', 'SpecialComment', '0', '0', '0', NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, '2026-12-02 17:02:33.445947', NULL, NULL, NULL), (11, 7, 'go wild', 'SpecialComment', '0', '0', '0', NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, '2026-12-02 17:02:33.445947', NULL, NULL, NULL), (12, 4, 'Sub special comment', 'SubSpecialComment', '0', '0', '0', NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, '2026-12-02 17:02:33.445947', NULL, NULL, NULL), (13, 5, 'afrase', 'Comment', '0', '0', '0', NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, '2026-12-02 17:02:33.445947', NULL, NULL, 15);\nINSERT INTO \"edges\" (\"source_id\", \"sink_id\") VALUES (1, 2), (2, 3), (3, 4), (4, 5);\nINSERT INTO \"items\" (\"id\", \"name\") VALUES (1, 'Godfather');\nINSERT INTO \"posts\" (\"id\", \"author_id\", \"title\", \"body\", \"type\", \"legacy_comments_count\", \"taggings_with_delete_all_count\", \"taggings_with_destroy_count\", \"tags_count\", \"indestructible_tags_count\", \"tags_with_destroy_count\", \"tags_with_nullify_count\", \"deleted_at\") VALUES (1, 1, 'Welcome to the weblog', 'Such a lovely day', 'Post', 2, '0', '0', 1, '0', '0', '0', NULL), (2, 1, 'So I was thinking', 'Like I hopefully always am', 'SpecialPost', 1, '0', '0', 1, '0', '0', '0', NULL), (3, 0, 'I don''t have any comments', 'I just don''t want to', 'Post', '0', '0', '0', '0', '0', '0', '0', NULL), (4, 1, 'sti comments', 'hello', 'Post', 5, '0', '0', '0', '0', '0', '0', NULL), (5, 1, 'sti me', 'hello', 'StiPost', 2, '0', '0', '0', '0', '0', '0', NULL), (6, 1, 'habtm sti test', 'hello', 'Post', '0', '0', '0', '0', '0', '0', '0', NULL), (7, 2, 'eager loading with OR''d conditions', 'hello', 'Post', 1, '0', '0', 3, '0', '0', '0', NULL), (8, 3, 'misc post by bob', 'hello', 'Post', '0', '0', '0', 1, '0', '0', '0', NULL), (9, 2, 'misc post by mary', 'hullo', 'Post', '0', '0', '0', 1, '0', '0', '0', NULL), (10, 3, 'other post by bob', 'hello', 'Post', '0', '0', '0', 1, '0', '0', '0', NULL), (11, 2, 'other post by mary', 'hello', 'Post', '0', '0', '0', 1, '0', '0', '0', NULL);\nINSERT INTO \"taggings\" (\"id\", \"tag_id\", \"super_tag_id\", \"taggable_type\", \"taggable_id\", \"comment\", \"type\") VALUES (1, 1, 2, 'Post', 1, NULL, NULL), (2, 1, NULL, 'Post', 2, NULL, NULL), (3, 1, NULL, 'FakeModel', 1, NULL, NULL), (4, 1, NULL, 'Item', 1, NULL, NULL), (5, 1, NULL, NULL, NULL, NULL, NULL), (6, 2, NULL, 'Post', 8, NULL, NULL), (7, 2, NULL, 'Post', 9, NULL, NULL), (8, 3, NULL, 'Post', 8, 'first', NULL), (9, 3, NULL, 'Post', 8, 'second', NULL), (10, 3, NULL, 'Post', 10, 'first', NULL), (11, 3, NULL, 'Post', 11, 'first', NULL), (12, NULL, NULL, 'Rating', 2, NULL, NULL), (13, NULL, NULL, 'Rating', 1, NULL, NULL);\nINSERT INTO \"tags\" (\"id\", \"name\", \"taggings_count\") VALUES (1, 'General', '0'), (2, 'Misc', '0'), (3, 'Blue', '0');\nINSERT INTO \"vertices\" (\"id\", \"label\") VALUES (1, NULL), (2, NULL), (3, NULL), (4, NULL), (5, NULL)",
               "name": "Fixtures Load"
             },
             {

@@ -235,7 +235,7 @@
               "binds": [
                 12,
                 "body",
-                "2026-12-02 16:55:31.759102"
+                "2026-12-02 17:01:56.140571"
               ]
             },
             {
@@ -450,8 +450,8 @@
               "published_on": null,
               "boolean_status": null,
               "tags_count": 0,
-              "created_at": "2026-12-02T16:55:31.691648Z",
-              "updated_at": "2026-12-02T16:55:31.694894Z",
+              "created_at": "2026-12-02T17:01:56.094100Z",
+              "updated_at": "2026-12-02T17:01:56.104818Z",
               "updated_on": "2026-12-02"
             }
           },
@@ -481,8 +481,8 @@
               "published_on": null,
               "boolean_status": null,
               "tags_count": 0,
-              "created_at": "2026-12-02T16:55:31.691648Z",
-              "updated_at": "2026-12-02T16:55:31.694894Z",
+              "created_at": "2026-12-02T17:01:56.094100Z",
+              "updated_at": "2026-12-02T17:01:56.104818Z",
               "updated_on": "2026-12-02"
             }
           },
@@ -510,8 +510,8 @@
               "sql": "INSERT INTO \"books\" (\"created_at\", \"updated_at\", \"updated_on\") VALUES (?, ?, ?) RETURNING \"id\"",
               "name": "Book Create",
               "binds": [
-                "2026-12-02 16:55:31.691648",
-                "2026-12-02 16:55:31.691648",
+                "2026-12-02 17:01:56.094100",
+                "2026-12-02 17:01:56.094100",
                 "2026-12-02"
               ]
             },
@@ -534,7 +534,7 @@
               "sql": "UPDATE \"books\" SET \"updated_at\" = ?, \"updated_on\" = ? WHERE \"books\".\"id\" = ?",
               "name": "Book Update",
               "binds": [
-                "2026-12-02 16:55:31.694894",
+                "2026-12-02 17:01:56.104818",
                 "2026-12-02",
                 1
               ]
@@ -596,7 +596,7 @@
               "sql": "UPDATE \"books\" SET \"updated_at\" = ?, \"updated_on\" = ? WHERE \"books\".\"id\" = ?",
               "name": "Book Update",
               "binds": [
-                "2026-12-02 16:55:31.698236",
+                "2026-12-02 17:01:56.108000",
                 "2026-12-02",
                 1
               ]
@@ -1306,8 +1306,8 @@
               "sql": "INSERT INTO \"cpk_orders\" (\"created_at\", \"updated_at\") VALUES (?, ?) RETURNING \"id\"",
               "name": "Cpk::NonCpkOrder Create",
               "binds": [
-                "2026-12-02 16:55:32.109303",
-                "2026-12-02 16:55:32.109303"
+                "2026-12-02 17:01:56.511863",
+                "2026-12-02 17:01:56.511863"
               ]
             },
             {
@@ -1331,8 +1331,8 @@
               "sql": "INSERT INTO \"cpk_orders\" (\"created_at\", \"updated_at\") VALUES (?, ?) RETURNING \"id\"",
               "name": "Cpk::NonCpkOrder Create",
               "binds": [
-                "2026-12-02 16:55:32.111402",
-                "2026-12-02 16:55:32.111402"
+                "2026-12-02 17:01:56.513213",
+                "2026-12-02 17:01:56.513213"
               ]
             },
             {
@@ -1576,9 +1576,9 @@
               "binds": [
                 "debate",
                 "test@test.com",
-                "2026-12-02 16:55:30.942769",
-                "2026-12-02 16:55:30.942735",
-                "2026-12-02 16:55:30.942735"
+                "2026-12-02 17:01:55.450285",
+                "2026-12-02 17:01:55.450255",
+                "2026-12-02 17:01:55.450255"
               ]
             },
             {
@@ -1612,12 +1612,12 @@
               "binds": [
                 "blah!",
                 "test@test.com",
-                "2026-12-02 16:55:30.945610",
+                "2026-12-02 17:01:55.453219",
                 "--- world around!\n",
                 6,
                 "Reply",
-                "2026-12-02 16:55:30.945581",
-                "2026-12-02 16:55:30.945581"
+                "2026-12-02 17:01:55.453191",
+                "2026-12-02 17:01:55.453191"
               ]
             },
             {
@@ -1781,9 +1781,9 @@
               "binds": [
                 "monday night",
                 "test@test.com",
-                "2026-12-02 16:55:31.342596",
-                "2026-12-02 16:55:31.342513",
-                "2026-12-02 16:55:31.342513"
+                "2026-12-02 17:01:55.823416",
+                "2026-12-02 17:01:55.823375",
+                "2026-12-02 17:01:55.823375"
               ]
             },
             {
@@ -1800,12 +1800,12 @@
               "binds": [
                 "re: monday night",
                 "test@test.com",
-                "2026-12-02 16:55:31.345800",
+                "2026-12-02 17:01:55.826108",
                 "--- football\n",
                 6,
                 "Reply",
-                "2026-12-02 16:55:31.345762",
-                "2026-12-02 16:55:31.345762"
+                "2026-12-02 17:01:55.826082",
+                "2026-12-02 17:01:55.826082"
               ]
             },
             {
@@ -1914,9 +1914,9 @@
               "binds": [
                 "topic",
                 "test@test.com",
-                "2026-12-02 16:55:31.505481",
-                "2026-12-02 16:55:31.505442",
-                "2026-12-02 16:55:31.505442"
+                "2026-12-02 17:01:55.958140",
+                "2026-12-02 17:01:55.958110",
+                "2026-12-02 17:01:55.958110"
               ]
             },
             {
@@ -1967,12 +1967,12 @@
               "binds": [
                 "blah!",
                 "test@test.com",
-                "2026-12-02 16:55:31.507592",
+                "2026-12-02 17:01:55.959728",
                 "--- world around!\n",
                 "topic",
                 "Reply",
-                "2026-12-02 16:55:31.507520",
-                "2026-12-02 16:55:31.507520"
+                "2026-12-02 17:01:55.959702",
+                "2026-12-02 17:01:55.959702"
               ]
             },
             {
@@ -1980,7 +1980,7 @@
               "name": "Topic Update All",
               "binds": [
                 1,
-                "2026-12-02 16:55:31.509368",
+                "2026-12-02 17:01:55.961118",
                 6
               ]
             },
@@ -2074,7 +2074,7 @@
               "name": "Topic Update All",
               "binds": [
                 1,
-                "2026-12-02 16:55:31.514908",
+                "2026-12-02 17:01:55.965227",
                 6
               ]
             },
@@ -2145,9 +2145,9 @@
               "binds": [
                 "37s",
                 "test@test.com",
-                "2026-12-02 16:55:30.841949",
-                "2026-12-02 16:55:30.841913",
-                "2026-12-02 16:55:30.841913"
+                "2026-12-02 17:01:55.389749",
+                "2026-12-02 17:01:55.389697",
+                "2026-12-02 17:01:55.389697"
               ]
             },
             {
@@ -2164,12 +2164,12 @@
               "binds": [
                 "re: 37s",
                 "test@test.com",
-                "2026-12-02 16:55:30.881104",
+                "2026-12-02 17:01:55.419200",
                 "--- rails\n",
                 6,
                 "Reply",
-                "2026-12-02 16:55:30.881027",
-                "2026-12-02 16:55:30.881027"
+                "2026-12-02 17:01:55.419120",
+                "2026-12-02 17:01:55.419120"
               ]
             },
             {
@@ -2218,7 +2218,7 @@
               "name": "Topic Update",
               "binds": [
                 "37signals",
-                "2026-12-02 16:55:30.893361",
+                "2026-12-02 17:01:55.425157",
                 6
               ]
             },
@@ -2280,9 +2280,9 @@
               "binds": [
                 "37s",
                 "test@test.com",
-                "2026-12-02 16:55:31.928012",
-                "2026-12-02 16:55:31.927990",
-                "2026-12-02 16:55:31.927990"
+                "2026-12-02 17:01:56.324971",
+                "2026-12-02 17:01:56.324948",
+                "2026-12-02 17:01:56.324948"
               ]
             },
             {
@@ -2299,12 +2299,12 @@
               "binds": [
                 "re: 37s",
                 "test@test.com",
-                "2026-12-02 16:55:31.929882",
+                "2026-12-02 17:01:56.327104",
                 "--- rails\n",
                 6,
                 "Reply",
-                "2026-12-02 16:55:31.929861",
-                "2026-12-02 16:55:31.929861"
+                "2026-12-02 17:01:56.326602",
+                "2026-12-02 17:01:56.326602"
               ]
             },
             {
@@ -2405,9 +2405,9 @@
               "binds": [
                 "debate",
                 "test@test.com",
-                "2026-12-02 16:55:31.143766",
-                "2026-12-02 16:55:31.143723",
-                "2026-12-02 16:55:31.143723"
+                "2026-12-02 17:01:55.630083",
+                "2026-12-02 17:01:55.630054",
+                "2026-12-02 17:01:55.630054"
               ]
             },
             {
@@ -2424,12 +2424,12 @@
               "binds": [
                 "blah!",
                 "test@test.com",
-                "2026-12-02 16:55:31.145445",
+                "2026-12-02 17:01:55.631555",
                 "--- world around!\n",
                 6,
                 "Reply",
-                "2026-12-02 16:55:31.145422",
-                "2026-12-02 16:55:31.145422"
+                "2026-12-02 17:01:55.631533",
+                "2026-12-02 17:01:55.631533"
               ]
             },
             {
@@ -2499,9 +2499,9 @@
               "binds": [
                 "debate2",
                 "test@test.com",
-                "2026-12-02 16:55:31.149414",
-                "2026-12-02 16:55:31.149396",
-                "2026-12-02 16:55:31.149396"
+                "2026-12-02 17:01:55.635364",
+                "2026-12-02 17:01:55.635343",
+                "2026-12-02 17:01:55.635343"
               ]
             },
             {
@@ -2509,7 +2509,7 @@
               "name": "Reply Update",
               "binds": [
                 8,
-                "2026-12-02 16:55:31.150373",
+                "2026-12-02 17:01:55.636268",
                 7
               ]
             },
@@ -2644,9 +2644,9 @@
               "binds": [
                 "debate",
                 "test@test.com",
-                "2026-12-02 16:55:31.470366",
-                "2026-12-02 16:55:31.470309",
-                "2026-12-02 16:55:31.470309"
+                "2026-12-02 17:01:55.930514",
+                "2026-12-02 17:01:55.930480",
+                "2026-12-02 17:01:55.930480"
               ]
             },
             {
@@ -2663,12 +2663,12 @@
               "binds": [
                 "blah!",
                 "test@test.com",
-                "2026-12-02 16:55:31.472300",
+                "2026-12-02 17:01:55.932097",
                 "--- world around!\n",
                 6,
                 "Reply",
-                "2026-12-02 16:55:31.472272",
-                "2026-12-02 16:55:31.472272"
+                "2026-12-02 17:01:55.932075",
+                "2026-12-02 17:01:55.932075"
               ]
             },
             {
@@ -2785,7 +2785,7 @@
               "name": "Reply Update",
               "binds": [
                 null,
-                "2026-12-02 16:55:31.480437",
+                "2026-12-02 17:01:55.938179",
                 7
               ]
             },
@@ -2848,9 +2848,9 @@
               "binds": [
                 "t1",
                 "test@test.com",
-                "2026-12-02 16:55:31.559661",
-                "2026-12-02 16:55:31.559626",
-                "2026-12-02 16:55:31.559626"
+                "2026-12-02 17:01:56.005839",
+                "2026-12-02 17:01:56.005806",
+                "2026-12-02 17:01:56.005806"
               ]
             },
             {
@@ -2867,9 +2867,9 @@
               "binds": [
                 "t2",
                 "test@test.com",
-                "2026-12-02 16:55:31.561497",
-                "2026-12-02 16:55:31.561454",
-                "2026-12-02 16:55:31.561454"
+                "2026-12-02 17:01:56.007250",
+                "2026-12-02 17:01:56.007228",
+                "2026-12-02 17:01:56.007228"
               ]
             },
             {
@@ -2886,12 +2886,12 @@
               "binds": [
                 "r1",
                 "test@test.com",
-                "2026-12-02 16:55:31.563349",
+                "2026-12-02 17:01:56.008689",
                 "--- r1\n",
                 6,
                 "Reply",
-                "2026-12-02 16:55:31.563309",
-                "2026-12-02 16:55:31.563309"
+                "2026-12-02 17:01:56.008664",
+                "2026-12-02 17:01:56.008664"
               ]
             },
             {
@@ -3009,7 +3009,7 @@
               "name": "Reply Update",
               "binds": [
                 7,
-                "2026-12-02 16:55:31.569927",
+                "2026-12-02 17:01:56.014551",
                 8
               ]
             },
@@ -3107,7 +3107,7 @@
               "name": "Reply Update",
               "binds": [
                 null,
-                "2026-12-02 16:55:31.574661",
+                "2026-12-02 17:01:56.018411",
                 8
               ]
             },
@@ -3181,7 +3181,7 @@
               "name": "Reply Update",
               "binds": [
                 6,
-                "2026-12-02 16:55:31.578280",
+                "2026-12-02 17:01:56.021545",
                 8
               ]
             },
@@ -3645,8 +3645,8 @@
               "name": "Web::Topic Create",
               "binds": [
                 "t1",
-                "2026-12-02 16:55:31.870865",
-                "2026-12-02 16:55:31.870865"
+                "2026-12-02 17:01:56.262626",
+                "2026-12-02 17:01:56.262626"
               ]
             },
             {
@@ -3662,8 +3662,8 @@
               "name": "Web::Topic Create",
               "binds": [
                 "t2",
-                "2026-12-02 16:55:31.871746",
-                "2026-12-02 16:55:31.871746"
+                "2026-12-02 17:01:56.263880",
+                "2026-12-02 17:01:56.263880"
               ]
             },
             {
@@ -3682,8 +3682,8 @@
                 "r1",
                 6,
                 "Web::Reply",
-                "2026-12-02 16:55:31.877488",
-                "2026-12-02 16:55:31.877488"
+                "2026-12-02 17:01:56.268927",
+                "2026-12-02 17:01:56.268927"
               ]
             },
             {
@@ -3773,7 +3773,7 @@
               "name": "Web::Reply Update",
               "binds": [
                 7,
-                "2026-12-02 16:55:31.881284",
+                "2026-12-02 17:01:56.272159",
                 8
               ]
             },
@@ -3903,9 +3903,9 @@
               "binds": [
                 "debate",
                 "test@test.com",
-                "2026-12-02 16:55:31.974834",
-                "2026-12-02 16:55:31.974812",
-                "2026-12-02 16:55:31.974812"
+                "2026-12-02 17:01:56.381130",
+                "2026-12-02 17:01:56.381107",
+                "2026-12-02 17:01:56.381107"
               ]
             },
             {
@@ -3922,9 +3922,9 @@
               "binds": [
                 "debate2",
                 "test@test.com",
-                "2026-12-02 16:55:31.975670",
-                "2026-12-02 16:55:31.975656",
-                "2026-12-02 16:55:31.975656"
+                "2026-12-02 17:01:56.382030",
+                "2026-12-02 17:01:56.382017",
+                "2026-12-02 17:01:56.382017"
               ]
             },
             {
@@ -3941,12 +3941,12 @@
               "binds": [
                 "blah!",
                 "test@test.com",
-                "2026-12-02 16:55:31.976445",
+                "2026-12-02 17:01:56.382853",
                 "--- world around!\n",
                 "debate2",
                 "Reply",
-                "2026-12-02 16:55:31.976424",
-                "2026-12-02 16:55:31.976424"
+                "2026-12-02 17:01:56.382836",
+                "2026-12-02 17:01:56.382836"
               ]
             },
             {
@@ -3954,7 +3954,7 @@
               "name": "Topic Update All",
               "binds": [
                 1,
-                "2026-12-02 16:55:31.977432",
+                "2026-12-02 17:01:56.383923",
                 "debate2"
               ]
             },
@@ -3970,7 +3970,7 @@
               "sql": "UPDATE \"topics\" SET \"updated_at\" = ? WHERE \"topics\".\"id\" = ?",
               "name": "Topic Update",
               "binds": [
-                "2026-12-01 16:55:31.978114",
+                "2026-12-01 17:01:56.384592",
                 6
               ]
             },
@@ -3986,7 +3986,7 @@
               "sql": "UPDATE \"topics\" SET \"updated_at\" = ? WHERE \"topics\".\"id\" = ?",
               "name": "Topic Update",
               "binds": [
-                "2026-12-01 16:55:31.978114",
+                "2026-12-01 17:01:56.384592",
                 7
               ]
             },
@@ -4003,7 +4003,7 @@
               "name": "Reply Update",
               "binds": [
                 "debate",
-                "2026-12-02 16:55:31.979278",
+                "2026-12-02 17:01:56.385968",
                 8
               ]
             },
@@ -4012,7 +4012,7 @@
               "name": "Topic Update All",
               "binds": [
                 1,
-                "2026-12-02 16:55:31.979822",
+                "2026-12-02 17:01:56.386556",
                 "debate"
               ]
             },
@@ -4021,7 +4021,7 @@
               "name": "Topic Update All",
               "binds": [
                 1,
-                "2026-12-02 16:55:31.980115",
+                "2026-12-02 17:01:56.395461",
                 "debate2"
               ]
             },
@@ -4036,12 +4036,12 @@
           "line": 804,
           "occurrence": 0,
           "kind": "assert_operator",
-          "value": "2026-12-02T16:55:31.979822Z",
+          "value": "2026-12-02T17:01:56.386556Z",
           "expected": [
             {
               "__sym": ">"
             },
-            "2026-12-01T16:55:31.978114Z"
+            "2026-12-01T17:01:56.384592Z"
           ],
           "inner": [
             {
@@ -4074,12 +4074,12 @@
           "line": 805,
           "occurrence": 0,
           "kind": "assert_operator",
-          "value": "2026-12-02T16:55:31.980115Z",
+          "value": "2026-12-02T17:01:56.395461Z",
           "expected": [
             {
               "__sym": ">"
             },
-            "2026-12-01T16:55:31.978114Z"
+            "2026-12-01T17:01:56.384592Z"
           ],
           "inner": [
             {
@@ -4142,7 +4142,7 @@
               "sql": "UPDATE \"topics\" SET \"updated_at\" = ? WHERE \"topics\".\"id\" = ?",
               "name": "Topic Update",
               "binds": [
-                "2026-12-01 16:55:31.978114",
+                "2026-12-01 17:01:56.384592",
                 6
               ]
             },
@@ -4158,7 +4158,7 @@
               "sql": "UPDATE \"topics\" SET \"updated_at\" = ? WHERE \"topics\".\"id\" = ?",
               "name": "Topic Update",
               "binds": [
-                "2026-12-01 16:55:31.978114",
+                "2026-12-01 17:01:56.384592",
                 7
               ]
             },
@@ -4175,7 +4175,7 @@
               "name": "Reply Update",
               "binds": [
                 "debate2",
-                "2026-12-02 16:55:31.982692",
+                "2026-12-02 17:01:56.398775",
                 8
               ]
             },
@@ -4184,7 +4184,7 @@
               "name": "Topic Update All",
               "binds": [
                 1,
-                "2026-12-02 16:55:31.983294",
+                "2026-12-02 17:01:56.399311",
                 7
               ]
             },
@@ -4193,7 +4193,7 @@
               "name": "Topic Update All",
               "binds": [
                 1,
-                "2026-12-02 16:55:31.983640",
+                "2026-12-02 17:01:56.399670",
                 "debate"
               ]
             },
@@ -4208,12 +4208,12 @@
           "line": 815,
           "occurrence": 0,
           "kind": "assert_operator",
-          "value": "2026-12-02T16:55:31.983640Z",
+          "value": "2026-12-02T17:01:56.399670Z",
           "expected": [
             {
               "__sym": ">"
             },
-            "2026-12-01T16:55:31.978114Z"
+            "2026-12-01T17:01:56.384592Z"
           ],
           "inner": [
             {
@@ -4246,12 +4246,12 @@
           "line": 816,
           "occurrence": 0,
           "kind": "assert_operator",
-          "value": "2026-12-02T16:55:31.983294Z",
+          "value": "2026-12-02T17:01:56.399311Z",
           "expected": [
             {
               "__sym": ">"
             },
-            "2026-12-01T16:55:31.978114Z"
+            "2026-12-01T17:01:56.384592Z"
           ],
           "inner": [
             {
@@ -4331,8 +4331,8 @@
               "name": "Cpk::Order Create",
               "binds": [
                 123,
-                "2026-12-02 16:55:32.142471",
-                "2026-12-02 16:55:32.142471"
+                "2026-12-02 17:01:56.543073",
+                "2026-12-02 17:01:56.543073"
               ]
             },
             {
@@ -4356,7 +4356,7 @@
               "sql": "UPDATE \"cpk_orders\" SET \"updated_at\" = ? WHERE \"cpk_orders\".\"shop_id\" = ? AND \"cpk_orders\".\"id\" = ?",
               "name": "Cpk::Order Update",
               "binds": [
-                "2026-12-02 16:55:32.144332",
+                "2026-12-02 17:01:56.544876",
                 123,
                 1
               ]
@@ -4396,8 +4396,8 @@
               "shop_id": 123,
               "status": null,
               "books_count": 0,
-              "created_at": "2026-12-02T16:55:32.142471Z",
-              "updated_at": "2026-12-02T16:55:32.144332Z"
+              "created_at": "2026-12-02T17:01:56.543073Z",
+              "updated_at": "2026-12-02T17:01:56.544876Z"
             }
           },
           "value": {
@@ -4407,8 +4407,8 @@
               "shop_id": 123,
               "status": null,
               "books_count": 0,
-              "created_at": "2026-12-02T16:55:32.142471Z",
-              "updated_at": "2026-12-02T16:55:32.144332Z"
+              "created_at": "2026-12-02T17:01:56.543073Z",
+              "updated_at": "2026-12-02T17:01:56.544876Z"
             }
           },
           "inner": [
@@ -4497,7 +4497,7 @@
               "binds": [
                 1,
                 "foo",
-                "2026-12-02 16:55:31.957333"
+                "2026-12-02 17:01:56.362933"
               ]
             },
             {
@@ -4554,7 +4554,7 @@
               "name": "Comment Update",
               "binds": [
                 1,
-                "2026-12-02 16:55:31.959405",
+                "2026-12-02 17:01:56.365132",
                 14
               ]
             },
@@ -4623,8 +4623,8 @@
               "name": "Cpk::Order Create",
               "binds": [
                 "paid",
-                "2026-12-02 16:55:31.865947",
-                "2026-12-02 16:55:31.865947"
+                "2026-12-02 17:01:56.255798",
+                "2026-12-02 17:01:56.255798"
               ]
             },
             {
@@ -4795,7 +4795,7 @@
               "name": null
             },
             {
-              "sql": "DELETE FROM \"accounts\";\nDELETE FROM \"comments\";\nDELETE FROM \"companies\";\nDELETE FROM \"computers\";\nDELETE FROM \"cpk_books\";\nDELETE FROM \"developers\";\nDELETE FROM \"computers_developers\";\nDELETE FROM \"developers_projects\";\nDELETE FROM \"essays\";\nDELETE FROM \"members\";\nDELETE FROM \"nodes\";\nDELETE FROM \"posts\";\nDELETE FROM \"projects\";\nDELETE FROM \"sponsors\";\nDELETE FROM \"taggings\";\nDELETE FROM \"tags\";\nDELETE FROM \"topics\";\nINSERT INTO \"accounts\" (\"id\", \"firm_id\", \"firm_name\", \"credit_limit\", \"status\", \"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\", \"updated_at\") VALUES (1, 1, '37signals', 50, 'active', NULL, '2026-12-02 16:55:30.790461'), (2, NULL, NULL, 50, NULL, NULL, '2026-12-02 16:55:30.790461'), (3, 6, NULL, 50, 'suspended', NULL, '2026-12-02 16:55:30.790461'), (4, 2, NULL, 60, 'trial', NULL, '2026-12-02 16:55:30.790461'), (5, 6, NULL, 55, 'active', NULL, '2026-12-02 16:55:30.790461'), (6, 9, NULL, 53, 'trial', NULL, '2026-12-02 16:55:30.790461');\nINSERT INTO \"comments\" (\"id\", \"post_id\", \"body\", \"type\", \"label\", \"tags_count\", \"children_count\", \"parent_id\", \"author_type\", \"author_id\", \"resource_id\", \"resource_type\", \"origin_id\", \"origin_type\", \"developer_id\", \"updated_at\", \"deleted_at\", \"comments\", \"company\") VALUES (1, 1, 'Thank you for the welcome', 'Comment', '0', '0', '0', NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, '2026-12-02 16:55:30.791803', NULL, NULL, NULL), (2, 1, 'Thank you again for the welcome', 'Comment', '0', '0', '0', 1, NULL, NULL, NULL, NULL, NULL, NULL, NULL, '2026-12-02 16:55:30.791803', NULL, NULL, NULL), (3, 2, 'Don''t think too hard', 'SpecialComment', '0', '0', '0', NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, '2026-12-02 16:55:30.791803', NULL, NULL, NULL), (5, 4, 'Very Special type', 'VerySpecialComment', '0', '0', '0', NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, '2026-12-02 16:55:30.791803', NULL, NULL, NULL), (6, 4, 'Special type', 'SpecialComment', '0', '0', '0', NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, '2026-12-02 16:55:30.791803', NULL, NULL, NULL), (7, 4, 'Special type 2', 'SpecialComment', '0', '0', '0', NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, '2026-12-02 16:55:30.791803', NULL, NULL, NULL), (8, 4, 'Normal type', 'Comment', '0', '0', '0', NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, '2026-12-02 16:55:30.791803', NULL, NULL, NULL), (9, 5, 'Normal type', 'Comment', '0', '0', '0', NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, '2026-12-02 16:55:30.791803', NULL, NULL, NULL), (10, 5, 'Special Type', 'SpecialComment', '0', '0', '0', NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, '2026-12-02 16:55:30.791803', NULL, NULL, NULL), (11, 7, 'go wild', 'SpecialComment', '0', '0', '0', NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, '2026-12-02 16:55:30.791803', NULL, NULL, NULL), (12, 4, 'Sub special comment', 'SubSpecialComment', '0', '0', '0', NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, '2026-12-02 16:55:30.791803', NULL, NULL, NULL), (13, 5, 'afrase', 'Comment', '0', '0', '0', NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, '2026-12-02 16:55:30.791803', NULL, NULL, 15);\nINSERT INTO \"companies\" (\"id\", \"type\", \"firm_id\", \"firm_name\", \"name\", \"client_of\", \"rating\", \"account_id\", \"description\", \"status\") VALUES (2, 'Client', 1, '37signals', 'Summit', 2, '1', NULL, '', '0'), (1, 'Firm', 1, NULL, '37signals', NULL, '1', NULL, '', '0'), (3, 'Client', 1, NULL, 'Microsoft', 1, '1', NULL, '', '0'), (4, 'Firm', NULL, NULL, 'Flamboyant Software', NULL, '1', NULL, '', '0'), (5, 'Client', 4, NULL, 'Ex Nihilo', 4, '1', NULL, '', '0'), (10, 'Client', 4, NULL, 'Ex Nihilo Part Deux', 4, '1', NULL, '', '0'), (6, 'DependentFirm', NULL, NULL, 'RailsCore', NULL, '1', NULL, '', '0'), (7, NULL, NULL, NULL, 'Leetsoft', 6, '1', NULL, '', '0'), (8, NULL, NULL, NULL, 'Jadedpixel', 6, '1', NULL, '', '0'), (9, 'ExclusivelyDependentFirm', NULL, NULL, 'Odegy', NULL, '1', NULL, '', '0'), (11, 'Client', 1, '37signals', 'Apex', 1, '1', NULL, '', '0'), (15, 'Firm', NULL, NULL, 'RVshare', NULL, '1', NULL, '', '0');\nINSERT INTO \"computers\" (\"id\", \"system\", \"developer\", \"extendedWarranty\", \"timezone\", \"created_at\", \"updated_at\") VALUES (1, 'Linux', 1, 1, 1, '2026-12-02 16:55:30.793645', '2026-12-02 16:55:30.793645'), (536958526, 'MacOS 1', 1, 1, 1, '2026-12-02 16:55:30.793645', '2026-12-02 16:55:30.793645');\nINSERT INTO \"cpk_books\" (\"author_id\", \"id\", \"title\", \"revision\", \"order_id\", \"shop_id\") VALUES (550090038, 342015473, 'The first book', 1, NULL, NULL), (550090038, 385957113, 'The second book', 1, NULL, NULL), (1022722978, 720976425, 'Ruby on Rails', 1, 75294940, 37647470), (737290635, 400839447, 'Generated author''s book', 1, NULL, NULL);\nINSERT INTO \"developers\" (\"id\", \"name\", \"first_name\", \"salary\", \"firm_id\", \"mentor_id\", \"legacy_created_at\", \"legacy_updated_at\", \"legacy_created_on\", \"legacy_updated_on\") VALUES (1, 'David', NULL, 80000, NULL, NULL, '2026-12-02 16:55:30.795996', '2026-12-02 16:55:30.795996', '2026-12-02 16:55:30.795996', '2026-12-02 16:55:30.795996'), (2, 'Jamis', NULL, 150000, NULL, NULL, '2026-12-02 16:55:30.795996', '2026-12-02 16:55:30.795996', '2026-12-02 16:55:30.795996', '2026-12-02 16:55:30.795996'), (3, 'fixture_3', NULL, 100000, NULL, NULL, '2026-12-02 16:55:30.795996', '2026-12-02 16:55:30.795996', '2026-12-02 16:55:30.795996', '2026-12-02 16:55:30.795996'), (4, 'fixture_4', NULL, 100000, NULL, NULL, '2026-12-02 16:55:30.795996', '2026-12-02 16:55:30.795996', '2026-12-02 16:55:30.795996', '2026-12-02 16:55:30.795996'), (5, 'fixture_5', NULL, 100000, NULL, NULL, '2026-12-02 16:55:30.795996', '2026-12-02 16:55:30.795996', '2026-12-02 16:55:30.795996', '2026-12-02 16:55:30.795996'), (6, 'fixture_6', NULL, 100000, NULL, NULL, '2026-12-02 16:55:30.795996', '2026-12-02 16:55:30.795996', '2026-12-02 16:55:30.795996', '2026-12-02 16:55:30.795996'), (7, 'fixture_7', NULL, 100000, NULL, NULL, '2026-12-02 16:55:30.795996', '2026-12-02 16:55:30.795996', '2026-12-02 16:55:30.795996', '2026-12-02 16:55:30.795996'), (8, 'fixture_8', NULL, 100000, NULL, NULL, '2026-12-02 16:55:30.795996', '2026-12-02 16:55:30.795996', '2026-12-02 16:55:30.795996', '2026-12-02 16:55:30.795996'), (9, 'fixture_9', NULL, 100000, NULL, NULL, '2026-12-02 16:55:30.795996', '2026-12-02 16:55:30.795996', '2026-12-02 16:55:30.795996', '2026-12-02 16:55:30.795996'), (10, 'fixture_10', NULL, 100000, NULL, NULL, '2026-12-02 16:55:30.795996', '2026-12-02 16:55:30.795996', '2026-12-02 16:55:30.795996', '2026-12-02 16:55:30.795996'), (11, 'Jamis', NULL, 9000, NULL, NULL, '2026-12-02 16:55:30.795996', '2026-12-02 16:55:30.795996', '2026-12-02 16:55:30.795996', '2026-12-02 16:55:30.795996');\nINSERT INTO \"computers_developers\" (\"computer_id\", \"developer_id\", \"created_at\", \"updated_at\") VALUES (536958526, 1, '2026-12-02 16:55:30.795996', '2026-12-02 16:55:30.795996');\nINSERT INTO \"developers_projects\" (\"developer_id\", \"project_id\", \"joined_on\", \"access_level\") VALUES (1, 2, '2004-10-10', '1'), (1, 1, '2004-10-10', '1'), (2, 1, NULL, '1'), (11, 1, NULL, '1');\nINSERT INTO \"essays\" (\"id\", \"type\", \"name\", \"writer_id\", \"writer_type\", \"category_id\", \"author_id\", \"book_id\") VALUES (868201481, NULL, 'A Modest Proposal', 'David', 'Author', 'General', 'David', NULL), (921819970, NULL, 'Stay Home', 'Mary', 'Author', NULL, NULL, NULL), (606697136, NULL, 'Connecting The Dots', 'Steve', 'Human', NULL, NULL, NULL);\nINSERT INTO \"members\" (\"id\", \"name\", \"member_type_id\", \"admittable_type\", \"admittable_id\") VALUES (1, 'Groucho Marx', 1, NULL, NULL), (2, 'Englebert Humperdink', 2, NULL, NULL), (3, 'Blarpy Winkup', NULL, NULL, NULL);\nINSERT INTO \"nodes\" (\"id\", \"tree_id\", \"parent_id\", \"name\", \"updated_at\") VALUES (1, 1, NULL, 'Grand Parent', '2026-12-02 16:55:30.799648'), (2, 1, 1, 'Parent A', '2026-12-02 16:55:30.799648'), (3, 1, 1, 'Parent B', '2026-12-02 16:55:30.799648'), (4, 1, 2, 'Child one', '2026-12-02 16:55:30.799648'), (5, 1, 2, 'Child two', '2026-12-02 16:55:30.799648');\nINSERT INTO \"posts\" (\"id\", \"author_id\", \"title\", \"body\", \"type\", \"legacy_comments_count\", \"taggings_with_delete_all_count\", \"taggings_with_destroy_count\", \"tags_count\", \"indestructible_tags_count\", \"tags_with_destroy_count\", \"tags_with_nullify_count\", \"deleted_at\") VALUES (1, 1, 'Welcome to the weblog', 'Such a lovely day', 'Post', 2, '0', '0', 1, '0', '0', '0', NULL), (2, 1, 'So I was thinking', 'Like I hopefully always am', 'SpecialPost', 1, '0', '0', 1, '0', '0', '0', NULL), (3, 0, 'I don''t have any comments', 'I just don''t want to', 'Post', '0', '0', '0', '0', '0', '0', '0', NULL), (4, 1, 'sti comments', 'hello', 'Post', 5, '0', '0', '0', '0', '0', '0', NULL), (5, 1, 'sti me', 'hello', 'StiPost', 2, '0', '0', '0', '0', '0', '0', NULL), (6, 1, 'habtm sti test', 'hello', 'Post', '0', '0', '0', '0', '0', '0', '0', NULL), (7, 2, 'eager loading with OR''d conditions', 'hello', 'Post', 1, '0', '0', 3, '0', '0', '0', NULL), (8, 3, 'misc post by bob', 'hello', 'Post', '0', '0', '0', 1, '0', '0', '0', NULL), (9, 2, 'misc post by mary', 'hullo', 'Post', '0', '0', '0', 1, '0', '0', '0', NULL), (10, 3, 'other post by bob', 'hello', 'Post', '0', '0', '0', 1, '0', '0', '0', NULL), (11, 2, 'other post by mary', 'hello', 'Post', '0', '0', '0', 1, '0', '0', '0', NULL);\nINSERT INTO \"projects\" (\"id\", \"name\", \"type\", \"firm_id\", \"mentor_id\") VALUES (2, 'Active Controller', NULL, NULL, NULL), (1, 'Active Record', NULL, NULL, NULL);\nINSERT INTO \"sponsors\" (\"id\", \"club_id\", \"sponsorable_type\", \"sponsorable_id\", \"sponsor_type\", \"sponsor_id\") VALUES (258575788, 828473226, 'Member', 1, NULL, NULL), (473392477, 1068705287, 'Member', 2, NULL, NULL), (614785727, 818171476, 'Member', 3, NULL, NULL), (256486143, NULL, 'Author', 1, NULL, NULL);\nINSERT INTO \"taggings\" (\"id\", \"tag_id\", \"super_tag_id\", \"taggable_type\", \"taggable_id\", \"comment\", \"type\") VALUES (1, 1, 2, 'Post', 1, NULL, NULL), (2, 1, NULL, 'Post', 2, NULL, NULL), (3, 1, NULL, 'FakeModel', 1, NULL, NULL), (4, 1, NULL, 'Item', 1, NULL, NULL), (5, 1, NULL, NULL, NULL, NULL, NULL), (6, 2, NULL, 'Post', 8, NULL, NULL), (7, 2, NULL, 'Post', 9, NULL, NULL), (8, 3, NULL, 'Post', 8, 'first', NULL), (9, 3, NULL, 'Post', 8, 'second', NULL), (10, 3, NULL, 'Post', 10, 'first', NULL), (11, 3, NULL, 'Post', 11, 'first', NULL), (12, NULL, NULL, 'Rating', 2, NULL, NULL), (13, NULL, NULL, 'Rating', 1, NULL, NULL);\nINSERT INTO \"tags\" (\"id\", \"name\", \"taggings_count\") VALUES (1, 'General', '0'), (2, 'Misc', '0'), (3, 'Blue', '0');\nINSERT INTO \"topics\" (\"id\", \"title\", \"author_name\", \"author_email_address\", \"written_on\", \"bonus_time\", \"last_read\", \"content\", \"important\", \"binary_content\", \"approved\", \"replies_count\", \"unique_replies_count\", \"parent_id\", \"parent_title\", \"type\", \"group\", \"created_at\", \"updated_at\") VALUES (1, 'The First Topic', 'David', 'david@loudthinking.com', '2003-07-16 14:28:11.223300', '2000-01-01 14:28:00', '2004-04-15', '--- Have a nice day\n...\n', NULL, NULL, FALSE, 1, '0', NULL, NULL, NULL, NULL, '2026-12-02 16:55:30.804974', '2026-12-02 16:55:30.804974'), (2, 'The Second Topic of the day', 'Mary', NULL, '2004-07-15 14:28:00.009900', NULL, NULL, '--- Have a nice day\n...\n', NULL, NULL, TRUE, 0, '0', 1, NULL, 'Reply', NULL, '2026-12-02 16:55:30.804974', '2026-12-02 16:55:30.804974'), (3, 'The Third Topic of the day', 'Carl', NULL, '2012-08-12 20:24:22.129346', NULL, NULL, '--- I''m a troll\n...\n', NULL, NULL, TRUE, 1, '0', NULL, NULL, NULL, NULL, '2026-12-02 16:55:30.804974', '2026-12-02 16:55:30.804974'), (4, 'The Fourth Topic of the day', 'Carl', NULL, '2006-07-15 14:28:00.009900', NULL, NULL, '--- Why not?\n...\n', NULL, NULL, TRUE, '0', '0', 3, NULL, 'Reply', NULL, '2026-12-02 16:55:30.804974', '2026-12-02 16:55:30.804974'), (5, 'The Fifth Topic of the day', 'Jason', NULL, '2013-07-13 11:11:00.009900', NULL, NULL, '--- Omakase\n...\n', NULL, NULL, TRUE, '0', '0', NULL, NULL, NULL, NULL, '2026-12-02 16:55:30.804974', '2026-12-02 16:55:30.804974')",
+              "sql": "DELETE FROM \"accounts\";\nDELETE FROM \"comments\";\nDELETE FROM \"companies\";\nDELETE FROM \"computers\";\nDELETE FROM \"cpk_books\";\nDELETE FROM \"developers\";\nDELETE FROM \"computers_developers\";\nDELETE FROM \"developers_projects\";\nDELETE FROM \"essays\";\nDELETE FROM \"members\";\nDELETE FROM \"nodes\";\nDELETE FROM \"posts\";\nDELETE FROM \"projects\";\nDELETE FROM \"sponsors\";\nDELETE FROM \"taggings\";\nDELETE FROM \"tags\";\nDELETE FROM \"topics\";\nINSERT INTO \"accounts\" (\"id\", \"firm_id\", \"firm_name\", \"credit_limit\", \"status\", \"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\", \"updated_at\") VALUES (1, 1, '37signals', 50, 'active', NULL, '2026-12-02 17:01:55.334321'), (2, NULL, NULL, 50, NULL, NULL, '2026-12-02 17:01:55.334321'), (3, 6, NULL, 50, 'suspended', NULL, '2026-12-02 17:01:55.334321'), (4, 2, NULL, 60, 'trial', NULL, '2026-12-02 17:01:55.334321'), (5, 6, NULL, 55, 'active', NULL, '2026-12-02 17:01:55.334321'), (6, 9, NULL, 53, 'trial', NULL, '2026-12-02 17:01:55.334321');\nINSERT INTO \"comments\" (\"id\", \"post_id\", \"body\", \"type\", \"label\", \"tags_count\", \"children_count\", \"parent_id\", \"author_type\", \"author_id\", \"resource_id\", \"resource_type\", \"origin_id\", \"origin_type\", \"developer_id\", \"updated_at\", \"deleted_at\", \"comments\", \"company\") VALUES (1, 1, 'Thank you for the welcome', 'Comment', '0', '0', '0', NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, '2026-12-02 17:01:55.336112', NULL, NULL, NULL), (2, 1, 'Thank you again for the welcome', 'Comment', '0', '0', '0', 1, NULL, NULL, NULL, NULL, NULL, NULL, NULL, '2026-12-02 17:01:55.336112', NULL, NULL, NULL), (3, 2, 'Don''t think too hard', 'SpecialComment', '0', '0', '0', NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, '2026-12-02 17:01:55.336112', NULL, NULL, NULL), (5, 4, 'Very Special type', 'VerySpecialComment', '0', '0', '0', NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, '2026-12-02 17:01:55.336112', NULL, NULL, NULL), (6, 4, 'Special type', 'SpecialComment', '0', '0', '0', NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, '2026-12-02 17:01:55.336112', NULL, NULL, NULL), (7, 4, 'Special type 2', 'SpecialComment', '0', '0', '0', NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, '2026-12-02 17:01:55.336112', NULL, NULL, NULL), (8, 4, 'Normal type', 'Comment', '0', '0', '0', NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, '2026-12-02 17:01:55.336112', NULL, NULL, NULL), (9, 5, 'Normal type', 'Comment', '0', '0', '0', NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, '2026-12-02 17:01:55.336112', NULL, NULL, NULL), (10, 5, 'Special Type', 'SpecialComment', '0', '0', '0', NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, '2026-12-02 17:01:55.336112', NULL, NULL, NULL), (11, 7, 'go wild', 'SpecialComment', '0', '0', '0', NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, '2026-12-02 17:01:55.336112', NULL, NULL, NULL), (12, 4, 'Sub special comment', 'SubSpecialComment', '0', '0', '0', NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, '2026-12-02 17:01:55.336112', NULL, NULL, NULL), (13, 5, 'afrase', 'Comment', '0', '0', '0', NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, '2026-12-02 17:01:55.336112', NULL, NULL, 15);\nINSERT INTO \"companies\" (\"id\", \"type\", \"firm_id\", \"firm_name\", \"name\", \"client_of\", \"rating\", \"account_id\", \"description\", \"status\") VALUES (2, 'Client', 1, '37signals', 'Summit', 2, '1', NULL, '', '0'), (1, 'Firm', 1, NULL, '37signals', NULL, '1', NULL, '', '0'), (3, 'Client', 1, NULL, 'Microsoft', 1, '1', NULL, '', '0'), (4, 'Firm', NULL, NULL, 'Flamboyant Software', NULL, '1', NULL, '', '0'), (5, 'Client', 4, NULL, 'Ex Nihilo', 4, '1', NULL, '', '0'), (10, 'Client', 4, NULL, 'Ex Nihilo Part Deux', 4, '1', NULL, '', '0'), (6, 'DependentFirm', NULL, NULL, 'RailsCore', NULL, '1', NULL, '', '0'), (7, NULL, NULL, NULL, 'Leetsoft', 6, '1', NULL, '', '0'), (8, NULL, NULL, NULL, 'Jadedpixel', 6, '1', NULL, '', '0'), (9, 'ExclusivelyDependentFirm', NULL, NULL, 'Odegy', NULL, '1', NULL, '', '0'), (11, 'Client', 1, '37signals', 'Apex', 1, '1', NULL, '', '0'), (15, 'Firm', NULL, NULL, 'RVshare', NULL, '1', NULL, '', '0');\nINSERT INTO \"computers\" (\"id\", \"system\", \"developer\", \"extendedWarranty\", \"timezone\", \"created_at\", \"updated_at\") VALUES (1, 'Linux', 1, 1, 1, '2026-12-02 17:01:55.338516', '2026-12-02 17:01:55.338516'), (536958526, 'MacOS 1', 1, 1, 1, '2026-12-02 17:01:55.338516', '2026-12-02 17:01:55.338516');\nINSERT INTO \"cpk_books\" (\"author_id\", \"id\", \"title\", \"revision\", \"order_id\", \"shop_id\") VALUES (550090038, 342015473, 'The first book', 1, NULL, NULL), (550090038, 385957113, 'The second book', 1, NULL, NULL), (1022722978, 720976425, 'Ruby on Rails', 1, 75294940, 37647470), (737290635, 400839447, 'Generated author''s book', 1, NULL, NULL);\nINSERT INTO \"developers\" (\"id\", \"name\", \"first_name\", \"salary\", \"firm_id\", \"mentor_id\", \"legacy_created_at\", \"legacy_updated_at\", \"legacy_created_on\", \"legacy_updated_on\") VALUES (1, 'David', NULL, 80000, NULL, NULL, '2026-12-02 17:01:55.342040', '2026-12-02 17:01:55.342040', '2026-12-02 17:01:55.342040', '2026-12-02 17:01:55.342040'), (2, 'Jamis', NULL, 150000, NULL, NULL, '2026-12-02 17:01:55.342040', '2026-12-02 17:01:55.342040', '2026-12-02 17:01:55.342040', '2026-12-02 17:01:55.342040'), (3, 'fixture_3', NULL, 100000, NULL, NULL, '2026-12-02 17:01:55.342040', '2026-12-02 17:01:55.342040', '2026-12-02 17:01:55.342040', '2026-12-02 17:01:55.342040'), (4, 'fixture_4', NULL, 100000, NULL, NULL, '2026-12-02 17:01:55.342040', '2026-12-02 17:01:55.342040', '2026-12-02 17:01:55.342040', '2026-12-02 17:01:55.342040'), (5, 'fixture_5', NULL, 100000, NULL, NULL, '2026-12-02 17:01:55.342040', '2026-12-02 17:01:55.342040', '2026-12-02 17:01:55.342040', '2026-12-02 17:01:55.342040'), (6, 'fixture_6', NULL, 100000, NULL, NULL, '2026-12-02 17:01:55.342040', '2026-12-02 17:01:55.342040', '2026-12-02 17:01:55.342040', '2026-12-02 17:01:55.342040'), (7, 'fixture_7', NULL, 100000, NULL, NULL, '2026-12-02 17:01:55.342040', '2026-12-02 17:01:55.342040', '2026-12-02 17:01:55.342040', '2026-12-02 17:01:55.342040'), (8, 'fixture_8', NULL, 100000, NULL, NULL, '2026-12-02 17:01:55.342040', '2026-12-02 17:01:55.342040', '2026-12-02 17:01:55.342040', '2026-12-02 17:01:55.342040'), (9, 'fixture_9', NULL, 100000, NULL, NULL, '2026-12-02 17:01:55.342040', '2026-12-02 17:01:55.342040', '2026-12-02 17:01:55.342040', '2026-12-02 17:01:55.342040'), (10, 'fixture_10', NULL, 100000, NULL, NULL, '2026-12-02 17:01:55.342040', '2026-12-02 17:01:55.342040', '2026-12-02 17:01:55.342040', '2026-12-02 17:01:55.342040'), (11, 'Jamis', NULL, 9000, NULL, NULL, '2026-12-02 17:01:55.342040', '2026-12-02 17:01:55.342040', '2026-12-02 17:01:55.342040', '2026-12-02 17:01:55.342040');\nINSERT INTO \"computers_developers\" (\"computer_id\", \"developer_id\", \"created_at\", \"updated_at\") VALUES (536958526, 1, '2026-12-02 17:01:55.342040', '2026-12-02 17:01:55.342040');\nINSERT INTO \"developers_projects\" (\"developer_id\", \"project_id\", \"joined_on\", \"access_level\") VALUES (1, 2, '2004-10-10', '1'), (1, 1, '2004-10-10', '1'), (2, 1, NULL, '1'), (11, 1, NULL, '1');\nINSERT INTO \"essays\" (\"id\", \"type\", \"name\", \"writer_id\", \"writer_type\", \"category_id\", \"author_id\", \"book_id\") VALUES (868201481, NULL, 'A Modest Proposal', 'David', 'Author', 'General', 'David', NULL), (921819970, NULL, 'Stay Home', 'Mary', 'Author', NULL, NULL, NULL), (606697136, NULL, 'Connecting The Dots', 'Steve', 'Human', NULL, NULL, NULL);\nINSERT INTO \"members\" (\"id\", \"name\", \"member_type_id\", \"admittable_type\", \"admittable_id\") VALUES (1, 'Groucho Marx', 1, NULL, NULL), (2, 'Englebert Humperdink', 2, NULL, NULL), (3, 'Blarpy Winkup', NULL, NULL, NULL);\nINSERT INTO \"nodes\" (\"id\", \"tree_id\", \"parent_id\", \"name\", \"updated_at\") VALUES (1, 1, NULL, 'Grand Parent', '2026-12-02 17:01:55.347015'), (2, 1, 1, 'Parent A', '2026-12-02 17:01:55.347015'), (3, 1, 1, 'Parent B', '2026-12-02 17:01:55.347015'), (4, 1, 2, 'Child one', '2026-12-02 17:01:55.347015'), (5, 1, 2, 'Child two', '2026-12-02 17:01:55.347015');\nINSERT INTO \"posts\" (\"id\", \"author_id\", \"title\", \"body\", \"type\", \"legacy_comments_count\", \"taggings_with_delete_all_count\", \"taggings_with_destroy_count\", \"tags_count\", \"indestructible_tags_count\", \"tags_with_destroy_count\", \"tags_with_nullify_count\", \"deleted_at\") VALUES (1, 1, 'Welcome to the weblog', 'Such a lovely day', 'Post', 2, '0', '0', 1, '0', '0', '0', NULL), (2, 1, 'So I was thinking', 'Like I hopefully always am', 'SpecialPost', 1, '0', '0', 1, '0', '0', '0', NULL), (3, 0, 'I don''t have any comments', 'I just don''t want to', 'Post', '0', '0', '0', '0', '0', '0', '0', NULL), (4, 1, 'sti comments', 'hello', 'Post', 5, '0', '0', '0', '0', '0', '0', NULL), (5, 1, 'sti me', 'hello', 'StiPost', 2, '0', '0', '0', '0', '0', '0', NULL), (6, 1, 'habtm sti test', 'hello', 'Post', '0', '0', '0', '0', '0', '0', '0', NULL), (7, 2, 'eager loading with OR''d conditions', 'hello', 'Post', 1, '0', '0', 3, '0', '0', '0', NULL), (8, 3, 'misc post by bob', 'hello', 'Post', '0', '0', '0', 1, '0', '0', '0', NULL), (9, 2, 'misc post by mary', 'hullo', 'Post', '0', '0', '0', 1, '0', '0', '0', NULL), (10, 3, 'other post by bob', 'hello', 'Post', '0', '0', '0', 1, '0', '0', '0', NULL), (11, 2, 'other post by mary', 'hello', 'Post', '0', '0', '0', 1, '0', '0', '0', NULL);\nINSERT INTO \"projects\" (\"id\", \"name\", \"type\", \"firm_id\", \"mentor_id\") VALUES (2, 'Active Controller', NULL, NULL, NULL), (1, 'Active Record', NULL, NULL, NULL);\nINSERT INTO \"sponsors\" (\"id\", \"club_id\", \"sponsorable_type\", \"sponsorable_id\", \"sponsor_type\", \"sponsor_id\") VALUES (258575788, 828473226, 'Member', 1, NULL, NULL), (473392477, 1068705287, 'Member', 2, NULL, NULL), (614785727, 818171476, 'Member', 3, NULL, NULL), (256486143, NULL, 'Author', 1, NULL, NULL);\nINSERT INTO \"taggings\" (\"id\", \"tag_id\", \"super_tag_id\", \"taggable_type\", \"taggable_id\", \"comment\", \"type\") VALUES (1, 1, 2, 'Post', 1, NULL, NULL), (2, 1, NULL, 'Post', 2, NULL, NULL), (3, 1, NULL, 'FakeModel', 1, NULL, NULL), (4, 1, NULL, 'Item', 1, NULL, NULL), (5, 1, NULL, NULL, NULL, NULL, NULL), (6, 2, NULL, 'Post', 8, NULL, NULL), (7, 2, NULL, 'Post', 9, NULL, NULL), (8, 3, NULL, 'Post', 8, 'first', NULL), (9, 3, NULL, 'Post', 8, 'second', NULL), (10, 3, NULL, 'Post', 10, 'first', NULL), (11, 3, NULL, 'Post', 11, 'first', NULL), (12, NULL, NULL, 'Rating', 2, NULL, NULL), (13, NULL, NULL, 'Rating', 1, NULL, NULL);\nINSERT INTO \"tags\" (\"id\", \"name\", \"taggings_count\") VALUES (1, 'General', '0'), (2, 'Misc', '0'), (3, 'Blue', '0');\nINSERT INTO \"topics\" (\"id\", \"title\", \"author_name\", \"author_email_address\", \"written_on\", \"bonus_time\", \"last_read\", \"content\", \"important\", \"binary_content\", \"approved\", \"replies_count\", \"unique_replies_count\", \"parent_id\", \"parent_title\", \"type\", \"group\", \"created_at\", \"updated_at\") VALUES (1, 'The First Topic', 'David', 'david@loudthinking.com', '2003-07-16 14:28:11.223300', '2000-01-01 14:28:00', '2004-04-15', '--- Have a nice day\n...\n', NULL, NULL, FALSE, 1, '0', NULL, NULL, NULL, NULL, '2026-12-02 17:01:55.355904', '2026-12-02 17:01:55.355904'), (2, 'The Second Topic of the day', 'Mary', NULL, '2004-07-15 14:28:00.009900', NULL, NULL, '--- Have a nice day\n...\n', NULL, NULL, TRUE, 0, '0', 1, NULL, 'Reply', NULL, '2026-12-02 17:01:55.355904', '2026-12-02 17:01:55.355904'), (3, 'The Third Topic of the day', 'Carl', NULL, '2012-08-12 20:24:22.129346', NULL, NULL, '--- I''m a troll\n...\n', NULL, NULL, TRUE, 1, '0', NULL, NULL, NULL, NULL, '2026-12-02 17:01:55.355904', '2026-12-02 17:01:55.355904'), (4, 'The Fourth Topic of the day', 'Carl', NULL, '2006-07-15 14:28:00.009900', NULL, NULL, '--- Why not?\n...\n', NULL, NULL, TRUE, '0', '0', 3, NULL, 'Reply', NULL, '2026-12-02 17:01:55.355904', '2026-12-02 17:01:55.355904'), (5, 'The Fifth Topic of the day', 'Jason', NULL, '2013-07-13 11:11:00.009900', NULL, NULL, '--- Omakase\n...\n', NULL, NULL, TRUE, '0', '0', NULL, NULL, NULL, NULL, '2026-12-02 17:01:55.355904', '2026-12-02 17:01:55.355904')",
               "name": "Fixtures Load"
             },
             {
@@ -4899,9 +4899,9 @@
               "binds": [
                 "debate",
                 "test@test.com",
-                "2026-12-02 16:55:32.027119",
-                "2026-12-02 16:55:32.027098",
-                "2026-12-02 16:55:32.027098"
+                "2026-12-02 17:01:56.433757",
+                "2026-12-02 17:01:56.433733",
+                "2026-12-02 17:01:56.433733"
               ]
             },
             {
@@ -4918,9 +4918,9 @@
               "binds": [
                 "debate2",
                 "test@test.com",
-                "2026-12-02 16:55:32.028090",
-                "2026-12-02 16:55:32.028076",
-                "2026-12-02 16:55:32.028076"
+                "2026-12-02 17:01:56.434675",
+                "2026-12-02 17:01:56.434660",
+                "2026-12-02 17:01:56.434660"
               ]
             },
             {
@@ -4937,12 +4937,12 @@
               "binds": [
                 "blah!",
                 "test@test.com",
-                "2026-12-02 16:55:32.028983",
+                "2026-12-02 17:01:56.435520",
                 "--- world around!\n",
                 "debate2",
                 "Reply",
-                "2026-12-02 16:55:32.028967",
-                "2026-12-02 16:55:32.028967"
+                "2026-12-02 17:01:56.435501",
+                "2026-12-02 17:01:56.435501"
               ]
             },
             {
@@ -4950,7 +4950,7 @@
               "name": "Topic Update All",
               "binds": [
                 1,
-                "2026-12-02 16:55:32.029972",
+                "2026-12-02 17:01:56.436673",
                 "debate2"
               ]
             },
@@ -5016,7 +5016,7 @@
               "name": "Reply Update",
               "binds": [
                 "debate",
-                "2026-12-02 16:55:32.032735",
+                "2026-12-02 17:01:56.438379",
                 8
               ]
             },
@@ -5025,7 +5025,7 @@
               "name": "Topic Update All",
               "binds": [
                 1,
-                "2026-12-02 16:55:32.033653",
+                "2026-12-02 17:01:56.438966",
                 "debate"
               ]
             },
@@ -5034,7 +5034,7 @@
               "name": "Topic Update All",
               "binds": [
                 1,
-                "2026-12-02 16:55:32.034118",
+                "2026-12-02 17:01:56.439302",
                 "debate2"
               ]
             },
@@ -5177,7 +5177,7 @@
               "name": "Reply Update",
               "binds": [
                 "debate2",
-                "2026-12-02 16:55:32.037167",
+                "2026-12-02 17:01:56.441299",
                 8
               ]
             },
@@ -5186,7 +5186,7 @@
               "name": "Topic Update All",
               "binds": [
                 1,
-                "2026-12-02 16:55:32.037875",
+                "2026-12-02 17:01:56.442045",
                 7
               ]
             },
@@ -5195,7 +5195,7 @@
               "name": "Topic Update All",
               "binds": [
                 1,
-                "2026-12-02 16:55:32.038321",
+                "2026-12-02 17:01:56.442387",
                 "debate"
               ]
             },
@@ -5261,7 +5261,7 @@
               "name": "Reply Update",
               "binds": [
                 null,
-                "2026-12-02 16:55:32.039603",
+                "2026-12-02 17:01:56.443792",
                 8
               ]
             },
@@ -5270,7 +5270,7 @@
               "name": "Topic Update All",
               "binds": [
                 1,
-                "2026-12-02 16:55:32.040102",
+                "2026-12-02 17:01:56.444352",
                 "debate2"
               ]
             },
@@ -5336,7 +5336,8 @@
             {
               "kind": "refute_operator",
               "value": {
-                "__opaque": "Regexp"
+                "__regexp": "\"firm_with_primary_keys_companies\"\\.\"id\"",
+                "options": 0
               }
             },
             {
@@ -5353,7 +5354,6 @@
             }
           ],
           "passed": true,
-          "opaque": true,
           "statements": [
             {
               "sql": "BEGIN deferred TRANSACTION",
@@ -5472,7 +5472,7 @@
               "name": "Invoice Create",
               "binds": [
                 3,
-                "2026-12-02 16:55:31.828689"
+                "2026-12-02 17:01:56.211694"
               ]
             },
             {
@@ -5495,7 +5495,7 @@
               "sql": "UPDATE \"invoices\" SET \"updated_at\" = ? WHERE \"invoices\".\"id\" = ?",
               "name": "Invoice Update",
               "binds": [
-                "2026-12-02 16:55:31.829871",
+                "2026-12-02 17:01:56.214563",
                 1
               ]
             },
@@ -5511,7 +5511,7 @@
               "sql": "UPDATE \"invoices\" SET \"updated_at\" = ? WHERE \"invoices\".\"id\" = ?",
               "name": "Invoice Update",
               "binds": [
-                "2026-12-02 16:55:31.830392",
+                "2026-12-02 17:01:56.215552",
                 1
               ]
             },
@@ -5556,7 +5556,7 @@
               "sql": "UPDATE \"invoices\" SET \"updated_at\" = ? WHERE \"invoices\".\"id\" = ?",
               "name": "Invoice Update",
               "binds": [
-                "2026-12-02 16:55:31.830967",
+                "2026-12-02 17:01:56.216494",
                 1
               ]
             },
@@ -5572,7 +5572,7 @@
               "sql": "UPDATE \"invoices\" SET \"updated_at\" = ? WHERE \"invoices\".\"id\" = ?",
               "name": "Invoice Update",
               "binds": [
-                "2026-12-02 16:55:31.831358",
+                "2026-12-02 17:01:56.217342",
                 1
               ]
             },
@@ -5649,7 +5649,7 @@
               "name": "Invoice Create",
               "binds": [
                 0,
-                "2026-12-02 16:55:31.278907"
+                "2026-12-02 17:01:55.771767"
               ]
             },
             {
@@ -5664,7 +5664,7 @@
               "sql": "UPDATE \"invoices\" SET \"updated_at\" = ? WHERE \"invoices\".\"id\" = ?",
               "name": "Invoice Update",
               "binds": [
-                "2026-12-02 16:55:31.280810",
+                "2026-12-02 17:01:55.773243",
                 1
               ]
             },
@@ -5687,7 +5687,7 @@
               "sql": "UPDATE \"invoices\" SET \"updated_at\" = ? WHERE \"invoices\".\"id\" = ?",
               "name": "Invoice Update",
               "binds": [
-                "2026-12-02 16:55:31.282718",
+                "2026-12-02 17:01:55.774842",
                 1
               ]
             },
@@ -5764,7 +5764,7 @@
               "name": "Invoice Create",
               "binds": [
                 0,
-                "2026-12-02 16:55:31.824252"
+                "2026-12-02 17:01:56.204283"
               ]
             },
             {
@@ -5779,7 +5779,7 @@
               "sql": "UPDATE \"invoices\" SET \"updated_at\" = ? WHERE \"invoices\".\"id\" = ?",
               "name": "Invoice Update",
               "binds": [
-                "2026-12-02 16:55:31.825306",
+                "2026-12-02 17:01:56.205317",
                 1
               ]
             },
@@ -5886,7 +5886,7 @@
               "name": "Invoice Create",
               "binds": [
                 0,
-                "2026-12-02 16:55:31.114889"
+                "2026-12-02 17:01:55.605243"
               ]
             },
             {
@@ -5901,7 +5901,7 @@
               "sql": "UPDATE \"invoices\" SET \"updated_at\" = ? WHERE \"invoices\".\"id\" = ?",
               "name": "Invoice Update",
               "binds": [
-                "2026-12-02 16:55:31.117296",
+                "2026-12-02 17:01:55.606779",
                 1
               ]
             },
@@ -5978,7 +5978,7 @@
               "name": "Invoice Create",
               "binds": [
                 0,
-                "2026-12-02 16:55:31.629948"
+                "2026-12-02 17:01:56.058521"
               ]
             },
             {
@@ -5993,7 +5993,7 @@
               "sql": "UPDATE \"invoices\" SET \"updated_at\" = ? WHERE \"invoices\".\"id\" = ?",
               "name": "Invoice Update",
               "binds": [
-                "2026-12-02 16:55:31.631488",
+                "2026-12-02 17:01:56.059448",
                 1
               ]
             },
@@ -6009,7 +6009,7 @@
               "sql": "UPDATE \"invoices\" SET \"updated_at\" = ? WHERE \"invoices\".\"id\" = ?",
               "name": "Invoice Update",
               "binds": [
-                "2026-12-02 16:55:31.632597",
+                "2026-12-02 17:01:56.059989",
                 1
               ]
             },
@@ -6086,7 +6086,7 @@
               "name": "Invoice Create",
               "binds": [
                 0,
-                "2026-12-02 16:55:32.206774"
+                "2026-12-02 17:01:56.601913"
               ]
             },
             {
@@ -6101,7 +6101,7 @@
               "sql": "UPDATE \"invoices\" SET \"updated_at\" = ? WHERE \"invoices\".\"id\" = ?",
               "name": "Invoice Update",
               "binds": [
-                "2026-12-02 16:55:32.207939",
+                "2026-12-02 17:01:56.604811",
                 1
               ]
             },
@@ -6118,7 +6118,7 @@
               "name": "Invoice Create",
               "binds": [
                 0,
-                "2026-12-02 16:55:32.208659"
+                "2026-12-02 17:01:56.606518"
               ]
             },
             {
@@ -6141,7 +6141,7 @@
               "sql": "UPDATE \"invoices\" SET \"updated_at\" = ? WHERE \"invoices\".\"id\" = ?",
               "name": "Invoice Update",
               "binds": [
-                "2026-12-02 16:55:32.209995",
+                "2026-12-02 17:01:56.611505",
                 1
               ]
             },
@@ -6149,7 +6149,7 @@
               "sql": "UPDATE \"invoices\" SET \"updated_at\" = ? WHERE \"invoices\".\"id\" = ?",
               "name": "Invoice Update",
               "binds": [
-                "2026-12-02 16:55:32.210055",
+                "2026-12-02 17:01:56.611580",
                 2
               ]
             },
@@ -6226,7 +6226,7 @@
               "name": "Invoice Create",
               "binds": [
                 0,
-                "2026-12-02 16:55:31.843825"
+                "2026-12-02 17:01:56.224778"
               ]
             },
             {
@@ -6241,7 +6241,7 @@
               "sql": "UPDATE \"invoices\" SET \"updated_at\" = ? WHERE \"invoices\".\"id\" = ?",
               "name": "Invoice Update",
               "binds": [
-                "2026-12-02 16:55:31.844716",
+                "2026-12-02 17:01:56.226162",
                 1
               ]
             },
@@ -6265,7 +6265,7 @@
               "sql": "UPDATE \"invoices\" SET \"updated_at\" = ? WHERE \"invoices\".\"id\" = ?",
               "name": "Invoice Update",
               "binds": [
-                "2026-12-02 16:55:31.845798",
+                "2026-12-02 17:01:56.227976",
                 1
               ]
             },
@@ -6314,8 +6314,8 @@
           "line": 854,
           "occurrence": 0,
           "kind": "refute_equal",
-          "expected": "2026-12-02T16:55:31.623318Z",
-          "value": "2026-12-02T16:55:32.000000Z",
+          "expected": "2026-12-02T17:01:56.054815Z",
+          "value": "2026-12-02T17:01:57.000000Z",
           "inner": [
             {
               "kind": "refute",
@@ -6349,7 +6349,7 @@
               "name": "Invoice Create",
               "binds": [
                 0,
-                "2026-12-02 16:55:31.621771"
+                "2026-12-02 17:01:56.053580"
               ]
             },
             {
@@ -6364,7 +6364,7 @@
               "sql": "UPDATE \"invoices\" SET \"updated_at\" = ? WHERE \"invoices\".\"id\" = ?",
               "name": "Invoice Update",
               "binds": [
-                "2026-12-02 16:55:31.623318",
+                "2026-12-02 17:01:56.054815",
                 1
               ]
             },
@@ -6380,7 +6380,7 @@
               "sql": "UPDATE \"invoices\" SET \"updated_at\" = ? WHERE \"invoices\".\"id\" = ?",
               "name": "Invoice Update",
               "binds": [
-                "2026-12-02 16:55:32",
+                "2026-12-02 17:01:57",
                 1
               ]
             },
@@ -6470,7 +6470,7 @@
               "name": "Invoice Create",
               "binds": [
                 0,
-                "2026-12-02 16:55:30.969792"
+                "2026-12-02 17:01:55.474745"
               ]
             },
             {
@@ -6485,7 +6485,7 @@
               "sql": "UPDATE \"invoices\" SET \"updated_at\" = ? WHERE \"invoices\".\"id\" = ?",
               "name": "Invoice Update",
               "binds": [
-                "2026-12-02 16:55:30.972084",
+                "2026-12-02 17:01:55.476491",
                 1
               ]
             },
@@ -6509,7 +6509,7 @@
               "sql": "UPDATE \"invoices\" SET \"updated_at\" = ? WHERE \"invoices\".\"id\" = ?",
               "name": "Invoice Update",
               "binds": [
-                "2026-12-02 16:55:30.974441",
+                "2026-12-02 17:01:55.478831",
                 1
               ]
             },
@@ -6903,7 +6903,7 @@
               "name": "Account Create",
               "binds": [
                 10,
-                "2026-12-02 16:55:31.601930"
+                "2026-12-02 17:01:56.039030"
               ]
             },
             {
@@ -6926,7 +6926,7 @@
               "name": "Account Update",
               "binds": [
                 16,
-                "2026-12-02 16:55:31.605369",
+                "2026-12-02 17:01:56.041449",
                 7
               ]
             },
@@ -6987,8 +6987,8 @@
               "sql": "INSERT INTO \"cpk_orders\" (\"created_at\", \"updated_at\") VALUES (?, ?) RETURNING \"id\"",
               "name": "Cpk::Order Create",
               "binds": [
-                "2026-12-02 16:55:31.792663",
-                "2026-12-02 16:55:31.792663"
+                "2026-12-02 17:01:56.165989",
+                "2026-12-02 17:01:56.165989"
               ]
             },
             {
@@ -7011,7 +7011,7 @@
               "sql": "UPDATE \"cpk_orders\" SET \"updated_at\" = ? WHERE \"cpk_orders\".\"shop_id\" IS NULL AND \"cpk_orders\".\"id\" = ?",
               "name": "Cpk::Order Update",
               "binds": [
-                "2026-12-02 16:55:31.794204",
+                "2026-12-02 17:01:56.167549",
                 1
               ]
             },
@@ -7944,9 +7944,9 @@
               "binds": [
                 "Zoom-zoom-zoom",
                 "test@test.com",
-                "2026-12-02 16:55:31.236307",
-                "2026-12-02 16:55:31.236280",
-                "2026-12-02 16:55:31.236280"
+                "2026-12-02 17:01:55.732582",
+                "2026-12-02 17:01:55.732551",
+                "2026-12-02 17:01:55.732551"
               ]
             },
             {
@@ -7963,12 +7963,12 @@
               "binds": [
                 "re: zoom",
                 "test@test.com",
-                "2026-12-02 16:55:31.238257",
+                "2026-12-02 17:01:55.735163",
                 "--- speedy quick!\n",
                 6,
                 "Reply",
-                "2026-12-02 16:55:31.238238",
-                "2026-12-02 16:55:31.238238"
+                "2026-12-02 17:01:55.735138",
+                "2026-12-02 17:01:55.735138"
               ]
             },
             {
@@ -7993,12 +7993,12 @@
               "binds": [
                 "re: zoom",
                 "test@test.com",
-                "2026-12-02 16:55:31.241071",
+                "2026-12-02 17:01:55.738046",
                 "--- speedy quick!\n",
                 6,
                 "Reply",
-                "2026-12-02 16:55:31.241047",
-                "2026-12-02 16:55:31.241047"
+                "2026-12-02 17:01:55.738025",
+                "2026-12-02 17:01:55.738025"
               ]
             },
             {
@@ -8023,12 +8023,12 @@
               "binds": [
                 "re: zoom",
                 "test@test.com",
-                "2026-12-02 16:55:31.243781",
+                "2026-12-02 17:01:55.741316",
                 "--- speedy quick!\n",
                 6,
                 "Reply",
-                "2026-12-02 16:55:31.243759",
-                "2026-12-02 16:55:31.243759"
+                "2026-12-02 17:01:55.741295",
+                "2026-12-02 17:01:55.741295"
               ]
             },
             {
@@ -8053,12 +8053,12 @@
               "binds": [
                 "re: zoom",
                 "test@test.com",
-                "2026-12-02 16:55:31.246102",
+                "2026-12-02 17:01:55.744137",
                 "--- speedy quick!\n",
                 6,
                 "Reply",
-                "2026-12-02 16:55:31.246086",
-                "2026-12-02 16:55:31.246086"
+                "2026-12-02 17:01:55.744108",
+                "2026-12-02 17:01:55.744108"
               ]
             },
             {
@@ -8083,12 +8083,12 @@
               "binds": [
                 "re: zoom",
                 "test@test.com",
-                "2026-12-02 16:55:31.248171",
+                "2026-12-02 17:01:55.746783",
                 "--- speedy quick!\n",
                 6,
                 "Reply",
-                "2026-12-02 16:55:31.248156",
-                "2026-12-02 16:55:31.248156"
+                "2026-12-02 17:01:55.746761",
+                "2026-12-02 17:01:55.746761"
               ]
             },
             {
@@ -8373,9 +8373,9 @@
               "binds": [
                 "Zoom-zoom-zoom",
                 "test@test.com",
-                "2026-12-02 16:55:31.017971",
-                "2026-12-02 16:55:31.017941",
-                "2026-12-02 16:55:31.017941"
+                "2026-12-02 17:01:55.522127",
+                "2026-12-02 17:01:55.522097",
+                "2026-12-02 17:01:55.522097"
               ]
             },
             {
@@ -8409,11 +8409,11 @@
               "binds": [
                 "re: zoom",
                 "test@test.com",
-                "2026-12-02 16:55:31.020419",
+                "2026-12-02 17:01:55.523911",
                 "--- speedy quick!\n",
                 "Reply",
-                "2026-12-02 16:55:31.020391",
-                "2026-12-02 16:55:31.020391"
+                "2026-12-02 17:01:55.523887",
+                "2026-12-02 17:01:55.523887"
               ]
             },
             {
@@ -8429,7 +8429,7 @@
               "name": "Reply Update",
               "binds": [
                 6,
-                "2026-12-02 16:55:31.023505",
+                "2026-12-02 17:01:55.526219",
                 7
               ]
             },
@@ -8533,9 +8533,9 @@
               "binds": [
                 "Zoom-zoom-zoom",
                 "test@test.com",
-                "2026-12-02 16:55:32.051807",
-                "2026-12-02 16:55:32.051779",
-                "2026-12-02 16:55:32.051779"
+                "2026-12-02 17:01:56.455732",
+                "2026-12-02 17:01:56.455707",
+                "2026-12-02 17:01:56.455707"
               ]
             },
             {
@@ -8552,12 +8552,12 @@
               "binds": [
                 "re: zoom",
                 "test@test.com",
-                "2026-12-02 16:55:32.053713",
+                "2026-12-02 17:01:56.457371",
                 "--- speedy quick!\n",
                 6,
                 "Reply",
-                "2026-12-02 16:55:32.053672",
-                "2026-12-02 16:55:32.053672"
+                "2026-12-02 17:01:56.457348",
+                "2026-12-02 17:01:56.457348"
               ]
             },
             {
@@ -8582,12 +8582,12 @@
               "binds": [
                 "re: zoom",
                 "test@test.com",
-                "2026-12-02 16:55:32.055754",
+                "2026-12-02 17:01:56.460316",
                 "--- speedy quick!\n",
                 6,
                 "Reply",
-                "2026-12-02 16:55:32.055737",
-                "2026-12-02 16:55:32.055737"
+                "2026-12-02 17:01:56.460296",
+                "2026-12-02 17:01:56.460296"
               ]
             },
             {
@@ -8612,12 +8612,12 @@
               "binds": [
                 "re: zoom",
                 "test@test.com",
-                "2026-12-02 16:55:32.057623",
+                "2026-12-02 17:01:56.462404",
                 "--- speedy quick!\n",
                 6,
                 "Reply",
-                "2026-12-02 16:55:32.057604",
-                "2026-12-02 16:55:32.057604"
+                "2026-12-02 17:01:56.462389",
+                "2026-12-02 17:01:56.462389"
               ]
             },
             {
@@ -8642,12 +8642,12 @@
               "binds": [
                 "re: zoom",
                 "test@test.com",
-                "2026-12-02 16:55:32.059435",
+                "2026-12-02 17:01:56.464687",
                 "--- speedy quick!\n",
                 6,
                 "Reply",
-                "2026-12-02 16:55:32.059419",
-                "2026-12-02 16:55:32.059419"
+                "2026-12-02 17:01:56.464665",
+                "2026-12-02 17:01:56.464665"
               ]
             },
             {
@@ -8672,12 +8672,12 @@
               "binds": [
                 "re: zoom",
                 "test@test.com",
-                "2026-12-02 16:55:32.061738",
+                "2026-12-02 17:01:56.466935",
                 "--- speedy quick!\n",
                 6,
                 "Reply",
-                "2026-12-02 16:55:32.061714",
-                "2026-12-02 16:55:32.061714"
+                "2026-12-02 17:01:56.466917",
+                "2026-12-02 17:01:56.466917"
               ]
             },
             {
@@ -8899,7 +8899,7 @@
               "credit_limit": 10,
               "status": null,
               "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa": null,
-              "updated_at": "2026-12-02T16:55:32.098638Z"
+              "updated_at": "2026-12-02T17:01:56.503496Z"
             }
           },
           "value": {
@@ -8911,7 +8911,7 @@
               "credit_limit": 10,
               "status": null,
               "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa": null,
-              "updated_at": "2026-12-02T16:55:32.098638Z"
+              "updated_at": "2026-12-02T17:01:56.503496Z"
             }
           },
           "inner": [
@@ -8955,7 +8955,7 @@
               "name": "Account Create",
               "binds": [
                 10,
-                "2026-12-02 16:55:32.098638"
+                "2026-12-02 17:01:56.503496"
               ]
             },
             {
@@ -9004,7 +9004,7 @@
               "credit_limit": 10,
               "status": null,
               "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa": null,
-              "updated_at": "2026-12-02T16:55:32.098638Z"
+              "updated_at": "2026-12-02T17:01:56.503496Z"
             }
           },
           "value": {
@@ -9016,7 +9016,7 @@
               "credit_limit": 10,
               "status": null,
               "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa": null,
-              "updated_at": "2026-12-02T16:55:32.098638Z"
+              "updated_at": "2026-12-02T17:01:56.503496Z"
             }
           },
           "inner": [
@@ -9430,7 +9430,7 @@
               "name": "Account Create",
               "binds": [
                 10,
-                "2026-12-02 16:55:31.056286"
+                "2026-12-02 17:01:55.570290"
               ]
             },
             {
@@ -9508,7 +9508,7 @@
               "name": "Account Update",
               "binds": [
                 16,
-                "2026-12-02 16:55:31.072834",
+                "2026-12-02 17:01:55.573449",
                 7
               ]
             },
@@ -9669,7 +9669,7 @@
               "binds": [
                 16,
                 10,
-                "2026-12-02 16:55:31.885606"
+                "2026-12-02 17:01:56.276404"
               ]
             },
             {
@@ -10005,11 +10005,11 @@
               "binds": [
                 "re: zoom",
                 "test@test.com",
-                "2026-12-02 16:55:32.010273",
+                "2026-12-02 17:01:56.418224",
                 "--- speedy quick!\n",
                 "Reply",
-                "2026-12-02 16:55:32.010238",
-                "2026-12-02 16:55:32.010238"
+                "2026-12-02 17:01:56.418195",
+                "2026-12-02 17:01:56.418195"
               ]
             },
             {
@@ -10043,11 +10043,11 @@
               "binds": [
                 "gaga",
                 "test@test.com",
-                "2026-12-02 16:55:32.016223",
+                "2026-12-02 17:01:56.424036",
                 "--- boo-boo\n",
                 "SillyReply",
-                "2026-12-02 16:55:32.016163",
-                "2026-12-02 16:55:32.016163"
+                "2026-12-02 17:01:56.423978",
+                "2026-12-02 17:01:56.423978"
               ]
             },
             {
@@ -10063,7 +10063,7 @@
               "name": "SillyReply Update",
               "binds": [
                 6,
-                "2026-12-02 16:55:32.018269",
+                "2026-12-02 17:01:56.425479",
                 7
               ]
             },
@@ -10285,10 +10285,10 @@
               "salary": 80000,
               "firm_id": null,
               "mentor_id": null,
-              "legacy_created_at": "2026-12-02T16:55:30.795996Z",
-              "legacy_updated_at": "2026-12-02T16:55:30.795996Z",
-              "legacy_created_on": "2026-12-02T16:55:30.795996Z",
-              "legacy_updated_on": "2026-12-02T16:55:30.795996Z",
+              "legacy_created_at": "2026-12-02T17:01:55.342040Z",
+              "legacy_updated_at": "2026-12-02T17:01:55.342040Z",
+              "legacy_created_on": "2026-12-02T17:01:55.342040Z",
+              "legacy_updated_on": "2026-12-02T17:01:55.342040Z",
               "last_name": null
             }
           },
@@ -10300,10 +10300,10 @@
               "salary": 80000,
               "firm_id": null,
               "mentor_id": null,
-              "legacy_created_at": "2026-12-02T16:55:30.795996Z",
-              "legacy_updated_at": "2026-12-02T16:55:30.795996Z",
-              "legacy_created_on": "2026-12-02T16:55:30.795996Z",
-              "legacy_updated_on": "2026-12-02T16:55:30.795996Z",
+              "legacy_created_at": "2026-12-02T17:01:55.342040Z",
+              "legacy_updated_at": "2026-12-02T17:01:55.342040Z",
+              "legacy_created_on": "2026-12-02T17:01:55.342040Z",
+              "legacy_updated_on": "2026-12-02T17:01:55.342040Z",
               "last_name": null
             }
           },
@@ -10345,13 +10345,13 @@
             },
             {
               "sql": "INSERT INTO \"ships\" (\"developer_id\", \"created_at\", \"created_on\", \"updated_at\", \"updated_on\") VALUES (?, ?, ?, ?, ?) RETURNING \"id\"",
-              "name": "#<Class:0x00007ff754d04a78> Create",
+              "name": "#<Class:0x00007f10f07ef830> Create",
               "binds": [
                 1,
-                "2026-12-02 16:55:32.198695",
-                "2026-12-02 16:55:32.198695",
-                "2026-12-02 16:55:32.198695",
-                "2026-12-02 16:55:32.198695"
+                "2026-12-02 17:01:56.591055",
+                "2026-12-02 17:01:56.591055",
+                "2026-12-02 17:01:56.591055",
+                "2026-12-02 17:01:56.591055"
               ]
             },
             {
@@ -10384,10 +10384,10 @@
               "salary": 150000,
               "firm_id": null,
               "mentor_id": null,
-              "legacy_created_at": "2026-12-02T16:55:30.795996Z",
-              "legacy_updated_at": "2026-12-02T16:55:30.795996Z",
-              "legacy_created_on": "2026-12-02T16:55:30.795996Z",
-              "legacy_updated_on": "2026-12-02T16:55:30.795996Z",
+              "legacy_created_at": "2026-12-02T17:01:55.342040Z",
+              "legacy_updated_at": "2026-12-02T17:01:55.342040Z",
+              "legacy_created_on": "2026-12-02T17:01:55.342040Z",
+              "legacy_updated_on": "2026-12-02T17:01:55.342040Z",
               "last_name": null
             }
           },
@@ -10399,10 +10399,10 @@
               "salary": 150000,
               "firm_id": null,
               "mentor_id": null,
-              "legacy_created_at": "2026-12-02T16:55:30.795996Z",
-              "legacy_updated_at": "2026-12-02T16:55:30.795996Z",
-              "legacy_created_on": "2026-12-02T16:55:30.795996Z",
-              "legacy_updated_on": "2026-12-02T16:55:30.795996Z",
+              "legacy_created_at": "2026-12-02T17:01:55.342040Z",
+              "legacy_updated_at": "2026-12-02T17:01:55.342040Z",
+              "legacy_created_on": "2026-12-02T17:01:55.342040Z",
+              "legacy_updated_on": "2026-12-02T17:01:55.342040Z",
               "last_name": null
             }
           },
@@ -10420,13 +10420,13 @@
             },
             {
               "sql": "INSERT INTO \"ships\" (\"developer_id\", \"created_at\", \"created_on\", \"updated_at\", \"updated_on\") VALUES (?, ?, ?, ?, ?) RETURNING \"id\"",
-              "name": "#<Class:0x00007ff754d04a78> Create",
+              "name": "#<Class:0x00007f10f07ef830> Create",
               "binds": [
                 2,
-                "2026-12-02 16:55:32.199906",
-                "2026-12-02 16:55:32.199906",
-                "2026-12-02 16:55:32.199906",
-                "2026-12-02 16:55:32.199906"
+                "2026-12-02 17:01:56.592572",
+                "2026-12-02 17:01:56.592572",
+                "2026-12-02 17:01:56.592572",
+                "2026-12-02 17:01:56.592572"
               ]
             },
             {
@@ -10459,10 +10459,10 @@
               "salary": 80000,
               "firm_id": null,
               "mentor_id": null,
-              "legacy_created_at": "2026-12-02T16:55:30.795996Z",
-              "legacy_updated_at": "2026-12-02T16:55:30.795996Z",
-              "legacy_created_on": "2026-12-02T16:55:30.795996Z",
-              "legacy_updated_on": "2026-12-02T16:55:30.795996Z",
+              "legacy_created_at": "2026-12-02T17:01:55.342040Z",
+              "legacy_updated_at": "2026-12-02T17:01:55.342040Z",
+              "legacy_created_on": "2026-12-02T17:01:55.342040Z",
+              "legacy_updated_on": "2026-12-02T17:01:55.342040Z",
               "last_name": null
             }
           },
@@ -10474,10 +10474,10 @@
               "salary": 80000,
               "firm_id": null,
               "mentor_id": null,
-              "legacy_created_at": "2026-12-02T16:55:30.795996Z",
-              "legacy_updated_at": "2026-12-02T16:55:30.795996Z",
-              "legacy_created_on": "2026-12-02T16:55:30.795996Z",
-              "legacy_updated_on": "2026-12-02T16:55:30.795996Z",
+              "legacy_created_at": "2026-12-02T17:01:55.342040Z",
+              "legacy_updated_at": "2026-12-02T17:01:55.342040Z",
+              "legacy_created_on": "2026-12-02T17:01:55.342040Z",
+              "legacy_updated_on": "2026-12-02T17:01:55.342040Z",
               "last_name": null
             }
           },
@@ -10495,11 +10495,11 @@
             },
             {
               "sql": "UPDATE \"ships\" SET \"developer_id\" = ?, \"updated_at\" = ?, \"updated_on\" = ? WHERE \"ships\".\"id\" = ?",
-              "name": "#<Class:0x00007ff754d04a78> Update",
+              "name": "#<Class:0x00007f10f07ef830> Update",
               "binds": [
                 1,
-                "2026-12-02 16:55:32.201092",
-                "2026-12-02 16:55:32.201092",
+                "2026-12-02 17:01:56.593967",
+                "2026-12-02 17:01:56.593967",
                 2
               ]
             },
@@ -10666,10 +10666,10 @@
               "salary": 80000,
               "firm_id": null,
               "mentor_id": null,
-              "legacy_created_at": "2026-12-02T16:55:30.795996Z",
-              "legacy_updated_at": "2026-12-02T16:55:30.795996Z",
-              "legacy_created_on": "2026-12-02T16:55:30.795996Z",
-              "legacy_updated_on": "2026-12-02T16:55:30.795996Z",
+              "legacy_created_at": "2026-12-02T17:01:55.342040Z",
+              "legacy_updated_at": "2026-12-02T17:01:55.342040Z",
+              "legacy_created_on": "2026-12-02T17:01:55.342040Z",
+              "legacy_updated_on": "2026-12-02T17:01:55.342040Z",
               "last_name": null
             }
           },
@@ -10681,10 +10681,10 @@
               "salary": 80000,
               "firm_id": null,
               "mentor_id": null,
-              "legacy_created_at": "2026-12-02T16:55:30.795996Z",
-              "legacy_updated_at": "2026-12-02T16:55:30.795996Z",
-              "legacy_created_on": "2026-12-02T16:55:30.795996Z",
-              "legacy_updated_on": "2026-12-02T16:55:30.795996Z",
+              "legacy_created_at": "2026-12-02T17:01:55.342040Z",
+              "legacy_updated_at": "2026-12-02T17:01:55.342040Z",
+              "legacy_created_on": "2026-12-02T17:01:55.342040Z",
+              "legacy_updated_on": "2026-12-02T17:01:55.342040Z",
               "last_name": null
             }
           },
@@ -10717,13 +10717,13 @@
             },
             {
               "sql": "INSERT INTO \"ships\" (\"developer_id\", \"created_at\", \"created_on\", \"updated_at\", \"updated_on\") VALUES (?, ?, ?, ?, ?) RETURNING \"id\"",
-              "name": "#<Class:0x00007ff75571a6e8> Create",
+              "name": "#<Class:0x00007f10f00879f8> Create",
               "binds": [
                 1,
-                "2026-12-02 16:55:31.802604",
-                "2026-12-02 16:55:31.802604",
-                "2026-12-02 16:55:31.802604",
-                "2026-12-02 16:55:31.802604"
+                "2026-12-02 17:01:56.176052",
+                "2026-12-02 17:01:56.176052",
+                "2026-12-02 17:01:56.176052",
+                "2026-12-02 17:01:56.176052"
               ]
             },
             {
@@ -10764,10 +10764,10 @@
               "salary": 150000,
               "firm_id": null,
               "mentor_id": null,
-              "legacy_created_at": "2026-12-02T16:55:30.795996Z",
-              "legacy_updated_at": "2026-12-02T16:55:30.795996Z",
-              "legacy_created_on": "2026-12-02T16:55:30.795996Z",
-              "legacy_updated_on": "2026-12-02T16:55:30.795996Z",
+              "legacy_created_at": "2026-12-02T17:01:55.342040Z",
+              "legacy_updated_at": "2026-12-02T17:01:55.342040Z",
+              "legacy_created_on": "2026-12-02T17:01:55.342040Z",
+              "legacy_updated_on": "2026-12-02T17:01:55.342040Z",
               "last_name": null
             }
           },
@@ -10779,10 +10779,10 @@
               "salary": 150000,
               "firm_id": null,
               "mentor_id": null,
-              "legacy_created_at": "2026-12-02T16:55:30.795996Z",
-              "legacy_updated_at": "2026-12-02T16:55:30.795996Z",
-              "legacy_created_on": "2026-12-02T16:55:30.795996Z",
-              "legacy_updated_on": "2026-12-02T16:55:30.795996Z",
+              "legacy_created_at": "2026-12-02T17:01:55.342040Z",
+              "legacy_updated_at": "2026-12-02T17:01:55.342040Z",
+              "legacy_created_on": "2026-12-02T17:01:55.342040Z",
+              "legacy_updated_on": "2026-12-02T17:01:55.342040Z",
               "last_name": null
             }
           },
@@ -10808,13 +10808,13 @@
             },
             {
               "sql": "INSERT INTO \"ships\" (\"developer_id\", \"created_at\", \"created_on\", \"updated_at\", \"updated_on\") VALUES (?, ?, ?, ?, ?) RETURNING \"id\"",
-              "name": "#<Class:0x00007ff75571a6e8> Create",
+              "name": "#<Class:0x00007f10f00879f8> Create",
               "binds": [
                 2,
-                "2026-12-02 16:55:31.804354",
-                "2026-12-02 16:55:31.804354",
-                "2026-12-02 16:55:31.804354",
-                "2026-12-02 16:55:31.804354"
+                "2026-12-02 17:01:56.178009",
+                "2026-12-02 17:01:56.178009",
+                "2026-12-02 17:01:56.178009",
+                "2026-12-02 17:01:56.178009"
               ]
             },
             {
@@ -10923,8 +10923,8 @@
               "name": "BelongsToAssociationsTest::DestroyableBook Create",
               "binds": [
                 4,
-                "2026-12-02 16:55:31.395457",
-                "2026-12-02 16:55:31.395457",
+                "2026-12-02 17:01:55.870460",
+                "2026-12-02 17:01:55.870460",
                 "2026-12-02"
               ]
             },
@@ -11071,8 +11071,8 @@
               "name": "BelongsToAssociationsTest::DestroyableBook Create",
               "binds": [
                 4,
-                "2026-12-02 16:55:31.962066",
-                "2026-12-02 16:55:31.962066",
+                "2026-12-02 17:01:56.368092",
+                "2026-12-02 17:01:56.368092",
                 "2026-12-02"
               ]
             },
@@ -11404,8 +11404,8 @@
               "sql": "INSERT INTO \"books\" (\"created_at\", \"updated_at\", \"updated_on\") VALUES (?, ?, ?) RETURNING \"id\"",
               "name": "Book Create",
               "binds": [
-                "2026-12-02 16:55:31.525150",
-                "2026-12-02 16:55:31.525150",
+                "2026-12-02 17:01:55.987352",
+                "2026-12-02 17:01:55.987352",
                 "2026-12-02"
               ]
             },
@@ -11428,7 +11428,7 @@
               "sql": "UPDATE \"books\" SET \"updated_at\" = ?, \"updated_on\" = ? WHERE \"books\".\"id\" = ?",
               "name": "Book Update",
               "binds": [
-                "2026-12-02 16:55:31.534033",
+                "2026-12-02 17:01:55.996562",
                 "2026-12-02",
                 1
               ]
@@ -11472,7 +11472,7 @@
               "sql": "UPDATE \"books\" SET \"updated_at\" = ?, \"updated_on\" = ? WHERE \"books\".\"id\" = ?",
               "name": "Book Update",
               "binds": [
-                "2026-12-02 16:55:31.555979",
+                "2026-12-02 17:01:56.002944",
                 "2026-12-02",
                 1
               ]
@@ -11543,8 +11543,8 @@
               "sql": "INSERT INTO \"toys\" (\"created_at\", \"updated_at\") VALUES (?, ?) RETURNING \"toy_id\"",
               "name": "Toy Create",
               "binds": [
-                "2026-12-02 16:55:32.171603",
-                "2026-12-02 16:55:32.171603"
+                "2026-12-02 17:01:56.569964",
+                "2026-12-02 17:01:56.569964"
               ]
             },
             {
@@ -11602,7 +11602,7 @@
               "sql": "UPDATE \"toys\" SET \"updated_at\" = ? WHERE \"toys\".\"toy_id\" = ?",
               "name": "Toy Update",
               "binds": [
-                "2026-12-02 16:55:32.179941",
+                "2026-12-02 17:01:56.576558",
                 1
               ]
             },
@@ -12199,10 +12199,10 @@
               "salary": 80000,
               "firm_id": null,
               "mentor_id": null,
-              "legacy_created_at": "2026-12-02T16:55:30.795996Z",
-              "legacy_updated_at": "2026-12-02T16:55:30.795996Z",
-              "legacy_created_on": "2026-12-02T16:55:30.795996Z",
-              "legacy_updated_on": "2026-12-02T16:55:30.795996Z",
+              "legacy_created_at": "2026-12-02T17:01:55.342040Z",
+              "legacy_updated_at": "2026-12-02T17:01:55.342040Z",
+              "legacy_created_on": "2026-12-02T17:01:55.342040Z",
+              "legacy_updated_on": "2026-12-02T17:01:55.342040Z",
               "last_name": null
             }
           },
@@ -12389,7 +12389,7 @@
               "name": "Account Create",
               "binds": [
                 10,
-                "2026-12-02 16:55:31.790219"
+                "2026-12-02 17:01:56.163563"
               ]
             },
             {
@@ -12556,7 +12556,7 @@
                 "foo",
                 "CommentWithAfterCreateUpdate",
                 1,
-                "2026-12-02 16:55:31.048965"
+                "2026-12-02 17:01:55.562594"
               ]
             },
             {
@@ -12580,7 +12580,7 @@
               "name": "CommentWithAfterCreateUpdate Update",
               "binds": [
                 "bar",
-                "2026-12-02 16:55:31.052358",
+                "2026-12-02 17:01:55.566693",
                 14
               ]
             },
@@ -12665,7 +12665,7 @@
               "name": "Account Create",
               "binds": [
                 10,
-                "2026-12-02 16:55:30.926801"
+                "2026-12-02 17:01:55.434924"
               ]
             },
             {
@@ -13238,7 +13238,7 @@
                 1,
                 "1",
                 "Member",
-                "2026-12-02 16:55:31.809763",
+                "2026-12-02 17:01:56.183726",
                 1
               ]
             },
@@ -14590,7 +14590,7 @@
             },
             {
               "sql": "INSERT INTO \"records\" DEFAULT VALUES RETURNING \"id\"",
-              "name": "#<Class:0x00007ff754ef08c8> Create"
+              "name": "#<Class:0x00007f10f0a6fdd0> Create"
             },
             {
               "sql": "INSERT INTO \"attachments\" (\"record_type\", \"record_id\") VALUES (?, ?) RETURNING \"id\"",
@@ -14929,8 +14929,8 @@
               "sql": "INSERT INTO \"cars\" (\"created_at\", \"updated_at\", \"lock_version\") VALUES (?, ?, ?) RETURNING \"id\"",
               "name": "BelongsToAssociationsTest::CarPolymorphicName Create",
               "binds": [
-                "2026-12-02 16:55:31.727823",
-                "2026-12-02 16:55:31.727823",
+                "2026-12-02 17:01:56.120680",
+                "2026-12-02 17:01:56.120680",
                 0
               ]
             },
@@ -14955,8 +14955,8 @@
               "name": "BelongsToAssociationsTest::CarPolymorphicName Update All",
               "binds": [
                 1,
-                "2026-12-02 16:55:31.736997",
-                "2026-12-02 16:55:31.736997",
+                "2026-12-02 17:01:56.126266",
+                "2026-12-02 17:01:56.126266",
                 1,
                 3
               ]
@@ -15008,8 +15008,8 @@
               "name": "BelongsToAssociationsTest::CarPolymorphicName Update All",
               "binds": [
                 1,
-                "2026-12-02 16:55:31.740803",
-                "2026-12-02 16:55:31.740803",
+                "2026-12-02 17:01:56.128544",
+                "2026-12-02 17:01:56.128544",
                 1,
                 3
               ]
@@ -15044,8 +15044,8 @@
           "line": 1468,
           "occurrence": 0,
           "kind": "assert_equal",
-          "expected": "2026-12-01T16:55:32.000000Z",
-          "value": "2026-12-01T16:55:32.000000Z",
+          "expected": "2026-12-01T17:01:56.000000Z",
+          "value": "2026-12-01T17:01:56.000000Z",
           "inner": [
             {
               "kind": "assert",
@@ -15070,8 +15070,8 @@
               "sql": "INSERT INTO \"cars\" (\"created_at\", \"updated_at\", \"lock_version\") VALUES (?, ?, ?) RETURNING \"id\"",
               "name": "BelongsToAssociationsTest::CarPolymorphicName Create",
               "binds": [
-                "2026-12-02 16:55:31.970282",
-                "2026-12-02 16:55:31.970282",
+                "2026-12-02 17:01:56.376756",
+                "2026-12-02 17:01:56.376756",
                 0
               ]
             },
@@ -15097,8 +15097,8 @@
               "binds": [
                 1,
                 1,
-                "2026-12-02 16:55:31.971676",
-                "2026-12-02 16:55:31.971676",
+                "2026-12-02 17:01:56.378131",
+                "2026-12-02 17:01:56.378131",
                 3
               ]
             },
@@ -15124,8 +15124,8 @@
               "name": "BelongsToAssociationsTest::CarPolymorphicName Update All",
               "binds": [
                 1,
-                "2026-12-01 16:55:32",
-                "2026-12-01 16:55:32",
+                "2026-12-01 17:01:56",
+                "2026-12-01 17:01:56",
                 1,
                 3
               ]
@@ -15172,8 +15172,8 @@
               "name": null,
               "pet_id": null,
               "integer": null,
-              "created_at": "2026-12-02T16:55:31.355789Z",
-              "updated_at": "2026-12-02T16:55:31.355789Z"
+              "created_at": "2026-12-02T17:01:55.834676Z",
+              "updated_at": "2026-12-02T17:01:55.834676Z"
             }
           },
           "value": {
@@ -15183,8 +15183,8 @@
               "name": null,
               "pet_id": null,
               "integer": null,
-              "created_at": "2026-12-02T16:55:31.355789Z",
-              "updated_at": "2026-12-02T16:55:31.355789Z"
+              "created_at": "2026-12-02T17:01:55.834676Z",
+              "updated_at": "2026-12-02T17:01:55.834676Z"
             }
           },
           "inner": [
@@ -15211,8 +15211,8 @@
               "sql": "INSERT INTO \"toys\" (\"created_at\", \"updated_at\") VALUES (?, ?) RETURNING \"toy_id\"",
               "name": "Toy Create",
               "binds": [
-                "2026-12-02 16:55:31.355789",
-                "2026-12-02 16:55:31.355789"
+                "2026-12-02 17:01:55.834676",
+                "2026-12-02 17:01:55.834676"
               ]
             },
             {
@@ -16389,9 +16389,9 @@
               "binds": [
                 "Zoom-zoom-zoom",
                 "test@test.com",
-                "2026-12-02 16:55:31.700832",
-                "2026-12-02 16:55:31.700790",
-                "2026-12-02 16:55:31.700790"
+                "2026-12-02 17:01:56.112155",
+                "2026-12-02 17:01:56.112127",
+                "2026-12-02 17:01:56.112127"
               ]
             },
             {
@@ -16408,11 +16408,11 @@
               "binds": [
                 "re: zoom",
                 "test@test.com",
-                "2026-12-02 16:55:31.702590",
+                "2026-12-02 17:01:56.113213",
                 "--- speedy quick!\n",
                 "Reply",
-                "2026-12-02 16:55:31.702510",
-                "2026-12-02 16:55:31.702510"
+                "2026-12-02 17:01:56.113196",
+                "2026-12-02 17:01:56.113196"
               ]
             },
             {
@@ -16428,7 +16428,7 @@
               "name": "Reply Update",
               "binds": [
                 6,
-                "2026-12-02 16:55:31.704813",
+                "2026-12-02 17:01:56.115683",
                 7
               ]
             },
@@ -16707,10 +16707,10 @@
               "salary": 80000,
               "firm_id": null,
               "mentor_id": null,
-              "legacy_created_at": "2026-12-02T16:55:30.795996Z",
-              "legacy_updated_at": "2026-12-02T16:55:30.795996Z",
-              "legacy_created_on": "2026-12-02T16:55:30.795996Z",
-              "legacy_updated_on": "2026-12-02T16:55:30.795996Z",
+              "legacy_created_at": "2026-12-02T17:01:55.342040Z",
+              "legacy_updated_at": "2026-12-02T17:01:55.342040Z",
+              "legacy_created_on": "2026-12-02T17:01:55.342040Z",
+              "legacy_updated_on": "2026-12-02T17:01:55.342040Z",
               "last_name": null
             }
           },
@@ -16722,10 +16722,10 @@
               "salary": 80000,
               "firm_id": null,
               "mentor_id": null,
-              "legacy_created_at": "2026-12-02T16:55:30.795996Z",
-              "legacy_updated_at": "2026-12-02T16:55:30.795996Z",
-              "legacy_created_on": "2026-12-02T16:55:30.795996Z",
-              "legacy_updated_on": "2026-12-02T16:55:30.795996Z",
+              "legacy_created_at": "2026-12-02T17:01:55.342040Z",
+              "legacy_updated_at": "2026-12-02T17:01:55.342040Z",
+              "legacy_created_on": "2026-12-02T17:01:55.342040Z",
+              "legacy_updated_on": "2026-12-02T17:01:55.342040Z",
               "last_name": null
             }
           },
@@ -16771,10 +16771,10 @@
               "binds": [
                 "Medusa",
                 1,
-                "2026-12-02 16:55:31.640226",
-                "2026-12-02 16:55:31.640226",
-                "2026-12-02 16:55:31.640226",
-                "2026-12-02 16:55:31.640226"
+                "2026-12-02 17:01:56.064292",
+                "2026-12-02 17:01:56.064292",
+                "2026-12-02 17:01:56.064292",
+                "2026-12-02 17:01:56.064292"
               ]
             },
             {
@@ -16838,8 +16838,8 @@
               "name": "BelongsToAssociationsTest::ShipRequired Update",
               "binds": [
                 2,
-                "2026-12-02 16:55:31.643756",
-                "2026-12-02 16:55:31.643756",
+                "2026-12-02 17:01:56.066437",
+                "2026-12-02 17:01:56.066437",
                 1
               ]
             },
@@ -16909,8 +16909,8 @@
               "name": "BelongsToAssociationsTest::ShipRequired Update",
               "binds": [
                 1,
-                "2026-12-02 16:55:31.647637",
-                "2026-12-02 16:55:31.647637",
+                "2026-12-02 17:01:56.068579",
+                "2026-12-02 17:01:56.068579",
                 1
               ]
             },
@@ -16980,14 +16980,14 @@
             },
             {
               "sql": "INSERT INTO \"ships\" (\"name\", \"developer_id\", \"created_at\", \"created_on\", \"updated_at\", \"updated_on\") VALUES (?, ?, ?, ?, ?, ?) RETURNING \"id\"",
-              "name": "#<Class:0x00007ff75586a5c0> Create",
+              "name": "#<Class:0x00007f10dbf81b80> Create",
               "binds": [
                 "Medusa",
                 1,
-                "2026-12-02 16:55:31.192976",
-                "2026-12-02 16:55:31.192976",
-                "2026-12-02 16:55:31.192976",
-                "2026-12-02 16:55:31.192976"
+                "2026-12-02 17:01:55.681444",
+                "2026-12-02 17:01:55.681444",
+                "2026-12-02 17:01:55.681444",
+                "2026-12-02 17:01:55.681444"
               ]
             },
             {
@@ -17016,11 +17016,11 @@
             },
             {
               "sql": "UPDATE \"ships\" SET \"name\" = ?, \"updated_at\" = ?, \"updated_on\" = ? WHERE \"ships\".\"id\" = ?",
-              "name": "#<Class:0x00007ff75586a5c0> Update",
+              "name": "#<Class:0x00007f10dbf81b80> Update",
               "binds": [
                 "Leviathan",
-                "2026-12-02 16:55:31.197015",
-                "2026-12-02 16:55:31.197015",
+                "2026-12-02 17:01:55.685203",
+                "2026-12-02 17:01:55.685203",
                 1
               ]
             },
@@ -17217,7 +17217,7 @@
               "binds": [
                 2,
                 "fuu",
-                "2026-12-02 16:55:32.153850"
+                "2026-12-02 17:01:56.560111"
               ]
             },
             {
@@ -17534,8 +17534,8 @@
               "binds": [
                 2,
                 1,
-                "2026-12-02 16:55:31.300382",
-                "2026-12-02 16:55:31.300382"
+                "2026-12-02 17:01:55.789491",
+                "2026-12-02 17:01:55.789491"
               ]
             },
             {
@@ -17551,7 +17551,7 @@
               "name": "Cpk::Order Update",
               "binds": [
                 3,
-                "2026-12-02 16:55:31.302061",
+                "2026-12-02 17:01:55.790833",
                 1,
                 2
               ]
@@ -17577,7 +17577,7 @@
               "sql": "UPDATE \"cpk_orders\" SET \"updated_at\" = ? WHERE \"cpk_orders\".\"shop_id\" = ? AND \"cpk_orders\".\"id\" = ?",
               "name": "Cpk::Order Update",
               "binds": [
-                "2026-12-02 16:55:31.305244",
+                "2026-12-02 17:01:55.793885",
                 3,
                 2
               ]
@@ -18081,8 +18081,8 @@
               "binds": [
                 2,
                 1,
-                "2026-12-02 16:55:31.895985",
-                "2026-12-02 16:55:31.895985"
+                "2026-12-02 17:01:56.287984",
+                "2026-12-02 17:01:56.287984"
               ]
             },
             {
@@ -18183,10 +18183,10 @@
               "binds": [
                 "Medusa",
                 1,
-                "2026-12-02 16:55:32.136009",
-                "2026-12-02 16:55:32.136009",
-                "2026-12-02 16:55:32.136009",
-                "2026-12-02 16:55:32.136009"
+                "2026-12-02 17:01:56.537089",
+                "2026-12-02 17:01:56.537089",
+                "2026-12-02 17:01:56.537089",
+                "2026-12-02 17:01:56.537089"
               ]
             },
             {
@@ -18210,8 +18210,8 @@
               "name": "BelongsToAssociationsTest::ShipRequired Update",
               "binds": [
                 "Leviathan",
-                "2026-12-02 16:55:32.137300",
-                "2026-12-02 16:55:32.137300",
+                "2026-12-02 17:01:56.538314",
+                "2026-12-02 17:01:56.538314",
                 1
               ]
             },
@@ -18288,7 +18288,7 @@
               "name": "Account Create",
               "binds": [
                 10,
-                "2026-12-02 16:55:32.203622"
+                "2026-12-02 17:01:56.596689"
               ]
             },
             {
@@ -18348,8 +18348,8 @@
               "binds": [
                 2,
                 1,
-                "2026-12-02 16:55:31.607725",
-                "2026-12-02 16:55:31.607725"
+                "2026-12-02 17:01:56.043240",
+                "2026-12-02 17:01:56.043240"
               ]
             },
             {
@@ -18366,8 +18366,8 @@
               "binds": [
                 3,
                 1,
-                "2026-12-02 16:55:31.609091",
-                "2026-12-02 16:55:31.609091"
+                "2026-12-02 17:01:56.044346",
+                "2026-12-02 17:01:56.044346"
               ]
             },
             {
@@ -18393,7 +18393,7 @@
               "name": "Cpk::Order Update All",
               "binds": [
                 1,
-                "2026-12-02 16:55:31.611705",
+                "2026-12-02 17:01:56.046416",
                 1,
                 2
               ]
@@ -18495,7 +18495,7 @@
               "sql": "UPDATE \"cpk_orders\" SET \"updated_at\" = ? WHERE \"cpk_orders\".\"shop_id\" = ? AND \"cpk_orders\".\"id\" = ?",
               "name": "Cpk::Order Update",
               "binds": [
-                "2026-12-02 16:55:31.616663",
+                "2026-12-02 17:01:56.050375",
                 1,
                 2
               ]
@@ -18504,7 +18504,7 @@
               "sql": "UPDATE \"cpk_orders\" SET \"updated_at\" = ? WHERE \"cpk_orders\".\"shop_id\" = ? AND \"cpk_orders\".\"id\" = ?",
               "name": "Cpk::Order Update",
               "binds": [
-                "2026-12-02 16:55:31.616779",
+                "2026-12-02 17:01:56.050481",
                 1,
                 3
               ]
@@ -18666,7 +18666,7 @@
               "name": "Node Create",
               "binds": [
                 "Great-grandparent",
-                "2026-12-02 16:55:32.132711"
+                "2026-12-02 17:01:56.534042"
               ]
             },
             {
@@ -18674,7 +18674,7 @@
               "name": "Node Update",
               "binds": [
                 6,
-                "2026-12-02 16:55:32.133395",
+                "2026-12-02 17:01:56.534739",
                 1
               ]
             },
@@ -18682,7 +18682,7 @@
               "sql": "UPDATE \"nodes\" SET \"updated_at\" = ? WHERE \"nodes\".\"id\" = ?",
               "name": "Node Update",
               "binds": [
-                "2026-12-02 16:55:32.134050",
+                "2026-12-02 17:01:56.535249",
                 6
               ]
             },
@@ -18823,7 +18823,7 @@
               "name": "Node Create",
               "binds": [
                 "Great-grandparent",
-                "2026-12-02 16:55:31.172866"
+                "2026-12-02 17:01:55.659649"
               ]
             },
             {
@@ -18871,7 +18871,7 @@
               "name": "Node Update",
               "binds": [
                 6,
-                "2026-12-02 16:55:31.174094",
+                "2026-12-02 17:01:55.660974",
                 1
               ]
             },
@@ -18879,7 +18879,7 @@
               "sql": "UPDATE \"nodes\" SET \"updated_at\" = ? WHERE \"nodes\".\"id\" = ?",
               "name": "Node Update",
               "binds": [
-                "2026-12-02 16:55:31.174832",
+                "2026-12-02 17:01:55.661850",
                 6
               ]
             },
@@ -18933,7 +18933,7 @@
               "tree_id": 1,
               "parent_id": 1,
               "name": "Parent A",
-              "updated_at": "2026-12-02T16:55:30.799648Z"
+              "updated_at": "2026-12-02T17:01:55.347015Z"
             }
           },
           "inner": [
@@ -19076,7 +19076,7 @@
               "name": "Node Update",
               "binds": [
                 1,
-                "2026-12-02 16:55:32.159402",
+                "2026-12-02 17:01:56.565732",
                 4
               ]
             },
@@ -19132,7 +19132,7 @@
               "sql": "UPDATE \"nodes\" SET \"updated_at\" = ? WHERE \"nodes\".\"id\" = ?",
               "name": "Node Update",
               "binds": [
-                "2026-12-02 16:55:32.160786",
+                "2026-12-02 17:01:56.567114",
                 2
               ]
             },
@@ -19140,7 +19140,7 @@
               "sql": "UPDATE \"nodes\" SET \"updated_at\" = ? WHERE \"nodes\".\"id\" = ?",
               "name": "Node Update",
               "binds": [
-                "2026-12-02 16:55:32.162613",
+                "2026-12-02 17:01:56.568730",
                 1
               ]
             },
@@ -19194,7 +19194,7 @@
               "tree_id": 1,
               "parent_id": 1,
               "name": "Parent A",
-              "updated_at": "2026-12-02T16:55:30.799648Z"
+              "updated_at": "2026-12-02T17:01:55.347015Z"
             }
           },
           "inner": [
@@ -19346,7 +19346,7 @@
               "binds": [
                 2,
                 "Child three",
-                "2026-12-02 16:55:31.162409"
+                "2026-12-02 17:01:55.648745"
               ]
             },
             {
@@ -19378,7 +19378,7 @@
               "name": "Node Update",
               "binds": [
                 6,
-                "2026-12-02 16:55:31.165492",
+                "2026-12-02 17:01:55.651675",
                 4
               ]
             },
@@ -19418,7 +19418,7 @@
               "sql": "UPDATE \"nodes\" SET \"updated_at\" = ? WHERE \"nodes\".\"id\" = ?",
               "name": "Node Update",
               "binds": [
-                "2026-12-02 16:55:31.168594",
+                "2026-12-02 17:01:55.654755",
                 2
               ]
             },
@@ -19426,7 +19426,7 @@
               "sql": "UPDATE \"nodes\" SET \"updated_at\" = ? WHERE \"nodes\".\"id\" = ?",
               "name": "Node Update",
               "binds": [
-                "2026-12-02 16:55:31.169344",
+                "2026-12-02 17:01:55.655515",
                 1
               ]
             },
@@ -19434,7 +19434,7 @@
               "sql": "UPDATE \"nodes\" SET \"updated_at\" = ? WHERE \"nodes\".\"id\" = ?",
               "name": "Node Update",
               "binds": [
-                "2026-12-02 16:55:31.168466",
+                "2026-12-02 17:01:55.654660",
                 6
               ]
             },
@@ -19488,7 +19488,7 @@
               "tree_id": 1,
               "parent_id": 1,
               "name": "Parent A",
-              "updated_at": "2026-12-02T16:55:30.799648Z"
+              "updated_at": "2026-12-02T17:01:55.347015Z"
             }
           },
           "inner": [
@@ -19624,7 +19624,7 @@
               "name": "Node Update",
               "binds": [
                 null,
-                "2026-12-02 16:55:31.674572",
+                "2026-12-02 17:01:56.084660",
                 4
               ]
             },
@@ -19672,7 +19672,7 @@
               "sql": "UPDATE \"nodes\" SET \"updated_at\" = ? WHERE \"nodes\".\"id\" = ?",
               "name": "Node Update",
               "binds": [
-                "2026-12-02 16:55:31.677054",
+                "2026-12-02 17:01:56.086080",
                 2
               ]
             },
@@ -19680,7 +19680,7 @@
               "sql": "UPDATE \"nodes\" SET \"updated_at\" = ? WHERE \"nodes\".\"id\" = ?",
               "name": "Node Update",
               "binds": [
-                "2026-12-02 16:55:31.680027",
+                "2026-12-02 17:01:56.087419",
                 1
               ]
             },
@@ -19837,7 +19837,7 @@
               "binds": [
                 "Author",
                 1,
-                "2026-12-02 16:55:31.652370",
+                "2026-12-02 17:01:56.071418",
                 1
               ]
             },
@@ -19936,7 +19936,7 @@
               "name": "Comment Update",
               "binds": [
                 "Company",
-                "2026-12-02 16:55:31.655346",
+                "2026-12-02 17:01:56.073182",
                 1
               ]
             },
@@ -20111,8 +20111,8 @@
               "binds": [
                 2,
                 1,
-                "2026-12-02 16:55:31.998970",
-                "2026-12-02 16:55:31.998970"
+                "2026-12-02 17:01:56.407292",
+                "2026-12-02 17:01:56.407292"
               ]
             },
             {
@@ -20415,7 +20415,7 @@
               "origin_id": null,
               "origin_type": null,
               "developer_id": null,
-              "updated_at": "2026-12-02T16:55:30.791803Z",
+              "updated_at": "2026-12-02T17:01:55.336112Z",
               "deleted_at": null,
               "comments": null,
               "company": null
@@ -20439,7 +20439,7 @@
               "origin_id": null,
               "origin_type": null,
               "developer_id": null,
-              "updated_at": "2026-12-02T16:55:30.791803Z",
+              "updated_at": "2026-12-02T17:01:55.336112Z",
               "deleted_at": null,
               "comments": null,
               "company": null
@@ -20505,7 +20505,7 @@
               "origin_id": null,
               "origin_type": null,
               "developer_id": null,
-              "updated_at": "2026-12-02T16:55:30.791803Z",
+              "updated_at": "2026-12-02T17:01:55.336112Z",
               "deleted_at": null,
               "comments": null,
               "company": null
@@ -20529,7 +20529,7 @@
               "origin_id": null,
               "origin_type": null,
               "developer_id": null,
-              "updated_at": "2026-12-02T16:55:30.791803Z",
+              "updated_at": "2026-12-02T17:01:55.336112Z",
               "deleted_at": null,
               "comments": null,
               "company": null
@@ -21377,7 +21377,7 @@
               "sql": "UPDATE \"cars\" SET \"updated_at\" = ? WHERE \"cars\".\"id\" = ?",
               "name": "DATS::Car Update",
               "binds": [
-                "2026-12-02 16:55:30.690427",
+                "2026-12-02 17:01:55.198137",
                 1
               ]
             },
@@ -21413,8 +21413,8 @@
               "bulbs_count": 0,
               "custom_tires_count": 0,
               "lock_version": 0,
-              "created_at": "2026-12-02T16:55:30.602728Z",
-              "updated_at": "2026-12-02T16:55:30.690427Z"
+              "created_at": "2026-12-02T17:01:55.092955Z",
+              "updated_at": "2026-12-02T17:01:55.198137Z"
             }
           },
           "value": {
@@ -21429,8 +21429,8 @@
               "bulbs_count": 0,
               "custom_tires_count": 0,
               "lock_version": 0,
-              "created_at": "2026-12-02T16:55:30.602728Z",
-              "updated_at": "2026-12-02T16:55:30.691365Z"
+              "created_at": "2026-12-02T17:01:55.092955Z",
+              "updated_at": "2026-12-02T17:01:55.199236Z"
             }
           },
           "inner": [
@@ -21524,7 +21524,7 @@
               "sql": "UPDATE \"cars\" SET \"updated_at\" = ? WHERE \"cars\".\"id\" = ?",
               "name": "DATS::Car Update",
               "binds": [
-                "2026-12-02 16:55:30.677703",
+                "2026-12-02 17:01:55.181792",
                 1
               ]
             },
@@ -21663,7 +21663,7 @@
               "sql": "UPDATE \"cars\" SET \"updated_at\" = ? WHERE \"cars\".\"id\" = ?",
               "name": "DATS::Car Update",
               "binds": [
-                "2026-12-02 16:55:30.655114",
+                "2026-12-02 17:01:55.149243",
                 1
               ]
             },
@@ -21763,7 +21763,7 @@
               "name": null
             },
             {
-              "sql": "DELETE FROM \"cars\";\nINSERT INTO \"cars\" (\"id\", \"person_id\", \"name\", \"engines_count\", \"wheels_count\", \"wheels_owned_at\", \"bulbs_count\", \"custom_tires_count\", \"lock_version\", \"created_at\", \"updated_at\") VALUES (1, 1, 'honda', 0, '0', NULL, 0, 0, '0', '2026-12-02 16:55:30.602728', '2026-12-02 16:55:30.602728'), (2, 2, 'zyke', 0, '0', NULL, 0, 0, '0', '2026-12-02 16:55:30.602728', '2026-12-02 16:55:30.602728')",
+              "sql": "DELETE FROM \"cars\";\nINSERT INTO \"cars\" (\"id\", \"person_id\", \"name\", \"engines_count\", \"wheels_count\", \"wheels_owned_at\", \"bulbs_count\", \"custom_tires_count\", \"lock_version\", \"created_at\", \"updated_at\") VALUES (1, 1, 'honda', 0, '0', NULL, 0, 0, '0', '2026-12-02 17:01:55.092955', '2026-12-02 17:01:55.092955'), (2, 2, 'zyke', 0, '0', NULL, 0, 0, '0', '2026-12-02 17:01:55.092955', '2026-12-02 17:01:55.092955')",
               "name": "Fixtures Load"
             },
             {
@@ -21817,7 +21817,7 @@
               "sql": "UPDATE \"cars\" SET \"updated_at\" = ? WHERE \"cars\".\"id\" = ?",
               "name": "DATS::Car Update",
               "binds": [
-                "2026-12-02 16:55:30.616251",
+                "2026-12-02 17:01:55.112398",
                 1
               ]
             },
@@ -21931,7 +21931,7 @@
               "sql": "UPDATE \"cars\" SET \"updated_at\" = ? WHERE \"cars\".\"id\" = ?",
               "name": "DATS::Car Update",
               "binds": [
-                "2026-12-02 16:55:30.673365",
+                "2026-12-02 17:01:55.175281",
                 1
               ]
             },
@@ -22045,7 +22045,7 @@
               "sql": "UPDATE \"cars\" SET \"updated_at\" = ? WHERE \"cars\".\"id\" = ?",
               "name": "DATS::Car Update",
               "binds": [
-                "2026-12-02 16:55:30.755566",
+                "2026-12-02 17:01:55.288245",
                 1
               ]
             },
@@ -22069,8 +22069,8 @@
               "sql": "INSERT INTO \"cars\" (\"created_at\", \"updated_at\") VALUES (?, ?) RETURNING \"id\"",
               "name": "DATS::Car Create",
               "binds": [
-                "2026-12-02 16:55:30.758150",
-                "2026-12-02 16:55:30.758150"
+                "2026-12-02 17:01:55.292570",
+                "2026-12-02 17:01:55.292570"
               ]
             },
             {
@@ -22109,7 +22109,7 @@
               "sql": "UPDATE \"cars\" SET \"updated_at\" = ? WHERE \"cars\".\"id\" = ?",
               "name": "DATS::Car Update",
               "binds": [
-                "2026-12-02 16:55:30.760040",
+                "2026-12-02 17:01:55.294858",
                 1
               ]
             },
@@ -22117,7 +22117,7 @@
               "sql": "UPDATE \"cars\" SET \"updated_at\" = ? WHERE \"cars\".\"id\" = ?",
               "name": "DATS::Car Update",
               "binds": [
-                "2026-12-02 16:55:30.760113",
+                "2026-12-02 17:01:55.294940",
                 3
               ]
             },
@@ -22155,8 +22155,8 @@
               "sql": "INSERT INTO \"cars\" (\"created_at\", \"updated_at\") VALUES (?, ?) RETURNING \"id\"",
               "name": "DATS::Car Create",
               "binds": [
-                "2026-12-02 16:55:30.763139",
-                "2026-12-02 16:55:30.763139"
+                "2026-12-02 17:01:55.298205",
+                "2026-12-02 17:01:55.298205"
               ]
             },
             {
@@ -22239,7 +22239,7 @@
               "sql": "UPDATE \"cars\" SET \"updated_at\" = ? WHERE \"cars\".\"id\" = ?",
               "name": "DATS::Car Update",
               "binds": [
-                "2026-12-02 16:55:30.659719",
+                "2026-12-02 17:01:55.155458",
                 1
               ]
             },
@@ -22263,8 +22263,8 @@
               "sql": "INSERT INTO \"cars\" (\"created_at\", \"updated_at\") VALUES (?, ?) RETURNING \"id\"",
               "name": "DATS::Car Create",
               "binds": [
-                "2026-12-02 16:55:30.661913",
-                "2026-12-02 16:55:30.661913"
+                "2026-12-02 17:01:55.158560",
+                "2026-12-02 17:01:55.158560"
               ]
             },
             {
@@ -22303,7 +22303,7 @@
               "sql": "UPDATE \"cars\" SET \"updated_at\" = ? WHERE \"cars\".\"id\" = ?",
               "name": "DATS::Car Update",
               "binds": [
-                "2026-12-02 16:55:30.663489",
+                "2026-12-02 17:01:55.160921",
                 1
               ]
             },
@@ -22311,7 +22311,7 @@
               "sql": "UPDATE \"cars\" SET \"updated_at\" = ? WHERE \"cars\".\"id\" = ?",
               "name": "DATS::Car Update",
               "binds": [
-                "2026-12-02 16:55:30.663586",
+                "2026-12-02 17:01:55.161001",
                 3
               ]
             },
@@ -22349,8 +22349,8 @@
               "sql": "INSERT INTO \"cars\" (\"created_at\", \"updated_at\") VALUES (?, ?) RETURNING \"id\"",
               "name": "DATS::Car Create",
               "binds": [
-                "2026-12-02 16:55:30.665626",
-                "2026-12-02 16:55:30.665626"
+                "2026-12-02 17:01:55.164094",
+                "2026-12-02 17:01:55.164094"
               ]
             },
             {
@@ -22427,7 +22427,7 @@
               "sql": "UPDATE \"cars\" SET \"updated_at\" = ? WHERE \"cars\".\"id\" = ?",
               "name": "DATS::Car Update",
               "binds": [
-                "2026-12-02 16:55:30.645708",
+                "2026-12-02 17:01:55.138319",
                 1
               ]
             },
@@ -22611,7 +22611,7 @@
               "sql": "UPDATE \"cars\" SET \"updated_at\" = ? WHERE \"cars\".\"id\" = ?",
               "name": "DATS::Car Update",
               "binds": [
-                "2026-12-02 16:55:30.707097",
+                "2026-12-02 17:01:55.220645",
                 1
               ]
             },
@@ -22795,7 +22795,7 @@
               "sql": "UPDATE \"cars\" SET \"updated_at\" = ? WHERE \"cars\".\"id\" = ?",
               "name": "DATS::Car Update",
               "binds": [
-                "2026-12-02 16:55:30.701618",
+                "2026-12-02 17:01:55.213019",
                 1
               ]
             },
@@ -22924,7 +22924,7 @@
               "sql": "UPDATE \"cars\" SET \"updated_at\" = ? WHERE \"cars\".\"id\" = ?",
               "name": "DATS::Car Update",
               "binds": [
-                "2026-12-02 16:55:30.668398",
+                "2026-12-02 17:01:55.168330",
                 1
               ]
             },
@@ -23037,7 +23037,7 @@
               "sql": "UPDATE \"cars\" SET \"updated_at\" = ? WHERE \"cars\".\"id\" = ?",
               "name": "DATS::Car Update",
               "binds": [
-                "2026-12-02 16:55:30.728007",
+                "2026-12-02 17:01:55.269149",
                 1
               ]
             },
@@ -23077,7 +23077,7 @@
               "sql": "UPDATE \"cars\" SET \"updated_at\" = ? WHERE \"cars\".\"id\" = ?",
               "name": "DATS::Car Update",
               "binds": [
-                "2026-12-02 16:55:30.730647",
+                "2026-12-02 17:01:55.273938",
                 1
               ]
             },
@@ -23284,7 +23284,7 @@
               "sql": "UPDATE \"cars\" SET \"updated_at\" = ? WHERE \"cars\".\"id\" = ?",
               "name": "DATS::Car Update",
               "binds": [
-                "2026-12-02 16:55:30.714932",
+                "2026-12-02 17:01:55.230978",
                 1
               ]
             },
@@ -23324,7 +23324,7 @@
               "sql": "UPDATE \"cars\" SET \"updated_at\" = ? WHERE \"cars\".\"id\" = ?",
               "name": "DATS::Car Update",
               "binds": [
-                "2026-12-02 16:55:30.717501",
+                "2026-12-02 17:01:55.255008",
                 1
               ]
             },
@@ -23525,7 +23525,7 @@
               "sql": "UPDATE \"cars\" SET \"updated_at\" = ? WHERE \"cars\".\"id\" = ?",
               "name": "DATS::Car Update",
               "binds": [
-                "2026-12-02 16:55:30.621593",
+                "2026-12-02 17:01:55.120337",
                 1
               ]
             },
@@ -23709,7 +23709,7 @@
               "sql": "UPDATE \"cars\" SET \"updated_at\" = ? WHERE \"cars\".\"id\" = ?",
               "name": "DATS::Car Update",
               "binds": [
-                "2026-12-02 16:55:30.681613",
+                "2026-12-02 17:01:55.187767",
                 1
               ]
             },
@@ -23893,7 +23893,7 @@
               "sql": "UPDATE \"cars\" SET \"updated_at\" = ? WHERE \"cars\".\"id\" = ?",
               "name": "DATS::Car Update",
               "binds": [
-                "2026-12-02 16:55:30.695080",
+                "2026-12-02 17:01:55.204078",
                 1
               ]
             },
@@ -23925,7 +23925,7 @@
               "sql": "UPDATE \"cars\" SET \"updated_at\" = ? WHERE \"cars\".\"id\" = ?",
               "name": "DATS::Car Update",
               "binds": [
-                "2026-12-02 16:55:30.697493",
+                "2026-12-02 17:01:55.207443",
                 1
               ]
             },
@@ -23960,7 +23960,7 @@
               "sql": "UPDATE \"cars\" SET \"updated_at\" = ? WHERE \"cars\".\"id\" = ?",
               "name": "DATS::Car Update",
               "binds": [
-                "2026-12-02 16:55:30.698786",
+                "2026-12-02 17:01:55.209247",
                 1
               ]
             },

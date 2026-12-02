@@ -336,7 +336,7 @@
               ]
             },
             {
-              "sql": "INSERT INTO \"nep_ar_internal_metadata\" (\"key\", \"value\", \"created_at\", \"updated_at\") VALUES ('environment', 'default_env', '2026-12-02 16:55:30.351697', '2026-12-02 16:55:30.351700') RETURNING \"key\"",
+              "sql": "INSERT INTO \"nep_ar_internal_metadata\" (\"key\", \"value\", \"created_at\", \"updated_at\") VALUES ('environment', 'default_env', '2026-12-02 17:01:54.423197', '2026-12-02 17:01:54.423201') RETURNING \"key\"",
               "name": "ActiveRecord::InternalMetadata Create"
             },
             {
@@ -669,7 +669,7 @@
               "name": null
             },
             {
-              "sql": "CREATE TABLE \"has_timestamps\" (\"id\" integer PRIMARY KEY AUTOINCREMENT NOT NULL, \"created_at\" datetime(6) DEFAULT '2026-12-02 16:55:30.378754' NOT NULL, \"updated_at\" datetime(6) DEFAULT '2026-12-02 16:55:30.378754' NOT NULL)",
+              "sql": "CREATE TABLE \"has_timestamps\" (\"id\" integer PRIMARY KEY AUTOINCREMENT NOT NULL, \"created_at\" datetime(6) DEFAULT '2026-12-02 17:01:54.468823' NOT NULL, \"updated_at\" datetime(6) DEFAULT '2026-12-02 17:01:54.468823' NOT NULL)",
               "name": null
             },
             {
@@ -771,7 +771,7 @@
               "name": null
             },
             {
-              "sql": "CREATE TABLE \"has_timestamps\" (\"id\" integer PRIMARY KEY AUTOINCREMENT NOT NULL, \"created_at\" datetime(6) DEFAULT '2026-12-02 16:55:30.357346' NOT NULL, \"updated_at\" datetime(6) DEFAULT '2026-12-02 16:55:30.357346' NOT NULL)",
+              "sql": "CREATE TABLE \"has_timestamps\" (\"id\" integer PRIMARY KEY AUTOINCREMENT NOT NULL, \"created_at\" datetime(6) DEFAULT '2026-12-02 17:01:54.433367' NOT NULL, \"updated_at\" datetime(6) DEFAULT '2026-12-02 17:01:54.433367' NOT NULL)",
               "name": null
             },
             {

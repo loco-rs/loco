@@ -1055,7 +1055,7 @@
           "expected": {
             "__regexp": "message: \"new developer added\""
           },
-          "value": "[#<AuditLog:0x00007feba23d8480 id: nil, message: \"new developer added\">]\n",
+          "value": "[#<AuditLog:0x00007efd940e8858 id: nil, message: \"new developer added\">]\n",
           "inner": [
             {
               "kind": "assert",
@@ -1990,7 +1990,7 @@
               "sql": "UPDATE \"developers\" SET \"legacy_created_at\" = ? WHERE \"developers\".\"id\" = ?",
               "name": "Developer Update",
               "binds": [
-                "2026-12-02 16:56:20.047327",
+                "2026-12-02 17:02:41.952261",
                 1
               ]
             }
@@ -2040,10 +2040,10 @@
               "binds": [
                 "Bryan",
                 50000,
-                "2026-12-02 16:56:20.039585",
-                "2026-12-02 16:56:20.039585",
-                "2026-12-02 16:56:20.039585",
-                "2026-12-02 16:56:20.039585"
+                "2026-12-02 17:02:41.944053",
+                "2026-12-02 17:02:41.944053",
+                "2026-12-02 17:02:41.944053",
+                "2026-12-02 17:02:41.944053"
               ]
             },
             {
@@ -2231,8 +2231,8 @@
               "binds": [
                 3,
                 1,
-                "2026-12-02 16:56:19.991951",
-                "2026-12-02 16:56:19.991951"
+                "2026-12-02 17:02:41.895973",
+                "2026-12-02 17:02:41.895973"
               ]
             },
             {
@@ -2248,7 +2248,7 @@
               "name": "Membership Update",
               "binds": [
                 0,
-                "2026-12-02 16:56:19.993747",
+                "2026-12-02 17:02:41.897291",
                 1
               ]
             },
@@ -2490,8 +2490,8 @@
               "binds": [
                 3,
                 1,
-                "2026-12-02 16:56:20.107985",
-                "2026-12-02 16:56:20.107985"
+                "2026-12-02 17:02:42.012996",
+                "2026-12-02 17:02:42.012996"
               ]
             },
             {
@@ -2507,7 +2507,7 @@
               "name": "Membership Update",
               "binds": [
                 0,
-                "2026-12-02 16:56:20.108681",
+                "2026-12-02 17:02:42.013753",
                 1
               ]
             },
@@ -2582,8 +2582,8 @@
               "name": "Membership Create",
               "binds": [
                 3,
-                "2026-12-02 16:56:20.102914",
-                "2026-12-02 16:56:20.102914"
+                "2026-12-02 17:02:42.007777",
+                "2026-12-02 17:02:42.007777"
               ]
             },
             {
@@ -2624,8 +2624,8 @@
                 "member_id": 3,
                 "favorite": true,
                 "type": null,
-                "created_at": "2026-12-02T16:56:20.102914Z",
-                "updated_at": "2026-12-02T16:56:20.105111Z"
+                "created_at": "2026-12-02T17:02:42.007777Z",
+                "updated_at": "2026-12-02T17:02:42.010018Z"
               }
             }
           ],
@@ -2654,7 +2654,7 @@
               "name": "Membership Update",
               "binds": [
                 1,
-                "2026-12-02 16:56:20.105111",
+                "2026-12-02 17:02:42.010018",
                 1
               ]
             },
@@ -3073,7 +3073,7 @@
               "name": null
             },
             {
-              "sql": "DELETE FROM \"accounts\";\nDELETE FROM \"author_favorites\";\nDELETE FROM \"companies\";\nDELETE FROM \"cpk_books\";\nDELETE FROM \"cpk_orders\";\nDELETE FROM \"cpk_reviews\";\nDELETE FROM \"people\";\nDELETE FROM \"readers\";\nDELETE FROM \"sharded_blog_posts\";\nDELETE FROM \"sharded_blog_posts_tags\";\nDELETE FROM \"sharded_blogs\";\nDELETE FROM \"sharded_comments\";\nDELETE FROM \"sharded_tags\";\nINSERT INTO \"accounts\" (\"id\", \"firm_id\", \"firm_name\", \"credit_limit\", \"status\", \"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\", \"updated_at\") VALUES (1, 1, '37signals', 50, 'active', NULL, '2026-12-02 16:56:20.123441'), (2, NULL, NULL, 50, NULL, NULL, '2026-12-02 16:56:20.123441'), (3, 6, NULL, 50, 'suspended', NULL, '2026-12-02 16:56:20.123441'), (4, 2, NULL, 60, 'trial', NULL, '2026-12-02 16:56:20.123441'), (5, 6, NULL, 55, 'active', NULL, '2026-12-02 16:56:20.123441'), (6, 9, NULL, 53, 'trial', NULL, '2026-12-02 16:56:20.123441');\nINSERT INTO \"author_favorites\" (\"id\", \"author_id\", \"favorite_author_id\") VALUES (1, 1, 2);\nINSERT INTO \"companies\" (\"id\", \"type\", \"firm_id\", \"firm_name\", \"name\", \"client_of\", \"rating\", \"account_id\", \"description\", \"status\") VALUES (2, 'Client', 1, '37signals', 'Summit', 2, '1', NULL, '', '0'), (1, 'Firm', 1, NULL, '37signals', NULL, '1', NULL, '', '0'), (3, 'Client', 1, NULL, 'Microsoft', 1, '1', NULL, '', '0'), (4, 'Firm', NULL, NULL, 'Flamboyant Software', NULL, '1', NULL, '', '0'), (5, 'Client', 4, NULL, 'Ex Nihilo', 4, '1', NULL, '', '0'), (10, 'Client', 4, NULL, 'Ex Nihilo Part Deux', 4, '1', NULL, '', '0'), (6, 'DependentFirm', NULL, NULL, 'RailsCore', NULL, '1', NULL, '', '0'), (7, NULL, NULL, NULL, 'Leetsoft', 6, '1', NULL, '', '0'), (8, NULL, NULL, NULL, 'Jadedpixel', 6, '1', NULL, '', '0'), (9, 'ExclusivelyDependentFirm', NULL, NULL, 'Odegy', NULL, '1', NULL, '', '0'), (11, 'Client', 1, '37signals', 'Apex', 1, '1', NULL, '', '0'), (15, 'Firm', NULL, NULL, 'RVshare', NULL, '1', NULL, '', '0');\nINSERT INTO \"cpk_books\" (\"author_id\", \"id\", \"title\", \"revision\", \"order_id\", \"shop_id\") VALUES (550090038, 342015473, 'The first book', 1, NULL, NULL), (550090038, 385957113, 'The second book', 1, NULL, NULL), (1022722978, 720976425, 'Ruby on Rails', 1, 75294940, 37647470), (737290635, 400839447, 'Generated author''s book', 1, NULL, NULL);\nINSERT INTO \"cpk_orders\" (\"id\", \"shop_id\", \"status\", \"books_count\", \"created_at\", \"updated_at\") VALUES (885633525, 979687674, 'paid', '0', '2026-12-02 16:56:20.127711', '2026-12-02 16:56:20.127711'), (115020421, 594381122, 'paid', '0', '2026-12-02 16:56:20.127711', '2026-12-02 16:56:20.127711'), (962980236, 481490118, 'cancelled', '0', '2026-12-02 16:56:20.127711', '2026-12-02 16:56:20.127711'), (75294940, 37647470, 'paid', 1, '2026-12-02 16:56:20.127711', '2026-12-02 16:56:20.127711');\nINSERT INTO \"cpk_reviews\" (\"id\", \"author_id\", \"number\", \"rating\", \"comment\") VALUES (241272716, 737290635, 400839447, 5, 'The first book was alright.'), (847693197, 550090038, 342015473, 5, 'The first book was alright.');\nINSERT INTO \"people\" (\"id\", \"first_name\", \"primary_contact_id\", \"gender\", \"number1_fan_id\", \"lock_version\", \"comments\", \"followers_count\", \"friends_too_count\", \"best_friend_id\", \"best_friend_of_id\", \"insures\", \"born_at\", \"cars_count\", \"created_at\", \"updated_at\") VALUES (1, 'Michael', 2, 'M', 3, '0', NULL, 1, 1, NULL, NULL, '0', NULL, 1, '2026-12-02 16:56:20.129207', '2026-12-02 16:56:20.129207'), (2, 'David', 3, 'M', 1, '0', NULL, 1, 1, NULL, NULL, '0', NULL, 1, '2026-12-02 16:56:20.129207', '2026-12-02 16:56:20.129207'), (3, 'Susan', 2, 'F', 1, '0', NULL, 1, 1, NULL, NULL, '0', NULL, '0', '2026-12-02 16:56:20.129207', '2026-12-02 16:56:20.129207');\nINSERT INTO \"readers\" (\"id\", \"post_id\", \"person_id\", \"skimmer\", \"first_post_id\") VALUES (1, 1, 1, FALSE, 2), (2, 3, 1, FALSE, 3), (3, 8, 4, FALSE, 10);\nINSERT INTO \"sharded_blog_posts\" (\"id\", \"title\", \"parent_type\", \"parent_id\", \"blog_id\", \"revision\") VALUES (357271355, 'My first post in my Blog1!', NULL, NULL, 969142904, NULL), (756811794, 'This is my second post in my Blog1!', NULL, NULL, 969142904, NULL), (1055755181, 'My first post in my Blog2!', NULL, NULL, 308674288, NULL);\nINSERT INTO \"sharded_blog_posts_tags\" (\"id\", \"blog_id\", \"blog_post_id\", \"tag_id\") VALUES (880159924, 969142904, 357271355, 903601338), (514379882, 969142904, 357271355, 50579271), (552884, 969142904, 756811794, 903601338), (42749613, 308674288, 1055755181, 750063603), (533733412, 308674288, 1055755181, 511561774);\nINSERT INTO \"sharded_blogs\" (\"id\", \"name\") VALUES (969142904, 'Blog One'), (308674288, 'Blog two');\nINSERT INTO \"sharded_comments\" (\"id\", \"body\", \"blog_post_id\", \"blog_id\") VALUES (798232039, 'I really enjoyed the post!', 357271355, 969142904), (940407687, 'Wow!', 357271355, 969142904), (1015521921, 'Your first blog post is great!', 357271355, 969142904), (70386037, 'I really enjoyed the post!', 1055755181, 308674288);\nINSERT INTO \"sharded_tags\" (\"id\", \"name\", \"blog_id\") VALUES (903601338, 'short read', 969142904), (216150626, 'long read', 969142904), (50579271, 'tech', 969142904), (361392991, 'time management', 969142904), (750063603, 'for beginners', 308674288), (132626520, 'for intermediate', 308674288), (511561774, 'short read', 308674288), (684946826, 'breaking news', 308674288)",
+              "sql": "DELETE FROM \"accounts\";\nDELETE FROM \"author_favorites\";\nDELETE FROM \"companies\";\nDELETE FROM \"cpk_books\";\nDELETE FROM \"cpk_orders\";\nDELETE FROM \"cpk_reviews\";\nDELETE FROM \"people\";\nDELETE FROM \"readers\";\nDELETE FROM \"sharded_blog_posts\";\nDELETE FROM \"sharded_blog_posts_tags\";\nDELETE FROM \"sharded_blogs\";\nDELETE FROM \"sharded_comments\";\nDELETE FROM \"sharded_tags\";\nINSERT INTO \"accounts\" (\"id\", \"firm_id\", \"firm_name\", \"credit_limit\", \"status\", \"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\", \"updated_at\") VALUES (1, 1, '37signals', 50, 'active', NULL, '2026-12-02 17:02:42.029021'), (2, NULL, NULL, 50, NULL, NULL, '2026-12-02 17:02:42.029021'), (3, 6, NULL, 50, 'suspended', NULL, '2026-12-02 17:02:42.029021'), (4, 2, NULL, 60, 'trial', NULL, '2026-12-02 17:02:42.029021'), (5, 6, NULL, 55, 'active', NULL, '2026-12-02 17:02:42.029021'), (6, 9, NULL, 53, 'trial', NULL, '2026-12-02 17:02:42.029021');\nINSERT INTO \"author_favorites\" (\"id\", \"author_id\", \"favorite_author_id\") VALUES (1, 1, 2);\nINSERT INTO \"companies\" (\"id\", \"type\", \"firm_id\", \"firm_name\", \"name\", \"client_of\", \"rating\", \"account_id\", \"description\", \"status\") VALUES (2, 'Client', 1, '37signals', 'Summit', 2, '1', NULL, '', '0'), (1, 'Firm', 1, NULL, '37signals', NULL, '1', NULL, '', '0'), (3, 'Client', 1, NULL, 'Microsoft', 1, '1', NULL, '', '0'), (4, 'Firm', NULL, NULL, 'Flamboyant Software', NULL, '1', NULL, '', '0'), (5, 'Client', 4, NULL, 'Ex Nihilo', 4, '1', NULL, '', '0'), (10, 'Client', 4, NULL, 'Ex Nihilo Part Deux', 4, '1', NULL, '', '0'), (6, 'DependentFirm', NULL, NULL, 'RailsCore', NULL, '1', NULL, '', '0'), (7, NULL, NULL, NULL, 'Leetsoft', 6, '1', NULL, '', '0'), (8, NULL, NULL, NULL, 'Jadedpixel', 6, '1', NULL, '', '0'), (9, 'ExclusivelyDependentFirm', NULL, NULL, 'Odegy', NULL, '1', NULL, '', '0'), (11, 'Client', 1, '37signals', 'Apex', 1, '1', NULL, '', '0'), (15, 'Firm', NULL, NULL, 'RVshare', NULL, '1', NULL, '', '0');\nINSERT INTO \"cpk_books\" (\"author_id\", \"id\", \"title\", \"revision\", \"order_id\", \"shop_id\") VALUES (550090038, 342015473, 'The first book', 1, NULL, NULL), (550090038, 385957113, 'The second book', 1, NULL, NULL), (1022722978, 720976425, 'Ruby on Rails', 1, 75294940, 37647470), (737290635, 400839447, 'Generated author''s book', 1, NULL, NULL);\nINSERT INTO \"cpk_orders\" (\"id\", \"shop_id\", \"status\", \"books_count\", \"created_at\", \"updated_at\") VALUES (885633525, 979687674, 'paid', '0', '2026-12-02 17:02:42.032878', '2026-12-02 17:02:42.032878'), (115020421, 594381122, 'paid', '0', '2026-12-02 17:02:42.032878', '2026-12-02 17:02:42.032878'), (962980236, 481490118, 'cancelled', '0', '2026-12-02 17:02:42.032878', '2026-12-02 17:02:42.032878'), (75294940, 37647470, 'paid', 1, '2026-12-02 17:02:42.032878', '2026-12-02 17:02:42.032878');\nINSERT INTO \"cpk_reviews\" (\"id\", \"author_id\", \"number\", \"rating\", \"comment\") VALUES (241272716, 737290635, 400839447, 5, 'The first book was alright.'), (847693197, 550090038, 342015473, 5, 'The first book was alright.');\nINSERT INTO \"people\" (\"id\", \"first_name\", \"primary_contact_id\", \"gender\", \"number1_fan_id\", \"lock_version\", \"comments\", \"followers_count\", \"friends_too_count\", \"best_friend_id\", \"best_friend_of_id\", \"insures\", \"born_at\", \"cars_count\", \"created_at\", \"updated_at\") VALUES (1, 'Michael', 2, 'M', 3, '0', NULL, 1, 1, NULL, NULL, '0', NULL, 1, '2026-12-02 17:02:42.034466', '2026-12-02 17:02:42.034466'), (2, 'David', 3, 'M', 1, '0', NULL, 1, 1, NULL, NULL, '0', NULL, 1, '2026-12-02 17:02:42.034466', '2026-12-02 17:02:42.034466'), (3, 'Susan', 2, 'F', 1, '0', NULL, 1, 1, NULL, NULL, '0', NULL, '0', '2026-12-02 17:02:42.034466', '2026-12-02 17:02:42.034466');\nINSERT INTO \"readers\" (\"id\", \"post_id\", \"person_id\", \"skimmer\", \"first_post_id\") VALUES (1, 1, 1, FALSE, 2), (2, 3, 1, FALSE, 3), (3, 8, 4, FALSE, 10);\nINSERT INTO \"sharded_blog_posts\" (\"id\", \"title\", \"parent_type\", \"parent_id\", \"blog_id\", \"revision\") VALUES (357271355, 'My first post in my Blog1!', NULL, NULL, 969142904, NULL), (756811794, 'This is my second post in my Blog1!', NULL, NULL, 969142904, NULL), (1055755181, 'My first post in my Blog2!', NULL, NULL, 308674288, NULL);\nINSERT INTO \"sharded_blog_posts_tags\" (\"id\", \"blog_id\", \"blog_post_id\", \"tag_id\") VALUES (880159924, 969142904, 357271355, 903601338), (514379882, 969142904, 357271355, 50579271), (552884, 969142904, 756811794, 903601338), (42749613, 308674288, 1055755181, 750063603), (533733412, 308674288, 1055755181, 511561774);\nINSERT INTO \"sharded_blogs\" (\"id\", \"name\") VALUES (969142904, 'Blog One'), (308674288, 'Blog two');\nINSERT INTO \"sharded_comments\" (\"id\", \"body\", \"blog_post_id\", \"blog_id\") VALUES (798232039, 'I really enjoyed the post!', 357271355, 969142904), (940407687, 'Wow!', 357271355, 969142904), (1015521921, 'Your first blog post is great!', 357271355, 969142904), (70386037, 'I really enjoyed the post!', 1055755181, 308674288);\nINSERT INTO \"sharded_tags\" (\"id\", \"name\", \"blog_id\") VALUES (903601338, 'short read', 969142904), (216150626, 'long read', 969142904), (50579271, 'tech', 969142904), (361392991, 'time management', 969142904), (750063603, 'for beginners', 308674288), (132626520, 'for intermediate', 308674288), (511561774, 'short read', 308674288), (684946826, 'breaking news', 308674288)",
               "name": "Fixtures Load"
             },
             {
@@ -3349,8 +3349,8 @@
               "shop_id": 979687674,
               "status": "paid",
               "books_count": 0,
-              "created_at": "2026-12-02T16:56:20.127711Z",
-              "updated_at": "2026-12-02T16:56:20.127711Z"
+              "created_at": "2026-12-02T17:02:42.032878Z",
+              "updated_at": "2026-12-02T17:02:42.032878Z"
             }
           },
           "inner": [
@@ -3453,8 +3453,8 @@
               "shop_id": 979687674,
               "status": "paid",
               "books_count": 0,
-              "created_at": "2026-12-02T16:56:20.127711Z",
-              "updated_at": "2026-12-02T16:56:20.127711Z"
+              "created_at": "2026-12-02T17:02:42.032878Z",
+              "updated_at": "2026-12-02T17:02:42.032878Z"
             }
           },
           "value": {
@@ -3464,8 +3464,8 @@
               "shop_id": 979687674,
               "status": "paid",
               "books_count": 0,
-              "created_at": "2026-12-02T16:56:20.127711Z",
-              "updated_at": "2026-12-02T16:56:20.127711Z"
+              "created_at": "2026-12-02T17:02:42.032878Z",
+              "updated_at": "2026-12-02T17:02:42.032878Z"
             }
           },
           "inner": [
@@ -4094,8 +4094,8 @@
               "shop_id": 979687674,
               "status": "paid",
               "books_count": 0,
-              "created_at": "2026-12-02T16:56:20.127711Z",
-              "updated_at": "2026-12-02T16:56:20.127711Z"
+              "created_at": "2026-12-02T17:02:42.032878Z",
+              "updated_at": "2026-12-02T17:02:42.032878Z"
             }
           },
           "value": {
@@ -4105,8 +4105,8 @@
               "shop_id": 979687674,
               "status": "paid",
               "books_count": 0,
-              "created_at": "2026-12-02T16:56:20.127711Z",
-              "updated_at": "2026-12-02T16:56:20.127711Z"
+              "created_at": "2026-12-02T17:02:42.032878Z",
+              "updated_at": "2026-12-02T17:02:42.032878Z"
             }
           },
           "inner": [
@@ -4189,8 +4189,8 @@
               "shop_id": 979687674,
               "status": "paid",
               "books_count": 0,
-              "created_at": "2026-12-02T16:56:20.127711Z",
-              "updated_at": "2026-12-02T16:56:20.127711Z"
+              "created_at": "2026-12-02T17:02:42.032878Z",
+              "updated_at": "2026-12-02T17:02:42.032878Z"
             }
           },
           "value": {
@@ -4200,8 +4200,8 @@
               "shop_id": 979687674,
               "status": "paid",
               "books_count": 0,
-              "created_at": "2026-12-02T16:56:20.127711Z",
-              "updated_at": "2026-12-02T16:56:20.127711Z"
+              "created_at": "2026-12-02T17:02:42.032878Z",
+              "updated_at": "2026-12-02T17:02:42.032878Z"
             }
           },
           "inner": [
@@ -4393,8 +4393,8 @@
               "shop_id": 979687674,
               "status": "paid",
               "books_count": 1,
-              "created_at": "2026-12-02T16:56:20.127711Z",
-              "updated_at": "2026-12-02T16:56:20.127711Z"
+              "created_at": "2026-12-02T17:02:42.032878Z",
+              "updated_at": "2026-12-02T17:02:42.032878Z"
             }
           },
           "value": {
@@ -4404,8 +4404,8 @@
               "shop_id": 979687674,
               "status": "paid",
               "books_count": 1,
-              "created_at": "2026-12-02T16:56:20.127711Z",
-              "updated_at": "2026-12-02T16:56:20.127711Z"
+              "created_at": "2026-12-02T17:02:42.032878Z",
+              "updated_at": "2026-12-02T17:02:42.032878Z"
             }
           },
           "inner": [
@@ -4453,7 +4453,7 @@
               "name": "Cpk::Order Update All",
               "binds": [
                 1,
-                "2026-12-02 16:56:20.269393",
+                "2026-12-02 17:02:42.180378",
                 979687674,
                 885633525
               ]
@@ -5676,7 +5676,7 @@
               "credit_limit": 50,
               "status": "active",
               "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa": null,
-              "updated_at": "2026-12-02T16:56:20.123441Z"
+              "updated_at": "2026-12-02T17:02:42.029021Z"
             }
           },
           "inner": [
@@ -5733,7 +5733,7 @@
               "credit_limit": 50,
               "status": "active",
               "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa": null,
-              "updated_at": "2026-12-02T16:56:20.123441Z"
+              "updated_at": "2026-12-02T17:02:42.029021Z"
             }
           },
           "inner": [
@@ -5814,8 +5814,8 @@
                 2,
                 1,
                 "paid",
-                "2026-12-02 16:56:20.167040",
-                "2026-12-02 16:56:20.167040"
+                "2026-12-02 17:02:42.071352",
+                "2026-12-02 17:02:42.071352"
               ]
             },
             {
@@ -5842,7 +5842,7 @@
               "name": "Cpk::Order Update All",
               "binds": [
                 1,
-                "2026-12-02 16:56:20.171962",
+                "2026-12-02 17:02:42.076075",
                 1,
                 2
               ]
@@ -5942,7 +5942,7 @@
               "binds": [
                 "Mast",
                 1,
-                "2026-12-02 16:56:20.308919"
+                "2026-12-02 17:02:42.223296"
               ]
             },
             {
@@ -6017,7 +6017,7 @@
               "binds": [
                 "Mast",
                 1,
-                "2026-12-02 16:56:20.290436"
+                "2026-12-02 17:02:42.203086"
               ]
             },
             {
@@ -7369,8 +7369,8 @@
               "name": "Person Create",
               "binds": [
                 "clark",
-                "2026-12-02 16:56:20.245395",
-                "2026-12-02 16:56:20.245395",
+                "2026-12-02 17:02:42.155054",
+                "2026-12-02 17:02:42.155054",
                 0
               ]
             },
@@ -7664,10 +7664,10 @@
               "salary": 80000,
               "firm_id": null,
               "mentor_id": null,
-              "legacy_created_at": "2026-12-02T16:56:19.873175Z",
-              "legacy_updated_at": "2026-12-02T16:56:19.873175Z",
-              "legacy_created_on": "2026-12-02T16:56:19.873175Z",
-              "legacy_updated_on": "2026-12-02T16:56:19.873175Z",
+              "legacy_created_at": "2026-12-02T17:02:41.778980Z",
+              "legacy_updated_at": "2026-12-02T17:02:41.778980Z",
+              "legacy_created_on": "2026-12-02T17:02:41.778980Z",
+              "legacy_updated_on": "2026-12-02T17:02:41.778980Z",
               "last_name": null
             }
           },
@@ -7679,10 +7679,10 @@
               "salary": 80000,
               "firm_id": null,
               "mentor_id": null,
-              "legacy_created_at": "2026-12-02T16:56:19.873175Z",
-              "legacy_updated_at": "2026-12-02T16:56:19.873175Z",
-              "legacy_created_on": "2026-12-02T16:56:19.873175Z",
-              "legacy_updated_on": "2026-12-02T16:56:19.873175Z",
+              "legacy_created_at": "2026-12-02T17:02:41.778980Z",
+              "legacy_updated_at": "2026-12-02T17:02:41.778980Z",
+              "legacy_created_on": "2026-12-02T17:02:41.778980Z",
+              "legacy_updated_on": "2026-12-02T17:02:41.778980Z",
               "last_name": null
             }
           },
@@ -7715,7 +7715,7 @@
               "name": null
             },
             {
-              "sql": "DELETE FROM \"comments\";\nDELETE FROM \"computers\";\nDELETE FROM \"developers\";\nDELETE FROM \"computers_developers\";\nDELETE FROM \"posts\";\nINSERT INTO \"comments\" (\"id\", \"post_id\", \"body\", \"type\", \"label\", \"tags_count\", \"children_count\", \"parent_id\", \"author_type\", \"author_id\", \"resource_id\", \"resource_type\", \"origin_id\", \"origin_type\", \"developer_id\", \"updated_at\", \"deleted_at\", \"comments\", \"company\") VALUES (1, 1, 'Thank you for the welcome', 'Comment', '0', '0', '0', NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, '2026-12-02 16:56:19.868507', NULL, NULL, NULL), (2, 1, 'Thank you again for the welcome', 'Comment', '0', '0', '0', 1, NULL, NULL, NULL, NULL, NULL, NULL, NULL, '2026-12-02 16:56:19.868507', NULL, NULL, NULL), (3, 2, 'Don''t think too hard', 'SpecialComment', '0', '0', '0', NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, '2026-12-02 16:56:19.868507', NULL, NULL, NULL), (5, 4, 'Very Special type', 'VerySpecialComment', '0', '0', '0', NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, '2026-12-02 16:56:19.868507', NULL, NULL, NULL), (6, 4, 'Special type', 'SpecialComment', '0', '0', '0', NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, '2026-12-02 16:56:19.868507', NULL, NULL, NULL), (7, 4, 'Special type 2', 'SpecialComment', '0', '0', '0', NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, '2026-12-02 16:56:19.868507', NULL, NULL, NULL), (8, 4, 'Normal type', 'Comment', '0', '0', '0', NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, '2026-12-02 16:56:19.868507', NULL, NULL, NULL), (9, 5, 'Normal type', 'Comment', '0', '0', '0', NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, '2026-12-02 16:56:19.868507', NULL, NULL, NULL), (10, 5, 'Special Type', 'SpecialComment', '0', '0', '0', NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, '2026-12-02 16:56:19.868507', NULL, NULL, NULL), (11, 7, 'go wild', 'SpecialComment', '0', '0', '0', NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, '2026-12-02 16:56:19.868507', NULL, NULL, NULL), (12, 4, 'Sub special comment', 'SubSpecialComment', '0', '0', '0', NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, '2026-12-02 16:56:19.868507', NULL, NULL, NULL), (13, 5, 'afrase', 'Comment', '0', '0', '0', NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, '2026-12-02 16:56:19.868507', NULL, NULL, 15);\nINSERT INTO \"computers\" (\"id\", \"system\", \"developer\", \"extendedWarranty\", \"timezone\", \"created_at\", \"updated_at\") VALUES (1, 'Linux', 1, 1, 1, '2026-12-02 16:56:19.870768', '2026-12-02 16:56:19.870768'), (536958526, 'MacOS 1', 1, 1, 1, '2026-12-02 16:56:19.870768', '2026-12-02 16:56:19.870768');\nINSERT INTO \"developers\" (\"id\", \"name\", \"first_name\", \"salary\", \"firm_id\", \"mentor_id\", \"legacy_created_at\", \"legacy_updated_at\", \"legacy_created_on\", \"legacy_updated_on\") VALUES (1, 'David', NULL, 80000, NULL, NULL, '2026-12-02 16:56:19.873175', '2026-12-02 16:56:19.873175', '2026-12-02 16:56:19.873175', '2026-12-02 16:56:19.873175'), (2, 'Jamis', NULL, 150000, NULL, NULL, '2026-12-02 16:56:19.873175', '2026-12-02 16:56:19.873175', '2026-12-02 16:56:19.873175', '2026-12-02 16:56:19.873175'), (3, 'fixture_3', NULL, 100000, NULL, NULL, '2026-12-02 16:56:19.873175', '2026-12-02 16:56:19.873175', '2026-12-02 16:56:19.873175', '2026-12-02 16:56:19.873175'), (4, 'fixture_4', NULL, 100000, NULL, NULL, '2026-12-02 16:56:19.873175', '2026-12-02 16:56:19.873175', '2026-12-02 16:56:19.873175', '2026-12-02 16:56:19.873175'), (5, 'fixture_5', NULL, 100000, NULL, NULL, '2026-12-02 16:56:19.873175', '2026-12-02 16:56:19.873175', '2026-12-02 16:56:19.873175', '2026-12-02 16:56:19.873175'), (6, 'fixture_6', NULL, 100000, NULL, NULL, '2026-12-02 16:56:19.873175', '2026-12-02 16:56:19.873175', '2026-12-02 16:56:19.873175', '2026-12-02 16:56:19.873175'), (7, 'fixture_7', NULL, 100000, NULL, NULL, '2026-12-02 16:56:19.873175', '2026-12-02 16:56:19.873175', '2026-12-02 16:56:19.873175', '2026-12-02 16:56:19.873175'), (8, 'fixture_8', NULL, 100000, NULL, NULL, '2026-12-02 16:56:19.873175', '2026-12-02 16:56:19.873175', '2026-12-02 16:56:19.873175', '2026-12-02 16:56:19.873175'), (9, 'fixture_9', NULL, 100000, NULL, NULL, '2026-12-02 16:56:19.873175', '2026-12-02 16:56:19.873175', '2026-12-02 16:56:19.873175', '2026-12-02 16:56:19.873175'), (10, 'fixture_10', NULL, 100000, NULL, NULL, '2026-12-02 16:56:19.873175', '2026-12-02 16:56:19.873175', '2026-12-02 16:56:19.873175', '2026-12-02 16:56:19.873175'), (11, 'Jamis', NULL, 9000, NULL, NULL, '2026-12-02 16:56:19.873175', '2026-12-02 16:56:19.873175', '2026-12-02 16:56:19.873175', '2026-12-02 16:56:19.873175');\nINSERT INTO \"computers_developers\" (\"computer_id\", \"developer_id\", \"created_at\", \"updated_at\") VALUES (536958526, 1, '2026-12-02 16:56:19.873175', '2026-12-02 16:56:19.873175');\nINSERT INTO \"posts\" (\"id\", \"author_id\", \"title\", \"body\", \"type\", \"legacy_comments_count\", \"taggings_with_delete_all_count\", \"taggings_with_destroy_count\", \"tags_count\", \"indestructible_tags_count\", \"tags_with_destroy_count\", \"tags_with_nullify_count\", \"deleted_at\") VALUES (1, 1, 'Welcome to the weblog', 'Such a lovely day', 'Post', 2, '0', '0', 1, '0', '0', '0', NULL), (2, 1, 'So I was thinking', 'Like I hopefully always am', 'SpecialPost', 1, '0', '0', 1, '0', '0', '0', NULL), (3, 0, 'I don''t have any comments', 'I just don''t want to', 'Post', '0', '0', '0', '0', '0', '0', '0', NULL), (4, 1, 'sti comments', 'hello', 'Post', 5, '0', '0', '0', '0', '0', '0', NULL), (5, 1, 'sti me', 'hello', 'StiPost', 2, '0', '0', '0', '0', '0', '0', NULL), (6, 1, 'habtm sti test', 'hello', 'Post', '0', '0', '0', '0', '0', '0', '0', NULL), (7, 2, 'eager loading with OR''d conditions', 'hello', 'Post', 1, '0', '0', 3, '0', '0', '0', NULL), (8, 3, 'misc post by bob', 'hello', 'Post', '0', '0', '0', 1, '0', '0', '0', NULL), (9, 2, 'misc post by mary', 'hullo', 'Post', '0', '0', '0', 1, '0', '0', '0', NULL), (10, 3, 'other post by bob', 'hello', 'Post', '0', '0', '0', 1, '0', '0', '0', NULL), (11, 2, 'other post by mary', 'hello', 'Post', '0', '0', '0', 1, '0', '0', '0', NULL)",
+              "sql": "DELETE FROM \"comments\";\nDELETE FROM \"computers\";\nDELETE FROM \"developers\";\nDELETE FROM \"computers_developers\";\nDELETE FROM \"posts\";\nINSERT INTO \"comments\" (\"id\", \"post_id\", \"body\", \"type\", \"label\", \"tags_count\", \"children_count\", \"parent_id\", \"author_type\", \"author_id\", \"resource_id\", \"resource_type\", \"origin_id\", \"origin_type\", \"developer_id\", \"updated_at\", \"deleted_at\", \"comments\", \"company\") VALUES (1, 1, 'Thank you for the welcome', 'Comment', '0', '0', '0', NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, '2026-12-02 17:02:41.775077', NULL, NULL, NULL), (2, 1, 'Thank you again for the welcome', 'Comment', '0', '0', '0', 1, NULL, NULL, NULL, NULL, NULL, NULL, NULL, '2026-12-02 17:02:41.775077', NULL, NULL, NULL), (3, 2, 'Don''t think too hard', 'SpecialComment', '0', '0', '0', NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, '2026-12-02 17:02:41.775077', NULL, NULL, NULL), (5, 4, 'Very Special type', 'VerySpecialComment', '0', '0', '0', NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, '2026-12-02 17:02:41.775077', NULL, NULL, NULL), (6, 4, 'Special type', 'SpecialComment', '0', '0', '0', NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, '2026-12-02 17:02:41.775077', NULL, NULL, NULL), (7, 4, 'Special type 2', 'SpecialComment', '0', '0', '0', NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, '2026-12-02 17:02:41.775077', NULL, NULL, NULL), (8, 4, 'Normal type', 'Comment', '0', '0', '0', NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, '2026-12-02 17:02:41.775077', NULL, NULL, NULL), (9, 5, 'Normal type', 'Comment', '0', '0', '0', NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, '2026-12-02 17:02:41.775077', NULL, NULL, NULL), (10, 5, 'Special Type', 'SpecialComment', '0', '0', '0', NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, '2026-12-02 17:02:41.775077', NULL, NULL, NULL), (11, 7, 'go wild', 'SpecialComment', '0', '0', '0', NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, '2026-12-02 17:02:41.775077', NULL, NULL, NULL), (12, 4, 'Sub special comment', 'SubSpecialComment', '0', '0', '0', NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, '2026-12-02 17:02:41.775077', NULL, NULL, NULL), (13, 5, 'afrase', 'Comment', '0', '0', '0', NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, '2026-12-02 17:02:41.775077', NULL, NULL, 15);\nINSERT INTO \"computers\" (\"id\", \"system\", \"developer\", \"extendedWarranty\", \"timezone\", \"created_at\", \"updated_at\") VALUES (1, 'Linux', 1, 1, 1, '2026-12-02 17:02:41.777056', '2026-12-02 17:02:41.777056'), (536958526, 'MacOS 1', 1, 1, 1, '2026-12-02 17:02:41.777056', '2026-12-02 17:02:41.777056');\nINSERT INTO \"developers\" (\"id\", \"name\", \"first_name\", \"salary\", \"firm_id\", \"mentor_id\", \"legacy_created_at\", \"legacy_updated_at\", \"legacy_created_on\", \"legacy_updated_on\") VALUES (1, 'David', NULL, 80000, NULL, NULL, '2026-12-02 17:02:41.778980', '2026-12-02 17:02:41.778980', '2026-12-02 17:02:41.778980', '2026-12-02 17:02:41.778980'), (2, 'Jamis', NULL, 150000, NULL, NULL, '2026-12-02 17:02:41.778980', '2026-12-02 17:02:41.778980', '2026-12-02 17:02:41.778980', '2026-12-02 17:02:41.778980'), (3, 'fixture_3', NULL, 100000, NULL, NULL, '2026-12-02 17:02:41.778980', '2026-12-02 17:02:41.778980', '2026-12-02 17:02:41.778980', '2026-12-02 17:02:41.778980'), (4, 'fixture_4', NULL, 100000, NULL, NULL, '2026-12-02 17:02:41.778980', '2026-12-02 17:02:41.778980', '2026-12-02 17:02:41.778980', '2026-12-02 17:02:41.778980'), (5, 'fixture_5', NULL, 100000, NULL, NULL, '2026-12-02 17:02:41.778980', '2026-12-02 17:02:41.778980', '2026-12-02 17:02:41.778980', '2026-12-02 17:02:41.778980'), (6, 'fixture_6', NULL, 100000, NULL, NULL, '2026-12-02 17:02:41.778980', '2026-12-02 17:02:41.778980', '2026-12-02 17:02:41.778980', '2026-12-02 17:02:41.778980'), (7, 'fixture_7', NULL, 100000, NULL, NULL, '2026-12-02 17:02:41.778980', '2026-12-02 17:02:41.778980', '2026-12-02 17:02:41.778980', '2026-12-02 17:02:41.778980'), (8, 'fixture_8', NULL, 100000, NULL, NULL, '2026-12-02 17:02:41.778980', '2026-12-02 17:02:41.778980', '2026-12-02 17:02:41.778980', '2026-12-02 17:02:41.778980'), (9, 'fixture_9', NULL, 100000, NULL, NULL, '2026-12-02 17:02:41.778980', '2026-12-02 17:02:41.778980', '2026-12-02 17:02:41.778980', '2026-12-02 17:02:41.778980'), (10, 'fixture_10', NULL, 100000, NULL, NULL, '2026-12-02 17:02:41.778980', '2026-12-02 17:02:41.778980', '2026-12-02 17:02:41.778980', '2026-12-02 17:02:41.778980'), (11, 'Jamis', NULL, 9000, NULL, NULL, '2026-12-02 17:02:41.778980', '2026-12-02 17:02:41.778980', '2026-12-02 17:02:41.778980', '2026-12-02 17:02:41.778980');\nINSERT INTO \"computers_developers\" (\"computer_id\", \"developer_id\", \"created_at\", \"updated_at\") VALUES (536958526, 1, '2026-12-02 17:02:41.778980', '2026-12-02 17:02:41.778980');\nINSERT INTO \"posts\" (\"id\", \"author_id\", \"title\", \"body\", \"type\", \"legacy_comments_count\", \"taggings_with_delete_all_count\", \"taggings_with_destroy_count\", \"tags_count\", \"indestructible_tags_count\", \"tags_with_destroy_count\", \"tags_with_nullify_count\", \"deleted_at\") VALUES (1, 1, 'Welcome to the weblog', 'Such a lovely day', 'Post', 2, '0', '0', 1, '0', '0', '0', NULL), (2, 1, 'So I was thinking', 'Like I hopefully always am', 'SpecialPost', 1, '0', '0', 1, '0', '0', '0', NULL), (3, 0, 'I don''t have any comments', 'I just don''t want to', 'Post', '0', '0', '0', '0', '0', '0', '0', NULL), (4, 1, 'sti comments', 'hello', 'Post', 5, '0', '0', '0', '0', '0', '0', NULL), (5, 1, 'sti me', 'hello', 'StiPost', 2, '0', '0', '0', '0', '0', '0', NULL), (6, 1, 'habtm sti test', 'hello', 'Post', '0', '0', '0', '0', '0', '0', '0', NULL), (7, 2, 'eager loading with OR''d conditions', 'hello', 'Post', 1, '0', '0', 3, '0', '0', '0', NULL), (8, 3, 'misc post by bob', 'hello', 'Post', '0', '0', '0', 1, '0', '0', '0', NULL), (9, 2, 'misc post by mary', 'hullo', 'Post', '0', '0', '0', 1, '0', '0', '0', NULL), (10, 3, 'other post by bob', 'hello', 'Post', '0', '0', '0', 1, '0', '0', '0', NULL), (11, 2, 'other post by mary', 'hello', 'Post', '0', '0', '0', 1, '0', '0', '0', NULL)",
               "name": "Fixtures Load"
             },
             {
@@ -7788,10 +7788,10 @@
               "salary": 80000,
               "firm_id": null,
               "mentor_id": null,
-              "legacy_created_at": "2026-12-02T16:56:19.873175Z",
-              "legacy_updated_at": "2026-12-02T16:56:19.873175Z",
-              "legacy_created_on": "2026-12-02T16:56:19.873175Z",
-              "legacy_updated_on": "2026-12-02T16:56:19.873175Z",
+              "legacy_created_at": "2026-12-02T17:02:41.778980Z",
+              "legacy_updated_at": "2026-12-02T17:02:41.778980Z",
+              "legacy_created_on": "2026-12-02T17:02:41.778980Z",
+              "legacy_updated_on": "2026-12-02T17:02:41.778980Z",
               "last_name": null
             }
           },
@@ -7803,10 +7803,10 @@
               "salary": 80000,
               "firm_id": null,
               "mentor_id": null,
-              "legacy_created_at": "2026-12-02T16:56:19.873175Z",
-              "legacy_updated_at": "2026-12-02T16:56:19.873175Z",
-              "legacy_created_on": "2026-12-02T16:56:19.873175Z",
-              "legacy_updated_on": "2026-12-02T16:56:19.873175Z",
+              "legacy_created_at": "2026-12-02T17:02:41.778980Z",
+              "legacy_updated_at": "2026-12-02T17:02:41.778980Z",
+              "legacy_created_on": "2026-12-02T17:02:41.778980Z",
+              "legacy_updated_on": "2026-12-02T17:02:41.778980Z",
               "last_name": null
             }
           },
@@ -8060,10 +8060,14 @@
           "occurrence": 0,
           "kind": "refute_equal",
           "expected": {
-            "__opaque": "ActiveRecord::Reflection::BelongsToReflection"
+            "__reflection": "belongs_to",
+            "name": "belongs_to",
+            "active_record": "OverridingAssociationsTest::PeopleList"
           },
           "value": {
-            "__opaque": "ActiveRecord::Reflection::BelongsToReflection"
+            "__reflection": "belongs_to",
+            "name": "belongs_to",
+            "active_record": "OverridingAssociationsTest::DifferentPeopleList"
           },
           "inner": [
             {
@@ -8076,7 +8080,6 @@
             }
           ],
           "passed": true,
-          "opaque": true,
           "statements": [
             {
               "sql": "BEGIN deferred TRANSACTION",
@@ -8160,10 +8163,14 @@
           "occurrence": 0,
           "kind": "refute_equal",
           "expected": {
-            "__opaque": "ActiveRecord::Reflection::HasAndBelongsToManyReflection"
+            "__reflection": "has_and_belongs_to_many",
+            "name": "has_and_belongs_to_many",
+            "active_record": "OverridingAssociationsTest::PeopleList"
           },
           "value": {
-            "__opaque": "ActiveRecord::Reflection::HasAndBelongsToManyReflection"
+            "__reflection": "has_and_belongs_to_many",
+            "name": "has_and_belongs_to_many",
+            "active_record": "OverridingAssociationsTest::DifferentPeopleList"
           },
           "inner": [
             {
@@ -8176,7 +8183,6 @@
             }
           ],
           "passed": true,
-          "opaque": true,
           "statements": [
             {
               "sql": "BEGIN deferred TRANSACTION",
@@ -8260,10 +8266,14 @@
           "occurrence": 0,
           "kind": "refute_equal",
           "expected": {
-            "__opaque": "ActiveRecord::Reflection::HasManyReflection"
+            "__reflection": "has_many",
+            "name": "has_many",
+            "active_record": "OverridingAssociationsTest::PeopleList"
           },
           "value": {
-            "__opaque": "ActiveRecord::Reflection::HasManyReflection"
+            "__reflection": "has_many",
+            "name": "has_many",
+            "active_record": "OverridingAssociationsTest::DifferentPeopleList"
           },
           "inner": [
             {
@@ -8276,7 +8286,6 @@
             }
           ],
           "passed": true,
-          "opaque": true,
           "statements": [
             {
               "sql": "BEGIN deferred TRANSACTION",
@@ -8304,10 +8313,14 @@
           "occurrence": 0,
           "kind": "refute_equal",
           "expected": {
-            "__opaque": "ActiveRecord::Reflection::HasOneReflection"
+            "__reflection": "has_one",
+            "name": "has_one",
+            "active_record": "OverridingAssociationsTest::PeopleList"
           },
           "value": {
-            "__opaque": "ActiveRecord::Reflection::HasOneReflection"
+            "__reflection": "has_one",
+            "name": "has_one",
+            "active_record": "OverridingAssociationsTest::DifferentPeopleList"
           },
           "inner": [
             {
@@ -8320,7 +8333,6 @@
             }
           ],
           "passed": true,
-          "opaque": true,
           "statements": [
             {
               "sql": "BEGIN deferred TRANSACTION",
@@ -8770,10 +8782,10 @@
           "occurrence": 0,
           "kind": "assert",
           "value": {
-            "__opaque": "Proc"
+            "__proc": 55,
+            "lambda": false
           },
           "passed": true,
-          "opaque": true,
           "statements": [
 
           ]
@@ -9091,7 +9103,7 @@
               "binds": [
                 1,
                 "A new comment",
-                "2026-12-02 16:56:20.616516"
+                "2026-12-02 17:02:42.531087"
               ]
             },
             {
@@ -9146,7 +9158,7 @@
                 "origin_id": null,
                 "origin_type": null,
                 "developer_id": null,
-                "updated_at": "2026-12-02T16:56:19.868507Z",
+                "updated_at": "2026-12-02T17:02:41.775077Z",
                 "deleted_at": null,
                 "comments": null,
                 "company": null
@@ -9170,7 +9182,7 @@
                 "origin_id": null,
                 "origin_type": null,
                 "developer_id": null,
-                "updated_at": "2026-12-02T16:56:19.868507Z",
+                "updated_at": "2026-12-02T17:02:41.775077Z",
                 "deleted_at": null,
                 "comments": null,
                 "company": null
@@ -9194,7 +9206,7 @@
                 "origin_id": null,
                 "origin_type": null,
                 "developer_id": null,
-                "updated_at": "2026-12-02T16:56:20.616516Z",
+                "updated_at": "2026-12-02T17:02:42.531087Z",
                 "deleted_at": null,
                 "comments": null,
                 "company": null
@@ -9222,7 +9234,7 @@
                   "origin_id": null,
                   "origin_type": null,
                   "developer_id": null,
-                  "updated_at": "2026-12-02T16:56:19.868507Z",
+                  "updated_at": "2026-12-02T17:02:41.775077Z",
                   "deleted_at": null,
                   "comments": null,
                   "company": null
@@ -9246,7 +9258,7 @@
                   "origin_id": null,
                   "origin_type": null,
                   "developer_id": null,
-                  "updated_at": "2026-12-02T16:56:19.868507Z",
+                  "updated_at": "2026-12-02T17:02:41.775077Z",
                   "deleted_at": null,
                   "comments": null,
                   "company": null
@@ -9270,7 +9282,7 @@
                   "origin_id": null,
                   "origin_type": null,
                   "developer_id": null,
-                  "updated_at": "2026-12-02T16:56:20.616516Z",
+                  "updated_at": "2026-12-02T17:02:42.531087Z",
                   "deleted_at": null,
                   "comments": null,
                   "company": null
@@ -9867,8 +9879,8 @@
                 4,
                 "PublishedBook",
                 "12345",
-                "2026-12-02 16:56:20.731064",
-                "2026-12-02 16:56:20.731064",
+                "2026-12-02 17:02:42.643067",
+                "2026-12-02 17:02:42.643067",
                 "2026-12-02"
               ]
             },
@@ -9903,8 +9915,8 @@
                 5,
                 "Book",
                 "67890",
-                "2026-12-02 16:56:20.734477",
-                "2026-12-02 16:56:20.734477",
+                "2026-12-02 17:02:42.646328",
+                "2026-12-02 17:02:42.646328",
                 "2026-12-02"
               ]
             },
@@ -10950,7 +10962,7 @@
                     "origin_id": null,
                     "origin_type": null,
                     "developer_id": null,
-                    "updated_at": "2026-12-02T16:56:19.868507Z",
+                    "updated_at": "2026-12-02T17:02:41.775077Z",
                     "deleted_at": null,
                     "comments": null,
                     "company": null
@@ -10974,7 +10986,7 @@
                     "origin_id": null,
                     "origin_type": null,
                     "developer_id": null,
-                    "updated_at": "2026-12-02T16:56:19.868507Z",
+                    "updated_at": "2026-12-02T17:02:41.775077Z",
                     "deleted_at": null,
                     "comments": null,
                     "company": null
@@ -12133,8 +12145,8 @@
               "sql": "INSERT INTO \"books\" (\"created_at\", \"updated_at\", \"updated_on\") VALUES (?, ?, ?) RETURNING \"id\"",
               "name": "Book Create",
               "binds": [
-                "2026-12-02 16:56:20.501492",
-                "2026-12-02 16:56:20.501492",
+                "2026-12-02 17:02:42.418477",
+                "2026-12-02 17:02:42.418477",
                 "2026-12-02"
               ]
             },
@@ -12463,7 +12475,7 @@
               "name": null
             },
             {
-              "sql": "DELETE FROM \"books\";\nDELETE FROM \"cpk_authors\";\nDELETE FROM \"cpk_order_agreements\";\nDELETE FROM \"dogs\";\nDELETE FROM \"essays\";\nDELETE FROM \"member_details\";\nDELETE FROM \"organizations\";\nDELETE FROM \"taggings\";\nDELETE FROM \"tags\";\nINSERT INTO \"books\" (\"id\", \"author_id\", \"format\", \"format_record_id\", \"format_record_type\", \"name\", \"status\", \"last_read\", \"nullable_status\", \"language\", \"author_visibility\", \"illustrator_visibility\", \"font_size\", \"difficulty\", \"rating\", \"cover\", \"symbol_status\", \"isbn\", \"external_id\", \"original_name\", \"published_on\", \"boolean_status\", \"tags_count\", \"created_at\", \"updated_at\", \"updated_on\") VALUES (1, 1, 'paperback', NULL, NULL, 'Agile Web Development with Rails', 2, 3, NULL, 0, 0, 0, 1, 1, NULL, 'soft', 'proposed', NULL, NULL, NULL, NULL, TRUE, '0', '2026-12-02 16:56:20.418648', '2026-12-02 16:56:20.418648', '2026-12-02'), (2, 1, 'ebook', NULL, NULL, 'Ruby for Rails', 0, 2, NULL, '0', '0', '0', '0', '0', NULL, 'hard', 'proposed', NULL, NULL, NULL, NULL, NULL, '0', '2026-12-02 16:56:20.418648', '2026-12-02 16:56:20.418648', '2026-12-02'), (3, 1, 'hardcover', NULL, NULL, 'Domain-Driven Design', 2, NULL, NULL, '0', '0', '0', '0', '0', NULL, 'hard', 'proposed', NULL, NULL, NULL, NULL, NULL, '0', '2026-12-02 16:56:20.418648', '2026-12-02 16:56:20.418648', '2026-12-02'), (4, 1, NULL, NULL, NULL, 'Thoughtleadering', '0', '0', NULL, '0', '0', '0', '0', '0', NULL, 'hard', 'proposed', NULL, NULL, NULL, NULL, NULL, '0', '2026-12-02 16:56:20.418648', '2026-12-02 16:56:20.418648', '2026-12-02');\nINSERT INTO \"cpk_authors\" (\"id\", \"name\") VALUES (550090038, 'Alice'), (897359124, 'Bob');\nINSERT INTO \"cpk_order_agreements\" (\"id\", \"order_id\", \"signature\") VALUES (272881403, NULL, 'abc123'), (1004919405, NULL, 'xyz789'), (390138791, 115020421, 'def321');\nINSERT INTO \"dogs\" (\"id\", \"trainer_id\", \"breeder_id\", \"dog_lover_id\", \"alias\") VALUES (1, 1, NULL, 2, NULL);\nINSERT INTO \"essays\" (\"id\", \"type\", \"name\", \"writer_id\", \"writer_type\", \"category_id\", \"author_id\", \"book_id\") VALUES (868201481, NULL, 'A Modest Proposal', 'David', 'Author', 'General', 'David', NULL), (921819970, NULL, 'Stay Home', 'Mary', 'Author', NULL, NULL, NULL), (606697136, NULL, 'Connecting The Dots', 'Steve', 'Human', NULL, NULL, NULL);\nINSERT INTO \"member_details\" (\"id\", \"member_id\", \"organization_id\", \"extra_data\") VALUES (1, 1, 61818053, NULL), (2, 2, 61818053, NULL);\nINSERT INTO \"organizations\" (\"id\", \"name\") VALUES (61818053, 'No Such Agency'), (467475935, 'Discordians');\nINSERT INTO \"taggings\" (\"id\", \"tag_id\", \"super_tag_id\", \"taggable_type\", \"taggable_id\", \"comment\", \"type\") VALUES (1, 1, 2, 'Post', 1, NULL, NULL), (2, 1, NULL, 'Post', 2, NULL, NULL), (3, 1, NULL, 'FakeModel', 1, NULL, NULL), (4, 1, NULL, 'Item', 1, NULL, NULL), (5, 1, NULL, NULL, NULL, NULL, NULL), (6, 2, NULL, 'Post', 8, NULL, NULL), (7, 2, NULL, 'Post', 9, NULL, NULL), (8, 3, NULL, 'Post', 8, 'first', NULL), (9, 3, NULL, 'Post', 8, 'second', NULL), (10, 3, NULL, 'Post', 10, 'first', NULL), (11, 3, NULL, 'Post', 11, 'first', NULL), (12, NULL, NULL, 'Rating', 2, NULL, NULL), (13, NULL, NULL, 'Rating', 1, NULL, NULL);\nINSERT INTO \"tags\" (\"id\", \"name\", \"taggings_count\") VALUES (1, 'General', '0'), (2, 'Misc', '0'), (3, 'Blue', '0')",
+              "sql": "DELETE FROM \"books\";\nDELETE FROM \"cpk_authors\";\nDELETE FROM \"cpk_order_agreements\";\nDELETE FROM \"dogs\";\nDELETE FROM \"essays\";\nDELETE FROM \"member_details\";\nDELETE FROM \"organizations\";\nDELETE FROM \"taggings\";\nDELETE FROM \"tags\";\nINSERT INTO \"books\" (\"id\", \"author_id\", \"format\", \"format_record_id\", \"format_record_type\", \"name\", \"status\", \"last_read\", \"nullable_status\", \"language\", \"author_visibility\", \"illustrator_visibility\", \"font_size\", \"difficulty\", \"rating\", \"cover\", \"symbol_status\", \"isbn\", \"external_id\", \"original_name\", \"published_on\", \"boolean_status\", \"tags_count\", \"created_at\", \"updated_at\", \"updated_on\") VALUES (1, 1, 'paperback', NULL, NULL, 'Agile Web Development with Rails', 2, 3, NULL, 0, 0, 0, 1, 1, NULL, 'soft', 'proposed', NULL, NULL, NULL, NULL, TRUE, '0', '2026-12-02 17:02:42.331755', '2026-12-02 17:02:42.331755', '2026-12-02'), (2, 1, 'ebook', NULL, NULL, 'Ruby for Rails', 0, 2, NULL, '0', '0', '0', '0', '0', NULL, 'hard', 'proposed', NULL, NULL, NULL, NULL, NULL, '0', '2026-12-02 17:02:42.331755', '2026-12-02 17:02:42.331755', '2026-12-02'), (3, 1, 'hardcover', NULL, NULL, 'Domain-Driven Design', 2, NULL, NULL, '0', '0', '0', '0', '0', NULL, 'hard', 'proposed', NULL, NULL, NULL, NULL, NULL, '0', '2026-12-02 17:02:42.331755', '2026-12-02 17:02:42.331755', '2026-12-02'), (4, 1, NULL, NULL, NULL, 'Thoughtleadering', '0', '0', NULL, '0', '0', '0', '0', '0', NULL, 'hard', 'proposed', NULL, NULL, NULL, NULL, NULL, '0', '2026-12-02 17:02:42.331755', '2026-12-02 17:02:42.331755', '2026-12-02');\nINSERT INTO \"cpk_authors\" (\"id\", \"name\") VALUES (550090038, 'Alice'), (897359124, 'Bob');\nINSERT INTO \"cpk_order_agreements\" (\"id\", \"order_id\", \"signature\") VALUES (272881403, NULL, 'abc123'), (1004919405, NULL, 'xyz789'), (390138791, 115020421, 'def321');\nINSERT INTO \"dogs\" (\"id\", \"trainer_id\", \"breeder_id\", \"dog_lover_id\", \"alias\") VALUES (1, 1, NULL, 2, NULL);\nINSERT INTO \"essays\" (\"id\", \"type\", \"name\", \"writer_id\", \"writer_type\", \"category_id\", \"author_id\", \"book_id\") VALUES (868201481, NULL, 'A Modest Proposal', 'David', 'Author', 'General', 'David', NULL), (921819970, NULL, 'Stay Home', 'Mary', 'Author', NULL, NULL, NULL), (606697136, NULL, 'Connecting The Dots', 'Steve', 'Human', NULL, NULL, NULL);\nINSERT INTO \"member_details\" (\"id\", \"member_id\", \"organization_id\", \"extra_data\") VALUES (1, 1, 61818053, NULL), (2, 2, 61818053, NULL);\nINSERT INTO \"organizations\" (\"id\", \"name\") VALUES (61818053, 'No Such Agency'), (467475935, 'Discordians');\nINSERT INTO \"taggings\" (\"id\", \"tag_id\", \"super_tag_id\", \"taggable_type\", \"taggable_id\", \"comment\", \"type\") VALUES (1, 1, 2, 'Post', 1, NULL, NULL), (2, 1, NULL, 'Post', 2, NULL, NULL), (3, 1, NULL, 'FakeModel', 1, NULL, NULL), (4, 1, NULL, 'Item', 1, NULL, NULL), (5, 1, NULL, NULL, NULL, NULL, NULL), (6, 2, NULL, 'Post', 8, NULL, NULL), (7, 2, NULL, 'Post', 9, NULL, NULL), (8, 3, NULL, 'Post', 8, 'first', NULL), (9, 3, NULL, 'Post', 8, 'second', NULL), (10, 3, NULL, 'Post', 10, 'first', NULL), (11, 3, NULL, 'Post', 11, 'first', NULL), (12, NULL, NULL, 'Rating', 2, NULL, NULL), (13, NULL, NULL, 'Rating', 1, NULL, NULL);\nINSERT INTO \"tags\" (\"id\", \"name\", \"taggings_count\") VALUES (1, 'General', '0'), (2, 'Misc', '0'), (3, 'Blue', '0')",
               "name": "Fixtures Load"
             },
             {
@@ -13121,7 +13133,7 @@
               "binds": [
                 1,
                 "Hi David!",
-                "2026-12-02 16:56:20.449165"
+                "2026-12-02 17:02:42.364063"
               ]
             },
             {
@@ -13154,7 +13166,7 @@
               "binds": [
                 1,
                 "This comment mentions david",
-                "2026-12-02 16:56:20.451647"
+                "2026-12-02 17:02:42.366699"
               ]
             },
             {
@@ -13273,7 +13285,7 @@
                 "origin_id": null,
                 "origin_type": null,
                 "developer_id": null,
-                "updated_at": "2026-12-02T16:56:20.449165Z",
+                "updated_at": "2026-12-02T17:02:42.364063Z",
                 "deleted_at": null,
                 "comments": null,
                 "company": null
@@ -13297,7 +13309,7 @@
                 "origin_id": null,
                 "origin_type": null,
                 "developer_id": null,
-                "updated_at": "2026-12-02T16:56:20.451647Z",
+                "updated_at": "2026-12-02T17:02:42.366699Z",
                 "deleted_at": null,
                 "comments": null,
                 "company": null
@@ -13323,7 +13335,7 @@
                 "origin_id": null,
                 "origin_type": null,
                 "developer_id": null,
-                "updated_at": "2026-12-02T16:56:20.449165Z",
+                "updated_at": "2026-12-02T17:02:42.364063Z",
                 "deleted_at": null,
                 "comments": null,
                 "company": null
@@ -13347,7 +13359,7 @@
                 "origin_id": null,
                 "origin_type": null,
                 "developer_id": null,
-                "updated_at": "2026-12-02T16:56:20.451647Z",
+                "updated_at": "2026-12-02T17:02:42.366699Z",
                 "deleted_at": null,
                 "comments": null,
                 "company": null
@@ -13831,7 +13843,7 @@
                 "origin_id": null,
                 "origin_type": null,
                 "developer_id": null,
-                "updated_at": "2026-12-02T16:56:19.868507Z",
+                "updated_at": "2026-12-02T17:02:41.775077Z",
                 "deleted_at": null,
                 "comments": null,
                 "company": null
@@ -13859,7 +13871,7 @@
                   "origin_id": null,
                   "origin_type": null,
                   "developer_id": null,
-                  "updated_at": "2026-12-02T16:56:19.868507Z",
+                  "updated_at": "2026-12-02T17:02:41.775077Z",
                   "deleted_at": null,
                   "comments": null,
                   "company": null
@@ -14216,7 +14228,7 @@
               "binds": [
                 12,
                 "hi!",
-                "2026-12-02 16:56:20.644142"
+                "2026-12-02 17:02:42.558155"
               ]
             },
             {
@@ -14241,7 +14253,7 @@
               "binds": [
                 12,
                 "hello!",
-                "2026-12-02 16:56:20.645765"
+                "2026-12-02 17:02:42.559814"
               ]
             },
             {
@@ -14266,7 +14278,7 @@
               "binds": [
                 14,
                 "HI BOB!",
-                "2026-12-02 16:56:20.647271"
+                "2026-12-02 17:02:42.561239"
               ]
             },
             {
@@ -14394,7 +14406,7 @@
                 "origin_id": null,
                 "origin_type": null,
                 "developer_id": null,
-                "updated_at": "2026-12-02T16:56:20.644142Z",
+                "updated_at": "2026-12-02T17:02:42.558155Z",
                 "deleted_at": null,
                 "comments": null,
                 "company": null
@@ -14418,7 +14430,7 @@
                 "origin_id": null,
                 "origin_type": null,
                 "developer_id": null,
-                "updated_at": "2026-12-02T16:56:20.645765Z",
+                "updated_at": "2026-12-02T17:02:42.559814Z",
                 "deleted_at": null,
                 "comments": null,
                 "company": null
@@ -14444,7 +14456,7 @@
                 "origin_id": null,
                 "origin_type": null,
                 "developer_id": null,
-                "updated_at": "2026-12-02T16:56:20.644142Z",
+                "updated_at": "2026-12-02T17:02:42.558155Z",
                 "deleted_at": null,
                 "comments": null,
                 "company": null
@@ -14468,7 +14480,7 @@
                 "origin_id": null,
                 "origin_type": null,
                 "developer_id": null,
-                "updated_at": "2026-12-02T16:56:20.645765Z",
+                "updated_at": "2026-12-02T17:02:42.559814Z",
                 "deleted_at": null,
                 "comments": null,
                 "company": null
@@ -14540,7 +14552,7 @@
                 "origin_id": null,
                 "origin_type": null,
                 "developer_id": null,
-                "updated_at": "2026-12-02T16:56:20.647271Z",
+                "updated_at": "2026-12-02T17:02:42.561239Z",
                 "deleted_at": null,
                 "comments": null,
                 "company": null
@@ -14568,7 +14580,7 @@
                   "origin_id": null,
                   "origin_type": null,
                   "developer_id": null,
-                  "updated_at": "2026-12-02T16:56:20.647271Z",
+                  "updated_at": "2026-12-02T17:02:42.561239Z",
                   "deleted_at": null,
                   "comments": null,
                   "company": null
@@ -14898,8 +14910,8 @@
               "shop_id": 594381122,
               "status": "paid",
               "books_count": 0,
-              "created_at": "2026-12-02T16:56:20.127711Z",
-              "updated_at": "2026-12-02T16:56:20.127711Z"
+              "created_at": "2026-12-02T17:02:42.032878Z",
+              "updated_at": "2026-12-02T17:02:42.032878Z"
             }
           },
           "value": {
@@ -14909,8 +14921,8 @@
               "shop_id": 594381122,
               "status": "paid",
               "books_count": 0,
-              "created_at": "2026-12-02T16:56:20.127711Z",
-              "updated_at": "2026-12-02T16:56:20.127711Z"
+              "created_at": "2026-12-02T17:02:42.032878Z",
+              "updated_at": "2026-12-02T17:02:42.032878Z"
             }
           },
           "inner": [
@@ -15027,8 +15039,8 @@
               "shop_id": 594381122,
               "status": "paid",
               "books_count": 0,
-              "created_at": "2026-12-02T16:56:20.127711Z",
-              "updated_at": "2026-12-02T16:56:20.127711Z"
+              "created_at": "2026-12-02T17:02:42.032878Z",
+              "updated_at": "2026-12-02T17:02:42.032878Z"
             }
           },
           "value": {
@@ -15038,8 +15050,8 @@
               "shop_id": 594381122,
               "status": "paid",
               "books_count": 0,
-              "created_at": "2026-12-02T16:56:20.127711Z",
-              "updated_at": "2026-12-02T16:56:20.127711Z"
+              "created_at": "2026-12-02T17:02:42.032878Z",
+              "updated_at": "2026-12-02T17:02:42.032878Z"
             }
           },
           "inner": [
@@ -15340,7 +15352,7 @@
               "name": "Invoice Create",
               "binds": [
                 20,
-                "2026-12-02 16:56:20.552629"
+                "2026-12-02 17:02:42.471193"
               ]
             },
             {
@@ -15387,7 +15399,7 @@
               "sql": "UPDATE \"invoices\" SET \"updated_at\" = ? WHERE \"invoices\".\"id\" = ?",
               "name": "Invoice Update",
               "binds": [
-                "2026-12-02 16:56:20.554902",
+                "2026-12-02 17:02:42.472573",
                 1
               ]
             },
@@ -15806,8 +15818,8 @@
               "catchphrase": "#1 pirate!",
               "parrot_id": null,
               "non_validated_parrot_id": null,
-              "created_on": "2026-12-02T16:56:19.915349Z",
-              "updated_on": "2026-12-02T16:56:19.915349Z"
+              "created_on": "2026-12-02T17:02:41.819407Z",
+              "updated_on": "2026-12-02T17:02:41.819407Z"
             }
           },
           "passed": true,
@@ -15951,8 +15963,8 @@
               "catchphrase": "#1 pirate!",
               "parrot_id": null,
               "non_validated_parrot_id": null,
-              "created_on": "2026-12-02T16:56:19.915349Z",
-              "updated_on": "2026-12-02T16:56:19.915349Z"
+              "created_on": "2026-12-02T17:02:41.819407Z",
+              "updated_on": "2026-12-02T17:02:41.819407Z"
             }
           },
           "passed": true,
@@ -15978,7 +15990,7 @@
               "name": null
             },
             {
-              "sql": "DELETE FROM \"parrots\";\nDELETE FROM \"parrots_treasures\";\nDELETE FROM \"parrots_pirates\";\nDELETE FROM \"pirates\";\nDELETE FROM \"treasures\";\nINSERT INTO \"parrots\" (\"id\", \"name\", \"breed\", \"color\", \"parrot_sti_class\", \"killer_id\", \"updated_count\", \"integer\", \"created_at\", \"created_on\", \"updated_at\", \"updated_on\") VALUES (380982691, 'Curious George', 1, NULL, 'LiveParrot', NULL, '0', '0', '2026-12-02 16:56:19', '2026-12-02 16:56:19', '2026-12-02 16:56:19', '2026-12-02 16:56:19'), (380424410, 'King Louis', 0, NULL, 'LiveParrot', NULL, '0', '0', '2026-12-02 16:56:19', '2026-12-02 16:56:19', '2026-12-02 16:56:19', '2026-12-02 16:56:19'), (784118866, 'frederick', 0, NULL, 'LiveParrot', NULL, '0', '0', '2026-12-02 16:56:19', '2026-12-02 16:56:19', '2026-12-02 16:56:19', '2026-12-02 16:56:19'), (4, 'polly', '0', NULL, 'DeadParrot', 959118195, '0', '0', '2026-12-02 16:56:19', '2026-12-02 16:56:19', '2026-12-02 16:56:19', '2026-12-02 16:56:19'), (136705135, NULL, 1, NULL, 'LiveParrot', NULL, '0', '0', '2026-12-02 16:56:19', '2026-12-02 16:56:19', '2026-12-02 16:56:19', '2026-12-02 16:56:19');\nINSERT INTO \"parrots_treasures\" (\"parrot_id\", \"treasure_id\") VALUES (380982691, 307951437), (380982691, 25772709), (380424410, 307951437), (380424410, 25772709), (4, 25772709), (4, 207281424), (136705135, 25772709), (136705135, 207281424);\nINSERT INTO \"parrots_pirates\" (\"parrot_id\", \"pirate_id\") VALUES (380982691, 959118195), (380424410, 959118195);\nINSERT INTO \"pirates\" (\"id\", \"catchphrase\", \"parrot_id\", \"non_validated_parrot_id\", \"created_on\", \"updated_on\") VALUES (959118195, 'Yar.', 380982691, NULL, '2026-12-02 16:56:19.915349', '2026-12-02 16:56:19.915349'), (812997556, 'Avast!', 380424410, NULL, '2004-01-01 00:00:00', '2004-01-01 00:00:00'), (645198450, 'X marks the spot!', NULL, NULL, '2026-12-02 16:56:19.915349', '2026-12-02 16:56:19.915349'), (64810937, '#1 pirate!', NULL, NULL, '2026-12-02 16:56:19.915349', '2026-12-02 16:56:19.915349');\nINSERT INTO \"treasures\" (\"id\", \"name\", \"type\", \"looter_type\", \"looter_id\", \"ship_id\") VALUES (307951437, 'diamond', NULL, NULL, NULL, NULL), (25772709, 'sapphire', NULL, 'Pirate', 812997556, NULL), (207281424, 'ruby', NULL, 'Parrot', 380424410, NULL), (1, 'emerald', NULL, NULL, NULL, NULL)",
+              "sql": "DELETE FROM \"parrots\";\nDELETE FROM \"parrots_treasures\";\nDELETE FROM \"parrots_pirates\";\nDELETE FROM \"pirates\";\nDELETE FROM \"treasures\";\nINSERT INTO \"parrots\" (\"id\", \"name\", \"breed\", \"color\", \"parrot_sti_class\", \"killer_id\", \"updated_count\", \"integer\", \"created_at\", \"created_on\", \"updated_at\", \"updated_on\") VALUES (380982691, 'Curious George', 1, NULL, 'LiveParrot', NULL, '0', '0', '2026-12-02 17:02:41', '2026-12-02 17:02:41', '2026-12-02 17:02:41', '2026-12-02 17:02:41'), (380424410, 'King Louis', 0, NULL, 'LiveParrot', NULL, '0', '0', '2026-12-02 17:02:41', '2026-12-02 17:02:41', '2026-12-02 17:02:41', '2026-12-02 17:02:41'), (784118866, 'frederick', 0, NULL, 'LiveParrot', NULL, '0', '0', '2026-12-02 17:02:41', '2026-12-02 17:02:41', '2026-12-02 17:02:41', '2026-12-02 17:02:41'), (4, 'polly', '0', NULL, 'DeadParrot', 959118195, '0', '0', '2026-12-02 17:02:41', '2026-12-02 17:02:41', '2026-12-02 17:02:41', '2026-12-02 17:02:41'), (136705135, NULL, 1, NULL, 'LiveParrot', NULL, '0', '0', '2026-12-02 17:02:41', '2026-12-02 17:02:41', '2026-12-02 17:02:41', '2026-12-02 17:02:41');\nINSERT INTO \"parrots_treasures\" (\"parrot_id\", \"treasure_id\") VALUES (380982691, 307951437), (380982691, 25772709), (380424410, 307951437), (380424410, 25772709), (4, 25772709), (4, 207281424), (136705135, 25772709), (136705135, 207281424);\nINSERT INTO \"parrots_pirates\" (\"parrot_id\", \"pirate_id\") VALUES (380982691, 959118195), (380424410, 959118195);\nINSERT INTO \"pirates\" (\"id\", \"catchphrase\", \"parrot_id\", \"non_validated_parrot_id\", \"created_on\", \"updated_on\") VALUES (959118195, 'Yar.', 380982691, NULL, '2026-12-02 17:02:41.819407', '2026-12-02 17:02:41.819407'), (812997556, 'Avast!', 380424410, NULL, '2004-01-01 00:00:00', '2004-01-01 00:00:00'), (645198450, 'X marks the spot!', NULL, NULL, '2026-12-02 17:02:41.819407', '2026-12-02 17:02:41.819407'), (64810937, '#1 pirate!', NULL, NULL, '2026-12-02 17:02:41.819407', '2026-12-02 17:02:41.819407');\nINSERT INTO \"treasures\" (\"id\", \"name\", \"type\", \"looter_type\", \"looter_id\", \"ship_id\") VALUES (307951437, 'diamond', NULL, NULL, NULL, NULL), (25772709, 'sapphire', NULL, 'Pirate', 812997556, NULL), (207281424, 'ruby', NULL, 'Parrot', 380424410, NULL), (1, 'emerald', NULL, NULL, NULL, NULL)",
               "name": "Fixtures Load"
             },
             {
@@ -16137,8 +16149,8 @@
               "catchphrase": "#1 pirate!",
               "parrot_id": null,
               "non_validated_parrot_id": null,
-              "created_on": "2026-12-02T16:56:19.915349Z",
-              "updated_on": "2026-12-02T16:56:19.915349Z"
+              "created_on": "2026-12-02T17:02:41.819407Z",
+              "updated_on": "2026-12-02T17:02:41.819407Z"
             }
           },
           "passed": true,
@@ -16299,8 +16311,8 @@
               "catchphrase": "#1 pirate!",
               "parrot_id": null,
               "non_validated_parrot_id": null,
-              "created_on": "2026-12-02T16:56:19.915349Z",
-              "updated_on": "2026-12-02T16:56:19.915349Z"
+              "created_on": "2026-12-02T17:02:41.819407Z",
+              "updated_on": "2026-12-02T17:02:41.819407Z"
             }
           },
           "passed": true,
@@ -16445,8 +16457,8 @@
               "catchphrase": "#1 pirate!",
               "parrot_id": null,
               "non_validated_parrot_id": null,
-              "created_on": "2026-12-02T16:56:19.915349Z",
-              "updated_on": "2026-12-02T16:56:19.915349Z"
+              "created_on": "2026-12-02T17:02:41.819407Z",
+              "updated_on": "2026-12-02T17:02:41.819407Z"
             }
           },
           "passed": true,

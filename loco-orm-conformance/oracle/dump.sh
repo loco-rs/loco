@@ -12,7 +12,8 @@ export BUNDLE_GEMFILE="$HERE/Gemfile" ORACLE_AR_ROOT="$AR" ORACLE_WORKDIR="$WORK
 export ARCONFIG="$WORK/arconfig.yml"
 erb "$HERE/config/arconfig.yml.erb" > "$ARCONFIG"
 cd "$WORK"
-for adapter in "${@:-sqlite3 postgresql trilogy}"; do
+[ $# -eq 0 ] && set -- sqlite3 postgresql trilogy
+for adapter in "$@"; do
   case "$adapter" in sqlite3) n=sqlite;; postgresql) n=postgres;; trilogy) n=mysql;; esac
   bundle exec ruby "$HERE/bin/fresh_db.rb" "$adapter"
   if [ "$adapter" = sqlite3 ]; then

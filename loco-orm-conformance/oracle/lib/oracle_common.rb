@@ -106,6 +106,8 @@ module Oracle
       when Set then { "__set" => v.map { |x| ser(x, depth + 1) } }
       when Range then { "__range" => [ser(v.begin, depth + 1), ser(v.end, depth + 1), v.exclude_end?] }
       when Class, Module then { "__class" => v.name }
+      when Regexp then { "__regexp" => v.source, "options" => v.options }
+      when Proc then { "__proc" => v.source_location&.last, "lambda" => v.lambda? }
       when Exception then { "__exception" => v.class.name, "message" => v.message.to_s[0, 500] }
       else
         ser_other(v, depth)
@@ -134,6 +136,8 @@ module Oracle
         { "__duration" => v.iso8601 }
       elsif defined?(ActiveRecord::Base) && v.is_a?(ActiveRecord::Base)
         { "__record" => v.class.name, "attributes" => ser(v.attributes, depth + 1) }
+      elsif defined?(ActiveRecord::Reflection::MacroReflection) && v.is_a?(ActiveRecord::Reflection::MacroReflection)
+        { "__reflection" => v.macro.to_s, "name" => v.name.to_s, "active_record" => v.active_record&.name }
       elsif defined?(ActiveRecord::Result) && v.is_a?(ActiveRecord::Result)
         { "__result" => { "columns" => v.columns, "rows" => ser(v.rows, depth + 1) } }
       elsif defined?(ActiveModel::Errors) && v.is_a?(ActiveModel::Errors)

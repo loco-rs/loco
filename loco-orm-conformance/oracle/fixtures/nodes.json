@@ -48,35 +48,35 @@
           "tree_id": 1,
           "parent_id": null,
           "name": "Grand Parent",
-          "updated_at": "2026-12-02T17:00:33.511193Z"
+          "updated_at": "2026-12-02T17:01:03.836979Z"
         },
         {
           "id": 2,
           "tree_id": 1,
           "parent_id": 1,
           "name": "Parent A",
-          "updated_at": "2026-12-02T17:00:33.511193Z"
+          "updated_at": "2026-12-02T17:01:03.836979Z"
         },
         {
           "id": 3,
           "tree_id": 1,
           "parent_id": 1,
           "name": "Parent B",
-          "updated_at": "2026-12-02T17:00:33.511193Z"
+          "updated_at": "2026-12-02T17:01:03.836979Z"
         },
         {
           "id": 4,
           "tree_id": 1,
           "parent_id": 2,
           "name": "Child one",
-          "updated_at": "2026-12-02T17:00:33.511193Z"
+          "updated_at": "2026-12-02T17:01:03.836979Z"
         },
         {
           "id": 5,
           "tree_id": 1,
           "parent_id": 2,
           "name": "Child two",
-          "updated_at": "2026-12-02T17:00:33.511193Z"
+          "updated_at": "2026-12-02T17:01:03.836979Z"
         }
       ],
       "volatile_columns": [

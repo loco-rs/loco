@@ -215,7 +215,7 @@ Indexes: `ix_entries_account (account_id, journal_id)`.
 | INV-G02 | Every journal has at least 2 entries. |
 | INV-G03 | An entry's currency equals its account's currency, and its account belongs to the journal's book. |
 | INV-G04 | `accounts.balance` = sum of its entries in posted journals, and `entries_count` = their number. |
-| INV-G05 | Header and closed accounts have no entries dated after `closed_at` (headers: none at all). |
+| INV-G05 | Header accounts have no entries; a closed account has no entries in journals created after its `closed_at`. |
 | INV-G06 | A journal's `effective_date` lies in its period, and the period belongs to the journal's book. |
 | INV-G07 | A closed period contains no pending journals. |
 | INV-G08 | `posted_at` is set iff `status` is `posted`. |

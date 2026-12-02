@@ -61,7 +61,7 @@
           "credit_limit": 50,
           "status": "active",
           "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa": null,
-          "updated_at": "2026-12-02T17:00:29.963072Z"
+          "updated_at": "2026-12-02T17:01:00.324225Z"
         },
         {
           "id": 2,
@@ -70,7 +70,7 @@
           "credit_limit": 50,
           "status": null,
           "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa": null,
-          "updated_at": "2026-12-02T17:00:29.963072Z"
+          "updated_at": "2026-12-02T17:01:00.324225Z"
         },
         {
           "id": 3,
@@ -79,7 +79,7 @@
           "credit_limit": 50,
           "status": "suspended",
           "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa": null,
-          "updated_at": "2026-12-02T17:00:29.963072Z"
+          "updated_at": "2026-12-02T17:01:00.324225Z"
         },
         {
           "id": 4,
@@ -88,7 +88,7 @@
           "credit_limit": 60,
           "status": "trial",
           "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa": null,
-          "updated_at": "2026-12-02T17:00:29.963072Z"
+          "updated_at": "2026-12-02T17:01:00.324225Z"
         },
         {
           "id": 5,
@@ -97,7 +97,7 @@
           "credit_limit": 55,
           "status": "active",
           "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa": null,
-          "updated_at": "2026-12-02T17:00:29.963072Z"
+          "updated_at": "2026-12-02T17:01:00.324225Z"
         },
         {
           "id": 6,
@@ -106,7 +106,7 @@
           "credit_limit": 53,
           "status": "trial",
           "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa": null,
-          "updated_at": "2026-12-02T17:00:29.963072Z"
+          "updated_at": "2026-12-02T17:01:00.324225Z"
         }
       ],
       "volatile_columns": [

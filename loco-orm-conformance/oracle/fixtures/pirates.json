@@ -2,5 +2,88 @@
   "set": "pirates",
   "model_class": "Pirate",
   "table": "pirates",
-  "error": "ArgumentError: comparison of Array with Array failed"
+  "labels": {
+    "1": 64810937,
+    "blackbeard": 959118195,
+    "mark": 645198450,
+    "redbeard": 812997556
+  },
+  "tables": [
+    {
+      "table": "pirates",
+      "primary_key": [
+        "id"
+      ],
+      "columns": [
+        {
+          "name": "id",
+          "sql_type": "INTEGER",
+          "null": false
+        },
+        {
+          "name": "catchphrase",
+          "sql_type": "varchar",
+          "null": true
+        },
+        {
+          "name": "parrot_id",
+          "sql_type": "INTEGER",
+          "null": true
+        },
+        {
+          "name": "non_validated_parrot_id",
+          "sql_type": "INTEGER",
+          "null": true
+        },
+        {
+          "name": "created_on",
+          "sql_type": "datetime(6)",
+          "null": true
+        },
+        {
+          "name": "updated_on",
+          "sql_type": "datetime(6)",
+          "null": true
+        }
+      ],
+      "rows": [
+        {
+          "id": 64810937,
+          "catchphrase": "#1 pirate!",
+          "parrot_id": null,
+          "non_validated_parrot_id": null,
+          "created_on": "2026-12-02T17:01:03.902707Z",
+          "updated_on": "2026-12-02T17:01:03.902707Z"
+        },
+        {
+          "id": 645198450,
+          "catchphrase": "X marks the spot!",
+          "parrot_id": null,
+          "non_validated_parrot_id": null,
+          "created_on": "2026-12-02T17:01:03.902707Z",
+          "updated_on": "2026-12-02T17:01:03.902707Z"
+        },
+        {
+          "id": 812997556,
+          "catchphrase": "Avast!",
+          "parrot_id": 380424410,
+          "non_validated_parrot_id": null,
+          "created_on": "2004-01-01T00:00:00.000000Z",
+          "updated_on": "2004-01-01T00:00:00.000000Z"
+        },
+        {
+          "id": 959118195,
+          "catchphrase": "Yar.",
+          "parrot_id": 380982691,
+          "non_validated_parrot_id": null,
+          "created_on": "2026-12-02T17:01:03.902707Z",
+          "updated_on": "2026-12-02T17:01:03.902707Z"
+        }
+      ],
+      "volatile_columns": [
+        "created_on",
+        "updated_on"
+      ]
+    }
+  ]
 }

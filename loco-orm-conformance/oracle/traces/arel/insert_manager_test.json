@@ -276,20 +276,26 @@
           "own": {
             "visitor": "Arel::Visitors::ToSql",
             "collector": "Arel::Collectors::SQLString",
-            "value": "INSERT INTO \"users\" (\"created_at\") VALUES ('2026-12-02 16:49:30 +0000')"
+            "value": "INSERT INTO \"users\" (\"created_at\") VALUES ('2026-12-02 17:01:52 +0000')"
           },
           "dialects": {
             "postgresql": {
-              "sql": "INSERT INTO \"users\" (\"created_at\") VALUES ('2026-12-02 16:49:30 +0000')"
+              "sql": "INSERT INTO \"users\" (\"created_at\") VALUES ('2026-12-02 17:01:52 +0000')"
             },
             "mysql": {
-              "sql": "INSERT INTO \"users\" (\"created_at\") VALUES ('2026-12-02 16:49:30 +0000')"
+              "sql": "INSERT INTO \"users\" (\"created_at\") VALUES ('2026-12-02 17:01:52 +0000')"
             },
             "sqlite": {
-              "sql": "INSERT INTO \"users\" (\"created_at\") VALUES ('2026-12-02 16:49:30 +0000')"
+              "sql": "INSERT INTO \"users\" (\"created_at\") VALUES ('2026-12-02 17:01:52 +0000')"
             }
           },
-          "volatile": true
+          "volatile": true,
+          "volatile_paths": [
+            "own.value",
+            "dialects.postgresql.sql",
+            "dialects.mysql.sql",
+            "dialects.sqlite.sql"
+          ]
         }
       ]
     },

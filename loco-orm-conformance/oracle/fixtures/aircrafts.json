@@ -52,7 +52,7 @@
           "name": "boeing-with-no-manufactured-at",
           "wheels_count": 2,
           "wheels_owned_at": null,
-          "manufactured_at": "2026-12-02T17:00:29.000000Z"
+          "manufactured_at": "2026-12-02T17:01:00.000000Z"
         }
       ],
       "volatile_columns": [
