@@ -130,7 +130,7 @@ pub struct TaskInfo {
 #[diagnostic::on_unimplemented(
     message = "`{Self}` does not implement `Task`",
     label = "this type must implement `Task`",
-    note = "generate one with `cargo loco generate task <name>`, then register it in `Hooks::register_tasks`",
+    note = "generate one with `cargo loco generate task <name>`, then register it in `Hooks::register_tasks`"
 )]
 pub trait Task: Send + Sync {
     /// Get information about the task.
@@ -178,6 +178,7 @@ impl Tasks {
 
     /// Register a new task to the registry.
     pub fn register(&mut self, task: impl Task + 'static) {
+        crate::doctor::record_task(std::any::type_name_of_val(&task));
         let name = task.task().name;
         self.registry.insert(name, Box::new(task));
     }

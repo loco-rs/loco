@@ -1446,7 +1446,14 @@ mod tests {
 
         let due = Utc::now() + chrono::Duration::seconds(2);
         provider
-            .enqueue_at("DelayedJob".to_string(), None, serde_json::json!({}), None, None, due)
+            .enqueue_at(
+                "DelayedJob".to_string(),
+                None,
+                serde_json::json!({}),
+                None,
+                None,
+                due,
+            )
             .await
             .expect("enqueue_at");
 

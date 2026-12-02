@@ -654,6 +654,7 @@ impl Queue {
         worker: W,
     ) -> Result<()> {
         tracing::info!(worker = W::class_name(), "Registering background worker");
+        crate::doctor::record_worker(std::any::type_name::<W>());
         let name = W::class_name();
         let handler = erase_worker(worker);
         self.0.register_handler(name.clone(), handler).await?;
@@ -687,6 +688,7 @@ impl Queue {
         policy: RetryPolicy,
     ) -> Result<()> {
         tracing::info!(worker = W::class_name(), "Registering background worker");
+        crate::doctor::record_worker(std::any::type_name::<W>());
         let name = W::class_name();
         self.0
             .register_handler(name.clone(), erase_worker(worker))
@@ -972,7 +974,7 @@ impl Queue {
 #[diagnostic::on_unimplemented(
     message = "`{Self}` is not a `BackgroundWorker<{A}>`",
     label = "this type must implement `BackgroundWorker` for this args type",
-    note = "generate one with `cargo loco generate worker <name>`; the args type must be `Serialize + DeserializeOwned + Send + Sync + 'static`",
+    note = "generate one with `cargo loco generate worker <name>`; the args type must be `Serialize + DeserializeOwned + Send + Sync + 'static`"
 )]
 pub trait BackgroundWorker<A: Send + Sync + serde::Serialize + 'static>: Send + Sync {
     /// If you have a specific queue
@@ -1104,11 +1106,7 @@ pub trait BackgroundWorker<A: Send + Sync + serde::Serialize + 'static>: Send + 
     /// selected but no queue provider is populated, the provider's enqueue
     /// error (including "does not support delayed jobs"), or, in
     /// `ForegroundBlocking` mode, the job's own error.
-    async fn perform_at(
-        ctx: &AppContext,
-        args: A,
-        run_at: DateTime<Utc>,
-    ) -> crate::Result<String>
+    async fn perform_at(ctx: &AppContext, args: A, run_at: DateTime<Utc>) -> crate::Result<String>
     where
         Self: Sized,
     {
@@ -1792,7 +1790,8 @@ mod tests {
         }
     }
 
-    static DELAYED_PERFORMED: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+    static DELAYED_PERFORMED: std::sync::atomic::AtomicUsize =
+        std::sync::atomic::AtomicUsize::new(0);
 
     struct DelayedWorker;
     #[async_trait]
@@ -1946,7 +1945,10 @@ mod tests {
             err.to_string().contains("does not support delayed jobs"),
             "{err}"
         );
-        assert_eq!(provider.enqueued.load(std::sync::atomic::Ordering::SeqCst), 0);
+        assert_eq!(
+            provider.enqueued.load(std::sync::atomic::Ordering::SeqCst),
+            0
+        );
 
         // A job that is already due is just an immediate enqueue.
         provider
@@ -1960,6 +1962,9 @@ mod tests {
             )
             .await
             .expect("a due job is enqueued immediately");
-        assert_eq!(provider.enqueued.load(std::sync::atomic::Ordering::SeqCst), 1);
+        assert_eq!(
+            provider.enqueued.load(std::sync::atomic::Ordering::SeqCst),
+            1
+        );
     }
 }

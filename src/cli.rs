@@ -161,6 +161,12 @@ enum Commands {
         /// sense on a development machine.
         #[arg(short, long, action)]
         production: bool,
+        /// Check that every worker, task and controller file in the project is
+        /// registered in `src/app.rs`.
+        ///
+        /// Run from the project root.
+        #[arg(long, action)]
+        wiring: bool,
     },
     /// Display the app version
     Version {},
@@ -908,10 +914,23 @@ async fn dispatch_common<H: Hooks>(
         Commands::Doctor {
             config: config_arg,
             production: _,
+            wiring,
         } => {
             if config_arg {
                 println!("{}", app_context.config);
                 println!("Environment: {environment}");
+            } else if wiring {
+                let root = std::env::current_dir()?;
+                let mut should_exit = false;
+                for check in doctor::check_wiring::<H>(&app_context, &root).await? {
+                    if !check.valid() {
+                        should_exit = true;
+                    }
+                    println!("{check}");
+                }
+                if should_exit {
+                    exit(1);
+                }
             } else {
                 // Which checks apply follows from the environment, not from a
                 // separate flag that could disagree with it.

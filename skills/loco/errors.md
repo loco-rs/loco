@@ -219,6 +219,12 @@ the registration by hand — it is to check why the generator did not run.
 The same failure shape applies to workers (never registered in `connect_workers`,
 so `perform_later` goes nowhere) and tasks (absent from `cargo loco task --list`).
 
+`cargo loco doctor --wiring` finds all of these at once: a file under
+`src/controllers`, `src/workers` or `src/tasks` that is not declared in its
+`mod.rs`, or a worker, task or controller that is declared but never registered
+in `src/app.rs`. Each finding prints the line to add. Run it from the project
+root.
+
 ## 10. Raw SQL: "expected `&_`, found `Statement`" (E0308), then "`Statement: StatementBuilder` is not satisfied" (E0277)
 
 ```

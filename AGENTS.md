@@ -128,6 +128,7 @@ cargo loco task <name>                    # run a task
 cargo loco scheduler --list               # inspect scheduled jobs
 cargo loco routes                         # every registered route
 cargo loco doctor                         # diagnose environment/config
+cargo loco doctor --wiring                # find workers/tasks/controllers never registered
 cargo loco version
 ```
 

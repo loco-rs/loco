@@ -22,7 +22,10 @@ pub struct Handler {
 impl Routes {
     /// Creates a new [`Routes`] instance with default settings.
     #[must_use]
+    #[track_caller]
     pub fn new() -> Self {
+        // `doctor --wiring` learns which controller files are routed.
+        crate::doctor::record_routes_file(std::panic::Location::caller().file());
         Self::default()
     }
 
@@ -50,7 +53,9 @@ impl Routes {
     ///    
     /// ````
     #[must_use]
+    #[track_caller]
     pub fn at(prefix: &str) -> Self {
+        crate::doctor::record_routes_file(std::panic::Location::caller().file());
         Self {
             prefix: Some(prefix.to_string()),
             ..Self::default()

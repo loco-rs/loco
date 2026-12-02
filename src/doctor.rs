@@ -11,6 +11,8 @@
 //! When you run `cargo loco doctor`, any initializers that implement the `check` method
 //! will have their health checks executed and displayed in the output.
 
+mod wiring;
+
 use colored::Colorize;
 use regex::Regex;
 use semver::Version;
@@ -108,6 +110,9 @@ pub enum Resource {
     Deps,
     PublishedLocoVersion,
     Initializer(String),
+    /// Hand-written code that exists but is never reached
+    /// (`cargo loco doctor --wiring`).
+    Wiring,
 }
 
 /// Represents the status of a resource check.
@@ -220,6 +225,47 @@ pub async fn run_all<H: crate::app::Hooks>(
     }
 
     Ok(checks)
+}
+
+/// Finds code that exists but is never reached: a file under `src/controllers`,
+/// `workers`, `tasks`, `mailers` or `initializers` that its `mod.rs` does not
+/// declare, and a worker, task or controller that the app's hooks
+/// ([`Hooks::connect_workers`](crate::app::Hooks::connect_workers),
+/// [`register_tasks`](crate::app::Hooks::register_tasks),
+/// [`routes`](crate::app::Hooks::routes)) never register. Each problem names
+/// the line to add. This is `cargo loco doctor --wiring`; it is not part of
+/// [`run_all`].
+///
+/// The hooks are called once to see what they register: workers against a
+/// queue with no provider, so nothing connects to Redis or the database.
+///
+/// `root` is the app directory (the one holding `src/`).
+///
+/// # Errors
+/// Reserved for failures that stop the checks from running at all; problems
+/// found in the app are returned as [`Check`]s.
+pub async fn check_wiring<H: crate::app::Hooks>(
+    ctx: &crate::app::AppContext,
+    root: &std::path::Path,
+) -> Result<Vec<Check>> {
+    wiring::check::<H>(ctx, root).await
+}
+
+/// Records, while `check_wiring` runs the app's hooks, that a worker was
+/// registered. Does nothing otherwise.
+pub(crate) fn record_worker(type_name: &str) {
+    wiring::record(|recorded| recorded.workers.push(type_name.to_string()));
+}
+
+/// Records that a task was registered. Does nothing outside `check_wiring`.
+pub(crate) fn record_task(type_name: &str) {
+    wiring::record(|recorded| recorded.tasks.push(type_name.to_string()));
+}
+
+/// Records the source file that built a [`Routes`](crate::controller::Routes).
+/// Does nothing outside `check_wiring`.
+pub(crate) fn record_routes_file(file: &str) {
+    wiring::record(|recorded| recorded.route_files.push(file.to_string()));
 }
 
 /// Flags configuration that is fine in development and harmful in production.
