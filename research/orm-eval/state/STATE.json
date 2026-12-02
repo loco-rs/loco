@@ -2,7 +2,7 @@
  "phase": "2",
  "wave": null,
  "cycle": 0,
- "step": "G1 passed (verify 8); owner sent KPI.md + API-CARD.md; next: Phase 2 W1 (query core) + W4 (migrations), per-area re-judge first (D67)",
+ "step": "phase 2 cycle 1 running: H1 harness (main), I1 W1 (worktree loco-w1), I4 W4 (worktree loco-w4), arel+migrations re-judge; then merge, verify 9, PP pilot ports",
  "units": {},
  "parked": false,
  "fix_rounds": {},
