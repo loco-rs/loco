@@ -1,0 +1,269 @@
+//! Migrations (SPEC §10): a schema DSL that records operations, a list of
+//! migrations, and the runner that applies them.
+//!
+//! ```ignore
+//! use loco_orm::migrate::prelude::*;
+//!
+//! pub struct Migration;
+//! impl Change for Migration {
+//!     fn change(&self, s: &mut Schema) {
+//!         s.create_table("posts", |t| {
+//!             t.id();
+//!             t.string("title").limit(200);
+//!             t.timestamps();
+//!         });
+//!     }
+//! }
+//! ```
+
+mod catalog;
+mod drift;
+mod runner;
+mod schema;
+
+use std::sync::Arc;
+
+use crate::ast::ddl::DdlOp;
+use crate::error::{Dialect, Error, Result};
+
+pub use drift::{Drift, DriftKind};
+pub use runner::{Applied, Event, Mark, Migrator, State, Status};
+pub use schema::{
+    ChangeColumnBuilder, ChangeNullBuilder, Collation, ColumnBuilder, Columns, DefaultValue,
+    ForeignKeyBuilder, IndexBuilder, OnDelete, ReferenceBuilder, Schema, TableBuilder,
+};
+
+use schema::Op;
+
+/// What a migration file imports.
+pub mod prelude {
+    pub use super::{
+        Change, Collation, Columns, DefaultValue, Direction, Migrations, OnDelete, Schema,
+    };
+    pub use crate::error::Dialect;
+}
+
+/// Which way a migration runs.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum Direction {
+    Up,
+    Down,
+}
+
+/// One migration. Write `change` for a reversible migration; write `up` and `down`
+/// when the inverse is not mechanical.
+pub trait Change: Send + Sync + 'static {
+    /// The reversible description.
+    fn change(&self, s: &mut Schema) {
+        s.no_change();
+    }
+
+    /// What `up` runs; `change` by default.
+    fn up(&self, s: &mut Schema) {
+        self.change(s);
+    }
+
+    /// What `down` runs; the inverse of `change` by default.
+    fn down(&self, s: &mut Schema) {
+        s.revert(|s| self.change(s));
+    }
+
+    /// `false` runs the migration outside a transaction, recording progress in
+    /// `schema_migrations` (the dirty state, §10.4).
+    fn transactional(&self) -> bool {
+        true
+    }
+}
+
+#[derive(Clone)]
+struct Entry {
+    version: i64,
+    name: String,
+    migration: Arc<dyn Change>,
+}
+
+impl std::fmt::Debug for Entry {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(f, "{} {}", self.version, self.name)
+    }
+}
+
+impl Entry {
+    fn record(&self, direction: Direction) -> Result<Vec<Op>> {
+        let mut s = Schema::new();
+        match direction {
+            Direction::Up => self.migration.up(&mut s),
+            Direction::Down => self.migration.down(&mut s),
+        }
+        let (ops, errors) = s.finish();
+        if errors.is_empty() {
+            Ok(ops)
+        } else {
+            Err(Error::Configuration(format!(
+                "migration {} {}: {}",
+                self.version,
+                self.name,
+                errors.join("; ")
+            )))
+        }
+    }
+
+    /// The operations for `dialect`, failing with `Irreversible` when one has no
+    /// inverse.
+    fn ops(&self, direction: Direction, dialect: Option<Dialect>) -> Result<Vec<Op>> {
+        let ops = self.record(direction)?;
+        if let Some(op) = ops.iter().find(|op| op.irreversible) {
+            return Err(Error::Irreversible {
+                version: self.version,
+                operation: op.description(),
+            });
+        }
+        Ok(ops
+            .into_iter()
+            .filter(|op| dialect.is_none() || op.only.is_none() || op.only == dialect)
+            .collect())
+    }
+
+    /// `concurrently()` forces a non-transactional migration on PostgreSQL and is
+    /// ignored on SQLite (§10.3).
+    fn transactional(&self, ops: &[Op], dialect: Dialect) -> bool {
+        self.migration.transactional()
+            && !(dialect == Dialect::Postgres && ops.iter().any(Op::concurrently))
+    }
+}
+
+/// The ordered list of an app's migrations; `migrations!` builds it.
+#[derive(Clone, Debug, Default)]
+pub struct Migrations {
+    entries: Vec<Entry>,
+}
+
+impl Migrations {
+    /// An empty list.
+    #[must_use]
+    pub fn new() -> Self {
+        Self::default()
+    }
+
+    /// Add a migration. The list is sorted by version when it runs; a repeated
+    /// version is `Error::Configuration` there (`migrations!` rejects it at compile
+    /// time).
+    pub fn add(mut self, version: i64, name: &str, migration: impl Change) -> Self {
+        self.entries.push(Entry {
+            version,
+            name: name.to_owned(),
+            migration: Arc::new(migration),
+        });
+        self
+    }
+
+    /// Number of migrations.
+    #[must_use]
+    pub const fn len(&self) -> usize {
+        self.entries.len()
+    }
+
+    /// True when there are none.
+    #[must_use]
+    pub const fn is_empty(&self) -> bool {
+        self.entries.is_empty()
+    }
+
+    /// Check, without a database, that every migration's `down` can run: the first
+    /// operation without an inverse is `Error::Irreversible`.
+    pub fn check_reversible(&self) -> Result<()> {
+        for entry in self.sorted()? {
+            entry.ops(Direction::Down, None)?;
+        }
+        Ok(())
+    }
+
+    /// The recorded operations of one migration (`add_column posts.title`, …).
+    pub fn operations(&self, version: i64, direction: Direction) -> Result<Vec<String>> {
+        let entry = self
+            .entries
+            .iter()
+            .find(|e| e.version == version)
+            .ok_or_else(|| Error::Configuration(format!("no migration {version}")))?;
+        Ok(entry
+            .record(direction)?
+            .iter()
+            .map(Op::description)
+            .collect())
+    }
+
+    fn sorted(&self) -> Result<Vec<&Entry>> {
+        let mut sorted: Vec<&Entry> = self.entries.iter().collect();
+        sorted.sort_by_key(|e| e.version);
+        if let Some(pair) = sorted.windows(2).find(|w| w[0].version == w[1].version) {
+            return Err(Error::Configuration(format!(
+                "two migrations have version {}",
+                pair[0].version
+            )));
+        }
+        Ok(sorted)
+    }
+
+    /// The catalog after the `up` of every migration up to `version` (inclusive or
+    /// not), for SQLite rebuilds.
+    fn catalog_before(
+        &self,
+        version: i64,
+        inclusive: bool,
+        dialect: Dialect,
+    ) -> Result<catalog::Catalog> {
+        let mut catalog = catalog::Catalog::default();
+        for entry in self.sorted()? {
+            if entry.version > version || (!inclusive && entry.version == version) {
+                break;
+            }
+            for op in entry.ops(Direction::Up, Some(dialect))? {
+                for step in &op.steps {
+                    catalog.apply(step);
+                }
+            }
+        }
+        Ok(catalog)
+    }
+}
+
+/// One operation as the dialect runs it: its description and its statements.
+#[derive(Debug)]
+struct Planned {
+    description: String,
+    statements: Vec<String>,
+    rebuild: bool,
+}
+
+/// Resolve and render one migration's operations against the catalog.
+fn plan_entry(
+    entry: &Entry,
+    ops: &[Op],
+    catalog: &mut catalog::Catalog,
+    dialect: Dialect,
+) -> Result<Vec<Planned>> {
+    let mut out = Vec::with_capacity(ops.len());
+    for op in ops {
+        let mut statements = Vec::new();
+        let mut rebuild = false;
+        for step in &op.steps {
+            let resolved = catalog.resolve(step, dialect).map_err(|e| match e {
+                Error::Configuration(message) => Error::Configuration(format!(
+                    "migration {} {}: {message}",
+                    entry.version, entry.name
+                )),
+                other => other,
+            })?;
+            for step in &resolved {
+                rebuild |= matches!(step, DdlOp::Rebuild { .. });
+                statements.extend(crate::render::ddl::render(step, dialect)?);
+            }
+        }
+        out.push(Planned {
+            description: op.description(),
+            statements,
+            rebuild,
+        });
+    }
+    Ok(out)
+}

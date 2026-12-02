@@ -68,8 +68,7 @@ let author: Author = Author::find(book.author_id, db).await?;
 The relation is required when the key field is `Id<Author>` and optional when it is
 `Option<Id<Author>>`; there is no separate `optional: true`. Migration:
 
-> Not yet implemented — planned (deferred: migrations).
-```rust,ignore
+```rust
 use loco_orm::migrate::prelude::*;
 
 pub struct Migration;
@@ -229,8 +228,7 @@ let books: Vec<Book> = tag.related(Tag::books).all(db).await?;
 
 The join table of the bookstore:
 
-> Not yet implemented — planned (deferred: migrations).
-```rust,ignore
+```rust
 use loco_orm::migrate::prelude::*;
 
 pub struct Migration;
@@ -319,8 +317,7 @@ let portrait_again: Option<Picture> = author.related(Author::picture).first(db).
 
 The columns are `imageable_type` and `imageable_id`, as in Rails:
 
-> Not yet implemented — planned (deferred: migrations).
-```rust,ignore
+```rust
 use loco_orm::migrate::prelude::*;
 
 pub struct Migration;
@@ -474,8 +471,7 @@ collision; rename the relation (`filters`).
 Declaring a relation creates nothing in the database. The migration adds the key
 column, its index and, normally, the foreign key:
 
-> Not yet implemented — planned (deferred: migrations).
-```rust,ignore
+```rust
 use loco_orm::migrate::prelude::*;
 
 pub struct Migration;

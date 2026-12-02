@@ -1575,7 +1575,11 @@ pub enum DriftKind { MissingTable, MissingColumn, ExtraColumn, TypeMismatch, Nul
 `db.check_schema::<Post>()` compares `Model::COLUMNS` with the live catalog. An extra
 nullable or defaulted column is reported and harmless (Loco never selects `*`); every
 other kind means a statement would fail or decode wrongly. Loco apps run it for every
-model at boot in development and test; the generator keeps the list.
+model at boot in development and test; the generator keeps the list. The columns
+named by `Model::CREATED_AT` / `UPDATED_AT` are filled by Loco, so a missing database
+default on them is not `DefaultMismatch` (D72.6). PostgreSQL reads
+`information_schema` for `current_schema()`; SQLite reads `pragma_table_info`, and
+its declared types are compared by affinity family (D72.6).
 
 ---
 
@@ -1837,11 +1841,15 @@ model it once described has changed or gone. Models are not importable from
 | `add_enum_value(name, value)` | none (PostgreSQL cannot remove one) |
 | `create_view(name, sql)` / `drop_view(name, sql)` | each other |
 | `execute(sql)` | none; `execute_with_down(up_sql, down_sql)` is reversible |
-| `run(step)` — an async data step given a `&Transaction` | none; `run_with_down(up, down)` |
+| `run(step)` — an async data step given a `&Transaction` | none; `run_with_down(up, down)` — not provided yet (deferred: migration-data-steps, D72.2); today a data step is `execute` / `execute_with_down` or an `up`/`down` pair |
 | `on(Dialect, \|s\| …)` | the block's inverse; for the rare dialect-specific step |
 
 Running `down` on a migration with a non-invertible operation fails **before any
-statement** with `Error::Irreversible { version, operation }`.
+statement** with `Error::Irreversible { version, operation }`. `operation` is the
+operation's description (`drop_table tags`, `remove_column tags.label`); the same
+descriptions are listed by `Schema::operations()` and `Migrations::operations(version,
+direction)`, and `change_table` records each of its calls as its own operation
+(D66, D72.3). A migration that defines only `up` has an irreversible `down`.
 
 ### 10.3 Columns, indexes, constraints
 
@@ -1872,7 +1880,7 @@ Reference/foreign-key builder: `on_delete(OnDelete)`, `on_update(OnDelete)` with
 
 `Collation`: `Binary` (PostgreSQL `"C"`, SQLite `BINARY`), `NoCase` (SQLite
 `NOCASE`; PostgreSQL `Unsupported` — use an expression index on `lower(col)`),
-`Named(&str)` (passed through, quoted). Collation is per column; equality, ordering
+`Named(String)` (passed through, quoted; D72.1). Collation is per column; equality, ordering
 and unique keys follow it (D25). `sea-query` exposes only a table-level collate
 (`table/create.rs:273`); the column form is emitted through `ColumnDef::extra`
 (`table/column.rs:873`).
@@ -1897,7 +1905,7 @@ impl<'a> Migrator<'a> {
     pub async fn down(&self, steps: u32) -> Result<Vec<Applied>>;
     pub async fn down_to(&self, version: i64) -> Result<Vec<Applied>>;
     pub async fn redo(&self, steps: u32) -> Result<Vec<Applied>>;      // down then up
-    pub async fn reset(&self) -> Result<Vec<Applied>>;         // drop every object in the database, then up
+    pub async fn reset(&self) -> Result<Vec<Applied>>;         // drop every table, view and enum type in the current schema, then up (D72.4)
     pub async fn status(&self) -> Result<Vec<Status>>;
     pub async fn repair(&self, version: i64, mark: Mark) -> Result<()>;    // clear a dirty row: Mark::Applied | Mark::Reverted
     pub fn plan(&self, direction: Direction, dialect: Dialect) -> Result<Vec<String>>;   // SQL without a database
@@ -1919,10 +1927,15 @@ pub struct Applied { pub version: i64, pub name: String, pub direction: Directio
   not null, applied_at timestamp not null, dirty boolean not null default false,
   completed_operations integer not null default 0)`, created on first use.
 - **Lock.** One runner at a time per database: PostgreSQL session advisory lock on a
-  dedicated connection (key derived from the database name and `schema_migrations`);
-  SQLite `BEGIN IMMEDIATE` on the versions table for the run. Waiting longer than
-  `lock_timeout` is `Error::MigrationLocked`. A second runner that gets the lock
-  later re-reads the table and finds nothing pending.
+  dedicated connection, key `hashtext(current_database() || '.' || current_schema()
+  || '.schema_migrations')` so two schemas of one database migrate independently,
+  polled every 100 ms (D72.4). SQLite takes `BEGIN IMMEDIATE` **per migration** on a
+  dedicated connection whose `busy_timeout` is `lock_timeout` for the run, and
+  re-reads the version's row inside that transaction, skipping it when another runner
+  applied it meanwhile; one write lock held for the whole run would stop a rebuild
+  from turning foreign keys off (D72.4). Waiting longer than `lock_timeout` is
+  `Error::MigrationLocked`. A second runner that gets the lock later re-reads the
+  table and finds nothing pending.
 - **Transactions.** Each migration runs in its own transaction together with its
   versions row — both dialects have transactional DDL — so a failed migration leaves
   no trace. Migrations are applied one by one: a failure at the third leaves the
@@ -1941,6 +1954,14 @@ pub struct Applied { pub version: i64, pub name: String, pub direction: Directio
   list; an app with two databases has two directories and two migrators.
 - **Callbacks.** `Migrator::on_event(|e: &Event| …)` reports start/finish of each
   migration and operation (for the CLI and for logs).
+- **Validation first.** Every migration the call will run is recorded, checked for
+  irreversible operations and invalid definitions (an untyped column, an empty or
+  over-long identifier, a table without columns: `Error::Configuration`) and
+  rendered before the first statement (D72.4).
+- **Plan.** `plan(direction, dialect)` covers the whole list: `Up` applies every
+  migration from an empty schema, `Down` reverts every one from the full schema. Each
+  migration starts with a `-- <version> <name>` line, suffixed
+  ` (outside a transaction)` when it runs non-transactionally there (D72.4).
 
 ### 10.5 What SQL is produced
 
@@ -1957,12 +1978,24 @@ add a foreign key in place (`sea-query` panics there, `backend/sqlite/
 foreign_key.rs:26`, and `render` never calls it). For these operations `migrate`
 performs the documented rebuild inside the migration's transaction: create
 `<table>__new` with the new definition, copy rows, drop the old table, rename, and
-recreate indexes, with `PRAGMA defer_foreign_keys = ON`. The new definition comes
-from **replaying the recorded operations of all earlier migrations** (operations are
-data), not from parsing `sqlite_master`. A table whose shape was changed by
-`execute(sql)` cannot be rebuilt this way: the operation fails with
-`Error::Unsupported` naming the migration that used raw DDL, and the fix is to write
-that step as operations or to do the rebuild in `execute`.
+recreate indexes and every view whose SQL names the table. Foreign keys are switched
+off with `PRAGMA foreign_keys = OFF` **before** the transaction begins (SQLite ignores
+the pragma inside one; `defer_foreign_keys` would still fire `ON DELETE` actions
+while the old table is dropped), only for a migration that contains a rebuild, and
+`PRAGMA foreign_key_check` runs before `COMMIT`: any violation is
+`Error::ForeignKeyViolation` and the migration rolls back (D72.5). The new definition
+comes from **replaying the recorded operations of all earlier migrations**
+(operations are data), not from parsing `sqlite_master`. A table whose shape was
+changed by `execute(sql)` (an `ALTER`, `CREATE` or `DROP` naming it) cannot be
+rebuilt this way: the operation fails with `Error::Unsupported { feature: "rebuilding
+a SQLite table changed by execute()", .. }` before any statement; `feature` is a
+`&'static str`, so the migration is named by the `MigrationStarted` event, not by the
+error (D72.5). The fix is to write that step as operations or to do the rebuild in
+`execute`. Adding a value to an enum used by an `enum_native` column rebuilds those
+tables, since the `CHECK` lists the values. The range (`loco_range_*`) and length
+(`loco_len_*`) checks SQLite gets for `small_integer`/`integer` and limited
+`string`/`char` columns map to `Error::ValueOutOfRange` / `Error::ValueTooLong`
+(D72.5).
 
 ---
 

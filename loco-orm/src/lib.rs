@@ -26,6 +26,7 @@ pub mod error;
 pub mod exec;
 pub mod expr;
 pub mod load;
+pub mod migrate;
 pub mod model;
 pub mod query;
 pub mod raw;
@@ -34,7 +35,7 @@ pub mod scope;
 pub mod types;
 pub mod write;
 
-pub use loco_orm_macros::{db_enum, model};
+pub use loco_orm_macros::{db_enum, migrations, model};
 
 pub use error::{Error, Result};
 pub use exec::{

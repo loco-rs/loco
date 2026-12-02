@@ -1,0 +1,384 @@
+# Loco ORM migrations
+
+Maps to the Rails guide *Active Record Migrations*. Contract: `../../SPEC.md` §10.
+Conventions as in `basics.md`: lines starting with `#` are hidden when rendered, and
+a block marked *Not yet implemented* is the planned API and is not compiled.
+
+Everything here is in `loco_orm::migrate`; a migration file imports
+`loco_orm::migrate::prelude::*`, which brings `Change`, `Schema`, `Migrations`,
+`Direction`, `DefaultValue`, `OnDelete`, `Collation`, `Columns` and `Dialect`.
+
+## 1. Migration overview
+
+A migration is a struct that implements `Change`. Its `change` method describes
+the schema change through a `Schema`; nothing runs while it is described. The
+runner, `Migrator`, applies the recorded operations and keeps the applied versions
+in the `schema_migrations` table.
+
+```rust
+use loco_orm::migrate::prelude::*;
+
+pub struct Migration;
+
+impl Change for Migration {
+    fn change(&self, s: &mut Schema) {
+        s.create_table("products", |t| {
+            t.id();
+            t.string("name");
+            t.text("description").null();
+            t.timestamps();
+        });
+    }
+}
+```
+
+Running it creates the table; reverting it drops the table. Columns are `NOT NULL`
+unless `.null()` is written — the opposite of Rails, matching `T` versus
+`Option<T>` in the model. Table and column names are strings on purpose: a
+migration is a frozen record of a past schema and must keep compiling after the
+model has moved on (D72).
+
+Only PostgreSQL and SQLite are supported. Where SQLite cannot alter a table in
+place, the runner rebuilds it (§8.3).
+
+## 2. Generating migration files
+
+A migration lives in `src/migrations/`, one file per migration, named
+`m<YYYYMMDD>_<HHMMSS>_<name>.rs`; the number is the version. `cargo loco generate
+migration <name>` writes the file and adds it to the list. The list is one macro:
+
+```rust,ignore
+// src/migrations/mod.rs — not compiled here: the macro declares file modules.
+loco_orm::migrations![
+    m20261202_101500_create_authors,
+    m20261202_101600_create_books,
+];
+```
+
+`migrations!` declares `pub mod` for each file and a `pub fn all() -> Migrations`
+with every entry, its version and its name (`create_books`). Two files with the
+same version are a compile error naming both.
+
+The same list can be built by hand, which is what tests do:
+
+```rust
+use loco_orm::migrate::prelude::*;
+
+struct CreateAuthors;
+impl Change for CreateAuthors {
+    fn change(&self, s: &mut Schema) {
+        s.create_table("authors", |t| {
+            t.id();
+            t.string("name");
+        });
+    }
+}
+
+let all = Migrations::new().add(20261202101500, "create_authors", CreateAuthors);
+assert_eq!(all.len(), 1);
+assert!(!all.is_empty());
+```
+
+### 2.1 Passing modifiers
+
+Every column method returns a `ColumnBuilder`; modifiers chain on it:
+`t.string("title").limit(200).unique()`. See §3.5.
+
+## 3. Writing a migration
+
+### 3.1 Creating a table
+
+`s.create_table(name, |t| …)` gives a `TableBuilder`. Column methods take the column
+name and return a `ColumnBuilder`:
+
+| Method | PostgreSQL | SQLite |
+|---|---|---|
+| `boolean` | `boolean` | `boolean` |
+| `small_integer`, `integer`, `big_integer` | `smallint`, `integer`, `bigint` | same, with a range `CHECK` |
+| `float`, `double` | `real`, `double precision` | `float`, `double` |
+| `decimal(name, precision, scale)` | `numeric(p, s)` | `decimal(p, s)` |
+| `string` (`.limit(n)` for `varchar(n)`) | `varchar` | `varchar`, with a length `CHECK` when limited |
+| `char(name, n)` | `char(n)` | `char(n)`, with a length `CHECK` |
+| `text` | `text` | `text` |
+| `binary` | `bytea` | `blob` |
+| `date`, `time` | `date`, `time(6)` | `date`, `time` |
+| `timestamp` | `timestamp(6) with time zone` | `datetime` |
+| `datetime` (no time zone) | `timestamp(6)` | `text` |
+| `uuid` | `uuid` | `char(36)` |
+| `json` | `jsonb` | `json` |
+| `enum_text(name, values)` | `varchar` + `CHECK (… IN …)` | same |
+| `enum_int(name, values)` | `smallint` + `CHECK` | same |
+| `enum_native(name, type_name)` | the `create_enum` type | `varchar` + `CHECK` with its values |
+| `array(name, element)` | `element[]` | `Error::Unsupported` |
+
+The range and length checks on SQLite make an out-of-range or too-long value fail
+with `Error::ValueOutOfRange` and `Error::ValueTooLong`, as PostgreSQL does.
+
+Shorthands: `t.id()` (a `bigint` identity primary key), `t.uuid_id()` (a `uuid`
+primary key), `t.timestamps()` (`created_at` and `updated_at`), `t.soft_delete()`
+(a nullable `deleted_at`) and `t.lock_version()` (an `integer` defaulting to 0).
+
+### 3.2 Primary keys and composite primary keys
+
+`t.id()` is the convention. A table keyed by other columns names them:
+`t.primary_key(["book_id", "tag_id"])`. A single column can also be marked with
+`.primary_key()`.
+
+### 3.3 Associations and references
+
+`t.references("author_id", "authors")` adds the key column (`bigint`, or `uuid`
+with `.uuid()`), an index and a foreign key, and returns a `ReferenceBuilder`:
+`.null()`, `.on_delete(OnDelete::Cascade)`, `.on_update(..)`, `.deferrable()`,
+`.name(..)` for the constraint and `.index(false)` to skip the index. `OnDelete` is
+`Restrict`, `Cascade`, `SetNull`, `NoAction` or `SetDefault`.
+
+`t.morph("imageable")` adds `imageable_type` and `imageable_id` and an index on both.
+On an existing table: `s.add_reference(table, name, ref_table)` and
+`s.remove_reference(table, name, ref_table)`.
+
+### 3.4 Creating a join table
+
+```rust
+# use loco_orm::migrate::prelude::*;
+# fn f(s: &mut Schema) {
+s.create_join_table("books", "tags", |t| {
+    t.index(["tag_id", "book_id"]);
+});
+# }
+```
+
+creates `books_tags` with two `bigint NOT NULL` columns, `book_id` and `tag_id`,
+as Rails does: no key, no foreign keys, and only the indexes the closure adds. A join
+table with a model of its own (`through`, `associations.md`) is an ordinary
+`create_table` with two `references` and a `primary_key`.
+
+### 3.5 Column modifiers
+
+On a `ColumnBuilder`: `null`, `default(value)`, `default_sql("now()")`, `limit(n)`,
+`unique`, `index`, `primary_key`, `collation(Collation::NoCase)` (also
+`Collation::Binary` and `Collation::Named(..)`), `check("price >= 0")`, `comment(..)`
+(PostgreSQL) and `generated("price * quantity")` for a stored generated column. The
+type methods of §3.1 also exist on the builder for `add_column` and
+`change_column`: `s.add_column("books", "pages", |c| { c.integer().default(0); })`.
+
+A default is a `DefaultValue`: any `SqlType` value or a string converts into one,
+`DefaultValue::sql("now()")` is an expression and `DefaultValue::none()` is no
+default.
+
+### 3.6 Indexes, checks and foreign keys
+
+`t.index(columns)` and `t.unique(columns)` (or `s.add_index(table, columns)`) return
+an `IndexBuilder`: `.unique()`, `.name(..)`, `.where_("deleted_at IS NULL")` for a
+partial index, `.expression("lower(email)")`, `.nulls_not_distinct()`, `.using("gin")`
+and `.concurrently()` (§6.3). `columns` is anything that implements `Columns`: one
+name, an array, a slice or a vector of names.
+
+`t.check(name, sql)` and `s.add_check(table, name, sql)` add a named `CHECK`;
+`s.remove_check(table, name, sql)` takes the expression so it can be put back.
+`t.foreign_key(columns, ref_table, ref_columns)` and `s.add_foreign_key(..)` return a
+`ForeignKeyBuilder` with `on_delete`, `on_update`, `deferrable` and `name`;
+`s.remove_foreign_key(..)` takes the same arguments.
+
+### 3.7 Changing tables
+
+`s.change_table("books", |t| …)` gives the same `TableBuilder`, plus `t.remove(name)`,
+`t.rename(from, to)` and `t.remove_index(columns)`. Each call is recorded as its own
+operation, in order (`s.operations()` lists them). Outside a block:
+`s.rename_table`, `s.add_column`, `s.remove_column`, `s.remove_column_with` (which
+takes the column's definition so it can be put back), `s.rename_column`,
+`s.drop_table` and `s.drop_table_with` (which takes the table's definition).
+
+### 3.8 Changing columns
+
+`s.change_null(table, column, false)` makes a column `NOT NULL`;
+`.backfill(value)` on the `ChangeNullBuilder` first replaces the `NULL`s.
+`s.change_default(table, column, from, to)` changes the default.
+`s.change_column(table, column, |c| …)` changes the type and options; it is
+irreversible unless the `ChangeColumnBuilder` is told the previous definition:
+
+```rust
+# use loco_orm::migrate::prelude::*;
+# fn f(s: &mut Schema) {
+s.change_column("books", "isbn", |c| {
+    c.string().limit(20);
+})
+.from(|c| {
+    c.string().limit(13);
+});
+# }
+```
+
+### 3.9 Enums and views
+
+`s.create_enum("mood", ["happy", "sad"])` creates a PostgreSQL enum type (on SQLite
+it only records the values for `enum_native` columns); `s.drop_enum(name, values)`
+and `s.add_enum_value(name, value)`. `s.create_view(name, sql)` and
+`s.drop_view(name, sql)`.
+
+### 3.10 Execute SQL
+
+`s.execute(sql)` runs any statement and cannot be reverted;
+`s.execute_with_down(up_sql, down_sql)` can. `s.on(Dialect::Postgres, |s| …)`
+records operations for one dialect only.
+
+## 4. Reversing
+
+### 4.1 Using the `change` method
+
+The runner reverts `change` by running the inverse of each operation in reverse
+order: `create_table` ↔ `drop_table_with`, `add_column` ↔ `remove_column_with`,
+`add_index` ↔ `remove_index`, `rename_*` swapped, `change_null` and
+`change_default` swapped, `create_enum` ↔ `drop_enum`, `create_view` ↔ `drop_view`,
+and so on. Operations without enough information to invert — `drop_table`,
+`remove_column`, `change_column` without `.from`, `add_enum_value`, `execute` — make
+the revert fail with `Error::Irreversible { version, operation }` before any
+statement runs. `Migrations::check_reversible()` finds them without a database, and
+`Migrations::operations(version, Direction::Down)` lists what a revert would do.
+
+### 4.2 Using the `up`/`down` methods
+
+When the inverse is not mechanical, implement `up` and `down` instead of `change`:
+
+```rust
+use loco_orm::migrate::prelude::*;
+
+pub struct Backfill;
+
+impl Change for Backfill {
+    fn up(&self, s: &mut Schema) {
+        s.execute("UPDATE books SET views = 0 WHERE views IS NULL");
+    }
+    fn down(&self, _s: &mut Schema) {}
+}
+```
+
+A migration that only writes `up` is irreversible: its `down` is
+`Error::Irreversible`. That is also how to prevent a revert on purpose.
+
+### 4.3 Reverting previous migrations
+
+`s.revert(|s| …)` records the inverse of what the closure describes, so a later
+migration can undo an earlier one by repeating its body.
+
+## 5. Running migrations
+
+```rust
+# use loco_orm::prelude::*;
+# use loco_orm::migrate::{Migrations, Migrator};
+# async fn run(db: &Db, all: Migrations) -> Result<()> {
+let applied = Migrator::new(db, all).up().await?;
+for m in &applied {
+    println!("{} {} {:?} ({:?})", m.version, m.name, m.direction, m.elapsed);
+}
+# Ok(()) }
+```
+
+Every method returns the `Applied` migrations in the order they ran.
+
+| Rails | Loco |
+|---|---|
+| `db:migrate` | `up()` |
+| `db:migrate VERSION=x` | `up_to(x)` / `down_to(x)` |
+| `db:rollback STEP=n` | `down(n)` |
+| `db:migrate:redo STEP=n` | `redo(n)` |
+| `db:migrate:reset` | `reset()`: drop every table, view and enum type, then `up()` |
+| `db:migrate:status` | `status()` |
+
+In a Loco app: `cargo loco db migrate`, `cargo loco db rollback`,
+`cargo loco db status`.
+
+### 5.1 Status and version control
+
+`status()` returns a `Status` per version: `version`, `name`, `applied_at` and a
+`State`: `Pending`, `Applied`, `Dirty` (§6.2) or `Missing` (applied in the database
+but no longer in the code). A missing version does not block `up`; reverting one is
+`Error::Configuration`. A version merged late, lower than ones already applied, runs
+on the next `up`.
+
+### 5.2 Changing the output
+
+`Migrator::new(db, all).on_event(|e| …)` receives an `Event` for each step:
+`MigrationStarted`, `OperationStarted` (with the operation's description, such as
+`add_column books.pages`), `OperationFinished` and `MigrationFinished`.
+
+### 5.3 Plans
+
+`plan(Direction::Up, Dialect::Sqlite)` returns the SQL every migration would run,
+without a database: a `-- <version> <name>` line, then the statements.
+
+## 6. Transactions and safety
+
+### 6.1 Transactions
+
+Each migration runs in its own transaction, together with its `schema_migrations`
+row: a failing migration leaves no trace and the ones before it stay applied.
+
+### 6.2 Non-transactional migrations
+
+`fn transactional(&self) -> bool { false }` on a `Change` runs it statement by
+statement, recording progress in `schema_migrations`. If one fails, the version is
+`Dirty` and every later `up` or `down` fails with
+`Error::MigrationDirty { version, completed_operations }` until it is resolved by
+hand and recorded with `repair(version, Mark::Applied)` or
+`repair(version, Mark::Reverted)`.
+
+### 6.3 Concurrent indexes
+
+`.concurrently()` on an index makes the migration non-transactional on PostgreSQL
+(where `CREATE INDEX CONCURRENTLY` cannot run in a transaction). SQLite ignores it.
+
+### 6.4 The lock
+
+Two processes migrating at once do not both apply a version. PostgreSQL takes an
+advisory lock; SQLite takes the write lock per migration. Waiting longer than
+`lock_timeout` (60 seconds unless `Migrator::lock_timeout` says otherwise) is
+`Error::MigrationLocked`.
+
+## 7. Checking a model against its table
+
+`db.check_schema::<Book>()` compares the model's columns with the live table and
+returns one `Drift` per difference: `table`, `column`, a `DriftKind` and a sentence.
+
+| `DriftKind` | Meaning |
+|---|---|
+| `MissingTable` | the table does not exist |
+| `MissingColumn` | the model has a column the table lacks |
+| `ExtraColumn` | the table has a column the model lacks — harmless when nullable or defaulted |
+| `TypeMismatch` | the column's type does not decode into the field's type |
+| `NullabilityMismatch` | `Option<T>` against `NOT NULL`, or `T` against a nullable column |
+| `KeyMismatch` | the primary key differs |
+| `DefaultMismatch` | `#[column(default)]` on a column without a database default |
+
+An empty list means they agree; run it in a test after `up()`.
+
+## 8. Notes per database
+
+### 8.1 PostgreSQL
+
+Everything runs in place. Enum types are real types; `add_enum_value` cannot be
+reverted.
+
+### 8.2 Referential integrity
+
+Foreign keys are real constraints on both databases (SQLite connections turn them
+on). `OnDelete::Restrict` makes deleting a parent with children fail with
+`Error::ForeignKeyViolation`.
+
+### 8.3 SQLite table rebuilds
+
+SQLite cannot change a column, add or remove a constraint, or add some columns in
+place. For those the runner rebuilds the table, as Rails' SQLite adapter does:
+it creates the new table, copies the rows, drops the old one, renames the new one
+and recreates its indexes and the views that read it, with foreign keys off; then
+it checks every foreign key before committing (a violation is
+`Error::ForeignKeyViolation` and nothing changes). The new definition comes from the
+migrations themselves, so a table changed by `execute()` cannot be rebuilt:
+`Error::Unsupported`.
+
+## 9. Not covered
+
+- Schema dumps (`schema.rb` / `structure.sql`): not yet implemented — planned
+  (deferred: schema-dump). The migrations are the schema's source.
+- Data steps inside the operation list (`run`, `run_with_down`): not yet implemented
+  — planned (deferred: migration-data-steps); use `up`/`down` with `execute`.
+- Seeds and engines' migrations belong to the Loco app, not the ORM.

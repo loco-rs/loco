@@ -1,0 +1,867 @@
+//! The runner (SPEC §10.4): `schema_migrations`, the lock, one transaction per
+//! migration, the dirty state for non-transactional ones.
+
+use std::collections::BTreeMap;
+use std::sync::Arc;
+use std::time::{Duration, Instant};
+
+use super::{plan_entry, Direction, Entry, Migrations, Planned};
+use crate::ast::Statement;
+use crate::driver::Row;
+use crate::error::{Dialect, Error, Result, Violation};
+use crate::exec::{Connection, Db, Executor};
+use crate::render::ddl::quote;
+use crate::types::{Bind, NaiveDateTime, Timestamp};
+
+const TABLE: &str = "schema_migrations";
+const LOCK_KEY: &str =
+    "hashtext(current_database() || '.' || current_schema() || '.schema_migrations')";
+const POLL: Duration = Duration::from_millis(100);
+
+/// What `repair` records for a dirty migration.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Mark {
+    /// The migration's work is done: keep the row, clear `dirty`.
+    Applied,
+    /// The migration's work is undone: delete the row.
+    Reverted,
+}
+
+/// A migration's state in `status`.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum State {
+    Pending,
+    Applied,
+    /// A non-transactional migration stopped half way (§10.4).
+    Dirty,
+    /// Recorded in the database, absent from the code.
+    Missing,
+}
+
+/// One line of `status`.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Status {
+    pub version: i64,
+    pub name: String,
+    pub state: State,
+    pub applied_at: Option<Timestamp>,
+}
+
+/// One migration that ran.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Applied {
+    pub version: i64,
+    pub name: String,
+    pub direction: Direction,
+    pub elapsed: Duration,
+}
+
+/// Progress reported to `on_event` listeners.
+#[derive(Clone, Debug, PartialEq, Eq)]
+#[non_exhaustive]
+pub enum Event {
+    MigrationStarted {
+        version: i64,
+        name: String,
+        direction: Direction,
+    },
+    MigrationFinished(Applied),
+    OperationStarted {
+        version: i64,
+        index: u32,
+        description: String,
+    },
+    OperationFinished {
+        version: i64,
+        index: u32,
+    },
+}
+
+type Listener = Arc<dyn Fn(&Event) + Send + Sync>;
+
+/// Applies `Migrations` to one `Db`.
+pub struct Migrator<'a> {
+    db: &'a Db,
+    migrations: Migrations,
+    lock_timeout: Duration,
+    listeners: Vec<Listener>,
+}
+
+impl std::fmt::Debug for Migrator<'_> {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("Migrator")
+            .field("migrations", &self.migrations)
+            .field("lock_timeout", &self.lock_timeout)
+            .finish_non_exhaustive()
+    }
+}
+
+/// One row of `schema_migrations`.
+#[derive(Clone, Debug)]
+struct Recorded {
+    name: String,
+    applied_at: Option<Timestamp>,
+    dirty: bool,
+    completed_operations: u32,
+}
+
+/// The dedicated connection a run holds, with the lock.
+struct Session {
+    conn: Connection,
+    dialect: Dialect,
+    /// SQLite: the `busy_timeout` to restore.
+    busy_timeout: Option<i64>,
+}
+
+fn stmt(sql: impl Into<String>, binds: Vec<Bind>) -> Statement {
+    Statement {
+        sql: sql.into(),
+        binds,
+    }
+}
+
+const fn placeholder(dialect: Dialect, n: usize) -> &'static str {
+    match (dialect, n) {
+        (Dialect::Postgres, 1) => "$1",
+        (Dialect::Postgres, 2) => "$2",
+        (Dialect::Postgres, 3) => "$3",
+        (Dialect::Postgres, _) => "$4",
+        _ => "?",
+    }
+}
+
+fn millis(d: Duration) -> i64 {
+    i64::try_from(d.as_millis()).unwrap_or(i64::MAX)
+}
+
+fn count(n: usize) -> u32 {
+    u32::try_from(n).unwrap_or(u32::MAX)
+}
+
+impl Session {
+    async fn execute(&self, sql: impl Into<String>) -> Result<u64> {
+        self.conn.__execute(stmt(sql, Vec::new())).await
+    }
+
+    async fn execute_with(&self, sql: impl Into<String>, binds: Vec<Bind>) -> Result<u64> {
+        self.conn.__execute(stmt(sql, binds)).await
+    }
+
+    async fn fetch(&self, sql: impl Into<String>, binds: Vec<Bind>) -> Result<Vec<Row>> {
+        self.conn.__fetch(stmt(sql, binds)).await
+    }
+
+    const fn ph(&self, n: usize) -> &'static str {
+        placeholder(self.dialect, n)
+    }
+
+    async fn rows(&self) -> Result<BTreeMap<i64, Recorded>> {
+        let rows = self
+            .fetch(
+                format!(
+                    "SELECT version, name, applied_at, dirty, completed_operations \
+                     FROM {TABLE} ORDER BY version"
+                ),
+                Vec::new(),
+            )
+            .await?;
+        let mut out = BTreeMap::new();
+        for row in rows {
+            let Some(version) = row.get_i64(0)? else {
+                continue;
+            };
+            out.insert(
+                version,
+                Recorded {
+                    name: row.get_string(1)?.unwrap_or_default(),
+                    applied_at: row
+                        .get_naive_datetime(2)?
+                        .map(|t: NaiveDateTime| t.and_utc()),
+                    dirty: row.get_bool(3)?.unwrap_or(false),
+                    completed_operations: row
+                        .get_i64(4)?
+                        .and_then(|n| u32::try_from(n).ok())
+                        .unwrap_or(0),
+                },
+            );
+        }
+        Ok(out)
+    }
+
+    async fn recorded(&self, version: i64) -> Result<bool> {
+        let rows = self
+            .fetch(
+                format!("SELECT version FROM {TABLE} WHERE version = {}", self.ph(1)),
+                vec![Bind::I64(version)],
+            )
+            .await?;
+        Ok(!rows.is_empty())
+    }
+
+    async fn insert_row(&self, entry: &Entry, now: NaiveDateTime, dirty: bool) -> Result<()> {
+        let dirty_sql = match (self.dialect, dirty) {
+            (Dialect::Postgres, true) => "true",
+            (Dialect::Postgres, _) => "false",
+            (_, true) => "1",
+            _ => "0",
+        };
+        self.execute_with(
+            format!(
+                "INSERT INTO {TABLE} (version, name, applied_at, dirty, completed_operations) \
+                 VALUES ({}, {}, {}, {dirty_sql}, 0)",
+                self.ph(1),
+                self.ph(2),
+                self.ph(3)
+            ),
+            vec![
+                Bind::I64(entry.version),
+                Bind::Text(entry.name.clone()),
+                Bind::NaiveDateTime(now),
+            ],
+        )
+        .await?;
+        Ok(())
+    }
+
+    async fn delete_row(&self, version: i64) -> Result<()> {
+        self.execute_with(
+            format!("DELETE FROM {TABLE} WHERE version = {}", self.ph(1)),
+            vec![Bind::I64(version)],
+        )
+        .await?;
+        Ok(())
+    }
+
+    async fn set_progress(&self, version: i64, done: u32, dirty: bool) -> Result<()> {
+        let dirty_sql = match (self.dialect, dirty) {
+            (Dialect::Postgres, true) => "true",
+            (Dialect::Postgres, _) => "false",
+            (_, true) => "1",
+            _ => "0",
+        };
+        self.execute_with(
+            format!(
+                "UPDATE {TABLE} SET completed_operations = {}, dirty = {dirty_sql} \
+                 WHERE version = {}",
+                self.ph(1),
+                self.ph(2)
+            ),
+            vec![Bind::I64(i64::from(done)), Bind::I64(version)],
+        )
+        .await?;
+        Ok(())
+    }
+
+    async fn begin(&self) -> Result<()> {
+        let sql = match self.dialect {
+            Dialect::Sqlite => "BEGIN IMMEDIATE",
+            _ => "BEGIN",
+        };
+        match self.execute(sql).await {
+            Err(Error::LockTimeout) => Err(Error::MigrationLocked),
+            other => other.map(|_| ()),
+        }
+    }
+
+    async fn rollback(&self) {
+        // The error that caused the rollback is the one reported.
+        let _ = self.execute("ROLLBACK").await;
+    }
+
+    /// SQLite rebuilds run with foreign keys off; violations are checked before
+    /// COMMIT (§10.6, D72.4).
+    async fn foreign_key_check(&self) -> Result<()> {
+        let rows = self.fetch("PRAGMA foreign_key_check", Vec::new()).await?;
+        match rows.first() {
+            None => Ok(()),
+            Some(row) => {
+                let table = row.get_string(0)?;
+                let parent = row.get_string(2)?.unwrap_or_default();
+                Err(Error::ForeignKeyViolation(Violation {
+                    constraint: None,
+                    message: format!(
+                        "rows of `{}` reference missing rows of `{parent}` after a table rebuild",
+                        table.as_deref().unwrap_or("?")
+                    ),
+                    table,
+                    column: None,
+                }))
+            }
+        }
+    }
+
+    async fn foreign_keys(&self, on: bool) -> Result<()> {
+        self.execute(format!(
+            "PRAGMA foreign_keys = {}",
+            if on { "ON" } else { "OFF" }
+        ))
+        .await
+        .map(|_| ())
+    }
+
+    async fn release(self) {
+        // Releasing is best effort: the lock and the pragma end with the connection.
+        match self.dialect {
+            Dialect::Postgres => {
+                let _ = self
+                    .fetch(format!("SELECT pg_advisory_unlock({LOCK_KEY})"), Vec::new())
+                    .await;
+            }
+            _ => {
+                if let Some(ms) = self.busy_timeout {
+                    let _ = self.execute(format!("PRAGMA busy_timeout = {ms}")).await;
+                }
+            }
+        }
+    }
+}
+
+fn dirty_error(rows: &BTreeMap<i64, Recorded>) -> Result<()> {
+    match rows.iter().find(|(_, r)| r.dirty) {
+        Some((version, r)) => Err(Error::MigrationDirty {
+            version: *version,
+            completed_operations: r.completed_operations,
+        }),
+        None => Ok(()),
+    }
+}
+
+impl<'a> Migrator<'a> {
+    /// A runner for `migrations` on `db`.
+    #[must_use]
+    pub fn new(db: &'a Db, migrations: Migrations) -> Self {
+        Self {
+            db,
+            migrations,
+            lock_timeout: Duration::from_secs(60),
+            listeners: Vec::new(),
+        }
+    }
+
+    /// How long to wait for another runner; then `Error::MigrationLocked`.
+    #[must_use]
+    pub const fn lock_timeout(mut self, d: Duration) -> Self {
+        self.lock_timeout = d;
+        self
+    }
+
+    /// Call `f` for each `Event`.
+    #[must_use]
+    pub fn on_event<F>(mut self, f: F) -> Self
+    where
+        F: Fn(&Event) + Send + Sync + 'static,
+    {
+        self.listeners.push(Arc::new(f));
+        self
+    }
+
+    fn emit(&self, event: &Event) {
+        for listener in &self.listeners {
+            listener(event);
+        }
+    }
+
+    async fn open(&self) -> Result<Session> {
+        let conn = self.db.acquire().await?;
+        let dialect = conn.dialect();
+        let mut session = Session {
+            conn,
+            dialect,
+            busy_timeout: None,
+        };
+        let (dirty_default, applied_type) = match dialect {
+            Dialect::Postgres => ("false", "timestamp(6)"),
+            _ => ("0", "timestamp"),
+        };
+        if dialect == Dialect::Postgres {
+            let started = Instant::now();
+            loop {
+                let rows = session
+                    .fetch(
+                        format!("SELECT pg_try_advisory_lock({LOCK_KEY})"),
+                        Vec::new(),
+                    )
+                    .await?;
+                let locked = match rows.first() {
+                    Some(row) => row.get_bool(0)?.unwrap_or(false),
+                    None => false,
+                };
+                if locked {
+                    break;
+                }
+                if started.elapsed() >= self.lock_timeout {
+                    return Err(Error::MigrationLocked);
+                }
+                tokio::time::sleep(POLL.min(self.lock_timeout)).await;
+            }
+        } else {
+            let rows = session.fetch("PRAGMA busy_timeout", Vec::new()).await?;
+            session.busy_timeout = match rows.first() {
+                Some(row) => row.get_i64(0)?,
+                None => None,
+            };
+            session
+                .execute(format!(
+                    "PRAGMA busy_timeout = {}",
+                    millis(self.lock_timeout)
+                ))
+                .await?;
+        }
+        let created = session
+            .execute(format!(
+                "CREATE TABLE IF NOT EXISTS {TABLE} (\
+                 version bigint NOT NULL PRIMARY KEY, \
+                 name varchar(255) NOT NULL, \
+                 applied_at {applied_type} NOT NULL, \
+                 dirty boolean NOT NULL DEFAULT {dirty_default}, \
+                 completed_operations integer NOT NULL DEFAULT 0)"
+            ))
+            .await;
+        match created {
+            Ok(_) => Ok(session),
+            Err(Error::LockTimeout) => {
+                session.release().await;
+                Err(Error::MigrationLocked)
+            }
+            Err(e) => {
+                session.release().await;
+                Err(e)
+            }
+        }
+    }
+
+    /// Run `f` with a session, releasing the lock afterwards.
+    async fn with_session<T, F>(&self, f: F) -> Result<T>
+    where
+        F: AsyncFnOnce(&Session) -> Result<T>,
+    {
+        let session = self.open().await?;
+        let result = f(&session).await;
+        session.release().await;
+        result
+    }
+
+    /// Apply every pending migration, in version order.
+    pub async fn up(&self) -> Result<Vec<Applied>> {
+        self.with_session(async |s| self.up_in(s, i64::MAX, None).await)
+            .await
+    }
+
+    /// Apply every pending migration with a version ≤ `version`.
+    pub async fn up_to(&self, version: i64) -> Result<Vec<Applied>> {
+        self.with_session(async |s| self.up_in(s, version, None).await)
+            .await
+    }
+
+    /// Revert the last `steps` applied migrations.
+    pub async fn down(&self, steps: u32) -> Result<Vec<Applied>> {
+        self.with_session(async |s| self.down_in(s, Some(steps as usize), i64::MIN).await)
+            .await
+    }
+
+    /// Revert every applied migration with a version > `version`.
+    pub async fn down_to(&self, version: i64) -> Result<Vec<Applied>> {
+        self.with_session(async |s| self.down_in(s, None, version).await)
+            .await
+    }
+
+    /// Revert the last `steps` migrations, then apply them again.
+    pub async fn redo(&self, steps: u32) -> Result<Vec<Applied>> {
+        self.with_session(async |s| {
+            let mut out = self.down_in(s, Some(steps as usize), i64::MIN).await?;
+            let versions: Vec<i64> = out.iter().map(|a| a.version).collect();
+            out.extend(self.up_in(s, i64::MAX, Some(&versions)).await?);
+            Ok(out)
+        })
+        .await
+    }
+
+    /// Drop every table, view and enum type in the database (PostgreSQL: in the
+    /// current schema), then apply every migration.
+    pub async fn reset(&self) -> Result<Vec<Applied>> {
+        self.with_session(async |s| {
+            self.drop_everything(s).await?;
+            self.up_in(s, i64::MAX, None).await
+        })
+        .await
+    }
+
+    /// Every migration in the code or the database, in version order.
+    pub async fn status(&self) -> Result<Vec<Status>> {
+        let entries = self.migrations.sorted()?;
+        self.with_session(async |s| {
+            let rows = s.rows().await?;
+            let mut out: Vec<Status> = entries
+                .iter()
+                .map(|e| match rows.get(&e.version) {
+                    Some(r) => Status {
+                        version: e.version,
+                        name: e.name.clone(),
+                        state: if r.dirty {
+                            State::Dirty
+                        } else {
+                            State::Applied
+                        },
+                        applied_at: r.applied_at,
+                    },
+                    None => Status {
+                        version: e.version,
+                        name: e.name.clone(),
+                        state: State::Pending,
+                        applied_at: None,
+                    },
+                })
+                .collect();
+            for (version, r) in &rows {
+                if !entries.iter().any(|e| e.version == *version) {
+                    out.push(Status {
+                        version: *version,
+                        name: r.name.clone(),
+                        state: if r.dirty {
+                            State::Dirty
+                        } else {
+                            State::Missing
+                        },
+                        applied_at: r.applied_at,
+                    });
+                }
+            }
+            out.sort_by_key(|s| s.version);
+            Ok(out)
+        })
+        .await
+    }
+
+    /// Clear a dirty row after fixing the database by hand: `Mark::Applied` keeps the
+    /// migration as applied, `Mark::Reverted` forgets it.
+    pub async fn repair(&self, version: i64, mark: Mark) -> Result<()> {
+        self.with_session(async |s| {
+            let rows = s.rows().await?;
+            let Some(row) = rows.get(&version) else {
+                return Err(Error::Configuration(format!(
+                    "migration {version} is not recorded in {TABLE}"
+                )));
+            };
+            match mark {
+                Mark::Applied => {
+                    s.set_progress(version, row.completed_operations, false)
+                        .await
+                }
+                Mark::Reverted => s.delete_row(version).await,
+            }
+        })
+        .await
+    }
+
+    /// The SQL every migration would run, without a database: `Up` applies all of
+    /// them in order, `Down` reverts all of them in reverse order. Each migration
+    /// starts with a `-- <version> <name>` line.
+    pub fn plan(&self, direction: Direction, dialect: Dialect) -> Result<Vec<String>> {
+        let mut entries = self.migrations.sorted()?;
+        let mut catalog = if direction == Direction::Up {
+            super::catalog::Catalog::default()
+        } else {
+            entries.reverse();
+            self.migrations.catalog_before(i64::MAX, true, dialect)?
+        };
+        let mut out = Vec::new();
+        for entry in entries {
+            let ops = entry.ops(direction, Some(dialect))?;
+            let mut header = format!("-- {} {}", entry.version, entry.name);
+            if !entry.transactional(&ops, dialect) {
+                header.push_str(" (outside a transaction)");
+            }
+            out.push(header);
+            for planned in plan_entry(entry, &ops, &mut catalog, dialect)? {
+                out.extend(planned.statements);
+            }
+        }
+        Ok(out)
+    }
+
+    async fn up_in(&self, s: &Session, target: i64, only: Option<&[i64]>) -> Result<Vec<Applied>> {
+        let entries = self.migrations.sorted()?;
+        let rows = s.rows().await?;
+        dirty_error(&rows)?;
+        let mut out = Vec::new();
+        for entry in entries {
+            if entry.version > target
+                || rows.contains_key(&entry.version)
+                || only.is_some_and(|v| !v.contains(&entry.version))
+            {
+                continue;
+            }
+            if let Some(applied) = self.run(s, entry, Direction::Up).await? {
+                out.push(applied);
+            }
+        }
+        Ok(out)
+    }
+
+    async fn down_in(
+        &self,
+        s: &Session,
+        steps: Option<usize>,
+        target: i64,
+    ) -> Result<Vec<Applied>> {
+        let entries = self.migrations.sorted()?;
+        let rows = s.rows().await?;
+        dirty_error(&rows)?;
+        let mut versions: Vec<i64> = rows.keys().copied().filter(|v| *v > target).collect();
+        versions.reverse();
+        if let Some(steps) = steps {
+            versions.truncate(steps);
+        }
+        let mut out = Vec::new();
+        for version in versions {
+            let Some(entry) = entries.iter().find(|e| e.version == version) else {
+                return Err(Error::Configuration(format!(
+                    "migration {version} is applied but not in the code; it cannot be reverted"
+                )));
+            };
+            if let Some(applied) = self.run(s, entry, Direction::Down).await? {
+                out.push(applied);
+            }
+        }
+        Ok(out)
+    }
+
+    /// Run one migration. `None` when another runner got there first.
+    async fn run(
+        &self,
+        s: &Session,
+        entry: &Entry,
+        direction: Direction,
+    ) -> Result<Option<Applied>> {
+        let dialect = s.dialect;
+        // Irreversible, Unsupported and bad definitions fail here, before any statement.
+        let ops = entry.ops(direction, Some(dialect))?;
+        let mut catalog =
+            self.migrations
+                .catalog_before(entry.version, direction == Direction::Down, dialect)?;
+        let planned = plan_entry(entry, &ops, &mut catalog, dialect)?;
+        let fk_off = dialect == Dialect::Sqlite && planned.iter().any(|p| p.rebuild);
+        let started = Instant::now();
+        self.emit(&Event::MigrationStarted {
+            version: entry.version,
+            name: entry.name.clone(),
+            direction,
+        });
+        if fk_off {
+            s.foreign_keys(false).await?;
+        }
+        let ran = if entry.transactional(&ops, dialect) {
+            self.run_transactional(s, entry, direction, &planned, fk_off)
+                .await
+        } else {
+            self.run_dirty(s, entry, direction, &planned, fk_off).await
+        };
+        if fk_off {
+            let restored = s.foreign_keys(true).await;
+            if ran.is_ok() {
+                restored?;
+            }
+        }
+        if !ran? {
+            return Ok(None);
+        }
+        let applied = Applied {
+            version: entry.version,
+            name: entry.name.clone(),
+            direction,
+            elapsed: started.elapsed(),
+        };
+        self.emit(&Event::MigrationFinished(applied.clone()));
+        Ok(Some(applied))
+    }
+
+    async fn run_ops(
+        &self,
+        s: &Session,
+        entry: &Entry,
+        planned: &[Planned],
+        dirty: bool,
+    ) -> Result<()> {
+        for (i, op) in planned.iter().enumerate() {
+            let index = count(i);
+            self.emit(&Event::OperationStarted {
+                version: entry.version,
+                index,
+                description: op.description.clone(),
+            });
+            for sql in &op.statements {
+                s.execute(sql.as_str()).await?;
+            }
+            if dirty {
+                s.set_progress(entry.version, index + 1, true).await?;
+            }
+            self.emit(&Event::OperationFinished {
+                version: entry.version,
+                index,
+            });
+        }
+        Ok(())
+    }
+
+    async fn run_transactional(
+        &self,
+        s: &Session,
+        entry: &Entry,
+        direction: Direction,
+        planned: &[Planned],
+        fk_check: bool,
+    ) -> Result<bool> {
+        s.begin().await?;
+        let body = async {
+            // A runner that waited for the lock finds the work done (§10.4).
+            let recorded = s.recorded(entry.version).await?;
+            if recorded != (direction == Direction::Down) {
+                return Ok(false);
+            }
+            self.run_ops(s, entry, planned, false).await?;
+            match direction {
+                Direction::Up => {
+                    s.insert_row(entry, self.db.now().naive_utc(), false)
+                        .await?;
+                }
+                Direction::Down => s.delete_row(entry.version).await?,
+            }
+            if fk_check {
+                s.foreign_key_check().await?;
+            }
+            Ok(true)
+        };
+        match body.await {
+            Ok(done) => {
+                s.execute("COMMIT").await?;
+                Ok(done)
+            }
+            Err(e) => {
+                s.rollback().await;
+                Err(e)
+            }
+        }
+    }
+
+    async fn run_dirty(
+        &self,
+        s: &Session,
+        entry: &Entry,
+        direction: Direction,
+        planned: &[Planned],
+        fk_check: bool,
+    ) -> Result<bool> {
+        match direction {
+            Direction::Up => {
+                if s.recorded(entry.version).await? {
+                    return Ok(false);
+                }
+                s.insert_row(entry, self.db.now().naive_utc(), true).await?;
+            }
+            Direction::Down => {
+                if !s.recorded(entry.version).await? {
+                    return Ok(false);
+                }
+                s.set_progress(entry.version, 0, true).await?;
+            }
+        }
+        self.run_ops(s, entry, planned, true).await?;
+        if fk_check {
+            s.foreign_key_check().await?;
+        }
+        match direction {
+            Direction::Up => {
+                s.set_progress(entry.version, count(planned.len()), false)
+                    .await?
+            }
+            Direction::Down => s.delete_row(entry.version).await?,
+        }
+        Ok(true)
+    }
+
+    async fn drop_everything(&self, s: &Session) -> Result<()> {
+        let names = async |sql: &str| -> Result<Vec<String>> {
+            let rows = s.fetch(sql, Vec::new()).await?;
+            let mut out = Vec::with_capacity(rows.len());
+            for row in rows {
+                if let Some(name) = row.get_string(0)? {
+                    out.push(name);
+                }
+            }
+            Ok(out)
+        };
+        let mut statements = Vec::new();
+        if s.dialect == Dialect::Postgres {
+            for view in names(
+                "SELECT table_name::text FROM information_schema.views \
+                 WHERE table_schema = current_schema()",
+            )
+            .await?
+            {
+                statements.push(format!("DROP VIEW IF EXISTS {} CASCADE", quote(&view)));
+            }
+            for table in
+                names("SELECT tablename::text FROM pg_tables WHERE schemaname = current_schema()")
+                    .await?
+            {
+                statements.push(format!("DROP TABLE IF EXISTS {} CASCADE", quote(&table)));
+            }
+            for ty in names(
+                "SELECT t.typname::text FROM pg_type t \
+                 JOIN pg_namespace n ON n.oid = t.typnamespace \
+                 WHERE n.nspname = current_schema() AND t.typtype = 'e'",
+            )
+            .await?
+            {
+                statements.push(format!("DROP TYPE IF EXISTS {} CASCADE", quote(&ty)));
+            }
+        } else {
+            for view in names("SELECT name FROM sqlite_master WHERE type = 'view'").await? {
+                statements.push(format!("DROP VIEW IF EXISTS {}", quote(&view)));
+            }
+            for table in names(
+                "SELECT name FROM sqlite_master WHERE type = 'table' \
+                 AND name NOT LIKE 'sqlite_%'",
+            )
+            .await?
+            {
+                statements.push(format!("DROP TABLE IF EXISTS {}", quote(&table)));
+            }
+        }
+        let sqlite = s.dialect == Dialect::Sqlite;
+        if sqlite {
+            s.foreign_keys(false).await?;
+        }
+        s.begin().await?;
+        let mut dropped = Ok(());
+        for sql in statements {
+            if let Err(e) = s.execute(sql).await {
+                dropped = Err(e);
+                break;
+            }
+        }
+        let dropped = match dropped {
+            Ok(()) => s.execute("COMMIT").await.map(|_| ()),
+            Err(e) => {
+                s.rollback().await;
+                Err(e)
+            }
+        };
+        if sqlite {
+            s.foreign_keys(true).await?;
+        }
+        dropped?;
+        s.execute(format!(
+            "CREATE TABLE IF NOT EXISTS {TABLE} (\
+             version bigint NOT NULL PRIMARY KEY, \
+             name varchar(255) NOT NULL, \
+             applied_at {} NOT NULL, \
+             dirty boolean NOT NULL DEFAULT {}, \
+             completed_operations integer NOT NULL DEFAULT 0)",
+            if sqlite { "timestamp" } else { "timestamp(6)" },
+            if sqlite { "0" } else { "false" },
+        ))
+        .await?;
+        Ok(())
+    }
+}

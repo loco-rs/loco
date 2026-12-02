@@ -251,6 +251,23 @@ pub fn translate(error: sqlx::Error, dialect: Dialect) -> Error {
                     Error::ForeignKeyViolation(violation)
                 }
                 sqlx::error::ErrorKind::NotNullViolation => Error::NotNullViolation(violation),
+                // The range and length checks `migrate` puts on SQLite columns (§10.6).
+                sqlx::error::ErrorKind::CheckViolation
+                    if violation.message.contains("loco_range_") =>
+                {
+                    Error::ValueOutOfRange {
+                        column: None,
+                        message: violation.message,
+                    }
+                }
+                sqlx::error::ErrorKind::CheckViolation
+                    if violation.message.contains("loco_len_") =>
+                {
+                    Error::ValueTooLong {
+                        column: None,
+                        message: violation.message,
+                    }
+                }
                 sqlx::error::ErrorKind::CheckViolation => Error::CheckViolation(violation),
                 sqlx::error::ErrorKind::ExclusionViolation => Error::ExclusionViolation(violation),
                 _ => by_code(code, violation.message, dialect),
