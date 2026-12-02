@@ -191,7 +191,7 @@ area = "associations"
 ruby = "test_calculate_with_string_in_from_and_eager_loading"
 class = "EagerAssociationTest"
 kind = "def"
-status = "port"
+status = "na(R03)"
 
 [[test]]
 id = "associations__eager__test_with_two_tables_in_from_without_getting_double_quoted"
@@ -200,7 +200,7 @@ area = "associations"
 ruby = "test_with_two_tables_in_from_without_getting_double_quoted"
 class = "EagerAssociationTest"
 kind = "def"
-status = "port"
+status = "na(R03)"
 
 [[test]]
 id = "associations__eager__test_loading_with_multiple_associations"
@@ -344,7 +344,7 @@ area = "associations"
 ruby = "test_nested_loading_does_not_raise_exception_when_association_does_not_exist"
 class = "EagerAssociationTest"
 kind = "def"
-status = "port"
+status = "compile-fail"
 
 [[test]]
 id = "associations__eager__test_three_level_nested_preloading_does_not_raise_exception_when_association_does_not_exist"
@@ -677,7 +677,7 @@ area = "associations"
 ruby = "test_preloading_has_many_through_with_implicit_source"
 class = "EagerAssociationTest"
 kind = "def"
-status = "port"
+status = "na(R05)"
 
 [[test]]
 id = "associations__eager__test_eager_with_has_many_through_an_sti_join_model_with_conditions_on_both"
@@ -914,8 +914,7 @@ area = "associations"
 ruby = "test_eager_habtm_with_association_inheritance"
 class = "EagerAssociationTest"
 kind = "def"
-status = "na(R17)"
-decision = "D47"
+status = "na(R05)"
 
 [[test]]
 id = "associations__eager__test_eager_with_has_one_dependent_does_not_destroy_dependent"
@@ -942,7 +941,7 @@ area = "associations"
 ruby = "test_eager_with_invalid_association_reference"
 class = "EagerAssociationTest"
 kind = "def"
-status = "port"
+status = "compile-fail"
 
 [[test]]
 id = "associations__eager__test_exceptions_have_suggestions_for_fix"
@@ -1068,7 +1067,7 @@ area = "associations"
 ruby = "test_polymorphic_type_condition"
 class = "EagerAssociationTest"
 kind = "def"
-status = "port"
+status = "na(R05)"
 
 [[test]]
 id = "associations__eager__test_eager_with_multiple_associations_with_same_table_has_many_and_habtm"
@@ -1114,7 +1113,7 @@ area = "associations"
 ruby = "test_eager_with_floating_point_numbers"
 class = "EagerAssociationTest"
 kind = "def"
-status = "port"
+status = "na(R03)"
 
 [[test]]
 id = "associations__eager__test_preconfigured_includes_with_belongs_to"
@@ -1188,7 +1187,7 @@ area = "associations"
 ruby = "test_association_loading_notification"
 class = "EagerAssociationTest"
 kind = "def"
-status = "port"
+status = "na(R13)"
 
 [[test]]
 id = "associations__eager__test_base_messages"
@@ -1197,7 +1196,7 @@ area = "associations"
 ruby = "test_base_messages"
 class = "EagerAssociationTest"
 kind = "def"
-status = "port"
+status = "na(R13)"
 
 [[test]]
 id = "associations__eager__test_load_with_sti_sharing_association"
@@ -1224,7 +1223,7 @@ area = "associations"
 ruby = "test_dont_create_temporary_active_record_instances"
 class = "EagerAssociationTest"
 kind = "def"
-status = "port"
+status = "na(R09)"
 
 [[test]]
 id = "associations__eager__test_order_on_join_table_with_include_and_limit"
@@ -1413,7 +1412,7 @@ area = "associations"
 ruby = "test_join_eager_with_empty_order_should_generate_valid_sql"
 class = "EagerAssociationTest"
 kind = "def"
-status = "port"
+status = "na(R03)"
 
 [[test]]
 id = "associations__eager__test_deep_including_through_habtm"
@@ -1450,7 +1449,7 @@ area = "associations"
 ruby = "test_scoping_with_a_circular_preload"
 class = "EagerAssociationTest"
 kind = "test"
-status = "port"
+status = "na(R06)"
 
 [[test]]
 id = "associations__eager__test_circular_preload_does_not_modify_unscoped"
@@ -1459,7 +1458,7 @@ area = "associations"
 ruby = "test_circular_preload_does_not_modify_unscoped"
 class = "EagerAssociationTest"
 kind = "test"
-status = "port"
+status = "na(R06)"
 
 [[test]]
 id = "associations__eager__test_belongs_to_association_ignores_the_scoping"
@@ -1612,7 +1611,7 @@ area = "associations"
 ruby = "test_preload_with_invalid_argument"
 class = "EagerAssociationTest"
 kind = "test"
-status = "port"
+status = "compile-fail"
 
 [[test]]
 id = "associations__eager__test_associations_with_extensions_are_not_instance_dependent"
@@ -1621,7 +1620,7 @@ area = "associations"
 ruby = "test_associations_with_extensions_are_not_instance_dependent"
 class = "EagerAssociationTest"
 kind = "test"
-status = "port"
+status = "deferred(association-extensions)"
 
 [[test]]
 id = "associations__eager__test_including_associations_with_extensions_and_an_instance_dependent_scope_is_supported"
@@ -1630,7 +1629,7 @@ area = "associations"
 ruby = "test_including_associations_with_extensions_and_an_instance_dependent_scope_is_supported"
 class = "EagerAssociationTest"
 kind = "test"
-status = "port"
+status = "deferred(association-extensions)"
 
 [[test]]
 id = "associations__eager__test_preloading_readonly_association"
@@ -1684,7 +1683,7 @@ area = "associations"
 ruby = "test_eager-loading_with_a_polymorphic_association_won't_work_consistently"
 class = "EagerAssociationTest"
 kind = "test"
-status = "port"
+status = "compile-fail"
 
 [[test]]
 id = "associations__eager__test_preloading_has_many_through_association_avoids_calling_association_reader"
@@ -1693,7 +1692,7 @@ area = "associations"
 ruby = "test_preloading_has_many_through_association_avoids_calling_association.reader"
 class = "EagerAssociationTest"
 kind = "test"
-status = "port"
+status = "na(R09)"
 
 [[test]]
 id = "associations__eager__test_preloading_through_a_polymorphic_association_doesn_t_require_the_association_to_exist"
