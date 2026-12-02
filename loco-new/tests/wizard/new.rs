@@ -200,6 +200,7 @@ fn test_combination(
                 ("MAILER_HOST", "localhost"),
                 ("MAILER_USER", "test"),
                 ("MAILER_PASSWORD", "test"),
+                ("SUPPORT_EMAIL", "support@example.com"),
             ],
             &[],
         );
