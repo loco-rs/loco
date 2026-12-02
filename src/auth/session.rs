@@ -892,7 +892,7 @@ impl<S: Send + Sync> FromRequestParts<S> for Flash {
 #[diagnostic::on_unimplemented(
     message = "`{Self}` does not implement `SessionUser`",
     label = "the session user type must implement `SessionUser`",
-    note = "implement `find_by_session_id` on your user model, returning `Ok(None)` for a missing user (see `src/models/users.rs` in the saas starter)"
+    note = "implement `find_by_session_id` on your user model, returning `Ok(None)` for a missing user (see the example on `SessionUser` and `recipes/auth.md`)"
 )]
 pub trait SessionUser: Clone + Send + Sync + Sized + 'static {
     /// Loads the user whose session id is `id`.

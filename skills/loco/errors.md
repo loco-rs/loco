@@ -265,10 +265,11 @@ this table:
 | `X` does not implement `Hooks` | one `impl Hooks for App` in `src/app.rs`; pass that type to `create_app` |
 | `X` does not implement `Initializer` | implement it, return it from `Hooks::initializers` |
 | `X` is not a `BackgroundWorker<Args>` | `cargo loco generate worker <name>`; args are `Serialize + DeserializeOwned + Send + Sync + 'static` |
+| the trait bound `Args: Serialize` is not satisfied (on a `BackgroundWorker<Args>` impl) | `#[derive(Serialize, Deserialize)]` on the args type |
 | `X` does not implement `Task` | `cargo loco generate task <name>`, register in `Hooks::register_tasks` |
 | `X` does not implement `Authenticable` | implement `find_by_api_key` / `find_by_claims_key` on the user model |
 | `X` does not implement `SessionUser` | implement `find_by_session_id` on the user model |
-| `X` cannot be validated (`ValidatorTrait`) | `#[derive(Validate)]` on the type inside `Valid<Json<T>>` / `Valid<Form<T>>` / `Valid<Query<T>>` |
+| the trait bound `X: Validate` is not satisfied (inside `Valid<..>`) | `#[derive(Validate)]` on the type inside `Valid<Json<T>>` / `Valid<Form<T>>` / `Valid<Query<T>>` |
 | `X` has no database-backed rules: it does not implement `ValidateWith` | no database rules: use `Valid<..>` instead of `ValidWith<..>`. Otherwise `impl ValidateWith for X` (`recipes/endpoint.md`, "Rules that need the database") |
 | `X` cannot be wrapped in `Valid` / `ValidWith` (`ValidPayload`) | `Valid` wraps `Json<T>`, `Form<T>` or `Query<T>`, not the bare type |
 | use of deprecated `JsonValidate` / `FormValidate` / `QueryValidate` (a warning) | `Valid<Json<T>>` / `Valid<Form<T>>` / `Valid<Query<T>>` |

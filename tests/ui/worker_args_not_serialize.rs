@@ -1,14 +1,19 @@
-use loco_rs::bgworker::Queue;
-use serde::{Deserialize, Serialize};
+use loco_rs::{app::AppContext, bgworker::BackgroundWorker, Result};
 
-#[derive(Serialize, Deserialize)]
+// Does not derive `Serialize`.
 struct Args;
 
-// Not a `BackgroundWorker<Args>`.
-struct NotAWorker;
+struct Worker;
 
-async fn register(queue: &Queue) {
-    let _ = queue.register::<Args, _>(NotAWorker).await;
+#[async_trait::async_trait]
+impl BackgroundWorker<Args> for Worker {
+    fn build(_ctx: &AppContext) -> Self {
+        Self
+    }
+
+    async fn perform(&self, _args: Args) -> Result<()> {
+        Ok(())
+    }
 }
 
 fn main() {}

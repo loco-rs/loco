@@ -171,13 +171,12 @@ pub fn into_db_error(errors: &ModelValidationErrors) -> sea_orm::DbErr {
     }
 }
 
-/// Implement `Validatable` for `ActiveModel` when you want it to have a
-/// `validate()` function.
-#[diagnostic::on_unimplemented(
-    message = "`{Self}` cannot be validated",
-    label = "this type must derive `validator::Validate`",
-    note = "add `#[derive(Validate)]` (from the `validator` crate) to the type, with `#[validate(...)]` rules on its fields"
-)]
+/// A type that can be validated with a normalized error type.
+///
+/// Every `validator::Validate` type implements it through a blanket impl, so
+/// derive `Validate` (with `#[validate(...)]` rules on its fields) rather than
+/// implementing this by hand. No `on_unimplemented` message is attached: with
+/// a blanket impl rustc reports the unmet `Validate` bound instead.
 pub trait ValidatorTrait {
     /// Perform validation and return a normalized error type
     ///
