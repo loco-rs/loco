@@ -586,7 +586,9 @@ async fn setup_routes<H: Hooks>(
         router = initializer.after_routes(router, app_context).await?;
     }
 
-    Ok(router)
+    // `to_router` scoped the routes it mounted; this covers what the
+    // `after_routes` hooks added (the clock, `errors:` and route table).
+    Ok(crate::controller::scope_requests(router, app_context))
 }
 
 async fn register_workers<H: Hooks>(app_context: &AppContext) -> Result<()> {

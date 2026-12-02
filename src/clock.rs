@@ -152,6 +152,13 @@ impl Clock {
 
     /// Moves the clock to `to` and stops it there (Rails: `travel_to`).
     ///
+    /// [`now`](Self::now) lands exactly on `to`. [`instant`](Self::instant)
+    /// (what the in-memory cache measures TTLs with) moves by the same
+    /// distance when the platform can represent that, and otherwise stays
+    /// where it was: travelling far into the past (before the machine
+    /// booted, say) leaves it unmoved, so cache TTLs then follow only the
+    /// travel made from there on.
+    ///
     /// # Panics
     ///
     /// When the distance to `to` is out of `chrono`'s range.

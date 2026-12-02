@@ -70,9 +70,12 @@ impl Database {
         }
     }
 
-    /// Reads expiry off `clock` instead of the system clock.
+    /// Reads expiry off `clock` instead of the system clock. Pass
+    /// `ctx.clock` when building this driver yourself, so entries expire
+    /// when a test travels it (the cache Loco builds from config already
+    /// does).
     #[must_use]
-    pub(crate) fn with_clock(mut self, clock: Clock) -> Self {
+    pub fn with_clock(mut self, clock: Clock) -> Self {
         self.clock = clock;
         self
     }

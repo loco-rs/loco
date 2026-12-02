@@ -134,10 +134,22 @@ scope, so JWT expiry, sessions, sealed cookies, webhook timestamps and the
 in-memory and database caches all follow it. A model method called directly
 from a test (not through a request) reads the travelled time through
 `ctx.clock.now()`; if it uses `loco_rs::clock::now()`, wrap the call in
-`ctx.clock.scope(..)`. The mutators exist only under the `testing` feature.
+`ctx.clock.scope(..)`. The mutators exist only under the `testing-core`
+feature (which `testing` includes). The scope also covers routes and layers
+added in `Hooks::after_routes` and `Initializer::after_routes`.
 
-Not travelled: Redis TTLs (the cache and session store expire server-side),
-background jobs that run in a queue worker, and the scheduler's cron timing.
+Not travelled — these read the wall clock:
+
+- Redis TTLs (the cache and session store expire server-side);
+- background jobs that run in a queue worker, including `BackgroundAsync`
+  jobs enqueued from a request (they run on their own task, outside the
+  request's scope);
+- anything a handler starts with `tokio::spawn` (another reason not to);
+- a streamed body (SSE, Turbo Streams) produced after the handler returned:
+  the response stream is polled outside the request scope;
+- the scheduler's cron timing.
+
+Wrap such code in `ctx.clock.scope(..)` if a test needs it on the test clock.
 
 ## Test configuration
 
