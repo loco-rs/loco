@@ -48,6 +48,11 @@ mkdir -p "$LOG_DIR"
 # One target dir for everything, no incremental state, no debug info.
 export CARGO_TARGET_DIR="${CARGO_TARGET_DIR:-$ROOT/target}"
 export CARGO_INCREMENTAL=0
+# CI pins its toolchain in loco-rs-ci.yml; lints differ between releases, so
+# use the same one (rustup installs it on first use).
+export RUSTUP_TOOLCHAIN="${RUSTUP_TOOLCHAIN:-$(sed -n 's/^ *RUST_TOOLCHAIN: *"\{0,1\}\([0-9.]*\)"\{0,1\}$/\1/p' .github/workflows/loco-rs-ci.yml | head -1)}"
+# CI runs without backtraces; capturing them also slows every error path.
+export RUST_BACKTRACE=0
 export CARGO_PROFILE_DEV_DEBUG="${CARGO_PROFILE_DEV_DEBUG:-0}"
 export CARGO_PROFILE_TEST_DEBUG="${CARGO_PROFILE_TEST_DEBUG:-0}"
 SHARED_TARGET="$CARGO_TARGET_DIR"
@@ -69,12 +74,21 @@ need_redis() {
   echo "redis did not start" >&2; return 1
 }
 
+# testcontainers pulls these per test; Docker Hub rate-limits anonymous pulls
+# (seen as 429s in the baseline), so pull once up front.
+prepull_images() {
+  local img
+  for img in postgres:15 redis:7-alpine; do
+    docker image inspect "$img" >/dev/null 2>&1 || docker pull -q "$img" >/dev/null 2>&1 || true
+  done
+}
+
 need_postgres() {
   if pg_isready -h localhost -p 5432 >/dev/null 2>&1; then return 0; fi
   docker rm -f loco-gate-pg >/dev/null 2>&1
   docker run -d --name loco-gate-pg -p 5432:5432 \
     -e POSTGRES_DB=postgres_test -e POSTGRES_USER=postgres -e POSTGRES_PASSWORD=postgres \
-    postgres:16 >/dev/null || return 1
+    postgres:15 >/dev/null || return 1
   for _ in $(seq 60); do pg_isready -h localhost -p 5432 >/dev/null 2>&1 && return 0; sleep 1; done
   echo "postgres did not become ready" >&2; return 1
 }
@@ -210,6 +224,7 @@ case "${1:-full}" in
 esac
 
 prune_disk || exit 3
+prepull_images
 
 declare -a RESULTS=()
 FAILED=0

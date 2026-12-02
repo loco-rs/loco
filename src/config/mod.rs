@@ -341,9 +341,14 @@ mod tests {
         let err = with_settings(Some(serde_json::json!({"page_size": "twenty"})))
             .settings::<AppSettings>()
             .expect_err("a malformed block must not read as absent");
+        // `Error::bt()` wraps the error when RUST_BACKTRACE is set; look through it.
+        let inner = match err {
+            Error::WithBacktrace { inner, .. } => *inner,
+            other => other,
+        };
         assert!(
-            matches!(err, Error::JSON(_)),
-            "expected the deserialization error to surface, got: {err:?}"
+            matches!(inner, Error::JSON(_)),
+            "expected the deserialization error to surface, got: {inner:?}"
         );
     }
 
