@@ -40,7 +40,8 @@ area = "migrations"
 ruby = "test_options_hash_can_be_passed"
 class = "ActiveRecord::Migration::ReferencesForeignKeyInCreateTest"
 kind = "test"
-status = "deferred(change-table)"
+status = "port"
+tags = ["g2:was:deferred(change-table)"]
 
 [[test]]
 id = "migration__references_foreign_key__test_to_table_option_can_be_passed"
@@ -108,7 +109,8 @@ area = "migrations"
 ruby = "test_foreign_keys_can_be_created_while_changing_the_table"
 class = "ActiveRecord::Migration::ReferencesForeignKeyTest"
 kind = "test"
-status = "deferred(change-table)"
+status = "port"
+tags = ["g2:was:deferred(change-table)"]
 
 [[test]]
 id = "migration__references_foreign_key__test_foreign_keys_are_not_added_by_default_when_changing_the_table"
@@ -117,7 +119,8 @@ area = "migrations"
 ruby = "test_foreign_keys_are_not_added_by_default_when_changing_the_table"
 class = "ActiveRecord::Migration::ReferencesForeignKeyTest"
 kind = "test"
-status = "deferred(change-table)"
+status = "port"
+tags = ["g2:was:deferred(change-table)"]
 
 [[test]]
 id = "migration__references_foreign_key__test_foreign_keys_accept_options_when_changing_the_table"
@@ -136,7 +139,8 @@ area = "migrations"
 ruby = "test_foreign_keys_cannot_be_added_to_polymorphic_relations_when_changing_the_table"
 class = "ActiveRecord::Migration::ReferencesForeignKeyTest"
 kind = "test"
-status = "deferred(change-table)"
+status = "compile-fail"
+tags = ["g2:was:deferred(change-table)"]
 
 [[test]]
 id = "migration__references_foreign_key__test_foreign_key_column_can_be_removed"
@@ -165,7 +169,8 @@ area = "migrations"
 ruby = "test_foreign_key_methods_respect_pluralize_table_names"
 class = "ActiveRecord::Migration::ReferencesForeignKeyTest"
 kind = "test"
-status = "deferred(change-table)"
+status = "deferred(table-name-prefix)"
+tags = ["g2:was:deferred(change-table)"]
 
 [[test]]
 id = "migration__references_foreign_key__test_remove_reference_responds_to_if_exists_option"

@@ -29,7 +29,8 @@ area = "migrations"
 ruby = "test_send_delegates_to_record"
 class = "ActiveRecord::Migration::CommandRecorderTest"
 kind = "def"
-status = "na(R09)"
+status = "port"
+tags = ["g2:was:na(R09)"]
 
 [[test]]
 id = "migration__command_recorder__test_unknown_commands_delegate"
@@ -65,7 +66,8 @@ area = "migrations"
 ruby = "test_record"
 class = "ActiveRecord::Migration::CommandRecorderTest"
 kind = "def"
-status = "na(R09)"
+status = "port"
+tags = ["g2:was:na(R09)"]
 
 [[test]]
 id = "migration__command_recorder__test_inverted_commands_are_reversed"
@@ -92,7 +94,8 @@ area = "migrations"
 ruby = "test_invert_change_table"
 class = "ActiveRecord::Migration::CommandRecorderTest"
 kind = "def"
-status = "deferred(change-table)"
+status = "port"
+tags = ["g2:was:deferred(change-table)"]
 
 [[test]]
 id = "migration__command_recorder__test_bulk_invert_change_table"
@@ -101,7 +104,8 @@ area = "migrations"
 ruby = "test_bulk_invert_change_table"
 class = "ActiveRecord::Migration::CommandRecorderTest"
 kind = "def"
-status = "deferred(change-table)"
+status = "deferred(change-table-bulk)"
+tags = ["g2:was:deferred(change-table)"]
 
 [[test]]
 id = "migration__command_recorder__test_invert_create_table"

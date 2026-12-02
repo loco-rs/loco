@@ -11,7 +11,8 @@ area = "arel"
 ruby = "test_locking defaults to FOR UPDATE"
 class = "Arel::Visitors::PostgresTest"
 kind = "it"
-status = "na(R12)"
+status = "port"
+tags = ["g2:was:na(R12)"]
 
 [[test]]
 id = "arel__visitors__postgres__test_locking_allows_a_custom_string_to_be_used_as_a_lock"
@@ -20,7 +21,8 @@ area = "arel"
 ruby = "test_locking allows a custom string to be used as a lock"
 class = "Arel::Visitors::PostgresTest"
 kind = "it"
-status = "na(R12)"
+status = "port"
+tags = ["g2:was:na(R12)"]
 
 [[test]]
 id = "arel__visitors__postgres__test_should_escape_limit"
@@ -29,7 +31,8 @@ area = "arel"
 ruby = "test_should escape LIMIT"
 class = "Arel::Visitors::PostgresTest"
 kind = "it"
-status = "na(R12)"
+status = "compile-fail"
+tags = ["g2:was:na(R12)"]
 
 [[test]]
 id = "arel__visitors__postgres__test_should_support_distinct_on"
@@ -77,7 +80,8 @@ area = "arel"
 ruby = "test_Nodes::Matches should know how to visit"
 class = "Arel::Visitors::PostgresTest"
 kind = "it"
-status = "na(R12)"
+status = "port"
+tags = ["g2:was:na(R12)"]
 
 [[test]]
 id = "arel__visitors__postgres__test_nodes_matches_should_know_how_to_visit_case_sensitive"
@@ -105,8 +109,8 @@ area = "arel"
 ruby = "test_Nodes::Matches can handle subqueries"
 class = "Arel::Visitors::PostgresTest"
 kind = "it"
-status = "na(R12)"
-tags = ["t1e:was:port"]
+status = "port"
+tags = ["t1e:was:port", "g2:was:na(R12)"]
 
 [[test]]
 id = "arel__visitors__postgres__test_nodes_doesnotmatch_should_know_how_to_visit"
@@ -115,7 +119,8 @@ area = "arel"
 ruby = "test_Nodes::DoesNotMatch should know how to visit"
 class = "Arel::Visitors::PostgresTest"
 kind = "it"
-status = "na(R12)"
+status = "port"
+tags = ["g2:was:na(R12)"]
 
 [[test]]
 id = "arel__visitors__postgres__test_nodes_doesnotmatch_should_know_how_to_visit_case_sensitive"
@@ -124,7 +129,8 @@ area = "arel"
 ruby = "test_Nodes::DoesNotMatch should know how to visit case sensitive"
 class = "Arel::Visitors::PostgresTest"
 kind = "it"
-status = "na(R12)"
+status = "port"
+tags = ["g2:was:na(R12)"]
 
 [[test]]
 id = "arel__visitors__postgres__test_nodes_doesnotmatch_can_handle_escape"
@@ -142,8 +148,8 @@ area = "arel"
 ruby = "test_Nodes::DoesNotMatch can handle subqueries"
 class = "Arel::Visitors::PostgresTest"
 kind = "it"
-status = "na(R12)"
-tags = ["t1e:was:port"]
+status = "port"
+tags = ["t1e:was:port", "g2:was:na(R12)"]
 
 [[test]]
 id = "arel__visitors__postgres__test_nodes_regexp_should_know_how_to_visit"
@@ -215,7 +221,8 @@ area = "arel"
 ruby = "test_Nodes::Cube should know how to visit with array arguments"
 class = "Arel::Visitors::PostgresTest"
 kind = "it"
-status = "na(R12)"
+status = "deferred(grouping-sets)"
+tags = ["g2:was:na(R12)"]
 
 [[test]]
 id = "arel__visitors__postgres__test_nodes_cube_should_know_how_to_visit_with_cubedimension_argument"
@@ -224,7 +231,8 @@ area = "arel"
 ruby = "test_Nodes::Cube should know how to visit with CubeDimension Argument"
 class = "Arel::Visitors::PostgresTest"
 kind = "it"
-status = "na(R12)"
+status = "deferred(grouping-sets)"
+tags = ["g2:was:na(R12)"]
 
 [[test]]
 id = "arel__visitors__postgres__test_nodes_cube_should_know_how_to_generate_parenthesis_when_supplied_with_many_dimensions"
@@ -233,7 +241,8 @@ area = "arel"
 ruby = "test_Nodes::Cube should know how to generate parenthesis when supplied with many Dimensions"
 class = "Arel::Visitors::PostgresTest"
 kind = "it"
-status = "na(R12)"
+status = "deferred(grouping-sets)"
+tags = ["g2:was:na(R12)"]
 
 [[test]]
 id = "arel__visitors__postgres__test_nodes_groupingset_should_know_how_to_visit_with_array_arguments"
@@ -242,7 +251,8 @@ area = "arel"
 ruby = "test_Nodes::GroupingSet should know how to visit with array arguments"
 class = "Arel::Visitors::PostgresTest"
 kind = "it"
-status = "na(R12)"
+status = "deferred(grouping-sets)"
+tags = ["g2:was:na(R12)"]
 
 [[test]]
 id = "arel__visitors__postgres__test_nodes_groupingset_should_know_how_to_visit_with_cubedimension_argument"
@@ -251,7 +261,8 @@ area = "arel"
 ruby = "test_Nodes::GroupingSet should know how to visit with CubeDimension Argument"
 class = "Arel::Visitors::PostgresTest"
 kind = "it"
-status = "na(R12)"
+status = "deferred(grouping-sets)"
+tags = ["g2:was:na(R12)"]
 
 [[test]]
 id = "arel__visitors__postgres__test_nodes_groupingset_should_know_how_to_generate_parenthesis_when_supplied_with_many_dimensions"
@@ -260,7 +271,8 @@ area = "arel"
 ruby = "test_Nodes::GroupingSet should know how to generate parenthesis when supplied with many Dimensions"
 class = "Arel::Visitors::PostgresTest"
 kind = "it"
-status = "na(R12)"
+status = "deferred(grouping-sets)"
+tags = ["g2:was:na(R12)"]
 
 [[test]]
 id = "arel__visitors__postgres__test_nodes_rollup_should_know_how_to_visit_with_array_arguments"
@@ -269,7 +281,8 @@ area = "arel"
 ruby = "test_Nodes::RollUp should know how to visit with array arguments"
 class = "Arel::Visitors::PostgresTest"
 kind = "it"
-status = "na(R12)"
+status = "deferred(grouping-sets)"
+tags = ["g2:was:na(R12)"]
 
 [[test]]
 id = "arel__visitors__postgres__test_nodes_rollup_should_know_how_to_visit_with_cubedimension_argument"
@@ -278,7 +291,8 @@ area = "arel"
 ruby = "test_Nodes::RollUp should know how to visit with CubeDimension Argument"
 class = "Arel::Visitors::PostgresTest"
 kind = "it"
-status = "na(R12)"
+status = "deferred(grouping-sets)"
+tags = ["g2:was:na(R12)"]
 
 [[test]]
 id = "arel__visitors__postgres__test_nodes_rollup_should_know_how_to_generate_parenthesis_when_supplied_with_many_dimensions"
@@ -287,7 +301,8 @@ area = "arel"
 ruby = "test_Nodes::RollUp should know how to generate parenthesis when supplied with many Dimensions"
 class = "Arel::Visitors::PostgresTest"
 kind = "it"
-status = "na(R12)"
+status = "deferred(grouping-sets)"
+tags = ["g2:was:na(R12)"]
 
 [[test]]
 id = "arel__visitors__postgres__test_nodes_isnotdistinctfrom_should_construct_a_valid_generic_sql_statement"
@@ -355,6 +370,6 @@ area = "arel"
 ruby = "test_Nodes::InfixOperation should handle Overlaps"
 class = "Arel::Visitors::PostgresTest"
 kind = "it"
-status = "na(R12)"
-tags = ["t1e:was:port"]
+status = "port"
+tags = ["t1e:was:port", "g2:was:na(R12)"]
 dialects = ["postgres"]

@@ -57,7 +57,8 @@ area = "arel"
 ruby = "test_Nodes::IsDistinctFrom should handle column names on both sides"
 class = "Arel::Visitors::SqliteTest"
 kind = "it"
-status = "port"
+status = "deferred(is-distinct-from)"
+tags = ["g2:was:port"]
 
 [[test]]
 id = "arel__visitors__sqlite__test_nodes_isdistinctfrom_should_handle_nil"

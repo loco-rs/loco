@@ -91,8 +91,8 @@ area = "migrations"
 ruby = "test_references_column_type_with_polymorphic_and_type"
 class = "ActiveRecord::Migration::TableTest"
 kind = "def"
-status = "deferred(change-table)"
-tags = ["t1e:was:port"]
+status = "port"
+tags = ["t1e:was:port", "g2:was:deferred(change-table)"]
 
 [[test]]
 id = "migration__change_table__test_remove_references_column_type_with_polymorphic_and_type"
@@ -101,8 +101,8 @@ area = "migrations"
 ruby = "test_remove_references_column_type_with_polymorphic_and_type"
 class = "ActiveRecord::Migration::TableTest"
 kind = "def"
-status = "deferred(change-table)"
-tags = ["t1e:was:port"]
+status = "port"
+tags = ["t1e:was:port", "g2:was:deferred(change-table)"]
 
 [[test]]
 id = "migration__change_table__test_timestamps_creates_updated_at_and_created_at"
@@ -496,8 +496,8 @@ area = "migrations"
 ruby = "test_remove_column_with_if_exists_raises_error"
 class = "ActiveRecord::Migration::TableTest"
 kind = "def"
-status = "deferred(change-table)"
-tags = ["t1e:was:compile-fail"]
+status = "deferred(ddl-if-exists)"
+tags = ["t1e:was:compile-fail", "g2:was:deferred(change-table)"]
 
 [[test]]
 id = "migration__change_table__test_add_column_with_if_not_exists_raises_error"
@@ -506,5 +506,5 @@ area = "migrations"
 ruby = "test_add_column_with_if_not_exists_raises_error"
 class = "ActiveRecord::Migration::TableTest"
 kind = "def"
-status = "deferred(change-table)"
-tags = ["t1e:was:compile-fail"]
+status = "deferred(ddl-if-exists)"
+tags = ["t1e:was:compile-fail", "g2:was:deferred(change-table)"]

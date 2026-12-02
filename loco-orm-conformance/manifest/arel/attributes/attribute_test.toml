@@ -470,8 +470,8 @@ area = "arel"
 ruby = "test_#eq_any should not eat input"
 class = "Arel::Attributes::AttributeTest"
 kind = "it"
-status = "na(R12)"
-tags = ["recon:was:na(R09)"]
+status = "na(R09)"
+tags = ["recon:was:na(R09)", "g2:was:na(R12)"]
 
 [[test]]
 id = "arel__attributes__attribute__test_eq_all_should_create_a_grouping_node"
@@ -498,8 +498,8 @@ area = "arel"
 ruby = "test_#eq_all should not eat input"
 class = "Arel::Attributes::AttributeTest"
 kind = "it"
-status = "na(R12)"
-tags = ["recon:was:na(R09)"]
+status = "na(R09)"
+tags = ["recon:was:na(R09)", "g2:was:na(R12)"]
 
 [[test]]
 id = "arel__attributes__attribute__test_matches_should_create_a_matches_node"
@@ -616,7 +616,8 @@ area = "arel"
 ruby = "test_#between can be constructed with a standard range"
 class = "Arel::Attributes::AttributeTest"
 kind = "it"
-status = "na(R12)"
+status = "port"
+tags = ["g2:was:na(R12)"]
 
 [[test]]
 id = "arel__attributes__attribute__test_between_can_be_constructed_with_a_range_starting_from_infinity"
@@ -625,7 +626,8 @@ area = "arel"
 ruby = "test_#between can be constructed with a range starting from -Infinity"
 class = "Arel::Attributes::AttributeTest"
 kind = "it"
-status = "na(R12)"
+status = "port"
+tags = ["g2:was:na(R12)"]
 
 [[test]]
 id = "arel__attributes__attribute__test_between_can_be_constructed_with_a_quoted_range_starting_from_infinity"
@@ -634,7 +636,8 @@ area = "arel"
 ruby = "test_#between can be constructed with a quoted range starting from -Infinity"
 class = "Arel::Attributes::AttributeTest"
 kind = "it"
-status = "na(R12)"
+status = "port"
+tags = ["g2:was:na(R12)"]
 
 [[test]]
 id = "arel__attributes__attribute__test_between_can_be_constructed_with_an_exclusive_range_starting_from_infinity"
@@ -643,7 +646,8 @@ area = "arel"
 ruby = "test_#between can be constructed with an exclusive range starting from -Infinity"
 class = "Arel::Attributes::AttributeTest"
 kind = "it"
-status = "na(R12)"
+status = "port"
+tags = ["g2:was:na(R12)"]
 
 [[test]]
 id = "arel__attributes__attribute__test_between_can_be_constructed_with_a_quoted_exclusive_range_starting_from_infinity"
@@ -652,7 +656,8 @@ area = "arel"
 ruby = "test_#between can be constructed with a quoted exclusive range starting from -Infinity"
 class = "Arel::Attributes::AttributeTest"
 kind = "it"
-status = "na(R12)"
+status = "port"
+tags = ["g2:was:na(R12)"]
 
 [[test]]
 id = "arel__attributes__attribute__test_between_can_be_constructed_with_an_infinite_range"
@@ -661,7 +666,8 @@ area = "arel"
 ruby = "test_#between can be constructed with an infinite range"
 class = "Arel::Attributes::AttributeTest"
 kind = "it"
-status = "na(R12)"
+status = "port"
+tags = ["g2:was:na(R12)"]
 
 [[test]]
 id = "arel__attributes__attribute__test_between_can_be_constructed_with_a_quoted_infinite_range"
@@ -670,7 +676,8 @@ area = "arel"
 ruby = "test_#between can be constructed with a quoted infinite range"
 class = "Arel::Attributes::AttributeTest"
 kind = "it"
-status = "na(R12)"
+status = "port"
+tags = ["g2:was:na(R12)"]
 
 [[test]]
 id = "arel__attributes__attribute__test_between_can_be_constructed_with_a_range_ending_at_infinity"
@@ -679,7 +686,8 @@ area = "arel"
 ruby = "test_#between can be constructed with a range ending at Infinity"
 class = "Arel::Attributes::AttributeTest"
 kind = "it"
-status = "na(R12)"
+status = "port"
+tags = ["g2:was:na(R12)"]
 
 [[test]]
 id = "arel__attributes__attribute__test_between_can_be_constructed_with_a_range_implicitly_starting_at_infinity"
@@ -688,7 +696,8 @@ area = "arel"
 ruby = "test_#between can be constructed with a range implicitly starting at Infinity"
 class = "Arel::Attributes::AttributeTest"
 kind = "it"
-status = "na(R12)"
+status = "port"
+tags = ["g2:was:na(R12)"]
 
 [[test]]
 id = "arel__attributes__attribute__test_between_can_be_constructed_with_a_range_implicitly_ending_at_infinity"
@@ -697,7 +706,8 @@ area = "arel"
 ruby = "test_#between can be constructed with a range implicitly ending at Infinity"
 class = "Arel::Attributes::AttributeTest"
 kind = "it"
-status = "na(R12)"
+status = "port"
+tags = ["g2:was:na(R12)"]
 
 [[test]]
 id = "arel__attributes__attribute__test_between_can_be_constructed_with_an_exclusive_range_implicitly_ending_at_infinity"
@@ -706,7 +716,8 @@ area = "arel"
 ruby = "test_#between can be constructed with an exclusive range implicitly ending at Infinity"
 class = "Arel::Attributes::AttributeTest"
 kind = "it"
-status = "na(R12)"
+status = "port"
+tags = ["g2:was:na(R12)"]
 
 [[test]]
 id = "arel__attributes__attribute__test_between_can_be_constructed_with_a_quoted_range_ending_at_infinity"
@@ -715,7 +726,8 @@ area = "arel"
 ruby = "test_#between can be constructed with a quoted range ending at Infinity"
 class = "Arel::Attributes::AttributeTest"
 kind = "it"
-status = "na(R12)"
+status = "port"
+tags = ["g2:was:na(R12)"]
 
 [[test]]
 id = "arel__attributes__attribute__test_between_can_be_constructed_with_an_endless_range_starting_from_infinity"
@@ -724,7 +736,8 @@ area = "arel"
 ruby = "test_#between can be constructed with an endless range starting from Infinity"
 class = "Arel::Attributes::AttributeTest"
 kind = "it"
-status = "na(R12)"
+status = "port"
+tags = ["g2:was:na(R12)"]
 
 [[test]]
 id = "arel__attributes__attribute__test_between_can_be_constructed_with_a_beginless_range_ending_in_infinity"
@@ -733,7 +746,8 @@ area = "arel"
 ruby = "test_#between can be constructed with a beginless range ending in -Infinity"
 class = "Arel::Attributes::AttributeTest"
 kind = "it"
-status = "na(R12)"
+status = "port"
+tags = ["g2:was:na(R12)"]
 
 [[test]]
 id = "arel__attributes__attribute__test_between_can_be_constructed_with_an_exclusive_range"
@@ -742,7 +756,8 @@ area = "arel"
 ruby = "test_#between can be constructed with an exclusive range"
 class = "Arel::Attributes::AttributeTest"
 kind = "it"
-status = "na(R12)"
+status = "port"
+tags = ["g2:was:na(R12)"]
 
 [[test]]
 id = "arel__attributes__attribute__test_between_can_be_constructed_with_a_range_where_the_begin_and_end_are_equal"
@@ -751,7 +766,8 @@ area = "arel"
 ruby = "test_#between can be constructed with a range where the begin and end are equal"
 class = "Arel::Attributes::AttributeTest"
 kind = "it"
-status = "na(R12)"
+status = "port"
+tags = ["g2:was:na(R12)"]
 
 [[test]]
 id = "arel__attributes__attribute__test_in_can_be_constructed_with_a_subquery"
@@ -760,7 +776,8 @@ area = "arel"
 ruby = "test_#in can be constructed with a subquery"
 class = "Arel::Attributes::AttributeTest"
 kind = "it"
-status = "na(R12)"
+status = "port"
+tags = ["g2:was:na(R12)"]
 
 [[test]]
 id = "arel__attributes__attribute__test_in_can_be_constructed_with_a_list"
@@ -769,7 +786,8 @@ area = "arel"
 ruby = "test_#in can be constructed with a list"
 class = "Arel::Attributes::AttributeTest"
 kind = "it"
-status = "na(R12)"
+status = "port"
+tags = ["g2:was:na(R12)"]
 
 [[test]]
 id = "arel__attributes__attribute__test_in_can_be_constructed_with_a_random_object"
@@ -778,7 +796,8 @@ area = "arel"
 ruby = "test_#in can be constructed with a random object"
 class = "Arel::Attributes::AttributeTest"
 kind = "it"
-status = "na(R12)"
+status = "na(R04)"
+tags = ["g2:was:na(R12)"]
 
 [[test]]
 id = "arel__attributes__attribute__test_in_should_generate_in_in_sql"
@@ -832,7 +851,8 @@ area = "arel"
 ruby = "test_#not_between can be constructed with a standard range"
 class = "Arel::Attributes::AttributeTest"
 kind = "it"
-status = "na(R12)"
+status = "port"
+tags = ["g2:was:na(R12)"]
 
 [[test]]
 id = "arel__attributes__attribute__test_not_between_can_be_constructed_with_a_range_starting_from_infinity"
@@ -841,7 +861,8 @@ area = "arel"
 ruby = "test_#not_between can be constructed with a range starting from -Infinity"
 class = "Arel::Attributes::AttributeTest"
 kind = "it"
-status = "na(R12)"
+status = "port"
+tags = ["g2:was:na(R12)"]
 
 [[test]]
 id = "arel__attributes__attribute__test_not_between_can_be_constructed_with_a_quoted_range_starting_from_infinity"
@@ -850,7 +871,8 @@ area = "arel"
 ruby = "test_#not_between can be constructed with a quoted range starting from -Infinity"
 class = "Arel::Attributes::AttributeTest"
 kind = "it"
-status = "na(R12)"
+status = "port"
+tags = ["g2:was:na(R12)"]
 
 [[test]]
 id = "arel__attributes__attribute__test_not_between_can_be_constructed_with_an_exclusive_range_starting_from_infinity"
@@ -859,7 +881,8 @@ area = "arel"
 ruby = "test_#not_between can be constructed with an exclusive range starting from -Infinity"
 class = "Arel::Attributes::AttributeTest"
 kind = "it"
-status = "na(R12)"
+status = "port"
+tags = ["g2:was:na(R12)"]
 
 [[test]]
 id = "arel__attributes__attribute__test_not_between_can_be_constructed_with_a_quoted_exclusive_range_starting_from_infinity"
@@ -868,7 +891,8 @@ area = "arel"
 ruby = "test_#not_between can be constructed with a quoted exclusive range starting from -Infinity"
 class = "Arel::Attributes::AttributeTest"
 kind = "it"
-status = "na(R12)"
+status = "port"
+tags = ["g2:was:na(R12)"]
 
 [[test]]
 id = "arel__attributes__attribute__test_not_between_can_be_constructed_with_an_infinite_range"
@@ -877,7 +901,8 @@ area = "arel"
 ruby = "test_#not_between can be constructed with an infinite range"
 class = "Arel::Attributes::AttributeTest"
 kind = "it"
-status = "na(R12)"
+status = "port"
+tags = ["g2:was:na(R12)"]
 
 [[test]]
 id = "arel__attributes__attribute__test_not_between_can_be_constructed_with_a_quoted_infinite_range"
@@ -886,7 +911,8 @@ area = "arel"
 ruby = "test_#not_between can be constructed with a quoted infinite range"
 class = "Arel::Attributes::AttributeTest"
 kind = "it"
-status = "na(R12)"
+status = "port"
+tags = ["g2:was:na(R12)"]
 
 [[test]]
 id = "arel__attributes__attribute__test_not_between_can_be_constructed_with_a_range_ending_at_infinity"
@@ -895,7 +921,8 @@ area = "arel"
 ruby = "test_#not_between can be constructed with a range ending at Infinity"
 class = "Arel::Attributes::AttributeTest"
 kind = "it"
-status = "na(R12)"
+status = "port"
+tags = ["g2:was:na(R12)"]
 
 [[test]]
 id = "arel__attributes__attribute__test_not_between_can_be_constructed_with_a_range_implicitly_starting_at_infinity"
@@ -904,7 +931,8 @@ area = "arel"
 ruby = "test_#not_between can be constructed with a range implicitly starting at Infinity"
 class = "Arel::Attributes::AttributeTest"
 kind = "it"
-status = "na(R12)"
+status = "port"
+tags = ["g2:was:na(R12)"]
 
 [[test]]
 id = "arel__attributes__attribute__test_not_between_can_be_constructed_with_a_range_implicitly_ending_at_infinity"
@@ -913,7 +941,8 @@ area = "arel"
 ruby = "test_#not_between can be constructed with a range implicitly ending at Infinity"
 class = "Arel::Attributes::AttributeTest"
 kind = "it"
-status = "na(R12)"
+status = "port"
+tags = ["g2:was:na(R12)"]
 
 [[test]]
 id = "arel__attributes__attribute__test_not_between_can_be_constructed_with_a_quoted_range_ending_at_infinity"
@@ -922,7 +951,8 @@ area = "arel"
 ruby = "test_#not_between can be constructed with a quoted range ending at Infinity"
 class = "Arel::Attributes::AttributeTest"
 kind = "it"
-status = "na(R12)"
+status = "port"
+tags = ["g2:was:na(R12)"]
 
 [[test]]
 id = "arel__attributes__attribute__test_not_between_can_be_constructed_with_an_endless_range_starting_from_infinity"
@@ -931,7 +961,8 @@ area = "arel"
 ruby = "test_#not_between can be constructed with an endless range starting from Infinity"
 class = "Arel::Attributes::AttributeTest"
 kind = "it"
-status = "na(R12)"
+status = "port"
+tags = ["g2:was:na(R12)"]
 
 [[test]]
 id = "arel__attributes__attribute__test_not_between_can_be_constructed_with_a_beginless_range_ending_in_infinity"
@@ -940,7 +971,8 @@ area = "arel"
 ruby = "test_#not_between can be constructed with a beginless range ending in -Infinity"
 class = "Arel::Attributes::AttributeTest"
 kind = "it"
-status = "na(R12)"
+status = "port"
+tags = ["g2:was:na(R12)"]
 
 [[test]]
 id = "arel__attributes__attribute__test_not_between_can_be_constructed_with_an_exclusive_range"
@@ -949,7 +981,8 @@ area = "arel"
 ruby = "test_#not_between can be constructed with an exclusive range"
 class = "Arel::Attributes::AttributeTest"
 kind = "it"
-status = "na(R12)"
+status = "port"
+tags = ["g2:was:na(R12)"]
 
 [[test]]
 id = "arel__attributes__attribute__test_not_in_can_be_constructed_with_a_subquery"
@@ -958,7 +991,8 @@ area = "arel"
 ruby = "test_#not_in can be constructed with a subquery"
 class = "Arel::Attributes::AttributeTest"
 kind = "it"
-status = "na(R12)"
+status = "port"
+tags = ["g2:was:na(R12)"]
 
 [[test]]
 id = "arel__attributes__attribute__test_not_in_can_be_constructed_with_a_union"
@@ -967,7 +1001,8 @@ area = "arel"
 ruby = "test_#not_in can be constructed with a Union"
 class = "Arel::Attributes::AttributeTest"
 kind = "it"
-status = "na(R12)"
+status = "port"
+tags = ["g2:was:na(R12)"]
 
 [[test]]
 id = "arel__attributes__attribute__test_not_in_can_be_constructed_with_a_list"
@@ -976,7 +1011,8 @@ area = "arel"
 ruby = "test_#not_in can be constructed with a list"
 class = "Arel::Attributes::AttributeTest"
 kind = "it"
-status = "na(R12)"
+status = "port"
+tags = ["g2:was:na(R12)"]
 
 [[test]]
 id = "arel__attributes__attribute__test_not_in_can_be_constructed_with_a_random_object"
@@ -985,7 +1021,8 @@ area = "arel"
 ruby = "test_#not_in can be constructed with a random object"
 class = "Arel::Attributes::AttributeTest"
 kind = "it"
-status = "na(R12)"
+status = "na(R04)"
+tags = ["g2:was:na(R12)"]
 
 [[test]]
 id = "arel__attributes__attribute__test_not_in_should_generate_not_in_in_sql"
@@ -1131,8 +1168,8 @@ area = "arel"
 ruby = "test_equality #to_sql should produce sql"
 class = "Arel::Attributes::AttributeTest"
 kind = "it"
-status = "na(R12)"
-tags = ["t1e:was:port"]
+status = "port"
+tags = ["t1e:was:port", "g2:was:na(R12)"]
 
 [[test]]
 id = "arel__attributes__attribute__test_type_casting_does_not_type_cast_by_default"
@@ -1141,7 +1178,8 @@ area = "arel"
 ruby = "test_type casting does not type cast by default"
 class = "Arel::Attributes::AttributeTest"
 kind = "it"
-status = "na(R12)"
+status = "na(R04)"
+tags = ["g2:was:na(R12)"]
 
 [[test]]
 id = "arel__attributes__attribute__test_type_casting_type_casts_when_given_an_explicit_caster"
@@ -1150,7 +1188,8 @@ area = "arel"
 ruby = "test_type casting type casts when given an explicit caster"
 class = "Arel::Attributes::AttributeTest"
 kind = "it"
-status = "na(R12)"
+status = "na(R04)"
+tags = ["g2:was:na(R12)"]
 
 [[test]]
 id = "arel__attributes__attribute__test_type_casting_does_not_type_cast_sqlliteral_nodes"
@@ -1159,4 +1198,5 @@ area = "arel"
 ruby = "test_type casting does not type cast SqlLiteral nodes"
 class = "Arel::Attributes::AttributeTest"
 kind = "it"
-status = "na(R12)"
+status = "na(R03)"
+tags = ["g2:was:na(R12)"]

@@ -487,8 +487,8 @@ area = "arel"
 ruby = "test_join raises EmptyJoinError on empty"
 class = "Arel::SelectManagerTest"
 kind = "it"
-status = "na(R12)"
-tags = ["t1f:was:compile-fail"]
+status = "na(R03)"
+tags = ["t1f:was:compile-fail", "g2:was:na(R12)"]
 
 [[test]]
 id = "arel__select_manager__test_outer_join_responds_to_join"
@@ -777,8 +777,8 @@ area = "arel"
 ruby = "test_delete copies from"
 class = "Arel::SelectManagerTest"
 kind = "it"
-status = "na(R12)"
-tags = ["t1e:was:port"]
+status = "port"
+tags = ["t1e:was:port", "g2:was:na(R12)"]
 
 [[test]]
 id = "arel__select_manager__test_delete_copies_where"
@@ -787,8 +787,8 @@ area = "arel"
 ruby = "test_delete copies where"
 class = "Arel::SelectManagerTest"
 kind = "it"
-status = "na(R12)"
-tags = ["t1e:was:port"]
+status = "port"
+tags = ["t1e:was:port", "g2:was:na(R12)"]
 
 [[test]]
 id = "arel__select_manager__test_where_sql_gives_me_back_the_where_sql"
@@ -833,8 +833,8 @@ area = "arel"
 ruby = "test_update creates an update statement"
 class = "Arel::SelectManagerTest"
 kind = "it"
-status = "na(R12)"
-tags = ["t1e:was:port"]
+status = "port"
+tags = ["t1e:was:port", "g2:was:na(R12)"]
 
 [[test]]
 id = "arel__select_manager__test_update_takes_a_string"
@@ -852,8 +852,8 @@ area = "arel"
 ruby = "test_update copies limits"
 class = "Arel::SelectManagerTest"
 kind = "it"
-status = "na(R12)"
-tags = ["t1e:was:port"]
+status = "port"
+tags = ["t1e:was:port", "g2:was:na(R12)"]
 
 [[test]]
 id = "arel__select_manager__test_update_copies_order"
@@ -862,8 +862,8 @@ area = "arel"
 ruby = "test_update copies order"
 class = "Arel::SelectManagerTest"
 kind = "it"
-status = "na(R12)"
-tags = ["t1e:was:port"]
+status = "port"
+tags = ["t1e:was:port", "g2:was:na(R12)"]
 
 [[test]]
 id = "arel__select_manager__test_update_copies_where_clauses"
@@ -872,8 +872,8 @@ area = "arel"
 ruby = "test_update copies where clauses"
 class = "Arel::SelectManagerTest"
 kind = "it"
-status = "na(R12)"
-tags = ["t1e:was:port"]
+status = "port"
+tags = ["t1e:was:port", "g2:was:na(R12)"]
 
 [[test]]
 id = "arel__select_manager__test_update_copies_where_clauses_when_nesting_is_triggered"
@@ -882,8 +882,8 @@ area = "arel"
 ruby = "test_update copies where clauses when nesting is triggered"
 class = "Arel::SelectManagerTest"
 kind = "it"
-status = "na(R12)"
-tags = ["t1e:was:port"]
+status = "port"
+tags = ["t1e:was:port", "g2:was:na(R12)"]
 
 [[test]]
 id = "arel__select_manager__test_project_takes_sql_literals"
@@ -1056,4 +1056,5 @@ area = "arel"
 ruby = "test_comment appends a comment to the generated query"
 class = "Arel::SelectManagerTest"
 kind = "it"
-status = "na(R12)"
+status = "deferred(annotate)"
+tags = ["g2:was:na(R12)"]

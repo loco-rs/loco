@@ -20,7 +20,8 @@ area = "arel"
 ruby = "test_insert allows sql literals"
 class = "Arel::InsertManagerTest"
 kind = "it"
-status = "na(R12)"
+status = "na(R03)"
+tags = ["g2:was:na(R12)"]
 
 [[test]]
 id = "arel__insert_manager__test_insert_works_with_multiple_values"
@@ -29,7 +30,8 @@ area = "arel"
 ruby = "test_insert works with multiple values"
 class = "Arel::InsertManagerTest"
 kind = "it"
-status = "na(R12)"
+status = "na(R03)"
+tags = ["g2:was:na(R12)"]
 
 [[test]]
 id = "arel__insert_manager__test_insert_literals_in_multiple_values_are_not_escaped"
@@ -38,7 +40,8 @@ area = "arel"
 ruby = "test_insert literals in multiple values are not escaped"
 class = "Arel::InsertManagerTest"
 kind = "it"
-status = "na(R12)"
+status = "na(R03)"
+tags = ["g2:was:na(R12)"]
 
 [[test]]
 id = "arel__insert_manager__test_insert_works_with_multiple_single_values"
@@ -47,7 +50,8 @@ area = "arel"
 ruby = "test_insert works with multiple single values"
 class = "Arel::InsertManagerTest"
 kind = "it"
-status = "na(R12)"
+status = "na(R03)"
+tags = ["g2:was:na(R12)"]
 
 [[test]]
 id = "arel__insert_manager__test_insert_inserts_false"
@@ -56,8 +60,8 @@ area = "arel"
 ruby = "test_insert inserts false"
 class = "Arel::InsertManagerTest"
 kind = "it"
-status = "na(R12)"
-tags = ["t1e:was:port"]
+status = "port"
+tags = ["t1e:was:port", "g2:was:na(R12)"]
 
 [[test]]
 id = "arel__insert_manager__test_insert_inserts_null"
@@ -66,8 +70,8 @@ area = "arel"
 ruby = "test_insert inserts null"
 class = "Arel::InsertManagerTest"
 kind = "it"
-status = "na(R12)"
-tags = ["t1e:was:port"]
+status = "port"
+tags = ["t1e:was:port", "g2:was:na(R12)"]
 
 [[test]]
 id = "arel__insert_manager__test_insert_inserts_time"
@@ -76,8 +80,8 @@ area = "arel"
 ruby = "test_insert inserts time"
 class = "Arel::InsertManagerTest"
 kind = "it"
-status = "na(R12)"
-tags = ["t1e:was:port"]
+status = "port"
+tags = ["t1e:was:port", "g2:was:na(R12)"]
 
 [[test]]
 id = "arel__insert_manager__test_insert_takes_a_list_of_lists"
@@ -86,8 +90,8 @@ area = "arel"
 ruby = "test_insert takes a list of lists"
 class = "Arel::InsertManagerTest"
 kind = "it"
-status = "na(R12)"
-tags = ["t1e:was:port"]
+status = "port"
+tags = ["t1e:was:port", "g2:was:na(R12)"]
 
 [[test]]
 id = "arel__insert_manager__test_insert_defaults_the_table"
@@ -96,8 +100,8 @@ area = "arel"
 ruby = "test_insert defaults the table"
 class = "Arel::InsertManagerTest"
 kind = "it"
-status = "na(R12)"
-tags = ["t1e:was:port"]
+status = "port"
+tags = ["t1e:was:port", "g2:was:na(R12)"]
 
 [[test]]
 id = "arel__insert_manager__test_insert_noop_for_empty_list"
@@ -162,7 +166,8 @@ area = "arel"
 ruby = "test_values accepts sql literals"
 class = "Arel::InsertManagerTest"
 kind = "it"
-status = "na(R12)"
+status = "port"
+tags = ["g2:was:na(R12)"]
 
 [[test]]
 id = "arel__insert_manager__test_combo_combines_columns_and_values_list_in_order"
@@ -171,8 +176,8 @@ area = "arel"
 ruby = "test_combo combines columns and values list in order"
 class = "Arel::InsertManagerTest"
 kind = "it"
-status = "na(R12)"
-tags = ["t1e:was:port"]
+status = "port"
+tags = ["t1e:was:port", "g2:was:na(R12)"]
 
 [[test]]
 id = "arel__insert_manager__test_select_accepts_a_select_query_in_place_of_a_values_clause"
@@ -181,6 +186,6 @@ area = "arel"
 ruby = "test_select accepts a select query in place of a VALUES clause"
 class = "Arel::InsertManagerTest"
 kind = "it"
-status = "na(R12)"
-tags = ["t1e:was:port"]
+status = "port"
+tags = ["t1e:was:port", "g2:was:na(R12)"]
 

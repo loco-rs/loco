@@ -813,3 +813,8 @@ Reconcile note: a collection write (`<<`, `push`, `ids =`) used only as test set
 - association scopes / extensions: IN as call-site refinements (§11.3) when asserted rows are expressible.
 - `dependent: :destroy` asserting child hooks: deferred(dependent-child-hooks); asserting rows gone: IN.
 - schema-reflection, instrumentation, sti: deferred only when the introspection API, notification API or STI behaviour is the subject (D66.1).
+
+## G2 re-judge additions
+- `grouping-sets`: GROUPING SETS / ROLLUP / CUBE (Arel grouping nodes with SQL semantics). Deferred.
+- `cte-materialized`: `WITH .. AS MATERIALIZED / NOT MATERIALIZED` (Postgres). Deferred.
+- `reference-key-type`: `references(type: :uuid)`, i.e. a non-integer key type on a reference column. Deferred.

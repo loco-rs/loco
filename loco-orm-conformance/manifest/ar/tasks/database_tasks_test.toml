@@ -55,9 +55,9 @@ area = "migrations"
 ruby = "test_register_task"
 class = "ActiveRecord::DatabaseTasksRegisterTask"
 kind = "def"
-status = "deferred(database-tasks)"
+status = "na(R09)"
 decision = "D61"
-tags = ["was:na(R14)", "t1e:was:deferred(database-tasks)", "t1f:was:na(R09)"]
+tags = ["was:na(R14)", "t1e:was:deferred(database-tasks)", "t1f:was:na(R09)", "g2:was:deferred(database-tasks)"]
 
 [[test]]
 id = "tasks__database_tasks__test_register_task_precedence"
@@ -66,9 +66,9 @@ area = "migrations"
 ruby = "test_register_task_precedence"
 class = "ActiveRecord::DatabaseTasksRegisterTask"
 kind = "def"
-status = "deferred(database-tasks)"
+status = "na(R09)"
 decision = "D61"
-tags = ["was:na(R14)", "t1e:was:deferred(database-tasks)", "t1f:was:na(R09)"]
+tags = ["was:na(R14)", "t1e:was:deferred(database-tasks)", "t1f:was:na(R09)", "g2:was:deferred(database-tasks)"]
 
 [[test]]
 id = "tasks__database_tasks__test_unregistered_task"
@@ -88,9 +88,9 @@ area = "migrations"
 ruby = "test_#{k}_create"
 class = "ActiveRecord::DatabaseTasksCreateTest"
 kind = "define_method"
-status = "deferred(database-tasks)"
+status = "na(R09)"
 decision = "D61"
-tags = ["was:na(R14)", "t1e:was:deferred(database-tasks)", "t1f:was:na(R09)"]
+tags = ["was:na(R14)", "t1e:was:deferred(database-tasks)", "t1f:was:na(R09)", "g2:was:deferred(database-tasks)"]
 
 [[test]]
 id = "tasks__database_tasks__test_dump_schema_cache"
@@ -216,9 +216,9 @@ area = "migrations"
 ruby = "test_ignores_configurations_without_databases"
 class = "ActiveRecord::DatabaseTasksCreateAllTest"
 kind = "def"
-status = "deferred(database-tasks)"
+status = "na(R09)"
 decision = "D61"
-tags = ["was:na(R14)"]
+tags = ["was:na(R14)", "g2:was:deferred(database-tasks)"]
 
 [[test]]
 id = "tasks__database_tasks__test_ignores_remote_databases"
@@ -227,9 +227,9 @@ area = "migrations"
 ruby = "test_ignores_remote_databases"
 class = "ActiveRecord::DatabaseTasksCreateAllTest"
 kind = "def"
-status = "deferred(database-tasks)"
+status = "na(R09)"
 decision = "D61"
-tags = ["was:na(R14)"]
+tags = ["was:na(R14)", "g2:was:deferred(database-tasks)"]
 
 [[test]]
 id = "tasks__database_tasks__test_warning_for_remote_databases"
@@ -249,9 +249,9 @@ area = "migrations"
 ruby = "test_creates_configurations_with_local_ip"
 class = "ActiveRecord::DatabaseTasksCreateAllTest"
 kind = "def"
-status = "deferred(database-tasks)"
+status = "na(R09)"
 decision = "D61"
-tags = ["was:na(R14)"]
+tags = ["was:na(R14)", "g2:was:deferred(database-tasks)"]
 
 [[test]]
 id = "tasks__database_tasks__test_creates_configurations_with_local_host"
@@ -260,9 +260,9 @@ area = "migrations"
 ruby = "test_creates_configurations_with_local_host"
 class = "ActiveRecord::DatabaseTasksCreateAllTest"
 kind = "def"
-status = "deferred(database-tasks)"
+status = "na(R09)"
 decision = "D61"
-tags = ["was:na(R14)"]
+tags = ["was:na(R14)", "g2:was:deferred(database-tasks)"]
 
 [[test]]
 id = "tasks__database_tasks__test_creates_configurations_with_blank_hosts"
@@ -271,9 +271,9 @@ area = "migrations"
 ruby = "test_creates_configurations_with_blank_hosts"
 class = "ActiveRecord::DatabaseTasksCreateAllTest"
 kind = "def"
-status = "deferred(database-tasks)"
+status = "na(R09)"
 decision = "D61"
-tags = ["was:na(R14)"]
+tags = ["was:na(R14)", "g2:was:deferred(database-tasks)"]
 
 [[test]]
 id = "tasks__database_tasks__test_creates_current_environment_database"
@@ -282,9 +282,9 @@ area = "migrations"
 ruby = "test_creates_current_environment_database"
 class = "ActiveRecord::DatabaseTasksCreateCurrentTest"
 kind = "def"
-status = "deferred(database-tasks)"
+status = "na(R09)"
 decision = "D61"
-tags = ["was:na(R14)"]
+tags = ["was:na(R14)", "g2:was:deferred(database-tasks)"]
 
 [[test]]
 id = "tasks__database_tasks__test_creates_current_environment_database_with_url"
@@ -293,9 +293,9 @@ area = "migrations"
 ruby = "test_creates_current_environment_database_with_url"
 class = "ActiveRecord::DatabaseTasksCreateCurrentTest"
 kind = "def"
-status = "deferred(database-tasks)"
+status = "na(R09)"
 decision = "D61"
-tags = ["was:na(R14)"]
+tags = ["was:na(R14)", "g2:was:deferred(database-tasks)"]
 
 [[test]]
 id = "tasks__database_tasks__test_creates_test_and_development_databases_when_env_was_not_specified"
@@ -304,9 +304,9 @@ area = "migrations"
 ruby = "test_creates_test_and_development_databases_when_env_was_not_specified"
 class = "ActiveRecord::DatabaseTasksCreateCurrentTest"
 kind = "def"
-status = "deferred(database-tasks)"
+status = "na(R09)"
 decision = "D61"
-tags = ["was:na(R14)"]
+tags = ["was:na(R14)", "g2:was:deferred(database-tasks)"]
 
 [[test]]
 id = "tasks__database_tasks__test_creates_test_and_development_databases_when_rails_env_is_development"
@@ -315,9 +315,9 @@ area = "migrations"
 ruby = "test_creates_test_and_development_databases_when_rails_env_is_development"
 class = "ActiveRecord::DatabaseTasksCreateCurrentTest"
 kind = "def"
-status = "deferred(database-tasks)"
+status = "na(R09)"
 decision = "D61"
-tags = ["was:na(R14)"]
+tags = ["was:na(R14)", "g2:was:deferred(database-tasks)"]
 
 [[test]]
 id = "tasks__database_tasks__test_creates_development_database_without_test_database_when_skip_test_database"
@@ -326,9 +326,9 @@ area = "migrations"
 ruby = "test_creates_development_database_without_test_database_when_skip_test_database"
 class = "ActiveRecord::DatabaseTasksCreateCurrentTest"
 kind = "def"
-status = "deferred(database-tasks)"
+status = "na(R09)"
 decision = "D61"
-tags = ["was:na(R14)"]
+tags = ["was:na(R14)", "g2:was:deferred(database-tasks)"]
 
 [[test]]
 id = "tasks__database_tasks__test_establishes_connection_for_the_given_environments"
@@ -337,9 +337,9 @@ area = "migrations"
 ruby = "test_establishes_connection_for_the_given_environments"
 class = "ActiveRecord::DatabaseTasksCreateCurrentTest"
 kind = "def"
-status = "deferred(database-tasks)"
+status = "na(R09)"
 decision = "D61"
-tags = ["was:na(R14)"]
+tags = ["was:na(R14)", "g2:was:deferred(database-tasks)"]
 
 [[test]]
 id = "tasks__database_tasks__test_creates_current_environment_database_2"
@@ -348,9 +348,9 @@ area = "migrations"
 ruby = "test_creates_current_environment_database"
 class = "ActiveRecord::DatabaseTasksCreateCurrentThreeTierTest"
 kind = "def"
-status = "deferred(database-tasks)"
+status = "na(R09)"
 decision = "D61"
-tags = ["was:na(R14)"]
+tags = ["was:na(R14)", "g2:was:deferred(database-tasks)"]
 
 [[test]]
 id = "tasks__database_tasks__test_creates_current_environment_database_with_url_2"
@@ -359,9 +359,9 @@ area = "migrations"
 ruby = "test_creates_current_environment_database_with_url"
 class = "ActiveRecord::DatabaseTasksCreateCurrentThreeTierTest"
 kind = "def"
-status = "deferred(database-tasks)"
+status = "na(R09)"
 decision = "D61"
-tags = ["was:na(R14)"]
+tags = ["was:na(R14)", "g2:was:deferred(database-tasks)"]
 
 [[test]]
 id = "tasks__database_tasks__test_creates_test_and_development_databases_when_env_was_not_specified_2"
@@ -370,9 +370,9 @@ area = "migrations"
 ruby = "test_creates_test_and_development_databases_when_env_was_not_specified"
 class = "ActiveRecord::DatabaseTasksCreateCurrentThreeTierTest"
 kind = "def"
-status = "deferred(database-tasks)"
+status = "na(R09)"
 decision = "D61"
-tags = ["was:na(R14)"]
+tags = ["was:na(R14)", "g2:was:deferred(database-tasks)"]
 
 [[test]]
 id = "tasks__database_tasks__test_creates_test_and_development_databases_when_rails_env_is_development_2"
@@ -381,9 +381,9 @@ area = "migrations"
 ruby = "test_creates_test_and_development_databases_when_rails_env_is_development"
 class = "ActiveRecord::DatabaseTasksCreateCurrentThreeTierTest"
 kind = "def"
-status = "deferred(database-tasks)"
+status = "na(R09)"
 decision = "D61"
-tags = ["was:na(R14)"]
+tags = ["was:na(R14)", "g2:was:deferred(database-tasks)"]
 
 [[test]]
 id = "tasks__database_tasks__test_establishes_connection_for_the_given_environments_config"
@@ -392,9 +392,9 @@ area = "migrations"
 ruby = "test_establishes_connection_for_the_given_environments_config"
 class = "ActiveRecord::DatabaseTasksCreateCurrentThreeTierTest"
 kind = "def"
-status = "deferred(database-tasks)"
+status = "na(R09)"
 decision = "D61"
-tags = ["was:na(R14)"]
+tags = ["was:na(R14)", "g2:was:deferred(database-tasks)"]
 
 [[test]]
 id = "tasks__database_tasks__test_k_drop"
@@ -403,9 +403,9 @@ area = "migrations"
 ruby = "test_#{k}_drop"
 class = "ActiveRecord::DatabaseTasksDropTest"
 kind = "define_method"
-status = "deferred(database-tasks)"
+status = "na(R09)"
 decision = "D61"
-tags = ["was:na(R14)", "t1e:was:deferred(database-tasks)", "t1f:was:na(R09)"]
+tags = ["was:na(R14)", "t1e:was:deferred(database-tasks)", "t1f:was:na(R09)", "g2:was:deferred(database-tasks)"]
 
 [[test]]
 id = "tasks__database_tasks__test_ignores_configurations_without_databases_2"
@@ -414,9 +414,9 @@ area = "migrations"
 ruby = "test_ignores_configurations_without_databases"
 class = "ActiveRecord::DatabaseTasksDropAllTest"
 kind = "def"
-status = "deferred(database-tasks)"
+status = "na(R09)"
 decision = "D61"
-tags = ["was:na(R14)"]
+tags = ["was:na(R14)", "g2:was:deferred(database-tasks)"]
 
 [[test]]
 id = "tasks__database_tasks__test_ignores_remote_databases_2"
@@ -425,9 +425,9 @@ area = "migrations"
 ruby = "test_ignores_remote_databases"
 class = "ActiveRecord::DatabaseTasksDropAllTest"
 kind = "def"
-status = "deferred(database-tasks)"
+status = "na(R09)"
 decision = "D61"
-tags = ["was:na(R14)"]
+tags = ["was:na(R14)", "g2:was:deferred(database-tasks)"]
 
 [[test]]
 id = "tasks__database_tasks__test_warning_for_remote_databases_2"
@@ -447,9 +447,9 @@ area = "migrations"
 ruby = "test_drops_configurations_with_local_ip"
 class = "ActiveRecord::DatabaseTasksDropAllTest"
 kind = "def"
-status = "deferred(database-tasks)"
+status = "na(R09)"
 decision = "D61"
-tags = ["was:na(R14)"]
+tags = ["was:na(R14)", "g2:was:deferred(database-tasks)"]
 
 [[test]]
 id = "tasks__database_tasks__test_drops_configurations_with_local_host"
@@ -458,9 +458,9 @@ area = "migrations"
 ruby = "test_drops_configurations_with_local_host"
 class = "ActiveRecord::DatabaseTasksDropAllTest"
 kind = "def"
-status = "deferred(database-tasks)"
+status = "na(R09)"
 decision = "D61"
-tags = ["was:na(R14)"]
+tags = ["was:na(R14)", "g2:was:deferred(database-tasks)"]
 
 [[test]]
 id = "tasks__database_tasks__test_drops_configurations_with_blank_hosts"
@@ -469,9 +469,9 @@ area = "migrations"
 ruby = "test_drops_configurations_with_blank_hosts"
 class = "ActiveRecord::DatabaseTasksDropAllTest"
 kind = "def"
-status = "deferred(database-tasks)"
+status = "na(R09)"
 decision = "D61"
-tags = ["was:na(R14)"]
+tags = ["was:na(R14)", "g2:was:deferred(database-tasks)"]
 
 [[test]]
 id = "tasks__database_tasks__test_drops_current_environment_database"
@@ -480,9 +480,9 @@ area = "migrations"
 ruby = "test_drops_current_environment_database"
 class = "ActiveRecord::DatabaseTasksDropCurrentTest"
 kind = "def"
-status = "deferred(database-tasks)"
+status = "na(R09)"
 decision = "D61"
-tags = ["was:na(R14)"]
+tags = ["was:na(R14)", "g2:was:deferred(database-tasks)"]
 
 [[test]]
 id = "tasks__database_tasks__test_drops_current_environment_database_with_url"
@@ -491,9 +491,9 @@ area = "migrations"
 ruby = "test_drops_current_environment_database_with_url"
 class = "ActiveRecord::DatabaseTasksDropCurrentTest"
 kind = "def"
-status = "deferred(database-tasks)"
+status = "na(R09)"
 decision = "D61"
-tags = ["was:na(R14)"]
+tags = ["was:na(R14)", "g2:was:deferred(database-tasks)"]
 
 [[test]]
 id = "tasks__database_tasks__test_drops_test_and_development_databases_when_env_was_not_specified"
@@ -502,9 +502,9 @@ area = "migrations"
 ruby = "test_drops_test_and_development_databases_when_env_was_not_specified"
 class = "ActiveRecord::DatabaseTasksDropCurrentTest"
 kind = "def"
-status = "deferred(database-tasks)"
+status = "na(R09)"
 decision = "D61"
-tags = ["was:na(R14)"]
+tags = ["was:na(R14)", "g2:was:deferred(database-tasks)"]
 
 [[test]]
 id = "tasks__database_tasks__test_drops_testand_development_databases_when_rails_env_is_development"
@@ -513,9 +513,9 @@ area = "migrations"
 ruby = "test_drops_testand_development_databases_when_rails_env_is_development"
 class = "ActiveRecord::DatabaseTasksDropCurrentTest"
 kind = "def"
-status = "deferred(database-tasks)"
+status = "na(R09)"
 decision = "D61"
-tags = ["was:na(R14)"]
+tags = ["was:na(R14)", "g2:was:deferred(database-tasks)"]
 
 [[test]]
 id = "tasks__database_tasks__test_drops_current_environment_database_2"
@@ -524,9 +524,9 @@ area = "migrations"
 ruby = "test_drops_current_environment_database"
 class = "ActiveRecord::DatabaseTasksDropCurrentThreeTierTest"
 kind = "def"
-status = "deferred(database-tasks)"
+status = "na(R09)"
 decision = "D61"
-tags = ["was:na(R14)"]
+tags = ["was:na(R14)", "g2:was:deferred(database-tasks)"]
 
 [[test]]
 id = "tasks__database_tasks__test_drops_current_environment_database_with_url_2"
@@ -535,9 +535,9 @@ area = "migrations"
 ruby = "test_drops_current_environment_database_with_url"
 class = "ActiveRecord::DatabaseTasksDropCurrentThreeTierTest"
 kind = "def"
-status = "deferred(database-tasks)"
+status = "na(R09)"
 decision = "D61"
-tags = ["was:na(R14)"]
+tags = ["was:na(R14)", "g2:was:deferred(database-tasks)"]
 
 [[test]]
 id = "tasks__database_tasks__test_drops_test_and_development_databases_when_env_was_not_specified_2"
@@ -546,9 +546,9 @@ area = "migrations"
 ruby = "test_drops_test_and_development_databases_when_env_was_not_specified"
 class = "ActiveRecord::DatabaseTasksDropCurrentThreeTierTest"
 kind = "def"
-status = "deferred(database-tasks)"
+status = "na(R09)"
 decision = "D61"
-tags = ["was:na(R14)"]
+tags = ["was:na(R14)", "g2:was:deferred(database-tasks)"]
 
 [[test]]
 id = "tasks__database_tasks__test_drops_testand_development_databases_when_rails_env_is_development_2"
@@ -557,9 +557,9 @@ area = "migrations"
 ruby = "test_drops_testand_development_databases_when_rails_env_is_development"
 class = "ActiveRecord::DatabaseTasksDropCurrentThreeTierTest"
 kind = "def"
-status = "deferred(database-tasks)"
+status = "na(R09)"
 decision = "D61"
-tags = ["was:na(R14)"]
+tags = ["was:na(R14)", "g2:was:deferred(database-tasks)"]
 
 [[test]]
 id = "tasks__database_tasks__test_migrate_set_and_unset_empty_values_for_verbose_and_version_env_vars"
@@ -656,9 +656,9 @@ area = "migrations"
 ruby = "test_migrate_clears_schema_cache_afterward"
 class = "ActiveRecord::DatabaseTasksMigrateErrorTest"
 kind = "def"
-status = "deferred(schema-reflection)"
+status = "na(R09)"
 decision = "D61"
-tags = ["was:na(R10)"]
+tags = ["was:na(R10)", "g2:was:deferred(schema-reflection)"]
 
 [[test]]
 id = "tasks__database_tasks__test_k_purge"
@@ -667,9 +667,9 @@ area = "migrations"
 ruby = "test_#{k}_purge"
 class = "ActiveRecord::DatabaseTasksPurgeTest"
 kind = "define_method"
-status = "deferred(database-tasks)"
+status = "na(R09)"
 decision = "D61"
-tags = ["was:na(R14)", "t1e:was:deferred(database-tasks)", "t1f:was:na(R09)"]
+tags = ["was:na(R14)", "t1e:was:deferred(database-tasks)", "t1f:was:na(R09)", "g2:was:deferred(database-tasks)"]
 
 [[test]]
 id = "tasks__database_tasks__test_purges_current_environment_database"
@@ -678,9 +678,9 @@ area = "migrations"
 ruby = "test_purges_current_environment_database"
 class = "ActiveRecord::DatabaseTasksPurgeCurrentTest"
 kind = "def"
-status = "deferred(database-tasks)"
+status = "na(R09)"
 decision = "D61"
-tags = ["was:na(R14)"]
+tags = ["was:na(R14)", "g2:was:deferred(database-tasks)"]
 
 [[test]]
 id = "tasks__database_tasks__test_purge_all_local_configurations"
@@ -689,9 +689,9 @@ area = "migrations"
 ruby = "test_purge_all_local_configurations"
 class = "ActiveRecord::DatabaseTasksPurgeAllTest"
 kind = "def"
-status = "deferred(database-tasks)"
+status = "na(R09)"
 decision = "D61"
-tags = ["was:na(R14)"]
+tags = ["was:na(R14)", "g2:was:deferred(database-tasks)"]
 
 [[test]]
 id = "tasks__database_tasks__test_truncate_tables"
@@ -711,9 +711,9 @@ area = "migrations"
 ruby = "test_truncate_all_databases_for_environment"
 class = "ActiveRecord::DatabaseTasksTruncateAllWithMultipleDatabasesTest"
 kind = "def"
-status = "deferred(database-tasks)"
+status = "na(R09)"
 decision = "D61"
-tags = ["was:na(R14)"]
+tags = ["was:na(R14)", "g2:was:deferred(database-tasks)"]
 
 [[test]]
 id = "tasks__database_tasks__test_truncate_all_databases_with_url_for_environment"
@@ -722,9 +722,9 @@ area = "migrations"
 ruby = "test_truncate_all_databases_with_url_for_environment"
 class = "ActiveRecord::DatabaseTasksTruncateAllWithMultipleDatabasesTest"
 kind = "def"
-status = "deferred(database-tasks)"
+status = "na(R09)"
 decision = "D61"
-tags = ["was:na(R14)"]
+tags = ["was:na(R14)", "g2:was:deferred(database-tasks)"]
 
 [[test]]
 id = "tasks__database_tasks__test_truncate_all_development_databases_when_env_is_not_specified"
@@ -733,9 +733,9 @@ area = "migrations"
 ruby = "test_truncate_all_development_databases_when_env_is_not_specified"
 class = "ActiveRecord::DatabaseTasksTruncateAllWithMultipleDatabasesTest"
 kind = "def"
-status = "deferred(database-tasks)"
+status = "na(R09)"
 decision = "D61"
-tags = ["was:na(R14)"]
+tags = ["was:na(R14)", "g2:was:deferred(database-tasks)"]
 
 [[test]]
 id = "tasks__database_tasks__test_truncate_all_development_databases_when_env_is_development"
@@ -744,9 +744,9 @@ area = "migrations"
 ruby = "test_truncate_all_development_databases_when_env_is_development"
 class = "ActiveRecord::DatabaseTasksTruncateAllWithMultipleDatabasesTest"
 kind = "def"
-status = "deferred(database-tasks)"
+status = "na(R09)"
 decision = "D61"
-tags = ["was:na(R14)"]
+tags = ["was:na(R14)", "g2:was:deferred(database-tasks)"]
 
 [[test]]
 id = "tasks__database_tasks__test_k_charset"
@@ -755,9 +755,9 @@ area = "migrations"
 ruby = "test_#{k}_charset"
 class = "ActiveRecord::DatabaseTasksCharsetTest"
 kind = "define_method"
-status = "deferred(database-tasks)"
+status = "na(R09)"
 decision = "D61"
-tags = ["was:na(R14)", "t1e:was:deferred(database-tasks)", "t1f:was:na(R09)"]
+tags = ["was:na(R14)", "t1e:was:deferred(database-tasks)", "t1f:was:na(R09)", "g2:was:deferred(database-tasks)"]
 
 [[test]]
 id = "tasks__database_tasks__test_charset_current"
@@ -766,9 +766,9 @@ area = "migrations"
 ruby = "test_charset_current"
 class = "ActiveRecord::DatabaseTasksCharsetTest"
 kind = "def"
-status = "deferred(database-tasks)"
+status = "na(R09)"
 decision = "D61"
-tags = ["was:na(R14)"]
+tags = ["was:na(R14)", "g2:was:deferred(database-tasks)"]
 
 [[test]]
 id = "tasks__database_tasks__test_k_collation"
@@ -777,9 +777,9 @@ area = "migrations"
 ruby = "test_#{k}_collation"
 class = "ActiveRecord::DatabaseTasksCollationTest"
 kind = "define_method"
-status = "deferred(database-tasks)"
+status = "na(R09)"
 decision = "D61"
-tags = ["was:na(R14)", "t1e:was:deferred(database-tasks)", "t1f:was:na(R09)"]
+tags = ["was:na(R14)", "t1e:was:deferred(database-tasks)", "t1f:was:na(R09)", "g2:was:deferred(database-tasks)"]
 
 [[test]]
 id = "tasks__database_tasks__test_collation_current"
@@ -788,9 +788,9 @@ area = "migrations"
 ruby = "test_collation_current"
 class = "ActiveRecord::DatabaseTasksCollationTest"
 kind = "def"
-status = "deferred(database-tasks)"
+status = "na(R09)"
 decision = "D61"
-tags = ["was:na(R14)"]
+tags = ["was:na(R14)", "g2:was:deferred(database-tasks)"]
 
 [[test]]
 id = "tasks__database_tasks__test_target_version_returns_nil_if_version_does_not_exist"
@@ -876,8 +876,8 @@ area = "migrations"
 ruby = "test_#{k}_structure_dump"
 class = "ActiveRecord::DatabaseTasksStructureDumpTest"
 kind = "define_method"
-status = "deferred(schema-dump)"
-tags = ["spec-gap:12.24", "t1e:was:deferred(schema-dump)", "t1f:was:na(R09)"]
+status = "na(R09)"
+tags = ["spec-gap:12.24", "t1e:was:deferred(schema-dump)", "t1f:was:na(R09)", "g2:was:deferred(schema-dump)"]
 
 [[test]]
 id = "tasks__database_tasks__test_k_structure_load"
@@ -886,8 +886,8 @@ area = "migrations"
 ruby = "test_#{k}_structure_load"
 class = "ActiveRecord::DatabaseTasksStructureLoadTest"
 kind = "define_method"
-status = "deferred(schema-dump)"
-tags = ["spec-gap:12.24", "t1e:was:deferred(schema-dump)", "t1f:was:na(R09)"]
+status = "na(R09)"
+tags = ["spec-gap:12.24", "t1e:was:deferred(schema-dump)", "t1f:was:na(R09)", "g2:was:deferred(schema-dump)"]
 
 [[test]]
 id = "tasks__database_tasks__test_check_schema_file"
@@ -896,8 +896,8 @@ area = "migrations"
 ruby = "test_check_schema_file"
 class = "ActiveRecord::DatabaseTasksCheckSchemaFileTest"
 kind = "def"
-status = "deferred(schema-dump)"
-tags = ["spec-gap:12.24"]
+status = "na(R09)"
+tags = ["spec-gap:12.24", "g2:was:deferred(schema-dump)"]
 
 [[test]]
 id = "tasks__database_tasks__test_check_dump_filename_defaults"

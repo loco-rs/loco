@@ -119,7 +119,8 @@ area = "migrations"
 ruby = "test_legacy_migrations_not_raise_exception_on_reverting_transaction"
 class = "ActiveRecord::Migration::CompatibilityTest"
 kind = "def"
-status = "na(R16)"
+status = "port"
+tags = ["g2:was:na(R16)"]
 
 [[test]]
 id = "migration__compatibility__test_change_column_comment_can_be_reverted"
@@ -128,7 +129,8 @@ area = "migrations"
 ruby = "test_change_column_comment_can_be_reverted"
 class = "ActiveRecord::Migration::CompatibilityTest"
 kind = "def"
-status = "na(R16)"
+status = "deferred(schema-comments)"
+tags = ["g2:was:na(R16)"]
 
 [[test]]
 id = "migration__compatibility__test_change_table_comment_can_be_reverted"
@@ -137,7 +139,8 @@ area = "migrations"
 ruby = "test_change_table_comment_can_be_reverted"
 class = "ActiveRecord::Migration::CompatibilityTest"
 kind = "def"
-status = "na(R16)"
+status = "deferred(schema-comments)"
+tags = ["g2:was:na(R16)"]
 
 [[test]]
 id = "migration__compatibility__test_create_table_allows_duplicate_column_names"
@@ -164,7 +167,8 @@ area = "migrations"
 ruby = "test_timestamps_sets_default_precision_on_create_table"
 class = "ActiveRecord::Migration::CompatibilityTest"
 kind = "def"
-status = "na(R16)"
+status = "port"
+tags = ["g2:was:na(R16)"]
 
 [[test]]
 id = "migration__compatibility__test_datetime_doesnt_set_precision_on_add_column_5_0"
@@ -191,7 +195,8 @@ area = "migrations"
 ruby = "test_change_table_allows_if_exists_option_on_7_0"
 class = "ActiveRecord::Migration::CompatibilityTest"
 kind = "def"
-status = "na(R16)"
+status = "deferred(ddl-if-exists)"
+tags = ["g2:was:na(R16)"]
 
 [[test]]
 id = "migration__compatibility__test_add_reference_allows_if_exists_option_on_7_0"
@@ -200,7 +205,8 @@ area = "migrations"
 ruby = "test_add_reference_allows_if_exists_option_on_7_0"
 class = "ActiveRecord::Migration::CompatibilityTest"
 kind = "def"
-status = "na(R16)"
+status = "deferred(ddl-if-exists)"
+tags = ["g2:was:na(R16)"]
 
 [[test]]
 id = "migration__compatibility__test_references_on_create_table_on_6_0"
@@ -281,7 +287,8 @@ area = "migrations"
 ruby = "test_invert_rename_table_on_7_0"
 class = "ActiveRecord::Migration::CompatibilityTest"
 kind = "def"
-status = "na(R16)"
+status = "port"
+tags = ["g2:was:na(R16)"]
 
 [[test]]
 id = "migration__compatibility__test_change_column_null_with_non_boolean_arguments_raises_in_a_migration"
@@ -290,7 +297,8 @@ area = "migrations"
 ruby = "test_change_column_null_with_non_boolean_arguments_raises_in_a_migration"
 class = "ActiveRecord::Migration::CompatibilityTest"
 kind = "def"
-status = "na(R16)"
+status = "compile-fail"
+tags = ["g2:was:na(R16)"]
 
 [[test]]
 id = "migration__compatibility__test_change_column_null_with_non_boolean_arguments_does_not_raise_in_old_rails_versions"
@@ -308,7 +316,8 @@ area = "migrations"
 ruby = "test_change_column_null_with_boolean_arguments_does_not_raise_in_old_rails_versions"
 class = "ActiveRecord::Migration::CompatibilityTest"
 kind = "def"
-status = "na(R16)"
+status = "port"
+tags = ["g2:was:na(R16)"]
 
 [[test]]
 id = "migration__compatibility__test_disable_extension_on_7_0"
@@ -317,7 +326,8 @@ area = "migrations"
 ruby = "test_disable_extension_on_7_0"
 class = "ActiveRecord::Migration::CompatibilityTest"
 kind = "def"
-status = "na(R16)"
+status = "deferred(pg-extensions)"
+tags = ["g2:was:na(R16)"]
 
 [[test]]
 id = "migration__compatibility__test_legacy_add_foreign_key_with_deferrable_true"
@@ -344,7 +354,8 @@ area = "migrations"
 ruby = "test_remove_foreign_key_on_8_1"
 class = "ActiveRecord::Migration::CompatibilityTest"
 kind = "def"
-status = "na(R16)"
+status = "port"
+tags = ["g2:was:na(R16)"]
 
 [[test]]
 id = "migration__compatibility__test_remove_foreign_key_on_8_0"
@@ -407,7 +418,8 @@ area = "migrations"
 ruby = "test_datetime_sets_precision_6_on_change_table"
 class = "DefaultPrecisionSixTestCases"
 kind = "def"
-status = "na(R16)"
+status = "port"
+tags = ["g2:was:na(R16)"]
 
 [[test]]
 id = "migration__compatibility__test_datetime_sets_precision_6_on_create_table"
@@ -416,7 +428,8 @@ area = "migrations"
 ruby = "test_datetime_sets_precision_6_on_create_table"
 class = "DefaultPrecisionSixTestCases"
 kind = "def"
-status = "na(R16)"
+status = "port"
+tags = ["g2:was:na(R16)"]
 
 [[test]]
 id = "migration__compatibility__test_datetime_sets_precision_6_on_change_column"
@@ -425,7 +438,8 @@ area = "migrations"
 ruby = "test_datetime_sets_precision_6_on_change_column"
 class = "DefaultPrecisionSixTestCases"
 kind = "def"
-status = "na(R16)"
+status = "port"
+tags = ["g2:was:na(R16)"]
 
 [[test]]
 id = "migration__compatibility__test_create_table_with_polymorphic_reference_uses_all_column_names_in_index"
@@ -434,7 +448,8 @@ area = "migrations"
 ruby = "test_create_table_with_polymorphic_reference_uses_all_column_names_in_index"
 class = "LegacyPolymorphicReferenceIndexTestCases"
 kind = "def"
-status = "na(R16)"
+status = "port"
+tags = ["g2:was:na(R16)"]
 
 [[test]]
 id = "migration__compatibility__test_change_table_with_polymorphic_reference_uses_all_column_names_in_index"
@@ -443,7 +458,8 @@ area = "migrations"
 ruby = "test_change_table_with_polymorphic_reference_uses_all_column_names_in_index"
 class = "LegacyPolymorphicReferenceIndexTestCases"
 kind = "def"
-status = "na(R16)"
+status = "port"
+tags = ["g2:was:na(R16)"]
 
 [[test]]
 id = "migration__compatibility__test_create_join_table_with_polymorphic_reference_uses_all_column_names_in_index"
@@ -452,7 +468,8 @@ area = "migrations"
 ruby = "test_create_join_table_with_polymorphic_reference_uses_all_column_names_in_index"
 class = "LegacyPolymorphicReferenceIndexTestCases"
 kind = "def"
-status = "na(R16)"
+status = "port"
+tags = ["g2:was:na(R16)"]
 
 [[test]]
 id = "migration__compatibility__test_polymorphic_add_reference_uses_all_column_names_in_index"
@@ -461,7 +478,8 @@ area = "migrations"
 ruby = "test_polymorphic_add_reference_uses_all_column_names_in_index"
 class = "LegacyPolymorphicReferenceIndexTestCases"
 kind = "def"
-status = "na(R16)"
+status = "port"
+tags = ["g2:was:na(R16)"]
 
 [[test]]
 id = "migration__compatibility__test_legacy_primary_key_should_be_auto_incremented"

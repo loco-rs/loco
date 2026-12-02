@@ -93,9 +93,9 @@ area = "migrations"
 ruby = "test_rename_column_preserves_comment"
 class = "CommentTest"
 kind = "def"
-status = "port"
+status = "deferred(schema-comments)"
 decision = "D61"
-tags = ["was:na(R10)", "t1e:was:deferred(column-comments)", "t1f:was:deferred(schema-reflection)"]
+tags = ["was:na(R10)", "t1e:was:deferred(column-comments)", "t1f:was:deferred(schema-reflection)", "g2:was:port"]
 
 [[test]]
 id = "comment__test_schema_dump_with_comments"

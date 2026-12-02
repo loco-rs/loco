@@ -11,9 +11,9 @@ area = "migrations"
 ruby = "test_foreign_keys"
 class = "ActiveRecord::Migration::ForeignKeyInCreateTest"
 kind = "def"
-status = "deferred(schema-reflection)"
+status = "port"
 decision = "D61"
-tags = ["was:na(R10)"]
+tags = ["was:na(R10)", "g2:was:deferred(schema-reflection)"]
 
 [[test]]
 id = "migration__foreign_key__test_change_column_of_parent_table"
@@ -72,7 +72,8 @@ area = "migrations"
 ruby = "test_remove_foreign_key_by_column_in_change_table"
 class = "ActiveRecord::Migration::ForeignKeyChangeColumnTest"
 kind = "def"
-status = "deferred(change-table)"
+status = "port"
+tags = ["g2:was:deferred(change-table)"]
 
 [[test]]
 id = "migration__foreign_key__test_foreign_keys_2"
@@ -81,9 +82,9 @@ area = "migrations"
 ruby = "test_foreign_keys"
 class = "ActiveRecord::Migration::ForeignKeyTest"
 kind = "def"
-status = "deferred(schema-reflection)"
+status = "port"
 decision = "D61"
-tags = ["was:na(R10)"]
+tags = ["was:na(R10)", "g2:was:deferred(schema-reflection)"]
 
 [[test]]
 id = "migration__foreign_key__test_add_foreign_key_inferes_column"
@@ -263,7 +264,8 @@ area = "migrations"
 ruby = "test_foreign_key_exists_in_change_table"
 class = "ActiveRecord::Migration::ForeignKeyTest"
 kind = "def"
-status = "deferred(change-table)"
+status = "deferred(schema-reflection)"
+tags = ["g2:was:deferred(change-table)"]
 
 [[test]]
 id = "migration__foreign_key__test_remove_constraint"

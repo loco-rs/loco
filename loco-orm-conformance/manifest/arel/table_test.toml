@@ -47,8 +47,8 @@ area = "arel"
 ruby = "test_skip should add an offset"
 class = "Arel::TableTest"
 kind = "it"
-status = "na(R12)"
-tags = ["t1e:was:port"]
+status = "port"
+tags = ["t1e:was:port", "g2:was:na(R12)"]
 
 [[test]]
 id = "arel__table__test_having_adds_a_having_clause"
@@ -57,8 +57,8 @@ area = "arel"
 ruby = "test_having adds a having clause"
 class = "Arel::TableTest"
 kind = "it"
-status = "na(R12)"
-tags = ["t1e:was:port"]
+status = "port"
+tags = ["t1e:was:port", "g2:was:na(R12)"]
 
 [[test]]
 id = "arel__table__test_backwards_compat_join_noops_on_nil"
@@ -67,7 +67,8 @@ area = "arel"
 ruby = "test_backwards compat join noops on nil"
 class = "Arel::TableTest"
 kind = "it"
-status = "na(R12)"
+status = "na(R04)"
+tags = ["g2:was:na(R12)"]
 
 [[test]]
 id = "arel__table__test_backwards_compat_join_raises_emptyjoinerror_on_empty"
@@ -76,8 +77,8 @@ area = "arel"
 ruby = "test_backwards compat join raises EmptyJoinError on empty"
 class = "Arel::TableTest"
 kind = "it"
-status = "na(R12)"
-tags = ["t1e:was:compile-fail"]
+status = "na(R03)"
+tags = ["t1e:was:compile-fail", "g2:was:na(R12)"]
 
 [[test]]
 id = "arel__table__test_backwards_compat_join_takes_a_second_argument_for_join_type"
@@ -86,8 +87,8 @@ area = "arel"
 ruby = "test_backwards compat join takes a second argument for join type"
 class = "Arel::TableTest"
 kind = "it"
-status = "na(R12)"
-tags = ["t1e:was:port"]
+status = "port"
+tags = ["t1e:was:port", "g2:was:na(R12)"]
 
 [[test]]
 id = "arel__table__test_backwards_compat_join_creates_an_outer_join"
@@ -96,8 +97,8 @@ area = "arel"
 ruby = "test_backwards compat join creates an outer join"
 class = "Arel::TableTest"
 kind = "it"
-status = "na(R12)"
-tags = ["t1e:was:port"]
+status = "port"
+tags = ["t1e:was:port", "g2:was:na(R12)"]
 
 [[test]]
 id = "arel__table__test_group_should_create_a_group"
@@ -106,8 +107,8 @@ area = "arel"
 ruby = "test_group should create a group"
 class = "Arel::TableTest"
 kind = "it"
-status = "na(R12)"
-tags = ["t1e:was:port"]
+status = "port"
+tags = ["t1e:was:port", "g2:was:na(R12)"]
 
 [[test]]
 id = "arel__table__test_alias_should_create_a_node_that_proxies_to_a_table"
@@ -143,7 +144,8 @@ area = "arel"
 ruby = "test_new should accept literal SQL"
 class = "Arel::TableTest"
 kind = "it"
-status = "na(R12)"
+status = "na(R03)"
+tags = ["g2:was:na(R12)"]
 
 [[test]]
 id = "arel__table__test_new_should_accept_arel_nodes"
@@ -161,8 +163,8 @@ area = "arel"
 ruby = "test_order should take an order"
 class = "Arel::TableTest"
 kind = "it"
-status = "na(R12)"
-tags = ["t1e:was:port"]
+status = "na(R03)"
+tags = ["t1e:was:port", "g2:was:na(R12)"]
 
 [[test]]
 id = "arel__table__test_take_should_add_a_limit"
@@ -171,8 +173,8 @@ area = "arel"
 ruby = "test_take should add a limit"
 class = "Arel::TableTest"
 kind = "it"
-status = "na(R12)"
-tags = ["t1e:was:port"]
+status = "port"
+tags = ["t1e:was:port", "g2:was:na(R12)"]
 
 [[test]]
 id = "arel__table__test_project_can_project"
@@ -181,8 +183,8 @@ area = "arel"
 ruby = "test_project can project"
 class = "Arel::TableTest"
 kind = "it"
-status = "na(R12)"
-tags = ["t1e:was:port"]
+status = "na(R03)"
+tags = ["t1e:was:port", "g2:was:na(R12)"]
 
 [[test]]
 id = "arel__table__test_project_takes_multiple_parameters"
@@ -191,8 +193,8 @@ area = "arel"
 ruby = "test_project takes multiple parameters"
 class = "Arel::TableTest"
 kind = "it"
-status = "na(R12)"
-tags = ["t1e:was:port"]
+status = "na(R03)"
+tags = ["t1e:was:port", "g2:was:na(R12)"]
 
 [[test]]
 id = "arel__table__test_where_returns_a_tree_manager"

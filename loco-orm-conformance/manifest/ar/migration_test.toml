@@ -282,9 +282,9 @@ area = "migrations"
 ruby = "test_schema_migrations_table_name"
 class = "MigrationTest"
 kind = "def"
-status = "deferred(database-tasks)"
+status = "deferred(table-name-prefix)"
 decision = "D61"
-tags = ["was:na(R14)"]
+tags = ["was:na(R14)", "g2:was:deferred(database-tasks)"]
 
 [[test]]
 id = "migration__test_internal_metadata_table_name"
