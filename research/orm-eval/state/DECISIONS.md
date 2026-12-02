@@ -36,3 +36,24 @@ Numbered decisions with rationale. Seeded from PLAN.md §0 and §0A; every API c
 | D30 | The two corpus batches used different convention blocks (§0 vs Appendix A) and invariants.sql formats (`-- name:`/`-- variant` vs `-- @id`/`-- @dialects`). One format wins: the shared conventions move to `loco-orm-corpus/apps/CONVENTIONS.md` and each SPEC references it; invariants.sql uses `-- @id`, `-- @dialects`, `-- @desc`, `-- @params`, one block per dialect variant. S/C/E ids in all specs are renamed to taxonomy.toml ids. The diff canonicalises whitespace, escapes and key order, and values must match exactly. Dialect-by-design differences on SQLite are compared within each dialect and logged as divergences. MySQL exact-match string keys use `utf8mb4_0900_bin` (NO PAD). | One runner, one diff, one vocabulary across 10 apps. |
 | D31 | Owner decision: MySQL is dropped as a target. The ORM supports SQLite and Postgres. KPIs 1, 2 and 14 cover two databases; the maturity space, fault matrix and corpus lose their MySQL values. Existing MySQL traces are kept but unused. The public API never assumes a Postgres-only feature without a typed `Error::Unsupported` path on SQLite, so a MySQL driver can be added later without a redesign. | Loco ships only the SQLite and Postgres drivers today; MySQL caused a disproportionate share of special rules (collations, non-transactional DDL, SELECT-only timeouts, no RETURNING). |
 | D32 | Oracle trace contract: Arel tests are recorded in one process (as upstream's rake task does) and split per file; railties is a recorder dependency; consumers skip `volatile_paths` and treat `flaky`/`unstable` tests as non-gating; the encodings `__binary` (base64), `__relation` (its SQL when not loaded) and `__opaque` are fixed parts of the trace format (oracle/README.md). Opaque assertions (186 SQLite, 196 Postgres) count as n/a with reason R-opaque unless a later encoding resolves them. | Makes the recordings a stable contract before thousands of ports depend on them. |
+| D33 | F1's proposals P1–P20 are accepted as SPEC policy, provisional until the first build verifies them (SPEC §16 lists what is unverified). A proposal that fails at build is reopened, not patched silently. |
+| D34 | (P1, P2) Time functions: `bucket(Unit::{Hour,Day,Month,Year}, ts)`, `days_between`, `seconds_between`, `date + days(n)`. Closes 5 corpus gaps and makes analytics.03 typed. |
+| D35 | (P3) char(n): pad on bind, trim on read and in comparisons, on both dialects. Checked against AR traces in T1/PP; reopened if AR differs. |
+| D36 | (P4) Error gains `MultipleRows` and `Configuration` (amends D14/D21). |
+| D37 | (P5) Multi-statement writes (bulk insert, dependents, counter caches) need an `Atomic` executor, enforced at compile time through `Suits<..>`. |
+| D38 | (P6) On SQLite, integer width and varchar length are enforced by generated CHECKs plus a client-side check, which returns ValueOutOfRange or ValueTooLong before the statement is sent. |
+| D39 | (P7) SQLite decimals: bind canonical text with NUMERIC affinity; SQL aggregates are floats rounded to scale; no rounding on write on either dialect. |
+| D40 | (P8) SQLite schema changes use a table rebuild, driven by replaying the recorded migration ops. |
+| D41 | (P9) Long IN lists bind as one parameter (array on PG, json_each on SQLite); an empty list never reaches the database. |
+| D42 | (P10) `insert_many().returning()` returns rows in input order. |
+| D43 | (P11) Enums are native on Postgres and text + CHECK on SQLite. Amends D25 for Postgres only; the corpus convention stays text + CHECK (the corpus fixes the schema; Loco-generated migrations follow D43). |
+| D44 | (P12) Transactions use the closure form; a retry re-runs the whole block; BoxFuture fallback if the Send bound fails (proof PE). |
+| D45 | (P13) `Replica` is a distinct read-only executor type; no typed write compiles against it. |
+| D46 | (P14) Injectable `Clock`; managed timestamps never use SQL `now()`. |
+| D47 | (P15) No HABTM: a join model plus `through`. Polymorphism is a closed enum (`#[morph_to(A, B)]`). HABTM tests are triaged R17 citing D47. |
+| D48 | (P16) Typed CTEs via `#[cte]` structs; window functions are typed. |
+| D49 | (P17) LIKE helpers are case-sensitive on both dialects. Mechanism on SQLite is unverified: `PRAGMA case_sensitive_like` is deprecated upstream; if sqlx's bundled SQLite rejects it, render `GLOB` with escaped metacharacters instead. The behaviour is the decision, the mechanism is not. |
+| D50 | (P18) JSON extractors are type-strict (`as_i64` of the string "42" is NULL). |
+| D51 | (P19) `delete_all`/`update_all` with order_by + limit render as `key IN (subquery)`. |
+| D52 | (P20) Adding a NOT NULL column without a default or an explicit backfill step is a `Configuration` error at migration build time. |
+| D53 | SPEC.md frozen at the commit that records D33. Changes after this need a decision id (KPI 10). |

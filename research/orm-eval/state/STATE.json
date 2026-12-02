@@ -1,42 +1,43 @@
 {
-  "phase": 0,
-  "wave": null,
-  "cycle": 0,
-  "step": "C0-done",
-  "units": {},
-  "parked": true,
-  "fix_rounds": {},
-  "last_green": null,
-  "batch_size": 1000,
-  "open_decisions": [],
-  "probes": {
-    "postgres": "16.15 local cluster, ORM_PG_URL=postgres://orm:orm@localhost/orm_test",
-    "mysql": "8.4.13 via docker container orm-mysql, ORM_MYSQL_URL=mysql://root:orm@127.0.0.1:3306/orm_test (live MySQL available locally; D7 MySQL-live is NOT gates-only)",
-    "pg_gem": "installed (libpq-dev 16.15 after apt-get update)",
-    "rails_tag": "v8.1.4.1 at 3f290b75, scratchpad ext/rails-8.1.4.1 (ephemeral; re-fetch with git fetch --depth 1 origin tag v8.1.4.1)",
-    "lld": "works; set in ~/.cargo/config.toml by bootstrap",
-    "disk_after_cleanup_gb": 46
+ "phase": "1",
+ "wave": null,
+ "cycle": 0,
+ "step": "6: F2, T1x8, O3, P1 running",
+ "units": {},
+ "parked": true,
+ "fix_rounds": {},
+ "last_green": null,
+ "batch_size": 1000,
+ "open_decisions": [],
+ "probes": {
+  "postgres": "16.15 local cluster, ORM_PG_URL=postgres://orm:orm@localhost/orm_test",
+  "mysql": "8.4.13 via docker container orm-mysql, ORM_MYSQL_URL=mysql://root:orm@127.0.0.1:3306/orm_test (live MySQL available locally; D7 MySQL-live is NOT gates-only)",
+  "pg_gem": "installed (libpq-dev 16.15 after apt-get update)",
+  "rails_tag": "v8.1.4.1 at 3f290b75, scratchpad ext/rails-8.1.4.1 (ephemeral; re-fetch with git fetch --depth 1 origin tag v8.1.4.1)",
+  "lld": "works; set in ~/.cargo/config.toml by bootstrap",
+  "disk_after_cleanup_gb": 46
+ },
+ "maturity": {
+  "round": 0,
+  "taxonomy_version": null,
+  "open_bugs": 0,
+  "consecutive_clean_rounds": 0
+ },
+ "owner": {
+  "kpis_approved": "2026-12-02",
+  "workflow_tool": "declined: run fan-outs as manual agent batches, token-conscious",
+  "status_page": "https://claude.ai/artifact/6Eo6Up24tZQacsovpjgmyx (scratchpad/orm-status.html): republish on every unit landing; per-phase progress + wall-clock estimate from measured times only, 'not enough data' until measured"
+ },
+ "timing": {
+  "phase0_start": "16:44",
+  "O2_min": 16,
+  "MF1_min": 19,
+  "MO1b_min": 26,
+  "MO1a_min": 29,
+  "rails_record_min": {
+   "sqlite_138_files": 3.8,
+   "postgres_138_files": 6.6
   },
-  "maturity": {
-    "round": 0,
-    "taxonomy_version": null,
-    "open_bugs": 0,
-    "consecutive_clean_rounds": 0
-  },
-  "owner": {
-    "kpis_approved": "2026-12-02",
-    "workflow_tool": "declined: run fan-outs as manual agent batches, token-conscious",
-    "status_page": "https://claude.ai/artifact/6Eo6Up24tZQacsovpjgmyx (scratchpad/orm-status.html): republish on every unit landing; per-phase progress + wall-clock estimate from measured times only, 'not enough data' until measured"
-  },
-  "timing": {
-    "phase0_start": "16:44",
-    "O2_min": 16,
-    "MF1_min": 19,
-    "MO1b_min": 26,
-    "MO1a_min": 29,
-    "rails_record_min": {
-      "sqlite_138_files": 3.8,
-      "postgres_138_files": 6.6
-    }
-  }
+  "F1_min": 32
+ }
 }

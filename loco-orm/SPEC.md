@@ -342,6 +342,7 @@ Constructors (free functions in the prelude; `S` flows from the arguments):
 | `min(e)` / `max(e)` | | type of `e`; nullable |
 | `coalesce(e, fallback)` | `COALESCE` | type of `e`; nullability of `fallback` |
 | `lower(e)` / `upper(e)` | | `String` |
+| `trim(e)` / `ltrim(e)` / `rtrim(e)` | strips spaces (U+0020) only, on both dialects | `String` |
 | `length(e)` | characters (`char_length` / `length`) | `i64` |
 | `concat((a, b, ..))` | `\|\|` | `String` |
 | `abs(e)`, `round(e, places)` | | type of `e` |
@@ -478,6 +479,11 @@ require both sides to have the same one; `both`/`either` join different scopes.
 `Option<Cond<S>>` is accepted wherever a condition is (`None` adds nothing), which is
 how optional filters compose without a mutable builder.
 
+A `Cond<S>` is also an expression of type `bool` (`IntoExpr<Type = bool>`), so it can
+be selected and grouped: `group_by(customer_id.is_null())`,
+`select((device, country_code.is_not_null()))`. It reads back as `bool` on both
+dialects.
+
 ### 3.4 Scope checking
 
 ```rust
@@ -565,7 +571,7 @@ All take `&E where E: Executor` last and return `impl Future<Output = Result<..>
 | `batches(size, db)` | `Batches<..>` | §4.10 |
 | `stream(db)` | `impl Stream<Item = Result<M>> + Send` | §4.10; no loads |
 | `change()` | `Changes<M, Many>` | bulk update, §6.3; scope must be `M` alone or correlated |
-| `delete_all(db)` | `u64` | rows deleted; soft-delete models: sets the marker (use `force_delete_all` to remove) |
+| `delete_all(db)` | `u64` | rows deleted; soft-delete models: sets the marker (use `force_delete_all` to remove). With `order_by` + `limit` it is rendered as `WHERE key IN (SELECT key … ORDER BY … LIMIT n)`, like `update_all` (§6.3); `M: Keyed` then |
 | `force_delete_all(db)` | `u64` | `M: SoftDelete` |
 | `scalar()` | scalar subquery expression | on `Select<S, T>` with a single column, §4.9 |
 | `explain(db)` | `String` | the dialect's `EXPLAIN` text |
@@ -1351,7 +1357,9 @@ pub trait Clock: Send + Sync + 'static { fn now(&self) -> Timestamp; }
 
 Set on every new connection, not configurable off: PostgreSQL `TimeZone = 'UTC'`,
 `standard_conforming_strings = on`; SQLite `PRAGMA foreign_keys = ON`,
-`busy_timeout = <lock_timeout>`. Timestamps Loco writes come from `Clock`, never from
+`busy_timeout = <lock_timeout>`, `case_sensitive_like = ON` (so `like`, `contains`,
+`starts_with`, `ends_with` are case-sensitive on both dialects; `ilike` renders
+`lower(a) LIKE lower(b)` on SQLite). Timestamps Loco writes come from `Clock`, never from
 `now()` in SQL, so a test can fix time and a statement is replayable.
 
 ### 7.2 Transactions
@@ -1626,6 +1634,10 @@ key order is not preserved on PostgreSQL (`jsonb`); do not compare JSON as text.
 A document that does not deserialise into `T` is `Error::Decode`. Path extraction
 (§3.1) renders `#>>` with a cast on PostgreSQL and `json_extract` on SQLite; a JSON
 boolean compares through `as_bool()` on both (SQLite's `1`/`0` is hidden).
+The typed extractors are strict about the JSON type: `as_i64()` and `as_f64()` are
+SQL `NULL` unless the value is a JSON number, `as_bool()` unless it is a JSON boolean
+(PostgreSQL `jsonb_typeof`, SQLite `json_type` guard the cast), so the string `"42"`
+never equals the number `42`. `as_text()` is `NULL` for objects and arrays.
 
 ### 9.5 Text, bytes, booleans, UUIDs, floats
 
@@ -2111,3 +2123,11 @@ Nothing here was compiled or run. Specific risks, each owned by a proof or cell:
    format) and D22 notes are from the decision log, not re-checked here.
 10. **`loaded!`, `alias!`, `#[cte]`, `#[projection]`** are specified by example;
     their expansion is not written.
+11. **SQLite `PRAGMA case_sensitive_like`** (§7.1) is deprecated in SQLite's
+    documentation though still honoured; whether sqlx's bundled build keeps it, and
+    its effect on LIKE index use, is unverified. Fallback: render `GLOB`-free
+    `instr`/`substr` forms for `contains`/`starts_with`.
+12. **Strict JSON extractors** (§9.4): the `jsonb_typeof` / `json_type` guard forms
+    and their index behaviour were not run.
+13. **Corpus expressibility** (`docs/corpus-expressibility.md`) was classified by
+    reading each step's text against this document; no step was implemented.
