@@ -9,7 +9,8 @@
 #
 # Run this only when a new release becomes the baseline:
 #
-#   scripts/golden.sh            # release commit from GOLDEN_REV (default below)
+#   scripts/golden.sh            # every app, from GOLDEN_REV (default below)
+#   scripts/golden.sh saas       # just the named apps
 #
 # It needs cargo, sea-orm-cli and git; it uses one worktree of the release
 # commit under $TMPDIR and removes it afterwards. Nothing here is run by CI.
@@ -41,11 +42,12 @@ APPS=(
   "lightweight none    async  none        controller"
 )
 
-rm -rf "$OUT"
 mkdir -p "$OUT"
 for row in "${APPS[@]}"; do
   read -r name db bg assets add <<<"$row"
+  if [ $# -gt 0 ] && [[ " $* " != *" $name "* ]]; then continue; fi
   app="$OUT/$name"
+  rm -rf "$app"
   echo "== golden: $name ($db/$bg/$assets, $add)"
   # The release's own loco-rs, so the generators below are the release's.
   LOCO_DEV_MODE_PATH="$RELEASE" "$LOCO" new --path "$OUT" --name "$name" \
@@ -59,7 +61,7 @@ for row in "${APPS[@]}"; do
   )
   # Point at this checkout instead of the throwaway worktree (the app's
   # `[workspace.dependencies]` is the only place loco-rs is named by path).
-  sed -i "s#path = \"$RELEASE\"#path = \"../../..\"#" "$app/Cargo.toml"
+  sed -i "s#path *= *\"$RELEASE\"#path = \"../../..\"#" "$app/Cargo.toml"
   grep -q 'path = "../../.."' "$app/Cargo.toml" || { echo "loco-rs path not rewritten in $app" >&2; exit 1; }
   # Agent skills are a copy of skills/loco/ at the release; they are not code
   # an app compiles, and the skills mirror is checked by its own stage.
