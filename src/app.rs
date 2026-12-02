@@ -281,8 +281,8 @@ pub struct AppContext {
     /// tests with `ctx.clock.travel(..)` (feature `testing-core`). Requests run
     /// with it as the clock [`crate::clock::now`] reads.
     pub clock: Clock,
-    /// Every route of the app and the handler that answers it, filled when
-    /// the router is built at boot. Build URLs from it with
+    /// Every route of the app and the handler that answers it, filled at
+    /// boot (`create_context`) in every process: server, worker, task. Build URLs from it with
     /// [`AppContext::path`] and [`AppContext::url_for`]; in a handler the
     /// free function [`path`](crate::controller::path) does the same without
     /// a `ctx`.
@@ -456,8 +456,10 @@ impl AppContext {
     /// `ctx.path(posts::show, post.id)?` is `/posts/42`.
     ///
     /// In a handler, [`path`](crate::controller::path) from the prelude is
-    /// the same without a `ctx`; this one also works in workers, tasks and
-    /// mailers.
+    /// the same without a `ctx`; this one also works in workers, tasks,
+    /// seeds, the scheduler and mailers, because the boot fills the table in
+    /// every process, not just the server. A context made with
+    /// [`AppContext::builder`] has an empty table unless you set one.
     ///
     /// # Errors
     ///
@@ -470,12 +472,17 @@ impl AppContext {
         self.routes.path(handler, params)
     }
 
-    /// The absolute URL of the route `handler` answers: `server.host` and
+    /// The absolute URL of the route `handler` answers: `server.host`, `:`,
     /// `server.port` from the config, then [`AppContext::path`].
     ///
     /// ```rust,ignore
-    /// let link = ctx.url_for(auth::verify, token)?; // "https://example.com/verify/abc"
+    /// // server: { host: http://localhost, port: 5150 }
+    /// let link = ctx.url_for(auth::verify, token)?; // "http://localhost:5150/verify/abc"
     /// ```
+    ///
+    /// The port is always written, even 80 or 443. Behind a proxy that serves
+    /// the app on its default port, build the URL from your own setting
+    /// instead: `format!("{base}{}", ctx.path(auth::verify, token)?)`.
     ///
     /// # Errors
     ///

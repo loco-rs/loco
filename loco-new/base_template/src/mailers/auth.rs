@@ -4,6 +4,9 @@
 use loco_rs::prelude::*;
 use serde_json::json;
 
+// Links to `controllers::auth` handlers: `loco new` generates this mailer and
+// the auth controller together (both come with a database), so the two go or
+// stay as a pair.
 use crate::{controllers, models::users, settings::AppSettings};
 
 static welcome: Dir<'_> = include_dir!("src/mailers/auth/welcome");

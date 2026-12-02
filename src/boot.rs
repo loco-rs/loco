@@ -452,7 +452,13 @@ pub async fn create_context<H: Hooks>(
     #[cfg(feature = "auth_oauth")]
     crate::auth::oauth::validate(&ctx.config)?;
 
-    H::after_context(ctx).await
+    let ctx = H::after_context(ctx).await?;
+    // Every process gets the route table, not just the server: a task, a
+    // seed, the scheduler or the playground sends the same mail with the same
+    // `ctx.url_for(..)` links. The server reuses this table when it builds
+    // the router (after its conflict check).
+    fill_route_table::<H>(&ctx);
+    Ok(ctx)
 }
 
 #[cfg(feature = "with-db")]
@@ -619,11 +625,15 @@ pub fn list_route_entries<H: Hooks>(ctx: &AppContext) -> Vec<RouteEntry> {
     journal::fresh(|| H::routes(ctx)).route_entries()
 }
 
-/// Fills `ctx.routes` in a process that serves no HTTP, so a worker can still
-/// build links with `ctx.url_for` (a mail sent from a job). The server modes
-/// fill it in `AppRoutes::to_router`, after the conflict check.
+/// Fills `ctx.routes` from `Hooks::routes`, so code that serves no HTTP (a
+/// worker, a task, a seed, the scheduler) can still build links with
+/// `ctx.url_for` (a mail sent from a job). [`create_context`] calls it; the
+/// worker modes of [`run_app`] call it again for a context built some other
+/// way. A table that is already filled is left as it is.
 fn fill_route_table<H: Hooks>(ctx: &AppContext) {
-    let _ = ctx.routes.fill(list_route_entries::<H>(ctx));
+    if !ctx.routes.is_ready() {
+        let _ = ctx.routes.fill(list_route_entries::<H>(ctx));
+    }
 }
 
 /// Waits for a shutdown signal, either via Ctrl+C or termination signal.
@@ -744,6 +754,81 @@ mod tests {
                 flag.store(true, Ordering::SeqCst);
             }
         }
+    }
+
+    /// A `Hooks` impl with one routed handler, to boot a context the way a
+    /// task, a seed or the scheduler does: `create_context`, no router.
+    struct RoutedHooks;
+
+    async fn verify() -> Result<axum::response::Response> {
+        crate::controller::format::empty()
+    }
+
+    #[async_trait]
+    impl Hooks for RoutedHooks {
+        fn app_name() -> &'static str {
+            "routed_hooks_test"
+        }
+
+        async fn boot(
+            _mode: StartMode,
+            _environment: &Environment,
+            _config: Config,
+        ) -> Result<BootResult> {
+            unreachable!("not exercised by this test")
+        }
+
+        async fn connect_workers(_ctx: &AppContext, _queue: &Queue) -> Result<()> {
+            unreachable!("not exercised by this test")
+        }
+
+        fn register_tasks(_tasks: &mut task::Tasks) {
+            unreachable!("not exercised by this test")
+        }
+
+        #[cfg(feature = "with-db")]
+        async fn truncate(_ctx: &AppContext) -> Result<()> {
+            unreachable!("not exercised by this test")
+        }
+
+        #[cfg(feature = "with-db")]
+        async fn seed(_ctx: &AppContext, _path: &Path) -> Result<()> {
+            unreachable!("not exercised by this test")
+        }
+
+        fn routes(_ctx: &AppContext) -> AppRoutes {
+            AppRoutes::empty().add_route(
+                crate::controller::Routes::new()
+                    .prefix("auth")
+                    .get("/verify/{token}", verify),
+            )
+        }
+    }
+
+    #[tokio::test]
+    async fn a_context_without_a_router_can_build_urls() {
+        // `cargo loco task`, seeds, the scheduler and the playground all boot
+        // through `create_context` and never build a router; a mail they send
+        // still needs `ctx.url_for(..)`.
+        let mut config = crate::tests_cfg::config::test_config();
+        config.logger.pretty_backtrace = false;
+        let ctx = create_context::<RoutedHooks>(&Environment::Test, config)
+            .await
+            .expect("create_context");
+        assert!(ctx.routes.is_ready());
+        assert_eq!(ctx.path(verify, "abc").unwrap(), "/auth/verify/abc");
+        assert_eq!(
+            ctx.url_for(verify, "abc").unwrap(),
+            format!("{}/auth/verify/abc", ctx.config.server.full_url())
+        );
+
+        // The server boot builds its router on the same, already filled,
+        // table.
+        let declared = journal::fresh(|| RoutedHooks::routes(&ctx));
+        declared
+            .to_router::<RoutedHooks>(ctx.clone(), axum::Router::new())
+            .expect("router");
+        assert_eq!(ctx.routes.entries().len(), 1);
     }
 
     #[tokio::test]

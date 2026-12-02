@@ -1,7 +1,7 @@
-use loco_rs::{task, testing::prelude::*};
+use loco_rs::{app::Hooks, environment::Environment, task, testing::prelude::*};
 use {{settings.module_name}}::{app::App, models::users};
 
-use loco_rs::boot::run_task;
+use loco_rs::boot::{create_context, run_task};
 use serial_test::serial;
 
 #[tokio::test]
@@ -55,4 +55,30 @@ async fn test_user_email_already_exists() {
 
     let deliveries = boot.app_context.mailer.unwrap().deliveries();
     assert_eq!(deliveries.count, 0, "No email should be sent");
+}
+
+/// `cargo loco task` boots with `create_context` and builds no router. The
+/// welcome mail links to `auth::verify` with `ctx.url_for`, so the route
+/// table has to be filled there too.
+#[tokio::test]
+#[serial]
+async fn test_user_create_from_a_task_context() {
+    // Migrates and resets the test database; the task gets its own context.
+    let _boot = boot_test::<App>().await.unwrap();
+    let config = App::load_config(&Environment::Test).await.unwrap();
+    let ctx = create_context::<App>(&Environment::Test, config)
+        .await
+        .unwrap();
+
+    let vars = task::Vars::from_cli_args(vec![
+        ("email".to_string(), "task-ctx@example.com".to_string()),
+        ("name".to_string(), "Task User".to_string()),
+        ("password".to_string(), "securepassword".to_string()),
+    ]);
+    run_task::<App>(&ctx, Some(&"user:create".to_string()), &vars)
+        .await
+        .unwrap();
+
+    let deliveries = ctx.mailer.unwrap().deliveries();
+    assert_eq!(deliveries.count, 1, "Exactly one email should be sent");
 }

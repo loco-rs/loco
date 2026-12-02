@@ -53,10 +53,11 @@ impl HandlerId {
 }
 
 /// One routed `(method, path)` pair.
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 #[non_exhaustive]
 pub struct RouteEntry {
-    /// The HTTP method.
+    /// The HTTP method; `ANY` ([`RouteEntry::any_method`]) for a route that
+    /// answers every method (`.add(uri, any(handler))`).
     pub method: Method,
     /// The full path pattern, prefixes applied: `/api/posts/{id}`.
     pub uri: String,
@@ -76,6 +77,13 @@ impl RouteEntry {
             handler: handler.map(|id| id.name),
             id: handler.map(|id| id.type_id),
         }
+    }
+
+    /// The method of an entry routed for every method: `ANY`, which is no
+    /// real HTTP method.
+    #[must_use]
+    pub fn any_method() -> Method {
+        Method::from_bytes(b"ANY").unwrap_or_default()
     }
 
     fn handler_label(&self) -> &'static str {
@@ -126,8 +134,8 @@ impl PathArgs {
 /// What [`path`] accepts as a route's parameters:
 ///
 /// - `()` for a route without `{params}`;
-/// - a single id (`i32`, `i64`, `u32`, `u64`, `&str`, `String`, `Uuid`) for a
-///   route with exactly one;
+/// - a single id (an integer, `&str`, `String`, `&String`, `Uuid`, `&Uuid`)
+///   for a route with exactly one;
 /// - `[("post_id", 1), ("comment_id", 9)]` (or a slice of such pairs, or a
 ///   `BTreeMap<String, String>`) by name.
 #[diagnostic::on_unimplemented(
@@ -164,7 +172,21 @@ macro_rules! positional_path_params {
     };
 }
 
-positional_path_params!(i32, i64, u32, u64, &str, String, uuid::Uuid);
+positional_path_params!(
+    i16,
+    i32,
+    i64,
+    isize,
+    u16,
+    u32,
+    u64,
+    usize,
+    &str,
+    String,
+    &String,
+    uuid::Uuid,
+    &uuid::Uuid,
+);
 
 impl<V: Display, const N: usize> PathParams for [(&str, V); N] {
     fn into_path_args(self) -> PathArgs {
@@ -256,6 +278,30 @@ fn encode(value: &str, keep_slash: bool, out: &mut String) {
     }
 }
 
+/// Refuses a value a browser would not keep as it is: `.` and `..` (which
+/// stay unencoded, and `%2E` is decoded back) are resolved away, so the link
+/// would point at another route. A wildcard value spans segments, so each of
+/// its segments is checked, and an empty one (`a//b`, or a leading `/`) is
+/// refused too; a trailing `/` is kept.
+fn check_segments(uri: &str, name: &str, value: &str, wildcard: bool) -> Result<()> {
+    let bad = |segment: &str| matches!(segment, "." | "..");
+    let refused = if wildcard {
+        let inner = value.strip_suffix('/').unwrap_or(value);
+        inner
+            .split('/')
+            .any(|segment| segment.is_empty() || bad(segment))
+    } else {
+        bad(value)
+    };
+    if refused {
+        return Err(Error::Message(format!(
+            "route `{uri}`: the value for `{name}` (`{value}`) has an empty, `.` or `..` path \
+             segment, which a browser resolves away"
+        )));
+    }
+    Ok(())
+}
+
 /// Fills the `{params}` of `uri` with `args`.
 fn fill(uri: &str, args: PathArgs) -> Result<String> {
     let pieces = parse(uri);
@@ -309,6 +355,7 @@ fn fill(uri: &str, args: PathArgs) -> Result<String> {
                         "route `{uri}`: the value for `{name}` is empty"
                     )));
                 }
+                check_segments(uri, name, value, *wildcard)?;
                 encode(value, *wildcard, &mut out);
             }
         }
@@ -332,8 +379,10 @@ struct Inner {
 
 /// Every route of the running app, and the URL builders over it.
 ///
-/// It lives on [`AppContext::routes`] and is filled once, when the router is
-/// built at boot; before that every lookup is an error. In a handler the free
+/// It lives on [`AppContext::routes`] and is filled once, at boot, from
+/// `Hooks::routes`, in every process (server, worker, task, seed, scheduler);
+/// before that, or in a context made with [`AppContext::builder`] without
+/// one, every lookup is an error. In a handler the free
 /// function [`path`] reads the same table without a `ctx`.
 #[derive(Clone, Default, Debug)]
 pub struct RouteTable(Arc<OnceLock<Inner>>);
@@ -483,7 +532,7 @@ impl RouteTable {
         if self.is_ready() {
             ""
         } else {
-            " (the route table is empty until the router is built at boot)"
+            " (the route table is empty: it is filled at boot, and this context was not booted)"
         }
     }
 }
@@ -585,6 +634,9 @@ fn ambiguous_handler_warnings(entries: &[RouteEntry]) -> Vec<String> {
     warnings
 }
 
+/// How many routes the wildcard warning names before it only counts them.
+const WILDCARD_SHADOW_LISTED: usize = 5;
+
 /// Finds every route conflict in one pass, where the router itself stops at
 /// the first one and names no controller.
 ///
@@ -641,6 +693,20 @@ pub fn check(entries: &[RouteEntry]) -> RouteReport {
         if !inserted.insert(uri) {
             continue;
         }
+        // axum refuses (panics on) the 0.7 capture syntax before matchit
+        // sees the path.
+        if let Some(segment) = uri
+            .split('/')
+            .find(|segment| segment.starts_with(':') || segment.starts_with('*'))
+        {
+            report.errors.push(format!(
+                "{}: the segment `{segment}` starts with `{}`, which axum 0.8 refuses; write a \
+                 capture as `{{name}}` and a wildcard as `{{*name}}`",
+                at(uri),
+                &segment[..1]
+            ));
+            continue;
+        }
         match router.insert(uri, ()) {
             Ok(()) => {}
             Err(matchit::InsertError::Conflict { with }) => report.errors.push(format!(
@@ -654,28 +720,37 @@ pub fn check(entries: &[RouteEntry]) -> RouteReport {
 
     report.warnings.extend(ambiguous_handler_warnings(entries));
 
+    // (No trailing-slash check: every uri is normalized without its trailing
+    // `/` before it gets here, so `/posts` and `/posts/` are one route.)
     for uri in by_uri.keys() {
-        if let Some(twin) = uri.strip_suffix('/').filter(|twin| !twin.is_empty())
-            && by_uri.contains_key(twin)
-        {
-            report.warnings.push(format!(
-                "{twin} and {uri} are different routes: {}; {}",
-                at(twin),
-                at(uri)
-            ));
-        }
         if let Some(wildcard_at) = uri.find("{*") {
             let prefix = &uri[..wildcard_at];
+            // A root catch-all (`/{*path}`: an SPA, static files) is under
+            // every route by design; listing them all says nothing.
+            if prefix == "/" {
+                continue;
+            }
             let narrower: Vec<&str> = by_uri
                 .keys()
                 .filter(|other| *other != uri && other.starts_with(prefix))
                 .copied()
                 .collect();
             if !narrower.is_empty() {
+                let shown = narrower
+                    .iter()
+                    .take(WILDCARD_SHADOW_LISTED)
+                    .copied()
+                    .collect::<Vec<_>>()
+                    .join(", ");
+                let more = narrower.len().saturating_sub(WILDCARD_SHADOW_LISTED);
+                let more = if more == 0 {
+                    String::new()
+                } else {
+                    format!(" and {more} more")
+                };
                 report.warnings.push(format!(
-                    "{} also matches the paths of {}; the narrower route wins",
+                    "{} also matches the paths of {shown}{more}; the narrower route wins",
                     at(uri),
-                    narrower.join(", ")
                 ));
             }
         }
@@ -722,6 +797,17 @@ pub fn log_report(report: &RouteReport) {
 /// The journal is a thread-local: `Hooks::routes` is a sync fn, so the routes
 /// are built and mounted on one thread. Routes built on another thread get no
 /// identity.
+///
+/// Its limits, all of which leave a route without identity (served, but
+/// unknown to `path()`), never with a guessed one, except the first:
+///
+/// - a `Handler` built as a literal, or edited after a verb method built it,
+///   at a reused address with the same uri text and method, takes the old
+///   route's identity;
+/// - routes built on another thread have none;
+/// - at most `CAPACITY` (4096) unclaimed notes are kept (routes built but not yet
+///   added to an `AppRoutes`); past that the oldest half are dropped, and a
+///   debug build warns.
 pub mod journal {
     use std::cell::RefCell;
 
@@ -739,7 +825,7 @@ pub mod journal {
     /// Notes nobody claimed (a `Routes` that was built and dropped) go when
     /// their address is reused, when the framework starts a fresh journal
     /// for `Hooks::routes`, or here.
-    const CAPACITY: usize = 4096;
+    pub const CAPACITY: usize = 4096;
 
     thread_local! {
         static NOTES: RefCell<Vec<Note>> = const { RefCell::new(Vec::new()) };
@@ -772,6 +858,15 @@ pub mod journal {
         with_notes(|notes| {
             notes.retain(|note| note.key != key);
             if notes.len() >= CAPACITY {
+                #[cfg(debug_assertions)]
+                tracing::warn!(
+                    capacity = CAPACITY,
+                    "the route journal is full: {} routes were built but not added to an \
+                     AppRoutes; the oldest {} lose their handler identity, so path() cannot \
+                     build their URLs",
+                    notes.len(),
+                    CAPACITY / 2
+                );
                 drop(notes.drain(..CAPACITY / 2));
             }
             notes.push(Note {
@@ -863,9 +958,22 @@ pub mod tera_functions {
             if name == "to" {
                 continue;
             }
-            let value = value
-                .as_str()
-                .map_or_else(|| value.to_string(), ToString::to_string);
+            // Only scalars that print as one path segment: a float, a null,
+            // a list or a map would print as something no route expects.
+            let value = if let Some(text) = value.as_str() {
+                text.to_string()
+            } else if let Some(int) = value.as_i128() {
+                int.to_string()
+            } else if let Some(int) = value.as_u128() {
+                int.to_string()
+            } else if let Some(flag) = value.as_bool() {
+                flag.to_string()
+            } else {
+                return Err(tera::Error::message(format!(
+                    "path(to=\"{to}\"): `{name}` is a {}; pass a string, an integer or a bool",
+                    value.name()
+                )));
+            };
             params.insert(name, value);
         }
         let routes = scope::routes().ok_or_else(|| {
@@ -1044,7 +1152,7 @@ mod tests {
         let table = RouteTable::default();
         assert!(!table.is_ready());
         assert!(table.entries().is_empty());
-        assert!(message(table.path(show, 1)).contains("until the router is built"));
+        assert!(message(table.path(show, 1)).contains("the route table is empty"));
     }
 
     #[test]
@@ -1196,35 +1304,115 @@ mod tests {
     }
 
     #[test]
-    fn warnings_for_duplicate_handler_and_trailing_slash() {
+    fn warnings_for_duplicate_handler_and_wildcard() {
         let shown = HandlerId::of::<fn() -> u8>();
         let listed = HandlerId::of::<fn() -> u16>();
         let report = check(&[
             entry(Method::GET, "/posts/{id}", Some(shown)),
             entry(Method::GET, "/articles/{id}", Some(shown)),
             entry(Method::GET, "/posts", Some(listed)),
-            entry(Method::GET, "/posts/", None),
             entry(Method::GET, "/files/{*rest}", None),
             entry(Method::GET, "/files/new", None),
         ]);
         assert!(report.errors.is_empty(), "{:?}", report.errors);
-        assert_eq!(report.warnings.len(), 3, "{:?}", report.warnings);
+        assert_eq!(report.warnings.len(), 2, "{:?}", report.warnings);
         let block = report.warning_message();
-        assert!(block.starts_with("suspicious routes (3):"), "{block}");
+        assert!(block.starts_with("suspicious routes (2):"), "{block}");
         assert!(
             block.contains("is routed at 2 paths (/posts/{id}, /articles/{id})"),
             "{block}"
         );
         assert!(
-            block.contains("/posts and /posts/ are different routes"),
-            "{block}"
-        );
-        assert!(
-            block.contains("also matches the paths of /files/new"),
+            block.contains("also matches the paths of /files/new;"),
             "{block}"
         );
         assert_eq!(report.notes.len(), 1);
-        assert!(report.notes[0].starts_with("3 routes have no handler identity"));
+        assert!(report.notes[0].starts_with("2 routes have no handler identity"));
+    }
+
+    #[test]
+    fn a_root_catch_all_is_not_a_warning_and_long_lists_are_capped() {
+        let mut entries = vec![entry(Method::GET, "/{*path}", None)];
+        entries.extend((0..8).map(|n| entry(Method::GET, &format!("/page{n}"), None)));
+        assert!(check(&entries).warnings.is_empty());
+
+        let mut entries = vec![entry(Method::GET, "/docs/{*path}", None)];
+        entries.extend((0..8).map(|n| entry(Method::GET, &format!("/docs/page{n}"), None)));
+        let report = check(&entries);
+        assert_eq!(report.warnings.len(), 1, "{:?}", report.warnings);
+        assert!(
+            report.warnings[0].contains("/docs/page4 and 3 more; the narrower route wins"),
+            "{}",
+            report.warnings[0]
+        );
+    }
+
+    #[test]
+    fn axum_07_segments_are_errors() {
+        let report = check(&[
+            entry(Method::GET, "/posts/:id", None),
+            entry(Method::GET, "/files/*rest", None),
+        ]);
+        assert_eq!(report.errors.len(), 2, "{:?}", report.errors);
+        assert!(
+            report.errors[0].contains("`:id` starts with `:`"),
+            "{:?}",
+            report.errors
+        );
+        assert!(
+            report.errors[1].contains("`*rest` starts with `*`"),
+            "{:?}",
+            report.errors
+        );
+    }
+
+    #[test]
+    fn any_method_routes_are_in_the_table_and_the_check() {
+        let routes = AppRoutes::empty().add_route(
+            Routes::new()
+                .add("/hook/{id}", axum::routing::any(other))
+                .get("/hook/{slug}", show),
+        );
+        let entries = routes.route_entries();
+        assert_eq!(entries.len(), 2);
+        assert_eq!(entries[0].method.as_str(), "ANY");
+        assert_eq!(entries[0].uri, "/hook/{id}");
+        let report = check(&entries);
+        assert_eq!(report.errors.len(), 1, "{:?}", report.errors);
+        assert!(
+            report.errors[0].contains("ANY no handler identity"),
+            "{:?}",
+            report.errors
+        );
+    }
+
+    #[test]
+    fn dot_segments_are_refused() {
+        let table = table(&posts());
+        assert!(message(table.path(show, ".")).contains("`.` or `..`"));
+        assert!(message(table.path(show, "..")).contains("`.` or `..`"));
+        // `.x` and `a..b` are ordinary names.
+        assert_eq!(table.path(show, ".x").unwrap(), "/api/posts/.x");
+        assert_eq!(table.path(show, "a..b").unwrap(), "/api/posts/a..b");
+        for rest in ["a/../b", "./a", "a//b", "/a", "a/.."] {
+            let err = message(table.path(files, [("id", "1"), ("rest", rest)]));
+            assert!(err.contains("path segment"), "{rest}: {err}");
+        }
+        assert_eq!(
+            table.path(files, [("id", "1"), ("rest", "dir/")]).unwrap(),
+            "/api/posts/1/files/dir/"
+        );
+    }
+
+    #[test]
+    fn common_id_types_fill_a_param() {
+        let table = table(&posts());
+        let token = String::from("abc");
+        let id = uuid::Uuid::nil();
+        assert_eq!(table.path(show, &token).unwrap(), "/api/posts/abc");
+        assert_eq!(table.path(show, &id).unwrap(), format!("/api/posts/{id}"));
+        assert_eq!(table.path(show, 7_usize).unwrap(), "/api/posts/7");
+        assert_eq!(table.path(show, 7_i16).unwrap(), "/api/posts/7");
     }
 
     #[test]

@@ -195,8 +195,9 @@ async-trait = { workspace = true }
 axum = { workspace = true }
 # The router axum itself matches with. Used only to find route conflicts at
 # boot, so they are reported together instead of as one panic. Already in the
-# tree through axum.
-matchit = "0.8"
+# tree through axum. Pinned to the exact version axum 0.8.9 pins (`=0.8.4`),
+# so the check agrees with the router axum builds; bump it with axum.
+matchit = "=0.8.4"
 axum-extra = { version = "0.10", features = ["cookie"] }
 # `auth_session` only: named directly for `cookie::time::Duration` (Max-Age).
 # Already in the tree through axum-extra.
