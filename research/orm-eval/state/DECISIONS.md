@@ -111,3 +111,9 @@ Changes:
 4. `#[diagnostic::do_not_recommend]` is on two `Within` impls, which keeps p3 at 30 lines or fewer.
 5. Crate-level clippy allows, as F2b listed. Each is reviewed at G1, and none is a runtime-lint exception.
 6. The layer map follows the real modules. `query` sits above `model`, `load` and `write`; it builds them. `types` may name the driver `Row` only through the driver module's re-export. `layers.py` RANK is updated to match, and the SPEC §1.3 module list is patched.
+
+## D64 — model, load and query share one layer (amends D63.6)
+
+`Model`'s default methods (`query`, `all`, `find`, `count`) are the entry points onto `Query`. Meanwhile `Query`, `Load` and the fetch helpers need `Model` to decode rows. This mutual dependency is inherent to a trait with facade methods. Splitting it would only move the cycle.
+
+`expr`, `scope` and `write` also name the `Model` and `Column` traits. So the whole typed surface is one API layer of equal rank: query, model, load, write, expr, scope and raw. The layer check still guards the boundaries that matter: API > exec > driver > render > ast > types > error. The rules that matter are unchanged: only `render` sees sea_query and only `driver` sees sqlx.

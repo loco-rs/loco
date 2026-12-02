@@ -2,11 +2,11 @@
   "phase": "1",
   "wave": null,
   "cycle": 0,
-  "step": "6: F2, T1x8, O3, P1 running",
+  "step": "7 done: verify 3 green V0-V4; next step 8 (T2 audit, G1 review)",
   "units": {},
   "parked": false,
   "fix_rounds": {},
-  "last_green": null,
+  "last_green": 3,
   "batch_size": 1000,
   "open_decisions": [],
   "probes": {

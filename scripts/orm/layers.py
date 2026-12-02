@@ -3,8 +3,8 @@
 
   1. sea_query appears only under loco-orm/src/render/.
   2. sqlx and sea_query_sqlx appear only under driver/.
-  3. Module dependencies point one way, by RANK below: query > model/load/write/
-     expr/scope/raw > exec > driver > render > ast > types > error. `types` may
+  3. Module dependencies point one way, by RANK below: the API layer (D64: query, model, load, write/
+     expr, scope, raw) > exec > driver > render > ast > types > error. `types` may
      name only the driver's `Row`, through `crate::driver::Row`.
   4. loco-orm never depends on loco-rs or axum, and uses no tokio task-locals.
 Comments are stripped before matching; `super::` paths are not followed.
@@ -22,7 +22,7 @@ import sys
 # Real modules of loco-orm/src (D63.6). model, load, write, expr, scope and raw are peers that
 # call each other; `query` builds them and ranks above all. `render` and `driver` sit below `exec`.
 RANK = {"error": 0, "types": 1, "ast": 2, "render": 3, "driver": 4, "exec": 5,
-        "expr": 6, "scope": 6, "model": 6, "load": 6, "write": 6, "raw": 6, "query": 7}
+        "expr": 6, "scope": 6, "write": 6, "raw": 6, "model": 6, "load": 6, "query": 6}  # D64: one API layer
 RESTRICTED = {}  # module -> the only modules it may import (none at present)
 # (module, dep) pairs allowed upward, and only for the symbol named: `types` decodes from the
 # driver's `Row` through the re-export `crate::driver::Row` (D63.6).
