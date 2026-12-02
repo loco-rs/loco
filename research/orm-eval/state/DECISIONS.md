@@ -82,3 +82,23 @@ Owner correction, 2026-12-02. The owner's mandate excludes only: *implicit* lazy
   - encryption;
   - instrumentation and explain;
   - strict loading.
+
+## D62 — F2 deviations accepted (SPEC patch)
+
+F2 proposed 12 deviations from SPEC.md. Accepted:
+- 1: the load set is a cons list.
+- 2: per-column is-set bounds.
+- 4: rustc's own "no method" text for p5 and p4 set-twice.
+- 6: Option<&str> is not accepted by nullable setters.
+- 7: join_on turbofish.
+- 8: `&`/`|` widen the scope tuple.
+- 9: the derives.
+- 11: Replica blocks typed writes only.
+
+Documented in the guide:
+- 10: module-level models; the Changes trait in the prelude.
+- 12: SQLite `:memory:` single-connection deadlock while a transaction guard is held.
+
+Changes:
+- 3: the SPEC §15 p4 example is amended to match the canonical probe.
+- 5: NOT NULL setter given `None` must print p6 wording. It is added to the fix round, not accepted.
