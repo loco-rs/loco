@@ -53,6 +53,9 @@ export CARGO_INCREMENTAL=0
 export RUSTUP_TOOLCHAIN="${RUSTUP_TOOLCHAIN:-$(sed -n 's/^ *RUST_TOOLCHAIN: *"\{0,1\}\([0-9.]*\)"\{0,1\}$/\1/p' .github/workflows/loco-rs-ci.yml | head -1)}"
 # CI runs without backtraces; capturing them also slows every error path.
 export RUST_BACKTRACE=0
+# Compile-error snapshot tests (tests/ui.rs): run them here, since CI does not;
+# they skip themselves when rustc differs from the pinned version.
+export LOCO_UI_TESTS="${LOCO_UI_TESTS:-1}"
 export CARGO_PROFILE_DEV_DEBUG="${CARGO_PROFILE_DEV_DEBUG:-0}"
 export CARGO_PROFILE_TEST_DEBUG="${CARGO_PROFILE_TEST_DEBUG:-0}"
 SHARED_TARGET="$CARGO_TARGET_DIR"

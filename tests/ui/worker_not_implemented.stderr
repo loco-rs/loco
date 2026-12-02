@@ -1,0 +1,103 @@
+error[E0277]: `NotAWorker` is not a `BackgroundWorker<Args>`
+  --> tests/ui/worker_not_implemented.rs:11:36
+   |
+11 |     let _ = queue.register::<Args, _>(NotAWorker).await;
+   |                   --------         ^ this type must implement `BackgroundWorker` for this args type
+   |                   |
+   |                   required by a bound introduced by this call
+   |
+help: the trait `BackgroundWorker<Args>` is not implemented for `NotAWorker`
+  --> tests/ui/worker_not_implemented.rs:8:1
+   |
+ 8 | struct NotAWorker;
+   | ^^^^^^^^^^^^^^^^^
+   = note: generate one with `cargo loco generate worker <name>`; the args type must be `Serialize + DeserializeOwned + Send + Sync + 'static`
+help: the following other types implement trait `BackgroundWorker<A>`
+  --> src/notifications/mod.rs
+   |
+   | impl BackgroundWorker<Delivery> for NotificationWorker {
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ `NotificationWorker` implements `BackgroundWorker<Delivery>`
+   |
+  ::: src/mailer/mod.rs
+   |
+   | impl BackgroundWorker<Email> for MailerWorker {
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ `MailerWorker` implements `BackgroundWorker<loco_rs::mailer::Email>`
+...
+   | impl BackgroundWorker<MultiEmail> for MultiMailerWorker {
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ `MultiMailerWorker` implements `BackgroundWorker<MultiEmail>`
+note: required by a bound in `loco_rs::bgworker::Queue::register`
+  --> src/bgworker/mod.rs
+   |
+   |     pub async fn register<
+   |                  -------- required by a bound in this associated function
+   |         A: Serialize + Send + Sync + 'static + for<'de> serde::Deserialize<'de>,
+   |         W: BackgroundWorker<A> + 'static,
+   |            ^^^^^^^^^^^^^^^^^^^ required by this bound in `Queue::register`
+
+error[E0277]: `NotAWorker` is not a `BackgroundWorker<Args>`
+  --> tests/ui/worker_not_implemented.rs:11:13
+   |
+11 |     let _ = queue.register::<Args, _>(NotAWorker).await;
+   |             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ this type must implement `BackgroundWorker` for this args type
+   |
+help: the trait `BackgroundWorker<Args>` is not implemented for `NotAWorker`
+  --> tests/ui/worker_not_implemented.rs:8:1
+   |
+ 8 | struct NotAWorker;
+   | ^^^^^^^^^^^^^^^^^
+   = note: generate one with `cargo loco generate worker <name>`; the args type must be `Serialize + DeserializeOwned + Send + Sync + 'static`
+help: the following other types implement trait `BackgroundWorker<A>`
+  --> src/notifications/mod.rs
+   |
+   | impl BackgroundWorker<Delivery> for NotificationWorker {
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ `NotificationWorker` implements `BackgroundWorker<Delivery>`
+   |
+  ::: src/mailer/mod.rs
+   |
+   | impl BackgroundWorker<Email> for MailerWorker {
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ `MailerWorker` implements `BackgroundWorker<loco_rs::mailer::Email>`
+...
+   | impl BackgroundWorker<MultiEmail> for MultiMailerWorker {
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ `MultiMailerWorker` implements `BackgroundWorker<MultiEmail>`
+note: required by a bound in `loco_rs::bgworker::Queue::register`
+  --> src/bgworker/mod.rs
+   |
+   |     pub async fn register<
+   |                  -------- required by a bound in this associated function
+   |         A: Serialize + Send + Sync + 'static + for<'de> serde::Deserialize<'de>,
+   |         W: BackgroundWorker<A> + 'static,
+   |            ^^^^^^^^^^^^^^^^^^^ required by this bound in `Queue::register`
+
+error[E0277]: `NotAWorker` is not a `BackgroundWorker<Args>`
+  --> tests/ui/worker_not_implemented.rs:11:51
+   |
+11 |     let _ = queue.register::<Args, _>(NotAWorker).await;
+   |                                                   ^^^^^ this type must implement `BackgroundWorker` for this args type
+   |
+help: the trait `BackgroundWorker<Args>` is not implemented for `NotAWorker`
+  --> tests/ui/worker_not_implemented.rs:8:1
+   |
+ 8 | struct NotAWorker;
+   | ^^^^^^^^^^^^^^^^^
+   = note: generate one with `cargo loco generate worker <name>`; the args type must be `Serialize + DeserializeOwned + Send + Sync + 'static`
+help: the following other types implement trait `BackgroundWorker<A>`
+  --> src/notifications/mod.rs
+   |
+   | impl BackgroundWorker<Delivery> for NotificationWorker {
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ `NotificationWorker` implements `BackgroundWorker<Delivery>`
+   |
+  ::: src/mailer/mod.rs
+   |
+   | impl BackgroundWorker<Email> for MailerWorker {
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ `MailerWorker` implements `BackgroundWorker<loco_rs::mailer::Email>`
+...
+   | impl BackgroundWorker<MultiEmail> for MultiMailerWorker {
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ `MultiMailerWorker` implements `BackgroundWorker<MultiEmail>`
+note: required by a bound in `loco_rs::bgworker::Queue::register`
+  --> src/bgworker/mod.rs
+   |
+   |     pub async fn register<
+   |                  -------- required by a bound in this associated function
+   |         A: Serialize + Send + Sync + 'static + for<'de> serde::Deserialize<'de>,
+   |         W: BackgroundWorker<A> + 'static,
+   |            ^^^^^^^^^^^^^^^^^^^ required by this bound in `Queue::register`

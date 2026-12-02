@@ -1,0 +1,21 @@
+error[E0277]: the trait bound `fn(i64) -> std::string::String {not_a_handler}: axum::handler::Handler<_, AppContext>` is not satisfied
+  --> tests/ui/path_not_a_handler.rs:10:18
+   |
+10 |     let _ = path(not_a_handler, 1);
+   |             ---- ^^^^^^^^^^^^^ the trait `axum::handler::Handler<_, AppContext>` is not implemented for fn item `fn(i64) -> std::string::String {not_a_handler}`
+   |             |
+   |             required by a bound introduced by this call
+   |
+   = note: Consider using `#[axum::debug_handler]` to improve the error message
+note: required by a bound in `loco_rs::prelude::path`
+  --> src/controller/route_table.rs
+   |
+   | pub fn path<H, T>(handler: H, params: impl PathParams) -> Result<String>
+   |        ---- required by a bound in this function
+   | where
+   |     H: axum::handler::Handler<T, AppContext>,
+   |        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ required by this bound in `path`
+help: use parentheses to call this function
+   |
+10 |     let _ = path(not_a_handler(/* i64 */), 1);
+   |                               +++++++++++

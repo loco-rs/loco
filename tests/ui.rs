@@ -9,7 +9,7 @@
 
 /// `rustc --version` the `.stderr` snapshots were generated with. Empty until
 /// the snapshots are generated; empty skips the version check.
-const PINNED_RUSTC: &str = "";
+const PINNED_RUSTC: &str = "rustc 1.98.1 (48a229cea 2026-09-01)";
 
 fn rustc_matches_pin() -> bool {
     if PINNED_RUSTC.is_empty() {
