@@ -84,7 +84,7 @@ pub(super) struct Request<'a> {
 
 pub(super) async fn send(http: &reqwest::Client, req: Request<'_>) -> Result<Outcome> {
     let body = serde_json::to_vec(req.payload)?;
-    let timestamp = chrono::Utc::now().timestamp().to_string();
+    let timestamp = crate::clock::now().timestamp().to_string();
 
     let mut builder = http
         .post(req.url)

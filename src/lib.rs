@@ -35,6 +35,7 @@ pub mod boot;
 pub mod cache;
 #[cfg(feature = "cli")]
 pub mod cli;
+pub mod clock;
 pub mod config;
 pub mod controller;
 mod env_vars;

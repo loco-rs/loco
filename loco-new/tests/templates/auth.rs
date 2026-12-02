@@ -54,6 +54,22 @@ fn the_generated_config_shows_how_to_move_the_jwt_out_of_the_header() {
     );
 }
 
+/// The user model's expiry rules (reset token, magic link) read the app's
+/// clock, so a test can expire them by travelling `ctx.clock` instead of
+/// sleeping or back-dating rows.
+#[test]
+fn the_generated_user_model_reads_the_app_clock() {
+    let generator = run_generator(true, DBOption::Sqlite);
+    let raw = std::fs::read_to_string(generator.path("src/models/users.rs"))
+        .expect("src/models/users.rs should exist");
+
+    assert!(
+        !raw.contains("Local::now()") && !raw.contains("Utc::now()"),
+        "the user model should read `loco_rs::clock::now()`, not the wall clock:\n{raw}"
+    );
+    assert!(raw.contains("loco_rs::clock::now()"));
+}
+
 /// A snapshot of a whole `users::Model` encodes every column, so adding one
 /// field to `users` — the first thing most apps do — invalidates every such
 /// test at once. Five of them did, and the one real change drowned in the

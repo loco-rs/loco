@@ -1,3 +1,4 @@
+mod clock;
 mod extractor;
 #[cfg(all(feature = "auth_session", feature = "with-db"))]
 mod flash;

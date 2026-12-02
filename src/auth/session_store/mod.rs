@@ -629,8 +629,11 @@ pub(crate) fn ct_eq(a: &str, b: &str) -> bool {
     a.len() == b.len() && a.iter().zip(b).fold(0u8, |acc, (x, y)| acc | (x ^ y)) == 0
 }
 
+/// Unix seconds on the current clock (see [`crate::clock::now`]): session
+/// expiry, purging and rotation follow a travelled test clock. The TTL Redis
+/// sets on its keys is kept by the Redis server and does not travel.
 pub(crate) fn now() -> i64 {
-    chrono::Utc::now().timestamp()
+    crate::clock::now().timestamp()
 }
 
 pub(crate) fn to_i64(seconds: u64) -> i64 {

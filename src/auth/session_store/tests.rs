@@ -331,6 +331,29 @@ async fn database_store_on_sqlite() {
 
 #[cfg(feature = "with-db")]
 #[tokio::test]
+async fn sessions_expire_when_the_clock_travels() {
+    let db = sqlite().await;
+    let store = store(
+        Arc::new(db::Database::init(db.clone()).await.unwrap()),
+        SessionStoreKind::Database,
+    );
+    let clock = crate::clock::Clock::system();
+    clock.freeze();
+    clock
+        .scope(async {
+            put(&store, "sid", "erin").await;
+            // ttl is 3600 seconds
+            clock.travel(chrono::Duration::seconds(3599));
+            assert!(store.load("sid").await.unwrap().is_some());
+            clock.travel(chrono::Duration::seconds(2));
+            assert!(store.load("sid").await.unwrap().is_none());
+            assert_eq!(store.purge_expired().await.unwrap(), 1);
+        })
+        .await;
+}
+
+#[cfg(feature = "with-db")]
+#[tokio::test]
 async fn database_store_purges_expired_rows() {
     let db = sqlite().await;
     let store = store(

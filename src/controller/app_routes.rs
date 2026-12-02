@@ -4,11 +4,17 @@
 
 use std::{fmt, sync::OnceLock};
 
-use axum::Router as AXRouter;
+use axum::{
+    extract::{Request, State},
+    middleware::{from_fn_with_state, Next},
+    response::Response,
+    Router as AXRouter,
+};
 use regex::Regex;
 
 use crate::{
     app::{AppContext, Hooks},
+    clock::Clock,
     controller::{middleware::MiddlewareLayer, routes::Routes},
     Result,
 };
@@ -307,9 +313,21 @@ impl AppRoutes {
             app = mid.apply(app)?;
             tracing::info!(name = mid.name(), "+middleware");
         }
+        // Always on, and around the whole configured stack: every handler,
+        // extractor and middleware (the session store writes after the
+        // handler returns) reads `clock::now()` off the app's clock. Not a
+        // configurable `MiddlewareLayer`, because correctness must not depend
+        // on config.
+        app = app.layer(from_fn_with_state(ctx.clock.clone(), scope_clock));
         let router = app.with_state(ctx);
         Ok(router)
     }
+}
+
+/// Runs the request with the app's clock as the one [`crate::clock::now`]
+/// reads.
+async fn scope_clock(State(clock): State<Clock>, req: Request, next: Next) -> Response {
+    clock.scope(next.run(req)).await
 }
 
 #[cfg(test)]

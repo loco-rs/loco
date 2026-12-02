@@ -285,10 +285,19 @@ mod tests {
 
     #[test]
     fn only_html_pages_that_are_not_redirects_consume_the_flash() {
-        assert!(is_page(&response(StatusCode::OK, Some("text/html; charset=utf-8"))));
+        assert!(is_page(&response(
+            StatusCode::OK,
+            Some("text/html; charset=utf-8")
+        )));
         assert!(is_page(&response(StatusCode::NOT_FOUND, Some("text/html"))));
-        assert!(!is_page(&response(StatusCode::SEE_OTHER, Some("text/html"))));
-        assert!(!is_page(&response(StatusCode::OK, Some("application/json"))));
+        assert!(!is_page(&response(
+            StatusCode::SEE_OTHER,
+            Some("text/html")
+        )));
+        assert!(!is_page(&response(
+            StatusCode::OK,
+            Some("application/json")
+        )));
         assert!(!is_page(&response(StatusCode::OK, None)));
     }
 

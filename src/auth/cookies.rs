@@ -204,7 +204,7 @@ struct Sealed<T> {
 /// When `value` does not serialize.
 pub fn seal<T: Serialize>(value: &T, ttl_seconds: u64) -> Result<String> {
     let ttl = i64::try_from(ttl_seconds).unwrap_or(i64::MAX);
-    let exp = chrono::Utc::now().timestamp().saturating_add(ttl);
+    let exp = crate::clock::now().timestamp().saturating_add(ttl);
     let json = serde_json::to_vec(&Sealed { exp, v: value })?;
     Ok(URL_SAFE_NO_PAD.encode(json))
 }
@@ -213,10 +213,10 @@ pub fn seal<T: Serialize>(value: &T, ttl_seconds: u64) -> Result<String> {
 /// expired.
 #[must_use]
 pub fn unseal<T: DeserializeOwned>(text: &str) -> Option<T> {
-    unseal_at(text, chrono::Utc::now().timestamp())
+    unseal_at(text, crate::clock::now().timestamp())
 }
 
-fn unseal_at<T: DeserializeOwned>(text: &str, now: i64) -> Option<T> {
+pub(crate) fn unseal_at<T: DeserializeOwned>(text: &str, now: i64) -> Option<T> {
     let bytes = URL_SAFE_NO_PAD.decode(text).ok()?;
     let sealed: Sealed<T> = serde_json::from_slice(&bytes).ok()?;
     (sealed.exp > now).then_some(sealed.v)
@@ -485,6 +485,21 @@ pub(crate) mod tests {
         assert_eq!(unseal_at::<String>(&text, now + 61), None);
         assert_eq!(unseal::<String>("not base64 !!"), None);
         assert_eq!(unseal::<String>(&URL_SAFE_NO_PAD.encode("{}")), None);
+    }
+
+    #[tokio::test]
+    async fn sealed_values_expire_when_the_clock_travels() {
+        let clock = crate::clock::Clock::system();
+        clock.freeze();
+        clock
+            .scope(async {
+                let text = seal(&"payload", 60).unwrap();
+                clock.travel(chrono::Duration::seconds(59));
+                assert_eq!(unseal::<String>(&text).as_deref(), Some("payload"));
+                clock.travel(chrono::Duration::seconds(2));
+                assert_eq!(unseal::<String>(&text), None);
+            })
+            .await;
     }
 
     #[test]

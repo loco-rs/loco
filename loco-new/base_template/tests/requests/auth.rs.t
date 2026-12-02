@@ -276,6 +276,46 @@ async fn can_reset_password() {
 
 #[tokio::test]
 #[serial]
+async fn cannot_reset_password_with_an_expired_token() {
+    request::<App, _, _>(|request, ctx| async move {
+        let login_data = prepare_data::init_user_login(&request, &ctx).await;
+
+        let forgot_payload = serde_json::json!({
+            "email": login_data.user.email,
+        });
+        let forget_response = request.post("/api/auth/forgot").json(&forgot_payload).await;
+        assert_eq!(forget_response.status_code(), 200, "Forget request should succeed");
+
+        let user = users::Model::find_by_email(&ctx.db, &login_data.user.email)
+            .await
+            .expect("Failed to find user by email");
+        assert!(user.reset_token.is_some(), "Expected reset_token to be set");
+
+        // Travel past the reset link's lifetime: no sleeping, no back-dating rows.
+        ctx.clock.travel(chrono::Duration::minutes(users::RESET_TOKEN_EXPIRATION_MIN + 1));
+
+        let reset_payload = serde_json::json!({
+            "token": user.reset_token,
+            "password": "new-password",
+        });
+        let reset_response = request.post("/api/auth/reset").json(&reset_payload).await;
+        // The endpoint answers the same either way, so as not to reveal tokens.
+        assert_eq!(reset_response.status_code(), 200);
+
+        let user = users::Model::find_by_email(&ctx.db, &user.email)
+            .await
+            .unwrap();
+        assert!(
+            user.reset_token.is_some(),
+            "an expired reset token must not change the password"
+        );
+        assert!(!user.verify_password("new-password"));
+    })
+    .await;
+}
+
+#[tokio::test]
+#[serial]
 async fn can_get_current_user() {
     configure_insta!();
 

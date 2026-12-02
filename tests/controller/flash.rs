@@ -128,7 +128,9 @@ async fn a_flash_is_shown_once_and_the_page_removes_it() {
         .any(|c| c.starts_with("loco_session_flash=") && !c.starts_with("loco_session_flash=;")));
 
     let shown = server.get("/page").await;
-    assert!(shown.text().contains(r#"<p class="notice">Post created</p>"#));
+    assert!(shown
+        .text()
+        .contains(r#"<p class="notice">Post created</p>"#));
     assert!(
         set_cookies(shown.headers())
             .iter()
@@ -147,17 +149,19 @@ async fn a_flash_survives_redirects_and_non_html_requests() {
 
     let hop = server.get("/hop").await;
     assert_eq!(hop.status_code(), StatusCode::SEE_OTHER);
-    assert!(set_cookies(hop.headers()).is_empty(), "a redirect does not consume it");
+    assert!(
+        set_cookies(hop.headers()).is_empty(),
+        "a redirect does not consume it"
+    );
     server.get("/hop2").await;
     let api = server.get("/api").await;
     assert_eq!(api.status_code(), StatusCode::OK);
-    assert!(set_cookies(api.headers()).is_empty(), "JSON does not consume it");
+    assert!(
+        set_cookies(api.headers()).is_empty(),
+        "JSON does not consume it"
+    );
 
-    assert!(server
-        .get("/page")
-        .await
-        .text()
-        .contains("Post created"));
+    assert!(server.get("/page").await.text().contains("Post created"));
     assert!(!server.get("/page").await.text().contains("Post created"));
 }
 
@@ -219,7 +223,11 @@ async fn a_flash_only_response_does_not_rewrite_a_server_side_session() {
         .iter()
         .filter_map(|c| c.split('=').next().map(str::to_string))
         .collect();
-    assert_eq!(names, ["loco_session_flash"], "the session cookie is untouched");
+    assert_eq!(
+        names,
+        ["loco_session_flash"],
+        "the session cookie is untouched"
+    );
 
     assert!(server.get("/page").await.text().contains("Post created"));
 }

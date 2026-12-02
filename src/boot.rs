@@ -422,10 +422,12 @@ pub async fn create_context<H: Hooks>(
     }
 
     let queue_provider = bgworker::create_queue_provider(&config).await?;
+    // Built before the cache so the cache drivers expire entries on it.
+    let clock = crate::clock::Clock::system();
     #[cfg(feature = "with-db")]
-    let cache = cache::create_cache_provider_with_db(&config, &db).await?;
+    let cache = cache::create_cache_provider_with_clock(&config, &db, &clock).await?;
     #[cfg(not(feature = "with-db"))]
-    let cache = cache::create_cache_provider(&config).await?;
+    let cache = cache::create_cache_provider_with_clock(&config, &clock).await?;
     let storage = storage::create_storage_provider(&config)?;
     let ctx = AppContext {
         environment: environment.clone(),
@@ -438,6 +440,7 @@ pub async fn create_context<H: Hooks>(
         #[cfg(feature = "mailer")]
         mailer,
         shared_store: Arc::new(crate::app::SharedStore::default()),
+        clock,
     };
 
     // Refuse a session configuration that cannot work. The server-side store

@@ -13,6 +13,7 @@ use async_trait::async_trait;
 
 use super::CacheDriver;
 use crate::cache::CacheResult;
+use crate::clock::Clock;
 use crate::config::InMemCacheConfig;
 
 /// Creates a new instance of the in-memory cache driver, with a default Loco
@@ -31,6 +32,8 @@ pub fn new(config: &InMemCacheConfig) -> crate::cache::Cache {
 pub struct Inmem {
     store: Mutex<Store>,
     max_capacity: u64,
+    /// Where expiry reads the time; the app's clock when built at boot.
+    clock: Clock,
 }
 
 #[derive(Debug, Default)]
@@ -55,23 +58,35 @@ impl Inmem {
         Self {
             store: Mutex::default(),
             max_capacity,
+            clock: Clock::system(),
         }
     }
 
-    fn with_store<T>(&self, f: impl FnOnce(&mut Store) -> T) -> T {
-        f(&mut self.store.lock().unwrap_or_else(PoisonError::into_inner))
+    /// Reads expiry off `clock` instead of the system clock.
+    #[must_use]
+    pub(crate) fn with_clock(mut self, clock: Clock) -> Self {
+        self.clock = clock;
+        self
+    }
+
+    fn with_store<T>(&self, f: impl FnOnce(&mut Store, Instant) -> T) -> T {
+        let now = self.clock.instant();
+        f(
+            &mut self.store.lock().unwrap_or_else(PoisonError::into_inner),
+            now,
+        )
     }
 }
 
 impl Store {
     /// The live value for `key`, marked as just used. An expired entry is
     /// removed.
-    fn get(&mut self, key: &str) -> Option<&String> {
+    fn get(&mut self, key: &str, now: Instant) -> Option<&String> {
         let expired = self
             .entries
             .get(key)?
             .expires_at
-            .is_some_and(|at| at <= Instant::now());
+            .is_some_and(|at| at <= now);
         if expired {
             self.remove(key);
             return None;
@@ -84,7 +99,14 @@ impl Store {
         Some(&entry.value)
     }
 
-    fn insert(&mut self, key: &str, value: &str, ttl: Option<Duration>, max_capacity: u64) {
+    fn insert(
+        &mut self,
+        key: &str,
+        value: &str,
+        ttl: Option<Duration>,
+        max_capacity: u64,
+        now: Instant,
+    ) {
         self.remove(key);
         if max_capacity == 0 {
             return;
@@ -101,7 +123,7 @@ impl Store {
             key.to_string(),
             Entry {
                 value: value.to_string(),
-                expires_at: ttl.and_then(|ttl| Instant::now().checked_add(ttl)),
+                expires_at: ttl.and_then(|ttl| now.checked_add(ttl)),
                 used: self.clock,
             },
         );
@@ -131,7 +153,7 @@ impl CacheDriver for Inmem {
     ///
     /// Returns a `CacheError` if there is an error during the operation.
     async fn contains_key(&self, key: &str) -> CacheResult<bool> {
-        Ok(self.with_store(|store| store.get(key).is_some()))
+        Ok(self.with_store(|store, now| store.get(key, now).is_some()))
     }
 
     /// Retrieves a value from the cache based on the provided key.
@@ -140,7 +162,7 @@ impl CacheDriver for Inmem {
     ///
     /// Returns a `CacheError` if there is an error during the operation.
     async fn get(&self, key: &str) -> CacheResult<Option<String>> {
-        Ok(self.with_store(|store| store.get(key).cloned()))
+        Ok(self.with_store(|store, now| store.get(key, now).cloned()))
     }
 
     /// Inserts a key-value pair into the cache.
@@ -149,7 +171,7 @@ impl CacheDriver for Inmem {
     ///
     /// Returns a `CacheError` if there is an error during the operation.
     async fn insert(&self, key: &str, value: &str) -> CacheResult<()> {
-        self.with_store(|store| store.insert(key, value, None, self.max_capacity));
+        self.with_store(|store, now| store.insert(key, value, None, self.max_capacity, now));
         Ok(())
     }
 
@@ -166,7 +188,9 @@ impl CacheDriver for Inmem {
         value: &str,
         duration: Duration,
     ) -> CacheResult<()> {
-        self.with_store(|store| store.insert(key, value, Some(duration), self.max_capacity));
+        self.with_store(|store, now| {
+            store.insert(key, value, Some(duration), self.max_capacity, now);
+        });
         Ok(())
     }
 
@@ -176,7 +200,7 @@ impl CacheDriver for Inmem {
     ///
     /// Returns a `CacheError` if there is an error during the operation.
     async fn remove(&self, key: &str) -> CacheResult<()> {
-        self.with_store(|store| store.remove(key));
+        self.with_store(|store, _| store.remove(key));
         Ok(())
     }
 
@@ -186,7 +210,7 @@ impl CacheDriver for Inmem {
     ///
     /// Returns a `CacheError` if there is an error during the operation.
     async fn clear(&self) -> CacheResult<()> {
-        self.with_store(|store| *store = Store::default());
+        self.with_store(|store, _| *store = Store::default());
         Ok(())
     }
 }
@@ -274,7 +298,22 @@ mod tests {
         assert_eq!(mem.get("long").await.unwrap().as_deref(), Some("b"));
         // A plain insert over an expiring entry keeps it for good.
         mem.insert("long", "c").await.unwrap();
-        assert!(mem.with_store(|store| store.entries["long"].expires_at.is_none()));
+        assert!(mem.with_store(|store, _| store.entries["long"].expires_at.is_none()));
+    }
+
+    #[tokio::test]
+    async fn entries_expire_when_the_clock_travels() {
+        let clock = Clock::system();
+        clock.freeze();
+        let mem = Inmem::new(10).with_clock(clock.clone());
+        mem.insert_with_expiry("key", "v", Duration::from_secs(10))
+            .await
+            .unwrap();
+        clock.travel(chrono::Duration::seconds(9));
+        assert_eq!(mem.get("key").await.unwrap().as_deref(), Some("v"));
+        clock.travel(chrono::Duration::seconds(2));
+        assert_eq!(mem.get("key").await.unwrap(), None);
+        assert!(!mem.contains_key("key").await.unwrap());
     }
 
     #[tokio::test]

@@ -65,6 +65,7 @@ pub use crate::model::{TenantActiveModelExt, TenantEntity, TenantQueryExt};
 pub use crate::{
     app::{AppContext, Initializer},
     bgworker::{BackgroundWorker, Queue},
+    clock::{self, Clock},
     controller::{
         bad_request, format,
         middleware::{

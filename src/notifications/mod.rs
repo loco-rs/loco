@@ -405,7 +405,7 @@ fn webhook_envelope<N: Notifier>(
     Ok(json!({
         "id": id,
         "event": event,
-        "created_at": chrono::Utc::now().to_rfc3339(),
+        "created_at": crate::clock::now().to_rfc3339(),
         "title": message.title,
         "body": message.body,
         "url": message.url,

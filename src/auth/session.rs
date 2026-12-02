@@ -631,11 +631,10 @@ impl Session {
         } = self;
         let jar = match flash {
             Some(flash) if !flash.is_empty() => {
-                let cookie = jar
-                    .options()
-                    .clone()
-                    .with_max_age(None)
-                    .cookie(flash_cookie_name(&name), cookies::seal(&flash, FLASH_SEAL_TTL)?);
+                let cookie = jar.options().clone().with_max_age(None).cookie(
+                    flash_cookie_name(&name),
+                    cookies::seal(&flash, FLASH_SEAL_TTL)?,
+                );
                 jar.add(cookie)
             }
             _ => jar,
@@ -882,7 +881,7 @@ impl<S: Send + Sync> FromRequestParts<S> for Flash {
 #[diagnostic::on_unimplemented(
     message = "`{Self}` does not implement `SessionUser`",
     label = "the session user type must implement `SessionUser`",
-    note = "implement `find_by_session_id` on your user model, returning `Ok(None)` for a missing user (see `src/models/users.rs` in the saas starter)",
+    note = "implement `find_by_session_id` on your user model, returning `Ok(None)` for a missing user (see `src/models/users.rs` in the saas starter)"
 )]
 pub trait SessionUser: Clone + Send + Sync + Sized + 'static {
     /// Loads the user whose session id is `id`.
@@ -1476,11 +1475,7 @@ mod tests {
 
     #[test]
     fn flash_sets_its_own_cookie_and_leaves_the_session_alone() {
-        let res = respond(
-            session(&HeaderMap::new())
-                .flash("notice", "Saved")
-                .unwrap(),
-        );
+        let res = respond(session(&HeaderMap::new()).flash("notice", "Saved").unwrap());
         let cookies: Vec<_> = res.headers().get_all(header::SET_COOKIE).iter().collect();
         assert_eq!(cookies.len(), 1, "only the flash cookie is written");
         assert!(cookies[0].to_str().unwrap().starts_with("s_flash="));
@@ -1538,11 +1533,7 @@ mod tests {
                 vec![error("length", Some("too short")), error("required", None)],
             )]),
         };
-        let res = respond(
-            session(&HeaderMap::new())
-                .flash_errors(&errors)
-                .unwrap(),
-        );
+        let res = respond(session(&HeaderMap::new()).flash_errors(&errors).unwrap());
         let data = flashed(&res).unwrap();
         assert_eq!(
             data.e.get("title"),
@@ -1552,11 +1543,7 @@ mod tests {
 
     #[test]
     fn a_flash_not_yet_shown_is_kept_when_another_is_added() {
-        let first = respond(
-            session(&HeaderMap::new())
-                .flash("notice", "one")
-                .unwrap(),
-        );
+        let first = respond(session(&HeaderMap::new()).flash("notice", "one").unwrap());
         let second = respond(
             session(&echo_cookies(&first))
                 .flash("alert", "two")

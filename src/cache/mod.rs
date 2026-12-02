@@ -104,6 +104,35 @@ pub async fn create_cache_provider_with_db(
     }
 }
 
+/// Create a provider whose expiry reads `clock`, so a test that travels the
+/// app's clock also expires cache entries. Used by the boot sequence; the
+/// drivers it does not cover (Redis expires server-side, Null stores nothing)
+/// come from [`create_cache_provider`].
+///
+/// # Errors
+///
+/// This function will return an error if fails to build
+pub(crate) async fn create_cache_provider_with_clock(
+    config: &config::Config,
+    #[cfg(feature = "with-db")] db: &sea_orm::DatabaseConnection,
+    clock: &crate::clock::Clock,
+) -> crate::Result<Arc<Cache>> {
+    #[cfg(feature = "with-db")]
+    if let config::CacheConfig::Database(cfg) = &config.cache {
+        let driver = drivers::db::Database::new(db.clone(), cfg.sweep_every, cfg.sweep_batch)
+            .with_clock(clock.clone());
+        return Ok(Arc::new(Cache::new(Box::new(driver))));
+    }
+    #[cfg(feature = "cache_inmem")]
+    if let config::CacheConfig::InMem(cfg) = &config.cache {
+        let driver = drivers::inmem::Inmem::new(cfg.max_capacity).with_clock(clock.clone());
+        return Ok(Arc::new(Cache::new(Box::new(driver))));
+    }
+    #[cfg(not(any(feature = "with-db", feature = "cache_inmem")))]
+    let _ = clock;
+    create_cache_provider(config).await
+}
+
 /// Represents a cache instance
 pub struct Cache {
     /// The cache driver used for underlying operations

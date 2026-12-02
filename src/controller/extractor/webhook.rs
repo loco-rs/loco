@@ -204,7 +204,7 @@ impl<S: WebhookSource> FromRequest<AppContext> for SignedWebhook<S> {
         let body = Bytes::from_request(req, ctx)
             .await
             .map_err(IntoResponse::into_response)?;
-        if let Err(err) = verify(config, &headers, &body, chrono::Utc::now().timestamp()) {
+        if let Err(err) = verify(config, &headers, &body, ctx.clock.timestamp()) {
             // `Error::into_response` logs the refusal; this only adds which
             // source it was, for debugging.
             tracing::debug!(source = S::NAME, error = %err, "webhook refused");

@@ -11,7 +11,7 @@
 use std::{
     fmt::Write as _,
     sync::atomic::{AtomicBool, AtomicU64, Ordering},
-    time::{Duration, SystemTime, UNIX_EPOCH},
+    time::Duration,
 };
 
 use async_trait::async_trait;
@@ -21,6 +21,7 @@ use sea_orm::{
 
 use super::CacheDriver;
 use crate::cache::{CacheError, CacheResult};
+use crate::clock::Clock;
 use crate::config::DatabaseCacheConfig;
 
 /// Name of the table holding the cache entries.
@@ -44,17 +45,13 @@ pub struct Database {
     writes: AtomicU64,
     sweep_every: u64,
     sweep_batch: u64,
+    /// Where expiry reads the time; the app's clock when built at boot.
+    clock: Clock,
 }
 
 #[derive(FromQueryResult)]
 struct Row {
     value: Vec<u8>,
-}
-
-fn now_ms() -> i64 {
-    SystemTime::now()
-        .duration_since(UNIX_EPOCH)
-        .map_or(0, |d| i64::try_from(d.as_millis()).unwrap_or(i64::MAX))
 }
 
 impl Database {
@@ -69,7 +66,20 @@ impl Database {
             writes: AtomicU64::new(0),
             sweep_every,
             sweep_batch,
+            clock: Clock::system(),
         }
+    }
+
+    /// Reads expiry off `clock` instead of the system clock.
+    #[must_use]
+    pub(crate) fn with_clock(mut self, clock: Clock) -> Self {
+        self.clock = clock;
+        self
+    }
+
+    /// Unix milliseconds on the driver's clock.
+    fn now_ms(&self) -> i64 {
+        self.clock.now().timestamp_millis()
     }
 
     fn backend(&self) -> DatabaseBackend {
@@ -154,7 +164,7 @@ impl Database {
                 key.into(),
                 value.as_bytes().to_vec().into(),
                 expires_at.into(),
-                now_ms().into(),
+                self.now_ms().into(),
             ],
         )
         .await?;
@@ -184,7 +194,7 @@ impl Database {
                 "DELETE FROM {TABLE} WHERE \"key\" IN (SELECT \"key\" FROM {TABLE} \
                  WHERE expires_at IS NOT NULL AND expires_at <= ? LIMIT ?)"
             ),
-            vec![now_ms().into(), limit.into()],
+            vec![self.now_ms().into(), limit.into()],
         )
         .await
     }
@@ -209,7 +219,7 @@ impl CacheDriver for Database {
                 "SELECT value FROM {TABLE} WHERE \"key\" = ? \
                  AND (expires_at IS NULL OR expires_at > ?)"
             ),
-            vec![key.into(), now_ms().into()],
+            vec![key.into(), self.now_ms().into()],
         ))
         .one(&self.db)
         .await?;
@@ -230,7 +240,7 @@ impl CacheDriver for Database {
         duration: Duration,
     ) -> CacheResult<()> {
         let ttl = i64::try_from(duration.as_millis()).unwrap_or(i64::MAX);
-        self.put(key, value, Some(now_ms().saturating_add(ttl)))
+        self.put(key, value, Some(self.now_ms().saturating_add(ttl)))
             .await
     }
 
@@ -346,6 +356,24 @@ mod tests {
     async fn sqlite_behaves_like_a_cache() {
         let (cache, _tree) = sqlite().await;
         behaves_like_a_cache(&cache).await;
+    }
+
+    #[tokio::test]
+    async fn sqlite_entries_expire_when_the_clock_travels() {
+        let (cache, _tree) = sqlite().await;
+        let clock = Clock::system();
+        clock.freeze();
+        let cache = cache.with_clock(clock.clone());
+        cache
+            .insert_with_expiry("key", "v", Duration::from_secs(10))
+            .await
+            .unwrap();
+        clock.travel(chrono::Duration::seconds(9));
+        assert_eq!(cache.get("key").await.unwrap().as_deref(), Some("v"));
+        clock.travel(chrono::Duration::seconds(2));
+        assert_eq!(cache.get("key").await.unwrap(), None);
+        // The sweep reads the same clock.
+        assert_eq!(cache.sweep().await.unwrap(), 1);
     }
 
     #[tokio::test]

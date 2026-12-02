@@ -23,6 +23,7 @@ use crate::{
     bgworker::{self, Queue},
     boot::{shutdown_signal, BootResult, ServeParams, StartMode},
     cache::{self},
+    clock::Clock,
     config::Config,
     controller::{
         middleware::{self, MiddlewareLayer},
@@ -276,6 +277,10 @@ pub struct AppContext {
     pub cache: Arc<cache::Cache>,
     /// Shared store for arbitrary application data
     pub shared_store: Arc<SharedStore>,
+    /// The app's clock: read the time with `ctx.clock.now()`, and move it in
+    /// tests with `ctx.clock.travel(..)` (feature `testing-core`). Requests run
+    /// with it as the clock [`crate::clock::now`] reads.
+    pub clock: Clock,
 }
 
 /// Builder for [`AppContext`].
@@ -297,6 +302,7 @@ pub struct AppContextBuilder {
     storage: Option<Arc<Storage>>,
     cache: Option<Arc<cache::Cache>>,
     shared_store: Option<Arc<SharedStore>>,
+    clock: Option<Clock>,
 }
 
 impl AppContext {
@@ -317,6 +323,7 @@ impl AppContext {
             storage: None,
             cache: None,
             shared_store: None,
+            clock: None,
         }
     }
 
@@ -332,6 +339,7 @@ impl AppContext {
             storage: None,
             cache: None,
             shared_store: None,
+            clock: None,
         }
     }
 
@@ -367,6 +375,7 @@ impl AppContext {
             storage: Some(self.storage),
             cache: Some(self.cache),
             shared_store: Some(self.shared_store),
+            clock: Some(self.clock),
         }
     }
 }
@@ -398,6 +407,14 @@ impl AppContextBuilder {
         self.shared_store = Some(shared_store);
         self
     }
+    /// Set the clock (default: the system clock).
+    ///
+    /// The cache drivers built at boot read the clock they were built with;
+    /// a cache set on this builder keeps whichever clock it has.
+    pub fn clock(mut self, clock: Clock) -> Self {
+        self.clock = Some(clock);
+        self
+    }
     /// Finalize the [`AppContext`], filling any unset optional component with a
     /// no-op default.
     #[must_use]
@@ -419,6 +436,7 @@ impl AppContextBuilder {
             shared_store: self
                 .shared_store
                 .unwrap_or_else(|| Arc::new(SharedStore::default())),
+            clock: self.clock.unwrap_or_default(),
         }
     }
 }

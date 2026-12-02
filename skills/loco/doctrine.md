@@ -71,7 +71,7 @@ a **consuming transition on `impl ActiveModel`** that returns the new `Model`:
 ```rust
 impl ActiveModel {
     pub async fn verified(mut self, db: &DatabaseConnection) -> ModelResult<Model> {
-        self.email_verified_at = ActiveValue::Set(Some(Local::now().into()));
+        self.email_verified_at = ActiveValue::Set(Some(loco_rs::clock::now().into()));
         Ok(self.update(db).await?)
     }
 }
@@ -203,6 +203,7 @@ mode in agent-written Loco code.
 | paginate | `model::query::PaginationQuery` | manual `LIMIT`/`OFFSET` arithmetic |
 | validate | `Validatable` | `if` checks in a handler |
 | read a setting | `ctx.config` | `std::env::var` |
+| the current time | `ctx.clock.now()`, or `loco_rs::clock::now()` where no ctx is in reach | `Utc::now()`, `Local::now()`, `SystemTime::now()` |
 
 Reinvention does not always show up in `Cargo.toml`. A hand-rolled retry loop
 adds no dependency and is still a P1 violation.
@@ -271,3 +272,5 @@ If you produce any of these, the code is not idiomatic Loco:
 8. Inline `if` validation duplicating a `Validatable` rule.
 9. Edits inside `src/models/_entities/`.
 10. `.unwrap()` / `.expect()` in a handler or worker.
+11. `Utc::now()` / `Local::now()` in app code → `ctx.clock.now()` (or
+    `loco_rs::clock::now()`), so tests can travel the clock instead of sleeping.
