@@ -1,0 +1,42 @@
+[package]
+name = "loco-orm"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.94"
+description = "Loco's ORM: typed models, queries and relations over SQLite and PostgreSQL"
+license = "Apache-2.0"
+publish = false
+
+[features]
+default = ["sqlite", "postgres"]
+sqlite = ["sqlx/sqlite"]
+postgres = ["sqlx/postgres"]
+
+[dependencies]
+loco-orm-macros = { path = "../loco-orm-macros", version = "0.1.0" }
+sea-query = { version = "1.0.2", default-features = false, features = [
+    "backend-sqlite",
+    "backend-postgres",
+    "with-chrono",
+    "with-json",
+    "with-uuid",
+    "with-rust_decimal",
+] }
+sqlx = { version = "0.9.1", default-features = false, features = [
+    "runtime-tokio",
+    "chrono",
+    "uuid",
+    "rust_decimal",
+    "json",
+] }
+tokio = { version = "1.54.1", features = ["sync", "time"] }
+chrono = { version = "0.4.45", default-features = false, features = ["clock", "std"] }
+rust_decimal = { version = "1.43.0", default-features = false, features = ["std"] }
+uuid = { version = "1.29.3" }
+serde = { version = "1" }
+serde_json = { version = "1.0.154" }
+
+[dev-dependencies]
+tokio = { version = "1.54.1", features = ["macros", "rt-multi-thread", "sync", "time"] }
+trybuild = "1.0.126"
+serde_json = { version = "1.0.154" }

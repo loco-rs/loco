@@ -1,0 +1,324 @@
+//! Value types: what a column can hold and how it is bound and decoded (SPEC §2.4, §9).
+
+use std::fmt;
+use std::hash::{Hash, Hasher};
+use std::marker::PhantomData;
+use std::str::FromStr;
+
+use serde::de::DeserializeOwned;
+use serde::{Deserialize, Deserializer, Serialize, Serializer};
+
+use crate::driver::Row;
+use crate::error::{Error, Result};
+
+/// A UTC instant with microsecond precision.
+pub type Timestamp = chrono::DateTime<chrono::Utc>;
+/// A calendar date.
+pub type Date = chrono::NaiveDate;
+/// A time of day.
+pub type Time = chrono::NaiveTime;
+pub use chrono::NaiveDateTime;
+pub use rust_decimal::Decimal;
+pub use uuid::Uuid;
+
+/// The logical SQL type of a column or bind.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+#[non_exhaustive]
+pub enum LogicalType {
+    Bool,
+    SmallInt,
+    Integer,
+    BigInt,
+    Real,
+    Double,
+    Decimal,
+    Text,
+    Bytes,
+    Timestamp,
+    NaiveDateTime,
+    Date,
+    Time,
+    Uuid,
+    Json,
+}
+
+/// A value sent to the database with a statement.
+#[derive(Clone, Debug, PartialEq)]
+#[non_exhaustive]
+pub enum Bind {
+    /// SQL NULL of the given type.
+    Null(LogicalType),
+    Bool(bool),
+    I16(i16),
+    I32(i32),
+    I64(i64),
+    F32(f32),
+    F64(f64),
+    Text(String),
+    Bytes(Vec<u8>),
+    Timestamp(Timestamp),
+    NaiveDateTime(NaiveDateTime),
+    Date(Date),
+    Time(Time),
+    Uuid(Uuid),
+    Decimal(Decimal),
+    Json(serde_json::Value),
+    /// A value that could not be encoded; executing a statement that carries it fails
+    /// with `Error::Configuration` before anything is sent.
+    Unencodable(String),
+}
+
+/// Truncate a timestamp to microseconds, the precision both dialects store.
+pub fn truncate_micros(t: Timestamp) -> Timestamp {
+    use chrono::Timelike;
+    let nanos = t.nanosecond();
+    // Leap-second representation (nanos >= 1e9) is kept inside the same second.
+    let truncated = (nanos / 1_000) * 1_000;
+    t.with_nanosecond(truncated).unwrap_or(t)
+}
+
+/// A Rust type that maps to one SQL type.
+pub trait SqlType: Clone + Send + Sync + 'static {
+    /// The SQL type.
+    const LOGICAL: LogicalType;
+    /// The bind for this value.
+    fn to_bind(&self) -> Bind;
+    /// Read a value at a column position; `None` for SQL NULL.
+    #[doc(hidden)]
+    fn decode(row: &Row, index: usize) -> Result<Option<Self>>;
+}
+
+macro_rules! simple_sql_type {
+    ($t:ty, $logical:ident, $variant:ident, $getter:ident) => {
+        impl SqlType for $t {
+            const LOGICAL: LogicalType = LogicalType::$logical;
+            fn to_bind(&self) -> Bind {
+                Bind::$variant(self.clone())
+            }
+            fn decode(row: &Row, index: usize) -> Result<Option<Self>> {
+                row.$getter(index)
+            }
+        }
+    };
+}
+
+simple_sql_type!(bool, Bool, Bool, get_bool);
+simple_sql_type!(i16, SmallInt, I16, get_i16);
+simple_sql_type!(i32, Integer, I32, get_i32);
+simple_sql_type!(i64, BigInt, I64, get_i64);
+simple_sql_type!(f32, Real, F32, get_f32);
+simple_sql_type!(f64, Double, F64, get_f64);
+simple_sql_type!(String, Text, Text, get_string);
+simple_sql_type!(Vec<u8>, Bytes, Bytes, get_bytes);
+simple_sql_type!(NaiveDateTime, NaiveDateTime, NaiveDateTime, get_naive_datetime);
+simple_sql_type!(Date, Date, Date, get_date);
+simple_sql_type!(Time, Time, Time, get_time);
+simple_sql_type!(Uuid, Uuid, Uuid, get_uuid);
+simple_sql_type!(Decimal, Decimal, Decimal, get_decimal);
+simple_sql_type!(serde_json::Value, Json, Json, get_json);
+
+impl SqlType for Timestamp {
+    const LOGICAL: LogicalType = LogicalType::Timestamp;
+    fn to_bind(&self) -> Bind {
+        Bind::Timestamp(truncate_micros(*self))
+    }
+    fn decode(row: &Row, index: usize) -> Result<Option<Self>> {
+        row.get_timestamp(index)
+    }
+}
+
+/// A typed primary or foreign key: `Id<User>` cannot be passed where `Id<Post>` is
+/// expected.
+pub struct Id<M, K = i64> {
+    key: K,
+    _model: PhantomData<fn() -> M>,
+}
+
+impl<M, K> Id<M, K> {
+    /// Wrap a raw key.
+    pub const fn new(key: K) -> Self {
+        Self { key, _model: PhantomData }
+    }
+
+    /// The raw key.
+    pub fn into_inner(self) -> K {
+        self.key
+    }
+
+    /// The raw key, by reference.
+    pub fn get(&self) -> &K {
+        &self.key
+    }
+}
+
+impl<M, K: Clone> Clone for Id<M, K> {
+    fn clone(&self) -> Self {
+        Self::new(self.key.clone())
+    }
+}
+impl<M, K: Copy> Copy for Id<M, K> {}
+impl<M, K: PartialEq> PartialEq for Id<M, K> {
+    fn eq(&self, other: &Self) -> bool {
+        self.key == other.key
+    }
+}
+impl<M, K: Eq> Eq for Id<M, K> {}
+impl<M, K: PartialOrd> PartialOrd for Id<M, K> {
+    fn partial_cmp(&self, other: &Self) -> Option<std::cmp::Ordering> {
+        self.key.partial_cmp(&other.key)
+    }
+}
+impl<M, K: Ord> Ord for Id<M, K> {
+    fn cmp(&self, other: &Self) -> std::cmp::Ordering {
+        self.key.cmp(&other.key)
+    }
+}
+impl<M, K: Hash> Hash for Id<M, K> {
+    fn hash<H: Hasher>(&self, state: &mut H) {
+        self.key.hash(state);
+    }
+}
+impl<M, K: fmt::Debug> fmt::Debug for Id<M, K> {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(f, "Id({:?})", self.key)
+    }
+}
+impl<M, K: fmt::Display> fmt::Display for Id<M, K> {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        self.key.fmt(f)
+    }
+}
+impl<M, K: FromStr> FromStr for Id<M, K> {
+    type Err = K::Err;
+    fn from_str(s: &str) -> std::result::Result<Self, Self::Err> {
+        K::from_str(s).map(Self::new)
+    }
+}
+impl<M, K> From<K> for Id<M, K> {
+    fn from(key: K) -> Self {
+        Self::new(key)
+    }
+}
+impl<M, K: Serialize> Serialize for Id<M, K> {
+    fn serialize<S: Serializer>(&self, serializer: S) -> std::result::Result<S::Ok, S::Error> {
+        self.key.serialize(serializer)
+    }
+}
+impl<'de, M, K: Deserialize<'de>> Deserialize<'de> for Id<M, K> {
+    fn deserialize<D: Deserializer<'de>>(deserializer: D) -> std::result::Result<Self, D::Error> {
+        K::deserialize(deserializer).map(Self::new)
+    }
+}
+
+impl<M: 'static, K: SqlType> SqlType for Id<M, K> {
+    const LOGICAL: LogicalType = K::LOGICAL;
+    fn to_bind(&self) -> Bind {
+        self.key.to_bind()
+    }
+    fn decode(row: &Row, index: usize) -> Result<Option<Self>> {
+        Ok(K::decode(row, index)?.map(Self::new))
+    }
+}
+
+/// A JSON column holding a typed document.
+#[derive(Clone, Debug, PartialEq, Eq, Default)]
+pub struct Json<T>(pub T);
+
+impl<T> SqlType for Json<T>
+where
+    T: Serialize + DeserializeOwned + Clone + Send + Sync + 'static,
+{
+    const LOGICAL: LogicalType = LogicalType::Json;
+    fn to_bind(&self) -> Bind {
+        match serde_json::to_value(&self.0) {
+            Ok(value) => Bind::Json(value),
+            Err(e) => Bind::Unencodable(format!("JSON value cannot be serialized: {e}")),
+        }
+    }
+    fn decode(row: &Row, index: usize) -> Result<Option<Self>> {
+        match row.get_json(index)? {
+            None => Ok(None),
+            Some(value) => serde_json::from_value(value)
+                .map(|v| Some(Json(v)))
+                .map_err(|e| Error::decode(index, e.to_string())),
+        }
+    }
+}
+
+/// An enum stored as text (`#[db_enum]`).
+pub trait DbEnum: Sized + Clone + Send + Sync + 'static {
+    /// The stored text of every variant, in declaration order.
+    const VALUES: &'static [&'static str];
+    /// The stored text of this variant.
+    fn as_db(&self) -> &'static str;
+    /// The variant for a stored text.
+    fn from_db(value: &str) -> Option<Self>;
+}
+
+/// Whether an expression can be NULL.
+pub trait Nullability: Send + Sync + 'static {
+    /// True for `Nullable`.
+    const NULLABLE: bool;
+    /// Nullable when either side is.
+    type Or<O: Nullability>: Nullability;
+    /// `T` or `Option<T>`.
+    type Wrap<T>;
+    /// Turn a decoded value into the wrapped form; `None` when NULL is not allowed.
+    #[doc(hidden)]
+    fn wrap<T>(value: Option<T>) -> Option<Self::Wrap<T>>;
+}
+
+/// The expression is never NULL.
+#[derive(Clone, Copy, Debug)]
+pub struct NotNull;
+/// The expression can be NULL.
+#[derive(Clone, Copy, Debug)]
+pub struct Nullable;
+
+impl Nullability for NotNull {
+    const NULLABLE: bool = false;
+    type Or<O: Nullability> = O;
+    type Wrap<T> = T;
+    fn wrap<T>(value: Option<T>) -> Option<T> {
+        value
+    }
+}
+
+impl Nullability for Nullable {
+    const NULLABLE: bool = true;
+    type Or<O: Nullability> = Nullable;
+    type Wrap<T> = Option<T>;
+    fn wrap<T>(value: Option<T>) -> Option<Option<T>> {
+        Some(value)
+    }
+}
+
+/// Decode a NOT NULL column, naming the model and column on failure.
+#[doc(hidden)]
+pub fn decode_required<T: SqlType>(
+    row: &Row,
+    index: usize,
+    model: &'static str,
+    column: &'static str,
+) -> Result<T> {
+    match T::decode(row, index) {
+        Ok(Some(value)) => Ok(value),
+        Ok(None) => Err(Error::Decode {
+            model,
+            column: column.to_string(),
+            message: "NULL in a column declared NOT NULL".to_string(),
+        }),
+        Err(e) => Err(e.in_column(model, column)),
+    }
+}
+
+/// Decode a nullable column, naming the model and column on failure.
+#[doc(hidden)]
+pub fn decode_nullable<T: SqlType>(
+    row: &Row,
+    index: usize,
+    model: &'static str,
+    column: &'static str,
+) -> Result<Option<T>> {
+    T::decode(row, index).map_err(|e| e.in_column(model, column))
+}

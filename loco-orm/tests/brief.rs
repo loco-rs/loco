@@ -1,0 +1,279 @@
+//! The BRIEF scenario (research/orm-eval): the same ten steps every evaluated ORM
+//! runs. It runs on SQLite always and on Postgres when `ORM_PG_URL` is set, and the
+//! ten values are compared with the ActiveRecord reference output, loaded from
+//! `research/orm-eval/activerecord/out.json`. No expected value is typed here; the
+//! reference's `"sql"` key is a log and is not compared.
+
+use std::fmt;
+
+use loco_orm::prelude::*;
+use loco_orm::{ConnectOptions, FixedClock, raw};
+use serde_json::{Value as Doc, json};
+
+#[model]
+#[has_many(posts: Post)]
+pub struct User {
+    pub id: Id<User>,
+    pub email: String,
+    pub name: String,
+    pub created_at: Timestamp,
+}
+
+#[model]
+#[belongs_to(user: User)]
+pub struct Post {
+    pub id: Id<Post>,
+    pub user_id: Id<User>,
+    pub title: String,
+    pub body: Option<String>,
+    #[column(default)]
+    pub votes: i32,
+    pub published_at: Option<Timestamp>,
+    pub created_at: Timestamp,
+    pub updated_at: Timestamp,
+}
+
+// TODO(spec §10): the schema is plain DDL until the migration builder exists.
+const SQLITE_DDL: [&str; 2] = [
+    "CREATE TABLE users (id INTEGER PRIMARY KEY AUTOINCREMENT, email TEXT NOT NULL UNIQUE, \
+     name TEXT NOT NULL, created_at TEXT NOT NULL)",
+    "CREATE TABLE posts (id INTEGER PRIMARY KEY AUTOINCREMENT, \
+     user_id INTEGER NOT NULL REFERENCES users(id), title TEXT NOT NULL, body TEXT, \
+     votes INTEGER NOT NULL DEFAULT 0, published_at TEXT, created_at TEXT NOT NULL, \
+     updated_at TEXT NOT NULL)",
+];
+
+const POSTGRES_DDL: [&str; 4] = [
+    "DROP TABLE IF EXISTS posts",
+    "DROP TABLE IF EXISTS users",
+    "CREATE TABLE users (id bigserial PRIMARY KEY, email text NOT NULL UNIQUE, \
+     name text NOT NULL, created_at timestamptz NOT NULL)",
+    "CREATE TABLE posts (id bigserial PRIMARY KEY, \
+     user_id bigint NOT NULL REFERENCES users(id), title text NOT NULL, body text, \
+     votes integer NOT NULL DEFAULT 0, published_at timestamptz, \
+     created_at timestamptz NOT NULL, updated_at timestamptz NOT NULL)",
+];
+
+/// The application error of the scenario: the ORM's error, or the deliberate one.
+#[derive(Debug)]
+enum AppError {
+    Orm(Error),
+    Deliberate(String),
+}
+
+impl From<Error> for AppError {
+    fn from(error: Error) -> Self {
+        AppError::Orm(error)
+    }
+}
+
+impl fmt::Display for AppError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            AppError::Orm(error) => error.fmt(f),
+            AppError::Deliberate(message) => f.write_str(message),
+        }
+    }
+}
+
+impl std::error::Error for AppError {}
+
+type Outcome<T> = std::result::Result<T, Box<dyn std::error::Error>>;
+
+fn at(text: &str) -> Timestamp {
+    match text.parse::<Timestamp>() {
+        Ok(at) => at,
+        Err(error) => panic!("bad timestamp literal `{text}`: {error}"),
+    }
+}
+
+async fn scenario(db: &Db, ddl: &[&str]) -> Result<Doc> {
+    // 1. migrate
+    for statement in ddl {
+        raw::execute(statement, db).await?;
+    }
+    let migrate = "ok";
+
+    // 2. seed
+    let alice = User::new().email("alice@x.test").name("alice").create(db).await?;
+    let bob = User::new().email("bob@x.test").name("bob").create(db).await?;
+    let a1 = Post::new()
+        .user_id(alice.id)
+        .title("A1")
+        .body("b")
+        .votes(5)
+        .published_at(at("2026-01-01T00:00:00Z"))
+        .create(db)
+        .await?;
+    Post::new()
+        .user_id(alice.id)
+        .title("A2")
+        .votes(20)
+        .published_at(at("2026-02-01T00:00:00Z"))
+        .create(db)
+        .await?;
+    Post::new().user_id(alice.id).title("A3").body("b").votes(30).create(db).await?;
+    Post::new()
+        .user_id(bob.id)
+        .title("B1")
+        .votes(15)
+        .published_at(at("2026-03-01T00:00:00Z"))
+        .create(db)
+        .await?;
+    let seed = json!({
+        "users": User::count(db).await?,
+        "posts": Post::count(db).await?,
+    });
+
+    // 3. find
+    let by_pk = User::find(alice.id, db).await?;
+    let by_email = User::find_by(User::email.eq("bob@x.test"), db)
+        .await?
+        .ok_or(Error::NotFound { model: "User" })?;
+    let find = json!({ "by_pk": by_pk.email, "by_email": by_email.email });
+
+    // 4. filter
+    let filtered = Post::filter(Post::votes.gt(10).and(Post::published_at.is_not_null()))
+        .order_by(Post::published_at.desc())
+        .limit(10)
+        .all(db)
+        .await?;
+    let filter: Vec<&str> = filtered.iter().map(|p| p.title.as_str()).collect();
+
+    // 5. update
+    let a1 = a1.change().title("A1-edited").update(db).await?;
+    let update = Post::find(a1.id, db).await?.title;
+
+    // 6. eager loading, both directions
+    let users = User::query()
+        .with(User::posts.order_by(Post::id))
+        .order_by(User::id)
+        .all(db)
+        .await?;
+    let users_with_posts: Vec<Doc> = users
+        .iter()
+        .map(|u| {
+            let titles: Vec<&str> = u.posts().iter().map(|p| p.title.as_str()).collect();
+            json!({ "email": u.email, "posts": titles })
+        })
+        .collect();
+    let posts = Post::query().with(Post::user).order_by(Post::id).all(db).await?;
+    let posts_with_user: Vec<Doc> = posts
+        .iter()
+        .map(|p| json!({ "title": p.title, "email": p.user().email }))
+        .collect();
+    let eager = json!({ "users_with_posts": users_with_posts, "posts_with_user": posts_with_user });
+
+    // 7. count per user
+    let counts: Vec<(String, i64)> = User::query()
+        .left_join(User::posts)
+        .group_by((User::id, User::email))
+        .select((User::email, count_of(Post::id)))
+        .order_by(User::id)
+        .all(db)
+        .await?;
+    let mut count = serde_json::Map::new();
+    for (email, n) in counts {
+        count.insert(email, json!(n));
+    }
+
+    // 8. paginate
+    let page = Post::query().order_by(Post::id).paginate(2, 2, db).await?;
+    let page_titles: Vec<&str> = page.items.iter().map(|p| p.title.as_str()).collect();
+    let paginate = json!({ "titles": page_titles, "total": page.total });
+
+    // 9. transaction that fails: nothing it wrote may remain
+    let outcome: std::result::Result<(), AppError> = db
+        .transaction(async |tx| {
+            let carol = User::new().email("carol@x.test").name("carol").create(tx).await?;
+            Post::new().user_id(carol.id).title("C1").create(tx).await?;
+            Err(AppError::Deliberate("deliberate failure".to_string()))
+        })
+        .await;
+    let error = match outcome {
+        Ok(()) => String::new(),
+        Err(error) => error.to_string(),
+    };
+    let txn = json!({
+        "error": error,
+        "carol_rows": User::filter(User::email.eq("carol@x.test")).count(db).await?,
+        "c1_rows": Post::filter(Post::title.eq("C1")).count(db).await?,
+    });
+
+    // 10. delete
+    let b1 = Post::find_by(Post::title.eq("B1"), db)
+        .await?
+        .ok_or(Error::NotFound { model: "Post" })?;
+    b1.delete(db).await?;
+    let delete = Post::count(db).await?;
+
+    Ok(json!({
+        "migrate": migrate,
+        "seed": seed,
+        "find": find,
+        "filter": filter,
+        "update": update,
+        "eager": eager,
+        "count": Doc::Object(count),
+        "paginate": paginate,
+        "txn": txn,
+        "delete": delete,
+    }))
+}
+
+fn reference() -> Outcome<Doc> {
+    let path = concat!(env!("CARGO_MANIFEST_DIR"), "/../research/orm-eval/activerecord/out.json");
+    let text = std::fs::read_to_string(path).map_err(|e| format!("cannot read {path}: {e}"))?;
+    Ok(serde_json::from_str(&text)?)
+}
+
+fn compare(actual: &Doc, label: &str) -> Outcome<()> {
+    let expected = reference()?;
+    let expected = expected.as_object().ok_or("the reference output is not a JSON object")?;
+    let actual = actual.as_object().ok_or("the scenario output is not a JSON object")?;
+
+    let mut compared = 0;
+    let mut mismatches = Vec::new();
+    for (key, want) in expected {
+        if key == "sql" {
+            continue;
+        }
+        compared += 1;
+        match actual.get(key) {
+            Some(got) if got == want => {}
+            Some(got) => mismatches.push(format!("{key}: got {got}, reference {want}")),
+            None => mismatches.push(format!("{key}: missing, reference {want}")),
+        }
+    }
+    for key in actual.keys() {
+        if !expected.contains_key(key) {
+            mismatches.push(format!("{key}: not in the reference"));
+        }
+    }
+    assert_eq!(compared, 10, "{label}: the reference should hold ten values");
+    assert!(mismatches.is_empty(), "{label}:\n{}", mismatches.join("\n"));
+    Ok(())
+}
+
+async fn connect(url: &str) -> Result<Db> {
+    let options = ConnectOptions::new(url).clock(FixedClock(at("2026-01-01T00:00:00Z")));
+    Db::connect_with(options).await
+}
+
+#[tokio::test]
+async fn brief_on_sqlite() -> Outcome<()> {
+    let db = connect("sqlite::memory:").await?;
+    let actual = scenario(&db, &SQLITE_DDL).await?;
+    compare(&actual, "sqlite")
+}
+
+#[tokio::test]
+async fn brief_on_postgres() -> Outcome<()> {
+    let Ok(url) = std::env::var("ORM_PG_URL") else {
+        eprintln!("brief: ORM_PG_URL is not set, the Postgres run is skipped");
+        return Ok(());
+    };
+    let db = connect(&url).await?;
+    let actual = scenario(&db, &POSTGRES_DDL).await?;
+    compare(&actual, "postgres")
+}

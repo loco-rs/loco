@@ -1,0 +1,595 @@
+//! Queries (SPEC §4): `Query<M, S, L>` returns `M` rows, may mention the tables in
+//! scope `S`, and loads the relations `L`.
+
+use std::marker::PhantomData;
+
+use crate::ast::{BinOp, JoinAst, Node, SelectAst};
+use crate::driver::Row;
+use crate::error::{Error, Result, ValidationErrors};
+use crate::exec::{Executor, Suits};
+use crate::expr::{ByExpr, Cond, IntoCond, IntoExpr, IntoOrder};
+use crate::load::{LoadSet, Preload, Relation};
+use crate::model::{Keyed, Model};
+use crate::scope::{Opt, Scope, Within};
+use crate::types::{Nullability, SqlType};
+use crate::write::{Changes, ManyRows};
+
+/// The model's columns as select expressions, in `COLUMNS` order.
+pub(crate) fn model_columns<M: Model>() -> Vec<Node> {
+    M::COLUMNS.iter().map(|c| Node::column(M::TABLE, c.name)).collect()
+}
+
+/// Order by the primary key when the query has no order of its own, so that
+/// `first`, `last` and `paginate` are deterministic.
+pub(crate) fn default_order<M: Model>(ast: &mut SelectAst) {
+    if ast.order.is_empty() {
+        for column in M::COLUMNS.iter().filter(|c| c.primary_key) {
+            ast.order.push(crate::ast::OrderAst {
+                expr: Node::column(M::TABLE, column.name),
+                desc: false,
+                nulls: None,
+            });
+        }
+    }
+}
+
+/// Run a select whose columns are the model's and decode the rows.
+pub(crate) async fn fetch_models<M: Model, E: Executor>(ast: SelectAst, db: &E) -> Result<Vec<M>> {
+    if ast.is_empty_set() {
+        return Ok(Vec::new());
+    }
+    let statement = crate::render::select(&ast, db.dialect())?;
+    let rows = db.__fetch(statement).await?;
+    let mut out = Vec::with_capacity(rows.len());
+    for row in &rows {
+        out.push(M::__from_row(row, 0)?);
+    }
+    Ok(out)
+}
+
+/// `SELECT COUNT(*)` over the query, ignoring its order, limit and offset.
+pub(crate) async fn count_rows<E: Executor>(mut ast: SelectAst, db: &E) -> Result<i64> {
+    if matches!(ast.filter, Some(Node::Const(false))) {
+        return Ok(0);
+    }
+    // TODO(spec §4.2): count of a DISTINCT or grouped query needs a derived table.
+    if ast.distinct || !ast.group_by.is_empty() {
+        return Err(Error::Unsupported {
+            feature: "count() of a distinct or grouped query",
+            dialect: db.dialect(),
+        });
+    }
+    ast.columns = vec![Node::CountStar];
+    ast.order.clear();
+    ast.limit = None;
+    ast.offset = None;
+    let statement = crate::render::select(&ast, db.dialect())?;
+    let rows = db.__fetch(statement).await?;
+    match rows.first() {
+        Some(row) => <i64 as SqlType>::decode(row, 0)?
+            .ok_or_else(|| Error::decode(0, "COUNT returned NULL")),
+        None => Ok(0),
+    }
+}
+
+/// A query for `M` rows over scope `S` with the relations `L` loaded.
+pub struct Query<M, S = M, L = ()> {
+    ast: SelectAst,
+    loads: L,
+    _marker: PhantomData<fn() -> (M, S)>,
+}
+
+impl<M, S, L: Clone> Clone for Query<M, S, L> {
+    fn clone(&self) -> Self {
+        Self { ast: self.ast.clone(), loads: self.loads.clone(), _marker: PhantomData }
+    }
+}
+
+/// One page of rows (SPEC §4.7).
+#[derive(Clone, Debug, PartialEq)]
+pub struct Page<T> {
+    /// The rows of this page.
+    pub items: Vec<T>,
+    /// The page number, starting at 1.
+    pub page: u64,
+    /// Rows per page.
+    pub per_page: u64,
+    /// Rows matching the query in total.
+    pub total: i64,
+    /// Pages in total.
+    pub total_pages: u64,
+}
+
+impl<M: Model> Query<M, M, ()> {
+    /// A query over every row of `M`.
+    pub fn new() -> Self {
+        Self {
+            ast: SelectAst::new(M::TABLE, model_columns::<M>()),
+            loads: (),
+            _marker: PhantomData,
+        }
+    }
+}
+
+impl<M: Model> Default for Query<M, M, ()> {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
+impl<M: Model, S, L> Query<M, S, L> {
+    pub(crate) fn into_ast(self) -> SelectAst {
+        self.ast
+    }
+
+    pub(crate) fn filter_node(mut self, node: Node) -> Self {
+        self.ast.and_filter(node);
+        self
+    }
+
+    fn rescope<S2>(self) -> Query<M, S2, L> {
+        Query { ast: self.ast, loads: self.loads, _marker: PhantomData }
+    }
+
+    /// Keep the rows matching a condition (`AND` with earlier filters). The condition
+    /// may only read tables that are part of the query.
+    pub fn filter<C, I>(mut self, condition: C) -> Self
+    where
+        C: IntoCond<S, I>,
+    {
+        self.ast.and_filter(condition.into_cond_node());
+        self
+    }
+
+    /// Match nothing; the query then sends no SQL.
+    pub fn none(mut self) -> Self {
+        self.ast.and_filter(Node::Const(false));
+        self
+    }
+
+    /// Add ordering terms after the existing ones.
+    pub fn order_by<O, I>(mut self, order: O) -> Self
+    where
+        O: IntoOrder<S, I>,
+    {
+        order.into_orders(&mut self.ast.order);
+        self
+    }
+
+    /// Replace the ordering.
+    pub fn reorder<O, I>(mut self, order: O) -> Self
+    where
+        O: IntoOrder<S, I>,
+    {
+        self.ast.order.clear();
+        order.into_orders(&mut self.ast.order);
+        self
+    }
+
+    /// At most `n` rows. `limit(0)` sends no SQL.
+    pub fn limit(mut self, n: u64) -> Self {
+        self.ast.limit = Some(n);
+        self
+    }
+
+    /// Skip `n` rows.
+    pub fn offset(mut self, n: u64) -> Self {
+        self.ast.offset = Some(n);
+        self
+    }
+
+    /// `SELECT DISTINCT`.
+    pub fn distinct(mut self) -> Self {
+        self.ast.distinct = true;
+        self
+    }
+
+    /// `INNER JOIN` the target of a relation; its columns join the scope.
+    // TODO(spec §4.4): `join_as` and aliases; a table can be joined once.
+    pub fn join<R, I>(mut self, _relation: R) -> Query<M, S::Plus<R::Target>, L>
+    where
+        R: Relation,
+        R::Source: Within<S, I>,
+        S: Scope,
+    {
+        self.ast.joins.push(relation_join::<R>(false));
+        self.rescope()
+    }
+
+    /// `LEFT JOIN` the target of a relation; its columns are nullable in projections.
+    pub fn left_join<R, I>(mut self, _relation: R) -> Query<M, S::Plus<Opt<R::Target>>, L>
+    where
+        R: Relation,
+        R::Source: Within<S, I>,
+        S: Scope,
+    {
+        self.ast.joins.push(relation_join::<R>(true));
+        self.rescope()
+    }
+
+    /// `INNER JOIN` a model on an explicit condition. The condition may read the
+    /// tables already in scope and the joined one.
+    pub fn join_on<N, T, I>(mut self, condition: Cond<T>) -> Query<M, S::Plus<N>, L>
+    where
+        N: Model,
+        S: Scope,
+        T: Within<S::Plus<N>, I>,
+    {
+        self.ast.joins.push(JoinAst { left: false, table: N::TABLE, on: condition.node() });
+        self.rescope()
+    }
+
+    /// `LEFT JOIN` a model on an explicit condition.
+    pub fn left_join_on<N, T, I>(mut self, condition: Cond<T>) -> Query<M, S::Plus<Opt<N>>, L>
+    where
+        N: Model,
+        S: Scope,
+        T: Within<S::Plus<N>, I>,
+    {
+        self.ast.joins.push(JoinAst { left: true, table: N::TABLE, on: condition.node() });
+        self.rescope()
+    }
+
+    /// Load a relation with the rows: one extra statement, and the result type gains
+    /// the accessor.
+    // TODO(spec §5.3): `with_count`.
+    pub fn with<P: Preload<M>>(self, preload: P) -> Query<M, S, (P::Loaded, L)> {
+        Query { ast: self.ast, loads: (preload.into_load(), self.loads), _marker: PhantomData }
+    }
+
+    /// Select expressions instead of whole rows.
+    pub fn select<P, I>(self, projection: P) -> Select<S, P::Output>
+    where
+        P: Projection<S, I>,
+    {
+        let mut ast = self.ast;
+        let mut nodes = Vec::new();
+        projection.nodes(&mut nodes);
+        ast.columns = nodes;
+        Select { ast, decode: decode_row::<S, I, P>, _marker: PhantomData }
+    }
+
+    /// `GROUP BY` one expression or a tuple of expressions.
+    // TODO(spec §4.6): the type does not yet check that every selected plain column
+    // is grouped; the database reports it.
+    pub fn group_by<G, I>(self, keys: G) -> Grouped<S>
+    where
+        G: Projection<S, I>,
+    {
+        let mut ast = self.ast;
+        let mut nodes = Vec::new();
+        keys.nodes(&mut nodes);
+        ast.group_by = nodes;
+        Grouped { ast, _marker: PhantomData }
+    }
+
+    /// The matching rows.
+    pub async fn all<E: Executor>(self, db: &E) -> Result<Vec<L::Output>>
+    where
+        L: LoadSet<M>,
+    {
+        let models = fetch_models::<M, E>(self.ast, db).await?;
+        let values = self.loads.load(&models, db).await?;
+        Ok(models.into_iter().zip(values).map(|(m, v)| L::wrap(m, v)).collect())
+    }
+
+    /// The first row; in primary-key order when the query has no order.
+    pub async fn first<E: Executor>(mut self, db: &E) -> Result<Option<L::Output>>
+    where
+        L: LoadSet<M>,
+    {
+        default_order::<M>(&mut self.ast);
+        self.ast.limit = Some(1);
+        Ok(self.all(db).await?.into_iter().next())
+    }
+
+    /// The last row: the first one with every ordering term reversed.
+    pub async fn last<E: Executor>(mut self, db: &E) -> Result<Option<L::Output>>
+    where
+        L: LoadSet<M>,
+    {
+        default_order::<M>(&mut self.ast);
+        for term in &mut self.ast.order {
+            term.desc = !term.desc;
+        }
+        self.ast.limit = Some(1);
+        Ok(self.all(db).await?.into_iter().next())
+    }
+
+    /// Exactly one row: `Error::NotFound` for none, `Error::MultipleRows` for more.
+    pub async fn one<E: Executor>(mut self, db: &E) -> Result<L::Output>
+    where
+        L: LoadSet<M>,
+    {
+        self.ast.limit = Some(2);
+        let mut rows = self.all(db).await?;
+        match rows.len() {
+            0 => Err(Error::NotFound { model: M::NAME }),
+            1 => rows.pop().ok_or(Error::NotFound { model: M::NAME }),
+            _ => Err(Error::MultipleRows { model: M::NAME }),
+        }
+    }
+
+    /// The number of matching rows.
+    pub async fn count<E: Executor>(self, db: &E) -> Result<i64> {
+        count_rows::<E>(self.ast, db).await
+    }
+
+    /// Whether any row matches.
+    pub async fn exists<E: Executor>(self, db: &E) -> Result<bool> {
+        let mut ast = self.ast;
+        if ast.is_empty_set() {
+            return Ok(false);
+        }
+        ast.columns = Vec::new();
+        ast.order.clear();
+        ast.limit = Some(1);
+        let statement = crate::render::select(&ast, db.dialect())?;
+        Ok(!db.__fetch(statement).await?.is_empty())
+    }
+
+    /// One page of rows and the total (two statements). Pages start at 1.
+    pub async fn paginate<E: Executor>(
+        mut self,
+        page: u64,
+        per_page: u64,
+        db: &E,
+    ) -> Result<Page<L::Output>>
+    where
+        L: LoadSet<M>,
+    {
+        if page == 0 {
+            return Err(Error::Validation(ValidationErrors::single("page", "must be at least 1")));
+        }
+        if per_page == 0 {
+            return Err(Error::Validation(ValidationErrors::single(
+                "per_page",
+                "must be at least 1",
+            )));
+        }
+        let total = count_rows::<E>(self.ast.clone(), db).await?;
+        default_order::<M>(&mut self.ast);
+        self.ast.limit = Some(per_page);
+        self.ast.offset = Some((page - 1).saturating_mul(per_page));
+        let items = self.all(db).await?;
+        let total_pages = (total.max(0) as u64).div_ceil(per_page);
+        Ok(Page { items, page, per_page, total, total_pages })
+    }
+
+    /// A changeset for every matching row (`UPDATE … WHERE`).
+    pub fn change(self) -> Changes<M, ManyRows> {
+        Changes::for_query(self.ast)
+    }
+
+    /// Delete every matching row and return how many were deleted.
+    pub async fn delete_all<E>(self, db: &E) -> Result<u64>
+    where
+        E: Executor + Suits<M::Write>,
+    {
+        crate::write::delete_matching::<M, E>(self.ast, db).await
+    }
+}
+
+impl<M: Keyed, S, L> Query<M, S, L> {
+    /// The matching row with this key, or `Error::NotFound`.
+    pub async fn find<E: Executor>(mut self, key: impl Into<M::Key>, db: &E) -> Result<L::Output>
+    where
+        L: LoadSet<M>,
+    {
+        let key: M::Key = key.into();
+        self.ast.and_filter(crate::model::key_filter::<M>(&key));
+        self.ast.limit = Some(1);
+        self.all(db).await?.into_iter().next().ok_or(Error::NotFound { model: M::NAME })
+    }
+
+    /// The keys of the matching rows.
+    pub async fn ids<E: Executor>(self, db: &E) -> Result<Vec<M::Key>> {
+        let mut ast = self.ast;
+        if ast.is_empty_set() {
+            return Ok(Vec::new());
+        }
+        ast.columns = vec![Node::column(M::TABLE, M::KEY_COLUMN)];
+        let statement = crate::render::select(&ast, db.dialect())?;
+        let rows = db.__fetch(statement).await?;
+        let mut out = Vec::with_capacity(rows.len());
+        for row in &rows {
+            match <M::Key as SqlType>::decode(row, 0) {
+                Ok(Some(key)) => out.push(key),
+                Ok(None) => {
+                    return Err(Error::decode(0, "NULL primary key")
+                        .in_column(M::NAME, M::KEY_COLUMN));
+                }
+                Err(e) => return Err(e.in_column(M::NAME, M::KEY_COLUMN)),
+            }
+        }
+        Ok(out)
+    }
+}
+
+fn relation_join<R: Relation>(left: bool) -> JoinAst {
+    JoinAst {
+        left,
+        table: <R::Target as Model>::TABLE,
+        on: Node::column(<R::Source as Model>::TABLE, R::SOURCE_COLUMN).binary(
+            BinOp::Eq,
+            Node::column(<R::Target as Model>::TABLE, R::TARGET_COLUMN),
+        ),
+    }
+}
+
+/// Something that can be selected: an expression or a tuple of expressions. The
+/// output is the Rust type of the row: `T`, `Option<T>` where the expression can be
+/// NULL (a nullable column, or a column of a left-joined table), or a tuple of those.
+// TODO(spec §4.6): whole records inside a projection (`(Post, User)`).
+pub trait Projection<S, I> {
+    /// The Rust type of one result row.
+    type Output;
+    #[doc(hidden)]
+    fn nodes(self, out: &mut Vec<Node>);
+    #[doc(hidden)]
+    fn decode(row: &Row, index: &mut usize) -> Result<Self::Output>;
+}
+
+impl<S, I, X> Projection<S, ByExpr<I>> for X
+where
+    X: IntoExpr,
+    X::Scope: Within<S, I>,
+{
+    type Output =
+        <<X::Null as Nullability>::Or<<X::Scope as Within<S, I>>::Null> as Nullability>::Wrap<
+            X::Type,
+        >;
+
+    fn nodes(self, out: &mut Vec<Node>) {
+        out.push(self.into_node());
+    }
+
+    fn decode(row: &Row, index: &mut usize) -> Result<Self::Output> {
+        let at = *index;
+        *index += 1;
+        let value = <X::Type as SqlType>::decode(row, at)?;
+        <<X::Null as Nullability>::Or<<X::Scope as Within<S, I>>::Null> as Nullability>::wrap(value)
+            .ok_or_else(|| Error::decode(at, "NULL in an expression typed NOT NULL"))
+    }
+}
+
+macro_rules! projection_tuple {
+    ($(($p:ident, $i:ident)),+) => {
+        impl<S, $($p, $i),+> Projection<S, ($($i,)+)> for ($($p,)+)
+        where
+            $($p: Projection<S, $i>),+
+        {
+            type Output = ($($p::Output,)+);
+
+            #[allow(non_snake_case)]
+            fn nodes(self, out: &mut Vec<Node>) {
+                let ($($p,)+) = self;
+                $($p.nodes(out);)+
+            }
+
+            fn decode(row: &Row, index: &mut usize) -> Result<Self::Output> {
+                Ok(($(<$p as Projection<S, $i>>::decode(row, index)?,)+))
+            }
+        }
+    };
+}
+
+projection_tuple!((P1, I1), (P2, I2));
+projection_tuple!((P1, I1), (P2, I2), (P3, I3));
+projection_tuple!((P1, I1), (P2, I2), (P3, I3), (P4, I4));
+projection_tuple!((P1, I1), (P2, I2), (P3, I3), (P4, I4), (P5, I5));
+projection_tuple!((P1, I1), (P2, I2), (P3, I3), (P4, I4), (P5, I5), (P6, I6));
+projection_tuple!((P1, I1), (P2, I2), (P3, I3), (P4, I4), (P5, I5), (P6, I6), (P7, I7));
+projection_tuple!(
+    (P1, I1), (P2, I2), (P3, I3), (P4, I4), (P5, I5), (P6, I6), (P7, I7), (P8, I8)
+);
+
+fn decode_row<S, I, P: Projection<S, I>>(row: &Row) -> Result<P::Output> {
+    let mut index = 0;
+    P::decode(row, &mut index)
+}
+
+/// A grouped query waiting for its projection.
+pub struct Grouped<S> {
+    ast: SelectAst,
+    _marker: PhantomData<fn() -> S>,
+}
+
+impl<S> Grouped<S> {
+    /// `HAVING`: a condition over the groups.
+    pub fn having<C, I>(mut self, condition: C) -> Self
+    where
+        C: IntoCond<S, I>,
+    {
+        self.ast.and_having(condition.into_cond_node());
+        self
+    }
+
+    /// What to return per group: grouped expressions and aggregates.
+    pub fn select<P, I>(self, projection: P) -> Select<S, P::Output>
+    where
+        P: Projection<S, I>,
+    {
+        let mut ast = self.ast;
+        let mut nodes = Vec::new();
+        projection.nodes(&mut nodes);
+        ast.columns = nodes;
+        Select { ast, decode: decode_row::<S, I, P>, _marker: PhantomData }
+    }
+}
+
+/// A query returning typed rows that are not whole records.
+pub struct Select<S, T> {
+    ast: SelectAst,
+    decode: fn(&Row) -> Result<T>,
+    _marker: PhantomData<fn() -> S>,
+}
+
+impl<S, T> Select<S, T> {
+    /// Keep the rows matching a condition.
+    pub fn filter<C, I>(mut self, condition: C) -> Self
+    where
+        C: IntoCond<S, I>,
+    {
+        self.ast.and_filter(condition.into_cond_node());
+        self
+    }
+
+    /// Add ordering terms.
+    pub fn order_by<O, I>(mut self, order: O) -> Self
+    where
+        O: IntoOrder<S, I>,
+    {
+        order.into_orders(&mut self.ast.order);
+        self
+    }
+
+    /// At most `n` rows.
+    pub fn limit(mut self, n: u64) -> Self {
+        self.ast.limit = Some(n);
+        self
+    }
+
+    /// Skip `n` rows.
+    pub fn offset(mut self, n: u64) -> Self {
+        self.ast.offset = Some(n);
+        self
+    }
+
+    /// `SELECT DISTINCT`.
+    pub fn distinct(mut self) -> Self {
+        self.ast.distinct = true;
+        self
+    }
+
+    /// The rows.
+    pub async fn all<E: Executor>(self, db: &E) -> Result<Vec<T>> {
+        if self.ast.is_empty_set() {
+            return Ok(Vec::new());
+        }
+        let statement = crate::render::select(&self.ast, db.dialect())?;
+        let rows = db.__fetch(statement).await?;
+        let mut out = Vec::with_capacity(rows.len());
+        for row in &rows {
+            out.push((self.decode)(row)?);
+        }
+        Ok(out)
+    }
+
+    /// The first row.
+    pub async fn first<E: Executor>(mut self, db: &E) -> Result<Option<T>> {
+        self.ast.limit = Some(1);
+        Ok(self.all(db).await?.into_iter().next())
+    }
+
+    /// Exactly one row: `Error::NotFound` for none, `Error::MultipleRows` for more.
+    pub async fn one<E: Executor>(mut self, db: &E) -> Result<T> {
+        self.ast.limit = Some(2);
+        let mut rows = self.all(db).await?;
+        match rows.len() {
+            0 => Err(Error::NotFound { model: "row" }),
+            1 => rows.pop().ok_or(Error::NotFound { model: "row" }),
+            _ => Err(Error::MultipleRows { model: "row" }),
+        }
+    }
+}

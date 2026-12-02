@@ -1,0 +1,242 @@
+//! The model traits (SPEC §2.7). `#[model]` implements them; nothing here is meant
+//! to be implemented by hand.
+
+use std::fmt::Debug;
+use std::future::Future;
+use std::hash::Hash;
+
+use crate::ast::Node;
+use crate::driver::Row;
+use crate::error::{Error, Result};
+use crate::exec::{Executor, Suits, WriteKind};
+use crate::expr::IntoCond;
+use crate::load::{LoadSet, Relation};
+use crate::query::Query;
+use crate::types::{Bind, LogicalType, SqlType};
+use crate::write::{Changes, OneRow};
+
+/// What Loco knows about one column.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct ColumnInfo {
+    /// Column name in the database.
+    pub name: &'static str,
+    /// Field name in the struct.
+    pub field: &'static str,
+    /// Logical SQL type.
+    pub logical: LogicalType,
+    /// Whether the column accepts NULL.
+    pub nullable: bool,
+    /// Whether the database supplies a value when none is given.
+    pub has_default: bool,
+    /// Whether the column is (part of) the primary key.
+    pub primary_key: bool,
+}
+
+/// A struct that maps to one table.
+pub trait Model: Clone + Debug + Send + Sync + Sized + 'static {
+    /// The struct's name, used in errors.
+    const NAME: &'static str;
+    /// The table name.
+    const TABLE: &'static str;
+    /// The columns, in the order rows are read.
+    const COLUMNS: &'static [ColumnInfo];
+    /// The column Loco sets on create, when the model has one.
+    const CREATED_AT: Option<&'static str>;
+    /// The column Loco sets on create and on every update, when the model has one.
+    const UPDATED_AT: Option<&'static str>;
+
+    /// How many statements a write on this model sends (SPEC §6.6).
+    type Write: WriteKind;
+
+    /// The record together with the relations `L` loaded (SPEC §5.3).
+    type Loaded<L: LoadSet<Self>>: Clone + Debug + Send + Sync;
+
+    #[doc(hidden)]
+    fn __loaded<L: LoadSet<Self>>(model: Self, values: L::Values) -> Self::Loaded<L>;
+
+    /// Read a record from the columns starting at `start`.
+    #[doc(hidden)]
+    fn __from_row(row: &Row, start: usize) -> Result<Self>;
+
+    /// The current value of every column, in `COLUMNS` order.
+    #[doc(hidden)]
+    fn __binds(&self) -> Vec<Bind>;
+
+    /// A query over every row.
+    fn query() -> Query<Self> {
+        Query::new()
+    }
+
+    /// A query over the rows matching a condition.
+    fn filter<C, I>(condition: C) -> Query<Self>
+    where
+        C: IntoCond<Self, I>,
+    {
+        Query::new().filter(condition)
+    }
+
+    /// A query that matches nothing and sends no SQL.
+    fn none() -> Query<Self> {
+        Query::new().none()
+    }
+
+    /// Every row.
+    fn all<E: Executor>(db: &E) -> impl Future<Output = Result<Vec<Self>>> + Send {
+        async move { crate::query::fetch_models::<Self, E>(Query::<Self>::new().into_ast(), db).await }
+    }
+
+    /// The first row matching a condition, in primary-key order.
+    fn find_by<C, I, E>(condition: C, db: &E) -> impl Future<Output = Result<Option<Self>>> + Send
+    where
+        C: IntoCond<Self, I>,
+        E: Executor,
+    {
+        let mut ast = Query::<Self>::new().filter(condition).into_ast();
+        async move {
+            crate::query::default_order::<Self>(&mut ast);
+            ast.limit = Some(1);
+            Ok(crate::query::fetch_models::<Self, E>(ast, db).await?.into_iter().next())
+        }
+    }
+
+    /// The number of rows.
+    fn count<E: Executor>(db: &E) -> impl Future<Output = Result<i64>> + Send {
+        async move { crate::query::count_rows::<E>(Query::<Self>::new().into_ast(), db).await }
+    }
+}
+
+/// A model with a single-column primary key.
+// TODO(spec §2.2): composite keys (`#[model(key = (a, b))]`) and `key = none`.
+pub trait Keyed: Model {
+    /// The key type, usually `Id<Self>`.
+    type Key: SqlType + Eq + Hash + Debug;
+    /// The key column.
+    #[doc(hidden)]
+    const KEY_COLUMN: &'static str;
+
+    /// This record's key.
+    fn key(&self) -> Self::Key;
+
+    /// The row with this key, or `Error::NotFound`.
+    fn find<E: Executor>(
+        key: impl Into<Self::Key> + Send,
+        db: &E,
+    ) -> impl Future<Output = Result<Self>> + Send {
+        let key: Self::Key = key.into();
+        async move {
+            let mut ast = Query::<Self>::new().into_ast();
+            ast.and_filter(key_filter::<Self>(&key));
+            ast.limit = Some(1);
+            crate::query::fetch_models::<Self, E>(ast, db)
+                .await?
+                .into_iter()
+                .next()
+                .ok_or(Error::NotFound { model: Self::NAME })
+        }
+    }
+
+    /// The rows with these keys, in the order given. Duplicate keys give the same row
+    /// more than once; a missing key is `Error::NotFound`. An empty list sends no SQL.
+    fn find_many<E: Executor>(
+        keys: Vec<Self::Key>,
+        db: &E,
+    ) -> impl Future<Output = Result<Vec<Self>>> + Send {
+        async move {
+            if keys.is_empty() {
+                return Ok(Vec::new());
+            }
+            let mut unique: Vec<Self::Key> = Vec::new();
+            let mut seen = std::collections::HashSet::new();
+            for key in &keys {
+                if seen.insert(key.clone()) {
+                    unique.push(key.clone());
+                }
+            }
+            let mut ast = Query::<Self>::new().into_ast();
+            ast.and_filter(Node::In {
+                expr: Box::new(Node::column(Self::TABLE, Self::KEY_COLUMN)),
+                list: unique.iter().map(|k| Node::Bind(k.to_bind())).collect(),
+                negated: false,
+            });
+            let rows = crate::query::fetch_models::<Self, E>(ast, db).await?;
+            let mut by_key = std::collections::HashMap::new();
+            for row in rows {
+                by_key.insert(row.key(), row);
+            }
+            let mut out = Vec::with_capacity(keys.len());
+            for key in &keys {
+                match by_key.get(key) {
+                    Some(row) => out.push(row.clone()),
+                    None => return Err(Error::NotFound { model: Self::NAME }),
+                }
+            }
+            Ok(out)
+        }
+    }
+}
+
+/// `key_column = key`.
+pub(crate) fn key_filter<M: Keyed>(key: &M::Key) -> Node {
+    Node::column(M::TABLE, M::KEY_COLUMN)
+        .binary(crate::ast::BinOp::Eq, Node::Bind(key.to_bind()))
+}
+
+/// A model that can be created; `New` is its create shape with nothing set.
+pub trait Writable: Model {
+    /// The create shape returned by `Model::new()`.
+    type New;
+}
+
+/// A typed column constant such as `Post::title`.
+pub trait Column: Copy + Send + Sync + 'static {
+    /// The model the column belongs to.
+    type Model: Model;
+    /// The Rust type of a non-null value.
+    type Type: SqlType;
+    /// Whether the column accepts NULL.
+    type Null: crate::types::Nullability;
+    /// Column name in the database.
+    const NAME: &'static str;
+}
+
+/// Operations on one stored record.
+pub trait Record: Keyed {
+    /// Start a changeset for this record.
+    fn change(self) -> Changes<Self, OneRow<Self>> {
+        Changes::for_record(self)
+    }
+
+    /// Delete this row.
+    // TODO(spec §6.6): dependents, counter caches and touch; today this is one DELETE.
+    fn delete<E>(self, db: &E) -> impl Future<Output = Result<()>> + Send
+    where
+        E: Executor + Suits<Self::Write>,
+    {
+        async move { crate::write::delete_record::<Self, E>(&self, db).await }
+    }
+
+    /// Read this row again, or `Error::NotFound`.
+    fn reload<E: Executor>(&self, db: &E) -> impl Future<Output = Result<Self>> + Send {
+        let key = self.key();
+        async move { Self::find(key, db).await }
+    }
+
+    /// A query over the rows a relation reaches from this record.
+    fn related<R>(&self, _relation: R) -> Query<R::Target>
+    where
+        R: Relation<Source = Self>,
+    {
+        match R::source_key(self) {
+            Some(key) => {
+                let query = Query::<R::Target>::new();
+                query.filter_node(
+                    Node::column(<R::Target as Model>::TABLE, R::TARGET_COLUMN)
+                        .binary(crate::ast::BinOp::Eq, Node::Bind(key.to_bind())),
+                )
+            }
+            None => Query::<R::Target>::new().none(),
+        }
+    }
+}
+
+impl<M: Keyed> Record for M {}

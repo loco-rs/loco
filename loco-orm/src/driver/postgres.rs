@@ -1,0 +1,141 @@
+//! PostgreSQL through sqlx.
+
+use std::str::FromStr;
+
+use sqlx::Row as _;
+use sqlx::postgres::{PgConnectOptions, PgPoolOptions, PgRow};
+
+use super::{PoolConfig, Row, RowInner, translate};
+use crate::ast::Statement;
+use crate::error::{Error, Result};
+use crate::exec::Dialect;
+use crate::types::{Bind, Date, Decimal, LogicalType, NaiveDateTime, Time, Timestamp, Uuid};
+
+pub(super) async fn connect(config: &PoolConfig) -> Result<sqlx::PgPool> {
+    let options = PgConnectOptions::from_str(&config.url)
+        .map_err(|e| Error::Configuration(e.to_string()))?
+        .options([("TimeZone", "UTC"), ("standard_conforming_strings", "on")]);
+    PgPoolOptions::new()
+        .acquire_timeout(config.acquire_timeout)
+        .max_connections(config.max_connections)
+        .min_connections(config.min_connections)
+        .idle_timeout(config.idle_timeout)
+        .max_lifetime(config.max_lifetime)
+        .connect_with(options)
+        .await
+        .map_err(|e| translate(e, Dialect::Postgres))
+}
+
+type Query = sqlx::query::Query<'static, sqlx::Postgres, <sqlx::Postgres as sqlx::Database>::Arguments>;
+
+fn prepare(statement: Statement) -> Result<Query> {
+    let mut query: Query = sqlx::query(sqlx::AssertSqlSafe(statement.sql));
+    for bind in statement.binds {
+        query = match bind {
+            Bind::Null(kind) => match kind {
+                LogicalType::Bool => query.bind(None::<bool>),
+                LogicalType::SmallInt => query.bind(None::<i16>),
+                LogicalType::Integer => query.bind(None::<i32>),
+                LogicalType::BigInt => query.bind(None::<i64>),
+                LogicalType::Real => query.bind(None::<f32>),
+                LogicalType::Double => query.bind(None::<f64>),
+                LogicalType::Decimal => query.bind(None::<Decimal>),
+                LogicalType::Text => query.bind(None::<String>),
+                LogicalType::Bytes => query.bind(None::<Vec<u8>>),
+                LogicalType::Timestamp => query.bind(None::<Timestamp>),
+                LogicalType::NaiveDateTime => query.bind(None::<NaiveDateTime>),
+                LogicalType::Date => query.bind(None::<Date>),
+                LogicalType::Time => query.bind(None::<Time>),
+                LogicalType::Uuid => query.bind(None::<Uuid>),
+                LogicalType::Json => query.bind(None::<serde_json::Value>),
+            },
+            Bind::Bool(v) => query.bind(v),
+            Bind::I16(v) => query.bind(v),
+            Bind::I32(v) => query.bind(v),
+            Bind::I64(v) => query.bind(v),
+            Bind::F32(v) => query.bind(v),
+            Bind::F64(v) => query.bind(v),
+            Bind::Text(v) => query.bind(v),
+            Bind::Bytes(v) => query.bind(v),
+            Bind::Timestamp(v) => query.bind(v),
+            Bind::NaiveDateTime(v) => query.bind(v),
+            Bind::Date(v) => query.bind(v),
+            Bind::Time(v) => query.bind(v),
+            Bind::Uuid(v) => query.bind(v),
+            Bind::Decimal(v) => query.bind(v),
+            Bind::Json(v) => query.bind(v),
+            Bind::Unencodable(message) => return Err(Error::Configuration(message)),
+        };
+    }
+    Ok(query)
+}
+
+pub(super) async fn fetch<'c, X>(executor: X, statement: Statement) -> Result<Vec<Row>>
+where
+    X: sqlx::Executor<'c, Database = sqlx::Postgres>,
+{
+    let query = prepare(statement)?;
+    let rows = query.fetch_all(executor).await.map_err(|e| translate(e, Dialect::Postgres))?;
+    Ok(rows.into_iter().map(|row| Row(RowInner::Postgres(row))).collect())
+}
+
+pub(super) async fn execute<'c, X>(executor: X, statement: Statement) -> Result<u64>
+where
+    X: sqlx::Executor<'c, Database = sqlx::Postgres>,
+{
+    let query = prepare(statement)?;
+    let done = query.execute(executor).await.map_err(|e| translate(e, Dialect::Postgres))?;
+    Ok(done.rows_affected())
+}
+
+fn fail(index: usize, error: impl std::fmt::Display) -> Error {
+    Error::decode(index, error.to_string())
+}
+
+macro_rules! exact {
+    ($($name:ident -> $t:ty;)+) => {
+        $(
+            pub(super) fn $name(row: &PgRow, index: usize) -> Result<Option<$t>> {
+                row.try_get::<Option<$t>, _>(index).map_err(|e| fail(index, e))
+            }
+        )+
+    };
+}
+
+exact! {
+    get_bool -> bool;
+    get_i16 -> i16;
+    get_f32 -> f32;
+    get_f64 -> f64;
+    get_string -> String;
+    get_bytes -> Vec<u8>;
+    get_timestamp -> Timestamp;
+    get_naive_datetime -> NaiveDateTime;
+    get_date -> Date;
+    get_time -> Time;
+    get_uuid -> Uuid;
+    get_decimal -> Decimal;
+    get_json -> serde_json::Value;
+}
+
+/// `integer`, or `smallint` widened.
+pub(super) fn get_i32(row: &PgRow, index: usize) -> Result<Option<i32>> {
+    match row.try_get::<Option<i32>, _>(index) {
+        Ok(value) => Ok(value),
+        Err(first) => match row.try_get::<Option<i16>, _>(index) {
+            Ok(value) => Ok(value.map(i32::from)),
+            Err(_) => Err(fail(index, first)),
+        },
+    }
+}
+
+/// `bigint`, or a narrower integer widened.
+pub(super) fn get_i64(row: &PgRow, index: usize) -> Result<Option<i64>> {
+    match row.try_get::<Option<i64>, _>(index) {
+        Ok(value) => Ok(value),
+        Err(first) => match get_i32(row, index) {
+            Ok(value) => Ok(value.map(i64::from)),
+            Err(_) => Err(fail(index, first)),
+        },
+    }
+}

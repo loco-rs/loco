@@ -1,0 +1,755 @@
+//! Expressions, comparisons, conditions and orderings (SPEC §3, §4.3).
+
+use std::marker::PhantomData;
+use std::ops::{BitAnd, BitOr, Not};
+
+use crate::ast::{BinOp, Func, Node, Nulls, OrderAst};
+use crate::model::{Column, Model};
+use crate::scope::{Agg, Within};
+use crate::types::{
+    Bind, Date, Decimal, Id, Json, LogicalType, NaiveDateTime, NotNull, Nullability, Nullable,
+    SqlType, Time, Timestamp, Uuid,
+};
+
+/// Something that renders as a SQL expression with a known scope, type and
+/// nullability.
+pub trait IntoExpr: Sized {
+    /// The tables the expression reads: a model, `()` for none, a tuple, or `Agg<_>`.
+    type Scope;
+    /// The Rust type of a non-null value.
+    type Type: SqlType;
+    /// Whether the expression can be NULL.
+    type Null: Nullability;
+    #[doc(hidden)]
+    fn into_node(self) -> Node;
+}
+
+impl<C: Column> IntoExpr for C {
+    type Scope = C::Model;
+    type Type = C::Type;
+    type Null = C::Null;
+    fn into_node(self) -> Node {
+        Node::Column { table: <C::Model as Model>::TABLE, column: C::NAME }
+    }
+}
+
+/// A typed expression over scope `S`.
+pub struct Expr<S, T, N = NotNull> {
+    node: Node,
+    _marker: PhantomData<fn() -> (S, T, N)>,
+}
+
+impl<S, T, N> Expr<S, T, N> {
+    #[doc(hidden)]
+    pub fn from_node(node: Node) -> Self {
+        Self { node, _marker: PhantomData }
+    }
+}
+
+impl<S, T, N> Clone for Expr<S, T, N> {
+    fn clone(&self) -> Self {
+        Self::from_node(self.node.clone())
+    }
+}
+
+impl<S, T: SqlType, N: Nullability> IntoExpr for Expr<S, T, N> {
+    type Scope = S;
+    type Type = T;
+    type Null = N;
+    fn into_node(self) -> Node {
+        self.node
+    }
+}
+
+/// A boolean condition over scope `S`.
+pub struct Cond<S> {
+    node: Node,
+    _marker: PhantomData<fn() -> S>,
+}
+
+impl<S> Cond<S> {
+    #[doc(hidden)]
+    pub fn from_node(node: Node) -> Self {
+        Self { node, _marker: PhantomData }
+    }
+
+    #[doc(hidden)]
+    pub fn node(self) -> Node {
+        self.node
+    }
+
+    /// A condition every row satisfies.
+    pub fn always() -> Self {
+        Self::from_node(Node::Const(true))
+    }
+
+    /// A condition no row satisfies. A query filtered by it sends no SQL.
+    pub fn never() -> Self {
+        Self::from_node(Node::Const(false))
+    }
+
+    /// `self AND other`.
+    pub fn and(self, other: Cond<S>) -> Self {
+        Self::from_node(self.node.and(other.node))
+    }
+
+    /// `self OR other`.
+    pub fn or(self, other: Cond<S>) -> Self {
+        Self::from_node(self.node.or(other.node))
+    }
+}
+
+impl<S> Clone for Cond<S> {
+    fn clone(&self) -> Self {
+        Self::from_node(self.node.clone())
+    }
+}
+
+impl<S> IntoExpr for Cond<S> {
+    type Scope = S;
+    type Type = bool;
+    type Null = Nullable;
+    fn into_node(self) -> Node {
+        self.node
+    }
+}
+
+/// `a & b`: the two sides may read different tables; the result reads both.
+impl<A, B> BitAnd<Cond<B>> for Cond<A> {
+    type Output = Cond<(A, B)>;
+    fn bitand(self, rhs: Cond<B>) -> Cond<(A, B)> {
+        Cond::from_node(self.node.and(rhs.node))
+    }
+}
+
+/// `a | b`: the two sides may read different tables; the result reads both.
+impl<A, B> BitOr<Cond<B>> for Cond<A> {
+    type Output = Cond<(A, B)>;
+    fn bitor(self, rhs: Cond<B>) -> Cond<(A, B)> {
+        Cond::from_node(self.node.or(rhs.node))
+    }
+}
+
+impl<S> Not for Cond<S> {
+    type Output = Cond<S>;
+    fn not(self) -> Cond<S> {
+        Cond::from_node(self.node.negate())
+    }
+}
+
+/// `a = b` between two expressions of different tables, for `join_on` (SPEC §4.4).
+pub fn on<A, B>(a: A, b: B) -> Cond<(A::Scope, B::Scope)>
+where
+    A: IntoExpr,
+    B: IntoExpr<Type = A::Type>,
+{
+    Cond::from_node(a.into_node().binary(BinOp::Eq, b.into_node()))
+}
+
+/// `a AND b` for conditions over different scopes.
+pub fn both<A, B>(a: Cond<A>, b: Cond<B>) -> Cond<(A, B)> {
+    Cond::from_node(a.node.and(b.node))
+}
+
+/// `a OR b` for conditions over different scopes.
+pub fn either<A, B>(a: Cond<A>, b: Cond<B>) -> Cond<(A, B)> {
+    Cond::from_node(a.node.or(b.node))
+}
+
+/// Something accepted where a condition over scope `S` is expected.
+pub trait IntoCond<S, I> {
+    #[doc(hidden)]
+    fn into_cond_node(self) -> Node;
+}
+
+/// Witness for `Option<Cond<_>>`.
+pub struct Maybe<I>(PhantomData<fn() -> I>);
+
+impl<S, I, T: Within<S, I>> IntoCond<S, I> for Cond<T> {
+    fn into_cond_node(self) -> Node {
+        self.node
+    }
+}
+
+impl<S, I, T: Within<S, I>> IntoCond<S, Maybe<I>> for Option<Cond<T>> {
+    fn into_cond_node(self) -> Node {
+        match self {
+            Some(cond) => cond.node,
+            None => Node::Const(true),
+        }
+    }
+}
+
+/// The right-hand side of a comparison with expression `X` of type `T`: a value of
+/// that type, or another expression of that type.
+#[diagnostic::on_unimplemented(
+    message = "column `{X}` is `{T}`; it cannot be compared with `{Self}`",
+    label = "expected `{T}` or an expression of that type"
+)]
+pub trait Operand<X, T> {
+    /// The scope of the resulting condition.
+    type Out;
+    #[doc(hidden)]
+    fn operand_node(self) -> Node;
+}
+
+/// A plain value for column `X` of type `T`. `Option<_>` is not a `Value`: NULL
+/// cannot be given to a NOT NULL column.
+#[diagnostic::on_unimplemented(
+    message = "column `{X}` is `{T}` and NOT NULL; it cannot take `{Self}`",
+    label = "expected a `{T}` value"
+)]
+pub trait Value<X, T> {
+    #[doc(hidden)]
+    fn into_bind(self) -> Bind;
+}
+
+macro_rules! values {
+    ($($t:ty => [$($v:ty),+];)+) => {
+        $($(
+            impl<X: IntoExpr<Type = $t>> Operand<X, $t> for $v {
+                type Out = X::Scope;
+                fn operand_node(self) -> Node {
+                    Node::Bind(<$t as SqlType>::to_bind(&<$t>::from(self)))
+                }
+            }
+            impl<X> Value<X, $t> for $v {
+                fn into_bind(self) -> Bind {
+                    <$t as SqlType>::to_bind(&<$t>::from(self))
+                }
+            }
+        )+)+
+    };
+}
+
+values! {
+    bool => [bool];
+    i16 => [i16];
+    i32 => [i32];
+    i64 => [i64];
+    f32 => [f32];
+    f64 => [f64];
+    String => [String, &str, &String];
+    Vec<u8> => [Vec<u8>, &[u8]];
+    Timestamp => [Timestamp];
+    NaiveDateTime => [NaiveDateTime];
+    Date => [Date];
+    Time => [Time];
+    Uuid => [Uuid];
+    Decimal => [Decimal];
+    serde_json::Value => [serde_json::Value];
+}
+
+impl<X, M, K> Operand<X, Id<M, K>> for Id<M, K>
+where
+    M: 'static,
+    K: SqlType,
+    X: IntoExpr<Type = Id<M, K>>,
+{
+    type Out = X::Scope;
+    fn operand_node(self) -> Node {
+        Node::Bind(self.to_bind())
+    }
+}
+impl<X, M: 'static, K: SqlType> Value<X, Id<M, K>> for Id<M, K> {
+    fn into_bind(self) -> Bind {
+        self.to_bind()
+    }
+}
+impl<X, M, K> Operand<X, Id<M, K>> for &Id<M, K>
+where
+    M: 'static,
+    K: SqlType,
+    X: IntoExpr<Type = Id<M, K>>,
+{
+    type Out = X::Scope;
+    fn operand_node(self) -> Node {
+        Node::Bind(self.to_bind())
+    }
+}
+impl<X, M: 'static, K: SqlType> Value<X, Id<M, K>> for &Id<M, K> {
+    fn into_bind(self) -> Bind {
+        self.to_bind()
+    }
+}
+
+impl<X, T> Operand<X, Json<T>> for Json<T>
+where
+    Json<T>: SqlType,
+    X: IntoExpr<Type = Json<T>>,
+{
+    type Out = X::Scope;
+    fn operand_node(self) -> Node {
+        Node::Bind(self.to_bind())
+    }
+}
+impl<X, T> Value<X, Json<T>> for Json<T>
+where
+    Json<T>: SqlType,
+{
+    fn into_bind(self) -> Bind {
+        self.to_bind()
+    }
+}
+
+/// A column of the same type is an operand; the condition reads both tables.
+impl<X, C> Operand<X, C::Type> for C
+where
+    C: Column,
+    X: IntoExpr<Type = C::Type>,
+{
+    type Out = (X::Scope, C::Model);
+    fn operand_node(self) -> Node {
+        self.into_node()
+    }
+}
+
+impl<X, S, T, N> Operand<X, T> for Expr<S, T, N>
+where
+    T: SqlType,
+    N: Nullability,
+    X: IntoExpr<Type = T>,
+{
+    type Out = (X::Scope, S);
+    fn operand_node(self) -> Node {
+        self.node
+    }
+}
+
+/// What a nullable column's setter accepts (D55): a plain value, `Some(value)` or
+/// `None`. `W` is an inferred witness.
+pub trait Assign<C: Column, W> {
+    #[doc(hidden)]
+    fn assign_bind(self) -> Bind;
+}
+
+/// Witness: a plain value.
+pub struct Plain;
+/// Witness: an `Option` of the column's type.
+pub struct Optional;
+
+impl<C: Column, V: Value<C, C::Type>> Assign<C, Plain> for V {
+    fn assign_bind(self) -> Bind {
+        self.into_bind()
+    }
+}
+
+impl<C: Column> Assign<C, Optional> for Option<C::Type> {
+    fn assign_bind(self) -> Bind {
+        match self {
+            Some(value) => value.to_bind(),
+            None => Bind::Null(<C::Type as SqlType>::LOGICAL),
+        }
+    }
+}
+
+/// What a changeset setter of a nullable column accepts: a value, an expression of
+/// the column's type, `Some(value)` or `None`.
+pub trait AssignExpr<C: Column, W> {
+    #[doc(hidden)]
+    fn assign_node(self) -> Node;
+}
+
+impl<C: Column, V: Operand<C, C::Type>> AssignExpr<C, Plain> for V {
+    fn assign_node(self) -> Node {
+        self.operand_node()
+    }
+}
+
+impl<C: Column> AssignExpr<C, Optional> for Option<C::Type> {
+    fn assign_node(self) -> Node {
+        Node::Bind(match self {
+            Some(value) => value.to_bind(),
+            None => Bind::Null(<C::Type as SqlType>::LOGICAL),
+        })
+    }
+}
+
+/// An `ORDER BY` term over scope `S`.
+pub struct Order<S> {
+    ast: OrderAst,
+    _marker: PhantomData<fn() -> S>,
+}
+
+impl<S> Order<S> {
+    /// NULLs first.
+    pub fn nulls_first(mut self) -> Self {
+        self.ast.nulls = Some(Nulls::First);
+        self
+    }
+
+    /// NULLs last.
+    pub fn nulls_last(mut self) -> Self {
+        self.ast.nulls = Some(Nulls::Last);
+        self
+    }
+}
+
+impl<S> Clone for Order<S> {
+    fn clone(&self) -> Self {
+        Self { ast: self.ast.clone(), _marker: PhantomData }
+    }
+}
+
+/// Something accepted by `order_by`: an expression (ascending), an [`Order`], or a
+/// tuple of those.
+pub trait IntoOrder<S, I> {
+    #[doc(hidden)]
+    fn into_orders(self, out: &mut Vec<OrderAst>);
+}
+
+/// Witness: a bare expression.
+pub struct ByExpr<I>(PhantomData<fn() -> I>);
+/// Witness: an [`Order`].
+pub struct ByOrder<I>(PhantomData<fn() -> I>);
+/// Witness: a whole record.
+pub struct ByRecord<I>(PhantomData<fn() -> I>);
+
+impl<S, I, X> IntoOrder<S, ByExpr<I>> for X
+where
+    X: IntoExpr,
+    X::Scope: Within<S, I>,
+{
+    fn into_orders(self, out: &mut Vec<OrderAst>) {
+        out.push(OrderAst { expr: self.into_node(), desc: false, nulls: None });
+    }
+}
+
+impl<S, I, T: Within<S, I>> IntoOrder<S, ByOrder<I>> for Order<T> {
+    fn into_orders(self, out: &mut Vec<OrderAst>) {
+        out.push(self.ast);
+    }
+}
+
+macro_rules! order_tuple {
+    ($(($o:ident, $i:ident)),+) => {
+        impl<S, $($o, $i),+> IntoOrder<S, ($($i,)+)> for ($($o,)+)
+        where
+            $($o: IntoOrder<S, $i>),+
+        {
+            #[allow(non_snake_case)]
+            fn into_orders(self, out: &mut Vec<OrderAst>) {
+                let ($($o,)+) = self;
+                $($o.into_orders(out);)+
+            }
+        }
+    };
+}
+
+order_tuple!((O1, I1), (O2, I2));
+order_tuple!((O1, I1), (O2, I2), (O3, I3));
+order_tuple!((O1, I1), (O2, I2), (O3, I3), (O4, I4));
+
+/// Comparison and ordering methods, available on every expression.
+pub trait Compare: IntoExpr {
+    /// `self = v`.
+    fn eq<V: Operand<Self, Self::Type>>(self, v: V) -> Cond<V::Out> {
+        Cond::from_node(self.into_node().binary(BinOp::Eq, v.operand_node()))
+    }
+
+    /// `self <> v`.
+    fn ne<V: Operand<Self, Self::Type>>(self, v: V) -> Cond<V::Out> {
+        Cond::from_node(self.into_node().binary(BinOp::Ne, v.operand_node()))
+    }
+
+    /// `self > v`.
+    fn gt<V: Operand<Self, Self::Type>>(self, v: V) -> Cond<V::Out> {
+        Cond::from_node(self.into_node().binary(BinOp::Gt, v.operand_node()))
+    }
+
+    /// `self >= v`.
+    fn ge<V: Operand<Self, Self::Type>>(self, v: V) -> Cond<V::Out> {
+        Cond::from_node(self.into_node().binary(BinOp::Ge, v.operand_node()))
+    }
+
+    /// `self < v`.
+    fn lt<V: Operand<Self, Self::Type>>(self, v: V) -> Cond<V::Out> {
+        Cond::from_node(self.into_node().binary(BinOp::Lt, v.operand_node()))
+    }
+
+    /// `self <= v`.
+    fn le<V: Operand<Self, Self::Type>>(self, v: V) -> Cond<V::Out> {
+        Cond::from_node(self.into_node().binary(BinOp::Le, v.operand_node()))
+    }
+
+    /// `self IN (values)`. An empty list matches nothing and sends no SQL when it is
+    /// the whole filter.
+    fn in_list<L>(self, values: L) -> Cond<Self::Scope>
+    where
+        L: IntoIterator,
+        L::Item: Value<Self, Self::Type>,
+    {
+        let list: Vec<Node> = values.into_iter().map(|v| Node::Bind(v.into_bind())).collect();
+        if list.is_empty() {
+            return Cond::from_node(Node::Const(false));
+        }
+        Cond::from_node(Node::In { expr: Box::new(self.into_node()), list, negated: false })
+    }
+
+    /// `self NOT IN (values)`. An empty list matches every row.
+    fn not_in_list<L>(self, values: L) -> Cond<Self::Scope>
+    where
+        L: IntoIterator,
+        L::Item: Value<Self, Self::Type>,
+    {
+        let list: Vec<Node> = values.into_iter().map(|v| Node::Bind(v.into_bind())).collect();
+        if list.is_empty() {
+            return Cond::from_node(Node::Const(true));
+        }
+        Cond::from_node(Node::In { expr: Box::new(self.into_node()), list, negated: true })
+    }
+
+    /// `low <= self AND self <= high`.
+    fn between<A, B>(self, low: A, high: B) -> Cond<Self::Scope>
+    where
+        A: Value<Self, Self::Type>,
+        B: Value<Self, Self::Type>,
+    {
+        Cond::from_node(Node::Between {
+            expr: Box::new(self.into_node()),
+            low: Box::new(Node::Bind(low.into_bind())),
+            high: Box::new(Node::Bind(high.into_bind())),
+        })
+    }
+
+    /// `self IS NULL`.
+    fn is_null(self) -> Cond<Self::Scope> {
+        Cond::from_node(Node::IsNull(Box::new(self.into_node())))
+    }
+
+    /// `self IS NOT NULL`.
+    fn is_not_null(self) -> Cond<Self::Scope> {
+        Cond::from_node(Node::IsNotNull(Box::new(self.into_node())))
+    }
+
+    /// Ascending order.
+    fn asc(self) -> Order<Self::Scope> {
+        Order {
+            ast: OrderAst { expr: self.into_node(), desc: false, nulls: None },
+            _marker: PhantomData,
+        }
+    }
+
+    /// Descending order.
+    fn desc(self) -> Order<Self::Scope> {
+        Order {
+            ast: OrderAst { expr: self.into_node(), desc: true, nulls: None },
+            _marker: PhantomData,
+        }
+    }
+}
+
+impl<X: IntoExpr> Compare for X {}
+
+/// Text matching, available on every text expression. All five are case-sensitive on
+/// both dialects except `ilike`.
+pub trait Text: IntoExpr<Type = String> {
+    /// `self LIKE pattern`; `%` and `_` are wildcards.
+    fn like(self, pattern: impl Into<String>) -> Cond<Self::Scope> {
+        Cond::from_node(Node::Like {
+            expr: Box::new(self.into_node()),
+            pattern: Box::new(Node::Bind(Bind::Text(pattern.into()))),
+            negated: false,
+            case_insensitive: false,
+        })
+    }
+
+    /// `self NOT LIKE pattern`.
+    fn not_like(self, pattern: impl Into<String>) -> Cond<Self::Scope> {
+        Cond::from_node(Node::Like {
+            expr: Box::new(self.into_node()),
+            pattern: Box::new(Node::Bind(Bind::Text(pattern.into()))),
+            negated: true,
+            case_insensitive: false,
+        })
+    }
+
+    /// Case-insensitive `LIKE`, rendered as `lower(self) LIKE lower(pattern)`.
+    fn ilike(self, pattern: impl Into<String>) -> Cond<Self::Scope> {
+        Cond::from_node(Node::Like {
+            expr: Box::new(self.into_node()),
+            pattern: Box::new(Node::Bind(Bind::Text(pattern.into()))),
+            negated: false,
+            case_insensitive: true,
+        })
+    }
+
+    /// The text contains `literal` (no wildcards).
+    fn contains(self, literal: impl Into<String>) -> Cond<Self::Scope> {
+        Cond::from_node(Node::Contains {
+            expr: Box::new(self.into_node()),
+            literal: literal.into(),
+        })
+    }
+
+    /// The text starts with `literal` (no wildcards).
+    fn starts_with(self, literal: impl Into<String>) -> Cond<Self::Scope> {
+        Cond::from_node(Node::StartsWith {
+            expr: Box::new(self.into_node()),
+            literal: literal.into(),
+        })
+    }
+
+    /// The text ends with `literal` (no wildcards).
+    fn ends_with(self, literal: impl Into<String>) -> Cond<Self::Scope> {
+        Cond::from_node(Node::EndsWith {
+            expr: Box::new(self.into_node()),
+            literal: literal.into(),
+        })
+    }
+}
+
+impl<X: IntoExpr<Type = String>> Text for X {}
+
+/// A bound value as an expression.
+pub fn val<T: SqlType>(value: T) -> Expr<(), T, NotNull> {
+    Expr::from_node(Node::Bind(value.to_bind()))
+}
+
+/// `COUNT(*)`.
+pub fn count() -> Expr<(), i64, NotNull> {
+    Expr::from_node(Node::CountStar)
+}
+
+/// `COUNT(expr)`: the rows where `expr` is not NULL.
+pub fn count_of<X: IntoExpr>(expr: X) -> Expr<Agg<X::Scope>, i64, NotNull> {
+    Expr::from_node(Node::Func(Func::Count, vec![expr.into_node()]))
+}
+
+/// `COUNT(DISTINCT expr)`.
+pub fn count_distinct<X: IntoExpr>(expr: X) -> Expr<Agg<X::Scope>, i64, NotNull> {
+    Expr::from_node(Node::Func(Func::CountDistinct, vec![expr.into_node()]))
+}
+
+/// A type `SUM` is defined for, and the type of the sum.
+pub trait Summable: SqlType {
+    /// The Rust type of the sum.
+    type Sum: SqlType;
+    #[doc(hidden)]
+    const CAST: Option<LogicalType>;
+}
+
+impl Summable for i16 {
+    type Sum = i64;
+    const CAST: Option<LogicalType> = Some(LogicalType::BigInt);
+}
+impl Summable for i32 {
+    type Sum = i64;
+    const CAST: Option<LogicalType> = Some(LogicalType::BigInt);
+}
+impl Summable for i64 {
+    type Sum = i64;
+    const CAST: Option<LogicalType> = Some(LogicalType::BigInt);
+}
+impl Summable for f32 {
+    type Sum = f64;
+    const CAST: Option<LogicalType> = Some(LogicalType::Double);
+}
+impl Summable for f64 {
+    type Sum = f64;
+    const CAST: Option<LogicalType> = Some(LogicalType::Double);
+}
+impl Summable for Decimal {
+    type Sum = Decimal;
+    const CAST: Option<LogicalType> = None;
+}
+
+/// `SUM(expr)`; NULL over no rows. Integer sums are cast to 64 bits, so a sum that
+/// does not fit is an error rather than a silent change of type.
+pub fn sum<X>(expr: X) -> Expr<Agg<X::Scope>, <X::Type as Summable>::Sum, Nullable>
+where
+    X: IntoExpr,
+    X::Type: Summable,
+{
+    let node = Node::Func(Func::Sum, vec![expr.into_node()]);
+    Expr::from_node(match <X::Type as Summable>::CAST {
+        Some(to) => Node::Cast(Box::new(node), to),
+        None => node,
+    })
+}
+
+/// `AVG(expr)` as a double; NULL over no rows.
+pub fn avg<X>(expr: X) -> Expr<Agg<X::Scope>, f64, Nullable>
+where
+    X: IntoExpr,
+    X::Type: Summable,
+{
+    let node = Node::Func(Func::Avg, vec![expr.into_node()]);
+    Expr::from_node(Node::Cast(Box::new(node), LogicalType::Double))
+}
+
+/// `MIN(expr)`; NULL over no rows.
+pub fn min<X: IntoExpr>(expr: X) -> Expr<Agg<X::Scope>, X::Type, Nullable> {
+    Expr::from_node(Node::Func(Func::Min, vec![expr.into_node()]))
+}
+
+/// `MAX(expr)`; NULL over no rows.
+pub fn max<X: IntoExpr>(expr: X) -> Expr<Agg<X::Scope>, X::Type, Nullable> {
+    Expr::from_node(Node::Func(Func::Max, vec![expr.into_node()]))
+}
+
+/// `COALESCE(expr, fallback)`: never NULL.
+pub fn coalesce<X, V>(expr: X, fallback: V) -> Expr<X::Scope, X::Type, NotNull>
+where
+    X: IntoExpr,
+    V: Value<X, X::Type>,
+{
+    Expr::from_node(Node::Func(
+        Func::Coalesce,
+        vec![expr.into_node(), Node::Bind(fallback.into_bind())],
+    ))
+}
+
+/// `lower(expr)`.
+pub fn lower<X: IntoExpr<Type = String>>(expr: X) -> Expr<X::Scope, String, X::Null> {
+    Expr::from_node(Node::Func(Func::Lower, vec![expr.into_node()]))
+}
+
+/// `upper(expr)`.
+pub fn upper<X: IntoExpr<Type = String>>(expr: X) -> Expr<X::Scope, String, X::Null> {
+    Expr::from_node(Node::Func(Func::Upper, vec![expr.into_node()]))
+}
+
+/// `length(expr)` in characters.
+pub fn length<X: IntoExpr<Type = String>>(expr: X) -> Expr<X::Scope, i64, X::Null> {
+    Expr::from_node(Node::Cast(
+        Box::new(Node::Func(Func::Length, vec![expr.into_node()])),
+        LogicalType::BigInt,
+    ))
+}
+
+/// Arithmetic between an expression and an operand; used by the operator impls that
+/// `#[model]` generates for numeric columns.
+#[doc(hidden)]
+pub fn arithmetic<X, V>(left: X, op: BinOp, right: V) -> Expr<V::Out, X::Type, X::Null>
+where
+    X: IntoExpr,
+    V: Operand<X, X::Type>,
+{
+    Expr::from_node(left.into_node().binary(op, right.operand_node()))
+}
+
+macro_rules! expr_arithmetic {
+    ($($trait:ident, $method:ident, $op:ident;)+) => {
+        $(
+            impl<S, T, N, V> std::ops::$trait<V> for Expr<S, T, N>
+            where
+                T: SqlType,
+                N: Nullability,
+                V: Operand<Expr<S, T, N>, T>,
+            {
+                type Output = Expr<V::Out, T, N>;
+                fn $method(self, rhs: V) -> Self::Output {
+                    arithmetic(self, BinOp::$op, rhs)
+                }
+            }
+        )+
+    };
+}
+
+expr_arithmetic! {
+    Add, add, Add;
+    Sub, sub, Sub;
+    Mul, mul, Mul;
+    Div, div, Div;
+}

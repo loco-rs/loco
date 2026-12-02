@@ -1,0 +1,206 @@
+//! SQLite through sqlx.
+
+use std::str::FromStr;
+
+use sqlx::Row as _;
+use sqlx::sqlite::{SqliteConnectOptions, SqlitePoolOptions, SqliteRow};
+
+use super::{PoolConfig, Row, RowInner, translate};
+use crate::ast::Statement;
+use crate::error::{Error, Result};
+use crate::exec::Dialect;
+use crate::types::{Bind, Date, Decimal, NaiveDateTime, Time, Timestamp, Uuid};
+
+const TIMESTAMP_FORMAT: &str = "%Y-%m-%d %H:%M:%S%.6f";
+const DATE_FORMAT: &str = "%Y-%m-%d";
+const TIME_FORMAT: &str = "%H:%M:%S%.6f";
+
+pub(super) async fn connect(config: &PoolConfig) -> Result<sqlx::SqlitePool> {
+    let in_memory = config.url.contains(":memory:") || config.url.contains("mode=memory");
+    let mut options = SqliteConnectOptions::from_str(&config.url)
+        .map_err(|e| Error::Configuration(e.to_string()))?
+        .foreign_keys(true)
+        .pragma("case_sensitive_like", "ON");
+    if let Some(timeout) = config.lock_timeout {
+        options = options.busy_timeout(timeout);
+    }
+    if !in_memory {
+        options = options.create_if_missing(true);
+    }
+    let mut pool = SqlitePoolOptions::new().acquire_timeout(config.acquire_timeout);
+    if in_memory {
+        // Every connection to `:memory:` is its own database: keep exactly one and
+        // never retire it.
+        pool = pool.max_connections(1).min_connections(1).idle_timeout(None).max_lifetime(None);
+    } else {
+        pool = pool
+            .max_connections(config.max_connections)
+            .min_connections(config.min_connections)
+            .idle_timeout(config.idle_timeout)
+            .max_lifetime(config.max_lifetime);
+    }
+    pool.connect_with(options).await.map_err(|e| translate(e, Dialect::Sqlite))
+}
+
+type Query = sqlx::query::Query<'static, sqlx::Sqlite, <sqlx::Sqlite as sqlx::Database>::Arguments>;
+
+fn prepare(statement: Statement) -> Result<Query> {
+    let mut query: Query = sqlx::query(sqlx::AssertSqlSafe(statement.sql));
+    for bind in statement.binds {
+        query = match bind {
+            Bind::Null(_) => query.bind(None::<i64>),
+            Bind::Bool(v) => query.bind(v),
+            Bind::I16(v) => query.bind(i64::from(v)),
+            Bind::I32(v) => query.bind(i64::from(v)),
+            Bind::I64(v) => query.bind(v),
+            Bind::F32(v) => query.bind(f64::from(v)),
+            Bind::F64(v) => query.bind(v),
+            Bind::Text(v) => query.bind(v),
+            Bind::Bytes(v) => query.bind(v),
+            Bind::Timestamp(v) => query.bind(v.naive_utc().format(TIMESTAMP_FORMAT).to_string()),
+            Bind::NaiveDateTime(v) => query.bind(v.format(TIMESTAMP_FORMAT).to_string()),
+            Bind::Date(v) => query.bind(v.format(DATE_FORMAT).to_string()),
+            Bind::Time(v) => query.bind(v.format(TIME_FORMAT).to_string()),
+            Bind::Uuid(v) => query.bind(v.hyphenated().to_string()),
+            Bind::Decimal(v) => query.bind(v.to_string()),
+            Bind::Json(v) => query.bind(v.to_string()),
+            Bind::Unencodable(message) => return Err(Error::Configuration(message)),
+        };
+    }
+    Ok(query)
+}
+
+pub(super) async fn fetch<'c, X>(executor: X, statement: Statement) -> Result<Vec<Row>>
+where
+    X: sqlx::Executor<'c, Database = sqlx::Sqlite>,
+{
+    let query = prepare(statement)?;
+    let rows = query.fetch_all(executor).await.map_err(|e| translate(e, Dialect::Sqlite))?;
+    Ok(rows.into_iter().map(|row| Row(RowInner::Sqlite(row))).collect())
+}
+
+pub(super) async fn execute<'c, X>(executor: X, statement: Statement) -> Result<u64>
+where
+    X: sqlx::Executor<'c, Database = sqlx::Sqlite>,
+{
+    let query = prepare(statement)?;
+    let done = query.execute(executor).await.map_err(|e| translate(e, Dialect::Sqlite))?;
+    Ok(done.rows_affected())
+}
+
+fn fail(index: usize, error: impl std::fmt::Display) -> Error {
+    Error::decode(index, error.to_string())
+}
+
+fn text(row: &SqliteRow, index: usize) -> Result<Option<String>> {
+    row.try_get_unchecked::<Option<String>, _>(index).map_err(|e| fail(index, e))
+}
+
+pub(super) fn get_i64(row: &SqliteRow, index: usize) -> Result<Option<i64>> {
+    row.try_get_unchecked::<Option<i64>, _>(index).map_err(|e| fail(index, e))
+}
+
+pub(super) fn get_bool(row: &SqliteRow, index: usize) -> Result<Option<bool>> {
+    Ok(get_i64(row, index)?.map(|v| v != 0))
+}
+
+pub(super) fn get_i16(row: &SqliteRow, index: usize) -> Result<Option<i16>> {
+    match get_i64(row, index)? {
+        None => Ok(None),
+        Some(v) => i16::try_from(v).map(Some).map_err(|_| fail(index, format!("{v} does not fit i16"))),
+    }
+}
+
+pub(super) fn get_i32(row: &SqliteRow, index: usize) -> Result<Option<i32>> {
+    match get_i64(row, index)? {
+        None => Ok(None),
+        Some(v) => i32::try_from(v).map(Some).map_err(|_| fail(index, format!("{v} does not fit i32"))),
+    }
+}
+
+pub(super) fn get_f64(row: &SqliteRow, index: usize) -> Result<Option<f64>> {
+    row.try_get_unchecked::<Option<f64>, _>(index).map_err(|e| fail(index, e))
+}
+
+pub(super) fn get_f32(row: &SqliteRow, index: usize) -> Result<Option<f32>> {
+    Ok(get_f64(row, index)?.map(|v| v as f32))
+}
+
+pub(super) fn get_string(row: &SqliteRow, index: usize) -> Result<Option<String>> {
+    text(row, index)
+}
+
+pub(super) fn get_bytes(row: &SqliteRow, index: usize) -> Result<Option<Vec<u8>>> {
+    row.try_get_unchecked::<Option<Vec<u8>>, _>(index).map_err(|e| fail(index, e))
+}
+
+fn parse_naive(index: usize, value: &str) -> Result<NaiveDateTime> {
+    NaiveDateTime::parse_from_str(value, "%Y-%m-%d %H:%M:%S%.f")
+        .or_else(|_| NaiveDateTime::parse_from_str(value, "%Y-%m-%dT%H:%M:%S%.f"))
+        .map_err(|e| fail(index, format!("`{value}` is not a timestamp: {e}")))
+}
+
+pub(super) fn get_timestamp(row: &SqliteRow, index: usize) -> Result<Option<Timestamp>> {
+    match text(row, index)? {
+        None => Ok(None),
+        Some(value) => {
+            if let Ok(parsed) = chrono::DateTime::parse_from_rfc3339(&value) {
+                return Ok(Some(parsed.with_timezone(&chrono::Utc)));
+            }
+            Ok(Some(parse_naive(index, &value)?.and_utc()))
+        }
+    }
+}
+
+pub(super) fn get_naive_datetime(row: &SqliteRow, index: usize) -> Result<Option<NaiveDateTime>> {
+    match text(row, index)? {
+        None => Ok(None),
+        Some(value) => Ok(Some(parse_naive(index, &value)?)),
+    }
+}
+
+pub(super) fn get_date(row: &SqliteRow, index: usize) -> Result<Option<Date>> {
+    match text(row, index)? {
+        None => Ok(None),
+        Some(value) => Date::parse_from_str(&value, DATE_FORMAT)
+            .map(Some)
+            .map_err(|e| fail(index, format!("`{value}` is not a date: {e}"))),
+    }
+}
+
+pub(super) fn get_time(row: &SqliteRow, index: usize) -> Result<Option<Time>> {
+    match text(row, index)? {
+        None => Ok(None),
+        Some(value) => Time::parse_from_str(&value, "%H:%M:%S%.f")
+            .map(Some)
+            .map_err(|e| fail(index, format!("`{value}` is not a time: {e}"))),
+    }
+}
+
+pub(super) fn get_uuid(row: &SqliteRow, index: usize) -> Result<Option<Uuid>> {
+    match text(row, index)? {
+        None => Ok(None),
+        Some(value) => Uuid::parse_str(&value)
+            .map(Some)
+            .map_err(|e| fail(index, format!("`{value}` is not a UUID: {e}"))),
+    }
+}
+
+pub(super) fn get_decimal(row: &SqliteRow, index: usize) -> Result<Option<Decimal>> {
+    match text(row, index)? {
+        None => Ok(None),
+        Some(value) => Decimal::from_str(&value)
+            .or_else(|_| Decimal::from_scientific(&value))
+            .map(Some)
+            .map_err(|e| fail(index, format!("`{value}` is not a decimal: {e}"))),
+    }
+}
+
+pub(super) fn get_json(row: &SqliteRow, index: usize) -> Result<Option<serde_json::Value>> {
+    match text(row, index)? {
+        None => Ok(None),
+        Some(value) => serde_json::from_str(&value)
+            .map(Some)
+            .map_err(|e| fail(index, format!("stored text is not JSON: {e}"))),
+    }
+}

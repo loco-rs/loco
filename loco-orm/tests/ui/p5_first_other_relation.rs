@@ -1,0 +1,10 @@
+include!("support/models.rs");
+
+#[allow(dead_code)]
+async fn case(db: &Db) {
+    if let Some(post) = Post::query().with(Post::comments).first(db).await.unwrap() {
+        let _ = post.user();
+    }
+}
+
+fn main() {}

@@ -1,0 +1,1583 @@
+//! Procedural macros for loco-orm. Applications use them through `loco_orm::prelude`.
+//!
+//! `#[model]` generates everything listed in SPEC §2.5 for one struct; `#[db_enum]`
+//! maps a unit enum to a text column.
+
+use proc_macro::TokenStream;
+use proc_macro2::{Span, TokenStream as Tokens};
+use quote::{ToTokens, format_ident, quote};
+use syn::ext::IdentExt;
+use syn::parse::{Parse, ParseStream};
+use syn::punctuated::Punctuated;
+use syn::spanned::Spanned;
+use syn::{
+    Attribute, Error, Expr, ExprLit, Fields, GenericArgument, Ident, ItemEnum, ItemStruct, Lit,
+    Meta, PathArguments, Result, Token, Type, Visibility,
+};
+
+/// Generate the model traits, column and relation constants, the create shape, the
+/// changeset setters and the loaded wrapper for a struct.
+#[proc_macro_attribute]
+pub fn model(args: TokenStream, input: TokenStream) -> TokenStream {
+    match model_impl(args.into(), input.into()) {
+        Ok(tokens) => tokens.into(),
+        Err(error) => error.to_compile_error().into(),
+    }
+}
+
+/// Map a unit enum to a text column holding the snake_case variant name.
+#[proc_macro_attribute]
+pub fn db_enum(args: TokenStream, input: TokenStream) -> TokenStream {
+    match db_enum_impl(args.into(), input.into()) {
+        Ok(tokens) => tokens.into(),
+        Err(error) => error.to_compile_error().into(),
+    }
+}
+
+// ---------------------------------------------------------------------------
+// names
+
+fn snake_case(name: &str) -> String {
+    let mut out = String::new();
+    for (i, ch) in name.chars().enumerate() {
+        if ch.is_uppercase() {
+            if i > 0 {
+                out.push('_');
+            }
+            out.extend(ch.to_lowercase());
+        } else {
+            out.push(ch);
+        }
+    }
+    out
+}
+
+/// The fixed inflector of SPEC §2.1, applied to the last word.
+fn pluralize(snake: &str) -> String {
+    let (head, last) = match snake.rfind('_') {
+        Some(at) => (&snake[..=at], &snake[at + 1..]),
+        None => ("", snake),
+    };
+    let irregular = [
+        ("person", "people"),
+        ("man", "men"),
+        ("woman", "women"),
+        ("child", "children"),
+        ("mouse", "mice"),
+        ("sheep", "sheep"),
+        ("fish", "fish"),
+        ("series", "series"),
+        ("species", "species"),
+    ];
+    for (singular, plural) in irregular {
+        if last == singular {
+            return format!("{head}{plural}");
+        }
+    }
+    let vowel = |c: char| matches!(c, 'a' | 'e' | 'i' | 'o' | 'u');
+    let chars: Vec<char> = last.chars().collect();
+    let n = chars.len();
+    let plural = if last.ends_with('s')
+        || last.ends_with('x')
+        || last.ends_with('z')
+        || last.ends_with("ch")
+        || last.ends_with("sh")
+    {
+        format!("{last}es")
+    } else if n >= 2 && chars[n - 1] == 'y' && !vowel(chars[n - 2]) {
+        format!("{}ies", &last[..last.len() - 1])
+    } else {
+        format!("{last}s")
+    };
+    format!("{head}{plural}")
+}
+
+fn type_text(ty: &Type) -> String {
+    ty.to_token_stream().to_string().replace(' ', "")
+}
+
+fn option_inner(ty: &Type) -> Option<&Type> {
+    let Type::Path(path) = ty else { return None };
+    if path.qself.is_some() {
+        return None;
+    }
+    let last = path.path.segments.last()?;
+    if last.ident != "Option" {
+        return None;
+    }
+    let PathArguments::AngleBracketed(args) = &last.arguments else { return None };
+    if args.args.len() != 1 {
+        return None;
+    }
+    match args.args.first()? {
+        GenericArgument::Type(inner) => Some(inner),
+        _ => None,
+    }
+}
+
+fn last_ident(ty: &Type) -> Option<String> {
+    match ty {
+        Type::Path(path) => path.path.segments.last().map(|s| s.ident.to_string()),
+        _ => None,
+    }
+}
+
+fn is_numeric(ty: &Type) -> bool {
+    matches!(
+        last_ident(ty).as_deref(),
+        Some("i16" | "i32" | "i64" | "f32" | "f64" | "Decimal")
+    )
+}
+
+/// Names a field may not have because a model verb or a generated item uses them
+/// (SPEC §2.6).
+const RESERVED: &[&str] = &[
+    "new", "query", "filter", "none", "all", "find", "find_by", "find_many", "count", "change",
+    "delete", "reload", "related", "key", "create", "update", "into_model",
+];
+
+// ---------------------------------------------------------------------------
+// parsing
+
+struct ModelArgs {
+    table: Option<String>,
+}
+
+fn string_value(expr: &Expr) -> Result<String> {
+    match expr {
+        Expr::Lit(ExprLit { lit: Lit::Str(text), .. }) => Ok(text.value()),
+        other => Err(Error::new(other.span(), "expected a string literal")),
+    }
+}
+
+fn parse_model_args(args: Tokens) -> Result<ModelArgs> {
+    let mut out = ModelArgs { table: None };
+    if args.is_empty() {
+        return Ok(out);
+    }
+    let metas = syn::parse::Parser::parse2(Punctuated::<Meta, Token![,]>::parse_terminated, args)?;
+    for meta in metas {
+        let name = meta.path().get_ident().map(|i| i.to_string()).unwrap_or_default();
+        match (name.as_str(), &meta) {
+            ("table", Meta::NameValue(pair)) => out.table = Some(string_value(&pair.value)?),
+            ("key", _) => {
+                // TODO(spec §2.2): composite keys and `key = none`.
+                return Err(Error::new(
+                    meta.span(),
+                    "`#[model(key = ..)]` is not supported yet: declare a single key field named `id` or marked `#[key]`",
+                ));
+            }
+            ("schema" | "view" | "hooks" | "validate", _) => {
+                // TODO(spec §2.2): schema, view, hooks, validate.
+                return Err(Error::new(
+                    meta.span(),
+                    format!("`#[model({name})]` is not supported yet"),
+                ));
+            }
+            _ => {
+                return Err(Error::new(
+                    meta.span(),
+                    "unknown `#[model]` option; expected `table = \"..\"`",
+                ));
+            }
+        }
+    }
+    Ok(out)
+}
+
+#[derive(Clone, Copy, PartialEq)]
+enum RelationKind {
+    BelongsTo,
+    HasMany,
+    HasOne,
+}
+
+struct RelationDecl {
+    kind: RelationKind,
+    name: Ident,
+    target: Type,
+    foreign_key: Option<Ident>,
+}
+
+struct RelationBody {
+    name: Ident,
+    target: Type,
+    options: Vec<(Ident, Expr)>,
+}
+
+impl Parse for RelationBody {
+    fn parse(input: ParseStream<'_>) -> Result<Self> {
+        let name: Ident = input.parse()?;
+        input.parse::<Token![:]>()?;
+        let target: Type = input.parse()?;
+        let mut options = Vec::new();
+        while input.peek(Token![,]) {
+            input.parse::<Token![,]>()?;
+            if input.is_empty() {
+                break;
+            }
+            let key = Ident::parse_any(input)?;
+            input.parse::<Token![=]>()?;
+            let value: Expr = input.parse()?;
+            options.push((key, value));
+        }
+        Ok(Self { name, target, options })
+    }
+}
+
+fn parse_relation(attr: &Attribute, kind: RelationKind) -> Result<RelationDecl> {
+    let body: RelationBody = attr.parse_args()?;
+    let mut foreign_key = None;
+    for (key, value) in body.options {
+        if key == "foreign_key" {
+            match value {
+                Expr::Path(path) if path.path.get_ident().is_some() => {
+                    foreign_key = path.path.get_ident().cloned();
+                }
+                other => {
+                    return Err(Error::new(other.span(), "expected a field name"));
+                }
+            }
+        } else {
+            // TODO(spec §5.1): through, source, source_type, as, dependent, inverse_of,
+            // counter_cache, touch, optional.
+            return Err(Error::new(
+                key.span(),
+                format!("relation option `{key}` is not supported yet"),
+            ));
+        }
+    }
+    Ok(RelationDecl { kind, name: body.name, target: body.target, foreign_key })
+}
+
+struct MorphTarget {
+    ty: Type,
+    variant: Ident,
+    stored: String,
+}
+
+struct MorphInfo {
+    key_enum: Ident,
+    record_enum: Ident,
+    targets: Vec<MorphTarget>,
+}
+
+enum FieldKind {
+    Plain,
+    Morph(MorphInfo),
+}
+
+struct FieldInfo {
+    ident: Ident,
+    /// The type without `Option`.
+    ty: Type,
+    nullable: bool,
+    column: String,
+    key: bool,
+    has_default: bool,
+    managed: bool,
+    kind: FieldKind,
+}
+
+impl FieldInfo {
+    fn required(&self) -> bool {
+        !self.nullable && !self.has_default && !self.managed && !self.key
+    }
+
+    fn width(&self) -> usize {
+        match self.kind {
+            FieldKind::Plain => 1,
+            FieldKind::Morph(_) => 2,
+        }
+    }
+}
+
+fn parse_morph(attr: &Attribute, field_ty: &Type) -> Result<MorphInfo> {
+    let metas = attr.parse_args_with(Punctuated::<Meta, Token![,]>::parse_terminated)?;
+    let mut targets = Vec::new();
+    for meta in metas {
+        let (path, stored) = match &meta {
+            Meta::Path(path) => (path.clone(), None),
+            Meta::NameValue(pair) => (pair.path.clone(), Some(string_value(&pair.value)?)),
+            Meta::List(list) => {
+                return Err(Error::new(list.span(), "expected `Model` or `Model = \"stored\"`"));
+            }
+        };
+        let Some(last) = path.segments.last() else {
+            return Err(Error::new(path.span(), "expected a model"));
+        };
+        let variant = last.ident.clone();
+        let stored = stored.unwrap_or_else(|| variant.to_string());
+        let ty: Type = syn::parse2(path.to_token_stream())?;
+        targets.push(MorphTarget { ty, variant, stored });
+    }
+    if targets.is_empty() {
+        return Err(Error::new(attr.span(), "`#[morph_to]` needs at least one target model"));
+    }
+    let Some(name) = last_ident(field_ty) else {
+        return Err(Error::new(field_ty.span(), "a `#[morph_to]` field needs a named enum type"));
+    };
+    let key_enum = Ident::new(&name, field_ty.span());
+    let record_enum = format_ident!("{}Record", name);
+    Ok(MorphInfo { key_enum, record_enum, targets })
+}
+
+fn parse_field(field: &mut syn::Field) -> Result<FieldInfo> {
+    let Some(ident) = field.ident.clone() else {
+        return Err(Error::new(field.span(), "`#[model]` needs named fields"));
+    };
+    let name = ident.unraw().to_string();
+    if RESERVED.contains(&name.as_str()) {
+        return Err(Error::new(
+            ident.span(),
+            format!(
+                "field `{name}` collides with a model verb; rename the field and keep the column with `#[column(name = \"{name}\")]`"
+            ),
+        ));
+    }
+    let mut column = name.clone();
+    let mut key = name == "id";
+    let mut has_default = false;
+    let mut unmanaged = false;
+    let mut morph_attr = None;
+    let mut kept = Vec::new();
+    for attr in std::mem::take(&mut field.attrs) {
+        if attr.path().is_ident("column") {
+            let metas = attr.parse_args_with(Punctuated::<Meta, Token![,]>::parse_terminated)?;
+            for meta in metas {
+                let option = meta.path().get_ident().map(|i| i.to_string()).unwrap_or_default();
+                match (option.as_str(), &meta) {
+                    ("default", Meta::Path(_)) => has_default = true,
+                    ("name", Meta::NameValue(pair)) => column = string_value(&pair.value)?,
+                    // TODO(spec §2.3, §9): char(n), max_len and decimal(p, s) are accepted
+                    // and not yet checked before send.
+                    ("char" | "decimal", Meta::List(_)) | ("max_len", Meta::NameValue(_)) => {}
+                    _ => {
+                        return Err(Error::new(meta.span(), "unknown `#[column]` option"));
+                    }
+                }
+            }
+        } else if attr.path().is_ident("key") {
+            key = true;
+        } else if attr.path().is_ident("morph_to") {
+            morph_attr = Some(attr);
+        } else if attr.path().is_ident("timestamp") {
+            unmanaged = true;
+        } else if attr.path().is_ident("lock_version")
+            || attr.path().is_ident("soft_delete")
+            || attr.path().is_ident("validate")
+        {
+            // TODO(spec §6.5, §6.7, §6.8): lock_version, soft_delete, validate.
+            return Err(Error::new(attr.span(), "this field attribute is not supported yet"));
+        } else {
+            kept.push(attr);
+        }
+    }
+    field.attrs = kept;
+    let (ty, nullable) = match option_inner(&field.ty) {
+        Some(inner) => (inner.clone(), true),
+        None => (field.ty.clone(), false),
+    };
+    let managed = !unmanaged && !nullable && (name == "created_at" || name == "updated_at");
+    let kind = match morph_attr {
+        Some(attr) => {
+            if nullable {
+                // TODO(spec §5.5): `Option<Morph>` (both columns nullable together).
+                return Err(Error::new(
+                    field.ty.span(),
+                    "an optional `#[morph_to]` field is not supported yet",
+                ));
+            }
+            FieldKind::Morph(parse_morph(&attr, &ty)?)
+        }
+        None => FieldKind::Plain,
+    };
+    Ok(FieldInfo { ident, ty, nullable, column, key, has_default, managed, kind })
+}
+
+// ---------------------------------------------------------------------------
+// #[model]
+
+fn model_impl(args: Tokens, input: Tokens) -> Result<Tokens> {
+    let args = parse_model_args(args)?;
+    let mut item: ItemStruct = syn::parse2(input)?;
+    if !item.generics.params.is_empty() {
+        return Err(Error::new(item.generics.span(), "`#[model]` structs cannot be generic"));
+    }
+
+    let mut relations = Vec::new();
+    let mut kept = Vec::new();
+    for attr in std::mem::take(&mut item.attrs) {
+        if attr.path().is_ident("belongs_to") {
+            relations.push(parse_relation(&attr, RelationKind::BelongsTo)?);
+        } else if attr.path().is_ident("has_many") {
+            relations.push(parse_relation(&attr, RelationKind::HasMany)?);
+        } else if attr.path().is_ident("has_one") {
+            relations.push(parse_relation(&attr, RelationKind::HasOne)?);
+        } else {
+            kept.push(attr);
+        }
+    }
+    item.attrs = kept;
+
+    let Fields::Named(named) = &mut item.fields else {
+        return Err(Error::new(item.ident.span(), "`#[model]` needs a struct with named fields"));
+    };
+    let mut fields = Vec::new();
+    for field in named.named.iter_mut() {
+        fields.push(parse_field(field)?);
+    }
+
+    let keys: Vec<&FieldInfo> = fields.iter().filter(|f| f.key).collect();
+    if keys.len() != 1 {
+        // TODO(spec §2.2): composite keys and tables without a key.
+        return Err(Error::new(
+            item.ident.span(),
+            "`#[model]` needs exactly one key: a field named `id` or one marked `#[key]`",
+        ));
+    }
+    let key = keys[0];
+    if key.nullable || matches!(key.kind, FieldKind::Morph(_)) {
+        return Err(Error::new(key.ident.span(), "the key field must be a plain NOT NULL column"));
+    }
+    for relation in &relations {
+        let name = relation.name.to_string();
+        if RESERVED.contains(&name.as_str()) || fields.iter().any(|f| f.ident == relation.name) {
+            return Err(Error::new(
+                relation.name.span(),
+                format!("relation `{name}` collides with a field or a model verb"),
+            ));
+        }
+    }
+
+    let generator = Generator::new(&item, &args, &fields, &relations, key);
+    let generated = generator.generate()?;
+    Ok(quote! {
+        #[derive(::core::clone::Clone, ::core::fmt::Debug, ::core::cmp::PartialEq)]
+        #item
+        #generated
+    })
+}
+
+struct Generator<'a> {
+    vis: &'a Visibility,
+    model: &'a Ident,
+    model_name: String,
+    table: String,
+    module: Ident,
+    new_shape: Ident,
+    changes_trait: Ident,
+    loaded: Ident,
+    fields: &'a [FieldInfo],
+    relations: &'a [RelationDecl],
+    key: &'a FieldInfo,
+}
+
+impl<'a> Generator<'a> {
+    fn new(
+        item: &'a ItemStruct,
+        args: &ModelArgs,
+        fields: &'a [FieldInfo],
+        relations: &'a [RelationDecl],
+        key: &'a FieldInfo,
+    ) -> Self {
+        let model = &item.ident;
+        let model_name = model.to_string();
+        let snake = snake_case(&model_name);
+        let table = args.table.clone().unwrap_or_else(|| pluralize(&snake));
+        Self {
+            vis: &item.vis,
+            model,
+            model_name: model_name.clone(),
+            table,
+            module: Ident::new(&snake, model.span()),
+            new_shape: format_ident!("New{}", model_name),
+            changes_trait: format_ident!("{}Changes", model_name),
+            loaded: format_ident!("Loaded{}", model_name),
+            fields,
+            relations,
+            key,
+        }
+    }
+
+    fn generate(&self) -> Result<Tokens> {
+        let model_impl = self.model_impl();
+        let module = self.module()?;
+        let consts = self.consts();
+        let new_shape = self.new_shape();
+        let changes = self.changes();
+        let loaded = self.loaded();
+        let morphs = self.morph_enums();
+        Ok(quote! {
+            #model_impl
+            #module
+            #consts
+            #new_shape
+            #changes
+            #loaded
+            #morphs
+        })
+    }
+
+    fn required(&self) -> Vec<&FieldInfo> {
+        self.fields.iter().filter(|f| f.required()).collect()
+    }
+
+    // -- impl Model, Keyed, Writable --------------------------------------
+
+    fn model_impl(&self) -> Tokens {
+        let p = quote!(::loco_orm::__private);
+        let model = self.model;
+        let model_name = &self.model_name;
+        let table = &self.table;
+        let loaded = &self.loaded;
+        let new_shape = &self.new_shape;
+
+        let mut infos = Vec::new();
+        let mut decodes = Vec::new();
+        let mut binds = Vec::new();
+        let mut offset = 0usize;
+        for field in self.fields {
+            let ident = &field.ident;
+            let field_name = ident.unraw().to_string();
+            let ty = &field.ty;
+            let column = &field.column;
+            let nullable = field.nullable;
+            let has_default = field.has_default || field.key || field.managed;
+            let is_key = field.key;
+            match &field.kind {
+                FieldKind::Plain => {
+                    infos.push(quote! {
+                        #p::ColumnInfo {
+                            name: #column,
+                            field: #field_name,
+                            logical: <#ty as #p::SqlType>::LOGICAL,
+                            nullable: #nullable,
+                            has_default: #has_default,
+                            primary_key: #is_key,
+                        }
+                    });
+                    if nullable {
+                        decodes.push(quote! {
+                            #ident: #p::decode_nullable::<#ty>(row, start + #offset, #model_name, #column)?
+                        });
+                        binds.push(quote! {
+                            match &self.#ident {
+                                ::core::option::Option::Some(value) => #p::SqlType::to_bind(value),
+                                ::core::option::Option::None => {
+                                    #p::Bind::Null(<#ty as #p::SqlType>::LOGICAL)
+                                }
+                            }
+                        });
+                    } else {
+                        decodes.push(quote! {
+                            #ident: #p::decode_required::<#ty>(row, start + #offset, #model_name, #column)?
+                        });
+                        binds.push(quote! { #p::SqlType::to_bind(&self.#ident) });
+                    }
+                }
+                FieldKind::Morph(morph) => {
+                    let type_column = format!("{column}_type");
+                    let id_column = format!("{column}_id");
+                    let key_enum = &morph.key_enum;
+                    let first = &morph.targets[0].ty;
+                    infos.push(quote! {
+                        #p::ColumnInfo {
+                            name: #type_column,
+                            field: #field_name,
+                            logical: #p::LogicalType::Text,
+                            nullable: false,
+                            has_default: false,
+                            primary_key: false,
+                        }
+                    });
+                    infos.push(quote! {
+                        #p::ColumnInfo {
+                            name: #id_column,
+                            field: #field_name,
+                            logical: <<#first as #p::Keyed>::Key as #p::SqlType>::LOGICAL,
+                            nullable: false,
+                            has_default: false,
+                            primary_key: false,
+                        }
+                    });
+                    let id_offset = offset + 1;
+                    let arms = morph.targets.iter().map(|target| {
+                        let stored = &target.stored;
+                        let variant = &target.variant;
+                        let target_ty = &target.ty;
+                        quote! {
+                            #stored => #key_enum::#variant(#p::decode_required::<
+                                <#target_ty as #p::Keyed>::Key,
+                            >(row, start + #id_offset, #model_name, #id_column)?)
+                        }
+                    });
+                    decodes.push(quote! {
+                        #ident: {
+                            let stored = #p::decode_required::<::std::string::String>(
+                                row, start + #offset, #model_name, #type_column,
+                            )?;
+                            match stored.as_str() {
+                                #(#arms,)*
+                                other => {
+                                    return ::core::result::Result::Err(#p::Error::Decode {
+                                        model: #model_name,
+                                        column: ::std::string::String::from(#type_column),
+                                        message: ::std::format!("`{}` is not one of the declared targets", other),
+                                    });
+                                }
+                            }
+                        }
+                    });
+                    let type_arms = morph.targets.iter().map(|target| {
+                        let stored = &target.stored;
+                        let variant = &target.variant;
+                        quote! {
+                            #key_enum::#variant(_) => {
+                                #p::Bind::Text(::std::string::String::from(#stored))
+                            }
+                        }
+                    });
+                    let id_arms = morph.targets.iter().map(|target| {
+                        let variant = &target.variant;
+                        quote! { #key_enum::#variant(id) => #p::SqlType::to_bind(id) }
+                    });
+                    binds.push(quote! { match &self.#ident { #(#type_arms,)* } });
+                    binds.push(quote! { match &self.#ident { #(#id_arms,)* } });
+                }
+            }
+            offset += field.width();
+        }
+
+        let managed = |name: &str| match self.fields.iter().find(|f| f.managed && f.ident == name) {
+            Some(field) => {
+                let column = &field.column;
+                quote!(::core::option::Option::Some(#column))
+            }
+            None => quote!(::core::option::Option::None),
+        };
+        let created_at = managed("created_at");
+        let updated_at = managed("updated_at");
+
+        let key_ident = &self.key.ident;
+        let key_ty = &self.key.ty;
+        let key_column = &self.key.column;
+        let state = self.required().iter().map(|_| quote!(#p::Unset)).collect::<Vec<_>>();
+        let state = quote!((#(#state,)*));
+
+        quote! {
+            impl #p::Model for #model {
+                const NAME: &'static str = #model_name;
+                const TABLE: &'static str = #table;
+                const COLUMNS: &'static [#p::ColumnInfo] = &[#(#infos,)*];
+                const CREATED_AT: ::core::option::Option<&'static str> = #created_at;
+                const UPDATED_AT: ::core::option::Option<&'static str> = #updated_at;
+
+                type Write = #p::SingleStatement;
+                type Loaded<L: #p::LoadSet<Self>> = #loaded<L>;
+
+                fn __loaded<L: #p::LoadSet<Self>>(model: Self, values: L::Values) -> #loaded<L> {
+                    #loaded { model, values }
+                }
+
+                fn __from_row(row: &#p::Row, start: usize) -> #p::Result<Self> {
+                    ::core::result::Result::Ok(Self { #(#decodes,)* })
+                }
+
+                fn __binds(&self) -> ::std::vec::Vec<#p::Bind> {
+                    ::std::vec![#(#binds,)*]
+                }
+            }
+
+            impl #p::Keyed for #model {
+                type Key = #key_ty;
+                const KEY_COLUMN: &'static str = #key_column;
+                fn key(&self) -> #key_ty {
+                    ::core::clone::Clone::clone(&self.#key_ident)
+                }
+            }
+
+            impl #p::Writable for #model {
+                type New = #new_shape<#state>;
+            }
+        }
+    }
+
+    // -- mod post: markers ------------------------------------------------
+
+    fn module(&self) -> Result<Tokens> {
+        let p = quote!(::loco_orm::__private);
+        let vis = self.vis;
+        let model = self.model;
+        let model_name = &self.model_name;
+        let module = &self.module;
+        let mut items = Vec::new();
+        let mut decoys = Vec::new();
+
+        for field in self.fields {
+            let ident = &field.ident;
+            let ty = &field.ty;
+            let column = &field.column;
+            decoys.push(quote! { pub enum #ident {} });
+            match &field.kind {
+                FieldKind::Plain => {
+                    let null = if field.nullable { quote!(#p::Nullable) } else { quote!(#p::NotNull) };
+                    items.push(quote! {
+                        #[derive(Clone, Copy, Debug)]
+                        pub struct #ident;
+                        impl #p::Column for #ident {
+                            type Model = #model;
+                            type Type = #ty;
+                            type Null = #null;
+                            const NAME: &'static str = #column;
+                        }
+                    });
+                    if is_numeric(ty) {
+                        for (op_trait, method, op) in [
+                            (quote!(Add), quote!(add), quote!(Add)),
+                            (quote!(Sub), quote!(sub), quote!(Sub)),
+                            (quote!(Mul), quote!(mul), quote!(Mul)),
+                            (quote!(Div), quote!(div), quote!(Div)),
+                        ] {
+                            items.push(quote! {
+                                impl<R: #p::Operand<#ident, #ty>> ::core::ops::#op_trait<R> for #ident {
+                                    type Output = #p::Expr<R::Out, #ty, #null>;
+                                    fn #method(self, __rhs: R) -> Self::Output {
+                                        #p::arithmetic(self, #p::BinOp::#op, __rhs)
+                                    }
+                                }
+                            });
+                        }
+                    }
+                    if field.required() {
+                        let marker = format_ident!("__{}_is_set", ident.unraw());
+                        let message = format!(
+                            "cannot create `{model_name}`: required column `{module}::{}` (`{}`) is not set",
+                            ident.unraw(),
+                            type_text(ty),
+                        );
+                        let label = format!("call `.{}(..)` before `.create(..)`", ident.unraw());
+                        items.push(quote! {
+                            #[doc(hidden)]
+                            #[diagnostic::on_unimplemented(message = #message, label = #label)]
+                            pub trait #marker {}
+                            impl #marker for #p::Set {}
+                        });
+                    }
+                }
+                FieldKind::Morph(morph) => {
+                    items.push(self.morph_marker(field, morph));
+                    let marker = format_ident!("__{}_is_set", ident.unraw());
+                    let message = format!(
+                        "cannot create `{model_name}`: required column `{module}::{}` (`{}`) is not set",
+                        ident.unraw(),
+                        type_text(ty),
+                    );
+                    let label = format!("call `.{}(..)` before `.create(..)`", ident.unraw());
+                    items.push(quote! {
+                        #[doc(hidden)]
+                        #[diagnostic::on_unimplemented(message = #message, label = #label)]
+                        pub trait #marker {}
+                        impl #marker for #p::Set {}
+                    });
+                    items.push(self.has_trait(
+                        ident,
+                        quote!(#ident),
+                        quote!(T: #p::LoadSet<#model>),
+                        quote!(#p::One),
+                        {
+                            let record = &morph.record_enum;
+                            quote!(#record)
+                        },
+                    ));
+                }
+            }
+        }
+
+        for relation in self.relations {
+            let name = &relation.name;
+            let target = &relation.target;
+            let relation_name = name.to_string();
+            decoys.push(quote! { pub enum #name {} });
+            let (card, key, source_column, target_column, source_key, target_key) = match relation.kind {
+                RelationKind::BelongsTo => {
+                    let fk = relation
+                        .foreign_key
+                        .clone()
+                        .unwrap_or_else(|| format_ident!("{}_id", name));
+                    let Some(field) = self.fields.iter().find(|f| f.ident == fk) else {
+                        return Err(Error::new(
+                            name.span(),
+                            format!("`belongs_to({relation_name}: ..)` needs a field `{fk}`"),
+                        ));
+                    };
+                    let column = &field.column;
+                    let card = if field.nullable { quote!(#p::OptionalOne) } else { quote!(#p::One) };
+                    (
+                        card,
+                        quote!(<#target as #p::Keyed>::Key),
+                        quote!(#column),
+                        quote!(<#target as #p::Keyed>::KEY_COLUMN),
+                        quote!(#p::KeyField::<Self::Key>::key_option(&__source.#fk)),
+                        quote!(::core::option::Option::Some(#p::Keyed::key(__target))),
+                    )
+                }
+                RelationKind::HasMany | RelationKind::HasOne => {
+                    let fk = relation
+                        .foreign_key
+                        .clone()
+                        .unwrap_or_else(|| format_ident!("{}_id", self.module));
+                    // TODO(spec §2.3): a renamed foreign-key column on the target.
+                    let column = fk.unraw().to_string();
+                    let card = if relation.kind == RelationKind::HasMany {
+                        quote!(#p::Many)
+                    } else {
+                        quote!(#p::OptionalOne)
+                    };
+                    (
+                        card,
+                        quote!(<#model as #p::Keyed>::Key),
+                        quote!(<#model as #p::Keyed>::KEY_COLUMN),
+                        quote!(#column),
+                        quote!(::core::option::Option::Some(#p::Keyed::key(__source))),
+                        quote!(#p::KeyField::<Self::Key>::key_option(&__target.#fk)),
+                    )
+                }
+            };
+            items.push(quote! {
+                #[derive(Clone, Copy, Debug)]
+                pub struct #name;
+                impl #p::Relation for #name {
+                    type Source = #model;
+                    type Target = #target;
+                    type Card = #card;
+                    type Key = #key;
+                    const NAME: &'static str = #relation_name;
+                    const SOURCE_COLUMN: &'static str = #source_column;
+                    const TARGET_COLUMN: &'static str = #target_column;
+                    fn source_key(__source: &#model) -> ::core::option::Option<Self::Key> {
+                        #source_key
+                    }
+                    fn target_key(__target: &#target) -> ::core::option::Option<Self::Key> {
+                        #target_key
+                    }
+                }
+            });
+            items.push(self.has_trait(
+                name,
+                quote!(#p::Loaded<#name, N>),
+                quote!(N: #p::LoadSet<#target>, T: #p::LoadSet<#model>),
+                card,
+                quote!(N::Output),
+            ));
+        }
+
+        Ok(quote! {
+            #[allow(non_camel_case_types, non_snake_case, dead_code)]
+            #vis mod #module {
+                use super::*;
+
+                // Same-named types elsewhere make the compiler print `post::title`
+                // rather than a bare `title` in diagnostics.
+                #[doc(hidden)]
+                pub mod __names {
+                    #(#decoys)*
+                }
+
+                #(#items)*
+            }
+        })
+    }
+
+    /// The trait behind one loaded-relation accessor: implemented for load lists that
+    /// contain the relation, wherever it sits in the list.
+    fn has_trait(
+        &self,
+        name: &Ident,
+        head: Tokens,
+        head_bounds: Tokens,
+        card: Tokens,
+        item: Tokens,
+    ) -> Tokens {
+        let p = quote!(::loco_orm::__private);
+        let model = self.model;
+        let model_name = &self.model_name;
+        let module = &self.module;
+        let has = format_ident!("__has_{}", name.unraw());
+        let message = format!(
+            "relation `{module}::{}` is not loaded; add `.with({model_name}::{})` to the query",
+            name.unraw(),
+            name.unraw(),
+        );
+        let label = format!("`{}` was not asked for with `.with(..)`", name.unraw());
+        let generics = if head.to_string().contains("Loaded") {
+            quote!(<N, T>)
+        } else {
+            quote!(<T>)
+        };
+        quote! {
+            #[doc(hidden)]
+            #[diagnostic::on_unimplemented(message = #message, label = #label)]
+            pub trait #has<I>: #p::LoadSet<#model> {
+                type Item: ::core::clone::Clone + ::core::fmt::Debug + ::core::marker::Send + ::core::marker::Sync;
+                fn __get(
+                    __values: &<Self as #p::LoadSet<#model>>::Values,
+                ) -> &<#card as #p::Cardinality>::Wrap<Self::Item>;
+            }
+
+            impl #generics #has<#p::Here> for (#head, T)
+            where
+                #head_bounds
+            {
+                type Item = #item;
+                fn __get(
+                    __values: &<Self as #p::LoadSet<#model>>::Values,
+                ) -> &<#card as #p::Cardinality>::Wrap<Self::Item> {
+                    &__values.0
+                }
+            }
+
+            impl<I, H, T> #has<#p::There<I>> for (H, T)
+            where
+                H: #p::Load<#model>,
+                T: #has<I>,
+            {
+                type Item = <T as #has<I>>::Item;
+                fn __get(
+                    __values: &<Self as #p::LoadSet<#model>>::Values,
+                ) -> &<#card as #p::Cardinality>::Wrap<Self::Item> {
+                    <T as #has<I>>::__get(&__values.1)
+                }
+            }
+        }
+    }
+
+    /// The marker of a polymorphic reference: conditions and the loader.
+    fn morph_marker(&self, field: &FieldInfo, morph: &MorphInfo) -> Tokens {
+        let p = quote!(::loco_orm::__private);
+        let model = self.model;
+        let table = &self.table;
+        let ident = &field.ident;
+        let type_column = format!("{}_type", field.column);
+        let id_column = format!("{}_id", field.column);
+        let key_enum = &morph.key_enum;
+        let record_enum = &morph.record_enum;
+        let target_trait = format_ident!("__{}_target", ident.unraw());
+
+        let target_impls = morph.targets.iter().map(|target| {
+            let ty = &target.ty;
+            let stored = &target.stored;
+            quote! {
+                impl #target_trait for #ty {
+                    const STORED: &'static str = #stored;
+                }
+            }
+        });
+        let eq_arms = morph.targets.iter().map(|target| {
+            let variant = &target.variant;
+            let stored = &target.stored;
+            quote! { #key_enum::#variant(__id) => (#stored, #p::SqlType::to_bind(&__id)) }
+        });
+        let key_lists: Vec<Ident> =
+            (0..morph.targets.len()).map(|i| format_ident!("__keys_{}", i)).collect();
+        let maps: Vec<Ident> =
+            (0..morph.targets.len()).map(|i| format_ident!("__rows_{}", i)).collect();
+        let declare = morph.targets.iter().zip(&key_lists).map(|(target, list)| {
+            let ty = &target.ty;
+            quote! {
+                let mut #list: ::std::vec::Vec<<#ty as #p::Keyed>::Key> = ::std::vec::Vec::new();
+            }
+        });
+        let collect = morph.targets.iter().zip(&key_lists).map(|(target, list)| {
+            let variant = &target.variant;
+            quote! { #key_enum::#variant(__id) => #list.push(::core::clone::Clone::clone(__id)) }
+        });
+        let fetch = morph.targets.iter().zip(key_lists.iter().zip(&maps)).map(
+            |(target, (list, map))| {
+                let ty = &target.ty;
+                quote! { let #map = #p::load_by_keys::<#ty, E>(#list, __db).await?; }
+            },
+        );
+        let attach = morph.targets.iter().zip(&maps).map(|(target, map)| {
+            let variant = &target.variant;
+            let ty = &target.ty;
+            quote! {
+                #key_enum::#variant(__id) => match #map.get(__id) {
+                    ::core::option::Option::Some(__row) => {
+                        #record_enum::#variant(::core::clone::Clone::clone(__row))
+                    }
+                    ::core::option::Option::None => {
+                        return ::core::result::Result::Err(#p::Error::NotFound {
+                            model: <#ty as #p::Model>::NAME,
+                        });
+                    }
+                }
+            }
+        });
+
+        quote! {
+            #[derive(Clone, Copy, Debug)]
+            pub struct #ident;
+
+            #[doc(hidden)]
+            pub trait #target_trait {
+                const STORED: &'static str;
+            }
+            #(#target_impls)*
+
+            impl #ident {
+                /// Rows that refer to exactly this record.
+                pub fn eq(self, __value: impl ::core::convert::Into<#key_enum>) -> #p::Cond<#model> {
+                    let (__stored, __id) = match ::core::convert::Into::<#key_enum>::into(__value) {
+                        #(#eq_arms,)*
+                    };
+                    let __kind = #p::Node::column(#table, #type_column).binary(
+                        #p::BinOp::Eq,
+                        #p::Node::Bind(#p::Bind::Text(::std::string::String::from(__stored))),
+                    );
+                    let __key = #p::Node::column(#table, #id_column)
+                        .binary(#p::BinOp::Eq, #p::Node::Bind(__id));
+                    #p::Cond::from_node(__kind.and(__key))
+                }
+
+                /// Rows that refer to a record of model `M`.
+                pub fn is_a<M: #target_trait>(self) -> #p::Cond<#model> {
+                    #p::Cond::from_node(#p::Node::column(#table, #type_column).binary(
+                        #p::BinOp::Eq,
+                        #p::Node::Bind(#p::Bind::Text(::std::string::String::from(
+                            <M as #target_trait>::STORED,
+                        ))),
+                    ))
+                }
+            }
+
+            impl #p::Preload<#model> for #ident {
+                type Loaded = #ident;
+                fn into_load(self) -> #ident {
+                    self
+                }
+            }
+
+            impl #p::Load<#model> for #ident {
+                type Value = #record_enum;
+
+                fn load<E: #p::Executor>(
+                    &self,
+                    __parents: &[#model],
+                    __db: &E,
+                ) -> impl #p::Future<Output = #p::Result<::std::vec::Vec<#record_enum>>> + ::core::marker::Send
+                {
+                    async move {
+                        #(#declare)*
+                        for __parent in __parents {
+                            match &__parent.#ident {
+                                #(#collect,)*
+                            }
+                        }
+                        #(#fetch)*
+                        let mut __out = ::std::vec::Vec::with_capacity(__parents.len());
+                        for __parent in __parents {
+                            __out.push(match &__parent.#ident {
+                                #(#attach,)*
+                            });
+                        }
+                        ::core::result::Result::Ok(__out)
+                    }
+                }
+            }
+        }
+    }
+
+    // -- Post::title constants ---------------------------------------------
+
+    fn consts(&self) -> Tokens {
+        let model = self.model;
+        let module = &self.module;
+        let p = quote!(::loco_orm::__private);
+        let new_shape = &self.new_shape;
+        let names = self
+            .fields
+            .iter()
+            .map(|f| &f.ident)
+            .chain(self.relations.iter().map(|r| &r.name));
+        let consts = names.map(|name| {
+            quote! { pub const #name: #module::#name = #module::#name; }
+        });
+        let state = self.required().iter().map(|_| quote!(#p::Unset)).collect::<Vec<_>>();
+        quote! {
+            #[allow(non_upper_case_globals, clippy::new_ret_no_self)]
+            impl #model {
+                #(#consts)*
+
+                /// The create shape with nothing set.
+                pub fn new() -> #new_shape<(#(#state,)*)> {
+                    #new_shape { values: ::std::vec::Vec::new(), state: ::core::marker::PhantomData }
+                }
+            }
+        }
+    }
+
+    // -- NewPost<State> ------------------------------------------------------
+
+    fn new_shape(&self) -> Tokens {
+        let p = quote!(::loco_orm::__private);
+        let vis = self.vis;
+        let model = self.model;
+        let module = &self.module;
+        let new_shape = &self.new_shape;
+        let required = self.required();
+        let slots: Vec<Ident> = (0..required.len()).map(|i| format_ident!("S{}", i)).collect();
+        let mut impls = Vec::new();
+
+        for (position, field) in required.iter().enumerate() {
+            let ident = &field.ident;
+            let ty = &field.ty;
+            let others: Vec<&Ident> =
+                slots.iter().enumerate().filter(|(i, _)| *i != position).map(|(_, s)| s).collect();
+            let before = slots.iter().enumerate().map(|(i, slot)| {
+                if i == position { quote!(#p::Unset) } else { quote!(#slot) }
+            });
+            let after = slots.iter().enumerate().map(|(i, slot)| {
+                if i == position { quote!(#p::Set) } else { quote!(#slot) }
+            });
+            let push = match &field.kind {
+                FieldKind::Plain => {
+                    let column = &field.column;
+                    quote! {
+                        pub fn #ident(
+                            mut self,
+                            value: impl #p::Value<#module::#ident, #ty>,
+                        ) -> #new_shape<(#(#after,)*)> {
+                            self.values.push((
+                                #column,
+                                #p::Value::<#module::#ident, #ty>::into_bind(value),
+                            ));
+                            #new_shape { values: self.values, state: ::core::marker::PhantomData }
+                        }
+                    }
+                }
+                FieldKind::Morph(morph) => {
+                    let key_enum = &morph.key_enum;
+                    let type_column = format!("{}_type", field.column);
+                    let id_column = format!("{}_id", field.column);
+                    let arms = morph.targets.iter().map(|target| {
+                        let variant = &target.variant;
+                        let stored = &target.stored;
+                        quote! { #key_enum::#variant(id) => (#stored, #p::SqlType::to_bind(&id)) }
+                    });
+                    quote! {
+                        pub fn #ident(
+                            mut self,
+                            value: impl ::core::convert::Into<#key_enum>,
+                        ) -> #new_shape<(#(#after,)*)> {
+                            let (stored, id) = match ::core::convert::Into::<#key_enum>::into(value) {
+                                #(#arms,)*
+                            };
+                            self.values.push((
+                                #type_column,
+                                #p::Bind::Text(::std::string::String::from(stored)),
+                            ));
+                            self.values.push((#id_column, id));
+                            #new_shape { values: self.values, state: ::core::marker::PhantomData }
+                        }
+                    }
+                }
+            };
+            impls.push(quote! {
+                impl<#(#others,)*> #new_shape<(#(#before,)*)> {
+                    #push
+                }
+            });
+        }
+
+        let mut optional = Vec::new();
+        for field in self.fields.iter().filter(|f| !f.required()) {
+            let ident = &field.ident;
+            let ty = &field.ty;
+            let column = &field.column;
+            if field.nullable {
+                optional.push(quote! {
+                    pub fn #ident<W, V: #p::Assign<#module::#ident, W>>(mut self, value: V) -> Self {
+                        self.values.push((
+                            #column,
+                            #p::Assign::<#module::#ident, W>::assign_bind(value),
+                        ));
+                        self
+                    }
+                });
+            } else {
+                optional.push(quote! {
+                    pub fn #ident(mut self, value: impl #p::Value<#module::#ident, #ty>) -> Self {
+                        self.values.push((
+                            #column,
+                            #p::Value::<#module::#ident, #ty>::into_bind(value),
+                        ));
+                        self
+                    }
+                });
+            }
+        }
+
+        let bounds = required.iter().zip(&slots).map(|(field, slot)| {
+            let marker = format_ident!("__{}_is_set", field.ident.unraw());
+            quote! { #slot: #module::#marker }
+        });
+
+        quote! {
+            /// The create shape: one setter per column; `create` exists once every
+            /// required column is set.
+            #[must_use = "a create shape does nothing until `.create(db)` is awaited"]
+            #vis struct #new_shape<State> {
+                values: ::std::vec::Vec<(&'static str, #p::Bind)>,
+                state: ::core::marker::PhantomData<fn() -> State>,
+            }
+
+            #(#impls)*
+
+            impl<State> #new_shape<State> {
+                #(#optional)*
+            }
+
+            impl<#(#slots,)*> #new_shape<(#(#slots,)*)> {
+                /// Insert the row and return it as the database stored it.
+                pub async fn create<E>(self, db: &E) -> #p::Result<#model>
+                where
+                    #(#bounds,)*
+                    E: #p::Executor + #p::Suits<<#model as #p::Model>::Write>,
+                {
+                    #p::insert::<#model, E>(self.values, db).await
+                }
+            }
+        }
+    }
+
+    // -- PostChanges -----------------------------------------------------------
+
+    fn changes(&self) -> Tokens {
+        let p = quote!(::loco_orm::__private);
+        let vis = self.vis;
+        let model = self.model;
+        let module = &self.module;
+        let changes_trait = &self.changes_trait;
+        let mut declarations = Vec::new();
+        let mut definitions = Vec::new();
+        for field in self.fields.iter().filter(|f| !f.key) {
+            let ident = &field.ident;
+            let ty = &field.ty;
+            let column = &field.column;
+            match &field.kind {
+                FieldKind::Plain if field.nullable => {
+                    declarations.push(quote! {
+                        fn #ident<W>(self, value: impl #p::AssignExpr<#module::#ident, W>) -> Self;
+                    });
+                    definitions.push(quote! {
+                        fn #ident<W>(self, value: impl #p::AssignExpr<#module::#ident, W>) -> Self {
+                            self.__set(
+                                #column,
+                                #p::AssignExpr::<#module::#ident, W>::assign_node(value),
+                            )
+                        }
+                    });
+                }
+                FieldKind::Plain => {
+                    declarations.push(quote! {
+                        fn #ident(self, value: impl #p::Operand<#module::#ident, #ty>) -> Self;
+                    });
+                    definitions.push(quote! {
+                        fn #ident(self, value: impl #p::Operand<#module::#ident, #ty>) -> Self {
+                            self.__set(
+                                #column,
+                                #p::Operand::<#module::#ident, #ty>::operand_node(value),
+                            )
+                        }
+                    });
+                }
+                FieldKind::Morph(morph) => {
+                    let key_enum = &morph.key_enum;
+                    let type_column = format!("{}_type", field.column);
+                    let id_column = format!("{}_id", field.column);
+                    let arms = morph.targets.iter().map(|target| {
+                        let variant = &target.variant;
+                        let stored = &target.stored;
+                        quote! { #key_enum::#variant(id) => (#stored, #p::SqlType::to_bind(&id)) }
+                    });
+                    declarations.push(quote! {
+                        fn #ident(self, value: impl ::core::convert::Into<#key_enum>) -> Self;
+                    });
+                    definitions.push(quote! {
+                        fn #ident(self, value: impl ::core::convert::Into<#key_enum>) -> Self {
+                            let (stored, id) = match ::core::convert::Into::<#key_enum>::into(value) {
+                                #(#arms,)*
+                            };
+                            self.__set(
+                                #type_column,
+                                #p::Node::Bind(#p::Bind::Text(::std::string::String::from(stored))),
+                            )
+                            .__set(#id_column, #p::Node::Bind(id))
+                        }
+                    });
+                }
+            }
+        }
+        quote! {
+            /// The changeset setters of this model, one per column.
+            #vis trait #changes_trait: ::core::marker::Sized {
+                #(#declarations)*
+            }
+
+            impl<T> #changes_trait for #p::Changes<#model, T> {
+                #(#definitions)*
+            }
+        }
+    }
+
+    // -- LoadedPost<L> ---------------------------------------------------------
+
+    fn loaded(&self) -> Tokens {
+        let p = quote!(::loco_orm::__private);
+        let vis = self.vis;
+        let model = self.model;
+        let module = &self.module;
+        let loaded = &self.loaded;
+        let loaded_name = loaded.to_string();
+        let mut accessors = Vec::new();
+
+        for relation in self.relations {
+            let name = &relation.name;
+            let has = format_ident!("__has_{}", name.unraw());
+            let item = quote!(<L as #module::#has<I>>::Item);
+            let get = quote!(<L as #module::#has<I>>::__get(&self.values));
+            let nullable_key = relation.kind == RelationKind::BelongsTo && {
+                let fk = relation
+                    .foreign_key
+                    .clone()
+                    .unwrap_or_else(|| format_ident!("{}_id", name));
+                self.fields.iter().any(|f| f.ident == fk && f.nullable)
+            };
+            let accessor = match relation.kind {
+                RelationKind::HasMany => quote! {
+                    pub fn #name<I>(&self) -> &[#item]
+                    where
+                        L: #module::#has<I>,
+                    {
+                        #get.as_slice()
+                    }
+                },
+                RelationKind::BelongsTo if !nullable_key => quote! {
+                    pub fn #name<I>(&self) -> &#item
+                    where
+                        L: #module::#has<I>,
+                    {
+                        #get
+                    }
+                },
+                _ => quote! {
+                    pub fn #name<I>(&self) -> ::core::option::Option<&#item>
+                    where
+                        L: #module::#has<I>,
+                    {
+                        #get.as_ref()
+                    }
+                },
+            };
+            accessors.push(accessor);
+        }
+        for field in self.fields {
+            if let FieldKind::Morph(morph) = &field.kind {
+                let name = &field.ident;
+                let has = format_ident!("__has_{}", name.unraw());
+                let record = &morph.record_enum;
+                accessors.push(quote! {
+                    pub fn #name<I>(&self) -> &#record
+                    where
+                        L: #module::#has<I, Item = #record>,
+                    {
+                        <L as #module::#has<I>>::__get(&self.values)
+                    }
+                });
+            }
+        }
+
+        quote! {
+            /// A record together with the relations the query loaded. It dereferences
+            /// to the record; each loaded relation has an accessor.
+            #vis struct #loaded<L: #p::LoadSet<#model>> {
+                model: #model,
+                values: <L as #p::LoadSet<#model>>::Values,
+            }
+
+            impl<L: #p::LoadSet<#model>> ::core::clone::Clone for #loaded<L> {
+                fn clone(&self) -> Self {
+                    Self {
+                        model: ::core::clone::Clone::clone(&self.model),
+                        values: ::core::clone::Clone::clone(&self.values),
+                    }
+                }
+            }
+
+            impl<L: #p::LoadSet<#model>> ::core::fmt::Debug for #loaded<L> {
+                fn fmt(&self, f: &mut ::core::fmt::Formatter<'_>) -> ::core::fmt::Result {
+                    f.debug_struct(#loaded_name)
+                        .field("model", &self.model)
+                        .field("loaded", &self.values)
+                        .finish()
+                }
+            }
+
+            impl<L: #p::LoadSet<#model>> ::core::ops::Deref for #loaded<L> {
+                type Target = #model;
+                fn deref(&self) -> &#model {
+                    &self.model
+                }
+            }
+
+            impl<L: #p::LoadSet<#model>> #loaded<L> {
+                /// The record without its loaded relations.
+                pub fn into_model(self) -> #model {
+                    self.model
+                }
+
+                #(#accessors)*
+            }
+        }
+    }
+
+    // -- polymorphic key and record enums --------------------------------------
+
+    fn morph_enums(&self) -> Tokens {
+        let p = quote!(::loco_orm::__private);
+        let vis = self.vis;
+        let mut out = Vec::new();
+        for field in self.fields {
+            let FieldKind::Morph(morph) = &field.kind else { continue };
+            let key_enum = &morph.key_enum;
+            let record_enum = &morph.record_enum;
+            let key_variants = morph.targets.iter().map(|target| {
+                let variant = &target.variant;
+                let ty = &target.ty;
+                quote! { #variant(<#ty as #p::Keyed>::Key) }
+            });
+            let record_variants = morph.targets.iter().map(|target| {
+                let variant = &target.variant;
+                let ty = &target.ty;
+                quote! { #variant(#ty) }
+            });
+            let conversions = morph.targets.iter().map(|target| {
+                let variant = &target.variant;
+                let ty = &target.ty;
+                quote! {
+                    impl ::core::convert::From<<#ty as #p::Keyed>::Key> for #key_enum {
+                        fn from(id: <#ty as #p::Keyed>::Key) -> Self {
+                            #key_enum::#variant(id)
+                        }
+                    }
+                }
+            });
+            out.push(quote! {
+                /// The record a polymorphic reference points at: the model and its key.
+                #[derive(Clone, Debug, PartialEq, Eq, Hash)]
+                #vis enum #key_enum {
+                    #(#key_variants,)*
+                }
+
+                /// The loaded form of the reference: one variant per target model.
+                #[derive(Clone, Debug, PartialEq)]
+                #vis enum #record_enum {
+                    #(#record_variants,)*
+                }
+
+                #(#conversions)*
+            });
+        }
+        quote! { #(#out)* }
+    }
+}
+
+// ---------------------------------------------------------------------------
+// #[db_enum]
+
+fn db_enum_impl(args: Tokens, input: Tokens) -> Result<Tokens> {
+    let kind = args.to_string();
+    if !(kind.is_empty() || kind == "text") {
+        // TODO(spec §2.4): `#[db_enum(int)]` and `#[db_enum(native = "..")]`.
+        return Err(Error::new(
+            Span::call_site(),
+            "only `#[db_enum(text)]` is supported yet",
+        ));
+    }
+    let item: ItemEnum = syn::parse2(input)?;
+    let p = quote!(::loco_orm::__private);
+    let name = &item.ident;
+    let name_text = name.to_string();
+    let mut variants = Vec::new();
+    let mut stored = Vec::new();
+    for variant in &item.variants {
+        if !matches!(variant.fields, Fields::Unit) {
+            return Err(Error::new(variant.span(), "`#[db_enum]` variants cannot hold data"));
+        }
+        variants.push(&variant.ident);
+        stored.push(snake_case(&variant.ident.to_string()));
+    }
+    Ok(quote! {
+        #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+        #item
+
+        impl #p::DbEnum for #name {
+            const VALUES: &'static [&'static str] = &[#(#stored,)*];
+            fn as_db(&self) -> &'static str {
+                match self {
+                    #(#name::#variants => #stored,)*
+                }
+            }
+            fn from_db(value: &str) -> ::core::option::Option<Self> {
+                match value {
+                    #(#stored => ::core::option::Option::Some(#name::#variants),)*
+                    _ => ::core::option::Option::None,
+                }
+            }
+        }
+
+        impl #p::SqlType for #name {
+            const LOGICAL: #p::LogicalType = #p::LogicalType::Text;
+            fn to_bind(&self) -> #p::Bind {
+                #p::Bind::Text(::std::string::String::from(#p::DbEnum::as_db(self)))
+            }
+            fn decode(row: &#p::Row, index: usize) -> #p::Result<::core::option::Option<Self>> {
+                match row.get_string(index)? {
+                    ::core::option::Option::None => {
+                        ::core::result::Result::Ok(::core::option::Option::None)
+                    }
+                    ::core::option::Option::Some(text) => {
+                        match <#name as #p::DbEnum>::from_db(&text) {
+                            ::core::option::Option::Some(value) => {
+                                ::core::result::Result::Ok(::core::option::Option::Some(value))
+                            }
+                            ::core::option::Option::None => {
+                                ::core::result::Result::Err(#p::Error::Decode {
+                                    model: "",
+                                    column: ::std::format!("#{}", index),
+                                    message: ::std::format!(
+                                        "`{}` is not a value of `{}`", text, #name_text
+                                    ),
+                                })
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        impl<X: #p::IntoExpr<Type = #name>> #p::Operand<X, #name> for #name {
+            type Out = X::Scope;
+            fn operand_node(self) -> #p::Node {
+                #p::Node::Bind(#p::SqlType::to_bind(&self))
+            }
+        }
+
+        impl<X> #p::Value<X, #name> for #name {
+            fn into_bind(self) -> #p::Bind {
+                #p::SqlType::to_bind(&self)
+            }
+        }
+    })
+}
