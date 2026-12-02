@@ -29,7 +29,8 @@ area = "arel"
 ruby = "test_equality is equal with equal ivars"
 class = "Arel::Nodes::CountTest"
 kind = "it"
-status = "na(R09)"
+status = "na(R12)"
+tags = ["recon:was:na(R09)"]
 
 [[test]]
 id = "arel__nodes__count__test_equality_is_not_equal_with_different_ivars"
@@ -38,4 +39,5 @@ area = "arel"
 ruby = "test_equality is not equal with different ivars"
 class = "Arel::Nodes::CountTest"
 kind = "it"
-status = "na(R09)"
+status = "na(R12)"
+tags = ["recon:was:na(R09)"]

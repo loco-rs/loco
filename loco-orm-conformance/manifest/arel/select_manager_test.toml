@@ -139,7 +139,8 @@ area = "arel"
 ruby = "test_clone creates new cores"
 class = "Arel::SelectManagerTest"
 kind = "it"
-status = "na(R09)"
+status = "na(R12)"
+tags = ["recon:was:na(R09)"]
 
 [[test]]
 id = "arel__select_manager__test_clone_makes_updates_to_the_correct_copy"
@@ -148,7 +149,8 @@ area = "arel"
 ruby = "test_clone makes updates to the correct copy"
 class = "Arel::SelectManagerTest"
 kind = "it"
-status = "na(R09)"
+status = "na(R12)"
+tags = ["recon:was:na(R09)"]
 
 [[test]]
 id = "arel__select_manager__test_initialize_uses_alias_in_sql"

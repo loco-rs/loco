@@ -283,7 +283,8 @@ area = "arel"
 ruby = "test_the to_sql visitor should visit string subclass"
 class = "Arel::Visitors::ToSQLTest"
 kind = "it"
-status = "na(R09)"
+status = "na(R12)"
+tags = ["recon:was:na(R09)"]
 
 [[test]]
 id = "arel__visitors__to_sql__test_the_to_sql_visitor_should_visit_class"
@@ -292,7 +293,8 @@ area = "arel"
 ruby = "test_the to_sql visitor should visit_Class"
 class = "Arel::Visitors::ToSQLTest"
 kind = "it"
-status = "na(R09)"
+status = "na(R12)"
+tags = ["recon:was:na(R09)"]
 
 [[test]]
 id = "arel__visitors__to_sql__test_the_to_sql_visitor_should_escape_limit"
@@ -384,7 +386,8 @@ area = "arel"
 ruby = "test_the to_sql visitor should visit_Hash"
 class = "Arel::Visitors::ToSQLTest"
 kind = "it"
-status = "na(R09)"
+status = "na(R12)"
+tags = ["recon:was:na(R09)"]
 
 [[test]]
 id = "arel__visitors__to_sql__test_the_to_sql_visitor_should_visit_set"

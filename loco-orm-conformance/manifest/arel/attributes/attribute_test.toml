@@ -470,7 +470,8 @@ area = "arel"
 ruby = "test_#eq_any should not eat input"
 class = "Arel::Attributes::AttributeTest"
 kind = "it"
-status = "na(R09)"
+status = "na(R12)"
+tags = ["recon:was:na(R09)"]
 
 [[test]]
 id = "arel__attributes__attribute__test_eq_all_should_create_a_grouping_node"
@@ -497,7 +498,8 @@ area = "arel"
 ruby = "test_#eq_all should not eat input"
 class = "Arel::Attributes::AttributeTest"
 kind = "it"
-status = "na(R09)"
+status = "na(R12)"
+tags = ["recon:was:na(R09)"]
 
 [[test]]
 id = "arel__attributes__attribute__test_matches_should_create_a_matches_node"
