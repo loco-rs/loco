@@ -1,0 +1,3319 @@
+{
+  "file": "test/cases/delegated_type_test.rb",
+  "ruby": "3.3.6",
+  "activerecord": "8.1.4.1",
+  "tests": [
+    {
+      "id": "test/cases/delegated_type_test.rb::DelegatedTypeTest#test_accessor",
+      "class": "DelegatedTypeTest",
+      "name": "test_accessor",
+      "line": 73,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 74,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": true,
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"accounts\".* FROM \"accounts\" WHERE \"accounts\".\"id\" = $1 LIMIT $2",
+              "name": "Account Load",
+              "binds": [
+                1,
+                1
+              ]
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"messages\" (\"subject\", \"updated_at\") VALUES ($1, $2) RETURNING \"id\"",
+              "name": "Message Create",
+              "binds": [
+                "Hello world!",
+                "2026-12-02 17:07:51.811766"
+              ]
+            },
+            {
+              "sql": "SELECT \"entries\".* FROM \"entries\" WHERE \"entries\".\"entryable_id\" = $1 AND \"entries\".\"entryable_type\" = $2 LIMIT $3",
+              "name": "Entry Load",
+              "binds": [
+                7,
+                "Message",
+                1
+              ]
+            },
+            {
+              "sql": "INSERT INTO \"entries\" (\"entryable_type\", \"entryable_id\", \"account_id\", \"updated_at\") VALUES ($1, $2, $3, $4) RETURNING \"id\"",
+              "name": "Entry Create",
+              "binds": [
+                "Message",
+                7,
+                1,
+                "2026-12-02 17:07:51.814381"
+              ]
+            },
+            {
+              "sql": "UPDATE \"accounts\" SET \"updated_at\" = $1 WHERE \"accounts\".\"id\" = $2",
+              "name": "Account Update",
+              "binds": [
+                "2026-12-02 17:07:51.815423",
+                1
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"comments\".* FROM \"comments\" WHERE \"comments\".\"id\" = $1 LIMIT $2",
+              "name": "Comment Load",
+              "binds": [
+                1,
+                1
+              ]
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"entries\" (\"entryable_type\", \"entryable_id\", \"account_id\", \"updated_at\") VALUES ($1, $2, $3, $4) RETURNING \"id\"",
+              "name": "Entry Create",
+              "binds": [
+                "Comment",
+                1,
+                1,
+                "2026-12-02 17:07:51.818805"
+              ]
+            },
+            {
+              "sql": "UPDATE \"accounts\" SET \"updated_at\" = $1 WHERE \"accounts\".\"id\" = $2",
+              "name": "Account Update",
+              "binds": [
+                "2026-12-02 17:07:51.820948",
+                1
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"posts\".* FROM \"posts\" WHERE \"posts\".\"id\" = $1 LIMIT $2",
+              "name": "Post Load",
+              "binds": [
+                1,
+                1
+              ]
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"entries\" (\"entryable_type\", \"entryable_id\", \"account_id\", \"updated_at\") VALUES ($1, $2, $3, $4) RETURNING \"id\"",
+              "name": "Entry Create",
+              "binds": [
+                "Post",
+                1,
+                1,
+                "2026-12-02 17:07:51.823984"
+              ]
+            },
+            {
+              "sql": "UPDATE \"accounts\" SET \"updated_at\" = $1 WHERE \"accounts\".\"id\" = $2",
+              "name": "Account Update",
+              "binds": [
+                "2026-12-02 17:07:51.825315",
+                1
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"uuid_messages\" (\"uuid\", \"subject\") VALUES ($1, $2) RETURNING \"uuid\"",
+              "name": "UuidMessage Create",
+              "binds": [
+                "d45b4b7b-939a-4320-8d9e-1c613a6dd748",
+                "Hello world!"
+              ]
+            },
+            {
+              "sql": "INSERT INTO \"uuid_entries\" (\"uuid\", \"entryable_type\", \"entryable_uuid\") VALUES ($1, $2, $3) RETURNING \"uuid\"",
+              "name": "UuidEntry Create",
+              "binds": [
+                "3ca04ba0-d9dc-4c30-b39c-5b4dcad88d59",
+                "UuidMessage",
+                "d45b4b7b-939a-4320-8d9e-1c613a6dd748"
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"uuid_comments\" (\"uuid\", \"content\") VALUES ($1, $2) RETURNING \"uuid\"",
+              "name": "UuidComment Create",
+              "binds": [
+                "f7fbbf05-7f7c-4067-b807-941af93a7239",
+                "comment"
+              ]
+            },
+            {
+              "sql": "INSERT INTO \"uuid_entries\" (\"uuid\", \"entryable_type\", \"entryable_uuid\") VALUES ($1, $2, $3) RETURNING \"uuid\"",
+              "name": "UuidEntry Create",
+              "binds": [
+                "21c5c443-8ae1-4d24-8023-db29f660c6bb",
+                "UuidComment",
+                "f7fbbf05-7f7c-4067-b807-941af93a7239"
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            }
+          ],
+          "statements_volatile": true
+        },
+        {
+          "line": 75,
+          "occurrence": 0,
+          "kind": "assert_nil",
+          "value": null,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 77,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": true,
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 78,
+          "occurrence": 0,
+          "kind": "assert_nil",
+          "value": null,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/delegated_type_test.rb::DelegatedTypeTest#test_association_id",
+      "class": "DelegatedTypeTest",
+      "name": "test_association_id",
+      "line": 81,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 82,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": 5,
+          "value": 5,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"accounts\".* FROM \"accounts\" WHERE \"accounts\".\"id\" = $1 LIMIT $2",
+              "name": "Account Load",
+              "binds": [
+                1,
+                1
+              ]
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"messages\" (\"subject\", \"updated_at\") VALUES ($1, $2) RETURNING \"id\"",
+              "name": "Message Create",
+              "binds": [
+                "Hello world!",
+                "2026-12-02 17:07:51.749994"
+              ]
+            },
+            {
+              "sql": "SELECT \"entries\".* FROM \"entries\" WHERE \"entries\".\"entryable_id\" = $1 AND \"entries\".\"entryable_type\" = $2 LIMIT $3",
+              "name": "Entry Load",
+              "binds": [
+                5,
+                "Message",
+                1
+              ]
+            },
+            {
+              "sql": "INSERT INTO \"entries\" (\"entryable_type\", \"entryable_id\", \"account_id\", \"updated_at\") VALUES ($1, $2, $3, $4) RETURNING \"id\"",
+              "name": "Entry Create",
+              "binds": [
+                "Message",
+                5,
+                1,
+                "2026-12-02 17:07:51.752775"
+              ]
+            },
+            {
+              "sql": "UPDATE \"accounts\" SET \"updated_at\" = $1 WHERE \"accounts\".\"id\" = $2",
+              "name": "Account Update",
+              "binds": [
+                "2026-12-02 17:07:51.754027",
+                1
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"comments\".* FROM \"comments\" WHERE \"comments\".\"id\" = $1 LIMIT $2",
+              "name": "Comment Load",
+              "binds": [
+                1,
+                1
+              ]
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"entries\" (\"entryable_type\", \"entryable_id\", \"account_id\", \"updated_at\") VALUES ($1, $2, $3, $4) RETURNING \"id\"",
+              "name": "Entry Create",
+              "binds": [
+                "Comment",
+                1,
+                1,
+                "2026-12-02 17:07:51.757240"
+              ]
+            },
+            {
+              "sql": "UPDATE \"accounts\" SET \"updated_at\" = $1 WHERE \"accounts\".\"id\" = $2",
+              "name": "Account Update",
+              "binds": [
+                "2026-12-02 17:07:51.759153",
+                1
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"posts\".* FROM \"posts\" WHERE \"posts\".\"id\" = $1 LIMIT $2",
+              "name": "Post Load",
+              "binds": [
+                1,
+                1
+              ]
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"entries\" (\"entryable_type\", \"entryable_id\", \"account_id\", \"updated_at\") VALUES ($1, $2, $3, $4) RETURNING \"id\"",
+              "name": "Entry Create",
+              "binds": [
+                "Post",
+                1,
+                1,
+                "2026-12-02 17:07:51.762142"
+              ]
+            },
+            {
+              "sql": "UPDATE \"accounts\" SET \"updated_at\" = $1 WHERE \"accounts\".\"id\" = $2",
+              "name": "Account Update",
+              "binds": [
+                "2026-12-02 17:07:51.763577",
+                1
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"uuid_messages\" (\"uuid\", \"subject\") VALUES ($1, $2) RETURNING \"uuid\"",
+              "name": "UuidMessage Create",
+              "binds": [
+                "6db5df11-f889-4e3a-8aea-11c8b08ace68",
+                "Hello world!"
+              ]
+            },
+            {
+              "sql": "INSERT INTO \"uuid_entries\" (\"uuid\", \"entryable_type\", \"entryable_uuid\") VALUES ($1, $2, $3) RETURNING \"uuid\"",
+              "name": "UuidEntry Create",
+              "binds": [
+                "d49c289f-b73a-464d-b17c-97a553012035",
+                "UuidMessage",
+                "6db5df11-f889-4e3a-8aea-11c8b08ace68"
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"uuid_comments\" (\"uuid\", \"content\") VALUES ($1, $2) RETURNING \"uuid\"",
+              "name": "UuidComment Create",
+              "binds": [
+                "d4188549-3028-46c1-b90b-4dd75b63f6cd",
+                "comment"
+              ]
+            },
+            {
+              "sql": "INSERT INTO \"uuid_entries\" (\"uuid\", \"entryable_type\", \"entryable_uuid\") VALUES ($1, $2, $3) RETURNING \"uuid\"",
+              "name": "UuidEntry Create",
+              "binds": [
+                "ade0e7f7-023e-486a-a39d-c27149a8e4ef",
+                "UuidComment",
+                "d4188549-3028-46c1-b90b-4dd75b63f6cd"
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            }
+          ],
+          "volatile": true,
+          "volatile_paths": [
+            "expected",
+            "value"
+          ],
+          "statements_volatile": true
+        },
+        {
+          "line": 83,
+          "occurrence": 0,
+          "kind": "assert_nil",
+          "value": null,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 85,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": 1,
+          "value": 1,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 86,
+          "occurrence": 0,
+          "kind": "assert_nil",
+          "value": null,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/delegated_type_test.rb::DelegatedTypeTest#test_association_uuid",
+      "class": "DelegatedTypeTest",
+      "name": "test_association_uuid",
+      "line": 89,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 92,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "9816acae-e3c1-4dda-840a-7d15b13b3bf9",
+          "value": "9816acae-e3c1-4dda-840a-7d15b13b3bf9",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "ALTER TABLE \"1_need_quoting\" DISABLE TRIGGER ALL;ALTER TABLE \"accounts\" DISABLE TRIGGER ALL;ALTER TABLE \"admin_accounts\" DISABLE TRIGGER ALL;ALTER TABLE \"admin_users\" DISABLE TRIGGER ALL;ALTER TABLE \"admin_user_jsons\" DISABLE TRIGGER ALL;ALTER TABLE \"aircraft\" DISABLE TRIGGER ALL;ALTER TABLE \"articles\" DISABLE TRIGGER ALL;ALTER TABLE \"articles_magazines\" DISABLE TRIGGER ALL;ALTER TABLE \"articles_tags\" DISABLE TRIGGER ALL;ALTER TABLE \"attachments\" DISABLE TRIGGER ALL;ALTER TABLE \"audit_logs\" DISABLE TRIGGER ALL;ALTER TABLE \"author_addresses\" DISABLE TRIGGER ALL;ALTER TABLE \"authors\" DISABLE TRIGGER ALL;ALTER TABLE \"author_favorites\" DISABLE TRIGGER ALL;ALTER TABLE \"auto_id_tests\" DISABLE TRIGGER ALL;ALTER TABLE \"binaries\" DISABLE TRIGGER ALL;ALTER TABLE \"birds\" DISABLE TRIGGER ALL;ALTER TABLE \"books\" DISABLE TRIGGER ALL;ALTER TABLE \"book_identifiers\" DISABLE TRIGGER ALL;ALTER TABLE \"encrypted_books\" DISABLE TRIGGER ALL;ALTER TABLE \"hardbacks\" DISABLE TRIGGER ALL;ALTER TABLE \"booleans\" DISABLE TRIGGER ALL;ALTER TABLE \"branches\" DISABLE TRIGGER ALL;ALTER TABLE \"bulbs\" DISABLE TRIGGER ALL;ALTER TABLE \"CamelCase\" DISABLE TRIGGER ALL;ALTER TABLE \"cars\" DISABLE TRIGGER ALL;ALTER TABLE \"old_cars\" DISABLE TRIGGER ALL;ALTER TABLE \"carriers\" DISABLE TRIGGER ALL;ALTER TABLE \"carts\" DISABLE TRIGGER ALL;ALTER TABLE \"categories\" DISABLE TRIGGER ALL;ALTER TABLE \"categories_posts\" DISABLE TRIGGER ALL;ALTER TABLE \"categorizations\" DISABLE TRIGGER ALL;ALTER TABLE \"citations\" DISABLE TRIGGER ALL;ALTER TABLE \"cpk_books\" DISABLE TRIGGER ALL;ALTER TABLE \"cpk_chapters\" DISABLE TRIGGER ALL;ALTER TABLE \"cpk_authors\" DISABLE TRIGGER ALL;ALTER TABLE \"cpk_posts\" DISABLE TRIGGER ALL;ALTER TABLE \"cpk_posts_tags\" DISABLE TRIGGER ALL;ALTER TABLE \"cpk_comments\" DISABLE TRIGGER ALL;ALTER TABLE \"cpk_reviews\" DISABLE TRIGGER ALL;ALTER TABLE \"cpk_orders\" DISABLE TRIGGER ALL;ALTER TABLE \"cpk_order_tags\" DISABLE TRIGGER ALL;ALTER TABLE \"cpk_tags\" DISABLE TRIGGER ALL;ALTER TABLE \"cpk_order_agreements\" DISABLE TRIGGER ALL;ALTER TABLE \"cpk_cars\" DISABLE TRIGGER ALL;ALTER TABLE \"cpk_car_reviews\" DISABLE TRIGGER ALL;ALTER TABLE \"paragraphs\" DISABLE TRIGGER ALL;ALTER TABLE \"clothing_items\" DISABLE TRIGGER ALL;ALTER TABLE \"sharded_blogs\" DISABLE TRIGGER ALL;ALTER TABLE \"sharded_blog_posts\" DISABLE TRIGGER ALL;ALTER TABLE \"sharded_comments\" DISABLE TRIGGER ALL;ALTER TABLE \"sharded_tags\" DISABLE TRIGGER ALL;ALTER TABLE \"sharded_blog_posts_tags\" DISABLE TRIGGER ALL;ALTER TABLE \"clubs\" DISABLE TRIGGER ALL;ALTER TABLE \"collections\" DISABLE TRIGGER ALL;ALTER TABLE \"colnametests\" DISABLE TRIGGER ALL;ALTER TABLE \"columns\" DISABLE TRIGGER ALL;ALTER TABLE \"comments\" DISABLE TRIGGER ALL;ALTER TABLE \"comment_overlapping_counter_caches\" DISABLE TRIGGER ALL;ALTER TABLE \"companies\" DISABLE TRIGGER ALL;ALTER TABLE \"content\" DISABLE TRIGGER ALL;ALTER TABLE \"content_positions\" DISABLE TRIGGER ALL;ALTER TABLE \"vegetables\" DISABLE TRIGGER ALL;ALTER TABLE \"computers\" DISABLE TRIGGER ALL;ALTER TABLE \"computers_developers\" DISABLE TRIGGER ALL;ALTER TABLE \"contracts\" DISABLE TRIGGER ALL;ALTER TABLE \"customers\" DISABLE TRIGGER ALL;ALTER TABLE \"customer_carriers\" DISABLE TRIGGER ALL;ALTER TABLE \"dashboards\" DISABLE TRIGGER ALL;ALTER TABLE \"destroy_async_parents\" DISABLE TRIGGER ALL;ALTER TABLE \"destroy_async_parent_soft_deletes\" DISABLE TRIGGER ALL;ALTER TABLE \"discounts\" DISABLE TRIGGER ALL;ALTER TABLE \"dl_keyed_belongs_tos\" DISABLE TRIGGER ALL;ALTER TABLE \"dl_keyed_belongs_to_soft_deletes\" DISABLE TRIGGER ALL;ALTER TABLE \"dl_keyed_has_ones\" DISABLE TRIGGER ALL;ALTER TABLE \"dl_keyed_has_manies\" DISABLE TRIGGER ALL;ALTER TABLE \"dl_keyed_has_many_throughs\" DISABLE TRIGGER ALL;ALTER TABLE \"dl_keyed_joins\" DISABLE TRIGGER ALL;ALTER TABLE \"developers\" DISABLE TRIGGER ALL;ALTER TABLE \"developers_projects\" DISABLE TRIGGER ALL;ALTER TABLE \"dog_lovers\" DISABLE TRIGGER ALL;ALTER TABLE \"dogs\" DISABLE TRIGGER ALL;ALTER TABLE \"doubloons\" DISABLE TRIGGER ALL;ALTER TABLE \"edges\" DISABLE TRIGGER ALL;ALTER TABLE \"editorships\" DISABLE TRIGGER ALL;ALTER TABLE \"editors\" DISABLE TRIGGER ALL;ALTER TABLE \"engines\" DISABLE TRIGGER ALL;ALTER TABLE \"enrollments\" DISABLE TRIGGER ALL;ALTER TABLE \"entrants\" DISABLE TRIGGER ALL;ALTER TABLE \"entries\" DISABLE TRIGGER ALL;ALTER TABLE \"essays\" DISABLE TRIGGER ALL;ALTER TABLE \"events\" DISABLE TRIGGER ALL;ALTER TABLE \"eyes\" DISABLE TRIGGER ALL;ALTER TABLE \"families\" DISABLE TRIGGER ALL;ALTER TABLE \"family_trees\" DISABLE TRIGGER ALL;ALTER TABLE \"frogs\" DISABLE TRIGGER ALL;ALTER TABLE \"funny_jokes\" DISABLE TRIGGER ALL;ALTER TABLE \"cold_jokes\" DISABLE TRIGGER ALL;ALTER TABLE \"friendships\" DISABLE TRIGGER ALL;ALTER TABLE \"goofy_string_id\" DISABLE TRIGGER ALL;ALTER TABLE \"having\" DISABLE TRIGGER ALL;ALTER TABLE \"guids\" DISABLE TRIGGER ALL;ALTER TABLE \"guitars\" DISABLE TRIGGER ALL;ALTER TABLE \"inept_wizards\" DISABLE TRIGGER ALL;ALTER TABLE \"integer_limits\" DISABLE TRIGGER ALL;ALTER TABLE \"invoices\" DISABLE TRIGGER ALL;ALTER TABLE \"iris\" DISABLE TRIGGER ALL;ALTER TABLE \"items\" DISABLE TRIGGER ALL;ALTER TABLE \"jobs\" DISABLE TRIGGER ALL;ALTER TABLE \"jobs_pool\" DISABLE TRIGGER ALL;ALTER TABLE \"keyboards\" DISABLE TRIGGER ALL;ALTER TABLE \"kitchens\" DISABLE TRIGGER ALL;ALTER TABLE \"legacy_things\" DISABLE TRIGGER ALL;ALTER TABLE \"lessons\" DISABLE TRIGGER ALL;ALTER TABLE \"students\" DISABLE TRIGGER ALL;ALTER TABLE \"lessons_students\" DISABLE TRIGGER ALL;ALTER TABLE \"lint_models\" DISABLE TRIGGER ALL;ALTER TABLE \"line_items\" DISABLE TRIGGER ALL;ALTER TABLE \"line_item_discount_applications\" DISABLE TRIGGER ALL;ALTER TABLE \"lions\" DISABLE TRIGGER ALL;ALTER TABLE \"lock_without_defaults\" DISABLE TRIGGER ALL;ALTER TABLE \"lock_without_defaults_cust\" DISABLE TRIGGER ALL;ALTER TABLE \"magazines\" DISABLE TRIGGER ALL;ALTER TABLE \"mateys\" DISABLE TRIGGER ALL;ALTER TABLE \"members\" DISABLE TRIGGER ALL;ALTER TABLE \"member_details\" DISABLE TRIGGER ALL;ALTER TABLE \"member_friends\" DISABLE TRIGGER ALL;ALTER TABLE \"memberships\" DISABLE TRIGGER ALL;ALTER TABLE \"member_types\" DISABLE TRIGGER ALL;ALTER TABLE \"mentors\" DISABLE TRIGGER ALL;ALTER TABLE \"messages\" DISABLE TRIGGER ALL;ALTER TABLE \"minivans\" DISABLE TRIGGER ALL;ALTER TABLE \"minimalistics\" DISABLE TRIGGER ALL;ALTER TABLE \"mixed_case_monkeys\" DISABLE TRIGGER ALL;ALTER TABLE \"mixins\" DISABLE TRIGGER ALL;ALTER TABLE \"mice\" DISABLE TRIGGER ALL;ALTER TABLE \"movies\" DISABLE TRIGGER ALL;ALTER TABLE \"notifications\" DISABLE TRIGGER ALL;ALTER TABLE \"numeric_data\" DISABLE TRIGGER ALL;ALTER TABLE \"orders\" DISABLE TRIGGER ALL;ALTER TABLE \"organizations\" DISABLE TRIGGER ALL;ALTER TABLE \"owners\" DISABLE TRIGGER ALL;ALTER TABLE \"paint_colors\" DISABLE TRIGGER ALL;ALTER TABLE \"paint_textures\" DISABLE TRIGGER ALL;ALTER TABLE \"parrots\" DISABLE TRIGGER ALL;ALTER TABLE \"parrots_pirates\" DISABLE TRIGGER ALL;ALTER TABLE \"pirates\" DISABLE TRIGGER ALL;ALTER TABLE \"parrots_treasures\" DISABLE TRIGGER ALL;ALTER TABLE \"treasures\" DISABLE TRIGGER ALL;ALTER TABLE \"parrot_treasures\" DISABLE TRIGGER ALL;ALTER TABLE \"people\" DISABLE TRIGGER ALL;ALTER TABLE \"peoples_treasures\" DISABLE TRIGGER ALL;ALTER TABLE \"personal_legacy_things\" DISABLE TRIGGER ALL;ALTER TABLE \"pets\" DISABLE TRIGGER ALL;ALTER TABLE \"pets_treasures\" DISABLE TRIGGER ALL;ALTER TABLE \"posts\" DISABLE TRIGGER ALL;ALTER TABLE \"postesques\" DISABLE TRIGGER ALL;ALTER TABLE \"post_comments_counts\" DISABLE TRIGGER ALL;ALTER TABLE \"serialized_posts\" DISABLE TRIGGER ALL;ALTER TABLE \"images\" DISABLE TRIGGER ALL;ALTER TABLE \"price_estimates\" DISABLE TRIGGER ALL;ALTER TABLE \"program_offerings\" DISABLE TRIGGER ALL;ALTER TABLE \"programs\" DISABLE TRIGGER ALL;ALTER TABLE \"products\" DISABLE TRIGGER ALL;ALTER TABLE \"product_types\" DISABLE TRIGGER ALL;ALTER TABLE \"projects\" DISABLE TRIGGER ALL;ALTER TABLE \"publications\" DISABLE TRIGGER ALL;ALTER TABLE \"randomly_named_table1\" DISABLE TRIGGER ALL;ALTER TABLE \"randomly_named_table2\" DISABLE TRIGGER ALL;ALTER TABLE \"randomly_named_table3\" DISABLE TRIGGER ALL;ALTER TABLE \"ratings\" DISABLE TRIGGER ALL;ALTER TABLE \"readers\" DISABLE TRIGGER ALL;ALTER TABLE \"references\" DISABLE TRIGGER ALL;ALTER TABLE \"rooms\" DISABLE TRIGGER ALL;ALTER TABLE \"sessions\" DISABLE TRIGGER ALL;ALTER TABLE \"sections\" DISABLE TRIGGER ALL;ALTER TABLE \"seminars\" DISABLE TRIGGER ALL;ALTER TABLE \"shape_expressions\" DISABLE TRIGGER ALL;ALTER TABLE \"shipping_lines\" DISABLE TRIGGER ALL;ALTER TABLE \"shipping_line_discount_applications\" DISABLE TRIGGER ALL;ALTER TABLE \"ships\" DISABLE TRIGGER ALL;ALTER TABLE \"ship_parts\" DISABLE TRIGGER ALL;ALTER TABLE \"squeaks\" DISABLE TRIGGER ALL;ALTER TABLE \"prisoners\" DISABLE TRIGGER ALL;ALTER TABLE \"sinks\" DISABLE TRIGGER ALL;ALTER TABLE \"shop_accounts\" DISABLE TRIGGER ALL;ALTER TABLE \"speedometers\" DISABLE TRIGGER ALL;ALTER TABLE \"sponsors\" DISABLE TRIGGER ALL;ALTER TABLE \"string_key_objects\" DISABLE TRIGGER ALL;ALTER TABLE \"subscribers\" DISABLE TRIGGER ALL;ALTER TABLE \"subscriptions\" DISABLE TRIGGER ALL;ALTER TABLE \"tags\" DISABLE TRIGGER ALL;ALTER TABLE \"taggings\" DISABLE TRIGGER ALL;ALTER TABLE \"tasks\" DISABLE TRIGGER ALL;ALTER TABLE \"topics\" DISABLE TRIGGER ALL;ALTER TABLE \"toys\" DISABLE TRIGGER ALL;ALTER TABLE \"traffic_lights\" DISABLE TRIGGER ALL;ALTER TABLE \"translations\" DISABLE TRIGGER ALL;ALTER TABLE \"tuning_pegs\" DISABLE TRIGGER ALL;ALTER TABLE \"tires\" DISABLE TRIGGER ALL;ALTER TABLE \"unused_destroy_asyncs\" DISABLE TRIGGER ALL;ALTER TABLE \"unused_belongs_to\" DISABLE TRIGGER ALL;ALTER TABLE \"variants\" DISABLE TRIGGER ALL;ALTER TABLE \"vertices\" DISABLE TRIGGER ALL;ALTER TABLE \"warehouse-things\" DISABLE TRIGGER ALL;ALTER TABLE \"circles\" DISABLE TRIGGER ALL;ALTER TABLE \"squares\" DISABLE TRIGGER ALL;ALTER TABLE \"triangles\" DISABLE TRIGGER ALL;ALTER TABLE \"non_poly_ones\" DISABLE TRIGGER ALL;ALTER TABLE \"non_poly_twos\" DISABLE TRIGGER ALL;ALTER TABLE \"humans\" DISABLE TRIGGER ALL;ALTER TABLE \"faces\" DISABLE TRIGGER ALL;ALTER TABLE \"interests\" DISABLE TRIGGER ALL;ALTER TABLE \"zines\" DISABLE TRIGGER ALL;ALTER TABLE \"strict_zines\" DISABLE TRIGGER ALL;ALTER TABLE \"wheels\" DISABLE TRIGGER ALL;ALTER TABLE \"countries\" DISABLE TRIGGER ALL;ALTER TABLE \"treaties\" DISABLE TRIGGER ALL;ALTER TABLE \"countries_treaties\" DISABLE TRIGGER ALL;ALTER TABLE \"liquid\" DISABLE TRIGGER ALL;ALTER TABLE \"molecules\" DISABLE TRIGGER ALL;ALTER TABLE \"electrons\" DISABLE TRIGGER ALL;ALTER TABLE \"weirds\" DISABLE TRIGGER ALL;ALTER TABLE \"nodes\" DISABLE TRIGGER ALL;ALTER TABLE \"trees\" DISABLE TRIGGER ALL;ALTER TABLE \"hotels\" DISABLE TRIGGER ALL;ALTER TABLE \"departments\" DISABLE TRIGGER ALL;ALTER TABLE \"cake_designers\" DISABLE TRIGGER ALL;ALTER TABLE \"drink_designers\" DISABLE TRIGGER ALL;ALTER TABLE \"chefs\" DISABLE TRIGGER ALL;ALTER TABLE \"recipes\" DISABLE TRIGGER ALL;ALTER TABLE \"recipients\" DISABLE TRIGGER ALL;ALTER TABLE \"records\" DISABLE TRIGGER ALL;ALTER TABLE \"fk_test_has_pk\" DISABLE TRIGGER ALL;ALTER TABLE \"fk_test_has_fk\" DISABLE TRIGGER ALL;ALTER TABLE \"fk_object_to_point_tos\" DISABLE TRIGGER ALL;ALTER TABLE \"fk_pointing_to_non_existent_objects\" DISABLE TRIGGER ALL;ALTER TABLE \"overloaded_types\" DISABLE TRIGGER ALL;ALTER TABLE \"users\" DISABLE TRIGGER ALL;ALTER TABLE \"user_comments_counts\" DISABLE TRIGGER ALL;ALTER TABLE \"test_with_keyword_column_name\" DISABLE TRIGGER ALL;ALTER TABLE \"non_primary_keys\" DISABLE TRIGGER ALL;ALTER TABLE \"toooooooooooooooooooooooooooooooooo_long_table_names\" DISABLE TRIGGER ALL;ALTER TABLE \"schema_migrations\" DISABLE TRIGGER ALL;ALTER TABLE \"ar_internal_metadata\" DISABLE TRIGGER ALL;ALTER TABLE \"chat_messages\" DISABLE TRIGGER ALL;ALTER TABLE \"chat_messages_custom_pk\" DISABLE TRIGGER ALL;ALTER TABLE \"uuid_parents\" DISABLE TRIGGER ALL;ALTER TABLE \"uuid_children\" DISABLE TRIGGER ALL;ALTER TABLE \"defaults\" DISABLE TRIGGER ALL;ALTER TABLE \"postgresql_identity_table\" DISABLE TRIGGER ALL;ALTER TABLE \"cpk_postgresql_identity_table\" DISABLE TRIGGER ALL;ALTER TABLE \"postgresql_times\" DISABLE TRIGGER ALL;ALTER TABLE \"postgresql_oids\" DISABLE TRIGGER ALL;ALTER TABLE \"postgresql_timestamp_with_zones\" DISABLE TRIGGER ALL;ALTER TABLE \"postgresql_partitioned_table\" DISABLE TRIGGER ALL;ALTER TABLE \"postgresql_partitioned_table_parent\" DISABLE TRIGGER ALL;ALTER TABLE \"limitless_fields\" DISABLE TRIGGER ALL;ALTER TABLE \"bigint_array\" DISABLE TRIGGER ALL;ALTER TABLE \"uuid_comments\" DISABLE TRIGGER ALL;ALTER TABLE \"uuid_entries\" DISABLE TRIGGER ALL;ALTER TABLE \"uuid_items\" DISABLE TRIGGER ALL;ALTER TABLE \"uuid_messages\" DISABLE TRIGGER ALL;ALTER TABLE \"test_exclusion_constraints\" DISABLE TRIGGER ALL;ALTER TABLE \"test_unique_constraints\" DISABLE TRIGGER ALL;ALTER TABLE \"measurements\" DISABLE TRIGGER ALL;ALTER TABLE \"measurements_toronto\" DISABLE TRIGGER ALL;ALTER TABLE \"measurements_concepcion\" DISABLE TRIGGER ALL;ALTER TABLE \"pk_autopopulated_by_a_trigger_records\" DISABLE TRIGGER ALL",
+              "name": null
+            },
+            {
+              "sql": "DELETE FROM \"accounts\";\nDELETE FROM \"comments\";\nDELETE FROM \"posts\";\nINSERT INTO \"accounts\" (\"id\", \"firm_id\", \"firm_name\", \"credit_limit\", \"status\", \"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\", \"updated_at\") VALUES (1, 1, '37signals', 50, 'active', DEFAULT, '2026-12-02 17:07:51.491291'), (2, DEFAULT, DEFAULT, 50, DEFAULT, DEFAULT, '2026-12-02 17:07:51.491291'), (3, 6, DEFAULT, 50, 'suspended', DEFAULT, '2026-12-02 17:07:51.491291'), (4, 2, DEFAULT, 60, 'trial', DEFAULT, '2026-12-02 17:07:51.491291'), (5, 6, DEFAULT, 55, 'active', DEFAULT, '2026-12-02 17:07:51.491291'), (6, 9, DEFAULT, 53, 'trial', DEFAULT, '2026-12-02 17:07:51.491291');\nINSERT INTO \"comments\" (\"id\", \"post_id\", \"body\", \"type\", \"label\", \"tags_count\", \"children_count\", \"parent_id\", \"author_type\", \"author_id\", \"resource_id\", \"resource_type\", \"origin_id\", \"origin_type\", \"developer_id\", \"updated_at\", \"deleted_at\", \"comments\", \"company\") VALUES (1, 1, 'Thank you for the welcome', 'Comment', DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, '2026-12-02 17:07:51.497450', DEFAULT, DEFAULT, DEFAULT), (2, 1, 'Thank you again for the welcome', 'Comment', DEFAULT, DEFAULT, DEFAULT, 1, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, '2026-12-02 17:07:51.497450', DEFAULT, DEFAULT, DEFAULT), (3, 2, 'Don''t think too hard', 'SpecialComment', DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, '2026-12-02 17:07:51.497450', DEFAULT, DEFAULT, DEFAULT), (5, 4, 'Very Special type', 'VerySpecialComment', DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, '2026-12-02 17:07:51.497450', DEFAULT, DEFAULT, DEFAULT), (6, 4, 'Special type', 'SpecialComment', DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, '2026-12-02 17:07:51.497450', DEFAULT, DEFAULT, DEFAULT), (7, 4, 'Special type 2', 'SpecialComment', DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, '2026-12-02 17:07:51.497450', DEFAULT, DEFAULT, DEFAULT), (8, 4, 'Normal type', 'Comment', DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, '2026-12-02 17:07:51.497450', DEFAULT, DEFAULT, DEFAULT), (9, 5, 'Normal type', 'Comment', DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, '2026-12-02 17:07:51.497450', DEFAULT, DEFAULT, DEFAULT), (10, 5, 'Special Type', 'SpecialComment', DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, '2026-12-02 17:07:51.497450', DEFAULT, DEFAULT, DEFAULT), (11, 7, 'go wild', 'SpecialComment', DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, '2026-12-02 17:07:51.497450', DEFAULT, DEFAULT, DEFAULT), (12, 4, 'Sub special comment', 'SubSpecialComment', DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, '2026-12-02 17:07:51.497450', DEFAULT, DEFAULT, DEFAULT), (13, 5, 'afrase', 'Comment', DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, '2026-12-02 17:07:51.497450', DEFAULT, DEFAULT, 15);\nINSERT INTO \"posts\" (\"id\", \"author_id\", \"title\", \"body\", \"type\", \"legacy_comments_count\", \"taggings_with_delete_all_count\", \"taggings_with_destroy_count\", \"tags_count\", \"indestructible_tags_count\", \"tags_with_destroy_count\", \"tags_with_nullify_count\", \"deleted_at\") VALUES (1, 1, 'Welcome to the weblog', 'Such a lovely day', 'Post', 2, DEFAULT, DEFAULT, 1, DEFAULT, DEFAULT, DEFAULT, DEFAULT), (2, 1, 'So I was thinking', 'Like I hopefully always am', 'SpecialPost', 1, DEFAULT, DEFAULT, 1, DEFAULT, DEFAULT, DEFAULT, DEFAULT), (3, 0, 'I don''t have any comments', 'I just don''t want to', 'Post', DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT), (4, 1, 'sti comments', 'hello', 'Post', 5, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT), (5, 1, 'sti me', 'hello', 'StiPost', 2, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT), (6, 1, 'habtm sti test', 'hello', 'Post', DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT), (7, 2, 'eager loading with OR''d conditions', 'hello', 'Post', 1, DEFAULT, DEFAULT, 3, DEFAULT, DEFAULT, DEFAULT, DEFAULT), (8, 3, 'misc post by bob', 'hello', 'Post', DEFAULT, DEFAULT, DEFAULT, 1, DEFAULT, DEFAULT, DEFAULT, DEFAULT), (9, 2, 'misc post by mary', 'hullo', 'Post', DEFAULT, DEFAULT, DEFAULT, 1, DEFAULT, DEFAULT, DEFAULT, DEFAULT), (10, 3, 'other post by bob', 'hello', 'Post', DEFAULT, DEFAULT, DEFAULT, 1, DEFAULT, DEFAULT, DEFAULT, DEFAULT), (11, 2, 'other post by mary', 'hello', 'Post', DEFAULT, DEFAULT, DEFAULT, 1, DEFAULT, DEFAULT, DEFAULT, DEFAULT)",
+              "name": "Fixtures Load"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "ALTER TABLE \"1_need_quoting\" ENABLE TRIGGER ALL;ALTER TABLE \"accounts\" ENABLE TRIGGER ALL;ALTER TABLE \"admin_accounts\" ENABLE TRIGGER ALL;ALTER TABLE \"admin_users\" ENABLE TRIGGER ALL;ALTER TABLE \"admin_user_jsons\" ENABLE TRIGGER ALL;ALTER TABLE \"aircraft\" ENABLE TRIGGER ALL;ALTER TABLE \"articles\" ENABLE TRIGGER ALL;ALTER TABLE \"articles_magazines\" ENABLE TRIGGER ALL;ALTER TABLE \"articles_tags\" ENABLE TRIGGER ALL;ALTER TABLE \"attachments\" ENABLE TRIGGER ALL;ALTER TABLE \"audit_logs\" ENABLE TRIGGER ALL;ALTER TABLE \"author_addresses\" ENABLE TRIGGER ALL;ALTER TABLE \"authors\" ENABLE TRIGGER ALL;ALTER TABLE \"author_favorites\" ENABLE TRIGGER ALL;ALTER TABLE \"auto_id_tests\" ENABLE TRIGGER ALL;ALTER TABLE \"binaries\" ENABLE TRIGGER ALL;ALTER TABLE \"birds\" ENABLE TRIGGER ALL;ALTER TABLE \"books\" ENABLE TRIGGER ALL;ALTER TABLE \"book_identifiers\" ENABLE TRIGGER ALL;ALTER TABLE \"encrypted_books\" ENABLE TRIGGER ALL;ALTER TABLE \"hardbacks\" ENABLE TRIGGER ALL;ALTER TABLE \"booleans\" ENABLE TRIGGER ALL;ALTER TABLE \"branches\" ENABLE TRIGGER ALL;ALTER TABLE \"bulbs\" ENABLE TRIGGER ALL;ALTER TABLE \"CamelCase\" ENABLE TRIGGER ALL;ALTER TABLE \"cars\" ENABLE TRIGGER ALL;ALTER TABLE \"old_cars\" ENABLE TRIGGER ALL;ALTER TABLE \"carriers\" ENABLE TRIGGER ALL;ALTER TABLE \"carts\" ENABLE TRIGGER ALL;ALTER TABLE \"categories\" ENABLE TRIGGER ALL;ALTER TABLE \"categories_posts\" ENABLE TRIGGER ALL;ALTER TABLE \"categorizations\" ENABLE TRIGGER ALL;ALTER TABLE \"citations\" ENABLE TRIGGER ALL;ALTER TABLE \"cpk_books\" ENABLE TRIGGER ALL;ALTER TABLE \"cpk_chapters\" ENABLE TRIGGER ALL;ALTER TABLE \"cpk_authors\" ENABLE TRIGGER ALL;ALTER TABLE \"cpk_posts\" ENABLE TRIGGER ALL;ALTER TABLE \"cpk_posts_tags\" ENABLE TRIGGER ALL;ALTER TABLE \"cpk_comments\" ENABLE TRIGGER ALL;ALTER TABLE \"cpk_reviews\" ENABLE TRIGGER ALL;ALTER TABLE \"cpk_orders\" ENABLE TRIGGER ALL;ALTER TABLE \"cpk_order_tags\" ENABLE TRIGGER ALL;ALTER TABLE \"cpk_tags\" ENABLE TRIGGER ALL;ALTER TABLE \"cpk_order_agreements\" ENABLE TRIGGER ALL;ALTER TABLE \"cpk_cars\" ENABLE TRIGGER ALL;ALTER TABLE \"cpk_car_reviews\" ENABLE TRIGGER ALL;ALTER TABLE \"paragraphs\" ENABLE TRIGGER ALL;ALTER TABLE \"clothing_items\" ENABLE TRIGGER ALL;ALTER TABLE \"sharded_blogs\" ENABLE TRIGGER ALL;ALTER TABLE \"sharded_blog_posts\" ENABLE TRIGGER ALL;ALTER TABLE \"sharded_comments\" ENABLE TRIGGER ALL;ALTER TABLE \"sharded_tags\" ENABLE TRIGGER ALL;ALTER TABLE \"sharded_blog_posts_tags\" ENABLE TRIGGER ALL;ALTER TABLE \"clubs\" ENABLE TRIGGER ALL;ALTER TABLE \"collections\" ENABLE TRIGGER ALL;ALTER TABLE \"colnametests\" ENABLE TRIGGER ALL;ALTER TABLE \"columns\" ENABLE TRIGGER ALL;ALTER TABLE \"comments\" ENABLE TRIGGER ALL;ALTER TABLE \"comment_overlapping_counter_caches\" ENABLE TRIGGER ALL;ALTER TABLE \"companies\" ENABLE TRIGGER ALL;ALTER TABLE \"content\" ENABLE TRIGGER ALL;ALTER TABLE \"content_positions\" ENABLE TRIGGER ALL;ALTER TABLE \"vegetables\" ENABLE TRIGGER ALL;ALTER TABLE \"computers\" ENABLE TRIGGER ALL;ALTER TABLE \"computers_developers\" ENABLE TRIGGER ALL;ALTER TABLE \"contracts\" ENABLE TRIGGER ALL;ALTER TABLE \"customers\" ENABLE TRIGGER ALL;ALTER TABLE \"customer_carriers\" ENABLE TRIGGER ALL;ALTER TABLE \"dashboards\" ENABLE TRIGGER ALL;ALTER TABLE \"destroy_async_parents\" ENABLE TRIGGER ALL;ALTER TABLE \"destroy_async_parent_soft_deletes\" ENABLE TRIGGER ALL;ALTER TABLE \"discounts\" ENABLE TRIGGER ALL;ALTER TABLE \"dl_keyed_belongs_tos\" ENABLE TRIGGER ALL;ALTER TABLE \"dl_keyed_belongs_to_soft_deletes\" ENABLE TRIGGER ALL;ALTER TABLE \"dl_keyed_has_ones\" ENABLE TRIGGER ALL;ALTER TABLE \"dl_keyed_has_manies\" ENABLE TRIGGER ALL;ALTER TABLE \"dl_keyed_has_many_throughs\" ENABLE TRIGGER ALL;ALTER TABLE \"dl_keyed_joins\" ENABLE TRIGGER ALL;ALTER TABLE \"developers\" ENABLE TRIGGER ALL;ALTER TABLE \"developers_projects\" ENABLE TRIGGER ALL;ALTER TABLE \"dog_lovers\" ENABLE TRIGGER ALL;ALTER TABLE \"dogs\" ENABLE TRIGGER ALL;ALTER TABLE \"doubloons\" ENABLE TRIGGER ALL;ALTER TABLE \"edges\" ENABLE TRIGGER ALL;ALTER TABLE \"editorships\" ENABLE TRIGGER ALL;ALTER TABLE \"editors\" ENABLE TRIGGER ALL;ALTER TABLE \"engines\" ENABLE TRIGGER ALL;ALTER TABLE \"enrollments\" ENABLE TRIGGER ALL;ALTER TABLE \"entrants\" ENABLE TRIGGER ALL;ALTER TABLE \"entries\" ENABLE TRIGGER ALL;ALTER TABLE \"essays\" ENABLE TRIGGER ALL;ALTER TABLE \"events\" ENABLE TRIGGER ALL;ALTER TABLE \"eyes\" ENABLE TRIGGER ALL;ALTER TABLE \"families\" ENABLE TRIGGER ALL;ALTER TABLE \"family_trees\" ENABLE TRIGGER ALL;ALTER TABLE \"frogs\" ENABLE TRIGGER ALL;ALTER TABLE \"funny_jokes\" ENABLE TRIGGER ALL;ALTER TABLE \"cold_jokes\" ENABLE TRIGGER ALL;ALTER TABLE \"friendships\" ENABLE TRIGGER ALL;ALTER TABLE \"goofy_string_id\" ENABLE TRIGGER ALL;ALTER TABLE \"having\" ENABLE TRIGGER ALL;ALTER TABLE \"guids\" ENABLE TRIGGER ALL;ALTER TABLE \"guitars\" ENABLE TRIGGER ALL;ALTER TABLE \"inept_wizards\" ENABLE TRIGGER ALL;ALTER TABLE \"integer_limits\" ENABLE TRIGGER ALL;ALTER TABLE \"invoices\" ENABLE TRIGGER ALL;ALTER TABLE \"iris\" ENABLE TRIGGER ALL;ALTER TABLE \"items\" ENABLE TRIGGER ALL;ALTER TABLE \"jobs\" ENABLE TRIGGER ALL;ALTER TABLE \"jobs_pool\" ENABLE TRIGGER ALL;ALTER TABLE \"keyboards\" ENABLE TRIGGER ALL;ALTER TABLE \"kitchens\" ENABLE TRIGGER ALL;ALTER TABLE \"legacy_things\" ENABLE TRIGGER ALL;ALTER TABLE \"lessons\" ENABLE TRIGGER ALL;ALTER TABLE \"students\" ENABLE TRIGGER ALL;ALTER TABLE \"lessons_students\" ENABLE TRIGGER ALL;ALTER TABLE \"lint_models\" ENABLE TRIGGER ALL;ALTER TABLE \"line_items\" ENABLE TRIGGER ALL;ALTER TABLE \"line_item_discount_applications\" ENABLE TRIGGER ALL;ALTER TABLE \"lions\" ENABLE TRIGGER ALL;ALTER TABLE \"lock_without_defaults\" ENABLE TRIGGER ALL;ALTER TABLE \"lock_without_defaults_cust\" ENABLE TRIGGER ALL;ALTER TABLE \"magazines\" ENABLE TRIGGER ALL;ALTER TABLE \"mateys\" ENABLE TRIGGER ALL;ALTER TABLE \"members\" ENABLE TRIGGER ALL;ALTER TABLE \"member_details\" ENABLE TRIGGER ALL;ALTER TABLE \"member_friends\" ENABLE TRIGGER ALL;ALTER TABLE \"memberships\" ENABLE TRIGGER ALL;ALTER TABLE \"member_types\" ENABLE TRIGGER ALL;ALTER TABLE \"mentors\" ENABLE TRIGGER ALL;ALTER TABLE \"messages\" ENABLE TRIGGER ALL;ALTER TABLE \"minivans\" ENABLE TRIGGER ALL;ALTER TABLE \"minimalistics\" ENABLE TRIGGER ALL;ALTER TABLE \"mixed_case_monkeys\" ENABLE TRIGGER ALL;ALTER TABLE \"mixins\" ENABLE TRIGGER ALL;ALTER TABLE \"mice\" ENABLE TRIGGER ALL;ALTER TABLE \"movies\" ENABLE TRIGGER ALL;ALTER TABLE \"notifications\" ENABLE TRIGGER ALL;ALTER TABLE \"numeric_data\" ENABLE TRIGGER ALL;ALTER TABLE \"orders\" ENABLE TRIGGER ALL;ALTER TABLE \"organizations\" ENABLE TRIGGER ALL;ALTER TABLE \"owners\" ENABLE TRIGGER ALL;ALTER TABLE \"paint_colors\" ENABLE TRIGGER ALL;ALTER TABLE \"paint_textures\" ENABLE TRIGGER ALL;ALTER TABLE \"parrots\" ENABLE TRIGGER ALL;ALTER TABLE \"parrots_pirates\" ENABLE TRIGGER ALL;ALTER TABLE \"pirates\" ENABLE TRIGGER ALL;ALTER TABLE \"parrots_treasures\" ENABLE TRIGGER ALL;ALTER TABLE \"treasures\" ENABLE TRIGGER ALL;ALTER TABLE \"parrot_treasures\" ENABLE TRIGGER ALL;ALTER TABLE \"people\" ENABLE TRIGGER ALL;ALTER TABLE \"peoples_treasures\" ENABLE TRIGGER ALL;ALTER TABLE \"personal_legacy_things\" ENABLE TRIGGER ALL;ALTER TABLE \"pets\" ENABLE TRIGGER ALL;ALTER TABLE \"pets_treasures\" ENABLE TRIGGER ALL;ALTER TABLE \"posts\" ENABLE TRIGGER ALL;ALTER TABLE \"postesques\" ENABLE TRIGGER ALL;ALTER TABLE \"post_comments_counts\" ENABLE TRIGGER ALL;ALTER TABLE \"serialized_posts\" ENABLE TRIGGER ALL;ALTER TABLE \"images\" ENABLE TRIGGER ALL;ALTER TABLE \"price_estimates\" ENABLE TRIGGER ALL;ALTER TABLE \"program_offerings\" ENABLE TRIGGER ALL;ALTER TABLE \"programs\" ENABLE TRIGGER ALL;ALTER TABLE \"products\" ENABLE TRIGGER ALL;ALTER TABLE \"product_types\" ENABLE TRIGGER ALL;ALTER TABLE \"projects\" ENABLE TRIGGER ALL;ALTER TABLE \"publications\" ENABLE TRIGGER ALL;ALTER TABLE \"randomly_named_table1\" ENABLE TRIGGER ALL;ALTER TABLE \"randomly_named_table2\" ENABLE TRIGGER ALL;ALTER TABLE \"randomly_named_table3\" ENABLE TRIGGER ALL;ALTER TABLE \"ratings\" ENABLE TRIGGER ALL;ALTER TABLE \"readers\" ENABLE TRIGGER ALL;ALTER TABLE \"references\" ENABLE TRIGGER ALL;ALTER TABLE \"rooms\" ENABLE TRIGGER ALL;ALTER TABLE \"sessions\" ENABLE TRIGGER ALL;ALTER TABLE \"sections\" ENABLE TRIGGER ALL;ALTER TABLE \"seminars\" ENABLE TRIGGER ALL;ALTER TABLE \"shape_expressions\" ENABLE TRIGGER ALL;ALTER TABLE \"shipping_lines\" ENABLE TRIGGER ALL;ALTER TABLE \"shipping_line_discount_applications\" ENABLE TRIGGER ALL;ALTER TABLE \"ships\" ENABLE TRIGGER ALL;ALTER TABLE \"ship_parts\" ENABLE TRIGGER ALL;ALTER TABLE \"squeaks\" ENABLE TRIGGER ALL;ALTER TABLE \"prisoners\" ENABLE TRIGGER ALL;ALTER TABLE \"sinks\" ENABLE TRIGGER ALL;ALTER TABLE \"shop_accounts\" ENABLE TRIGGER ALL;ALTER TABLE \"speedometers\" ENABLE TRIGGER ALL;ALTER TABLE \"sponsors\" ENABLE TRIGGER ALL;ALTER TABLE \"string_key_objects\" ENABLE TRIGGER ALL;ALTER TABLE \"subscribers\" ENABLE TRIGGER ALL;ALTER TABLE \"subscriptions\" ENABLE TRIGGER ALL;ALTER TABLE \"tags\" ENABLE TRIGGER ALL;ALTER TABLE \"taggings\" ENABLE TRIGGER ALL;ALTER TABLE \"tasks\" ENABLE TRIGGER ALL;ALTER TABLE \"topics\" ENABLE TRIGGER ALL;ALTER TABLE \"toys\" ENABLE TRIGGER ALL;ALTER TABLE \"traffic_lights\" ENABLE TRIGGER ALL;ALTER TABLE \"translations\" ENABLE TRIGGER ALL;ALTER TABLE \"tuning_pegs\" ENABLE TRIGGER ALL;ALTER TABLE \"tires\" ENABLE TRIGGER ALL;ALTER TABLE \"unused_destroy_asyncs\" ENABLE TRIGGER ALL;ALTER TABLE \"unused_belongs_to\" ENABLE TRIGGER ALL;ALTER TABLE \"variants\" ENABLE TRIGGER ALL;ALTER TABLE \"vertices\" ENABLE TRIGGER ALL;ALTER TABLE \"warehouse-things\" ENABLE TRIGGER ALL;ALTER TABLE \"circles\" ENABLE TRIGGER ALL;ALTER TABLE \"squares\" ENABLE TRIGGER ALL;ALTER TABLE \"triangles\" ENABLE TRIGGER ALL;ALTER TABLE \"non_poly_ones\" ENABLE TRIGGER ALL;ALTER TABLE \"non_poly_twos\" ENABLE TRIGGER ALL;ALTER TABLE \"humans\" ENABLE TRIGGER ALL;ALTER TABLE \"faces\" ENABLE TRIGGER ALL;ALTER TABLE \"interests\" ENABLE TRIGGER ALL;ALTER TABLE \"zines\" ENABLE TRIGGER ALL;ALTER TABLE \"strict_zines\" ENABLE TRIGGER ALL;ALTER TABLE \"wheels\" ENABLE TRIGGER ALL;ALTER TABLE \"countries\" ENABLE TRIGGER ALL;ALTER TABLE \"treaties\" ENABLE TRIGGER ALL;ALTER TABLE \"countries_treaties\" ENABLE TRIGGER ALL;ALTER TABLE \"liquid\" ENABLE TRIGGER ALL;ALTER TABLE \"molecules\" ENABLE TRIGGER ALL;ALTER TABLE \"electrons\" ENABLE TRIGGER ALL;ALTER TABLE \"weirds\" ENABLE TRIGGER ALL;ALTER TABLE \"nodes\" ENABLE TRIGGER ALL;ALTER TABLE \"trees\" ENABLE TRIGGER ALL;ALTER TABLE \"hotels\" ENABLE TRIGGER ALL;ALTER TABLE \"departments\" ENABLE TRIGGER ALL;ALTER TABLE \"cake_designers\" ENABLE TRIGGER ALL;ALTER TABLE \"drink_designers\" ENABLE TRIGGER ALL;ALTER TABLE \"chefs\" ENABLE TRIGGER ALL;ALTER TABLE \"recipes\" ENABLE TRIGGER ALL;ALTER TABLE \"recipients\" ENABLE TRIGGER ALL;ALTER TABLE \"records\" ENABLE TRIGGER ALL;ALTER TABLE \"fk_test_has_pk\" ENABLE TRIGGER ALL;ALTER TABLE \"fk_test_has_fk\" ENABLE TRIGGER ALL;ALTER TABLE \"fk_object_to_point_tos\" ENABLE TRIGGER ALL;ALTER TABLE \"fk_pointing_to_non_existent_objects\" ENABLE TRIGGER ALL;ALTER TABLE \"overloaded_types\" ENABLE TRIGGER ALL;ALTER TABLE \"users\" ENABLE TRIGGER ALL;ALTER TABLE \"user_comments_counts\" ENABLE TRIGGER ALL;ALTER TABLE \"test_with_keyword_column_name\" ENABLE TRIGGER ALL;ALTER TABLE \"non_primary_keys\" ENABLE TRIGGER ALL;ALTER TABLE \"toooooooooooooooooooooooooooooooooo_long_table_names\" ENABLE TRIGGER ALL;ALTER TABLE \"schema_migrations\" ENABLE TRIGGER ALL;ALTER TABLE \"ar_internal_metadata\" ENABLE TRIGGER ALL;ALTER TABLE \"chat_messages\" ENABLE TRIGGER ALL;ALTER TABLE \"chat_messages_custom_pk\" ENABLE TRIGGER ALL;ALTER TABLE \"uuid_parents\" ENABLE TRIGGER ALL;ALTER TABLE \"uuid_children\" ENABLE TRIGGER ALL;ALTER TABLE \"defaults\" ENABLE TRIGGER ALL;ALTER TABLE \"postgresql_identity_table\" ENABLE TRIGGER ALL;ALTER TABLE \"cpk_postgresql_identity_table\" ENABLE TRIGGER ALL;ALTER TABLE \"postgresql_times\" ENABLE TRIGGER ALL;ALTER TABLE \"postgresql_oids\" ENABLE TRIGGER ALL;ALTER TABLE \"postgresql_timestamp_with_zones\" ENABLE TRIGGER ALL;ALTER TABLE \"postgresql_partitioned_table\" ENABLE TRIGGER ALL;ALTER TABLE \"postgresql_partitioned_table_parent\" ENABLE TRIGGER ALL;ALTER TABLE \"limitless_fields\" ENABLE TRIGGER ALL;ALTER TABLE \"bigint_array\" ENABLE TRIGGER ALL;ALTER TABLE \"uuid_comments\" ENABLE TRIGGER ALL;ALTER TABLE \"uuid_entries\" ENABLE TRIGGER ALL;ALTER TABLE \"uuid_items\" ENABLE TRIGGER ALL;ALTER TABLE \"uuid_messages\" ENABLE TRIGGER ALL;ALTER TABLE \"test_exclusion_constraints\" ENABLE TRIGGER ALL;ALTER TABLE \"test_unique_constraints\" ENABLE TRIGGER ALL;ALTER TABLE \"measurements\" ENABLE TRIGGER ALL;ALTER TABLE \"measurements_toronto\" ENABLE TRIGGER ALL;ALTER TABLE \"measurements_concepcion\" ENABLE TRIGGER ALL;ALTER TABLE \"pk_autopopulated_by_a_trigger_records\" ENABLE TRIGGER ALL",
+              "name": null
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "COMMIT",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"accounts\".* FROM \"accounts\" WHERE \"accounts\".\"id\" = $1 LIMIT $2",
+              "name": "Account Load",
+              "binds": [
+                1,
+                1
+              ]
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"messages\" (\"subject\", \"updated_at\") VALUES ($1, $2) RETURNING \"id\"",
+              "name": "Message Create",
+              "binds": [
+                "Hello world!",
+                "2026-12-02 17:07:51.594376"
+              ]
+            },
+            {
+              "sql": "SELECT \"entries\".* FROM \"entries\" WHERE \"entries\".\"entryable_id\" = $1 AND \"entries\".\"entryable_type\" = $2 LIMIT $3",
+              "name": "Entry Load",
+              "binds": [
+                1,
+                "Message",
+                1
+              ]
+            },
+            {
+              "sql": "INSERT INTO \"entries\" (\"entryable_type\", \"entryable_id\", \"account_id\", \"updated_at\") VALUES ($1, $2, $3, $4) RETURNING \"id\"",
+              "name": "Entry Create",
+              "binds": [
+                "Message",
+                1,
+                1,
+                "2026-12-02 17:07:51.605057"
+              ]
+            },
+            {
+              "sql": "UPDATE \"accounts\" SET \"updated_at\" = $1 WHERE \"accounts\".\"id\" = $2",
+              "name": "Account Update",
+              "binds": [
+                "2026-12-02 17:07:51.606771",
+                1
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"comments\".* FROM \"comments\" WHERE \"comments\".\"id\" = $1 LIMIT $2",
+              "name": "Comment Load",
+              "binds": [
+                1,
+                1
+              ]
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"entries\" (\"entryable_type\", \"entryable_id\", \"account_id\", \"updated_at\") VALUES ($1, $2, $3, $4) RETURNING \"id\"",
+              "name": "Entry Create",
+              "binds": [
+                "Comment",
+                1,
+                1,
+                "2026-12-02 17:07:51.622619"
+              ]
+            },
+            {
+              "sql": "UPDATE \"accounts\" SET \"updated_at\" = $1 WHERE \"accounts\".\"id\" = $2",
+              "name": "Account Update",
+              "binds": [
+                "2026-12-02 17:07:51.624891",
+                1
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"posts\".* FROM \"posts\" WHERE \"posts\".\"id\" = $1 LIMIT $2",
+              "name": "Post Load",
+              "binds": [
+                1,
+                1
+              ]
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"entries\" (\"entryable_type\", \"entryable_id\", \"account_id\", \"updated_at\") VALUES ($1, $2, $3, $4) RETURNING \"id\"",
+              "name": "Entry Create",
+              "binds": [
+                "Post",
+                1,
+                1,
+                "2026-12-02 17:07:51.635098"
+              ]
+            },
+            {
+              "sql": "UPDATE \"accounts\" SET \"updated_at\" = $1 WHERE \"accounts\".\"id\" = $2",
+              "name": "Account Update",
+              "binds": [
+                "2026-12-02 17:07:51.638283",
+                1
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"uuid_messages\" (\"uuid\", \"subject\") VALUES ($1, $2) RETURNING \"uuid\"",
+              "name": "UuidMessage Create",
+              "binds": [
+                "9816acae-e3c1-4dda-840a-7d15b13b3bf9",
+                "Hello world!"
+              ]
+            },
+            {
+              "sql": "INSERT INTO \"uuid_entries\" (\"uuid\", \"entryable_type\", \"entryable_uuid\") VALUES ($1, $2, $3) RETURNING \"uuid\"",
+              "name": "UuidEntry Create",
+              "binds": [
+                "77d18e10-ba21-4c77-9183-a6af51f60a9d",
+                "UuidMessage",
+                "9816acae-e3c1-4dda-840a-7d15b13b3bf9"
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"uuid_comments\" (\"uuid\", \"content\") VALUES ($1, $2) RETURNING \"uuid\"",
+              "name": "UuidComment Create",
+              "binds": [
+                "e7cbb225-6b81-4f84-968e-77959a310a05",
+                "comment"
+              ]
+            },
+            {
+              "sql": "INSERT INTO \"uuid_entries\" (\"uuid\", \"entryable_type\", \"entryable_uuid\") VALUES ($1, $2, $3) RETURNING \"uuid\"",
+              "name": "UuidEntry Create",
+              "binds": [
+                "c7cb4157-dbdb-44c4-bbbc-7edce43a5853",
+                "UuidComment",
+                "e7cbb225-6b81-4f84-968e-77959a310a05"
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            }
+          ],
+          "volatile": true,
+          "volatile_paths": [
+            "expected",
+            "value"
+          ],
+          "statements_volatile": true
+        },
+        {
+          "line": 93,
+          "occurrence": 0,
+          "kind": "assert_nil",
+          "value": null,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 95,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "e7cbb225-6b81-4f84-968e-77959a310a05",
+          "value": "e7cbb225-6b81-4f84-968e-77959a310a05",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ],
+          "volatile": true,
+          "volatile_paths": [
+            "expected",
+            "value"
+          ]
+        },
+        {
+          "line": 96,
+          "occurrence": 0,
+          "kind": "assert_nil",
+          "value": null,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 28
+    },
+    {
+      "id": "test/cases/delegated_type_test.rb::DelegatedTypeTest#test_builder_method",
+      "class": "DelegatedTypeTest",
+      "name": "test_builder_method",
+      "line": 113,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 114,
+          "occurrence": 0,
+          "kind": "assert_respond_to",
+          "expected": "build_entryable",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"accounts\".* FROM \"accounts\" WHERE \"accounts\".\"id\" = $1 LIMIT $2",
+              "name": "Account Load",
+              "binds": [
+                1,
+                1
+              ]
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"messages\" (\"subject\", \"updated_at\") VALUES ($1, $2) RETURNING \"id\"",
+              "name": "Message Create",
+              "binds": [
+                "Hello world!",
+                "2026-12-02 17:07:51.667522"
+              ]
+            },
+            {
+              "sql": "SELECT \"entries\".* FROM \"entries\" WHERE \"entries\".\"entryable_id\" = $1 AND \"entries\".\"entryable_type\" = $2 LIMIT $3",
+              "name": "Entry Load",
+              "binds": [
+                2,
+                "Message",
+                1
+              ]
+            },
+            {
+              "sql": "INSERT INTO \"entries\" (\"entryable_type\", \"entryable_id\", \"account_id\", \"updated_at\") VALUES ($1, $2, $3, $4) RETURNING \"id\"",
+              "name": "Entry Create",
+              "binds": [
+                "Message",
+                2,
+                1,
+                "2026-12-02 17:07:51.670137"
+              ]
+            },
+            {
+              "sql": "UPDATE \"accounts\" SET \"updated_at\" = $1 WHERE \"accounts\".\"id\" = $2",
+              "name": "Account Update",
+              "binds": [
+                "2026-12-02 17:07:51.671343",
+                1
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"comments\".* FROM \"comments\" WHERE \"comments\".\"id\" = $1 LIMIT $2",
+              "name": "Comment Load",
+              "binds": [
+                1,
+                1
+              ]
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"entries\" (\"entryable_type\", \"entryable_id\", \"account_id\", \"updated_at\") VALUES ($1, $2, $3, $4) RETURNING \"id\"",
+              "name": "Entry Create",
+              "binds": [
+                "Comment",
+                1,
+                1,
+                "2026-12-02 17:07:51.674951"
+              ]
+            },
+            {
+              "sql": "UPDATE \"accounts\" SET \"updated_at\" = $1 WHERE \"accounts\".\"id\" = $2",
+              "name": "Account Update",
+              "binds": [
+                "2026-12-02 17:07:51.676310",
+                1
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"posts\".* FROM \"posts\" WHERE \"posts\".\"id\" = $1 LIMIT $2",
+              "name": "Post Load",
+              "binds": [
+                1,
+                1
+              ]
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"entries\" (\"entryable_type\", \"entryable_id\", \"account_id\", \"updated_at\") VALUES ($1, $2, $3, $4) RETURNING \"id\"",
+              "name": "Entry Create",
+              "binds": [
+                "Post",
+                1,
+                1,
+                "2026-12-02 17:07:51.679520"
+              ]
+            },
+            {
+              "sql": "UPDATE \"accounts\" SET \"updated_at\" = $1 WHERE \"accounts\".\"id\" = $2",
+              "name": "Account Update",
+              "binds": [
+                "2026-12-02 17:07:51.681087",
+                1
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"uuid_messages\" (\"uuid\", \"subject\") VALUES ($1, $2) RETURNING \"uuid\"",
+              "name": "UuidMessage Create",
+              "binds": [
+                "c6e7e15d-92cc-49e4-877c-b159930fe8d2",
+                "Hello world!"
+              ]
+            },
+            {
+              "sql": "INSERT INTO \"uuid_entries\" (\"uuid\", \"entryable_type\", \"entryable_uuid\") VALUES ($1, $2, $3) RETURNING \"uuid\"",
+              "name": "UuidEntry Create",
+              "binds": [
+                "9f7453de-f9df-4f42-90d5-82e2bc2f14b3",
+                "UuidMessage",
+                "c6e7e15d-92cc-49e4-877c-b159930fe8d2"
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"uuid_comments\" (\"uuid\", \"content\") VALUES ($1, $2) RETURNING \"uuid\"",
+              "name": "UuidComment Create",
+              "binds": [
+                "4f74cc15-9157-436e-a6ab-1565158adc03",
+                "comment"
+              ]
+            },
+            {
+              "sql": "INSERT INTO \"uuid_entries\" (\"uuid\", \"entryable_type\", \"entryable_uuid\") VALUES ($1, $2, $3) RETURNING \"uuid\"",
+              "name": "UuidEntry Create",
+              "binds": [
+                "fc2be8d4-ff9e-491f-beee-6ef1095416fd",
+                "UuidComment",
+                "4f74cc15-9157-436e-a6ab-1565158adc03"
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            }
+          ],
+          "statements_volatile": true
+        },
+        {
+          "line": 115,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": {
+            "__class": "Message"
+          },
+          "value": {
+            "__class": "Message"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/delegated_type_test.rb::DelegatedTypeTest#test_delegated_class",
+      "class": "DelegatedTypeTest",
+      "name": "test_delegated_class",
+      "line": 31,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 32,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": {
+            "__class": "Message"
+          },
+          "value": {
+            "__class": "Message"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"accounts\".* FROM \"accounts\" WHERE \"accounts\".\"id\" = $1 LIMIT $2",
+              "name": "Account Load",
+              "binds": [
+                1,
+                1
+              ]
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"messages\" (\"subject\", \"updated_at\") VALUES ($1, $2) RETURNING \"id\"",
+              "name": "Message Create",
+              "binds": [
+                "Hello world!",
+                "2026-12-02 17:07:51.693262"
+              ]
+            },
+            {
+              "sql": "SELECT \"entries\".* FROM \"entries\" WHERE \"entries\".\"entryable_id\" = $1 AND \"entries\".\"entryable_type\" = $2 LIMIT $3",
+              "name": "Entry Load",
+              "binds": [
+                3,
+                "Message",
+                1
+              ]
+            },
+            {
+              "sql": "INSERT INTO \"entries\" (\"entryable_type\", \"entryable_id\", \"account_id\", \"updated_at\") VALUES ($1, $2, $3, $4) RETURNING \"id\"",
+              "name": "Entry Create",
+              "binds": [
+                "Message",
+                3,
+                1,
+                "2026-12-02 17:07:51.696023"
+              ]
+            },
+            {
+              "sql": "UPDATE \"accounts\" SET \"updated_at\" = $1 WHERE \"accounts\".\"id\" = $2",
+              "name": "Account Update",
+              "binds": [
+                "2026-12-02 17:07:51.697169",
+                1
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"comments\".* FROM \"comments\" WHERE \"comments\".\"id\" = $1 LIMIT $2",
+              "name": "Comment Load",
+              "binds": [
+                1,
+                1
+              ]
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"entries\" (\"entryable_type\", \"entryable_id\", \"account_id\", \"updated_at\") VALUES ($1, $2, $3, $4) RETURNING \"id\"",
+              "name": "Entry Create",
+              "binds": [
+                "Comment",
+                1,
+                1,
+                "2026-12-02 17:07:51.700489"
+              ]
+            },
+            {
+              "sql": "UPDATE \"accounts\" SET \"updated_at\" = $1 WHERE \"accounts\".\"id\" = $2",
+              "name": "Account Update",
+              "binds": [
+                "2026-12-02 17:07:51.702014",
+                1
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"posts\".* FROM \"posts\" WHERE \"posts\".\"id\" = $1 LIMIT $2",
+              "name": "Post Load",
+              "binds": [
+                1,
+                1
+              ]
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"entries\" (\"entryable_type\", \"entryable_id\", \"account_id\", \"updated_at\") VALUES ($1, $2, $3, $4) RETURNING \"id\"",
+              "name": "Entry Create",
+              "binds": [
+                "Post",
+                1,
+                1,
+                "2026-12-02 17:07:51.705082"
+              ]
+            },
+            {
+              "sql": "UPDATE \"accounts\" SET \"updated_at\" = $1 WHERE \"accounts\".\"id\" = $2",
+              "name": "Account Update",
+              "binds": [
+                "2026-12-02 17:07:51.706567",
+                1
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"uuid_messages\" (\"uuid\", \"subject\") VALUES ($1, $2) RETURNING \"uuid\"",
+              "name": "UuidMessage Create",
+              "binds": [
+                "48b8d9ce-d800-419e-941f-fec6bd4ae90c",
+                "Hello world!"
+              ]
+            },
+            {
+              "sql": "INSERT INTO \"uuid_entries\" (\"uuid\", \"entryable_type\", \"entryable_uuid\") VALUES ($1, $2, $3) RETURNING \"uuid\"",
+              "name": "UuidEntry Create",
+              "binds": [
+                "c99c5065-6488-4e65-bcc1-c1611454d0c5",
+                "UuidMessage",
+                "48b8d9ce-d800-419e-941f-fec6bd4ae90c"
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"uuid_comments\" (\"uuid\", \"content\") VALUES ($1, $2) RETURNING \"uuid\"",
+              "name": "UuidComment Create",
+              "binds": [
+                "efb59379-33aa-47db-ba9d-03b815b4e172",
+                "comment"
+              ]
+            },
+            {
+              "sql": "INSERT INTO \"uuid_entries\" (\"uuid\", \"entryable_type\", \"entryable_uuid\") VALUES ($1, $2, $3) RETURNING \"uuid\"",
+              "name": "UuidEntry Create",
+              "binds": [
+                "57f69026-a6dd-4012-8f7b-bb652ebea377",
+                "UuidComment",
+                "efb59379-33aa-47db-ba9d-03b815b4e172"
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            }
+          ],
+          "statements_volatile": true
+        },
+        {
+          "line": 33,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": {
+            "__class": "Comment"
+          },
+          "value": {
+            "__class": "Comment"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/delegated_type_test.rb::DelegatedTypeTest#test_delegated_class_with_custom_foreign_type",
+      "class": "DelegatedTypeTest",
+      "name": "test_delegated_class_with_custom_foreign_type",
+      "line": 36,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 37,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": {
+            "__class": "Message"
+          },
+          "value": {
+            "__class": "Message"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"accounts\".* FROM \"accounts\" WHERE \"accounts\".\"id\" = $1 LIMIT $2",
+              "name": "Account Load",
+              "binds": [
+                1,
+                1
+              ]
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"messages\" (\"subject\", \"updated_at\") VALUES ($1, $2) RETURNING \"id\"",
+              "name": "Message Create",
+              "binds": [
+                "Hello world!",
+                "2026-12-02 17:07:51.984448"
+              ]
+            },
+            {
+              "sql": "SELECT \"entries\".* FROM \"entries\" WHERE \"entries\".\"entryable_id\" = $1 AND \"entries\".\"entryable_type\" = $2 LIMIT $3",
+              "name": "Entry Load",
+              "binds": [
+                13,
+                "Message",
+                1
+              ]
+            },
+            {
+              "sql": "INSERT INTO \"entries\" (\"entryable_type\", \"entryable_id\", \"account_id\", \"updated_at\") VALUES ($1, $2, $3, $4) RETURNING \"id\"",
+              "name": "Entry Create",
+              "binds": [
+                "Message",
+                13,
+                1,
+                "2026-12-02 17:07:51.986949"
+              ]
+            },
+            {
+              "sql": "UPDATE \"accounts\" SET \"updated_at\" = $1 WHERE \"accounts\".\"id\" = $2",
+              "name": "Account Update",
+              "binds": [
+                "2026-12-02 17:07:51.987876",
+                1
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"comments\".* FROM \"comments\" WHERE \"comments\".\"id\" = $1 LIMIT $2",
+              "name": "Comment Load",
+              "binds": [
+                1,
+                1
+              ]
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"entries\" (\"entryable_type\", \"entryable_id\", \"account_id\", \"updated_at\") VALUES ($1, $2, $3, $4) RETURNING \"id\"",
+              "name": "Entry Create",
+              "binds": [
+                "Comment",
+                1,
+                1,
+                "2026-12-02 17:07:51.990522"
+              ]
+            },
+            {
+              "sql": "UPDATE \"accounts\" SET \"updated_at\" = $1 WHERE \"accounts\".\"id\" = $2",
+              "name": "Account Update",
+              "binds": [
+                "2026-12-02 17:07:51.991847",
+                1
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"posts\".* FROM \"posts\" WHERE \"posts\".\"id\" = $1 LIMIT $2",
+              "name": "Post Load",
+              "binds": [
+                1,
+                1
+              ]
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"entries\" (\"entryable_type\", \"entryable_id\", \"account_id\", \"updated_at\") VALUES ($1, $2, $3, $4) RETURNING \"id\"",
+              "name": "Entry Create",
+              "binds": [
+                "Post",
+                1,
+                1,
+                "2026-12-02 17:07:51.994533"
+              ]
+            },
+            {
+              "sql": "UPDATE \"accounts\" SET \"updated_at\" = $1 WHERE \"accounts\".\"id\" = $2",
+              "name": "Account Update",
+              "binds": [
+                "2026-12-02 17:07:51.995900",
+                1
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"uuid_messages\" (\"uuid\", \"subject\") VALUES ($1, $2) RETURNING \"uuid\"",
+              "name": "UuidMessage Create",
+              "binds": [
+                "b4af9b14-cb68-448f-bc55-eba566171821",
+                "Hello world!"
+              ]
+            },
+            {
+              "sql": "INSERT INTO \"uuid_entries\" (\"uuid\", \"entryable_type\", \"entryable_uuid\") VALUES ($1, $2, $3) RETURNING \"uuid\"",
+              "name": "UuidEntry Create",
+              "binds": [
+                "a06dc507-84e4-4119-a1cc-c15a902d6a7f",
+                "UuidMessage",
+                "b4af9b14-cb68-448f-bc55-eba566171821"
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"uuid_comments\" (\"uuid\", \"content\") VALUES ($1, $2) RETURNING \"uuid\"",
+              "name": "UuidComment Create",
+              "binds": [
+                "2588b20e-c9a4-4dbd-b600-92a5e01f1910",
+                "comment"
+              ]
+            },
+            {
+              "sql": "INSERT INTO \"uuid_entries\" (\"uuid\", \"entryable_type\", \"entryable_uuid\") VALUES ($1, $2, $3) RETURNING \"uuid\"",
+              "name": "UuidEntry Create",
+              "binds": [
+                "7e574754-1db8-46c2-a87d-de9f80b743a3",
+                "UuidComment",
+                "2588b20e-c9a4-4dbd-b600-92a5e01f1910"
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            }
+          ],
+          "statements_volatile": true
+        },
+        {
+          "line": 38,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": {
+            "__class": "Comment"
+          },
+          "value": {
+            "__class": "Comment"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 39,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": {
+            "__class": "Post"
+          },
+          "value": {
+            "__class": "Post"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/delegated_type_test.rb::DelegatedTypeTest#test_delegated_type_name",
+      "class": "DelegatedTypeTest",
+      "name": "test_delegated_type_name",
+      "line": 42,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 43,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "message",
+          "value": "message",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"accounts\".* FROM \"accounts\" WHERE \"accounts\".\"id\" = $1 LIMIT $2",
+              "name": "Account Load",
+              "binds": [
+                1,
+                1
+              ]
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"messages\" (\"subject\", \"updated_at\") VALUES ($1, $2) RETURNING \"id\"",
+              "name": "Message Create",
+              "binds": [
+                "Hello world!",
+                "2026-12-02 17:07:51.786003"
+              ]
+            },
+            {
+              "sql": "SELECT \"entries\".* FROM \"entries\" WHERE \"entries\".\"entryable_id\" = $1 AND \"entries\".\"entryable_type\" = $2 LIMIT $3",
+              "name": "Entry Load",
+              "binds": [
+                6,
+                "Message",
+                1
+              ]
+            },
+            {
+              "sql": "INSERT INTO \"entries\" (\"entryable_type\", \"entryable_id\", \"account_id\", \"updated_at\") VALUES ($1, $2, $3, $4) RETURNING \"id\"",
+              "name": "Entry Create",
+              "binds": [
+                "Message",
+                6,
+                1,
+                "2026-12-02 17:07:51.788507"
+              ]
+            },
+            {
+              "sql": "UPDATE \"accounts\" SET \"updated_at\" = $1 WHERE \"accounts\".\"id\" = $2",
+              "name": "Account Update",
+              "binds": [
+                "2026-12-02 17:07:51.789821",
+                1
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"comments\".* FROM \"comments\" WHERE \"comments\".\"id\" = $1 LIMIT $2",
+              "name": "Comment Load",
+              "binds": [
+                1,
+                1
+              ]
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"entries\" (\"entryable_type\", \"entryable_id\", \"account_id\", \"updated_at\") VALUES ($1, $2, $3, $4) RETURNING \"id\"",
+              "name": "Entry Create",
+              "binds": [
+                "Comment",
+                1,
+                1,
+                "2026-12-02 17:07:51.792895"
+              ]
+            },
+            {
+              "sql": "UPDATE \"accounts\" SET \"updated_at\" = $1 WHERE \"accounts\".\"id\" = $2",
+              "name": "Account Update",
+              "binds": [
+                "2026-12-02 17:07:51.794421",
+                1
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"posts\".* FROM \"posts\" WHERE \"posts\".\"id\" = $1 LIMIT $2",
+              "name": "Post Load",
+              "binds": [
+                1,
+                1
+              ]
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"entries\" (\"entryable_type\", \"entryable_id\", \"account_id\", \"updated_at\") VALUES ($1, $2, $3, $4) RETURNING \"id\"",
+              "name": "Entry Create",
+              "binds": [
+                "Post",
+                1,
+                1,
+                "2026-12-02 17:07:51.798300"
+              ]
+            },
+            {
+              "sql": "UPDATE \"accounts\" SET \"updated_at\" = $1 WHERE \"accounts\".\"id\" = $2",
+              "name": "Account Update",
+              "binds": [
+                "2026-12-02 17:07:51.799840",
+                1
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"uuid_messages\" (\"uuid\", \"subject\") VALUES ($1, $2) RETURNING \"uuid\"",
+              "name": "UuidMessage Create",
+              "binds": [
+                "648bba9b-a2af-48f2-bec7-efe508a9311c",
+                "Hello world!"
+              ]
+            },
+            {
+              "sql": "INSERT INTO \"uuid_entries\" (\"uuid\", \"entryable_type\", \"entryable_uuid\") VALUES ($1, $2, $3) RETURNING \"uuid\"",
+              "name": "UuidEntry Create",
+              "binds": [
+                "ea968a2e-fc76-4651-a94f-7cf4d6c527e4",
+                "UuidMessage",
+                "648bba9b-a2af-48f2-bec7-efe508a9311c"
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"uuid_comments\" (\"uuid\", \"content\") VALUES ($1, $2) RETURNING \"uuid\"",
+              "name": "UuidComment Create",
+              "binds": [
+                "cf530cdf-bd83-4273-adea-3aa254838b3b",
+                "comment"
+              ]
+            },
+            {
+              "sql": "INSERT INTO \"uuid_entries\" (\"uuid\", \"entryable_type\", \"entryable_uuid\") VALUES ($1, $2, $3) RETURNING \"uuid\"",
+              "name": "UuidEntry Create",
+              "binds": [
+                "01c04491-ca23-4426-87fb-23d7b699e2ef",
+                "UuidComment",
+                "cf530cdf-bd83-4273-adea-3aa254838b3b"
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            }
+          ],
+          "statements_volatile": true
+        },
+        {
+          "line": 44,
+          "occurrence": 0,
+          "kind": "assert_predicate",
+          "expected": "message?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 46,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "comment",
+          "value": "comment",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 47,
+          "occurrence": 0,
+          "kind": "assert_predicate",
+          "expected": "comment?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/delegated_type_test.rb::DelegatedTypeTest#test_delegated_type_predicates",
+      "class": "DelegatedTypeTest",
+      "name": "test_delegated_type_predicates",
+      "line": 50,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 51,
+          "occurrence": 0,
+          "kind": "assert_predicate",
+          "expected": "message?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"accounts\".* FROM \"accounts\" WHERE \"accounts\".\"id\" = $1 LIMIT $2",
+              "name": "Account Load",
+              "binds": [
+                1,
+                1
+              ]
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"messages\" (\"subject\", \"updated_at\") VALUES ($1, $2) RETURNING \"id\"",
+              "name": "Message Create",
+              "binds": [
+                "Hello world!",
+                "2026-12-02 17:07:51.836806"
+              ]
+            },
+            {
+              "sql": "SELECT \"entries\".* FROM \"entries\" WHERE \"entries\".\"entryable_id\" = $1 AND \"entries\".\"entryable_type\" = $2 LIMIT $3",
+              "name": "Entry Load",
+              "binds": [
+                8,
+                "Message",
+                1
+              ]
+            },
+            {
+              "sql": "INSERT INTO \"entries\" (\"entryable_type\", \"entryable_id\", \"account_id\", \"updated_at\") VALUES ($1, $2, $3, $4) RETURNING \"id\"",
+              "name": "Entry Create",
+              "binds": [
+                "Message",
+                8,
+                1,
+                "2026-12-02 17:07:51.839606"
+              ]
+            },
+            {
+              "sql": "UPDATE \"accounts\" SET \"updated_at\" = $1 WHERE \"accounts\".\"id\" = $2",
+              "name": "Account Update",
+              "binds": [
+                "2026-12-02 17:07:51.841123",
+                1
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"comments\".* FROM \"comments\" WHERE \"comments\".\"id\" = $1 LIMIT $2",
+              "name": "Comment Load",
+              "binds": [
+                1,
+                1
+              ]
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"entries\" (\"entryable_type\", \"entryable_id\", \"account_id\", \"updated_at\") VALUES ($1, $2, $3, $4) RETURNING \"id\"",
+              "name": "Entry Create",
+              "binds": [
+                "Comment",
+                1,
+                1,
+                "2026-12-02 17:07:51.844289"
+              ]
+            },
+            {
+              "sql": "UPDATE \"accounts\" SET \"updated_at\" = $1 WHERE \"accounts\".\"id\" = $2",
+              "name": "Account Update",
+              "binds": [
+                "2026-12-02 17:07:51.845832",
+                1
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"posts\".* FROM \"posts\" WHERE \"posts\".\"id\" = $1 LIMIT $2",
+              "name": "Post Load",
+              "binds": [
+                1,
+                1
+              ]
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"entries\" (\"entryable_type\", \"entryable_id\", \"account_id\", \"updated_at\") VALUES ($1, $2, $3, $4) RETURNING \"id\"",
+              "name": "Entry Create",
+              "binds": [
+                "Post",
+                1,
+                1,
+                "2026-12-02 17:07:51.848526"
+              ]
+            },
+            {
+              "sql": "UPDATE \"accounts\" SET \"updated_at\" = $1 WHERE \"accounts\".\"id\" = $2",
+              "name": "Account Update",
+              "binds": [
+                "2026-12-02 17:07:51.849961",
+                1
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"uuid_messages\" (\"uuid\", \"subject\") VALUES ($1, $2) RETURNING \"uuid\"",
+              "name": "UuidMessage Create",
+              "binds": [
+                "2addd0a5-bcae-46aa-b066-14ad4b75fb1c",
+                "Hello world!"
+              ]
+            },
+            {
+              "sql": "INSERT INTO \"uuid_entries\" (\"uuid\", \"entryable_type\", \"entryable_uuid\") VALUES ($1, $2, $3) RETURNING \"uuid\"",
+              "name": "UuidEntry Create",
+              "binds": [
+                "0b8bce1c-0e47-4ca7-9443-175f3221b0f9",
+                "UuidMessage",
+                "2addd0a5-bcae-46aa-b066-14ad4b75fb1c"
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"uuid_comments\" (\"uuid\", \"content\") VALUES ($1, $2) RETURNING \"uuid\"",
+              "name": "UuidComment Create",
+              "binds": [
+                "08d7d7bd-d4c4-4257-bdf9-0ba32c3d7eda",
+                "comment"
+              ]
+            },
+            {
+              "sql": "INSERT INTO \"uuid_entries\" (\"uuid\", \"entryable_type\", \"entryable_uuid\") VALUES ($1, $2, $3) RETURNING \"uuid\"",
+              "name": "UuidEntry Create",
+              "binds": [
+                "162d940f-6c17-42bc-9d9a-ec81c9005e2f",
+                "UuidComment",
+                "08d7d7bd-d4c4-4257-bdf9-0ba32c3d7eda"
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            }
+          ],
+          "statements_volatile": true
+        },
+        {
+          "line": 52,
+          "occurrence": 0,
+          "kind": "refute",
+          "value": false,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 54,
+          "occurrence": 0,
+          "kind": "assert_predicate",
+          "expected": "comment?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 55,
+          "occurrence": 0,
+          "kind": "refute",
+          "value": false,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/delegated_type_test.rb::DelegatedTypeTest#test_delegated_type_predicates_with_custom_foreign_type",
+      "class": "DelegatedTypeTest",
+      "name": "test_delegated_type_predicates_with_custom_foreign_type",
+      "line": 58,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 59,
+          "occurrence": 0,
+          "kind": "assert_predicate",
+          "expected": "post?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"accounts\".* FROM \"accounts\" WHERE \"accounts\".\"id\" = $1 LIMIT $2",
+              "name": "Account Load",
+              "binds": [
+                1,
+                1
+              ]
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"messages\" (\"subject\", \"updated_at\") VALUES ($1, $2) RETURNING \"id\"",
+              "name": "Message Create",
+              "binds": [
+                "Hello world!",
+                "2026-12-02 17:07:51.935666"
+              ]
+            },
+            {
+              "sql": "SELECT \"entries\".* FROM \"entries\" WHERE \"entries\".\"entryable_id\" = $1 AND \"entries\".\"entryable_type\" = $2 LIMIT $3",
+              "name": "Entry Load",
+              "binds": [
+                11,
+                "Message",
+                1
+              ]
+            },
+            {
+              "sql": "INSERT INTO \"entries\" (\"entryable_type\", \"entryable_id\", \"account_id\", \"updated_at\") VALUES ($1, $2, $3, $4) RETURNING \"id\"",
+              "name": "Entry Create",
+              "binds": [
+                "Message",
+                11,
+                1,
+                "2026-12-02 17:07:51.938250"
+              ]
+            },
+            {
+              "sql": "UPDATE \"accounts\" SET \"updated_at\" = $1 WHERE \"accounts\".\"id\" = $2",
+              "name": "Account Update",
+              "binds": [
+                "2026-12-02 17:07:51.939478",
+                1
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"comments\".* FROM \"comments\" WHERE \"comments\".\"id\" = $1 LIMIT $2",
+              "name": "Comment Load",
+              "binds": [
+                1,
+                1
+              ]
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"entries\" (\"entryable_type\", \"entryable_id\", \"account_id\", \"updated_at\") VALUES ($1, $2, $3, $4) RETURNING \"id\"",
+              "name": "Entry Create",
+              "binds": [
+                "Comment",
+                1,
+                1,
+                "2026-12-02 17:07:51.942510"
+              ]
+            },
+            {
+              "sql": "UPDATE \"accounts\" SET \"updated_at\" = $1 WHERE \"accounts\".\"id\" = $2",
+              "name": "Account Update",
+              "binds": [
+                "2026-12-02 17:07:51.943835",
+                1
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"posts\".* FROM \"posts\" WHERE \"posts\".\"id\" = $1 LIMIT $2",
+              "name": "Post Load",
+              "binds": [
+                1,
+                1
+              ]
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"entries\" (\"entryable_type\", \"entryable_id\", \"account_id\", \"updated_at\") VALUES ($1, $2, $3, $4) RETURNING \"id\"",
+              "name": "Entry Create",
+              "binds": [
+                "Post",
+                1,
+                1,
+                "2026-12-02 17:07:51.946907"
+              ]
+            },
+            {
+              "sql": "UPDATE \"accounts\" SET \"updated_at\" = $1 WHERE \"accounts\".\"id\" = $2",
+              "name": "Account Update",
+              "binds": [
+                "2026-12-02 17:07:51.948304",
+                1
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"uuid_messages\" (\"uuid\", \"subject\") VALUES ($1, $2) RETURNING \"uuid\"",
+              "name": "UuidMessage Create",
+              "binds": [
+                "ffd80ffb-05d4-4e9c-bcc2-4a74c9732329",
+                "Hello world!"
+              ]
+            },
+            {
+              "sql": "INSERT INTO \"uuid_entries\" (\"uuid\", \"entryable_type\", \"entryable_uuid\") VALUES ($1, $2, $3) RETURNING \"uuid\"",
+              "name": "UuidEntry Create",
+              "binds": [
+                "4b91dcd9-8794-4f3f-b6de-d0f6ce312c79",
+                "UuidMessage",
+                "ffd80ffb-05d4-4e9c-bcc2-4a74c9732329"
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"uuid_comments\" (\"uuid\", \"content\") VALUES ($1, $2) RETURNING \"uuid\"",
+              "name": "UuidComment Create",
+              "binds": [
+                "8c073a74-d00c-410f-a389-6c629fae06e6",
+                "comment"
+              ]
+            },
+            {
+              "sql": "INSERT INTO \"uuid_entries\" (\"uuid\", \"entryable_type\", \"entryable_uuid\") VALUES ($1, $2, $3) RETURNING \"uuid\"",
+              "name": "UuidEntry Create",
+              "binds": [
+                "fb92b4a3-2923-4c14-a249-27259f202965",
+                "UuidComment",
+                "8c073a74-d00c-410f-a389-6c629fae06e6"
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            }
+          ],
+          "statements_volatile": true
+        },
+        {
+          "line": 60,
+          "occurrence": 0,
+          "kind": "refute",
+          "value": false,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 61,
+          "occurrence": 0,
+          "kind": "refute",
+          "value": false,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/delegated_type_test.rb::DelegatedTypeTest#test_delegated_types",
+      "class": "DelegatedTypeTest",
+      "name": "test_delegated_types",
+      "line": 27,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 28,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [
+            "Message",
+            "Comment"
+          ],
+          "value": [
+            "Message",
+            "Comment"
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"accounts\".* FROM \"accounts\" WHERE \"accounts\".\"id\" = $1 LIMIT $2",
+              "name": "Account Load",
+              "binds": [
+                1,
+                1
+              ]
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"messages\" (\"subject\", \"updated_at\") VALUES ($1, $2) RETURNING \"id\"",
+              "name": "Message Create",
+              "binds": [
+                "Hello world!",
+                "2026-12-02 17:07:51.909210"
+              ]
+            },
+            {
+              "sql": "SELECT \"entries\".* FROM \"entries\" WHERE \"entries\".\"entryable_id\" = $1 AND \"entries\".\"entryable_type\" = $2 LIMIT $3",
+              "name": "Entry Load",
+              "binds": [
+                10,
+                "Message",
+                1
+              ]
+            },
+            {
+              "sql": "INSERT INTO \"entries\" (\"entryable_type\", \"entryable_id\", \"account_id\", \"updated_at\") VALUES ($1, $2, $3, $4) RETURNING \"id\"",
+              "name": "Entry Create",
+              "binds": [
+                "Message",
+                10,
+                1,
+                "2026-12-02 17:07:51.911742"
+              ]
+            },
+            {
+              "sql": "UPDATE \"accounts\" SET \"updated_at\" = $1 WHERE \"accounts\".\"id\" = $2",
+              "name": "Account Update",
+              "binds": [
+                "2026-12-02 17:07:51.912940",
+                1
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"comments\".* FROM \"comments\" WHERE \"comments\".\"id\" = $1 LIMIT $2",
+              "name": "Comment Load",
+              "binds": [
+                1,
+                1
+              ]
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"entries\" (\"entryable_type\", \"entryable_id\", \"account_id\", \"updated_at\") VALUES ($1, $2, $3, $4) RETURNING \"id\"",
+              "name": "Entry Create",
+              "binds": [
+                "Comment",
+                1,
+                1,
+                "2026-12-02 17:07:51.916524"
+              ]
+            },
+            {
+              "sql": "UPDATE \"accounts\" SET \"updated_at\" = $1 WHERE \"accounts\".\"id\" = $2",
+              "name": "Account Update",
+              "binds": [
+                "2026-12-02 17:07:51.917983",
+                1
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"posts\".* FROM \"posts\" WHERE \"posts\".\"id\" = $1 LIMIT $2",
+              "name": "Post Load",
+              "binds": [
+                1,
+                1
+              ]
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"entries\" (\"entryable_type\", \"entryable_id\", \"account_id\", \"updated_at\") VALUES ($1, $2, $3, $4) RETURNING \"id\"",
+              "name": "Entry Create",
+              "binds": [
+                "Post",
+                1,
+                1,
+                "2026-12-02 17:07:51.920967"
+              ]
+            },
+            {
+              "sql": "UPDATE \"accounts\" SET \"updated_at\" = $1 WHERE \"accounts\".\"id\" = $2",
+              "name": "Account Update",
+              "binds": [
+                "2026-12-02 17:07:51.922311",
+                1
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"uuid_messages\" (\"uuid\", \"subject\") VALUES ($1, $2) RETURNING \"uuid\"",
+              "name": "UuidMessage Create",
+              "binds": [
+                "7a611a01-8ef2-4d3d-8320-4b15414b6b7a",
+                "Hello world!"
+              ]
+            },
+            {
+              "sql": "INSERT INTO \"uuid_entries\" (\"uuid\", \"entryable_type\", \"entryable_uuid\") VALUES ($1, $2, $3) RETURNING \"uuid\"",
+              "name": "UuidEntry Create",
+              "binds": [
+                "753e2e11-ff1e-4de4-876a-0ae6c76ac3d4",
+                "UuidMessage",
+                "7a611a01-8ef2-4d3d-8320-4b15414b6b7a"
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"uuid_comments\" (\"uuid\", \"content\") VALUES ($1, $2) RETURNING \"uuid\"",
+              "name": "UuidComment Create",
+              "binds": [
+                "af3c3dfe-98bf-4baf-9623-7ac39b15dcd4",
+                "comment"
+              ]
+            },
+            {
+              "sql": "INSERT INTO \"uuid_entries\" (\"uuid\", \"entryable_type\", \"entryable_uuid\") VALUES ($1, $2, $3) RETURNING \"uuid\"",
+              "name": "UuidEntry Create",
+              "binds": [
+                "d9223d49-9975-4e75-a76a-7f0f8058ad92",
+                "UuidComment",
+                "af3c3dfe-98bf-4baf-9623-7ac39b15dcd4"
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            }
+          ],
+          "statements_volatile": true
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/delegated_type_test.rb::DelegatedTypeTest#test_scope",
+      "class": "DelegatedTypeTest",
+      "name": "test_scope",
+      "line": 64,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 65,
+          "occurrence": 0,
+          "kind": "assert_predicate",
+          "expected": "message?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"accounts\".* FROM \"accounts\" WHERE \"accounts\".\"id\" = $1 LIMIT $2",
+              "name": "Account Load",
+              "binds": [
+                1,
+                1
+              ]
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"messages\" (\"subject\", \"updated_at\") VALUES ($1, $2) RETURNING \"id\"",
+              "name": "Message Create",
+              "binds": [
+                "Hello world!",
+                "2026-12-02 17:07:51.720127"
+              ]
+            },
+            {
+              "sql": "SELECT \"entries\".* FROM \"entries\" WHERE \"entries\".\"entryable_id\" = $1 AND \"entries\".\"entryable_type\" = $2 LIMIT $3",
+              "name": "Entry Load",
+              "binds": [
+                4,
+                "Message",
+                1
+              ]
+            },
+            {
+              "sql": "INSERT INTO \"entries\" (\"entryable_type\", \"entryable_id\", \"account_id\", \"updated_at\") VALUES ($1, $2, $3, $4) RETURNING \"id\"",
+              "name": "Entry Create",
+              "binds": [
+                "Message",
+                4,
+                1,
+                "2026-12-02 17:07:51.723041"
+              ]
+            },
+            {
+              "sql": "UPDATE \"accounts\" SET \"updated_at\" = $1 WHERE \"accounts\".\"id\" = $2",
+              "name": "Account Update",
+              "binds": [
+                "2026-12-02 17:07:51.724144",
+                1
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"comments\".* FROM \"comments\" WHERE \"comments\".\"id\" = $1 LIMIT $2",
+              "name": "Comment Load",
+              "binds": [
+                1,
+                1
+              ]
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"entries\" (\"entryable_type\", \"entryable_id\", \"account_id\", \"updated_at\") VALUES ($1, $2, $3, $4) RETURNING \"id\"",
+              "name": "Entry Create",
+              "binds": [
+                "Comment",
+                1,
+                1,
+                "2026-12-02 17:07:51.727858"
+              ]
+            },
+            {
+              "sql": "UPDATE \"accounts\" SET \"updated_at\" = $1 WHERE \"accounts\".\"id\" = $2",
+              "name": "Account Update",
+              "binds": [
+                "2026-12-02 17:07:51.729199",
+                1
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"posts\".* FROM \"posts\" WHERE \"posts\".\"id\" = $1 LIMIT $2",
+              "name": "Post Load",
+              "binds": [
+                1,
+                1
+              ]
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"entries\" (\"entryable_type\", \"entryable_id\", \"account_id\", \"updated_at\") VALUES ($1, $2, $3, $4) RETURNING \"id\"",
+              "name": "Entry Create",
+              "binds": [
+                "Post",
+                1,
+                1,
+                "2026-12-02 17:07:51.732557"
+              ]
+            },
+            {
+              "sql": "UPDATE \"accounts\" SET \"updated_at\" = $1 WHERE \"accounts\".\"id\" = $2",
+              "name": "Account Update",
+              "binds": [
+                "2026-12-02 17:07:51.734124",
+                1
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"uuid_messages\" (\"uuid\", \"subject\") VALUES ($1, $2) RETURNING \"uuid\"",
+              "name": "UuidMessage Create",
+              "binds": [
+                "11fe8219-7920-403b-aee2-8472b035f994",
+                "Hello world!"
+              ]
+            },
+            {
+              "sql": "INSERT INTO \"uuid_entries\" (\"uuid\", \"entryable_type\", \"entryable_uuid\") VALUES ($1, $2, $3) RETURNING \"uuid\"",
+              "name": "UuidEntry Create",
+              "binds": [
+                "d107b053-ea96-4a71-a85e-cfb39b602200",
+                "UuidMessage",
+                "11fe8219-7920-403b-aee2-8472b035f994"
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"uuid_comments\" (\"uuid\", \"content\") VALUES ($1, $2) RETURNING \"uuid\"",
+              "name": "UuidComment Create",
+              "binds": [
+                "52e50bf3-d860-45e1-91f1-73668b6e77b2",
+                "comment"
+              ]
+            },
+            {
+              "sql": "INSERT INTO \"uuid_entries\" (\"uuid\", \"entryable_type\", \"entryable_uuid\") VALUES ($1, $2, $3) RETURNING \"uuid\"",
+              "name": "UuidEntry Create",
+              "binds": [
+                "deff3ee7-b5c2-4bfb-883b-dd090887da7e",
+                "UuidComment",
+                "52e50bf3-d860-45e1-91f1-73668b6e77b2"
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"entries\".* FROM \"entries\" WHERE \"entries\".\"entryable_type\" = $1 ORDER BY \"entries\".\"id\" ASC LIMIT $2",
+              "name": "Entry Load",
+              "binds": [
+                "Message",
+                1
+              ]
+            }
+          ],
+          "statements_volatile": true
+        },
+        {
+          "line": 66,
+          "occurrence": 0,
+          "kind": "assert_predicate",
+          "expected": "comment?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "SELECT \"entries\".* FROM \"entries\" WHERE \"entries\".\"entryable_type\" = $1 ORDER BY \"entries\".\"id\" ASC LIMIT $2",
+              "name": "Entry Load",
+              "binds": [
+                "Comment",
+                1
+              ]
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/delegated_type_test.rb::DelegatedTypeTest#test_scope_with_custom_foreign_type",
+      "class": "DelegatedTypeTest",
+      "name": "test_scope_with_custom_foreign_type",
+      "line": 69,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 70,
+          "occurrence": 0,
+          "kind": "assert_predicate",
+          "expected": "post?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"accounts\".* FROM \"accounts\" WHERE \"accounts\".\"id\" = $1 LIMIT $2",
+              "name": "Account Load",
+              "binds": [
+                1,
+                1
+              ]
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"messages\" (\"subject\", \"updated_at\") VALUES ($1, $2) RETURNING \"id\"",
+              "name": "Message Create",
+              "binds": [
+                "Hello world!",
+                "2026-12-02 17:07:51.960839"
+              ]
+            },
+            {
+              "sql": "SELECT \"entries\".* FROM \"entries\" WHERE \"entries\".\"entryable_id\" = $1 AND \"entries\".\"entryable_type\" = $2 LIMIT $3",
+              "name": "Entry Load",
+              "binds": [
+                12,
+                "Message",
+                1
+              ]
+            },
+            {
+              "sql": "INSERT INTO \"entries\" (\"entryable_type\", \"entryable_id\", \"account_id\", \"updated_at\") VALUES ($1, $2, $3, $4) RETURNING \"id\"",
+              "name": "Entry Create",
+              "binds": [
+                "Message",
+                12,
+                1,
+                "2026-12-02 17:07:51.963293"
+              ]
+            },
+            {
+              "sql": "UPDATE \"accounts\" SET \"updated_at\" = $1 WHERE \"accounts\".\"id\" = $2",
+              "name": "Account Update",
+              "binds": [
+                "2026-12-02 17:07:51.964402",
+                1
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"comments\".* FROM \"comments\" WHERE \"comments\".\"id\" = $1 LIMIT $2",
+              "name": "Comment Load",
+              "binds": [
+                1,
+                1
+              ]
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"entries\" (\"entryable_type\", \"entryable_id\", \"account_id\", \"updated_at\") VALUES ($1, $2, $3, $4) RETURNING \"id\"",
+              "name": "Entry Create",
+              "binds": [
+                "Comment",
+                1,
+                1,
+                "2026-12-02 17:07:51.967547"
+              ]
+            },
+            {
+              "sql": "UPDATE \"accounts\" SET \"updated_at\" = $1 WHERE \"accounts\".\"id\" = $2",
+              "name": "Account Update",
+              "binds": [
+                "2026-12-02 17:07:51.968762",
+                1
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"posts\".* FROM \"posts\" WHERE \"posts\".\"id\" = $1 LIMIT $2",
+              "name": "Post Load",
+              "binds": [
+                1,
+                1
+              ]
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"entries\" (\"entryable_type\", \"entryable_id\", \"account_id\", \"updated_at\") VALUES ($1, $2, $3, $4) RETURNING \"id\"",
+              "name": "Entry Create",
+              "binds": [
+                "Post",
+                1,
+                1,
+                "2026-12-02 17:07:51.971294"
+              ]
+            },
+            {
+              "sql": "UPDATE \"accounts\" SET \"updated_at\" = $1 WHERE \"accounts\".\"id\" = $2",
+              "name": "Account Update",
+              "binds": [
+                "2026-12-02 17:07:51.972491",
+                1
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"uuid_messages\" (\"uuid\", \"subject\") VALUES ($1, $2) RETURNING \"uuid\"",
+              "name": "UuidMessage Create",
+              "binds": [
+                "7cd5cad6-85b3-48fb-b68d-6d88b119b3e5",
+                "Hello world!"
+              ]
+            },
+            {
+              "sql": "INSERT INTO \"uuid_entries\" (\"uuid\", \"entryable_type\", \"entryable_uuid\") VALUES ($1, $2, $3) RETURNING \"uuid\"",
+              "name": "UuidEntry Create",
+              "binds": [
+                "fb36bca6-6f6e-4c1c-8725-17e96c9f9b1c",
+                "UuidMessage",
+                "7cd5cad6-85b3-48fb-b68d-6d88b119b3e5"
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"uuid_comments\" (\"uuid\", \"content\") VALUES ($1, $2) RETURNING \"uuid\"",
+              "name": "UuidComment Create",
+              "binds": [
+                "9a1ecd74-93ca-4159-8142-8436f88ce41a",
+                "comment"
+              ]
+            },
+            {
+              "sql": "INSERT INTO \"uuid_entries\" (\"uuid\", \"entryable_type\", \"entryable_uuid\") VALUES ($1, $2, $3) RETURNING \"uuid\"",
+              "name": "UuidEntry Create",
+              "binds": [
+                "2e9f1d70-4eac-49e8-a372-40586d47e62d",
+                "UuidComment",
+                "9a1ecd74-93ca-4159-8142-8436f88ce41a"
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"entries\".* FROM \"entries\" WHERE \"entries\".\"entryable_type\" = $1 ORDER BY \"entries\".\"id\" ASC LIMIT $2",
+              "name": "Entry Load",
+              "binds": [
+                "Post",
+                1
+              ]
+            }
+          ],
+          "statements_volatile": true
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/delegated_type_test.rb::DelegatedTypeTest#test_touch_account",
+      "class": "DelegatedTypeTest",
+      "name": "test_touch_account",
+      "line": 99,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 108,
+          "occurrence": 0,
+          "kind": "refute_equal",
+          "expected": "2026-12-02T17:07:56.000000Z",
+          "value": "2026-12-02T17:07:51.875145Z",
+          "inner": [
+            {
+              "kind": "refute",
+              "value": false
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"accounts\".* FROM \"accounts\" WHERE \"accounts\".\"id\" = $1 LIMIT $2",
+              "name": "Account Load",
+              "binds": [
+                1,
+                1
+              ]
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"messages\" (\"subject\", \"updated_at\") VALUES ($1, $2) RETURNING \"id\"",
+              "name": "Message Create",
+              "binds": [
+                "Hello world!",
+                "2026-12-02 17:07:51.861867"
+              ]
+            },
+            {
+              "sql": "SELECT \"entries\".* FROM \"entries\" WHERE \"entries\".\"entryable_id\" = $1 AND \"entries\".\"entryable_type\" = $2 LIMIT $3",
+              "name": "Entry Load",
+              "binds": [
+                9,
+                "Message",
+                1
+              ]
+            },
+            {
+              "sql": "INSERT INTO \"entries\" (\"entryable_type\", \"entryable_id\", \"account_id\", \"updated_at\") VALUES ($1, $2, $3, $4) RETURNING \"id\"",
+              "name": "Entry Create",
+              "binds": [
+                "Message",
+                9,
+                1,
+                "2026-12-02 17:07:51.864434"
+              ]
+            },
+            {
+              "sql": "UPDATE \"accounts\" SET \"updated_at\" = $1 WHERE \"accounts\".\"id\" = $2",
+              "name": "Account Update",
+              "binds": [
+                "2026-12-02 17:07:51.865964",
+                1
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"comments\".* FROM \"comments\" WHERE \"comments\".\"id\" = $1 LIMIT $2",
+              "name": "Comment Load",
+              "binds": [
+                1,
+                1
+              ]
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"entries\" (\"entryable_type\", \"entryable_id\", \"account_id\", \"updated_at\") VALUES ($1, $2, $3, $4) RETURNING \"id\"",
+              "name": "Entry Create",
+              "binds": [
+                "Comment",
+                1,
+                1,
+                "2026-12-02 17:07:51.868960"
+              ]
+            },
+            {
+              "sql": "UPDATE \"accounts\" SET \"updated_at\" = $1 WHERE \"accounts\".\"id\" = $2",
+              "name": "Account Update",
+              "binds": [
+                "2026-12-02 17:07:51.870472",
+                1
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"posts\".* FROM \"posts\" WHERE \"posts\".\"id\" = $1 LIMIT $2",
+              "name": "Post Load",
+              "binds": [
+                1,
+                1
+              ]
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"entries\" (\"entryable_type\", \"entryable_id\", \"account_id\", \"updated_at\") VALUES ($1, $2, $3, $4) RETURNING \"id\"",
+              "name": "Entry Create",
+              "binds": [
+                "Post",
+                1,
+                1,
+                "2026-12-02 17:07:51.873657"
+              ]
+            },
+            {
+              "sql": "UPDATE \"accounts\" SET \"updated_at\" = $1 WHERE \"accounts\".\"id\" = $2",
+              "name": "Account Update",
+              "binds": [
+                "2026-12-02 17:07:51.875145",
+                1
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"uuid_messages\" (\"uuid\", \"subject\") VALUES ($1, $2) RETURNING \"uuid\"",
+              "name": "UuidMessage Create",
+              "binds": [
+                "17003ae1-84de-44d0-a3a2-2ffebeeff111",
+                "Hello world!"
+              ]
+            },
+            {
+              "sql": "INSERT INTO \"uuid_entries\" (\"uuid\", \"entryable_type\", \"entryable_uuid\") VALUES ($1, $2, $3) RETURNING \"uuid\"",
+              "name": "UuidEntry Create",
+              "binds": [
+                "7b3c5d11-49ae-47c8-ba60-c610a0b5bed2",
+                "UuidMessage",
+                "17003ae1-84de-44d0-a3a2-2ffebeeff111"
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"uuid_comments\" (\"uuid\", \"content\") VALUES ($1, $2) RETURNING \"uuid\"",
+              "name": "UuidComment Create",
+              "binds": [
+                "8f3447e4-a9d3-4cc3-b26f-08abdf185636",
+                "comment"
+              ]
+            },
+            {
+              "sql": "INSERT INTO \"uuid_entries\" (\"uuid\", \"entryable_type\", \"entryable_uuid\") VALUES ($1, $2, $3) RETURNING \"uuid\"",
+              "name": "UuidEntry Create",
+              "binds": [
+                "d43c6f31-6b9a-48ec-8ab1-d9764785aaff",
+                "UuidComment",
+                "8f3447e4-a9d3-4cc3-b26f-08abdf185636"
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"recipients\" (\"message_id\", \"email_address\") VALUES ($1, $2) RETURNING \"id\"",
+              "name": "Recipient Create",
+              "binds": [
+                9,
+                "test@test.com"
+              ]
+            },
+            {
+              "sql": "SELECT \"entries\".* FROM \"entries\" WHERE \"entries\".\"entryable_id\" = $1 AND \"entries\".\"entryable_type\" = $2 LIMIT $3",
+              "name": "Entry Load",
+              "binds": [
+                9,
+                "Message",
+                1
+              ]
+            },
+            {
+              "sql": "UPDATE \"entries\" SET \"updated_at\" = $1 WHERE \"entries\".\"id\" = $2",
+              "name": "Entry Update",
+              "binds": [
+                "2026-12-02 17:07:56",
+                25
+              ]
+            },
+            {
+              "sql": "SELECT \"accounts\".* FROM \"accounts\" WHERE \"accounts\".\"id\" = $1 LIMIT $2",
+              "name": "Account Load",
+              "binds": [
+                1,
+                1
+              ]
+            },
+            {
+              "sql": "UPDATE \"messages\" SET \"updated_at\" = $1 WHERE \"messages\".\"id\" = $2",
+              "name": "Message Update",
+              "binds": [
+                "2026-12-02 17:07:56",
+                9
+              ]
+            },
+            {
+              "sql": "UPDATE \"entries\" SET \"updated_at\" = $1 WHERE \"entries\".\"id\" = $2",
+              "name": "Entry Update",
+              "binds": [
+                "2026-12-02 17:07:56",
+                25
+              ]
+            },
+            {
+              "sql": "UPDATE \"accounts\" SET \"updated_at\" = $1 WHERE \"accounts\".\"id\" = $2",
+              "name": "Account Update",
+              "binds": [
+                "2026-12-02 17:07:56",
+                1
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"entries\".* FROM \"entries\" WHERE \"entries\".\"id\" = $1 LIMIT $2",
+              "name": "Entry Load",
+              "binds": [
+                25,
+                1
+              ]
+            },
+            {
+              "sql": "SELECT \"accounts\".* FROM \"accounts\" WHERE \"accounts\".\"id\" = $1 LIMIT $2",
+              "name": "Account Load",
+              "binds": [
+                1,
+                1
+              ]
+            }
+          ],
+          "volatile": true,
+          "volatile_paths": [
+            "expected",
+            "value"
+          ],
+          "statements_volatile": true
+        },
+        {
+          "line": 109,
+          "occurrence": 0,
+          "kind": "refute_equal",
+          "expected": "2026-12-02T17:07:56.000000Z",
+          "value": "2026-12-02T17:07:51.864434Z",
+          "inner": [
+            {
+              "kind": "refute",
+              "value": false
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "SELECT \"entries\".* FROM \"entries\" WHERE \"entries\".\"id\" = $1 LIMIT $2",
+              "name": "Entry Load",
+              "binds": [
+                25,
+                1
+              ]
+            }
+          ],
+          "volatile": true,
+          "volatile_paths": [
+            "expected",
+            "value"
+          ],
+          "statements_volatile": true
+        },
+        {
+          "line": 110,
+          "occurrence": 0,
+          "kind": "refute_equal",
+          "expected": "2026-12-02T17:07:56.000000Z",
+          "value": "2026-12-02T17:07:51.861867Z",
+          "inner": [
+            {
+              "kind": "refute",
+              "value": false
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "SELECT \"entries\".* FROM \"entries\" WHERE \"entries\".\"id\" = $1 LIMIT $2",
+              "name": "Entry Load",
+              "binds": [
+                25,
+                1
+              ]
+            },
+            {
+              "sql": "SELECT \"messages\".* FROM \"messages\" WHERE \"messages\".\"id\" = $1 LIMIT $2",
+              "name": "Message Load",
+              "binds": [
+                9,
+                1
+              ]
+            }
+          ],
+          "volatile": true,
+          "volatile_paths": [
+            "expected",
+            "value"
+          ],
+          "statements_volatile": true
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 2
+    }
+  ],
+  "kind": "activerecord",
+  "adapter": "postgresql",
+  "runs": 2
+}

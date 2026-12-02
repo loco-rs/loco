@@ -1,0 +1,1639 @@
+{
+  "file": "test/cases/migration/unique_constraint_test.rb",
+  "ruby": "3.3.6",
+  "activerecord": "8.1.4.1",
+  "tests": [
+    {
+      "id": "test/cases/migration/unique_constraint_test.rb::ActiveRecord::Migration::UniqueConstraintTest#test_add_unique_constraint_with_columns_and_using_index",
+      "class": "ActiveRecord::Migration::UniqueConstraintTest",
+      "name": "test_add_unique_constraint_with_columns_and_using_index",
+      "line": 192,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 195,
+          "occurrence": 0,
+          "kind": "assert_raises",
+          "expected": {
+            "args": [
+              {
+                "__class": "ArgumentError"
+              }
+            ]
+          },
+          "value": {
+            "__exception": "ArgumentError",
+            "message": "Cannot specify both column_name and :using_index options."
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "DROP TABLE IF EXISTS \"sections\"",
+              "name": null
+            },
+            {
+              "sql": "CREATE UNLOGGED TABLE \"sections\" (\"id\" bigserial primary key, \"position\" integer NOT NULL)",
+              "name": null
+            },
+            {
+              "sql": "CREATE UNIQUE INDEX \"unique_index\" ON \"sections\" (\"position\")",
+              "name": null
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 3,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/migration/unique_constraint_test.rb::ActiveRecord::Migration::UniqueConstraintTest#test_add_unique_constraint_with_deferrable_deferred",
+      "class": "ActiveRecord::Migration::UniqueConstraintTest",
+      "name": "test_add_unique_constraint_with_deferrable_deferred",
+      "line": 120,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 124,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": 1,
+          "value": 1,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "DROP TABLE IF EXISTS \"sections\"",
+              "name": null
+            },
+            {
+              "sql": "CREATE UNLOGGED TABLE \"sections\" (\"id\" bigserial primary key, \"position\" integer NOT NULL)",
+              "name": null
+            },
+            {
+              "sql": "ALTER TABLE \"sections\" ADD CONSTRAINT \"uniq_rails_1e07660b77\" UNIQUE (\"position\") DEFERRABLE INITIALLY DEFERRED",
+              "name": null
+            }
+          ]
+        },
+        {
+          "line": 127,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "sections",
+          "value": "sections",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 128,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "uniq_rails_1e07660b77",
+          "value": "uniq_rails_1e07660b77",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 129,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": {
+            "__sym": "deferred"
+          },
+          "value": {
+            "__sym": "deferred"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        }
+      ],
+      "trailing_statements": 3,
+      "schema_queries": 1
+    },
+    {
+      "id": "test/cases/migration/unique_constraint_test.rb::ActiveRecord::Migration::UniqueConstraintTest#test_add_unique_constraint_with_deferrable_false",
+      "class": "ActiveRecord::Migration::UniqueConstraintTest",
+      "name": "test_add_unique_constraint_with_deferrable_false",
+      "line": 96,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 100,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": 1,
+          "value": 1,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "DROP TABLE IF EXISTS \"sections\"",
+              "name": null
+            },
+            {
+              "sql": "CREATE UNLOGGED TABLE \"sections\" (\"id\" bigserial primary key, \"position\" integer NOT NULL)",
+              "name": null
+            },
+            {
+              "sql": "ALTER TABLE \"sections\" ADD CONSTRAINT \"uniq_rails_1e07660b77\" UNIQUE (\"position\")",
+              "name": null
+            }
+          ]
+        },
+        {
+          "line": 103,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "sections",
+          "value": "sections",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 104,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "uniq_rails_1e07660b77",
+          "value": "uniq_rails_1e07660b77",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 105,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": false,
+          "value": false,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        }
+      ],
+      "trailing_statements": 3,
+      "schema_queries": 1
+    },
+    {
+      "id": "test/cases/migration/unique_constraint_test.rb::ActiveRecord::Migration::UniqueConstraintTest#test_add_unique_constraint_with_deferrable_immediate",
+      "class": "ActiveRecord::Migration::UniqueConstraintTest",
+      "name": "test_add_unique_constraint_with_deferrable_immediate",
+      "line": 108,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 112,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": 1,
+          "value": 1,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "DROP TABLE IF EXISTS \"sections\"",
+              "name": null
+            },
+            {
+              "sql": "CREATE UNLOGGED TABLE \"sections\" (\"id\" bigserial primary key, \"position\" integer NOT NULL)",
+              "name": null
+            },
+            {
+              "sql": "ALTER TABLE \"sections\" ADD CONSTRAINT \"uniq_rails_1e07660b77\" UNIQUE (\"position\") DEFERRABLE INITIALLY IMMEDIATE",
+              "name": null
+            }
+          ]
+        },
+        {
+          "line": 115,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "sections",
+          "value": "sections",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 116,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "uniq_rails_1e07660b77",
+          "value": "uniq_rails_1e07660b77",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 117,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": {
+            "__sym": "immediate"
+          },
+          "value": {
+            "__sym": "immediate"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        }
+      ],
+      "trailing_statements": 3,
+      "schema_queries": 1
+    },
+    {
+      "id": "test/cases/migration/unique_constraint_test.rb::ActiveRecord::Migration::UniqueConstraintTest#test_add_unique_constraint_with_deferrable_invalid",
+      "class": "ActiveRecord::Migration::UniqueConstraintTest",
+      "name": "test_add_unique_constraint_with_deferrable_invalid",
+      "line": 132,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 133,
+          "occurrence": 0,
+          "kind": "assert_raises",
+          "expected": {
+            "args": [
+              {
+                "__class": "ArgumentError"
+              }
+            ]
+          },
+          "value": {
+            "__exception": "ArgumentError",
+            "message": "deferrable must be `:immediate` or `:deferred`, got: `true`"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "DROP TABLE IF EXISTS \"sections\"",
+              "name": null
+            },
+            {
+              "sql": "CREATE UNLOGGED TABLE \"sections\" (\"id\" bigserial primary key, \"position\" integer NOT NULL)",
+              "name": null
+            }
+          ]
+        },
+        {
+          "line": 137,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "deferrable must be `:immediate` or `:deferred`, got: `true`",
+          "value": "deferrable must be `:immediate` or `:deferred`, got: `true`",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        }
+      ],
+      "trailing_statements": 3,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/migration/unique_constraint_test.rb::ActiveRecord::Migration::UniqueConstraintTest#test_add_unique_constraint_with_name_and_using_index",
+      "class": "ActiveRecord::Migration::UniqueConstraintTest",
+      "name": "test_add_unique_constraint_with_name_and_using_index",
+      "line": 164,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 169,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": 1,
+          "value": 1,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "DROP TABLE IF EXISTS \"sections\"",
+              "name": null
+            },
+            {
+              "sql": "CREATE UNLOGGED TABLE \"sections\" (\"id\" bigserial primary key, \"position\" integer NOT NULL)",
+              "name": null
+            },
+            {
+              "sql": "CREATE UNIQUE INDEX \"unique_index\" ON \"sections\" (\"position\")",
+              "name": null
+            },
+            {
+              "sql": "ALTER TABLE \"sections\" ADD CONSTRAINT \"unique_constraint\" UNIQUE USING INDEX \"unique_index\" DEFERRABLE INITIALLY IMMEDIATE",
+              "name": null
+            }
+          ]
+        },
+        {
+          "line": 172,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "sections",
+          "value": "sections",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 173,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "unique_constraint",
+          "value": "unique_constraint",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 174,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [
+            "position"
+          ],
+          "value": [
+            "position"
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 175,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": {
+            "__sym": "immediate"
+          },
+          "value": {
+            "__sym": "immediate"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        }
+      ],
+      "trailing_statements": 3,
+      "schema_queries": 1
+    },
+    {
+      "id": "test/cases/migration/unique_constraint_test.rb::ActiveRecord::Migration::UniqueConstraintTest#test_add_unique_constraint_with_only_using_index",
+      "class": "ActiveRecord::Migration::UniqueConstraintTest",
+      "name": "test_add_unique_constraint_with_only_using_index",
+      "line": 178,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 183,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": 1,
+          "value": 1,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "DROP TABLE IF EXISTS \"sections\"",
+              "name": null
+            },
+            {
+              "sql": "CREATE UNLOGGED TABLE \"sections\" (\"id\" bigserial primary key, \"position\" integer NOT NULL)",
+              "name": null
+            },
+            {
+              "sql": "CREATE UNIQUE INDEX \"unique_index\" ON \"sections\" (\"position\")",
+              "name": null
+            },
+            {
+              "sql": "ALTER TABLE \"sections\" ADD CONSTRAINT \"uniq_rails_79b901ffb4\" UNIQUE USING INDEX \"unique_index\"",
+              "name": null
+            }
+          ]
+        },
+        {
+          "line": 186,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "sections",
+          "value": "sections",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 187,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "uniq_rails_79b901ffb4",
+          "value": "uniq_rails_79b901ffb4",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 188,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [
+            "position"
+          ],
+          "value": [
+            "position"
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 189,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": false,
+          "value": false,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        }
+      ],
+      "trailing_statements": 3,
+      "schema_queries": 1
+    },
+    {
+      "id": "test/cases/migration/unique_constraint_test.rb::ActiveRecord::Migration::UniqueConstraintTest#test_add_unique_constraint_without_deferrable",
+      "class": "ActiveRecord::Migration::UniqueConstraintTest",
+      "name": "test_add_unique_constraint_without_deferrable",
+      "line": 84,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 88,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": 1,
+          "value": 1,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "DROP TABLE IF EXISTS \"sections\"",
+              "name": null
+            },
+            {
+              "sql": "CREATE UNLOGGED TABLE \"sections\" (\"id\" bigserial primary key, \"position\" integer NOT NULL)",
+              "name": null
+            },
+            {
+              "sql": "ALTER TABLE \"sections\" ADD CONSTRAINT \"uniq_rails_1e07660b77\" UNIQUE (\"position\")",
+              "name": null
+            }
+          ]
+        },
+        {
+          "line": 91,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "sections",
+          "value": "sections",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 92,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "uniq_rails_1e07660b77",
+          "value": "uniq_rails_1e07660b77",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 93,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": false,
+          "value": false,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        }
+      ],
+      "trailing_statements": 3,
+      "schema_queries": 1
+    },
+    {
+      "id": "test/cases/migration/unique_constraint_test.rb::ActiveRecord::Migration::UniqueConstraintTest#test_added_deferrable_initially_immediate_unique_constraint",
+      "class": "ActiveRecord::Migration::UniqueConstraintTest",
+      "name": "test_added_deferrable_initially_immediate_unique_constraint",
+      "line": 140,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 145,
+          "occurrence": 0,
+          "kind": "assert_raises",
+          "expected": {
+            "args": [
+              {
+                "__class": "ActiveRecord::StatementInvalid"
+              }
+            ]
+          },
+          "value": {
+            "__exception": "ActiveRecord::RecordNotUnique",
+            "message": "PG::UniqueViolation: ERROR:  duplicate key value violates unique constraint \"unique_section_position\"\nDETAIL:  Key (\"position\")=(1) already exists.\n"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "DROP TABLE IF EXISTS \"sections\"",
+              "name": null
+            },
+            {
+              "sql": "CREATE UNLOGGED TABLE \"sections\" (\"id\" bigserial primary key, \"position\" integer NOT NULL)",
+              "name": null
+            },
+            {
+              "sql": "ALTER TABLE \"sections\" ADD CONSTRAINT \"unique_section_position\" UNIQUE (\"position\") DEFERRABLE INITIALLY IMMEDIATE",
+              "name": null
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"sections\" (\"position\") VALUES ($1) RETURNING \"id\"",
+              "name": "ActiveRecord::Migration::UniqueConstraintTest::Section Create",
+              "binds": [
+                1
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"sections\" (\"position\") VALUES ($1) RETURNING \"id\"",
+              "name": "ActiveRecord::Migration::UniqueConstraintTest::Section Create",
+              "binds": [
+                1
+              ]
+            },
+            {
+              "sql": "ROLLBACK TO SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            }
+          ]
+        },
+        {
+          "line": 152,
+          "occurrence": 0,
+          "kind": "assert_nothing_raised",
+          "expected": {
+            "args": [
+
+            ]
+          },
+          "value": null,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SET CONSTRAINTS unique_section_position DEFERRED",
+              "name": "SQL"
+            },
+            {
+              "sql": "INSERT INTO \"sections\" (\"position\") VALUES ($1) RETURNING \"id\"",
+              "name": "ActiveRecord::Migration::UniqueConstraintTest::Section Create",
+              "binds": [
+                1
+              ]
+            },
+            {
+              "sql": "UPDATE \"sections\" SET \"position\" = $1 WHERE \"sections\".\"id\" = $2",
+              "name": "ActiveRecord::Migration::UniqueConstraintTest::Section Update",
+              "binds": [
+                2,
+                1
+              ]
+            },
+            {
+              "sql": "ROLLBACK TO SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 3,
+      "schema_queries": 3
+    },
+    {
+      "id": "test/cases/migration/unique_constraint_test.rb::ActiveRecord::Migration::UniqueConstraintTest#test_remove_non_existing_unique_constraint",
+      "class": "ActiveRecord::Migration::UniqueConstraintTest",
+      "name": "test_remove_non_existing_unique_constraint",
+      "line": 214,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 215,
+          "occurrence": 0,
+          "kind": "assert_raises",
+          "expected": {
+            "args": [
+              {
+                "__class": "ArgumentError"
+              }
+            ],
+            "match": {
+              "__regexp": "Table 'sections' has no unique constraint",
+              "options": 0
+            }
+          },
+          "value": {
+            "__exception": "ArgumentError",
+            "message": "Table 'sections' has no unique constraint for {:name=>\"nonexistent\"}"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": 0
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "DROP TABLE IF EXISTS \"sections\"",
+              "name": null
+            },
+            {
+              "sql": "CREATE UNLOGGED TABLE \"sections\" (\"id\" bigserial primary key, \"position\" integer NOT NULL)",
+              "name": null
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 3,
+      "schema_queries": 1
+    },
+    {
+      "id": "test/cases/migration/unique_constraint_test.rb::ActiveRecord::Migration::UniqueConstraintTest#test_remove_unique_constraint",
+      "class": "ActiveRecord::Migration::UniqueConstraintTest",
+      "name": "test_remove_unique_constraint",
+      "line": 200,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 202,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": 1,
+          "value": 1,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "DROP TABLE IF EXISTS \"sections\"",
+              "name": null
+            },
+            {
+              "sql": "CREATE UNLOGGED TABLE \"sections\" (\"id\" bigserial primary key, \"position\" integer NOT NULL)",
+              "name": null
+            },
+            {
+              "sql": "ALTER TABLE \"sections\" ADD CONSTRAINT \"unique_section_position\" UNIQUE (\"position\")",
+              "name": null
+            }
+          ]
+        },
+        {
+          "line": 204,
+          "occurrence": 0,
+          "kind": "assert_empty",
+          "value": [
+
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "ALTER TABLE \"sections\" DROP CONSTRAINT \"unique_section_position\"",
+              "name": null
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 3,
+      "schema_queries": 3
+    },
+    {
+      "id": "test/cases/migration/unique_constraint_test.rb::ActiveRecord::Migration::UniqueConstraintTest#test_remove_unique_constraint_by_column",
+      "class": "ActiveRecord::Migration::UniqueConstraintTest",
+      "name": "test_remove_unique_constraint_by_column",
+      "line": 207,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 209,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": 1,
+          "value": 1,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "DROP TABLE IF EXISTS \"sections\"",
+              "name": null
+            },
+            {
+              "sql": "CREATE UNLOGGED TABLE \"sections\" (\"id\" bigserial primary key, \"position\" integer NOT NULL)",
+              "name": null
+            },
+            {
+              "sql": "ALTER TABLE \"sections\" ADD CONSTRAINT \"uniq_rails_1e07660b77\" UNIQUE (\"position\")",
+              "name": null
+            }
+          ]
+        },
+        {
+          "line": 211,
+          "occurrence": 0,
+          "kind": "assert_empty",
+          "value": [
+
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "ALTER TABLE \"sections\" DROP CONSTRAINT \"uniq_rails_1e07660b77\"",
+              "name": null
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 3,
+      "schema_queries": 3
+    },
+    {
+      "id": "test/cases/migration/unique_constraint_test.rb::ActiveRecord::Migration::UniqueConstraintTest#test_renamed_unique_constraint",
+      "class": "ActiveRecord::Migration::UniqueConstraintTest",
+      "name": "test_renamed_unique_constraint",
+      "line": 220,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 225,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": 1,
+          "value": 1,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "DROP TABLE IF EXISTS \"sections\"",
+              "name": null
+            },
+            {
+              "sql": "CREATE UNLOGGED TABLE \"sections\" (\"id\" bigserial primary key, \"position\" integer NOT NULL)",
+              "name": null
+            },
+            {
+              "sql": "ALTER TABLE \"sections\" ADD CONSTRAINT \"uniq_rails_1e07660b77\" UNIQUE (\"position\")",
+              "name": null
+            },
+            {
+              "sql": "ALTER TABLE \"sections\" RENAME COLUMN \"position\" TO \"new_position\"",
+              "name": null
+            }
+          ]
+        },
+        {
+          "line": 228,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "sections",
+          "value": "sections",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 229,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [
+            "new_position"
+          ],
+          "value": [
+            "new_position"
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        }
+      ],
+      "trailing_statements": 3,
+      "schema_queries": 2
+    },
+    {
+      "id": "test/cases/migration/unique_constraint_test.rb::ActiveRecord::Migration::UniqueConstraintTest#test_unique_constraints",
+      "class": "ActiveRecord::Migration::UniqueConstraintTest",
+      "name": "test_unique_constraints",
+      "line": 26,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 49,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": 4,
+          "value": 4,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "DROP TABLE IF EXISTS \"sections\"",
+              "name": null
+            },
+            {
+              "sql": "CREATE UNLOGGED TABLE \"sections\" (\"id\" bigserial primary key, \"position\" integer NOT NULL)",
+              "name": null
+            }
+          ]
+        },
+        {
+          "line": 55,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 53,
+          "expected": "test_unique_constraints",
+          "value": "test_unique_constraints",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 56,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 53,
+          "expected": "test_unique_constraints_position_deferrable_false",
+          "value": "test_unique_constraints_position_deferrable_false",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 57,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 53,
+          "expected": [
+            "position_1"
+          ],
+          "value": [
+            "position_1"
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 58,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 53,
+          "expected": false,
+          "value": false,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 55,
+          "occurrence": 1,
+          "kind": "assert_equal",
+          "at": 53,
+          "expected": "test_unique_constraints",
+          "value": "test_unique_constraints",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 56,
+          "occurrence": 1,
+          "kind": "assert_equal",
+          "at": 53,
+          "expected": "test_unique_constraints_position_deferrable_immediate",
+          "value": "test_unique_constraints_position_deferrable_immediate",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 57,
+          "occurrence": 1,
+          "kind": "assert_equal",
+          "at": 53,
+          "expected": [
+            "position_2"
+          ],
+          "value": [
+            "position_2"
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 58,
+          "occurrence": 1,
+          "kind": "assert_equal",
+          "at": 53,
+          "expected": {
+            "__sym": "immediate"
+          },
+          "value": {
+            "__sym": "immediate"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 55,
+          "occurrence": 2,
+          "kind": "assert_equal",
+          "at": 53,
+          "expected": "test_unique_constraints",
+          "value": "test_unique_constraints",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 56,
+          "occurrence": 2,
+          "kind": "assert_equal",
+          "at": 53,
+          "expected": "test_unique_constraints_position_deferrable_deferred",
+          "value": "test_unique_constraints_position_deferrable_deferred",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 57,
+          "occurrence": 2,
+          "kind": "assert_equal",
+          "at": 53,
+          "expected": [
+            "position_3"
+          ],
+          "value": [
+            "position_3"
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 58,
+          "occurrence": 2,
+          "kind": "assert_equal",
+          "at": 53,
+          "expected": {
+            "__sym": "deferred"
+          },
+          "value": {
+            "__sym": "deferred"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 63,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "test_unique_constraints",
+          "value": "test_unique_constraints",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 64,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "test_unique_constraints_position_nulls_not_distinct",
+          "value": "test_unique_constraints_position_nulls_not_distinct",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 65,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [
+            "position_4"
+          ],
+          "value": [
+            "position_4"
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 66,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": true,
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        }
+      ],
+      "trailing_statements": 3,
+      "schema_queries": 1
+    },
+    {
+      "id": "test/cases/migration/unique_constraint_test.rb::ActiveRecord::Migration::UniqueConstraintTest#test_unique_constraints_scoped_to_schemas",
+      "class": "ActiveRecord::Migration::UniqueConstraintTest",
+      "name": "test_unique_constraints_scoped_to_schemas",
+      "line": 70,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 73,
+          "occurrence": 0,
+          "kind": "assert_no_changes",
+          "expected": {
+            "args": [
+              {
+                "__proc": 73
+              }
+            ]
+          },
+          "value": null,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert_equal",
+              "value": 1
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "DROP TABLE IF EXISTS \"sections\"",
+              "name": null
+            },
+            {
+              "sql": "CREATE UNLOGGED TABLE \"sections\" (\"id\" bigserial primary key, \"position\" integer NOT NULL)",
+              "name": null
+            },
+            {
+              "sql": "ALTER TABLE \"sections\" ADD CONSTRAINT \"uniq_rails_1e07660b77\" UNIQUE (\"position\")",
+              "name": null
+            },
+            {
+              "sql": "CREATE SCHEMA \"test_schema\"",
+              "name": null
+            },
+            {
+              "sql": "CREATE UNLOGGED TABLE \"test_schema\".\"sections\" (\"id\" bigserial primary key, \"position\" integer)",
+              "name": null
+            },
+            {
+              "sql": "ALTER TABLE \"test_schema\".\"sections\" ADD CONSTRAINT \"uniq_rails_f33b0ada21\" UNIQUE (\"position\")",
+              "name": null
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 4,
+      "schema_queries": 2
+    }
+  ],
+  "kind": "activerecord",
+  "adapter": "postgresql",
+  "runs": 2
+}

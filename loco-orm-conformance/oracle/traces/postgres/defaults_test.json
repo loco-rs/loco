@@ -1,0 +1,740 @@
+{
+  "file": "test/cases/defaults_test.rb",
+  "ruby": "3.3.6",
+  "activerecord": "8.1.4.1",
+  "tests": [
+    {
+      "id": "test/cases/defaults_test.rb::DefaultBinaryTest#test_default_varbinary_string",
+      "class": "DefaultBinaryTest",
+      "name": "test_default_varbinary_string",
+      "line": 99,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 100,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "varbinary_default",
+          "value": "varbinary_default",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "CREATE UNLOGGED TABLE \"default_binaries\" (\"id\" bigserial primary key, \"varbinary_col\" bytea DEFAULT '\\x76617262696e6172795f64656661756c74' NOT NULL, \"varbinary_col_hex_looking\" bytea DEFAULT '\\x30784445414442454546' NOT NULL)",
+              "name": null
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 3,
+      "schema_queries": 5
+    },
+    {
+      "id": "test/cases/defaults_test.rb::DefaultBinaryTest#test_default_varbinary_string_that_looks_like_hex",
+      "class": "DefaultBinaryTest",
+      "name": "test_default_varbinary_string_that_looks_like_hex",
+      "line": 109,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 110,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "0xDEADBEEF",
+          "value": "0xDEADBEEF",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "CREATE UNLOGGED TABLE \"default_binaries\" (\"id\" bigserial primary key, \"varbinary_col\" bytea DEFAULT '\\x76617262696e6172795f64656661756c74' NOT NULL, \"varbinary_col_hex_looking\" bytea DEFAULT '\\x30784445414442454546' NOT NULL)",
+              "name": null
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 3,
+      "schema_queries": 4
+    },
+    {
+      "id": "test/cases/defaults_test.rb::DefaultNumbersTest#test_default_decimal_number",
+      "class": "DefaultNumbersTest",
+      "name": "test_default_decimal_number",
+      "line": 54,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 56,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": {
+            "__decimal": "2.78"
+          },
+          "value": {
+            "__decimal": "2.78"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "CREATE UNLOGGED TABLE \"default_numbers\" (\"id\" bigserial primary key, \"positive_integer\" integer DEFAULT 7, \"negative_integer\" integer DEFAULT -5, \"decimal_number\" decimal(5,2) DEFAULT 2.78)",
+              "name": null
+            }
+          ]
+        },
+        {
+          "line": 57,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "2.78",
+          "value": "2.78",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        }
+      ],
+      "trailing_statements": 3,
+      "schema_queries": 6
+    },
+    {
+      "id": "test/cases/defaults_test.rb::DefaultNumbersTest#test_default_negative_integer",
+      "class": "DefaultNumbersTest",
+      "name": "test_default_negative_integer",
+      "line": 48,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 50,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": -5,
+          "value": -5,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "CREATE UNLOGGED TABLE \"default_numbers\" (\"id\" bigserial primary key, \"positive_integer\" integer DEFAULT 7, \"negative_integer\" integer DEFAULT -5, \"decimal_number\" decimal(5,2) DEFAULT 2.78)",
+              "name": null
+            }
+          ]
+        },
+        {
+          "line": 51,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "-5",
+          "value": "-5",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        }
+      ],
+      "trailing_statements": 3,
+      "schema_queries": 3
+    },
+    {
+      "id": "test/cases/defaults_test.rb::DefaultNumbersTest#test_default_positive_integer",
+      "class": "DefaultNumbersTest",
+      "name": "test_default_positive_integer",
+      "line": 42,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 44,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": 7,
+          "value": 7,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "CREATE UNLOGGED TABLE \"default_numbers\" (\"id\" bigserial primary key, \"positive_integer\" integer DEFAULT 7, \"negative_integer\" integer DEFAULT -5, \"decimal_number\" decimal(5,2) DEFAULT 2.78)",
+              "name": null
+            }
+          ]
+        },
+        {
+          "line": 45,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "7",
+          "value": "7",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        }
+      ],
+      "trailing_statements": 3,
+      "schema_queries": 3
+    },
+    {
+      "id": "test/cases/defaults_test.rb::DefaultStringsTest#test_default_strings",
+      "class": "DefaultStringsTest",
+      "name": "test_default_strings",
+      "line": 73,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 74,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "Smith",
+          "value": "Smith",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "CREATE UNLOGGED TABLE \"default_strings\" (\"id\" bigserial primary key, \"string_col\" character varying DEFAULT 'Smith', \"string_col_with_quotes\" character varying DEFAULT 'O''Connor')",
+              "name": null
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 3,
+      "schema_queries": 5
+    },
+    {
+      "id": "test/cases/defaults_test.rb::DefaultStringsTest#test_default_strings_containing_single_quotes",
+      "class": "DefaultStringsTest",
+      "name": "test_default_strings_containing_single_quotes",
+      "line": 77,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 78,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "O'Connor",
+          "value": "O'Connor",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "CREATE UNLOGGED TABLE \"default_strings\" (\"id\" bigserial primary key, \"string_col\" character varying DEFAULT 'Smith', \"string_col_with_quotes\" character varying DEFAULT 'O''Connor')",
+              "name": null
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 3,
+      "schema_queries": 4
+    },
+    {
+      "id": "test/cases/defaults_test.rb::DefaultTest#test_multiline_default_text",
+      "class": "DefaultTest",
+      "name": "test_multiline_default_text",
+      "line": 18,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 21,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": true,
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 2
+    },
+    {
+      "id": "test/cases/defaults_test.rb::DefaultTest#test_nil_defaults_for_not_null_columns",
+      "class": "DefaultTest",
+      "name": "test_nil_defaults_for_not_null_columns",
+      "line": 9,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 12,
+          "occurrence": 0,
+          "kind": "refute",
+          "at": 10,
+          "value": false,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            }
+          ]
+        },
+        {
+          "line": 13,
+          "occurrence": 0,
+          "kind": "refute",
+          "at": 10,
+          "value": null,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 12,
+          "occurrence": 1,
+          "kind": "refute",
+          "at": 10,
+          "value": false,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 13,
+          "occurrence": 1,
+          "kind": "refute",
+          "at": 10,
+          "value": null,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 12,
+          "occurrence": 2,
+          "kind": "refute",
+          "at": 10,
+          "value": false,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 13,
+          "occurrence": 2,
+          "kind": "refute",
+          "at": 10,
+          "value": null,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 1
+    },
+    {
+      "id": "test/cases/defaults_test.rb::DefaultTextTest#test_default_texts",
+      "class": "DefaultTextTest",
+      "name": "test_default_texts",
+      "line": 132,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 133,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "Smith",
+          "value": "Smith",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "CREATE UNLOGGED TABLE \"default_texts\" (\"id\" bigserial primary key, \"text_col\" text DEFAULT 'Smith', \"text_col_with_quotes\" text DEFAULT 'O''Connor')",
+              "name": null
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 3,
+      "schema_queries": 5
+    },
+    {
+      "id": "test/cases/defaults_test.rb::DefaultTextTest#test_default_texts_containing_single_quotes",
+      "class": "DefaultTextTest",
+      "name": "test_default_texts_containing_single_quotes",
+      "line": 136,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 137,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "O'Connor",
+          "value": "O'Connor",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "CREATE UNLOGGED TABLE \"default_texts\" (\"id\" bigserial primary key, \"text_col\" text DEFAULT 'Smith', \"text_col_with_quotes\" text DEFAULT 'O''Connor')",
+              "name": null
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 3,
+      "schema_queries": 4
+    },
+    {
+      "id": "test/cases/defaults_test.rb::PostgresqlDefaultExpressionTest#test_schema_dump_includes_default_expression",
+      "class": "PostgresqlDefaultExpressionTest",
+      "name": "test_schema_dump_includes_default_expression",
+      "line": 150,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 153,
+          "occurrence": 0,
+          "kind": "assert_match",
+          "expected": {
+            "__regexp": "t\\.date\\s+\"modified_date\",\\s+default: -> { \"CURRENT_DATE\" }"
+          },
+          "value": "# This file is auto-generated from the current state of the database. Instead\n# of editing this file, please use the migrations feature of Active Record to\n# incrementally modify your database, and then regenerate this schema definition.\n#\n# This file is the source Rails uses to define your schema when running `bin/rails\n# db:schema:load`. When creating a new database, `bin/rails db:schema:load` tends to\n# be faster and is potentially less error prone than running all of your\n# migrations from scratch. Old migrations may fail to apply correctly if those\n# migrations use external dependencies or application code.\n#\n# It's strongly recommended that you check this file into your version control system.\n\nActiveRecord::Schema[8.1].define(version: 0) do\n  # These are extensions that must be enabled in order to support this database\n  enable_extension \"pg_catalog.plpgsql\"\n  enable_extension \"pgcrypto\"\n  enable_extension \"uuid-ossp\"\n\n  create_table \"defaults\", force: :cascade do |t|\n    t.virtual \"virtual_stored_number\", type: :integer, as: \"(random_number * 10)\", stored: true\n    t.integer \"random_number\", default: -> { \"(random() * (100)::double precision)\" }\n    t.string \"ruby_on_rails\", default: -> { \"concat('Ruby ', 'on ', 'Rails')\" }\n    t.date \"modified_date\", default: -> { \"CURRENT_DATE\" }\n    t.date \"modified_date_function\", default: -> { \"now()\" }\n    t.date \"fixed_date\", default: \"2004-01-01\"\n    t.datetime \"modified_time\", default: -> { \"CURRENT_TIMESTAMP\" }\n    t.datetime \"modified_time_without_precision\", precision: nil, default: -> { \"CURRENT_TIMESTAMP\" }\n    t.datetime \"modified_time_with_precision_0\", precision: 0, default: -> { \"CURRENT_TIMESTAMP\" }\n    t.datetime \"modified_time_function\", default: -> { \"now()\" }\n    t.datetime \"fixed_time\", default: \"2004-01-01 00:00:00\"\n    t.timestamptz \"fixed_time_with_time_zone\", default: \"2004-01-01 00:00:00\"\n    t.string \"char1\", limit: 1, default: \"Y\"\n    t.string \"char2\", limit: 50, default: \"a varchar field\"\n    t.text \"char3\", default: \"a text field\"\n    t.bigint \"bigint_default\", default: 0\n    t.binary \"binary_default_function\", default: -> { \"convert_to('A'::text, 'UTF8'::name)\" }\n    t.text \"multiline_default\", default: \"--- []\\n\\n\"\n  end\nend\n",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": 1256
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"schema_migrations\".\"version\" FROM \"schema_migrations\" ORDER BY \"schema_migrations\".\"version\" ASC",
+              "name": "ActiveRecord::SchemaMigration Load"
+            },
+            {
+              "sql": "SET search_path TO public",
+              "name": "SQL"
+            },
+            {
+              "sql": "SET search_path TO \"$user\", public",
+              "name": "SQL"
+            },
+            {
+              "sql": "SET search_path TO public",
+              "name": "SQL"
+            },
+            {
+              "sql": "SET search_path TO \"$user\", public",
+              "name": "SQL"
+            }
+          ]
+        },
+        {
+          "line": 154,
+          "occurrence": 0,
+          "kind": "assert_match",
+          "expected": {
+            "__regexp": "t\\.datetime\\s+\"modified_time\",\\s+default: -> { \"CURRENT_TIMESTAMP\" }"
+          },
+          "value": "# This file is auto-generated from the current state of the database. Instead\n# of editing this file, please use the migrations feature of Active Record to\n# incrementally modify your database, and then regenerate this schema definition.\n#\n# This file is the source Rails uses to define your schema when running `bin/rails\n# db:schema:load`. When creating a new database, `bin/rails db:schema:load` tends to\n# be faster and is potentially less error prone than running all of your\n# migrations from scratch. Old migrations may fail to apply correctly if those\n# migrations use external dependencies or application code.\n#\n# It's strongly recommended that you check this file into your version control system.\n\nActiveRecord::Schema[8.1].define(version: 0) do\n  # These are extensions that must be enabled in order to support this database\n  enable_extension \"pg_catalog.plpgsql\"\n  enable_extension \"pgcrypto\"\n  enable_extension \"uuid-ossp\"\n\n  create_table \"defaults\", force: :cascade do |t|\n    t.virtual \"virtual_stored_number\", type: :integer, as: \"(random_number * 10)\", stored: true\n    t.integer \"random_number\", default: -> { \"(random() * (100)::double precision)\" }\n    t.string \"ruby_on_rails\", default: -> { \"concat('Ruby ', 'on ', 'Rails')\" }\n    t.date \"modified_date\", default: -> { \"CURRENT_DATE\" }\n    t.date \"modified_date_function\", default: -> { \"now()\" }\n    t.date \"fixed_date\", default: \"2004-01-01\"\n    t.datetime \"modified_time\", default: -> { \"CURRENT_TIMESTAMP\" }\n    t.datetime \"modified_time_without_precision\", precision: nil, default: -> { \"CURRENT_TIMESTAMP\" }\n    t.datetime \"modified_time_with_precision_0\", precision: 0, default: -> { \"CURRENT_TIMESTAMP\" }\n    t.datetime \"modified_time_function\", default: -> { \"now()\" }\n    t.datetime \"fixed_time\", default: \"2004-01-01 00:00:00\"\n    t.timestamptz \"fixed_time_with_time_zone\", default: \"2004-01-01 00:00:00\"\n    t.string \"char1\", limit: 1, default: \"Y\"\n    t.string \"char2\", limit: 50, default: \"a varchar field\"\n    t.text \"char3\", default: \"a text field\"\n    t.bigint \"bigint_default\", default: 0\n    t.binary \"binary_default_function\", default: -> { \"convert_to('A'::text, 'UTF8'::name)\" }\n    t.text \"multiline_default\", default: \"--- []\\n\\n\"\n  end\nend\n",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": 1423
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 155,
+          "occurrence": 0,
+          "kind": "assert_match",
+          "expected": {
+            "__regexp": "t\\.datetime\\s+\"modified_time_without_precision\",\\s+precision: nil,\\s+default: -> { \"CURRENT_TIMESTAMP\" }"
+          },
+          "value": "# This file is auto-generated from the current state of the database. Instead\n# of editing this file, please use the migrations feature of Active Record to\n# incrementally modify your database, and then regenerate this schema definition.\n#\n# This file is the source Rails uses to define your schema when running `bin/rails\n# db:schema:load`. When creating a new database, `bin/rails db:schema:load` tends to\n# be faster and is potentially less error prone than running all of your\n# migrations from scratch. Old migrations may fail to apply correctly if those\n# migrations use external dependencies or application code.\n#\n# It's strongly recommended that you check this file into your version control system.\n\nActiveRecord::Schema[8.1].define(version: 0) do\n  # These are extensions that must be enabled in order to support this database\n  enable_extension \"pg_catalog.plpgsql\"\n  enable_extension \"pgcrypto\"\n  enable_extension \"uuid-ossp\"\n\n  create_table \"defaults\", force: :cascade do |t|\n    t.virtual \"virtual_stored_number\", type: :integer, as: \"(random_number * 10)\", stored: true\n    t.integer \"random_number\", default: -> { \"(random() * (100)::double precision)\" }\n    t.string \"ruby_on_rails\", default: -> { \"concat('Ruby ', 'on ', 'Rails')\" }\n    t.date \"modified_date\", default: -> { \"CURRENT_DATE\" }\n    t.date \"modified_date_function\", default: -> { \"now()\" }\n    t.date \"fixed_date\", default: \"2004-01-01\"\n    t.datetime \"modified_time\", default: -> { \"CURRENT_TIMESTAMP\" }\n    t.datetime \"modified_time_without_precision\", precision: nil, default: -> { \"CURRENT_TIMESTAMP\" }\n    t.datetime \"modified_time_with_precision_0\", precision: 0, default: -> { \"CURRENT_TIMESTAMP\" }\n    t.datetime \"modified_time_function\", default: -> { \"now()\" }\n    t.datetime \"fixed_time\", default: \"2004-01-01 00:00:00\"\n    t.timestamptz \"fixed_time_with_time_zone\", default: \"2004-01-01 00:00:00\"\n    t.string \"char1\", limit: 1, default: \"Y\"\n    t.string \"char2\", limit: 50, default: \"a varchar field\"\n    t.text \"char3\", default: \"a text field\"\n    t.bigint \"bigint_default\", default: 0\n    t.binary \"binary_default_function\", default: -> { \"convert_to('A'::text, 'UTF8'::name)\" }\n    t.text \"multiline_default\", default: \"--- []\\n\\n\"\n  end\nend\n",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": 1491
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 156,
+          "occurrence": 0,
+          "kind": "assert_match",
+          "expected": {
+            "__regexp": "t\\.datetime\\s+\"modified_time_with_precision_0\",\\s+precision: 0,\\s+default: -> { \"CURRENT_TIMESTAMP\" }"
+          },
+          "value": "# This file is auto-generated from the current state of the database. Instead\n# of editing this file, please use the migrations feature of Active Record to\n# incrementally modify your database, and then regenerate this schema definition.\n#\n# This file is the source Rails uses to define your schema when running `bin/rails\n# db:schema:load`. When creating a new database, `bin/rails db:schema:load` tends to\n# be faster and is potentially less error prone than running all of your\n# migrations from scratch. Old migrations may fail to apply correctly if those\n# migrations use external dependencies or application code.\n#\n# It's strongly recommended that you check this file into your version control system.\n\nActiveRecord::Schema[8.1].define(version: 0) do\n  # These are extensions that must be enabled in order to support this database\n  enable_extension \"pg_catalog.plpgsql\"\n  enable_extension \"pgcrypto\"\n  enable_extension \"uuid-ossp\"\n\n  create_table \"defaults\", force: :cascade do |t|\n    t.virtual \"virtual_stored_number\", type: :integer, as: \"(random_number * 10)\", stored: true\n    t.integer \"random_number\", default: -> { \"(random() * (100)::double precision)\" }\n    t.string \"ruby_on_rails\", default: -> { \"concat('Ruby ', 'on ', 'Rails')\" }\n    t.date \"modified_date\", default: -> { \"CURRENT_DATE\" }\n    t.date \"modified_date_function\", default: -> { \"now()\" }\n    t.date \"fixed_date\", default: \"2004-01-01\"\n    t.datetime \"modified_time\", default: -> { \"CURRENT_TIMESTAMP\" }\n    t.datetime \"modified_time_without_precision\", precision: nil, default: -> { \"CURRENT_TIMESTAMP\" }\n    t.datetime \"modified_time_with_precision_0\", precision: 0, default: -> { \"CURRENT_TIMESTAMP\" }\n    t.datetime \"modified_time_function\", default: -> { \"now()\" }\n    t.datetime \"fixed_time\", default: \"2004-01-01 00:00:00\"\n    t.timestamptz \"fixed_time_with_time_zone\", default: \"2004-01-01 00:00:00\"\n    t.string \"char1\", limit: 1, default: \"Y\"\n    t.string \"char2\", limit: 50, default: \"a varchar field\"\n    t.text \"char3\", default: \"a text field\"\n    t.bigint \"bigint_default\", default: 0\n    t.binary \"binary_default_function\", default: -> { \"convert_to('A'::text, 'UTF8'::name)\" }\n    t.text \"multiline_default\", default: \"--- []\\n\\n\"\n  end\nend\n",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": 1593
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 163,
+          "occurrence": 0,
+          "kind": "assert_match",
+          "expected": {
+            "__regexp": "t\\.date\\s+\"modified_date_function\",\\s+default: -> { \"now\\(\\)\" }"
+          },
+          "value": "# This file is auto-generated from the current state of the database. Instead\n# of editing this file, please use the migrations feature of Active Record to\n# incrementally modify your database, and then regenerate this schema definition.\n#\n# This file is the source Rails uses to define your schema when running `bin/rails\n# db:schema:load`. When creating a new database, `bin/rails db:schema:load` tends to\n# be faster and is potentially less error prone than running all of your\n# migrations from scratch. Old migrations may fail to apply correctly if those\n# migrations use external dependencies or application code.\n#\n# It's strongly recommended that you check this file into your version control system.\n\nActiveRecord::Schema[8.1].define(version: 0) do\n  # These are extensions that must be enabled in order to support this database\n  enable_extension \"pg_catalog.plpgsql\"\n  enable_extension \"pgcrypto\"\n  enable_extension \"uuid-ossp\"\n\n  create_table \"defaults\", force: :cascade do |t|\n    t.virtual \"virtual_stored_number\", type: :integer, as: \"(random_number * 10)\", stored: true\n    t.integer \"random_number\", default: -> { \"(random() * (100)::double precision)\" }\n    t.string \"ruby_on_rails\", default: -> { \"concat('Ruby ', 'on ', 'Rails')\" }\n    t.date \"modified_date\", default: -> { \"CURRENT_DATE\" }\n    t.date \"modified_date_function\", default: -> { \"now()\" }\n    t.date \"fixed_date\", default: \"2004-01-01\"\n    t.datetime \"modified_time\", default: -> { \"CURRENT_TIMESTAMP\" }\n    t.datetime \"modified_time_without_precision\", precision: nil, default: -> { \"CURRENT_TIMESTAMP\" }\n    t.datetime \"modified_time_with_precision_0\", precision: 0, default: -> { \"CURRENT_TIMESTAMP\" }\n    t.datetime \"modified_time_function\", default: -> { \"now()\" }\n    t.datetime \"fixed_time\", default: \"2004-01-01 00:00:00\"\n    t.timestamptz \"fixed_time_with_time_zone\", default: \"2004-01-01 00:00:00\"\n    t.string \"char1\", limit: 1, default: \"Y\"\n    t.string \"char2\", limit: 50, default: \"a varchar field\"\n    t.text \"char3\", default: \"a text field\"\n    t.bigint \"bigint_default\", default: 0\n    t.binary \"binary_default_function\", default: -> { \"convert_to('A'::text, 'UTF8'::name)\" }\n    t.text \"multiline_default\", default: \"--- []\\n\\n\"\n  end\nend\n",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": 1315
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 164,
+          "occurrence": 0,
+          "kind": "assert_match",
+          "expected": {
+            "__regexp": "t\\.datetime\\s+\"modified_time_function\",\\s+default: -> { \"now\\(\\)\" }"
+          },
+          "value": "# This file is auto-generated from the current state of the database. Instead\n# of editing this file, please use the migrations feature of Active Record to\n# incrementally modify your database, and then regenerate this schema definition.\n#\n# This file is the source Rails uses to define your schema when running `bin/rails\n# db:schema:load`. When creating a new database, `bin/rails db:schema:load` tends to\n# be faster and is potentially less error prone than running all of your\n# migrations from scratch. Old migrations may fail to apply correctly if those\n# migrations use external dependencies or application code.\n#\n# It's strongly recommended that you check this file into your version control system.\n\nActiveRecord::Schema[8.1].define(version: 0) do\n  # These are extensions that must be enabled in order to support this database\n  enable_extension \"pg_catalog.plpgsql\"\n  enable_extension \"pgcrypto\"\n  enable_extension \"uuid-ossp\"\n\n  create_table \"defaults\", force: :cascade do |t|\n    t.virtual \"virtual_stored_number\", type: :integer, as: \"(random_number * 10)\", stored: true\n    t.integer \"random_number\", default: -> { \"(random() * (100)::double precision)\" }\n    t.string \"ruby_on_rails\", default: -> { \"concat('Ruby ', 'on ', 'Rails')\" }\n    t.date \"modified_date\", default: -> { \"CURRENT_DATE\" }\n    t.date \"modified_date_function\", default: -> { \"now()\" }\n    t.date \"fixed_date\", default: \"2004-01-01\"\n    t.datetime \"modified_time\", default: -> { \"CURRENT_TIMESTAMP\" }\n    t.datetime \"modified_time_without_precision\", precision: nil, default: -> { \"CURRENT_TIMESTAMP\" }\n    t.datetime \"modified_time_with_precision_0\", precision: 0, default: -> { \"CURRENT_TIMESTAMP\" }\n    t.datetime \"modified_time_function\", default: -> { \"now()\" }\n    t.datetime \"fixed_time\", default: \"2004-01-01 00:00:00\"\n    t.timestamptz \"fixed_time_with_time_zone\", default: \"2004-01-01 00:00:00\"\n    t.string \"char1\", limit: 1, default: \"Y\"\n    t.string \"char2\", limit: 50, default: \"a varchar field\"\n    t.text \"char3\", default: \"a text field\"\n    t.bigint \"bigint_default\", default: 0\n    t.binary \"binary_default_function\", default: -> { \"convert_to('A'::text, 'UTF8'::name)\" }\n    t.text \"multiline_default\", default: \"--- []\\n\\n\"\n  end\nend\n",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": 1692
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 20
+    }
+  ],
+  "kind": "activerecord",
+  "adapter": "postgresql",
+  "runs": 2
+}

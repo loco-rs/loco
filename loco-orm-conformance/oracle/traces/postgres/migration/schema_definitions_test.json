@@ -1,0 +1,409 @@
+{
+  "file": "test/cases/migration/schema_definitions_test.rb",
+  "ruby": "3.3.6",
+  "activerecord": "8.1.4.1",
+  "tests": [
+    {
+      "id": "test/cases/migration/schema_definitions_test.rb::ActiveRecord::Migration::SchemaDefinitionsTest#test_build_change_column_default_definition",
+      "class": "ActiveRecord::Migration::SchemaDefinitionsTest",
+      "name": "test_build_change_column_default_definition",
+      "line": 93,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 99,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "new",
+          "value": "new",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "CREATE UNLOGGED TABLE \"test\" (\"id\" bigserial primary key, \"foo\" character varying)",
+              "name": null
+            }
+          ]
+        },
+        {
+          "line": 102,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "foo",
+          "value": "foo",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        }
+      ],
+      "trailing_statements": 3,
+      "schema_queries": 2
+    },
+    {
+      "id": "test/cases/migration/schema_definitions_test.rb::ActiveRecord::Migration::SchemaDefinitionsTest#test_build_change_column_definition",
+      "class": "ActiveRecord::Migration::SchemaDefinitionsTest",
+      "name": "test_build_change_column_definition",
+      "line": 81,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 88,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "foo",
+          "value": "foo",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "CREATE UNLOGGED TABLE \"test\" (\"id\" bigserial primary key, \"foo\" character varying)",
+              "name": null
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 3,
+      "schema_queries": 1
+    },
+    {
+      "id": "test/cases/migration/schema_definitions_test.rb::ActiveRecord::Migration::SchemaDefinitionsTest#test_build_create_index_definition",
+      "class": "ActiveRecord::Migration::SchemaDefinitionsTest",
+      "name": "test_build_create_index_definition",
+      "line": 55,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 61,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "index_test_on_foo",
+          "value": "index_test_on_foo",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "CREATE UNLOGGED TABLE \"test\" (\"id\" bigserial primary key, \"foo\" character varying)",
+              "name": null
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 3,
+      "schema_queries": 1
+    },
+    {
+      "id": "test/cases/migration/schema_definitions_test.rb::ActiveRecord::Migration::SchemaDefinitionsTest#test_build_create_join_table_definition_with_block",
+      "class": "ActiveRecord::Migration::SchemaDefinitionsTest",
+      "name": "test_build_create_join_table_definition_with_block",
+      "line": 33,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 34,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": true,
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            }
+          ]
+        },
+        {
+          "line": 35,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": true,
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 41,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": {
+            "__sym": "comments_posts"
+          },
+          "value": {
+            "__sym": "comments_posts"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 42,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [
+            "another_col",
+            "comment_id",
+            "post_id"
+          ],
+          "value": [
+            "another_col",
+            "comment_id",
+            "post_id"
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 2
+    },
+    {
+      "id": "test/cases/migration/schema_definitions_test.rb::ActiveRecord::Migration::SchemaDefinitionsTest#test_build_create_join_table_definition_without_block",
+      "class": "ActiveRecord::Migration::SchemaDefinitionsTest",
+      "name": "test_build_create_join_table_definition_without_block",
+      "line": 45,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 46,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": true,
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            }
+          ]
+        },
+        {
+          "line": 47,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": true,
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 51,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": {
+            "__sym": "comments_posts"
+          },
+          "value": {
+            "__sym": "comments_posts"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 52,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [
+            "comment_id",
+            "post_id"
+          ],
+          "value": [
+            "comment_id",
+            "post_id"
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 2
+    },
+    {
+      "id": "test/cases/migration/schema_definitions_test.rb::ActiveRecord::Migration::SchemaDefinitionsTest#test_build_create_table_definition_with_block",
+      "class": "ActiveRecord::Migration::SchemaDefinitionsTest",
+      "name": "test_build_create_table_definition_with_block",
+      "line": 14,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 20,
+          "occurrence": 0,
+          "kind": "assert_predicate",
+          "expected": "present?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            }
+          ]
+        },
+        {
+          "line": 23,
+          "occurrence": 0,
+          "kind": "assert_predicate",
+          "expected": "present?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/migration/schema_definitions_test.rb::ActiveRecord::Migration::SchemaDefinitionsTest#test_build_create_table_definition_without_block",
+      "class": "ActiveRecord::Migration::SchemaDefinitionsTest",
+      "name": "test_build_create_table_definition_without_block",
+      "line": 26,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 30,
+          "occurrence": 0,
+          "kind": "assert_predicate",
+          "expected": "present?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    }
+  ],
+  "kind": "activerecord",
+  "adapter": "postgresql",
+  "runs": 2
+}

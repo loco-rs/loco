@@ -1,0 +1,568 @@
+{
+  "file": "test/cases/normalized_attribute_test.rb",
+  "ruby": "3.3.6",
+  "activerecord": "8.1.4.1",
+  "tests": [
+    {
+      "id": "test/cases/normalized_attribute_test.rb::NormalizedAttributeTest#test_does_not_automatically_normalize_value_from_database",
+      "class": "NormalizedAttributeTest",
+      "name": "test_does_not_automatically_normalize_value_from_database",
+      "line": 40,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 42,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "NOT titlecase",
+          "value": "NOT titlecase",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"aircraft\" (\"name\", \"manufactured_at\") VALUES ($1, $2) RETURNING \"id\", \"manufactured_at\"",
+              "name": "NormalizedAttributeTest::NormalizedAircraft Create",
+              "binds": [
+                "Fly High",
+                "1999-12-31 12:00:00"
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"aircraft\" (\"name\") VALUES ($1) RETURNING \"id\", \"manufactured_at\"",
+              "name": "Aircraft Create",
+              "binds": [
+                "NOT titlecase"
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"aircraft\".* FROM \"aircraft\" WHERE \"aircraft\".\"id\" = $1 LIMIT $2",
+              "name": "NormalizedAttributeTest::NormalizedAircraft Load",
+              "binds": [
+                6,
+                1
+              ]
+            }
+          ],
+          "statements_volatile": true
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/normalized_attribute_test.rb::NormalizedAttributeTest#test_finds_record_by_normalized_value",
+      "class": "NormalizedAttributeTest",
+      "name": "test_finds_record_by_normalized_value",
+      "line": 45,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 46,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "1999-12-31T12:00:00.000000Z",
+          "value": "1999-12-31T12:00:00.000000Z",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"aircraft\" (\"name\", \"manufactured_at\") VALUES ($1, $2) RETURNING \"id\", \"manufactured_at\"",
+              "name": "NormalizedAttributeTest::NormalizedAircraft Create",
+              "binds": [
+                "Fly High",
+                "1999-12-31 12:00:00"
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            }
+          ]
+        },
+        {
+          "line": 47,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": {
+            "__record": "NormalizedAttributeTest::NormalizedAircraft",
+            "attributes": {
+              "id": 4,
+              "name": "Fly High",
+              "wheels_count": 0,
+              "wheels_owned_at": null,
+              "manufactured_at": "1999-12-31T12:00:00.000000Z"
+            }
+          },
+          "value": {
+            "__record": "NormalizedAttributeTest::NormalizedAircraft",
+            "attributes": {
+              "id": 4,
+              "name": "Fly High",
+              "wheels_count": 0,
+              "wheels_owned_at": null,
+              "manufactured_at": "1999-12-31T12:00:00.000000Z"
+            }
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "SELECT \"aircraft\".* FROM \"aircraft\" WHERE \"aircraft\".\"manufactured_at\" = $1 LIMIT $2",
+              "name": "NormalizedAttributeTest::NormalizedAircraft Load",
+              "binds": [
+                "1999-12-31 12:00:00",
+                1
+              ]
+            }
+          ],
+          "volatile": true,
+          "volatile_paths": [
+            "expected.attributes.id",
+            "value.attributes.id"
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/normalized_attribute_test.rb::NormalizedAttributeTest#test_minimizes_number_of_times_normalization_is_applied",
+      "class": "NormalizedAttributeTest",
+      "name": "test_minimizes_number_of_times_normalization_is_applied",
+      "line": 63,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 69,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "1",
+          "value": "1",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"aircraft\" (\"name\", \"manufactured_at\") VALUES ($1, $2) RETURNING \"id\", \"manufactured_at\"",
+              "name": "NormalizedAttributeTest::NormalizedAircraft Create",
+              "binds": [
+                "Fly High",
+                "1999-12-31 12:00:00"
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"aircraft\" (\"name\") VALUES ($1) RETURNING \"id\", \"manufactured_at\"",
+              "name": "#<Class:0x00007fc0774b4da0> Create",
+              "binds": [
+                "1"
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            }
+          ],
+          "statements_volatile": true
+        },
+        {
+          "line": 72,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "1",
+          "value": "1",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 74,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "1",
+          "value": "0",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 77,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "0",
+          "value": "0",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 79,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "1",
+          "value": "1",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/normalized_attribute_test.rb::NormalizedAttributeTest#test_normalizes_json_attribute_changed_in_place_after_loading_from_database",
+      "class": "NormalizedAttributeTest",
+      "name": "test_normalizes_json_attribute_changed_in_place_after_loading_from_database",
+      "line": 54,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 60,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": {
+            "foo": "bar",
+            "baz": "qux"
+          },
+          "value": {
+            "foo": "bar",
+            "baz": "qux"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"aircraft\" (\"name\", \"manufactured_at\") VALUES ($1, $2) RETURNING \"id\", \"manufactured_at\"",
+              "name": "NormalizedAttributeTest::NormalizedAircraft Create",
+              "binds": [
+                "Fly High",
+                "1999-12-31 12:00:00"
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"admin_users\" (\"json_options\") VALUES ($1) RETURNING \"id\"",
+              "name": "NormalizedAttributeTest::NormalizedAdminUser Create",
+              "binds": [
+                "{\"foo\":\"bar\"}"
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"admin_users\".* FROM \"admin_users\" WHERE \"admin_users\".\"id\" = $1 LIMIT $2",
+              "name": "NormalizedAttributeTest::NormalizedAdminUser Load",
+              "binds": [
+                1,
+                1
+              ]
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 2
+    },
+    {
+      "id": "test/cases/normalized_attribute_test.rb::NormalizedAttributeTest#test_normalizes_value_from_create",
+      "class": "NormalizedAttributeTest",
+      "name": "test_normalizes_value_from_create",
+      "line": 31,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 32,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "Fly High",
+          "value": "Fly High",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"aircraft\" (\"name\", \"manufactured_at\") VALUES ($1, $2) RETURNING \"id\", \"manufactured_at\"",
+              "name": "NormalizedAttributeTest::NormalizedAircraft Create",
+              "binds": [
+                "Fly High",
+                "1999-12-31 12:00:00"
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/normalized_attribute_test.rb::NormalizedAttributeTest#test_normalizes_value_from_update",
+      "class": "NormalizedAttributeTest",
+      "name": "test_normalizes_value_from_update",
+      "line": 35,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 37,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "Fly Higher",
+          "value": "Fly Higher",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"aircraft\" (\"name\", \"manufactured_at\") VALUES ($1, $2) RETURNING \"id\", \"manufactured_at\"",
+              "name": "NormalizedAttributeTest::NormalizedAircraft Create",
+              "binds": [
+                "Fly High",
+                "1999-12-31 12:00:00"
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "UPDATE \"aircraft\" SET \"name\" = $1 WHERE \"aircraft\".\"id\" = $2",
+              "name": "NormalizedAttributeTest::NormalizedAircraft Update",
+              "binds": [
+                "Fly Higher",
+                9
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            }
+          ],
+          "statements_volatile": true
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/normalized_attribute_test.rb::NormalizedAttributeTest#test_uses_the_same_query_when_finding_record_by_nil_and_normalized_nil_values",
+      "class": "NormalizedAttributeTest",
+      "name": "test_uses_the_same_query_when_finding_record_by_nil_and_normalized_nil_values",
+      "line": 50,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 51,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "SELECT \"aircraft\".* FROM \"aircraft\" WHERE \"aircraft\".\"name\" IS NULL",
+          "value": "SELECT \"aircraft\".* FROM \"aircraft\" WHERE \"aircraft\".\"name\" IS NULL",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"aircraft\" (\"name\", \"manufactured_at\") VALUES ($1, $2) RETURNING \"id\", \"manufactured_at\"",
+              "name": "NormalizedAttributeTest::NormalizedAircraft Create",
+              "binds": [
+                "Fly High",
+                "1999-12-31 12:00:00"
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 3
+    }
+  ],
+  "kind": "activerecord",
+  "adapter": "postgresql",
+  "runs": 2
+}
