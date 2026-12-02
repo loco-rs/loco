@@ -184,10 +184,10 @@ impl Database {
             return;
         }
         let writes = self.writes.fetch_add(1, Ordering::Relaxed) + 1;
-        if writes.is_multiple_of(self.sweep_every) {
-            if let Err(err) = self.sweep().await {
-                tracing::warn!(error = %err, "cache sweep of expired rows failed");
-            }
+        if writes.is_multiple_of(self.sweep_every)
+            && let Err(err) = self.sweep().await
+        {
+            tracing::warn!(error = %err, "cache sweep of expired rows failed");
         }
     }
 
@@ -435,15 +435,22 @@ impl CacheDriver for Database {
 }
 
 /// The `SQLSTATE` of a driver error, when the database reported one.
+#[cfg(any(feature = "db-sqlite", feature = "db-postgres"))]
 fn sqlstate(err: &sea_orm::DbErr) -> Option<String> {
     use sea_orm::{DbErr, RuntimeErr};
     match err {
         DbErr::Exec(RuntimeErr::SqlxError(e)) | DbErr::Query(RuntimeErr::SqlxError(e)) => e
             .as_database_error()
-            .and_then(|db| db.code())
-            .map(|code| code.into_owned()),
+            .and_then(sqlx::error::DatabaseError::code)
+            .map(std::borrow::Cow::into_owned),
         _ => None,
     }
+}
+
+/// Without a sqlx driver there is no `SQLSTATE` to read.
+#[cfg(not(any(feature = "db-sqlite", feature = "db-postgres")))]
+const fn sqlstate(_err: &sea_orm::DbErr) -> Option<String> {
+    None
 }
 
 /// A TTL as whole milliseconds.

@@ -395,7 +395,7 @@ impl AppRoutes {
 /// Runs every request `router` serves (so far) inside [`scope_request`]
 /// with `ctx`'s clock, `errors:` config and route table. Nesting is harmless:
 /// the innermost scope wins, and it holds the same values.
-pub(crate) fn scope_requests<S>(router: AXRouter<S>, ctx: &AppContext) -> AXRouter<S>
+pub fn scope_requests<S>(router: AXRouter<S>, ctx: &AppContext) -> AXRouter<S>
 where
     S: Clone + Send + Sync + 'static,
 {

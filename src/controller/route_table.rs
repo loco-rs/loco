@@ -644,6 +644,7 @@ const WILDCARD_SHADOW_LISTED: usize = 5;
 /// two path patterns the same request matches (`/posts/{id}` and
 /// `/posts/{slug}`), whatever their methods, because the router keeps one
 /// tree for all methods.
+#[allow(clippy::too_many_lines)]
 pub fn check(entries: &[RouteEntry]) -> RouteReport {
     let mut report = RouteReport::default();
 

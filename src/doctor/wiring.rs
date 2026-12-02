@@ -94,9 +94,9 @@ impl Kind {
     /// find registered (a helper module in `workers/` is not a worker).
     const fn marker(self) -> Option<&'static str> {
         match self {
-            Self::Controllers => Some(r"\bfn\s+routes\s*\("),
-            Self::Workers => Some(r"\bimpl\b[^{;]*\bBackgroundWorker\s*<[^{;]*\bfor\b"),
-            Self::Tasks => Some(r"\bimpl\b[^{;]*\bTask\s+for\b"),
+            Self::Controllers => Some(r"(?m)^[^/\n]*\bfn\s+routes\s*\("),
+            Self::Workers => Some(r"(?m)^[^/\n]*\bimpl\b[^{;]*\bBackgroundWorker\s*<[^{;]*\bfor\b"),
+            Self::Tasks => Some(r"(?m)^[^/\n]*\bimpl\b[^{;]*\bTask\s+for\b"),
             Self::Mailers | Self::Initializers => None,
         }
     }

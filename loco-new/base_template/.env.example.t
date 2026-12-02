@@ -15,6 +15,9 @@
 
 # The public host mailers and links point to, e.g. https://example.com
 # HOST=
+
+# The address users write to for help; production.yaml requires it.
+# SUPPORT_EMAIL=
 {%- if settings.db %}
 
 # Database connection URI.
