@@ -1,6 +1,6 @@
 [workspace]
 members = ["xtask", "loco-gen", "loco-macros"]
-exclude = ["starters", "examples"]
+exclude = ["starters", "examples", "tests/golden"]
 
 [workspace.package]
 edition = "2024"
