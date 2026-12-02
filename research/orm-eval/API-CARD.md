@@ -1,82 +1,90 @@
 # Loco ORM — API card
 
-For G1. The Rust follows `loco-orm/SPEC.md` exactly; it is spec, not tested code (nothing is compiled yet). Every call names its executor (`&db` or `tx`), and nothing loads lazily.
+For G1. Every Rust line below compiles against `loco-orm` today; `loco-orm/tests/brief.rs` runs the full scenario. Every call names its executor (`db` or `tx`), and nothing loads lazily.
 
 ## One scenario, both ways (BRIEF: users have many posts)
 
 ```ruby
 class User < ApplicationRecord; has_many :posts; end
 class Post < ApplicationRecord; belongs_to :user; scope :popular, -> { where("votes > ?", 10).where.not(published_at: nil) }; end
-
 alice = User.create!(email: "alice@x.test", name: "Alice")                 # create
 alice.posts.create!(title: "A1", votes: 5)
 top   = Post.popular.order(published_at: :desc).limit(10)                  # scoped query
 users = User.includes(:posts).order(:id); users.first.posts.size           # preload
-post = Post.find_by!(title: "A1"); post.update!(title: "A1-edited")        # update
+post  = Post.find_by!(title: "A1"); post.update!(title: "A1-edited")       # find + update
+User.left_joins(:posts).group(:id, :email).count("posts.id")               # count per user
+Post.order(:id).page(2).per(2)                                             # paginate (kaminari)
 ActiveRecord::Base.transaction do                                          # transaction
-  carol = User.create!(email: "carol@x.test", name: "Carol")
-  carol.posts.create!(title: "C1")
-  raise ActiveRecord::Rollback
+  carol = User.create!(email: "carol@x.test", name: "Carol"); carol.posts.create!(title: "C1"); raise ActiveRecord::Rollback
 end
+post.destroy                                                               # delete
 ```
 
 ```rust
-#[model]
-#[has_many(posts: Post)]
+#[model] #[has_many(posts: Post)]
 pub struct User { pub id: Id<User>, pub email: String, pub name: String, pub created_at: Timestamp }
-#[model]
-#[belongs_to(user: User)]
+#[model] #[belongs_to(user: User)]
 pub struct Post {
     pub id: Id<Post>, pub user_id: Id<User>, pub title: String, pub body: Option<String>,
-    #[column(default)] pub votes: i64, pub published_at: Option<Timestamp>, pub created_at: Timestamp, pub updated_at: Timestamp,
+    #[column(default)] pub votes: i32, pub published_at: Option<Timestamp>,
+    pub created_at: Timestamp, pub updated_at: Timestamp,
 }
-fn popular() -> Cond<Post> { Post::votes.gt(10) & Post::published_at.is_not_null() }   // a scope is a function
-
-let alice = User::new().email("alice@x.test").name("Alice").create(&db).await?;          // create
-Post::new().user_id(alice.id).title("A1").votes(5).create(&db).await?;
-let top: Vec<Post> = Post::filter(popular())                                             // scoped query
-    .order_by(Post::published_at.desc()).limit(10).all(&db).await?;
-let users = User::query().with(User::posts).order_by(User::id).all(&db).await?;          // preload: 2 statements
-let n = users[0].posts().len();                                                          // compiles only after .with
-let post = Post::filter(Post::title.eq("A1")).one(&db).await?;                           // update: title + updated_at
-let post = post.change().title("A1-edited").update(&db).await?;
-db.transaction(async |tx| {                                                              // transaction
+impl Post { fn popular() -> Query<Post> { Post::filter(Post::votes.gt(10) & Post::published_at.is_not_null()) } }
+let alice = User::new().email("alice@x.test").name("Alice").create(db).await?;          // create
+Post::new().user_id(alice.id).title("A1").votes(5).create(db).await?;
+let top = Post::popular().order_by(Post::published_at.desc()).limit(10).all(db).await?; // scoped query
+let users = User::query().with(User::posts).order_by(User::id).all(db).await?;          // preload: 2 statements
+let n = users[0].posts().len();                                                         // compiles only after .with
+let post = Post::find_by(Post::title.eq("A1"), db).await.required()?;                   // find_by!
+let post = post.change().title("A1-edited").update(db).await?;                          // also sets updated_at
+let counts: Vec<(String, i64)> = User::query().left_join(User::posts)                   // count per user
+    .group_by((User::id, User::email)).select((User::email, count_of(Post::id))).all(db).await?;
+let page = Post::query().order_by(Post::id).paginate(2, 2, db).await?;                  // page.items, page.total
+db.transaction(async |tx| {                                                             // transaction
     let carol = User::new().email("carol@x.test").name("Carol").create(tx).await?;
     Post::new().user_id(carol.id).title("C1").create(tx).await?;
-    tx.set_rollback_only();
-    Ok::<_, Error>(())
+    tx.set_rollback_only();                                                             // raise ActiveRecord::Rollback
+    Ok(())
 }).await?;
+post.delete(db).await?;                                                                 // delete
 ```
 
-## What the compiler stops
+## What the types catch
 
-- Wrong value type: `Post::votes.gt("ten")` — column `post::votes` is `i64`.
-- Unloaded relation: `u.posts()` on a query without `.with(User::posts)`.
-- Missing required column: `Post::new().user_id(id).create(&db)` — `post::title` is not set.
-- Column from a table not in the query: `Post::filter(User::email.eq("x"))` — join it first.
-- NULL into a NOT NULL column: `Post::new().title(None)`.
-- Write on a replica: `Post::new()…create(&db.replica())` — `Replica` is not a primary executor.
+The first line rustc prints, copied from `loco-orm/tests/ui/*.stderr`:
+- `Post::votes.gt("ten")` → ``column `post::votes` is `i32`; it cannot be compared with `&str` ``
+- `Post::new().user_id(id).create(db)` → ``cannot create `Post`: required column `post::title` (`String`) is not set``
+- `post.comments()` after only `.with(Post::user)` → ``relation `post::comments` is not loaded; add `.with(Post::comments)` to the query``
 
-## Three style forks
-Real choices F1 made where the other side was reasonable. Nothing waits on your answer; the defaults go ahead.
+Also refused at compile time: a column of a table not in the query (`Post::filter(User::email.eq(..))`), `None` into a NOT NULL column, and any typed write or `raw::execute` on a `Replica`.
 
-**1. Create shape.** Default: type-state builder. Alternative: ActiveModel-style `Set`/`NotSet` struct (Sea-ORM).
+## Three open choices
+
+Taste questions where your answer would change the API. Nothing waits on them; the default ships if you say nothing. The alternative lines are not part of today's API.
+
+**1. Name of a row with relations loaded.** Default: `post::With<..>` (D69.2).
 ```rust
-Post::new().user_id(id).title("A1").create(&db).await?;                                   // default
-post::ActiveModel { user_id: Set(id), title: Set("A1".into()), ..Default::default() }.insert(&db).await?;
+fn summary(p: &post::With<(post::user,)>) -> String { p.user().email.clone() }   // default
+fn summary(p: &LoadedPost<(post::user,)>) -> String { p.user().email.clone() }   // alternative
 ```
-Default costs: long generated type names in errors, and compile time on very wide tables is unmeasured. Alternative costs: a missing column is found by the database at run time.
+`post::With` keeps every generated name inside the model's module; `LoadedPost` reads better in a signature but adds one more top-level name per model.
 
-**2. Preloaded data.** Default: typed wrapper `LoadedUser<L>` with `u.posts()`. Alternative: plain tuples.
+**2. "Not found is an error".** Default: one adapter, `.required()`, on any finder that returns `Option` (D69.7).
 ```rust
-for u in User::query().with(User::posts).all(&db).await? { u.posts(); }           // default
-for (u, posts) in User::query().with(User::posts).all(&db).await? { posts; }      // alternative: Vec<(User, Vec<Post>)>
+Post::find_by(Post::title.eq("A1"), db).await.required()?;     // default
+Post::find_by_or_not_found(Post::title.eq("A1"), db).await?;   // alternative: one named finder per Rails bang
 ```
-Default costs: a generated type per model, and function signatures need `loaded!(User { posts })`. Alternative costs: tuples nest badly past one level and lose names.
+`.required()` is one spelling for `find_by`, `first`, `last` and loaded rows; named finders map one-to-one to Rails' `find_by!`/`first!`/`last!` but double the finder list.
 
-**3. Column names in code.** Default: `Post::title`, lower case, same as the field. Alternative: `Post::TITLE`.
+**3. Case of column names.** Default: `Post::votes`, same as the field.
 ```rust
-Post::filter(Post::title.eq("A1"))                                                      // default
-Post::filter(Post::TITLE.eq("A1"))                                                      // alternative
+Post::filter(Post::votes.gt(10))   // default
+Post::filter(Post::VOTES.gt(10))   // alternative
 ```
-Default costs: a field named like a verb (`order`, `find`) must be renamed, and the constant breaks Rust's upper-case convention. Alternative costs: the column reads differently from the field it maps to.
+Lower case reads like the field, but columns share `Post::` with the model's verbs, which is why most of the 23 reserved field names (`count`, `first`, `find`, ...) exist; upper case frees the query-verb names and follows Rust's constant convention, but reads differently from the field.
+
+## State at G1
+
+- Compile-fail probes: 80/80 give the intended error (KPI 5, verify 8).
+- API scan: 0 violations over 340 public items.
+- BRIEF returns the same ten values as ActiveRecord on SQLite and Postgres (verify 8).

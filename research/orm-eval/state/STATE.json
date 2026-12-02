@@ -1,8 +1,8 @@
 {
- "phase": "1",
+ "phase": "2",
  "wave": null,
  "cycle": 0,
- "step": "8: G1 coherence must-fix 12/12 closed (D69), verify 8 green; next: G1 owner card (KPI.md + API-CARD.md)",
+ "step": "G1 passed (verify 8); owner sent KPI.md + API-CARD.md; next: Phase 2 W1 (query core) + W4 (migrations), per-area re-judge first (D67)",
  "units": {},
  "parked": false,
  "fix_rounds": {},
@@ -50,5 +50,6 @@
    5.5,
    6
   ]
- }
+ },
+ "gate": "G1"
 }

@@ -33,3 +33,15 @@
 - 2026-12-02 SPEC ambiguities (Opus): 25 resolved as D68 (27 items incl. Sort rename out of prelude, OneRow/ManyRows exported). Verify 5 red (ORM_PG_URL unset, harness), verify 6 green V0-V4.
 
 - G1 must-fix (Fable unit): all 12 coherence items closed; D69 records every public API change. api_scan 0 violations over 340 public items, with a new `unguided` rule. verify 7 ran before the agent's final clippy fix. verify.sh V2 masked clippy failures when the conformance crate was absent; fixed. verify 8 green.
+
+- G1 passed. Exit checks:
+  - BRIEF matches ActiveRecord on SQLite and Postgres.
+  - All 7 probes are compile errors; 80/80 compile-fail cases pass. Error length is measured per D70.
+  - Proofs PA–PG compile.
+  - api_scan reports 0 violations over 340 public items.
+  - The three guide chapters exist.
+  - The coherence review has 0 open must-fix items.
+  - API card rewritten against the real API, with every snippet compiled. Sent to the owner with KPI.md.
+- Follow-ups:
+  - dx-cond-scope: `Cond<A> & Cond<A>` has type `Cond<(A, A)>`, so a scope typed `-> Cond<Post>` cannot use `&`. Fix in W1 by normalising same-scope unions.
+  - dx-p4-repeat and dx-p3-desc: see D70.
