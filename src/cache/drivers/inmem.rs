@@ -219,7 +219,9 @@ impl CacheDriver for Inmem {
         Ok(())
     }
 
-    /// Clears all key-value pairs from the cache.
+    /// Clears all key-value pairs from the cache. Held locks go too: after
+    /// `clear`, a lock that was held can be taken again, and its old guard no
+    /// longer owns it.
     ///
     /// # Errors
     ///
@@ -271,6 +273,11 @@ impl CacheDriver for Inmem {
     /// the Redis or Database cache when more than one instance runs.
     async fn try_lock(&self, key: &str, token: &str, ttl: Duration) -> CacheResult<bool> {
         Ok(self.with_store(|store, now| {
+            // Expired locks of keys nobody asks for again would otherwise
+            // pile up for the life of the process.
+            store
+                .locks
+                .retain(|_, (_, expires_at)| expires_at.is_none_or(|at| at > now));
             let held = store
                 .locks
                 .get(key)
@@ -384,7 +391,9 @@ mod tests {
 
     #[tokio::test]
     async fn entries_expire() {
-        let mem = Inmem::new(10);
+        let clock = Clock::system();
+        clock.freeze();
+        let mem = Inmem::new(10).with_clock(clock.clone());
         mem.insert_with_expiry("short", "a", Duration::from_millis(20))
             .await
             .unwrap();
@@ -392,13 +401,33 @@ mod tests {
             .await
             .unwrap();
         assert_eq!(mem.get("short").await.unwrap().as_deref(), Some("a"));
-        tokio::time::sleep(Duration::from_millis(40)).await;
+        clock.travel(chrono::Duration::milliseconds(40));
         assert_eq!(mem.get("short").await.unwrap(), None);
         assert!(!mem.contains_key("short").await.unwrap());
         assert_eq!(mem.get("long").await.unwrap().as_deref(), Some("b"));
         // A plain insert over an expiring entry keeps it for good.
         mem.insert("long", "c").await.unwrap();
         assert!(mem.with_store(|store, _| store.entries["long"].expires_at.is_none()));
+    }
+
+    #[tokio::test]
+    async fn expired_locks_are_purged() {
+        let clock = Clock::system();
+        clock.freeze();
+        let mem = Inmem::new(10).with_clock(clock.clone());
+        for i in 0..5 {
+            assert!(mem
+                .try_lock(&format!("lock{i}"), "t", Duration::from_secs(1))
+                .await
+                .unwrap());
+        }
+        assert_eq!(mem.with_store(|store, _| store.locks.len()), 5);
+        clock.travel(chrono::Duration::seconds(2));
+        assert!(mem
+            .try_lock("fresh", "t", Duration::from_secs(1))
+            .await
+            .unwrap());
+        assert_eq!(mem.with_store(|store, _| store.locks.len()), 1);
     }
 
     #[tokio::test]

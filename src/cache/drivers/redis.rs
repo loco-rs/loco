@@ -1,7 +1,7 @@
 //! # Redis Cache Driver
 //!
 //! This module implements a cache driver using Redis.
-use std::time::Duration;
+use std::{sync::LazyLock, time::Duration};
 
 use async_trait::async_trait;
 use bb8::Pool;
@@ -65,6 +65,12 @@ if redis.call('GET', KEYS[1]) == ARGV[1] then
 end
 return 0
 ";
+
+// Built once: a `Script` hashes its source on construction, and the `EVALSHA`
+// it sends is the same for every call.
+static INCREMENT_SCRIPT: LazyLock<Script> = LazyLock::new(|| Script::new(INCREMENT));
+static UNLOCK_SCRIPT: LazyLock<Script> = LazyLock::new(|| Script::new(UNLOCK));
+static EXTEND_SCRIPT: LazyLock<Script> = LazyLock::new(|| Script::new(EXTEND));
 
 /// A TTL as the whole milliseconds `PX`/`PEXPIRE` take; at least 1, because
 /// Redis rejects 0.
@@ -206,7 +212,7 @@ impl CacheDriver for Redis {
     ) -> CacheResult<i64> {
         let mut conn = self.pool.get().await?;
         let ttl = ttl_on_create.map_or_else(String::new, |ttl| millis(ttl).to_string());
-        Script::new(INCREMENT)
+        INCREMENT_SCRIPT
             .key(key)
             .arg(delta)
             .arg(ttl)
@@ -239,7 +245,7 @@ impl CacheDriver for Redis {
     /// expiry in one step.
     async fn extend_lock(&self, key: &str, token: &str, ttl: Duration) -> CacheResult<bool> {
         let mut conn = self.pool.get().await?;
-        let extended = Script::new(EXTEND)
+        let extended = EXTEND_SCRIPT
             .key(key)
             .arg(token)
             .arg(millis(ttl))
@@ -253,7 +259,7 @@ impl CacheDriver for Redis {
     /// the lock of whoever took over.
     async fn unlock(&self, key: &str, token: &str) -> CacheResult<bool> {
         let mut conn = self.pool.get().await?;
-        let deleted = Script::new(UNLOCK)
+        let deleted = UNLOCK_SCRIPT
             .key(key)
             .arg(token)
             .invoke_async::<i64>(&mut *conn)

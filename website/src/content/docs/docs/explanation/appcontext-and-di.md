@@ -56,24 +56,23 @@ In practice they compose: you typically construct the value you want to share an
 | `remove<T>(&self) -> Option<T>` | Take the value back out. |
 | `contains<T>(&self) -> bool` | Check presence without touching the value. |
 
-### Reading it back: two paths, and a naming hazard to watch for
+### Reading it back: `Service<T>`
 
-There are two distinct `SharedStore` types reachable from `loco_rs::prelude`, and confusing them is the single easiest mistake to make with this feature:
-
-- **`loco_rs::app::SharedStore`** — the container type above, held as `ctx.shared_store`.
-- **`loco_rs::controller::extractor::shared_store::SharedStore<T>(pub T)`** — an Axum `FromRequestParts<AppContext>` *extractor*, also re-exported as `SharedStore` from the prelude, that reaches into `ctx.shared_store`, clones out a `T`, and hands it to your handler as a plain argument:
+In a handler, the `Service<T>` extractor (an Axum `FromRequestParts`, in `loco_rs::prelude`) reaches into `ctx.shared_store`, clones out a `T`, and hands it to your handler as a plain argument. Register an `Arc<MyService>` in `Hooks::after_context`, so the per-request clone is a reference-count bump:
 
 ```rust
 #[debug_handler]
 pub async fn index(
-    SharedStore(service): SharedStore<MyClonableService>,
+    Service(service): Service<Arc<MyService>>,
 ) -> impl IntoResponse {
     tracing::info!("api key: {}", service.api_key);
     format::empty()
 }
 ```
 
-If `T` was never inserted, the extractor rejects the request with `Error::InternalServerError` — which is the right failure mode for "the app forgot to wire something up," as opposed to a client-facing 4xx. For a type that isn't `Clone`, skip the extractor and reach for `ctx.shared_store.get_ref::<T>()` directly off an ordinary `State<AppContext>` extraction instead — you get a reference-counted guard rather than a copy.
+If `T` was never inserted, the extractor rejects the request with a 500 and logs the missing type's name, which is the right failure mode for "the app forgot to wire something up," as opposed to a client-facing 4xx. For a type that isn't `Clone`, skip the extractor and reach for `ctx.shared_store.get_ref::<T>()` directly off an ordinary `State<AppContext>` extraction instead: you get a reference-counted guard rather than a copy.
+
+The older `SharedStore<T>` extractor still works but is deprecated in favour of `Service<T>`, which removes the name clash with the `loco_rs::app::SharedStore` container type.
 
 ## Why this shape, instead of a global registry
 
@@ -82,6 +81,6 @@ The alternative designs are familiar from other ecosystems — a service locator
 - A **global mutable singleton** isn't something safe Rust gives you for free, and reaching for `unsafe`/`OnceCell`-style globals to fake one would undermine the exact guarantee (no data races, no invisible mutation from anywhere) that makes Rust worth using for a server in the first place.
 - A **compile-time DI framework** (resolving constructor graphs, macro-generated wiring) adds a second configuration language on top of Rust itself, for a problem `AppContext` plus `SharedStore` already solves at the cost of one `insert`/`get` pair.
 
-`SharedStore` is intentionally closer to "a typed, thread-safe `HashMap<TypeId, Box<dyn Any>>` you're handed for free" than a general DI framework — it doesn't manage lifecycles, doesn't resolve dependencies between the things you store, and doesn't enforce a registration order. That's the trade: less power, but no new mental model to learn, and it composes with ordinary Rust ownership rather than working around it. For most apps, "stash a client in `after_context`, extract it with `SharedStore<T>`" is the entire pattern.
+`SharedStore` is intentionally closer to "a typed, thread-safe `HashMap<TypeId, Box<dyn Any>>` you're handed for free" than a general DI framework — it doesn't manage lifecycles, doesn't resolve dependencies between the things you store, and doesn't enforce a registration order. That's the trade: less power, but no new mental model to learn, and it composes with ordinary Rust ownership rather than working around it. For most apps, "stash a client in `after_context`, extract it with `Service<T>`" is the entire pattern.
 
 See the [AppContext & prelude reference](/docs/reference/app-context) for the exhaustive field/method signatures, and [Add middleware](/docs/how-to/add-middleware) for a related worked example (a custom `MiddlewareLayer`/`Initializer`-style extension wired into the app).

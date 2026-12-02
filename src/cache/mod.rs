@@ -154,6 +154,14 @@ fn lock_key(key: &str) -> String {
     format!("loco:lock:{key}")
 }
 
+/// Where [`Cache::get_or_refresh`] keeps the lock of a refresh in progress.
+fn refresh_lock_key(key: &str) -> String {
+    format!("loco:refresh:{key}")
+}
+
+/// The shortest lifetime of a refresh lock.
+const REFRESH_LOCK_FLOOR: Duration = Duration::from_secs(30);
+
 /// How long [`Cache::get_or_refresh`] treats a value as fresh, and for how
 /// long after that it may still be served while one caller recomputes it.
 ///
@@ -219,6 +227,8 @@ struct EnvelopeRef<'a, T> {
 pub struct CacheLock<'a> {
     cache: &'a Cache,
     key: String,
+    /// Where the driver stores the lock: [`lock_key`], or the refresh namespace.
+    storage_key: String,
     token: String,
     released: bool,
 }
@@ -254,7 +264,7 @@ impl CacheLock<'_> {
     pub async fn extend(&self, ttl: Duration) -> CacheResult<bool> {
         self.cache
             .driver
-            .extend_lock(&lock_key(&self.key), &self.token, ttl)
+            .extend_lock(&self.storage_key, &self.token, ttl)
             .await
     }
 
@@ -270,7 +280,7 @@ impl CacheLock<'_> {
         self.released = true;
         self.cache
             .driver
-            .unlock(&lock_key(&self.key), &self.token)
+            .unlock(&self.storage_key, &self.token)
             .await
     }
 }
@@ -777,13 +787,25 @@ impl Cache {
     /// A [`CacheError`] when the driver fails, or
     /// [`CacheError::Unsupported`] when it cannot lock.
     pub async fn lock(&self, key: &str, ttl: Duration) -> CacheResult<Option<CacheLock<'_>>> {
+        self.lock_in(key, lock_key(key), ttl).await
+    }
+
+    /// [`lock`](Self::lock) with the driver-side name given, so that
+    /// internal locks can live in a namespace of their own.
+    async fn lock_in(
+        &self,
+        key: &str,
+        storage_key: String,
+        ttl: Duration,
+    ) -> CacheResult<Option<CacheLock<'_>>> {
         let token = uuid::Uuid::new_v4().to_string();
-        if !self.driver.try_lock(&lock_key(key), &token, ttl).await? {
+        if !self.driver.try_lock(&storage_key, &token, ttl).await? {
             return Ok(None);
         }
         Ok(Some(CacheLock {
             cache: self,
             key: key.to_string(),
+            storage_key,
             token,
             released: false,
         }))
@@ -843,7 +865,13 @@ impl Cache {
     /// behaves like `get_or_insert_with_expiry`.
     ///
     /// Time is read from the driver's clock on `InMem` and `Database` (the
-    /// app's `ctx.clock`), and from [`crate::clock::now`] on `Redis`.
+    /// app's `ctx.clock`), and from [`crate::clock::now`] on `Redis`. On
+    /// Redis, freshness is judged on the app's clock while the entry's
+    /// lifetime is the server's TTL, so skew between the two shifts the
+    /// stale window by the same amount.
+    ///
+    /// The refresh lock is stored as `loco:refresh:{key}` and lasts the
+    /// `fresh` period, at least 30 seconds.
     ///
     /// # Errors
     ///
@@ -868,9 +896,14 @@ impl Cache {
         if self.now_ms() < found.f {
             return Ok(found.v);
         }
-        // Stale. The lock lasts as long as a value stays fresh: if the
-        // refresher dies, the next attempt comes one fresh period later.
-        let lock = match self.lock(key, refresh.fresh).await {
+        // Stale. The lock lasts as long as a value stays fresh (at least
+        // `REFRESH_LOCK_FLOOR`, so a tiny `fresh` cannot expire it under a
+        // refresh in progress): if the refresher dies, the next attempt comes
+        // one such period later. It has a namespace of its own, so an app's
+        // `cache.lock(key, ..)` on the same name neither blocks nor is
+        // blocked by a refresh.
+        let ttl = refresh.fresh.max(REFRESH_LOCK_FLOOR);
+        let lock = match self.lock_in(key, refresh_lock_key(key), ttl).await {
             Ok(Some(lock)) => lock,
             Ok(None) => return Ok(found.v),
             Err(err) => return Err(E::from(err)),
@@ -960,6 +993,7 @@ mod tests {
         assert_eq!(policy.fresh, Duration::from_secs(60));
         assert_eq!(policy.stale, Duration::from_secs(600));
         assert_eq!(super::lock_key("report"), "loco:lock:report");
+        assert_eq!(super::refresh_lock_key("report"), "loco:refresh:report");
     }
 
     #[test]

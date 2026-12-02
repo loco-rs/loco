@@ -171,6 +171,31 @@ pub fn into_db_error(errors: &ModelValidationErrors) -> sea_orm::DbErr {
     }
 }
 
+/// A `validator` custom rule: fails a string that is empty or only whitespace
+/// ("can't be blank", as Rails' `presence: true`). `length(min = 1)` accepts
+/// `"   "`.
+///
+/// ```rust,ignore
+/// #[derive(Deserialize, Validate)]
+/// struct CreatePost {
+///     #[validate(custom(function = "loco_rs::validation::not_blank"))]
+///     title: String,
+/// }
+/// ```
+///
+/// # Errors
+///
+/// A [`validator::ValidationError`] with code `not_blank` and the message
+/// "can't be blank".
+pub fn not_blank(value: &str) -> Result<(), validator::ValidationError> {
+    if value.trim().is_empty() {
+        let mut error = validator::ValidationError::new("not_blank");
+        error.message = Some("can't be blank".into());
+        return Err(error);
+    }
+    Ok(())
+}
+
 /// A type that can be validated with a normalized error type.
 ///
 /// Every `validator::Validate` type implements it through a blanket impl, so
@@ -220,6 +245,16 @@ mod tests {
     use rstest::rstest;
     use serde::Deserialize;
     use validator::Validate;
+
+    #[test]
+    fn not_blank_rejects_empty_and_whitespace() {
+        assert!(not_blank("").is_err());
+        assert!(not_blank("  \t\n").is_err());
+        assert!(not_blank(" a ").is_ok());
+        let err = not_blank(" ").unwrap_err();
+        assert_eq!(err.code, "not_blank");
+        assert_eq!(err.message.as_deref(), Some("can't be blank"));
+    }
 
     use super::*;
 

@@ -705,7 +705,7 @@ fn scaffold_generates_validation_from_the_column_dsl() {
         "{dto}"
     );
     assert_eq!(
-        dto.matches("#[validate(length(min = 1, message = \"can't be blank\"))]")
+        dto.matches("#[validate(custom(function = \"loco_rs::validation::not_blank\"))]")
             .count(),
         4,
         "{dto}"

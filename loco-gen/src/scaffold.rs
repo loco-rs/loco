@@ -162,7 +162,7 @@ fn validate_attr(col: &Column) -> Option<&'static str> {
         col.kind,
         ColumnKind::Scalar(ScalarType::String | ScalarType::Text)
     ) && !col.nullable;
-    required_text.then_some("#[validate(length(min = 1, message = \"can't be blank\"))]")
+    required_text.then_some("#[validate(custom(function = \"loco_rs::validation::not_blank\"))]")
 }
 
 /// How a DTO field is handed to `Rules::unique` as an

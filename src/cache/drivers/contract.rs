@@ -3,9 +3,10 @@
 //! with [`cache_contract!`], so `InMem`, `Database` (on `SQLite` and Postgres)
 //! and `Redis` are held to the same cases.
 //!
-//! The cases let real time pass (short TTLs and sleeps) because the Redis
-//! server keeps its own time. The two `*_follows_the_clock` cases are for the
-//! drivers that read the app's clock, and travel instead.
+//! Time-dependent cases move time with [`pass`]: a driver that reads the app's
+//! clock (`InMem`, `Database`) travels it, so no test waits; Redis keeps its
+//! own time on the server, so there the test really sleeps. The two
+//! `*_follows_the_clock` cases check the clock-driven drivers explicitly.
 use std::{
     sync::atomic::{AtomicUsize, Ordering},
     time::Duration,
@@ -99,6 +100,15 @@ pub(crate) use cache_contract;
 
 const LONG: Duration = Duration::from_secs(60);
 
+/// Lets `by` pass for `cache`: travels the driver's clock when it has one,
+/// otherwise (Redis expires on the server) sleeps for real.
+async fn pass(cache: &Cache, by: Duration) {
+    match cache.driver.clock() {
+        Some(clock) => clock.travel(chrono::Duration::from_std(by).expect("small duration")),
+        None => tokio::time::sleep(by).await,
+    }
+}
+
 fn is_not_an_integer<T>(result: Result<T, CacheError>) -> bool {
     matches!(result, Err(CacheError::NotAnInteger(_)))
 }
@@ -156,7 +166,7 @@ pub(crate) async fn increment_with_expiry_sets_ttl_only_on_create(cache: &Cache)
             .unwrap(),
         1
     );
-    tokio::time::sleep(Duration::from_millis(1200)).await;
+    pass(cache, Duration::from_millis(1200)).await;
     // Still inside the window: counted, and the window does not move even
     // though this call asks for a much longer one.
     assert_eq!(
@@ -166,7 +176,7 @@ pub(crate) async fn increment_with_expiry_sets_ttl_only_on_create(cache: &Cache)
             .unwrap(),
         2
     );
-    tokio::time::sleep(Duration::from_millis(1200)).await;
+    pass(cache, Duration::from_millis(1200)).await;
     // The first call's window is over: the counter starts again.
     assert_eq!(cache.get::<i64>("attempts").await.unwrap(), None);
     assert_eq!(
@@ -185,7 +195,7 @@ pub(crate) async fn increment_with_expiry_sets_ttl_only_on_create(cache: &Cache)
             .unwrap(),
         2
     );
-    tokio::time::sleep(Duration::from_millis(600)).await;
+    pass(cache, Duration::from_millis(600)).await;
     assert_eq!(cache.get::<i64>("forever").await.unwrap(), Some(2));
 }
 
@@ -249,7 +259,7 @@ pub(crate) async fn expired_lock_can_be_reacquired(cache: &Cache) {
         .unwrap()
         .expect("free");
     assert!(cache.lock("crashed", LONG).await.unwrap().is_none());
-    tokio::time::sleep(Duration::from_millis(700)).await;
+    pass(cache, Duration::from_millis(700)).await;
     let second = cache
         .lock("crashed", LONG)
         .await
@@ -268,7 +278,7 @@ pub(crate) async fn extend_after_takeover_returns_false(cache: &Cache) {
         .unwrap()
         .expect("free");
     assert_ne!(first.token(), "");
-    tokio::time::sleep(Duration::from_millis(700)).await;
+    pass(cache, Duration::from_millis(700)).await;
     // Expired and not yet taken over: there is nothing to extend.
     assert!(!first.extend(LONG).await.unwrap());
     let second = cache.lock("slow", LONG).await.unwrap().expect("expired");
@@ -334,7 +344,7 @@ pub(crate) async fn get_or_refresh_serves_stale_while_one_refreshes(cache: &Cach
         .await
         .unwrap();
     assert_eq!(seeded, 1);
-    tokio::time::sleep(Duration::from_millis(1300)).await;
+    pass(cache, Duration::from_millis(1300)).await;
 
     // Ten readers find it stale at once. The refresh is slow enough that the
     // other nine arrive while it runs.
@@ -365,8 +375,15 @@ pub(crate) async fn get_or_refresh_serves_stale_while_one_refreshes(cache: &Cach
         .await
         .unwrap();
     assert_eq!(after, 2);
-    let lock = cache.lock("home", LONG).await.unwrap().expect("released");
+    let lock = cache
+        .lock_in("home", crate::cache::refresh_lock_key("home"), LONG)
+        .await
+        .unwrap()
+        .expect("released");
     assert!(lock.release().await.unwrap());
+    // The refresh lock is not the app's lock of the same name.
+    let app = cache.lock("home", LONG).await.unwrap().expect("free");
+    assert!(app.release().await.unwrap());
 }
 
 /// For the drivers that expire by the app's clock: travelling past the TTL
