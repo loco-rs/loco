@@ -168,18 +168,24 @@ impl Database {
             ],
         )
         .await?;
-        self.sweep_if_due().await
+        self.sweep_if_due().await;
+        Ok(())
     }
 
-    async fn sweep_if_due(&self) -> CacheResult<()> {
+    /// Sweeps when this write makes it due. The write that triggered it has
+    /// already been committed, so a failed sweep is logged, never returned:
+    /// reporting an error for a write that took effect would invite a retry
+    /// (a double increment, a lock that is already held).
+    async fn sweep_if_due(&self) {
         if self.sweep_every == 0 {
-            return Ok(());
+            return;
         }
         let writes = self.writes.fetch_add(1, Ordering::Relaxed) + 1;
         if writes.is_multiple_of(self.sweep_every) {
-            self.sweep().await?;
+            if let Err(err) = self.sweep().await {
+                tracing::warn!(error = %err, "cache sweep of expired rows failed");
+            }
         }
-        Ok(())
     }
 
     /// Deletes up to `sweep_batch` expired rows and returns how many went.
@@ -330,9 +336,13 @@ impl CacheDriver for Database {
         .one(&self.db)
         .await
         .map_err(|err| {
-            // Postgres: `bigint out of range`, or a value past 19 digits.
+            // Postgres: `bigint out of range` (22003), a value past 19 digits
+            // (22P02), or a value that is not UTF-8 text (22021).
             let message = err.to_string();
-            if message.contains("out of range") || message.contains("invalid input syntax") {
+            if matches!(sqlstate(&err).as_deref(), Some("22021" | "22003" | "22P02"))
+                || message.contains("out of range")
+                || message.contains("invalid input syntax")
+            {
                 CacheError::NotAnInteger(key.to_string())
             } else {
                 CacheError::Database(err)
@@ -342,7 +352,7 @@ impl CacheDriver for Database {
             .and_then(|row| String::from_utf8(row.value).ok())
             .and_then(|text| text.parse::<i64>().ok())
             .ok_or_else(|| CacheError::NotAnInteger(key.to_string()))?;
-        self.sweep_if_due().await?;
+        self.sweep_if_due().await;
         Ok(value)
     }
 
@@ -374,7 +384,7 @@ impl CacheDriver for Database {
             )
             .await?
             == 1;
-        self.sweep_if_due().await?;
+        self.sweep_if_due().await;
         Ok(acquired)
     }
 
@@ -421,6 +431,18 @@ impl CacheDriver for Database {
     }
 }
 
+/// The `SQLSTATE` of a driver error, when the database reported one.
+fn sqlstate(err: &sea_orm::DbErr) -> Option<String> {
+    use sea_orm::{DbErr, RuntimeErr};
+    match err {
+        DbErr::Exec(RuntimeErr::SqlxError(e)) | DbErr::Query(RuntimeErr::SqlxError(e)) => e
+            .as_database_error()
+            .and_then(|db| db.code())
+            .map(|code| code.into_owned()),
+        _ => None,
+    }
+}
+
 /// A TTL as whole milliseconds.
 fn millis(ttl: Duration) -> i64 {
     i64::try_from(ttl.as_millis()).unwrap_or(i64::MAX)
@@ -451,7 +473,7 @@ mod tests {
     }
 
     /// The same behaviors the in-memory and Redis drivers are tested for.
-    async fn behaves_like_a_cache(cache: &Database) {
+    async fn behaves_like_a_cache(cache: &Database, clock: &Clock) {
         cache.ping().await.unwrap();
 
         assert!(!cache.contains_key("key").await.unwrap());
@@ -477,7 +499,7 @@ mod tests {
             .await
             .unwrap();
         assert_eq!(cache.get("short").await.unwrap().as_deref(), Some("a"));
-        tokio::time::sleep(Duration::from_millis(1500)).await;
+        clock.travel(chrono::Duration::milliseconds(1500));
         assert_eq!(cache.get("short").await.unwrap(), None);
         assert!(!cache.contains_key("short").await.unwrap());
         assert_eq!(cache.get("long").await.unwrap().as_deref(), Some("b"));
@@ -487,7 +509,7 @@ mod tests {
             .await
             .unwrap();
         cache.insert("temp", "y").await.unwrap();
-        tokio::time::sleep(Duration::from_millis(1500)).await;
+        clock.travel(chrono::Duration::milliseconds(1500));
         assert_eq!(cache.get("temp").await.unwrap().as_deref(), Some("y"));
 
         cache.clear().await.unwrap();
@@ -522,7 +544,10 @@ mod tests {
     #[tokio::test]
     async fn sqlite_behaves_like_a_cache() {
         let (cache, _tree) = sqlite().await;
-        behaves_like_a_cache(&cache).await;
+        let clock = Clock::system();
+        clock.freeze();
+        let cache = cache.with_clock(clock.clone());
+        behaves_like_a_cache(&cache, &clock).await;
     }
 
     #[tokio::test]
@@ -581,7 +606,10 @@ mod tests {
         let mut config = crate::tests_cfg::config::get_database_config();
         config.uri = url;
         let db = crate::db::connect(&config).await.unwrap();
-        behaves_like_a_cache(&Database::new(db.clone(), 100, 1000)).await;
+        let clock = Clock::system();
+        clock.freeze();
+        let cache = Database::new(db.clone(), 100, 1000).with_clock(clock.clone());
+        behaves_like_a_cache(&cache, &clock).await;
         sweeps_expired_rows(db).await;
     }
 
