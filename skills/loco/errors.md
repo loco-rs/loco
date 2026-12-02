@@ -248,6 +248,27 @@ guessing a second time.
 
 ---
 
+## 11. "`X` does not implement `Trait`" with a Loco message
+
+Loco annotates the traits an app type is expected to implement, so the
+compiler's message already names the fix. The message and the fix agree with
+this table:
+
+| Compiler says | Fix |
+|---|---|
+| `X` does not implement `Hooks` | one `impl Hooks for App` in `src/app.rs`; pass that type to `create_app` |
+| `X` does not implement `Initializer` | implement it, return it from `Hooks::initializers` |
+| `X` is not a `BackgroundWorker<Args>` | `cargo loco generate worker <name>`; args are `Serialize + DeserializeOwned + Send + Sync + 'static` |
+| `X` does not implement `Task` | `cargo loco generate task <name>`, register in `Hooks::register_tasks` |
+| `X` does not implement `Authenticable` | implement `find_by_api_key` / `find_by_claims_key` on the user model |
+| `X` does not implement `SessionUser` | implement `find_by_session_id` on the user model |
+| `X` cannot be validated (`ValidatorTrait`) | `#[derive(Validate)]` on the type (`JsonValidate`, `FormValidate`, ...) |
+| `X` does not implement `Validatable` | implement `validator()` returning a boxed `Validate` value |
+| `X` does not implement `Mailer` / `Notifier` / `ViewRenderer` / `TenantEntity` / `WebhookSource` / `OAuthHandler` | implement the trait; the `note:` line says where it plugs in |
+
+The axum "handler does not implement `Handler`" family cannot be annotated by
+Loco (the trait is foreign): put `#[debug_handler]` on the handler, see section 3.
+
 ## Failures that are not your code
 
 Rule these out before debugging a generated app — all of them produce errors

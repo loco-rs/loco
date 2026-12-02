@@ -334,6 +334,7 @@ features = ["testing", "multi-tenancy", "auth_oauth", "auth_session_encrypted"]
 [dev-dependencies]
 loco-rs = { path = ".", features = ["testing"] }
 rstest = "0.26.1"
+trybuild = "1"
 insta = { version = "1.34.0", features = ["filters"] }
 tree-fs = { version = "0.3" }
 reqwest = { version = "0.12.7", features = ["json"] }

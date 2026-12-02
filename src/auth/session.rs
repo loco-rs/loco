@@ -669,6 +669,11 @@ impl IntoResponseParts for Session {
 /// signed out. Use a stable, non-guessable id such as a `pid`, not a
 /// sequential primary key, so a leaked secret is the only way to forge one.
 #[async_trait::async_trait]
+#[diagnostic::on_unimplemented(
+    message = "`{Self}` does not implement `SessionUser`",
+    label = "the session user type must implement `SessionUser`",
+    note = "implement `find_by_session_id` on your user model, returning `Ok(None)` for a missing user (see `src/models/users.rs` in the saas starter)",
+)]
 pub trait SessionUser: Clone + Send + Sync + Sized + 'static {
     /// Loads the user whose session id is `id`.
     async fn find_by_session_id(ctx: &AppContext, id: &str) -> Result<Option<Self>>;

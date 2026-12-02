@@ -134,6 +134,11 @@ pub fn into_db_error(errors: &ModelValidationErrors) -> sea_orm::DbErr {
 
 /// Implement `Validatable` for `ActiveModel` when you want it to have a
 /// `validate()` function.
+#[diagnostic::on_unimplemented(
+    message = "`{Self}` cannot be validated",
+    label = "this type must derive `validator::Validate`",
+    note = "add `#[derive(Validate)]` (from the `validator` crate) to the type, with `#[validate(...)]` rules on its fields",
+)]
 pub trait ValidatorTrait {
     /// Perform validation and return a normalized error type
     ///
@@ -152,6 +157,11 @@ impl<T: validator::Validate> ValidatorTrait for T {
 
 /// Implement `Validatable` for `ActiveModel` when you want it to have a
 /// `validate()` function.
+#[diagnostic::on_unimplemented(
+    message = "`{Self}` does not implement `Validatable`",
+    label = "this type must implement `Validatable`",
+    note = "derive `Validate` on a params struct and implement `fn validator(&self) -> Box<dyn validator::Validate>` returning `Box::new(Validator { .. })`",
+)]
 pub trait Validatable {
     /// Perform validation
     ///

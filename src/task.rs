@@ -127,6 +127,11 @@ pub struct TaskInfo {
 
 /// A trait defining the behavior of a task.
 #[async_trait]
+#[diagnostic::on_unimplemented(
+    message = "`{Self}` does not implement `Task`",
+    label = "this type must implement `Task`",
+    note = "generate one with `cargo loco generate task <name>`, then register it in `Hooks::register_tasks`",
+)]
 pub trait Task: Send + Sync {
     /// Get information about the task.
     fn task(&self) -> TaskInfo;

@@ -133,6 +133,11 @@ pub struct Report {
 /// A notification type. Implement it on a `Serialize` struct holding the
 /// event's data; that data is also sent as `data` in webhook payloads.
 #[async_trait]
+#[diagnostic::on_unimplemented(
+    message = "`{Self}` does not implement `Notifier`",
+    label = "this type must implement `Notifier`",
+    note = "implement `Notifier` on a `Serialize` struct holding the event data (`cargo loco generate notifier <name>`)",
+)]
 pub trait Notifier: Serialize + Send + Sync + Sized {
     /// The event name sent to webhooks (`X-Loco-Event`). Defaults to the
     /// type name in `snake_case`, e.g. `QueuePaused` → `queue_paused`.

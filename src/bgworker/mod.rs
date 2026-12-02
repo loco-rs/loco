@@ -895,6 +895,11 @@ impl Queue {
 }
 
 #[async_trait]
+#[diagnostic::on_unimplemented(
+    message = "`{Self}` is not a `BackgroundWorker<{A}>`",
+    label = "this type must implement `BackgroundWorker` for this args type",
+    note = "generate one with `cargo loco generate worker <name>`; the args type must be `Serialize + DeserializeOwned + Send + Sync + 'static`",
+)]
 pub trait BackgroundWorker<A: Send + Sync + serde::Serialize + 'static>: Send + Sync {
     /// If you have a specific queue
     /// in mind and the provider supports custom / priority queues, make your
