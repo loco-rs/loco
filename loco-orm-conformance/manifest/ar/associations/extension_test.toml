@@ -71,7 +71,9 @@ area = "associations"
 ruby = "test_extension_with_dirty_target"
 class = "AssociationsExtensionsTest"
 kind = "def"
-status = "na(R01)"
+status = "deferred(relation-extending)"
+decision = "D61"
+tags = ["was:na(R01)"]
 
 [[test]]
 id = "associations__extension__test_marshalling_extensions"
@@ -117,5 +119,7 @@ area = "associations"
 ruby = "test_association_with_default_scope"
 class = "AssociationsExtensionsTest"
 kind = "def"
-status = "na(R06)"
+status = "deferred(default-scope)"
+decision = "D61"
+tags = ["was:na(R06)"]
 

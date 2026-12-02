@@ -11,7 +11,9 @@ area = "associations"
 ruby = "test_strict_loading!"
 class = "StrictLoadingTest"
 kind = "def"
-status = "na(R01)"
+status = "deferred(strict-loading)"
+decision = "D61"
+tags = ["was:na(R01)"]
 
 [[test]]
 id = "strict_loading__test_strict_loading_n_plus_one_only_mode_with_has_many"
@@ -20,7 +22,9 @@ area = "associations"
 ruby = "test_strict_loading_n_plus_one_only_mode_with_has_many"
 class = "StrictLoadingTest"
 kind = "def"
-status = "na(R01)"
+status = "deferred(strict-loading)"
+decision = "D61"
+tags = ["was:na(R01)"]
 
 [[test]]
 id = "strict_loading__test_strict_loading_n_plus_one_only_mode_with_belongs_to"
@@ -29,7 +33,9 @@ area = "associations"
 ruby = "test_strict_loading_n_plus_one_only_mode_with_belongs_to"
 class = "StrictLoadingTest"
 kind = "def"
-status = "na(R01)"
+status = "deferred(strict-loading)"
+decision = "D61"
+tags = ["was:na(R01)"]
 
 [[test]]
 id = "strict_loading__test_strict_loading_n_plus_one_only_mode_does_not_eager_load_child_associations"
@@ -38,7 +44,9 @@ area = "associations"
 ruby = "test_strict_loading_n_plus_one_only_mode_does_not_eager_load_child_associations"
 class = "StrictLoadingTest"
 kind = "def"
-status = "na(R01)"
+status = "deferred(strict-loading)"
+decision = "D61"
+tags = ["was:na(R01)"]
 
 [[test]]
 id = "strict_loading__test_default_mode_is_all"
@@ -47,7 +55,9 @@ area = "associations"
 ruby = "test_default_mode_is_all"
 class = "StrictLoadingTest"
 kind = "def"
-status = "na(R01)"
+status = "deferred(strict-loading)"
+decision = "D61"
+tags = ["was:na(R01)"]
 
 [[test]]
 id = "strict_loading__test_default_mode_can_be_changed_globally"
@@ -56,7 +66,9 @@ area = "associations"
 ruby = "test_default_mode_can_be_changed_globally"
 class = "StrictLoadingTest"
 kind = "def"
-status = "na(R01)"
+status = "deferred(strict-loading)"
+decision = "D61"
+tags = ["was:na(R01)"]
 
 [[test]]
 id = "strict_loading__test_strict_loading_2"
@@ -65,7 +77,9 @@ area = "associations"
 ruby = "test_strict_loading"
 class = "StrictLoadingTest"
 kind = "def"
-status = "na(R01)"
+status = "deferred(strict-loading)"
+decision = "D61"
+tags = ["was:na(R01)"]
 
 [[test]]
 id = "strict_loading__test_strict_loading_by_default"
@@ -74,7 +88,9 @@ area = "associations"
 ruby = "test_strict_loading_by_default"
 class = "StrictLoadingTest"
 kind = "def"
-status = "na(R01)"
+status = "deferred(strict-loading)"
+decision = "D61"
+tags = ["was:na(R01)"]
 
 [[test]]
 id = "strict_loading__test_strict_loading_by_default_can_be_set_per_model"
@@ -83,7 +99,9 @@ area = "associations"
 ruby = "test_strict_loading_by_default_can_be_set_per_model"
 class = "StrictLoadingTest"
 kind = "def"
-status = "na(R01)"
+status = "deferred(strict-loading)"
+decision = "D61"
+tags = ["was:na(R01)"]
 
 [[test]]
 id = "strict_loading__test_strict_loading_by_default_is_inheritable"
@@ -92,7 +110,9 @@ area = "associations"
 ruby = "test_strict_loading_by_default_is_inheritable"
 class = "StrictLoadingTest"
 kind = "def"
-status = "na(R01)"
+status = "deferred(strict-loading)"
+decision = "D61"
+tags = ["was:na(R01)"]
 
 [[test]]
 id = "strict_loading__test_raises_if_strict_loading_and_lazy_loading"
@@ -101,7 +121,9 @@ area = "associations"
 ruby = "test_raises_if_strict_loading_and_lazy_loading"
 class = "StrictLoadingTest"
 kind = "def"
-status = "na(R01)"
+status = "deferred(strict-loading)"
+decision = "D61"
+tags = ["was:na(R01)"]
 
 [[test]]
 id = "strict_loading__test_raises_if_strict_loading_by_default_and_lazy_loading"
@@ -110,7 +132,9 @@ area = "associations"
 ruby = "test_raises_if_strict_loading_by_default_and_lazy_loading"
 class = "StrictLoadingTest"
 kind = "def"
-status = "na(R01)"
+status = "deferred(strict-loading)"
+decision = "D61"
+tags = ["was:na(R01)"]
 
 [[test]]
 id = "strict_loading__test_strict_loading_is_ignored_in_validation_context"
@@ -119,7 +143,9 @@ area = "associations"
 ruby = "test_strict_loading_is_ignored_in_validation_context"
 class = "StrictLoadingTest"
 kind = "def"
-status = "na(R01)"
+status = "deferred(strict-loading)"
+decision = "D61"
+tags = ["was:na(R01)"]
 
 [[test]]
 id = "strict_loading__test_strict_loading_with_reflection_is_ignored_in_validation_context"
@@ -128,7 +154,9 @@ area = "associations"
 ruby = "test_strict_loading_with_reflection_is_ignored_in_validation_context"
 class = "StrictLoadingTest"
 kind = "def"
-status = "na(R01)"
+status = "deferred(strict-loading)"
+decision = "D61"
+tags = ["was:na(R01)"]
 
 [[test]]
 id = "strict_loading__test_strict_loading_on_concat_is_ignored"
@@ -137,7 +165,9 @@ area = "associations"
 ruby = "test_strict_loading_on_concat_is_ignored"
 class = "StrictLoadingTest"
 kind = "def"
-status = "na(R01)"
+status = "deferred(strict-loading)"
+decision = "D61"
+tags = ["was:na(R01)"]
 
 [[test]]
 id = "strict_loading__test_strict_loading_on_build_is_ignored"
@@ -146,7 +176,9 @@ area = "associations"
 ruby = "test_strict_loading_on_build_is_ignored"
 class = "StrictLoadingTest"
 kind = "def"
-status = "na(R01)"
+status = "deferred(strict-loading)"
+decision = "D61"
+tags = ["was:na(R01)"]
 
 [[test]]
 id = "strict_loading__test_strict_loading_on_writer_is_ignored"
@@ -155,7 +187,9 @@ area = "associations"
 ruby = "test_strict_loading_on_writer_is_ignored"
 class = "StrictLoadingTest"
 kind = "def"
-status = "na(R01)"
+status = "deferred(strict-loading)"
+decision = "D61"
+tags = ["was:na(R01)"]
 
 [[test]]
 id = "strict_loading__test_strict_loading_with_new_record_on_concat_is_ignored"
@@ -164,7 +198,9 @@ area = "associations"
 ruby = "test_strict_loading_with_new_record_on_concat_is_ignored"
 class = "StrictLoadingTest"
 kind = "def"
-status = "na(R01)"
+status = "deferred(strict-loading)"
+decision = "D61"
+tags = ["was:na(R01)"]
 
 [[test]]
 id = "strict_loading__test_strict_loading_with_new_record_on_build_is_ignored"
@@ -173,7 +209,9 @@ area = "associations"
 ruby = "test_strict_loading_with_new_record_on_build_is_ignored"
 class = "StrictLoadingTest"
 kind = "def"
-status = "na(R01)"
+status = "deferred(strict-loading)"
+decision = "D61"
+tags = ["was:na(R01)"]
 
 [[test]]
 id = "strict_loading__test_strict_loading_with_new_record_on_writer_is_ignored"
@@ -182,7 +220,9 @@ area = "associations"
 ruby = "test_strict_loading_with_new_record_on_writer_is_ignored"
 class = "StrictLoadingTest"
 kind = "def"
-status = "na(R01)"
+status = "deferred(strict-loading)"
+decision = "D61"
+tags = ["was:na(R01)"]
 
 [[test]]
 id = "strict_loading__test_strict_loading_has_one_reload"
@@ -191,7 +231,9 @@ area = "associations"
 ruby = "test_strict_loading_has_one_reload"
 class = "StrictLoadingTest"
 kind = "def"
-status = "na(R01)"
+status = "deferred(strict-loading)"
+decision = "D61"
+tags = ["was:na(R01)"]
 
 [[test]]
 id = "strict_loading__test_strict_loading_with_has_many"
@@ -200,7 +242,9 @@ area = "associations"
 ruby = "test_strict_loading_with_has_many"
 class = "StrictLoadingTest"
 kind = "def"
-status = "na(R01)"
+status = "deferred(strict-loading)"
+decision = "D61"
+tags = ["was:na(R01)"]
 
 [[test]]
 id = "strict_loading__test_strict_loading_with_has_many_singular_association_and_reload"
@@ -209,7 +253,9 @@ area = "associations"
 ruby = "test_strict_loading_with_has_many_singular_association_and_reload"
 class = "StrictLoadingTest"
 kind = "def"
-status = "na(R01)"
+status = "deferred(strict-loading)"
+decision = "D61"
+tags = ["was:na(R01)"]
 
 [[test]]
 id = "strict_loading__test_strict_loading_with_has_many_through_cascade_down_to_middle_records"
@@ -218,7 +264,9 @@ area = "associations"
 ruby = "test_strict_loading_with_has_many_through_cascade_down_to_middle_records"
 class = "StrictLoadingTest"
 kind = "def"
-status = "na(R01)"
+status = "deferred(strict-loading)"
+decision = "D61"
+tags = ["was:na(R01)"]
 
 [[test]]
 id = "strict_loading__test_strict_loading_with_has_one_through_does_not_prevent_creation_of_association"
@@ -227,7 +275,9 @@ area = "associations"
 ruby = "test_strict_loading_with_has_one_through_does_not_prevent_creation_of_association"
 class = "StrictLoadingTest"
 kind = "def"
-status = "na(R01)"
+status = "deferred(strict-loading)"
+decision = "D61"
+tags = ["was:na(R01)"]
 
 [[test]]
 id = "strict_loading__test_on_lazy_loading_and_strict_loading_with_pluck"
@@ -236,7 +286,9 @@ area = "associations"
 ruby = "test_on_lazy_loading_and_strict_loading_with_pluck"
 class = "StrictLoadingTest"
 kind = "def"
-status = "na(R01)"
+status = "deferred(strict-loading)"
+decision = "D61"
+tags = ["was:na(R01)"]
 
 [[test]]
 id = "strict_loading__test_preload_audit_logs_are_strict_loading_with_pluck"
@@ -245,7 +297,9 @@ area = "associations"
 ruby = "test_preload_audit_logs_are_strict_loading_with_pluck"
 class = "StrictLoadingTest"
 kind = "def"
-status = "na(R01)"
+status = "deferred(strict-loading)"
+decision = "D61"
+tags = ["was:na(R01)"]
 
 [[test]]
 id = "strict_loading__test_preload_audit_logs_are_strict_loading_because_parent_is_strict_loading"
@@ -254,7 +308,9 @@ area = "associations"
 ruby = "test_preload_audit_logs_are_strict_loading_because_parent_is_strict_loading"
 class = "StrictLoadingTest"
 kind = "def"
-status = "na(R01)"
+status = "deferred(strict-loading)"
+decision = "D61"
+tags = ["was:na(R01)"]
 
 [[test]]
 id = "strict_loading__test_preload_audit_logs_are_strict_loading_because_it_is_strict_loading_by_default"
@@ -263,7 +319,9 @@ area = "associations"
 ruby = "test_preload_audit_logs_are_strict_loading_because_it_is_strict_loading_by_default"
 class = "StrictLoadingTest"
 kind = "def"
-status = "na(R01)"
+status = "deferred(strict-loading)"
+decision = "D61"
+tags = ["was:na(R01)"]
 
 [[test]]
 id = "strict_loading__test_eager_load_audit_logs_are_strict_loading_because_parent_is_strict_loading_in_hm_relation"
@@ -272,7 +330,9 @@ area = "associations"
 ruby = "test_eager_load_audit_logs_are_strict_loading_because_parent_is_strict_loading_in_hm_relation"
 class = "StrictLoadingTest"
 kind = "def"
-status = "na(R01)"
+status = "deferred(strict-loading)"
+decision = "D61"
+tags = ["was:na(R01)"]
 
 [[test]]
 id = "strict_loading__test_eager_load_audit_logs_are_strict_loading_because_parent_is_strict_loading"
@@ -281,7 +341,9 @@ area = "associations"
 ruby = "test_eager_load_audit_logs_are_strict_loading_because_parent_is_strict_loading"
 class = "StrictLoadingTest"
 kind = "def"
-status = "na(R01)"
+status = "deferred(strict-loading)"
+decision = "D61"
+tags = ["was:na(R01)"]
 
 [[test]]
 id = "strict_loading__test_eager_load_audit_logs_are_strict_loading_because_it_is_strict_loading_by_default"
@@ -290,7 +352,9 @@ area = "associations"
 ruby = "test_eager_load_audit_logs_are_strict_loading_because_it_is_strict_loading_by_default"
 class = "StrictLoadingTest"
 kind = "def"
-status = "na(R01)"
+status = "deferred(strict-loading)"
+decision = "D61"
+tags = ["was:na(R01)"]
 
 [[test]]
 id = "strict_loading__test_raises_on_unloaded_relation_methods_if_strict_loading"
@@ -299,7 +363,9 @@ area = "associations"
 ruby = "test_raises_on_unloaded_relation_methods_if_strict_loading"
 class = "StrictLoadingTest"
 kind = "def"
-status = "na(R01)"
+status = "deferred(strict-loading)"
+decision = "D61"
+tags = ["was:na(R01)"]
 
 [[test]]
 id = "strict_loading__test_raises_on_unloaded_relation_methods_if_strict_loading_by_default"
@@ -308,7 +374,9 @@ area = "associations"
 ruby = "test_raises_on_unloaded_relation_methods_if_strict_loading_by_default"
 class = "StrictLoadingTest"
 kind = "def"
-status = "na(R01)"
+status = "deferred(strict-loading)"
+decision = "D61"
+tags = ["was:na(R01)"]
 
 [[test]]
 id = "strict_loading__test_raises_on_lazy_loading_a_strict_loading_belongs_to_relation"
@@ -317,7 +385,9 @@ area = "associations"
 ruby = "test_raises_on_lazy_loading_a_strict_loading_belongs_to_relation"
 class = "StrictLoadingTest"
 kind = "def"
-status = "na(R01)"
+status = "deferred(strict-loading)"
+decision = "D61"
+tags = ["was:na(R01)"]
 
 [[test]]
 id = "strict_loading__test_raises_on_lazy_loading_a_belongs_to_relation_if_strict_loading_by_default"
@@ -326,7 +396,9 @@ area = "associations"
 ruby = "test_raises_on_lazy_loading_a_belongs_to_relation_if_strict_loading_by_default"
 class = "StrictLoadingTest"
 kind = "def"
-status = "na(R01)"
+status = "deferred(strict-loading)"
+decision = "D61"
+tags = ["was:na(R01)"]
 
 [[test]]
 id = "strict_loading__test_strict_loading_can_be_turned_off_on_an_association_in_a_model_with_strict_loading_on"
@@ -335,7 +407,9 @@ area = "associations"
 ruby = "test_strict_loading_can_be_turned_off_on_an_association_in_a_model_with_strict_loading_on"
 class = "StrictLoadingTest"
 kind = "def"
-status = "na(R01)"
+status = "deferred(strict-loading)"
+decision = "D61"
+tags = ["was:na(R01)"]
 
 [[test]]
 id = "strict_loading__test_does_not_raise_on_eager_loading_a_strict_loading_belongs_to_relation"
@@ -362,7 +436,9 @@ area = "associations"
 ruby = "test_raises_on_lazy_loading_a_strict_loading_has_one_relation"
 class = "StrictLoadingTest"
 kind = "def"
-status = "na(R01)"
+status = "deferred(strict-loading)"
+decision = "D61"
+tags = ["was:na(R01)"]
 
 [[test]]
 id = "strict_loading__test_raises_on_lazy_loading_a_has_one_relation_if_strict_loading_by_default"
@@ -371,7 +447,9 @@ area = "associations"
 ruby = "test_raises_on_lazy_loading_a_has_one_relation_if_strict_loading_by_default"
 class = "StrictLoadingTest"
 kind = "def"
-status = "na(R01)"
+status = "deferred(strict-loading)"
+decision = "D61"
+tags = ["was:na(R01)"]
 
 [[test]]
 id = "strict_loading__test_does_not_raise_on_eager_loading_a_strict_loading_has_one_relation"
@@ -398,7 +476,9 @@ area = "associations"
 ruby = "test_raises_on_lazy_loading_a_strict_loading_has_many_relation"
 class = "StrictLoadingTest"
 kind = "def"
-status = "na(R01)"
+status = "deferred(strict-loading)"
+decision = "D61"
+tags = ["was:na(R01)"]
 
 [[test]]
 id = "strict_loading__test_raises_on_lazy_loading_a_has_many_relation_if_strict_loading_by_default"
@@ -407,7 +487,9 @@ area = "associations"
 ruby = "test_raises_on_lazy_loading_a_has_many_relation_if_strict_loading_by_default"
 class = "StrictLoadingTest"
 kind = "def"
-status = "na(R01)"
+status = "deferred(strict-loading)"
+decision = "D61"
+tags = ["was:na(R01)"]
 
 [[test]]
 id = "strict_loading__test_does_not_raise_on_eager_loading_a_strict_loading_has_many_relation"
@@ -484,7 +566,9 @@ area = "associations"
 ruby = "test_strict_loading_violation_raises_by_default"
 class = "StrictLoadingTest"
 kind = "def"
-status = "na(R01)"
+status = "deferred(strict-loading)"
+decision = "D61"
+tags = ["was:na(R01)"]
 
 [[test]]
 id = "strict_loading__test_strict_loading_violation_can_log_instead_of_raise"
@@ -493,7 +577,9 @@ area = "associations"
 ruby = "test_strict_loading_violation_can_log_instead_of_raise"
 class = "StrictLoadingTest"
 kind = "def"
-status = "na(R01)"
+status = "deferred(strict-loading)"
+decision = "D61"
+tags = ["was:na(R01)"]
 
 [[test]]
 id = "strict_loading__test_strict_loading_violation_on_polymorphic_relation"
@@ -502,7 +588,9 @@ area = "associations"
 ruby = "test_strict_loading_violation_on_polymorphic_relation"
 class = "StrictLoadingTest"
 kind = "def"
-status = "na(R01)"
+status = "deferred(strict-loading)"
+decision = "D61"
+tags = ["was:na(R01)"]
 
 [[test]]
 id = "strict_loading__test_strict_loading_violation_logs_on_polymorphic_relation"
@@ -511,7 +599,9 @@ area = "associations"
 ruby = "test_strict_loading_violation_logs_on_polymorphic_relation"
 class = "StrictLoadingTest"
 kind = "def"
-status = "na(R01)"
+status = "deferred(strict-loading)"
+decision = "D61"
+tags = ["was:na(R01)"]
 
 [[test]]
 id = "strict_loading__test_strict_loading_violations_are_ignored_on_fixtures"
@@ -520,4 +610,6 @@ area = "associations"
 ruby = "test_strict_loading_violations_are_ignored_on_fixtures"
 class = "StrictLoadingFixturesTest"
 kind = "test"
-status = "na(R14)"
+status = "deferred(strict-loading)"
+decision = "D61"
+tags = ["was:na(R14)"]

@@ -11,7 +11,9 @@ area = "associations"
 ruby = "test_autosave_works_even_when_other_callbacks_update_the_parent_model"
 class = "TestAutosaveAssociationsInGeneral"
 kind = "def"
-status = "na(R18)"
+status = "deferred(autosave)"
+decision = "D61"
+tags = ["was:na(R18)"]
 
 [[test]]
 id = "autosave_association__test_autosave_does_not_pass_through_non_custom_validation_contexts"
@@ -20,7 +22,9 @@ area = "associations"
 ruby = "test_autosave_does_not_pass_through_non_custom_validation_contexts"
 class = "TestAutosaveAssociationsInGeneral"
 kind = "def"
-status = "na(R18)"
+status = "deferred(validation-contexts)"
+decision = "D61"
+tags = ["was:na(R18)"]
 
 [[test]]
 id = "autosave_association__test_autosave_collection_association_callbacks_get_called_once"
@@ -29,7 +33,9 @@ area = "associations"
 ruby = "test_autosave_collection_association_callbacks_get_called_once"
 class = "TestAutosaveAssociationsInGeneral"
 kind = "def"
-status = "na(R18)"
+status = "deferred(callback-chain)"
+decision = "D61"
+tags = ["was:na(R18)"]
 
 [[test]]
 id = "autosave_association__test_autosave_has_one_association_callbacks_get_called_once"
@@ -38,7 +44,9 @@ area = "associations"
 ruby = "test_autosave_has_one_association_callbacks_get_called_once"
 class = "TestAutosaveAssociationsInGeneral"
 kind = "def"
-status = "na(R18)"
+status = "deferred(callback-chain)"
+decision = "D61"
+tags = ["was:na(R18)"]
 
 [[test]]
 id = "autosave_association__test_autosave_belongs_to_association_callbacks_get_called_once"
@@ -47,7 +55,9 @@ area = "associations"
 ruby = "test_autosave_belongs_to_association_callbacks_get_called_once"
 class = "TestAutosaveAssociationsInGeneral"
 kind = "def"
-status = "na(R18)"
+status = "deferred(callback-chain)"
+decision = "D61"
+tags = ["was:na(R18)"]
 
 [[test]]
 id = "autosave_association__test_should_not_add_the_same_callbacks_multiple_times_for_has_one"
@@ -56,7 +66,9 @@ area = "associations"
 ruby = "test_should_not_add_the_same_callbacks_multiple_times_for_has_one"
 class = "TestAutosaveAssociationsInGeneral"
 kind = "def"
-status = "na(R18)"
+status = "deferred(callback-chain)"
+decision = "D61"
+tags = ["was:na(R18)"]
 
 [[test]]
 id = "autosave_association__test_should_not_add_the_same_callbacks_multiple_times_for_belongs_to"
@@ -65,7 +77,9 @@ area = "associations"
 ruby = "test_should_not_add_the_same_callbacks_multiple_times_for_belongs_to"
 class = "TestAutosaveAssociationsInGeneral"
 kind = "def"
-status = "na(R18)"
+status = "deferred(callback-chain)"
+decision = "D61"
+tags = ["was:na(R18)"]
 
 [[test]]
 id = "autosave_association__test_should_not_add_the_same_callbacks_multiple_times_for_has_many"
@@ -74,7 +88,9 @@ area = "associations"
 ruby = "test_should_not_add_the_same_callbacks_multiple_times_for_has_many"
 class = "TestAutosaveAssociationsInGeneral"
 kind = "def"
-status = "na(R18)"
+status = "deferred(callback-chain)"
+decision = "D61"
+tags = ["was:na(R18)"]
 
 [[test]]
 id = "autosave_association__test_should_not_add_the_same_callbacks_multiple_times_for_has_and_belongs_to_many"
@@ -93,7 +109,9 @@ area = "associations"
 ruby = "test_cyclic_autosaves_do_not_add_multiple_validations"
 class = "TestAutosaveAssociationsInGeneral"
 kind = "def"
-status = "na(R18)"
+status = "deferred(autosave)"
+decision = "D61"
+tags = ["was:na(R18)"]
 
 [[test]]
 id = "autosave_association__test_should_save_parent_but_not_invalid_child"
@@ -102,7 +120,9 @@ area = "associations"
 ruby = "test_should_save_parent_but_not_invalid_child"
 class = "TestDefaultAutosaveAssociationOnAHasOneAssociation"
 kind = "def"
-status = "na(R18)"
+status = "deferred(autosave)"
+decision = "D61"
+tags = ["was:na(R18)"]
 
 [[test]]
 id = "autosave_association__test_save_fails_for_invalid_has_one"
@@ -111,7 +131,9 @@ area = "associations"
 ruby = "test_save_fails_for_invalid_has_one"
 class = "TestDefaultAutosaveAssociationOnAHasOneAssociation"
 kind = "def"
-status = "na(R18)"
+status = "deferred(autosave)"
+decision = "D61"
+tags = ["was:na(R18)"]
 
 [[test]]
 id = "autosave_association__test_save_succeeds_for_invalid_has_one_with_validate_false"
@@ -120,7 +142,9 @@ area = "associations"
 ruby = "test_save_succeeds_for_invalid_has_one_with_validate_false"
 class = "TestDefaultAutosaveAssociationOnAHasOneAssociation"
 kind = "def"
-status = "na(R18)"
+status = "deferred(autosave)"
+decision = "D61"
+tags = ["was:na(R18)"]
 
 [[test]]
 id = "autosave_association__test_build_before_child_saved"
@@ -129,7 +153,9 @@ area = "associations"
 ruby = "test_build_before_child_saved"
 class = "TestDefaultAutosaveAssociationOnAHasOneAssociation"
 kind = "def"
-status = "na(R18)"
+status = "deferred(autosave)"
+decision = "D61"
+tags = ["was:na(R18)"]
 
 [[test]]
 id = "autosave_association__test_build_before_either_saved"
@@ -138,7 +164,9 @@ area = "associations"
 ruby = "test_build_before_either_saved"
 class = "TestDefaultAutosaveAssociationOnAHasOneAssociation"
 kind = "def"
-status = "na(R18)"
+status = "deferred(autosave)"
+decision = "D61"
+tags = ["was:na(R18)"]
 
 [[test]]
 id = "autosave_association__test_assignment_before_parent_saved"
@@ -147,7 +175,9 @@ area = "associations"
 ruby = "test_assignment_before_parent_saved"
 class = "TestDefaultAutosaveAssociationOnAHasOneAssociation"
 kind = "def"
-status = "na(R18)"
+status = "deferred(autosave)"
+decision = "D61"
+tags = ["was:na(R18)"]
 
 [[test]]
 id = "autosave_association__test_assignment_before_either_saved"
@@ -156,7 +186,9 @@ area = "associations"
 ruby = "test_assignment_before_either_saved"
 class = "TestDefaultAutosaveAssociationOnAHasOneAssociation"
 kind = "def"
-status = "na(R18)"
+status = "deferred(autosave)"
+decision = "D61"
+tags = ["was:na(R18)"]
 
 [[test]]
 id = "autosave_association__test_not_resaved_when_unchanged"
@@ -165,7 +197,9 @@ area = "associations"
 ruby = "test_not_resaved_when_unchanged"
 class = "TestDefaultAutosaveAssociationOnAHasOneAssociation"
 kind = "def"
-status = "na(R18)"
+status = "deferred(autosave)"
+decision = "D61"
+tags = ["was:na(R18)"]
 
 [[test]]
 id = "autosave_association__test_should_not_load_the_associated_model"
@@ -174,7 +208,9 @@ area = "associations"
 ruby = "test_should_not_load_the_associated_model"
 class = "TestDefaultAutosaveAssociationOnAHasOneAssociation"
 kind = "def"
-status = "na(R01)"
+status = "port"
+decision = "D61"
+tags = ["was:na(R01)"]
 
 [[test]]
 id = "autosave_association__test_callbacks_firing_order_on_create"
@@ -183,7 +219,9 @@ area = "associations"
 ruby = "test_callbacks_firing_order_on_create"
 class = "TestDefaultAutosaveAssociationOnAHasOneAssociation"
 kind = "def"
-status = "na(R18)"
+status = "deferred(callback-chain)"
+decision = "D61"
+tags = ["was:na(R18)"]
 
 [[test]]
 id = "autosave_association__test_callbacks_firing_order_on_update"
@@ -192,7 +230,9 @@ area = "associations"
 ruby = "test_callbacks_firing_order_on_update"
 class = "TestDefaultAutosaveAssociationOnAHasOneAssociation"
 kind = "def"
-status = "na(R18)"
+status = "deferred(callback-chain)"
+decision = "D61"
+tags = ["was:na(R18)"]
 
 [[test]]
 id = "autosave_association__test_callbacks_firing_order_on_save"
@@ -201,7 +241,9 @@ area = "associations"
 ruby = "test_callbacks_firing_order_on_save"
 class = "TestDefaultAutosaveAssociationOnAHasOneAssociation"
 kind = "def"
-status = "na(R18)"
+status = "deferred(callback-chain)"
+decision = "D61"
+tags = ["was:na(R18)"]
 
 [[test]]
 id = "autosave_association__test_callbacks_on_child_when_parent_autosaves_child"
@@ -210,7 +252,9 @@ area = "associations"
 ruby = "test_callbacks_on_child_when_parent_autosaves_child"
 class = "TestDefaultAutosaveAssociationOnAHasOneAssociation"
 kind = "def"
-status = "na(R18)"
+status = "deferred(callback-chain)"
+decision = "D61"
+tags = ["was:na(R18)"]
 
 [[test]]
 id = "autosave_association__test_callbacks_on_child_when_parent_autosaves_child_twice"
@@ -219,7 +263,9 @@ area = "associations"
 ruby = "test_callbacks_on_child_when_parent_autosaves_child_twice"
 class = "TestDefaultAutosaveAssociationOnAHasOneAssociation"
 kind = "def"
-status = "na(R18)"
+status = "deferred(callback-chain)"
+decision = "D61"
+tags = ["was:na(R18)"]
 
 [[test]]
 id = "autosave_association__test_callbacks_on_child_when_parent_autosaves_polymorphic_child_with_inverse_of"
@@ -228,7 +274,9 @@ area = "associations"
 ruby = "test_callbacks_on_child_when_parent_autosaves_polymorphic_child_with_inverse_of"
 class = "TestDefaultAutosaveAssociationOnAHasOneAssociation"
 kind = "def"
-status = "na(R18)"
+status = "deferred(callback-chain)"
+decision = "D61"
+tags = ["was:na(R18)"]
 
 [[test]]
 id = "autosave_association__test_callbacks_on_child_when_child_autosaves_parent"
@@ -237,7 +285,9 @@ area = "associations"
 ruby = "test_callbacks_on_child_when_child_autosaves_parent"
 class = "TestDefaultAutosaveAssociationOnAHasOneAssociation"
 kind = "def"
-status = "na(R18)"
+status = "deferred(callback-chain)"
+decision = "D61"
+tags = ["was:na(R18)"]
 
 [[test]]
 id = "autosave_association__test_callbacks_on_child_when_child_autosaves_parent_twice"
@@ -246,7 +296,9 @@ area = "associations"
 ruby = "test_callbacks_on_child_when_child_autosaves_parent_twice"
 class = "TestDefaultAutosaveAssociationOnAHasOneAssociation"
 kind = "def"
-status = "na(R18)"
+status = "deferred(callback-chain)"
+decision = "D61"
+tags = ["was:na(R18)"]
 
 [[test]]
 id = "autosave_association__test_callbacks_on_child_when_polymorphic_child_with_inverse_of_autosaves_parent"
@@ -255,7 +307,9 @@ area = "associations"
 ruby = "test_callbacks_on_child_when_polymorphic_child_with_inverse_of_autosaves_parent"
 class = "TestDefaultAutosaveAssociationOnAHasOneAssociation"
 kind = "def"
-status = "na(R18)"
+status = "deferred(callback-chain)"
+decision = "D61"
+tags = ["was:na(R18)"]
 
 [[test]]
 id = "autosave_association__test_foreign_key_attribute_is_not_set_unless_changed"
@@ -264,7 +318,9 @@ area = "associations"
 ruby = "test_foreign_key_attribute_is_not_set_unless_changed"
 class = "TestDefaultAutosaveAssociationOnAHasOneAssociation"
 kind = "def"
-status = "na(R18)"
+status = "deferred(autosave)"
+decision = "D61"
+tags = ["was:na(R18)"]
 
 [[test]]
 id = "autosave_association__test_should_save_parent_but_not_invalid_child_2"
@@ -273,7 +329,9 @@ area = "associations"
 ruby = "test_should_save_parent_but_not_invalid_child"
 class = "TestDefaultAutosaveAssociationOnABelongsToAssociation"
 kind = "def"
-status = "na(R18)"
+status = "deferred(autosave)"
+decision = "D61"
+tags = ["was:na(R18)"]
 
 [[test]]
 id = "autosave_association__test_save_fails_for_invalid_belongs_to"
@@ -282,7 +340,9 @@ area = "associations"
 ruby = "test_save_fails_for_invalid_belongs_to"
 class = "TestDefaultAutosaveAssociationOnABelongsToAssociation"
 kind = "def"
-status = "na(R18)"
+status = "deferred(autosave)"
+decision = "D61"
+tags = ["was:na(R18)"]
 
 [[test]]
 id = "autosave_association__test_save_succeeds_for_invalid_belongs_to_with_validate_false"
@@ -291,7 +351,9 @@ area = "associations"
 ruby = "test_save_succeeds_for_invalid_belongs_to_with_validate_false"
 class = "TestDefaultAutosaveAssociationOnABelongsToAssociation"
 kind = "def"
-status = "na(R18)"
+status = "deferred(autosave)"
+decision = "D61"
+tags = ["was:na(R18)"]
 
 [[test]]
 id = "autosave_association__test_assignment_before_parent_saved_2"
@@ -300,7 +362,9 @@ area = "associations"
 ruby = "test_assignment_before_parent_saved"
 class = "TestDefaultAutosaveAssociationOnABelongsToAssociation"
 kind = "def"
-status = "na(R18)"
+status = "deferred(autosave)"
+decision = "D61"
+tags = ["was:na(R18)"]
 
 [[test]]
 id = "autosave_association__test_assignment_before_either_saved_2"
@@ -309,7 +373,9 @@ area = "associations"
 ruby = "test_assignment_before_either_saved"
 class = "TestDefaultAutosaveAssociationOnABelongsToAssociation"
 kind = "def"
-status = "na(R18)"
+status = "deferred(autosave)"
+decision = "D61"
+tags = ["was:na(R18)"]
 
 [[test]]
 id = "autosave_association__test_store_two_association_with_one_save"
@@ -318,7 +384,9 @@ area = "associations"
 ruby = "test_store_two_association_with_one_save"
 class = "TestDefaultAutosaveAssociationOnABelongsToAssociation"
 kind = "def"
-status = "na(R18)"
+status = "deferred(autosave)"
+decision = "D61"
+tags = ["was:na(R18)"]
 
 [[test]]
 id = "autosave_association__test_store_association_in_two_relations_with_one_save"
@@ -327,7 +395,9 @@ area = "associations"
 ruby = "test_store_association_in_two_relations_with_one_save"
 class = "TestDefaultAutosaveAssociationOnABelongsToAssociation"
 kind = "def"
-status = "na(R18)"
+status = "deferred(autosave)"
+decision = "D61"
+tags = ["was:na(R18)"]
 
 [[test]]
 id = "autosave_association__test_store_association_in_two_relations_with_one_save_in_existing_object"
@@ -336,7 +406,9 @@ area = "associations"
 ruby = "test_store_association_in_two_relations_with_one_save_in_existing_object"
 class = "TestDefaultAutosaveAssociationOnABelongsToAssociation"
 kind = "def"
-status = "na(R18)"
+status = "deferred(autosave)"
+decision = "D61"
+tags = ["was:na(R18)"]
 
 [[test]]
 id = "autosave_association__test_store_association_in_two_relations_with_one_save_in_existing_object_with_values"
@@ -345,7 +417,9 @@ area = "associations"
 ruby = "test_store_association_in_two_relations_with_one_save_in_existing_object_with_values"
 class = "TestDefaultAutosaveAssociationOnABelongsToAssociation"
 kind = "def"
-status = "na(R18)"
+status = "deferred(autosave)"
+decision = "D61"
+tags = ["was:na(R18)"]
 
 [[test]]
 id = "autosave_association__test_store_association_with_a_polymorphic_relationship"
@@ -354,7 +428,9 @@ area = "associations"
 ruby = "test_store_association_with_a_polymorphic_relationship"
 class = "TestDefaultAutosaveAssociationOnABelongsToAssociation"
 kind = "def"
-status = "na(R18)"
+status = "deferred(autosave)"
+decision = "D61"
+tags = ["was:na(R18)"]
 
 [[test]]
 id = "autosave_association__test_build_and_then_save_parent_should_not_reload_target"
@@ -363,7 +439,9 @@ area = "associations"
 ruby = "test_build_and_then_save_parent_should_not_reload_target"
 class = "TestDefaultAutosaveAssociationOnABelongsToAssociation"
 kind = "def"
-status = "na(R18)"
+status = "deferred(autosave)"
+decision = "D61"
+tags = ["was:na(R18)"]
 
 [[test]]
 id = "autosave_association__test_validation_does_not_validate_stale_association_target"
@@ -372,7 +450,9 @@ area = "associations"
 ruby = "test_validation_does_not_validate_stale_association_target"
 class = "TestDefaultAutosaveAssociationOnABelongsToAssociation"
 kind = "def"
-status = "na(R18)"
+status = "deferred(autosave)"
+decision = "D61"
+tags = ["was:na(R18)"]
 
 [[test]]
 id = "autosave_association__test_validation_does_not_validate_non_dirty_association_target"
@@ -381,7 +461,9 @@ area = "associations"
 ruby = "test_validation_does_not_validate_non_dirty_association_target"
 class = "TestDefaultAutosaveAssociationOnABelongsToAssociation"
 kind = "def"
-status = "na(R18)"
+status = "deferred(autosave)"
+decision = "D61"
+tags = ["was:na(R18)"]
 
 [[test]]
 id = "autosave_association__test_composite_primary_key_autosave"
@@ -390,7 +472,9 @@ area = "associations"
 ruby = "test_composite_primary_key_autosave"
 class = "TestDefaultAutosaveAssociationOnABelongsToAssociation"
 kind = "test"
-status = "na(R18)"
+status = "deferred(autosave)"
+decision = "D61"
+tags = ["was:na(R18)"]
 
 [[test]]
 id = "autosave_association__test_should_not_load_the_associated_model_2"
@@ -399,7 +483,9 @@ area = "associations"
 ruby = "test_should_not_load_the_associated_model"
 class = "TestDefaultAutosaveAssociationOnABelongsToAssociation"
 kind = "def"
-status = "na(R01)"
+status = "port"
+decision = "D61"
+tags = ["was:na(R01)"]
 
 [[test]]
 id = "autosave_association__test_invalid_adding_with_nested_attributes"
@@ -408,7 +494,9 @@ area = "associations"
 ruby = "test_invalid_adding_with_nested_attributes"
 class = "TestDefaultAutosaveAssociationOnAHasManyAssociationWithAcceptsNestedAttributes"
 kind = "def"
-status = "na(R18)"
+status = "deferred(autosave)"
+decision = "D61"
+tags = ["was:na(R18)"]
 
 [[test]]
 id = "autosave_association__test_errors_should_be_indexed_when_passed_as_array"
@@ -417,7 +505,9 @@ area = "associations"
 ruby = "test_errors_should_be_indexed_when_passed_as_array"
 class = "TestDefaultAutosaveAssociationOnAHasManyAssociationWithAcceptsNestedAttributes"
 kind = "def"
-status = "na(R18)"
+status = "deferred(autosave)"
+decision = "D61"
+tags = ["was:na(R18)"]
 
 [[test]]
 id = "autosave_association__test_errors_should_be_indexed_when_global_flag_is_set"
@@ -426,7 +516,9 @@ area = "associations"
 ruby = "test_errors_should_be_indexed_when_global_flag_is_set"
 class = "TestDefaultAutosaveAssociationOnAHasManyAssociationWithAcceptsNestedAttributes"
 kind = "def"
-status = "na(R18)"
+status = "deferred(autosave)"
+decision = "D61"
+tags = ["was:na(R18)"]
 
 [[test]]
 id = "autosave_association__test_errors_details_should_be_set"
@@ -435,7 +527,9 @@ area = "associations"
 ruby = "test_errors_details_should_be_set"
 class = "TestDefaultAutosaveAssociationOnAHasManyAssociationWithAcceptsNestedAttributes"
 kind = "def"
-status = "na(R18)"
+status = "deferred(autosave)"
+decision = "D61"
+tags = ["was:na(R18)"]
 
 [[test]]
 id = "autosave_association__test_errors_details_should_be_indexed_when_passed_as_array"
@@ -444,7 +538,9 @@ area = "associations"
 ruby = "test_errors_details_should_be_indexed_when_passed_as_array"
 class = "TestDefaultAutosaveAssociationOnAHasManyAssociationWithAcceptsNestedAttributes"
 kind = "def"
-status = "na(R18)"
+status = "deferred(autosave)"
+decision = "D61"
+tags = ["was:na(R18)"]
 
 [[test]]
 id = "autosave_association__test_errors_details_with_error_on_base_should_be_indexed_when_passed_as_array"
@@ -453,7 +549,9 @@ area = "associations"
 ruby = "test_errors_details_with_error_on_base_should_be_indexed_when_passed_as_array"
 class = "TestDefaultAutosaveAssociationOnAHasManyAssociationWithAcceptsNestedAttributes"
 kind = "def"
-status = "na(R18)"
+status = "deferred(autosave)"
+decision = "D61"
+tags = ["was:na(R18)"]
 
 [[test]]
 id = "autosave_association__test_indexed_errors_should_be_properly_translated"
@@ -462,7 +560,9 @@ area = "associations"
 ruby = "test_indexed_errors_should_be_properly_translated"
 class = "TestDefaultAutosaveAssociationOnAHasManyAssociationWithAcceptsNestedAttributes"
 kind = "def"
-status = "na(R14)"
+status = "deferred(i18n-messages)"
+decision = "D61"
+tags = ["was:na(R14)"]
 
 [[test]]
 id = "autosave_association__test_indexed_errors_on_base_attribute_should_be_properly_translated"
@@ -471,7 +571,9 @@ area = "associations"
 ruby = "test_indexed_errors_on_base_attribute_should_be_properly_translated"
 class = "TestDefaultAutosaveAssociationOnAHasManyAssociationWithAcceptsNestedAttributes"
 kind = "def"
-status = "na(R14)"
+status = "deferred(i18n-messages)"
+decision = "D61"
+tags = ["was:na(R14)"]
 
 [[test]]
 id = "autosave_association__test_errors_details_should_be_indexed_when_global_flag_is_set"
@@ -480,7 +582,9 @@ area = "associations"
 ruby = "test_errors_details_should_be_indexed_when_global_flag_is_set"
 class = "TestDefaultAutosaveAssociationOnAHasManyAssociationWithAcceptsNestedAttributes"
 kind = "def"
-status = "na(R18)"
+status = "deferred(autosave)"
+decision = "D61"
+tags = ["was:na(R18)"]
 
 [[test]]
 id = "autosave_association__test_valid_adding_with_nested_attributes"
@@ -489,7 +593,9 @@ area = "associations"
 ruby = "test_valid_adding_with_nested_attributes"
 class = "TestDefaultAutosaveAssociationOnAHasManyAssociationWithAcceptsNestedAttributes"
 kind = "def"
-status = "na(R18)"
+status = "deferred(autosave)"
+decision = "D61"
+tags = ["was:na(R18)"]
 
 [[test]]
 id = "autosave_association__test_invalid_adding"
@@ -498,7 +604,9 @@ area = "associations"
 ruby = "test_invalid_adding"
 class = "TestDefaultAutosaveAssociationOnAHasManyAssociation"
 kind = "def"
-status = "na(R18)"
+status = "deferred(autosave)"
+decision = "D61"
+tags = ["was:na(R18)"]
 
 [[test]]
 id = "autosave_association__test_invalid_adding_before_save"
@@ -507,7 +615,9 @@ area = "associations"
 ruby = "test_invalid_adding_before_save"
 class = "TestDefaultAutosaveAssociationOnAHasManyAssociation"
 kind = "def"
-status = "na(R18)"
+status = "deferred(autosave)"
+decision = "D61"
+tags = ["was:na(R18)"]
 
 [[test]]
 id = "autosave_association__test_adding_unsavable_association"
@@ -516,7 +626,9 @@ area = "associations"
 ruby = "test_adding_unsavable_association"
 class = "TestDefaultAutosaveAssociationOnAHasManyAssociation"
 kind = "def"
-status = "na(R18)"
+status = "deferred(autosave)"
+decision = "D61"
+tags = ["was:na(R18)"]
 
 [[test]]
 id = "autosave_association__test_invalid_adding_with_validate_false"
@@ -525,7 +637,9 @@ area = "associations"
 ruby = "test_invalid_adding_with_validate_false"
 class = "TestDefaultAutosaveAssociationOnAHasManyAssociation"
 kind = "def"
-status = "na(R18)"
+status = "deferred(autosave)"
+decision = "D61"
+tags = ["was:na(R18)"]
 
 [[test]]
 id = "autosave_association__test_valid_adding_with_validate_false"
@@ -534,7 +648,9 @@ area = "associations"
 ruby = "test_valid_adding_with_validate_false"
 class = "TestDefaultAutosaveAssociationOnAHasManyAssociation"
 kind = "def"
-status = "na(R18)"
+status = "deferred(autosave)"
+decision = "D61"
+tags = ["was:na(R18)"]
 
 [[test]]
 id = "autosave_association__test_circular_autosave_does_not_validate_children"
@@ -543,7 +659,9 @@ area = "associations"
 ruby = "test_circular_autosave_does_not_validate_children"
 class = "TestDefaultAutosaveAssociationOnAHasManyAssociation"
 kind = "def"
-status = "na(R18)"
+status = "deferred(autosave)"
+decision = "D61"
+tags = ["was:na(R18)"]
 
 [[test]]
 id = "autosave_association__test_parent_should_save_children_record_with_foreign_key_validation_set_in_before_save_callback"
@@ -552,7 +670,9 @@ area = "associations"
 ruby = "test_parent_should_save_children_record_with_foreign_key_validation_set_in_before_save_callback"
 class = "TestDefaultAutosaveAssociationOnAHasManyAssociation"
 kind = "def"
-status = "na(R18)"
+status = "deferred(autosave)"
+decision = "D61"
+tags = ["was:na(R18)"]
 
 [[test]]
 id = "autosave_association__test_parent_should_not_get_saved_with_duplicate_children_records"
@@ -561,7 +681,9 @@ area = "associations"
 ruby = "test_parent_should_not_get_saved_with_duplicate_children_records"
 class = "TestDefaultAutosaveAssociationOnAHasManyAssociation"
 kind = "def"
-status = "na(R18)"
+status = "deferred(autosave)"
+decision = "D61"
+tags = ["was:na(R18)"]
 
 [[test]]
 id = "autosave_association__test_invalid_build"
@@ -570,7 +692,9 @@ area = "associations"
 ruby = "test_invalid_build"
 class = "TestDefaultAutosaveAssociationOnAHasManyAssociation"
 kind = "def"
-status = "na(R18)"
+status = "deferred(autosave)"
+decision = "D61"
+tags = ["was:na(R18)"]
 
 [[test]]
 id = "autosave_association__test_adding_before_save"
@@ -579,7 +703,9 @@ area = "associations"
 ruby = "test_adding_before_save"
 class = "TestDefaultAutosaveAssociationOnAHasManyAssociation"
 kind = "def"
-status = "na(R18)"
+status = "deferred(autosave)"
+decision = "D61"
+tags = ["was:na(R18)"]
 
 [[test]]
 id = "autosave_association__test_assign_ids"
@@ -588,7 +714,9 @@ area = "associations"
 ruby = "test_assign_ids"
 class = "TestDefaultAutosaveAssociationOnAHasManyAssociation"
 kind = "def"
-status = "na(R18)"
+status = "deferred(autosave)"
+decision = "D61"
+tags = ["was:na(R18)"]
 
 [[test]]
 id = "autosave_association__test_assign_ids_with_belongs_to_cpk_model"
@@ -597,7 +725,9 @@ area = "associations"
 ruby = "test_assign_ids_with_belongs_to_cpk_model"
 class = "TestDefaultAutosaveAssociationOnAHasManyAssociation"
 kind = "def"
-status = "na(R18)"
+status = "deferred(autosave)"
+decision = "D61"
+tags = ["was:na(R18)"]
 
 [[test]]
 id = "autosave_association__test_assign_ids_with_cpk_for_two_models"
@@ -606,7 +736,9 @@ area = "associations"
 ruby = "test_assign_ids_with_cpk_for_two_models"
 class = "TestDefaultAutosaveAssociationOnAHasManyAssociation"
 kind = "def"
-status = "na(R18)"
+status = "deferred(autosave)"
+decision = "D61"
+tags = ["was:na(R18)"]
 
 [[test]]
 id = "autosave_association__test_has_one_cpk_has_one_autosave_with_id"
@@ -615,7 +747,9 @@ area = "associations"
 ruby = "test_has_one_cpk_has_one_autosave_with_id"
 class = "TestDefaultAutosaveAssociationOnAHasManyAssociation"
 kind = "def"
-status = "na(R18)"
+status = "deferred(autosave)"
+decision = "D61"
+tags = ["was:na(R18)"]
 
 [[test]]
 id = "autosave_association__test_assign_ids_for_through_a_belongs_to"
@@ -624,7 +758,9 @@ area = "associations"
 ruby = "test_assign_ids_for_through_a_belongs_to"
 class = "TestDefaultAutosaveAssociationOnAHasManyAssociation"
 kind = "def"
-status = "na(R18)"
+status = "deferred(autosave)"
+decision = "D61"
+tags = ["was:na(R18)"]
 
 [[test]]
 id = "autosave_association__test_build_before_save"
@@ -633,7 +769,9 @@ area = "associations"
 ruby = "test_build_before_save"
 class = "TestDefaultAutosaveAssociationOnAHasManyAssociation"
 kind = "def"
-status = "na(R18)"
+status = "deferred(autosave)"
+decision = "D61"
+tags = ["was:na(R18)"]
 
 [[test]]
 id = "autosave_association__test_build_many_before_save"
@@ -642,7 +780,9 @@ area = "associations"
 ruby = "test_build_many_before_save"
 class = "TestDefaultAutosaveAssociationOnAHasManyAssociation"
 kind = "def"
-status = "na(R18)"
+status = "deferred(autosave)"
+decision = "D61"
+tags = ["was:na(R18)"]
 
 [[test]]
 id = "autosave_association__test_build_via_block_before_save"
@@ -651,7 +791,9 @@ area = "associations"
 ruby = "test_build_via_block_before_save"
 class = "TestDefaultAutosaveAssociationOnAHasManyAssociation"
 kind = "def"
-status = "na(R18)"
+status = "deferred(autosave)"
+decision = "D61"
+tags = ["was:na(R18)"]
 
 [[test]]
 id = "autosave_association__test_build_many_via_block_before_save"
@@ -660,7 +802,9 @@ area = "associations"
 ruby = "test_build_many_via_block_before_save"
 class = "TestDefaultAutosaveAssociationOnAHasManyAssociation"
 kind = "def"
-status = "na(R18)"
+status = "deferred(autosave)"
+decision = "D61"
+tags = ["was:na(R18)"]
 
 [[test]]
 id = "autosave_association__test_replace_on_new_object"
@@ -669,7 +813,9 @@ area = "associations"
 ruby = "test_replace_on_new_object"
 class = "TestDefaultAutosaveAssociationOnAHasManyAssociation"
 kind = "def"
-status = "na(R18)"
+status = "deferred(autosave)"
+decision = "D61"
+tags = ["was:na(R18)"]
 
 [[test]]
 id = "autosave_association__test_replace_on_duplicated_object"
@@ -678,7 +824,9 @@ area = "associations"
 ruby = "test_replace_on_duplicated_object"
 class = "TestDefaultAutosaveAssociationOnAHasManyAssociation"
 kind = "def"
-status = "na(R18)"
+status = "deferred(autosave)"
+decision = "D61"
+tags = ["was:na(R18)"]
 
 [[test]]
 id = "autosave_association__test_should_not_load_the_associated_model_3"
@@ -687,7 +835,9 @@ area = "associations"
 ruby = "test_should_not_load_the_associated_model"
 class = "TestDefaultAutosaveAssociationOnAHasManyAssociation"
 kind = "def"
-status = "na(R01)"
+status = "port"
+decision = "D61"
+tags = ["was:na(R01)"]
 
 [[test]]
 id = "autosave_association__test_autosave_new_record_on_belongs_to_can_be_disabled_per_relationship"
@@ -696,7 +846,9 @@ area = "associations"
 ruby = "test_autosave_new_record_on_belongs_to_can_be_disabled_per_relationship"
 class = "TestDefaultAutosaveAssociationOnNewRecord"
 kind = "def"
-status = "na(R18)"
+status = "deferred(autosave)"
+decision = "D61"
+tags = ["was:na(R18)"]
 
 [[test]]
 id = "autosave_association__test_autosave_new_record_on_has_one_can_be_disabled_per_relationship"
@@ -705,7 +857,9 @@ area = "associations"
 ruby = "test_autosave_new_record_on_has_one_can_be_disabled_per_relationship"
 class = "TestDefaultAutosaveAssociationOnNewRecord"
 kind = "def"
-status = "na(R18)"
+status = "deferred(autosave)"
+decision = "D61"
+tags = ["was:na(R18)"]
 
 [[test]]
 id = "autosave_association__test_autosave_new_record_on_has_many_can_be_disabled_per_relationship"
@@ -714,7 +868,9 @@ area = "associations"
 ruby = "test_autosave_new_record_on_has_many_can_be_disabled_per_relationship"
 class = "TestDefaultAutosaveAssociationOnNewRecord"
 kind = "def"
-status = "na(R18)"
+status = "deferred(autosave)"
+decision = "D61"
+tags = ["was:na(R18)"]
 
 [[test]]
 id = "autosave_association__test_autosave_new_record_with_after_create_callback"
@@ -723,7 +879,9 @@ area = "associations"
 ruby = "test_autosave_new_record_with_after_create_callback"
 class = "TestDefaultAutosaveAssociationOnNewRecord"
 kind = "def"
-status = "na(R18)"
+status = "deferred(autosave)"
+decision = "D61"
+tags = ["was:na(R18)"]
 
 [[test]]
 id = "autosave_association__test_autosave_new_record_with_after_create_callback_and_habtm_association"
@@ -742,7 +900,9 @@ area = "associations"
 ruby = "test_a_marked_for_destruction_record_should_not_be_be_marked_after_reload"
 class = "TestDestroyAsPartOfAutosaveAssociation"
 kind = "def"
-status = "na(R18)"
+status = "deferred(autosave)"
+decision = "D61"
+tags = ["was:na(R18)"]
 
 [[test]]
 id = "autosave_association__test_should_destroy_a_child_association_as_part_of_the_save_transaction_if_it_was_marked_for_destruction"
@@ -751,7 +911,9 @@ area = "associations"
 ruby = "test_should_destroy_a_child_association_as_part_of_the_save_transaction_if_it_was_marked_for_destruction"
 class = "TestDestroyAsPartOfAutosaveAssociation"
 kind = "def"
-status = "na(R18)"
+status = "deferred(autosave)"
+decision = "D61"
+tags = ["was:na(R18)"]
 
 [[test]]
 id = "autosave_association__test_should_skip_validation_on_a_child_association_if_marked_for_destruction"
@@ -760,7 +922,9 @@ area = "associations"
 ruby = "test_should_skip_validation_on_a_child_association_if_marked_for_destruction"
 class = "TestDestroyAsPartOfAutosaveAssociation"
 kind = "def"
-status = "na(R18)"
+status = "deferred(autosave)"
+decision = "D61"
+tags = ["was:na(R18)"]
 
 [[test]]
 id = "autosave_association__test_a_child_marked_for_destruction_should_not_be_destroyed_twice"
@@ -769,7 +933,9 @@ area = "associations"
 ruby = "test_a_child_marked_for_destruction_should_not_be_destroyed_twice"
 class = "TestDestroyAsPartOfAutosaveAssociation"
 kind = "def"
-status = "na(R18)"
+status = "deferred(autosave)"
+decision = "D61"
+tags = ["was:na(R18)"]
 
 [[test]]
 id = "autosave_association__test_should_rollback_destructions_if_an_exception_occurred_while_saving_a_child"
@@ -778,7 +944,9 @@ area = "associations"
 ruby = "test_should_rollback_destructions_if_an_exception_occurred_while_saving_a_child"
 class = "TestDestroyAsPartOfAutosaveAssociation"
 kind = "def"
-status = "na(R18)"
+status = "deferred(autosave)"
+decision = "D61"
+tags = ["was:na(R18)"]
 
 [[test]]
 id = "autosave_association__test_should_save_changed_has_one_changed_object_if_child_is_saved"
@@ -787,7 +955,9 @@ area = "associations"
 ruby = "test_should_save_changed_has_one_changed_object_if_child_is_saved"
 class = "TestDestroyAsPartOfAutosaveAssociation"
 kind = "def"
-status = "na(R18)"
+status = "deferred(autosave)"
+decision = "D61"
+tags = ["was:na(R18)"]
 
 [[test]]
 id = "autosave_association__test_should_not_save_changed_has_one_unchanged_object_if_child_is_saved"
@@ -796,7 +966,9 @@ area = "associations"
 ruby = "test_should_not_save_changed_has_one_unchanged_object_if_child_is_saved"
 class = "TestDestroyAsPartOfAutosaveAssociation"
 kind = "def"
-status = "na(R18)"
+status = "deferred(autosave)"
+decision = "D61"
+tags = ["was:na(R18)"]
 
 [[test]]
 id = "autosave_association__test_should_destroy_a_parent_association_as_part_of_the_save_transaction_if_it_was_marked_for_destruction"
@@ -805,7 +977,9 @@ area = "associations"
 ruby = "test_should_destroy_a_parent_association_as_part_of_the_save_transaction_if_it_was_marked_for_destruction"
 class = "TestDestroyAsPartOfAutosaveAssociation"
 kind = "def"
-status = "na(R18)"
+status = "deferred(autosave)"
+decision = "D61"
+tags = ["was:na(R18)"]
 
 [[test]]
 id = "autosave_association__test_autosave_cpk_association_should_destroy_parent_association_when_marked_for_destruction"
@@ -814,7 +988,9 @@ area = "associations"
 ruby = "test_autosave_cpk_association_should_destroy_parent_association_when_marked_for_destruction"
 class = "TestDestroyAsPartOfAutosaveAssociation"
 kind = "def"
-status = "na(R18)"
+status = "deferred(autosave)"
+decision = "D61"
+tags = ["was:na(R18)"]
 
 [[test]]
 id = "autosave_association__test_should_skip_validation_on_a_parent_association_if_marked_for_destruction"
@@ -823,7 +999,9 @@ area = "associations"
 ruby = "test_should_skip_validation_on_a_parent_association_if_marked_for_destruction"
 class = "TestDestroyAsPartOfAutosaveAssociation"
 kind = "def"
-status = "na(R18)"
+status = "deferred(autosave)"
+decision = "D61"
+tags = ["was:na(R18)"]
 
 [[test]]
 id = "autosave_association__test_a_parent_marked_for_destruction_should_not_be_destroyed_twice"
@@ -832,7 +1010,9 @@ area = "associations"
 ruby = "test_a_parent_marked_for_destruction_should_not_be_destroyed_twice"
 class = "TestDestroyAsPartOfAutosaveAssociation"
 kind = "def"
-status = "na(R18)"
+status = "deferred(autosave)"
+decision = "D61"
+tags = ["was:na(R18)"]
 
 [[test]]
 id = "autosave_association__test_should_rollback_destructions_if_an_exception_occurred_while_saving_a_parent"
@@ -841,7 +1021,9 @@ area = "associations"
 ruby = "test_should_rollback_destructions_if_an_exception_occurred_while_saving_a_parent"
 class = "TestDestroyAsPartOfAutosaveAssociation"
 kind = "def"
-status = "na(R18)"
+status = "deferred(autosave)"
+decision = "D61"
+tags = ["was:na(R18)"]
 
 [[test]]
 id = "autosave_association__test_should_save_changed_child_objects_if_parent_is_saved"
@@ -850,7 +1032,9 @@ area = "associations"
 ruby = "test_should_save_changed_child_objects_if_parent_is_saved"
 class = "TestDestroyAsPartOfAutosaveAssociation"
 kind = "def"
-status = "na(R18)"
+status = "deferred(autosave)"
+decision = "D61"
+tags = ["was:na(R18)"]
 
 [[test]]
 id = "autosave_association__test_should_destroy_has_many_as_part_of_the_save_transaction_if_they_were_marked_for_destruction"
@@ -859,7 +1043,9 @@ area = "associations"
 ruby = "test_should_destroy_has_many_as_part_of_the_save_transaction_if_they_were_marked_for_destruction"
 class = "TestDestroyAsPartOfAutosaveAssociation"
 kind = "def"
-status = "na(R18)"
+status = "deferred(autosave)"
+decision = "D61"
+tags = ["was:na(R18)"]
 
 [[test]]
 id = "autosave_association__test_should_not_resave_destroyed_association"
@@ -868,7 +1054,9 @@ area = "associations"
 ruby = "test_should_not_resave_destroyed_association"
 class = "TestDestroyAsPartOfAutosaveAssociation"
 kind = "def"
-status = "na(R18)"
+status = "deferred(autosave)"
+decision = "D61"
+tags = ["was:na(R18)"]
 
 [[test]]
 id = "autosave_association__test_should_skip_validation_on_has_many_if_marked_for_destruction"
@@ -877,7 +1065,9 @@ area = "associations"
 ruby = "test_should_skip_validation_on_has_many_if_marked_for_destruction"
 class = "TestDestroyAsPartOfAutosaveAssociation"
 kind = "def"
-status = "na(R18)"
+status = "deferred(autosave)"
+decision = "D61"
+tags = ["was:na(R18)"]
 
 [[test]]
 id = "autosave_association__test_should_skip_validation_on_has_many_if_destroyed"
@@ -886,7 +1076,9 @@ area = "associations"
 ruby = "test_should_skip_validation_on_has_many_if_destroyed"
 class = "TestDestroyAsPartOfAutosaveAssociation"
 kind = "def"
-status = "na(R18)"
+status = "deferred(autosave)"
+decision = "D61"
+tags = ["was:na(R18)"]
 
 [[test]]
 id = "autosave_association__test_a_child_marked_for_destruction_should_not_be_destroyed_twice_while_saving_has_many"
@@ -895,7 +1087,9 @@ area = "associations"
 ruby = "test_a_child_marked_for_destruction_should_not_be_destroyed_twice_while_saving_has_many"
 class = "TestDestroyAsPartOfAutosaveAssociation"
 kind = "def"
-status = "na(R18)"
+status = "deferred(autosave)"
+decision = "D61"
+tags = ["was:na(R18)"]
 
 [[test]]
 id = "autosave_association__test_should_rollback_destructions_if_an_exception_occurred_while_saving_has_many"
@@ -904,7 +1098,9 @@ area = "associations"
 ruby = "test_should_rollback_destructions_if_an_exception_occurred_while_saving_has_many"
 class = "TestDestroyAsPartOfAutosaveAssociation"
 kind = "def"
-status = "na(R18)"
+status = "deferred(autosave)"
+decision = "D61"
+tags = ["was:na(R18)"]
 
 [[test]]
 id = "autosave_association__test_when_new_record_a_child_marked_for_destruction_should_not_affect_other_records_from_saving"
@@ -913,7 +1109,9 @@ area = "associations"
 ruby = "test_when_new_record_a_child_marked_for_destruction_should_not_affect_other_records_from_saving"
 class = "TestDestroyAsPartOfAutosaveAssociation"
 kind = "def"
-status = "na(R18)"
+status = "deferred(autosave)"
+decision = "D61"
+tags = ["was:na(R18)"]
 
 [[test]]
 id = "autosave_association__test_should_save_new_record_that_has_same_value_as_existing_record_marked_for_destruction_on_field_that_has_unique_index"
@@ -922,7 +1120,9 @@ area = "associations"
 ruby = "test_should_save_new_record_that_has_same_value_as_existing_record_marked_for_destruction_on_field_that_has_unique_index"
 class = "TestDestroyAsPartOfAutosaveAssociation"
 kind = "def"
-status = "na(R18)"
+status = "deferred(autosave)"
+decision = "D61"
+tags = ["was:na(R18)"]
 
 [[test]]
 id = "autosave_association__test_should_run_add_callback_callback_type_s_for_has_many"
@@ -931,7 +1131,9 @@ area = "associations"
 ruby = "test_should_run_add_callback_#{callback_type}s_for_has_many"
 class = "TestDestroyAsPartOfAutosaveAssociation"
 kind = "define_method"
-status = "na(R18)"
+status = "deferred(association-callbacks)"
+decision = "D61"
+tags = ["was:na(R18)"]
 
 [[test]]
 id = "autosave_association__test_should_run_remove_callback_callback_type_s_for_has_many"
@@ -940,7 +1142,9 @@ area = "associations"
 ruby = "test_should_run_remove_callback_#{callback_type}s_for_has_many"
 class = "TestDestroyAsPartOfAutosaveAssociation"
 kind = "define_method"
-status = "na(R18)"
+status = "deferred(association-callbacks)"
+decision = "D61"
+tags = ["was:na(R18)"]
 
 [[test]]
 id = "autosave_association__test_should_destroy_habtm_as_part_of_the_save_transaction_if_they_were_marked_for_destruction"
@@ -1059,7 +1263,9 @@ area = "associations"
 ruby = "test_should_still_work_without_an_associated_model"
 class = "TestAutosaveAssociationOnAHasOneAssociation"
 kind = "def"
-status = "na(R18)"
+status = "deferred(autosave)"
+decision = "D61"
+tags = ["was:na(R18)"]
 
 [[test]]
 id = "autosave_association__test_should_automatically_save_the_associated_model"
@@ -1068,7 +1274,9 @@ area = "associations"
 ruby = "test_should_automatically_save_the_associated_model"
 class = "TestAutosaveAssociationOnAHasOneAssociation"
 kind = "def"
-status = "na(R18)"
+status = "deferred(autosave)"
+decision = "D61"
+tags = ["was:na(R18)"]
 
 [[test]]
 id = "autosave_association__test_changed_for_autosave_should_handle_cycles"
@@ -1077,7 +1285,9 @@ area = "associations"
 ruby = "test_changed_for_autosave_should_handle_cycles"
 class = "TestAutosaveAssociationOnAHasOneAssociation"
 kind = "def"
-status = "na(R18)"
+status = "deferred(autosave)"
+decision = "D61"
+tags = ["was:na(R18)"]
 
 [[test]]
 id = "autosave_association__test_should_automatically_save_bang_the_associated_model"
@@ -1086,7 +1296,9 @@ area = "associations"
 ruby = "test_should_automatically_save_bang_the_associated_model"
 class = "TestAutosaveAssociationOnAHasOneAssociation"
 kind = "def"
-status = "na(R18)"
+status = "deferred(autosave)"
+decision = "D61"
+tags = ["was:na(R18)"]
 
 [[test]]
 id = "autosave_association__test_should_automatically_save_bang_the_associated_model_if_it_sets_the_inverse_record"
@@ -1095,7 +1307,9 @@ area = "associations"
 ruby = "test_should_automatically_save_bang_the_associated_model_if_it_sets_the_inverse_record"
 class = "TestAutosaveAssociationOnAHasOneAssociation"
 kind = "def"
-status = "na(R18)"
+status = "deferred(autosave)"
+decision = "D61"
+tags = ["was:na(R18)"]
 
 [[test]]
 id = "autosave_association__test_should_automatically_validate_the_associated_model"
@@ -1104,7 +1318,9 @@ area = "associations"
 ruby = "test_should_automatically_validate_the_associated_model"
 class = "TestAutosaveAssociationOnAHasOneAssociation"
 kind = "def"
-status = "na(R18)"
+status = "deferred(autosave)"
+decision = "D61"
+tags = ["was:na(R18)"]
 
 [[test]]
 id = "autosave_association__test_should_merge_errors_on_the_associated_models_onto_the_parent_even_if_it_is_not_valid"
@@ -1113,7 +1329,9 @@ area = "associations"
 ruby = "test_should_merge_errors_on_the_associated_models_onto_the_parent_even_if_it_is_not_valid"
 class = "TestAutosaveAssociationOnAHasOneAssociation"
 kind = "def"
-status = "na(R18)"
+status = "deferred(autosave)"
+decision = "D61"
+tags = ["was:na(R18)"]
 
 [[test]]
 id = "autosave_association__test_should_not_ignore_different_error_messages_on_the_same_attribute"
@@ -1122,7 +1340,9 @@ area = "associations"
 ruby = "test_should_not_ignore_different_error_messages_on_the_same_attribute"
 class = "TestAutosaveAssociationOnAHasOneAssociation"
 kind = "def"
-status = "na(R18)"
+status = "deferred(autosave)"
+decision = "D61"
+tags = ["was:na(R18)"]
 
 [[test]]
 id = "autosave_association__test_should_still_allow_to_bypass_validations_on_the_associated_model"
@@ -1131,7 +1351,9 @@ area = "associations"
 ruby = "test_should_still_allow_to_bypass_validations_on_the_associated_model"
 class = "TestAutosaveAssociationOnAHasOneAssociation"
 kind = "def"
-status = "na(R18)"
+status = "deferred(autosave)"
+decision = "D61"
+tags = ["was:na(R18)"]
 
 [[test]]
 id = "autosave_association__test_should_allow_to_bypass_validations_on_associated_models_at_any_depth"
@@ -1140,7 +1362,9 @@ area = "associations"
 ruby = "test_should_allow_to_bypass_validations_on_associated_models_at_any_depth"
 class = "TestAutosaveAssociationOnAHasOneAssociation"
 kind = "def"
-status = "na(R18)"
+status = "deferred(autosave)"
+decision = "D61"
+tags = ["was:na(R18)"]
 
 [[test]]
 id = "autosave_association__test_should_still_raise_an_activerecordrecord_invalid_exception_if_we_want_that"
@@ -1149,7 +1373,9 @@ area = "associations"
 ruby = "test_should_still_raise_an_ActiveRecordRecord_Invalid_exception_if_we_want_that"
 class = "TestAutosaveAssociationOnAHasOneAssociation"
 kind = "def"
-status = "na(R18)"
+status = "deferred(autosave)"
+decision = "D61"
+tags = ["was:na(R18)"]
 
 [[test]]
 id = "autosave_association__test_should_not_save_and_return_false_if_a_callback_cancelled_saving"
@@ -1158,7 +1384,9 @@ area = "associations"
 ruby = "test_should_not_save_and_return_false_if_a_callback_cancelled_saving"
 class = "TestAutosaveAssociationOnAHasOneAssociation"
 kind = "def"
-status = "na(R18)"
+status = "deferred(callback-chain)"
+decision = "D61"
+tags = ["was:na(R18)"]
 
 [[test]]
 id = "autosave_association__test_should_rollback_any_changes_if_an_exception_occurred_while_saving"
@@ -1167,7 +1395,9 @@ area = "associations"
 ruby = "test_should_rollback_any_changes_if_an_exception_occurred_while_saving"
 class = "TestAutosaveAssociationOnAHasOneAssociation"
 kind = "def"
-status = "na(R18)"
+status = "deferred(autosave)"
+decision = "D61"
+tags = ["was:na(R18)"]
 
 [[test]]
 id = "autosave_association__test_should_not_load_the_associated_model_4"
@@ -1176,7 +1406,9 @@ area = "associations"
 ruby = "test_should_not_load_the_associated_model"
 class = "TestAutosaveAssociationOnAHasOneAssociation"
 kind = "def"
-status = "na(R01)"
+status = "port"
+decision = "D61"
+tags = ["was:na(R01)"]
 
 [[test]]
 id = "autosave_association__test_mark_for_destruction_is_ignored_without_autosave_true"
@@ -1185,7 +1417,9 @@ area = "associations"
 ruby = "test_mark_for_destruction_is_ignored_without_autosave_true"
 class = "TestAutosaveAssociationOnAHasOneAssociation"
 kind = "def"
-status = "na(R18)"
+status = "deferred(autosave)"
+decision = "D61"
+tags = ["was:na(R18)"]
 
 [[test]]
 id = "autosave_association__test_should_not_saved_for_unchanged_sti_type_on_polymorphic_association"
@@ -1194,7 +1428,9 @@ area = "associations"
 ruby = "test_should_not_saved_for_unchanged_sti_type_on_polymorphic_association"
 class = "TestAutosaveAssociationOnAHasOneAssociation"
 kind = "def"
-status = "na(R18)"
+status = "deferred(autosave)"
+decision = "D61"
+tags = ["was:na(R18)"]
 
 [[test]]
 id = "autosave_association__test_recognizes_inverse_polymorphic_association_changes_with_same_foreign_key"
@@ -1203,7 +1439,9 @@ area = "associations"
 ruby = "test_recognizes_inverse_polymorphic_association_changes_with_same_foreign_key"
 class = "TestAutosaveAssociationOnAHasOneAssociation"
 kind = "def"
-status = "na(R18)"
+status = "deferred(autosave)"
+decision = "D61"
+tags = ["was:na(R18)"]
 
 [[test]]
 id = "autosave_association__test_should_not_has_one_through_model"
@@ -1212,7 +1450,9 @@ area = "associations"
 ruby = "test_should_not_has_one_through_model"
 class = "TestAutosaveAssociationOnAHasOneThroughAssociation"
 kind = "def"
-status = "na(R18)"
+status = "deferred(autosave)"
+decision = "D61"
+tags = ["was:na(R18)"]
 
 [[test]]
 id = "autosave_association__test_should_not_reversed_has_one_through_model"
@@ -1221,7 +1461,9 @@ area = "associations"
 ruby = "test_should_not_reversed_has_one_through_model"
 class = "TestAutosaveAssociationOnAHasOneThroughAssociation"
 kind = "def"
-status = "na(R18)"
+status = "deferred(autosave)"
+decision = "D61"
+tags = ["was:na(R18)"]
 
 [[test]]
 id = "autosave_association__test_should_still_work_without_an_associated_model_2"
@@ -1230,7 +1472,9 @@ area = "associations"
 ruby = "test_should_still_work_without_an_associated_model"
 class = "TestAutosaveAssociationOnABelongsToAssociation"
 kind = "def"
-status = "na(R18)"
+status = "deferred(autosave)"
+decision = "D61"
+tags = ["was:na(R18)"]
 
 [[test]]
 id = "autosave_association__test_should_automatically_save_the_associated_model_2"
@@ -1239,7 +1483,9 @@ area = "associations"
 ruby = "test_should_automatically_save_the_associated_model"
 class = "TestAutosaveAssociationOnABelongsToAssociation"
 kind = "def"
-status = "na(R18)"
+status = "deferred(autosave)"
+decision = "D61"
+tags = ["was:na(R18)"]
 
 [[test]]
 id = "autosave_association__test_should_automatically_save_bang_the_associated_model_2"
@@ -1248,7 +1494,9 @@ area = "associations"
 ruby = "test_should_automatically_save_bang_the_associated_model"
 class = "TestAutosaveAssociationOnABelongsToAssociation"
 kind = "def"
-status = "na(R18)"
+status = "deferred(autosave)"
+decision = "D61"
+tags = ["was:na(R18)"]
 
 [[test]]
 id = "autosave_association__test_should_automatically_validate_the_associated_model_2"
@@ -1257,7 +1505,9 @@ area = "associations"
 ruby = "test_should_automatically_validate_the_associated_model"
 class = "TestAutosaveAssociationOnABelongsToAssociation"
 kind = "def"
-status = "na(R18)"
+status = "deferred(autosave)"
+decision = "D61"
+tags = ["was:na(R18)"]
 
 [[test]]
 id = "autosave_association__test_should_merge_errors_on_the_associated_model_onto_the_parent_even_if_it_is_not_valid"
@@ -1266,7 +1516,9 @@ area = "associations"
 ruby = "test_should_merge_errors_on_the_associated_model_onto_the_parent_even_if_it_is_not_valid"
 class = "TestAutosaveAssociationOnABelongsToAssociation"
 kind = "def"
-status = "na(R18)"
+status = "deferred(autosave)"
+decision = "D61"
+tags = ["was:na(R18)"]
 
 [[test]]
 id = "autosave_association__test_should_still_allow_to_bypass_validations_on_the_associated_model_2"
@@ -1275,7 +1527,9 @@ area = "associations"
 ruby = "test_should_still_allow_to_bypass_validations_on_the_associated_model"
 class = "TestAutosaveAssociationOnABelongsToAssociation"
 kind = "def"
-status = "na(R18)"
+status = "deferred(autosave)"
+decision = "D61"
+tags = ["was:na(R18)"]
 
 [[test]]
 id = "autosave_association__test_should_still_raise_an_activerecordrecord_invalid_exception_if_we_want_that_2"
@@ -1284,7 +1538,9 @@ area = "associations"
 ruby = "test_should_still_raise_an_ActiveRecordRecord_Invalid_exception_if_we_want_that"
 class = "TestAutosaveAssociationOnABelongsToAssociation"
 kind = "def"
-status = "na(R18)"
+status = "deferred(autosave)"
+decision = "D61"
+tags = ["was:na(R18)"]
 
 [[test]]
 id = "autosave_association__test_should_not_save_and_return_false_if_a_callback_cancelled_saving_2"
@@ -1293,7 +1549,9 @@ area = "associations"
 ruby = "test_should_not_save_and_return_false_if_a_callback_cancelled_saving"
 class = "TestAutosaveAssociationOnABelongsToAssociation"
 kind = "def"
-status = "na(R18)"
+status = "deferred(callback-chain)"
+decision = "D61"
+tags = ["was:na(R18)"]
 
 [[test]]
 id = "autosave_association__test_should_rollback_any_changes_if_an_exception_occurred_while_saving_2"
@@ -1302,7 +1560,9 @@ area = "associations"
 ruby = "test_should_rollback_any_changes_if_an_exception_occurred_while_saving"
 class = "TestAutosaveAssociationOnABelongsToAssociation"
 kind = "def"
-status = "na(R18)"
+status = "deferred(autosave)"
+decision = "D61"
+tags = ["was:na(R18)"]
 
 [[test]]
 id = "autosave_association__test_should_not_load_the_associated_model_5"
@@ -1311,7 +1571,9 @@ area = "associations"
 ruby = "test_should_not_load_the_associated_model"
 class = "TestAutosaveAssociationOnABelongsToAssociation"
 kind = "def"
-status = "na(R01)"
+status = "port"
+decision = "D61"
+tags = ["was:na(R01)"]
 
 [[test]]
 id = "autosave_association__test_should_save_with_non_nullable_foreign_keys"
@@ -1320,7 +1582,9 @@ area = "associations"
 ruby = "test_should_save_with_non_nullable_foreign_keys"
 class = "TestAutosaveAssociationOnABelongsToAssociation"
 kind = "def"
-status = "na(R18)"
+status = "deferred(autosave)"
+decision = "D61"
+tags = ["was:na(R18)"]
 
 [[test]]
 id = "autosave_association__test_should_save_if_previously_saved"
@@ -1329,7 +1593,9 @@ area = "associations"
 ruby = "test_should_save_if_previously_saved"
 class = "TestAutosaveAssociationOnABelongsToAssociation"
 kind = "def"
-status = "na(R18)"
+status = "deferred(autosave)"
+decision = "D61"
+tags = ["was:na(R18)"]
 
 [[test]]
 id = "autosave_association__test_should_automatically_save_the_associated_models"
@@ -1338,7 +1604,9 @@ area = "associations"
 ruby = "test_should_automatically_save_the_associated_models"
 class = "AutosaveAssociationOnACollectionAssociationTests"
 kind = "def"
-status = "na(R18)"
+status = "deferred(autosave)"
+decision = "D61"
+tags = ["was:na(R18)"]
 
 [[test]]
 id = "autosave_association__test_should_automatically_save_bang_the_associated_models"
@@ -1347,7 +1615,9 @@ area = "associations"
 ruby = "test_should_automatically_save_bang_the_associated_models"
 class = "AutosaveAssociationOnACollectionAssociationTests"
 kind = "def"
-status = "na(R18)"
+status = "deferred(autosave)"
+decision = "D61"
+tags = ["was:na(R18)"]
 
 [[test]]
 id = "autosave_association__test_should_update_children_when_autosave_is_true_and_parent_is_new_but_child_is_not"
@@ -1356,7 +1626,9 @@ area = "associations"
 ruby = "test_should_update_children_when_autosave_is_true_and_parent_is_new_but_child_is_not"
 class = "AutosaveAssociationOnACollectionAssociationTests"
 kind = "def"
-status = "na(R18)"
+status = "deferred(autosave)"
+decision = "D61"
+tags = ["was:na(R18)"]
 
 [[test]]
 id = "autosave_association__test_should_not_update_children_when_parent_creation_with_no_reason"
@@ -1365,7 +1637,9 @@ area = "associations"
 ruby = "test_should_not_update_children_when_parent_creation_with_no_reason"
 class = "AutosaveAssociationOnACollectionAssociationTests"
 kind = "def"
-status = "na(R18)"
+status = "deferred(autosave)"
+decision = "D61"
+tags = ["was:na(R18)"]
 
 [[test]]
 id = "autosave_association__test_should_automatically_validate_the_associated_models"
@@ -1374,7 +1648,9 @@ area = "associations"
 ruby = "test_should_automatically_validate_the_associated_models"
 class = "AutosaveAssociationOnACollectionAssociationTests"
 kind = "def"
-status = "na(R18)"
+status = "deferred(autosave)"
+decision = "D61"
+tags = ["was:na(R18)"]
 
 [[test]]
 id = "autosave_association__test_should_not_use_default_invalid_error_on_associated_models"
@@ -1383,7 +1659,9 @@ area = "associations"
 ruby = "test_should_not_use_default_invalid_error_on_associated_models"
 class = "AutosaveAssociationOnACollectionAssociationTests"
 kind = "def"
-status = "na(R18)"
+status = "deferred(autosave)"
+decision = "D61"
+tags = ["was:na(R18)"]
 
 [[test]]
 id = "autosave_association__test_should_default_invalid_error_from_i18n"
@@ -1392,7 +1670,9 @@ area = "associations"
 ruby = "test_should_default_invalid_error_from_i18n"
 class = "AutosaveAssociationOnACollectionAssociationTests"
 kind = "def"
-status = "na(R18)"
+status = "deferred(i18n-messages)"
+decision = "D61"
+tags = ["was:na(R18)"]
 
 [[test]]
 id = "autosave_association__test_should_merge_errors_on_the_associated_models_onto_the_parent_even_if_it_is_not_valid_2"
@@ -1401,7 +1681,9 @@ area = "associations"
 ruby = "test_should_merge_errors_on_the_associated_models_onto_the_parent_even_if_it_is_not_valid"
 class = "AutosaveAssociationOnACollectionAssociationTests"
 kind = "def"
-status = "na(R18)"
+status = "deferred(autosave)"
+decision = "D61"
+tags = ["was:na(R18)"]
 
 [[test]]
 id = "autosave_association__test_should_allow_to_bypass_validations_on_the_associated_models_on_update"
@@ -1410,7 +1692,9 @@ area = "associations"
 ruby = "test_should_allow_to_bypass_validations_on_the_associated_models_on_update"
 class = "AutosaveAssociationOnACollectionAssociationTests"
 kind = "def"
-status = "na(R18)"
+status = "deferred(autosave)"
+decision = "D61"
+tags = ["was:na(R18)"]
 
 [[test]]
 id = "autosave_association__test_should_validation_the_associated_models_on_create"
@@ -1419,7 +1703,9 @@ area = "associations"
 ruby = "test_should_validation_the_associated_models_on_create"
 class = "AutosaveAssociationOnACollectionAssociationTests"
 kind = "def"
-status = "na(R18)"
+status = "deferred(autosave)"
+decision = "D61"
+tags = ["was:na(R18)"]
 
 [[test]]
 id = "autosave_association__test_should_allow_to_bypass_validations_on_the_associated_models_on_create"
@@ -1428,7 +1714,9 @@ area = "associations"
 ruby = "test_should_allow_to_bypass_validations_on_the_associated_models_on_create"
 class = "AutosaveAssociationOnACollectionAssociationTests"
 kind = "def"
-status = "na(R18)"
+status = "deferred(autosave)"
+decision = "D61"
+tags = ["was:na(R18)"]
 
 [[test]]
 id = "autosave_association__test_should_not_save_and_return_false_if_a_callback_cancelled_saving_in_either_create_or_update"
@@ -1437,7 +1725,9 @@ area = "associations"
 ruby = "test_should_not_save_and_return_false_if_a_callback_cancelled_saving_in_either_create_or_update"
 class = "AutosaveAssociationOnACollectionAssociationTests"
 kind = "def"
-status = "na(R18)"
+status = "deferred(callback-chain)"
+decision = "D61"
+tags = ["was:na(R18)"]
 
 [[test]]
 id = "autosave_association__test_should_rollback_any_changes_if_an_exception_occurred_while_saving_3"
@@ -1446,7 +1736,9 @@ area = "associations"
 ruby = "test_should_rollback_any_changes_if_an_exception_occurred_while_saving"
 class = "AutosaveAssociationOnACollectionAssociationTests"
 kind = "def"
-status = "na(R18)"
+status = "deferred(autosave)"
+decision = "D61"
+tags = ["was:na(R18)"]
 
 [[test]]
 id = "autosave_association__test_should_still_raise_an_activerecordrecord_invalid_exception_if_we_want_that_3"
@@ -1455,7 +1747,9 @@ area = "associations"
 ruby = "test_should_still_raise_an_ActiveRecordRecord_Invalid_exception_if_we_want_that"
 class = "AutosaveAssociationOnACollectionAssociationTests"
 kind = "def"
-status = "na(R18)"
+status = "deferred(autosave)"
+decision = "D61"
+tags = ["was:na(R18)"]
 
 [[test]]
 id = "autosave_association__test_should_not_load_the_associated_models_if_they_were_not_loaded_yet"
@@ -1464,7 +1758,9 @@ area = "associations"
 ruby = "test_should_not_load_the_associated_models_if_they_were_not_loaded_yet"
 class = "AutosaveAssociationOnACollectionAssociationTests"
 kind = "def"
-status = "na(R01)"
+status = "port"
+decision = "D61"
+tags = ["was:na(R01)"]
 
 [[test]]
 id = "autosave_association__test_should_automatically_validate_associations"
@@ -1473,7 +1769,9 @@ area = "associations"
 ruby = "test_should_automatically_validate_associations"
 class = "TestAutosaveAssociationValidationsOnAHasManyAssociation"
 kind = "test"
-status = "na(R18)"
+status = "deferred(autosave)"
+decision = "D61"
+tags = ["was:na(R18)"]
 
 [[test]]
 id = "autosave_association__test_rollbacks_whole_transaction_and_raises_activerecord_recordinvalid_when_associations_fail_to_save_due_to_uniqueness_validation_failure"
@@ -1482,7 +1780,9 @@ area = "associations"
 ruby = "test_rollbacks_whole_transaction_and_raises_ActiveRecord::RecordInvalid_when_associations_fail_to_#save!_due_to_uniqueness_validation_failure"
 class = "TestAutosaveAssociationValidationsOnAHasManyAssociation"
 kind = "test"
-status = "na(R18)"
+status = "deferred(autosave)"
+decision = "D61"
+tags = ["was:na(R18)"]
 
 [[test]]
 id = "autosave_association__test_rollbacks_whole_transaction_when_associations_fail_to_save_due_to_uniqueness_validation_failure"
@@ -1491,7 +1791,9 @@ area = "associations"
 ruby = "test_rollbacks_whole_transaction_when_associations_fail_to_#save_due_to_uniqueness_validation_failure"
 class = "TestAutosaveAssociationValidationsOnAHasManyAssociation"
 kind = "test"
-status = "na(R18)"
+status = "deferred(autosave)"
+decision = "D61"
+tags = ["was:na(R18)"]
 
 [[test]]
 id = "autosave_association__test_validations_still_fire_on_unchanged_association_with_custom_validation_context"
@@ -1500,7 +1802,9 @@ area = "associations"
 ruby = "test_validations_still_fire_on_unchanged_association_with_custom_validation_context"
 class = "TestAutosaveAssociationValidationsOnAHasManyAssociation"
 kind = "def"
-status = "na(R18)"
+status = "deferred(validation-contexts)"
+decision = "D61"
+tags = ["was:na(R18)"]
 
 [[test]]
 id = "autosave_association__test_should_automatically_validate_associations_with_validate_true"
@@ -1509,7 +1813,9 @@ area = "associations"
 ruby = "test_should_automatically_validate_associations_with_:validate_=>_true"
 class = "TestAutosaveAssociationValidationsOnAHasOneAssociation"
 kind = "test"
-status = "na(R18)"
+status = "deferred(autosave)"
+decision = "D61"
+tags = ["was:na(R18)"]
 
 [[test]]
 id = "autosave_association__test_should_not_automatically_add_validate_associations_without_validate_true"
@@ -1518,7 +1824,9 @@ area = "associations"
 ruby = "test_should_not_automatically_add_validate_associations_without_:validate_=>_true"
 class = "TestAutosaveAssociationValidationsOnAHasOneAssociation"
 kind = "test"
-status = "na(R18)"
+status = "deferred(autosave)"
+decision = "D61"
+tags = ["was:na(R18)"]
 
 [[test]]
 id = "autosave_association__test_should_automatically_validate_associations_with_validate_true_2"
@@ -1527,7 +1835,9 @@ area = "associations"
 ruby = "test_should_automatically_validate_associations_with_:validate_=>_true"
 class = "TestAutosaveAssociationValidationsOnABelongsToAssociation"
 kind = "test"
-status = "na(R18)"
+status = "deferred(autosave)"
+decision = "D61"
+tags = ["was:na(R18)"]
 
 [[test]]
 id = "autosave_association__test_should_not_automatically_validate_associations_without_validate_true"
@@ -1536,7 +1846,9 @@ area = "associations"
 ruby = "test_should_not_automatically_validate_associations_without_:validate_=>_true"
 class = "TestAutosaveAssociationValidationsOnABelongsToAssociation"
 kind = "test"
-status = "na(R18)"
+status = "deferred(autosave)"
+decision = "D61"
+tags = ["was:na(R18)"]
 
 [[test]]
 id = "autosave_association__test_validations_still_fire_on_unchanged_association_with_custom_validation_context_2"
@@ -1545,7 +1857,9 @@ area = "associations"
 ruby = "test_validations_still_fire_on_unchanged_association_with_custom_validation_context"
 class = "TestAutosaveAssociationValidationsOnABelongsToAssociation"
 kind = "def"
-status = "na(R18)"
+status = "deferred(validation-contexts)"
+decision = "D61"
+tags = ["was:na(R18)"]
 
 [[test]]
 id = "autosave_association__test_should_automatically_validate_associations_with_validate_true_3"
@@ -1554,7 +1868,9 @@ area = "associations"
 ruby = "test_should_automatically_validate_associations_with_:validate_=>_true"
 class = "TestAutosaveAssociationValidationsOnAHABTMAssociation"
 kind = "test"
-status = "na(R18)"
+status = "deferred(autosave)"
+decision = "D61"
+tags = ["was:na(R18)"]
 
 [[test]]
 id = "autosave_association__test_should_not_automatically_validate_associations_without_validate_true_2"
@@ -1563,7 +1879,9 @@ area = "associations"
 ruby = "test_should_not_automatically_validate_associations_without_:validate_=>_true"
 class = "TestAutosaveAssociationValidationsOnAHABTMAssociation"
 kind = "test"
-status = "na(R18)"
+status = "deferred(autosave)"
+decision = "D61"
+tags = ["was:na(R18)"]
 
 [[test]]
 id = "autosave_association__test_should_generate_validation_methods_for_has_many_associations"
@@ -1572,7 +1890,9 @@ area = "associations"
 ruby = "test_should_generate_validation_methods_for_has_many_associations"
 class = "TestAutosaveAssociationValidationMethodsGeneration"
 kind = "test"
-status = "na(R18)"
+status = "deferred(autosave)"
+decision = "D61"
+tags = ["was:na(R18)"]
 
 [[test]]
 id = "autosave_association__test_should_generate_validation_methods_for_has_one_associations_with_validate_true"
@@ -1581,7 +1901,9 @@ area = "associations"
 ruby = "test_should_generate_validation_methods_for_has_one_associations_with_:validate_=>_true"
 class = "TestAutosaveAssociationValidationMethodsGeneration"
 kind = "test"
-status = "na(R18)"
+status = "deferred(autosave)"
+decision = "D61"
+tags = ["was:na(R18)"]
 
 [[test]]
 id = "autosave_association__test_should_not_generate_validation_methods_for_has_one_associations_without_validate_true"
@@ -1590,7 +1912,9 @@ area = "associations"
 ruby = "test_should_not_generate_validation_methods_for_has_one_associations_without_:validate_=>_true"
 class = "TestAutosaveAssociationValidationMethodsGeneration"
 kind = "test"
-status = "na(R18)"
+status = "deferred(autosave)"
+decision = "D61"
+tags = ["was:na(R18)"]
 
 [[test]]
 id = "autosave_association__test_should_generate_validation_methods_for_belongs_to_associations_with_validate_true"
@@ -1599,7 +1923,9 @@ area = "associations"
 ruby = "test_should_generate_validation_methods_for_belongs_to_associations_with_:validate_=>_true"
 class = "TestAutosaveAssociationValidationMethodsGeneration"
 kind = "test"
-status = "na(R18)"
+status = "deferred(autosave)"
+decision = "D61"
+tags = ["was:na(R18)"]
 
 [[test]]
 id = "autosave_association__test_should_not_generate_validation_methods_for_belongs_to_associations_without_validate_true"
@@ -1608,7 +1934,9 @@ area = "associations"
 ruby = "test_should_not_generate_validation_methods_for_belongs_to_associations_without_:validate_=>_true"
 class = "TestAutosaveAssociationValidationMethodsGeneration"
 kind = "test"
-status = "na(R18)"
+status = "deferred(autosave)"
+decision = "D61"
+tags = ["was:na(R18)"]
 
 [[test]]
 id = "autosave_association__test_should_generate_validation_methods_for_habtm_associations_with_validate_true"
@@ -1627,7 +1955,9 @@ area = "associations"
 ruby = "test_autosave_with_touch_should_not_raise_system_stack_error"
 class = "TestAutosaveAssociationWithTouch"
 kind = "def"
-status = "na(R18)"
+status = "deferred(autosave)"
+decision = "D61"
+tags = ["was:na(R18)"]
 
 [[test]]
 id = "autosave_association__test_after_save_callback_with_autosave"
@@ -1636,7 +1966,9 @@ area = "associations"
 ruby = "test_after_save_callback_with_autosave"
 class = "TestAutosaveAssociationOnAHasManyAssociationWithInverse"
 kind = "def"
-status = "na(R18)"
+status = "deferred(callback-chain)"
+decision = "D61"
+tags = ["was:na(R18)"]
 
 [[test]]
 id = "autosave_association__test_should_update_children_when_association_redefined_in_subclass"
@@ -1645,7 +1977,9 @@ area = "associations"
 ruby = "test_should_update_children_when_association_redefined_in_subclass"
 class = "TestAutosaveAssociationOnAHasManyAssociationDefinedInSubclassWithAcceptsNestedAttributes"
 kind = "def"
-status = "na(R18)"
+status = "deferred(autosave)"
+decision = "D61"
+tags = ["was:na(R18)"]
 
 [[test]]
 id = "autosave_association__test_should_not_raise_error"
@@ -1654,7 +1988,9 @@ area = "associations"
 ruby = "test_should_not_raise_error"
 class = "TestAutosaveAssociationOnABelongsToAssociationDefinedAsRecord"
 kind = "def"
-status = "na(R18)"
+status = "deferred(autosave)"
+decision = "D61"
+tags = ["was:na(R18)"]
 
 [[test]]
 id = "autosave_association__test_should_be_invalid_when_nested_attributes_deletion_breaks_validation"
@@ -1663,4 +1999,6 @@ area = "associations"
 ruby = "test_should_be_invalid_when_nested_attributes_deletion_breaks_validation"
 class = "TestAutosaveAssociationWithNestedAttributes"
 kind = "def"
-status = "na(R18)"
+status = "deferred(autosave)"
+decision = "D61"
+tags = ["was:na(R18)"]

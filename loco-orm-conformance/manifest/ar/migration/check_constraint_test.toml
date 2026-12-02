@@ -11,7 +11,9 @@ area = "migrations"
 ruby = "test_check_constraints"
 class = "ActiveRecord::Migration::CheckConstraintTest"
 kind = "def"
-status = "na(R10)"
+status = "deferred(schema-reflection)"
+decision = "D61"
+tags = ["was:na(R10)"]
 
 [[test]]
 id = "migration__check_constraint__test_check_constraints_scoped_to_schemas"
@@ -20,7 +22,9 @@ area = "migrations"
 ruby = "test_check_constraints_scoped_to_schemas"
 class = "ActiveRecord::Migration::CheckConstraintTest"
 kind = "def"
-status = "na(R10)"
+status = "deferred(schema-reflection)"
+decision = "D61"
+tags = ["was:na(R10)"]
 
 [[test]]
 id = "migration__check_constraint__test_add_check_constraint"
@@ -84,7 +88,9 @@ area = "migrations"
 ruby = "test_validate_check_constraint_by_name"
 class = "ActiveRecord::Migration::CheckConstraintTest"
 kind = "def"
-status = "na(R10)"
+status = "deferred(schema-reflection)"
+decision = "D61"
+tags = ["was:na(R10)"]
 
 [[test]]
 id = "migration__check_constraint__test_validated_check_constraint_exists"
@@ -93,7 +99,9 @@ area = "migrations"
 ruby = "test_validated_check_constraint_exists"
 class = "ActiveRecord::Migration::CheckConstraintTest"
 kind = "def"
-status = "na(R10)"
+status = "deferred(schema-reflection)"
+decision = "D61"
+tags = ["was:na(R10)"]
 
 [[test]]
 id = "migration__check_constraint__test_validate_non_existing_check_constraint_raises"
@@ -112,7 +120,9 @@ area = "migrations"
 ruby = "test_schema_dumping_with_validate_false"
 class = "ActiveRecord::Migration::CheckConstraintTest"
 kind = "def"
-status = "na(R10)"
+status = "deferred(schema-dump)"
+decision = "D61"
+tags = ["was:na(R10)"]
 
 [[test]]
 id = "migration__check_constraint__test_schema_dumping_with_validate_true"
@@ -121,7 +131,9 @@ area = "migrations"
 ruby = "test_schema_dumping_with_validate_true"
 class = "ActiveRecord::Migration::CheckConstraintTest"
 kind = "def"
-status = "na(R10)"
+status = "deferred(schema-dump)"
+decision = "D61"
+tags = ["was:na(R10)"]
 
 [[test]]
 id = "migration__check_constraint__test_add_invalid_check_constraint"
@@ -130,7 +142,9 @@ area = "migrations"
 ruby = "test_add_invalid_check_constraint"
 class = "ActiveRecord::Migration::CheckConstraintTest"
 kind = "def"
-status = "na(R10)"
+status = "deferred(schema-reflection)"
+decision = "D61"
+tags = ["was:na(R10)"]
 
 [[test]]
 id = "migration__check_constraint__test_check_constraint_exists"
@@ -139,7 +153,9 @@ area = "migrations"
 ruby = "test_check_constraint_exists"
 class = "ActiveRecord::Migration::CheckConstraintTest"
 kind = "def"
-status = "na(R10)"
+status = "deferred(schema-reflection)"
+decision = "D61"
+tags = ["was:na(R10)"]
 
 [[test]]
 id = "migration__check_constraint__test_check_constraint_exists_ensures_required_options"
@@ -148,7 +164,9 @@ area = "migrations"
 ruby = "test_check_constraint_exists_ensures_required_options"
 class = "ActiveRecord::Migration::CheckConstraintTest"
 kind = "def"
-status = "na(R10)"
+status = "deferred(schema-reflection)"
+decision = "D61"
+tags = ["was:na(R10)"]
 
 [[test]]
 id = "migration__check_constraint__test_remove_constraint"

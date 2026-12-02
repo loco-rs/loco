@@ -155,7 +155,9 @@ area = "persistence"
 ruby = "test_dup_with_default_scope"
 class = "ActiveRecord::DupTest"
 kind = "def"
-status = "na(R06)"
+status = "deferred(default-scope)"
+decision = "D61"
+tags = ["was:na(R06)"]
 
 [[test]]
 id = "dup__test_dup_without_primary_key"

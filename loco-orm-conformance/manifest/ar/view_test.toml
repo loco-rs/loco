@@ -20,7 +20,9 @@ area = "migrations"
 ruby = "test_views"
 class = "ViewBehavior"
 kind = "def"
-status = "na(R10)"
+status = "deferred(schema-reflection)"
+decision = "D61"
+tags = ["was:na(R10)"]
 
 [[test]]
 id = "view__test_view_exists"
@@ -29,7 +31,9 @@ area = "migrations"
 ruby = "test_view_exists"
 class = "ViewBehavior"
 kind = "def"
-status = "na(R10)"
+status = "deferred(schema-reflection)"
+decision = "D61"
+tags = ["was:na(R10)"]
 
 [[test]]
 id = "view__test_table_exists"
@@ -38,7 +42,9 @@ area = "migrations"
 ruby = "test_table_exists"
 class = "ViewBehavior"
 kind = "def"
-status = "na(R10)"
+status = "deferred(schema-reflection)"
+decision = "D61"
+tags = ["was:na(R10)"]
 
 [[test]]
 id = "view__test_views_ara_valid_data_sources"
@@ -47,7 +53,9 @@ area = "migrations"
 ruby = "test_views_ara_valid_data_sources"
 class = "ViewBehavior"
 kind = "def"
-status = "na(R10)"
+status = "deferred(schema-reflection)"
+decision = "D61"
+tags = ["was:na(R10)"]
 
 [[test]]
 id = "view__test_column_definitions"
@@ -56,7 +64,9 @@ area = "migrations"
 ruby = "test_column_definitions"
 class = "ViewBehavior"
 kind = "def"
-status = "na(R10)"
+status = "deferred(schema-reflection)"
+decision = "D61"
+tags = ["was:na(R10)"]
 
 [[test]]
 id = "view__test_attributes"
@@ -65,7 +75,9 @@ area = "migrations"
 ruby = "test_attributes"
 class = "ViewBehavior"
 kind = "def"
-status = "na(R10)"
+status = "port"
+decision = "D61"
+tags = ["was:na(R10)"]
 
 [[test]]
 id = "view__test_does_not_assume_id_column_as_primary_key"
@@ -74,7 +86,9 @@ area = "migrations"
 ruby = "test_does_not_assume_id_column_as_primary_key"
 class = "ViewBehavior"
 kind = "def"
-status = "na(R10)"
+status = "port"
+decision = "D61"
+tags = ["was:na(R10)"]
 
 [[test]]
 id = "view__test_does_not_dump_view_as_table"
@@ -83,7 +97,9 @@ area = "migrations"
 ruby = "test_does_not_dump_view_as_table"
 class = "ViewBehavior"
 kind = "def"
-status = "na(R10)"
+status = "deferred(schema-dump)"
+decision = "D61"
+tags = ["was:na(R10)"]
 
 [[test]]
 id = "view__test_reading_2"
@@ -101,7 +117,9 @@ area = "migrations"
 ruby = "test_views"
 class = "ViewWithoutPrimaryKeyTest"
 kind = "def"
-status = "na(R10)"
+status = "deferred(schema-reflection)"
+decision = "D61"
+tags = ["was:na(R10)"]
 
 [[test]]
 id = "view__test_view_exists_2"
@@ -110,7 +128,9 @@ area = "migrations"
 ruby = "test_view_exists"
 class = "ViewWithoutPrimaryKeyTest"
 kind = "def"
-status = "na(R10)"
+status = "deferred(schema-reflection)"
+decision = "D61"
+tags = ["was:na(R10)"]
 
 [[test]]
 id = "view__test_table_exists_2"
@@ -119,7 +139,9 @@ area = "migrations"
 ruby = "test_table_exists"
 class = "ViewWithoutPrimaryKeyTest"
 kind = "def"
-status = "na(R10)"
+status = "deferred(schema-reflection)"
+decision = "D61"
+tags = ["was:na(R10)"]
 
 [[test]]
 id = "view__test_column_definitions_2"
@@ -128,7 +150,9 @@ area = "migrations"
 ruby = "test_column_definitions"
 class = "ViewWithoutPrimaryKeyTest"
 kind = "def"
-status = "na(R10)"
+status = "deferred(schema-reflection)"
+decision = "D61"
+tags = ["was:na(R10)"]
 
 [[test]]
 id = "view__test_attributes_2"
@@ -137,7 +161,9 @@ area = "migrations"
 ruby = "test_attributes"
 class = "ViewWithoutPrimaryKeyTest"
 kind = "def"
-status = "na(R10)"
+status = "port"
+decision = "D61"
+tags = ["was:na(R10)"]
 
 [[test]]
 id = "view__test_does_not_have_a_primary_key"
@@ -146,7 +172,9 @@ area = "migrations"
 ruby = "test_does_not_have_a_primary_key"
 class = "ViewWithoutPrimaryKeyTest"
 kind = "def"
-status = "na(R10)"
+status = "port"
+decision = "D61"
+tags = ["was:na(R10)"]
 
 [[test]]
 id = "view__test_does_not_dump_view_as_table_2"
@@ -155,7 +183,9 @@ area = "migrations"
 ruby = "test_does_not_dump_view_as_table"
 class = "ViewWithoutPrimaryKeyTest"
 kind = "def"
-status = "na(R10)"
+status = "deferred(schema-dump)"
+decision = "D61"
+tags = ["was:na(R10)"]
 
 [[test]]
 id = "view__test_update_record"

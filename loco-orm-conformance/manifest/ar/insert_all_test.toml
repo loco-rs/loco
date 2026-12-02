@@ -218,7 +218,9 @@ area = "persistence"
 ruby = "test_insert_all_and_upsert_all_finds_index_with_inverted_unique_by_columns"
 class = "InsertAllTest"
 kind = "def"
-status = "na(R10)"
+status = "deferred(schema-reflection)"
+decision = "D61"
+tags = ["was:na(R10)"]
 
 [[test]]
 id = "insert_all__test_insert_all_and_upsert_all_works_with_composite_primary_keys_when_unique_by_is_provided"
@@ -263,7 +265,9 @@ area = "persistence"
 ruby = "test_insert_logs_message_including_model_name"
 class = "InsertAllTest"
 kind = "def"
-status = "na(R13)"
+status = "deferred(instrumentation)"
+decision = "D61"
+tags = ["was:na(R13)"]
 
 [[test]]
 id = "insert_all__test_insert_logs_message_including_model_name_from_anonymous_class"
@@ -272,7 +276,9 @@ area = "persistence"
 ruby = "test_insert_logs_message_including_model_name_from_anonymous_class"
 class = "InsertAllTest"
 kind = "def"
-status = "na(R13)"
+status = "deferred(instrumentation)"
+decision = "D61"
+tags = ["was:na(R13)"]
 
 [[test]]
 id = "insert_all__test_insert_all_logs_message_including_model_name"
@@ -281,7 +287,9 @@ area = "persistence"
 ruby = "test_insert_all_logs_message_including_model_name"
 class = "InsertAllTest"
 kind = "def"
-status = "na(R13)"
+status = "deferred(instrumentation)"
+decision = "D61"
+tags = ["was:na(R13)"]
 
 [[test]]
 id = "insert_all__test_insert_all_and_upsert_all_with_aliased_attributes"
@@ -290,7 +298,9 @@ area = "persistence"
 ruby = "test_insert_all_and_upsert_all_with_aliased_attributes"
 class = "InsertAllTest"
 kind = "def"
-status = "na(R11)"
+status = "deferred(attribute-aliases)"
+decision = "D61"
+tags = ["was:na(R11)"]
 
 [[test]]
 id = "insert_all__test_insert_all_and_upsert_all_with_sti"
@@ -299,7 +309,9 @@ area = "persistence"
 ruby = "test_insert_all_and_upsert_all_with_sti"
 class = "InsertAllTest"
 kind = "def"
-status = "na(R05)"
+status = "deferred(sti)"
+decision = "D61"
+tags = ["was:na(R05)"]
 
 [[test]]
 id = "insert_all__test_upsert_logs_message_including_model_name"
@@ -308,7 +320,9 @@ area = "persistence"
 ruby = "test_upsert_logs_message_including_model_name"
 class = "InsertAllTest"
 kind = "def"
-status = "na(R13)"
+status = "deferred(instrumentation)"
+decision = "D61"
+tags = ["was:na(R13)"]
 
 [[test]]
 id = "insert_all__test_upsert_and_db_warnings"
@@ -317,7 +331,9 @@ area = "persistence"
 ruby = "test_upsert_and_db_warnings"
 class = "InsertAllTest"
 kind = "def"
-status = "na(R13)"
+status = "deferred(instrumentation)"
+decision = "D61"
+tags = ["was:na(R13)"]
 
 [[test]]
 id = "insert_all__test_upsert_all_logs_message_including_model_name"
@@ -326,7 +342,9 @@ area = "persistence"
 ruby = "test_upsert_all_logs_message_including_model_name"
 class = "InsertAllTest"
 kind = "def"
-status = "na(R13)"
+status = "deferred(instrumentation)"
+decision = "D61"
+tags = ["was:na(R13)"]
 
 [[test]]
 id = "insert_all__test_upsert_all_updates_existing_records"
@@ -578,7 +596,9 @@ area = "persistence"
 ruby = "test_upsert_all_implicitly_sets_timestamps_even_when_columns_are_aliased"
 class = "InsertAllTest"
 kind = "def"
-status = "na(R11)"
+status = "deferred(attribute-aliases)"
+decision = "D61"
+tags = ["was:na(R11)"]
 
 [[test]]
 id = "insert_all__test_insert_all_raises_on_unknown_attribute"
@@ -635,7 +655,9 @@ area = "persistence"
 ruby = "test_insert_all_resets_relation"
 class = "InsertAllTest"
 kind = "def"
-status = "na(R01)"
+status = "port"
+decision = "D61"
+tags = ["was:na(R01)"]
 
 [[test]]
 id = "insert_all__test_insert_all_create_with"
@@ -684,7 +706,9 @@ area = "persistence"
 ruby = "test_upsert_all_resets_relation"
 class = "InsertAllTest"
 kind = "def"
-status = "na(R01)"
+status = "port"
+decision = "D61"
+tags = ["was:na(R01)"]
 
 [[test]]
 id = "insert_all__test_upsert_all_create_with"

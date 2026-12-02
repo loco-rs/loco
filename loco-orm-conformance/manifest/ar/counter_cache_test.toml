@@ -155,7 +155,9 @@ area = "associations"
 ruby = "test_reset_counter_skips_query_for_correct_counter"
 class = "CounterCacheTest"
 kind = "test"
-status = "na(R13)"
+status = "deferred(reset-counters)"
+decision = "D61"
+tags = ["was:na(R13)"]
 
 [[test]]
 id = "counter_cache__test_reset_counter_performs_query_for_correct_counter_with_touch_true"
@@ -164,7 +166,9 @@ area = "associations"
 ruby = "test_reset_counter_performs_query_for_correct_counter_with_touch:_true"
 class = "CounterCacheTest"
 kind = "test"
-status = "na(R13)"
+status = "deferred(reset-counters)"
+decision = "D61"
+tags = ["was:na(R13)"]
 
 [[test]]
 id = "counter_cache__test_reset_counters_for_cpk_model"
@@ -281,7 +285,9 @@ area = "associations"
 ruby = "test_counters_are_updated_both_in_memory_and_in_the_database_on_create"
 class = "CounterCacheTest"
 kind = "test"
-status = "na(R18)"
+status = "port"
+decision = "D61"
+tags = ["was:na(R18)"]
 
 [[test]]
 id = "counter_cache__test_counter_caches_are_updated_in_memory_when_the_default_value_is_nil"
@@ -290,7 +296,9 @@ area = "associations"
 ruby = "test_counter_caches_are_updated_in_memory_when_the_default_value_is_nil"
 class = "CounterCacheTest"
 kind = "test"
-status = "na(R18)"
+status = "port"
+decision = "D61"
+tags = ["was:na(R18)"]
 
 [[test]]
 id = "counter_cache__test_update_counters_in_a_polymorphic_relationship"
@@ -506,7 +514,9 @@ area = "associations"
 ruby = "test_counter_cache_column?"
 class = "CounterCacheTest"
 kind = "test"
-status = "na(R10)"
+status = "deferred(association-reflection)"
+decision = "D61"
+tags = ["was:na(R10)"]
 
 [[test]]
 id = "counter_cache__test_inactive_counter_cache"
@@ -515,7 +525,9 @@ area = "associations"
 ruby = "test_inactive_counter_cache"
 class = "CounterCacheTest"
 kind = "test"
-status = "na(R18)"
+status = "port"
+decision = "D61"
+tags = ["was:na(R18)"]
 
 [[test]]
 id = "counter_cache__test_active_counter_cache"
@@ -524,4 +536,6 @@ area = "associations"
 ruby = "test_active_counter_cache"
 class = "CounterCacheTest"
 kind = "test"
-status = "na(R18)"
+status = "port"
+decision = "D61"
+tags = ["was:na(R18)"]

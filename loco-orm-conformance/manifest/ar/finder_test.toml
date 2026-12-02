@@ -218,7 +218,9 @@ area = "querying"
 ruby = "test_exists_with_strong_parameters"
 class = "FinderTest"
 kind = "def"
-status = "na(R14)"
+status = "na(R17)"
+decision = "D61"
+tags = ["was:na(R14)", "r17:Ruby ActionController::Parameters has no typed equivalent"]
 
 [[test]]
 id = "finder__test_exists_passing_active_record_object_is_not_permitted"
@@ -263,7 +265,9 @@ area = "querying"
 ruby = "test_exists_with_loaded_relation"
 class = "FinderTest"
 kind = "def"
-status = "na(R01)"
+status = "port"
+decision = "D61"
+tags = ["was:na(R01)"]
 
 [[test]]
 id = "finder__test_exists_with_empty_loaded_relation"
@@ -272,7 +276,9 @@ area = "querying"
 ruby = "test_exists_with_empty_loaded_relation"
 class = "FinderTest"
 kind = "def"
-status = "na(R01)"
+status = "port"
+decision = "D61"
+tags = ["was:na(R01)"]
 
 [[test]]
 id = "finder__test_exists_with_loaded_relation_having_unsaved_records"
@@ -281,7 +287,9 @@ area = "querying"
 ruby = "test_exists_with_loaded_relation_having_unsaved_records"
 class = "FinderTest"
 kind = "def"
-status = "na(R01)"
+status = "port"
+decision = "D61"
+tags = ["was:na(R01)"]
 
 [[test]]
 id = "finder__test_exists_with_loaded_relation_having_updated_owner_record"
@@ -290,7 +298,9 @@ area = "querying"
 ruby = "test_exists_with_loaded_relation_having_updated_owner_record"
 class = "FinderTest"
 kind = "def"
-status = "na(R01)"
+status = "port"
+decision = "D61"
+tags = ["was:na(R01)"]
 
 [[test]]
 id = "finder__test_exists_with_nil_arg"
@@ -443,7 +453,9 @@ area = "querying"
 ruby = "test_exists_with_aggregate_having_three_mappings"
 class = "FinderTest"
 kind = "def"
-status = "na(R11)"
+status = "deferred(composed-of)"
+decision = "D61"
+tags = ["was:na(R11)"]
 
 [[test]]
 id = "finder__test_exists_with_aggregate_having_three_mappings_with_one_difference"
@@ -452,7 +464,9 @@ area = "querying"
 ruby = "test_exists_with_aggregate_having_three_mappings_with_one_difference"
 class = "FinderTest"
 kind = "def"
-status = "na(R11)"
+status = "deferred(composed-of)"
+decision = "D61"
+tags = ["was:na(R11)"]
 
 [[test]]
 id = "finder__test_exists_does_not_instantiate_records"
@@ -560,7 +574,9 @@ area = "querying"
 ruby = "test_include_on_loaded_relation_with_match"
 class = "FinderTest"
 kind = "def"
-status = "na(R01)"
+status = "port"
+decision = "D61"
+tags = ["was:na(R01)"]
 
 [[test]]
 id = "finder__test_include_on_loaded_relation_without_match"
@@ -569,7 +585,9 @@ area = "querying"
 ruby = "test_include_on_loaded_relation_without_match"
 class = "FinderTest"
 kind = "def"
-status = "na(R01)"
+status = "port"
+decision = "D61"
+tags = ["was:na(R01)"]
 
 [[test]]
 id = "finder__test_include_on_unloaded_relation_with_composite_primary_key"
@@ -587,7 +605,9 @@ area = "querying"
 ruby = "test_include_on_loaded_relation_with_composite_primary_key"
 class = "FinderTest"
 kind = "def"
-status = "na(R01)"
+status = "port"
+decision = "D61"
+tags = ["was:na(R01)"]
 
 [[test]]
 id = "finder__test_member_on_unloaded_relation_with_match"
@@ -641,7 +661,9 @@ area = "querying"
 ruby = "test_member_on_loaded_relation_with_match"
 class = "FinderTest"
 kind = "def"
-status = "na(R01)"
+status = "port"
+decision = "D61"
+tags = ["was:na(R01)"]
 
 [[test]]
 id = "finder__test_member_on_loaded_relation_without_match"
@@ -650,7 +672,9 @@ area = "querying"
 ruby = "test_member_on_loaded_relation_without_match"
 class = "FinderTest"
 kind = "def"
-status = "na(R01)"
+status = "port"
+decision = "D61"
+tags = ["was:na(R01)"]
 
 [[test]]
 id = "finder__test_member_on_unloaded_relation_with_composite_primary_key"
@@ -668,7 +692,9 @@ area = "querying"
 ruby = "test_member_on_loaded_relation_with_composite_primary_key"
 class = "FinderTest"
 kind = "def"
-status = "na(R01)"
+status = "port"
+decision = "D61"
+tags = ["was:na(R01)"]
 
 [[test]]
 id = "finder__test_find_by_array_of_one_id"
@@ -830,7 +856,9 @@ area = "querying"
 ruby = "test_find_by_sql_with_sti_on_joined_table"
 class = "FinderTest"
 kind = "def"
-status = "na(R05)"
+status = "deferred(sti)"
+decision = "D61"
+tags = ["was:na(R05)"]
 
 [[test]]
 id = "finder__test_find_by_association_subquery"
@@ -857,7 +885,9 @@ area = "querying"
 ruby = "test_find_by_with_alias"
 class = "FinderTest"
 kind = "def"
-status = "na(R11)"
+status = "deferred(attribute-aliases)"
+decision = "D61"
+tags = ["was:na(R11)"]
 
 [[test]]
 id = "finder__test_take"
@@ -938,7 +968,9 @@ area = "querying"
 ruby = "test_sole_on_loaded_relation"
 class = "FinderTest"
 kind = "def"
-status = "na(R01)"
+status = "port"
+decision = "D61"
+tags = ["was:na(R01)"]
 
 [[test]]
 id = "finder__test_first"
@@ -1271,7 +1303,9 @@ area = "querying"
 ruby = "test_last_on_loaded_relation_should_not_use_sql"
 class = "FinderTest"
 kind = "def"
-status = "na(R01)"
+status = "port"
+decision = "D61"
+tags = ["was:na(R01)"]
 
 [[test]]
 id = "finder__test_first_without_order_columns"
@@ -1469,7 +1503,9 @@ area = "querying"
 ruby = "test_unexisting_record_exception_handling"
 class = "FinderTest"
 kind = "def"
-status = "na(R01)"
+status = "deferred(sti)"
+decision = "D61"
+tags = ["was:na(R01)"]
 
 [[test]]
 id = "finder__test_find_only_some_columns"
@@ -1559,7 +1595,9 @@ area = "querying"
 ruby = "test_find_on_hash_conditions_with_explicit_table_name_and_aggregate"
 class = "FinderTest"
 kind = "def"
-status = "na(R11)"
+status = "deferred(composed-of)"
+decision = "D61"
+tags = ["was:na(R11)"]
 
 [[test]]
 id = "finder__test_find_on_association_proxy_conditions"
@@ -1712,7 +1750,9 @@ area = "querying"
 ruby = "test_hash_condition_find_with_aggregate_having_one_mapping"
 class = "FinderTest"
 kind = "def"
-status = "na(R11)"
+status = "deferred(composed-of)"
+decision = "D61"
+tags = ["was:na(R11)"]
 
 [[test]]
 id = "finder__test_hash_condition_find_with_aggregate_having_three_mappings_array"
@@ -1721,7 +1761,9 @@ area = "querying"
 ruby = "test_hash_condition_find_with_aggregate_having_three_mappings_array"
 class = "FinderTest"
 kind = "def"
-status = "na(R11)"
+status = "deferred(composed-of)"
+decision = "D61"
+tags = ["was:na(R11)"]
 
 [[test]]
 id = "finder__test_hash_condition_find_with_aggregate_having_one_mapping_array"
@@ -1730,7 +1772,9 @@ area = "querying"
 ruby = "test_hash_condition_find_with_aggregate_having_one_mapping_array"
 class = "FinderTest"
 kind = "def"
-status = "na(R11)"
+status = "deferred(composed-of)"
+decision = "D61"
+tags = ["was:na(R11)"]
 
 [[test]]
 id = "finder__test_hash_condition_find_with_aggregate_attribute_having_same_name_as_field_and_key_value_being_aggregate"
@@ -1739,7 +1783,9 @@ area = "querying"
 ruby = "test_hash_condition_find_with_aggregate_attribute_having_same_name_as_field_and_key_value_being_aggregate"
 class = "FinderTest"
 kind = "def"
-status = "na(R11)"
+status = "deferred(composed-of)"
+decision = "D61"
+tags = ["was:na(R11)"]
 
 [[test]]
 id = "finder__test_hash_condition_find_with_aggregate_having_one_mapping_and_key_value_being_attribute_value"
@@ -1748,7 +1794,9 @@ area = "querying"
 ruby = "test_hash_condition_find_with_aggregate_having_one_mapping_and_key_value_being_attribute_value"
 class = "FinderTest"
 kind = "def"
-status = "na(R11)"
+status = "deferred(composed-of)"
+decision = "D61"
+tags = ["was:na(R11)"]
 
 [[test]]
 id = "finder__test_hash_condition_find_with_aggregate_attribute_having_same_name_as_field_and_key_value_being_attribute_value"
@@ -1757,7 +1805,9 @@ area = "querying"
 ruby = "test_hash_condition_find_with_aggregate_attribute_having_same_name_as_field_and_key_value_being_attribute_value"
 class = "FinderTest"
 kind = "def"
-status = "na(R11)"
+status = "deferred(composed-of)"
+decision = "D61"
+tags = ["was:na(R11)"]
 
 [[test]]
 id = "finder__test_hash_condition_find_with_aggregate_having_three_mappings"
@@ -1766,7 +1816,9 @@ area = "querying"
 ruby = "test_hash_condition_find_with_aggregate_having_three_mappings"
 class = "FinderTest"
 kind = "def"
-status = "na(R11)"
+status = "deferred(composed-of)"
+decision = "D61"
+tags = ["was:na(R11)"]
 
 [[test]]
 id = "finder__test_hash_condition_find_with_one_condition_being_aggregate_and_another_not"
@@ -1775,7 +1827,9 @@ area = "querying"
 ruby = "test_hash_condition_find_with_one_condition_being_aggregate_and_another_not"
 class = "FinderTest"
 kind = "def"
-status = "na(R11)"
+status = "deferred(composed-of)"
+decision = "D61"
+tags = ["was:na(R11)"]
 
 [[test]]
 id = "finder__test_hash_condition_find_nil_with_aggregate_having_one_mapping"
@@ -1784,7 +1838,9 @@ area = "querying"
 ruby = "test_hash_condition_find_nil_with_aggregate_having_one_mapping"
 class = "FinderTest"
 kind = "def"
-status = "na(R11)"
+status = "deferred(composed-of)"
+decision = "D61"
+tags = ["was:na(R11)"]
 
 [[test]]
 id = "finder__test_hash_condition_find_nil_with_aggregate_having_multiple_mappings"
@@ -1793,7 +1849,9 @@ area = "querying"
 ruby = "test_hash_condition_find_nil_with_aggregate_having_multiple_mappings"
 class = "FinderTest"
 kind = "def"
-status = "na(R11)"
+status = "deferred(composed-of)"
+decision = "D61"
+tags = ["was:na(R11)"]
 
 [[test]]
 id = "finder__test_hash_condition_find_empty_array_with_aggregate_having_multiple_mappings"
@@ -1802,7 +1860,9 @@ area = "querying"
 ruby = "test_hash_condition_find_empty_array_with_aggregate_having_multiple_mappings"
 class = "FinderTest"
 kind = "def"
-status = "na(R11)"
+status = "deferred(composed-of)"
+decision = "D61"
+tags = ["was:na(R11)"]
 
 [[test]]
 id = "finder__test_condition_utc_time_interpolation_with_default_timezone_local"
@@ -2382,7 +2442,9 @@ area = "querying"
 ruby = "test_find_on_a_scope_does_not_perform_statement_caching"
 class = "FinderTest"
 kind = "test"
-status = "na(R13)"
+status = "deferred(query-cache)"
+decision = "D61"
+tags = ["was:na(R13)"]
 
 [[test]]
 id = "finder__test_find_by_on_a_scope_does_not_perform_statement_caching"
@@ -2391,7 +2453,9 @@ area = "querying"
 ruby = "test_find_by_on_a_scope_does_not_perform_statement_caching"
 class = "FinderTest"
 kind = "test"
-status = "na(R13)"
+status = "deferred(query-cache)"
+decision = "D61"
+tags = ["was:na(R13)"]
 
 [[test]]
 id = "finder__test_skip_query_cache_for_exists"
@@ -2400,7 +2464,9 @@ area = "querying"
 ruby = "test_#skip_query_cache!_for_#exists?"
 class = "FinderTest"
 kind = "test"
-status = "na(R13)"
+status = "deferred(query-cache)"
+decision = "D61"
+tags = ["was:na(R13)"]
 
 [[test]]
 id = "finder__test_skip_query_cache_for_exists_with_a_limited_eager_load"
@@ -2409,7 +2475,9 @@ area = "querying"
 ruby = "test_#skip_query_cache!_for_#exists?_with_a_limited_eager_load"
 class = "FinderTest"
 kind = "test"
-status = "na(R13)"
+status = "deferred(query-cache)"
+decision = "D61"
+tags = ["was:na(R13)"]
 
 [[test]]
 id = "finder__test_last_for_a_model_with_composite_query_constraints"
@@ -2508,4 +2576,6 @@ area = "querying"
 ruby = "test_#find_by_with_composite_primary_key_and_query_caching"
 class = "FinderTest"
 kind = "test"
-status = "na(R13)"
+status = "deferred(query-cache)"
+decision = "D61"
+tags = ["was:na(R13)"]
