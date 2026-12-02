@@ -231,8 +231,9 @@ For `struct Post` in module `m`:
    `Post::title` (a value of type `post::title`). These are what application code
    writes; the marker types are never named by hand.
 4. The create shape `NewPost<State>` and `Post::new()` (§6.1).
-5. The changeset setters on `Changes<Post, T>` (§6.3), as a generated extension trait
-   `PostChanges` that `m` re-exports.
+5. The changeset `PostChanges<T>` (§6.3): a generated type around `Changes<Post, T>`
+   whose setters are inherent, so `post.change().title(..)` needs no import. It is
+   `<Post as Model>::Changes<T>`. (G1 review, DX-M5.)
 6. The loaded wrapper `LoadedPost<L>` with one accessor per relation (§5.3).
 7. Positional decode (`FromRow`) and bind (`ToRow`) code.
 8. For each `#[morph_to]` field, the key enum and record enum (§5.5).
@@ -486,7 +487,9 @@ models produces this directly; `Scope + V::Scope` in §3.2 denotes that: the sam
 scope when both sides agree, the pair otherwise). `&`, `|`, `!` keep the scope and
 require both sides to have the same one; `both`/`either` join different scopes.
 `Option<Cond<S>>` is accepted wherever a condition is (`None` adds nothing), which is
-how optional filters compose without a mutable builder.
+how optional filters compose without a mutable builder. Because a `None` leaves the
+query unfiltered, `delete_all` and `update_all` on a query with no filter return
+`Error::UnfilteredWrite` unless the query says `.all_rows()`. (G1 review, G1-N1.)
 
 A `Cond<S>` is also an expression of type `bool` (`IntoExpr<Type = bool>`), so it can
 be selected and grouped: `group_by(customer_id.is_null())`,
@@ -941,7 +944,10 @@ pub trait Preloadable: Model {
 
 Nesting depth is not limited by the design (the corpus needs 6). A relation may be
 loaded once per level. `loaded!(Post { author, comments { author } })` expands to the
-wrapper type for use in a function signature.
+wrapper type for use in a function signature. The same type is named without a macro
+as `post::With<(post::author, post::comments)>` (generated; the relations in the order
+of the `with` calls), which is `loco_orm::With<Post, (..)>`; an entry may be a
+`Loaded<R, N>` for a nested load. (G1 review, DX-M7.)
 
 Fallback fixed by PLAN §0A (proof PB): if the generated accessor's bound cannot be
 made to produce the required diagnostic, the accessor is replaced by
@@ -1120,10 +1126,11 @@ impl<M: Record> Changes<M, One> {
 impl<M: Writable> Changes<M, Many> {
     pub async fn update_all<E: Executor>(self, db: &E) -> Result<u64>;   // rows matched
 }
-// generated, for both: one setter per writable column
-pub trait PostChanges<T>: Sized {
-    fn title(self, v: impl Operand<post::title, String>) -> Self;       // a value or an expression over Post
-    fn body(self, v: impl Assign<post::body>) -> Self;                  // nullable: also accepts None
+// generated, for both: one setter per writable column, inherent on the generated type
+pub struct PostChanges<T>(/* Changes<Post, T> */);
+impl<T> PostChanges<T> {
+    pub fn title(self, v: impl Operand<post::title, String, Null = NotNull>) -> Self; // a value or a NOT NULL expression over Post alone
+    pub fn body(self, v: impl AssignExpr<post::body>) -> Self;          // nullable: also accepts None
 }
 ```
 
@@ -1320,7 +1327,9 @@ impl Db {
     pub async fn acquire(&self) -> Result<Connection>;    // one dedicated connection
     pub async fn begin(&self) -> Result<Transaction<'_>>;
     pub async fn begin_with(&self, options: TxOptions) -> Result<Transaction<'_>>;
-    pub async fn transaction<F, T, Er>(&self, f: F) -> Result<T, Er>
+    pub async fn transaction<F, T>(&self, f: F) -> Result<T>           // no turbofish: the error is loco_orm::Error
+        where F: AsyncFnOnce(&Transaction<'_>) -> Result<T>;
+    pub async fn transaction_as<F, T, Er>(&self, f: F) -> Result<T, Er> // the application's own error type
         where F: AsyncFnOnce(&Transaction<'_>) -> Result<T, Er>, Er: From<Error>;
     pub async fn transaction_with<F, T, Er>(&self, options: TxOptions, f: F) -> Result<T, Er>
         where F: AsyncFn(&Transaction<'_>) -> Result<T, Er>, Er: From<Error> + AsDbError;
@@ -1343,7 +1352,7 @@ pub trait Atomic: Executor {}                              // sealed
 | `Connection` | yes — every statement on this connection | no | yes |
 | `Transaction<'_>` | yes | yes | yes |
 | `Savepoint<'_>` | yes | yes | yes |
-| `Replica` | yes | no | **no**: `create`, `update`, `delete`, bulk writes require `E: Primary`, which `Replica` does not implement — a write to a replica is a compile error. `raw::execute` on a replica reaches the server and fails with `Error::ReadOnly`. |
+| `Replica` | yes | no | **no**: `create`, `update`, `delete`, bulk writes require `E: Primary`, which `Replica` does not implement — a write to a replica is a compile error. `raw::execute` requires `E: Primary` too, so it is the same compile error (G1 review, G1-M4). |
 
 Every operation in §2–§6 takes `&E` and is the same code path for all of them
 (proof PE). Nothing reads a connection from ambient state.
@@ -1389,7 +1398,10 @@ let order = db.transaction(async |tx| {
   (cancellation) rolls back before the connection is reused. The connection is never
   returned to the pool inside a transaction.
 - `tx.set_rollback_only()` makes the block roll back while still returning its `Ok`
-  value (Rails `raise ActiveRecord::Rollback`).
+  value (Rails `raise ActiveRecord::Rollback`). On the guard form, `commit()` then
+  rolls back and returns `Error::RolledBack`; the same holds for a savepoint.
+- `after_commit` callbacks registered in a savepoint that is rolled back are
+  discarded.
 - A commit that fails returns the commit's error; `ConnectionLost { phase: Commit }`
   means the outcome is unknown (§8).
 - `begin()` returns a guard for the cases a closure cannot express (a transaction
@@ -1402,7 +1414,9 @@ let order = db.transaction(async |tx| {
   statement in a savepoint. Loco does not add a savepoint per statement.
 - Calling `db.transaction` inside a transaction block takes a **second** connection
   (it is an independent transaction); with a pool of size 1 it ends in
-  `PoolTimeout`. Nested work uses `tx.savepoint`.
+  `PoolTimeout`. Nested work uses `tx.savepoint`, or `tx.transaction(..)`, which on a
+  `Transaction` or `Savepoint` opens a savepoint and never a second connection. The
+  `Transact` trait (`Db`, `Transaction`, `Savepoint`) lets one function do either.
 
 ```rust
 impl Transaction<'_> {
@@ -1522,6 +1536,8 @@ pub enum Error {
     StatementTimeout { by: TimeoutSource },          // Server | Client
     TransactionAborted,
     ReadOnly,
+    RolledBack,                                      // commit() after set_rollback_only
+    UnfilteredWrite { operation: &'static str },     // delete_all/update_all with no filter and no all_rows()
     // -- connection and pool
     ConnectionLost { phase: Phase },
     PoolTimeout,
@@ -1882,7 +1898,7 @@ Eloquent (and the Rust framework modelled on it, `research/orm-eval/laravel/REPO
 | `find(id)` / `find`, `findOrFail` | `Post::find(id, &db)` | `Err(NotFound)` |
 | `find([ids])` / `findMany` | `Post::find_many(ids, &db)` | input order; any missing ⇒ `NotFound` |
 | `find_by(..)` / `firstWhere` | `Post::find_by(cond, &db)` | `Option` |
-| `find_by!` / `firstOrFail` | `Post::filter(cond).one(&db)` or `.first(&db)` + `ok_or` | no bang twins |
+| `find_by!` / `firstOrFail` | `Post::find_by_or_not_found(cond, &db)`, or `.required()` on any `Result<Option<M>>` | `Error::NotFound` names the model |
 | `find_by_title` (dynamic) | not provided | dynamic finders are strings in disguise |
 | `take` / — | `.limit(1).all` | no unordered single-row verb |
 | `first`, `last` / `first`, `latest()->first` | `.first(&db)`, `.last(&db)` | key order when unordered |
