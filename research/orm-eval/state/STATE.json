@@ -38,6 +38,17 @@
    "sqlite_138_files": 3.8,
    "postgres_138_files": 6.6
   },
-  "F1_min": 32
+  "F1_min": 32,
+  "T1_wall_min": 19,
+  "T1_shard_min": [
+   4,
+   4,
+   4,
+   5,
+   5,
+   5,
+   5.5,
+   6
+  ]
  }
 }
