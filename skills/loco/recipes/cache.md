@@ -5,24 +5,32 @@ Loco already wraps them.
 
 ---
 
-## The trap: the default cache is a black hole
+## The trap: a `Null` cache stores nothing
 
-`CacheConfig` defaults to **`Null`**. A `Null` cache accepts every write, stores
-nothing, and returns `None` from every read. Your code compiles, your tests
-pass, and nothing is ever cached.
+`CacheConfig` defaults to **`Null`**, which applies to any app without a
+`cache:` block. A `Null` cache returns `None` from every read, and every write
+(`insert`, `insert_with_expiry`, `remove`, `clear`, `contains_key`) **returns an
+error** saying `cache.kind is Null`. So read-through helpers such as
+`get_or_insert_with_expiry` fail on every miss, and code that discards the
+write (`let _ = ctx.cache.insert(..)`) silently caches nothing. The first failing
+write per process also logs a `warn`.
 
-**`loco new` does not write a `cache:` block**, so a fresh app has a `Null`
-cache until you add one — to **every** environment you care about, including
-`config/test.yaml`:
+**`loco new` writes the block for you**: `kind: InMem` in
+`config/development.yaml` and `config/test.yaml`, and in `config/production.yaml`
+`kind: Database` when the app has a database (`kind: InMem` otherwise). An older
+app, or one whose features were trimmed, may lack it; add it to **every**
+environment you care about, including `config/test.yaml`:
 
 ```yaml
 cache:
   kind: InMem
-  max_capacity: 33554432      # bytes; optional, defaults to 32 MiB
+  max_capacity: 33554432      # entries (not bytes); optional, defaults to 33554432
 ```
 
+`max_capacity` counts **entries**; the least recently used are evicted first.
 If a cache "isn't working," check that this block exists before debugging your
-keys.
+keys. (Rails' test env uses a null store that computes through; Loco's `Null`
+driver errors on writes, so keep a real cache in `test.yaml`.)
 
 `cache_inmem` is already in loco-rs's **default features** — `InMem` needs no
 change to `Cargo.toml`. Redis does:

@@ -201,3 +201,26 @@ fn production_does_not_ship_development_defaults() {
         "production should not enable pretty backtraces"
     );
 }
+
+/// A fresh app must not boot with the `Null` cache, whose writes error: dev and
+/// test use the in-memory cache, and production uses the shared database cache
+/// when there is a database.
+#[rstest]
+fn cache_kind_per_environment(
+    #[values(DBOption::None, DBOption::Sqlite, DBOption::Postgres)] db: DBOption,
+) {
+    let has_db = !matches!(db, DBOption::None);
+    let generator = run_generator(db, BackgroundOption::Async, AssetsOption::None);
+
+    for (config_file, expected) in [
+        ("config/development.yaml", "InMem"),
+        ("config/test.yaml", "InMem"),
+        (
+            "config/production.yaml",
+            if has_db { "Database" } else { "InMem" },
+        ),
+    ] {
+        let content = assertion::yaml::load(generator.path(config_file));
+        assertion::yaml::assert_path_value_eq_string(&content, &["cache", "kind"], expected);
+    }
+}

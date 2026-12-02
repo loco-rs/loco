@@ -41,6 +41,16 @@ pub enum CacheError {
 
 pub type CacheResult<T> = std::result::Result<T, CacheError>;
 
+/// Names of the configured framework features that read or write `ctx.cache`.
+///
+/// Empty today: no framework code uses the cache besides the health check.
+/// Features that start to use it add their name here so a `Null` cache is
+/// reported at boot instead of failing on first use.
+#[must_use]
+pub(crate) fn needs_real_cache(_config: &config::Config) -> Vec<&'static str> {
+    Vec::new()
+}
+
 /// Create a provider
 ///
 /// # Errors
@@ -65,6 +75,13 @@ pub async fn create_cache_provider(config: &config::Config) -> crate::Result<Arc
             Ok(Arc::new(cache))
         }
         config::CacheConfig::Null => {
+            let needing = needs_real_cache(config);
+            if !needing.is_empty() {
+                tracing::warn!(
+                    features = ?needing,
+                    "cache.kind is Null but these features need a cache: add `cache: {{kind: InMem}}` (or Database/Redis) to config/<env>.yaml"
+                );
+            }
             let driver = crate::cache::drivers::null::new();
             Ok(Arc::new(Cache::new(driver)))
         }
@@ -453,6 +470,11 @@ mod tests {
 
     use crate::tests_cfg;
     use serde::{Deserialize, Serialize};
+
+    #[test]
+    fn needs_real_cache_is_empty_by_default() {
+        assert!(super::needs_real_cache(&tests_cfg::config::test_config()).is_empty());
+    }
 
     #[tokio::test]
     async fn can_get_or_insert() {

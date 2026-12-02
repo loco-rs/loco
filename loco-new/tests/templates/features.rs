@@ -82,3 +82,24 @@ fn test_dependencies_build_without_debug_info() {
         false,
     );
 }
+
+// `kind: InMem` does not deserialize without the `cache_inmem` feature, so the
+// generated configs only select it when the feature is compiled in.
+#[test]
+fn test_cache_block_is_omitted_without_cache_inmem() {
+    let generator = run_generator(false, &[]);
+    for config_file in ["config/development.yaml", "config/test.yaml"] {
+        let content = assertion::yaml::load(generator.path(config_file));
+        assert!(
+            assertion::yaml::get_value_at_path(&content, &["cache"]).is_none(),
+            "{config_file} selects a cache the app was not compiled with"
+        );
+    }
+}
+
+#[test]
+fn test_cache_block_is_present_with_cache_inmem() {
+    let generator = run_generator(false, &["cache_inmem"]);
+    let content = assertion::yaml::load(generator.path("config/development.yaml"));
+    assertion::yaml::assert_path_value_eq_string(&content, &["cache", "kind"], "InMem");
+}

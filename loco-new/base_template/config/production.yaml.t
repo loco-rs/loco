@@ -121,6 +121,20 @@ mailer:
     # hello_name:
 {%- endif %}
 
+{%- if settings.db or settings.features.default_features or "cache_inmem" in settings.features.names %}
+
+# Cache behind `ctx.cache`. Without this block the cache is `Null`: reads miss and writes error.
+cache:
+  {%- if settings.db %}
+  # Stored in the app database, so it is shared across processes. The table is
+  # created automatically.
+  kind: Database
+  {%- else %}
+  # Per-process; use Redis when running more than one process.
+  kind: InMem
+  {%- endif %}
+{%- endif %}
+
 # Initializers Configuration
 # initializers:
 #  oauth2:
