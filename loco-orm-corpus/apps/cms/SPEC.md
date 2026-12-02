@@ -32,7 +32,7 @@ Ten tables. Logical types per CONVENTIONS section 7.
 | Column | Type | Null | Default | Notes |
 |---|---|---|---|---|
 | id | id | no | | PK |
-| host | string(255) | no | | U; MySQL `utf8mb4_0900_bin` |
+| host | string(255) | no | | U |
 | name | string(100) | no | | |
 | default_locale | string(10) | no | `'en'` | |
 | time_zone | string(64) | no | `'UTC'` | IANA name |
@@ -58,8 +58,8 @@ Ten tables. Logical types per CONVENTIONS section 7.
 | id | id | no | | PK |
 | site_id | ref → sites | no | | FK CASCADE |
 | parent_id | ref → pages | yes | | FK **RESTRICT**; self-reference; NULL = root |
-| slug | string(200) | no | | NFC, see 2.11; MySQL `utf8mb4_0900_bin` |
-| path | string(2000) | no | | `/` + slugs from the root joined by `/`; e.g. `/about/team`; root pages `/<slug>`; MySQL `utf8mb4_0900_bin` |
+| slug | string(200) | no | | NFC, see 2.11 |
+| path | string(2000) | no | | `/` + slugs from the root joined by `/`; e.g. `/about/team`; root pages `/<slug>` |
 | path_digest | string(64) | no | | lowercase hex SHA-256 of the UTF-8 bytes of `path`; computed by the application |
 | depth | int | no | `0` | root 0 |
 | position | int | no | `0` | sibling order |
@@ -97,7 +97,7 @@ Indexes: U `(site_id, parent_id, slug)` (does **not** prevent two roots with the
 | id | id | no | | PK |
 | site_id | ref → sites | no | | FK CASCADE |
 | author_id | ref → authors | yes | | FK SET NULL |
-| slug | string(200) | no | | U `(site_id, slug)`; MySQL `utf8mb4_0900_bin` |
+| slug | string(200) | no | | U `(site_id, slug)` |
 | title | string(255) | no | | |
 | excerpt | string(500) | yes | | |
 | body | mediumtext | no | | **[dialect-specific type name]** |
@@ -132,7 +132,7 @@ Indexes: U `(site_id, parent_id, slug)` (does **not** prevent two roots with the
 | id | id | no | | PK |
 | site_id | ref → sites | no | | FK CASCADE |
 | name | string(100) | no | | display form, NFC |
-| slug | string(100) | no | | U `(site_id, slug)`; MySQL `utf8mb4_0900_bin`; see 2.11 |
+| slug | string(100) | no | | U `(site_id, slug)`; see 2.11 |
 | taggings_count | int | no | `0` | |
 | created_at, updated_at | timestamp | no | | |
 
@@ -349,9 +349,9 @@ With `S.rows.empty`, sites and authors keep their anchors; every other table is 
 
 **cms.08 tag_cloud**. In: site 1. Does: tags with `taggings_count > 0`. Out: `[{"slug","count"}]`. Order: total, `count` descending, `slug` (binary), `id`.
 
-**cms.09 featured_posts_json**. In: site 1. Does: posts whose `metadata.featured` is JSON `true`: Postgres `metadata->>'featured' = 'true'`, MySQL `JSON_EXTRACT(metadata, '$.featured') = TRUE`, SQLite `json_extract(metadata, '$.featured') = 1`. Out: `[slug]`. Order: total, id. **[dialect-specific SQL]**. Cov: S.json.null, S.json.structure.
+**cms.09 featured_posts_json**. In: site 1. Does: posts whose `metadata.featured` is JSON `true`: Postgres `metadata->>'featured' = 'true'`, SQLite `json_extract(metadata, '$.featured') = 1`. Out: `[slug]`. Order: total, id. **[dialect-specific SQL]**. Cov: S.json.null, S.json.structure.
 
-**cms.10 json_null_vs_sql_null**. In: none. Does: count posts by three classes: `metadata IS NULL`; metadata is the JSON literal `null` (Postgres `metadata = 'null'::jsonb`, MySQL `JSON_TYPE(metadata) = 'NULL'`, SQLite `json_type(metadata) = 'null'`); other. Out: `{"sql_null","json_null","other"}`. **[dialect-specific SQL]**.
+**cms.10 json_null_vs_sql_null**. In: none. Does: count posts by three classes: `metadata IS NULL`; metadata is the JSON literal `null` (Postgres `metadata = 'null'::jsonb`, SQLite `json_type(metadata) = 'null'`); other. Out: `{"sql_null","json_null","other"}`. **[dialect-specific SQL]**.
 
 **cms.11 series_lookup_json**. In: series name `Counters`. Does: posts where `metadata.series.name` equals the input (nested path; dialect forms as cms.09). Out: `[{"slug","part"}]` where `part` is the JSON number read back. Order: total, id.
 
@@ -395,7 +395,7 @@ With `S.rows.empty`, sites and authors keep their anchors; every other table is 
 
 **cms.30 publish_due**. In: NOW. Does: in one transaction, select due pages and posts (cms.19) `FOR UPDATE SKIP LOCKED` (SQLite: plain select inside `BEGIN IMMEDIATE`; MySQL 8 and Postgres support `SKIP LOCKED`), set `status = 'published'`, `published_at = publish_at` (not NOW: a late job must not move the date), `publish_at = NULL`. Out: `{"pages":[ids],"posts":[ids]}` ordered by id. State: rows.
 
-**cms.31 concurrent_publish_due**. In: 8 concurrent tasks each running cms.30. Out: `{"published_pages","published_posts"}` = totals over all tasks. Each row is published once. Postgres and MySQL only (SKIP LOCKED); on SQLite the step runs with tasks serialised by `busy` retries (CONVENTIONS section 9). Cov: C.conc.8.
+**cms.31 concurrent_publish_due**. In: 8 concurrent tasks each running cms.30. Out: `{"published_pages","published_posts"}` = totals over all tasks. Each row is published once. Postgres only (SKIP LOCKED); on SQLite the step runs with tasks serialised by `busy` retries (CONVENTIONS section 9). Cov: C.conc.8.
 
 **cms.32 schedule_local_time**. In: post 3, site 1 (`Europe/Berlin`); local times `["2024-10-27T02:30:00", "2025-03-30T02:30:00", "2024-12-24T18:00:00"]`, each applied on its own clone. Does: convert to UTC: an ambiguous local time takes the **earlier** instant (the first occurrence, CEST, +02:00); a non-existent local time is shifted **forward** by the gap length (02:30 → 03:30 CEST); then `status 'scheduled'`, `publish_at`. Out: `[publish_at…]` as written. Cov: S.time.dst, S.time.precision, DST rules in the application (tz database version must match: **unverified** across the Ruby `tzinfo` and Rust `chrono-tz` versions in use).
 

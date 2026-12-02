@@ -62,7 +62,7 @@ Twelve tables. Logical types per CONVENTIONS section 7. All money columns are **
 | Column | Type | Null | Default | Notes |
 |---|---|---|---|---|
 | id | id | no | | PK |
-| handle | string(255) | no | | U; MySQL `utf8mb4_0900_bin` |
+| handle | string(255) | no | | U |
 | title | string(255) | no | | |
 | description | text | yes | | |
 | status | enum_str(draft, active, archived) | no | `'draft'` | |
@@ -82,7 +82,7 @@ Twelve tables. Logical types per CONVENTIONS section 7. All money columns are **
 |---|---|---|---|---|
 | id | id | no | | PK |
 | product_id | ref → products | no | | FK CASCADE |
-| sku | string(64) | no | | U; MySQL `utf8mb4_0900_bin` |
+| sku | string(64) | no | | U |
 | title | string(255) | no | `'Default'` | |
 | price_override | decimal(12,2) | yes | | NULL = product price |
 | position | int | no | `1` | U `(product_id, position)` |
@@ -234,7 +234,7 @@ PK `(order_id, discount_code_id)`.
 
 ## 4. Invariants
 
-On SQLite, decimal equalities in `invariants.sql` use a tolerance of 0.005 (REAL storage); on Postgres and MySQL they are exact.
+On SQLite, decimal equalities in `invariants.sql` use a tolerance of 0.005 (REAL storage); on Postgres they are exact.
 
 | Id | Statement |
 |---|---|
@@ -460,9 +460,9 @@ The checkout procedure **PLACE** (inputs: customer or guest email, idempotency k
 
 **commerce.33 nowait_lock**. In: level 1; T1 locks it `FOR UPDATE` and holds; T2 runs `SELECT … FOR UPDATE NOWAIT`. Out: `{"t2":{"error":"lock_timeout"}}`; T1 then commits without changes. State: none. **Not applicable on SQLite.** Cov: C.conc.2, E.lock_timeout.
 
-**commerce.34 bulk_price_increase**. In: vendor `Acme Apparel`, factor `1.075`. Does: one UPDATE on active products of the vendor: `price = ROUND(price * 1.075, 2)`, `lock_version + 1`, `updated_at = NOW`. Then read back `SUM(price)` of those products. Out: `{"updated","price_sum"}`. Note: `ROUND` on decimals is half away from zero on Postgres and MySQL; on SQLite it operates on REAL. Compared per dialect. Cov: S.dec.precision, set-based update with arithmetic.
+**commerce.34 bulk_price_increase**. In: vendor `Acme Apparel`, factor `1.075`. Does: one UPDATE on active products of the vendor: `price = ROUND(price * 1.075, 2)`, `lock_version + 1`, `updated_at = NOW`. Then read back `SUM(price)` of those products. Out: `{"updated","price_sum"}`. Note: `ROUND` on decimals is half away from zero on Postgres; on SQLite it operates on REAL. Compared per dialect. Cov: S.dec.precision, set-based update with arithmetic.
 
-**commerce.35 upsert_variants**. In: 50 rows `SKU-UP-00` … `SKU-UP-49` for product 8 where rows 0-9 are skus that `gen.rs` created as shape rows (ids 100-109) and 10-49 are new; title `Imported n`, `price_override` = `n + 0.99`, positions `100 + n`. Does: the application first selects which skus exist (to report counts), then one upsert statement keyed on `sku` updating `title`, `price_override`, `updated_at` (Postgres/SQLite `ON CONFLICT (sku) DO UPDATE`, MySQL `ON DUPLICATE KEY UPDATE`). Out: `{"inserted","updated"}` from the pre-select. State: variants. Cov: upsert, S.key.composite2, S.key.string (string key).
+**commerce.35 upsert_variants**. In: 50 rows `SKU-UP-00` … `SKU-UP-49` for product 8 where rows 0-9 are skus that `gen.rs` created as shape rows (ids 100-109) and 10-49 are new; title `Imported n`, `price_override` = `n + 0.99`, positions `100 + n`. Does: the application first selects which skus exist (to report counts), then one upsert statement keyed on `sku` updating `title`, `price_override`, `updated_at` (Postgres/SQLite `ON CONFLICT (sku) DO UPDATE`). Out: `{"inserted","updated"}` from the pre-select. State: variants. Cov: upsert, S.key.composite2, S.key.string (string key).
 
 **commerce.36 merge_customers**. In: from customer 4 into customer 3. Does: transaction: move orders and addresses (`customer_id = 3`); keep customer 3's default address; recompute customer 3's `orders_count` and `total_spent` from orders by aggregate subqueries (inv10 definitions); delete customer 4. Out: `{"orders_count","total_spent","addresses"}` of customer 3. State: as described. Cov: circular FK (deleting 4 requires its `default_address_id` to point at an address that is moved, which is fine because the FK targets addresses, not ownership).
 
@@ -494,7 +494,7 @@ The checkout procedure **PLACE** (inputs: customer or guest email, idempotency k
 
 - **[sqlite-decimal]** everywhere. Sums and `ROUND` on SQLite are binary floating point. Outputs formatted to scale hide most differences, but steps 34 and 40 are compared per dialect only.
 - **MySQL PAD SPACE.** In MySQL 8, `utf8mb4_0900_bin` is a PAD SPACE collation, so `'#1001 ' = '#1001'` is true; `utf8mb4_0900_bin` is NO PAD. The schema must use `utf8mb4_0900_bin` for `orders.number` for commerce.05 to behave like Postgres and SQLite. Open: whether the Loco migration DSL can declare a column collation; if not, commerce.05 is a known MySQL divergence. (Collation facts **unverified** against a live server.)
-- `FOR UPDATE NOWAIT` exists on Postgres and MySQL 8; SQLite has no row locks (steps 31, 33 not applicable; 32 uses `BEGIN IMMEDIATE`).
+- `FOR UPDATE NOWAIT` exists on Postgres 8; SQLite has no row locks (steps 31, 33 not applicable; 32 uses `BEGIN IMMEDIATE`).
 - Upsert syntax differs per dialect (35); MySQL's affected-row count for upserts (1 insert, 2 update, 0 unchanged) is why the step counts with a pre-select.
 - Circular FK `customers.default_address_id` ↔ `addresses.customer_id` needs the migration to add one FK after both tables exist; `gen.rs` inserts customers with NULL default, then addresses, then updates customers.
 - `IMP-` legacy orders are excluded from inv07 and inv13 by number pattern: a real-world exemption the ORM side must not "fix".

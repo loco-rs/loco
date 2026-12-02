@@ -83,7 +83,7 @@ EA = { mode = "declared", attr = "A.faults + A.base_faults", default_reason = "a
 [[exclude]]
 id = "DS-1"
 axes = ["D", "S"]
-a = ["D.sqlite", "D.mysql"]
+a = ["D.sqlite"]
 b = ["S.array.edge"]
 reason = "dialect-lacks-feature"
 why = "no array column type"
@@ -107,7 +107,7 @@ why = "no server-side statement timeout; busy_timeout is E.sqlite.busy. Revisit 
 [[exclude]]
 id = "DC-3"
 axes = ["D", "C"]
-a = ["D.postgres", "D.mysql"]
+a = ["D.postgres"]
 b = ["C.sqlite.memory", "C.sqlite.wal"]
 reason = "context-does-not-apply"
 why = "SQLite storage modes"
@@ -115,7 +115,7 @@ why = "SQLite storage modes"
 [[exclude]]
 id = "DC-4"
 axes = ["D", "C"]
-a = ["D.sqlite", "D.mysql"]
+a = ["D.sqlite"]
 b = ["C.pg.schema"]
 reason = "context-does-not-apply"
 why = "search_path is PostgreSQL's; a MySQL schema is a database"
@@ -124,7 +124,7 @@ why = "search_path is PostgreSQL's; a MySQL schema is a database"
 id = "DE-1"
 axes = ["D", "E"]
 a = ["D.sqlite"]
-b = ["E.conn.*", "E.net.delay", "E.server.restart", "E.server.down", "E.packet_too_large"]
+b = ["E.conn.*", "E.net.delay", "E.server.restart", "E.server.down"]
 reason = "fault-not-injectable"
 why = "in-process database, no socket (§5A.5)"
 
@@ -139,34 +139,18 @@ why = "one writer, no deadlock detector, no statement timeout; the SQLite forms 
 [[exclude]]
 id = "DE-3"
 axes = ["D", "E"]
-a = ["D.postgres", "D.mysql"]
+a = ["D.postgres"]
 b = ["E.sqlite.busy", "E.sqlite.busy_snapshot"]
 reason = "dialect-lacks-feature"
 why = "SQLite result codes"
 
 [[exclude]]
-id = "DE-4"
-axes = ["D", "E"]
-a = ["D.mysql"]
-b = ["E.serialization_failure"]
-reason = "dialect-lacks-feature"
-why = "InnoDB SERIALIZABLE blocks and deadlocks (1213, 1205) instead of failing serialisation; those are E.deadlock and E.lock_timeout"
-
-[[exclude]]
 id = "DE-5"
 axes = ["D", "E"]
-a = ["D.sqlite", "D.mysql"]
+a = ["D.sqlite"]
 b = ["E.violation.exclusion"]
 reason = "dialect-lacks-feature"
 why = "exclusion constraints are PostgreSQL's"
-
-[[exclude]]
-id = "DE-6"
-axes = ["D", "E"]
-a = ["D.postgres"]
-b = ["E.packet_too_large"]
-reason = "fault-not-injectable"
-why = "no settable packet limit below the 1 GiB field limit, which is outside S"
 
 # ---- F × C
 [[exclude]]
@@ -503,14 +487,14 @@ why = "long results × cuts and timeouts"
 id = "SE-3"
 axes = ["S", "E"]
 a = ["S.str.large_1mb", "S.blob.edge", "S.json.structure"]
-b = ["E.conn.drop_mid_stmt", "E.conn.drop_mid_result", "E.packet_too_large"]
+b = ["E.conn.drop_mid_stmt", "E.conn.drop_mid_result"]
 why = "large values span packets"
 
 [[allow]]
 id = "SE-4"
 axes = ["S", "E"]
 a = ["S.bulk.sizes", "S.in.over_bind_limit", "S.wide.120cols"]
-b = ["E.conn.drop_mid_stmt", "E.conn.drop_mid_tx", "E.violation.unique", "E.violation.not_null", "E.deadlock", "E.stmt_timeout", "E.packet_too_large"]
+b = ["E.conn.drop_mid_stmt", "E.conn.drop_mid_tx", "E.violation.unique", "E.violation.not_null", "E.deadlock", "E.stmt_timeout"]
 why = "chunked statements × failure in chunk k"
 
 [[allow]]

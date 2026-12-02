@@ -32,7 +32,7 @@ Ten tables. Logical types per CONVENTIONS section 7. Revenue columns are **[sqli
 | Column | Type | Null | Default | Notes |
 |---|---|---|---|---|
 | id | id | no | | PK |
-| domain | string(253) | no | | U; lowercase; MySQL `utf8mb4_0900_bin` |
+| domain | string(253) | no | | U; lowercase |
 | name | string(100) | no | | |
 | time_zone | string(64) | no | `'UTC'` | IANA |
 | currency | string(3) | no | `'USD'` | |
@@ -206,7 +206,7 @@ U `(goal_id, visit_id)`.
 | analytics.inv01 | `occurred_on` = UTC date of `occurred_at`. **[dialect variants]** |
 | analytics.inv02 | A visit's `events_count` and `pageviews` equal its events (all, and `name = 'pageview'`); bots included (counters are raw). |
 | analytics.inv03 | An event's `property_id` and `visitor_id` equal its visit's. |
-| analytics.inv04 | A visit's `revenue` = Σ event revenue (NULL as 0); exact on Postgres/MySQL, tolerance 0.00005 on SQLite. |
+| analytics.inv04 | A visit's `revenue` = Σ event revenue (NULL as 0); exact on Postgres, tolerance 0.00005 on SQLite. |
 | analytics.inv05 | `visitors.visits_count` equals their visits; `first_seen_at` ≤ every visit start; `last_seen_at` ≥ every visit start. |
 | analytics.inv06 | A goal conversion's goal and visit belong to the same property. |
 | analytics.inv07 | Funnel step positions are 1..n contiguous. |
@@ -305,7 +305,7 @@ With `S.rows.empty`, properties, goals, funnels and funnel steps keep their anch
 
 ## 6. Workload steps
 
-Unless stated: property 1, bots excluded, range `[2024-12-01T00:00:00Z, NOW)` called **R**. "UTC day expression": Postgres `CAST(occurred_at AS date)`, MySQL `DATE(occurred_at)`, SQLite `date(occurred_at)`. Ratios are printed as numerator and denominator.
+Unless stated: property 1, bots excluded, range `[2024-12-01T00:00:00Z, NOW)` called **R**. "UTC day expression": Postgres `CAST(occurred_at AS date)`, SQLite `date(occurred_at)`. Ratios are printed as numerator and denominator.
 
 ### Reads
 
@@ -313,13 +313,13 @@ Unless stated: property 1, bots excluded, range `[2024-12-01T00:00:00Z, NOW)` ca
 
 **analytics.02 pageviews_by_day**. In: R. Does: group by the UTC day expression. Out: `[{"day","pageviews","visitors"}]`. Order: total, day. Days without events are absent.
 
-**analytics.03 gap_filled_series**. In: R. Does: a recursive CTE generating every day in R (dialect date arithmetic: Postgres `day + 1`, MySQL `DATE_ADD(day, INTERVAL 1 DAY)`, SQLite `date(day, '+1 day')`), `LEFT JOIN` the per-day counts, `COALESCE` to 0. Out: as analytics.02 but every day present. **[dialect-specific SQL]**; MySQL `cte_max_recursion_depth` (1000) bounds the range.
+**analytics.03 gap_filled_series**. In: R. Does: a recursive CTE generating every day in R (dialect date arithmetic: Postgres `day + 1`, SQLite `date(day, '+1 day')`), `LEFT JOIN` the per-day counts, `COALESCE` to 0. Out: as analytics.02 but every day present. **[dialect-specific SQL]**; MySQL `cte_max_recursion_depth` (1000) bounds the range.
 
-**analytics.04 hourly_buckets**. In: `[2024-12-31T00:00:00Z, NOW)`. Does: group by UTC hour start (Postgres `date_trunc('hour', occurred_at)`, MySQL `DATE_FORMAT(occurred_at, '%Y-%m-%d %H:00:00')`, SQLite `strftime('%Y-%m-%d %H:00:00', occurred_at)`), all event names. Out: `[{"hour":<timestamp>,"events"}]`. Order: total, hour.
+**analytics.04 hourly_buckets**. In: `[2024-12-31T00:00:00Z, NOW)`. Does: group by UTC hour start (Postgres `date_trunc('hour', occurred_at)`, SQLite `strftime('%Y-%m-%d %H:00:00', occurred_at)`), all event names. Out: `[{"hour":<timestamp>,"events"}]`. Order: total, hour.
 
 **analytics.05 local_day_buckets**. In: property 1 (`America/Los_Angeles`), local dates 2024-11-02..2024-11-04. Does: compute each local day's UTC bounds in the application (2024-11-03 is 25 hours long), then one range-count query per day. Out: `[{"local_day","utc_start","utc_end","pageviews"}]`. Order: total, local_day. Cov: S.time.dst, S.time.range, S.time.precision.
 
-**analytics.06 iso_week_buckets**. In: property 1, `[2024-12-16, 2025-01-06)`. Does: group pageviews by ISO week in SQL: Postgres `to_char(occurred_at, 'IYYY-"W"IW')`, MySQL `CONCAT(YEARWEEK(occurred_at, 3) DIV 100, '-W', LPAD(YEARWEEK(occurred_at, 3) MOD 100, 2, '0'))`, SQLite (3.46+ supports `%G`/`%V`) `strftime('%G-W%V', occurred_at)`; for older SQLite the bucket is computed in the application (**unverified** which SQLite version each side links). Out: `[{"week","pageviews"}]`. Order: total, week. 2024-12-31 belongs to `2025-W01`. **[dialect-specific SQL]**.
+**analytics.06 iso_week_buckets**. In: property 1, `[2024-12-16, 2025-01-06)`. Does: group pageviews by ISO week in SQL: Postgres `to_char(occurred_at, 'IYYY-"W"IW')`, SQLite (3.46+ supports `%G`/`%V`) `strftime('%G-W%V', occurred_at)`; for older SQLite the bucket is computed in the application (**unverified** which SQLite version each side links). Out: `[{"week","pageviews"}]`. Order: total, week. 2024-12-31 belongs to `2025-W01`. **[dialect-specific SQL]**.
 
 **analytics.07 top_pages**. In: R, limit 10. Does: group by `path` (binary: `/Pricing` ≠ `/pricing`). Out: `[{"path","pageviews","visitors"}]`. Order: total, pageviews desc, path (binary). Cov: S.uni.normalization, S.uni.astral (NFC/NFD distinct).
 
@@ -353,7 +353,7 @@ Unless stated: property 1, bots excluded, range `[2024-12-01T00:00:00Z, NOW)` ca
 
 **analytics.22 replica_write_rejected**. In: insert one event through the replica connection. Out: `{"error":"read_only"}`. Cov: C.replica.
 
-**analytics.23 json_property_filter**. In: key `plan`, value `pro`. Does: count events whose `properties` has that string value (Postgres `properties->>'plan' = 'pro'`, MySQL `JSON_UNQUOTE(JSON_EXTRACT(properties, '$.plan')) = 'pro'`, SQLite `json_extract(properties, '$.plan') = 'pro'`); then key `a.b` (needs path quoting `'$."a.b"'`). Out: `{"plan","dotted"}`. **[dialect-specific SQL]**. Cov: S.json.structure.
+**analytics.23 json_property_filter**. In: key `plan`, value `pro`. Does: count events whose `properties` has that string value (Postgres `properties->>'plan' = 'pro'`, SQLite `json_extract(properties, '$.plan') = 'pro'`); then key `a.b` (needs path quoting `'$."a.b"'`). Out: `{"plan","dotted"}`. **[dialect-specific SQL]**. Cov: S.json.structure.
 
 **analytics.24 exists_and_count**. In: property 4 and property 1. Does: `EXISTS` of any event, and `COUNT(*)` with a `LIMIT 1001` cap (`SELECT COUNT(*) FROM (SELECT 1 … LIMIT 1001)`). Out: `{"p4":{"any","capped_count"},"p1":{…}}`. Cov: S.rows.empty, S.rows.single.
 
@@ -373,7 +373,7 @@ Unless stated: property 1, bots excluded, range `[2024-12-01T00:00:00Z, NOW)` ca
 
 **analytics.31 ingest_batch**. In: 1,000 events for property 1, generated by formula: event k (0-based) has visitor `1 + (k mod 3)`, `occurred_at = NOW − (1000 − k) × 1 s`, name `pageview` unless `k mod 50 = 0` (`purchase`, revenue `k / 10000` at scale 4), path `/p/<k mod 37>`, every other column NULL or default. Does: one transaction: sessionise per 2.11 (open or create visits), insert the events with multi-row `INSERT` in chunks of 500 rows (30 columns × 500 = 15,000 binds), update visit counters, revenue, `last_seen_at` with SQL increments, visitors `visits_count` for new visits. Out: `{"inserted","new_visits","touched_visits"}`. Cov: bulk insert, no-taxonomy-id:wide-30col.
 
-**analytics.32 visitor_upsert**. In: 20 anonymous ids: 10 existing (visitors 1-6 and 4 shape visitors) and 10 new; `seen_at = NOW`. Does: one upsert keyed on `(property_id, anonymous_id)`: insert with `first_seen_at = last_seen_at = NOW`, or update `last_seen_at` to the later of stored and new (Postgres `GREATEST(visitors.last_seen_at, excluded.last_seen_at)`, MySQL `GREATEST(last_seen_at, VALUES(last_seen_at))` or the 8.0.19+ alias form, SQLite scalar `max(visitors.last_seen_at, excluded.last_seen_at)` on text timestamps (valid because the format sorts lexicographically)). Out: `{"inserted","updated"}` from a pre-select. **[dialect-specific SQL]**.
+**analytics.32 visitor_upsert**. In: 20 anonymous ids: 10 existing (visitors 1-6 and 4 shape visitors) and 10 new; `seen_at = NOW`. Does: one upsert keyed on `(property_id, anonymous_id)`: insert with `first_seen_at = last_seen_at = NOW`, or update `last_seen_at` to the later of stored and new (Postgres `GREATEST(visitors.last_seen_at, excluded.last_seen_at)` or the 8.0.19+ alias form, SQLite scalar `max(visitors.last_seen_at, excluded.last_seen_at)` on text timestamps (valid because the format sorts lexicographically)). Out: `{"inserted","updated"}` from a pre-select. **[dialect-specific SQL]**.
 
 **analytics.33 rollup_rebuild_day**. In: property 1, day 2024-12-31. Does: one transaction: delete all rollups of the day, then `INSERT … SELECT` the five metrics with dimension `''` and `path:` dimensions from events. Out: `{"deleted","inserted"}`.
 
@@ -381,7 +381,7 @@ Unless stated: property 1, bots excluded, range `[2024-12-01T00:00:00Z, NOW)` ca
 
 **analytics.35 concurrent_rollup_upsert**. In: 8 concurrent tasks each running analytics.34 with + 1 on a key that does not exist yet (day 2025-01-01, dimension `path:/new`). Out: `{"value"}` read back. MySQL `INSERT … ON DUPLICATE KEY UPDATE` can deadlock on concurrent first inserts (gap locks): CONVENTIONS section 9 retries. Cov: C.conc.8, E.race.unique, E.deadlock (MySQL only).
 
-**analytics.36 close_stale_visits**. In: NOW. Does: one `UPDATE` closing open visits whose last event is more than 30 minutes before NOW: `ended_at` = last event time (correlated `MAX`), `duration_s`, `bounced` (2.11; `duration_s` uses dialect expressions for seconds between timestamps: Postgres `EXTRACT(EPOCH FROM …)`, MySQL `TIMESTAMPDIFF(SECOND, …)`, SQLite `CAST((julianday(a) − julianday(b)) * 86400 AS INTEGER)` (floating; **[dialect variant]**, results compared per dialect)). Out: `{"closed"}`.
+**analytics.36 close_stale_visits**. In: NOW. Does: one `UPDATE` closing open visits whose last event is more than 30 minutes before NOW: `ended_at` = last event time (correlated `MAX`), `duration_s`, `bounced` (2.11; `duration_s` uses dialect expressions for seconds between timestamps: Postgres `EXTRACT(EPOCH FROM …)`, SQLite `CAST((julianday(a) − julianday(b)) * 86400 AS INTEGER)` (floating; **[dialect variant]**, results compared per dialect)). Out: `{"closed"}`.
 
 **analytics.37 retention_purge**. In: NOW; property 2 (365 days) and 3 (30 days). Does: batches of 5,000 events by id with `occurred_at < NOW − retention_days`, each batch its own transaction; then delete visits with no remaining events and fix `visits_count`; delete rollups older than the cutoff. Out: `{"events_deleted","visits_deleted","rollups_deleted","batches"}`. Cov: batched deletes, S.rows.large_1e6.
 
@@ -419,8 +419,8 @@ Unless stated: property 1, bots excluded, range `[2024-12-01T00:00:00Z, NOW)` ca
 
 - Date and time SQL differs in steps 02, 03, 04, 06, 36 and invariant inv01. These steps are **[dialect-specific SQL]**; outputs must still agree across dialects except where noted (36 on SQLite).
 - SQLite stores timestamps as text: range comparisons are lexicographic and correct only with one fixed format (CONVENTIONS section 7).
-- `SUM` of `bigint`: Postgres returns `numeric`, MySQL `DECIMAL`, SQLite raises "integer overflow": analytics.19 sums in the application.
-- `GREATEST` (Postgres, MySQL) vs scalar `max` (SQLite) in upserts (32). MySQL `VALUES()` in `ON DUPLICATE KEY UPDATE` is deprecated since 8.0.20 in favour of row aliases.
+- `SUM` of `bigint`: Postgres returns `numeric`, SQLite raises "integer overflow": analytics.19 sums in the application.
+- `GREATEST` (Postgres) vs scalar `max` (SQLite) in upserts (32). MySQL `VALUES()` in `ON DUPLICATE KEY UPDATE` is deprecated since 8.0.20 in favour of row aliases.
 - MySQL `cte_max_recursion_depth` 1000 bounds analytics.03.
-- The replica (21, 22) exists only on Postgres and MySQL; on SQLite a second read-only connection (`mode=ro`) stands in.
+- The replica (21, 22) exists only on Postgres; on SQLite a second read-only connection (`mode=ro`) stands in.
 - `daily_rollups.dimension` uses `''` instead of NULL because a PK column cannot be NULL; ORMs that map empty strings to NULL break this.

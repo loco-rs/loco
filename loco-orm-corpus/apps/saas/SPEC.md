@@ -33,7 +33,7 @@ Eleven tables. Types are the logical types of CONVENTIONS section 7. "PK" = prim
 |---|---|---|---|---|
 | id | id | no | | PK |
 | name | string(255) | no | | |
-| subdomain | string(63) | no | | U `index_accounts_on_subdomain`; `CHECK (subdomain = lower(subdomain))`; MySQL collation `utf8mb4_0900_bin` |
+| subdomain | string(63) | no | | U `index_accounts_on_subdomain`; `CHECK (subdomain = lower(subdomain))` |
 | plan | enum_str(free, team, business, enterprise) | no | `'free'` | |
 | status | enum_int{0: active, 1: suspended, 2: cancelled} | no | `0` | Rails-style integer enum |
 | seats_limit | int | yes | | NULL = unlimited; not enforced by the database (overage is billed) |
@@ -185,7 +185,7 @@ PK `(issue_id, label_id)` (S.key.composite2: composite of 2).
 | account_id | ref → accounts | no | | FK CASCADE; IX `(account_id, email)` |
 | email | string(255) | no | | |
 | role | enum_str(admin, member, guest) | no | | |
-| token | string(32) | no | | U; MySQL collation `utf8mb4_0900_bin` |
+| token | string(32) | no | | U |
 | invited_by_id | ref → users | no | | FK CASCADE |
 | expires_at | timestamp | no | | |
 | accepted_at | timestamp | yes | | |
@@ -442,7 +442,7 @@ Notation: **In** inputs; **Does** what the step executes; **Out** the printed va
 
 **saas.19 distinct_people**. In: account 1. Does: `COUNT(DISTINCT reporter_id)` and `COUNT(DISTINCT assignee_id)` (NULLs not counted) over live issues. Out: `{"reporters","assignees"}`.
 
-**saas.20 points_closed_by_day**. In: account 1, closed in `[2025-02-24T00:00:00Z, 2025-03-10T00:00:00Z)`. Does: live issues with `closed_at` in range, grouped by the UTC date of `closed_at` (Postgres `closed_at::date`, MySQL `DATE(closed_at)`, SQLite `date(closed_at)`: **dialect-specific**), `SUM(estimate_points)` (NULL estimates ignored; a day whose estimates are all NULL prints `"0.0"`) and count. Out: `[{"day","issues","points"}]` with points at scale 1. Order: total, day. Cov: S.dec.precision.
+**saas.20 points_closed_by_day**. In: account 1, closed in `[2025-02-24T00:00:00Z, 2025-03-10T00:00:00Z)`. Does: live issues with `closed_at` in range, grouped by the UTC date of `closed_at` (Postgres `closed_at::date`, SQLite `date(closed_at)`: **dialect-specific**), `SUM(estimate_points)` (NULL estimates ignored; a day whose estimates are all NULL prints `"0.0"`) and count. Out: `[{"day","issues","points"}]` with points at scale 1. Order: total, day. Cov: S.dec.precision.
 
 **saas.21 created_on_local_day**. In: user 1 (time zone America/New_York), account 1, local date 2025-03-09. Does: compute the UTC range of that local day in the application (`[2025-03-09T05:00:00Z, 2025-03-10T04:00:00Z)`; the day has 23 hours), then select live issues of the account with `created_at` in it. Out: `{"from","to","issue_ids":[...]}`. Order: total, id. Cov: S.time.dst, S.time.range, S.time.precision (anchors 8, 9, 11 in; 10, 12 out).
 
@@ -450,7 +450,7 @@ Notation: **In** inputs; **Does** what the step executes; **Out** the printed va
 
 ### Writes
 
-**saas.23 create_issue**. In: account 1, project 1, user 1 (reporter), title `Fix login redirect`, priority 1. Does, in one transaction: lock the project row (`SELECT .. FOR UPDATE` on Postgres/MySQL; on SQLite the transaction is begun `IMMEDIATE`); `number = next_issue_number`; insert the issue (`status open`, `lock_version 0`, timestamps NOW); `next_issue_number + 1` and `issues_count + 1` on the project (values computed in the application and written as values, see saas.24); insert audit event (`account 1`, `User 1`, `issue.created`, subject the new issue, `audited_changes = {"priority":[null,1],"status":[null,"open"],"title":[null,"Fix login redirect"]}`, ip and request NULL, created_at NOW). Out: `{"id","number","project_issues_count","project_next_issue_number"}`. State: issues +1, projects updated, audit +1. Cov: C.tx.
+**saas.23 create_issue**. In: account 1, project 1, user 1 (reporter), title `Fix login redirect`, priority 1. Does, in one transaction: lock the project row (`SELECT .. FOR UPDATE` on Postgres; on SQLite the transaction is begun `IMMEDIATE`); `number = next_issue_number`; insert the issue (`status open`, `lock_version 0`, timestamps NOW); `next_issue_number + 1` and `issues_count + 1` on the project (values computed in the application and written as values, see saas.24); insert audit event (`account 1`, `User 1`, `issue.created`, subject the new issue, `audited_changes = {"priority":[null,1],"status":[null,"open"],"title":[null,"Fix login redirect"]}`, ip and request NULL, created_at NOW). Out: `{"id","number","project_issues_count","project_next_issue_number"}`. State: issues +1, projects updated, audit +1. Cov: C.tx.
 
 **saas.24 create_issue_number_overflow**. In: account 6, project 8 (`next_issue_number = 2147483647`), user 9, title `One too many`. Does: as saas.23. The issue gets number 2147483647; the new `next_issue_number` 2147483648 does not fit `int`. Out: `{"error":"out_of_range"}`. State: unchanged (rolled back). Note: SQLite would store the value; the error must come from the client (ActiveRecord raises its range error before sending, so the Ruby side raises on all three dialects). Cov: S.int.bounds, S.int.overflow, C.tx.
 
@@ -506,7 +506,7 @@ Notation: **In** inputs; **Does** what the step executes; **Out** the printed va
 
 ## 8. Dialect flags and open questions
 
-- **`lower()` on SQLite is ASCII-only.** The unique index on `lower(email)` therefore does not unify `JOSÉ@acme.test` and `josé@acme.test` on SQLite, while Postgres (locale-dependent) and MySQL do. The S.uni.normalization, S.uni.astral, S.uni.bidi_invisible shape inserts both, which fails on Postgres/MySQL. Resolution: `gen.rs` inserts the second only on SQLite, and saas.inv14 / any case-insensitive step is compared per dialect only. Flagged as a real cross-dialect hazard.
+- **`lower()` on SQLite is ASCII-only.** The unique index on `lower(email)` therefore does not unify `JOSÉ@acme.test` and `josé@acme.test` on SQLite, while Postgres (locale-dependent) and MySQL do. The S.uni.normalization, S.uni.astral, S.uni.bidi_invisible shape inserts both, which fails on Postgres. Resolution: `gen.rs` inserts the second only on SQLite, and saas.inv14 / any case-insensitive step is compared per dialect only. Flagged as a real cross-dialect hazard.
 - **MySQL `utf8mb4_0900_ai_ci` is accent- and case-insensitive**, so `labels (account_id, lower(name))` also treats `ünïcödé` and `unicode` as equal there. `gen.rs` must not generate such pairs within one account; spec divergence logged as a dialect property.
 - Partial unique indexes have a MySQL generated-column variant (2.3, 2.4); the migration DSL must express both (or raw SQL).
 - `issues.body` needs `MEDIUMTEXT` on MySQL for the 1 MiB shape.

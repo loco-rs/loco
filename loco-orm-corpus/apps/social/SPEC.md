@@ -116,7 +116,7 @@ U `(user_id, post_id)`.
 | Column | Type | Null | Default | Notes |
 |---|---|---|---|---|
 | id | id | no | | PK |
-| name | string(100) | no | | U; stored lowercase ASCII (2.13); MySQL `utf8mb4_0900_bin` |
+| name | string(100) | no | | U; stored lowercase ASCII (2.13) |
 | posts_count | int | no | `0` | |
 | created_at | timestamp | no | | |
 
@@ -381,7 +381,7 @@ Every read applies V (2.12) for the stated viewer. "Post JSON" = `{"id","author"
 
 **social.34 concurrent_mutual_follow**. In: 2 concurrent tasks: 5 follows 7, and 7 follows 5 (both public). Each transaction increments counters on both users in ascending user id order, so no deadlock is possible. Out: `{"committed","followers":{"5","7"}}`. Cov: C.conc.2.
 
-**social.35 concurrent_follow_deadlock_naive**. In: as social.34, but each task increments the followee first, then the follower, after a barrier between the two updates. Postgres and MySQL detect a deadlock; CONVENTIONS section 9 retries. Out: `{"committed","deadlocks_observed"}`. **Not applicable on SQLite.** Cov: E.deadlock.
+**social.35 concurrent_follow_deadlock_naive**. In: as social.34, but each task increments the followee first, then the follower, after a barrier between the two updates. Postgres detect a deadlock; CONVENTIONS section 9 retries. Out: `{"committed","deadlocks_observed"}`. **Not applicable on SQLite.** Cov: E.deadlock.
 
 **social.36 delete_post_tombstone**. In: post 1 by user 1. Does: transaction: `body NULL`, `deleted_at = NOW`; delete its `post_hashtags` (decrement `posts_count` per hashtag) and mentions; `posts_count − 1` on the author; parent `replies_count − 1` if it is a reply; timeline entries of the post deleted. Reposts and replies remain. Out: `{"hashtags_detached","timeline_removed"}`.
 
@@ -415,4 +415,4 @@ Every read applies V (2.12) for the stated viewer. "Post JSON" = `{"id","author"
 - `lower()` on usernames is safe on all three because usernames are ASCII by validation.
 - Bind-parameter limits for social.21: Postgres 65,535; SQLite 32,766 (default `SQLITE_MAX_VARIABLE_NUMBER` since 3.32); MySQL 65,535 prepared placeholders.
 - Fan-out on write grows `timeline_entries` quadratically with the celebrity user at scale 100; `gen.rs` caps at 800 per user (5.3), matching social.41.
-- Counter updates touching two users lock rows in ascending id order (social.34) on Postgres and MySQL.
+- Counter updates touching two users lock rows in ascending id order (social.34) on Postgres.

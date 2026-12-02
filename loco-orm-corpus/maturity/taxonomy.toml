@@ -5,7 +5,7 @@
 #   * A value's full id is "<axis>.<key>", e.g. "F.find.by_key", "S.rows.empty".
 #   * An S value is a CLASS with mandatory `members`. A run may emit the S tag only if its
 #     generator produced every member applicable to the dialect (a member carrying
-#     "[pg]" / "[mysql]" / "[sqlite]" is required on that dialect only).
+#     "[pg]" / "[sqlite]" is required on that dialect only).
 #   * `expect` on an S value is the classification the edge generator asserts (§5A.4):
 #     exact | reject:<Error variant> | normalise:<declared rule> | per-dialect (see members).
 #     It is a classification, not an expected test value: values come from the recorded
@@ -18,7 +18,7 @@ frozen = false
 date = "2026-12-02"
 axes = ["F", "D", "S", "C", "E", "A"]
 coverage_levels = ["1-way", "2-way", "3-way:F*D*S"]
-dialect_versions = "postgres 16.15, mysql 8.4.13 (STATE.json probes); sqlite = the library sqlx bundles (version UNVERIFIED, recorded per round)"
+dialect_versions = "postgres 16.15 (STATE.json probes); sqlite = the library sqlx bundles (version UNVERIFIED, recorded per round)"
 
 # --------------------------------------------------------------------------------------
 # Facets: the vocabulary that links F to S. (F, S) is applicable iff F.in ∩ S.facets ≠ ∅,
@@ -122,7 +122,7 @@ implicit_in = { rule = "every F whose op is not 'type' also has facet 'ident'" }
 "filter.exists_subquery" = { op = "node", in = ["rows"], def = "EXISTS (correlated subquery)" }
 "filter.column_cmp"      = { op = "node", in = ["value", "null"], def = "column compared with another column in scope" }
 "filter.json_path"       = { op = "node", in = ["json", "null"], def = "predicate on a JSON path" }
-"filter.array_contains"  = { op = "node", in = ["array", "null"], unsup = ["sqlite", "mysql"], def = "array membership / containment" }
+"filter.array_contains"  = { op = "node", in = ["array", "null"], unsup = ["sqlite"], def = "array membership / containment" }
 "filter.raw"             = { op = "node", in = ["str"], def = "raw SQL fragment with binds (escape hatch)" }
 # --- order / page / distinct
 "order.by"          = { op = "node", in = ["ord", "sort", "null"], def = "ORDER BY columns asc/desc" }
@@ -135,7 +135,7 @@ implicit_in = { rule = "every F whose op is not 'type' also has facet 'ident'" }
 "page.paginate"     = { op = "single_read", in = ["page", "rows", "sort"], multi = true, def = "page + total count" }
 "page.keyset"       = { op = "single_read", in = ["page", "sort", "key", "null"], def = "cursor pagination under a total order" }
 "page.distinct"     = { op = "node", in = ["dedupe", "null", "str"], def = "SELECT DISTINCT" }
-"page.distinct_on"  = { op = "node", in = ["dedupe", "sort"], unsup = ["sqlite", "mysql"], def = "DISTINCT ON (columns)" }
+"page.distinct_on"  = { op = "node", in = ["dedupe", "sort"], unsup = ["sqlite"], def = "DISTINCT ON (columns)" }
 # --- aggregates
 "agg.count"          = { op = "single_read", in = ["rows", "null", "soft"], def = "COUNT(*) / COUNT(column)" }
 "agg.count_distinct" = { op = "single_read", in = ["rows", "null", "dedupe"], def = "COUNT(DISTINCT column)" }
@@ -193,7 +193,7 @@ implicit_in = { rule = "every F whose op is not 'type' also has facet 'ident'" }
 "preload.filtered"      = { op = "preload", in = ["tree", "fanout", "sort", "page"], multi = true, def = "eager-load with conditions / order on the relation" }
 "preload.count"         = { op = "preload", in = ["fanout", "soft", "rows"], multi = true, def = "count of related rows per parent" }
 # --- writes
-"write.create"      = { op = "single_write", in = ["value", "null", "blob", "json", "default", "model", "key"], faults = ["violation.unique", "violation.fk", "violation.not_null", "violation.check", "violation.exclusion", "packet_too_large", "conn.drop_mid_result", "read_only_write"], def = "insert one row from the generated create shape; returns the model" }
+"write.create"      = { op = "single_write", in = ["value", "null", "blob", "json", "default", "model", "key"], faults = ["violation.unique", "violation.fk", "violation.not_null", "violation.check", "violation.exclusion", "conn.drop_mid_result", "read_only_write"], def = "insert one row from the generated create shape; returns the model" }
 "write.update"      = { op = "single_write", in = ["value", "null", "blob", "json", "key", "model"], faults = ["violation.unique", "violation.fk", "violation.not_null", "violation.check", "schema.changed_under_cache"], def = "typed changeset; writes changed columns plus updated_at" }
 "write.update_all"  = { op = "single_write", in = ["rows", "value", "null", "soft"], def = "UPDATE over a filtered set; returns affected rows" }
 "write.increment"   = { op = "single_write", in = ["arith", "int", "dec"], faults = ["race.lost_update"], def = "atomic column = column ± n" }
@@ -201,7 +201,7 @@ implicit_in = { rule = "every F whose op is not 'type' also has facet 'ident'" }
 "write.delete_all"  = { op = "single_write", in = ["rows", "soft"], faults = ["violation.fk"], def = "DELETE over a filtered set" }
 "write.timestamps"  = { op = "single_write", in = ["time"], def = "created_at / updated_at maintenance" }
 "write.touch"       = { op = "single_write", in = ["time", "key"], def = "set updated_at only" }
-"bulk.insert_many"  = { op = "bulk_write", in = ["bulk", "value", "null", "default", "key"], multi = true, faults = ["violation.unique", "violation.not_null", "packet_too_large", "conn.drop_during_commit", "deadlock"], def = "multi-row insert, chunked under the bind limit" }
+"bulk.insert_many"  = { op = "bulk_write", in = ["bulk", "value", "null", "default", "key"], multi = true, faults = ["violation.unique", "violation.not_null", "conn.drop_during_commit", "deadlock"], def = "multi-row insert, chunked under the bind limit" }
 "bulk.upsert"       = { op = "single_write", in = ["key", "value", "default", "dedupe"], faults = ["race.unique", "deadlock"], def = "insert or update on a conflict target" }
 "bulk.upsert_many"  = { op = "bulk_write", in = ["bulk", "key", "value", "default", "dedupe"], multi = true, faults = ["race.unique", "deadlock"], def = "multi-row upsert, chunked" }
 # --- soft delete
@@ -250,7 +250,7 @@ implicit_in = { rule = "every F whose op is not 'type' also has facet 'ident'" }
 "type.uuid"     = { op = "type", in = ["key"], def = "uuid" }
 "type.json"     = { op = "type", in = ["json"], def = "json / jsonb" }
 "type.enum"     = { op = "type", in = ["enumv"], def = "enum (native on postgres, checked text elsewhere)" }
-"type.array"    = { op = "type", in = ["array"], unsup = ["sqlite", "mysql"], def = "array of a scalar type" }
+"type.array"    = { op = "type", in = ["array"], unsup = ["sqlite"], def = "array of a scalar type" }
 "type.option"   = { op = "type", in = ["null"], def = "nullable wrapper of any column type" }
 "type.id"       = { op = "type", in = ["key"], def = "Id<M> typed key newtype" }
 # --- migrations (§1.5 operation list) and the runner
@@ -280,7 +280,6 @@ implicit_in = { rule = "every F whose op is not 'type' also has facet 'ident'" }
 [D.values]
 sqlite   = { def = "SQLite through sqlx-sqlite; file database unless C.sqlite.memory", bind_limit = 32766, bind_limit_note = "SQLITE_MAX_VARIABLE_NUMBER default since 3.32; the bundled library's value is UNVERIFIED and is probed at round start" }
 postgres = { def = "PostgreSQL 16 through sqlx-postgres, extended protocol", bind_limit = 65535, bind_limit_note = "Bind message carries the parameter count as int16 (protocol); UNVERIFIED against sqlx source" }
-mysql    = { def = "MySQL 8.4 through sqlx-mysql, InnoDB, strict sql_mode, utf8mb4", bind_limit = 65535, bind_limit_note = "prepared-statement placeholder limit; UNVERIFIED" }
 
 # ======================================================================================
 # Axis S — data shape. Each value: facets, members (mandatory contents), expect,
@@ -732,15 +731,15 @@ expect = "exact"
 "savepoint.d1"      = { kind = "executor", def = "savepoint depth 1 inside a transaction", params = "depth = 1" }
 "savepoint.d2"      = { kind = "executor", def = "savepoint depth 2", params = "depth = 2; inner rolled back, outer committed, and the reverse" }
 "savepoint.d5"      = { kind = "executor", def = "savepoint depth 5", params = "depth = 5; rollback at depth 3 discards 3..5 only" }
-"tx.repeatable_read" = { kind = "isolation", def = "transaction at REPEATABLE READ", params = "set at begin", d = ["postgres", "mysql"] }
-"tx.serializable"   = { kind = "isolation", def = "transaction at SERIALIZABLE", params = "set at begin", d = ["postgres", "mysql"] }
+"tx.repeatable_read" = { kind = "isolation", def = "transaction at REPEATABLE READ", params = "set at begin", d = ["postgres"] }
+"tx.serializable"   = { kind = "isolation", def = "transaction at SERIALIZABLE", params = "set at begin", d = ["postgres"] }
 "tx.failed"         = { kind = "state", def = "operation issued on a transaction after a statement in it failed", params = "postgres: 25P02 until rollback or rollback-to-savepoint; mysql, sqlite: transaction still usable" }
 "conc.2"            = { kind = "concurrency", def = "2 tasks on one pool", params = "tasks = 2, barrier-choreographed and seeded-random schedules" }
 "conc.8"            = { kind = "concurrency", def = "8 tasks on one pool", params = "tasks = 8 < pool size 10" }
 "conc.32"           = { kind = "concurrency", def = "32 tasks on one pool", params = "tasks = 32 > pool size 10: waiters queue for connections" }
 "pool_size_1"       = { kind = "pool", def = "pool of one connection", params = "max_connections = 1; any nested acquire must time out with PoolTimeout, not hang" }
 "replica"           = { kind = "routing", def = "reader executor", params = "postgres: role with default_transaction_read_only; mysql: SET SESSION TRANSACTION READ ONLY; sqlite: read-only connection (mode=ro) to the same file. No replication lag is modelled." }
-"stmt_timeout"      = { kind = "modifier", def = "statement timeout set and not expiring", params = "100 ms; operations finish below it", d = ["postgres", "mysql"] }
+"stmt_timeout"      = { kind = "modifier", def = "statement timeout set and not expiring", params = "100 ms; operations finish below it", d = ["postgres"] }
 "cancel"            = { kind = "modifier", def = "the operation's future is dropped after k polls", params = "every k from 1 to the poll count of an uncancelled run; cap 64 distinct k per operation, sampled evenly above that" }
 "stream.interleaved" = { kind = "modifier", def = "another operation is issued while a row stream is open", params = "inner operation on the same executor and on the pool; with pool_size_1 the pool variant must fail typed" }
 "stmt_cache.evict"  = { kind = "modifier", def = "more distinct statements than the prepared-statement cache holds", params = "cache capacity 100 (sqlx default, UNVERIFIED); 1,000 distinct statements, then the first again" }
@@ -755,47 +754,46 @@ expect = "exact"
 # expands op × E × dialect). `d` = dialects where it can be injected.
 # ======================================================================================
 [E.values]
-"none"                    = { def = "no fault", op = ["single_read", "streamed_read", "single_write", "bulk_write", "transaction", "savepoint", "preload", "migration"], d = ["sqlite", "postgres", "mysql"] }
+"none"                    = { def = "no fault", op = ["single_read", "streamed_read", "single_write", "bulk_write", "transaction", "savepoint", "preload", "migration"], d = ["sqlite", "postgres"] }
 # connection and server (fault proxy; not injectable on sqlite)
-"conn.drop_before_stmt"   = { def = "idle pooled connection is closed before the next statement is sent", params = "proxy: close all while idle; also server idle timeout", op = ["single_read", "streamed_read", "single_write", "bulk_write", "transaction", "savepoint", "preload", "migration"], d = ["postgres", "mysql"] }
-"conn.drop_mid_stmt"      = { def = "connection cut after the statement is fully sent and before its completion message", params = "proxy: cut on next server message", op = ["single_read", "streamed_read", "single_write", "bulk_write", "transaction", "savepoint", "preload", "migration"], d = ["postgres", "mysql"] }
-"conn.drop_mid_result"    = { def = "connection cut after part of the result rows arrived", params = "proxy: cut after 64 KiB of server data", op = ["single_read", "streamed_read", "preload", "single_write"], d = ["postgres", "mysql"] }
-"conn.drop_mid_tx"        = { def = "connection cut between two statements of an open transaction", params = "proxy: close after statement i of n, every i", op = ["transaction", "savepoint", "bulk_write", "migration"], d = ["postgres", "mysql"] }
-"conn.drop_during_commit" = { def = "connection cut after COMMIT is sent and before its reply", params = "proxy: cut on next server message after COMMIT", op = ["transaction", "bulk_write", "migration"], d = ["postgres", "mysql"] }
-"conn.blackhole"          = { def = "packets silently discarded, no reset", params = "proxy: blackhole for 30 s; the operation must end within the client deadline (5 s)", op = ["single_read", "streamed_read", "single_write", "bulk_write", "transaction", "savepoint", "preload", "migration"], d = ["postgres", "mysql"] }
-"net.delay"               = { def = "latency without loss", params = "proxy: 200 ms per message in both directions; no error expected", op = ["single_read", "streamed_read", "single_write", "bulk_write", "transaction", "savepoint", "preload", "migration"], d = ["postgres", "mysql"] }
-"server.restart"          = { def = "server restarts while an operation is in flight", params = "postgres: pg_terminate_backend on all sessions (57P01) then proxy refuses for 2 s; mysql: KILL all + refuse 2 s. A real process restart is in `omitted`.", op = ["single_read", "streamed_read", "single_write", "bulk_write", "transaction", "savepoint", "preload", "migration"], d = ["postgres", "mysql"] }
-"server.down"             = { def = "connections are refused for the whole operation", params = "proxy: refuse for 5 s > acquire timeout 2 s", op = ["single_read", "streamed_read", "single_write", "bulk_write", "transaction", "savepoint", "preload", "migration"], d = ["postgres", "mysql"] }
+"conn.drop_before_stmt"   = { def = "idle pooled connection is closed before the next statement is sent", params = "proxy: close all while idle; also server idle timeout", op = ["single_read", "streamed_read", "single_write", "bulk_write", "transaction", "savepoint", "preload", "migration"], d = ["postgres"] }
+"conn.drop_mid_stmt"      = { def = "connection cut after the statement is fully sent and before its completion message", params = "proxy: cut on next server message", op = ["single_read", "streamed_read", "single_write", "bulk_write", "transaction", "savepoint", "preload", "migration"], d = ["postgres"] }
+"conn.drop_mid_result"    = { def = "connection cut after part of the result rows arrived", params = "proxy: cut after 64 KiB of server data", op = ["single_read", "streamed_read", "preload", "single_write"], d = ["postgres"] }
+"conn.drop_mid_tx"        = { def = "connection cut between two statements of an open transaction", params = "proxy: close after statement i of n, every i", op = ["transaction", "savepoint", "bulk_write", "migration"], d = ["postgres"] }
+"conn.drop_during_commit" = { def = "connection cut after COMMIT is sent and before its reply", params = "proxy: cut on next server message after COMMIT", op = ["transaction", "bulk_write", "migration"], d = ["postgres"] }
+"conn.blackhole"          = { def = "packets silently discarded, no reset", params = "proxy: blackhole for 30 s; the operation must end within the client deadline (5 s)", op = ["single_read", "streamed_read", "single_write", "bulk_write", "transaction", "savepoint", "preload", "migration"], d = ["postgres"] }
+"net.delay"               = { def = "latency without loss", params = "proxy: 200 ms per message in both directions; no error expected", op = ["single_read", "streamed_read", "single_write", "bulk_write", "transaction", "savepoint", "preload", "migration"], d = ["postgres"] }
+"server.restart"          = { def = "server restarts while an operation is in flight", params = "postgres: pg_terminate_backend on all sessions (57P01) then proxy refuses for 2 s; mysql: KILL all + refuse 2 s. A real process restart is in `omitted`.", op = ["single_read", "streamed_read", "single_write", "bulk_write", "transaction", "savepoint", "preload", "migration"], d = ["postgres"] }
+"server.down"             = { def = "connections are refused for the whole operation", params = "proxy: refuse for 5 s > acquire timeout 2 s", op = ["single_read", "streamed_read", "single_write", "bulk_write", "transaction", "savepoint", "preload", "migration"], d = ["postgres"] }
 # locks and timeouts
-"deadlock"                = { def = "two transactions wait on each other; the database picks a victim", params = "barrier choreography: A locks r1, B locks r2, A wants r2, B wants r1; also two multi-row statements in opposite key order", op = ["single_write", "bulk_write", "transaction", "savepoint"], d = ["postgres", "mysql"] }
+"deadlock"                = { def = "two transactions wait on each other; the database picks a victim", params = "barrier choreography: A locks r1, B locks r2, A wants r2, B wants r1; also two multi-row statements in opposite key order", op = ["single_write", "bulk_write", "transaction", "savepoint"], d = ["postgres"] }
 "serialization_failure"   = { def = "a serializable or repeatable-read transaction cannot be serialised", params = "postgres SQLSTATE 40001, at a statement or at COMMIT", op = ["transaction", "savepoint"], d = ["postgres"] }
-"lock_timeout"            = { def = "waiting for a row or table lock exceeds the limit", params = "postgres lock_timeout = 200 ms (55P03), also NOWAIT; mysql innodb_lock_wait_timeout = 1 s (1205)", op = ["single_read", "single_write", "bulk_write", "transaction", "savepoint", "migration"], d = ["postgres", "mysql"] }
-"stmt_timeout"            = { def = "a statement runs longer than the statement timeout", params = "postgres statement_timeout = 100 ms against pg_sleep / a held lock (57014); mysql max_execution_time = 100 ms (3024), SELECT only", op = ["single_read", "streamed_read", "single_write", "bulk_write", "transaction", "savepoint", "preload", "migration"], d = ["postgres", "mysql"] }
+"lock_timeout"            = { def = "waiting for a row or table lock exceeds the limit", params = "postgres lock_timeout = 200 ms (55P03), also NOWAIT; mysql innodb_lock_wait_timeout = 1 s (1205)", op = ["single_read", "single_write", "bulk_write", "transaction", "savepoint", "migration"], d = ["postgres"] }
+"stmt_timeout"            = { def = "a statement runs longer than the statement timeout", params = "postgres statement_timeout = 100 ms against pg_sleep / a held lock (57014); mysql max_execution_time = 100 ms (3024), SELECT only", op = ["single_read", "streamed_read", "single_write", "bulk_write", "transaction", "savepoint", "preload", "migration"], d = ["postgres"] }
 "sqlite.busy"             = { def = "SQLITE_BUSY: another connection holds the write lock past busy_timeout", params = "second connection holds BEGIN IMMEDIATE; busy_timeout 200 ms; rollback-journal and WAL", op = ["single_read", "streamed_read", "single_write", "bulk_write", "transaction", "savepoint", "preload", "migration"], d = ["sqlite"] }
 "sqlite.busy_snapshot"    = { def = "SQLITE_BUSY_SNAPSHOT: a read transaction tries to write after another connection committed (WAL)", params = "WAL; deferred transaction reads, peer commits, transaction writes; busy_timeout does not help", op = ["transaction", "savepoint"], d = ["sqlite"] }
 # constraint violations (deterministic)
-"violation.unique"        = { def = "unique or primary-key violation", params = "postgres 23505, mysql 1062, sqlite 2067/1555; the error names the constraint or columns where the dialect gives them", op = ["single_write", "bulk_write", "transaction", "savepoint", "migration"], d = ["sqlite", "postgres", "mysql"] }
-"violation.fk"            = { def = "foreign-key violation, on insert of a child and on delete of a parent", params = "postgres 23503 (also at COMMIT for deferred constraints), mysql 1451/1452, sqlite 787 with PRAGMA foreign_keys = ON on every connection", op = ["single_write", "bulk_write", "transaction", "savepoint", "migration"], d = ["sqlite", "postgres", "mysql"] }
-"violation.not_null"      = { def = "NOT NULL violation that reaches the database", params = "postgres 23502, mysql 1048/1364, sqlite 1299; reachable through update_all, raw SQL, drift and migrations", op = ["single_write", "bulk_write", "transaction", "savepoint", "migration"], d = ["sqlite", "postgres", "mysql"] }
-"violation.check"         = { def = "CHECK constraint violation", params = "postgres 23514, mysql 3819, sqlite 275", op = ["single_write", "bulk_write", "transaction", "savepoint", "migration"], d = ["sqlite", "postgres", "mysql"] }
+"violation.unique"        = { def = "unique or primary-key violation", params = "postgres 23505, mysql 1062, sqlite 2067/1555; the error names the constraint or columns where the dialect gives them", op = ["single_write", "bulk_write", "transaction", "savepoint", "migration"], d = ["sqlite", "postgres"] }
+"violation.fk"            = { def = "foreign-key violation, on insert of a child and on delete of a parent", params = "postgres 23503 (also at COMMIT for deferred constraints), mysql 1451/1452, sqlite 787 with PRAGMA foreign_keys = ON on every connection", op = ["single_write", "bulk_write", "transaction", "savepoint", "migration"], d = ["sqlite", "postgres"] }
+"violation.not_null"      = { def = "NOT NULL violation that reaches the database", params = "postgres 23502, mysql 1048/1364, sqlite 1299; reachable through update_all, raw SQL, drift and migrations", op = ["single_write", "bulk_write", "transaction", "savepoint", "migration"], d = ["sqlite", "postgres"] }
+"violation.check"         = { def = "CHECK constraint violation", params = "postgres 23514, mysql 3819, sqlite 275", op = ["single_write", "bulk_write", "transaction", "savepoint", "migration"], d = ["sqlite", "postgres"] }
 "violation.exclusion"     = { def = "exclusion constraint violation", params = "postgres 23P01 (booking overlap)", op = ["single_write", "bulk_write", "transaction"], d = ["postgres"] }
 # races (choreographed with barriers, then seeded random schedules)
-"race.unique"             = { def = "two tasks insert the same unique key concurrently", params = "barrier before INSERT in both tasks; 2 and 8 tasks", op = ["single_write", "bulk_write", "transaction"], d = ["sqlite", "postgres", "mysql"] }
-"race.fk"                 = { def = "a child is inserted while its parent is deleted", params = "barrier after both have read", op = ["single_write", "transaction"], d = ["sqlite", "postgres", "mysql"] }
-"race.stale"              = { def = "two tasks update the same optimistically locked row", params = "both load version v, both update", op = ["single_write", "transaction"], d = ["sqlite", "postgres", "mysql"] }
-"race.lost_update"        = { def = "concurrent increments or read-modify-write of one row", params = "8 tasks × 100 increments; atomic increment and select-for-update forms", op = ["single_write", "transaction"], d = ["sqlite", "postgres", "mysql"] }
-"race.double_claim"       = { def = "concurrent workers claim rows from a queue", params = "8 workers, 1,000 rows, each claimed exactly once", op = ["single_write", "transaction"], d = ["sqlite", "postgres", "mysql"] }
+"race.unique"             = { def = "two tasks insert the same unique key concurrently", params = "barrier before INSERT in both tasks; 2 and 8 tasks", op = ["single_write", "bulk_write", "transaction"], d = ["sqlite", "postgres"] }
+"race.fk"                 = { def = "a child is inserted while its parent is deleted", params = "barrier after both have read", op = ["single_write", "transaction"], d = ["sqlite", "postgres"] }
+"race.stale"              = { def = "two tasks update the same optimistically locked row", params = "both load version v, both update", op = ["single_write", "transaction"], d = ["sqlite", "postgres"] }
+"race.lost_update"        = { def = "concurrent increments or read-modify-write of one row", params = "8 tasks × 100 increments; atomic increment and select-for-update forms", op = ["single_write", "transaction"], d = ["sqlite", "postgres"] }
+"race.double_claim"       = { def = "concurrent workers claim rows from a queue", params = "8 workers, 1,000 rows, each claimed exactly once", op = ["single_write", "transaction"], d = ["sqlite", "postgres"] }
 # pool
-"pool.exhausted"          = { def = "no connection becomes free within the acquire timeout", params = "pool size n, n tasks hold connections, task n+1 acquires; acquire timeout 500 ms", op = ["single_read", "streamed_read", "single_write", "bulk_write", "transaction", "savepoint", "preload", "migration"], d = ["sqlite", "postgres", "mysql"] }
-"pool.closed"             = { def = "the pool is closed while operations are in flight or waiting", params = "close() from a second task", op = ["single_read", "streamed_read", "single_write", "bulk_write", "transaction", "savepoint", "preload", "migration"], d = ["sqlite", "postgres", "mysql"] }
+"pool.exhausted"          = { def = "no connection becomes free within the acquire timeout", params = "pool size n, n tasks hold connections, task n+1 acquires; acquire timeout 500 ms", op = ["single_read", "streamed_read", "single_write", "bulk_write", "transaction", "savepoint", "preload", "migration"], d = ["sqlite", "postgres"] }
+"pool.closed"             = { def = "the pool is closed while operations are in flight or waiting", params = "close() from a second task", op = ["single_read", "streamed_read", "single_write", "bulk_write", "transaction", "savepoint", "preload", "migration"], d = ["sqlite", "postgres"] }
 # session and schema
-"read_only_write"         = { def = "a write reaches a read-only session", params = "the replica context; postgres 25006, mysql 1792, sqlite SQLITE_READONLY (codes UNVERIFIED)", op = ["single_write", "bulk_write", "transaction", "savepoint", "migration"], d = ["sqlite", "postgres", "mysql"] }
-"schema.changed_under_cache" = { def = "DDL changes a table that pooled connections hold prepared statements for", params = "add column; change column type; drop a selected column. postgres 0A000 'cached plan must not change result type', mysql 1615 (UNVERIFIED), sqlite re-prepares", op = ["single_read", "streamed_read", "single_write", "bulk_write", "preload"], d = ["sqlite", "postgres", "mysql"] }
-"packet_too_large"        = { def = "a statement exceeds the server's packet limit", params = "mysql max_allowed_packet lowered to 1 MiB for the session's server; 4 MiB statement (error 1153, UNVERIFIED, or the server closes the connection)", op = ["single_write", "bulk_write"], d = ["mysql"] }
+"read_only_write"         = { def = "a write reaches a read-only session", params = "the replica context; postgres 25006, mysql 1792, sqlite SQLITE_READONLY (codes UNVERIFIED)", op = ["single_write", "bulk_write", "transaction", "savepoint", "migration"], d = ["sqlite", "postgres"] }
+"schema.changed_under_cache" = { def = "DDL changes a table that pooled connections hold prepared statements for", params = "add column; change column type; drop a selected column. postgres 0A000 'cached plan must not change result type', mysql 1615 (UNVERIFIED), sqlite re-prepares", op = ["single_read", "streamed_read", "single_write", "bulk_write", "preload"], d = ["sqlite", "postgres"] }
 # migrations
-"migration.interrupted"   = { def = "the runner dies between two statements of a migration", params = "runner future dropped / connection closed after statement i of n, every i; then a fresh runner starts", op = ["migration"], d = ["sqlite", "postgres", "mysql"] }
-"migration.failed_stmt"   = { def = "a statement in the middle of a migration fails", params = "raw SQL with a syntax error as statement 2 of 3", op = ["migration"], d = ["sqlite", "postgres", "mysql"] }
-"migration.concurrent_runner" = { def = "two runners start on the same database", params = "barrier before lock acquisition; 2 runners", op = ["migration"], d = ["sqlite", "postgres", "mysql"] }
+"migration.interrupted"   = { def = "the runner dies between two statements of a migration", params = "runner future dropped / connection closed after statement i of n, every i; then a fresh runner starts", op = ["migration"], d = ["sqlite", "postgres"] }
+"migration.failed_stmt"   = { def = "a statement in the middle of a migration fails", params = "raw SQL with a syntax error as statement 2 of 3", op = ["migration"], d = ["sqlite", "postgres"] }
+"migration.concurrent_runner" = { def = "two runners start on the same database", params = "barrier before lock acquisition; 2 runners", op = ["migration"], d = ["sqlite", "postgres"] }
 
 # ======================================================================================
 # Axis A — app archetype (§5A.3). The attributes below are PROVISIONAL, read off the
@@ -819,7 +817,7 @@ jobs      = { def = "queue table: SKIP LOCKED, status transitions, retries, conc
 legacy    = { def = "inherited schema: reserved and odd identifiers, non-id keys, composite keys, no timestamps, fixed-width chars, nullable foreign keys, views", uses = ["rel", "preload", "join", "agg"], has = ["ident.reserved", "ident.odd", "key.string", "key.composite", "key.none", "wide"], contexts = ["pg.schema"], faults = ["violation.fk", "violation.not_null", "violation.check", "migration.interrupted", "migration.failed_stmt"] }
 ledger    = { def = "double-entry ledger: sum-to-zero invariant, serializable transactions with retry, savepoints", uses = ["agg", "lock", "rel", "bulk"], has = [], contexts = ["tx.serializable", "tx.repeatable_read", "savepoint.d1", "savepoint.d2", "savepoint.d5", "conc.2", "conc.8", "tx.failed"], faults = ["serialization_failure", "deadlock", "sqlite.busy_snapshot", "conn.drop_during_commit", "conn.drop_mid_tx", "violation.check"] }
 booking   = { def = "reservations: time zones and DST, overlap queries, uniqueness races, date arithmetic", uses = ["rel", "preload", "agg", "lock", "join"], has = [], contexts = ["conc.2", "conc.8", "tz.non_utc", "tx.serializable"], faults = ["race.unique", "violation.exclusion", "violation.unique", "serialization_failure"] }
-messaging = { def = "messages: uuid keys, append-heavy, unread counts, bulk insert and upsert, deep preload", uses = ["rel", "preload", "bulk", "agg", "batch", "join"], has = ["key.uuid", "tree"], contexts = ["conc.2", "conc.8", "stmt_cache.evict"], faults = ["race.unique", "violation.unique", "pool.exhausted", "conn.blackhole", "net.delay", "packet_too_large"] }
+messaging = { def = "messages: uuid keys, append-heavy, unread counts, bulk insert and upsert, deep preload", uses = ["rel", "preload", "bulk", "agg", "batch", "join"], has = ["key.uuid", "tree"], contexts = ["conc.2", "conc.8", "stmt_cache.evict"], faults = ["race.unique", "violation.unique", "pool.exhausted", "conn.blackhole", "net.delay"] }
 holdout1  = { def = "hold-out app 1; domain unknown until M-H", pending = true }
 holdout2  = { def = "hold-out app 2; domain unknown until M-H", pending = true }
 
