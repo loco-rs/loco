@@ -16,8 +16,10 @@
 //!
 //! - the response is an error from `IntoResponse for Error` (it carries
 //!   [`ErrorInfo`]), or the router's own empty `404`/`405`;
-//! - the request's `Accept` header lists `text/html` (with `q` above 0), its
-//!   path does not end in `.json`, and the
+//! - the request's `Accept` header lists `text/html` with a `q` above 0 and
+//!   at least as high as that of `application/json` and `*/*` (so
+//!   `application/json, text/html;q=0.1` still gets JSON), its path does not
+//!   end in `.json`, and the
 //!   [`respond_to`](super::respond_to) middleware did not mark it as JSON;
 //! - the app's view engine (`ViewEngine<TeraView>`, added by the starter's
 //!   `initializers/view_engine.rs`) has `errors/<status>.html`.
@@ -25,7 +27,9 @@
 //! The template sees `status` (a number), `code` (`"not_found"`),
 //! `description` (absent for a `5xx` from an `HttpError`) and `request_id`.
 //! The status is kept. If the page fails to render the JSON response is sent
-//! instead: an error page never causes a second error.
+//! instead, with a warning in the log (a `path(to=...)` naming a handler
+//! that is not routed is the usual cause): an error page never causes a
+//! second error.
 //!
 //! It is always in the default stack and does nothing for an app without
 //! `views/errors/`. Turn it off with:
@@ -35,12 +39,22 @@
 //!   pages: false
 //! ```
 //!
-//! Unmatched routes are still answered by the `fallback` middleware when
-//! that is on.
+//! # Unmatched routes
+//!
+//! A URL no route matches is answered by the `fallback` middleware when that
+//! is on, with its own page; this middleware sees that page as a finished
+//! response and leaves it alone. `fallback` is on by default outside
+//! production, so in development an unmatched URL shows the fallback page
+//! and only a `404` a handler returns shows `errors/404.html`. With
+//! `server.middlewares.fallback.enable: false` (production's default when
+//! the key is absent) the router's bare `404` reaches this middleware and
+//! `errors/404.html` is rendered for it too.
+
+use std::sync::{Arc, OnceLock};
 
 use axum::{
     body::{Body, HttpBody as _},
-    extract::Request,
+    extract::{Request, State},
     http::{header, HeaderMap, HeaderValue, StatusCode},
     middleware::Next,
     response::Response,
@@ -89,7 +103,37 @@ impl MiddlewareLayer for ErrorPages {
     }
 
     fn apply(&self, app: AXRouter<AppContext>) -> Result<AXRouter<AppContext>> {
-        Ok(app.layer(axum::middleware::from_fn(error_pages_middleware)))
+        Ok(app.layer(axum::middleware::from_fn_with_state(
+            ViewCache::default(),
+            cached_error_pages,
+        )))
+    }
+}
+
+/// The view engine, taken from the request extensions the first time a
+/// browser request passes and kept for the life of the router, so a request
+/// does not pay for a clone of it (a deep copy for the embedded engine).
+/// The non-embedded engine is an `Arc`, so debug hot reloading still sees
+/// template edits through the cached copy.
+#[derive(Clone, Default)]
+struct ViewCache(Arc<OnceLock<TeraView>>);
+
+async fn cached_error_pages(State(cache): State<ViewCache>, req: Request, next: Next) -> Response {
+    let html = wants_html(&req);
+    if html
+        && cache.0.get().is_none()
+        && let Some(ViewEngine(view)) = req.extensions().get::<ViewEngine<TeraView>>()
+    {
+        // Another request may have filled it meanwhile; either copy is the
+        // same engine.
+        let _ = cache.0.set(view.clone());
+    }
+
+    let res = next.run(req).await;
+
+    match cache.0.get() {
+        Some(view) if html => render_page(view, res),
+        _ => res,
     }
 }
 
@@ -97,7 +141,9 @@ impl MiddlewareLayer for ErrorPages {
 ///
 /// See the [module docs](self). Usable on its own with
 /// `axum::middleware::from_fn(error_pages_middleware)`, inside the layer
-/// that adds `ViewEngine<TeraView>`.
+/// that adds `ViewEngine<TeraView>`. Used this way it clones the view engine
+/// for every request that wants HTML; the [`ErrorPages`] layer the default
+/// stack installs keeps one copy instead.
 pub async fn error_pages_middleware(req: Request, next: Next) -> Response {
     let view = if wants_html(&req) {
         req.extensions().get::<ViewEngine<TeraView>>().cloned()
@@ -134,30 +180,42 @@ fn wants_html(req: &Request) -> bool {
     accepts_html(req.headers())
 }
 
+/// `text/html` is listed with a non-zero `q` that is at least the `q` of
+/// `application/json` and of `*/*`: a client that prefers JSON (or anything)
+/// over HTML gets JSON. A tie goes to HTML.
 fn accepts_html(headers: &HeaderMap) -> bool {
-    headers
+    let mut html: Option<f32> = None;
+    let mut other: f32 = 0.0;
+    for (media, q) in headers
         .get_all(header::ACCEPT)
         .iter()
         .filter_map(|value| value.to_str().ok())
         .flat_map(|value| value.split(','))
-        .any(|range| {
-            let mut parts = range.split(';');
-            let media = parts.next().unwrap_or_default().trim();
-            if !media.eq_ignore_ascii_case("text/html") {
-                return false;
-            }
-            let q = parts
-                .find_map(|param| {
-                    let (name, value) = param.split_once('=')?;
-                    if name.trim().eq_ignore_ascii_case("q") {
-                        value.trim().parse::<f32>().ok()
-                    } else {
-                        None
-                    }
-                })
-                .unwrap_or(1.0);
-            q > 0.0
+        .map(media_range)
+    {
+        if media.eq_ignore_ascii_case("text/html") {
+            html = Some(html.map_or(q, |h| h.max(q)));
+        } else if media.eq_ignore_ascii_case("application/json") || media == "*/*" {
+            other = other.max(q);
+        }
+    }
+    html.is_some_and(|q| q > 0.0 && q >= other)
+}
+
+/// One `Accept` entry as `(media type, q)`; `q` is 1 when absent and 0 when
+/// unparseable.
+fn media_range(range: &str) -> (&str, f32) {
+    let mut parts = range.split(';');
+    let media = parts.next().unwrap_or_default().trim();
+    let q = parts
+        .find_map(|param| {
+            let (name, value) = param.split_once('=')?;
+            name.trim()
+                .eq_ignore_ascii_case("q")
+                .then(|| value.trim().parse::<f32>().unwrap_or(0.0))
         })
+        .unwrap_or(1.0);
+    (media, q)
 }
 
 /// What the response says about itself as an error, if it is one this
@@ -203,11 +261,15 @@ fn render_page(view: &TeraView, res: Response) -> Response {
     let html = match view.render(&template, context) {
         Ok(html) => html,
         Err(err) => {
-            tracing::error!(
+            // A warning, not an error: the request's own error is logged
+            // already, and the client still gets a valid (JSON) answer. The
+            // usual cause is a `path(to=...)` for a handler that is not
+            // routed, or a template that `extends` one needing more context.
+            tracing::warn!(
                 error.msg = %err,
                 error.details = ?err,
                 template = %template,
-                "error page failed to render; answering with JSON"
+                "error page failed to render (check its `path(...)` calls); answering with JSON"
             );
             return res;
         }
@@ -251,6 +313,16 @@ mod tests {
         assert!(!accepts_html(&accept("application/json")));
         assert!(!accepts_html(&accept("*/*")));
         assert!(!accepts_html(&HeaderMap::new()));
+    }
+
+    #[test]
+    fn accept_header_q_values_rank_html_against_json() {
+        assert!(!accepts_html(&accept("application/json, text/html;q=0.1")));
+        assert!(!accepts_html(&accept("text/html;q=0.5, */*")));
+        assert!(!accepts_html(&accept("text/html;q=bogus")));
+        assert!(accepts_html(&accept("text/html, application/json")));
+        assert!(accepts_html(&accept("application/json;q=0.9, text/html")));
+        assert!(accepts_html(&accept("text/html;q=0.1, text/html")));
     }
 
     #[test]

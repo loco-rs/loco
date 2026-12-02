@@ -34,6 +34,14 @@ use syn::{
 ///   `description`) defaults to `true` below 500 and `false` from 500 up.
 ///
 /// A variant without `#[http]` is a compile error, not a silent 500.
+///
+/// The generated impl names the framework as `::loco_rs`, so the crate using
+/// the derive must depend on `loco-rs` under that name. Behind a renamed
+/// dependency (`loco = { package = "loco-rs", .. }`) or a re-export through
+/// another crate the impl does not resolve; implement `HttpError` by hand
+/// there. A generic type gets no extra bounds: its parameters must already
+/// satisfy what `HttpError` requires (`std::error::Error + Send + Sync +
+/// 'static`).
 #[proc_macro_derive(HttpError, attributes(http))]
 pub fn derive_http_error(input: TokenStream) -> TokenStream {
     let input = parse_macro_input!(input as DeriveInput);

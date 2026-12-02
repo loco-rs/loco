@@ -266,6 +266,18 @@ fn validation_error_response(
     }
 }
 
+/// The `Display` of every `source()` below `err`, outermost first, joined
+/// with `": "`; `None` when it has no source.
+fn source_chain(err: &dyn std::error::Error) -> Option<String> {
+    let mut causes = Vec::new();
+    let mut next = err.source();
+    while let Some(cause) = next {
+        causes.push(cause.to_string());
+        next = cause.source();
+    }
+    (!causes.is_empty()).then(|| causes.join(": "))
+}
+
 impl IntoResponse for Error {
     /// Convert an `Error` into an HTTP response.
     #[allow(clippy::cognitive_complexity, clippy::too_many_lines)]
@@ -279,6 +291,19 @@ impl IntoResponse for Error {
                 error.msg = %inner,
                 error.details = ?inner,
                 "controller_error"
+                );
+            }
+            // An app's `HttpError` usually wraps the real failure (`#[from]
+            // DbErr`); its `Display` is only the outer message, so the
+            // chain of sources goes in a field of its own.
+            Self::Http(inner) => {
+                let err: &dyn std::error::Error = inner.as_ref();
+                let causes = source_chain(err);
+                tracing::error!(
+                    error.msg = %err,
+                    error.details = ?err,
+                    error.causes = causes.as_deref(),
+                    "controller_error"
                 );
             }
             err => {
@@ -306,8 +331,8 @@ impl IntoResponse for Error {
                 )
             }
             Self::CustomError(status_code, data) => (status_code, data),
-            // Logged above at `error!` like every error; `error.details` is
-            // the `Debug` of the app's error, which carries its sources.
+            // Logged above at `error!` like every error, with its source
+            // chain in `error.causes`.
             Self::Http(err) => (
                 err.status(),
                 ErrorDetail {
@@ -812,5 +837,24 @@ mod tests {
             let response = err.into_response();
             assert_eq!(response.extensions().get::<ErrorInfo>(), Some(&expected));
         }
+    }
+
+    #[test]
+    fn source_chain_lists_every_cause() {
+        #[derive(Debug, thiserror::Error)]
+        #[error("disk full")]
+        struct Disk;
+        #[derive(Debug, thiserror::Error)]
+        #[error("write failed")]
+        struct Write(#[source] Disk);
+        #[derive(Debug, thiserror::Error)]
+        #[error("order not saved")]
+        struct Order(#[source] Write);
+
+        assert_eq!(
+            source_chain(&Order(Write(Disk))).as_deref(),
+            Some("write failed: disk full")
+        );
+        assert_eq!(source_chain(&Disk), None);
     }
 }

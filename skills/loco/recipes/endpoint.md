@@ -157,9 +157,13 @@ Path parameters use Axum 0.8 brace syntax: `/{id}`, not `/:id`.
 Route conflicts are found at boot, all of them at once: the same method and
 path routed twice, or two patterns one request matches (`/posts/{id}` and
 `/posts/{slug}`). The boot fails with one error that lists every conflict with
-its handlers. A handler routed at two paths and a `/x` + `/x/` pair are logged
-once as `suspicious routes`. `cargo loco routes` and `cargo loco doctor` print
-the same report without booting.
+its handlers. An axum 0.7 segment (`/:id`, `/*rest`) is refused the same way,
+instead of panicking. A handler routed at two paths, and a wildcard that also
+covers narrower routes (`/docs/{*path}` over `/docs/new`; a root `/{*path}` is
+not reported), are logged once as `suspicious routes`. A trailing `/` is
+dropped from every path, so `/x` and `/x/` are one route. A route added with
+`.add(uri, any(handler))` is listed with method `ANY`. `cargo loco routes` and
+`cargo loco doctor` print the same report without booting.
 
 ## Building URLs
 
@@ -171,9 +175,9 @@ Rails names a route (`post_path(post)`):
 let href = path(posts::show, post.id)?;                    // "/api/posts/7"
 let href = path(comments::show, [("post_id", 7), ("id", 3)])?;
 
-// anywhere there is a ctx (a mailer, a worker): no request needed
+// anywhere there is a ctx (a mailer, a worker, a task): no request needed
 let href = ctx.path(posts::show, post.id)?;                // "/api/posts/7"
-let link = ctx.url_for(auth::verify, token.as_str())?;     // "https://host/api/auth/verify/…"
+let link = ctx.url_for(auth::verify, &token)?;             // "http://localhost:5150/api/auth/verify/…"
 ```
 
 ```html
@@ -183,22 +187,30 @@ let link = ctx.url_for(auth::verify, token.as_str())?;     // "https://host/api/
 - The handler is a Rust path, so renaming or deleting it breaks every link to
   it at compile time. The handler must be reachable from where you link
   (`pub async fn show`).
-- One param: pass the value (`i32`, `i64`, `u32`, `u64`, `&str`, `String`,
-  `Uuid`). Several: pass `[(name, value); N]` or a `BTreeMap<String, String>`.
-  No params: `()`. A missing or unknown param is an `Err`, not a broken URL.
-  Values are percent-encoded; a `{*rest}` param keeps its `/`.
-- `url_for` prefixes `ctx.config.server.full_url()` (`server.host`, plus the
-  port when it is not the scheme's default). Set `server.host` per environment.
+- One param: pass the value (any integer type, `&str`, `String`, `&String`,
+  `Uuid`, `&Uuid`). Several: pass `[(name, value); N]` or a
+  `BTreeMap<String, String>`. No params: `()`. A missing or unknown param is
+  an `Err`, not a broken URL. Values are percent-encoded; a `{*rest}` param
+  keeps its `/`. A value of `.` or `..` (or such a segment, or an empty one,
+  inside a `{*rest}` value) is an `Err`: a browser would resolve it to
+  another route.
+- `url_for` prefixes `ctx.config.server.full_url()`, which is
+  `{server.host}:{server.port}`: the port is always written. Set
+  `server.host` and `server.port` per environment; behind a proxy on the
+  default port, join your own base URL with `ctx.path(..)` instead.
 - In Tera, `to` is the handler's name or any `::`-suffix of its full path
-  (`posts::show`); every other argument fills the `{param}` of that name.
+  (`posts::show`); every other argument fills the `{param}` of that name, and
+  must be a string, an integer or a bool.
   `path(..)` works while a request is being rendered. A mailer template is
   rendered outside one: build the URL in Rust with `ctx.url_for` and pass it
   in as a local (see `src/mailers/auth.rs`).
 - A handler routed at two paths is ambiguous: `path` returns an error naming
   both. Pick one with `ctx.routes.path_at("/api/posts/{id}", id)`.
 - `ctx.routes.entries()` is the whole table (`method`, `uri`, `handler`).
-  It is filled when the router is built, so it is empty inside
-  `Hooks::routes` and in `cargo loco task`.
+  The boot fills it in every process (server, worker, `cargo loco task`,
+  seeds, the scheduler), right after `Hooks::after_context`, so it is empty
+  only inside `Hooks::routes` and `after_context` themselves, and in a
+  context made with `AppContext::builder`.
 
 ## Responses — never serialize an entity
 
@@ -481,7 +493,8 @@ the `Display` text for a 4xx and is left out for a 5xx, so a database message
 never reaches the client (it is logged). Override `description()` to change
 that.
 
-With the `macros` feature on `loco-rs`, derive it instead:
+With the `macros` feature on `loco-rs` (generated apps turn it on), derive it
+instead:
 
 ```rust
 #[derive(Debug, thiserror::Error, HttpError)]
@@ -497,7 +510,9 @@ pub enum OrderError {
 
 Every variant needs `#[http(status = ..)]`; `code` and `expose` (show the text
 as `description`, default: status below 500) are optional. A variant without
-it does not compile, instead of becoming a silent 500.
+it does not compile, instead of becoming a silent 500. The generated code
+names `::loco_rs`, so it only works where the dependency is called `loco-rs`;
+behind a renamed dependency or a re-export, implement `HttpError` by hand.
 
 Do not write `impl From<OrderError> for loco_rs::Error` by hand: it conflicts
 with the `HttpError` conversion, and `CustomError(status, ErrorDetail)` is the
@@ -512,8 +527,18 @@ clients still get JSON, byte for byte. The page is chosen when the request's
 `respond_to` did not mark it JSON, so a browser form post gets the page too.
 The template sees `status`, `code`, `description` (absent for a 5xx) and
 `request_id`. Keep these pages free of `extends` and custom functions: if one
-fails to render, the JSON is sent instead. Turn pages off with
-`errors.pages: false` (`recipes/config.md`).
+fails to render, the JSON is sent instead (with a warning in the log, so a
+broken `path()` call shows up). Turn pages off with `errors.pages: false`
+(`recipes/config.md`).
+
+Which page an *unmatched* URL gets depends on the `fallback` middleware. It
+is on by default outside production, and while it is on it answers every
+unmatched route with its own page: `errors/404.html` is used only for a
+`404` a handler returns (`or_404()`). Set `server.middlewares.fallback.enable:
+false` (production leaves it off unless configured) and unmatched routes get
+`errors/404.html` too. `Accept` is negotiated by `q`: `text/html` has to
+rank at least as high as `application/json` and `*/*`, so
+`application/json, text/html;q=0.1` still gets JSON.
 
 Middleware of your own can read the `ErrorInfo` response extension
 (`status`, `code`, `description`) on any error response `IntoResponse for
