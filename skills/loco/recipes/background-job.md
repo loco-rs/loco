@@ -138,6 +138,9 @@ plus a "due" column.
 | `ForegroundBlocking` | **runs immediately, the delay is ignored**, so tests see the side effect synchronously |
 | `BackgroundAsync` | sleeps in-process until `run_at`, then runs; not durable, lost on restart |
 
+On SQLite `run_at` is stored to the whole second (rounded down), so a sub-second delay
+runs as soon as a worker polls.
+
 `run_at` comes from the wall clock, not `ctx.clock`: the DB or a separate worker
 process decides when it is due. The lower-level form is
 `queue.enqueue_at(class, queue, args, tags, priority, run_at)`. A custom

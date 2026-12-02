@@ -1579,9 +1579,6 @@ mod tests {
         assert_eq!(ids.len(), handed_out, "a job was handed to two workers");
     }
 
-    /// `clear` must leave the queue usable. `dangerously_flush` runs it on
-    /// every boot, so a `clear` that breaks `dequeue` silently stops the
-    /// worker from ever picking up a job.
     #[tokio::test]
     async fn enqueue_at_future_job_is_not_dequeued_until_due() {
         let tree_fs = tree_fs::TreeBuilder::default()
@@ -1639,6 +1636,9 @@ mod tests {
         assert_eq!(job.map(|j| j.name), Some("PastJob".to_string()));
     }
 
+    /// `clear` must leave the queue usable. `dangerously_flush` runs it on
+    /// every boot, so a `clear` that breaks `dequeue` silently stops the
+    /// worker from ever picking up a job.
     #[tokio::test]
     async fn dequeue_still_works_after_clear() {
         let tree_fs = tree_fs::TreeBuilder::default()

@@ -1790,8 +1790,34 @@ mod tests {
         }
     }
 
-    static DELAYED_PERFORMED: std::sync::atomic::AtomicUsize =
+    static FOREGROUND_PERFORMED: std::sync::atomic::AtomicUsize =
         std::sync::atomic::AtomicUsize::new(0);
+
+    struct ForegroundDelayedWorker;
+    #[async_trait]
+    impl BackgroundWorker<()> for ForegroundDelayedWorker {
+        fn build(_ctx: &AppContext) -> Self {
+            Self
+        }
+        async fn perform(&self, (): ()) -> Result<()> {
+            FOREGROUND_PERFORMED.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+            Ok(())
+        }
+    }
+
+    static ASYNC_PERFORMED: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+
+    struct AsyncDelayedWorker;
+    #[async_trait]
+    impl BackgroundWorker<()> for AsyncDelayedWorker {
+        fn build(_ctx: &AppContext) -> Self {
+            Self
+        }
+        async fn perform(&self, (): ()) -> Result<()> {
+            ASYNC_PERFORMED.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+            Ok(())
+        }
+    }
 
     struct DelayedWorker;
     #[async_trait]
@@ -1800,7 +1826,6 @@ mod tests {
             Self
         }
         async fn perform(&self, (): ()) -> Result<()> {
-            DELAYED_PERFORMED.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
             Ok(())
         }
     }
@@ -1810,36 +1835,44 @@ mod tests {
         let mut ctx = tests_cfg::app::get_app_context().await;
         ctx.config.workers.mode = WorkerMode::ForegroundBlocking;
 
-        let before = DELAYED_PERFORMED.load(std::sync::atomic::Ordering::SeqCst);
-        DelayedWorker::perform_in(&ctx, (), std::time::Duration::from_secs(600))
+        ForegroundDelayedWorker::perform_in(&ctx, (), std::time::Duration::from_secs(600))
             .await
             .expect("perform_in");
         assert_eq!(
-            DELAYED_PERFORMED.load(std::sync::atomic::Ordering::SeqCst),
-            before + 1,
+            FOREGROUND_PERFORMED.load(std::sync::atomic::Ordering::SeqCst),
+            1,
             "foreground mode ignores the delay and runs the job synchronously"
         );
     }
 
-    #[tokio::test]
+    #[tokio::test(start_paused = true)]
     async fn perform_in_waits_in_background_async_mode() {
         let mut ctx = tests_cfg::app::get_app_context().await;
         ctx.config.workers.mode = WorkerMode::BackgroundAsync;
 
-        let before = DELAYED_PERFORMED.load(std::sync::atomic::Ordering::SeqCst);
-        DelayedWorker::perform_in(&ctx, (), std::time::Duration::from_millis(300))
+        AsyncDelayedWorker::perform_in(&ctx, (), std::time::Duration::from_millis(300))
             .await
             .expect("perform_in");
-        tokio::time::sleep(std::time::Duration::from_millis(50)).await;
+        // Let the spawned task reach its sleep.
+        for _ in 0..10 {
+            tokio::task::yield_now().await;
+        }
+        tokio::time::advance(std::time::Duration::from_millis(50)).await;
+        for _ in 0..10 {
+            tokio::task::yield_now().await;
+        }
         assert_eq!(
-            DELAYED_PERFORMED.load(std::sync::atomic::Ordering::SeqCst),
-            before,
+            ASYNC_PERFORMED.load(std::sync::atomic::Ordering::SeqCst),
+            0,
             "the job must not run before it is due"
         );
-        tokio::time::sleep(std::time::Duration::from_millis(600)).await;
+        tokio::time::advance(std::time::Duration::from_millis(400)).await;
+        for _ in 0..10 {
+            tokio::task::yield_now().await;
+        }
         assert_eq!(
-            DELAYED_PERFORMED.load(std::sync::atomic::Ordering::SeqCst),
-            before + 1,
+            ASYNC_PERFORMED.load(std::sync::atomic::Ordering::SeqCst),
+            1,
             "the job runs once it is due"
         );
     }
