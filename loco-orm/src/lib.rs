@@ -40,12 +40,12 @@ pub use exec::{
     Atomic, Clock, ConnectOptions, Connection, Db, Dialect, Executor, FixedClock, Primary, Replica,
     Savepoint, SystemClock, Transaction,
 };
-pub use expr::{Cond, Expr, Order};
+pub use expr::{Cond, Expr, Sort};
 pub use load::{Loaded, Relation, With};
 pub use model::{Column, Keyed, Model, Record, Required, Writable};
 pub use query::{Page, Query, Select};
 pub use types::{Date, Decimal, Id, Json, NaiveDateTime, Time, Timestamp, Uuid};
-pub use write::Changes;
+pub use write::{Changes, ManyRows, OneRow};
 
 /// Everything application code normally needs.
 pub mod prelude {
@@ -56,7 +56,7 @@ pub mod prelude {
     };
     pub use crate::expr::{
         avg, both, coalesce, count, count_distinct, count_of, either, length, lower, max, min, on,
-        sum, upper, val, Compare, Cond, Expr, Order, Text,
+        sum, upper, val, Compare, Cond, Expr, Text,
     };
     pub use crate::load::{Loaded, RelationOps, With};
     pub use crate::model::{Column, Keyed, Model, Record, Required, Writable};

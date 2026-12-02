@@ -178,3 +178,35 @@ T2c shows D66 works where it was applied: the rows re-judged under it disagree 8
 9. **`requires_new: false` nesting** is port. Loco joins an outer transaction by passing the same `tx` (§7), and a nested `transaction` call opens a savepoint (D65).
 
 **Measurement plan (KPIS.md: KPI 3 is checked at each area gate).** No more corpus-wide re-sorts. Each Phase-2 area is re-judged under D66 and D67 just before its ports are written; writing the ports then tests each label against reality. KPI 3 is then measured on that area's sample at its gate. G1 records the current state: 18.6% corpus-wide, 8.1% on rows judged under D66.
+
+## D68 — SPEC ambiguities resolved (SPEC-CAPS list, `spec-ambiguous:` tags, guide-alignment DX)
+
+Rails behaviour unless it needs runtime typing. Each item is patched into SPEC.md and tagged `D68.n` there.
+
+1. §3.3: `Cond::raw` points to §4.12 (raw SQL), not §4.11.
+2. §2.7, §4.6: `Model::record()` returns `Whole<Self>`; `Record` names only the instance-method trait.
+3. §6.1, §4.2: `Query<M>::first_or_create(new, db) -> Result<(M, bool)>`, bounded `Executor + Suits<M::Write>`; `first()` by key order, else `create` with its validations and hooks.
+4. §6.7: `trait SoftDelete: Record { restore(self, db) -> Result<Self>; force_delete(self, db) -> Result<()> }`; restore runs update hooks without validation; force_delete is a plain `delete`.
+5. §10.4: `Migrator::on_event(self, Fn(&Event) + Send + Sync + 'static) -> Self`; `Event` is a non-exhaustive enum of migration and operation start/finish.
+6. §10.4: versions need not be contiguous; `up_to(v)`/`down_to(v)` take any `v` (applied ≤ v, reverted > v).
+7. §6.3, §11.2: `update_column` runs no hooks, as Rails: new `Changes::skip_hooks()`; counter caches and parent `touch` still follow the static `Write` kind.
+8. §4.1: `reverse_order` flips each term and swaps nulls first/last; unordered means key DESC; unordered and keyless is `Error::Unsupported` at the terminal.
+9. §4.10: `batches` honours `limit` (caps the rows walked) and `offset` (skipped before the first batch).
+10. §4.2: `count` honours `limit`/`offset` through `COUNT(*) FROM (…)`.
+11. §4.4: joining a `through` relation emits a join for each link, but only the target enters the scope. Rails `eager_load` is `join` + `with`.
+12. §5.1: `through`/`source` may be `through` relations to any depth, loaded in one statement. It is many if any link is many, and `has_one` over such a chain is a compile error. Duplicates are kept unless `distinct` is set.
+13. §6.6: `dependent = delete` is one `DELETE` without child hooks (Rails `:delete_all`); per-child hooks stay deferred(dependent-child-hooks).
+14. §6.6: the orphan sentence after D54 is merged into its paragraph.
+15. §6.6: `counter_cache` on `#[morph_to]` needs the column on every target. A cached count is read as a field, and `with_count`/`count_for` always run `COUNT`.
+16. §4.2: `delete_all` with joins, `offset` or `Grouped` (group_by/having) renders `key IN (SELECT key …)`; `distinct` and preloads are ignored; `M: Writable` (no `delete_all` on a CTE or view: compile error).
+17. §6.8: `ValidationErrors::on<C: Column>(column)` is typed (§1.3 rule 5). The code has no `on` yet; `add`/`single` keep string field names for non-column errors such as `page`.
+18. §6.8, §6.3: every rule takes `message =`. `validate()` exists on `NewPost<Ready>` and `Changes<M, OneRow<M>>`, and runs synchronously every rule except `unique`, which runs only in the write.
+19. §6.8: `unique` compares `None` with `IS NULL`, so a second NULL fails (Rails); `unique(allow_null)` skips the check.
+20. §6.9: a `before_*` hook's `Err(e)` halts the write before validation and is returned unchanged (Rails `throw :abort`).
+21. §2.7, §6.2: empty input sends nothing. `find_many([])` gives `Ok(vec![])`; for `insert_many`/`upsert_many`, `run` gives `Ok(0)` and `returning` gives `Ok(vec![])`.
+22. §6.2, §6.8: `upsert_many` validates every row; `insert_into` (values from a query) does not.
+23. §3.2 (tags `§1`): an out-of-range key or value does not type-check. An in-range miss is `NotFound`/`None`/`false`, with no range pre-check.
+24. §4.2, §11.1: `first_n(n, db)` and `last_n(n, db)` are Rails `first(n)`/`last(n)` with SQL `LIMIT`; `last_n` returns rows in query order.
+25. §3.2: the constant-false short-circuit does not apply to an aggregate `Select` without `group_by`, which is sent because it returns one row. `count` on a constant-false filter returns 0 locally.
+26. §4.3 (DX): the sort term is `loco_orm::Sort` (was `Order`), and it is not in the prelude, so an app model named `Order` glob-imports cleanly.
+27. §2.5, §6.3 (DX): `OneRow` and `ManyRows` are exported at the crate root, so `PostChanges<OneRow<Post>>` / `PostChanges<ManyRows>` can be written. Only `change()` constructs them. The SPEC's `Changes<M, One/Many>` is renamed to match.

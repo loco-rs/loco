@@ -1,16 +1,16 @@
-error[E0277]: the trait bound `Order<User>: IntoOrder<Post, _>` is not satisfied
+error[E0277]: the trait bound `Sort<User>: IntoOrder<Post, _>` is not satisfied
  --> tests/ui/p3_desc_order_unjoined.rs:5:36
   |
 5 |     let _ = Post::query().order_by(User::name.desc());
-  |                           -------- ^^^^^^^^^^^^^^^^^ the trait `IntoOrder<Post, _>` is not implemented for `Order<User>`
+  |                           -------- ^^^^^^^^^^^^^^^^^ the trait `IntoOrder<Post, _>` is not implemented for `Sort<User>`
   |                           |
   |                           required by a bound introduced by this call
   |
-help: the trait `IntoOrder<S, ByOrder<I>>` is conditionally implemented for `Order<T>`
+help: the trait `IntoOrder<S, BySort<I>>` is conditionally implemented for `Sort<T>`
  --> src/expr.rs
   |
-  | impl<S, I, T: Within<S, I>> IntoOrder<S, ByOrder<I>> for Order<T> {
-  | ^^^^^^^^^^^^^^------------^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  | impl<S, I, T: Within<S, I>> IntoOrder<S, BySort<I>> for Sort<T> {
+  | ^^^^^^^^^^^^^^------------^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
   |               |
   |               unsatisfied requirement introduced here: `User: Within<Post, _>`
 note: required by a bound in `Query::<M, S, L>::order_by`

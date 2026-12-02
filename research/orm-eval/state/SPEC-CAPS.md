@@ -771,6 +771,8 @@ missing part. **NOT** = absent; the last column gives the slug or the na reason.
 
 Where one of these decides a test, triage it as **PART** and add tag `spec-ambiguous:<§>`.
 
+**Resolved by D68 (DECISIONS.md), patched into SPEC.md.** The tags stay as provenance; re-judge tagged rows against the patched SPEC at their area gate.
+
 1. §4.11 vs §4.12: `Cond::raw` says "§4.11"; raw SQL is §4.12.
 2. §2.7 `Model::record() -> Record<Self>` reuses the name of the trait `Record`.
 3. `first_or_create` (§6.1, §11.2) has no signature in §4.1/§4.2. `restore` and

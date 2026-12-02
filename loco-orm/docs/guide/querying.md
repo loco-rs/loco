@@ -31,7 +31,7 @@ an executor, and can be cloned, stored, passed to functions, or used as a subque
 ### 2.1 A single record
 
 ```rust
-# use loco_orm::{prelude::*, guide::bookstore::{*, Order}};
+# use loco_orm::{prelude::*, guide::bookstore::*};
 # async fn run(db: &Db) -> Result<()> {
 // find: by primary key; Err(Error::NotFound) when there is no such row.
 let customer: Customer = Customer::find(Id::new(10), db).await?;
@@ -64,7 +64,7 @@ Composite keys are tuples:
 
 > Not yet implemented — planned (deferred: composite-keys).
 ```rust,ignore
-# use loco_orm::{prelude::*, guide::bookstore::{*, Order}};
+# use loco_orm::{prelude::*, guide::bookstore::*};
 # async fn run(db: &Db, book: Id<Book>, tag: Id<Tag>) -> Result<()> {
 let tagging: Tagging = Tagging::find((book, tag), db).await?;
 # let _ = tagging;
@@ -75,7 +75,7 @@ let tagging: Tagging = Tagging::find((book, tag), db).await?;
 
 > Not yet implemented — planned (deferred: batches-stream).
 ```rust,ignore
-# use loco_orm::{prelude::*, guide::bookstore::{*, Order}};
+# use loco_orm::{prelude::*, guide::bookstore::*};
 # async fn run(db: &Db) -> Result<()> {
 let mut batches = Customer::filter(Customer::orders_count.gt(0)).batches(1000, db);
 while let Some(customers) = batches.next().await? {
@@ -93,7 +93,7 @@ by row, for exports that must not hold rows in memory:
 
 > Not yet implemented — planned (deferred: batches-stream).
 ```rust,ignore
-# use loco_orm::{prelude::*, guide::bookstore::{*, Order}};
+# use loco_orm::{prelude::*, guide::bookstore::*};
 # use futures_util::TryStreamExt;
 # async fn run(db: &Db) -> Result<()> {
 let mut rows = std::pin::pin!(Book::query().order_by(Book::id).stream(db));
@@ -111,7 +111,7 @@ column constant.
 ### 3.1 Comparisons
 
 ```rust
-# use loco_orm::{prelude::*, guide::bookstore::{*, Order}};
+# use loco_orm::{prelude::*, guide::bookstore::*};
 # async fn run(db: &Db, since: Timestamp) -> Result<()> {
 let q = Book::filter(Book::title.eq("Introduction to Algorithms"));
 let q = Book::filter(Book::year_published.ge(1990));
@@ -136,7 +136,7 @@ has no counterpart.
 ### 3.2 NULL
 
 ```rust
-# use loco_orm::{prelude::*, guide::bookstore::{*, Order}};
+# use loco_orm::{prelude::*, guide::bookstore::*};
 # async fn run(db: &Db) -> Result<()> {
 let untitled = Author::filter(Author::title.is_null()).all(db).await?;
 let titled = Author::filter(Author::title.is_not_null()).all(db).await?;
@@ -147,7 +147,7 @@ let doctors = Author::filter(Author::title.eq("Dr.")).all(db).await?;
 
 > Not yet implemented — planned (deferred: nullable-eq).
 ```rust,ignore
-# use loco_orm::{prelude::*, guide::bookstore::{*, Order}};
+# use loco_orm::{prelude::*, guide::bookstore::*};
 # async fn run(db: &Db, wanted: Option<String>) -> Result<()> {
 // A value that may be absent: `is` renders `= ?` or `IS NULL`.
 let either = Author::filter(Author::title.is(wanted.as_deref())).all(db).await?;
@@ -162,7 +162,7 @@ choice between `= ?` and `IS NULL` is written down.
 ### 3.3 AND, OR, NOT
 
 ```rust
-# use loco_orm::{prelude::*, guide::bookstore::{*, Order}};
+# use loco_orm::{prelude::*, guide::bookstore::*};
 # async fn run(db: &Db) -> Result<()> {
 let q = Book::filter(
     (Book::out_of_print.eq(true) | Book::year_published.lt(1950)) & !Book::title.starts_with("The "),
@@ -183,7 +183,7 @@ two conditions; `Cond::all` and `Cond::any`, which fold a list, are not yet impl
 (planned, deferred: cond-fold).
 
 ```rust
-# use loco_orm::{prelude::*, guide::bookstore::{*, Order}};
+# use loco_orm::{prelude::*, guide::bookstore::*};
 pub struct BookSearch {
     pub title: Option<String>,
     pub min_year: Option<i32>,
@@ -201,7 +201,7 @@ pub fn search(params: &BookSearch) -> Query<Book> {
 ### 3.5 LIKE
 
 ```rust
-# use loco_orm::{prelude::*, guide::bookstore::{*, Order}};
+# use loco_orm::{prelude::*, guide::bookstore::*};
 # async fn run(db: &Db, typed_by_user: &str) -> Result<()> {
 // The literal is escaped: a user typing "100%" searches for those four characters.
 let found = Book::filter(Book::title.contains(typed_by_user)).all(db).await?;
@@ -217,7 +217,7 @@ The Rails guide tells the reader to call `sanitize_sql_like`; `starts_with`,
 ### 3.6 Lists and subqueries
 
 ```rust
-# use loco_orm::{prelude::*, guide::bookstore::{*, Order}};
+# use loco_orm::{prelude::*, guide::bookstore::*};
 # async fn run(db: &Db, ids: Vec<Id<Customer>>) -> Result<()> {
 // An empty list is valid: it matches nothing, and no statement is sent.
 let customers = Customer::filter(Customer::id.in_list(ids)).all(db).await?;
@@ -227,7 +227,7 @@ let customers = Customer::filter(Customer::id.in_list(ids)).all(db).await?;
 
 > Not yet implemented — planned (deferred: in-query).
 ```rust,ignore
-# use loco_orm::{prelude::*, guide::bookstore::{*, Order}};
+# use loco_orm::{prelude::*, guide::bookstore::*};
 # async fn run(db: &Db) -> Result<()> {
 // IN (SELECT …)
 let prolific = Book::query()
@@ -245,7 +245,7 @@ parameter; the call does not change.
 ## 4. Ordering
 
 ```rust
-# use loco_orm::{prelude::*, guide::bookstore::{*, Order}};
+# use loco_orm::{prelude::*, guide::bookstore::*};
 # async fn run(db: &Db) -> Result<()> {
 let q = Book::query().order_by(Book::created_at);                              // ascending
 let q = Book::query().order_by(Book::created_at.desc());
@@ -259,7 +259,7 @@ let q = q.reorder(Author::id);                                                 /
 
 > Not yet implemented — planned (deferred: reverse-order).
 ```rust,ignore
-# use loco_orm::{prelude::*, guide::bookstore::{*, Order}};
+# use loco_orm::{prelude::*, guide::bookstore::*};
 # async fn run(db: &Db) -> Result<()> {
 let q = Author::query().order_by(Author::id).reverse_order();
 # let _ = q.all(db).await?;
@@ -270,7 +270,7 @@ A fixed order of values (Rails `in_order_of`):
 
 > Not yet implemented — planned (deferred: date-functions).
 ```rust,ignore
-# use loco_orm::{prelude::*, guide::bookstore::{*, Order}};
+# use loco_orm::{prelude::*, guide::bookstore::*};
 # async fn run(db: &Db) -> Result<()> {
 let orders = Order::query()
     .order_by(in_order_of(Order::status, [OrderStatus::BeingPackaged, OrderStatus::Shipped, OrderStatus::Complete]))
@@ -284,7 +284,7 @@ let orders = Order::query()
 `select` changes the result type to exactly what was selected.
 
 ```rust
-# use loco_orm::{prelude::*, guide::bookstore::{*, Order}};
+# use loco_orm::{prelude::*, guide::bookstore::*};
 # async fn run(db: &Db) -> Result<()> {
 let isbns: Vec<String> = Book::query().select(Book::isbn).all(db).await?;
 let pairs: Vec<(Id<Book>, String)> = Book::query().select((Book::id, Book::title)).all(db).await?;
@@ -321,7 +321,7 @@ and `price` of exactly those types.
 ## 6. Limit and offset
 
 ```rust
-# use loco_orm::{prelude::*, guide::bookstore::{*, Order}};
+# use loco_orm::{prelude::*, guide::bookstore::*};
 # async fn run(db: &Db) -> Result<()> {
 let five = Customer::query().order_by(Customer::id).limit(5).offset(30).all(db).await?;
 
@@ -334,7 +334,7 @@ println!("{} of {} pages", page.page, page.total_pages);
 
 > Not yet implemented — planned (deferred: keyset-pagination).
 ```rust,ignore
-# use loco_orm::{prelude::*, guide::bookstore::{*, Order}};
+# use loco_orm::{prelude::*, guide::bookstore::*};
 # async fn run(db: &Db) -> Result<()> {
 // Keyset: stable under concurrent inserts and fast at any depth.
 let newest = Keyset::by((Book::created_at.desc(), Book::id.desc()));
@@ -350,7 +350,7 @@ serde.
 ## 7. Grouping
 
 ```rust
-# use loco_orm::{prelude::*, guide::bookstore::{*, Order}};
+# use loco_orm::{prelude::*, guide::bookstore::*};
 # async fn run(db: &Db) -> Result<()> {
 let per_status: Vec<(OrderStatus, i64)> = Order::query()
     .group_by(Order::status)
@@ -362,7 +362,7 @@ let per_status: Vec<(OrderStatus, i64)> = Order::query()
 
 > Not yet implemented — planned (deferred: date-functions).
 ```rust,ignore
-# use loco_orm::{prelude::*, guide::bookstore::{*, Order}};
+# use loco_orm::{prelude::*, guide::bookstore::*};
 # async fn run(db: &Db) -> Result<()> {
 let per_day: Vec<(Date, i64, Option<Decimal>)> = Order::query()
     .group_by(date(Order::created_at))
@@ -380,7 +380,7 @@ Rails returns a hash from `group(:status).count`; Loco returns the rows, and
 ## 8. Having
 
 ```rust
-# use loco_orm::{prelude::*, guide::bookstore::{*, Order}};
+# use loco_orm::{prelude::*, guide::bookstore::*};
 # async fn run(db: &Db) -> Result<()> {
 let big_spenders: Vec<(Id<Customer>, Option<Decimal>)> = Order::query()
     .group_by(Order::customer_id)
@@ -393,7 +393,7 @@ let big_spenders: Vec<(Id<Customer>, Option<Decimal>)> = Order::query()
 
 > Not yet implemented — planned (deferred: date-functions).
 ```rust,ignore
-# use loco_orm::{prelude::*, guide::bookstore::{*, Order}};
+# use loco_orm::{prelude::*, guide::bookstore::*};
 # async fn run(db: &Db) -> Result<()> {
 let big_days: Vec<(Date, Option<Decimal>)> = Order::query()
     .group_by(date(Order::created_at))
@@ -412,7 +412,7 @@ and `regroup` to take a relation apart after it was built. Loco keeps `reorder` 
 way to get a query without a filter is not to add it.
 
 ```rust
-# use loco_orm::{prelude::*, guide::bookstore::{*, Order}};
+# use loco_orm::{prelude::*, guide::bookstore::*};
 fn catalogue(include_out_of_print: bool) -> Query<Book> {
     Book::query()
         .filter((!include_out_of_print).then(|| Book::out_of_print.eq(false)))
@@ -423,7 +423,7 @@ fn catalogue(include_out_of_print: bool) -> Query<Book> {
 ## 10. Null relation
 
 ```rust
-# use loco_orm::{prelude::*, guide::bookstore::{*, Order}};
+# use loco_orm::{prelude::*, guide::bookstore::*};
 fn visible_reviews(book: &Book, may_see: bool) -> Query<Review> {
     if may_see {
         book.related(Book::reviews)
@@ -450,7 +450,7 @@ update and delete:
 
 > Not yet implemented — planned (deferred: lock-version).
 ```rust,ignore
-# use loco_orm::{prelude::*, guide::bookstore::{*, Order}};
+# use loco_orm::{prelude::*, guide::bookstore::*};
 # async fn run(db: &Db) -> Result<()> {
 let c1 = Customer::find(Id::new(1), db).await?;
 let c2 = Customer::find(Id::new(1), db).await?;
@@ -465,7 +465,7 @@ assert!(matches!(second, Err(Error::Stale { .. })));
 
 > Not yet implemented — planned (deferred: row-locks).
 ```rust,ignore
-# use loco_orm::{prelude::*, guide::bookstore::{*, Order}};
+# use loco_orm::{prelude::*, guide::bookstore::*};
 # async fn run(db: &Db, id: Id<Book>) -> Result<()> {
 db.transaction(async |tx| {
     let book = Book::filter(Book::id.eq(id)).for_update().one(tx).await?;
@@ -493,7 +493,7 @@ equivalent is a transaction that takes the write lock up front:
 
 > Not yet implemented — planned (deferred: tx-options).
 ```rust,ignore
-# use loco_orm::{prelude::*, guide::bookstore::{*, Order}};
+# use loco_orm::{prelude::*, guide::bookstore::*};
 # async fn run(db: &Db, id: Id<Book>) -> Result<()> {
 db.transaction_with(TxOptions::new().immediate(), async |tx| {
     let book = Book::find(id, tx).await?;
@@ -508,7 +508,7 @@ db.transaction_with(TxOptions::new().immediate(), async |tx| {
 ### 13.1 Through a relation
 
 ```rust
-# use loco_orm::{prelude::*, guide::bookstore::{*, Order}};
+# use loco_orm::{prelude::*, guide::bookstore::*};
 # async fn run(db: &Db) -> Result<()> {
 // Books that have at least one published review, each book once.
 let books: Vec<Book> = Book::query()
@@ -535,7 +535,7 @@ is a compile error: *`Customer` is not part of this query (scope `Book`)*.
 ### 13.2 Left joins
 
 ```rust
-# use loco_orm::{prelude::*, guide::bookstore::{*, Order}};
+# use loco_orm::{prelude::*, guide::bookstore::*};
 # async fn run(db: &Db) -> Result<()> {
 // Every customer with their review count, zero included.
 let counts: Vec<(Id<Customer>, String, i64)> = Customer::query()
@@ -556,7 +556,7 @@ let latest: Vec<(String, Option<i32>)> = Book::query()
 ### 13.3 Joins without a relation, and self-joins
 
 ```rust
-# use loco_orm::{prelude::*, guide::bookstore::{*, Order}};
+# use loco_orm::{prelude::*, guide::bookstore::*};
 # async fn run(db: &Db) -> Result<()> {
 // Any condition can be an ON clause.
 let same_year: Vec<(String, String)> = Book::query()
@@ -569,7 +569,7 @@ let same_year: Vec<(String, String)> = Book::query()
 
 > Not yet implemented — planned (deferred: join-aliases).
 ```rust,ignore
-# use loco_orm::{prelude::*, guide::bookstore::{*, Order}};
+# use loco_orm::{prelude::*, guide::bookstore::*};
 alias!(pub Manager = Employee);
 
 # async fn run(db: &Db) -> Result<()> {
@@ -585,7 +585,7 @@ let pairs: Vec<(String, String)> = Employee::query()
 ### 13.4 Conditions on related rows without joining
 
 ```rust
-# use loco_orm::{prelude::*, guide::bookstore::{*, Order}};
+# use loco_orm::{prelude::*, guide::bookstore::*};
 # async fn run(db: &Db) -> Result<()> {
 // EXISTS: no duplicates, no DISTINCT needed.
 let reviewed = Book::filter(Book::reviews.any(Review::rating.ge(4))).all(db).await?;
@@ -610,7 +610,7 @@ The same loop cannot be written in Loco: a `Book` has no `author` method. Ask fo
 the relation and the type gains it:
 
 ```rust
-# use loco_orm::{prelude::*, guide::bookstore::{*, Order}};
+# use loco_orm::{prelude::*, guide::bookstore::*};
 # async fn run(db: &Db) -> Result<()> {
 let books = Book::query().with(Book::author).limit(10).all(db).await?;    // 2 statements
 for book in &books {
@@ -622,7 +622,7 @@ for book in &books {
 Several relations, nested relations, and refinements of what is loaded:
 
 ```rust
-# use loco_orm::{prelude::*, guide::bookstore::{*, Order}};
+# use loco_orm::{prelude::*, guide::bookstore::*};
 # async fn run(db: &Db) -> Result<()> {
 let books = Book::query()
     .with(Book::author)
@@ -642,7 +642,7 @@ for book in &books {
 
 > Not yet implemented — planned (deferred: eager-load-options).
 ```rust,ignore
-# use loco_orm::{prelude::*, guide::bookstore::{*, Order}};
+# use loco_orm::{prelude::*, guide::bookstore::*};
 # async fn run(db: &Db) -> Result<()> {
 let books = Book::query()
     .with(Book::author)
@@ -670,7 +670,7 @@ picks. Loco always uses one extra statement per relation; `join` is for filterin
 load another":
 
 ```rust
-# use loco_orm::{prelude::*, guide::bookstore::{*, Order}};
+# use loco_orm::{prelude::*, guide::bookstore::*};
 # async fn run(db: &Db) -> Result<()> {
 let authors = Author::query()
     .filter(Author::books.any(Book::out_of_print.eq(true)))
@@ -684,7 +684,7 @@ Rows you already hold can be loaded after the fact:
 
 > Not yet implemented — planned (deferred: preload-helpers).
 ```rust,ignore
-# use loco_orm::{prelude::*, guide::bookstore::{*, Order}};
+# use loco_orm::{prelude::*, guide::bookstore::*};
 # async fn run(db: &Db, books: Vec<Book>) -> Result<()> {
 let reviews = Book::reviews.load_for(&books, db).await?;          // HashMap<Id<Book>, Vec<Review>>
 let loaded = Book::preload(books, Book::author, db).await?;       // Vec of loaded books
@@ -699,7 +699,7 @@ let loaded = Book::preload(books, Book::author, db).await?;       // Vec of load
 A scope is a function.
 
 ```rust
-# use loco_orm::{prelude::*, guide::bookstore::{*, Order}};
+# use loco_orm::{prelude::*, guide::bookstore::*};
 impl Book {
     pub fn in_print() -> Cond<Book> {
         Book::out_of_print.eq(false)
@@ -725,7 +725,7 @@ let classics = Book::filter(Book::in_print() | Book::old()).count(db).await?;
 
 > Not yet implemented — planned (deferred: query-scope).
 ```rust,ignore
-# use loco_orm::{prelude::*, guide::bookstore::{*, Order}};
+# use loco_orm::{prelude::*, guide::bookstore::*};
 # async fn run(db: &Db) -> Result<()> {
 let books = Book::filter(Book::in_print()).scope(Book::recent).all(db).await?;
 # let _ = books;
@@ -748,7 +748,7 @@ the same length, checked by the compiler, and found by "go to definition".
 ## 17. Enums
 
 ```rust
-# use loco_orm::{prelude::*, guide::bookstore::{*, Order}};
+# use loco_orm::{prelude::*, guide::bookstore::*};
 # async fn run(db: &Db) -> Result<()> {
 let shipped = Order::filter(Order::status.eq(OrderStatus::Shipped)).all(db).await?;
 let open = Order::filter(Order::status.ne(OrderStatus::Complete) & Order::status.ne(OrderStatus::Cancelled)).all(db).await?;
@@ -773,7 +773,7 @@ Each method returns a new query value; nothing runs until a terminal method is
 awaited. Chains can therefore be split across functions and reused:
 
 ```rust
-# use loco_orm::{prelude::*, guide::bookstore::{*, Order}};
+# use loco_orm::{prelude::*, guide::bookstore::*};
 # async fn run(db: &Db, since: Timestamp) -> Result<()> {
 let base = Customer::query()
     .join(Customer::orders)
@@ -791,7 +791,7 @@ let emails: Vec<String> = base.select(Customer::email).distinct().order_by(Custo
 
 > Not yet implemented — planned (deferred: find-or-create).
 ```rust,ignore
-# use loco_orm::{prelude::*, guide::bookstore::{*, Order}};
+# use loco_orm::{prelude::*, guide::bookstore::*};
 # async fn run(db: &Db) -> Result<()> {
 // SELECT, then INSERT if nothing matched. Fine when no one else inserts.
 let tag: Tag = Tag::filter(Tag::name.eq("rust"))
@@ -813,7 +813,7 @@ the create shape (`Tag::new().name("rust")`) in a variable instead.
 ## 20. Finding by SQL
 
 ```rust
-# use loco_orm::{prelude::*, raw, guide::bookstore::{*, Order}};
+# use loco_orm::{prelude::*, raw, guide::bookstore::*};
 # async fn run(db: &Db) -> Result<()> {
 let touched: u64 = raw::sql("UPDATE books SET views = 0 WHERE year_published < ?")
     .bind(1950_i32)
@@ -824,7 +824,7 @@ let touched: u64 = raw::sql("UPDATE books SET views = 0 WHERE year_published < ?
 
 > Not yet implemented — planned (deferred: raw-typed).
 ```rust,ignore
-# use loco_orm::{prelude::*, guide::bookstore::{*, Order}};
+# use loco_orm::{prelude::*, guide::bookstore::*};
 #[derive(Row)]
 pub struct Bestseller {
     pub title: String,
@@ -856,7 +856,7 @@ escape hatch has `raw` in its name so that a project can count them.
 ## 21. Existence of records
 
 ```rust
-# use loco_orm::{prelude::*, guide::bookstore::{*, Order}};
+# use loco_orm::{prelude::*, guide::bookstore::*};
 # async fn run(db: &Db) -> Result<()> {
 let any = Customer::query().exists(db).await?;
 let has_one = Customer::filter(Customer::id.eq(Id::new(1))).exists(db).await?;
@@ -871,7 +871,7 @@ let named = Customer::filter(Customer::first_name.eq("Ryan")).exists(db).await?;
 ## 22. Calculations
 
 ```rust
-# use loco_orm::{prelude::*, guide::bookstore::{*, Order}};
+# use loco_orm::{prelude::*, guide::bookstore::*};
 # async fn run(db: &Db) -> Result<()> {
 let customers: i64 = Customer::count(db).await?;
 let with_title: i64 = Author::query().select(count_of(Author::title)).one(db).await?;
@@ -887,7 +887,7 @@ let (average, lowest, highest, revenue): (Option<f64>, Option<Decimal>, Option<D
 
 > Not yet implemented — planned (deferred: conditional-aggregates).
 ```rust,ignore
-# use loco_orm::{prelude::*, guide::bookstore::{*, Order}};
+# use loco_orm::{prelude::*, guide::bookstore::*};
 # async fn run(db: &Db) -> Result<()> {
 // Conditional aggregates: several counts in one statement.
 let (all, hidden): (i64, i64) = Review::query()
@@ -903,7 +903,7 @@ the same expressions with `.over(..)`:
 
 > Not yet implemented — planned (deferred: window-functions).
 ```rust,ignore
-# use loco_orm::{prelude::*, guide::bookstore::{*, Order}};
+# use loco_orm::{prelude::*, guide::bookstore::*};
 # async fn run(db: &Db) -> Result<()> {
 let ranked: Vec<(Id<Author>, String, i64)> = Book::query()
     .select((
@@ -920,7 +920,7 @@ let ranked: Vec<(Id<Author>, String, i64)> = Book::query()
 
 > Not yet implemented — planned (deferred: explain).
 ```rust,ignore
-# use loco_orm::{prelude::*, guide::bookstore::{*, Order}};
+# use loco_orm::{prelude::*, guide::bookstore::*};
 # async fn run(db: &Db) -> Result<()> {
 let plan: String = Customer::filter(Customer::id.eq(Id::new(1)))
     .join(Customer::orders)

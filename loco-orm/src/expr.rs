@@ -469,12 +469,12 @@ impl<C: Column> AssignExpr<C, Optional> for Option<C::Type> {
 }
 
 /// An `ORDER BY` term over scope `S`.
-pub struct Order<S> {
+pub struct Sort<S> {
     ast: OrderAst,
     _marker: PhantomData<fn() -> S>,
 }
 
-impl<S> Order<S> {
+impl<S> Sort<S> {
     /// NULLs first.
     #[must_use]
     pub const fn nulls_first(mut self) -> Self {
@@ -490,7 +490,7 @@ impl<S> Order<S> {
     }
 }
 
-impl<S> Clone for Order<S> {
+impl<S> Clone for Sort<S> {
     fn clone(&self) -> Self {
         Self {
             ast: self.ast.clone(),
@@ -499,7 +499,7 @@ impl<S> Clone for Order<S> {
     }
 }
 
-/// Something accepted by `order_by`: an expression (ascending), an [`Order`], or a
+/// Something accepted by `order_by`: an expression (ascending), a [`Sort`], or a
 /// tuple of those.
 pub trait IntoOrder<S, I> {
     #[doc(hidden)]
@@ -508,8 +508,8 @@ pub trait IntoOrder<S, I> {
 
 /// Witness: a bare expression.
 pub struct ByExpr<I>(PhantomData<fn() -> I>);
-/// Witness: an [`Order`].
-pub struct ByOrder<I>(PhantomData<fn() -> I>);
+/// Witness: a [`Sort`].
+pub struct BySort<I>(PhantomData<fn() -> I>);
 /// Witness: a whole record.
 pub struct ByRecord<I>(PhantomData<fn() -> I>);
 
@@ -527,7 +527,7 @@ where
     }
 }
 
-impl<S, I, T: Within<S, I>> IntoOrder<S, ByOrder<I>> for Order<T> {
+impl<S, I, T: Within<S, I>> IntoOrder<S, BySort<I>> for Sort<T> {
     fn into_orders(self, out: &mut Vec<OrderAst>) {
         out.push(self.ast);
     }
@@ -651,8 +651,8 @@ pub trait Compare: IntoExpr {
     }
 
     /// Ascending order.
-    fn asc(self) -> Order<Self::Scope> {
-        Order {
+    fn asc(self) -> Sort<Self::Scope> {
+        Sort {
             ast: OrderAst {
                 expr: self.into_node(),
                 desc: false,
@@ -663,8 +663,8 @@ pub trait Compare: IntoExpr {
     }
 
     /// Descending order.
-    fn desc(self) -> Order<Self::Scope> {
-        Order {
+    fn desc(self) -> Sort<Self::Scope> {
+        Sort {
             ast: OrderAst {
                 expr: self.into_node(),
                 desc: true,

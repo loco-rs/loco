@@ -1,0 +1,3 @@
+    Checking loco-orm v0.1.0 (/home/user/loco/loco-orm)
+    Finished `dev` profile [unoptimized] target(s) in 3.56s
+  SKIP (crate not built: phase 1)

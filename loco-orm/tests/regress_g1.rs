@@ -19,7 +19,20 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use loco_orm::prelude::*;
-use loco_orm::{raw, ConnectOptions};
+use loco_orm::{raw, ConnectOptions, ManyRows, OneRow, Sort};
+
+/// Guide alignment: an application model named `Order`, glob-imported next to the
+/// prelude, is not ambiguous (the sort term is `loco_orm::Sort`, not in the prelude).
+mod shop {
+    use loco_orm::prelude::*;
+
+    #[model(table = "g1_orders")]
+    pub struct Order {
+        pub id: Id<Order>,
+        pub total: i32,
+    }
+}
+use shop::*;
 
 #[model(table = "g1_items")]
 #[has_many(parts: Part)]
@@ -417,6 +430,31 @@ async fn required_names_the_model(db: &Db) -> Result<()> {
     Ok(())
 }
 
+/// Guide alignment: a changeset and a sort term have names an application can write.
+fn relabel(changes: ItemChanges<OneRow<Item>>, label: &str) -> ItemChanges<OneRow<Item>> {
+    changes.label(label)
+}
+
+fn regroup(changes: ItemChanges<ManyRows>) -> ItemChanges<ManyRows> {
+    changes.grp(8)
+}
+
+async fn changesets_have_a_name(db: &Db) -> Result<()> {
+    assert_eq!(Order::TABLE, "g1_orders");
+    let by_label: Sort<Item> = Item::label.desc();
+    let first = Item::query().order_by(by_label).first(db).await?.unwrap();
+    let changes: <Item as Model>::Changes<OneRow<Item>> = first.clone().change();
+    let renamed = relabel(changes, "renamed").update(db).await?;
+    assert_eq!(renamed.label, "renamed");
+    let restored = relabel(renamed.change(), &first.label).update(db).await?;
+    assert_eq!(restored, first);
+    let matched = regroup(Item::filter(Item::label.eq("no such label")).change())
+        .update_all(db)
+        .await?;
+    assert_eq!(matched, 0);
+    Ok(())
+}
+
 async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
     for statement in ddl {
         raw::execute(statement, db).await?;
@@ -432,6 +470,7 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
     transactions_compose(db).await?;
     loaded_rows_have_a_name(db).await?;
     required_names_the_model(db).await?;
+    changesets_have_a_name(db).await?;
     bulk_writes_need_a_filter(db).await?;
     Ok(())
 }

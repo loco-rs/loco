@@ -63,9 +63,11 @@ where
     decode_returned::<M>(&rows)
 }
 
-/// Changeset target: one stored record.
+/// Changeset target: one stored record. `PostChanges<OneRow<Post>>` is what
+/// `post.change()` returns; only `change()` builds one.
 pub struct OneRow<M>(M);
-/// Changeset target: every row matching a query.
+/// Changeset target: every row matching a query. `PostChanges<ManyRows>` is what
+/// `query.change()` returns; only `change()` builds one.
 pub struct ManyRows(SelectAst);
 
 /// A changeset: the columns to write and what to write them on (SPEC §6.3). The

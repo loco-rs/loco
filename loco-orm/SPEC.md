@@ -233,7 +233,9 @@ For `struct Post` in module `m`:
 4. The create shape `NewPost<State>` and `Post::new()` (§6.1).
 5. The changeset `PostChanges<T>` (§6.3): a generated type around `Changes<Post, T>`
    whose setters are inherent, so `post.change().title(..)` needs no import. It is
-   `<Post as Model>::Changes<T>`. (G1 review, DX-M5.)
+   `<Post as Model>::Changes<T>`. (G1 review, DX-M5.) `T` is `loco_orm::OneRow<Post>`
+   (from `record.change()`) or `loco_orm::ManyRows` (from `query.change()`); both are
+   exported so the type can be written, and only `change()` constructs them (D68.27).
 6. The loaded wrapper `LoadedPost<L>` with one accessor per relation (§5.3).
 7. Positional decode (`FromRow`) and bind (`ToRow`) code.
 8. For each `#[morph_to]` field, the key enum and record enum (§5.5).
@@ -267,7 +269,7 @@ pub trait Model: Sized + Clone + Send + Sync + Unpin + 'static {
     fn find_by<C, I, E>(cond: C, db: &E) -> impl Future<Output = Result<Option<Self>>> + Send
         where C: IntoCond<Self, I>, E: Executor;
     fn count<E: Executor>(db: &E) -> impl Future<Output = Result<i64>> + Send;
-    fn record() -> Record<Self>;                  // "the whole row" in a projection (§4.6)
+    fn record() -> Whole<Self>;                   // "the whole row" in a projection (§4.6); `Whole`, not the `Record` trait (D68.2)
 }
 
 pub trait Keyed: Model {
@@ -277,7 +279,7 @@ pub trait Keyed: Model {
     fn find<E: Executor>(key: impl Borrow<Self::Key> + Send, db: &E)
         -> impl Future<Output = Result<Self>> + Send;                     // Err(NotFound)
     fn find_many<K, E>(keys: K, db: &E) -> impl Future<Output = Result<Vec<Self>>> + Send
-        where K: IntoIterator<Item = Self::Key> + Send, E: Executor;      // input order; Err(NotFound) if any is missing
+        where K: IntoIterator<Item = Self::Key> + Send, E: Executor;      // input order; Err(NotFound) if any is missing; empty input ⇒ Ok(vec![]), no statement (D68.21)
     fn reload<E: Executor>(&self, db: &E) -> impl Future<Output = Result<Self>> + Send;
 }
 
@@ -291,7 +293,7 @@ pub trait Writable: Model {
 
 // Instance methods for models that are both; provided by a blanket extension trait.
 pub trait Record: Keyed + Writable {
-    fn change(&self) -> Changes<Self, One>;
+    fn change(&self) -> Self::Changes<OneRow<Self>>;     // PostChanges<OneRow<Post>>
     fn delete<E>(self, db: &E) -> impl Future<Output = Result<()>> + Send
         where E: Executor + Suits<Self::Write>;
     fn touch<E: Executor>(&self, db: &E) -> impl Future<Output = Result<Self>> + Send;
@@ -423,8 +425,8 @@ pub trait Compare: IntoExpr {
         where Self: IntoExpr<Null = Nullable>;                   // None ⇒ IS NULL, Some(v) ⇒ = v
     fn is_not<V: Value<Self, Self::Type>>(self, v: Option<V>) -> Cond<Self::Scope>
         where Self: IntoExpr<Null = Nullable>;                   // null-safe inequality: Some(v) ⇒ (<> v OR IS NULL)
-    fn asc(self) -> Order<Self::Scope>;
-    fn desc(self) -> Order<Self::Scope>;
+    fn asc(self) -> Sort<Self::Scope>;
+    fn desc(self) -> Sort<Self::Scope>;
 }
 impl<X: IntoExpr> Compare for X {}
 
@@ -446,7 +448,9 @@ forms: `i32` for `i32`; `&str`, `String`, `&String` for `String`; `Id<M, K>` for
 on. One impl per type is what makes an integer literal infer the column's width and
 what makes `Post::votes.gt("ten")` a compile error (§15, probe p1) and
 `Post::created_at.gt(5)` one too (p7). There are no implicit widenings or string
-parses.
+parses. A value outside the column's range cannot be written (an overflowing literal
+is a compile error); an in-range value that matches nothing is an ordinary miss
+(`NotFound`, `None`, `false`), with no range pre-check (Rails "large number", D68.23).
 
 Names follow `PartialOrd` (`lt`, `le`, `gt`, `ge`), not SQL folklore (`lte`, `gte`).
 
@@ -456,7 +460,8 @@ silently becomes `IS NULL`; in Rust the two are different types and the choice i
 visible.
 
 `in_list` of an empty list is the constant false (no SQL error, and a query whose
-whole filter is constant false sends nothing); `not_in_list` of an empty list is
+whole filter is constant false sends nothing, except a `Select` of an aggregate
+without `group_by`, which is sent because it returns one row (D68.25)); `not_in_list` of an empty list is
 constant true. A list longer than the dialect's bind limit is sent as **one** bind
 (§13, "long lists"), never as an error.
 
@@ -471,7 +476,7 @@ impl<S> Cond<S> {
     pub fn never() -> Self;                        // FALSE; the identity for |
     pub fn all<I: IntoIterator<Item = Cond<S>>>(conds: I) -> Self;   // AND; empty ⇒ always
     pub fn any<I: IntoIterator<Item = Cond<S>>>(conds: I) -> Self;   // OR; empty ⇒ never
-    pub fn raw<B: raw::Binds>(sql: &str, binds: B) -> Self;          // §4.11
+    pub fn raw<B: raw::Binds>(sql: &str, binds: B) -> Self;          // §4.12 (D68.1)
 }
 impl<S> BitAnd for Cond<S> { type Output = Cond<S>; }   // a & b
 impl<S> BitOr  for Cond<S> { type Output = Cond<S>; }   // a | b
@@ -528,7 +533,7 @@ impl<M: Model, S, L> Query<M, S, L> {
     pub fn filter<C, I>(self, cond: C) -> Self where C: IntoCond<S, I>;
     pub fn order_by<O, I>(self, order: O) -> Self where O: IntoOrder<S, I>;   // appends
     pub fn reorder<O, I>(self, order: O) -> Self where O: IntoOrder<S, I>;    // replaces
-    pub fn reverse_order(self) -> Self;
+    pub fn reverse_order(self) -> Self;      // flips each term and swaps nulls_first/last; unordered ⇒ key DESC; unordered and keyless ⇒ Err(Unsupported) at the terminal (D68.8)
     pub fn limit(self, n: u64) -> Self;
     pub fn offset(self, n: u64) -> Self;
     pub fn distinct(self) -> Self;
@@ -573,17 +578,19 @@ All take `&E where E: Executor` last and return `impl Future<Output = Result<..>
 | `all(db)` | `Vec<L::Output<M>>` | `Vec<M>` when nothing is loaded, `Vec<M::Loaded<L>>` otherwise |
 | `first(db)` | `Option<..>` | adds primary-key order when the query has none and `M: Keyed` |
 | `last(db)` | `Option<..>` | reverses the order (primary key when none); `M: Keyed` or an explicit order required |
+| `first_n(n, db)`, `last_n(n, db)` | `Vec<..>` | Rails `first(n)`/`last(n)`: `LIMIT n` in SQL, order as `first`/`last`; `last_n` returns the rows in the query's order (D68.24) |
+| `first_or_create(new, db)` | `(M, bool)` | §6.1; `bool` = created |
 | `one(db)` | the row | `Err(NotFound)` for zero rows, `Err(MultipleRows)` for more than one (fetches at most 2) |
 | `find(key, db)` | the row | the query's filters **and** the key; `Err(NotFound)`; `M: Keyed` |
-| `count(db)` | `i64` | `COUNT(*)`; with `distinct()` counts distinct rows; ignores order and loads |
+| `count(db)` | `i64` | `COUNT(*)`; with `distinct()` counts distinct rows; ignores order and loads; honours `limit`/`offset` (`SELECT COUNT(*) FROM (… LIMIT n OFFSET m)`, D68.10); a constant-false filter returns 0 without a statement |
 | `exists(db)` | `bool` | `SELECT 1 … LIMIT 1` |
 | `ids(db)` | `Vec<M::Key>` | `M: Keyed` |
 | `paginate(page, per_page, db)` | `Page<..>` | §4.7 |
 | `keyset(&ks)` | `KeysetQuery<..>` | §4.7 |
 | `batches(size, db)` | `Batches<..>` | §4.10 |
 | `stream(db)` | `impl Stream<Item = Result<M>> + Send` | §4.10; no loads |
-| `change()` | `Changes<M, Many>` | bulk update, §6.3; scope must be `M` alone or correlated |
-| `delete_all(db)` | `u64` | rows deleted; soft-delete models: sets the marker (use `force_delete_all` to remove). With `order_by` + `limit` it is rendered as `WHERE key IN (SELECT key … ORDER BY … LIMIT n)`, like `update_all` (§6.3); `M: Keyed` then |
+| `change()` | `PostChanges<ManyRows>` | bulk update, §6.3; scope must be `M` alone or correlated |
+| `delete_all(db)` | `u64` | rows deleted; soft-delete models: sets the marker (use `force_delete_all` to remove). With `order_by` + `limit` it is rendered as `WHERE key IN (SELECT key … ORDER BY … LIMIT n)`, like `update_all` (§6.3); `M: Keyed` then. Joins, `offset` and `group_by`/`having` (`Grouped::delete_all`) render the same `key IN (SELECT key …)` form (row values for a composite key); `distinct` and preloads are ignored; `M: Writable`, so a `#[cte]` or view query has no `delete_all` (D68.16) |
 | `force_delete_all(db)` | `u64` | `M: SoftDelete` |
 | `scalar()` | scalar subquery expression | on `Select<S, T>` with a single column, §4.9 |
 | `explain(db)` | `String` | the dialect's `EXPLAIN` text |
@@ -592,16 +599,16 @@ All take `&E where E: Executor` last and return `impl Future<Output = Result<..>
 ### 4.3 Ordering
 
 ```rust
-pub struct Order<S> { /* private */ }
-impl<S> Order<S> {
+pub struct Sort<S> { /* private */ }     // loco_orm::Sort; not in the prelude, so an app model may be called `Order` (D68.26)
+impl<S> Sort<S> {
     pub fn nulls_first(self) -> Self;
     pub fn nulls_last(self) -> Self;
 }
-pub fn in_order_of<X, I>(expr: X, values: I) -> Order<X::Scope>
+pub fn in_order_of<X, I>(expr: X, values: I) -> Sort<X::Scope>
     where X: IntoExpr, I: IntoIterator, I::Item: Value<X, X::Type>;      // CASE expr WHEN v0 THEN 0 …
 ```
 
-`order_by` takes one `Order`, a bare expression (ascending), or a tuple of up to 8.
+`order_by` takes one `Sort`, a bare expression (ascending), or a tuple of up to 8.
 `nulls_first`/`nulls_last` render natively on both dialects. A `#[db_enum(text)]` column sorts as text; use
 `in_order_of(Post::status, Status::VALUES.iter().copied())` for declaration order.
 
@@ -610,7 +617,10 @@ pub fn in_order_of<X, I>(expr: X, values: I) -> Order<X::Scope>
 `join(Post::author)` joins through a declared relation; the `ON` clause is the
 relation's key equality (plus the target's soft-delete filter). `join_on::<N, _>(cond)`
 joins any model on any condition whose scope is within the extended scope — the
-form for joins that have no foreign key (legacy tables, event tables). Only `INNER`
+form for joins that have no foreign key (legacy tables, event tables). Joining a
+`through` relation (nested or not) emits one `INNER`/`LEFT` join per link of the chain,
+but only the target enters the scope; join an intermediate model itself to filter on
+it. Rails `eager_load` is `join(rel)` to filter plus `with(rel)` to load (D68.11). Only `INNER`
 and `LEFT` exist: `RIGHT` is a `LEFT` written backwards, `FULL` has no corpus use and is left out until one appears.
 
 A model joined to itself needs an alias, declared once:
@@ -668,7 +678,7 @@ let per_author: Vec<(Id<User>, i64)> = Post::query()
     .all(&db).await?;
 ```
 
-`Post::record()` in a projection yields the whole model (`Option<Post>` when
+`Post::record()` (a `Whole<Post>`) in a projection yields the whole model (`Option<Post>` when
 left-joined), so `select((Post::record(), User::record()))` gives `Vec<(Post, User)>`.
 
 Named projections for wide tables:
@@ -753,7 +763,9 @@ impl<..> Batches<'_, M, E> {
 `batches(size, db)` walks the query by primary-key keyset (`key > last ORDER BY key
 LIMIT size`), one statement per batch, so other statements — including writes to the
 same table — may run on the same executor between batches. It ignores the query's
-own order (Rails `find_each` does the same) and requires `M: Keyed`. `stream(db)`
+own order (Rails `find_each` does the same) and requires `M: Keyed`. A `limit` caps
+the total rows walked and an `offset` skips rows of the key order before the first
+batch, as Rails `in_batches` honours limits (D68.9). `stream(db)`
 is one statement read row by row without materialising; it holds the executor's
 connection until dropped. On a pool of size 1, running another statement on the pool
 while a stream is open waits and ends in `Error::PoolTimeout`; on a transaction it is
@@ -835,11 +847,16 @@ marker and constant (`Post::comments`) — never a field.
 | `#[has_many(comments: Comment, as = commentable)]` | the target's `#[morph_to]` field (§5.5) | many |
 | `#[has_one(image: Picture, as = imageable)]` | same | optional one |
 
+A `through` or `source` may itself be a `through` relation, to any depth; the chain
+loads in one statement. The cardinality is many if any link is many, and `has_one`
+over such a chain is a compile error. Rows reached twice are returned twice (Rails)
+unless the relation says `distinct` or the query calls `.distinct()` (D68.12).
+
 Options, all checked at compile time because they expand to references to the other
 model's constants: `foreign_key = field` (on `belongs_to`: a field of self; on
 `has_*`: a field of the target), `primary_key = field` (when the key referenced is
 not the primary key), `source = relation` and `source_type = Model` (for `through`),
-`order_by = expr`, `inverse = relation`, `counter_cache = field`, `touch`,
+`order_by = expr`, `distinct`, `inverse = relation`, `counter_cache = field`, `touch`,
 `dependent = delete | nullify | restrict` (§6.6). A relation over a composite key
 names tuples: `foreign_key = (base, quote)`.
 
@@ -1053,6 +1070,10 @@ impl NewPost<Ready> {                       // `Ready` = every required column s
     pub fn validate(&self) -> Result<()>;
 }
 pub type PostNew = NewPost<Ready>;          // the type of a finished row, for insert_many / upsert
+impl<M: Writable> Query<M> {                // scope M alone, nothing loaded (D68.3)
+    pub fn first_or_create<E>(self, new: M::New, db: &E) -> impl Future<Output = Result<(M, bool)>> + Send
+        where E: Executor + Suits<M::Write>;   // first() by key order, else create(new) with its validations and hooks; bool = created
+}
 ```
 
 - A required setter can be called once; a second call is a compile error.
@@ -1103,7 +1124,10 @@ Rows are sent in as few statements as the bind limit allows (§13); because that
 be more than one statement, the bulk forms require an `Atomic` executor (a
 transaction or savepoint) — the compiler, not a comment, guarantees all-or-nothing.
 Bulk forms run validations, set managed timestamps, and **skip hooks and counter
-caches** (as Rails `insert_all` does). `upsert` without `update`/`set`/`ignore` is a
+caches** (as Rails `insert_all` does). `insert_many` and `upsert_many` validate every
+row; `insert_into` does not (its values are a query, not in hand) (D68.22). An empty
+`insert_many`/`upsert_many` sends nothing: `run` is `Ok(0)`, `returning` is
+`Ok(vec![])` (Rails `insert_all([])`, D68.21). `upsert` without `update`/`set`/`ignore` is a
 compile error (the state type has no `run`).
 
 ### 6.3 Update
@@ -1117,13 +1141,15 @@ let n = Post::filter(Post::author_id.eq(user.id)).change().status(Status::Archiv
 ```
 
 ```rust
-impl<M: Record> Changes<M, One> {
+impl<M: Record> Changes<M, OneRow<M>> {
     pub fn is_empty(&self) -> bool;
     pub fn changed<C: Column<Model = M>>(&self, column: C) -> bool;
     pub fn no_touch(self) -> Self;                                  // leave updated_at alone
+    pub fn skip_hooks(self) -> Self;                                // run no `Hooks` function (D68.7)
+    pub fn validate(&self) -> Result<()>;                           // as NewPost::validate (D68.18)
     pub async fn update<E>(self, db: &E) -> Result<M> where E: Executor + Suits<M::Write>;
 }
-impl<M: Writable> Changes<M, Many> {
+impl<M: Writable> Changes<M, ManyRows> {
     pub async fn update_all<E: Executor>(self, db: &E) -> Result<u64>;   // rows matched
 }
 // generated, for both: one setter per writable column, inherent on the generated type
@@ -1189,10 +1215,8 @@ impl<E: Atomic + Primary>   Suits<MultiStatement>  for E {}
 ```
 
 Every typed write is bounded by `Suits<..>`, and every `Suits` impl requires `Primary`,
-so a write through a `Replica` does not compile (D54).
-
-so `create`, `update` and `delete` of such a model accept only a transaction or
-savepoint; passing the pool is a compile error that says why. Rails: every `save` and
+so a write through a `Replica` does not compile (D54). For a `MultiStatement` model,
+`create`, `update` and `delete` accept only a transaction or savepoint; passing the pool is a compile error that says why. Rails: every `save` and
 `destroy` opens a transaction implicitly. Loco: no implicit transaction (PLAN §1.4);
 the type system asks for one exactly when atomicity is at stake.
 
@@ -1203,6 +1227,12 @@ the type system asks for one exactly when atomicity is at stake.
 - `touch`: sets the parent's `updated_at` to the same clock reading.
 - `dependent = restrict`: `Error::ForeignKeyViolation` before any delete if a
   dependent row exists.
+- `dependent = delete` is one `DELETE … WHERE fk = key` (Rails `:delete_all`): the
+  children's hooks and their own dependents do not run. Per-child hooks (Rails
+  `:destroy`) are a gap, deferred(dependent-child-hooks) (D68.13).
+- `counter_cache` on a `#[morph_to]` field names a column every target must have
+  (compile-checked) and is maintained on the variant's table. A cached count is read
+  as the plain field; `with_count`/`count_for` always run `COUNT` (D68.15).
 
 `record.touch(db)` sets `updated_at` to the clock and returns the row.
 
@@ -1217,6 +1247,15 @@ A model with `#[soft_delete] pub deleted_at: Option<Timestamp>` implements `Soft
   lock-checked); `query.delete_all(db)` does the same in bulk;
 - `record.restore(db)` clears it; `record.force_delete(db)` and
   `query.force_delete_all(db)` really delete;
+
+  ```rust
+  pub trait SoftDelete: Record {           // D68.4
+      fn restore<E>(self, db: &E) -> impl Future<Output = Result<Self>> + Send
+          where E: Executor + Suits<Self::Write>;   // an update of deleted_at and updated_at: update hooks, no validation
+      fn force_delete<E>(self, db: &E) -> impl Future<Output = Result<()>> + Send
+          where E: Executor + Suits<Self::Write>;   // as `delete` on a plain model: hooks, dependents, lock check
+  }
+  ```
 - unique keys that must ignore deleted rows are partial indexes (§10.3).
 
 Rails has no soft delete and people reach for `default_scope`, which then leaks into
@@ -1237,20 +1276,23 @@ default scope.
 | `presence` | `String`, `Vec<u8>`, `Option<_>` | not empty / not whitespace-only / not `None` |
 | `length(min, max, is)` | `String` | Unicode scalar values, not bytes |
 | `range(min, max)` | numbers, `Decimal`, dates | inclusive bounds |
-| `with = path` | any | `fn(&T) -> bool`; message from `message = "…"` |
+| `with = path` | any | `fn(&T) -> bool` |
 | `one_of(a, b, …)` | any `PartialEq` | membership |
-| `unique`, `unique(scope = col)` | any column | a `SELECT`; racy by nature — keep the unique index |
+| `unique`, `unique(scope = col)` | any column | a `SELECT`; racy by nature — keep the unique index. `None` is compared with `IS NULL`, so a second NULL fails (Rails); `unique(allow_null)` skips the check for `None` (D68.19) |
 | `#[model(validate = f)]` | the model | `fn(&Validator<M>)`; `v.error(Post::title, "…")`, `v.base("…")` |
 
+Every rule accepts `message = "…"`; the default messages are Rails' (D68.18).
 Validations run in `create`, `update` (changed columns only, plus model-level),
-`insert_many` and `upsert`, before any statement. Failure is
+`insert_many`, `upsert` and `upsert_many`, before any statement. `validate()` (on
+`NewPost<Ready>` and `Changes<M, OneRow<M>>`) is synchronous and runs every rule except
+`unique`, which needs a query and runs only in the write (D68.18). Failure is
 `Error::Validation(ValidationErrors)`:
 
 ```rust
 pub struct ValidationErrors { /* private */ }
 impl ValidationErrors {
     pub fn is_empty(&self) -> bool;
-    pub fn on(&self, column: &str) -> &[ValidationError];
+    pub fn on<C: Column>(&self, column: C) -> &[ValidationError];   // typed (§1.3 rule 5, D68.17)
     pub fn base(&self) -> &[ValidationError];
     pub fn iter(&self) -> impl Iterator<Item = (&str, &ValidationError)>;
 }
@@ -1280,7 +1322,7 @@ in `f32`/`f64` are `ValueOutOfRange` (neither dialect stores them portably).
 
 There is no regex rule: Loco does not put a regex engine in the ORM; `with = path`
 takes any function. `skip_validation()` exists on `NewPost<Ready>` and
-`Changes<M, One>`.
+`Changes<M, OneRow<M>>`.
 
 ### 6.9 Hooks
 
@@ -1296,7 +1338,9 @@ pub enum Op { Create, Update, Delete }
 ```
 
 - `before_*` are synchronous and see a `Draft` (typed `get(column)` / `set(column,
-  value)`); they normalise or reject. They run before validation.
+  value)`); they normalise or reject. They run before validation. A `before_*`
+  returning `Err(e)` halts the write: no validation, no statement, and the call
+  returns `e` unchanged (Rails `throw :abort`, D68.20).
 - `after_write` runs on the same executor, after the statement, before `create`/
   `update`/`delete` returns; an error fails the call (and, in a transaction, is the
   caller's reason to roll back).
@@ -1830,6 +1874,14 @@ impl<'a> Migrator<'a> {
     pub async fn status(&self) -> Result<Vec<Status>>;
     pub async fn repair(&self, version: i64, mark: Mark) -> Result<()>;    // clear a dirty row: Mark::Applied | Mark::Reverted
     pub fn plan(&self, direction: Direction, dialect: Dialect) -> Result<Vec<String>>;   // SQL without a database
+    pub fn on_event<F>(self, f: F) -> Self where F: Fn(&Event) + Send + Sync + 'static;   // D68.5
+}
+#[non_exhaustive]
+pub enum Event {
+    MigrationStarted { version: i64, name: String, direction: Direction },
+    MigrationFinished(Applied),
+    OperationStarted { version: i64, index: u32, description: String },
+    OperationFinished { version: i64, index: u32 },
 }
 pub struct Status { pub version: i64, pub name: String, pub state: State, pub applied_at: Option<Timestamp> }
 pub enum State { Pending, Applied, Dirty, Missing }     // Missing: recorded in the database, absent from the code
@@ -1855,7 +1907,9 @@ pub struct Applied { pub version: i64, pub name: String, pub direction: Directio
   `Error::MigrationDirty { version, completed_operations }` until `repair`. D23's
   `partial-reported` outcome is exactly this report.
 - **Order.** Pending migrations run in version order even when an older version was
-  merged late (as Rails). `State::Missing` does not block `up`.
+  merged late (as Rails). `State::Missing` does not block `up`. Versions need not be
+  contiguous: `up_to(v)`/`down_to(v)` take any `v`, applying every version ≤ `v` and
+  reverting every version > `v` (Rails, D68.6).
 - **Multiple databases.** A `Migrator` is bound to one `Db` and one `Migrations`
   list; an app with two databases has two directories and two migrators.
 - **Callbacks.** `Migrator::on_event(|e: &Event| …)` reports start/finish of each
@@ -1902,6 +1956,7 @@ Eloquent (and the Rust framework modelled on it, `research/orm-eval/laravel/REPO
 | `find_by_title` (dynamic) | not provided | dynamic finders are strings in disguise |
 | `take` / — | `.limit(1).all` | no unordered single-row verb |
 | `first`, `last` / `first`, `latest()->first` | `.first(&db)`, `.last(&db)` | key order when unordered |
+| `first(n)`, `last(n)`, `take(n)` / `take(n)->get` | `.first_n(n, &db)`, `.last_n(n, &db)`, `.limit(n).all` | SQL `LIMIT` (D68.24) |
 | `sole`, `find_sole_by` / `sole` | `.one(&db)` | `NotFound` / `MultipleRows` |
 | `all` / `all`, `get` | `Post::all(&db)`, `.all(&db)` | |
 | `where(hash)`, `where("sql", ..)` / `where` | `.filter(cond)` | conditions are typed values |
@@ -1945,13 +2000,13 @@ Eloquent (and the Rust framework modelled on it, `research/orm-eval/laravel/REPO
 |---|---|---|
 | `new` + `save`, `create` / `create` | `Post::new()….create(&db)` | required columns in the type |
 | `save`, `update(attrs)` / `update`, `save` | `post.change()….update(&db)` | changed columns only |
-| `update_column(s)` | `.change()….no_touch().skip_validation().update` | |
+| `update_column(s)` | `.change()….no_touch().skip_validation().skip_hooks().update` | no hooks, as Rails (D68.7) |
 | `update_all` / query `update` | `.change()….update_all(&db)` | |
 | `increment!`, `decrement!`, `update_counters` / `increment` | `.change().col(Col + n)` | atomic in SQL |
 | `touch` / `touch` | `post.touch(&db)` | |
 | `destroy`, `delete` / `delete` | `post.delete(&db)` | hooks and dependents run; one verb |
 | `delete_all`, `destroy_all`, `delete_by` / query `delete` | `.delete_all(&db)` | no hooks |
-| `find_or_create_by` / `firstOrCreate` | `.first_or_create(new, &db)` | |
+| `find_or_create_by` / `firstOrCreate` | `.first_or_create(new, &db)` | returns `(M, bool)`, §6.1 |
 | `create_or_find_by` / `createOrFirst` | `new.create_or_find(by, &db)` | |
 | `find_or_initialize_by`, `first_or_initialize` / `firstOrNew` | not provided | there is no unsaved-record state to initialise |
 | `insert_all` / `insert` | `Post::insert_many(rows).run(&tx)` | chunked under the bind limit |

@@ -2,11 +2,11 @@
   "phase": "1",
   "wave": null,
   "cycle": 0,
-  "step": "8: F2c done, verify 4 green V0-V4 (D65); T1e 7/8 shards in; next: T1e reconcile, T2b, guide align, SPEC ambiguities, coherence review",
+  "step": "8: D66-D68 done, verify 6 green; next: Fable coherence review (PLAN 8), then G1 owner card",
   "units": {},
   "parked": false,
   "fix_rounds": {},
-  "last_green": 4,
+  "last_green": 6,
   "batch_size": 1000,
   "open_decisions": [],
   "probes": {
