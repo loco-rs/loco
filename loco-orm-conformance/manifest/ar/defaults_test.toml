@@ -11,7 +11,9 @@ area = "persistence"
 ruby = "test_nil_defaults_for_not_null_columns"
 class = "DefaultTest"
 kind = "def"
-status = "na(R10)"
+status = "deferred(schema-reflection)"
+decision = "D61"
+tags = ["was:na(R10)"]
 
 [[test]]
 id = "defaults__test_multiline_default_text"
@@ -20,7 +22,9 @@ area = "persistence"
 ruby = "test_multiline_default_text"
 class = "DefaultTest"
 kind = "def"
-status = "na(R10)"
+status = "deferred(schema-reflection)"
+decision = "D61"
+tags = ["was:na(R10)"]
 
 [[test]]
 id = "defaults__test_default_positive_integer"
@@ -29,7 +33,9 @@ area = "persistence"
 ruby = "test_default_positive_integer"
 class = "DefaultNumbersTest"
 kind = "def"
-status = "na(R10)"
+status = "deferred(schema-reflection)"
+decision = "D61"
+tags = ["was:na(R10)"]
 
 [[test]]
 id = "defaults__test_default_negative_integer"
@@ -38,7 +44,9 @@ area = "persistence"
 ruby = "test_default_negative_integer"
 class = "DefaultNumbersTest"
 kind = "def"
-status = "na(R10)"
+status = "deferred(schema-reflection)"
+decision = "D61"
+tags = ["was:na(R10)"]
 
 [[test]]
 id = "defaults__test_default_decimal_number"
@@ -47,7 +55,9 @@ area = "persistence"
 ruby = "test_default_decimal_number"
 class = "DefaultNumbersTest"
 kind = "def"
-status = "na(R10)"
+status = "deferred(schema-reflection)"
+decision = "D61"
+tags = ["was:na(R10)"]
 
 [[test]]
 id = "defaults__test_default_strings"
@@ -56,7 +66,9 @@ area = "persistence"
 ruby = "test_default_strings"
 class = "DefaultStringsTest"
 kind = "def"
-status = "na(R10)"
+status = "deferred(schema-reflection)"
+decision = "D61"
+tags = ["was:na(R10)"]
 
 [[test]]
 id = "defaults__test_default_strings_containing_single_quotes"
@@ -65,7 +77,9 @@ area = "persistence"
 ruby = "test_default_strings_containing_single_quotes"
 class = "DefaultStringsTest"
 kind = "def"
-status = "na(R10)"
+status = "deferred(schema-reflection)"
+decision = "D61"
+tags = ["was:na(R10)"]
 
 [[test]]
 id = "defaults__test_default_varbinary_string"
@@ -74,7 +88,9 @@ area = "persistence"
 ruby = "test_default_varbinary_string"
 class = "DefaultBinaryTest"
 kind = "def"
-status = "na(R10)"
+status = "deferred(schema-reflection)"
+decision = "D61"
+tags = ["was:na(R10)"]
 
 [[test]]
 id = "defaults__test_default_binary_string"
@@ -83,7 +99,9 @@ area = "persistence"
 ruby = "test_default_binary_string"
 class = "DefaultBinaryTest"
 kind = "def"
-status = "na(R10)"
+status = "deferred(schema-reflection)"
+decision = "D61"
+tags = ["was:na(R10)"]
 
 [[test]]
 id = "defaults__test_default_varbinary_string_that_looks_like_hex"
@@ -92,7 +110,9 @@ area = "persistence"
 ruby = "test_default_varbinary_string_that_looks_like_hex"
 class = "DefaultBinaryTest"
 kind = "def"
-status = "na(R10)"
+status = "deferred(schema-reflection)"
+decision = "D61"
+tags = ["was:na(R10)"]
 
 [[test]]
 id = "defaults__test_default_texts"
@@ -101,7 +121,9 @@ area = "persistence"
 ruby = "test_default_texts"
 class = "DefaultTextTest"
 kind = "def"
-status = "na(R10)"
+status = "deferred(schema-reflection)"
+decision = "D61"
+tags = ["was:na(R10)"]
 
 [[test]]
 id = "defaults__test_default_texts_containing_single_quotes"
@@ -110,7 +132,9 @@ area = "persistence"
 ruby = "test_default_texts_containing_single_quotes"
 class = "DefaultTextTest"
 kind = "def"
-status = "na(R10)"
+status = "deferred(schema-reflection)"
+decision = "D61"
+tags = ["was:na(R10)"]
 
 [[test]]
 id = "defaults__test_schema_dump_includes_default_expression"
@@ -119,7 +143,9 @@ area = "persistence"
 ruby = "test_schema_dump_includes_default_expression"
 class = "PostgresqlDefaultExpressionTest"
 kind = "test"
-status = "na(R10)"
+status = "deferred(schema-dump)"
+decision = "D61"
+tags = ["was:na(R10)"]
 
 [[test]]
 id = "defaults__test_schema_dump_includes_default_expression_2"
@@ -227,4 +253,7 @@ area = "persistence"
 ruby = "test_schema_dump_includes_default_expression"
 class = "Sqlite3DefaultExpressionTest"
 kind = "test"
-status = "na(R10)"
+status = "deferred(schema-dump)"
+decision = "D61"
+tags = ["was:na(R10)"]
+

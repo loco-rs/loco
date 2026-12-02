@@ -65,7 +65,9 @@ area = "querying"
 ruby = "test_to_json"
 class = "RelationTest"
 kind = "def"
-status = "na(R14)"
+status = "port"
+decision = "D61"
+tags = ["was:na(R14)"]
 
 [[test]]
 id = "relations__test_to_yaml"
@@ -74,7 +76,9 @@ area = "querying"
 ruby = "test_to_yaml"
 class = "RelationTest"
 kind = "def"
-status = "na(R14)"
+status = "na(R09)"
+decision = "D61"
+tags = ["was:na(R14)"]
 
 [[test]]
 id = "relations__test_to_xml"
@@ -83,7 +87,9 @@ area = "querying"
 ruby = "test_to_xml"
 class = "RelationTest"
 kind = "def"
-status = "na(R14)"
+status = "na(R16)"
+decision = "D61"
+tags = ["was:na(R14)"]
 
 [[test]]
 id = "relations__test_scoped_all"
@@ -101,7 +107,9 @@ area = "querying"
 ruby = "test_loaded_all"
 class = "RelationTest"
 kind = "def"
-status = "na(R01)"
+status = "port"
+decision = "D61"
+tags = ["was:na(R01)"]
 
 [[test]]
 id = "relations__test_scoped_first"
@@ -110,7 +118,9 @@ area = "querying"
 ruby = "test_scoped_first"
 class = "RelationTest"
 kind = "def"
-status = "na(R01)"
+status = "port"
+decision = "D61"
+tags = ["was:na(R01)"]
 
 [[test]]
 id = "relations__test_loaded_first"
@@ -119,7 +129,9 @@ area = "querying"
 ruby = "test_loaded_first"
 class = "RelationTest"
 kind = "def"
-status = "na(R01)"
+status = "port"
+decision = "D61"
+tags = ["was:na(R01)"]
 
 [[test]]
 id = "relations__test_loaded_first_with_limit"
@@ -128,7 +140,9 @@ area = "querying"
 ruby = "test_loaded_first_with_limit"
 class = "RelationTest"
 kind = "def"
-status = "na(R01)"
+status = "port"
+decision = "D61"
+tags = ["was:na(R01)"]
 
 [[test]]
 id = "relations__test_first_get_more_than_available"
@@ -137,7 +151,9 @@ area = "querying"
 ruby = "test_first_get_more_than_available"
 class = "RelationTest"
 kind = "def"
-status = "na(R01)"
+status = "port"
+decision = "D61"
+tags = ["was:na(R01)"]
 
 [[test]]
 id = "relations__test_reload"
@@ -146,7 +162,9 @@ area = "querying"
 ruby = "test_reload"
 class = "RelationTest"
 kind = "def"
-status = "na(R01)"
+status = "port"
+decision = "D61"
+tags = ["was:na(R01)"]
 
 [[test]]
 id = "relations__test_finding_with_subquery"
@@ -497,7 +515,9 @@ area = "querying"
 ruby = "test_finding_with_order_by_aliased_attributes"
 class = "RelationTest"
 kind = "def"
-status = "na(R11)"
+status = "deferred(alias-attribute)"
+decision = "D61"
+tags = ["was:na(R11)"]
 
 [[test]]
 id = "relations__test_finding_with_assoc_order_by_aliased_attributes"
@@ -506,7 +526,9 @@ area = "querying"
 ruby = "test_finding_with_assoc_order_by_aliased_attributes"
 class = "RelationTest"
 kind = "def"
-status = "na(R11)"
+status = "deferred(alias-attribute)"
+decision = "D61"
+tags = ["was:na(R11)"]
 
 [[test]]
 id = "relations__test_finding_with_reorder"
@@ -533,7 +555,9 @@ area = "querying"
 ruby = "test_finding_with_reorder_by_aliased_attributes"
 class = "RelationTest"
 kind = "def"
-status = "na(R11)"
+status = "deferred(alias-attribute)"
+decision = "D61"
+tags = ["was:na(R11)"]
 
 [[test]]
 id = "relations__test_finding_with_assoc_reorder_by_aliased_attributes"
@@ -542,7 +566,9 @@ area = "querying"
 ruby = "test_finding_with_assoc_reorder_by_aliased_attributes"
 class = "RelationTest"
 kind = "def"
-status = "na(R11)"
+status = "deferred(alias-attribute)"
+decision = "D61"
+tags = ["was:na(R11)"]
 
 [[test]]
 id = "relations__test_finding_with_order_and_take"
@@ -723,7 +749,9 @@ area = "querying"
 ruby = "test_eager_association_loading_of_stis_with_multiple_references"
 class = "RelationTest"
 kind = "def"
-status = "na(R05)"
+status = "deferred(sti)"
+decision = "D61"
+tags = ["was:na(R05)"]
 
 [[test]]
 id = "relations__test_find_with_preloaded_associations"
@@ -768,7 +796,9 @@ area = "querying"
 ruby = "test_default_scoping_finder_methods"
 class = "RelationTest"
 kind = "def"
-status = "na(R06)"
+status = "deferred(default-scope)"
+decision = "D61"
+tags = ["was:na(R06)"]
 
 [[test]]
 id = "relations__test_includes_with_select"
@@ -796,7 +826,9 @@ area = "querying"
 ruby = "test_preloading_with_associations_default_scopes_and_merges"
 class = "RelationTest"
 kind = "def"
-status = "na(R06)"
+status = "deferred(default-scope)"
+decision = "D61"
+tags = ["was:na(R06)"]
 
 [[test]]
 id = "relations__test_loading_with_one_association"
@@ -1076,7 +1108,9 @@ area = "querying"
 ruby = "test_select_takes_an_aliased_attribute"
 class = "RelationTest"
 kind = "def"
-status = "na(R11)"
+status = "deferred(alias-attribute)"
+decision = "D61"
+tags = ["was:na(R11)"]
 
 [[test]]
 id = "relations__test_count"
@@ -1184,7 +1218,9 @@ area = "querying"
 ruby = "test_size"
 class = "RelationTest"
 kind = "def"
-status = "na(R01)"
+status = "port"
+decision = "D61"
+tags = ["was:na(R01)"]
 
 [[test]]
 id = "relations__test_size_with_limit"
@@ -1193,7 +1229,9 @@ area = "querying"
 ruby = "test_size_with_limit"
 class = "RelationTest"
 kind = "def"
-status = "na(R01)"
+status = "port"
+decision = "D61"
+tags = ["was:na(R01)"]
 
 [[test]]
 id = "relations__test_size_with_zero_limit"
@@ -1202,7 +1240,9 @@ area = "querying"
 ruby = "test_size_with_zero_limit"
 class = "RelationTest"
 kind = "def"
-status = "na(R01)"
+status = "port"
+decision = "D61"
+tags = ["was:na(R01)"]
 
 [[test]]
 id = "relations__test_empty_with_zero_limit"
@@ -1211,7 +1251,9 @@ area = "querying"
 ruby = "test_empty_with_zero_limit"
 class = "RelationTest"
 kind = "def"
-status = "na(R01)"
+status = "port"
+decision = "D61"
+tags = ["was:na(R01)"]
 
 [[test]]
 id = "relations__test_count_complex_chained_relations"
@@ -1247,7 +1289,9 @@ area = "querying"
 ruby = "test_any"
 class = "RelationTest"
 kind = "def"
-status = "na(R01)"
+status = "port"
+decision = "D61"
+tags = ["was:na(R01)"]
 
 [[test]]
 id = "relations__test_many"
@@ -1256,7 +1300,9 @@ area = "querying"
 ruby = "test_many"
 class = "RelationTest"
 kind = "def"
-status = "na(R01)"
+status = "port"
+decision = "D61"
+tags = ["was:na(R01)"]
 
 [[test]]
 id = "relations__test_many_with_limits"
@@ -1292,7 +1338,9 @@ area = "querying"
 ruby = "test_one_with_destroy"
 class = "RelationTest"
 kind = "def"
-status = "na(R01)"
+status = "port"
+decision = "D61"
+tags = ["was:na(R01)"]
 
 [[test]]
 id = "relations__test_to_a_should_dup_target"
@@ -1629,7 +1677,9 @@ area = "querying"
 ruby = "test_create_or_find_by_on_a_collections_rollbacks_a_transaction_when_owner_is_not_persisted"
 class = "RelationTest"
 kind = "def"
-status = "na(R18)"
+status = "compile-fail"
+decision = "D61"
+tags = ["was:na(R18)"]
 
 [[test]]
 id = "relations__test_create_or_find_by_with_block"
@@ -1750,7 +1800,9 @@ area = "querying"
 ruby = "test_create_with_nested_attributes"
 class = "RelationTest"
 kind = "def"
-status = "na(R18)"
+status = "deferred(nested-attributes)"
+decision = "D61"
+tags = ["was:na(R18)"]
 
 [[test]]
 id = "relations__test_except"
@@ -1808,7 +1860,9 @@ area = "querying"
 ruby = "test_default_scope_order_with_scope_order"
 class = "RelationTest"
 kind = "def"
-status = "na(R06)"
+status = "deferred(default-scope)"
+decision = "D61"
+tags = ["was:na(R06)"]
 
 [[test]]
 id = "relations__test_order_using_scoping"
@@ -1817,7 +1871,9 @@ area = "querying"
 ruby = "test_order_using_scoping"
 class = "RelationTest"
 kind = "def"
-status = "na(R06)"
+status = "deferred(scoping)"
+decision = "D61"
+tags = ["was:na(R06)"]
 
 [[test]]
 id = "relations__test_unscoped_block_style"
@@ -1826,7 +1882,9 @@ area = "querying"
 ruby = "test_unscoped_block_style"
 class = "RelationTest"
 kind = "def"
-status = "na(R06)"
+status = "deferred(unscope)"
+decision = "D61"
+tags = ["was:na(R06)"]
 
 [[test]]
 id = "relations__test_intersection_with_array"
@@ -1844,7 +1902,9 @@ area = "querying"
 ruby = "test_primary_key"
 class = "RelationTest"
 kind = "def"
-status = "na(R10)"
+status = "port"
+decision = "D61"
+tags = ["was:na(R10)"]
 
 [[test]]
 id = "relations__test_ordering_with_extra_spaces"
@@ -2073,7 +2133,9 @@ area = "querying"
 ruby = "test_presence"
 class = "RelationTest"
 kind = "def"
-status = "na(R01)"
+status = "port"
+decision = "D61"
+tags = ["was:na(R01)"]
 
 [[test]]
 id = "relations__test_delete_by"
@@ -2280,7 +2342,9 @@ area = "querying"
 ruby = "test_loading_query_is_annotated_in_#inspect"
 class = "RelationTest"
 kind = "test"
-status = "na(R13)"
+status = "na(R09)"
+decision = "D61"
+tags = ["was:na(R13)"]
 
 [[test]]
 id = "relations__test_already_loaded_relations_don_t_perform_a_new_query_in_inspect"
@@ -2316,7 +2380,9 @@ area = "querying"
 ruby = "test_loading_query_is_annotated_in_#pretty_print"
 class = "RelationTest"
 kind = "test"
-status = "na(R13)"
+status = "na(R09)"
+decision = "D61"
+tags = ["was:na(R13)"]
 
 [[test]]
 id = "relations__test_already_loaded_relations_don_t_perform_a_new_query_in_pretty_print"
@@ -2370,7 +2436,9 @@ area = "querying"
 ruby = "test_#load"
 class = "RelationTest"
 kind = "test"
-status = "na(R01)"
+status = "port"
+decision = "D61"
+tags = ["was:na(R01)"]
 
 [[test]]
 id = "relations__test_group_with_select_and_includes"
@@ -2561,7 +2629,9 @@ area = "querying"
 ruby = "test_where_with_take_memoization"
 class = "RelationTest"
 kind = "def"
-status = "na(R01)"
+status = "port"
+decision = "D61"
+tags = ["was:na(R01)"]
 
 [[test]]
 id = "relations__test_find_by_with_take_memoization"
@@ -2570,7 +2640,9 @@ area = "querying"
 ruby = "test_find_by_with_take_memoization"
 class = "RelationTest"
 kind = "def"
-status = "na(R01)"
+status = "port"
+decision = "D61"
+tags = ["was:na(R01)"]
 
 [[test]]
 id = "relations__test_skip_query_cache"
@@ -2579,7 +2651,9 @@ area = "querying"
 ruby = "test_#skip_query_cache!"
 class = "RelationTest"
 kind = "test"
-status = "na(R13)"
+status = "deferred(query-cache)"
+decision = "D61"
+tags = ["was:na(R13)"]
 
 [[test]]
 id = "relations__test_skip_query_cache_with_an_eager_load"
@@ -2588,7 +2662,9 @@ area = "querying"
 ruby = "test_#skip_query_cache!_with_an_eager_load"
 class = "RelationTest"
 kind = "test"
-status = "na(R13)"
+status = "deferred(query-cache)"
+decision = "D61"
+tags = ["was:na(R13)"]
 
 [[test]]
 id = "relations__test_skip_query_cache_with_a_preload"
@@ -2597,7 +2673,9 @@ area = "querying"
 ruby = "test_#skip_query_cache!_with_a_preload"
 class = "RelationTest"
 kind = "test"
-status = "na(R13)"
+status = "deferred(query-cache)"
+decision = "D61"
+tags = ["was:na(R13)"]
 
 [[test]]
 id = "relations__test_where_with_set"
@@ -2703,7 +2781,9 @@ area = "querying"
 ruby = "test_includes_reports_deprecated_associations"
 class = "DeprecatedAssociationsRelationSimpleTest"
 kind = "test"
-status = "na(R13)"
+status = "deferred(deprecated-associations)"
+decision = "D61"
+tags = ["was:na(R13)"]
 
 [[test]]
 id = "relations__test_eager_load_reports_deprecated_associations"
@@ -2712,7 +2792,9 @@ area = "querying"
 ruby = "test_eager_load_reports_deprecated_associations"
 class = "DeprecatedAssociationsRelationSimpleTest"
 kind = "test"
-status = "na(R13)"
+status = "deferred(deprecated-associations)"
+decision = "D61"
+tags = ["was:na(R13)"]
 
 [[test]]
 id = "relations__test_preload_reports_deprecated_associations"
@@ -2721,7 +2803,9 @@ area = "querying"
 ruby = "test_preload_reports_deprecated_associations"
 class = "DeprecatedAssociationsRelationSimpleTest"
 kind = "test"
-status = "na(R13)"
+status = "deferred(deprecated-associations)"
+decision = "D61"
+tags = ["was:na(R13)"]
 
 [[test]]
 id = "relations__test_extract_associated_reports_deprecated_associations"
@@ -2730,7 +2814,9 @@ area = "querying"
 ruby = "test_extract_associated_reports_deprecated_associations"
 class = "DeprecatedAssociationsRelationSimpleTest"
 kind = "test"
-status = "na(R13)"
+status = "deferred(deprecated-associations)"
+decision = "D61"
+tags = ["was:na(R13)"]
 
 [[test]]
 id = "relations__test_joins_reports_deprecated_associations"
@@ -2739,7 +2825,9 @@ area = "querying"
 ruby = "test_joins_reports_deprecated_associations"
 class = "DeprecatedAssociationsRelationSimpleTest"
 kind = "test"
-status = "na(R13)"
+status = "deferred(deprecated-associations)"
+decision = "D61"
+tags = ["was:na(R13)"]
 
 [[test]]
 id = "relations__test_left_outer_joins_reports_deprecated_associations"
@@ -2748,7 +2836,9 @@ area = "querying"
 ruby = "test_left_outer_joins_reports_deprecated_associations"
 class = "DeprecatedAssociationsRelationSimpleTest"
 kind = "test"
-status = "na(R13)"
+status = "deferred(deprecated-associations)"
+decision = "D61"
+tags = ["was:na(R13)"]
 
 [[test]]
 id = "relations__test_left_joins_reports_deprecated_associations"
@@ -2757,7 +2847,9 @@ area = "querying"
 ruby = "test_left_joins_reports_deprecated_associations"
 class = "DeprecatedAssociationsRelationSimpleTest"
 kind = "test"
-status = "na(R13)"
+status = "deferred(deprecated-associations)"
+decision = "D61"
+tags = ["was:na(R13)"]
 
 [[test]]
 id = "relations__test_associated_reports_deprecated_associations"
@@ -2766,7 +2858,9 @@ area = "querying"
 ruby = "test_associated_reports_deprecated_associations"
 class = "DeprecatedAssociationsRelationSimpleTest"
 kind = "test"
-status = "na(R13)"
+status = "deferred(deprecated-associations)"
+decision = "D61"
+tags = ["was:na(R13)"]
 
 [[test]]
 id = "relations__test_missing_reports_deprecated_associations"
@@ -2775,7 +2869,9 @@ area = "querying"
 ruby = "test_missing_reports_deprecated_associations"
 class = "DeprecatedAssociationsRelationSimpleTest"
 kind = "test"
-status = "na(R13)"
+status = "deferred(deprecated-associations)"
+decision = "D61"
+tags = ["was:na(R13)"]
 
 [[test]]
 id = "relations__test_includes_reports_deprecated_associations_2"
@@ -2784,7 +2880,9 @@ area = "querying"
 ruby = "test_includes_reports_deprecated_associations"
 class = "DeprecatedAssociationsRelationComplexTest"
 kind = "test"
-status = "na(R13)"
+status = "deferred(deprecated-associations)"
+decision = "D61"
+tags = ["was:na(R13)"]
 
 [[test]]
 id = "relations__test_eager_load_reports_deprecated_associations_2"
@@ -2793,7 +2891,9 @@ area = "querying"
 ruby = "test_eager_load_reports_deprecated_associations"
 class = "DeprecatedAssociationsRelationComplexTest"
 kind = "test"
-status = "na(R13)"
+status = "deferred(deprecated-associations)"
+decision = "D61"
+tags = ["was:na(R13)"]
 
 [[test]]
 id = "relations__test_preload_reports_deprecated_associations_2"
@@ -2802,7 +2902,9 @@ area = "querying"
 ruby = "test_preload_reports_deprecated_associations"
 class = "DeprecatedAssociationsRelationComplexTest"
 kind = "test"
-status = "na(R13)"
+status = "deferred(deprecated-associations)"
+decision = "D61"
+tags = ["was:na(R13)"]
 
 [[test]]
 id = "relations__test_joins_reports_deprecated_associations_2"
@@ -2811,7 +2913,9 @@ area = "querying"
 ruby = "test_joins_reports_deprecated_associations"
 class = "DeprecatedAssociationsRelationComplexTest"
 kind = "test"
-status = "na(R13)"
+status = "deferred(deprecated-associations)"
+decision = "D61"
+tags = ["was:na(R13)"]
 
 [[test]]
 id = "relations__test_left_outer_joins_reports_deprecated_associations_2"
@@ -2820,7 +2924,9 @@ area = "querying"
 ruby = "test_left_outer_joins_reports_deprecated_associations"
 class = "DeprecatedAssociationsRelationComplexTest"
 kind = "test"
-status = "na(R13)"
+status = "deferred(deprecated-associations)"
+decision = "D61"
+tags = ["was:na(R13)"]
 
 [[test]]
 id = "relations__test_left_joins_reports_deprecated_associations_2"
@@ -2829,7 +2935,9 @@ area = "querying"
 ruby = "test_left_joins_reports_deprecated_associations"
 class = "DeprecatedAssociationsRelationComplexTest"
 kind = "test"
-status = "na(R13)"
+status = "deferred(deprecated-associations)"
+decision = "D61"
+tags = ["was:na(R13)"]
 
 [[test]]
 id = "relations__test_associated_reports_deprecated_associations_2"
@@ -2838,7 +2946,9 @@ area = "querying"
 ruby = "test_associated_reports_deprecated_associations"
 class = "DeprecatedAssociationsRelationComplexTest"
 kind = "test"
-status = "na(R13)"
+status = "deferred(deprecated-associations)"
+decision = "D61"
+tags = ["was:na(R13)"]
 
 [[test]]
 id = "relations__test_missing_reports_deprecated_associations_2"
@@ -2847,4 +2957,7 @@ area = "querying"
 ruby = "test_missing_reports_deprecated_associations"
 class = "DeprecatedAssociationsRelationComplexTest"
 kind = "test"
-status = "na(R13)"
+status = "deferred(deprecated-associations)"
+decision = "D61"
+tags = ["was:na(R13)"]
+

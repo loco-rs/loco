@@ -139,7 +139,9 @@ area = "querying"
 ruby = "test_reselect_with_default_scope_select"
 class = "ActiveRecord::SelectTest"
 kind = "def"
-status = "na(R06)"
+status = "deferred(default-scope)"
+decision = "D61"
+tags = ["was:na(R06)"]
 
 [[test]]
 id = "relation__select__test_reselect_with_hash_argument"
@@ -193,7 +195,9 @@ area = "querying"
 ruby = "test_aliased_select_using_as_with_joins_and_includes"
 class = "ActiveRecord::SelectTest"
 kind = "def"
-status = "na(R11)"
+status = "deferred(alias-attribute)"
+decision = "D61"
+tags = ["was:na(R11)"]
 
 [[test]]
 id = "relation__select__test_aliased_select_not_using_as_with_joins_and_includes"
@@ -202,7 +206,9 @@ area = "querying"
 ruby = "test_aliased_select_not_using_as_with_joins_and_includes"
 class = "ActiveRecord::SelectTest"
 kind = "def"
-status = "na(R11)"
+status = "deferred(alias-attribute)"
+decision = "D61"
+tags = ["was:na(R11)"]
 
 [[test]]
 id = "relation__select__test_star_select_with_joins_and_includes"
@@ -211,7 +217,9 @@ area = "querying"
 ruby = "test_star_select_with_joins_and_includes"
 class = "ActiveRecord::SelectTest"
 kind = "def"
-status = "na(R11)"
+status = "na(R03)"
+decision = "D61"
+tags = ["was:na(R11)"]
 
 [[test]]
 id = "relation__select__test_enumerate_columns_in_select_statements"

@@ -21,7 +21,9 @@ area = "persistence"
 ruby = "test_time_attributes_changes_with_time_zone"
 class = "DirtyTest"
 kind = "def"
-status = "na(R14)"
+status = "deferred(time-zone-aware)"
+decision = "D61"
+tags = ["was:na(R14)"]
 
 [[test]]
 id = "dirty__test_setting_time_attributes_with_time_zone_field_to_itself_should_not_be_marked_as_a_change"
@@ -30,7 +32,9 @@ area = "persistence"
 ruby = "test_setting_time_attributes_with_time_zone_field_to_itself_should_not_be_marked_as_a_change"
 class = "DirtyTest"
 kind = "def"
-status = "na(R14)"
+status = "deferred(time-zone-aware)"
+decision = "D61"
+tags = ["was:na(R14)"]
 
 [[test]]
 id = "dirty__test_time_attributes_changes_without_time_zone_by_skip"
@@ -39,7 +43,9 @@ area = "persistence"
 ruby = "test_time_attributes_changes_without_time_zone_by_skip"
 class = "DirtyTest"
 kind = "def"
-status = "na(R14)"
+status = "deferred(time-zone-aware)"
+decision = "D61"
+tags = ["was:na(R14)"]
 
 [[test]]
 id = "dirty__test_time_attributes_changes_without_time_zone"
@@ -48,7 +54,9 @@ area = "persistence"
 ruby = "test_time_attributes_changes_without_time_zone"
 class = "DirtyTest"
 kind = "def"
-status = "na(R14)"
+status = "deferred(time-zone-aware)"
+decision = "D61"
+tags = ["was:na(R14)"]
 
 [[test]]
 id = "dirty__test_aliased_attribute_changes"
@@ -57,7 +65,9 @@ area = "persistence"
 ruby = "test_aliased_attribute_changes"
 class = "DirtyTest"
 kind = "def"
-status = "na(R11)"
+status = "deferred(alias-attribute)"
+decision = "D61"
+tags = ["was:na(R11)"]
 
 [[test]]
 id = "dirty__test_restore_attribute"
@@ -177,7 +187,9 @@ area = "persistence"
 ruby = "test_virtual_attribute_will_change"
 class = "DirtyTest"
 kind = "def"
-status = "na(R11)"
+status = "deferred(virtual-attributes)"
+decision = "D61"
+tags = ["was:na(R11)"]
 
 [[test]]
 id = "dirty__test_association_assignment_changes_foreign_key"
@@ -186,7 +198,9 @@ area = "persistence"
 ruby = "test_association_assignment_changes_foreign_key"
 class = "DirtyTest"
 kind = "def"
-status = "na(R18)"
+status = "deferred(dirty-tracking)"
+decision = "D61"
+tags = ["was:na(R18)"]
 
 [[test]]
 id = "dirty__test_attribute_should_be_compared_with_type_cast"
@@ -213,7 +227,9 @@ area = "persistence"
 ruby = "test_partial_update"
 class = "DirtyTest"
 kind = "def"
-status = "na(R11)"
+status = "deferred(dirty-tracking)"
+decision = "D61"
+tags = ["was:na(R11)"]
 
 [[test]]
 id = "dirty__test_partial_update_with_optimistic_locking"
@@ -222,7 +238,9 @@ area = "persistence"
 ruby = "test_partial_update_with_optimistic_locking"
 class = "DirtyTest"
 kind = "def"
-status = "na(R11)"
+status = "deferred(dirty-tracking)"
+decision = "D61"
+tags = ["was:na(R11)"]
 
 [[test]]
 id = "dirty__test_changed_attributes_should_be_preserved_if_save_failure"
@@ -287,7 +305,9 @@ area = "persistence"
 ruby = "test_save_should_store_serialized_attributes_even_with_partial_writes"
 class = "DirtyTest"
 kind = "def"
-status = "na(R11)"
+status = "deferred(serialized-json)"
+decision = "D61"
+tags = ["was:na(R11)"]
 
 [[test]]
 id = "dirty__test_save_always_should_update_timestamps_when_serialized_attributes_are_present"
@@ -296,7 +316,9 @@ area = "persistence"
 ruby = "test_save_always_should_update_timestamps_when_serialized_attributes_are_present"
 class = "DirtyTest"
 kind = "def"
-status = "na(R11)"
+status = "deferred(serialized-json)"
+decision = "D61"
+tags = ["was:na(R11)"]
 
 [[test]]
 id = "dirty__test_save_should_not_save_serialized_attribute_with_partial_writes_if_not_present"
@@ -305,7 +327,9 @@ area = "persistence"
 ruby = "test_save_should_not_save_serialized_attribute_with_partial_writes_if_not_present"
 class = "DirtyTest"
 kind = "def"
-status = "na(R11)"
+status = "deferred(serialized-json)"
+decision = "D61"
+tags = ["was:na(R11)"]
 
 [[test]]
 id = "dirty__test_changes_to_save_should_not_mutate_array_of_hashes"
@@ -314,7 +338,9 @@ area = "persistence"
 ruby = "test_changes_to_save_should_not_mutate_array_of_hashes"
 class = "DirtyTest"
 kind = "def"
-status = "na(R11)"
+status = "deferred(dirty-tracking)"
+decision = "D61"
+tags = ["was:na(R11)"]
 
 [[test]]
 id = "dirty__test_previous_changes"
@@ -333,7 +359,9 @@ area = "persistence"
 ruby = "test_field_named_field"
 class = "DirtyTest"
 kind = "def"
-status = "na(R11)"
+status = "deferred(dirty-tracking)"
+decision = "D61"
+tags = ["was:na(R11)"]
 
 [[test]]
 id = "dirty__test_datetime_attribute_can_be_updated_with_fractional_seconds"
@@ -351,7 +379,9 @@ area = "persistence"
 ruby = "test_datetime_attribute_doesnt_change_if_zone_is_modified_in_string"
 class = "DirtyTest"
 kind = "def"
-status = "na(R14)"
+status = "deferred(time-zone-aware)"
+decision = "D61"
+tags = ["was:na(R14)"]
 
 [[test]]
 id = "dirty__test_partial_insert"
@@ -360,7 +390,9 @@ area = "persistence"
 ruby = "test_partial_insert"
 class = "DirtyTest"
 kind = "test"
-status = "na(R11)"
+status = "deferred(dirty-tracking)"
+decision = "D61"
+tags = ["was:na(R11)"]
 
 [[test]]
 id = "dirty__test_partial_insert_with_empty_values"
@@ -387,7 +419,9 @@ area = "persistence"
 ruby = "test_in_place_mutation_for_binary"
 class = "DirtyTest"
 kind = "test"
-status = "na(R11)"
+status = "deferred(dirty-tracking)"
+decision = "D61"
+tags = ["was:na(R11)"]
 
 [[test]]
 id = "dirty__test_changes_is_correct_for_subclass"
@@ -424,7 +458,9 @@ area = "persistence"
 ruby = "test_attribute_will_change!_doesn't_try_to_save_non-persistable_attributes"
 class = "DirtyTest"
 kind = "test"
-status = "na(R11)"
+status = "deferred(dirty-tracking)"
+decision = "D61"
+tags = ["was:na(R11)"]
 
 [[test]]
 id = "dirty__test_virtual_attributes_are_not_written_with_partial_writes_off"
@@ -433,7 +469,9 @@ area = "persistence"
 ruby = "test_virtual_attributes_are_not_written_with_partial_writes_off"
 class = "DirtyTest"
 kind = "test"
-status = "na(R11)"
+status = "deferred(virtual-attributes)"
+decision = "D61"
+tags = ["was:na(R11)"]
 
 [[test]]
 id = "dirty__test_mutating_and_then_assigning_doesn_t_remove_the_change"
@@ -548,7 +586,9 @@ area = "persistence"
 ruby = "test_partial_insert_off_with_unchanged_default_function_attribute"
 class = "DirtyTest"
 kind = "test"
-status = "na(R11)"
+status = "deferred(dirty-tracking)"
+decision = "D61"
+tags = ["was:na(R11)"]
 
 [[test]]
 id = "dirty__test_partial_insert_off_with_changed_default_function_attribute"
@@ -557,7 +597,9 @@ area = "persistence"
 ruby = "test_partial_insert_off_with_changed_default_function_attribute"
 class = "DirtyTest"
 kind = "test"
-status = "na(R11)"
+status = "deferred(dirty-tracking)"
+decision = "D61"
+tags = ["was:na(R11)"]
 
 [[test]]
 id = "dirty__test_partial_insert_off_with_changed_composite_identity_primary_key_attribute"
@@ -566,7 +608,9 @@ area = "persistence"
 ruby = "test_partial_insert_off_with_changed_composite_identity_primary_key_attribute"
 class = "DirtyTest"
 kind = "test"
-status = "na(R11)"
+status = "deferred(dirty-tracking)"
+decision = "D61"
+tags = ["was:na(R11)"]
 
 [[test]]
 id = "dirty__test_attribute_changed_properly_type_casts_enum_values"

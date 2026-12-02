@@ -47,7 +47,9 @@ area = "associations"
 ruby = "test_construct_finder_sql_does_not_table_name_collide_with_aliased_joins"
 class = "InnerJoinAssociationTest"
 kind = "def"
-status = "na(R06)"
+status = "port"
+decision = "D61"
+tags = ["was:na(R06)"]
 
 [[test]]
 id = "associations__inner_join_association__test_user_supplied_joins_order_should_be_preserved"
@@ -212,7 +214,9 @@ area = "associations"
 ruby = "test_find_with_sti_join"
 class = "InnerJoinAssociationTest"
 kind = "def"
-status = "na(R05)"
+status = "deferred(sti)"
+decision = "D61"
+tags = ["was:na(R05)"]
 
 [[test]]
 id = "associations__inner_join_association__test_find_with_conditions_on_reflection"
@@ -239,7 +243,9 @@ area = "associations"
 ruby = "test_the_default_scope_of_the_target_is_applied_when_joining_associations"
 class = "InnerJoinAssociationTest"
 kind = "test"
-status = "na(R06)"
+status = "deferred(default-scope)"
+decision = "D61"
+tags = ["was:na(R06)"]
 
 [[test]]
 id = "associations__inner_join_association__test_the_default_scope_of_the_target_is_correctly_aliased_when_joining_associations"
@@ -248,7 +254,9 @@ area = "associations"
 ruby = "test_the_default_scope_of_the_target_is_correctly_aliased_when_joining_associations"
 class = "InnerJoinAssociationTest"
 kind = "test"
-status = "na(R06)"
+status = "deferred(default-scope)"
+decision = "D61"
+tags = ["was:na(R06)"]
 
 [[test]]
 id = "associations__inner_join_association__test_the_correct_records_are_loaded_when_including_an_aliased_association"
@@ -257,7 +265,9 @@ area = "associations"
 ruby = "test_the_correct_records_are_loaded_when_including_an_aliased_association"
 class = "InnerJoinAssociationTest"
 kind = "test"
-status = "na(R06)"
+status = "deferred(default-scope)"
+decision = "D61"
+tags = ["was:na(R06)"]
 
 [[test]]
 id = "associations__inner_join_association__test_joins_a_belongs_to_association_with_a_composite_foreign_key"

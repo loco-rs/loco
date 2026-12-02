@@ -29,7 +29,9 @@ area = "validations"
 ruby = "test_validates_presence_of_has_one_marked_for_destruction"
 class = "PresenceValidationTest"
 kind = "def"
-status = "na(R18)"
+status = "deferred(nested-attributes)"
+decision = "D61"
+tags = ["was:na(R18)"]
 
 [[test]]
 id = "validations__presence_validation__test_validates_presence_of_has_many_marked_for_destruction"
@@ -38,7 +40,9 @@ area = "validations"
 ruby = "test_validates_presence_of_has_many_marked_for_destruction"
 class = "PresenceValidationTest"
 kind = "def"
-status = "na(R18)"
+status = "deferred(nested-attributes)"
+decision = "D61"
+tags = ["was:na(R18)"]
 
 [[test]]
 id = "validations__presence_validation__test_validates_presence_doesnt_convert_to_array"
@@ -56,7 +60,9 @@ area = "validations"
 ruby = "test_validates_presence_of_virtual_attribute_on_model"
 class = "PresenceValidationTest"
 kind = "def"
-status = "na(R11)"
+status = "deferred(virtual-attributes)"
+decision = "D61"
+tags = ["was:na(R11)"]
 
 [[test]]
 id = "validations__presence_validation__test_validations_run_on_persisted_record"

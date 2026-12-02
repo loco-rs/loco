@@ -342,7 +342,9 @@ area = "querying"
 ruby = "test_respond_to_for_non_selected_element"
 class = "ActiveRecord::RelationTest"
 kind = "def"
-status = "na(R11)"
+status = "compile-fail"
+decision = "D61"
+tags = ["was:na(R11)"]
 
 [[test]]
 id = "relation__test_select_quotes_when_using_from_clause"

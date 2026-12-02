@@ -20,7 +20,9 @@ area = "associations"
 ruby = "test_has_many_inherited"
 class = "AssociationsJoinModelTest"
 kind = "def"
-status = "na(R05)"
+status = "deferred(sti)"
+decision = "D61"
+tags = ["was:na(R05)"]
 
 [[test]]
 id = "associations__join_model__test_inherited_has_many"
@@ -29,7 +31,9 @@ area = "associations"
 ruby = "test_inherited_has_many"
 class = "AssociationsJoinModelTest"
 kind = "def"
-status = "na(R05)"
+status = "deferred(sti)"
+decision = "D61"
+tags = ["was:na(R05)"]
 
 [[test]]
 id = "associations__join_model__test_has_many_distinct_through_join_model"
@@ -65,7 +69,9 @@ area = "associations"
 ruby = "test_polymorphic_has_many_going_through_join_model"
 class = "AssociationsJoinModelTest"
 kind = "def"
-status = "na(R01)"
+status = "port"
+decision = "D61"
+tags = ["was:na(R01)"]
 
 [[test]]
 id = "associations__join_model__test_count_polymorphic_has_many"
@@ -83,7 +89,9 @@ area = "associations"
 ruby = "test_polymorphic_has_many_going_through_join_model_with_find"
 class = "AssociationsJoinModelTest"
 kind = "def"
-status = "na(R01)"
+status = "port"
+decision = "D61"
+tags = ["was:na(R01)"]
 
 [[test]]
 id = "associations__join_model__test_polymorphic_has_many_going_through_join_model_with_include_on_source_reflection"
@@ -92,7 +100,9 @@ area = "associations"
 ruby = "test_polymorphic_has_many_going_through_join_model_with_include_on_source_reflection"
 class = "AssociationsJoinModelTest"
 kind = "def"
-status = "na(R01)"
+status = "port"
+decision = "D61"
+tags = ["was:na(R01)"]
 
 [[test]]
 id = "associations__join_model__test_polymorphic_has_many_going_through_join_model_with_include_on_source_reflection_with_find"
@@ -101,7 +111,9 @@ area = "associations"
 ruby = "test_polymorphic_has_many_going_through_join_model_with_include_on_source_reflection_with_find"
 class = "AssociationsJoinModelTest"
 kind = "def"
-status = "na(R01)"
+status = "port"
+decision = "D61"
+tags = ["was:na(R01)"]
 
 [[test]]
 id = "associations__join_model__test_polymorphic_has_many_going_through_join_model_with_custom_select_and_joins"
@@ -128,7 +140,9 @@ area = "associations"
 ruby = "test_polymorphic_has_many_create_model_with_inheritance_and_custom_base_class"
 class = "AssociationsJoinModelTest"
 kind = "def"
-status = "na(R05)"
+status = "deferred(sti)"
+decision = "D61"
+tags = ["was:na(R05)"]
 
 [[test]]
 id = "associations__join_model__test_polymorphic_has_many_going_through_join_model_with_inheritance"
@@ -137,7 +151,9 @@ area = "associations"
 ruby = "test_polymorphic_has_many_going_through_join_model_with_inheritance"
 class = "AssociationsJoinModelTest"
 kind = "def"
-status = "na(R05)"
+status = "deferred(sti)"
+decision = "D61"
+tags = ["was:na(R05)"]
 
 [[test]]
 id = "associations__join_model__test_polymorphic_has_many_going_through_join_model_with_inheritance_with_custom_class_name"
@@ -146,7 +162,9 @@ area = "associations"
 ruby = "test_polymorphic_has_many_going_through_join_model_with_inheritance_with_custom_class_name"
 class = "AssociationsJoinModelTest"
 kind = "def"
-status = "na(R05)"
+status = "deferred(sti)"
+decision = "D61"
+tags = ["was:na(R05)"]
 
 [[test]]
 id = "associations__join_model__test_polymorphic_has_many_create_model_with_inheritance"
@@ -155,7 +173,9 @@ area = "associations"
 ruby = "test_polymorphic_has_many_create_model_with_inheritance"
 class = "AssociationsJoinModelTest"
 kind = "def"
-status = "na(R05)"
+status = "deferred(sti)"
+decision = "D61"
+tags = ["was:na(R05)"]
 
 [[test]]
 id = "associations__join_model__test_polymorphic_has_one_create_model_with_inheritance"
@@ -164,7 +184,9 @@ area = "associations"
 ruby = "test_polymorphic_has_one_create_model_with_inheritance"
 class = "AssociationsJoinModelTest"
 kind = "def"
-status = "na(R05)"
+status = "deferred(sti)"
+decision = "D61"
+tags = ["was:na(R05)"]
 
 [[test]]
 id = "associations__join_model__test_set_polymorphic_has_many"
@@ -191,7 +213,9 @@ area = "associations"
 ruby = "test_set_polymorphic_has_one_on_new_record"
 class = "AssociationsJoinModelTest"
 kind = "def"
-status = "na(R18)"
+status = "deferred(autosave)"
+decision = "D61"
+tags = ["was:na(R18)"]
 
 [[test]]
 id = "associations__join_model__test_create_polymorphic_has_many_with_scope"
@@ -623,7 +647,9 @@ area = "associations"
 ruby = "test_has_many_through_uses_correct_attributes"
 class = "AssociationsJoinModelTest"
 kind = "def"
-status = "na(R11)"
+status = "port"
+decision = "D61"
+tags = ["was:na(R11)"]
 
 [[test]]
 id = "associations__join_model__test_associating_unsaved_records_with_has_many_through"
@@ -659,7 +685,9 @@ area = "associations"
 ruby = "test_has_many_through_collection_size_doesnt_load_target_if_not_loaded"
 class = "AssociationsJoinModelTest"
 kind = "def"
-status = "na(R01)"
+status = "port"
+decision = "D61"
+tags = ["was:na(R01)"]
 
 [[test]]
 id = "associations__join_model__test_has_many_through_collection_size_uses_counter_cache_if_it_exists"
@@ -668,7 +696,9 @@ area = "associations"
 ruby = "test_has_many_through_collection_size_uses_counter_cache_if_it_exists"
 class = "AssociationsJoinModelTest"
 kind = "def"
-status = "na(R01)"
+status = "port"
+decision = "D61"
+tags = ["was:na(R01)"]
 
 [[test]]
 id = "associations__join_model__test_adding_junk_to_has_many_through_should_raise_type_mismatch"
@@ -686,7 +716,9 @@ area = "associations"
 ruby = "test_adding_to_has_many_through_should_return_self"
 class = "AssociationsJoinModelTest"
 kind = "def"
-status = "na(R01)"
+status = "port"
+decision = "D61"
+tags = ["was:na(R01)"]
 
 [[test]]
 id = "associations__join_model__test_delete_associate_when_deleting_from_has_many_through_with_nonstandard_id"
@@ -776,7 +808,9 @@ area = "associations"
 ruby = "test_has_many_through_has_many_with_sti"
 class = "AssociationsJoinModelTest"
 kind = "def"
-status = "na(R05)"
+status = "deferred(sti)"
+decision = "D61"
+tags = ["was:na(R05)"]
 
 [[test]]
 id = "associations__join_model__test_distinct_has_many_through_should_retain_order"
@@ -857,7 +891,9 @@ area = "associations"
 ruby = "test_belongs_to_shared_parent"
 class = "AssociationsJoinModelTest"
 kind = "def"
-status = "na(R01)"
+status = "port"
+decision = "D61"
+tags = ["was:na(R01)"]
 
 [[test]]
 id = "associations__join_model__test_has_many_through_include_uses_array_include_after_loaded"
@@ -866,7 +902,9 @@ area = "associations"
 ruby = "test_has_many_through_include_uses_array_include_after_loaded"
 class = "AssociationsJoinModelTest"
 kind = "def"
-status = "na(R01)"
+status = "port"
+decision = "D61"
+tags = ["was:na(R01)"]
 
 [[test]]
 id = "associations__join_model__test_has_many_through_include_checks_if_record_exists_if_target_not_loaded"
@@ -893,7 +931,9 @@ area = "associations"
 ruby = "test_has_many_through_goes_through_all_sti_classes"
 class = "AssociationsJoinModelTest"
 kind = "def"
-status = "na(R05)"
+status = "deferred(sti)"
+decision = "D61"
+tags = ["was:na(R05)"]
 
 [[test]]
 id = "associations__join_model__test_has_many_with_pluralize_table_names_false"

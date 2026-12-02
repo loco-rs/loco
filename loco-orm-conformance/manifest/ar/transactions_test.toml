@@ -75,7 +75,9 @@ area = "transactions"
 ruby = "test_transaction_does_not_apply_default_scope"
 class = "TransactionTest"
 kind = "def"
-status = "na(R06)"
+status = "deferred(default-scope)"
+decision = "D61"
+tags = ["was:na(R06)"]
 
 [[test]]
 id = "transactions__test_rollback_dirty_changes_even_with_raise_during_rollback_removes_from_pool"
@@ -156,7 +158,9 @@ area = "transactions"
 ruby = "test_rollback_dirty_changes_then_retry_save_on_new_record_with_autosave_association"
 class = "TransactionTest"
 kind = "def"
-status = "na(R18)"
+status = "deferred(autosave)"
+decision = "D61"
+tags = ["was:na(R18)"]
 
 [[test]]
 id = "transactions__test_persisted_in_a_model_with_custom_primary_key_after_failed_save"
@@ -273,7 +277,9 @@ area = "transactions"
 ruby = "test_raising_exception_in_callback_rollbacks_in_save"
 class = "TransactionTest"
 kind = "def"
-status = "na(R08)"
+status = "port"
+decision = "D61"
+tags = ["was:na(R08)"]
 
 [[test]]
 id = "transactions__test_rolling_back_in_a_callback_rollbacks_before_save"
@@ -282,7 +288,9 @@ area = "transactions"
 ruby = "test_rolling_back_in_a_callback_rollbacks_before_save"
 class = "TransactionTest"
 kind = "def"
-status = "na(R08)"
+status = "port"
+decision = "D61"
+tags = ["was:na(R08)"]
 
 [[test]]
 id = "transactions__test_raising_exception_in_nested_transaction_restore_state_in_save"
@@ -309,7 +317,9 @@ area = "transactions"
 ruby = "test_update_should_rollback_on_failure"
 class = "TransactionTest"
 kind = "def"
-status = "na(R08)"
+status = "port"
+decision = "D61"
+tags = ["was:na(R08)"]
 
 [[test]]
 id = "transactions__test_update_should_rollback_on_failure_2"
@@ -318,7 +328,9 @@ area = "transactions"
 ruby = "test_update_should_rollback_on_failure!"
 class = "TransactionTest"
 kind = "def"
-status = "na(R08)"
+status = "port"
+decision = "D61"
+tags = ["was:na(R08)"]
 
 [[test]]
 id = "transactions__test_cancellation_from_before_destroy_rollbacks_in_destroy"
@@ -327,7 +339,9 @@ area = "transactions"
 ruby = "test_cancellation_from_before_destroy_rollbacks_in_destroy"
 class = "TransactionTest"
 kind = "def"
-status = "na(R08)"
+status = "port"
+decision = "D61"
+tags = ["was:na(R08)"]
 
 [[test]]
 id = "transactions__test_cancellation_from_before_filters_rollbacks_in_filter"
@@ -336,7 +350,9 @@ area = "transactions"
 ruby = "test_cancellation_from_before_filters_rollbacks_in_#{filter}"
 class = "TransactionTest"
 kind = "define_method"
-status = "na(R08)"
+status = "port"
+decision = "D61"
+tags = ["was:na(R08)"]
 
 [[test]]
 id = "transactions__test_cancellation_from_before_filters_rollbacks_in_filter_2"
@@ -345,7 +361,9 @@ area = "transactions"
 ruby = "test_cancellation_from_before_filters_rollbacks_in_#{filter}!"
 class = "TransactionTest"
 kind = "define_method"
-status = "na(R08)"
+status = "port"
+decision = "D61"
+tags = ["was:na(R08)"]
 
 [[test]]
 id = "transactions__test_callback_rollback_in_create"
@@ -354,7 +372,9 @@ area = "transactions"
 ruby = "test_callback_rollback_in_create"
 class = "TransactionTest"
 kind = "def"
-status = "na(R08)"
+status = "port"
+decision = "D61"
+tags = ["was:na(R08)"]
 
 [[test]]
 id = "transactions__test_callback_rollback_in_create_with_record_invalid_exception"
@@ -363,7 +383,9 @@ area = "transactions"
 ruby = "test_callback_rollback_in_create_with_record_invalid_exception"
 class = "TransactionTest"
 kind = "def"
-status = "na(R08)"
+status = "port"
+decision = "D61"
+tags = ["was:na(R08)"]
 
 [[test]]
 id = "transactions__test_callback_rollback_in_create_with_rollback_exception"
@@ -372,7 +394,9 @@ area = "transactions"
 ruby = "test_callback_rollback_in_create_with_rollback_exception"
 class = "TransactionTest"
 kind = "def"
-status = "na(R08)"
+status = "port"
+decision = "D61"
+tags = ["was:na(R08)"]
 
 [[test]]
 id = "transactions__test_nested_explicit_transactions"
@@ -624,7 +648,9 @@ area = "transactions"
 ruby = "test_read_attribute_after_rollback"
 class = "TransactionTest"
 kind = "def"
-status = "na(R11)"
+status = "deferred(transaction-callbacks)"
+decision = "D61"
+tags = ["was:na(R11)"]
 
 [[test]]
 id = "transactions__test_read_attribute_with_custom_primary_key_after_rollback"
@@ -633,7 +659,9 @@ area = "transactions"
 ruby = "test_read_attribute_with_custom_primary_key_after_rollback"
 class = "TransactionTest"
 kind = "def"
-status = "na(R11)"
+status = "deferred(transaction-callbacks)"
+decision = "D61"
+tags = ["was:na(R11)"]
 
 [[test]]
 id = "transactions__test_write_attribute_after_rollback"
@@ -642,7 +670,9 @@ area = "transactions"
 ruby = "test_write_attribute_after_rollback"
 class = "TransactionTest"
 kind = "def"
-status = "na(R11)"
+status = "deferred(transaction-callbacks)"
+decision = "D61"
+tags = ["was:na(R11)"]
 
 [[test]]
 id = "transactions__test_write_attribute_with_custom_primary_key_after_rollback"
@@ -651,7 +681,9 @@ area = "transactions"
 ruby = "test_write_attribute_with_custom_primary_key_after_rollback"
 class = "TransactionTest"
 kind = "def"
-status = "na(R11)"
+status = "deferred(transaction-callbacks)"
+decision = "D61"
+tags = ["was:na(R11)"]
 
 [[test]]
 id = "transactions__test_rollback_of_frozen_records"

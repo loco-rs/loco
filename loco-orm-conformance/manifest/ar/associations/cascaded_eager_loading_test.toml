@@ -119,7 +119,9 @@ area = "associations"
 ruby = "test_eager_association_loading_with_cascaded_three_levels_by_ping_pong"
 class = "CascadedEagerLoadingTest"
 kind = "def"
-status = "na(R05)"
+status = "port"
+decision = "D61"
+tags = ["was:na(R05)"]
 
 [[test]]
 id = "associations__cascaded_eager_loading__test_eager_association_loading_with_has_many_sti"
@@ -128,7 +130,9 @@ area = "associations"
 ruby = "test_eager_association_loading_with_has_many_sti"
 class = "CascadedEagerLoadingTest"
 kind = "def"
-status = "na(R05)"
+status = "deferred(sti)"
+decision = "D61"
+tags = ["was:na(R05)"]
 
 [[test]]
 id = "associations__cascaded_eager_loading__test_eager_association_loading_with_has_many_sti_and_subclasses"
@@ -137,7 +141,9 @@ area = "associations"
 ruby = "test_eager_association_loading_with_has_many_sti_and_subclasses"
 class = "CascadedEagerLoadingTest"
 kind = "def"
-status = "na(R05)"
+status = "deferred(sti)"
+decision = "D61"
+tags = ["was:na(R05)"]
 
 [[test]]
 id = "associations__cascaded_eager_loading__test_eager_association_loading_with_belongs_to_sti"
@@ -146,7 +152,9 @@ area = "associations"
 ruby = "test_eager_association_loading_with_belongs_to_sti"
 class = "CascadedEagerLoadingTest"
 kind = "def"
-status = "na(R05)"
+status = "deferred(sti)"
+decision = "D61"
+tags = ["was:na(R05)"]
 
 [[test]]
 id = "associations__cascaded_eager_loading__test_eager_association_loading_with_multiple_stis_and_order"
@@ -155,7 +163,9 @@ area = "associations"
 ruby = "test_eager_association_loading_with_multiple_stis_and_order"
 class = "CascadedEagerLoadingTest"
 kind = "def"
-status = "na(R05)"
+status = "deferred(sti)"
+decision = "D61"
+tags = ["was:na(R05)"]
 
 [[test]]
 id = "associations__cascaded_eager_loading__test_eager_association_loading_of_stis_with_multiple_references"
@@ -164,7 +174,9 @@ area = "associations"
 ruby = "test_eager_association_loading_of_stis_with_multiple_references"
 class = "CascadedEagerLoadingTest"
 kind = "def"
-status = "na(R05)"
+status = "deferred(sti)"
+decision = "D61"
+tags = ["was:na(R05)"]
 
 [[test]]
 id = "associations__cascaded_eager_loading__test_eager_association_loading_where_first_level_returns_nil"

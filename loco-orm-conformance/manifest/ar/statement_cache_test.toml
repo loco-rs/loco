@@ -11,7 +11,9 @@ area = "querying"
 ruby = "test_statement_cache"
 class = "ActiveRecord::StatementCacheTest"
 kind = "def"
-status = "na(R13)"
+status = "deferred(statement-cache)"
+decision = "D61"
+tags = ["was:na(R13)"]
 
 [[test]]
 id = "statement_cache__test_statement_cache_id"
@@ -20,7 +22,9 @@ area = "querying"
 ruby = "test_statement_cache_id"
 class = "ActiveRecord::StatementCacheTest"
 kind = "def"
-status = "na(R13)"
+status = "deferred(statement-cache)"
+decision = "D61"
+tags = ["was:na(R13)"]
 
 [[test]]
 id = "statement_cache__test_find_or_create_by"
@@ -38,7 +42,9 @@ area = "querying"
 ruby = "test_statement_cache_with_simple_statement"
 class = "ActiveRecord::StatementCacheTest"
 kind = "def"
-status = "na(R13)"
+status = "deferred(statement-cache)"
+decision = "D61"
+tags = ["was:na(R13)"]
 
 [[test]]
 id = "statement_cache__test_statement_cache_with_complex_statement"
@@ -47,7 +53,9 @@ area = "querying"
 ruby = "test_statement_cache_with_complex_statement"
 class = "ActiveRecord::StatementCacheTest"
 kind = "def"
-status = "na(R13)"
+status = "deferred(statement-cache)"
+decision = "D61"
+tags = ["was:na(R13)"]
 
 [[test]]
 id = "statement_cache__test_statement_cache_with_strictly_cast_attribute"
@@ -65,7 +73,9 @@ area = "querying"
 ruby = "test_statement_cache_values_differ"
 class = "ActiveRecord::StatementCacheTest"
 kind = "def"
-status = "na(R13)"
+status = "deferred(statement-cache)"
+decision = "D61"
+tags = ["was:na(R13)"]
 
 [[test]]
 id = "statement_cache__test_unprepared_statements_dont_share_a_cache_with_prepared_statements"
@@ -74,7 +84,9 @@ area = "querying"
 ruby = "test_unprepared_statements_dont_share_a_cache_with_prepared_statements"
 class = "ActiveRecord::StatementCacheTest"
 kind = "def"
-status = "na(R13)"
+status = "deferred(statement-cache)"
+decision = "D61"
+tags = ["was:na(R13)"]
 
 [[test]]
 id = "statement_cache__test_out_of_range_bind_value_returns_an_empty_result"
@@ -92,7 +104,9 @@ area = "querying"
 ruby = "test_out_of_range_bind_value_returns_an_empty_result_when_async"
 class = "ActiveRecord::StatementCacheTest"
 kind = "def"
-status = "na(R13)"
+status = "deferred(statement-cache)"
+decision = "D61"
+tags = ["was:na(R13)"]
 
 [[test]]
 id = "statement_cache__test_find_by_does_not_use_statement_cache_if_table_name_is_changed"
@@ -101,7 +115,9 @@ area = "querying"
 ruby = "test_find_by_does_not_use_statement_cache_if_table_name_is_changed"
 class = "ActiveRecord::StatementCacheTest"
 kind = "def"
-status = "na(R13)"
+status = "deferred(statement-cache)"
+decision = "D61"
+tags = ["was:na(R13)"]
 
 [[test]]
 id = "statement_cache__test_find_does_not_use_statement_cache_if_table_name_is_changed"
@@ -110,7 +126,9 @@ area = "querying"
 ruby = "test_find_does_not_use_statement_cache_if_table_name_is_changed"
 class = "ActiveRecord::StatementCacheTest"
 kind = "def"
-status = "na(R13)"
+status = "deferred(statement-cache)"
+decision = "D61"
+tags = ["was:na(R13)"]
 
 [[test]]
 id = "statement_cache__test_find_association_does_not_use_statement_cache_if_table_name_is_changed"
@@ -119,4 +137,7 @@ area = "querying"
 ruby = "test_find_association_does_not_use_statement_cache_if_table_name_is_changed"
 class = "ActiveRecord::StatementCacheTest"
 kind = "def"
-status = "na(R13)"
+status = "deferred(statement-cache)"
+decision = "D61"
+tags = ["was:na(R13)"]
+

@@ -74,7 +74,9 @@ area = "querying"
 ruby = "test_should_resolve_aliased_attributes"
 class = "CalculationsTest"
 kind = "def"
-status = "na(R11)"
+status = "deferred(alias-attribute)"
+decision = "D61"
+tags = ["was:na(R11)"]
 
 [[test]]
 id = "calculations__test_should_return_decimal_average_of_integer_field"
@@ -920,7 +922,9 @@ area = "querying"
 ruby = "test_count_with_aliased_attribute"
 class = "CalculationsTest"
 kind = "def"
-status = "na(R11)"
+status = "deferred(alias-attribute)"
+decision = "D61"
+tags = ["was:na(R11)"]
 
 [[test]]
 id = "calculations__test_count_with_column_and_options_parameter"
@@ -1235,7 +1239,9 @@ area = "querying"
 ruby = "test_async_pluck_on_loaded_relation"
 class = "CalculationsTest"
 kind = "def"
-status = "na(R13)"
+status = "deferred(async-load)"
+decision = "D61"
+tags = ["was:na(R13)"]
 
 [[test]]
 id = "calculations__test_async_pluck_none_relation"
@@ -1244,7 +1250,9 @@ area = "querying"
 ruby = "test_async_pluck_none_relation"
 class = "CalculationsTest"
 kind = "def"
-status = "na(R13)"
+status = "deferred(async-load)"
+decision = "D61"
+tags = ["was:na(R13)"]
 
 [[test]]
 id = "calculations__test_pluck_with_empty_in"
@@ -1316,7 +1324,9 @@ area = "querying"
 ruby = "test_pluck_with_type_cast_does_not_corrupt_the_query_cache"
 class = "CalculationsTest"
 kind = "def"
-status = "na(R13)"
+status = "deferred(query-cache)"
+decision = "D61"
+tags = ["was:na(R13)"]
 
 [[test]]
 id = "calculations__test_pluck_and_distinct"
@@ -1343,7 +1353,9 @@ area = "querying"
 ruby = "test_pluck_on_aliased_attribute"
 class = "CalculationsTest"
 kind = "def"
-status = "na(R11)"
+status = "deferred(alias-attribute)"
+decision = "D61"
+tags = ["was:na(R11)"]
 
 [[test]]
 id = "calculations__test_pluck_with_serialization"
@@ -1352,7 +1364,9 @@ area = "querying"
 ruby = "test_pluck_with_serialization"
 class = "CalculationsTest"
 kind = "def"
-status = "na(R11)"
+status = "deferred(serialized-json)"
+decision = "D61"
+tags = ["was:na(R11)"]
 
 [[test]]
 id = "calculations__test_pluck_with_qualified_column_name"
@@ -1469,7 +1483,9 @@ area = "querying"
 ruby = "test_ids_for_a_composite_primary_key_on_loaded_relation"
 class = "CalculationsTest"
 kind = "def"
-status = "na(R01)"
+status = "port"
+decision = "D61"
+tags = ["was:na(R01)"]
 
 [[test]]
 id = "calculations__test_ids_with_scope"
@@ -1496,7 +1512,9 @@ area = "querying"
 ruby = "test_ids_on_loaded_relation"
 class = "CalculationsTest"
 kind = "def"
-status = "na(R01)"
+status = "port"
+decision = "D61"
+tags = ["was:na(R01)"]
 
 [[test]]
 id = "calculations__test_ids_on_loaded_relation_with_scope"
@@ -1505,7 +1523,9 @@ area = "querying"
 ruby = "test_ids_on_loaded_relation_with_scope"
 class = "CalculationsTest"
 kind = "def"
-status = "na(R01)"
+status = "port"
+decision = "D61"
+tags = ["was:na(R01)"]
 
 [[test]]
 id = "calculations__test_ids_async_on_loaded_relation"
@@ -1514,7 +1534,9 @@ area = "querying"
 ruby = "test_ids_async_on_loaded_relation"
 class = "CalculationsTest"
 kind = "def"
-status = "na(R13)"
+status = "deferred(async-load)"
+decision = "D61"
+tags = ["was:na(R13)"]
 
 [[test]]
 id = "calculations__test_ids_with_contradicting_scope"
@@ -1604,7 +1626,9 @@ area = "querying"
 ruby = "test_ids_on_loaded_relation_with_includes_and_table_scope"
 class = "CalculationsTest"
 kind = "def"
-status = "na(R01)"
+status = "port"
+decision = "D61"
+tags = ["was:na(R01)"]
 
 [[test]]
 id = "calculations__test_ids_with_includes_limit_and_empty_result"
@@ -1821,7 +1845,9 @@ area = "querying"
 ruby = "test_calculation_with_query_cache"
 class = "CalculationsTest"
 kind = "def"
-status = "na(R13)"
+status = "deferred(query-cache)"
+decision = "D61"
+tags = ["was:na(R13)"]
 
 [[test]]
 id = "calculations__test_pluck_joined_with_polymorphic_relation"
@@ -1839,7 +1865,9 @@ area = "querying"
 ruby = "test_pluck_loaded_relation"
 class = "CalculationsTest"
 kind = "def"
-status = "na(R01)"
+status = "port"
+decision = "D61"
+tags = ["was:na(R01)"]
 
 [[test]]
 id = "calculations__test_pluck_loaded_relation_multiple_columns"
@@ -1848,7 +1876,9 @@ area = "querying"
 ruby = "test_pluck_loaded_relation_multiple_columns"
 class = "CalculationsTest"
 kind = "def"
-status = "na(R01)"
+status = "port"
+decision = "D61"
+tags = ["was:na(R01)"]
 
 [[test]]
 id = "calculations__test_pluck_loaded_relation_sql_fragment"
@@ -1857,7 +1887,9 @@ area = "querying"
 ruby = "test_pluck_loaded_relation_sql_fragment"
 class = "CalculationsTest"
 kind = "def"
-status = "na(R01)"
+status = "port"
+decision = "D61"
+tags = ["was:na(R01)"]
 
 [[test]]
 id = "calculations__test_pluck_loaded_relation_aliased_attribute"
@@ -1866,7 +1898,9 @@ area = "querying"
 ruby = "test_pluck_loaded_relation_aliased_attribute"
 class = "CalculationsTest"
 kind = "def"
-status = "na(R11)"
+status = "deferred(alias-attribute)"
+decision = "D61"
+tags = ["was:na(R11)"]
 
 [[test]]
 id = "calculations__test_pick_one"
@@ -1902,7 +1936,9 @@ area = "querying"
 ruby = "test_pick_loaded_relation"
 class = "CalculationsTest"
 kind = "def"
-status = "na(R01)"
+status = "port"
+decision = "D61"
+tags = ["was:na(R01)"]
 
 [[test]]
 id = "calculations__test_pick_loaded_relation_multiple_columns"
@@ -1911,7 +1947,9 @@ area = "querying"
 ruby = "test_pick_loaded_relation_multiple_columns"
 class = "CalculationsTest"
 kind = "def"
-status = "na(R01)"
+status = "port"
+decision = "D61"
+tags = ["was:na(R01)"]
 
 [[test]]
 id = "calculations__test_pick_loaded_relation_sql_fragment"
@@ -1920,7 +1958,9 @@ area = "querying"
 ruby = "test_pick_loaded_relation_sql_fragment"
 class = "CalculationsTest"
 kind = "def"
-status = "na(R01)"
+status = "port"
+decision = "D61"
+tags = ["was:na(R01)"]
 
 [[test]]
 id = "calculations__test_pick_loaded_relation_aliased_attribute"
@@ -1929,7 +1969,9 @@ area = "querying"
 ruby = "test_pick_loaded_relation_aliased_attribute"
 class = "CalculationsTest"
 kind = "def"
-status = "na(R11)"
+status = "deferred(alias-attribute)"
+decision = "D61"
+tags = ["was:na(R11)"]
 
 [[test]]
 id = "calculations__test_grouped_calculation_with_polymorphic_relation"
@@ -1965,7 +2007,9 @@ area = "querying"
 ruby = "test_sum_uses_enumerable_version_when_block_is_given"
 class = "CalculationsTest"
 kind = "def"
-status = "na(R01)"
+status = "port"
+decision = "D61"
+tags = ["was:na(R01)"]
 
 [[test]]
 id = "calculations__test_having_with_strong_parameters"
@@ -1974,7 +2018,9 @@ area = "querying"
 ruby = "test_having_with_strong_parameters"
 class = "CalculationsTest"
 kind = "def"
-status = "na(R14)"
+status = "na(R17)"
+decision = "D61"
+tags = ["was:na(R14)", "r17:strong-parameters"]
 
 [[test]]
 id = "calculations__test_count_takes_attribute_type_precedence_over_database_type"
@@ -2092,7 +2138,9 @@ area = "querying"
 ruby = "test_#skip_query_cache!_for_#pluck"
 class = "CalculationsTest"
 kind = "test"
-status = "na(R13)"
+status = "deferred(query-cache)"
+decision = "D61"
+tags = ["was:na(R13)"]
 
 [[test]]
 id = "calculations__test_skip_query_cache_for_ids"
@@ -2101,7 +2149,9 @@ area = "querying"
 ruby = "test_#skip_query_cache!_for_#ids"
 class = "CalculationsTest"
 kind = "test"
-status = "na(R13)"
+status = "deferred(query-cache)"
+decision = "D61"
+tags = ["was:na(R13)"]
 
 [[test]]
 id = "calculations__test_skip_query_cache_for_a_simple_calculation"
@@ -2110,7 +2160,9 @@ area = "querying"
 ruby = "test_#skip_query_cache!_for_a_simple_calculation"
 class = "CalculationsTest"
 kind = "test"
-status = "na(R13)"
+status = "deferred(query-cache)"
+decision = "D61"
+tags = ["was:na(R13)"]
 
 [[test]]
 id = "calculations__test_skip_query_cache_for_a_grouped_calculation"
@@ -2119,7 +2171,9 @@ area = "querying"
 ruby = "test_#skip_query_cache!_for_a_grouped_calculation"
 class = "CalculationsTest"
 kind = "test"
-status = "na(R13)"
+status = "deferred(query-cache)"
+decision = "D61"
+tags = ["was:na(R13)"]
 
 [[test]]
 id = "calculations__test_group_alias_is_properly_quoted"

@@ -20,7 +20,9 @@ area = "persistence"
 ruby = "test_populates_autoincremented_id_pk_regardless_of_its_position_in_columns_list"
 class = "PersistenceTest"
 kind = "def"
-status = "na(R10)"
+status = "port"
+decision = "D61"
+tags = ["was:na(R10)"]
 
 [[test]]
 id = "persistence__test_populates_non_primary_key_autoincremented_column_for_a_cpk_model"
@@ -119,7 +121,9 @@ area = "persistence"
 ruby = "test_class_level_update_is_affected_by_scoping"
 class = "PersistenceTest"
 kind = "def"
-status = "na(R06)"
+status = "deferred(scoping)"
+decision = "D61"
+tags = ["was:na(R06)"]
 
 [[test]]
 id = "persistence__test_returns_object_even_if_validations_failed"
@@ -191,7 +195,9 @@ area = "persistence"
 ruby = "test_class_level_update_is_affected_by_scoping!"
 class = "PersistenceTest"
 kind = "def"
-status = "na(R06)"
+status = "deferred(scoping)"
+decision = "D61"
+tags = ["was:na(R06)"]
 
 [[test]]
 id = "persistence__test_raises_error_when_validations_failed"
@@ -227,7 +233,9 @@ area = "persistence"
 ruby = "test_increment_aliased_attribute"
 class = "PersistenceTest"
 kind = "def"
-status = "na(R11)"
+status = "deferred(alias-attribute)"
+decision = "D61"
+tags = ["was:na(R11)"]
 
 [[test]]
 id = "persistence__test_increment_nil_attribute"
@@ -371,7 +379,9 @@ area = "persistence"
 ruby = "test_becomes"
 class = "PersistenceTest"
 kind = "def"
-status = "na(R05)"
+status = "deferred(sti)"
+decision = "D61"
+tags = ["was:na(R05)"]
 
 [[test]]
 id = "persistence__test_becomes_after_reload_schema_from_cache"
@@ -380,7 +390,9 @@ area = "persistence"
 ruby = "test_becomes_after_reload_schema_from_cache"
 class = "PersistenceTest"
 kind = "def"
-status = "na(R05)"
+status = "deferred(sti)"
+decision = "D61"
+tags = ["was:na(R05)"]
 
 [[test]]
 id = "persistence__test_becomes_includes_errors"
@@ -389,7 +401,9 @@ area = "persistence"
 ruby = "test_becomes_includes_errors"
 class = "PersistenceTest"
 kind = "def"
-status = "na(R05)"
+status = "deferred(sti)"
+decision = "D61"
+tags = ["was:na(R05)"]
 
 [[test]]
 id = "persistence__test_becomes_errors_base"
@@ -398,7 +412,9 @@ area = "persistence"
 ruby = "test_becomes_errors_base"
 class = "PersistenceTest"
 kind = "def"
-status = "na(R05)"
+status = "deferred(sti)"
+decision = "D61"
+tags = ["was:na(R05)"]
 
 [[test]]
 id = "persistence__test_duped_becomes_persists_changes_from_the_original"
@@ -407,7 +423,9 @@ area = "persistence"
 ruby = "test_duped_becomes_persists_changes_from_the_original"
 class = "PersistenceTest"
 kind = "def"
-status = "na(R05)"
+status = "deferred(sti)"
+decision = "D61"
+tags = ["was:na(R05)"]
 
 [[test]]
 id = "persistence__test_becomes_wont_break_mutation_tracking"
@@ -416,7 +434,9 @@ area = "persistence"
 ruby = "test_becomes_wont_break_mutation_tracking"
 class = "PersistenceTest"
 kind = "def"
-status = "na(R05)"
+status = "deferred(sti)"
+decision = "D61"
+tags = ["was:na(R05)"]
 
 [[test]]
 id = "persistence__test_becomes_includes_changed_attributes"
@@ -425,7 +445,9 @@ area = "persistence"
 ruby = "test_becomes_includes_changed_attributes"
 class = "PersistenceTest"
 kind = "def"
-status = "na(R05)"
+status = "deferred(sti)"
+decision = "D61"
+tags = ["was:na(R05)"]
 
 [[test]]
 id = "persistence__test_becomes_preserve_record_status"
@@ -434,7 +456,9 @@ area = "persistence"
 ruby = "test_becomes_preserve_record_status"
 class = "PersistenceTest"
 kind = "def"
-status = "na(R05)"
+status = "deferred(sti)"
+decision = "D61"
+tags = ["was:na(R05)"]
 
 [[test]]
 id = "persistence__test_becomes_preserve_mark_for_destruction"
@@ -443,7 +467,9 @@ area = "persistence"
 ruby = "test_becomes_preserve_mark_for_destruction"
 class = "PersistenceTest"
 kind = "def"
-status = "na(R05)"
+status = "deferred(sti)"
+decision = "D61"
+tags = ["was:na(R05)"]
 
 [[test]]
 id = "persistence__test_becomes_initializes_missing_attributes"
@@ -452,7 +478,9 @@ area = "persistence"
 ruby = "test_becomes_initializes_missing_attributes"
 class = "PersistenceTest"
 kind = "def"
-status = "na(R05)"
+status = "deferred(sti)"
+decision = "D61"
+tags = ["was:na(R05)"]
 
 [[test]]
 id = "persistence__test_becomes_keeps_extra_attributes"
@@ -461,7 +489,9 @@ area = "persistence"
 ruby = "test_becomes_keeps_extra_attributes"
 class = "PersistenceTest"
 kind = "def"
-status = "na(R05)"
+status = "deferred(sti)"
+decision = "D61"
+tags = ["was:na(R05)"]
 
 [[test]]
 id = "persistence__test_delete_many"
@@ -668,7 +698,9 @@ area = "persistence"
 ruby = "test_create_columns_not_equal_attributes"
 class = "PersistenceTest"
 kind = "def"
-status = "na(R10)"
+status = "deferred(schema-reflection)"
+decision = "D61"
+tags = ["was:na(R10)"]
 
 [[test]]
 id = "persistence__test_create_through_factory_with_block"
@@ -704,7 +736,9 @@ area = "persistence"
 ruby = "test_update_columns_not_equal_attributes"
 class = "PersistenceTest"
 kind = "def"
-status = "na(R10)"
+status = "deferred(schema-reflection)"
+decision = "D61"
+tags = ["was:na(R10)"]
 
 [[test]]
 id = "persistence__test_update_for_record_with_only_primary_key"
@@ -722,7 +756,9 @@ area = "persistence"
 ruby = "test_update_sti_type"
 class = "PersistenceTest"
 kind = "def"
-status = "na(R05)"
+status = "deferred(sti)"
+decision = "D61"
+tags = ["was:na(R05)"]
 
 [[test]]
 id = "persistence__test_preserve_original_sti_type"
@@ -731,7 +767,9 @@ area = "persistence"
 ruby = "test_preserve_original_sti_type"
 class = "PersistenceTest"
 kind = "def"
-status = "na(R05)"
+status = "deferred(sti)"
+decision = "D61"
+tags = ["was:na(R05)"]
 
 [[test]]
 id = "persistence__test_update_sti_subclass_type"
@@ -740,7 +778,9 @@ area = "persistence"
 ruby = "test_update_sti_subclass_type"
 class = "PersistenceTest"
 kind = "def"
-status = "na(R05)"
+status = "deferred(sti)"
+decision = "D61"
+tags = ["was:na(R05)"]
 
 [[test]]
 id = "persistence__test_becomes_default_sti_subclass"
@@ -749,7 +789,9 @@ area = "persistence"
 ruby = "test_becomes_default_sti_subclass"
 class = "PersistenceTest"
 kind = "def"
-status = "na(R05)"
+status = "deferred(sti)"
+decision = "D61"
+tags = ["was:na(R05)"]
 
 [[test]]
 id = "persistence__test_update_after_create"
@@ -785,7 +827,9 @@ area = "persistence"
 ruby = "test_update_attribute_does_not_run_sql_if_attribute_is_not_changed"
 class = "PersistenceTest"
 kind = "def"
-status = "na(R13)"
+status = "deferred(dirty-tracking)"
+decision = "D61"
+tags = ["was:na(R13)"]
 
 [[test]]
 id = "persistence__test_update_does_not_run_sql_if_record_has_not_changed"
@@ -794,7 +838,9 @@ area = "persistence"
 ruby = "test_update_does_not_run_sql_if_record_has_not_changed"
 class = "PersistenceTest"
 kind = "def"
-status = "na(R13)"
+status = "deferred(dirty-tracking)"
+decision = "D61"
+tags = ["was:na(R13)"]
 
 [[test]]
 id = "persistence__test_delete"
@@ -821,7 +867,9 @@ area = "persistence"
 ruby = "test_delete_isnt_affected_by_scoping"
 class = "PersistenceTest"
 kind = "def"
-status = "na(R06)"
+status = "deferred(scoping)"
+decision = "D61"
+tags = ["was:na(R06)"]
 
 [[test]]
 id = "persistence__test_destroy"
@@ -1118,7 +1166,9 @@ area = "persistence"
 ruby = "test_update_column_with_default_scope"
 class = "PersistenceTest"
 kind = "def"
-status = "na(R06)"
+status = "deferred(default-scope)"
+decision = "D61"
+tags = ["was:na(R06)"]
 
 [[test]]
 id = "persistence__test_update_columns"
@@ -1262,7 +1312,9 @@ area = "persistence"
 ruby = "test_update_columns_with_default_scope"
 class = "PersistenceTest"
 kind = "def"
-status = "na(R06)"
+status = "deferred(default-scope)"
+decision = "D61"
+tags = ["was:na(R06)"]
 
 [[test]]
 id = "persistence__test_update"
@@ -1325,7 +1377,9 @@ area = "persistence"
 ruby = "test_class_level_destroy_is_affected_by_scoping"
 class = "PersistenceTest"
 kind = "def"
-status = "na(R06)"
+status = "deferred(scoping)"
+decision = "D61"
+tags = ["was:na(R06)"]
 
 [[test]]
 id = "persistence__test_class_level_delete"
@@ -1352,7 +1406,9 @@ area = "persistence"
 ruby = "test_class_level_delete_is_affected_by_scoping"
 class = "PersistenceTest"
 kind = "def"
-status = "na(R06)"
+status = "deferred(scoping)"
+decision = "D61"
+tags = ["was:na(R06)"]
 
 [[test]]
 id = "persistence__test_create_with_custom_timestamps"
@@ -1370,7 +1426,9 @@ area = "persistence"
 ruby = "test_persist_inherited_class_with_different_table_name"
 class = "PersistenceTest"
 kind = "def"
-status = "na(R05)"
+status = "deferred(sti)"
+decision = "D61"
+tags = ["was:na(R05)"]
 
 [[test]]
 id = "persistence__test_instantiate_creates_a_new_instance"
@@ -1379,7 +1437,9 @@ area = "persistence"
 ruby = "test_instantiate_creates_a_new_instance"
 class = "PersistenceTest"
 kind = "def"
-status = "na(R05)"
+status = "deferred(sti)"
+decision = "D61"
+tags = ["was:na(R05)"]
 
 [[test]]
 id = "persistence__test_reload_removes_custom_selects"
@@ -1388,7 +1448,9 @@ area = "persistence"
 ruby = "test_reload_removes_custom_selects"
 class = "PersistenceTest"
 kind = "def"
-status = "na(R11)"
+status = "port"
+decision = "D61"
+tags = ["was:na(R11)"]
 
 [[test]]
 id = "persistence__test_find_via_reload"
@@ -1406,7 +1468,9 @@ area = "persistence"
 ruby = "test_reload_via_querycache"
 class = "PersistenceTest"
 kind = "def"
-status = "na(R13)"
+status = "deferred(query-cache)"
+decision = "D61"
+tags = ["was:na(R13)"]
 
 [[test]]
 id = "persistence__test_save_touch_false"
@@ -1424,7 +1488,9 @@ area = "persistence"
 ruby = "test_reset_column_information_resets_children"
 class = "PersistenceTest"
 kind = "def"
-status = "na(R10)"
+status = "deferred(schema-reflection)"
+decision = "D61"
+tags = ["was:na(R10)"]
 
 [[test]]
 id = "persistence__test_update_uses_query_constraints_config"
@@ -1433,7 +1499,9 @@ area = "persistence"
 ruby = "test_update_uses_query_constraints_config"
 class = "PersistenceTest"
 kind = "def"
-status = "na(R13)"
+status = "deferred(query-constraints)"
+decision = "D61"
+tags = ["was:na(R13)"]
 
 [[test]]
 id = "persistence__test_save_uses_query_constraints_config"
@@ -1442,7 +1510,9 @@ area = "persistence"
 ruby = "test_save_uses_query_constraints_config"
 class = "PersistenceTest"
 kind = "def"
-status = "na(R13)"
+status = "deferred(query-constraints)"
+decision = "D61"
+tags = ["was:na(R13)"]
 
 [[test]]
 id = "persistence__test_reload_uses_query_constraints_config"
@@ -1451,7 +1521,9 @@ area = "persistence"
 ruby = "test_reload_uses_query_constraints_config"
 class = "PersistenceTest"
 kind = "def"
-status = "na(R13)"
+status = "deferred(query-constraints)"
+decision = "D61"
+tags = ["was:na(R13)"]
 
 [[test]]
 id = "persistence__test_destroy_uses_query_constraints_config"
@@ -1460,7 +1532,9 @@ area = "persistence"
 ruby = "test_destroy_uses_query_constraints_config"
 class = "PersistenceTest"
 kind = "def"
-status = "na(R13)"
+status = "deferred(query-constraints)"
+decision = "D61"
+tags = ["was:na(R13)"]
 
 [[test]]
 id = "persistence__test_delete_uses_query_constraints_config"
@@ -1469,7 +1543,9 @@ area = "persistence"
 ruby = "test_delete_uses_query_constraints_config"
 class = "PersistenceTest"
 kind = "def"
-status = "na(R13)"
+status = "deferred(query-constraints)"
+decision = "D61"
+tags = ["was:na(R13)"]
 
 [[test]]
 id = "persistence__test_update_attribute_uses_query_constraints_config"
@@ -1478,7 +1554,9 @@ area = "persistence"
 ruby = "test_update_attribute_uses_query_constraints_config"
 class = "PersistenceTest"
 kind = "def"
-status = "na(R13)"
+status = "deferred(query-constraints)"
+decision = "D61"
+tags = ["was:na(R13)"]
 
 [[test]]
 id = "persistence__test_it_is_possible_to_update_parts_of_the_query_constraints_config"
@@ -1506,7 +1584,9 @@ area = "persistence"
 ruby = "test_primary_key_stays_the_same"
 class = "QueryConstraintsTest"
 kind = "def"
-status = "na(R10)"
+status = "port"
+decision = "D61"
+tags = ["was:na(R10)"]
 
 [[test]]
 id = "persistence__test_query_constraints_list_is_nil_if_primary_key_is_nil"
@@ -1515,7 +1595,9 @@ area = "persistence"
 ruby = "test_query_constraints_list_is_nil_if_primary_key_is_nil"
 class = "QueryConstraintsTest"
 kind = "def"
-status = "na(R10)"
+status = "deferred(query-constraints)"
+decision = "D61"
+tags = ["was:na(R10)"]
 
 [[test]]
 id = "persistence__test_query_constraints_list_is_nil_for_non_cpk_model"
@@ -1524,7 +1606,9 @@ area = "persistence"
 ruby = "test_query_constraints_list_is_nil_for_non_cpk_model"
 class = "QueryConstraintsTest"
 kind = "def"
-status = "na(R10)"
+status = "deferred(query-constraints)"
+decision = "D61"
+tags = ["was:na(R10)"]
 
 [[test]]
 id = "persistence__test_query_constraints_list_equals_to_composite_primary_key"
@@ -1533,7 +1617,9 @@ area = "persistence"
 ruby = "test_query_constraints_list_equals_to_composite_primary_key"
 class = "QueryConstraintsTest"
 kind = "def"
-status = "na(R10)"
+status = "deferred(query-constraints)"
+decision = "D61"
+tags = ["was:na(R10)"]
 
 [[test]]
 id = "persistence__test_child_keeps_parents_query_constraints"
@@ -1542,7 +1628,9 @@ area = "persistence"
 ruby = "test_child_keeps_parents_query_constraints"
 class = "QueryConstraintsTest"
 kind = "def"
-status = "na(R05)"
+status = "deferred(query-constraints)"
+decision = "D61"
+tags = ["was:na(R05)"]
 
 [[test]]
 id = "persistence__test_child_keeps_parents_query_constraints_derived_from_composite_pk"
@@ -1551,7 +1639,9 @@ area = "persistence"
 ruby = "test_child_keeps_parents_query_constraints_derived_from_composite_pk"
 class = "QueryConstraintsTest"
 kind = "def"
-status = "na(R10)"
+status = "deferred(query-constraints)"
+decision = "D61"
+tags = ["was:na(R10)"]
 
 [[test]]
 id = "persistence__test_query_constraints_raises_an_error_when_no_columns_provided"
@@ -1569,4 +1659,7 @@ area = "persistence"
 ruby = "test_child_class_with_query_constraints_overrides_parents"
 class = "QueryConstraintsTest"
 kind = "def"
-status = "na(R05)"
+status = "deferred(query-constraints)"
+decision = "D61"
+tags = ["was:na(R05)"]
+

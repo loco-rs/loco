@@ -328,7 +328,9 @@ area = "migrations"
 ruby = "test_remove_columns_single_statement"
 class = "ActiveRecord::Migration::ColumnsTest"
 kind = "def"
-status = "na(R13)"
+status = "deferred(change-table-bulk)"
+decision = "D61"
+tags = ["was:na(R13)"]
 
 [[test]]
 id = "migration__columns__test_add_timestamps_single_statement"
@@ -337,4 +339,7 @@ area = "migrations"
 ruby = "test_add_timestamps_single_statement"
 class = "ActiveRecord::Migration::ColumnsTest"
 kind = "def"
-status = "na(R13)"
+status = "deferred(change-table-bulk)"
+decision = "D61"
+tags = ["was:na(R13)"]
+

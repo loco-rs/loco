@@ -11,7 +11,9 @@ area = "querying"
 ruby = "test_collects_nothing_if_the_payload_has_an_exception"
 class = "ExplainSubscriberTest"
 kind = "def"
-status = "na(R13)"
+status = "deferred(explain)"
+decision = "D61"
+tags = ["was:na(R13)"]
 
 [[test]]
 id = "explain_subscriber__test_collects_nothing_for_ignored_payloads"
@@ -20,7 +22,9 @@ area = "querying"
 ruby = "test_collects_nothing_for_ignored_payloads"
 class = "ExplainSubscriberTest"
 kind = "def"
-status = "na(R13)"
+status = "deferred(explain)"
+decision = "D61"
+tags = ["was:na(R13)"]
 
 [[test]]
 id = "explain_subscriber__test_collects_nothing_if_collect_is_false"
@@ -29,7 +33,9 @@ area = "querying"
 ruby = "test_collects_nothing_if_collect_is_false"
 class = "ExplainSubscriberTest"
 kind = "def"
-status = "na(R13)"
+status = "deferred(explain)"
+decision = "D61"
+tags = ["was:na(R13)"]
 
 [[test]]
 id = "explain_subscriber__test_collects_pairs_of_queries_and_binds"
@@ -38,7 +44,9 @@ area = "querying"
 ruby = "test_collects_pairs_of_queries_and_binds"
 class = "ExplainSubscriberTest"
 kind = "def"
-status = "na(R13)"
+status = "deferred(explain)"
+decision = "D61"
+tags = ["was:na(R13)"]
 
 [[test]]
 id = "explain_subscriber__test_collects_nothing_if_the_statement_is_not_explainable"
@@ -47,7 +55,9 @@ area = "querying"
 ruby = "test_collects_nothing_if_the_statement_is_not_explainable"
 class = "ExplainSubscriberTest"
 kind = "def"
-status = "na(R13)"
+status = "deferred(explain)"
+decision = "D61"
+tags = ["was:na(R13)"]
 
 [[test]]
 id = "explain_subscriber__test_collects_nothing_if_the_statement_is_only_partially_matched"
@@ -56,7 +66,9 @@ area = "querying"
 ruby = "test_collects_nothing_if_the_statement_is_only_partially_matched"
 class = "ExplainSubscriberTest"
 kind = "def"
-status = "na(R13)"
+status = "deferred(explain)"
+decision = "D61"
+tags = ["was:na(R13)"]
 
 [[test]]
 id = "explain_subscriber__test_collects_cte_queries"
@@ -65,7 +77,9 @@ area = "querying"
 ruby = "test_collects_cte_queries"
 class = "ExplainSubscriberTest"
 kind = "def"
-status = "na(R13)"
+status = "deferred(explain)"
+decision = "D61"
+tags = ["was:na(R13)"]
 
 [[test]]
 id = "explain_subscriber__test_collects_queries_starting_with_comment"
@@ -74,4 +88,7 @@ area = "querying"
 ruby = "test_collects_queries_starting_with_comment"
 class = "ExplainSubscriberTest"
 kind = "def"
-status = "na(R13)"
+status = "deferred(explain)"
+decision = "D61"
+tags = ["was:na(R13)"]
+
