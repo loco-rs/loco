@@ -51,6 +51,9 @@ pub trait Model: Clone + Debug + Send + Sync + Sized + 'static {
     /// The record together with the relations `L` loaded (SPEC §5.3).
     type Loaded<L: LoadSet<Self>>: Clone + Debug + Send + Sync + 'static;
 
+    /// The changeset of this model: one setter per column (SPEC §6.3).
+    type Changes<T>: From<Changes<Self, T>>;
+
     #[doc(hidden)]
     fn __loaded<L: LoadSet<Self>>(model: Self, values: L::Values) -> Self::Loaded<L>;
 
@@ -102,6 +105,20 @@ pub trait Model: Clone + Debug + Send + Sync + Sized + 'static {
                 .into_iter()
                 .next())
         }
+    }
+
+    /// The first row matching a condition, in primary-key order, or
+    /// `Error::NotFound`.
+    fn find_by_or_not_found<C, I, E>(
+        condition: C,
+        db: &E,
+    ) -> impl Future<Output = Result<Self>> + Send
+    where
+        C: IntoCond<Self, I>,
+        E: Executor,
+    {
+        let found = Self::find_by(condition, db);
+        async move { found.await.required() }
     }
 
     /// The number of rows.
@@ -203,11 +220,35 @@ pub trait Column: Copy + Send + Sync + 'static {
     const NAME: &'static str;
 }
 
+/// A polymorphic reference (`#[morph_to]`): the two columns that store it.
+#[doc(hidden)]
+pub trait Morph: Copy + Send + Sync + 'static {
+    /// The model the reference belongs to.
+    type Model: Model;
+    /// The column holding the target's kind.
+    const TYPE_COLUMN: &'static str;
+    /// The column holding the target's key.
+    const ID_COLUMN: &'static str;
+}
+
+/// `.required()` on the result of a finder: `Ok(None)` becomes `Error::NotFound`
+/// naming the model.
+pub trait Required<M> {
+    /// The row, or `Error::NotFound`.
+    fn required(self) -> Result<M>;
+}
+
+impl<M: Model> Required<M> for Result<Option<M>> {
+    fn required(self) -> Result<M> {
+        self?.ok_or(Error::NotFound { model: M::NAME })
+    }
+}
+
 /// Operations on one stored record.
 pub trait Record: Keyed {
     /// Start a changeset for this record.
-    fn change(self) -> Changes<Self, OneRow<Self>> {
-        Changes::for_record(self)
+    fn change(self) -> Self::Changes<OneRow<Self>> {
+        Changes::for_record(self).into()
     }
 
     /// Delete this row.

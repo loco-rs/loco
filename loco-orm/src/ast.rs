@@ -174,6 +174,8 @@ pub struct SelectAst {
     pub limit: Option<u64>,
     pub offset: Option<u64>,
     pub distinct: bool,
+    /// `delete_all`/`update_all` may run without a filter.
+    pub all_rows: bool,
 }
 
 impl SelectAst {

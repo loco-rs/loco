@@ -4,7 +4,7 @@ use std::marker::PhantomData;
 use std::ops::{BitAnd, BitOr, Not};
 
 use crate::ast::{BinOp, Func, Node, Nulls, OrderAst};
-use crate::model::{Column, Model};
+use crate::model::{Column, Model, Morph};
 use crate::scope::{Agg, Within};
 use crate::types::{
     Bind, Date, Decimal, Id, Json, LogicalType, NaiveDateTime, NotNull, Nullability, Nullable,
@@ -44,9 +44,8 @@ pub struct Expr<S, T, N = NotNull> {
 }
 
 impl<S, T, N> Expr<S, T, N> {
-    #[doc(hidden)]
     #[must_use]
-    pub fn from_node(node: Node) -> Self {
+    pub(crate) fn from_node(node: Node) -> Self {
         Self {
             node,
             _marker: PhantomData,
@@ -76,18 +75,16 @@ pub struct Cond<S> {
 }
 
 impl<S> Cond<S> {
-    #[doc(hidden)]
     #[must_use]
-    pub fn from_node(node: Node) -> Self {
+    pub(crate) fn from_node(node: Node) -> Self {
         Self {
             node,
             _marker: PhantomData,
         }
     }
 
-    #[doc(hidden)]
     #[must_use]
-    pub fn node(self) -> Node {
+    pub(crate) fn node(self) -> Node {
         self.node
     }
 
@@ -208,8 +205,67 @@ impl<S, I, T: Within<S, I>> IntoCond<S, Maybe<I>> for Option<Cond<T>> {
 pub trait Operand<X, T> {
     /// The scope of the resulting condition.
     type Out;
+    /// Whether the operand can be NULL.
+    type Null: Nullability;
     #[doc(hidden)]
-    fn operand_node(self) -> Node;
+    fn operand_node(self) -> Fragment;
+}
+
+/// An operand as it is rendered. Opaque: code outside this crate can only make one
+/// from a bound value.
+#[doc(hidden)]
+pub struct Fragment(pub(crate) Node);
+
+impl From<Bind> for Fragment {
+    fn from(bind: Bind) -> Self {
+        Self(Node::Bind(bind))
+    }
+}
+
+/// The comparison operators `#[model]` generates methods for.
+#[doc(hidden)]
+#[derive(Clone, Copy, Debug)]
+pub enum Cmp {
+    Eq,
+    Ne,
+    Gt,
+    Ge,
+    Lt,
+    Le,
+}
+
+/// The arithmetic operators `#[model]` generates impls for.
+#[doc(hidden)]
+#[derive(Clone, Copy, Debug)]
+pub enum Arith {
+    Add,
+    Sub,
+    Mul,
+    Div,
+}
+
+impl Cmp {
+    const fn op(self) -> BinOp {
+        match self {
+            Self::Eq => BinOp::Eq,
+            Self::Ne => BinOp::Ne,
+            Self::Gt => BinOp::Gt,
+            Self::Ge => BinOp::Ge,
+            Self::Lt => BinOp::Lt,
+            Self::Le => BinOp::Le,
+        }
+    }
+}
+
+impl Arith {
+    const fn op(self) -> BinOp {
+        match self {
+            Self::Add => BinOp::Add,
+            Self::Sub => BinOp::Sub,
+            Self::Mul => BinOp::Mul,
+            Self::Div => BinOp::Div,
+        }
+    }
 }
 
 /// A plain value for column `X` of type `T`. `Option<_>` is not a `Value`: NULL
@@ -228,8 +284,9 @@ macro_rules! values {
         $($(
             impl<X: IntoExpr<Type = $t>> Operand<X, $t> for $v {
                 type Out = X::Scope;
-                fn operand_node(self) -> Node {
-                    Node::Bind(<$t as SqlType>::to_bind(&<$t>::from(self)))
+                type Null = NotNull;
+                fn operand_node(self) -> Fragment {
+                    Fragment(Node::Bind(<$t as SqlType>::to_bind(&<$t>::from(self))))
                 }
             }
             impl<X, T> Present<X, T> for $v {}
@@ -267,8 +324,9 @@ where
     X: IntoExpr<Type = Self>,
 {
     type Out = X::Scope;
-    fn operand_node(self) -> Node {
-        Node::Bind(self.to_bind())
+    type Null = NotNull;
+    fn operand_node(self) -> Fragment {
+        Fragment(Node::Bind(self.to_bind()))
     }
 }
 impl<X, M: 'static, K: SqlType> Value<X, Self> for Id<M, K> {
@@ -283,8 +341,9 @@ where
     X: IntoExpr<Type = Id<M, K>>,
 {
     type Out = X::Scope;
-    fn operand_node(self) -> Node {
-        Node::Bind(self.to_bind())
+    type Null = NotNull;
+    fn operand_node(self) -> Fragment {
+        Fragment(Node::Bind(self.to_bind()))
     }
 }
 impl<X, M: 'static, K: SqlType> Value<X, Id<M, K>> for &Id<M, K> {
@@ -299,8 +358,9 @@ where
     X: IntoExpr<Type = Self>,
 {
     type Out = X::Scope;
-    fn operand_node(self) -> Node {
-        Node::Bind(self.to_bind())
+    type Null = NotNull;
+    fn operand_node(self) -> Fragment {
+        Fragment(Node::Bind(self.to_bind()))
     }
 }
 impl<X, T> Value<X, Self> for Json<T>
@@ -336,8 +396,9 @@ where
     X: IntoExpr<Type = C::Type>,
 {
     type Out = (X::Scope, C::Model);
-    fn operand_node(self) -> Node {
-        self.into_node()
+    type Null = C::Null;
+    fn operand_node(self) -> Fragment {
+        Fragment(self.into_node())
     }
 }
 
@@ -348,8 +409,9 @@ where
     X: IntoExpr<Type = T>,
 {
     type Out = (X::Scope, S);
-    fn operand_node(self) -> Node {
-        self.node
+    type Null = N;
+    fn operand_node(self) -> Fragment {
+        Fragment(self.node)
     }
 }
 
@@ -383,17 +445,21 @@ impl<C: Column> Assign<C, Optional> for Option<C::Type> {
 /// What a changeset setter of a nullable column accepts: a value, an expression of
 /// the column's type, `Some(value)` or `None`.
 pub trait AssignExpr<C: Column, W> {
+    /// The tables the assigned expression reads.
+    type Out;
     #[doc(hidden)]
     fn assign_node(self) -> Node;
 }
 
 impl<C: Column, V: Operand<C, C::Type>> AssignExpr<C, Plain> for V {
+    type Out = V::Out;
     fn assign_node(self) -> Node {
-        self.operand_node()
+        self.operand_node().0
     }
 }
 
 impl<C: Column> AssignExpr<C, Optional> for Option<C::Type> {
+    type Out = C::Model;
     fn assign_node(self) -> Node {
         Node::Bind(match self {
             Some(value) => value.to_bind(),
@@ -490,32 +556,32 @@ order_tuple!((O1, I1), (O2, I2), (O3, I3), (O4, I4));
 pub trait Compare: IntoExpr {
     /// `self = v`.
     fn eq<V: Operand<Self, Self::Type>>(self, v: V) -> Cond<V::Out> {
-        Cond::from_node(self.into_node().binary(BinOp::Eq, v.operand_node()))
+        Cond::from_node(self.into_node().binary(BinOp::Eq, v.operand_node().0))
     }
 
     /// `self <> v`.
     fn ne<V: Operand<Self, Self::Type>>(self, v: V) -> Cond<V::Out> {
-        Cond::from_node(self.into_node().binary(BinOp::Ne, v.operand_node()))
+        Cond::from_node(self.into_node().binary(BinOp::Ne, v.operand_node().0))
     }
 
     /// `self > v`.
     fn gt<V: Operand<Self, Self::Type>>(self, v: V) -> Cond<V::Out> {
-        Cond::from_node(self.into_node().binary(BinOp::Gt, v.operand_node()))
+        Cond::from_node(self.into_node().binary(BinOp::Gt, v.operand_node().0))
     }
 
     /// `self >= v`.
     fn ge<V: Operand<Self, Self::Type>>(self, v: V) -> Cond<V::Out> {
-        Cond::from_node(self.into_node().binary(BinOp::Ge, v.operand_node()))
+        Cond::from_node(self.into_node().binary(BinOp::Ge, v.operand_node().0))
     }
 
     /// `self < v`.
     fn lt<V: Operand<Self, Self::Type>>(self, v: V) -> Cond<V::Out> {
-        Cond::from_node(self.into_node().binary(BinOp::Lt, v.operand_node()))
+        Cond::from_node(self.into_node().binary(BinOp::Lt, v.operand_node().0))
     }
 
     /// `self <= v`.
     fn le<V: Operand<Self, Self::Type>>(self, v: V) -> Cond<V::Out> {
-        Cond::from_node(self.into_node().binary(BinOp::Le, v.operand_node()))
+        Cond::from_node(self.into_node().binary(BinOp::Le, v.operand_node().0))
     }
 
     /// `self IN (values)`. An empty list matches nothing and sends no SQL when it is
@@ -791,25 +857,51 @@ pub fn length<X: IntoExpr<Type = String>>(expr: X) -> Expr<X::Scope, i64, X::Nul
 }
 
 /// Arithmetic between an expression and an operand; used by the operator impls that
-/// `#[model]` generates for numeric columns.
+/// `#[model]` generates for numeric columns. The result is nullable when either side
+/// is.
 #[doc(hidden)]
-pub fn arithmetic<X, V>(left: X, op: BinOp, right: V) -> Expr<V::Out, X::Type, X::Null>
+pub fn arithmetic<X, V>(
+    left: X,
+    op: Arith,
+    right: V,
+) -> Expr<V::Out, X::Type, <X::Null as Nullability>::Or<V::Null>>
 where
     X: IntoExpr,
     V: Operand<X, X::Type>,
 {
-    Expr::from_node(left.into_node().binary(op, right.operand_node()))
+    Expr::from_node(left.into_node().binary(op.op(), right.operand_node().0))
 }
 
 /// A comparison between an expression and an operand; used by the comparison
 /// methods that `#[model]` generates on column markers.
 #[doc(hidden)]
-pub fn compare<X, V>(left: X, op: BinOp, right: V) -> Cond<V::Out>
+pub fn compare<X, V>(left: X, op: Cmp, right: V) -> Cond<V::Out>
 where
     X: IntoExpr,
     V: Operand<X, X::Type>,
 {
-    Cond::from_node(left.into_node().binary(op, right.operand_node()))
+    Cond::from_node(left.into_node().binary(op.op(), right.operand_node().0))
+}
+
+/// `type_column = stored`: the rows whose polymorphic reference is of one kind.
+#[doc(hidden)]
+#[must_use]
+pub fn morph_is<P: Morph>(stored: &str) -> Cond<P::Model> {
+    Cond::from_node(morph_kind::<P>(stored))
+}
+
+/// `type_column = stored AND id_column = id`: the rows that refer to one record.
+#[doc(hidden)]
+#[must_use]
+pub fn morph_eq<P: Morph>(stored: &str, id: Bind) -> Cond<P::Model> {
+    let key = Node::column(<P::Model as Model>::TABLE, P::ID_COLUMN)
+        .binary(BinOp::Eq, Node::Bind(id));
+    Cond::from_node(morph_kind::<P>(stored).and(key))
+}
+
+fn morph_kind<P: Morph>(stored: &str) -> Node {
+    Node::column(<P::Model as Model>::TABLE, P::TYPE_COLUMN)
+        .binary(BinOp::Eq, Node::Bind(Bind::Text(stored.to_string())))
 }
 
 macro_rules! expr_arithmetic {
@@ -821,9 +913,9 @@ macro_rules! expr_arithmetic {
                 N: Nullability,
                 V: Operand<Expr<S, T, N>, T>,
             {
-                type Output = Expr<V::Out, T, N>;
+                type Output = Expr<V::Out, T, <N as Nullability>::Or<V::Null>>;
                 fn $method(self, rhs: V) -> Self::Output {
-                    arithmetic(self, BinOp::$op, rhs)
+                    arithmetic(self, Arith::$op, rhs)
                 }
             }
         )+

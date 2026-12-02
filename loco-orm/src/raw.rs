@@ -6,7 +6,7 @@
 
 use crate::ast::Statement;
 use crate::error::Result;
-use crate::exec::Executor;
+use crate::exec::Primary;
 use crate::types::{Bind, SqlType};
 
 /// A raw statement and its binds.
@@ -39,8 +39,9 @@ impl RawSql {
         self
     }
 
-    /// Run the statement and return the number of affected rows.
-    pub async fn execute<E: Executor>(self, db: &E) -> Result<u64> {
+    /// Run the statement and return the number of affected rows. A statement that
+    /// may write needs the primary: this does not compile on a `Replica`.
+    pub async fn execute<E: Primary>(self, db: &E) -> Result<u64> {
         db.__execute(Statement {
             sql: self.sql,
             binds: self.binds,
@@ -50,6 +51,6 @@ impl RawSql {
 }
 
 /// Run one statement without binds and return the number of affected rows.
-pub async fn execute<E: Executor>(text: &str, db: &E) -> Result<u64> {
+pub async fn execute<E: Primary>(text: &str, db: &E) -> Result<u64> {
     sql(text).execute(db).await
 }

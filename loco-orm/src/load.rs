@@ -274,6 +274,44 @@ where
     }
 }
 
+/// A list of relations as a type: `()`, `(a,)`, `(a, b)`, … in the order of the
+/// `with` calls. It names the row type those calls give (see [`With`]).
+pub trait LoadList<M: Model> {
+    /// The load set the `with` calls build.
+    type Set: LoadSet<M>;
+}
+
+impl<M: Model> LoadList<M> for () {
+    type Set = ();
+}
+
+impl<M: Model, A: Preload<M>> LoadList<M> for (A,) {
+    type Set = (A::Loaded, ());
+}
+
+impl<M: Model, A: Preload<M>, B: Preload<M>> LoadList<M> for (A, B) {
+    type Set = (B::Loaded, (A::Loaded, ()));
+}
+
+impl<M: Model, A: Preload<M>, B: Preload<M>, C: Preload<M>> LoadList<M> for (A, B, C) {
+    type Set = (C::Loaded, (B::Loaded, (A::Loaded, ())));
+}
+
+impl<M, A, B, C, D> LoadList<M> for (A, B, C, D)
+where
+    M: Model,
+    A: Preload<M>,
+    B: Preload<M>,
+    C: Preload<M>,
+    D: Preload<M>,
+{
+    type Set = (D::Loaded, (C::Loaded, (B::Loaded, (A::Loaded, ()))));
+}
+
+/// The row type of `M::query().with(a).with(b)`: `With<M, (a, b)>`. `#[model]` also
+/// generates the shorter `post::With<(post::author, post::comments)>`.
+pub type With<M, R> = <<R as LoadList<M>>::Set as LoadSet<M>>::Output;
+
 /// Something accepted by `with`: a relation constant or a prepared [`Loaded`].
 pub trait Preload<M: Model> {
     /// The loader it turns into.

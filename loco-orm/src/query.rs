@@ -436,8 +436,15 @@ impl<M: Model, S, L> Query<M, S, L> {
     }
 
     /// A changeset for every matching row (`UPDATE … WHERE`).
-    pub fn change(self) -> Changes<M, ManyRows> {
-        Changes::for_query(self.ast)
+    pub fn change(self) -> M::Changes<ManyRows> {
+        Changes::for_query(self.ast).into()
+    }
+
+    /// Say that a following `delete_all` or `update_all` means every row. Without
+    /// it, a bulk write on a query with no filter is `Error::UnfilteredWrite`.
+    pub const fn all_rows(mut self) -> Self {
+        self.ast.all_rows = true;
+        self
     }
 
     /// Delete every matching row and return how many were deleted.

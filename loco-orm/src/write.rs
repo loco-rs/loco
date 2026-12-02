@@ -6,8 +6,10 @@ use std::marker::PhantomData;
 use crate::ast::{DeleteAst, InsertAst, Node, SelectAst, UpdateAst};
 use crate::error::{Error, Result};
 use crate::exec::{Executor, Suits};
-use crate::model::{key_filter, Keyed, Model};
-use crate::types::{Bind, SqlType};
+use crate::expr::{AssignExpr, Operand};
+use crate::model::{key_filter, Column, Keyed, Model, Morph};
+use crate::scope::Within;
+use crate::types::{Bind, NotNull, SqlType};
 
 /// Create-shape state: the required column has a value.
 #[derive(Clone, Copy, Debug)]
@@ -30,7 +32,11 @@ fn decode_returned<M: Model>(rows: &[crate::driver::Row]) -> Result<M> {
 /// `INSERT … RETURNING` one row. Columns that were not given are left to the
 /// database default; `created_at` and `updated_at` are set from the executor's clock.
 #[doc(hidden)]
-pub async fn insert<M: Model, E: Executor>(given: Vec<(&'static str, Bind)>, db: &E) -> Result<M> {
+pub async fn insert<M, E>(given: Vec<(&'static str, Bind)>, db: &E) -> Result<M>
+where
+    M: Model,
+    E: Executor + Suits<M::Write>,
+{
     // A setter called twice keeps its last value.
     let mut values: Vec<(&'static str, Bind)> = Vec::with_capacity(given.len());
     for (name, bind) in given {
@@ -63,20 +69,49 @@ pub struct OneRow<M>(M);
 pub struct ManyRows(SelectAst);
 
 /// A changeset: the columns to write and what to write them on (SPEC §6.3). The
-/// setters come from the trait `#[model]` generates (`PostChanges`).
+/// setters are on the type `#[model]` generates around it (`PostChanges`).
 pub struct Changes<M, T> {
     sets: Vec<(&'static str, Node)>,
     target: T,
     _model: PhantomData<fn() -> M>,
 }
 
-impl<M, T> Changes<M, T> {
+impl<M: Model, T> Changes<M, T> {
     /// Record `column = node`; a later call for the same column replaces the earlier.
-    #[doc(hidden)]
-    pub fn __set(mut self, column: &'static str, node: Node) -> Self {
+    fn set(mut self, column: &'static str, node: Node) -> Self {
         self.sets.retain(|(name, _)| *name != column);
         self.sets.push((column, node));
         self
+    }
+
+    /// Set a NOT NULL column of this model to a value or an expression that cannot
+    /// be NULL and reads no other table.
+    #[doc(hidden)]
+    pub fn __put<C, V, I>(self, value: V) -> Self
+    where
+        C: Column<Model = M>,
+        V: Operand<C, C::Type, Null = NotNull>,
+        V::Out: Within<M, I>,
+    {
+        self.set(C::NAME, value.operand_node().0)
+    }
+
+    /// Set a nullable column of this model.
+    #[doc(hidden)]
+    pub fn __assign<C, V, W, I>(self, value: V) -> Self
+    where
+        C: Column<Model = M>,
+        V: AssignExpr<C, W>,
+        V::Out: Within<M, I>,
+    {
+        self.set(C::NAME, value.assign_node())
+    }
+
+    /// Set a polymorphic reference: its kind and its key.
+    #[doc(hidden)]
+    pub fn __morph<P: Morph<Model = M>>(self, stored: &str, id: Bind) -> Self {
+        self.set(P::TYPE_COLUMN, Node::Bind(Bind::Text(stored.to_string())))
+            .set(P::ID_COLUMN, Node::Bind(id))
     }
 }
 
@@ -164,6 +199,7 @@ impl<M: Model> Changes<M, ManyRows> {
             ..
         } = self;
         plain_query(&query, "update_all", db)?;
+        filtered(&query, "update_all")?;
         if sets.is_empty() || matches!(query.filter, Some(Node::Const(false))) {
             return Ok(0);
         }
@@ -206,6 +242,17 @@ fn plain_query<E: Executor>(query: &SelectAst, feature: &'static str, db: &E) ->
     }
 }
 
+/// A bulk write needs a filter, or `.all_rows()` to say that every row is meant. An
+/// `Option` condition that turned out `None` is no filter.
+fn filtered(query: &SelectAst, operation: &'static str) -> Result<()> {
+    match query.filter {
+        None | Some(Node::Const(true)) if !query.all_rows => {
+            Err(Error::UnfilteredWrite { operation })
+        }
+        _ => Ok(()),
+    }
+}
+
 pub(crate) async fn delete_record<M: Keyed, E: Executor>(record: &M, db: &E) -> Result<()> {
     let ast = DeleteAst {
         table: M::TABLE,
@@ -223,6 +270,7 @@ pub(crate) async fn delete_matching<M: Model, E: Executor>(
     db: &E,
 ) -> Result<u64> {
     plain_query(&query, "delete_all", db)?;
+    filtered(&query, "delete_all")?;
     if matches!(query.filter, Some(Node::Const(false))) {
         return Ok(0);
     }

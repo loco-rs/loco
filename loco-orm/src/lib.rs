@@ -41,8 +41,8 @@ pub use exec::{
     Savepoint, SystemClock, Transaction,
 };
 pub use expr::{Cond, Expr, Order};
-pub use load::{Loaded, Relation};
-pub use model::{Column, Keyed, Model, Record, Writable};
+pub use load::{Loaded, Relation, With};
+pub use model::{Column, Keyed, Model, Record, Required, Writable};
 pub use query::{Page, Query, Select};
 pub use types::{Date, Decimal, Id, Json, NaiveDateTime, Time, Timestamp, Uuid};
 pub use write::Changes;
@@ -51,14 +51,15 @@ pub use write::Changes;
 pub mod prelude {
     pub use crate::error::{Error, Result};
     pub use crate::exec::{
-        Atomic, Connection, Db, Dialect, Executor, Primary, Replica, Savepoint, Transaction,
+        Atomic, Connection, Db, Dialect, Executor, Primary, Replica, Savepoint, Transact,
+        Transaction,
     };
     pub use crate::expr::{
         avg, both, coalesce, count, count_distinct, count_of, either, length, lower, max, min, on,
         sum, upper, val, Compare, Cond, Expr, Order, Text,
     };
-    pub use crate::load::{Loaded, RelationOps};
-    pub use crate::model::{Column, Keyed, Model, Record, Writable};
+    pub use crate::load::{Loaded, RelationOps, With};
+    pub use crate::model::{Column, Keyed, Model, Record, Required, Writable};
     pub use crate::query::{Page, Query};
     pub use crate::types::{Date, Decimal, Id, Json, NaiveDateTime, Time, Timestamp, Uuid};
     pub use loco_orm_macros::{db_enum, model};
@@ -67,22 +68,22 @@ pub mod prelude {
 /// Support for the code `#[model]` and `#[db_enum]` generate. Not a public API.
 #[doc(hidden)]
 pub mod __private {
-    pub use crate::ast::{BinOp, Node};
     pub use crate::driver::Row;
     pub use crate::error::{Error, Result};
     pub use crate::exec::{Executor, MultiStatement, SingleStatement, Suits};
     pub use crate::expr::{
-        arithmetic, compare, Assign, AssignExpr, Compare, Cond, Expr, IntoExpr, Operand, Present,
-        Value,
+        arithmetic, compare, morph_eq, morph_is, Arith, Assign, AssignExpr, Cmp, Compare, Cond,
+        Expr, Fragment, IntoExpr, Operand, Present, Value,
     };
     pub use crate::load::{
         load_by_keys, Cardinality, Here, KeyField, Load, LoadSet, Loaded, Many, One, OptionalOne,
         Preload, Relation, SameSet, There,
     };
-    pub use crate::model::{Column, ColumnInfo, Keyed, Model, Writable};
+    pub use crate::model::{Column, ColumnInfo, Keyed, Model, Morph, Writable};
+    pub use crate::scope::Within;
     pub use crate::types::{
         decode_nullable, decode_required, Bind, DbEnum, LogicalType, NotNull, Nullable, SqlType,
     };
-    pub use crate::write::{insert, Changes, Set, Unset};
+    pub use crate::write::{insert, Changes, ManyRows, OneRow, Set, Unset};
     pub use std::future::Future;
 }

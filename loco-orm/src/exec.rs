@@ -53,6 +53,7 @@ pub struct ConnectOptions {
     idle_timeout: Option<Duration>,
     max_lifetime: Option<Duration>,
     lock_timeout: Option<Duration>,
+    replica_url: Option<String>,
     clock: Arc<dyn Clock>,
 }
 
@@ -67,6 +68,7 @@ impl ConnectOptions {
             idle_timeout: Some(Duration::from_secs(600)),
             max_lifetime: Some(Duration::from_mins(30)),
             lock_timeout: Some(Duration::from_secs(5)),
+            replica_url: None,
             clock: Arc::new(SystemClock),
         }
     }
@@ -114,6 +116,13 @@ impl ConnectOptions {
         self
     }
 
+    /// Read `db.replica()` from this URL. Without it the replica reads the primary.
+    #[must_use]
+    pub fn replica_url(mut self, url: impl Into<String>) -> Self {
+        self.replica_url = Some(url.into());
+        self
+    }
+
     /// Replace the clock.
     pub fn clock(mut self, clock: impl Clock) -> Self {
         self.clock = Arc::new(clock);
@@ -154,6 +163,57 @@ pub trait Atomic: Executor {}
 )]
 pub trait Primary: Executor {}
 
+/// An executor that can run a transaction block (SPEC §7.2). On a `Db` the block is a
+/// transaction; on a `Transaction` or `Savepoint` it is a savepoint of the open one.
+/// Sealed.
+///
+/// The concrete types have the same method inherently, and there the returned future
+/// is `Send`. Through a generic `E: Transact` it is not known to be `Send`; generic
+/// code that must be `Send` takes `&(impl Atomic + Primary)` and lets its caller open
+/// the block.
+pub trait Transact: Primary {
+    /// What the block receives.
+    type Tx<'a>: Atomic + Primary;
+
+    /// Run `f` atomically: `Ok` keeps its writes, `Err` undoes them.
+    fn transaction<F, T>(&self, f: F) -> impl Future<Output = Result<T>>
+    where
+        F: AsyncFnOnce(&Self::Tx<'_>) -> Result<T>;
+}
+
+impl Transact for Db {
+    type Tx<'a> = Transaction<'a>;
+
+    fn transaction<F, T>(&self, f: F) -> impl Future<Output = Result<T>>
+    where
+        F: AsyncFnOnce(&Transaction<'_>) -> Result<T>,
+    {
+        self.transaction_as(f)
+    }
+}
+
+impl Transact for Transaction<'_> {
+    type Tx<'a> = Savepoint<'a>;
+
+    fn transaction<F, T>(&self, f: F) -> impl Future<Output = Result<T>>
+    where
+        F: AsyncFnOnce(&Savepoint<'_>) -> Result<T>,
+    {
+        self.core.savepoint(f)
+    }
+}
+
+impl Transact for Savepoint<'_> {
+    type Tx<'a> = Savepoint<'a>;
+
+    fn transaction<F, T>(&self, f: F) -> impl Future<Output = Result<T>>
+    where
+        F: AsyncFnOnce(&Savepoint<'_>) -> Result<T>,
+    {
+        self.core.savepoint(f)
+    }
+}
+
 /// How many statements a write on a model sends (SPEC §6.6). Sealed.
 pub trait WriteKind: sealed::Sealed + Send + Sync + 'static {}
 
@@ -188,6 +248,8 @@ fn lock<T>(mutex: &StdMutex<T>) -> MutexGuard<'_, T> {
 
 struct DbInner {
     pool: driver::Pool,
+    /// The pool `Replica` reads from; `None` reads the primary.
+    replica: Option<driver::Pool>,
     clock: Arc<dyn Clock>,
     dialect: Dialect,
 }
@@ -219,7 +281,7 @@ impl Db {
     /// Open a pool.
     pub async fn connect_with(options: ConnectOptions) -> Result<Self> {
         let dialect = driver::dialect_of(&options.url)?;
-        let config = PoolConfig {
+        let mut config = PoolConfig {
             url: options.url,
             max_connections: options.max_connections,
             min_connections: options.min_connections,
@@ -229,9 +291,22 @@ impl Db {
             lock_timeout: options.lock_timeout,
         };
         let pool = driver::Pool::connect(&config).await?;
+        let replica = match options.replica_url {
+            Some(url) => {
+                if driver::dialect_of(&url)? != dialect {
+                    return Err(Error::Configuration(
+                        "the replica URL names a different dialect than the primary".to_owned(),
+                    ));
+                }
+                config.url = url;
+                Some(driver::Pool::connect(&config).await?)
+            }
+            None => None,
+        };
         Ok(Self {
             inner: Arc::new(DbInner {
                 pool,
+                replica,
                 clock: options.clock,
                 dialect,
             }),
@@ -250,8 +325,8 @@ impl Db {
         truncate_micros(self.inner.clock.now())
     }
 
-    /// A read-only executor.
-    // TODO(spec §7.6): a separate replica pool (`replica_url`); today this reads the primary.
+    /// A read-only executor: the replica pool when `replica_url` was given, the
+    /// primary otherwise. It never writes.
     #[must_use]
     pub fn replica(&self) -> Replica {
         Replica { db: self.clone() }
@@ -286,7 +361,15 @@ impl Db {
     }
 
     /// Run `f` in a transaction: `Ok` commits, `Err` rolls back.
-    pub async fn transaction<F, T, Er>(&self, f: F) -> Result<T, Er>
+    pub async fn transaction<F, T>(&self, f: F) -> Result<T>
+    where
+        F: AsyncFnOnce(&Transaction<'_>) -> Result<T>,
+    {
+        self.transaction_as(f).await
+    }
+
+    /// [`Db::transaction`] for a block that fails with the application's own error type.
+    pub async fn transaction_as<F, T, Er>(&self, f: F) -> Result<T, Er>
     where
         F: AsyncFnOnce(&Transaction<'_>) -> Result<T, Er>,
         Er: From<Error>,
@@ -346,6 +429,9 @@ impl Db {
     /// Close the pool.
     pub async fn close(&self) {
         self.inner.pool.close().await;
+        if let Some(replica) = &self.inner.replica {
+            replica.close().await;
+        }
     }
 }
 
@@ -382,10 +468,14 @@ impl Executor for Replica {
         self.db.now()
     }
     fn __fetch(&self, statement: Statement) -> impl Future<Output = Result<Vec<Row>>> + Send {
-        async move { self.db.inner.pool.fetch(statement).await }
+        async move {
+            let inner = &self.db.inner;
+            inner.replica.as_ref().unwrap_or(&inner.pool).fetch(statement).await
+        }
     }
-    fn __execute(&self, statement: Statement) -> impl Future<Output = Result<u64>> + Send {
-        async move { self.db.inner.pool.execute(statement).await }
+    fn __execute(&self, _statement: Statement) -> impl Future<Output = Result<u64>> + Send {
+        // Nothing that changes rows is sent through a replica.
+        async move { Err(Error::ReadOnly) }
     }
 }
 
@@ -441,23 +531,31 @@ const fn bare(sql: String) -> Statement {
 }
 
 impl TxCore {
-    fn take_pending(&self) -> Vec<String> {
-        std::mem::take(&mut *lock(&self.pending))
+    /// Run the SQL queued by abandoned savepoints. An entry leaves the queue only
+    /// after it has run, so a cancelled or failed call loses none.
+    async fn run_pending(&self, tx: &mut driver::Tx) -> Result<()> {
+        loop {
+            let next = lock(&self.pending).first().cloned();
+            let Some(sql) = next else {
+                return Ok(());
+            };
+            tx.execute(bare(sql)).await?;
+            let mut pending = lock(&self.pending);
+            if !pending.is_empty() {
+                pending.remove(0);
+            }
+        }
     }
 
     async fn fetch(&self, statement: Statement) -> Result<Vec<Row>> {
         let mut tx = self.tx.lock().await;
-        for sql in self.take_pending() {
-            tx.execute(bare(sql)).await?;
-        }
+        self.run_pending(&mut tx).await?;
         tx.fetch(statement).await
     }
 
     async fn execute(&self, statement: Statement) -> Result<u64> {
         let mut tx = self.tx.lock().await;
-        for sql in self.take_pending() {
-            tx.execute(bare(sql)).await?;
-        }
+        self.run_pending(&mut tx).await?;
         tx.execute(statement).await
     }
 
@@ -469,6 +567,7 @@ impl TxCore {
             core: self,
             name,
             open: true,
+            mark: lock(&self.after_commit).len(),
             rollback_only: AtomicBool::new(false),
         })
     }
@@ -532,8 +631,32 @@ impl Transaction<'_> {
         self.core.after_commit(Box::new(f));
     }
 
-    /// Commit.
+    /// Run `f` in a savepoint of this transaction: a transaction block inside a
+    /// transaction never takes a second connection.
+    pub async fn transaction<F, T>(&self, f: F) -> Result<T>
+    where
+        F: AsyncFnOnce(&Savepoint<'_>) -> Result<T>,
+    {
+        self.core.savepoint(f).await
+    }
+
+    /// [`Transaction::transaction`] for a block that fails with the application's own
+    /// error type.
+    pub async fn transaction_as<F, T, Er>(&self, f: F) -> Result<T, Er>
+    where
+        F: AsyncFnOnce(&Savepoint<'_>) -> Result<T, Er>,
+        Er: From<Error>,
+    {
+        self.core.savepoint(f).await
+    }
+
+    /// Commit. After `set_rollback_only` this rolls back instead and returns
+    /// `Error::RolledBack`.
     pub async fn commit(self) -> Result<()> {
+        if self.core.rollback_only.load(Ordering::Relaxed) {
+            self.rollback().await?;
+            return Err(Error::RolledBack);
+        }
         let TxCore {
             tx,
             pending,
@@ -598,6 +721,8 @@ pub struct Savepoint<'a> {
     core: &'a TxCore,
     name: String,
     open: bool,
+    /// How many `after_commit` callbacks the transaction held when this opened.
+    mark: usize,
     rollback_only: AtomicBool,
 }
 
@@ -621,32 +746,68 @@ impl Savepoint<'_> {
         self.rollback_only.store(true, Ordering::Relaxed);
     }
 
-    /// Run `f` after the enclosing transaction commits.
-    // TODO(spec §7.2): callbacks registered in a savepoint that is rolled back should be discarded.
+    /// Run `f` in a nested savepoint; the same as [`Savepoint::savepoint`].
+    pub async fn transaction<F, T>(&self, f: F) -> Result<T>
+    where
+        F: AsyncFnOnce(&Savepoint<'_>) -> Result<T>,
+    {
+        self.core.savepoint(f).await
+    }
+
+    /// [`Savepoint::transaction`] for a block that fails with the application's own
+    /// error type.
+    pub async fn transaction_as<F, T, Er>(&self, f: F) -> Result<T, Er>
+    where
+        F: AsyncFnOnce(&Savepoint<'_>) -> Result<T, Er>,
+        Er: From<Error>,
+    {
+        self.core.savepoint(f).await
+    }
+
+    /// Run `f` after the enclosing transaction commits. The callback is dropped when
+    /// this savepoint, or one around it, rolls back.
     pub fn after_commit<F: FnOnce() + Send + 'static>(&self, f: F) {
         self.core.after_commit(Box::new(f));
     }
 
-    /// `RELEASE SAVEPOINT`.
-    pub async fn commit(mut self) -> Result<()> {
-        self.open = false;
-        let sql = format!("RELEASE SAVEPOINT {}", self.name);
-        self.core.execute(bare(sql)).await.map(|_| ())
+    /// Forget the callbacks registered since this savepoint opened.
+    fn discard_callbacks(&self) {
+        lock(&self.core.after_commit).truncate(self.mark);
     }
 
-    /// `ROLLBACK TO SAVEPOINT`, then release it.
-    pub async fn rollback(mut self) -> Result<()> {
+    /// `RELEASE SAVEPOINT`. After `set_rollback_only` this rolls back instead and
+    /// returns `Error::RolledBack`.
+    ///
+    /// The savepoint counts as open until the statement has succeeded: a failed or
+    /// cancelled call rolls back, like a drop.
+    pub async fn commit(mut self) -> Result<()> {
+        if self.rollback_only.load(Ordering::Relaxed) {
+            self.rollback().await?;
+            return Err(Error::RolledBack);
+        }
+        let sql = format!("RELEASE SAVEPOINT {}", self.name);
+        self.core.execute(bare(sql)).await?;
         self.open = false;
+        Ok(())
+    }
+
+    /// `ROLLBACK TO SAVEPOINT`, then release it. A failed or cancelled call still
+    /// rolls back: the drop queues it for the next statement.
+    pub async fn rollback(mut self) -> Result<()> {
         let back = format!("ROLLBACK TO SAVEPOINT {}", self.name);
         let release = format!("RELEASE SAVEPOINT {}", self.name);
         self.core.execute(bare(back)).await?;
-        self.core.execute(bare(release)).await.map(|_| ())
+        self.discard_callbacks();
+        self.core.execute(bare(release)).await?;
+        self.open = false;
+        Ok(())
     }
 }
 
 impl Drop for Savepoint<'_> {
     fn drop(&mut self) {
         if self.open {
+            self.discard_callbacks();
             lock(&self.core.pending).extend([
                 format!("ROLLBACK TO SAVEPOINT {}", self.name),
                 format!("RELEASE SAVEPOINT {}", self.name),

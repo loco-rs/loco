@@ -162,6 +162,8 @@ pub enum Error {
     TransactionAborted,
     /// A write reached a read-only connection.
     ReadOnly,
+    /// `commit` was called after `set_rollback_only`; the work was rolled back.
+    RolledBack,
     /// The connection was lost.
     ConnectionLost { phase: Phase },
     /// No connection became free in time.
@@ -170,6 +172,8 @@ pub enum Error {
     PoolClosed,
     /// Bad URL, bad options, or misuse detected before a statement was sent.
     Configuration(String),
+    /// `delete_all` or `update_all` on a query with no filter, without `.all_rows()`.
+    UnfilteredWrite { operation: &'static str },
     /// The dialect cannot do this.
     Unsupported {
         feature: &'static str,
@@ -250,10 +254,12 @@ impl Error {
             Self::StatementTimeout { .. } => "statement_timeout",
             Self::TransactionAborted => "transaction_aborted",
             Self::ReadOnly => "read_only",
+            Self::RolledBack => "rolled_back",
             Self::ConnectionLost { .. } => "connection_lost",
             Self::PoolTimeout => "pool_timeout",
             Self::PoolClosed => "pool_closed",
             Self::Configuration(_) => "configuration",
+            Self::UnfilteredWrite { .. } => "unfiltered_write",
             Self::Unsupported { .. } => "unsupported",
             Self::Irreversible { .. } => "irreversible",
             Self::MigrationLocked => "migration_locked",
@@ -312,10 +318,15 @@ impl fmt::Display for Error {
             Self::StatementTimeout { by } => write!(f, "statement timeout ({by:?})"),
             Self::TransactionAborted => f.write_str("transaction is aborted"),
             Self::ReadOnly => f.write_str("connection is read-only"),
+            Self::RolledBack => f.write_str("marked rollback-only: rolled back, not committed"),
             Self::ConnectionLost { phase } => write!(f, "connection lost ({phase:?})"),
             Self::PoolTimeout => f.write_str("timed out waiting for a connection"),
             Self::PoolClosed => f.write_str("the pool is closed"),
             Self::Configuration(message) => write!(f, "configuration: {message}"),
+            Self::UnfilteredWrite { operation } => write!(
+                f,
+                "{operation} on a query with no filter would write every row; call .all_rows() to mean it"
+            ),
             Self::Unsupported { feature, dialect } => {
                 write!(f, "{feature} is not supported on {dialect:?}")
             }
