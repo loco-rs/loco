@@ -37,7 +37,8 @@ import curve  # noqa: E402
 import ormlib as O  # noqa: E402
 
 NYM = "not yet measured"
-TRYBUILD_RE = re.compile(r"^test (\S+\.rs) \.\.\. (\w+)")
+TRYBUILD_RE = re.compile(r"^test (\S+\.rs)(?: \[[^\]]*\])? \.\.\. (\w+)")
+ANSI_RE = re.compile(r"\x1b\[[0-9;]*m")
 DOCTEST_RE = re.compile(r"^test (\S+) - (\S+) \(line \d+\) \.\.\. (ok|FAILED|ignored)")
 
 
@@ -145,10 +146,12 @@ def kpi_rows(rows, vdir, state):
         out[4] = (NYM, NYM)
 
     # 5. compile-fail cases
-    if v("trybuild.txt") and os.path.exists(v("trybuild.txt")):
+    # trybuild output: a dedicated trybuild.txt, else the ui test inside the sqlite libtest log
+    tb = next((v(f) for f in ("trybuild.txt", "tests-loco-orm-sqlite.txt") if v(f) and os.path.exists(v(f))), None)
+    if tb:
         cases = {}
-        for line in open(v("trybuild.txt"), encoding="utf-8", errors="replace"):
-            m = TRYBUILD_RE.match(line)
+        for line in open(tb, encoding="utf-8", errors="replace"):
+            m = TRYBUILD_RE.match(ANSI_RE.sub("", line))
             if m:
                 cases[m.group(1)] = m.group(2)
         ok = sum(r == "ok" for r in cases.values())
@@ -159,7 +162,7 @@ def kpi_rows(rows, vdir, state):
     # 6. Ruby idioms / runtime typing
     parts, text = [], []
     for name, f, count in (("banned", "banned.txt", lambda p: sum(1 for l in open(p) if l.strip())),
-                           ("layers", "layers.txt", lambda p: sum(1 for l in open(p) if l.strip())),
+                           ("layers", "layers.txt", lambda p: sum(1 for l in open(p) if l.strip() and l.strip() != "layers: ok")),
                            ("api scan", "api_scan.json", lambda p: len(O.read_json(p).get("violations", [])))):
         if v(f) and os.path.exists(v(f)):
             n = count(v(f))
