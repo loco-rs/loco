@@ -1,0 +1,362 @@
+{
+  "file": "test/cases/clone_test.rb",
+  "ruby": "3.3.6",
+  "activerecord": "8.1.4.1",
+  "tests": [
+    {
+      "id": "test/cases/clone_test.rb::ActiveRecord::CloneTest#test_freezing_a_cloned_model_does_not_freeze_clone",
+      "class": "ActiveRecord::CloneTest",
+      "name": "test_freezing_a_cloned_model_does_not_freeze_clone",
+      "line": 38,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 42,
+          "occurrence": 0,
+          "kind": "refute_predicate",
+          "expected": "frozen?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "refute",
+              "value": false
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            }
+          ]
+        },
+        {
+          "line": 43,
+          "occurrence": 0,
+          "kind": "assert_raises",
+          "expected": {
+            "args": [
+              {
+                "__class": "FrozenError"
+              }
+            ]
+          },
+          "value": {
+            "__exception": "FrozenError",
+            "message": "can't modify frozen attributes"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/clone_test.rb::ActiveRecord::CloneTest#test_persisted",
+      "class": "ActiveRecord::CloneTest",
+      "name": "test_persisted",
+      "line": 10,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 13,
+          "occurrence": 0,
+          "kind": "assert_predicate",
+          "expected": "persisted?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT `topics`.* FROM `topics` ORDER BY `topics`.`id` ASC LIMIT 1",
+              "name": "Topic Load"
+            }
+          ]
+        },
+        {
+          "line": 14,
+          "occurrence": 0,
+          "kind": "assert_predicate",
+          "expected": "persisted?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 15,
+          "occurrence": 0,
+          "kind": "refute",
+          "value": false,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 16,
+          "occurrence": 0,
+          "kind": "refute",
+          "value": false,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 17,
+          "occurrence": 0,
+          "kind": "refute",
+          "value": false,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/clone_test.rb::ActiveRecord::CloneTest#test_shallow",
+      "class": "ActiveRecord::CloneTest",
+      "name": "test_shallow",
+      "line": 31,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 35,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "Aaron",
+          "value": "Aaron",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT `topics`.* FROM `topics` ORDER BY `topics`.`id` ASC LIMIT 1",
+              "name": "Topic Load"
+            }
+          ],
+          "statements_volatile": true
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/clone_test.rb::ActiveRecord::CloneTest#test_stays_frozen",
+      "class": "ActiveRecord::CloneTest",
+      "name": "test_stays_frozen",
+      "line": 20,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 25,
+          "occurrence": 0,
+          "kind": "assert_predicate",
+          "expected": "persisted?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT @@FOREIGN_KEY_CHECKS",
+              "name": null
+            },
+            {
+              "sql": "SET FOREIGN_KEY_CHECKS = 0",
+              "name": null
+            },
+            {
+              "sql": "DELETE FROM `topics`;\nINSERT INTO `topics` (`id`, `title`, `author_name`, `author_email_address`, `written_on`, `bonus_time`, `last_read`, `content`, `important`, `binary_content`, `approved`, `replies_count`, `unique_replies_count`, `parent_id`, `parent_title`, `type`, `group`, `created_at`, `updated_at`) VALUES (1, 'The First Topic', 'David', 'david@loudthinking.com', '2003-07-16 14:28:11.223300', '14:28:00', '2004-04-15', '--- Have a nice day\\n...\\n', DEFAULT, DEFAULT, FALSE, 1, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, '2026-12-02 17:15:54.177497', '2026-12-02 17:15:54.177497'), (2, 'The Second Topic of the day', 'Mary', DEFAULT, '2004-07-15 14:28:00.009900', DEFAULT, DEFAULT, '--- Have a nice day\\n...\\n', DEFAULT, DEFAULT, TRUE, 0, DEFAULT, 1, DEFAULT, 'Reply', DEFAULT, '2026-12-02 17:15:54.177497', '2026-12-02 17:15:54.177497'), (3, 'The Third Topic of the day', 'Carl', DEFAULT, '2012-08-12 20:24:22.129346', DEFAULT, DEFAULT, '--- I\\'m a troll\\n...\\n', DEFAULT, DEFAULT, TRUE, 1, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, '2026-12-02 17:15:54.177497', '2026-12-02 17:15:54.177497'), (4, 'The Fourth Topic of the day', 'Carl', DEFAULT, '2006-07-15 14:28:00.009900', DEFAULT, DEFAULT, '--- Why not?\\n...\\n', DEFAULT, DEFAULT, TRUE, DEFAULT, DEFAULT, 3, DEFAULT, 'Reply', DEFAULT, '2026-12-02 17:15:54.177497', '2026-12-02 17:15:54.177497'), (5, 'The Fifth Topic of the day', 'Jason', DEFAULT, '2013-07-13 11:11:00.009900', DEFAULT, DEFAULT, '--- Omakase\\n...\\n', DEFAULT, DEFAULT, TRUE, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, '2026-12-02 17:15:54.177497', '2026-12-02 17:15:54.177497')",
+              "name": "Fixtures Load"
+            },
+            {
+              "sql": "SET FOREIGN_KEY_CHECKS = 1",
+              "name": null
+            },
+            {
+              "sql": "COMMIT",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT `topics`.* FROM `topics` ORDER BY `topics`.`id` ASC LIMIT 1",
+              "name": "Topic Load"
+            }
+          ],
+          "statements_volatile": true
+        },
+        {
+          "line": 26,
+          "occurrence": 0,
+          "kind": "refute",
+          "value": false,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 27,
+          "occurrence": 0,
+          "kind": "assert_predicate",
+          "expected": "frozen?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 28,
+          "occurrence": 0,
+          "kind": "assert_raises",
+          "expected": {
+            "args": [
+              {
+                "__class": "FrozenError"
+              }
+            ]
+          },
+          "value": {
+            "__exception": "FrozenError",
+            "message": "can't modify frozen attributes"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 4
+    }
+  ],
+  "kind": "activerecord",
+  "adapter": "trilogy",
+  "runs": 2
+}
