@@ -1845,10 +1845,14 @@ mod tests {
         );
     }
 
-    #[tokio::test(start_paused = true)]
+    #[tokio::test]
     async fn perform_in_waits_in_background_async_mode() {
         let mut ctx = tests_cfg::app::get_app_context().await;
         ctx.config.workers.mode = WorkerMode::BackgroundAsync;
+        // Paused only now: with the clock paused from the start, tokio
+        // auto-advances past the SQLite pool's acquire timeout while the
+        // context connects (`PoolTimedOut`).
+        tokio::time::pause();
 
         AsyncDelayedWorker::perform_in(&ctx, (), std::time::Duration::from_millis(300))
             .await
