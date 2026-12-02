@@ -11,7 +11,7 @@ area = "arel"
 ruby = "test_should extract field"
 class = "Arel::Nodes::ExtractTest"
 kind = "it"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "arel__nodes__extract__test_as_should_alias_the_extract"
@@ -20,7 +20,7 @@ area = "arel"
 ruby = "test_as should alias the extract"
 class = "Arel::Nodes::ExtractTest"
 kind = "it"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "arel__nodes__extract__test_as_should_not_mutate_the_extract"
@@ -29,7 +29,7 @@ area = "arel"
 ruby = "test_as should not mutate the extract"
 class = "Arel::Nodes::ExtractTest"
 kind = "it"
-status = "untriaged"
+status = "na(R12)"
 
 [[test]]
 id = "arel__nodes__extract__test_equality_is_equal_with_equal_ivars"
@@ -38,7 +38,7 @@ area = "arel"
 ruby = "test_equality is equal with equal ivars"
 class = "Arel::Nodes::ExtractTest"
 kind = "it"
-status = "untriaged"
+status = "na(R12)"
 
 [[test]]
 id = "arel__nodes__extract__test_equality_is_not_equal_with_different_ivars"
@@ -47,4 +47,4 @@ area = "arel"
 ruby = "test_equality is not equal with different ivars"
 class = "Arel::Nodes::ExtractTest"
 kind = "it"
-status = "untriaged"
+status = "na(R12)"

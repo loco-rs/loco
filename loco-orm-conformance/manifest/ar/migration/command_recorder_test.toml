@@ -11,7 +11,7 @@ area = "migrations"
 ruby = "test_respond_to_delegates"
 class = "ActiveRecord::Migration::CommandRecorderTest"
 kind = "def"
-status = "untriaged"
+status = "na(R09)"
 
 [[test]]
 id = "migration__command_recorder__test_send_calls_super"
@@ -20,7 +20,7 @@ area = "migrations"
 ruby = "test_send_calls_super"
 class = "ActiveRecord::Migration::CommandRecorderTest"
 kind = "def"
-status = "untriaged"
+status = "na(R09)"
 
 [[test]]
 id = "migration__command_recorder__test_send_delegates_to_record"
@@ -29,7 +29,7 @@ area = "migrations"
 ruby = "test_send_delegates_to_record"
 class = "ActiveRecord::Migration::CommandRecorderTest"
 kind = "def"
-status = "untriaged"
+status = "na(R09)"
 
 [[test]]
 id = "migration__command_recorder__test_unknown_commands_delegate"
@@ -38,7 +38,7 @@ area = "migrations"
 ruby = "test_unknown_commands_delegate"
 class = "ActiveRecord::Migration::CommandRecorderTest"
 kind = "def"
-status = "untriaged"
+status = "na(R09)"
 
 [[test]]
 id = "migration__command_recorder__test_inverse_of_raise_exception_on_unknown_commands"
@@ -47,7 +47,7 @@ area = "migrations"
 ruby = "test_inverse_of_raise_exception_on_unknown_commands"
 class = "ActiveRecord::Migration::CommandRecorderTest"
 kind = "def"
-status = "untriaged"
+status = "na(R09)"
 
 [[test]]
 id = "migration__command_recorder__test_irreversible_commands_raise_exception"
@@ -56,7 +56,7 @@ area = "migrations"
 ruby = "test_irreversible_commands_raise_exception"
 class = "ActiveRecord::Migration::CommandRecorderTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "migration__command_recorder__test_record"
@@ -65,7 +65,7 @@ area = "migrations"
 ruby = "test_record"
 class = "ActiveRecord::Migration::CommandRecorderTest"
 kind = "def"
-status = "untriaged"
+status = "na(R09)"
 
 [[test]]
 id = "migration__command_recorder__test_inverted_commands_are_reversed"
@@ -74,7 +74,7 @@ area = "migrations"
 ruby = "test_inverted_commands_are_reversed"
 class = "ActiveRecord::Migration::CommandRecorderTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "migration__command_recorder__test_revert_order"
@@ -83,7 +83,7 @@ area = "migrations"
 ruby = "test_revert_order"
 class = "ActiveRecord::Migration::CommandRecorderTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "migration__command_recorder__test_invert_change_table"
@@ -92,7 +92,8 @@ area = "migrations"
 ruby = "test_invert_change_table"
 class = "ActiveRecord::Migration::CommandRecorderTest"
 kind = "def"
-status = "untriaged"
+status = "na(R17)"
+decision = "D53"
 
 [[test]]
 id = "migration__command_recorder__test_bulk_invert_change_table"
@@ -101,7 +102,8 @@ area = "migrations"
 ruby = "test_bulk_invert_change_table"
 class = "ActiveRecord::Migration::CommandRecorderTest"
 kind = "def"
-status = "untriaged"
+status = "na(R17)"
+decision = "D53"
 
 [[test]]
 id = "migration__command_recorder__test_invert_create_table"
@@ -110,7 +112,7 @@ area = "migrations"
 ruby = "test_invert_create_table"
 class = "ActiveRecord::Migration::CommandRecorderTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "migration__command_recorder__test_invert_create_table_with_if_not_exists"
@@ -119,7 +121,7 @@ area = "migrations"
 ruby = "test_invert_create_table_with_if_not_exists"
 class = "ActiveRecord::Migration::CommandRecorderTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "migration__command_recorder__test_invert_create_table_with_options_and_block"
@@ -128,7 +130,7 @@ area = "migrations"
 ruby = "test_invert_create_table_with_options_and_block"
 class = "ActiveRecord::Migration::CommandRecorderTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "migration__command_recorder__test_invert_drop_table"
@@ -137,7 +139,7 @@ area = "migrations"
 ruby = "test_invert_drop_table"
 class = "ActiveRecord::Migration::CommandRecorderTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "migration__command_recorder__test_invert_drop_table_with_if_exists"
@@ -146,7 +148,7 @@ area = "migrations"
 ruby = "test_invert_drop_table_with_if_exists"
 class = "ActiveRecord::Migration::CommandRecorderTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "migration__command_recorder__test_invert_drop_table_without_a_block_nor_option"
@@ -155,7 +157,7 @@ area = "migrations"
 ruby = "test_invert_drop_table_without_a_block_nor_option"
 class = "ActiveRecord::Migration::CommandRecorderTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "migration__command_recorder__test_invert_drop_table_with_multiple_tables"
@@ -164,7 +166,8 @@ area = "migrations"
 ruby = "test_invert_drop_table_with_multiple_tables"
 class = "ActiveRecord::Migration::CommandRecorderTest"
 kind = "def"
-status = "untriaged"
+status = "na(R17)"
+decision = "D53"
 
 [[test]]
 id = "migration__command_recorder__test_invert_drop_table_with_multiple_tables_and_options"
@@ -173,7 +176,8 @@ area = "migrations"
 ruby = "test_invert_drop_table_with_multiple_tables_and_options"
 class = "ActiveRecord::Migration::CommandRecorderTest"
 kind = "def"
-status = "untriaged"
+status = "na(R17)"
+decision = "D53"
 
 [[test]]
 id = "migration__command_recorder__test_invert_drop_table_with_multiple_tables_and_block"
@@ -182,7 +186,8 @@ area = "migrations"
 ruby = "test_invert_drop_table_with_multiple_tables_and_block"
 class = "ActiveRecord::Migration::CommandRecorderTest"
 kind = "def"
-status = "untriaged"
+status = "na(R17)"
+decision = "D53"
 
 [[test]]
 id = "migration__command_recorder__test_invert_create_join_table"
@@ -191,7 +196,7 @@ area = "migrations"
 ruby = "test_invert_create_join_table"
 class = "ActiveRecord::Migration::CommandRecorderTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "migration__command_recorder__test_invert_create_join_table_with_table_name"
@@ -200,7 +205,7 @@ area = "migrations"
 ruby = "test_invert_create_join_table_with_table_name"
 class = "ActiveRecord::Migration::CommandRecorderTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "migration__command_recorder__test_invert_drop_join_table"
@@ -209,7 +214,7 @@ area = "migrations"
 ruby = "test_invert_drop_join_table"
 class = "ActiveRecord::Migration::CommandRecorderTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "migration__command_recorder__test_invert_rename_table"
@@ -218,7 +223,7 @@ area = "migrations"
 ruby = "test_invert_rename_table"
 class = "ActiveRecord::Migration::CommandRecorderTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "migration__command_recorder__test_invert_add_column"
@@ -227,7 +232,7 @@ area = "migrations"
 ruby = "test_invert_add_column"
 class = "ActiveRecord::Migration::CommandRecorderTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "migration__command_recorder__test_invert_add_column_if_not_exists"
@@ -236,7 +241,7 @@ area = "migrations"
 ruby = "test_invert_add_column_if_not_exists"
 class = "ActiveRecord::Migration::CommandRecorderTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "migration__command_recorder__test_invert_change_column"
@@ -245,7 +250,7 @@ area = "migrations"
 ruby = "test_invert_change_column"
 class = "ActiveRecord::Migration::CommandRecorderTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "migration__command_recorder__test_invert_change_column_default"
@@ -254,7 +259,7 @@ area = "migrations"
 ruby = "test_invert_change_column_default"
 class = "ActiveRecord::Migration::CommandRecorderTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "migration__command_recorder__test_invert_change_column_default_with_from_and_to"
@@ -263,7 +268,7 @@ area = "migrations"
 ruby = "test_invert_change_column_default_with_from_and_to"
 class = "ActiveRecord::Migration::CommandRecorderTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "migration__command_recorder__test_invert_change_column_default_with_from_and_to_with_boolean"
@@ -272,7 +277,7 @@ area = "migrations"
 ruby = "test_invert_change_column_default_with_from_and_to_with_boolean"
 class = "ActiveRecord::Migration::CommandRecorderTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "migration__command_recorder__test_invert_change_column_comment"
@@ -281,7 +286,8 @@ area = "migrations"
 ruby = "test_invert_change_column_comment"
 class = "ActiveRecord::Migration::CommandRecorderTest"
 kind = "def"
-status = "untriaged"
+status = "na(R17)"
+decision = "D53"
 
 [[test]]
 id = "migration__command_recorder__test_invert_change_column_comment_with_from_and_to"
@@ -290,7 +296,8 @@ area = "migrations"
 ruby = "test_invert_change_column_comment_with_from_and_to"
 class = "ActiveRecord::Migration::CommandRecorderTest"
 kind = "def"
-status = "untriaged"
+status = "na(R17)"
+decision = "D53"
 
 [[test]]
 id = "migration__command_recorder__test_invert_change_column_comment_with_from_and_to_with_nil"
@@ -299,7 +306,8 @@ area = "migrations"
 ruby = "test_invert_change_column_comment_with_from_and_to_with_nil"
 class = "ActiveRecord::Migration::CommandRecorderTest"
 kind = "def"
-status = "untriaged"
+status = "na(R17)"
+decision = "D53"
 
 [[test]]
 id = "migration__command_recorder__test_invert_change_table_comment"
@@ -308,7 +316,8 @@ area = "migrations"
 ruby = "test_invert_change_table_comment"
 class = "ActiveRecord::Migration::CommandRecorderTest"
 kind = "def"
-status = "untriaged"
+status = "na(R17)"
+decision = "D53"
 
 [[test]]
 id = "migration__command_recorder__test_invert_change_table_comment_with_from_and_to"
@@ -317,7 +326,8 @@ area = "migrations"
 ruby = "test_invert_change_table_comment_with_from_and_to"
 class = "ActiveRecord::Migration::CommandRecorderTest"
 kind = "def"
-status = "untriaged"
+status = "na(R17)"
+decision = "D53"
 
 [[test]]
 id = "migration__command_recorder__test_invert_change_table_comment_with_from_and_to_with_nil"
@@ -326,7 +336,8 @@ area = "migrations"
 ruby = "test_invert_change_table_comment_with_from_and_to_with_nil"
 class = "ActiveRecord::Migration::CommandRecorderTest"
 kind = "def"
-status = "untriaged"
+status = "na(R17)"
+decision = "D53"
 
 [[test]]
 id = "migration__command_recorder__test_invert_change_column_null"
@@ -335,7 +346,7 @@ area = "migrations"
 ruby = "test_invert_change_column_null"
 class = "ActiveRecord::Migration::CommandRecorderTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "migration__command_recorder__test_invert_remove_column"
@@ -344,7 +355,7 @@ area = "migrations"
 ruby = "test_invert_remove_column"
 class = "ActiveRecord::Migration::CommandRecorderTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "migration__command_recorder__test_invert_remove_column_without_type"
@@ -353,7 +364,7 @@ area = "migrations"
 ruby = "test_invert_remove_column_without_type"
 class = "ActiveRecord::Migration::CommandRecorderTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "migration__command_recorder__test_invert_remove_column_with_options_but_no_type"
@@ -362,7 +373,7 @@ area = "migrations"
 ruby = "test_invert_remove_column_with_options_but_no_type"
 class = "ActiveRecord::Migration::CommandRecorderTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "migration__command_recorder__test_invert_rename_column"
@@ -371,7 +382,7 @@ area = "migrations"
 ruby = "test_invert_rename_column"
 class = "ActiveRecord::Migration::CommandRecorderTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "migration__command_recorder__test_invert_add_index"
@@ -380,7 +391,7 @@ area = "migrations"
 ruby = "test_invert_add_index"
 class = "ActiveRecord::Migration::CommandRecorderTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "migration__command_recorder__test_invert_add_index_with_name"
@@ -389,7 +400,7 @@ area = "migrations"
 ruby = "test_invert_add_index_with_name"
 class = "ActiveRecord::Migration::CommandRecorderTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "migration__command_recorder__test_invert_add_index_with_algorithm_option"
@@ -398,7 +409,7 @@ area = "migrations"
 ruby = "test_invert_add_index_with_algorithm_option"
 class = "ActiveRecord::Migration::CommandRecorderTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "migration__command_recorder__test_invert_add_index_with_disabled_option"
@@ -407,7 +418,7 @@ area = "migrations"
 ruby = "test_invert_add_index_with_disabled_option"
 class = "ActiveRecord::Migration::CommandRecorderTest"
 kind = "def"
-status = "untriaged"
+status = "na(R15)"
 
 [[test]]
 id = "migration__command_recorder__test_invert_remove_index_with_disabled_option"
@@ -416,7 +427,7 @@ area = "migrations"
 ruby = "test_invert_remove_index_with_disabled_option"
 class = "ActiveRecord::Migration::CommandRecorderTest"
 kind = "def"
-status = "untriaged"
+status = "na(R15)"
 
 [[test]]
 id = "migration__command_recorder__test_invert_disable_index"
@@ -425,7 +436,7 @@ area = "migrations"
 ruby = "test_invert_disable_index"
 class = "ActiveRecord::Migration::CommandRecorderTest"
 kind = "def"
-status = "untriaged"
+status = "na(R15)"
 
 [[test]]
 id = "migration__command_recorder__test_invert_enable_index"
@@ -434,7 +445,7 @@ area = "migrations"
 ruby = "test_invert_enable_index"
 class = "ActiveRecord::Migration::CommandRecorderTest"
 kind = "def"
-status = "untriaged"
+status = "na(R15)"
 
 [[test]]
 id = "migration__command_recorder__test_invert_remove_index"
@@ -443,7 +454,7 @@ area = "migrations"
 ruby = "test_invert_remove_index"
 class = "ActiveRecord::Migration::CommandRecorderTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "migration__command_recorder__test_invert_remove_index_with_positional_column"
@@ -452,7 +463,7 @@ area = "migrations"
 ruby = "test_invert_remove_index_with_positional_column"
 class = "ActiveRecord::Migration::CommandRecorderTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "migration__command_recorder__test_invert_remove_index_with_column"
@@ -461,7 +472,7 @@ area = "migrations"
 ruby = "test_invert_remove_index_with_column"
 class = "ActiveRecord::Migration::CommandRecorderTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "migration__command_recorder__test_invert_remove_index_with_name"
@@ -470,7 +481,7 @@ area = "migrations"
 ruby = "test_invert_remove_index_with_name"
 class = "ActiveRecord::Migration::CommandRecorderTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "migration__command_recorder__test_invert_remove_index_with_no_special_options"
@@ -479,7 +490,7 @@ area = "migrations"
 ruby = "test_invert_remove_index_with_no_special_options"
 class = "ActiveRecord::Migration::CommandRecorderTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "migration__command_recorder__test_invert_remove_index_with_no_column"
@@ -488,7 +499,7 @@ area = "migrations"
 ruby = "test_invert_remove_index_with_no_column"
 class = "ActiveRecord::Migration::CommandRecorderTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "migration__command_recorder__test_invert_rename_index"
@@ -497,7 +508,8 @@ area = "migrations"
 ruby = "test_invert_rename_index"
 class = "ActiveRecord::Migration::CommandRecorderTest"
 kind = "def"
-status = "untriaged"
+status = "na(R17)"
+decision = "D53"
 
 [[test]]
 id = "migration__command_recorder__test_invert_add_timestamps"
@@ -506,7 +518,7 @@ area = "migrations"
 ruby = "test_invert_add_timestamps"
 class = "ActiveRecord::Migration::CommandRecorderTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "migration__command_recorder__test_invert_remove_timestamps"
@@ -515,7 +527,7 @@ area = "migrations"
 ruby = "test_invert_remove_timestamps"
 class = "ActiveRecord::Migration::CommandRecorderTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "migration__command_recorder__test_invert_add_reference"
@@ -524,7 +536,7 @@ area = "migrations"
 ruby = "test_invert_add_reference"
 class = "ActiveRecord::Migration::CommandRecorderTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "migration__command_recorder__test_invert_add_belongs_to_alias"
@@ -533,7 +545,7 @@ area = "migrations"
 ruby = "test_invert_add_belongs_to_alias"
 class = "ActiveRecord::Migration::CommandRecorderTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "migration__command_recorder__test_invert_remove_reference"
@@ -542,7 +554,7 @@ area = "migrations"
 ruby = "test_invert_remove_reference"
 class = "ActiveRecord::Migration::CommandRecorderTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "migration__command_recorder__test_invert_remove_reference_with_index_and_foreign_key"
@@ -551,7 +563,7 @@ area = "migrations"
 ruby = "test_invert_remove_reference_with_index_and_foreign_key"
 class = "ActiveRecord::Migration::CommandRecorderTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "migration__command_recorder__test_invert_remove_belongs_to_alias"
@@ -560,7 +572,7 @@ area = "migrations"
 ruby = "test_invert_remove_belongs_to_alias"
 class = "ActiveRecord::Migration::CommandRecorderTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "migration__command_recorder__test_invert_enable_extension"
@@ -569,7 +581,8 @@ area = "migrations"
 ruby = "test_invert_enable_extension"
 class = "ActiveRecord::Migration::CommandRecorderTest"
 kind = "def"
-status = "untriaged"
+status = "port"
+dialects = ["postgres"]
 
 [[test]]
 id = "migration__command_recorder__test_invert_disable_extension"
@@ -578,7 +591,8 @@ area = "migrations"
 ruby = "test_invert_disable_extension"
 class = "ActiveRecord::Migration::CommandRecorderTest"
 kind = "def"
-status = "untriaged"
+status = "port"
+dialects = ["postgres"]
 
 [[test]]
 id = "migration__command_recorder__test_invert_create_schema"
@@ -587,7 +601,8 @@ area = "migrations"
 ruby = "test_invert_create_schema"
 class = "ActiveRecord::Migration::CommandRecorderTest"
 kind = "def"
-status = "untriaged"
+status = "port"
+dialects = ["postgres"]
 
 [[test]]
 id = "migration__command_recorder__test_invert_drop_schema"
@@ -596,7 +611,8 @@ area = "migrations"
 ruby = "test_invert_drop_schema"
 class = "ActiveRecord::Migration::CommandRecorderTest"
 kind = "def"
-status = "untriaged"
+status = "port"
+dialects = ["postgres"]
 
 [[test]]
 id = "migration__command_recorder__test_invert_add_foreign_key"
@@ -605,7 +621,7 @@ area = "migrations"
 ruby = "test_invert_add_foreign_key"
 class = "ActiveRecord::Migration::CommandRecorderTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "migration__command_recorder__test_invert_remove_foreign_key"
@@ -614,7 +630,7 @@ area = "migrations"
 ruby = "test_invert_remove_foreign_key"
 class = "ActiveRecord::Migration::CommandRecorderTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "migration__command_recorder__test_invert_add_foreign_key_with_column"
@@ -623,7 +639,7 @@ area = "migrations"
 ruby = "test_invert_add_foreign_key_with_column"
 class = "ActiveRecord::Migration::CommandRecorderTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "migration__command_recorder__test_invert_remove_foreign_key_with_column"
@@ -632,7 +648,7 @@ area = "migrations"
 ruby = "test_invert_remove_foreign_key_with_column"
 class = "ActiveRecord::Migration::CommandRecorderTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "migration__command_recorder__test_invert_remove_foreign_key_if_exists"
@@ -641,7 +657,7 @@ area = "migrations"
 ruby = "test_invert_remove_foreign_key_if_exists"
 class = "ActiveRecord::Migration::CommandRecorderTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "migration__command_recorder__test_invert_add_foreign_key_with_column_and_name"
@@ -650,7 +666,7 @@ area = "migrations"
 ruby = "test_invert_add_foreign_key_with_column_and_name"
 class = "ActiveRecord::Migration::CommandRecorderTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "migration__command_recorder__test_invert_remove_foreign_key_with_column_and_name"
@@ -659,7 +675,7 @@ area = "migrations"
 ruby = "test_invert_remove_foreign_key_with_column_and_name"
 class = "ActiveRecord::Migration::CommandRecorderTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "migration__command_recorder__test_invert_remove_foreign_key_with_primary_key"
@@ -668,7 +684,7 @@ area = "migrations"
 ruby = "test_invert_remove_foreign_key_with_primary_key"
 class = "ActiveRecord::Migration::CommandRecorderTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "migration__command_recorder__test_invert_remove_foreign_key_with_primary_key_and_to_table_in_options"
@@ -677,7 +693,7 @@ area = "migrations"
 ruby = "test_invert_remove_foreign_key_with_primary_key_and_to_table_in_options"
 class = "ActiveRecord::Migration::CommandRecorderTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "migration__command_recorder__test_invert_remove_foreign_key_with_on_delete_on_update"
@@ -686,7 +702,7 @@ area = "migrations"
 ruby = "test_invert_remove_foreign_key_with_on_delete_on_update"
 class = "ActiveRecord::Migration::CommandRecorderTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "migration__command_recorder__test_invert_remove_foreign_key_with_to_table_in_options"
@@ -695,7 +711,7 @@ area = "migrations"
 ruby = "test_invert_remove_foreign_key_with_to_table_in_options"
 class = "ActiveRecord::Migration::CommandRecorderTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "migration__command_recorder__test_invert_remove_foreign_key_is_irreversible_without_to_table"
@@ -704,7 +720,7 @@ area = "migrations"
 ruby = "test_invert_remove_foreign_key_is_irreversible_without_to_table"
 class = "ActiveRecord::Migration::CommandRecorderTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "migration__command_recorder__test_invert_transaction_with_irreversible_inside_is_irreversible"
@@ -713,7 +729,7 @@ area = "migrations"
 ruby = "test_invert_transaction_with_irreversible_inside_is_irreversible"
 class = "ActiveRecord::Migration::CommandRecorderTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "migration__command_recorder__test_invert_add_check_constraint"
@@ -722,7 +738,7 @@ area = "migrations"
 ruby = "test_invert_add_check_constraint"
 class = "ActiveRecord::Migration::CommandRecorderTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "migration__command_recorder__test_invert_add_check_constraint_if_not_exists"
@@ -731,7 +747,7 @@ area = "migrations"
 ruby = "test_invert_add_check_constraint_if_not_exists"
 class = "ActiveRecord::Migration::CommandRecorderTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "migration__command_recorder__test_invert_remove_check_constraint"
@@ -740,7 +756,7 @@ area = "migrations"
 ruby = "test_invert_remove_check_constraint"
 class = "ActiveRecord::Migration::CommandRecorderTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "migration__command_recorder__test_invert_remove_check_constraint_without_expression"
@@ -749,7 +765,7 @@ area = "migrations"
 ruby = "test_invert_remove_check_constraint_without_expression"
 class = "ActiveRecord::Migration::CommandRecorderTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "migration__command_recorder__test_invert_remove_check_constraint_if_exists"
@@ -758,7 +774,7 @@ area = "migrations"
 ruby = "test_invert_remove_check_constraint_if_exists"
 class = "ActiveRecord::Migration::CommandRecorderTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "migration__command_recorder__test_invert_add_unique_constraint_constraint_with_using_index"
@@ -767,7 +783,7 @@ area = "migrations"
 ruby = "test_invert_add_unique_constraint_constraint_with_using_index"
 class = "ActiveRecord::Migration::CommandRecorderTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "migration__command_recorder__test_invert_remove_unique_constraint_constraint"
@@ -776,7 +792,7 @@ area = "migrations"
 ruby = "test_invert_remove_unique_constraint_constraint"
 class = "ActiveRecord::Migration::CommandRecorderTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "migration__command_recorder__test_invert_remove_unique_constraint_constraint_without_options"
@@ -785,7 +801,7 @@ area = "migrations"
 ruby = "test_invert_remove_unique_constraint_constraint_without_options"
 class = "ActiveRecord::Migration::CommandRecorderTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "migration__command_recorder__test_invert_remove_unique_constraint_constraint_without_columns"
@@ -794,7 +810,7 @@ area = "migrations"
 ruby = "test_invert_remove_unique_constraint_constraint_without_columns"
 class = "ActiveRecord::Migration::CommandRecorderTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "migration__command_recorder__test_invert_create_enum"
@@ -803,7 +819,7 @@ area = "migrations"
 ruby = "test_invert_create_enum"
 class = "ActiveRecord::Migration::CommandRecorderTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "migration__command_recorder__test_invert_drop_enum"
@@ -812,7 +828,7 @@ area = "migrations"
 ruby = "test_invert_drop_enum"
 class = "ActiveRecord::Migration::CommandRecorderTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "migration__command_recorder__test_invert_drop_enum_without_values"
@@ -821,7 +837,7 @@ area = "migrations"
 ruby = "test_invert_drop_enum_without_values"
 class = "ActiveRecord::Migration::CommandRecorderTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "migration__command_recorder__test_invert_rename_enum"
@@ -830,7 +846,8 @@ area = "migrations"
 ruby = "test_invert_rename_enum"
 class = "ActiveRecord::Migration::CommandRecorderTest"
 kind = "def"
-status = "untriaged"
+status = "port"
+dialects = ["postgres"]
 
 [[test]]
 id = "migration__command_recorder__test_invert_rename_enum_with_to_option"
@@ -839,7 +856,8 @@ area = "migrations"
 ruby = "test_invert_rename_enum_with_to_option"
 class = "ActiveRecord::Migration::CommandRecorderTest"
 kind = "def"
-status = "untriaged"
+status = "port"
+dialects = ["postgres"]
 
 [[test]]
 id = "migration__command_recorder__test_invert_add_enum_value"
@@ -848,7 +866,7 @@ area = "migrations"
 ruby = "test_invert_add_enum_value"
 class = "ActiveRecord::Migration::CommandRecorderTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "migration__command_recorder__test_invert_rename_enum_value"
@@ -857,7 +875,8 @@ area = "migrations"
 ruby = "test_invert_rename_enum_value"
 class = "ActiveRecord::Migration::CommandRecorderTest"
 kind = "def"
-status = "untriaged"
+status = "port"
+dialects = ["postgres"]
 
 [[test]]
 id = "migration__command_recorder__test_invert_rename_enum_value_without_from"
@@ -866,7 +885,8 @@ area = "migrations"
 ruby = "test_invert_rename_enum_value_without_from"
 class = "ActiveRecord::Migration::CommandRecorderTest"
 kind = "def"
-status = "untriaged"
+status = "port"
+dialects = ["postgres"]
 
 [[test]]
 id = "migration__command_recorder__test_invert_rename_enum_value_without_to"
@@ -875,7 +895,8 @@ area = "migrations"
 ruby = "test_invert_rename_enum_value_without_to"
 class = "ActiveRecord::Migration::CommandRecorderTest"
 kind = "def"
-status = "untriaged"
+status = "port"
+dialects = ["postgres"]
 
 [[test]]
 id = "migration__command_recorder__test_invert_create_virtual_table"
@@ -884,7 +905,8 @@ area = "migrations"
 ruby = "test_invert_create_virtual_table"
 class = "ActiveRecord::Migration::CommandRecorderTest"
 kind = "def"
-status = "untriaged"
+status = "port"
+dialects = ["sqlite"]
 
 [[test]]
 id = "migration__command_recorder__test_invert_drop_virtual_table"
@@ -893,7 +915,8 @@ area = "migrations"
 ruby = "test_invert_drop_virtual_table"
 class = "ActiveRecord::Migration::CommandRecorderTest"
 kind = "def"
-status = "untriaged"
+status = "port"
+dialects = ["sqlite"]
 
 [[test]]
 id = "migration__command_recorder__test_invert_drop_virtual_table_without_options"
@@ -902,7 +925,8 @@ area = "migrations"
 ruby = "test_invert_drop_virtual_table_without_options"
 class = "ActiveRecord::Migration::CommandRecorderTest"
 kind = "def"
-status = "untriaged"
+status = "port"
+dialects = ["sqlite"]
 
 [[test]]
 id = "migration__command_recorder__test_invert_drop_virtual_table_without_values"
@@ -911,4 +935,5 @@ area = "migrations"
 ruby = "test_invert_drop_virtual_table_without_values"
 class = "ActiveRecord::Migration::CommandRecorderTest"
 kind = "def"
-status = "untriaged"
+status = "port"
+dialects = ["sqlite"]

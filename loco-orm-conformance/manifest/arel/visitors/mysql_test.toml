@@ -11,7 +11,7 @@ area = "arel"
 ruby = "test_defaults limit to 18446744073709551615"
 class = "Arel::Visitors::MysqlTest"
 kind = "it"
-status = "untriaged"
+status = "na(R15)"
 
 [[test]]
 id = "arel__visitors__mysql__test_should_escape_limit"
@@ -20,7 +20,7 @@ area = "arel"
 ruby = "test_should escape LIMIT"
 class = "Arel::Visitors::MysqlTest"
 kind = "it"
-status = "untriaged"
+status = "na(R15)"
 
 [[test]]
 id = "arel__visitors__mysql__test_uses_dual_for_empty_from"
@@ -29,7 +29,7 @@ area = "arel"
 ruby = "test_uses DUAL for empty from"
 class = "Arel::Visitors::MysqlTest"
 kind = "it"
-status = "untriaged"
+status = "na(R15)"
 
 [[test]]
 id = "arel__visitors__mysql__test_locking_defaults_to_for_update_when_locking"
@@ -38,7 +38,7 @@ area = "arel"
 ruby = "test_locking defaults to FOR UPDATE when locking"
 class = "Arel::Visitors::MysqlTest"
 kind = "it"
-status = "untriaged"
+status = "na(R15)"
 
 [[test]]
 id = "arel__visitors__mysql__test_locking_allows_a_custom_string_to_be_used_as_a_lock"
@@ -47,7 +47,7 @@ area = "arel"
 ruby = "test_locking allows a custom string to be used as a lock"
 class = "Arel::Visitors::MysqlTest"
 kind = "it"
-status = "untriaged"
+status = "na(R15)"
 
 [[test]]
 id = "arel__visitors__mysql__test_concat_concats_columns"
@@ -56,7 +56,7 @@ area = "arel"
 ruby = "test_concat concats columns"
 class = "Arel::Visitors::MysqlTest"
 kind = "it"
-status = "untriaged"
+status = "na(R15)"
 
 [[test]]
 id = "arel__visitors__mysql__test_concat_concats_a_string"
@@ -65,7 +65,7 @@ area = "arel"
 ruby = "test_concat concats a string"
 class = "Arel::Visitors::MysqlTest"
 kind = "it"
-status = "untriaged"
+status = "na(R15)"
 
 [[test]]
 id = "arel__visitors__mysql__test_nodes_isnotdistinctfrom_should_construct_a_valid_generic_sql_statement"
@@ -74,7 +74,7 @@ area = "arel"
 ruby = "test_Nodes::IsNotDistinctFrom should construct a valid generic SQL statement"
 class = "Arel::Visitors::MysqlTest"
 kind = "it"
-status = "untriaged"
+status = "na(R15)"
 
 [[test]]
 id = "arel__visitors__mysql__test_nodes_isnotdistinctfrom_should_handle_column_names_on_both_sides"
@@ -83,7 +83,7 @@ area = "arel"
 ruby = "test_Nodes::IsNotDistinctFrom should handle column names on both sides"
 class = "Arel::Visitors::MysqlTest"
 kind = "it"
-status = "untriaged"
+status = "na(R15)"
 
 [[test]]
 id = "arel__visitors__mysql__test_nodes_isnotdistinctfrom_should_handle_nil"
@@ -92,7 +92,7 @@ area = "arel"
 ruby = "test_Nodes::IsNotDistinctFrom should handle nil"
 class = "Arel::Visitors::MysqlTest"
 kind = "it"
-status = "untriaged"
+status = "na(R15)"
 
 [[test]]
 id = "arel__visitors__mysql__test_nodes_isdistinctfrom_should_handle_column_names_on_both_sides"
@@ -101,7 +101,7 @@ area = "arel"
 ruby = "test_Nodes::IsDistinctFrom should handle column names on both sides"
 class = "Arel::Visitors::MysqlTest"
 kind = "it"
-status = "untriaged"
+status = "na(R15)"
 
 [[test]]
 id = "arel__visitors__mysql__test_nodes_isdistinctfrom_should_handle_nil"
@@ -110,7 +110,7 @@ area = "arel"
 ruby = "test_Nodes::IsDistinctFrom should handle nil"
 class = "Arel::Visitors::MysqlTest"
 kind = "it"
-status = "untriaged"
+status = "na(R15)"
 
 [[test]]
 id = "arel__visitors__mysql__test_nodes_regexp_should_know_how_to_visit"
@@ -119,7 +119,7 @@ area = "arel"
 ruby = "test_Nodes::Regexp should know how to visit"
 class = "Arel::Visitors::MysqlTest"
 kind = "it"
-status = "untriaged"
+status = "na(R15)"
 
 [[test]]
 id = "arel__visitors__mysql__test_nodes_regexp_can_handle_subqueries"
@@ -128,7 +128,7 @@ area = "arel"
 ruby = "test_Nodes::Regexp can handle subqueries"
 class = "Arel::Visitors::MysqlTest"
 kind = "it"
-status = "untriaged"
+status = "na(R15)"
 
 [[test]]
 id = "arel__visitors__mysql__test_nodes_notregexp_should_know_how_to_visit"
@@ -137,7 +137,7 @@ area = "arel"
 ruby = "test_Nodes::NotRegexp should know how to visit"
 class = "Arel::Visitors::MysqlTest"
 kind = "it"
-status = "untriaged"
+status = "na(R15)"
 
 [[test]]
 id = "arel__visitors__mysql__test_nodes_notregexp_can_handle_subqueries"
@@ -146,7 +146,7 @@ area = "arel"
 ruby = "test_Nodes::NotRegexp can handle subqueries"
 class = "Arel::Visitors::MysqlTest"
 kind = "it"
-status = "untriaged"
+status = "na(R15)"
 
 [[test]]
 id = "arel__visitors__mysql__test_nodes_ordering_should_handle_nulls_first"
@@ -155,7 +155,7 @@ area = "arel"
 ruby = "test_Nodes::Ordering should handle nulls first"
 class = "Arel::Visitors::MysqlTest"
 kind = "it"
-status = "untriaged"
+status = "na(R15)"
 
 [[test]]
 id = "arel__visitors__mysql__test_nodes_ordering_should_handle_nulls_last"
@@ -164,7 +164,7 @@ area = "arel"
 ruby = "test_Nodes::Ordering should handle nulls last"
 class = "Arel::Visitors::MysqlTest"
 kind = "it"
-status = "untriaged"
+status = "na(R15)"
 
 [[test]]
 id = "arel__visitors__mysql__test_nodes_ordering_should_handle_nulls_first_reversed"
@@ -173,7 +173,7 @@ area = "arel"
 ruby = "test_Nodes::Ordering should handle nulls first reversed"
 class = "Arel::Visitors::MysqlTest"
 kind = "it"
-status = "untriaged"
+status = "na(R15)"
 
 [[test]]
 id = "arel__visitors__mysql__test_nodes_ordering_should_handle_nulls_last_reversed"
@@ -182,7 +182,7 @@ area = "arel"
 ruby = "test_Nodes::Ordering should handle nulls last reversed"
 class = "Arel::Visitors::MysqlTest"
 kind = "it"
-status = "untriaged"
+status = "na(R15)"
 
 [[test]]
 id = "arel__visitors__mysql__test_nodes_cte_ignores_materialized_modifiers"
@@ -191,7 +191,7 @@ area = "arel"
 ruby = "test_Nodes::Cte ignores MATERIALIZED modifiers"
 class = "Arel::Visitors::MysqlTest"
 kind = "it"
-status = "untriaged"
+status = "na(R15)"
 
 [[test]]
 id = "arel__visitors__mysql__test_nodes_cte_ignores_not_materialized_modifiers"
@@ -200,4 +200,4 @@ area = "arel"
 ruby = "test_Nodes::Cte ignores NOT MATERIALIZED modifiers"
 class = "Arel::Visitors::MysqlTest"
 kind = "it"
-status = "untriaged"
+status = "na(R15)"

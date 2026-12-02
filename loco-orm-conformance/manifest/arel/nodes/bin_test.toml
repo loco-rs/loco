@@ -11,7 +11,7 @@ area = "arel"
 ruby = "test_new"
 class = "Arel::Nodes::TestBin"
 kind = "def"
-status = "untriaged"
+status = "na(R12)"
 
 [[test]]
 id = "arel__nodes__bin__test_default_to_sql"
@@ -20,7 +20,7 @@ area = "arel"
 ruby = "test_default_to_sql"
 class = "Arel::Nodes::TestBin"
 kind = "def"
-status = "untriaged"
+status = "na(R12)"
 
 [[test]]
 id = "arel__nodes__bin__test_mysql_to_sql"
@@ -29,7 +29,7 @@ area = "arel"
 ruby = "test_mysql_to_sql"
 class = "Arel::Nodes::TestBin"
 kind = "def"
-status = "untriaged"
+status = "na(R12)"
 
 [[test]]
 id = "arel__nodes__bin__test_equality_with_same_ivars"
@@ -38,7 +38,7 @@ area = "arel"
 ruby = "test_equality_with_same_ivars"
 class = "Arel::Nodes::TestBin"
 kind = "def"
-status = "untriaged"
+status = "na(R12)"
 
 [[test]]
 id = "arel__nodes__bin__test_inequality_with_different_ivars"
@@ -47,4 +47,4 @@ area = "arel"
 ruby = "test_inequality_with_different_ivars"
 class = "Arel::Nodes::TestBin"
 kind = "def"
-status = "untriaged"
+status = "na(R12)"
