@@ -3,7 +3,7 @@
 use loco_orm_conformance::models::Account;
 use loco_orm_conformance::prelude::*;
 
-/// `fixtures :companies, :accounts, ...` (calculations_test.rb:32).
+/// `fixtures :companies, :accounts, ...` (`calculations_test.rb:32`).
 const FIXTURES: &[&str] = &[
     "companies",
     "accounts",

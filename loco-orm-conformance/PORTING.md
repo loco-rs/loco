@@ -1,0 +1,98 @@
+# Porting a Rails test
+
+The conformance suite ports Rails' own Active Record and Arel tests (PLAN §4.5,
+§5). Each port asks loco-orm the same question the Rails test asked. The
+oracle then compares the answer with what Rails actually produced, which is
+recorded in `oracle/traces/`. A port never writes an expected value by hand.
+
+## Where a port goes
+
+- **Binary:** one per area: `tests/<area>/main.rs`. The areas are
+  `arel associations callbacks migrations persistence querying transactions
+  validations`.
+- **Module:** one per Rails file, named after the manifest id prefix. For
+  example, `calculations_test.rb` has ids `calculations__…`, so its module is
+  `mod calculations`. Before its first port a module is declared inline as
+  `mod calculations {}`. When you port its first test, replace that with
+  `mod calculations;` and create `tests/<area>/calculations.rs`.
+- **Test:** one `#[tokio::test]` per manifest row. The fn name **is** the
+  manifest id (`calculations__test_count_with_column_parameter`), and the
+  oracle finds the trace through it.
+
+## The template
+
+```rust
+//! `calculations_test.rb`.
+use loco_orm_conformance::models::Account;
+use loco_orm_conformance::prelude::*;
+
+/// `fixtures :companies, :accounts` (`calculations_test.rb:32`).
+const FIXTURES: &[&str] = &["companies", "accounts"];
+
+#[tokio::test]
+async fn calculations__test_count_with_column_parameter() {
+    let cx = Cx::new(FIXTURES).await;          // Active Record test with its fixtures
+    let tx = cx.tx().await;                     // run everything on `&tx`
+    let (n, sql) = capture(Account::query().select(count_of(Account::firm_id)).all(&tx)).await;
+    let n = n.map(|v| v.into_iter().next());
+    check("L703", &n);                          // value
+    check_sql("L703", &sql);                    // and the SQL Rails sent
+}
+```
+
+An Arel test uses `Cx::arel()` instead of `Cx::new(...)`. It runs on `cx.db()`
+against the portable `users`/`products` tables in `src/arel_schema.sql`, with
+models in `src/arel.rs`.
+
+## Pieces
+
+| | |
+|---|---|
+| `Cx::new(&[..])` | Holds the per-test lock and opens a fresh database. On SQLite this is an in-memory DB with the schema and the named fixture sets. On Postgres it is a per-process clone of the schema template. Copy the fixture list from the Rails class's `fixtures` line. |
+| `cx.tx()` | The transaction a test works in. On Postgres the fixtures are loaded inside it and it is rolled back on drop. |
+| `Cx::arel()` | An Arel test. |
+| `models::*` | Generated skeletons, one per Rails table (`tools/gen_schema.py`). Regenerate them rather than editing. |
+| `check(key, &v)` | `v` must equal Rails' value after Ruby-rule serialisation (`src/ser.rs`). It covers values, `Result`s, `Vec`s, tuples and models. |
+| `check_err(key, &r)` | `r` must be the error Rails raised. Class names map through `oracle/mappings.toml`. |
+| `capture(fut)` | Runs `fut` and returns `(output, Sql)` with every statement it sent; transaction control is left out. Use `.nth(i)` when there are several. |
+| `check_sql(key, &sql)` | Compares after §5.4 normalisation (case, quoting, whitespace, placeholder style). For Arel, a Rails fragment matches when it is contained in the statement. |
+
+**Keys** are `"L<line>"`: the line of the assertion in the Rails file. Within
+one test the occurrence is counted automatically. Write `"L<line>#<n>"` to pick
+the n-th occurrence explicitly (from 0).
+
+## When the SQL differs for a known reason
+
+Add an entry to `manifest/sql-equivalences.toml` with one of the closed
+reasons: `redundant-parentheses`, `explicit-as`, `explicit-asc` or
+`bind-vs-literal`. The oracle re-checks that reason structurally on every run.
+An entry that no longer holds is a failure, not a silent pass.
+
+## Skips and perturbation
+
+- **Volatile or opaque values:** Rails records clocks, random ids and similar
+  values as volatile or opaque. `check` on such a value prints
+  `oracle: SKIP` and does not count as a check. A test whose checks were all
+  skips is reported as *skipped* in `ORACLE_REPORT`, not as passed.
+- **Perturbation:** `ORACLE_PERTURB=1` corrupts every expected value. A port
+  that still passes under it is hollow, and KPI 4 counts it.
+- **Minimum:** every port must make at least one check or skip.
+
+## When loco-orm cannot express the test
+
+- Leave the manifest row's `status` as it is; triage owns it.
+- Port only what is expressible, and say in a comment what was left out. For
+  example, `sum_field_with_conditions` checks the value but not the SQL,
+  because loco-orm has no raw SQL conditions.
+
+## Running
+
+```sh
+scripts/orm/cargo.sh test -p loco-orm-conformance -- --test-threads=1           # sqlite
+ORM_DIALECT=postgres ORM_PG_URL=postgres://orm:orm@localhost/orm_test \
+  scripts/orm/cargo.sh test -p loco-orm-conformance -- --test-threads=1
+```
+
+`--test-threads=1` keeps the libtest thread name equal to the test name; the
+per-test lock serialises tests anyway. `scripts/orm/verify.sh` runs both
+dialects and the perturb pass with `ORACLE_REPORT` set.

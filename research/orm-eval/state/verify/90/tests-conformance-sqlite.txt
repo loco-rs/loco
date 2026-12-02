@@ -1,0 +1,2 @@
+   Compiling loco-orm v0.1.0 (/home/user/loco/loco-orm)
+   Compiling loco-orm-conformance v0.1.0 (/home/user/loco/loco-orm-conformance)

@@ -14,6 +14,7 @@ pub mod j;
 pub mod k;
 pub mod l;
 pub mod m;
+pub mod misc;
 pub mod n;
 pub mod o;
 pub mod p;
@@ -24,7 +25,6 @@ pub mod u;
 pub mod v;
 pub mod w;
 pub mod z;
-pub mod misc;
 
 /// Every skeleton by name: `use loco_orm_conformance::models::Account;`.
 pub mod all {
@@ -41,6 +41,7 @@ pub mod all {
     pub use super::k::*;
     pub use super::l::*;
     pub use super::m::*;
+    pub use super::misc::*;
     pub use super::n::*;
     pub use super::o::*;
     pub use super::p::*;
@@ -51,5 +52,4 @@ pub mod all {
     pub use super::v::*;
     pub use super::w::*;
     pub use super::z::*;
-    pub use super::misc::*;
 }

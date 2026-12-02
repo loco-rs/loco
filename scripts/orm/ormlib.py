@@ -89,8 +89,19 @@ def load_results(verify_dir):
     for f in sorted(os.listdir(verify_dir)):
         m = RESULTS_RE.match(f)
         if m:
-            out.setdefault(m.group("dialect"), []).append(parse_libtest(os.path.join(verify_dir, f)))
+            res = parse_libtest(os.path.join(verify_dir, f))
+            # The conformance oracle's report for the same run (verify.sh sets ORACLE_REPORT):
+            # a test whose every check was a skip (volatile, opaque) is not a pass.
+            for i in oracle_skips(os.path.join(verify_dir, "oracle-" + f[len("tests-"):-len(".txt")] + ".jsonl")):
+                if res.get(i) == "ok":
+                    res[i] = "skipped"
+            out.setdefault(m.group("dialect"), []).append(res)
     return out
+
+
+def oracle_skips(path):
+    """Ids an ORACLE_REPORT jsonl shows finishing without one real check (skips only)."""
+    return {r["id"] for r in read_jsonl(path) if not r.get("failed") and not r.get("checks")}
 
 
 def passed_on(test_id, runs):

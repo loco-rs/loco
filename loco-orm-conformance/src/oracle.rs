@@ -2,9 +2,9 @@
 //!
 //! A port calls three functions and nothing else:
 //!
-//! - [`check`]`(key, &value)` — `value` must equal what Rails recorded at `key`;
-//! - [`check_err`]`(key, &result)` — `result` must be the error Rails raised there;
-//! - [`check_sql`]`(key, &sql)` — captured SQL must match Rails' SQL (§5.4).
+//! - `check(key, &value)` — `value` must equal what Rails recorded at `key`;
+//! - `check_err(key, &result)` — `result` must be the error Rails raised there;
+//! - `check_sql(key, &sql)` — captured SQL must match Rails' SQL (§5.4).
 //!
 //! **Keys** name a line of the Rails test file: `"L703"` is the assertion on line
 //! 703 (or the statement on line 703 that an assertion further down recorded as its
@@ -27,7 +27,7 @@ use std::io::Write as _;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, MutexGuard, OnceLock, PoisonError};
 
-use serde_json::{Value, json};
+use serde_json::{json, Value};
 
 use crate::ser::Ser;
 use crate::sql::{self, Sql, Tok};
@@ -55,7 +55,7 @@ impl Dialect {
         }
     }
 
-    /// The directory under `oracle/traces/` holding ActiveRecord traces.
+    /// The directory under `oracle/traces/` holding Active Record traces.
     #[must_use]
     pub const fn trace_dir(self) -> &'static str {
         match self {
@@ -113,7 +113,9 @@ fn manifest() -> &'static HashMap<String, Row> {
         let mut out = HashMap::new();
         let mut stack = vec![root().join("manifest")];
         while let Some(dir) = stack.pop() {
-            let Ok(entries) = std::fs::read_dir(&dir) else { continue };
+            let Ok(entries) = std::fs::read_dir(&dir) else {
+                continue;
+            };
             for e in entries.flatten() {
                 let p = e.path();
                 if p.is_dir() {
@@ -129,12 +131,23 @@ fn manifest() -> &'static HashMap<String, Row> {
 
 fn read_shard(path: &Path, out: &mut HashMap<String, Row>) {
     let text = std::fs::read_to_string(path).unwrap_or_default();
-    let Ok(doc) = text.parse::<toml::Table>() else { return };
-    let Some(tests) = doc.get("test").and_then(toml::Value::as_array) else { return };
+    let Ok(doc) = text.parse::<toml::Table>() else {
+        return;
+    };
+    let Some(tests) = doc.get("test").and_then(toml::Value::as_array) else {
+        return;
+    };
     for t in tests {
-        let s = |k: &str| t.get(k).and_then(toml::Value::as_str).unwrap_or("").to_owned();
+        let s = |k: &str| {
+            t.get(k)
+                .and_then(toml::Value::as_str)
+                .unwrap_or("")
+                .to_owned()
+        };
         let src = s("src");
-        let Some((file, line)) = src.rsplit_once(':') else { continue };
+        let Some((file, line)) = src.rsplit_once(':') else {
+            continue;
+        };
         let row = Row {
             id: s("id"),
             file: file.to_owned(),
@@ -236,7 +249,12 @@ fn equivalences() -> &'static [Equivalence] {
         rows.into_iter()
             .flatten()
             .map(|t| {
-                let s = |k: &str| t.get(k).and_then(toml::Value::as_str).unwrap_or("").to_owned();
+                let s = |k: &str| {
+                    t.get(k)
+                        .and_then(toml::Value::as_str)
+                        .unwrap_or("")
+                        .to_owned()
+                };
                 Equivalence {
                     test: s("test"),
                     key: s("key"),
@@ -289,7 +307,10 @@ pub fn begin(id: &str, dialect: Dialect) {
     };
     let doc = trace_file(&file);
     let tests = doc["tests"].as_array().map_or(&[][..], Vec::as_slice);
-    let at_line: Vec<&Value> = tests.iter().filter(|t| t["line"].as_u64() == Some(row.line)).collect();
+    let at_line: Vec<&Value> = tests
+        .iter()
+        .filter(|t| t["line"].as_u64() == Some(row.line))
+        .collect();
     let trace = match at_line.as_slice() {
         [one] => (*one).clone(),
         [] => panic!(
@@ -345,11 +366,15 @@ fn strip_numbering(name: &str) -> &str {
 /// # Panics
 /// When the test made no oracle call at all (it would pass vacuously).
 pub fn end() {
-    let Some(st) = lock(&STATE).take() else { return };
+    let Some(st) = lock(&STATE).take() else {
+        return;
+    };
     let t = &st.tally;
     let panicking = std::thread::panicking();
-    if let Ok(path) = std::env::var("ORACLE_REPORT") {
-        if !path.is_empty() {
+    if let Ok(path) = std::env::var("ORACLE_REPORT")
+        && !path.is_empty()
+    {
+        {
             let line = json!({
                 "id": st.id,
                 "dialect": st.dialect.trace_dir(),
@@ -359,25 +384,38 @@ pub fn end() {
                 "sql": {"identical": t.identical, "fragment": t.fragment, "equivalent": t.equivalent},
                 "failed": panicking,
             });
-            if let Ok(mut f) = std::fs::OpenOptions::new().create(true).append(true).open(&path) {
+            if let Ok(mut f) = std::fs::OpenOptions::new()
+                .create(true)
+                .append(true)
+                .open(&path)
+            {
                 let _ = writeln!(f, "{line}");
             }
         }
     }
-    if !panicking && t.checks == 0 && t.skips == 0 {
-        panic!("oracle: `{}` made no oracle call; a port must check something", st.id);
-    }
+    assert!(
+        panicking || t.checks > 0 || t.skips > 0,
+        "oracle: `{}` made no oracle call; a port must check something",
+        st.id
+    );
 }
 
 fn parse_key(key: &str) -> (u64, Option<usize>) {
-    let k = key.strip_prefix('L').unwrap_or_else(|| panic!("oracle: key {key:?} must look like \"L703\" or \"L703#1\""));
+    let k = key
+        .strip_prefix('L')
+        .unwrap_or_else(|| panic!("oracle: key {key:?} must look like \"L703\" or \"L703#1\""));
     let (line, occ) = k.split_once('#').map_or((k, None), |(l, o)| (l, Some(o)));
-    let line = line.parse().unwrap_or_else(|_| panic!("oracle: bad line in key {key:?}"));
-    let occ = occ.map(|o| o.parse().unwrap_or_else(|_| panic!("oracle: bad occurrence in key {key:?}")));
+    let line = line
+        .parse()
+        .unwrap_or_else(|_| panic!("oracle: bad line in key {key:?}"));
+    let occ = occ.map(|o| {
+        o.parse()
+            .unwrap_or_else(|_| panic!("oracle: bad occurrence in key {key:?}"))
+    });
     (line, occ)
 }
 
-/// The recorded entry for `key`: an assertion (ActiveRecord) or a compile (Arel).
+/// The recorded entry for `key`: an assertion (Active Record) or a compile (Arel).
 fn lookup(st: &mut State, key: &str, sql_side: bool) -> Value {
     let (line, explicit) = parse_key(key);
     let counter = st.seen.entry((line, sql_side)).or_insert(0);
@@ -385,9 +423,14 @@ fn lookup(st: &mut State, key: &str, sql_side: bool) -> Value {
     *counter = occ + 1;
     let list_key = if st.arel { "compiles" } else { "assertions" };
     let list = st.trace[list_key].as_array().map_or(&[][..], Vec::as_slice);
-    let on_line: Vec<&Value> = list.iter().filter(|a| a["line"].as_u64() == Some(line)).collect();
+    let on_line: Vec<&Value> = list
+        .iter()
+        .filter(|a| a["line"].as_u64() == Some(line))
+        .collect();
     let found = if on_line.is_empty() {
-        list.iter().filter(|a| a["at"].as_u64() == Some(line)).nth(occ)
+        list.iter()
+            .filter(|a| a["at"].as_u64() == Some(line))
+            .nth(occ)
     } else if st.arel {
         on_line.get(occ).copied()
     } else {
@@ -448,7 +491,12 @@ fn expected_of(a: &Value) -> Expected {
     };
     let mut v = v;
     if a["volatile"] == Value::Bool(true) {
-        for p in a["volatile_paths"].as_array().into_iter().flatten().filter_map(Value::as_str) {
+        for p in a["volatile_paths"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .filter_map(Value::as_str)
+        {
             if p == root {
                 return Expected::Skip(format!("volatile ({p})"));
             }
@@ -512,7 +560,11 @@ fn perturb(v: &Value) -> Value {
                 o.insert("__exception".into(), json!(format!("{c}Perturbed")));
             } else if let Some(Value::String(d)) = o.get("__decimal") {
                 o.insert("__decimal".into(), json!(format!("{d}1")));
-            } else if let Some(attrs) = o.get("attributes").cloned().filter(|_| o.contains_key("__record")) {
+            } else if let Some(attrs) = o
+                .get("attributes")
+                .cloned()
+                .filter(|_| o.contains_key("__record"))
+            {
                 o.insert("attributes".into(), perturb(&attrs));
             } else {
                 o.insert("__perturbed".into(), Value::Bool(true));
@@ -560,11 +612,25 @@ fn decimal_of(v: &Value) -> Option<rust_decimal::Decimal> {
 /// `Ok(())` when `actual` matches `expected`; otherwise the path of the first
 /// difference.
 fn compare(expected: &Value, actual: &Value, path: &str) -> Result<(), String> {
-    let fail = || Err(if path.is_empty() { "(root)".to_owned() } else { path.to_owned() });
+    let fail = || {
+        Err(if path.is_empty() {
+            "(root)".to_owned()
+        } else {
+            path.to_owned()
+        })
+    };
     match (expected, actual) {
         (Value::Object(e), _) if e.contains_key("__masked") => Ok(()),
-        (Value::Number(a), Value::Number(b)) => if num_eq(a, b) { Ok(()) } else { fail() },
-        (Value::Object(e), Value::Object(a)) if e.contains_key("__exception") && a.contains_key("__exception") => {
+        (Value::Number(a), Value::Number(b)) => {
+            if num_eq(a, b) {
+                Ok(())
+            } else {
+                fail()
+            }
+        }
+        (Value::Object(e), Value::Object(a))
+            if e.contains_key("__exception") && a.contains_key("__exception") =>
+        {
             let class = e["__exception"].as_str().unwrap_or("");
             let got = a["__exception"].as_str().unwrap_or("");
             match exceptions().get(class) {
@@ -575,14 +641,28 @@ fn compare(expected: &Value, actual: &Value, path: &str) -> Result<(), String> {
                 )),
             }
         }
-        (Value::Object(e), Value::Object(a)) if e.contains_key("__record") && a.contains_key("__record") => {
-            compare(&e["attributes"], &a["attributes"], &format!("{path}.attributes"))
+        (Value::Object(e), Value::Object(a))
+            if e.contains_key("__record") && a.contains_key("__record") =>
+        {
+            compare(
+                &e["attributes"],
+                &a["attributes"],
+                &format!("{path}.attributes"),
+            )
         }
         (Value::Object(e), _) if e.contains_key("__decimal") => {
-            if decimal_of(expected).is_some() && decimal_of(expected) == decimal_of(actual) { Ok(()) } else { fail() }
+            if decimal_of(expected).is_some() && decimal_of(expected) == decimal_of(actual) {
+                Ok(())
+            } else {
+                fail()
+            }
         }
         (Value::Object(e), _) if e.contains_key("__binary") => {
-            if binary(expected) == binary(actual) { Ok(()) } else { fail() }
+            if binary(expected) == binary(actual) {
+                Ok(())
+            } else {
+                fail()
+            }
         }
         (Value::Array(e), Value::Array(a)) => {
             if e.len() != a.len() {
@@ -605,7 +685,13 @@ fn compare(expected: &Value, actual: &Value, path: &str) -> Result<(), String> {
             }
             Ok(())
         }
-        _ => if expected == actual { Ok(()) } else { fail() },
+        _ => {
+            if expected == actual {
+                Ok(())
+            } else {
+                fail()
+            }
+        }
     }
 }
 
@@ -623,13 +709,21 @@ fn verify(key: &str, actual: &Value, what: &str) {
     let st = guard
         .as_mut()
         .unwrap_or_else(|| panic!("oracle: no test in progress; create a `Cx` first"));
-    assert!(!st.arel, "oracle: `{}`: Arel traces record SQL only; use check_sql", st.id);
+    assert!(
+        !st.arel,
+        "oracle: `{}`: Arel traces record SQL only; use check_sql",
+        st.id
+    );
     let a = lookup(st, key, false);
     let expected = match expected_of(&a) {
         Expected::Skip(why) => return skip(st, key, &why),
         Expected::Value(v) => v,
     };
-    let expected = if perturb_on() { perturb(&expected) } else { expected };
+    let expected = if perturb_on() {
+        perturb(&expected)
+    } else {
+        expected
+    };
     match compare(&expected, actual, "") {
         Ok(()) => st.tally.checks += 1,
         Err(at) => {
@@ -670,9 +764,10 @@ pub fn check_err<T: std::fmt::Debug>(key: &str, result: &loco_orm::Result<T>) {
     verify(key, &actual, "error");
 }
 
-/// SQL `sql` (from [`crate::sql::capture`]) must match the SQL Rails recorded at
-/// `key`: identical after normalisation, a contained Arel fragment, or an entry of
-/// `manifest/sql-equivalences.toml` whose reason holds (§5.4).
+/// `sql` (from [`crate::sql::capture`]) must match the SQL Rails recorded at `key`.
+///
+/// It matches when identical after normalisation, as a contained Arel fragment, or
+/// through an entry of `manifest/sql-equivalences.toml` whose reason holds (§5.4).
 ///
 /// # Panics
 /// On a mismatch, with both statements normalised.
@@ -685,13 +780,11 @@ pub fn check_sql(key: &str, sql: &Sql) {
     let a = lookup(st, key, true);
     let rails: Vec<String> = if st.arel {
         let d = &a["dialects"][st.dialect.arel_key()];
-        match d["sql"].as_str() {
-            Some(s) => vec![s.to_owned()],
-            None => {
-                let msg = format!("Rails raised {} on this dialect", d["error"]);
-                return skip(st, key, &msg);
-            }
-        }
+        let Some(s) = d["sql"].as_str() else {
+            let msg = format!("Rails raised {} on this dialect", d["error"]);
+            return skip(st, key, &msg);
+        };
+        vec![s.to_owned()]
     } else {
         if a["statements_volatile"] == Value::Bool(true) {
             return skip(st, key, "statements volatile");
@@ -702,19 +795,30 @@ pub fn check_sql(key: &str, sql: &Sql) {
             .flatten()
             .filter(|s| s["name"].as_str() != Some("TRANSACTION"))
             .filter_map(|s| s["sql"].as_str().map(str::to_owned))
-            .filter(|s| !matches!(s.split_whitespace().next().map(str::to_ascii_uppercase).as_deref(), Some("BEGIN" | "COMMIT" | "ROLLBACK" | "SAVEPOINT" | "RELEASE")))
+            .filter(|s| {
+                !matches!(
+                    s.split_whitespace()
+                        .next()
+                        .map(str::to_ascii_uppercase)
+                        .as_deref(),
+                    Some("BEGIN" | "COMMIT" | "ROLLBACK" | "SAVEPOINT" | "RELEASE")
+                )
+            })
             .collect()
     };
     let rails: Vec<String> = if perturb_on() {
-        rails.into_iter().map(|s| format!("{s} PERTURBED")).collect()
+        rails
+            .into_iter()
+            .map(|s| format!("{s} PERTURBED"))
+            .collect()
     } else {
         rails
     };
     let mut problems = String::new();
     if rails.len() != sql.statements.len() {
-        let _ = write!(
+        let _ = writeln!(
             problems,
-            "Rails sent {} statement(s), loco-orm {}\n",
+            "Rails sent {} statement(s), loco-orm {}",
             rails.len(),
             sql.statements.len()
         );
@@ -746,7 +850,11 @@ pub fn check_sql(key: &str, sql: &Sql) {
     let dialect = st.dialect.trace_dir();
     drop(guard);
     let r: Vec<String> = rails.iter().map(|s| sql::render(&sql::tokens(s))).collect();
-    let l: Vec<String> = sql.statements.iter().map(|s| sql::render(&sql::tokens(s))).collect();
+    let l: Vec<String> = sql
+        .statements
+        .iter()
+        .map(|s| sql::render(&sql::tokens(s)))
+        .collect();
     panic!(
         "oracle: SQL mismatch in `{id}` at {key} ({dialect})\n{problems}\
          --- Rails (normalised)\n{}\n+++ loco-orm (normalised)\n{}\n\
@@ -774,14 +882,22 @@ fn mode(st: &State, key: &str, rails: &str, loco: &str) -> Result<Mode, String> 
     }
     let d = st.dialect.trace_dir();
     for e in equivalences() {
-        if e.test == st.id && e.key == key && (e.dialect == d || e.dialect == "all") && e.rails == r && e.loco == l {
+        if e.test == st.id
+            && e.key == key
+            && (e.dialect == d || e.dialect == "all")
+            && e.rails == r
+            && e.loco == l
+        {
             return match sql::reason_holds(&e.reason, &r, &l) {
                 Some(true) => Ok(Mode::Equivalent(e.reason.clone())),
                 Some(false) => Err(format!(
                     "sql-equivalences.toml entry for {key} claims `{}`, which does not hold\n",
                     e.reason
                 )),
-                None => Err(format!("sql-equivalences.toml: unknown reason `{}`\n", e.reason)),
+                None => Err(format!(
+                    "sql-equivalences.toml: unknown reason `{}`\n",
+                    e.reason
+                )),
             };
         }
     }
@@ -795,7 +911,10 @@ mod tests {
     #[test]
     fn labels() {
         assert_eq!(variant_label("Error::NotFound"), "not_found");
-        assert_eq!(variant_label("ForeignKeyViolation"), "foreign_key_violation");
+        assert_eq!(
+            variant_label("ForeignKeyViolation"),
+            "foreign_key_violation"
+        );
     }
 
     #[test]
@@ -805,7 +924,12 @@ mod tests {
         let a = json!([{"__record": "B", "attributes": {"id": 1, "t": "y"}}]);
         assert!(compare(&e, &a, "").is_ok());
         assert!(compare(&perturb(&e), &a, "").is_err());
-        assert!(compare(&json!({"__decimal": "105.0"}), &json!({"__decimal": "105"}), "").is_ok());
+        assert!(compare(
+            &json!({"__decimal": "105.0"}),
+            &json!({"__decimal": "105"}),
+            ""
+        )
+        .is_ok());
         assert!(compare(&json!(5), &json!(5.0), "").is_ok());
     }
 }

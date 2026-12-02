@@ -17,10 +17,11 @@ pub mod ser;
 pub mod sql;
 
 /// One `#[model]` skeleton per table of the Rails test schema (no relations yet).
+#[allow(clippy::pedantic, clippy::nursery)] // generated
 pub mod schema;
 
 /// Fixture label to id constants, one module per Rails fixture set.
-#[allow(non_snake_case)]
+#[allow(non_snake_case, clippy::pedantic, clippy::nursery)] // generated
 pub mod fixtures;
 
 /// Every generated skeleton by struct name.
@@ -33,6 +34,6 @@ pub mod prelude {
     pub use crate::db::Cx;
     pub use crate::oracle::{check, check_err, check_sql};
     pub use crate::ser::Ser;
-    pub use crate::sql::{Sql, capture};
+    pub use crate::sql::{capture, Sql};
     pub use loco_orm::prelude::*;
 }

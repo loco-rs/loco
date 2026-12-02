@@ -20,7 +20,7 @@
 use base64::Engine as _;
 use loco_orm::__private::{Bind, Model};
 use loco_orm::{Date, Decimal, Id, Json, NaiveDateTime, Time, Timestamp, Uuid};
-use serde_json::{Map, Value, json};
+use serde_json::{json, Map, Value};
 
 /// A value the oracle can compare: its JSON form under the Ruby recorder's rules.
 pub trait Ser {
@@ -196,7 +196,11 @@ impl Ser for Decimal {
 #[must_use]
 pub fn decimal_string(d: Decimal) -> String {
     let s = d.normalize().to_string();
-    if s.contains('.') { s } else { format!("{s}.0") }
+    if s.contains('.') {
+        s
+    } else {
+        format!("{s}.0")
+    }
 }
 
 impl Ser for Uuid {

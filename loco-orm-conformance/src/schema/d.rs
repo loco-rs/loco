@@ -19,7 +19,7 @@ use loco_orm::prelude::*;
 #[model(table = "defaults")]
 pub struct Default {
     pub id: Id<Default>,
-    pub virtual_stored_number: Option<i32>,  // generated column (STORED); read-only in the database
+    pub virtual_stored_number: Option<i32>, // generated column (STORED); read-only in the database
     #[column(default)]
     pub random_number: Option<i32>,
     #[column(default)]

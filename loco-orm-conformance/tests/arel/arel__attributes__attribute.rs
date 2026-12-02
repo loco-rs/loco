@@ -51,7 +51,7 @@ async fn arel__attributes__attribute__test_asc_should_generate_asc_in_sql() {
 #[tokio::test]
 async fn arel__attributes__attribute__test_gt_should_generate_in_sql() {
     let cx = Cx::arel().await;
-    let q = User::filter(User::id.gt(10)).select(User::id);
+    let q = User::filter(User::id.gt(Id::<User>::new(10))).select(User::id);
     let (rows, sql) = capture(q.all(cx.db())).await;
     rows.expect("query");
     // Rails inlines `10`; loco-orm binds it (sql-equivalences.toml: bind-vs-literal).

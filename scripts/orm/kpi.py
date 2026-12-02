@@ -9,6 +9,7 @@ data is reported as "not yet measured", never guessed.
 Inputs (all optional; missing ones make their KPI "not yet measured"):
   <verify>/tests-<suite>-<dialect>[-<variant>].txt  libtest output (KPIs 1, 2)
   <verify>/perturb.txt       libtest output under ORACLE_PERTURB=1 (KPI 4)
+  <verify>/oracle-*.jsonl    ORACLE_REPORT of each conformance run: skip-only tests do not pass
   <verify>/trybuild.txt      trybuild output (KPI 5)
   <verify>/banned.txt, api_scan.json, layers.txt   (KPI 6)
   <verify>/features.json, guide_cov.json, doctests.txt (KPI 7)
@@ -140,7 +141,8 @@ def kpi_rows(rows, vdir, state):
     # 4. hollow tests under perturbation
     if v("perturb.txt") and os.path.exists(v("perturb.txt")):
         res = O.parse_libtest(v("perturb.txt"))
-        hollow = sorted(n for n, r in res.items() if r == "ok" and n in ids)
+        skipped = O.oracle_skips(v("oracle-perturb.jsonl"))  # skip-only tests check nothing to corrupt
+        hollow = sorted(n for n, r in res.items() if r == "ok" and n in ids and n not in skipped)
         out[4] = (f"{len(hollow)} of {sum(n in ids for n in res)} still pass", verdict([not hollow]))
     else:
         out[4] = (NYM, NYM)

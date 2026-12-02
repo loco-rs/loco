@@ -22,7 +22,10 @@ pub struct Sql {
 }
 
 impl Sql {
-    /// The single statement, or a panic naming how many there were.
+    /// The single statement.
+    ///
+    /// # Panics
+    /// When there was not exactly one; the message lists them.
     #[must_use]
     pub fn only(&self) -> &str {
         match self.statements.as_slice() {
@@ -36,11 +39,15 @@ impl Sql {
     }
 
     /// The `i`-th captured statement (0-based), as its own `Sql`.
+    ///
+    /// # Panics
+    /// When fewer than `i + 1` statements were captured.
     #[must_use]
     pub fn nth(&self, i: usize) -> Self {
-        let s = self.statements.get(i).unwrap_or_else(|| {
-            panic!("oracle: no statement {i}; captured {:#?}", self.statements)
-        });
+        let s = self
+            .statements
+            .get(i)
+            .unwrap_or_else(|| panic!("oracle: no statement {i}; captured {:#?}", self.statements));
         Self {
             statements: vec![s.clone()],
         }
@@ -87,14 +94,22 @@ impl Subscriber for Capture {
     fn record_follows_from(&self, _: &Id, _: &Id) {}
 
     fn event(&self, event: &Event<'_>) {
-        let mut guard = buffer();
-        let Some(buf) = guard.as_mut() else { return };
+        if buffer().is_none() {
+            return;
+        }
         let mut v = Fields::default();
         event.record(&mut v);
         // sqlx puts the whole text in `db.statement` when `summary` is shortened.
-        let text = if v.statement.trim().is_empty() { v.summary } else { v.statement };
+        let text = if v.statement.trim().is_empty() {
+            v.summary
+        } else {
+            v.statement
+        };
         let text = text.trim().to_owned();
-        if !text.is_empty() && !is_transaction_control(&text) {
+        if !text.is_empty()
+            && !is_transaction_control(&text)
+            && let Some(buf) = buffer().as_mut()
+        {
             buf.push(text);
         }
     }
@@ -122,14 +137,21 @@ impl Visit for Fields {
     fn record_debug(&mut self, field: &Field, value: &dyn std::fmt::Debug) {
         if matches!(field.name(), "summary" | "db.statement") {
             let s = format!("{value:?}");
-            let s = s.trim_matches('"').replace("\\n", "\n").replace("\\\"", "\"");
+            let s = s
+                .trim_matches('"')
+                .replace("\\n", "\n")
+                .replace("\\\"", "\"");
             self.record_str(field, &s);
         }
     }
 }
 
 fn is_transaction_control(sql: &str) -> bool {
-    let first = sql.split_whitespace().next().unwrap_or("").to_ascii_uppercase();
+    let first = sql
+        .split_whitespace()
+        .next()
+        .unwrap_or("")
+        .to_ascii_uppercase();
     matches!(
         first.as_str(),
         "BEGIN" | "COMMIT" | "ROLLBACK" | "SAVEPOINT" | "RELEASE" | "START" | "END"
@@ -138,6 +160,9 @@ fn is_transaction_control(sql: &str) -> bool {
 
 /// Install the process-wide capture subscriber (idempotent). [`crate::db::Cx`]
 /// calls it before anything connects.
+///
+/// # Panics
+/// When another global tracing subscriber is already installed.
 pub fn install() {
     static ONCE: OnceLock<()> = OnceLock::new();
     ONCE.get_or_init(|| {
@@ -223,7 +248,11 @@ pub fn tokens(sql: &str) -> Vec<Tok> {
                 i += 1;
             }
             i += 1;
-            out.push(if ch == '\'' { Tok::Str(s) } else { Tok::Ident(s) });
+            out.push(if ch == '\'' {
+                Tok::Str(s)
+            } else {
+                Tok::Ident(s)
+            });
         } else if ch.is_ascii_digit() {
             let st = i;
             while i < c.len() && (c[i].is_ascii_alphanumeric() || c[i] == '.' || c[i] == '_') {
@@ -234,7 +263,8 @@ pub fn tokens(sql: &str) -> Vec<Tok> {
             i += 1;
             out.push(Tok::Placeholder);
         } else if (ch == '$' || ch == ':')
-            && c.get(i + 1).is_some_and(|n| n.is_ascii_alphanumeric() || *n == '_')
+            && c.get(i + 1)
+                .is_some_and(|n| n.is_ascii_alphanumeric() || *n == '_')
             && !(ch == ':' && c.get(i + 1) == Some(&':'))
         {
             i += 1;
@@ -247,7 +277,9 @@ pub fn tokens(sql: &str) -> Vec<Tok> {
             while i < c.len() && (c[i].is_alphanumeric() || c[i] == '_' || c[i] == '$') {
                 i += 1;
             }
-            out.push(Tok::Word(c[st..i].iter().collect::<String>().to_uppercase()));
+            out.push(Tok::Word(
+                c[st..i].iter().collect::<String>().to_uppercase(),
+            ));
         } else {
             let two: String = c[i..(i + 2).min(c.len())].iter().collect();
             if matches!(two.as_str(), "<=" | ">=" | "<>" | "!=" | "||" | "::" | "->") {
@@ -309,9 +341,10 @@ pub fn reason_holds(reason: &str, rails: &[Tok], loco: &[Tok]) -> Option<bool> {
         "bind-vs-literal" => {
             rails.len() == loco.len()
                 && rails.iter().zip(loco).any(|(r, l)| r != l)
-                && rails.iter().zip(loco).all(|(r, l)| {
-                    r == l || (*l == Tok::Placeholder && r.is_literal())
-                })
+                && rails
+                    .iter()
+                    .zip(loco)
+                    .all(|(r, l)| r == l || (*l == Tok::Placeholder && r.is_literal()))
         }
         _ => return None,
     })
