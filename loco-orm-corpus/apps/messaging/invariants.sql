@@ -1,4 +1,5 @@
--- Corpus app: messaging. Invariants from SPEC.md §4.
+-- messaging invariants. Each query returns zero rows at any quiescent point.
+-- Format: apps/CONVENTIONS.md section 10.
 -- Every query must return zero rows at any quiescent point (see the INV note
 -- in SPEC §4 for M34 and for conversation 'acme-drifted' before M33; the
 -- harness excludes the conversation id 00000000-0000-4000-8000-0001000000cf
@@ -6,13 +7,13 @@
 -- Portability: identifiers are double-quoted (ANSI). On MySQL run with
 --   SET SESSION sql_mode = CONCAT(@@sql_mode, ',ANSI_QUOTES');
 -- Booleans use TRUE/FALSE literals.
--- Each query is preceded by "-- name: <id>". A block starting with
--- "-- variant <dialect>:" right after a query replaces it on that dialect;
--- the variant's SQL is on the following lines prefixed by "--| ".
--- INV-M03's R6 part (dm_key equals the sorted member ids) is checked by the
+-- messaging.inv03's R6 part (dm_key equals the sorted member ids) is checked by the
 -- harness in application code.
 
--- name: INV-M01 conversation counters match messages
+-- @id messaging.inv01
+-- @dialects all
+-- @desc conversation counters match messages
+-- @params :drifted_id=uuid
 SELECT c."id"
 FROM "conversations" c
 LEFT JOIN (
@@ -28,7 +29,10 @@ WHERE c."id" <> :drifted_id
      OR (m.mx IS NOT NULL AND (c."last_message_at" IS NULL
                                OR c."last_message_at" <> lm."created_at")));
 
--- name: INV-M02 seq values are exactly 1..last_message_seq (not after M34)
+-- @id messaging.inv02
+-- @dialects all
+-- @desc seq values are exactly 1..last_message_seq (not after M34)
+-- @params :drifted_id=uuid
 SELECT c."id"
 FROM "conversations" c
 LEFT JOIN (
@@ -40,7 +44,9 @@ WHERE c."id" <> :drifted_id
      OR COALESCE(m.mx, 0) <> c."last_message_seq");
 -- The unique key (conversation_id, seq) makes min = 1 and max = count sufficient.
 
--- name: INV-M03 dm iff dm_key, and a DM has exactly two members
+-- @id messaging.inv03
+-- @dialects all
+-- @desc dm iff dm_key, and a DM has exactly two members
 SELECT c."id"
 FROM "conversations" c
 LEFT JOIN (
@@ -49,14 +55,18 @@ LEFT JOIN (
 WHERE (c."kind" = 'dm' AND (c."dm_key" IS NULL OR COALESCE(mb.n, 0) <> 2))
    OR (c."kind" <> 'dm' AND c."dm_key" IS NOT NULL);
 
--- name: INV-M04 reply parent in same conversation and not itself a reply
+-- @id messaging.inv04
+-- @dialects all
+-- @desc reply parent in same conversation and not itself a reply
 SELECT r."id"
 FROM "messages" r
 JOIN "messages" p ON p."id" = r."parent_id"
 WHERE p."conversation_id" <> r."conversation_id"
    OR p."parent_id" IS NOT NULL;
 
--- name: INV-M05 reply_count equals non-deleted replies
+-- @id messaging.inv05
+-- @dialects all
+-- @desc reply_count equals non-deleted replies
 SELECT p."id"
 FROM "messages" p
 LEFT JOIN (
@@ -66,26 +76,34 @@ LEFT JOIN (
 ) r ON r."parent_id" = p."id"
 WHERE p."reply_count" <> COALESCE(r.n, 0);
 
--- name: INV-M06 deleted messages have no body, mentions or reactions
+-- @id messaging.inv06
+-- @dialects all
+-- @desc deleted messages have no body, mentions or reactions
 SELECT m."id" FROM "messages" m
 WHERE m."deleted_at" IS NOT NULL
   AND ( m."body" IS NOT NULL
      OR EXISTS (SELECT 1 FROM "mentions" x WHERE x."message_id" = m."id")
      OR EXISTS (SELECT 1 FROM "reactions" x WHERE x."message_id" = m."id"));
 
--- name: INV-M07 last_read_seq within 0..last_message_seq
+-- @id messaging.inv07
+-- @dialects all
+-- @desc last_read_seq within 0..last_message_seq
 SELECT mb."conversation_id", mb."user_id"
 FROM "memberships" mb
 JOIN "conversations" c ON c."id" = mb."conversation_id"
 WHERE mb."last_read_seq" < 0 OR mb."last_read_seq" > c."last_message_seq";
 
--- name: INV-M08 conversations with members have an owner
+-- @id messaging.inv08
+-- @dialects all
+-- @desc conversations with members have an owner
 SELECT "conversation_id"
 FROM "memberships"
 GROUP BY "conversation_id"
 HAVING SUM(CASE WHEN "role" = 'owner' THEN 1 ELSE 0 END) = 0;
 
--- name: INV-M09 edits numbered 1..n; edited_at iff edits, equal to last edit
+-- @id messaging.inv09
+-- @dialects all
+-- @desc edits numbered 1..n; edited_at iff edits, equal to last edit
 SELECT m."id"
 FROM "messages" m
 LEFT JOIN (
@@ -98,13 +116,17 @@ WHERE (e.n IS NULL AND m."edited_at" IS NOT NULL)
                             OR m."edited_at" IS NULL
                             OR m."edited_at" <> le."edited_at"));
 
--- name: INV-M10 deactivated users have no devices or memberships
+-- @id messaging.inv10
+-- @dialects all
+-- @desc deactivated users have no devices or memberships
 SELECT u."id" FROM "users" u
 WHERE u."deactivated_at" IS NOT NULL
   AND ( EXISTS (SELECT 1 FROM "devices" d WHERE d."user_id" = u."id")
      OR EXISTS (SELECT 1 FROM "memberships" mb WHERE mb."user_id" = u."id"));
 
--- name: INV-M11 created_at non-decreasing in seq
+-- @id messaging.inv11
+-- @dialects all
+-- @desc created_at non-decreasing in seq
 SELECT a."id"
 FROM "messages" a
 JOIN "messages" b
@@ -112,23 +134,33 @@ JOIN "messages" b
 WHERE b."created_at" < a."created_at";
 -- Consecutive seqs only; with the M34 gap the pair across the gap is not checked.
 
--- name: INV-M12 sha256 is 64 lowercase hex characters
+-- @id messaging.inv12
+-- @dialects postgres
+-- @desc sha256 is 64 lowercase hex characters
 SELECT "id" FROM "attachments"
 WHERE LENGTH("sha256") <> 64
    OR "sha256" <> LOWER("sha256")
    OR LENGTH(TRIM(TRANSLATE("sha256", '0123456789abcdef', '                '))) <> 0;
--- variant mysql:
---| SELECT "id" FROM "attachments"
---| WHERE CHAR_LENGTH("sha256") <> 64
---|    OR NOT REGEXP_LIKE("sha256", '^[0-9a-f]{64}$', 'c');
--- variant sqlite:
---| SELECT "id" FROM "attachments"
---| WHERE LENGTH("sha256") <> 64
---|    OR "sha256" GLOB '*[^0-9a-f]*';
+
+-- @id messaging.inv12
+-- @dialects mysql
+-- @desc sha256 is 64 lowercase hex characters
+SELECT "id" FROM "attachments"
+WHERE CHAR_LENGTH("sha256") <> 64
+   OR NOT REGEXP_LIKE("sha256", '^[0-9a-f]{64}$', 'c');
+
+-- @id messaging.inv12
+-- @dialects sqlite
+-- @desc sha256 is 64 lowercase hex characters
+SELECT "id" FROM "attachments"
+WHERE LENGTH("sha256") <> 64
+   OR "sha256" GLOB '*[^0-9a-f]*';
 -- [D] MySQL has no TRANSLATE and compares case-insensitively under the default
 -- collation, hence REGEXP_LIKE with match type 'c' (case-sensitive).
 
--- name: INV-M13 mentions and reactions name users of the message's workspace
+-- @id messaging.inv13
+-- @dialects all
+-- @desc mentions and reactions name users of the message's workspace
 SELECT 'mention' AS t, x."message_id" AS k
 FROM "mentions" x
 JOIN "messages" m ON m."id" = x."message_id"

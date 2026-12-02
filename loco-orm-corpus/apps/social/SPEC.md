@@ -1,8 +1,15 @@
 # social: microblogging network
 
-Corpus app spec, unit M-O1a. ORM-neutral: no Ruby, no Rust, no ORM API names. **Read Appendix A (shared conventions) before anything else.**
+Corpus app spec, unit M-O1a. ORM-neutral: no Ruby, no Rust, no ORM API names. **Read [CONVENTIONS.md](../CONVENTIONS.md) (shared conventions) before anything else.**
 
 `NOW = 2025-07-01T00:00:00.000000Z`.
+
+## 0. Conventions
+
+All shared rules (run model, clock, output encoding, closed error labels, ordering and NULL placement, id ranges, dialect type mapping, concurrency, `invariants.sql` format) are in [`../CONVENTIONS.md`](../CONVENTIONS.md); this spec cites them as "CONVENTIONS section N". Coverage ids are the ids of `maturity/taxonomy.toml`; the provisional ids earlier drafts used are mapped in [`../ID-MAP.md`](../ID-MAP.md).
+
+App-specific additions: none beyond `NOW` (stated under the title), the anchor rows and shape table of section 5, and the dialect flags of section 8.
+
 
 ## 1. Domain
 
@@ -17,7 +24,7 @@ A Twitter-style network running since 2018: users follow each other (private acc
 
 ## 2. Schema
 
-Eleven tables. Logical types per A.7.
+Eleven tables. Logical types per CONVENTIONS section 7.
 
 ### 2.1 `users`
 
@@ -90,7 +97,7 @@ U `(user_id, muted_user_id)`.
 | edited_at | timestamp | yes | | |
 | created_at, updated_at | timestamp | no | | IX `(created_at, id)` |
 
-U `(author_id, repost_of_id)`: one repost per user per post. Original posts have `repost_of_id` NULL and NULLs are distinct (A.7), so the index does not constrain them.
+U `(author_id, repost_of_id)`: one repost per user per post. Original posts have `repost_of_id` NULL and NULLs are distinct (CONVENTIONS section 7), so the index does not constrain them.
 `CHECK (deleted_at IS NULL OR body IS NULL)`; `CHECK (repost_of_id IS NULL OR (body IS NULL AND reply_to_id IS NULL AND quote_of_id IS NULL))`.
 
 ### 2.6 `likes`
@@ -109,7 +116,7 @@ U `(user_id, post_id)`.
 | Column | Type | Null | Default | Notes |
 |---|---|---|---|---|
 | id | id | no | | PK |
-| name | string(100) | no | | U; stored lowercase ASCII (2.13); MySQL `utf8mb4_bin` |
+| name | string(100) | no | | U; stored lowercase ASCII (2.13); MySQL `utf8mb4_0900_bin` |
 | posts_count | int | no | `0` | |
 | created_at | timestamp | no | | |
 
@@ -251,7 +258,7 @@ Usernames are ASCII by rule; Unicode appears only in display names and bodies.
 | 11 | 9 | 2025-06-30T18:00:00Z | `Emoji 🦀🦀 and combining é` | | | | | public | |
 | 12 | 4 | 2025-06-30T19:00:00Z | `Reply to deleted` | 7 | 7 | | | public | |
 
-Posts 3, 4, 5 share `created_at` (S.ties). **likes** (`created_at` = post's `created_at` + id minutes): 2→1, 3→1, 4→1, 5→1, 1→2, 4→2, 1→6, 9→1, 2→6.
+Posts 3, 4, 5 share `created_at` (S.sort.ties). **likes** (`created_at` = post's `created_at` + id minutes): 2→1, 3→1, 4→1, 5→1, 1→2, 4→2, 1→6, 9→1, 2→6.
 
 **notifications**: one per like, reply, repost, mention, follow and follow_request among the anchors (recipient = the post author or followee; skipped when actor = recipient), `created_at` = the triggering row's `created_at`; those with `created_at < 2025-06-30T12:00:00Z` have `read_at = 2025-06-30T20:00:00Z`.
 
@@ -283,20 +290,20 @@ When a post P by author A is created: insert a timeline entry for A, and for eve
 
 | S id | Where | What |
 |---|---|---|
-| S.ties | posts.created_at | 200 posts by followees of user 1 sharing one `created_at` (keyset pages cross the tie) |
-| S.unicode | display_name, body | emoji, NFD sequences, RTL text, a 500-scalar body made of 4-byte emoji (2000 bytes; exceeds `string(500)` only if the dialect counts bytes: none of the three do) |
-| S.string_edge | username, body | usernames `a_b` and `aXb`, so prefix `a_` tests `_` escaping in prefix search; body `''`, whitespace-only |
-| S.null_heavy | users, posts | display_name, bio, last_seen_at NULL; posts with all optional refs NULL |
-| S.in_list | step 21 inputs | |
-| S.key_kinds | blocks, post_hashtags, timeline_entries | composite keys (always) |
-| S.large | follows, likes, timeline_entries | scale 100 |
-| S.deep_tree | posts | a reply chain of depth 200 under shape post 100 (ids 100-300) |
-| S.single | users | a user with exactly one follower and one post |
-| S.time | posts | created_at differing only in the sixth fraction digit |
+| S.sort.ties | posts.created_at | 200 posts by followees of user 1 sharing one `created_at` (keyset pages cross the tie) |
+| S.uni.normalization, S.uni.astral, S.uni.bidi_invisible | display_name, body | emoji, NFD sequences, RTL text, a 500-scalar body made of 4-byte emoji (2000 bytes; exceeds `string(500)` only if the dialect counts bytes: none of the three do) |
+| S.str.empty_ws, S.str.quoting, S.str.like_meta | username, body | usernames `a_b` and `aXb`, so prefix `a_` tests `_` escaping in prefix search; body `''`, whitespace-only |
+| S.null.heavy | users, posts | display_name, bio, last_seen_at NULL; posts with all optional refs NULL |
+| S.in.empty, S.in.single, S.in.over_bind_limit | step 21 inputs | |
+| S.key.composite2 | blocks, post_hashtags, timeline_entries | composite keys (always) |
+| S.rows.large_1e6 | follows, likes, timeline_entries | scale 100 |
+| S.tree.self_ref_50 | posts | a reply chain of depth 200 under shape post 100 (ids 100-300) |
+| S.rows.single | users | a user with exactly one follower and one post |
+| S.time.precision | posts | created_at differing only in the sixth fraction digit |
 
-### 5.5 S.empty
+### 5.5 S.rows.empty
 
-With `S.empty`, only anchor users 1-9 exist (counters 0); every other table is empty.
+With `S.rows.empty`, only anchor users 1-9 exist (counters 0); every other table is empty.
 
 ## 6. Workload steps
 
@@ -308,7 +315,7 @@ Every read applies V (2.12) for the stated viewer. "Post JSON" = `{"id","author"
 
 **social.02 home_timeline**. In: viewer 1, limit 20, no cursor. Does: timeline entries of user 1 newest first, dropping muted authors and posts failing V; preload author, `repost_of` with its author, `quote_of` with its author (depth 2); per item, `liked_by_viewer` and `reposted_by_viewer` via one `IN`-list query each. Out: `{"items":[{"post":<post JSON>,"repost_of":<post JSON>|null,"quote_of":<post JSON>|null,"likes_count","liked_by_viewer","reposted_by_viewer"}],"next_cursor":{"created_at","post_id"}|null}`. Order: total, `created_at` descending, `post_id` descending. Bounded query count: the step's log records the number of statements; it must not grow with the page size (checked by the harness, not the diff). Cov: preload depth 2, N+1 bait.
 
-**social.03 timeline_keyset_walk**. In: viewer 1, page size 7, follow `next_cursor` until exhausted, with the filter of social.02. Out: `{"pages","items","post_id_sum","first_post_ids":[first id of each page]}`. Cov: keyset with ties (S.ties).
+**social.03 timeline_keyset_walk**. In: viewer 1, page size 7, follow `next_cursor` until exhausted, with the filter of social.02. Out: `{"pages","items","post_id_sum","first_post_ids":[first id of each page]}`. Cov: keyset with ties (S.sort.ties).
 
 **social.04 keyset_equals_offset**. In: viewer 1, page size 7. Does: walk social.03 and also `OFFSET`-based pages over the same ordered query (no filtering in the application for this step: filtering is folded into SQL with `NOT EXISTS` for blocks and mutes); compare. Out: `{"equal":bool,"items"}`.
 
@@ -320,7 +327,7 @@ Every read applies V (2.12) for the stated viewer. "Post JSON" = `{"id","author"
 
 **social.08 friends_of_friends**. In: user 1, limit 10. Does: users followed by users that user 1 follows, excluding user 1, users already followed, and blocked users either way; count of connecting paths. Out: `[{"username","via"}]`. Order: total, `via` descending, user id.
 
-**social.09 thread_view**. In: post 1, viewer 4; then post 100 (S.deep_tree), viewer 1. Does: all posts with `root_id` = the root plus the root, as a tree, applying V (an invisible post is shown as `{"id","hidden":true}` with its visible subtree kept). Out: `{"p1":[tree],"p100":{"count","max_depth"}|{"error":"not_found"}}`. Order: children by `created_at`, `id`.
+**social.09 thread_view**. In: post 1, viewer 4; then post 100 (S.tree.self_ref_50), viewer 1. Does: all posts with `root_id` = the root plus the root, as a tree, applying V (an invisible post is shown as `{"id","hidden":true}` with its visible subtree kept). Out: `{"p1":[tree],"p100":{"count","max_depth"}|{"error":"not_found"}}`. Order: children by `created_at`, `id`.
 
 **social.10 likers_preview**. In: posts 1, 2, 6 (in one call), 3 likers each. Does: for each post, its three most recent likers, in a single query with `ROW_NUMBER() OVER (PARTITION BY post_id ORDER BY created_at DESC, id DESC)`. Out: `{"<post_id>":[username]}`. Cov: per-parent limited preload.
 
@@ -334,7 +341,7 @@ Every read applies V (2.12) for the stated viewer. "Post JSON" = `{"id","author"
 
 **social.15 blocked_visibility**. In: viewer 2, posts `[1, 6, 10, 4, 8, 7, 9]`. Does: apply V to each. Out: `{"<id>":true|false}`.
 
-**social.16 username_prefix_search**. In: prefixes `["bob_", "BOB", "a_", "zz"]`. Does: `lower(username) LIKE lower(prefix) || '%'` with `_` and `%` escaped (MySQL: `CONCAT`), excluding suspended users. Out: per prefix `[username]` ordered by `lower(username)`, `id`. Cov: S.string_edge.
+**social.16 username_prefix_search**. In: prefixes `["bob_", "BOB", "a_", "zz"]`. Does: `lower(username) LIKE lower(prefix) || '%'` with `_` and `%` escaped (MySQL: `CONCAT`), excluding suspended users. Out: per prefix `[username]` ordered by `lower(username)`, `id`. Cov: S.str.empty_ws, S.str.quoting, S.str.like_meta.
 
 **social.17 posting_activity**. In: user 1. Does: own posts per UTC day for the last 30 days with `LAG` of the count and a running total (`SUM … OVER (ORDER BY day)`). Out: `[{"day","posts","prev","running"}]`, `prev` null for the first. Order: total, day.
 
@@ -344,7 +351,7 @@ Every read applies V (2.12) for the stated viewer. "Post JSON" = `{"id","author"
 
 **social.20 conversation_participants**. In: root post 1. Does: distinct authors of the thread (root included), with their reply counts in the thread. Out: `[{"username","posts"}]`. Order: total, posts desc, user id.
 
-**social.21 bulk_profile_fetch**. In: id lists: empty; `[1]`; 100,000 ids `1..100000` (most do not exist at scale 1). Does: count users `WHERE id IN (list)`; the large list exceeds SQLite's 32,766 and approaches Postgres's 65,535 bind limits, so the implementation chunks or uses an array/temp table: either is allowed. Out: `{"empty","one","huge"}`. Cov: S.in_list.
+**social.21 bulk_profile_fetch**. In: id lists: empty; `[1]`; 100,000 ids `1..100000` (most do not exist at scale 1). Does: count users `WHERE id IN (list)`; the large list exceeds SQLite's 32,766 and approaches Postgres's 65,535 bind limits, so the implementation chunks or uses an array/temp table: either is allowed. Out: `{"empty","one","huge"}`. Cov: S.in.empty, S.in.single, S.in.over_bind_limit.
 
 ### Writes
 
@@ -360,7 +367,7 @@ Every read applies V (2.12) for the stated viewer. "Post JSON" = `{"id","author"
 
 **social.27 create_post**. In: user 2, body `"Shipping #Rust today with @alice and @Dave #rust #NewTag"`, visibility public. Does: transaction: insert post; parse 2.13; find-or-create hashtags (`posts_count + 1` each); insert `post_hashtags`; insert mentions and `mention` notifications; `posts_count + 1`; fan-out per 5.2 with one `INSERT … SELECT` from follows. Out: `{"post_id","hashtags":[name],"mentions":[username],"fanout"}` (lists in order of first appearance). State: as described.
 
-**social.28 create_post_too_long**. In: user 1, body of 501 scalar values (all `é` NFC, 1002 bytes); then 500 `🦀` (2000 bytes). Out: `[{"error":"validation"},{"post_id"}]`. Cov: S.unicode length counting.
+**social.28 create_post_too_long**. In: user 1, body of 501 scalar values (all `é` NFC, 1002 bytes); then 500 `🦀` (2000 bytes). Out: `[{"error":"validation"},{"post_id"}]`. Cov: S.uni.normalization, S.uni.astral, S.uni.bidi_invisible length counting.
 
 **social.29 reply**. In: user 4 replies to post 2 with `"Agreed @Bob_99"`. Does: as social.27 plus `reply_to_id = 2`, `root_id = 1` (from the parent), parent `replies_count + 1`, `reply` notification to the parent author. Out: `{"post_id","root_id","parent_replies_count"}`.
 
@@ -368,13 +375,13 @@ Every read applies V (2.12) for the stated viewer. "Post JSON" = `{"id","author"
 
 **social.31 like_idempotent**. In: user 7 likes post 6 twice. Does: insert like; on `unique_violation` the operation is a no-op success; `likes_count + 1` only when inserted; notification once. Out: `{"first":"created"|"exists","second":"created"|"exists","likes_count"}`.
 
-**social.32 concurrent_likes**. In: 32 concurrent tasks; task k (users 1000 + k, bulk users) likes post 1. Out: `{"likes_count","likes_rows"}`. Cov: C.concurrent_32, E.sqlite_busy.
+**social.32 concurrent_likes**. In: 32 concurrent tasks; task k (users 1000 + k, bulk users) likes post 1. Out: `{"likes_count","likes_rows"}`. Cov: C.conc.32, E.sqlite.busy.
 
-**social.33 concurrent_double_like**. In: 8 concurrent tasks, all user 7 liking post 1. Out: `{"created","exists","likes_count"}`. Cov: C.concurrent_8, E.unique_race.
+**social.33 concurrent_double_like**. In: 8 concurrent tasks, all user 7 liking post 1. Out: `{"created","exists","likes_count"}`. Cov: C.conc.8, E.race.unique.
 
-**social.34 concurrent_mutual_follow**. In: 2 concurrent tasks: 5 follows 7, and 7 follows 5 (both public). Each transaction increments counters on both users in ascending user id order, so no deadlock is possible. Out: `{"committed","followers":{"5","7"}}`. Cov: C.concurrent_2.
+**social.34 concurrent_mutual_follow**. In: 2 concurrent tasks: 5 follows 7, and 7 follows 5 (both public). Each transaction increments counters on both users in ascending user id order, so no deadlock is possible. Out: `{"committed","followers":{"5","7"}}`. Cov: C.conc.2.
 
-**social.35 concurrent_follow_deadlock_naive**. In: as social.34, but each task increments the followee first, then the follower, after a barrier between the two updates. Postgres and MySQL detect a deadlock; A.9 retries. Out: `{"committed","deadlocks_observed"}`. **Not applicable on SQLite.** Cov: E.deadlock.
+**social.35 concurrent_follow_deadlock_naive**. In: as social.34, but each task increments the followee first, then the follower, after a barrier between the two updates. Postgres and MySQL detect a deadlock; CONVENTIONS section 9 retries. Out: `{"committed","deadlocks_observed"}`. **Not applicable on SQLite.** Cov: E.deadlock.
 
 **social.36 delete_post_tombstone**. In: post 1 by user 1. Does: transaction: `body NULL`, `deleted_at = NOW`; delete its `post_hashtags` (decrement `posts_count` per hashtag) and mentions; `posts_count − 1` on the author; parent `replies_count − 1` if it is a reply; timeline entries of the post deleted. Reposts and replies remain. Out: `{"hashtags_detached","timeline_removed"}`.
 
@@ -398,9 +405,9 @@ Every read applies V (2.12) for the stated viewer. "Post JSON" = `{"id","author"
 
 ## 7. Coverage summary
 
-- **S:** S.empty, S.single, S.null_heavy (02, 06), S.ties (02, 03, 04), S.unicode (28, 11), S.string_edge (16), S.in_list (21), S.key_kinds (blocks, post_hashtags, timeline_entries: 26, 36, 41), S.large (03, 40, 41), S.deep_tree (09), S.time (03). Not covered: S.decimal, S.float, S.blob, S.json, S.int_bounds, S.ident, S.wide.
-- **C:** C.pool, C.txn (22-44), C.concurrent_2 (34, 35), C.concurrent_8 (33), C.concurrent_32 (32), C.pool_size_1 (45).
-- **E:** E.none, E.deadlock (35), E.unique_race (33), E.sqlite_busy (32); domain `not_found` (01, 09), `forbidden` (24, 43), `check_violation` (25), `unique_violation` (30), `validation` (28).
+- **S:** S.rows.empty, S.rows.single, S.null.heavy (02, 06), S.sort.ties (02, 03, 04), S.uni.normalization, S.uni.astral, S.uni.bidi_invisible (28, 11), S.str.empty_ws, S.str.quoting, S.str.like_meta (16), S.in.empty, S.in.single, S.in.over_bind_limit (21), S.key.composite2 (blocks, post_hashtags, timeline_entries: 26, 36, 41), S.rows.large_1e6 (03, 40, 41), S.tree.self_ref_50 (09), S.time.precision (03). Not covered: S.dec.precision, S.float.special, S.blob.edge, S.json.null, S.json.structure, S.int.bounds, S.ident.reserved, S.wide.120cols.
+- **C:** C.pool, C.tx (22-44), C.conc.2 (34, 35), C.conc.8 (33), C.conc.32 (32), C.pool_size_1 (45).
+- **E:** E.none, E.deadlock (35), E.race.unique (33), E.sqlite.busy (32); domain `not_found` (01, 09), `forbidden` (24, 43), `check_violation` (25), `unique_violation` (30), `validation` (28).
 
 ## 8. Dialect flags and open questions
 
@@ -409,123 +416,3 @@ Every read applies V (2.12) for the stated viewer. "Post JSON" = `{"id","author"
 - Bind-parameter limits for social.21: Postgres 65,535; SQLite 32,766 (default `SQLITE_MAX_VARIABLE_NUMBER` since 3.32); MySQL 65,535 prepared placeholders.
 - Fan-out on write grows `timeline_entries` quadratically with the celebrity user at scale 100; `gen.rs` caps at 800 per user (5.3), matching social.41.
 - Counter updates touching two users lock rows in ascending id order (social.34) on Postgres and MySQL.
-
----
-
-## Appendix A. Shared conventions (identical in every M-O1a spec)
-
-These rules are what make two independent implementations byte-comparable. Where a step says something different, the step wins.
-
-### A.1 Run model
-
-- `gen.rs` seeds a database from `(seed, scale, shape-set)`. Scale is 1, 10 or 100. The shape-set is a subset of the S ids in A.8; a shape not in the set contributes no rows.
-- **Every workload step starts from the freshly seeded snapshot.** Steps are independent; no step sees another step's writes. Read-only steps may share one snapshot; each writing step runs on its own clone per side (PLAN §5A.3, diff procedure).
-- After a writing step, the corpus diff compares the step output **and** a canonical dump of every table (rows sorted by primary key, values formatted per A.3).
-- Anchor rows (section 5 of each spec) exist in every shape-set except where the S.empty rule of that spec removes them. A step whose anchor is missing must still run and print the error its definition gives for "not found".
-- SQLite runs with `PRAGMA foreign_keys = ON` and `PRAGMA busy_timeout = 5000` on every connection, on both sides. Without the first, every cascade and every `fk_violation` in these specs is wrong.
-- MySQL runs with `sql_mode` including `STRICT_ALL_TABLES` and `NO_ZERO_DATE`, `time_zone = '+00:00'`, InnoDB, character set `utf8mb4`, default collation `utf8mb4_0900_ai_ci` unless a column states otherwise.
-- Postgres runs with `TimeZone = 'UTC'`, isolation READ COMMITTED unless a step states otherwise. MySQL default isolation is REPEATABLE READ; steps that depend on isolation state it.
-
-### A.2 Clock
-
-- Each app fixes an instant `NOW`. Every timestamp a step writes (including `created_at` and `updated_at`) is `NOW` or `NOW` plus an offset the step names.
-- Neither the database clock (`now()`, `CURRENT_TIMESTAMP`) nor the wall clock may be used by a step, a default, or a trigger. Column defaults for timestamps therefore do not exist in these schemas; the writer always supplies the value.
-- "Today" means the UTC date of `NOW` unless a step names a time zone.
-
-### A.3 Output format
-
-Each step prints exactly one line: `{"step":"<step id>","value":<value>}`. Object keys appear in the order the step lists them. The diff script canonicalises whitespace, string escapes and key order before comparing (proposed decision P-A3 in the report), so implementers need not fight their JSON library; values must still be equal.
-
-| Kind | Printed as |
-|---|---|
-| integer of any width | JSON number |
-| decimal | JSON string, fixed point, exactly the column's scale (or the scale the step names); `-` for negatives; no `+`, no exponent; a zero is never printed as `-0.00` |
-| float | JSON number with the shortest round-trip representation; NaN, +inf, -inf, -0.0 as the strings `"NaN"`, `"Infinity"`, `"-Infinity"`, `"-0.0"`; the diff compares floats by value |
-| timestamp | string `YYYY-MM-DDTHH:MM:SS.ffffffZ`, UTC, always 6 fraction digits |
-| date | string `YYYY-MM-DD` |
-| boolean | `true` / `false` (whatever the storage: `boolean`, `tinyint(1)`, integer 0/1) |
-| enum (any storage style) | its string label |
-| JSON column | a JSON **string** holding the value re-serialised canonically: object keys sorted by code point, no insignificant whitespace, numbers as stored. SQL NULL prints as `null`; a JSON `null` prints as `"null"` |
-| blob | `{"bytes":N,"sha256":"<lowercase hex>"}`; SQL NULL prints as `null` |
-| digest of long text | where a step says "digest": `{"chars":N,"sha256":"<hex of the UTF-8 bytes>"}` with N counted in Unicode scalar values |
-| error | `{"error":"<label>"}` with a label from A.4 |
-| absent optional relation | `null` |
-
-Ratios are never printed as floats: steps print numerator and denominator, or a decimal string with a stated rounding rule. **Rounding rule everywhere: half away from zero** (Ruby `BigDecimal#round` default; Rust `RoundingStrategy::MidpointAwayFromZero`).
-
-### A.4 Error labels (closed list)
-
-Database-raised: `not_null_violation`, `unique_violation`, `fk_violation`, `check_violation`, `out_of_range` (integer or numeric overflow, raised by the database or by the client before sending), `deadlock`, `serialization_failure`, `lock_timeout` (includes Postgres `lock_not_available` from `NOWAIT`, MySQL `ER_LOCK_NOWAIT` and `ER_LOCK_WAIT_TIMEOUT`), `statement_timeout`, `busy` (SQLite `SQLITE_BUSY` after the busy timeout), `read_only`.
-ORM-raised: `not_found`, `stale` (optimistic lock lost).
-Application-raised (the step's own logic): `forbidden`, `validation`, `out_of_stock`, `conflict`.
-
-### A.5 Ordering
-
-- Every list says either **Order: total** (compared as a sequence; the order is spelled out and always ends in a unique key) or **Order: multiset** (compared after sorting by the diff).
-- NULL placement is always stated (`NULLS FIRST` / `NULLS LAST`). Defaults differ: Postgres puts NULLs last in ascending order, MySQL and SQLite first. Portable form: `ORDER BY (x IS NULL), x` for NULLS LAST ascending.
-- Ordering by text is marked **collation-sensitive**. Such steps are compared AR-vs-Loco on the same dialect only, never across dialects. Columns the specs order or group by as text without that mark are declared binary-collated on MySQL (`utf8mb4_bin`) in the schema table.
-
-### A.6 Ids and sequences
-
-- Anchor rows use ids 1-99, shape rows 100-999, bulk rows from 1000. Composite-key tables have no id ranges.
-- `gen.rs` inserts explicit ids and then moves each sequence past the maximum (Postgres `setval`, MySQL `ALTER TABLE .. AUTO_INCREMENT`, SQLite needs nothing: the tables use `INTEGER PRIMARY KEY` without `AUTOINCREMENT`).
-- A step may print the id of a row it inserted: both sides run the same writes on identical clones, so ids agree. Steps that race (concurrency) never print generated ids.
-
-### A.7 Logical types
-
-| Logical type | Postgres | MySQL 8.4 | SQLite | Notes |
-|---|---|---|---|---|
-| `id` | `bigint` identity / `bigserial` PK | `BIGINT AUTO_INCREMENT` PK | `INTEGER PRIMARY KEY` | |
-| `ref` | `bigint` | `BIGINT` | `INTEGER` | FK action stated per column |
-| `int`, `smallint`, `bigint` | same | `INT`, `SMALLINT`, `BIGINT` | `INTEGER` | SQLite stores 64-bit for all: range of `int`/`smallint` must be enforced by the client (S.int_bounds) |
-| `string(n)` | `varchar(n)` | `VARCHAR(n)` | `TEXT` | SQLite does not enforce `n` |
-| `text` | `text` | `TEXT` (64 KiB max) | `TEXT` | |
-| `mediumtext` | `text` | `MEDIUMTEXT` (16 MiB) | `TEXT` | dialect-specific name |
-| `longtext` | `text` | `LONGTEXT` | `TEXT` | dialect-specific name |
-| `bool` | `boolean` | `TINYINT(1)` | `INTEGER` 0/1 | |
-| `decimal(p,s)` | `numeric(p,s)` | `DECIMAL(p,s)` | `NUMERIC` affinity | **SQLite stores most decimals as REAL** (binary float). Exactness, scale enforcement and overflow do not exist there; outputs are still formatted to scale. Flagged per column as **[sqlite-decimal]** |
-| `double` | `double precision` | `DOUBLE` | `REAL` | MySQL rejects NaN/inf; SQLite stores NaN as NULL |
-| `timestamp` | `timestamp(6) without time zone`, holding UTC | `DATETIME(6)` | `TEXT` `YYYY-MM-DD HH:MM:SS.ffffff` | No `TIMESTAMP` type on MySQL (2038 limit, implicit conversion). The SQLite text format is the one ActiveRecord writes (**unverified** for 6-digit padding; `gen.rs` must write the same format the AR adapter reads) |
-| `date` | `date` | `DATE` | `TEXT` `YYYY-MM-DD` | |
-| `json` | `jsonb` | `JSON` | `TEXT` | jsonb and MySQL JSON normalise key order and drop duplicate keys (last wins); SQLite keeps the text verbatim. Output rule A.3 hides key order, not duplicates: S.json duplicate-key rows are compared per dialect |
-| `uuid_s` | `char(36)` | `CHAR(36)` | `TEXT` | lowercase canonical form; deliberately not the native `uuid` type (the app started on MySQL) |
-| `blob` | `bytea` | `LONGBLOB` | `BLOB` | |
-| `enum_str(a,b,..)` | `varchar` + `CHECK (col IN (..))` | same | same | label stored |
-| `enum_int{0:a,..}` | `smallint` + `CHECK` | same | same | integer stored, label printed (the Rails integer-enum style) |
-| `enum_native name(a,..)` | `CREATE TYPE name AS ENUM` | inline `ENUM(..)` | `TEXT` + `CHECK` | dialect-specific |
-
-Other dialect facts the specs rely on:
-- Partial indexes (`WHERE ..`) exist on Postgres and SQLite, not MySQL. Each partial unique index has a stated MySQL variant (a stored generated column that is NULL for rows outside the predicate, included in the unique key).
-- Expression indexes such as `lower(email)` exist on all three (MySQL 8.0.13+ as a functional key part `((lower(email)))`).
-- `||` is string concatenation on Postgres and SQLite and logical OR on MySQL: MySQL variants use `CONCAT`.
-- MySQL `CHECK` is enforced from 8.0.16. MySQL cannot index more than 3072 bytes per key (768 `utf8mb4` characters), which is why long paths are indexed through a digest column.
-- NULLs are distinct in unique indexes on all three dialects (Postgres 15+ `NULLS NOT DISTINCT` is not used).
-
-### A.8 Coverage ids (provisional)
-
-The taxonomy (`maturity/taxonomy.toml`, unit M-F1) did not exist when these specs were written. The ids below follow PLAN §5A.2 and must be renamed mechanically to the frozen taxonomy ids.
-
-- **S:** `S.empty`, `S.single`, `S.null_heavy`, `S.ties`, `S.unicode`, `S.string_edge`, `S.int_bounds`, `S.decimal`, `S.float`, `S.time`, `S.blob`, `S.json`, `S.in_list`, `S.ident`, `S.key_kinds`, `S.large`, `S.deep_tree`, `S.wide`.
-- **C:** `C.pool`, `C.txn`, `C.savepoint_1`, `C.savepoint_2`, `C.savepoint_5`, `C.concurrent_2`, `C.concurrent_8`, `C.concurrent_32`, `C.replica`, `C.stmt_timeout`, `C.cancel`, `C.pool_size_1`.
-- **E:** `E.none`, `E.drop_before`, `E.drop_mid_stmt`, `E.drop_mid_result`, `E.drop_mid_txn`, `E.drop_commit`, `E.deadlock`, `E.serialization`, `E.lock_timeout`, `E.stmt_timeout`, `E.sqlite_busy`, `E.unique_race`, `E.fk_race`, `E.pool_exhausted`, `E.server_restart`, `E.migration_interrupted`.
-
-A step lists only the E values it produces **by itself** (deterministic choreography). Every step is additionally a target for the fault matrix (§5A.5), which injects the network E values; that is not repeated per step.
-
-### A.9 Concurrency steps
-
-- "N concurrent tasks" means N tasks, each with its own pooled connection (pool size ≥ N unless the step says otherwise), released together from a barrier.
-- Each task retries its whole transaction up to 3 times on `deadlock`, `serialization_failure` or `busy`, then reports the error. Outputs count outcomes, never ids or orderings that depend on scheduling.
-- Steps whose choreography needs row locks are **not applicable on SQLite** (it has only a database-level write lock, so the barrier itself would deadlock the harness); this is stated per step and belongs in `applicability.toml`.
-
-### A.10 `invariants.sql` format
-
-Each invariant is a block:
-
-```
--- @id <app>.inv<NN>
--- @dialects all | postgres,sqlite | mysql | ...
--- @desc <one line>
-SELECT ... ;
-```
-
-A query returns zero rows when the invariant holds. An id with dialect variants appears once per variant, with disjoint `@dialects`. Portable SQL means: `WITH RECURSIVE`, `CASE`, `COALESCE`, `EXISTS`, `TRUE`/`FALSE` literals (SQLite 3.23+), no `||` outside non-MySQL variants, no `ILIKE`, no casts to dialect types.

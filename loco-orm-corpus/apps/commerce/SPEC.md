@@ -1,8 +1,15 @@
 # commerce: direct-to-consumer storefront
 
-Corpus app spec, unit M-O1a. ORM-neutral: no Ruby, no Rust, no ORM API names. **Read Appendix A (shared conventions) before anything else.**
+Corpus app spec, unit M-O1a. ORM-neutral: no Ruby, no Rust, no ORM API names. **Read [CONVENTIONS.md](../CONVENTIONS.md) (shared conventions) before anything else.**
 
 `NOW = 2025-11-28T14:00:00.000000Z` (Black Friday).
+
+## 0. Conventions
+
+All shared rules (run model, clock, output encoding, closed error labels, ordering and NULL placement, id ranges, dialect type mapping, concurrency, `invariants.sql` format) are in [`../CONVENTIONS.md`](../CONVENTIONS.md); this spec cites them as "CONVENTIONS section N". Coverage ids are the ids of `maturity/taxonomy.toml`; the provisional ids earlier drafts used are mapped in [`../ID-MAP.md`](../ID-MAP.md).
+
+App-specific additions: none beyond `NOW` (stated under the title), the anchor rows and shape table of section 5, and the dialect flags of section 8.
+
 
 ## 1. Domain
 
@@ -18,7 +25,7 @@ A single-brand online store running since 2020: products with variants, stock he
 
 ## 2. Schema
 
-Twelve tables. Logical types per A.7. All money columns are **[sqlite-decimal]**.
+Twelve tables. Logical types per CONVENTIONS section 7. All money columns are **[sqlite-decimal]**.
 
 ### 2.1 `customers`
 
@@ -55,7 +62,7 @@ Twelve tables. Logical types per A.7. All money columns are **[sqlite-decimal]**
 | Column | Type | Null | Default | Notes |
 |---|---|---|---|---|
 | id | id | no | | PK |
-| handle | string(255) | no | | U; MySQL `utf8mb4_bin` |
+| handle | string(255) | no | | U; MySQL `utf8mb4_0900_bin` |
 | title | string(255) | no | | |
 | description | text | yes | | |
 | status | enum_str(draft, active, archived) | no | `'draft'` | |
@@ -75,7 +82,7 @@ Twelve tables. Logical types per A.7. All money columns are **[sqlite-decimal]**
 |---|---|---|---|---|
 | id | id | no | | PK |
 | product_id | ref → products | no | | FK CASCADE |
-| sku | string(64) | no | | U; MySQL `utf8mb4_bin` |
+| sku | string(64) | no | | U; MySQL `utf8mb4_0900_bin` |
 | title | string(255) | no | `'Default'` | |
 | price_override | decimal(12,2) | yes | | NULL = product price |
 | position | int | no | `1` | U `(product_id, position)` |
@@ -360,22 +367,22 @@ Bulk orders use only bulk variants, so anchor stock is unaffected by scale.
 
 | S id | Where | What |
 |---|---|---|
-| S.single | inventory | variant CANDY-1 has exactly one level (always) |
-| S.null_heavy | customers, addresses, orders | names, phone, line2, region, postal_code NULL in 60 % of shape rows; orders with customer_id NULL and note NULL |
-| S.ties | customers.total_spent, orders.placed_at | 20 customers with equal total_spent; 30 orders with identical placed_at |
-| S.unicode | products.title, customers.first_name, addresses | `Zoë`, NFD `Zoë`, `東京都`, RTL Hebrew address line, emoji in a product title |
-| S.string_edge | orders.note, products.description | `''`, whitespace-only, `%`, `_`, quotes, backslash, order number with trailing space never stored (lookup input only) |
-| S.int_bounds | line_items.quantity, inventory on_hand, compare_at_price_cents | quantity 1 and 2147483647 (on a 0.00 product), on_hand 2147483647, compare_at_price_cents −1 (legacy bad data, allowed: no CHECK) |
-| S.decimal | prices, tax_rate, totals | 0.00, 0.01, 9999999999.99, tax_rate 0.000001 and 0.999999, values with trailing zeros (`10.10`), a discount making line_total exactly 0.00 |
-| S.time | placed_at | at `.000001`, at 23:59:59.999999 the day before a bucket, at the US DST change instants |
-| S.json | products.metadata | NULL, `null`, `{}`, nested, big integer 9007199254740993 |
-| S.in_list | step 14 inputs | |
-| S.key_kinds | order_discounts (composite), variants (string natural key `sku`) | always |
-| S.large | orders, line_items, stock_movements | scale 100: 2·10^5 / 5·10^5 / 6·10^5 |
+| S.rows.single | inventory | variant CANDY-1 has exactly one level (always) |
+| S.null.heavy | customers, addresses, orders | names, phone, line2, region, postal_code NULL in 60 % of shape rows; orders with customer_id NULL and note NULL |
+| S.sort.ties | customers.total_spent, orders.placed_at | 20 customers with equal total_spent; 30 orders with identical placed_at |
+| S.uni.normalization, S.uni.astral, S.uni.bidi_invisible | products.title, customers.first_name, addresses | `Zoë`, NFD `Zoë`, `東京都`, RTL Hebrew address line, emoji in a product title |
+| S.str.empty_ws, S.str.quoting, S.str.like_meta | orders.note, products.description | `''`, whitespace-only, `%`, `_`, quotes, backslash, order number with trailing space never stored (lookup input only) |
+| S.int.bounds, S.int.overflow | line_items.quantity, inventory on_hand, compare_at_price_cents | quantity 1 and 2147483647 (on a 0.00 product), on_hand 2147483647, compare_at_price_cents −1 (legacy bad data, allowed: no CHECK) |
+| S.dec.precision | prices, tax_rate, totals | 0.00, 0.01, 9999999999.99, tax_rate 0.000001 and 0.999999, values with trailing zeros (`10.10`), a discount making line_total exactly 0.00 |
+| S.time.dst, S.time.precision | placed_at | at `.000001`, at 23:59:59.999999 the day before a bucket, at the US DST change instants |
+| S.json.null, S.json.structure | products.metadata | NULL, `null`, `{}`, nested, big integer 9007199254740993 |
+| S.in.empty, S.in.single, S.in.over_bind_limit | step 14 inputs | |
+| S.key.composite2, S.key.string | order_discounts (composite), variants (string natural key `sku`) | always |
+| S.rows.large_1e5 | orders, line_items, stock_movements | scale 100: 2·10^5 / 5·10^5 / 6·10^5 |
 
-### 5.4 S.empty
+### 5.4 S.rows.empty
 
-With `S.empty`, `orders`, `line_items`, `payments`, `order_discounts` and `stock_movements` are empty (anchors included); inventory levels keep their `receive` movements only, so `reserved` is 0 everywhere and `on_hand` equals the anchor `on_hand` plus what anchor orders had shipped; customer counters are 0, discount `times_used` 0.
+With `S.rows.empty`, `orders`, `line_items`, `payments`, `order_discounts` and `stock_movements` are empty (anchors included); inventory levels keep their `receive` movements only, so `reserved` is 0 everywhere and `on_hand` equals the anchor `on_hand` plus what anchor orders had shipped; customer counters are 0, discount `times_used` 0.
 
 ## 6. Workload steps
 
@@ -389,7 +396,7 @@ The checkout procedure **PLACE** (inputs: customer or guest email, idempotency k
 
 **commerce.02 product_stock**. In: handle `classic-tee`. Does: the product's variants with available stock `Σ(on_hand − reserved)` over levels in active warehouses (left join; 0 when none), computed in SQL with `GROUP BY` and `COALESCE`. Out: `[{"sku","available"}]`. Order: total, `position`, `id`.
 
-**commerce.03 legacy_compare_at**. In: none. Does: active products whose legacy `compare_at_price_cents` is greater than `price × 100` (integer cents compared with a decimal in SQL). Out: `{"count","handles":[first 10]}`. Order: handles by `id`. Cov: S.decimal, legacy mixed units.
+**commerce.03 legacy_compare_at**. In: none. Does: active products whose legacy `compare_at_price_cents` is greater than `price × 100` (integer cents compared with a decimal in SQL). Out: `{"count","handles":[first 10]}`. Order: handles by `id`. Cov: S.dec.precision, legacy mixed units.
 
 **commerce.04 customer_order_history**. In: customer 1. Does: orders with lines and payments preloaded (depth 2: order → lines, order → payments). Out: `[{"number","status","placed_at","total","refunded_total","lines":[{"sku","quantity","unit_price","line_total","tax_amount"}],"payments":[{"kind","status","amount"}]}]`. Order: orders by `placed_at` descending NULLS LAST, `id` descending; lines and payments by `id`.
 
@@ -399,7 +406,7 @@ The checkout procedure **PLACE** (inputs: customer or guest email, idempotency k
 
 **commerce.07 top_products_by_units**. In: last 30 days. Does: join line_items → variants → products (lines with NULL variant excluded) for orders in captured statuses placed in range; `SUM(quantity)`, `SUM(line_total)` by product. Out: `[{"product_id","handle","units","revenue"}]`, top 10. Order: total, `units` descending, `product_id`.
 
-**commerce.08 customer_ltv_rank**. In: none. Does: `RANK() OVER (ORDER BY total_spent DESC)` over customers with `orders_count > 0`. Out: first 20 rows `[{"customer_id","total_spent","rank"}]`. Order: total, `rank`, `customer_id`. Cov: window, S.ties.
+**commerce.08 customer_ltv_rank**. In: none. Does: `RANK() OVER (ORDER BY total_spent DESC)` over customers with `orders_count > 0`. Out: first 20 rows `[{"customer_id","total_spent","rank"}]`. Order: total, `rank`, `customer_id`. Cov: window, S.sort.ties.
 
 **commerce.09 average_order_value**. In: last 30 days. Does: `COUNT(*)` and `SUM(total)` in SQL over captured-status orders placed in range; `aov = round(sum / count, 2)` in the application (null when count is 0). Out: `{"orders","sum","aov"}`.
 
@@ -411,27 +418,27 @@ The checkout procedure **PLACE** (inputs: customer or guest email, idempotency k
 
 **commerce.13 guest_vs_registered**. In: none. Does: count orders grouped by `customer_id IS NULL`. Out: `{"guest","registered"}`.
 
-**commerce.14 in_list_skus**. In: lists: empty; `["TEE-S"]`; 40,000 strings `BULK-000000` … `BULK-039999`. Does: count variants with `sku IN (list)`. Out: `{"empty","one","huge"}`. Cov: S.in_list with string binds.
+**commerce.14 in_list_skus**. In: lists: empty; `["TEE-S"]`; 40,000 strings `BULK-000000` … `BULK-039999`. Does: count variants with `sku IN (list)`. Out: `{"empty","one","huge"}`. Cov: S.in.empty, S.in.single, S.in.over_bind_limit with string binds.
 
 **commerce.15 payment_reconciliation**. In: none. Does: join payments (succeeded only) to orders, grouped by order status and payment kind, `SUM(amount)`. Out: object keyed by order status in enum order (all six present), each `{"capture","refund"}` decimal strings (`"0.00"` if none). Cov: aggregate over join.
 
-**commerce.16 paid_orders_keyset_walk**. In: page size 100. Does: walk all `paid` and `fulfilled` orders by keyset on `(placed_at DESC, id DESC)` (imported orders with NULL placed_at excluded by `placed_at IS NOT NULL`). Out: `{"pages","rows","id_sum","first_ids":[first id of each of the first 5 pages]}`. Cov: keyset pagination, S.ties.
+**commerce.16 paid_orders_keyset_walk**. In: page size 100. Does: walk all `paid` and `fulfilled` orders by keyset on `(placed_at DESC, id DESC)` (imported orders with NULL placed_at excluded by `placed_at IS NOT NULL`). Out: `{"pages","rows","id_sum","first_ids":[first id of each of the first 5 pages]}`. Cov: keyset pagination, S.sort.ties.
 
 ### Writes
 
 **commerce.17 create_customer_normalised**. In: emails `"  Jane.Doe@Example.COM "` then `"jane.doe@example.com"`. Does: trim and lowercase in the application, then insert (`first_name 'Jane'`); the second insert hits the expression index. Out: `{"first":{"id","email"}|{"error"},"second":{"id","email"}|{"error"}}`. State: customers +1.
 
-**commerce.18 place_order**. In: PLACE with customer 2, key `chk-0001`, lines `[{"sku":"MUG-1","quantity":1},{"sku":"TEE-M","quantity":2},{"sku":"TEE-S","quantity":12}]`, discount `TENOFF`, shipping `5.00`, tax_rate `0.088750`, shipping address 2. TEE-S needs 12 = 10 from EWR + 2 from LAX (OLD is inactive). Out: `{"number","status","subtotal","discount_total","shipping_total","tax_total","total","lines":[{"sku","quantity","unit_price","discount_amount","line_total","tax_amount"}],"allocations":[{"sku","warehouse","quantity"}]}`. Order: lines by sku; allocations by sku, warehouse priority. State: order, 3 lines, 4 reserve movements, levels, discount use, customer counter. Cov: C.txn, S.decimal (allocation remainder).
+**commerce.18 place_order**. In: PLACE with customer 2, key `chk-0001`, lines `[{"sku":"MUG-1","quantity":1},{"sku":"TEE-M","quantity":2},{"sku":"TEE-S","quantity":12}]`, discount `TENOFF`, shipping `5.00`, tax_rate `0.088750`, shipping address 2. TEE-S needs 12 = 10 from EWR + 2 from LAX (OLD is inactive). Out: `{"number","status","subtotal","discount_total","shipping_total","tax_total","total","lines":[{"sku","quantity","unit_price","discount_amount","line_total","tax_amount"}],"allocations":[{"sku","warehouse","quantity"}]}`. Order: lines by sku; allocations by sku, warehouse priority. State: order, 3 lines, 4 reserve movements, levels, discount use, customer counter. Cov: C.tx, S.dec.precision (allocation remainder).
 
 **commerce.19 place_order_idempotent_replay**. In: run commerce.18 twice in sequence with the same key. Out: `{"first_number","second_number","orders_with_key"}`. State: as commerce.18 once.
 
 **commerce.20 place_order_out_of_stock**. In: PLACE, customer 1, key `chk-oos`, lines `[{"sku":"MUG-1","quantity":1},{"sku":"TEE-S","quantity":100}]`. Out: `{"result":{"error":"out_of_stock"},"reserved_after":{"L1","L2","L5"}}` (reserved values of levels 1, 2, 5 read after the step). State: unchanged (the MUG-1 reservation is rolled back).
 
-**commerce.21 concurrent_last_units**. In: 32 concurrent tasks; task k runs PLACE as guest `race-k@example.test`, key `race-k`, one line TEE-S × 1, shipping 0.00, tax 0. Out: `{"succeeded","out_of_stock","reserved_l1","reserved_l2"}`. Total available TEE-S in active warehouses is the sum over levels 1 and 2. State: up to 13 orders. Cov: C.concurrent_32, E.sqlite_busy.
+**commerce.21 concurrent_last_units**. In: 32 concurrent tasks; task k runs PLACE as guest `race-k@example.test`, key `race-k`, one line TEE-S × 1, shipping 0.00, tax 0. Out: `{"succeeded","out_of_stock","reserved_l1","reserved_l2"}`. Total available TEE-S in active warehouses is the sum over levels 1 and 2. State: up to 13 orders. Cov: C.conc.32, E.sqlite.busy.
 
-**commerce.22 concurrent_idempotency_race**. In: 8 concurrent tasks, all PLACE with key `dup-key`, guest `dup@example.test`, line SOCKS-1 × 1. Out: `{"distinct_numbers_returned","orders_with_key"}`. State: exactly one order. Cov: C.concurrent_8, E.unique_race.
+**commerce.22 concurrent_idempotency_race**. In: 8 concurrent tasks, all PLACE with key `dup-key`, guest `dup@example.test`, line SOCKS-1 × 1. Out: `{"distinct_numbers_returned","orders_with_key"}`. State: exactly one order. Cov: C.conc.8, E.race.unique.
 
-**commerce.23 concurrent_single_use_code**. In: 2 concurrent tasks, PLACE with code `ONCE`, keys `once-a` / `once-b`, line SOCKS-1 × 1, guest. Out: `{"succeeded","rejected","rejected_errors":[...]}`. State: one order, `times_used 1`. Cov: C.concurrent_2.
+**commerce.23 concurrent_single_use_code**. In: 2 concurrent tasks, PLACE with code `ONCE`, keys `once-a` / `once-b`, line SOCKS-1 × 1, guest. Out: `{"succeeded","rejected","rejected_errors":[...]}`. State: one order, `times_used 1`. Cov: C.conc.2.
 
 **commerce.24 capture_payment**. In: order 1, expected `lock_version` as loaded, gateway_ref `ch_cap_1001`. Does: transaction: insert capture (succeeded, amount = total, parent = the authorization); `UPDATE orders SET status = 'paid', lock_version = lock_version + 1, updated_at = NOW WHERE id = 1 AND lock_version = <loaded>` (0 rows → `stale`); customer `total_spent = total_spent + total` (SQL increment). Out: `{"status","lock_version","customer_total_spent"}`. State: order 1, payment +1, customer 1.
 
@@ -447,167 +454,47 @@ The checkout procedure **PLACE** (inputs: customer or guest email, idempotency k
 
 **commerce.30 fulfil_order**. In: order 2. Does: transaction: per level reserved for the order (as in commerce.28): `ship −q` and `release −q` movements; `on_hand −= q`, `reserved −= q`; status `fulfilled`, `lock_version + 1`. Out: `{"status","movements"}` (count inserted). State: levels, movements, order.
 
-**commerce.31 deadlock_opposite_order**. In: levels 3 and 5; 2 concurrent transactions. T1: `UPDATE` level 3 (`on_hand + 1`, adjust movement), barrier, `UPDATE` level 5. T2: level 5, barrier, level 3. One is chosen as deadlock victim (Postgres after `deadlock_timeout`, MySQL immediately) and retried by A.9. Out: `{"committed":2,"deadlocks_observed"}`. State: both levels `on_hand + 2`, 4 adjust movements. **Not applicable on SQLite** (A.9). Cov: C.concurrent_2, E.deadlock.
+**commerce.31 deadlock_opposite_order**. In: levels 3 and 5; 2 concurrent transactions. T1: `UPDATE` level 3 (`on_hand + 1`, adjust movement), barrier, `UPDATE` level 5. T2: level 5, barrier, level 3. One is chosen as deadlock victim (Postgres after `deadlock_timeout`, MySQL immediately) and retried by CONVENTIONS section 9. Out: `{"committed":2,"deadlocks_observed"}`. State: both levels `on_hand + 2`, 4 adjust movements. **Not applicable on SQLite** (CONVENTIONS section 9). Cov: C.conc.2, E.deadlock.
 
 **commerce.32 stock_count_adjust**. In: level 1, counted `7`. Does: transaction: lock the level (`FOR UPDATE`; SQLite `IMMEDIATE`); if `7 < reserved` → `validation`; else `delta = 7 − on_hand`; if delta ≠ 0, insert `adjust` movement and set `on_hand = 7`. Out: `{"on_hand","delta"}`. State: level 1, movement.
 
-**commerce.33 nowait_lock**. In: level 1; T1 locks it `FOR UPDATE` and holds; T2 runs `SELECT … FOR UPDATE NOWAIT`. Out: `{"t2":{"error":"lock_timeout"}}`; T1 then commits without changes. State: none. **Not applicable on SQLite.** Cov: C.concurrent_2, E.lock_timeout.
+**commerce.33 nowait_lock**. In: level 1; T1 locks it `FOR UPDATE` and holds; T2 runs `SELECT … FOR UPDATE NOWAIT`. Out: `{"t2":{"error":"lock_timeout"}}`; T1 then commits without changes. State: none. **Not applicable on SQLite.** Cov: C.conc.2, E.lock_timeout.
 
-**commerce.34 bulk_price_increase**. In: vendor `Acme Apparel`, factor `1.075`. Does: one UPDATE on active products of the vendor: `price = ROUND(price * 1.075, 2)`, `lock_version + 1`, `updated_at = NOW`. Then read back `SUM(price)` of those products. Out: `{"updated","price_sum"}`. Note: `ROUND` on decimals is half away from zero on Postgres and MySQL; on SQLite it operates on REAL. Compared per dialect. Cov: S.decimal, set-based update with arithmetic.
+**commerce.34 bulk_price_increase**. In: vendor `Acme Apparel`, factor `1.075`. Does: one UPDATE on active products of the vendor: `price = ROUND(price * 1.075, 2)`, `lock_version + 1`, `updated_at = NOW`. Then read back `SUM(price)` of those products. Out: `{"updated","price_sum"}`. Note: `ROUND` on decimals is half away from zero on Postgres and MySQL; on SQLite it operates on REAL. Compared per dialect. Cov: S.dec.precision, set-based update with arithmetic.
 
-**commerce.35 upsert_variants**. In: 50 rows `SKU-UP-00` … `SKU-UP-49` for product 8 where rows 0-9 are skus that `gen.rs` created as shape rows (ids 100-109) and 10-49 are new; title `Imported n`, `price_override` = `n + 0.99`, positions `100 + n`. Does: the application first selects which skus exist (to report counts), then one upsert statement keyed on `sku` updating `title`, `price_override`, `updated_at` (Postgres/SQLite `ON CONFLICT (sku) DO UPDATE`, MySQL `ON DUPLICATE KEY UPDATE`). Out: `{"inserted","updated"}` from the pre-select. State: variants. Cov: upsert, S.key_kinds (string key).
+**commerce.35 upsert_variants**. In: 50 rows `SKU-UP-00` … `SKU-UP-49` for product 8 where rows 0-9 are skus that `gen.rs` created as shape rows (ids 100-109) and 10-49 are new; title `Imported n`, `price_override` = `n + 0.99`, positions `100 + n`. Does: the application first selects which skus exist (to report counts), then one upsert statement keyed on `sku` updating `title`, `price_override`, `updated_at` (Postgres/SQLite `ON CONFLICT (sku) DO UPDATE`, MySQL `ON DUPLICATE KEY UPDATE`). Out: `{"inserted","updated"}` from the pre-select. State: variants. Cov: upsert, S.key.composite2, S.key.string (string key).
 
 **commerce.36 merge_customers**. In: from customer 4 into customer 3. Does: transaction: move orders and addresses (`customer_id = 3`); keep customer 3's default address; recompute customer 3's `orders_count` and `total_spent` from orders by aggregate subqueries (inv10 definitions); delete customer 4. Out: `{"orders_count","total_spent","addresses"}` of customer 3. State: as described. Cov: circular FK (deleting 4 requires its `default_address_id` to point at an address that is moved, which is fine because the FK targets addresses, not ownership).
 
 **commerce.37 delete_variant_detach_lines**. In: variant 10 (TEE-XL, level 11 with zero stock). Does: refuse if any level of the variant has `on_hand > 0` (`validation`); else `DELETE` the variant; levels and their movements cascade; line items get `variant_id NULL`. Out: `{"lines_detached","levels_deleted","movements_deleted"}` (counted before deleting). State: as described. Note: deleting movements of a level breaks nothing because the level is gone too.
 
-**commerce.38 savepoint_receive_shipment**. In: rows `[{"sku":"TEE-M","warehouse":"EWR","qty":10},{"sku":"NOPE","warehouse":"EWR","qty":5},{"sku":"MUG-1","warehouse":"LAX","qty":0},{"sku":"MUG-1","warehouse":"LAX","qty":3},{"sku":"SOCKS-1","warehouse":"ZZZ","qty":1}]`. Does: one transaction; each row in a savepoint: find variant and warehouse (`not_found` if either is missing), insert the `receive` movement (qty 0 violates `CHECK (delta <> 0)` → `check_violation`, raised by the database), `on_hand += qty`. Out: `{"applied","errors":[{"index","error"}]}`. State: applied rows. Cov: C.savepoint_1.
+**commerce.38 savepoint_receive_shipment**. In: rows `[{"sku":"TEE-M","warehouse":"EWR","qty":10},{"sku":"NOPE","warehouse":"EWR","qty":5},{"sku":"MUG-1","warehouse":"LAX","qty":0},{"sku":"MUG-1","warehouse":"LAX","qty":3},{"sku":"SOCKS-1","warehouse":"ZZZ","qty":1}]`. Does: one transaction; each row in a savepoint: find variant and warehouse (`not_found` if either is missing), insert the `receive` movement (qty 0 violates `CHECK (delta <> 0)` → `check_violation`, raised by the database), `on_hand += qty`. Out: `{"applied","errors":[{"index","error"}]}`. State: applied rows. Cov: C.savepoint.d1.
 
-**commerce.39 zero_total_order**. In: PLACE, customer 5, key `free-1`, line STICKER-1 × 3, discount none, shipping 0.00. Out: commerce.18 shape. All amounts are zero; none may print as `-0.00`. Cov: S.decimal.
+**commerce.39 zero_total_order**. In: PLACE, customer 5, key `free-1`, line STICKER-1 × 3, discount none, shipping 0.00. Out: commerce.18 shape. All amounts are zero; none may print as `-0.00`. Cov: S.dec.precision.
 
-**commerce.40 money_overflow**. In: two PLACE calls in sequence: key `yacht-1` with YACHT-1 × 1, then key `yacht-2` with YACHT-1 × 2, tax 0, shipping 0. Out: `[<commerce.18 shape>, {"error":"out_of_range"}]`. The second line total 19999999999.98 exceeds `decimal(12,2)`. Note: SQLite has no numeric range, so the outcome there depends on client-side checks (**unverified** for ActiveRecord). Compared per dialect; a difference is logged as a divergence. Cov: S.decimal.
+**commerce.40 money_overflow**. In: two PLACE calls in sequence: key `yacht-1` with YACHT-1 × 1, then key `yacht-2` with YACHT-1 × 2, tax 0, shipping 0. Out: `[<commerce.18 shape>, {"error":"out_of_range"}]`. The second line total 19999999999.98 exceeds `decimal(12,2)`. Note: SQLite has no numeric range, so the outcome there depends on client-side checks (**unverified** for ActiveRecord). Compared per dialect; a difference is logged as a divergence. Cov: S.dec.precision.
 
-**commerce.41 rounding_half_away**. In: PLACE, guest, key `candy-1`, line CANDY-1 × 1 (0.05) with tax_rate `0.500000`. Out: `{"tax_amount"}` of the line. The product 0.025 is an exact tie, so the step distinguishes half-away-from-zero from banker's rounding. Cov: S.decimal rounding mode.
+**commerce.41 rounding_half_away**. In: PLACE, guest, key `candy-1`, line CANDY-1 × 1 (0.05) with tax_rate `0.500000`. Out: `{"tax_amount"}` of the line. The product 0.025 is an exact tie, so the step distinguishes half-away-from-zero from banker's rounding. Cov: S.dec.precision rounding mode.
 
 **commerce.42 ledger_running_balance**. In: level 5. Does: the level's movements with window sums `SUM(CASE WHEN reason IN ('receive','ship','adjust','return') THEN delta ELSE 0 END) OVER (ORDER BY created_at, id)` and the same for reserve/release. Out: `[{"id","reason","delta","on_hand_after","reserved_after"}]`. Order: total, `created_at`, `id`. Cov: window functions.
 
 **commerce.43 abandoned_order_cleanup**. In: older than `NOW − 7 days`, batch 200. Does: loop: select up to 200 ids of `pending` orders placed before the cutoff with no succeeded payment, ordered by id; stop if none; for each batch, one transaction running the commerce.28 cancellation for each order (void payments are not inserted when there is no succeeded authorization). Out: `{"batches","cancelled"}`. State: orders, movements, levels, customers. Cov: batches of transactions.
 
-**commerce.44 customer_export_stream**. In: batch 1000. Does: stream all customers in id-keyset batches. Out: `{"rows","sha256"}` over `"<id>,<email>,<total_spent>\n"` lines (total_spent formatted per A.3). Cov: S.large, S.unicode.
+**commerce.44 customer_export_stream**. In: batch 1000. Does: stream all customers in id-keyset batches. Out: `{"rows","sha256"}` over `"<id>,<email>,<total_spent>\n"` lines (total_spent formatted per CONVENTIONS section 3). Cov: S.rows.large_1e5, S.uni.normalization, S.uni.astral, S.uni.bidi_invisible.
 
 **commerce.45 counter_audit_recompute**. In: none. Does: first count customers whose stored `orders_count` or `total_spent` differ from the inv10 definitions (one SELECT with correlated subqueries); then one UPDATE setting both columns for all customers from correlated subqueries; then count again. Out: `{"mismatched_before","updated","mismatched_after"}` (`updated` is a separate `COUNT(*)` of customers, because MySQL reports changed rather than matched rows unless `CLIENT_FOUND_ROWS` is set). Cov: correlated subquery update.
 
 ## 7. Coverage summary
 
-- **S:** S.empty (5.4), S.single (CANDY-1), S.null_heavy (04, 13), S.ties (08, 16), S.unicode (44), S.string_edge (05), S.int_bounds (shape rows, 40), S.decimal (03, 09, 18, 34, 39, 40, 41), S.time (06), S.json (shape rows; compared through the table dumps of writing steps 34 and 36), S.in_list (14), S.key_kinds (order_discounts composite; sku string key: 35), S.large (16, 44). Not covered: S.float, S.blob, S.ident, S.deep_tree, S.wide.
-- **C:** C.pool, C.txn (18-45), C.savepoint_1 (38), C.concurrent_2 (23, 31, 33), C.concurrent_8 (22), C.concurrent_32 (21).
-- **E:** E.none, E.deadlock (31), E.lock_timeout (33), E.unique_race (22), E.sqlite_busy (21); domain `out_of_stock` (20, 21), `stale` (25), `validation` (26, 29, 32), `unique_violation` (17), `check_violation` and `not_found` (38), `out_of_range` (40).
+- **S:** S.rows.empty (5.4), S.rows.single (CANDY-1), S.null.heavy (04, 13), S.sort.ties (08, 16), S.uni.normalization, S.uni.astral, S.uni.bidi_invisible (44), S.str.empty_ws, S.str.quoting, S.str.like_meta (05), S.int.bounds, S.int.overflow (shape rows, 40), S.dec.precision (03, 09, 18, 34, 39, 40, 41), S.time.dst, S.time.precision (06), S.json.null, S.json.structure (shape rows; compared through the table dumps of writing steps 34 and 36), S.in.empty, S.in.single, S.in.over_bind_limit (14), S.key.composite2, S.key.string (order_discounts composite; sku string key: 35), S.rows.large_1e5 (16, 44). Not covered: S.float.special, S.blob.edge, S.ident.reserved, S.tree.self_ref_50, S.wide.120cols.
+- **C:** C.pool, C.tx (18-45), C.savepoint.d1 (38), C.conc.2 (23, 31, 33), C.conc.8 (22), C.conc.32 (21).
+- **E:** E.none, E.deadlock (31), E.lock_timeout (33), E.race.unique (22), E.sqlite.busy (21); domain `out_of_stock` (20, 21), `stale` (25), `validation` (26, 29, 32), `unique_violation` (17), `check_violation` and `not_found` (38), `out_of_range` (40).
 
 ## 8. Dialect flags and open questions
 
 - **[sqlite-decimal]** everywhere. Sums and `ROUND` on SQLite are binary floating point. Outputs formatted to scale hide most differences, but steps 34 and 40 are compared per dialect only.
-- **MySQL PAD SPACE.** In MySQL 8, `utf8mb4_bin` is a PAD SPACE collation, so `'#1001 ' = '#1001'` is true; `utf8mb4_0900_bin` is NO PAD. The schema must use `utf8mb4_0900_bin` for `orders.number` for commerce.05 to behave like Postgres and SQLite. Open: whether the Loco migration DSL can declare a column collation; if not, commerce.05 is a known MySQL divergence. (Collation facts **unverified** against a live server.)
+- **MySQL PAD SPACE.** In MySQL 8, `utf8mb4_0900_bin` is a PAD SPACE collation, so `'#1001 ' = '#1001'` is true; `utf8mb4_0900_bin` is NO PAD. The schema must use `utf8mb4_0900_bin` for `orders.number` for commerce.05 to behave like Postgres and SQLite. Open: whether the Loco migration DSL can declare a column collation; if not, commerce.05 is a known MySQL divergence. (Collation facts **unverified** against a live server.)
 - `FOR UPDATE NOWAIT` exists on Postgres and MySQL 8; SQLite has no row locks (steps 31, 33 not applicable; 32 uses `BEGIN IMMEDIATE`).
 - Upsert syntax differs per dialect (35); MySQL's affected-row count for upserts (1 insert, 2 update, 0 unchanged) is why the step counts with a pre-select.
 - Circular FK `customers.default_address_id` ↔ `addresses.customer_id` needs the migration to add one FK after both tables exist; `gen.rs` inserts customers with NULL default, then addresses, then updates customers.
 - `IMP-` legacy orders are excluded from inv07 and inv13 by number pattern: a real-world exemption the ORM side must not "fix".
-
----
-
-## Appendix A. Shared conventions (identical in every M-O1a spec)
-
-These rules are what make two independent implementations byte-comparable. Where a step says something different, the step wins.
-
-### A.1 Run model
-
-- `gen.rs` seeds a database from `(seed, scale, shape-set)`. Scale is 1, 10 or 100. The shape-set is a subset of the S ids in A.8; a shape not in the set contributes no rows.
-- **Every workload step starts from the freshly seeded snapshot.** Steps are independent; no step sees another step's writes. Read-only steps may share one snapshot; each writing step runs on its own clone per side (PLAN §5A.3, diff procedure).
-- After a writing step, the corpus diff compares the step output **and** a canonical dump of every table (rows sorted by primary key, values formatted per A.3).
-- Anchor rows (section 5 of each spec) exist in every shape-set except where the S.empty rule of that spec removes them. A step whose anchor is missing must still run and print the error its definition gives for "not found".
-- SQLite runs with `PRAGMA foreign_keys = ON` and `PRAGMA busy_timeout = 5000` on every connection, on both sides. Without the first, every cascade and every `fk_violation` in these specs is wrong.
-- MySQL runs with `sql_mode` including `STRICT_ALL_TABLES` and `NO_ZERO_DATE`, `time_zone = '+00:00'`, InnoDB, character set `utf8mb4`, default collation `utf8mb4_0900_ai_ci` unless a column states otherwise.
-- Postgres runs with `TimeZone = 'UTC'`, isolation READ COMMITTED unless a step states otherwise. MySQL default isolation is REPEATABLE READ; steps that depend on isolation state it.
-
-### A.2 Clock
-
-- Each app fixes an instant `NOW`. Every timestamp a step writes (including `created_at` and `updated_at`) is `NOW` or `NOW` plus an offset the step names.
-- Neither the database clock (`now()`, `CURRENT_TIMESTAMP`) nor the wall clock may be used by a step, a default, or a trigger. Column defaults for timestamps therefore do not exist in these schemas; the writer always supplies the value.
-- "Today" means the UTC date of `NOW` unless a step names a time zone.
-
-### A.3 Output format
-
-Each step prints exactly one line: `{"step":"<step id>","value":<value>}`. Object keys appear in the order the step lists them. The diff script canonicalises whitespace, string escapes and key order before comparing (proposed decision P-A3 in the report), so implementers need not fight their JSON library; values must still be equal.
-
-| Kind | Printed as |
-|---|---|
-| integer of any width | JSON number |
-| decimal | JSON string, fixed point, exactly the column's scale (or the scale the step names); `-` for negatives; no `+`, no exponent; a zero is never printed as `-0.00` |
-| float | JSON number with the shortest round-trip representation; NaN, +inf, -inf, -0.0 as the strings `"NaN"`, `"Infinity"`, `"-Infinity"`, `"-0.0"`; the diff compares floats by value |
-| timestamp | string `YYYY-MM-DDTHH:MM:SS.ffffffZ`, UTC, always 6 fraction digits |
-| date | string `YYYY-MM-DD` |
-| boolean | `true` / `false` (whatever the storage: `boolean`, `tinyint(1)`, integer 0/1) |
-| enum (any storage style) | its string label |
-| JSON column | a JSON **string** holding the value re-serialised canonically: object keys sorted by code point, no insignificant whitespace, numbers as stored. SQL NULL prints as `null`; a JSON `null` prints as `"null"` |
-| blob | `{"bytes":N,"sha256":"<lowercase hex>"}`; SQL NULL prints as `null` |
-| digest of long text | where a step says "digest": `{"chars":N,"sha256":"<hex of the UTF-8 bytes>"}` with N counted in Unicode scalar values |
-| error | `{"error":"<label>"}` with a label from A.4 |
-| absent optional relation | `null` |
-
-Ratios are never printed as floats: steps print numerator and denominator, or a decimal string with a stated rounding rule. **Rounding rule everywhere: half away from zero** (Ruby `BigDecimal#round` default; Rust `RoundingStrategy::MidpointAwayFromZero`).
-
-### A.4 Error labels (closed list)
-
-Database-raised: `not_null_violation`, `unique_violation`, `fk_violation`, `check_violation`, `out_of_range` (integer or numeric overflow, raised by the database or by the client before sending), `deadlock`, `serialization_failure`, `lock_timeout` (includes Postgres `lock_not_available` from `NOWAIT`, MySQL `ER_LOCK_NOWAIT` and `ER_LOCK_WAIT_TIMEOUT`), `statement_timeout`, `busy` (SQLite `SQLITE_BUSY` after the busy timeout), `read_only`.
-ORM-raised: `not_found`, `stale` (optimistic lock lost).
-Application-raised (the step's own logic): `forbidden`, `validation`, `out_of_stock`, `conflict`.
-
-### A.5 Ordering
-
-- Every list says either **Order: total** (compared as a sequence; the order is spelled out and always ends in a unique key) or **Order: multiset** (compared after sorting by the diff).
-- NULL placement is always stated (`NULLS FIRST` / `NULLS LAST`). Defaults differ: Postgres puts NULLs last in ascending order, MySQL and SQLite first. Portable form: `ORDER BY (x IS NULL), x` for NULLS LAST ascending.
-- Ordering by text is marked **collation-sensitive**. Such steps are compared AR-vs-Loco on the same dialect only, never across dialects. Columns the specs order or group by as text without that mark are declared binary-collated on MySQL (`utf8mb4_bin`) in the schema table.
-
-### A.6 Ids and sequences
-
-- Anchor rows use ids 1-99, shape rows 100-999, bulk rows from 1000. Composite-key tables have no id ranges.
-- `gen.rs` inserts explicit ids and then moves each sequence past the maximum (Postgres `setval`, MySQL `ALTER TABLE .. AUTO_INCREMENT`, SQLite needs nothing: the tables use `INTEGER PRIMARY KEY` without `AUTOINCREMENT`).
-- A step may print the id of a row it inserted: both sides run the same writes on identical clones, so ids agree. Steps that race (concurrency) never print generated ids.
-
-### A.7 Logical types
-
-| Logical type | Postgres | MySQL 8.4 | SQLite | Notes |
-|---|---|---|---|---|
-| `id` | `bigint` identity / `bigserial` PK | `BIGINT AUTO_INCREMENT` PK | `INTEGER PRIMARY KEY` | |
-| `ref` | `bigint` | `BIGINT` | `INTEGER` | FK action stated per column |
-| `int`, `smallint`, `bigint` | same | `INT`, `SMALLINT`, `BIGINT` | `INTEGER` | SQLite stores 64-bit for all: range of `int`/`smallint` must be enforced by the client (S.int_bounds) |
-| `string(n)` | `varchar(n)` | `VARCHAR(n)` | `TEXT` | SQLite does not enforce `n` |
-| `text` | `text` | `TEXT` (64 KiB max) | `TEXT` | |
-| `mediumtext` | `text` | `MEDIUMTEXT` (16 MiB) | `TEXT` | dialect-specific name |
-| `longtext` | `text` | `LONGTEXT` | `TEXT` | dialect-specific name |
-| `bool` | `boolean` | `TINYINT(1)` | `INTEGER` 0/1 | |
-| `decimal(p,s)` | `numeric(p,s)` | `DECIMAL(p,s)` | `NUMERIC` affinity | **SQLite stores most decimals as REAL** (binary float). Exactness, scale enforcement and overflow do not exist there; outputs are still formatted to scale. Flagged per column as **[sqlite-decimal]** |
-| `double` | `double precision` | `DOUBLE` | `REAL` | MySQL rejects NaN/inf; SQLite stores NaN as NULL |
-| `timestamp` | `timestamp(6) without time zone`, holding UTC | `DATETIME(6)` | `TEXT` `YYYY-MM-DD HH:MM:SS.ffffff` | No `TIMESTAMP` type on MySQL (2038 limit, implicit conversion). The SQLite text format is the one ActiveRecord writes (**unverified** for 6-digit padding; `gen.rs` must write the same format the AR adapter reads) |
-| `date` | `date` | `DATE` | `TEXT` `YYYY-MM-DD` | |
-| `json` | `jsonb` | `JSON` | `TEXT` | jsonb and MySQL JSON normalise key order and drop duplicate keys (last wins); SQLite keeps the text verbatim. Output rule A.3 hides key order, not duplicates: S.json duplicate-key rows are compared per dialect |
-| `uuid_s` | `char(36)` | `CHAR(36)` | `TEXT` | lowercase canonical form; deliberately not the native `uuid` type (the app started on MySQL) |
-| `blob` | `bytea` | `LONGBLOB` | `BLOB` | |
-| `enum_str(a,b,..)` | `varchar` + `CHECK (col IN (..))` | same | same | label stored |
-| `enum_int{0:a,..}` | `smallint` + `CHECK` | same | same | integer stored, label printed (the Rails integer-enum style) |
-| `enum_native name(a,..)` | `CREATE TYPE name AS ENUM` | inline `ENUM(..)` | `TEXT` + `CHECK` | dialect-specific |
-
-Other dialect facts the specs rely on:
-- Partial indexes (`WHERE ..`) exist on Postgres and SQLite, not MySQL. Each partial unique index has a stated MySQL variant (a stored generated column that is NULL for rows outside the predicate, included in the unique key).
-- Expression indexes such as `lower(email)` exist on all three (MySQL 8.0.13+ as a functional key part `((lower(email)))`).
-- `||` is string concatenation on Postgres and SQLite and logical OR on MySQL: MySQL variants use `CONCAT`.
-- MySQL `CHECK` is enforced from 8.0.16. MySQL cannot index more than 3072 bytes per key (768 `utf8mb4` characters), which is why long paths are indexed through a digest column.
-- NULLs are distinct in unique indexes on all three dialects (Postgres 15+ `NULLS NOT DISTINCT` is not used).
-
-### A.8 Coverage ids (provisional)
-
-The taxonomy (`maturity/taxonomy.toml`, unit M-F1) did not exist when these specs were written. The ids below follow PLAN §5A.2 and must be renamed mechanically to the frozen taxonomy ids.
-
-- **S:** `S.empty`, `S.single`, `S.null_heavy`, `S.ties`, `S.unicode`, `S.string_edge`, `S.int_bounds`, `S.decimal`, `S.float`, `S.time`, `S.blob`, `S.json`, `S.in_list`, `S.ident`, `S.key_kinds`, `S.large`, `S.deep_tree`, `S.wide`.
-- **C:** `C.pool`, `C.txn`, `C.savepoint_1`, `C.savepoint_2`, `C.savepoint_5`, `C.concurrent_2`, `C.concurrent_8`, `C.concurrent_32`, `C.replica`, `C.stmt_timeout`, `C.cancel`, `C.pool_size_1`.
-- **E:** `E.none`, `E.drop_before`, `E.drop_mid_stmt`, `E.drop_mid_result`, `E.drop_mid_txn`, `E.drop_commit`, `E.deadlock`, `E.serialization`, `E.lock_timeout`, `E.stmt_timeout`, `E.sqlite_busy`, `E.unique_race`, `E.fk_race`, `E.pool_exhausted`, `E.server_restart`, `E.migration_interrupted`.
-
-A step lists only the E values it produces **by itself** (deterministic choreography). Every step is additionally a target for the fault matrix (§5A.5), which injects the network E values; that is not repeated per step.
-
-### A.9 Concurrency steps
-
-- "N concurrent tasks" means N tasks, each with its own pooled connection (pool size ≥ N unless the step says otherwise), released together from a barrier.
-- Each task retries its whole transaction up to 3 times on `deadlock`, `serialization_failure` or `busy`, then reports the error. Outputs count outcomes, never ids or orderings that depend on scheduling.
-- Steps whose choreography needs row locks are **not applicable on SQLite** (it has only a database-level write lock, so the barrier itself would deadlock the harness); this is stated per step and belongs in `applicability.toml`.
-
-### A.10 `invariants.sql` format
-
-Each invariant is a block:
-
-```
--- @id <app>.inv<NN>
--- @dialects all | postgres,sqlite | mysql | ...
--- @desc <one line>
-SELECT ... ;
-```
-
-A query returns zero rows when the invariant holds. An id with dialect variants appears once per variant, with disjoint `@dialects`. Portable SQL means: `WITH RECURSIVE`, `CASE`, `COALESCE`, `EXISTS`, `TRUE`/`FALSE` literals (SQLite 3.23+), no `||` outside non-MySQL variants, no `ILIKE`, no casts to dialect types.

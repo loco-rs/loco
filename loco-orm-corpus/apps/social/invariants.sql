@@ -1,5 +1,5 @@
 -- social invariants. Each query returns zero rows at any quiescent point.
--- Format: SPEC.md Appendix A.10. All portable.
+-- Format: apps/CONVENTIONS.md section 10. All portable.
 
 -- @id social.inv01
 -- @dialects all

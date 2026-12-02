@@ -1,5 +1,5 @@
 -- analytics invariants. Each query returns zero rows at any quiescent point.
--- Format: SPEC.md Appendix A.10.
+-- Format: apps/CONVENTIONS.md section 10.
 
 -- @id analytics.inv01
 -- @dialects postgres
@@ -80,7 +80,8 @@ HAVING MIN(s.position) <> 1 OR MAX(s.position) <> COUNT(*);
 -- @id analytics.inv08
 -- @dialects postgres
 -- @desc pageviews total rollups equal non-bot pageview events per UTC day (days before NOW's day)
--- :now_day is bound by the harness to the UTC date of NOW (SPEC.md A.2).
+-- @params :now_day=date
+-- :now_day is bound by the harness to the UTC date of NOW (apps/CONVENTIONS.md section 2).
 SELECT r.property_id, r.day
 FROM daily_rollups r
 WHERE r.metric = 'pageviews' AND r.dimension = '' AND r.day < CAST(:now_day AS date)
@@ -91,6 +92,7 @@ WHERE r.metric = 'pageviews' AND r.dimension = '' AND r.day < CAST(:now_day AS d
 -- @id analytics.inv08
 -- @dialects mysql,sqlite
 -- @desc pageviews total rollups equal non-bot pageview events per UTC day (days before NOW's day)
+-- @params :now_day=date
 -- :now_day is bound by the harness to the UTC date of NOW as 'YYYY-MM-DD'.
 SELECT r.property_id, r.day
 FROM daily_rollups r
