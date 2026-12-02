@@ -81,7 +81,7 @@ Then, by subject:
 | `recipes/background-job.md` | Work that must outlive the request |
 | `recipes/task-and-schedule.md` | CLI tasks and anything recurring |
 | `recipes/mailer.md` | Sending email |
-| `recipes/cache.md` | Caching anything. **Read before using `ctx.cache`** — the default cache is a black hole that silently stores nothing |
+| `recipes/cache.md` | Caching anything. **Read before using `ctx.cache`** — a `Null` cache (no `cache:` block) stores nothing and its writes error |
 | `recipes/config.md` | Settings, environments, secrets, and anything that differs between dev and production |
 | `recipes/middleware.md` | Middleware composition, ordering, config |
 | `recipes/auth.md` | JWT, API keys, protecting handlers |

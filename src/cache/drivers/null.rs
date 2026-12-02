@@ -22,12 +22,18 @@ const NULL_CACHE_MESSAGE: &str = "cache.kind is Null, which stores nothing: add 
 static WARNED: AtomicBool = AtomicBool::new(false);
 
 /// The error returned by every operation the null cache cannot perform.
-/// Logs [`NULL_CACHE_MESSAGE`] at `warn` the first time per process.
 fn unsupported() -> CacheError {
+    CacheError::Any(NULL_CACHE_MESSAGE.into())
+}
+
+/// Like [`unsupported`], and logs [`NULL_CACHE_MESSAGE`] at `warn` the first
+/// time per process. Used by the writes, whose discarded `Result` is the
+/// silent-failure case.
+fn unsupported_write() -> CacheError {
     if !WARNED.swap(true, Ordering::Relaxed) {
         tracing::warn!("{NULL_CACHE_MESSAGE}");
     }
-    CacheError::Any(NULL_CACHE_MESSAGE.into())
+    unsupported()
 }
 
 /// Represents the in-memory cache driver.
@@ -79,7 +85,7 @@ impl CacheDriver for Null {
     ///
     /// Returns always error
     async fn insert(&self, _key: &str, _value: &str) -> CacheResult<()> {
-        Err(unsupported())
+        Err(unsupported_write())
     }
 
     /// Inserts a key-value pair into the cache that expires after the
@@ -94,7 +100,7 @@ impl CacheDriver for Null {
         _value: &str,
         _duration: Duration,
     ) -> CacheResult<()> {
-        Err(unsupported())
+        Err(unsupported_write())
     }
 
     /// Removes a key-value pair from the cache.
@@ -103,7 +109,7 @@ impl CacheDriver for Null {
     ///
     /// Returns always error
     async fn remove(&self, _key: &str) -> CacheResult<()> {
-        Err(unsupported())
+        Err(unsupported_write())
     }
 
     /// Clears all key-value pairs from the cache.
@@ -112,7 +118,7 @@ impl CacheDriver for Null {
     ///
     /// Returns always error
     async fn clear(&self) -> CacheResult<()> {
-        Err(unsupported())
+        Err(unsupported_write())
     }
 }
 

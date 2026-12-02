@@ -8,12 +8,12 @@ Loco already wraps them.
 ## The trap: a `Null` cache stores nothing
 
 `CacheConfig` defaults to **`Null`**, which applies to any app without a
-`cache:` block. A `Null` cache returns `None` from every read, and every write
-(`insert`, `insert_with_expiry`, `remove`, `clear`, `contains_key`) **returns an
-error** saying `cache.kind is Null`. So read-through helpers such as
+`cache:` block. A `Null` cache returns `None` from every read, and every other operation
+(`insert`, `insert_with_expiry`, `remove`, `clear`, `contains_key`, `ping`)
+**returns an error** saying `cache.kind is Null`. So read-through helpers such as
 `get_or_insert_with_expiry` fail on every miss, and code that discards the
 write (`let _ = ctx.cache.insert(..)`) silently caches nothing. The first failing
-write per process also logs a `warn`.
+write (`insert`, `insert_with_expiry`, `remove`, `clear`) per process also logs a `warn`.
 
 **`loco new` writes the block for you**: `kind: InMem` in
 `config/development.yaml` and `config/test.yaml`, and in `config/production.yaml`
