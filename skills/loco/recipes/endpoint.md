@@ -135,17 +135,70 @@ reaching into `axum::` in a controller, check the prelude list in
 
 ## Building routes
 
-`Routes` is a builder. Two equivalent styles:
+`Routes` is a builder. Two styles that serve the same requests:
 
 ```rust
-let explicit = Routes::new().prefix("/api/posts").add("/", get(list));
-let convenience = Routes::new().prefix("/api/posts").get("/", list);
+let by_handler = Routes::new().prefix("/api/posts").get("/", list);
+let erased = Routes::new().prefix("/api/posts").add("/", get(list));
 ```
+
+Write the first one (`.get`, `.post`, `.put`, `.patch`, `.delete`): it is what
+the generators emit, and it is the only one that tells Loco *which handler*
+answers the route. `.add(uri, get(list))` hands Loco an already-built
+`MethodRouter`, so the route is served but `path(list, ..)` cannot find it and
+`cargo loco routes` shows `-` in its handler column. Keep `.add` for what the
+verb methods cannot say, such as one `MethodRouter` with a layer of its own.
 
 Also available: `Routes::at(prefix)`, `.nest(path, routes)`, `.merge(other)`,
 `.layer(l)` for a route-group-scoped tower layer.
 
 Path parameters use Axum 0.8 brace syntax: `/{id}`, not `/:id`.
+
+Route conflicts are found at boot, all of them at once: the same method and
+path routed twice, or two patterns one request matches (`/posts/{id}` and
+`/posts/{slug}`). The boot fails with one error that lists every conflict with
+its handlers. A handler routed at two paths and a `/x` + `/x/` pair are logged
+once as `suspicious routes`. `cargo loco routes` and `cargo loco doctor` print
+the same report without booting.
+
+## Building URLs
+
+Never `format!` a URL to one of your own routes. Name the handler, the way
+Rails names a route (`post_path(post)`):
+
+```rust
+// in a handler: the table of the app serving this request
+let href = path(posts::show, post.id)?;                    // "/api/posts/7"
+let href = path(comments::show, [("post_id", 7), ("id", 3)])?;
+
+// anywhere there is a ctx (a mailer, a worker): no request needed
+let href = ctx.path(posts::show, post.id)?;                // "/api/posts/7"
+let link = ctx.url_for(auth::verify, token.as_str())?;     // "https://host/api/auth/verify/…"
+```
+
+```html
+<a href="{{ path(to='posts::show', id=post.id) }}">{{ post.title }}</a>
+```
+
+- The handler is a Rust path, so renaming or deleting it breaks every link to
+  it at compile time. The handler must be reachable from where you link
+  (`pub async fn show`).
+- One param: pass the value (`i32`, `i64`, `u32`, `u64`, `&str`, `String`,
+  `Uuid`). Several: pass `[(name, value); N]` or a `BTreeMap<String, String>`.
+  No params: `()`. A missing or unknown param is an `Err`, not a broken URL.
+  Values are percent-encoded; a `{*rest}` param keeps its `/`.
+- `url_for` prefixes `ctx.config.server.full_url()` (`server.host`, plus the
+  port when it is not the scheme's default). Set `server.host` per environment.
+- In Tera, `to` is the handler's name or any `::`-suffix of its full path
+  (`posts::show`); every other argument fills the `{param}` of that name.
+  `path(..)` works while a request is being rendered. A mailer template is
+  rendered outside one: build the URL in Rust with `ctx.url_for` and pass it
+  in as a local (see `src/mailers/auth.rs`).
+- A handler routed at two paths is ambiguous: `path` returns an error naming
+  both. Pick one with `ctx.routes.path_at("/api/posts/{id}", id)`.
+- `ctx.routes.entries()` is the whole table (`method`, `uri`, `handler`).
+  It is filled when the router is built, so it is empty inside
+  `Hooks::routes` and in `cargo loco task`.
 
 ## Responses — never serialize an entity
 

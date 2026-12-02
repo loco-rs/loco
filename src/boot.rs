@@ -20,7 +20,7 @@ use crate::{
     banner::print_banner,
     bgworker, cache,
     config::{Config, WorkerMode},
-    controller::ListRoutes,
+    controller::{route_table::journal, ListRoutes, RouteEntry},
     env_vars,
     environment::Environment,
     errors::Error,
@@ -441,6 +441,7 @@ pub async fn create_context<H: Hooks>(
         mailer,
         shared_store: Arc::new(crate::app::SharedStore::default()),
         clock,
+        routes: crate::controller::RouteTable::default(),
     };
 
     // Refuse a session configuration that cannot work. The server-side store
@@ -548,6 +549,7 @@ pub async fn run_app<H: Hooks>(mode: &StartMode, app_context: AppContext) -> Res
         }
         StartMode::WorkerOnly { tags } => {
             register_workers::<H>(&app_context).await?;
+            fill_route_table::<H>(&app_context);
             Ok(BootResult {
                 app_context,
                 router: None,
@@ -557,6 +559,7 @@ pub async fn run_app<H: Hooks>(mode: &StartMode, app_context: AppContext) -> Res
         }
         StartMode::WorkerAndScheduler { tags } => {
             register_workers::<H>(&app_context).await?;
+            fill_route_table::<H>(&app_context);
             Ok(BootResult {
                 app_context,
                 router: None,
@@ -573,7 +576,10 @@ async fn setup_routes<H: Hooks>(
     initializers: &[Box<dyn Initializer>],
 ) -> Result<Router> {
     let app = H::before_routes(app_context).await?;
-    let app = H::routes(app_context).to_router::<H>(app_context.clone(), app)?;
+    // On a fresh route journal, so the route table holds exactly what this
+    // call builds and mounts.
+    let routes = journal::fresh(|| H::routes(app_context));
+    let app = routes.to_router::<H>(app_context.clone(), app)?;
     let mut router = H::after_routes(app, app_context).await?;
 
     for initializer in initializers {
@@ -603,6 +609,21 @@ async fn register_workers<H: Hooks>(app_context: &AppContext) -> Result<()> {
 #[must_use]
 pub fn list_endpoints<H: Hooks>(ctx: &AppContext) -> Vec<ListRoutes> {
     H::routes(ctx).collect()
+}
+
+/// Every route of the app with the handler that answers it, as the
+/// [`RouteTable`](crate::controller::RouteTable) holds them at boot. This is
+/// what `cargo loco routes` prints.
+#[must_use]
+pub fn list_route_entries<H: Hooks>(ctx: &AppContext) -> Vec<RouteEntry> {
+    journal::fresh(|| H::routes(ctx)).route_entries()
+}
+
+/// Fills `ctx.routes` in a process that serves no HTTP, so a worker can still
+/// build links with `ctx.url_for` (a mail sent from a job). The server modes
+/// fill it in `AppRoutes::to_router`, after the conflict check.
+fn fill_route_table<H: Hooks>(ctx: &AppContext) {
+    let _ = ctx.routes.fill(list_route_entries::<H>(ctx));
 }
 
 /// Waits for a shutdown signal, either via Ctrl+C or termination signal.

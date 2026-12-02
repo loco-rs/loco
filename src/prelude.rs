@@ -132,6 +132,10 @@ pub use axum::http::StatusCode;
 #[cfg(feature = "macros")]
 pub use loco_macros::HttpError;
 
+// URLs from routes: `path(posts::show, id)` in a handler. A renamed handler
+// breaks the call at compile time instead of leaving a dead link.
+pub use crate::controller::{path, PathParams};
+
 #[cfg(test)]
 mod tests {
     //! A prelude is a glob import in every file of every app, so a trait added

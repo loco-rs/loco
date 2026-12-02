@@ -3,7 +3,10 @@ use std::convert::Infallible;
 use axum::{extract::Request, response::IntoResponse, routing::Route};
 use tower::{Layer, Service};
 
-use super::describe;
+use super::{
+    describe,
+    route_table::{journal, HandlerId},
+};
 use crate::app::AppContext;
 #[derive(Clone, Default, Debug)]
 pub struct Routes {
@@ -12,11 +15,25 @@ pub struct Routes {
     // pub version: Option<String>,
 }
 
-#[derive(Clone, Default, Debug)]
+#[derive(Default, Debug)]
 pub struct Handler {
     pub uri: String,
     pub method: axum::routing::MethodRouter<AppContext>,
     pub actions: Vec<axum::http::Method>,
+}
+
+// Not derived: a copy of a route runs the same handler, and the route
+// journal (which knows the handler by the `uri` buffer) has to hear of it.
+impl Clone for Handler {
+    fn clone(&self) -> Self {
+        let uri = journal::owned_uri(&self.uri);
+        journal::follow(&self.uri, &uri, false);
+        Self {
+            uri,
+            method: self.method.clone(),
+            actions: self.actions.clone(),
+        }
+    }
 }
 
 impl Routes {
@@ -84,8 +101,12 @@ impl Routes {
     /// ````
     #[must_use]
     pub fn add(mut self, uri: &str, method: axum::routing::MethodRouter<AppContext>) -> Self {
+        let uri = uri.to_owned();
+        // The handler's type is already erased: this route has no identity,
+        // and neither has anything the journal remembers at this address.
+        journal::forget(&uri);
         self.handlers.push(Handler {
-            uri: uri.to_owned(),
+            uri,
             actions: describe::method_action(&method),
             method,
         });
@@ -96,14 +117,20 @@ impl Routes {
     /// bypassing the [`describe::method_action`] regex entirely. This is the
     /// shared implementation behind the verb-explicit builder methods
     /// (`get`, `post`, `put`, `delete`, `patch`, `head`, `options`, `trace`).
+    ///
+    /// Those methods still know the handler's type, so this is also where a
+    /// route gets the identity `path(handler, ..)` finds it by.
     fn add_verb(
         mut self,
         uri: &str,
         verb: axum::http::Method,
+        handler: HandlerId,
         method: axum::routing::MethodRouter<AppContext>,
     ) -> Self {
+        let uri = journal::owned_uri(uri);
+        journal::record(&uri, &verb, handler);
         self.handlers.push(Handler {
-            uri: uri.to_owned(),
+            uri,
             actions: vec![verb],
             method,
         });
@@ -137,7 +164,12 @@ impl Routes {
         H: axum::handler::Handler<T, AppContext>,
         T: 'static,
     {
-        self.add_verb(uri, axum::http::Method::GET, axum::routing::get(handler))
+        self.add_verb(
+            uri,
+            axum::http::Method::GET,
+            HandlerId::of::<H>(),
+            axum::routing::get(handler),
+        )
     }
 
     /// Adding a POST route.
@@ -167,7 +199,12 @@ impl Routes {
         H: axum::handler::Handler<T, AppContext>,
         T: 'static,
     {
-        self.add_verb(uri, axum::http::Method::POST, axum::routing::post(handler))
+        self.add_verb(
+            uri,
+            axum::http::Method::POST,
+            HandlerId::of::<H>(),
+            axum::routing::post(handler),
+        )
     }
 
     /// Adding a PUT route.
@@ -180,7 +217,12 @@ impl Routes {
         H: axum::handler::Handler<T, AppContext>,
         T: 'static,
     {
-        self.add_verb(uri, axum::http::Method::PUT, axum::routing::put(handler))
+        self.add_verb(
+            uri,
+            axum::http::Method::PUT,
+            HandlerId::of::<H>(),
+            axum::routing::put(handler),
+        )
     }
 
     /// Adding a DELETE route.
@@ -196,6 +238,7 @@ impl Routes {
         self.add_verb(
             uri,
             axum::http::Method::DELETE,
+            HandlerId::of::<H>(),
             axum::routing::delete(handler),
         )
     }
@@ -213,6 +256,7 @@ impl Routes {
         self.add_verb(
             uri,
             axum::http::Method::PATCH,
+            HandlerId::of::<H>(),
             axum::routing::patch(handler),
         )
     }
@@ -227,7 +271,12 @@ impl Routes {
         H: axum::handler::Handler<T, AppContext>,
         T: 'static,
     {
-        self.add_verb(uri, axum::http::Method::HEAD, axum::routing::head(handler))
+        self.add_verb(
+            uri,
+            axum::http::Method::HEAD,
+            HandlerId::of::<H>(),
+            axum::routing::head(handler),
+        )
     }
 
     /// Adding an OPTIONS route.
@@ -243,6 +292,7 @@ impl Routes {
         self.add_verb(
             uri,
             axum::http::Method::OPTIONS,
+            HandlerId::of::<H>(),
             axum::routing::options(handler),
         )
     }
@@ -260,6 +310,7 @@ impl Routes {
         self.add_verb(
             uri,
             axum::http::Method::TRACE,
+            HandlerId::of::<H>(),
             axum::routing::trace(handler),
         )
     }
@@ -434,13 +485,14 @@ impl Routes {
     {
         Self {
             prefix: self.prefix,
+            // Moved, not cloned: the handlers stay the routes they were.
             handlers: self
                 .handlers
-                .iter()
+                .into_iter()
                 .map(|handler| Handler {
-                    uri: handler.uri.clone(),
-                    actions: handler.actions.clone(),
-                    method: handler.method.clone().layer(layer.clone()),
+                    uri: handler.uri,
+                    actions: handler.actions,
+                    method: handler.method.layer(layer.clone()),
                 })
                 .collect(),
         }
@@ -519,6 +571,9 @@ impl Routes {
             } else {
                 format!("{}{}", normalized_path, handler.uri)
             };
+
+            // Same route, new uri: its identity follows.
+            journal::follow(&handler.uri, &combined_uri, true);
 
             // Create a new handler with the combined URI
             let new_handler = Handler {

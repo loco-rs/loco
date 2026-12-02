@@ -7,6 +7,7 @@ mod forgery_protection;
 mod from_ref;
 mod into_response;
 mod middlewares;
+mod routes_path;
 #[cfg(feature = "auth_oauth")]
 mod oauth;
 #[cfg(all(feature = "auth_session", feature = "with-db"))]

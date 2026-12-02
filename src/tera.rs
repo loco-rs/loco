@@ -66,8 +66,8 @@ fn register_app_functions(tera: &mut Tera) {
         crate::controller::middleware::forgery_protection::tera_functions::register(tera);
         crate::controller::middleware::flash::tera_functions::register(tera);
     }
-    #[cfg(not(feature = "auth_session"))]
-    let _ = tera;
+    // `path(to='posts::show', id=7)`: the route table, by handler name.
+    crate::controller::route_table::tera_functions::register(tera);
 }
 
 /// The standard Loco Tera instance, with all built-in filters registered.

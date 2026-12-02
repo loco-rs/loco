@@ -7,10 +7,14 @@
 
 use std::{future::Future, sync::Arc};
 
-use crate::config::{Errors, ValidationResponse};
+use crate::{
+    config::{Errors, ValidationResponse},
+    controller::route_table::RouteTable,
+};
 
 tokio::task_local! {
     static ERRORS: Arc<Errors>;
+    static ROUTES: RouteTable;
 }
 
 /// Runs `future` with `errors` as the config error responses are built from.
@@ -26,4 +30,15 @@ pub(crate) fn validation_response() -> ValidationResponse {
     ERRORS
         .try_with(|errors| errors.validation_response)
         .unwrap_or_default()
+}
+
+/// Runs `future` with `routes` as the table `path()` builds URLs from.
+#[allow(clippy::future_not_send)]
+pub(crate) async fn with_routes<F: Future>(routes: RouteTable, future: F) -> F::Output {
+    ROUTES.scope(routes, future).await
+}
+
+/// The route table of the request being served; `None` outside a request.
+pub(crate) fn routes() -> Option<RouteTable> {
+    ROUTES.try_with(Clone::clone).ok()
 }

@@ -4,7 +4,7 @@
 use loco_rs::prelude::*;
 use serde_json::json;
 
-use crate::{models::users, settings::AppSettings};
+use crate::{controllers, models::users, settings::AppSettings};
 
 static welcome: Dir<'_> = include_dir!("src/mailers/auth/welcome");
 static forgot: Dir<'_> = include_dir!("src/mailers/auth/forgot");
@@ -22,6 +22,12 @@ impl AuthMailer {
     pub async fn send_welcome(ctx: &AppContext, user: &users::Model) -> Result<()> {
         // Parsed once at boot (`Hooks::after_context`); this is an `Arc` clone.
         let settings = ctx.settings::<AppSettings>()?;
+        // Built from the route itself: moving or renaming `auth::verify`
+        // cannot leave a dead link in the mail.
+        let verify_url = match &user.email_verification_token {
+            Some(token) => ctx.url_for(controllers::auth::verify, token.as_str())?,
+            None => String::new(),
+        };
         Self::mail_template(
             ctx,
             &welcome,
@@ -29,8 +35,7 @@ impl AuthMailer {
                 to: user.email.clone(),
                 locals: json!({
                   "name": user.name,
-                  "verifyToken": user.email_verification_token,
-                  "host": ctx.config.server.full_url(),
+                  "verifyUrl": verify_url,
                   "supportEmail": settings.support_email
                 }),
                 ..Default::default()
@@ -71,6 +76,11 @@ impl AuthMailer {
     ///
     /// When email sending is failed
     pub async fn send_magic_link(ctx: &AppContext, user: &users::Model) -> Result<()> {
+        let token = user
+            .magic_link_token
+            .as_deref()
+            .ok_or_else(|| Error::string("the user model not contains magic link token"))?;
+        let magic_link_url = ctx.url_for(controllers::auth::magic_link_verify, token)?;
         Self::mail_template(
             ctx,
             &magic_link,
@@ -78,10 +88,7 @@ impl AuthMailer {
                 to: user.email.clone(),
                 locals: json!({
                   "name": user.name,
-                  "token": user.magic_link_token.clone().ok_or_else(|| Error::string(
-                            "the user model not contains magic link token",
-                    ))?,
-                  "host": ctx.config.server.full_url()
+                  "magicLinkUrl": magic_link_url
                 }),
                 ..Default::default()
             },

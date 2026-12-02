@@ -27,7 +27,7 @@ use crate::{
     config::Config,
     controller::{
         middleware::{self, MiddlewareLayer},
-        AppRoutes,
+        AppRoutes, PathParams, RouteTable,
     },
     environment::Environment,
     storage::{self, Storage},
@@ -281,6 +281,12 @@ pub struct AppContext {
     /// tests with `ctx.clock.travel(..)` (feature `testing-core`). Requests run
     /// with it as the clock [`crate::clock::now`] reads.
     pub clock: Clock,
+    /// Every route of the app and the handler that answers it, filled when
+    /// the router is built at boot. Build URLs from it with
+    /// [`AppContext::path`] and [`AppContext::url_for`]; in a handler the
+    /// free function [`path`](crate::controller::path) does the same without
+    /// a `ctx`.
+    pub routes: RouteTable,
 }
 
 /// Builder for [`AppContext`].
@@ -303,6 +309,7 @@ pub struct AppContextBuilder {
     cache: Option<Arc<cache::Cache>>,
     shared_store: Option<Arc<SharedStore>>,
     clock: Option<Clock>,
+    routes: Option<RouteTable>,
 }
 
 impl AppContext {
@@ -324,6 +331,7 @@ impl AppContext {
             cache: None,
             shared_store: None,
             clock: None,
+            routes: None,
         }
     }
 
@@ -340,6 +348,7 @@ impl AppContext {
             cache: None,
             shared_store: None,
             clock: None,
+            routes: None,
         }
     }
 
@@ -376,6 +385,7 @@ impl AppContext {
             cache: Some(self.cache),
             shared_store: Some(self.shared_store),
             clock: Some(self.clock),
+            routes: Some(self.routes),
         }
     }
 }
@@ -441,6 +451,48 @@ impl AppContext {
     }
 }
 
+impl AppContext {
+    /// The path of the route `handler` answers, with its `{params}` filled:
+    /// `ctx.path(posts::show, post.id)?` is `/posts/42`.
+    ///
+    /// In a handler, [`path`](crate::controller::path) from the prelude is
+    /// the same without a `ctx`; this one also works in workers, tasks and
+    /// mailers.
+    ///
+    /// # Errors
+    ///
+    /// See [`RouteTable::path`].
+    pub fn path<H, T>(&self, handler: H, params: impl PathParams) -> Result<String>
+    where
+        H: axum::handler::Handler<T, Self>,
+        T: 'static,
+    {
+        self.routes.path(handler, params)
+    }
+
+    /// The absolute URL of the route `handler` answers: `server.host` and
+    /// `server.port` from the config, then [`AppContext::path`].
+    ///
+    /// ```rust,ignore
+    /// let link = ctx.url_for(auth::verify, token)?; // "https://example.com/verify/abc"
+    /// ```
+    ///
+    /// # Errors
+    ///
+    /// See [`RouteTable::path`].
+    pub fn url_for<H, T>(&self, handler: H, params: impl PathParams) -> Result<String>
+    where
+        H: axum::handler::Handler<T, Self>,
+        T: 'static,
+    {
+        Ok(format!(
+            "{}{}",
+            self.config.server.full_url(),
+            self.routes.path(handler, params)?
+        ))
+    }
+}
+
 impl AppContextBuilder {
     /// Set the background-queue provider (default: none).
     pub fn queue_provider(mut self, queue_provider: Arc<bgworker::Queue>) -> Self {
@@ -476,6 +528,12 @@ impl AppContextBuilder {
         self.clock = Some(clock);
         self
     }
+    /// Set the route table (default: an empty one, which the router fills
+    /// when it is built).
+    pub fn routes(mut self, routes: RouteTable) -> Self {
+        self.routes = Some(routes);
+        self
+    }
     /// Finalize the [`AppContext`], filling any unset optional component with a
     /// no-op default.
     #[must_use]
@@ -498,6 +556,7 @@ impl AppContextBuilder {
                 .shared_store
                 .unwrap_or_else(|| Arc::new(SharedStore::default())),
             clock: self.clock.unwrap_or_default(),
+            routes: self.routes.unwrap_or_default(),
         }
     }
 }

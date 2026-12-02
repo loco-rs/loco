@@ -25,7 +25,7 @@ pub async fn POST(State(_ctx): State<AppContext>) -> Result<Response> {
 pub fn routes() -> Routes {
     Routes::new()
         .prefix("api/movies/")
-        .add("/", get(index))
-        .add("GET", get(GET))
-        .add("POST", get(POST))
+        .get("/", index)
+        .get("GET", GET)
+        .get("POST", POST)
 }

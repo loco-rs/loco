@@ -115,6 +115,28 @@ pub enum Resource {
     Wiring,
     /// Which `.env*` files fed config rendering, and whether they are safe.
     Dotenv,
+    /// Route conflicts (which stop the boot) and suspicious routes.
+    Routes,
+}
+
+/// The boot-time route check, without booting: every conflict the router
+/// would refuse, and the routes that are probably a mistake.
+#[must_use]
+pub fn check_routes<H: crate::app::Hooks>(app_context: &crate::app::AppContext) -> Check {
+    let entries = crate::boot::list_route_entries::<H>(app_context);
+    let report = crate::controller::route_table::check(&entries);
+    if !report.errors.is_empty() {
+        return Check {
+            status: CheckStatus::NotOk,
+            message: format!("routes: {} conflict(s)", report.errors.len()),
+            description: Some(report.error_message()),
+        };
+    }
+    Check {
+        status: CheckStatus::Ok,
+        message: format!("routes: {} routed, no conflicts", entries.len()),
+        description: (!report.warnings.is_empty()).then(|| report.warning_message()),
+    }
 }
 
 /// Represents the status of a resource check.
@@ -214,6 +236,7 @@ pub async fn run_all<H: crate::app::Hooks>(
 
     let dir = std::env::current_dir().unwrap_or_else(|_| std::path::PathBuf::from("."));
     checks.insert(Resource::Dotenv, check_dotenv(&dir, production));
+    checks.insert(Resource::Routes, check_routes::<H>(app_context));
 
     if production {
         checks.insert(

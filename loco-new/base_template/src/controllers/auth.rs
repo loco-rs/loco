@@ -74,7 +74,7 @@ async fn register(
 /// Verify register user. if the user not verified his email, he can't login to
 /// the system.
 #[debug_handler]
-async fn verify(State(ctx): State<AppContext>, Path(token): Path<String>) -> Result<Response> {
+pub async fn verify(State(ctx): State<AppContext>, Path(token): Path<String>) -> Result<Response> {
     let Ok(user) = users::Model::find_by_verification_token(&ctx.db, &token).await else {
         return unauthorized("invalid token");
     };
@@ -205,7 +205,7 @@ async fn magic_link(
 }
 
 /// Verifies a magic link token and authenticates the user.
-async fn magic_link_verify(
+pub async fn magic_link_verify(
     Path(token): Path<String>,
     State(ctx): State<AppContext>,
 ) -> Result<Response> {
@@ -261,13 +261,13 @@ async fn resend_verification_email(
 pub fn routes() -> Routes {
     Routes::new()
         .prefix("/api/auth")
-        .add("/register", post(register))
-        .add("/verify/{token}", get(verify))
-        .add("/login", post(login))
-        .add("/forgot", post(forgot))
-        .add("/reset", post(reset))
-        .add("/current", get(current))
-        .add("/magic-link", post(magic_link))
-        .add("/magic-link/{token}", get(magic_link_verify))
-        .add("/resend-verification-mail", post(resend_verification_email))
+        .post("/register", register)
+        .get("/verify/{token}", verify)
+        .post("/login", login)
+        .post("/forgot", forgot)
+        .post("/reset", reset)
+        .get("/current", current)
+        .post("/magic-link", magic_link)
+        .get("/magic-link/{token}", magic_link_verify)
+        .post("/resend-verification-mail", resend_verification_email)
 }

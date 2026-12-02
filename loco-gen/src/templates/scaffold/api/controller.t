@@ -102,9 +102,9 @@ async fn remove(
 pub fn routes() -> Routes {
     Routes::new()
         .prefix("/api/{{ snake_plural }}")
-        .add("/", get(list))
-        .add("/", post(create))
-        .add("/{id}", get(get_one))
-        .add("/{id}", put(update))
-        .add("/{id}", delete(remove))
+        .get("/", list)
+        .post("/", create)
+        .get("/{id}", get_one)
+        .put("/{id}", update)
+        .delete("/{id}", remove)
 }

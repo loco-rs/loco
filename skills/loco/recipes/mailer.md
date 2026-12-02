@@ -35,8 +35,13 @@ impl AuthMailer {
                 to: user.email.clone(),
                 locals: json!({
                     "name": user.name,
-                    "verifyToken": user.email_verification_token,
-                    "host": ctx.config.server.full_url(),
+                    // Built from the route, not typed out: see "Building URLs"
+                    // in `endpoint.md`. A mailer renders outside a request, so
+                    // the URL is made here and passed in.
+                    "verifyUrl": ctx.url_for(
+                        crate::controllers::auth::verify,
+                        user.email_verification_token.as_deref().unwrap_or_default(),
+                    )?,
                 }),
                 ..Default::default()
             },
@@ -74,7 +79,7 @@ Each is a Tera template rendered with `locals`:
 ```
 Welcome {{ name }}!
 
-Verify your address: {{ host }}/api/auth/verify/{{ verifyToken }}
+Verify your address: {{ verifyUrl }}
 ```
 
 ## Calling it
