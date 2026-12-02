@@ -213,3 +213,34 @@ async fn pages_false_disables() {
     ctx.config.errors.pages = false;
     assert!(!ErrorPages::new(&ctx).is_enabled());
 }
+
+/// The layer the default stack installs keeps the view engine it finds on the
+/// first browser request and renders every later page from it; API requests
+/// stay JSON throughout.
+#[tokio::test]
+async fn the_installed_layer_renders_from_its_cached_view() {
+    let ctx: AppContext = tests_cfg::app::get_app_context().await;
+    let (view, _tree) = view(&[("errors/404.html", PAGE_404)]);
+    let routes = Router::<AppContext>::new().route("/missing", get(missing));
+    let app = ErrorPages::new(&ctx)
+        .apply(routes)
+        .expect("apply error_pages")
+        .layer(Extension(ViewEngine::from(view)))
+        .with_state(ctx);
+
+    for _ in 0..2 {
+        let (status, content_type, body) =
+            call(app.clone(), get_with_accept("/missing", BROWSER_ACCEPT)).await;
+        assert_eq!(status, StatusCode::NOT_FOUND);
+        assert_eq!(content_type.as_deref(), Some("text/html; charset=utf-8"));
+        assert!(body.contains("<h1>page 404 not_found</h1>"), "{body}");
+
+        let (status, _, body) = call(
+            app.clone(),
+            get_with_accept("/missing", "application/json, text/html;q=0.1"),
+        )
+        .await;
+        assert_eq!(status, StatusCode::NOT_FOUND);
+        assert_eq!(body, plain_not_found_json().await);
+    }
+}

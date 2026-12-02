@@ -64,6 +64,9 @@ Points that are easy to get wrong:
 - `mailer::Args` is `..Default::default()`-friendly; `to` and `locals` are the
   fields you normally set.
 - `locals` is a `serde_json::Value` — those keys are what the template renders.
+- `ctx.url_for` works wherever the mail is sent from — a handler, a worker, a
+  task, a seed: boot fills the route table in every process. Only a context
+  you build by hand (not booted) has an empty one, and `url_for` then says so.
 
 ## Templates
 

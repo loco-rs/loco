@@ -305,8 +305,10 @@ All of these are runtime `Err`s (or one boot error) with the cause in the text:
 | `handler ... is routed at N paths` | The same handler answers several paths. Use `ctx.routes.path_at("<pattern>", params)`. |
 | `no route handler named ...` / `names N handlers` (Tera) | `to=` matched nothing, or more than one handler. Write more of the path: `to='admin::posts::show'`. |
 | `route ... has N parameters` / `has no ... parameter` / `needs a value for ...` / `the value for ... is empty` | The params do not match the `{..}` of the route. With several params pass `[(name, value), ..]`. An empty value (an unset `Option` unwrapped to `""`) is refused rather than linked. |
-| `the route table is empty until the router is built` / `path() reads the route table of the request being served` | No router has been built (a task, `Hooks::routes` itself), or the free `path()` ran outside a request: use `ctx.path` / `ctx.url_for`. |
-| boot: `route conflicts (N): ...` | Every conflict is listed. Two controllers route the same method and path, or two patterns overlap (`/{id}` vs `/{slug}`). Fix them all in one pass; `cargo loco routes` prints the same list without booting. |
+| `the route table is empty: it is filled at boot` | The context was not booted: it was made with `AppContext::builder` (set `.routes(..)`), or the call is inside `Hooks::routes` / `Hooks::after_context`, which run before the table is filled. Every booted process (server, worker, task, seed, scheduler) has a filled table. |
+| `path() reads the route table of the request being served` | The free `path()` ran outside a request (a worker, a task, a mailer): use `ctx.path` / `ctx.url_for`. |
+| `` has an empty, `.` or `..` path segment `` | A param value of `.` or `..` (or such a segment inside a `{*rest}` value) would be resolved away by the browser and link to another route. Validate the value before linking to it. |
+| boot: `route conflicts (N): ...` | Every conflict is listed. Two controllers route the same method and path, two patterns overlap (`/{id}` vs `/{slug}`), or a segment uses the axum 0.7 syntax (`/:id`, `/*rest`; write `/{id}`, `/{*rest}`). Fix them all in one pass; `cargo loco routes` prints the same list without booting. |
 
 A *compile* error at a `path(posts::show, ..)` call is the feature working:
 the handler was renamed, removed, or is private to its module (make it

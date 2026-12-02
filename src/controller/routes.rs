@@ -15,6 +15,25 @@ pub struct Routes {
     // pub version: Option<String>,
 }
 
+/// One route of a [`Routes`]: its path, its axum method router, and the
+/// verbs it answers.
+///
+/// The handler's identity (what [`path`](super::path) looks routes up by)
+/// is not a field here until 2.0; it travels in the
+/// [route journal](super::route_table::journal), which has three limits:
+///
+/// - a `Handler` built as a struct literal, or whose public fields are edited
+///   after a verb method (`.get(uri, handler)`) built it, has no identity, or,
+///   if it lands at a reused address with the same uri and verb, the old one;
+/// - a `Routes` built on another thread than the one that runs
+///   `Hooks::routes` has no identity (`Hooks::routes` is sync, so this only
+///   happens when you spawn a thread to build routes);
+/// - at most 4096 routes can be waiting, built but not yet added to
+///   `AppRoutes`; past that the oldest half lose their identity (a debug
+///   build warns when it happens).
+///
+/// A route without identity is still served; only `path()` cannot build its
+/// URL, and says so.
 #[derive(Default, Debug)]
 pub struct Handler {
     pub uri: String,

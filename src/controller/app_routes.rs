@@ -126,6 +126,13 @@ impl AppRoutes {
         for (controller, ids) in self.routes.iter().zip(&self.handler_ids) {
             for (handler, id) in controller.handlers.iter().zip(ids) {
                 let uri = full_uri(controller.prefix.as_ref(), &handler.uri);
+                if handler.actions.is_empty() {
+                    // `.add(uri, any(handler))`, or a method router whose
+                    // verbs cannot be read: still a route, and still in the
+                    // conflict check.
+                    entries.push(RouteEntry::new(RouteEntry::any_method(), uri, *id));
+                    continue;
+                }
                 for method in &handler.actions {
                     entries.push(RouteEntry::new(method.clone(), uri.clone(), *id));
                 }
@@ -331,9 +338,14 @@ impl AppRoutes {
         }
         route_table::log_report(&report);
         // `ctx.routes` is shared by every clone of the context, so filling it
-        // here fills it for the whole app. A table is filled once: a context
-        // that already built a router gets a table of its own for this one.
-        if let Some(entries) = ctx.routes.fill(entries) {
+        // here fills it for the whole app. `create_context` has usually filled
+        // it already, from these same routes: then it is kept, so every clone
+        // keeps seeing the table the router serves. A table is filled once,
+        // so a context whose table holds other routes (a test that builds a
+        // second router) gets a table of its own for this one.
+        if let Some(entries) = ctx.routes.fill(entries)
+            && ctx.routes.entries() != entries.as_slice()
+        {
             ctx.routes = RouteTable::filled(entries);
         }
 

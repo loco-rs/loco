@@ -35,6 +35,10 @@ server:
     # Refuses cross-site form posts (Rails' protect_from_forgery).
     forgery_protection:
       enable: true
+    # Off, as in production, so an unmatched URL gets `errors/404.html`
+    # (the fallback middleware would answer it with its own page).
+    fallback:
+      enable: false
   {%- elif settings.asset.kind == "client" %} 
     fallback:
       enable: false

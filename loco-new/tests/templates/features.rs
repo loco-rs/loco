@@ -47,15 +47,35 @@ fn test_cargo_toml_with_features() {
         &[
             toml::Value::String("foo".to_string()),
             toml::Value::String("bar".to_string()),
+            toml::Value::String("macros".to_string()),
         ],
     );
 }
 
+/// `macros` (`#[derive(HttpError)]`) is always on, whatever else is picked.
 #[test]
 fn test_cargo_toml_without_features() {
     let generator = run_generator(false, &[]);
     let content = assertion::toml::load(generator.path("Cargo.toml"));
-    assertion::toml::assert_path_is_empty(&content, &["dependencies", "loco-rs", "features"]);
+    assertion::toml::assert_path_value_eq_array(
+        &content,
+        &["dependencies", "loco-rs", "features"],
+        &[toml::Value::String("macros".to_string())],
+    );
+}
+
+#[test]
+fn test_cargo_toml_does_not_repeat_macros() {
+    let generator = run_generator(false, &["macros", "foo"]);
+    let content = assertion::toml::load(generator.path("Cargo.toml"));
+    assertion::toml::assert_path_value_eq_array(
+        &content,
+        &["dependencies", "loco-rs", "features"],
+        &[
+            toml::Value::String("macros".to_string()),
+            toml::Value::String("foo".to_string()),
+        ],
+    );
 }
 
 /// Generated apps test with `testing-core`. The full `testing` feature pulls in

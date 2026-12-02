@@ -4,6 +4,9 @@
         {%- set_global feature_list = feature_list | concat(with=['"' ~ name ~ '"']) -%}
     {%- endfor -%}
 {%- endif -%}
+{%- if settings.features.names is not containing("macros") -%}
+    {%- set_global feature_list = feature_list | concat(with=['"macros"']) -%}
+{%- endif -%}
 [workspace]
 
 [package]
