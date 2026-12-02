@@ -11,7 +11,7 @@ area = "persistence"
 ruby = "test_saving_a_changed_record_updates_its_timestamp"
 class = "TimestampTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "timestamp__test_saving_a_unchanged_record_doesnt_update_its_timestamp"
@@ -20,7 +20,7 @@ area = "persistence"
 ruby = "test_saving_a_unchanged_record_doesnt_update_its_timestamp"
 class = "TimestampTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "timestamp__test_touching_a_record_updates_its_timestamp"
@@ -29,7 +29,7 @@ area = "persistence"
 ruby = "test_touching_a_record_updates_its_timestamp"
 class = "TimestampTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "timestamp__test_touching_a_record_with_default_scope_that_excludes_it_updates_its_timestamp"
@@ -38,7 +38,7 @@ area = "persistence"
 ruby = "test_touching_a_record_with_default_scope_that_excludes_it_updates_its_timestamp"
 class = "TimestampTest"
 kind = "def"
-status = "untriaged"
+status = "na(R06)"
 
 [[test]]
 id = "timestamp__test_saving_when_record_timestamps_is_false_doesnt_update_its_timestamp"
@@ -47,7 +47,7 @@ area = "persistence"
 ruby = "test_saving_when_record_timestamps_is_false_doesnt_update_its_timestamp"
 class = "TimestampTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "timestamp__test_saving_when_instance_record_timestamps_is_false_doesnt_update_its_timestamp"
@@ -56,7 +56,7 @@ area = "persistence"
 ruby = "test_saving_when_instance_record_timestamps_is_false_doesnt_update_its_timestamp"
 class = "TimestampTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "timestamp__test_touching_updates_timestamp_with_given_time"
@@ -65,7 +65,7 @@ area = "persistence"
 ruby = "test_touching_updates_timestamp_with_given_time"
 class = "TimestampTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "timestamp__test_touching_an_attribute_updates_timestamp"
@@ -74,7 +74,7 @@ area = "persistence"
 ruby = "test_touching_an_attribute_updates_timestamp"
 class = "TimestampTest"
 kind = "def"
-status = "untriaged"
+status = "deferred(touch_columns)"
 
 [[test]]
 id = "timestamp__test_touching_update_at_attribute_as_symbol_updates_timestamp"
@@ -83,7 +83,7 @@ area = "persistence"
 ruby = "test_touching_update_at_attribute_as_symbol_updates_timestamp"
 class = "TimestampTest"
 kind = "def"
-status = "untriaged"
+status = "deferred(touch_columns)"
 
 [[test]]
 id = "timestamp__test_touching_an_attribute_updates_it"
@@ -92,7 +92,7 @@ area = "persistence"
 ruby = "test_touching_an_attribute_updates_it"
 class = "TimestampTest"
 kind = "def"
-status = "untriaged"
+status = "deferred(touch_columns)"
 
 [[test]]
 id = "timestamp__test_touching_an_attribute_updates_timestamp_with_given_time"
@@ -101,7 +101,7 @@ area = "persistence"
 ruby = "test_touching_an_attribute_updates_timestamp_with_given_time"
 class = "TimestampTest"
 kind = "def"
-status = "untriaged"
+status = "deferred(touch_columns)"
 
 [[test]]
 id = "timestamp__test_touching_many_attributes_updates_them"
@@ -110,7 +110,7 @@ area = "persistence"
 ruby = "test_touching_many_attributes_updates_them"
 class = "TimestampTest"
 kind = "def"
-status = "untriaged"
+status = "deferred(touch_columns)"
 
 [[test]]
 id = "timestamp__test_touching_a_record_without_timestamps_is_unexceptional"
@@ -119,7 +119,7 @@ area = "persistence"
 ruby = "test_touching_a_record_without_timestamps_is_unexceptional"
 class = "TimestampTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "timestamp__test_touching_a_no_touching_object"
@@ -128,7 +128,7 @@ area = "persistence"
 ruby = "test_touching_a_no_touching_object"
 class = "TimestampTest"
 kind = "def"
-status = "untriaged"
+status = "na(R07)"
 
 [[test]]
 id = "timestamp__test_touching_related_objects"
@@ -137,7 +137,7 @@ area = "persistence"
 ruby = "test_touching_related_objects"
 class = "TimestampTest"
 kind = "def"
-status = "untriaged"
+status = "na(R07)"
 
 [[test]]
 id = "timestamp__test_global_no_touching"
@@ -146,7 +146,7 @@ area = "persistence"
 ruby = "test_global_no_touching"
 class = "TimestampTest"
 kind = "def"
-status = "untriaged"
+status = "na(R07)"
 
 [[test]]
 id = "timestamp__test_no_touching_threadsafe"
@@ -155,7 +155,7 @@ area = "persistence"
 ruby = "test_no_touching_threadsafe"
 class = "TimestampTest"
 kind = "def"
-status = "untriaged"
+status = "na(R07)"
 
 [[test]]
 id = "timestamp__test_no_touching_with_callbacks"
@@ -164,7 +164,7 @@ area = "persistence"
 ruby = "test_no_touching_with_callbacks"
 class = "TimestampTest"
 kind = "def"
-status = "untriaged"
+status = "na(R07)"
 
 [[test]]
 id = "timestamp__test_saving_an_unchanged_record_with_a_mutating_before_save_callback_updates_its_timestamp"
@@ -173,7 +173,7 @@ area = "persistence"
 ruby = "test_saving_an_unchanged_record_with_a_mutating_before_save_callback_updates_its_timestamp"
 class = "TimestampTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "timestamp__test_saving_an_unchanged_record_with_a_mutating_before_update_callback_updates_its_timestamp"
@@ -182,7 +182,7 @@ area = "persistence"
 ruby = "test_saving_an_unchanged_record_with_a_mutating_before_update_callback_updates_its_timestamp"
 class = "TimestampTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "timestamp__test_saving_an_unchanged_record_with_a_non_mutating_before_update_callback_does_not_update_its_timestamp"
@@ -191,7 +191,7 @@ area = "persistence"
 ruby = "test_saving_an_unchanged_record_with_a_non_mutating_before_update_callback_does_not_update_its_timestamp"
 class = "TimestampTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "timestamp__test_saving_a_record_with_a_belongs_to_that_specifies_touching_the_parent_should_update_the_parent_updated_at"
@@ -200,7 +200,7 @@ area = "persistence"
 ruby = "test_saving_a_record_with_a_belongs_to_that_specifies_touching_the_parent_should_update_the_parent_updated_at"
 class = "TimestampTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "timestamp__test_destroying_a_record_with_a_belongs_to_that_specifies_touching_the_parent_should_update_the_parent_updated_at"
@@ -209,7 +209,7 @@ area = "persistence"
 ruby = "test_destroying_a_record_with_a_belongs_to_that_specifies_touching_the_parent_should_update_the_parent_updated_at"
 class = "TimestampTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "timestamp__test_saving_a_new_record_belonging_to_invalid_parent_with_touch_should_not_raise_exception"
@@ -218,7 +218,7 @@ area = "persistence"
 ruby = "test_saving_a_new_record_belonging_to_invalid_parent_with_touch_should_not_raise_exception"
 class = "TimestampTest"
 kind = "def"
-status = "untriaged"
+status = "na(R18)"
 
 [[test]]
 id = "timestamp__test_saving_a_record_with_a_belongs_to_that_specifies_touching_a_specific_attribute_the_parent_should_update_that_attribute"
@@ -227,7 +227,7 @@ area = "persistence"
 ruby = "test_saving_a_record_with_a_belongs_to_that_specifies_touching_a_specific_attribute_the_parent_should_update_that_attribute"
 class = "TimestampTest"
 kind = "def"
-status = "untriaged"
+status = "deferred(touch_columns)"
 
 [[test]]
 id = "timestamp__test_touching_a_record_with_a_belongs_to_that_uses_a_counter_cache_should_update_the_parent"
@@ -236,7 +236,7 @@ area = "persistence"
 ruby = "test_touching_a_record_with_a_belongs_to_that_uses_a_counter_cache_should_update_the_parent"
 class = "TimestampTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "timestamp__test_touching_a_record_touches_parent_record_and_grandparent_record"
@@ -245,7 +245,7 @@ area = "persistence"
 ruby = "test_touching_a_record_touches_parent_record_and_grandparent_record"
 class = "TimestampTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "timestamp__test_touching_a_record_touches_polymorphic_record"
@@ -254,7 +254,7 @@ area = "persistence"
 ruby = "test_touching_a_record_touches_polymorphic_record"
 class = "TimestampTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "timestamp__test_changing_parent_of_a_record_touches_both_new_and_old_parent_record"
@@ -263,7 +263,7 @@ area = "persistence"
 ruby = "test_changing_parent_of_a_record_touches_both_new_and_old_parent_record"
 class = "TimestampTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "timestamp__test_changing_parent_of_a_record_touches_both_new_and_old_polymorphic_parent_record_changes_within_same_class"
@@ -272,7 +272,7 @@ area = "persistence"
 ruby = "test_changing_parent_of_a_record_touches_both_new_and_old_polymorphic_parent_record_changes_within_same_class"
 class = "TimestampTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "timestamp__test_changing_parent_of_a_record_touches_both_new_and_old_polymorphic_parent_record_changes_with_other_class"
@@ -281,7 +281,7 @@ area = "persistence"
 ruby = "test_changing_parent_of_a_record_touches_both_new_and_old_polymorphic_parent_record_changes_with_other_class"
 class = "TimestampTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "timestamp__test_clearing_association_touches_the_old_record"
@@ -290,7 +290,7 @@ area = "persistence"
 ruby = "test_clearing_association_touches_the_old_record"
 class = "TimestampTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "timestamp__test_timestamp_column_values_are_present_in_create_callbacks"
@@ -299,7 +299,7 @@ area = "persistence"
 ruby = "test_timestamp_column_values_are_present_in_create_callbacks"
 class = "TimestampTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "timestamp__test_timestamp_column_values_are_present_in_update_callbacks"
@@ -308,7 +308,7 @@ area = "persistence"
 ruby = "test_timestamp_column_values_are_present_in_update_callbacks"
 class = "TimestampTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "timestamp__test_timestamp_column_values_are_present_in_save_callbacks"
@@ -317,7 +317,7 @@ area = "persistence"
 ruby = "test_timestamp_column_values_are_present_in_save_callbacks"
 class = "TimestampTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "timestamp__test_timestamp_attributes_for_create_in_model"
@@ -326,7 +326,7 @@ area = "persistence"
 ruby = "test_timestamp_attributes_for_create_in_model"
 class = "TimestampTest"
 kind = "def"
-status = "untriaged"
+status = "na(R10)"
 
 [[test]]
 id = "timestamp__test_timestamp_attributes_for_update_in_model"
@@ -335,7 +335,7 @@ area = "persistence"
 ruby = "test_timestamp_attributes_for_update_in_model"
 class = "TimestampTest"
 kind = "def"
-status = "untriaged"
+status = "na(R10)"
 
 [[test]]
 id = "timestamp__test_all_timestamp_attributes_in_model"
@@ -344,7 +344,7 @@ area = "persistence"
 ruby = "test_all_timestamp_attributes_in_model"
 class = "TimestampTest"
 kind = "def"
-status = "untriaged"
+status = "na(R10)"
 
 [[test]]
 id = "timestamp__test_saving_cpk_record_with_touching_should_touch_parent"
@@ -353,7 +353,7 @@ area = "persistence"
 ruby = "test_saving_cpk_record_with_touching_should_touch_parent"
 class = "TimestampTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "timestamp__test_destroying_cpk_record_with_touching_should_touch_parent"
@@ -362,7 +362,7 @@ area = "persistence"
 ruby = "test_destroying_cpk_record_with_touching_should_touch_parent"
 class = "TimestampTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "timestamp__test_changing_cpk_parent_touches_both_new_and_old_parent_when_one_fk_component_changes"
@@ -371,7 +371,7 @@ area = "persistence"
 ruby = "test_changing_cpk_parent_touches_both_new_and_old_parent_when_one_fk_component_changes"
 class = "TimestampTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "timestamp__test_changing_cpk_parent_touches_both_new_and_old_parent_when_all_fk_components_change"
@@ -380,7 +380,7 @@ area = "persistence"
 ruby = "test_changing_cpk_parent_touches_both_new_and_old_parent_when_all_fk_components_change"
 class = "TimestampTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "timestamp__test_do_not_write_timestamps_on_save_if_they_are_not_attributes"
@@ -389,7 +389,7 @@ area = "persistence"
 ruby = "test_do_not_write_timestamps_on_save_if_they_are_not_attributes"
 class = "TimestampsWithoutTransactionTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "timestamp__test_index_is_created_for_both_timestamps"
@@ -398,4 +398,4 @@ area = "persistence"
 ruby = "test_index_is_created_for_both_timestamps"
 class = "TimestampsWithoutTransactionTest"
 kind = "def"
-status = "untriaged"
+status = "deferred(timestamps_index)"
