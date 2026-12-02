@@ -230,6 +230,8 @@ pub(crate) fn unseal_at<T: DeserializeOwned>(text: &str, now: i64) -> Option<T> 
 #[derive(Debug, Clone)]
 pub struct SignedCookies {
     jar: SignedCookieJar,
+    /// Kept for values Loco encrypts itself (the flash cookie).
+    key: Key,
     options: CookieOptions,
 }
 
@@ -238,7 +240,8 @@ impl SignedCookies {
     #[must_use]
     pub fn from_headers(headers: &axum::http::HeaderMap, key: Key, options: CookieOptions) -> Self {
         Self {
-            jar: SignedCookieJar::from_headers(headers, key),
+            jar: SignedCookieJar::from_headers(headers, key.clone()),
+            key,
             options,
         }
     }
@@ -269,6 +272,11 @@ impl SignedCookies {
     #[must_use]
     pub const fn options(&self) -> &CookieOptions {
         &self.options
+    }
+
+    /// The key this jar signs with.
+    pub(crate) const fn key(&self) -> &Key {
+        &self.key
     }
 
     /// The underlying axum-extra jar.

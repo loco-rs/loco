@@ -109,3 +109,80 @@ async fn cache_entries_expire_when_the_clock_travels() {
 
     handle.abort();
 }
+
+/// Sessions end when the clock passes their expiry: the cookie store's
+/// sealed expiry (`max_age`) and the database store's `ttl` alike, seen by
+/// `CurrentUser` and `MaybeCurrentUser` on a real request.
+#[cfg(all(feature = "auth_session", feature = "with-db"))]
+mod session_expiry {
+    use loco_rs::{
+        auth::session::{CurrentUser, MaybeCurrentUser, Session},
+        config::{Auth, SessionConfig, SessionStoreKind},
+        controller::AppRoutes,
+        prelude::*,
+        tests_cfg::db::AppHook,
+        TestServer,
+    };
+
+    async fn login(session: Session) -> Result<Response> {
+        Ok((session.renew().set_user_id("alice"), format::text("in")?).into_response())
+    }
+
+    async fn me(CurrentUser(id): CurrentUser<String>) -> Result<Response> {
+        format::text(&id)
+    }
+
+    async fn maybe(MaybeCurrentUser(id): MaybeCurrentUser<String>) -> Result<Response> {
+        format::text(id.as_deref().unwrap_or("anonymous"))
+    }
+
+    async fn app(store: SessionStoreKind) -> (TestServer, Clock) {
+        let mut ctx = loco_rs::tests_cfg::app::get_app_context().await;
+        ctx.config.auth = Some(Auth {
+            session: Some(SessionConfig {
+                secret: Some("an-integration-test-secret-that-is-long-enough".to_string()),
+                store,
+                max_age: Some(60),
+                ttl: Some(60),
+                ..Default::default()
+            }),
+            ..Default::default()
+        });
+        let clock = ctx.clock.clone();
+        let router = AppRoutes::empty()
+            .add_route(
+                Routes::new()
+                    .add("/login", get(login))
+                    .add("/me", get(me))
+                    .add("/maybe", get(maybe)),
+            )
+            .to_router::<AppHook>(ctx, axum::Router::new())
+            .unwrap();
+        let server = TestServer::builder().save_cookies().build(router).unwrap();
+        (server, clock)
+    }
+
+    async fn expires_when_the_clock_travels(store: SessionStoreKind) {
+        let (server, clock) = app(store).await;
+        clock.freeze();
+        server.get("/login").await.assert_text("in");
+        server.get("/me").await.assert_text("alice");
+
+        clock.travel(chrono::Duration::seconds(30));
+        server.get("/maybe").await.assert_text("alice");
+
+        clock.travel(chrono::Duration::seconds(61));
+        server.get("/me").await.assert_status_unauthorized();
+        server.get("/maybe").await.assert_text("anonymous");
+    }
+
+    #[tokio::test]
+    async fn a_cookie_session_expires_when_the_clock_travels() {
+        expires_when_the_clock_travels(SessionStoreKind::Cookie).await;
+    }
+
+    #[tokio::test]
+    async fn a_database_session_expires_when_the_clock_travels() {
+        expires_when_the_clock_travels(SessionStoreKind::Database).await;
+    }
+}

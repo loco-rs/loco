@@ -80,7 +80,21 @@ async fn login(session: Session) -> Result<Response> {
     Ok((session.renew().set_user_id("alice"), format::text("in")?).into_response())
 }
 
+async fn logout(session: Session) -> Result<Response> {
+    Ok((session.clear(), format::redirect("/page")?).into_response())
+}
+
+/// Shows the held flash and flashes something new in the same response.
+async fn page_and_flash(session: Session) -> Result<Response> {
+    let session = session.flash("alert", "Fresh news")?;
+    Ok((session, page().await?).into_response())
+}
+
 async fn app(configure: impl FnOnce(&mut SessionConfig)) -> TestServer {
+    app_with_ctx(configure).await.0
+}
+
+async fn app_with_ctx(configure: impl FnOnce(&mut SessionConfig)) -> (TestServer, AppContext) {
     let mut ctx = loco_rs::tests_cfg::app::get_app_context().await;
     let mut session = SessionConfig {
         secret: Some("an-integration-test-secret-that-is-long-enough".to_string()),
@@ -101,11 +115,14 @@ async fn app(configure: impl FnOnce(&mut SessionConfig)) -> TestServer {
                 .add("/api", get(api))
                 .add("/posts", post(create))
                 .add("/extracted", get(extracted))
-                .add("/login", get(login)),
+                .add("/login", get(login))
+                .add("/logout", get(logout))
+                .add("/page_and_flash", get(page_and_flash)),
         )
         .to_router::<AppHook>(ctx.clone(), axum::Router::new())
         .unwrap();
-    TestServer::builder().save_cookies().build(router).unwrap()
+    let server = TestServer::builder().save_cookies().build(router).unwrap();
+    (server, ctx)
 }
 
 fn set_cookies(headers: &axum::http::HeaderMap) -> Vec<String> {
@@ -213,10 +230,29 @@ async fn the_extractor_sees_the_flash() {
     server.get("/extracted").await.assert_text("Post created");
 }
 
+async fn scalar(ctx: &AppContext, sql: &str) -> i64 {
+    use sea_orm::{ConnectionTrait, Statement};
+
+    let row = ctx
+        .db
+        .query_one_raw(Statement::from_string(
+            ctx.db.get_database_backend(),
+            sql.to_string(),
+        ))
+        .await
+        .unwrap()
+        .unwrap();
+    row.try_get_by_index(0).unwrap()
+}
+
 #[tokio::test]
 async fn a_flash_only_response_does_not_rewrite_a_server_side_session() {
-    let server = app(|s| s.store = SessionStoreKind::Database).await;
+    let (server, ctx) = app_with_ctx(|s| s.store = SessionStoreKind::Database).await;
+    ctx.clock.freeze();
     server.get("/login").await;
+    let expires_at = scalar(&ctx, "SELECT expires_at FROM loco_sessions").await;
+    // A rewrite now would move the expiry by as much.
+    ctx.clock.travel(chrono::Duration::seconds(10));
 
     let res = server.get("/notice").await;
     let names: Vec<String> = set_cookies(res.headers())
@@ -228,6 +264,184 @@ async fn a_flash_only_response_does_not_rewrite_a_server_side_session() {
         ["loco_session_flash"],
         "the session cookie is untouched"
     );
+    assert_eq!(
+        scalar(&ctx, "SELECT expires_at FROM loco_sessions").await,
+        expires_at,
+        "the stored session is not rewritten"
+    );
 
     assert!(server.get("/page").await.text().contains("Post created"));
+    assert_eq!(
+        scalar(&ctx, "SELECT expires_at FROM loco_sessions").await,
+        expires_at,
+        "nor is it when the page consumes the flash"
+    );
+}
+
+#[tokio::test]
+async fn head_and_prefetch_requests_do_not_consume_the_flash() {
+    let server = app(|_| {}).await;
+    server.get("/notice").await;
+
+    let head = server.method(axum::http::Method::HEAD, "/page").await;
+    assert!(set_cookies(head.headers()).is_empty(), "HEAD keeps it");
+    for (name, value) in [
+        ("Sec-Purpose", "prefetch"),
+        ("Purpose", "prefetch"),
+        ("X-Sec-Purpose", "prefetch"),
+    ] {
+        let prefetch = server.get("/page").add_header(name, value).await;
+        assert!(
+            set_cookies(prefetch.headers()).is_empty(),
+            "{name}: {value} keeps it"
+        );
+    }
+
+    assert!(server.get("/page").await.text().contains("Post created"));
+    assert!(!server.get("/page").await.text().contains("Post created"));
+}
+
+#[tokio::test]
+async fn a_page_that_shows_a_flash_and_flashes_again_shows_each_once() {
+    let server = app(|_| {}).await;
+    server.get("/notice").await;
+
+    let shown = server.get("/page_and_flash").await.text();
+    assert!(shown.contains("Post created"), "{shown}");
+
+    let next = server.get("/page").await.text();
+    assert!(next.contains("Fresh news"), "{next}");
+    assert!(!next.contains("Post created"), "shown once: {next}");
+
+    assert!(!server.get("/page").await.text().contains("Fresh news"));
+}
+
+#[tokio::test]
+async fn signing_out_drops_a_flash_not_yet_shown() {
+    let server = app(|_| {}).await;
+    server
+        .post("/posts")
+        .form(&PostParams {
+            title: "ab".to_string(),
+            password: String::new(),
+        })
+        .await;
+
+    let out = server.get("/logout").await;
+    assert!(set_cookies(out.headers())
+        .iter()
+        .any(|c| c.starts_with("loco_session_flash=;")));
+    let html = server.get("/page").await.text();
+    assert!(!html.contains("is too short"), "{html}");
+    assert!(!html.contains(r#"value="ab""#), "{html}");
+}
+
+#[tokio::test]
+async fn nested_secrets_never_reach_the_flash() {
+    #[derive(Serialize)]
+    struct Card {
+        holder: String,
+        cvc: String,
+    }
+    #[derive(Serialize)]
+    struct Signup {
+        title: String,
+        api_token: String,
+        card: Card,
+    }
+
+    #[allow(clippy::items_after_statements)]
+    async fn signup(session: Session) -> Result<Response> {
+        let session = session.flash_input(&Signup {
+            title: "ab".to_string(),
+            api_token: "tok-123".to_string(),
+            card: Card {
+                holder: "Ann".to_string(),
+                cvc: "987".to_string(),
+            },
+        })?;
+        Ok((session, format::redirect("/extracted")?).into_response())
+    }
+    #[allow(clippy::items_after_statements)]
+    async fn show(flash: Flash) -> Result<Response> {
+        format::json(serde_json::json!({
+            "title": flash.old("title"),
+            "api_token": flash.old("api_token"),
+            "card": flash.old("card"),
+        }))
+    }
+
+    let mut ctx = loco_rs::tests_cfg::app::get_app_context().await;
+    ctx.config.auth = Some(Auth {
+        session: Some(SessionConfig {
+            secret: Some("an-integration-test-secret-that-is-long-enough".to_string()),
+            ..Default::default()
+        }),
+        ..Default::default()
+    });
+    let router = AppRoutes::empty()
+        .add_route(
+            Routes::new()
+                .add("/signup", get(signup))
+                .add("/extracted", get(show)),
+        )
+        .to_router::<AppHook>(ctx, axum::Router::new())
+        .unwrap();
+    let server = TestServer::builder().save_cookies().build(router).unwrap();
+
+    let res = server.get("/signup").await;
+    assert!(!set_cookies(res.headers()).concat().contains("tok-123"));
+    let shown: serde_json::Value = server.get("/extracted").await.json();
+    assert_eq!(
+        shown,
+        serde_json::json!({
+            "title": "ab",
+            "api_token": null,
+            "card": { "holder": "Ann" },
+        })
+    );
+}
+
+// ---- the redis store --------------------------------------------------------
+
+#[cfg(feature = "cache_redis")]
+mod on_redis {
+    use testcontainers::{
+        core::{ContainerPort, WaitFor},
+        runners::AsyncRunner,
+        GenericImage,
+    };
+
+    use super::*;
+
+    #[tokio::test]
+    async fn a_flash_works_the_same_on_the_redis_store() {
+        let container = GenericImage::new("redis", "7-alpine")
+            .with_exposed_port(ContainerPort::Tcp(6379))
+            .with_wait_for(WaitFor::message_on_stdout("Ready to accept connections"))
+            .start()
+            .await
+            .expect("start redis");
+        let port = container
+            .get_host_port_ipv4(6379)
+            .await
+            .expect("redis port");
+        let url = format!("redis://127.0.0.1:{port}");
+        let server = app(move |s| {
+            s.store = SessionStoreKind::Redis;
+            s.redis_uri = Some(url);
+        })
+        .await;
+        server.get("/login").await.assert_text("in");
+
+        let res = server.get("/notice").await;
+        let names: Vec<String> = set_cookies(res.headers())
+            .iter()
+            .filter_map(|c| c.split('=').next().map(str::to_string))
+            .collect();
+        assert_eq!(names, ["loco_session_flash"]);
+
+        assert!(server.get("/page").await.text().contains("Post created"));
+        assert!(!server.get("/page").await.text().contains("Post created"));
+    }
 }

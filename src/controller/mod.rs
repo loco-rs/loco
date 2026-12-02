@@ -65,6 +65,7 @@
 //! }
 //! ```
 
+pub(crate) use app_routes::scope_requests;
 pub use app_routes::{AppRoutes, ListRoutes};
 use axum::{
     extract::FromRequest,

@@ -90,7 +90,7 @@ impl TeraView {
     fn assemble(
         mut post_process: impl FnMut(&mut tera::Tera) -> Result<()> + Send + Sync + 'static,
     ) -> Result<Self> {
-        let mut tera = crate::tera::instance();
+        let mut tera = crate::tera::view_instance();
         post_process(&mut tera)?;
         Self::load_templates_into_tera(&mut tera)?;
 

@@ -62,10 +62,7 @@ fn register_functions(tera: &mut Tera) {
 /// Tera instances. Not on the config renderer: no request is in scope there.
 fn register_app_functions(tera: &mut Tera) {
     #[cfg(feature = "auth_session")]
-    {
-        crate::controller::middleware::forgery_protection::tera_functions::register(tera);
-        crate::controller::middleware::flash::tera_functions::register(tera);
-    }
+    crate::controller::middleware::forgery_protection::tera_functions::register(tera);
     // `path(to='posts::show', id=7)`: the route table, by handler name.
     crate::controller::route_table::tera_functions::register(tera);
 }
@@ -80,6 +77,18 @@ pub fn instance() -> Tera {
     register_functions(&mut tera);
     register_app_functions(&mut tera);
     crate::controller::views::tera_builtins::filters::register_filters(&mut tera);
+    tera
+}
+
+/// [`instance`] plus the helpers that only mean something on a page:
+/// `flash()`, `old()` and `field_errors()`. The view engines use this; a
+/// mailer template has no flash to show, so it does not get them.
+#[must_use]
+pub fn view_instance() -> Tera {
+    #[allow(unused_mut)] // nothing to add without `auth_session`
+    let mut tera = instance();
+    #[cfg(feature = "auth_session")]
+    crate::controller::middleware::flash::tera_functions::register(&mut tera);
     tera
 }
 

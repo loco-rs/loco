@@ -372,18 +372,29 @@ impl AppRoutes {
         //
         // The same layer scopes the `errors:` config, which
         // `IntoResponse for Error` reads to pick the validation response,
-        // and the route table `path()` reads.
-        app = app.layer(from_fn_with_state(
-            RequestScope {
-                clock: ctx.clock.clone(),
-                errors: Arc::new(ctx.config.errors.clone()),
-                routes: ctx.routes.clone(),
-            },
-            scope_request,
-        ));
+        // and the route table `path()` reads. Boot applies it once more
+        // after `after_routes`, for routes and layers added there.
+        app = scope_requests(app, &ctx);
         let router = app.with_state(ctx);
         Ok(router)
     }
+}
+
+/// Runs every request `router` serves (so far) inside [`scope_request`]
+/// with `ctx`'s clock, `errors:` config and route table. Nesting is harmless:
+/// the innermost scope wins, and it holds the same values.
+pub(crate) fn scope_requests<S>(router: AXRouter<S>, ctx: &AppContext) -> AXRouter<S>
+where
+    S: Clone + Send + Sync + 'static,
+{
+    router.layer(from_fn_with_state(
+        RequestScope {
+            clock: ctx.clock.clone(),
+            errors: Arc::new(ctx.config.errors.clone()),
+            routes: ctx.routes.clone(),
+        },
+        scope_request,
+    ))
 }
 
 /// What every request runs inside of; see [`scope_request`].

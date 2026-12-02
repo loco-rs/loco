@@ -62,7 +62,7 @@ pub fn template<S>(template: &str, data: S) -> Result<String>
 where
     S: Serialize,
 {
-    let tera = crate::tera::instance();
+    let tera = crate::tera::view_instance();
     // Not autoescaped: this renders an arbitrary caller-supplied string with no
     // filename to infer a content type from, matching what Tera 1 did here (its
     // `render_str` named the template `__tera_one_off`, which matched no
