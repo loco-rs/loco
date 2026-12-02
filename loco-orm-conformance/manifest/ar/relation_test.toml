@@ -11,7 +11,7 @@ area = "querying"
 ruby = "test_construction"
 class = "ActiveRecord::RelationTest"
 kind = "def"
-status = "untriaged"
+status = "na(R12)"
 
 [[test]]
 id = "relation__test_responds_to_model_and_returns_klass"
@@ -20,7 +20,7 @@ area = "querying"
 ruby = "test_responds_to_model_and_returns_klass"
 class = "ActiveRecord::RelationTest"
 kind = "def"
-status = "untriaged"
+status = "na(R12)"
 
 [[test]]
 id = "relation__test_initialize_single_values"
@@ -29,7 +29,7 @@ area = "querying"
 ruby = "test_initialize_single_values"
 class = "ActiveRecord::RelationTest"
 kind = "def"
-status = "untriaged"
+status = "na(R12)"
 
 [[test]]
 id = "relation__test_multi_value_initialize"
@@ -38,7 +38,7 @@ area = "querying"
 ruby = "test_multi_value_initialize"
 class = "ActiveRecord::RelationTest"
 kind = "def"
-status = "untriaged"
+status = "na(R12)"
 
 [[test]]
 id = "relation__test_multi_values_deduplication_with_merge"
@@ -47,7 +47,7 @@ area = "querying"
 ruby = "test_multi_values_deduplication_with_merge"
 class = "ActiveRecord::RelationTest"
 kind = "def"
-status = "untriaged"
+status = "na(R12)"
 
 [[test]]
 id = "relation__test_extensions"
@@ -56,7 +56,7 @@ area = "querying"
 ruby = "test_extensions"
 class = "ActiveRecord::RelationTest"
 kind = "def"
-status = "untriaged"
+status = "na(R12)"
 
 [[test]]
 id = "relation__test_empty_where_values_hash"
@@ -65,7 +65,7 @@ area = "querying"
 ruby = "test_empty_where_values_hash"
 class = "ActiveRecord::RelationTest"
 kind = "def"
-status = "untriaged"
+status = "na(R12)"
 
 [[test]]
 id = "relation__test_where_values_hash_with_in_clause"
@@ -74,7 +74,7 @@ area = "querying"
 ruby = "test_where_values_hash_with_in_clause"
 class = "ActiveRecord::RelationTest"
 kind = "def"
-status = "untriaged"
+status = "na(R12)"
 
 [[test]]
 id = "relation__test_has_values"
@@ -83,7 +83,7 @@ area = "querying"
 ruby = "test_has_values"
 class = "ActiveRecord::RelationTest"
 kind = "def"
-status = "untriaged"
+status = "na(R12)"
 
 [[test]]
 id = "relation__test_values_wrong_table"
@@ -92,7 +92,7 @@ area = "querying"
 ruby = "test_values_wrong_table"
 class = "ActiveRecord::RelationTest"
 kind = "def"
-status = "untriaged"
+status = "na(R12)"
 
 [[test]]
 id = "relation__test_tree_is_not_traversed"
@@ -101,7 +101,7 @@ area = "querying"
 ruby = "test_tree_is_not_traversed"
 class = "ActiveRecord::RelationTest"
 kind = "def"
-status = "untriaged"
+status = "na(R12)"
 
 [[test]]
 id = "relation__test_scope_for_create"
@@ -110,7 +110,8 @@ area = "querying"
 ruby = "test_scope_for_create"
 class = "ActiveRecord::RelationTest"
 kind = "def"
-status = "untriaged"
+status = "na(R17)"
+decision = "D53"
 
 [[test]]
 id = "relation__test_create_with_value"
@@ -119,7 +120,8 @@ area = "querying"
 ruby = "test_create_with_value"
 class = "ActiveRecord::RelationTest"
 kind = "def"
-status = "untriaged"
+status = "na(R17)"
+decision = "D53"
 
 [[test]]
 id = "relation__test_create_with_value_with_wheres"
@@ -128,7 +130,8 @@ area = "querying"
 ruby = "test_create_with_value_with_wheres"
 class = "ActiveRecord::RelationTest"
 kind = "def"
-status = "untriaged"
+status = "na(R17)"
+decision = "D53"
 
 [[test]]
 id = "relation__test_empty_scope"
@@ -137,7 +140,7 @@ area = "querying"
 ruby = "test_empty_scope"
 class = "ActiveRecord::RelationTest"
 kind = "def"
-status = "untriaged"
+status = "na(R12)"
 
 [[test]]
 id = "relation__test_bad_constants_raise_errors"
@@ -146,7 +149,7 @@ area = "querying"
 ruby = "test_bad_constants_raise_errors"
 class = "ActiveRecord::RelationTest"
 kind = "def"
-status = "untriaged"
+status = "na(R09)"
 
 [[test]]
 id = "relation__test_empty_eager_loading"
@@ -155,7 +158,7 @@ area = "querying"
 ruby = "test_empty_eager_loading?"
 class = "ActiveRecord::RelationTest"
 kind = "def"
-status = "untriaged"
+status = "na(R12)"
 
 [[test]]
 id = "relation__test_eager_load_values"
@@ -164,7 +167,7 @@ area = "querying"
 ruby = "test_eager_load_values"
 class = "ActiveRecord::RelationTest"
 kind = "def"
-status = "untriaged"
+status = "na(R12)"
 
 [[test]]
 id = "relation__test_references_values"
@@ -173,7 +176,7 @@ area = "querying"
 ruby = "test_references_values"
 class = "ActiveRecord::RelationTest"
 kind = "def"
-status = "untriaged"
+status = "na(R12)"
 
 [[test]]
 id = "relation__test_references_values_dont_duplicate"
@@ -182,7 +185,7 @@ area = "querying"
 ruby = "test_references_values_dont_duplicate"
 class = "ActiveRecord::RelationTest"
 kind = "def"
-status = "untriaged"
+status = "na(R12)"
 
 [[test]]
 id = "relation__test_merging_a_hash_into_a_relation"
@@ -191,7 +194,8 @@ area = "querying"
 ruby = "test_merging_a_hash_into_a_relation"
 class = "ActiveRecord::RelationTest"
 kind = "test"
-status = "untriaged"
+status = "na(R17)"
+decision = "D53"
 
 [[test]]
 id = "relation__test_merging_an_empty_hash_into_a_relation"
@@ -200,7 +204,8 @@ area = "querying"
 ruby = "test_merging_an_empty_hash_into_a_relation"
 class = "ActiveRecord::RelationTest"
 kind = "test"
-status = "untriaged"
+status = "na(R17)"
+decision = "D53"
 
 [[test]]
 id = "relation__test_merging_a_hash_with_unknown_keys_raises"
@@ -209,7 +214,8 @@ area = "querying"
 ruby = "test_merging_a_hash_with_unknown_keys_raises"
 class = "ActiveRecord::RelationTest"
 kind = "test"
-status = "untriaged"
+status = "na(R17)"
+decision = "D53"
 
 [[test]]
 id = "relation__test_merging_nil_or_false_raises"
@@ -218,7 +224,8 @@ area = "querying"
 ruby = "test_merging_nil_or_false_raises"
 class = "ActiveRecord::RelationTest"
 kind = "test"
-status = "untriaged"
+status = "na(R17)"
+decision = "D53"
 
 [[test]]
 id = "relation__test_values_returns_a_dup_of_the_values"
@@ -227,7 +234,7 @@ area = "querying"
 ruby = "test_#values_returns_a_dup_of_the_values"
 class = "ActiveRecord::RelationTest"
 kind = "test"
-status = "untriaged"
+status = "na(R09)"
 
 [[test]]
 id = "relation__test_relations_can_be_created_with_a_values_hash"
@@ -236,7 +243,7 @@ area = "querying"
 ruby = "test_relations_can_be_created_with_a_values_hash"
 class = "ActiveRecord::RelationTest"
 kind = "test"
-status = "untriaged"
+status = "na(R12)"
 
 [[test]]
 id = "relation__test_merging_a_hash_interpolates_conditions"
@@ -245,7 +252,8 @@ area = "querying"
 ruby = "test_merging_a_hash_interpolates_conditions"
 class = "ActiveRecord::RelationTest"
 kind = "test"
-status = "untriaged"
+status = "na(R17)"
+decision = "D53"
 
 [[test]]
 id = "relation__test_merging_readonly_false"
@@ -254,7 +262,8 @@ area = "querying"
 ruby = "test_merging_readonly_false"
 class = "ActiveRecord::RelationTest"
 kind = "def"
-status = "untriaged"
+status = "na(R17)"
+decision = "D53"
 
 [[test]]
 id = "relation__test_relation_merging_with_merged_joins_as_symbols"
@@ -263,7 +272,8 @@ area = "querying"
 ruby = "test_relation_merging_with_merged_joins_as_symbols"
 class = "ActiveRecord::RelationTest"
 kind = "def"
-status = "untriaged"
+status = "na(R17)"
+decision = "D53"
 
 [[test]]
 id = "relation__test_relation_merging_with_merged_symbol_joins_keeps_inner_joins"
@@ -272,7 +282,8 @@ area = "querying"
 ruby = "test_relation_merging_with_merged_symbol_joins_keeps_inner_joins"
 class = "ActiveRecord::RelationTest"
 kind = "def"
-status = "untriaged"
+status = "na(R17)"
+decision = "D53"
 
 [[test]]
 id = "relation__test_relation_merging_with_merged_symbol_joins_has_correct_size_and_count"
@@ -281,7 +292,8 @@ area = "querying"
 ruby = "test_relation_merging_with_merged_symbol_joins_has_correct_size_and_count"
 class = "ActiveRecord::RelationTest"
 kind = "def"
-status = "untriaged"
+status = "na(R17)"
+decision = "D53"
 
 [[test]]
 id = "relation__test_relation_merging_with_merged_symbol_joins_is_aliased"
@@ -290,7 +302,8 @@ area = "querying"
 ruby = "test_relation_merging_with_merged_symbol_joins_is_aliased"
 class = "ActiveRecord::RelationTest"
 kind = "def"
-status = "untriaged"
+status = "na(R17)"
+decision = "D53"
 
 [[test]]
 id = "relation__test_relation_with_merged_joins_aliased_works"
@@ -299,7 +312,8 @@ area = "querying"
 ruby = "test_relation_with_merged_joins_aliased_works"
 class = "ActiveRecord::RelationTest"
 kind = "def"
-status = "untriaged"
+status = "na(R17)"
+decision = "D53"
 
 [[test]]
 id = "relation__test_relation_merging_with_joins_as_join_dependency_pick_proper_parent"
@@ -308,7 +322,8 @@ area = "querying"
 ruby = "test_relation_merging_with_joins_as_join_dependency_pick_proper_parent"
 class = "ActiveRecord::RelationTest"
 kind = "def"
-status = "untriaged"
+status = "na(R17)"
+decision = "D53"
 
 [[test]]
 id = "relation__test_merge_raises_with_invalid_argument"
@@ -317,7 +332,8 @@ area = "querying"
 ruby = "test_merge_raises_with_invalid_argument"
 class = "ActiveRecord::RelationTest"
 kind = "def"
-status = "untriaged"
+status = "na(R17)"
+decision = "D53"
 
 [[test]]
 id = "relation__test_respond_to_for_non_selected_element"
@@ -326,7 +342,7 @@ area = "querying"
 ruby = "test_respond_to_for_non_selected_element"
 class = "ActiveRecord::RelationTest"
 kind = "def"
-status = "untriaged"
+status = "na(R11)"
 
 [[test]]
 id = "relation__test_select_quotes_when_using_from_clause"
@@ -335,7 +351,7 @@ area = "querying"
 ruby = "test_select_quotes_when_using_from_clause"
 class = "ActiveRecord::RelationTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "relation__test_selecting_aliased_attribute_quotes_column_name_when_from_is_used"
@@ -344,7 +360,7 @@ area = "querying"
 ruby = "test_selecting_aliased_attribute_quotes_column_name_when_from_is_used"
 class = "ActiveRecord::RelationTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "relation__test_relation_merging_with_merged_joins_as_strings"
@@ -353,7 +369,8 @@ area = "querying"
 ruby = "test_relation_merging_with_merged_joins_as_strings"
 class = "ActiveRecord::RelationTest"
 kind = "def"
-status = "untriaged"
+status = "na(R17)"
+decision = "D53"
 
 [[test]]
 id = "relation__test_relation_merging_keeps_joining_order"
@@ -362,7 +379,8 @@ area = "querying"
 ruby = "test_relation_merging_keeps_joining_order"
 class = "ActiveRecord::RelationTest"
 kind = "def"
-status = "untriaged"
+status = "na(R17)"
+decision = "D53"
 
 [[test]]
 id = "relation__test_relation_with_annotation_includes_comment_in_to_sql"
@@ -371,7 +389,8 @@ area = "querying"
 ruby = "test_relation_with_annotation_includes_comment_in_to_sql"
 class = "ActiveRecord::RelationTest"
 kind = "def"
-status = "untriaged"
+status = "na(R17)"
+decision = "D53"
 
 [[test]]
 id = "relation__test_relation_with_annotation_includes_comment_in_sql"
@@ -380,7 +399,8 @@ area = "querying"
 ruby = "test_relation_with_annotation_includes_comment_in_sql"
 class = "ActiveRecord::RelationTest"
 kind = "def"
-status = "untriaged"
+status = "na(R17)"
+decision = "D53"
 
 [[test]]
 id = "relation__test_relation_with_annotation_chains_sql_comments"
@@ -389,7 +409,8 @@ area = "querying"
 ruby = "test_relation_with_annotation_chains_sql_comments"
 class = "ActiveRecord::RelationTest"
 kind = "def"
-status = "untriaged"
+status = "na(R17)"
+decision = "D53"
 
 [[test]]
 id = "relation__test_relation_with_annotation_filters_sql_comment_delimiters"
@@ -398,7 +419,8 @@ area = "querying"
 ruby = "test_relation_with_annotation_filters_sql_comment_delimiters"
 class = "ActiveRecord::RelationTest"
 kind = "def"
-status = "untriaged"
+status = "na(R17)"
+decision = "D53"
 
 [[test]]
 id = "relation__test_relation_with_annotation_includes_comment_in_count_query"
@@ -407,7 +429,8 @@ area = "querying"
 ruby = "test_relation_with_annotation_includes_comment_in_count_query"
 class = "ActiveRecord::RelationTest"
 kind = "def"
-status = "untriaged"
+status = "na(R17)"
+decision = "D53"
 
 [[test]]
 id = "relation__test_relation_with_annotation_includes_comment_in_update_all_query"
@@ -416,7 +439,8 @@ area = "querying"
 ruby = "test_relation_with_annotation_includes_comment_in_update_all_query"
 class = "ActiveRecord::RelationTest"
 kind = "def"
-status = "untriaged"
+status = "na(R17)"
+decision = "D53"
 
 [[test]]
 id = "relation__test_relation_with_annotation_includes_comment_in_delete_all_query"
@@ -425,7 +449,8 @@ area = "querying"
 ruby = "test_relation_with_annotation_includes_comment_in_delete_all_query"
 class = "ActiveRecord::RelationTest"
 kind = "def"
-status = "untriaged"
+status = "na(R17)"
+decision = "D53"
 
 [[test]]
 id = "relation__test_relation_without_annotation_does_not_include_an_empty_comment"
@@ -434,7 +459,8 @@ area = "querying"
 ruby = "test_relation_without_annotation_does_not_include_an_empty_comment"
 class = "ActiveRecord::RelationTest"
 kind = "def"
-status = "untriaged"
+status = "na(R17)"
+decision = "D53"
 
 [[test]]
 id = "relation__test_relation_with_optimizer_hints_filters_sql_comment_delimiters"
@@ -443,7 +469,8 @@ area = "querying"
 ruby = "test_relation_with_optimizer_hints_filters_sql_comment_delimiters"
 class = "ActiveRecord::RelationTest"
 kind = "def"
-status = "untriaged"
+status = "na(R17)"
+decision = "D53"
 
 [[test]]
 id = "relation__test_does_not_duplicate_optimizer_hints_on_merge"
@@ -452,7 +479,8 @@ area = "querying"
 ruby = "test_does_not_duplicate_optimizer_hints_on_merge"
 class = "ActiveRecord::RelationTest"
 kind = "def"
-status = "untriaged"
+status = "na(R17)"
+decision = "D53"
 
 [[test]]
 id = "relation__test_update_all_goes_through_normal_type_casting"
@@ -461,7 +489,7 @@ area = "querying"
 ruby = "test_update_all_goes_through_normal_type_casting"
 class = "ActiveRecord::RelationTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "relation__test_skip_preloading_after_arel_has_been_generated"
@@ -470,7 +498,7 @@ area = "querying"
 ruby = "test_skip_preloading_after_arel_has_been_generated"
 class = "ActiveRecord::RelationTest"
 kind = "def"
-status = "untriaged"
+status = "na(R12)"
 
 [[test]]
 id = "relation__test_no_queries_on_empty_in"
@@ -479,7 +507,7 @@ area = "querying"
 ruby = "test_no_queries_on_empty_IN"
 class = "ActiveRecord::RelationTest"
 kind = "test"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "relation__test_no_queries_when_using_pick_with_non_aggregate_expression_and_empty_in"
@@ -488,7 +516,7 @@ area = "querying"
 ruby = "test_no_queries_when_using_pick_with_non-aggregate_expression_and_empty_IN"
 class = "ActiveRecord::RelationTest"
 kind = "test"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "relation__test_no_queries_when_using_pick_with_any_non_aggregate_expression_and_empty_in"
@@ -497,7 +525,7 @@ area = "querying"
 ruby = "test_no_queries_when_using_pick_with_any_non-aggregate_expression_and_empty_IN"
 class = "ActiveRecord::RelationTest"
 kind = "test"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "relation__test_runs_queries_when_using_pick_with_aggregate_expression_despite_empty_in"
@@ -506,7 +534,7 @@ area = "querying"
 ruby = "test_runs_queries_when_using_pick_with_aggregate_expression_despite_empty_IN"
 class = "ActiveRecord::RelationTest"
 kind = "test"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "relation__test_can_unscope_empty_in"
@@ -515,7 +543,8 @@ area = "querying"
 ruby = "test_can_unscope_empty_IN"
 class = "ActiveRecord::RelationTest"
 kind = "test"
-status = "untriaged"
+status = "na(R17)"
+decision = "D53"
 
 [[test]]
 id = "relation__test_no_queries_on_empty_relation_exists"
@@ -524,7 +553,7 @@ area = "querying"
 ruby = "test_no_queries_on_empty_relation_exists?"
 class = "ActiveRecord::RelationTest"
 kind = "test"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "relation__test_no_queries_on_empty_condition_exists"
@@ -533,4 +562,4 @@ area = "querying"
 ruby = "test_no_queries_on_empty_condition_exists?"
 class = "ActiveRecord::RelationTest"
 kind = "test"
-status = "untriaged"
+status = "port"

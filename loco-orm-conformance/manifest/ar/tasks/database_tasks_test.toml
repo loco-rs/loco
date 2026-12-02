@@ -11,7 +11,7 @@ area = "migrations"
 ruby = "test_raises_an_error_when_called_with_protected_environment"
 class = "ActiveRecord::DatabaseTasksCheckProtectedEnvironmentsTest"
 kind = "def"
-status = "untriaged"
+status = "na(R14)"
 
 [[test]]
 id = "tasks__database_tasks__test_raises_an_error_when_called_with_protected_environment_which_name_is_a_symbol"
@@ -20,7 +20,7 @@ area = "migrations"
 ruby = "test_raises_an_error_when_called_with_protected_environment_which_name_is_a_symbol"
 class = "ActiveRecord::DatabaseTasksCheckProtectedEnvironmentsTest"
 kind = "def"
-status = "untriaged"
+status = "na(R14)"
 
 [[test]]
 id = "tasks__database_tasks__test_raises_an_error_if_no_migrations_have_been_made"
@@ -29,7 +29,7 @@ area = "migrations"
 ruby = "test_raises_an_error_if_no_migrations_have_been_made"
 class = "ActiveRecord::DatabaseTasksCheckProtectedEnvironmentsTest"
 kind = "def"
-status = "untriaged"
+status = "na(R14)"
 
 [[test]]
 id = "tasks__database_tasks__test_with_multiple_databases"
@@ -38,7 +38,7 @@ area = "migrations"
 ruby = "test_with_multiple_databases"
 class = "ActiveRecord::DatabaseTasksCheckProtectedEnvironmentsMultiDatabaseTest"
 kind = "def"
-status = "untriaged"
+status = "na(R14)"
 
 [[test]]
 id = "tasks__database_tasks__test_register_task"
@@ -47,7 +47,7 @@ area = "migrations"
 ruby = "test_register_task"
 class = "ActiveRecord::DatabaseTasksRegisterTask"
 kind = "def"
-status = "untriaged"
+status = "na(R14)"
 
 [[test]]
 id = "tasks__database_tasks__test_register_task_precedence"
@@ -56,7 +56,7 @@ area = "migrations"
 ruby = "test_register_task_precedence"
 class = "ActiveRecord::DatabaseTasksRegisterTask"
 kind = "def"
-status = "untriaged"
+status = "na(R14)"
 
 [[test]]
 id = "tasks__database_tasks__test_unregistered_task"
@@ -65,7 +65,7 @@ area = "migrations"
 ruby = "test_unregistered_task"
 class = "ActiveRecord::DatabaseTasksRegisterTask"
 kind = "def"
-status = "untriaged"
+status = "na(R14)"
 
 [[test]]
 id = "tasks__database_tasks__test_k_create"
@@ -74,7 +74,7 @@ area = "migrations"
 ruby = "test_#{k}_create"
 class = "ActiveRecord::DatabaseTasksCreateTest"
 kind = "define_method"
-status = "untriaged"
+status = "na(R14)"
 
 [[test]]
 id = "tasks__database_tasks__test_dump_schema_cache"
@@ -83,7 +83,7 @@ area = "migrations"
 ruby = "test_dump_schema_cache"
 class = "ActiveRecord::DatabaseTasksDumpSchemaCacheTest"
 kind = "def"
-status = "untriaged"
+status = "na(R10)"
 
 [[test]]
 id = "tasks__database_tasks__test_clear_schema_cache"
@@ -92,7 +92,7 @@ area = "migrations"
 ruby = "test_clear_schema_cache"
 class = "ActiveRecord::DatabaseTasksDumpSchemaCacheTest"
 kind = "def"
-status = "untriaged"
+status = "na(R10)"
 
 [[test]]
 id = "tasks__database_tasks__test_cache_dump_default_filename"
@@ -101,7 +101,7 @@ area = "migrations"
 ruby = "test_cache_dump_default_filename"
 class = "ActiveRecord::DatabaseTasksDumpSchemaCacheTest"
 kind = "def"
-status = "untriaged"
+status = "na(R10)"
 
 [[test]]
 id = "tasks__database_tasks__test_cache_dump_default_filename_with_custom_db_dir"
@@ -110,7 +110,7 @@ area = "migrations"
 ruby = "test_cache_dump_default_filename_with_custom_db_dir"
 class = "ActiveRecord::DatabaseTasksDumpSchemaCacheTest"
 kind = "def"
-status = "untriaged"
+status = "na(R10)"
 
 [[test]]
 id = "tasks__database_tasks__test_cache_dump_alternate_filename"
@@ -119,7 +119,7 @@ area = "migrations"
 ruby = "test_cache_dump_alternate_filename"
 class = "ActiveRecord::DatabaseTasksDumpSchemaCacheTest"
 kind = "def"
-status = "untriaged"
+status = "na(R10)"
 
 [[test]]
 id = "tasks__database_tasks__test_cache_dump_filename_with_path_from_db_config"
@@ -128,7 +128,7 @@ area = "migrations"
 ruby = "test_cache_dump_filename_with_path_from_db_config"
 class = "ActiveRecord::DatabaseTasksDumpSchemaCacheTest"
 kind = "def"
-status = "untriaged"
+status = "na(R10)"
 
 [[test]]
 id = "tasks__database_tasks__test_cache_dump_filename_with_path_from_the_argument_has_precedence"
@@ -137,7 +137,7 @@ area = "migrations"
 ruby = "test_cache_dump_filename_with_path_from_the_argument_has_precedence"
 class = "ActiveRecord::DatabaseTasksDumpSchemaCacheTest"
 kind = "def"
-status = "untriaged"
+status = "na(R10)"
 
 [[test]]
 id = "tasks__database_tasks__test_ensure_db_dir"
@@ -146,7 +146,8 @@ area = "migrations"
 ruby = "test_ensure_db_dir"
 class = "ActiveRecord::DatabaseTasksDumpSchemaTest"
 kind = "def"
-status = "untriaged"
+status = "na(R17)"
+decision = "D53"
 
 [[test]]
 id = "tasks__database_tasks__test_db_dir_ignored_if_included_in_schema_dump"
@@ -155,7 +156,8 @@ area = "migrations"
 ruby = "test_db_dir_ignored_if_included_in_schema_dump"
 class = "ActiveRecord::DatabaseTasksDumpSchemaTest"
 kind = "def"
-status = "untriaged"
+status = "na(R17)"
+decision = "D53"
 
 [[test]]
 id = "tasks__database_tasks__test_dump_all_only_dumps_same_schema_once"
@@ -164,7 +166,8 @@ area = "migrations"
 ruby = "test_dump_all_only_dumps_same_schema_once"
 class = "ActiveRecord::DatabaseTasksDumpSchemaTest"
 kind = "def"
-status = "untriaged"
+status = "na(R17)"
+decision = "D53"
 
 [[test]]
 id = "tasks__database_tasks__test_dump_all_handles_path_normalization_for_deduplication"
@@ -173,7 +176,8 @@ area = "migrations"
 ruby = "test_dump_all_handles_path_normalization_for_deduplication"
 class = "ActiveRecord::DatabaseTasksDumpSchemaTest"
 kind = "def"
-status = "untriaged"
+status = "na(R17)"
+decision = "D53"
 
 [[test]]
 id = "tasks__database_tasks__test_ignores_configurations_without_databases"
@@ -182,7 +186,7 @@ area = "migrations"
 ruby = "test_ignores_configurations_without_databases"
 class = "ActiveRecord::DatabaseTasksCreateAllTest"
 kind = "def"
-status = "untriaged"
+status = "na(R14)"
 
 [[test]]
 id = "tasks__database_tasks__test_ignores_remote_databases"
@@ -191,7 +195,7 @@ area = "migrations"
 ruby = "test_ignores_remote_databases"
 class = "ActiveRecord::DatabaseTasksCreateAllTest"
 kind = "def"
-status = "untriaged"
+status = "na(R14)"
 
 [[test]]
 id = "tasks__database_tasks__test_warning_for_remote_databases"
@@ -200,7 +204,7 @@ area = "migrations"
 ruby = "test_warning_for_remote_databases"
 class = "ActiveRecord::DatabaseTasksCreateAllTest"
 kind = "def"
-status = "untriaged"
+status = "na(R14)"
 
 [[test]]
 id = "tasks__database_tasks__test_creates_configurations_with_local_ip"
@@ -209,7 +213,7 @@ area = "migrations"
 ruby = "test_creates_configurations_with_local_ip"
 class = "ActiveRecord::DatabaseTasksCreateAllTest"
 kind = "def"
-status = "untriaged"
+status = "na(R14)"
 
 [[test]]
 id = "tasks__database_tasks__test_creates_configurations_with_local_host"
@@ -218,7 +222,7 @@ area = "migrations"
 ruby = "test_creates_configurations_with_local_host"
 class = "ActiveRecord::DatabaseTasksCreateAllTest"
 kind = "def"
-status = "untriaged"
+status = "na(R14)"
 
 [[test]]
 id = "tasks__database_tasks__test_creates_configurations_with_blank_hosts"
@@ -227,7 +231,7 @@ area = "migrations"
 ruby = "test_creates_configurations_with_blank_hosts"
 class = "ActiveRecord::DatabaseTasksCreateAllTest"
 kind = "def"
-status = "untriaged"
+status = "na(R14)"
 
 [[test]]
 id = "tasks__database_tasks__test_creates_current_environment_database"
@@ -236,7 +240,7 @@ area = "migrations"
 ruby = "test_creates_current_environment_database"
 class = "ActiveRecord::DatabaseTasksCreateCurrentTest"
 kind = "def"
-status = "untriaged"
+status = "na(R14)"
 
 [[test]]
 id = "tasks__database_tasks__test_creates_current_environment_database_with_url"
@@ -245,7 +249,7 @@ area = "migrations"
 ruby = "test_creates_current_environment_database_with_url"
 class = "ActiveRecord::DatabaseTasksCreateCurrentTest"
 kind = "def"
-status = "untriaged"
+status = "na(R14)"
 
 [[test]]
 id = "tasks__database_tasks__test_creates_test_and_development_databases_when_env_was_not_specified"
@@ -254,7 +258,7 @@ area = "migrations"
 ruby = "test_creates_test_and_development_databases_when_env_was_not_specified"
 class = "ActiveRecord::DatabaseTasksCreateCurrentTest"
 kind = "def"
-status = "untriaged"
+status = "na(R14)"
 
 [[test]]
 id = "tasks__database_tasks__test_creates_test_and_development_databases_when_rails_env_is_development"
@@ -263,7 +267,7 @@ area = "migrations"
 ruby = "test_creates_test_and_development_databases_when_rails_env_is_development"
 class = "ActiveRecord::DatabaseTasksCreateCurrentTest"
 kind = "def"
-status = "untriaged"
+status = "na(R14)"
 
 [[test]]
 id = "tasks__database_tasks__test_creates_development_database_without_test_database_when_skip_test_database"
@@ -272,7 +276,7 @@ area = "migrations"
 ruby = "test_creates_development_database_without_test_database_when_skip_test_database"
 class = "ActiveRecord::DatabaseTasksCreateCurrentTest"
 kind = "def"
-status = "untriaged"
+status = "na(R14)"
 
 [[test]]
 id = "tasks__database_tasks__test_establishes_connection_for_the_given_environments"
@@ -281,7 +285,7 @@ area = "migrations"
 ruby = "test_establishes_connection_for_the_given_environments"
 class = "ActiveRecord::DatabaseTasksCreateCurrentTest"
 kind = "def"
-status = "untriaged"
+status = "na(R14)"
 
 [[test]]
 id = "tasks__database_tasks__test_creates_current_environment_database_2"
@@ -290,7 +294,7 @@ area = "migrations"
 ruby = "test_creates_current_environment_database"
 class = "ActiveRecord::DatabaseTasksCreateCurrentThreeTierTest"
 kind = "def"
-status = "untriaged"
+status = "na(R14)"
 
 [[test]]
 id = "tasks__database_tasks__test_creates_current_environment_database_with_url_2"
@@ -299,7 +303,7 @@ area = "migrations"
 ruby = "test_creates_current_environment_database_with_url"
 class = "ActiveRecord::DatabaseTasksCreateCurrentThreeTierTest"
 kind = "def"
-status = "untriaged"
+status = "na(R14)"
 
 [[test]]
 id = "tasks__database_tasks__test_creates_test_and_development_databases_when_env_was_not_specified_2"
@@ -308,7 +312,7 @@ area = "migrations"
 ruby = "test_creates_test_and_development_databases_when_env_was_not_specified"
 class = "ActiveRecord::DatabaseTasksCreateCurrentThreeTierTest"
 kind = "def"
-status = "untriaged"
+status = "na(R14)"
 
 [[test]]
 id = "tasks__database_tasks__test_creates_test_and_development_databases_when_rails_env_is_development_2"
@@ -317,7 +321,7 @@ area = "migrations"
 ruby = "test_creates_test_and_development_databases_when_rails_env_is_development"
 class = "ActiveRecord::DatabaseTasksCreateCurrentThreeTierTest"
 kind = "def"
-status = "untriaged"
+status = "na(R14)"
 
 [[test]]
 id = "tasks__database_tasks__test_establishes_connection_for_the_given_environments_config"
@@ -326,7 +330,7 @@ area = "migrations"
 ruby = "test_establishes_connection_for_the_given_environments_config"
 class = "ActiveRecord::DatabaseTasksCreateCurrentThreeTierTest"
 kind = "def"
-status = "untriaged"
+status = "na(R14)"
 
 [[test]]
 id = "tasks__database_tasks__test_k_drop"
@@ -335,7 +339,7 @@ area = "migrations"
 ruby = "test_#{k}_drop"
 class = "ActiveRecord::DatabaseTasksDropTest"
 kind = "define_method"
-status = "untriaged"
+status = "na(R14)"
 
 [[test]]
 id = "tasks__database_tasks__test_ignores_configurations_without_databases_2"
@@ -344,7 +348,7 @@ area = "migrations"
 ruby = "test_ignores_configurations_without_databases"
 class = "ActiveRecord::DatabaseTasksDropAllTest"
 kind = "def"
-status = "untriaged"
+status = "na(R14)"
 
 [[test]]
 id = "tasks__database_tasks__test_ignores_remote_databases_2"
@@ -353,7 +357,7 @@ area = "migrations"
 ruby = "test_ignores_remote_databases"
 class = "ActiveRecord::DatabaseTasksDropAllTest"
 kind = "def"
-status = "untriaged"
+status = "na(R14)"
 
 [[test]]
 id = "tasks__database_tasks__test_warning_for_remote_databases_2"
@@ -362,7 +366,7 @@ area = "migrations"
 ruby = "test_warning_for_remote_databases"
 class = "ActiveRecord::DatabaseTasksDropAllTest"
 kind = "def"
-status = "untriaged"
+status = "na(R14)"
 
 [[test]]
 id = "tasks__database_tasks__test_drops_configurations_with_local_ip"
@@ -371,7 +375,7 @@ area = "migrations"
 ruby = "test_drops_configurations_with_local_ip"
 class = "ActiveRecord::DatabaseTasksDropAllTest"
 kind = "def"
-status = "untriaged"
+status = "na(R14)"
 
 [[test]]
 id = "tasks__database_tasks__test_drops_configurations_with_local_host"
@@ -380,7 +384,7 @@ area = "migrations"
 ruby = "test_drops_configurations_with_local_host"
 class = "ActiveRecord::DatabaseTasksDropAllTest"
 kind = "def"
-status = "untriaged"
+status = "na(R14)"
 
 [[test]]
 id = "tasks__database_tasks__test_drops_configurations_with_blank_hosts"
@@ -389,7 +393,7 @@ area = "migrations"
 ruby = "test_drops_configurations_with_blank_hosts"
 class = "ActiveRecord::DatabaseTasksDropAllTest"
 kind = "def"
-status = "untriaged"
+status = "na(R14)"
 
 [[test]]
 id = "tasks__database_tasks__test_drops_current_environment_database"
@@ -398,7 +402,7 @@ area = "migrations"
 ruby = "test_drops_current_environment_database"
 class = "ActiveRecord::DatabaseTasksDropCurrentTest"
 kind = "def"
-status = "untriaged"
+status = "na(R14)"
 
 [[test]]
 id = "tasks__database_tasks__test_drops_current_environment_database_with_url"
@@ -407,7 +411,7 @@ area = "migrations"
 ruby = "test_drops_current_environment_database_with_url"
 class = "ActiveRecord::DatabaseTasksDropCurrentTest"
 kind = "def"
-status = "untriaged"
+status = "na(R14)"
 
 [[test]]
 id = "tasks__database_tasks__test_drops_test_and_development_databases_when_env_was_not_specified"
@@ -416,7 +420,7 @@ area = "migrations"
 ruby = "test_drops_test_and_development_databases_when_env_was_not_specified"
 class = "ActiveRecord::DatabaseTasksDropCurrentTest"
 kind = "def"
-status = "untriaged"
+status = "na(R14)"
 
 [[test]]
 id = "tasks__database_tasks__test_drops_testand_development_databases_when_rails_env_is_development"
@@ -425,7 +429,7 @@ area = "migrations"
 ruby = "test_drops_testand_development_databases_when_rails_env_is_development"
 class = "ActiveRecord::DatabaseTasksDropCurrentTest"
 kind = "def"
-status = "untriaged"
+status = "na(R14)"
 
 [[test]]
 id = "tasks__database_tasks__test_drops_current_environment_database_2"
@@ -434,7 +438,7 @@ area = "migrations"
 ruby = "test_drops_current_environment_database"
 class = "ActiveRecord::DatabaseTasksDropCurrentThreeTierTest"
 kind = "def"
-status = "untriaged"
+status = "na(R14)"
 
 [[test]]
 id = "tasks__database_tasks__test_drops_current_environment_database_with_url_2"
@@ -443,7 +447,7 @@ area = "migrations"
 ruby = "test_drops_current_environment_database_with_url"
 class = "ActiveRecord::DatabaseTasksDropCurrentThreeTierTest"
 kind = "def"
-status = "untriaged"
+status = "na(R14)"
 
 [[test]]
 id = "tasks__database_tasks__test_drops_test_and_development_databases_when_env_was_not_specified_2"
@@ -452,7 +456,7 @@ area = "migrations"
 ruby = "test_drops_test_and_development_databases_when_env_was_not_specified"
 class = "ActiveRecord::DatabaseTasksDropCurrentThreeTierTest"
 kind = "def"
-status = "untriaged"
+status = "na(R14)"
 
 [[test]]
 id = "tasks__database_tasks__test_drops_testand_development_databases_when_rails_env_is_development_2"
@@ -461,7 +465,7 @@ area = "migrations"
 ruby = "test_drops_testand_development_databases_when_rails_env_is_development"
 class = "ActiveRecord::DatabaseTasksDropCurrentThreeTierTest"
 kind = "def"
-status = "untriaged"
+status = "na(R14)"
 
 [[test]]
 id = "tasks__database_tasks__test_migrate_set_and_unset_empty_values_for_verbose_and_version_env_vars"
@@ -470,7 +474,7 @@ area = "migrations"
 ruby = "test_migrate_set_and_unset_empty_values_for_verbose_and_version_env_vars"
 class = "ActiveRecord::DatabaseTasksMigrateTest"
 kind = "def"
-status = "untriaged"
+status = "na(R14)"
 
 [[test]]
 id = "tasks__database_tasks__test_migrate_set_and_unset_nonsense_values_for_verbose_and_version_env_vars"
@@ -479,7 +483,7 @@ area = "migrations"
 ruby = "test_migrate_set_and_unset_nonsense_values_for_verbose_and_version_env_vars"
 class = "ActiveRecord::DatabaseTasksMigrateTest"
 kind = "def"
-status = "untriaged"
+status = "na(R14)"
 
 [[test]]
 id = "tasks__database_tasks__test_migrate_using_scope_and_verbose_mode"
@@ -488,7 +492,7 @@ area = "migrations"
 ruby = "test_migrate_using_scope_and_verbose_mode"
 class = "ActiveRecord::DatabaseTasksMigrateScopeTest"
 kind = "def"
-status = "untriaged"
+status = "na(R14)"
 
 [[test]]
 id = "tasks__database_tasks__test_migrate_using_scope_and_non_verbose_mode"
@@ -497,7 +501,7 @@ area = "migrations"
 ruby = "test_migrate_using_scope_and_non_verbose_mode"
 class = "ActiveRecord::DatabaseTasksMigrateScopeTest"
 kind = "def"
-status = "untriaged"
+status = "na(R14)"
 
 [[test]]
 id = "tasks__database_tasks__test_migrate_using_empty_scope_and_verbose_mode"
@@ -506,7 +510,7 @@ area = "migrations"
 ruby = "test_migrate_using_empty_scope_and_verbose_mode"
 class = "ActiveRecord::DatabaseTasksMigrateScopeTest"
 kind = "def"
-status = "untriaged"
+status = "na(R14)"
 
 [[test]]
 id = "tasks__database_tasks__test_migrate_status_table"
@@ -515,7 +519,7 @@ area = "migrations"
 ruby = "test_migrate_status_table"
 class = "ActiveRecord::DatabaseTasksMigrateStatusTest"
 kind = "def"
-status = "untriaged"
+status = "na(R14)"
 
 [[test]]
 id = "tasks__database_tasks__test_migrate_raise_error_on_invalid_version_format"
@@ -524,7 +528,7 @@ area = "migrations"
 ruby = "test_migrate_raise_error_on_invalid_version_format"
 class = "ActiveRecord::DatabaseTasksMigrateErrorTest"
 kind = "def"
-status = "untriaged"
+status = "na(R14)"
 
 [[test]]
 id = "tasks__database_tasks__test_migrate_raise_error_on_failed_check_target_version"
@@ -533,7 +537,7 @@ area = "migrations"
 ruby = "test_migrate_raise_error_on_failed_check_target_version"
 class = "ActiveRecord::DatabaseTasksMigrateErrorTest"
 kind = "def"
-status = "untriaged"
+status = "na(R14)"
 
 [[test]]
 id = "tasks__database_tasks__test_migrate_clears_schema_cache_afterward"
@@ -542,7 +546,7 @@ area = "migrations"
 ruby = "test_migrate_clears_schema_cache_afterward"
 class = "ActiveRecord::DatabaseTasksMigrateErrorTest"
 kind = "def"
-status = "untriaged"
+status = "na(R10)"
 
 [[test]]
 id = "tasks__database_tasks__test_k_purge"
@@ -551,7 +555,7 @@ area = "migrations"
 ruby = "test_#{k}_purge"
 class = "ActiveRecord::DatabaseTasksPurgeTest"
 kind = "define_method"
-status = "untriaged"
+status = "na(R14)"
 
 [[test]]
 id = "tasks__database_tasks__test_purges_current_environment_database"
@@ -560,7 +564,7 @@ area = "migrations"
 ruby = "test_purges_current_environment_database"
 class = "ActiveRecord::DatabaseTasksPurgeCurrentTest"
 kind = "def"
-status = "untriaged"
+status = "na(R14)"
 
 [[test]]
 id = "tasks__database_tasks__test_purge_all_local_configurations"
@@ -569,7 +573,7 @@ area = "migrations"
 ruby = "test_purge_all_local_configurations"
 class = "ActiveRecord::DatabaseTasksPurgeAllTest"
 kind = "def"
-status = "untriaged"
+status = "na(R14)"
 
 [[test]]
 id = "tasks__database_tasks__test_truncate_tables"
@@ -578,7 +582,7 @@ area = "migrations"
 ruby = "test_truncate_tables"
 class = "ActiveRecord::DatabaseTasksTruncateAllTest"
 kind = "def"
-status = "untriaged"
+status = "na(R14)"
 
 [[test]]
 id = "tasks__database_tasks__test_truncate_all_databases_for_environment"
@@ -587,7 +591,7 @@ area = "migrations"
 ruby = "test_truncate_all_databases_for_environment"
 class = "ActiveRecord::DatabaseTasksTruncateAllWithMultipleDatabasesTest"
 kind = "def"
-status = "untriaged"
+status = "na(R14)"
 
 [[test]]
 id = "tasks__database_tasks__test_truncate_all_databases_with_url_for_environment"
@@ -596,7 +600,7 @@ area = "migrations"
 ruby = "test_truncate_all_databases_with_url_for_environment"
 class = "ActiveRecord::DatabaseTasksTruncateAllWithMultipleDatabasesTest"
 kind = "def"
-status = "untriaged"
+status = "na(R14)"
 
 [[test]]
 id = "tasks__database_tasks__test_truncate_all_development_databases_when_env_is_not_specified"
@@ -605,7 +609,7 @@ area = "migrations"
 ruby = "test_truncate_all_development_databases_when_env_is_not_specified"
 class = "ActiveRecord::DatabaseTasksTruncateAllWithMultipleDatabasesTest"
 kind = "def"
-status = "untriaged"
+status = "na(R14)"
 
 [[test]]
 id = "tasks__database_tasks__test_truncate_all_development_databases_when_env_is_development"
@@ -614,7 +618,7 @@ area = "migrations"
 ruby = "test_truncate_all_development_databases_when_env_is_development"
 class = "ActiveRecord::DatabaseTasksTruncateAllWithMultipleDatabasesTest"
 kind = "def"
-status = "untriaged"
+status = "na(R14)"
 
 [[test]]
 id = "tasks__database_tasks__test_k_charset"
@@ -623,7 +627,7 @@ area = "migrations"
 ruby = "test_#{k}_charset"
 class = "ActiveRecord::DatabaseTasksCharsetTest"
 kind = "define_method"
-status = "untriaged"
+status = "na(R14)"
 
 [[test]]
 id = "tasks__database_tasks__test_charset_current"
@@ -632,7 +636,7 @@ area = "migrations"
 ruby = "test_charset_current"
 class = "ActiveRecord::DatabaseTasksCharsetTest"
 kind = "def"
-status = "untriaged"
+status = "na(R14)"
 
 [[test]]
 id = "tasks__database_tasks__test_k_collation"
@@ -641,7 +645,7 @@ area = "migrations"
 ruby = "test_#{k}_collation"
 class = "ActiveRecord::DatabaseTasksCollationTest"
 kind = "define_method"
-status = "untriaged"
+status = "na(R14)"
 
 [[test]]
 id = "tasks__database_tasks__test_collation_current"
@@ -650,7 +654,7 @@ area = "migrations"
 ruby = "test_collation_current"
 class = "ActiveRecord::DatabaseTasksCollationTest"
 kind = "def"
-status = "untriaged"
+status = "na(R14)"
 
 [[test]]
 id = "tasks__database_tasks__test_target_version_returns_nil_if_version_does_not_exist"
@@ -659,7 +663,7 @@ area = "migrations"
 ruby = "test_target_version_returns_nil_if_version_does_not_exist"
 class = "ActiveRecord::DatabaseTaskTargetVersionTest"
 kind = "def"
-status = "untriaged"
+status = "na(R14)"
 
 [[test]]
 id = "tasks__database_tasks__test_target_version_returns_nil_if_version_is_empty"
@@ -668,7 +672,7 @@ area = "migrations"
 ruby = "test_target_version_returns_nil_if_version_is_empty"
 class = "ActiveRecord::DatabaseTaskTargetVersionTest"
 kind = "def"
-status = "untriaged"
+status = "na(R14)"
 
 [[test]]
 id = "tasks__database_tasks__test_target_version_returns_converted_to_integer_env_version_if_version_exists"
@@ -677,7 +681,7 @@ area = "migrations"
 ruby = "test_target_version_returns_converted_to_integer_env_version_if_version_exists"
 class = "ActiveRecord::DatabaseTaskTargetVersionTest"
 kind = "def"
-status = "untriaged"
+status = "na(R14)"
 
 [[test]]
 id = "tasks__database_tasks__test_check_target_version_does_not_raise_error_on_empty_version"
@@ -686,7 +690,7 @@ area = "migrations"
 ruby = "test_check_target_version_does_not_raise_error_on_empty_version"
 class = "ActiveRecord::DatabaseTaskCheckTargetVersionTest"
 kind = "def"
-status = "untriaged"
+status = "na(R14)"
 
 [[test]]
 id = "tasks__database_tasks__test_check_target_version_does_not_raise_error_if_version_is_not_set"
@@ -695,7 +699,7 @@ area = "migrations"
 ruby = "test_check_target_version_does_not_raise_error_if_version_is_not_set"
 class = "ActiveRecord::DatabaseTaskCheckTargetVersionTest"
 kind = "def"
-status = "untriaged"
+status = "na(R14)"
 
 [[test]]
 id = "tasks__database_tasks__test_check_target_version_raises_error_on_invalid_version_format"
@@ -704,7 +708,7 @@ area = "migrations"
 ruby = "test_check_target_version_raises_error_on_invalid_version_format"
 class = "ActiveRecord::DatabaseTaskCheckTargetVersionTest"
 kind = "def"
-status = "untriaged"
+status = "na(R14)"
 
 [[test]]
 id = "tasks__database_tasks__test_check_target_version_does_not_raise_error_on_valid_version_format"
@@ -713,7 +717,7 @@ area = "migrations"
 ruby = "test_check_target_version_does_not_raise_error_on_valid_version_format"
 class = "ActiveRecord::DatabaseTaskCheckTargetVersionTest"
 kind = "def"
-status = "untriaged"
+status = "na(R14)"
 
 [[test]]
 id = "tasks__database_tasks__test_k_structure_dump"
@@ -722,7 +726,8 @@ area = "migrations"
 ruby = "test_#{k}_structure_dump"
 class = "ActiveRecord::DatabaseTasksStructureDumpTest"
 kind = "define_method"
-status = "untriaged"
+status = "na(R17)"
+decision = "D53"
 
 [[test]]
 id = "tasks__database_tasks__test_k_structure_load"
@@ -731,7 +736,8 @@ area = "migrations"
 ruby = "test_#{k}_structure_load"
 class = "ActiveRecord::DatabaseTasksStructureLoadTest"
 kind = "define_method"
-status = "untriaged"
+status = "na(R17)"
+decision = "D53"
 
 [[test]]
 id = "tasks__database_tasks__test_check_schema_file"
@@ -740,7 +746,8 @@ area = "migrations"
 ruby = "test_check_schema_file"
 class = "ActiveRecord::DatabaseTasksCheckSchemaFileTest"
 kind = "def"
-status = "untriaged"
+status = "na(R17)"
+decision = "D53"
 
 [[test]]
 id = "tasks__database_tasks__test_check_dump_filename_defaults"
@@ -749,7 +756,8 @@ area = "migrations"
 ruby = "test_check_dump_filename_defaults"
 class = "ActiveRecord::DatabaseTasksCheckSchemaFileMethods"
 kind = "def"
-status = "untriaged"
+status = "na(R17)"
+decision = "D53"
 
 [[test]]
 id = "tasks__database_tasks__test_check_dump_filename_with_schema_env"
@@ -758,7 +766,8 @@ area = "migrations"
 ruby = "test_check_dump_filename_with_schema_env"
 class = "ActiveRecord::DatabaseTasksCheckSchemaFileMethods"
 kind = "def"
-status = "untriaged"
+status = "na(R17)"
+decision = "D53"
 
 [[test]]
 id = "tasks__database_tasks__test_check_dump_filename_for_fmt_format"
@@ -767,7 +776,8 @@ area = "migrations"
 ruby = "test_check_dump_filename_for_#{fmt}_format"
 class = "ActiveRecord::DatabaseTasksCheckSchemaFileMethods"
 kind = "define_method"
-status = "untriaged"
+status = "na(R17)"
+decision = "D53"
 
 [[test]]
 id = "tasks__database_tasks__test_check_dump_filename_defaults_for_non_primary_databases"
@@ -776,7 +786,8 @@ area = "migrations"
 ruby = "test_check_dump_filename_defaults_for_non_primary_databases"
 class = "ActiveRecord::DatabaseTasksCheckSchemaFileMethods"
 kind = "def"
-status = "untriaged"
+status = "na(R17)"
+decision = "D53"
 
 [[test]]
 id = "tasks__database_tasks__test_setting_schema_dump_to_nil"
@@ -785,7 +796,8 @@ area = "migrations"
 ruby = "test_setting_schema_dump_to_nil"
 class = "ActiveRecord::DatabaseTasksCheckSchemaFileMethods"
 kind = "def"
-status = "untriaged"
+status = "na(R17)"
+decision = "D53"
 
 [[test]]
 id = "tasks__database_tasks__test_check_dump_filename_with_schema_env_with_non_primary_databases"
@@ -794,7 +806,8 @@ area = "migrations"
 ruby = "test_check_dump_filename_with_schema_env_with_non_primary_databases"
 class = "ActiveRecord::DatabaseTasksCheckSchemaFileMethods"
 kind = "def"
-status = "untriaged"
+status = "na(R17)"
+decision = "D53"
 
 [[test]]
 id = "tasks__database_tasks__test_check_dump_filename_for_fmt_format_with_non_primary_databases"
@@ -803,4 +816,5 @@ area = "migrations"
 ruby = "test_check_dump_filename_for_#{fmt}_format_with_non_primary_databases"
 class = "ActiveRecord::DatabaseTasksCheckSchemaFileMethods"
 kind = "define_method"
-status = "untriaged"
+status = "na(R17)"
+decision = "D53"

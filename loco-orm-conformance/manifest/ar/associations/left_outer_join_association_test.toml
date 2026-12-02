@@ -11,7 +11,8 @@ area = "associations"
 ruby = "test_merging_multiple_left_joins_from_different_associations"
 class = "LeftOuterJoinAssociationTest"
 kind = "def"
-status = "untriaged"
+status = "na(R17)"
+decision = "D53"
 
 [[test]]
 id = "associations__left_outer_join_association__test_construct_finder_sql_applies_aliases_tables_on_association_conditions"
@@ -20,7 +21,7 @@ area = "associations"
 ruby = "test_construct_finder_sql_applies_aliases_tables_on_association_conditions"
 class = "LeftOuterJoinAssociationTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "associations__left_outer_join_association__test_construct_finder_sql_does_not_table_name_collide_on_duplicate_associations"
@@ -29,7 +30,7 @@ area = "associations"
 ruby = "test_construct_finder_sql_does_not_table_name_collide_on_duplicate_associations"
 class = "LeftOuterJoinAssociationTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "associations__left_outer_join_association__test_left_outer_joins_count_is_same_as_size_of_loaded_results"
@@ -38,7 +39,7 @@ area = "associations"
 ruby = "test_left_outer_joins_count_is_same_as_size_of_loaded_results"
 class = "LeftOuterJoinAssociationTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "associations__left_outer_join_association__test_merging_left_joins_should_be_left_joins"
@@ -47,7 +48,8 @@ area = "associations"
 ruby = "test_merging_left_joins_should_be_left_joins"
 class = "LeftOuterJoinAssociationTest"
 kind = "def"
-status = "untriaged"
+status = "na(R17)"
+decision = "D53"
 
 [[test]]
 id = "associations__left_outer_join_association__test_left_joins_aliases_left_outer_joins"
@@ -56,7 +58,7 @@ area = "associations"
 ruby = "test_left_joins_aliases_left_outer_joins"
 class = "LeftOuterJoinAssociationTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "associations__left_outer_join_association__test_left_outer_joins_return_has_value_for_every_comment"
@@ -65,7 +67,7 @@ area = "associations"
 ruby = "test_left_outer_joins_return_has_value_for_every_comment"
 class = "LeftOuterJoinAssociationTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "associations__left_outer_join_association__test_left_outer_joins_actually_does_a_left_outer_join"
@@ -74,7 +76,7 @@ area = "associations"
 ruby = "test_left_outer_joins_actually_does_a_left_outer_join"
 class = "LeftOuterJoinAssociationTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "associations__left_outer_join_association__test_left_outer_joins_is_deduped_when_same_association_is_joined"
@@ -83,7 +85,7 @@ area = "associations"
 ruby = "test_left_outer_joins_is_deduped_when_same_association_is_joined"
 class = "LeftOuterJoinAssociationTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "associations__left_outer_join_association__test_construct_finder_sql_ignores_empty_left_outer_joins_hash"
@@ -92,7 +94,7 @@ area = "associations"
 ruby = "test_construct_finder_sql_ignores_empty_left_outer_joins_hash"
 class = "LeftOuterJoinAssociationTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "associations__left_outer_join_association__test_construct_finder_sql_ignores_empty_left_outer_joins_array"
@@ -101,7 +103,7 @@ area = "associations"
 ruby = "test_construct_finder_sql_ignores_empty_left_outer_joins_array"
 class = "LeftOuterJoinAssociationTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "associations__left_outer_join_association__test_left_outer_joins_forbids_to_use_string_as_argument"
@@ -110,7 +112,7 @@ area = "associations"
 ruby = "test_left_outer_joins_forbids_to_use_string_as_argument"
 class = "LeftOuterJoinAssociationTest"
 kind = "def"
-status = "untriaged"
+status = "compile-fail"
 
 [[test]]
 id = "associations__left_outer_join_association__test_left_outer_joins_with_string_join"
@@ -119,7 +121,7 @@ area = "associations"
 ruby = "test_left_outer_joins_with_string_join"
 class = "LeftOuterJoinAssociationTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "associations__left_outer_join_association__test_left_outer_joins_with_arel_join"
@@ -128,7 +130,7 @@ area = "associations"
 ruby = "test_left_outer_joins_with_arel_join"
 class = "LeftOuterJoinAssociationTest"
 kind = "def"
-status = "untriaged"
+status = "na(R12)"
 
 [[test]]
 id = "associations__left_outer_join_association__test_join_conditions_added_to_join_clause"
@@ -137,7 +139,7 @@ area = "associations"
 ruby = "test_join_conditions_added_to_join_clause"
 class = "LeftOuterJoinAssociationTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "associations__left_outer_join_association__test_find_with_sti_join"
@@ -146,7 +148,7 @@ area = "associations"
 ruby = "test_find_with_sti_join"
 class = "LeftOuterJoinAssociationTest"
 kind = "def"
-status = "untriaged"
+status = "na(R05)"
 
 [[test]]
 id = "associations__left_outer_join_association__test_does_not_override_select"
@@ -155,7 +157,7 @@ area = "associations"
 ruby = "test_does_not_override_select"
 class = "LeftOuterJoinAssociationTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "associations__left_outer_join_association__test_the_default_scope_of_the_target_is_applied_when_joining_associations"
@@ -164,7 +166,7 @@ area = "associations"
 ruby = "test_the_default_scope_of_the_target_is_applied_when_joining_associations"
 class = "LeftOuterJoinAssociationTest"
 kind = "test"
-status = "untriaged"
+status = "na(R06)"
 
 [[test]]
 id = "associations__left_outer_join_association__test_left_outer_joins_includes_all_nested_associations"
@@ -173,4 +175,4 @@ area = "associations"
 ruby = "test_left_outer_joins_includes_all_nested_associations"
 class = "LeftOuterJoinAssociationTest"
 kind = "def"
-status = "untriaged"
+status = "port"

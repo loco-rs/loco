@@ -11,7 +11,7 @@ area = "migrations"
 ruby = "test_migration_context_with_default_schema_migration"
 class = "MigrationTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "migration__test_migration_version_matches_component_version"
@@ -20,7 +20,7 @@ area = "migrations"
 ruby = "test_migration_version_matches_component_version"
 class = "MigrationTest"
 kind = "def"
-status = "untriaged"
+status = "na(R14)"
 
 [[test]]
 id = "migration__test_migrator_versions"
@@ -29,7 +29,7 @@ area = "migrations"
 ruby = "test_migrator_versions"
 class = "MigrationTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "migration__test_name_collision_across_dbs"
@@ -38,7 +38,7 @@ area = "migrations"
 ruby = "test_name_collision_across_dbs"
 class = "MigrationTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "migration__test_migration_detection_without_schema_migration_table"
@@ -47,7 +47,7 @@ area = "migrations"
 ruby = "test_migration_detection_without_schema_migration_table"
 class = "MigrationTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "migration__test_any_migrations"
@@ -56,7 +56,7 @@ area = "migrations"
 ruby = "test_any_migrations"
 class = "MigrationTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "migration__test_migration_version"
@@ -65,7 +65,7 @@ area = "migrations"
 ruby = "test_migration_version"
 class = "MigrationTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "migration__test_create_table_raises_if_already_exists"
@@ -74,7 +74,7 @@ area = "migrations"
 ruby = "test_create_table_raises_if_already_exists"
 class = "MigrationTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "migration__test_create_table_with_if_not_exists_true"
@@ -83,7 +83,7 @@ area = "migrations"
 ruby = "test_create_table_with_if_not_exists_true"
 class = "MigrationTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "migration__test_create_table_raises_for_long_table_names"
@@ -92,7 +92,7 @@ area = "migrations"
 ruby = "test_create_table_raises_for_long_table_names"
 class = "MigrationTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "migration__test_create_table_with_force_and_if_not_exists"
@@ -101,7 +101,7 @@ area = "migrations"
 ruby = "test_create_table_with_force_and_if_not_exists"
 class = "MigrationTest"
 kind = "def"
-status = "untriaged"
+status = "compile-fail"
 
 [[test]]
 id = "migration__test_create_table_with_indexes_and_if_not_exists_true"
@@ -110,7 +110,7 @@ area = "migrations"
 ruby = "test_create_table_with_indexes_and_if_not_exists_true"
 class = "MigrationTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "migration__test_create_table_with_force_true_does_not_drop_nonexisting_table"
@@ -119,7 +119,7 @@ area = "migrations"
 ruby = "test_create_table_with_force_true_does_not_drop_nonexisting_table"
 class = "MigrationTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "migration__test_remove_column_with_if_not_exists_not_set"
@@ -128,7 +128,7 @@ area = "migrations"
 ruby = "test_remove_column_with_if_not_exists_not_set"
 class = "MigrationTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "migration__test_remove_column_with_if_exists_set"
@@ -137,7 +137,7 @@ area = "migrations"
 ruby = "test_remove_column_with_if_exists_set"
 class = "MigrationTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "migration__test_add_column_with_if_not_exists_not_set"
@@ -146,7 +146,7 @@ area = "migrations"
 ruby = "test_add_column_with_if_not_exists_not_set"
 class = "MigrationTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "migration__test_add_column_with_if_not_exists_set_to_true"
@@ -155,7 +155,7 @@ area = "migrations"
 ruby = "test_add_column_with_if_not_exists_set_to_true"
 class = "MigrationTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "migration__test_add_column_with_casted_type_if_not_exists_set_to_true"
@@ -164,7 +164,7 @@ area = "migrations"
 ruby = "test_add_column_with_casted_type_if_not_exists_set_to_true"
 class = "MigrationTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "migration__test_add_column_with_if_not_exists_set_to_true_does_not_raise_if_type_is_different"
@@ -173,7 +173,7 @@ area = "migrations"
 ruby = "test_add_column_with_if_not_exists_set_to_true_does_not_raise_if_type_is_different"
 class = "MigrationTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "migration__test_migration_instance_has_connection"
@@ -182,7 +182,7 @@ area = "migrations"
 ruby = "test_migration_instance_has_connection"
 class = "MigrationTest"
 kind = "def"
-status = "untriaged"
+status = "na(R07)"
 
 [[test]]
 id = "migration__test_method_missing_delegates_to_connection"
@@ -191,7 +191,7 @@ area = "migrations"
 ruby = "test_method_missing_delegates_to_connection"
 class = "MigrationTest"
 kind = "def"
-status = "untriaged"
+status = "na(R02)"
 
 [[test]]
 id = "migration__test_respond_to_for_migration_method"
@@ -200,7 +200,7 @@ area = "migrations"
 ruby = "test_respond_to_for_migration_method"
 class = "MigrationTest"
 kind = "def"
-status = "untriaged"
+status = "na(R02)"
 
 [[test]]
 id = "migration__test_add_table_with_decimals"
@@ -209,7 +209,7 @@ area = "migrations"
 ruby = "test_add_table_with_decimals"
 class = "MigrationTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "migration__test_filtering_migrations"
@@ -218,7 +218,7 @@ area = "migrations"
 ruby = "test_filtering_migrations"
 class = "MigrationTest"
 kind = "def"
-status = "untriaged"
+status = "deferred(migration-filter)"
 
 [[test]]
 id = "migration__test_instance_based_migration_up"
@@ -227,7 +227,7 @@ area = "migrations"
 ruby = "test_instance_based_migration_up"
 class = "MigrationTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "migration__test_instance_based_migration_down"
@@ -236,7 +236,7 @@ area = "migrations"
 ruby = "test_instance_based_migration_down"
 class = "MigrationTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "migration__test_migrator_one_up_with_exception_and_rollback"
@@ -245,7 +245,7 @@ area = "migrations"
 ruby = "test_migrator_one_up_with_exception_and_rollback"
 class = "MigrationTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "migration__test_migrator_one_up_with_exception_and_rollback_using_run"
@@ -254,7 +254,7 @@ area = "migrations"
 ruby = "test_migrator_one_up_with_exception_and_rollback_using_run"
 class = "MigrationTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "migration__test_migration_without_transaction"
@@ -263,7 +263,7 @@ area = "migrations"
 ruby = "test_migration_without_transaction"
 class = "MigrationTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "migration__test_schema_migrations_table_name"
@@ -272,7 +272,7 @@ area = "migrations"
 ruby = "test_schema_migrations_table_name"
 class = "MigrationTest"
 kind = "def"
-status = "untriaged"
+status = "na(R14)"
 
 [[test]]
 id = "migration__test_internal_metadata_table_name"
@@ -281,7 +281,7 @@ area = "migrations"
 ruby = "test_internal_metadata_table_name"
 class = "MigrationTest"
 kind = "def"
-status = "untriaged"
+status = "na(R14)"
 
 [[test]]
 id = "migration__test_internal_metadata_stores_environment"
@@ -290,7 +290,7 @@ area = "migrations"
 ruby = "test_internal_metadata_stores_environment"
 class = "MigrationTest"
 kind = "def"
-status = "untriaged"
+status = "na(R14)"
 
 [[test]]
 id = "migration__test_internal_metadata_stores_environment_when_migration_fails"
@@ -299,7 +299,7 @@ area = "migrations"
 ruby = "test_internal_metadata_stores_environment_when_migration_fails"
 class = "MigrationTest"
 kind = "def"
-status = "untriaged"
+status = "na(R14)"
 
 [[test]]
 id = "migration__test_internal_metadata_stores_environment_when_other_data_exists"
@@ -308,7 +308,7 @@ area = "migrations"
 ruby = "test_internal_metadata_stores_environment_when_other_data_exists"
 class = "MigrationTest"
 kind = "def"
-status = "untriaged"
+status = "na(R14)"
 
 [[test]]
 id = "migration__test_internal_metadata_not_used_when_not_enabled"
@@ -317,7 +317,7 @@ area = "migrations"
 ruby = "test_internal_metadata_not_used_when_not_enabled"
 class = "MigrationTest"
 kind = "def"
-status = "untriaged"
+status = "na(R14)"
 
 [[test]]
 id = "migration__test_inserting_a_new_entry_into_internal_metadata"
@@ -326,7 +326,7 @@ area = "migrations"
 ruby = "test_inserting_a_new_entry_into_internal_metadata"
 class = "MigrationTest"
 kind = "def"
-status = "untriaged"
+status = "na(R14)"
 
 [[test]]
 id = "migration__test_updating_an_existing_entry_into_internal_metadata"
@@ -335,7 +335,7 @@ area = "migrations"
 ruby = "test_updating_an_existing_entry_into_internal_metadata"
 class = "MigrationTest"
 kind = "def"
-status = "untriaged"
+status = "na(R14)"
 
 [[test]]
 id = "migration__test_internal_metadata_create_table_wont_be_affected_by_schema_cache"
@@ -344,7 +344,7 @@ area = "migrations"
 ruby = "test_internal_metadata_create_table_wont_be_affected_by_schema_cache"
 class = "MigrationTest"
 kind = "def"
-status = "untriaged"
+status = "na(R14)"
 
 [[test]]
 id = "migration__test_schema_migration_create_table_wont_be_affected_by_schema_cache"
@@ -353,7 +353,7 @@ area = "migrations"
 ruby = "test_schema_migration_create_table_wont_be_affected_by_schema_cache"
 class = "MigrationTest"
 kind = "def"
-status = "untriaged"
+status = "na(R14)"
 
 [[test]]
 id = "migration__test_proper_table_name_on_migration"
@@ -362,7 +362,7 @@ area = "migrations"
 ruby = "test_proper_table_name_on_migration"
 class = "MigrationTest"
 kind = "def"
-status = "untriaged"
+status = "deferred(table-name-prefix)"
 
 [[test]]
 id = "migration__test_rename_table_with_prefix_and_suffix"
@@ -371,7 +371,7 @@ area = "migrations"
 ruby = "test_rename_table_with_prefix_and_suffix"
 class = "MigrationTest"
 kind = "def"
-status = "untriaged"
+status = "deferred(table-name-prefix)"
 
 [[test]]
 id = "migration__test_add_drop_table_with_prefix_and_suffix"
@@ -380,7 +380,7 @@ area = "migrations"
 ruby = "test_add_drop_table_with_prefix_and_suffix"
 class = "MigrationTest"
 kind = "def"
-status = "untriaged"
+status = "deferred(table-name-prefix)"
 
 [[test]]
 id = "migration__test_create_table_with_binary_column"
@@ -389,7 +389,7 @@ area = "migrations"
 ruby = "test_create_table_with_binary_column"
 class = "MigrationTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "migration__test_create_table_with_query"
@@ -398,7 +398,7 @@ area = "migrations"
 ruby = "test_create_table_with_query"
 class = "MigrationTest"
 kind = "def"
-status = "untriaged"
+status = "deferred(create-table-as)"
 
 [[test]]
 id = "migration__test_create_table_with_query_from_relation"
@@ -407,7 +407,7 @@ area = "migrations"
 ruby = "test_create_table_with_query_from_relation"
 class = "MigrationTest"
 kind = "def"
-status = "untriaged"
+status = "deferred(create-table-as)"
 
 [[test]]
 id = "migration__test_allows_sqlite3_rollback_on_invalid_column_type"
@@ -416,7 +416,7 @@ area = "migrations"
 ruby = "test_allows_sqlite3_rollback_on_invalid_column_type"
 class = "MigrationTest"
 kind = "def"
-status = "untriaged"
+status = "compile-fail"
 
 [[test]]
 id = "migration__test_decimal_scale_without_precision_should_raise"
@@ -425,7 +425,7 @@ area = "migrations"
 ruby = "test_decimal_scale_without_precision_should_raise"
 class = "MigrationTest"
 kind = "def"
-status = "untriaged"
+status = "compile-fail"
 
 [[test]]
 id = "migration__test_out_of_range_integer_limit_should_raise"
@@ -434,7 +434,7 @@ area = "migrations"
 ruby = "test_out_of_range_integer_limit_should_raise"
 class = "MigrationTest"
 kind = "def"
-status = "untriaged"
+status = "compile-fail"
 
 [[test]]
 id = "migration__test_out_of_range_text_limit_should_raise"
@@ -443,7 +443,7 @@ area = "migrations"
 ruby = "test_out_of_range_text_limit_should_raise"
 class = "MigrationTest"
 kind = "def"
-status = "untriaged"
+status = "compile-fail"
 
 [[test]]
 id = "migration__test_out_of_range_binary_limit_should_raise"
@@ -452,7 +452,7 @@ area = "migrations"
 ruby = "test_out_of_range_binary_limit_should_raise"
 class = "MigrationTest"
 kind = "def"
-status = "untriaged"
+status = "compile-fail"
 
 [[test]]
 id = "migration__test_invalid_text_size_should_raise"
@@ -461,7 +461,7 @@ area = "migrations"
 ruby = "test_invalid_text_size_should_raise"
 class = "MigrationTest"
 kind = "def"
-status = "untriaged"
+status = "compile-fail"
 
 [[test]]
 id = "migration__test_migrator_generates_valid_lock_id"
@@ -470,7 +470,7 @@ area = "migrations"
 ruby = "test_migrator_generates_valid_lock_id"
 class = "MigrationTest"
 kind = "def"
-status = "untriaged"
+status = "na(R14)"
 
 [[test]]
 id = "migration__test_generate_migrator_advisory_lock_id"
@@ -479,7 +479,7 @@ area = "migrations"
 ruby = "test_generate_migrator_advisory_lock_id"
 class = "MigrationTest"
 kind = "def"
-status = "untriaged"
+status = "na(R14)"
 
 [[test]]
 id = "migration__test_migrator_one_up_with_unavailable_lock"
@@ -488,7 +488,8 @@ area = "migrations"
 ruby = "test_migrator_one_up_with_unavailable_lock"
 class = "MigrationTest"
 kind = "def"
-status = "untriaged"
+status = "port"
+dialects = ["postgres"]
 
 [[test]]
 id = "migration__test_migrator_one_up_with_unavailable_lock_using_run"
@@ -497,7 +498,8 @@ area = "migrations"
 ruby = "test_migrator_one_up_with_unavailable_lock_using_run"
 class = "MigrationTest"
 kind = "def"
-status = "untriaged"
+status = "port"
+dialects = ["postgres"]
 
 [[test]]
 id = "migration__test_with_advisory_lock_closes_connection"
@@ -506,7 +508,7 @@ area = "migrations"
 ruby = "test_with_advisory_lock_closes_connection"
 class = "MigrationTest"
 kind = "def"
-status = "untriaged"
+status = "na(R07)"
 
 [[test]]
 id = "migration__test_with_advisory_lock_raises_the_right_error_when_it_fails_to_release_lock"
@@ -515,7 +517,7 @@ area = "migrations"
 ruby = "test_with_advisory_lock_raises_the_right_error_when_it_fails_to_release_lock"
 class = "MigrationTest"
 kind = "def"
-status = "untriaged"
+status = "na(R07)"
 
 [[test]]
 id = "migration__test_drop_index_from_table_named_values"
@@ -524,7 +526,7 @@ area = "migrations"
 ruby = "test_drop_index_from_table_named_values"
 class = "ReservedWordsMigrationTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "migration__test_drop_index_by_name"
@@ -533,7 +535,7 @@ area = "migrations"
 ruby = "test_drop_index_by_name"
 class = "ExplicitlyNamedIndexMigrationTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "migration__test_add_and_remove_index"
@@ -542,7 +544,8 @@ area = "migrations"
 ruby = "test_add_and_remove_index"
 class = "IndexForTableWithSchemaMigrationTest"
 kind = "def"
-status = "untriaged"
+status = "port"
+dialects = ["postgres"]
 
 [[test]]
 id = "migration__test_adding_multiple_columns"
@@ -551,7 +554,7 @@ area = "migrations"
 ruby = "test_adding_multiple_columns"
 class = "BulkAlterTableMigrationsTest"
 kind = "def"
-status = "untriaged"
+status = "deferred(change-table-bulk)"
 
 [[test]]
 id = "migration__test_rename_columns"
@@ -560,7 +563,7 @@ area = "migrations"
 ruby = "test_rename_columns"
 class = "BulkAlterTableMigrationsTest"
 kind = "def"
-status = "untriaged"
+status = "deferred(change-table-bulk)"
 
 [[test]]
 id = "migration__test_removing_columns"
@@ -569,7 +572,7 @@ area = "migrations"
 ruby = "test_removing_columns"
 class = "BulkAlterTableMigrationsTest"
 kind = "def"
-status = "untriaged"
+status = "deferred(change-table-bulk)"
 
 [[test]]
 id = "migration__test_adding_timestamps"
@@ -578,7 +581,7 @@ area = "migrations"
 ruby = "test_adding_timestamps"
 class = "BulkAlterTableMigrationsTest"
 kind = "def"
-status = "untriaged"
+status = "deferred(change-table-bulk)"
 
 [[test]]
 id = "migration__test_removing_timestamps"
@@ -587,7 +590,7 @@ area = "migrations"
 ruby = "test_removing_timestamps"
 class = "BulkAlterTableMigrationsTest"
 kind = "def"
-status = "untriaged"
+status = "deferred(change-table-bulk)"
 
 [[test]]
 id = "migration__test_adding_indexes"
@@ -596,7 +599,7 @@ area = "migrations"
 ruby = "test_adding_indexes"
 class = "BulkAlterTableMigrationsTest"
 kind = "def"
-status = "untriaged"
+status = "deferred(change-table-bulk)"
 
 [[test]]
 id = "migration__test_removing_index"
@@ -605,7 +608,7 @@ area = "migrations"
 ruby = "test_removing_index"
 class = "BulkAlterTableMigrationsTest"
 kind = "def"
-status = "untriaged"
+status = "deferred(change-table-bulk)"
 
 [[test]]
 id = "migration__test_changing_columns"
@@ -614,7 +617,7 @@ area = "migrations"
 ruby = "test_changing_columns"
 class = "BulkAlterTableMigrationsTest"
 kind = "def"
-status = "untriaged"
+status = "deferred(change-table-bulk)"
 
 [[test]]
 id = "migration__test_changing_column_null_with_default"
@@ -623,7 +626,7 @@ area = "migrations"
 ruby = "test_changing_column_null_with_default"
 class = "BulkAlterTableMigrationsTest"
 kind = "def"
-status = "untriaged"
+status = "deferred(change-table-bulk)"
 
 [[test]]
 id = "migration__test_default_functions_on_columns"
@@ -632,7 +635,7 @@ area = "migrations"
 ruby = "test_default_functions_on_columns"
 class = "BulkAlterTableMigrationsTest"
 kind = "def"
-status = "untriaged"
+status = "deferred(change-table-bulk)"
 
 [[test]]
 id = "migration__test_updating_auto_increment"
@@ -641,7 +644,7 @@ area = "migrations"
 ruby = "test_updating_auto_increment"
 class = "BulkAlterTableMigrationsTest"
 kind = "def"
-status = "untriaged"
+status = "na(R15)"
 
 [[test]]
 id = "migration__test_changing_index"
@@ -650,7 +653,7 @@ area = "migrations"
 ruby = "test_changing_index"
 class = "BulkAlterTableMigrationsTest"
 kind = "def"
-status = "untriaged"
+status = "deferred(change-table-bulk)"
 
 [[test]]
 id = "migration__test_bulk_revert"
@@ -659,7 +662,7 @@ area = "migrations"
 ruby = "test_bulk_revert"
 class = "RevertBulkAlterTableMigrationsTest"
 kind = "def"
-status = "untriaged"
+status = "deferred(change-table-bulk)"
 
 [[test]]
 id = "migration__test_bulk_revert_with_table_name_prefix"
@@ -668,7 +671,7 @@ area = "migrations"
 ruby = "test_bulk_revert_with_table_name_prefix"
 class = "RevertBulkAlterTableMigrationsTest"
 kind = "def"
-status = "untriaged"
+status = "deferred(table-name-prefix)"
 
 [[test]]
 id = "migration__test_copying_migrations_without_timestamps"
@@ -677,7 +680,7 @@ area = "migrations"
 ruby = "test_copying_migrations_without_timestamps"
 class = "CopyMigrationsTest"
 kind = "def"
-status = "untriaged"
+status = "na(R14)"
 
 [[test]]
 id = "migration__test_copying_migrations_without_timestamps_from_2_sources"
@@ -686,7 +689,7 @@ area = "migrations"
 ruby = "test_copying_migrations_without_timestamps_from_2_sources"
 class = "CopyMigrationsTest"
 kind = "def"
-status = "untriaged"
+status = "na(R14)"
 
 [[test]]
 id = "migration__test_copying_migrations_with_timestamps"
@@ -695,7 +698,7 @@ area = "migrations"
 ruby = "test_copying_migrations_with_timestamps"
 class = "CopyMigrationsTest"
 kind = "def"
-status = "untriaged"
+status = "na(R14)"
 
 [[test]]
 id = "migration__test_copying_migrations_with_timestamps_from_2_sources"
@@ -704,7 +707,7 @@ area = "migrations"
 ruby = "test_copying_migrations_with_timestamps_from_2_sources"
 class = "CopyMigrationsTest"
 kind = "def"
-status = "untriaged"
+status = "na(R14)"
 
 [[test]]
 id = "migration__test_copying_migrations_with_timestamps_to_destination_with_timestamps_in_future"
@@ -713,7 +716,7 @@ area = "migrations"
 ruby = "test_copying_migrations_with_timestamps_to_destination_with_timestamps_in_future"
 class = "CopyMigrationsTest"
 kind = "def"
-status = "untriaged"
+status = "na(R14)"
 
 [[test]]
 id = "migration__test_copying_migrations_preserving_magic_comments"
@@ -722,7 +725,7 @@ area = "migrations"
 ruby = "test_copying_migrations_preserving_magic_comments"
 class = "CopyMigrationsTest"
 kind = "def"
-status = "untriaged"
+status = "na(R14)"
 
 [[test]]
 id = "migration__test_skipping_migrations"
@@ -731,7 +734,7 @@ area = "migrations"
 ruby = "test_skipping_migrations"
 class = "CopyMigrationsTest"
 kind = "def"
-status = "untriaged"
+status = "na(R14)"
 
 [[test]]
 id = "migration__test_skip_is_not_called_if_migrations_are_from_the_same_plugin"
@@ -740,7 +743,7 @@ area = "migrations"
 ruby = "test_skip_is_not_called_if_migrations_are_from_the_same_plugin"
 class = "CopyMigrationsTest"
 kind = "def"
-status = "untriaged"
+status = "na(R14)"
 
 [[test]]
 id = "migration__test_copying_migrations_to_non_existing_directory"
@@ -749,7 +752,7 @@ area = "migrations"
 ruby = "test_copying_migrations_to_non_existing_directory"
 class = "CopyMigrationsTest"
 kind = "def"
-status = "untriaged"
+status = "na(R14)"
 
 [[test]]
 id = "migration__test_copying_migrations_to_empty_directory"
@@ -758,7 +761,7 @@ area = "migrations"
 ruby = "test_copying_migrations_to_empty_directory"
 class = "CopyMigrationsTest"
 kind = "def"
-status = "untriaged"
+status = "na(R14)"
 
 [[test]]
 id = "migration__test_check_pending_with_stdlib_logger"
@@ -767,7 +770,7 @@ area = "migrations"
 ruby = "test_check_pending_with_stdlib_logger"
 class = "CopyMigrationsTest"
 kind = "def"
-status = "untriaged"
+status = "na(R14)"
 
 [[test]]
 id = "migration__test_unknown_migration_version_should_raise_an_argument_error"
@@ -776,7 +779,7 @@ area = "migrations"
 ruby = "test_unknown_migration_version_should_raise_an_argument_error"
 class = "CopyMigrationsTest"
 kind = "def"
-status = "untriaged"
+status = "na(R14)"
 
 [[test]]
 id = "migration__test_migration_raises_if_timestamp_greater_than_14_digits"
@@ -785,7 +788,7 @@ area = "migrations"
 ruby = "test_migration_raises_if_timestamp_greater_than_14_digits"
 class = "CopyMigrationsTest::MigrationValidationTest"
 kind = "def"
-status = "untriaged"
+status = "deferred(migration-timestamp-validation)"
 
 [[test]]
 id = "migration__test_migration_raises_if_timestamp_is_future_date"
@@ -794,7 +797,7 @@ area = "migrations"
 ruby = "test_migration_raises_if_timestamp_is_future_date"
 class = "CopyMigrationsTest::MigrationValidationTest"
 kind = "def"
-status = "untriaged"
+status = "deferred(migration-timestamp-validation)"
 
 [[test]]
 id = "migration__test_migration_succeeds_if_timestamp_is_less_than_one_day_in_the_future"
@@ -803,7 +806,7 @@ area = "migrations"
 ruby = "test_migration_succeeds_if_timestamp_is_less_than_one_day_in_the_future"
 class = "CopyMigrationsTest::MigrationValidationTest"
 kind = "def"
-status = "untriaged"
+status = "deferred(migration-timestamp-validation)"
 
 [[test]]
 id = "migration__test_migration_succeeds_despite_future_timestamp_if_validate_timestamps_is_false"
@@ -812,7 +815,7 @@ area = "migrations"
 ruby = "test_migration_succeeds_despite_future_timestamp_if_validate_timestamps_is_false"
 class = "CopyMigrationsTest::MigrationValidationTest"
 kind = "def"
-status = "untriaged"
+status = "na(R14)"
 
 [[test]]
 id = "migration__test_migration_succeeds_despite_future_timestamp_if_timestamped_migrations_is_false"
@@ -821,7 +824,7 @@ area = "migrations"
 ruby = "test_migration_succeeds_despite_future_timestamp_if_timestamped_migrations_is_false"
 class = "CopyMigrationsTest::MigrationValidationTest"
 kind = "def"
-status = "untriaged"
+status = "na(R14)"
 
 [[test]]
 id = "migration__test_copied_migrations_at_timestamp_boundary_are_valid"
@@ -830,4 +833,4 @@ area = "migrations"
 ruby = "test_copied_migrations_at_timestamp_boundary_are_valid"
 class = "CopyMigrationsTest::MigrationValidationTest"
 kind = "def"
-status = "untriaged"
+status = "na(R14)"

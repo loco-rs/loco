@@ -11,7 +11,7 @@ area = "querying"
 ruby = "test_and"
 class = "ActiveRecord::AndTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "relation__and__test_and_with_non_relation_attribute"
@@ -20,7 +20,7 @@ area = "querying"
 ruby = "test_and_with_non_relation_attribute"
 class = "ActiveRecord::AndTest"
 kind = "def"
-status = "untriaged"
+status = "compile-fail"
 
 [[test]]
 id = "relation__and__test_and_with_structurally_incompatible_scope"
@@ -29,4 +29,4 @@ area = "querying"
 ruby = "test_and_with_structurally_incompatible_scope"
 class = "ActiveRecord::AndTest"
 kind = "def"
-status = "untriaged"
+status = "compile-fail"

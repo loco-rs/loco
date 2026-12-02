@@ -11,7 +11,7 @@ area = "migrations"
 ruby = "test_check_constraints"
 class = "ActiveRecord::Migration::CheckConstraintTest"
 kind = "def"
-status = "untriaged"
+status = "na(R10)"
 
 [[test]]
 id = "migration__check_constraint__test_check_constraints_scoped_to_schemas"
@@ -20,7 +20,7 @@ area = "migrations"
 ruby = "test_check_constraints_scoped_to_schemas"
 class = "ActiveRecord::Migration::CheckConstraintTest"
 kind = "def"
-status = "untriaged"
+status = "na(R10)"
 
 [[test]]
 id = "migration__check_constraint__test_add_check_constraint"
@@ -29,7 +29,7 @@ area = "migrations"
 ruby = "test_add_check_constraint"
 class = "ActiveRecord::Migration::CheckConstraintTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "migration__check_constraint__test_add_check_constraint_with_if_not_exists_options"
@@ -38,7 +38,7 @@ area = "migrations"
 ruby = "test_add_check_constraint_with_if_not_exists_options"
 class = "ActiveRecord::Migration::CheckConstraintTest"
 kind = "def"
-status = "untriaged"
+status = "deferred(migration-if-exists)"
 
 [[test]]
 id = "migration__check_constraint__test_add_constraint_with_same_name_to_different_table"
@@ -47,7 +47,7 @@ area = "migrations"
 ruby = "test_add_constraint_with_same_name_to_different_table"
 class = "ActiveRecord::Migration::CheckConstraintTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "migration__check_constraint__test_add_check_constraint_with_non_existent_table_raises"
@@ -56,7 +56,7 @@ area = "migrations"
 ruby = "test_add_check_constraint_with_non_existent_table_raises"
 class = "ActiveRecord::Migration::CheckConstraintTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "migration__check_constraint__test_added_check_constraint_ensures_valid_values"
@@ -65,7 +65,7 @@ area = "migrations"
 ruby = "test_added_check_constraint_ensures_valid_values"
 class = "ActiveRecord::Migration::CheckConstraintTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "migration__check_constraint__test_not_valid_check_constraint"
@@ -74,7 +74,8 @@ area = "migrations"
 ruby = "test_not_valid_check_constraint"
 class = "ActiveRecord::Migration::CheckConstraintTest"
 kind = "def"
-status = "untriaged"
+status = "deferred(check-validate)"
+dialects = ["postgres"]
 
 [[test]]
 id = "migration__check_constraint__test_validate_check_constraint_by_name"
@@ -83,7 +84,7 @@ area = "migrations"
 ruby = "test_validate_check_constraint_by_name"
 class = "ActiveRecord::Migration::CheckConstraintTest"
 kind = "def"
-status = "untriaged"
+status = "na(R10)"
 
 [[test]]
 id = "migration__check_constraint__test_validated_check_constraint_exists"
@@ -92,7 +93,7 @@ area = "migrations"
 ruby = "test_validated_check_constraint_exists"
 class = "ActiveRecord::Migration::CheckConstraintTest"
 kind = "def"
-status = "untriaged"
+status = "na(R10)"
 
 [[test]]
 id = "migration__check_constraint__test_validate_non_existing_check_constraint_raises"
@@ -101,7 +102,8 @@ area = "migrations"
 ruby = "test_validate_non_existing_check_constraint_raises"
 class = "ActiveRecord::Migration::CheckConstraintTest"
 kind = "def"
-status = "untriaged"
+status = "deferred(check-validate)"
+dialects = ["postgres"]
 
 [[test]]
 id = "migration__check_constraint__test_schema_dumping_with_validate_false"
@@ -110,7 +112,7 @@ area = "migrations"
 ruby = "test_schema_dumping_with_validate_false"
 class = "ActiveRecord::Migration::CheckConstraintTest"
 kind = "def"
-status = "untriaged"
+status = "na(R10)"
 
 [[test]]
 id = "migration__check_constraint__test_schema_dumping_with_validate_true"
@@ -119,7 +121,7 @@ area = "migrations"
 ruby = "test_schema_dumping_with_validate_true"
 class = "ActiveRecord::Migration::CheckConstraintTest"
 kind = "def"
-status = "untriaged"
+status = "na(R10)"
 
 [[test]]
 id = "migration__check_constraint__test_add_invalid_check_constraint"
@@ -128,7 +130,7 @@ area = "migrations"
 ruby = "test_add_invalid_check_constraint"
 class = "ActiveRecord::Migration::CheckConstraintTest"
 kind = "def"
-status = "untriaged"
+status = "na(R10)"
 
 [[test]]
 id = "migration__check_constraint__test_check_constraint_exists"
@@ -137,7 +139,7 @@ area = "migrations"
 ruby = "test_check_constraint_exists"
 class = "ActiveRecord::Migration::CheckConstraintTest"
 kind = "def"
-status = "untriaged"
+status = "na(R10)"
 
 [[test]]
 id = "migration__check_constraint__test_check_constraint_exists_ensures_required_options"
@@ -146,7 +148,7 @@ area = "migrations"
 ruby = "test_check_constraint_exists_ensures_required_options"
 class = "ActiveRecord::Migration::CheckConstraintTest"
 kind = "def"
-status = "untriaged"
+status = "na(R10)"
 
 [[test]]
 id = "migration__check_constraint__test_remove_constraint"
@@ -155,7 +157,8 @@ area = "migrations"
 ruby = "test_remove_constraint"
 class = "ActiveRecord::Migration::CheckConstraintTest"
 kind = "def"
-status = "untriaged"
+status = "port"
+dialects = ["postgres"]
 
 [[test]]
 id = "migration__check_constraint__test_remove_check_constraint"
@@ -164,7 +167,7 @@ area = "migrations"
 ruby = "test_remove_check_constraint"
 class = "ActiveRecord::Migration::CheckConstraintTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "migration__check_constraint__test_removing_check_constraint_with_if_exists_option"
@@ -173,7 +176,7 @@ area = "migrations"
 ruby = "test_removing_check_constraint_with_if_exists_option"
 class = "ActiveRecord::Migration::CheckConstraintTest"
 kind = "def"
-status = "untriaged"
+status = "deferred(migration-if-exists)"
 
 [[test]]
 id = "migration__check_constraint__test_remove_non_existing_check_constraint"
@@ -182,7 +185,7 @@ area = "migrations"
 ruby = "test_remove_non_existing_check_constraint"
 class = "ActiveRecord::Migration::CheckConstraintTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "migration__check_constraint__test_add_constraint_from_change_table_with_options"
@@ -191,7 +194,7 @@ area = "migrations"
 ruby = "test_add_constraint_from_change_table_with_options"
 class = "ActiveRecord::Migration::CheckConstraintTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "migration__check_constraint__test_remove_constraint_from_change_table_with_options"
@@ -200,7 +203,7 @@ area = "migrations"
 ruby = "test_remove_constraint_from_change_table_with_options"
 class = "ActiveRecord::Migration::CheckConstraintTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "migration__check_constraint__test_check_constraint_violation_on_insert"
@@ -209,7 +212,7 @@ area = "migrations"
 ruby = "test_check_constraint_violation_on_insert"
 class = "CheckConstraintViolationTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "migration__check_constraint__test_check_constraint_violation_on_update"
@@ -218,7 +221,7 @@ area = "migrations"
 ruby = "test_check_constraint_violation_on_update"
 class = "CheckConstraintViolationTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "migration__check_constraint__test_add_check_constraint_should_be_noop"
@@ -227,7 +230,7 @@ area = "migrations"
 ruby = "test_add_check_constraint_should_be_noop"
 class = "ActiveRecord::Migration::NoCheckConstraintSupportTest"
 kind = "def"
-status = "untriaged"
+status = "na(R15)"
 
 [[test]]
 id = "migration__check_constraint__test_remove_check_constraint_should_be_noop"
@@ -236,7 +239,7 @@ area = "migrations"
 ruby = "test_remove_check_constraint_should_be_noop"
 class = "ActiveRecord::Migration::NoCheckConstraintSupportTest"
 kind = "def"
-status = "untriaged"
+status = "na(R15)"
 
 [[test]]
 id = "migration__check_constraint__test_check_constraints_should_raise_not_implemented"
@@ -245,4 +248,4 @@ area = "migrations"
 ruby = "test_check_constraints_should_raise_not_implemented"
 class = "ActiveRecord::Migration::NoCheckConstraintSupportTest"
 kind = "def"
-status = "untriaged"
+status = "na(R15)"

@@ -11,7 +11,7 @@ area = "arel"
 ruby = "test_equality is equal with equal values"
 class = "Arel::Nodes::FragmentsTest"
 kind = "it"
-status = "untriaged"
+status = "na(R12)"
 
 [[test]]
 id = "arel__nodes__fragments__test_equality_is_not_equal_with_different_values"
@@ -20,7 +20,7 @@ area = "arel"
 ruby = "test_equality is not equal with different values"
 class = "Arel::Nodes::FragmentsTest"
 kind = "it"
-status = "untriaged"
+status = "na(R12)"
 
 [[test]]
 id = "arel__nodes__fragments__test_equality_can_be_joined_with_other_nodes"
@@ -29,7 +29,7 @@ area = "arel"
 ruby = "test_equality can be joined with other nodes"
 class = "Arel::Nodes::FragmentsTest"
 kind = "it"
-status = "untriaged"
+status = "na(R12)"
 
 [[test]]
 id = "arel__nodes__fragments__test_equality_fails_if_joined_with_something_that_is_not_an_arel_node"
@@ -38,4 +38,4 @@ area = "arel"
 ruby = "test_equality fails if joined with something that is not an Arel node"
 class = "Arel::Nodes::FragmentsTest"
 kind = "it"
-status = "untriaged"
+status = "na(R12)"

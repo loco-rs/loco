@@ -11,7 +11,7 @@ area = "arel"
 ruby = "test_Filter should add filter to expression"
 class = "Arel::Nodes::::FilterTest"
 kind = "it"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "arel__nodes__filter__test_filter_as_should_alias_the_expression"
@@ -20,7 +20,7 @@ area = "arel"
 ruby = "test_Filter as should alias the expression"
 class = "Arel::Nodes::::FilterTest"
 kind = "it"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "arel__nodes__filter__test_filter_over_should_reference_the_window_definition_by_name"
@@ -29,4 +29,4 @@ area = "arel"
 ruby = "test_Filter over should reference the window definition by name"
 class = "Arel::Nodes::::FilterTest"
 kind = "it"
-status = "untriaged"
+status = "port"

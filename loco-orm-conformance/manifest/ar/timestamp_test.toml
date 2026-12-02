@@ -47,7 +47,7 @@ area = "persistence"
 ruby = "test_saving_when_record_timestamps_is_false_doesnt_update_its_timestamp"
 class = "TimestampTest"
 kind = "def"
-status = "port"
+status = "deferred(record_timestamps)"
 
 [[test]]
 id = "timestamp__test_saving_when_instance_record_timestamps_is_false_doesnt_update_its_timestamp"
@@ -56,7 +56,7 @@ area = "persistence"
 ruby = "test_saving_when_instance_record_timestamps_is_false_doesnt_update_its_timestamp"
 class = "TimestampTest"
 kind = "def"
-status = "port"
+status = "deferred(record_timestamps)"
 
 [[test]]
 id = "timestamp__test_touching_updates_timestamp_with_given_time"

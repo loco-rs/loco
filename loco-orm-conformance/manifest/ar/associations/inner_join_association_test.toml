@@ -11,7 +11,7 @@ area = "associations"
 ruby = "test_construct_finder_sql_applies_aliases_tables_on_association_conditions"
 class = "InnerJoinAssociationTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "associations__inner_join_association__test_construct_finder_sql_does_not_table_name_collide_on_duplicate_associations"
@@ -20,7 +20,7 @@ area = "associations"
 ruby = "test_construct_finder_sql_does_not_table_name_collide_on_duplicate_associations"
 class = "InnerJoinAssociationTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "associations__inner_join_association__test_construct_finder_sql_does_not_table_name_collide_on_duplicate_associations_with_left_outer_joins"
@@ -29,7 +29,7 @@ area = "associations"
 ruby = "test_construct_finder_sql_does_not_table_name_collide_on_duplicate_associations_with_left_outer_joins"
 class = "InnerJoinAssociationTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "associations__inner_join_association__test_construct_finder_sql_does_not_table_name_collide_with_string_joins"
@@ -38,7 +38,7 @@ area = "associations"
 ruby = "test_construct_finder_sql_does_not_table_name_collide_with_string_joins"
 class = "InnerJoinAssociationTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "associations__inner_join_association__test_construct_finder_sql_does_not_table_name_collide_with_aliased_joins"
@@ -47,7 +47,7 @@ area = "associations"
 ruby = "test_construct_finder_sql_does_not_table_name_collide_with_aliased_joins"
 class = "InnerJoinAssociationTest"
 kind = "def"
-status = "untriaged"
+status = "na(R06)"
 
 [[test]]
 id = "associations__inner_join_association__test_user_supplied_joins_order_should_be_preserved"
@@ -56,7 +56,7 @@ area = "associations"
 ruby = "test_user_supplied_joins_order_should_be_preserved"
 class = "InnerJoinAssociationTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "associations__inner_join_association__test_deduplicate_joins"
@@ -65,7 +65,7 @@ area = "associations"
 ruby = "test_deduplicate_joins"
 class = "InnerJoinAssociationTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "associations__inner_join_association__test_eager_load_with_string_joins"
@@ -74,7 +74,7 @@ area = "associations"
 ruby = "test_eager_load_with_string_joins"
 class = "InnerJoinAssociationTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "associations__inner_join_association__test_eager_load_with_arel_joins"
@@ -83,7 +83,7 @@ area = "associations"
 ruby = "test_eager_load_with_arel_joins"
 class = "InnerJoinAssociationTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "associations__inner_join_association__test_construct_finder_sql_ignores_empty_joins_hash"
@@ -92,7 +92,7 @@ area = "associations"
 ruby = "test_construct_finder_sql_ignores_empty_joins_hash"
 class = "InnerJoinAssociationTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "associations__inner_join_association__test_construct_finder_sql_ignores_empty_joins_array"
@@ -101,7 +101,7 @@ area = "associations"
 ruby = "test_construct_finder_sql_ignores_empty_joins_array"
 class = "InnerJoinAssociationTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "associations__inner_join_association__test_join_conditions_added_to_join_clause"
@@ -110,7 +110,7 @@ area = "associations"
 ruby = "test_join_conditions_added_to_join_clause"
 class = "InnerJoinAssociationTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "associations__inner_join_association__test_join_association_conditions_support_string_and_arel_expressions"
@@ -119,7 +119,7 @@ area = "associations"
 ruby = "test_join_association_conditions_support_string_and_arel_expressions"
 class = "InnerJoinAssociationTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "associations__inner_join_association__test_join_conditions_allow_nil_associations"
@@ -128,7 +128,7 @@ area = "associations"
 ruby = "test_join_conditions_allow_nil_associations"
 class = "InnerJoinAssociationTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "associations__inner_join_association__test_join_with_reserved_word"
@@ -137,7 +137,7 @@ area = "associations"
 ruby = "test_join_with_reserved_word"
 class = "InnerJoinAssociationTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "associations__inner_join_association__test_find_with_implicit_inner_joins_without_select_does_not_imply_readonly"
@@ -146,7 +146,7 @@ area = "associations"
 ruby = "test_find_with_implicit_inner_joins_without_select_does_not_imply_readonly"
 class = "InnerJoinAssociationTest"
 kind = "def"
-status = "untriaged"
+status = "na(R09)"
 
 [[test]]
 id = "associations__inner_join_association__test_find_with_implicit_inner_joins_honors_readonly_with_select"
@@ -155,7 +155,7 @@ area = "associations"
 ruby = "test_find_with_implicit_inner_joins_honors_readonly_with_select"
 class = "InnerJoinAssociationTest"
 kind = "def"
-status = "untriaged"
+status = "na(R09)"
 
 [[test]]
 id = "associations__inner_join_association__test_find_with_implicit_inner_joins_honors_readonly_false"
@@ -164,7 +164,7 @@ area = "associations"
 ruby = "test_find_with_implicit_inner_joins_honors_readonly_false"
 class = "InnerJoinAssociationTest"
 kind = "def"
-status = "untriaged"
+status = "na(R09)"
 
 [[test]]
 id = "associations__inner_join_association__test_find_with_implicit_inner_joins_does_not_set_associations"
@@ -173,7 +173,7 @@ area = "associations"
 ruby = "test_find_with_implicit_inner_joins_does_not_set_associations"
 class = "InnerJoinAssociationTest"
 kind = "def"
-status = "untriaged"
+status = "na(R09)"
 
 [[test]]
 id = "associations__inner_join_association__test_count_honors_implicit_inner_joins"
@@ -182,7 +182,7 @@ area = "associations"
 ruby = "test_count_honors_implicit_inner_joins"
 class = "InnerJoinAssociationTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "associations__inner_join_association__test_calculate_honors_implicit_inner_joins"
@@ -191,7 +191,7 @@ area = "associations"
 ruby = "test_calculate_honors_implicit_inner_joins"
 class = "InnerJoinAssociationTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "associations__inner_join_association__test_calculate_honors_implicit_inner_joins_and_distinct_and_conditions"
@@ -200,7 +200,7 @@ area = "associations"
 ruby = "test_calculate_honors_implicit_inner_joins_and_distinct_and_conditions"
 class = "InnerJoinAssociationTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "associations__inner_join_association__test_find_with_sti_join"
@@ -209,7 +209,7 @@ area = "associations"
 ruby = "test_find_with_sti_join"
 class = "InnerJoinAssociationTest"
 kind = "def"
-status = "untriaged"
+status = "na(R05)"
 
 [[test]]
 id = "associations__inner_join_association__test_find_with_conditions_on_reflection"
@@ -218,7 +218,7 @@ area = "associations"
 ruby = "test_find_with_conditions_on_reflection"
 class = "InnerJoinAssociationTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "associations__inner_join_association__test_find_with_conditions_on_through_reflection"
@@ -227,7 +227,7 @@ area = "associations"
 ruby = "test_find_with_conditions_on_through_reflection"
 class = "InnerJoinAssociationTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "associations__inner_join_association__test_the_default_scope_of_the_target_is_applied_when_joining_associations"
@@ -236,7 +236,7 @@ area = "associations"
 ruby = "test_the_default_scope_of_the_target_is_applied_when_joining_associations"
 class = "InnerJoinAssociationTest"
 kind = "test"
-status = "untriaged"
+status = "na(R06)"
 
 [[test]]
 id = "associations__inner_join_association__test_the_default_scope_of_the_target_is_correctly_aliased_when_joining_associations"
@@ -245,7 +245,7 @@ area = "associations"
 ruby = "test_the_default_scope_of_the_target_is_correctly_aliased_when_joining_associations"
 class = "InnerJoinAssociationTest"
 kind = "test"
-status = "untriaged"
+status = "na(R06)"
 
 [[test]]
 id = "associations__inner_join_association__test_the_correct_records_are_loaded_when_including_an_aliased_association"
@@ -254,7 +254,7 @@ area = "associations"
 ruby = "test_the_correct_records_are_loaded_when_including_an_aliased_association"
 class = "InnerJoinAssociationTest"
 kind = "test"
-status = "untriaged"
+status = "na(R06)"
 
 [[test]]
 id = "associations__inner_join_association__test_joins_a_belongs_to_association_with_a_composite_foreign_key"
@@ -263,7 +263,7 @@ area = "associations"
 ruby = "test_joins_a_belongs_to_association_with_a_composite_foreign_key"
 class = "InnerJoinAssociationTest"
 kind = "test"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "associations__inner_join_association__test_joins_a_has_many_association_with_a_composite_foreign_key"
@@ -272,7 +272,7 @@ area = "associations"
 ruby = "test_joins_a_has_many_association_with_a_composite_foreign_key"
 class = "InnerJoinAssociationTest"
 kind = "test"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "associations__inner_join_association__test_inner_joins_includes_all_nested_associations"
@@ -281,4 +281,4 @@ area = "associations"
 ruby = "test_inner_joins_includes_all_nested_associations"
 class = "InnerJoinAssociationTest"
 kind = "def"
-status = "untriaged"
+status = "port"

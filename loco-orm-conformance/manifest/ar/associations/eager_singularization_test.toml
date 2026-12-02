@@ -11,7 +11,7 @@ area = "associations"
 ruby = "test_eager_no_extra_singularization_belongs_to"
 class = "EagerSingularizationTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "associations__eager_singularization__test_eager_no_extra_singularization_has_one"
@@ -20,7 +20,7 @@ area = "associations"
 ruby = "test_eager_no_extra_singularization_has_one"
 class = "EagerSingularizationTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "associations__eager_singularization__test_eager_no_extra_singularization_has_many"
@@ -29,7 +29,7 @@ area = "associations"
 ruby = "test_eager_no_extra_singularization_has_many"
 class = "EagerSingularizationTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "associations__eager_singularization__test_eager_no_extra_singularization_has_and_belongs_to_many"
@@ -38,7 +38,8 @@ area = "associations"
 ruby = "test_eager_no_extra_singularization_has_and_belongs_to_many"
 class = "EagerSingularizationTest"
 kind = "def"
-status = "untriaged"
+status = "na(R17)"
+decision = "D47"
 
 [[test]]
 id = "associations__eager_singularization__test_eager_no_extra_singularization_has_many_through_belongs_to"
@@ -47,7 +48,7 @@ area = "associations"
 ruby = "test_eager_no_extra_singularization_has_many_through_belongs_to"
 class = "EagerSingularizationTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "associations__eager_singularization__test_eager_no_extra_singularization_has_many_through_has_many"
@@ -56,4 +57,4 @@ area = "associations"
 ruby = "test_eager_no_extra_singularization_has_many_through_has_many"
 class = "EagerSingularizationTest"
 kind = "def"
-status = "untriaged"
+status = "port"

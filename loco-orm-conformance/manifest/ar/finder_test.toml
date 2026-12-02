@@ -11,7 +11,7 @@ area = "querying"
 ruby = "test_find_by_id_with_hash"
 class = "FinderTest"
 kind = "def"
-status = "untriaged"
+status = "na(R02)"
 
 [[test]]
 id = "finder__test_find_by_title_and_id_with_hash"
@@ -20,7 +20,7 @@ area = "querying"
 ruby = "test_find_by_title_and_id_with_hash"
 class = "FinderTest"
 kind = "def"
-status = "untriaged"
+status = "na(R02)"
 
 [[test]]
 id = "finder__test_find"
@@ -29,7 +29,7 @@ area = "querying"
 ruby = "test_find"
 class = "FinderTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "finder__test_find_with_hash_parameter"
@@ -38,7 +38,7 @@ area = "querying"
 ruby = "test_find_with_hash_parameter"
 class = "FinderTest"
 kind = "def"
-status = "untriaged"
+status = "compile-fail"
 
 [[test]]
 id = "finder__test_find_with_custom_select_excluding_id"
@@ -47,7 +47,7 @@ area = "querying"
 ruby = "test_find_with_custom_select_excluding_id"
 class = "FinderTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "finder__test_find_with_proc_parameter_and_block"
@@ -56,7 +56,7 @@ area = "querying"
 ruby = "test_find_with_proc_parameter_and_block"
 class = "FinderTest"
 kind = "def"
-status = "untriaged"
+status = "na(R04)"
 
 [[test]]
 id = "finder__test_find_with_ids_returning_ordered"
@@ -65,7 +65,7 @@ area = "querying"
 ruby = "test_find_with_ids_returning_ordered"
 class = "FinderTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "finder__test_find_with_ids_and_order_clause"
@@ -74,7 +74,7 @@ area = "querying"
 ruby = "test_find_with_ids_and_order_clause"
 class = "FinderTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "finder__test_find_with_ids_with_limit_and_order_clause"
@@ -83,7 +83,7 @@ area = "querying"
 ruby = "test_find_with_ids_with_limit_and_order_clause"
 class = "FinderTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "finder__test_find_with_ids_and_limit"
@@ -92,7 +92,7 @@ area = "querying"
 ruby = "test_find_with_ids_and_limit"
 class = "FinderTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "finder__test_find_with_ids_where_and_limit"
@@ -101,7 +101,7 @@ area = "querying"
 ruby = "test_find_with_ids_where_and_limit"
 class = "FinderTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "finder__test_find_with_ids_and_offset"
@@ -110,7 +110,7 @@ area = "querying"
 ruby = "test_find_with_ids_and_offset"
 class = "FinderTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "finder__test_find_with_ids_with_no_id_passed"
@@ -119,7 +119,7 @@ area = "querying"
 ruby = "test_find_with_ids_with_no_id_passed"
 class = "FinderTest"
 kind = "def"
-status = "untriaged"
+status = "compile-fail"
 
 [[test]]
 id = "finder__test_find_with_ids_with_id_out_of_range"
@@ -128,7 +128,7 @@ area = "querying"
 ruby = "test_find_with_ids_with_id_out_of_range"
 class = "FinderTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "finder__test_find_passing_active_record_object_is_not_permitted"
@@ -137,7 +137,7 @@ area = "querying"
 ruby = "test_find_passing_active_record_object_is_not_permitted"
 class = "FinderTest"
 kind = "def"
-status = "untriaged"
+status = "compile-fail"
 
 [[test]]
 id = "finder__test_symbols_table_ref"
@@ -146,7 +146,7 @@ area = "querying"
 ruby = "test_symbols_table_ref"
 class = "FinderTest"
 kind = "def"
-status = "untriaged"
+status = "na(R09)"
 
 [[test]]
 id = "finder__test_find_with_string"
@@ -155,7 +155,7 @@ area = "querying"
 ruby = "test_find_with_string"
 class = "FinderTest"
 kind = "def"
-status = "untriaged"
+status = "compile-fail"
 
 [[test]]
 id = "finder__test_exists"
@@ -164,7 +164,7 @@ area = "querying"
 ruby = "test_exists"
 class = "FinderTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "finder__test_exists_with_scope"
@@ -173,7 +173,7 @@ area = "querying"
 ruby = "test_exists_with_scope"
 class = "FinderTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "finder__test_exists_uses_existing_scope"
@@ -182,7 +182,7 @@ area = "querying"
 ruby = "test_exists_uses_existing_scope"
 class = "FinderTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "finder__test_any_with_scope_on_hash_includes"
@@ -191,7 +191,7 @@ area = "querying"
 ruby = "test_any_with_scope_on_hash_includes"
 class = "FinderTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "finder__test_exists_with_polymorphic_relation"
@@ -200,7 +200,7 @@ area = "querying"
 ruby = "test_exists_with_polymorphic_relation"
 class = "FinderTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "finder__test_exists_with_string"
@@ -209,7 +209,7 @@ area = "querying"
 ruby = "test_exists_with_string"
 class = "FinderTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "finder__test_exists_with_strong_parameters"
@@ -218,7 +218,7 @@ area = "querying"
 ruby = "test_exists_with_strong_parameters"
 class = "FinderTest"
 kind = "def"
-status = "untriaged"
+status = "na(R14)"
 
 [[test]]
 id = "finder__test_exists_passing_active_record_object_is_not_permitted"
@@ -227,7 +227,7 @@ area = "querying"
 ruby = "test_exists_passing_active_record_object_is_not_permitted"
 class = "FinderTest"
 kind = "def"
-status = "untriaged"
+status = "compile-fail"
 
 [[test]]
 id = "finder__test_exists_does_not_select_columns_without_alias"
@@ -236,7 +236,7 @@ area = "querying"
 ruby = "test_exists_does_not_select_columns_without_alias"
 class = "FinderTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "finder__test_exists_returns_true_with_one_record_and_no_args"
@@ -245,7 +245,7 @@ area = "querying"
 ruby = "test_exists_returns_true_with_one_record_and_no_args"
 class = "FinderTest"
 kind = "def"
-status = "untriaged"
+status = "compile-fail"
 
 [[test]]
 id = "finder__test_exists_returns_false_with_false_arg"
@@ -254,7 +254,7 @@ area = "querying"
 ruby = "test_exists_returns_false_with_false_arg"
 class = "FinderTest"
 kind = "def"
-status = "untriaged"
+status = "compile-fail"
 
 [[test]]
 id = "finder__test_exists_with_loaded_relation"
@@ -263,7 +263,7 @@ area = "querying"
 ruby = "test_exists_with_loaded_relation"
 class = "FinderTest"
 kind = "def"
-status = "untriaged"
+status = "na(R01)"
 
 [[test]]
 id = "finder__test_exists_with_empty_loaded_relation"
@@ -272,7 +272,7 @@ area = "querying"
 ruby = "test_exists_with_empty_loaded_relation"
 class = "FinderTest"
 kind = "def"
-status = "untriaged"
+status = "na(R01)"
 
 [[test]]
 id = "finder__test_exists_with_loaded_relation_having_unsaved_records"
@@ -281,7 +281,7 @@ area = "querying"
 ruby = "test_exists_with_loaded_relation_having_unsaved_records"
 class = "FinderTest"
 kind = "def"
-status = "untriaged"
+status = "na(R01)"
 
 [[test]]
 id = "finder__test_exists_with_loaded_relation_having_updated_owner_record"
@@ -290,7 +290,7 @@ area = "querying"
 ruby = "test_exists_with_loaded_relation_having_updated_owner_record"
 class = "FinderTest"
 kind = "def"
-status = "untriaged"
+status = "na(R01)"
 
 [[test]]
 id = "finder__test_exists_with_nil_arg"
@@ -299,7 +299,7 @@ area = "querying"
 ruby = "test_exists_with_nil_arg"
 class = "FinderTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "finder__test_exists_with_empty_hash_arg"
@@ -308,7 +308,7 @@ area = "querying"
 ruby = "test_exists_with_empty_hash_arg"
 class = "FinderTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "finder__test_exists_with_distinct_and_offset_and_joins"
@@ -317,7 +317,7 @@ area = "querying"
 ruby = "test_exists_with_distinct_and_offset_and_joins"
 class = "FinderTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "finder__test_exists_with_distinct_and_offset_and_select"
@@ -326,7 +326,7 @@ area = "querying"
 ruby = "test_exists_with_distinct_and_offset_and_select"
 class = "FinderTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "finder__test_exists_with_distinct_and_offset_and_eagerload_and_order"
@@ -335,7 +335,7 @@ area = "querying"
 ruby = "test_exists_with_distinct_and_offset_and_eagerload_and_order"
 class = "FinderTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "finder__test_exists_with_order_and_distinct"
@@ -344,7 +344,7 @@ area = "querying"
 ruby = "test_exists_with_order_and_distinct"
 class = "FinderTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "finder__test_exists_with_order"
@@ -353,7 +353,7 @@ area = "querying"
 ruby = "test_exists_with_order"
 class = "FinderTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "finder__test_exists_with_large_number"
@@ -362,7 +362,7 @@ area = "querying"
 ruby = "test_exists_with_large_number"
 class = "FinderTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "finder__test_exists_with_joins"
@@ -371,7 +371,7 @@ area = "querying"
 ruby = "test_exists_with_joins"
 class = "FinderTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "finder__test_exists_with_left_joins"
@@ -380,7 +380,7 @@ area = "querying"
 ruby = "test_exists_with_left_joins"
 class = "FinderTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "finder__test_exists_with_eager_load"
@@ -389,7 +389,7 @@ area = "querying"
 ruby = "test_exists_with_eager_load"
 class = "FinderTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "finder__test_exists_with_includes_limit_and_empty_result"
@@ -398,7 +398,7 @@ area = "querying"
 ruby = "test_exists_with_includes_limit_and_empty_result"
 class = "FinderTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "finder__test_exists_with_distinct_association_includes_and_limit"
@@ -407,7 +407,7 @@ area = "querying"
 ruby = "test_exists_with_distinct_association_includes_and_limit"
 class = "FinderTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "finder__test_exists_with_distinct_association_includes_limit_and_order"
@@ -416,7 +416,7 @@ area = "querying"
 ruby = "test_exists_with_distinct_association_includes_limit_and_order"
 class = "FinderTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "finder__test_exists_should_reference_correct_aliases_while_joining_tables_of_has_many_through_association"
@@ -425,7 +425,7 @@ area = "querying"
 ruby = "test_exists_should_reference_correct_aliases_while_joining_tables_of_has_many_through_association"
 class = "FinderTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "finder__test_exists_with_empty_table_and_no_args_given"
@@ -434,7 +434,7 @@ area = "querying"
 ruby = "test_exists_with_empty_table_and_no_args_given"
 class = "FinderTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "finder__test_exists_with_aggregate_having_three_mappings"
@@ -443,7 +443,7 @@ area = "querying"
 ruby = "test_exists_with_aggregate_having_three_mappings"
 class = "FinderTest"
 kind = "def"
-status = "untriaged"
+status = "na(R11)"
 
 [[test]]
 id = "finder__test_exists_with_aggregate_having_three_mappings_with_one_difference"
@@ -452,7 +452,7 @@ area = "querying"
 ruby = "test_exists_with_aggregate_having_three_mappings_with_one_difference"
 class = "FinderTest"
 kind = "def"
-status = "untriaged"
+status = "na(R11)"
 
 [[test]]
 id = "finder__test_exists_does_not_instantiate_records"
@@ -461,7 +461,7 @@ area = "querying"
 ruby = "test_exists_does_not_instantiate_records"
 class = "FinderTest"
 kind = "def"
-status = "untriaged"
+status = "na(R09)"
 
 [[test]]
 id = "finder__test_include_when_non_ar_object_passed_on_unloaded_relation"
@@ -470,7 +470,7 @@ area = "querying"
 ruby = "test_include_when_non_AR_object_passed_on_unloaded_relation"
 class = "FinderTest"
 kind = "def"
-status = "untriaged"
+status = "compile-fail"
 
 [[test]]
 id = "finder__test_include_when_non_ar_object_passed_on_loaded_relation"
@@ -479,7 +479,7 @@ area = "querying"
 ruby = "test_include_when_non_AR_object_passed_on_loaded_relation"
 class = "FinderTest"
 kind = "def"
-status = "untriaged"
+status = "compile-fail"
 
 [[test]]
 id = "finder__test_member_when_non_ar_object_passed_on_unloaded_relation"
@@ -488,7 +488,7 @@ area = "querying"
 ruby = "test_member_when_non_AR_object_passed_on_unloaded_relation"
 class = "FinderTest"
 kind = "def"
-status = "untriaged"
+status = "compile-fail"
 
 [[test]]
 id = "finder__test_member_when_non_ar_object_passed_on_loaded_relation"
@@ -497,7 +497,7 @@ area = "querying"
 ruby = "test_member_when_non_AR_object_passed_on_loaded_relation"
 class = "FinderTest"
 kind = "def"
-status = "untriaged"
+status = "compile-fail"
 
 [[test]]
 id = "finder__test_include_on_unloaded_relation_with_match"
@@ -506,7 +506,7 @@ area = "querying"
 ruby = "test_include_on_unloaded_relation_with_match"
 class = "FinderTest"
 kind = "def"
-status = "untriaged"
+status = "deferred(relation_include)"
 
 [[test]]
 id = "finder__test_include_on_unloaded_relation_without_match"
@@ -515,7 +515,7 @@ area = "querying"
 ruby = "test_include_on_unloaded_relation_without_match"
 class = "FinderTest"
 kind = "def"
-status = "untriaged"
+status = "deferred(relation_include)"
 
 [[test]]
 id = "finder__test_include_on_unloaded_relation_with_mismatched_class"
@@ -524,7 +524,7 @@ area = "querying"
 ruby = "test_include_on_unloaded_relation_with_mismatched_class"
 class = "FinderTest"
 kind = "def"
-status = "untriaged"
+status = "compile-fail"
 
 [[test]]
 id = "finder__test_include_on_unloaded_relation_with_offset"
@@ -533,7 +533,7 @@ area = "querying"
 ruby = "test_include_on_unloaded_relation_with_offset"
 class = "FinderTest"
 kind = "def"
-status = "untriaged"
+status = "deferred(relation_include)"
 
 [[test]]
 id = "finder__test_include_on_unloaded_relation_with_limit"
@@ -542,7 +542,7 @@ area = "querying"
 ruby = "test_include_on_unloaded_relation_with_limit"
 class = "FinderTest"
 kind = "def"
-status = "untriaged"
+status = "deferred(relation_include)"
 
 [[test]]
 id = "finder__test_include_on_unloaded_relation_with_having_referencing_aliased_select"
@@ -551,7 +551,7 @@ area = "querying"
 ruby = "test_include_on_unloaded_relation_with_having_referencing_aliased_select"
 class = "FinderTest"
 kind = "def"
-status = "untriaged"
+status = "deferred(relation_include)"
 
 [[test]]
 id = "finder__test_include_on_loaded_relation_with_match"
@@ -560,7 +560,7 @@ area = "querying"
 ruby = "test_include_on_loaded_relation_with_match"
 class = "FinderTest"
 kind = "def"
-status = "untriaged"
+status = "na(R01)"
 
 [[test]]
 id = "finder__test_include_on_loaded_relation_without_match"
@@ -569,7 +569,7 @@ area = "querying"
 ruby = "test_include_on_loaded_relation_without_match"
 class = "FinderTest"
 kind = "def"
-status = "untriaged"
+status = "na(R01)"
 
 [[test]]
 id = "finder__test_include_on_unloaded_relation_with_composite_primary_key"
@@ -578,7 +578,7 @@ area = "querying"
 ruby = "test_include_on_unloaded_relation_with_composite_primary_key"
 class = "FinderTest"
 kind = "def"
-status = "untriaged"
+status = "deferred(relation_include)"
 
 [[test]]
 id = "finder__test_include_on_loaded_relation_with_composite_primary_key"
@@ -587,7 +587,7 @@ area = "querying"
 ruby = "test_include_on_loaded_relation_with_composite_primary_key"
 class = "FinderTest"
 kind = "def"
-status = "untriaged"
+status = "na(R01)"
 
 [[test]]
 id = "finder__test_member_on_unloaded_relation_with_match"
@@ -596,7 +596,7 @@ area = "querying"
 ruby = "test_member_on_unloaded_relation_with_match"
 class = "FinderTest"
 kind = "def"
-status = "untriaged"
+status = "deferred(relation_include)"
 
 [[test]]
 id = "finder__test_member_on_unloaded_relation_without_match"
@@ -605,7 +605,7 @@ area = "querying"
 ruby = "test_member_on_unloaded_relation_without_match"
 class = "FinderTest"
 kind = "def"
-status = "untriaged"
+status = "deferred(relation_include)"
 
 [[test]]
 id = "finder__test_member_on_unloaded_relation_with_mismatched_class"
@@ -614,7 +614,7 @@ area = "querying"
 ruby = "test_member_on_unloaded_relation_with_mismatched_class"
 class = "FinderTest"
 kind = "def"
-status = "untriaged"
+status = "compile-fail"
 
 [[test]]
 id = "finder__test_member_on_unloaded_relation_with_offset"
@@ -623,7 +623,7 @@ area = "querying"
 ruby = "test_member_on_unloaded_relation_with_offset"
 class = "FinderTest"
 kind = "def"
-status = "untriaged"
+status = "deferred(relation_include)"
 
 [[test]]
 id = "finder__test_member_on_unloaded_relation_with_limit"
@@ -632,7 +632,7 @@ area = "querying"
 ruby = "test_member_on_unloaded_relation_with_limit"
 class = "FinderTest"
 kind = "def"
-status = "untriaged"
+status = "deferred(relation_include)"
 
 [[test]]
 id = "finder__test_member_on_loaded_relation_with_match"
@@ -641,7 +641,7 @@ area = "querying"
 ruby = "test_member_on_loaded_relation_with_match"
 class = "FinderTest"
 kind = "def"
-status = "untriaged"
+status = "na(R01)"
 
 [[test]]
 id = "finder__test_member_on_loaded_relation_without_match"
@@ -650,7 +650,7 @@ area = "querying"
 ruby = "test_member_on_loaded_relation_without_match"
 class = "FinderTest"
 kind = "def"
-status = "untriaged"
+status = "na(R01)"
 
 [[test]]
 id = "finder__test_member_on_unloaded_relation_with_composite_primary_key"
@@ -659,7 +659,7 @@ area = "querying"
 ruby = "test_member_on_unloaded_relation_with_composite_primary_key"
 class = "FinderTest"
 kind = "def"
-status = "untriaged"
+status = "deferred(relation_include)"
 
 [[test]]
 id = "finder__test_member_on_loaded_relation_with_composite_primary_key"
@@ -668,7 +668,7 @@ area = "querying"
 ruby = "test_member_on_loaded_relation_with_composite_primary_key"
 class = "FinderTest"
 kind = "def"
-status = "untriaged"
+status = "na(R01)"
 
 [[test]]
 id = "finder__test_find_by_array_of_one_id"
@@ -677,7 +677,7 @@ area = "querying"
 ruby = "test_find_by_array_of_one_id"
 class = "FinderTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "finder__test_find_by_ids"
@@ -686,7 +686,7 @@ area = "querying"
 ruby = "test_find_by_ids"
 class = "FinderTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "finder__test_find_by_ids_with_limit_and_offset"
@@ -695,7 +695,7 @@ area = "querying"
 ruby = "test_find_by_ids_with_limit_and_offset"
 class = "FinderTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "finder__test_find_with_order_and_offset_past_the_ids_returns_empty"
@@ -704,7 +704,7 @@ area = "querying"
 ruby = "test_find_with_order_and_offset_past_the_ids_returns_empty"
 class = "FinderTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "finder__test_find_with_order_limit_and_offset_matches_unordered_path"
@@ -713,7 +713,7 @@ area = "querying"
 ruby = "test_find_with_order_limit_and_offset_matches_unordered_path"
 class = "FinderTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "finder__test_find_with_large_number"
@@ -722,7 +722,7 @@ area = "querying"
 ruby = "test_find_with_large_number"
 class = "FinderTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "finder__test_find_by_with_large_number"
@@ -731,7 +731,7 @@ area = "querying"
 ruby = "test_find_by_with_large_number"
 class = "FinderTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "finder__test_find_by_id_with_large_number"
@@ -740,7 +740,7 @@ area = "querying"
 ruby = "test_find_by_id_with_large_number"
 class = "FinderTest"
 kind = "def"
-status = "untriaged"
+status = "na(R02)"
 
 [[test]]
 id = "finder__test_find_on_relation_with_large_number"
@@ -749,7 +749,7 @@ area = "querying"
 ruby = "test_find_on_relation_with_large_number"
 class = "FinderTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "finder__test_find_by_on_relation_with_large_number"
@@ -758,7 +758,7 @@ area = "querying"
 ruby = "test_find_by_on_relation_with_large_number"
 class = "FinderTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "finder__test_find_by_bang_on_relation_with_large_number"
@@ -767,7 +767,7 @@ area = "querying"
 ruby = "test_find_by_bang_on_relation_with_large_number"
 class = "FinderTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "finder__test_find_an_empty_array"
@@ -776,7 +776,7 @@ area = "querying"
 ruby = "test_find_an_empty_array"
 class = "FinderTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "finder__test_find_doesnt_have_implicit_ordering"
@@ -785,7 +785,7 @@ area = "querying"
 ruby = "test_find_doesnt_have_implicit_ordering"
 class = "FinderTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "finder__test_find_by_ids_missing_one"
@@ -794,7 +794,7 @@ area = "querying"
 ruby = "test_find_by_ids_missing_one"
 class = "FinderTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "finder__test_find_with_group_and_sanitized_having_method"
@@ -803,7 +803,7 @@ area = "querying"
 ruby = "test_find_with_group_and_sanitized_having_method"
 class = "FinderTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "finder__test_find_with_entire_select_statement"
@@ -812,7 +812,7 @@ area = "querying"
 ruby = "test_find_with_entire_select_statement"
 class = "FinderTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "finder__test_find_with_prepared_select_statement"
@@ -821,7 +821,7 @@ area = "querying"
 ruby = "test_find_with_prepared_select_statement"
 class = "FinderTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "finder__test_find_by_sql_with_sti_on_joined_table"
@@ -830,7 +830,7 @@ area = "querying"
 ruby = "test_find_by_sql_with_sti_on_joined_table"
 class = "FinderTest"
 kind = "def"
-status = "untriaged"
+status = "na(R05)"
 
 [[test]]
 id = "finder__test_find_by_association_subquery"
@@ -839,7 +839,7 @@ area = "querying"
 ruby = "test_find_by_association_subquery"
 class = "FinderTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "finder__test_find_by_and_where_consistency_with_active_record_instance"
@@ -848,7 +848,7 @@ area = "querying"
 ruby = "test_find_by_and_where_consistency_with_active_record_instance"
 class = "FinderTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "finder__test_find_by_with_alias"
@@ -857,7 +857,7 @@ area = "querying"
 ruby = "test_find_by_with_alias"
 class = "FinderTest"
 kind = "def"
-status = "untriaged"
+status = "na(R11)"
 
 [[test]]
 id = "finder__test_take"
@@ -866,7 +866,7 @@ area = "querying"
 ruby = "test_take"
 class = "FinderTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "finder__test_take_failing"
@@ -875,7 +875,7 @@ area = "querying"
 ruby = "test_take_failing"
 class = "FinderTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "finder__test_take_bang_present"
@@ -884,7 +884,7 @@ area = "querying"
 ruby = "test_take_bang_present"
 class = "FinderTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "finder__test_take_bang_missing"
@@ -893,7 +893,7 @@ area = "querying"
 ruby = "test_take_bang_missing"
 class = "FinderTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "finder__test_sole"
@@ -902,7 +902,7 @@ area = "querying"
 ruby = "test_sole"
 class = "FinderTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "finder__test_sole_failing_none"
@@ -911,7 +911,7 @@ area = "querying"
 ruby = "test_sole_failing_none"
 class = "FinderTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "finder__test_sole_failing_many"
@@ -920,7 +920,7 @@ area = "querying"
 ruby = "test_sole_failing_many"
 class = "FinderTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "finder__test_sole_record_exceeded_record_accessor"
@@ -929,7 +929,7 @@ area = "querying"
 ruby = "test_sole_record_exceeded_record_accessor"
 class = "FinderTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "finder__test_sole_on_loaded_relation"
@@ -938,7 +938,7 @@ area = "querying"
 ruby = "test_sole_on_loaded_relation"
 class = "FinderTest"
 kind = "def"
-status = "untriaged"
+status = "na(R01)"
 
 [[test]]
 id = "finder__test_first"
@@ -947,7 +947,7 @@ area = "querying"
 ruby = "test_first"
 class = "FinderTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "finder__test_first_failing"
@@ -956,7 +956,7 @@ area = "querying"
 ruby = "test_first_failing"
 class = "FinderTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "finder__test_first_bang_present"
@@ -965,7 +965,7 @@ area = "querying"
 ruby = "test_first_bang_present"
 class = "FinderTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "finder__test_first_bang_missing"
@@ -974,7 +974,7 @@ area = "querying"
 ruby = "test_first_bang_missing"
 class = "FinderTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "finder__test_first_have_primary_key_order_by_default"
@@ -983,7 +983,7 @@ area = "querying"
 ruby = "test_first_have_primary_key_order_by_default"
 class = "FinderTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "finder__test_model_class_responds_to_first_bang"
@@ -992,7 +992,7 @@ area = "querying"
 ruby = "test_model_class_responds_to_first_bang"
 class = "FinderTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "finder__test_second"
@@ -1001,7 +1001,7 @@ area = "querying"
 ruby = "test_second"
 class = "FinderTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "finder__test_second_with_offset"
@@ -1010,7 +1010,7 @@ area = "querying"
 ruby = "test_second_with_offset"
 class = "FinderTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "finder__test_second_have_primary_key_order_by_default"
@@ -1019,7 +1019,7 @@ area = "querying"
 ruby = "test_second_have_primary_key_order_by_default"
 class = "FinderTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "finder__test_model_class_responds_to_second_bang"
@@ -1028,7 +1028,7 @@ area = "querying"
 ruby = "test_model_class_responds_to_second_bang"
 class = "FinderTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "finder__test_third"
@@ -1037,7 +1037,7 @@ area = "querying"
 ruby = "test_third"
 class = "FinderTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "finder__test_third_with_offset"
@@ -1046,7 +1046,7 @@ area = "querying"
 ruby = "test_third_with_offset"
 class = "FinderTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "finder__test_third_have_primary_key_order_by_default"
@@ -1055,7 +1055,7 @@ area = "querying"
 ruby = "test_third_have_primary_key_order_by_default"
 class = "FinderTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "finder__test_model_class_responds_to_third_bang"
@@ -1064,7 +1064,7 @@ area = "querying"
 ruby = "test_model_class_responds_to_third_bang"
 class = "FinderTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "finder__test_fourth"
@@ -1073,7 +1073,7 @@ area = "querying"
 ruby = "test_fourth"
 class = "FinderTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "finder__test_fourth_with_offset"
@@ -1082,7 +1082,7 @@ area = "querying"
 ruby = "test_fourth_with_offset"
 class = "FinderTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "finder__test_fourth_have_primary_key_order_by_default"
@@ -1091,7 +1091,7 @@ area = "querying"
 ruby = "test_fourth_have_primary_key_order_by_default"
 class = "FinderTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "finder__test_model_class_responds_to_fourth_bang"
@@ -1100,7 +1100,7 @@ area = "querying"
 ruby = "test_model_class_responds_to_fourth_bang"
 class = "FinderTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "finder__test_fifth"
@@ -1109,7 +1109,7 @@ area = "querying"
 ruby = "test_fifth"
 class = "FinderTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "finder__test_fifth_with_offset"
@@ -1118,7 +1118,7 @@ area = "querying"
 ruby = "test_fifth_with_offset"
 class = "FinderTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "finder__test_fifth_have_primary_key_order_by_default"
@@ -1127,7 +1127,7 @@ area = "querying"
 ruby = "test_fifth_have_primary_key_order_by_default"
 class = "FinderTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "finder__test_model_class_responds_to_fifth_bang"
@@ -1136,7 +1136,7 @@ area = "querying"
 ruby = "test_model_class_responds_to_fifth_bang"
 class = "FinderTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "finder__test_second_to_last"
@@ -1145,7 +1145,7 @@ area = "querying"
 ruby = "test_second_to_last"
 class = "FinderTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "finder__test_second_to_last_have_primary_key_order_by_default"
@@ -1154,7 +1154,7 @@ area = "querying"
 ruby = "test_second_to_last_have_primary_key_order_by_default"
 class = "FinderTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "finder__test_model_class_responds_to_second_to_last_bang"
@@ -1163,7 +1163,7 @@ area = "querying"
 ruby = "test_model_class_responds_to_second_to_last_bang"
 class = "FinderTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "finder__test_third_to_last"
@@ -1172,7 +1172,7 @@ area = "querying"
 ruby = "test_third_to_last"
 class = "FinderTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "finder__test_third_to_last_have_primary_key_order_by_default"
@@ -1181,7 +1181,7 @@ area = "querying"
 ruby = "test_third_to_last_have_primary_key_order_by_default"
 class = "FinderTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "finder__test_model_class_responds_to_third_to_last_bang"
@@ -1190,7 +1190,7 @@ area = "querying"
 ruby = "test_model_class_responds_to_third_to_last_bang"
 class = "FinderTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "finder__test_nth_to_last_with_order_uses_limit"
@@ -1199,7 +1199,7 @@ area = "querying"
 ruby = "test_nth_to_last_with_order_uses_limit"
 class = "FinderTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "finder__test_last_bang_present"
@@ -1208,7 +1208,7 @@ area = "querying"
 ruby = "test_last_bang_present"
 class = "FinderTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "finder__test_last_bang_missing"
@@ -1217,7 +1217,7 @@ area = "querying"
 ruby = "test_last_bang_missing"
 class = "FinderTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "finder__test_model_class_responds_to_last_bang"
@@ -1226,7 +1226,7 @@ area = "querying"
 ruby = "test_model_class_responds_to_last_bang"
 class = "FinderTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "finder__test_take_and_first_and_last_with_integer_should_use_sql_limit"
@@ -1235,7 +1235,7 @@ area = "querying"
 ruby = "test_take_and_first_and_last_with_integer_should_use_sql_limit"
 class = "FinderTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "finder__test_last_with_integer_and_order_should_keep_the_order"
@@ -1244,7 +1244,7 @@ area = "querying"
 ruby = "test_last_with_integer_and_order_should_keep_the_order"
 class = "FinderTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "finder__test_last_with_integer_and_order_should_use_sql_limit"
@@ -1253,7 +1253,7 @@ area = "querying"
 ruby = "test_last_with_integer_and_order_should_use_sql_limit"
 class = "FinderTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "finder__test_last_with_integer_and_reorder_should_use_sql_limit"
@@ -1262,7 +1262,7 @@ area = "querying"
 ruby = "test_last_with_integer_and_reorder_should_use_sql_limit"
 class = "FinderTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "finder__test_last_on_loaded_relation_should_not_use_sql"
@@ -1271,7 +1271,7 @@ area = "querying"
 ruby = "test_last_on_loaded_relation_should_not_use_sql"
 class = "FinderTest"
 kind = "def"
-status = "untriaged"
+status = "na(R01)"
 
 [[test]]
 id = "finder__test_first_without_order_columns"
@@ -1280,7 +1280,7 @@ area = "querying"
 ruby = "test_first_without_order_columns"
 class = "FinderTest"
 kind = "def"
-status = "untriaged"
+status = "compile-fail"
 
 [[test]]
 id = "finder__test_first_without_order_columns_and_raise_on_missing_required_finder_order_columns_disabled"
@@ -1289,7 +1289,8 @@ area = "querying"
 ruby = "test_first_without_order_columns_and_raise_on_missing_required_finder_order_columns_disabled"
 class = "FinderTest"
 kind = "def"
-status = "untriaged"
+status = "na(R17)"
+decision = "D53"
 
 [[test]]
 id = "finder__test_first_with_at_least_primary_key"
@@ -1298,7 +1299,7 @@ area = "querying"
 ruby = "test_first_with_at_least_primary_key"
 class = "FinderTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "finder__test_first_with_at_least_implict_order_column"
@@ -1307,7 +1308,7 @@ area = "querying"
 ruby = "test_first_with_at_least_implict_order_column"
 class = "FinderTest"
 kind = "def"
-status = "untriaged"
+status = "deferred(implicit_order_column)"
 
 [[test]]
 id = "finder__test_last_without_order_columns"
@@ -1316,7 +1317,7 @@ area = "querying"
 ruby = "test_last_without_order_columns"
 class = "FinderTest"
 kind = "def"
-status = "untriaged"
+status = "compile-fail"
 
 [[test]]
 id = "finder__test_last_without_order_columns_and_raise_on_missing_required_finder_order_columns_disabled"
@@ -1325,7 +1326,8 @@ area = "querying"
 ruby = "test_last_without_order_columns_and_raise_on_missing_required_finder_order_columns_disabled"
 class = "FinderTest"
 kind = "def"
-status = "untriaged"
+status = "na(R17)"
+decision = "D53"
 
 [[test]]
 id = "finder__test_last_with_at_least_primary_key"
@@ -1334,7 +1336,7 @@ area = "querying"
 ruby = "test_last_with_at_least_primary_key"
 class = "FinderTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "finder__test_last_with_at_least_implict_order_column"
@@ -1343,7 +1345,7 @@ area = "querying"
 ruby = "test_last_with_at_least_implict_order_column"
 class = "FinderTest"
 kind = "def"
-status = "untriaged"
+status = "deferred(implicit_order_column)"
 
 [[test]]
 id = "finder__test_last_with_at_least_query_constraints"
@@ -1352,7 +1354,7 @@ area = "querying"
 ruby = "test_last_with_at_least_query_constraints"
 class = "FinderTest"
 kind = "def"
-status = "untriaged"
+status = "deferred(query_constraints)"
 
 [[test]]
 id = "finder__test_last_with_irreversible_order_value"
@@ -1361,7 +1363,7 @@ area = "querying"
 ruby = "test_last_with_irreversible_order_value"
 class = "FinderTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "finder__test_last_on_relation_with_limit_and_offset"
@@ -1370,7 +1372,7 @@ area = "querying"
 ruby = "test_last_on_relation_with_limit_and_offset"
 class = "FinderTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "finder__test_first_on_relation_with_limit_and_offset"
@@ -1379,7 +1381,7 @@ area = "querying"
 ruby = "test_first_on_relation_with_limit_and_offset"
 class = "FinderTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "finder__test_first_have_determined_order_by_default"
@@ -1388,7 +1390,7 @@ area = "querying"
 ruby = "test_first_have_determined_order_by_default"
 class = "FinderTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "finder__test_implicit_order_column_is_configurable_with_a_single_value"
@@ -1397,7 +1399,7 @@ area = "querying"
 ruby = "test_implicit_order_column_is_configurable_with_a_single_value"
 class = "FinderTest"
 kind = "def"
-status = "untriaged"
+status = "deferred(implicit_order_column)"
 
 [[test]]
 id = "finder__test_implicit_order_column_is_configurable_with_multiple_values"
@@ -1406,7 +1408,7 @@ area = "querying"
 ruby = "test_implicit_order_column_is_configurable_with_multiple_values"
 class = "FinderTest"
 kind = "def"
-status = "untriaged"
+status = "deferred(implicit_order_column)"
 
 [[test]]
 id = "finder__test_ordering_does_not_append_primary_keys_or_query_constraints_if_passed_an_implicit_order_column_array_ending_in_nil"
@@ -1415,7 +1417,7 @@ area = "querying"
 ruby = "test_ordering_does_not_append_primary_keys_or_query_constraints_if_passed_an_implicit_order_column_array_ending_in_nil"
 class = "FinderTest"
 kind = "def"
-status = "untriaged"
+status = "deferred(implicit_order_column)"
 
 [[test]]
 id = "finder__test_implicit_order_set_to_primary_key"
@@ -1424,7 +1426,7 @@ area = "querying"
 ruby = "test_implicit_order_set_to_primary_key"
 class = "FinderTest"
 kind = "def"
-status = "untriaged"
+status = "deferred(implicit_order_column)"
 
 [[test]]
 id = "finder__test_implicit_order_for_model_without_primary_key"
@@ -1433,7 +1435,7 @@ area = "querying"
 ruby = "test_implicit_order_for_model_without_primary_key"
 class = "FinderTest"
 kind = "def"
-status = "untriaged"
+status = "deferred(implicit_order_column)"
 
 [[test]]
 id = "finder__test_implicit_order_column_reorders_query_constraints"
@@ -1442,7 +1444,7 @@ area = "querying"
 ruby = "test_implicit_order_column_reorders_query_constraints"
 class = "FinderTest"
 kind = "def"
-status = "untriaged"
+status = "deferred(implicit_order_column)"
 
 [[test]]
 id = "finder__test_implicit_order_column_prepends_query_constraints"
@@ -1451,7 +1453,7 @@ area = "querying"
 ruby = "test_implicit_order_column_prepends_query_constraints"
 class = "FinderTest"
 kind = "def"
-status = "untriaged"
+status = "deferred(implicit_order_column)"
 
 [[test]]
 id = "finder__test_take_and_first_and_last_with_integer_should_return_an_array"
@@ -1460,7 +1462,7 @@ area = "querying"
 ruby = "test_take_and_first_and_last_with_integer_should_return_an_array"
 class = "FinderTest"
 kind = "def"
-status = "untriaged"
+status = "na(R09)"
 
 [[test]]
 id = "finder__test_unexisting_record_exception_handling"
@@ -1469,7 +1471,7 @@ area = "querying"
 ruby = "test_unexisting_record_exception_handling"
 class = "FinderTest"
 kind = "def"
-status = "untriaged"
+status = "na(R01)"
 
 [[test]]
 id = "finder__test_find_only_some_columns"
@@ -1478,7 +1480,7 @@ area = "querying"
 ruby = "test_find_only_some_columns"
 class = "FinderTest"
 kind = "def"
-status = "untriaged"
+status = "compile-fail"
 
 [[test]]
 id = "finder__test_find_on_array_conditions"
@@ -1487,7 +1489,7 @@ area = "querying"
 ruby = "test_find_on_array_conditions"
 class = "FinderTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "finder__test_find_on_hash_conditions"
@@ -1496,7 +1498,7 @@ area = "querying"
 ruby = "test_find_on_hash_conditions"
 class = "FinderTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "finder__test_find_on_hash_conditions_with_qualified_attribute_dot_notation_string"
@@ -1505,7 +1507,7 @@ area = "querying"
 ruby = "test_find_on_hash_conditions_with_qualified_attribute_dot_notation_string"
 class = "FinderTest"
 kind = "def"
-status = "untriaged"
+status = "na(R03)"
 
 [[test]]
 id = "finder__test_find_on_hash_conditions_with_qualified_attribute_dot_notation_symbol"
@@ -1514,7 +1516,7 @@ area = "querying"
 ruby = "test_find_on_hash_conditions_with_qualified_attribute_dot_notation_symbol"
 class = "FinderTest"
 kind = "def"
-status = "untriaged"
+status = "na(R03)"
 
 [[test]]
 id = "finder__test_find_on_hash_conditions_with_hashed_table_name"
@@ -1523,7 +1525,7 @@ area = "querying"
 ruby = "test_find_on_hash_conditions_with_hashed_table_name"
 class = "FinderTest"
 kind = "def"
-status = "untriaged"
+status = "na(R03)"
 
 [[test]]
 id = "finder__test_find_on_combined_explicit_and_hashed_table_names"
@@ -1532,7 +1534,7 @@ area = "querying"
 ruby = "test_find_on_combined_explicit_and_hashed_table_names"
 class = "FinderTest"
 kind = "def"
-status = "untriaged"
+status = "na(R03)"
 
 [[test]]
 id = "finder__test_find_with_hash_conditions_on_joined_table"
@@ -1541,7 +1543,7 @@ area = "querying"
 ruby = "test_find_with_hash_conditions_on_joined_table"
 class = "FinderTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "finder__test_find_with_hash_conditions_on_joined_table_and_with_range"
@@ -1550,7 +1552,7 @@ area = "querying"
 ruby = "test_find_with_hash_conditions_on_joined_table_and_with_range"
 class = "FinderTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "finder__test_find_on_hash_conditions_with_explicit_table_name_and_aggregate"
@@ -1559,7 +1561,7 @@ area = "querying"
 ruby = "test_find_on_hash_conditions_with_explicit_table_name_and_aggregate"
 class = "FinderTest"
 kind = "def"
-status = "untriaged"
+status = "na(R11)"
 
 [[test]]
 id = "finder__test_find_on_association_proxy_conditions"
@@ -1568,7 +1570,7 @@ area = "querying"
 ruby = "test_find_on_association_proxy_conditions"
 class = "FinderTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "finder__test_find_on_hash_conditions_with_range"
@@ -1577,7 +1579,7 @@ area = "querying"
 ruby = "test_find_on_hash_conditions_with_range"
 class = "FinderTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "finder__test_find_on_hash_conditions_with_end_exclusive_range"
@@ -1586,7 +1588,7 @@ area = "querying"
 ruby = "test_find_on_hash_conditions_with_end_exclusive_range"
 class = "FinderTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "finder__test_find_on_hash_conditions_with_multiple_ranges"
@@ -1595,7 +1597,7 @@ area = "querying"
 ruby = "test_find_on_hash_conditions_with_multiple_ranges"
 class = "FinderTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "finder__test_find_on_hash_conditions_with_array_of_integers_and_ranges"
@@ -1604,7 +1606,7 @@ area = "querying"
 ruby = "test_find_on_hash_conditions_with_array_of_integers_and_ranges"
 class = "FinderTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "finder__test_find_on_hash_conditions_with_array_of_ranges"
@@ -1613,7 +1615,7 @@ area = "querying"
 ruby = "test_find_on_hash_conditions_with_array_of_ranges"
 class = "FinderTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "finder__test_find_on_hash_conditions_with_open_ended_range"
@@ -1622,7 +1624,7 @@ area = "querying"
 ruby = "test_find_on_hash_conditions_with_open_ended_range"
 class = "FinderTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "finder__test_find_on_hash_conditions_with_numeric_range_for_string"
@@ -1631,7 +1633,7 @@ area = "querying"
 ruby = "test_find_on_hash_conditions_with_numeric_range_for_string"
 class = "FinderTest"
 kind = "def"
-status = "untriaged"
+status = "compile-fail"
 
 [[test]]
 id = "finder__test_find_on_multiple_hash_conditions"
@@ -1640,7 +1642,7 @@ area = "querying"
 ruby = "test_find_on_multiple_hash_conditions"
 class = "FinderTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "finder__test_condition_interpolation"
@@ -1649,7 +1651,7 @@ area = "querying"
 ruby = "test_condition_interpolation"
 class = "FinderTest"
 kind = "def"
-status = "untriaged"
+status = "na(R03)"
 
 [[test]]
 id = "finder__test_condition_array_interpolation"
@@ -1658,7 +1660,7 @@ area = "querying"
 ruby = "test_condition_array_interpolation"
 class = "FinderTest"
 kind = "def"
-status = "untriaged"
+status = "na(R03)"
 
 [[test]]
 id = "finder__test_condition_hash_interpolation"
@@ -1667,7 +1669,7 @@ area = "querying"
 ruby = "test_condition_hash_interpolation"
 class = "FinderTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "finder__test_hash_condition_find_malformed"
@@ -1676,7 +1678,7 @@ area = "querying"
 ruby = "test_hash_condition_find_malformed"
 class = "FinderTest"
 kind = "def"
-status = "untriaged"
+status = "compile-fail"
 
 [[test]]
 id = "finder__test_hash_condition_find_with_escaped_characters"
@@ -1685,7 +1687,7 @@ area = "querying"
 ruby = "test_hash_condition_find_with_escaped_characters"
 class = "FinderTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "finder__test_hash_condition_find_with_array"
@@ -1694,7 +1696,7 @@ area = "querying"
 ruby = "test_hash_condition_find_with_array"
 class = "FinderTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "finder__test_hash_condition_find_with_nil"
@@ -1703,7 +1705,7 @@ area = "querying"
 ruby = "test_hash_condition_find_with_nil"
 class = "FinderTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "finder__test_hash_condition_find_with_aggregate_having_one_mapping"
@@ -1712,7 +1714,7 @@ area = "querying"
 ruby = "test_hash_condition_find_with_aggregate_having_one_mapping"
 class = "FinderTest"
 kind = "def"
-status = "untriaged"
+status = "na(R11)"
 
 [[test]]
 id = "finder__test_hash_condition_find_with_aggregate_having_three_mappings_array"
@@ -1721,7 +1723,7 @@ area = "querying"
 ruby = "test_hash_condition_find_with_aggregate_having_three_mappings_array"
 class = "FinderTest"
 kind = "def"
-status = "untriaged"
+status = "na(R11)"
 
 [[test]]
 id = "finder__test_hash_condition_find_with_aggregate_having_one_mapping_array"
@@ -1730,7 +1732,7 @@ area = "querying"
 ruby = "test_hash_condition_find_with_aggregate_having_one_mapping_array"
 class = "FinderTest"
 kind = "def"
-status = "untriaged"
+status = "na(R11)"
 
 [[test]]
 id = "finder__test_hash_condition_find_with_aggregate_attribute_having_same_name_as_field_and_key_value_being_aggregate"
@@ -1739,7 +1741,7 @@ area = "querying"
 ruby = "test_hash_condition_find_with_aggregate_attribute_having_same_name_as_field_and_key_value_being_aggregate"
 class = "FinderTest"
 kind = "def"
-status = "untriaged"
+status = "na(R11)"
 
 [[test]]
 id = "finder__test_hash_condition_find_with_aggregate_having_one_mapping_and_key_value_being_attribute_value"
@@ -1748,7 +1750,7 @@ area = "querying"
 ruby = "test_hash_condition_find_with_aggregate_having_one_mapping_and_key_value_being_attribute_value"
 class = "FinderTest"
 kind = "def"
-status = "untriaged"
+status = "na(R11)"
 
 [[test]]
 id = "finder__test_hash_condition_find_with_aggregate_attribute_having_same_name_as_field_and_key_value_being_attribute_value"
@@ -1757,7 +1759,7 @@ area = "querying"
 ruby = "test_hash_condition_find_with_aggregate_attribute_having_same_name_as_field_and_key_value_being_attribute_value"
 class = "FinderTest"
 kind = "def"
-status = "untriaged"
+status = "na(R11)"
 
 [[test]]
 id = "finder__test_hash_condition_find_with_aggregate_having_three_mappings"
@@ -1766,7 +1768,7 @@ area = "querying"
 ruby = "test_hash_condition_find_with_aggregate_having_three_mappings"
 class = "FinderTest"
 kind = "def"
-status = "untriaged"
+status = "na(R11)"
 
 [[test]]
 id = "finder__test_hash_condition_find_with_one_condition_being_aggregate_and_another_not"
@@ -1775,7 +1777,7 @@ area = "querying"
 ruby = "test_hash_condition_find_with_one_condition_being_aggregate_and_another_not"
 class = "FinderTest"
 kind = "def"
-status = "untriaged"
+status = "na(R11)"
 
 [[test]]
 id = "finder__test_hash_condition_find_nil_with_aggregate_having_one_mapping"
@@ -1784,7 +1786,7 @@ area = "querying"
 ruby = "test_hash_condition_find_nil_with_aggregate_having_one_mapping"
 class = "FinderTest"
 kind = "def"
-status = "untriaged"
+status = "na(R11)"
 
 [[test]]
 id = "finder__test_hash_condition_find_nil_with_aggregate_having_multiple_mappings"
@@ -1793,7 +1795,7 @@ area = "querying"
 ruby = "test_hash_condition_find_nil_with_aggregate_having_multiple_mappings"
 class = "FinderTest"
 kind = "def"
-status = "untriaged"
+status = "na(R11)"
 
 [[test]]
 id = "finder__test_hash_condition_find_empty_array_with_aggregate_having_multiple_mappings"
@@ -1802,7 +1804,7 @@ area = "querying"
 ruby = "test_hash_condition_find_empty_array_with_aggregate_having_multiple_mappings"
 class = "FinderTest"
 kind = "def"
-status = "untriaged"
+status = "na(R11)"
 
 [[test]]
 id = "finder__test_condition_utc_time_interpolation_with_default_timezone_local"
@@ -1811,7 +1813,8 @@ area = "querying"
 ruby = "test_condition_utc_time_interpolation_with_default_timezone_local"
 class = "FinderTest"
 kind = "def"
-status = "untriaged"
+status = "na(R17)"
+decision = "D53"
 
 [[test]]
 id = "finder__test_hash_condition_utc_time_interpolation_with_default_timezone_local"
@@ -1820,7 +1823,8 @@ area = "querying"
 ruby = "test_hash_condition_utc_time_interpolation_with_default_timezone_local"
 class = "FinderTest"
 kind = "def"
-status = "untriaged"
+status = "na(R17)"
+decision = "D53"
 
 [[test]]
 id = "finder__test_condition_local_time_interpolation_with_default_timezone_utc"
@@ -1829,7 +1833,8 @@ area = "querying"
 ruby = "test_condition_local_time_interpolation_with_default_timezone_utc"
 class = "FinderTest"
 kind = "def"
-status = "untriaged"
+status = "na(R17)"
+decision = "D53"
 
 [[test]]
 id = "finder__test_hash_condition_local_time_interpolation_with_default_timezone_utc"
@@ -1838,7 +1843,8 @@ area = "querying"
 ruby = "test_hash_condition_local_time_interpolation_with_default_timezone_utc"
 class = "FinderTest"
 kind = "def"
-status = "untriaged"
+status = "na(R17)"
+decision = "D53"
 
 [[test]]
 id = "finder__test_bind_variables"
@@ -1847,7 +1853,7 @@ area = "querying"
 ruby = "test_bind_variables"
 class = "FinderTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "finder__test_bind_variables_with_quotes"
@@ -1856,7 +1862,7 @@ area = "querying"
 ruby = "test_bind_variables_with_quotes"
 class = "FinderTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "finder__test_named_bind_variables_with_quotes"
@@ -1865,7 +1871,7 @@ area = "querying"
 ruby = "test_named_bind_variables_with_quotes"
 class = "FinderTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "finder__test_named_bind_variables"
@@ -1874,7 +1880,7 @@ area = "querying"
 ruby = "test_named_bind_variables"
 class = "FinderTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "finder__test_count_by_sql"
@@ -1883,7 +1889,7 @@ area = "querying"
 ruby = "test_count_by_sql"
 class = "FinderTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "finder__test_find_by_one_attribute"
@@ -1892,7 +1898,7 @@ area = "querying"
 ruby = "test_find_by_one_attribute"
 class = "FinderTest"
 kind = "def"
-status = "untriaged"
+status = "na(R02)"
 
 [[test]]
 id = "finder__test_find_by_one_attribute_bang"
@@ -1901,7 +1907,7 @@ area = "querying"
 ruby = "test_find_by_one_attribute_bang"
 class = "FinderTest"
 kind = "def"
-status = "untriaged"
+status = "na(R02)"
 
 [[test]]
 id = "finder__test_find_by_on_attribute_that_is_a_reserved_word"
@@ -1910,7 +1916,7 @@ area = "querying"
 ruby = "test_find_by_on_attribute_that_is_a_reserved_word"
 class = "FinderTest"
 kind = "def"
-status = "untriaged"
+status = "na(R02)"
 
 [[test]]
 id = "finder__test_find_by_one_attribute_that_is_an_alias"
@@ -1919,7 +1925,7 @@ area = "querying"
 ruby = "test_find_by_one_attribute_that_is_an_alias"
 class = "FinderTest"
 kind = "def"
-status = "untriaged"
+status = "na(R02)"
 
 [[test]]
 id = "finder__test_find_by_one_attribute_bang_with_blank_defined"
@@ -1928,7 +1934,7 @@ area = "querying"
 ruby = "test_find_by_one_attribute_bang_with_blank_defined"
 class = "FinderTest"
 kind = "def"
-status = "untriaged"
+status = "na(R02)"
 
 [[test]]
 id = "finder__test_find_by_one_attribute_with_conditions"
@@ -1937,7 +1943,7 @@ area = "querying"
 ruby = "test_find_by_one_attribute_with_conditions"
 class = "FinderTest"
 kind = "def"
-status = "untriaged"
+status = "na(R02)"
 
 [[test]]
 id = "finder__test_find_by_one_attribute_that_is_an_aggregate"
@@ -1946,7 +1952,7 @@ area = "querying"
 ruby = "test_find_by_one_attribute_that_is_an_aggregate"
 class = "FinderTest"
 kind = "def"
-status = "untriaged"
+status = "na(R02)"
 
 [[test]]
 id = "finder__test_find_by_one_attribute_that_is_an_aggregate_with_one_attribute_difference"
@@ -1955,7 +1961,7 @@ area = "querying"
 ruby = "test_find_by_one_attribute_that_is_an_aggregate_with_one_attribute_difference"
 class = "FinderTest"
 kind = "def"
-status = "untriaged"
+status = "na(R02)"
 
 [[test]]
 id = "finder__test_find_by_two_attributes_that_are_both_aggregates"
@@ -1964,7 +1970,7 @@ area = "querying"
 ruby = "test_find_by_two_attributes_that_are_both_aggregates"
 class = "FinderTest"
 kind = "def"
-status = "untriaged"
+status = "na(R02)"
 
 [[test]]
 id = "finder__test_find_by_two_attributes_with_one_being_an_aggregate"
@@ -1973,7 +1979,7 @@ area = "querying"
 ruby = "test_find_by_two_attributes_with_one_being_an_aggregate"
 class = "FinderTest"
 kind = "def"
-status = "untriaged"
+status = "na(R02)"
 
 [[test]]
 id = "finder__test_dynamic_finder_on_one_attribute_with_conditions_returns_same_results_after_caching"
@@ -1982,7 +1988,7 @@ area = "querying"
 ruby = "test_dynamic_finder_on_one_attribute_with_conditions_returns_same_results_after_caching"
 class = "FinderTest"
 kind = "def"
-status = "untriaged"
+status = "na(R02)"
 
 [[test]]
 id = "finder__test_find_by_one_attribute_with_several_options"
@@ -1991,7 +1997,7 @@ area = "querying"
 ruby = "test_find_by_one_attribute_with_several_options"
 class = "FinderTest"
 kind = "def"
-status = "untriaged"
+status = "na(R02)"
 
 [[test]]
 id = "finder__test_find_by_one_missing_attribute"
@@ -2000,7 +2006,7 @@ area = "querying"
 ruby = "test_find_by_one_missing_attribute"
 class = "FinderTest"
 kind = "def"
-status = "untriaged"
+status = "na(R02)"
 
 [[test]]
 id = "finder__test_find_by_invalid_method_syntax"
@@ -2009,7 +2015,7 @@ area = "querying"
 ruby = "test_find_by_invalid_method_syntax"
 class = "FinderTest"
 kind = "def"
-status = "untriaged"
+status = "na(R02)"
 
 [[test]]
 id = "finder__test_find_by_two_attributes"
@@ -2018,7 +2024,7 @@ area = "querying"
 ruby = "test_find_by_two_attributes"
 class = "FinderTest"
 kind = "def"
-status = "untriaged"
+status = "na(R02)"
 
 [[test]]
 id = "finder__test_find_by_two_attributes_but_passing_only_one"
@@ -2027,7 +2033,7 @@ area = "querying"
 ruby = "test_find_by_two_attributes_but_passing_only_one"
 class = "FinderTest"
 kind = "def"
-status = "untriaged"
+status = "na(R02)"
 
 [[test]]
 id = "finder__test_find_by_nil_attribute"
@@ -2036,7 +2042,7 @@ area = "querying"
 ruby = "test_find_by_nil_attribute"
 class = "FinderTest"
 kind = "def"
-status = "untriaged"
+status = "na(R02)"
 
 [[test]]
 id = "finder__test_find_by_nil_and_not_nil_attributes"
@@ -2045,7 +2051,7 @@ area = "querying"
 ruby = "test_find_by_nil_and_not_nil_attributes"
 class = "FinderTest"
 kind = "def"
-status = "untriaged"
+status = "na(R02)"
 
 [[test]]
 id = "finder__test_find_with_bad_sql"
@@ -2054,7 +2060,7 @@ area = "querying"
 ruby = "test_find_with_bad_sql"
 class = "FinderTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "finder__test_joins_dont_clobber_id"
@@ -2063,7 +2069,7 @@ area = "querying"
 ruby = "test_joins_dont_clobber_id"
 class = "FinderTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "finder__test_joins_with_string_array"
@@ -2072,7 +2078,7 @@ area = "querying"
 ruby = "test_joins_with_string_array"
 class = "FinderTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "finder__test_find_by_id_with_conditions_with_or"
@@ -2081,7 +2087,7 @@ area = "querying"
 ruby = "test_find_by_id_with_conditions_with_or"
 class = "FinderTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "finder__test_find_ignores_previously_inserted_record"
@@ -2090,7 +2096,7 @@ area = "querying"
 ruby = "test_find_ignores_previously_inserted_record"
 class = "FinderTest"
 kind = "def"
-status = "untriaged"
+status = "compile-fail"
 
 [[test]]
 id = "finder__test_find_by_empty_ids"
@@ -2099,7 +2105,7 @@ area = "querying"
 ruby = "test_find_by_empty_ids"
 class = "FinderTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "finder__test_find_by_empty_in_condition"
@@ -2108,7 +2114,7 @@ area = "querying"
 ruby = "test_find_by_empty_in_condition"
 class = "FinderTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "finder__test_find_by_records"
@@ -2117,7 +2123,7 @@ area = "querying"
 ruby = "test_find_by_records"
 class = "FinderTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "finder__test_select_value"
@@ -2126,7 +2132,7 @@ area = "querying"
 ruby = "test_select_value"
 class = "FinderTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "finder__test_select_values"
@@ -2135,7 +2141,7 @@ area = "querying"
 ruby = "test_select_values"
 class = "FinderTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "finder__test_select_rows"
@@ -2144,7 +2150,7 @@ area = "querying"
 ruby = "test_select_rows"
 class = "FinderTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "finder__test_find_with_order_on_included_associations_with_construct_finder_sql_for_association_limiting_and_is_distinct"
@@ -2153,7 +2159,7 @@ area = "querying"
 ruby = "test_find_with_order_on_included_associations_with_construct_finder_sql_for_association_limiting_and_is_distinct"
 class = "FinderTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "finder__test_find_with_eager_loading_collection_and_ordering_by_collection_primary_key"
@@ -2162,7 +2168,7 @@ area = "querying"
 ruby = "test_find_with_eager_loading_collection_and_ordering_by_collection_primary_key"
 class = "FinderTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "finder__test_find_with_nil_inside_set_passed_for_one_attribute"
@@ -2171,7 +2177,7 @@ area = "querying"
 ruby = "test_find_with_nil_inside_set_passed_for_one_attribute"
 class = "FinderTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "finder__test_find_with_nil_inside_set_passed_for_attribute"
@@ -2180,7 +2186,7 @@ area = "querying"
 ruby = "test_find_with_nil_inside_set_passed_for_attribute"
 class = "FinderTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "finder__test_with_limiting_with_custom_select"
@@ -2189,7 +2195,7 @@ area = "querying"
 ruby = "test_with_limiting_with_custom_select"
 class = "FinderTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "finder__test_custom_select_takes_precedence_over_original_value"
@@ -2198,7 +2204,7 @@ area = "querying"
 ruby = "test_custom_select_takes_precedence_over_original_value"
 class = "FinderTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "finder__test_eager_load_for_no_has_many_with_limit_and_joins_for_has_many"
@@ -2207,7 +2213,7 @@ area = "querying"
 ruby = "test_eager_load_for_no_has_many_with_limit_and_joins_for_has_many"
 class = "FinderTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "finder__test_eager_load_for_no_has_many_with_limit_and_left_joins_for_has_many"
@@ -2216,7 +2222,7 @@ area = "querying"
 ruby = "test_eager_load_for_no_has_many_with_limit_and_left_joins_for_has_many"
 class = "FinderTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "finder__test_find_one_message_on_primary_key"
@@ -2225,7 +2231,7 @@ area = "querying"
 ruby = "test_find_one_message_on_primary_key"
 class = "FinderTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "finder__test_find_one_message_with_custom_primary_key"
@@ -2234,7 +2240,7 @@ area = "querying"
 ruby = "test_find_one_message_with_custom_primary_key"
 class = "FinderTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "finder__test_find_some_message_with_custom_primary_key"
@@ -2243,7 +2249,7 @@ area = "querying"
 ruby = "test_find_some_message_with_custom_primary_key"
 class = "FinderTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "finder__test_find_without_primary_key"
@@ -2252,7 +2258,7 @@ area = "querying"
 ruby = "test_find_without_primary_key"
 class = "FinderTest"
 kind = "def"
-status = "untriaged"
+status = "compile-fail"
 
 [[test]]
 id = "finder__test_finder_with_offset_string"
@@ -2261,7 +2267,7 @@ area = "querying"
 ruby = "test_finder_with_offset_string"
 class = "FinderTest"
 kind = "def"
-status = "untriaged"
+status = "compile-fail"
 
 [[test]]
 id = "finder__test_find_by_with_hash_conditions_returns_the_first_matching_record"
@@ -2270,7 +2276,7 @@ area = "querying"
 ruby = "test_find_by_with_hash_conditions_returns_the_first_matching_record"
 class = "FinderTest"
 kind = "test"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "finder__test_find_by_with_non_hash_conditions_returns_the_first_matching_record"
@@ -2279,7 +2285,7 @@ area = "querying"
 ruby = "test_find_by_with_non-hash_conditions_returns_the_first_matching_record"
 class = "FinderTest"
 kind = "test"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "finder__test_find_by_with_multi_arg_conditions_returns_the_first_matching_record"
@@ -2288,7 +2294,7 @@ area = "querying"
 ruby = "test_find_by_with_multi-arg_conditions_returns_the_first_matching_record"
 class = "FinderTest"
 kind = "test"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "finder__test_find_by_with_range_conditions_returns_the_first_matching_record"
@@ -2297,7 +2303,7 @@ area = "querying"
 ruby = "test_find_by_with_range_conditions_returns_the_first_matching_record"
 class = "FinderTest"
 kind = "test"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "finder__test_find_by_returns_nil_if_the_record_is_missing"
@@ -2306,7 +2312,7 @@ area = "querying"
 ruby = "test_find_by_returns_nil_if_the_record_is_missing"
 class = "FinderTest"
 kind = "test"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "finder__test_find_by_with_associations"
@@ -2315,7 +2321,7 @@ area = "querying"
 ruby = "test_find_by_with_associations"
 class = "FinderTest"
 kind = "test"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "finder__test_find_by_doesn_t_have_implicit_ordering"
@@ -2324,7 +2330,7 @@ area = "querying"
 ruby = "test_find_by_doesn't_have_implicit_ordering"
 class = "FinderTest"
 kind = "test"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "finder__test_find_by_with_hash_conditions_returns_the_first_matching_record_2"
@@ -2333,7 +2339,7 @@ area = "querying"
 ruby = "test_find_by!_with_hash_conditions_returns_the_first_matching_record"
 class = "FinderTest"
 kind = "test"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "finder__test_find_by_with_non_hash_conditions_returns_the_first_matching_record_2"
@@ -2342,7 +2348,7 @@ area = "querying"
 ruby = "test_find_by!_with_non-hash_conditions_returns_the_first_matching_record"
 class = "FinderTest"
 kind = "test"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "finder__test_find_by_with_multi_arg_conditions_returns_the_first_matching_record_2"
@@ -2351,7 +2357,7 @@ area = "querying"
 ruby = "test_find_by!_with_multi-arg_conditions_returns_the_first_matching_record"
 class = "FinderTest"
 kind = "test"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "finder__test_find_by_doesn_t_have_implicit_ordering_2"
@@ -2360,7 +2366,7 @@ area = "querying"
 ruby = "test_find_by!_doesn't_have_implicit_ordering"
 class = "FinderTest"
 kind = "test"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "finder__test_find_by_raises_recordnotfound_if_the_record_is_missing"
@@ -2369,7 +2375,7 @@ area = "querying"
 ruby = "test_find_by!_raises_RecordNotFound_if_the_record_is_missing"
 class = "FinderTest"
 kind = "test"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "finder__test_find_on_a_scope_does_not_perform_statement_caching"
@@ -2378,7 +2384,7 @@ area = "querying"
 ruby = "test_find_on_a_scope_does_not_perform_statement_caching"
 class = "FinderTest"
 kind = "test"
-status = "untriaged"
+status = "na(R13)"
 
 [[test]]
 id = "finder__test_find_by_on_a_scope_does_not_perform_statement_caching"
@@ -2387,7 +2393,7 @@ area = "querying"
 ruby = "test_find_by_on_a_scope_does_not_perform_statement_caching"
 class = "FinderTest"
 kind = "test"
-status = "untriaged"
+status = "na(R13)"
 
 [[test]]
 id = "finder__test_skip_query_cache_for_exists"
@@ -2396,7 +2402,7 @@ area = "querying"
 ruby = "test_#skip_query_cache!_for_#exists?"
 class = "FinderTest"
 kind = "test"
-status = "untriaged"
+status = "na(R13)"
 
 [[test]]
 id = "finder__test_skip_query_cache_for_exists_with_a_limited_eager_load"
@@ -2405,7 +2411,7 @@ area = "querying"
 ruby = "test_#skip_query_cache!_for_#exists?_with_a_limited_eager_load"
 class = "FinderTest"
 kind = "test"
-status = "untriaged"
+status = "na(R13)"
 
 [[test]]
 id = "finder__test_last_for_a_model_with_composite_query_constraints"
@@ -2414,7 +2420,7 @@ area = "querying"
 ruby = "test_#last_for_a_model_with_composite_query_constraints"
 class = "FinderTest"
 kind = "test"
-status = "untriaged"
+status = "deferred(query_constraints)"
 
 [[test]]
 id = "finder__test_first_for_a_model_with_composite_query_constraints"
@@ -2423,7 +2429,7 @@ area = "querying"
 ruby = "test_#first_for_a_model_with_composite_query_constraints"
 class = "FinderTest"
 kind = "test"
-status = "untriaged"
+status = "deferred(query_constraints)"
 
 [[test]]
 id = "finder__test_find_with_a_single_composite_primary_key"
@@ -2432,7 +2438,7 @@ area = "querying"
 ruby = "test_#find_with_a_single_composite_primary_key"
 class = "FinderTest"
 kind = "test"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "finder__test_find_with_a_single_composite_primary_key_wrapped_in_an_array"
@@ -2441,7 +2447,7 @@ area = "querying"
 ruby = "test_find_with_a_single_composite_primary_key_wrapped_in_an_array"
 class = "FinderTest"
 kind = "test"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "finder__test_find_with_an_empty_array_on_a_composite_primary_key"
@@ -2450,7 +2456,7 @@ area = "querying"
 ruby = "test_find_with_an_empty_array_on_a_composite_primary_key"
 class = "FinderTest"
 kind = "test"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "finder__test_find_with_a_multiple_sets_of_composite_primary_key"
@@ -2459,7 +2465,7 @@ area = "querying"
 ruby = "test_find_with_a_multiple_sets_of_composite_primary_key"
 class = "FinderTest"
 kind = "test"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "finder__test_find_with_a_multiple_sets_of_composite_primary_key_wrapped_in_an_array"
@@ -2468,7 +2474,7 @@ area = "querying"
 ruby = "test_find_with_a_multiple_sets_of_composite_primary_key_wrapped_in_an_array"
 class = "FinderTest"
 kind = "test"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "finder__test_find_with_a_multiple_sets_of_composite_primary_key_wrapped_in_an_array_ordered"
@@ -2477,7 +2483,7 @@ area = "querying"
 ruby = "test_find_with_a_multiple_sets_of_composite_primary_key_wrapped_in_an_array_ordered"
 class = "FinderTest"
 kind = "test"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "finder__test_find_with_multiple_sets_of_composite_primary_key_given_as_strings"
@@ -2486,7 +2492,7 @@ area = "querying"
 ruby = "test_find_with_multiple_sets_of_composite_primary_key_given_as_strings"
 class = "FinderTest"
 kind = "test"
-status = "untriaged"
+status = "compile-fail"
 
 [[test]]
 id = "finder__test_find_by_with_composite_primary_key"
@@ -2495,7 +2501,7 @@ area = "querying"
 ruby = "test_#find_by_with_composite_primary_key"
 class = "FinderTest"
 kind = "test"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "finder__test_find_by_with_composite_primary_key_and_query_caching"
@@ -2504,4 +2510,4 @@ area = "querying"
 ruby = "test_#find_by_with_composite_primary_key_and_query_caching"
 class = "FinderTest"
 kind = "test"
-status = "untriaged"
+status = "na(R13)"

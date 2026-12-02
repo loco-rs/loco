@@ -11,7 +11,7 @@ area = "arel"
 ruby = "test_as should alias the expression"
 class = "Arel::Nodes::OverTest"
 kind = "it"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "arel__nodes__over__test_with_literal_should_reference_the_window_definition_by_name"
@@ -20,7 +20,7 @@ area = "arel"
 ruby = "test_with literal should reference the window definition by name"
 class = "Arel::Nodes::OverTest"
 kind = "it"
-status = "untriaged"
+status = "deferred(named-window)"
 
 [[test]]
 id = "arel__nodes__over__test_with_sql_literal_should_reference_the_window_definition_by_name"
@@ -29,7 +29,7 @@ area = "arel"
 ruby = "test_with SQL literal should reference the window definition by name"
 class = "Arel::Nodes::OverTest"
 kind = "it"
-status = "untriaged"
+status = "deferred(named-window)"
 
 [[test]]
 id = "arel__nodes__over__test_with_no_expression_should_use_empty_definition"
@@ -38,7 +38,7 @@ area = "arel"
 ruby = "test_with no expression should use empty definition"
 class = "Arel::Nodes::OverTest"
 kind = "it"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "arel__nodes__over__test_with_expression_should_use_definition_in_sub_expression"
@@ -47,7 +47,7 @@ area = "arel"
 ruby = "test_with expression should use definition in sub-expression"
 class = "Arel::Nodes::OverTest"
 kind = "it"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "arel__nodes__over__test_equality_is_equal_with_equal_ivars"
@@ -56,7 +56,7 @@ area = "arel"
 ruby = "test_equality is equal with equal ivars"
 class = "Arel::Nodes::OverTest"
 kind = "it"
-status = "untriaged"
+status = "na(R12)"
 
 [[test]]
 id = "arel__nodes__over__test_equality_is_not_equal_with_different_ivars"
@@ -65,4 +65,4 @@ area = "arel"
 ruby = "test_equality is not equal with different ivars"
 class = "Arel::Nodes::OverTest"
 kind = "it"
-status = "untriaged"
+status = "na(R12)"

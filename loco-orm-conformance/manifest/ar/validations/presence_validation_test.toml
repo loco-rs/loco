@@ -11,7 +11,7 @@ area = "validations"
 ruby = "test_validates_presence_of_non_association"
 class = "PresenceValidationTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "validations__presence_validation__test_validates_presence_of_has_one"
@@ -20,7 +20,7 @@ area = "validations"
 ruby = "test_validates_presence_of_has_one"
 class = "PresenceValidationTest"
 kind = "def"
-status = "untriaged"
+status = "deferred(required-has-one)"
 
 [[test]]
 id = "validations__presence_validation__test_validates_presence_of_has_one_marked_for_destruction"
@@ -29,7 +29,7 @@ area = "validations"
 ruby = "test_validates_presence_of_has_one_marked_for_destruction"
 class = "PresenceValidationTest"
 kind = "def"
-status = "untriaged"
+status = "na(R18)"
 
 [[test]]
 id = "validations__presence_validation__test_validates_presence_of_has_many_marked_for_destruction"
@@ -38,7 +38,7 @@ area = "validations"
 ruby = "test_validates_presence_of_has_many_marked_for_destruction"
 class = "PresenceValidationTest"
 kind = "def"
-status = "untriaged"
+status = "na(R18)"
 
 [[test]]
 id = "validations__presence_validation__test_validates_presence_doesnt_convert_to_array"
@@ -47,7 +47,7 @@ area = "validations"
 ruby = "test_validates_presence_doesnt_convert_to_array"
 class = "PresenceValidationTest"
 kind = "def"
-status = "untriaged"
+status = "na(R09)"
 
 [[test]]
 id = "validations__presence_validation__test_validates_presence_of_virtual_attribute_on_model"
@@ -56,7 +56,7 @@ area = "validations"
 ruby = "test_validates_presence_of_virtual_attribute_on_model"
 class = "PresenceValidationTest"
 kind = "def"
-status = "untriaged"
+status = "na(R11)"
 
 [[test]]
 id = "validations__presence_validation__test_validations_run_on_persisted_record"
@@ -65,7 +65,7 @@ area = "validations"
 ruby = "test_validations_run_on_persisted_record"
 class = "PresenceValidationTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "validations__presence_validation__test_validates_presence_with_on_context"
@@ -74,4 +74,6 @@ area = "validations"
 ruby = "test_validates_presence_with_on_context"
 class = "PresenceValidationTest"
 kind = "def"
-status = "untriaged"
+status = "na(R17)"
+decision = "D53"
+

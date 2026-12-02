@@ -11,7 +11,7 @@ area = "persistence"
 ruby = "test_attribute_changes"
 class = "DirtyTest"
 kind = "def"
-status = "untriaged"
+status = "na(R11)"
 
 [[test]]
 id = "dirty__test_time_attributes_changes_with_time_zone"
@@ -20,7 +20,7 @@ area = "persistence"
 ruby = "test_time_attributes_changes_with_time_zone"
 class = "DirtyTest"
 kind = "def"
-status = "untriaged"
+status = "na(R14)"
 
 [[test]]
 id = "dirty__test_setting_time_attributes_with_time_zone_field_to_itself_should_not_be_marked_as_a_change"
@@ -29,7 +29,7 @@ area = "persistence"
 ruby = "test_setting_time_attributes_with_time_zone_field_to_itself_should_not_be_marked_as_a_change"
 class = "DirtyTest"
 kind = "def"
-status = "untriaged"
+status = "na(R14)"
 
 [[test]]
 id = "dirty__test_time_attributes_changes_without_time_zone_by_skip"
@@ -38,7 +38,7 @@ area = "persistence"
 ruby = "test_time_attributes_changes_without_time_zone_by_skip"
 class = "DirtyTest"
 kind = "def"
-status = "untriaged"
+status = "na(R14)"
 
 [[test]]
 id = "dirty__test_time_attributes_changes_without_time_zone"
@@ -47,7 +47,7 @@ area = "persistence"
 ruby = "test_time_attributes_changes_without_time_zone"
 class = "DirtyTest"
 kind = "def"
-status = "untriaged"
+status = "na(R14)"
 
 [[test]]
 id = "dirty__test_aliased_attribute_changes"
@@ -56,7 +56,7 @@ area = "persistence"
 ruby = "test_aliased_attribute_changes"
 class = "DirtyTest"
 kind = "def"
-status = "untriaged"
+status = "na(R11)"
 
 [[test]]
 id = "dirty__test_restore_attribute"
@@ -65,7 +65,7 @@ area = "persistence"
 ruby = "test_restore_attribute!"
 class = "DirtyTest"
 kind = "def"
-status = "untriaged"
+status = "na(R11)"
 
 [[test]]
 id = "dirty__test_clear_attribute_change"
@@ -74,7 +74,7 @@ area = "persistence"
 ruby = "test_clear_attribute_change"
 class = "DirtyTest"
 kind = "def"
-status = "untriaged"
+status = "na(R11)"
 
 [[test]]
 id = "dirty__test_nullable_number_not_marked_as_changed_if_new_value_is_blank"
@@ -83,7 +83,7 @@ area = "persistence"
 ruby = "test_nullable_number_not_marked_as_changed_if_new_value_is_blank"
 class = "DirtyTest"
 kind = "def"
-status = "untriaged"
+status = "compile-fail"
 
 [[test]]
 id = "dirty__test_nullable_decimal_not_marked_as_changed_if_new_value_is_blank"
@@ -92,7 +92,7 @@ area = "persistence"
 ruby = "test_nullable_decimal_not_marked_as_changed_if_new_value_is_blank"
 class = "DirtyTest"
 kind = "def"
-status = "untriaged"
+status = "compile-fail"
 
 [[test]]
 id = "dirty__test_nullable_float_not_marked_as_changed_if_new_value_is_blank"
@@ -101,7 +101,7 @@ area = "persistence"
 ruby = "test_nullable_float_not_marked_as_changed_if_new_value_is_blank"
 class = "DirtyTest"
 kind = "def"
-status = "untriaged"
+status = "compile-fail"
 
 [[test]]
 id = "dirty__test_nullable_datetime_not_marked_as_changed_if_new_value_is_blank"
@@ -110,7 +110,7 @@ area = "persistence"
 ruby = "test_nullable_datetime_not_marked_as_changed_if_new_value_is_blank"
 class = "DirtyTest"
 kind = "def"
-status = "untriaged"
+status = "compile-fail"
 
 [[test]]
 id = "dirty__test_integer_zero_to_string_zero_not_marked_as_changed"
@@ -119,7 +119,7 @@ area = "persistence"
 ruby = "test_integer_zero_to_string_zero_not_marked_as_changed"
 class = "DirtyTest"
 kind = "def"
-status = "untriaged"
+status = "compile-fail"
 
 [[test]]
 id = "dirty__test_integer_zero_to_integer_zero_not_marked_as_changed"
@@ -128,7 +128,7 @@ area = "persistence"
 ruby = "test_integer_zero_to_integer_zero_not_marked_as_changed"
 class = "DirtyTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "dirty__test_float_zero_to_string_zero_not_marked_as_changed"
@@ -137,7 +137,7 @@ area = "persistence"
 ruby = "test_float_zero_to_string_zero_not_marked_as_changed"
 class = "DirtyTest"
 kind = "def"
-status = "untriaged"
+status = "compile-fail"
 
 [[test]]
 id = "dirty__test_zero_to_blank_marked_as_changed"
@@ -146,7 +146,7 @@ area = "persistence"
 ruby = "test_zero_to_blank_marked_as_changed"
 class = "DirtyTest"
 kind = "def"
-status = "untriaged"
+status = "compile-fail"
 
 [[test]]
 id = "dirty__test_object_should_be_changed_if_any_attribute_is_changed"
@@ -155,7 +155,7 @@ area = "persistence"
 ruby = "test_object_should_be_changed_if_any_attribute_is_changed"
 class = "DirtyTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "dirty__test_attribute_will_change"
@@ -164,7 +164,7 @@ area = "persistence"
 ruby = "test_attribute_will_change!"
 class = "DirtyTest"
 kind = "def"
-status = "untriaged"
+status = "na(R11)"
 
 [[test]]
 id = "dirty__test_virtual_attribute_will_change"
@@ -173,7 +173,7 @@ area = "persistence"
 ruby = "test_virtual_attribute_will_change"
 class = "DirtyTest"
 kind = "def"
-status = "untriaged"
+status = "na(R11)"
 
 [[test]]
 id = "dirty__test_association_assignment_changes_foreign_key"
@@ -182,7 +182,7 @@ area = "persistence"
 ruby = "test_association_assignment_changes_foreign_key"
 class = "DirtyTest"
 kind = "def"
-status = "untriaged"
+status = "na(R18)"
 
 [[test]]
 id = "dirty__test_attribute_should_be_compared_with_type_cast"
@@ -191,7 +191,7 @@ area = "persistence"
 ruby = "test_attribute_should_be_compared_with_type_cast"
 class = "DirtyTest"
 kind = "def"
-status = "untriaged"
+status = "compile-fail"
 
 [[test]]
 id = "dirty__test_string_attribute_should_compare_with_typecast_symbol_after_update"
@@ -200,7 +200,7 @@ area = "persistence"
 ruby = "test_string_attribute_should_compare_with_typecast_symbol_after_update"
 class = "DirtyTest"
 kind = "def"
-status = "untriaged"
+status = "compile-fail"
 
 [[test]]
 id = "dirty__test_partial_update"
@@ -209,7 +209,7 @@ area = "persistence"
 ruby = "test_partial_update"
 class = "DirtyTest"
 kind = "def"
-status = "untriaged"
+status = "na(R11)"
 
 [[test]]
 id = "dirty__test_partial_update_with_optimistic_locking"
@@ -218,7 +218,7 @@ area = "persistence"
 ruby = "test_partial_update_with_optimistic_locking"
 class = "DirtyTest"
 kind = "def"
-status = "untriaged"
+status = "na(R11)"
 
 [[test]]
 id = "dirty__test_changed_attributes_should_be_preserved_if_save_failure"
@@ -227,7 +227,7 @@ area = "persistence"
 ruby = "test_changed_attributes_should_be_preserved_if_save_failure"
 class = "DirtyTest"
 kind = "def"
-status = "untriaged"
+status = "na(R11)"
 
 [[test]]
 id = "dirty__test_reload_should_clear_changed_attributes"
@@ -236,7 +236,7 @@ area = "persistence"
 ruby = "test_reload_should_clear_changed_attributes"
 class = "DirtyTest"
 kind = "def"
-status = "untriaged"
+status = "na(R11)"
 
 [[test]]
 id = "dirty__test_dup_objects_should_not_copy_dirty_flag_from_creator"
@@ -245,7 +245,7 @@ area = "persistence"
 ruby = "test_dup_objects_should_not_copy_dirty_flag_from_creator"
 class = "DirtyTest"
 kind = "def"
-status = "untriaged"
+status = "na(R09)"
 
 [[test]]
 id = "dirty__test_reverted_changes_are_not_dirty"
@@ -254,7 +254,7 @@ area = "persistence"
 ruby = "test_reverted_changes_are_not_dirty"
 class = "DirtyTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "dirty__test_reverted_changes_are_not_dirty_after_multiple_changes"
@@ -263,7 +263,7 @@ area = "persistence"
 ruby = "test_reverted_changes_are_not_dirty_after_multiple_changes"
 class = "DirtyTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "dirty__test_reverted_changes_are_not_dirty_going_from_nil_to_value_and_back"
@@ -272,7 +272,7 @@ area = "persistence"
 ruby = "test_reverted_changes_are_not_dirty_going_from_nil_to_value_and_back"
 class = "DirtyTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "dirty__test_save_should_store_serialized_attributes_even_with_partial_writes"
@@ -281,7 +281,7 @@ area = "persistence"
 ruby = "test_save_should_store_serialized_attributes_even_with_partial_writes"
 class = "DirtyTest"
 kind = "def"
-status = "untriaged"
+status = "na(R11)"
 
 [[test]]
 id = "dirty__test_save_always_should_update_timestamps_when_serialized_attributes_are_present"
@@ -290,7 +290,7 @@ area = "persistence"
 ruby = "test_save_always_should_update_timestamps_when_serialized_attributes_are_present"
 class = "DirtyTest"
 kind = "def"
-status = "untriaged"
+status = "na(R11)"
 
 [[test]]
 id = "dirty__test_save_should_not_save_serialized_attribute_with_partial_writes_if_not_present"
@@ -299,7 +299,7 @@ area = "persistence"
 ruby = "test_save_should_not_save_serialized_attribute_with_partial_writes_if_not_present"
 class = "DirtyTest"
 kind = "def"
-status = "untriaged"
+status = "na(R11)"
 
 [[test]]
 id = "dirty__test_changes_to_save_should_not_mutate_array_of_hashes"
@@ -308,7 +308,7 @@ area = "persistence"
 ruby = "test_changes_to_save_should_not_mutate_array_of_hashes"
 class = "DirtyTest"
 kind = "def"
-status = "untriaged"
+status = "na(R11)"
 
 [[test]]
 id = "dirty__test_previous_changes"
@@ -317,7 +317,7 @@ area = "persistence"
 ruby = "test_previous_changes"
 class = "DirtyTest"
 kind = "def"
-status = "untriaged"
+status = "na(R11)"
 
 [[test]]
 id = "dirty__test_field_named_field"
@@ -326,7 +326,7 @@ area = "persistence"
 ruby = "test_field_named_field"
 class = "DirtyTest"
 kind = "def"
-status = "untriaged"
+status = "na(R11)"
 
 [[test]]
 id = "dirty__test_datetime_attribute_can_be_updated_with_fractional_seconds"
@@ -335,7 +335,7 @@ area = "persistence"
 ruby = "test_datetime_attribute_can_be_updated_with_fractional_seconds"
 class = "DirtyTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "dirty__test_datetime_attribute_doesnt_change_if_zone_is_modified_in_string"
@@ -344,7 +344,7 @@ area = "persistence"
 ruby = "test_datetime_attribute_doesnt_change_if_zone_is_modified_in_string"
 class = "DirtyTest"
 kind = "def"
-status = "untriaged"
+status = "na(R14)"
 
 [[test]]
 id = "dirty__test_partial_insert"
@@ -353,7 +353,7 @@ area = "persistence"
 ruby = "test_partial_insert"
 class = "DirtyTest"
 kind = "test"
-status = "untriaged"
+status = "na(R11)"
 
 [[test]]
 id = "dirty__test_partial_insert_with_empty_values"
@@ -362,7 +362,7 @@ area = "persistence"
 ruby = "test_partial_insert_with_empty_values"
 class = "DirtyTest"
 kind = "test"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "dirty__test_in_place_mutation_detection"
@@ -371,7 +371,7 @@ area = "persistence"
 ruby = "test_in_place_mutation_detection"
 class = "DirtyTest"
 kind = "test"
-status = "untriaged"
+status = "na(R09)"
 
 [[test]]
 id = "dirty__test_in_place_mutation_for_binary"
@@ -380,7 +380,7 @@ area = "persistence"
 ruby = "test_in_place_mutation_for_binary"
 class = "DirtyTest"
 kind = "test"
-status = "untriaged"
+status = "na(R11)"
 
 [[test]]
 id = "dirty__test_changes_is_correct_for_subclass"
@@ -389,7 +389,7 @@ area = "persistence"
 ruby = "test_changes_is_correct_for_subclass"
 class = "DirtyTest"
 kind = "test"
-status = "untriaged"
+status = "na(R09)"
 
 [[test]]
 id = "dirty__test_changes_is_correct_if_override_attribute_reader"
@@ -398,7 +398,7 @@ area = "persistence"
 ruby = "test_changes_is_correct_if_override_attribute_reader"
 class = "DirtyTest"
 kind = "test"
-status = "untriaged"
+status = "na(R09)"
 
 [[test]]
 id = "dirty__test_attribute_changed_doesn_t_compute_in_place_changes_for_unrelated_attributes"
@@ -407,7 +407,7 @@ area = "persistence"
 ruby = "test_attribute_changed?_doesn't_compute_in-place_changes_for_unrelated_attributes"
 class = "DirtyTest"
 kind = "test"
-status = "untriaged"
+status = "na(R11)"
 
 [[test]]
 id = "dirty__test_attribute_will_change_doesn_t_try_to_save_non_persistable_attributes"
@@ -416,7 +416,7 @@ area = "persistence"
 ruby = "test_attribute_will_change!_doesn't_try_to_save_non-persistable_attributes"
 class = "DirtyTest"
 kind = "test"
-status = "untriaged"
+status = "na(R11)"
 
 [[test]]
 id = "dirty__test_virtual_attributes_are_not_written_with_partial_writes_off"
@@ -425,7 +425,7 @@ area = "persistence"
 ruby = "test_virtual_attributes_are_not_written_with_partial_writes_off"
 class = "DirtyTest"
 kind = "test"
-status = "untriaged"
+status = "na(R11)"
 
 [[test]]
 id = "dirty__test_mutating_and_then_assigning_doesn_t_remove_the_change"
@@ -434,7 +434,7 @@ area = "persistence"
 ruby = "test_mutating_and_then_assigning_doesn't_remove_the_change"
 class = "DirtyTest"
 kind = "test"
-status = "untriaged"
+status = "na(R09)"
 
 [[test]]
 id = "dirty__test_getters_with_side_effects_are_allowed"
@@ -443,7 +443,7 @@ area = "persistence"
 ruby = "test_getters_with_side_effects_are_allowed"
 class = "DirtyTest"
 kind = "test"
-status = "untriaged"
+status = "na(R09)"
 
 [[test]]
 id = "dirty__test_attributes_assigned_but_not_selected_are_dirty"
@@ -452,7 +452,7 @@ area = "persistence"
 ruby = "test_attributes_assigned_but_not_selected_are_dirty"
 class = "DirtyTest"
 kind = "test"
-status = "untriaged"
+status = "compile-fail"
 
 [[test]]
 id = "dirty__test_attributes_not_selected_are_still_missing_after_save"
@@ -461,7 +461,7 @@ area = "persistence"
 ruby = "test_attributes_not_selected_are_still_missing_after_save"
 class = "DirtyTest"
 kind = "test"
-status = "untriaged"
+status = "compile-fail"
 
 [[test]]
 id = "dirty__test_saved_change_to_attribute_returns_whether_a_change_occurred_in_the_last_save"
@@ -470,7 +470,7 @@ area = "persistence"
 ruby = "test_saved_change_to_attribute?_returns_whether_a_change_occurred_in_the_last_save"
 class = "DirtyTest"
 kind = "test"
-status = "untriaged"
+status = "na(R11)"
 
 [[test]]
 id = "dirty__test_saved_change_to_attribute_returns_the_change_that_occurred_in_the_last_save"
@@ -479,7 +479,7 @@ area = "persistence"
 ruby = "test_saved_change_to_attribute_returns_the_change_that_occurred_in_the_last_save"
 class = "DirtyTest"
 kind = "test"
-status = "untriaged"
+status = "na(R11)"
 
 [[test]]
 id = "dirty__test_attribute_before_last_save_returns_the_original_value_before_saving"
@@ -488,7 +488,7 @@ area = "persistence"
 ruby = "test_attribute_before_last_save_returns_the_original_value_before_saving"
 class = "DirtyTest"
 kind = "test"
-status = "untriaged"
+status = "na(R11)"
 
 [[test]]
 id = "dirty__test_saved_changes_returns_whether_the_last_call_to_save_changed_anything"
@@ -497,7 +497,7 @@ area = "persistence"
 ruby = "test_saved_changes?_returns_whether_the_last_call_to_save_changed_anything"
 class = "DirtyTest"
 kind = "test"
-status = "untriaged"
+status = "na(R11)"
 
 [[test]]
 id = "dirty__test_saved_changes_returns_a_hash_of_all_the_changes_that_occurred"
@@ -506,7 +506,7 @@ area = "persistence"
 ruby = "test_saved_changes_returns_a_hash_of_all_the_changes_that_occurred"
 class = "DirtyTest"
 kind = "test"
-status = "untriaged"
+status = "na(R11)"
 
 [[test]]
 id = "dirty__test_changed_in_after_callbacks_returns_false"
@@ -515,7 +515,7 @@ area = "persistence"
 ruby = "test_changed?_in_after_callbacks_returns_false"
 class = "DirtyTest"
 kind = "test"
-status = "untriaged"
+status = "na(R11)"
 
 [[test]]
 id = "dirty__test_changed_in_around_callbacks_after_yield_returns_false"
@@ -524,7 +524,7 @@ area = "persistence"
 ruby = "test_changed?_in_around_callbacks_after_yield_returns_false"
 class = "DirtyTest"
 kind = "test"
-status = "untriaged"
+status = "na(R11)"
 
 [[test]]
 id = "dirty__test_partial_insert_off_with_unchanged_default_function_attribute"
@@ -533,7 +533,7 @@ area = "persistence"
 ruby = "test_partial_insert_off_with_unchanged_default_function_attribute"
 class = "DirtyTest"
 kind = "test"
-status = "untriaged"
+status = "na(R11)"
 
 [[test]]
 id = "dirty__test_partial_insert_off_with_changed_default_function_attribute"
@@ -542,7 +542,7 @@ area = "persistence"
 ruby = "test_partial_insert_off_with_changed_default_function_attribute"
 class = "DirtyTest"
 kind = "test"
-status = "untriaged"
+status = "na(R11)"
 
 [[test]]
 id = "dirty__test_partial_insert_off_with_changed_composite_identity_primary_key_attribute"
@@ -551,7 +551,7 @@ area = "persistence"
 ruby = "test_partial_insert_off_with_changed_composite_identity_primary_key_attribute"
 class = "DirtyTest"
 kind = "test"
-status = "untriaged"
+status = "na(R11)"
 
 [[test]]
 id = "dirty__test_attribute_changed_properly_type_casts_enum_values"
@@ -560,4 +560,4 @@ area = "persistence"
 ruby = "test_attribute_changed?_properly_type_casts_enum_values"
 class = "DirtyTest"
 kind = "test"
-status = "untriaged"
+status = "na(R11)"

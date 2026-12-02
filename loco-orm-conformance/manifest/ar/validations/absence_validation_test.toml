@@ -11,7 +11,7 @@ area = "validations"
 ruby = "test_non_association"
 class = "AbsenceValidationTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "validations__absence_validation__test_has_one_marked_for_destruction"
@@ -20,7 +20,7 @@ area = "validations"
 ruby = "test_has_one_marked_for_destruction"
 class = "AbsenceValidationTest"
 kind = "def"
-status = "untriaged"
+status = "na(R18)"
 
 [[test]]
 id = "validations__absence_validation__test_has_many_marked_for_destruction"
@@ -29,7 +29,7 @@ area = "validations"
 ruby = "test_has_many_marked_for_destruction"
 class = "AbsenceValidationTest"
 kind = "def"
-status = "untriaged"
+status = "na(R18)"
 
 [[test]]
 id = "validations__absence_validation__test_does_not_call_to_a_on_associations"
@@ -38,7 +38,7 @@ area = "validations"
 ruby = "test_does_not_call_to_a_on_associations"
 class = "AbsenceValidationTest"
 kind = "def"
-status = "untriaged"
+status = "na(R18)"
 
 [[test]]
 id = "validations__absence_validation__test_validates_absence_of_virtual_attribute_on_model"
@@ -47,4 +47,4 @@ area = "validations"
 ruby = "test_validates_absence_of_virtual_attribute_on_model"
 class = "AbsenceValidationTest"
 kind = "def"
-status = "untriaged"
+status = "na(R11)"

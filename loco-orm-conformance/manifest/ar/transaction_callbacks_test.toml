@@ -11,7 +11,8 @@ area = "callbacks"
 ruby = "test_before_commit_exception_should_pop_transaction_stack"
 class = "TransactionCallbacksTest"
 kind = "def"
-status = "untriaged"
+status = "na(R17)"
+decision = "D53"
 
 [[test]]
 id = "transaction_callbacks__test_call_after_commit_after_transaction_commits"
@@ -20,7 +21,7 @@ area = "callbacks"
 ruby = "test_call_after_commit_after_transaction_commits"
 class = "TransactionCallbacksTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "transaction_callbacks__test_dont_call_any_callbacks_after_transaction_commits_for_invalid_record"
@@ -29,7 +30,7 @@ area = "callbacks"
 ruby = "test_dont_call_any_callbacks_after_transaction_commits_for_invalid_record"
 class = "TransactionCallbacksTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "transaction_callbacks__test_dont_call_any_callbacks_after_explicit_transaction_commits_for_invalid_record"
@@ -38,7 +39,7 @@ area = "callbacks"
 ruby = "test_dont_call_any_callbacks_after_explicit_transaction_commits_for_invalid_record"
 class = "TransactionCallbacksTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "transaction_callbacks__test_dont_call_after_commit_on_update_based_on_previous_transaction"
@@ -47,7 +48,7 @@ area = "callbacks"
 ruby = "test_dont_call_after_commit_on_update_based_on_previous_transaction"
 class = "TransactionCallbacksTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "transaction_callbacks__test_dont_call_after_commit_on_destroy_based_on_previous_transaction"
@@ -56,7 +57,7 @@ area = "callbacks"
 ruby = "test_dont_call_after_commit_on_destroy_based_on_previous_transaction"
 class = "TransactionCallbacksTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "transaction_callbacks__test_only_call_after_commit_on_save_after_transaction_commits_for_saving_record"
@@ -65,7 +66,7 @@ area = "callbacks"
 ruby = "test_only_call_after_commit_on_save_after_transaction_commits_for_saving_record"
 class = "TransactionCallbacksTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "transaction_callbacks__test_only_call_after_commit_on_update_after_transaction_commits_for_existing_record"
@@ -74,7 +75,7 @@ area = "callbacks"
 ruby = "test_only_call_after_commit_on_update_after_transaction_commits_for_existing_record"
 class = "TransactionCallbacksTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "transaction_callbacks__test_only_call_after_commit_on_destroy_after_transaction_commits_for_destroyed_record"
@@ -83,7 +84,7 @@ area = "callbacks"
 ruby = "test_only_call_after_commit_on_destroy_after_transaction_commits_for_destroyed_record"
 class = "TransactionCallbacksTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "transaction_callbacks__test_only_call_after_commit_on_create_after_transaction_commits_for_new_record"
@@ -92,7 +93,7 @@ area = "callbacks"
 ruby = "test_only_call_after_commit_on_create_after_transaction_commits_for_new_record"
 class = "TransactionCallbacksTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "transaction_callbacks__test_only_call_after_commit_on_create_after_transaction_commits_for_new_record_if_create_succeeds_creating_through_association"
@@ -101,7 +102,7 @@ area = "callbacks"
 ruby = "test_only_call_after_commit_on_create_after_transaction_commits_for_new_record_if_create_succeeds_creating_through_association"
 class = "TransactionCallbacksTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "transaction_callbacks__test_no_after_commit_on_destroy_after_transaction_commits_for_destroyed_new_record"
@@ -110,7 +111,7 @@ area = "callbacks"
 ruby = "test_no_after_commit_on_destroy_after_transaction_commits_for_destroyed_new_record"
 class = "TransactionCallbacksTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "transaction_callbacks__test_save_in_after_create_commit_wont_invoke_extra_after_create_commit"
@@ -119,7 +120,7 @@ area = "callbacks"
 ruby = "test_save_in_after_create_commit_wont_invoke_extra_after_create_commit"
 class = "TransactionCallbacksTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "transaction_callbacks__test_only_call_after_commit_on_create_and_doesnt_leaky"
@@ -128,7 +129,7 @@ area = "callbacks"
 ruby = "test_only_call_after_commit_on_create_and_doesnt_leaky"
 class = "TransactionCallbacksTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "transaction_callbacks__test_only_call_after_commit_on_update_after_transaction_commits_for_existing_record_on_touch"
@@ -137,7 +138,7 @@ area = "callbacks"
 ruby = "test_only_call_after_commit_on_update_after_transaction_commits_for_existing_record_on_touch"
 class = "TransactionCallbacksTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "transaction_callbacks__test_only_call_after_commit_on_top_level_transactions"
@@ -146,7 +147,7 @@ area = "callbacks"
 ruby = "test_only_call_after_commit_on_top_level_transactions"
 class = "TransactionCallbacksTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "transaction_callbacks__test_call_after_rollback_after_transaction_rollsback"
@@ -155,7 +156,8 @@ area = "callbacks"
 ruby = "test_call_after_rollback_after_transaction_rollsback"
 class = "TransactionCallbacksTest"
 kind = "def"
-status = "untriaged"
+status = "na(R17)"
+decision = "D53"
 
 [[test]]
 id = "transaction_callbacks__test_only_call_after_rollback_on_update_after_transaction_rollsback_for_existing_record"
@@ -164,7 +166,8 @@ area = "callbacks"
 ruby = "test_only_call_after_rollback_on_update_after_transaction_rollsback_for_existing_record"
 class = "TransactionCallbacksTest"
 kind = "def"
-status = "untriaged"
+status = "na(R17)"
+decision = "D53"
 
 [[test]]
 id = "transaction_callbacks__test_only_call_after_rollback_on_update_after_transaction_rollsback_for_existing_record_on_touch"
@@ -173,7 +176,8 @@ area = "callbacks"
 ruby = "test_only_call_after_rollback_on_update_after_transaction_rollsback_for_existing_record_on_touch"
 class = "TransactionCallbacksTest"
 kind = "def"
-status = "untriaged"
+status = "na(R17)"
+decision = "D53"
 
 [[test]]
 id = "transaction_callbacks__test_only_call_after_rollback_on_destroy_after_transaction_rollsback_for_destroyed_record"
@@ -182,7 +186,8 @@ area = "callbacks"
 ruby = "test_only_call_after_rollback_on_destroy_after_transaction_rollsback_for_destroyed_record"
 class = "TransactionCallbacksTest"
 kind = "def"
-status = "untriaged"
+status = "na(R17)"
+decision = "D53"
 
 [[test]]
 id = "transaction_callbacks__test_only_call_after_rollback_on_create_after_transaction_rollsback_for_new_record"
@@ -191,7 +196,8 @@ area = "callbacks"
 ruby = "test_only_call_after_rollback_on_create_after_transaction_rollsback_for_new_record"
 class = "TransactionCallbacksTest"
 kind = "def"
-status = "untriaged"
+status = "na(R17)"
+decision = "D53"
 
 [[test]]
 id = "transaction_callbacks__test_call_after_rollback_when_commit_fails"
@@ -200,7 +206,8 @@ area = "callbacks"
 ruby = "test_call_after_rollback_when_commit_fails"
 class = "TransactionCallbacksTest"
 kind = "def"
-status = "untriaged"
+status = "na(R17)"
+decision = "D53"
 
 [[test]]
 id = "transaction_callbacks__test_only_call_after_rollback_on_records_rolled_back_to_a_savepoint"
@@ -209,7 +216,8 @@ area = "callbacks"
 ruby = "test_only_call_after_rollback_on_records_rolled_back_to_a_savepoint"
 class = "TransactionCallbacksTest"
 kind = "def"
-status = "untriaged"
+status = "na(R17)"
+decision = "D53"
 
 [[test]]
 id = "transaction_callbacks__test_only_call_after_rollback_on_records_rolled_back_to_a_savepoint_when_release_savepoint_fails"
@@ -218,7 +226,8 @@ area = "callbacks"
 ruby = "test_only_call_after_rollback_on_records_rolled_back_to_a_savepoint_when_release_savepoint_fails"
 class = "TransactionCallbacksTest"
 kind = "def"
-status = "untriaged"
+status = "na(R17)"
+decision = "D53"
 
 [[test]]
 id = "transaction_callbacks__test_after_commit_callback_should_not_swallow_errors"
@@ -227,7 +236,8 @@ area = "callbacks"
 ruby = "test_after_commit_callback_should_not_swallow_errors"
 class = "TransactionCallbacksTest"
 kind = "def"
-status = "untriaged"
+status = "na(R17)"
+decision = "D53"
 
 [[test]]
 id = "transaction_callbacks__test_after_commit_callback_when_raise_should_not_restore_state"
@@ -236,7 +246,8 @@ area = "callbacks"
 ruby = "test_after_commit_callback_when_raise_should_not_restore_state"
 class = "TransactionCallbacksTest"
 kind = "def"
-status = "untriaged"
+status = "na(R17)"
+decision = "D53"
 
 [[test]]
 id = "transaction_callbacks__test_after_rollback_callback_should_not_swallow_errors_when_set_to_raise"
@@ -245,7 +256,8 @@ area = "callbacks"
 ruby = "test_after_rollback_callback_should_not_swallow_errors_when_set_to_raise"
 class = "TransactionCallbacksTest"
 kind = "def"
-status = "untriaged"
+status = "na(R17)"
+decision = "D53"
 
 [[test]]
 id = "transaction_callbacks__test_after_commit_callback_should_not_rollback_state_that_already_been_succeeded"
@@ -254,7 +266,8 @@ area = "callbacks"
 ruby = "test_after_commit_callback_should_not_rollback_state_that_already_been_succeeded"
 class = "TransactionCallbacksTest"
 kind = "def"
-status = "untriaged"
+status = "na(R17)"
+decision = "D53"
 
 [[test]]
 id = "transaction_callbacks__test_after_rollback_callback_when_raise_should_restore_state"
@@ -263,7 +276,8 @@ area = "callbacks"
 ruby = "test_after_rollback_callback_when_raise_should_restore_state"
 class = "TransactionCallbacksTest"
 kind = "def"
-status = "untriaged"
+status = "na(R17)"
+decision = "D53"
 
 [[test]]
 id = "transaction_callbacks__test_after_rollback_callbacks_should_validate_on_condition"
@@ -272,7 +286,8 @@ area = "callbacks"
 ruby = "test_after_rollback_callbacks_should_validate_on_condition"
 class = "TransactionCallbacksTest"
 kind = "def"
-status = "untriaged"
+status = "na(R17)"
+decision = "D53"
 
 [[test]]
 id = "transaction_callbacks__test_after_commit_callbacks_should_validate_on_condition"
@@ -281,7 +296,7 @@ area = "callbacks"
 ruby = "test_after_commit_callbacks_should_validate_on_condition"
 class = "TransactionCallbacksTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "transaction_callbacks__test_after_commit_chain_not_called_on_errors"
@@ -290,7 +305,8 @@ area = "callbacks"
 ruby = "test_after_commit_chain_not_called_on_errors"
 class = "TransactionCallbacksTest"
 kind = "def"
-status = "untriaged"
+status = "na(R17)"
+decision = "D53"
 
 [[test]]
 id = "transaction_callbacks__test_saving_a_record_with_a_belongs_to_that_specifies_touching_the_parent_should_call_callbacks_on_the_parent_object"
@@ -299,7 +315,7 @@ area = "callbacks"
 ruby = "test_saving_a_record_with_a_belongs_to_that_specifies_touching_the_parent_should_call_callbacks_on_the_parent_object"
 class = "TransactionCallbacksTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "transaction_callbacks__test_saving_two_records_that_override_object_id_should_run_after_commit_callbacks_for_both"
@@ -308,7 +324,7 @@ area = "callbacks"
 ruby = "test_saving_two_records_that_override_object_id_should_run_after_commit_callbacks_for_both"
 class = "TransactionCallbacksTest"
 kind = "def"
-status = "untriaged"
+status = "na(R09)"
 
 [[test]]
 id = "transaction_callbacks__test_saving_two_records_that_override_object_id_should_run_after_rollback_callbacks_for_both"
@@ -317,7 +333,8 @@ area = "callbacks"
 ruby = "test_saving_two_records_that_override_object_id_should_run_after_rollback_callbacks_for_both"
 class = "TransactionCallbacksTest"
 kind = "def"
-status = "untriaged"
+status = "na(R17)"
+decision = "D53"
 
 [[test]]
 id = "transaction_callbacks__test_after_commit_does_not_mutate_the_if_options_array"
@@ -326,7 +343,7 @@ area = "callbacks"
 ruby = "test_after_commit_does_not_mutate_the_if_options_array"
 class = "TransactionCallbacksTest"
 kind = "def"
-status = "untriaged"
+status = "na(R09)"
 
 [[test]]
 id = "transaction_callbacks__test_after_commit_callbacks_with_optimistic_locking"
@@ -335,7 +352,7 @@ area = "callbacks"
 ruby = "test_after_commit_callbacks_with_optimistic_locking"
 class = "TransactionAfterCommitCallbacksWithOptimisticLockingTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "transaction_callbacks__test_after_commit_on_multiple_actions"
@@ -344,7 +361,7 @@ area = "callbacks"
 ruby = "test_after_commit_on_multiple_actions"
 class = "CallbacksOnMultipleActionsTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "transaction_callbacks__test_before_commit_actions"
@@ -353,7 +370,8 @@ area = "callbacks"
 ruby = "test_before_commit_actions"
 class = "CallbacksOnMultipleActionsTest"
 kind = "def"
-status = "untriaged"
+status = "na(R17)"
+decision = "D53"
 
 [[test]]
 id = "transaction_callbacks__test_before_commit_update_in_same_transaction"
@@ -362,7 +380,8 @@ area = "callbacks"
 ruby = "test_before_commit_update_in_same_transaction"
 class = "CallbacksOnMultipleActionsTest"
 kind = "def"
-status = "untriaged"
+status = "na(R17)"
+decision = "D53"
 
 [[test]]
 id = "transaction_callbacks__test_callbacks_run_in_order_defined_in_model_if_using_run_after_transaction_callbacks_in_order_defined"
@@ -371,7 +390,7 @@ area = "callbacks"
 ruby = "test_callbacks_run_in_order_defined_in_model_if_using_run_after_transaction_callbacks_in_order_defined"
 class = "CallbackOrderTest"
 kind = "def"
-status = "untriaged"
+status = "na(R16)"
 
 [[test]]
 id = "transaction_callbacks__test_callbacks_run_in_reverse_order_defined_in_model_if_not_using_run_after_transaction_callbacks_in_order_defined"
@@ -380,7 +399,7 @@ area = "callbacks"
 ruby = "test_callbacks_run_in_reverse_order_defined_in_model_if_not_using_run_after_transaction_callbacks_in_order_defined"
 class = "CallbackOrderTest"
 kind = "def"
-status = "untriaged"
+status = "na(R16)"
 
 [[test]]
 id = "transaction_callbacks__test_trigger_once_on_multiple_deletion_within_transaction"
@@ -389,7 +408,7 @@ area = "callbacks"
 ruby = "test_trigger_once_on_multiple_deletion_within_transaction"
 class = "CallbacksOnDestroyUpdateActionRaceTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "transaction_callbacks__test_trigger_once_on_multiple_deletions"
@@ -398,7 +417,7 @@ area = "callbacks"
 ruby = "test_trigger_once_on_multiple_deletions"
 class = "CallbacksOnDestroyUpdateActionRaceTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "transaction_callbacks__test_trigger_once_on_multiple_deletions_in_a_transaction"
@@ -407,7 +426,7 @@ area = "callbacks"
 ruby = "test_trigger_once_on_multiple_deletions_in_a_transaction"
 class = "CallbacksOnDestroyUpdateActionRaceTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "transaction_callbacks__test_rollback_on_multiple_deletions"
@@ -416,7 +435,8 @@ area = "callbacks"
 ruby = "test_rollback_on_multiple_deletions"
 class = "CallbacksOnDestroyUpdateActionRaceTest"
 kind = "def"
-status = "untriaged"
+status = "na(R17)"
+decision = "D53"
 
 [[test]]
 id = "transaction_callbacks__test_trigger_on_update_where_row_was_deleted"
@@ -425,7 +445,7 @@ area = "callbacks"
 ruby = "test_trigger_on_update_where_row_was_deleted"
 class = "CallbacksOnDestroyUpdateActionRaceTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "transaction_callbacks__test_callback_on_action_with_condition"
@@ -434,7 +454,7 @@ area = "callbacks"
 ruby = "test_callback_on_action_with_condition"
 class = "CallbacksOnActionAndConditionTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "transaction_callbacks__test_created_callback_called_on_last_to_save_of_separate_instances_in_a_transaction"
@@ -443,7 +463,7 @@ area = "callbacks"
 ruby = "test_created_callback_called_on_last_to_save_of_separate_instances_in_a_transaction"
 class = "CallbacksOnMultipleInstancesInATransactionTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "transaction_callbacks__test_created_callback_called_on_first_to_save_in_transaction_with_old_configuration"
@@ -452,7 +472,7 @@ area = "callbacks"
 ruby = "test_created_callback_called_on_first_to_save_in_transaction_with_old_configuration"
 class = "CallbacksOnMultipleInstancesInATransactionTest"
 kind = "def"
-status = "untriaged"
+status = "na(R16)"
 
 [[test]]
 id = "transaction_callbacks__test_updated_callback_called_on_last_to_save_of_separate_instances_in_a_transaction"
@@ -461,7 +481,7 @@ area = "callbacks"
 ruby = "test_updated_callback_called_on_last_to_save_of_separate_instances_in_a_transaction"
 class = "CallbacksOnMultipleInstancesInATransactionTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "transaction_callbacks__test_updated_callback_called_on_first_to_save_in_transaction_with_old_configuration"
@@ -470,7 +490,7 @@ area = "callbacks"
 ruby = "test_updated_callback_called_on_first_to_save_in_transaction_with_old_configuration"
 class = "CallbacksOnMultipleInstancesInATransactionTest"
 kind = "def"
-status = "untriaged"
+status = "na(R16)"
 
 [[test]]
 id = "transaction_callbacks__test_destroyed_callback_called_on_destroyed_instance_when_preceded_in_transaction_by_save_from_separate_instance"
@@ -479,7 +499,7 @@ area = "callbacks"
 ruby = "test_destroyed_callback_called_on_destroyed_instance_when_preceded_in_transaction_by_save_from_separate_instance"
 class = "CallbacksOnMultipleInstancesInATransactionTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "transaction_callbacks__test_updated_callback_called_on_first_to_save_when_followed_in_transaction_by_destroy_from_separate_instance_with_old_configuration"
@@ -488,7 +508,7 @@ area = "callbacks"
 ruby = "test_updated_callback_called_on_first_to_save_when_followed_in_transaction_by_destroy_from_separate_instance_with_old_configuration"
 class = "CallbacksOnMultipleInstancesInATransactionTest"
 kind = "def"
-status = "untriaged"
+status = "na(R16)"
 
 [[test]]
 id = "transaction_callbacks__test_destroyed_callbacks_called_on_destroyed_instance_even_when_followed_by_update_from_separate_instances_in_a_transaction"
@@ -497,7 +517,7 @@ area = "callbacks"
 ruby = "test_destroyed_callbacks_called_on_destroyed_instance_even_when_followed_by_update_from_separate_instances_in_a_transaction"
 class = "CallbacksOnMultipleInstancesInATransactionTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "transaction_callbacks__test_destroyed_callbacks_called_on_first_saved_instance_in_transaction_with_old_configuration"
@@ -506,7 +526,7 @@ area = "callbacks"
 ruby = "test_destroyed_callbacks_called_on_first_saved_instance_in_transaction_with_old_configuration"
 class = "CallbacksOnMultipleInstancesInATransactionTest"
 kind = "def"
-status = "untriaged"
+status = "na(R16)"
 
 [[test]]
 id = "transaction_callbacks__test_set_callback_with_on"
@@ -515,4 +535,5 @@ area = "callbacks"
 ruby = "test_set_callback_with_on"
 class = "SetCallbackTest"
 kind = "def"
-status = "untriaged"
+status = "na(R17)"
+decision = "D53"

@@ -11,7 +11,7 @@ area = "querying"
 ruby = "test_implements_enumerable"
 class = "NamedScopingTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "scoping__named_scoping__test_found_items_are_cached"
@@ -20,7 +20,7 @@ area = "querying"
 ruby = "test_found_items_are_cached"
 class = "NamedScopingTest"
 kind = "def"
-status = "untriaged"
+status = "na(R01)"
 
 [[test]]
 id = "scoping__named_scoping__test_reload_expires_cache_of_found_items"
@@ -29,7 +29,7 @@ area = "querying"
 ruby = "test_reload_expires_cache_of_found_items"
 class = "NamedScopingTest"
 kind = "def"
-status = "untriaged"
+status = "na(R01)"
 
 [[test]]
 id = "scoping__named_scoping__test_delegates_finds_and_calculations_to_the_base_class"
@@ -38,7 +38,7 @@ area = "querying"
 ruby = "test_delegates_finds_and_calculations_to_the_base_class"
 class = "NamedScopingTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "scoping__named_scoping__test_calling_merge_at_first_in_scope"
@@ -47,7 +47,7 @@ area = "querying"
 ruby = "test_calling_merge_at_first_in_scope"
 class = "NamedScopingTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "scoping__named_scoping__test_method_missing_priority_when_delegating"
@@ -56,7 +56,7 @@ area = "querying"
 ruby = "test_method_missing_priority_when_delegating"
 class = "NamedScopingTest"
 kind = "def"
-status = "untriaged"
+status = "na(R02)"
 
 [[test]]
 id = "scoping__named_scoping__test_define_scope_for_reserved_words"
@@ -65,7 +65,7 @@ area = "querying"
 ruby = "test_define_scope_for_reserved_words"
 class = "NamedScopingTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "scoping__named_scoping__test_scope_should_respond_to_own_methods_and_methods_of_the_proxy"
@@ -74,7 +74,7 @@ area = "querying"
 ruby = "test_scope_should_respond_to_own_methods_and_methods_of_the_proxy"
 class = "NamedScopingTest"
 kind = "def"
-status = "untriaged"
+status = "na(R09)"
 
 [[test]]
 id = "scoping__named_scoping__test_scopes_with_options_limit_finds_to_those_matching_the_criteria_specified"
@@ -83,7 +83,7 @@ area = "querying"
 ruby = "test_scopes_with_options_limit_finds_to_those_matching_the_criteria_specified"
 class = "NamedScopingTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "scoping__named_scoping__test_scopes_with_string_name_can_be_composed"
@@ -92,7 +92,7 @@ area = "querying"
 ruby = "test_scopes_with_string_name_can_be_composed"
 class = "NamedScopingTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "scoping__named_scoping__test_scopes_are_composable"
@@ -101,7 +101,7 @@ area = "querying"
 ruby = "test_scopes_are_composable"
 class = "NamedScopingTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "scoping__named_scoping__test_procedural_scopes"
@@ -110,7 +110,7 @@ area = "querying"
 ruby = "test_procedural_scopes"
 class = "NamedScopingTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "scoping__named_scoping__test_procedural_scopes_returning_nil"
@@ -119,7 +119,7 @@ area = "querying"
 ruby = "test_procedural_scopes_returning_nil"
 class = "NamedScopingTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "scoping__named_scoping__test_positional_scope_method"
@@ -128,7 +128,7 @@ area = "querying"
 ruby = "test_positional_scope_method"
 class = "NamedScopingTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "scoping__named_scoping__test_positional_klass_method"
@@ -137,7 +137,7 @@ area = "querying"
 ruby = "test_positional_klass_method"
 class = "NamedScopingTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "scoping__named_scoping__test_scope_with_object"
@@ -146,7 +146,7 @@ area = "querying"
 ruby = "test_scope_with_object"
 class = "NamedScopingTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "scoping__named_scoping__test_scope_with_kwargs"
@@ -155,7 +155,7 @@ area = "querying"
 ruby = "test_scope_with_kwargs"
 class = "NamedScopingTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "scoping__named_scoping__test_has_many_associations_have_access_to_scopes"
@@ -164,7 +164,7 @@ area = "querying"
 ruby = "test_has_many_associations_have_access_to_scopes"
 class = "NamedScopingTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "scoping__named_scoping__test_scope_with_sti"
@@ -173,7 +173,7 @@ area = "querying"
 ruby = "test_scope_with_STI"
 class = "NamedScopingTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "scoping__named_scoping__test_has_many_through_associations_have_access_to_scopes"
@@ -182,7 +182,7 @@ area = "querying"
 ruby = "test_has_many_through_associations_have_access_to_scopes"
 class = "NamedScopingTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "scoping__named_scoping__test_scopes_honor_current_scopes_from_when_defined"
@@ -191,7 +191,7 @@ area = "querying"
 ruby = "test_scopes_honor_current_scopes_from_when_defined"
 class = "NamedScopingTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "scoping__named_scoping__test_scopes_body_is_a_callable"
@@ -200,7 +200,7 @@ area = "querying"
 ruby = "test_scopes_body_is_a_callable"
 class = "NamedScopingTest"
 kind = "def"
-status = "untriaged"
+status = "compile-fail"
 
 [[test]]
 id = "scoping__named_scoping__test_scopes_name_is_relation_method"
@@ -209,7 +209,7 @@ area = "querying"
 ruby = "test_scopes_name_is_relation_method"
 class = "NamedScopingTest"
 kind = "def"
-status = "untriaged"
+status = "compile-fail"
 
 [[test]]
 id = "scoping__named_scoping__test_active_records_have_scope_named_all"
@@ -218,7 +218,7 @@ area = "querying"
 ruby = "test_active_records_have_scope_named__all__"
 class = "NamedScopingTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "scoping__named_scoping__test_active_records_have_scope_named_scoped"
@@ -227,7 +227,7 @@ area = "querying"
 ruby = "test_active_records_have_scope_named__scoped__"
 class = "NamedScopingTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "scoping__named_scoping__test_first_and_last_should_allow_integers_for_limit"
@@ -236,7 +236,7 @@ area = "querying"
 ruby = "test_first_and_last_should_allow_integers_for_limit"
 class = "NamedScopingTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "scoping__named_scoping__test_first_and_last_should_not_use_query_when_results_are_loaded"
@@ -245,7 +245,7 @@ area = "querying"
 ruby = "test_first_and_last_should_not_use_query_when_results_are_loaded"
 class = "NamedScopingTest"
 kind = "def"
-status = "untriaged"
+status = "na(R01)"
 
 [[test]]
 id = "scoping__named_scoping__test_empty_should_not_load_results"
@@ -254,7 +254,7 @@ area = "querying"
 ruby = "test_empty_should_not_load_results"
 class = "NamedScopingTest"
 kind = "def"
-status = "untriaged"
+status = "na(R01)"
 
 [[test]]
 id = "scoping__named_scoping__test_any_should_not_load_results"
@@ -263,7 +263,7 @@ area = "querying"
 ruby = "test_any_should_not_load_results"
 class = "NamedScopingTest"
 kind = "def"
-status = "untriaged"
+status = "na(R01)"
 
 [[test]]
 id = "scoping__named_scoping__test_any_should_call_proxy_found_if_using_a_block"
@@ -272,7 +272,7 @@ area = "querying"
 ruby = "test_any_should_call_proxy_found_if_using_a_block"
 class = "NamedScopingTest"
 kind = "def"
-status = "untriaged"
+status = "na(R01)"
 
 [[test]]
 id = "scoping__named_scoping__test_any_should_not_fire_query_if_scope_loaded"
@@ -281,7 +281,7 @@ area = "querying"
 ruby = "test_any_should_not_fire_query_if_scope_loaded"
 class = "NamedScopingTest"
 kind = "def"
-status = "untriaged"
+status = "na(R01)"
 
 [[test]]
 id = "scoping__named_scoping__test_model_class_should_respond_to_any"
@@ -290,7 +290,7 @@ area = "querying"
 ruby = "test_model_class_should_respond_to_any"
 class = "NamedScopingTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "scoping__named_scoping__test_many_should_not_load_results"
@@ -299,7 +299,7 @@ area = "querying"
 ruby = "test_many_should_not_load_results"
 class = "NamedScopingTest"
 kind = "def"
-status = "untriaged"
+status = "na(R01)"
 
 [[test]]
 id = "scoping__named_scoping__test_many_should_call_proxy_found_if_using_a_block"
@@ -308,7 +308,7 @@ area = "querying"
 ruby = "test_many_should_call_proxy_found_if_using_a_block"
 class = "NamedScopingTest"
 kind = "def"
-status = "untriaged"
+status = "na(R01)"
 
 [[test]]
 id = "scoping__named_scoping__test_many_should_not_fire_query_if_scope_loaded"
@@ -317,7 +317,7 @@ area = "querying"
 ruby = "test_many_should_not_fire_query_if_scope_loaded"
 class = "NamedScopingTest"
 kind = "def"
-status = "untriaged"
+status = "na(R01)"
 
 [[test]]
 id = "scoping__named_scoping__test_many_should_return_false_if_none_or_one"
@@ -326,7 +326,7 @@ area = "querying"
 ruby = "test_many_should_return_false_if_none_or_one"
 class = "NamedScopingTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "scoping__named_scoping__test_many_should_return_true_if_more_than_one"
@@ -335,7 +335,7 @@ area = "querying"
 ruby = "test_many_should_return_true_if_more_than_one"
 class = "NamedScopingTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "scoping__named_scoping__test_model_class_should_respond_to_many"
@@ -344,7 +344,7 @@ area = "querying"
 ruby = "test_model_class_should_respond_to_many"
 class = "NamedScopingTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "scoping__named_scoping__test_should_build_on_top_of_scope"
@@ -353,7 +353,7 @@ area = "querying"
 ruby = "test_should_build_on_top_of_scope"
 class = "NamedScopingTest"
 kind = "def"
-status = "untriaged"
+status = "na(R11)"
 
 [[test]]
 id = "scoping__named_scoping__test_should_build_new_on_top_of_scope"
@@ -362,7 +362,7 @@ area = "querying"
 ruby = "test_should_build_new_on_top_of_scope"
 class = "NamedScopingTest"
 kind = "def"
-status = "untriaged"
+status = "na(R11)"
 
 [[test]]
 id = "scoping__named_scoping__test_should_create_on_top_of_scope"
@@ -371,7 +371,7 @@ area = "querying"
 ruby = "test_should_create_on_top_of_scope"
 class = "NamedScopingTest"
 kind = "def"
-status = "untriaged"
+status = "na(R11)"
 
 [[test]]
 id = "scoping__named_scoping__test_should_create_with_bang_on_top_of_scope"
@@ -380,7 +380,7 @@ area = "querying"
 ruby = "test_should_create_with_bang_on_top_of_scope"
 class = "NamedScopingTest"
 kind = "def"
-status = "untriaged"
+status = "na(R11)"
 
 [[test]]
 id = "scoping__named_scoping__test_should_build_on_top_of_chained_scopes"
@@ -389,7 +389,7 @@ area = "querying"
 ruby = "test_should_build_on_top_of_chained_scopes"
 class = "NamedScopingTest"
 kind = "def"
-status = "untriaged"
+status = "na(R11)"
 
 [[test]]
 id = "scoping__named_scoping__test_reserved_scope_names"
@@ -398,7 +398,7 @@ area = "querying"
 ruby = "test_reserved_scope_names"
 class = "NamedScopingTest"
 kind = "def"
-status = "untriaged"
+status = "compile-fail"
 
 [[test]]
 id = "scoping__named_scoping__test_spaces_in_scope_names"
@@ -407,7 +407,7 @@ area = "querying"
 ruby = "test_spaces_in_scope_names"
 class = "NamedScopingTest"
 kind = "def"
-status = "untriaged"
+status = "na(R04)"
 
 [[test]]
 id = "scoping__named_scoping__test_find_all_should_behave_like_select"
@@ -416,7 +416,7 @@ area = "querying"
 ruby = "test_find_all_should_behave_like_select"
 class = "NamedScopingTest"
 kind = "def"
-status = "untriaged"
+status = "na(R09)"
 
 [[test]]
 id = "scoping__named_scoping__test_rand_should_select_a_random_object_from_proxy"
@@ -425,7 +425,7 @@ area = "querying"
 ruby = "test_rand_should_select_a_random_object_from_proxy"
 class = "NamedScopingTest"
 kind = "def"
-status = "untriaged"
+status = "na(R09)"
 
 [[test]]
 id = "scoping__named_scoping__test_should_use_where_in_query_for_scope"
@@ -434,7 +434,7 @@ area = "querying"
 ruby = "test_should_use_where_in_query_for_scope"
 class = "NamedScopingTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "scoping__named_scoping__test_size_should_use_count_when_results_are_not_loaded"
@@ -443,7 +443,7 @@ area = "querying"
 ruby = "test_size_should_use_count_when_results_are_not_loaded"
 class = "NamedScopingTest"
 kind = "def"
-status = "untriaged"
+status = "na(R01)"
 
 [[test]]
 id = "scoping__named_scoping__test_size_should_use_length_when_results_are_loaded"
@@ -452,7 +452,7 @@ area = "querying"
 ruby = "test_size_should_use_length_when_results_are_loaded"
 class = "NamedScopingTest"
 kind = "def"
-status = "untriaged"
+status = "na(R01)"
 
 [[test]]
 id = "scoping__named_scoping__test_should_not_duplicates_where_values"
@@ -461,7 +461,7 @@ area = "querying"
 ruby = "test_should_not_duplicates_where_values"
 class = "NamedScopingTest"
 kind = "def"
-status = "untriaged"
+status = "na(R12)"
 
 [[test]]
 id = "scoping__named_scoping__test_chaining_with_duplicate_joins"
@@ -470,7 +470,7 @@ area = "querying"
 ruby = "test_chaining_with_duplicate_joins"
 class = "NamedScopingTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "scoping__named_scoping__test_chaining_applies_last_conditions_when_creating"
@@ -479,7 +479,7 @@ area = "querying"
 ruby = "test_chaining_applies_last_conditions_when_creating"
 class = "NamedScopingTest"
 kind = "def"
-status = "untriaged"
+status = "na(R11)"
 
 [[test]]
 id = "scoping__named_scoping__test_chaining_combines_conditions_when_searching"
@@ -488,7 +488,7 @@ area = "querying"
 ruby = "test_chaining_combines_conditions_when_searching"
 class = "NamedScopingTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "scoping__named_scoping__test_class_method_in_scope"
@@ -497,7 +497,7 @@ area = "querying"
 ruby = "test_class_method_in_scope"
 class = "NamedScopingTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "scoping__named_scoping__test_chaining_doesnt_leak_conditions_to_another_scopes"
@@ -506,7 +506,7 @@ area = "querying"
 ruby = "test_chaining_doesnt_leak_conditions_to_another_scopes"
 class = "NamedScopingTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "scoping__named_scoping__test_nested_scoping"
@@ -515,7 +515,7 @@ area = "querying"
 ruby = "test_nested_scoping"
 class = "NamedScopingTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "scoping__named_scoping__test_scopes_batch_finders"
@@ -524,7 +524,7 @@ area = "querying"
 ruby = "test_scopes_batch_finders"
 class = "NamedScopingTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "scoping__named_scoping__test_table_names_for_chaining_scopes_with_and_without_table_name_included"
@@ -533,7 +533,7 @@ area = "querying"
 ruby = "test_table_names_for_chaining_scopes_with_and_without_table_name_included"
 class = "NamedScopingTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "scoping__named_scoping__test_scopes_on_relations"
@@ -542,7 +542,7 @@ area = "querying"
 ruby = "test_scopes_on_relations"
 class = "NamedScopingTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "scoping__named_scoping__test_index_on_scope"
@@ -551,7 +551,7 @@ area = "querying"
 ruby = "test_index_on_scope"
 class = "NamedScopingTest"
 kind = "def"
-status = "untriaged"
+status = "na(R01)"
 
 [[test]]
 id = "scoping__named_scoping__test_nested_scopes_queries_size"
@@ -560,7 +560,7 @@ area = "querying"
 ruby = "test_nested_scopes_queries_size"
 class = "NamedScopingTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "scoping__named_scoping__test_scopes_are_cached_on_associations"
@@ -569,7 +569,7 @@ area = "querying"
 ruby = "test_scopes_are_cached_on_associations"
 class = "NamedScopingTest"
 kind = "def"
-status = "untriaged"
+status = "na(R13)"
 
 [[test]]
 id = "scoping__named_scoping__test_scopes_with_arguments_are_cached_on_associations"
@@ -578,7 +578,7 @@ area = "querying"
 ruby = "test_scopes_with_arguments_are_cached_on_associations"
 class = "NamedScopingTest"
 kind = "def"
-status = "untriaged"
+status = "na(R13)"
 
 [[test]]
 id = "scoping__named_scoping__test_scopes_to_get_newest"
@@ -587,7 +587,7 @@ area = "querying"
 ruby = "test_scopes_to_get_newest"
 class = "NamedScopingTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "scoping__named_scoping__test_scopes_are_reset_on_association_reload"
@@ -596,7 +596,7 @@ area = "querying"
 ruby = "test_scopes_are_reset_on_association_reload"
 class = "NamedScopingTest"
 kind = "def"
-status = "untriaged"
+status = "na(R01)"
 
 [[test]]
 id = "scoping__named_scoping__test_scoped_are_lazy_loaded_if_table_still_does_not_exist"
@@ -605,7 +605,7 @@ area = "querying"
 ruby = "test_scoped_are_lazy_loaded_if_table_still_does_not_exist"
 class = "NamedScopingTest"
 kind = "def"
-status = "untriaged"
+status = "na(R10)"
 
 [[test]]
 id = "scoping__named_scoping__test_eager_default_scope_relations_are_remove"
@@ -614,7 +614,7 @@ area = "querying"
 ruby = "test_eager_default_scope_relations_are_remove"
 class = "NamedScopingTest"
 kind = "def"
-status = "untriaged"
+status = "na(R06)"
 
 [[test]]
 id = "scoping__named_scoping__test_subclass_merges_scopes_properly"
@@ -623,7 +623,7 @@ area = "querying"
 ruby = "test_subclass_merges_scopes_properly"
 class = "NamedScopingTest"
 kind = "def"
-status = "untriaged"
+status = "na(R05)"
 
 [[test]]
 id = "scoping__named_scoping__test_model_class_should_respond_to_extending"
@@ -632,7 +632,7 @@ area = "querying"
 ruby = "test_model_class_should_respond_to_extending"
 class = "NamedScopingTest"
 kind = "def"
-status = "untriaged"
+status = "na(R06)"
 
 [[test]]
 id = "scoping__named_scoping__test_model_class_should_respond_to_none"
@@ -641,7 +641,7 @@ area = "querying"
 ruby = "test_model_class_should_respond_to_none"
 class = "NamedScopingTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "scoping__named_scoping__test_model_class_should_respond_to_one"
@@ -650,7 +650,7 @@ area = "querying"
 ruby = "test_model_class_should_respond_to_one"
 class = "NamedScopingTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "scoping__named_scoping__test_scope_with_annotation"
@@ -659,4 +659,4 @@ area = "querying"
 ruby = "test_scope_with_annotation"
 class = "NamedScopingTest"
 kind = "def"
-status = "untriaged"
+status = "na(R13)"

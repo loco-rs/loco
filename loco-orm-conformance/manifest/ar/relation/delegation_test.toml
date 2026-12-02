@@ -11,7 +11,7 @@ area = "querying"
 ruby = "test_delegates_#{method}_to_Array"
 class = "ActiveRecord::DelegationTests"
 kind = "define_method"
-status = "untriaged"
+status = "na(R02)"
 
 [[test]]
 id = "relation__delegation__test_not_respond_to_arel_method"
@@ -20,7 +20,7 @@ area = "querying"
 ruby = "test_not_respond_to_arel_method"
 class = "ActiveRecord::DelegationTests"
 kind = "def"
-status = "untriaged"
+status = "na(R02)"
 
 [[test]]
 id = "relation__delegation__test_delegate_querying_methods"
@@ -29,7 +29,7 @@ area = "querying"
 ruby = "test_delegate_querying_methods"
 class = "ActiveRecord::QueryingMethodsDelegationTest"
 kind = "def"
-status = "untriaged"
+status = "na(R02)"
 
 [[test]]
 id = "relation__delegation__test_delegation_doesn_t_override_methods_defined_in_other_relation_subclasses"
@@ -38,4 +38,4 @@ area = "querying"
 ruby = "test_delegation_doesn't_override_methods_defined_in_other_relation_subclasses"
 class = "ActiveRecord::DelegationCachingTest"
 kind = "test"
-status = "untriaged"
+status = "na(R02)"

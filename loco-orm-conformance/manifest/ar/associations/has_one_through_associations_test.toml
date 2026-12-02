@@ -11,7 +11,7 @@ area = "associations"
 ruby = "test_has_one_through_with_has_one"
 class = "HasOneThroughAssociationsTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "associations__has_one_through_associations__test_has_one_through_executes_limited_query"
@@ -20,7 +20,7 @@ area = "associations"
 ruby = "test_has_one_through_executes_limited_query"
 class = "HasOneThroughAssociationsTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "associations__has_one_through_associations__test_creating_association_creates_through_record"
@@ -29,7 +29,7 @@ area = "associations"
 ruby = "test_creating_association_creates_through_record"
 class = "HasOneThroughAssociationsTest"
 kind = "def"
-status = "untriaged"
+status = "na(R18)"
 
 [[test]]
 id = "associations__has_one_through_associations__test_association_create_constructor_creates_through_record"
@@ -38,7 +38,7 @@ area = "associations"
 ruby = "test_association_create_constructor_creates_through_record"
 class = "HasOneThroughAssociationsTest"
 kind = "def"
-status = "untriaged"
+status = "na(R18)"
 
 [[test]]
 id = "associations__has_one_through_associations__test_creating_association_builds_through_record"
@@ -47,7 +47,7 @@ area = "associations"
 ruby = "test_creating_association_builds_through_record"
 class = "HasOneThroughAssociationsTest"
 kind = "def"
-status = "untriaged"
+status = "na(R18)"
 
 [[test]]
 id = "associations__has_one_through_associations__test_association_build_constructor_builds_through_record"
@@ -56,7 +56,7 @@ area = "associations"
 ruby = "test_association_build_constructor_builds_through_record"
 class = "HasOneThroughAssociationsTest"
 kind = "def"
-status = "untriaged"
+status = "na(R18)"
 
 [[test]]
 id = "associations__has_one_through_associations__test_creating_association_builds_through_record_for_new"
@@ -65,7 +65,7 @@ area = "associations"
 ruby = "test_creating_association_builds_through_record_for_new"
 class = "HasOneThroughAssociationsTest"
 kind = "def"
-status = "untriaged"
+status = "na(R18)"
 
 [[test]]
 id = "associations__has_one_through_associations__test_building_multiple_associations_builds_through_record"
@@ -74,7 +74,7 @@ area = "associations"
 ruby = "test_building_multiple_associations_builds_through_record"
 class = "HasOneThroughAssociationsTest"
 kind = "def"
-status = "untriaged"
+status = "na(R18)"
 
 [[test]]
 id = "associations__has_one_through_associations__test_building_works_with_has_one_through_belongs_to"
@@ -83,7 +83,7 @@ area = "associations"
 ruby = "test_building_works_with_has_one_through_belongs_to"
 class = "HasOneThroughAssociationsTest"
 kind = "def"
-status = "untriaged"
+status = "na(R18)"
 
 [[test]]
 id = "associations__has_one_through_associations__test_creating_multiple_associations_creates_through_record"
@@ -92,7 +92,7 @@ area = "associations"
 ruby = "test_creating_multiple_associations_creates_through_record"
 class = "HasOneThroughAssociationsTest"
 kind = "def"
-status = "untriaged"
+status = "na(R18)"
 
 [[test]]
 id = "associations__has_one_through_associations__test_creating_association_sets_both_parent_ids_for_new"
@@ -101,7 +101,7 @@ area = "associations"
 ruby = "test_creating_association_sets_both_parent_ids_for_new"
 class = "HasOneThroughAssociationsTest"
 kind = "def"
-status = "untriaged"
+status = "na(R18)"
 
 [[test]]
 id = "associations__has_one_through_associations__test_replace_target_record"
@@ -110,7 +110,7 @@ area = "associations"
 ruby = "test_replace_target_record"
 class = "HasOneThroughAssociationsTest"
 kind = "def"
-status = "untriaged"
+status = "na(R18)"
 
 [[test]]
 id = "associations__has_one_through_associations__test_replacing_target_record_deletes_old_association"
@@ -119,7 +119,7 @@ area = "associations"
 ruby = "test_replacing_target_record_deletes_old_association"
 class = "HasOneThroughAssociationsTest"
 kind = "def"
-status = "untriaged"
+status = "na(R18)"
 
 [[test]]
 id = "associations__has_one_through_associations__test_set_record_to_nil_should_delete_association"
@@ -128,7 +128,7 @@ area = "associations"
 ruby = "test_set_record_to_nil_should_delete_association"
 class = "HasOneThroughAssociationsTest"
 kind = "def"
-status = "untriaged"
+status = "na(R18)"
 
 [[test]]
 id = "associations__has_one_through_associations__test_set_record_after_delete_association"
@@ -137,7 +137,7 @@ area = "associations"
 ruby = "test_set_record_after_delete_association"
 class = "HasOneThroughAssociationsTest"
 kind = "def"
-status = "untriaged"
+status = "na(R18)"
 
 [[test]]
 id = "associations__has_one_through_associations__test_has_one_through_polymorphic"
@@ -146,7 +146,7 @@ area = "associations"
 ruby = "test_has_one_through_polymorphic"
 class = "HasOneThroughAssociationsTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "associations__has_one_through_associations__test_has_one_through_eager_loading"
@@ -155,7 +155,7 @@ area = "associations"
 ruby = "test_has_one_through_eager_loading"
 class = "HasOneThroughAssociationsTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "associations__has_one_through_associations__test_has_one_through_eager_loading_through_polymorphic"
@@ -164,7 +164,7 @@ area = "associations"
 ruby = "test_has_one_through_eager_loading_through_polymorphic"
 class = "HasOneThroughAssociationsTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "associations__has_one_through_associations__test_has_one_through_with_conditions_eager_loading"
@@ -173,7 +173,7 @@ area = "associations"
 ruby = "test_has_one_through_with_conditions_eager_loading"
 class = "HasOneThroughAssociationsTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "associations__has_one_through_associations__test_has_one_through_polymorphic_with_source_type"
@@ -182,7 +182,7 @@ area = "associations"
 ruby = "test_has_one_through_polymorphic_with_source_type"
 class = "HasOneThroughAssociationsTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "associations__has_one_through_associations__test_eager_has_one_through_polymorphic_with_source_type"
@@ -191,7 +191,7 @@ area = "associations"
 ruby = "test_eager_has_one_through_polymorphic_with_source_type"
 class = "HasOneThroughAssociationsTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "associations__has_one_through_associations__test_has_one_through_nonpreload_eagerloading"
@@ -200,7 +200,7 @@ area = "associations"
 ruby = "test_has_one_through_nonpreload_eagerloading"
 class = "HasOneThroughAssociationsTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "associations__has_one_through_associations__test_has_one_through_nonpreload_eager_loading_through_polymorphic"
@@ -209,7 +209,7 @@ area = "associations"
 ruby = "test_has_one_through_nonpreload_eager_loading_through_polymorphic"
 class = "HasOneThroughAssociationsTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "associations__has_one_through_associations__test_has_one_through_nonpreload_eager_loading_through_polymorphic_with_more_than_one_through_record"
@@ -218,7 +218,7 @@ area = "associations"
 ruby = "test_has_one_through_nonpreload_eager_loading_through_polymorphic_with_more_than_one_through_record"
 class = "HasOneThroughAssociationsTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "associations__has_one_through_associations__test_uninitialized_has_one_through_should_return_nil_for_unsaved_record"
@@ -227,7 +227,7 @@ area = "associations"
 ruby = "test_uninitialized_has_one_through_should_return_nil_for_unsaved_record"
 class = "HasOneThroughAssociationsTest"
 kind = "def"
-status = "untriaged"
+status = "na(R01)"
 
 [[test]]
 id = "associations__has_one_through_associations__test_assigning_association_correctly_assigns_target"
@@ -236,7 +236,7 @@ area = "associations"
 ruby = "test_assigning_association_correctly_assigns_target"
 class = "HasOneThroughAssociationsTest"
 kind = "def"
-status = "untriaged"
+status = "na(R18)"
 
 [[test]]
 id = "associations__has_one_through_associations__test_has_one_through_proxy_should_not_respond_to_private_methods"
@@ -245,7 +245,7 @@ area = "associations"
 ruby = "test_has_one_through_proxy_should_not_respond_to_private_methods"
 class = "HasOneThroughAssociationsTest"
 kind = "def"
-status = "untriaged"
+status = "na(R09)"
 
 [[test]]
 id = "associations__has_one_through_associations__test_has_one_through_proxy_should_respond_to_private_methods_via_send"
@@ -254,7 +254,7 @@ area = "associations"
 ruby = "test_has_one_through_proxy_should_respond_to_private_methods_via_send"
 class = "HasOneThroughAssociationsTest"
 kind = "def"
-status = "untriaged"
+status = "na(R09)"
 
 [[test]]
 id = "associations__has_one_through_associations__test_assigning_to_has_one_through_preserves_decorated_join_record"
@@ -263,7 +263,7 @@ area = "associations"
 ruby = "test_assigning_to_has_one_through_preserves_decorated_join_record"
 class = "HasOneThroughAssociationsTest"
 kind = "def"
-status = "untriaged"
+status = "na(R18)"
 
 [[test]]
 id = "associations__has_one_through_associations__test_reassigning_has_one_through"
@@ -272,7 +272,7 @@ area = "associations"
 ruby = "test_reassigning_has_one_through"
 class = "HasOneThroughAssociationsTest"
 kind = "def"
-status = "untriaged"
+status = "na(R18)"
 
 [[test]]
 id = "associations__has_one_through_associations__test_preloading_has_one_through_on_belongs_to"
@@ -281,7 +281,7 @@ area = "associations"
 ruby = "test_preloading_has_one_through_on_belongs_to"
 class = "HasOneThroughAssociationsTest"
 kind = "def"
-status = "untriaged"
+status = "na(R18)"
 
 [[test]]
 id = "associations__has_one_through_associations__test_save_of_record_with_loaded_has_one_through"
@@ -290,7 +290,7 @@ area = "associations"
 ruby = "test_save_of_record_with_loaded_has_one_through"
 class = "HasOneThroughAssociationsTest"
 kind = "def"
-status = "untriaged"
+status = "na(R18)"
 
 [[test]]
 id = "associations__has_one_through_associations__test_through_belongs_to_after_destroy"
@@ -299,7 +299,7 @@ area = "associations"
 ruby = "test_through_belongs_to_after_destroy"
 class = "HasOneThroughAssociationsTest"
 kind = "def"
-status = "untriaged"
+status = "na(R01)"
 
 [[test]]
 id = "associations__has_one_through_associations__test_value_is_properly_quoted"
@@ -308,7 +308,7 @@ area = "associations"
 ruby = "test_value_is_properly_quoted"
 class = "HasOneThroughAssociationsTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "associations__has_one_through_associations__test_has_one_through_polymorphic_with_primary_key_option"
@@ -317,7 +317,7 @@ area = "associations"
 ruby = "test_has_one_through_polymorphic_with_primary_key_option"
 class = "HasOneThroughAssociationsTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "associations__has_one_through_associations__test_has_one_through_with_primary_key_option"
@@ -326,7 +326,7 @@ area = "associations"
 ruby = "test_has_one_through_with_primary_key_option"
 class = "HasOneThroughAssociationsTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "associations__has_one_through_associations__test_has_one_through_with_default_scope_on_join_model"
@@ -335,7 +335,7 @@ area = "associations"
 ruby = "test_has_one_through_with_default_scope_on_join_model"
 class = "HasOneThroughAssociationsTest"
 kind = "def"
-status = "untriaged"
+status = "na(R06)"
 
 [[test]]
 id = "associations__has_one_through_associations__test_has_one_through_many_raises_exception"
@@ -344,7 +344,7 @@ area = "associations"
 ruby = "test_has_one_through_many_raises_exception"
 class = "HasOneThroughAssociationsTest"
 kind = "def"
-status = "untriaged"
+status = "compile-fail"
 
 [[test]]
 id = "associations__has_one_through_associations__test_has_one_through_polymorphic_association"
@@ -353,7 +353,7 @@ area = "associations"
 ruby = "test_has_one_through_polymorphic_association"
 class = "HasOneThroughAssociationsTest"
 kind = "def"
-status = "untriaged"
+status = "compile-fail"
 
 [[test]]
 id = "associations__has_one_through_associations__test_has_one_through_belongs_to_should_update_when_the_through_foreign_key_changes"
@@ -362,7 +362,7 @@ area = "associations"
 ruby = "test_has_one_through_belongs_to_should_update_when_the_through_foreign_key_changes"
 class = "HasOneThroughAssociationsTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "associations__has_one_through_associations__test_has_one_through_belongs_to_setting_belongs_to_foreign_key_after_nil_target_loaded"
@@ -371,7 +371,7 @@ area = "associations"
 ruby = "test_has_one_through_belongs_to_setting_belongs_to_foreign_key_after_nil_target_loaded"
 class = "HasOneThroughAssociationsTest"
 kind = "def"
-status = "untriaged"
+status = "na(R01)"
 
 [[test]]
 id = "associations__has_one_through_associations__test_assigning_has_one_through_belongs_to_with_new_record_owner"
@@ -380,7 +380,7 @@ area = "associations"
 ruby = "test_assigning_has_one_through_belongs_to_with_new_record_owner"
 class = "HasOneThroughAssociationsTest"
 kind = "def"
-status = "untriaged"
+status = "na(R18)"
 
 [[test]]
 id = "associations__has_one_through_associations__test_has_one_through_with_custom_select_on_join_model_default_scope"
@@ -389,7 +389,7 @@ area = "associations"
 ruby = "test_has_one_through_with_custom_select_on_join_model_default_scope"
 class = "HasOneThroughAssociationsTest"
 kind = "def"
-status = "untriaged"
+status = "na(R06)"
 
 [[test]]
 id = "associations__has_one_through_associations__test_has_one_through_relationship_cannot_have_a_counter_cache"
@@ -398,7 +398,7 @@ area = "associations"
 ruby = "test_has_one_through_relationship_cannot_have_a_counter_cache"
 class = "HasOneThroughAssociationsTest"
 kind = "def"
-status = "untriaged"
+status = "compile-fail"
 
 [[test]]
 id = "associations__has_one_through_associations__test_has_one_through_do_not_cache_association_reader_if_the_though_method_has_default_scopes"
@@ -407,7 +407,7 @@ area = "associations"
 ruby = "test_has_one_through_do_not_cache_association_reader_if_the_though_method_has_default_scopes"
 class = "HasOneThroughAssociationsTest"
 kind = "def"
-status = "untriaged"
+status = "na(R01)"
 
 [[test]]
 id = "associations__has_one_through_associations__test_loading_cpk_association_with_unpersisted_owner"
@@ -416,7 +416,7 @@ area = "associations"
 ruby = "test_loading_cpk_association_with_unpersisted_owner"
 class = "HasOneThroughAssociationsTest"
 kind = "def"
-status = "untriaged"
+status = "na(R01)"
 
 [[test]]
 id = "associations__has_one_through_associations__test_cpk_stale_target"
@@ -425,7 +425,7 @@ area = "associations"
 ruby = "test_cpk_stale_target"
 class = "HasOneThroughAssociationsTest"
 kind = "def"
-status = "untriaged"
+status = "na(R01)"
 
 [[test]]
 id = "associations__has_one_through_associations__test_the_has_one_itself_is_deprecated"
@@ -434,7 +434,7 @@ area = "associations"
 ruby = "test_the_has_one_itself_is_deprecated"
 class = "DeprecatedHasOneThroughAssociationsTest"
 kind = "test"
-status = "untriaged"
+status = "na(R16)"
 
 [[test]]
 id = "associations__has_one_through_associations__test_the_through_association_is_deprecated"
@@ -443,7 +443,7 @@ area = "associations"
 ruby = "test_the_through_association_is_deprecated"
 class = "DeprecatedHasOneThroughAssociationsTest"
 kind = "test"
-status = "untriaged"
+status = "na(R16)"
 
 [[test]]
 id = "associations__has_one_through_associations__test_the_source_association_is_deprecated"
@@ -452,7 +452,7 @@ area = "associations"
 ruby = "test_the_source_association_is_deprecated"
 class = "DeprecatedHasOneThroughAssociationsTest"
 kind = "test"
-status = "untriaged"
+status = "na(R16)"
 
 [[test]]
 id = "associations__has_one_through_associations__test_all_deprecated"
@@ -461,7 +461,7 @@ area = "associations"
 ruby = "test_all_deprecated"
 class = "DeprecatedHasOneThroughAssociationsTest"
 kind = "test"
-status = "untriaged"
+status = "na(R16)"
 
 [[test]]
 id = "associations__has_one_through_associations__test_deprecated_nested_association"
@@ -470,4 +470,4 @@ area = "associations"
 ruby = "test_deprecated_nested_association"
 class = "DeprecatedHasOneThroughAssociationsTest"
 kind = "test"
-status = "untriaged"
+status = "na(R16)"

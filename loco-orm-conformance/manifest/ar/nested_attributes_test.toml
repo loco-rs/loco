@@ -11,7 +11,7 @@ area = "associations"
 ruby = "test_base_should_have_an_empty_nested_attributes_options"
 class = "TestNestedAttributesInGeneral"
 kind = "def"
-status = "untriaged"
+status = "na(R18)"
 
 [[test]]
 id = "nested_attributes__test_should_add_a_proc_to_nested_attributes_options"
@@ -20,7 +20,7 @@ area = "associations"
 ruby = "test_should_add_a_proc_to_nested_attributes_options"
 class = "TestNestedAttributesInGeneral"
 kind = "def"
-status = "untriaged"
+status = "na(R18)"
 
 [[test]]
 id = "nested_attributes__test_should_not_build_a_new_record_using_reject_all_even_if_destroy_is_given"
@@ -29,7 +29,7 @@ area = "associations"
 ruby = "test_should_not_build_a_new_record_using_reject_all_even_if_destroy_is_given"
 class = "TestNestedAttributesInGeneral"
 kind = "def"
-status = "untriaged"
+status = "na(R18)"
 
 [[test]]
 id = "nested_attributes__test_should_not_build_a_new_record_if_reject_all_blank_returns_false"
@@ -38,7 +38,7 @@ area = "associations"
 ruby = "test_should_not_build_a_new_record_if_reject_all_blank_returns_false"
 class = "TestNestedAttributesInGeneral"
 kind = "def"
-status = "untriaged"
+status = "na(R18)"
 
 [[test]]
 id = "nested_attributes__test_should_build_a_new_record_if_reject_all_blank_does_not_return_false"
@@ -47,7 +47,7 @@ area = "associations"
 ruby = "test_should_build_a_new_record_if_reject_all_blank_does_not_return_false"
 class = "TestNestedAttributesInGeneral"
 kind = "def"
-status = "untriaged"
+status = "na(R18)"
 
 [[test]]
 id = "nested_attributes__test_should_raise_an_argumenterror_for_non_existing_associations"
@@ -56,7 +56,7 @@ area = "associations"
 ruby = "test_should_raise_an_ArgumentError_for_non_existing_associations"
 class = "TestNestedAttributesInGeneral"
 kind = "def"
-status = "untriaged"
+status = "na(R18)"
 
 [[test]]
 id = "nested_attributes__test_should_raise_an_unknownattributeerror_for_non_existing_nested_attributes"
@@ -65,7 +65,7 @@ area = "associations"
 ruby = "test_should_raise_an_UnknownAttributeError_for_non_existing_nested_attributes"
 class = "TestNestedAttributesInGeneral"
 kind = "def"
-status = "untriaged"
+status = "na(R18)"
 
 [[test]]
 id = "nested_attributes__test_should_disable_allow_destroy_by_default"
@@ -74,7 +74,7 @@ area = "associations"
 ruby = "test_should_disable_allow_destroy_by_default"
 class = "TestNestedAttributesInGeneral"
 kind = "def"
-status = "untriaged"
+status = "na(R18)"
 
 [[test]]
 id = "nested_attributes__test_a_model_should_respond_to_underscore_destroy_and_return_if_it_is_marked_for_destruction"
@@ -83,7 +83,7 @@ area = "associations"
 ruby = "test_a_model_should_respond_to_underscore_destroy_and_return_if_it_is_marked_for_destruction"
 class = "TestNestedAttributesInGeneral"
 kind = "def"
-status = "untriaged"
+status = "na(R18)"
 
 [[test]]
 id = "nested_attributes__test_reject_if_method_without_arguments"
@@ -92,7 +92,7 @@ area = "associations"
 ruby = "test_reject_if_method_without_arguments"
 class = "TestNestedAttributesInGeneral"
 kind = "def"
-status = "untriaged"
+status = "na(R18)"
 
 [[test]]
 id = "nested_attributes__test_reject_if_method_with_arguments"
@@ -101,7 +101,7 @@ area = "associations"
 ruby = "test_reject_if_method_with_arguments"
 class = "TestNestedAttributesInGeneral"
 kind = "def"
-status = "untriaged"
+status = "na(R18)"
 
 [[test]]
 id = "nested_attributes__test_reject_if_with_indifferent_keys"
@@ -110,7 +110,7 @@ area = "associations"
 ruby = "test_reject_if_with_indifferent_keys"
 class = "TestNestedAttributesInGeneral"
 kind = "def"
-status = "untriaged"
+status = "na(R18)"
 
 [[test]]
 id = "nested_attributes__test_reject_if_with_a_proc_which_returns_true_always_for_has_one"
@@ -119,7 +119,7 @@ area = "associations"
 ruby = "test_reject_if_with_a_proc_which_returns_true_always_for_has_one"
 class = "TestNestedAttributesInGeneral"
 kind = "def"
-status = "untriaged"
+status = "na(R18)"
 
 [[test]]
 id = "nested_attributes__test_reuse_already_built_new_record"
@@ -128,7 +128,7 @@ area = "associations"
 ruby = "test_reuse_already_built_new_record"
 class = "TestNestedAttributesInGeneral"
 kind = "def"
-status = "untriaged"
+status = "na(R18)"
 
 [[test]]
 id = "nested_attributes__test_do_not_allow_assigning_foreign_key_when_reusing_existing_new_record"
@@ -137,7 +137,7 @@ area = "associations"
 ruby = "test_do_not_allow_assigning_foreign_key_when_reusing_existing_new_record"
 class = "TestNestedAttributesInGeneral"
 kind = "def"
-status = "untriaged"
+status = "na(R18)"
 
 [[test]]
 id = "nested_attributes__test_reject_if_with_a_proc_which_returns_true_always_for_has_many"
@@ -146,7 +146,7 @@ area = "associations"
 ruby = "test_reject_if_with_a_proc_which_returns_true_always_for_has_many"
 class = "TestNestedAttributesInGeneral"
 kind = "def"
-status = "untriaged"
+status = "na(R18)"
 
 [[test]]
 id = "nested_attributes__test_destroy_works_independent_of_reject_if"
@@ -155,7 +155,7 @@ area = "associations"
 ruby = "test_destroy_works_independent_of_reject_if"
 class = "TestNestedAttributesInGeneral"
 kind = "def"
-status = "untriaged"
+status = "na(R18)"
 
 [[test]]
 id = "nested_attributes__test_reject_if_is_not_short_circuited_if_allow_destroy_is_false"
@@ -164,7 +164,7 @@ area = "associations"
 ruby = "test_reject_if_is_not_short_circuited_if_allow_destroy_is_false"
 class = "TestNestedAttributesInGeneral"
 kind = "def"
-status = "untriaged"
+status = "na(R18)"
 
 [[test]]
 id = "nested_attributes__test_has_many_association_updating_a_single_record"
@@ -173,7 +173,7 @@ area = "associations"
 ruby = "test_has_many_association_updating_a_single_record"
 class = "TestNestedAttributesInGeneral"
 kind = "def"
-status = "untriaged"
+status = "na(R18)"
 
 [[test]]
 id = "nested_attributes__test_reject_if_with_blank_nested_attributes_id"
@@ -182,7 +182,7 @@ area = "associations"
 ruby = "test_reject_if_with_blank_nested_attributes_id"
 class = "TestNestedAttributesInGeneral"
 kind = "def"
-status = "untriaged"
+status = "na(R18)"
 
 [[test]]
 id = "nested_attributes__test_first_and_array_index_zero_methods_return_the_same_value_when_nested_attributes_are_set_to_update_existing_record"
@@ -191,7 +191,7 @@ area = "associations"
 ruby = "test_first_and_array_index_zero_methods_return_the_same_value_when_nested_attributes_are_set_to_update_existing_record"
 class = "TestNestedAttributesInGeneral"
 kind = "def"
-status = "untriaged"
+status = "na(R18)"
 
 [[test]]
 id = "nested_attributes__test_allows_class_to_override_setter_and_call_super"
@@ -200,7 +200,7 @@ area = "associations"
 ruby = "test_allows_class_to_override_setter_and_call_super"
 class = "TestNestedAttributesInGeneral"
 kind = "def"
-status = "untriaged"
+status = "na(R18)"
 
 [[test]]
 id = "nested_attributes__test_accepts_nested_attributes_for_can_be_overridden_in_subclasses"
@@ -209,7 +209,7 @@ area = "associations"
 ruby = "test_accepts_nested_attributes_for_can_be_overridden_in_subclasses"
 class = "TestNestedAttributesInGeneral"
 kind = "def"
-status = "untriaged"
+status = "na(R18)"
 
 [[test]]
 id = "nested_attributes__test_should_not_create_duplicates_with_create_with"
@@ -218,7 +218,7 @@ area = "associations"
 ruby = "test_should_not_create_duplicates_with_create_with"
 class = "TestNestedAttributesInGeneral"
 kind = "def"
-status = "untriaged"
+status = "na(R18)"
 
 [[test]]
 id = "nested_attributes__test_updating_models_with_cpk_provided_as_strings"
@@ -227,7 +227,7 @@ area = "associations"
 ruby = "test_updating_models_with_cpk_provided_as_strings"
 class = "TestNestedAttributesInGeneral"
 kind = "def"
-status = "untriaged"
+status = "na(R18)"
 
 [[test]]
 id = "nested_attributes__test_should_raise_argument_error_if_trying_to_build_polymorphic_belongs_to"
@@ -236,7 +236,7 @@ area = "associations"
 ruby = "test_should_raise_argument_error_if_trying_to_build_polymorphic_belongs_to"
 class = "TestNestedAttributesOnAHasOneAssociation"
 kind = "def"
-status = "untriaged"
+status = "na(R18)"
 
 [[test]]
 id = "nested_attributes__test_should_define_an_attribute_writer_method_for_the_association"
@@ -245,7 +245,7 @@ area = "associations"
 ruby = "test_should_define_an_attribute_writer_method_for_the_association"
 class = "TestNestedAttributesOnAHasOneAssociation"
 kind = "def"
-status = "untriaged"
+status = "na(R18)"
 
 [[test]]
 id = "nested_attributes__test_should_build_a_new_record_if_there_is_no_id"
@@ -254,7 +254,7 @@ area = "associations"
 ruby = "test_should_build_a_new_record_if_there_is_no_id"
 class = "TestNestedAttributesOnAHasOneAssociation"
 kind = "def"
-status = "untriaged"
+status = "na(R18)"
 
 [[test]]
 id = "nested_attributes__test_should_not_build_a_new_record_if_there_is_no_id_and_destroy_is_truthy"
@@ -263,7 +263,7 @@ area = "associations"
 ruby = "test_should_not_build_a_new_record_if_there_is_no_id_and_destroy_is_truthy"
 class = "TestNestedAttributesOnAHasOneAssociation"
 kind = "def"
-status = "untriaged"
+status = "na(R18)"
 
 [[test]]
 id = "nested_attributes__test_should_not_build_a_new_record_if_a_reject_if_proc_returns_false"
@@ -272,7 +272,7 @@ area = "associations"
 ruby = "test_should_not_build_a_new_record_if_a_reject_if_proc_returns_false"
 class = "TestNestedAttributesOnAHasOneAssociation"
 kind = "def"
-status = "untriaged"
+status = "na(R18)"
 
 [[test]]
 id = "nested_attributes__test_should_replace_an_existing_record_if_there_is_no_id"
@@ -281,7 +281,7 @@ area = "associations"
 ruby = "test_should_replace_an_existing_record_if_there_is_no_id"
 class = "TestNestedAttributesOnAHasOneAssociation"
 kind = "def"
-status = "untriaged"
+status = "na(R18)"
 
 [[test]]
 id = "nested_attributes__test_should_not_replace_an_existing_record_if_there_is_no_id_and_destroy_is_truthy"
@@ -290,7 +290,7 @@ area = "associations"
 ruby = "test_should_not_replace_an_existing_record_if_there_is_no_id_and_destroy_is_truthy"
 class = "TestNestedAttributesOnAHasOneAssociation"
 kind = "def"
-status = "untriaged"
+status = "na(R18)"
 
 [[test]]
 id = "nested_attributes__test_should_modify_an_existing_record_if_there_is_a_matching_id"
@@ -299,7 +299,7 @@ area = "associations"
 ruby = "test_should_modify_an_existing_record_if_there_is_a_matching_id"
 class = "TestNestedAttributesOnAHasOneAssociation"
 kind = "def"
-status = "untriaged"
+status = "na(R18)"
 
 [[test]]
 id = "nested_attributes__test_should_raise_recordnotfound_if_an_id_is_given_but_doesnt_return_a_record"
@@ -308,7 +308,7 @@ area = "associations"
 ruby = "test_should_raise_RecordNotFound_if_an_id_is_given_but_doesnt_return_a_record"
 class = "TestNestedAttributesOnAHasOneAssociation"
 kind = "def"
-status = "untriaged"
+status = "na(R18)"
 
 [[test]]
 id = "nested_attributes__test_should_take_a_hash_with_string_keys_and_update_the_associated_model"
@@ -317,7 +317,7 @@ area = "associations"
 ruby = "test_should_take_a_hash_with_string_keys_and_update_the_associated_model"
 class = "TestNestedAttributesOnAHasOneAssociation"
 kind = "def"
-status = "untriaged"
+status = "na(R18)"
 
 [[test]]
 id = "nested_attributes__test_should_modify_an_existing_record_if_there_is_a_matching_composite_id"
@@ -326,7 +326,7 @@ area = "associations"
 ruby = "test_should_modify_an_existing_record_if_there_is_a_matching_composite_id"
 class = "TestNestedAttributesOnAHasOneAssociation"
 kind = "def"
-status = "untriaged"
+status = "na(R18)"
 
 [[test]]
 id = "nested_attributes__test_should_destroy_an_existing_record_if_there_is_a_matching_id_and_destroy_is_truthy"
@@ -335,7 +335,7 @@ area = "associations"
 ruby = "test_should_destroy_an_existing_record_if_there_is_a_matching_id_and_destroy_is_truthy"
 class = "TestNestedAttributesOnAHasOneAssociation"
 kind = "def"
-status = "untriaged"
+status = "na(R18)"
 
 [[test]]
 id = "nested_attributes__test_should_not_destroy_an_existing_record_if_destroy_is_not_truthy"
@@ -344,7 +344,7 @@ area = "associations"
 ruby = "test_should_not_destroy_an_existing_record_if_destroy_is_not_truthy"
 class = "TestNestedAttributesOnAHasOneAssociation"
 kind = "def"
-status = "untriaged"
+status = "na(R18)"
 
 [[test]]
 id = "nested_attributes__test_should_not_destroy_an_existing_record_if_allow_destroy_is_false"
@@ -353,7 +353,7 @@ area = "associations"
 ruby = "test_should_not_destroy_an_existing_record_if_allow_destroy_is_false"
 class = "TestNestedAttributesOnAHasOneAssociation"
 kind = "def"
-status = "untriaged"
+status = "na(R18)"
 
 [[test]]
 id = "nested_attributes__test_should_also_work_with_a_hashwithindifferentaccess"
@@ -362,7 +362,7 @@ area = "associations"
 ruby = "test_should_also_work_with_a_HashWithIndifferentAccess"
 class = "TestNestedAttributesOnAHasOneAssociation"
 kind = "def"
-status = "untriaged"
+status = "na(R18)"
 
 [[test]]
 id = "nested_attributes__test_should_work_with_update_as_well"
@@ -371,7 +371,7 @@ area = "associations"
 ruby = "test_should_work_with_update_as_well"
 class = "TestNestedAttributesOnAHasOneAssociation"
 kind = "def"
-status = "untriaged"
+status = "na(R18)"
 
 [[test]]
 id = "nested_attributes__test_should_defer_updating_nested_associations_until_after_base_attributes_are_set"
@@ -380,7 +380,7 @@ area = "associations"
 ruby = "test_should_defer_updating_nested_associations_until_after_base_attributes_are_set"
 class = "TestNestedAttributesOnAHasOneAssociation"
 kind = "def"
-status = "untriaged"
+status = "na(R18)"
 
 [[test]]
 id = "nested_attributes__test_should_not_destroy_the_associated_model_until_the_parent_is_saved"
@@ -389,7 +389,7 @@ area = "associations"
 ruby = "test_should_not_destroy_the_associated_model_until_the_parent_is_saved"
 class = "TestNestedAttributesOnAHasOneAssociation"
 kind = "def"
-status = "untriaged"
+status = "na(R18)"
 
 [[test]]
 id = "nested_attributes__test_should_automatically_enable_autosave_on_the_association"
@@ -398,7 +398,7 @@ area = "associations"
 ruby = "test_should_automatically_enable_autosave_on_the_association"
 class = "TestNestedAttributesOnAHasOneAssociation"
 kind = "def"
-status = "untriaged"
+status = "na(R18)"
 
 [[test]]
 id = "nested_attributes__test_should_accept_update_only_option"
@@ -407,7 +407,7 @@ area = "associations"
 ruby = "test_should_accept_update_only_option"
 class = "TestNestedAttributesOnAHasOneAssociation"
 kind = "def"
-status = "untriaged"
+status = "na(R18)"
 
 [[test]]
 id = "nested_attributes__test_should_create_new_model_when_nothing_is_there_and_update_only_is_true"
@@ -416,7 +416,7 @@ area = "associations"
 ruby = "test_should_create_new_model_when_nothing_is_there_and_update_only_is_true"
 class = "TestNestedAttributesOnAHasOneAssociation"
 kind = "def"
-status = "untriaged"
+status = "na(R18)"
 
 [[test]]
 id = "nested_attributes__test_should_update_existing_when_update_only_is_true_and_no_id_is_given"
@@ -425,7 +425,7 @@ area = "associations"
 ruby = "test_should_update_existing_when_update_only_is_true_and_no_id_is_given"
 class = "TestNestedAttributesOnAHasOneAssociation"
 kind = "def"
-status = "untriaged"
+status = "na(R18)"
 
 [[test]]
 id = "nested_attributes__test_should_update_existing_when_update_only_is_true_and_id_is_given"
@@ -434,7 +434,7 @@ area = "associations"
 ruby = "test_should_update_existing_when_update_only_is_true_and_id_is_given"
 class = "TestNestedAttributesOnAHasOneAssociation"
 kind = "def"
-status = "untriaged"
+status = "na(R18)"
 
 [[test]]
 id = "nested_attributes__test_should_destroy_existing_when_update_only_is_true_and_id_is_given_and_is_marked_for_destruction"
@@ -443,7 +443,7 @@ area = "associations"
 ruby = "test_should_destroy_existing_when_update_only_is_true_and_id_is_given_and_is_marked_for_destruction"
 class = "TestNestedAttributesOnAHasOneAssociation"
 kind = "def"
-status = "untriaged"
+status = "na(R18)"
 
 [[test]]
 id = "nested_attributes__test_should_raise_an_argument_error_if_something_other_than_a_hash_is_passed_in"
@@ -452,7 +452,7 @@ area = "associations"
 ruby = "test_should_raise_an_argument_error_if_something_other_than_a_hash_is_passed_in"
 class = "TestNestedAttributesOnAHasOneAssociation"
 kind = "def"
-status = "untriaged"
+status = "na(R18)"
 
 [[test]]
 id = "nested_attributes__test_should_define_an_attribute_writer_method_for_the_association_2"
@@ -461,7 +461,7 @@ area = "associations"
 ruby = "test_should_define_an_attribute_writer_method_for_the_association"
 class = "TestNestedAttributesOnABelongsToAssociation"
 kind = "def"
-status = "untriaged"
+status = "na(R18)"
 
 [[test]]
 id = "nested_attributes__test_should_build_a_new_record_if_there_is_no_id_2"
@@ -470,7 +470,7 @@ area = "associations"
 ruby = "test_should_build_a_new_record_if_there_is_no_id"
 class = "TestNestedAttributesOnABelongsToAssociation"
 kind = "def"
-status = "untriaged"
+status = "na(R18)"
 
 [[test]]
 id = "nested_attributes__test_should_not_build_a_new_record_if_there_is_no_id_and_destroy_is_truthy_2"
@@ -479,7 +479,7 @@ area = "associations"
 ruby = "test_should_not_build_a_new_record_if_there_is_no_id_and_destroy_is_truthy"
 class = "TestNestedAttributesOnABelongsToAssociation"
 kind = "def"
-status = "untriaged"
+status = "na(R18)"
 
 [[test]]
 id = "nested_attributes__test_should_not_build_a_new_record_if_a_reject_if_proc_returns_false_2"
@@ -488,7 +488,7 @@ area = "associations"
 ruby = "test_should_not_build_a_new_record_if_a_reject_if_proc_returns_false"
 class = "TestNestedAttributesOnABelongsToAssociation"
 kind = "def"
-status = "untriaged"
+status = "na(R18)"
 
 [[test]]
 id = "nested_attributes__test_should_replace_an_existing_record_if_there_is_no_id_2"
@@ -497,7 +497,7 @@ area = "associations"
 ruby = "test_should_replace_an_existing_record_if_there_is_no_id"
 class = "TestNestedAttributesOnABelongsToAssociation"
 kind = "def"
-status = "untriaged"
+status = "na(R18)"
 
 [[test]]
 id = "nested_attributes__test_should_not_replace_an_existing_record_if_there_is_no_id_and_destroy_is_truthy_2"
@@ -506,7 +506,7 @@ area = "associations"
 ruby = "test_should_not_replace_an_existing_record_if_there_is_no_id_and_destroy_is_truthy"
 class = "TestNestedAttributesOnABelongsToAssociation"
 kind = "def"
-status = "untriaged"
+status = "na(R18)"
 
 [[test]]
 id = "nested_attributes__test_should_modify_an_existing_record_if_there_is_a_matching_id_2"
@@ -515,7 +515,7 @@ area = "associations"
 ruby = "test_should_modify_an_existing_record_if_there_is_a_matching_id"
 class = "TestNestedAttributesOnABelongsToAssociation"
 kind = "def"
-status = "untriaged"
+status = "na(R18)"
 
 [[test]]
 id = "nested_attributes__test_should_raise_recordnotfound_if_an_id_is_given_but_doesnt_return_a_record_2"
@@ -524,7 +524,7 @@ area = "associations"
 ruby = "test_should_raise_RecordNotFound_if_an_id_is_given_but_doesnt_return_a_record"
 class = "TestNestedAttributesOnABelongsToAssociation"
 kind = "def"
-status = "untriaged"
+status = "na(R18)"
 
 [[test]]
 id = "nested_attributes__test_should_take_a_hash_with_string_keys_and_update_the_associated_model_2"
@@ -533,7 +533,7 @@ area = "associations"
 ruby = "test_should_take_a_hash_with_string_keys_and_update_the_associated_model"
 class = "TestNestedAttributesOnABelongsToAssociation"
 kind = "def"
-status = "untriaged"
+status = "na(R18)"
 
 [[test]]
 id = "nested_attributes__test_should_modify_an_existing_record_if_there_is_a_matching_composite_id_2"
@@ -542,7 +542,7 @@ area = "associations"
 ruby = "test_should_modify_an_existing_record_if_there_is_a_matching_composite_id"
 class = "TestNestedAttributesOnABelongsToAssociation"
 kind = "def"
-status = "untriaged"
+status = "na(R18)"
 
 [[test]]
 id = "nested_attributes__test_should_destroy_an_existing_record_if_there_is_a_matching_id_and_destroy_is_truthy_2"
@@ -551,7 +551,7 @@ area = "associations"
 ruby = "test_should_destroy_an_existing_record_if_there_is_a_matching_id_and_destroy_is_truthy"
 class = "TestNestedAttributesOnABelongsToAssociation"
 kind = "def"
-status = "untriaged"
+status = "na(R18)"
 
 [[test]]
 id = "nested_attributes__test_should_unset_association_when_an_existing_record_is_destroyed"
@@ -560,7 +560,7 @@ area = "associations"
 ruby = "test_should_unset_association_when_an_existing_record_is_destroyed"
 class = "TestNestedAttributesOnABelongsToAssociation"
 kind = "def"
-status = "untriaged"
+status = "na(R18)"
 
 [[test]]
 id = "nested_attributes__test_should_not_destroy_an_existing_record_if_destroy_is_not_truthy_2"
@@ -569,7 +569,7 @@ area = "associations"
 ruby = "test_should_not_destroy_an_existing_record_if_destroy_is_not_truthy"
 class = "TestNestedAttributesOnABelongsToAssociation"
 kind = "def"
-status = "untriaged"
+status = "na(R18)"
 
 [[test]]
 id = "nested_attributes__test_should_not_destroy_an_existing_record_if_allow_destroy_is_false_2"
@@ -578,7 +578,7 @@ area = "associations"
 ruby = "test_should_not_destroy_an_existing_record_if_allow_destroy_is_false"
 class = "TestNestedAttributesOnABelongsToAssociation"
 kind = "def"
-status = "untriaged"
+status = "na(R18)"
 
 [[test]]
 id = "nested_attributes__test_should_work_with_update_as_well_2"
@@ -587,7 +587,7 @@ area = "associations"
 ruby = "test_should_work_with_update_as_well"
 class = "TestNestedAttributesOnABelongsToAssociation"
 kind = "def"
-status = "untriaged"
+status = "na(R18)"
 
 [[test]]
 id = "nested_attributes__test_should_not_destroy_the_associated_model_until_the_parent_is_saved_2"
@@ -596,7 +596,7 @@ area = "associations"
 ruby = "test_should_not_destroy_the_associated_model_until_the_parent_is_saved"
 class = "TestNestedAttributesOnABelongsToAssociation"
 kind = "def"
-status = "untriaged"
+status = "na(R18)"
 
 [[test]]
 id = "nested_attributes__test_should_automatically_enable_autosave_on_the_association_2"
@@ -605,7 +605,7 @@ area = "associations"
 ruby = "test_should_automatically_enable_autosave_on_the_association"
 class = "TestNestedAttributesOnABelongsToAssociation"
 kind = "def"
-status = "untriaged"
+status = "na(R18)"
 
 [[test]]
 id = "nested_attributes__test_should_create_new_model_when_nothing_is_there_and_update_only_is_true_2"
@@ -614,7 +614,7 @@ area = "associations"
 ruby = "test_should_create_new_model_when_nothing_is_there_and_update_only_is_true"
 class = "TestNestedAttributesOnABelongsToAssociation"
 kind = "def"
-status = "untriaged"
+status = "na(R18)"
 
 [[test]]
 id = "nested_attributes__test_should_update_existing_when_update_only_is_true_and_no_id_is_given_2"
@@ -623,7 +623,7 @@ area = "associations"
 ruby = "test_should_update_existing_when_update_only_is_true_and_no_id_is_given"
 class = "TestNestedAttributesOnABelongsToAssociation"
 kind = "def"
-status = "untriaged"
+status = "na(R18)"
 
 [[test]]
 id = "nested_attributes__test_should_update_existing_when_update_only_is_true_and_id_is_given_2"
@@ -632,7 +632,7 @@ area = "associations"
 ruby = "test_should_update_existing_when_update_only_is_true_and_id_is_given"
 class = "TestNestedAttributesOnABelongsToAssociation"
 kind = "def"
-status = "untriaged"
+status = "na(R18)"
 
 [[test]]
 id = "nested_attributes__test_should_destroy_existing_when_update_only_is_true_and_id_is_given_and_is_marked_for_destruction_2"
@@ -641,7 +641,7 @@ area = "associations"
 ruby = "test_should_destroy_existing_when_update_only_is_true_and_id_is_given_and_is_marked_for_destruction"
 class = "TestNestedAttributesOnABelongsToAssociation"
 kind = "def"
-status = "untriaged"
+status = "na(R18)"
 
 [[test]]
 id = "nested_attributes__test_should_raise_an_argument_error_if_something_other_than_a_hash_is_passed_in_2"
@@ -650,7 +650,7 @@ area = "associations"
 ruby = "test_should_raise_an_argument_error_if_something_other_than_a_hash_is_passed_in"
 class = "TestNestedAttributesOnABelongsToAssociation"
 kind = "def"
-status = "untriaged"
+status = "na(R18)"
 
 [[test]]
 id = "nested_attributes__test_should_define_an_attribute_writer_method_for_the_association_3"
@@ -659,7 +659,7 @@ area = "associations"
 ruby = "test_should_define_an_attribute_writer_method_for_the_association"
 class = "NestedAttributesOnACollectionAssociationTests"
 kind = "def"
-status = "untriaged"
+status = "na(R18)"
 
 [[test]]
 id = "nested_attributes__test_should_raise_an_unknownattributeerror_for_non_existing_nested_attributes_for_has_many"
@@ -668,7 +668,7 @@ area = "associations"
 ruby = "test_should_raise_an_UnknownAttributeError_for_non_existing_nested_attributes_for_has_many"
 class = "NestedAttributesOnACollectionAssociationTests"
 kind = "def"
-status = "untriaged"
+status = "na(R18)"
 
 [[test]]
 id = "nested_attributes__test_should_save_only_one_association_on_create"
@@ -677,7 +677,7 @@ area = "associations"
 ruby = "test_should_save_only_one_association_on_create"
 class = "NestedAttributesOnACollectionAssociationTests"
 kind = "def"
-status = "untriaged"
+status = "na(R18)"
 
 [[test]]
 id = "nested_attributes__test_should_take_a_hash_with_string_keys_and_assign_the_attributes_to_the_associated_models"
@@ -686,7 +686,7 @@ area = "associations"
 ruby = "test_should_take_a_hash_with_string_keys_and_assign_the_attributes_to_the_associated_models"
 class = "NestedAttributesOnACollectionAssociationTests"
 kind = "def"
-status = "untriaged"
+status = "na(R18)"
 
 [[test]]
 id = "nested_attributes__test_should_take_an_array_and_assign_the_attributes_to_the_associated_models"
@@ -695,7 +695,7 @@ area = "associations"
 ruby = "test_should_take_an_array_and_assign_the_attributes_to_the_associated_models"
 class = "NestedAttributesOnACollectionAssociationTests"
 kind = "def"
-status = "untriaged"
+status = "na(R18)"
 
 [[test]]
 id = "nested_attributes__test_should_also_work_with_a_hashwithindifferentaccess_2"
@@ -704,7 +704,7 @@ area = "associations"
 ruby = "test_should_also_work_with_a_HashWithIndifferentAccess"
 class = "NestedAttributesOnACollectionAssociationTests"
 kind = "def"
-status = "untriaged"
+status = "na(R18)"
 
 [[test]]
 id = "nested_attributes__test_should_take_a_hash_and_assign_the_attributes_to_the_associated_models"
@@ -713,7 +713,7 @@ area = "associations"
 ruby = "test_should_take_a_hash_and_assign_the_attributes_to_the_associated_models"
 class = "NestedAttributesOnACollectionAssociationTests"
 kind = "def"
-status = "untriaged"
+status = "na(R18)"
 
 [[test]]
 id = "nested_attributes__test_should_not_load_association_when_updating_existing_records"
@@ -722,7 +722,7 @@ area = "associations"
 ruby = "test_should_not_load_association_when_updating_existing_records"
 class = "NestedAttributesOnACollectionAssociationTests"
 kind = "def"
-status = "untriaged"
+status = "na(R18)"
 
 [[test]]
 id = "nested_attributes__test_should_not_overwrite_unsaved_updates_when_loading_association"
@@ -731,7 +731,7 @@ area = "associations"
 ruby = "test_should_not_overwrite_unsaved_updates_when_loading_association"
 class = "NestedAttributesOnACollectionAssociationTests"
 kind = "def"
-status = "untriaged"
+status = "na(R18)"
 
 [[test]]
 id = "nested_attributes__test_should_preserve_order_when_not_overwriting_unsaved_updates"
@@ -740,7 +740,7 @@ area = "associations"
 ruby = "test_should_preserve_order_when_not_overwriting_unsaved_updates"
 class = "NestedAttributesOnACollectionAssociationTests"
 kind = "def"
-status = "untriaged"
+status = "na(R18)"
 
 [[test]]
 id = "nested_attributes__test_should_refresh_saved_records_when_not_overwriting_unsaved_updates"
@@ -749,7 +749,7 @@ area = "associations"
 ruby = "test_should_refresh_saved_records_when_not_overwriting_unsaved_updates"
 class = "NestedAttributesOnACollectionAssociationTests"
 kind = "def"
-status = "untriaged"
+status = "na(R18)"
 
 [[test]]
 id = "nested_attributes__test_should_not_remove_scheduled_destroys_when_loading_association"
@@ -758,7 +758,7 @@ area = "associations"
 ruby = "test_should_not_remove_scheduled_destroys_when_loading_association"
 class = "NestedAttributesOnACollectionAssociationTests"
 kind = "def"
-status = "untriaged"
+status = "na(R18)"
 
 [[test]]
 id = "nested_attributes__test_should_take_a_hash_with_composite_id_keys_and_assign_the_attributes_to_the_associated_models"
@@ -767,7 +767,7 @@ area = "associations"
 ruby = "test_should_take_a_hash_with_composite_id_keys_and_assign_the_attributes_to_the_associated_models"
 class = "NestedAttributesOnACollectionAssociationTests"
 kind = "def"
-status = "untriaged"
+status = "na(R18)"
 
 [[test]]
 id = "nested_attributes__test_should_raise_recordnotfound_if_an_id_is_given_but_doesnt_return_a_record_3"
@@ -776,7 +776,7 @@ area = "associations"
 ruby = "test_should_raise_RecordNotFound_if_an_id_is_given_but_doesnt_return_a_record"
 class = "NestedAttributesOnACollectionAssociationTests"
 kind = "def"
-status = "untriaged"
+status = "na(R18)"
 
 [[test]]
 id = "nested_attributes__test_should_raise_recordnotfound_if_an_id_belonging_to_a_different_record_is_given"
@@ -785,7 +785,7 @@ area = "associations"
 ruby = "test_should_raise_RecordNotFound_if_an_id_belonging_to_a_different_record_is_given"
 class = "NestedAttributesOnACollectionAssociationTests"
 kind = "def"
-status = "untriaged"
+status = "na(R18)"
 
 [[test]]
 id = "nested_attributes__test_should_automatically_build_new_associated_models_for_each_entry_in_a_hash_where_the_id_is_missing"
@@ -794,7 +794,7 @@ area = "associations"
 ruby = "test_should_automatically_build_new_associated_models_for_each_entry_in_a_hash_where_the_id_is_missing"
 class = "NestedAttributesOnACollectionAssociationTests"
 kind = "def"
-status = "untriaged"
+status = "na(R18)"
 
 [[test]]
 id = "nested_attributes__test_should_not_assign_destroy_key_to_a_record"
@@ -803,7 +803,7 @@ area = "associations"
 ruby = "test_should_not_assign_destroy_key_to_a_record"
 class = "NestedAttributesOnACollectionAssociationTests"
 kind = "def"
-status = "untriaged"
+status = "na(R18)"
 
 [[test]]
 id = "nested_attributes__test_should_ignore_new_associated_records_with_truthy_destroy_attribute"
@@ -812,7 +812,7 @@ area = "associations"
 ruby = "test_should_ignore_new_associated_records_with_truthy_destroy_attribute"
 class = "NestedAttributesOnACollectionAssociationTests"
 kind = "def"
-status = "untriaged"
+status = "na(R18)"
 
 [[test]]
 id = "nested_attributes__test_should_ignore_new_associated_records_if_a_reject_if_proc_returns_false"
@@ -821,7 +821,7 @@ area = "associations"
 ruby = "test_should_ignore_new_associated_records_if_a_reject_if_proc_returns_false"
 class = "NestedAttributesOnACollectionAssociationTests"
 kind = "def"
-status = "untriaged"
+status = "na(R18)"
 
 [[test]]
 id = "nested_attributes__test_should_sort_the_hash_by_the_keys_before_building_new_associated_models"
@@ -830,7 +830,7 @@ area = "associations"
 ruby = "test_should_sort_the_hash_by_the_keys_before_building_new_associated_models"
 class = "NestedAttributesOnACollectionAssociationTests"
 kind = "def"
-status = "untriaged"
+status = "na(R18)"
 
 [[test]]
 id = "nested_attributes__test_should_raise_an_argument_error_if_something_else_than_a_hash_is_passed"
@@ -839,7 +839,7 @@ area = "associations"
 ruby = "test_should_raise_an_argument_error_if_something_else_than_a_hash_is_passed"
 class = "NestedAttributesOnACollectionAssociationTests"
 kind = "def"
-status = "untriaged"
+status = "na(R18)"
 
 [[test]]
 id = "nested_attributes__test_should_work_with_update_as_well_3"
@@ -848,7 +848,7 @@ area = "associations"
 ruby = "test_should_work_with_update_as_well"
 class = "NestedAttributesOnACollectionAssociationTests"
 kind = "def"
-status = "untriaged"
+status = "na(R18)"
 
 [[test]]
 id = "nested_attributes__test_should_update_existing_records_and_add_new_ones_that_have_no_id"
@@ -857,7 +857,7 @@ area = "associations"
 ruby = "test_should_update_existing_records_and_add_new_ones_that_have_no_id"
 class = "NestedAttributesOnACollectionAssociationTests"
 kind = "def"
-status = "untriaged"
+status = "na(R18)"
 
 [[test]]
 id = "nested_attributes__test_should_be_possible_to_destroy_a_record"
@@ -866,7 +866,7 @@ area = "associations"
 ruby = "test_should_be_possible_to_destroy_a_record"
 class = "NestedAttributesOnACollectionAssociationTests"
 kind = "def"
-status = "untriaged"
+status = "na(R18)"
 
 [[test]]
 id = "nested_attributes__test_should_not_destroy_the_associated_model_with_a_non_truthy_argument"
@@ -875,7 +875,7 @@ area = "associations"
 ruby = "test_should_not_destroy_the_associated_model_with_a_non_truthy_argument"
 class = "NestedAttributesOnACollectionAssociationTests"
 kind = "def"
-status = "untriaged"
+status = "na(R18)"
 
 [[test]]
 id = "nested_attributes__test_should_not_destroy_the_associated_model_until_the_parent_is_saved_3"
@@ -884,7 +884,7 @@ area = "associations"
 ruby = "test_should_not_destroy_the_associated_model_until_the_parent_is_saved"
 class = "NestedAttributesOnACollectionAssociationTests"
 kind = "def"
-status = "untriaged"
+status = "na(R18)"
 
 [[test]]
 id = "nested_attributes__test_should_automatically_enable_autosave_on_the_association_3"
@@ -893,7 +893,7 @@ area = "associations"
 ruby = "test_should_automatically_enable_autosave_on_the_association"
 class = "NestedAttributesOnACollectionAssociationTests"
 kind = "def"
-status = "untriaged"
+status = "na(R18)"
 
 [[test]]
 id = "nested_attributes__test_validate_presence_of_parent_works_with_inverse_of"
@@ -902,7 +902,7 @@ area = "associations"
 ruby = "test_validate_presence_of_parent_works_with_inverse_of"
 class = "NestedAttributesOnACollectionAssociationTests"
 kind = "def"
-status = "untriaged"
+status = "na(R18)"
 
 [[test]]
 id = "nested_attributes__test_can_use_symbols_as_object_identifier"
@@ -911,7 +911,7 @@ area = "associations"
 ruby = "test_can_use_symbols_as_object_identifier"
 class = "NestedAttributesOnACollectionAssociationTests"
 kind = "def"
-status = "untriaged"
+status = "na(R18)"
 
 [[test]]
 id = "nested_attributes__test_numeric_column_changes_from_zero_to_no_empty_string"
@@ -920,7 +920,7 @@ area = "associations"
 ruby = "test_numeric_column_changes_from_zero_to_no_empty_string"
 class = "NestedAttributesOnACollectionAssociationTests"
 kind = "def"
-status = "untriaged"
+status = "na(R18)"
 
 [[test]]
 id = "nested_attributes__test_assigning_nested_attributes_target"
@@ -929,7 +929,7 @@ area = "associations"
 ruby = "test_assigning_nested_attributes_target"
 class = "NestedAttributesOnACollectionAssociationTests"
 kind = "def"
-status = "untriaged"
+status = "na(R18)"
 
 [[test]]
 id = "nested_attributes__test_assigning_nested_attributes_target_with_nil_placeholder_for_rejected_item"
@@ -938,7 +938,7 @@ area = "associations"
 ruby = "test_assigning_nested_attributes_target_with_nil_placeholder_for_rejected_item"
 class = "NestedAttributesOnACollectionAssociationTests"
 kind = "def"
-status = "untriaged"
+status = "na(R18)"
 
 [[test]]
 id = "nested_attributes__test_limit_with_less_records"
@@ -947,7 +947,7 @@ area = "associations"
 ruby = "test_limit_with_less_records"
 class = "NestedAttributesLimitTests"
 kind = "def"
-status = "untriaged"
+status = "na(R18)"
 
 [[test]]
 id = "nested_attributes__test_limit_with_number_exact_records"
@@ -956,7 +956,7 @@ area = "associations"
 ruby = "test_limit_with_number_exact_records"
 class = "NestedAttributesLimitTests"
 kind = "def"
-status = "untriaged"
+status = "na(R18)"
 
 [[test]]
 id = "nested_attributes__test_limit_with_exceeding_records"
@@ -965,7 +965,7 @@ area = "associations"
 ruby = "test_limit_with_exceeding_records"
 class = "NestedAttributesLimitTests"
 kind = "def"
-status = "untriaged"
+status = "na(R18)"
 
 [[test]]
 id = "nested_attributes__test_limit_does_not_count_the_attributes_of_a_single_record_hash"
@@ -974,7 +974,7 @@ area = "associations"
 ruby = "test_limit_does_not_count_the_attributes_of_a_single_record_hash"
 class = "NestedAttributesLimitTests"
 kind = "def"
-status = "untriaged"
+status = "na(R18)"
 
 [[test]]
 id = "nested_attributes__test_should_update_existing_records_with_non_standard_primary_key"
@@ -983,7 +983,7 @@ area = "associations"
 ruby = "test_should_update_existing_records_with_non_standard_primary_key"
 class = "TestNestedAttributesWithNonStandardPrimaryKeys"
 kind = "def"
-status = "untriaged"
+status = "na(R18)"
 
 [[test]]
 id = "nested_attributes__test_attr_accessor_of_child_should_be_value_provided_during_update"
@@ -992,7 +992,7 @@ area = "associations"
 ruby = "test_attr_accessor_of_child_should_be_value_provided_during_update"
 class = "TestNestedAttributesWithNonStandardPrimaryKeys"
 kind = "def"
-status = "untriaged"
+status = "na(R18)"
 
 [[test]]
 id = "nested_attributes__test_when_great_grandchild_changed_in_memory_saving_parent_should_save_great_grandchild"
@@ -1001,7 +1001,7 @@ area = "associations"
 ruby = "test_when_great-grandchild_changed_in_memory,_saving_parent_should_save_great-grandchild"
 class = "TestHasOneAutosaveAssociationWhichItselfHasAutosaveAssociations"
 kind = "test"
-status = "untriaged"
+status = "na(R18)"
 
 [[test]]
 id = "nested_attributes__test_when_great_grandchild_changed_via_attributes_saving_parent_should_save_great_grandchild"
@@ -1010,7 +1010,7 @@ area = "associations"
 ruby = "test_when_great-grandchild_changed_via_attributes,_saving_parent_should_save_great-grandchild"
 class = "TestHasOneAutosaveAssociationWhichItselfHasAutosaveAssociations"
 kind = "test"
-status = "untriaged"
+status = "na(R18)"
 
 [[test]]
 id = "nested_attributes__test_when_great_grandchild_marked_for_destruction_via_attributes_saving_parent_should_destroy_great_grandchild"
@@ -1019,7 +1019,7 @@ area = "associations"
 ruby = "test_when_great-grandchild_marked_for_destruction_via_attributes,_saving_parent_should_destroy_great-grandchild"
 class = "TestHasOneAutosaveAssociationWhichItselfHasAutosaveAssociations"
 kind = "test"
-status = "untriaged"
+status = "na(R18)"
 
 [[test]]
 id = "nested_attributes__test_when_great_grandchild_added_via_attributes_saving_parent_should_create_great_grandchild"
@@ -1028,7 +1028,7 @@ area = "associations"
 ruby = "test_when_great-grandchild_added_via_attributes,_saving_parent_should_create_great-grandchild"
 class = "TestHasOneAutosaveAssociationWhichItselfHasAutosaveAssociations"
 kind = "test"
-status = "untriaged"
+status = "na(R18)"
 
 [[test]]
 id = "nested_attributes__test_when_extra_records_exist_for_associations_validate_which_calls_nested_records_changed_for_autosave_should_not_load_them_up"
@@ -1037,7 +1037,7 @@ area = "associations"
 ruby = "test_when_extra_records_exist_for_associations,_validate_(which_calls_nested_records_changed_for_autosave?)_should_not_load_them_up"
 class = "TestHasOneAutosaveAssociationWhichItselfHasAutosaveAssociations"
 kind = "test"
-status = "untriaged"
+status = "na(R18)"
 
 [[test]]
 id = "nested_attributes__test_if_association_is_not_loaded_and_association_record_is_saved_and_then_in_memory_record_attributes_should_be_saved"
@@ -1046,7 +1046,7 @@ area = "associations"
 ruby = "test_if_association_is_not_loaded_and_association_record_is_saved_and_then_in_memory_record_attributes_should_be_saved"
 class = "TestHasManyAutosaveAssociationWhichItselfHasAutosaveAssociations"
 kind = "test"
-status = "untriaged"
+status = "na(R18)"
 
 [[test]]
 id = "nested_attributes__test_if_association_is_not_loaded_and_child_doesn_t_change_and_i_am_saving_a_grandchild_then_in_memory_record_should_be_used"
@@ -1055,7 +1055,7 @@ area = "associations"
 ruby = "test_if_association_is_not_loaded_and_child_doesn't_change_and_I_am_saving_a_grandchild_then_in_memory_record_should_be_used"
 class = "TestHasManyAutosaveAssociationWhichItselfHasAutosaveAssociations"
 kind = "test"
-status = "untriaged"
+status = "na(R18)"
 
 [[test]]
 id = "nested_attributes__test_when_grandchild_changed_in_memory_saving_parent_should_save_grandchild"
@@ -1064,7 +1064,7 @@ area = "associations"
 ruby = "test_when_grandchild_changed_in_memory,_saving_parent_should_save_grandchild"
 class = "TestHasManyAutosaveAssociationWhichItselfHasAutosaveAssociations"
 kind = "test"
-status = "untriaged"
+status = "na(R18)"
 
 [[test]]
 id = "nested_attributes__test_when_grandchild_changed_via_attributes_saving_parent_should_save_grandchild"
@@ -1073,7 +1073,7 @@ area = "associations"
 ruby = "test_when_grandchild_changed_via_attributes,_saving_parent_should_save_grandchild"
 class = "TestHasManyAutosaveAssociationWhichItselfHasAutosaveAssociations"
 kind = "test"
-status = "untriaged"
+status = "na(R18)"
 
 [[test]]
 id = "nested_attributes__test_when_grandchild_marked_for_destruction_via_attributes_saving_parent_should_destroy_grandchild"
@@ -1082,7 +1082,7 @@ area = "associations"
 ruby = "test_when_grandchild_marked_for_destruction_via_attributes,_saving_parent_should_destroy_grandchild"
 class = "TestHasManyAutosaveAssociationWhichItselfHasAutosaveAssociations"
 kind = "test"
-status = "untriaged"
+status = "na(R18)"
 
 [[test]]
 id = "nested_attributes__test_when_grandchild_added_via_attributes_saving_parent_should_create_grandchild"
@@ -1091,7 +1091,7 @@ area = "associations"
 ruby = "test_when_grandchild_added_via_attributes,_saving_parent_should_create_grandchild"
 class = "TestHasManyAutosaveAssociationWhichItselfHasAutosaveAssociations"
 kind = "test"
-status = "untriaged"
+status = "na(R18)"
 
 [[test]]
 id = "nested_attributes__test_when_extra_records_exist_for_associations_validate_which_calls_nested_records_changed_for_autosave_should_not_load_them_up_2"
@@ -1100,7 +1100,7 @@ area = "associations"
 ruby = "test_when_extra_records_exist_for_associations,_validate_(which_calls_nested_records_changed_for_autosave?)_should_not_load_them_up"
 class = "TestHasManyAutosaveAssociationWhichItselfHasAutosaveAssociations"
 kind = "test"
-status = "untriaged"
+status = "na(R18)"
 
 [[test]]
 id = "nested_attributes__test_circular_references_do_not_perform_unnecessary_queries"
@@ -1109,7 +1109,7 @@ area = "associations"
 ruby = "test_circular_references_do_not_perform_unnecessary_queries"
 class = "TestHasManyAutosaveAssociationWhichItselfHasAutosaveAssociations"
 kind = "test"
-status = "untriaged"
+status = "na(R18)"
 
 [[test]]
 id = "nested_attributes__test_nested_singular_associations_are_validated"
@@ -1118,7 +1118,7 @@ area = "associations"
 ruby = "test_nested_singular_associations_are_validated"
 class = "TestHasManyAutosaveAssociationWhichItselfHasAutosaveAssociations"
 kind = "test"
-status = "untriaged"
+status = "na(R18)"
 
 [[test]]
 id = "nested_attributes__test_index_in_nested_attributes_order_order"
@@ -1127,7 +1127,7 @@ area = "associations"
 ruby = "test_index_in_nested_attributes_order_order"
 class = "TestIndexErrorsWithNestedAttributesOnlyMode"
 kind = "test"
-status = "untriaged"
+status = "na(R18)"
 
 [[test]]
 id = "nested_attributes__test_index_unaffected_by_reject_if"
@@ -1136,7 +1136,7 @@ area = "associations"
 ruby = "test_index_unaffected_by_reject_if"
 class = "TestIndexErrorsWithNestedAttributesOnlyMode"
 kind = "test"
-status = "untriaged"
+status = "na(R18)"
 
 [[test]]
 id = "nested_attributes__test_extend_affects_nested_attributes"
@@ -1145,7 +1145,7 @@ area = "associations"
 ruby = "test_extend_affects_nested_attributes"
 class = "TestNestedAttributesWithExtend"
 kind = "def"
-status = "untriaged"
+status = "na(R18)"
 
 [[test]]
 id = "nested_attributes__test_should_build_a_new_record_based_on_the_delegated_type"
@@ -1154,7 +1154,7 @@ area = "associations"
 ruby = "test_should_build_a_new_record_based_on_the_delegated_type"
 class = "TestNestedAttributesForDelegatedType"
 kind = "def"
-status = "untriaged"
+status = "na(R05)"
 
 [[test]]
 id = "nested_attributes__test_has_many"
@@ -1163,7 +1163,7 @@ area = "associations"
 ruby = "test_has_many"
 class = "NestedAttributesForDeprecatedAssociationsTest"
 kind = "test"
-status = "untriaged"
+status = "na(R16)"
 
 [[test]]
 id = "nested_attributes__test_has_one"
@@ -1172,4 +1172,4 @@ area = "associations"
 ruby = "test_has_one"
 class = "NestedAttributesForDeprecatedAssociationsTest"
 kind = "test"
-status = "untriaged"
+status = "na(R16)"

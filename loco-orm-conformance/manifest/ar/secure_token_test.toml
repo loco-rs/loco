@@ -11,7 +11,7 @@ area = "persistence"
 ruby = "test_token_values_are_generated_for_specified_attributes_and_persisted_on_save"
 class = "SecureTokenTest"
 kind = "def"
-status = "untriaged"
+status = "deferred(secure-token)"
 
 [[test]]
 id = "secure_token__test_generating_token_on_initialize_does_not_affect_reading_from_the_column"
@@ -20,7 +20,7 @@ area = "persistence"
 ruby = "test_generating_token_on_initialize_does_not_affect_reading_from_the_column"
 class = "SecureTokenTest"
 kind = "def"
-status = "untriaged"
+status = "deferred(secure-token)"
 
 [[test]]
 id = "secure_token__test_generating_token_on_initialize_happens_only_once"
@@ -29,7 +29,7 @@ area = "persistence"
 ruby = "test_generating_token_on_initialize_happens_only_once"
 class = "SecureTokenTest"
 kind = "def"
-status = "untriaged"
+status = "deferred(secure-token)"
 
 [[test]]
 id = "secure_token__test_generating_token_on_initialize_is_skipped_if_column_was_not_selected"
@@ -38,7 +38,7 @@ area = "persistence"
 ruby = "test_generating_token_on_initialize_is_skipped_if_column_was_not_selected"
 class = "SecureTokenTest"
 kind = "def"
-status = "untriaged"
+status = "na(R11)"
 
 [[test]]
 id = "secure_token__test_regenerating_the_secure_token"
@@ -47,7 +47,7 @@ area = "persistence"
 ruby = "test_regenerating_the_secure_token"
 class = "SecureTokenTest"
 kind = "def"
-status = "untriaged"
+status = "deferred(secure-token)"
 
 [[test]]
 id = "secure_token__test_token_value_not_overwritten_when_present"
@@ -56,7 +56,7 @@ area = "persistence"
 ruby = "test_token_value_not_overwritten_when_present"
 class = "SecureTokenTest"
 kind = "def"
-status = "untriaged"
+status = "deferred(secure-token)"
 
 [[test]]
 id = "secure_token__test_token_length_cannot_be_less_than_24_characters"
@@ -65,7 +65,7 @@ area = "persistence"
 ruby = "test_token_length_cannot_be_less_than_24_characters"
 class = "SecureTokenTest"
 kind = "def"
-status = "untriaged"
+status = "compile-fail"
 
 [[test]]
 id = "secure_token__test_token_on_callback"
@@ -74,7 +74,7 @@ area = "persistence"
 ruby = "test_token_on_callback"
 class = "SecureTokenTest"
 kind = "def"
-status = "untriaged"
+status = "deferred(secure-token)"
 
 [[test]]
 id = "secure_token__test_token_calls_the_setter_method"
@@ -83,4 +83,4 @@ area = "persistence"
 ruby = "test_token_calls_the_setter_method"
 class = "SecureTokenTest"
 kind = "def"
-status = "untriaged"
+status = "na(R11)"

@@ -11,7 +11,7 @@ area = "persistence"
 ruby = "test_quote_value_passed_lock_col"
 class = "OptimisticLockingTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "locking__test_non_integer_lock_existing"
@@ -20,7 +20,7 @@ area = "persistence"
 ruby = "test_non_integer_lock_existing"
 class = "OptimisticLockingTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "locking__test_non_integer_lock_destroy"
@@ -29,7 +29,7 @@ area = "persistence"
 ruby = "test_non_integer_lock_destroy"
 class = "OptimisticLockingTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "locking__test_lock_existing"
@@ -38,7 +38,7 @@ area = "persistence"
 ruby = "test_lock_existing"
 class = "OptimisticLockingTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "locking__test_lock_destroy"
@@ -47,7 +47,7 @@ area = "persistence"
 ruby = "test_lock_destroy"
 class = "OptimisticLockingTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "locking__test_lock_repeating"
@@ -56,7 +56,7 @@ area = "persistence"
 ruby = "test_lock_repeating"
 class = "OptimisticLockingTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "locking__test_lock_new"
@@ -65,7 +65,7 @@ area = "persistence"
 ruby = "test_lock_new"
 class = "OptimisticLockingTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "locking__test_lock_exception_record"
@@ -74,7 +74,7 @@ area = "persistence"
 ruby = "test_lock_exception_record"
 class = "OptimisticLockingTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "locking__test_lock_new_when_explicitly_passing_nil"
@@ -83,7 +83,7 @@ area = "persistence"
 ruby = "test_lock_new_when_explicitly_passing_nil"
 class = "OptimisticLockingTest"
 kind = "def"
-status = "untriaged"
+status = "compile-fail"
 
 [[test]]
 id = "locking__test_lock_new_when_explicitly_passing_value"
@@ -92,7 +92,7 @@ area = "persistence"
 ruby = "test_lock_new_when_explicitly_passing_value"
 class = "OptimisticLockingTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "locking__test_touch_existing_lock"
@@ -101,7 +101,7 @@ area = "persistence"
 ruby = "test_touch_existing_lock"
 class = "OptimisticLockingTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "locking__test_touch_stale_object"
@@ -110,7 +110,7 @@ area = "persistence"
 ruby = "test_touch_stale_object"
 class = "OptimisticLockingTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "locking__test_update_with_dirty_primary_key"
@@ -119,7 +119,8 @@ area = "persistence"
 ruby = "test_update_with_dirty_primary_key"
 class = "OptimisticLockingTest"
 kind = "def"
-status = "untriaged"
+status = "na(R17)"
+decision = "D53"
 
 [[test]]
 id = "locking__test_delete_with_dirty_primary_key"
@@ -128,7 +129,8 @@ area = "persistence"
 ruby = "test_delete_with_dirty_primary_key"
 class = "OptimisticLockingTest"
 kind = "def"
-status = "untriaged"
+status = "na(R17)"
+decision = "D53"
 
 [[test]]
 id = "locking__test_destroy_with_dirty_primary_key"
@@ -137,7 +139,8 @@ area = "persistence"
 ruby = "test_destroy_with_dirty_primary_key"
 class = "OptimisticLockingTest"
 kind = "def"
-status = "untriaged"
+status = "na(R17)"
+decision = "D53"
 
 [[test]]
 id = "locking__test_explicit_update_lock_column_raise_error"
@@ -146,7 +149,7 @@ area = "persistence"
 ruby = "test_explicit_update_lock_column_raise_error"
 class = "OptimisticLockingTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "locking__test_lock_column_name_existing"
@@ -155,7 +158,7 @@ area = "persistence"
 ruby = "test_lock_column_name_existing"
 class = "OptimisticLockingTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "locking__test_lock_column_is_mass_assignable"
@@ -164,7 +167,7 @@ area = "persistence"
 ruby = "test_lock_column_is_mass_assignable"
 class = "OptimisticLockingTest"
 kind = "def"
-status = "untriaged"
+status = "na(R11)"
 
 [[test]]
 id = "locking__test_lock_without_default_sets_version_to_zero"
@@ -173,7 +176,7 @@ area = "persistence"
 ruby = "test_lock_without_default_sets_version_to_zero"
 class = "OptimisticLockingTest"
 kind = "def"
-status = "untriaged"
+status = "na(R11)"
 
 [[test]]
 id = "locking__test_touch_existing_lock_without_default_should_work_with_null_in_the_database"
@@ -182,7 +185,7 @@ area = "persistence"
 ruby = "test_touch_existing_lock_without_default_should_work_with_null_in_the_database"
 class = "OptimisticLockingTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "locking__test_update_lock_version_to_nil_without_validation_or_constraint_raises_error"
@@ -191,7 +194,7 @@ area = "persistence"
 ruby = "test_update_lock_version_to_nil_without_validation_or_constraint_raises_error"
 class = "OptimisticLockingTest"
 kind = "def"
-status = "untriaged"
+status = "compile-fail"
 
 [[test]]
 id = "locking__test_update_lock_version_to_nil_without_validation_raises"
@@ -200,7 +203,7 @@ area = "persistence"
 ruby = "test_update_lock_version_to_nil_without_validation_raises"
 class = "OptimisticLockingTest"
 kind = "def"
-status = "untriaged"
+status = "compile-fail"
 
 [[test]]
 id = "locking__test_update_lock_version_to_nil_with_validation_does_not_raise_runtime_lock_version_error"
@@ -209,7 +212,7 @@ area = "persistence"
 ruby = "test_update_lock_version_to_nil_with_validation_does_not_raise_runtime_lock_version_error"
 class = "OptimisticLockingTest"
 kind = "def"
-status = "untriaged"
+status = "compile-fail"
 
 [[test]]
 id = "locking__test_update_bang_lock_version_to_nil_with_validation_does_not_raise_runtime_lock_version_error"
@@ -218,7 +221,7 @@ area = "persistence"
 ruby = "test_update_bang_lock_version_to_nil_with_validation_does_not_raise_runtime_lock_version_error"
 class = "OptimisticLockingTest"
 kind = "def"
-status = "untriaged"
+status = "compile-fail"
 
 [[test]]
 id = "locking__test_touch_stale_object_with_lock_without_default"
@@ -227,7 +230,7 @@ area = "persistence"
 ruby = "test_touch_stale_object_with_lock_without_default"
 class = "OptimisticLockingTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "locking__test_lock_without_default_should_work_with_null_in_the_database"
@@ -236,7 +239,7 @@ area = "persistence"
 ruby = "test_lock_without_default_should_work_with_null_in_the_database"
 class = "OptimisticLockingTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "locking__test_update_with_lock_version_without_default_should_work_on_dirty_value_before_type_cast"
@@ -245,7 +248,7 @@ area = "persistence"
 ruby = "test_update_with_lock_version_without_default_should_work_on_dirty_value_before_type_cast"
 class = "OptimisticLockingTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "locking__test_destroy_with_lock_version_without_default_should_work_on_dirty_value_before_type_cast"
@@ -254,7 +257,7 @@ area = "persistence"
 ruby = "test_destroy_with_lock_version_without_default_should_work_on_dirty_value_before_type_cast"
 class = "OptimisticLockingTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "locking__test_lock_without_default_queries_count"
@@ -263,7 +266,7 @@ area = "persistence"
 ruby = "test_lock_without_default_queries_count"
 class = "OptimisticLockingTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "locking__test_lock_with_custom_column_without_default_sets_version_to_zero"
@@ -272,7 +275,7 @@ area = "persistence"
 ruby = "test_lock_with_custom_column_without_default_sets_version_to_zero"
 class = "OptimisticLockingTest"
 kind = "def"
-status = "untriaged"
+status = "na(R11)"
 
 [[test]]
 id = "locking__test_lock_with_custom_column_without_default_should_work_with_null_in_the_database"
@@ -281,7 +284,7 @@ area = "persistence"
 ruby = "test_lock_with_custom_column_without_default_should_work_with_null_in_the_database"
 class = "OptimisticLockingTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "locking__test_lock_with_custom_column_without_default_queries_count"
@@ -290,7 +293,7 @@ area = "persistence"
 ruby = "test_lock_with_custom_column_without_default_queries_count"
 class = "OptimisticLockingTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "locking__test_readonly_attributes"
@@ -299,7 +302,8 @@ area = "persistence"
 ruby = "test_readonly_attributes"
 class = "OptimisticLockingTest"
 kind = "def"
-status = "untriaged"
+status = "na(R17)"
+decision = "D53"
 
 [[test]]
 id = "locking__test_quote_table_name_reserved_word_references"
@@ -308,7 +312,7 @@ area = "persistence"
 ruby = "test_quote_table_name_reserved_word_references"
 class = "OptimisticLockingTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "locking__test_update_without_attributes_does_not_only_update_lock_version"
@@ -317,7 +321,7 @@ area = "persistence"
 ruby = "test_update_without_attributes_does_not_only_update_lock_version"
 class = "OptimisticLockingTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "locking__test_counter_cache_with_touch_and_lock_version"
@@ -326,7 +330,7 @@ area = "persistence"
 ruby = "test_counter_cache_with_touch_and_lock_version"
 class = "OptimisticLockingTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "locking__test_polymorphic_destroy_with_dependencies_and_lock_version"
@@ -335,7 +339,7 @@ area = "persistence"
 ruby = "test_polymorphic_destroy_with_dependencies_and_lock_version"
 class = "OptimisticLockingTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "locking__test_removing_has_and_belongs_to_many_associations_upon_destroy"
@@ -344,7 +348,8 @@ area = "persistence"
 ruby = "test_removing_has_and_belongs_to_many_associations_upon_destroy"
 class = "OptimisticLockingTest"
 kind = "def"
-status = "untriaged"
+status = "na(R17)"
+decision = "D47"
 
 [[test]]
 id = "locking__test_yaml_dumping_with_lock_column"
@@ -353,7 +358,7 @@ area = "persistence"
 ruby = "test_yaml_dumping_with_lock_column"
 class = "OptimisticLockingTest"
 kind = "def"
-status = "untriaged"
+status = "na(R09)"
 
 [[test]]
 id = "locking__test_increment_counter_updates_name"
@@ -362,7 +367,7 @@ area = "persistence"
 ruby = "test_increment_counter_updates_#{name}"
 class = "OptimisticLockingWithSchemaChangeTest"
 kind = "define_method"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "locking__test_decrement_counter_updates_name"
@@ -371,7 +376,7 @@ area = "persistence"
 ruby = "test_decrement_counter_updates_#{name}"
 class = "OptimisticLockingWithSchemaChangeTest"
 kind = "define_method"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "locking__test_update_counters_updates_name"
@@ -380,7 +385,7 @@ area = "persistence"
 ruby = "test_update_counters_updates_#{name}"
 class = "OptimisticLockingWithSchemaChangeTest"
 kind = "define_method"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "locking__test_destroy_dependents"
@@ -389,7 +394,7 @@ area = "persistence"
 ruby = "test_destroy_dependents"
 class = "OptimisticLockingWithSchemaChangeTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "locking__test_destroy_existing_object_with_locking_column_value_null_in_the_database"
@@ -398,7 +403,7 @@ area = "persistence"
 ruby = "test_destroy_existing_object_with_locking_column_value_null_in_the_database"
 class = "OptimisticLockingWithSchemaChangeTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "locking__test_destroy_stale_object"
@@ -407,7 +412,7 @@ area = "persistence"
 ruby = "test_destroy_stale_object"
 class = "OptimisticLockingWithSchemaChangeTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "locking__test_typical_find_with_lock"
@@ -416,7 +421,7 @@ area = "persistence"
 ruby = "test_typical_find_with_lock"
 class = "PessimisticLockingTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "locking__test_eager_find_with_lock"
@@ -425,7 +430,7 @@ area = "persistence"
 ruby = "test_eager_find_with_lock"
 class = "PessimisticLockingTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "locking__test_lock_does_not_raise_when_the_object_is_not_dirty"
@@ -434,7 +439,7 @@ area = "persistence"
 ruby = "test_lock_does_not_raise_when_the_object_is_not_dirty"
 class = "PessimisticLockingTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "locking__test_lock_raises_when_the_record_is_dirty"
@@ -443,7 +448,8 @@ area = "persistence"
 ruby = "test_lock_raises_when_the_record_is_dirty"
 class = "PessimisticLockingTest"
 kind = "def"
-status = "untriaged"
+status = "na(R17)"
+decision = "D53"
 
 [[test]]
 id = "locking__test_locking_in_after_save_callback"
@@ -452,7 +458,7 @@ area = "persistence"
 ruby = "test_locking_in_after_save_callback"
 class = "PessimisticLockingTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "locking__test_with_lock_commits_transaction"
@@ -461,7 +467,7 @@ area = "persistence"
 ruby = "test_with_lock_commits_transaction"
 class = "PessimisticLockingTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "locking__test_with_lock_rolls_back_transaction"
@@ -470,7 +476,7 @@ area = "persistence"
 ruby = "test_with_lock_rolls_back_transaction"
 class = "PessimisticLockingTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "locking__test_with_lock_configures_transaction"
@@ -479,7 +485,7 @@ area = "persistence"
 ruby = "test_with_lock_configures_transaction"
 class = "PessimisticLockingTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "locking__test_lock_sending_custom_lock_statement"
@@ -488,7 +494,8 @@ area = "persistence"
 ruby = "test_lock_sending_custom_lock_statement"
 class = "PessimisticLockingTest"
 kind = "def"
-status = "untriaged"
+status = "port"
+dialects = ["postgres"]
 
 [[test]]
 id = "locking__test_with_lock_sets_isolation"
@@ -497,7 +504,8 @@ area = "persistence"
 ruby = "test_with_lock_sets_isolation"
 class = "PessimisticLockingTest"
 kind = "def"
-status = "untriaged"
+status = "port"
+dialects = ["postgres"]
 
 [[test]]
 id = "locking__test_with_lock_locks_with_no_args"
@@ -506,7 +514,8 @@ area = "persistence"
 ruby = "test_with_lock_locks_with_no_args"
 class = "PessimisticLockingTest"
 kind = "def"
-status = "untriaged"
+status = "port"
+dialects = ["postgres"]
 
 [[test]]
 id = "locking__test_no_locks_no_wait"
@@ -515,7 +524,7 @@ area = "persistence"
 ruby = "test_no_locks_no_wait"
 class = "PessimisticLockingTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "locking__test_lock_when_not_preventing_writes"
@@ -524,7 +533,7 @@ area = "persistence"
 ruby = "test_lock_when_not_preventing_writes"
 class = "PessimisticLockingWhilePreventingWritesTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "locking__test_lock_when_preventing_writes"
@@ -533,7 +542,7 @@ area = "persistence"
 ruby = "test_lock_when_preventing_writes"
 class = "PessimisticLockingWhilePreventingWritesTest"
 kind = "def"
-status = "untriaged"
+status = "na(R07)"
 
 [[test]]
 id = "locking__test_lock_when_not_preventing_writes_nested"
@@ -542,7 +551,7 @@ area = "persistence"
 ruby = "test_lock_when_not_preventing_writes_nested"
 class = "PessimisticLockingWhilePreventingWritesTest"
 kind = "def"
-status = "untriaged"
+status = "na(R07)"
 
 [[test]]
 id = "locking__test_custom_lock_when_preventing_writes"
@@ -551,7 +560,7 @@ area = "persistence"
 ruby = "test_custom_lock_when_preventing_writes"
 class = "PessimisticLockingWhilePreventingWritesTest"
 kind = "def"
-status = "untriaged"
+status = "na(R07)"
 
 [[test]]
 id = "locking__test_with_lock_when_not_preventing_writes"
@@ -560,7 +569,7 @@ area = "persistence"
 ruby = "test_with_lock_when_not_preventing_writes"
 class = "PessimisticLockingWhilePreventingWritesTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "locking__test_with_lock_when_preventing_writes"
@@ -569,7 +578,7 @@ area = "persistence"
 ruby = "test_with_lock_when_preventing_writes"
 class = "PessimisticLockingWhilePreventingWritesTest"
 kind = "def"
-status = "untriaged"
+status = "na(R07)"
 
 [[test]]
 id = "locking__test_with_lock_when_not_preventing_writes_nested"
@@ -578,7 +587,7 @@ area = "persistence"
 ruby = "test_with_lock_when_not_preventing_writes_nested"
 class = "PessimisticLockingWhilePreventingWritesTest"
 kind = "def"
-status = "untriaged"
+status = "na(R07)"
 
 [[test]]
 id = "locking__test_custom_with_lock_when_preventing_writes"
@@ -587,7 +596,7 @@ area = "persistence"
 ruby = "test_custom_with_lock_when_preventing_writes"
 class = "PessimisticLockingWhilePreventingWritesTest"
 kind = "def"
-status = "untriaged"
+status = "na(R07)"
 
 [[test]]
 id = "locking__test_relation_lock_when_not_preventing_writes"
@@ -596,7 +605,7 @@ area = "persistence"
 ruby = "test_relation_lock_when_not_preventing_writes"
 class = "PessimisticLockingWhilePreventingWritesTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "locking__test_relation_lock_when_preventing_writes"
@@ -605,7 +614,7 @@ area = "persistence"
 ruby = "test_relation_lock_when_preventing_writes"
 class = "PessimisticLockingWhilePreventingWritesTest"
 kind = "def"
-status = "untriaged"
+status = "na(R07)"
 
 [[test]]
 id = "locking__test_relation_lock_when_not_preventing_writes_nested"
@@ -614,7 +623,7 @@ area = "persistence"
 ruby = "test_relation_lock_when_not_preventing_writes_nested"
 class = "PessimisticLockingWhilePreventingWritesTest"
 kind = "def"
-status = "untriaged"
+status = "na(R07)"
 
 [[test]]
 id = "locking__test_custom_relation_lock_when_preventing_writes"
@@ -623,4 +632,4 @@ area = "persistence"
 ruby = "test_custom_relation_lock_when_preventing_writes"
 class = "PessimisticLockingWhilePreventingWritesTest"
 kind = "def"
-status = "untriaged"
+status = "na(R07)"

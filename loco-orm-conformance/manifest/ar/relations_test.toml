@@ -11,7 +11,7 @@ area = "querying"
 ruby = "test_do_not_double_quote_string_id"
 class = "RelationTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "relations__test_do_not_double_quote_string_id_with_array"
@@ -20,7 +20,7 @@ area = "querying"
 ruby = "test_do_not_double_quote_string_id_with_array"
 class = "RelationTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "relations__test_two_scopes_with_includes_should_not_drop_any_include"
@@ -29,7 +29,7 @@ area = "querying"
 ruby = "test_two_scopes_with_includes_should_not_drop_any_include"
 class = "RelationTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "relations__test_dynamic_finder"
@@ -38,7 +38,7 @@ area = "querying"
 ruby = "test_dynamic_finder"
 class = "RelationTest"
 kind = "def"
-status = "untriaged"
+status = "na(R02)"
 
 [[test]]
 id = "relations__test_multivalue_where"
@@ -47,7 +47,7 @@ area = "querying"
 ruby = "test_multivalue_where"
 class = "RelationTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "relations__test_scoped"
@@ -56,7 +56,7 @@ area = "querying"
 ruby = "test_scoped"
 class = "RelationTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "relations__test_to_json"
@@ -65,7 +65,7 @@ area = "querying"
 ruby = "test_to_json"
 class = "RelationTest"
 kind = "def"
-status = "untriaged"
+status = "na(R14)"
 
 [[test]]
 id = "relations__test_to_yaml"
@@ -74,7 +74,7 @@ area = "querying"
 ruby = "test_to_yaml"
 class = "RelationTest"
 kind = "def"
-status = "untriaged"
+status = "na(R14)"
 
 [[test]]
 id = "relations__test_to_xml"
@@ -83,7 +83,7 @@ area = "querying"
 ruby = "test_to_xml"
 class = "RelationTest"
 kind = "def"
-status = "untriaged"
+status = "na(R14)"
 
 [[test]]
 id = "relations__test_scoped_all"
@@ -92,7 +92,7 @@ area = "querying"
 ruby = "test_scoped_all"
 class = "RelationTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "relations__test_loaded_all"
@@ -101,7 +101,7 @@ area = "querying"
 ruby = "test_loaded_all"
 class = "RelationTest"
 kind = "def"
-status = "untriaged"
+status = "na(R01)"
 
 [[test]]
 id = "relations__test_scoped_first"
@@ -110,7 +110,7 @@ area = "querying"
 ruby = "test_scoped_first"
 class = "RelationTest"
 kind = "def"
-status = "untriaged"
+status = "na(R01)"
 
 [[test]]
 id = "relations__test_loaded_first"
@@ -119,7 +119,7 @@ area = "querying"
 ruby = "test_loaded_first"
 class = "RelationTest"
 kind = "def"
-status = "untriaged"
+status = "na(R01)"
 
 [[test]]
 id = "relations__test_loaded_first_with_limit"
@@ -128,7 +128,7 @@ area = "querying"
 ruby = "test_loaded_first_with_limit"
 class = "RelationTest"
 kind = "def"
-status = "untriaged"
+status = "na(R01)"
 
 [[test]]
 id = "relations__test_first_get_more_than_available"
@@ -137,7 +137,7 @@ area = "querying"
 ruby = "test_first_get_more_than_available"
 class = "RelationTest"
 kind = "def"
-status = "untriaged"
+status = "na(R01)"
 
 [[test]]
 id = "relations__test_reload"
@@ -146,7 +146,7 @@ area = "querying"
 ruby = "test_reload"
 class = "RelationTest"
 kind = "def"
-status = "untriaged"
+status = "na(R01)"
 
 [[test]]
 id = "relations__test_finding_with_subquery"
@@ -155,7 +155,7 @@ area = "querying"
 ruby = "test_finding_with_subquery"
 class = "RelationTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "relations__test_finding_with_subquery_with_binds"
@@ -164,7 +164,7 @@ area = "querying"
 ruby = "test_finding_with_subquery_with_binds"
 class = "RelationTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "relations__test_finding_with_subquery_without_select_does_not_change_the_select"
@@ -173,7 +173,7 @@ area = "querying"
 ruby = "test_finding_with_subquery_without_select_does_not_change_the_select"
 class = "RelationTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "relations__test_select_with_from_includes_original_table_name"
@@ -182,7 +182,7 @@ area = "querying"
 ruby = "test_select_with_from_includes_original_table_name"
 class = "RelationTest"
 kind = "def"
-status = "untriaged"
+status = "na(R03)"
 
 [[test]]
 id = "relations__test_pluck_with_from_includes_original_table_name"
@@ -191,7 +191,7 @@ area = "querying"
 ruby = "test_pluck_with_from_includes_original_table_name"
 class = "RelationTest"
 kind = "def"
-status = "untriaged"
+status = "na(R03)"
 
 [[test]]
 id = "relations__test_select_with_from_includes_quoted_original_table_name"
@@ -200,7 +200,7 @@ area = "querying"
 ruby = "test_select_with_from_includes_quoted_original_table_name"
 class = "RelationTest"
 kind = "def"
-status = "untriaged"
+status = "na(R03)"
 
 [[test]]
 id = "relations__test_pluck_with_from_includes_quoted_original_table_name"
@@ -209,7 +209,7 @@ area = "querying"
 ruby = "test_pluck_with_from_includes_quoted_original_table_name"
 class = "RelationTest"
 kind = "def"
-status = "untriaged"
+status = "na(R03)"
 
 [[test]]
 id = "relations__test_select_with_subquery_in_from_uses_original_table_name"
@@ -218,7 +218,7 @@ area = "querying"
 ruby = "test_select_with_subquery_in_from_uses_original_table_name"
 class = "RelationTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "relations__test_pluck_with_subquery_in_from_uses_original_table_name"
@@ -227,7 +227,7 @@ area = "querying"
 ruby = "test_pluck_with_subquery_in_from_uses_original_table_name"
 class = "RelationTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "relations__test_select_with_subquery_in_from_does_not_use_original_table_name"
@@ -236,7 +236,7 @@ area = "querying"
 ruby = "test_select_with_subquery_in_from_does_not_use_original_table_name"
 class = "RelationTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "relations__test_group_with_subquery_in_from_does_not_use_original_table_name"
@@ -245,7 +245,7 @@ area = "querying"
 ruby = "test_group_with_subquery_in_from_does_not_use_original_table_name"
 class = "RelationTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "relations__test_select_with_subquery_string_in_from_does_not_use_original_table_name"
@@ -254,7 +254,7 @@ area = "querying"
 ruby = "test_select_with_subquery_string_in_from_does_not_use_original_table_name"
 class = "RelationTest"
 kind = "def"
-status = "untriaged"
+status = "na(R03)"
 
 [[test]]
 id = "relations__test_group_with_subquery_string_in_from_does_not_use_original_table_name"
@@ -263,7 +263,7 @@ area = "querying"
 ruby = "test_group_with_subquery_string_in_from_does_not_use_original_table_name"
 class = "RelationTest"
 kind = "def"
-status = "untriaged"
+status = "na(R03)"
 
 [[test]]
 id = "relations__test_finding_with_subquery_with_eager_loading_in_from"
@@ -272,7 +272,7 @@ area = "querying"
 ruby = "test_finding_with_subquery_with_eager_loading_in_from"
 class = "RelationTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "relations__test_finding_with_subquery_with_eager_loading_in_where"
@@ -281,7 +281,7 @@ area = "querying"
 ruby = "test_finding_with_subquery_with_eager_loading_in_where"
 class = "RelationTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "relations__test_finding_with_conditions"
@@ -290,7 +290,7 @@ area = "querying"
 ruby = "test_finding_with_conditions"
 class = "RelationTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "relations__test_finding_with_order"
@@ -299,7 +299,7 @@ area = "querying"
 ruby = "test_finding_with_order"
 class = "RelationTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "relations__test_finding_with_arel_order"
@@ -308,7 +308,7 @@ area = "querying"
 ruby = "test_finding_with_arel_order"
 class = "RelationTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "relations__test_finding_with_assoc_order"
@@ -317,7 +317,7 @@ area = "querying"
 ruby = "test_finding_with_assoc_order"
 class = "RelationTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "relations__test_finding_with_arel_assoc_order"
@@ -326,7 +326,7 @@ area = "querying"
 ruby = "test_finding_with_arel_assoc_order"
 class = "RelationTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "relations__test_finding_with_reversed_assoc_order"
@@ -335,7 +335,7 @@ area = "querying"
 ruby = "test_finding_with_reversed_assoc_order"
 class = "RelationTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "relations__test_finding_with_reversed_arel_assoc_order"
@@ -344,7 +344,7 @@ area = "querying"
 ruby = "test_finding_with_reversed_arel_assoc_order"
 class = "RelationTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "relations__test_reverse_order_with_function"
@@ -353,7 +353,7 @@ area = "querying"
 ruby = "test_reverse_order_with_function"
 class = "RelationTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "relations__test_reverse_arel_order_with_function"
@@ -362,7 +362,7 @@ area = "querying"
 ruby = "test_reverse_arel_order_with_function"
 class = "RelationTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "relations__test_reverse_arel_assoc_order_with_function"
@@ -371,7 +371,7 @@ area = "querying"
 ruby = "test_reverse_arel_assoc_order_with_function"
 class = "RelationTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "relations__test_reverse_order_with_function_other_predicates"
@@ -380,7 +380,7 @@ area = "querying"
 ruby = "test_reverse_order_with_function_other_predicates"
 class = "RelationTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "relations__test_reverse_order_with_multiargument_function"
@@ -389,7 +389,7 @@ area = "querying"
 ruby = "test_reverse_order_with_multiargument_function"
 class = "RelationTest"
 kind = "def"
-status = "untriaged"
+status = "na(R03)"
 
 [[test]]
 id = "relations__test_reverse_arel_assoc_order_with_multiargument_function"
@@ -398,7 +398,7 @@ area = "querying"
 ruby = "test_reverse_arel_assoc_order_with_multiargument_function"
 class = "RelationTest"
 kind = "def"
-status = "untriaged"
+status = "na(R03)"
 
 [[test]]
 id = "relations__test_reverse_order_with_nulls_first_or_last"
@@ -407,7 +407,7 @@ area = "querying"
 ruby = "test_reverse_order_with_nulls_first_or_last"
 class = "RelationTest"
 kind = "def"
-status = "untriaged"
+status = "na(R03)"
 
 [[test]]
 id = "relations__test_default_reverse_order_on_table_without_primary_key"
@@ -416,7 +416,7 @@ area = "querying"
 ruby = "test_default_reverse_order_on_table_without_primary_key"
 class = "RelationTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "relations__test_default_reverse_order_on_table_without_primary_key_with_implicit_order_column"
@@ -425,7 +425,7 @@ area = "querying"
 ruby = "test_default_reverse_order_on_table_without_primary_key_with_implicit_order_column"
 class = "RelationTest"
 kind = "def"
-status = "untriaged"
+status = "deferred(implicit-order-column)"
 
 [[test]]
 id = "relations__test_order_with_hash_and_symbol_generates_the_same_sql"
@@ -434,7 +434,7 @@ area = "querying"
 ruby = "test_order_with_hash_and_symbol_generates_the_same_sql"
 class = "RelationTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "relations__test_finding_with_desc_order_with_string"
@@ -443,7 +443,7 @@ area = "querying"
 ruby = "test_finding_with_desc_order_with_string"
 class = "RelationTest"
 kind = "def"
-status = "untriaged"
+status = "na(R04)"
 
 [[test]]
 id = "relations__test_finding_with_asc_order_with_string"
@@ -452,7 +452,7 @@ area = "querying"
 ruby = "test_finding_with_asc_order_with_string"
 class = "RelationTest"
 kind = "def"
-status = "untriaged"
+status = "na(R04)"
 
 [[test]]
 id = "relations__test_support_upper_and_lower_case_directions"
@@ -461,7 +461,7 @@ area = "querying"
 ruby = "test_support_upper_and_lower_case_directions"
 class = "RelationTest"
 kind = "def"
-status = "untriaged"
+status = "na(R04)"
 
 [[test]]
 id = "relations__test_raising_exception_on_invalid_hash_params"
@@ -470,7 +470,7 @@ area = "querying"
 ruby = "test_raising_exception_on_invalid_hash_params"
 class = "RelationTest"
 kind = "def"
-status = "untriaged"
+status = "compile-fail"
 
 [[test]]
 id = "relations__test_finding_last_with_arel_order"
@@ -479,7 +479,7 @@ area = "querying"
 ruby = "test_finding_last_with_arel_order"
 class = "RelationTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "relations__test_finding_with_order_concatenated"
@@ -488,7 +488,7 @@ area = "querying"
 ruby = "test_finding_with_order_concatenated"
 class = "RelationTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "relations__test_finding_with_order_by_aliased_attributes"
@@ -497,7 +497,7 @@ area = "querying"
 ruby = "test_finding_with_order_by_aliased_attributes"
 class = "RelationTest"
 kind = "def"
-status = "untriaged"
+status = "na(R11)"
 
 [[test]]
 id = "relations__test_finding_with_assoc_order_by_aliased_attributes"
@@ -506,7 +506,7 @@ area = "querying"
 ruby = "test_finding_with_assoc_order_by_aliased_attributes"
 class = "RelationTest"
 kind = "def"
-status = "untriaged"
+status = "na(R11)"
 
 [[test]]
 id = "relations__test_finding_with_reorder"
@@ -515,7 +515,7 @@ area = "querying"
 ruby = "test_finding_with_reorder"
 class = "RelationTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "relations__test_reorder_deduplication"
@@ -524,7 +524,7 @@ area = "querying"
 ruby = "test_reorder_deduplication"
 class = "RelationTest"
 kind = "def"
-status = "untriaged"
+status = "na(R12)"
 
 [[test]]
 id = "relations__test_finding_with_reorder_by_aliased_attributes"
@@ -533,7 +533,7 @@ area = "querying"
 ruby = "test_finding_with_reorder_by_aliased_attributes"
 class = "RelationTest"
 kind = "def"
-status = "untriaged"
+status = "na(R11)"
 
 [[test]]
 id = "relations__test_finding_with_assoc_reorder_by_aliased_attributes"
@@ -542,7 +542,7 @@ area = "querying"
 ruby = "test_finding_with_assoc_reorder_by_aliased_attributes"
 class = "RelationTest"
 kind = "def"
-status = "untriaged"
+status = "na(R11)"
 
 [[test]]
 id = "relations__test_finding_with_order_and_take"
@@ -551,7 +551,7 @@ area = "querying"
 ruby = "test_finding_with_order_and_take"
 class = "RelationTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "relations__test_finding_with_cross_table_order_and_limit"
@@ -560,7 +560,7 @@ area = "querying"
 ruby = "test_finding_with_cross_table_order_and_limit"
 class = "RelationTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "relations__test_finding_with_complex_order_and_limit"
@@ -569,7 +569,7 @@ area = "querying"
 ruby = "test_finding_with_complex_order_and_limit"
 class = "RelationTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "relations__test_finding_with_complex_order"
@@ -578,7 +578,7 @@ area = "querying"
 ruby = "test_finding_with_complex_order"
 class = "RelationTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "relations__test_finding_with_sanitized_order"
@@ -587,7 +587,7 @@ area = "querying"
 ruby = "test_finding_with_sanitized_order"
 class = "RelationTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "relations__test_finding_with_arel_sql_order"
@@ -596,7 +596,7 @@ area = "querying"
 ruby = "test_finding_with_arel_sql_order"
 class = "RelationTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "relations__test_finding_with_order_limit_and_offset"
@@ -605,7 +605,7 @@ area = "querying"
 ruby = "test_finding_with_order_limit_and_offset"
 class = "RelationTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "relations__test_finding_with_group"
@@ -614,7 +614,7 @@ area = "querying"
 ruby = "test_finding_with_group"
 class = "RelationTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "relations__test_select_with_block"
@@ -623,7 +623,7 @@ area = "querying"
 ruby = "test_select_with_block"
 class = "RelationTest"
 kind = "def"
-status = "untriaged"
+status = "na(R09)"
 
 [[test]]
 id = "relations__test_joins_with_nil_argument"
@@ -632,7 +632,7 @@ area = "querying"
 ruby = "test_joins_with_nil_argument"
 class = "RelationTest"
 kind = "def"
-status = "untriaged"
+status = "compile-fail"
 
 [[test]]
 id = "relations__test_finding_with_hash_conditions_on_joined_table"
@@ -641,7 +641,7 @@ area = "querying"
 ruby = "test_finding_with_hash_conditions_on_joined_table"
 class = "RelationTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "relations__test_find_all_with_join"
@@ -650,7 +650,7 @@ area = "querying"
 ruby = "test_find_all_with_join"
 class = "RelationTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "relations__test_find_on_hash_conditions"
@@ -659,7 +659,7 @@ area = "querying"
 ruby = "test_find_on_hash_conditions"
 class = "RelationTest"
 kind = "def"
-status = "untriaged"
+status = "na(R09)"
 
 [[test]]
 id = "relations__test_joins_with_string_array"
@@ -668,7 +668,7 @@ area = "querying"
 ruby = "test_joins_with_string_array"
 class = "RelationTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "relations__test_no_arguments_to_method_raise_errors"
@@ -677,7 +677,7 @@ area = "querying"
 ruby = "test_no_arguments_to_#{method}_raise_errors"
 class = "RelationTest"
 kind = "eval"
-status = "untriaged"
+status = "compile-fail"
 
 [[test]]
 id = "relations__test_blank_like_arguments_to_query_methods_dont_raise_errors"
@@ -686,7 +686,7 @@ area = "querying"
 ruby = "test_blank_like_arguments_to_query_methods_dont_raise_errors"
 class = "RelationTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "relations__test_respond_to_dynamic_finders"
@@ -695,7 +695,7 @@ area = "querying"
 ruby = "test_respond_to_dynamic_finders"
 class = "RelationTest"
 kind = "def"
-status = "untriaged"
+status = "na(R02)"
 
 [[test]]
 id = "relations__test_respond_to_class_methods_and_scopes"
@@ -704,7 +704,7 @@ area = "querying"
 ruby = "test_respond_to_class_methods_and_scopes"
 class = "RelationTest"
 kind = "def"
-status = "untriaged"
+status = "na(R02)"
 
 [[test]]
 id = "relations__test_find_with_readonly_option"
@@ -713,7 +713,8 @@ area = "querying"
 ruby = "test_find_with_readonly_option"
 class = "RelationTest"
 kind = "def"
-status = "untriaged"
+status = "na(R17)"
+decision = "D53"
 
 [[test]]
 id = "relations__test_eager_association_loading_of_stis_with_multiple_references"
@@ -722,7 +723,7 @@ area = "querying"
 ruby = "test_eager_association_loading_of_stis_with_multiple_references"
 class = "RelationTest"
 kind = "def"
-status = "untriaged"
+status = "na(R05)"
 
 [[test]]
 id = "relations__test_find_with_preloaded_associations"
@@ -731,7 +732,7 @@ area = "querying"
 ruby = "test_find_with_preloaded_associations"
 class = "RelationTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "relations__test_preload_applies_to_all_chained_preloaded_scopes"
@@ -740,7 +741,7 @@ area = "querying"
 ruby = "test_preload_applies_to_all_chained_preloaded_scopes"
 class = "RelationTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "relations__test_extracted_association"
@@ -749,7 +750,7 @@ area = "querying"
 ruby = "test_extracted_association"
 class = "RelationTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "relations__test_find_with_included_associations"
@@ -758,7 +759,7 @@ area = "querying"
 ruby = "test_find_with_included_associations"
 class = "RelationTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "relations__test_default_scoping_finder_methods"
@@ -767,7 +768,7 @@ area = "querying"
 ruby = "test_default_scoping_finder_methods"
 class = "RelationTest"
 kind = "def"
-status = "untriaged"
+status = "na(R06)"
 
 [[test]]
 id = "relations__test_includes_with_select"
@@ -776,7 +777,7 @@ area = "querying"
 ruby = "test_includes_with_select"
 class = "RelationTest"
 kind = "def"
-status = "untriaged"
+status = "na(R09)"
 
 [[test]]
 id = "relations__test_preloading_with_associations_and_merges"
@@ -785,7 +786,8 @@ area = "querying"
 ruby = "test_preloading_with_associations_and_merges"
 class = "RelationTest"
 kind = "def"
-status = "untriaged"
+status = "na(R17)"
+decision = "D53"
 
 [[test]]
 id = "relations__test_preloading_with_associations_default_scopes_and_merges"
@@ -794,7 +796,7 @@ area = "querying"
 ruby = "test_preloading_with_associations_default_scopes_and_merges"
 class = "RelationTest"
 kind = "def"
-status = "untriaged"
+status = "na(R06)"
 
 [[test]]
 id = "relations__test_loading_with_one_association"
@@ -803,7 +805,7 @@ area = "querying"
 ruby = "test_loading_with_one_association"
 class = "RelationTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "relations__test_to_sql_on_eager_join"
@@ -812,7 +814,8 @@ area = "querying"
 ruby = "test_to_sql_on_eager_join"
 class = "RelationTest"
 kind = "def"
-status = "untriaged"
+status = "na(R17)"
+decision = "D53"
 
 [[test]]
 id = "relations__test_to_sql_on_scoped_proxy"
@@ -821,7 +824,7 @@ area = "querying"
 ruby = "test_to_sql_on_scoped_proxy"
 class = "RelationTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "relations__test_loading_with_one_association_with_non_preload"
@@ -830,7 +833,7 @@ area = "querying"
 ruby = "test_loading_with_one_association_with_non_preload"
 class = "RelationTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "relations__test_dynamic_find_by_attributes"
@@ -839,7 +842,7 @@ area = "querying"
 ruby = "test_dynamic_find_by_attributes"
 class = "RelationTest"
 kind = "def"
-status = "untriaged"
+status = "na(R02)"
 
 [[test]]
 id = "relations__test_dynamic_find_by_attributes_bang"
@@ -848,7 +851,7 @@ area = "querying"
 ruby = "test_dynamic_find_by_attributes_bang"
 class = "RelationTest"
 kind = "def"
-status = "untriaged"
+status = "na(R02)"
 
 [[test]]
 id = "relations__test_find_id"
@@ -857,7 +860,7 @@ area = "querying"
 ruby = "test_find_id"
 class = "RelationTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "relations__test_find_ids"
@@ -866,7 +869,7 @@ area = "querying"
 ruby = "test_find_ids"
 class = "RelationTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "relations__test_find_in_empty_array"
@@ -875,7 +878,7 @@ area = "querying"
 ruby = "test_find_in_empty_array"
 class = "RelationTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "relations__test_where_with_ar_object"
@@ -884,7 +887,7 @@ area = "querying"
 ruby = "test_where_with_ar_object"
 class = "RelationTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "relations__test_where_with_ar_relation"
@@ -893,7 +896,7 @@ area = "querying"
 ruby = "test_where_with_ar_relation"
 class = "RelationTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "relations__test_where_id_with_delegated_ar_object"
@@ -902,7 +905,7 @@ area = "querying"
 ruby = "test_where_id_with_delegated_ar_object"
 class = "RelationTest"
 kind = "def"
-status = "untriaged"
+status = "na(R09)"
 
 [[test]]
 id = "relations__test_where_relation_with_delegated_ar_object"
@@ -911,7 +914,7 @@ area = "querying"
 ruby = "test_where_relation_with_delegated_ar_object"
 class = "RelationTest"
 kind = "def"
-status = "untriaged"
+status = "na(R09)"
 
 [[test]]
 id = "relations__test_find_by_with_delegated_ar_object"
@@ -920,7 +923,7 @@ area = "querying"
 ruby = "test_find_by_with_delegated_ar_object"
 class = "RelationTest"
 kind = "def"
-status = "untriaged"
+status = "na(R09)"
 
 [[test]]
 id = "relations__test_find_with_list_of_ar"
@@ -929,7 +932,7 @@ area = "querying"
 ruby = "test_find_with_list_of_ar"
 class = "RelationTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "relations__test_find_by_id_with_list_of_ar"
@@ -938,7 +941,7 @@ area = "querying"
 ruby = "test_find_by_id_with_list_of_ar"
 class = "RelationTest"
 kind = "def"
-status = "untriaged"
+status = "na(R02)"
 
 [[test]]
 id = "relations__test_find_all_using_where_twice_should_or_the_relation"
@@ -947,7 +950,7 @@ area = "querying"
 ruby = "test_find_all_using_where_twice_should_or_the_relation"
 class = "RelationTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "relations__test_multi_where_ands_queries"
@@ -956,7 +959,7 @@ area = "querying"
 ruby = "test_multi_where_ands_queries"
 class = "RelationTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "relations__test_find_all_with_multiple_should_use_and"
@@ -965,7 +968,7 @@ area = "querying"
 ruby = "test_find_all_with_multiple_should_use_and"
 class = "RelationTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "relations__test_typecasting_where_with_array"
@@ -974,7 +977,7 @@ area = "querying"
 ruby = "test_typecasting_where_with_array"
 class = "RelationTest"
 kind = "def"
-status = "untriaged"
+status = "na(R04)"
 
 [[test]]
 id = "relations__test_find_all_using_where_with_relation"
@@ -983,7 +986,7 @@ area = "querying"
 ruby = "test_find_all_using_where_with_relation"
 class = "RelationTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "relations__test_find_all_using_where_with_relation_with_bound_values"
@@ -992,7 +995,7 @@ area = "querying"
 ruby = "test_find_all_using_where_with_relation_with_bound_values"
 class = "RelationTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "relations__test_find_all_using_where_with_relation_and_alternate_primary_key"
@@ -1001,7 +1004,7 @@ area = "querying"
 ruby = "test_find_all_using_where_with_relation_and_alternate_primary_key"
 class = "RelationTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "relations__test_find_all_using_where_with_relation_with_no_selects_and_composite_primary_key_raises"
@@ -1010,7 +1013,7 @@ area = "querying"
 ruby = "test_find_all_using_where_with_relation_with_no_selects_and_composite_primary_key_raises"
 class = "RelationTest"
 kind = "def"
-status = "untriaged"
+status = "compile-fail"
 
 [[test]]
 id = "relations__test_find_all_using_where_with_relation_does_not_alter_select_values"
@@ -1019,7 +1022,7 @@ area = "querying"
 ruby = "test_find_all_using_where_with_relation_does_not_alter_select_values"
 class = "RelationTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "relations__test_find_all_using_where_with_relation_with_joins"
@@ -1028,7 +1031,7 @@ area = "querying"
 ruby = "test_find_all_using_where_with_relation_with_joins"
 class = "RelationTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "relations__test_find_all_using_where_with_relation_with_select_to_build_subquery"
@@ -1037,7 +1040,7 @@ area = "querying"
 ruby = "test_find_all_using_where_with_relation_with_select_to_build_subquery"
 class = "RelationTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "relations__test_last"
@@ -1046,7 +1049,7 @@ area = "querying"
 ruby = "test_last"
 class = "RelationTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "relations__test_select_with_aggregates"
@@ -1055,7 +1058,7 @@ area = "querying"
 ruby = "test_select_with_aggregates"
 class = "RelationTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "relations__test_select_takes_a_variable_list_of_args"
@@ -1064,7 +1067,7 @@ area = "querying"
 ruby = "test_select_takes_a_variable_list_of_args"
 class = "RelationTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "relations__test_select_takes_an_aliased_attribute"
@@ -1073,7 +1076,7 @@ area = "querying"
 ruby = "test_select_takes_an_aliased_attribute"
 class = "RelationTest"
 kind = "def"
-status = "untriaged"
+status = "na(R11)"
 
 [[test]]
 id = "relations__test_count"
@@ -1082,7 +1085,7 @@ area = "querying"
 ruby = "test_count"
 class = "RelationTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "relations__test_count_with_block"
@@ -1091,7 +1094,7 @@ area = "querying"
 ruby = "test_count_with_block"
 class = "RelationTest"
 kind = "def"
-status = "untriaged"
+status = "na(R09)"
 
 [[test]]
 id = "relations__test_count_on_association_relation"
@@ -1100,7 +1103,7 @@ area = "querying"
 ruby = "test_count_on_association_relation"
 class = "RelationTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "relations__test_count_with_distinct"
@@ -1109,7 +1112,7 @@ area = "querying"
 ruby = "test_count_with_distinct"
 class = "RelationTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "relations__test_size_with_distinct"
@@ -1118,7 +1121,7 @@ area = "querying"
 ruby = "test_size_with_distinct"
 class = "RelationTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "relations__test_size_with_eager_loading_and_custom_order"
@@ -1127,7 +1130,7 @@ area = "querying"
 ruby = "test_size_with_eager_loading_and_custom_order"
 class = "RelationTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "relations__test_size_with_eager_loading_and_custom_select_and_order"
@@ -1136,7 +1139,7 @@ area = "querying"
 ruby = "test_size_with_eager_loading_and_custom_select_and_order"
 class = "RelationTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "relations__test_size_with_eager_loading_and_custom_order_and_distinct"
@@ -1145,7 +1148,7 @@ area = "querying"
 ruby = "test_size_with_eager_loading_and_custom_order_and_distinct"
 class = "RelationTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "relations__test_size_with_eager_loading_and_manual_distinct_select_and_custom_order"
@@ -1154,7 +1157,7 @@ area = "querying"
 ruby = "test_size_with_eager_loading_and_manual_distinct_select_and_custom_order"
 class = "RelationTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "relations__test_count_explicit_columns"
@@ -1163,7 +1166,7 @@ area = "querying"
 ruby = "test_count_explicit_columns"
 class = "RelationTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "relations__test_multiple_selects"
@@ -1172,7 +1175,7 @@ area = "querying"
 ruby = "test_multiple_selects"
 class = "RelationTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "relations__test_size"
@@ -1181,7 +1184,7 @@ area = "querying"
 ruby = "test_size"
 class = "RelationTest"
 kind = "def"
-status = "untriaged"
+status = "na(R01)"
 
 [[test]]
 id = "relations__test_size_with_limit"
@@ -1190,7 +1193,7 @@ area = "querying"
 ruby = "test_size_with_limit"
 class = "RelationTest"
 kind = "def"
-status = "untriaged"
+status = "na(R01)"
 
 [[test]]
 id = "relations__test_size_with_zero_limit"
@@ -1199,7 +1202,7 @@ area = "querying"
 ruby = "test_size_with_zero_limit"
 class = "RelationTest"
 kind = "def"
-status = "untriaged"
+status = "na(R01)"
 
 [[test]]
 id = "relations__test_empty_with_zero_limit"
@@ -1208,7 +1211,7 @@ area = "querying"
 ruby = "test_empty_with_zero_limit"
 class = "RelationTest"
 kind = "def"
-status = "untriaged"
+status = "na(R01)"
 
 [[test]]
 id = "relations__test_count_complex_chained_relations"
@@ -1217,7 +1220,7 @@ area = "querying"
 ruby = "test_count_complex_chained_relations"
 class = "RelationTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "relations__test_empty"
@@ -1226,7 +1229,7 @@ area = "querying"
 ruby = "test_empty"
 class = "RelationTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "relations__test_empty_complex_chained_relations"
@@ -1235,7 +1238,7 @@ area = "querying"
 ruby = "test_empty_complex_chained_relations"
 class = "RelationTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "relations__test_any"
@@ -1244,7 +1247,7 @@ area = "querying"
 ruby = "test_any"
 class = "RelationTest"
 kind = "def"
-status = "untriaged"
+status = "na(R01)"
 
 [[test]]
 id = "relations__test_many"
@@ -1253,7 +1256,7 @@ area = "querying"
 ruby = "test_many"
 class = "RelationTest"
 kind = "def"
-status = "untriaged"
+status = "na(R01)"
 
 [[test]]
 id = "relations__test_many_with_limits"
@@ -1262,7 +1265,7 @@ area = "querying"
 ruby = "test_many_with_limits"
 class = "RelationTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "relations__test_none"
@@ -1271,7 +1274,7 @@ area = "querying"
 ruby = "test_none?"
 class = "RelationTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "relations__test_one"
@@ -1280,7 +1283,7 @@ area = "querying"
 ruby = "test_one"
 class = "RelationTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "relations__test_one_with_destroy"
@@ -1289,7 +1292,7 @@ area = "querying"
 ruby = "test_one_with_destroy"
 class = "RelationTest"
 kind = "def"
-status = "untriaged"
+status = "na(R01)"
 
 [[test]]
 id = "relations__test_to_a_should_dup_target"
@@ -1298,7 +1301,7 @@ area = "querying"
 ruby = "test_to_a_should_dup_target"
 class = "RelationTest"
 kind = "def"
-status = "untriaged"
+status = "na(R09)"
 
 [[test]]
 id = "relations__test_build"
@@ -1307,7 +1310,8 @@ area = "querying"
 ruby = "test_build"
 class = "RelationTest"
 kind = "def"
-status = "untriaged"
+status = "na(R17)"
+decision = "D53"
 
 [[test]]
 id = "relations__test_scoped_build"
@@ -1316,7 +1320,8 @@ area = "querying"
 ruby = "test_scoped_build"
 class = "RelationTest"
 kind = "def"
-status = "untriaged"
+status = "na(R17)"
+decision = "D53"
 
 [[test]]
 id = "relations__test_create"
@@ -1325,7 +1330,8 @@ area = "querying"
 ruby = "test_create"
 class = "RelationTest"
 kind = "def"
-status = "untriaged"
+status = "na(R17)"
+decision = "D53"
 
 [[test]]
 id = "relations__test_create_bang"
@@ -1334,7 +1340,8 @@ area = "querying"
 ruby = "test_create_bang"
 class = "RelationTest"
 kind = "def"
-status = "untriaged"
+status = "na(R17)"
+decision = "D53"
 
 [[test]]
 id = "relations__test_create_with_polymorphic_association"
@@ -1343,7 +1350,8 @@ area = "querying"
 ruby = "test_create_with_polymorphic_association"
 class = "RelationTest"
 kind = "def"
-status = "untriaged"
+status = "na(R17)"
+decision = "D53"
 
 [[test]]
 id = "relations__test_new_with_array"
@@ -1352,7 +1360,8 @@ area = "querying"
 ruby = "test_new_with_array"
 class = "RelationTest"
 kind = "def"
-status = "untriaged"
+status = "na(R17)"
+decision = "D53"
 
 [[test]]
 id = "relations__test_build_with_array"
@@ -1361,7 +1370,8 @@ area = "querying"
 ruby = "test_build_with_array"
 class = "RelationTest"
 kind = "def"
-status = "untriaged"
+status = "na(R17)"
+decision = "D53"
 
 [[test]]
 id = "relations__test_create_with_array"
@@ -1370,7 +1380,8 @@ area = "querying"
 ruby = "test_create_with_array"
 class = "RelationTest"
 kind = "def"
-status = "untriaged"
+status = "na(R17)"
+decision = "D53"
 
 [[test]]
 id = "relations__test_create_with_block"
@@ -1379,7 +1390,7 @@ area = "querying"
 ruby = "test_create_with_block"
 class = "RelationTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "relations__test_create_bang_with_array"
@@ -1388,7 +1399,8 @@ area = "querying"
 ruby = "test_create_bang_with_array"
 class = "RelationTest"
 kind = "def"
-status = "untriaged"
+status = "na(R17)"
+decision = "D53"
 
 [[test]]
 id = "relations__test_first_or_create"
@@ -1397,7 +1409,7 @@ area = "querying"
 ruby = "test_first_or_create"
 class = "RelationTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "relations__test_first_or_create_with_no_parameters"
@@ -1406,7 +1418,7 @@ area = "querying"
 ruby = "test_first_or_create_with_no_parameters"
 class = "RelationTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "relations__test_first_or_create_with_block"
@@ -1415,7 +1427,7 @@ area = "querying"
 ruby = "test_first_or_create_with_block"
 class = "RelationTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "relations__test_first_or_create_with_array"
@@ -1424,7 +1436,7 @@ area = "querying"
 ruby = "test_first_or_create_with_array"
 class = "RelationTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "relations__test_first_or_create_bang_with_valid_options"
@@ -1433,7 +1445,7 @@ area = "querying"
 ruby = "test_first_or_create_bang_with_valid_options"
 class = "RelationTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "relations__test_first_or_create_bang_with_invalid_options"
@@ -1442,7 +1454,7 @@ area = "querying"
 ruby = "test_first_or_create_bang_with_invalid_options"
 class = "RelationTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "relations__test_first_or_create_bang_with_no_parameters"
@@ -1451,7 +1463,7 @@ area = "querying"
 ruby = "test_first_or_create_bang_with_no_parameters"
 class = "RelationTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "relations__test_first_or_create_bang_with_valid_block"
@@ -1460,7 +1472,7 @@ area = "querying"
 ruby = "test_first_or_create_bang_with_valid_block"
 class = "RelationTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "relations__test_first_or_create_bang_with_invalid_block"
@@ -1469,7 +1481,7 @@ area = "querying"
 ruby = "test_first_or_create_bang_with_invalid_block"
 class = "RelationTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "relations__test_first_or_create_bang_with_valid_array"
@@ -1478,7 +1490,7 @@ area = "querying"
 ruby = "test_first_or_create_bang_with_valid_array"
 class = "RelationTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "relations__test_first_or_create_bang_with_invalid_array"
@@ -1487,7 +1499,7 @@ area = "querying"
 ruby = "test_first_or_create_bang_with_invalid_array"
 class = "RelationTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "relations__test_first_or_initialize"
@@ -1496,7 +1508,8 @@ area = "querying"
 ruby = "test_first_or_initialize"
 class = "RelationTest"
 kind = "def"
-status = "untriaged"
+status = "na(R17)"
+decision = "D53"
 
 [[test]]
 id = "relations__test_first_or_initialize_with_no_parameters"
@@ -1505,7 +1518,8 @@ area = "querying"
 ruby = "test_first_or_initialize_with_no_parameters"
 class = "RelationTest"
 kind = "def"
-status = "untriaged"
+status = "na(R17)"
+decision = "D53"
 
 [[test]]
 id = "relations__test_first_or_initialize_with_block"
@@ -1514,7 +1528,8 @@ area = "querying"
 ruby = "test_first_or_initialize_with_block"
 class = "RelationTest"
 kind = "def"
-status = "untriaged"
+status = "na(R17)"
+decision = "D53"
 
 [[test]]
 id = "relations__test_find_or_create_by"
@@ -1523,7 +1538,7 @@ area = "querying"
 ruby = "test_find_or_create_by"
 class = "RelationTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "relations__test_find_or_create_by_race_condition"
@@ -1532,7 +1547,7 @@ area = "querying"
 ruby = "test_find_or_create_by_race_condition"
 class = "RelationTest"
 kind = "def"
-status = "untriaged"
+status = "na(R09)"
 
 [[test]]
 id = "relations__test_find_or_create_by_with_create_with"
@@ -1541,7 +1556,8 @@ area = "querying"
 ruby = "test_find_or_create_by_with_create_with"
 class = "RelationTest"
 kind = "def"
-status = "untriaged"
+status = "na(R17)"
+decision = "D53"
 
 [[test]]
 id = "relations__test_find_or_create_by_with_block"
@@ -1550,7 +1566,7 @@ area = "querying"
 ruby = "test_find_or_create_by_with_block"
 class = "RelationTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "relations__test_find_or_create_by_2"
@@ -1559,7 +1575,7 @@ area = "querying"
 ruby = "test_find_or_create_by!"
 class = "RelationTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "relations__test_create_or_find_by"
@@ -1568,7 +1584,7 @@ area = "querying"
 ruby = "test_create_or_find_by"
 class = "RelationTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "relations__test_create_or_find_by_with_polluted_scope"
@@ -1577,7 +1593,7 @@ area = "querying"
 ruby = "test_create_or_find_by_with_polluted_scope"
 class = "RelationTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "relations__test_create_or_find_by_bang_with_polluted_scope"
@@ -1586,7 +1602,7 @@ area = "querying"
 ruby = "test_create_or_find_by_bang_with_polluted_scope"
 class = "RelationTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "relations__test_create_or_find_by_rollbacks_a_transaction"
@@ -1595,7 +1611,7 @@ area = "querying"
 ruby = "test_create_or_find_by_rollbacks_a_transaction"
 class = "RelationTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "relations__test_create_or_find_by_bang_rollbacks_a_transaction"
@@ -1604,7 +1620,7 @@ area = "querying"
 ruby = "test_create_or_find_by_bang_rollbacks_a_transaction"
 class = "RelationTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "relations__test_create_or_find_by_on_a_collections_rollbacks_a_transaction_when_owner_is_not_persisted"
@@ -1613,7 +1629,7 @@ area = "querying"
 ruby = "test_create_or_find_by_on_a_collections_rollbacks_a_transaction_when_owner_is_not_persisted"
 class = "RelationTest"
 kind = "def"
-status = "untriaged"
+status = "na(R18)"
 
 [[test]]
 id = "relations__test_create_or_find_by_with_block"
@@ -1622,7 +1638,7 @@ area = "querying"
 ruby = "test_create_or_find_by_with_block"
 class = "RelationTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "relations__test_create_or_find_by_should_not_raise_due_to_validation_errors"
@@ -1631,7 +1647,7 @@ area = "querying"
 ruby = "test_create_or_find_by_should_not_raise_due_to_validation_errors"
 class = "RelationTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "relations__test_create_or_find_by_with_non_unique_attributes"
@@ -1640,7 +1656,7 @@ area = "querying"
 ruby = "test_create_or_find_by_with_non_unique_attributes"
 class = "RelationTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "relations__test_create_or_find_by_within_transaction"
@@ -1649,7 +1665,7 @@ area = "querying"
 ruby = "test_create_or_find_by_within_transaction"
 class = "RelationTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "relations__test_create_or_find_by_with_bang"
@@ -1658,7 +1674,7 @@ area = "querying"
 ruby = "test_create_or_find_by_with_bang"
 class = "RelationTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "relations__test_create_or_find_by_with_bang_should_raise_due_to_validation_errors"
@@ -1667,7 +1683,7 @@ area = "querying"
 ruby = "test_create_or_find_by_with_bang_should_raise_due_to_validation_errors"
 class = "RelationTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "relations__test_create_or_find_by_with_bang_with_non_unique_attributes"
@@ -1676,7 +1692,7 @@ area = "querying"
 ruby = "test_create_or_find_by_with_bang_with_non_unique_attributes"
 class = "RelationTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "relations__test_create_or_find_by_with_bang_within_transaction"
@@ -1685,7 +1701,7 @@ area = "querying"
 ruby = "test_create_or_find_by_with_bang_within_transaction"
 class = "RelationTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "relations__test_find_or_initialize_by"
@@ -1694,7 +1710,8 @@ area = "querying"
 ruby = "test_find_or_initialize_by"
 class = "RelationTest"
 kind = "def"
-status = "untriaged"
+status = "na(R17)"
+decision = "D53"
 
 [[test]]
 id = "relations__test_find_or_initialize_by_with_block"
@@ -1703,7 +1720,8 @@ area = "querying"
 ruby = "test_find_or_initialize_by_with_block"
 class = "RelationTest"
 kind = "def"
-status = "untriaged"
+status = "na(R17)"
+decision = "D53"
 
 [[test]]
 id = "relations__test_find_or_initialize_by_with_cpk_association"
@@ -1712,7 +1730,8 @@ area = "querying"
 ruby = "test_find_or_initialize_by_with_cpk_association"
 class = "RelationTest"
 kind = "def"
-status = "untriaged"
+status = "na(R17)"
+decision = "D53"
 
 [[test]]
 id = "relations__test_explicit_create_with"
@@ -1721,7 +1740,8 @@ area = "querying"
 ruby = "test_explicit_create_with"
 class = "RelationTest"
 kind = "def"
-status = "untriaged"
+status = "na(R17)"
+decision = "D53"
 
 [[test]]
 id = "relations__test_create_with_nested_attributes"
@@ -1730,7 +1750,7 @@ area = "querying"
 ruby = "test_create_with_nested_attributes"
 class = "RelationTest"
 kind = "def"
-status = "untriaged"
+status = "na(R18)"
 
 [[test]]
 id = "relations__test_except"
@@ -1739,7 +1759,8 @@ area = "querying"
 ruby = "test_except"
 class = "RelationTest"
 kind = "def"
-status = "untriaged"
+status = "na(R17)"
+decision = "D53"
 
 [[test]]
 id = "relations__test_only"
@@ -1748,7 +1769,8 @@ area = "querying"
 ruby = "test_only"
 class = "RelationTest"
 kind = "def"
-status = "untriaged"
+status = "na(R17)"
+decision = "D53"
 
 [[test]]
 id = "relations__test_anonymous_extension"
@@ -1757,7 +1779,8 @@ area = "querying"
 ruby = "test_anonymous_extension"
 class = "RelationTest"
 kind = "def"
-status = "untriaged"
+status = "na(R17)"
+decision = "D53"
 
 [[test]]
 id = "relations__test_named_extension"
@@ -1766,7 +1789,8 @@ area = "querying"
 ruby = "test_named_extension"
 class = "RelationTest"
 kind = "def"
-status = "untriaged"
+status = "na(R17)"
+decision = "D53"
 
 [[test]]
 id = "relations__test_order_by_relation_attribute"
@@ -1775,7 +1799,7 @@ area = "querying"
 ruby = "test_order_by_relation_attribute"
 class = "RelationTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "relations__test_default_scope_order_with_scope_order"
@@ -1784,7 +1808,7 @@ area = "querying"
 ruby = "test_default_scope_order_with_scope_order"
 class = "RelationTest"
 kind = "def"
-status = "untriaged"
+status = "na(R06)"
 
 [[test]]
 id = "relations__test_order_using_scoping"
@@ -1793,7 +1817,7 @@ area = "querying"
 ruby = "test_order_using_scoping"
 class = "RelationTest"
 kind = "def"
-status = "untriaged"
+status = "na(R06)"
 
 [[test]]
 id = "relations__test_unscoped_block_style"
@@ -1802,7 +1826,7 @@ area = "querying"
 ruby = "test_unscoped_block_style"
 class = "RelationTest"
 kind = "def"
-status = "untriaged"
+status = "na(R06)"
 
 [[test]]
 id = "relations__test_intersection_with_array"
@@ -1811,7 +1835,7 @@ area = "querying"
 ruby = "test_intersection_with_array"
 class = "RelationTest"
 kind = "def"
-status = "untriaged"
+status = "na(R09)"
 
 [[test]]
 id = "relations__test_primary_key"
@@ -1820,7 +1844,7 @@ area = "querying"
 ruby = "test_primary_key"
 class = "RelationTest"
 kind = "def"
-status = "untriaged"
+status = "na(R10)"
 
 [[test]]
 id = "relations__test_ordering_with_extra_spaces"
@@ -1829,7 +1853,7 @@ area = "querying"
 ruby = "test_ordering_with_extra_spaces"
 class = "RelationTest"
 kind = "def"
-status = "untriaged"
+status = "na(R03)"
 
 [[test]]
 id = "relations__test_distinct"
@@ -1838,7 +1862,7 @@ area = "querying"
 ruby = "test_distinct"
 class = "RelationTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "relations__test_doesnt_add_having_values_if_options_are_blank"
@@ -1847,7 +1871,7 @@ area = "querying"
 ruby = "test_doesnt_add_having_values_if_options_are_blank"
 class = "RelationTest"
 kind = "def"
-status = "untriaged"
+status = "na(R12)"
 
 [[test]]
 id = "relations__test_having_with_binds_for_both_where_and_having"
@@ -1856,7 +1880,7 @@ area = "querying"
 ruby = "test_having_with_binds_for_both_where_and_having"
 class = "RelationTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "relations__test_multiple_where_and_having_clauses"
@@ -1865,7 +1889,7 @@ area = "querying"
 ruby = "test_multiple_where_and_having_clauses"
 class = "RelationTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "relations__test_grouping_by_column_with_reserved_name"
@@ -1874,7 +1898,7 @@ area = "querying"
 ruby = "test_grouping_by_column_with_reserved_name"
 class = "RelationTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "relations__test_references_triggers_eager_loading"
@@ -1883,7 +1907,8 @@ area = "querying"
 ruby = "test_references_triggers_eager_loading"
 class = "RelationTest"
 kind = "def"
-status = "untriaged"
+status = "na(R17)"
+decision = "D53"
 
 [[test]]
 id = "relations__test_references_doesnt_trigger_eager_loading_if_reference_not_included"
@@ -1892,7 +1917,8 @@ area = "querying"
 ruby = "test_references_doesnt_trigger_eager_loading_if_reference_not_included"
 class = "RelationTest"
 kind = "def"
-status = "untriaged"
+status = "na(R17)"
+decision = "D53"
 
 [[test]]
 id = "relations__test_order_triggers_eager_loading"
@@ -1901,7 +1927,8 @@ area = "querying"
 ruby = "test_order_triggers_eager_loading"
 class = "RelationTest"
 kind = "def"
-status = "untriaged"
+status = "na(R17)"
+decision = "D53"
 
 [[test]]
 id = "relations__test_order_doesnt_trigger_eager_loading_when_ordering_using_the_owner_table"
@@ -1910,7 +1937,8 @@ area = "querying"
 ruby = "test_order_doesnt_trigger_eager_loading_when_ordering_using_the_owner_table"
 class = "RelationTest"
 kind = "def"
-status = "untriaged"
+status = "na(R17)"
+decision = "D53"
 
 [[test]]
 id = "relations__test_order_triggers_eager_loading_when_ordering_using_symbols"
@@ -1919,7 +1947,8 @@ area = "querying"
 ruby = "test_order_triggers_eager_loading_when_ordering_using_symbols"
 class = "RelationTest"
 kind = "def"
-status = "untriaged"
+status = "na(R17)"
+decision = "D53"
 
 [[test]]
 id = "relations__test_order_doesnt_trigger_eager_loading_when_ordering_using_owner_table_and_symbols"
@@ -1928,7 +1957,8 @@ area = "querying"
 ruby = "test_order_doesnt_trigger_eager_loading_when_ordering_using_owner_table_and_symbols"
 class = "RelationTest"
 kind = "def"
-status = "untriaged"
+status = "na(R17)"
+decision = "D53"
 
 [[test]]
 id = "relations__test_order_triggers_eager_loading_when_ordering_using_hash_syntax"
@@ -1937,7 +1967,8 @@ area = "querying"
 ruby = "test_order_triggers_eager_loading_when_ordering_using_hash_syntax"
 class = "RelationTest"
 kind = "def"
-status = "untriaged"
+status = "na(R17)"
+decision = "D53"
 
 [[test]]
 id = "relations__test_order_doesnt_trigger_eager_loading_when_ordering_using_the_owner_table_and_hash_syntax"
@@ -1946,7 +1977,8 @@ area = "querying"
 ruby = "test_order_doesnt_trigger_eager_loading_when_ordering_using_the_owner_table_and_hash_syntax"
 class = "RelationTest"
 kind = "def"
-status = "untriaged"
+status = "na(R17)"
+decision = "D53"
 
 [[test]]
 id = "relations__test_automatically_added_where_references"
@@ -1955,7 +1987,8 @@ area = "querying"
 ruby = "test_automatically_added_where_references"
 class = "RelationTest"
 kind = "def"
-status = "untriaged"
+status = "na(R17)"
+decision = "D53"
 
 [[test]]
 id = "relations__test_automatically_added_where_not_references"
@@ -1964,7 +1997,8 @@ area = "querying"
 ruby = "test_automatically_added_where_not_references"
 class = "RelationTest"
 kind = "def"
-status = "untriaged"
+status = "na(R17)"
+decision = "D53"
 
 [[test]]
 id = "relations__test_automatically_added_having_references"
@@ -1973,7 +2007,8 @@ area = "querying"
 ruby = "test_automatically_added_having_references"
 class = "RelationTest"
 kind = "def"
-status = "untriaged"
+status = "na(R17)"
+decision = "D53"
 
 [[test]]
 id = "relations__test_automatically_added_order_references"
@@ -1982,7 +2017,8 @@ area = "querying"
 ruby = "test_automatically_added_order_references"
 class = "RelationTest"
 kind = "def"
-status = "untriaged"
+status = "na(R17)"
+decision = "D53"
 
 [[test]]
 id = "relations__test_automatically_added_reorder_references"
@@ -1991,7 +2027,8 @@ area = "querying"
 ruby = "test_automatically_added_reorder_references"
 class = "RelationTest"
 kind = "def"
-status = "untriaged"
+status = "na(R17)"
+decision = "D53"
 
 [[test]]
 id = "relations__test_order_with_reorder_nil_removes_the_order"
@@ -2000,7 +2037,7 @@ area = "querying"
 ruby = "test_order_with_reorder_nil_removes_the_order"
 class = "RelationTest"
 kind = "def"
-status = "untriaged"
+status = "na(R12)"
 
 [[test]]
 id = "relations__test_reverse_order_with_reorder_nil_removes_the_order"
@@ -2009,7 +2046,7 @@ area = "querying"
 ruby = "test_reverse_order_with_reorder_nil_removes_the_order"
 class = "RelationTest"
 kind = "def"
-status = "untriaged"
+status = "na(R12)"
 
 [[test]]
 id = "relations__test_reorder_with_first"
@@ -2018,7 +2055,7 @@ area = "querying"
 ruby = "test_reorder_with_first"
 class = "RelationTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "relations__test_reorder_with_take"
@@ -2027,7 +2064,7 @@ area = "querying"
 ruby = "test_reorder_with_take"
 class = "RelationTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "relations__test_presence"
@@ -2036,7 +2073,7 @@ area = "querying"
 ruby = "test_presence"
 class = "RelationTest"
 kind = "def"
-status = "untriaged"
+status = "na(R01)"
 
 [[test]]
 id = "relations__test_delete_by"
@@ -2045,7 +2082,7 @@ area = "querying"
 ruby = "test_delete_by"
 class = "RelationTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "relations__test_destroy_by"
@@ -2054,7 +2091,7 @@ area = "querying"
 ruby = "test_destroy_by"
 class = "RelationTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "relations__test_find_by_with_hash_conditions_returns_the_first_matching_record"
@@ -2063,7 +2100,7 @@ area = "querying"
 ruby = "test_find_by_with_hash_conditions_returns_the_first_matching_record"
 class = "RelationTest"
 kind = "test"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "relations__test_find_by_with_non_hash_conditions_returns_the_first_matching_record"
@@ -2072,7 +2109,7 @@ area = "querying"
 ruby = "test_find_by_with_non-hash_conditions_returns_the_first_matching_record"
 class = "RelationTest"
 kind = "test"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "relations__test_find_by_with_multi_arg_conditions_returns_the_first_matching_record"
@@ -2081,7 +2118,7 @@ area = "querying"
 ruby = "test_find_by_with_multi-arg_conditions_returns_the_first_matching_record"
 class = "RelationTest"
 kind = "test"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "relations__test_find_by_returns_nil_if_the_record_is_missing"
@@ -2090,7 +2127,7 @@ area = "querying"
 ruby = "test_find_by_returns_nil_if_the_record_is_missing"
 class = "RelationTest"
 kind = "test"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "relations__test_find_by_doesn_t_have_implicit_ordering"
@@ -2099,7 +2136,7 @@ area = "querying"
 ruby = "test_find_by_doesn't_have_implicit_ordering"
 class = "RelationTest"
 kind = "test"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "relations__test_find_by_requires_at_least_one_argument"
@@ -2108,7 +2145,7 @@ area = "querying"
 ruby = "test_find_by_requires_at_least_one_argument"
 class = "RelationTest"
 kind = "test"
-status = "untriaged"
+status = "compile-fail"
 
 [[test]]
 id = "relations__test_find_by_with_hash_conditions_returns_the_first_matching_record_2"
@@ -2117,7 +2154,7 @@ area = "querying"
 ruby = "test_find_by!_with_hash_conditions_returns_the_first_matching_record"
 class = "RelationTest"
 kind = "test"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "relations__test_find_by_with_non_hash_conditions_returns_the_first_matching_record_2"
@@ -2126,7 +2163,7 @@ area = "querying"
 ruby = "test_find_by!_with_non-hash_conditions_returns_the_first_matching_record"
 class = "RelationTest"
 kind = "test"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "relations__test_find_by_with_multi_arg_conditions_returns_the_first_matching_record_2"
@@ -2135,7 +2172,7 @@ area = "querying"
 ruby = "test_find_by!_with_multi-arg_conditions_returns_the_first_matching_record"
 class = "RelationTest"
 kind = "test"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "relations__test_find_by_doesn_t_have_implicit_ordering_2"
@@ -2144,7 +2181,7 @@ area = "querying"
 ruby = "test_find_by!_doesn't_have_implicit_ordering"
 class = "RelationTest"
 kind = "test"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "relations__test_find_by_raises_recordnotfound_if_the_record_is_missing"
@@ -2153,7 +2190,7 @@ area = "querying"
 ruby = "test_find_by!_raises_RecordNotFound_if_the_record_is_missing"
 class = "RelationTest"
 kind = "test"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "relations__test_find_by_requires_at_least_one_argument_2"
@@ -2162,7 +2199,7 @@ area = "querying"
 ruby = "test_find_by!_requires_at_least_one_argument"
 class = "RelationTest"
 kind = "test"
-status = "untriaged"
+status = "compile-fail"
 
 [[test]]
 id = "relations__test_loaded_relations_cannot_be_mutated_by_multi_value_methods"
@@ -2171,7 +2208,7 @@ area = "querying"
 ruby = "test_loaded_relations_cannot_be_mutated_by_multi_value_methods"
 class = "RelationTest"
 kind = "test"
-status = "untriaged"
+status = "na(R09)"
 
 [[test]]
 id = "relations__test_loaded_relations_cannot_be_mutated_by_single_value_methods"
@@ -2180,7 +2217,7 @@ area = "querying"
 ruby = "test_loaded_relations_cannot_be_mutated_by_single_value_methods"
 class = "RelationTest"
 kind = "test"
-status = "untriaged"
+status = "na(R09)"
 
 [[test]]
 id = "relations__test_loaded_relations_cannot_be_mutated_by_merge"
@@ -2189,7 +2226,7 @@ area = "querying"
 ruby = "test_loaded_relations_cannot_be_mutated_by_merge!"
 class = "RelationTest"
 kind = "test"
-status = "untriaged"
+status = "na(R09)"
 
 [[test]]
 id = "relations__test_loaded_relations_cannot_be_mutated_by_extending"
@@ -2198,7 +2235,7 @@ area = "querying"
 ruby = "test_loaded_relations_cannot_be_mutated_by_extending!"
 class = "RelationTest"
 kind = "test"
-status = "untriaged"
+status = "na(R09)"
 
 [[test]]
 id = "relations__test_relations_with_cached_arel_can_t_be_mutated_internal_api"
@@ -2207,7 +2244,7 @@ area = "querying"
 ruby = "test_relations_with_cached_arel_can't_be_mutated_[internal_API]"
 class = "RelationTest"
 kind = "test"
-status = "untriaged"
+status = "na(R09)"
 
 [[test]]
 id = "relations__test_relations_show_the_records_in_inspect"
@@ -2216,7 +2253,7 @@ area = "querying"
 ruby = "test_relations_show_the_records_in_#inspect"
 class = "RelationTest"
 kind = "test"
-status = "untriaged"
+status = "na(R09)"
 
 [[test]]
 id = "relations__test_relations_limit_the_records_in_inspect_at_10"
@@ -2225,7 +2262,7 @@ area = "querying"
 ruby = "test_relations_limit_the_records_in_#inspect_at_10"
 class = "RelationTest"
 kind = "test"
-status = "untriaged"
+status = "na(R09)"
 
 [[test]]
 id = "relations__test_relations_don_t_load_all_records_in_inspect"
@@ -2234,7 +2271,7 @@ area = "querying"
 ruby = "test_relations_don't_load_all_records_in_#inspect"
 class = "RelationTest"
 kind = "test"
-status = "untriaged"
+status = "na(R09)"
 
 [[test]]
 id = "relations__test_loading_query_is_annotated_in_inspect"
@@ -2243,7 +2280,7 @@ area = "querying"
 ruby = "test_loading_query_is_annotated_in_#inspect"
 class = "RelationTest"
 kind = "test"
-status = "untriaged"
+status = "na(R13)"
 
 [[test]]
 id = "relations__test_already_loaded_relations_don_t_perform_a_new_query_in_inspect"
@@ -2252,7 +2289,7 @@ area = "querying"
 ruby = "test_already-loaded_relations_don't_perform_a_new_query_in_#inspect"
 class = "RelationTest"
 kind = "test"
-status = "untriaged"
+status = "na(R09)"
 
 [[test]]
 id = "relations__test_relations_limit_the_records_in_pretty_print_at_10"
@@ -2261,7 +2298,7 @@ area = "querying"
 ruby = "test_relations_limit_the_records_in_#pretty_print_at_10"
 class = "RelationTest"
 kind = "test"
-status = "untriaged"
+status = "na(R09)"
 
 [[test]]
 id = "relations__test_relations_don_t_load_all_records_in_pretty_print"
@@ -2270,7 +2307,7 @@ area = "querying"
 ruby = "test_relations_don't_load_all_records_in_#pretty_print"
 class = "RelationTest"
 kind = "test"
-status = "untriaged"
+status = "na(R09)"
 
 [[test]]
 id = "relations__test_loading_query_is_annotated_in_pretty_print"
@@ -2279,7 +2316,7 @@ area = "querying"
 ruby = "test_loading_query_is_annotated_in_#pretty_print"
 class = "RelationTest"
 kind = "test"
-status = "untriaged"
+status = "na(R13)"
 
 [[test]]
 id = "relations__test_already_loaded_relations_don_t_perform_a_new_query_in_pretty_print"
@@ -2288,7 +2325,7 @@ area = "querying"
 ruby = "test_already-loaded_relations_don't_perform_a_new_query_in_#pretty_print"
 class = "RelationTest"
 kind = "test"
-status = "untriaged"
+status = "na(R09)"
 
 [[test]]
 id = "relations__test_using_a_custom_table_affects_the_wheres"
@@ -2297,7 +2334,7 @@ area = "querying"
 ruby = "test_using_a_custom_table_affects_the_wheres"
 class = "RelationTest"
 kind = "test"
-status = "untriaged"
+status = "na(R12)"
 
 [[test]]
 id = "relations__test_using_a_custom_table_with_joins_affects_the_joins"
@@ -2306,7 +2343,7 @@ area = "querying"
 ruby = "test_using_a_custom_table_with_joins_affects_the_joins"
 class = "RelationTest"
 kind = "test"
-status = "untriaged"
+status = "na(R12)"
 
 [[test]]
 id = "relations__test_arel_table_respects_a_custom_table"
@@ -2315,7 +2352,7 @@ area = "querying"
 ruby = "test_arel_table_respects_a_custom_table"
 class = "RelationTest"
 kind = "test"
-status = "untriaged"
+status = "na(R12)"
 
 [[test]]
 id = "relations__test_alias_tracker_respects_a_custom_table"
@@ -2324,7 +2361,7 @@ area = "querying"
 ruby = "test_alias_tracker_respects_a_custom_table"
 class = "RelationTest"
 kind = "test"
-status = "untriaged"
+status = "na(R12)"
 
 [[test]]
 id = "relations__test_load"
@@ -2333,7 +2370,7 @@ area = "querying"
 ruby = "test_#load"
 class = "RelationTest"
 kind = "test"
-status = "untriaged"
+status = "na(R01)"
 
 [[test]]
 id = "relations__test_group_with_select_and_includes"
@@ -2342,7 +2379,7 @@ area = "querying"
 ruby = "test_group_with_select_and_includes"
 class = "RelationTest"
 kind = "test"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "relations__test_joins_with_select"
@@ -2351,7 +2388,7 @@ area = "querying"
 ruby = "test_joins_with_select"
 class = "RelationTest"
 kind = "test"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "relations__test_joins_with_select_custom_attribute"
@@ -2360,7 +2397,7 @@ area = "querying"
 ruby = "test_joins_with_select_custom_attribute"
 class = "RelationTest"
 kind = "test"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "relations__test_joins_with_order_by_custom_attribute"
@@ -2369,7 +2406,7 @@ area = "querying"
 ruby = "test_joins_with_order_by_custom_attribute"
 class = "RelationTest"
 kind = "test"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "relations__test_delegations_do_not_leak_to_other_classes"
@@ -2378,7 +2415,7 @@ area = "querying"
 ruby = "test_delegations_do_not_leak_to_other_classes"
 class = "RelationTest"
 kind = "test"
-status = "untriaged"
+status = "na(R02)"
 
 [[test]]
 id = "relations__test_unscope_with_subquery"
@@ -2387,7 +2424,8 @@ area = "querying"
 ruby = "test_unscope_with_subquery"
 class = "RelationTest"
 kind = "def"
-status = "untriaged"
+status = "na(R17)"
+decision = "D53"
 
 [[test]]
 id = "relations__test_unscope_with_merge"
@@ -2396,7 +2434,8 @@ area = "querying"
 ruby = "test_unscope_with_merge"
 class = "RelationTest"
 kind = "def"
-status = "untriaged"
+status = "na(R17)"
+decision = "D53"
 
 [[test]]
 id = "relations__test_unscope_with_unknown_column"
@@ -2405,7 +2444,8 @@ area = "querying"
 ruby = "test_unscope_with_unknown_column"
 class = "RelationTest"
 kind = "def"
-status = "untriaged"
+status = "na(R17)"
+decision = "D53"
 
 [[test]]
 id = "relations__test_unscope_specific_where_value"
@@ -2414,7 +2454,8 @@ area = "querying"
 ruby = "test_unscope_specific_where_value"
 class = "RelationTest"
 kind = "def"
-status = "untriaged"
+status = "na(R17)"
+decision = "D53"
 
 [[test]]
 id = "relations__test_unscope_with_aliased_column"
@@ -2423,7 +2464,8 @@ area = "querying"
 ruby = "test_unscope_with_aliased_column"
 class = "RelationTest"
 kind = "def"
-status = "untriaged"
+status = "na(R17)"
+decision = "D53"
 
 [[test]]
 id = "relations__test_unscope_with_table_name_qualified_column"
@@ -2432,7 +2474,8 @@ area = "querying"
 ruby = "test_unscope_with_table_name_qualified_column"
 class = "RelationTest"
 kind = "def"
-status = "untriaged"
+status = "na(R17)"
+decision = "D53"
 
 [[test]]
 id = "relations__test_unscope_with_table_name_qualified_hash"
@@ -2441,7 +2484,8 @@ area = "querying"
 ruby = "test_unscope_with_table_name_qualified_hash"
 class = "RelationTest"
 kind = "def"
-status = "untriaged"
+status = "na(R17)"
+decision = "D53"
 
 [[test]]
 id = "relations__test_unscope_with_arel_sql"
@@ -2450,7 +2494,8 @@ area = "querying"
 ruby = "test_unscope_with_arel_sql"
 class = "RelationTest"
 kind = "def"
-status = "untriaged"
+status = "na(R17)"
+decision = "D53"
 
 [[test]]
 id = "relations__test_unscope_grouped_where"
@@ -2459,7 +2504,8 @@ area = "querying"
 ruby = "test_unscope_grouped_where"
 class = "RelationTest"
 kind = "def"
-status = "untriaged"
+status = "na(R17)"
+decision = "D53"
 
 [[test]]
 id = "relations__test_unscope_with_double_dot_where"
@@ -2468,7 +2514,8 @@ area = "querying"
 ruby = "test_unscope_with_double_dot_where"
 class = "RelationTest"
 kind = "def"
-status = "untriaged"
+status = "na(R17)"
+decision = "D53"
 
 [[test]]
 id = "relations__test_unscope_with_triple_dot_where"
@@ -2477,7 +2524,8 @@ area = "querying"
 ruby = "test_unscope_with_triple_dot_where"
 class = "RelationTest"
 kind = "def"
-status = "untriaged"
+status = "na(R17)"
+decision = "D53"
 
 [[test]]
 id = "relations__test_locked_should_not_build_arel"
@@ -2486,7 +2534,7 @@ area = "querying"
 ruby = "test_locked_should_not_build_arel"
 class = "RelationTest"
 kind = "def"
-status = "untriaged"
+status = "na(R09)"
 
 [[test]]
 id = "relations__test_relation_join_method"
@@ -2495,7 +2543,7 @@ area = "querying"
 ruby = "test_relation_join_method"
 class = "RelationTest"
 kind = "def"
-status = "untriaged"
+status = "na(R09)"
 
 [[test]]
 id = "relations__test_relation_with_private_kernel_method"
@@ -2504,7 +2552,7 @@ area = "querying"
 ruby = "test_relation_with_private_kernel_method"
 class = "RelationTest"
 kind = "def"
-status = "untriaged"
+status = "na(R02)"
 
 [[test]]
 id = "relations__test_where_with_take_memoization"
@@ -2513,7 +2561,7 @@ area = "querying"
 ruby = "test_where_with_take_memoization"
 class = "RelationTest"
 kind = "def"
-status = "untriaged"
+status = "na(R01)"
 
 [[test]]
 id = "relations__test_find_by_with_take_memoization"
@@ -2522,7 +2570,7 @@ area = "querying"
 ruby = "test_find_by_with_take_memoization"
 class = "RelationTest"
 kind = "def"
-status = "untriaged"
+status = "na(R01)"
 
 [[test]]
 id = "relations__test_skip_query_cache"
@@ -2531,7 +2579,7 @@ area = "querying"
 ruby = "test_#skip_query_cache!"
 class = "RelationTest"
 kind = "test"
-status = "untriaged"
+status = "na(R13)"
 
 [[test]]
 id = "relations__test_skip_query_cache_with_an_eager_load"
@@ -2540,7 +2588,7 @@ area = "querying"
 ruby = "test_#skip_query_cache!_with_an_eager_load"
 class = "RelationTest"
 kind = "test"
-status = "untriaged"
+status = "na(R13)"
 
 [[test]]
 id = "relations__test_skip_query_cache_with_a_preload"
@@ -2549,7 +2597,7 @@ area = "querying"
 ruby = "test_#skip_query_cache!_with_a_preload"
 class = "RelationTest"
 kind = "test"
-status = "untriaged"
+status = "na(R13)"
 
 [[test]]
 id = "relations__test_where_with_set"
@@ -2558,7 +2606,7 @@ area = "querying"
 ruby = "test_#where_with_set"
 class = "RelationTest"
 kind = "test"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "relations__test_where_with_empty_set"
@@ -2567,7 +2615,7 @@ area = "querying"
 ruby = "test_#where_with_empty_set"
 class = "RelationTest"
 kind = "test"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "relations__test_method_with_blank_value"
@@ -2576,7 +2624,7 @@ area = "querying"
 ruby = "test_#{method}_with_blank_value"
 class = "RelationTest"
 kind = "test"
-status = "untriaged"
+status = "na(R12)"
 
 [[test]]
 id = "relations__test_multiple_find_or_create_by_within_transactions"
@@ -2585,7 +2633,8 @@ area = "querying"
 ruby = "test_multiple_find_or_create_by_within_transactions"
 class = "CreateOrFindByWithinTransactions"
 kind = "def"
-status = "untriaged"
+status = "port"
+dialects = ["postgres"]
 
 [[test]]
 id = "relations__test_multiple_find_or_create_by_bang_within_transactions"
@@ -2594,7 +2643,8 @@ area = "querying"
 ruby = "test_multiple_find_or_create_by_bang_within_transactions"
 class = "CreateOrFindByWithinTransactions"
 kind = "def"
-status = "untriaged"
+status = "port"
+dialects = ["postgres"]
 
 [[test]]
 id = "relations__test_three_concurrent_find_or_create_by_within_repeatable_read_transactions"
@@ -2603,7 +2653,8 @@ area = "querying"
 ruby = "test_three_concurrent_find_or_create_by_within_repeatable_read_transactions"
 class = "CreateOrFindByWithinTransactions"
 kind = "def"
-status = "untriaged"
+status = "port"
+dialects = ["postgres"]
 
 [[test]]
 id = "relations__test_three_concurrent_find_or_create_by_bang_within_repeatable_read_transactions"
@@ -2612,7 +2663,8 @@ area = "querying"
 ruby = "test_three_concurrent_find_or_create_by_bang_within_repeatable_read_transactions"
 class = "CreateOrFindByWithinTransactions"
 kind = "def"
-status = "untriaged"
+status = "port"
+dialects = ["postgres"]
 
 [[test]]
 id = "relations__test_three_concurrent_find_or_create_by_within_savepoints_in_repeatable_read_transactions"
@@ -2621,7 +2673,8 @@ area = "querying"
 ruby = "test_three_concurrent_find_or_create_by_within_savepoints_in_repeatable_read_transactions"
 class = "CreateOrFindByWithinTransactions"
 kind = "def"
-status = "untriaged"
+status = "port"
+dialects = ["postgres"]
 
 [[test]]
 id = "relations__test_three_concurrent_find_or_create_by_within_read_committed_transactions"
@@ -2630,7 +2683,8 @@ area = "querying"
 ruby = "test_three_concurrent_find_or_create_by_within_read_committed_transactions"
 class = "CreateOrFindByWithinTransactions"
 kind = "def"
-status = "untriaged"
+status = "port"
+dialects = ["postgres"]
 
 [[test]]
 id = "relations__test_three_concurrent_find_or_create_by_bang_within_read_committed_transactions"
@@ -2639,7 +2693,8 @@ area = "querying"
 ruby = "test_three_concurrent_find_or_create_by_bang_within_read_committed_transactions"
 class = "CreateOrFindByWithinTransactions"
 kind = "def"
-status = "untriaged"
+status = "port"
+dialects = ["postgres"]
 
 [[test]]
 id = "relations__test_includes_reports_deprecated_associations"
@@ -2648,7 +2703,7 @@ area = "querying"
 ruby = "test_includes_reports_deprecated_associations"
 class = "DeprecatedAssociationsRelationSimpleTest"
 kind = "test"
-status = "untriaged"
+status = "na(R13)"
 
 [[test]]
 id = "relations__test_eager_load_reports_deprecated_associations"
@@ -2657,7 +2712,7 @@ area = "querying"
 ruby = "test_eager_load_reports_deprecated_associations"
 class = "DeprecatedAssociationsRelationSimpleTest"
 kind = "test"
-status = "untriaged"
+status = "na(R13)"
 
 [[test]]
 id = "relations__test_preload_reports_deprecated_associations"
@@ -2666,7 +2721,7 @@ area = "querying"
 ruby = "test_preload_reports_deprecated_associations"
 class = "DeprecatedAssociationsRelationSimpleTest"
 kind = "test"
-status = "untriaged"
+status = "na(R13)"
 
 [[test]]
 id = "relations__test_extract_associated_reports_deprecated_associations"
@@ -2675,7 +2730,7 @@ area = "querying"
 ruby = "test_extract_associated_reports_deprecated_associations"
 class = "DeprecatedAssociationsRelationSimpleTest"
 kind = "test"
-status = "untriaged"
+status = "na(R13)"
 
 [[test]]
 id = "relations__test_joins_reports_deprecated_associations"
@@ -2684,7 +2739,7 @@ area = "querying"
 ruby = "test_joins_reports_deprecated_associations"
 class = "DeprecatedAssociationsRelationSimpleTest"
 kind = "test"
-status = "untriaged"
+status = "na(R13)"
 
 [[test]]
 id = "relations__test_left_outer_joins_reports_deprecated_associations"
@@ -2693,7 +2748,7 @@ area = "querying"
 ruby = "test_left_outer_joins_reports_deprecated_associations"
 class = "DeprecatedAssociationsRelationSimpleTest"
 kind = "test"
-status = "untriaged"
+status = "na(R13)"
 
 [[test]]
 id = "relations__test_left_joins_reports_deprecated_associations"
@@ -2702,7 +2757,7 @@ area = "querying"
 ruby = "test_left_joins_reports_deprecated_associations"
 class = "DeprecatedAssociationsRelationSimpleTest"
 kind = "test"
-status = "untriaged"
+status = "na(R13)"
 
 [[test]]
 id = "relations__test_associated_reports_deprecated_associations"
@@ -2711,7 +2766,7 @@ area = "querying"
 ruby = "test_associated_reports_deprecated_associations"
 class = "DeprecatedAssociationsRelationSimpleTest"
 kind = "test"
-status = "untriaged"
+status = "na(R13)"
 
 [[test]]
 id = "relations__test_missing_reports_deprecated_associations"
@@ -2720,7 +2775,7 @@ area = "querying"
 ruby = "test_missing_reports_deprecated_associations"
 class = "DeprecatedAssociationsRelationSimpleTest"
 kind = "test"
-status = "untriaged"
+status = "na(R13)"
 
 [[test]]
 id = "relations__test_includes_reports_deprecated_associations_2"
@@ -2729,7 +2784,7 @@ area = "querying"
 ruby = "test_includes_reports_deprecated_associations"
 class = "DeprecatedAssociationsRelationComplexTest"
 kind = "test"
-status = "untriaged"
+status = "na(R13)"
 
 [[test]]
 id = "relations__test_eager_load_reports_deprecated_associations_2"
@@ -2738,7 +2793,7 @@ area = "querying"
 ruby = "test_eager_load_reports_deprecated_associations"
 class = "DeprecatedAssociationsRelationComplexTest"
 kind = "test"
-status = "untriaged"
+status = "na(R13)"
 
 [[test]]
 id = "relations__test_preload_reports_deprecated_associations_2"
@@ -2747,7 +2802,7 @@ area = "querying"
 ruby = "test_preload_reports_deprecated_associations"
 class = "DeprecatedAssociationsRelationComplexTest"
 kind = "test"
-status = "untriaged"
+status = "na(R13)"
 
 [[test]]
 id = "relations__test_joins_reports_deprecated_associations_2"
@@ -2756,7 +2811,7 @@ area = "querying"
 ruby = "test_joins_reports_deprecated_associations"
 class = "DeprecatedAssociationsRelationComplexTest"
 kind = "test"
-status = "untriaged"
+status = "na(R13)"
 
 [[test]]
 id = "relations__test_left_outer_joins_reports_deprecated_associations_2"
@@ -2765,7 +2820,7 @@ area = "querying"
 ruby = "test_left_outer_joins_reports_deprecated_associations"
 class = "DeprecatedAssociationsRelationComplexTest"
 kind = "test"
-status = "untriaged"
+status = "na(R13)"
 
 [[test]]
 id = "relations__test_left_joins_reports_deprecated_associations_2"
@@ -2774,7 +2829,7 @@ area = "querying"
 ruby = "test_left_joins_reports_deprecated_associations"
 class = "DeprecatedAssociationsRelationComplexTest"
 kind = "test"
-status = "untriaged"
+status = "na(R13)"
 
 [[test]]
 id = "relations__test_associated_reports_deprecated_associations_2"
@@ -2783,7 +2838,7 @@ area = "querying"
 ruby = "test_associated_reports_deprecated_associations"
 class = "DeprecatedAssociationsRelationComplexTest"
 kind = "test"
-status = "untriaged"
+status = "na(R13)"
 
 [[test]]
 id = "relations__test_missing_reports_deprecated_associations_2"
@@ -2792,4 +2847,4 @@ area = "querying"
 ruby = "test_missing_reports_deprecated_associations"
 class = "DeprecatedAssociationsRelationComplexTest"
 kind = "test"
-status = "untriaged"
+status = "na(R13)"

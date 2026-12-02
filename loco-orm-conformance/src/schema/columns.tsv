@@ -1,0 +1,1027 @@
+table	column	sqlite_type	pg_type	nullable	default	rust_type
+1_need_quoting	id	integer	bigint	no	auto	Id<T1NeedQuoting>
+1_need_quoting	name	varchar	character varying	yes		Option<String>
+accounts	id	integer	bigint	no	auto	Id<Account>
+accounts	firm_id	integer	bigint	yes		Option<i64>
+accounts	firm_name	varchar	character varying	yes		Option<String>
+accounts	credit_limit	integer	integer	yes		Option<i32>
+accounts	status	varchar	character varying	yes		Option<String>
+accounts	aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa	integer	integer	yes		Option<i32>
+accounts	updated_at	datetime(6)	timestamp(6) without time zone	yes		Option<NaiveDateTime>
+admin_accounts	id	integer	bigint	no	auto	Id<AdminAccount>
+admin_accounts	name	varchar	character varying	yes		Option<String>
+admin_user_jsons	id	integer	bigint	no	auto	Id<AdminUserJson>
+admin_user_jsons	name	varchar	character varying	yes		Option<String>
+admin_user_jsons	settings	varchar(1024)	character varying(1024)	yes		Option<String>
+admin_user_jsons	parent	varchar(1024)	character varying(1024)	yes		Option<String>
+admin_user_jsons	spouse	varchar(1024)	character varying(1024)	yes		Option<String>
+admin_user_jsons	configs	varchar(1024)	character varying(1024)	yes		Option<String>
+admin_user_jsons	preferences	varchar(1024)	character varying(1024)	yes	''::character varying	Option<String>
+admin_user_jsons	json_data	varchar(1024)	character varying(1024)	yes		Option<String>
+admin_user_jsons	json_data_empty	varchar(1024)	character varying(1024)	yes	''::character varying	Option<String>
+admin_user_jsons	params	text	text	yes		Option<String>
+admin_user_jsons	account_id	integer	bigint	yes		Option<i64>
+admin_users	id	integer	bigint	no	auto	Id<AdminUser>
+admin_users	name	varchar	character varying	yes		Option<String>
+admin_users	settings	varchar(1024)	character varying(1024)	yes		Option<String>
+admin_users	parent	varchar(1024)	character varying(1024)	yes		Option<String>
+admin_users	spouse	varchar(1024)	character varying(1024)	yes		Option<String>
+admin_users	configs	varchar(1024)	character varying(1024)	yes		Option<String>
+admin_users	preferences	varchar(1024)	character varying(1024)	yes	''::character varying	Option<String>
+admin_users	json_data	varchar(1024)	character varying(1024)	yes		Option<String>
+admin_users	json_data_empty	varchar(1024)	character varying(1024)	yes	''::character varying	Option<String>
+admin_users	params	text	text	yes		Option<String>
+admin_users	account_id	integer	bigint	yes		Option<i64>
+admin_users	json_options	json	json	yes		Option<Json<serde_json::Value>>
+aircraft	id	integer	bigint	no	auto	Id<Aircraft>
+aircraft	name	varchar	character varying	yes		Option<String>
+aircraft	wheels_count	integer	integer	no	0	i32
+aircraft	wheels_owned_at	datetime(6)	timestamp(6) without time zone	yes		Option<NaiveDateTime>
+aircraft	manufactured_at	datetime(6)	timestamp without time zone	yes	CURRENT_TIMESTAMP	Option<NaiveDateTime>
+ar_internal_metadata	key	varchar	character varying	no		String
+ar_internal_metadata	value	varchar	character varying	yes		Option<String>
+ar_internal_metadata	created_at	datetime(6)	timestamp(6) without time zone	no		NaiveDateTime
+ar_internal_metadata	updated_at	datetime(6)	timestamp(6) without time zone	no		NaiveDateTime
+articles	id	integer	bigint	no	auto	Id<Article>
+articles_magazines	id	integer	bigint	no	auto	Id<ArticlesMagazine>
+articles_magazines	article_id	integer	bigint	yes		Option<i64>
+articles_magazines	magazine_id	integer	bigint	yes		Option<i64>
+articles_tags	id	integer	bigint	no	auto	Id<ArticlesTag>
+articles_tags	article_id	integer	bigint	yes		Option<i64>
+articles_tags	tag_id	integer	bigint	yes		Option<i64>
+attachments	id	integer	bigint	no	auto	Id<Attachment>
+attachments	record_type	varchar	character varying	no		String
+attachments	record_id	integer	bigint	no		i64
+audit_logs	id	integer	bigint	no	auto	Id<AuditLog>
+audit_logs	message	varchar	character varying	no		String
+audit_logs	developer_id	integer	integer	no		i32
+audit_logs	unvalidated_developer_id	integer	integer	yes		Option<i32>
+author_addresses	id	integer	bigint	no	auto	Id<AuthorAddress>
+author_favorites	id	integer	bigint	no	auto	Id<AuthorFavorite>
+author_favorites	author_id	integer	integer	yes		Option<i32>
+author_favorites	favorite_author_id	integer	integer	yes		Option<i32>
+authors	id	integer	bigint	no	auto	Id<Author>
+authors	name	varchar	character varying	no		String
+authors	author_address_id	integer	bigint	yes		Option<i64>
+authors	author_address_extra_id	integer	bigint	yes		Option<i64>
+authors	organization_id	varchar	character varying	yes		Option<String>
+authors	owned_essay_id	varchar	character varying	yes		Option<String>
+authors	published_author_id	integer	integer	yes		Option<i32>
+auto_id_tests	value	integer	integer	yes		Option<i32>
+auto_id_tests	published_at	datetime(6)	timestamp without time zone	yes	CURRENT_TIMESTAMP	Option<NaiveDateTime>
+auto_id_tests	auto_id	integer	bigint	no	auto	i64
+bigint_array	id		bigint	no	auto	Id<BigintArray>
+bigint_array	big_int_data_points		bigint[]	yes		Option<Vec<i64>>
+bigint_array	decimal_array_default		numeric[]	yes	'{1.23,3.45}'::numeric[]	UNMAPPED(numeric without precision/scale (SPEC 2.3 requires decimal(p, s)))
+binaries	id	integer	bigint	no	auto	Id<Binary>
+binaries	name	varchar	character varying	yes		Option<String>
+binaries	data	blob	bytea	yes		Option<Vec<u8>>
+binaries	short_data	blob(2048)	bytea	yes		Option<Vec<u8>>
+binaries	blob_data	blob	bytea	yes		Option<Vec<u8>>
+birds	id	integer	bigint	no	auto	Id<Bird>
+birds	name	varchar	character varying	yes		Option<String>
+birds	color	varchar	character varying	yes		Option<String>
+birds	pirate_id	integer	integer	yes		Option<i32>
+book_identifiers	id	integer	integer	no	auto	Id<BookIdentifier, i32>
+book_identifiers	book_id	integer	bigint	yes		Option<i64>
+book_identifiers	id_type	varchar	character varying	no		String
+book_identifiers	id_value	varchar	character varying	no		String
+books	id	integer	integer	no	auto	Id<Book, i32>
+books	author_id	integer	bigint	yes		Option<i64>
+books	format	varchar	character varying	yes		Option<String>
+books	format_record_id	integer	integer	yes		Option<i32>
+books	format_record_type	varchar	character varying	yes		Option<String>
+books	name	varchar	character varying	yes		Option<String>
+books	status	integer	integer	yes	0	Option<i32>
+books	last_read	integer	integer	yes	0	Option<i32>
+books	nullable_status	integer	integer	yes		Option<i32>
+books	language	integer	integer	yes	0	Option<i32>
+books	author_visibility	integer	integer	yes	0	Option<i32>
+books	illustrator_visibility	integer	integer	yes	0	Option<i32>
+books	font_size	integer	integer	yes	0	Option<i32>
+books	difficulty	integer	integer	yes	0	Option<i32>
+books	rating	float	double precision	yes		Option<f64>
+books	cover	varchar	character varying	yes	'hard'::character varying	Option<String>
+books	symbol_status	varchar	character varying	yes	'proposed'::character varying	Option<String>
+books	isbn	varchar	character varying	yes		Option<String>
+books	external_id	varchar	character varying	yes		Option<String>
+books	original_name	varchar	character varying	yes		Option<String>
+books	published_on	datetime(6)	timestamp(6) without time zone	yes		Option<NaiveDateTime>
+books	boolean_status	boolean	boolean	yes		Option<bool>
+books	tags_count	integer	integer	yes	0	Option<i32>
+books	created_at	datetime(6)	timestamp(6) without time zone	yes		Option<NaiveDateTime>
+books	updated_at	datetime(6)	timestamp(6) without time zone	yes		Option<NaiveDateTime>
+books	updated_on	date	date	yes		Option<Date>
+booleans	id	integer	bigint	no	auto	Id<Boolean>
+booleans	value	boolean	boolean	yes		Option<bool>
+booleans	has_fun	boolean	boolean	no	false	bool
+branches	id	integer	bigint	no	auto	Id<Branch>
+branches	branch_id	integer	bigint	yes		Option<i64>
+bulbs	ID	integer	bigint	no	auto	Id<Bulb>
+bulbs	car_id	integer	integer	yes		Option<i32>
+bulbs	name	varchar	character varying	yes		Option<String>
+bulbs	frickinawesome	boolean	boolean	yes	false	Option<bool>
+bulbs	color	varchar	character varying	yes		Option<String>
+cake_designers	id	integer	bigint	no	auto	Id<CakeDesigner>
+CamelCase	id	integer	bigint	no	auto	Id<CamelCase>
+CamelCase	name	varchar	character varying	yes		Option<String>
+carriers	id	integer	bigint	no	auto	Id<Carrier>
+cars	id	integer	bigint	no	auto	Id<Car>
+cars	person_id	integer	bigint	yes		Option<i64>
+cars	name	varchar	character varying	yes		Option<String>
+cars	engines_count	integer	integer	yes		Option<i32>
+cars	wheels_count	integer	integer	no	0	i32
+cars	wheels_owned_at	datetime(6)	timestamp(6) without time zone	yes		Option<NaiveDateTime>
+cars	bulbs_count	integer	integer	yes		Option<i32>
+cars	custom_tires_count	integer	integer	yes		Option<i32>
+cars	lock_version	integer	integer	no	0	i32
+cars	created_at	datetime(6)	timestamp(6) without time zone	no		NaiveDateTime
+cars	updated_at	datetime(6)	timestamp(6) without time zone	no		NaiveDateTime
+carts	id	bigint	bigint	no		i64
+carts	shop_id	bigint	bigint	no		i64
+carts	title	varchar	character varying	yes		Option<String>
+categories	id	integer	bigint	no	auto	Id<Category>
+categories	name	varchar	character varying	no		String
+categories	type	varchar	character varying	yes		Option<String>
+categories	categorizations_count	integer	integer	yes		Option<i32>
+categories_posts	id	integer	bigint	no	auto	Id<CategoriesPost>
+categories_posts	category_id	integer	integer	no		i32
+categories_posts	post_id	integer	integer	no		i32
+categorizations	id	integer	bigint	no	auto	Id<Categorization>
+categorizations	category_id	integer	integer	yes		Option<i32>
+categorizations	named_category_name	varchar	character varying	yes		Option<String>
+categorizations	post_id	integer	integer	yes		Option<i32>
+categorizations	author_id	integer	integer	yes		Option<i32>
+categorizations	special	boolean	boolean	yes		Option<bool>
+chat_messages	id		uuid	no	gen_random_uuid()	Uuid
+chat_messages	content		text	yes		Option<String>
+chat_messages_custom_pk	message_id		uuid	no	public.uuid_generate_v4()	Uuid
+chat_messages_custom_pk	content		text	yes		Option<String>
+chefs	id	integer	bigint	no	auto	Id<Chef>
+chefs	employable_id	integer	integer	yes		Option<i32>
+chefs	employable_type	varchar	character varying	yes		Option<String>
+chefs	department_id	integer	integer	yes		Option<i32>
+chefs	employable_list_type	varchar	character varying	yes		Option<String>
+chefs	employable_list_id	integer	integer	yes		Option<i32>
+chefs	created_at	datetime(6)	timestamp(6) without time zone	no		NaiveDateTime
+chefs	updated_at	datetime(6)	timestamp(6) without time zone	no		NaiveDateTime
+circles	id	integer	bigint	no	auto	Id<Circle>
+citations	id	integer	bigint	no	auto	Id<Citation>
+citations	book1_id	integer	bigint	yes		Option<i64>
+citations	book2_id	integer	bigint	yes		Option<i64>
+citations	citation_id	integer	bigint	yes		Option<i64>
+clothing_items	id	integer	bigint	no	auto	Id<ClothingItem>
+clothing_items	clothing_type	varchar	character varying	yes		Option<String>
+clothing_items	color	varchar	character varying	yes		Option<String>
+clothing_items	type	varchar	character varying	yes		Option<String>
+clothing_items	size	varchar	character varying	yes		Option<String>
+clothing_items	description	text	text	yes		Option<String>
+clubs	id	integer	bigint	no	auto	Id<Club>
+clubs	name	varchar	character varying	yes		Option<String>
+clubs	category_id	integer	integer	yes		Option<i32>
+cold_jokes	id	integer	bigint	no	auto	Id<ColdJoke>
+cold_jokes	cold_name	varchar	character varying	yes		Option<String>
+collections	id	integer	bigint	no	auto	Id<Collection>
+collections	name	varchar	character varying	yes		Option<String>
+colnametests	id	integer	bigint	no	auto	Id<Colnametest>
+colnametests	references	integer	integer	no		i32
+columns	id	integer	bigint	no	auto	Id<Column>
+columns	record_id	integer	bigint	yes		Option<i64>
+comment_overlapping_counter_caches	id	integer	bigint	no	auto	Id<CommentOverlappingCounterCach>
+comment_overlapping_counter_caches	user_comments_count_id	integer	integer	yes		Option<i32>
+comment_overlapping_counter_caches	post_comments_count_id	integer	integer	yes		Option<i32>
+comment_overlapping_counter_caches	commentable_type	varchar	character varying	yes		Option<String>
+comment_overlapping_counter_caches	commentable_id	integer	bigint	yes		Option<i64>
+comments	id	integer	bigint	no	auto	Id<Comment>
+comments	post_id	integer	integer	no		i32
+comments	body	text	text	no		String
+comments	type	varchar	character varying	yes		Option<String>
+comments	label	integer	integer	yes	0	Option<i32>
+comments	tags_count	integer	integer	yes	0	Option<i32>
+comments	children_count	integer	integer	yes	0	Option<i32>
+comments	parent_id	integer	integer	yes		Option<i32>
+comments	author_type	varchar	character varying	yes		Option<String>
+comments	author_id	integer	bigint	yes		Option<i64>
+comments	resource_id	varchar	character varying	yes		Option<String>
+comments	resource_type	varchar	character varying	yes		Option<String>
+comments	origin_id	integer	integer	yes		Option<i32>
+comments	origin_type	varchar	character varying	yes		Option<String>
+comments	developer_id	integer	integer	yes		Option<i32>
+comments	updated_at	datetime(6)	timestamp(6) without time zone	yes		Option<NaiveDateTime>
+comments	deleted_at	datetime(6)	timestamp(6) without time zone	yes		Option<NaiveDateTime>
+comments	comments	integer	integer	yes		Option<i32>
+comments	company	integer	integer	yes		Option<i32>
+companies	id	integer	bigint	no	auto	Id<Company>
+companies	type	varchar	character varying	yes		Option<String>
+companies	firm_id	integer	bigint	yes		Option<i64>
+companies	firm_name	varchar	character varying	yes		Option<String>
+companies	name	varchar	character varying	yes		Option<String>
+companies	client_of	bigint	bigint	yes		Option<i64>
+companies	rating	bigint	bigint	yes	1	Option<i64>
+companies	account_id	integer	integer	yes		Option<i32>
+companies	description	varchar	character varying	yes	''::character varying	Option<String>
+companies	status	integer	integer	yes	0	Option<i32>
+computers	id	integer	bigint	no	auto	Id<Computer>
+computers	system	varchar	character varying	yes		Option<String>
+computers	developer	integer	integer	no		i32
+computers	extendedWarranty	integer	integer	no		i32
+computers	timezone	integer	integer	yes		Option<i32>
+computers	created_at	datetime(6)	timestamp(6) without time zone	no		NaiveDateTime
+computers	updated_at	datetime(6)	timestamp(6) without time zone	no		NaiveDateTime
+computers_developers	computer_id	integer	bigint	yes		Option<i64>
+computers_developers	developer_id	integer	bigint	yes		Option<i64>
+computers_developers	created_at	datetime(6)	timestamp(6) without time zone	no		NaiveDateTime
+computers_developers	updated_at	datetime(6)	timestamp(6) without time zone	no		NaiveDateTime
+content	id	integer	bigint	no	auto	Id<Content>
+content	title	varchar	character varying	yes		Option<String>
+content	book_id	integer	bigint	yes		Option<i64>
+content	book_destroy_async_id	integer	bigint	yes		Option<i64>
+content_positions	id	integer	bigint	no	auto	Id<ContentPosition>
+content_positions	content_id	integer	integer	yes		Option<i32>
+contracts	id	integer	bigint	no	auto	Id<Contract>
+contracts	developer_id	integer	bigint	yes		Option<i64>
+contracts	company_id	integer	bigint	yes		Option<i64>
+contracts	metadata	varchar	character varying	yes		Option<String>
+contracts	count	integer	integer	yes		Option<i32>
+countries	country_id	varchar	character varying	no		String
+countries	name	varchar	character varying	yes		Option<String>
+countries_treaties	country_id	varchar	character varying	no		String
+countries_treaties	treaty_id	varchar	character varying	no		String
+cpk_authors	id	integer	bigint	no	auto	Id<CpkAuthor>
+cpk_authors	name	varchar	character varying	yes		Option<String>
+cpk_books	author_id	integer	integer	no		i32
+cpk_books	id	integer	integer	no		i32
+cpk_books	title	varchar	character varying	yes		Option<String>
+cpk_books	revision	integer	integer	yes		Option<i32>
+cpk_books	order_id	integer	integer	yes		Option<i32>
+cpk_books	shop_id	integer	integer	yes		Option<i32>
+cpk_car_reviews	id	integer	bigint	no	auto	Id<CpkCarReview>
+cpk_car_reviews	car_make	varchar	character varying	no		String
+cpk_car_reviews	car_model	varchar	character varying	no		String
+cpk_car_reviews	comment	text	text	yes		Option<String>
+cpk_car_reviews	rating	integer	integer	yes		Option<i32>
+cpk_cars	make	varchar	character varying	no		String
+cpk_cars	model	varchar	character varying	no		String
+cpk_chapters	author_id	integer	integer	no		i32
+cpk_chapters	id	integer	integer	no		i32
+cpk_chapters	book_id	integer	integer	yes		Option<i32>
+cpk_chapters	title	varchar	character varying	yes		Option<String>
+cpk_comments	id	integer	bigint	no	auto	Id<CpkComment>
+cpk_comments	commentable_title	varchar	character varying	yes		Option<String>
+cpk_comments	commentable_author	varchar	character varying	yes		Option<String>
+cpk_comments	commentable_type	varchar	character varying	yes		Option<String>
+cpk_comments	text	text	text	yes		Option<String>
+cpk_order_agreements	id	integer	bigint	no	auto	Id<CpkOrderAgreement>
+cpk_order_agreements	order_id	integer	integer	yes		Option<i32>
+cpk_order_agreements	signature	varchar	character varying	yes		Option<String>
+cpk_order_tags	order_id	integer	integer	no		i32
+cpk_order_tags	tag_id	integer	integer	no		i32
+cpk_order_tags	attached_by	varchar	character varying	yes		Option<String>
+cpk_order_tags	attached_reason	varchar	character varying	yes		Option<String>
+cpk_orders	id	integer	bigint	no	auto	Id<CpkOrder>
+cpk_orders	shop_id	integer	integer	yes		Option<i32>
+cpk_orders	status	varchar	character varying	yes		Option<String>
+cpk_orders	books_count	integer	integer	yes	0	Option<i32>
+cpk_orders	created_at	datetime(6)	timestamp(6) without time zone	no		NaiveDateTime
+cpk_orders	updated_at	datetime(6)	timestamp(6) without time zone	no		NaiveDateTime
+cpk_postgresql_identity_table	another_id		integer	no		i32
+cpk_postgresql_identity_table	id		integer	no	auto	i32
+cpk_posts	title	varchar	character varying	no		String
+cpk_posts	author	varchar	character varying	no		String
+cpk_posts_tags	id	integer	bigint	no	auto	Id<CpkPostsTag>
+cpk_posts_tags	post_title	varchar	character varying	yes		Option<String>
+cpk_posts_tags	post_author	varchar	character varying	yes		Option<String>
+cpk_posts_tags	tag_id	integer	integer	yes		Option<i32>
+cpk_reviews	id	integer	bigint	no	auto	Id<CpkReview>
+cpk_reviews	author_id	integer	integer	yes		Option<i32>
+cpk_reviews	number	integer	integer	yes		Option<i32>
+cpk_reviews	rating	integer	integer	yes		Option<i32>
+cpk_reviews	comment	varchar	character varying	yes		Option<String>
+cpk_tags	id	integer	bigint	no	auto	Id<CpkTag>
+cpk_tags	name	varchar	character varying	no		String
+customer_carriers	id	integer	bigint	no	auto	Id<CustomerCarrier>
+customer_carriers	customer_id	integer	bigint	yes		Option<i64>
+customer_carriers	carrier_id	integer	bigint	yes		Option<i64>
+customers	id	integer	bigint	no	auto	Id<Customer>
+customers	name	varchar	character varying	yes		Option<String>
+customers	balance	integer	integer	yes	0	Option<i32>
+customers	address_street	varchar	character varying	yes		Option<String>
+customers	address_city	varchar	character varying	yes		Option<String>
+customers	address_country	varchar	character varying	yes		Option<String>
+customers	gps_location	varchar	character varying	yes		Option<String>
+dashboards	dashboard_id	varchar	character varying	yes		Option<String>
+dashboards	name	varchar	character varying	yes		Option<String>
+defaults	id	integer	bigint	no	auto	Id<Default>
+defaults	virtual_stored_number		integer	yes		Option<i32>
+defaults	random_number	integer	integer	yes	(random() * (100)::double precision)	Option<i32>
+defaults	ruby_on_rails	varchar	character varying	yes	concat('Ruby ', 'on ', 'Rails')	Option<String>
+defaults	modified_date	date	date	yes	CURRENT_DATE	Option<Date>
+defaults	modified_date_function	date	date	yes	now()	Option<Date>
+defaults	fixed_date	date	date	yes	'2004-01-01'::date	Option<Date>
+defaults	modified_time	datetime(6)	timestamp(6) without time zone	yes	CURRENT_TIMESTAMP	Option<NaiveDateTime>
+defaults	modified_time_without_precision	datetime	timestamp without time zone	yes	CURRENT_TIMESTAMP	Option<NaiveDateTime>
+defaults	modified_time_with_precision_0	datetime(0)	timestamp(0) without time zone	yes	CURRENT_TIMESTAMP	Option<NaiveDateTime>
+defaults	modified_time_function	datetime(6)	timestamp(6) without time zone	yes	now()	Option<NaiveDateTime>
+defaults	fixed_time	datetime(6)	timestamp(6) without time zone	yes	'2004-01-01 00:00:00'::timestamp without time zone	Option<NaiveDateTime>
+defaults	fixed_time_with_time_zone		timestamp with time zone	yes	'2004-01-01 00:00:00+00'::timestamp with time zone	Option<Timestamp>
+defaults	char1	char(1)	character(1)	yes	'Y'::bpchar	Option<String>
+defaults	char2	varchar(50)	character varying(50)	yes	'a varchar field'::character varying	Option<String>
+defaults	char3	text	text	yes	'a text field'::text	Option<String>
+defaults	bigint_default		bigint	yes	(0)::bigint	Option<i64>
+defaults	binary_default_function		bytea	yes	convert_to('A'::text, 'UTF8'::name)	Option<Vec<u8>>
+defaults	multiline_default	text	text	yes	'--- []\n\n'::text	Option<String>
+departments	id	integer	bigint	no	auto	Id<Department>
+departments	hotel_id	integer	integer	yes		Option<i32>
+destroy_async_parent_soft_deletes	id	integer	bigint	no	auto	Id<DestroyAsyncParentSoftDelete>
+destroy_async_parent_soft_deletes	tags_count	integer	integer	yes	0	Option<i32>
+destroy_async_parent_soft_deletes	deleted	boolean	boolean	yes		Option<bool>
+destroy_async_parents	parent_id	integer	bigint	no	auto	i64
+destroy_async_parents	name	varchar	character varying	yes		Option<String>
+destroy_async_parents	tags_count	integer	integer	yes	0	Option<i32>
+developers	id	integer	bigint	no	auto	Id<Developer>
+developers	name	varchar	character varying	yes		Option<String>
+developers	first_name	varchar	character varying	yes		Option<String>
+developers	salary	integer	integer	yes	70000	Option<i32>
+developers	firm_id	integer	bigint	yes		Option<i64>
+developers	mentor_id	integer	integer	yes		Option<i32>
+developers	legacy_created_at	datetime(6)	timestamp(6) without time zone	yes		Option<NaiveDateTime>
+developers	legacy_updated_at	datetime(6)	timestamp(6) without time zone	yes		Option<NaiveDateTime>
+developers	legacy_created_on	datetime(6)	timestamp(6) without time zone	yes		Option<NaiveDateTime>
+developers	legacy_updated_on	datetime(6)	timestamp(6) without time zone	yes		Option<NaiveDateTime>
+developers_projects	developer_id	integer	integer	no		i32
+developers_projects	project_id	integer	integer	no		i32
+developers_projects	joined_on	date	date	yes		Option<Date>
+developers_projects	access_level	integer	integer	yes	1	Option<i32>
+discounts	id	integer	bigint	no	auto	Id<Discount>
+discounts	amount	integer	integer	yes		Option<i32>
+dl_keyed_belongs_to_soft_deletes	id	integer	bigint	no	auto	Id<DlKeyedBelongsToSoftDelete>
+dl_keyed_belongs_to_soft_deletes	destroy_async_parent_soft_delete_id	integer	bigint	yes		Option<i64>
+dl_keyed_belongs_to_soft_deletes	deleted	boolean	boolean	yes		Option<bool>
+dl_keyed_belongs_tos	belongs_key	integer	bigint	no	auto	i64
+dl_keyed_belongs_tos	destroy_async_parent_id	integer	bigint	yes		Option<i64>
+dl_keyed_has_manies	many_key	integer	bigint	no	auto	i64
+dl_keyed_has_manies	destroy_async_parent_id	integer	bigint	yes		Option<i64>
+dl_keyed_has_many_throughs	through_key	integer	bigint	no	auto	i64
+dl_keyed_has_ones	has_one_key	integer	bigint	no	auto	i64
+dl_keyed_has_ones	destroy_async_parent_id	integer	bigint	yes		Option<i64>
+dl_keyed_has_ones	destroy_async_parent_soft_delete_id	integer	bigint	yes		Option<i64>
+dl_keyed_joins	joins_key	integer	bigint	no	auto	i64
+dl_keyed_joins	destroy_async_parent_id	integer	bigint	yes		Option<i64>
+dl_keyed_joins	dl_keyed_has_many_through_id	integer	bigint	yes		Option<i64>
+dog_lovers	id	integer	bigint	no	auto	Id<DogLover>
+dog_lovers	trained_dogs_count	integer	integer	yes	0	Option<i32>
+dog_lovers	bred_dogs_count	integer	integer	yes	0	Option<i32>
+dog_lovers	dogs_count	integer	integer	yes	0	Option<i32>
+dogs	id	integer	bigint	no	auto	Id<Dog>
+dogs	trainer_id	integer	integer	yes		Option<i32>
+dogs	breeder_id	integer	integer	yes		Option<i32>
+dogs	dog_lover_id	integer	integer	yes		Option<i32>
+dogs	alias	varchar	character varying	yes		Option<String>
+doubloons	id	integer	bigint	no	auto	Id<Doubloon>
+doubloons	pirate_id	integer	integer	yes		Option<i32>
+doubloons	weight	integer	integer	yes		Option<i32>
+drink_designers	id	integer	bigint	no	auto	Id<DrinkDesigner>
+drink_designers	name	varchar	character varying	yes		Option<String>
+edges	source_id	integer	integer	no		i32
+edges	sink_id	integer	integer	no		i32
+editors	id	integer	bigint	no	auto	Id<Editor>
+editors	name	varchar	character varying	yes		Option<String>
+editorships	id	integer	bigint	no	auto	Id<Editorship>
+editorships	publication_id	varchar	character varying	yes		Option<String>
+editorships	editor_id	varchar	character varying	yes		Option<String>
+electrons	id	integer	bigint	no	auto	Id<Electron>
+electrons	molecule_id	integer	integer	yes		Option<i32>
+electrons	name	varchar	character varying	yes		Option<String>
+encrypted_books	id	integer	integer	no	auto	Id<EncryptedBook, i32>
+encrypted_books	author_id	integer	bigint	yes		Option<i64>
+encrypted_books	format	varchar	character varying	yes		Option<String>
+encrypted_books	name	varchar(1024)	character varying(1024)	yes	'<untitled>'::character varying	Option<String>
+encrypted_books	original_name	varchar	character varying	yes		Option<String>
+encrypted_books	logo	blob	bytea	yes		Option<Vec<u8>>
+encrypted_books	metadata	json	json	yes		Option<Json<serde_json::Value>>
+encrypted_books	created_at	datetime(6)	timestamp(6) without time zone	yes		Option<NaiveDateTime>
+encrypted_books	updated_at	datetime(6)	timestamp(6) without time zone	yes		Option<NaiveDateTime>
+engines	id	integer	bigint	no	auto	Id<Engine>
+engines	car_id	integer	bigint	yes		Option<i64>
+enrollments	id	integer	bigint	no	auto	Id<Enrollment>
+enrollments	program_id	integer	integer	yes		Option<i32>
+enrollments	member_id	integer	integer	yes		Option<i32>
+entrants	id	integer	bigint	no	auto	Id<Entrant>
+entrants	name	varchar	character varying	no		String
+entrants	course_id	integer	integer	no		i32
+entries	id	integer	bigint	no	auto	Id<Entry>
+entries	entryable_type	varchar	character varying	no		String
+entries	entryable_id	integer	integer	no		i32
+entries	account_id	integer	integer	no		i32
+entries	updated_at	datetime(6)	timestamp(6) without time zone	yes		Option<NaiveDateTime>
+essays	id	integer	bigint	no	auto	Id<Essay>
+essays	type	varchar	character varying	yes		Option<String>
+essays	name	varchar	character varying	yes		Option<String>
+essays	writer_id	varchar	character varying	yes		Option<String>
+essays	writer_type	varchar	character varying	yes		Option<String>
+essays	category_id	varchar	character varying	yes		Option<String>
+essays	author_id	varchar	character varying	yes		Option<String>
+essays	book_id	integer	bigint	yes		Option<i64>
+events	id	integer	bigint	no	auto	Id<Event>
+events	title	varchar(5)	character varying(5)	yes		Option<String>
+eyes	id	integer	bigint	no	auto	Id<Eye>
+faces	id	integer	bigint	no	auto	Id<Face>
+faces	description	varchar	character varying	yes		Option<String>
+faces	human_id	integer	integer	yes		Option<i32>
+faces	polymorphic_human_id	integer	integer	yes		Option<i32>
+faces	polymorphic_human_type	varchar	character varying	yes		Option<String>
+faces	poly_human_without_inverse_id	integer	integer	yes		Option<i32>
+faces	poly_human_without_inverse_type	varchar	character varying	yes		Option<String>
+faces	puzzled_polymorphic_human_id	integer	integer	yes		Option<i32>
+faces	puzzled_polymorphic_human_type	varchar	character varying	yes		Option<String>
+faces	super_human_type	varchar	character varying	yes		Option<String>
+faces	super_human_id	integer	bigint	yes		Option<i64>
+families	id	integer	bigint	no	auto	Id<Family>
+family_trees	id	integer	bigint	no	auto	Id<FamilyTree>
+family_trees	family_id	integer	bigint	yes		Option<i64>
+family_trees	member_id	integer	bigint	yes		Option<i64>
+family_trees	token	varchar	character varying	yes		Option<String>
+fk_object_to_point_tos	id	integer	bigint	no	auto	Id<FkObjectToPointTo>
+fk_pointing_to_non_existent_objects	id	integer	bigint	no	auto	Id<FkPointingToNonExistentObject>
+fk_pointing_to_non_existent_objects	fk_object_to_point_to_id	integer	bigint	no		i64
+fk_test_has_fk	id	integer	bigint	no	auto	Id<FkTestHasFk>
+fk_test_has_fk	fk_id	integer	bigint	no		i64
+fk_test_has_pk	pk_id	integer	bigint	no	auto	i64
+friendships	id	integer	bigint	no	auto	Id<Friendship>
+friendships	friend_id	integer	integer	yes		Option<i32>
+friendships	follower_id	integer	integer	yes		Option<i32>
+frogs	id	integer	bigint	no	auto	Id<Frog>
+frogs	name	varchar	character varying	yes		Option<String>
+funny_jokes	id	integer	bigint	no	auto	Id<FunnyJoke>
+funny_jokes	name	varchar	character varying	yes		Option<String>
+goofy_string_id	id	varchar	character varying	no		String
+goofy_string_id	info	varchar	character varying	yes		Option<String>
+guids	id	integer	bigint	no	auto	Id<Guid>
+guids	key	varchar	character varying	yes		Option<String>
+guitars	id	integer	bigint	no	auto	Id<Guitar>
+guitars	color	varchar	character varying	yes		Option<String>
+hardbacks	id	integer	bigint	no	auto	Id<Hardback>
+having	id	integer	bigint	no	auto	Id<Having>
+having	where	varchar	character varying	yes		Option<String>
+hotels	id	integer	bigint	no	auto	Id<Hotel>
+humans	id	integer	bigint	no	auto	Id<Human>
+humans	name	varchar	character varying	yes		Option<String>
+images	id	integer	bigint	no	auto	Id<Image>
+images	imageable_identifier	integer	integer	yes		Option<i32>
+images	imageable_class	varchar	character varying	yes		Option<String>
+inept_wizards	id	integer	bigint	no	auto	Id<IneptWizard>
+inept_wizards	name	varchar	character varying	no		String
+inept_wizards	city	varchar	character varying	no		String
+inept_wizards	type	varchar	character varying	yes		Option<String>
+integer_limits	id	integer	bigint	no	auto	Id<IntegerLimit>
+integer_limits	c_int_without_limit	integer	integer	yes		Option<i32>
+integer_limits	c_int_1	integer(1)	smallint	yes		Option<i16>
+integer_limits	c_int_2	integer(2)	smallint	yes		Option<i16>
+integer_limits	c_int_3	integer(3)	integer	yes		Option<i32>
+integer_limits	c_int_4	integer(4)	integer	yes		Option<i32>
+integer_limits	c_int_5	integer(5)	bigint	yes		Option<i64>
+integer_limits	c_int_6	integer(6)	bigint	yes		Option<i64>
+integer_limits	c_int_7	integer(7)	bigint	yes		Option<i64>
+integer_limits	c_int_8	integer(8)	bigint	yes		Option<i64>
+interests	id	integer	bigint	no	auto	Id<Interest>
+interests	topic	varchar	character varying	yes		Option<String>
+interests	human_id	integer	integer	yes		Option<i32>
+interests	polymorphic_human_id	integer	integer	yes		Option<i32>
+interests	polymorphic_human_type	varchar	character varying	yes		Option<String>
+interests	zine_id	integer	integer	yes		Option<i32>
+invoices	id	integer	bigint	no	auto	Id<Invoice>
+invoices	balance	integer	integer	yes		Option<i32>
+invoices	updated_at	datetime(6)	timestamp(6) without time zone	yes		Option<NaiveDateTime>
+iris	id	integer	bigint	no	auto	Id<Iris>
+iris	eye_id	integer	bigint	yes		Option<i64>
+iris	color	varchar	character varying	yes		Option<String>
+items	id	integer	bigint	no	auto	Id<Item>
+items	name	varchar	character varying	yes		Option<String>
+jobs	id	integer	bigint	no	auto	Id<Job>
+jobs	ideal_reference_id	integer	integer	yes		Option<i32>
+jobs_pool	job_id	integer	bigint	no		i64
+jobs_pool	user_id	integer	bigint	no		i64
+keyboards	key_number	integer	bigint	no	auto	i64
+keyboards	name	varchar	character varying	yes		Option<String>
+kitchens	id	integer	bigint	no	auto	Id<Kitchen>
+legacy_things	id	integer	bigint	no	auto	Id<LegacyThing>
+legacy_things	tps_report_number	integer	integer	yes		Option<i32>
+legacy_things	version	integer	integer	no	0	i32
+lessons	id	integer	bigint	no	auto	Id<Lesson>
+lessons	name	varchar	character varying	yes		Option<String>
+lessons_students	lesson_id	integer	bigint	yes		Option<i64>
+lessons_students	student_id	integer	bigint	yes		Option<i64>
+limitless_fields	id		bigint	no	auto	Id<LimitlessField>
+limitless_fields	binary		bytea	yes		Option<Vec<u8>>
+limitless_fields	text		text	yes		Option<String>
+line_item_discount_applications	id	integer	bigint	no	auto	Id<LineItemDiscountApplication>
+line_item_discount_applications	line_item_id	integer	integer	yes		Option<i32>
+line_item_discount_applications	discount_id	integer	integer	yes		Option<i32>
+line_items	id	integer	bigint	no	auto	Id<LineItem>
+line_items	invoice_id	integer	integer	yes		Option<i32>
+line_items	amount	integer	integer	yes		Option<i32>
+lint_models	id	integer	bigint	no	auto	Id<LintModel>
+lions	id	integer	bigint	no	auto	Id<Lion>
+lions	gender	integer	integer	yes		Option<i32>
+lions	is_vegetarian	boolean	boolean	yes	false	Option<bool>
+liquid	id	integer	bigint	no	auto	Id<Liquid>
+liquid	name	varchar	character varying	yes		Option<String>
+lock_without_defaults	id	integer	bigint	no	auto	Id<LockWithoutDefault>
+lock_without_defaults	title	varchar	character varying	yes		Option<String>
+lock_without_defaults	lock_version	integer	integer	yes		Option<i32>
+lock_without_defaults	created_at	datetime(6)	timestamp(6) without time zone	yes		Option<NaiveDateTime>
+lock_without_defaults	updated_at	datetime(6)	timestamp(6) without time zone	yes		Option<NaiveDateTime>
+lock_without_defaults_cust	id	integer	bigint	no	auto	Id<LockWithoutDefaultsCust>
+lock_without_defaults_cust	title	varchar	character varying	yes		Option<String>
+lock_without_defaults_cust	custom_lock_version	integer	integer	yes		Option<i32>
+lock_without_defaults_cust	created_at	datetime(6)	timestamp(6) without time zone	yes		Option<NaiveDateTime>
+lock_without_defaults_cust	updated_at	datetime(6)	timestamp(6) without time zone	yes		Option<NaiveDateTime>
+magazines	id	integer	bigint	no	auto	Id<Magazine>
+mateys	pirate_id	integer	integer	yes		Option<i32>
+mateys	target_id	integer	integer	yes		Option<i32>
+mateys	weight	integer	integer	yes		Option<i32>
+measurements	city_id		character varying	no		String
+measurements	logdate		date	no		Date
+measurements	peaktemp		integer	yes		Option<i32>
+measurements	unitsales		integer	yes		Option<i32>
+measurements_concepcion	city_id		character varying	no		String
+measurements_concepcion	logdate		date	no		Date
+measurements_concepcion	peaktemp		integer	yes		Option<i32>
+measurements_concepcion	unitsales		integer	yes		Option<i32>
+measurements_toronto	city_id		character varying	no		String
+measurements_toronto	logdate		date	no		Date
+measurements_toronto	peaktemp		integer	yes		Option<i32>
+measurements_toronto	unitsales		integer	yes		Option<i32>
+member_details	id	integer	bigint	no	auto	Id<MemberDetail>
+member_details	member_id	integer	integer	yes		Option<i32>
+member_details	organization_id	integer	integer	yes		Option<i32>
+member_details	extra_data	varchar	character varying	yes		Option<String>
+member_friends	member_id	integer	integer	yes		Option<i32>
+member_friends	friend_id	integer	integer	yes		Option<i32>
+member_types	id	integer	bigint	no	auto	Id<MemberType>
+member_types	name	varchar	character varying	yes		Option<String>
+members	id	integer	bigint	no	auto	Id<Member>
+members	name	varchar	character varying	yes		Option<String>
+members	member_type_id	integer	bigint	yes		Option<i64>
+members	admittable_type	varchar	character varying	yes		Option<String>
+members	admittable_id	integer	bigint	yes		Option<i64>
+memberships	id	integer	bigint	no	auto	Id<Membership>
+memberships	joined_on	datetime(6)	timestamp(6) without time zone	yes		Option<NaiveDateTime>
+memberships	club_id	integer	integer	yes		Option<i32>
+memberships	member_id	integer	integer	yes		Option<i32>
+memberships	favorite	boolean	boolean	yes	false	Option<bool>
+memberships	type	integer	integer	yes		Option<i32>
+memberships	created_at	datetime(6)	timestamp(6) without time zone	yes		Option<NaiveDateTime>
+memberships	updated_at	datetime(6)	timestamp(6) without time zone	yes		Option<NaiveDateTime>
+mentors	id	integer	bigint	no	auto	Id<Mentor>
+mentors	name	varchar	character varying	yes		Option<String>
+messages	id	integer	bigint	no	auto	Id<Message>
+messages	subject	varchar	character varying	yes		Option<String>
+messages	updated_at	datetime(6)	timestamp(6) without time zone	yes		Option<NaiveDateTime>
+mice	id	integer	bigint	no	auto	Id<Mice>
+mice	name	varchar	character varying	yes		Option<String>
+minimalistics	id	integer	bigint	no	auto	Id<Minimalistic>
+minimalistics	expires_at	bigint	bigint	yes		Option<i64>
+minivans	minivan_id	varchar	character varying	yes		Option<String>
+minivans	name	varchar	character varying	yes		Option<String>
+minivans	speedometer_id	varchar	character varying	yes		Option<String>
+minivans	color	varchar	character varying	yes		Option<String>
+mixed_case_monkeys	monkeyID	integer	bigint	no	auto	i64
+mixed_case_monkeys	fleaCount	integer	integer	yes		Option<i32>
+mixins	id	integer	bigint	no	auto	Id<Mixin>
+mixins	parent_id	integer	integer	yes		Option<i32>
+mixins	pos	integer	integer	yes		Option<i32>
+mixins	created_at	datetime(6)	timestamp(6) without time zone	yes		Option<NaiveDateTime>
+mixins	updated_at	datetime(6)	timestamp(6) without time zone	yes		Option<NaiveDateTime>
+mixins	lft	integer	integer	yes		Option<i32>
+mixins	rgt	integer	integer	yes		Option<i32>
+mixins	root_id	integer	integer	yes		Option<i32>
+mixins	type	varchar	character varying	yes		Option<String>
+molecules	id	integer	bigint	no	auto	Id<Molecule>
+molecules	liquid_id	integer	integer	yes		Option<i32>
+molecules	name	varchar	character varying	yes		Option<String>
+movies	movieid	integer	bigint	no	auto	i64
+movies	name	varchar	character varying	yes		Option<String>
+nodes	id	integer	bigint	no	auto	Id<Node>
+nodes	tree_id	integer	integer	yes		Option<i32>
+nodes	parent_id	integer	integer	yes		Option<i32>
+nodes	name	varchar	character varying	yes		Option<String>
+nodes	updated_at	datetime(6)	timestamp(6) without time zone	yes		Option<NaiveDateTime>
+non_poly_ones	id	integer	bigint	no	auto	Id<NonPolyOne>
+non_poly_twos	id	integer	bigint	no	auto	Id<NonPolyTwo>
+non_primary_keys	id	integer	integer	yes		Option<i32>
+non_primary_keys	created_at	datetime(6)	timestamp(6) without time zone	yes		Option<NaiveDateTime>
+notifications	id	integer	bigint	no	auto	Id<Notification>
+notifications	message	varchar	character varying	yes		Option<String>
+numeric_data	id	integer	bigint	no	auto	Id<NumericData>
+numeric_data	bank_balance	decimal(10,2)	numeric(10,2)	yes		Option<Decimal>
+numeric_data	big_bank_balance	decimal(15,2)	numeric(15,2)	yes		Option<Decimal>
+numeric_data	unscaled_bank_balance	decimal(10)	numeric(10,0)	yes		Option<Decimal>
+numeric_data	world_population	decimal(20,0)	numeric(20,0)	yes		Option<Decimal>
+numeric_data	my_house_population	decimal(2,0)	numeric(2,0)	yes		Option<Decimal>
+numeric_data	decimal_number	decimal	numeric	yes		UNMAPPED(numeric without precision/scale (SPEC 2.3 requires decimal(p, s)))
+numeric_data	decimal_number_with_default	decimal(3,2)	numeric(3,2)	yes	2.78	Option<Decimal>
+numeric_data	numeric_number	decimal	numeric	yes		UNMAPPED(numeric without precision/scale (SPEC 2.3 requires decimal(p, s)))
+numeric_data	temperature	float	double precision	yes		Option<f64>
+numeric_data	temperature_with_limit	float(24)	real	yes		Option<f32>
+numeric_data	decimal_number_big_precision	decimal(20)	numeric(20,0)	yes		Option<Decimal>
+numeric_data	atoms_in_universe	decimal(55,0)	numeric(55,0)	yes		Option<Decimal>
+old_cars	id	integer	integer	no	auto	Id<OldCar, i32>
+orders	id	integer	bigint	no	auto	Id<Order>
+orders	name	varchar	character varying	yes		Option<String>
+orders	billing_customer_id	integer	integer	yes		Option<i32>
+orders	shipping_customer_id	integer	integer	yes		Option<i32>
+organizations	id	integer	bigint	no	auto	Id<Organization>
+organizations	name	varchar	character varying	yes		Option<String>
+overloaded_types	id	integer	bigint	no	auto	Id<OverloadedType>
+overloaded_types	overloaded_float	float	double precision	yes	500.0	Option<f64>
+overloaded_types	unoverloaded_float	float	double precision	yes		Option<f64>
+overloaded_types	overloaded_string_with_limit	varchar(255)	character varying(255)	yes		Option<String>
+overloaded_types	string_with_default	varchar	character varying	yes	'the original default'::character varying	Option<String>
+overloaded_types	inferred_string	varchar(255)	character varying(255)	yes		Option<String>
+overloaded_types	overloaded_boolean	boolean	boolean	yes	false	Option<bool>
+overloaded_types	starts_at	datetime(6)	timestamp(6) without time zone	yes		Option<NaiveDateTime>
+overloaded_types	ends_at	datetime(6)	timestamp(6) without time zone	yes		Option<NaiveDateTime>
+owners	owner_id	integer	bigint	no	auto	i64
+owners	name	varchar	character varying	yes		Option<String>
+owners	updated_at	datetime(6)	timestamp(6) without time zone	yes		Option<NaiveDateTime>
+owners	happy_at	datetime(6)	timestamp(6) without time zone	yes		Option<NaiveDateTime>
+owners	essay_id	varchar	character varying	yes		Option<String>
+paint_colors	id	integer	bigint	no	auto	Id<PaintColor>
+paint_colors	non_poly_one_id	integer	integer	yes		Option<i32>
+paint_textures	id	integer	bigint	no	auto	Id<PaintTexture>
+paint_textures	non_poly_two_id	integer	integer	yes		Option<i32>
+paragraphs	id	integer	bigint	no	auto	Id<Paragraph>
+paragraphs	book_id	integer	bigint	yes		Option<i64>
+parrot_treasures	parrot_id	integer	bigint	yes		Option<i64>
+parrot_treasures	treasure_id	integer	bigint	yes		Option<i64>
+parrots	id	integer	bigint	no	auto	Id<Parrot>
+parrots	name	varchar	character varying	yes		Option<String>
+parrots	breed	integer	integer	yes	0	Option<i32>
+parrots	color	varchar	character varying	yes		Option<String>
+parrots	parrot_sti_class	varchar	character varying	yes		Option<String>
+parrots	killer_id	integer	integer	yes		Option<i32>
+parrots	updated_count	integer	integer	yes	0	Option<i32>
+parrots	integer	integer	integer	yes	0	Option<i32>
+parrots	created_at	datetime(0)	timestamp(0) without time zone	yes		Option<NaiveDateTime>
+parrots	created_on	datetime(0)	timestamp(0) without time zone	yes		Option<NaiveDateTime>
+parrots	updated_at	datetime(0)	timestamp(0) without time zone	yes		Option<NaiveDateTime>
+parrots	updated_on	datetime(0)	timestamp(0) without time zone	yes		Option<NaiveDateTime>
+parrots_pirates	parrot_id	integer	bigint	yes		Option<i64>
+parrots_pirates	pirate_id	integer	bigint	yes		Option<i64>
+parrots_treasures	parrot_id	integer	bigint	yes		Option<i64>
+parrots_treasures	treasure_id	integer	bigint	yes		Option<i64>
+people	id	integer	bigint	no	auto	Id<People>
+people	first_name	varchar	character varying	no		String
+people	primary_contact_id	integer	bigint	yes		Option<i64>
+people	gender	varchar(1)	character varying(1)	yes		Option<String>
+people	number1_fan_id	integer	bigint	yes		Option<i64>
+people	lock_version	integer	integer	no	0	i32
+people	comments	varchar	character varying	yes		Option<String>
+people	followers_count	integer	integer	yes	0	Option<i32>
+people	friends_too_count	integer	integer	yes	0	Option<i32>
+people	best_friend_id	integer	bigint	yes		Option<i64>
+people	best_friend_of_id	integer	bigint	yes		Option<i64>
+people	insures	integer	integer	no	0	i32
+people	born_at	datetime(6)	timestamp without time zone	yes		Option<NaiveDateTime>
+people	cars_count	integer	integer	yes	0	Option<i32>
+people	created_at	datetime(6)	timestamp(6) without time zone	no		NaiveDateTime
+people	updated_at	datetime(6)	timestamp(6) without time zone	no		NaiveDateTime
+peoples_treasures	rich_person_id	integer	integer	yes		Option<i32>
+peoples_treasures	treasure_id	integer	integer	yes		Option<i32>
+personal_legacy_things	id	integer	bigint	no	auto	Id<PersonalLegacyThing>
+personal_legacy_things	tps_report_number	integer	integer	yes		Option<i32>
+personal_legacy_things	person_id	integer	integer	yes		Option<i32>
+personal_legacy_things	version	integer	integer	no	0	i32
+pets	pet_id	integer	bigint	no	auto	i64
+pets	name	varchar	character varying	yes		Option<String>
+pets	owner_id	integer	integer	yes		Option<i32>
+pets	integer	integer	integer	yes		Option<i32>
+pets	created_at	datetime(6)	timestamp(6) without time zone	no		NaiveDateTime
+pets	updated_at	datetime(6)	timestamp(6) without time zone	no		NaiveDateTime
+pets_treasures	id	integer	bigint	no	auto	Id<PetsTreasure>
+pets_treasures	treasure_id	integer	integer	yes		Option<i32>
+pets_treasures	pet_id	integer	integer	yes		Option<i32>
+pets_treasures	rainbow_color	varchar	character varying	yes		Option<String>
+pirates	id	integer	bigint	no	auto	Id<Pirate>
+pirates	catchphrase	varchar	character varying	yes		Option<String>
+pirates	parrot_id	integer	integer	yes		Option<i32>
+pirates	non_validated_parrot_id	integer	integer	yes		Option<i32>
+pirates	created_on	datetime(6)	timestamp(6) without time zone	yes		Option<NaiveDateTime>
+pirates	updated_on	datetime(6)	timestamp(6) without time zone	yes		Option<NaiveDateTime>
+pk_autopopulated_by_a_trigger_records	id		integer	no		i32
+post_comments_counts	id	integer	bigint	no	auto	Id<PostCommentsCount>
+post_comments_counts	comments_count	integer	integer	yes	0	Option<i32>
+postesques	id	integer	bigint	no	auto	Id<Postesque>
+postesques	author_name	varchar	character varying	yes		Option<String>
+postesques	author_id	varchar	character varying	yes		Option<String>
+postgresql_identity_table	id		integer	no	auto	Id<PostgresqlIdentityTable, i32>
+postgresql_oids	id		bigint	no	auto	Id<PostgresqlOid>
+postgresql_oids	obj_id		oid	yes		UNMAPPED(oid)
+postgresql_partitioned_table	id		integer	no	auto	i32
+postgresql_partitioned_table	number		integer	yes		Option<i32>
+postgresql_partitioned_table_parent	id		integer	no	auto	Id<PostgresqlPartitionedTableParent, i32>
+postgresql_partitioned_table_parent	number		integer	yes		Option<i32>
+postgresql_times	id		bigint	no	auto	Id<PostgresqlTime>
+postgresql_times	time_interval		interval	yes		UNMAPPED(interval)
+postgresql_times	scaled_time_interval		interval(6)	yes		UNMAPPED(interval(6))
+postgresql_timestamp_with_zones	id		integer	no	auto	Id<PostgresqlTimestampWithZone, i32>
+postgresql_timestamp_with_zones	time		timestamp with time zone	yes		Option<Timestamp>
+posts	id	integer	bigint	no	auto	Id<Post>
+posts	author_id	integer	bigint	yes		Option<i64>
+posts	title	varchar	character varying	no		String
+posts	body	text	text	no		String
+posts	type	varchar	character varying	yes		Option<String>
+posts	legacy_comments_count	integer	integer	yes	0	Option<i32>
+posts	taggings_with_delete_all_count	integer	integer	yes	0	Option<i32>
+posts	taggings_with_destroy_count	integer	integer	yes	0	Option<i32>
+posts	tags_count	integer	integer	yes	0	Option<i32>
+posts	indestructible_tags_count	integer	integer	yes	0	Option<i32>
+posts	tags_with_destroy_count	integer	integer	yes	0	Option<i32>
+posts	tags_with_nullify_count	integer	integer	yes	0	Option<i32>
+posts	deleted_at	datetime(6)	timestamp(6) without time zone	yes		Option<NaiveDateTime>
+price_estimates	id	integer	bigint	no	auto	Id<PriceEstimate>
+price_estimates	estimate_of_type	varchar	character varying	yes		Option<String>
+price_estimates	estimate_of_id	integer	integer	yes		Option<i32>
+price_estimates	price	integer	integer	yes		Option<i32>
+price_estimates	currency	varchar	character varying	yes		Option<String>
+prisoners	id	integer	bigint	no	auto	Id<Prisoner>
+prisoners	ship_id	integer	bigint	yes		Option<i64>
+product_types	id	integer	bigint	no	auto	Id<ProductType>
+product_types	name	varchar	character varying	yes		Option<String>
+products	id	integer	bigint	no	auto	Id<Product>
+products	collection_id	integer	bigint	yes		Option<i64>
+products	type_id	integer	bigint	yes		Option<i64>
+products	name	varchar	character varying	yes		Option<String>
+products	price	decimal	numeric	yes		UNMAPPED(numeric without precision/scale (SPEC 2.3 requires decimal(p, s)))
+products	discounted_price	decimal	numeric	yes		UNMAPPED(numeric without precision/scale (SPEC 2.3 requires decimal(p, s)))
+program_offerings	id	integer	bigint	no	auto	Id<ProgramOffering>
+program_offerings	club_id	integer	integer	yes		Option<i32>
+program_offerings	program_id	integer	integer	yes		Option<i32>
+program_offerings	start_date	datetime(6)	timestamp(6) without time zone	yes		Option<NaiveDateTime>
+programs	id	integer	bigint	no	auto	Id<Program>
+programs	name	varchar	character varying	yes		Option<String>
+projects	id	integer	bigint	no	auto	Id<Project>
+projects	name	varchar	character varying	yes		Option<String>
+projects	type	varchar	character varying	yes		Option<String>
+projects	firm_id	integer	bigint	yes		Option<i64>
+projects	mentor_id	integer	integer	yes		Option<i32>
+publications	id	integer	bigint	no	auto	Id<Publication>
+publications	name	varchar	character varying	yes		Option<String>
+publications	editor_in_chief_id	integer	integer	yes		Option<i32>
+randomly_named_table1	id	integer	bigint	no	auto	Id<RandomlyNamedTable1>
+randomly_named_table1	some_attribute	varchar	character varying	yes		Option<String>
+randomly_named_table1	another_attribute	integer	integer	yes		Option<i32>
+randomly_named_table2	id	integer	bigint	no	auto	Id<RandomlyNamedTable2>
+randomly_named_table2	some_attribute	varchar	character varying	yes		Option<String>
+randomly_named_table2	another_attribute	integer	integer	yes		Option<i32>
+randomly_named_table3	id	integer	bigint	no	auto	Id<RandomlyNamedTable3>
+randomly_named_table3	some_attribute	varchar	character varying	yes		Option<String>
+randomly_named_table3	another_attribute	integer	integer	yes		Option<i32>
+ratings	id	integer	bigint	no	auto	Id<Rating>
+ratings	comment_id	integer	integer	yes		Option<i32>
+ratings	value	integer	integer	yes		Option<i32>
+readers	id	integer	bigint	no	auto	Id<Reader>
+readers	post_id	integer	integer	no		i32
+readers	person_id	integer	integer	no		i32
+readers	skimmer	boolean	boolean	yes	false	Option<bool>
+readers	first_post_id	integer	integer	yes		Option<i32>
+recipes	id	integer	bigint	no	auto	Id<Recipe>
+recipes	chef_id	integer	integer	yes		Option<i32>
+recipes	hotel_id	integer	integer	yes		Option<i32>
+recipients	id	integer	bigint	no	auto	Id<Recipient>
+recipients	message_id	integer	integer	yes		Option<i32>
+recipients	email_address	varchar	character varying	yes		Option<String>
+records	id	integer	bigint	no	auto	Id<Record>
+references	id	integer	bigint	no	auto	Id<Reference>
+references	person_id	integer	integer	yes		Option<i32>
+references	job_id	integer	integer	yes		Option<i32>
+references	favorite	boolean	boolean	yes		Option<bool>
+references	lock_version	integer	integer	yes	0	Option<i32>
+rooms	id	integer	bigint	no	auto	Id<Room>
+rooms	user_id	integer	bigint	yes		Option<i64>
+rooms	owner_id	integer	bigint	yes		Option<i64>
+rooms	landlord_id	integer	bigint	yes		Option<i64>
+rooms	tenant_id	integer	bigint	yes		Option<i64>
+schema_migrations	version	varchar	character varying	no		String
+sections	id	integer	bigint	no	auto	Id<Section>
+sections	short_name	varchar	character varying	yes		Option<String>
+sections	session_id	integer	bigint	yes		Option<i64>
+sections	seminar_id	integer	bigint	yes		Option<i64>
+seminars	id	integer	bigint	no	auto	Id<Seminar>
+seminars	name	varchar	character varying	yes		Option<String>
+serialized_posts	id	integer	bigint	no	auto	Id<SerializedPost>
+serialized_posts	author_id	integer	integer	yes		Option<i32>
+serialized_posts	title	varchar	character varying	no		String
+sessions	id	integer	bigint	no	auto	Id<Session>
+sessions	start_date	date	date	yes		Option<Date>
+sessions	end_date	date	date	yes		Option<Date>
+sessions	name	varchar	character varying	yes		Option<String>
+shape_expressions	id	integer	bigint	no	auto	Id<ShapeExpression>
+shape_expressions	paint_type	varchar	character varying	yes		Option<String>
+shape_expressions	paint_id	integer	integer	yes		Option<i32>
+shape_expressions	shape_type	varchar	character varying	yes		Option<String>
+shape_expressions	shape_id	integer	integer	yes		Option<i32>
+sharded_blog_posts	id	integer	bigint	no	auto	Id<ShardedBlogPost>
+sharded_blog_posts	title	varchar	character varying	yes		Option<String>
+sharded_blog_posts	parent_type	varchar	character varying	yes		Option<String>
+sharded_blog_posts	parent_id	integer	bigint	yes		Option<i64>
+sharded_blog_posts	blog_id	integer	integer	yes		Option<i32>
+sharded_blog_posts	revision	integer	integer	yes		Option<i32>
+sharded_blog_posts_tags	id	integer	bigint	no	auto	Id<ShardedBlogPostsTag>
+sharded_blog_posts_tags	blog_id	integer	integer	yes		Option<i32>
+sharded_blog_posts_tags	blog_post_id	integer	integer	yes		Option<i32>
+sharded_blog_posts_tags	tag_id	integer	integer	yes		Option<i32>
+sharded_blogs	id	integer	bigint	no	auto	Id<ShardedBlog>
+sharded_blogs	name	varchar	character varying	yes		Option<String>
+sharded_comments	id	integer	bigint	no	auto	Id<ShardedComment>
+sharded_comments	body	varchar	character varying	yes		Option<String>
+sharded_comments	blog_post_id	integer	integer	yes		Option<i32>
+sharded_comments	blog_id	integer	integer	yes		Option<i32>
+sharded_tags	id	integer	bigint	no	auto	Id<ShardedTag>
+sharded_tags	name	varchar	character varying	yes		Option<String>
+sharded_tags	blog_id	integer	integer	yes		Option<i32>
+ship_parts	id	integer	bigint	no	auto	Id<ShipPart>
+ship_parts	name	varchar	character varying	yes		Option<String>
+ship_parts	ship_id	integer	integer	yes		Option<i32>
+ship_parts	updated_at	datetime(6)	timestamp(6) without time zone	yes		Option<NaiveDateTime>
+shipping_line_discount_applications	id	integer	bigint	no	auto	Id<ShippingLineDiscountApplication>
+shipping_line_discount_applications	shipping_line_id	integer	integer	yes		Option<i32>
+shipping_line_discount_applications	discount_id	integer	integer	yes		Option<i32>
+shipping_lines	id	integer	bigint	no	auto	Id<ShippingLine>
+shipping_lines	invoice_id	integer	integer	yes		Option<i32>
+shipping_lines	amount	integer	integer	yes		Option<i32>
+ships	id	integer	bigint	no	auto	Id<Ship>
+ships	name	varchar	character varying	yes		Option<String>
+ships	pirate_id	integer	integer	yes		Option<i32>
+ships	developer_id	integer	bigint	yes		Option<i64>
+ships	update_only_pirate_id	integer	integer	yes		Option<i32>
+ships	treasures_count	integer	integer	yes	0	Option<i32>
+ships	created_at	datetime(6)	timestamp(6) without time zone	yes		Option<NaiveDateTime>
+ships	created_on	datetime(6)	timestamp(6) without time zone	yes		Option<NaiveDateTime>
+ships	updated_at	datetime(6)	timestamp(6) without time zone	yes		Option<NaiveDateTime>
+ships	updated_on	datetime(6)	timestamp(6) without time zone	yes		Option<NaiveDateTime>
+shop_accounts	id	integer	bigint	no	auto	Id<ShopAccount>
+shop_accounts	customer_id	integer	bigint	yes		Option<i64>
+shop_accounts	customer_carrier_id	integer	bigint	yes		Option<i64>
+sinks	id	integer	bigint	no	auto	Id<Sink>
+sinks	kitchen_id	integer	bigint	yes		Option<i64>
+speedometers	speedometer_id	varchar	character varying	yes		Option<String>
+speedometers	name	varchar	character varying	yes		Option<String>
+speedometers	dashboard_id	varchar	character varying	yes		Option<String>
+sponsors	id	integer	bigint	no	auto	Id<Sponsor>
+sponsors	club_id	integer	integer	yes		Option<i32>
+sponsors	sponsorable_type	varchar	character varying	yes		Option<String>
+sponsors	sponsorable_id	integer	bigint	yes		Option<i64>
+sponsors	sponsor_type	varchar	character varying	yes		Option<String>
+sponsors	sponsor_id	integer	bigint	yes		Option<i64>
+squares	id	integer	bigint	no	auto	Id<Square>
+squeaks	id	integer	bigint	no	auto	Id<Squeak>
+squeaks	mouse_id	integer	integer	yes		Option<i32>
+strict_zines	id	integer	bigint	no	auto	Id<StrictZine>
+strict_zines	title	varchar	character varying	yes		Option<String>
+string_key_objects	id	varchar	character varying	no		String
+string_key_objects	name	varchar	character varying	yes		Option<String>
+string_key_objects	lock_version	integer	integer	no	0	i32
+students	id	integer	bigint	no	auto	Id<Student>
+students	name	varchar	character varying	yes		Option<String>
+students	active	boolean	boolean	yes		Option<bool>
+students	college_id	integer	integer	yes		Option<i32>
+subscribers	nick	varchar	character varying	no		String
+subscribers	name	varchar	character varying	yes		Option<String>
+subscribers	id	integer	integer	yes		Option<i32>
+subscribers	books_count	integer	integer	no	0	i32
+subscribers	update_count	integer	integer	no	0	i32
+subscriptions	id	integer	bigint	no	auto	Id<Subscription>
+subscriptions	subscriber_id	varchar	character varying	yes		Option<String>
+subscriptions	book_id	integer	integer	yes		Option<i32>
+taggings	id	integer	bigint	no	auto	Id<Tagging>
+taggings	tag_id	integer	integer	yes		Option<i32>
+taggings	super_tag_id	integer	integer	yes		Option<i32>
+taggings	taggable_type	varchar	character varying	yes		Option<String>
+taggings	taggable_id	integer	integer	yes		Option<i32>
+taggings	comment	varchar	character varying	yes		Option<String>
+taggings	type	varchar	character varying	yes		Option<String>
+tags	id	integer	bigint	no	auto	Id<Tag>
+tags	name	varchar	character varying	yes		Option<String>
+tags	taggings_count	integer	integer	yes	0	Option<i32>
+tasks	id	integer	bigint	no	auto	Id<Task>
+tasks	starting	datetime(6)	timestamp(6) without time zone	yes		Option<NaiveDateTime>
+tasks	ending	datetime(6)	timestamp(6) without time zone	yes		Option<NaiveDateTime>
+test_exclusion_constraints	id		bigint	no	auto	Id<TestExclusionConstraint>
+test_exclusion_constraints	start_date		date	yes		Option<Date>
+test_exclusion_constraints	end_date		date	yes		Option<Date>
+test_exclusion_constraints	valid_from		date	yes		Option<Date>
+test_exclusion_constraints	valid_to		date	yes		Option<Date>
+test_exclusion_constraints	transaction_from		date	yes		Option<Date>
+test_exclusion_constraints	transaction_to		date	yes		Option<Date>
+test_unique_constraints	id		bigint	no	auto	Id<TestUniqueConstraint>
+test_unique_constraints	position_1		integer	yes		Option<i32>
+test_unique_constraints	position_2		integer	yes		Option<i32>
+test_unique_constraints	position_3		integer	yes		Option<i32>
+test_unique_constraints	position_4		integer	yes		Option<i32>
+test_with_keyword_column_name	id	integer	bigint	no	auto	Id<TestWithKeywordColumnName>
+test_with_keyword_column_name	desc	varchar	character varying	yes		Option<String>
+tires	id	integer	bigint	no	auto	Id<Tire>
+tires	car_id	integer	integer	yes		Option<i32>
+toooooooooooooooooooooooooooooooooo_long_table_names	id	integer	bigint	no	auto	Id<TooooooooooooooooooooooooooooooooooLongTableName>
+toooooooooooooooooooooooooooooooooo_long_table_names	toooooooo_long_a_id	bigint	bigint	no		i64
+toooooooooooooooooooooooooooooooooo_long_table_names	toooooooo_long_b_id	bigint	bigint	no		i64
+topics	id	integer	bigint	no	auto	Id<Topic>
+topics	title	varchar(250)	character varying(250)	yes		Option<String>
+topics	author_name	varchar	character varying	yes		Option<String>
+topics	author_email_address	varchar	character varying	yes		Option<String>
+topics	written_on	datetime(6)	timestamp(6) without time zone	yes		Option<NaiveDateTime>
+topics	bonus_time	time	time without time zone	yes		Option<Time>
+topics	last_read	date	date	yes		Option<Date>
+topics	content	text	text	yes		Option<String>
+topics	important	text	text	yes		Option<String>
+topics	binary_content	blob	bytea	yes		Option<Vec<u8>>
+topics	approved	boolean	boolean	yes	true	Option<bool>
+topics	replies_count	integer	integer	yes	0	Option<i32>
+topics	unique_replies_count	integer	integer	yes	0	Option<i32>
+topics	parent_id	integer	integer	yes		Option<i32>
+topics	parent_title	varchar	character varying	yes		Option<String>
+topics	type	varchar	character varying	yes		Option<String>
+topics	group	varchar	character varying	yes		Option<String>
+topics	created_at	datetime(6)	timestamp(6) without time zone	yes		Option<NaiveDateTime>
+topics	updated_at	datetime(6)	timestamp(6) without time zone	yes		Option<NaiveDateTime>
+toys	toy_id	integer	bigint	no	auto	i64
+toys	name	varchar	character varying	yes		Option<String>
+toys	pet_id	integer	integer	yes		Option<i32>
+toys	integer	integer	integer	yes		Option<i32>
+toys	created_at	datetime(6)	timestamp(6) without time zone	no		NaiveDateTime
+toys	updated_at	datetime(6)	timestamp(6) without time zone	no		NaiveDateTime
+traffic_lights	id	integer	bigint	no	auto	Id<TrafficLight>
+traffic_lights	location	varchar	character varying	yes		Option<String>
+traffic_lights	state	varchar	character varying	yes		Option<String>
+traffic_lights	long_state	text	text	no		String
+traffic_lights	created_at	datetime(6)	timestamp(6) without time zone	yes		Option<NaiveDateTime>
+traffic_lights	updated_at	datetime(6)	timestamp(6) without time zone	yes		Option<NaiveDateTime>
+translations	id	integer	bigint	no	auto	Id<Translation>
+translations	locale	varchar	character varying	no		String
+translations	key	varchar	character varying	no		String
+translations	value	varchar	character varying	no		String
+translations	attachment_id	integer	bigint	yes		Option<i64>
+treasures	id	integer	bigint	no	auto	Id<Treasure>
+treasures	name	varchar	character varying	yes		Option<String>
+treasures	type	varchar	character varying	yes		Option<String>
+treasures	looter_type	varchar	character varying	yes		Option<String>
+treasures	looter_id	integer	bigint	yes		Option<i64>
+treasures	ship_id	integer	bigint	yes		Option<i64>
+treaties	treaty_id	varchar	character varying	no		String
+treaties	name	varchar	character varying	yes		Option<String>
+trees	id	integer	bigint	no	auto	Id<Tree>
+trees	name	varchar	character varying	yes		Option<String>
+trees	updated_at	datetime(6)	timestamp(6) without time zone	yes		Option<NaiveDateTime>
+triangles	id	integer	bigint	no	auto	Id<Triangle>
+tuning_pegs	id	integer	bigint	no	auto	Id<TuningPeg>
+tuning_pegs	guitar_id	integer	integer	yes		Option<i32>
+tuning_pegs	pitch	float	double precision	yes		Option<f64>
+unused_belongs_to	id	integer	bigint	no	auto	Id<UnusedBelongsTo>
+unused_belongs_to	unused_destroy_async_id	integer	bigint	yes		Option<i64>
+unused_destroy_asyncs	id	integer	bigint	no	auto	Id<UnusedDestroyAsync>
+user_comments_counts	id	integer	bigint	no	auto	Id<UserCommentsCount>
+user_comments_counts	comments_count	integer	integer	yes	0	Option<i32>
+users	id	integer	bigint	no	auto	Id<User>
+users	token	varchar	character varying	yes		Option<String>
+users	auth_token	varchar	character varying	yes		Option<String>
+users	password_digest	varchar	character varying	yes		Option<String>
+users	recovery_password_digest	varchar	character varying	yes		Option<String>
+users	created_at	datetime(6)	timestamp(6) without time zone	yes		Option<NaiveDateTime>
+users	updated_at	datetime(6)	timestamp(6) without time zone	yes		Option<NaiveDateTime>
+uuid_children	id		uuid	no	gen_random_uuid()	Uuid
+uuid_children	name		character varying	yes		Option<String>
+uuid_children	uuid_parent_id		uuid	yes		Option<Uuid>
+uuid_comments	uuid		uuid	no		Uuid
+uuid_comments	content		character varying	yes		Option<String>
+uuid_entries	uuid		uuid	no		Uuid
+uuid_entries	entryable_type		character varying	no		String
+uuid_entries	entryable_uuid		uuid	no		Uuid
+uuid_items	uuid		uuid	no		Uuid
+uuid_items	title		character varying	yes		Option<String>
+uuid_messages	uuid		uuid	no		Uuid
+uuid_messages	subject		character varying	yes		Option<String>
+uuid_parents	id		uuid	no	gen_random_uuid()	Uuid
+uuid_parents	name		character varying	yes		Option<String>
+variants	id	integer	bigint	no	auto	Id<Variant>
+variants	product_id	integer	bigint	yes		Option<i64>
+variants	name	varchar	character varying	yes		Option<String>
+vegetables	id	integer	bigint	no	auto	Id<Vegetable>
+vegetables	name	varchar	character varying	yes		Option<String>
+vegetables	seller_id	integer	integer	yes		Option<i32>
+vegetables	custom_type	varchar	character varying	yes		Option<String>
+vertices	id	integer	bigint	no	auto	Id<Vertice>
+vertices	label	varchar	character varying	yes		Option<String>
+warehouse-things	id	integer	bigint	no	auto	Id<WarehouseThing>
+warehouse-things	value	integer	integer	yes		Option<i32>
+weirds	id	integer	bigint	no	auto	Id<Weird>
+weirds	a$b	varchar	character varying	yes		Option<String>
+weirds	なまえ	varchar	character varying	yes		Option<String>
+weirds	from	varchar	character varying	yes		Option<String>
+wheels	id	integer	bigint	no	auto	Id<Wheel>
+wheels	size	integer	integer	yes		Option<i32>
+wheels	wheelable_type	varchar	character varying	yes		Option<String>
+wheels	wheelable_id	integer	bigint	yes		Option<i64>
+zines	id	integer	bigint	no	auto	Id<Zine>
+zines	title	varchar	character varying	yes		Option<String>

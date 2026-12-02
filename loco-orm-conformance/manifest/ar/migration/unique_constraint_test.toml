@@ -11,7 +11,7 @@ area = "migrations"
 ruby = "test_unique_constraints"
 class = "ActiveRecord::Migration::UniqueConstraintTest"
 kind = "def"
-status = "untriaged"
+status = "na(R10)"
 
 [[test]]
 id = "migration__unique_constraint__test_unique_constraints_scoped_to_schemas"
@@ -20,7 +20,7 @@ area = "migrations"
 ruby = "test_unique_constraints_scoped_to_schemas"
 class = "ActiveRecord::Migration::UniqueConstraintTest"
 kind = "def"
-status = "untriaged"
+status = "na(R10)"
 
 [[test]]
 id = "migration__unique_constraint__test_add_unique_constraint_without_deferrable"
@@ -29,7 +29,8 @@ area = "migrations"
 ruby = "test_add_unique_constraint_without_deferrable"
 class = "ActiveRecord::Migration::UniqueConstraintTest"
 kind = "def"
-status = "untriaged"
+status = "deferred(unique-constraint)"
+dialects = ["postgres"]
 
 [[test]]
 id = "migration__unique_constraint__test_add_unique_constraint_with_deferrable_false"
@@ -38,7 +39,8 @@ area = "migrations"
 ruby = "test_add_unique_constraint_with_deferrable_false"
 class = "ActiveRecord::Migration::UniqueConstraintTest"
 kind = "def"
-status = "untriaged"
+status = "deferred(unique-constraint)"
+dialects = ["postgres"]
 
 [[test]]
 id = "migration__unique_constraint__test_add_unique_constraint_with_deferrable_immediate"
@@ -47,7 +49,8 @@ area = "migrations"
 ruby = "test_add_unique_constraint_with_deferrable_immediate"
 class = "ActiveRecord::Migration::UniqueConstraintTest"
 kind = "def"
-status = "untriaged"
+status = "deferred(unique-constraint)"
+dialects = ["postgres"]
 
 [[test]]
 id = "migration__unique_constraint__test_add_unique_constraint_with_deferrable_deferred"
@@ -56,7 +59,8 @@ area = "migrations"
 ruby = "test_add_unique_constraint_with_deferrable_deferred"
 class = "ActiveRecord::Migration::UniqueConstraintTest"
 kind = "def"
-status = "untriaged"
+status = "deferred(unique-constraint)"
+dialects = ["postgres"]
 
 [[test]]
 id = "migration__unique_constraint__test_add_unique_constraint_with_deferrable_invalid"
@@ -65,7 +69,8 @@ area = "migrations"
 ruby = "test_add_unique_constraint_with_deferrable_invalid"
 class = "ActiveRecord::Migration::UniqueConstraintTest"
 kind = "def"
-status = "untriaged"
+status = "compile-fail"
+dialects = ["postgres"]
 
 [[test]]
 id = "migration__unique_constraint__test_added_deferrable_initially_immediate_unique_constraint"
@@ -74,7 +79,8 @@ area = "migrations"
 ruby = "test_added_deferrable_initially_immediate_unique_constraint"
 class = "ActiveRecord::Migration::UniqueConstraintTest"
 kind = "def"
-status = "untriaged"
+status = "deferred(unique-constraint)"
+dialects = ["postgres"]
 
 [[test]]
 id = "migration__unique_constraint__test_add_unique_constraint_with_name_and_using_index"
@@ -83,7 +89,8 @@ area = "migrations"
 ruby = "test_add_unique_constraint_with_name_and_using_index"
 class = "ActiveRecord::Migration::UniqueConstraintTest"
 kind = "def"
-status = "untriaged"
+status = "deferred(unique-constraint)"
+dialects = ["postgres"]
 
 [[test]]
 id = "migration__unique_constraint__test_add_unique_constraint_with_only_using_index"
@@ -92,7 +99,8 @@ area = "migrations"
 ruby = "test_add_unique_constraint_with_only_using_index"
 class = "ActiveRecord::Migration::UniqueConstraintTest"
 kind = "def"
-status = "untriaged"
+status = "deferred(unique-constraint)"
+dialects = ["postgres"]
 
 [[test]]
 id = "migration__unique_constraint__test_add_unique_constraint_with_columns_and_using_index"
@@ -101,7 +109,8 @@ area = "migrations"
 ruby = "test_add_unique_constraint_with_columns_and_using_index"
 class = "ActiveRecord::Migration::UniqueConstraintTest"
 kind = "def"
-status = "untriaged"
+status = "compile-fail"
+dialects = ["postgres"]
 
 [[test]]
 id = "migration__unique_constraint__test_remove_unique_constraint"
@@ -110,7 +119,8 @@ area = "migrations"
 ruby = "test_remove_unique_constraint"
 class = "ActiveRecord::Migration::UniqueConstraintTest"
 kind = "def"
-status = "untriaged"
+status = "deferred(unique-constraint)"
+dialects = ["postgres"]
 
 [[test]]
 id = "migration__unique_constraint__test_remove_unique_constraint_by_column"
@@ -119,7 +129,8 @@ area = "migrations"
 ruby = "test_remove_unique_constraint_by_column"
 class = "ActiveRecord::Migration::UniqueConstraintTest"
 kind = "def"
-status = "untriaged"
+status = "deferred(unique-constraint)"
+dialects = ["postgres"]
 
 [[test]]
 id = "migration__unique_constraint__test_remove_non_existing_unique_constraint"
@@ -128,7 +139,8 @@ area = "migrations"
 ruby = "test_remove_non_existing_unique_constraint"
 class = "ActiveRecord::Migration::UniqueConstraintTest"
 kind = "def"
-status = "untriaged"
+status = "deferred(unique-constraint)"
+dialects = ["postgres"]
 
 [[test]]
 id = "migration__unique_constraint__test_renamed_unique_constraint"
@@ -137,4 +149,6 @@ area = "migrations"
 ruby = "test_renamed_unique_constraint"
 class = "ActiveRecord::Migration::UniqueConstraintTest"
 kind = "def"
-status = "untriaged"
+status = "deferred(unique-constraint)"
+dialects = ["postgres"]
+

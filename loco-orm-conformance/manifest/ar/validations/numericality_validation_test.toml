@@ -11,7 +11,7 @@ area = "validations"
 ruby = "test_column_with_precision"
 class = "NumericalityValidationTest"
 kind = "def"
-status = "untriaged"
+status = "na(R04)"
 
 [[test]]
 id = "validations__numericality_validation__test_column_with_precision_higher_than_double_fig"
@@ -20,7 +20,7 @@ area = "validations"
 ruby = "test_column_with_precision_higher_than_double_fig"
 class = "NumericalityValidationTest"
 kind = "def"
-status = "untriaged"
+status = "na(R04)"
 
 [[test]]
 id = "validations__numericality_validation__test_column_with_scale"
@@ -29,7 +29,7 @@ area = "validations"
 ruby = "test_column_with_scale"
 class = "NumericalityValidationTest"
 kind = "def"
-status = "untriaged"
+status = "na(R04)"
 
 [[test]]
 id = "validations__numericality_validation__test_no_column_precision"
@@ -38,7 +38,7 @@ area = "validations"
 ruby = "test_no_column_precision"
 class = "NumericalityValidationTest"
 kind = "def"
-status = "untriaged"
+status = "na(R04)"
 
 [[test]]
 id = "validations__numericality_validation__test_virtual_attribute"
@@ -47,7 +47,7 @@ area = "validations"
 ruby = "test_virtual_attribute"
 class = "NumericalityValidationTest"
 kind = "def"
-status = "untriaged"
+status = "na(R11)"
 
 [[test]]
 id = "validations__numericality_validation__test_on_abstract_class"
@@ -56,7 +56,7 @@ area = "validations"
 ruby = "test_on_abstract_class"
 class = "NumericalityValidationTest"
 kind = "def"
-status = "untriaged"
+status = "na(R09)"
 
 [[test]]
 id = "validations__numericality_validation__test_virtual_attribute_without_precision"
@@ -65,7 +65,7 @@ area = "validations"
 ruby = "test_virtual_attribute_without_precision"
 class = "NumericalityValidationTest"
 kind = "def"
-status = "untriaged"
+status = "na(R11)"
 
 [[test]]
 id = "validations__numericality_validation__test_virtual_attribute_with_precision_round_down"
@@ -74,7 +74,7 @@ area = "validations"
 ruby = "test_virtual_attribute_with_precision_round_down"
 class = "NumericalityValidationTest"
 kind = "def"
-status = "untriaged"
+status = "na(R11)"
 
 [[test]]
 id = "validations__numericality_validation__test_virtual_attribute_with_precision_round_half_even"
@@ -83,7 +83,7 @@ area = "validations"
 ruby = "test_virtual_attribute_with_precision_round_half_even"
 class = "NumericalityValidationTest"
 kind = "def"
-status = "untriaged"
+status = "na(R11)"
 
 [[test]]
 id = "validations__numericality_validation__test_virtual_attribute_with_precision_round_up"
@@ -92,7 +92,7 @@ area = "validations"
 ruby = "test_virtual_attribute_with_precision_round_up"
 class = "NumericalityValidationTest"
 kind = "def"
-status = "untriaged"
+status = "na(R11)"
 
 [[test]]
 id = "validations__numericality_validation__test_virtual_attribute_with_scale"
@@ -101,7 +101,7 @@ area = "validations"
 ruby = "test_virtual_attribute_with_scale"
 class = "NumericalityValidationTest"
 kind = "def"
-status = "untriaged"
+status = "na(R11)"
 
 [[test]]
 id = "validations__numericality_validation__test_virtual_attribute_with_precision_and_scale"
@@ -110,7 +110,7 @@ area = "validations"
 ruby = "test_virtual_attribute_with_precision_and_scale"
 class = "NumericalityValidationTest"
 kind = "def"
-status = "untriaged"
+status = "na(R11)"
 
 [[test]]
 id = "validations__numericality_validation__test_aliased_attribute"
@@ -119,7 +119,7 @@ area = "validations"
 ruby = "test_aliased_attribute"
 class = "NumericalityValidationTest"
 kind = "def"
-status = "untriaged"
+status = "na(R11)"
 
 [[test]]
 id = "validations__numericality_validation__test_allow_nil_works_for_casted_value"
@@ -128,4 +128,4 @@ area = "validations"
 ruby = "test_allow_nil_works_for_casted_value"
 class = "NumericalityValidationTest"
 kind = "def"
-status = "untriaged"
+status = "na(R04)"

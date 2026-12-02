@@ -11,7 +11,7 @@ area = "arel"
 ruby = "test_average should be compatible with #{math_operator}"
 class = "Arel::Attributes::MathTest"
 kind = "it"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "arel__attributes__math__test_count_should_be_compatible_with_math_operator"
@@ -20,7 +20,7 @@ area = "arel"
 ruby = "test_count should be compatible with #{math_operator}"
 class = "Arel::Attributes::MathTest"
 kind = "it"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "arel__attributes__math__test_maximum_should_be_compatible_with_math_operator"
@@ -29,7 +29,7 @@ area = "arel"
 ruby = "test_maximum should be compatible with #{math_operator}"
 class = "Arel::Attributes::MathTest"
 kind = "it"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "arel__attributes__math__test_minimum_should_be_compatible_with_math_operator"
@@ -38,7 +38,7 @@ area = "arel"
 ruby = "test_minimum should be compatible with #{math_operator}"
 class = "Arel::Attributes::MathTest"
 kind = "it"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "arel__attributes__math__test_attribute_node_should_be_compatible_with_math_operator"
@@ -47,7 +47,7 @@ area = "arel"
 ruby = "test_attribute node should be compatible with #{math_operator}"
 class = "Arel::Attributes::MathTest"
 kind = "it"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "arel__attributes__math__test_average_should_be_compatible_with_math_operator_2"
@@ -56,7 +56,7 @@ area = "arel"
 ruby = "test_average should be compatible with #{math_operator}"
 class = "Arel::Attributes::MathTest"
 kind = "it"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "arel__attributes__math__test_count_should_be_compatible_with_math_operator_2"
@@ -65,7 +65,7 @@ area = "arel"
 ruby = "test_count should be compatible with #{math_operator}"
 class = "Arel::Attributes::MathTest"
 kind = "it"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "arel__attributes__math__test_maximum_should_be_compatible_with_math_operator_2"
@@ -74,7 +74,7 @@ area = "arel"
 ruby = "test_maximum should be compatible with #{math_operator}"
 class = "Arel::Attributes::MathTest"
 kind = "it"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "arel__attributes__math__test_minimum_should_be_compatible_with_math_operator_2"
@@ -83,7 +83,7 @@ area = "arel"
 ruby = "test_minimum should be compatible with #{math_operator}"
 class = "Arel::Attributes::MathTest"
 kind = "it"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "arel__attributes__math__test_attribute_node_should_be_compatible_with_math_operator_2"
@@ -92,4 +92,4 @@ area = "arel"
 ruby = "test_attribute node should be compatible with #{math_operator}"
 class = "Arel::Attributes::MathTest"
 kind = "it"
-status = "untriaged"
+status = "port"

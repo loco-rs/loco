@@ -11,7 +11,7 @@ area = "persistence"
 ruby = "test_insert"
 class = "InsertAllTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "insert_all__test_insert_2"
@@ -20,7 +20,7 @@ area = "persistence"
 ruby = "test_insert!"
 class = "InsertAllTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "insert_all__test_insert_with_type_casting_and_serialize_is_consistent"
@@ -29,7 +29,7 @@ area = "persistence"
 ruby = "test_insert_with_type_casting_and_serialize_is_consistent"
 class = "InsertAllTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "insert_all__test_insert_all"
@@ -38,7 +38,7 @@ area = "persistence"
 ruby = "test_insert_all"
 class = "InsertAllTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "insert_all__test_insert_all_should_handle_empty_arrays"
@@ -47,7 +47,7 @@ area = "persistence"
 ruby = "test_insert_all_should_handle_empty_arrays"
 class = "InsertAllTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "insert_all__test_insert_all_raises_on_duplicate_records"
@@ -56,7 +56,7 @@ area = "persistence"
 ruby = "test_insert_all_raises_on_duplicate_records"
 class = "InsertAllTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "insert_all__test_insert_all_returns_activerecord_result"
@@ -65,7 +65,7 @@ area = "persistence"
 ruby = "test_insert_all_returns_ActiveRecord_Result"
 class = "InsertAllTest"
 kind = "def"
-status = "untriaged"
+status = "na(R09)"
 
 [[test]]
 id = "insert_all__test_insert_all_returns_primary_key_if_returning_is_supported"
@@ -74,7 +74,7 @@ area = "persistence"
 ruby = "test_insert_all_returns_primary_key_if_returning_is_supported"
 class = "InsertAllTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "insert_all__test_insert_all_returns_nothing_if_returning_is_empty"
@@ -83,7 +83,7 @@ area = "persistence"
 ruby = "test_insert_all_returns_nothing_if_returning_is_empty"
 class = "InsertAllTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "insert_all__test_insert_all_returns_nothing_if_returning_is_false"
@@ -92,7 +92,7 @@ area = "persistence"
 ruby = "test_insert_all_returns_nothing_if_returning_is_false"
 class = "InsertAllTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "insert_all__test_insert_all_returns_requested_fields"
@@ -101,7 +101,7 @@ area = "persistence"
 ruby = "test_insert_all_returns_requested_fields"
 class = "InsertAllTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "insert_all__test_insert_all_returns_requested_sql_fields"
@@ -110,7 +110,7 @@ area = "persistence"
 ruby = "test_insert_all_returns_requested_sql_fields"
 class = "InsertAllTest"
 kind = "def"
-status = "untriaged"
+status = "deferred(insert_returning_columns)"
 
 [[test]]
 id = "insert_all__test_insert_all_can_skip_duplicate_records"
@@ -119,7 +119,7 @@ area = "persistence"
 ruby = "test_insert_all_can_skip_duplicate_records"
 class = "InsertAllTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "insert_all__test_insert_all_generates_correct_sql"
@@ -128,7 +128,7 @@ area = "persistence"
 ruby = "test_insert_all_generates_correct_sql"
 class = "InsertAllTest"
 kind = "def"
-status = "untriaged"
+status = "na(R15)"
 
 [[test]]
 id = "insert_all__test_insert_all_succeeds_when_passed_no_attributes"
@@ -137,7 +137,7 @@ area = "persistence"
 ruby = "test_insert_all_succeeds_when_passed_no_attributes"
 class = "InsertAllTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "insert_all__test_insert_all_with_skip_duplicates_and_autonumber_id_not_given"
@@ -146,7 +146,7 @@ area = "persistence"
 ruby = "test_insert_all_with_skip_duplicates_and_autonumber_id_not_given"
 class = "InsertAllTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "insert_all__test_insert_all_with_skip_duplicates_and_autonumber_id_given"
@@ -155,7 +155,7 @@ area = "persistence"
 ruby = "test_insert_all_with_skip_duplicates_and_autonumber_id_given"
 class = "InsertAllTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "insert_all__test_insert_all_only_applies_last_value_when_given_duplicate_identifiers"
@@ -164,7 +164,7 @@ area = "persistence"
 ruby = "test_insert_all_only_applies_last_value_when_given_duplicate_identifiers"
 class = "InsertAllTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "insert_all__test_skip_duplicates_strategy_does_not_secretly_upsert"
@@ -173,7 +173,7 @@ area = "persistence"
 ruby = "test_skip_duplicates_strategy_does_not_secretly_upsert"
 class = "InsertAllTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "insert_all__test_insert_all_will_raise_if_duplicates_are_skipped_only_for_a_certain_conflict_target"
@@ -182,7 +182,7 @@ area = "persistence"
 ruby = "test_insert_all_will_raise_if_duplicates_are_skipped_only_for_a_certain_conflict_target"
 class = "InsertAllTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "insert_all__test_insert_all_and_upsert_all_with_index_finding_options"
@@ -191,7 +191,7 @@ area = "persistence"
 ruby = "test_insert_all_and_upsert_all_with_index_finding_options"
 class = "InsertAllTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "insert_all__test_insert_all_and_upsert_all_with_expression_index"
@@ -200,7 +200,7 @@ area = "persistence"
 ruby = "test_insert_all_and_upsert_all_with_expression_index"
 class = "InsertAllTest"
 kind = "def"
-status = "untriaged"
+status = "deferred(upsert_expression_target)"
 
 [[test]]
 id = "insert_all__test_insert_all_and_upsert_all_raises_when_index_is_missing"
@@ -209,7 +209,7 @@ area = "persistence"
 ruby = "test_insert_all_and_upsert_all_raises_when_index_is_missing"
 class = "InsertAllTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "insert_all__test_insert_all_and_upsert_all_finds_index_with_inverted_unique_by_columns"
@@ -218,7 +218,7 @@ area = "persistence"
 ruby = "test_insert_all_and_upsert_all_finds_index_with_inverted_unique_by_columns"
 class = "InsertAllTest"
 kind = "def"
-status = "untriaged"
+status = "na(R10)"
 
 [[test]]
 id = "insert_all__test_insert_all_and_upsert_all_works_with_composite_primary_keys_when_unique_by_is_provided"
@@ -227,7 +227,7 @@ area = "persistence"
 ruby = "test_insert_all_and_upsert_all_works_with_composite_primary_keys_when_unique_by_is_provided"
 class = "InsertAllTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "insert_all__test_insert_all_bang_does_not_require_unique_index"
@@ -236,7 +236,7 @@ area = "persistence"
 ruby = "test_insert_all_bang_does_not_require_unique_index"
 class = "InsertAllTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "insert_all__test_insert_all_and_upsert_all_raises_when_no_unique_index_found_for_composite_primary_key"
@@ -245,7 +245,7 @@ area = "persistence"
 ruby = "test_insert_all_and_upsert_all_raises_when_no_unique_index_found_for_composite_primary_key"
 class = "InsertAllTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "insert_all__test_insert_all_and_upsert_all_works_with_composite_primary_keys_when_unique_by_is_not_provided"
@@ -254,7 +254,7 @@ area = "persistence"
 ruby = "test_insert_all_and_upsert_all_works_with_composite_primary_keys_when_unique_by_is_not_provided"
 class = "InsertAllTest"
 kind = "def"
-status = "untriaged"
+status = "na(R15)"
 
 [[test]]
 id = "insert_all__test_insert_logs_message_including_model_name"
@@ -263,7 +263,7 @@ area = "persistence"
 ruby = "test_insert_logs_message_including_model_name"
 class = "InsertAllTest"
 kind = "def"
-status = "untriaged"
+status = "na(R13)"
 
 [[test]]
 id = "insert_all__test_insert_logs_message_including_model_name_from_anonymous_class"
@@ -272,7 +272,7 @@ area = "persistence"
 ruby = "test_insert_logs_message_including_model_name_from_anonymous_class"
 class = "InsertAllTest"
 kind = "def"
-status = "untriaged"
+status = "na(R13)"
 
 [[test]]
 id = "insert_all__test_insert_all_logs_message_including_model_name"
@@ -281,7 +281,7 @@ area = "persistence"
 ruby = "test_insert_all_logs_message_including_model_name"
 class = "InsertAllTest"
 kind = "def"
-status = "untriaged"
+status = "na(R13)"
 
 [[test]]
 id = "insert_all__test_insert_all_and_upsert_all_with_aliased_attributes"
@@ -290,7 +290,7 @@ area = "persistence"
 ruby = "test_insert_all_and_upsert_all_with_aliased_attributes"
 class = "InsertAllTest"
 kind = "def"
-status = "untriaged"
+status = "na(R11)"
 
 [[test]]
 id = "insert_all__test_insert_all_and_upsert_all_with_sti"
@@ -299,7 +299,7 @@ area = "persistence"
 ruby = "test_insert_all_and_upsert_all_with_sti"
 class = "InsertAllTest"
 kind = "def"
-status = "untriaged"
+status = "na(R05)"
 
 [[test]]
 id = "insert_all__test_upsert_logs_message_including_model_name"
@@ -308,7 +308,7 @@ area = "persistence"
 ruby = "test_upsert_logs_message_including_model_name"
 class = "InsertAllTest"
 kind = "def"
-status = "untriaged"
+status = "na(R13)"
 
 [[test]]
 id = "insert_all__test_upsert_and_db_warnings"
@@ -317,7 +317,7 @@ area = "persistence"
 ruby = "test_upsert_and_db_warnings"
 class = "InsertAllTest"
 kind = "def"
-status = "untriaged"
+status = "na(R13)"
 
 [[test]]
 id = "insert_all__test_upsert_all_logs_message_including_model_name"
@@ -326,7 +326,7 @@ area = "persistence"
 ruby = "test_upsert_all_logs_message_including_model_name"
 class = "InsertAllTest"
 kind = "def"
-status = "untriaged"
+status = "na(R13)"
 
 [[test]]
 id = "insert_all__test_upsert_all_updates_existing_records"
@@ -335,7 +335,7 @@ area = "persistence"
 ruby = "test_upsert_all_updates_existing_records"
 class = "InsertAllTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "insert_all__test_upsert_all_updates_existing_record_by_primary_key"
@@ -344,7 +344,7 @@ area = "persistence"
 ruby = "test_upsert_all_updates_existing_record_by_primary_key"
 class = "InsertAllTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "insert_all__test_upsert_all_implicitly_sets_primary_keys_when_nil"
@@ -353,7 +353,7 @@ area = "persistence"
 ruby = "test_upsert_all_implicitly_sets_primary_keys_when_nil"
 class = "InsertAllTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "insert_all__test_insert_all_implicitly_sets_primary_keys_when_nil"
@@ -362,7 +362,7 @@ area = "persistence"
 ruby = "test_insert_all_implicitly_sets_primary_keys_when_nil"
 class = "InsertAllTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "insert_all__test_upsert_all_only_applies_last_value_when_given_duplicate_identifiers"
@@ -371,7 +371,7 @@ area = "persistence"
 ruby = "test_upsert_all_only_applies_last_value_when_given_duplicate_identifiers"
 class = "InsertAllTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "insert_all__test_upsert_all_does_notupdates_existing_record_by_when_there_is_no_key"
@@ -380,7 +380,7 @@ area = "persistence"
 ruby = "test_upsert_all_does_notupdates_existing_record_by_when_there_is_no_key"
 class = "InsertAllTest"
 kind = "def"
-status = "untriaged"
+status = "na(R15)"
 
 [[test]]
 id = "insert_all__test_upsert_all_updates_existing_record_by_configured_primary_key_fails_when_database_supports_insert_conflict_target"
@@ -389,7 +389,7 @@ area = "persistence"
 ruby = "test_upsert_all_updates_existing_record_by_configured_primary_key_fails_when_database_supports_insert_conflict_target"
 class = "InsertAllTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "insert_all__test_upsert_all_does_not_update_readonly_attributes"
@@ -398,7 +398,8 @@ area = "persistence"
 ruby = "test_upsert_all_does_not_update_readonly_attributes"
 class = "InsertAllTest"
 kind = "def"
-status = "untriaged"
+status = "na(R17)"
+decision = "D53"
 
 [[test]]
 id = "insert_all__test_upsert_all_does_not_update_primary_keys"
@@ -407,7 +408,7 @@ area = "persistence"
 ruby = "test_upsert_all_does_not_update_primary_keys"
 class = "InsertAllTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "insert_all__test_upsert_all_passing_both_on_duplicate_and_update_only_will_raise_an_error"
@@ -416,7 +417,7 @@ area = "persistence"
 ruby = "test_upsert_all_passing_both_on_duplicate_and_update_only_will_raise_an_error"
 class = "InsertAllTest"
 kind = "def"
-status = "untriaged"
+status = "compile-fail"
 
 [[test]]
 id = "insert_all__test_upsert_all_only_updates_the_column_provided_via_update_only"
@@ -425,7 +426,7 @@ area = "persistence"
 ruby = "test_upsert_all_only_updates_the_column_provided_via_update_only"
 class = "InsertAllTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "insert_all__test_upsert_all_only_updates_the_list_of_columns_provided_via_update_only"
@@ -434,7 +435,7 @@ area = "persistence"
 ruby = "test_upsert_all_only_updates_the_list_of_columns_provided_via_update_only"
 class = "InsertAllTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "insert_all__test_upsert_all_does_not_perform_an_upsert_if_a_partial_index_doesnt_apply"
@@ -443,7 +444,7 @@ area = "persistence"
 ruby = "test_upsert_all_does_not_perform_an_upsert_if_a_partial_index_doesnt_apply"
 class = "InsertAllTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "insert_all__test_upsert_all_does_not_touch_updated_at_when_values_do_not_change"
@@ -452,7 +453,7 @@ area = "persistence"
 ruby = "test_upsert_all_does_not_touch_updated_at_when_values_do_not_change"
 class = "InsertAllTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "insert_all__test_upsert_all_touches_updated_at_and_updated_on_when_values_change"
@@ -461,7 +462,7 @@ area = "persistence"
 ruby = "test_upsert_all_touches_updated_at_and_updated_on_when_values_change"
 class = "InsertAllTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "insert_all__test_upsert_all_respects_updated_at_precision_when_touched_implicitly"
@@ -470,7 +471,7 @@ area = "persistence"
 ruby = "test_upsert_all_respects_updated_at_precision_when_touched_implicitly"
 class = "InsertAllTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "insert_all__test_upsert_all_uses_given_updated_at_over_implicit_updated_at"
@@ -479,7 +480,7 @@ area = "persistence"
 ruby = "test_upsert_all_uses_given_updated_at_over_implicit_updated_at"
 class = "InsertAllTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "insert_all__test_upsert_all_uses_given_updated_on_over_implicit_updated_on"
@@ -488,7 +489,7 @@ area = "persistence"
 ruby = "test_upsert_all_uses_given_updated_on_over_implicit_updated_on"
 class = "InsertAllTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "insert_all__test_upsert_all_implicitly_sets_timestamps_on_create_when_model_record_timestamps_is_true"
@@ -497,7 +498,7 @@ area = "persistence"
 ruby = "test_upsert_all_implicitly_sets_timestamps_on_create_when_model_record_timestamps_is_true"
 class = "InsertAllTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "insert_all__test_upsert_all_does_not_implicitly_set_timestamps_on_create_when_model_record_timestamps_is_true_but_overridden"
@@ -506,7 +507,7 @@ area = "persistence"
 ruby = "test_upsert_all_does_not_implicitly_set_timestamps_on_create_when_model_record_timestamps_is_true_but_overridden"
 class = "InsertAllTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "insert_all__test_upsert_all_does_not_implicitly_set_timestamps_on_create_when_model_record_timestamps_is_false"
@@ -515,7 +516,7 @@ area = "persistence"
 ruby = "test_upsert_all_does_not_implicitly_set_timestamps_on_create_when_model_record_timestamps_is_false"
 class = "InsertAllTest"
 kind = "def"
-status = "untriaged"
+status = "deferred(record_timestamps)"
 
 [[test]]
 id = "insert_all__test_upsert_all_implicitly_sets_timestamps_on_create_when_model_record_timestamps_is_false_but_overridden"
@@ -524,7 +525,7 @@ area = "persistence"
 ruby = "test_upsert_all_implicitly_sets_timestamps_on_create_when_model_record_timestamps_is_false_but_overridden"
 class = "InsertAllTest"
 kind = "def"
-status = "untriaged"
+status = "deferred(record_timestamps)"
 
 [[test]]
 id = "insert_all__test_upsert_all_respects_created_at_precision_when_touched_implicitly"
@@ -533,7 +534,7 @@ area = "persistence"
 ruby = "test_upsert_all_respects_created_at_precision_when_touched_implicitly"
 class = "InsertAllTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "insert_all__test_upsert_all_implicitly_sets_timestamps_on_update_when_model_record_timestamps_is_true"
@@ -542,7 +543,7 @@ area = "persistence"
 ruby = "test_upsert_all_implicitly_sets_timestamps_on_update_when_model_record_timestamps_is_true"
 class = "InsertAllTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "insert_all__test_upsert_all_does_not_implicitly_set_timestamps_on_update_when_model_record_timestamps_is_true_but_overridden"
@@ -551,7 +552,7 @@ area = "persistence"
 ruby = "test_upsert_all_does_not_implicitly_set_timestamps_on_update_when_model_record_timestamps_is_true_but_overridden"
 class = "InsertAllTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "insert_all__test_upsert_all_does_not_implicitly_set_timestamps_on_update_when_model_record_timestamps_is_false"
@@ -560,7 +561,7 @@ area = "persistence"
 ruby = "test_upsert_all_does_not_implicitly_set_timestamps_on_update_when_model_record_timestamps_is_false"
 class = "InsertAllTest"
 kind = "def"
-status = "untriaged"
+status = "deferred(record_timestamps)"
 
 [[test]]
 id = "insert_all__test_upsert_all_implicitly_sets_timestamps_on_update_when_model_record_timestamps_is_false_but_overridden"
@@ -569,7 +570,7 @@ area = "persistence"
 ruby = "test_upsert_all_implicitly_sets_timestamps_on_update_when_model_record_timestamps_is_false_but_overridden"
 class = "InsertAllTest"
 kind = "def"
-status = "untriaged"
+status = "deferred(record_timestamps)"
 
 [[test]]
 id = "insert_all__test_upsert_all_implicitly_sets_timestamps_even_when_columns_are_aliased"
@@ -578,7 +579,7 @@ area = "persistence"
 ruby = "test_upsert_all_implicitly_sets_timestamps_even_when_columns_are_aliased"
 class = "InsertAllTest"
 kind = "def"
-status = "untriaged"
+status = "na(R11)"
 
 [[test]]
 id = "insert_all__test_insert_all_raises_on_unknown_attribute"
@@ -587,7 +588,7 @@ area = "persistence"
 ruby = "test_insert_all_raises_on_unknown_attribute"
 class = "InsertAllTest"
 kind = "def"
-status = "untriaged"
+status = "compile-fail"
 
 [[test]]
 id = "insert_all__test_upsert_all_works_with_partitioned_indexes"
@@ -596,7 +597,8 @@ area = "persistence"
 ruby = "test_upsert_all_works_with_partitioned_indexes"
 class = "InsertAllTest"
 kind = "def"
-status = "untriaged"
+status = "deferred(partitioned_tables)"
+dialects = ["postgres"]
 
 [[test]]
 id = "insert_all__test_insert_all_with_enum_values"
@@ -605,7 +607,7 @@ area = "persistence"
 ruby = "test_insert_all_with_enum_values"
 class = "InsertAllTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "insert_all__test_insert_all_on_relation"
@@ -614,7 +616,8 @@ area = "persistence"
 ruby = "test_insert_all_on_relation"
 class = "InsertAllTest"
 kind = "def"
-status = "untriaged"
+status = "na(R17)"
+decision = "D53"
 
 [[test]]
 id = "insert_all__test_insert_all_on_relation_precedence"
@@ -623,7 +626,8 @@ area = "persistence"
 ruby = "test_insert_all_on_relation_precedence"
 class = "InsertAllTest"
 kind = "def"
-status = "untriaged"
+status = "na(R17)"
+decision = "D53"
 
 [[test]]
 id = "insert_all__test_insert_all_resets_relation"
@@ -632,7 +636,7 @@ area = "persistence"
 ruby = "test_insert_all_resets_relation"
 class = "InsertAllTest"
 kind = "def"
-status = "untriaged"
+status = "na(R01)"
 
 [[test]]
 id = "insert_all__test_insert_all_create_with"
@@ -641,7 +645,8 @@ area = "persistence"
 ruby = "test_insert_all_create_with"
 class = "InsertAllTest"
 kind = "def"
-status = "untriaged"
+status = "na(R17)"
+decision = "D53"
 
 [[test]]
 id = "insert_all__test_insert_all_has_many_through"
@@ -650,7 +655,8 @@ area = "persistence"
 ruby = "test_insert_all_has_many_through"
 class = "InsertAllTest"
 kind = "def"
-status = "untriaged"
+status = "na(R17)"
+decision = "D53"
 
 [[test]]
 id = "insert_all__test_upsert_all_on_relation"
@@ -659,7 +665,8 @@ area = "persistence"
 ruby = "test_upsert_all_on_relation"
 class = "InsertAllTest"
 kind = "def"
-status = "untriaged"
+status = "na(R17)"
+decision = "D53"
 
 [[test]]
 id = "insert_all__test_upsert_all_on_relation_precedence"
@@ -668,7 +675,8 @@ area = "persistence"
 ruby = "test_upsert_all_on_relation_precedence"
 class = "InsertAllTest"
 kind = "def"
-status = "untriaged"
+status = "na(R17)"
+decision = "D53"
 
 [[test]]
 id = "insert_all__test_upsert_all_resets_relation"
@@ -677,7 +685,7 @@ area = "persistence"
 ruby = "test_upsert_all_resets_relation"
 class = "InsertAllTest"
 kind = "def"
-status = "untriaged"
+status = "na(R01)"
 
 [[test]]
 id = "insert_all__test_upsert_all_create_with"
@@ -686,7 +694,8 @@ area = "persistence"
 ruby = "test_upsert_all_create_with"
 class = "InsertAllTest"
 kind = "def"
-status = "untriaged"
+status = "na(R17)"
+decision = "D53"
 
 [[test]]
 id = "insert_all__test_upsert_all_has_many_through"
@@ -695,7 +704,8 @@ area = "persistence"
 ruby = "test_upsert_all_has_many_through"
 class = "InsertAllTest"
 kind = "def"
-status = "untriaged"
+status = "na(R17)"
+decision = "D53"
 
 [[test]]
 id = "insert_all__test_upsert_all_updates_using_provided_sql"
@@ -704,7 +714,7 @@ area = "persistence"
 ruby = "test_upsert_all_updates_using_provided_sql"
 class = "InsertAllTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "insert_all__test_upsert_all_updates_using_values_function_on_duplicate_raw_sql"
@@ -713,7 +723,7 @@ area = "persistence"
 ruby = "test_upsert_all_updates_using_values_function_on_duplicate_raw_sql"
 class = "InsertAllTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "insert_all__test_upsert_all_updates_using_provided_sql_and_unique_by"
@@ -722,7 +732,7 @@ area = "persistence"
 ruby = "test_upsert_all_updates_using_provided_sql_and_unique_by"
 class = "InsertAllTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "insert_all__test_upsert_all_does_nothing_with_on_duplicate_skip"
@@ -731,7 +741,7 @@ area = "persistence"
 ruby = "test_upsert_all_does_nothing_with_on_duplicate_skip"
 class = "InsertAllTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "insert_all__test_upsert_all_with_unique_by_fails_cleanly_for_adapters_not_supporting_insert_conflict_target"
@@ -740,7 +750,7 @@ area = "persistence"
 ruby = "test_upsert_all_with_unique_by_fails_cleanly_for_adapters_not_supporting_insert_conflict_target"
 class = "InsertAllTest"
 kind = "def"
-status = "untriaged"
+status = "na(R15)"
 
 [[test]]
 id = "insert_all__test_insert_all_when_table_name_contains_database"
@@ -749,7 +759,7 @@ area = "persistence"
 ruby = "test_insert_all_when_table_name_contains_database"
 class = "InsertAllTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "insert_all__test_insert_all_with_unpersisted_records_triggers_deprecation"
@@ -758,7 +768,7 @@ area = "persistence"
 ruby = "test_insert_all_with_unpersisted_records_triggers_deprecation"
 class = "InsertAllTest"
 kind = "def"
-status = "untriaged"
+status = "na(R16)"
 
 [[test]]
 id = "insert_all__test_insert_all_without_unpersisted_records_has_no_deprecation"
@@ -767,7 +777,7 @@ area = "persistence"
 ruby = "test_insert_all_without_unpersisted_records_has_no_deprecation"
 class = "InsertAllTest"
 kind = "def"
-status = "untriaged"
+status = "na(R16)"
 
 [[test]]
 id = "insert_all__test_insert_with_unpersisted_records_triggers_deprecation"
@@ -776,7 +786,7 @@ area = "persistence"
 ruby = "test_insert_with_unpersisted_records_triggers_deprecation"
 class = "InsertAllTest"
 kind = "def"
-status = "untriaged"
+status = "na(R16)"
 
 [[test]]
 id = "insert_all__test_insert_without_unpersisted_records_has_no_deprecation"
@@ -785,7 +795,7 @@ area = "persistence"
 ruby = "test_insert_without_unpersisted_records_has_no_deprecation"
 class = "InsertAllTest"
 kind = "def"
-status = "untriaged"
+status = "na(R16)"
 
 [[test]]
 id = "insert_all__test_insert_all_bang_with_unpersisted_record_triggers_deprecation"
@@ -794,7 +804,7 @@ area = "persistence"
 ruby = "test_insert_all_bang_with_unpersisted_record_triggers_deprecation"
 class = "InsertAllTest"
 kind = "def"
-status = "untriaged"
+status = "na(R16)"
 
 [[test]]
 id = "insert_all__test_insert_all_bang_without_unpersisted_records_has_no_deprecation"
@@ -803,7 +813,7 @@ area = "persistence"
 ruby = "test_insert_all_bang_without_unpersisted_records_has_no_deprecation"
 class = "InsertAllTest"
 kind = "def"
-status = "untriaged"
+status = "na(R16)"
 
 [[test]]
 id = "insert_all__test_upsert_all_with_unpersisted_record_triggers_deprecation"
@@ -812,7 +822,7 @@ area = "persistence"
 ruby = "test_upsert_all_with_unpersisted_record_triggers_deprecation"
 class = "InsertAllTest"
 kind = "def"
-status = "untriaged"
+status = "na(R16)"
 
 [[test]]
 id = "insert_all__test_upsert_all_without_unpersisted_records_has_no_deprecation"
@@ -821,7 +831,7 @@ area = "persistence"
 ruby = "test_upsert_all_without_unpersisted_records_has_no_deprecation"
 class = "InsertAllTest"
 kind = "def"
-status = "untriaged"
+status = "na(R16)"
 
 [[test]]
 id = "insert_all__test_upsert_with_unpersisted_record_triggers_deprecation"
@@ -830,7 +840,7 @@ area = "persistence"
 ruby = "test_upsert_with_unpersisted_record_triggers_deprecation"
 class = "InsertAllTest"
 kind = "def"
-status = "untriaged"
+status = "na(R16)"
 
 [[test]]
 id = "insert_all__test_upsert_without_unpersisted_records_has_no_deprecation"
@@ -839,4 +849,4 @@ area = "persistence"
 ruby = "test_upsert_without_unpersisted_records_has_no_deprecation"
 class = "InsertAllTest"
 kind = "def"
-status = "untriaged"
+status = "na(R16)"

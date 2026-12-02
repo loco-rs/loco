@@ -11,7 +11,7 @@ area = "associations"
 ruby = "test_eager_loading_should_not_change_count_of_children"
 class = "AssociationsTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "associations__test_allocated_record_can_see_assocations"
@@ -20,7 +20,7 @@ area = "associations"
 ruby = "test_allocated_record_can_see_assocations"
 class = "AssociationsTest"
 kind = "def"
-status = "untriaged"
+status = "na(R09)"
 
 [[test]]
 id = "associations__test_subselect"
@@ -29,7 +29,7 @@ area = "associations"
 ruby = "test_subselect"
 class = "AssociationsTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "associations__test_loading_the_association_target_should_keep_child_records_marked_for_destruction"
@@ -38,7 +38,7 @@ area = "associations"
 ruby = "test_loading_the_association_target_should_keep_child_records_marked_for_destruction"
 class = "AssociationsTest"
 kind = "def"
-status = "untriaged"
+status = "na(R18)"
 
 [[test]]
 id = "associations__test_loading_the_association_target_should_load_most_recent_attributes_for_child_records_marked_for_destruction"
@@ -47,7 +47,7 @@ area = "associations"
 ruby = "test_loading_the_association_target_should_load_most_recent_attributes_for_child_records_marked_for_destruction"
 class = "AssociationsTest"
 kind = "def"
-status = "untriaged"
+status = "na(R18)"
 
 [[test]]
 id = "associations__test_loading_cpk_association_when_persisted_and_in_memory_differ"
@@ -56,7 +56,7 @@ area = "associations"
 ruby = "test_loading_cpk_association_when_persisted_and_in_memory_differ"
 class = "AssociationsTest"
 kind = "def"
-status = "untriaged"
+status = "na(R01)"
 
 [[test]]
 id = "associations__test_include_with_order_works"
@@ -65,7 +65,7 @@ area = "associations"
 ruby = "test_include_with_order_works"
 class = "AssociationsTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "associations__test_bad_collection_keys"
@@ -74,7 +74,7 @@ area = "associations"
 ruby = "test_bad_collection_keys"
 class = "AssociationsTest"
 kind = "def"
-status = "untriaged"
+status = "compile-fail"
 
 [[test]]
 id = "associations__test_should_construct_new_finder_sql_after_create"
@@ -83,7 +83,7 @@ area = "associations"
 ruby = "test_should_construct_new_finder_sql_after_create"
 class = "AssociationsTest"
 kind = "def"
-status = "untriaged"
+status = "na(R01)"
 
 [[test]]
 id = "associations__test_force_reload"
@@ -92,7 +92,7 @@ area = "associations"
 ruby = "test_force_reload"
 class = "AssociationsTest"
 kind = "def"
-status = "untriaged"
+status = "na(R01)"
 
 [[test]]
 id = "associations__test_using_limitable_reflections_helper"
@@ -101,7 +101,7 @@ area = "associations"
 ruby = "test_using_limitable_reflections_helper"
 class = "AssociationsTest"
 kind = "def"
-status = "untriaged"
+status = "na(R12)"
 
 [[test]]
 id = "associations__test_association_with_references"
@@ -110,7 +110,7 @@ area = "associations"
 ruby = "test_association_with_references"
 class = "AssociationsTest"
 kind = "def"
-status = "untriaged"
+status = "na(R12)"
 
 [[test]]
 id = "associations__test_belongs_to_a_model_with_composite_foreign_key_finds_associated_record"
@@ -119,7 +119,7 @@ area = "associations"
 ruby = "test_belongs_to_a_model_with_composite_foreign_key_finds_associated_record"
 class = "AssociationsTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "associations__test_belongs_to_a_model_with_composite_primary_key_sets_inverse_of"
@@ -128,7 +128,7 @@ area = "associations"
 ruby = "test_belongs_to_a_model_with_composite_primary_key_sets_inverse_of"
 class = "AssociationsTest"
 kind = "def"
-status = "untriaged"
+status = "na(R01)"
 
 [[test]]
 id = "associations__test_belongs_to_a_model_with_composite_association_primary_key_sets_inverse_of"
@@ -137,7 +137,7 @@ area = "associations"
 ruby = "test_belongs_to_a_model_with_composite_association_primary_key_sets_inverse_of"
 class = "AssociationsTest"
 kind = "def"
-status = "untriaged"
+status = "na(R01)"
 
 [[test]]
 id = "associations__test_belongs_to_a_cpk_model_by_id_attribute"
@@ -146,7 +146,7 @@ area = "associations"
 ruby = "test_belongs_to_a_cpk_model_by_id_attribute"
 class = "AssociationsTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "associations__test_belongs_to_a_model_with_composite_primary_key_uses_composite_pk_in_sql"
@@ -155,7 +155,7 @@ area = "associations"
 ruby = "test_belongs_to_a_model_with_composite_primary_key_uses_composite_pk_in_sql"
 class = "AssociationsTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "associations__test_querying_by_whole_associated_records_using_query_constraints"
@@ -164,7 +164,7 @@ area = "associations"
 ruby = "test_querying_by_whole_associated_records_using_query_constraints"
 class = "AssociationsTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "associations__test_querying_by_single_associated_record_works_using_query_constraints"
@@ -173,7 +173,7 @@ area = "associations"
 ruby = "test_querying_by_single_associated_record_works_using_query_constraints"
 class = "AssociationsTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "associations__test_querying_by_relation_with_composite_key"
@@ -182,7 +182,7 @@ area = "associations"
 ruby = "test_querying_by_relation_with_composite_key"
 class = "AssociationsTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "associations__test_has_many_association_with_composite_foreign_key_loads_records"
@@ -191,7 +191,7 @@ area = "associations"
 ruby = "test_has_many_association_with_composite_foreign_key_loads_records"
 class = "AssociationsTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "associations__test_belongs_to_with_explicit_composite_foreign_key"
@@ -200,7 +200,7 @@ area = "associations"
 ruby = "test_belongs_to_with_explicit_composite_foreign_key"
 class = "AssociationsTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "associations__test_cpk_model_has_many_records_by_id_attribute"
@@ -209,7 +209,7 @@ area = "associations"
 ruby = "test_cpk_model_has_many_records_by_id_attribute"
 class = "AssociationsTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "associations__test_has_many_association_from_a_model_with_query_constraints_different_from_the_association"
@@ -218,7 +218,7 @@ area = "associations"
 ruby = "test_has_many_association_from_a_model_with_query_constraints_different_from_the_association"
 class = "AssociationsTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "associations__test_query_constraints_over_three_without_defining_explicit_foreign_key_query_constraints_raises"
@@ -227,7 +227,7 @@ area = "associations"
 ruby = "test_query_constraints_over_three_without_defining_explicit_foreign_key_query_constraints_raises"
 class = "AssociationsTest"
 kind = "def"
-status = "untriaged"
+status = "compile-fail"
 
 [[test]]
 id = "associations__test_model_with_composite_query_constraints_has_many_association_sql"
@@ -236,7 +236,7 @@ area = "associations"
 ruby = "test_model_with_composite_query_constraints_has_many_association_sql"
 class = "AssociationsTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "associations__test_belongs_to_association_does_not_use_parent_query_constraints_if_not_configured_to"
@@ -245,7 +245,7 @@ area = "associations"
 ruby = "test_belongs_to_association_does_not_use_parent_query_constraints_if_not_configured_to"
 class = "AssociationsTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "associations__test_polymorphic_belongs_to_uses_parent_query_constraints"
@@ -254,7 +254,7 @@ area = "associations"
 ruby = "test_polymorphic_belongs_to_uses_parent_query_constraints"
 class = "AssociationsTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "associations__test_preloads_model_with_query_constraints_by_explicitly_configured_fk_and_pk"
@@ -263,7 +263,7 @@ area = "associations"
 ruby = "test_preloads_model_with_query_constraints_by_explicitly_configured_fk_and_pk"
 class = "AssociationsTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "associations__test_append_composite_foreign_key_has_many_association"
@@ -272,7 +272,7 @@ area = "associations"
 ruby = "test_append_composite_foreign_key_has_many_association"
 class = "AssociationsTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "associations__test_nullify_composite_foreign_key_has_many_association"
@@ -281,7 +281,7 @@ area = "associations"
 ruby = "test_nullify_composite_foreign_key_has_many_association"
 class = "AssociationsTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "associations__test_assign_persisted_composite_foreign_key_belongs_to_association"
@@ -290,7 +290,7 @@ area = "associations"
 ruby = "test_assign_persisted_composite_foreign_key_belongs_to_association"
 class = "AssociationsTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "associations__test_nullify_composite_foreign_key_belongs_to_association"
@@ -299,7 +299,7 @@ area = "associations"
 ruby = "test_nullify_composite_foreign_key_belongs_to_association"
 class = "AssociationsTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "associations__test_assign_composite_foreign_key_belongs_to_association"
@@ -308,7 +308,7 @@ area = "associations"
 ruby = "test_assign_composite_foreign_key_belongs_to_association"
 class = "AssociationsTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "associations__test_query_constraints_that_dont_include_the_primary_key_raise_with_a_single_column"
@@ -317,7 +317,7 @@ area = "associations"
 ruby = "test_query_constraints_that_dont_include_the_primary_key_raise_with_a_single_column"
 class = "AssociationsTest"
 kind = "def"
-status = "untriaged"
+status = "compile-fail"
 
 [[test]]
 id = "associations__test_query_constraints_that_dont_include_the_primary_key_raise_with_multiple_columns"
@@ -326,7 +326,7 @@ area = "associations"
 ruby = "test_query_constraints_that_dont_include_the_primary_key_raise_with_multiple_columns"
 class = "AssociationsTest"
 kind = "def"
-status = "untriaged"
+status = "compile-fail"
 
 [[test]]
 id = "associations__test_assign_belongs_to_cpk_model_by_id_attribute"
@@ -335,7 +335,7 @@ area = "associations"
 ruby = "test_assign_belongs_to_cpk_model_by_id_attribute"
 class = "AssociationsTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "associations__test_append_composite_foreign_key_has_many_association_with_autosave"
@@ -344,7 +344,7 @@ area = "associations"
 ruby = "test_append_composite_foreign_key_has_many_association_with_autosave"
 class = "AssociationsTest"
 kind = "def"
-status = "untriaged"
+status = "na(R18)"
 
 [[test]]
 id = "associations__test_assign_composite_foreign_key_belongs_to_association_with_autosave"
@@ -353,7 +353,7 @@ area = "associations"
 ruby = "test_assign_composite_foreign_key_belongs_to_association_with_autosave"
 class = "AssociationsTest"
 kind = "def"
-status = "untriaged"
+status = "na(R18)"
 
 [[test]]
 id = "associations__test_append_composite_has_many_through_association"
@@ -362,7 +362,7 @@ area = "associations"
 ruby = "test_append_composite_has_many_through_association"
 class = "AssociationsTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "associations__test_append_composite_has_many_through_association_with_autosave"
@@ -371,7 +371,7 @@ area = "associations"
 ruby = "test_append_composite_has_many_through_association_with_autosave"
 class = "AssociationsTest"
 kind = "def"
-status = "untriaged"
+status = "na(R18)"
 
 [[test]]
 id = "associations__test_nullify_composite_has_many_through_association"
@@ -380,7 +380,7 @@ area = "associations"
 ruby = "test_nullify_composite_has_many_through_association"
 class = "AssociationsTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "associations__test_using_query_constraints_warns_about_changing_behavior"
@@ -389,7 +389,7 @@ area = "associations"
 ruby = "test_using_query_constraints_warns_about_changing_behavior"
 class = "AssociationsTest"
 kind = "def"
-status = "untriaged"
+status = "na(R16)"
 
 [[test]]
 id = "associations__test_push_does_not_load_target"
@@ -398,7 +398,7 @@ area = "associations"
 ruby = "test_push_does_not_load_target"
 class = "AssociationProxyTest"
 kind = "def"
-status = "untriaged"
+status = "na(R01)"
 
 [[test]]
 id = "associations__test_push_has_many_through_does_not_load_target"
@@ -407,7 +407,7 @@ area = "associations"
 ruby = "test_push_has_many_through_does_not_load_target"
 class = "AssociationProxyTest"
 kind = "def"
-status = "untriaged"
+status = "na(R01)"
 
 [[test]]
 id = "associations__test_push_followed_by_save_does_not_load_target"
@@ -416,7 +416,7 @@ area = "associations"
 ruby = "test_push_followed_by_save_does_not_load_target"
 class = "AssociationProxyTest"
 kind = "def"
-status = "untriaged"
+status = "na(R01)"
 
 [[test]]
 id = "associations__test_push_does_not_lose_additions_to_new_record"
@@ -425,7 +425,7 @@ area = "associations"
 ruby = "test_push_does_not_lose_additions_to_new_record"
 class = "AssociationProxyTest"
 kind = "def"
-status = "untriaged"
+status = "na(R18)"
 
 [[test]]
 id = "associations__test_append_behaves_like_push"
@@ -434,7 +434,7 @@ area = "associations"
 ruby = "test_append_behaves_like_push"
 class = "AssociationProxyTest"
 kind = "def"
-status = "untriaged"
+status = "na(R18)"
 
 [[test]]
 id = "associations__test_prepend_is_not_defined"
@@ -443,7 +443,7 @@ area = "associations"
 ruby = "test_prepend_is_not_defined"
 class = "AssociationProxyTest"
 kind = "def"
-status = "untriaged"
+status = "compile-fail"
 
 [[test]]
 id = "associations__test_save_on_parent_does_not_load_target"
@@ -452,7 +452,7 @@ area = "associations"
 ruby = "test_save_on_parent_does_not_load_target"
 class = "AssociationProxyTest"
 kind = "def"
-status = "untriaged"
+status = "na(R01)"
 
 [[test]]
 id = "associations__test_load_does_load_target"
@@ -461,7 +461,7 @@ area = "associations"
 ruby = "test_load_does_load_target"
 class = "AssociationProxyTest"
 kind = "def"
-status = "untriaged"
+status = "na(R01)"
 
 [[test]]
 id = "associations__test_inspect_does_not_reload_a_not_yet_loaded_target"
@@ -470,7 +470,7 @@ area = "associations"
 ruby = "test_inspect_does_not_reload_a_not_yet_loaded_target"
 class = "AssociationProxyTest"
 kind = "def"
-status = "untriaged"
+status = "na(R09)"
 
 [[test]]
 id = "associations__test_pretty_print_does_not_reload_a_not_yet_loaded_target"
@@ -479,7 +479,7 @@ area = "associations"
 ruby = "test_pretty_print_does_not_reload_a_not_yet_loaded_target"
 class = "AssociationProxyTest"
 kind = "def"
-status = "untriaged"
+status = "na(R09)"
 
 [[test]]
 id = "associations__test_save_on_parent_saves_children"
@@ -488,7 +488,7 @@ area = "associations"
 ruby = "test_save_on_parent_saves_children"
 class = "AssociationProxyTest"
 kind = "def"
-status = "untriaged"
+status = "na(R18)"
 
 [[test]]
 id = "associations__test_create_via_association_with_block"
@@ -497,7 +497,7 @@ area = "associations"
 ruby = "test_create_via_association_with_block"
 class = "AssociationProxyTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "associations__test_create_with_bang_via_association_with_block"
@@ -506,7 +506,7 @@ area = "associations"
 ruby = "test_create_with_bang_via_association_with_block"
 class = "AssociationProxyTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "associations__test_reload_returns_association"
@@ -515,7 +515,7 @@ area = "associations"
 ruby = "test_reload_returns_association"
 class = "AssociationProxyTest"
 kind = "def"
-status = "untriaged"
+status = "na(R01)"
 
 [[test]]
 id = "associations__test_proxy_association_accessor"
@@ -524,7 +524,7 @@ area = "associations"
 ruby = "test_proxy_association_accessor"
 class = "AssociationProxyTest"
 kind = "def"
-status = "untriaged"
+status = "na(R09)"
 
 [[test]]
 id = "associations__test_scoped_allows_conditions"
@@ -533,7 +533,7 @@ area = "associations"
 ruby = "test_scoped_allows_conditions"
 class = "AssociationProxyTest"
 kind = "def"
-status = "untriaged"
+status = "na(R03)"
 
 [[test]]
 id = "associations__test_getting_a_scope_from_an_association"
@@ -542,7 +542,7 @@ area = "associations"
 ruby = "test_getting_a_scope_from_an_association"
 class = "AssociationProxyTest"
 kind = "test"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "associations__test_proxy_object_is_cached"
@@ -551,7 +551,7 @@ area = "associations"
 ruby = "test_proxy_object_is_cached"
 class = "AssociationProxyTest"
 kind = "test"
-status = "untriaged"
+status = "na(R09)"
 
 [[test]]
 id = "associations__test_proxy_object_can_be_stubbed"
@@ -560,7 +560,7 @@ area = "associations"
 ruby = "test_proxy_object_can_be_stubbed"
 class = "AssociationProxyTest"
 kind = "test"
-status = "untriaged"
+status = "na(R09)"
 
 [[test]]
 id = "associations__test_inverses_get_set_of_subsets_of_the_association"
@@ -569,7 +569,7 @@ area = "associations"
 ruby = "test_inverses_get_set_of_subsets_of_the_association"
 class = "AssociationProxyTest"
 kind = "test"
-status = "untriaged"
+status = "na(R01)"
 
 [[test]]
 id = "associations__test_first_works_on_loaded_associations"
@@ -578,7 +578,7 @@ area = "associations"
 ruby = "test_first!_works_on_loaded_associations"
 class = "AssociationProxyTest"
 kind = "test"
-status = "untriaged"
+status = "na(R01)"
 
 [[test]]
 id = "associations__test_pluck_uses_loaded_target"
@@ -587,7 +587,7 @@ area = "associations"
 ruby = "test_pluck_uses_loaded_target"
 class = "AssociationProxyTest"
 kind = "def"
-status = "untriaged"
+status = "na(R01)"
 
 [[test]]
 id = "associations__test_pick_uses_loaded_target"
@@ -596,7 +596,7 @@ area = "associations"
 ruby = "test_pick_uses_loaded_target"
 class = "AssociationProxyTest"
 kind = "def"
-status = "untriaged"
+status = "na(R01)"
 
 [[test]]
 id = "associations__test_reset_unloads_target"
@@ -605,7 +605,7 @@ area = "associations"
 ruby = "test_reset_unloads_target"
 class = "AssociationProxyTest"
 kind = "def"
-status = "untriaged"
+status = "na(R01)"
 
 [[test]]
 id = "associations__test_target_merging_ignores_persisted_in_memory_records"
@@ -614,7 +614,7 @@ area = "associations"
 ruby = "test_target_merging_ignores_persisted_in_memory_records"
 class = "AssociationProxyTest"
 kind = "def"
-status = "untriaged"
+status = "na(R01)"
 
 [[test]]
 id = "associations__test_target_merging_ignores_persisted_in_memory_records_when_loaded_records_are_empty"
@@ -623,7 +623,7 @@ area = "associations"
 ruby = "test_target_merging_ignores_persisted_in_memory_records_when_loaded_records_are_empty"
 class = "AssociationProxyTest"
 kind = "def"
-status = "untriaged"
+status = "na(R01)"
 
 [[test]]
 id = "associations__test_target_merging_recognizes_updated_in_memory_records"
@@ -632,7 +632,7 @@ area = "associations"
 ruby = "test_target_merging_recognizes_updated_in_memory_records"
 class = "AssociationProxyTest"
 kind = "def"
-status = "untriaged"
+status = "na(R01)"
 
 [[test]]
 id = "associations__test_size_differentiates_between_new_and_persisted_in_memory_records_when_loaded_records_are_empty"
@@ -641,7 +641,7 @@ area = "associations"
 ruby = "test_size_differentiates_between_new_and_persisted_in_memory_records_when_loaded_records_are_empty"
 class = "AssociationProxyTest"
 kind = "def"
-status = "untriaged"
+status = "na(R01)"
 
 [[test]]
 id = "associations__test_habtm_association_redefinition_callbacks_should_differ_and_not_inherited"
@@ -650,7 +650,8 @@ area = "associations"
 ruby = "test_habtm_association_redefinition_callbacks_should_differ_and_not_inherited"
 class = "OverridingAssociationsTest"
 kind = "def"
-status = "untriaged"
+status = "na(R17)"
+decision = "D47"
 
 [[test]]
 id = "associations__test_has_many_association_redefinition_callbacks_should_differ_and_not_inherited"
@@ -659,7 +660,7 @@ area = "associations"
 ruby = "test_has_many_association_redefinition_callbacks_should_differ_and_not_inherited"
 class = "OverridingAssociationsTest"
 kind = "def"
-status = "untriaged"
+status = "na(R09)"
 
 [[test]]
 id = "associations__test_habtm_association_redefinition_reflections_should_differ_and_not_inherited"
@@ -668,7 +669,8 @@ area = "associations"
 ruby = "test_habtm_association_redefinition_reflections_should_differ_and_not_inherited"
 class = "OverridingAssociationsTest"
 kind = "def"
-status = "untriaged"
+status = "na(R17)"
+decision = "D47"
 
 [[test]]
 id = "associations__test_has_many_association_redefinition_reflections_should_differ_and_not_inherited"
@@ -677,7 +679,7 @@ area = "associations"
 ruby = "test_has_many_association_redefinition_reflections_should_differ_and_not_inherited"
 class = "OverridingAssociationsTest"
 kind = "def"
-status = "untriaged"
+status = "na(R10)"
 
 [[test]]
 id = "associations__test_belongs_to_association_redefinition_reflections_should_differ_and_not_inherited"
@@ -686,7 +688,7 @@ area = "associations"
 ruby = "test_belongs_to_association_redefinition_reflections_should_differ_and_not_inherited"
 class = "OverridingAssociationsTest"
 kind = "def"
-status = "untriaged"
+status = "na(R10)"
 
 [[test]]
 id = "associations__test_has_one_association_redefinition_reflections_should_differ_and_not_inherited"
@@ -695,7 +697,7 @@ area = "associations"
 ruby = "test_has_one_association_redefinition_reflections_should_differ_and_not_inherited"
 class = "OverridingAssociationsTest"
 kind = "def"
-status = "untriaged"
+status = "na(R10)"
 
 [[test]]
 id = "associations__test_requires_symbol_argument"
@@ -704,7 +706,7 @@ area = "associations"
 ruby = "test_requires_symbol_argument"
 class = "OverridingAssociationsTest"
 kind = "def"
-status = "untriaged"
+status = "compile-fail"
 
 [[test]]
 id = "associations__test_associations_raise_with_name_error_if_associated_to_classes_that_do_not_exist"
@@ -713,7 +715,7 @@ area = "associations"
 ruby = "test_associations_raise_with_name_error_if_associated_to_classes_that_do_not_exist"
 class = "OverridingAssociationsTest"
 kind = "def"
-status = "untriaged"
+status = "compile-fail"
 
 [[test]]
 id = "associations__test_preload_with_scope"
@@ -722,7 +724,7 @@ area = "associations"
 ruby = "test_preload_with_scope"
 class = "PreloaderTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "associations__test_preload_makes_correct_number_of_queries_on_array"
@@ -731,7 +733,7 @@ area = "associations"
 ruby = "test_preload_makes_correct_number_of_queries_on_array"
 class = "PreloaderTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "associations__test_preload_makes_correct_number_of_queries_on_relation"
@@ -740,7 +742,7 @@ area = "associations"
 ruby = "test_preload_makes_correct_number_of_queries_on_relation"
 class = "PreloaderTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "associations__test_preload_does_not_concatenate_duplicate_records"
@@ -749,7 +751,7 @@ area = "associations"
 ruby = "test_preload_does_not_concatenate_duplicate_records"
 class = "PreloaderTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "associations__test_preload_for_hmt_with_conditions"
@@ -758,7 +760,7 @@ area = "associations"
 ruby = "test_preload_for_hmt_with_conditions"
 class = "PreloaderTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "associations__test_preload_groups_queries_with_same_scope"
@@ -767,7 +769,7 @@ area = "associations"
 ruby = "test_preload_groups_queries_with_same_scope"
 class = "PreloaderTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "associations__test_preload_grouped_queries_with_already_loaded_records"
@@ -776,7 +778,7 @@ area = "associations"
 ruby = "test_preload_grouped_queries_with_already_loaded_records"
 class = "PreloaderTest"
 kind = "def"
-status = "untriaged"
+status = "na(R01)"
 
 [[test]]
 id = "associations__test_preload_grouped_queries_of_middle_records"
@@ -785,7 +787,7 @@ area = "associations"
 ruby = "test_preload_grouped_queries_of_middle_records"
 class = "PreloaderTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "associations__test_preload_grouped_queries_of_through_records"
@@ -794,7 +796,7 @@ area = "associations"
 ruby = "test_preload_grouped_queries_of_through_records"
 class = "PreloaderTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "associations__test_preload_through_records_with_already_loaded_middle_record"
@@ -803,7 +805,7 @@ area = "associations"
 ruby = "test_preload_through_records_with_already_loaded_middle_record"
 class = "PreloaderTest"
 kind = "def"
-status = "untriaged"
+status = "na(R01)"
 
 [[test]]
 id = "associations__test_preload_with_instance_dependent_scope"
@@ -812,7 +814,7 @@ area = "associations"
 ruby = "test_preload_with_instance_dependent_scope"
 class = "PreloaderTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "associations__test_preload_with_instance_dependent_through_scope"
@@ -821,7 +823,7 @@ area = "associations"
 ruby = "test_preload_with_instance_dependent_through_scope"
 class = "PreloaderTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "associations__test_preload_with_through_instance_dependent_scope"
@@ -830,7 +832,7 @@ area = "associations"
 ruby = "test_preload_with_through_instance_dependent_scope"
 class = "PreloaderTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "associations__test_some_already_loaded_associations"
@@ -839,7 +841,7 @@ area = "associations"
 ruby = "test_some_already_loaded_associations"
 class = "PreloaderTest"
 kind = "def"
-status = "untriaged"
+status = "na(R01)"
 
 [[test]]
 id = "associations__test_preload_through"
@@ -848,7 +850,7 @@ area = "associations"
 ruby = "test_preload_through"
 class = "PreloaderTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "associations__test_preload_groups_queries_with_same_scope_at_second_level"
@@ -857,7 +859,7 @@ area = "associations"
 ruby = "test_preload_groups_queries_with_same_scope_at_second_level"
 class = "PreloaderTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "associations__test_preload_groups_queries_with_same_sql_at_second_level"
@@ -866,7 +868,7 @@ area = "associations"
 ruby = "test_preload_groups_queries_with_same_sql_at_second_level"
 class = "PreloaderTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "associations__test_preload_with_grouping_sets_inverse_association"
@@ -875,7 +877,7 @@ area = "associations"
 ruby = "test_preload_with_grouping_sets_inverse_association"
 class = "PreloaderTest"
 kind = "def"
-status = "untriaged"
+status = "na(R01)"
 
 [[test]]
 id = "associations__test_preload_can_group_separate_levels"
@@ -884,7 +886,7 @@ area = "associations"
 ruby = "test_preload_can_group_separate_levels"
 class = "PreloaderTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "associations__test_preload_can_group_multi_level_ping_pong_through"
@@ -893,7 +895,7 @@ area = "associations"
 ruby = "test_preload_can_group_multi_level_ping_pong_through"
 class = "PreloaderTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "associations__test_preload_does_not_group_same_class_different_scope"
@@ -902,7 +904,7 @@ area = "associations"
 ruby = "test_preload_does_not_group_same_class_different_scope"
 class = "PreloaderTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "associations__test_preload_does_not_group_same_scope_different_key_name"
@@ -911,7 +913,7 @@ area = "associations"
 ruby = "test_preload_does_not_group_same_scope_different_key_name"
 class = "PreloaderTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "associations__test_multi_database_polymorphic_preload_with_same_table_name"
@@ -920,7 +922,7 @@ area = "associations"
 ruby = "test_multi_database_polymorphic_preload_with_same_table_name"
 class = "PreloaderTest"
 kind = "def"
-status = "untriaged"
+status = "na(R07)"
 
 [[test]]
 id = "associations__test_preload_with_available_records"
@@ -929,7 +931,7 @@ area = "associations"
 ruby = "test_preload_with_available_records"
 class = "PreloaderTest"
 kind = "def"
-status = "untriaged"
+status = "na(R01)"
 
 [[test]]
 id = "associations__test_preload_with_available_records_sti"
@@ -938,7 +940,7 @@ area = "associations"
 ruby = "test_preload_with_available_records_sti"
 class = "PreloaderTest"
 kind = "def"
-status = "untriaged"
+status = "na(R05)"
 
 [[test]]
 id = "associations__test_preload_with_only_some_records_available"
@@ -947,7 +949,7 @@ area = "associations"
 ruby = "test_preload_with_only_some_records_available"
 class = "PreloaderTest"
 kind = "def"
-status = "untriaged"
+status = "na(R01)"
 
 [[test]]
 id = "associations__test_preload_with_some_records_already_loaded"
@@ -956,7 +958,7 @@ area = "associations"
 ruby = "test_preload_with_some_records_already_loaded"
 class = "PreloaderTest"
 kind = "def"
-status = "untriaged"
+status = "na(R01)"
 
 [[test]]
 id = "associations__test_preload_with_available_records_with_through_association"
@@ -965,7 +967,7 @@ area = "associations"
 ruby = "test_preload_with_available_records_with_through_association"
 class = "PreloaderTest"
 kind = "def"
-status = "untriaged"
+status = "na(R01)"
 
 [[test]]
 id = "associations__test_preload_with_only_some_records_available_with_through_associations"
@@ -974,7 +976,7 @@ area = "associations"
 ruby = "test_preload_with_only_some_records_available_with_through_associations"
 class = "PreloaderTest"
 kind = "def"
-status = "untriaged"
+status = "na(R01)"
 
 [[test]]
 id = "associations__test_preload_with_available_records_with_multiple_classes"
@@ -983,7 +985,7 @@ area = "associations"
 ruby = "test_preload_with_available_records_with_multiple_classes"
 class = "PreloaderTest"
 kind = "def"
-status = "untriaged"
+status = "na(R01)"
 
 [[test]]
 id = "associations__test_preload_with_available_records_queries_when_scoped"
@@ -992,7 +994,7 @@ area = "associations"
 ruby = "test_preload_with_available_records_queries_when_scoped"
 class = "PreloaderTest"
 kind = "def"
-status = "untriaged"
+status = "na(R01)"
 
 [[test]]
 id = "associations__test_preload_with_available_records_queries_when_collection"
@@ -1001,7 +1003,7 @@ area = "associations"
 ruby = "test_preload_with_available_records_queries_when_collection"
 class = "PreloaderTest"
 kind = "def"
-status = "untriaged"
+status = "na(R01)"
 
 [[test]]
 id = "associations__test_preload_with_available_records_queries_when_incomplete"
@@ -1010,7 +1012,7 @@ area = "associations"
 ruby = "test_preload_with_available_records_queries_when_incomplete"
 class = "PreloaderTest"
 kind = "def"
-status = "untriaged"
+status = "na(R01)"
 
 [[test]]
 id = "associations__test_preload_with_unpersisted_records_no_ops"
@@ -1019,7 +1021,7 @@ area = "associations"
 ruby = "test_preload_with_unpersisted_records_no_ops"
 class = "PreloaderTest"
 kind = "def"
-status = "untriaged"
+status = "na(R18)"
 
 [[test]]
 id = "associations__test_preload_with_unpersisted_records_with_composite_foreign_key_no_ops"
@@ -1028,7 +1030,7 @@ area = "associations"
 ruby = "test_preload_with_unpersisted_records_with_composite_foreign_key_no_ops"
 class = "PreloaderTest"
 kind = "def"
-status = "untriaged"
+status = "na(R18)"
 
 [[test]]
 id = "associations__test_preload_wont_set_the_wrong_target"
@@ -1037,7 +1039,7 @@ area = "associations"
 ruby = "test_preload_wont_set_the_wrong_target"
 class = "PreloaderTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "associations__test_preload_has_many_association_with_composite_foreign_key"
@@ -1046,7 +1048,7 @@ area = "associations"
 ruby = "test_preload_has_many_association_with_composite_foreign_key"
 class = "PreloaderTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "associations__test_preload_belongs_to_association_with_composite_foreign_key"
@@ -1055,7 +1057,7 @@ area = "associations"
 ruby = "test_preload_belongs_to_association_with_composite_foreign_key"
 class = "PreloaderTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "associations__test_preload_loaded_belongs_to_association_with_composite_foreign_key"
@@ -1064,7 +1066,7 @@ area = "associations"
 ruby = "test_preload_loaded_belongs_to_association_with_composite_foreign_key"
 class = "PreloaderTest"
 kind = "def"
-status = "untriaged"
+status = "na(R01)"
 
 [[test]]
 id = "associations__test_preload_has_many_through_association_with_composite_query_constraints"
@@ -1073,7 +1075,7 @@ area = "associations"
 ruby = "test_preload_has_many_through_association_with_composite_query_constraints"
 class = "PreloaderTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "associations__test_preloads_has_many_on_model_with_a_composite_primary_key_through_id_attribute"
@@ -1082,7 +1084,7 @@ area = "associations"
 ruby = "test_preloads_has_many_on_model_with_a_composite_primary_key_through_id_attribute"
 class = "PreloaderTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "associations__test_preloads_belongs_to_a_composite_primary_key_model_through_id_attribute"
@@ -1091,7 +1093,7 @@ area = "associations"
 ruby = "test_preloads_belongs_to_a_composite_primary_key_model_through_id_attribute"
 class = "PreloaderTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "associations__test_preload_keeps_built_has_many_records_no_ops"
@@ -1100,7 +1102,7 @@ area = "associations"
 ruby = "test_preload_keeps_built_has_many_records_no_ops"
 class = "PreloaderTest"
 kind = "def"
-status = "untriaged"
+status = "na(R18)"
 
 [[test]]
 id = "associations__test_preload_keeps_built_has_many_records_with_composite_key_no_ops"
@@ -1109,7 +1111,7 @@ area = "associations"
 ruby = "test_preload_keeps_built_has_many_records_with_composite_key_no_ops"
 class = "PreloaderTest"
 kind = "def"
-status = "untriaged"
+status = "na(R18)"
 
 [[test]]
 id = "associations__test_preload_keeps_built_has_many_records_after_query"
@@ -1118,7 +1120,7 @@ area = "associations"
 ruby = "test_preload_keeps_built_has_many_records_after_query"
 class = "PreloaderTest"
 kind = "def"
-status = "untriaged"
+status = "na(R18)"
 
 [[test]]
 id = "associations__test_preload_keeps_built_belongs_to_records_no_ops"
@@ -1127,7 +1129,7 @@ area = "associations"
 ruby = "test_preload_keeps_built_belongs_to_records_no_ops"
 class = "PreloaderTest"
 kind = "def"
-status = "untriaged"
+status = "na(R18)"
 
 [[test]]
 id = "associations__test_preload_keeps_built_belongs_to_records_after_query"
@@ -1136,7 +1138,7 @@ area = "associations"
 ruby = "test_preload_keeps_built_belongs_to_records_after_query"
 class = "PreloaderTest"
 kind = "def"
-status = "untriaged"
+status = "na(R18)"
 
 [[test]]
 id = "associations__test_preload_group_with_klass"
@@ -1145,7 +1147,7 @@ area = "associations"
 ruby = "test_preload_group_with_klass"
 class = "PreloaderTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "associations__test_association_methods_override_attribute_methods_of_same_name"
@@ -1154,7 +1156,7 @@ area = "associations"
 ruby = "test_association_methods_override_attribute_methods_of_same_name"
 class = "GeneratedMethodsTest"
 kind = "def"
-status = "untriaged"
+status = "na(R09)"
 
 [[test]]
 id = "associations__test_model_method_overrides_association_method"
@@ -1163,7 +1165,7 @@ area = "associations"
 ruby = "test_model_method_overrides_association_method"
 class = "GeneratedMethodsTest"
 kind = "def"
-status = "untriaged"
+status = "na(R09)"
 
 [[test]]
 id = "associations__test_included_module_overwrites_association_methods"
@@ -1172,7 +1174,7 @@ area = "associations"
 ruby = "test_included_module_overwrites_association_methods"
 class = "GeneratedMethodsTest"
 kind = "def"
-status = "untriaged"
+status = "na(R09)"
 
 [[test]]
 id = "associations__test_belongs_to_with_annotation_includes_a_query_comment"
@@ -1181,7 +1183,7 @@ area = "associations"
 ruby = "test_belongs_to_with_annotation_includes_a_query_comment"
 class = "WithAnnotationsTest"
 kind = "def"
-status = "untriaged"
+status = "na(R13)"
 
 [[test]]
 id = "associations__test_has_and_belongs_to_many_with_annotation_includes_a_query_comment"
@@ -1190,7 +1192,8 @@ area = "associations"
 ruby = "test_has_and_belongs_to_many_with_annotation_includes_a_query_comment"
 class = "WithAnnotationsTest"
 kind = "def"
-status = "untriaged"
+status = "na(R17)"
+decision = "D47"
 
 [[test]]
 id = "associations__test_has_one_with_annotation_includes_a_query_comment"
@@ -1199,7 +1202,7 @@ area = "associations"
 ruby = "test_has_one_with_annotation_includes_a_query_comment"
 class = "WithAnnotationsTest"
 kind = "def"
-status = "untriaged"
+status = "na(R13)"
 
 [[test]]
 id = "associations__test_has_many_with_annotation_includes_a_query_comment"
@@ -1208,7 +1211,7 @@ area = "associations"
 ruby = "test_has_many_with_annotation_includes_a_query_comment"
 class = "WithAnnotationsTest"
 kind = "def"
-status = "untriaged"
+status = "na(R13)"
 
 [[test]]
 id = "associations__test_has_many_through_with_annotation_includes_a_query_comment"
@@ -1217,7 +1220,7 @@ area = "associations"
 ruby = "test_has_many_through_with_annotation_includes_a_query_comment"
 class = "WithAnnotationsTest"
 kind = "def"
-status = "untriaged"
+status = "na(R13)"
 
 [[test]]
 id = "associations__test_has_many_through_with_annotation_includes_a_query_comment_when_eager_loading"
@@ -1226,4 +1229,4 @@ area = "associations"
 ruby = "test_has_many_through_with_annotation_includes_a_query_comment_when_eager_loading"
 class = "WithAnnotationsTest"
 kind = "def"
-status = "untriaged"
+status = "na(R13)"
