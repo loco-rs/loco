@@ -105,7 +105,7 @@ names.each do |name|
       entry["labels"] = fs.fixtures.to_h do |label, fx|
         explicit = fx.to_hash[pk]
         [label, explicit.nil? ? ActiveRecord::FixtureSet.identify(label, fs.model_class.type_for_attribute(pk).type) : explicit]
-      end.sort.to_h
+      end.sort_by { |k, _| k.to_s }.to_h
     end
     entry["tables"] = tables.map { |t| read_table(conn, t) }
   rescue StandardError => e
