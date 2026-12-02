@@ -11,7 +11,7 @@ area = "associations"
 ruby = "test_increment_counter"
 class = "CounterCacheTest"
 kind = "test"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "counter_cache__test_increment_counter_by_specific_amount"
@@ -20,7 +20,7 @@ area = "associations"
 ruby = "test_increment_counter_by_specific_amount"
 class = "CounterCacheTest"
 kind = "test"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "counter_cache__test_increment_counter_for_cpk_model"
@@ -29,7 +29,7 @@ area = "associations"
 ruby = "test_increment_counter_for_cpk_model"
 class = "CounterCacheTest"
 kind = "test"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "counter_cache__test_increment_counter_for_multiple_cpk_model_records"
@@ -38,7 +38,7 @@ area = "associations"
 ruby = "test_increment_counter_for_multiple_cpk_model_records"
 class = "CounterCacheTest"
 kind = "test"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "counter_cache__test_decrement_counter"
@@ -47,7 +47,7 @@ area = "associations"
 ruby = "test_decrement_counter"
 class = "CounterCacheTest"
 kind = "test"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "counter_cache__test_decrement_counter_by_specific_amount"
@@ -56,7 +56,7 @@ area = "associations"
 ruby = "test_decrement_counter_by_specific_amount"
 class = "CounterCacheTest"
 kind = "test"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "counter_cache__test_decrement_counter_for_cpk_model"
@@ -65,7 +65,7 @@ area = "associations"
 ruby = "test_decrement_counter_for_cpk_model"
 class = "CounterCacheTest"
 kind = "test"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "counter_cache__test_reset_counters"
@@ -74,7 +74,7 @@ area = "associations"
 ruby = "test_reset_counters"
 class = "CounterCacheTest"
 kind = "test"
-status = "untriaged"
+status = "deferred(reset-counters)"
 
 [[test]]
 id = "counter_cache__test_reset_counters_by_counter_name"
@@ -83,7 +83,7 @@ area = "associations"
 ruby = "test_reset_counters_by_counter_name"
 class = "CounterCacheTest"
 kind = "test"
-status = "untriaged"
+status = "deferred(reset-counters)"
 
 [[test]]
 id = "counter_cache__test_reset_counters_for_multiple_records"
@@ -92,7 +92,7 @@ area = "associations"
 ruby = "test_reset_counters_for_multiple_records"
 class = "CounterCacheTest"
 kind = "test"
-status = "untriaged"
+status = "deferred(reset-counters)"
 
 [[test]]
 id = "counter_cache__test_reset_multiple_counters"
@@ -101,7 +101,7 @@ area = "associations"
 ruby = "test_reset_multiple_counters"
 class = "CounterCacheTest"
 kind = "test"
-status = "untriaged"
+status = "deferred(reset-counters)"
 
 [[test]]
 id = "counter_cache__test_reset_counters_with_string_argument"
@@ -110,7 +110,7 @@ area = "associations"
 ruby = "test_reset_counters_with_string_argument"
 class = "CounterCacheTest"
 kind = "test"
-status = "untriaged"
+status = "deferred(reset-counters)"
 
 [[test]]
 id = "counter_cache__test_reset_counters_with_string_id"
@@ -119,7 +119,7 @@ area = "associations"
 ruby = "test_reset_counters_with_string_id"
 class = "CounterCacheTest"
 kind = "test"
-status = "untriaged"
+status = "deferred(reset-counters)"
 
 [[test]]
 id = "counter_cache__test_reset_counters_with_modularized_and_camelized_classnames"
@@ -128,7 +128,7 @@ area = "associations"
 ruby = "test_reset_counters_with_modularized_and_camelized_classnames"
 class = "CounterCacheTest"
 kind = "test"
-status = "untriaged"
+status = "deferred(reset-counters)"
 
 [[test]]
 id = "counter_cache__test_reset_counter_with_belongs_to_which_has_class_name"
@@ -137,7 +137,7 @@ area = "associations"
 ruby = "test_reset_counter_with_belongs_to_which_has_class_name"
 class = "CounterCacheTest"
 kind = "test"
-status = "untriaged"
+status = "deferred(reset-counters)"
 
 [[test]]
 id = "counter_cache__test_reset_the_right_counter_if_two_have_the_same_class_name"
@@ -146,7 +146,7 @@ area = "associations"
 ruby = "test_reset_the_right_counter_if_two_have_the_same_class_name"
 class = "CounterCacheTest"
 kind = "test"
-status = "untriaged"
+status = "deferred(reset-counters)"
 
 [[test]]
 id = "counter_cache__test_reset_counter_skips_query_for_correct_counter"
@@ -155,7 +155,7 @@ area = "associations"
 ruby = "test_reset_counter_skips_query_for_correct_counter"
 class = "CounterCacheTest"
 kind = "test"
-status = "untriaged"
+status = "na(R13)"
 
 [[test]]
 id = "counter_cache__test_reset_counter_performs_query_for_correct_counter_with_touch_true"
@@ -164,7 +164,7 @@ area = "associations"
 ruby = "test_reset_counter_performs_query_for_correct_counter_with_touch:_true"
 class = "CounterCacheTest"
 kind = "test"
-status = "untriaged"
+status = "na(R13)"
 
 [[test]]
 id = "counter_cache__test_reset_counters_for_cpk_model"
@@ -173,7 +173,7 @@ area = "associations"
 ruby = "test_reset_counters_for_cpk_model"
 class = "CounterCacheTest"
 kind = "test"
-status = "untriaged"
+status = "deferred(reset-counters)"
 
 [[test]]
 id = "counter_cache__test_reset_counters_for_cpk_model_with_string_ids"
@@ -182,7 +182,7 @@ area = "associations"
 ruby = "test_reset_counters_for_cpk_model_with_string_ids"
 class = "CounterCacheTest"
 kind = "test"
-status = "untriaged"
+status = "deferred(reset-counters)"
 
 [[test]]
 id = "counter_cache__test_update_counter_with_initial_null_value"
@@ -191,7 +191,7 @@ area = "associations"
 ruby = "test_update_counter_with_initial_null_value"
 class = "CounterCacheTest"
 kind = "test"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "counter_cache__test_update_counter_for_decrement"
@@ -200,7 +200,7 @@ area = "associations"
 ruby = "test_update_counter_for_decrement"
 class = "CounterCacheTest"
 kind = "test"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "counter_cache__test_update_counters_of_multiple_records"
@@ -209,7 +209,7 @@ area = "associations"
 ruby = "test_update_counters_of_multiple_records"
 class = "CounterCacheTest"
 kind = "test"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "counter_cache__test_update_multiple_counters"
@@ -218,7 +218,7 @@ area = "associations"
 ruby = "test_update_multiple_counters"
 class = "CounterCacheTest"
 kind = "test"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "counter_cache__test_update_counter_for_decrement_for_cpk_model"
@@ -227,7 +227,7 @@ area = "associations"
 ruby = "test_update_counter_for_decrement_for_cpk_model"
 class = "CounterCacheTest"
 kind = "test"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "counter_cache__test_update_other_counters_on_parent_destroy"
@@ -236,7 +236,7 @@ area = "associations"
 ruby = "test_update_other_counters_on_parent_destroy"
 class = "CounterCacheTest"
 kind = "test"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "counter_cache__test_reset_the_right_counter_if_two_have_the_same_foreign_key"
@@ -245,7 +245,7 @@ area = "associations"
 ruby = "test_reset_the_right_counter_if_two_have_the_same_foreign_key"
 class = "CounterCacheTest"
 kind = "test"
-status = "untriaged"
+status = "deferred(reset-counters)"
 
 [[test]]
 id = "counter_cache__test_reset_counter_of_has_many_through_association"
@@ -254,7 +254,7 @@ area = "associations"
 ruby = "test_reset_counter_of_has_many_:through_association"
 class = "CounterCacheTest"
 kind = "test"
-status = "untriaged"
+status = "deferred(reset-counters)"
 
 [[test]]
 id = "counter_cache__test_the_passed_symbol_needs_to_be_an_association_name_or_counter_name"
@@ -263,7 +263,7 @@ area = "associations"
 ruby = "test_the_passed_symbol_needs_to_be_an_association_name_or_counter_name"
 class = "CounterCacheTest"
 kind = "test"
-status = "untriaged"
+status = "compile-fail"
 
 [[test]]
 id = "counter_cache__test_reset_counter_works_with_select_declared_on_association"
@@ -272,7 +272,7 @@ area = "associations"
 ruby = "test_reset_counter_works_with_select_declared_on_association"
 class = "CounterCacheTest"
 kind = "test"
-status = "untriaged"
+status = "deferred(reset-counters)"
 
 [[test]]
 id = "counter_cache__test_counters_are_updated_both_in_memory_and_in_the_database_on_create"
@@ -281,7 +281,7 @@ area = "associations"
 ruby = "test_counters_are_updated_both_in_memory_and_in_the_database_on_create"
 class = "CounterCacheTest"
 kind = "test"
-status = "untriaged"
+status = "na(R18)"
 
 [[test]]
 id = "counter_cache__test_counter_caches_are_updated_in_memory_when_the_default_value_is_nil"
@@ -290,7 +290,7 @@ area = "associations"
 ruby = "test_counter_caches_are_updated_in_memory_when_the_default_value_is_nil"
 class = "CounterCacheTest"
 kind = "test"
-status = "untriaged"
+status = "na(R18)"
 
 [[test]]
 id = "counter_cache__test_update_counters_in_a_polymorphic_relationship"
@@ -299,7 +299,7 @@ area = "associations"
 ruby = "test_update_counters_in_a_polymorphic_relationship"
 class = "CounterCacheTest"
 kind = "test"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "counter_cache__test_removing_association_updates_counter"
@@ -308,7 +308,7 @@ area = "associations"
 ruby = "test_removing_association_updates_counter"
 class = "CounterCacheTest"
 kind = "test"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "counter_cache__test_update_counters_doesn_t_touch_timestamps_by_default"
@@ -317,7 +317,7 @@ area = "associations"
 ruby = "test_update_counters_doesn't_touch_timestamps_by_default"
 class = "CounterCacheTest"
 kind = "test"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "counter_cache__test_update_counters_doesn_t_touch_timestamps_with_touch"
@@ -326,7 +326,7 @@ area = "associations"
 ruby = "test_update_counters_doesn't_touch_timestamps_with_touch:_[]"
 class = "CounterCacheTest"
 kind = "test"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "counter_cache__test_update_counters_with_touch_true"
@@ -335,7 +335,7 @@ area = "associations"
 ruby = "test_update_counters_with_touch:_true"
 class = "CounterCacheTest"
 kind = "test"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "counter_cache__test_update_counters_of_multiple_records_with_touch_true"
@@ -344,7 +344,7 @@ area = "associations"
 ruby = "test_update_counters_of_multiple_records_with_touch:_true"
 class = "CounterCacheTest"
 kind = "test"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "counter_cache__test_update_multiple_counters_with_touch_true"
@@ -353,7 +353,7 @@ area = "associations"
 ruby = "test_update_multiple_counters_with_touch:_true"
 class = "CounterCacheTest"
 kind = "test"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "counter_cache__test_reset_counters_with_touch_true"
@@ -362,7 +362,7 @@ area = "associations"
 ruby = "test_reset_counters_with_touch:_true"
 class = "CounterCacheTest"
 kind = "test"
-status = "untriaged"
+status = "deferred(reset-counters)"
 
 [[test]]
 id = "counter_cache__test_reset_multiple_counters_with_touch_true"
@@ -371,7 +371,7 @@ area = "associations"
 ruby = "test_reset_multiple_counters_with_touch:_true"
 class = "CounterCacheTest"
 kind = "test"
-status = "untriaged"
+status = "deferred(reset-counters)"
 
 [[test]]
 id = "counter_cache__test_increment_counters_with_touch_true"
@@ -380,7 +380,7 @@ area = "associations"
 ruby = "test_increment_counters_with_touch:_true"
 class = "CounterCacheTest"
 kind = "test"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "counter_cache__test_decrement_counters_with_touch_true"
@@ -389,7 +389,7 @@ area = "associations"
 ruby = "test_decrement_counters_with_touch:_true"
 class = "CounterCacheTest"
 kind = "test"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "counter_cache__test_update_counters_with_touch_written_on"
@@ -398,7 +398,7 @@ area = "associations"
 ruby = "test_update_counters_with_touch:_:written_on"
 class = "CounterCacheTest"
 kind = "test"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "counter_cache__test_update_multiple_counters_with_touch_written_on"
@@ -407,7 +407,7 @@ area = "associations"
 ruby = "test_update_multiple_counters_with_touch:_:written_on"
 class = "CounterCacheTest"
 kind = "test"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "counter_cache__test_reset_counters_with_touch_written_on"
@@ -416,7 +416,7 @@ area = "associations"
 ruby = "test_reset_counters_with_touch:_:written_on"
 class = "CounterCacheTest"
 kind = "test"
-status = "untriaged"
+status = "deferred(reset-counters)"
 
 [[test]]
 id = "counter_cache__test_reset_multiple_counters_with_touch_written_on"
@@ -425,7 +425,7 @@ area = "associations"
 ruby = "test_reset_multiple_counters_with_touch:_:written_on"
 class = "CounterCacheTest"
 kind = "test"
-status = "untriaged"
+status = "deferred(reset-counters)"
 
 [[test]]
 id = "counter_cache__test_increment_counters_with_touch_written_on"
@@ -434,7 +434,7 @@ area = "associations"
 ruby = "test_increment_counters_with_touch:_:written_on"
 class = "CounterCacheTest"
 kind = "test"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "counter_cache__test_decrement_counters_with_touch_written_on"
@@ -443,7 +443,7 @@ area = "associations"
 ruby = "test_decrement_counters_with_touch:_:written_on"
 class = "CounterCacheTest"
 kind = "test"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "counter_cache__test_update_counters_with_touch_i_updated_at_written_on"
@@ -452,7 +452,7 @@ area = "associations"
 ruby = "test_update_counters_with_touch:_%i(_updated_at_written_on_)"
 class = "CounterCacheTest"
 kind = "test"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "counter_cache__test_update_multiple_counters_with_touch_i_updated_at_written_on"
@@ -461,7 +461,7 @@ area = "associations"
 ruby = "test_update_multiple_counters_with_touch:_%i(_updated_at_written_on_)"
 class = "CounterCacheTest"
 kind = "test"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "counter_cache__test_reset_counters_with_touch_i_updated_at_written_on"
@@ -470,7 +470,7 @@ area = "associations"
 ruby = "test_reset_counters_with_touch:_%i(_updated_at_written_on_)"
 class = "CounterCacheTest"
 kind = "test"
-status = "untriaged"
+status = "deferred(reset-counters)"
 
 [[test]]
 id = "counter_cache__test_reset_multiple_counters_with_touch_i_updated_at_written_on"
@@ -479,7 +479,7 @@ area = "associations"
 ruby = "test_reset_multiple_counters_with_touch:_%i(_updated_at_written_on_)"
 class = "CounterCacheTest"
 kind = "test"
-status = "untriaged"
+status = "deferred(reset-counters)"
 
 [[test]]
 id = "counter_cache__test_increment_counters_with_touch_i_updated_at_written_on"
@@ -488,7 +488,7 @@ area = "associations"
 ruby = "test_increment_counters_with_touch:_%i(_updated_at_written_on_)"
 class = "CounterCacheTest"
 kind = "test"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "counter_cache__test_decrement_counters_with_touch_i_updated_at_written_on"
@@ -497,7 +497,7 @@ area = "associations"
 ruby = "test_decrement_counters_with_touch:_%i(_updated_at_written_on_)"
 class = "CounterCacheTest"
 kind = "test"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "counter_cache__test_counter_cache_column"
@@ -506,7 +506,7 @@ area = "associations"
 ruby = "test_counter_cache_column?"
 class = "CounterCacheTest"
 kind = "test"
-status = "untriaged"
+status = "na(R10)"
 
 [[test]]
 id = "counter_cache__test_inactive_counter_cache"
@@ -515,7 +515,7 @@ area = "associations"
 ruby = "test_inactive_counter_cache"
 class = "CounterCacheTest"
 kind = "test"
-status = "untriaged"
+status = "na(R18)"
 
 [[test]]
 id = "counter_cache__test_active_counter_cache"
@@ -524,4 +524,4 @@ area = "associations"
 ruby = "test_active_counter_cache"
 class = "CounterCacheTest"
 kind = "test"
-status = "untriaged"
+status = "na(R18)"
