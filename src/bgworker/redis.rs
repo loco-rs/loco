@@ -315,12 +315,24 @@ pub async fn enqueue(
     tags: Option<Vec<String>>,
     priority: Option<i32>,
 ) -> Result<JobId> {
+    let args_json = serde_json::to_value(args)?;
+    enqueue_with_run_at(client, class, queue, args_json, tags, priority, None).await
+}
+
+/// Shared body of [`enqueue`] and the provider's `enqueue_at`. `run_at`
+/// `None` means "now".
+async fn enqueue_with_run_at(
+    client: &RedisPool,
+    class: String,
+    queue: Option<String>,
+    args_json: serde_json::Value,
+    tags: Option<Vec<String>>,
+    priority: Option<i32>,
+    run_at: Option<chrono::DateTime<chrono::Utc>>,
+) -> Result<JobId> {
     let mut conn = get_connection(client).await?;
     let queue_name = queue.unwrap_or_else(|| "default".to_string());
     let queue_key = format!("{QUEUE_KEY_PREFIX}{queue_name}");
-
-    // Convert args to JSON
-    let args_json = serde_json::to_value(args)?;
 
     // Create a job ID using ULID
     let job_id = Ulid::new().to_string();
@@ -329,6 +341,9 @@ pub async fn enqueue(
     let mut job = Job::new(job_id.clone(), class, args_json);
     job.tags = tags;
     job.priority = priority.unwrap_or(0);
+    if let Some(run_at) = run_at {
+        job.run_at = run_at;
+    }
 
     // Serialize job for Redis storage
     let job_json = job.to_json()?;
@@ -1128,6 +1143,29 @@ impl QueueProvider for RedisQueue {
         ))
     }
 
+    async fn enqueue_at(
+        &self,
+        class: String,
+        queue: Option<String>,
+        args: JsonValue,
+        tags: Option<Vec<String>>,
+        priority: Option<i32>,
+        run_at: chrono::DateTime<chrono::Utc>,
+    ) -> Result<Option<String>> {
+        Ok(Some(
+            enqueue_with_run_at(
+                &self.client,
+                class,
+                queue,
+                args,
+                tags,
+                priority,
+                Some(run_at),
+            )
+            .await?,
+        ))
+    }
+
     async fn enqueue_batch(
         &self,
         class: String,
@@ -1388,6 +1426,58 @@ mod tests {
 
     async fn get_all_jobs(client: &RedisPool) -> Vec<Job> {
         get_jobs(client, None, None).await.unwrap_or_default()
+    }
+
+    #[tokio::test]
+    async fn enqueue_at_future_job_is_not_dequeued_until_due() {
+        let (client, _container) = setup_redis().await;
+        assert!(clear(&client).await.is_ok());
+        let provider = RedisQueue {
+            client: client.clone(),
+            registry: Arc::new(tokio::sync::Mutex::new(JobRegistry::new())),
+            run_opts: RunOpts {
+                num_workers: 1,
+                poll_interval_sec: 1,
+                queues: None,
+                reaper: None,
+            },
+            token: CancellationToken::new(),
+        };
+
+        let due = Utc::now() + chrono::Duration::seconds(2);
+        provider
+            .enqueue_at("DelayedJob".to_string(), None, serde_json::json!({}), None, None, due)
+            .await
+            .expect("enqueue_at");
+
+        let queues = vec!["default".to_string()];
+        let mut conn = get_test_connection(&client).await;
+        assert!(
+            dequeue_with_conn(&mut conn, &queues, &[])
+                .await
+                .expect("dequeue")
+                .is_none(),
+            "a job scheduled for the future must not be dequeued early"
+        );
+        let jobs = get_all_jobs(&client).await;
+        assert_eq!(jobs.len(), 1);
+        assert_eq!(jobs[0].run_at, due);
+
+        provider
+            .enqueue_at(
+                "PastJob".to_string(),
+                None,
+                serde_json::json!({}),
+                None,
+                None,
+                Utc::now() - chrono::Duration::seconds(1),
+            )
+            .await
+            .expect("enqueue_at in the past");
+        assert!(dequeue_with_conn(&mut conn, &queues, &[])
+            .await
+            .expect("dequeue")
+            .is_some());
     }
 
     #[tokio::test]
