@@ -64,3 +64,21 @@ Numbered decisions with rationale. Seeded from PLAN.md §0 and §0A; every API c
 | D58 | (O3) `oid` is out of scope (R15). `interval` is `deferred(interval)`: wanted, not in SPEC v1. |
 | D59 | (O3) A Rails guide section for a feature Loco deliberately does not provide (readonly, HABTM, delegated types) maps to the Loco guide section that explains the alternative, not to an n/a. No new reason code. |
 | D60 | Basis for na(R17) rows that are not HABTM: the divergence must be listed in SPEC §12 (a numbered row) or marked "not provided" in the SPEC §11 verb table. Such a row cites `decision = "D60"` plus a tag `spec:12.<n>` or `spec:11:<verb>`. A Rails feature the SPEC is silent on is never R17; it is `deferred(<feature>)`, or `port` if the SPEC can already express it. D53 is not a valid R17 basis; T1 used it as a placeholder on 366 rows, which the T1c pass re-judges. |
+
+## D61 — Absent is a gap, not an exclusion (supersedes D60; reopens D47 and SPEC §11/§12 exclusions)
+
+Owner correction, 2026-12-02. The owner's mandate excludes only: *implicit* lazy loading (Deref or an ambient load on attribute access), dynamic finders, an ambient connection, `dyn Any`, and string column names. Every other "not provided" item in SPEC §11/§12, plus D47 (no HABTM), was a choice made by the coordinator or F1. Several of them copied limits of today's Sea-ORM-based Loco. Those items are **capability gaps**, not exclusions.
+
+- From now on, `na` covers only cases that are meaningless in Rust: R02, R03 (string or hash as the subject), R09, R12, R15, R16 and R19. R17 needs a Ruby-only behaviour that cannot have a typed equivalent.
+- Rows under R01, R05, R06, R08, R10, R11, R13, R14 and R18, and the R17 rows based on D47, D53 or the SPEC, are re-triaged as `port` (expressible today, e.g. R01 by an explicit load) or as `deferred(<feature>)`.
+- SPEC v1.1 backlog. Each of these is to be designed typed, not refused:
+  - HABTM;
+  - STI as a closed enum;
+  - default scopes as an explicit, typed scope;
+  - readonly records;
+  - autosave and nested attributes as explicit typed graphs;
+  - dirty tracking;
+  - store and serialized columns as typed JSON;
+  - encryption;
+  - instrumentation and explain;
+  - strict loading.
