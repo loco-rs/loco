@@ -171,6 +171,59 @@ impl ErrorDetail {
     }
 }
 
+/// What an error response is, attached to it as a response extension by
+/// `IntoResponse for Error`.
+///
+/// The body stays JSON; this lets middleware see that a response is an error
+/// and answer it differently without parsing the body. The
+/// [`error_pages`](middleware::error_pages) middleware reads it to render
+/// `views/errors/<status>.html` for a browser; an app's own middleware can
+/// read it the same way:
+///
+/// ```rust
+/// use loco_rs::controller::ErrorInfo;
+/// # fn f(res: &axum::response::Response) {
+/// if let Some(info) = res.extensions().get::<ErrorInfo>() {
+///     tracing::info!(code = %info.code, "answered with an error");
+/// }
+/// # }
+/// ```
+#[derive(Debug, Clone, PartialEq, Eq)]
+#[non_exhaustive]
+pub struct ErrorInfo {
+    /// The response status.
+    pub status: StatusCode,
+    /// The `"error"` field of the body (`"not_found"`, `"conflict"`, ...),
+    /// or the canonical code of the status when the body has none.
+    pub code: String,
+    /// The `"description"` field of the body, if any.
+    pub description: Option<String>,
+}
+
+impl ErrorInfo {
+    /// The info for a bare status with no body to describe it, such as the
+    /// router's own empty `404`/`405`.
+    #[must_use]
+    pub fn from_status(status: StatusCode) -> Self {
+        Self {
+            status,
+            code: crate::errors::canonical_code(status).to_string(),
+            description: None,
+        }
+    }
+
+    fn from_detail(status: StatusCode, detail: &ErrorDetail) -> Self {
+        Self {
+            status,
+            code: detail
+                .error
+                .clone()
+                .unwrap_or_else(|| crate::errors::canonical_code(status).to_string()),
+            description: detail.description.clone(),
+        }
+    }
+}
+
 #[derive(Debug, FromRequest)]
 #[from_request(via(axum::Json), rejection(Error))]
 pub struct Json<T>(pub T);
@@ -251,6 +304,16 @@ impl IntoResponse for Error {
                 )
             }
             Self::CustomError(status_code, data) => (status_code, data),
+            // Logged above at `error!` like every error; `error.details` is
+            // the `Debug` of the app's error, which carries its sources.
+            Self::Http(err) => (
+                err.status(),
+                ErrorDetail {
+                    error: Some(err.code().to_string()),
+                    description: err.description(),
+                    errors: None,
+                },
+            ),
             Self::WithBacktrace { inner, backtrace } => {
                 println!("\n{}", inner.to_string().red().underline());
                 backtrace::print_backtrace(&backtrace).unwrap();
@@ -373,7 +436,11 @@ impl IntoResponse for Error {
             ),
         };
 
-        (public_facing_error.0, Json(public_facing_error.1)).into_response()
+        let (status, detail) = public_facing_error;
+        let info = ErrorInfo::from_detail(status, &detail);
+        let mut response = (status, Json(detail)).into_response();
+        response.extensions_mut().insert(info);
+        response
     }
 }
 
@@ -541,5 +608,207 @@ mod tests {
                 "description": "x"
             })
         );
+    }
+
+    /// The JSON body and status of every variant that has its own mapping,
+    /// as they were before `Error::Http` and `ErrorInfo` were added. The
+    /// JSON a client gets must never change with them.
+    #[tokio::test]
+    async fn json_error_bodies_unchanged() {
+        let internal = serde_json::json!({
+            "error": "internal_server_error",
+            "description": "Internal Server Error"
+        });
+        #[allow(unused_mut)]
+        let mut cases: Vec<(Error, StatusCode, serde_json::Value)> = vec![
+            (
+                Error::NotFound,
+                StatusCode::NOT_FOUND,
+                serde_json::json!({"error": "not_found", "description": "Resource was not found"}),
+            ),
+            (
+                Error::Unauthorized("secret reason".to_string()),
+                StatusCode::UNAUTHORIZED,
+                serde_json::json!({
+                    "error": "unauthorized",
+                    "description": "You do not have permission to access this resource"
+                }),
+            ),
+            (
+                Error::BadRequest("x".to_string()),
+                StatusCode::BAD_REQUEST,
+                serde_json::json!({"error": "Bad Request", "description": "x"}),
+            ),
+            (
+                Error::CustomError(StatusCode::IM_A_TEAPOT, ErrorDetail::new("teapot", "short")),
+                StatusCode::IM_A_TEAPOT,
+                serde_json::json!({"error": "teapot", "description": "short"}),
+            ),
+            (
+                Error::CustomError(StatusCode::GONE, ErrorDetail::with_reason("gone")),
+                StatusCode::GONE,
+                serde_json::json!({"error": "gone"}),
+            ),
+            (
+                Error::Validation(crate::validation::ModelValidationErrors {
+                    errors: std::collections::BTreeMap::new(),
+                }),
+                StatusCode::BAD_REQUEST,
+                serde_json::json!({"errors": {}}),
+            ),
+            (
+                Error::Message("boom".to_string()),
+                StatusCode::INTERNAL_SERVER_ERROR,
+                internal.clone(),
+            ),
+            (
+                Error::InternalServerError,
+                StatusCode::INTERNAL_SERVER_ERROR,
+                internal.clone(),
+            ),
+            (
+                Error::IO(std::io::Error::other("disk")),
+                StatusCode::INTERNAL_SERVER_ERROR,
+                internal.clone(),
+            ),
+            (
+                Error::TaskNotFound("t".to_string()),
+                StatusCode::INTERNAL_SERVER_ERROR,
+                internal.clone(),
+            ),
+            (
+                Error::Any("x".into()),
+                StatusCode::INTERNAL_SERVER_ERROR,
+                internal.clone(),
+            ),
+            (
+                Error::NotFound.bt(),
+                StatusCode::NOT_FOUND,
+                serde_json::json!({"error": "not_found", "description": "Resource was not found"}),
+            ),
+        ];
+        #[cfg(feature = "with-db")]
+        cases.extend([
+            (
+                Error::Model(ModelError::EntityNotFound),
+                StatusCode::NOT_FOUND,
+                serde_json::json!({"error": "not_found", "description": "Resource was not found"}),
+            ),
+            (
+                Error::Model(ModelError::EntityAlreadyExists),
+                StatusCode::CONFLICT,
+                serde_json::json!({"error": "conflict", "description": "Resource already exists"}),
+            ),
+            (
+                Error::DB(sea_orm::DbErr::Custom("db".to_string())),
+                StatusCode::INTERNAL_SERVER_ERROR,
+                internal.clone(),
+            ),
+        ]);
+
+        for (err, status, body) in cases {
+            let label = format!("{err:?}");
+            let (got_status, got_body) = response_json(err).await;
+            assert_eq!(got_status, status, "{label}");
+            assert_eq!(got_body, body, "{label}");
+        }
+    }
+
+    #[derive(Debug, thiserror::Error)]
+    enum OrderError {
+        #[error("order {0} already shipped")]
+        Shipped(i32),
+        #[error("ledger at 10.0.0.7 refused")]
+        Ledger,
+    }
+
+    impl crate::errors::HttpError for OrderError {
+        fn status(&self) -> StatusCode {
+            match self {
+                Self::Shipped(_) => StatusCode::CONFLICT,
+                Self::Ledger => StatusCode::BAD_GATEWAY,
+            }
+        }
+
+        fn code(&self) -> &str {
+            match self {
+                Self::Shipped(_) => "order_shipped",
+                Self::Ledger => "ledger_unavailable",
+            }
+        }
+    }
+
+    #[tokio::test]
+    async fn http_error_maps_status_and_code() {
+        let (status, json) = response_json(OrderError::Shipped(7).into()).await;
+        assert_eq!(status, StatusCode::CONFLICT);
+        assert_eq!(
+            json,
+            serde_json::json!({
+                "error": "order_shipped",
+                "description": "order 7 already shipped"
+            })
+        );
+
+        // A 5xx keeps its code but not its text.
+        let (status, json) = response_json(OrderError::Ledger.into()).await;
+        assert_eq!(status, StatusCode::BAD_GATEWAY);
+        assert_eq!(json, serde_json::json!({ "error": "ledger_unavailable" }));
+    }
+
+    #[tokio::test]
+    async fn every_error_response_carries_error_info() {
+        let cases = [
+            (
+                Error::NotFound,
+                ErrorInfo {
+                    status: StatusCode::NOT_FOUND,
+                    code: "not_found".to_string(),
+                    description: Some("Resource was not found".to_string()),
+                },
+            ),
+            (
+                Error::Message("boom".to_string()),
+                ErrorInfo {
+                    status: StatusCode::INTERNAL_SERVER_ERROR,
+                    code: "internal_server_error".to_string(),
+                    description: Some("Internal Server Error".to_string()),
+                },
+            ),
+            (
+                Error::Validation(crate::validation::ModelValidationErrors {
+                    errors: std::collections::BTreeMap::new(),
+                }),
+                ErrorInfo::from_status(StatusCode::BAD_REQUEST),
+            ),
+            (
+                OrderError::Shipped(1).into(),
+                ErrorInfo {
+                    status: StatusCode::CONFLICT,
+                    code: "order_shipped".to_string(),
+                    description: Some("order 1 already shipped".to_string()),
+                },
+            ),
+            (
+                OrderError::Ledger.into(),
+                ErrorInfo {
+                    status: StatusCode::BAD_GATEWAY,
+                    code: "ledger_unavailable".to_string(),
+                    description: None,
+                },
+            ),
+            (
+                Error::NotFound.bt(),
+                ErrorInfo {
+                    status: StatusCode::NOT_FOUND,
+                    code: "not_found".to_string(),
+                    description: Some("Resource was not found".to_string()),
+                },
+            ),
+        ];
+        for (err, expected) in cases {
+            let response = err.into_response();
+            assert_eq!(response.extensions().get::<ErrorInfo>(), Some(&expected));
+        }
     }
 }

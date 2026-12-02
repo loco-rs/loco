@@ -1,5 +1,5 @@
 [workspace]
-members = ["xtask", "loco-gen"]
+members = ["xtask", "loco-gen", "loco-macros"]
 exclude = ["starters", "examples"]
 
 [workspace.package]
@@ -159,9 +159,14 @@ worker_redis = ["worker", "dep:redis"]
 redis_tls = ["redis/tokio-rustls-comp", "redis/tls-rustls-webpki-roots", "dep:rustls"]
 # Embed assets into binary
 embedded_assets = []
+# `#[derive(HttpError)]` (re-exported as `loco_rs::HttpError` and in the
+# prelude). A small proc-macro crate on `syn`/`quote`, which the tree already
+# builds for `thiserror`; the `HttpError` trait itself needs no feature.
+macros = ["dep:loco-macros"]
 
 [dependencies]
 loco-gen = { version = "1.4.0", path = "./loco-gen", optional = true }
+loco-macros = { version = "1.4.0", path = "./loco-macros", optional = true }
 backtrace_printer = { version = "1.3.0" }
 
 # cli

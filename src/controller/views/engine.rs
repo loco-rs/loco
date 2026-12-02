@@ -241,6 +241,19 @@ impl TeraView {
         Ok(tera)
     }
 
+    /// Whether a template named `key` (`"errors/404.html"`) is loaded.
+    #[must_use]
+    pub fn has_template(&self, key: &str) -> bool {
+        let Ok(tera) = self.tera(key) else {
+            return false;
+        };
+
+        #[cfg(debug_assertions)]
+        let tera = &tera.engine;
+
+        tera.get_template_names().any(|name| name == key)
+    }
+
     /// Render one Tera 2 component by name, autoescaped like [`ViewRenderer::render`].
     ///
     /// `body` fills the component's `{{ body }}` slot, as the call-site

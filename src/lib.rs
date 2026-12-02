@@ -8,6 +8,10 @@
 #![doc = include_str!("../README.md")]
 
 pub use self::errors::Error;
+/// `#[derive(HttpError)]`: implements [`errors::HttpError`] from
+/// `#[http(status = 409, code = "...")]` attributes.
+#[cfg(feature = "macros")]
+pub use loco_macros::HttpError;
 
 mod banner;
 pub mod bgworker;

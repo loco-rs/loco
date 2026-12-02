@@ -216,6 +216,17 @@ has no block and keeps its `400` until it adds one. Set it the same in
 `test.yaml` as in production, or request tests assert a status production
 does not send. See `recipes/endpoint.md`, "What the caller gets".
 
+### `errors.pages`
+
+```yaml
+errors:
+  pages: true   # the default; `false` always answers with JSON
+```
+
+On by default, and it does nothing unless `assets/views/errors/<status>.html`
+exists, so an API app is unaffected. A browser's error then gets that page;
+JSON clients never do. See `recipes/endpoint.md`, "HTML error pages".
+
 ## Rules
 
 - No `std::env::var` in application code. If you are about to write it, the

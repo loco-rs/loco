@@ -120,6 +120,18 @@ pub use crate::controller::extractor::valid::{Rules, ValidWith, ValidateWith};
 pub use crate::controller::extractor::app::Db;
 pub use crate::controller::extractor::app::{Service, Settings};
 
+// Errors that know their status (`impl HttpError for MyError`, then `?`) and
+// `.or_404()` on an `Option` or on `find_by_id(id).one(&db).await`. Neither
+// has a blanket impl over all types: the only method they add to std types is
+// `or_404`, on `Option` and `Result<Option<_>, _>`. The
+// derive shares the trait's name, as serde's do; they live in different
+// namespaces.
+pub use crate::errors::{HttpError, OrNotFound};
+// What `HttpError::status` returns.
+pub use axum::http::StatusCode;
+#[cfg(feature = "macros")]
+pub use loco_macros::HttpError;
+
 #[cfg(test)]
 mod tests {
     //! A prelude is a glob import in every file of every app, so a trait added

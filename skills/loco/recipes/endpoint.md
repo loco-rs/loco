@@ -376,6 +376,96 @@ Match a specific variant only when you need a status or message different from
 the table. Restating the mapping the framework already applies is the most
 common form of redundant error handling in a Loco handler.
 
+### Missing rows: `or_404()`
+
+`find_by_id(..).one(..)` returns `Result<Option<Model>, DbErr>`. Do not unwrap
+the `Option` by hand; `OrNotFound` (in the prelude) turns `None` into a 404 and
+passes a real database error through as a 500:
+
+```rust
+let post = posts::Entity::find_by_id(id).one(&ctx.db).await.or_404()?;
+let user = maybe_user.or_404()?;            // works on a plain Option too
+```
+
+Not `.await?.ok_or(Error::NotFound)?`, and not a local `not_found()` helper.
+
+### Your own error types: `HttpError`
+
+An app error enum gets its status by implementing `HttpError`; `?` then
+converts it into `loco_rs::Error` (Rails' `rescue_from`, minus the
+indirection):
+
+```rust
+use loco_rs::prelude::*;
+
+#[derive(Debug, thiserror::Error)]
+pub enum OrderError {
+    #[error("order {0} already shipped")]
+    Shipped(i32),
+    #[error(transparent)]
+    Db(#[from] sea_orm::DbErr),
+}
+
+impl HttpError for OrderError {
+    fn status(&self) -> StatusCode {
+        match self {
+            Self::Shipped(_) => StatusCode::CONFLICT,
+            Self::Db(_) => StatusCode::INTERNAL_SERVER_ERROR,
+        }
+    }
+    // optional: defaults to the status's word ("conflict")
+    fn code(&self) -> &str {
+        match self {
+            Self::Shipped(_) => "order_shipped",
+            Self::Db(_) => "internal_server_error",
+        }
+    }
+}
+```
+
+The body is the usual `{"error": code, "description": ...}`. `description` is
+the `Display` text for a 4xx and is left out for a 5xx, so a database message
+never reaches the client (it is logged). Override `description()` to change
+that.
+
+With the `macros` feature on `loco-rs`, derive it instead:
+
+```rust
+#[derive(Debug, thiserror::Error, HttpError)]
+pub enum OrderError {
+    #[error("order {0} already shipped")]
+    #[http(status = 409, code = "order_shipped")]
+    Shipped(i32),
+    #[error(transparent)]
+    #[http(status = 500)]
+    Db(#[from] sea_orm::DbErr),
+}
+```
+
+Every variant needs `#[http(status = ..)]`; `code` and `expose` (show the text
+as `description`, default: status below 500) are optional. A variant without
+it does not compile, instead of becoming a silent 500.
+
+Do not write `impl From<OrderError> for loco_rs::Error` by hand: it conflicts
+with the `HttpError` conversion, and `CustomError(status, ErrorDetail)` is the
+1.x spelling of the same thing.
+
+### HTML error pages
+
+A browser that hits an error gets `assets/views/errors/<status>.html` when the
+app has one (server-side starters ship `404.html` and `500.html`); API
+clients still get JSON, byte for byte. The page is chosen when the request's
+`Accept` lists `text/html`, the path does not end in `.json`, and
+`respond_to` did not mark it JSON, so a browser form post gets the page too.
+The template sees `status`, `code`, `description` (absent for a 5xx) and
+`request_id`. Keep these pages free of `extends` and custom functions: if one
+fails to render, the JSON is sent instead. Turn pages off with
+`errors.pages: false` (`recipes/config.md`).
+
+Middleware of your own can read the `ErrorInfo` response extension
+(`status`, `code`, `description`) on any error response `IntoResponse for
+Error` produced.
+
 ## Params
 
 Define a params struct, derive `Deserialize`, and extract it.

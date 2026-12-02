@@ -8,17 +8,40 @@ use serde::{Deserialize, Serialize};
 /// # config/<env>.yaml, top level, next to `server:`
 /// errors:
 ///   validation_response: unprocessable_entity
+///   pages: true
 /// ```
 ///
 /// The whole block is optional. Read it from
 /// [`Config::errors`](super::Config).
-#[derive(Debug, Clone, Default, PartialEq, Eq, Deserialize, Serialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize, Serialize)]
 #[non_exhaustive]
 pub struct Errors {
     /// The status and body of a failed validation; see
     /// [`ValidationResponse`].
     #[serde(default)]
     pub validation_response: ValidationResponse,
+
+    /// Answer a browser's failed request with the HTML page
+    /// `assets/views/errors/<status>.html` when the app has that template
+    /// (Rails' `public/404.html`). JSON clients always get JSON, and an app
+    /// without the template is unchanged, so this defaults to `true`; set it
+    /// to `false` to always answer with JSON. See
+    /// [`error_pages`](crate::controller::middleware::error_pages).
+    #[serde(default = "default_pages")]
+    pub pages: bool,
+}
+
+const fn default_pages() -> bool {
+    true
+}
+
+impl Default for Errors {
+    fn default() -> Self {
+        Self {
+            validation_response: ValidationResponse::default(),
+            pages: default_pages(),
+        }
+    }
 }
 
 /// The response to a failed validation: an
@@ -52,6 +75,15 @@ mod tests {
             Errors::default().validation_response,
             ValidationResponse::Legacy
         );
+    }
+
+    #[test]
+    fn pages_default_on_and_can_be_turned_off() {
+        let errors: Errors = serde_yaml::from_str("{}").unwrap();
+        assert!(errors.pages);
+        assert!(Errors::default().pages);
+        let errors: Errors = serde_yaml::from_str("pages: false").unwrap();
+        assert!(!errors.pages);
     }
 
     #[test]

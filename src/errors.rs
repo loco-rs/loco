@@ -69,6 +69,13 @@ pub enum Error {
     #[error("")]
     CustomError(StatusCode, ErrorDetail),
 
+    /// An app error that knows its own status: anything implementing
+    /// [`HttpError`], converted by `?` through the blanket `From`. The
+    /// response is `{"error": code, "description": description}` with the
+    /// error's status.
+    #[error("{0}")]
+    Http(Box<dyn HttpError>),
+
     #[error("internal server error")]
     InternalServerError,
 
@@ -312,6 +319,282 @@ impl<T> OrErr<T> for Option<T> {
                 source: None,
             })
         })
+    }
+}
+
+/// Paths the `#[derive(HttpError)]` output names, so an app does not need
+/// `axum`/`http` as its own dependency. Not public API.
+#[doc(hidden)]
+pub mod __private {
+    pub use axum::http::StatusCode;
+}
+
+/// The `snake_case` code a status answers with when nothing more specific is
+/// given: `"not_found"` for `404`, `"conflict"` for `409`,
+/// `"internal_server_error"` for `500`. The same words the framework's own
+/// error bodies use.
+///
+/// ```
+/// use axum::http::StatusCode;
+/// use loco_rs::errors::canonical_code;
+///
+/// assert_eq!(canonical_code(StatusCode::NOT_FOUND), "not_found");
+/// assert_eq!(canonical_code(StatusCode::UNPROCESSABLE_ENTITY), "unprocessable_entity");
+/// ```
+#[must_use]
+pub fn canonical_code(status: StatusCode) -> &'static str {
+    match status.as_u16() {
+        400 => "bad_request",
+        401 => "unauthorized",
+        402 => "payment_required",
+        403 => "forbidden",
+        404 => "not_found",
+        405 => "method_not_allowed",
+        406 => "not_acceptable",
+        408 => "request_timeout",
+        409 => "conflict",
+        410 => "gone",
+        411 => "length_required",
+        412 => "precondition_failed",
+        413 => "payload_too_large",
+        414 => "uri_too_long",
+        415 => "unsupported_media_type",
+        416 => "range_not_satisfiable",
+        417 => "expectation_failed",
+        418 => "im_a_teapot",
+        421 => "misdirected_request",
+        422 => "unprocessable_entity",
+        423 => "locked",
+        424 => "failed_dependency",
+        426 => "upgrade_required",
+        428 => "precondition_required",
+        429 => "too_many_requests",
+        431 => "request_header_fields_too_large",
+        451 => "unavailable_for_legal_reasons",
+        500 => "internal_server_error",
+        501 => "not_implemented",
+        502 => "bad_gateway",
+        503 => "service_unavailable",
+        504 => "gateway_timeout",
+        505 => "http_version_not_supported",
+        507 => "insufficient_storage",
+        508 => "loop_detected",
+        _ if status.is_client_error() => "client_error",
+        _ if status.is_server_error() => "server_error",
+        _ => "error",
+    }
+}
+
+/// An error that knows which HTTP status it is.
+///
+/// Implement it on an app error enum and `?` turns that error into
+/// [`Error::Http`] in any handler returning [`crate::Result`]; the response
+/// is the framework's usual `{"error": code, "description": description}`
+/// with [`HttpError::status`]. Rails gets the same from
+/// `rescue_from MyError, with: ...`.
+///
+/// ```
+/// use axum::http::StatusCode;
+/// use loco_rs::prelude::*;
+///
+/// #[derive(Debug, thiserror::Error)]
+/// pub enum OrderError {
+///     #[error("order {0} already shipped")]
+///     Shipped(i32),
+///     #[error(transparent)]
+///     Io(#[from] std::io::Error),
+/// }
+///
+/// impl HttpError for OrderError {
+///     fn status(&self) -> StatusCode {
+///         match self {
+///             Self::Shipped(_) => StatusCode::CONFLICT,
+///             Self::Io(_) => StatusCode::INTERNAL_SERVER_ERROR,
+///         }
+///     }
+///     fn code(&self) -> &str {
+///         match self {
+///             Self::Shipped(_) => "order_shipped",
+///             Self::Io(_) => "internal_server_error",
+///         }
+///     }
+/// }
+///
+/// fn check(id: i32) -> std::result::Result<(), OrderError> {
+///     Err(OrderError::Shipped(id))
+/// }
+///
+/// fn ship(id: i32) -> Result<()> {
+///     check(id)?;
+///     Ok(())
+/// }
+///
+/// assert!(matches!(ship(1), Err(Error::Http(_))));
+/// ```
+///
+/// An app that already wrote `impl From<OrderError> for loco_rs::Error`
+/// replaces that impl with this trait; keeping both is a conflicting-impl
+/// error.
+pub trait HttpError: std::error::Error + Send + Sync + 'static {
+    /// The response status.
+    fn status(&self) -> StatusCode;
+
+    /// The `"error"` field of the response body. Defaults to
+    /// [`canonical_code`] of the status.
+    fn code(&self) -> &str {
+        canonical_code(self.status())
+    }
+
+    /// The `"description"` field of the response body: what the client is
+    /// told. Defaults to the error's `Display` text for a `4xx`, and to
+    /// nothing for a `5xx`, so an internal message never leaks.
+    fn description(&self) -> Option<String> {
+        (!self.status().is_server_error()).then(|| self.to_string())
+    }
+}
+
+// Coherence: `HttpError` is local, and `Error` does not implement it, so this
+// cannot overlap `impl<T> From<T> for T` or the `#[from]` impls on `Error`.
+// No other crate can implement `HttpError` for a type foreign to it.
+impl<E: HttpError> From<E> for Error {
+    fn from(err: E) -> Self {
+        Self::Http(Box::new(err))
+    }
+}
+
+/// Turn "nothing found" into [`Error::NotFound`], a `404`, so a lookup is
+/// one line: Rails' `find` raising `RecordNotFound`.
+///
+/// ```
+/// use loco_rs::prelude::*;
+///
+/// fn pick(items: &[u8], i: usize) -> Result<u8> {
+///     items.get(i).copied().or_404()
+/// }
+///
+/// assert_eq!(pick(&[7], 0).unwrap(), 7);
+/// assert!(matches!(pick(&[], 0), Err(Error::NotFound)));
+/// ```
+///
+/// On a database lookup it takes the whole `Result<Option<_>, DbErr>`, so
+/// there is one `?`:
+///
+/// ```rust,ignore
+/// let post = posts::Entity::find_by_id(id).one(&ctx.db).await.or_404()?;
+/// ```
+///
+/// An `Err` passes through unchanged (a database error is still a `500`).
+pub trait OrNotFound<T> {
+    /// # Errors
+    /// [`Error::NotFound`] when there is no value; for a `Result`, its own
+    /// error converted into [`Error`].
+    fn or_404(self) -> crate::Result<T>;
+}
+
+impl<T> OrNotFound<T> for Option<T> {
+    fn or_404(self) -> crate::Result<T> {
+        self.ok_or(Error::NotFound)
+    }
+}
+
+impl<T, E: Into<Error>> OrNotFound<T> for std::result::Result<Option<T>, E> {
+    fn or_404(self) -> crate::Result<T> {
+        match self {
+            Ok(Some(value)) => Ok(value),
+            Ok(None) => Err(Error::NotFound),
+            Err(err) => Err(err.into()),
+        }
+    }
+}
+
+#[cfg(test)]
+mod http_error_tests {
+    use super::*;
+
+    #[derive(Debug, thiserror::Error)]
+    enum OrderError {
+        #[error("order {0} already shipped")]
+        Shipped(i32),
+        #[error("ledger offline at 10.0.0.7")]
+        Ledger,
+    }
+
+    impl HttpError for OrderError {
+        fn status(&self) -> StatusCode {
+            match self {
+                Self::Shipped(_) => StatusCode::CONFLICT,
+                Self::Ledger => StatusCode::SERVICE_UNAVAILABLE,
+            }
+        }
+    }
+
+    #[test]
+    fn default_code_is_canonical_for_the_status() {
+        assert_eq!(OrderError::Shipped(1).code(), "conflict");
+        assert_eq!(OrderError::Ledger.code(), "service_unavailable");
+    }
+
+    #[test]
+    fn default_description_shows_4xx_text_and_hides_5xx_text() {
+        assert_eq!(
+            OrderError::Shipped(3).description().as_deref(),
+            Some("order 3 already shipped")
+        );
+        assert_eq!(OrderError::Ledger.description(), None);
+    }
+
+    #[test]
+    fn question_mark_converts_into_error_http() {
+        fn check() -> std::result::Result<(), OrderError> {
+            Err(OrderError::Shipped(9))
+        }
+        fn ship() -> crate::Result<()> {
+            check()?;
+            Ok(())
+        }
+        let err = ship().unwrap_err();
+        let Error::Http(inner) = &err else {
+            panic!("expected Error::Http, got {err:?}")
+        };
+        assert_eq!(inner.status(), StatusCode::CONFLICT);
+        assert_eq!(err.to_string(), "order 9 already shipped");
+    }
+
+    #[test]
+    fn or_404_on_option() {
+        assert_eq!(Some(1).or_404().unwrap(), 1);
+        assert!(matches!(None::<u8>.or_404(), Err(Error::NotFound)));
+    }
+
+    #[test]
+    fn or_404_on_result_of_option() {
+        let found: std::result::Result<Option<u8>, std::io::Error> = Ok(Some(2));
+        assert_eq!(found.or_404().unwrap(), 2);
+
+        let missing: std::result::Result<Option<u8>, std::io::Error> = Ok(None);
+        assert!(matches!(missing.or_404(), Err(Error::NotFound)));
+    }
+
+    #[test]
+    fn or_404_passes_errors_through() {
+        let failed: std::result::Result<Option<u8>, std::io::Error> =
+            Err(std::io::Error::other("disk"));
+        let err = failed.or_404().unwrap_err();
+        assert!(matches!(err, Error::IO(_)), "got {err:?}");
+    }
+
+    #[test]
+    fn canonical_codes() {
+        assert_eq!(canonical_code(StatusCode::NOT_FOUND), "not_found");
+        assert_eq!(canonical_code(StatusCode::CONFLICT), "conflict");
+        assert_eq!(
+            canonical_code(StatusCode::INTERNAL_SERVER_ERROR),
+            "internal_server_error"
+        );
+        assert_eq!(
+            canonical_code(StatusCode::from_u16(499).unwrap()),
+            "client_error"
+        );
     }
 }
 

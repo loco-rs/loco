@@ -286,6 +286,14 @@ not add `std::env::var` fallbacks: export them, add them to `.env` /
 `.env.<env>.local` (not read in production unless `LOCO_DOTENV=1`), or give the
 `get_env` a `default=`. `cargo loco doctor` shows which `.env` files were loaded.
 
+## 13. "conflicting implementations of trait `From<MyError>` for type `loco_rs::Error`" (E0119)
+
+`MyError` implements `HttpError` **and** you also wrote
+`impl From<MyError> for loco_rs::Error`. `HttpError` already provides that
+conversion (it is what makes `?` work). Delete the hand-written `From` impl
+and put the status in `HttpError::status` (and the word in `code`) instead.
+If the error is not yours to change, wrap it in a local enum.
+
 ## Failures that are not your code
 
 Rule these out before debugging a generated app — all of them produce errors

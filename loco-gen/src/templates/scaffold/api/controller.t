@@ -15,21 +15,11 @@ use loco_rs::prelude::*;
 
 use crate::{
     dtos::{
-        common::{ApiError, Page},
+        common::Page,
         {{ snake_plural }}::{Create{{ pascal_singular }}, {{ pascal_singular }}Dto, Update{{ pascal_singular }}},
     },
     models::_entities::{{ snake_plural }}::{ActiveModel, Column, Entity},
 };
-
-/// Build a 404 response shaped as the [`ApiError`] envelope.
-fn not_found(message: &str) -> Response {
-    let error = ApiError {
-        code: "not_found".to_string(),
-        message: message.to_string(),
-        details: None,
-    };
-    (StatusCode::NOT_FOUND, Json(error)).into_response()
-}
 
 #[debug_handler]
 async fn list(
@@ -54,9 +44,7 @@ async fn get_one(
 {% endif %}    State(ctx): State<AppContext>,
     Path(id): Path<i64>,
 ) -> Result<Response> {
-    let Some(model) = Entity::find_by_id(id).one(&ctx.db).await? else {
-        return Ok(not_found("{{ snake_singular }} not found"));
-    };
+    let model = Entity::find_by_id(id).one(&ctx.db).await.or_404()?;
     Ok(Json({{ pascal_singular }}Dto::from(model)).into_response())
 }
 
@@ -86,9 +74,7 @@ async fn update(
 {% if has_db_rules and not has_unique_rules %}    ValidWith(Json(params)): ValidWith<Json<Update{{ pascal_singular }}>>,
 {% else %}    Valid(Json(params)): Valid<Json<Update{{ pascal_singular }}>>,
 {% endif %}) -> Result<Response> {
-    let Some(model) = Entity::find_by_id(id).one(&ctx.db).await? else {
-        return Ok(not_found("{{ snake_singular }} not found"));
-    };
+    let model = Entity::find_by_id(id).one(&ctx.db).await.or_404()?;
 {% if has_unique_rules %}    params.validate_for(&ctx.db, id).await?;
 {% endif %}
     let mut item = model.into_active_model();
@@ -106,9 +92,7 @@ async fn remove(
 {% endif %}    State(ctx): State<AppContext>,
     Path(id): Path<i64>,
 ) -> Result<Response> {
-    let Some(model) = Entity::find_by_id(id).one(&ctx.db).await? else {
-        return Ok(not_found("{{ snake_singular }} not found"));
-    };
+    let model = Entity::find_by_id(id).one(&ctx.db).await.or_404()?;
 
     model.into_active_model().delete(&ctx.db).await?;
 

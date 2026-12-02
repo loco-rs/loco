@@ -287,3 +287,8 @@ If you produce any of these, the code is not idiomatic Loco:
 15. A counter kept with `ctx.cache.get` then `insert` (loses updates when two
     requests overlap) → `ctx.cache.increment` / `increment_with_expiry`. The
     same goes for a "is someone already doing this" flag → `ctx.cache.lock`.
+16. `.await?.ok_or(Error::NotFound)?` or a local `not_found()` helper →
+    `.await.or_404()?` (`OrNotFound`, in the prelude).
+17. A hand-written `impl From<MyError> for loco_rs::Error` (usually via
+    `CustomError`) → `impl HttpError for MyError`, or
+    `#[derive(HttpError)]` with the `macros` feature.

@@ -1,4 +1,5 @@
 mod clock;
+mod error_pages;
 mod extractor;
 #[cfg(all(feature = "auth_session", feature = "with-db"))]
 mod flash;

@@ -26,6 +26,12 @@ impl TeraView {
         Self::from_embedded_templates()
     }
 
+    /// Whether a template named `key` (`"errors/404.html"`) is embedded.
+    #[must_use]
+    pub fn has_template(&self, key: &str) -> bool {
+        self.tera.get_template_names().any(|name| name == key)
+    }
+
     /// Create a Tera view engine with a post-processing function, used to
     /// register custom filters and functions (e.g. an i18n `t()`).
     ///

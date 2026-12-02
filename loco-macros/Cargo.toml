@@ -1,0 +1,21 @@
+[package]
+name = "loco-macros"
+version = "1.4.0"
+description = "Derive macros for Loco"
+homepage = "https://loco.rs/"
+documentation = "https://docs.rs/loco-macros"
+repository = "https://github.com/loco-rs/loco"
+keywords = ["loco", "derive", "macros", "rails"]
+categories = ["development-tools::procedural-macro-helpers", "web-programming"]
+license.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+
+[lib]
+proc-macro = true
+path = "src/lib.rs"
+
+[dependencies]
+proc-macro2 = "1"
+quote = "1"
+syn = "2"
