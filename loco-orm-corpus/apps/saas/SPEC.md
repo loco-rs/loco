@@ -19,7 +19,7 @@ A B2B issue tracker sold per seat, in production since 2019. Each customer is an
 - **Tenant scoping on every query.** Every tenant-owned table carries `account_id`, including the denormalised copy on `issues` and `comments`; every read step is parameterised by account and must not leak another tenant's rows, even when ids are guessed (step 04).
 - **Roles** as a string enum with an explicit rank (owner > admin > member > guest) that is ordered by `CASE`, not by the label.
 - **Soft delete** on accounts, memberships, projects, issues and comments, with three visibilities (default, with deleted, only deleted), cascading soft delete, and restore.
-- **Per-tenant uniqueness** that must ignore soft-deleted rows (partial unique indexes, with a generated-column variant on MySQL), and case-insensitive uniqueness through expression indexes.
+- **Per-tenant uniqueness** that must ignore soft-deleted rows (partial unique indexes), and case-insensitive uniqueness through expression indexes.
 - **Audit log**: append-only, no foreign keys, polymorphic subject and polymorphic actor, JSON change sets, a NULL tenant for platform events, about 10^6 rows at scale 100.
 - Per-project issue numbering under concurrency, optimistic locking, counter caches, a reserved-word column (`key`), and an `int` sequence that reaches its maximum.
 
@@ -39,7 +39,7 @@ Eleven tables. Types are the logical types of CONVENTIONS section 7. "PK" = prim
 | seats_limit | int | yes | | NULL = unlimited; not enforced by the database (overage is billed) |
 | trial_ends_at | timestamp | yes | | |
 | billing_email | string(255) | yes | | |
-| settings | json | no | `'{}'` | MySQL: expression default `(JSON_OBJECT())` (**dialect-specific**) |
+| settings | json | no | `'{}'` | |
 | deleted_at | timestamp | yes | | soft delete |
 | created_at, updated_at | timestamp | no | | |
 
@@ -70,7 +70,7 @@ Eleven tables. Types are the logical types of CONVENTIONS section 7. "PK" = prim
 | deleted_at | timestamp | yes | | soft delete |
 | created_at, updated_at | timestamp | no | | |
 
-Unique "one live membership per user per account": Postgres/SQLite partial U `(account_id, user_id) WHERE deleted_at IS NULL`. **MySQL variant:** stored generated column `live_flag TINYINT AS (IF(deleted_at IS NULL, 1, NULL)) STORED`, U `(account_id, user_id, live_flag)`. The generated column exists only on MySQL and is excluded from table dumps and outputs.
+Unique "one live membership per user per account": Postgres/SQLite partial U `(account_id, user_id) WHERE deleted_at IS NULL`. (MySQL generated-column variant removed, D31.)
 
 ### 2.4 `projects`
 
@@ -78,7 +78,7 @@ Unique "one live membership per user per account": Postgres/SQLite partial U `(a
 |---|---|---|---|---|
 | id | id | no | | PK |
 | account_id | ref → accounts | no | | FK CASCADE; IX `(account_id, position)` |
-| key | string(10) | no | | **reserved word on MySQL** (S.ident.reserved); `CHECK (key = upper(key))` (quoted in every clause) |
+| key | string(10) | no | | **reserved word** (S.ident.reserved); `CHECK (key = upper(key))` (quoted in every clause) |
 | name | string(255) | no | | |
 | description | text | yes | | |
 | lead_id | ref → users | yes | | FK SET NULL |
@@ -89,7 +89,7 @@ Unique "one live membership per user per account": Postgres/SQLite partial U `(a
 | deleted_at | timestamp | yes | | soft delete |
 | created_at, updated_at | timestamp | no | | |
 
-Partial U `(account_id, key) WHERE deleted_at IS NULL` (per-tenant key reuse after soft delete). MySQL variant as in 2.3 (`live_flag`).
+Partial U `(account_id, key) WHERE deleted_at IS NULL` (per-tenant key reuse after soft delete). (MySQL variant removed, D31.)
 
 ### 2.5 `issues`
 
@@ -100,7 +100,7 @@ Partial U `(account_id, key) WHERE deleted_at IS NULL` (per-tenant key reuse aft
 | project_id | ref → projects | no | | FK CASCADE; IX `(project_id, created_at)` |
 | number | int | no | | U `(project_id, number)` |
 | title | string(500) | no | | may be `''` (pre-validation legacy rows) |
-| body | mediumtext | yes | | MySQL `MEDIUMTEXT` so the 1 MiB shape fits (**dialect-specific**) |
+| body | text | yes | | |
 | status | enum_str(open, in_progress, blocked, done, wontfix) | no | `'open'` | |
 | priority | smallint | no | `2` | `CHECK (priority BETWEEN 0 AND 4)`; 0 = urgent |
 | assignee_id | ref → users | yes | | FK SET NULL; IX |
@@ -215,7 +215,7 @@ Each is in `invariants.sql` with the same id.
 | saas.inv05 | `projects.next_issue_number` is greater than every `number` of its issues, deleted ones included. |
 | saas.inv06 | `closed_at IS NOT NULL` exactly when `status IN ('done','wontfix')`. |
 | saas.inv07 | Every account with `deleted_at IS NULL` and status active or suspended has at least one live, accepted owner membership. |
-| saas.inv08 | No two live memberships share `(account_id, user_id)` (also enforced by an index; checked because the MySQL variant relies on a generated column). |
+| saas.inv08 | No two live memberships share `(account_id, user_id)` (also enforced by an index). |
 | saas.inv09 | Every issue of a soft-deleted project is soft-deleted. |
 | saas.inv10 | A live issue's assignee, if any, has a live membership in the issue's account. |
 | saas.inv11 | `audit_events.account_id IS NULL` exactly when `action` starts with `platform.`. |
@@ -464,7 +464,7 @@ Notation: **In** inputs; **Does** what the step executes; **Out** the printed va
 
 **saas.29 soft_delete_project_cascade**. In: project 2, by user 1. Does, in a transaction: set `deleted_at = NOW` and `updated_at = NOW` on the project; set `deleted_at = NOW`, `updated_at = NOW` on its live issues in one UPDATE (no per-row work); set `issues_count = 0`; insert one audit row `project.deleted` (subject Project 2, `audited_changes {"deleted_at":[null,"<NOW>"]}`). Out: `{"issues_soft_deleted":n}`. State: as described. Cov: C.tx.
 
-**saas.30 restore_project_key_conflict**. In: project 3 (`OLD`, deleted) while project 4 (`OLD`) is live. Does: in a transaction, set `deleted_at = NULL` on project 3. The partial unique index (MySQL: generated column) rejects it. Out: `{"error":"unique_violation"}`. State: unchanged.
+**saas.30 restore_project_key_conflict**. In: project 3 (`OLD`, deleted) while project 4 (`OLD`) is live. Does: in a transaction, set `deleted_at = NULL` on project 3. The partial unique index rejects it. Out: `{"error":"unique_violation"}`. State: unchanged.
 
 **saas.31 bulk_relabel**. In: account 1, project 1, label 2 (`feature`). Does: insert `(issue_id, 2, NOW)` for every live issue of project 1 with status `open` that does not already carry label 2, in one INSERT … SELECT … WHERE NOT EXISTS (or a set-based equivalent; one statement or one chunked batch, no per-row SELECT). Out: `{"inserted":n}`. State: issue_labels +n. Cov: S.key.composite2.
 
@@ -476,7 +476,7 @@ Notation: **In** inputs; **Does** what the step executes; **Out** the printed va
 
 **saas.35 accept_expired_invitation**. In: token `b`×32. Does: as saas.34; expired → abort. Out: `{"error":"validation"}`. State: unchanged.
 
-**saas.36 concurrent_accept_same_invitation**. In: token `c`×32, 2 concurrent tasks. Does: each runs saas.34, where acceptance is the conditional update `UPDATE invitations SET accepted_at = NOW, updated_at = NOW WHERE id = 3 AND accepted_at IS NULL`; if it affects 0 rows the task aborts with `validation`. Out: `{"succeeded","failed","failed_errors":[labels sorted]}`. State: one user, one membership, invitation accepted. Cov: C.conc.2, E.race.unique (the loser may also meet the live-membership unique index on MySQL REPEATABLE READ; the step requires the conditional update to come first so the outcome is `validation` on every dialect).
+**saas.36 concurrent_accept_same_invitation**. In: token `c`×32, 2 concurrent tasks. Does: each runs saas.34, where acceptance is the conditional update `UPDATE invitations SET accepted_at = NOW, updated_at = NOW WHERE id = 3 AND accepted_at IS NULL`; if it affects 0 rows the task aborts with `validation`. Out: `{"succeeded","failed","failed_errors":[labels sorted]}`. State: one user, one membership, invitation accepted. Cov: C.conc.2, E.race.unique (the step requires the conditional update to come first so the outcome is `validation` on every dialect).
 
 **saas.37 revoke_stale_api_keys**. In: account 2; cutoff `NOW - 90 days` = `2024-12-10T15:30:00Z`. Does, in a transaction: select ids of unrevoked keys where `last_used_at < cutoff`, or `last_used_at IS NULL AND created_at < cutoff`; one UPDATE `revoked_at = NOW, updated_at = NOW` on those ids; one multi-row INSERT of audit rows `api_key.revoked` (actor System, subject ApiKey) in id order. Out: `{"revoked":[ids ascending],"audit_rows":n}`. State: keys 5 and 6 revoked plus bulk matches.
 
@@ -494,7 +494,7 @@ Notation: **In** inputs; **Does** what the step executes; **Out** the printed va
 
 **saas.44 estimate_rounding**. In: three independent updates: issue 1 `"2.25"`, issue 3 `"2.35"`, issue 13 `"9999.95"`, each given as a decimal string and written with `updated_at = NOW`, `lock_version + 1`. Does: values are rounded half away from zero to the column scale **before** sending (2.3, 2.4, 10000.0); 10000.0 exceeds `decimal(5,1)`. Out: array in input order of `{"issue_id","estimate_points"}` read back, or `{"issue_id","error"}`. State: issues 1 and 3. Note: SQLite enforces no precision; ActiveRecord on SQLite stores 10000.0. Loco on SQLite must either match or log an intentional divergence. Cov: S.dec.precision.
 
-**saas.45 purge_old_audit_batches**. In: cutoff `NOW - 365 days` = `2024-03-10T15:30:00Z`, batch 1000. Does: loop: select up to 1000 ids of audit events with `created_at < cutoff` ordered by id; stop if none; `DELETE … WHERE id IN (those ids)` (MySQL cannot `LIMIT` inside `IN (subquery)`, so ids are fetched first on every dialect); each batch its own transaction. Out: `{"batches":b,"deleted":n}` (`b` counts non-empty batches). State: audit rows deleted. Cov: S.rows.large_1e5, S.rows.large_1e6, batching.
+**saas.45 purge_old_audit_batches**. In: cutoff `NOW - 365 days` = `2024-03-10T15:30:00Z`, batch 1000. Does: loop: select up to 1000 ids of audit events with `created_at < cutoff` ordered by id; stop if none; `DELETE … WHERE id IN (those ids)` (ids are fetched first on every dialect); each batch its own transaction. Out: `{"batches":b,"deleted":n}` (`b` counts non-empty batches). State: audit rows deleted. Cov: S.rows.large_1e5, S.rows.large_1e6, batching.
 
 **saas.46 stream_export_issues**. In: account 1, batch 500. Does: all issues of the account including deleted, fetched in id-keyset batches (`id > last` ordered by id, limit 500). Out: `{"rows","batches","sum_number","sha256"}` where sha256 is over the concatenation of `"<id>\t<number>\t<title>\n"` for every row in id order (UTF-8, title bytes exactly as stored). Cov: S.uni.normalization, S.uni.astral, S.uni.bidi_invisible (NFC/NFD distinct), S.rows.large_1e5, S.rows.large_1e6, streaming.
 
@@ -506,10 +506,7 @@ Notation: **In** inputs; **Does** what the step executes; **Out** the printed va
 
 ## 8. Dialect flags and open questions
 
-- **`lower()` on SQLite is ASCII-only.** The unique index on `lower(email)` therefore does not unify `JOSÉ@acme.test` and `josé@acme.test` on SQLite, while Postgres (locale-dependent) and MySQL do. The S.uni.normalization, S.uni.astral, S.uni.bidi_invisible shape inserts both, which fails on Postgres. Resolution: `gen.rs` inserts the second only on SQLite, and saas.inv14 / any case-insensitive step is compared per dialect only. Flagged as a real cross-dialect hazard.
-- **MySQL `utf8mb4_0900_ai_ci` is accent- and case-insensitive**, so `labels (account_id, lower(name))` also treats `ünïcödé` and `unicode` as equal there. `gen.rs` must not generate such pairs within one account; spec divergence logged as a dialect property.
-- Partial unique indexes have a MySQL generated-column variant (2.3, 2.4); the migration DSL must express both (or raw SQL).
-- `issues.body` needs `MEDIUMTEXT` on MySQL for the 1 MiB shape.
-- `settings` JSON default needs MySQL's expression-default syntax.
+- **`lower()` on SQLite is ASCII-only.** The unique index on `lower(email)` therefore does not unify `JOSÉ@acme.test` and `josé@acme.test` on SQLite, while Postgres (locale-dependent) does. The S.uni.normalization, S.uni.astral, S.uni.bidi_invisible shape inserts both, which fails on Postgres. Resolution: `gen.rs` inserts the second only on SQLite, and saas.inv14 / any case-insensitive step is compared per dialect only. Flagged as a real cross-dialect hazard.
+- Removed (D31, MySQL dropped): the MySQL case-insensitive-collation note, the generated-column variant of the partial unique indexes, the `MEDIUMTEXT` body and the JSON expression default.
 - `estimate_points` is decimal on SQLite with REAL storage: saas.20 sums are exact only up to float error; outputs are formatted to scale 1, so differences appear only past ~15 significant digits (not reachable with (5,1)).
 - Open: whether Loco treats a client-side `int` range check on SQLite (saas.24) as required. PLAN §5A.4 says yes ("Integer overflow on write is a typed error on all dialects, including SQLite").

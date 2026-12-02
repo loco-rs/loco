@@ -348,7 +348,7 @@ expect = "exact"
 
 [[S]]
 id = "sort.nulls"
-def = "NULLs in the sort key (default NULL position differs: postgres last on ASC, mysql and sqlite first)"
+def = "NULLs in the sort key (default NULL position differs: postgres last on ASC, sqlite first)"
 facets = ["sort", "null"]
 members = ["sort key NULL in 30% of rows, ASC and DESC", "keyset cursor that lands on a NULL sort key", "first / last on a nullable order column"]
 expect = "normalise:null-position-declared-per-dialect"
@@ -365,35 +365,35 @@ expect = "exact"
 id = "str.empty_ws"
 def = "empty and whitespace strings"
 facets = ["str"]
-members = ["'' (empty, distinct from NULL)", "' ' and three spaces", "tab, LF, CRLF only", "'a ' versus 'a' (trailing space: equal under mysql PAD SPACE collations, distinct elsewhere)", "leading space ' a'"]
+members = ["'' (empty, distinct from NULL)", "' ' and three spaces", "tab, LF, CRLF only", "'a ' versus 'a' (trailing space: distinct)", "leading space ' a'"]
 expect = "exact"
 
 [[S]]
 id = "str.quoting"
 def = "characters that break quoting or placeholder scanning"
 facets = ["str"]
-members = ["single quote, doubled single quote", "double quote", "backtick", "backslash, backslash-quote, trailing backslash", "';--' and '/* */'", "'$1', '?', ':name', '$$', '%s'", "LF, CR, CRLF, TAB inside text", "U+0000 inside text (postgres text rejects it: typed error; mysql and sqlite store it)"]
+members = ["single quote, doubled single quote", "double quote", "backtick", "backslash, backslash-quote, trailing backslash", "';--' and '/* */'", "'$1', '?', ':name', '$$', '%s'", "LF, CR, CRLF, TAB inside text", "U+0000 inside text (postgres text rejects it: typed error; sqlite stores it)"]
 expect = "per-dialect"
 
 [[S]]
 id = "str.like_meta"
 def = "LIKE metacharacters in data and in the search value"
 facets = ["pattern"]
-members = ["'%' and '_' in the stored value and in the needle", "backslash in the needle (default escape differs: mysql and postgres backslash, sqlite none)", "'[' and ']' in the needle", "needle that is exactly '%'", "empty needle for starts_with / contains / ends_with"]
+members = ["'%' and '_' in the stored value and in the needle", "backslash in the needle (default escape differs: postgres backslash, sqlite none)", "'[' and ']' in the needle", "needle that is exactly '%'", "empty needle for starts_with / contains / ends_with"]
 expect = "exact"
 
 [[S]]
 id = "str.case"
 def = "case and collation equivalence"
 facets = ["str", "dedupe", "sort"]
-members = ["'a' versus 'A' (equal under mysql *_ci collations, distinct on postgres and sqlite BINARY)", "'é' versus 'e' (accent-insensitive on mysql utf8mb4_0900_ai_ci)", "'ß' versus 'ss'", "Turkish 'İ' / 'ı' with ilike", "non-ASCII case with ilike / LOWER (sqlite folds ASCII only)", "unique index and uniqueness validation on such pairs", "sort order of mixed-case and accented strings"]
+members = ["'a' versus 'A' (distinct on postgres and sqlite BINARY)", "'ß' versus 'ss'", "Turkish 'İ' / 'ı' with ilike", "non-ASCII case with ilike / LOWER (sqlite folds ASCII only)", "unique index and uniqueness validation on such pairs", "sort order of mixed-case and accented strings"]
 expect = "normalise:collation-declared-per-dialect"
 
 [[S]]
 id = "str.limit"
 def = "length at and over a declared varchar(n)"
 facets = ["str"]
-members = ["exactly n characters, n = 255", "n + 1 characters (postgres 22001, mysql 1406 in strict mode: typed error; sqlite does not enforce: the ORM's own check decides)", "n characters that are n×4 bytes (limit counts characters, not bytes)", "n + 1 where the excess is trailing spaces (postgres truncates silently for varchar(n))"]
+members = ["exactly n characters, n = 255", "n + 1 characters (postgres 22001: typed error; sqlite does not enforce: the ORM's own check decides)", "n characters that are n×4 bytes (limit counts characters, not bytes)", "n + 1 where the excess is trailing spaces (postgres truncates silently for varchar(n))"]
 expect = "per-dialect"
 
 [[S]]
@@ -415,7 +415,7 @@ expect = "exact"
 id = "uni.astral"
 def = "code points outside the BMP and multi-code-point graphemes"
 facets = ["str"]
-members = ["U+1F600 (4-byte UTF-8; fails on mysql utf8mb3 columns)", "ZWJ family emoji sequence", "regional-indicator flag pair", "emoji with skin-tone modifier", "length validation counts characters as declared (code points), not bytes or UTF-16 units", "starts_with / contains with an astral needle"]
+members = ["U+1F600 (4-byte UTF-8)", "ZWJ family emoji sequence", "regional-indicator flag pair", "emoji with skin-tone modifier", "length validation counts characters as declared (code points), not bytes or UTF-16 units", "starts_with / contains with an astral needle"]
 expect = "exact"
 
 [[S]]
@@ -437,14 +437,14 @@ expect = "exact"
 id = "int.overflow"
 def = "values outside the column's range; never stored differently, never a driver panic"
 facets = ["arith"]
-members = ["increment of a column at max for i16, i32, i64 (postgres 22003, mysql 1264/1690: typed error; sqlite silently converts integer overflow to REAL: must be detected)", "decrement at min", "sum() that exceeds i64 (postgres returns numeric, mysql decimal, sqlite raises integer overflow)", "column narrower than the Rust type (smallint column, i32 field): min-1 and max+1 rejected", "optimistic-lock version at i32 max", "unsigned column value above i64 max read into a signed field [mysql]"]
+members = ["increment of a column at max for i16, i32, i64 (postgres 22003: typed error; sqlite silently converts integer overflow to REAL: must be detected)", "decrement at min", "sum() that exceeds i64 (postgres returns numeric, sqlite raises integer overflow)", "column narrower than the Rust type (smallint column, i32 field): min-1 and max+1 rejected", "optimistic-lock version at i32 max"]
 expect = "reject:OutOfRange (PROPOSED variant; today's enum has only Database)"
 
 [[S]]
 id = "bool.repr"
 def = "boolean storage representations"
 facets = ["bool"]
-members = ["true, false, NULL in a nullable bool", "non-canonical stored truthy value 2 in an integer-backed bool [sqlite] [mysql]", "filter eq(true) and ne(true) with NULLs present"]
+members = ["true, false, NULL in a nullable bool", "non-canonical stored truthy value 2 in an integer-backed bool [sqlite]", "filter eq(true) and ne(true) with NULLs present"]
 expect = "per-dialect"
 
 # --- decimals
@@ -452,7 +452,7 @@ expect = "per-dialect"
 id = "dec.precision"
 def = "decimal precision, scale and rounding; must never pass through a float"
 facets = ["dec"]
-members = ["numeric(38,10) with 28 integer and 10 fractional digits, all nines", "numeric(65,30) at full width [mysql]", "trailing zeros: 1.10 and 1.1 at scale 2", "negative zero and -0.00", "0.1 + 0.2 summed by the database equals 0.3", "value with more fractional digits than the scale: 1.005, 2.675, -1.005 at scale 2 (rounding rule declared per dialect)", "one integer digit more than the precision allows: typed error", "sqlite: no decimal storage class; the declared storage (text) must round-trip the digits exactly", "NaN and Infinity numeric [pg]: typed decode outcome"]
+members = ["numeric(38,10) with 28 integer and 10 fractional digits, all nines", "trailing zeros: 1.10 and 1.1 at scale 2", "negative zero and -0.00", "0.1 + 0.2 summed by the database equals 0.3", "value with more fractional digits than the scale: 1.005, 2.675, -1.005 at scale 2 (rounding rule declared per dialect)", "one integer digit more than the precision allows: typed error", "sqlite: no decimal storage class; the declared storage (text) must round-trip the digits exactly", "NaN and Infinity numeric [pg]: typed decode outcome"]
 expect = "per-dialect"
 
 # --- floats
@@ -460,7 +460,7 @@ expect = "per-dialect"
 id = "float.special"
 def = "IEEE 754 special values"
 facets = ["float"]
-members = ["NaN (postgres stores it and sorts it above all; mysql rejects; sqlite turns it into NULL)", "+Infinity and -Infinity (mysql rejects; sqlite stores)", "-0.0 versus 0.0", "subnormal 5e-324", "f64::MAX and f64::MIN", "0.1f32 read back as f32 and compared (no f32→f64 widening artefact)", "eq / lt / order_by / min / max over a column holding NaN"]
+members = ["NaN (postgres stores it and sorts it above all; sqlite turns it into NULL)", "+Infinity and -Infinity (sqlite stores)", "-0.0 versus 0.0", "subnormal 5e-324", "f64::MAX and f64::MIN", "0.1f32 read back as f32 and compared (no f32→f64 widening artefact)", "eq / lt / order_by / min / max over a column holding NaN"]
 expect = "per-dialect"
 
 # --- time
@@ -475,14 +475,14 @@ expect = "exact"
 id = "time.range"
 def = "calendar boundaries"
 facets = ["time"]
-members = ["0001-01-01 00:00:00 UTC", "9999-12-31 23:59:59.999999 UTC", "2024-02-29 and 2100-02-28 → +1 day", "1970-01-01 00:00:00 and 1969-12-31 23:59:59.999999 (negative epoch with fraction)", "2038-01-19 03:14:08 UTC (past the mysql TIMESTAMP type; the declared mysql type must hold it)", "23:59:60 leap second input: rejected or normalised as declared", "'infinity' timestamp read from the database [pg]: typed decode error", "zero date 0000-00-00 read from the database [mysql]: typed decode error"]
+members = ["0001-01-01 00:00:00 UTC", "9999-12-31 23:59:59.999999 UTC", "2024-02-29 and 2100-02-28 → +1 day", "1970-01-01 00:00:00 and 1969-12-31 23:59:59.999999 (negative epoch with fraction)", "2038-01-19 03:14:08 UTC (past the 32-bit epoch; the declared type must hold it)", "23:59:60 leap second input: rejected or normalised as declared", "'infinity' timestamp read from the database [pg]: typed decode error"]
 expect = "per-dialect"
 
 [[S]]
 id = "time.precision"
 def = "sub-second precision"
 facets = ["time"]
-members = [".000001 and .999999 seconds stored and returned equal", "nanosecond input .123456789: declared rule (truncate to microseconds), same on every dialect", ".9999995 seconds must not roll the second differently per dialect", "mysql column declared with fractional seconds (6); a plain DATETIME would round", "sqlite text encoding keeps six fractional digits and sorts correctly", "comparison eq on a value just read back"]
+members = [".000001 and .999999 seconds stored and returned equal", "nanosecond input .123456789: declared rule (truncate to microseconds), same on every dialect", ".9999995 seconds must not roll the second differently per dialect", "sqlite text encoding keeps six fractional digits and sorts correctly", "comparison eq on a value just read back"]
 expect = "normalise:truncate-to-microseconds"
 
 [[S]]
@@ -512,7 +512,7 @@ expect = "exact"
 id = "json.structure"
 def = "JSON structure limits and lossy points"
 facets = ["json"]
-members = ["nesting depth 128 (serde_json's default recursion limit; UNVERIFIED) stored and read", "nesting depth 129: typed error, no stack overflow", "duplicate object keys (jsonb and mysql keep the last; json text keeps both)", "key order (jsonb and mysql reorder): compared as JSON values, not text", "integers 2^53 + 1 and a 20-digit integer", "1e400 (valid in postgres jsonb, not an f64): typed decode error", "escaped U+0000 in a string (jsonb rejects): typed error", "lone surrogate escape \\ud800", "1 MiB document"]
+members = ["nesting depth 128 (serde_json's default recursion limit; UNVERIFIED) stored and read", "nesting depth 129: typed error, no stack overflow", "duplicate object keys (jsonb keeps the last; json text keeps both)", "key order (jsonb reorders): compared as JSON values, not text", "integers 2^53 + 1 and a 20-digit integer", "1e400 (valid in postgres jsonb, not an f64): typed decode error", "escaped U+0000 in a string (jsonb rejects): typed error", "lone surrogate escape \\ud800", "1 MiB document"]
 expect = "per-dialect"
 
 # --- arrays (postgres)
@@ -567,14 +567,14 @@ expect = "exact"
 id = "bulk.sizes"
 def = "row counts for multi-row writes"
 facets = ["bulk"]
-members = ["0 rows (no statement, Ok)", "1 row", "rows × columns = bind limit, and + 1 column over", "10,000 rows", "chunked write is all-or-nothing: a failure in chunk k leaves no rows from chunks 1..k-1", "returned keys are in input order and complete (mysql has no RETURNING)"]
+members = ["0 rows (no statement, Ok)", "1 row", "rows × columns = bind limit, and + 1 column over", "10,000 rows", "chunked write is all-or-nothing: a failure in chunk k leaves no rows from chunks 1..k-1", "returned keys are in input order and complete"]
 expect = "exact"
 
 [[S]]
 id = "bulk.dup_in_batch"
 def = "one multi-row statement that names the same key twice"
 facets = ["bulk", "dedupe"]
-members = ["insert_many with two rows of the same unique key: UniqueViolation, nothing inserted", "upsert_many with the same conflict key twice (postgres 21000 'cannot affect row a second time'; mysql and sqlite apply both in order): declared outcome, same on every dialect or Unsupported", "duplicate key split across two chunks"]
+members = ["insert_many with two rows of the same unique key: UniqueViolation, nothing inserted", "upsert_many with the same conflict key twice (postgres 21000 'cannot affect row a second time'; sqlite applies both in order): declared outcome, same on every dialect or Unsupported", "duplicate key split across two chunks"]
 expect = "per-dialect"
 
 # --- pagination arithmetic
@@ -599,7 +599,7 @@ id = "ident.odd"
 def = "identifiers that need care beyond quoting"
 facets = ["ident"]
 requires = ["ident.odd"]
-members = ["mixed case UserName (postgres folds unquoted names)", "containing a space, a hyphen, a dot", "leading digit", "non-ASCII identifier", "containing the dialect's own quote character", "63 bytes (postgres limit) and 64 characters (mysql limit); generated index and constraint names stay within the limit and stay unique", "column named like a Rust keyword (type, match, ref, self)", "table in a non-default schema [pg]", "primary key not named id; table name not the plural of the model"]
+members = ["mixed case UserName (postgres folds unquoted names)", "containing a space, a hyphen, a dot", "leading digit", "non-ASCII identifier", "containing the dialect's own quote character", "63 bytes (postgres limit); generated index and constraint names stay within the limit and stay unique", "column named like a Rust keyword (type, match, ref, self)", "table in a non-default schema [pg]", "primary key not named id; table name not the plural of the model"]
 expect = "exact"
 
 # --- keys
@@ -696,14 +696,14 @@ id = "wide.120cols"
 def = "wide table"
 facets = ["model"]
 requires = ["wide"]
-members = ["120 columns of mixed types, 60 nullable", "row larger than 8 kB (postgres TOAST) and near the mysql 65,535-byte row limit", "create, load, changeset update of one column, bulk insert of 1,000 rows (120,000 binds)"]
+members = ["120 columns of mixed types, 60 nullable", "row larger than 8 kB (postgres TOAST)", "create, load, changeset update of one column, bulk insert of 1,000 rows (120,000 binds)"]
 expect = "exact"
 
 [[S]]
 id = "col.db_default"
 def = "values the database assigns"
 facets = ["default"]
-members = ["column default constant and default expression (now(), gen_random_uuid())", "generated (stored) column", "trigger that rewrites a column on insert and update", "create returns the stored row, not the sent one, on every dialect (mysql needs a read-back)", "omitted optional column versus explicit NULL"]
+members = ["column default constant and default expression (now(), gen_random_uuid())", "generated (stored) column", "trigger that rewrites a column on insert and update", "create returns the stored row, not the sent one, on every dialect", "omitted optional column versus explicit NULL"]
 expect = "exact"
 
 [[S]]
@@ -727,24 +727,24 @@ expect = "exact"
 # ======================================================================================
 [C.values]
 "pool"              = { kind = "executor", def = "operation runs directly on the pool, autocommit", params = "max_connections = 10, acquire timeout 2 s" }
-"tx"                = { kind = "executor", def = "explicit transaction, dialect default isolation", params = "postgres READ COMMITTED, mysql REPEATABLE READ, sqlite serializable by construction" }
+"tx"                = { kind = "executor", def = "explicit transaction, dialect default isolation", params = "postgres READ COMMITTED, sqlite serializable by construction" }
 "savepoint.d1"      = { kind = "executor", def = "savepoint depth 1 inside a transaction", params = "depth = 1" }
 "savepoint.d2"      = { kind = "executor", def = "savepoint depth 2", params = "depth = 2; inner rolled back, outer committed, and the reverse" }
 "savepoint.d5"      = { kind = "executor", def = "savepoint depth 5", params = "depth = 5; rollback at depth 3 discards 3..5 only" }
 "tx.repeatable_read" = { kind = "isolation", def = "transaction at REPEATABLE READ", params = "set at begin", d = ["postgres"] }
 "tx.serializable"   = { kind = "isolation", def = "transaction at SERIALIZABLE", params = "set at begin", d = ["postgres"] }
-"tx.failed"         = { kind = "state", def = "operation issued on a transaction after a statement in it failed", params = "postgres: 25P02 until rollback or rollback-to-savepoint; mysql, sqlite: transaction still usable" }
+"tx.failed"         = { kind = "state", def = "operation issued on a transaction after a statement in it failed", params = "postgres: 25P02 until rollback or rollback-to-savepoint; sqlite: transaction still usable" }
 "conc.2"            = { kind = "concurrency", def = "2 tasks on one pool", params = "tasks = 2, barrier-choreographed and seeded-random schedules" }
 "conc.8"            = { kind = "concurrency", def = "8 tasks on one pool", params = "tasks = 8 < pool size 10" }
 "conc.32"           = { kind = "concurrency", def = "32 tasks on one pool", params = "tasks = 32 > pool size 10: waiters queue for connections" }
 "pool_size_1"       = { kind = "pool", def = "pool of one connection", params = "max_connections = 1; any nested acquire must time out with PoolTimeout, not hang" }
-"replica"           = { kind = "routing", def = "reader executor", params = "postgres: role with default_transaction_read_only; mysql: SET SESSION TRANSACTION READ ONLY; sqlite: read-only connection (mode=ro) to the same file. No replication lag is modelled." }
+"replica"           = { kind = "routing", def = "reader executor", params = "postgres: role with default_transaction_read_only; sqlite: read-only connection (mode=ro) to the same file. No replication lag is modelled." }
 "stmt_timeout"      = { kind = "modifier", def = "statement timeout set and not expiring", params = "100 ms; operations finish below it", d = ["postgres"] }
 "cancel"            = { kind = "modifier", def = "the operation's future is dropped after k polls", params = "every k from 1 to the poll count of an uncancelled run; cap 64 distinct k per operation, sampled evenly above that" }
 "stream.interleaved" = { kind = "modifier", def = "another operation is issued while a row stream is open", params = "inner operation on the same executor and on the pool; with pool_size_1 the pool variant must fail typed" }
 "stmt_cache.evict"  = { kind = "modifier", def = "more distinct statements than the prepared-statement cache holds", params = "cache capacity 100 (sqlx default, UNVERIFIED); 1,000 distinct statements, then the first again" }
 "rt.current_thread" = { kind = "modifier", def = "tokio current-thread runtime", params = "flavor = current_thread; base is multi_thread with 4 workers" }
-"tz.non_utc"        = { kind = "modifier", def = "non-UTC time zones around the ORM", params = "process TZ=Asia/Kolkata; server session zone America/New_York (postgres SET TIME ZONE, mysql time_zone); sqlite: process TZ only" }
+"tz.non_utc"        = { kind = "modifier", def = "non-UTC time zones around the ORM", params = "process TZ=Asia/Kolkata; server session zone America/New_York (postgres SET TIME ZONE); sqlite: process TZ only" }
 "sqlite.memory"     = { kind = "modifier", def = "in-memory SQLite", params = "sqlite::memory: with a pool: every connection must see the same database", d = ["sqlite"] }
 "sqlite.wal"        = { kind = "modifier", def = "SQLite in WAL journal mode", params = "journal_mode = WAL, busy_timeout 1 s; base is rollback journal", d = ["sqlite"] }
 "pg.schema"         = { kind = "modifier", def = "tables in a non-default schema reached by search_path", params = "schema app_1; a same-named table exists in public", d = ["postgres"] }
@@ -763,20 +763,20 @@ expect = "exact"
 "conn.drop_during_commit" = { def = "connection cut after COMMIT is sent and before its reply", params = "proxy: cut on next server message after COMMIT", op = ["transaction", "bulk_write", "migration"], d = ["postgres"] }
 "conn.blackhole"          = { def = "packets silently discarded, no reset", params = "proxy: blackhole for 30 s; the operation must end within the client deadline (5 s)", op = ["single_read", "streamed_read", "single_write", "bulk_write", "transaction", "savepoint", "preload", "migration"], d = ["postgres"] }
 "net.delay"               = { def = "latency without loss", params = "proxy: 200 ms per message in both directions; no error expected", op = ["single_read", "streamed_read", "single_write", "bulk_write", "transaction", "savepoint", "preload", "migration"], d = ["postgres"] }
-"server.restart"          = { def = "server restarts while an operation is in flight", params = "postgres: pg_terminate_backend on all sessions (57P01) then proxy refuses for 2 s; mysql: KILL all + refuse 2 s. A real process restart is in `omitted`.", op = ["single_read", "streamed_read", "single_write", "bulk_write", "transaction", "savepoint", "preload", "migration"], d = ["postgres"] }
+"server.restart"          = { def = "server restarts while an operation is in flight", params = "postgres: pg_terminate_backend on all sessions (57P01) then proxy refuses for 2 s. A real process restart is in `omitted`.", op = ["single_read", "streamed_read", "single_write", "bulk_write", "transaction", "savepoint", "preload", "migration"], d = ["postgres"] }
 "server.down"             = { def = "connections are refused for the whole operation", params = "proxy: refuse for 5 s > acquire timeout 2 s", op = ["single_read", "streamed_read", "single_write", "bulk_write", "transaction", "savepoint", "preload", "migration"], d = ["postgres"] }
 # locks and timeouts
 "deadlock"                = { def = "two transactions wait on each other; the database picks a victim", params = "barrier choreography: A locks r1, B locks r2, A wants r2, B wants r1; also two multi-row statements in opposite key order", op = ["single_write", "bulk_write", "transaction", "savepoint"], d = ["postgres"] }
 "serialization_failure"   = { def = "a serializable or repeatable-read transaction cannot be serialised", params = "postgres SQLSTATE 40001, at a statement or at COMMIT", op = ["transaction", "savepoint"], d = ["postgres"] }
-"lock_timeout"            = { def = "waiting for a row or table lock exceeds the limit", params = "postgres lock_timeout = 200 ms (55P03), also NOWAIT; mysql innodb_lock_wait_timeout = 1 s (1205)", op = ["single_read", "single_write", "bulk_write", "transaction", "savepoint", "migration"], d = ["postgres"] }
-"stmt_timeout"            = { def = "a statement runs longer than the statement timeout", params = "postgres statement_timeout = 100 ms against pg_sleep / a held lock (57014); mysql max_execution_time = 100 ms (3024), SELECT only", op = ["single_read", "streamed_read", "single_write", "bulk_write", "transaction", "savepoint", "preload", "migration"], d = ["postgres"] }
+"lock_timeout"            = { def = "waiting for a row or table lock exceeds the limit", params = "postgres lock_timeout = 200 ms (55P03), also NOWAIT", op = ["single_read", "single_write", "bulk_write", "transaction", "savepoint", "migration"], d = ["postgres"] }
+"stmt_timeout"            = { def = "a statement runs longer than the statement timeout", params = "postgres statement_timeout = 100 ms against pg_sleep / a held lock (57014)", op = ["single_read", "streamed_read", "single_write", "bulk_write", "transaction", "savepoint", "preload", "migration"], d = ["postgres"] }
 "sqlite.busy"             = { def = "SQLITE_BUSY: another connection holds the write lock past busy_timeout", params = "second connection holds BEGIN IMMEDIATE; busy_timeout 200 ms; rollback-journal and WAL", op = ["single_read", "streamed_read", "single_write", "bulk_write", "transaction", "savepoint", "preload", "migration"], d = ["sqlite"] }
 "sqlite.busy_snapshot"    = { def = "SQLITE_BUSY_SNAPSHOT: a read transaction tries to write after another connection committed (WAL)", params = "WAL; deferred transaction reads, peer commits, transaction writes; busy_timeout does not help", op = ["transaction", "savepoint"], d = ["sqlite"] }
 # constraint violations (deterministic)
-"violation.unique"        = { def = "unique or primary-key violation", params = "postgres 23505, mysql 1062, sqlite 2067/1555; the error names the constraint or columns where the dialect gives them", op = ["single_write", "bulk_write", "transaction", "savepoint", "migration"], d = ["sqlite", "postgres"] }
-"violation.fk"            = { def = "foreign-key violation, on insert of a child and on delete of a parent", params = "postgres 23503 (also at COMMIT for deferred constraints), mysql 1451/1452, sqlite 787 with PRAGMA foreign_keys = ON on every connection", op = ["single_write", "bulk_write", "transaction", "savepoint", "migration"], d = ["sqlite", "postgres"] }
-"violation.not_null"      = { def = "NOT NULL violation that reaches the database", params = "postgres 23502, mysql 1048/1364, sqlite 1299; reachable through update_all, raw SQL, drift and migrations", op = ["single_write", "bulk_write", "transaction", "savepoint", "migration"], d = ["sqlite", "postgres"] }
-"violation.check"         = { def = "CHECK constraint violation", params = "postgres 23514, mysql 3819, sqlite 275", op = ["single_write", "bulk_write", "transaction", "savepoint", "migration"], d = ["sqlite", "postgres"] }
+"violation.unique"        = { def = "unique or primary-key violation", params = "postgres 23505, sqlite 2067/1555; the error names the constraint or columns where the dialect gives them", op = ["single_write", "bulk_write", "transaction", "savepoint", "migration"], d = ["sqlite", "postgres"] }
+"violation.fk"            = { def = "foreign-key violation, on insert of a child and on delete of a parent", params = "postgres 23503 (also at COMMIT for deferred constraints), sqlite 787 with PRAGMA foreign_keys = ON on every connection", op = ["single_write", "bulk_write", "transaction", "savepoint", "migration"], d = ["sqlite", "postgres"] }
+"violation.not_null"      = { def = "NOT NULL violation that reaches the database", params = "postgres 23502, sqlite 1299; reachable through update_all, raw SQL, drift and migrations", op = ["single_write", "bulk_write", "transaction", "savepoint", "migration"], d = ["sqlite", "postgres"] }
+"violation.check"         = { def = "CHECK constraint violation", params = "postgres 23514, sqlite 275", op = ["single_write", "bulk_write", "transaction", "savepoint", "migration"], d = ["sqlite", "postgres"] }
 "violation.exclusion"     = { def = "exclusion constraint violation", params = "postgres 23P01 (booking overlap)", op = ["single_write", "bulk_write", "transaction"], d = ["postgres"] }
 # races (choreographed with barriers, then seeded random schedules)
 "race.unique"             = { def = "two tasks insert the same unique key concurrently", params = "barrier before INSERT in both tasks; 2 and 8 tasks", op = ["single_write", "bulk_write", "transaction"], d = ["sqlite", "postgres"] }
@@ -788,8 +788,8 @@ expect = "exact"
 "pool.exhausted"          = { def = "no connection becomes free within the acquire timeout", params = "pool size n, n tasks hold connections, task n+1 acquires; acquire timeout 500 ms", op = ["single_read", "streamed_read", "single_write", "bulk_write", "transaction", "savepoint", "preload", "migration"], d = ["sqlite", "postgres"] }
 "pool.closed"             = { def = "the pool is closed while operations are in flight or waiting", params = "close() from a second task", op = ["single_read", "streamed_read", "single_write", "bulk_write", "transaction", "savepoint", "preload", "migration"], d = ["sqlite", "postgres"] }
 # session and schema
-"read_only_write"         = { def = "a write reaches a read-only session", params = "the replica context; postgres 25006, mysql 1792, sqlite SQLITE_READONLY (codes UNVERIFIED)", op = ["single_write", "bulk_write", "transaction", "savepoint", "migration"], d = ["sqlite", "postgres"] }
-"schema.changed_under_cache" = { def = "DDL changes a table that pooled connections hold prepared statements for", params = "add column; change column type; drop a selected column. postgres 0A000 'cached plan must not change result type', mysql 1615 (UNVERIFIED), sqlite re-prepares", op = ["single_read", "streamed_read", "single_write", "bulk_write", "preload"], d = ["sqlite", "postgres"] }
+"read_only_write"         = { def = "a write reaches a read-only session", params = "the replica context; postgres 25006, sqlite SQLITE_READONLY (codes UNVERIFIED)", op = ["single_write", "bulk_write", "transaction", "savepoint", "migration"], d = ["sqlite", "postgres"] }
+"schema.changed_under_cache" = { def = "DDL changes a table that pooled connections hold prepared statements for", params = "add column; change column type; drop a selected column. postgres 0A000 'cached plan must not change result type', sqlite re-prepares", op = ["single_read", "streamed_read", "single_write", "bulk_write", "preload"], d = ["sqlite", "postgres"] }
 # migrations
 "migration.interrupted"   = { def = "the runner dies between two statements of a migration", params = "runner future dropped / connection closed after statement i of n, every i; then a fresh runner starts", op = ["migration"], d = ["sqlite", "postgres"] }
 "migration.failed_stmt"   = { def = "a statement in the middle of a migration fails", params = "raw SQL with a syntax error as statement 2 of 3", op = ["migration"], d = ["sqlite", "postgres"] }
@@ -850,7 +850,7 @@ why = "no replica is installed; C.replica is a read-only session on the same ser
 boundary = "C.replica"
 
 [[omitted.item]]
-what = "dialect versions other than those installed (postgres 16, mysql 8.4, bundled sqlite); MariaDB; CockroachDB, Yugabyte, Aurora, PlanetScale, Turso/libSQL and other wire-compatible servers"
+what = "dialect versions other than those installed (postgres 16, bundled sqlite); MySQL and MariaDB (dropped by D31); CockroachDB, Yugabyte, Aurora, PlanetScale, Turso/libSQL and other wire-compatible servers"
 why = "PLAN §5A.2; each is a separate D value if ever added"
 boundary = "axis D"
 
@@ -865,7 +865,7 @@ why = "driver territory (sqlx); the ORM adds no logic"
 boundary = "F.conn.connect with plain local connections"
 
 [[omitted.item]]
-what = "server configuration other than the pinned one: non-strict mysql sql_mode, non-utf8mb4 mysql charsets, non-UTF8 postgres encodings, non-default postgres standard_conforming_strings, mysql ANSI_QUOTES, MyISAM and other non-InnoDB engines, sqlite compile-time options"
+what = "server configuration other than the pinned one: non-UTF8 postgres encodings, non-default postgres standard_conforming_strings, sqlite compile-time options"
 why = "the ORM asserts or sets its required session settings at connect; behaviour under other settings is undefined by design"
 boundary = "D.*.def; C.tz.non_utc is the one server setting that is varied"
 
@@ -880,7 +880,7 @@ why = "not in the API; their absence is checked by KPI 6 and compile-fail tests,
 boundary = "axis F"
 
 [[omitted.item]]
-what = "data types outside F.type.*: ranges, hstore, inet/cidr, geometric and spatial types, money, bit strings, intervals, xml, full-text types, mysql SET and YEAR, citext, domains, composite types, user-defined types"
+what = "data types outside F.type.*: ranges, hstore, inet/cidr, geometric and spatial types, money, bit strings, intervals, xml, full-text types, citext, domains, composite types, user-defined types"
 why = "no column codec is planned for them; reachable only through raw SQL"
 boundary = "F.type.*; F.conn.raw_query"
 

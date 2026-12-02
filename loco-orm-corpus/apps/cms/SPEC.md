@@ -19,9 +19,9 @@ A hosted CMS serving a handful of sites since 2016: a page tree per site with im
 - **Self-referential trees**: a page tree with materialised path, depth, sibling position; subtree reads, breadcrumbs (recursive CTE), a 50-deep chain (S.tree.self_ref_50), moving a subtree, cycle rejection, `RESTRICT` on delete; threaded comments with `CASCADE`.
 - **Polymorphic associations**: comments on posts or pages, taggings on posts, pages or attachments, an attachment's optional owner; closed type sets, preloading across types, existence invariants the database cannot enforce, cleanup on delete.
 - **JSON columns**: `metadata` with nested objects, arrays, JSON `null` vs SQL NULL, a 2^53+1 integer, filters by path (dialect-specific SQL), partial updates.
-- **Large text and blobs**: `longtext` version bodies up to 1 MiB with digests, MySQL's 64 KiB `TEXT` limit, empty vs NULL blobs, bytes containing 0x00.
+- **Large text and blobs**: `longtext` version bodies up to 1 MiB with digests, a 64 KiB boundary on comment bodies, empty vs NULL blobs, bytes containing 0x00.
 - **Scheduled publishing**: due-time batch publish, local-time scheduling across a DST overlap and a DST gap, the circular page ↔ current version FK.
-- Unicode slugs (NFC vs NFD), MySQL key-length limits worked around with a digest column, `LIKE` escaping, optimistic locking.
+- Unicode slugs (NFC vs NFD), a digest column for the long path, `LIKE` escaping, optimistic locking.
 
 ## 2. Schema
 
@@ -74,7 +74,7 @@ Ten tables. Logical types per CONVENTIONS section 7.
 | lock_version | int | no | `0` | |
 | created_at, updated_at | timestamp | no | | |
 
-Indexes: U `(site_id, parent_id, slug)` (does **not** prevent two roots with the same slug because NULLs are distinct, CONVENTIONS section 7); U `(site_id, path_digest)` (what actually guarantees path uniqueness; `path` itself is too long to index on MySQL); IX `(site_id, status, publish_at)`; IX `(parent_id, position, id)`.
+Indexes: U `(site_id, parent_id, slug)` (does **not** prevent two roots with the same slug because NULLs are distinct, CONVENTIONS section 7); U `(site_id, path_digest)` (what actually guarantees path uniqueness; `path` itself is too long to index); IX `(site_id, status, publish_at)`; IX `(parent_id, position, id)`.
 
 ### 2.4 `page_versions` (immutable)
 
@@ -84,7 +84,7 @@ Indexes: U `(site_id, parent_id, slug)` (does **not** prevent two roots with the
 | page_id | ref → pages | no | | FK CASCADE |
 | version_number | int | no | | U `(page_id, version_number)`; 1, 2, 3 … contiguous |
 | title | string(255) | no | | |
-| body | longtext | no | | Markdown, up to 1 MiB in shape rows; **[dialect-specific type name]** |
+| body | longtext | no | | Markdown, up to 1 MiB in shape rows |
 | body_format | enum_str(markdown, html) | no | `'markdown'` | |
 | author_id | ref → authors | yes | | FK SET NULL |
 | change_note | string(500) | yes | | |
@@ -186,7 +186,7 @@ U `(tag_id, taggable_type, taggable_id, context)`; IX `(taggable_type, taggable_
 - Slugs, tag names and paths are stored **NFC**. Lookup inputs are NFC-normalised by the application before querying; the database never normalises.
 - **Tag slug** of a name: NFC; Unicode lowercase (full default case mapping, not ASCII-only; done in the application, never with SQL `lower()`); trim; runs of whitespace replaced by one `-`. Example: `Straße  Café` → `straße-café`.
 - `path_digest`, `from_path_digest`: lowercase hex SHA-256 of the NFC UTF-8 bytes.
-- `LIKE` patterns built from user input escape `\`, `%`, `_` with `\` and use `ESCAPE '\'` (MySQL: the literal is written `'\\'` because MySQL treats backslash in string literals as an escape unless `NO_BACKSLASH_ESCAPES`).
+- `LIKE` patterns built from user input escape `\`, `%`, `_` with `\` and use `ESCAPE '\'`.
 
 ## 3. Relations
 
@@ -203,7 +203,7 @@ U `(tag_id, taggable_type, taggable_id, context)`; IX `(taggable_type, taggable_
 | Id | Statement |
 |---|---|
 | cms.inv01 | A child page's `path` = parent `path` + `/` + `slug`, `depth` = parent depth + 1, same `site_id`; a root page's `path` = `/` + `slug`, `depth` = 0. |
-| cms.inv02 | The parent chain of every page terminates (no cycles) within 900 steps (below MySQL's default `cte_max_recursion_depth` of 1000). |
+| cms.inv02 | The parent chain of every page terminates (no cycles) within 900 steps. |
 | cms.inv03 | `status = 'scheduled'` ⇔ `publish_at IS NOT NULL` (pages and posts); `status = 'published'` ⇒ `published_at IS NOT NULL`. |
 | cms.inv04 | A page's `current_version_id`, when set, is its own version with the highest `version_number`; a page with versions has a current version. |
 | cms.inv05 | Version numbers of a page are contiguous: `max − min + 1 = count` (purging old versions keeps the newest ones). |
@@ -247,7 +247,7 @@ U `(tag_id, taggable_type, taggable_id, context)`; IX `(taggable_type, taggable_
 | 12 | | longread | /longread | published | | 2 | `{"words":180000}`; version 2 body 1 MiB (S.rows.large_1e5, S.str.large_1mb text) |
 | 13 | 1 | 2024 | /home/2024 | published | | 1 | `{}` |
 
-Page 3 has children 5 only; page 2 has children 3 (position 1), 4 (position 2), 9 (position 3). Page 12's version 2 body is the ASCII line `"lorem ipsum dolor sit amet\n"` repeated to exactly 1,048,576 bytes (`gen.rs` repeats the line and cuts the result to exactly that byte length). It exceeds MySQL `TEXT`, hence `longtext`.
+Page 3 has children 5 only; page 2 has children 3 (position 1), 4 (position 2), 9 (position 3). Page 12's version 2 body is the ASCII line `"lorem ipsum dolor sit amet\n"` repeated to exactly 1,048,576 bytes (`gen.rs` repeats the line and cuts the result to exactly that byte length). It exceeds 64 KiB, hence the large body type.
 
 **posts** (site 1 unless stated)
 
@@ -313,7 +313,7 @@ Page 3 has children 5 only; page 2 has children 3 (position 1), 4 (position 2), 
 | S.tree.self_ref_50 | pages (site 1) | ids 100-149: a chain of 50 pages under page 1, slugs `d01`…`d50`, so page 149's path is `/home/d01/…/d50` (depth 50) |
 | S.sort.ties | posts.published_at, pages.position | 20 posts with identical `published_at`; sibling pages with identical `position` |
 | S.uni.normalization, S.uni.astral, S.uni.bidi_invisible | slugs, tags, filenames | NFC `café`, input NFD `café`, `straße`, Turkish `İstanbul` (lowercases to `i̇stanbul`), emoji tag `🦀`, RTL title |
-| S.str.empty_ws, S.str.quoting, S.str.like_meta | comment bodies, filenames | `''` body, 64 KiB − 1 and 64 KiB + 1 byte bodies (MySQL `TEXT` boundary on `comments.body`), `%`, `_`, `\`, quotes |
+| S.str.empty_ws, S.str.quoting, S.str.like_meta | comment bodies, filenames | `''` body, 64 KiB − 1 and 64 KiB + 1 byte bodies (64 KiB boundary on `comments.body`), `%`, `_`, `\`, quotes |
 | S.null.heavy | posts, comments, attachments | excerpt, metadata, author_id, author_email, ip_address, alt_text NULL |
 | S.json.null, S.json.structure | pages.metadata, posts.metadata | `null` literal vs SQL NULL, `[]`, deep nesting (depth 20), duplicate keys `{"a":1,"a":2}` (compared per dialect), `"\u0000"` inside a string, 9007199254740993, `1.0` vs `1` |
 | S.blob.edge | attachments.thumbnail | NULL, empty, 0x00 bytes, 1 MiB random bytes (fixed by seed) |
@@ -393,9 +393,9 @@ With `S.rows.empty`, sites and authors keep their anchors; every other table is 
 
 **cms.29 delete_leaf_page_cleanup**. In: page 4. Does: transaction: delete the page's taggings (decrementing `taggings_count` per tag), comments (`commentable_type = 'Page'`), detach its attachments (`attachable_* = NULL`), then the page (its versions cascade). Out: `{"taggings","comments","attachments_detached","versions"}` counted before deleting. State: as described.
 
-**cms.30 publish_due**. In: NOW. Does: in one transaction, select due pages and posts (cms.19) `FOR UPDATE SKIP LOCKED` (SQLite: plain select inside `BEGIN IMMEDIATE`; MySQL 8 and Postgres support `SKIP LOCKED`), set `status = 'published'`, `published_at = publish_at` (not NOW: a late job must not move the date), `publish_at = NULL`. Out: `{"pages":[ids],"posts":[ids]}` ordered by id. State: rows.
+**cms.30 publish_due**. In: NOW. Does: in one transaction, select due pages and posts (cms.19) `FOR UPDATE SKIP LOCKED` (SQLite: plain select inside `BEGIN IMMEDIATE`), set `status = 'published'`, `published_at = publish_at` (not NOW: a late job must not move the date), `publish_at = NULL`. Out: `{"pages":[ids],"posts":[ids]}` ordered by id. State: rows.
 
-**cms.31 concurrent_publish_due**. In: 8 concurrent tasks each running cms.30. Out: `{"published_pages","published_posts"}` = totals over all tasks. Each row is published once. Postgres only (SKIP LOCKED); on SQLite the step runs with tasks serialised by `busy` retries (CONVENTIONS section 9). Cov: C.conc.8.
+**cms.31 concurrent_publish_due**. In: 8 concurrent tasks each running cms.30. Out: `{"published_pages","published_posts"}` = totals over all tasks. Each row is published once. Postgres uses SKIP LOCKED; on SQLite the step runs with tasks serialised by `busy` retries (CONVENTIONS section 9). Cov: C.conc.8.
 
 **cms.32 schedule_local_time**. In: post 3, site 1 (`Europe/Berlin`); local times `["2024-10-27T02:30:00", "2025-03-30T02:30:00", "2024-12-24T18:00:00"]`, each applied on its own clone. Does: convert to UTC: an ambiguous local time takes the **earlier** instant (the first occurrence, CEST, +02:00); a non-existent local time is shifted **forward** by the gap length (02:30 → 03:30 CEST); then `status 'scheduled'`, `publish_at`. Out: `[publish_at…]` as written. Cov: S.time.dst, S.time.precision, DST rules in the application (tz database version must match: **unverified** across the Ruby `tzinfo` and Rust `chrono-tz` versions in use).
 

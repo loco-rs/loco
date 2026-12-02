@@ -118,7 +118,7 @@ axes = ["D", "C"]
 a = ["D.sqlite"]
 b = ["C.pg.schema"]
 reason = "context-does-not-apply"
-why = "search_path is PostgreSQL's; a MySQL schema is a database"
+why = "search_path is PostgreSQL's"
 
 [[exclude]]
 id = "DE-1"
