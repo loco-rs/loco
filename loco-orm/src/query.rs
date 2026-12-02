@@ -3,7 +3,7 @@
 
 use std::marker::PhantomData;
 
-use crate::ast::{BinOp, JoinAst, Node, SelectAst};
+use crate::ast::{BinOp, JoinAst, Node, OrderAst, SelectAst};
 use crate::driver::Row;
 use crate::error::{Error, Result, ValidationErrors};
 use crate::exec::{Executor, Suits};
@@ -50,22 +50,27 @@ pub(crate) async fn fetch_models<M: Model, E: Executor>(ast: SelectAst, db: &E) 
     Ok(out)
 }
 
-/// `SELECT COUNT(*)` over the query, ignoring its order, limit and offset.
+/// The number of rows the query returns: `SELECT COUNT(*)`, over a derived table when
+/// the query is distinct, grouped, limited or offset.
 pub(crate) async fn count_rows<E: Executor>(mut ast: SelectAst, db: &E) -> Result<i64> {
     if matches!(ast.filter, Some(Node::Const(false))) {
         return Ok(0);
     }
-    // TODO(spec §4.2): count of a DISTINCT or grouped query needs a derived table.
-    if ast.distinct || !ast.group_by.is_empty() {
-        return Err(Error::Unsupported {
-            feature: "count() of a distinct or grouped query",
-            dialect: db.dialect(),
-        });
+    if ast.limit == Some(0) {
+        return Ok(0);
     }
-    ast.columns = vec![Node::CountStar];
-    ast.order.clear();
-    ast.limit = None;
-    ast.offset = None;
+    let windowed = ast.limit.is_some() || ast.offset.is_some();
+    if windowed || ast.distinct || !ast.group_by.is_empty() || ast.having.is_some() {
+        // The rows to count are the rows the query returns: count them as a derived
+        // table. The order only matters when a limit or offset picks rows by it.
+        if !windowed {
+            ast.order.clear();
+        }
+        ast = ast.wrapped("__counted", vec![Node::CountStar]);
+    } else {
+        ast.columns = vec![Node::CountStar];
+        ast.order.clear();
+    }
     let statement = crate::render::select(&ast, db.dialect())?;
     let rows = db.__fetch(statement).await?;
     match rows.first() {
@@ -315,20 +320,43 @@ impl<M: Model, S, L> Query<M, S, L> {
         L: LoadSet<M>,
     {
         default_order::<M>(&mut self.ast);
-        self.ast.limit = Some(1);
+        self.ast.cap(1);
         Ok(self.all(db).await?.into_iter().next())
     }
 
-    /// The last row: the first one with every ordering term reversed.
+    /// The last row: the first one with every ordering term reversed, NULL placement
+    /// included. A limit or offset is applied first, so this is the last row of that
+    /// window.
     pub async fn last<E: Executor>(mut self, db: &E) -> Result<Option<L::Output>>
     where
         L: LoadSet<M>,
     {
         default_order::<M>(&mut self.ast);
-        for term in &mut self.ast.order {
-            term.desc = !term.desc;
+        let mut ast = self.ast;
+        let terms = std::mem::take(&mut ast.order);
+        if ast.limit.is_none() && ast.offset.is_none() {
+            ast.order = terms.into_iter().map(OrderAst::reversed).collect();
+        } else {
+            // Keep the window as a derived table that also returns its sort keys,
+            // then read it backwards.
+            let mut reversed = Vec::with_capacity(terms.len());
+            for (n, term) in terms.iter().enumerate() {
+                ast.columns.push(Node::Keyed(Box::new(term.expr.clone()), n));
+                reversed.push(
+                    OrderAst {
+                        expr: Node::Key(n),
+                        desc: term.desc,
+                        nulls: term.nulls,
+                    }
+                    .reversed(),
+                );
+            }
+            ast.order = terms;
+            ast = ast.wrapped(M::TABLE, model_columns::<M>());
+            ast.order = reversed;
         }
-        self.ast.limit = Some(1);
+        ast.limit = Some(1);
+        self.ast = ast;
         Ok(self.all(db).await?.into_iter().next())
     }
 
@@ -337,7 +365,7 @@ impl<M: Model, S, L> Query<M, S, L> {
     where
         L: LoadSet<M>,
     {
-        self.ast.limit = Some(2);
+        self.ast.cap(2);
         let mut rows = self.all(db).await?;
         match rows.len() {
             0 => Err(Error::NotFound { model: M::NAME }),
@@ -358,8 +386,10 @@ impl<M: Model, S, L> Query<M, S, L> {
             return Ok(false);
         }
         ast.columns = Vec::new();
-        ast.order.clear();
-        ast.limit = Some(1);
+        if ast.offset.is_none() {
+            ast.order.clear();
+        }
+        ast.cap(1);
         let statement = crate::render::select(&ast, db.dialect())?;
         Ok(!db.__fetch(statement).await?.is_empty())
     }
@@ -386,7 +416,11 @@ impl<M: Model, S, L> Query<M, S, L> {
                 "must be at least 1",
             )));
         }
-        let total = count_rows::<E>(self.ast.clone(), db).await?;
+        // The page owns limit and offset; the total is of the query without them.
+        let mut whole = self.ast.clone();
+        whole.limit = None;
+        whole.offset = None;
+        let total = count_rows::<E>(whole, db).await?;
         default_order::<M>(&mut self.ast);
         self.ast.limit = Some(per_page);
         self.ast.offset = Some((page - 1).saturating_mul(per_page));
@@ -423,7 +457,7 @@ impl<M: Keyed, S, L> Query<M, S, L> {
     {
         let key: M::Key = key.into();
         self.ast.and_filter(crate::model::key_filter::<M>(&key));
-        self.ast.limit = Some(1);
+        self.ast.cap(1);
         self.all(db)
             .await?
             .into_iter()
@@ -650,13 +684,19 @@ impl<S, T> Select<S, T> {
 
     /// The first row.
     pub async fn first<E: Executor>(mut self, db: &E) -> Result<Option<T>> {
-        self.ast.limit = Some(1);
+        self.ast.cap(1);
         Ok(self.all(db).await?.into_iter().next())
     }
 
     /// Exactly one row: `Error::NotFound` for none, `Error::MultipleRows` for more.
+
+    /// The number of rows this select returns.
+    pub async fn count<E: Executor>(self, db: &E) -> Result<i64> {
+        count_rows::<E>(self.ast, db).await
+    }
+
     pub async fn one<E: Executor>(mut self, db: &E) -> Result<T> {
-        self.ast.limit = Some(2);
+        self.ast.cap(2);
         let mut rows = self.all(db).await?;
         match rows.len() {
             0 => Err(Error::NotFound { model: "row" }),

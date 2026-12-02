@@ -302,6 +302,8 @@ fn expr(node: &Node, dialect: Dialect) -> Result<sq::Expr> {
             sq::Expr::FunctionCall(call)
         }
         Node::CountStar => sq::Expr::cust("COUNT(*)"),
+        Node::Keyed(inner, _) => expr(inner, dialect)?,
+        Node::Key(n) => sq::Expr::col(Alias::new(format!("__k{n}"))),
         Node::Exists { query, negated } => {
             let exists = sq::Expr::exists(select_statement(query, dialect)?);
             if *negated {
@@ -329,9 +331,23 @@ fn select_statement(ast: &SelectAst, dialect: Dialect) -> Result<sq::SelectState
         st.expr(sq::Expr::cust("1"));
     }
     for column in &ast.columns {
-        st.expr(expr(column, dialect)?);
+        match column {
+            Node::Keyed(inner, n) => {
+                st.expr_as(expr(inner, dialect)?, Alias::new(format!("__k{n}")));
+            }
+            other => {
+                st.expr(expr(other, dialect)?);
+            }
+        }
     }
-    st.from(Alias::new(ast.table));
+    match &ast.from {
+        Some(inner) => {
+            st.from_subquery(select_statement(inner, dialect)?, Alias::new(ast.table));
+        }
+        None => {
+            st.from(Alias::new(ast.table));
+        }
+    }
     for join in &ast.joins {
         st.join(
             if join.left {

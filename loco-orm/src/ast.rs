@@ -79,6 +79,10 @@ pub enum Node {
     },
     Func(Func, Vec<Self>),
     CountStar,
+    /// A select-list entry named `__k<n>`, readable from an enclosing select.
+    Keyed(Box<Self>, usize),
+    /// The `__k<n>` column of the derived table.
+    Key(usize),
     Exists {
         query: Box<SelectAst>,
         negated: bool,
@@ -159,6 +163,8 @@ pub struct JoinAst {
 #[derive(Clone, Debug, PartialEq)]
 pub struct SelectAst {
     pub table: &'static str,
+    /// When set, the rows come from this select, aliased as `table`.
+    pub from: Option<Box<Self>>,
     pub columns: Vec<Node>,
     pub joins: Vec<JoinAst>,
     pub filter: Option<Node>,
@@ -175,6 +181,7 @@ impl SelectAst {
     pub const fn new(table: &'static str, columns: Vec<Node>) -> Self {
         Self {
             table,
+            from: None,
             columns,
             joins: Vec::new(),
             filter: None,
@@ -207,6 +214,39 @@ impl SelectAst {
     /// so it is not sent.
     pub fn is_empty_set(&self) -> bool {
         matches!(self.filter, Some(Node::Const(false))) || self.limit == Some(0)
+    }
+
+    /// Keep at most `n` rows without widening a limit the caller already set.
+    pub fn cap(&mut self, n: u64) {
+        self.limit = Some(self.limit.map_or(n, |own| own.min(n)));
+    }
+
+    /// `SELECT <columns> FROM (self) AS <alias>`.
+    pub fn wrapped(self, alias: &'static str, columns: Vec<Node>) -> Self {
+        let mut outer = Self::new(alias, columns);
+        outer.from = Some(Box::new(self));
+        outer
+    }
+}
+
+impl Nulls {
+    /// The opposite placement.
+    pub const fn flipped(self) -> Self {
+        match self {
+            Self::First => Self::Last,
+            Self::Last => Self::First,
+        }
+    }
+}
+
+impl OrderAst {
+    /// The term that sorts in the opposite direction, NULL placement included.
+    pub fn reversed(self) -> Self {
+        Self {
+            expr: self.expr,
+            desc: !self.desc,
+            nulls: self.nulls.map(Nulls::flipped),
+        }
     }
 }
 
