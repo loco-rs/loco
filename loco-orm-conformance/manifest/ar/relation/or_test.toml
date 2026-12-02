@@ -185,7 +185,9 @@ area = "querying"
 ruby = "test_or_with_sti_relation"
 class = "ActiveRecord::OrTest"
 kind = "def"
-status = "na(R05)"
+status = "deferred(sti)"
+decision = "D61"
+tags = ["was:na(R05)"]
 
 [[test]]
 id = "relation__or__test_or_on_loaded_relation"
@@ -194,7 +196,9 @@ area = "querying"
 ruby = "test_or_on_loaded_relation"
 class = "ActiveRecord::OrTest"
 kind = "def"
-status = "na(R01)"
+status = "port"
+decision = "D61"
+tags = ["was:na(R01)"]
 
 [[test]]
 id = "relation__or__test_or_with_non_relation_object_raises_error"
@@ -230,7 +234,9 @@ area = "querying"
 ruby = "test_or_with_annotate"
 class = "ActiveRecord::OrTest"
 kind = "def"
-status = "na(R13)"
+status = "deferred(annotate)"
+decision = "D61"
+tags = ["was:na(R13)"]
 
 [[test]]
 id = "relation__or__test_structurally_incompatible_values"

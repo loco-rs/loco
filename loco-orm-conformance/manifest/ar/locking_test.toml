@@ -167,7 +167,9 @@ area = "persistence"
 ruby = "test_lock_column_is_mass_assignable"
 class = "OptimisticLockingTest"
 kind = "def"
-status = "na(R11)"
+status = "na(R03)"
+decision = "D61"
+tags = ["was:na(R11)"]
 
 [[test]]
 id = "locking__test_lock_without_default_sets_version_to_zero"
@@ -176,7 +178,9 @@ area = "persistence"
 ruby = "test_lock_without_default_sets_version_to_zero"
 class = "OptimisticLockingTest"
 kind = "def"
-status = "na(R11)"
+status = "port"
+decision = "D61"
+tags = ["was:na(R11)"]
 
 [[test]]
 id = "locking__test_touch_existing_lock_without_default_should_work_with_null_in_the_database"
@@ -275,7 +279,9 @@ area = "persistence"
 ruby = "test_lock_with_custom_column_without_default_sets_version_to_zero"
 class = "OptimisticLockingTest"
 kind = "def"
-status = "na(R11)"
+status = "port"
+decision = "D61"
+tags = ["was:na(R11)"]
 
 [[test]]
 id = "locking__test_lock_with_custom_column_without_default_should_work_with_null_in_the_database"

@@ -11,7 +11,9 @@ area = "querying"
 ruby = "test_async_select_failure"
 class = "AsynchronousQueriesSharedTests"
 kind = "def"
-status = "na(R13)"
+status = "deferred(async-load)"
+decision = "D61"
+tags = ["was:na(R13)"]
 
 [[test]]
 id = "asynchronous_queries__test_async_query_from_transaction"
@@ -20,7 +22,9 @@ area = "querying"
 ruby = "test_async_query_from_transaction"
 class = "AsynchronousQueriesSharedTests"
 kind = "def"
-status = "na(R13)"
+status = "deferred(async-load)"
+decision = "D61"
+tags = ["was:na(R13)"]
 
 [[test]]
 id = "asynchronous_queries__test_async_query_cache"
@@ -29,7 +33,9 @@ area = "querying"
 ruby = "test_async_query_cache"
 class = "AsynchronousQueriesSharedTests"
 kind = "def"
-status = "na(R13)"
+status = "deferred(async-load)"
+decision = "D61"
+tags = ["was:na(R13)"]
 
 [[test]]
 id = "asynchronous_queries__test_async_query_foreground_fallback"
@@ -38,7 +44,9 @@ area = "querying"
 ruby = "test_async_query_foreground_fallback"
 class = "AsynchronousQueriesSharedTests"
 kind = "def"
-status = "na(R13)"
+status = "deferred(async-load)"
+decision = "D61"
+tags = ["was:na(R13)"]
 
 [[test]]
 id = "asynchronous_queries__test_async_select_all"
@@ -47,7 +55,9 @@ area = "querying"
 ruby = "test_async_select_all"
 class = "AsynchronousQueriesTest"
 kind = "def"
-status = "na(R13)"
+status = "deferred(async-load)"
+decision = "D61"
+tags = ["was:na(R13)"]
 
 [[test]]
 id = "asynchronous_queries__test_null_configuration_uses_a_single_null_executor_by_default"
@@ -56,7 +66,9 @@ area = "querying"
 ruby = "test_null_configuration_uses_a_single_null_executor_by_default"
 class = "AsynchronousExecutorTypeTest"
 kind = "def"
-status = "na(R13)"
+status = "deferred(async-load)"
+decision = "D61"
+tags = ["was:na(R13)"]
 
 [[test]]
 id = "asynchronous_queries__test_one_global_thread_pool_is_used_when_set_with_default_concurrency"
@@ -65,7 +77,9 @@ area = "querying"
 ruby = "test_one_global_thread_pool_is_used_when_set_with_default_concurrency"
 class = "AsynchronousExecutorTypeTest"
 kind = "def"
-status = "na(R13)"
+status = "deferred(async-load)"
+decision = "D61"
+tags = ["was:na(R13)"]
 
 [[test]]
 id = "asynchronous_queries__test_concurrency_can_be_set_on_global_thread_pool"
@@ -74,7 +88,9 @@ area = "querying"
 ruby = "test_concurrency_can_be_set_on_global_thread_pool"
 class = "AsynchronousExecutorTypeTest"
 kind = "def"
-status = "na(R13)"
+status = "deferred(async-load)"
+decision = "D61"
+tags = ["was:na(R13)"]
 
 [[test]]
 id = "asynchronous_queries__test_concurrency_cannot_be_set_with_null_executor_or_multi_thread_pool"
@@ -83,7 +99,9 @@ area = "querying"
 ruby = "test_concurrency_cannot_be_set_with_null_executor_or_multi_thread_pool"
 class = "AsynchronousExecutorTypeTest"
 kind = "def"
-status = "na(R13)"
+status = "deferred(async-load)"
+decision = "D61"
+tags = ["was:na(R13)"]
 
 [[test]]
 id = "asynchronous_queries__test_multi_thread_pool_executor_configuration"
@@ -92,7 +110,9 @@ area = "querying"
 ruby = "test_multi_thread_pool_executor_configuration"
 class = "AsynchronousExecutorTypeTest"
 kind = "def"
-status = "na(R13)"
+status = "deferred(async-load)"
+decision = "D61"
+tags = ["was:na(R13)"]
 
 [[test]]
 id = "asynchronous_queries__test_multi_thread_pool_is_used_only_by_configurations_that_enable_it"
@@ -101,4 +121,6 @@ area = "querying"
 ruby = "test_multi_thread_pool_is_used_only_by_configurations_that_enable_it"
 class = "AsynchronousExecutorTypeTest"
 kind = "def"
-status = "na(R13)"
+status = "deferred(async-load)"
+decision = "D61"
+tags = ["was:na(R13)"]

@@ -20,7 +20,9 @@ area = "migrations"
 ruby = "test_migration_version_matches_component_version"
 class = "MigrationTest"
 kind = "def"
-status = "na(R14)"
+status = "na(R17)"
+decision = "D61"
+tags = ["was:na(R14)", "r17:Rails gem version constant"]
 
 [[test]]
 id = "migration__test_migrator_versions"
@@ -272,7 +274,9 @@ area = "migrations"
 ruby = "test_schema_migrations_table_name"
 class = "MigrationTest"
 kind = "def"
-status = "na(R14)"
+status = "deferred(database-tasks)"
+decision = "D61"
+tags = ["was:na(R14)"]
 
 [[test]]
 id = "migration__test_internal_metadata_table_name"
@@ -281,7 +285,9 @@ area = "migrations"
 ruby = "test_internal_metadata_table_name"
 class = "MigrationTest"
 kind = "def"
-status = "na(R14)"
+status = "deferred(internal-metadata)"
+decision = "D61"
+tags = ["was:na(R14)"]
 
 [[test]]
 id = "migration__test_internal_metadata_stores_environment"
@@ -290,7 +296,9 @@ area = "migrations"
 ruby = "test_internal_metadata_stores_environment"
 class = "MigrationTest"
 kind = "def"
-status = "na(R14)"
+status = "deferred(internal-metadata)"
+decision = "D61"
+tags = ["was:na(R14)"]
 
 [[test]]
 id = "migration__test_internal_metadata_stores_environment_when_migration_fails"
@@ -299,7 +307,9 @@ area = "migrations"
 ruby = "test_internal_metadata_stores_environment_when_migration_fails"
 class = "MigrationTest"
 kind = "def"
-status = "na(R14)"
+status = "deferred(internal-metadata)"
+decision = "D61"
+tags = ["was:na(R14)"]
 
 [[test]]
 id = "migration__test_internal_metadata_stores_environment_when_other_data_exists"
@@ -308,7 +318,9 @@ area = "migrations"
 ruby = "test_internal_metadata_stores_environment_when_other_data_exists"
 class = "MigrationTest"
 kind = "def"
-status = "na(R14)"
+status = "deferred(internal-metadata)"
+decision = "D61"
+tags = ["was:na(R14)"]
 
 [[test]]
 id = "migration__test_internal_metadata_not_used_when_not_enabled"
@@ -317,7 +329,9 @@ area = "migrations"
 ruby = "test_internal_metadata_not_used_when_not_enabled"
 class = "MigrationTest"
 kind = "def"
-status = "na(R14)"
+status = "deferred(internal-metadata)"
+decision = "D61"
+tags = ["was:na(R14)"]
 
 [[test]]
 id = "migration__test_inserting_a_new_entry_into_internal_metadata"
@@ -326,7 +340,9 @@ area = "migrations"
 ruby = "test_inserting_a_new_entry_into_internal_metadata"
 class = "MigrationTest"
 kind = "def"
-status = "na(R14)"
+status = "deferred(internal-metadata)"
+decision = "D61"
+tags = ["was:na(R14)"]
 
 [[test]]
 id = "migration__test_updating_an_existing_entry_into_internal_metadata"
@@ -335,7 +351,9 @@ area = "migrations"
 ruby = "test_updating_an_existing_entry_into_internal_metadata"
 class = "MigrationTest"
 kind = "def"
-status = "na(R14)"
+status = "deferred(internal-metadata)"
+decision = "D61"
+tags = ["was:na(R14)"]
 
 [[test]]
 id = "migration__test_internal_metadata_create_table_wont_be_affected_by_schema_cache"
@@ -344,7 +362,9 @@ area = "migrations"
 ruby = "test_internal_metadata_create_table_wont_be_affected_by_schema_cache"
 class = "MigrationTest"
 kind = "def"
-status = "na(R14)"
+status = "deferred(internal-metadata)"
+decision = "D61"
+tags = ["was:na(R14)"]
 
 [[test]]
 id = "migration__test_schema_migration_create_table_wont_be_affected_by_schema_cache"
@@ -353,7 +373,9 @@ area = "migrations"
 ruby = "test_schema_migration_create_table_wont_be_affected_by_schema_cache"
 class = "MigrationTest"
 kind = "def"
-status = "na(R14)"
+status = "deferred(database-tasks)"
+decision = "D61"
+tags = ["was:na(R14)"]
 
 [[test]]
 id = "migration__test_proper_table_name_on_migration"
@@ -470,7 +492,9 @@ area = "migrations"
 ruby = "test_migrator_generates_valid_lock_id"
 class = "MigrationTest"
 kind = "def"
-status = "na(R14)"
+status = "port"
+decision = "D61"
+tags = ["was:na(R14)"]
 
 [[test]]
 id = "migration__test_generate_migrator_advisory_lock_id"
@@ -479,7 +503,9 @@ area = "migrations"
 ruby = "test_generate_migrator_advisory_lock_id"
 class = "MigrationTest"
 kind = "def"
-status = "na(R14)"
+status = "port"
+decision = "D61"
+tags = ["was:na(R14)"]
 
 [[test]]
 id = "migration__test_migrator_one_up_with_unavailable_lock"
@@ -680,7 +706,9 @@ area = "migrations"
 ruby = "test_copying_migrations_without_timestamps"
 class = "CopyMigrationsTest"
 kind = "def"
-status = "na(R14)"
+status = "deferred(migration-copy)"
+decision = "D61"
+tags = ["was:na(R14)"]
 
 [[test]]
 id = "migration__test_copying_migrations_without_timestamps_from_2_sources"
@@ -689,7 +717,9 @@ area = "migrations"
 ruby = "test_copying_migrations_without_timestamps_from_2_sources"
 class = "CopyMigrationsTest"
 kind = "def"
-status = "na(R14)"
+status = "deferred(migration-copy)"
+decision = "D61"
+tags = ["was:na(R14)"]
 
 [[test]]
 id = "migration__test_copying_migrations_with_timestamps"
@@ -698,7 +728,9 @@ area = "migrations"
 ruby = "test_copying_migrations_with_timestamps"
 class = "CopyMigrationsTest"
 kind = "def"
-status = "na(R14)"
+status = "deferred(migration-copy)"
+decision = "D61"
+tags = ["was:na(R14)"]
 
 [[test]]
 id = "migration__test_copying_migrations_with_timestamps_from_2_sources"
@@ -707,7 +739,9 @@ area = "migrations"
 ruby = "test_copying_migrations_with_timestamps_from_2_sources"
 class = "CopyMigrationsTest"
 kind = "def"
-status = "na(R14)"
+status = "deferred(migration-copy)"
+decision = "D61"
+tags = ["was:na(R14)"]
 
 [[test]]
 id = "migration__test_copying_migrations_with_timestamps_to_destination_with_timestamps_in_future"
@@ -716,7 +750,9 @@ area = "migrations"
 ruby = "test_copying_migrations_with_timestamps_to_destination_with_timestamps_in_future"
 class = "CopyMigrationsTest"
 kind = "def"
-status = "na(R14)"
+status = "deferred(migration-copy)"
+decision = "D61"
+tags = ["was:na(R14)"]
 
 [[test]]
 id = "migration__test_copying_migrations_preserving_magic_comments"
@@ -725,7 +761,9 @@ area = "migrations"
 ruby = "test_copying_migrations_preserving_magic_comments"
 class = "CopyMigrationsTest"
 kind = "def"
-status = "na(R14)"
+status = "deferred(migration-copy)"
+decision = "D61"
+tags = ["was:na(R14)"]
 
 [[test]]
 id = "migration__test_skipping_migrations"
@@ -734,7 +772,9 @@ area = "migrations"
 ruby = "test_skipping_migrations"
 class = "CopyMigrationsTest"
 kind = "def"
-status = "na(R14)"
+status = "deferred(migration-copy)"
+decision = "D61"
+tags = ["was:na(R14)"]
 
 [[test]]
 id = "migration__test_skip_is_not_called_if_migrations_are_from_the_same_plugin"
@@ -743,7 +783,9 @@ area = "migrations"
 ruby = "test_skip_is_not_called_if_migrations_are_from_the_same_plugin"
 class = "CopyMigrationsTest"
 kind = "def"
-status = "na(R14)"
+status = "deferred(migration-copy)"
+decision = "D61"
+tags = ["was:na(R14)"]
 
 [[test]]
 id = "migration__test_copying_migrations_to_non_existing_directory"
@@ -752,7 +794,9 @@ area = "migrations"
 ruby = "test_copying_migrations_to_non_existing_directory"
 class = "CopyMigrationsTest"
 kind = "def"
-status = "na(R14)"
+status = "deferred(migration-copy)"
+decision = "D61"
+tags = ["was:na(R14)"]
 
 [[test]]
 id = "migration__test_copying_migrations_to_empty_directory"
@@ -761,7 +805,9 @@ area = "migrations"
 ruby = "test_copying_migrations_to_empty_directory"
 class = "CopyMigrationsTest"
 kind = "def"
-status = "na(R14)"
+status = "deferred(migration-copy)"
+decision = "D61"
+tags = ["was:na(R14)"]
 
 [[test]]
 id = "migration__test_check_pending_with_stdlib_logger"
@@ -770,7 +816,9 @@ area = "migrations"
 ruby = "test_check_pending_with_stdlib_logger"
 class = "CopyMigrationsTest"
 kind = "def"
-status = "na(R14)"
+status = "deferred(instrumentation)"
+decision = "D61"
+tags = ["was:na(R14)"]
 
 [[test]]
 id = "migration__test_unknown_migration_version_should_raise_an_argument_error"
@@ -779,7 +827,9 @@ area = "migrations"
 ruby = "test_unknown_migration_version_should_raise_an_argument_error"
 class = "CopyMigrationsTest"
 kind = "def"
-status = "na(R14)"
+status = "port"
+decision = "D61"
+tags = ["was:na(R14)"]
 
 [[test]]
 id = "migration__test_migration_raises_if_timestamp_greater_than_14_digits"
@@ -815,7 +865,9 @@ area = "migrations"
 ruby = "test_migration_succeeds_despite_future_timestamp_if_validate_timestamps_is_false"
 class = "CopyMigrationsTest::MigrationValidationTest"
 kind = "def"
-status = "na(R14)"
+status = "deferred(database-tasks)"
+decision = "D61"
+tags = ["was:na(R14)"]
 
 [[test]]
 id = "migration__test_migration_succeeds_despite_future_timestamp_if_timestamped_migrations_is_false"
@@ -824,7 +876,9 @@ area = "migrations"
 ruby = "test_migration_succeeds_despite_future_timestamp_if_timestamped_migrations_is_false"
 class = "CopyMigrationsTest::MigrationValidationTest"
 kind = "def"
-status = "na(R14)"
+status = "deferred(database-tasks)"
+decision = "D61"
+tags = ["was:na(R14)"]
 
 [[test]]
 id = "migration__test_copied_migrations_at_timestamp_boundary_are_valid"
@@ -833,4 +887,6 @@ area = "migrations"
 ruby = "test_copied_migrations_at_timestamp_boundary_are_valid"
 class = "CopyMigrationsTest::MigrationValidationTest"
 kind = "def"
-status = "na(R14)"
+status = "deferred(migration-copy)"
+decision = "D61"
+tags = ["was:na(R14)"]

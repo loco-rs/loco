@@ -248,7 +248,9 @@ area = "migrations"
 ruby = "test_column_exists"
 class = "ActiveRecord::Migration::ChangeSchemaTest"
 kind = "def"
-status = "na(R10)"
+status = "deferred(schema-reflection)"
+decision = "D61"
+tags = ["was:na(R10)"]
 
 [[test]]
 id = "migration__change_schema__test_column_exists_with_type"
@@ -257,7 +259,9 @@ area = "migrations"
 ruby = "test_column_exists_with_type"
 class = "ActiveRecord::Migration::ChangeSchemaTest"
 kind = "def"
-status = "na(R10)"
+status = "deferred(schema-reflection)"
+decision = "D61"
+tags = ["was:na(R10)"]
 
 [[test]]
 id = "migration__change_schema__test_column_exists_with_definition"
@@ -266,7 +270,9 @@ area = "migrations"
 ruby = "test_column_exists_with_definition"
 class = "ActiveRecord::Migration::ChangeSchemaTest"
 kind = "def"
-status = "na(R10)"
+status = "deferred(schema-reflection)"
+decision = "D61"
+tags = ["was:na(R10)"]
 
 [[test]]
 id = "migration__change_schema__test_column_exists_on_table_with_no_options_parameter_supplied"
@@ -275,7 +281,9 @@ area = "migrations"
 ruby = "test_column_exists_on_table_with_no_options_parameter_supplied"
 class = "ActiveRecord::Migration::ChangeSchemaTest"
 kind = "def"
-status = "na(R10)"
+status = "deferred(schema-reflection)"
+decision = "D61"
+tags = ["was:na(R10)"]
 
 [[test]]
 id = "migration__change_schema__test_drop_table_if_exists"

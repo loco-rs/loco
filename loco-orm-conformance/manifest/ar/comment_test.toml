@@ -11,7 +11,9 @@ area = "migrations"
 ruby = "test_default_primary_key_comment"
 class = "CommentTest"
 kind = "def"
-status = "na(R10)"
+status = "deferred(column-comments)"
+decision = "D61"
+tags = ["was:na(R10)"]
 
 [[test]]
 id = "comment__test_column_created_in_block"
@@ -20,7 +22,9 @@ area = "migrations"
 ruby = "test_column_created_in_block"
 class = "CommentTest"
 kind = "def"
-status = "na(R10)"
+status = "deferred(column-comments)"
+decision = "D61"
+tags = ["was:na(R10)"]
 
 [[test]]
 id = "comment__test_blank_columns_created_in_block"
@@ -29,7 +33,9 @@ area = "migrations"
 ruby = "test_blank_columns_created_in_block"
 class = "CommentTest"
 kind = "def"
-status = "na(R10)"
+status = "deferred(column-comments)"
+decision = "D61"
+tags = ["was:na(R10)"]
 
 [[test]]
 id = "comment__test_blank_indexes_created_in_block"
@@ -38,7 +44,9 @@ area = "migrations"
 ruby = "test_blank_indexes_created_in_block"
 class = "CommentTest"
 kind = "def"
-status = "na(R10)"
+status = "deferred(column-comments)"
+decision = "D61"
+tags = ["was:na(R10)"]
 
 [[test]]
 id = "comment__test_add_column_with_comment_later"
@@ -47,7 +55,9 @@ area = "migrations"
 ruby = "test_add_column_with_comment_later"
 class = "CommentTest"
 kind = "def"
-status = "na(R10)"
+status = "deferred(column-comments)"
+decision = "D61"
+tags = ["was:na(R10)"]
 
 [[test]]
 id = "comment__test_add_index_with_comment_later"
@@ -83,7 +93,9 @@ area = "migrations"
 ruby = "test_rename_column_preserves_comment"
 class = "CommentTest"
 kind = "def"
-status = "na(R10)"
+status = "deferred(column-comments)"
+decision = "D61"
+tags = ["was:na(R10)"]
 
 [[test]]
 id = "comment__test_schema_dump_with_comments"
@@ -92,7 +104,9 @@ area = "migrations"
 ruby = "test_schema_dump_with_comments"
 class = "CommentTest"
 kind = "def"
-status = "na(R10)"
+status = "deferred(schema-dump)"
+decision = "D61"
+tags = ["was:na(R10)"]
 
 [[test]]
 id = "comment__test_schema_dump_omits_blank_comments"
@@ -101,7 +115,9 @@ area = "migrations"
 ruby = "test_schema_dump_omits_blank_comments"
 class = "CommentTest"
 kind = "def"
-status = "na(R10)"
+status = "deferred(schema-dump)"
+decision = "D61"
+tags = ["was:na(R10)"]
 
 [[test]]
 id = "comment__test_change_table_comment"
@@ -155,4 +171,6 @@ area = "migrations"
 ruby = "test_schema_dump_with_primary_key_comment"
 class = "CommentTest"
 kind = "def"
-status = "na(R10)"
+status = "deferred(schema-dump)"
+decision = "D61"
+tags = ["was:na(R10)"]

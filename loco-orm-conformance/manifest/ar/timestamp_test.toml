@@ -38,7 +38,9 @@ area = "persistence"
 ruby = "test_touching_a_record_with_default_scope_that_excludes_it_updates_its_timestamp"
 class = "TimestampTest"
 kind = "def"
-status = "na(R06)"
+status = "deferred(default-scope)"
+decision = "D61"
+tags = ["was:na(R06)"]
 
 [[test]]
 id = "timestamp__test_saving_when_record_timestamps_is_false_doesnt_update_its_timestamp"
@@ -218,7 +220,9 @@ area = "persistence"
 ruby = "test_saving_a_new_record_belonging_to_invalid_parent_with_touch_should_not_raise_exception"
 class = "TimestampTest"
 kind = "def"
-status = "na(R18)"
+status = "port"
+decision = "D61"
+tags = ["was:na(R18)"]
 
 [[test]]
 id = "timestamp__test_saving_a_record_with_a_belongs_to_that_specifies_touching_a_specific_attribute_the_parent_should_update_that_attribute"
@@ -326,7 +330,9 @@ area = "persistence"
 ruby = "test_timestamp_attributes_for_create_in_model"
 class = "TimestampTest"
 kind = "def"
-status = "na(R10)"
+status = "deferred(schema-reflection)"
+decision = "D61"
+tags = ["was:na(R10)"]
 
 [[test]]
 id = "timestamp__test_timestamp_attributes_for_update_in_model"
@@ -335,7 +341,9 @@ area = "persistence"
 ruby = "test_timestamp_attributes_for_update_in_model"
 class = "TimestampTest"
 kind = "def"
-status = "na(R10)"
+status = "deferred(schema-reflection)"
+decision = "D61"
+tags = ["was:na(R10)"]
 
 [[test]]
 id = "timestamp__test_all_timestamp_attributes_in_model"
@@ -344,7 +352,9 @@ area = "persistence"
 ruby = "test_all_timestamp_attributes_in_model"
 class = "TimestampTest"
 kind = "def"
-status = "na(R10)"
+status = "deferred(schema-reflection)"
+decision = "D61"
+tags = ["was:na(R10)"]
 
 [[test]]
 id = "timestamp__test_saving_cpk_record_with_touching_should_touch_parent"

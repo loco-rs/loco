@@ -11,7 +11,9 @@ area = "querying"
 ruby = "test_unscoped_breaks_caching"
 class = "RelationScopingTest"
 kind = "def"
-status = "na(R06)"
+status = "deferred(default-scope)"
+decision = "D61"
+tags = ["was:na(R06)"]
 
 [[test]]
 id = "scoping__relation_scoping__test_scope_breaks_caching_on_collections"
@@ -20,7 +22,9 @@ area = "querying"
 ruby = "test_scope_breaks_caching_on_collections"
 class = "RelationScopingTest"
 kind = "def"
-status = "na(R06)"
+status = "deferred(default-scope)"
+decision = "D61"
+tags = ["was:na(R06)"]
 
 [[test]]
 id = "scoping__relation_scoping__test_reverse_order"
@@ -92,7 +96,9 @@ area = "querying"
 ruby = "test_scoped_find"
 class = "RelationScopingTest"
 kind = "def"
-status = "na(R06)"
+status = "deferred(scoping)"
+decision = "D61"
+tags = ["was:na(R06)"]
 
 [[test]]
 id = "scoping__relation_scoping__test_scoped_find_first"
@@ -101,7 +107,9 @@ area = "querying"
 ruby = "test_scoped_find_first"
 class = "RelationScopingTest"
 kind = "def"
-status = "na(R06)"
+status = "deferred(scoping)"
+decision = "D61"
+tags = ["was:na(R06)"]
 
 [[test]]
 id = "scoping__relation_scoping__test_scoped_find_last"
@@ -110,7 +118,9 @@ area = "querying"
 ruby = "test_scoped_find_last"
 class = "RelationScopingTest"
 kind = "def"
-status = "na(R06)"
+status = "deferred(scoping)"
+decision = "D61"
+tags = ["was:na(R06)"]
 
 [[test]]
 id = "scoping__relation_scoping__test_scoped_find_last_preserves_scope"
@@ -119,7 +129,9 @@ area = "querying"
 ruby = "test_scoped_find_last_preserves_scope"
 class = "RelationScopingTest"
 kind = "def"
-status = "na(R06)"
+status = "deferred(scoping)"
+decision = "D61"
+tags = ["was:na(R06)"]
 
 [[test]]
 id = "scoping__relation_scoping__test_scoped_find_combines_and_sanitizes_conditions"
@@ -128,7 +140,9 @@ area = "querying"
 ruby = "test_scoped_find_combines_and_sanitizes_conditions"
 class = "RelationScopingTest"
 kind = "def"
-status = "na(R06)"
+status = "deferred(scoping)"
+decision = "D61"
+tags = ["was:na(R06)"]
 
 [[test]]
 id = "scoping__relation_scoping__test_scoped_unscoped"
@@ -137,7 +151,9 @@ area = "querying"
 ruby = "test_scoped_unscoped"
 class = "RelationScopingTest"
 kind = "def"
-status = "na(R06)"
+status = "deferred(unscope)"
+decision = "D61"
+tags = ["was:na(R06)"]
 
 [[test]]
 id = "scoping__relation_scoping__test_scoped_default_scoped"
@@ -146,7 +162,9 @@ area = "querying"
 ruby = "test_scoped_default_scoped"
 class = "RelationScopingTest"
 kind = "def"
-status = "na(R06)"
+status = "deferred(default-scope)"
+decision = "D61"
+tags = ["was:na(R06)"]
 
 [[test]]
 id = "scoping__relation_scoping__test_scoped_find_all"
@@ -155,7 +173,9 @@ area = "querying"
 ruby = "test_scoped_find_all"
 class = "RelationScopingTest"
 kind = "def"
-status = "na(R06)"
+status = "deferred(scoping)"
+decision = "D61"
+tags = ["was:na(R06)"]
 
 [[test]]
 id = "scoping__relation_scoping__test_scoped_find_select"
@@ -164,7 +184,9 @@ area = "querying"
 ruby = "test_scoped_find_select"
 class = "RelationScopingTest"
 kind = "def"
-status = "na(R06)"
+status = "deferred(scoping)"
+decision = "D61"
+tags = ["was:na(R06)"]
 
 [[test]]
 id = "scoping__relation_scoping__test_scope_select_concatenates"
@@ -173,7 +195,9 @@ area = "querying"
 ruby = "test_scope_select_concatenates"
 class = "RelationScopingTest"
 kind = "def"
-status = "na(R06)"
+status = "deferred(scoping)"
+decision = "D61"
+tags = ["was:na(R06)"]
 
 [[test]]
 id = "scoping__relation_scoping__test_scoped_count"
@@ -182,7 +206,9 @@ area = "querying"
 ruby = "test_scoped_count"
 class = "RelationScopingTest"
 kind = "def"
-status = "na(R06)"
+status = "deferred(scoping)"
+decision = "D61"
+tags = ["was:na(R06)"]
 
 [[test]]
 id = "scoping__relation_scoping__test_scoped_find_with_annotation"
@@ -191,7 +217,9 @@ area = "querying"
 ruby = "test_scoped_find_with_annotation"
 class = "RelationScopingTest"
 kind = "def"
-status = "na(R06)"
+status = "deferred(scoping)"
+decision = "D61"
+tags = ["was:na(R06)"]
 
 [[test]]
 id = "scoping__relation_scoping__test_find_with_annotation_unscoped"
@@ -200,7 +228,9 @@ area = "querying"
 ruby = "test_find_with_annotation_unscoped"
 class = "RelationScopingTest"
 kind = "def"
-status = "na(R06)"
+status = "deferred(scoping)"
+decision = "D61"
+tags = ["was:na(R06)"]
 
 [[test]]
 id = "scoping__relation_scoping__test_find_with_annotation_unscope"
@@ -219,7 +249,9 @@ area = "querying"
 ruby = "test_scoped_find_include"
 class = "RelationScopingTest"
 kind = "def"
-status = "na(R06)"
+status = "deferred(scoping)"
+decision = "D61"
+tags = ["was:na(R06)"]
 
 [[test]]
 id = "scoping__relation_scoping__test_scoped_find_joins"
@@ -228,7 +260,9 @@ area = "querying"
 ruby = "test_scoped_find_joins"
 class = "RelationScopingTest"
 kind = "def"
-status = "na(R06)"
+status = "deferred(scoping)"
+decision = "D61"
+tags = ["was:na(R06)"]
 
 [[test]]
 id = "scoping__relation_scoping__test_scoped_create_with_where"
@@ -237,7 +271,9 @@ area = "querying"
 ruby = "test_scoped_create_with_where"
 class = "RelationScopingTest"
 kind = "def"
-status = "na(R06)"
+status = "deferred(create-with)"
+decision = "D61"
+tags = ["was:na(R06)"]
 
 [[test]]
 id = "scoping__relation_scoping__test_scoped_create_with_where_with_array"
@@ -246,7 +282,9 @@ area = "querying"
 ruby = "test_scoped_create_with_where_with_array"
 class = "RelationScopingTest"
 kind = "def"
-status = "na(R06)"
+status = "deferred(create-with)"
+decision = "D61"
+tags = ["was:na(R06)"]
 
 [[test]]
 id = "scoping__relation_scoping__test_scoped_create_with_where_with_range"
@@ -255,7 +293,9 @@ area = "querying"
 ruby = "test_scoped_create_with_where_with_range"
 class = "RelationScopingTest"
 kind = "def"
-status = "na(R06)"
+status = "deferred(create-with)"
+decision = "D61"
+tags = ["was:na(R06)"]
 
 [[test]]
 id = "scoping__relation_scoping__test_scoped_create_with_create_with"
@@ -264,7 +304,9 @@ area = "querying"
 ruby = "test_scoped_create_with_create_with"
 class = "RelationScopingTest"
 kind = "def"
-status = "na(R06)"
+status = "deferred(create-with)"
+decision = "D61"
+tags = ["was:na(R06)"]
 
 [[test]]
 id = "scoping__relation_scoping__test_scoped_create_with_create_with_has_higher_priority"
@@ -273,7 +315,9 @@ area = "querying"
 ruby = "test_scoped_create_with_create_with_has_higher_priority"
 class = "RelationScopingTest"
 kind = "def"
-status = "na(R06)"
+status = "deferred(create-with)"
+decision = "D61"
+tags = ["was:na(R06)"]
 
 [[test]]
 id = "scoping__relation_scoping__test_ensure_that_method_scoping_is_correctly_restored"
@@ -282,7 +326,9 @@ area = "querying"
 ruby = "test_ensure_that_method_scoping_is_correctly_restored"
 class = "RelationScopingTest"
 kind = "def"
-status = "na(R06)"
+status = "deferred(scoping)"
+decision = "D61"
+tags = ["was:na(R06)"]
 
 [[test]]
 id = "scoping__relation_scoping__test_default_scope_filters_on_joins"
@@ -291,7 +337,9 @@ area = "querying"
 ruby = "test_default_scope_filters_on_joins"
 class = "RelationScopingTest"
 kind = "def"
-status = "na(R06)"
+status = "deferred(default-scope)"
+decision = "D61"
+tags = ["was:na(R06)"]
 
 [[test]]
 id = "scoping__relation_scoping__test_update_all_default_scope_filters_on_joins"
@@ -300,7 +348,9 @@ area = "querying"
 ruby = "test_update_all_default_scope_filters_on_joins"
 class = "RelationScopingTest"
 kind = "def"
-status = "na(R06)"
+status = "deferred(default-scope)"
+decision = "D61"
+tags = ["was:na(R06)"]
 
 [[test]]
 id = "scoping__relation_scoping__test_delete_all_default_scope_filters_on_joins"
@@ -309,7 +359,9 @@ area = "querying"
 ruby = "test_delete_all_default_scope_filters_on_joins"
 class = "RelationScopingTest"
 kind = "def"
-status = "na(R06)"
+status = "deferred(default-scope)"
+decision = "D61"
+tags = ["was:na(R06)"]
 
 [[test]]
 id = "scoping__relation_scoping__test_current_scope_does_not_pollute_sibling_subclasses"
@@ -318,7 +370,9 @@ area = "querying"
 ruby = "test_current_scope_does_not_pollute_sibling_subclasses"
 class = "RelationScopingTest"
 kind = "def"
-status = "na(R06)"
+status = "deferred(scoping)"
+decision = "D61"
+tags = ["was:na(R06)"]
 
 [[test]]
 id = "scoping__relation_scoping__test_scoping_is_correctly_restored"
@@ -327,7 +381,9 @@ area = "querying"
 ruby = "test_scoping_is_correctly_restored"
 class = "RelationScopingTest"
 kind = "def"
-status = "na(R06)"
+status = "deferred(scoping)"
+decision = "D61"
+tags = ["was:na(R06)"]
 
 [[test]]
 id = "scoping__relation_scoping__test_scoping_respects_current_class"
@@ -336,7 +392,9 @@ area = "querying"
 ruby = "test_scoping_respects_current_class"
 class = "RelationScopingTest"
 kind = "def"
-status = "na(R06)"
+status = "deferred(scoping)"
+decision = "D61"
+tags = ["was:na(R06)"]
 
 [[test]]
 id = "scoping__relation_scoping__test_scoping_respects_sti_constraint"
@@ -345,7 +403,9 @@ area = "querying"
 ruby = "test_scoping_respects_sti_constraint"
 class = "RelationScopingTest"
 kind = "def"
-status = "na(R06)"
+status = "deferred(sti)"
+decision = "D61"
+tags = ["was:na(R06)"]
 
 [[test]]
 id = "scoping__relation_scoping__test_scoping_with_klass_method_works_in_the_scope_block"
@@ -354,7 +414,9 @@ area = "querying"
 ruby = "test_scoping_with_klass_method_works_in_the_scope_block"
 class = "RelationScopingTest"
 kind = "def"
-status = "na(R06)"
+status = "deferred(scoping)"
+decision = "D61"
+tags = ["was:na(R06)"]
 
 [[test]]
 id = "scoping__relation_scoping__test_scoping_with_query_method_works_in_the_scope_block"
@@ -363,7 +425,9 @@ area = "querying"
 ruby = "test_scoping_with_query_method_works_in_the_scope_block"
 class = "RelationScopingTest"
 kind = "def"
-status = "na(R06)"
+status = "deferred(scoping)"
+decision = "D61"
+tags = ["was:na(R06)"]
 
 [[test]]
 id = "scoping__relation_scoping__test_circular_joins_with_scoping_does_not_crash"
@@ -372,7 +436,9 @@ area = "querying"
 ruby = "test_circular_joins_with_scoping_does_not_crash"
 class = "RelationScopingTest"
 kind = "def"
-status = "na(R06)"
+status = "deferred(scoping)"
+decision = "D61"
+tags = ["was:na(R06)"]
 
 [[test]]
 id = "scoping__relation_scoping__test_circular_left_joins_with_scoping_does_not_crash"
@@ -381,7 +447,9 @@ area = "querying"
 ruby = "test_circular_left_joins_with_scoping_does_not_crash"
 class = "RelationScopingTest"
 kind = "def"
-status = "na(R06)"
+status = "deferred(scoping)"
+decision = "D61"
+tags = ["was:na(R06)"]
 
 [[test]]
 id = "scoping__relation_scoping__test_scoping_applies_to_update_with_all_queries"
@@ -390,7 +458,9 @@ area = "querying"
 ruby = "test_scoping_applies_to_update_with_all_queries"
 class = "RelationScopingTest"
 kind = "def"
-status = "na(R06)"
+status = "deferred(scoping)"
+decision = "D61"
+tags = ["was:na(R06)"]
 
 [[test]]
 id = "scoping__relation_scoping__test_scoping_applies_to_delete_with_all_queries"
@@ -399,7 +469,9 @@ area = "querying"
 ruby = "test_scoping_applies_to_delete_with_all_queries"
 class = "RelationScopingTest"
 kind = "def"
-status = "na(R06)"
+status = "deferred(scoping)"
+decision = "D61"
+tags = ["was:na(R06)"]
 
 [[test]]
 id = "scoping__relation_scoping__test_scoping_applies_to_reload_with_all_queries"
@@ -408,7 +480,9 @@ area = "querying"
 ruby = "test_scoping_applies_to_reload_with_all_queries"
 class = "RelationScopingTest"
 kind = "def"
-status = "na(R06)"
+status = "deferred(scoping)"
+decision = "D61"
+tags = ["was:na(R06)"]
 
 [[test]]
 id = "scoping__relation_scoping__test_nested_scoping_applies_with_all_queries_set"
@@ -417,7 +491,9 @@ area = "querying"
 ruby = "test_nested_scoping_applies_with_all_queries_set"
 class = "RelationScopingTest"
 kind = "def"
-status = "na(R06)"
+status = "deferred(scoping)"
+decision = "D61"
+tags = ["was:na(R06)"]
 
 [[test]]
 id = "scoping__relation_scoping__test_raises_error_if_all_queries_is_set_to_false_while_nested"
@@ -426,7 +502,9 @@ area = "querying"
 ruby = "test_raises_error_if_all_queries_is_set_to_false_while_nested"
 class = "RelationScopingTest"
 kind = "def"
-status = "na(R06)"
+status = "deferred(scoping)"
+decision = "D61"
+tags = ["was:na(R06)"]
 
 [[test]]
 id = "scoping__relation_scoping__test_merge_options"
@@ -435,7 +513,9 @@ area = "querying"
 ruby = "test_merge_options"
 class = "NestedRelationScopingTest"
 kind = "def"
-status = "na(R06)"
+status = "deferred(scoping)"
+decision = "D61"
+tags = ["was:na(R06)"]
 
 [[test]]
 id = "scoping__relation_scoping__test_merge_inner_scope_has_priority"
@@ -444,7 +524,9 @@ area = "querying"
 ruby = "test_merge_inner_scope_has_priority"
 class = "NestedRelationScopingTest"
 kind = "def"
-status = "na(R06)"
+status = "deferred(scoping)"
+decision = "D61"
+tags = ["was:na(R06)"]
 
 [[test]]
 id = "scoping__relation_scoping__test_replace_options"
@@ -453,7 +535,9 @@ area = "querying"
 ruby = "test_replace_options"
 class = "NestedRelationScopingTest"
 kind = "def"
-status = "na(R06)"
+status = "deferred(scoping)"
+decision = "D61"
+tags = ["was:na(R06)"]
 
 [[test]]
 id = "scoping__relation_scoping__test_three_level_nested_exclusive_scoped_find"
@@ -462,7 +546,9 @@ area = "querying"
 ruby = "test_three_level_nested_exclusive_scoped_find"
 class = "NestedRelationScopingTest"
 kind = "def"
-status = "na(R06)"
+status = "deferred(scoping)"
+decision = "D61"
+tags = ["was:na(R06)"]
 
 [[test]]
 id = "scoping__relation_scoping__test_nested_scoped_create"
@@ -471,7 +557,9 @@ area = "querying"
 ruby = "test_nested_scoped_create"
 class = "NestedRelationScopingTest"
 kind = "def"
-status = "na(R06)"
+status = "deferred(scoping)"
+decision = "D61"
+tags = ["was:na(R06)"]
 
 [[test]]
 id = "scoping__relation_scoping__test_nested_exclusive_scope_for_create"
@@ -480,7 +568,9 @@ area = "querying"
 ruby = "test_nested_exclusive_scope_for_create"
 class = "NestedRelationScopingTest"
 kind = "def"
-status = "na(R06)"
+status = "deferred(scoping)"
+decision = "D61"
+tags = ["was:na(R06)"]
 
 [[test]]
 id = "scoping__relation_scoping__test_forwarding_of_static_methods"
@@ -507,7 +597,9 @@ area = "querying"
 ruby = "test_nested_scope_finder"
 class = "HasManyScopingTest"
 kind = "def"
-status = "na(R06)"
+status = "deferred(scoping)"
+decision = "D61"
+tags = ["was:na(R06)"]
 
 [[test]]
 id = "scoping__relation_scoping__test_none_scoping"
@@ -516,7 +608,9 @@ area = "querying"
 ruby = "test_none_scoping"
 class = "HasManyScopingTest"
 kind = "def"
-status = "na(R06)"
+status = "deferred(scoping)"
+decision = "D61"
+tags = ["was:na(R06)"]
 
 [[test]]
 id = "scoping__relation_scoping__test_should_maintain_default_scope_on_associations"
@@ -525,7 +619,9 @@ area = "querying"
 ruby = "test_should_maintain_default_scope_on_associations"
 class = "HasManyScopingTest"
 kind = "def"
-status = "na(R06)"
+status = "deferred(default-scope)"
+decision = "D61"
+tags = ["was:na(R06)"]
 
 [[test]]
 id = "scoping__relation_scoping__test_should_default_scope_on_associations_is_overridden_by_association_conditions"
@@ -534,7 +630,9 @@ area = "querying"
 ruby = "test_should_default_scope_on_associations_is_overridden_by_association_conditions"
 class = "HasManyScopingTest"
 kind = "def"
-status = "na(R06)"
+status = "deferred(default-scope)"
+decision = "D61"
+tags = ["was:na(R06)"]
 
 [[test]]
 id = "scoping__relation_scoping__test_should_maintain_default_scope_on_eager_loaded_associations"
@@ -543,7 +641,9 @@ area = "querying"
 ruby = "test_should_maintain_default_scope_on_eager_loaded_associations"
 class = "HasManyScopingTest"
 kind = "def"
-status = "na(R06)"
+status = "deferred(default-scope)"
+decision = "D61"
+tags = ["was:na(R06)"]
 
 [[test]]
 id = "scoping__relation_scoping__test_scoping_applies_to_all_queries_on_has_many_when_set"
@@ -552,7 +652,9 @@ area = "querying"
 ruby = "test_scoping_applies_to_all_queries_on_has_many_when_set"
 class = "HasManyScopingTest"
 kind = "def"
-status = "na(R06)"
+status = "deferred(scoping)"
+decision = "D61"
+tags = ["was:na(R06)"]
 
 [[test]]
 id = "scoping__relation_scoping__test_forwarding_of_static_methods_2"
@@ -570,7 +672,9 @@ area = "querying"
 ruby = "test_nested_scope_finder"
 class = "HasAndBelongsToManyScopingTest"
 kind = "def"
-status = "na(R06)"
+status = "deferred(scoping)"
+decision = "D61"
+tags = ["was:na(R06)"]
 
 [[test]]
 id = "scoping__relation_scoping__test_none_scoping_2"
@@ -579,4 +683,6 @@ area = "querying"
 ruby = "test_none_scoping"
 class = "HasAndBelongsToManyScopingTest"
 kind = "def"
-status = "na(R06)"
+status = "deferred(scoping)"
+decision = "D61"
+tags = ["was:na(R06)"]

@@ -227,7 +227,9 @@ area = "querying"
 ruby = "test_touch_all_with_aliased_for_update_timestamp"
 class = "UpdateAllTest"
 kind = "def"
-status = "na(R11)"
+status = "deferred(attribute-alias)"
+decision = "D61"
+tags = ["was:na(R11)"]
 
 [[test]]
 id = "relation__update_all__test_touch_all_with_given_time"

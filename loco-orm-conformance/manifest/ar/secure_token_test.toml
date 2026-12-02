@@ -38,7 +38,9 @@ area = "persistence"
 ruby = "test_generating_token_on_initialize_is_skipped_if_column_was_not_selected"
 class = "SecureTokenTest"
 kind = "def"
-status = "na(R11)"
+status = "deferred(secure-token)"
+decision = "D61"
+tags = ["was:na(R11)"]
 
 [[test]]
 id = "secure_token__test_regenerating_the_secure_token"
@@ -83,4 +85,6 @@ area = "persistence"
 ruby = "test_token_calls_the_setter_method"
 class = "SecureTokenTest"
 kind = "def"
-status = "na(R11)"
+status = "deferred(secure-token)"
+decision = "D61"
+tags = ["was:na(R11)"]

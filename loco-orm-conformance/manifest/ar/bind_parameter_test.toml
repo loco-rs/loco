@@ -11,7 +11,9 @@ area = "querying"
 ruby = "test_statement_cache"
 class = "ActiveRecord::BindParameterTest"
 kind = "def"
-status = "na(R13)"
+status = "deferred(statement-cache)"
+decision = "D61"
+tags = ["was:na(R13)"]
 
 [[test]]
 id = "bind_parameter__test_statement_cache_with_query_cache"
@@ -20,7 +22,9 @@ area = "querying"
 ruby = "test_statement_cache_with_query_cache"
 class = "ActiveRecord::BindParameterTest"
 kind = "def"
-status = "na(R13)"
+status = "deferred(statement-cache)"
+decision = "D61"
+tags = ["was:na(R13)"]
 
 [[test]]
 id = "bind_parameter__test_statement_cache_with_find"
@@ -29,7 +33,9 @@ area = "querying"
 ruby = "test_statement_cache_with_find"
 class = "ActiveRecord::BindParameterTest"
 kind = "def"
-status = "na(R13)"
+status = "deferred(statement-cache)"
+decision = "D61"
+tags = ["was:na(R13)"]
 
 [[test]]
 id = "bind_parameter__test_statement_cache_with_find_by"
@@ -38,7 +44,9 @@ area = "querying"
 ruby = "test_statement_cache_with_find_by"
 class = "ActiveRecord::BindParameterTest"
 kind = "def"
-status = "na(R13)"
+status = "deferred(statement-cache)"
+decision = "D61"
+tags = ["was:na(R13)"]
 
 [[test]]
 id = "bind_parameter__test_statement_cache_with_in_clause"
@@ -47,7 +55,9 @@ area = "querying"
 ruby = "test_statement_cache_with_in_clause"
 class = "ActiveRecord::BindParameterTest"
 kind = "def"
-status = "na(R13)"
+status = "deferred(statement-cache)"
+decision = "D61"
+tags = ["was:na(R13)"]
 
 [[test]]
 id = "bind_parameter__test_statement_cache_with_sql_string_literal"
@@ -56,7 +66,9 @@ area = "querying"
 ruby = "test_statement_cache_with_sql_string_literal"
 class = "ActiveRecord::BindParameterTest"
 kind = "def"
-status = "na(R13)"
+status = "deferred(statement-cache)"
+decision = "D61"
+tags = ["was:na(R13)"]
 
 [[test]]
 id = "bind_parameter__test_too_many_binds"
@@ -92,7 +104,9 @@ area = "querying"
 ruby = "test_binds_are_logged"
 class = "ActiveRecord::BindParameterTest"
 kind = "def"
-status = "na(R13)"
+status = "deferred(instrumentation)"
+decision = "D61"
+tags = ["was:na(R13)"]
 
 [[test]]
 id = "bind_parameter__test_find_one_uses_binds"
@@ -101,7 +115,9 @@ area = "querying"
 ruby = "test_find_one_uses_binds"
 class = "ActiveRecord::BindParameterTest"
 kind = "def"
-status = "na(R13)"
+status = "deferred(instrumentation)"
+decision = "D61"
+tags = ["was:na(R13)"]
 
 [[test]]
 id = "bind_parameter__test_logs_binds_after_type_cast"
@@ -110,7 +126,9 @@ area = "querying"
 ruby = "test_logs_binds_after_type_cast"
 class = "ActiveRecord::BindParameterTest"
 kind = "def"
-status = "na(R13)"
+status = "deferred(instrumentation)"
+decision = "D61"
+tags = ["was:na(R13)"]
 
 [[test]]
 id = "bind_parameter__test_logs_unnamed_binds"
@@ -119,7 +137,9 @@ area = "querying"
 ruby = "test_logs_unnamed_binds"
 class = "ActiveRecord::BindParameterTest"
 kind = "def"
-status = "na(R13)"
+status = "deferred(instrumentation)"
+decision = "D61"
+tags = ["was:na(R13)"]
 
 [[test]]
 id = "bind_parameter__test_bind_params_to_sql_with_prepared_statements"
@@ -128,7 +148,9 @@ area = "querying"
 ruby = "test_bind_params_to_sql_with_prepared_statements"
 class = "ActiveRecord::BindParameterTest"
 kind = "def"
-status = "na(R13)"
+status = "deferred(instrumentation)"
+decision = "D61"
+tags = ["was:na(R13)"]
 
 [[test]]
 id = "bind_parameter__test_bind_params_to_sql_with_unprepared_statements"
@@ -137,7 +159,9 @@ area = "querying"
 ruby = "test_bind_params_to_sql_with_unprepared_statements"
 class = "ActiveRecord::BindParameterTest"
 kind = "def"
-status = "na(R13)"
+status = "deferred(instrumentation)"
+decision = "D61"
+tags = ["was:na(R13)"]
 
 [[test]]
 id = "bind_parameter__test_nested_unprepared_statements"
@@ -146,7 +170,9 @@ area = "querying"
 ruby = "test_nested_unprepared_statements"
 class = "ActiveRecord::BindParameterTest"
 kind = "def"
-status = "na(R13)"
+status = "deferred(instrumentation)"
+decision = "D61"
+tags = ["was:na(R13)"]
 
 [[test]]
 id = "bind_parameter__test_binds_with_filtered_attributes"
@@ -155,4 +181,6 @@ area = "querying"
 ruby = "test_binds_with_filtered_attributes"
 class = "ActiveRecord::BindParameterTest"
 kind = "def"
-status = "na(R13)"
+status = "deferred(instrumentation)"
+decision = "D61"
+tags = ["was:na(R13)"]

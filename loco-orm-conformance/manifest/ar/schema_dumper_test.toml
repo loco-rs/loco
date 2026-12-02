@@ -11,7 +11,9 @@ area = "migrations"
 ruby = "test_dump_schema_versions_with_empty_versions"
 class = "SchemaDumperTest"
 kind = "def"
-status = "na(R10)"
+status = "deferred(schema-dump)"
+decision = "D61"
+tags = ["was:na(R10)"]
 
 [[test]]
 id = "schema_dumper__test_dump_schema_versions_outputs_lexically_reverse_ordered_versions_regardless_of_database_order"
@@ -20,7 +22,9 @@ area = "migrations"
 ruby = "test_dump_schema_versions_outputs_lexically_reverse_ordered_versions_regardless_of_database_order"
 class = "SchemaDumperTest"
 kind = "def"
-status = "na(R10)"
+status = "deferred(schema-dump)"
+decision = "D61"
+tags = ["was:na(R10)"]
 
 [[test]]
 id = "schema_dumper__test_schema_dump_include_migration_version"
@@ -29,7 +33,9 @@ area = "migrations"
 ruby = "test_schema_dump_include_migration_version"
 class = "SchemaDumperTest"
 kind = "def"
-status = "na(R10)"
+status = "deferred(schema-dump)"
+decision = "D61"
+tags = ["was:na(R10)"]
 
 [[test]]
 id = "schema_dumper__test_schema_dump"
@@ -38,7 +44,9 @@ area = "migrations"
 ruby = "test_schema_dump"
 class = "SchemaDumperTest"
 kind = "def"
-status = "na(R10)"
+status = "deferred(schema-dump)"
+decision = "D61"
+tags = ["was:na(R10)"]
 
 [[test]]
 id = "schema_dumper__test_schema_dump_uses_force_cascade_on_create_table"
@@ -47,7 +55,9 @@ area = "migrations"
 ruby = "test_schema_dump_uses_force_cascade_on_create_table"
 class = "SchemaDumperTest"
 kind = "def"
-status = "na(R10)"
+status = "deferred(schema-dump)"
+decision = "D61"
+tags = ["was:na(R10)"]
 
 [[test]]
 id = "schema_dumper__test_schema_dump_excludes_sqlite_sequence"
@@ -56,7 +66,9 @@ area = "migrations"
 ruby = "test_schema_dump_excludes_sqlite_sequence"
 class = "SchemaDumperTest"
 kind = "def"
-status = "na(R10)"
+status = "deferred(schema-dump)"
+decision = "D61"
+tags = ["was:na(R10)"]
 
 [[test]]
 id = "schema_dumper__test_schema_dump_includes_camelcase_table_name"
@@ -65,7 +77,9 @@ area = "migrations"
 ruby = "test_schema_dump_includes_camelcase_table_name"
 class = "SchemaDumperTest"
 kind = "def"
-status = "na(R10)"
+status = "deferred(schema-dump)"
+decision = "D61"
+tags = ["was:na(R10)"]
 
 [[test]]
 id = "schema_dumper__test_types_no_line_up"
@@ -74,7 +88,9 @@ area = "migrations"
 ruby = "test_types_no_line_up"
 class = "SchemaDumperTest"
 kind = "def"
-status = "na(R10)"
+status = "deferred(schema-dump)"
+decision = "D61"
+tags = ["was:na(R10)"]
 
 [[test]]
 id = "schema_dumper__test_arguments_no_line_up"
@@ -83,7 +99,9 @@ area = "migrations"
 ruby = "test_arguments_no_line_up"
 class = "SchemaDumperTest"
 kind = "def"
-status = "na(R10)"
+status = "deferred(schema-dump)"
+decision = "D61"
+tags = ["was:na(R10)"]
 
 [[test]]
 id = "schema_dumper__test_no_dump_errors"
@@ -92,7 +110,9 @@ area = "migrations"
 ruby = "test_no_dump_errors"
 class = "SchemaDumperTest"
 kind = "def"
-status = "na(R10)"
+status = "deferred(schema-dump)"
+decision = "D61"
+tags = ["was:na(R10)"]
 
 [[test]]
 id = "schema_dumper__test_schema_dump_includes_not_null_columns"
@@ -101,7 +121,9 @@ area = "migrations"
 ruby = "test_schema_dump_includes_not_null_columns"
 class = "SchemaDumperTest"
 kind = "def"
-status = "na(R10)"
+status = "deferred(schema-dump)"
+decision = "D61"
+tags = ["was:na(R10)"]
 
 [[test]]
 id = "schema_dumper__test_schema_dump_includes_limit_constraint_for_integer_columns"
@@ -110,7 +132,9 @@ area = "migrations"
 ruby = "test_schema_dump_includes_limit_constraint_for_integer_columns"
 class = "SchemaDumperTest"
 kind = "def"
-status = "na(R10)"
+status = "deferred(schema-dump)"
+decision = "D61"
+tags = ["was:na(R10)"]
 
 [[test]]
 id = "schema_dumper__test_schema_dump_with_string_ignored_table"
@@ -119,7 +143,9 @@ area = "migrations"
 ruby = "test_schema_dump_with_string_ignored_table"
 class = "SchemaDumperTest"
 kind = "def"
-status = "na(R10)"
+status = "deferred(schema-dump)"
+decision = "D61"
+tags = ["was:na(R10)"]
 
 [[test]]
 id = "schema_dumper__test_schema_dump_with_regexp_ignored_table"
@@ -128,7 +154,9 @@ area = "migrations"
 ruby = "test_schema_dump_with_regexp_ignored_table"
 class = "SchemaDumperTest"
 kind = "def"
-status = "na(R10)"
+status = "deferred(schema-dump)"
+decision = "D61"
+tags = ["was:na(R10)"]
 
 [[test]]
 id = "schema_dumper__test_schema_dumps_index_columns_in_right_order"
@@ -137,7 +165,9 @@ area = "migrations"
 ruby = "test_schema_dumps_index_columns_in_right_order"
 class = "SchemaDumperTest"
 kind = "def"
-status = "na(R10)"
+status = "deferred(schema-dump)"
+decision = "D61"
+tags = ["was:na(R10)"]
 
 [[test]]
 id = "schema_dumper__test_schema_dumps_partial_indices"
@@ -146,7 +176,9 @@ area = "migrations"
 ruby = "test_schema_dumps_partial_indices"
 class = "SchemaDumperTest"
 kind = "def"
-status = "na(R10)"
+status = "deferred(schema-dump)"
+decision = "D61"
+tags = ["was:na(R10)"]
 
 [[test]]
 id = "schema_dumper__test_schema_dumps_nulls_not_distinct"
@@ -155,7 +187,9 @@ area = "migrations"
 ruby = "test_schema_dumps_nulls_not_distinct"
 class = "SchemaDumperTest"
 kind = "def"
-status = "na(R10)"
+status = "deferred(schema-dump)"
+decision = "D61"
+tags = ["was:na(R10)"]
 
 [[test]]
 id = "schema_dumper__test_schema_dumps_index_sort_order"
@@ -164,7 +198,9 @@ area = "migrations"
 ruby = "test_schema_dumps_index_sort_order"
 class = "SchemaDumperTest"
 kind = "def"
-status = "na(R10)"
+status = "deferred(schema-dump)"
+decision = "D61"
+tags = ["was:na(R10)"]
 
 [[test]]
 id = "schema_dumper__test_schema_dumps_index_length"
@@ -173,7 +209,9 @@ area = "migrations"
 ruby = "test_schema_dumps_index_length"
 class = "SchemaDumperTest"
 kind = "def"
-status = "na(R10)"
+status = "deferred(schema-dump)"
+decision = "D61"
+tags = ["was:na(R10)"]
 
 [[test]]
 id = "schema_dumper__test_schema_dumps_index_visibility"
@@ -182,7 +220,9 @@ area = "migrations"
 ruby = "test_schema_dumps_index_visibility"
 class = "SchemaDumperTest"
 kind = "def"
-status = "na(R10)"
+status = "deferred(schema-dump)"
+decision = "D61"
+tags = ["was:na(R10)"]
 
 [[test]]
 id = "schema_dumper__test_schema_dumps_check_constraints"
@@ -191,7 +231,9 @@ area = "migrations"
 ruby = "test_schema_dumps_check_constraints"
 class = "SchemaDumperTest"
 kind = "def"
-status = "na(R10)"
+status = "deferred(schema-dump)"
+decision = "D61"
+tags = ["was:na(R10)"]
 
 [[test]]
 id = "schema_dumper__test_schema_dumps_exclusion_constraints"
@@ -200,7 +242,9 @@ area = "migrations"
 ruby = "test_schema_dumps_exclusion_constraints"
 class = "SchemaDumperTest"
 kind = "def"
-status = "na(R10)"
+status = "deferred(schema-dump)"
+decision = "D61"
+tags = ["was:na(R10)"]
 
 [[test]]
 id = "schema_dumper__test_schema_dumps_unique_constraints"
@@ -209,7 +253,9 @@ area = "migrations"
 ruby = "test_schema_dumps_unique_constraints"
 class = "SchemaDumperTest"
 kind = "def"
-status = "na(R10)"
+status = "deferred(schema-dump)"
+decision = "D61"
+tags = ["was:na(R10)"]
 
 [[test]]
 id = "schema_dumper__test_schema_does_not_dump_unique_constraints_as_indexes"
@@ -218,7 +264,9 @@ area = "migrations"
 ruby = "test_schema_does_not_dump_unique_constraints_as_indexes"
 class = "SchemaDumperTest"
 kind = "def"
-status = "na(R10)"
+status = "deferred(schema-dump)"
+decision = "D61"
+tags = ["was:na(R10)"]
 
 [[test]]
 id = "schema_dumper__test_schema_dump_should_honor_nonstandard_primary_keys"
@@ -227,7 +275,9 @@ area = "migrations"
 ruby = "test_schema_dump_should_honor_nonstandard_primary_keys"
 class = "SchemaDumperTest"
 kind = "def"
-status = "na(R10)"
+status = "deferred(schema-dump)"
+decision = "D61"
+tags = ["was:na(R10)"]
 
 [[test]]
 id = "schema_dumper__test_schema_dump_should_use_false_as_default"
@@ -236,7 +286,9 @@ area = "migrations"
 ruby = "test_schema_dump_should_use_false_as_default"
 class = "SchemaDumperTest"
 kind = "def"
-status = "na(R10)"
+status = "deferred(schema-dump)"
+decision = "D61"
+tags = ["was:na(R10)"]
 
 [[test]]
 id = "schema_dumper__test_schema_dump_does_not_include_limit_for_text_field"
@@ -245,7 +297,9 @@ area = "migrations"
 ruby = "test_schema_dump_does_not_include_limit_for_text_field"
 class = "SchemaDumperTest"
 kind = "def"
-status = "na(R10)"
+status = "deferred(schema-dump)"
+decision = "D61"
+tags = ["was:na(R10)"]
 
 [[test]]
 id = "schema_dumper__test_schema_dump_does_not_include_limit_for_binary_field"
@@ -254,7 +308,9 @@ area = "migrations"
 ruby = "test_schema_dump_does_not_include_limit_for_binary_field"
 class = "SchemaDumperTest"
 kind = "def"
-status = "na(R10)"
+status = "deferred(schema-dump)"
+decision = "D61"
+tags = ["was:na(R10)"]
 
 [[test]]
 id = "schema_dumper__test_schema_dump_does_not_include_limit_for_float_field"
@@ -263,7 +319,9 @@ area = "migrations"
 ruby = "test_schema_dump_does_not_include_limit_for_float_field"
 class = "SchemaDumperTest"
 kind = "def"
-status = "na(R10)"
+status = "deferred(schema-dump)"
+decision = "D61"
+tags = ["was:na(R10)"]
 
 [[test]]
 id = "schema_dumper__test_schema_dump_aliased_types"
@@ -272,7 +330,9 @@ area = "migrations"
 ruby = "test_schema_dump_aliased_types"
 class = "SchemaDumperTest"
 kind = "def"
-status = "na(R10)"
+status = "deferred(schema-dump)"
+decision = "D61"
+tags = ["was:na(R10)"]
 
 [[test]]
 id = "schema_dumper__test_schema_dump_expression_indices"
@@ -281,7 +341,9 @@ area = "migrations"
 ruby = "test_schema_dump_expression_indices"
 class = "SchemaDumperTest"
 kind = "def"
-status = "na(R10)"
+status = "deferred(schema-dump)"
+decision = "D61"
+tags = ["was:na(R10)"]
 
 [[test]]
 id = "schema_dumper__test_schema_dump_expression_indices_escaping"
@@ -290,7 +352,9 @@ area = "migrations"
 ruby = "test_schema_dump_expression_indices_escaping"
 class = "SchemaDumperTest"
 kind = "def"
-status = "na(R10)"
+status = "deferred(schema-dump)"
+decision = "D61"
+tags = ["was:na(R10)"]
 
 [[test]]
 id = "schema_dumper__test_schema_dump_includes_length_for_mysql_binary_fields"
@@ -335,7 +399,9 @@ area = "migrations"
 ruby = "test_schema_dump_includes_decimal_options"
 class = "SchemaDumperTest"
 kind = "def"
-status = "na(R10)"
+status = "deferred(schema-dump)"
+decision = "D61"
+tags = ["was:na(R10)"]
 
 [[test]]
 id = "schema_dumper__test_schema_dump_includes_bigint_default"
@@ -344,7 +410,9 @@ area = "migrations"
 ruby = "test_schema_dump_includes_bigint_default"
 class = "SchemaDumperTest"
 kind = "def"
-status = "na(R10)"
+status = "deferred(schema-dump)"
+decision = "D61"
+tags = ["was:na(R10)"]
 
 [[test]]
 id = "schema_dumper__test_schema_dump_includes_limit_on_array_type"
@@ -353,7 +421,9 @@ area = "migrations"
 ruby = "test_schema_dump_includes_limit_on_array_type"
 class = "SchemaDumperTest"
 kind = "def"
-status = "na(R10)"
+status = "deferred(schema-dump)"
+decision = "D61"
+tags = ["was:na(R10)"]
 
 [[test]]
 id = "schema_dumper__test_schema_dump_allows_array_of_decimal_defaults"
@@ -362,7 +432,9 @@ area = "migrations"
 ruby = "test_schema_dump_allows_array_of_decimal_defaults"
 class = "SchemaDumperTest"
 kind = "def"
-status = "na(R10)"
+status = "deferred(schema-dump)"
+decision = "D61"
+tags = ["was:na(R10)"]
 
 [[test]]
 id = "schema_dumper__test_schema_dump_interval_type"
@@ -371,7 +443,9 @@ area = "migrations"
 ruby = "test_schema_dump_interval_type"
 class = "SchemaDumperTest"
 kind = "def"
-status = "na(R10)"
+status = "deferred(interval)"
+decision = "D61"
+tags = ["was:na(R10)"]
 
 [[test]]
 id = "schema_dumper__test_schema_dump_oid_type"
@@ -380,7 +454,9 @@ area = "migrations"
 ruby = "test_schema_dump_oid_type"
 class = "SchemaDumperTest"
 kind = "def"
-status = "na(R10)"
+status = "na(R15)"
+decision = "D61"
+tags = ["was:na(R10)"]
 
 [[test]]
 id = "schema_dumper__test_schema_dump_includes_extensions"
@@ -389,7 +465,9 @@ area = "migrations"
 ruby = "test_schema_dump_includes_extensions"
 class = "SchemaDumperTest"
 kind = "def"
-status = "na(R10)"
+status = "deferred(schema-dump)"
+decision = "D61"
+tags = ["was:na(R10)"]
 
 [[test]]
 id = "schema_dumper__test_schema_dump_includes_extensions_in_alphabetic_order"
@@ -398,7 +476,9 @@ area = "migrations"
 ruby = "test_schema_dump_includes_extensions_in_alphabetic_order"
 class = "SchemaDumperTest"
 kind = "def"
-status = "na(R10)"
+status = "deferred(schema-dump)"
+decision = "D61"
+tags = ["was:na(R10)"]
 
 [[test]]
 id = "schema_dumper__test_schema_dump_include_limit_for_float4_field"
@@ -407,7 +487,9 @@ area = "migrations"
 ruby = "test_schema_dump_include_limit_for_float4_field"
 class = "SchemaDumperTest"
 kind = "def"
-status = "na(R10)"
+status = "deferred(schema-dump)"
+decision = "D61"
+tags = ["was:na(R10)"]
 
 [[test]]
 id = "schema_dumper__test_schema_dump_keeps_enum_intact_if_it_contains_comma"
@@ -416,7 +498,9 @@ area = "migrations"
 ruby = "test_schema_dump_keeps_enum_intact_if_it_contains_comma"
 class = "SchemaDumperTest"
 kind = "def"
-status = "na(R10)"
+status = "deferred(schema-dump)"
+decision = "D61"
+tags = ["was:na(R10)"]
 
 [[test]]
 id = "schema_dumper__test_schema_dump_keeps_large_precision_integer_columns_as_decimal"
@@ -425,7 +509,9 @@ area = "migrations"
 ruby = "test_schema_dump_keeps_large_precision_integer_columns_as_decimal"
 class = "SchemaDumperTest"
 kind = "def"
-status = "na(R10)"
+status = "deferred(schema-dump)"
+decision = "D61"
+tags = ["was:na(R10)"]
 
 [[test]]
 id = "schema_dumper__test_schema_dump_keeps_id_column_when_id_is_false_and_id_column_added"
@@ -434,7 +520,9 @@ area = "migrations"
 ruby = "test_schema_dump_keeps_id_column_when_id_is_false_and_id_column_added"
 class = "SchemaDumperTest"
 kind = "def"
-status = "na(R10)"
+status = "deferred(schema-dump)"
+decision = "D61"
+tags = ["was:na(R10)"]
 
 [[test]]
 id = "schema_dumper__test_schema_dump_keeps_id_false_when_id_is_false_and_unique_not_null_column_added"
@@ -443,7 +531,9 @@ area = "migrations"
 ruby = "test_schema_dump_keeps_id_false_when_id_is_false_and_unique_not_null_column_added"
 class = "SchemaDumperTest"
 kind = "def"
-status = "na(R10)"
+status = "deferred(schema-dump)"
+decision = "D61"
+tags = ["was:na(R10)"]
 
 [[test]]
 id = "schema_dumper__test_foreign_keys_are_dumped_at_the_bottom_to_circumvent_dependency_issues"
@@ -452,7 +542,9 @@ area = "migrations"
 ruby = "test_foreign_keys_are_dumped_at_the_bottom_to_circumvent_dependency_issues"
 class = "SchemaDumperTest"
 kind = "def"
-status = "na(R10)"
+status = "deferred(schema-dump)"
+decision = "D61"
+tags = ["was:na(R10)"]
 
 [[test]]
 id = "schema_dumper__test_do_not_dump_foreign_keys_for_ignored_tables"
@@ -461,7 +553,9 @@ area = "migrations"
 ruby = "test_do_not_dump_foreign_keys_for_ignored_tables"
 class = "SchemaDumperTest"
 kind = "def"
-status = "na(R10)"
+status = "deferred(schema-dump)"
+decision = "D61"
+tags = ["was:na(R10)"]
 
 [[test]]
 id = "schema_dumper__test_do_not_dump_foreign_keys_when_bypassed_by_config"
@@ -470,7 +564,9 @@ area = "migrations"
 ruby = "test_do_not_dump_foreign_keys_when_bypassed_by_config"
 class = "SchemaDumperTest"
 kind = "def"
-status = "na(R10)"
+status = "deferred(schema-dump)"
+decision = "D61"
+tags = ["was:na(R10)"]
 
 [[test]]
 id = "schema_dumper__test_schema_dump_with_table_name_prefix_and_suffix"
@@ -479,7 +575,9 @@ area = "migrations"
 ruby = "test_schema_dump_with_table_name_prefix_and_suffix"
 class = "SchemaDumperTest"
 kind = "def"
-status = "na(R10)"
+status = "deferred(schema-dump)"
+decision = "D61"
+tags = ["was:na(R10)"]
 
 [[test]]
 id = "schema_dumper__test_schema_dump_with_table_name_prefix_and_suffix_regexp_escape"
@@ -488,7 +586,9 @@ area = "migrations"
 ruby = "test_schema_dump_with_table_name_prefix_and_suffix_regexp_escape"
 class = "SchemaDumperTest"
 kind = "def"
-status = "na(R10)"
+status = "deferred(schema-dump)"
+decision = "D61"
+tags = ["was:na(R10)"]
 
 [[test]]
 id = "schema_dumper__test_schema_dump_with_table_name_prefix_and_ignoring_tables"
@@ -497,7 +597,9 @@ area = "migrations"
 ruby = "test_schema_dump_with_table_name_prefix_and_ignoring_tables"
 class = "SchemaDumperTest"
 kind = "def"
-status = "na(R10)"
+status = "deferred(schema-dump)"
+decision = "D61"
+tags = ["was:na(R10)"]
 
 [[test]]
 id = "schema_dumper__test_schema_dump_with_correct_timestamp_types_via_create_table_and_t_column"
@@ -506,7 +608,9 @@ area = "migrations"
 ruby = "test_schema_dump_with_correct_timestamp_types_via_create_table_and_t_column"
 class = "SchemaDumperTest"
 kind = "def"
-status = "na(R10)"
+status = "deferred(schema-dump)"
+decision = "D61"
+tags = ["was:na(R10)"]
 
 [[test]]
 id = "schema_dumper__test_schema_dump_with_timestamptz_datetime_format"
@@ -515,7 +619,9 @@ area = "migrations"
 ruby = "test_schema_dump_with_timestamptz_datetime_format"
 class = "SchemaDumperTest"
 kind = "def"
-status = "na(R10)"
+status = "deferred(schema-dump)"
+decision = "D61"
+tags = ["was:na(R10)"]
 
 [[test]]
 id = "schema_dumper__test_timestamps_schema_dump_before_rails_7"
@@ -524,7 +630,9 @@ area = "migrations"
 ruby = "test_timestamps_schema_dump_before_rails_7"
 class = "SchemaDumperTest"
 kind = "def"
-status = "na(R10)"
+status = "deferred(schema-dump)"
+decision = "D61"
+tags = ["was:na(R10)"]
 
 [[test]]
 id = "schema_dumper__test_timestamps_schema_dump_before_rails_7_with_timestamptz_setting"
@@ -533,7 +641,9 @@ area = "migrations"
 ruby = "test_timestamps_schema_dump_before_rails_7_with_timestamptz_setting"
 class = "SchemaDumperTest"
 kind = "def"
-status = "na(R10)"
+status = "deferred(schema-dump)"
+decision = "D61"
+tags = ["was:na(R10)"]
 
 [[test]]
 id = "schema_dumper__test_schema_dump_when_changing_datetime_type_for_an_existing_app"
@@ -542,7 +652,9 @@ area = "migrations"
 ruby = "test_schema_dump_when_changing_datetime_type_for_an_existing_app"
 class = "SchemaDumperTest"
 kind = "def"
-status = "na(R10)"
+status = "deferred(schema-dump)"
+decision = "D61"
+tags = ["was:na(R10)"]
 
 [[test]]
 id = "schema_dumper__test_schema_dump_with_correct_timestamp_types_via_create_table_and_t_timestamptz"
@@ -551,7 +663,9 @@ area = "migrations"
 ruby = "test_schema_dump_with_correct_timestamp_types_via_create_table_and_t_timestamptz"
 class = "SchemaDumperTest"
 kind = "def"
-status = "na(R10)"
+status = "deferred(schema-dump)"
+decision = "D61"
+tags = ["was:na(R10)"]
 
 [[test]]
 id = "schema_dumper__test_schema_dump_with_correct_timestamp_types_via_add_column"
@@ -560,7 +674,9 @@ area = "migrations"
 ruby = "test_schema_dump_with_correct_timestamp_types_via_add_column"
 class = "SchemaDumperTest"
 kind = "def"
-status = "na(R10)"
+status = "deferred(schema-dump)"
+decision = "D61"
+tags = ["was:na(R10)"]
 
 [[test]]
 id = "schema_dumper__test_schema_dump_with_correct_timestamp_types_via_add_column_before_rails_7"
@@ -569,7 +685,9 @@ area = "migrations"
 ruby = "test_schema_dump_with_correct_timestamp_types_via_add_column_before_rails_7"
 class = "SchemaDumperTest"
 kind = "def"
-status = "na(R10)"
+status = "deferred(schema-dump)"
+decision = "D61"
+tags = ["was:na(R10)"]
 
 [[test]]
 id = "schema_dumper__test_schema_dump_with_correct_timestamp_types_via_add_column_before_rails_7_with_timestamptz_setting"
@@ -578,7 +696,9 @@ area = "migrations"
 ruby = "test_schema_dump_with_correct_timestamp_types_via_add_column_before_rails_7_with_timestamptz_setting"
 class = "SchemaDumperTest"
 kind = "def"
-status = "na(R10)"
+status = "deferred(schema-dump)"
+decision = "D61"
+tags = ["was:na(R10)"]
 
 [[test]]
 id = "schema_dumper__test_schema_dump_with_correct_timestamp_types_via_add_column_with_type_as_string"
@@ -587,7 +707,9 @@ area = "migrations"
 ruby = "test_schema_dump_with_correct_timestamp_types_via_add_column_with_type_as_string"
 class = "SchemaDumperTest"
 kind = "def"
-status = "na(R10)"
+status = "deferred(schema-dump)"
+decision = "D61"
+tags = ["was:na(R10)"]
 
 [[test]]
 id = "schema_dumper__test_schema_dump_defaults_with_universally_supported_types"
@@ -596,7 +718,9 @@ area = "migrations"
 ruby = "test_schema_dump_defaults_with_universally_supported_types"
 class = "SchemaDumperDefaultsTest"
 kind = "def"
-status = "na(R10)"
+status = "deferred(schema-dump)"
+decision = "D61"
+tags = ["was:na(R10)"]
 
 [[test]]
 id = "schema_dumper__test_schema_dump_with_text_column"
@@ -605,7 +729,9 @@ area = "migrations"
 ruby = "test_schema_dump_with_text_column"
 class = "SchemaDumperDefaultsTest"
 kind = "def"
-status = "na(R10)"
+status = "deferred(schema-dump)"
+decision = "D61"
+tags = ["was:na(R10)"]
 
 [[test]]
 id = "schema_dumper__test_schema_dump_with_column_infinity_default"
@@ -614,4 +740,6 @@ area = "migrations"
 ruby = "test_schema_dump_with_column_infinity_default"
 class = "SchemaDumperDefaultsTest"
 kind = "def"
-status = "na(R10)"
+status = "deferred(schema-dump)"
+decision = "D61"
+tags = ["was:na(R10)"]

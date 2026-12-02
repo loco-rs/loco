@@ -11,7 +11,9 @@ area = "validations"
 ruby = "test_validates_associated_many"
 class = "AssociationValidationTest"
 kind = "def"
-status = "na(R18)"
+status = "deferred(validates-associated)"
+decision = "D61"
+tags = ["was:na(R18)"]
 
 [[test]]
 id = "validations__association_validation__test_validates_associated_one"
@@ -20,7 +22,9 @@ area = "validations"
 ruby = "test_validates_associated_one"
 class = "AssociationValidationTest"
 kind = "def"
-status = "na(R18)"
+status = "deferred(validates-associated)"
+decision = "D61"
+tags = ["was:na(R18)"]
 
 [[test]]
 id = "validations__association_validation__test_validates_associated_marked_for_destruction"
@@ -29,7 +33,9 @@ area = "validations"
 ruby = "test_validates_associated_marked_for_destruction"
 class = "AssociationValidationTest"
 kind = "def"
-status = "na(R18)"
+status = "deferred(autosave)"
+decision = "D61"
+tags = ["was:na(R18)"]
 
 [[test]]
 id = "validations__association_validation__test_validates_associated_without_marked_for_destruction"
@@ -38,7 +44,9 @@ area = "validations"
 ruby = "test_validates_associated_without_marked_for_destruction"
 class = "AssociationValidationTest"
 kind = "def"
-status = "na(R18)"
+status = "deferred(autosave)"
+decision = "D61"
+tags = ["was:na(R18)"]
 
 [[test]]
 id = "validations__association_validation__test_validates_associated_with_custom_message_using_quotes"
@@ -47,7 +55,9 @@ area = "validations"
 ruby = "test_validates_associated_with_custom_message_using_quotes"
 class = "AssociationValidationTest"
 kind = "def"
-status = "na(R18)"
+status = "deferred(validates-associated)"
+decision = "D61"
+tags = ["was:na(R18)"]
 
 [[test]]
 id = "validations__association_validation__test_validates_associated_missing"
@@ -65,7 +75,9 @@ area = "validations"
 ruby = "test_validates_presence_of_belongs_to_association__parent_is_new_record"
 class = "AssociationValidationTest"
 kind = "def"
-status = "na(R18)"
+status = "deferred(inverse-of)"
+decision = "D61"
+tags = ["was:na(R18)"]
 
 [[test]]
 id = "validations__association_validation__test_validates_presence_of_belongs_to_association_existing_parent"
@@ -83,7 +95,9 @@ area = "validations"
 ruby = "test_validates_associated_with_custom_context"
 class = "AssociationValidationTest"
 kind = "def"
-status = "na(R18)"
+status = "deferred(validation-contexts)"
+decision = "D61"
+tags = ["was:na(R18)"]
 
 [[test]]
 id = "validations__association_validation__test_validates_associated_with_create_context"
@@ -92,4 +106,6 @@ area = "validations"
 ruby = "test_validates_associated_with_create_context"
 class = "AssociationValidationTest"
 kind = "def"
-status = "na(R18)"
+status = "deferred(validation-contexts)"
+decision = "D61"
+tags = ["was:na(R18)"]

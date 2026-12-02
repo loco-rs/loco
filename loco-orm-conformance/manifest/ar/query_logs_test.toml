@@ -11,7 +11,9 @@ area = "querying"
 ruby = "test_escaping_good_comment"
 class = "QueryLogsTest"
 kind = "def"
-status = "na(R13)"
+status = "deferred(query-logs)"
+decision = "D61"
+tags = ["was:na(R13)"]
 
 [[test]]
 id = "query_logs__test_escaping_good_comment_with_custom_separator"
@@ -20,7 +22,9 @@ area = "querying"
 ruby = "test_escaping_good_comment_with_custom_separator"
 class = "QueryLogsTest"
 kind = "def"
-status = "na(R13)"
+status = "deferred(query-logs)"
+decision = "D61"
+tags = ["was:na(R13)"]
 
 [[test]]
 id = "query_logs__test_escaping_bad_comments"
@@ -29,7 +33,9 @@ area = "querying"
 ruby = "test_escaping_bad_comments"
 class = "QueryLogsTest"
 kind = "def"
-status = "na(R13)"
+status = "deferred(query-logs)"
+decision = "D61"
+tags = ["was:na(R13)"]
 
 [[test]]
 id = "query_logs__test_basic_commenting"
@@ -38,7 +44,9 @@ area = "querying"
 ruby = "test_basic_commenting"
 class = "QueryLogsTest"
 kind = "def"
-status = "na(R13)"
+status = "deferred(query-logs)"
+decision = "D61"
+tags = ["was:na(R13)"]
 
 [[test]]
 id = "query_logs__test_add_comments_to_beginning_of_query"
@@ -47,7 +55,9 @@ area = "querying"
 ruby = "test_add_comments_to_beginning_of_query"
 class = "QueryLogsTest"
 kind = "def"
-status = "na(R13)"
+status = "deferred(query-logs)"
+decision = "D61"
+tags = ["was:na(R13)"]
 
 [[test]]
 id = "query_logs__test_exists_is_commented"
@@ -56,7 +66,9 @@ area = "querying"
 ruby = "test_exists_is_commented"
 class = "QueryLogsTest"
 kind = "def"
-status = "na(R13)"
+status = "deferred(query-logs)"
+decision = "D61"
+tags = ["was:na(R13)"]
 
 [[test]]
 id = "query_logs__test_delete_is_commented"
@@ -65,7 +77,9 @@ area = "querying"
 ruby = "test_delete_is_commented"
 class = "QueryLogsTest"
 kind = "def"
-status = "na(R13)"
+status = "deferred(query-logs)"
+decision = "D61"
+tags = ["was:na(R13)"]
 
 [[test]]
 id = "query_logs__test_update_is_commented"
@@ -74,7 +88,9 @@ area = "querying"
 ruby = "test_update_is_commented"
 class = "QueryLogsTest"
 kind = "def"
-status = "na(R13)"
+status = "deferred(query-logs)"
+decision = "D61"
+tags = ["was:na(R13)"]
 
 [[test]]
 id = "query_logs__test_create_is_commented"
@@ -83,7 +99,9 @@ area = "querying"
 ruby = "test_create_is_commented"
 class = "QueryLogsTest"
 kind = "def"
-status = "na(R13)"
+status = "deferred(query-logs)"
+decision = "D61"
+tags = ["was:na(R13)"]
 
 [[test]]
 id = "query_logs__test_select_is_commented"
@@ -92,7 +110,9 @@ area = "querying"
 ruby = "test_select_is_commented"
 class = "QueryLogsTest"
 kind = "def"
-status = "na(R13)"
+status = "deferred(query-logs)"
+decision = "D61"
+tags = ["was:na(R13)"]
 
 [[test]]
 id = "query_logs__test_retrieves_comment_from_cache_when_enabled_and_set"
@@ -101,7 +121,9 @@ area = "querying"
 ruby = "test_retrieves_comment_from_cache_when_enabled_and_set"
 class = "QueryLogsTest"
 kind = "def"
-status = "na(R13)"
+status = "deferred(query-logs)"
+decision = "D61"
+tags = ["was:na(R13)"]
 
 [[test]]
 id = "query_logs__test_resets_cache_on_context_update"
@@ -110,7 +132,9 @@ area = "querying"
 ruby = "test_resets_cache_on_context_update"
 class = "QueryLogsTest"
 kind = "def"
-status = "na(R13)"
+status = "deferred(query-logs)"
+decision = "D61"
+tags = ["was:na(R13)"]
 
 [[test]]
 id = "query_logs__test_default_tag_behavior"
@@ -119,7 +143,9 @@ area = "querying"
 ruby = "test_default_tag_behavior"
 class = "QueryLogsTest"
 kind = "def"
-status = "na(R13)"
+status = "deferred(query-logs)"
+decision = "D61"
+tags = ["was:na(R13)"]
 
 [[test]]
 id = "query_logs__test_connection_is_passed_to_tagging_proc"
@@ -128,7 +154,9 @@ area = "querying"
 ruby = "test_connection_is_passed_to_tagging_proc"
 class = "QueryLogsTest"
 kind = "def"
-status = "na(R13)"
+status = "deferred(query-logs)"
+decision = "D61"
+tags = ["was:na(R13)"]
 
 [[test]]
 id = "query_logs__test_connection_does_not_override_already_existing_connection_in_context"
@@ -137,7 +165,9 @@ area = "querying"
 ruby = "test_connection_does_not_override_already_existing_connection_in_context"
 class = "QueryLogsTest"
 kind = "def"
-status = "na(R13)"
+status = "deferred(query-logs)"
+decision = "D61"
+tags = ["was:na(R13)"]
 
 [[test]]
 id = "query_logs__test_empty_comments_are_not_added"
@@ -146,7 +176,9 @@ area = "querying"
 ruby = "test_empty_comments_are_not_added"
 class = "QueryLogsTest"
 kind = "def"
-status = "na(R13)"
+status = "deferred(query-logs)"
+decision = "D61"
+tags = ["was:na(R13)"]
 
 [[test]]
 id = "query_logs__test_sql_commenter_format"
@@ -155,7 +187,9 @@ area = "querying"
 ruby = "test_sql_commenter_format"
 class = "QueryLogsTest"
 kind = "def"
-status = "na(R13)"
+status = "deferred(query-logs)"
+decision = "D61"
+tags = ["was:na(R13)"]
 
 [[test]]
 id = "query_logs__test_custom_basic_tags"
@@ -164,7 +198,9 @@ area = "querying"
 ruby = "test_custom_basic_tags"
 class = "QueryLogsTest"
 kind = "def"
-status = "na(R13)"
+status = "deferred(query-logs)"
+decision = "D61"
+tags = ["was:na(R13)"]
 
 [[test]]
 id = "query_logs__test_custom_proc_tags"
@@ -173,7 +209,9 @@ area = "querying"
 ruby = "test_custom_proc_tags"
 class = "QueryLogsTest"
 kind = "def"
-status = "na(R13)"
+status = "deferred(query-logs)"
+decision = "D61"
+tags = ["was:na(R13)"]
 
 [[test]]
 id = "query_logs__test_multiple_custom_tags"
@@ -182,7 +220,9 @@ area = "querying"
 ruby = "test_multiple_custom_tags"
 class = "QueryLogsTest"
 kind = "def"
-status = "na(R13)"
+status = "deferred(query-logs)"
+decision = "D61"
+tags = ["was:na(R13)"]
 
 [[test]]
 id = "query_logs__test_sqlcommenter_format_value"
@@ -191,7 +231,9 @@ area = "querying"
 ruby = "test_sqlcommenter_format_value"
 class = "QueryLogsTest"
 kind = "def"
-status = "na(R13)"
+status = "deferred(query-logs)"
+decision = "D61"
+tags = ["was:na(R13)"]
 
 [[test]]
 id = "query_logs__test_sqlcommenter_format_allows_string_keys"
@@ -200,7 +242,9 @@ area = "querying"
 ruby = "test_sqlcommenter_format_allows_string_keys"
 class = "QueryLogsTest"
 kind = "def"
-status = "na(R13)"
+status = "deferred(query-logs)"
+decision = "D61"
+tags = ["was:na(R13)"]
 
 [[test]]
 id = "query_logs__test_sqlcommenter_format_value_string_coercible"
@@ -209,7 +253,9 @@ area = "querying"
 ruby = "test_sqlcommenter_format_value_string_coercible"
 class = "QueryLogsTest"
 kind = "def"
-status = "na(R13)"
+status = "deferred(query-logs)"
+decision = "D61"
+tags = ["was:na(R13)"]
 
 [[test]]
 id = "query_logs__test_invalid_encoding_query"
@@ -218,7 +264,9 @@ area = "querying"
 ruby = "test_invalid_encoding_query"
 class = "QueryLogsTest"
 kind = "def"
-status = "na(R13)"
+status = "deferred(query-logs)"
+decision = "D61"
+tags = ["was:na(R13)"]
 
 [[test]]
 id = "query_logs__test_custom_proc_context_tags"
@@ -227,4 +275,6 @@ area = "querying"
 ruby = "test_custom_proc_context_tags"
 class = "QueryLogsTest"
 kind = "def"
-status = "na(R13)"
+status = "deferred(query-logs)"
+decision = "D61"
+tags = ["was:na(R13)"]

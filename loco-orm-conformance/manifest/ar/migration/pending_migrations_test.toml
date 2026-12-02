@@ -56,4 +56,6 @@ area = "migrations"
 ruby = "test_with_stdlib_logger"
 class = "ActiveRecord::Migration::PendingMigrationsTest"
 kind = "def"
-status = "na(R13)"
+status = "deferred(instrumentation)"
+decision = "D61"
+tags = ["was:na(R13)"]
