@@ -1,0 +1,55 @@
+[package]
+name = "seaorm-bench"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+[workspace]
+
+[dependencies]
+# crates.io release used by Loco (Loco's Cargo.toml: sea-orm = "2.0"; resolves to 2.0.4)
+sea-orm = { version = "=2.0.4", features = ["sqlx-sqlite", "runtime-tokio-rustls", "macros"] }
+sea-orm-migration = { version = "=2.0.4", features = ["sqlx-sqlite", "runtime-tokio-rustls"] }
+tokio = { version = "1", features = ["macros", "rt-multi-thread"] }
+serde_json = "1"
+chrono = "0.4"
+
+[[example]]
+name = "p1"
+path = "probes/p1.rs"
+[[example]]
+name = "p2"
+path = "probes/p2.rs"
+[[example]]
+name = "p3"
+path = "probes/p3.rs"
+[[example]]
+name = "p4"
+path = "probes/p4.rs"
+[[example]]
+name = "p5"
+path = "probes/p5.rs"
+[[example]]
+name = "p5d"
+path = "probes/p5d.rs"
+[[example]]
+name = "p6"
+path = "probes/p6.rs"
+[[example]]
+name = "p7"
+path = "probes/p7.rs"
+[[example]]
+name = "p6b"
+path = "probes/p6b.rs"
+[[example]]
+name = "p1t"
+path = "probes/p1t.rs"
+[[example]]
+name = "p7t"
+path = "probes/p7t.rs"
+[[example]]
+name = "p1c"
+path = "probes/p1c.rs"
+[[example]]
+name = "p3t"
+path = "probes/p3t.rs"

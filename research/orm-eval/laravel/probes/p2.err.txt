@@ -1,0 +1,7 @@
+error[E0599]: no associated function or constant named `subject` found for struct `Post` in the current scope
+  --> probes/p2.rs:12:44
+   |
+12 |         let r = Post::query().filter(Post::subject.eq("x")).get().await;
+   |                                            ^^^^^^^ associated function or constant not found in `Post`
+
+For more information about this error, try `rustc --explain E0599`.

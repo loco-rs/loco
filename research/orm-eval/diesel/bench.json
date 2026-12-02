@@ -1,0 +1,8 @@
+{
+  "b1_find_by_pk_us": 3.6546828000000002,
+  "b2_list_100_us": 141.96438999999998,
+  "b3_insert_us": 45.7894744,
+  "b4_update_one_column_us": 16.6634204,
+  "b5_eager_100_users_us": 1463.1859450000002,
+  "notes": "diesel 2.4.0 sync SqliteConnection, system libsqlite3 3.45.1, release build; b4 = diesel::update(&post).set(votes) (single column); b5 = 2 queries (users + belonging_to IN), b3 rows deleted before b4/b5 so b5 loads 100 users x 10 posts"
+}

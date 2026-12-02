@@ -1,0 +1,202 @@
+{
+  "count": [
+    {
+      "email": "alice@x.test",
+      "posts": 3
+    },
+    {
+      "email": "bob@x.test",
+      "posts": 1
+    }
+  ],
+  "delete": {
+    "deleted": 1,
+    "remaining": 3
+  },
+  "eager": {
+    "both__dense_entity_loader": {
+      "posts": [
+        {
+          "email": "alice@x.test",
+          "title": "A1-edited"
+        },
+        {
+          "email": "alice@x.test",
+          "title": "A2"
+        },
+        {
+          "email": "alice@x.test",
+          "title": "A3"
+        },
+        {
+          "email": "bob@x.test",
+          "title": "B1"
+        }
+      ],
+      "users": [
+        {
+          "email": "alice@x.test",
+          "titles": [
+            "A1-edited",
+            "A2",
+            "A3"
+          ]
+        },
+        {
+          "email": "bob@x.test",
+          "titles": [
+            "B1"
+          ]
+        }
+      ]
+    },
+    "posts_with_user__find_also_related": [
+      {
+        "email": "alice@x.test",
+        "title": "A1-edited"
+      },
+      {
+        "email": "alice@x.test",
+        "title": "A2"
+      },
+      {
+        "email": "alice@x.test",
+        "title": "A3"
+      },
+      {
+        "email": "bob@x.test",
+        "title": "B1"
+      }
+    ],
+    "statement_counts": {
+      "both__dense_entity_loader": 3,
+      "posts_with_user__find_also_related": 1,
+      "users_with_posts__find_with_related": 1,
+      "users_with_posts__loader_trait_load_many": 2
+    },
+    "users_with_posts__find_with_related": [
+      {
+        "email": "alice@x.test",
+        "titles": [
+          "A1-edited",
+          "A2",
+          "A3"
+        ]
+      },
+      {
+        "email": "bob@x.test",
+        "titles": [
+          "B1"
+        ]
+      }
+    ],
+    "users_with_posts__loader_trait_load_many": [
+      {
+        "email": "alice@x.test",
+        "titles": [
+          "A1-edited",
+          "A2",
+          "A3"
+        ]
+      },
+      {
+        "email": "bob@x.test",
+        "titles": [
+          "B1"
+        ]
+      }
+    ]
+  },
+  "filter": [
+    "B1",
+    "A2"
+  ],
+  "find": {
+    "by_email": "Bob",
+    "by_pk": "alice@x.test"
+  },
+  "migrate": "ok",
+  "paginate": {
+    "titles": [
+      "A3",
+      "B1"
+    ],
+    "total": 4
+  },
+  "seed": {
+    "posts": 4,
+    "users": 2
+  },
+  "sql": {
+    "count": [
+      "SELECT \"users\".\"email\", COUNT(\"posts\".\"id\") AS \"n\" FROM \"users\" LEFT JOIN \"posts\" ON \"users\".\"id\" = \"posts\".\"user_id\" GROUP BY \"users\".\"id\", \"users\".\"email\" ORDER BY \"users\".\"id\" ASC"
+    ],
+    "delete": [
+      "DELETE FROM \"posts\" WHERE \"posts\".\"title\" = 'B1'",
+      "SELECT COUNT(*) AS num_items FROM (SELECT \"posts\".\"id\", \"posts\".\"user_id\", \"posts\".\"title\", \"posts\".\"body\", \"posts\".\"votes\", \"posts\".\"published_at\", \"posts\".\"created_at\", \"posts\".\"updated_at\" FROM \"posts\") AS \"sub_query\""
+    ],
+    "eager": {
+      "both__dense_entity_loader": [
+        "SELECT \"users\".\"id\", \"users\".\"email\", \"users\".\"name\", \"users\".\"created_at\" FROM \"users\" ORDER BY \"users\".\"id\" ASC",
+        "SELECT \"posts\".\"id\", \"posts\".\"user_id\", \"posts\".\"title\", \"posts\".\"body\", \"posts\".\"votes\", \"posts\".\"published_at\", \"posts\".\"created_at\", \"posts\".\"updated_at\" FROM \"posts\" WHERE \"posts\".\"user_id\" IN (1, 2) ORDER BY \"posts\".\"id\" ASC",
+        "SELECT \"posts\".\"id\" AS \"A_id\", \"posts\".\"user_id\" AS \"A_user_id\", \"posts\".\"title\" AS \"A_title\", \"posts\".\"body\" AS \"A_body\", \"posts\".\"votes\" AS \"A_votes\", \"posts\".\"published_at\" AS \"A_published_at\", \"posts\".\"created_at\" AS \"A_created_at\", \"posts\".\"updated_at\" AS \"A_updated_at\", \"users\".\"id\" AS \"B_id\", \"users\".\"email\" AS \"B_email\", \"users\".\"name\" AS \"B_name\", \"users\".\"created_at\" AS \"B_created_at\" FROM \"posts\" LEFT JOIN \"users\" ON \"posts\".\"user_id\" = \"users\".\"id\" ORDER BY \"posts\".\"id\" ASC"
+      ],
+      "posts_with_user__find_also_related": [
+        "SELECT \"posts\".\"id\" AS \"A_id\", \"posts\".\"user_id\" AS \"A_user_id\", \"posts\".\"title\" AS \"A_title\", \"posts\".\"body\" AS \"A_body\", \"posts\".\"votes\" AS \"A_votes\", \"posts\".\"published_at\" AS \"A_published_at\", \"posts\".\"created_at\" AS \"A_created_at\", \"posts\".\"updated_at\" AS \"A_updated_at\", \"users\".\"id\" AS \"B_id\", \"users\".\"email\" AS \"B_email\", \"users\".\"name\" AS \"B_name\", \"users\".\"created_at\" AS \"B_created_at\" FROM \"posts\" LEFT JOIN \"users\" ON \"posts\".\"user_id\" = \"users\".\"id\" ORDER BY \"posts\".\"id\" ASC"
+      ],
+      "users_with_posts__find_with_related": [
+        "SELECT \"users\".\"id\" AS \"A_id\", \"users\".\"email\" AS \"A_email\", \"users\".\"name\" AS \"A_name\", \"users\".\"created_at\" AS \"A_created_at\", \"posts\".\"id\" AS \"B_id\", \"posts\".\"user_id\" AS \"B_user_id\", \"posts\".\"title\" AS \"B_title\", \"posts\".\"body\" AS \"B_body\", \"posts\".\"votes\" AS \"B_votes\", \"posts\".\"published_at\" AS \"B_published_at\", \"posts\".\"created_at\" AS \"B_created_at\", \"posts\".\"updated_at\" AS \"B_updated_at\" FROM \"users\" LEFT JOIN \"posts\" ON \"users\".\"id\" = \"posts\".\"user_id\" ORDER BY \"users\".\"id\" ASC, \"users\".\"id\" ASC, \"posts\".\"title\" ASC"
+      ],
+      "users_with_posts__loader_trait_load_many": [
+        "SELECT \"users\".\"id\", \"users\".\"email\", \"users\".\"name\", \"users\".\"created_at\" FROM \"users\" ORDER BY \"users\".\"id\" ASC",
+        "SELECT \"posts\".\"id\", \"posts\".\"user_id\", \"posts\".\"title\", \"posts\".\"body\", \"posts\".\"votes\", \"posts\".\"published_at\", \"posts\".\"created_at\", \"posts\".\"updated_at\" FROM \"posts\" WHERE \"posts\".\"user_id\" IN (1, 2) ORDER BY \"posts\".\"title\" ASC"
+      ]
+    },
+    "filter": [
+      "SELECT \"posts\".\"id\", \"posts\".\"user_id\", \"posts\".\"title\", \"posts\".\"body\", \"posts\".\"votes\", \"posts\".\"published_at\", \"posts\".\"created_at\", \"posts\".\"updated_at\" FROM \"posts\" WHERE \"posts\".\"votes\" > 10 AND \"posts\".\"published_at\" IS NOT NULL ORDER BY \"posts\".\"published_at\" DESC LIMIT 10"
+    ],
+    "find": [
+      "SELECT \"users\".\"id\", \"users\".\"email\", \"users\".\"name\", \"users\".\"created_at\" FROM \"users\" WHERE \"users\".\"id\" = 1 LIMIT 1",
+      "SELECT \"users\".\"id\", \"users\".\"email\", \"users\".\"name\", \"users\".\"created_at\" FROM \"users\" WHERE \"users\".\"email\" = 'bob@x.test' LIMIT 1"
+    ],
+    "migrate": [
+      "CREATE TABLE IF NOT EXISTS \"seaql_migrations\" ( \"version\" varchar NOT NULL PRIMARY KEY, \"applied_at\" integer NOT NULL )",
+      "CREATE TABLE IF NOT EXISTS \"seaql_migrations\" ( \"version\" varchar NOT NULL PRIMARY KEY, \"applied_at\" integer NOT NULL )",
+      "CREATE TABLE IF NOT EXISTS \"seaql_migrations\" ( \"version\" varchar NOT NULL PRIMARY KEY, \"applied_at\" integer NOT NULL )",
+      "CREATE TABLE IF NOT EXISTS \"seaql_migrations\" ( \"version\" varchar NOT NULL PRIMARY KEY, \"applied_at\" integer NOT NULL )",
+      "SELECT \"version\", \"applied_at\" FROM \"seaql_migrations\" ORDER BY \"version\" ASC",
+      "CREATE TABLE \"users\" ( \"id\" integer NOT NULL PRIMARY KEY AUTOINCREMENT, \"email\" varchar NOT NULL UNIQUE, \"name\" varchar NOT NULL, \"created_at\" timestamp_with_timezone_text NOT NULL )",
+      "INSERT INTO \"seaql_migrations\" (\"version\", \"applied_at\") VALUES ('m20260101_000001_users', 1796220148) RETURNING \"version\"",
+      "CREATE TABLE \"posts\" ( \"id\" integer NOT NULL PRIMARY KEY AUTOINCREMENT, \"user_id\" integer NOT NULL, \"title\" varchar NOT NULL, \"body\" text NULL, \"votes\" integer NOT NULL DEFAULT 0, \"published_at\" timestamp_with_timezone_text NULL, \"created_at\" timestamp_with_timezone_text NOT NULL, \"updated_at\" timestamp_with_timezone_text NOT NULL, FOREIGN KEY (\"user_id\") REFERENCES \"users\" (\"id\") ON DELETE CASCADE ON UPDATE CASCADE )",
+      "INSERT INTO \"seaql_migrations\" (\"version\", \"applied_at\") VALUES ('m20260101_000002_posts', 1796220148) RETURNING \"version\""
+    ],
+    "paginate": [
+      "SELECT \"posts\".\"id\", \"posts\".\"user_id\", \"posts\".\"title\", \"posts\".\"body\", \"posts\".\"votes\", \"posts\".\"published_at\", \"posts\".\"created_at\", \"posts\".\"updated_at\" FROM \"posts\" ORDER BY \"posts\".\"id\" ASC LIMIT 2 OFFSET 2",
+      "SELECT COUNT(*) AS num_items FROM (SELECT \"posts\".\"id\", \"posts\".\"user_id\", \"posts\".\"title\", \"posts\".\"body\", \"posts\".\"votes\", \"posts\".\"published_at\", \"posts\".\"created_at\", \"posts\".\"updated_at\" FROM \"posts\") AS \"sub_query\""
+    ],
+    "seed": [
+      "INSERT INTO \"users\" (\"email\", \"name\", \"created_at\") VALUES ('alice@x.test', 'Alice', '2026-01-01 00:00:00.000000 +00:00') RETURNING \"id\", \"email\", \"name\", \"created_at\"",
+      "INSERT INTO \"users\" (\"email\", \"name\", \"created_at\") VALUES ('bob@x.test', 'Bob', '2026-01-01 00:00:00.000000 +00:00') RETURNING \"id\", \"email\", \"name\", \"created_at\"",
+      "INSERT INTO \"posts\" (\"user_id\", \"title\", \"body\", \"votes\", \"published_at\", \"created_at\", \"updated_at\") VALUES (1, 'A1', 'b', 5, '2026-01-01 00:00:00.000000 +00:00', '2026-01-01 00:00:00.000000 +00:00', '2026-01-01 00:00:00.000000 +00:00') RETURNING \"id\", \"user_id\", \"title\", \"body\", \"votes\", \"published_at\", \"created_at\", \"updated_at\"",
+      "INSERT INTO \"posts\" (\"user_id\", \"title\", \"body\", \"votes\", \"published_at\", \"created_at\", \"updated_at\") VALUES (1, 'A2', NULL, 20, '2026-02-01 00:00:00.000000 +00:00', '2026-01-01 00:00:00.000000 +00:00', '2026-01-01 00:00:00.000000 +00:00') RETURNING \"id\", \"user_id\", \"title\", \"body\", \"votes\", \"published_at\", \"created_at\", \"updated_at\"",
+      "INSERT INTO \"posts\" (\"user_id\", \"title\", \"body\", \"votes\", \"published_at\", \"created_at\", \"updated_at\") VALUES (1, 'A3', 'b', 30, NULL, '2026-01-01 00:00:00.000000 +00:00', '2026-01-01 00:00:00.000000 +00:00') RETURNING \"id\", \"user_id\", \"title\", \"body\", \"votes\", \"published_at\", \"created_at\", \"updated_at\"",
+      "INSERT INTO \"posts\" (\"user_id\", \"title\", \"body\", \"votes\", \"published_at\", \"created_at\", \"updated_at\") VALUES (2, 'B1', NULL, 15, '2026-03-01 00:00:00.000000 +00:00', '2026-01-01 00:00:00.000000 +00:00', '2026-01-01 00:00:00.000000 +00:00') RETURNING \"id\", \"user_id\", \"title\", \"body\", \"votes\", \"published_at\", \"created_at\", \"updated_at\""
+    ],
+    "txn": [
+      "INSERT INTO \"users\" (\"email\", \"name\", \"created_at\") VALUES ('carol@x.test', 'Carol', '2026-01-01 00:00:00.000000 +00:00') RETURNING \"id\", \"email\", \"name\", \"created_at\"",
+      "INSERT INTO \"posts\" (\"user_id\", \"title\", \"votes\", \"created_at\", \"updated_at\") VALUES (3, 'C1', 0, '2026-01-01 00:00:00.000000 +00:00', '2026-01-01 00:00:00.000000 +00:00') RETURNING \"id\", \"user_id\", \"title\", \"body\", \"votes\", \"published_at\", \"created_at\", \"updated_at\"",
+      "SELECT \"users\".\"id\", \"users\".\"email\", \"users\".\"name\", \"users\".\"created_at\" FROM \"users\" WHERE \"users\".\"email\" = 'carol@x.test' LIMIT 1",
+      "SELECT \"posts\".\"id\", \"posts\".\"user_id\", \"posts\".\"title\", \"posts\".\"body\", \"posts\".\"votes\", \"posts\".\"published_at\", \"posts\".\"created_at\", \"posts\".\"updated_at\" FROM \"posts\" WHERE \"posts\".\"title\" = 'C1' LIMIT 1"
+    ],
+    "update": [
+      "SELECT \"posts\".\"id\", \"posts\".\"user_id\", \"posts\".\"title\", \"posts\".\"body\", \"posts\".\"votes\", \"posts\".\"published_at\", \"posts\".\"created_at\", \"posts\".\"updated_at\" FROM \"posts\" WHERE \"posts\".\"title\" = 'A1' LIMIT 1",
+      "UPDATE \"posts\" SET \"title\" = 'A1-edited' WHERE \"posts\".\"id\" = 1 RETURNING \"id\", \"user_id\", \"title\", \"body\", \"votes\", \"published_at\", \"created_at\", \"updated_at\""
+    ]
+  },
+  "txn": {
+    "carol_exists": false,
+    "error": "Custom Error: rollback please",
+    "post_exists": false
+  },
+  "update": "A1-edited"
+}

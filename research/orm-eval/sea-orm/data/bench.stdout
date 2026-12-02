@@ -1,0 +1,10 @@
+{
+  "b1_find_post_by_pk_us": 66.9129783,
+  "b2_list_100_posts_us": 588.1610619999999,
+  "b3_insert_post_us": 110.54412579999999,
+  "b4_update_one_column_us": 76.3911142,
+  "b5_eager_users_posts_load_many_us": 155016.05445,
+  "b5_variant_dense_entity_loader_us": 191140.41133499998,
+  "b5_variant_find_with_related_join_us": 289716.76227,
+  "notes": "median of 5 runs, microseconds per op; sea-orm 2.0.4 + sqlx-sqlite 0.9, default ConnectOptions (pool), journal_mode=WAL, synchronous=NORMAL, --release"
+}

@@ -1,0 +1,63 @@
+[package]
+name = "sqlx-raw-bench"
+version = "0.1.0"
+edition = "2021"
+publish = false
+
+[workspace]
+
+[dependencies]
+# crates.io 0.9.1 == workspace version of ext/sqlx (ext/sqlx/Cargo.toml) and the version in loco's Cargo.lock
+sqlx = { version = "=0.9.1", default-features = false, features = ["runtime-tokio", "sqlite", "macros", "migrate", "derive", "chrono"] }
+tokio = { version = "1", features = ["macros", "rt-multi-thread"] }
+chrono = { version = "0.4", default-features = false, features = ["clock", "std"] }
+serde_json = "1"
+tracing = "0.1"
+tracing-subscriber = { version = "0.3", default-features = false, features = ["registry", "std"] }
+anyhow = "1"
+
+[[example]]
+name = "p1"
+path = "probes/p1.rs"
+[[example]]
+name = "p2"
+path = "probes/p2.rs"
+[[example]]
+name = "p3"
+path = "probes/p3.rs"
+[[example]]
+name = "p4"
+path = "probes/p4.rs"
+[[example]]
+name = "p5"
+path = "probes/p5.rs"
+[[example]]
+name = "p6"
+path = "probes/p6.rs"
+[[example]]
+name = "p7"
+path = "probes/p7.rs"
+[[example]]
+name = "m0"
+path = "probes/m0.rs"
+[[example]]
+name = "m1"
+path = "probes/m1.rs"
+[[example]]
+name = "m2"
+path = "probes/m2.rs"
+[[example]]
+name = "m3"
+path = "probes/m3.rs"
+[[example]]
+name = "m4"
+path = "probes/m4.rs"
+[[example]]
+name = "m5"
+path = "probes/m5.rs"
+[[example]]
+name = "m6"
+path = "probes/m6.rs"
+[[example]]
+name = "m7"
+path = "probes/m7.rs"

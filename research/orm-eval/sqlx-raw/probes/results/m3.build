@@ -1,0 +1,17 @@
+error: error returned from database: (code: 1) no such column: users.email
+  --> probes/m3.rs:11:13
+   |
+11 |     let r = sqlx::query_as!(Post, "SELECT * FROM posts WHERE users.email = ?", "bob@x.test").fetch_all(&db).await;
+   |             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+   |
+   = note: this error originates in the macro `$crate::sqlx_macros::expand_query` which comes from the expansion of the macro `sqlx::query_as` (in Nightly builds, run with -Z macro-backtrace for more info)
+
+warning: unused import: `models::Post`
+ --> probes/m3.rs:1:22
+  |
+1 | use sqlx_raw_bench::{models::Post, open_fresh, scenario};
+  |                      ^^^^^^^^^^^^
+  |
+  = note: `#[warn(unused_imports)]` (part of `#[warn(unused)]`) on by default
+
+error: could not compile `sqlx-raw-bench` (example "m3") due to 1 previous error; 1 warning emitted

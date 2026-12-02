@@ -1,0 +1,50 @@
+[package]
+name = "laravel-bench"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+[workspace]
+
+[dependencies]
+# Path dependency on the clone (commit 3693a2dc, workspace version 0.1.3).
+laravel = { package = "laravel-rust", path = "/tmp/claude-0/-home-user-loco/69229850-1641-5808-a6b1-0555f9c79887/scratchpad/ext/rust-framework", default-features = false, features = ["database-sqlite"] }
+serde_json = "1"
+tokio = { version = "1", features = ["rt-multi-thread", "macros"] }
+
+[[bin]]
+name = "scenario"
+path = "src/main.rs"
+
+[[bin]]
+name = "bench"
+path = "src/bin/bench.rs"
+
+[[example]]
+name = "p1"
+path = "probes/p1.rs"
+[[example]]
+name = "p2"
+path = "probes/p2.rs"
+[[example]]
+name = "p3"
+path = "probes/p3.rs"
+[[example]]
+name = "p4"
+path = "probes/p4.rs"
+[[example]]
+name = "p5"
+path = "probes/p5.rs"
+[[example]]
+name = "p6"
+path = "probes/p6.rs"
+[[example]]
+name = "p7"
+path = "probes/p7.rs"
+[[example]]
+name = "p0_no_app"
+path = "probes/p0_no_app.rs"
+
+[[example]]
+name = "p8_eager_timing"
+path = "probes/p8_eager_timing.rs"
