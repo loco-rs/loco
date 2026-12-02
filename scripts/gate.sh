@@ -2,8 +2,9 @@
 # One command, one verdict: does this tree pass every gate CI would run, plus
 # the ones CI cannot (semver against the last release, golden apps)?
 #
-#   scripts/gate.sh            # full gate — run before calling a change done
-#   scripts/gate.sh quick      # fmt + clippy + loco-rs lib tests, for iterating
+#   scripts/gate.sh            # full gate — once per finished batch of work
+#   scripts/gate.sh check      # one `cargo check` of everything incl. tests
+#   scripts/gate.sh quick      # fmt + clippy + loco-rs lib tests
 #   scripts/gate.sh <stage>... # just those stages, e.g. `scripts/gate.sh clippy docs`
 #   scripts/gate.sh --list     # stage names
 #
@@ -21,6 +22,19 @@
 #                         version while a release is in progress).
 #   GATE_SKIP             space-separated stages to skip, e.g. "starters semver".
 #   GATE_KEEP_GOING=0     stop at the first failing stage (default: run all).
+#   GATE_MIN_FREE_GB      refuse to start below this much free disk after
+#                         pruning (default 8).
+#
+# Cost policy. Compiling Rust is the expensive part of every change, in CPU
+# and in disk, so this script is meant to be run rarely and in bulk: write a
+# whole item (or several), then gate once. Do not lint or test after each edit.
+# To keep each run cheap it:
+#   - builds everything — loco-rs, loco-new, every generated starter, golden
+#     apps — into ONE target dir, so shared dependencies compile once;
+#   - turns off incremental compilation (a gate run starts from a clean edit
+#     set anyway; incremental state alone was 2.8 GB) and debug info;
+#   - prunes incremental state and stale gate logs before starting, and
+#     refuses to start when disk is too low rather than dying mid-build.
 
 set -uo pipefail
 
@@ -31,12 +45,19 @@ STAMP="$(date -u +%Y%m%dT%H%M%SZ)"
 LOG_DIR="${GATE_LOG_DIR:-$ROOT/target/gate/$STAMP}"
 mkdir -p "$LOG_DIR"
 
+# One target dir for everything, no incremental state, no debug info.
+export CARGO_TARGET_DIR="${CARGO_TARGET_DIR:-$ROOT/target}"
+export CARGO_INCREMENTAL=0
+export CARGO_PROFILE_DEV_DEBUG="${CARGO_PROFILE_DEV_DEBUG:-0}"
+export CARGO_PROFILE_TEST_DEBUG="${CARGO_PROFILE_TEST_DEBUG:-0}"
+SHARED_TARGET="$CARGO_TARGET_DIR"
+
 PG_URL="postgres://postgres:postgres@localhost:5432/postgres_test"
-SHARED_TARGET="${GATE_SHARED_TARGET:-$ROOT/target/gate-shared}"
 CLIPPY_FLAGS=(-D warnings -W clippy::pedantic -W clippy::nursery -W rust-2018-idioms)
 
 QUICK_STAGES=(fmt clippy lib-tests)
-FULL_STAGES=(fmt clippy docs hack lib-tests tests loco-gen loco-new starters golden
+# Ordered so each stage reuses what the previous one compiled.
+FULL_STAGES=(fmt tests clippy docs hack loco-gen loco-new starters golden
              demo agent-skill docs-syntax eval-refs semver deny)
 
 # ---------------------------------------------------------------- services
@@ -64,7 +85,25 @@ need_tool() { # need_tool <binary> <crate> [extra cargo-install args]
   cargo install --locked "$2" "${@:3}" >/dev/null 2>&1 || cargo install "$2" "${@:3}"
 }
 
+prune_disk() {
+  rm -rf "$CARGO_TARGET_DIR"/*/incremental
+  # keep the 5 most recent gate log dirs
+  ls -1dt "$ROOT"/target/gate/*/ 2>/dev/null | tail -n +6 | xargs -r rm -rf
+  docker image prune -f >/dev/null 2>&1 || true
+  local free; free=$(df -BG --output=avail "$CARGO_TARGET_DIR" | tail -1 | tr -dc 0-9)
+  echo "disk: ${free}G free, target $(du -sh "$CARGO_TARGET_DIR" 2>/dev/null | cut -f1)"
+  if [ "$free" -lt "${GATE_MIN_FREE_GB:-8}" ]; then
+    echo "under ${GATE_MIN_FREE_GB:-8}G free after pruning; run 'cargo clean' or free space first" >&2
+    return 1
+  fi
+}
+
 # ---------------------------------------------------------------- stages
+
+stage_check() {
+  cargo check --workspace --all-features --tests --examples &&
+  (cd loco-new && cargo check --all-features --tests)
+}
 # Each stage is a function; its stdout+stderr go to $LOG_DIR/<stage>.log.
 
 stage_fmt() {
@@ -157,17 +196,20 @@ stage_deny() { need_tool cargo-deny cargo-deny && cargo deny check; }
 
 # ---------------------------------------------------------------- driver
 
-all_stages() { printf '%s\n' "${FULL_STAGES[@]}"; }
+all_stages() { printf '%s\n' check lib-tests "${FULL_STAGES[@]}"; }
 
 case "${1:-full}" in
   --list) all_stages; exit 0 ;;
   quick)  STAGES=("${QUICK_STAGES[@]}") ;;
+  check)  STAGES=(check) ;;
   full)   STAGES=("${FULL_STAGES[@]}") ;;
   *)      STAGES=("$@")
           for s in "${STAGES[@]}"; do
             declare -F "stage_$s" >/dev/null || { echo "unknown stage: $s (see --list)" >&2; exit 2; }
           done ;;
 esac
+
+prune_disk || exit 3
 
 declare -a RESULTS=()
 FAILED=0
