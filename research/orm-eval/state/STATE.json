@@ -2,11 +2,11 @@
   "phase": "1",
   "wave": null,
   "cycle": 0,
-  "step": "7 done: verify 3 green V0-V4; next step 8 (T2 audit, G1 review)",
+  "step": "8: F2c done, verify 4 green V0-V4 (D65); T1e 7/8 shards in; next: T1e reconcile, T2b, guide align, SPEC ambiguities, coherence review",
   "units": {},
   "parked": false,
   "fix_rounds": {},
-  "last_green": 3,
+  "last_green": 4,
   "batch_size": 1000,
   "open_decisions": [],
   "probes": {

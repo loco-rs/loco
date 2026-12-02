@@ -117,3 +117,16 @@ Changes:
 `Model`'s default methods (`query`, `all`, `find`, `count`) are the entry points onto `Query`. Meanwhile `Query`, `Load` and the fetch helpers need `Model` to decode rows. This mutual dependency is inherent to a trait with facade methods. Splitting it would only move the cycle.
 
 `expr`, `scope` and `write` also name the `Model` and `Column` traits. So the whole typed surface is one API layer of equal rank: query, model, load, write, expr, scope and raw. The layer check still guards the boundaries that matter: API > exec > driver > render > ast > types > error. The rules that matter are unchanged: only `render` sees sea_query and only `driver` sees sqlx.
+
+## D65 — G1 must-fix SPEC changes (F2c)
+
+F2c fixed the 15 G1 must-fix items; verify 4 is green V0–V4. These SPEC changes come from it:
+
+1. `raw::execute` on a `Replica` is a compile error. It was a runtime `ReadOnly`.
+2. Transactions compose. `transaction` infers its error type, so no turbofish is needed. `transaction_as` names the error type. The `Transact` trait is implemented only for `Primary` executors. A nested `transaction` call opens a savepoint.
+3. `Error::RolledBack` is returned when `commit` runs on a transaction marked rollback-only. A cancelled `commit` marks it rollback-only.
+4. A rolled-back savepoint is rolled back with `ROLLBACK TO` and stays unreleased until the outer transaction ends. Its `after_commit` callbacks are dropped.
+5. Bulk `update_all` and `delete_all` need a filter or an explicit `.all_rows()`. An empty `filter(None)` reaches run time as `Error::UnfilteredWrite`. It is a runtime error, not a compile error, because `Option<Cond>` is a value. Writes without any filter are still rejected by the type checker as before.
+6. `#[model]` generates a nameable `PostChanges<T>` struct with inherent setters, and `Model::Changes<T>` names it.
+7. A loaded row can be named as `post::With<(..)>` or `loco_orm::With<M, R>`, as well as with `loaded!`.
+8. `find_by_or_not_found` and `.required()` turn `Option` into `Error::NotFound` naming the model.
