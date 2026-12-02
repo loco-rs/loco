@@ -34,6 +34,7 @@ use tracing::info;
 mod auth;
 mod cache;
 mod database;
+mod errors;
 mod logger;
 mod mailer;
 mod notifications;
@@ -46,6 +47,7 @@ mod webhooks;
 pub use auth::*;
 pub use cache::*;
 pub use database::*;
+pub use errors::*;
 pub use logger::*;
 pub use mailer::*;
 pub use notifications::*;
@@ -105,6 +107,11 @@ pub struct Config {
     pub settings: Option<serde_json::Value>,
 
     pub scheduler: Option<scheduler::Config>,
+
+    /// How errors are answered, such as `validation_response`; see
+    /// [`Errors`].
+    #[serde(default)]
+    pub errors: Errors,
 }
 
 /// Initializers configuration

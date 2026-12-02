@@ -1,47 +1,32 @@
 ---
 title: Validate requests
-description: Validate JSON, form, and query-string payloads with Loco's validating extractors, and return structured or simplified errors.
+description: Validate JSON, form, and query-string payloads with the Valid extractor, check rules against the database, and return field-by-field errors.
 sidebar:
   order: 11
 ---
 
-**Goal:** reject malformed input before your handler logic runs, and return either a simple `400 Bad Request` or a structured, field-by-field JSON error body.
+**Goal:** reject bad input before your handler body runs, and answer with a field-by-field error body.
 
-This assumes a working controller — see [Add a controller](/docs/how-to/add-controller) if you need one first. All six extractors live in `loco_rs::controller::extractor::validate` (`JsonValidate`/`JsonValidateWithMessage` are re-exported from `loco_rs::prelude`).
+This assumes a working controller — see [Add a controller](/docs/how-to/add-controller) if you need one first. `Valid`, `ValidWith`, `ValidateWith`, `Rules` and `Invalid` are in `loco_rs::prelude`.
 
-## 1. Pick an extractor
-
-| Extractor | Content type | Structured JSON errors? |
-|---|---|---|
-| `JsonValidate<T>` | `application/json` | No — plain `400 Bad Request` |
-| `JsonValidateWithMessage<T>` | `application/json` | Yes |
-| `FormValidate<T>` | `application/x-www-form-urlencoded` | No — plain `400 Bad Request` |
-| `FormValidateWithMessage<T>` | `application/x-www-form-urlencoded` | Yes |
-| `QueryValidate<T>` | any (reads the query string) | No — plain `400 Bad Request` |
-| `QueryValidateWithMessage<T>` | any (reads the query string) | Yes |
-
-Each is a `FromRequest` newtype: `JsonValidate<T>(pub T)`, etc. — pattern-match to get at the inner, already-validated `T`.
-
-## 2. Define the validated type
+## 1. Define the validated type
 
 Derive `validator::Validate`:
 
 ```rust
+use loco_rs::prelude::*;
 use serde::Deserialize;
-use validator::Validate;
 
 #[derive(Debug, Deserialize, Validate)]
 pub struct CreateNote {
     #[validate(length(min = 3, message = "title must be at least 3 characters"))]
     pub title: String,
-    #[validate(email)]
+    #[validate(email(message = "is not an email"))]
     pub email: String,
 }
 ```
 
-`validator::Validate` is automatically adapted to Loco's own `ValidatorTrait` — you don't implement anything extra to use it with the extractors above.
-
-## 3. Use the extractor in a handler
+## 2. Wrap the extractor in `Valid`
 
 ```rust
 use loco_rs::prelude::*;
@@ -49,54 +34,117 @@ use loco_rs::prelude::*;
 #[debug_handler]
 pub async fn create(
     State(_ctx): State<AppContext>,
-    JsonValidate(params): JsonValidate<CreateNote>,
+    Valid(Json(params)): Valid<Json<CreateNote>>,
 ) -> Result<Response> {
-    // `params` is guaranteed valid here
-    format::json(params)
+    // `params` passed every rule
+    format::json(params.title)
 }
 ```
 
-Swap the extractor type to change source/behavior — the handler body doesn't otherwise change:
+The inner extractor decides where the data comes from:
+
+| Extractor | Reads |
+|---|---|
+| `Valid<Json<T>>` | an `application/json` body |
+| `Valid<Form<T>>` | an `application/x-www-form-urlencoded` body (the query string on `GET`) |
+| `Valid<Query<T>>` | the URL query string |
+
+## 3. Rules that need the database
+
+A `validator` attribute is synchronous and cannot see the database. For "this slug is taken" or "that category exists", implement `ValidateWith` and extract with `ValidWith`:
 
 ```rust
+use loco_rs::prelude::*;
+
+impl ValidateWith for CreatePost {
+    async fn validate_with(&self, rules: &mut Rules<'_>) -> Result<()> {
+        rules.unique("slug", posts::Column::Slug, self.slug.as_str()).await?;
+        rules.exists("category_id", categories::Column::Id, self.category_id).await?;
+        Ok(())
+    }
+}
+
 #[debug_handler]
-pub async fn search(
-    QueryValidateWithMessage(params): QueryValidateWithMessage<CreateNote>,
+pub async fn create(
+    State(ctx): State<AppContext>,
+    ValidWith(Json(params)): ValidWith<Json<CreatePost>>,
 ) -> Result<Response> {
-    format::json(params)
+    // ...
 }
 ```
 
-`QueryValidate`/`QueryValidateWithMessage` read the URL query string (e.g. `?title=abc&email=a@b.com`) regardless of the request's `Content-Type`.
+The `validator` rules run first, and the database rules only when those pass. For an update, exclude the row itself with `Rules::unique_except`; the id comes from the path, so build the rules in the handler:
+
+```rust
+let mut rules = Rules::new(&ctx.db);
+rules
+    .unique_except("slug", posts::Column::Slug, params.slug.as_str(), posts::Column::Id, id)
+    .await?;
+rules.finish()?;
+```
+
+`unique` is a courtesy to the caller, not a guarantee: two requests can both pass it. Keep the unique index. The request that loses the race gets `409 Conflict` from the insert.
 
 ## 4. What the client sees on failure
 
-`JsonValidate`/`FormValidate`/`QueryValidate` (no `WithMessage`) return a bare `400`:
+`errors.validation_response` in `config/<env>.yaml` picks the response. New apps are generated with `unprocessable_entity`:
 
-```json
-{ "error": "Bad Request" }
+```yaml
+errors:
+  validation_response: unprocessable_entity
 ```
 
-The `*WithMessage` variants return the field-by-field detail, under an `errors` key, with **no** `error`/`description` set:
+```json
+{
+  "error": "unprocessable_entity",
+  "description": "Validation failed",
+  "errors": {
+    "title": ["title must be at least 3 characters"],
+    "email": ["is not an email"]
+  }
+}
+```
+
+with status `422`. Without the block (an app upgraded from 1.x), the status is `400` and the body is the 1.x one:
 
 ```json
 {
   "errors": {
     "title": [
       { "code": "length", "message": "title must be at least 3 characters", "params": { "min": 3, "value": "ab" } }
-    ],
-    "email": [
-      { "code": "email", "message": null, "params": { "value": "not-an-email" } }
     ]
   }
 }
 ```
 
-This is the same `Validation` branch of the [error → HTTP status map](/docs/reference/errors) (always `400`) — the `WithMessage` extractors populate `errors`, the plain ones map validation failures to a message-less `Error::BadRequest`.
+`ModelError::Validation` from a model's `Validatable` answers with the same shape in each mode. A body that cannot be parsed at all (bad JSON, a missing field) is not a validation failure and keeps axum's status with `{ "error": "Bad Request" }`.
 
-Malformed input the extractor itself can't even deserialize (bad JSON, an unparsable query string) also returns `400`, before validation runs at all.
+### HTML forms
 
-## 5. Validate without the `validator` crate
+Take the extractor as a `Result` and flash the rejection instead of answering JSON (needs the `auth_session` feature):
+
+```rust
+async fn create(
+    session: Session,
+    form: Result<Valid<Form<CreateNote>>, Invalid>,
+) -> Result<Response> {
+    let Valid(Form(params)) = match form {
+        Ok(valid) => valid,
+        Err(invalid) => {
+            return Ok((invalid.flash(session)?, format::redirect("/notes/new")?).into_response())
+        }
+    };
+    // ...
+}
+```
+
+The next page reads the messages with `field_errors(name="title")` and the submitted values with `old(name="title")`.
+
+## The 1.x extractors
+
+`JsonValidate`, `FormValidate`, `QueryValidate` and their `*WithMessage` variants (`loco_rs::controller::extractor::validate`) are deprecated and stay until 2.0. `JsonValidateWithMessage<T>` becomes `Valid<Json<T>>`. The plain variants answered a bare `400 {"error":"Bad Request"}` with no field detail; `Valid` always reports the fields.
+
+## Validate without the `validator` crate
 
 Implement `ValidatorTrait` directly for full control — useful if a rule doesn't fit `validator`'s derive macros:
 
@@ -129,14 +177,13 @@ impl ValidatorTrait for CustomParams {
 }
 ```
 
-`ValidationError` has three fields: `code: String`, `message: Option<String>`, `params: HashMap<String, serde_json::Value>`. Empty `params` are omitted from the JSON automatically. Any type implementing `ValidatorTrait` works with all six extractors above — the extractor doesn't care whether validation came from the `validator` crate or your own impl.
+`ValidationError` has three fields: `code: String`, `message: Option<String>`, `params: HashMap<String, serde_json::Value>`. Empty `params` are omitted from the JSON automatically. Any type implementing `ValidatorTrait` works inside `Valid` and `ValidWith` — the extractor doesn't care whether validation came from the `validator` crate or your own impl.
 
 ## Verify
 
 ```sh
 curl -s -X POST localhost:5150/api/notes -H 'content-type: application/json' -d '{"title":"ab","email":"bad"}'
-# {"errors":{"title":[...],"email":[...]}}   (JsonValidateWithMessage)
-# {"error":"Bad Request"}                    (JsonValidate)
+# {"error":"unprocessable_entity","description":"Validation failed","errors":{"email":[...],"title":[...]}}
 ```
 
 ## Next

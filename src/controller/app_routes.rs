@@ -2,7 +2,10 @@
 //! configuring routes in an Axum application. It allows you to define route
 //! prefixes, add routes, and configure middlewares for the application.
 
-use std::{fmt, sync::OnceLock};
+use std::{
+    fmt,
+    sync::{Arc, OnceLock},
+};
 
 use axum::{
     extract::{Request, State},
@@ -15,7 +18,8 @@ use regex::Regex;
 use crate::{
     app::{AppContext, Hooks},
     clock::Clock,
-    controller::{middleware::MiddlewareLayer, routes::Routes},
+    config::Errors,
+    controller::{middleware::MiddlewareLayer, routes::Routes, scope},
     Result,
 };
 
@@ -318,16 +322,35 @@ impl AppRoutes {
         // handler returns) reads `clock::now()` off the app's clock. Not a
         // configurable `MiddlewareLayer`, because correctness must not depend
         // on config.
-        app = app.layer(from_fn_with_state(ctx.clock.clone(), scope_clock));
+        //
+        // The same layer scopes the `errors:` config, which
+        // `IntoResponse for Error` reads to pick the validation response.
+        app = app.layer(from_fn_with_state(
+            RequestScope {
+                clock: ctx.clock.clone(),
+                errors: Arc::new(ctx.config.errors.clone()),
+            },
+            scope_request,
+        ));
         let router = app.with_state(ctx);
         Ok(router)
     }
 }
 
+/// What every request runs inside of; see [`scope_request`].
+#[derive(Clone)]
+struct RequestScope {
+    clock: Clock,
+    errors: Arc<Errors>,
+}
+
 /// Runs the request with the app's clock as the one [`crate::clock::now`]
-/// reads.
-async fn scope_clock(State(clock): State<Clock>, req: Request, next: Next) -> Response {
-    clock.scope(next.run(req)).await
+/// reads, and the app's `errors:` config as the one error responses follow.
+async fn scope_request(State(scope): State<RequestScope>, req: Request, next: Next) -> Response {
+    scope
+        .clock
+        .scope(scope::with_errors(scope.errors, next.run(req)))
+        .await
 }
 
 #[cfg(test)]

@@ -77,7 +77,7 @@ use serde::Serialize;
 
 #[cfg(feature = "with-db")]
 use crate::model::ModelError;
-use crate::{errors::Error, Result};
+use crate::{config::ValidationResponse, errors::Error, Result};
 
 mod app_routes;
 mod backtrace;
@@ -87,6 +87,7 @@ pub mod format;
 pub mod middleware;
 pub mod monitoring;
 mod routes;
+pub(crate) mod scope;
 pub mod turbo;
 pub mod views;
 
@@ -183,17 +184,31 @@ impl<T: Serialize> IntoResponse for Json<T> {
 /// Build the `(StatusCode, ErrorDetail)` pair for a validation error, shared
 /// by [`Error::Validation`] and <code>[Error::Model]([ModelError::Validation])</code>
 /// so both report the same shape.
+///
+/// The shape follows `errors.validation_response` of the app serving the
+/// request (see [`crate::config::ValidationResponse`]); outside a request it
+/// is the legacy one.
 fn validation_error_response(
     errors: &crate::validation::ModelValidationErrors,
 ) -> (StatusCode, ErrorDetail) {
-    (
-        StatusCode::BAD_REQUEST,
-        ErrorDetail {
-            error: None,
-            description: None,
-            errors: Some(serde_json::to_value(&errors.errors).unwrap_or_default()),
-        },
-    )
+    match scope::validation_response() {
+        ValidationResponse::Legacy => (
+            StatusCode::BAD_REQUEST,
+            ErrorDetail {
+                error: None,
+                description: None,
+                errors: Some(serde_json::to_value(&errors.errors).unwrap_or_default()),
+            },
+        ),
+        ValidationResponse::UnprocessableEntity => (
+            StatusCode::UNPROCESSABLE_ENTITY,
+            ErrorDetail {
+                error: Some("unprocessable_entity".to_string()),
+                description: Some("Validation failed".to_string()),
+                errors: Some(serde_json::to_value(errors.messages()).unwrap_or_default()),
+            },
+        ),
+    }
 }
 
 impl IntoResponse for Error {

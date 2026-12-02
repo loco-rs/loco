@@ -64,8 +64,9 @@ async fn get_one(
 async fn create(
 {% if auth %}    _auth: auth::JWT,
 {% endif %}    State(ctx): State<AppContext>,
-    Json(params): Json<Create{{ pascal_singular }}>,
-) -> Result<Response> {
+{% if has_db_rules %}    ValidWith(Json(params)): ValidWith<Json<Create{{ pascal_singular }}>>,
+{% else %}    Valid(Json(params)): Valid<Json<Create{{ pascal_singular }}>>,
+{% endif %}) -> Result<Response> {
     let item = ActiveModel {
         {% for f in fields -%}
         {{ f.field_name }}: Set({{ f.set_expr }}),
@@ -82,12 +83,14 @@ async fn update(
 {% if auth %}    _auth: auth::JWT,
 {% endif %}    State(ctx): State<AppContext>,
     Path(id): Path<i64>,
-    Json(params): Json<Update{{ pascal_singular }}>,
-) -> Result<Response> {
+{% if has_db_rules and not has_unique_rules %}    ValidWith(Json(params)): ValidWith<Json<Update{{ pascal_singular }}>>,
+{% else %}    Valid(Json(params)): Valid<Json<Update{{ pascal_singular }}>>,
+{% endif %}) -> Result<Response> {
     let Some(model) = Entity::find_by_id(id).one(&ctx.db).await? else {
         return Ok(not_found("{{ snake_singular }} not found"));
     };
-
+{% if has_unique_rules %}    params.validate_for(&ctx.db, id).await?;
+{% endif %}
     let mut item = model.into_active_model();
     {% for f in fields -%}
     item.{{ f.field_name }} = Set({{ f.set_expr }});

@@ -12,3 +12,5 @@ mod oauth;
 mod session;
 mod turbo;
 mod view_helpers;
+#[cfg(all(feature = "with-db", feature = "db-sqlite"))]
+mod validation;

@@ -99,6 +99,45 @@ impl From<ValidationErrors> for ModelValidationErrors {
     }
 }
 
+/// The key the `validator` crate files struct-level (`#[validate(schema(..))]`)
+/// errors under.
+const STRUCT_LEVEL_KEY: &str = "__all__";
+
+/// The key [`ModelValidationErrors::messages`] reports errors that belong to
+/// no single field under (Rails' `errors[:base]`).
+pub const BASE_FIELD: &str = "base";
+
+impl ModelValidationErrors {
+    /// The errors as display strings, per field: each error's `message`, or
+    /// its `code` when it has none. Errors that belong to no single field are
+    /// under [`BASE_FIELD`].
+    ///
+    /// This is the one wording of a validation failure: the `422` JSON body
+    /// and the errors flashed for an HTML form are both built from it.
+    #[must_use]
+    pub fn messages(&self) -> BTreeMap<String, Vec<String>> {
+        let mut out: BTreeMap<String, Vec<String>> = BTreeMap::new();
+        for (field, list) in &self.errors {
+            let field = if field == STRUCT_LEVEL_KEY {
+                BASE_FIELD
+            } else {
+                field.as_str()
+            };
+            out.entry(field.to_string()).or_default().extend(
+                list.iter()
+                    .map(|e| e.message.clone().unwrap_or_else(|| e.code.clone())),
+            );
+        }
+        out
+    }
+
+    /// `true` when no rule failed.
+    #[must_use]
+    pub fn is_empty(&self) -> bool {
+        self.errors.is_empty()
+    }
+}
+
 #[cfg(feature = "with-db")]
 impl From<ModelValidationErrors> for DbErr {
     fn from(errors: ModelValidationErrors) -> Self {
@@ -229,6 +268,35 @@ mod tests {
             }
             Ok(())
         }
+    }
+
+    #[test]
+    fn messages_use_the_message_then_the_code_and_rename_struct_level_errors() {
+        let error = |code: &str, message: Option<&str>| ValidationError {
+            code: code.to_string(),
+            message: message.map(str::to_string),
+            params: HashMap::new(),
+        };
+        let errors = ModelValidationErrors {
+            errors: BTreeMap::from([
+                (
+                    "title".to_string(),
+                    vec![error("length", Some("can't be blank")), error("ascii", None)],
+                ),
+                ("__all__".to_string(), vec![error("dates_out_of_order", None)]),
+            ]),
+        };
+        assert_eq!(
+            errors.messages(),
+            BTreeMap::from([
+                ("base".to_string(), vec!["dates_out_of_order".to_string()]),
+                (
+                    "title".to_string(),
+                    vec!["can't be blank".to_string(), "ascii".to_string()]
+                ),
+            ])
+        );
+        assert!(!errors.is_empty());
     }
 
     #[rstest]

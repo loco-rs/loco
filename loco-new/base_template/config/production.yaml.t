@@ -135,6 +135,12 @@ cache:
   {%- endif %}
 {%- endif %}
 
+# Error responses. A failed validation answers `422` with
+# `{ error, description, errors: { field: [messages] } }`. Remove this block
+# for the 1.x shape (`400` with `{ errors: { field: [{ code, message }] } }`).
+errors:
+  validation_response: unprocessable_entity
+
 # Initializers Configuration
 # initializers:
 #  oauth2:

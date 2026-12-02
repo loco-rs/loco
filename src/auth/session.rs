@@ -526,18 +526,7 @@ impl Session {
     ///
     /// When the flash data would no longer fit in a cookie.
     pub fn flash_errors(mut self, errors: &ModelValidationErrors) -> Result<Self> {
-        let map = errors
-            .errors
-            .iter()
-            .map(|(field, list)| {
-                let messages = list
-                    .iter()
-                    .map(|e| e.message.clone().unwrap_or_else(|| e.code.clone()))
-                    .collect();
-                (field.clone(), messages)
-            })
-            .collect();
-        self.flash_mut().e = map;
+        self.flash_mut().e = errors.messages();
         self.check_flash_size("flash_errors")?;
         Ok(self)
     }

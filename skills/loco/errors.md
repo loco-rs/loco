@@ -268,7 +268,10 @@ this table:
 | `X` does not implement `Task` | `cargo loco generate task <name>`, register in `Hooks::register_tasks` |
 | `X` does not implement `Authenticable` | implement `find_by_api_key` / `find_by_claims_key` on the user model |
 | `X` does not implement `SessionUser` | implement `find_by_session_id` on the user model |
-| `X` cannot be validated (`ValidatorTrait`) | `#[derive(Validate)]` on the type (`JsonValidate`, `FormValidate`, ...) |
+| `X` cannot be validated (`ValidatorTrait`) | `#[derive(Validate)]` on the type inside `Valid<Json<T>>` / `Valid<Form<T>>` / `Valid<Query<T>>` |
+| `X` has no database-backed rules: it does not implement `ValidateWith` | no database rules: use `Valid<..>` instead of `ValidWith<..>`. Otherwise `impl ValidateWith for X` (`recipes/endpoint.md`, "Rules that need the database") |
+| `X` cannot be wrapped in `Valid` / `ValidWith` (`ValidPayload`) | `Valid` wraps `Json<T>`, `Form<T>` or `Query<T>`, not the bare type |
+| use of deprecated `JsonValidate` / `FormValidate` / `QueryValidate` (a warning) | `Valid<Json<T>>` / `Valid<Form<T>>` / `Valid<Query<T>>` |
 | `X` does not implement `Validatable` | implement `validator()` returning a boxed `Validate` value |
 | `X` does not implement `Mailer` / `Notifier` / `ViewRenderer` / `TenantEntity` / `WebhookSource` / `OAuthHandler` | implement the trait; the `note:` line says where it plugs in |
 

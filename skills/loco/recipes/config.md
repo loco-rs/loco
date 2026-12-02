@@ -200,6 +200,22 @@ The general rule: if a subsystem "isn't working" and nothing is logged, check
 that its block exists in the `config/<env>.yaml` for the environment you are
 actually running — including `config/test.yaml`.
 
+## Error responses: `errors:`
+
+```yaml
+errors:
+  # unprocessable_entity: 422 with { error, description, errors: { field: [messages] } }
+  # legacy (the default when the block is absent): 400 with the 1.x body
+  validation_response: unprocessable_entity
+```
+
+This picks the status and body of every failed validation: `Valid` /
+`ValidWith` rejections and `ModelError::Validation` alike. `loco new` writes
+`unprocessable_entity` into all three environments; an app upgraded from 1.x
+has no block and keeps its `400` until it adds one. Set it the same in
+`test.yaml` as in production, or request tests assert a status production
+does not send. See `recipes/endpoint.md`, "What the caller gets".
+
 ## Rules
 
 - No `std::env::var` in application code. If you are about to write it, the

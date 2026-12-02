@@ -354,7 +354,7 @@ any*. Know what you get before you add a `match`:
 |---|---|---|
 | `ModelError::EntityNotFound` | **404** | `{"error": "not_found", ...}` |
 | `ModelError::EntityAlreadyExists` | **409** | `{"error": "conflict", ...}` |
-| `ModelError::Validation(..)` | **400** | the per-field validation errors |
+| `ModelError::Validation(..)` | **422** or **400** | the per-field validation errors; see "What the caller gets" below |
 | `ModelError::DbErr`, `Jwt`, `Any`, `Message` | **500** | generic; details are not leaked |
 
 ```rust
@@ -378,16 +378,147 @@ common form of redundant error handling in a Loco handler.
 
 ## Params
 
-Define a params struct, derive `Deserialize`, and extract it. Validation belongs
-on the model (`Validatable`), not as inline `if` checks in the handler.
+Define a params struct, derive `Deserialize`, and extract it.
 
 ```rust
 #[derive(Debug, Deserialize)]
-pub struct CreateParams {
-    pub title: String,
-    pub content: String,
+pub struct ListParams {
+    pub page: Option<u64>,
 }
 ```
+
+## Validating input
+
+Wrap the extractor in `Valid`: the body is parsed, then its `validator` rules
+run, and the handler only sees a value that passed. Rails' strong params plus
+`validates`, Laravel's `FormRequest`.
+
+```rust no-syntax-check="handler fragment; the model is the app's"
+#[derive(Debug, Deserialize, Validate)]
+pub struct CreatePost {
+    #[validate(length(min = 1, message = "can't be blank"))]
+    pub title: String,
+    pub slug: String,
+    pub category_id: i64,
+}
+
+async fn create(
+    State(ctx): State<AppContext>,
+    Valid(Json(params)): Valid<Json<CreatePost>>,
+) -> Result<Response> {
+    let post = posts::Model::create(&ctx.db, &params).await?;
+    format::json(PostResponse::from(post))
+}
+```
+
+`Valid<Json<T>>`, `Valid<Form<T>>` and `Valid<Query<T>>` all work; the inner
+extractor decides where the data comes from.
+
+### Rules that need the database
+
+"This slug is taken" and "that category exists" cannot be `validator`
+attributes: those are synchronous and cannot see the database. Put them in
+`ValidateWith` and extract with `ValidWith`:
+
+```rust no-syntax-check="fragment; the entities are the app's"
+impl ValidateWith for CreatePost {
+    async fn validate_with(&self, rules: &mut Rules<'_>) -> Result<()> {
+        rules.unique("slug", posts::Column::Slug, self.slug.as_str()).await?;
+        rules.exists("category_id", categories::Column::Id, self.category_id).await?;
+        Ok(())
+    }
+}
+
+async fn create(
+    State(ctx): State<AppContext>,
+    ValidWith(Json(params)): ValidWith<Json<CreatePost>>,
+) -> Result<Response> { /* ... */ }
+```
+
+- The `validator` rules run first; the database rules only run when those
+  pass, so a blank form costs no query.
+- `rules.add("field", "message")` records a failure from a check of your own;
+  `rules.db()` is the connection.
+- An update must not collide with itself, and the id is in the path, which a
+  body extractor cannot see. Run that rule in the handler:
+
+  ```rust no-syntax-check="handler fragment"
+  let mut rules = Rules::new(&ctx.db);
+  rules
+      .unique_except("slug", posts::Column::Slug, params.slug.as_str(), posts::Column::Id, id)
+      .await?;
+  rules.finish()?;
+  ```
+- `unique` is a courtesy to the caller, not the guarantee: two requests can
+  both pass it. **Keep the unique index.** The request that loses the race
+  gets `ModelError::EntityAlreadyExists` (`409`) from the insert.
+- A hand-written `Entity::find().filter(..).count()` in a handler to check
+  uniqueness is the smell this replaces.
+- `ValidWith<Json<T>>` on a type without `ValidateWith` does not compile; the
+  message says to use `Valid`.
+
+`cargo loco generate scaffold posts title:string! slug:string^ category:references`
+writes all of this: `string!`/`text!` become the blank rule, `^` becomes
+`unique` (and `unique_except` on update), `references` becomes `exists`.
+
+### What the caller gets
+
+Set by `errors.validation_response` in `config/<env>.yaml` (`loco new` writes
+`unprocessable_entity`):
+
+| `validation_response` | Status | Body |
+|---|---|---|
+| `unprocessable_entity` | **422** | `{"error":"unprocessable_entity","description":"Validation failed","errors":{"title":["can't be blank"]}}` |
+| `legacy` (the default when the key is absent) | **400** | `{"errors":{"title":[{"code":"length","message":"can't be blank"}]}}` |
+
+The same shape answers `ModelError::Validation` from a model's `Validatable`,
+so input rules and model rules look alike to a client. A struct-level
+(`#[validate(schema(..))]`) failure is keyed `base`. A body that cannot be
+parsed at all is not a validation failure: it keeps axum's status and
+`{"error":"Bad Request"}`.
+
+Model invariants still belong on the model (`Validatable`, P3). `Valid` is for
+the shape of the request; do not restate a model rule on the params struct
+unless the caller needs the message before the insert.
+
+### HTML forms
+
+An HTML handler should redirect back with the errors, not answer JSON. Take
+the extractor as a `Result` and flash the rejection (`auth_session` feature):
+
+```rust no-syntax-check="handler fragment; Session and the model are the app's"
+async fn create(
+    State(ctx): State<AppContext>,
+    session: Session,
+    form: Result<Valid<Form<PostParams>>, Invalid>,
+) -> Result<Response> {
+    let Valid(Form(params)) = match form {
+        Ok(valid) => valid,
+        Err(invalid) => {
+            return Ok((invalid.flash(session)?, format::redirect("/posts/new")?).into_response())
+        }
+    };
+    let post = posts::Model::create(&ctx.db, &params).await?;
+    Ok((
+        session.flash("notice", "Post created")?,
+        format::redirect(&format!("/posts/{}", post.id))?,
+    )
+        .into_response())
+}
+```
+
+`Invalid::flash` is `flash_errors` plus `flash_input` (see "Forms: post,
+redirect, flash" above), so the page shows `field_errors(name="title")` and
+refills `old(name="title")`. A form that could not be parsed flashes one
+`base` error. A database rule that could not be checked is returned as the
+error it is (`500`), not flashed.
+
+### The 1.x extractors
+
+`JsonValidate`, `FormValidate`, `QueryValidate` and their `*WithMessage`
+variants are deprecated: `JsonValidateWithMessage<T>` is `Valid<Json<T>>`. The
+plain ones answered a bare `400` with no field detail; `Valid` always reports
+the fields.
 
 ## Check your work
 

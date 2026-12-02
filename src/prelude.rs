@@ -56,6 +56,8 @@ pub use crate::controller::extractor::webhook::{SignedWebhook, WebhookSource};
 // apps using it see the deprecation note at their use site.
 #[allow(deprecated)]
 pub use crate::controller::extractor::shared_store::SharedStore;
+// Deprecated in favour of `Valid<Json<T>>`; in the prelude until 2.0.
+#[allow(deprecated)]
 pub use crate::controller::extractor::validate::{JsonValidate, JsonValidateWithMessage};
 #[cfg(feature = "auth_session")]
 pub use crate::controller::middleware::forgery_protection::CsrfToken;
@@ -109,6 +111,9 @@ pub mod model {
 #[cfg(feature = "testing-core")]
 pub use crate::testing::prelude::*;
 
+pub use crate::controller::extractor::valid::{Invalid, Valid};
+#[cfg(feature = "with-db")]
+pub use crate::controller::extractor::valid::{Rules, ValidWith, ValidateWith};
 // Typed access to what the app registered: `Service(svc): Service<Arc<Svc>>`,
 // `Settings(s): Settings<AppSettings>`, `Db(db): Db`.
 #[cfg(feature = "with-db")]

@@ -111,7 +111,8 @@ To read a stashed value from inside a handler, use the extractor of the same nam
 - `controller::middleware::remote_ip::RemoteIP` — computed-client-IP extractor
 - `controller::middleware::MiddlewareStackExt` — the `insert_before` / `insert_after` / `replace` / `delete` helpers for editing the default middleware stack inside `Hooks::middlewares` (see the [middleware catalog](/docs/reference/middleware))
 - `controller::extractor::shared_store::SharedStore` — the DI extractor (see above)
-- `controller::extractor::validate::{JsonValidate, JsonValidateWithMessage}` — validating-body extractors
+- `controller::extractor::valid::{Valid, Invalid}` and, with a database, `{ValidWith, ValidateWith, Rules}` — validating extractors
+- `controller::extractor::validate::{JsonValidate, JsonValidateWithMessage}` — the deprecated 1.x validating extractors
 - `controller::views::{engines::TeraView, ViewEngine, ViewRenderer}`
 - `controller::{Json, Routes}`
 

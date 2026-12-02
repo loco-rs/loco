@@ -151,6 +151,92 @@ fn frontend_initial_value(col: &Column, input_kind: &str) -> String {
     }
 }
 
+/// The `validator` attribute a column gets on `Create<X>`/`Update<X>`, with
+/// its indentation and trailing newline, or `None`.
+///
+/// Only one rule can be inferred from the column DSL without guessing: a
+/// non-null `string`/`text` must not be blank. Rails makes the same call with
+/// `null: false` + `validates :title, presence: true`.
+fn validate_attr(col: &Column) -> Option<&'static str> {
+    let required_text = matches!(
+        col.kind,
+        ColumnKind::Scalar(ScalarType::String | ScalarType::Text)
+    ) && !col.nullable;
+    required_text.then_some("#[validate(length(min = 1, message = \"can't be blank\"))]")
+}
+
+/// How a DTO field is handed to `Rules::unique` as an
+/// `Into<sea_orm::sea_query::Value>`: borrowed for strings and enums, by
+/// value for `Copy` types, cloned for the rest.
+fn unique_value_expr(scalar: &ScalarType, field_name: &str) -> String {
+    match scalar {
+        ScalarType::String | ScalarType::Text | ScalarType::Enum { .. } => {
+            format!("self.{field_name}.as_str()")
+        }
+        ScalarType::Json
+        | ScalarType::Jsonb
+        | ScalarType::Blob
+        | ScalarType::VarBinary { .. }
+        | ScalarType::BinaryLen { .. } => format!("self.{field_name}.clone()"),
+        _ => format!("self.{field_name}"),
+    }
+}
+
+/// The database-backed rules the column DSL implies, as the bodies of the
+/// generated `validate_with` (create) and its update counterpart:
+///
+/// - `string^` (unique) → `Rules::unique`, and `Rules::unique_except` on
+///   update so a row does not collide with itself;
+/// - `references` → `Rules::exists` against the target's `id`.
+///
+/// Each returned string is zero or more statements indented for a method
+/// body, every line ending in a newline. The `bool` is whether any of them
+/// is a uniqueness rule, which is what makes update need the row id.
+fn db_rules(columns: &[Column]) -> (String, String, bool) {
+    const INDENT: &str = "        ";
+    let mut create: Vec<String> = Vec::new();
+    let mut update: Vec<String> = Vec::new();
+    let mut has_unique = false;
+
+    for col in columns {
+        match &col.kind {
+            ColumnKind::Scalar(scalar) if col.unique => {
+                has_unique = true;
+                let field = &col.name;
+                let column = field.to_upper_camel_case();
+                let value = unique_value_expr(scalar, field);
+                create.push(format!(
+                    "{INDENT}rules.unique(\"{field}\", Column::{column}, {value}).await?;\n"
+                ));
+                update.push(format!(
+                    "{INDENT}rules\n{INDENT}    .unique_except(\"{field}\", Column::{column}, \
+                     {value}, Column::Id, id)\n{INDENT}    .await?;\n"
+                ));
+            }
+            ColumnKind::Reference { target, fk_field } => {
+                let field = fk_field.clone().unwrap_or_else(|| format!("{target}_id"));
+                let table = heck::ToSnakeCase::to_snake_case(target.to_plural().as_str());
+                let column = format!("crate::models::_entities::{table}::Column::Id");
+                let rule = if col.nullable {
+                    format!(
+                        "{INDENT}if let Some(value) = self.{field} {{\n{INDENT}    \
+                         rules.exists(\"{field}\", {column}, value).await?;\n{INDENT}}}\n"
+                    )
+                } else {
+                    format!(
+                        "{INDENT}rules\n{INDENT}    .exists(\"{field}\", {column}, \
+                         self.{field})\n{INDENT}    .await?;\n"
+                    )
+                };
+                create.push(rule.clone());
+                update.push(rule);
+            }
+            _ => {}
+        }
+    }
+    (create.concat(), update.concat(), has_unique)
+}
+
 /// Builds the per-column template context for one user column (`fields` in
 /// the DTO/controller/frontend templates), plus the enum definition it
 /// carries when it's an enum column.
@@ -213,6 +299,7 @@ fn build_field(col: &Column, pascal_singular: &str) -> (Value, Option<Value>) {
             "field_name": field_name,
             "rust_type": rust_type,
             "ts_override": Value::Null,
+            "validate_attr": Value::Null,
             "from_expr": from_expr,
             "set_expr": set_expr,
             "label": label,
@@ -240,6 +327,7 @@ fn build_field(col: &Column, pascal_singular: &str) -> (Value, Option<Value>) {
         "field_name": field_name,
         "rust_type": col.dto_rust_type(),
         "ts_override": col.ts_type(),
+        "validate_attr": validate_attr(col),
         "from_expr": format!("m.{field_name}"),
         "set_expr": format!("params.{field_name}"),
         "label": label,
@@ -312,6 +400,9 @@ fn build_api_context(
     // *other* field. Falls back to the first column at all when no bare
     // `string` column exists, so the template always has something to head
     // the page with.
+    let (create_rules, update_rules, has_unique_rules) = db_rules(columns);
+    let has_db_rules = !create_rules.is_empty();
+
     let title_field_name = columns
         .iter()
         .find(|c| matches!(c.kind, ColumnKind::Scalar(ScalarType::String)))
@@ -383,6 +474,10 @@ fn build_api_context(
         "prelude_use": prelude_use,
         "fields": fields,
         "enums": enums,
+        "has_db_rules": has_db_rules,
+        "has_unique_rules": has_unique_rules,
+        "create_rules": create_rules,
+        "update_rules": update_rules,
         "title_field_name": title_field_name,
         "frontend_imports_injection": frontend_imports_injection,
         "frontend_routes_injection": frontend_routes_injection,

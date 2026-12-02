@@ -6,9 +6,13 @@ injections:
   append: true
   content: "pub mod {{ snake_plural }};"
 ---
-{% if prelude_use %}{{ prelude_use }}
+{% if has_db_rules %}use loco_rs::prelude::{Rules, ValidateWith};
+{% endif %}{% if prelude_use %}{{ prelude_use }}
+{% endif %}{% if has_unique_rules %}use sea_orm::DatabaseConnection;
 {% endif %}use ts_rs::TS;
-
+{% if has_unique_rules %}
+use crate::models::_entities::{{ snake_plural }}::Column;
+{% endif %}
 {% for e in enums %}#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize, TS)]
 {% if frontend %}#[ts(export, export_to = "../frontend/src/bindings/")]
 {% endif %}#[serde(rename_all = "snake_case")]
@@ -59,16 +63,50 @@ impl From<crate::models::_entities::{{ snake_plural }}::Model> for {{ pascal_sin
     }
 }
 
-#[derive(serde::Serialize, serde::Deserialize, TS)]
+// The `validate` rules run in the handler's `Valid`/`ValidWith` extractor,
+// before the handler body. Add your own next to the generated ones.
+#[derive(serde::Serialize, serde::Deserialize, validator::Validate, TS)]
 {% if frontend %}#[ts(export, export_to = "../frontend/src/bindings/")]
 {% endif %}pub struct Create{{ pascal_singular }} {
-{% for f in fields %}{% if f.ts_override %}    #[ts(type = "{{ f.ts_override }}")]
+{% for f in fields %}{% if f.validate_attr %}    {{ f.validate_attr }}
+{% endif %}{% if f.ts_override %}    #[ts(type = "{{ f.ts_override }}")]
 {% endif %}    pub {{ f.field_name }}: {{ f.rust_type }},
 {% endfor %}}
 
-#[derive(serde::Serialize, serde::Deserialize, TS)]
+#[derive(serde::Serialize, serde::Deserialize, validator::Validate, TS)]
 {% if frontend %}#[ts(export, export_to = "../frontend/src/bindings/")]
 {% endif %}pub struct Update{{ pascal_singular }} {
-{% for f in fields %}{% if f.ts_override %}    #[ts(type = "{{ f.ts_override }}")]
+{% for f in fields %}{% if f.validate_attr %}    {{ f.validate_attr }}
+{% endif %}{% if f.ts_override %}    #[ts(type = "{{ f.ts_override }}")]
 {% endif %}    pub {{ f.field_name }}: {{ f.rust_type }},
 {% endfor %}}
+{% if has_db_rules %}
+// Rules that need the database. They run after the `validate` rules pass.
+// A uniqueness rule is a courtesy to the caller: keep the unique index, which
+// is what holds when two requests race.
+impl ValidateWith for Create{{ pascal_singular }} {
+    async fn validate_with(&self, rules: &mut Rules<'_>) -> loco_rs::Result<()> {
+{{ create_rules }}        Ok(())
+    }
+}
+{% if has_unique_rules %}
+impl Update{{ pascal_singular }} {
+    /// The database rules for updating row `id`. The id comes from the path,
+    /// which an extractor for the body cannot see, so the handler calls this.
+    ///
+    /// # Errors
+    ///
+    /// `Error::Validation` when a rule fails; the query's error when it
+    /// cannot be checked.
+    pub async fn validate_for(&self, db: &DatabaseConnection, id: i64) -> loco_rs::Result<()> {
+        let mut rules = Rules::new(db);
+{{ update_rules }}        Ok(rules.finish()?)
+    }
+}
+{% else %}
+impl ValidateWith for Update{{ pascal_singular }} {
+    async fn validate_with(&self, rules: &mut Rules<'_>) -> loco_rs::Result<()> {
+{{ update_rules }}        Ok(())
+    }
+}
+{% endif %}{% endif %}

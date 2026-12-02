@@ -57,7 +57,7 @@ async fn get_one(
 async fn create(
     _auth: auth::JWT,
     State(ctx): State<AppContext>,
-    Json(params): Json<CreatePost>,
+    Valid(Json(params)): Valid<Json<CreatePost>>,
 ) -> Result<Response> {
     let item = ActiveModel {
         title: Set(params.title),
@@ -77,7 +77,7 @@ async fn update(
     _auth: auth::JWT,
     State(ctx): State<AppContext>,
     Path(id): Path<i64>,
-    Json(params): Json<UpdatePost>,
+    Valid(Json(params)): Valid<Json<UpdatePost>>,
 ) -> Result<Response> {
     let Some(model) = Entity::find_by_id(id).one(&ctx.db).await? else {
         return Ok(not_found("post not found"));

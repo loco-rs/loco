@@ -1,3 +1,6 @@
+// `JsonValidate` is deprecated; this case is about its trait bound.
+#![allow(deprecated)]
+
 use axum::extract::FromRequest;
 use loco_rs::controller::extractor::validate::JsonValidate;
 use serde::Deserialize;

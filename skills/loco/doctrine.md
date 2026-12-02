@@ -236,6 +236,10 @@ while the controller is 80 lines, the design is inverted.
 (`self.validate()?`) and to fill derived fields (`pid`, `api_key`). Do not
 duplicate a rule inline in a handler that the model already enforces.
 
+The shape of a request is checked at the edge instead: `Valid<Json<T>>` runs the
+params struct's `validator` rules before the handler body, and `ValidWith` adds
+rules that need the database (`recipes/endpoint.md`, "Validating input").
+
 ### P4 — Config, not environment
 
 `config/<env>.yaml` → `ctx.config`. No `std::env::var` in application code.
@@ -277,3 +281,6 @@ If you produce any of these, the code is not idiomatic Loco:
 12. `ctx.config.settings::<T>()` in a handler → `Settings<T>` (parsed once,
     validated in `after_context`).
 13. `ctx.shared_store.get::<T>().ok_or(..)` in a handler → `Service<T>`.
+14. A hand-rolled uniqueness or existence query in a handler
+    (`Entity::find().filter(..).count()` before an insert) → `Rules::unique` /
+    `Rules::exists` in a `ValidateWith` impl, extracted with `ValidWith`.

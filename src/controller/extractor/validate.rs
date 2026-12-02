@@ -1,3 +1,9 @@
+//! The 1.x validating extractors, deprecated in favour of
+//! [`Valid`](super::valid::Valid). They keep working until 2.0.
+// The extractors are deprecated for apps; this module still implements and
+// tests them.
+#![allow(deprecated)]
+
 use crate::validation::ValidatorTrait;
 use axum::extract::{Form, FromRequest, Json, Query, Request};
 use serde::de::DeserializeOwned;
@@ -37,6 +43,10 @@ use crate::Error;
 /// }
 /// ```
 
+#[deprecated(
+    since = "1.5.0",
+    note = "use `Valid<Json<T>>` (or `Valid<Form<T>>` / `Valid<Query<T>>`); see recipes/endpoint.md"
+)]
 #[derive(Debug, Clone, Copy, Default)]
 pub struct JsonValidateWithMessage<T>(pub T);
 
@@ -68,6 +78,10 @@ pub struct JsonValidateWithMessage<T>(pub T);
 /// }
 /// ```
 
+#[deprecated(
+    since = "1.5.0",
+    note = "use `Valid<Json<T>>` (or `Valid<Form<T>>` / `Valid<Query<T>>`); see recipes/endpoint.md"
+)]
 #[derive(Debug, Clone, Copy, Default)]
 pub struct FormValidateWithMessage<T>(pub T);
 
@@ -100,6 +114,10 @@ pub struct FormValidateWithMessage<T>(pub T);
 /// }
 /// ```
 
+#[deprecated(
+    since = "1.5.0",
+    note = "use `Valid<Json<T>>` (or `Valid<Form<T>>` / `Valid<Query<T>>`); see recipes/endpoint.md"
+)]
 #[derive(Debug, Clone, Copy, Default)]
 pub struct JsonValidate<T>(pub T);
 
@@ -131,6 +149,10 @@ pub struct JsonValidate<T>(pub T);
 /// }
 /// ```
 
+#[deprecated(
+    since = "1.5.0",
+    note = "use `Valid<Json<T>>` (or `Valid<Form<T>>` / `Valid<Query<T>>`); see recipes/endpoint.md"
+)]
 #[derive(Debug, Clone, Copy, Default)]
 pub struct FormValidate<T>(pub T);
 
@@ -162,6 +184,10 @@ pub struct FormValidate<T>(pub T);
 /// }
 /// ```
 
+#[deprecated(
+    since = "1.5.0",
+    note = "use `Valid<Json<T>>` (or `Valid<Form<T>>` / `Valid<Query<T>>`); see recipes/endpoint.md"
+)]
 #[derive(Debug, Clone, Copy, Default)]
 pub struct QueryValidateWithMessage<T>(pub T);
 
@@ -194,6 +220,10 @@ pub struct QueryValidateWithMessage<T>(pub T);
 /// }
 /// ```
 
+#[deprecated(
+    since = "1.5.0",
+    note = "use `Valid<Json<T>>` (or `Valid<Form<T>>` / `Valid<Query<T>>`); see recipes/endpoint.md"
+)]
 #[derive(Debug, Clone, Copy, Default)]
 pub struct QueryValidate<T>(pub T);
 
