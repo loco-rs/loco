@@ -48,7 +48,7 @@ use super::{ModelError, ModelResult};
 #[diagnostic::on_unimplemented(
     message = "`{Self}` does not implement `TenantEntity`",
     label = "this entity must implement `TenantEntity`",
-    note = "implement `TenantEntity` for the entity, naming its tenant column and `TenantId` type",
+    note = "implement `TenantEntity` for the entity, naming its tenant column and `TenantId` type"
 )]
 pub trait TenantEntity: EntityTrait {
     /// The value type stored in the entity's tenant column.

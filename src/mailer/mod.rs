@@ -125,7 +125,7 @@ impl Default for MailerOpts {
 #[diagnostic::on_unimplemented(
     message = "`{Self}` does not implement `Mailer`",
     label = "this type must implement `Mailer`",
-    note = "generate one with `cargo loco generate mailer <name>`; it provides the `Mailer` impl and its templates",
+    note = "generate one with `cargo loco generate mailer <name>`; it provides the `Mailer` impl and its templates"
 )]
 pub trait Mailer {
     /// Returns default options for the mailer.

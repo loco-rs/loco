@@ -188,7 +188,7 @@ pub struct OAuthFailure {
 #[diagnostic::on_unimplemented(
     message = "`{Self}` does not implement `OAuthHandler`",
     label = "this type must implement `OAuthHandler`",
-    note = "implement `OAuthHandler` to find or create the user for an identity and return their session id",
+    note = "implement `OAuthHandler` to find or create the user for an identity and return their session id"
 )]
 pub trait OAuthHandler: Send + Sync + 'static {
     /// Find or create the user for `identity` and return their session id.

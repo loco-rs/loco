@@ -21,7 +21,7 @@ pub mod pagination;
 #[diagnostic::on_unimplemented(
     message = "`{Self}` does not implement `ViewRenderer`",
     label = "this type must implement `ViewRenderer`",
-    note = "implement `render` on your view engine type and insert it in an initializer (see `src/initializers/view_engine.rs`)",
+    note = "implement `render` on your view engine type and insert it in an initializer (see `src/initializers/view_engine.rs`)"
 )]
 pub trait ViewRenderer {
     /// Render a view template located by `key`

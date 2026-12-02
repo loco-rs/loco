@@ -451,7 +451,7 @@ impl AppContextBuilder {
 #[diagnostic::on_unimplemented(
     message = "`{Self}` does not implement `Hooks`",
     label = "the app type passed here must implement `Hooks`",
-    note = "`Hooks` is implemented once for your app struct in `src/app.rs` (`loco new` writes it); pass that type, e.g. `create_app::<App>`",
+    note = "`Hooks` is implemented once for your app struct in `src/app.rs` (`loco new` writes it); pass that type, e.g. `create_app::<App>`"
 )]
 pub trait Hooks: Send {
     /// Defines the composite app version
@@ -643,7 +643,7 @@ pub trait Hooks: Send {
 #[diagnostic::on_unimplemented(
     message = "`{Self}` does not implement `Initializer`",
     label = "this type must implement `Initializer`",
-    note = "implement `Initializer` (`name` and the hooks you need) on a struct, then return it from `Hooks::initializers` in `src/app.rs`",
+    note = "implement `Initializer` (`name` and the hooks you need) on a struct, then return it from `Hooks::initializers` in `src/app.rs`"
 )]
 pub trait Initializer: Sync + Send {
     /// The initializer name or identifier

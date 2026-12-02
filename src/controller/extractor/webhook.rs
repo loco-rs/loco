@@ -81,7 +81,7 @@ const DEFAULT_PREFIX: &str = "sha256=";
 #[diagnostic::on_unimplemented(
     message = "`{Self}` does not implement `WebhookSource`",
     label = "this type must implement `WebhookSource`",
-    note = "implement `WebhookSource` with a `NAME` matching the key under `webhooks:` in your config",
+    note = "implement `WebhookSource` with a `NAME` matching the key under `webhooks:` in your config"
 )]
 pub trait WebhookSource: Send + Sync + 'static {
     /// Key under `webhooks:` in the app config.
