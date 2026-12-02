@@ -1,0 +1,30 @@
+error[E0277]: `Comment` is not part of this query (scope `(Post, User)`); join it or use a relation condition
+ --> tests/ui/p3_third_table_after_join.rs:5:51
+  |
+5 |     let _ = Post::query().join(Post::user).filter(Comment::body.eq("x"));
+  |                                            ------ ^^^^^^^^^^^^^^^^^^^^^ this condition or expression reads `Comment`, which the query does not
+  |                                            |
+  |                                            required by a bound introduced by this call
+  |
+help: the trait `Within<(Post, User), _>` is not implemented for `Comment`
+ --> tests/ui/support/models.rs
+  |
+  | pub struct Comment {
+  | ^^^^^^^^^^^^^^^^^^
+help: the trait `Within<S, loco_orm::scope::Both<I, J>>` is implemented for `(X, Y)`
+ --> src/scope.rs
+  |
+  | / impl<S, X, Y, I, J> Within<S, Both<I, J>> for (X, Y)
+  | | where
+  | |     X: Within<S, I>,
+  | |     Y: Within<S, J>,
+  | |____________________^
+  = note: required for `Cond<Comment>` to implement `IntoCond<(Post, User), _>`
+note: required by a bound in `Query::<M, S, L>::filter`
+ --> src/query.rs
+  |
+  |     pub fn filter<C, I>(mut self, condition: C) -> Self
+  |            ------ required by a bound in this associated function
+  |     where
+  |         C: IntoCond<S, I>,
+  |            ^^^^^^^^^^^^^^ required by this bound in `Query::<M, S, L>::filter`

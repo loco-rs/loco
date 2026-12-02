@@ -51,10 +51,12 @@ impl<M: Model> Scope for M {
     type Plus<N> = (M, N);
 }
 
+#[diagnostic::do_not_recommend]
 impl<S> Within<S, NoScope> for () {
     type Null = NotNull;
 }
 
+#[diagnostic::do_not_recommend]
 impl<S, T, I> Within<S, InAgg<I>> for Agg<T>
 where
     T: Within<S, I>,

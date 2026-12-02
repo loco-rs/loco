@@ -4,8 +4,8 @@
 use std::time::Duration;
 
 use crate::ast::Statement;
+use crate::error::Dialect;
 use crate::error::{DatabaseError, Error, Phase, Result, TimeoutSource, Violation};
-use crate::exec::Dialect;
 use crate::types::{Date, Decimal, NaiveDateTime, Time, Timestamp, Uuid};
 
 #[cfg(feature = "postgres")]
@@ -15,7 +15,7 @@ mod sqlite;
 
 /// What the driver needs to open a pool.
 #[derive(Clone, Debug)]
-pub(crate) struct PoolConfig {
+pub struct PoolConfig {
     pub url: String,
     pub max_connections: u32,
     pub min_connections: u32,
@@ -26,7 +26,7 @@ pub(crate) struct PoolConfig {
 }
 
 /// The dialect a URL names.
-pub(crate) fn dialect_of(url: &str) -> Result<Dialect> {
+pub fn dialect_of(url: &str) -> Result<Dialect> {
     if url.starts_with("sqlite:") {
         Ok(Dialect::Sqlite)
     } else if url.starts_with("postgres:") || url.starts_with("postgresql:") {
@@ -40,11 +40,13 @@ pub(crate) fn dialect_of(url: &str) -> Result<Dialect> {
 
 #[allow(dead_code)]
 fn disabled(feature: &'static str) -> Error {
-    Error::Configuration(format!("loco-orm was built without the `{feature}` feature"))
+    Error::Configuration(format!(
+        "loco-orm was built without the `{feature}` feature"
+    ))
 }
 
 /// A connection pool.
-pub(crate) enum Pool {
+pub enum Pool {
     #[cfg(feature = "sqlite")]
     Sqlite(sqlx::SqlitePool),
     #[cfg(feature = "postgres")]
@@ -52,7 +54,7 @@ pub(crate) enum Pool {
 }
 
 /// One pooled connection.
-pub(crate) enum Conn {
+pub enum Conn {
     #[cfg(feature = "sqlite")]
     Sqlite(sqlx::pool::PoolConnection<sqlx::Sqlite>),
     #[cfg(feature = "postgres")]
@@ -60,7 +62,7 @@ pub(crate) enum Conn {
 }
 
 /// An open transaction. Dropping it rolls back.
-pub(crate) enum Tx {
+pub enum Tx {
     #[cfg(feature = "sqlite")]
     Sqlite(sqlx::Transaction<'static, sqlx::Sqlite>),
     #[cfg(feature = "postgres")]
@@ -68,14 +70,14 @@ pub(crate) enum Tx {
 }
 
 impl Pool {
-    pub(crate) async fn connect(config: &PoolConfig) -> Result<Pool> {
+    pub(crate) async fn connect(config: &PoolConfig) -> Result<Self> {
         match dialect_of(&config.url)? {
             #[cfg(feature = "sqlite")]
-            Dialect::Sqlite => Ok(Pool::Sqlite(sqlite::connect(config).await?)),
+            Dialect::Sqlite => Ok(Self::Sqlite(sqlite::connect(config).await?)),
             #[cfg(not(feature = "sqlite"))]
             Dialect::Sqlite => Err(disabled("sqlite")),
             #[cfg(feature = "postgres")]
-            Dialect::Postgres => Ok(Pool::Postgres(postgres::connect(config).await?)),
+            Dialect::Postgres => Ok(Self::Postgres(postgres::connect(config).await?)),
             #[cfg(not(feature = "postgres"))]
             Dialect::Postgres => Err(disabled("postgres")),
         }
@@ -84,30 +86,34 @@ impl Pool {
     pub(crate) async fn fetch(&self, statement: Statement) -> Result<Vec<Row>> {
         match self {
             #[cfg(feature = "sqlite")]
-            Pool::Sqlite(pool) => sqlite::fetch(pool, statement).await,
+            Self::Sqlite(pool) => sqlite::fetch(pool, statement).await,
             #[cfg(feature = "postgres")]
-            Pool::Postgres(pool) => postgres::fetch(pool, statement).await,
+            Self::Postgres(pool) => postgres::fetch(pool, statement).await,
         }
     }
 
     pub(crate) async fn execute(&self, statement: Statement) -> Result<u64> {
         match self {
             #[cfg(feature = "sqlite")]
-            Pool::Sqlite(pool) => sqlite::execute(pool, statement).await,
+            Self::Sqlite(pool) => sqlite::execute(pool, statement).await,
             #[cfg(feature = "postgres")]
-            Pool::Postgres(pool) => postgres::execute(pool, statement).await,
+            Self::Postgres(pool) => postgres::execute(pool, statement).await,
         }
     }
 
     pub(crate) async fn acquire(&self) -> Result<Conn> {
         match self {
             #[cfg(feature = "sqlite")]
-            Pool::Sqlite(pool) => {
-                Ok(Conn::Sqlite(pool.acquire().await.map_err(|e| translate(e, Dialect::Sqlite))?))
-            }
+            Self::Sqlite(pool) => Ok(Conn::Sqlite(
+                pool.acquire()
+                    .await
+                    .map_err(|e| translate(e, Dialect::Sqlite))?,
+            )),
             #[cfg(feature = "postgres")]
-            Pool::Postgres(pool) => Ok(Conn::Postgres(
-                pool.acquire().await.map_err(|e| translate(e, Dialect::Postgres))?,
+            Self::Postgres(pool) => Ok(Conn::Postgres(
+                pool.acquire()
+                    .await
+                    .map_err(|e| translate(e, Dialect::Postgres))?,
             )),
         }
     }
@@ -115,22 +121,26 @@ impl Pool {
     pub(crate) async fn begin(&self) -> Result<Tx> {
         match self {
             #[cfg(feature = "sqlite")]
-            Pool::Sqlite(pool) => {
-                Ok(Tx::Sqlite(pool.begin().await.map_err(|e| translate(e, Dialect::Sqlite))?))
-            }
+            Self::Sqlite(pool) => Ok(Tx::Sqlite(
+                pool.begin()
+                    .await
+                    .map_err(|e| translate(e, Dialect::Sqlite))?,
+            )),
             #[cfg(feature = "postgres")]
-            Pool::Postgres(pool) => {
-                Ok(Tx::Postgres(pool.begin().await.map_err(|e| translate(e, Dialect::Postgres))?))
-            }
+            Self::Postgres(pool) => Ok(Tx::Postgres(
+                pool.begin()
+                    .await
+                    .map_err(|e| translate(e, Dialect::Postgres))?,
+            )),
         }
     }
 
     pub(crate) async fn close(&self) {
         match self {
             #[cfg(feature = "sqlite")]
-            Pool::Sqlite(pool) => pool.close().await,
+            Self::Sqlite(pool) => pool.close().await,
             #[cfg(feature = "postgres")]
-            Pool::Postgres(pool) => pool.close().await,
+            Self::Postgres(pool) => pool.close().await,
         }
     }
 
@@ -138,9 +148,9 @@ impl Pool {
     pub(crate) fn status(&self) -> (u32, usize) {
         match self {
             #[cfg(feature = "sqlite")]
-            Pool::Sqlite(pool) => (pool.size(), pool.num_idle()),
+            Self::Sqlite(pool) => (pool.size(), pool.num_idle()),
             #[cfg(feature = "postgres")]
-            Pool::Postgres(pool) => (pool.size(), pool.num_idle()),
+            Self::Postgres(pool) => (pool.size(), pool.num_idle()),
         }
     }
 }
@@ -149,18 +159,18 @@ impl Conn {
     pub(crate) async fn fetch(&mut self, statement: Statement) -> Result<Vec<Row>> {
         match self {
             #[cfg(feature = "sqlite")]
-            Conn::Sqlite(conn) => sqlite::fetch(&mut **conn, statement).await,
+            Self::Sqlite(conn) => sqlite::fetch(&mut **conn, statement).await,
             #[cfg(feature = "postgres")]
-            Conn::Postgres(conn) => postgres::fetch(&mut **conn, statement).await,
+            Self::Postgres(conn) => postgres::fetch(&mut **conn, statement).await,
         }
     }
 
     pub(crate) async fn execute(&mut self, statement: Statement) -> Result<u64> {
         match self {
             #[cfg(feature = "sqlite")]
-            Conn::Sqlite(conn) => sqlite::execute(&mut **conn, statement).await,
+            Self::Sqlite(conn) => sqlite::execute(&mut **conn, statement).await,
             #[cfg(feature = "postgres")]
-            Conn::Postgres(conn) => postgres::execute(&mut **conn, statement).await,
+            Self::Postgres(conn) => postgres::execute(&mut **conn, statement).await,
         }
     }
 }
@@ -169,52 +179,66 @@ impl Tx {
     pub(crate) async fn fetch(&mut self, statement: Statement) -> Result<Vec<Row>> {
         match self {
             #[cfg(feature = "sqlite")]
-            Tx::Sqlite(tx) => sqlite::fetch(&mut **tx, statement).await,
+            Self::Sqlite(tx) => sqlite::fetch(&mut **tx, statement).await,
             #[cfg(feature = "postgres")]
-            Tx::Postgres(tx) => postgres::fetch(&mut **tx, statement).await,
+            Self::Postgres(tx) => postgres::fetch(&mut **tx, statement).await,
         }
     }
 
     pub(crate) async fn execute(&mut self, statement: Statement) -> Result<u64> {
         match self {
             #[cfg(feature = "sqlite")]
-            Tx::Sqlite(tx) => sqlite::execute(&mut **tx, statement).await,
+            Self::Sqlite(tx) => sqlite::execute(&mut **tx, statement).await,
             #[cfg(feature = "postgres")]
-            Tx::Postgres(tx) => postgres::execute(&mut **tx, statement).await,
+            Self::Postgres(tx) => postgres::execute(&mut **tx, statement).await,
         }
     }
 
     pub(crate) async fn commit(self) -> Result<()> {
         match self {
             #[cfg(feature = "sqlite")]
-            Tx::Sqlite(tx) => tx.commit().await.map_err(|e| commit_error(e, Dialect::Sqlite)),
+            Self::Sqlite(tx) => tx
+                .commit()
+                .await
+                .map_err(|e| commit_error(e, Dialect::Sqlite)),
             #[cfg(feature = "postgres")]
-            Tx::Postgres(tx) => tx.commit().await.map_err(|e| commit_error(e, Dialect::Postgres)),
+            Self::Postgres(tx) => tx
+                .commit()
+                .await
+                .map_err(|e| commit_error(e, Dialect::Postgres)),
         }
     }
 
     pub(crate) async fn rollback(self) -> Result<()> {
         match self {
             #[cfg(feature = "sqlite")]
-            Tx::Sqlite(tx) => tx.rollback().await.map_err(|e| translate(e, Dialect::Sqlite)),
+            Self::Sqlite(tx) => tx
+                .rollback()
+                .await
+                .map_err(|e| translate(e, Dialect::Sqlite)),
             #[cfg(feature = "postgres")]
-            Tx::Postgres(tx) => tx.rollback().await.map_err(|e| translate(e, Dialect::Postgres)),
+            Self::Postgres(tx) => tx
+                .rollback()
+                .await
+                .map_err(|e| translate(e, Dialect::Postgres)),
         }
     }
 }
 
 fn commit_error(error: sqlx::Error, dialect: Dialect) -> Error {
     match translate(error, dialect) {
-        Error::ConnectionLost { .. } => Error::ConnectionLost { phase: Phase::Commit },
+        Error::ConnectionLost { .. } => Error::ConnectionLost {
+            phase: Phase::Commit,
+        },
         other => other,
     }
 }
 
 /// Map a driver error to the one error type (SPEC §8).
-pub(crate) fn translate(error: sqlx::Error, dialect: Dialect) -> Error {
+pub fn translate(error: sqlx::Error, dialect: Dialect) -> Error {
     match error {
         sqlx::Error::Database(db) => {
-            let code = db.code().map(|c| c.into_owned());
+            let code = db.code().map(std::borrow::Cow::into_owned);
             let violation = Violation {
                 constraint: db.constraint().map(str::to_string),
                 table: db.table().map(str::to_string),
@@ -236,36 +260,50 @@ pub(crate) fn translate(error: sqlx::Error, dialect: Dialect) -> Error {
         sqlx::Error::PoolClosed => Error::PoolClosed,
         // TODO(spec §8): the phase is not tracked per call site yet; the conservative
         // answer for a lost connection is "the write may have been applied".
-        sqlx::Error::Io(_) => Error::ConnectionLost { phase: Phase::AutocommitWrite },
+        sqlx::Error::Io(_) => Error::ConnectionLost {
+            phase: Phase::AutocommitWrite,
+        },
         sqlx::Error::Configuration(e) => Error::Configuration(e.to_string()),
-        other => Error::Database(DatabaseError { code: None, message: other.to_string(), dialect }),
+        other => Error::Database(DatabaseError {
+            code: None,
+            message: other.to_string(),
+            dialect,
+        }),
     }
 }
 
+// One arm per dialect and code, so the table reads like the SPEC's.
+#[allow(clippy::match_same_arms)]
 fn by_code(code: Option<String>, message: String, dialect: Dialect) -> Error {
     let known = match (dialect, code.as_deref()) {
         (Dialect::Postgres, Some("40P01")) => Some(Error::Deadlock),
         (Dialect::Postgres, Some("40001")) => Some(Error::SerializationFailure),
         (Dialect::Postgres, Some("55P03")) => Some(Error::LockTimeout),
-        (Dialect::Postgres, Some("57014")) => {
-            Some(Error::StatementTimeout { by: TimeoutSource::Server })
-        }
+        (Dialect::Postgres, Some("57014")) => Some(Error::StatementTimeout {
+            by: TimeoutSource::Server,
+        }),
         (Dialect::Postgres, Some("25P02")) => Some(Error::TransactionAborted),
         (Dialect::Postgres, Some("25006")) => Some(Error::ReadOnly),
-        (Dialect::Postgres, Some("22001")) => {
-            Some(Error::ValueTooLong { column: None, message: message.clone() })
-        }
-        (Dialect::Postgres, Some("22003")) => {
-            Some(Error::ValueOutOfRange { column: None, message: message.clone() })
-        }
+        (Dialect::Postgres, Some("22001")) => Some(Error::ValueTooLong {
+            column: None,
+            message: message.clone(),
+        }),
+        (Dialect::Postgres, Some("22003")) => Some(Error::ValueOutOfRange {
+            column: None,
+            message: message.clone(),
+        }),
         (Dialect::Sqlite, Some("5" | "6" | "261" | "517")) => Some(Error::LockTimeout),
         (Dialect::Sqlite, Some("8")) => Some(Error::ReadOnly),
         _ => None,
     };
-    known.unwrap_or(Error::Database(DatabaseError { code, message, dialect }))
+    known.unwrap_or(Error::Database(DatabaseError {
+        code,
+        message,
+        dialect,
+    }))
 }
 
-pub(crate) enum RowInner {
+pub enum RowInner {
     #[cfg(feature = "sqlite")]
     Sqlite(sqlx::sqlite::SqliteRow),
     #[cfg(feature = "postgres")]

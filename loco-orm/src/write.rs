@@ -6,7 +6,7 @@ use std::marker::PhantomData;
 use crate::ast::{DeleteAst, InsertAst, Node, SelectAst, UpdateAst};
 use crate::error::{Error, Result};
 use crate::exec::{Executor, Suits};
-use crate::model::{Keyed, Model, key_filter};
+use crate::model::{key_filter, Keyed, Model};
 use crate::types::{Bind, SqlType};
 
 /// Create-shape state: the required column has a value.
@@ -20,7 +20,7 @@ fn column_names<M: Model>() -> Vec<&'static str> {
     M::COLUMNS.iter().map(|c| c.name).collect()
 }
 
-fn decode_returned<M: Model>(rows: Vec<crate::driver::Row>) -> Result<M> {
+fn decode_returned<M: Model>(rows: &[crate::driver::Row]) -> Result<M> {
     match rows.first() {
         Some(row) => M::__from_row(row, 0),
         None => Err(Error::NotFound { model: M::NAME }),
@@ -30,10 +30,15 @@ fn decode_returned<M: Model>(rows: Vec<crate::driver::Row>) -> Result<M> {
 /// `INSERT … RETURNING` one row. Columns that were not given are left to the
 /// database default; `created_at` and `updated_at` are set from the executor's clock.
 #[doc(hidden)]
-pub async fn insert<M: Model, E: Executor>(
-    mut values: Vec<(&'static str, Bind)>,
-    db: &E,
-) -> Result<M> {
+pub async fn insert<M: Model, E: Executor>(given: Vec<(&'static str, Bind)>, db: &E) -> Result<M> {
+    // A setter called twice keeps its last value.
+    let mut values: Vec<(&'static str, Bind)> = Vec::with_capacity(given.len());
+    for (name, bind) in given {
+        match values.iter_mut().find(|(seen, _)| *seen == name) {
+            Some(slot) => slot.1 = bind,
+            None => values.push((name, bind)),
+        }
+    }
     let now = db.now();
     for managed in [M::CREATED_AT, M::UPDATED_AT].into_iter().flatten() {
         if !values.iter().any(|(name, _)| *name == managed) {
@@ -41,10 +46,15 @@ pub async fn insert<M: Model, E: Executor>(
         }
     }
     let (columns, binds): (Vec<&'static str>, Vec<Bind>) = values.into_iter().unzip();
-    let ast = InsertAst { table: M::TABLE, columns, values: binds, returning: column_names::<M>() };
+    let ast = InsertAst {
+        table: M::TABLE,
+        columns,
+        values: binds,
+        returning: column_names::<M>(),
+    };
     let statement = crate::render::insert(&ast, db.dialect())?;
     let rows = db.__fetch(statement).await?;
-    decode_returned::<M>(rows)
+    decode_returned::<M>(&rows)
 }
 
 /// Changeset target: one stored record.
@@ -72,7 +82,11 @@ impl<M, T> Changes<M, T> {
 
 impl<M: Keyed> Changes<M, OneRow<M>> {
     pub(crate) fn for_record(record: M) -> Self {
-        Self { sets: Vec::new(), target: OneRow(record), _model: PhantomData }
+        Self {
+            sets: Vec::new(),
+            target: OneRow(record),
+            _model: PhantomData,
+        }
     }
 
     /// Write the columns whose value differs and return the stored row. When nothing
@@ -82,7 +96,11 @@ impl<M: Keyed> Changes<M, OneRow<M>> {
     where
         E: Executor + Suits<M::Write>,
     {
-        let Changes { sets, target: OneRow(record), .. } = self;
+        let Self {
+            sets,
+            target: OneRow(record),
+            ..
+        } = self;
         let current = record.__binds();
         let mut sets: Vec<(&'static str, Node)> = sets
             .into_iter()
@@ -100,10 +118,10 @@ impl<M: Keyed> Changes<M, OneRow<M>> {
         if sets.is_empty() {
             return Ok(record);
         }
-        if let Some(updated_at) = M::UPDATED_AT {
-            if !sets.iter().any(|(name, _)| *name == updated_at) {
-                sets.push((updated_at, Node::Bind(db.now().to_bind())));
-            }
+        if let Some(updated_at) = M::UPDATED_AT
+            && !sets.iter().any(|(name, _)| *name == updated_at)
+        {
+            sets.push((updated_at, Node::Bind(db.now().to_bind())));
         }
         let ast = UpdateAst {
             table: M::TABLE,
@@ -113,7 +131,7 @@ impl<M: Keyed> Changes<M, OneRow<M>> {
         };
         let statement = crate::render::update(&ast, db.dialect())?;
         let rows = db.__fetch(statement).await?;
-        decode_returned::<M>(rows)
+        decode_returned::<M>(&rows)
     }
 }
 
@@ -127,7 +145,11 @@ fn same_bind(a: &Bind, b: &Bind) -> bool {
 
 impl<M: Model> Changes<M, ManyRows> {
     pub(crate) fn for_query(ast: SelectAst) -> Self {
-        Self { sets: Vec::new(), target: ManyRows(ast), _model: PhantomData }
+        Self {
+            sets: Vec::new(),
+            target: ManyRows(ast),
+            _model: PhantomData,
+        }
     }
 
     /// One `UPDATE … WHERE`; returns the number of rows written. `updated_at` is set
@@ -136,18 +158,26 @@ impl<M: Model> Changes<M, ManyRows> {
     where
         E: Executor + Suits<M::Write>,
     {
-        let Changes { mut sets, target: ManyRows(query), .. } = self;
+        let Self {
+            mut sets,
+            target: ManyRows(query),
+            ..
+        } = self;
         plain_query(&query, "update_all", db)?;
         if sets.is_empty() || matches!(query.filter, Some(Node::Const(false))) {
             return Ok(0);
         }
-        if let Some(updated_at) = M::UPDATED_AT {
-            if !sets.iter().any(|(name, _)| *name == updated_at) {
-                sets.push((updated_at, Node::Bind(db.now().to_bind())));
-            }
+        if let Some(updated_at) = M::UPDATED_AT
+            && !sets.iter().any(|(name, _)| *name == updated_at)
+        {
+            sets.push((updated_at, Node::Bind(db.now().to_bind())));
         }
-        let ast =
-            UpdateAst { table: M::TABLE, sets, filter: query.filter, returning: Vec::new() };
+        let ast = UpdateAst {
+            table: M::TABLE,
+            sets,
+            filter: query.filter,
+            returning: Vec::new(),
+        };
         let statement = crate::render::update(&ast, db.dialect())?;
         db.__execute(statement).await
     }
@@ -169,12 +199,18 @@ fn plain_query<E: Executor>(query: &SelectAst, feature: &'static str, db: &E) ->
             "update_all" => "update_all on a query with joins, grouping, limit or offset",
             _ => "delete_all on a query with joins, grouping, limit or offset",
         };
-        Err(Error::Unsupported { feature, dialect: db.dialect() })
+        Err(Error::Unsupported {
+            feature,
+            dialect: db.dialect(),
+        })
     }
 }
 
 pub(crate) async fn delete_record<M: Keyed, E: Executor>(record: &M, db: &E) -> Result<()> {
-    let ast = DeleteAst { table: M::TABLE, filter: Some(key_filter::<M>(&record.key())) };
+    let ast = DeleteAst {
+        table: M::TABLE,
+        filter: Some(key_filter::<M>(&record.key())),
+    };
     let statement = crate::render::delete(&ast, db.dialect())?;
     match db.__execute(statement).await? {
         0 => Err(Error::NotFound { model: M::NAME }),
@@ -190,7 +226,10 @@ pub(crate) async fn delete_matching<M: Model, E: Executor>(
     if matches!(query.filter, Some(Node::Const(false))) {
         return Ok(0);
     }
-    let ast = DeleteAst { table: M::TABLE, filter: query.filter };
+    let ast = DeleteAst {
+        table: M::TABLE,
+        filter: query.filter,
+    };
     let statement = crate::render::delete(&ast, db.dialect())?;
     db.__execute(statement).await
 }

@@ -2,13 +2,13 @@
 
 use std::str::FromStr;
 
-use sqlx::Row as _;
 use sqlx::sqlite::{SqliteConnectOptions, SqlitePoolOptions, SqliteRow};
+use sqlx::Row as _;
 
-use super::{PoolConfig, Row, RowInner, translate};
+use super::{translate, PoolConfig, Row, RowInner};
 use crate::ast::Statement;
+use crate::error::Dialect;
 use crate::error::{Error, Result};
-use crate::exec::Dialect;
 use crate::types::{Bind, Date, Decimal, NaiveDateTime, Time, Timestamp, Uuid};
 
 const TIMESTAMP_FORMAT: &str = "%Y-%m-%d %H:%M:%S%.6f";
@@ -31,7 +31,11 @@ pub(super) async fn connect(config: &PoolConfig) -> Result<sqlx::SqlitePool> {
     if in_memory {
         // Every connection to `:memory:` is its own database: keep exactly one and
         // never retire it.
-        pool = pool.max_connections(1).min_connections(1).idle_timeout(None).max_lifetime(None);
+        pool = pool
+            .max_connections(1)
+            .min_connections(1)
+            .idle_timeout(None)
+            .max_lifetime(None);
     } else {
         pool = pool
             .max_connections(config.max_connections)
@@ -39,7 +43,9 @@ pub(super) async fn connect(config: &PoolConfig) -> Result<sqlx::SqlitePool> {
             .idle_timeout(config.idle_timeout)
             .max_lifetime(config.max_lifetime);
     }
-    pool.connect_with(options).await.map_err(|e| translate(e, Dialect::Sqlite))
+    pool.connect_with(options)
+        .await
+        .map_err(|e| translate(e, Dialect::Sqlite))
 }
 
 type Query = sqlx::query::Query<'static, sqlx::Sqlite, <sqlx::Sqlite as sqlx::Database>::Arguments>;
@@ -75,8 +81,14 @@ where
     X: sqlx::Executor<'c, Database = sqlx::Sqlite>,
 {
     let query = prepare(statement)?;
-    let rows = query.fetch_all(executor).await.map_err(|e| translate(e, Dialect::Sqlite))?;
-    Ok(rows.into_iter().map(|row| Row(RowInner::Sqlite(row))).collect())
+    let rows = query
+        .fetch_all(executor)
+        .await
+        .map_err(|e| translate(e, Dialect::Sqlite))?;
+    Ok(rows
+        .into_iter()
+        .map(|row| Row(RowInner::Sqlite(row)))
+        .collect())
 }
 
 pub(super) async fn execute<'c, X>(executor: X, statement: Statement) -> Result<u64>
@@ -84,7 +96,10 @@ where
     X: sqlx::Executor<'c, Database = sqlx::Sqlite>,
 {
     let query = prepare(statement)?;
-    let done = query.execute(executor).await.map_err(|e| translate(e, Dialect::Sqlite))?;
+    let done = query
+        .execute(executor)
+        .await
+        .map_err(|e| translate(e, Dialect::Sqlite))?;
     Ok(done.rows_affected())
 }
 
@@ -93,11 +108,13 @@ fn fail(index: usize, error: impl std::fmt::Display) -> Error {
 }
 
 fn text(row: &SqliteRow, index: usize) -> Result<Option<String>> {
-    row.try_get_unchecked::<Option<String>, _>(index).map_err(|e| fail(index, e))
+    row.try_get_unchecked::<Option<String>, _>(index)
+        .map_err(|e| fail(index, e))
 }
 
 pub(super) fn get_i64(row: &SqliteRow, index: usize) -> Result<Option<i64>> {
-    row.try_get_unchecked::<Option<i64>, _>(index).map_err(|e| fail(index, e))
+    row.try_get_unchecked::<Option<i64>, _>(index)
+        .map_err(|e| fail(index, e))
 }
 
 pub(super) fn get_bool(row: &SqliteRow, index: usize) -> Result<Option<bool>> {
@@ -107,21 +124,28 @@ pub(super) fn get_bool(row: &SqliteRow, index: usize) -> Result<Option<bool>> {
 pub(super) fn get_i16(row: &SqliteRow, index: usize) -> Result<Option<i16>> {
     match get_i64(row, index)? {
         None => Ok(None),
-        Some(v) => i16::try_from(v).map(Some).map_err(|_| fail(index, format!("{v} does not fit i16"))),
+        Some(v) => i16::try_from(v)
+            .map(Some)
+            .map_err(|_| fail(index, format!("{v} does not fit i16"))),
     }
 }
 
 pub(super) fn get_i32(row: &SqliteRow, index: usize) -> Result<Option<i32>> {
     match get_i64(row, index)? {
         None => Ok(None),
-        Some(v) => i32::try_from(v).map(Some).map_err(|_| fail(index, format!("{v} does not fit i32"))),
+        Some(v) => i32::try_from(v)
+            .map(Some)
+            .map_err(|_| fail(index, format!("{v} does not fit i32"))),
     }
 }
 
 pub(super) fn get_f64(row: &SqliteRow, index: usize) -> Result<Option<f64>> {
-    row.try_get_unchecked::<Option<f64>, _>(index).map_err(|e| fail(index, e))
+    row.try_get_unchecked::<Option<f64>, _>(index)
+        .map_err(|e| fail(index, e))
 }
 
+// SQLite stores every REAL as f64; an f32 column narrows back to what was written.
+#[allow(clippy::cast_possible_truncation)]
 pub(super) fn get_f32(row: &SqliteRow, index: usize) -> Result<Option<f32>> {
     Ok(get_f64(row, index)?.map(|v| v as f32))
 }
@@ -131,7 +155,8 @@ pub(super) fn get_string(row: &SqliteRow, index: usize) -> Result<Option<String>
 }
 
 pub(super) fn get_bytes(row: &SqliteRow, index: usize) -> Result<Option<Vec<u8>>> {
-    row.try_get_unchecked::<Option<Vec<u8>>, _>(index).map_err(|e| fail(index, e))
+    row.try_get_unchecked::<Option<Vec<u8>>, _>(index)
+        .map_err(|e| fail(index, e))
 }
 
 fn parse_naive(index: usize, value: &str) -> Result<NaiveDateTime> {

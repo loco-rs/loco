@@ -16,7 +16,10 @@ use crate::write::{Changes, ManyRows};
 
 /// The model's columns as select expressions, in `COLUMNS` order.
 pub(crate) fn model_columns<M: Model>() -> Vec<Node> {
-    M::COLUMNS.iter().map(|c| Node::column(M::TABLE, c.name)).collect()
+    M::COLUMNS
+        .iter()
+        .map(|c| Node::column(M::TABLE, c.name))
+        .collect()
 }
 
 /// Order by the primary key when the query has no order of its own, so that
@@ -66,8 +69,9 @@ pub(crate) async fn count_rows<E: Executor>(mut ast: SelectAst, db: &E) -> Resul
     let statement = crate::render::select(&ast, db.dialect())?;
     let rows = db.__fetch(statement).await?;
     match rows.first() {
-        Some(row) => <i64 as SqlType>::decode(row, 0)?
-            .ok_or_else(|| Error::decode(0, "COUNT returned NULL")),
+        Some(row) => {
+            <i64 as SqlType>::decode(row, 0)?.ok_or_else(|| Error::decode(0, "COUNT returned NULL"))
+        }
         None => Ok(0),
     }
 }
@@ -81,12 +85,16 @@ pub struct Query<M, S = M, L = ()> {
 
 impl<M, S, L: Clone> Clone for Query<M, S, L> {
     fn clone(&self) -> Self {
-        Self { ast: self.ast.clone(), loads: self.loads.clone(), _marker: PhantomData }
+        Self {
+            ast: self.ast.clone(),
+            loads: self.loads.clone(),
+            _marker: PhantomData,
+        }
     }
 }
 
 /// One page of rows (SPEC §4.7).
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Page<T> {
     /// The rows of this page.
     pub items: Vec<T>,
@@ -102,6 +110,7 @@ pub struct Page<T> {
 
 impl<M: Model> Query<M, M, ()> {
     /// A query over every row of `M`.
+    #[must_use]
     pub fn new() -> Self {
         Self {
             ast: SelectAst::new(M::TABLE, model_columns::<M>()),
@@ -128,7 +137,11 @@ impl<M: Model, S, L> Query<M, S, L> {
     }
 
     fn rescope<S2>(self) -> Query<M, S2, L> {
-        Query { ast: self.ast, loads: self.loads, _marker: PhantomData }
+        Query {
+            ast: self.ast,
+            loads: self.loads,
+            _marker: PhantomData,
+        }
     }
 
     /// Keep the rows matching a condition (`AND` with earlier filters). The condition
@@ -167,19 +180,19 @@ impl<M: Model, S, L> Query<M, S, L> {
     }
 
     /// At most `n` rows. `limit(0)` sends no SQL.
-    pub fn limit(mut self, n: u64) -> Self {
+    pub const fn limit(mut self, n: u64) -> Self {
         self.ast.limit = Some(n);
         self
     }
 
     /// Skip `n` rows.
-    pub fn offset(mut self, n: u64) -> Self {
+    pub const fn offset(mut self, n: u64) -> Self {
         self.ast.offset = Some(n);
         self
     }
 
     /// `SELECT DISTINCT`.
-    pub fn distinct(mut self) -> Self {
+    pub const fn distinct(mut self) -> Self {
         self.ast.distinct = true;
         self
     }
@@ -215,7 +228,11 @@ impl<M: Model, S, L> Query<M, S, L> {
         S: Scope,
         T: Within<S::Plus<N>, I>,
     {
-        self.ast.joins.push(JoinAst { left: false, table: N::TABLE, on: condition.node() });
+        self.ast.joins.push(JoinAst {
+            left: false,
+            table: N::TABLE,
+            on: condition.node(),
+        });
         self.rescope()
     }
 
@@ -226,7 +243,11 @@ impl<M: Model, S, L> Query<M, S, L> {
         S: Scope,
         T: Within<S::Plus<N>, I>,
     {
-        self.ast.joins.push(JoinAst { left: true, table: N::TABLE, on: condition.node() });
+        self.ast.joins.push(JoinAst {
+            left: true,
+            table: N::TABLE,
+            on: condition.node(),
+        });
         self.rescope()
     }
 
@@ -234,7 +255,11 @@ impl<M: Model, S, L> Query<M, S, L> {
     /// the accessor.
     // TODO(spec §5.3): `with_count`.
     pub fn with<P: Preload<M>>(self, preload: P) -> Query<M, S, (P::Loaded, L)> {
-        Query { ast: self.ast, loads: (preload.into_load(), self.loads), _marker: PhantomData }
+        Query {
+            ast: self.ast,
+            loads: (preload.into_load(), self.loads),
+            _marker: PhantomData,
+        }
     }
 
     /// Select expressions instead of whole rows.
@@ -246,7 +271,11 @@ impl<M: Model, S, L> Query<M, S, L> {
         let mut nodes = Vec::new();
         projection.nodes(&mut nodes);
         ast.columns = nodes;
-        Select { ast, decode: decode_row::<S, I, P>, _marker: PhantomData }
+        Select {
+            ast,
+            decode: decode_row::<S, I, P>,
+            _marker: PhantomData,
+        }
     }
 
     /// `GROUP BY` one expression or a tuple of expressions.
@@ -260,7 +289,10 @@ impl<M: Model, S, L> Query<M, S, L> {
         let mut nodes = Vec::new();
         keys.nodes(&mut nodes);
         ast.group_by = nodes;
-        Grouped { ast, _marker: PhantomData }
+        Grouped {
+            ast,
+            _marker: PhantomData,
+        }
     }
 
     /// The matching rows.
@@ -270,7 +302,11 @@ impl<M: Model, S, L> Query<M, S, L> {
     {
         let models = fetch_models::<M, E>(self.ast, db).await?;
         let values = self.loads.load(&models, db).await?;
-        Ok(models.into_iter().zip(values).map(|(m, v)| L::wrap(m, v)).collect())
+        Ok(models
+            .into_iter()
+            .zip(values)
+            .map(|(m, v)| L::wrap(m, v))
+            .collect())
     }
 
     /// The first row; in primary-key order when the query has no order.
@@ -339,7 +375,10 @@ impl<M: Model, S, L> Query<M, S, L> {
         L: LoadSet<M>,
     {
         if page == 0 {
-            return Err(Error::Validation(ValidationErrors::single("page", "must be at least 1")));
+            return Err(Error::Validation(ValidationErrors::single(
+                "page",
+                "must be at least 1",
+            )));
         }
         if per_page == 0 {
             return Err(Error::Validation(ValidationErrors::single(
@@ -352,8 +391,14 @@ impl<M: Model, S, L> Query<M, S, L> {
         self.ast.limit = Some(per_page);
         self.ast.offset = Some((page - 1).saturating_mul(per_page));
         let items = self.all(db).await?;
-        let total_pages = (total.max(0) as u64).div_ceil(per_page);
-        Ok(Page { items, page, per_page, total, total_pages })
+        let total_pages = u64::try_from(total).unwrap_or(0).div_ceil(per_page);
+        Ok(Page {
+            items,
+            page,
+            per_page,
+            total,
+            total_pages,
+        })
     }
 
     /// A changeset for every matching row (`UPDATE … WHERE`).
@@ -379,7 +424,11 @@ impl<M: Keyed, S, L> Query<M, S, L> {
         let key: M::Key = key.into();
         self.ast.and_filter(crate::model::key_filter::<M>(&key));
         self.ast.limit = Some(1);
-        self.all(db).await?.into_iter().next().ok_or(Error::NotFound { model: M::NAME })
+        self.all(db)
+            .await?
+            .into_iter()
+            .next()
+            .ok_or(Error::NotFound { model: M::NAME })
     }
 
     /// The keys of the matching rows.
@@ -396,8 +445,9 @@ impl<M: Keyed, S, L> Query<M, S, L> {
             match <M::Key as SqlType>::decode(row, 0) {
                 Ok(Some(key)) => out.push(key),
                 Ok(None) => {
-                    return Err(Error::decode(0, "NULL primary key")
-                        .in_column(M::NAME, M::KEY_COLUMN));
+                    return Err(
+                        Error::decode(0, "NULL primary key").in_column(M::NAME, M::KEY_COLUMN)
+                    );
                 }
                 Err(e) => return Err(e.in_column(M::NAME, M::KEY_COLUMN)),
             }
@@ -479,9 +529,24 @@ projection_tuple!((P1, I1), (P2, I2), (P3, I3));
 projection_tuple!((P1, I1), (P2, I2), (P3, I3), (P4, I4));
 projection_tuple!((P1, I1), (P2, I2), (P3, I3), (P4, I4), (P5, I5));
 projection_tuple!((P1, I1), (P2, I2), (P3, I3), (P4, I4), (P5, I5), (P6, I6));
-projection_tuple!((P1, I1), (P2, I2), (P3, I3), (P4, I4), (P5, I5), (P6, I6), (P7, I7));
 projection_tuple!(
-    (P1, I1), (P2, I2), (P3, I3), (P4, I4), (P5, I5), (P6, I6), (P7, I7), (P8, I8)
+    (P1, I1),
+    (P2, I2),
+    (P3, I3),
+    (P4, I4),
+    (P5, I5),
+    (P6, I6),
+    (P7, I7)
+);
+projection_tuple!(
+    (P1, I1),
+    (P2, I2),
+    (P3, I3),
+    (P4, I4),
+    (P5, I5),
+    (P6, I6),
+    (P7, I7),
+    (P8, I8)
 );
 
 fn decode_row<S, I, P: Projection<S, I>>(row: &Row) -> Result<P::Output> {
@@ -514,7 +579,11 @@ impl<S> Grouped<S> {
         let mut nodes = Vec::new();
         projection.nodes(&mut nodes);
         ast.columns = nodes;
-        Select { ast, decode: decode_row::<S, I, P>, _marker: PhantomData }
+        Select {
+            ast,
+            decode: decode_row::<S, I, P>,
+            _marker: PhantomData,
+        }
     }
 }
 
@@ -545,19 +614,22 @@ impl<S, T> Select<S, T> {
     }
 
     /// At most `n` rows.
-    pub fn limit(mut self, n: u64) -> Self {
+    #[must_use]
+    pub const fn limit(mut self, n: u64) -> Self {
         self.ast.limit = Some(n);
         self
     }
 
     /// Skip `n` rows.
-    pub fn offset(mut self, n: u64) -> Self {
+    #[must_use]
+    pub const fn offset(mut self, n: u64) -> Self {
         self.ast.offset = Some(n);
         self
     }
 
     /// `SELECT DISTINCT`.
-    pub fn distinct(mut self) -> Self {
+    #[must_use]
+    pub const fn distinct(mut self) -> Self {
         self.ast.distinct = true;
         self
     }

@@ -22,7 +22,7 @@ use crate::types::SqlType;
 /// How many target rows a relation reaches from one source row.
 pub trait Cardinality: Send + Sync + 'static {
     /// `T`, `Option<T>` or `Vec<T>`.
-    type Wrap<T: Clone + Debug + Send + Sync>: Clone + Debug + Send + Sync;
+    type Wrap<T: Clone + Debug + Send + Sync + 'static>: Clone + Debug + Send + Sync + 'static;
     #[doc(hidden)]
     fn collect<T: Clone + Debug + Send + Sync>(
         items: Vec<T>,
@@ -41,14 +41,14 @@ pub struct OptionalOne;
 pub struct Many;
 
 impl Cardinality for One {
-    type Wrap<T: Clone + Debug + Send + Sync> = T;
+    type Wrap<T: Clone + Debug + Send + Sync + 'static> = T;
     fn collect<T: Clone + Debug + Send + Sync>(items: Vec<T>, model: &'static str) -> Result<T> {
         items.into_iter().next().ok_or(Error::NotFound { model })
     }
 }
 
 impl Cardinality for OptionalOne {
-    type Wrap<T: Clone + Debug + Send + Sync> = Option<T>;
+    type Wrap<T: Clone + Debug + Send + Sync + 'static> = Option<T>;
     fn collect<T: Clone + Debug + Send + Sync>(
         items: Vec<T>,
         _model: &'static str,
@@ -58,7 +58,7 @@ impl Cardinality for OptionalOne {
 }
 
 impl Cardinality for Many {
-    type Wrap<T: Clone + Debug + Send + Sync> = Vec<T>;
+    type Wrap<T: Clone + Debug + Send + Sync + 'static> = Vec<T>;
     fn collect<T: Clone + Debug + Send + Sync>(
         items: Vec<T>,
         _model: &'static str,
@@ -90,9 +90,9 @@ pub trait Relation: Copy + Send + Sync + 'static {
 }
 
 /// One thing loaded next to a list of `M` rows.
-pub trait Load<M: Model>: Send + Sync {
+pub trait Load<M: Model>: Send + Sync + 'static {
     /// What is attached to each row.
-    type Value: Clone + Debug + Send + Sync;
+    type Value: Clone + Debug + Send + Sync + 'static;
     /// Load the values for `parents`, one per parent and in the same order.
     #[doc(hidden)]
     fn load<E: Executor>(
@@ -103,11 +103,11 @@ pub trait Load<M: Model>: Send + Sync {
 }
 
 /// Everything loaded next to a list of `M` rows: `()` or `(first, rest)`.
-pub trait LoadSet<M: Model>: Send + Sync + Sized {
+pub trait LoadSet<M: Model>: Send + Sync + Sized + 'static {
     /// The loaded values attached to one row.
-    type Values: Clone + Debug + Send + Sync;
+    type Values: Clone + Debug + Send + Sync + 'static;
     /// What the query returns per row: `M` when nothing is loaded.
-    type Output: Clone + Debug + Send + Sync;
+    type Output: Clone + Debug + Send + Sync + 'static;
     #[doc(hidden)]
     fn wrap(model: M, values: Self::Values) -> Self::Output;
     #[doc(hidden)]
@@ -169,7 +169,12 @@ pub struct Loaded<R, N = ()> {
 
 impl<R: Relation> Loaded<R, ()> {
     fn new() -> Self {
-        Self { nested: (), filter: None, order: Vec::new(), _relation: PhantomData }
+        Self {
+            nested: (),
+            filter: None,
+            order: Vec::new(),
+            _relation: PhantomData,
+        }
     }
 }
 
@@ -233,10 +238,8 @@ where
             let targets: Vec<R::Target> = if unique.is_empty() {
                 Vec::new()
             } else {
-                let mut ast = SelectAst::new(
-                    <R::Target as Model>::TABLE,
-                    model_columns::<R::Target>(),
-                );
+                let mut ast =
+                    SelectAst::new(<R::Target as Model>::TABLE, model_columns::<R::Target>());
                 ast.and_filter(Node::In {
                     expr: Box::new(Node::column(<R::Target as Model>::TABLE, R::TARGET_COLUMN)),
                     list: unique.iter().map(|k| Node::Bind(k.to_bind())).collect(),
@@ -291,8 +294,8 @@ where
     R: Relation,
     N: LoadSet<R::Target>,
 {
-    type Loaded = Loaded<R, N>;
-    fn into_load(self) -> Loaded<R, N> {
+    type Loaded = Self;
+    fn into_load(self) -> Self {
         self
     }
 }
@@ -322,7 +325,10 @@ pub trait RelationOps: Relation {
 
     /// Source rows that have at least one related row (`EXISTS`).
     fn exists(self) -> Cond<Self::Source> {
-        Cond::from_node(Node::Exists { query: Box::new(subquery::<Self>(None)), negated: false })
+        Cond::from_node(Node::Exists {
+            query: Box::new(subquery::<Self>(None)),
+            negated: false,
+        })
     }
 
     /// Source rows that have at least one related row matching a condition.
@@ -338,7 +344,10 @@ pub trait RelationOps: Relation {
 
     /// Source rows that have no related row (`NOT EXISTS`).
     fn none(self) -> Cond<Self::Source> {
-        Cond::from_node(Node::Exists { query: Box::new(subquery::<Self>(None)), negated: true })
+        Cond::from_node(Node::Exists {
+            query: Box::new(subquery::<Self>(None)),
+            negated: true,
+        })
     }
 }
 
@@ -372,7 +381,7 @@ impl<K: Clone> KeyField<K> for K {
 }
 
 impl<K: Clone> KeyField<K> for Option<K> {
-    fn key_option(&self) -> Option<K> {
+    fn key_option(&self) -> Self {
         self.clone()
     }
 }
@@ -384,33 +393,49 @@ pub struct There<I>(PhantomData<fn() -> I>);
 
 /// Load rows by key into a map; used by polymorphic loaders.
 #[doc(hidden)]
-pub fn load_by_keys<M: Keyed, E: Executor>(
+pub async fn load_by_keys<M: Keyed, E: Executor>(
     keys: Vec<M::Key>,
     db: &E,
-) -> impl Future<Output = Result<HashMap<M::Key, M>>> + Send {
-    async move {
-        let mut unique: Vec<M::Key> = Vec::new();
-        {
-            let mut seen = std::collections::HashSet::new();
-            for key in keys {
-                if seen.insert(key.clone()) {
-                    unique.push(key);
-                }
+) -> Result<HashMap<M::Key, M>> {
+    let mut unique: Vec<M::Key> = Vec::new();
+    {
+        let mut seen = std::collections::HashSet::new();
+        for key in keys {
+            if seen.insert(key.clone()) {
+                unique.push(key);
             }
         }
-        let mut out = HashMap::new();
-        if unique.is_empty() {
-            return Ok(out);
-        }
-        let mut ast = SelectAst::new(M::TABLE, model_columns::<M>());
-        ast.and_filter(Node::In {
-            expr: Box::new(Node::column(M::TABLE, M::KEY_COLUMN)),
-            list: unique.iter().map(|k| Node::Bind(k.to_bind())).collect(),
-            negated: false,
-        });
-        for row in fetch_models::<M, E>(ast, db).await? {
-            out.insert(row.key(), row);
-        }
-        Ok(out)
+    }
+    let mut out = HashMap::new();
+    if unique.is_empty() {
+        return Ok(out);
+    }
+    let mut ast = SelectAst::new(M::TABLE, model_columns::<M>());
+    ast.and_filter(Node::In {
+        expr: Box::new(Node::column(M::TABLE, M::KEY_COLUMN)),
+        list: unique.iter().map(|k| Node::Bind(k.to_bind())).collect(),
+        negated: false,
+    });
+    for row in fetch_models::<M, E>(ast, db).await? {
+        out.insert(row.key(), row);
+    }
+    Ok(out)
+}
+
+/// Every load set under a second name. The generated accessors bound the second
+/// name, so that a relation that was not loaded is reported as an unsatisfied trait
+/// (with the message SPEC §15 fixes) instead of a missing method.
+#[doc(hidden)]
+pub trait SameSet<M: Model>: LoadSet<M> {
+    /// `Self`.
+    type Me: LoadSet<M>;
+    /// The identity on the loaded values.
+    fn same(values: &Self::Values) -> &<Self::Me as LoadSet<M>>::Values;
+}
+
+impl<M: Model, L: LoadSet<M>> SameSet<M> for L {
+    type Me = L;
+    fn same(values: &Self::Values) -> &Self::Values {
+        values
     }
 }

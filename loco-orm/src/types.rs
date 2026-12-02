@@ -69,6 +69,7 @@ pub enum Bind {
 }
 
 /// Truncate a timestamp to microseconds, the precision both dialects store.
+#[must_use]
 pub fn truncate_micros(t: Timestamp) -> Timestamp {
     use chrono::Timelike;
     let nanos = t.nanosecond();
@@ -110,7 +111,12 @@ simple_sql_type!(f32, Real, F32, get_f32);
 simple_sql_type!(f64, Double, F64, get_f64);
 simple_sql_type!(String, Text, Text, get_string);
 simple_sql_type!(Vec<u8>, Bytes, Bytes, get_bytes);
-simple_sql_type!(NaiveDateTime, NaiveDateTime, NaiveDateTime, get_naive_datetime);
+simple_sql_type!(
+    NaiveDateTime,
+    NaiveDateTime,
+    NaiveDateTime,
+    get_naive_datetime
+);
 simple_sql_type!(Date, Date, Date, get_date);
 simple_sql_type!(Time, Time, Time, get_time);
 simple_sql_type!(Uuid, Uuid, Uuid, get_uuid);
@@ -137,7 +143,10 @@ pub struct Id<M, K = i64> {
 impl<M, K> Id<M, K> {
     /// Wrap a raw key.
     pub const fn new(key: K) -> Self {
-        Self { key, _model: PhantomData }
+        Self {
+            key,
+            _model: PhantomData,
+        }
     }
 
     /// The raw key.
@@ -146,7 +155,7 @@ impl<M, K> Id<M, K> {
     }
 
     /// The raw key, by reference.
-    pub fn get(&self) -> &K {
+    pub const fn get(&self) -> &K {
         &self.key
     }
 }
@@ -239,7 +248,7 @@ where
         match row.get_json(index)? {
             None => Ok(None),
             Some(value) => serde_json::from_value(value)
-                .map(|v| Some(Json(v)))
+                .map(|v| Some(Self(v)))
                 .map_err(|e| Error::decode(index, e.to_string())),
         }
     }
@@ -286,7 +295,7 @@ impl Nullability for NotNull {
 
 impl Nullability for Nullable {
     const NULLABLE: bool = true;
-    type Or<O: Nullability> = Nullable;
+    type Or<O: Nullability> = Self;
     type Wrap<T> = Option<T>;
     fn wrap<T>(value: Option<T>) -> Option<Option<T>> {
         Some(value)

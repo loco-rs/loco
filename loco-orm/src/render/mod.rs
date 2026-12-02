@@ -6,14 +6,12 @@ use sea_query as sq;
 use sea_query::{QueryStatementBuilder, QueryStatementWriter};
 use sq::Alias;
 
-use crate::ast::{
-    BinOp, DeleteAst, Func, InsertAst, Node, Nulls, SelectAst, Statement, UpdateAst,
-};
+use crate::ast::{BinOp, DeleteAst, Func, InsertAst, Node, Nulls, SelectAst, Statement, UpdateAst};
+use crate::error::Dialect;
 use crate::error::{Error, Result};
-use crate::exec::Dialect;
 use crate::types::{Bind, LogicalType};
 
-fn unsupported(feature: &'static str, dialect: Dialect) -> Error {
+const fn unsupported(feature: &'static str, dialect: Dialect) -> Error {
     Error::Unsupported { feature, dialect }
 }
 
@@ -106,6 +104,8 @@ fn call(name: &'static str, args: Vec<sq::Expr>) -> sq::Expr {
     sq::Expr::FunctionCall(sq::Func::cust(Alias::new(name)).args(args))
 }
 
+// One arm per AST node.
+#[allow(clippy::too_many_lines)]
 fn expr(node: &Node, dialect: Dialect) -> Result<sq::Expr> {
     Ok(match node {
         Node::Column { table, column } => col(table, column),
@@ -140,7 +140,11 @@ fn expr(node: &Node, dialect: Dialect) -> Result<sq::Expr> {
             sq::BinOper::IsNot,
             sq::Expr::Keyword(sq::Keyword::Null),
         ),
-        Node::In { expr: inner, list, negated } => {
+        Node::In {
+            expr: inner,
+            list,
+            negated,
+        } => {
             if list.is_empty() {
                 // `x IN ()` is not SQL; an empty list matches nothing.
                 return Ok(sq::Expr::cust(if *negated { "(1 = 1)" } else { "(1 = 0)" }));
@@ -151,11 +155,19 @@ fn expr(node: &Node, dialect: Dialect) -> Result<sq::Expr> {
             }
             binary(
                 expr(inner, dialect)?,
-                if *negated { sq::BinOper::NotIn } else { sq::BinOper::In },
+                if *negated {
+                    sq::BinOper::NotIn
+                } else {
+                    sq::BinOper::In
+                },
                 sq::Expr::Tuple(items),
             )
         }
-        Node::Between { expr: inner, low, high } => binary(
+        Node::Between {
+            expr: inner,
+            low,
+            high,
+        } => binary(
             binary(
                 expr(inner, dialect)?,
                 sq::BinOper::GreaterThanOrEqual,
@@ -168,7 +180,12 @@ fn expr(node: &Node, dialect: Dialect) -> Result<sq::Expr> {
                 expr(high, dialect)?,
             ),
         ),
-        Node::Like { expr: inner, pattern, negated, case_insensitive } => {
+        Node::Like {
+            expr: inner,
+            pattern,
+            negated,
+            case_insensitive,
+        } => {
             let mut left = expr(inner, dialect)?;
             let mut right = expr(pattern, dialect)?;
             if *case_insensitive {
@@ -177,13 +194,20 @@ fn expr(node: &Node, dialect: Dialect) -> Result<sq::Expr> {
             }
             binary(
                 left,
-                if *negated { sq::BinOper::NotLike } else { sq::BinOper::Like },
+                if *negated {
+                    sq::BinOper::NotLike
+                } else {
+                    sq::BinOper::Like
+                },
                 right,
             )
         }
         // D56: these three never use LIKE, so they need no escaping and are
         // case-sensitive on both dialects.
-        Node::Contains { expr: inner, literal } => {
+        Node::Contains {
+            expr: inner,
+            literal,
+        } => {
             if literal.is_empty() {
                 return Ok(sq::Expr::cust("(1 = 1)"));
             }
@@ -197,7 +221,10 @@ fn expr(node: &Node, dialect: Dialect) -> Result<sq::Expr> {
                 sq::Expr::Value(sq::Value::Int(Some(0))),
             )
         }
-        Node::StartsWith { expr: inner, literal } => {
+        Node::StartsWith {
+            expr: inner,
+            literal,
+        } => {
             if literal.is_empty() {
                 return Ok(sq::Expr::cust("(1 = 1)"));
             }
@@ -217,7 +244,10 @@ fn expr(node: &Node, dialect: Dialect) -> Result<sq::Expr> {
             };
             binary(head, sq::BinOper::Equal, text(literal))
         }
-        Node::EndsWith { expr: inner, literal } => {
+        Node::EndsWith {
+            expr: inner,
+            literal,
+        } => {
             if literal.is_empty() {
                 return Ok(sq::Expr::cust("(1 = 1)"));
             }
@@ -304,7 +334,11 @@ fn select_statement(ast: &SelectAst, dialect: Dialect) -> Result<sq::SelectState
     st.from(Alias::new(ast.table));
     for join in &ast.joins {
         st.join(
-            if join.left { sq::JoinType::LeftJoin } else { sq::JoinType::InnerJoin },
+            if join.left {
+                sq::JoinType::LeftJoin
+            } else {
+                sq::JoinType::InnerJoin
+            },
             Alias::new(join.table),
             sq::Condition::all().add(expr(&join.on, dialect)?),
         );
@@ -323,7 +357,11 @@ fn select_statement(ast: &SelectAst, dialect: Dialect) -> Result<sq::SelectState
         st.and_having(expr(having, dialect)?);
     }
     for order in &ast.order {
-        let direction = if order.desc { sq::Order::Desc } else { sq::Order::Asc };
+        let direction = if order.desc {
+            sq::Order::Desc
+        } else {
+            sq::Order::Asc
+        };
         let rendered = expr(&order.expr, dialect)?;
         match order.nulls {
             None => {
@@ -373,7 +411,7 @@ macro_rules! build {
 }
 
 /// Render a `SELECT`.
-pub(crate) fn select(ast: &SelectAst, dialect: Dialect) -> Result<Statement> {
+pub fn select(ast: &SelectAst, dialect: Dialect) -> Result<Statement> {
     let st = select_statement(ast, dialect)?;
     build!(st, dialect)
 }
@@ -383,7 +421,7 @@ fn returning(columns: &[&'static str]) -> sq::ReturningClause {
 }
 
 /// Render an `INSERT … RETURNING`.
-pub(crate) fn insert(ast: &InsertAst, dialect: Dialect) -> Result<Statement> {
+pub fn insert(ast: &InsertAst, dialect: Dialect) -> Result<Statement> {
     let mut st = sq::InsertStatement::new();
     st.into_table(Alias::new(ast.table));
     if ast.columns.is_empty() {
@@ -404,7 +442,7 @@ pub(crate) fn insert(ast: &InsertAst, dialect: Dialect) -> Result<Statement> {
 }
 
 /// Render an `UPDATE`.
-pub(crate) fn update(ast: &UpdateAst, dialect: Dialect) -> Result<Statement> {
+pub fn update(ast: &UpdateAst, dialect: Dialect) -> Result<Statement> {
     let mut st = sq::UpdateStatement::new();
     st.table(Alias::new(ast.table));
     for (column, value) in &ast.sets {
@@ -420,7 +458,7 @@ pub(crate) fn update(ast: &UpdateAst, dialect: Dialect) -> Result<Statement> {
 }
 
 /// Render a `DELETE`.
-pub(crate) fn delete(ast: &DeleteAst, dialect: Dialect) -> Result<Statement> {
+pub fn delete(ast: &DeleteAst, dialect: Dialect) -> Result<Statement> {
     let mut st = sq::DeleteStatement::new();
     st.from_table(Alias::new(ast.table));
     if let Some(filter) = &ast.filter {

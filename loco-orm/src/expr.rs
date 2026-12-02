@@ -29,20 +29,28 @@ impl<C: Column> IntoExpr for C {
     type Type = C::Type;
     type Null = C::Null;
     fn into_node(self) -> Node {
-        Node::Column { table: <C::Model as Model>::TABLE, column: C::NAME }
+        Node::Column {
+            table: <C::Model as Model>::TABLE,
+            column: C::NAME,
+        }
     }
 }
 
 /// A typed expression over scope `S`.
 pub struct Expr<S, T, N = NotNull> {
     node: Node,
+    #[allow(clippy::type_complexity)]
     _marker: PhantomData<fn() -> (S, T, N)>,
 }
 
 impl<S, T, N> Expr<S, T, N> {
     #[doc(hidden)]
+    #[must_use]
     pub fn from_node(node: Node) -> Self {
-        Self { node, _marker: PhantomData }
+        Self {
+            node,
+            _marker: PhantomData,
+        }
     }
 }
 
@@ -69,32 +77,41 @@ pub struct Cond<S> {
 
 impl<S> Cond<S> {
     #[doc(hidden)]
+    #[must_use]
     pub fn from_node(node: Node) -> Self {
-        Self { node, _marker: PhantomData }
+        Self {
+            node,
+            _marker: PhantomData,
+        }
     }
 
     #[doc(hidden)]
+    #[must_use]
     pub fn node(self) -> Node {
         self.node
     }
 
     /// A condition every row satisfies.
+    #[must_use]
     pub fn always() -> Self {
         Self::from_node(Node::Const(true))
     }
 
     /// A condition no row satisfies. A query filtered by it sends no SQL.
+    #[must_use]
     pub fn never() -> Self {
         Self::from_node(Node::Const(false))
     }
 
     /// `self AND other`.
-    pub fn and(self, other: Cond<S>) -> Self {
+    #[must_use]
+    pub fn and(self, other: Self) -> Self {
         Self::from_node(self.node.and(other.node))
     }
 
     /// `self OR other`.
-    pub fn or(self, other: Cond<S>) -> Self {
+    #[must_use]
+    pub fn or(self, other: Self) -> Self {
         Self::from_node(self.node.or(other.node))
     }
 }
@@ -131,9 +148,9 @@ impl<A, B> BitOr<Cond<B>> for Cond<A> {
 }
 
 impl<S> Not for Cond<S> {
-    type Output = Cond<S>;
-    fn not(self) -> Cond<S> {
-        Cond::from_node(self.node.negate())
+    type Output = Self;
+    fn not(self) -> Self {
+        Self::from_node(self.node.negate())
     }
 }
 
@@ -147,11 +164,13 @@ where
 }
 
 /// `a AND b` for conditions over different scopes.
+#[must_use]
 pub fn both<A, B>(a: Cond<A>, b: Cond<B>) -> Cond<(A, B)> {
     Cond::from_node(a.node.and(b.node))
 }
 
 /// `a OR b` for conditions over different scopes.
+#[must_use]
 pub fn either<A, B>(a: Cond<A>, b: Cond<B>) -> Cond<(A, B)> {
     Cond::from_node(a.node.or(b.node))
 }
@@ -213,6 +232,7 @@ macro_rules! values {
                     Node::Bind(<$t as SqlType>::to_bind(&<$t>::from(self)))
                 }
             }
+            impl<X, T> Present<X, T> for $v {}
             impl<X> Value<X, $t> for $v {
                 fn into_bind(self) -> Bind {
                     <$t as SqlType>::to_bind(&<$t>::from(self))
@@ -240,18 +260,18 @@ values! {
     serde_json::Value => [serde_json::Value];
 }
 
-impl<X, M, K> Operand<X, Id<M, K>> for Id<M, K>
+impl<X, M, K> Operand<X, Self> for Id<M, K>
 where
     M: 'static,
     K: SqlType,
-    X: IntoExpr<Type = Id<M, K>>,
+    X: IntoExpr<Type = Self>,
 {
     type Out = X::Scope;
     fn operand_node(self) -> Node {
         Node::Bind(self.to_bind())
     }
 }
-impl<X, M: 'static, K: SqlType> Value<X, Id<M, K>> for Id<M, K> {
+impl<X, M: 'static, K: SqlType> Value<X, Self> for Id<M, K> {
     fn into_bind(self) -> Bind {
         self.to_bind()
     }
@@ -273,26 +293,43 @@ impl<X, M: 'static, K: SqlType> Value<X, Id<M, K>> for &Id<M, K> {
     }
 }
 
-impl<X, T> Operand<X, Json<T>> for Json<T>
+impl<X, T> Operand<X, Self> for Json<T>
 where
-    Json<T>: SqlType,
-    X: IntoExpr<Type = Json<T>>,
+    Self: SqlType,
+    X: IntoExpr<Type = Self>,
 {
     type Out = X::Scope;
     fn operand_node(self) -> Node {
         Node::Bind(self.to_bind())
     }
 }
-impl<X, T> Value<X, Json<T>> for Json<T>
+impl<X, T> Value<X, Self> for Json<T>
 where
-    Json<T>: SqlType,
+    Self: SqlType,
 {
     fn into_bind(self) -> Bind {
         self.to_bind()
     }
 }
 
+/// Anything but `Option<_>`: what the setter of a NOT NULL column takes, next to
+/// [`Operand`]. It exists for its diagnostic, so it does not look at the type: a
+/// value of the wrong type is reported by `Operand`.
+#[diagnostic::on_unimplemented(
+    message = "column `{X}` is `{T}` and NOT NULL; it cannot take `{Self}`",
+    label = "expected a `{T}` value or expression, not an `Option`"
+)]
+pub trait Present<X, T> {}
+
+#[diagnostic::do_not_recommend]
+impl<X, T, C: Column> Present<X, T> for C {}
+impl<X, T, S, U, N> Present<X, T> for Expr<S, U, N> {}
+impl<X, T, M, K> Present<X, T> for Id<M, K> {}
+impl<X, T, M, K> Present<X, T> for &Id<M, K> {}
+impl<X, T, U> Present<X, T> for Json<U> {}
+
 /// A column of the same type is an operand; the condition reads both tables.
+#[diagnostic::do_not_recommend]
 impl<X, C> Operand<X, C::Type> for C
 where
     C: Column,
@@ -373,13 +410,15 @@ pub struct Order<S> {
 
 impl<S> Order<S> {
     /// NULLs first.
-    pub fn nulls_first(mut self) -> Self {
+    #[must_use]
+    pub const fn nulls_first(mut self) -> Self {
         self.ast.nulls = Some(Nulls::First);
         self
     }
 
     /// NULLs last.
-    pub fn nulls_last(mut self) -> Self {
+    #[must_use]
+    pub const fn nulls_last(mut self) -> Self {
         self.ast.nulls = Some(Nulls::Last);
         self
     }
@@ -387,7 +426,10 @@ impl<S> Order<S> {
 
 impl<S> Clone for Order<S> {
     fn clone(&self) -> Self {
-        Self { ast: self.ast.clone(), _marker: PhantomData }
+        Self {
+            ast: self.ast.clone(),
+            _marker: PhantomData,
+        }
     }
 }
 
@@ -411,7 +453,11 @@ where
     X::Scope: Within<S, I>,
 {
     fn into_orders(self, out: &mut Vec<OrderAst>) {
-        out.push(OrderAst { expr: self.into_node(), desc: false, nulls: None });
+        out.push(OrderAst {
+            expr: self.into_node(),
+            desc: false,
+            nulls: None,
+        });
     }
 }
 
@@ -479,11 +525,18 @@ pub trait Compare: IntoExpr {
         L: IntoIterator,
         L::Item: Value<Self, Self::Type>,
     {
-        let list: Vec<Node> = values.into_iter().map(|v| Node::Bind(v.into_bind())).collect();
+        let list: Vec<Node> = values
+            .into_iter()
+            .map(|v| Node::Bind(v.into_bind()))
+            .collect();
         if list.is_empty() {
             return Cond::from_node(Node::Const(false));
         }
-        Cond::from_node(Node::In { expr: Box::new(self.into_node()), list, negated: false })
+        Cond::from_node(Node::In {
+            expr: Box::new(self.into_node()),
+            list,
+            negated: false,
+        })
     }
 
     /// `self NOT IN (values)`. An empty list matches every row.
@@ -492,11 +545,18 @@ pub trait Compare: IntoExpr {
         L: IntoIterator,
         L::Item: Value<Self, Self::Type>,
     {
-        let list: Vec<Node> = values.into_iter().map(|v| Node::Bind(v.into_bind())).collect();
+        let list: Vec<Node> = values
+            .into_iter()
+            .map(|v| Node::Bind(v.into_bind()))
+            .collect();
         if list.is_empty() {
             return Cond::from_node(Node::Const(true));
         }
-        Cond::from_node(Node::In { expr: Box::new(self.into_node()), list, negated: true })
+        Cond::from_node(Node::In {
+            expr: Box::new(self.into_node()),
+            list,
+            negated: true,
+        })
     }
 
     /// `low <= self AND self <= high`.
@@ -513,11 +573,13 @@ pub trait Compare: IntoExpr {
     }
 
     /// `self IS NULL`.
+    #[allow(clippy::wrong_self_convention)]
     fn is_null(self) -> Cond<Self::Scope> {
         Cond::from_node(Node::IsNull(Box::new(self.into_node())))
     }
 
     /// `self IS NOT NULL`.
+    #[allow(clippy::wrong_self_convention)]
     fn is_not_null(self) -> Cond<Self::Scope> {
         Cond::from_node(Node::IsNotNull(Box::new(self.into_node())))
     }
@@ -525,7 +587,11 @@ pub trait Compare: IntoExpr {
     /// Ascending order.
     fn asc(self) -> Order<Self::Scope> {
         Order {
-            ast: OrderAst { expr: self.into_node(), desc: false, nulls: None },
+            ast: OrderAst {
+                expr: self.into_node(),
+                desc: false,
+                nulls: None,
+            },
             _marker: PhantomData,
         }
     }
@@ -533,7 +599,11 @@ pub trait Compare: IntoExpr {
     /// Descending order.
     fn desc(self) -> Order<Self::Scope> {
         Order {
-            ast: OrderAst { expr: self.into_node(), desc: true, nulls: None },
+            ast: OrderAst {
+                expr: self.into_node(),
+                desc: true,
+                nulls: None,
+            },
             _marker: PhantomData,
         }
     }
@@ -602,11 +672,13 @@ pub trait Text: IntoExpr<Type = String> {
 impl<X: IntoExpr<Type = String>> Text for X {}
 
 /// A bound value as an expression.
+#[allow(clippy::needless_pass_by_value)]
 pub fn val<T: SqlType>(value: T) -> Expr<(), T, NotNull> {
     Expr::from_node(Node::Bind(value.to_bind()))
 }
 
 /// `COUNT(*)`.
+#[must_use]
 pub fn count() -> Expr<(), i64, NotNull> {
     Expr::from_node(Node::CountStar)
 }
@@ -638,7 +710,7 @@ impl Summable for i32 {
     const CAST: Option<LogicalType> = Some(LogicalType::BigInt);
 }
 impl Summable for i64 {
-    type Sum = i64;
+    type Sum = Self;
     const CAST: Option<LogicalType> = Some(LogicalType::BigInt);
 }
 impl Summable for f32 {
@@ -646,11 +718,11 @@ impl Summable for f32 {
     const CAST: Option<LogicalType> = Some(LogicalType::Double);
 }
 impl Summable for f64 {
-    type Sum = f64;
+    type Sum = Self;
     const CAST: Option<LogicalType> = Some(LogicalType::Double);
 }
 impl Summable for Decimal {
-    type Sum = Decimal;
+    type Sum = Self;
     const CAST: Option<LogicalType> = None;
 }
 
@@ -727,6 +799,17 @@ where
     V: Operand<X, X::Type>,
 {
     Expr::from_node(left.into_node().binary(op, right.operand_node()))
+}
+
+/// A comparison between an expression and an operand; used by the comparison
+/// methods that `#[model]` generates on column markers.
+#[doc(hidden)]
+pub fn compare<X, V>(left: X, op: BinOp, right: V) -> Cond<V::Out>
+where
+    X: IntoExpr,
+    V: Operand<X, X::Type>,
+{
+    Cond::from_node(left.into_node().binary(op, right.operand_node()))
 }
 
 macro_rules! expr_arithmetic {

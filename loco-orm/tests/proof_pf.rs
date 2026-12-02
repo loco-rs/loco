@@ -5,6 +5,15 @@
 //!
 //! Primary design: `Projection<Scope, _>::Output`, computed by the trait system.
 
+// Tests fail by panicking.
+#![allow(
+    clippy::panic,
+    clippy::unwrap_used,
+    clippy::expect_used,
+    clippy::too_many_lines,
+    clippy::type_complexity
+)]
+
 use loco_orm::prelude::*;
 use loco_orm::raw;
 
@@ -47,33 +56,77 @@ async fn setup() -> Result<Seeded> {
     let alice = User::new().email("alice@x.test").create(&db).await?;
     let bob = User::new().email("bob@x.test").create(&db).await?;
     let carol = User::new().email("carol@x.test").create(&db).await?;
-    Post::new().user_id(alice.id).title("A1").body("b").votes(5).create(&db).await?;
-    Post::new().user_id(alice.id).title("A2").votes(20).create(&db).await?;
-    Post::new().user_id(alice.id).title("A3").body("b").votes(30).create(&db).await?;
-    Post::new().user_id(bob.id).title("B1").votes(15).create(&db).await?;
-    Ok(Seeded { db, alice: alice.id, bob: bob.id, carol: carol.id })
+    Post::new()
+        .user_id(alice.id)
+        .title("A1")
+        .body("b")
+        .votes(5)
+        .create(&db)
+        .await?;
+    Post::new()
+        .user_id(alice.id)
+        .title("A2")
+        .votes(20)
+        .create(&db)
+        .await?;
+    Post::new()
+        .user_id(alice.id)
+        .title("A3")
+        .body("b")
+        .votes(30)
+        .create(&db)
+        .await?;
+    Post::new()
+        .user_id(bob.id)
+        .title("B1")
+        .votes(15)
+        .create(&db)
+        .await?;
+    Ok(Seeded {
+        db,
+        alice: alice.id,
+        bob: bob.id,
+        carol: carol.id,
+    })
 }
 
 #[tokio::test]
 async fn single_columns() -> Result<()> {
     let Seeded { db, alice, .. } = setup().await?;
 
-    let titles: Vec<String> = Post::query().order_by(Post::id).select(Post::title).all(&db).await?;
+    let titles: Vec<String> = Post::query()
+        .order_by(Post::id)
+        .select(Post::title)
+        .all(&db)
+        .await?;
     assert_eq!(titles, ["A1", "A2", "A3", "B1"]);
 
     // A nullable column is an `Option`.
-    let bodies: Vec<Option<String>> =
-        Post::query().order_by(Post::id).select(Post::body).all(&db).await?;
-    assert_eq!(bodies, [Some("b".to_string()), None, Some("b".to_string()), None]);
+    let bodies: Vec<Option<String>> = Post::query()
+        .order_by(Post::id)
+        .select(Post::body)
+        .all(&db)
+        .await?;
+    assert_eq!(
+        bodies,
+        [Some("b".to_string()), None, Some("b".to_string()), None]
+    );
 
     // A key column keeps its typed key.
-    let owners: Vec<Id<User>> =
-        Post::query().select(Post::user_id).distinct().order_by(Post::user_id).all(&db).await?;
+    let owners: Vec<Id<User>> = Post::query()
+        .select(Post::user_id)
+        .distinct()
+        .order_by(Post::user_id)
+        .all(&db)
+        .await?;
     assert_eq!(owners.len(), 2);
     assert_eq!(owners[0], alice);
 
-    let first: Option<i32> =
-        Post::query().order_by(Post::votes.desc()).select(Post::votes).first(&db).await?;
+    let first: Option<i32> = Post::query()
+        .order_by(Post::votes.desc())
+        .select(Post::votes)
+        .first(&db)
+        .await?;
     assert_eq!(first, Some(30));
     Ok(())
 }
@@ -106,14 +159,22 @@ async fn tuples_across_a_join() -> Result<()> {
         .all(&db)
         .await?;
     assert_eq!(rows.len(), 5);
-    assert_eq!(rows[0], ("alice@x.test".to_string(), Some("A1".to_string())));
+    assert_eq!(
+        rows[0],
+        ("alice@x.test".to_string(), Some("A1".to_string()))
+    );
     assert_eq!(rows[4], ("carol@x.test".to_string(), None));
     Ok(())
 }
 
 #[tokio::test]
 async fn grouped_counts() -> Result<()> {
-    let Seeded { db, alice, bob, carol } = setup().await?;
+    let Seeded {
+        db,
+        alice,
+        bob,
+        carol,
+    } = setup().await?;
 
     // The shape PLAN names: a typed key and a count per group.
     let per_user: Vec<(Id<User>, i64)> = Post::query()
@@ -181,8 +242,14 @@ async fn aggregates() -> Result<()> {
         .await?;
     assert_eq!(stats.len(), 2);
     let (user, total, highest, lowest, mean) = stats[0];
-    assert_eq!((user, total, highest, lowest), (alice, Some(55), Some(30), Some(5)));
-    assert!(mean.is_some_and(|m| (m - 55.0 / 3.0).abs() < 1e-9), "got {mean:?}");
+    assert_eq!(
+        (user, total, highest, lowest),
+        (alice, Some(55), Some(30), Some(5))
+    );
+    assert!(
+        mean.is_some_and(|m| (m - 55.0 / 3.0).abs() < 1e-9),
+        "got {mean:?}"
+    );
     assert_eq!((stats[1].0, stats[1].1), (bob, Some(15)));
 
     // Whole-table aggregates read one row.
@@ -194,8 +261,10 @@ async fn aggregates() -> Result<()> {
         .await?;
     assert_eq!((bodies, authors), (2, 2));
 
-    let nothing: Option<i64> =
-        Post::filter(Post::votes.gt(1000)).select(sum(Post::votes)).one(&db).await?;
+    let nothing: Option<i64> = Post::filter(Post::votes.gt(1000))
+        .select(sum(Post::votes))
+        .one(&db)
+        .await?;
     assert_eq!(nothing, None);
     Ok(())
 }
@@ -205,8 +274,11 @@ async fn computed_expressions() -> Result<()> {
     let Seeded { db, .. } = setup().await?;
 
     // Arithmetic keeps the column type.
-    let bumped: Vec<i32> =
-        Post::query().order_by(Post::id).select(Post::votes + 1).all(&db).await?;
+    let bumped: Vec<i32> = Post::query()
+        .order_by(Post::id)
+        .select(Post::votes + 1)
+        .all(&db)
+        .await?;
     assert_eq!(bumped, [6, 21, 31, 16]);
 
     // Functions keep the nullability of their argument.
@@ -217,8 +289,12 @@ async fn computed_expressions() -> Result<()> {
         .all(&db)
         .await?;
     assert_eq!(shouted, [("a1".to_string(), 2), ("a2".to_string(), 2)]);
-    let bodies: Vec<Option<String>> =
-        Post::query().order_by(Post::id).limit(2).select(upper(Post::body)).all(&db).await?;
+    let bodies: Vec<Option<String>> = Post::query()
+        .order_by(Post::id)
+        .limit(2)
+        .select(upper(Post::body))
+        .all(&db)
+        .await?;
     assert_eq!(bodies, [Some("B".to_string()), None]);
 
     // COALESCE removes the `Option`.
@@ -229,8 +305,12 @@ async fn computed_expressions() -> Result<()> {
         .await?;
     assert_eq!(filled, ["b", "(none)", "b", "(none)"]);
 
-    let distinct: Vec<Option<String>> =
-        Post::query().select(Post::body).distinct().order_by(Post::body).all(&db).await?;
+    let distinct: Vec<Option<String>> = Post::query()
+        .select(Post::body)
+        .distinct()
+        .order_by(Post::body)
+        .all(&db)
+        .await?;
     assert_eq!(distinct.len(), 2);
     Ok(())
 }

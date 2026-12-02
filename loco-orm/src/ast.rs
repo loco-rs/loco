@@ -39,63 +39,96 @@ pub enum Func {
 /// An expression node.
 #[derive(Clone, Debug, PartialEq)]
 pub enum Node {
-    Column { table: &'static str, column: &'static str },
+    Column {
+        table: &'static str,
+        column: &'static str,
+    },
     Bind(Bind),
     Const(bool),
-    Binary(Box<Node>, BinOp, Box<Node>),
-    Not(Box<Node>),
-    IsNull(Box<Node>),
-    IsNotNull(Box<Node>),
-    In { expr: Box<Node>, list: Vec<Node>, negated: bool },
-    Between { expr: Box<Node>, low: Box<Node>, high: Box<Node> },
-    Like { expr: Box<Node>, pattern: Box<Node>, negated: bool, case_insensitive: bool },
-    StartsWith { expr: Box<Node>, literal: String },
-    EndsWith { expr: Box<Node>, literal: String },
-    Contains { expr: Box<Node>, literal: String },
-    Func(Func, Vec<Node>),
+    Binary(Box<Self>, BinOp, Box<Self>),
+    Not(Box<Self>),
+    IsNull(Box<Self>),
+    IsNotNull(Box<Self>),
+    In {
+        expr: Box<Self>,
+        list: Vec<Self>,
+        negated: bool,
+    },
+    Between {
+        expr: Box<Self>,
+        low: Box<Self>,
+        high: Box<Self>,
+    },
+    Like {
+        expr: Box<Self>,
+        pattern: Box<Self>,
+        negated: bool,
+        case_insensitive: bool,
+    },
+    StartsWith {
+        expr: Box<Self>,
+        literal: String,
+    },
+    EndsWith {
+        expr: Box<Self>,
+        literal: String,
+    },
+    Contains {
+        expr: Box<Self>,
+        literal: String,
+    },
+    Func(Func, Vec<Self>),
     CountStar,
-    Exists { query: Box<SelectAst>, negated: bool },
+    Exists {
+        query: Box<SelectAst>,
+        negated: bool,
+    },
     /// `CAST(expr AS type)`; only the types `render` knows are cast.
-    Cast(Box<Node>, LogicalType),
+    Cast(Box<Self>, LogicalType),
 }
 
 impl Node {
     /// `a AND b`, folding constants.
-    pub fn and(self, other: Node) -> Node {
+    #[must_use]
+    pub fn and(self, other: Self) -> Self {
         match (self, other) {
-            (Node::Const(true), b) => b,
-            (a, Node::Const(true)) => a,
-            (Node::Const(false), _) | (_, Node::Const(false)) => Node::Const(false),
-            (a, b) => Node::Binary(Box::new(a), BinOp::And, Box::new(b)),
+            (Self::Const(true), b) => b,
+            (a, Self::Const(true)) => a,
+            (Self::Const(false), _) | (_, Self::Const(false)) => Self::Const(false),
+            (a, b) => Self::Binary(Box::new(a), BinOp::And, Box::new(b)),
         }
     }
 
     /// `a OR b`, folding constants.
-    pub fn or(self, other: Node) -> Node {
+    #[must_use]
+    pub fn or(self, other: Self) -> Self {
         match (self, other) {
-            (Node::Const(false), b) => b,
-            (a, Node::Const(false)) => a,
-            (Node::Const(true), _) | (_, Node::Const(true)) => Node::Const(true),
-            (a, b) => Node::Binary(Box::new(a), BinOp::Or, Box::new(b)),
+            (Self::Const(false), b) => b,
+            (a, Self::Const(false)) => a,
+            (Self::Const(true), _) | (_, Self::Const(true)) => Self::Const(true),
+            (a, b) => Self::Binary(Box::new(a), BinOp::Or, Box::new(b)),
         }
     }
 
     /// `NOT a`, folding constants.
-    pub fn negate(self) -> Node {
+    #[must_use]
+    pub fn negate(self) -> Self {
         match self {
-            Node::Const(b) => Node::Const(!b),
-            other => Node::Not(Box::new(other)),
+            Self::Const(b) => Self::Const(!b),
+            other => Self::Not(Box::new(other)),
         }
     }
 
     /// A binary comparison or arithmetic node.
-    pub fn binary(self, op: BinOp, other: Node) -> Node {
-        Node::Binary(Box::new(self), op, Box::new(other))
+    #[must_use]
+    pub fn binary(self, op: BinOp, other: Self) -> Self {
+        Self::Binary(Box::new(self), op, Box::new(other))
     }
 
     /// A column reference.
-    pub fn column(table: &'static str, column: &'static str) -> Node {
-        Node::Column { table, column }
+    #[must_use]
+    pub const fn column(table: &'static str, column: &'static str) -> Self {
+        Self::Column { table, column }
     }
 }
 
@@ -139,7 +172,7 @@ pub struct SelectAst {
 
 impl SelectAst {
     /// `SELECT <columns> FROM <table>`.
-    pub fn new(table: &'static str, columns: Vec<Node>) -> Self {
+    pub const fn new(table: &'static str, columns: Vec<Node>) -> Self {
         Self {
             table,
             columns,

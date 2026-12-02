@@ -5,6 +5,15 @@
 //!
 //! Primary design: `Cond<S>` checked by `Within<Scope, _>` at `filter`.
 
+// Tests fail by panicking.
+#![allow(
+    clippy::panic,
+    clippy::unwrap_used,
+    clippy::expect_used,
+    clippy::too_many_lines,
+    clippy::type_complexity
+)]
+
 use loco_orm::prelude::*;
 use loco_orm::raw;
 
@@ -57,10 +66,33 @@ async fn setup() -> Result<Db> {
     let alice = User::new().email("alice@x.test").create(&db).await?;
     let bob = User::new().email("bob@x.test").create(&db).await?;
     User::new().email("carol@x.test").create(&db).await?;
-    Post::new().user_id(alice.id).title("A1").body("b").votes(5).create(&db).await?;
-    Post::new().user_id(alice.id).title("A2").votes(20).create(&db).await?;
-    Post::new().user_id(alice.id).title("A3").body("b").votes(30).create(&db).await?;
-    Post::new().user_id(bob.id).title("B1").body(None).votes(15).create(&db).await?;
+    Post::new()
+        .user_id(alice.id)
+        .title("A1")
+        .body("b")
+        .votes(5)
+        .create(&db)
+        .await?;
+    Post::new()
+        .user_id(alice.id)
+        .title("A2")
+        .votes(20)
+        .create(&db)
+        .await?;
+    Post::new()
+        .user_id(alice.id)
+        .title("A3")
+        .body("b")
+        .votes(30)
+        .create(&db)
+        .await?;
+    Post::new()
+        .user_id(bob.id)
+        .title("B1")
+        .body(None)
+        .votes(15)
+        .create(&db)
+        .await?;
     Ok(db)
 }
 
@@ -87,7 +119,10 @@ async fn condition_on_its_own_model() -> Result<()> {
     let posts = Post::filter(popular()).filter(has_body()).all(&db).await?;
     assert_eq!(titles(&posts), ["A3"]);
 
-    let posts = Post::filter(!popular() | has_body()).order_by(Post::id).all(&db).await?;
+    let posts = Post::filter(!popular() | has_body())
+        .order_by(Post::id)
+        .all(&db)
+        .await?;
     assert_eq!(titles(&posts), ["A1", "A3"]);
 
     // An optional condition: `None` filters nothing.
@@ -178,21 +213,35 @@ async fn condition_through_a_relation() -> Result<()> {
     let db = setup().await?;
 
     // No join: the condition moves into an EXISTS over the relation.
-    let users = User::filter(User::posts.any(popular())).order_by(User::id).all(&db).await?;
+    let users = User::filter(User::posts.any(popular()))
+        .order_by(User::id)
+        .all(&db)
+        .await?;
     assert_eq!(emails(&users), ["alice@x.test", "bob@x.test"]);
 
-    let users = User::filter(User::posts.any(popular() & has_body())).all(&db).await?;
+    let users = User::filter(User::posts.any(popular() & has_body()))
+        .all(&db)
+        .await?;
     assert_eq!(emails(&users), ["alice@x.test"]);
 
     let users = User::filter(User::posts.none()).all(&db).await?;
     assert_eq!(emails(&users), ["carol@x.test"]);
 
-    let users = User::filter(User::posts.exists() & !alice()).all(&db).await?;
+    let users = User::filter(User::posts.exists() & !alice())
+        .all(&db)
+        .await?;
     assert_eq!(emails(&users), ["bob@x.test"]);
 
     // The record-level form of the same scope.
-    let alice_row = User::find_by(alice(), &db).await?.ok_or(Error::NotFound { model: "User" })?;
-    let posts = alice_row.related(User::posts).filter(popular()).order_by(Post::id).all(&db).await?;
+    let alice_row = User::find_by(alice(), &db)
+        .await?
+        .ok_or(Error::NotFound { model: "User" })?;
+    let posts = alice_row
+        .related(User::posts)
+        .filter(popular())
+        .order_by(Post::id)
+        .all(&db)
+        .await?;
     assert_eq!(titles(&posts), ["A2", "A3"]);
 
     // And the filtered preload.
@@ -201,8 +250,10 @@ async fn condition_through_a_relation() -> Result<()> {
         .order_by(User::id)
         .all(&db)
         .await?;
-    let loaded: Vec<Vec<&str>> =
-        users.iter().map(|u| u.posts().iter().map(|p| p.title.as_str()).collect()).collect();
+    let loaded: Vec<Vec<&str>> = users
+        .iter()
+        .map(|u| u.posts().iter().map(|p| p.title.as_str()).collect())
+        .collect();
     assert_eq!(loaded, [vec!["A2", "A3"], vec!["B1"], vec![]]);
     Ok(())
 }

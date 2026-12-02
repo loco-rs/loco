@@ -3,6 +3,15 @@
 //!
 //! The expected diagnostics (`.stderr`) are recorded by the verify pass, never by hand.
 
+// Tests fail by panicking.
+#![allow(
+    clippy::panic,
+    clippy::unwrap_used,
+    clippy::expect_used,
+    clippy::too_many_lines,
+    clippy::type_complexity
+)]
+
 #[test]
 fn ui() {
     let cases = trybuild::TestCases::new();

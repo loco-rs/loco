@@ -1,0 +1,19 @@
+error[E0599]: no method named `title` found for struct `NewPost<(Unset, Set)>` in the current scope
+ --> tests/ui/p4_required_set_twice.rs:5:36
+  |
+5 |     let _ = Post::new().title("a").title("b");
+  |                                    ^^^^^ method not found in `NewPost<(Unset, Set)>`
+  |
+ ::: tests/ui/support/models.rs
+  |
+  | #[model]
+  | -------- method `title` not found for this struct
+  |
+  = note: the method was found for `NewPost<(S0, Unset)>`
+  = help: items from traits can only be used if the trait is implemented and in scope
+note: `PostChanges` defines an item `title`, perhaps you need to implement it
+ --> tests/ui/support/models.rs
+  |
+  | #[model]
+  | ^^^^^^^^
+  = note: this error originates in the attribute macro `model` (in Nightly builds, run with -Z macro-backtrace for more info)

@@ -3,9 +3,16 @@
 //! `#[model]` generates everything listed in SPEC §2.5 for one struct; `#[db_enum]`
 //! maps a unit enum to a text column.
 
+// Token generators are long by nature and take token streams by value.
+#![allow(
+    clippy::too_many_lines,
+    clippy::struct_excessive_bools,
+    clippy::needless_pass_by_value
+)]
+
 use proc_macro::TokenStream;
 use proc_macro2::{Span, TokenStream as Tokens};
-use quote::{ToTokens, format_ident, quote};
+use quote::{format_ident, quote, ToTokens};
 use syn::ext::IdentExt;
 use syn::parse::{Parse, ParseStream};
 use syn::punctuated::Punctuated;
@@ -25,7 +32,7 @@ pub fn model(args: TokenStream, input: TokenStream) -> TokenStream {
     }
 }
 
-/// Map a unit enum to a text column holding the snake_case variant name.
+/// Map a unit enum to a text column holding the `snake_case` variant name.
 #[proc_macro_attribute]
 pub fn db_enum(args: TokenStream, input: TokenStream) -> TokenStream {
     match db_enum_impl(args.into(), input.into()) {
@@ -54,10 +61,9 @@ fn snake_case(name: &str) -> String {
 
 /// The fixed inflector of SPEC §2.1, applied to the last word.
 fn pluralize(snake: &str) -> String {
-    let (head, last) = match snake.rfind('_') {
-        Some(at) => (&snake[..=at], &snake[at + 1..]),
-        None => ("", snake),
-    };
+    let (head, last) = snake
+        .rfind('_')
+        .map_or(("", snake), |at| (&snake[..=at], &snake[at + 1..]));
     let irregular = [
         ("person", "people"),
         ("man", "men"),
@@ -93,7 +99,13 @@ fn pluralize(snake: &str) -> String {
 }
 
 fn type_text(ty: &Type) -> String {
-    ty.to_token_stream().to_string().replace(' ', "")
+    let text = ty.to_token_stream().to_string().replace(' ', "");
+    // `Timestamp` is an alias; diagnostics name what it stands for.
+    if text == "Timestamp" {
+        "DateTime<Utc>".to_string()
+    } else {
+        text
+    }
 }
 
 fn option_inner(ty: &Type) -> Option<&Type> {
@@ -105,7 +117,9 @@ fn option_inner(ty: &Type) -> Option<&Type> {
     if last.ident != "Option" {
         return None;
     }
-    let PathArguments::AngleBracketed(args) = &last.arguments else { return None };
+    let PathArguments::AngleBracketed(args) = &last.arguments else {
+        return None;
+    };
     if args.args.len() != 1 {
         return None;
     }
@@ -132,8 +146,23 @@ fn is_numeric(ty: &Type) -> bool {
 /// Names a field may not have because a model verb or a generated item uses them
 /// (SPEC §2.6).
 const RESERVED: &[&str] = &[
-    "new", "query", "filter", "none", "all", "find", "find_by", "find_many", "count", "change",
-    "delete", "reload", "related", "key", "create", "update", "into_model",
+    "new",
+    "query",
+    "filter",
+    "none",
+    "all",
+    "find",
+    "find_by",
+    "find_many",
+    "count",
+    "change",
+    "delete",
+    "reload",
+    "related",
+    "key",
+    "create",
+    "update",
+    "into_model",
 ];
 
 // ---------------------------------------------------------------------------
@@ -145,7 +174,10 @@ struct ModelArgs {
 
 fn string_value(expr: &Expr) -> Result<String> {
     match expr {
-        Expr::Lit(ExprLit { lit: Lit::Str(text), .. }) => Ok(text.value()),
+        Expr::Lit(ExprLit {
+            lit: Lit::Str(text),
+            ..
+        }) => Ok(text.value()),
         other => Err(Error::new(other.span(), "expected a string literal")),
     }
 }
@@ -157,7 +189,11 @@ fn parse_model_args(args: Tokens) -> Result<ModelArgs> {
     }
     let metas = syn::parse::Parser::parse2(Punctuated::<Meta, Token![,]>::parse_terminated, args)?;
     for meta in metas {
-        let name = meta.path().get_ident().map(|i| i.to_string()).unwrap_or_default();
+        let name = meta
+            .path()
+            .get_ident()
+            .map(std::string::ToString::to_string)
+            .unwrap_or_default();
         match (name.as_str(), &meta) {
             ("table", Meta::NameValue(pair)) => out.table = Some(string_value(&pair.value)?),
             ("key", _) => {
@@ -221,7 +257,11 @@ impl Parse for RelationBody {
             let value: Expr = input.parse()?;
             options.push((key, value));
         }
-        Ok(Self { name, target, options })
+        Ok(Self {
+            name,
+            target,
+            options,
+        })
     }
 }
 
@@ -247,7 +287,12 @@ fn parse_relation(attr: &Attribute, kind: RelationKind) -> Result<RelationDecl> 
             ));
         }
     }
-    Ok(RelationDecl { kind, name: body.name, target: body.target, foreign_key })
+    Ok(RelationDecl {
+        kind,
+        name: body.name,
+        target: body.target,
+        foreign_key,
+    })
 }
 
 struct MorphTarget {
@@ -280,11 +325,11 @@ struct FieldInfo {
 }
 
 impl FieldInfo {
-    fn required(&self) -> bool {
+    const fn required(&self) -> bool {
         !self.nullable && !self.has_default && !self.managed && !self.key
     }
 
-    fn width(&self) -> usize {
+    const fn width(&self) -> usize {
         match self.kind {
             FieldKind::Plain => 1,
             FieldKind::Morph(_) => 2,
@@ -300,7 +345,10 @@ fn parse_morph(attr: &Attribute, field_ty: &Type) -> Result<MorphInfo> {
             Meta::Path(path) => (path.clone(), None),
             Meta::NameValue(pair) => (pair.path.clone(), Some(string_value(&pair.value)?)),
             Meta::List(list) => {
-                return Err(Error::new(list.span(), "expected `Model` or `Model = \"stored\"`"));
+                return Err(Error::new(
+                    list.span(),
+                    "expected `Model` or `Model = \"stored\"`",
+                ));
             }
         };
         let Some(last) = path.segments.last() else {
@@ -309,17 +357,31 @@ fn parse_morph(attr: &Attribute, field_ty: &Type) -> Result<MorphInfo> {
         let variant = last.ident.clone();
         let stored = stored.unwrap_or_else(|| variant.to_string());
         let ty: Type = syn::parse2(path.to_token_stream())?;
-        targets.push(MorphTarget { ty, variant, stored });
+        targets.push(MorphTarget {
+            ty,
+            variant,
+            stored,
+        });
     }
     if targets.is_empty() {
-        return Err(Error::new(attr.span(), "`#[morph_to]` needs at least one target model"));
+        return Err(Error::new(
+            attr.span(),
+            "`#[morph_to]` needs at least one target model",
+        ));
     }
     let Some(name) = last_ident(field_ty) else {
-        return Err(Error::new(field_ty.span(), "a `#[morph_to]` field needs a named enum type"));
+        return Err(Error::new(
+            field_ty.span(),
+            "a `#[morph_to]` field needs a named enum type",
+        ));
     };
     let key_enum = Ident::new(&name, field_ty.span());
     let record_enum = format_ident!("{}Record", name);
-    Ok(MorphInfo { key_enum, record_enum, targets })
+    Ok(MorphInfo {
+        key_enum,
+        record_enum,
+        targets,
+    })
 }
 
 fn parse_field(field: &mut syn::Field) -> Result<FieldInfo> {
@@ -345,7 +407,11 @@ fn parse_field(field: &mut syn::Field) -> Result<FieldInfo> {
         if attr.path().is_ident("column") {
             let metas = attr.parse_args_with(Punctuated::<Meta, Token![,]>::parse_terminated)?;
             for meta in metas {
-                let option = meta.path().get_ident().map(|i| i.to_string()).unwrap_or_default();
+                let option = meta
+                    .path()
+                    .get_ident()
+                    .map(std::string::ToString::to_string)
+                    .unwrap_or_default();
                 match (option.as_str(), &meta) {
                     ("default", Meta::Path(_)) => has_default = true,
                     ("name", Meta::NameValue(pair)) => column = string_value(&pair.value)?,
@@ -368,7 +434,10 @@ fn parse_field(field: &mut syn::Field) -> Result<FieldInfo> {
             || attr.path().is_ident("validate")
         {
             // TODO(spec §6.5, §6.7, §6.8): lock_version, soft_delete, validate.
-            return Err(Error::new(attr.span(), "this field attribute is not supported yet"));
+            return Err(Error::new(
+                attr.span(),
+                "this field attribute is not supported yet",
+            ));
         } else {
             kept.push(attr);
         }
@@ -392,7 +461,16 @@ fn parse_field(field: &mut syn::Field) -> Result<FieldInfo> {
         }
         None => FieldKind::Plain,
     };
-    Ok(FieldInfo { ident, ty, nullable, column, key, has_default, managed, kind })
+    Ok(FieldInfo {
+        ident,
+        ty,
+        nullable,
+        column,
+        key,
+        has_default,
+        managed,
+        kind,
+    })
 }
 
 // ---------------------------------------------------------------------------
@@ -402,7 +480,10 @@ fn model_impl(args: Tokens, input: Tokens) -> Result<Tokens> {
     let args = parse_model_args(args)?;
     let mut item: ItemStruct = syn::parse2(input)?;
     if !item.generics.params.is_empty() {
-        return Err(Error::new(item.generics.span(), "`#[model]` structs cannot be generic"));
+        return Err(Error::new(
+            item.generics.span(),
+            "`#[model]` structs cannot be generic",
+        ));
     }
 
     let mut relations = Vec::new();
@@ -421,10 +502,13 @@ fn model_impl(args: Tokens, input: Tokens) -> Result<Tokens> {
     item.attrs = kept;
 
     let Fields::Named(named) = &mut item.fields else {
-        return Err(Error::new(item.ident.span(), "`#[model]` needs a struct with named fields"));
+        return Err(Error::new(
+            item.ident.span(),
+            "`#[model]` needs a struct with named fields",
+        ));
     };
     let mut fields = Vec::new();
-    for field in named.named.iter_mut() {
+    for field in &mut named.named {
         fields.push(parse_field(field)?);
     }
 
@@ -438,7 +522,10 @@ fn model_impl(args: Tokens, input: Tokens) -> Result<Tokens> {
     }
     let key = keys[0];
     if key.nullable || matches!(key.kind, FieldKind::Morph(_)) {
-        return Err(Error::new(key.ident.span(), "the key field must be a plain NOT NULL column"));
+        return Err(Error::new(
+            key.ident.span(),
+            "the key field must be a plain NOT NULL column",
+        ));
     }
     for relation in &relations {
         let name = relation.name.to_string();
@@ -453,6 +540,7 @@ fn model_impl(args: Tokens, input: Tokens) -> Result<Tokens> {
     let generator = Generator::new(&item, &args, &fields, &relations, key);
     let generated = generator.generate()?;
     Ok(quote! {
+        #[allow(clippy::use_self, clippy::derive_partial_eq_without_eq)]
         #[derive(::core::clone::Clone, ::core::fmt::Debug, ::core::cmp::PartialEq)]
         #item
         #generated
@@ -649,12 +737,17 @@ impl<'a> Generator<'a> {
             offset += field.width();
         }
 
-        let managed = |name: &str| match self.fields.iter().find(|f| f.managed && f.ident == name) {
-            Some(field) => {
-                let column = &field.column;
-                quote!(::core::option::Option::Some(#column))
-            }
-            None => quote!(::core::option::Option::None),
+        let managed = |name: &str| {
+            self.fields
+                .iter()
+                .find(|f| f.managed && f.ident == name)
+                .map_or_else(
+                    || quote!(::core::option::Option::None),
+                    |field| {
+                        let column = &field.column;
+                        quote!(::core::option::Option::Some(#column))
+                    },
+                )
         };
         let created_at = managed("created_at");
         let updated_at = managed("updated_at");
@@ -662,7 +755,11 @@ impl<'a> Generator<'a> {
         let key_ident = &self.key.ident;
         let key_ty = &self.key.ty;
         let key_column = &self.key.column;
-        let state = self.required().iter().map(|_| quote!(#p::Unset)).collect::<Vec<_>>();
+        let state = self
+            .required()
+            .iter()
+            .map(|_| quote!(#p::Unset))
+            .collect::<Vec<_>>();
         let state = quote!((#(#state,)*));
 
         quote! {
@@ -721,7 +818,11 @@ impl<'a> Generator<'a> {
             decoys.push(quote! { pub enum #ident {} });
             match &field.kind {
                 FieldKind::Plain => {
-                    let null = if field.nullable { quote!(#p::Nullable) } else { quote!(#p::NotNull) };
+                    let null = if field.nullable {
+                        quote!(#p::Nullable)
+                    } else {
+                        quote!(#p::NotNull)
+                    };
                     items.push(quote! {
                         #[derive(Clone, Copy, Debug)]
                         pub struct #ident;
@@ -732,6 +833,56 @@ impl<'a> Generator<'a> {
                             const NAME: &'static str = #column;
                         }
                     });
+                    {
+                        let operand = format_ident!("__{}_operand", ident.unraw());
+                        let message = format!(
+                            "column `{}::{}` is `{}`; it cannot be compared with `{{Self}}`",
+                            module,
+                            ident.unraw(),
+                            type_text(ty),
+                        );
+                        let label =
+                            format!("expected `{}` or an expression of that type", type_text(ty));
+                        let methods = [
+                            ("eq", "Eq", "="),
+                            ("ne", "Ne", "<>"),
+                            ("gt", "Gt", ">"),
+                            ("ge", "Ge", ">="),
+                            ("lt", "Lt", "<"),
+                            ("le", "Le", "<="),
+                        ]
+                        .map(|(name, op, sign)| {
+                            let method = format_ident!("{}", name);
+                            let op = format_ident!("{}", op);
+                            let doc = format!("`self {sign} v`; see `Compare::{name}`.");
+                            quote! {
+                                #[doc = #doc]
+                                #[allow(clippy::should_implement_trait)]
+                                pub fn #method<V, O>(self, __rhs: V) -> #p::Cond<O>
+                                where
+                                    V: #operand<O>,
+                                {
+                                    __rhs.__cond(#p::BinOp::#op)
+                                }
+                            }
+                        });
+                        items.push(quote! {
+                            #[doc(hidden)]
+                            #[diagnostic::on_unimplemented(message = #message, label = #label)]
+                            pub trait #operand<O>: ::core::marker::Sized {
+                                fn __cond(self, __op: #p::BinOp) -> #p::Cond<O>;
+                            }
+                            #[diagnostic::do_not_recommend]
+                            impl<V: #p::Operand<#ident, #ty>> #operand<V::Out> for V {
+                                fn __cond(self, __op: #p::BinOp) -> #p::Cond<V::Out> {
+                                    #p::compare(#ident, __op, self)
+                                }
+                            }
+                            impl #ident {
+                                #(#methods)*
+                            }
+                        });
+                    }
                     if is_numeric(ty) {
                         for (op_trait, method, op) in [
                             (quote!(Add), quote!(add), quote!(Add)),
@@ -799,51 +950,56 @@ impl<'a> Generator<'a> {
             let target = &relation.target;
             let relation_name = name.to_string();
             decoys.push(quote! { pub enum #name {} });
-            let (card, key, source_column, target_column, source_key, target_key) = match relation.kind {
-                RelationKind::BelongsTo => {
-                    let fk = relation
-                        .foreign_key
-                        .clone()
-                        .unwrap_or_else(|| format_ident!("{}_id", name));
-                    let Some(field) = self.fields.iter().find(|f| f.ident == fk) else {
-                        return Err(Error::new(
-                            name.span(),
-                            format!("`belongs_to({relation_name}: ..)` needs a field `{fk}`"),
-                        ));
-                    };
-                    let column = &field.column;
-                    let card = if field.nullable { quote!(#p::OptionalOne) } else { quote!(#p::One) };
-                    (
-                        card,
-                        quote!(<#target as #p::Keyed>::Key),
-                        quote!(#column),
-                        quote!(<#target as #p::Keyed>::KEY_COLUMN),
-                        quote!(#p::KeyField::<Self::Key>::key_option(&__source.#fk)),
-                        quote!(::core::option::Option::Some(#p::Keyed::key(__target))),
-                    )
-                }
-                RelationKind::HasMany | RelationKind::HasOne => {
-                    let fk = relation
-                        .foreign_key
-                        .clone()
-                        .unwrap_or_else(|| format_ident!("{}_id", self.module));
-                    // TODO(spec §2.3): a renamed foreign-key column on the target.
-                    let column = fk.unraw().to_string();
-                    let card = if relation.kind == RelationKind::HasMany {
-                        quote!(#p::Many)
-                    } else {
-                        quote!(#p::OptionalOne)
-                    };
-                    (
-                        card,
-                        quote!(<#model as #p::Keyed>::Key),
-                        quote!(<#model as #p::Keyed>::KEY_COLUMN),
-                        quote!(#column),
-                        quote!(::core::option::Option::Some(#p::Keyed::key(__source))),
-                        quote!(#p::KeyField::<Self::Key>::key_option(&__target.#fk)),
-                    )
-                }
-            };
+            let (card, key, source_column, target_column, source_key, target_key) =
+                match relation.kind {
+                    RelationKind::BelongsTo => {
+                        let fk = relation
+                            .foreign_key
+                            .clone()
+                            .unwrap_or_else(|| format_ident!("{}_id", name));
+                        let Some(field) = self.fields.iter().find(|f| f.ident == fk) else {
+                            return Err(Error::new(
+                                name.span(),
+                                format!("`belongs_to({relation_name}: ..)` needs a field `{fk}`"),
+                            ));
+                        };
+                        let column = &field.column;
+                        let card = if field.nullable {
+                            quote!(#p::OptionalOne)
+                        } else {
+                            quote!(#p::One)
+                        };
+                        (
+                            card,
+                            quote!(<#target as #p::Keyed>::Key),
+                            quote!(#column),
+                            quote!(<#target as #p::Keyed>::KEY_COLUMN),
+                            quote!(#p::KeyField::<Self::Key>::key_option(&__source.#fk)),
+                            quote!(::core::option::Option::Some(#p::Keyed::key(__target))),
+                        )
+                    }
+                    RelationKind::HasMany | RelationKind::HasOne => {
+                        let fk = relation
+                            .foreign_key
+                            .clone()
+                            .unwrap_or_else(|| format_ident!("{}_id", self.module));
+                        // TODO(spec §2.3): a renamed foreign-key column on the target.
+                        let column = fk.unraw().to_string();
+                        let card = if relation.kind == RelationKind::HasMany {
+                            quote!(#p::Many)
+                        } else {
+                            quote!(#p::OptionalOne)
+                        };
+                        (
+                            card,
+                            quote!(<#model as #p::Keyed>::Key),
+                            quote!(<#model as #p::Keyed>::KEY_COLUMN),
+                            quote!(#column),
+                            quote!(::core::option::Option::Some(#p::Keyed::key(__source))),
+                            quote!(#p::KeyField::<Self::Key>::key_option(&__target.#fk)),
+                        )
+                    }
+                };
             items.push(quote! {
                 #[derive(Clone, Copy, Debug)]
                 pub struct #name;
@@ -919,7 +1075,7 @@ impl<'a> Generator<'a> {
             #[doc(hidden)]
             #[diagnostic::on_unimplemented(message = #message, label = #label)]
             pub trait #has<I>: #p::LoadSet<#model> {
-                type Item: ::core::clone::Clone + ::core::fmt::Debug + ::core::marker::Send + ::core::marker::Sync;
+                type Item: ::core::clone::Clone + ::core::fmt::Debug + ::core::marker::Send + ::core::marker::Sync + 'static;
                 fn __get(
                     __values: &<Self as #p::LoadSet<#model>>::Values,
                 ) -> &<#card as #p::Cardinality>::Wrap<Self::Item>;
@@ -937,6 +1093,7 @@ impl<'a> Generator<'a> {
                 }
             }
 
+            #[diagnostic::do_not_recommend]
             impl<I, H, T> #has<#p::There<I>> for (H, T)
             where
                 H: #p::Load<#model>,
@@ -978,10 +1135,12 @@ impl<'a> Generator<'a> {
             let stored = &target.stored;
             quote! { #key_enum::#variant(__id) => (#stored, #p::SqlType::to_bind(&__id)) }
         });
-        let key_lists: Vec<Ident> =
-            (0..morph.targets.len()).map(|i| format_ident!("__keys_{}", i)).collect();
-        let maps: Vec<Ident> =
-            (0..morph.targets.len()).map(|i| format_ident!("__rows_{}", i)).collect();
+        let key_lists: Vec<Ident> = (0..morph.targets.len())
+            .map(|i| format_ident!("__keys_{}", i))
+            .collect();
+        let maps: Vec<Ident> = (0..morph.targets.len())
+            .map(|i| format_ident!("__rows_{}", i))
+            .collect();
         let declare = morph.targets.iter().zip(&key_lists).map(|(target, list)| {
             let ty = &target.ty;
             quote! {
@@ -992,12 +1151,15 @@ impl<'a> Generator<'a> {
             let variant = &target.variant;
             quote! { #key_enum::#variant(__id) => #list.push(::core::clone::Clone::clone(__id)) }
         });
-        let fetch = morph.targets.iter().zip(key_lists.iter().zip(&maps)).map(
-            |(target, (list, map))| {
-                let ty = &target.ty;
-                quote! { let #map = #p::load_by_keys::<#ty, E>(#list, __db).await?; }
-            },
-        );
+        let fetch =
+            morph
+                .targets
+                .iter()
+                .zip(key_lists.iter().zip(&maps))
+                .map(|(target, (list, map))| {
+                    let ty = &target.ty;
+                    quote! { let #map = #p::load_by_keys::<#ty, E>(#list, __db).await?; }
+                });
         let attach = morph.targets.iter().zip(&maps).map(|(target, map)| {
             let variant = &target.variant;
             let ty = &target.ty;
@@ -1103,7 +1265,11 @@ impl<'a> Generator<'a> {
         let consts = names.map(|name| {
             quote! { pub const #name: #module::#name = #module::#name; }
         });
-        let state = self.required().iter().map(|_| quote!(#p::Unset)).collect::<Vec<_>>();
+        let state = self
+            .required()
+            .iter()
+            .map(|_| quote!(#p::Unset))
+            .collect::<Vec<_>>();
         quote! {
             #[allow(non_upper_case_globals, clippy::new_ret_no_self)]
             impl #model {
@@ -1126,19 +1292,33 @@ impl<'a> Generator<'a> {
         let module = &self.module;
         let new_shape = &self.new_shape;
         let required = self.required();
-        let slots: Vec<Ident> = (0..required.len()).map(|i| format_ident!("S{}", i)).collect();
+        let slots: Vec<Ident> = (0..required.len())
+            .map(|i| format_ident!("S{}", i))
+            .collect();
         let mut impls = Vec::new();
 
         for (position, field) in required.iter().enumerate() {
             let ident = &field.ident;
             let ty = &field.ty;
-            let others: Vec<&Ident> =
-                slots.iter().enumerate().filter(|(i, _)| *i != position).map(|(_, s)| s).collect();
+            let others: Vec<&Ident> = slots
+                .iter()
+                .enumerate()
+                .filter(|(i, _)| *i != position)
+                .map(|(_, s)| s)
+                .collect();
             let before = slots.iter().enumerate().map(|(i, slot)| {
-                if i == position { quote!(#p::Unset) } else { quote!(#slot) }
+                if i == position {
+                    quote!(#p::Unset)
+                } else {
+                    quote!(#slot)
+                }
             });
             let after = slots.iter().enumerate().map(|(i, slot)| {
-                if i == position { quote!(#p::Set) } else { quote!(#slot) }
+                if i == position {
+                    quote!(#p::Set)
+                } else {
+                    quote!(#slot)
+                }
             });
             let push = match &field.kind {
                 FieldKind::Plain => {
@@ -1281,10 +1461,15 @@ impl<'a> Generator<'a> {
                 }
                 FieldKind::Plain => {
                     declarations.push(quote! {
-                        fn #ident(self, value: impl #p::Operand<#module::#ident, #ty>) -> Self;
+                        fn #ident<V>(self, value: V) -> Self
+                        where
+                            V: #p::Present<#module::#ident, #ty> + #p::Operand<#module::#ident, #ty>;
                     });
                     definitions.push(quote! {
-                        fn #ident(self, value: impl #p::Operand<#module::#ident, #ty>) -> Self {
+                        fn #ident<V>(self, value: V) -> Self
+                        where
+                            V: #p::Present<#module::#ident, #ty> + #p::Operand<#module::#ident, #ty>
+                        {
                             self.__set(
                                 #column,
                                 #p::Operand::<#module::#ident, #ty>::operand_node(value),
@@ -1345,8 +1530,8 @@ impl<'a> Generator<'a> {
         for relation in self.relations {
             let name = &relation.name;
             let has = format_ident!("__has_{}", name.unraw());
-            let item = quote!(<L as #module::#has<I>>::Item);
-            let get = quote!(<L as #module::#has<I>>::__get(&self.values));
+            let item = quote!(<W as #module::#has<I>>::Item);
+            let get = quote!(<W as #module::#has<I>>::__get(<L as #p::SameSet<#model>>::same(&self.values)));
             let nullable_key = relation.kind == RelationKind::BelongsTo && {
                 let fk = relation
                     .foreign_key
@@ -1356,25 +1541,28 @@ impl<'a> Generator<'a> {
             };
             let accessor = match relation.kind {
                 RelationKind::HasMany => quote! {
-                    pub fn #name<I>(&self) -> &[#item]
+                    pub fn #name<I, W>(&self) -> &[#item]
                     where
-                        L: #module::#has<I>,
+                        L: #p::SameSet<#model, Me = W>,
+                        W: #module::#has<I>,
                     {
                         #get.as_slice()
                     }
                 },
                 RelationKind::BelongsTo if !nullable_key => quote! {
-                    pub fn #name<I>(&self) -> &#item
+                    pub fn #name<I, W>(&self) -> &#item
                     where
-                        L: #module::#has<I>,
+                        L: #p::SameSet<#model, Me = W>,
+                        W: #module::#has<I>,
                     {
                         #get
                     }
                 },
                 _ => quote! {
-                    pub fn #name<I>(&self) -> ::core::option::Option<&#item>
+                    pub fn #name<I, W>(&self) -> ::core::option::Option<&#item>
                     where
-                        L: #module::#has<I>,
+                        L: #p::SameSet<#model, Me = W>,
+                        W: #module::#has<I>,
                     {
                         #get.as_ref()
                     }
@@ -1388,11 +1576,12 @@ impl<'a> Generator<'a> {
                 let has = format_ident!("__has_{}", name.unraw());
                 let record = &morph.record_enum;
                 accessors.push(quote! {
-                    pub fn #name<I>(&self) -> &#record
+                    pub fn #name<I, W>(&self) -> &#record
                     where
-                        L: #module::#has<I, Item = #record>,
+                        L: #p::SameSet<#model, Me = W>,
+                        W: #module::#has<I, Item = #record>,
                     {
-                        <L as #module::#has<I>>::__get(&self.values)
+                        <W as #module::#has<I>>::__get(<L as #p::SameSet<#model>>::same(&self.values))
                     }
                 });
             }
@@ -1449,7 +1638,9 @@ impl<'a> Generator<'a> {
         let vis = self.vis;
         let mut out = Vec::new();
         for field in self.fields {
-            let FieldKind::Morph(morph) = &field.kind else { continue };
+            let FieldKind::Morph(morph) = &field.kind else {
+                continue;
+            };
             let key_enum = &morph.key_enum;
             let record_enum = &morph.record_enum;
             let key_variants = morph.targets.iter().map(|target| {
@@ -1513,7 +1704,10 @@ fn db_enum_impl(args: Tokens, input: Tokens) -> Result<Tokens> {
     let mut stored = Vec::new();
     for variant in &item.variants {
         if !matches!(variant.fields, Fields::Unit) {
-            return Err(Error::new(variant.span(), "`#[db_enum]` variants cannot hold data"));
+            return Err(Error::new(
+                variant.span(),
+                "`#[db_enum]` variants cannot hold data",
+            ));
         }
         variants.push(&variant.ident);
         stored.push(snake_case(&variant.ident.to_string()));
@@ -1567,6 +1761,7 @@ fn db_enum_impl(args: Tokens, input: Tokens) -> Result<Tokens> {
             }
         }
 
+        impl<X, T> #p::Present<X, T> for #name {}
         impl<X: #p::IntoExpr<Type = #name>> #p::Operand<X, #name> for #name {
             type Out = X::Scope;
             fn operand_node(self) -> #p::Node {

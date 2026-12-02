@@ -6,6 +6,15 @@
 //! accessor per relation, bounded by a per-relation trait over the load list. The
 //! load list is a cons list `(Loaded<relation, nested>, rest)`, not a flat tuple.
 
+// Tests fail by panicking.
+#![allow(
+    clippy::panic,
+    clippy::unwrap_used,
+    clippy::expect_used,
+    clippy::too_many_lines,
+    clippy::type_complexity
+)]
+
 use loco_orm::prelude::*;
 use loco_orm::raw;
 
@@ -66,9 +75,22 @@ async fn setup() -> Result<Db> {
     }
     let alice = User::new().email("alice@x.test").create(&db).await?;
     let bob = User::new().email("bob@x.test").create(&db).await?;
-    Profile::new().user_id(alice.id).bio("writes").create(&db).await?;
-    let a1 = Post::new().user_id(alice.id).title("A1").editor_id(bob.id).create(&db).await?;
-    let a2 = Post::new().user_id(alice.id).title("A2").create(&db).await?;
+    Profile::new()
+        .user_id(alice.id)
+        .bio("writes")
+        .create(&db)
+        .await?;
+    let a1 = Post::new()
+        .user_id(alice.id)
+        .title("A1")
+        .editor_id(bob.id)
+        .create(&db)
+        .await?;
+    let a2 = Post::new()
+        .user_id(alice.id)
+        .title("A2")
+        .create(&db)
+        .await?;
     Post::new().user_id(bob.id).title("B1").create(&db).await?;
     Comment::new().post_id(a1.id).body("c1").create(&db).await?;
     Comment::new().post_id(a1.id).body("c2").create(&db).await?;
@@ -123,7 +145,13 @@ async fn belongs_to_two_levels() -> Result<()> {
     // comment -> post -> user, each step a typed accessor returning a reference.
     let walked: Vec<(&str, &str, &str)> = comments
         .iter()
-        .map(|c| (c.body.as_str(), c.post().title.as_str(), c.post().user().email.as_str()))
+        .map(|c| {
+            (
+                c.body.as_str(),
+                c.post().title.as_str(),
+                c.post().user().email.as_str(),
+            )
+        })
         .collect();
     assert_eq!(
         walked,
@@ -178,11 +206,19 @@ async fn several_relations_on_one_query() -> Result<()> {
 async fn loaded_state_survives_the_other_terminals() -> Result<()> {
     let db = setup().await?;
 
-    let first = Post::query().with(Post::comments).order_by(Post::id).first(&db).await?;
+    let first = Post::query()
+        .with(Post::comments)
+        .order_by(Post::id)
+        .first(&db)
+        .await?;
     let first: PostWithComments = first.ok_or(Error::NotFound { model: "Post" })?;
     assert_eq!(first.comments().len(), 2);
 
-    let page = Post::query().with(Post::comments).order_by(Post::id).paginate(2, 2, &db).await?;
+    let page = Post::query()
+        .with(Post::comments)
+        .order_by(Post::id)
+        .paginate(2, 2, &db)
+        .await?;
     assert_eq!(page.total, 3);
     assert_eq!(page.items.len(), 1);
     assert_eq!(page.items[0].title, "B1");

@@ -18,17 +18,22 @@ pub struct RawSql {
 
 /// Start a raw statement.
 pub fn sql(text: impl Into<String>) -> RawSql {
-    RawSql { sql: text.into(), binds: Vec::new() }
+    RawSql {
+        sql: text.into(),
+        binds: Vec::new(),
+    }
 }
 
 impl RawSql {
     /// Bind the next placeholder.
+    #[allow(clippy::needless_pass_by_value)]
     pub fn bind<T: SqlType>(mut self, value: T) -> Self {
         self.binds.push(value.to_bind());
         self
     }
 
     /// Bind NULL of the type of `T` to the next placeholder.
+    #[must_use]
     pub fn bind_null<T: SqlType>(mut self) -> Self {
         self.binds.push(Bind::Null(T::LOGICAL));
         self
@@ -36,7 +41,11 @@ impl RawSql {
 
     /// Run the statement and return the number of affected rows.
     pub async fn execute<E: Executor>(self, db: &E) -> Result<u64> {
-        db.__execute(Statement { sql: self.sql, binds: self.binds }).await
+        db.__execute(Statement {
+            sql: self.sql,
+            binds: self.binds,
+        })
+        .await
     }
 }
 

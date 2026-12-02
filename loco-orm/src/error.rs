@@ -2,7 +2,13 @@
 
 use std::fmt;
 
-use crate::exec::Dialect;
+/// The SQL dialect an executor talks.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+#[non_exhaustive]
+pub enum Dialect {
+    Sqlite,
+    Postgres,
+}
 
 /// Result alias used across the crate.
 pub type Result<T, E = Error> = std::result::Result<T, E>;
@@ -63,6 +69,7 @@ pub struct ValidationErrors {
 
 impl ValidationErrors {
     /// An empty set.
+    #[must_use]
     pub fn new() -> Self {
         Self::default()
     }
@@ -80,7 +87,8 @@ impl ValidationErrors {
     }
 
     /// True when nothing failed.
-    pub fn is_empty(&self) -> bool {
+    #[must_use]
+    pub const fn is_empty(&self) -> bool {
         self.errors.is_empty()
     }
 
@@ -117,7 +125,11 @@ pub enum Error {
     /// Validation failed before any statement was sent.
     Validation(ValidationErrors),
     /// A stored value could not be decoded into the declared Rust type.
-    Decode { model: &'static str, column: String, message: String },
+    Decode {
+        model: &'static str,
+        column: String,
+        message: String,
+    },
     /// Unique or primary-key violation.
     UniqueViolation(Violation),
     /// Foreign-key violation.
@@ -129,9 +141,15 @@ pub enum Error {
     /// Exclusion constraint violation (PostgreSQL).
     ExclusionViolation(Violation),
     /// A numeric or date value is outside the column's range.
-    ValueOutOfRange { column: Option<String>, message: String },
+    ValueOutOfRange {
+        column: Option<String>,
+        message: String,
+    },
     /// A string is longer than the column allows.
-    ValueTooLong { column: Option<String>, message: String },
+    ValueTooLong {
+        column: Option<String>,
+        message: String,
+    },
     /// The database chose this statement as a deadlock victim.
     Deadlock,
     /// Serializable or repeatable-read conflict.
@@ -153,140 +171,166 @@ pub enum Error {
     /// Bad URL, bad options, or misuse detected before a statement was sent.
     Configuration(String),
     /// The dialect cannot do this.
-    Unsupported { feature: &'static str, dialect: Dialect },
+    Unsupported {
+        feature: &'static str,
+        dialect: Dialect,
+    },
     /// A migration cannot be reversed.
     Irreversible { version: String, operation: String },
     /// Another process holds the migration lock.
     MigrationLocked,
     /// A migration stopped half way.
-    MigrationDirty { version: String, completed_operations: usize },
+    MigrationDirty {
+        version: String,
+        completed_operations: usize,
+    },
     /// Any other database error.
     Database(DatabaseError),
 }
 
 impl Error {
     /// True when sending the same work again can succeed.
-    pub fn is_retryable(&self) -> bool {
+    #[must_use]
+    pub const fn is_retryable(&self) -> bool {
         matches!(
             self,
-            Error::Deadlock
-                | Error::SerializationFailure
-                | Error::LockTimeout
-                | Error::PoolTimeout
-                | Error::ConnectionLost { phase: Phase::BeforeSend }
-                | Error::ConnectionLost { phase: Phase::InTransaction }
+            Self::Deadlock
+                | Self::SerializationFailure
+                | Self::LockTimeout
+                | Self::PoolTimeout
+                | Self::ConnectionLost {
+                    phase: Phase::BeforeSend | Phase::InTransaction
+                }
         )
     }
 
     /// True when the work may or may not have been applied.
-    pub fn outcome_unknown(&self) -> bool {
+    #[must_use]
+    pub const fn outcome_unknown(&self) -> bool {
         matches!(
             self,
-            Error::ConnectionLost { phase: Phase::Commit }
-                | Error::ConnectionLost { phase: Phase::AutocommitWrite }
+            Self::ConnectionLost {
+                phase: Phase::Commit | Phase::AutocommitWrite
+            }
         )
     }
 
     /// The violated constraint's name, when the database reported one.
+    #[must_use]
     pub fn constraint(&self) -> Option<&str> {
         match self {
-            Error::UniqueViolation(v)
-            | Error::ForeignKeyViolation(v)
-            | Error::NotNullViolation(v)
-            | Error::CheckViolation(v)
-            | Error::ExclusionViolation(v) => v.constraint.as_deref(),
+            Self::UniqueViolation(v)
+            | Self::ForeignKeyViolation(v)
+            | Self::NotNullViolation(v)
+            | Self::CheckViolation(v)
+            | Self::ExclusionViolation(v) => v.constraint.as_deref(),
             _ => None,
         }
     }
 
     /// A short, stable label for metrics and logs.
-    pub fn label(&self) -> &'static str {
+    #[must_use]
+    pub const fn label(&self) -> &'static str {
         match self {
-            Error::NotFound { .. } => "not_found",
-            Error::MultipleRows { .. } => "multiple_rows",
-            Error::Stale { .. } => "stale",
-            Error::Validation(_) => "validation",
-            Error::Decode { .. } => "decode",
-            Error::UniqueViolation(_) => "unique_violation",
-            Error::ForeignKeyViolation(_) => "foreign_key_violation",
-            Error::NotNullViolation(_) => "not_null_violation",
-            Error::CheckViolation(_) => "check_violation",
-            Error::ExclusionViolation(_) => "exclusion_violation",
-            Error::ValueOutOfRange { .. } => "value_out_of_range",
-            Error::ValueTooLong { .. } => "value_too_long",
-            Error::Deadlock => "deadlock",
-            Error::SerializationFailure => "serialization_failure",
-            Error::LockTimeout => "lock_timeout",
-            Error::StatementTimeout { .. } => "statement_timeout",
-            Error::TransactionAborted => "transaction_aborted",
-            Error::ReadOnly => "read_only",
-            Error::ConnectionLost { .. } => "connection_lost",
-            Error::PoolTimeout => "pool_timeout",
-            Error::PoolClosed => "pool_closed",
-            Error::Configuration(_) => "configuration",
-            Error::Unsupported { .. } => "unsupported",
-            Error::Irreversible { .. } => "irreversible",
-            Error::MigrationLocked => "migration_locked",
-            Error::MigrationDirty { .. } => "migration_dirty",
-            Error::Database(_) => "database",
+            Self::NotFound { .. } => "not_found",
+            Self::MultipleRows { .. } => "multiple_rows",
+            Self::Stale { .. } => "stale",
+            Self::Validation(_) => "validation",
+            Self::Decode { .. } => "decode",
+            Self::UniqueViolation(_) => "unique_violation",
+            Self::ForeignKeyViolation(_) => "foreign_key_violation",
+            Self::NotNullViolation(_) => "not_null_violation",
+            Self::CheckViolation(_) => "check_violation",
+            Self::ExclusionViolation(_) => "exclusion_violation",
+            Self::ValueOutOfRange { .. } => "value_out_of_range",
+            Self::ValueTooLong { .. } => "value_too_long",
+            Self::Deadlock => "deadlock",
+            Self::SerializationFailure => "serialization_failure",
+            Self::LockTimeout => "lock_timeout",
+            Self::StatementTimeout { .. } => "statement_timeout",
+            Self::TransactionAborted => "transaction_aborted",
+            Self::ReadOnly => "read_only",
+            Self::ConnectionLost { .. } => "connection_lost",
+            Self::PoolTimeout => "pool_timeout",
+            Self::PoolClosed => "pool_closed",
+            Self::Configuration(_) => "configuration",
+            Self::Unsupported { .. } => "unsupported",
+            Self::Irreversible { .. } => "irreversible",
+            Self::MigrationLocked => "migration_locked",
+            Self::MigrationDirty { .. } => "migration_dirty",
+            Self::Database(_) => "database",
         }
     }
 
     /// Attach the model and column to a decode error raised by the driver.
     #[doc(hidden)]
+    #[must_use]
     pub fn in_column(self, model: &'static str, column: &str) -> Self {
         match self {
-            Error::Decode { message, .. } => {
-                Error::Decode { model, column: column.to_string(), message }
-            }
+            Self::Decode { message, .. } => Self::Decode {
+                model,
+                column: column.to_string(),
+                message,
+            },
             other => other,
         }
     }
 
     pub(crate) fn decode(index: usize, message: impl Into<String>) -> Self {
-        Error::Decode { model: "", column: format!("#{index}"), message: message.into() }
+        Self::Decode {
+            model: "",
+            column: format!("#{index}"),
+            message: message.into(),
+        }
     }
 }
 
 impl fmt::Display for Error {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Error::NotFound { model } => write!(f, "{model}: record not found"),
-            Error::MultipleRows { model } => write!(f, "{model}: more than one row matched"),
-            Error::Stale { model, key } => write!(f, "{model} {key}: stale record"),
-            Error::Validation(errors) => write!(f, "validation failed: {errors}"),
-            Error::Decode { model, column, message } => {
+            Self::NotFound { model } => write!(f, "{model}: record not found"),
+            Self::MultipleRows { model } => write!(f, "{model}: more than one row matched"),
+            Self::Stale { model, key } => write!(f, "{model} {key}: stale record"),
+            Self::Validation(errors) => write!(f, "validation failed: {errors}"),
+            Self::Decode {
+                model,
+                column,
+                message,
+            } => {
                 write!(f, "cannot decode {model}.{column}: {message}")
             }
-            Error::UniqueViolation(v) => write!(f, "unique violation: {}", v.message),
-            Error::ForeignKeyViolation(v) => write!(f, "foreign key violation: {}", v.message),
-            Error::NotNullViolation(v) => write!(f, "not-null violation: {}", v.message),
-            Error::CheckViolation(v) => write!(f, "check violation: {}", v.message),
-            Error::ExclusionViolation(v) => write!(f, "exclusion violation: {}", v.message),
-            Error::ValueOutOfRange { message, .. } => write!(f, "value out of range: {message}"),
-            Error::ValueTooLong { message, .. } => write!(f, "value too long: {message}"),
-            Error::Deadlock => f.write_str("deadlock detected"),
-            Error::SerializationFailure => f.write_str("serialization failure"),
-            Error::LockTimeout => f.write_str("lock timeout"),
-            Error::StatementTimeout { by } => write!(f, "statement timeout ({by:?})"),
-            Error::TransactionAborted => f.write_str("transaction is aborted"),
-            Error::ReadOnly => f.write_str("connection is read-only"),
-            Error::ConnectionLost { phase } => write!(f, "connection lost ({phase:?})"),
-            Error::PoolTimeout => f.write_str("timed out waiting for a connection"),
-            Error::PoolClosed => f.write_str("the pool is closed"),
-            Error::Configuration(message) => write!(f, "configuration: {message}"),
-            Error::Unsupported { feature, dialect } => {
+            Self::UniqueViolation(v) => write!(f, "unique violation: {}", v.message),
+            Self::ForeignKeyViolation(v) => write!(f, "foreign key violation: {}", v.message),
+            Self::NotNullViolation(v) => write!(f, "not-null violation: {}", v.message),
+            Self::CheckViolation(v) => write!(f, "check violation: {}", v.message),
+            Self::ExclusionViolation(v) => write!(f, "exclusion violation: {}", v.message),
+            Self::ValueOutOfRange { message, .. } => write!(f, "value out of range: {message}"),
+            Self::ValueTooLong { message, .. } => write!(f, "value too long: {message}"),
+            Self::Deadlock => f.write_str("deadlock detected"),
+            Self::SerializationFailure => f.write_str("serialization failure"),
+            Self::LockTimeout => f.write_str("lock timeout"),
+            Self::StatementTimeout { by } => write!(f, "statement timeout ({by:?})"),
+            Self::TransactionAborted => f.write_str("transaction is aborted"),
+            Self::ReadOnly => f.write_str("connection is read-only"),
+            Self::ConnectionLost { phase } => write!(f, "connection lost ({phase:?})"),
+            Self::PoolTimeout => f.write_str("timed out waiting for a connection"),
+            Self::PoolClosed => f.write_str("the pool is closed"),
+            Self::Configuration(message) => write!(f, "configuration: {message}"),
+            Self::Unsupported { feature, dialect } => {
                 write!(f, "{feature} is not supported on {dialect:?}")
             }
-            Error::Irreversible { version, operation } => {
+            Self::Irreversible { version, operation } => {
                 write!(f, "migration {version} cannot be reversed: {operation}")
             }
-            Error::MigrationLocked => f.write_str("another process holds the migration lock"),
-            Error::MigrationDirty { version, completed_operations } => write!(
+            Self::MigrationLocked => f.write_str("another process holds the migration lock"),
+            Self::MigrationDirty {
+                version,
+                completed_operations,
+            } => write!(
                 f,
                 "migration {version} stopped after {completed_operations} operations"
             ),
-            Error::Database(e) => write!(f, "database error: {}", e.message),
+            Self::Database(e) => write!(f, "database error: {}", e.message),
         }
     }
 }

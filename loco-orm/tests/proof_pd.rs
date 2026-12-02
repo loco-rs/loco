@@ -4,8 +4,17 @@
 //!
 //! Primary design: `NewPost<State>` with one `Set`/`Unset` slot per required column.
 
+// Tests fail by panicking.
+#![allow(
+    clippy::panic,
+    clippy::unwrap_used,
+    clippy::expect_used,
+    clippy::too_many_lines,
+    clippy::type_complexity
+)]
+
 use loco_orm::prelude::*;
-use loco_orm::{ConnectOptions, FixedClock, raw};
+use loco_orm::{raw, ConnectOptions, FixedClock};
 
 #[db_enum(text)]
 pub enum Status {
@@ -72,8 +81,18 @@ async fn setup() -> Result<(Db, User)> {
 async fn required_columns_in_any_order() -> Result<()> {
     let (db, user) = setup().await?;
 
-    let a = Post::new().user_id(user.id).title("a").status(Status::Draft).create(&db).await?;
-    let b = Post::new().status(Status::Published).title("b").user_id(user.id).create(&db).await?;
+    let a = Post::new()
+        .user_id(user.id)
+        .title("a")
+        .status(Status::Draft)
+        .create(&db)
+        .await?;
+    let b = Post::new()
+        .status(Status::Published)
+        .title("b")
+        .user_id(user.id)
+        .create(&db)
+        .await?;
     // Optional setters may come before, between or after the required ones.
     let c = Post::new()
         .votes(3)
@@ -86,19 +105,32 @@ async fn required_columns_in_any_order() -> Result<()> {
 
     assert_eq!((a.title.as_str(), a.status), ("a", Status::Draft));
     assert_eq!((b.title.as_str(), b.status), ("b", Status::Published));
-    assert_eq!((c.title.as_str(), c.status, c.votes), ("c", Status::InReview, 3));
+    assert_eq!(
+        (c.title.as_str(), c.status, c.votes),
+        ("c", Status::InReview, 3)
+    );
     assert_ne!(a.id, b.id);
 
     // What came back is what the database stored.
     assert_eq!(Post::find(c.id, &db).await?, c);
-    assert_eq!(Post::filter(Post::status.eq(Status::InReview)).count(&db).await?, 1);
+    assert_eq!(
+        Post::filter(Post::status.eq(Status::InReview))
+            .count(&db)
+            .await?,
+        1
+    );
     Ok(())
 }
 
 #[tokio::test]
 async fn nullable_columns_take_a_value_some_or_none() -> Result<()> {
     let (db, user) = setup().await?;
-    let base = || Post::new().user_id(user.id).title("t").status(Status::Draft);
+    let base = || {
+        Post::new()
+            .user_id(user.id)
+            .title("t")
+            .status(Status::Draft)
+    };
 
     let omitted = base().create(&db).await?;
     let from_str = base().body("b").create(&db).await?;
@@ -122,7 +154,12 @@ async fn defaults_and_managed_timestamps() -> Result<()> {
     let (db, user) = setup().await?;
 
     // `votes` has a database default; the timestamps come from the clock.
-    let post = Post::new().user_id(user.id).title("t").status(Status::Draft).create(&db).await?;
+    let post = Post::new()
+        .user_id(user.id)
+        .title("t")
+        .status(Status::Draft)
+        .create(&db)
+        .await?;
     assert_eq!(post.votes, 0);
     assert_eq!(post.created_at, clock_time());
     assert_eq!(post.updated_at, clock_time());
@@ -152,7 +189,12 @@ async fn no_required_columns_and_an_explicit_key() -> Result<()> {
     assert_eq!(counter.hits, 7);
     assert_eq!(counter.note, None);
 
-    let counter = Counter::new().id(Id::new(100)).hits(1).note("n").create(&db).await?;
+    let counter = Counter::new()
+        .id(Id::new(100))
+        .hits(1)
+        .note("n")
+        .create(&db)
+        .await?;
     assert_eq!(counter.id, Id::new(100));
     assert_eq!(counter.hits, 1);
     assert_eq!(Counter::find(100, &db).await?.note.as_deref(), Some("n"));
@@ -168,7 +210,10 @@ async fn the_shape_is_an_ordinary_value() -> Result<()> {
     let _ = empty;
 
     // Optional setters do not change the type, so a shape can be built in steps.
-    let mut shape = Post::new().user_id(user.id).title("steps").status(Status::Draft);
+    let mut shape = Post::new()
+        .user_id(user.id)
+        .title("steps")
+        .status(Status::Draft);
     for extra in [1, 2, 3] {
         shape = shape.votes(extra);
     }

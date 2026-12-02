@@ -49,7 +49,7 @@ pub trait Model: Clone + Debug + Send + Sync + Sized + 'static {
     type Write: WriteKind;
 
     /// The record together with the relations `L` loaded (SPEC §5.3).
-    type Loaded<L: LoadSet<Self>>: Clone + Debug + Send + Sync;
+    type Loaded<L: LoadSet<Self>>: Clone + Debug + Send + Sync + 'static;
 
     #[doc(hidden)]
     fn __loaded<L: LoadSet<Self>>(model: Self, values: L::Values) -> Self::Loaded<L>;
@@ -63,6 +63,7 @@ pub trait Model: Clone + Debug + Send + Sync + Sized + 'static {
     fn __binds(&self) -> Vec<Bind>;
 
     /// A query over every row.
+    #[must_use]
     fn query() -> Query<Self> {
         Query::new()
     }
@@ -76,6 +77,7 @@ pub trait Model: Clone + Debug + Send + Sync + Sized + 'static {
     }
 
     /// A query that matches nothing and sends no SQL.
+    #[must_use]
     fn none() -> Query<Self> {
         Query::new().none()
     }
@@ -95,7 +97,10 @@ pub trait Model: Clone + Debug + Send + Sync + Sized + 'static {
         async move {
             crate::query::default_order::<Self>(&mut ast);
             ast.limit = Some(1);
-            Ok(crate::query::fetch_models::<Self, E>(ast, db).await?.into_iter().next())
+            Ok(crate::query::fetch_models::<Self, E>(ast, db)
+                .await?
+                .into_iter()
+                .next())
         }
     }
 
@@ -177,8 +182,7 @@ pub trait Keyed: Model {
 
 /// `key_column = key`.
 pub(crate) fn key_filter<M: Keyed>(key: &M::Key) -> Node {
-    Node::column(M::TABLE, M::KEY_COLUMN)
-        .binary(crate::ast::BinOp::Eq, Node::Bind(key.to_bind()))
+    Node::column(M::TABLE, M::KEY_COLUMN).binary(crate::ast::BinOp::Eq, Node::Bind(key.to_bind()))
 }
 
 /// A model that can be created; `New` is its create shape with nothing set.

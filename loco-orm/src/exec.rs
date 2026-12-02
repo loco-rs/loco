@@ -13,16 +13,9 @@ use tokio::sync::Mutex;
 
 use crate::ast::Statement;
 use crate::driver::{self, PoolConfig, Row};
+pub use crate::error::Dialect;
 use crate::error::{Error, Result};
-use crate::types::{Timestamp, truncate_micros};
-
-/// The SQL dialect an executor talks.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
-#[non_exhaustive]
-pub enum Dialect {
-    Sqlite,
-    Postgres,
-}
+use crate::types::{truncate_micros, Timestamp};
 
 /// Source of the timestamps Loco writes (`created_at`, `updated_at`).
 pub trait Clock: Send + Sync + 'static {
@@ -72,45 +65,51 @@ impl ConnectOptions {
             min_connections: 0,
             acquire_timeout: Duration::from_secs(5),
             idle_timeout: Some(Duration::from_secs(600)),
-            max_lifetime: Some(Duration::from_secs(1800)),
+            max_lifetime: Some(Duration::from_mins(30)),
             lock_timeout: Some(Duration::from_secs(5)),
             clock: Arc::new(SystemClock),
         }
     }
 
     /// Largest number of pooled connections.
-    pub fn max_connections(mut self, n: u32) -> Self {
+    #[must_use]
+    pub const fn max_connections(mut self, n: u32) -> Self {
         self.max_connections = n;
         self
     }
 
     /// Connections kept open while idle.
-    pub fn min_connections(mut self, n: u32) -> Self {
+    #[must_use]
+    pub const fn min_connections(mut self, n: u32) -> Self {
         self.min_connections = n;
         self
     }
 
     /// How long to wait for a free connection before `Error::PoolTimeout`.
-    pub fn acquire_timeout(mut self, d: Duration) -> Self {
+    #[must_use]
+    pub const fn acquire_timeout(mut self, d: Duration) -> Self {
         self.acquire_timeout = d;
         self
     }
 
     /// Close connections idle for longer than this.
-    pub fn idle_timeout(mut self, d: Option<Duration>) -> Self {
+    #[must_use]
+    pub const fn idle_timeout(mut self, d: Option<Duration>) -> Self {
         self.idle_timeout = d;
         self
     }
 
     /// Retire connections older than this.
-    pub fn max_lifetime(mut self, d: Option<Duration>) -> Self {
+    #[must_use]
+    pub const fn max_lifetime(mut self, d: Option<Duration>) -> Self {
         self.max_lifetime = d;
         self
     }
 
     /// How long a statement waits for a lock (SQLite `busy_timeout`).
     // TODO(spec §7.5): PostgreSQL `lock_timeout` and the statement timeout are not applied yet.
-    pub fn lock_timeout(mut self, d: Option<Duration>) -> Self {
+    #[must_use]
+    pub const fn lock_timeout(mut self, d: Option<Duration>) -> Self {
         self.lock_timeout = d;
         self
     }
@@ -171,6 +170,11 @@ impl WriteKind for SingleStatement {}
 impl WriteKind for MultiStatement {}
 
 /// `E: Suits<W>`: executor `E` may run a write of kind `W`.
+#[diagnostic::on_unimplemented(
+    message = "`{Self}` cannot run this write",
+    label = "writes need the primary: `Db`, `Connection`, `Transaction` or `Savepoint`",
+    note = "a write that sends several statements also needs a transaction or savepoint"
+)]
 pub trait Suits<W> {}
 impl<E: Executor + Primary> Suits<SingleStatement> for E {}
 impl<E: Atomic + Primary> Suits<MultiStatement> for E {}
@@ -208,12 +212,12 @@ pub type BoxFuture<'a, T> = Pin<Box<dyn Future<Output = T> + Send + 'a>>;
 
 impl Db {
     /// Open a pool with default options.
-    pub async fn connect(url: &str) -> Result<Db> {
+    pub async fn connect(url: &str) -> Result<Self> {
         Self::connect_with(ConnectOptions::new(url)).await
     }
 
     /// Open a pool.
-    pub async fn connect_with(options: ConnectOptions) -> Result<Db> {
+    pub async fn connect_with(options: ConnectOptions) -> Result<Self> {
         let dialect = driver::dialect_of(&options.url)?;
         let config = PoolConfig {
             url: options.url,
@@ -225,21 +229,30 @@ impl Db {
             lock_timeout: options.lock_timeout,
         };
         let pool = driver::Pool::connect(&config).await?;
-        Ok(Db { inner: Arc::new(DbInner { pool, clock: options.clock, dialect }) })
+        Ok(Self {
+            inner: Arc::new(DbInner {
+                pool,
+                clock: options.clock,
+                dialect,
+            }),
+        })
     }
 
     /// The dialect.
+    #[must_use]
     pub fn dialect(&self) -> Dialect {
         self.inner.dialect
     }
 
     /// The clock, truncated to microseconds.
+    #[must_use]
     pub fn now(&self) -> Timestamp {
         truncate_micros(self.inner.clock.now())
     }
 
     /// A read-only executor.
     // TODO(spec §7.6): a separate replica pool (`replica_url`); today this reads the primary.
+    #[must_use]
     pub fn replica(&self) -> Replica {
         Replica { db: self.clone() }
     }
@@ -316,11 +329,15 @@ impl Db {
 
     /// Check that the database answers.
     pub async fn ping(&self) -> Result<()> {
-        let statement = Statement { sql: "SELECT 1".to_string(), binds: Vec::new() };
+        let statement = Statement {
+            sql: "SELECT 1".to_string(),
+            binds: Vec::new(),
+        };
         self.inner.pool.fetch(statement).await.map(|_| ())
     }
 
     /// Pool counters.
+    #[must_use]
     pub fn pool_status(&self) -> PoolStatus {
         let (size, idle) = self.inner.pool.status();
         PoolStatus { size, idle }
@@ -416,8 +433,11 @@ pub(crate) struct TxCore {
     dialect: Dialect,
 }
 
-fn bare(sql: String) -> Statement {
-    Statement { sql, binds: Vec::new() }
+const fn bare(sql: String) -> Statement {
+    Statement {
+        sql,
+        binds: Vec::new(),
+    }
 }
 
 impl TxCore {
@@ -445,7 +465,12 @@ impl TxCore {
         let n = self.counter.fetch_add(1, Ordering::Relaxed) + 1;
         let name = format!("loco_sp_{n}");
         self.execute(bare(format!("SAVEPOINT {name}"))).await?;
-        Ok(Savepoint { core: self, name, open: true, rollback_only: AtomicBool::new(false) })
+        Ok(Savepoint {
+            core: self,
+            name,
+            open: true,
+            rollback_only: AtomicBool::new(false),
+        })
     }
 
     async fn savepoint<F, T, Er>(&self, f: F) -> Result<T, Er>
@@ -509,7 +534,12 @@ impl Transaction<'_> {
 
     /// Commit.
     pub async fn commit(self) -> Result<()> {
-        let TxCore { tx, pending, after_commit, .. } = self.core;
+        let TxCore {
+            tx,
+            pending,
+            after_commit,
+            ..
+        } = self.core;
         let mut tx = tx.into_inner();
         let queued = match pending.into_inner() {
             Ok(queued) => queued,
@@ -617,9 +647,10 @@ impl Savepoint<'_> {
 impl Drop for Savepoint<'_> {
     fn drop(&mut self) {
         if self.open {
-            let mut pending = lock(&self.core.pending);
-            pending.push(format!("ROLLBACK TO SAVEPOINT {}", self.name));
-            pending.push(format!("RELEASE SAVEPOINT {}", self.name));
+            lock(&self.core.pending).extend([
+                format!("ROLLBACK TO SAVEPOINT {}", self.name),
+                format!("RELEASE SAVEPOINT {}", self.name),
+            ]);
         }
     }
 }

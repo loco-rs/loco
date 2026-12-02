@@ -1,0 +1,88 @@
+error[E0277]: `User` is not part of this query (scope `Post`); join it or use a relation condition
+ --> tests/ui/p3_find_by_unjoined.rs:5:27
+  |
+5 |     let _ = Post::find_by(User::email.eq("a"), db).await;
+  |             ------------- ^^^^^^^^^^^^^^^^^^^ this condition or expression reads `User`, which the query does not
+  |             |
+  |             required by a bound introduced by this call
+  |
+help: the trait `Within<Post, _>` is not implemented for `User`
+ --> tests/ui/support/models.rs
+  |
+  | pub struct User {
+  | ^^^^^^^^^^^^^^^
+help: the trait `Within<S, loco_orm::scope::Both<I, J>>` is implemented for `(X, Y)`
+ --> src/scope.rs
+  |
+  | / impl<S, X, Y, I, J> Within<S, Both<I, J>> for (X, Y)
+  | | where
+  | |     X: Within<S, I>,
+  | |     Y: Within<S, J>,
+  | |____________________^
+  = note: required for `Cond<User>` to implement `IntoCond<Post, _>`
+note: required by a bound in `find_by`
+ --> src/model.rs
+  |
+  |     fn find_by<C, I, E>(condition: C, db: &E) -> impl Future<Output = Result<Option<Self>>> + Send
+  |        ------- required by a bound in this associated function
+  |     where
+  |         C: IntoCond<Self, I>,
+  |            ^^^^^^^^^^^^^^^^^ required by this bound in `Model::find_by`
+
+error[E0277]: `User` is not part of this query (scope `Post`); join it or use a relation condition
+ --> tests/ui/p3_find_by_unjoined.rs:5:13
+  |
+5 |     let _ = Post::find_by(User::email.eq("a"), db).await;
+  |             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ this condition or expression reads `User`, which the query does not
+  |
+help: the trait `Within<Post, _>` is not implemented for `User`
+ --> tests/ui/support/models.rs
+  |
+  | pub struct User {
+  | ^^^^^^^^^^^^^^^
+help: the trait `Within<S, loco_orm::scope::Both<I, J>>` is implemented for `(X, Y)`
+ --> src/scope.rs
+  |
+  | / impl<S, X, Y, I, J> Within<S, Both<I, J>> for (X, Y)
+  | | where
+  | |     X: Within<S, I>,
+  | |     Y: Within<S, J>,
+  | |____________________^
+  = note: required for `Cond<User>` to implement `IntoCond<Post, _>`
+note: required by a bound in `find_by`
+ --> src/model.rs
+  |
+  |     fn find_by<C, I, E>(condition: C, db: &E) -> impl Future<Output = Result<Option<Self>>> + Send
+  |        ------- required by a bound in this associated function
+  |     where
+  |         C: IntoCond<Self, I>,
+  |            ^^^^^^^^^^^^^^^^^ required by this bound in `Model::find_by`
+
+error[E0277]: `User` is not part of this query (scope `Post`); join it or use a relation condition
+ --> tests/ui/p3_find_by_unjoined.rs:5:52
+  |
+5 |     let _ = Post::find_by(User::email.eq("a"), db).await;
+  |                                                    ^^^^^ this condition or expression reads `User`, which the query does not
+  |
+help: the trait `Within<Post, _>` is not implemented for `User`
+ --> tests/ui/support/models.rs
+  |
+  | pub struct User {
+  | ^^^^^^^^^^^^^^^
+help: the trait `Within<S, loco_orm::scope::Both<I, J>>` is implemented for `(X, Y)`
+ --> src/scope.rs
+  |
+  | / impl<S, X, Y, I, J> Within<S, Both<I, J>> for (X, Y)
+  | | where
+  | |     X: Within<S, I>,
+  | |     Y: Within<S, J>,
+  | |____________________^
+  = note: required for `Cond<User>` to implement `IntoCond<Post, _>`
+note: required by a bound in `find_by`
+ --> src/model.rs
+  |
+  |     fn find_by<C, I, E>(condition: C, db: &E) -> impl Future<Output = Result<Option<Self>>> + Send
+  |        ------- required by a bound in this associated function
+  |     where
+  |         C: IntoCond<Self, I>,
+  |            ^^^^^^^^^^^^^^^^^ required by this bound in `Model::find_by`

@@ -2,13 +2,13 @@
 
 use std::str::FromStr;
 
-use sqlx::Row as _;
 use sqlx::postgres::{PgConnectOptions, PgPoolOptions, PgRow};
+use sqlx::Row as _;
 
-use super::{PoolConfig, Row, RowInner, translate};
+use super::{translate, PoolConfig, Row, RowInner};
 use crate::ast::Statement;
+use crate::error::Dialect;
 use crate::error::{Error, Result};
-use crate::exec::Dialect;
 use crate::types::{Bind, Date, Decimal, LogicalType, NaiveDateTime, Time, Timestamp, Uuid};
 
 pub(super) async fn connect(config: &PoolConfig) -> Result<sqlx::PgPool> {
@@ -26,7 +26,8 @@ pub(super) async fn connect(config: &PoolConfig) -> Result<sqlx::PgPool> {
         .map_err(|e| translate(e, Dialect::Postgres))
 }
 
-type Query = sqlx::query::Query<'static, sqlx::Postgres, <sqlx::Postgres as sqlx::Database>::Arguments>;
+type Query =
+    sqlx::query::Query<'static, sqlx::Postgres, <sqlx::Postgres as sqlx::Database>::Arguments>;
 
 fn prepare(statement: Statement) -> Result<Query> {
     let mut query: Query = sqlx::query(sqlx::AssertSqlSafe(statement.sql));
@@ -75,8 +76,14 @@ where
     X: sqlx::Executor<'c, Database = sqlx::Postgres>,
 {
     let query = prepare(statement)?;
-    let rows = query.fetch_all(executor).await.map_err(|e| translate(e, Dialect::Postgres))?;
-    Ok(rows.into_iter().map(|row| Row(RowInner::Postgres(row))).collect())
+    let rows = query
+        .fetch_all(executor)
+        .await
+        .map_err(|e| translate(e, Dialect::Postgres))?;
+    Ok(rows
+        .into_iter()
+        .map(|row| Row(RowInner::Postgres(row)))
+        .collect())
 }
 
 pub(super) async fn execute<'c, X>(executor: X, statement: Statement) -> Result<u64>
@@ -84,7 +91,10 @@ where
     X: sqlx::Executor<'c, Database = sqlx::Postgres>,
 {
     let query = prepare(statement)?;
-    let done = query.execute(executor).await.map_err(|e| translate(e, Dialect::Postgres))?;
+    let done = query
+        .execute(executor)
+        .await
+        .map_err(|e| translate(e, Dialect::Postgres))?;
     Ok(done.rows_affected())
 }
 

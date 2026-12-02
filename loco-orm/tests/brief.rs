@@ -1,14 +1,23 @@
 //! The BRIEF scenario (research/orm-eval): the same ten steps every evaluated ORM
 //! runs. It runs on SQLite always and on Postgres when `ORM_PG_URL` is set, and the
-//! ten values are compared with the ActiveRecord reference output, loaded from
+//! ten values are compared with the `ActiveRecord` reference output, loaded from
 //! `research/orm-eval/activerecord/out.json`. No expected value is typed here; the
 //! reference's `"sql"` key is a log and is not compared.
+
+// Tests fail by panicking.
+#![allow(
+    clippy::panic,
+    clippy::unwrap_used,
+    clippy::expect_used,
+    clippy::too_many_lines,
+    clippy::type_complexity
+)]
 
 use std::fmt;
 
 use loco_orm::prelude::*;
-use loco_orm::{ConnectOptions, FixedClock, raw};
-use serde_json::{Value as Doc, json};
+use loco_orm::{raw, ConnectOptions, FixedClock};
+use serde_json::{json, Value as Doc};
 
 #[model]
 #[has_many(posts: Post)]
@@ -63,15 +72,15 @@ enum AppError {
 
 impl From<Error> for AppError {
     fn from(error: Error) -> Self {
-        AppError::Orm(error)
+        Self::Orm(error)
     }
 }
 
 impl fmt::Display for AppError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            AppError::Orm(error) => error.fmt(f),
-            AppError::Deliberate(message) => f.write_str(message),
+            Self::Orm(error) => error.fmt(f),
+            Self::Deliberate(message) => f.write_str(message),
         }
     }
 }
@@ -95,8 +104,16 @@ async fn scenario(db: &Db, ddl: &[&str]) -> Result<Doc> {
     let migrate = "ok";
 
     // 2. seed
-    let alice = User::new().email("alice@x.test").name("alice").create(db).await?;
-    let bob = User::new().email("bob@x.test").name("bob").create(db).await?;
+    let alice = User::new()
+        .email("alice@x.test")
+        .name("alice")
+        .create(db)
+        .await?;
+    let bob = User::new()
+        .email("bob@x.test")
+        .name("bob")
+        .create(db)
+        .await?;
     let a1 = Post::new()
         .user_id(alice.id)
         .title("A1")
@@ -112,7 +129,13 @@ async fn scenario(db: &Db, ddl: &[&str]) -> Result<Doc> {
         .published_at(at("2026-02-01T00:00:00Z"))
         .create(db)
         .await?;
-    Post::new().user_id(alice.id).title("A3").body("b").votes(30).create(db).await?;
+    Post::new()
+        .user_id(alice.id)
+        .title("A3")
+        .body("b")
+        .votes(30)
+        .create(db)
+        .await?;
     Post::new()
         .user_id(bob.id)
         .title("B1")
@@ -157,7 +180,11 @@ async fn scenario(db: &Db, ddl: &[&str]) -> Result<Doc> {
             json!({ "email": u.email, "posts": titles })
         })
         .collect();
-    let posts = Post::query().with(Post::user).order_by(Post::id).all(db).await?;
+    let posts = Post::query()
+        .with(Post::user)
+        .order_by(Post::id)
+        .all(db)
+        .await?;
     let posts_with_user: Vec<Doc> = posts
         .iter()
         .map(|p| json!({ "title": p.title, "email": p.user().email }))
@@ -185,7 +212,11 @@ async fn scenario(db: &Db, ddl: &[&str]) -> Result<Doc> {
     // 9. transaction that fails: nothing it wrote may remain
     let outcome: std::result::Result<(), AppError> = db
         .transaction(async |tx| {
-            let carol = User::new().email("carol@x.test").name("carol").create(tx).await?;
+            let carol = User::new()
+                .email("carol@x.test")
+                .name("carol")
+                .create(tx)
+                .await?;
             Post::new().user_id(carol.id).title("C1").create(tx).await?;
             Err(AppError::Deliberate("deliberate failure".to_string()))
         })
@@ -222,15 +253,22 @@ async fn scenario(db: &Db, ddl: &[&str]) -> Result<Doc> {
 }
 
 fn reference() -> Outcome<Doc> {
-    let path = concat!(env!("CARGO_MANIFEST_DIR"), "/../research/orm-eval/activerecord/out.json");
+    let path = concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/../research/orm-eval/activerecord/out.json"
+    );
     let text = std::fs::read_to_string(path).map_err(|e| format!("cannot read {path}: {e}"))?;
     Ok(serde_json::from_str(&text)?)
 }
 
 fn compare(actual: &Doc, label: &str) -> Outcome<()> {
     let expected = reference()?;
-    let expected = expected.as_object().ok_or("the reference output is not a JSON object")?;
-    let actual = actual.as_object().ok_or("the scenario output is not a JSON object")?;
+    let expected = expected
+        .as_object()
+        .ok_or("the reference output is not a JSON object")?;
+    let actual = actual
+        .as_object()
+        .ok_or("the scenario output is not a JSON object")?;
 
     let mut compared = 0;
     let mut mismatches = Vec::new();
@@ -250,7 +288,10 @@ fn compare(actual: &Doc, label: &str) -> Outcome<()> {
             mismatches.push(format!("{key}: not in the reference"));
         }
     }
-    assert_eq!(compared, 10, "{label}: the reference should hold ten values");
+    assert_eq!(
+        compared, 10,
+        "{label}: the reference should hold ten values"
+    );
     assert!(mismatches.is_empty(), "{label}:\n{}", mismatches.join("\n"));
     Ok(())
 }

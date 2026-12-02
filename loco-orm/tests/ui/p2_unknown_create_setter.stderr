@@ -1,0 +1,16 @@
+error[E0599]: no method named `titel` found for struct `NewPost<State>` in the current scope
+ --> tests/ui/p2_unknown_create_setter.rs:5:25
+  |
+5 |     let _ = Post::new().titel("x");
+  |                         ^^^^^
+  |
+ ::: tests/ui/support/models.rs
+  |
+  | #[model]
+  | -------- method `titel` not found for this struct
+  |
+help: there is a method `title` with a similar name
+  |
+5 -     let _ = Post::new().titel("x");
+5 +     let _ = Post::new().title("x");
+  |

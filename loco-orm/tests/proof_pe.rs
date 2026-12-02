@@ -7,6 +7,15 @@
 //! pinned by `tests/ui/ok_transaction_closure_send.rs`. The boxed fallback of PLAN §2
 //! (`Db::transaction_boxed`) is asserted `Send` here, so the proof holds either way.
 
+// Tests fail by panicking.
+#![allow(
+    clippy::panic,
+    clippy::unwrap_used,
+    clippy::expect_used,
+    clippy::too_many_lines,
+    clippy::type_complexity
+)]
+
 use std::future::Future;
 
 use loco_orm::prelude::*;
@@ -20,7 +29,7 @@ pub struct Entry {
     pub hits: i32,
 }
 
-fn assert_send<F: Future + Send>(future: F) -> F {
+const fn assert_send<F: Future + Send>(future: F) -> F {
     future
 }
 
@@ -37,7 +46,11 @@ async fn record<E: Primary>(label: &str, db: &E) -> Result<Entry> {
 
 /// A read-only path asks for less: any executor, the replica included.
 async fn labels<E: Executor>(db: &E) -> Result<Vec<String>> {
-    Entry::query().order_by(Entry::id).select(Entry::label).all(db).await
+    Entry::query()
+        .order_by(Entry::id)
+        .select(Entry::label)
+        .all(db)
+        .await
 }
 
 async fn setup() -> Result<Db> {
@@ -82,8 +95,14 @@ async fn one_path_over_every_executor() -> Result<()> {
         assert_send(tx.commit()).await?;
     }
 
-    assert_eq!(labels(&db).await?, ["pool", "connection", "transaction", "savepoint"]);
-    assert_eq!(assert_send(labels(&db.replica())).await?, labels(&db).await?);
+    assert_eq!(
+        labels(&db).await?,
+        ["pool", "connection", "transaction", "savepoint"]
+    );
+    assert_eq!(
+        assert_send(labels(&db.replica())).await?,
+        labels(&db).await?
+    );
     Ok(())
 }
 
@@ -202,6 +221,13 @@ async fn the_path_runs_on_a_spawned_task() -> Result<()> {
         Ok(result) => result?,
         Err(join) => panic!("task failed: {join}"),
     };
-    assert_eq!(seen, ["spawned", "spawned in a transaction", "spawned in a savepoint"]);
+    assert_eq!(
+        seen,
+        [
+            "spawned",
+            "spawned in a transaction",
+            "spawned in a savepoint"
+        ]
+    );
     Ok(())
 }

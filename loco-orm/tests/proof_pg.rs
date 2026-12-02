@@ -9,6 +9,15 @@
 //! by hand. Until they exist a probe is reported as "not recorded" and skipped; set
 //! `ORM_PG_REQUIRE=1` to turn a missing recording into a failure.
 
+// Tests fail by panicking.
+#![allow(
+    clippy::panic,
+    clippy::unwrap_used,
+    clippy::expect_used,
+    clippy::too_many_lines,
+    clippy::type_complexity
+)]
+
 use std::collections::BTreeMap;
 use std::fs;
 use std::path::PathBuf;
@@ -48,13 +57,17 @@ fn required_lines() -> BTreeMap<String, String> {
             continue;
         }
         let cells: Vec<&str> = line.trim().trim_matches('|').split('|').collect();
-        if cells.len() != 4 {
-            panic!("SPEC §15: expected four cells in `{line}`");
-        }
+        assert!(
+            cells.len() == 4,
+            "SPEC §15: expected four cells in `{line}`"
+        );
         let probe = cells[0].trim().to_string();
         // The wording is a Markdown code span delimited by double backticks.
         let cell = cells[3].trim();
-        if let Some(inner) = cell.strip_prefix("``").and_then(|rest| rest.strip_suffix("``")) {
+        if let Some(inner) = cell
+            .strip_prefix("``")
+            .and_then(|rest| rest.strip_suffix("``"))
+        {
             out.insert(probe, inner.trim().to_string());
         }
     }
@@ -86,9 +99,16 @@ fn first_diagnostic(stderr: &str) -> (String, usize) {
 fn spec_table_lists_every_probe() {
     let required = required_lines();
     for (probe, case) in CANONICAL {
-        assert!(required.contains_key(probe), "SPEC §15 has no required first line for {probe}");
+        assert!(
+            required.contains_key(probe),
+            "SPEC §15 has no required first line for {probe}"
+        );
         let source = crate_dir().join("tests/ui").join(format!("{case}.rs"));
-        assert!(source.is_file(), "missing canonical case {}", source.display());
+        assert!(
+            source.is_file(),
+            "missing canonical case {}",
+            source.display()
+        );
     }
 }
 
@@ -119,13 +139,20 @@ fn recorded_diagnostics_match_the_spec() {
         checked += 1;
         let (message, lines) = first_diagnostic(&recorded);
         if &message != expected {
-            failures.push(format!("{probe}: first line is\n    {message}\n  SPEC §15 requires\n    {expected}"));
+            failures.push(format!(
+                "{probe}: first line is\n    {message}\n  SPEC §15 requires\n    {expected}"
+            ));
         }
         if lines > MAX_LINES {
-            failures.push(format!("{probe}: diagnostic is {lines} lines, the limit is {MAX_LINES}"));
+            failures.push(format!(
+                "{probe}: diagnostic is {lines} lines, the limit is {MAX_LINES}"
+            ));
         }
     }
 
-    eprintln!("proof PG: {checked} of {} probes checked against recordings", CANONICAL.len());
+    eprintln!(
+        "proof PG: {checked} of {} probes checked against recordings",
+        CANONICAL.len()
+    );
     assert!(failures.is_empty(), "\n{}", failures.join("\n"));
 }

@@ -4,6 +4,16 @@
 //! the only one that names `sqlx`. Everything else speaks Loco's own `ast`.
 
 #![forbid(unsafe_code)]
+// Style lints the kernel opts out of: every fallible call returns `loco_orm::Error`
+// (documented once, on the type), builders are consumed by their terminals, and the
+// `impl Future + Send` signatures are spelled out so the `Send` bound is visible.
+#![allow(
+    clippy::missing_errors_doc,
+    clippy::return_self_not_must_use,
+    clippy::manual_async_fn,
+    clippy::option_if_let_else,
+    clippy::too_long_first_doc_paragraph
+)]
 
 #[cfg(not(any(feature = "sqlite", feature = "postgres")))]
 compile_error!("loco-orm needs at least one of the features `sqlite` and `postgres`");
@@ -27,8 +37,8 @@ pub use loco_orm_macros::{db_enum, model};
 
 pub use error::{Error, Result};
 pub use exec::{
-    Atomic, Clock, ConnectOptions, Connection, Db, Dialect, Executor, FixedClock, Primary,
-    Replica, Savepoint, SystemClock, Transaction,
+    Atomic, Clock, ConnectOptions, Connection, Db, Dialect, Executor, FixedClock, Primary, Replica,
+    Savepoint, SystemClock, Transaction,
 };
 pub use expr::{Cond, Expr, Order};
 pub use load::{Loaded, Relation};
@@ -44,8 +54,8 @@ pub mod prelude {
         Atomic, Connection, Db, Dialect, Executor, Primary, Replica, Savepoint, Transaction,
     };
     pub use crate::expr::{
-        Compare, Cond, Expr, Order, Text, avg, both, coalesce, count, count_distinct, count_of,
-        either, length, lower, max, min, on, sum, upper, val,
+        avg, both, coalesce, count, count_distinct, count_of, either, length, lower, max, min, on,
+        sum, upper, val, Compare, Cond, Expr, Order, Text,
     };
     pub use crate::load::{Loaded, RelationOps};
     pub use crate::model::{Column, Keyed, Model, Record, Writable};
@@ -61,15 +71,18 @@ pub mod __private {
     pub use crate::driver::Row;
     pub use crate::error::{Error, Result};
     pub use crate::exec::{Executor, MultiStatement, SingleStatement, Suits};
-    pub use crate::expr::{Assign, AssignExpr, Cond, Expr, IntoExpr, Operand, Value, arithmetic};
+    pub use crate::expr::{
+        arithmetic, compare, Assign, AssignExpr, Compare, Cond, Expr, IntoExpr, Operand, Present,
+        Value,
+    };
     pub use crate::load::{
-        Cardinality, Here, KeyField, Load, LoadSet, Loaded, Many, One, OptionalOne, Preload, Relation,
-        There, load_by_keys,
+        load_by_keys, Cardinality, Here, KeyField, Load, LoadSet, Loaded, Many, One, OptionalOne,
+        Preload, Relation, SameSet, There,
     };
     pub use crate::model::{Column, ColumnInfo, Keyed, Model, Writable};
     pub use crate::types::{
-        Bind, DbEnum, LogicalType, NotNull, Nullable, SqlType, decode_nullable, decode_required,
+        decode_nullable, decode_required, Bind, DbEnum, LogicalType, NotNull, Nullable, SqlType,
     };
-    pub use crate::write::{Changes, Set, Unset, insert};
+    pub use crate::write::{insert, Changes, Set, Unset};
     pub use std::future::Future;
 }

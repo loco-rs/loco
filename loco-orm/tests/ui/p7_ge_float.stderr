@@ -1,0 +1,13 @@
+error[E0277]: column `post::created_at` is `DateTime<Utc>`; it cannot be compared with `{float}`
+ --> tests/ui/p7_ge_float.rs:5:30
+  |
+5 |     let _ = Post::created_at.ge(1.5);
+  |                              ^^ expected `DateTime<Utc>` or an expression of that type
+  |
+  = help: the trait `post::__created_at_operand<(Post, _)>` is not implemented for `{float}`
+note: required by a bound in `post::created_at::ge`
+ --> tests/ui/support/models.rs
+  |
+  | #[model]
+  | ^^^^^^^^ required by this bound in `created_at::ge`
+  = note: this error originates in the attribute macro `model` (in Nightly builds, run with -Z macro-backtrace for more info)
