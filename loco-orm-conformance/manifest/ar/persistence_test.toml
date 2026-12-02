@@ -20,9 +20,9 @@ area = "persistence"
 ruby = "test_populates_autoincremented_id_pk_regardless_of_its_position_in_columns_list"
 class = "PersistenceTest"
 kind = "def"
-status = "port"
+status = "deferred(schema-reflection)"
 decision = "D61"
-tags = ["was:na(R10)"]
+tags = ["was:na(R10)", "t1e:was:port"]
 
 [[test]]
 id = "persistence__test_populates_non_primary_key_autoincremented_column_for_a_cpk_model"
@@ -307,7 +307,8 @@ area = "persistence"
 ruby = "test_increment_destroyed_record"
 class = "PersistenceTest"
 kind = "def"
-status = "port"
+status = "compile-fail"
+tags = ["t1e:was:port"]
 
 [[test]]
 id = "persistence__test_destroy_many"
@@ -352,7 +353,8 @@ area = "persistence"
 ruby = "test_destroy_with_invalid_ids_for_a_model_that_expects_composite_keys"
 class = "PersistenceTest"
 kind = "def"
-status = "port"
+status = "compile-fail"
+tags = ["t1e:was:port"]
 
 [[test]]
 id = "persistence__test_delete_with_single_composite_primary_key"
@@ -887,7 +889,8 @@ area = "persistence"
 ruby = "test_destroy!"
 class = "PersistenceTest"
 kind = "def"
-status = "port"
+status = "na(R09)"
+tags = ["t1e:was:port"]
 
 [[test]]
 id = "persistence__test_destroy_for_a_failed_to_destroy_cpk_record"
@@ -932,7 +935,8 @@ area = "persistence"
 ruby = "test_update_all"
 class = "PersistenceTest"
 kind = "def"
-status = "port"
+status = "na(R03)"
+tags = ["t1e:was:port"]
 
 [[test]]
 id = "persistence__test_update_all_with_hash"
@@ -950,7 +954,8 @@ area = "persistence"
 ruby = "test_update_all_with_custom_sql_as_value"
 class = "PersistenceTest"
 kind = "def"
-status = "port"
+status = "na(R03)"
+tags = ["t1e:was:port"]
 
 [[test]]
 id = "persistence__test_delete_new_record"
@@ -1448,9 +1453,9 @@ area = "persistence"
 ruby = "test_reload_removes_custom_selects"
 class = "PersistenceTest"
 kind = "def"
-status = "port"
+status = "na(R03)"
 decision = "D61"
-tags = ["was:na(R11)"]
+tags = ["was:na(R11)", "t1e:was:port"]
 
 [[test]]
 id = "persistence__test_find_via_reload"
@@ -1565,7 +1570,8 @@ area = "persistence"
 ruby = "test_it_is_possible_to_update_parts_of_the_query_constraints_config"
 class = "PersistenceTest"
 kind = "def"
-status = "port"
+status = "deferred(query-constraints)"
+tags = ["t1e:was:port"]
 
 [[test]]
 id = "persistence__test_model_with_no_auto_populated_fields_still_returns_primary_key_after_insert"
@@ -1584,9 +1590,9 @@ area = "persistence"
 ruby = "test_primary_key_stays_the_same"
 class = "QueryConstraintsTest"
 kind = "def"
-status = "port"
+status = "deferred(query-constraints)"
 decision = "D61"
-tags = ["was:na(R10)"]
+tags = ["was:na(R10)", "t1e:was:port"]
 
 [[test]]
 id = "persistence__test_query_constraints_list_is_nil_if_primary_key_is_nil"

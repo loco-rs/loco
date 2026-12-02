@@ -51,9 +51,9 @@ area = "associations"
 ruby = "test_creating_association_builds_through_record"
 class = "HasOneThroughAssociationsTest"
 kind = "def"
-status = "deferred(association-writers)"
+status = "deferred(collection-proxy)"
 decision = "D61"
-tags = ["was:na(R18)"]
+tags = ["was:na(R18)", "t1e:was:deferred(association-writers)"]
 
 [[test]]
 id = "associations__has_one_through_associations__test_association_build_constructor_builds_through_record"
@@ -62,9 +62,9 @@ area = "associations"
 ruby = "test_association_build_constructor_builds_through_record"
 class = "HasOneThroughAssociationsTest"
 kind = "def"
-status = "deferred(association-writers)"
+status = "deferred(collection-proxy)"
 decision = "D61"
-tags = ["was:na(R18)"]
+tags = ["was:na(R18)", "t1e:was:deferred(association-writers)"]
 
 [[test]]
 id = "associations__has_one_through_associations__test_creating_association_builds_through_record_for_new"
@@ -95,9 +95,9 @@ area = "associations"
 ruby = "test_building_works_with_has_one_through_belongs_to"
 class = "HasOneThroughAssociationsTest"
 kind = "def"
-status = "deferred(association-writers)"
+status = "deferred(collection-proxy)"
 decision = "D61"
-tags = ["was:na(R18)"]
+tags = ["was:na(R18)", "t1e:was:deferred(association-writers)"]
 
 [[test]]
 id = "associations__has_one_through_associations__test_creating_multiple_associations_creates_through_record"
@@ -199,7 +199,8 @@ area = "associations"
 ruby = "test_has_one_through_with_conditions_eager_loading"
 class = "HasOneThroughAssociationsTest"
 kind = "def"
-status = "port"
+status = "deferred(association-scope)"
+tags = ["t1e:was:port"]
 
 [[test]]
 id = "associations__has_one_through_associations__test_has_one_through_polymorphic_with_source_type"
@@ -226,7 +227,8 @@ area = "associations"
 ruby = "test_has_one_through_nonpreload_eagerloading"
 class = "HasOneThroughAssociationsTest"
 kind = "def"
-status = "port"
+status = "deferred(eager-load-join)"
+tags = ["t1e:was:port"]
 
 [[test]]
 id = "associations__has_one_through_associations__test_has_one_through_nonpreload_eager_loading_through_polymorphic"
@@ -235,7 +237,8 @@ area = "associations"
 ruby = "test_has_one_through_nonpreload_eager_loading_through_polymorphic"
 class = "HasOneThroughAssociationsTest"
 kind = "def"
-status = "port"
+status = "deferred(eager-load-join)"
+tags = ["t1e:was:port"]
 
 [[test]]
 id = "associations__has_one_through_associations__test_has_one_through_nonpreload_eager_loading_through_polymorphic_with_more_than_one_through_record"
@@ -244,7 +247,8 @@ area = "associations"
 ruby = "test_has_one_through_nonpreload_eager_loading_through_polymorphic_with_more_than_one_through_record"
 class = "HasOneThroughAssociationsTest"
 kind = "def"
-status = "port"
+status = "deferred(eager-load-join)"
+tags = ["t1e:was:port"]
 
 [[test]]
 id = "associations__has_one_through_associations__test_uninitialized_has_one_through_should_return_nil_for_unsaved_record"
@@ -253,9 +257,9 @@ area = "associations"
 ruby = "test_uninitialized_has_one_through_should_return_nil_for_unsaved_record"
 class = "HasOneThroughAssociationsTest"
 kind = "def"
-status = "port"
+status = "compile-fail"
 decision = "D61"
-tags = ["was:na(R01)"]
+tags = ["was:na(R01)", "t1e:was:port"]
 
 [[test]]
 id = "associations__has_one_through_associations__test_assigning_association_correctly_assigns_target"
@@ -337,9 +341,9 @@ area = "associations"
 ruby = "test_through_belongs_to_after_destroy"
 class = "HasOneThroughAssociationsTest"
 kind = "def"
-status = "port"
+status = "deferred(collection-proxy)"
 decision = "D61"
-tags = ["was:na(R01)"]
+tags = ["was:na(R01)", "t1e:was:port"]
 
 [[test]]
 id = "associations__has_one_through_associations__test_value_is_properly_quoted"
@@ -404,7 +408,8 @@ area = "associations"
 ruby = "test_has_one_through_belongs_to_should_update_when_the_through_foreign_key_changes"
 class = "HasOneThroughAssociationsTest"
 kind = "def"
-status = "port"
+status = "deferred(collection-proxy)"
+tags = ["t1e:was:port"]
 
 [[test]]
 id = "associations__has_one_through_associations__test_has_one_through_belongs_to_setting_belongs_to_foreign_key_after_nil_target_loaded"
@@ -413,9 +418,9 @@ area = "associations"
 ruby = "test_has_one_through_belongs_to_setting_belongs_to_foreign_key_after_nil_target_loaded"
 class = "HasOneThroughAssociationsTest"
 kind = "def"
-status = "port"
+status = "deferred(collection-proxy)"
 decision = "D61"
-tags = ["was:na(R01)"]
+tags = ["was:na(R01)", "t1e:was:port"]
 
 [[test]]
 id = "associations__has_one_through_associations__test_assigning_has_one_through_belongs_to_with_new_record_owner"
@@ -477,9 +482,9 @@ area = "associations"
 ruby = "test_cpk_stale_target"
 class = "HasOneThroughAssociationsTest"
 kind = "def"
-status = "port"
+status = "deferred(collection-proxy)"
 decision = "D61"
-tags = ["was:na(R01)"]
+tags = ["was:na(R01)", "t1e:was:port"]
 
 [[test]]
 id = "associations__has_one_through_associations__test_the_has_one_itself_is_deprecated"
@@ -488,7 +493,8 @@ area = "associations"
 ruby = "test_the_has_one_itself_is_deprecated"
 class = "DeprecatedHasOneThroughAssociationsTest"
 kind = "test"
-status = "na(R16)"
+status = "deferred(deprecated-associations)"
+tags = ["t1e:was:na(R16)"]
 
 [[test]]
 id = "associations__has_one_through_associations__test_the_through_association_is_deprecated"
@@ -497,7 +503,8 @@ area = "associations"
 ruby = "test_the_through_association_is_deprecated"
 class = "DeprecatedHasOneThroughAssociationsTest"
 kind = "test"
-status = "na(R16)"
+status = "deferred(deprecated-associations)"
+tags = ["t1e:was:na(R16)"]
 
 [[test]]
 id = "associations__has_one_through_associations__test_the_source_association_is_deprecated"
@@ -506,7 +513,8 @@ area = "associations"
 ruby = "test_the_source_association_is_deprecated"
 class = "DeprecatedHasOneThroughAssociationsTest"
 kind = "test"
-status = "na(R16)"
+status = "deferred(deprecated-associations)"
+tags = ["t1e:was:na(R16)"]
 
 [[test]]
 id = "associations__has_one_through_associations__test_all_deprecated"
@@ -515,7 +523,8 @@ area = "associations"
 ruby = "test_all_deprecated"
 class = "DeprecatedHasOneThroughAssociationsTest"
 kind = "test"
-status = "na(R16)"
+status = "deferred(deprecated-associations)"
+tags = ["t1e:was:na(R16)"]
 
 [[test]]
 id = "associations__has_one_through_associations__test_deprecated_nested_association"
@@ -524,4 +533,5 @@ area = "associations"
 ruby = "test_deprecated_nested_association"
 class = "DeprecatedHasOneThroughAssociationsTest"
 kind = "test"
-status = "na(R16)"
+status = "deferred(deprecated-associations)"
+tags = ["t1e:was:na(R16)"]

@@ -11,7 +11,8 @@ area = "associations"
 ruby = "test_marshal_dump"
 class = "HasAndBelongsToManyAssociationsTest"
 kind = "def"
-status = "deferred(habtm)"
+status = "na(R09)"
+tags = ["t1e:was:deferred(habtm)"]
 decision = "D61"
 
 [[test]]

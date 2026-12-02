@@ -11,7 +11,8 @@ area = "associations"
 ruby = "test_construct_finder_sql_applies_aliases_tables_on_association_conditions"
 class = "InnerJoinAssociationTest"
 kind = "def"
-status = "port"
+status = "deferred(association-scope)"
+tags = ["t1e:was:port"]
 
 [[test]]
 id = "associations__inner_join_association__test_construct_finder_sql_does_not_table_name_collide_on_duplicate_associations"
@@ -38,7 +39,8 @@ area = "associations"
 ruby = "test_construct_finder_sql_does_not_table_name_collide_with_string_joins"
 class = "InnerJoinAssociationTest"
 kind = "def"
-status = "port"
+status = "na(R03)"
+tags = ["t1e:was:port"]
 
 [[test]]
 id = "associations__inner_join_association__test_construct_finder_sql_does_not_table_name_collide_with_aliased_joins"
@@ -47,9 +49,9 @@ area = "associations"
 ruby = "test_construct_finder_sql_does_not_table_name_collide_with_aliased_joins"
 class = "InnerJoinAssociationTest"
 kind = "def"
-status = "port"
+status = "na(R12)"
 decision = "D61"
-tags = ["was:na(R06)"]
+tags = ["was:na(R06)", "t1e:was:port"]
 
 [[test]]
 id = "associations__inner_join_association__test_user_supplied_joins_order_should_be_preserved"
@@ -58,7 +60,8 @@ area = "associations"
 ruby = "test_user_supplied_joins_order_should_be_preserved"
 class = "InnerJoinAssociationTest"
 kind = "def"
-status = "port"
+status = "na(R03)"
+tags = ["t1e:was:port"]
 
 [[test]]
 id = "associations__inner_join_association__test_deduplicate_joins"
@@ -67,7 +70,8 @@ area = "associations"
 ruby = "test_deduplicate_joins"
 class = "InnerJoinAssociationTest"
 kind = "def"
-status = "port"
+status = "na(R12)"
+tags = ["t1e:was:port"]
 
 [[test]]
 id = "associations__inner_join_association__test_eager_load_with_string_joins"
@@ -76,7 +80,8 @@ area = "associations"
 ruby = "test_eager_load_with_string_joins"
 class = "InnerJoinAssociationTest"
 kind = "def"
-status = "port"
+status = "na(R03)"
+tags = ["t1e:was:port"]
 
 [[test]]
 id = "associations__inner_join_association__test_eager_load_with_arel_joins"
@@ -85,7 +90,8 @@ area = "associations"
 ruby = "test_eager_load_with_arel_joins"
 class = "InnerJoinAssociationTest"
 kind = "def"
-status = "port"
+status = "na(R12)"
+tags = ["t1e:was:port"]
 
 [[test]]
 id = "associations__inner_join_association__test_construct_finder_sql_ignores_empty_joins_hash"
@@ -94,7 +100,8 @@ area = "associations"
 ruby = "test_construct_finder_sql_ignores_empty_joins_hash"
 class = "InnerJoinAssociationTest"
 kind = "def"
-status = "port"
+status = "na(R04)"
+tags = ["t1e:was:port"]
 
 [[test]]
 id = "associations__inner_join_association__test_construct_finder_sql_ignores_empty_joins_array"
@@ -103,7 +110,8 @@ area = "associations"
 ruby = "test_construct_finder_sql_ignores_empty_joins_array"
 class = "InnerJoinAssociationTest"
 kind = "def"
-status = "port"
+status = "na(R04)"
+tags = ["t1e:was:port"]
 
 [[test]]
 id = "associations__inner_join_association__test_join_conditions_added_to_join_clause"
@@ -121,7 +129,8 @@ area = "associations"
 ruby = "test_join_association_conditions_support_string_and_arel_expressions"
 class = "InnerJoinAssociationTest"
 kind = "def"
-status = "port"
+status = "deferred(association-scope)"
+tags = ["t1e:was:port"]
 
 [[test]]
 id = "associations__inner_join_association__test_join_conditions_allow_nil_associations"
@@ -225,7 +234,8 @@ area = "associations"
 ruby = "test_find_with_conditions_on_reflection"
 class = "InnerJoinAssociationTest"
 kind = "def"
-status = "port"
+status = "deferred(association-scope)"
+tags = ["t1e:was:port"]
 
 [[test]]
 id = "associations__inner_join_association__test_find_with_conditions_on_through_reflection"
@@ -234,7 +244,8 @@ area = "associations"
 ruby = "test_find_with_conditions_on_through_reflection"
 class = "InnerJoinAssociationTest"
 kind = "def"
-status = "port"
+status = "deferred(association-scope)"
+tags = ["t1e:was:port"]
 
 [[test]]
 id = "associations__inner_join_association__test_the_default_scope_of_the_target_is_applied_when_joining_associations"

@@ -20,7 +20,8 @@ area = "migrations"
 ruby = "test_rename_column_using_symbol_arguments"
 class = "ActiveRecord::Migration::ColumnsTest"
 kind = "def"
-status = "port"
+status = "deferred(schema-reflection)"
+tags = ["t1e:was:port"]
 
 [[test]]
 id = "migration__columns__test_rename_column"
@@ -29,7 +30,8 @@ area = "migrations"
 ruby = "test_rename_column"
 class = "ActiveRecord::Migration::ColumnsTest"
 kind = "def"
-status = "port"
+status = "deferred(schema-reflection)"
+tags = ["t1e:was:port"]
 
 [[test]]
 id = "migration__columns__test_rename_column_preserves_default_value_not_null"
@@ -38,7 +40,8 @@ area = "migrations"
 ruby = "test_rename_column_preserves_default_value_not_null"
 class = "ActiveRecord::Migration::ColumnsTest"
 kind = "def"
-status = "port"
+status = "deferred(schema-reflection)"
+tags = ["t1e:was:port"]
 
 [[test]]
 id = "migration__columns__test_mysql_rename_column_preserves_auto_increment"
@@ -65,7 +68,8 @@ area = "migrations"
 ruby = "test_rename_column_with_sql_reserved_word"
 class = "ActiveRecord::Migration::ColumnsTest"
 kind = "def"
-status = "port"
+status = "deferred(schema-reflection)"
+tags = ["t1e:was:port"]
 
 [[test]]
 id = "migration__columns__test_rename_column_with_an_index"
@@ -74,7 +78,8 @@ area = "migrations"
 ruby = "test_rename_column_with_an_index"
 class = "ActiveRecord::Migration::ColumnsTest"
 kind = "def"
-status = "port"
+status = "deferred(schema-reflection)"
+tags = ["t1e:was:port"]
 
 [[test]]
 id = "migration__columns__test_rename_column_with_multi_column_index"
@@ -83,7 +88,8 @@ area = "migrations"
 ruby = "test_rename_column_with_multi_column_index"
 class = "ActiveRecord::Migration::ColumnsTest"
 kind = "def"
-status = "port"
+status = "deferred(schema-reflection)"
+tags = ["t1e:was:port"]
 
 [[test]]
 id = "migration__columns__test_rename_column_does_not_rename_custom_named_index"
@@ -92,7 +98,8 @@ area = "migrations"
 ruby = "test_rename_column_does_not_rename_custom_named_index"
 class = "ActiveRecord::Migration::ColumnsTest"
 kind = "def"
-status = "port"
+status = "deferred(schema-reflection)"
+tags = ["t1e:was:port"]
 
 [[test]]
 id = "migration__columns__test_remove_column_with_index"
@@ -101,7 +108,8 @@ area = "migrations"
 ruby = "test_remove_column_with_index"
 class = "ActiveRecord::Migration::ColumnsTest"
 kind = "def"
-status = "port"
+status = "deferred(schema-reflection)"
+tags = ["t1e:was:port"]
 
 [[test]]
 id = "migration__columns__test_remove_column_with_multi_column_index"
@@ -110,7 +118,8 @@ area = "migrations"
 ruby = "test_remove_column_with_multi_column_index"
 class = "ActiveRecord::Migration::ColumnsTest"
 kind = "def"
-status = "port"
+status = "deferred(schema-reflection)"
+tags = ["t1e:was:port"]
 
 [[test]]
 id = "migration__columns__test_change_type_of_not_null_column"
@@ -119,7 +128,8 @@ area = "migrations"
 ruby = "test_change_type_of_not_null_column"
 class = "ActiveRecord::Migration::ColumnsTest"
 kind = "def"
-status = "port"
+status = "deferred(schema-reflection)"
+tags = ["t1e:was:port"]
 
 [[test]]
 id = "migration__columns__test_change_column_nullability"
@@ -128,7 +138,8 @@ area = "migrations"
 ruby = "test_change_column_nullability"
 class = "ActiveRecord::Migration::ColumnsTest"
 kind = "def"
-status = "port"
+status = "deferred(schema-reflection)"
+tags = ["t1e:was:port"]
 
 [[test]]
 id = "migration__columns__test_change_column"
@@ -137,7 +148,8 @@ area = "migrations"
 ruby = "test_change_column"
 class = "ActiveRecord::Migration::ColumnsTest"
 kind = "def"
-status = "port"
+status = "deferred(schema-reflection)"
+tags = ["t1e:was:port"]
 
 [[test]]
 id = "migration__columns__test_change_column_with_nil_default"
@@ -146,7 +158,8 @@ area = "migrations"
 ruby = "test_change_column_with_nil_default"
 class = "ActiveRecord::Migration::ColumnsTest"
 kind = "def"
-status = "port"
+status = "deferred(schema-reflection)"
+tags = ["t1e:was:port"]
 
 [[test]]
 id = "migration__columns__test_change_column_to_drop_default_with_null_false"
@@ -155,7 +168,8 @@ area = "migrations"
 ruby = "test_change_column_to_drop_default_with_null_false"
 class = "ActiveRecord::Migration::ColumnsTest"
 kind = "def"
-status = "port"
+status = "deferred(schema-reflection)"
+tags = ["t1e:was:port"]
 
 [[test]]
 id = "migration__columns__test_change_column_with_new_default"
@@ -164,7 +178,8 @@ area = "migrations"
 ruby = "test_change_column_with_new_default"
 class = "ActiveRecord::Migration::ColumnsTest"
 kind = "def"
-status = "port"
+status = "deferred(schema-reflection)"
+tags = ["t1e:was:port"]
 
 [[test]]
 id = "migration__columns__test_change_column_with_custom_index_name"
@@ -173,7 +188,8 @@ area = "migrations"
 ruby = "test_change_column_with_custom_index_name"
 class = "ActiveRecord::Migration::ColumnsTest"
 kind = "def"
-status = "port"
+status = "deferred(schema-reflection)"
+tags = ["t1e:was:port"]
 
 [[test]]
 id = "migration__columns__test_change_column_with_long_index_name"
@@ -182,7 +198,8 @@ area = "migrations"
 ruby = "test_change_column_with_long_index_name"
 class = "ActiveRecord::Migration::ColumnsTest"
 kind = "def"
-status = "port"
+status = "deferred(schema-reflection)"
+tags = ["t1e:was:port"]
 
 [[test]]
 id = "migration__columns__test_change_column_default"
@@ -191,7 +208,8 @@ area = "migrations"
 ruby = "test_change_column_default"
 class = "ActiveRecord::Migration::ColumnsTest"
 kind = "def"
-status = "port"
+status = "deferred(schema-reflection)"
+tags = ["t1e:was:port"]
 
 [[test]]
 id = "migration__columns__test_change_column_default_to_null"
@@ -200,7 +218,8 @@ area = "migrations"
 ruby = "test_change_column_default_to_null"
 class = "ActiveRecord::Migration::ColumnsTest"
 kind = "def"
-status = "port"
+status = "deferred(schema-reflection)"
+tags = ["t1e:was:port"]
 
 [[test]]
 id = "migration__columns__test_change_column_default_to_null_with_not_null"
@@ -209,7 +228,8 @@ area = "migrations"
 ruby = "test_change_column_default_to_null_with_not_null"
 class = "ActiveRecord::Migration::ColumnsTest"
 kind = "def"
-status = "port"
+status = "deferred(schema-reflection)"
+tags = ["t1e:was:port"]
 
 [[test]]
 id = "migration__columns__test_change_column_default_with_from_and_to"
@@ -218,7 +238,8 @@ area = "migrations"
 ruby = "test_change_column_default_with_from_and_to"
 class = "ActiveRecord::Migration::ColumnsTest"
 kind = "def"
-status = "port"
+status = "deferred(schema-reflection)"
+tags = ["t1e:was:port"]
 
 [[test]]
 id = "migration__columns__test_change_column_default_preserves_existing_column_default_function"
@@ -227,7 +248,8 @@ area = "migrations"
 ruby = "test_change_column_default_preserves_existing_column_default_function"
 class = "ActiveRecord::Migration::ColumnsTest"
 kind = "def"
-status = "port"
+status = "deferred(schema-reflection)"
+tags = ["t1e:was:port"]
 dialects = ["sqlite"]
 
 [[test]]
@@ -237,7 +259,8 @@ area = "migrations"
 ruby = "test_change_column_default_supports_default_function_with_concatenation_operator"
 class = "ActiveRecord::Migration::ColumnsTest"
 kind = "def"
-status = "port"
+status = "deferred(schema-reflection)"
+tags = ["t1e:was:port"]
 dialects = ["sqlite"]
 
 [[test]]
@@ -292,7 +315,8 @@ area = "migrations"
 ruby = "test_removing_and_renaming_column_preserves_custom_primary_key"
 class = "ActiveRecord::Migration::ColumnsTest"
 kind = "def"
-status = "port"
+status = "deferred(schema-reflection)"
+tags = ["t1e:was:port"]
 
 [[test]]
 id = "migration__columns__test_column_with_index"
@@ -301,7 +325,8 @@ area = "migrations"
 ruby = "test_column_with_index"
 class = "ActiveRecord::Migration::ColumnsTest"
 kind = "def"
-status = "port"
+status = "deferred(schema-reflection)"
+tags = ["t1e:was:port"]
 
 [[test]]
 id = "migration__columns__test_column_with_disabled_index"

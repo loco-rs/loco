@@ -11,9 +11,9 @@ area = "persistence"
 ruby = "test_to_key_with_default_primary_key"
 class = "PrimaryKeysTest"
 kind = "def"
-status = "port"
+status = "na(R09)"
 decision = "D61"
-tags = ["was:na(R11)"]
+tags = ["was:na(R11)", "t1e:was:port"]
 
 [[test]]
 id = "primary_keys__test_to_key_with_customized_primary_key"
@@ -22,9 +22,9 @@ area = "persistence"
 ruby = "test_to_key_with_customized_primary_key"
 class = "PrimaryKeysTest"
 kind = "def"
-status = "port"
+status = "na(R09)"
 decision = "D61"
-tags = ["was:na(R11)"]
+tags = ["was:na(R11)", "t1e:was:port"]
 
 [[test]]
 id = "primary_keys__test_to_key_with_composite_primary_key"
@@ -33,9 +33,9 @@ area = "persistence"
 ruby = "test_to_key_with_composite_primary_key"
 class = "PrimaryKeysTest"
 kind = "def"
-status = "port"
+status = "na(R09)"
 decision = "D61"
-tags = ["was:na(R11)"]
+tags = ["was:na(R11)", "t1e:was:port"]
 
 [[test]]
 id = "primary_keys__test_read_attribute_id"
@@ -55,9 +55,9 @@ area = "persistence"
 ruby = "test_read_attribute_with_custom_primary_key_does_not_return_it_when_reading_the_id_attribute"
 class = "PrimaryKeysTest"
 kind = "def"
-status = "port"
+status = "compile-fail"
 decision = "D61"
-tags = ["was:na(R11)"]
+tags = ["was:na(R11)", "t1e:was:port"]
 
 [[test]]
 id = "primary_keys__test_read_attribute_with_composite_primary_key"
@@ -77,9 +77,9 @@ area = "persistence"
 ruby = "test_to_key_with_primary_key_after_destroy"
 class = "PrimaryKeysTest"
 kind = "def"
-status = "port"
+status = "na(R09)"
 decision = "D61"
-tags = ["was:na(R11)"]
+tags = ["was:na(R11)", "t1e:was:port"]
 
 [[test]]
 id = "primary_keys__test_id_was"
@@ -99,7 +99,8 @@ area = "persistence"
 ruby = "test_id?"
 class = "PrimaryKeysTest"
 kind = "def"
-status = "port"
+status = "compile-fail"
+tags = ["t1e:was:port"]
 
 [[test]]
 id = "primary_keys__test_integer_key"
@@ -126,7 +127,8 @@ area = "persistence"
 ruby = "test_customized_primary_key_can_be_get_before_saving"
 class = "PrimaryKeysTest"
 kind = "def"
-status = "port"
+status = "compile-fail"
+tags = ["t1e:was:port"]
 
 [[test]]
 id = "primary_keys__test_customized_string_primary_key_settable_before_save"
@@ -254,9 +256,9 @@ area = "persistence"
 ruby = "test_primary_key_returns_value_if_it_exists"
 class = "PrimaryKeysTest"
 kind = "def"
-status = "port"
+status = "deferred(schema-reflection)"
 decision = "D61"
-tags = ["was:na(R10)"]
+tags = ["was:na(R10)", "t1e:was:port"]
 
 [[test]]
 id = "primary_keys__test_primary_key_returns_nil_if_it_does_not_exist"
@@ -265,9 +267,9 @@ area = "persistence"
 ruby = "test_primary_key_returns_nil_if_it_does_not_exist"
 class = "PrimaryKeysTest"
 kind = "def"
-status = "port"
+status = "deferred(schema-reflection)"
 decision = "D61"
-tags = ["was:na(R10)"]
+tags = ["was:na(R10)", "t1e:was:port"]
 
 [[test]]
 id = "primary_keys__test_quoted_primary_key_after_set_primary_key"
@@ -276,9 +278,9 @@ area = "persistence"
 ruby = "test_quoted_primary_key_after_set_primary_key"
 class = "PrimaryKeysTest"
 kind = "def"
-status = "port"
+status = "na(R03)"
 decision = "D61"
-tags = ["was:na(R10)"]
+tags = ["was:na(R10)", "t1e:was:port"]
 
 [[test]]
 id = "primary_keys__test_auto_detect_primary_key_from_schema"
@@ -327,9 +329,9 @@ area = "persistence"
 ruby = "test_reconfiguring_primary_key_resets_composite_primary_key"
 class = "PrimaryKeysTest"
 kind = "def"
-status = "port"
+status = "deferred(schema-reflection)"
 decision = "D61"
-tags = ["was:na(R10)"]
+tags = ["was:na(R10)", "t1e:was:port"]
 
 [[test]]
 id = "primary_keys__test_primary_key_values_present"
@@ -338,9 +340,9 @@ area = "persistence"
 ruby = "test_primary_key_values_present"
 class = "PrimaryKeysTest"
 kind = "def"
-status = "port"
+status = "na(R09)"
 decision = "D61"
-tags = ["was:na(R11)"]
+tags = ["was:na(R11)", "t1e:was:port"]
 
 [[test]]
 id = "primary_keys__test_serial_with_quoted_sequence_name"
@@ -495,9 +497,9 @@ area = "persistence"
 ruby = "test_id_predicate_composite"
 class = "CompositePrimaryKeyTest"
 kind = "def"
-status = "port"
+status = "compile-fail"
 decision = "D61"
-tags = ["was:na(R11)"]
+tags = ["was:na(R11)", "t1e:was:port"]
 
 [[test]]
 id = "primary_keys__test_derives_composite_primary_key"
@@ -550,9 +552,9 @@ area = "persistence"
 ruby = "test_primary_key_values_present_for_a_composite_pk_model"
 class = "CompositePrimaryKeyTest"
 kind = "def"
-status = "port"
+status = "na(R09)"
 decision = "D61"
-tags = ["was:na(R11)"]
+tags = ["was:na(R11)", "t1e:was:port"]
 
 [[test]]
 id = "primary_keys__test_schema_dump_primary_key_integer_with_default_nil"

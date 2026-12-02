@@ -1,0 +1,120 @@
+   Compiling loco-orm v0.1.0 (/home/user/loco/loco-orm)
+    Finished `test` profile [unoptimized] target(s) in 5.96s
+     Running unittests src/lib.rs (target/debug/deps/loco_orm-1520d0c5918bca99)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/brief.rs (target/debug/deps/brief-e7637465c1d856c4)
+
+running 2 tests
+test brief_on_sqlite ... ok
+test brief_on_postgres ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.15s
+
+     Running tests/proof_pa.rs (target/debug/deps/proof_pa-af6be38f14c4dd86)
+
+running 4 tests
+test condition_on_its_own_model ... ok
+test condition_in_an_explicit_join ... ok
+test condition_in_a_joined_scope ... ok
+test condition_through_a_relation ... ok
+
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+
+     Running tests/proof_pb.rs (target/debug/deps/proof_pb-b542c3190aed06a9)
+
+running 4 tests
+test has_many_two_levels ... ok
+test loaded_state_survives_the_other_terminals ... ok
+test several_relations_on_one_query ... ok
+test belongs_to_two_levels ... ok
+
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+
+     Running tests/proof_pc.rs (target/debug/deps/proof_pc-6b55b2e125370504)
+
+running 6 tests
+test preload_nested_under_a_relation ... ok
+test conditions_on_the_reference ... ok
+test an_unknown_stored_type_is_a_decode_error ... ok
+test a_dangling_reference_is_reported ... ok
+test preload_yields_the_record_enum ... ok
+test the_field_is_a_closed_enum ... ok
+
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.02s
+
+     Running tests/proof_pd.rs (target/debug/deps/proof_pd-524d23085a7f9368)
+
+running 5 tests
+test no_required_columns_and_an_explicit_key ... ok
+test defaults_and_managed_timestamps ... ok
+test nullable_columns_take_a_value_some_or_none ... ok
+test required_columns_in_any_order ... ok
+test the_shape_is_an_ordinary_value ... ok
+
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+
+     Running tests/proof_pe.rs (target/debug/deps/proof_pe-58005df1c259fa18)
+
+running 5 tests
+test boxed_transaction_block_is_send ... ok
+test dropping_a_guard_rolls_back ... ok
+test the_path_runs_on_a_spawned_task ... ok
+test one_path_over_every_executor ... ok
+test transaction_blocks_commit_and_roll_back ... ok
+
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.02s
+
+     Running tests/proof_pf.rs (target/debug/deps/proof_pf-ccda5ba48f5f90e2)
+
+running 5 tests
+test computed_expressions ... ok
+test aggregates ... ok
+test grouped_counts ... ok
+test single_columns ... ok
+test tuples_across_a_join ... ok
+
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+
+     Running tests/proof_pg.rs (target/debug/deps/proof_pg-bebda45252d29f54)
+
+running 2 tests
+test recorded_diagnostics_match_the_spec ... ok
+test spec_table_lists_every_probe ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/regress_g1.rs (target/debug/deps/regress_g1-63a9a3612302131b)
+
+running 3 tests
+test replica_url_is_a_separate_pool ... ok
+test sqlite ... ok
+test postgres ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.17s
+
+     Running tests/ui.rs (target/debug/deps/ui-9e9ec4ca29d14d6e)
+
+running 1 test
+   Compiling loco-orm-macros v0.1.0 (/home/user/loco/loco-orm-macros)
+   Compiling loco-orm v0.1.0 (/home/user/loco/loco-orm)
+   Compiling loco-orm-tests v0.0.0 (/home/user/loco/target/tests/trybuild/loco-orm)
+    Finished `dev` profile [unoptimized] target(s) in 2.52s
+
+
+test [0m[1mtests/ui/p1_arithmetic_operand.rs[0m [should fail to compile] ... [0m[32mok
+[0mtest [0m[1mtests/ui/p1_between_mixed.rs[0m [should fail to compile] ... [0m[32mok
+[0mtest [0m[1mtests/ui/p1_change_setter_value.rs[0m [should fail to compile] ... [0m[32mok
+[0mtest [0m[1mtests/ui/p1_column_of_other_type.rs[0m [should fail to compile] ... [0m[32mok
+[0mtest [0m[1mtests/ui/p1_eq_bool_on_int.rs[0m [should fail to compile] ... [0m[32mok
+[0mtest [0m[1mtests/ui/p1_eq_int_on_string.rs[0m [should fail to compile] ... [0m[32mok
+[0mtest [0m[1mtests/ui/p1_eq_str_on_int.rs[0m [should fail to compile] ... [0m[32mok
+[0mtest [0m[1mtests/ui/p1_filter_in_query.rs[0m [should fail to compile] ... [0m[32mok
+[0mtest [0m[1mtests/ui/p1_gt_str_on_int.rs[0m [should fail to compile] ... [0m[32mok
+[0mtest [0m[1mtests/ui/p1_gt_string_on_int.rs[0m [should fail to compile] ... [0m[32mok
+[0mtest [0m[1mtests/ui/p1_i64_on_i32.rs[0m [should fail to compile] ... [0m[32mok
+[0mtest [0m[1mtests/ui/p1_in_list_str_on_int.rs[0m [should fail to compile] ... [0m[32mok
+[0mtest [0m[1mtests/ui/p1_loaded_filter_value.rs[0m [should fail to compile] ... 

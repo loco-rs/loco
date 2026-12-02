@@ -11,7 +11,8 @@ area = "querying"
 ruby = "test_implements_enumerable"
 class = "NamedScopingTest"
 kind = "def"
-status = "port"
+status = "na(R09)"
+tags = ["t1e:was:port"]
 
 [[test]]
 id = "scoping__named_scoping__test_found_items_are_cached"
@@ -51,7 +52,8 @@ area = "querying"
 ruby = "test_calling_merge_at_first_in_scope"
 class = "NamedScopingTest"
 kind = "def"
-status = "port"
+status = "deferred(relation-merge)"
+tags = ["t1e:was:port"]
 
 [[test]]
 id = "scoping__named_scoping__test_method_missing_priority_when_delegating"
@@ -123,7 +125,8 @@ area = "querying"
 ruby = "test_procedural_scopes_returning_nil"
 class = "NamedScopingTest"
 kind = "def"
-status = "port"
+status = "na(R09)"
+tags = ["t1e:was:port"]
 
 [[test]]
 id = "scoping__named_scoping__test_positional_scope_method"
@@ -177,7 +180,8 @@ area = "querying"
 ruby = "test_scope_with_STI"
 class = "NamedScopingTest"
 kind = "def"
-status = "port"
+status = "deferred(sti)"
+tags = ["t1e:was:port"]
 
 [[test]]
 id = "scoping__named_scoping__test_has_many_through_associations_have_access_to_scopes"
@@ -282,9 +286,9 @@ area = "querying"
 ruby = "test_any_should_call_proxy_found_if_using_a_block"
 class = "NamedScopingTest"
 kind = "def"
-status = "port"
+status = "na(R09)"
 decision = "D61"
-tags = ["was:na(R01)"]
+tags = ["was:na(R01)", "t1e:was:port"]
 
 [[test]]
 id = "scoping__named_scoping__test_any_should_not_fire_query_if_scope_loaded"
@@ -324,9 +328,9 @@ area = "querying"
 ruby = "test_many_should_call_proxy_found_if_using_a_block"
 class = "NamedScopingTest"
 kind = "def"
-status = "port"
+status = "na(R09)"
 decision = "D61"
-tags = ["was:na(R01)"]
+tags = ["was:na(R01)", "t1e:was:port"]
 
 [[test]]
 id = "scoping__named_scoping__test_many_should_not_fire_query_if_scope_loaded"
@@ -436,7 +440,8 @@ area = "querying"
 ruby = "test_spaces_in_scope_names"
 class = "NamedScopingTest"
 kind = "def"
-status = "na(R04)"
+status = "na(R03)"
+tags = ["t1e:was:na(R04)"]
 
 [[test]]
 id = "scoping__named_scoping__test_find_all_should_behave_like_select"
@@ -503,7 +508,8 @@ area = "querying"
 ruby = "test_chaining_with_duplicate_joins"
 class = "NamedScopingTest"
 kind = "def"
-status = "port"
+status = "na(R03)"
+tags = ["t1e:was:port"]
 
 [[test]]
 id = "scoping__named_scoping__test_chaining_applies_last_conditions_when_creating"
@@ -637,9 +643,9 @@ area = "querying"
 ruby = "test_scopes_are_reset_on_association_reload"
 class = "NamedScopingTest"
 kind = "def"
-status = "port"
+status = "deferred(collection-proxy)"
 decision = "D61"
-tags = ["was:na(R01)"]
+tags = ["was:na(R01)", "t1e:was:port"]
 
 [[test]]
 id = "scoping__named_scoping__test_scoped_are_lazy_loaded_if_table_still_does_not_exist"
