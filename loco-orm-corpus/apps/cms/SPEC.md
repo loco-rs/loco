@@ -19,7 +19,7 @@ A hosted CMS serving a handful of sites since 2016: a page tree per site with im
 - **Self-referential trees**: a page tree with materialised path, depth, sibling position; subtree reads, breadcrumbs (recursive CTE), a 50-deep chain (S.tree.self_ref_50), moving a subtree, cycle rejection, `RESTRICT` on delete; threaded comments with `CASCADE`.
 - **Polymorphic associations**: comments on posts or pages, taggings on posts, pages or attachments, an attachment's optional owner; closed type sets, preloading across types, existence invariants the database cannot enforce, cleanup on delete.
 - **JSON columns**: `metadata` with nested objects, arrays, JSON `null` vs SQL NULL, a 2^53+1 integer, filters by path (dialect-specific SQL), partial updates.
-- **Large text and blobs**: `longtext` version bodies up to 1 MiB with digests, a 64 KiB boundary on comment bodies, empty vs NULL blobs, bytes containing 0x00.
+- **Large text and blobs**: `text` version bodies up to 1 MiB with digests, a 64 KiB boundary on comment bodies, empty vs NULL blobs, bytes containing 0x00.
 - **Scheduled publishing**: due-time batch publish, local-time scheduling across a DST overlap and a DST gap, the circular page ↔ current version FK.
 - Unicode slugs (NFC vs NFD), a digest column for the long path, `LIKE` escaping, optimistic locking.
 
@@ -84,7 +84,7 @@ Indexes: U `(site_id, parent_id, slug)` (does **not** prevent two roots with the
 | page_id | ref → pages | no | | FK CASCADE |
 | version_number | int | no | | U `(page_id, version_number)`; 1, 2, 3 … contiguous |
 | title | string(255) | no | | |
-| body | longtext | no | | Markdown, up to 1 MiB in shape rows |
+| body | text | no | | Markdown, up to 1 MiB in shape rows |
 | body_format | enum_str(markdown, html) | no | `'markdown'` | |
 | author_id | ref → authors | yes | | FK SET NULL |
 | change_note | string(500) | yes | | |
@@ -100,7 +100,7 @@ Indexes: U `(site_id, parent_id, slug)` (does **not** prevent two roots with the
 | slug | string(200) | no | | U `(site_id, slug)` |
 | title | string(255) | no | | |
 | excerpt | string(500) | yes | | |
-| body | mediumtext | no | | **[dialect-specific type name]** |
+| body | text | no | | |
 | status | enum_str(draft, scheduled, published, archived) | no | `'draft'` | same values as pages |
 | publish_at | timestamp | yes | | |
 | published_at | timestamp | yes | | IX `(site_id, status, published_at)` |
@@ -433,11 +433,10 @@ With `S.rows.empty`, sites and authors keep their anchors; every other table is 
 
 ## 8. Dialect flags and open questions
 
-- **[dialect-specific SQL]** for JSON filters (09, 10, 11). The same rows must match on all three.
+- **[dialect-specific SQL]** for JSON filters (09, 10, 11). The same rows must match on both dialects.
 - `page_status` is `enum_str(draft, scheduled, published, archived)` (varchar plus `CHECK`, D25); it was a native enum type in the first draft. Open: none.
-- `longtext`/`mediumtext` names are MySQL-only; Postgres/SQLite use `text`.
-- MySQL `max_allowed_packet` must exceed 1 MiB plus overhead for cms.12 and S.blob.edge (default 64 MiB in 8.4).
-- Unique `(site_id, parent_id, slug)` with NULL parent: all three dialects allow duplicate root slugs; `path_digest` catches them. A Postgres 15 `NULLS NOT DISTINCT` would change cms.23's failing index, not its outcome.
-- MySQL backslash in `ESCAPE '\'` literals (2.11).
+- Removed (D31, MySQL dropped): the `longtext`/`mediumtext` type names (now `text`) and the MySQL `max_allowed_packet` note.
+- Unique `(site_id, parent_id, slug)` with NULL parent: both dialects allow duplicate root slugs; `path_digest` catches them. A Postgres 15 `NULLS NOT DISTINCT` would change cms.23's failing index, not its outcome.
+- Removed (D31): the MySQL backslash-in-literal note for `ESCAPE`.
 - inv05 is phrased as contiguity from the minimum so that cms.44 (purging) keeps it true; a stricter "starts at 1" would need per-step exemptions.
-- `SKIP LOCKED` semantics under READ COMMITTED (Postgres) vs REPEATABLE READ (MySQL) do not change the outcome here because every task re-checks `status` in the `UPDATE`.
+- `SKIP LOCKED` (Postgres) does not change the outcome here because every task re-checks `status` in the `UPDATE`.

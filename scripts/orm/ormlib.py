@@ -12,7 +12,7 @@ E = f"{L}/research/orm-eval"
 STATE = f"{E}/state"
 MANIFEST = f"{L}/loco-orm-conformance/manifest"
 REASONS = f"{MANIFEST}/reasons.toml"
-DIALECTS = ("sqlite", "postgres", "mysql")
+DIALECTS = ("sqlite", "postgres")
 
 # Areas of the AR suite. The first seven are in scope (PLAN D6 adds migrations);
 # arel is its own area with its own shard set.
@@ -24,7 +24,7 @@ STATUS_RE = re.compile(
     r"^(?:untriaged|port|compile-fail|na\((?P<reason>R\d\d)\)|deferred\((?P<feature>[a-z0-9_:.-]+)\))$")
 IDENT_RE = re.compile(r"^[a-z][a-z0-9_]*$")
 LIBTEST_RE = re.compile(r"^test (?P<name>\S+) \.\.\. (?P<res>ok|FAILED|ignored)\b")
-RESULTS_RE = re.compile(r"^tests-(?P<suite>[a-z0-9_]+)-(?P<dialect>sqlite|postgres|mysql)(?:-(?P<variant>[a-z0-9_]+))?\.txt$")
+RESULTS_RE = re.compile(r"^tests-(?P<suite>[a-z0-9_]+)-(?P<dialect>sqlite|postgres)(?:-(?P<variant>[a-z0-9_]+))?\.txt$")
 
 
 def parse_status(s):

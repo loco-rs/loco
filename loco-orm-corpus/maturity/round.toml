@@ -9,7 +9,7 @@ frozen = false
 calibrated_in = "M1"
 taxonomy_version = "1.0.0-draft"
 runner = "scripts/orm/round.sh"
-dialects = ["sqlite", "postgres", "mysql"]
+dialects = ["sqlite", "postgres"]
 
 [seeds]
 # Fresh every round, derived, never chosen: seed = sha256(base || round || instrument || dialect)[0..8].

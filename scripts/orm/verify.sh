@@ -10,7 +10,7 @@
 #   V3  unit tests, trybuild, doctests, conformance on sqlite and sqlite-rev,
 #       then ORACLE_PERTURB=1 -> perturb.txt
 #   V4  conformance on Postgres (needs ORM_PG_URL)
-#   V5  MySQL (ORM_MYSQL_URL), mutants.sh, api_scan, 3x repeat, loco-rs suites,
+#   V5  mutants.sh, api_scan, 3x repeat, loco-rs suites,
 #       eval.sh, and round.sh when STATE.json says maturity is M3
 # Afterwards: features.py -> features.json, summary.json {tiers, repeat_identical, mutation}.
 #
@@ -106,7 +106,6 @@ v4() {
 
 v5() {
   local rc=0
-  if [ -n "${ORM_MYSQL_URL:-}" ]; then conformance mysql || rc=1; else echo "  ORM_MYSQL_URL is not set"; rc=1; fi
   if [ -x "$HERE/mutants.sh" ]; then step mutants "$HERE/mutants.sh" "$D" || rc=1; else echo "  mutants.sh missing"; rc=1; fi
   RUSTC_BOOTSTRAP=1 "$CARGO" rustdoc -p loco-orm --all-features -- -Z unstable-options --output-format json \
     >"$D/rustdoc.log" 2>&1 || rc=1

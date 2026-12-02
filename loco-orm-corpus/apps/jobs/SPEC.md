@@ -60,7 +60,7 @@ Seven tables. `PK` primary key, `FK` foreign key, `UQ` unique. Every `timestamp`
 | `updated_at` | timestamp | no | | |
 
 Indexes: `ix_jobs_claim (queue_id, status, priority, run_at, id)`; `ix_jobs_finished (status, finished_at)`; `ix_jobs_batch (batch_id)`; `ix_jobs_parent (parent_job_id)`; `ix_jobs_concurrency (concurrency_key, status)`; `ix_jobs_locked_by (locked_by)`.
-**[D]** A PostgreSQL partial index `WHERE status = 'ready'` would be the production choice; it is not used because MySQL has no partial indexes.
+**[D]** A PostgreSQL partial index `WHERE status = 'ready'` would be the production choice; it is not used, to keep the schema as specified (D31: the original reason, MySQL has no partial indexes, no longer applies).
 
 ### 2.3 `job_executions`
 
@@ -114,7 +114,7 @@ Terminal statuses: `succeeded`, `failed`, `discarded`, `cancelled`.
 | Column | Type | Null | Default | Notes |
 |---|---|---|---|---|
 | `id` | bigint auto | no | | PK |
-| `key` | string(64) | no | | UQ. **`key` is a reserved word in MySQL.** |
+| `key` | string(64) | no | | UQ. **`key` is a keyword.** |
 | `job_class` | string(128) | no | | |
 | `schedule` | string(64) | no | | 5-field cron text; steps never evaluate it (ticks are given as inputs) |
 | `args` | json | no | | object |
@@ -221,7 +221,7 @@ Tenant jobs in `webhooks`: 5 ready jobs with `args.tenant_id` the JSON number 42
 | `S.uni.normalization`, `S.uni.astral`, `S.uni.bidi_invisible` | `jobs.last_error`, `job_executions.error_message` | messages with NFC/NFD pairs, emoji, RTL text, zero-width joiners, combining marks, and strings longer than 200 code points whose 200th code point is astral |
 | `S.str.empty_ws`, `S.str.quoting`, `S.str.like_meta`, `S.str.large_1mb` | `jobs.job_class`, `batches.label`, `jobs.last_error` | empty error message, whitespace-only, quotes, backslashes, `%` and `_`, a 1 MB `last_error` |
 | `S.int.bounds` | `jobs.priority`, `jobs.max_attempts`, `jobs.id` | ready jobs with priorities −32768, −1, 0, 32767; one ready job with `max_attempts` 2147483647; on scale ≥ 10 the highest generated job id is 2^31 + 7 (ids above the 32-bit range) |
-| `S.json.null`, `S.json.structure` | `jobs.args`, `jobs.result` | `result` JSON `null` vs SQL NULL, nesting depth 64, duplicate keys, integers 2^53+1 and 2^63−1, and the number `1e400` **[D]** (MySQL rejects it: written on PG and SQLite only, recorded as not applicable on MySQL) |
+| `S.json.null`, `S.json.structure` | `jobs.args`, `jobs.result` | `result` JSON `null` vs SQL NULL, nesting depth 64, duplicate keys, integers 2^53+1 and 2^63−1, and the number `1e400` **[D]** (written on PG and SQLite only) |
 | `S.in.empty`, `S.in.single`, `S.in.over_bind_limit` | — | no data change; steps J11 exercise it |
 | `S.key.integer` | all | integer keys (the app's only key kind) |
 | `S.rows.large_1e6` | `jobs`, `job_executions` | at scale 100: ≥ 10^6 rows each |

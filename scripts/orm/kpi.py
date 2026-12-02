@@ -91,13 +91,13 @@ def merge(stats, areas):
     return out
 
 
-def conformance_kpi(s, results, targets, optional=()):
+def conformance_kpi(s, results, targets):
     triaged = pct(s["total"] - s["untriaged"], s["total"])
     parts, text = [None if triaged is None else triaged >= 100.0], [f"triaged {fmt(triaged)}"]
     for d, t in targets.items():
         if not results.get(d) or not s["applicable"].get(d):
             text.append(f"{d} {NYM}")
-            parts.append(None if d not in optional else True)
+            parts.append(None)
             continue
         p = pct(s["pass"].get(d, 0), s["applicable"][d])
         text.append(f"{d} {s['pass'].get(d, 0)}/{s['applicable'][d]} ({fmt(p)})")
@@ -115,7 +115,7 @@ def kpi_rows(rows, vdir, state):
 
     # 1. Arel
     s = merge(stats, ["arel"])
-    text, parts = conformance_kpi(s, results, {"sqlite": 100.0, "postgres": 100.0, "mysql": 100.0})
+    text, parts = conformance_kpi(s, results, {"sqlite": 100.0, "postgres": 100.0})
     ported = s["port"] + s["compile-fail"]
     raw = pct(s["raw"], ported)
     text.append(f"raw SQL {fmt(raw)}" if ported else f"raw SQL {NYM}")
@@ -125,7 +125,7 @@ def kpi_rows(rows, vdir, state):
     # 2. ActiveRecord, in scope
     ar = [r["area"] for r in rows if r["scope"] == "in" and r["area"] != "arel"]
     s = merge(stats, sorted(set(ar)))
-    text, parts = conformance_kpi(s, results, {"sqlite": 98.0, "postgres": 98.0, "mysql": 95.0}, optional=("mysql",))
+    text, parts = conformance_kpi(s, results, {"sqlite": 98.0, "postgres": 98.0})
     out[2] = (f"{s['total']} rows; " + "; ".join(text), verdict(parts))
 
     # 3. n/a audit
@@ -288,7 +288,7 @@ def render(kpis, stats, vdir, date, state):
           "| # | KPI | Current | Status |", "|---|---|---|---|"]
     md += [f"| {k} | {NAMES[k]} | {kpis[k][0]} | {kpis[k][1]} |" for k in sorted(kpis)]
     md += ["", "## Conformance by area", "",
-           "| area | rows | untriaged | n/a | port | compile-fail | sqlite | postgres | mysql |", "|---|---|---|---|---|---|---|---|---|"]
+           "| area | rows | untriaged | n/a | port | compile-fail | sqlite | postgres |", "|---|---|---|---|---|---|---|---|"]
     for a in O.AREAS:
         s = stats.get(a)
         if not s:
@@ -328,11 +328,11 @@ def self_test():
         # arel: 3 rows, 2 port (one only on postgres), 1 na; sqlite run lacks the sqlite-rev pass of a1
         assert "sqlite 0/1" in kpis[1][0] and "postgres 2/2" in kpis[1][0], kpis[1]
         assert kpis[1][1] == "not met"
-        assert "sqlite 1/2 (50.0%)" in kpis[2][0] and "mysql " + NYM in kpis[2][0] and kpis[2][1] == "not met", kpis[2]
+        assert "sqlite 1/2 (50.0%)" in kpis[2][0] and kpis[2][1] == "not met", kpis[2]
         assert kpis[4] == ("1 of 2 still pass", "not met"), kpis[4]
         assert kpis[3] == (NYM, NYM) and kpis[16][1] == NYM
         assert entry["pass_counts"]["arel/postgres"] == 2 and entry["triage"]["associations"]["untriaged"] == 1
-        assert "| associations | 3 | 1 | 0 | 2 | 0 | 1/2 | 2/2 | 0/2 |" in md1, md1
+        assert "| associations | 3 | 1 | 0 | 2 | 0 | 1/2 | 2/2 |" in md1, md1
     print("kpi.py self-test: ok")
 
 

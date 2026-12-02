@@ -341,7 +341,7 @@ Every read applies V (2.12) for the stated viewer. "Post JSON" = `{"id","author"
 
 **social.15 blocked_visibility**. In: viewer 2, posts `[1, 6, 10, 4, 8, 7, 9]`. Does: apply V to each. Out: `{"<id>":true|false}`.
 
-**social.16 username_prefix_search**. In: prefixes `["bob_", "BOB", "a_", "zz"]`. Does: `lower(username) LIKE lower(prefix) || '%'` with `_` and `%` escaped (MySQL: `CONCAT`), excluding suspended users. Out: per prefix `[username]` ordered by `lower(username)`, `id`. Cov: S.str.empty_ws, S.str.quoting, S.str.like_meta.
+**social.16 username_prefix_search**. In: prefixes `["bob_", "BOB", "a_", "zz"]`. Does: `lower(username) LIKE lower(prefix) || '%'` with `_` and `%` escaped, excluding suspended users. Out: per prefix `[username]` ordered by `lower(username)`, `id`. Cov: S.str.empty_ws, S.str.quoting, S.str.like_meta.
 
 **social.17 posting_activity**. In: user 1. Does: own posts per UTC day for the last 30 days with `LAG` of the count and a running total (`SUM … OVER (ORDER BY day)`). Out: `[{"day","posts","prev","running"}]`, `prev` null for the first. Order: total, day.
 
@@ -393,7 +393,7 @@ Every read applies V (2.12) for the stated viewer. "Post JSON" = `{"id","author"
 
 **social.40 counter_rebuild**. In: none. Does: set every user's three counters and every post's three counters from correlated subqueries in two `UPDATE` statements; count rows that changed by comparing before/after in a temporary snapshot read (one `SELECT` before, one after). Out: `{"users_changed","posts_changed"}`. Cov: correlated update at scale.
 
-**social.41 trim_timelines**. In: keep 800 per user. Does: delete timeline entries ranked beyond 800 per user by `(created_at, post_id)` descending. Postgres and SQLite: `DELETE … WHERE (user_id, post_id) IN (SELECT … ROW_NUMBER() …)` (row values: SQLite 3.15+); MySQL cannot select from the delete target, so it wraps the ranking in a derived table. Out: `{"deleted"}`. **[dialect-specific SQL]**.
+**social.41 trim_timelines**. In: keep 800 per user. Does: delete timeline entries ranked beyond 800 per user by `(created_at, post_id)` descending. Postgres and SQLite: `DELETE … WHERE (user_id, post_id) IN (SELECT … ROW_NUMBER() …)` (row values: SQLite 3.15+). Out: `{"deleted"}`. **[dialect-specific SQL]**.
 
 **social.42 timeline_backfill_insert_select**. In: user 9 (empty timeline after a clear: the step first deletes user 9's entries, then rebuilds). Does: one `INSERT INTO timeline_entries … SELECT` of the newest 800 posts of followees (and own), applying 5.2; then count. Out: `{"cleared","inserted"}`.
 
@@ -411,8 +411,8 @@ Every read applies V (2.12) for the stated viewer. "Post JSON" = `{"id","author"
 
 ## 8. Dialect flags and open questions
 
-- Row-value `IN` and `DELETE` from a subquery on the same table differ (41). MySQL error 1093 forces a derived table.
-- `lower()` on usernames is safe on all three because usernames are ASCII by validation.
-- Bind-parameter limits for social.21: Postgres 65,535; SQLite 32,766 (default `SQLITE_MAX_VARIABLE_NUMBER` since 3.32); MySQL 65,535 prepared placeholders.
+- Row-value `IN` and `DELETE` from a subquery on the same table (41): see the step.
+- `lower()` on usernames is safe on both because usernames are ASCII by validation.
+- Bind-parameter limits for social.21: Postgres 65,535; SQLite 32,766 (default `SQLITE_MAX_VARIABLE_NUMBER` since 3.32).
 - Fan-out on write grows `timeline_entries` quadratically with the celebrity user at scale 100; `gen.rs` caps at 800 per user (5.3), matching social.41.
 - Counter updates touching two users lock rows in ascending id order (social.34) on Postgres.

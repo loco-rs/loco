@@ -289,7 +289,7 @@ Amounts in inputs are given as decimal strings and are exact.
 
 **G33 `rollback_whole`.** One transaction posting `rb-1`, `rb-2`, `rb-3`, then an application error. Returns `{journals, cash_balance_unchanged}`: count of `rb-*` journals (0) and a boolean.
 
-**G34 `bulk_backfill`.** One transaction: insert 5,000 journals (`external_ref` `bf-<i>`, effective `2026-03-01`, description `backfill`) with multi-row inserts, then their 10,000 entries (debit `5000` `<(i mod 97)>.25`, credit `1000` the same), then update the two account balances and counters with one aggregate statement each. Journal ids for the entries must be obtained without per-row round trips. **[D]** MySQL has no `RETURNING`; look the ids up by `external_ref`. Returns `{journals, entries, delta_5000, delta_1000}` (deltas of `balance`, scale 4).
+**G34 `bulk_backfill`.** One transaction: insert 5,000 journals (`external_ref` `bf-<i>`, effective `2026-03-01`, description `backfill`) with multi-row inserts, then their 10,000 entries (debit `5000` `<(i mod 97)>.25`, credit `1000` the same), then update the two account balances and counters with one aggregate statement each. Journal ids for the entries must be obtained without per-row round trips. Look the ids up by `external_ref` (no `RETURNING` is assumed). Returns `{journals, entries, delta_5000, delta_1000}` (deltas of `balance`, scale 4).
 
 **G35 `recompute_balances`.** Repair job: set every account's `balance` and `entries_count` from its posted entries with one correlated update (or per-account updates). Returns `{changed}` — the number of accounts whose stored values differed.
 
@@ -297,7 +297,7 @@ Amounts in inputs are given as decimal strings and are exact.
 
 ### 6.3 Concurrency and failure
 
-**G37 `serializable_transfers`** (C: 16, E: serialization failure). 16 tasks, each performing 5 transfers of `10.00` from `W-BOB` to `W-CAROL`, each transfer in its own `SERIALIZABLE` transaction that reads the balances **without** row locks, checks available ≥ 10.00, and posts. On `serialization_failure` or `deadlock`, retry with a 1–20 ms backoff drawn from an RNG seeded by (task, transfer), up to 50 times. A transfer that finds insufficient funds ends as `rejected`. Returns `{succeeded, rejected, bob, carol}` (`bob`, `carol` display balances). **[D]** PostgreSQL raises serialization failures; MySQL `SERIALIZABLE` turns reads into shared locks and surfaces deadlocks; SQLite serializes writers.
+**G37 `serializable_transfers`** (C: 16, E: serialization failure). 16 tasks, each performing 5 transfers of `10.00` from `W-BOB` to `W-CAROL`, each transfer in its own `SERIALIZABLE` transaction that reads the balances **without** row locks, checks available ≥ 10.00, and posts. On `serialization_failure` or `deadlock`, retry with a 1–20 ms backoff drawn from an RNG seeded by (task, transfer), up to 50 times. A transfer that finds insufficient funds ends as `rejected`. Returns `{succeeded, rejected, bob, carol}` (`bob`, `carol` display balances). **[D]** PostgreSQL raises serialization failures; SQLite serializes writers.
 
 **G38 `write_skew_overdraft_group`** (C: 2, E: serialization failure). `W-JOINT-A` and `W-JOINT-B` (group sum 200.00). Two tasks under `SERIALIZABLE`, without row locks: each reads both balances, passes a barrier, checks that the group sum − 150.00 ≥ 0, then posts a withdrawal of `150.00` (debit its own wallet, credit `1000`). Retry as in G37. Returns `{outcomes, group_sum}`: outcomes sorted (one `"ok"`, one `"rejected"` by design), group sum after.
 
@@ -309,7 +309,7 @@ Amounts in inputs are given as decimal strings and are exact.
 
 **G42 `connection_lost_on_commit`** (E: connection dropped during commit). Post `cut-1` (debit `1000` `1.00`, credit `4000`); the fault proxy cuts the connection when the commit message is sent. Then on a fresh connection check whether the state is all-or-nothing: either no `cut-1` journal and both balances unchanged, or one journal with 2 entries and both balances moved. Returns `{error, all_or_nothing}` where `error` is the code the post returned (`connection_lost`). **[D]** n/a on SQLite.
 
-**G43 `statement_timeout_report`** (E: statement timeout). Run G02's query with a statement timeout of 1 ms after inflating its cost (a self-join of `entries` on `account_id` counted, at scale 1 at least 10^8 pairs) and then, on the same pool, a count of journals. Returns `{report, after}`: `{"error":"statement_timeout"}` and the count. **[D]** MySQL limits `SELECT` with `MAX_EXECUTION_TIME`; n/a on SQLite.
+**G43 `statement_timeout_report`** (E: statement timeout). Run G02's query with a statement timeout of 1 ms after inflating its cost (a self-join of `entries` on `account_id` counted, at scale 1 at least 10^8 pairs) and then, on the same pool, a count of journals. Returns `{report, after}`: `{"error":"statement_timeout"}` and the count. **[D]** n/a on SQLite.
 
 ## 7. Coverage summary
 

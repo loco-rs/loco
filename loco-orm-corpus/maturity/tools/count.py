@@ -16,7 +16,7 @@ for i,v in V['S'].items():
 allfac=set().union(*[set(v['in']) for v in V['F'].values()])
 for i,v in V['S'].items():
     assert set(v['facets'])&allfac,('S with no F',i)
-DIA=['sqlite','postgres','mysql']
+DIA=['sqlite','postgres']
 def sel(ax,lst):
     out=set()
     for s in lst:

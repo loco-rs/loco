@@ -14,10 +14,10 @@ no longer finding defects. **Draft, unfrozen**; F provisional until G1.
 | Axis | Values | What a value is |
 |---|---|---|
 | F feature | 177 (provisional) | one public capability; carries `op` (operation class), `in` (facets it consumes), `faults`, `unsup` |
-| D dialect | 3 | sqlite, postgres, mysql |
-| S data shape | 57 classes, 280 members | a class of awkward data; every member must be executed |
+| D dialect | 2 | sqlite, postgres (MySQL dropped, D31) |
+| S data shape | 57 classes, 275 members | a class of awkward data; every member must be executed |
 | C context | 22 | where the operation runs: executor, nesting, isolation, concurrency, runtime |
-| E failure | 34 | what goes wrong underneath, including `none` |
+| E failure | 33 | what goes wrong underneath, including `none` |
 | A app | 10 + 2 hold-out | a corpus app; declares the F it uses, S it carries, C and E it hosts |
 
 ## Which pairs are cells
@@ -33,15 +33,15 @@ axis pair has a mode, set in `applicability.toml [pairs]`:
 
 Every pair that is not a cell has exactly one reason from the closed list of six. A feature
 a dialect lacks is NOT excluded: the cell exists and its expected outcome is
-`Error::Unsupported` (12 such cells); it drops out of the 3-way level only.
+`Error::Unsupported` (9 such cells); it drops out of the 3-way level only.
 
 ## Coverage levels (KPI 12)
 
 | Level | Cells | Target |
 |---|---|---|
-| 1-way | 305 values (and all 280 S members) | 100% executed and passing |
-| 2-way | 7,960 applicable of 28,327 (580 of them wait for the hold-outs) | 100% |
-| 3-way, designated F×D×S only | 6,225 applicable of 30,267 | 100% |
+| 1-way | 303 values (and all 275 S members) | 100% executed and passing |
+| 2-way | 7,650 applicable of 27,755 (578 of them wait for the hold-outs) | 100% |
+| 3-way, designated F×D×S only | 4,140 applicable of 30,267 | 100% |
 
 F×D×S is the one triple enumerated: a type or clause, on one database, with one awkward
 value is where ORMs break. Other triples are sampled by the generators, without a target.
@@ -53,7 +53,7 @@ expanding the rules and change whenever a value is added.
 
 ## Faults
 
-`faults.toml` has 371 rows (operation class × E × dialect), 24 cancellation rows and one
+`faults.toml` has 228 rows (operation class × E × dialect), 16 cancellation rows and one
 extra. Each row fixes the allowed error variants, the required `is_retryable()`, whether Ok
 is acceptable, and the database state afterwards. `outcome_unknown` rows are never retryable.
 

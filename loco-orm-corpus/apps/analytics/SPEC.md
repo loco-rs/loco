@@ -96,7 +96,7 @@ Ten tables. Logical types per CONVENTIONS section 7. Revenue columns are **[sqli
 | occurred_at | timestamp | no | | client time, clamped to `[received_at − 24h, received_at]` |
 | occurred_on | date | no | | UTC date of `occurred_at` (denormalised for partition-style filters) |
 | received_at | timestamp | no | | |
-| path | string(2048) | no | | MySQL `utf8mb4_0900_bin` |
+| path | string(2048) | no | | |
 | query_string | string(2048) | yes | | |
 | title | string(500) | yes | | |
 | referrer_url | string(2048) | yes | | |
@@ -133,7 +133,7 @@ No `created_at`/`updated_at` (append-only, `received_at` serves). The width (30 
 | value | bigint | no | | for `revenue`: units of 0.0001 (scaled integer) |
 | updated_at | timestamp | no | | |
 
-PK `(property_id, day, metric, dimension)`. `dimension` is MySQL `utf8mb4_0900_bin`; 300 chars keep the PK under MySQL's 3072-byte key limit (8 + 3 + ~40 + 1200 bytes). Paths longer than 290 characters are truncated to 290 in the dimension.
+PK `(property_id, day, metric, dimension)`. `dimension` is compared as exact bytes (binary collation where one is declared); 300 chars keep the key small. Paths longer than 290 characters are truncated to 290 in the dimension.
 
 ### 2.6 `goals`
 
@@ -183,7 +183,7 @@ U `(goal_id, visit_id)`.
 | finished_at | timestamp | yes | | |
 | created_at, updated_at | timestamp | no | | |
 
-`cursor` is a SQL keyword chosen on purpose (S.ident.reserved): implementations must quote identifiers. Whether any of the three dialects rejects it unquoted in column position is **unverified**; quoting is harmless either way.
+`cursor` is a SQL keyword chosen on purpose (S.ident.reserved): implementations must quote identifiers. Whether either dialect rejects it unquoted in column position is **unverified**; quoting is harmless either way.
 
 ### 2.11 Rules
 
@@ -288,7 +288,7 @@ Visit 1 = e1-e3 (closed), visit 2 = e4-e5 (open: its last event is exactly 30 mi
 | S.null.heavy | visits, events | shape rows with every nullable column NULL |
 | S.sort.ties | events.occurred_at | 500 events with one identical `occurred_at` in property 1 |
 | S.time.dst, S.time.range, S.time.precision | events | `.999999` before midnight, DST instants in the property's zone, leap day 2024-02-29 |
-| S.float.special | visitors.screen_scale | 0.1, 1/3 (0.3333333333333333), 1e-300, 1.7976931348623157e308, −0.0; NaN and ±inf are **not** stored (MySQL rejects them, CONVENTIONS section 7) but appear as ingest inputs in analytics.47 |
+| S.float.special | visitors.screen_scale | 0.1, 1/3 (0.3333333333333333), 1e-300, 1.7976931348623157e308, −0.0; NaN and ±inf are **not** stored (not stored on the supported dialects, CONVENTIONS section 7) but appear as ingest inputs in analytics.47 |
 | S.int.bounds, S.int.overflow | events.value_int, screen_width | bigint min/max (anchors e8, e9); smallint 32767; `duration_ms` 2147483647 |
 | S.dec.precision | revenue | 0.0001, 9999999999.9999 (max of 14,4), values ending in `5` at the fifth place in sums of three |
 | S.json.structure | events.properties | `{}`, key with `.` and `$` (JSON path quoting), non-ASCII values, 100 keys |
@@ -313,7 +313,7 @@ Unless stated: property 1, bots excluded, range `[2024-12-01T00:00:00Z, NOW)` ca
 
 **analytics.02 pageviews_by_day**. In: R. Does: group by the UTC day expression. Out: `[{"day","pageviews","visitors"}]`. Order: total, day. Days without events are absent.
 
-**analytics.03 gap_filled_series**. In: R. Does: a recursive CTE generating every day in R (dialect date arithmetic: Postgres `day + 1`, SQLite `date(day, '+1 day')`), `LEFT JOIN` the per-day counts, `COALESCE` to 0. Out: as analytics.02 but every day present. **[dialect-specific SQL]**; MySQL `cte_max_recursion_depth` (1000) bounds the range.
+**analytics.03 gap_filled_series**. In: R. Does: a recursive CTE generating every day in R (dialect date arithmetic: Postgres `day + 1`, SQLite `date(day, '+1 day')`), `LEFT JOIN` the per-day counts, `COALESCE` to 0. Out: as analytics.02 but every day present. **[dialect-specific SQL]**.
 
 **analytics.04 hourly_buckets**. In: `[2024-12-31T00:00:00Z, NOW)`. Does: group by UTC hour start (Postgres `date_trunc('hour', occurred_at)`, SQLite `strftime('%Y-%m-%d %H:00:00', occurred_at)`), all event names. Out: `[{"hour":<timestamp>,"events"}]`. Order: total, hour.
 
@@ -379,13 +379,13 @@ Unless stated: property 1, bots excluded, range `[2024-12-01T00:00:00Z, NOW)` ca
 
 **analytics.34 rollup_incremental_upsert**. In: property 1, day 2024-12-31, `pageviews` total + 5. Does: upsert `value = value + 5` (insert 5 if absent). Out: `{"value"}` read back.
 
-**analytics.35 concurrent_rollup_upsert**. In: 8 concurrent tasks each running analytics.34 with + 1 on a key that does not exist yet (day 2025-01-01, dimension `path:/new`). Out: `{"value"}` read back. MySQL `INSERT … ON DUPLICATE KEY UPDATE` can deadlock on concurrent first inserts (gap locks): CONVENTIONS section 9 retries. Cov: C.conc.8, E.race.unique, E.deadlock (MySQL only).
+**analytics.35 concurrent_rollup_upsert**. In: 8 concurrent tasks each running analytics.34 with + 1 on a key that does not exist yet (day 2025-01-01, dimension `path:/new`). Out: `{"value"}` read back. Cov: C.conc.8, E.race.unique. (E.deadlock tag removed, D31: the deadlock on concurrent first inserts was MySQL gap-lock behaviour.)
 
 **analytics.36 close_stale_visits**. In: NOW. Does: one `UPDATE` closing open visits whose last event is more than 30 minutes before NOW: `ended_at` = last event time (correlated `MAX`), `duration_s`, `bounced` (2.11; `duration_s` uses dialect expressions for seconds between timestamps: Postgres `EXTRACT(EPOCH FROM …)`, SQLite `CAST((julianday(a) − julianday(b)) * 86400 AS INTEGER)` (floating; **[dialect variant]**, results compared per dialect)). Out: `{"closed"}`.
 
 **analytics.37 retention_purge**. In: NOW; property 2 (365 days) and 3 (30 days). Does: batches of 5,000 events by id with `occurred_at < NOW − retention_days`, each batch its own transaction; then delete visits with no remaining events and fix `visits_count`; delete rollups older than the cutoff. Out: `{"events_deleted","visits_deleted","rollups_deleted","batches"}`. Cov: batched deletes, S.rows.large_1e6.
 
-**analytics.38 goal_backfill**. In: goal 3 (newly created: the step first deletes its conversions). Does: `INSERT INTO goal_conversions (…) SELECT` the first matching non-bot event per visit (`MIN(occurred_at)`) for visits with no conversion yet (`NOT EXISTS`). Out: `{"inserted"}`. Note: `INSERT IGNORE` is not used: on MySQL it also downgrades other errors to warnings.
+**analytics.38 goal_backfill**. In: goal 3 (newly created: the step first deletes its conversions). Does: `INSERT INTO goal_conversions (…) SELECT` the first matching non-bot event per visit (`MIN(occurred_at)`) for visits with no conversion yet (`NOT EXISTS`). Out: `{"inserted"}`. Note: `INSERT IGNORE` is not used.
 
 **analytics.39 concurrent_goal_backfill**. In: 2 concurrent tasks running analytics.38 for goal 3. Out: `{"rows"}` (conversions of goal 3 afterwards; each visit once). A task whose insert hits `unique_violation` retries once with the `NOT EXISTS` re-evaluated. Cov: C.conc.2, E.race.unique.
 
@@ -399,28 +399,28 @@ Unless stated: property 1, bots excluded, range `[2024-12-01T00:00:00Z, NOW)` ca
 
 **analytics.44 delete_property_manual_cascade**. In: property 3. Does: transaction: delete events of the property in batches of 5,000 inside the same transaction (no FK cascade exists for events), then the property (the FK cascade removes visitors, visits, rollups, goals, …). Out: `{"events_deleted","visitors_deleted"}` counted before. Note: deleting the property first would leave orphan events violating inv11.
 
-**analytics.45 funnel_reorder**. In: funnel 1, new order of step ids `[3, 1, 2]`. Does: transaction: set positions to their negatives (`position = -position`) to dodge the unique index (constraints are not deferrable on MySQL and SQLite), then set the new positions 1..3. Out: `[{"position","goal_id"}]`. Order: position.
+**analytics.45 funnel_reorder**. In: funnel 1, new order of step ids `[3, 1, 2]`. Does: transaction: set positions to their negatives (`position = -position`) to dodge the unique index (unique constraints are not deferrable on SQLite), then set the new positions 1..3. Out: `[{"position","goal_id"}]`. Order: position.
 
 **analytics.46 funnel_insert_step**. In: funnel 1, insert goal 5 at position 2. Does: shift positions ≥ 2 by +1 starting from the highest (or via the negative trick), then insert. Out: `[{"position","goal_id"}]`. Order: position.
 
-**analytics.47 ingest_float_specials**. In: three visitor updates of `screen_scale`: NaN, +inf, `1e-320` (subnormal). Does: NaN and ±inf are rejected by the application with `validation` before reaching the database (MySQL cannot store them, CONVENTIONS section 7); the subnormal is stored. Out: `[{"error":"validation"},{"error":"validation"},{"screen_scale"}]`. Cov: S.float.special.
+**analytics.47 ingest_float_specials**. In: three visitor updates of `screen_scale`: NaN, +inf, `1e-320` (subnormal). Does: NaN and ±inf are rejected by the application with `validation` before reaching the database (not stored, CONVENTIONS section 7); the subnormal is stored. Out: `[{"error":"validation"},{"error":"validation"},{"screen_scale"}]`. Cov: S.float.special.
 
 **analytics.48 bulk_device_update**. In: 300 anonymous ids (S.in.empty, S.in.single, S.in.over_bind_limit strings), device `bot`. Does: one `UPDATE visitors SET device = 'bot', updated_at = NOW WHERE property_id = 1 AND anonymous_id IN (…)`; then flag their events `is_bot = TRUE` with a subquery; then rebuild the rollups of every affected UTC day before NOW's day as in analytics.33 (keeps inv08). Out: `{"visitors","events","days_rebuilt"}`.
 
-**analytics.49 dedupe_events**. In: shape duplicates (same visit, name, path, `occurred_at`, inserted twice by a retrying client). Does: delete all but the lowest id of each duplicate group (`ROW_NUMBER() OVER (PARTITION BY visit_id, name, path, occurred_at ORDER BY id)` in a derived table; MySQL needs the derived-table wrapper), then fix `visits.events_count` and `pageviews`, and rebuild the rollups of affected days as in analytics.33. Out: `{"deleted","visits_fixed","days_rebuilt"}`.
+**analytics.49 dedupe_events**. In: shape duplicates (same visit, name, path, `occurred_at`, inserted twice by a retrying client). Does: delete all but the lowest id of each duplicate group (`ROW_NUMBER() OVER (PARTITION BY visit_id, name, path, occurred_at ORDER BY id)` in a derived table), then fix `visits.events_count` and `pageviews`, and rebuild the rollups of affected days as in analytics.33. Out: `{"deleted","visits_fixed","days_rebuilt"}`.
 
 ## 7. Coverage summary
 
 - **S:** S.rows.empty (24), S.rows.single (24), S.null.heavy (09, 27), S.sort.ties (14, keyset in 19), S.uni.normalization, S.uni.astral (07), S.str.empty_ws, S.str.quoting, S.str.like_meta (18, 20), S.int.bounds, S.int.overflow (19, 41, 42), S.dec.precision (10, 13, 19), S.float.special (26, 47), S.time.dst, S.time.range, S.time.precision (02, 05, 06), S.json.structure (23), S.in.empty, S.in.single, S.in.over_bind_limit (30, 48), S.ident.reserved (import_jobs.cursor: 40, 41), S.key.composite2 (daily_rollups 4-column natural key: 33-35), S.rows.large_1e6 (19, 20, 37), no-taxonomy-id:wide-30col (20, 31). Not covered: S.blob.edge, S.tree.self_ref_50.
 - **C:** C.pool, C.tx, C.savepoint.d1 (42), C.conc.2 (39), C.conc.8 (35), C.replica (21, 22), C.stmt_timeout (19).
-- **E:** E.none, E.race.unique (35, 39), E.deadlock (35, MySQL); domain `read_only` (22), `out_of_range` (41, 42), `validation` (47).
+- **E:** E.none, E.race.unique (35, 39); domain `read_only` (22), `out_of_range` (41, 42), `validation` (47).
 
 ## 8. Dialect flags and open questions
 
 - Date and time SQL differs in steps 02, 03, 04, 06, 36 and invariant inv01. These steps are **[dialect-specific SQL]**; outputs must still agree across dialects except where noted (36 on SQLite).
 - SQLite stores timestamps as text: range comparisons are lexicographic and correct only with one fixed format (CONVENTIONS section 7).
 - `SUM` of `bigint`: Postgres returns `numeric`, SQLite raises "integer overflow": analytics.19 sums in the application.
-- `GREATEST` (Postgres) vs scalar `max` (SQLite) in upserts (32). MySQL `VALUES()` in `ON DUPLICATE KEY UPDATE` is deprecated since 8.0.20 in favour of row aliases.
-- MySQL `cte_max_recursion_depth` 1000 bounds analytics.03.
+- `GREATEST` (Postgres) vs scalar `max` (SQLite) in upserts (32).
+- Removed (D31, MySQL dropped): the `cte_max_recursion_depth` bound on analytics.03.
 - The replica (21, 22) exists only on Postgres; on SQLite a second read-only connection (`mode=ro`) stands in.
 - `daily_rollups.dimension` uses `''` instead of NULL because a PK column cannot be NULL; ORMs that map empty strings to NULL break this.

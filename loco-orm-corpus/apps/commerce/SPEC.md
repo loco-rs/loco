@@ -164,7 +164,7 @@ Ledger semantics: `on_hand = Σ delta` over reasons `receive, ship, adjust, retu
 | tax_total | decimal(12,2) | no | `0.00` | Σ line tax_amount |
 | total | decimal(12,2) | no | `0.00` | subtotal − discount_total + shipping_total + tax_total |
 | refunded_total | decimal(12,2) | no | `0.00` | |
-| idempotency_key | string(64) | yes | | U (nullable unique: many NULLs allowed on all three dialects) |
+| idempotency_key | string(64) | yes | | U (nullable unique: many NULLs allowed on both dialects) |
 | shipping_address_id | ref → addresses | yes | | FK SET NULL |
 | note | text | yes | | |
 | placed_at | timestamp | yes | | NULL only for imported legacy orders |
@@ -454,7 +454,7 @@ The checkout procedure **PLACE** (inputs: customer or guest email, idempotency k
 
 **commerce.30 fulfil_order**. In: order 2. Does: transaction: per level reserved for the order (as in commerce.28): `ship −q` and `release −q` movements; `on_hand −= q`, `reserved −= q`; status `fulfilled`, `lock_version + 1`. Out: `{"status","movements"}` (count inserted). State: levels, movements, order.
 
-**commerce.31 deadlock_opposite_order**. In: levels 3 and 5; 2 concurrent transactions. T1: `UPDATE` level 3 (`on_hand + 1`, adjust movement), barrier, `UPDATE` level 5. T2: level 5, barrier, level 3. One is chosen as deadlock victim (Postgres after `deadlock_timeout`, MySQL immediately) and retried by CONVENTIONS section 9. Out: `{"committed":2,"deadlocks_observed"}`. State: both levels `on_hand + 2`, 4 adjust movements. **Not applicable on SQLite** (CONVENTIONS section 9). Cov: C.conc.2, E.deadlock.
+**commerce.31 deadlock_opposite_order**. In: levels 3 and 5; 2 concurrent transactions. T1: `UPDATE` level 3 (`on_hand + 1`, adjust movement), barrier, `UPDATE` level 5. T2: level 5, barrier, level 3. One is chosen as deadlock victim (Postgres, after `deadlock_timeout`) and retried by CONVENTIONS section 9. Out: `{"committed":2,"deadlocks_observed"}`. State: both levels `on_hand + 2`, 4 adjust movements. **Not applicable on SQLite** (CONVENTIONS section 9). Cov: C.conc.2, E.deadlock.
 
 **commerce.32 stock_count_adjust**. In: level 1, counted `7`. Does: transaction: lock the level (`FOR UPDATE`; SQLite `IMMEDIATE`); if `7 < reserved` → `validation`; else `delta = 7 − on_hand`; if delta ≠ 0, insert `adjust` movement and set `on_hand = 7`. Out: `{"on_hand","delta"}`. State: level 1, movement.
 
@@ -482,7 +482,7 @@ The checkout procedure **PLACE** (inputs: customer or guest email, idempotency k
 
 **commerce.44 customer_export_stream**. In: batch 1000. Does: stream all customers in id-keyset batches. Out: `{"rows","sha256"}` over `"<id>,<email>,<total_spent>\n"` lines (total_spent formatted per CONVENTIONS section 3). Cov: S.rows.large_1e5, S.uni.normalization, S.uni.astral, S.uni.bidi_invisible.
 
-**commerce.45 counter_audit_recompute**. In: none. Does: first count customers whose stored `orders_count` or `total_spent` differ from the inv10 definitions (one SELECT with correlated subqueries); then one UPDATE setting both columns for all customers from correlated subqueries; then count again. Out: `{"mismatched_before","updated","mismatched_after"}` (`updated` is a separate `COUNT(*)` of customers, because MySQL reports changed rather than matched rows unless `CLIENT_FOUND_ROWS` is set). Cov: correlated subquery update.
+**commerce.45 counter_audit_recompute**. In: none. Does: first count customers whose stored `orders_count` or `total_spent` differ from the inv10 definitions (one SELECT with correlated subqueries); then one UPDATE setting both columns for all customers from correlated subqueries; then count again. Out: `{"mismatched_before","updated","mismatched_after"}` (`updated` is a separate `COUNT(*)` of customers). Cov: correlated subquery update.
 
 ## 7. Coverage summary
 
@@ -493,8 +493,8 @@ The checkout procedure **PLACE** (inputs: customer or guest email, idempotency k
 ## 8. Dialect flags and open questions
 
 - **[sqlite-decimal]** everywhere. Sums and `ROUND` on SQLite are binary floating point. Outputs formatted to scale hide most differences, but steps 34 and 40 are compared per dialect only.
-- **MySQL PAD SPACE.** In MySQL 8, `utf8mb4_0900_bin` is a PAD SPACE collation, so `'#1001 ' = '#1001'` is true; `utf8mb4_0900_bin` is NO PAD. The schema must use `utf8mb4_0900_bin` for `orders.number` for commerce.05 to behave like Postgres and SQLite. Open: whether the Loco migration DSL can declare a column collation; if not, commerce.05 is a known MySQL divergence. (Collation facts **unverified** against a live server.)
+- Removed (D31, MySQL dropped): the MySQL PAD SPACE / `utf8mb4_0900_bin` collation note for `orders.number`.
 - `FOR UPDATE NOWAIT` exists on Postgres 8; SQLite has no row locks (steps 31, 33 not applicable; 32 uses `BEGIN IMMEDIATE`).
-- Upsert syntax differs per dialect (35); MySQL's affected-row count for upserts (1 insert, 2 update, 0 unchanged) is why the step counts with a pre-select.
+- Upsert syntax differs per dialect (35); the step counts with a pre-select rather than from the driver's affected-row count.
 - Circular FK `customers.default_address_id` ↔ `addresses.customer_id` needs the migration to add one FK after both tables exist; `gen.rs` inserts customers with NULL default, then addresses, then updates customers.
 - `IMP-` legacy orders are excluded from inv07 and inv13 by number pattern: a real-world exemption the ORM side must not "fix".

@@ -1,0 +1,71 @@
+# Fault scenarios, v1 (PLAN §5A.5, D14). One row per operation class × E value × dialect.
+# Written by M-F1 as the expectation table; M-O4 owns the choreography and may add rows
+# and fields, but changing `errors`, `retryable`, `state` or `outcome_unknown` of an
+# existing row needs a decision entry.
+#
+# Source of the row set: taxonomy.toml E.values[*].op × E.values[*].d, minus
+# applicability.toml D×E exclusions, minus [faults].not_applicable below.
+#
+# Row fields
+#   errors           the error variants the operation may return. Empty = it must succeed.
+#   may_succeed      true if Ok is also a passing outcome (always true when errors is empty).
+#   retryable        required value of Error::is_retryable() on the returned error. Where
+#                    `errors` lists several variants and the note names exceptions, the
+#                    note wins; "retry" always means re-running the WHOLE unit of work
+#                    (the statement in autocommit, otherwise the transaction body).
+#   state            what the database must look like afterwards (pass criterion 5):
+#                      applied          the operation fully happened
+#                      not-applied      nothing of it happened
+#                      matches-result   Ok ⇒ applied, Err ⇒ not-applied
+#                      either           applied or not-applied, never in between
+#                      applied-once     of the racing operations exactly one applied
+#                      invariant-only   judged by the app's invariants.sql and the note
+#                      partial-reported not produced since D31 (MySQL dropped; kept for a future driver): a partial
+#                                       schema change is allowed IF the error and
+#                                       `runner.status` identify the half-applied migration
+#   outcome_unknown  the error must tell the caller that it cannot know whether the write
+#                    or commit took effect. Such rows always have retryable = false.
+#   ar               the ActiveRecord class for oracle/mappings.toml, where the Ruby side
+#                    runs the same scenario ("" = no Ruby counterpart).
+#   apps             apps whose workload and invariants.sql host the scenario ("*" = all).
+#
+# Pass criteria 1, 2, 4, 6, 7 of §5A.5 apply to every row and are not repeated:
+# no panic; ends within the bound (default 10 s, or the bound in the E value's params);
+# invariants.sql returns zero rows; the pool serves a fresh query; no session is left
+# idle in transaction.
+
+[meta]
+version = "1.0.0-draft"
+frozen = false
+taxonomy_version = "1.0.0-draft"
+default_bound_seconds = 10
+
+# Error variants used below. `source`: where the variant is decided. PROPOSED variants do
+# not exist in PLAN §1.4 / D14; until a decision adds them, the scenario passes with
+# `fallback` and the row is reported as "typed error missing" (severity S3 per §5A.8).
+[variants]
+UniqueViolation      = { source = "PLAN §1.4" }
+ForeignKeyViolation  = { source = "PLAN §1.4" }
+NotNullViolation     = { source = "PLAN §1.4" }
+CheckViolation       = { source = "PLAN §1.4" }
+Stale                = { source = "PLAN §1.4" }
+Decode               = { source = "PLAN §1.4" }
+Database             = { source = "PLAN §1.4" }
+Deadlock             = { source = "D14", codes = "postgres 40P01" }
+SerializationFailure = { source = "D14", codes = "postgres 40001 (postgresql_adapter.rb:812); sqlite SQLITE_BUSY_SNAPSHOT (proposed mapping)" }
+LockTimeout          = { source = "D14", codes = "postgres 55P03 (postgresql_adapter.rb:815); sqlite SQLITE_BUSY (proposed mapping)" }
+StatementTimeout     = { source = "D14", codes = "postgres 57014 (postgresql_adapter.rb:816; ActiveRecord raises QueryCanceled there, not StatementTimeout)" }
+ConnectionLost       = { source = "D14", note = "is_retryable() cannot be a function of this variant alone: see rows with outcome_unknown = true. The variant needs a field that says whether anything may have been applied." }
+PoolTimeout          = { source = "D14" }
+ExclusionViolation   = { source = "PROPOSED by M-F1", fallback = "Database", codes = "postgres 23P01 (postgresql_adapter.rb:811); sqlx ErrorKind has it (sqlx-postgres/src/error.rs:221)" }
+ReadOnly             = { source = "PROPOSED by M-F1", fallback = "Database" }
+PoolClosed           = { source = "PROPOSED by M-F1", fallback = "ConnectionLost", note = "sqlx-core/src/error.rs:111" }
+MigrationLocked      = { source = "PROPOSED by M-F1", fallback = "Database" }
+MigrationDirty       = { source = "PROPOSED by M-F1", fallback = "Database" }
+
+# One scenario outside the grid (see taxonomy.toml omitted: panics).
+[[extra]]
+id = "FLT.X.panic_in_tx_body"
+d = ["sqlite", "postgres"]
+what = "the closure passed to a transaction panics (unwind)"
+expect = "transaction rolled back; the connection is closed or returned clean; the panic propagates to the caller; the pool serves a fresh query"

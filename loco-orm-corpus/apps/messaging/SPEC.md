@@ -26,7 +26,7 @@ New rows a step creates take their UUIDs from the step's inputs, so both impleme
 - **R1 Sequence.** Sending to conversation *c* runs in one transaction: lock *c*'s row (`SELECT … FOR UPDATE`; **[D]** on SQLite the write transaction itself serialises), `seq` = `last_message_seq` + 1, insert the message (`created_at` NOW), set `last_message_seq` = `seq`, `last_message_at` = the message's `created_at`, `message_count` + 1, `updated_at` NOW. Mentions are parsed from the body as `@` followed by a handle of the workspace (`[a-z0-9_]{1,32}`, matched whole, case-sensitive, preceded by start or a non-word character); one `mentions` row per distinct mentioned **member** of *c*; non-members and unknown handles are ignored.
 - **R2 Idempotency.** If `(sender_id, client_msg_id)` already exists, a send returns that message and writes nothing. A concurrent duplicate that loses the unique race re-reads and returns the winner.
 - **R3 Unread.** A member's unread count in *c* = messages of *c* with `seq` > `last_read_seq`, `deleted_at` NULL, `sender_id` ≠ the member.
-- **R4 Mark read.** `last_read_seq` only grows: setting it to *n* stores max(current, *n*) in one statement; *n* > `last_message_seq` is clamped to `last_message_seq`. **[D]** PostgreSQL and MySQL use `GREATEST`, SQLite the scalar `MAX(a, b)`.
+- **R4 Mark read.** `last_read_seq` only grows: setting it to *n* stores max(current, *n*) in one statement; *n* > `last_message_seq` is clamped to `last_message_seq`. **[D]** PostgreSQL uses `GREATEST`, SQLite the scalar `MAX(a, b)`.
 - **R5 Soft delete.** Sets `deleted_at` NOW and `body` NULL, deletes the message's mentions and reactions; keeps attachments, edits and `seq`; `message_count` unchanged.
 - **R6 DM key.** A DM's `dm_key` is the two member user ids, lowercase, sorted ascending as strings, joined by `:`.
 - **R7 Display handle.** Where a step shows a sender, it emits `handle`; a deactivated sender shows as `handle` unchanged plus `"deactivated":true` only where the step lists that key.
@@ -68,7 +68,7 @@ Ten tables. `uuid`, `json` and `blob` follow CONVENTIONS section 7.
 | `last_seen_at` | timestamp | no | | |
 | `created_at`, `updated_at` | timestamp | no | | |
 
-**[D]** Under MySQL's default collation two tokens differing only in case collide on the unique key; the generator never produces such pairs, and `token` should use a binary collation there.
+(MySQL collation note removed, D31.)
 
 ### 2.4 `conversations`
 
@@ -126,7 +126,7 @@ Indexes: `ix_messages_conv_created (conversation_id, created_at, seq)`, `ix_mess
 | `emoji` | string(32) | no | | a Unicode emoji sequence or a `:shortcode:` |
 | `created_at` | timestamp | no | | |
 
-UQ `(message_id, user_id, emoji)`. **[D]** MySQL's default collation treats many distinct emoji as equal (they share a weight); `emoji` must use a binary collation there, or the unique key rejects legitimate rows.
+UQ `(message_id, user_id, emoji)`. (MySQL collation note removed, D31.)
 
 ### 2.8 `mentions` (composite key of 2)
 
@@ -267,15 +267,15 @@ Users and conversations are named by handle and anchor name. "Message shape" is 
 
 **M07 `mentions_inbox`.** Messages mentioning `tiny_a` in workspace `tiny`, plus messages mentioning alice in `acme`, each newest first by (`created_at` desc, `seq` desc), at most 20. Returns `{tiny:[{conversation, seq, body}], acme:[…]}` with `conversation` the title (NULL for DMs).
 
-**M08 `search_case_sensitive`.** In `acme-search`, messages whose body contains the substring `Café` (NFC, case-sensitive, accent-sensitive, byte comparison). Returns seqs ascending. **[D]** MySQL `LIKE` under the default collation is case- and accent-insensitive; use a binary collation for this predicate.
+**M08 `search_case_sensitive`.** In `acme-search`, messages whose body contains the substring `Café` (NFC, case-sensitive, accent-sensitive, byte comparison). Returns seqs ascending.
 
-**M09 `search_literal_wildcards`.** In `acme-search`: bodies containing `50%_off` literally; bodies containing `a\b` (one backslash) literally; bodies containing `_` literally. Returns `{percent_underscore, backslash, underscore}` seq lists ascending. User input is escaped before use in a pattern. **[D]** MySQL treats `\` as the default `LIKE` escape and as a string-literal escape; PostgreSQL treats `\` as the default `LIKE` escape; SQLite has no default escape. Use an explicit `ESCAPE` character.
+**M09 `search_literal_wildcards`.** In `acme-search`: bodies containing `50%_off` literally; bodies containing `a\b` (one backslash) literally; bodies containing `_` literally. Returns `{percent_underscore, backslash, underscore}` seq lists ascending. User input is escaped before use in a pattern. **[D]** PostgreSQL treats `\` as the default `LIKE` escape; SQLite has no default escape. Use an explicit `ESCAPE` character.
 
 **M10 `attachments_of_message`.** Attachments of A(311). Returns `[{id, filename, byte_size, sha256, metadata, thumbnail}]` total order by `filename`. `huge.iso`'s `byte_size` exceeds 32 bits; `empty.bin`'s thumbnail is `""`, `photo.jpg`'s is `null`.
 
-**M11 `in_list_lookup`.** Input: a list of 1,000 UUIDs, the ids of `acme-history` messages with seq 1..900 in descending seq order followed by `U(0x7f0001)` … `U(0x7f0064)` (100 absent ids). Returns `{found, seqs}`: the count and the found seqs ascending. Then the empty list: `{found:0, seqs:[]}`; value `{thousand, empty}`. **[D]** An empty `IN ()` is a syntax error on PostgreSQL and MySQL; implementations must short-circuit.
+**M11 `in_list_lookup`.** Input: a list of 1,000 UUIDs, the ids of `acme-history` messages with seq 1..900 in descending seq order followed by `U(0x7f0001)` … `U(0x7f0064)` (100 absent ids). Returns `{found, seqs}`: the count and the found seqs ascending. Then the empty list: `{found:0, seqs:[]}`; value `{thousand, empty}`. **[D]** An empty `IN ()` is a syntax error on PostgreSQL; implementations must short-circuit.
 
-**M12 `uuid_case_input`.** Look up conversation by the id of `acme-files` written in upper case and of `acme-history` written with surrounding braces `{…}`. Inputs are normalised to lowercase `8-4-4-4-12` before querying. Returns `[{input_index, id, title}]`. **[D]** PostgreSQL `uuid` parses both forms; MySQL `char(36)` would match the upper-case form by collation but not the braced one; SQLite matches neither without normalisation.
+**M12 `uuid_case_input`.** Look up conversation by the id of `acme-files` written in upper case and of `acme-history` written with surrounding braces `{…}`. Inputs are normalised to lowercase `8-4-4-4-12` before querying. Returns `[{input_index, id, title}]`. **[D]** PostgreSQL `uuid` parses both forms; SQLite matches neither without normalisation.
 
 **M13 `json_metadata_filter`.** Attachments in `acme` whose `metadata` has a numeric `width` ≥ 1000 (`photo.jpg` and generated rows). Returns ids ascending. Filtering with the dialect's JSON operators or in application code are both allowed; the output is the same.
 
@@ -303,7 +303,7 @@ Users and conversations are named by handle and anchor name. "Message shape" is 
 
 **M24 `bulk_import`.** Create conversation `import` id `U(0x10)` (channel, workspace `acme`, alice owner) and import 10,000 messages from bob and alice alternately, bodies `imported <i>`, ids `U(0x100000 + i)`, `client_msg_id` NULL, `created_at` 2025-01-01T00:00:00Z + *i* seconds, for *i* = 1 … 10,000, in 10 multi-row inserts of 1,000 rows, each in its own transaction; counters updated once at the end. Returns `{count, min_seq, max_seq, last_message_at, message_count}`.
 
-**M25 `bulk_upsert_devices`.** 500 device tokens `dev-0001` … `dev-0500` for user `erin`, platform `ios`, `last_seen_at` NOW: one multi-row upsert keyed on `token` (existing rows get `user_id`, `platform`, `last_seen_at`, `updated_at` replaced; `created_at` kept). Returns `{inserted, updated, erin_devices}` where `inserted` = rows with `created_at` = NOW and `updated` = rows with `token` in the input and `created_at` ≠ NOW, both counted from the database after the statement (not from the driver's affected-row count). **[D]** MySQL's affected-rows reports 2 per updated row; PostgreSQL and SQLite report 1.
+**M25 `bulk_upsert_devices`.** 500 device tokens `dev-0001` … `dev-0500` for user `erin`, platform `ios`, `last_seen_at` NOW: one multi-row upsert keyed on `token` (existing rows get `user_id`, `platform`, `last_seen_at`, `updated_at` replaced; `created_at` kept). Returns `{inserted, updated, erin_devices}` where `inserted` = rows with `created_at` = NOW and `updated` = rows with `token` in the input and `created_at` ≠ NOW, both counted from the database after the statement (not from the driver's affected-row count). **[D]** PostgreSQL and SQLite report 1 affected row per updated row.
 
 **M26 `bulk_add_members`.** Add 1,000 generated `acme` users (the 1,000 smallest ids among non-deactivated, non-bot users, of which the generator guarantees 300 are already members of `acme-general`) as `member`s with `joined_at` NOW, inserting and ignoring conflicts; existing memberships keep `role`, `last_read_seq` and `joined_at`. Returns `{members, new_members, owners}`.
 

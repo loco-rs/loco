@@ -27,10 +27,4 @@ fi
 # libpq for the Ruby pg gem (oracle recording on Postgres)
 [ -f /usr/include/postgresql/libpq-fe.h ] || { apt-get update -q >/dev/null 2>&1; apt-get install -y -q libpq-dev >/dev/null 2>&1; }
 gem list pg | grep -q '^pg ' || gem install pg --no-document >/dev/null 2>&1
-# MySQL 8.4 in Docker (live MySQL runs)
-if command -v dockerd >/dev/null; then
-  pgrep dockerd >/dev/null || { nohup dockerd >/tmp/dockerd.log 2>&1 & sleep 6; }
-  docker start orm-mysql >/dev/null 2>&1 || docker run -d --name orm-mysql -e MYSQL_ROOT_PASSWORD=orm -e MYSQL_DATABASE=orm_test -p 3306:3306 mysql:8.4 >/dev/null 2>&1
-  echo "ORM_MYSQL_URL=mysql://root:orm@127.0.0.1:3306/orm_test"
-fi
 bash "$L/scripts/orm/disk.sh"

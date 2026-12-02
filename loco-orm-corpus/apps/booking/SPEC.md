@@ -19,7 +19,7 @@ Appointment booking for a chain of clinics, studios and meeting rooms in six tim
 
 ### 1.1 Time rules
 
-These rules are part of the spec (cited as T1–T12); both implementations apply them in application code. The database stores only UTC instants, local dates and local wall-clock times; no dialect's time-zone functions are used (**[D]** MySQL `CONVERT_TZ` needs loaded zone tables and SQLite has none).
+These rules are part of the spec (cited as T1–T12); both implementations apply them in application code. The database stores only UTC instants, local dates and local wall-clock times; no dialect's time-zone functions are used (**[D]** SQLite has none).
 
 - **T1 Zone data.** IANA rules as in tzdata `2026e` for the six zones below, 2023–2028. Ruby uses `tzinfo` with `tzinfo-data` pinned to a release carrying those rules; Rust uses a tz library with bundled data of the same rules. The transitions in this range were checked with Python `zoneinfo` against tzdata 2026e on the planning host; any implementation whose data differs in this range is misconfigured.
 
@@ -102,7 +102,7 @@ UQ `(resource_id, weekday, opens_at)`.
 | `local_date` | date | no | | |
 | `reason` | string(200) | no | | |
 
-Index `ix_closures (location_id, local_date)`. **[D]** A unique key over `(location_id, resource_id, local_date)` would not stop duplicate whole-location closures, because NULLs are distinct in unique indexes on all three dialects; the app tolerates duplicates instead (B15 sees them).
+Index `ix_closures (location_id, local_date)`. **[D]** A unique key over `(location_id, resource_id, local_date)` would not stop duplicate whole-location closures, because NULLs are distinct in unique indexes on both dialects; the app tolerates duplicates instead (B15 sees them).
 
 ### 2.6 `customers`
 
@@ -124,7 +124,7 @@ Index `ix_closures (location_id, local_date)`. **[D]** A unique key over `(locat
 | `resource_id` | bigint | no | | FK → `resources.id` |
 | `service_id` | bigint | no | | FK → `services.id` |
 | `freq` | string(8) | no | | `CHECK IN ('daily','weekly','monthly')` |
-| `interval` | smallint | no | 1 | `CHECK >= 1`. **`interval` is a reserved word in MySQL and a keyword in PostgreSQL.** |
+| `interval` | smallint | no | 1 | `CHECK >= 1`. **`interval` is a keyword in PostgreSQL.** |
 | `weekday` | smallint | yes | NULL | set iff weekly |
 | `day_of_month` | smallint | yes | NULL | set iff monthly, 1–31 |
 | `local_start_time` | time | no | | |
@@ -176,7 +176,7 @@ The primary key is the double-booking guard: a second booking of the same slot f
 | `local_date` | date | no | | |
 | `earliest` | time | no | | local window start |
 | `latest` | time | no | | local window end (latest acceptable **start**) |
-| `position` | integer | no | | 1-based; UQ `(resource_id, local_date, position)`. **`position` is a non-reserved keyword in MySQL.** |
+| `position` | integer | no | | 1-based; UQ `(resource_id, local_date, position)`. |
 | `created_at` | timestamp | no | | |
 
 Also UQ `(resource_id, local_date, customer_id)`.
@@ -347,11 +347,11 @@ Inputs name anchors; "book" means, in one transaction: resolve the start with T2
 
 **B36 `close_location_day`.** Add a whole-location closure for London on 2026-04-03 (`Good Friday`) and cancel every live booking with that `local_date` at London resources, in one transaction. Returns `{closure_added, cancelled:[…external_calendar_ids ascending]}`.
 
-**B37 `waitlist_promote`.** After cancelling `anchor:ny-mon-10` (same transaction), offer its time to the waitlist for `NY Chair 1` on 2026-03-09: the lowest-position entry whose window contains the freed start (10:00) and whose service fits gets booked (`external_calendar_id` `wait:<email>`), its entry is deleted, and the positions of later entries are decreased by one so they stay 1..n. Returns `{booked_email, waitlist:[{position, email}]}`. **[D]** All three dialects check unique keys per row during a multi-row `UPDATE`, so `position = position − 1` must be applied in ascending order or via a temporary offset; the result must be the same.
+**B37 `waitlist_promote`.** After cancelling `anchor:ny-mon-10` (same transaction), offer its time to the waitlist for `NY Chair 1` on 2026-03-09: the lowest-position entry whose window contains the freed start (10:00) and whose service fits gets booked (`external_calendar_id` `wait:<email>`), its entry is deleted, and the positions of later entries are decreased by one so they stay 1..n. Returns `{booked_email, waitlist:[{position, email}]}`. **[D]** Both dialects check unique keys per row during a multi-row `UPDATE`, so `position = position − 1` must be applied in ascending order or via a temporary offset; the result must be the same.
 
 **B38 `customer_email_case`.** Create customer `Alice@Example.COM` / `Alice Again`: the e-mail is lower-cased and collides. Returns `{"error":"unique_violation"}`.
 
-**B39 `unicode_name_exact`.** Customers whose `name` equals the NFC string `Zoë` (U+00EB). Returns the e-mails ascending (`zoe-nfc@example.com` only; NFD is a different string). **[D]** MySQL's default collation compares NFC and NFD forms as equal; implementations must use a binary comparison there.
+**B39 `unicode_name_exact`.** Customers whose `name` equals the NFC string `Zoë` (U+00EB). Returns the e-mails ascending (`zoe-nfc@example.com` only; NFD is a different string). **[D]** The comparison is byte-exact; NFD is a different string.
 
 ### 6.3 Concurrency
 

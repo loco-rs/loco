@@ -14,8 +14,8 @@ Section numbers are stable: the SPECs cite them as "CONVENTIONS section N".
 - After a writing step, the corpus diff compares the step output and a canonical dump of every table (rows sorted by primary key, values formatted per section 3).
 - Anchor rows (section 5 of each spec) exist in every shape-set. A step whose anchor is missing (a `rows.empty` shape that removes it) must still run and print the error its definition gives for "not found".
 - SQLite runs with `PRAGMA foreign_keys = ON` and `PRAGMA busy_timeout = 5000` on every connection, on both sides. Without the first, every cascade and every `foreign_key_violation` in these specs is wrong.
-- MySQL 8.4 runs with `sql_mode` including `STRICT_ALL_TABLES` and `NO_ZERO_DATE`, `time_zone = '+00:00'`, InnoDB, character set `utf8mb4`, default collation `utf8mb4_0900_ai_ci` unless a column states otherwise (section 5, collations).
-- Postgres 16 runs with `TimeZone = 'UTC'`, isolation READ COMMITTED unless a step states otherwise. MySQL's default isolation is REPEATABLE READ; steps that depend on isolation state it. SQLite transactions are serialized.
+- MySQL was dropped as a target (D31). Its settings, type column, collation rules and dialect variants are removed from this file and from the specs; removals are listed in section 12.
+- Postgres 16 runs with `TimeZone = 'UTC'`, isolation READ COMMITTED unless a step states otherwise. Steps that depend on isolation state it. SQLite transactions are serialized.
 - "In one transaction" uses the dialect's default isolation unless the step names a level. "Savepoint" means a nested transaction that can be rolled back alone.
 
 ## 2. Clock
@@ -53,7 +53,7 @@ Rounding rule everywhere: half away from zero (Ruby `BigDecimal#round` default; 
 
 ## 4. Error labels (closed list)
 
-- Database-raised: `not_null_violation`, `unique_violation`, `foreign_key_violation`, `check_violation`, `out_of_range` (integer or numeric overflow, raised by the database or by the client before sending), `deadlock`, `serialization_failure`, `lock_timeout` (includes Postgres `lock_not_available` from `NOWAIT`, MySQL `ER_LOCK_NOWAIT` and `ER_LOCK_WAIT_TIMEOUT`), `statement_timeout`, `busy` (SQLite `SQLITE_BUSY` after the busy timeout), `read_only`, `connection_lost`.
+- Database-raised: `not_null_violation`, `unique_violation`, `foreign_key_violation`, `check_violation`, `out_of_range` (integer or numeric overflow, raised by the database or by the client before sending), `deadlock`, `serialization_failure`, `lock_timeout` (includes Postgres `lock_not_available` from `NOWAIT`), `statement_timeout`, `busy` (SQLite `SQLITE_BUSY` after the busy timeout), `read_only`, `connection_lost`.
 - ORM-raised: `not_found`, `stale` (optimistic lock lost).
 - Application-raised (the step's own logic): `forbidden`, `validation`, `out_of_stock`, `conflict`. A `validation` label may carry a reason suffix `validation:<reason>` (snake_case word) where the step names one; otherwise it is the bare label.
 
@@ -62,14 +62,14 @@ The labels map onto the D14 and D21 error variants and onto the ActiveRecord cla
 ## 5. Ordering, NULLs, collations
 
 - Every list says either **Order: total** (compared as a sequence; the order is spelled out and always ends in a key that is unique within the result) or **Order: multiset** (the diff sorts before comparing).
-- NULL placement is always stated (`NULLS FIRST` / `NULLS LAST`) and implementations enforce it on every dialect. Defaults differ: Postgres sorts NULLs last ascending, MySQL and SQLite first. Portable form: `ORDER BY (x IS NULL), x` for NULLS LAST ascending.
+- NULL placement is always stated (`NULLS FIRST` / `NULLS LAST`) and implementations enforce it on every dialect. Defaults differ: Postgres sorts NULLs last ascending, SQLite first. Portable form: `ORDER BY (x IS NULL), x` for NULLS LAST ascending.
 - Ordering by text is marked **collation-sensitive** when the result depends on collation. Such steps are compared AR-vs-Loco on the same dialect only, never across dialects. String sort keys named in a total order without that mark hold only values whose order is the same under byte, `C` and case-insensitive collations (the generator guarantees this).
-- MySQL collations: the default is `utf8mb4_0900_ai_ci` (case- and accent-insensitive for `=`, `LIKE`, `UNIQUE`, `ORDER BY`). Columns that are compared, ordered, grouped or declared unique as exact strings, or that must tell case, accents, emoji or trailing spaces apart, are declared `utf8mb4_0900_bin` (NO PAD) in the schema table (D25, D30). The migration DSL must be able to express a per-column collation. Postgres and SQLite columns have no such declaration (Postgres uses the database collation; SQLite uses `BINARY`).
+- Removed (D31): the MySQL collation rule (default `utf8mb4_0900_ai_ci`, exact-match columns declared `utf8mb4_0900_bin`). Exact-match columns on SQLite use `BINARY` and on Postgres the database collation; steps that compare strings exactly state it.
 
 ## 6. Ids, keys and sequences
 
 - Integer surrogate ids use these ranges unless the app's section 5 states others: anchor rows 1 to 99, shape rows 100 to 999, bulk rows from 1000. Composite-key and natural-key tables have no id ranges. Apps with non-integer keys (jobs names, messaging `A(k)` and `U(k)`) state their own scheme in section 5.
-- `gen.rs` inserts explicit keys, then moves each sequence past the maximum: Postgres `setval`, MySQL `ALTER TABLE .. AUTO_INCREMENT`, SQLite needs nothing (`INTEGER PRIMARY KEY` without `AUTOINCREMENT`). Counters become `max(key) + 1`.
+- `gen.rs` inserts explicit keys, then moves each sequence past the maximum: Postgres `setval`, SQLite needs nothing (`INTEGER PRIMARY KEY` without `AUTOINCREMENT`). Counters become `max(key) + 1`.
 - Sequences are not transactional. A step may print a key it generated only when that insert is the step's first insert into the table and no insert into that table failed or rolled back before it in the step; otherwise it prints natural keys. Steps that race never print generated ids.
 - Table and column names in the schema section are exact, including case. Implementations quote them wherever the dialect would otherwise fold case or reject a reserved word.
 
@@ -77,33 +77,32 @@ The labels map onto the D14 and D21 error variants and onto the ActiveRecord cla
 
 Schemas use these ORM-neutral types. The mapping is the intended physical type. Loco's migrations own the schema, so the mapping is advice to the migration writer, and every deviation must keep the logical behaviour. Aliases in specs: `int` = `integer`, `bool` = `boolean`, `id` = `bigint auto` as primary key, `ref` = a `bigint` column that is a foreign key (the action is stated per column).
 
-| Logical type | Postgres 16 | MySQL 8.4 | SQLite | Notes |
-|---|---|---|---|---|
-| `bigint auto` (`id`) | `bigint` identity / `bigserial` | `BIGINT AUTO_INCREMENT` | `INTEGER PRIMARY KEY` | SQLite reuses the highest freed rowid; PG and MySQL do not |
-| `smallint`, `integer`, `bigint` | same | `SMALLINT`, `INT`, `BIGINT` | `INTEGER` | SQLite stores 64 bits for all; the range must be enforced by the client and out-of-range writes are `out_of_range` |
-| `string(n)` | `varchar(n)` | `VARCHAR(n)` | `TEXT` | SQLite does not enforce `n`; the client does |
-| `char(n)` | `char(n)` | `CHAR(n)` | `TEXT` | PG pads on read; MySQL strips trailing spaces on read; SQLite returns what was written. Output trims (section 3) |
-| `text` | `text` | `TEXT` (64 KiB) | `TEXT` | |
-| `mediumtext`, `longtext` | `text` | `MEDIUMTEXT` (16 MiB), `LONGTEXT` | `TEXT` | dialect-specific names |
-| `boolean` (`bool`) | `boolean` | `TINYINT(1)` | `INTEGER` 0/1 | |
-| `decimal(p,s)` | `numeric(p,s)` | `DECIMAL(p,s)` | `NUMERIC` affinity | SQLite stores most decimals as REAL: exactness, scale enforcement and overflow do not exist there. Outputs are still formatted to scale. Flagged per column as **[sqlite-decimal]**. Decimal invariants on SQLite use a stated float tolerance (D26) |
-| `double` | `double precision` | `DOUBLE` | `REAL` | MySQL rejects NaN and inf; SQLite stores NaN as NULL |
-| `timestamp` | `timestamp(6)` without time zone, holding UTC | `DATETIME(6)`, holding UTC | `TEXT` `YYYY-MM-DD HH:MM:SS.ffffff` | No MySQL `TIMESTAMP` (2038 limit, implicit conversion). The SQLite text format is the one ActiveRecord writes (**unverified** for 6-digit padding; `gen.rs` must write the format the AR adapter reads) |
-| `date` | `date` | `DATE` | `TEXT` `YYYY-MM-DD` | |
-| `time` | `time(0)` | `TIME(0)` | `TEXT` `HH:MM:SS` | |
-| `uuid` | native `uuid` | `CHAR(36)` lowercase | `TEXT` | D25: char(36) lowercase on MySQL; binary(16) is not used so both ORMs read it without custom types |
-| `uuid_s` | `char(36)` | `CHAR(36)` | `TEXT` | lowercase canonical form on every dialect; deliberately not the native type (apps whose key started on MySQL). Used only where a schema says `uuid_s` |
-| `json` | `jsonb` | `JSON` | `TEXT` | jsonb and MySQL JSON normalise key order and drop duplicate keys (last wins); SQLite keeps the text verbatim. Duplicate-key rows are compared within each dialect and logged as divergences (D30). PG `jsonb` keeps big numbers exactly; MySQL converts numbers beyond 64-bit integers to double |
-| `blob` | `bytea` | `LONGBLOB` | `BLOB` | |
-| `enum_str(a,b,..)` | `varchar` + `CHECK (col IN (..))` | same | same | label stored. This is the only string-enum form: native enum types (PG `CREATE TYPE`, MySQL `ENUM`) are never used (D25) |
-| `enum_int{0:a,..}` | `smallint` + `CHECK` | same | same | integer stored, label printed (the Rails integer-enum style) |
+| Logical type | Postgres 16 | SQLite | Notes |
+|---|---|---|---|
+| `bigint auto` (`id`) | `bigint` identity / `bigserial` | `INTEGER PRIMARY KEY` | SQLite reuses the highest freed rowid; PG does not |
+| `smallint`, `integer`, `bigint` | same | `INTEGER` | SQLite stores 64 bits for all; the range must be enforced by the client and out-of-range writes are `out_of_range` |
+| `string(n)` | `varchar(n)` | `TEXT` | SQLite does not enforce `n`; the client does |
+| `char(n)` | `char(n)` | `TEXT` | PG pads on read; SQLite returns what was written. Output trims (section 3) |
+| `text` | `text` | `TEXT` | |
+| `mediumtext`, `longtext` | `text` | `TEXT` | aliases of `text` (the MySQL size names are gone, D31) |
+| `boolean` (`bool`) | `boolean` | `INTEGER` 0/1 | |
+| `decimal(p,s)` | `numeric(p,s)` | `NUMERIC` affinity | SQLite stores most decimals as REAL: exactness, scale enforcement and overflow do not exist there. Outputs are still formatted to scale. Flagged per column as **[sqlite-decimal]**. Decimal invariants on SQLite use a stated float tolerance (D26) |
+| `double` | `double precision` | `REAL` | SQLite stores NaN as NULL |
+| `timestamp` | `timestamp(6)` without time zone, holding UTC | `TEXT` `YYYY-MM-DD HH:MM:SS.ffffff` | The SQLite text format is the one ActiveRecord writes (**unverified** for 6-digit padding; `gen.rs` must write the format the AR adapter reads) |
+| `date` | `date` | `TEXT` `YYYY-MM-DD` | |
+| `time` | `time(0)` | `TEXT` `HH:MM:SS` | |
+| `uuid` | native `uuid` | `TEXT` | binary(16) is not used so both ORMs read it without custom types |
+| `uuid_s` | `char(36)` | `TEXT` | lowercase canonical form on every dialect; deliberately not the native type. Used only where a schema says `uuid_s` |
+| `json` | `jsonb` | `TEXT` | jsonb normalises key order and drops duplicate keys (last wins); SQLite keeps the text verbatim. Duplicate-key rows are compared within each dialect and logged as divergences (D30). PG `jsonb` keeps big numbers exactly |
+| `blob` | `bytea` | `BLOB` | |
+| `enum_str(a,b,..)` | `varchar` + `CHECK (col IN (..))` | same | label stored. This is the only string-enum form: native enum types (PG `CREATE TYPE`) are never used (D25) |
+| `enum_int{0:a,..}` | `smallint` + `CHECK` | same | integer stored, label printed (the Rails integer-enum style) |
 
 Other dialect facts the specs rely on:
-- Partial indexes (`WHERE ..`) exist on Postgres and SQLite, not MySQL. Each partial unique index has a stated MySQL variant (a stored generated column that is NULL outside the predicate, included in the unique key).
-- Expression indexes such as `lower(email)` exist on all three (MySQL 8.0.13+ as a functional key part `((lower(email)))`).
-- `||` is string concatenation on Postgres and SQLite and logical OR on MySQL: MySQL variants use `CONCAT`.
-- MySQL enforces `CHECK` since 8.0.16. MySQL cannot index more than 3072 bytes per key (768 `utf8mb4` characters), which is why long paths are indexed through a digest column.
-- NULLs are distinct in unique indexes on all three dialects (Postgres 15+ `NULLS NOT DISTINCT` is not used).
+- Partial indexes (`WHERE ..`) exist on Postgres and SQLite.
+- Expression indexes such as `lower(email)` exist on both.
+- `||` is string concatenation on Postgres and SQLite.
+- NULLs are distinct in unique indexes on both dialects (Postgres 15+ `NULLS NOT DISTINCT` is not used).
 
 Dialect notes in a spec are marked **[D]**. They describe what differs and what the step still requires; they never change the expected output unless they say so. `n/a on <dialect>` means the step is skipped on that dialect and recorded as not applicable with the reason given (section 9).
 
@@ -126,16 +125,16 @@ Each invariant is one block per dialect variant:
 
 ```
 -- @id <app>.inv<NN>[<a-z>]
--- @dialects all | postgres,sqlite | mysql | ...
+-- @dialects all | postgres | sqlite | postgres,sqlite
 -- @desc <one line>
 -- @params :name=<kind>[, :name=<kind>]      (only when the SQL has named bind parameters)
 SELECT ... ;
 ```
 
-- `@id` is `<app>.inv<NN>` with an optional lowercase letter suffix (`legacy.inv04a`); unique within the app. `@dialects` is `all` or a comma-separated subset of `sqlite`, `postgres`, `mysql`. `@desc` is one line. `@params` kinds are `int`, `string`, `uuid`, `date`, `timestamp`; the harness binds each named parameter and documents the value in the SPEC.
+- `@id` is `<app>.inv<NN>` with an optional lowercase letter suffix (`legacy.inv04a`); unique within the app. `@dialects` is `all` or a comma-separated subset of `sqlite`, `postgres`. A variant block for a dropped dialect is replaced by one comment line `-- removed (D31, MySQL dropped): <id> mysql variant.` `@desc` is one line. `@params` kinds are `int`, `string`, `uuid`, `date`, `timestamp`; the harness binds each named parameter and documents the value in the SPEC.
 - A query returns zero rows when the invariant holds, at any quiescent point.
 - An id with dialect variants appears once per variant, in consecutive blocks, with disjoint `@dialects`; together they cover every dialect the invariant applies to. A block's SQL ends at its `;`. Free comment lines (`-- ...`) may follow a block's SQL or precede the next `@id`; they are not part of the SQL.
-- Portable SQL means: `WITH RECURSIVE`, `CASE`, `COALESCE`, `EXISTS`, `TRUE`/`FALSE` literals (SQLite 3.23+), no `||` outside non-MySQL variants, no `ILIKE`, no casts to dialect types. Apps that double-quote every identifier run MySQL with `SET SESSION sql_mode = CONCAT(@@sql_mode, ',ANSI_QUOTES')`; their file header says so.
+- Portable SQL means: `WITH RECURSIVE`, `CASE`, `COALESCE`, `EXISTS`, `TRUE`/`FALSE` literals (SQLite 3.23+), no dialect-specific string operators, no `ILIKE`, no casts to dialect types.
 - Invariants with no SQL form are checked in harness code and are listed in the SPEC's invariants section; they have no block.
 - Dialect-by-design differences (for example SQLite float tolerance on decimals) are expressed as variants and logged as divergences (D26, D30).
 
@@ -156,9 +155,9 @@ A spec may add to these conventions in its own section 0 under "App-specific add
 | 5 | Error `validation` | bare `validation` | `validation:<reason>` | `validation`, with optional `:<reason>` where the step names one |
 | 6 | Extra labels | `out_of_range`, `busy`, `read_only`, `forbidden`, `out_of_stock`, `conflict` | `connection_lost` | Union of both lists |
 | 7 | Time zone / session settings | stated per dialect (PRAGMAs, sql_mode, TimeZone) | not stated | A's settings adopted for all ten apps |
-| 8 | Ordering of text | undeclared text sort columns are binary on MySQL (`utf8mb4_bin`) | sort keys hold values whose order agrees across collations | Both kept, since they are compatible. The binary collation is `utf8mb4_0900_bin` (D30), so A's `utf8mb4_bin` (PAD SPACE) is renamed in the A specs |
-| 9 | Enum storage | `enum_native` allowed (PG type, MySQL ENUM) | string plus CHECK only | String plus CHECK (D25). `enum_native` removed; cms `page_status` columns become `enum_str(draft, scheduled, published, archived)` |
-| 10 | uuid type | `uuid_s` = `char(36)` on all dialects | `uuid` native on PG, `char(36)` on MySQL | Both types kept as distinct logical types; each column keeps the one its schema names |
+| 8 | Ordering of text | undeclared text sort columns are binary on MySQL (`utf8mb4_bin`) | sort keys hold values whose order agrees across collations | Moot after D31 (MySQL dropped); the per-column collation declarations were removed from the A specs. B's rule stands |
+| 9 | Enum storage | `enum_native` allowed (PG type) | string plus CHECK only | String plus CHECK (D25). `enum_native` removed; cms `page_status` columns become `enum_str(draft, scheduled, published, archived)` |
+| 10 | uuid type | `uuid_s` = `char(36)` on all dialects | `uuid` native on PG, `TEXT` on SQLite | Both types kept as distinct logical types; each column keeps the one its schema names |
 | 11 | Type names | `bool`, `int`, `id`, `ref`, `double` | `boolean`, `integer`, `bigint auto` | One vocabulary with the aliases listed in section 7; no schema was edited for this |
 | 12 | Types only in one block | `mediumtext`, `longtext`, `enum_int`, `date` | `char(n)`, `time` | Union |
 | 13 | Id ranges | anchor 1-99, shape 100-999, bulk 1000+ | per-app section 5; key rule 0.7 | A's ranges are the default; section 5 may override; B's 0.7 key-printing rule kept |
@@ -170,3 +169,13 @@ A spec may add to these conventions in its own section 0 under "App-specific add
 | 19 | `char(n)` read policy | not covered | trailing spaces trimmed in output | Output rule of the corpus (D28); Loco's read policy is decided elsewhere |
 | 20 | invariants.sql | `-- @id` / `-- @dialects` / `-- @desc` | `-- name:` / `-- variant` / `--|` lines | A's markers, extended with `@params` (D30); B ids `INV-J01` become `jobs.inv01` |
 | 21 | Output line canonicalisation | proposed decision P-A3 | stated in the block | Stated in section 3 (D30) |
+| 22 | MySQL as a target | all ten specs carried MySQL columns, variants and notes | same | D31: MySQL dropped. See the removal list below |
+
+### D31 removals (MySQL dropped)
+
+- CONVENTIONS: MySQL settings bullet (section 3), MySQL error-code mentions (section 4), MySQL collation rule (section 5), `AUTO_INCREMENT` sequence reset (section 6), the MySQL column of the type table and the MySQL-only dialect facts (section 7), the `mysql` dialect and the `ANSI_QUOTES` header rule (section 10). The invariants dialect set is `{sqlite, postgres}`.
+- Type names: `mediumtext`/`longtext` kept only as aliases of `text`; cms and saas columns that used them are now `text`.
+- invariants.sql: 9 mysql-only variant blocks deleted (analytics.inv01, booking.inv02, inv04, inv05, inv09, cms.inv01, commerce.inv13, legacy.inv04a, messaging.inv12), each replaced by a one-line `removed` comment; `mysql` dropped from 12 multi-dialect `@dialects` lines (one `mysql,sqlite` and eleven `postgres,mysql`). The SQL text of the remaining blocks is unchanged.
+- SPECs: MySQL collation notes (`utf8mb4_0900_bin` column notes in saas, cms, analytics, messaging, commerce), saas generated-column variant and `live_flag`, MySQL type notes (`MEDIUMTEXT`, JSON expression default), recursion-limit notes (cms.inv02, analytics.03), `ESCAPE` literal note, `max_allowed_packet`, MySQL-only SQL spellings in dialect lists, and the analytics.35 `E.deadlock` tag (MySQL only). Each removal in a notes list leaves a `Removed (D31)` line.
+- Not removed, to review: `E.deadlock` in commerce.31 and social.35 (Postgres can also raise it, so kept); no step existed only for MySQL behaviour apart from the analytics.35 deadlock tag.
+

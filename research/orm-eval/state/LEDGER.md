@@ -9,3 +9,4 @@
 - 2026-12-02 owner asked for per-phase progress and measured wall-clock estimates on the status page; timing data recorded in STATE.json.
 - 2026-12-02 owner dropped MySQL (D31). KPIS.md amended. F1, M-S1, O1 notified. Spawned Sonnet M-S2 to remove MySQL from maturity files and scripts.
 - 2026-12-02 O1 done: Rails oracle recorded. Arel 59 files/772 tests/480 SQL compiles. AR SQLite 6,205 tests, 15,336 assertions; Postgres 6,386 tests, 15,923 assertions; 138 files each; traces 73M; TRACES.sha256 487 files OK. MySQL stopped at 89/138 (unused, D31). D32 recorded. MySQL container stopped.
+- 2026-12-02 M-S2 done: MySQL removed from maturity space and scripts. 1-way 305→303, 2-way applicable 7,960→7,650, 3-way 6,225→4,140, faults 371→228. All self-tests pass.

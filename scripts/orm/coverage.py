@@ -14,7 +14,6 @@ Exclude rule: [[exclude]] with one or more axis keys (value or list of values) a
 A rule excludes every cell that has all of its axes with matching values, so a
 rule on F alone removes that F value at every level; a rule on F and D removes
 the pair and the F×D×S triples containing it.
-The figure is also given without MySQL (PLAN §5A.11).
 
   coverage.py [--taxonomy F] [--applicability F] [--traces PATH ...] [--out F]
   coverage.py --self-test
@@ -109,26 +108,22 @@ def compute(taxonomy, applicability, trace_paths):
     lines = read_traces(trace_paths)
     known = {a: set(axes.get(a, [])) for a in AXES}
     unknown = sorted({f"{a}={v}" for t in lines for a in AXES for v in as_list(t.get(a)) if v not in known[a]})
-    no_mysql = dict(axes, D=[d for d in axes.get("D", []) if d != "mysql"])
     return {"taxonomy_version": version, "trace_lines": len(lines), "errors": errs, "unknown_values": unknown,
-            "levels": levels(axes, rules, lines),
-            "without_mysql": levels(no_mysql, rules, [t for t in lines if "mysql" not in as_list(t.get("D"))])}
+            "levels": levels(axes, rules, lines)}
 
 
 def self_test():
     fx = os.path.join(os.path.dirname(os.path.abspath(__file__)), "testdata", "coverage")
     r = compute(os.path.join(fx, "taxonomy.toml"), os.path.join(fx, "applicability.toml"), [os.path.join(fx, "traces")])
-    # taxonomy: F 2, D 3, S 2, C 1, E 1, A 1 -> 10 single cells; F=upsert excluded on sqlite only as a pair
+    # taxonomy: F 2, D 2, S 2, C 1, E 1, A 1 -> 10 single cells; F=upsert excluded on sqlite only as a pair
     lv = r["levels"]
-    assert (lv["1"]["cells"], lv["1"]["applicable"]) == (10, 10), lv["1"]
-    assert lv["1"]["covered"] == 9 and lv["1"]["missing_sample"] == ["D=mysql"], lv["1"]  # mysql only in a failing line
-    pairs = 2 * 3 + 2 * 2 + 2 + 2 + 2 + 3 * 2 + 3 + 3 + 3 + 2 + 2 + 2 + 1 + 1 + 1
+    assert (lv["1"]["cells"], lv["1"]["applicable"]) == (9, 9), lv["1"]
+    assert lv["1"]["covered"] == 9 and lv["1"]["missing_sample"] == [], lv["1"]
+    pairs = 2 * 2 + 2 * 2 + 2 + 2 + 2 + 2 * 2 + 2 + 2 + 2 + 2 + 2 + 2 + 1 + 1 + 1
     assert lv["2"]["cells"] == pairs and lv["2"]["applicable"] == pairs - 1, lv["2"]
-    assert lv["3"]["cells"] == 12 and lv["3"]["applicable"] == 10, lv["3"]
+    assert lv["3"]["cells"] == 8 and lv["3"]["applicable"] == 6, lv["3"]
     assert "F=find × D=postgres × S=empty" in lv["3"]["missing_sample"]
     assert r["unknown_values"] == ["S=emoji"] and r["errors"] == ["exclude #2: reason 'because' is not in the closed list"]
-    wm = r["without_mysql"]
-    assert wm["1"]["cells"] == 9 and wm["1"]["covered"] == 9, wm["1"]
     with tempfile.TemporaryDirectory() as tmp:
         assert compute(os.path.join(fx, "taxonomy.toml"), None, [tmp])["levels"]["1"]["covered"] == 0
     print("coverage.py self-test: ok")
