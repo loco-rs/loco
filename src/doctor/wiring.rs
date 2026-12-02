@@ -38,6 +38,9 @@ pub struct Recorded {
     pub route_files: Vec<String>,
     /// `connect_workers` failed, so the worker list is incomplete.
     pub workers_unknown: bool,
+    /// `workers.mode` is not `BackgroundQueue`, so an unregistered worker still
+    /// runs and is only reported as a warning.
+    pub workers_optional: bool,
 }
 
 tokio::task_local! {
@@ -87,13 +90,13 @@ impl Kind {
         }
     }
 
-    /// Text a file must contain to be something the runtime pass expects to
+    /// What a file must contain to be something the runtime pass expects to
     /// find registered (a helper module in `workers/` is not a worker).
     const fn marker(self) -> Option<&'static str> {
         match self {
-            Self::Controllers => Some("fn routes"),
-            Self::Workers => Some("BackgroundWorker"),
-            Self::Tasks => Some("Task for"),
+            Self::Controllers => Some(r"\bfn\s+routes\s*\("),
+            Self::Workers => Some(r"\bimpl\b[^{;]*\bBackgroundWorker\s*<[^{;]*\bfor\b"),
+            Self::Tasks => Some(r"\bimpl\b[^{;]*\bTask\s+for\b"),
             Self::Mailers | Self::Initializers => None,
         }
     }
@@ -115,7 +118,7 @@ fn not_ok(message: String, fix: String) -> Check {
 /// commented-out ones.
 fn declares(text: &str, name: &str) -> bool {
     Regex::new(&format!(
-        r"^\s*(?:pub(?:\([^)]*\))?\s+)?mod\s+{}\s*;",
+        r"^\s*(?:#\[[^\]]*\]\s*)*(?:pub(?:\([^)]*\))?\s+)?mod\s+{}\s*;",
         regex::escape(name)
     ))
     .is_ok_and(|re| text.lines().any(|line| re.is_match(line)))
@@ -179,7 +182,11 @@ fn runtime_problem(
     recorded: &Recorded,
     app_rs: &str,
 ) -> Option<Check> {
-    if !kind.marker().is_some_and(|marker| text.contains(marker)) {
+    let is_candidate = kind
+        .marker()
+        .and_then(|marker| Regex::new(marker).ok())
+        .is_some_and(|re| re.is_match(text));
+    if !is_candidate {
         return None;
     }
     let defined_in = |names: &[String], module: &str| {
@@ -199,10 +206,23 @@ fn runtime_problem(
                 r"impl(?:<[^>]*>)?\s+BackgroundWorker<[^>]*>\s+for\s+(\w+)",
             )
             .unwrap_or_else(|| "Worker".to_string());
-            Some(not_ok(
-                format!("Wiring: worker `workers::{stem}::{ty}` is not registered in Hooks::connect_workers"),
-                format!("add: queue.register(crate::workers::{stem}::{ty}::build(ctx)).await?;"),
-            ))
+            let message = format!(
+                "Wiring: worker `workers::{stem}::{ty}` is not registered in Hooks::connect_workers"
+            );
+            let fix =
+                format!("add: queue.register(crate::workers::{stem}::{ty}::build(ctx)).await?;");
+            if recorded.workers_optional {
+                // Outside `BackgroundQueue` the job still runs without
+                // registration; it breaks only once the mode is switched.
+                return Some(make_check(
+                    CheckStatus::NotConfigure,
+                    format!("{message} (workers.mode is not BackgroundQueue)"),
+                    Some(format!(
+                        "{fix} It is needed once you switch to BackgroundQueue."
+                    )),
+                ));
+            }
+            Some(not_ok(message, fix))
         }
         Kind::Tasks => {
             if defined_in(&recorded.tasks, "tasks") {
@@ -216,10 +236,12 @@ fn runtime_problem(
         }
         Kind::Controllers => {
             let suffix = format!("controllers/{stem}.rs");
+            let nested = format!("/{suffix}");
             let routed = recorded
                 .route_files
                 .iter()
-                .any(|file| file.replace('\\', "/").ends_with(&suffix))
+                .map(|file| file.replace('\\', "/"))
+                .any(|file| file == suffix || file.ends_with(&nested))
                 || app_rs.contains(&format!("controllers::{stem}::routes"));
             if routed {
                 return None;
@@ -366,7 +388,11 @@ pub async fn check<H: Hooks>(ctx: &AppContext, root: &Path) -> Result<Vec<Check>
             Some("run `cargo loco doctor --wiring` from the app root".to_string()),
         )]);
     }
-    let (recorded, notes) = record_hooks::<H>(ctx).await;
+    let (mut recorded, notes) = record_hooks::<H>(ctx).await;
+    recorded.workers_optional = !matches!(
+        ctx.config.workers.mode,
+        crate::config::WorkerMode::BackgroundQueue
+    );
     let mut checks: Vec<Check> = Kind::ALL
         .iter()
         .flat_map(|kind| check_kind(*kind, root, Some(&recorded)))
@@ -498,6 +524,7 @@ mod tests {
             tasks: vec!["myapp::tasks::cleanup::Cleanup".to_string()],
             route_files: vec!["src/controllers/posts.rs".to_string()],
             workers_unknown: false,
+            workers_optional: false,
         };
         let miss = |kind, stem, text: &str| runtime_problem(kind, stem, text, &recorded, "");
         assert!(miss(Kind::Workers, "digest", WORKER).is_none());
@@ -528,6 +555,56 @@ mod tests {
         // A helper module that is no worker/task/controller is left alone.
         assert!(miss(Kind::Workers, "helpers", "pub fn retry() {}").is_none());
         assert!(miss(Kind::Controllers, "shared", "pub fn render() {}").is_none());
+    }
+
+    #[test]
+    fn markers_need_a_real_impl_not_a_mention() {
+        let recorded = Recorded::default();
+        let miss = |kind, text: &str| runtime_problem(kind, "x", text, &recorded, "");
+        // Mentioned in a comment or a use, not implemented.
+        assert!(miss(Kind::Workers, "// BackgroundWorker<Args> for X").is_none());
+        assert!(miss(Kind::Workers, "use loco_rs::bgworker::BackgroundWorker;").is_none());
+        assert!(miss(Kind::Tasks, "// impl Task for X").is_none());
+        assert!(miss(Kind::Controllers, "pub fn routes_for_tests() {}").is_none());
+        // Generic impl blocks still count.
+        assert!(miss(Kind::Workers, "impl<T> BackgroundWorker<T> for W<T> {}").is_some());
+    }
+
+    #[test]
+    fn admin_controllers_do_not_route_controllers() {
+        let recorded = Recorded {
+            route_files: vec!["src/admin_controllers/posts.rs".to_string()],
+            ..Recorded::default()
+        };
+        let text = "pub fn routes() {}";
+        assert!(runtime_problem(Kind::Controllers, "posts", text, &recorded, "").is_some());
+        let routed = Recorded {
+            route_files: vec!["controllers/posts.rs".to_string()],
+            ..Recorded::default()
+        };
+        assert!(runtime_problem(Kind::Controllers, "posts", text, &routed, "").is_none());
+    }
+
+    #[test]
+    fn a_cfg_attribute_on_the_same_line_still_declares_the_module() {
+        assert!(declares("#[cfg(test)] mod foo;\n", "foo"));
+        assert!(declares(
+            "#[cfg(feature = \"a\")] #[allow(x)] pub mod foo;\n",
+            "foo"
+        ));
+        assert!(!declares("// #[cfg(test)] mod foo;\n", "foo"));
+    }
+
+    #[test]
+    fn an_unregistered_worker_is_a_warning_outside_background_queue_mode() {
+        let recorded = Recorded {
+            workers_optional: true,
+            ..Recorded::default()
+        };
+        let check = runtime_problem(Kind::Workers, "digest", WORKER, &recorded, "")
+            .expect("not registered");
+        assert_eq!(check.status, CheckStatus::NotConfigure);
+        assert!(check.valid());
     }
 
     #[test]

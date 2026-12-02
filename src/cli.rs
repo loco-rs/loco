@@ -161,11 +161,12 @@ enum Commands {
         /// sense on a development machine.
         #[arg(short, long, action)]
         production: bool,
-        /// Check that every worker, task and controller file in the project is
-        /// registered in `src/app.rs`.
+        /// Check that every file under `src/{controllers,workers,tasks,mailers,
+        /// initializers}` is declared with `mod`, and that every worker, task
+        /// and controller is registered in `src/app.rs`.
         ///
         /// Run from the project root.
-        #[arg(long, action)]
+        #[arg(long, action, conflicts_with = "config")]
         wiring: bool,
     },
     /// Display the app version
