@@ -1,0 +1,18 @@
+# Oracle harness gems. Versions follow the Rails v8.1.4.1 Gemfile.lock
+# (ext/rails-8.1.4.1/Gemfile.lock) so Rails' own tests run as upstream runs them.
+source "https://rubygems.org"
+
+gem "activerecord", "8.1.4.1"
+gem "activejob", "8.1.4.1"      # activerecord/test/activejob/helper, a few cases require it
+gem "sqlite3", "2.9.4"
+gem "pg", "~> 1.6"
+# mysql2 0.5.6 does not build here: no libmysqlclient/libmariadb headers (mkmf fails
+# finding mysql.h). trilogy (Rails' other MySQL adapter, self-contained C) is used instead;
+# version from Rails' Gemfile.lock.
+gem "trilogy", "2.12.5"
+gem "minitest", "6.0.6"
+gem "minitest-mock", "5.27.0"
+gem "bcrypt", "3.1.22"
+gem "msgpack", "1.8.0"
+gem "ostruct"
+gem "prism"
