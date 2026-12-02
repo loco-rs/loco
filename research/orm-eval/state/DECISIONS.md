@@ -162,3 +162,19 @@ T2b found the T1e re-sort over-corrected: 62 of 92 sampled port→deferred moves
 5. **SPEC.md wins over SPEC-CAPS.** SPEC-CAPS is fixed to match these rules.
 
 D66 addendum: a `change_table` test that mocks the connection (`expect :add_reference ...`) asserts that the block op maps to a specific schema operation. loco-orm records migration ops (§10.6), so the mapping is observable as the recorded op list, and the row is port. A mock of a Ruby method with no recorded or SQL counterpart stays na(R09).
+
+## D67 — triage rule gaps from T2c (18.6%; t1f rows 8.1%)
+
+T2c shows D66 works where it was applied: the rows re-judged under it disagree 8.1%. Rows changed only by t1e disagree 39.8%, and untouched rows 15.9%. Of the 204 borderline rows, most fall into the gaps below. These rules close them, binding on all triage, alongside D66:
+
+1. **Rollback state.** A test asserting Rails' in-memory restore after rollback (`id`, `new_record?` or `changes` back to their earlier values) is deferred(rollback-state). It is compile-fail only if the asserting Loco call itself does not type-check. This supersedes T2's reading.
+2. **String and Arel as spelling.** A string fragment or Arel node that only spells a query the typed builder can build is setup, so the row is port. na(R03) and na(R12) apply only when the string or Arel API itself is asserted: parsing, quoting, node identity or visitor output for a node with no typed builder.
+3. **A raw string rejected at run time** is na(R03), not compile-fail: the string is the subject, and Loco has no string entry point.
+4. **Fixture-only features.** STI, autosave, scoping, dirty tracking, HABTM and nested attributes do not set the status when they only build the fixture. Classify by the assertion.
+5. **A SPEC verb beats a SPEC-CAPS NOT row.** Examples are `no_touch`, `change().col(c + n)` and `related(r).delete_all`.
+6. **Schema dump** (`schema.rb`, `structure.sql`) is deferred(schema-dump). It is not na: the owner did not exclude it (D61), so SPEC §11.4 says "not provided yet".
+7. **Database-task tests that only assert a Ruby method was called** (`assert_called*`) are na(R09). The row is deferred(database-tasks) only when it asserts a database effect.
+8. **`Migration[x.y]` compatibility.** If the assertion also holds for current behaviour, the row is port. na(R16) is only for version-specific legacy behaviour.
+9. **`requires_new: false` nesting** is port. Loco joins an outer transaction by passing the same `tx` (§7), and a nested `transaction` call opens a savepoint (D65).
+
+**Measurement plan (KPIS.md: KPI 3 is checked at each area gate).** No more corpus-wide re-sorts. Each Phase-2 area is re-judged under D66 and D67 just before its ports are written; writing the ports then tests each label against reality. KPI 3 is then measured on that area's sample at its gate. G1 records the current state: 18.6% corpus-wide, 8.1% on rows judged under D66.

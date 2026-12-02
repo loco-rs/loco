@@ -2007,7 +2007,7 @@ Eloquent (and the Rust framework modelled on it, `research/orm-eval/laravel/REPO
 | `create_enum`, `drop_enum`, `add_enum_value` | same |
 | `execute`, `reversible`, `revert` | `execute`, `execute_with_down`, `revert` |
 | `db:migrate`, `db:rollback`, `db:migrate:status`, `db:migrate:redo`, `db:reset` | `Migrator::up`, `down`, `status`, `redo`, `reset` |
-| `schema.rb`, `db:schema:load` | not provided: the migrations are the schema; `reset` replays them |
+| `schema.rb`, `db:schema:load` | not provided yet (deferred: schema-dump, D67); today `reset` replays the migrations |
 
 ---
 
