@@ -238,7 +238,8 @@ area = "arel"
 ruby = "test_the to_sql visitor Nodes::IsNotDistinctFrom should construct a valid generic SQL statement"
 class = "Arel::Visitors::ToSQLTest"
 kind = "it"
-status = "deferred(is-distinct-from)"
+status = "port"
+tags = ["g2a:was:deferred(is-distinct-from)"]
 
 [[test]]
 id = "arel__visitors__to_sql__test_the_to_sql_visitor_nodes_isnotdistinctfrom_should_handle_column_names_on_both_sides"
@@ -256,7 +257,8 @@ area = "arel"
 ruby = "test_the to_sql visitor Nodes::IsNotDistinctFrom should handle nil"
 class = "Arel::Visitors::ToSQLTest"
 kind = "it"
-status = "deferred(is-distinct-from)"
+status = "port"
+tags = ["g2a:was:deferred(is-distinct-from)"]
 
 [[test]]
 id = "arel__visitors__to_sql__test_the_to_sql_visitor_nodes_isdistinctfrom_should_handle_column_names_on_both_sides"

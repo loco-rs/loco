@@ -815,7 +815,8 @@ area = "arel"
 ruby = "test_where_sql handles database-specific statements"
 class = "Arel::SelectManagerTest"
 kind = "it"
-status = "na(R12)"
+status = "port"
+tags = ["g2a:was:na(R12)"]
 
 [[test]]
 id = "arel__select_manager__test_where_sql_returns_nil_when_there_are_no_wheres"

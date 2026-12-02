@@ -818,3 +818,4 @@ Reconcile note: a collection write (`<<`, `push`, `ids =`) used only as test set
 - `grouping-sets`: GROUPING SETS / ROLLUP / CUBE (Arel grouping nodes with SQL semantics). Deferred.
 - `cte-materialized`: `WITH .. AS MATERIALIZED / NOT MATERIALIZED` (Postgres). Deferred.
 - `reference-key-type`: `references(type: :uuid)`, i.e. a non-integer key type on a reference column. Deferred.
+- `identifier-length-check`: an over-long table or index name raises a typed error before reaching the database. Deferred (G2 audit).

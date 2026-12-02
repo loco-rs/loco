@@ -448,8 +448,8 @@ area = "migrations"
 ruby = "test_create_table_with_polymorphic_reference_uses_all_column_names_in_index"
 class = "LegacyPolymorphicReferenceIndexTestCases"
 kind = "def"
-status = "port"
-tags = ["g2:was:na(R16)"]
+status = "na(R16)"
+tags = ["g2:was:na(R16)", "g2a:was:port"]
 
 [[test]]
 id = "migration__compatibility__test_change_table_with_polymorphic_reference_uses_all_column_names_in_index"

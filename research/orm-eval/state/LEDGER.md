@@ -45,3 +45,5 @@
 - Follow-ups:
   - dx-cond-scope: `Cond<A> & Cond<A>` has type `Cond<(A, A)>`, so a scope typed `-> Cond<Post>` cannot use `&`. Fix in W1 by normalising same-scope unions.
   - dx-p4-repeat and dx-p3-desc: see D70.
+
+- G2 KPI 3 audit (arel + migrations): 167 rows, 13.2% raw disagreement, 4.2% after settling (7 manifest fixes, `g2a:was:`). Met for both areas. review/G2-audit.md.

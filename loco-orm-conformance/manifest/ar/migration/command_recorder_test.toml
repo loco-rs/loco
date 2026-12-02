@@ -29,8 +29,8 @@ area = "migrations"
 ruby = "test_send_delegates_to_record"
 class = "ActiveRecord::Migration::CommandRecorderTest"
 kind = "def"
-status = "port"
-tags = ["g2:was:na(R09)"]
+status = "na(R09)"
+tags = ["g2:was:na(R09)", "g2a:was:port"]
 
 [[test]]
 id = "migration__command_recorder__test_unknown_commands_delegate"

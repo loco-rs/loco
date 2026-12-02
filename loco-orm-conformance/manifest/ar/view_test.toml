@@ -194,7 +194,8 @@ area = "migrations"
 ruby = "test_update_record"
 class = "UpdateableViewTest"
 kind = "def"
-status = "port"
+status = "compile-fail"
+tags = ["g2a:was:port"]
 
 [[test]]
 id = "view__test_insert_record"
