@@ -85,7 +85,9 @@ class = "ActiveRecord::ResultTest"
 kind = "test"
 status = "deferred(schema-reflection)"
 decision = "D61"
-tags = ["was:na(R11)", "t1e:was:port"][[test]]
+tags = ["was:na(R11)", "t1e:was:port"]
+
+[[test]]
 id = "result__test_cast_values_uses_identity_type_for_unknown_types"
 src = "result_test.rb:92"
 area = "querying"
@@ -94,7 +96,9 @@ class = "ActiveRecord::ResultTest"
 kind = "test"
 status = "deferred(schema-reflection)"
 decision = "D61"
-tags = ["was:na(R11)", "t1e:was:port"][[test]]
+tags = ["was:na(R11)", "t1e:was:port"]
+
+[[test]]
 id = "result__test_cast_values_returns_single_dimensional_array_if_single_column"
 src = "result_test.rb:101"
 area = "querying"
@@ -103,7 +107,9 @@ class = "ActiveRecord::ResultTest"
 kind = "test"
 status = "deferred(schema-reflection)"
 decision = "D61"
-tags = ["was:na(R11)", "t1e:was:port"][[test]]
+tags = ["was:na(R11)", "t1e:was:port"]
+
+[[test]]
 id = "result__test_cast_values_can_receive_types_to_use_instead"
 src = "result_test.rb:110"
 area = "querying"
@@ -112,7 +118,9 @@ class = "ActiveRecord::ResultTest"
 kind = "test"
 status = "deferred(schema-reflection)"
 decision = "D61"
-tags = ["was:na(R11)", "t1e:was:port"][[test]]
+tags = ["was:na(R11)", "t1e:was:port"]
+
+[[test]]
 id = "result__test_each_when_two_columns_have_the_same_name"
 src = "result_test.rb:119"
 area = "querying"

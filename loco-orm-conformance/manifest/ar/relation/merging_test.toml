@@ -202,7 +202,9 @@ ruby = "test_merging_compares_symbols_and_strings_as_equal"
 class = "RelationMergingTest"
 kind = "def"
 status = "port"
-tags = ["spec-gap:11:merge", "t1e:was:deferred(relation-merge)"][[test]]
+tags = ["spec-gap:11:merge", "t1e:was:deferred(relation-merge)"]
+
+[[test]]
 id = "relation__merging__test_merging_with_from_clause"
 src = "relation/merging_test.rb:270"
 area = "querying"

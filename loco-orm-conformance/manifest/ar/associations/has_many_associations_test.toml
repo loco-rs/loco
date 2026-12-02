@@ -129,7 +129,9 @@ class = "HasManyAssociationsTest"
 kind = "def"
 status = "deferred(association-scope)"
 decision = "D61"
-tags = ["was:na(R01)", "t1e:was:deferred(collection-proxy)"][[test]]
+tags = ["was:na(R01)", "t1e:was:deferred(collection-proxy)"]
+
+[[test]]
 id = "associations__has_many_associations__test_add_record_to_collection_should_change_its_updated_at"
 src = "associations/has_many_associations_test.rb:188"
 area = "associations"
@@ -810,7 +812,9 @@ class = "HasManyAssociationsTest"
 kind = "def"
 status = "deferred(collection-proxy)"
 decision = "D61"
-tags = ["was:na(R01)", "t1e:was:port"][[test]]
+tags = ["was:na(R01)", "t1e:was:port"]
+
+[[test]]
 id = "associations__has_many_associations__test_find_first_after_reset"
 src = "associations/has_many_associations_test.rb:905"
 area = "associations"
@@ -819,7 +823,9 @@ class = "HasManyAssociationsTest"
 kind = "def"
 status = "deferred(collection-proxy)"
 decision = "D61"
-tags = ["was:na(R01)", "t1e:was:port"][[test]]
+tags = ["was:na(R01)", "t1e:was:port"]
+
+[[test]]
 id = "associations__has_many_associations__test_find_first_after_reload"
 src = "associations/has_many_associations_test.rb:917"
 area = "associations"
@@ -828,7 +834,9 @@ class = "HasManyAssociationsTest"
 kind = "def"
 status = "deferred(collection-proxy)"
 decision = "D61"
-tags = ["was:na(R01)", "t1e:was:port"][[test]]
+tags = ["was:na(R01)", "t1e:was:port"]
+
+[[test]]
 id = "associations__has_many_associations__test_reload_with_query_cache"
 src = "associations/has_many_associations_test.rb:929"
 area = "associations"
@@ -1137,7 +1145,9 @@ class = "HasManyAssociationsTest"
 kind = "def"
 status = "deferred(collection-proxy)"
 decision = "D61"
-tags = ["was:na(R01)", "t1e:was:port"][[test]]
+tags = ["was:na(R01)", "t1e:was:port"]
+
+[[test]]
 id = "associations__has_many_associations__test_build_many"
 src = "associations/has_many_associations_test.rb:1192"
 area = "associations"
@@ -1201,7 +1211,9 @@ class = "HasManyAssociationsTest"
 kind = "def"
 status = "deferred(collection-proxy)"
 decision = "D61"
-tags = ["was:na(R01)", "t1e:was:port"][[test]]
+tags = ["was:na(R01)", "t1e:was:port"]
+
+[[test]]
 id = "associations__has_many_associations__test_create"
 src = "associations/has_many_associations_test.rb:1256"
 area = "associations"
@@ -1210,7 +1222,9 @@ class = "HasManyAssociationsTest"
 kind = "def"
 status = "deferred(collection-proxy)"
 decision = "D61"
-tags = ["was:na(R01)", "t1e:was:port"][[test]]
+tags = ["was:na(R01)", "t1e:was:port"]
+
+[[test]]
 id = "associations__has_many_associations__test_create_many"
 src = "associations/has_many_associations_test.rb:1267"
 area = "associations"
@@ -1229,7 +1243,9 @@ class = "HasManyAssociationsTest"
 kind = "def"
 status = "deferred(collection-proxy)"
 decision = "D61"
-tags = ["was:na(R01)", "t1e:was:port"][[test]]
+tags = ["was:na(R01)", "t1e:was:port"]
+
+[[test]]
 id = "associations__has_many_associations__test_deleting"
 src = "associations/has_many_associations_test.rb:1278"
 area = "associations"
@@ -1238,7 +1254,9 @@ class = "HasManyAssociationsTest"
 kind = "def"
 status = "deferred(association-collection-writes)"
 decision = "D61"
-tags = ["was:na(R01)", "t1e:was:port"][[test]]
+tags = ["was:na(R01)", "t1e:was:port"]
+
+[[test]]
 id = "associations__has_many_associations__test_deleting_before_save"
 src = "associations/has_many_associations_test.rb:1288"
 area = "associations"
@@ -1298,7 +1316,9 @@ class = "HasManyAssociationsTest"
 kind = "def"
 status = "deferred(association-collection-writes)"
 decision = "D61"
-tags = ["was:na(R01)", "t1e:was:port"][[test]]
+tags = ["was:na(R01)", "t1e:was:port"]
+
+[[test]]
 id = "associations__has_many_associations__test_counter_cache_updates_in_memory_after_create"
 src = "associations/has_many_associations_test.rb:1370"
 area = "associations"
@@ -1307,7 +1327,9 @@ class = "HasManyAssociationsTest"
 kind = "def"
 status = "deferred(collection-proxy)"
 decision = "D61"
-tags = ["was:na(R01)", "t1e:was:port"][[test]]
+tags = ["was:na(R01)", "t1e:was:port"]
+
+[[test]]
 id = "associations__has_many_associations__test_counter_cache_updates_in_memory_after_create_with_array"
 src = "associations/has_many_associations_test.rb:1379"
 area = "associations"
@@ -1316,7 +1338,9 @@ class = "HasManyAssociationsTest"
 kind = "def"
 status = "deferred(collection-proxy)"
 decision = "D61"
-tags = ["was:na(R01)", "t1e:was:port"][[test]]
+tags = ["was:na(R01)", "t1e:was:port"]
+
+[[test]]
 id = "associations__has_many_associations__test_counter_cache_updates_in_memory_after_update_with_inverse_of_disabled"
 src = "associations/has_many_associations_test.rb:1391"
 area = "associations"
@@ -1336,7 +1360,9 @@ class = "HasManyAssociationsTest"
 kind = "def"
 status = "deferred(association-collection-writes)"
 decision = "D61"
-tags = ["was:na(R01)", "t1e:was:port"][[test]]
+tags = ["was:na(R01)", "t1e:was:port"]
+
+[[test]]
 id = "associations__has_many_associations__test_counter_cache_updates_in_memory_after_update_with_inverse_of_enabled"
 src = "associations/has_many_associations_test.rb:1424"
 area = "associations"
@@ -1445,7 +1471,9 @@ class = "HasManyAssociationsTest"
 kind = "def"
 status = "deferred(association-collection-writes)"
 decision = "D61"
-tags = ["was:na(R01)", "t1e:was:port"][[test]]
+tags = ["was:na(R01)", "t1e:was:port"]
+
+[[test]]
 id = "associations__has_many_associations__test_delete_all"
 src = "associations/has_many_associations_test.rb:1551"
 area = "associations"
@@ -1454,7 +1482,9 @@ class = "HasManyAssociationsTest"
 kind = "def"
 status = "deferred(collection-proxy)"
 decision = "D61"
-tags = ["was:na(R01)", "t1e:was:port"][[test]]
+tags = ["was:na(R01)", "t1e:was:port"]
+
+[[test]]
 id = "associations__has_many_associations__test_delete_all_with_not_yet_loaded_association_collection"
 src = "associations/has_many_associations_test.rb:1565"
 area = "associations"
@@ -1473,7 +1503,9 @@ class = "HasManyAssociationsTest"
 kind = "def"
 status = "deferred(association-collection-writes)"
 decision = "D61"
-tags = ["was:na(R08)", "t1e:was:port"][[test]]
+tags = ["was:na(R08)", "t1e:was:port"]
+
+[[test]]
 id = "associations__has_many_associations__test_transaction_when_deleting_new_record"
 src = "associations/has_many_associations_test.rb:1592"
 area = "associations"
@@ -1633,7 +1665,9 @@ class = "HasManyAssociationsTest"
 kind = "def"
 status = "deferred(association-collection-writes)"
 decision = "D61"
-tags = ["was:na(R01)", "t1e:was:port"][[test]]
+tags = ["was:na(R01)", "t1e:was:port"]
+
+[[test]]
 id = "associations__has_many_associations__test_deleting_by_integer_id"
 src = "associations/has_many_associations_test.rb:1778"
 area = "associations"
@@ -1642,7 +1676,9 @@ class = "HasManyAssociationsTest"
 kind = "def"
 status = "deferred(association-collection-writes)"
 decision = "D61"
-tags = ["was:na(R17)", "t1e:was:port"][[test]]
+tags = ["was:na(R17)", "t1e:was:port"]
+
+[[test]]
 id = "associations__has_many_associations__test_deleting_by_string_id"
 src = "associations/has_many_associations_test.rb:1788"
 area = "associations"
@@ -1673,7 +1709,9 @@ class = "HasManyAssociationsTest"
 kind = "def"
 status = "deferred(association-collection-writes)"
 decision = "D61"
-tags = ["was:na(R01)", "t1e:was:port"][[test]]
+tags = ["was:na(R01)", "t1e:was:port"]
+
+[[test]]
 id = "associations__has_many_associations__test_destroying_by_integer_id"
 src = "associations/has_many_associations_test.rb:1817"
 area = "associations"
@@ -1682,7 +1720,9 @@ class = "HasManyAssociationsTest"
 kind = "def"
 status = "deferred(association-collection-writes)"
 decision = "D61"
-tags = ["was:na(R01)", "t1e:was:port"][[test]]
+tags = ["was:na(R01)", "t1e:was:port"]
+
+[[test]]
 id = "associations__has_many_associations__test_destroying_by_string_id"
 src = "associations/has_many_associations_test.rb:1830"
 area = "associations"
@@ -1691,7 +1731,9 @@ class = "HasManyAssociationsTest"
 kind = "def"
 status = "deferred(association-collection-writes)"
 decision = "D61"
-tags = ["was:na(R01)", "t1e:was:port"][[test]]
+tags = ["was:na(R01)", "t1e:was:port"]
+
+[[test]]
 id = "associations__has_many_associations__test_destroying_a_collection"
 src = "associations/has_many_associations_test.rb:1843"
 area = "associations"
@@ -1700,7 +1742,9 @@ class = "HasManyAssociationsTest"
 kind = "def"
 status = "deferred(association-collection-writes)"
 decision = "D61"
-tags = ["was:na(R01)", "t1e:was:port"][[test]]
+tags = ["was:na(R01)", "t1e:was:port"]
+
+[[test]]
 id = "associations__has_many_associations__test_destroy_all"
 src = "associations/has_many_associations_test.rb:1859"
 area = "associations"
@@ -1709,7 +1753,9 @@ class = "HasManyAssociationsTest"
 kind = "def"
 status = "deferred(association-collection-writes)"
 decision = "D61"
-tags = ["was:na(R01)", "t1e:was:port"][[test]]
+tags = ["was:na(R01)", "t1e:was:port"]
+
+[[test]]
 id = "associations__has_many_associations__test_destroy_all_on_association_clears_scope"
 src = "associations/has_many_associations_test.rb:1873"
 area = "associations"
@@ -1718,7 +1764,9 @@ class = "HasManyAssociationsTest"
 kind = "def"
 status = "deferred(association-collection-writes)"
 decision = "D61"
-tags = ["was:na(R01)", "t1e:was:port"][[test]]
+tags = ["was:na(R01)", "t1e:was:port"]
+
+[[test]]
 id = "associations__has_many_associations__test_destroy_all_on_desynced_counter_cache_association"
 src = "associations/has_many_associations_test.rb:1881"
 area = "associations"
@@ -1737,7 +1785,9 @@ class = "HasManyAssociationsTest"
 kind = "def"
 status = "deferred(association-collection-writes)"
 decision = "D61"
-tags = ["was:na(R01)", "t1e:was:port"][[test]]
+tags = ["was:na(R01)", "t1e:was:port"]
+
+[[test]]
 id = "associations__has_many_associations__test_delete_on_association_clears_scope"
 src = "associations/has_many_associations_test.rb:1897"
 area = "associations"
@@ -1746,7 +1796,9 @@ class = "HasManyAssociationsTest"
 kind = "def"
 status = "deferred(association-collection-writes)"
 decision = "D61"
-tags = ["was:na(R01)", "t1e:was:port"][[test]]
+tags = ["was:na(R01)", "t1e:was:port"]
+
+[[test]]
 id = "associations__has_many_associations__test_dependence"
 src = "associations/has_many_associations_test.rb:1905"
 area = "associations"
@@ -1793,7 +1845,9 @@ class = "HasManyAssociationsTest"
 kind = "def"
 status = "deferred(relation-merge)"
 decision = "D61"
-tags = ["was:na(R08)", "t1e:was:port"][[test]]
+tags = ["was:na(R08)", "t1e:was:port"]
+
+[[test]]
 id = "associations__has_many_associations__test_dependence_on_account"
 src = "associations/has_many_associations_test.rb:1948"
 area = "associations"
@@ -2011,7 +2065,9 @@ class = "HasManyAssociationsTest"
 kind = "def"
 status = "deferred(sti)"
 decision = "D61"
-tags = ["was:na(R01)", "t1e:was:port"][[test]]
+tags = ["was:na(R01)", "t1e:was:port"]
+
+[[test]]
 id = "associations__has_many_associations__test_get_ids_for_unloaded_associations_does_not_load_them"
 src = "associations/has_many_associations_test.rb:2156"
 area = "associations"
@@ -2020,7 +2076,9 @@ class = "HasManyAssociationsTest"
 kind = "def"
 status = "deferred(collection-proxy)"
 decision = "D61"
-tags = ["was:na(R01)", "t1e:was:port"][[test]]
+tags = ["was:na(R01)", "t1e:was:port"]
+
+[[test]]
 id = "associations__has_many_associations__test_counter_cache_on_unloaded_association"
 src = "associations/has_many_associations_test.rb:2163"
 area = "associations"
@@ -2049,7 +2107,9 @@ class = "HasManyAssociationsTest"
 kind = "def"
 status = "deferred(association-collection-writes)"
 decision = "D61"
-tags = ["was:na(R01)", "t1e:was:port"][[test]]
+tags = ["was:na(R01)", "t1e:was:port"]
+
+[[test]]
 id = "associations__has_many_associations__test_get_ids_ignores_include_option"
 src = "associations/has_many_associations_test.rb:2183"
 area = "associations"
@@ -2157,7 +2217,9 @@ class = "HasManyAssociationsTest"
 kind = "def"
 status = "deferred(collection-proxy)"
 decision = "D61"
-tags = ["was:na(R01)", "t1e:was:port"][[test]]
+tags = ["was:na(R01)", "t1e:was:port"]
+
+[[test]]
 id = "associations__has_many_associations__test_include_checks_if_record_exists_if_target_not_loaded"
 src = "associations/has_many_associations_test.rb:2268"
 area = "associations"
@@ -2186,7 +2248,9 @@ class = "HasManyAssociationsTest"
 kind = "def"
 status = "deferred(collection-proxy)"
 decision = "D61"
-tags = ["was:na(R01)", "t1e:was:port"][[test]]
+tags = ["was:na(R01)", "t1e:was:port"]
+
+[[test]]
 id = "associations__has_many_associations__test_calling_first_or_last_on_loaded_association_should_not_fetch_with_query"
 src = "associations/has_many_associations_test.rb:2296"
 area = "associations"
@@ -2195,7 +2259,9 @@ class = "HasManyAssociationsTest"
 kind = "def"
 status = "deferred(collection-proxy)"
 decision = "D61"
-tags = ["was:na(R01)", "t1e:was:port"][[test]]
+tags = ["was:na(R01)", "t1e:was:port"]
+
+[[test]]
 id = "associations__has_many_associations__test_calling_first_nth_or_last_on_existing_record_with_build_should_load_association"
 src = "associations/has_many_associations_test.rb:2309"
 area = "associations"
@@ -2215,7 +2281,9 @@ class = "HasManyAssociationsTest"
 kind = "def"
 status = "deferred(collection-proxy)"
 decision = "D61"
-tags = ["was:na(R01)", "t1e:was:port"][[test]]
+tags = ["was:na(R01)", "t1e:was:port"]
+
+[[test]]
 id = "associations__has_many_associations__test_calling_first_nth_or_last_on_new_record_should_not_run_queries"
 src = "associations/has_many_associations_test.rb:2355"
 area = "associations"
@@ -2235,7 +2303,9 @@ class = "HasManyAssociationsTest"
 kind = "def"
 status = "deferred(collection-proxy)"
 decision = "D61"
-tags = ["was:na(R01)", "t1e:was:port"][[test]]
+tags = ["was:na(R01)", "t1e:was:port"]
+
+[[test]]
 id = "associations__has_many_associations__test_calling_many_should_count_instead_of_loading_association"
 src = "associations/has_many_associations_test.rb:2378"
 area = "associations"
@@ -2254,7 +2324,9 @@ class = "HasManyAssociationsTest"
 kind = "def"
 status = "deferred(sti)"
 decision = "D61"
-tags = ["was:na(R01)", "t1e:was:port"][[test]]
+tags = ["was:na(R01)", "t1e:was:port"]
+
+[[test]]
 id = "associations__has_many_associations__test_subsequent_calls_to_many_should_use_query"
 src = "associations/has_many_associations_test.rb:2392"
 area = "associations"
@@ -2263,7 +2335,9 @@ class = "HasManyAssociationsTest"
 kind = "def"
 status = "deferred(sti)"
 decision = "D61"
-tags = ["was:na(R01)", "t1e:was:port"][[test]]
+tags = ["was:na(R01)", "t1e:was:port"]
+
+[[test]]
 id = "associations__has_many_associations__test_calling_many_should_defer_to_collection_if_using_a_block"
 src = "associations/has_many_associations_test.rb:2400"
 area = "associations"
@@ -2311,7 +2385,9 @@ class = "HasManyAssociationsTest"
 kind = "def"
 status = "deferred(sti)"
 decision = "D61"
-tags = ["was:na(R01)", "t1e:was:port"][[test]]
+tags = ["was:na(R01)", "t1e:was:port"]
+
+[[test]]
 id = "associations__has_many_associations__test_calling_none_should_defer_to_collection_if_using_a_block"
 src = "associations/has_many_associations_test.rb:2440"
 area = "associations"
@@ -2359,7 +2435,9 @@ class = "HasManyAssociationsTest"
 kind = "def"
 status = "deferred(sti)"
 decision = "D61"
-tags = ["was:na(R01)", "t1e:was:port"][[test]]
+tags = ["was:na(R01)", "t1e:was:port"]
+
+[[test]]
 id = "associations__has_many_associations__test_subsequent_calls_to_one_should_use_query"
 src = "associations/has_many_associations_test.rb:2476"
 area = "associations"
@@ -2368,7 +2446,9 @@ class = "HasManyAssociationsTest"
 kind = "def"
 status = "deferred(sti)"
 decision = "D61"
-tags = ["was:na(R01)", "t1e:was:port"][[test]]
+tags = ["was:na(R01)", "t1e:was:port"]
+
+[[test]]
 id = "associations__has_many_associations__test_calling_one_should_defer_to_collection_if_using_a_block"
 src = "associations/has_many_associations_test.rb:2484"
 area = "associations"
@@ -2643,7 +2723,9 @@ class = "HasManyAssociationsTest"
 kind = "def"
 status = "deferred(association-collection-writes)"
 decision = "D61"
-tags = ["was:na(R18)", "t1e:was:deferred(collection-proxy)"][[test]]
+tags = ["was:na(R18)", "t1e:was:deferred(collection-proxy)"]
+
+[[test]]
 id = "associations__has_many_associations__test_collection_association_with_private_kernel_method"
 src = "associations/has_many_associations_test.rb:2723"
 area = "associations"
@@ -2694,7 +2776,9 @@ class = "HasManyAssociationsTest"
 kind = "test"
 status = "deferred(sti)"
 decision = "D61"
-tags = ["was:na(R01)", "t1e:was:port"][[test]]
+tags = ["was:na(R01)", "t1e:was:port"]
+
+[[test]]
 id = "associations__has_many_associations__test_first_or_create_adds_the_record_to_the_association_2"
 src = "associations/has_many_associations_test.rb:2761"
 area = "associations"
@@ -2703,7 +2787,9 @@ class = "HasManyAssociationsTest"
 kind = "test"
 status = "deferred(sti)"
 decision = "D61"
-tags = ["was:na(R01)", "t1e:was:port"][[test]]
+tags = ["was:na(R01)", "t1e:was:port"]
+
+[[test]]
 id = "associations__has_many_associations__test_delete_all_when_not_loaded_doesn_t_load_the_records"
 src = "associations/has_many_associations_test.rb:2772"
 area = "associations"
@@ -2712,7 +2798,9 @@ class = "HasManyAssociationsTest"
 kind = "test"
 status = "deferred(collection-proxy)"
 decision = "D61"
-tags = ["was:na(R01)", "t1e:was:port"][[test]]
+tags = ["was:na(R01)", "t1e:was:port"]
+
+[[test]]
 id = "associations__has_many_associations__test_has_many_associations_on_new_records_use_null_relations"
 src = "associations/has_many_associations_test.rb:2784"
 area = "associations"
@@ -3007,7 +3095,9 @@ class = "HasManyAssociationsTest"
 kind = "test"
 status = "deferred(collection-proxy)"
 decision = "D61"
-tags = ["was:na(R01)", "t1e:was:port"][[test]]
+tags = ["was:na(R01)", "t1e:was:port"]
+
+[[test]]
 id = "associations__has_many_associations__test_calling_empty_on_an_association_that_has_not_been_loaded_performs_a_query"
 src = "associations/has_many_associations_test.rb:3091"
 area = "associations"
@@ -3025,7 +3115,9 @@ class = "HasManyAssociationsTest"
 kind = "test"
 status = "deferred(collection-proxy)"
 decision = "D61"
-tags = ["was:na(R01)", "t1e:was:port"][[test]]
+tags = ["was:na(R01)", "t1e:was:port"]
+
+[[test]]
 id = "associations__has_many_associations__test_destroy_does_not_raise_when_association_errors_on_destroy"
 src = "associations/has_many_associations_test.rb:3137"
 area = "associations"
@@ -3053,7 +3145,9 @@ class = "HasManyAssociationsTest"
 kind = "def"
 status = "deferred(collection-proxy)"
 decision = "D61"
-tags = ["was:na(R01)", "t1e:was:port"][[test]]
+tags = ["was:na(R01)", "t1e:was:port"]
+
+[[test]]
 id = "associations__has_many_associations__test_loading_association_in_validate_callback_doesnt_affect_persistence"
 src = "associations/has_many_associations_test.rb:3166"
 area = "associations"
@@ -3062,7 +3156,9 @@ class = "HasManyAssociationsTest"
 kind = "def"
 status = "deferred(callback-chain)"
 decision = "D61"
-tags = ["was:na(R01)", "t1e:was:port"][[test]]
+tags = ["was:na(R01)", "t1e:was:port"]
+
+[[test]]
 id = "associations__has_many_associations__test_create_children_could_be_rolled_back_by_after_save"
 src = "associations/has_many_associations_test.rb:3177"
 area = "associations"
@@ -3071,7 +3167,9 @@ class = "HasManyAssociationsTest"
 kind = "def"
 status = "deferred(sti)"
 decision = "D61"
-tags = ["was:na(R08)", "t1e:was:port"][[test]]
+tags = ["was:na(R08)", "t1e:was:port"]
+
+[[test]]
 id = "associations__has_many_associations__test_has_many_with_out_of_range_value"
 src = "associations/has_many_associations_test.rb:3188"
 area = "associations"

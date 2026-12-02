@@ -141,7 +141,9 @@ ruby = "test_before_save_throwing_abort"
 class = "CallbacksTest"
 kind = "def"
 status = "port"
-tags = ["spec-gap:12.16", "t1e:was:deferred(callback-chain)", "spec-ambiguous:6.8"][[test]]
+tags = ["spec-gap:12.16", "t1e:was:deferred(callback-chain)", "spec-ambiguous:6.8"]
+
+[[test]]
 id = "callbacks__test_before_update_throwing_abort"
 src = "callbacks_test.rb:422"
 area = "callbacks"
