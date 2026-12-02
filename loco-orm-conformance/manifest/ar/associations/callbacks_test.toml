@@ -92,7 +92,9 @@ area = "associations"
 ruby = "test_has_many_callbacks_for_save_on_parent"
 class = "AssociationCallbacksTest"
 kind = "def"
-status = "na(R18)"
+status = "deferred(association-callbacks)"
+decision = "D61"
+tags = ["was:na(R18)"]
 
 [[test]]
 id = "associations__callbacks__test_has_many_callbacks_for_destroy_on_parent"

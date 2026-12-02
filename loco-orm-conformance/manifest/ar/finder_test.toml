@@ -885,7 +885,7 @@ area = "querying"
 ruby = "test_find_by_with_alias"
 class = "FinderTest"
 kind = "def"
-status = "deferred(attribute-aliases)"
+status = "deferred(alias-attribute)"
 decision = "D61"
 tags = ["was:na(R11)"]
 

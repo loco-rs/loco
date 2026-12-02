@@ -292,7 +292,9 @@ area = "migrations"
 ruby = "test_index_exists"
 class = "ActiveRecord::Migration::TableTest"
 kind = "def"
-status = "na(R10)"
+status = "deferred(schema-reflection)"
+decision = "D61"
+tags = ["was:na(R10)"]
 
 [[test]]
 id = "migration__change_table__test_index_exists_with_options"
@@ -301,7 +303,9 @@ area = "migrations"
 ruby = "test_index_exists_with_options"
 class = "ActiveRecord::Migration::TableTest"
 kind = "def"
-status = "na(R10)"
+status = "deferred(schema-reflection)"
+decision = "D61"
+tags = ["was:na(R10)"]
 
 [[test]]
 id = "migration__change_table__test_rename_index_renames_index"
@@ -418,7 +422,9 @@ area = "migrations"
 ruby = "test_check_constraint_exists"
 class = "ActiveRecord::Migration::TableTest"
 kind = "def"
-status = "na(R10)"
+status = "deferred(schema-reflection)"
+decision = "D61"
+tags = ["was:na(R10)"]
 
 [[test]]
 id = "migration__change_table__test_remove_check_constraint_removes_check_constraint"

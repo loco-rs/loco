@@ -11,7 +11,9 @@ area = "querying"
 ruby = "test_default_scope"
 class = "DefaultScopingTest"
 kind = "def"
-status = "na(R06)"
+status = "deferred(default-scope)"
+decision = "D61"
+tags = ["was:na(R06)"]
 
 [[test]]
 id = "scoping__default_scoping__test_default_scope_as_class_method"
@@ -20,7 +22,9 @@ area = "querying"
 ruby = "test_default_scope_as_class_method"
 class = "DefaultScopingTest"
 kind = "def"
-status = "na(R06)"
+status = "deferred(default-scope)"
+decision = "D61"
+tags = ["was:na(R06)"]
 
 [[test]]
 id = "scoping__default_scoping__test_default_scope_as_class_method_referencing_scope"
@@ -29,7 +33,9 @@ area = "querying"
 ruby = "test_default_scope_as_class_method_referencing_scope"
 class = "DefaultScopingTest"
 kind = "def"
-status = "na(R06)"
+status = "deferred(default-scope)"
+decision = "D61"
+tags = ["was:na(R06)"]
 
 [[test]]
 id = "scoping__default_scoping__test_default_scope_as_block_referencing_scope"
@@ -38,7 +44,9 @@ area = "querying"
 ruby = "test_default_scope_as_block_referencing_scope"
 class = "DefaultScopingTest"
 kind = "def"
-status = "na(R06)"
+status = "deferred(default-scope)"
+decision = "D61"
+tags = ["was:na(R06)"]
 
 [[test]]
 id = "scoping__default_scoping__test_default_scope_with_lambda"
@@ -47,7 +55,9 @@ area = "querying"
 ruby = "test_default_scope_with_lambda"
 class = "DefaultScopingTest"
 kind = "def"
-status = "na(R06)"
+status = "deferred(default-scope)"
+decision = "D61"
+tags = ["was:na(R06)"]
 
 [[test]]
 id = "scoping__default_scoping__test_default_scope_with_block"
@@ -56,7 +66,9 @@ area = "querying"
 ruby = "test_default_scope_with_block"
 class = "DefaultScopingTest"
 kind = "def"
-status = "na(R06)"
+status = "deferred(default-scope)"
+decision = "D61"
+tags = ["was:na(R06)"]
 
 [[test]]
 id = "scoping__default_scoping__test_default_scope_with_callable"
@@ -65,7 +77,9 @@ area = "querying"
 ruby = "test_default_scope_with_callable"
 class = "DefaultScopingTest"
 kind = "def"
-status = "na(R06)"
+status = "deferred(default-scope)"
+decision = "D61"
+tags = ["was:na(R06)"]
 
 [[test]]
 id = "scoping__default_scoping__test_default_scope_is_unscoped_on_find"
@@ -74,7 +88,9 @@ area = "querying"
 ruby = "test_default_scope_is_unscoped_on_find"
 class = "DefaultScopingTest"
 kind = "def"
-status = "na(R06)"
+status = "deferred(unscope)"
+decision = "D61"
+tags = ["was:na(R06)"]
 
 [[test]]
 id = "scoping__default_scoping__test_default_scope_is_unscoped_on_create"
@@ -83,7 +99,9 @@ area = "querying"
 ruby = "test_default_scope_is_unscoped_on_create"
 class = "DefaultScopingTest"
 kind = "def"
-status = "na(R06)"
+status = "deferred(unscope)"
+decision = "D61"
+tags = ["was:na(R06)"]
 
 [[test]]
 id = "scoping__default_scoping__test_default_scope_with_conditions_string"
@@ -92,7 +110,9 @@ area = "querying"
 ruby = "test_default_scope_with_conditions_string"
 class = "DefaultScopingTest"
 kind = "def"
-status = "na(R06)"
+status = "deferred(default-scope)"
+decision = "D61"
+tags = ["was:na(R06)"]
 
 [[test]]
 id = "scoping__default_scoping__test_default_scope_with_conditions_hash"
@@ -101,7 +121,9 @@ area = "querying"
 ruby = "test_default_scope_with_conditions_hash"
 class = "DefaultScopingTest"
 kind = "def"
-status = "na(R06)"
+status = "deferred(default-scope)"
+decision = "D61"
+tags = ["was:na(R06)"]
 
 [[test]]
 id = "scoping__default_scoping__test_default_scope_with_inheritance"
@@ -110,7 +132,9 @@ area = "querying"
 ruby = "test_default_scope_with_inheritance"
 class = "DefaultScopingTest"
 kind = "def"
-status = "na(R06)"
+status = "deferred(default-scope)"
+decision = "D61"
+tags = ["was:na(R06)"]
 
 [[test]]
 id = "scoping__default_scoping__test_default_scope_with_module_includes"
@@ -119,7 +143,9 @@ area = "querying"
 ruby = "test_default_scope_with_module_includes"
 class = "DefaultScopingTest"
 kind = "def"
-status = "na(R06)"
+status = "deferred(default-scope)"
+decision = "D61"
+tags = ["was:na(R06)"]
 
 [[test]]
 id = "scoping__default_scoping__test_default_scope_with_multiple_calls"
@@ -128,7 +154,9 @@ area = "querying"
 ruby = "test_default_scope_with_multiple_calls"
 class = "DefaultScopingTest"
 kind = "def"
-status = "na(R06)"
+status = "deferred(default-scope)"
+decision = "D61"
+tags = ["was:na(R06)"]
 
 [[test]]
 id = "scoping__default_scoping__test_combined_default_scope_without_and_with_all_queries_works"
@@ -137,7 +165,9 @@ area = "querying"
 ruby = "test_combined_default_scope_without_and_with_all_queries_works"
 class = "DefaultScopingTest"
 kind = "def"
-status = "na(R06)"
+status = "deferred(default-scope)"
+decision = "D61"
+tags = ["was:na(R06)"]
 
 [[test]]
 id = "scoping__default_scoping__test_default_scope_runs_on_create"
@@ -146,7 +176,9 @@ area = "querying"
 ruby = "test_default_scope_runs_on_create"
 class = "DefaultScopingTest"
 kind = "def"
-status = "na(R06)"
+status = "deferred(default-scope)"
+decision = "D61"
+tags = ["was:na(R06)"]
 
 [[test]]
 id = "scoping__default_scoping__test_default_scope_with_all_queries_runs_on_create"
@@ -155,7 +187,9 @@ area = "querying"
 ruby = "test_default_scope_with_all_queries_runs_on_create"
 class = "DefaultScopingTest"
 kind = "def"
-status = "na(R06)"
+status = "deferred(default-scope)"
+decision = "D61"
+tags = ["was:na(R06)"]
 
 [[test]]
 id = "scoping__default_scoping__test_nilable_default_scope_with_all_queries_runs_on_create"
@@ -164,7 +198,9 @@ area = "querying"
 ruby = "test_nilable_default_scope_with_all_queries_runs_on_create"
 class = "DefaultScopingTest"
 kind = "def"
-status = "na(R06)"
+status = "deferred(default-scope)"
+decision = "D61"
+tags = ["was:na(R06)"]
 
 [[test]]
 id = "scoping__default_scoping__test_default_scope_runs_on_select"
@@ -173,7 +209,9 @@ area = "querying"
 ruby = "test_default_scope_runs_on_select"
 class = "DefaultScopingTest"
 kind = "def"
-status = "na(R06)"
+status = "deferred(default-scope)"
+decision = "D61"
+tags = ["was:na(R06)"]
 
 [[test]]
 id = "scoping__default_scoping__test_default_scope_with_all_queries_runs_on_select"
@@ -182,7 +220,9 @@ area = "querying"
 ruby = "test_default_scope_with_all_queries_runs_on_select"
 class = "DefaultScopingTest"
 kind = "def"
-status = "na(R06)"
+status = "deferred(default-scope)"
+decision = "D61"
+tags = ["was:na(R06)"]
 
 [[test]]
 id = "scoping__default_scoping__test_nilable_default_scope_with_all_queries_runs_on_select"
@@ -191,7 +231,9 @@ area = "querying"
 ruby = "test_nilable_default_scope_with_all_queries_runs_on_select"
 class = "DefaultScopingTest"
 kind = "def"
-status = "na(R06)"
+status = "deferred(default-scope)"
+decision = "D61"
+tags = ["was:na(R06)"]
 
 [[test]]
 id = "scoping__default_scoping__test_default_scope_doesnt_run_on_update"
@@ -200,7 +242,9 @@ area = "querying"
 ruby = "test_default_scope_doesnt_run_on_update"
 class = "DefaultScopingTest"
 kind = "def"
-status = "na(R06)"
+status = "deferred(default-scope)"
+decision = "D61"
+tags = ["was:na(R06)"]
 
 [[test]]
 id = "scoping__default_scoping__test_default_scope_with_all_queries_runs_on_update"
@@ -209,7 +253,9 @@ area = "querying"
 ruby = "test_default_scope_with_all_queries_runs_on_update"
 class = "DefaultScopingTest"
 kind = "def"
-status = "na(R06)"
+status = "deferred(default-scope)"
+decision = "D61"
+tags = ["was:na(R06)"]
 
 [[test]]
 id = "scoping__default_scoping__test_nilable_default_scope_with_all_queries_runs_on_update"
@@ -218,7 +264,9 @@ area = "querying"
 ruby = "test_nilable_default_scope_with_all_queries_runs_on_update"
 class = "DefaultScopingTest"
 kind = "def"
-status = "na(R06)"
+status = "deferred(default-scope)"
+decision = "D61"
+tags = ["was:na(R06)"]
 
 [[test]]
 id = "scoping__default_scoping__test_default_scope_doesnt_run_on_update_columns"
@@ -227,7 +275,9 @@ area = "querying"
 ruby = "test_default_scope_doesnt_run_on_update_columns"
 class = "DefaultScopingTest"
 kind = "def"
-status = "na(R06)"
+status = "deferred(default-scope)"
+decision = "D61"
+tags = ["was:na(R06)"]
 
 [[test]]
 id = "scoping__default_scoping__test_default_scope_with_all_queries_runs_on_update_columns"
@@ -236,7 +286,9 @@ area = "querying"
 ruby = "test_default_scope_with_all_queries_runs_on_update_columns"
 class = "DefaultScopingTest"
 kind = "def"
-status = "na(R06)"
+status = "deferred(default-scope)"
+decision = "D61"
+tags = ["was:na(R06)"]
 
 [[test]]
 id = "scoping__default_scoping__test_nilable_default_scope_with_all_queries_runs_on_update_columns"
@@ -245,7 +297,9 @@ area = "querying"
 ruby = "test_nilable_default_scope_with_all_queries_runs_on_update_columns"
 class = "DefaultScopingTest"
 kind = "def"
-status = "na(R06)"
+status = "deferred(default-scope)"
+decision = "D61"
+tags = ["was:na(R06)"]
 
 [[test]]
 id = "scoping__default_scoping__test_default_scope_doesnt_run_on_destroy"
@@ -254,7 +308,9 @@ area = "querying"
 ruby = "test_default_scope_doesnt_run_on_destroy"
 class = "DefaultScopingTest"
 kind = "def"
-status = "na(R06)"
+status = "deferred(default-scope)"
+decision = "D61"
+tags = ["was:na(R06)"]
 
 [[test]]
 id = "scoping__default_scoping__test_default_scope_with_all_queries_runs_on_destroy"
@@ -263,7 +319,9 @@ area = "querying"
 ruby = "test_default_scope_with_all_queries_runs_on_destroy"
 class = "DefaultScopingTest"
 kind = "def"
-status = "na(R06)"
+status = "deferred(default-scope)"
+decision = "D61"
+tags = ["was:na(R06)"]
 
 [[test]]
 id = "scoping__default_scoping__test_nilable_default_scope_with_all_queries_runs_on_destroy"
@@ -272,7 +330,9 @@ area = "querying"
 ruby = "test_nilable_default_scope_with_all_queries_runs_on_destroy"
 class = "DefaultScopingTest"
 kind = "def"
-status = "na(R06)"
+status = "deferred(default-scope)"
+decision = "D61"
+tags = ["was:na(R06)"]
 
 [[test]]
 id = "scoping__default_scoping__test_default_scope_doesnt_run_on_reload"
@@ -281,7 +341,9 @@ area = "querying"
 ruby = "test_default_scope_doesnt_run_on_reload"
 class = "DefaultScopingTest"
 kind = "def"
-status = "na(R06)"
+status = "deferred(default-scope)"
+decision = "D61"
+tags = ["was:na(R06)"]
 
 [[test]]
 id = "scoping__default_scoping__test_default_scope_with_all_queries_runs_on_reload"
@@ -290,7 +352,9 @@ area = "querying"
 ruby = "test_default_scope_with_all_queries_runs_on_reload"
 class = "DefaultScopingTest"
 kind = "def"
-status = "na(R06)"
+status = "deferred(default-scope)"
+decision = "D61"
+tags = ["was:na(R06)"]
 
 [[test]]
 id = "scoping__default_scoping__test_default_scope_with_all_queries_runs_on_reload_but_default_scope_without_all_queries_does_not"
@@ -299,7 +363,9 @@ area = "querying"
 ruby = "test_default_scope_with_all_queries_runs_on_reload_but_default_scope_without_all_queries_does_not"
 class = "DefaultScopingTest"
 kind = "def"
-status = "na(R06)"
+status = "deferred(default-scope)"
+decision = "D61"
+tags = ["was:na(R06)"]
 
 [[test]]
 id = "scoping__default_scoping__test_nilable_default_scope_with_all_queries_runs_on_reload"
@@ -308,7 +374,9 @@ area = "querying"
 ruby = "test_nilable_default_scope_with_all_queries_runs_on_reload"
 class = "DefaultScopingTest"
 kind = "def"
-status = "na(R06)"
+status = "deferred(default-scope)"
+decision = "D61"
+tags = ["was:na(R06)"]
 
 [[test]]
 id = "scoping__default_scoping__test_default_scope_with_all_queries_doesnt_run_on_destroy_when_unscoped"
@@ -317,7 +385,9 @@ area = "querying"
 ruby = "test_default_scope_with_all_queries_doesnt_run_on_destroy_when_unscoped"
 class = "DefaultScopingTest"
 kind = "def"
-status = "na(R06)"
+status = "deferred(unscope)"
+decision = "D61"
+tags = ["was:na(R06)"]
 
 [[test]]
 id = "scoping__default_scoping__test_scope_overwrites_default"
@@ -326,7 +396,9 @@ area = "querying"
 ruby = "test_scope_overwrites_default"
 class = "DefaultScopingTest"
 kind = "def"
-status = "na(R06)"
+status = "deferred(unscope)"
+decision = "D61"
+tags = ["was:na(R06)"]
 
 [[test]]
 id = "scoping__default_scoping__test_reorder_overrides_default_scope_order"
@@ -335,7 +407,9 @@ area = "querying"
 ruby = "test_reorder_overrides_default_scope_order"
 class = "DefaultScopingTest"
 kind = "def"
-status = "na(R06)"
+status = "deferred(unscope)"
+decision = "D61"
+tags = ["was:na(R06)"]
 
 [[test]]
 id = "scoping__default_scoping__test_order_after_reorder_combines_orders"
@@ -353,7 +427,9 @@ area = "querying"
 ruby = "test_unscope_overrides_default_scope"
 class = "DefaultScopingTest"
 kind = "def"
-status = "na(R06)"
+status = "deferred(unscope)"
+decision = "D61"
+tags = ["was:na(R06)"]
 
 [[test]]
 id = "scoping__default_scoping__test_unscope_after_reordering_and_combining"
@@ -592,7 +668,9 @@ area = "querying"
 ruby = "test_order_in_default_scope_should_not_prevail"
 class = "DefaultScopingTest"
 kind = "def"
-status = "na(R06)"
+status = "deferred(default-scope)"
+decision = "D61"
+tags = ["was:na(R06)"]
 
 [[test]]
 id = "scoping__default_scoping__test_create_attribute_overwrites_default_scoping"
@@ -601,7 +679,9 @@ area = "querying"
 ruby = "test_create_attribute_overwrites_default_scoping"
 class = "DefaultScopingTest"
 kind = "def"
-status = "na(R06)"
+status = "deferred(default-scope)"
+decision = "D61"
+tags = ["was:na(R06)"]
 
 [[test]]
 id = "scoping__default_scoping__test_create_attribute_overwrites_default_values"
@@ -610,7 +690,9 @@ area = "querying"
 ruby = "test_create_attribute_overwrites_default_values"
 class = "DefaultScopingTest"
 kind = "def"
-status = "na(R06)"
+status = "deferred(default-scope)"
+decision = "D61"
+tags = ["was:na(R06)"]
 
 [[test]]
 id = "scoping__default_scoping__test_default_scope_attribute"
@@ -619,7 +701,9 @@ area = "querying"
 ruby = "test_default_scope_attribute"
 class = "DefaultScopingTest"
 kind = "def"
-status = "na(R06)"
+status = "deferred(default-scope)"
+decision = "D61"
+tags = ["was:na(R06)"]
 
 [[test]]
 id = "scoping__default_scoping__test_where_attribute"
@@ -628,7 +712,9 @@ area = "querying"
 ruby = "test_where_attribute"
 class = "DefaultScopingTest"
 kind = "def"
-status = "na(R11)"
+status = "deferred(default-scope)"
+decision = "D61"
+tags = ["was:na(R11)"]
 
 [[test]]
 id = "scoping__default_scoping__test_where_attribute_merge"
@@ -696,7 +782,9 @@ area = "querying"
 ruby = "test_create_with_nested_attributes"
 class = "DefaultScopingTest"
 kind = "def"
-status = "na(R18)"
+status = "deferred(nested-attributes)"
+decision = "D61"
+tags = ["was:na(R18)"]
 
 [[test]]
 id = "scoping__default_scoping__test_create_with_empty_hash_will_not_reset"
@@ -715,7 +803,9 @@ area = "querying"
 ruby = "test_unscoped_with_named_scope_should_not_have_default_scope"
 class = "DefaultScopingTest"
 kind = "def"
-status = "na(R06)"
+status = "deferred(unscope)"
+decision = "D61"
+tags = ["was:na(R06)"]
 
 [[test]]
 id = "scoping__default_scoping__test_default_scope_with_joins"
@@ -724,7 +814,9 @@ area = "querying"
 ruby = "test_default_scope_with_joins"
 class = "DefaultScopingTest"
 kind = "def"
-status = "na(R06)"
+status = "deferred(default-scope)"
+decision = "D61"
+tags = ["was:na(R06)"]
 
 [[test]]
 id = "scoping__default_scoping__test_joins_not_affected_by_scope_other_than_default_or_unscoped"
@@ -733,7 +825,9 @@ area = "querying"
 ruby = "test_joins_not_affected_by_scope_other_than_default_or_unscoped"
 class = "DefaultScopingTest"
 kind = "def"
-status = "na(R06)"
+status = "deferred(unscope)"
+decision = "D61"
+tags = ["was:na(R06)"]
 
 [[test]]
 id = "scoping__default_scoping__test_unscoped_with_joins_should_not_have_default_scope"
@@ -742,7 +836,9 @@ area = "querying"
 ruby = "test_unscoped_with_joins_should_not_have_default_scope"
 class = "DefaultScopingTest"
 kind = "def"
-status = "na(R06)"
+status = "deferred(unscope)"
+decision = "D61"
+tags = ["was:na(R06)"]
 
 [[test]]
 id = "scoping__default_scoping__test_sti_association_with_unscoped_not_affected_by_default_scope"
@@ -751,7 +847,9 @@ area = "querying"
 ruby = "test_sti_association_with_unscoped_not_affected_by_default_scope"
 class = "DefaultScopingTest"
 kind = "def"
-status = "na(R05)"
+status = "deferred(sti)"
+decision = "D61"
+tags = ["was:na(R05)"]
 
 [[test]]
 id = "scoping__default_scoping__test_default_scope_select_ignored_by_aggregations"
@@ -760,7 +858,9 @@ area = "querying"
 ruby = "test_default_scope_select_ignored_by_aggregations"
 class = "DefaultScopingTest"
 kind = "def"
-status = "na(R06)"
+status = "deferred(default-scope)"
+decision = "D61"
+tags = ["was:na(R06)"]
 
 [[test]]
 id = "scoping__default_scoping__test_default_scope_select_ignored_by_grouped_aggregations"
@@ -769,7 +869,9 @@ area = "querying"
 ruby = "test_default_scope_select_ignored_by_grouped_aggregations"
 class = "DefaultScopingTest"
 kind = "def"
-status = "na(R06)"
+status = "deferred(default-scope)"
+decision = "D61"
+tags = ["was:na(R06)"]
 
 [[test]]
 id = "scoping__default_scoping__test_default_scope_order_ignored_by_aggregations"
@@ -778,7 +880,9 @@ area = "querying"
 ruby = "test_default_scope_order_ignored_by_aggregations"
 class = "DefaultScopingTest"
 kind = "def"
-status = "na(R06)"
+status = "deferred(default-scope)"
+decision = "D61"
+tags = ["was:na(R06)"]
 
 [[test]]
 id = "scoping__default_scoping__test_default_scope_find_last"
@@ -787,7 +891,9 @@ area = "querying"
 ruby = "test_default_scope_find_last"
 class = "DefaultScopingTest"
 kind = "def"
-status = "na(R06)"
+status = "deferred(default-scope)"
+decision = "D61"
+tags = ["was:na(R06)"]
 
 [[test]]
 id = "scoping__default_scoping__test_default_scope_include_with_count"
@@ -796,7 +902,9 @@ area = "querying"
 ruby = "test_default_scope_include_with_count"
 class = "DefaultScopingTest"
 kind = "def"
-status = "na(R06)"
+status = "deferred(default-scope)"
+decision = "D61"
+tags = ["was:na(R06)"]
 
 [[test]]
 id = "scoping__default_scoping__test_default_scope_with_references_works_through_collection_association"
@@ -805,7 +913,9 @@ area = "querying"
 ruby = "test_default_scope_with_references_works_through_collection_association"
 class = "DefaultScopingTest"
 kind = "def"
-status = "na(R06)"
+status = "deferred(default-scope)"
+decision = "D61"
+tags = ["was:na(R06)"]
 
 [[test]]
 id = "scoping__default_scoping__test_default_scope_with_references_works_through_association"
@@ -814,7 +924,9 @@ area = "querying"
 ruby = "test_default_scope_with_references_works_through_association"
 class = "DefaultScopingTest"
 kind = "def"
-status = "na(R06)"
+status = "deferred(default-scope)"
+decision = "D61"
+tags = ["was:na(R06)"]
 
 [[test]]
 id = "scoping__default_scoping__test_default_scope_with_references_works_with_find_by"
@@ -823,7 +935,9 @@ area = "querying"
 ruby = "test_default_scope_with_references_works_with_find_by"
 class = "DefaultScopingTest"
 kind = "def"
-status = "na(R06)"
+status = "deferred(default-scope)"
+decision = "D61"
+tags = ["was:na(R06)"]
 
 [[test]]
 id = "scoping__default_scoping__test_additional_conditions_are_anded_with_the_default_scope"
@@ -832,7 +946,9 @@ area = "querying"
 ruby = "test_additional_conditions_are_ANDed_with_the_default_scope"
 class = "DefaultScopingTest"
 kind = "test"
-status = "na(R06)"
+status = "deferred(default-scope)"
+decision = "D61"
+tags = ["was:na(R06)"]
 
 [[test]]
 id = "scoping__default_scoping__test_additional_conditions_in_a_scope_are_anded_with_the_default_scope"
@@ -841,7 +957,9 @@ area = "querying"
 ruby = "test_additional_conditions_in_a_scope_are_ANDed_with_the_default_scope"
 class = "DefaultScopingTest"
 kind = "test"
-status = "na(R06)"
+status = "deferred(default-scope)"
+decision = "D61"
+tags = ["was:na(R06)"]
 
 [[test]]
 id = "scoping__default_scoping__test_a_scope_can_remove_the_condition_from_the_default_scope"
@@ -850,7 +968,9 @@ area = "querying"
 ruby = "test_a_scope_can_remove_the_condition_from_the_default_scope"
 class = "DefaultScopingTest"
 kind = "test"
-status = "na(R06)"
+status = "deferred(unscope)"
+decision = "D61"
+tags = ["was:na(R06)"]
 
 [[test]]
 id = "scoping__default_scoping__test_with_abstract_class_where_clause_should_not_be_duplicated"
@@ -859,7 +979,9 @@ area = "querying"
 ruby = "test_with_abstract_class_where_clause_should_not_be_duplicated"
 class = "DefaultScopingTest"
 kind = "def"
-status = "na(R06)"
+status = "deferred(default-scope)"
+decision = "D61"
+tags = ["was:na(R06)"]
 
 [[test]]
 id = "scoping__default_scoping__test_sti_conditions_are_not_carried_in_default_scope"
@@ -868,7 +990,9 @@ area = "querying"
 ruby = "test_sti_conditions_are_not_carried_in_default_scope"
 class = "DefaultScopingTest"
 kind = "def"
-status = "na(R05)"
+status = "deferred(sti)"
+decision = "D61"
+tags = ["was:na(R05)"]
 
 [[test]]
 id = "scoping__default_scoping__test_with_abstract_class_scope_should_be_executed_in_correct_context"
@@ -877,7 +1001,9 @@ area = "querying"
 ruby = "test_with_abstract_class_scope_should_be_executed_in_correct_context"
 class = "DefaultScopingTest"
 kind = "def"
-status = "na(R06)"
+status = "deferred(default-scope)"
+decision = "D61"
+tags = ["was:na(R06)"]
 
 [[test]]
 id = "scoping__default_scoping__test_default_scoping_with_threads"
@@ -886,7 +1012,9 @@ area = "querying"
 ruby = "test_default_scoping_with_threads"
 class = "DefaultScopingWithThreadTest"
 kind = "def"
-status = "na(R06)"
+status = "deferred(default-scope)"
+decision = "D61"
+tags = ["was:na(R06)"]
 
 [[test]]
 id = "scoping__default_scoping__test_default_scope_is_threadsafe"
@@ -895,4 +1023,6 @@ area = "querying"
 ruby = "test_default_scope_is_threadsafe"
 class = "DefaultScopingWithThreadTest"
 kind = "def"
-status = "na(R06)"
+status = "deferred(default-scope)"
+decision = "D61"
+tags = ["was:na(R06)"]

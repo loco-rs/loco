@@ -11,7 +11,9 @@ area = "migrations"
 ruby = "test_unique_constraints"
 class = "ActiveRecord::Migration::UniqueConstraintTest"
 kind = "def"
-status = "na(R10)"
+status = "deferred(schema-reflection)"
+decision = "D61"
+tags = ["was:na(R10)"]
 
 [[test]]
 id = "migration__unique_constraint__test_unique_constraints_scoped_to_schemas"
@@ -20,7 +22,9 @@ area = "migrations"
 ruby = "test_unique_constraints_scoped_to_schemas"
 class = "ActiveRecord::Migration::UniqueConstraintTest"
 kind = "def"
-status = "na(R10)"
+status = "deferred(schema-reflection)"
+decision = "D61"
+tags = ["was:na(R10)"]
 
 [[test]]
 id = "migration__unique_constraint__test_add_unique_constraint_without_deferrable"

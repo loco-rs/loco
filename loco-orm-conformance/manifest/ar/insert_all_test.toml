@@ -298,7 +298,7 @@ area = "persistence"
 ruby = "test_insert_all_and_upsert_all_with_aliased_attributes"
 class = "InsertAllTest"
 kind = "def"
-status = "deferred(attribute-aliases)"
+status = "deferred(alias-attribute)"
 decision = "D61"
 tags = ["was:na(R11)"]
 
@@ -596,7 +596,7 @@ area = "persistence"
 ruby = "test_upsert_all_implicitly_sets_timestamps_even_when_columns_are_aliased"
 class = "InsertAllTest"
 kind = "def"
-status = "deferred(attribute-aliases)"
+status = "deferred(alias-attribute)"
 decision = "D61"
 tags = ["was:na(R11)"]
 

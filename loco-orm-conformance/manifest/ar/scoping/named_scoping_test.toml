@@ -709,6 +709,6 @@ area = "querying"
 ruby = "test_scope_with_annotation"
 class = "NamedScopingTest"
 kind = "def"
-status = "deferred(query-annotation)"
+status = "deferred(annotate)"
 decision = "D61"
 tags = ["was:na(R13)"]

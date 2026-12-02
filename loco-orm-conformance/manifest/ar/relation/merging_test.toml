@@ -160,7 +160,9 @@ area = "querying"
 ruby = "test_relation_merging_with_skip_query_cache"
 class = "RelationMergingTest"
 kind = "def"
-status = "na(R13)"
+status = "deferred(query-cache)"
+decision = "D61"
+tags = ["was:na(R13)"]
 
 [[test]]
 id = "relation__merging__test_relation_merging_with_association"

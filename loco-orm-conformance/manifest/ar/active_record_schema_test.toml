@@ -11,7 +11,9 @@ area = "migrations"
 ruby = "test_has_primary_key"
 class = "ActiveRecordSchemaTest"
 kind = "def"
-status = "na(R10)"
+status = "deferred(primary-key-prefix-type)"
+decision = "D61"
+tags = ["was:na(R10)"]
 
 [[test]]
 id = "active_record_schema__test_schema_without_version_is_the_current_version_schema"
@@ -79,7 +81,9 @@ area = "migrations"
 ruby = "test_normalize_version"
 class = "ActiveRecordSchemaTest"
 kind = "def"
-status = "na(R10)"
+status = "deferred(schema-reflection)"
+decision = "D61"
+tags = ["was:na(R10)"]
 
 [[test]]
 id = "active_record_schema__test_schema_load_with_multiple_indexes_for_column_of_different_names"

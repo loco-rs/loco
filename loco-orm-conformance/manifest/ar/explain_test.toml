@@ -20,7 +20,9 @@ area = "querying"
 ruby = "test_collecting_queries_for_explain"
 class = "ExplainTest"
 kind = "def"
-status = "na(R13)"
+status = "deferred(explain)"
+decision = "D61"
+tags = ["was:na(R13)"]
 
 [[test]]
 id = "explain__test_relation_explain_with_average"
@@ -119,7 +121,9 @@ area = "querying"
 ruby = "test_exec_explain_with_no_binds"
 class = "ExplainTest"
 kind = "def"
-status = "na(R13)"
+status = "deferred(explain)"
+decision = "D61"
+tags = ["was:na(R13)"]
 
 [[test]]
 id = "explain__test_exec_explain_with_binds"
@@ -128,4 +132,6 @@ area = "querying"
 ruby = "test_exec_explain_with_binds"
 class = "ExplainTest"
 kind = "def"
-status = "na(R13)"
+status = "deferred(explain)"
+decision = "D61"
+tags = ["was:na(R13)"]

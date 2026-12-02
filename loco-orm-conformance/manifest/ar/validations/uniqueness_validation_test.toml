@@ -29,7 +29,9 @@ area = "validations"
 ruby = "test_validate_uniqueness_with_alias_attribute"
 class = "UniquenessValidationTest"
 kind = "def"
-status = "na(R11)"
+status = "deferred(alias-attribute)"
+decision = "D61"
+tags = ["was:na(R11)"]
 
 [[test]]
 id = "validations__uniqueness_validation__test_validates_uniqueness_with_nil_value"
@@ -92,7 +94,9 @@ area = "validations"
 ruby = "test_validate_uniqueness_with_aliases"
 class = "UniquenessValidationTest"
 kind = "def"
-status = "na(R11)"
+status = "deferred(alias-attribute)"
+decision = "D61"
+tags = ["was:na(R11)"]
 
 [[test]]
 id = "validations__uniqueness_validation__test_validate_uniqueness_with_scope_invalid_syntax"
@@ -227,7 +231,9 @@ area = "validations"
 ruby = "test_validates_uniqueness_inside_scoping"
 class = "UniquenessValidationTest"
 kind = "def"
-status = "na(R06)"
+status = "deferred(default-scope)"
+decision = "D61"
+tags = ["was:na(R06)"]
 
 [[test]]
 id = "validations__uniqueness_validation__test_validate_uniqueness_with_columns_which_are_sql_keywords"
@@ -372,7 +378,9 @@ area = "validations"
 ruby = "test_new_record"
 class = "UniquenessValidationWithIndexTest"
 kind = "def"
-status = "na(R13)"
+status = "deferred(unique-validation-index)"
+decision = "D61"
+tags = ["was:na(R13)"]
 
 [[test]]
 id = "validations__uniqueness_validation__test_changing_non_unique_attribute"
@@ -381,7 +389,9 @@ area = "validations"
 ruby = "test_changing_non_unique_attribute"
 class = "UniquenessValidationWithIndexTest"
 kind = "def"
-status = "na(R13)"
+status = "deferred(unique-validation-index)"
+decision = "D61"
+tags = ["was:na(R13)"]
 
 [[test]]
 id = "validations__uniqueness_validation__test_changing_unique_attribute"
@@ -390,7 +400,9 @@ area = "validations"
 ruby = "test_changing_unique_attribute"
 class = "UniquenessValidationWithIndexTest"
 kind = "def"
-status = "na(R13)"
+status = "deferred(unique-validation-index)"
+decision = "D61"
+tags = ["was:na(R13)"]
 
 [[test]]
 id = "validations__uniqueness_validation__test_changing_non_unique_attribute_and_unique_attribute_is_nil"
@@ -399,7 +411,9 @@ area = "validations"
 ruby = "test_changing_non_unique_attribute_and_unique_attribute_is_nil"
 class = "UniquenessValidationWithIndexTest"
 kind = "def"
-status = "na(R13)"
+status = "deferred(unique-validation-index)"
+decision = "D61"
+tags = ["was:na(R13)"]
 
 [[test]]
 id = "validations__uniqueness_validation__test_conditions"
@@ -408,7 +422,9 @@ area = "validations"
 ruby = "test_conditions"
 class = "UniquenessValidationWithIndexTest"
 kind = "def"
-status = "na(R13)"
+status = "deferred(unique-validation-index)"
+decision = "D61"
+tags = ["was:na(R13)"]
 
 [[test]]
 id = "validations__uniqueness_validation__test_case_sensitive"
@@ -417,7 +433,9 @@ area = "validations"
 ruby = "test_case_sensitive"
 class = "UniquenessValidationWithIndexTest"
 kind = "def"
-status = "na(R13)"
+status = "deferred(unique-validation-index)"
+decision = "D61"
+tags = ["was:na(R13)"]
 
 [[test]]
 id = "validations__uniqueness_validation__test_partial_index"
@@ -426,7 +444,9 @@ area = "validations"
 ruby = "test_partial_index"
 class = "UniquenessValidationWithIndexTest"
 kind = "def"
-status = "na(R13)"
+status = "deferred(unique-validation-index)"
+decision = "D61"
+tags = ["was:na(R13)"]
 
 [[test]]
 id = "validations__uniqueness_validation__test_non_unique_index"
@@ -435,7 +455,9 @@ area = "validations"
 ruby = "test_non_unique_index"
 class = "UniquenessValidationWithIndexTest"
 kind = "def"
-status = "na(R13)"
+status = "deferred(unique-validation-index)"
+decision = "D61"
+tags = ["was:na(R13)"]
 
 [[test]]
 id = "validations__uniqueness_validation__test_scope"
@@ -444,7 +466,9 @@ area = "validations"
 ruby = "test_scope"
 class = "UniquenessValidationWithIndexTest"
 kind = "def"
-status = "na(R13)"
+status = "deferred(unique-validation-index)"
+decision = "D61"
+tags = ["was:na(R13)"]
 
 [[test]]
 id = "validations__uniqueness_validation__test_uniqueness_on_relation"
@@ -453,7 +477,9 @@ area = "validations"
 ruby = "test_uniqueness_on_relation"
 class = "UniquenessValidationWithIndexTest"
 kind = "def"
-status = "na(R13)"
+status = "deferred(unique-validation-index)"
+decision = "D61"
+tags = ["was:na(R13)"]
 
 [[test]]
 id = "validations__uniqueness_validation__test_uniqueness_on_custom_relation_primary_key"
@@ -471,7 +497,9 @@ area = "validations"
 ruby = "test_index_of_sublist_of_columns"
 class = "UniquenessValidationWithIndexTest"
 kind = "def"
-status = "na(R13)"
+status = "deferred(unique-validation-index)"
+decision = "D61"
+tags = ["was:na(R13)"]
 
 [[test]]
 id = "validations__uniqueness_validation__test_index_of_columns_list_and_extra_columns"
@@ -480,7 +508,9 @@ area = "validations"
 ruby = "test_index_of_columns_list_and_extra_columns"
 class = "UniquenessValidationWithIndexTest"
 kind = "def"
-status = "na(R13)"
+status = "deferred(unique-validation-index)"
+decision = "D61"
+tags = ["was:na(R13)"]
 
 [[test]]
 id = "validations__uniqueness_validation__test_expression_index"
@@ -489,7 +519,9 @@ area = "validations"
 ruby = "test_expression_index"
 class = "UniquenessValidationWithIndexTest"
 kind = "def"
-status = "na(R13)"
+status = "deferred(unique-validation-index)"
+decision = "D61"
+tags = ["was:na(R13)"]
 
 [[test]]
 id = "validations__uniqueness_validation__test_uniqueness_validation_for_model_with_composite_key"

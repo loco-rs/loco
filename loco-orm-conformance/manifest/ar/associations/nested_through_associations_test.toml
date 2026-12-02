@@ -353,7 +353,9 @@ area = "associations"
 ruby = "test_joins_and_includes_from_through_models_not_included_in_association"
 class = "NestedThroughAssociationsTest"
 kind = "def"
-status = "na(R06)"
+status = "deferred(default-scope)"
+decision = "D61"
+tags = ["was:na(R06)"]
 
 [[test]]
 id = "associations__nested_through_associations__test_has_one_through_has_one_through_with_belongs_to_source_reflection_preload"
@@ -434,7 +436,9 @@ area = "associations"
 ruby = "test_has_many_through_with_sti_on_through_reflection"
 class = "NestedThroughAssociationsTest"
 kind = "def"
-status = "na(R05)"
+status = "deferred(sti)"
+decision = "D61"
+tags = ["was:na(R05)"]
 
 [[test]]
 id = "associations__nested_through_associations__test_has_many_through_with_sti_on_nested_through_reflection"
@@ -443,7 +447,9 @@ area = "associations"
 ruby = "test_has_many_through_with_sti_on_nested_through_reflection"
 class = "NestedThroughAssociationsTest"
 kind = "def"
-status = "na(R05)"
+status = "deferred(sti)"
+decision = "D61"
+tags = ["was:na(R05)"]
 
 [[test]]
 id = "associations__nested_through_associations__test_nested_has_many_through_writers_should_raise_error"
@@ -542,7 +548,9 @@ area = "associations"
 ruby = "test_nested_has_many_through_should_not_be_autosaved"
 class = "NestedThroughAssociationsTest"
 kind = "def"
-status = "na(R18)"
+status = "deferred(autosave)"
+decision = "D61"
+tags = ["was:na(R18)"]
 
 [[test]]
 id = "associations__nested_through_associations__test_polymorphic_has_many_through_when_through_association_has_not_loaded"

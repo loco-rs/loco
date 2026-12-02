@@ -92,7 +92,9 @@ area = "querying"
 ruby = "test_warn_if_order_scope_is_set"
 class = "EachTest"
 kind = "def"
-status = "na(R13)"
+status = "deferred(instrumentation)"
+decision = "D61"
+tags = ["was:na(R13)"]
 
 [[test]]
 id = "batches__test_logger_not_required"
@@ -101,7 +103,9 @@ area = "querying"
 ruby = "test_logger_not_required"
 class = "EachTest"
 kind = "def"
-status = "na(R13)"
+status = "port"
+decision = "D61"
+tags = ["was:na(R13)"]
 
 [[test]]
 id = "batches__test_find_in_batches_should_return_batches"
@@ -191,7 +195,9 @@ area = "querying"
 ruby = "test_find_in_batches_should_ignore_the_order_default_scope"
 class = "EachTest"
 kind = "def"
-status = "na(R06)"
+status = "deferred(default-scope)"
+decision = "D61"
+tags = ["was:na(R06)"]
 
 [[test]]
 id = "batches__test_find_in_batches_should_error_on_ignore_the_order"
@@ -240,7 +246,9 @@ area = "querying"
 ruby = "test_find_in_batches_should_not_ignore_the_default_scope_if_it_is_other_then_order"
 class = "EachTest"
 kind = "def"
-status = "na(R06)"
+status = "deferred(default-scope)"
+decision = "D61"
+tags = ["was:na(R06)"]
 
 [[test]]
 id = "batches__test_find_in_batches_should_use_any_column_as_primary_key"
@@ -475,7 +483,9 @@ area = "querying"
 ruby = "test_in_batches_should_not_be_loaded"
 class = "EachTest"
 kind = "def"
-status = "na(R01)"
+status = "deferred(in-batches-relation)"
+decision = "D61"
+tags = ["was:na(R01)"]
 
 [[test]]
 id = "batches__test_in_batches_should_be_loaded"
@@ -484,7 +494,9 @@ area = "querying"
 ruby = "test_in_batches_should_be_loaded"
 class = "EachTest"
 kind = "def"
-status = "na(R01)"
+status = "deferred(in-batches-relation)"
+decision = "D61"
+tags = ["was:na(R01)"]
 
 [[test]]
 id = "batches__test_in_batches_if_not_loaded_executes_more_queries"
@@ -493,7 +505,9 @@ area = "querying"
 ruby = "test_in_batches_if_not_loaded_executes_more_queries"
 class = "EachTest"
 kind = "def"
-status = "na(R01)"
+status = "deferred(in-batches-relation)"
+decision = "D61"
+tags = ["was:na(R01)"]
 
 [[test]]
 id = "batches__test_in_batches_when_loaded_runs_no_queries"
@@ -502,7 +516,9 @@ area = "querying"
 ruby = "test_in_batches_when_loaded_runs_no_queries"
 class = "EachTest"
 kind = "def"
-status = "na(R01)"
+status = "deferred(in-batches-relation)"
+decision = "D61"
+tags = ["was:na(R01)"]
 
 [[test]]
 id = "batches__test_in_batches_when_loaded_runs_no_queries_with_order_argument"
@@ -511,7 +527,9 @@ area = "querying"
 ruby = "test_in_batches_when_loaded_runs_no_queries_with_order_argument"
 class = "EachTest"
 kind = "def"
-status = "na(R01)"
+status = "deferred(in-batches-relation)"
+decision = "D61"
+tags = ["was:na(R01)"]
 
 [[test]]
 id = "batches__test_in_batches_when_loaded_runs_no_queries_with_start_and_end_arguments"
@@ -520,7 +538,9 @@ area = "querying"
 ruby = "test_in_batches_when_loaded_runs_no_queries_with_start_and_end_arguments"
 class = "EachTest"
 kind = "def"
-status = "na(R01)"
+status = "deferred(in-batches-relation)"
+decision = "D61"
+tags = ["was:na(R01)"]
 
 [[test]]
 id = "batches__test_in_batches_when_loaded_runs_no_queries_with_start_and_end_arguments_and_reverse_order"
@@ -529,7 +549,9 @@ area = "querying"
 ruby = "test_in_batches_when_loaded_runs_no_queries_with_start_and_end_arguments_and_reverse_order"
 class = "EachTest"
 kind = "def"
-status = "na(R01)"
+status = "deferred(in-batches-relation)"
+decision = "D61"
+tags = ["was:na(R01)"]
 
 [[test]]
 id = "batches__test_in_batches_when_loaded_can_return_an_enum"
@@ -538,7 +560,9 @@ area = "querying"
 ruby = "test_in_batches_when_loaded_can_return_an_enum"
 class = "EachTest"
 kind = "def"
-status = "na(R01)"
+status = "deferred(in-batches-relation)"
+decision = "D61"
+tags = ["was:na(R01)"]
 
 [[test]]
 id = "batches__test_in_batches_when_loaded_runs_no_queries_when_batching_over_cpk_model"
@@ -547,7 +571,9 @@ area = "querying"
 ruby = "test_in_batches_when_loaded_runs_no_queries_when_batching_over_cpk_model"
 class = "EachTest"
 kind = "def"
-status = "na(R01)"
+status = "deferred(in-batches-relation)"
+decision = "D61"
+tags = ["was:na(R01)"]
 
 [[test]]
 id = "batches__test_in_batches_when_loaded_iterates_using_custom_column"
@@ -556,7 +582,9 @@ area = "querying"
 ruby = "test_in_batches_when_loaded_iterates_using_custom_column"
 class = "EachTest"
 kind = "def"
-status = "na(R01)"
+status = "deferred(in-batches-relation)"
+decision = "D61"
+tags = ["was:na(R01)"]
 
 [[test]]
 id = "batches__test_in_batches_should_return_relations"
@@ -655,7 +683,9 @@ area = "querying"
 ruby = "test_in_batches_loaded_should_unscope_cursor_after_pluck"
 class = "EachTest"
 kind = "def"
-status = "na(R01)"
+status = "deferred(in-batches-relation)"
+decision = "D61"
+tags = ["was:na(R01)"]
 
 [[test]]
 id = "batches__test_in_batches_should_quote_batch_order"
@@ -709,7 +739,9 @@ area = "querying"
 ruby = "test_in_batches_should_not_ignore_default_scope_without_order_statements"
 class = "EachTest"
 kind = "def"
-status = "na(R06)"
+status = "deferred(default-scope)"
+decision = "D61"
+tags = ["was:na(R06)"]
 
 [[test]]
 id = "batches__test_in_batches_should_use_any_column_as_primary_key"
@@ -880,7 +912,9 @@ area = "querying"
 ruby = "test_.find_each_bypasses_the_query_cache_for_its_own_queries"
 class = "EachTest"
 kind = "test"
-status = "na(R13)"
+status = "deferred(query-cache)"
+decision = "D61"
+tags = ["was:na(R13)"]
 
 [[test]]
 id = "batches__test_find_each_does_not_disable_the_query_cache_inside_the_given_block"
@@ -889,7 +923,9 @@ area = "querying"
 ruby = "test_.find_each_does_not_disable_the_query_cache_inside_the_given_block"
 class = "EachTest"
 kind = "test"
-status = "na(R13)"
+status = "deferred(query-cache)"
+decision = "D61"
+tags = ["was:na(R13)"]
 
 [[test]]
 id = "batches__test_find_in_batches_bypasses_the_query_cache_for_its_own_queries"
@@ -898,7 +934,9 @@ area = "querying"
 ruby = "test_.find_in_batches_bypasses_the_query_cache_for_its_own_queries"
 class = "EachTest"
 kind = "test"
-status = "na(R13)"
+status = "deferred(query-cache)"
+decision = "D61"
+tags = ["was:na(R13)"]
 
 [[test]]
 id = "batches__test_find_in_batches_does_not_disable_the_query_cache_inside_the_given_block"
@@ -907,7 +945,9 @@ area = "querying"
 ruby = "test_.find_in_batches_does_not_disable_the_query_cache_inside_the_given_block"
 class = "EachTest"
 kind = "test"
-status = "na(R13)"
+status = "deferred(query-cache)"
+decision = "D61"
+tags = ["was:na(R13)"]
 
 [[test]]
 id = "batches__test_in_batches_bypasses_the_query_cache_for_its_own_queries"
@@ -916,7 +956,9 @@ area = "querying"
 ruby = "test_.in_batches_bypasses_the_query_cache_for_its_own_queries"
 class = "EachTest"
 kind = "test"
-status = "na(R13)"
+status = "deferred(query-cache)"
+decision = "D61"
+tags = ["was:na(R13)"]
 
 [[test]]
 id = "batches__test_in_batches_does_not_disable_the_query_cache_inside_the_given_block"
@@ -925,7 +967,9 @@ area = "querying"
 ruby = "test_.in_batches_does_not_disable_the_query_cache_inside_the_given_block"
 class = "EachTest"
 kind = "test"
-status = "na(R13)"
+status = "deferred(query-cache)"
+decision = "D61"
+tags = ["was:na(R13)"]
 
 [[test]]
 id = "batches__test_find_each_iterates_over_composite_primary_key"
