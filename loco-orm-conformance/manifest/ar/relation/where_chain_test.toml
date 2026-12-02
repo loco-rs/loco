@@ -47,8 +47,8 @@ area = "querying"
 ruby = "test_associated_merged_with_scope_on_association"
 class = "ActiveRecord::WhereChainTest"
 kind = "def"
-status = "deferred(relation-merge)"
-tags = ["t1e:was:port"]
+status = "port"
+tags = ["t1e:was:port", "t1f:was:deferred(relation-merge)"]
 
 [[test]]
 id = "relation__where_chain__test_associated_unscoped_merged_with_scope_on_association"
@@ -57,8 +57,8 @@ area = "querying"
 ruby = "test_associated_unscoped_merged_with_scope_on_association"
 class = "ActiveRecord::WhereChainTest"
 kind = "def"
-status = "deferred(relation-merge)"
-tags = ["t1e:was:port"]
+status = "port"
+tags = ["t1e:was:port", "t1f:was:deferred(relation-merge)"]
 
 [[test]]
 id = "relation__where_chain__test_associated_unscoped_merged_joined_with_scope_on_association"
@@ -67,8 +67,8 @@ area = "querying"
 ruby = "test_associated_unscoped_merged_joined_with_scope_on_association"
 class = "ActiveRecord::WhereChainTest"
 kind = "def"
-status = "deferred(relation-merge)"
-tags = ["t1e:was:port"]
+status = "port"
+tags = ["t1e:was:port", "t1f:was:deferred(relation-merge)"]
 
 [[test]]
 id = "relation__where_chain__test_associated_unscoped_merged_joined_extended_early_with_scope_on_association"
@@ -97,8 +97,8 @@ area = "querying"
 ruby = "test_associated_ordered_merged_with_scope_on_association"
 class = "ActiveRecord::WhereChainTest"
 kind = "def"
-status = "deferred(relation-merge)"
-tags = ["t1e:was:port"]
+status = "port"
+tags = ["t1e:was:port", "t1f:was:deferred(relation-merge)"]
 
 [[test]]
 id = "relation__where_chain__test_associated_ordered_merged_joined_with_scope_on_association"
@@ -107,8 +107,8 @@ area = "querying"
 ruby = "test_associated_ordered_merged_joined_with_scope_on_association"
 class = "ActiveRecord::WhereChainTest"
 kind = "def"
-status = "deferred(relation-merge)"
-tags = ["t1e:was:port"]
+status = "port"
+tags = ["t1e:was:port", "t1f:was:deferred(relation-merge)"]
 
 [[test]]
 id = "relation__where_chain__test_associated_with_enum"
@@ -117,8 +117,8 @@ area = "querying"
 ruby = "test_associated_with_enum"
 class = "ActiveRecord::WhereChainTest"
 kind = "def"
-status = "deferred(association-scope)"
-tags = ["t1e:was:port"]
+status = "port"
+tags = ["t1e:was:port", "t1f:was:deferred(association-scope)"]
 
 [[test]]
 id = "relation__where_chain__test_associated_with_enum_ordered"
@@ -127,8 +127,8 @@ area = "querying"
 ruby = "test_associated_with_enum_ordered"
 class = "ActiveRecord::WhereChainTest"
 kind = "def"
-status = "deferred(association-scope)"
-tags = ["t1e:was:port"]
+status = "port"
+tags = ["t1e:was:port", "t1f:was:deferred(association-scope)"]
 
 [[test]]
 id = "relation__where_chain__test_associated_with_enum_unscoped"
@@ -137,8 +137,8 @@ area = "querying"
 ruby = "test_associated_with_enum_unscoped"
 class = "ActiveRecord::WhereChainTest"
 kind = "def"
-status = "deferred(association-scope)"
-tags = ["t1e:was:port"]
+status = "port"
+tags = ["t1e:was:port", "t1f:was:deferred(association-scope)"]
 
 [[test]]
 id = "relation__where_chain__test_associated_with_enum_extended_early"
@@ -309,8 +309,8 @@ area = "querying"
 ruby = "test_missing_with_enum"
 class = "ActiveRecord::WhereChainTest"
 kind = "def"
-status = "deferred(association-scope)"
-tags = ["t1e:was:port"]
+status = "port"
+tags = ["t1e:was:port", "t1f:was:deferred(association-scope)"]
 
 [[test]]
 id = "relation__where_chain__test_missing_with_enum_ordered"
@@ -319,8 +319,8 @@ area = "querying"
 ruby = "test_missing_with_enum_ordered"
 class = "ActiveRecord::WhereChainTest"
 kind = "def"
-status = "deferred(association-scope)"
-tags = ["t1e:was:port"]
+status = "port"
+tags = ["t1e:was:port", "t1f:was:deferred(association-scope)"]
 
 [[test]]
 id = "relation__where_chain__test_missing_with_enum_unscoped"
@@ -329,8 +329,8 @@ area = "querying"
 ruby = "test_missing_with_enum_unscoped"
 class = "ActiveRecord::WhereChainTest"
 kind = "def"
-status = "deferred(association-scope)"
-tags = ["t1e:was:port"]
+status = "port"
+tags = ["t1e:was:port", "t1f:was:deferred(association-scope)"]
 
 [[test]]
 id = "relation__where_chain__test_missing_with_enum_extended_early"

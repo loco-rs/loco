@@ -11,8 +11,8 @@ area = "querying"
 ruby = "test_update_all_with_scope"
 class = "UpdateAllTest"
 kind = "def"
-status = "deferred(update-all-joined-expr)"
-tags = ["t1e:was:port"]
+status = "port"
+tags = ["t1e:was:port", "t1f:was:deferred(update-all-joined-expr)"]
 
 [[test]]
 id = "relation__update_all__test_update_all_with_non_standard_table_name"
@@ -367,8 +367,8 @@ area = "querying"
 ruby = "test_update_all_with_order_and_limit_updates_subset_only"
 class = "UpdateAllTest"
 kind = "def"
-status = "deferred(association-scope)"
-tags = ["t1e:was:port"]
+status = "port"
+tags = ["t1e:was:port", "t1f:was:deferred(association-scope)"]
 
 [[test]]
 id = "relation__update_all__test_update_all_with_order_and_limit_and_offset_updates_subset_only"
@@ -377,6 +377,6 @@ area = "querying"
 ruby = "test_update_all_with_order_and_limit_and_offset_updates_subset_only"
 class = "UpdateAllTest"
 kind = "def"
-status = "deferred(association-scope)"
-tags = ["t1e:was:port"]
+status = "port"
+tags = ["t1e:was:port", "t1f:was:deferred(association-scope)"]
 

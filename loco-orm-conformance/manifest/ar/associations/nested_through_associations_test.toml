@@ -508,8 +508,8 @@ area = "associations"
 ruby = "test_nested_has_many_through_with_conditions_on_through_associations"
 class = "NestedThroughAssociationsTest"
 kind = "def"
-status = "deferred(association-scope)"
-tags = ["t1e:was:port"]
+status = "port"
+tags = ["t1e:was:port", "t1f:was:deferred(association-scope)"]
 
 [[test]]
 id = "associations__nested_through_associations__test_nested_has_many_through_with_conditions_on_through_associations_preload"
@@ -538,8 +538,8 @@ area = "associations"
 ruby = "test_nested_has_many_through_with_conditions_on_source_associations"
 class = "NestedThroughAssociationsTest"
 kind = "def"
-status = "deferred(association-scope)"
-tags = ["t1e:was:port"]
+status = "port"
+tags = ["t1e:was:port", "t1f:was:deferred(association-scope)"]
 
 [[test]]
 id = "associations__nested_through_associations__test_nested_has_many_through_with_conditions_on_source_associations_preload"
@@ -626,8 +626,8 @@ area = "associations"
 ruby = "test_has_many_through_polymorphic_with_scope"
 class = "NestedThroughAssociationsTest"
 kind = "def"
-status = "deferred(association-scope)"
-tags = ["t1e:was:port"]
+status = "port"
+tags = ["t1e:was:port", "t1f:was:deferred(association-scope)"]
 
 [[test]]
 id = "associations__nested_through_associations__test_has_many_through_reset_source_reflection_after_loading_is_complete"

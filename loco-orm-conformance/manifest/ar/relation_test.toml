@@ -353,8 +353,8 @@ area = "querying"
 ruby = "test_select_quotes_when_using_from_clause"
 class = "ActiveRecord::RelationTest"
 kind = "def"
-status = "deferred(from-subquery)"
-tags = ["t1e:was:port"]
+status = "port"
+tags = ["t1e:was:port", "t1f:was:deferred(from-subquery)"]
 
 [[test]]
 id = "relation__test_selecting_aliased_attribute_quotes_column_name_when_from_is_used"
@@ -373,8 +373,8 @@ area = "querying"
 ruby = "test_relation_merging_with_merged_joins_as_strings"
 class = "ActiveRecord::RelationTest"
 kind = "def"
-status = "deferred(relation-merge)"
-tags = ["spec-gap:11:merge"]
+status = "na(R03)"
+tags = ["spec-gap:11:merge", "t1f:was:deferred(relation-merge)"]
 
 [[test]]
 id = "relation__test_relation_merging_keeps_joining_order"

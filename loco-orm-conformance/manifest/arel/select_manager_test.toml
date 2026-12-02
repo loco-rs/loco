@@ -468,8 +468,8 @@ area = "arel"
 ruby = "test_join takes the right outer join class"
 class = "Arel::SelectManagerTest"
 kind = "it"
-status = "deferred(full-join)"
-tags = ["t1e:was:port"]
+status = "port"
+tags = ["t1e:was:port", "t1f:was:deferred(full-join)"]
 
 [[test]]
 id = "arel__select_manager__test_join_noops_on_nil"
@@ -487,7 +487,8 @@ area = "arel"
 ruby = "test_join raises EmptyJoinError on empty"
 class = "Arel::SelectManagerTest"
 kind = "it"
-status = "compile-fail"
+status = "na(R12)"
+tags = ["t1f:was:compile-fail"]
 
 [[test]]
 id = "arel__select_manager__test_outer_join_responds_to_join"

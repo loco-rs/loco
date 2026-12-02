@@ -95,8 +95,8 @@ area = "querying"
 ruby = "test_out_of_range_bind_value_returns_an_empty_result"
 class = "ActiveRecord::StatementCacheTest"
 kind = "def"
-status = "deferred(statement-cache)"
-tags = ["t1e:was:port"]
+status = "compile-fail"
+tags = ["t1e:was:port", "t1f:was:deferred(statement-cache)"]
 
 [[test]]
 id = "statement_cache__test_out_of_range_bind_value_returns_an_empty_result_when_async"

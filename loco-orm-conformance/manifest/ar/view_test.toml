@@ -203,7 +203,8 @@ area = "migrations"
 ruby = "test_insert_record"
 class = "UpdateableViewTest"
 kind = "def"
-status = "port"
+status = "compile-fail"
+tags = ["t1f:was:port"]
 
 [[test]]
 id = "view__test_insert_record_populates_primary_key"

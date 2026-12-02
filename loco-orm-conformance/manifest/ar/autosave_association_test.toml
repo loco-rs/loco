@@ -1406,9 +1406,9 @@ area = "associations"
 ruby = "test_should_not_load_the_associated_model"
 class = "TestAutosaveAssociationOnAHasOneAssociation"
 kind = "def"
-status = "deferred(autosave)"
+status = "port"
 decision = "D61"
-tags = ["was:na(R01)", "t1e:was:port"]
+tags = ["was:na(R01)", "t1e:was:port", "t1f:was:deferred(autosave)"]
 
 [[test]]
 id = "autosave_association__test_mark_for_destruction_is_ignored_without_autosave_true"
@@ -1571,9 +1571,9 @@ area = "associations"
 ruby = "test_should_not_load_the_associated_model"
 class = "TestAutosaveAssociationOnABelongsToAssociation"
 kind = "def"
-status = "deferred(autosave)"
+status = "port"
 decision = "D61"
-tags = ["was:na(R01)", "t1e:was:port"]
+tags = ["was:na(R01)", "t1e:was:port", "t1f:was:deferred(autosave)"]
 
 [[test]]
 id = "autosave_association__test_should_save_with_non_nullable_foreign_keys"
@@ -1934,9 +1934,9 @@ area = "associations"
 ruby = "test_should_not_generate_validation_methods_for_belongs_to_associations_without_:validate_=>_true"
 class = "TestAutosaveAssociationValidationMethodsGeneration"
 kind = "test"
-status = "deferred(autosave)"
+status = "na(R09)"
 decision = "D61"
-tags = ["was:na(R18)"]
+tags = ["was:na(R18)", "t1f:was:deferred(autosave)"]
 
 [[test]]
 id = "autosave_association__test_should_generate_validation_methods_for_habtm_associations_with_validate_true"

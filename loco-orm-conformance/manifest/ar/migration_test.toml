@@ -542,7 +542,8 @@ area = "migrations"
 ruby = "test_with_advisory_lock_closes_connection"
 class = "MigrationTest"
 kind = "def"
-status = "na(R07)"
+status = "port"
+tags = ["t1f:was:na(R07)"]
 
 [[test]]
 id = "migration__test_with_advisory_lock_raises_the_right_error_when_it_fails_to_release_lock"

@@ -86,8 +86,8 @@ area = "validations"
 ruby = "test_validates_presence_of_belongs_to_association__existing_parent"
 class = "AssociationValidationTest"
 kind = "def"
-status = "deferred(collection-proxy)"
-tags = ["t1e:was:port"]
+status = "port"
+tags = ["t1e:was:port", "t1f:was:deferred(collection-proxy)"]
 
 [[test]]
 id = "validations__association_validation__test_validates_associated_with_custom_context"

@@ -21,8 +21,8 @@ area = "associations"
 ruby = "test_construct_finder_sql_applies_aliases_tables_on_association_conditions"
 class = "LeftOuterJoinAssociationTest"
 kind = "def"
-status = "deferred(association-scope)"
-tags = ["t1e:was:port"]
+status = "port"
+tags = ["t1e:was:port", "t1f:was:deferred(association-scope)"]
 
 [[test]]
 id = "associations__left_outer_join_association__test_construct_finder_sql_does_not_table_name_collide_on_duplicate_associations"

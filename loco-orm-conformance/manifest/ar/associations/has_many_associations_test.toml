@@ -2796,9 +2796,9 @@ area = "associations"
 ruby = "test_delete_all,_when_not_loaded,_doesn't_load_the_records"
 class = "HasManyAssociationsTest"
 kind = "test"
-status = "port"
+status = "deferred(collection-proxy)"
 decision = "D61"
-tags = ["was:na(R01)", "t1e:was:port", "t1f:was:deferred(collection-proxy)"]
+tags = ["was:na(R01)", "t1e:was:port"]
 
 [[test]]
 id = "associations__has_many_associations__test_has_many_associations_on_new_records_use_null_relations"

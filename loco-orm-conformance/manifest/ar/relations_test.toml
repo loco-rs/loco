@@ -267,8 +267,8 @@ area = "querying"
 ruby = "test_group_with_subquery_in_from_does_not_use_original_table_name"
 class = "RelationTest"
 kind = "def"
-status = "na(R03)"
-tags = ["t1e:was:port"]
+status = "port"
+tags = ["t1e:was:port", "t1f:was:na(R03)"]
 
 [[test]]
 id = "relations__test_select_with_subquery_string_in_from_does_not_use_original_table_name"
@@ -485,7 +485,8 @@ area = "querying"
 ruby = "test_finding_with_asc_order_with_string"
 class = "RelationTest"
 kind = "def"
-status = "na(R04)"
+status = "port"
+tags = ["t1f:was:na(R04)"]
 
 [[test]]
 id = "relations__test_support_upper_and_lower_case_directions"
@@ -897,8 +898,8 @@ area = "querying"
 ruby = "test_loading_with_one_association_with_non_preload"
 class = "RelationTest"
 kind = "def"
-status = "na(R03)"
-tags = ["t1e:was:port"]
+status = "port"
+tags = ["t1e:was:port", "t1f:was:na(R03)"]
 
 [[test]]
 id = "relations__test_dynamic_find_by_attributes"
@@ -2081,8 +2082,8 @@ area = "querying"
 ruby = "test_order_doesnt_trigger_eager_loading_when_ordering_using_the_owner_table_and_hash_syntax"
 class = "RelationTest"
 kind = "def"
-status = "deferred(eager-load-join)"
-tags = ["spec-gap:12.5"]
+status = "port"
+tags = ["spec-gap:12.5", "t1f:was:deferred(eager-load-join)"]
 
 [[test]]
 id = "relations__test_automatically_added_where_references"
@@ -2121,8 +2122,8 @@ area = "querying"
 ruby = "test_automatically_added_order_references"
 class = "RelationTest"
 kind = "def"
-status = "deferred(eager-load-join)"
-tags = ["spec-gap:12.5"]
+status = "na(R03)"
+tags = ["spec-gap:12.5", "t1f:was:deferred(eager-load-join)"]
 
 [[test]]
 id = "relations__test_automatically_added_reorder_references"
@@ -2672,7 +2673,8 @@ area = "querying"
 ruby = "test_relation_with_private_kernel_method"
 class = "RelationTest"
 kind = "def"
-status = "na(R02)"
+status = "na(R09)"
+tags = ["t1f:was:na(R02)"]
 
 [[test]]
 id = "relations__test_where_with_take_memoization"

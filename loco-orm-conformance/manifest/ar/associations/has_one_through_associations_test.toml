@@ -199,8 +199,8 @@ area = "associations"
 ruby = "test_has_one_through_with_conditions_eager_loading"
 class = "HasOneThroughAssociationsTest"
 kind = "def"
-status = "deferred(association-scope)"
-tags = ["t1e:was:port"]
+status = "port"
+tags = ["t1e:was:port", "t1f:was:deferred(association-scope)"]
 
 [[test]]
 id = "associations__has_one_through_associations__test_has_one_through_polymorphic_with_source_type"
