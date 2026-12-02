@@ -11,7 +11,7 @@ area = "arel"
 ruby = "test_#not_eq should create a NotEqual node"
 class = "Arel::Attributes::AttributeTest"
 kind = "it"
-status = "untriaged"
+status = "na(R12)"
 
 [[test]]
 id = "arel__attributes__attribute__test_not_eq_should_generate_in_sql"
@@ -20,7 +20,7 @@ area = "arel"
 ruby = "test_#not_eq should generate != in sql"
 class = "Arel::Attributes::AttributeTest"
 kind = "it"
-status = "untriaged"
+status = "na(R12)"
 
 [[test]]
 id = "arel__attributes__attribute__test_not_eq_should_handle_nil"
@@ -29,7 +29,7 @@ area = "arel"
 ruby = "test_#not_eq should handle nil"
 class = "Arel::Attributes::AttributeTest"
 kind = "it"
-status = "untriaged"
+status = "na(R12)"
 
 [[test]]
 id = "arel__attributes__attribute__test_not_eq_any_should_create_a_grouping_node"
@@ -38,7 +38,7 @@ area = "arel"
 ruby = "test_#not_eq_any should create a Grouping node"
 class = "Arel::Attributes::AttributeTest"
 kind = "it"
-status = "untriaged"
+status = "na(R12)"
 
 [[test]]
 id = "arel__attributes__attribute__test_not_eq_any_should_generate_ors_in_sql"
@@ -47,7 +47,7 @@ area = "arel"
 ruby = "test_#not_eq_any should generate ORs in sql"
 class = "Arel::Attributes::AttributeTest"
 kind = "it"
-status = "untriaged"
+status = "na(R12)"
 
 [[test]]
 id = "arel__attributes__attribute__test_not_eq_all_should_create_a_grouping_node"
@@ -56,7 +56,7 @@ area = "arel"
 ruby = "test_#not_eq_all should create a Grouping node"
 class = "Arel::Attributes::AttributeTest"
 kind = "it"
-status = "untriaged"
+status = "na(R12)"
 
 [[test]]
 id = "arel__attributes__attribute__test_not_eq_all_should_generate_ands_in_sql"
@@ -65,7 +65,7 @@ area = "arel"
 ruby = "test_#not_eq_all should generate ANDs in sql"
 class = "Arel::Attributes::AttributeTest"
 kind = "it"
-status = "untriaged"
+status = "na(R12)"
 
 [[test]]
 id = "arel__attributes__attribute__test_gt_should_create_a_greaterthan_node"
@@ -74,7 +74,7 @@ area = "arel"
 ruby = "test_#gt should create a GreaterThan node"
 class = "Arel::Attributes::AttributeTest"
 kind = "it"
-status = "untriaged"
+status = "na(R12)"
 
 [[test]]
 id = "arel__attributes__attribute__test_gt_should_generate_in_sql"
@@ -83,7 +83,7 @@ area = "arel"
 ruby = "test_#gt should generate > in sql"
 class = "Arel::Attributes::AttributeTest"
 kind = "it"
-status = "untriaged"
+status = "na(R12)"
 
 [[test]]
 id = "arel__attributes__attribute__test_gt_should_handle_comparing_with_a_subquery"
@@ -92,7 +92,7 @@ area = "arel"
 ruby = "test_#gt should handle comparing with a subquery"
 class = "Arel::Attributes::AttributeTest"
 kind = "it"
-status = "untriaged"
+status = "na(R12)"
 
 [[test]]
 id = "arel__attributes__attribute__test_gt_should_accept_various_data_types"
@@ -101,7 +101,7 @@ area = "arel"
 ruby = "test_#gt should accept various data types."
 class = "Arel::Attributes::AttributeTest"
 kind = "it"
-status = "untriaged"
+status = "na(R12)"
 
 [[test]]
 id = "arel__attributes__attribute__test_gt_any_should_create_a_grouping_node"
@@ -110,7 +110,7 @@ area = "arel"
 ruby = "test_#gt_any should create a Grouping node"
 class = "Arel::Attributes::AttributeTest"
 kind = "it"
-status = "untriaged"
+status = "na(R12)"
 
 [[test]]
 id = "arel__attributes__attribute__test_gt_any_should_generate_ors_in_sql"
@@ -119,7 +119,7 @@ area = "arel"
 ruby = "test_#gt_any should generate ORs in sql"
 class = "Arel::Attributes::AttributeTest"
 kind = "it"
-status = "untriaged"
+status = "na(R12)"
 
 [[test]]
 id = "arel__attributes__attribute__test_gt_all_should_create_a_grouping_node"
@@ -128,7 +128,7 @@ area = "arel"
 ruby = "test_#gt_all should create a Grouping node"
 class = "Arel::Attributes::AttributeTest"
 kind = "it"
-status = "untriaged"
+status = "na(R12)"
 
 [[test]]
 id = "arel__attributes__attribute__test_gt_all_should_generate_ands_in_sql"
@@ -137,7 +137,7 @@ area = "arel"
 ruby = "test_#gt_all should generate ANDs in sql"
 class = "Arel::Attributes::AttributeTest"
 kind = "it"
-status = "untriaged"
+status = "na(R12)"
 
 [[test]]
 id = "arel__attributes__attribute__test_gteq_should_create_a_greaterthanorequal_node"
@@ -146,7 +146,7 @@ area = "arel"
 ruby = "test_#gteq should create a GreaterThanOrEqual node"
 class = "Arel::Attributes::AttributeTest"
 kind = "it"
-status = "untriaged"
+status = "na(R12)"
 
 [[test]]
 id = "arel__attributes__attribute__test_gteq_should_generate_in_sql"
@@ -155,7 +155,7 @@ area = "arel"
 ruby = "test_#gteq should generate >= in sql"
 class = "Arel::Attributes::AttributeTest"
 kind = "it"
-status = "untriaged"
+status = "na(R12)"
 
 [[test]]
 id = "arel__attributes__attribute__test_gteq_should_accept_various_data_types"
@@ -164,7 +164,7 @@ area = "arel"
 ruby = "test_#gteq should accept various data types."
 class = "Arel::Attributes::AttributeTest"
 kind = "it"
-status = "untriaged"
+status = "na(R12)"
 
 [[test]]
 id = "arel__attributes__attribute__test_gteq_any_should_create_a_grouping_node"
@@ -173,7 +173,7 @@ area = "arel"
 ruby = "test_#gteq_any should create a Grouping node"
 class = "Arel::Attributes::AttributeTest"
 kind = "it"
-status = "untriaged"
+status = "na(R12)"
 
 [[test]]
 id = "arel__attributes__attribute__test_gteq_any_should_generate_ors_in_sql"
@@ -182,7 +182,7 @@ area = "arel"
 ruby = "test_#gteq_any should generate ORs in sql"
 class = "Arel::Attributes::AttributeTest"
 kind = "it"
-status = "untriaged"
+status = "na(R12)"
 
 [[test]]
 id = "arel__attributes__attribute__test_gteq_all_should_create_a_grouping_node"
@@ -191,7 +191,7 @@ area = "arel"
 ruby = "test_#gteq_all should create a Grouping node"
 class = "Arel::Attributes::AttributeTest"
 kind = "it"
-status = "untriaged"
+status = "na(R12)"
 
 [[test]]
 id = "arel__attributes__attribute__test_gteq_all_should_generate_ands_in_sql"
@@ -200,7 +200,7 @@ area = "arel"
 ruby = "test_#gteq_all should generate ANDs in sql"
 class = "Arel::Attributes::AttributeTest"
 kind = "it"
-status = "untriaged"
+status = "na(R12)"
 
 [[test]]
 id = "arel__attributes__attribute__test_lt_should_create_a_lessthan_node"
@@ -209,7 +209,7 @@ area = "arel"
 ruby = "test_#lt should create a LessThan node"
 class = "Arel::Attributes::AttributeTest"
 kind = "it"
-status = "untriaged"
+status = "na(R12)"
 
 [[test]]
 id = "arel__attributes__attribute__test_lt_should_generate_in_sql"
@@ -218,7 +218,7 @@ area = "arel"
 ruby = "test_#lt should generate < in sql"
 class = "Arel::Attributes::AttributeTest"
 kind = "it"
-status = "untriaged"
+status = "na(R12)"
 
 [[test]]
 id = "arel__attributes__attribute__test_lt_should_accept_various_data_types"
@@ -227,7 +227,7 @@ area = "arel"
 ruby = "test_#lt should accept various data types."
 class = "Arel::Attributes::AttributeTest"
 kind = "it"
-status = "untriaged"
+status = "na(R12)"
 
 [[test]]
 id = "arel__attributes__attribute__test_lt_any_should_create_a_grouping_node"
@@ -236,7 +236,7 @@ area = "arel"
 ruby = "test_#lt_any should create a Grouping node"
 class = "Arel::Attributes::AttributeTest"
 kind = "it"
-status = "untriaged"
+status = "na(R12)"
 
 [[test]]
 id = "arel__attributes__attribute__test_lt_any_should_generate_ors_in_sql"
@@ -245,7 +245,7 @@ area = "arel"
 ruby = "test_#lt_any should generate ORs in sql"
 class = "Arel::Attributes::AttributeTest"
 kind = "it"
-status = "untriaged"
+status = "na(R12)"
 
 [[test]]
 id = "arel__attributes__attribute__test_lt_all_should_create_a_grouping_node"
@@ -254,7 +254,7 @@ area = "arel"
 ruby = "test_#lt_all should create a Grouping node"
 class = "Arel::Attributes::AttributeTest"
 kind = "it"
-status = "untriaged"
+status = "na(R12)"
 
 [[test]]
 id = "arel__attributes__attribute__test_lt_all_should_generate_ands_in_sql"
@@ -263,7 +263,7 @@ area = "arel"
 ruby = "test_#lt_all should generate ANDs in sql"
 class = "Arel::Attributes::AttributeTest"
 kind = "it"
-status = "untriaged"
+status = "na(R12)"
 
 [[test]]
 id = "arel__attributes__attribute__test_lteq_should_create_a_lessthanorequal_node"
@@ -272,7 +272,7 @@ area = "arel"
 ruby = "test_#lteq should create a LessThanOrEqual node"
 class = "Arel::Attributes::AttributeTest"
 kind = "it"
-status = "untriaged"
+status = "na(R12)"
 
 [[test]]
 id = "arel__attributes__attribute__test_lteq_should_generate_in_sql"
@@ -281,7 +281,7 @@ area = "arel"
 ruby = "test_#lteq should generate <= in sql"
 class = "Arel::Attributes::AttributeTest"
 kind = "it"
-status = "untriaged"
+status = "na(R12)"
 
 [[test]]
 id = "arel__attributes__attribute__test_lteq_should_accept_various_data_types"
@@ -290,7 +290,7 @@ area = "arel"
 ruby = "test_#lteq should accept various data types."
 class = "Arel::Attributes::AttributeTest"
 kind = "it"
-status = "untriaged"
+status = "na(R12)"
 
 [[test]]
 id = "arel__attributes__attribute__test_lteq_any_should_create_a_grouping_node"
@@ -299,7 +299,7 @@ area = "arel"
 ruby = "test_#lteq_any should create a Grouping node"
 class = "Arel::Attributes::AttributeTest"
 kind = "it"
-status = "untriaged"
+status = "na(R12)"
 
 [[test]]
 id = "arel__attributes__attribute__test_lteq_any_should_generate_ors_in_sql"
@@ -308,7 +308,7 @@ area = "arel"
 ruby = "test_#lteq_any should generate ORs in sql"
 class = "Arel::Attributes::AttributeTest"
 kind = "it"
-status = "untriaged"
+status = "na(R12)"
 
 [[test]]
 id = "arel__attributes__attribute__test_lteq_all_should_create_a_grouping_node"
@@ -317,7 +317,7 @@ area = "arel"
 ruby = "test_#lteq_all should create a Grouping node"
 class = "Arel::Attributes::AttributeTest"
 kind = "it"
-status = "untriaged"
+status = "na(R12)"
 
 [[test]]
 id = "arel__attributes__attribute__test_lteq_all_should_generate_ands_in_sql"
@@ -326,7 +326,7 @@ area = "arel"
 ruby = "test_#lteq_all should generate ANDs in sql"
 class = "Arel::Attributes::AttributeTest"
 kind = "it"
-status = "untriaged"
+status = "na(R12)"
 
 [[test]]
 id = "arel__attributes__attribute__test_average_should_create_a_avg_node"
@@ -335,7 +335,7 @@ area = "arel"
 ruby = "test_#average should create a AVG node"
 class = "Arel::Attributes::AttributeTest"
 kind = "it"
-status = "untriaged"
+status = "na(R12)"
 
 [[test]]
 id = "arel__attributes__attribute__test_average_should_generate_the_proper_sql"
@@ -344,7 +344,7 @@ area = "arel"
 ruby = "test_#average should generate the proper SQL"
 class = "Arel::Attributes::AttributeTest"
 kind = "it"
-status = "untriaged"
+status = "na(R12)"
 
 [[test]]
 id = "arel__attributes__attribute__test_maximum_should_create_a_max_node"
@@ -353,7 +353,7 @@ area = "arel"
 ruby = "test_#maximum should create a MAX node"
 class = "Arel::Attributes::AttributeTest"
 kind = "it"
-status = "untriaged"
+status = "na(R12)"
 
 [[test]]
 id = "arel__attributes__attribute__test_maximum_should_generate_proper_sql"
@@ -362,7 +362,7 @@ area = "arel"
 ruby = "test_#maximum should generate proper SQL"
 class = "Arel::Attributes::AttributeTest"
 kind = "it"
-status = "untriaged"
+status = "na(R12)"
 
 [[test]]
 id = "arel__attributes__attribute__test_minimum_should_create_a_min_node"
@@ -371,7 +371,7 @@ area = "arel"
 ruby = "test_#minimum should create a Min node"
 class = "Arel::Attributes::AttributeTest"
 kind = "it"
-status = "untriaged"
+status = "na(R12)"
 
 [[test]]
 id = "arel__attributes__attribute__test_minimum_should_generate_proper_sql"
@@ -380,7 +380,7 @@ area = "arel"
 ruby = "test_#minimum should generate proper SQL"
 class = "Arel::Attributes::AttributeTest"
 kind = "it"
-status = "untriaged"
+status = "na(R12)"
 
 [[test]]
 id = "arel__attributes__attribute__test_sum_should_create_a_sum_node"
@@ -389,7 +389,7 @@ area = "arel"
 ruby = "test_#sum should create a SUM node"
 class = "Arel::Attributes::AttributeTest"
 kind = "it"
-status = "untriaged"
+status = "na(R12)"
 
 [[test]]
 id = "arel__attributes__attribute__test_sum_should_generate_the_proper_sql"
@@ -398,7 +398,7 @@ area = "arel"
 ruby = "test_#sum should generate the proper SQL"
 class = "Arel::Attributes::AttributeTest"
 kind = "it"
-status = "untriaged"
+status = "na(R12)"
 
 [[test]]
 id = "arel__attributes__attribute__test_count_should_return_a_count_node"
@@ -407,7 +407,7 @@ area = "arel"
 ruby = "test_#count should return a count node"
 class = "Arel::Attributes::AttributeTest"
 kind = "it"
-status = "untriaged"
+status = "na(R12)"
 
 [[test]]
 id = "arel__attributes__attribute__test_count_should_take_a_distinct_param"
@@ -416,7 +416,7 @@ area = "arel"
 ruby = "test_#count should take a distinct param"
 class = "Arel::Attributes::AttributeTest"
 kind = "it"
-status = "untriaged"
+status = "na(R12)"
 
 [[test]]
 id = "arel__attributes__attribute__test_eq_should_return_an_equality_node"
@@ -425,7 +425,7 @@ area = "arel"
 ruby = "test_#eq should return an equality node"
 class = "Arel::Attributes::AttributeTest"
 kind = "it"
-status = "untriaged"
+status = "na(R12)"
 
 [[test]]
 id = "arel__attributes__attribute__test_eq_should_generate_in_sql"
@@ -434,7 +434,7 @@ area = "arel"
 ruby = "test_#eq should generate = in sql"
 class = "Arel::Attributes::AttributeTest"
 kind = "it"
-status = "untriaged"
+status = "na(R12)"
 
 [[test]]
 id = "arel__attributes__attribute__test_eq_should_handle_nil"
@@ -443,7 +443,7 @@ area = "arel"
 ruby = "test_#eq should handle nil"
 class = "Arel::Attributes::AttributeTest"
 kind = "it"
-status = "untriaged"
+status = "na(R12)"
 
 [[test]]
 id = "arel__attributes__attribute__test_eq_any_should_create_a_grouping_node"
@@ -452,7 +452,7 @@ area = "arel"
 ruby = "test_#eq_any should create a Grouping node"
 class = "Arel::Attributes::AttributeTest"
 kind = "it"
-status = "untriaged"
+status = "na(R12)"
 
 [[test]]
 id = "arel__attributes__attribute__test_eq_any_should_generate_ors_in_sql"
@@ -461,7 +461,7 @@ area = "arel"
 ruby = "test_#eq_any should generate ORs in sql"
 class = "Arel::Attributes::AttributeTest"
 kind = "it"
-status = "untriaged"
+status = "na(R12)"
 
 [[test]]
 id = "arel__attributes__attribute__test_eq_any_should_not_eat_input"
@@ -470,7 +470,7 @@ area = "arel"
 ruby = "test_#eq_any should not eat input"
 class = "Arel::Attributes::AttributeTest"
 kind = "it"
-status = "untriaged"
+status = "na(R12)"
 
 [[test]]
 id = "arel__attributes__attribute__test_eq_all_should_create_a_grouping_node"
@@ -479,7 +479,7 @@ area = "arel"
 ruby = "test_#eq_all should create a Grouping node"
 class = "Arel::Attributes::AttributeTest"
 kind = "it"
-status = "untriaged"
+status = "na(R12)"
 
 [[test]]
 id = "arel__attributes__attribute__test_eq_all_should_generate_ands_in_sql"
@@ -488,7 +488,7 @@ area = "arel"
 ruby = "test_#eq_all should generate ANDs in sql"
 class = "Arel::Attributes::AttributeTest"
 kind = "it"
-status = "untriaged"
+status = "na(R12)"
 
 [[test]]
 id = "arel__attributes__attribute__test_eq_all_should_not_eat_input"
@@ -497,7 +497,7 @@ area = "arel"
 ruby = "test_#eq_all should not eat input"
 class = "Arel::Attributes::AttributeTest"
 kind = "it"
-status = "untriaged"
+status = "na(R12)"
 
 [[test]]
 id = "arel__attributes__attribute__test_matches_should_create_a_matches_node"
@@ -506,7 +506,7 @@ area = "arel"
 ruby = "test_#matches should create a Matches node"
 class = "Arel::Attributes::AttributeTest"
 kind = "it"
-status = "untriaged"
+status = "na(R12)"
 
 [[test]]
 id = "arel__attributes__attribute__test_matches_should_generate_like_in_sql"
@@ -515,7 +515,7 @@ area = "arel"
 ruby = "test_#matches should generate LIKE in sql"
 class = "Arel::Attributes::AttributeTest"
 kind = "it"
-status = "untriaged"
+status = "na(R12)"
 
 [[test]]
 id = "arel__attributes__attribute__test_matches_any_should_create_a_grouping_node"
@@ -524,7 +524,7 @@ area = "arel"
 ruby = "test_#matches_any should create a Grouping node"
 class = "Arel::Attributes::AttributeTest"
 kind = "it"
-status = "untriaged"
+status = "na(R12)"
 
 [[test]]
 id = "arel__attributes__attribute__test_matches_any_should_generate_ors_in_sql"
@@ -533,7 +533,7 @@ area = "arel"
 ruby = "test_#matches_any should generate ORs in sql"
 class = "Arel::Attributes::AttributeTest"
 kind = "it"
-status = "untriaged"
+status = "na(R12)"
 
 [[test]]
 id = "arel__attributes__attribute__test_matches_all_should_create_a_grouping_node"
@@ -542,7 +542,7 @@ area = "arel"
 ruby = "test_#matches_all should create a Grouping node"
 class = "Arel::Attributes::AttributeTest"
 kind = "it"
-status = "untriaged"
+status = "na(R12)"
 
 [[test]]
 id = "arel__attributes__attribute__test_matches_all_should_generate_ands_in_sql"
@@ -551,7 +551,7 @@ area = "arel"
 ruby = "test_#matches_all should generate ANDs in sql"
 class = "Arel::Attributes::AttributeTest"
 kind = "it"
-status = "untriaged"
+status = "na(R12)"
 
 [[test]]
 id = "arel__attributes__attribute__test_does_not_match_should_create_a_doesnotmatch_node"
@@ -560,7 +560,7 @@ area = "arel"
 ruby = "test_#does_not_match should create a DoesNotMatch node"
 class = "Arel::Attributes::AttributeTest"
 kind = "it"
-status = "untriaged"
+status = "na(R12)"
 
 [[test]]
 id = "arel__attributes__attribute__test_does_not_match_should_generate_not_like_in_sql"
@@ -569,7 +569,7 @@ area = "arel"
 ruby = "test_#does_not_match should generate NOT LIKE in sql"
 class = "Arel::Attributes::AttributeTest"
 kind = "it"
-status = "untriaged"
+status = "na(R12)"
 
 [[test]]
 id = "arel__attributes__attribute__test_does_not_match_any_should_create_a_grouping_node"
@@ -578,7 +578,7 @@ area = "arel"
 ruby = "test_#does_not_match_any should create a Grouping node"
 class = "Arel::Attributes::AttributeTest"
 kind = "it"
-status = "untriaged"
+status = "na(R12)"
 
 [[test]]
 id = "arel__attributes__attribute__test_does_not_match_any_should_generate_ors_in_sql"
@@ -587,7 +587,7 @@ area = "arel"
 ruby = "test_#does_not_match_any should generate ORs in sql"
 class = "Arel::Attributes::AttributeTest"
 kind = "it"
-status = "untriaged"
+status = "na(R12)"
 
 [[test]]
 id = "arel__attributes__attribute__test_does_not_match_all_should_create_a_grouping_node"
@@ -596,7 +596,7 @@ area = "arel"
 ruby = "test_#does_not_match_all should create a Grouping node"
 class = "Arel::Attributes::AttributeTest"
 kind = "it"
-status = "untriaged"
+status = "na(R12)"
 
 [[test]]
 id = "arel__attributes__attribute__test_does_not_match_all_should_generate_ands_in_sql"
@@ -605,7 +605,7 @@ area = "arel"
 ruby = "test_#does_not_match_all should generate ANDs in sql"
 class = "Arel::Attributes::AttributeTest"
 kind = "it"
-status = "untriaged"
+status = "na(R12)"
 
 [[test]]
 id = "arel__attributes__attribute__test_between_can_be_constructed_with_a_standard_range"
@@ -614,7 +614,7 @@ area = "arel"
 ruby = "test_#between can be constructed with a standard range"
 class = "Arel::Attributes::AttributeTest"
 kind = "it"
-status = "untriaged"
+status = "na(R12)"
 
 [[test]]
 id = "arel__attributes__attribute__test_between_can_be_constructed_with_a_range_starting_from_infinity"
@@ -623,7 +623,7 @@ area = "arel"
 ruby = "test_#between can be constructed with a range starting from -Infinity"
 class = "Arel::Attributes::AttributeTest"
 kind = "it"
-status = "untriaged"
+status = "na(R12)"
 
 [[test]]
 id = "arel__attributes__attribute__test_between_can_be_constructed_with_a_quoted_range_starting_from_infinity"
@@ -632,7 +632,7 @@ area = "arel"
 ruby = "test_#between can be constructed with a quoted range starting from -Infinity"
 class = "Arel::Attributes::AttributeTest"
 kind = "it"
-status = "untriaged"
+status = "na(R12)"
 
 [[test]]
 id = "arel__attributes__attribute__test_between_can_be_constructed_with_an_exclusive_range_starting_from_infinity"
@@ -641,7 +641,7 @@ area = "arel"
 ruby = "test_#between can be constructed with an exclusive range starting from -Infinity"
 class = "Arel::Attributes::AttributeTest"
 kind = "it"
-status = "untriaged"
+status = "na(R12)"
 
 [[test]]
 id = "arel__attributes__attribute__test_between_can_be_constructed_with_a_quoted_exclusive_range_starting_from_infinity"
@@ -650,7 +650,7 @@ area = "arel"
 ruby = "test_#between can be constructed with a quoted exclusive range starting from -Infinity"
 class = "Arel::Attributes::AttributeTest"
 kind = "it"
-status = "untriaged"
+status = "na(R12)"
 
 [[test]]
 id = "arel__attributes__attribute__test_between_can_be_constructed_with_an_infinite_range"
@@ -659,7 +659,7 @@ area = "arel"
 ruby = "test_#between can be constructed with an infinite range"
 class = "Arel::Attributes::AttributeTest"
 kind = "it"
-status = "untriaged"
+status = "na(R12)"
 
 [[test]]
 id = "arel__attributes__attribute__test_between_can_be_constructed_with_a_quoted_infinite_range"
@@ -668,7 +668,7 @@ area = "arel"
 ruby = "test_#between can be constructed with a quoted infinite range"
 class = "Arel::Attributes::AttributeTest"
 kind = "it"
-status = "untriaged"
+status = "na(R12)"
 
 [[test]]
 id = "arel__attributes__attribute__test_between_can_be_constructed_with_a_range_ending_at_infinity"
@@ -677,7 +677,7 @@ area = "arel"
 ruby = "test_#between can be constructed with a range ending at Infinity"
 class = "Arel::Attributes::AttributeTest"
 kind = "it"
-status = "untriaged"
+status = "na(R12)"
 
 [[test]]
 id = "arel__attributes__attribute__test_between_can_be_constructed_with_a_range_implicitly_starting_at_infinity"
@@ -686,7 +686,7 @@ area = "arel"
 ruby = "test_#between can be constructed with a range implicitly starting at Infinity"
 class = "Arel::Attributes::AttributeTest"
 kind = "it"
-status = "untriaged"
+status = "na(R12)"
 
 [[test]]
 id = "arel__attributes__attribute__test_between_can_be_constructed_with_a_range_implicitly_ending_at_infinity"
@@ -695,7 +695,7 @@ area = "arel"
 ruby = "test_#between can be constructed with a range implicitly ending at Infinity"
 class = "Arel::Attributes::AttributeTest"
 kind = "it"
-status = "untriaged"
+status = "na(R12)"
 
 [[test]]
 id = "arel__attributes__attribute__test_between_can_be_constructed_with_an_exclusive_range_implicitly_ending_at_infinity"
@@ -704,7 +704,7 @@ area = "arel"
 ruby = "test_#between can be constructed with an exclusive range implicitly ending at Infinity"
 class = "Arel::Attributes::AttributeTest"
 kind = "it"
-status = "untriaged"
+status = "na(R12)"
 
 [[test]]
 id = "arel__attributes__attribute__test_between_can_be_constructed_with_a_quoted_range_ending_at_infinity"
@@ -713,7 +713,7 @@ area = "arel"
 ruby = "test_#between can be constructed with a quoted range ending at Infinity"
 class = "Arel::Attributes::AttributeTest"
 kind = "it"
-status = "untriaged"
+status = "na(R12)"
 
 [[test]]
 id = "arel__attributes__attribute__test_between_can_be_constructed_with_an_endless_range_starting_from_infinity"
@@ -722,7 +722,7 @@ area = "arel"
 ruby = "test_#between can be constructed with an endless range starting from Infinity"
 class = "Arel::Attributes::AttributeTest"
 kind = "it"
-status = "untriaged"
+status = "na(R12)"
 
 [[test]]
 id = "arel__attributes__attribute__test_between_can_be_constructed_with_a_beginless_range_ending_in_infinity"
@@ -731,7 +731,7 @@ area = "arel"
 ruby = "test_#between can be constructed with a beginless range ending in -Infinity"
 class = "Arel::Attributes::AttributeTest"
 kind = "it"
-status = "untriaged"
+status = "na(R12)"
 
 [[test]]
 id = "arel__attributes__attribute__test_between_can_be_constructed_with_an_exclusive_range"
@@ -740,7 +740,7 @@ area = "arel"
 ruby = "test_#between can be constructed with an exclusive range"
 class = "Arel::Attributes::AttributeTest"
 kind = "it"
-status = "untriaged"
+status = "na(R12)"
 
 [[test]]
 id = "arel__attributes__attribute__test_between_can_be_constructed_with_a_range_where_the_begin_and_end_are_equal"
@@ -749,7 +749,7 @@ area = "arel"
 ruby = "test_#between can be constructed with a range where the begin and end are equal"
 class = "Arel::Attributes::AttributeTest"
 kind = "it"
-status = "untriaged"
+status = "na(R12)"
 
 [[test]]
 id = "arel__attributes__attribute__test_in_can_be_constructed_with_a_subquery"
@@ -758,7 +758,7 @@ area = "arel"
 ruby = "test_#in can be constructed with a subquery"
 class = "Arel::Attributes::AttributeTest"
 kind = "it"
-status = "untriaged"
+status = "na(R12)"
 
 [[test]]
 id = "arel__attributes__attribute__test_in_can_be_constructed_with_a_list"
@@ -767,7 +767,7 @@ area = "arel"
 ruby = "test_#in can be constructed with a list"
 class = "Arel::Attributes::AttributeTest"
 kind = "it"
-status = "untriaged"
+status = "na(R12)"
 
 [[test]]
 id = "arel__attributes__attribute__test_in_can_be_constructed_with_a_random_object"
@@ -776,7 +776,7 @@ area = "arel"
 ruby = "test_#in can be constructed with a random object"
 class = "Arel::Attributes::AttributeTest"
 kind = "it"
-status = "untriaged"
+status = "na(R12)"
 
 [[test]]
 id = "arel__attributes__attribute__test_in_should_generate_in_in_sql"
@@ -785,7 +785,7 @@ area = "arel"
 ruby = "test_#in should generate IN in sql"
 class = "Arel::Attributes::AttributeTest"
 kind = "it"
-status = "untriaged"
+status = "na(R12)"
 
 [[test]]
 id = "arel__attributes__attribute__test_in_any_should_create_a_grouping_node"
@@ -794,7 +794,7 @@ area = "arel"
 ruby = "test_#in_any should create a Grouping node"
 class = "Arel::Attributes::AttributeTest"
 kind = "it"
-status = "untriaged"
+status = "na(R12)"
 
 [[test]]
 id = "arel__attributes__attribute__test_in_any_should_generate_ors_in_sql"
@@ -803,7 +803,7 @@ area = "arel"
 ruby = "test_#in_any should generate ORs in sql"
 class = "Arel::Attributes::AttributeTest"
 kind = "it"
-status = "untriaged"
+status = "na(R12)"
 
 [[test]]
 id = "arel__attributes__attribute__test_in_all_should_create_a_grouping_node"
@@ -812,7 +812,7 @@ area = "arel"
 ruby = "test_#in_all should create a Grouping node"
 class = "Arel::Attributes::AttributeTest"
 kind = "it"
-status = "untriaged"
+status = "na(R12)"
 
 [[test]]
 id = "arel__attributes__attribute__test_in_all_should_generate_ands_in_sql"
@@ -821,7 +821,7 @@ area = "arel"
 ruby = "test_#in_all should generate ANDs in sql"
 class = "Arel::Attributes::AttributeTest"
 kind = "it"
-status = "untriaged"
+status = "na(R12)"
 
 [[test]]
 id = "arel__attributes__attribute__test_not_between_can_be_constructed_with_a_standard_range"
@@ -830,7 +830,7 @@ area = "arel"
 ruby = "test_#not_between can be constructed with a standard range"
 class = "Arel::Attributes::AttributeTest"
 kind = "it"
-status = "untriaged"
+status = "na(R12)"
 
 [[test]]
 id = "arel__attributes__attribute__test_not_between_can_be_constructed_with_a_range_starting_from_infinity"
@@ -839,7 +839,7 @@ area = "arel"
 ruby = "test_#not_between can be constructed with a range starting from -Infinity"
 class = "Arel::Attributes::AttributeTest"
 kind = "it"
-status = "untriaged"
+status = "na(R12)"
 
 [[test]]
 id = "arel__attributes__attribute__test_not_between_can_be_constructed_with_a_quoted_range_starting_from_infinity"
@@ -848,7 +848,7 @@ area = "arel"
 ruby = "test_#not_between can be constructed with a quoted range starting from -Infinity"
 class = "Arel::Attributes::AttributeTest"
 kind = "it"
-status = "untriaged"
+status = "na(R12)"
 
 [[test]]
 id = "arel__attributes__attribute__test_not_between_can_be_constructed_with_an_exclusive_range_starting_from_infinity"
@@ -857,7 +857,7 @@ area = "arel"
 ruby = "test_#not_between can be constructed with an exclusive range starting from -Infinity"
 class = "Arel::Attributes::AttributeTest"
 kind = "it"
-status = "untriaged"
+status = "na(R12)"
 
 [[test]]
 id = "arel__attributes__attribute__test_not_between_can_be_constructed_with_a_quoted_exclusive_range_starting_from_infinity"
@@ -866,7 +866,7 @@ area = "arel"
 ruby = "test_#not_between can be constructed with a quoted exclusive range starting from -Infinity"
 class = "Arel::Attributes::AttributeTest"
 kind = "it"
-status = "untriaged"
+status = "na(R12)"
 
 [[test]]
 id = "arel__attributes__attribute__test_not_between_can_be_constructed_with_an_infinite_range"
@@ -875,7 +875,7 @@ area = "arel"
 ruby = "test_#not_between can be constructed with an infinite range"
 class = "Arel::Attributes::AttributeTest"
 kind = "it"
-status = "untriaged"
+status = "na(R12)"
 
 [[test]]
 id = "arel__attributes__attribute__test_not_between_can_be_constructed_with_a_quoted_infinite_range"
@@ -884,7 +884,7 @@ area = "arel"
 ruby = "test_#not_between can be constructed with a quoted infinite range"
 class = "Arel::Attributes::AttributeTest"
 kind = "it"
-status = "untriaged"
+status = "na(R12)"
 
 [[test]]
 id = "arel__attributes__attribute__test_not_between_can_be_constructed_with_a_range_ending_at_infinity"
@@ -893,7 +893,7 @@ area = "arel"
 ruby = "test_#not_between can be constructed with a range ending at Infinity"
 class = "Arel::Attributes::AttributeTest"
 kind = "it"
-status = "untriaged"
+status = "na(R12)"
 
 [[test]]
 id = "arel__attributes__attribute__test_not_between_can_be_constructed_with_a_range_implicitly_starting_at_infinity"
@@ -902,7 +902,7 @@ area = "arel"
 ruby = "test_#not_between can be constructed with a range implicitly starting at Infinity"
 class = "Arel::Attributes::AttributeTest"
 kind = "it"
-status = "untriaged"
+status = "na(R12)"
 
 [[test]]
 id = "arel__attributes__attribute__test_not_between_can_be_constructed_with_a_range_implicitly_ending_at_infinity"
@@ -911,7 +911,7 @@ area = "arel"
 ruby = "test_#not_between can be constructed with a range implicitly ending at Infinity"
 class = "Arel::Attributes::AttributeTest"
 kind = "it"
-status = "untriaged"
+status = "na(R12)"
 
 [[test]]
 id = "arel__attributes__attribute__test_not_between_can_be_constructed_with_a_quoted_range_ending_at_infinity"
@@ -920,7 +920,7 @@ area = "arel"
 ruby = "test_#not_between can be constructed with a quoted range ending at Infinity"
 class = "Arel::Attributes::AttributeTest"
 kind = "it"
-status = "untriaged"
+status = "na(R12)"
 
 [[test]]
 id = "arel__attributes__attribute__test_not_between_can_be_constructed_with_an_endless_range_starting_from_infinity"
@@ -929,7 +929,7 @@ area = "arel"
 ruby = "test_#not_between can be constructed with an endless range starting from Infinity"
 class = "Arel::Attributes::AttributeTest"
 kind = "it"
-status = "untriaged"
+status = "na(R12)"
 
 [[test]]
 id = "arel__attributes__attribute__test_not_between_can_be_constructed_with_a_beginless_range_ending_in_infinity"
@@ -938,7 +938,7 @@ area = "arel"
 ruby = "test_#not_between can be constructed with a beginless range ending in -Infinity"
 class = "Arel::Attributes::AttributeTest"
 kind = "it"
-status = "untriaged"
+status = "na(R12)"
 
 [[test]]
 id = "arel__attributes__attribute__test_not_between_can_be_constructed_with_an_exclusive_range"
@@ -947,7 +947,7 @@ area = "arel"
 ruby = "test_#not_between can be constructed with an exclusive range"
 class = "Arel::Attributes::AttributeTest"
 kind = "it"
-status = "untriaged"
+status = "na(R12)"
 
 [[test]]
 id = "arel__attributes__attribute__test_not_in_can_be_constructed_with_a_subquery"
@@ -956,7 +956,7 @@ area = "arel"
 ruby = "test_#not_in can be constructed with a subquery"
 class = "Arel::Attributes::AttributeTest"
 kind = "it"
-status = "untriaged"
+status = "na(R12)"
 
 [[test]]
 id = "arel__attributes__attribute__test_not_in_can_be_constructed_with_a_union"
@@ -965,7 +965,7 @@ area = "arel"
 ruby = "test_#not_in can be constructed with a Union"
 class = "Arel::Attributes::AttributeTest"
 kind = "it"
-status = "untriaged"
+status = "na(R12)"
 
 [[test]]
 id = "arel__attributes__attribute__test_not_in_can_be_constructed_with_a_list"
@@ -974,7 +974,7 @@ area = "arel"
 ruby = "test_#not_in can be constructed with a list"
 class = "Arel::Attributes::AttributeTest"
 kind = "it"
-status = "untriaged"
+status = "na(R12)"
 
 [[test]]
 id = "arel__attributes__attribute__test_not_in_can_be_constructed_with_a_random_object"
@@ -983,7 +983,7 @@ area = "arel"
 ruby = "test_#not_in can be constructed with a random object"
 class = "Arel::Attributes::AttributeTest"
 kind = "it"
-status = "untriaged"
+status = "na(R12)"
 
 [[test]]
 id = "arel__attributes__attribute__test_not_in_should_generate_not_in_in_sql"
@@ -992,7 +992,7 @@ area = "arel"
 ruby = "test_#not_in should generate NOT IN in sql"
 class = "Arel::Attributes::AttributeTest"
 kind = "it"
-status = "untriaged"
+status = "na(R12)"
 
 [[test]]
 id = "arel__attributes__attribute__test_not_in_any_should_create_a_grouping_node"
@@ -1001,7 +1001,7 @@ area = "arel"
 ruby = "test_#not_in_any should create a Grouping node"
 class = "Arel::Attributes::AttributeTest"
 kind = "it"
-status = "untriaged"
+status = "na(R12)"
 
 [[test]]
 id = "arel__attributes__attribute__test_not_in_any_should_generate_ors_in_sql"
@@ -1010,7 +1010,7 @@ area = "arel"
 ruby = "test_#not_in_any should generate ORs in sql"
 class = "Arel::Attributes::AttributeTest"
 kind = "it"
-status = "untriaged"
+status = "na(R12)"
 
 [[test]]
 id = "arel__attributes__attribute__test_not_in_all_should_create_a_grouping_node"
@@ -1019,7 +1019,7 @@ area = "arel"
 ruby = "test_#not_in_all should create a Grouping node"
 class = "Arel::Attributes::AttributeTest"
 kind = "it"
-status = "untriaged"
+status = "na(R12)"
 
 [[test]]
 id = "arel__attributes__attribute__test_not_in_all_should_generate_ands_in_sql"
@@ -1028,7 +1028,7 @@ area = "arel"
 ruby = "test_#not_in_all should generate ANDs in sql"
 class = "Arel::Attributes::AttributeTest"
 kind = "it"
-status = "untriaged"
+status = "na(R12)"
 
 [[test]]
 id = "arel__attributes__attribute__test_eq_all_should_create_a_grouping_node_2"
@@ -1037,7 +1037,7 @@ area = "arel"
 ruby = "test_#eq_all should create a Grouping node"
 class = "Arel::Attributes::AttributeTest"
 kind = "it"
-status = "untriaged"
+status = "na(R12)"
 
 [[test]]
 id = "arel__attributes__attribute__test_eq_all_should_generate_ands_in_sql_2"
@@ -1046,7 +1046,7 @@ area = "arel"
 ruby = "test_#eq_all should generate ANDs in sql"
 class = "Arel::Attributes::AttributeTest"
 kind = "it"
-status = "untriaged"
+status = "na(R12)"
 
 [[test]]
 id = "arel__attributes__attribute__test_asc_should_create_an_ascending_node"
@@ -1055,7 +1055,7 @@ area = "arel"
 ruby = "test_#asc should create an Ascending node"
 class = "Arel::Attributes::AttributeTest"
 kind = "it"
-status = "untriaged"
+status = "na(R12)"
 
 [[test]]
 id = "arel__attributes__attribute__test_asc_should_generate_asc_in_sql"
@@ -1064,7 +1064,7 @@ area = "arel"
 ruby = "test_#asc should generate ASC in sql"
 class = "Arel::Attributes::AttributeTest"
 kind = "it"
-status = "untriaged"
+status = "na(R12)"
 
 [[test]]
 id = "arel__attributes__attribute__test_desc_should_create_a_descending_node"
@@ -1073,7 +1073,7 @@ area = "arel"
 ruby = "test_#desc should create a Descending node"
 class = "Arel::Attributes::AttributeTest"
 kind = "it"
-status = "untriaged"
+status = "na(R12)"
 
 [[test]]
 id = "arel__attributes__attribute__test_desc_should_generate_desc_in_sql"
@@ -1082,7 +1082,7 @@ area = "arel"
 ruby = "test_#desc should generate DESC in sql"
 class = "Arel::Attributes::AttributeTest"
 kind = "it"
-status = "untriaged"
+status = "na(R12)"
 
 [[test]]
 id = "arel__attributes__attribute__test_contains_should_create_a_contains_node"
@@ -1091,7 +1091,7 @@ area = "arel"
 ruby = "test_#contains should create a Contains node"
 class = "Arel::Attributes::AttributeTest"
 kind = "it"
-status = "untriaged"
+status = "na(R12)"
 
 [[test]]
 id = "arel__attributes__attribute__test_contains_should_generate_in_sql"
@@ -1100,7 +1100,7 @@ area = "arel"
 ruby = "test_#contains should generate @> in sql"
 class = "Arel::Attributes::AttributeTest"
 kind = "it"
-status = "untriaged"
+status = "na(R12)"
 
 [[test]]
 id = "arel__attributes__attribute__test_overlaps_should_create_an_overlaps_node"
@@ -1109,7 +1109,7 @@ area = "arel"
 ruby = "test_#overlaps should create an Overlaps node"
 class = "Arel::Attributes::AttributeTest"
 kind = "it"
-status = "untriaged"
+status = "na(R12)"
 
 [[test]]
 id = "arel__attributes__attribute__test_overlaps_should_generate_in_sql"
@@ -1118,7 +1118,7 @@ area = "arel"
 ruby = "test_#overlaps should generate && in sql"
 class = "Arel::Attributes::AttributeTest"
 kind = "it"
-status = "untriaged"
+status = "na(R12)"
 
 [[test]]
 id = "arel__attributes__attribute__test_equality_to_sql_should_produce_sql"
@@ -1127,7 +1127,7 @@ area = "arel"
 ruby = "test_equality #to_sql should produce sql"
 class = "Arel::Attributes::AttributeTest"
 kind = "it"
-status = "untriaged"
+status = "na(R12)"
 
 [[test]]
 id = "arel__attributes__attribute__test_type_casting_does_not_type_cast_by_default"
@@ -1136,7 +1136,7 @@ area = "arel"
 ruby = "test_type casting does not type cast by default"
 class = "Arel::Attributes::AttributeTest"
 kind = "it"
-status = "untriaged"
+status = "na(R12)"
 
 [[test]]
 id = "arel__attributes__attribute__test_type_casting_type_casts_when_given_an_explicit_caster"
@@ -1145,7 +1145,7 @@ area = "arel"
 ruby = "test_type casting type casts when given an explicit caster"
 class = "Arel::Attributes::AttributeTest"
 kind = "it"
-status = "untriaged"
+status = "na(R12)"
 
 [[test]]
 id = "arel__attributes__attribute__test_type_casting_does_not_type_cast_sqlliteral_nodes"
@@ -1154,4 +1154,4 @@ area = "arel"
 ruby = "test_type casting does not type cast SqlLiteral nodes"
 class = "Arel::Attributes::AttributeTest"
 kind = "it"
-status = "untriaged"
+status = "na(R12)"

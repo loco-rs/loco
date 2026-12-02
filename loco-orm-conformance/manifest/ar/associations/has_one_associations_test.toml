@@ -11,7 +11,7 @@ area = "associations"
 ruby = "test_has_one"
 class = "HasOneAssociationsTest"
 kind = "def"
-status = "untriaged"
+status = "na(R01)"
 
 [[test]]
 id = "associations__has_one_associations__test_has_one_does_not_use_order_by"
@@ -20,7 +20,7 @@ area = "associations"
 ruby = "test_has_one_does_not_use_order_by"
 class = "HasOneAssociationsTest"
 kind = "def"
-status = "untriaged"
+status = "na(R13)"
 
 [[test]]
 id = "associations__has_one_associations__test_has_one_cache_nils"
@@ -29,7 +29,7 @@ area = "associations"
 ruby = "test_has_one_cache_nils"
 class = "HasOneAssociationsTest"
 kind = "def"
-status = "untriaged"
+status = "na(R01)"
 
 [[test]]
 id = "associations__has_one_associations__test_with_select"
@@ -38,7 +38,7 @@ area = "associations"
 ruby = "test_with_select"
 class = "HasOneAssociationsTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "associations__has_one_associations__test_finding_using_primary_key"
@@ -47,7 +47,7 @@ area = "associations"
 ruby = "test_finding_using_primary_key"
 class = "HasOneAssociationsTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "associations__has_one_associations__test_update_with_foreign_and_primary_keys"
@@ -56,7 +56,7 @@ area = "associations"
 ruby = "test_update_with_foreign_and_primary_keys"
 class = "HasOneAssociationsTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "associations__has_one_associations__test_can_marshal_has_one_association_with_nil_target"
@@ -65,7 +65,7 @@ area = "associations"
 ruby = "test_can_marshal_has_one_association_with_nil_target"
 class = "HasOneAssociationsTest"
 kind = "def"
-status = "untriaged"
+status = "na(R09)"
 
 [[test]]
 id = "associations__has_one_associations__test_proxy_assignment"
@@ -74,7 +74,7 @@ area = "associations"
 ruby = "test_proxy_assignment"
 class = "HasOneAssociationsTest"
 kind = "def"
-status = "untriaged"
+status = "na(R09)"
 
 [[test]]
 id = "associations__has_one_associations__test_type_mismatch"
@@ -83,7 +83,7 @@ area = "associations"
 ruby = "test_type_mismatch"
 class = "HasOneAssociationsTest"
 kind = "def"
-status = "untriaged"
+status = "compile-fail"
 
 [[test]]
 id = "associations__has_one_associations__test_natural_assignment"
@@ -92,7 +92,7 @@ area = "associations"
 ruby = "test_natural_assignment"
 class = "HasOneAssociationsTest"
 kind = "def"
-status = "untriaged"
+status = "na(R18)"
 
 [[test]]
 id = "associations__has_one_associations__test_natural_assignment_to_nil"
@@ -101,7 +101,7 @@ area = "associations"
 ruby = "test_natural_assignment_to_nil"
 class = "HasOneAssociationsTest"
 kind = "def"
-status = "untriaged"
+status = "na(R18)"
 
 [[test]]
 id = "associations__has_one_associations__test_nullification_on_association_change"
@@ -110,7 +110,7 @@ area = "associations"
 ruby = "test_nullification_on_association_change"
 class = "HasOneAssociationsTest"
 kind = "def"
-status = "untriaged"
+status = "na(R18)"
 
 [[test]]
 id = "associations__has_one_associations__test_nullify_on_polymorphic_association"
@@ -119,7 +119,7 @@ area = "associations"
 ruby = "test_nullify_on_polymorphic_association"
 class = "HasOneAssociationsTest"
 kind = "def"
-status = "untriaged"
+status = "na(R18)"
 
 [[test]]
 id = "associations__has_one_associations__test_replacing_a_polymorphic_has_one_nullifies_the_type_column"
@@ -128,7 +128,7 @@ area = "associations"
 ruby = "test_replacing_a_polymorphic_has_one_nullifies_the_type_column"
 class = "HasOneAssociationsTest"
 kind = "def"
-status = "untriaged"
+status = "na(R18)"
 
 [[test]]
 id = "associations__has_one_associations__test_nullification_on_destroyed_association"
@@ -137,7 +137,7 @@ area = "associations"
 ruby = "test_nullification_on_destroyed_association"
 class = "HasOneAssociationsTest"
 kind = "def"
-status = "untriaged"
+status = "na(R18)"
 
 [[test]]
 id = "associations__has_one_associations__test_nullification_on_cpk_association"
@@ -146,7 +146,7 @@ area = "associations"
 ruby = "test_nullification_on_cpk_association"
 class = "HasOneAssociationsTest"
 kind = "def"
-status = "untriaged"
+status = "na(R18)"
 
 [[test]]
 id = "associations__has_one_associations__test_has_one_for_new_record_owner_with_composite_primary_key_present"
@@ -155,7 +155,7 @@ area = "associations"
 ruby = "test_has_one_for_new_record_owner_with_composite_primary_key_present"
 class = "HasOneAssociationsTest"
 kind = "def"
-status = "untriaged"
+status = "na(R18)"
 
 [[test]]
 id = "associations__has_one_associations__test_has_one_for_new_record_owner_with_composite_primary_key_missing"
@@ -164,7 +164,7 @@ area = "associations"
 ruby = "test_has_one_for_new_record_owner_with_composite_primary_key_missing"
 class = "HasOneAssociationsTest"
 kind = "def"
-status = "untriaged"
+status = "na(R18)"
 
 [[test]]
 id = "associations__has_one_associations__test_natural_assignment_to_nil_after_destroy"
@@ -173,7 +173,7 @@ area = "associations"
 ruby = "test_natural_assignment_to_nil_after_destroy"
 class = "HasOneAssociationsTest"
 kind = "def"
-status = "untriaged"
+status = "na(R18)"
 
 [[test]]
 id = "associations__has_one_associations__test_association_change_calls_delete"
@@ -182,7 +182,7 @@ area = "associations"
 ruby = "test_association_change_calls_delete"
 class = "HasOneAssociationsTest"
 kind = "def"
-status = "untriaged"
+status = "na(R18)"
 
 [[test]]
 id = "associations__has_one_associations__test_association_change_calls_destroy"
@@ -191,7 +191,7 @@ area = "associations"
 ruby = "test_association_change_calls_destroy"
 class = "HasOneAssociationsTest"
 kind = "def"
-status = "untriaged"
+status = "na(R18)"
 
 [[test]]
 id = "associations__has_one_associations__test_natural_assignment_to_already_associated_record"
@@ -200,7 +200,7 @@ area = "associations"
 ruby = "test_natural_assignment_to_already_associated_record"
 class = "HasOneAssociationsTest"
 kind = "def"
-status = "untriaged"
+status = "na(R18)"
 
 [[test]]
 id = "associations__has_one_associations__test_dependence"
@@ -209,7 +209,7 @@ area = "associations"
 ruby = "test_dependence"
 class = "HasOneAssociationsTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "associations__has_one_associations__test_exclusive_dependence"
@@ -218,7 +218,7 @@ area = "associations"
 ruby = "test_exclusive_dependence"
 class = "HasOneAssociationsTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "associations__has_one_associations__test_dependence_with_nil_associate"
@@ -227,7 +227,7 @@ area = "associations"
 ruby = "test_dependence_with_nil_associate"
 class = "HasOneAssociationsTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "associations__has_one_associations__test_restrict_with_exception"
@@ -236,7 +236,7 @@ area = "associations"
 ruby = "test_restrict_with_exception"
 class = "HasOneAssociationsTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "associations__has_one_associations__test_restrict_with_error"
@@ -245,7 +245,7 @@ area = "associations"
 ruby = "test_restrict_with_error"
 class = "HasOneAssociationsTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "associations__has_one_associations__test_restrict_with_error_with_locale"
@@ -254,7 +254,7 @@ area = "associations"
 ruby = "test_restrict_with_error_with_locale"
 class = "HasOneAssociationsTest"
 kind = "def"
-status = "untriaged"
+status = "na(R14)"
 
 [[test]]
 id = "associations__has_one_associations__test_successful_build_association"
@@ -263,7 +263,7 @@ area = "associations"
 ruby = "test_successful_build_association"
 class = "HasOneAssociationsTest"
 kind = "def"
-status = "untriaged"
+status = "na(R18)"
 
 [[test]]
 id = "associations__has_one_associations__test_build_association_dont_create_transaction"
@@ -272,7 +272,7 @@ area = "associations"
 ruby = "test_build_association_dont_create_transaction"
 class = "HasOneAssociationsTest"
 kind = "def"
-status = "untriaged"
+status = "na(R18)"
 
 [[test]]
 id = "associations__has_one_associations__test_building_the_associated_object_with_implicit_sti_base_class"
@@ -281,7 +281,7 @@ area = "associations"
 ruby = "test_building_the_associated_object_with_implicit_sti_base_class"
 class = "HasOneAssociationsTest"
 kind = "def"
-status = "untriaged"
+status = "na(R05)"
 
 [[test]]
 id = "associations__has_one_associations__test_building_the_associated_object_with_explicit_sti_base_class"
@@ -290,7 +290,7 @@ area = "associations"
 ruby = "test_building_the_associated_object_with_explicit_sti_base_class"
 class = "HasOneAssociationsTest"
 kind = "def"
-status = "untriaged"
+status = "na(R05)"
 
 [[test]]
 id = "associations__has_one_associations__test_building_the_associated_object_with_sti_subclass"
@@ -299,7 +299,7 @@ area = "associations"
 ruby = "test_building_the_associated_object_with_sti_subclass"
 class = "HasOneAssociationsTest"
 kind = "def"
-status = "untriaged"
+status = "na(R05)"
 
 [[test]]
 id = "associations__has_one_associations__test_building_the_associated_object_with_an_invalid_type"
@@ -308,7 +308,7 @@ area = "associations"
 ruby = "test_building_the_associated_object_with_an_invalid_type"
 class = "HasOneAssociationsTest"
 kind = "def"
-status = "untriaged"
+status = "na(R05)"
 
 [[test]]
 id = "associations__has_one_associations__test_building_the_associated_object_with_an_unrelated_type"
@@ -317,7 +317,7 @@ area = "associations"
 ruby = "test_building_the_associated_object_with_an_unrelated_type"
 class = "HasOneAssociationsTest"
 kind = "def"
-status = "untriaged"
+status = "na(R05)"
 
 [[test]]
 id = "associations__has_one_associations__test_build_and_create_should_not_happen_within_scope"
@@ -326,7 +326,7 @@ area = "associations"
 ruby = "test_build_and_create_should_not_happen_within_scope"
 class = "HasOneAssociationsTest"
 kind = "def"
-status = "untriaged"
+status = "na(R10)"
 
 [[test]]
 id = "associations__has_one_associations__test_create_association"
@@ -335,7 +335,7 @@ area = "associations"
 ruby = "test_create_association"
 class = "HasOneAssociationsTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "associations__has_one_associations__test_clearing_an_association_clears_the_associations_inverse"
@@ -344,7 +344,7 @@ area = "associations"
 ruby = "test_clearing_an_association_clears_the_associations_inverse"
 class = "HasOneAssociationsTest"
 kind = "def"
-status = "untriaged"
+status = "na(R01)"
 
 [[test]]
 id = "associations__has_one_associations__test_create_association_with_bang"
@@ -353,7 +353,7 @@ area = "associations"
 ruby = "test_create_association_with_bang"
 class = "HasOneAssociationsTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "associations__has_one_associations__test_create_association_with_bang_failing"
@@ -362,7 +362,7 @@ area = "associations"
 ruby = "test_create_association_with_bang_failing"
 class = "HasOneAssociationsTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "associations__has_one_associations__test_create_with_inexistent_foreign_key_failing"
@@ -371,7 +371,7 @@ area = "associations"
 ruby = "test_create_with_inexistent_foreign_key_failing"
 class = "HasOneAssociationsTest"
 kind = "def"
-status = "untriaged"
+status = "compile-fail"
 
 [[test]]
 id = "associations__has_one_associations__test_create_when_parent_is_new_raises"
@@ -380,7 +380,7 @@ area = "associations"
 ruby = "test_create_when_parent_is_new_raises"
 class = "HasOneAssociationsTest"
 kind = "def"
-status = "untriaged"
+status = "compile-fail"
 
 [[test]]
 id = "associations__has_one_associations__test_reload_association"
@@ -389,7 +389,7 @@ area = "associations"
 ruby = "test_reload_association"
 class = "HasOneAssociationsTest"
 kind = "def"
-status = "untriaged"
+status = "na(R01)"
 
 [[test]]
 id = "associations__has_one_associations__test_reload_association_with_query_cache"
@@ -398,7 +398,7 @@ area = "associations"
 ruby = "test_reload_association_with_query_cache"
 class = "HasOneAssociationsTest"
 kind = "def"
-status = "untriaged"
+status = "na(R13)"
 
 [[test]]
 id = "associations__has_one_associations__test_reset_association"
@@ -407,7 +407,7 @@ area = "associations"
 ruby = "test_reset_association"
 class = "HasOneAssociationsTest"
 kind = "def"
-status = "untriaged"
+status = "na(R01)"
 
 [[test]]
 id = "associations__has_one_associations__test_build"
@@ -416,7 +416,7 @@ area = "associations"
 ruby = "test_build"
 class = "HasOneAssociationsTest"
 kind = "def"
-status = "untriaged"
+status = "na(R18)"
 
 [[test]]
 id = "associations__has_one_associations__test_create"
@@ -425,7 +425,7 @@ area = "associations"
 ruby = "test_create"
 class = "HasOneAssociationsTest"
 kind = "def"
-status = "untriaged"
+status = "na(R18)"
 
 [[test]]
 id = "associations__has_one_associations__test_create_before_save"
@@ -434,7 +434,7 @@ area = "associations"
 ruby = "test_create_before_save"
 class = "HasOneAssociationsTest"
 kind = "def"
-status = "untriaged"
+status = "na(R18)"
 
 [[test]]
 id = "associations__has_one_associations__test_dependence_with_missing_association"
@@ -443,7 +443,7 @@ area = "associations"
 ruby = "test_dependence_with_missing_association"
 class = "HasOneAssociationsTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "associations__has_one_associations__test_dependence_with_missing_association_and_nullify"
@@ -452,7 +452,7 @@ area = "associations"
 ruby = "test_dependence_with_missing_association_and_nullify"
 class = "HasOneAssociationsTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "associations__has_one_associations__test_finding_with_interpolated_condition"
@@ -461,7 +461,7 @@ area = "associations"
 ruby = "test_finding_with_interpolated_condition"
 class = "HasOneAssociationsTest"
 kind = "def"
-status = "untriaged"
+status = "na(R03)"
 
 [[test]]
 id = "associations__has_one_associations__test_assignment_before_child_saved"
@@ -470,7 +470,7 @@ area = "associations"
 ruby = "test_assignment_before_child_saved"
 class = "HasOneAssociationsTest"
 kind = "def"
-status = "untriaged"
+status = "na(R18)"
 
 [[test]]
 id = "associations__has_one_associations__test_save_still_works_after_accessing_nil_has_one"
@@ -479,7 +479,7 @@ area = "associations"
 ruby = "test_save_still_works_after_accessing_nil_has_one"
 class = "HasOneAssociationsTest"
 kind = "def"
-status = "untriaged"
+status = "na(R01)"
 
 [[test]]
 id = "associations__has_one_associations__test_cant_save_readonly_association"
@@ -488,7 +488,7 @@ area = "associations"
 ruby = "test_cant_save_readonly_association"
 class = "HasOneAssociationsTest"
 kind = "def"
-status = "untriaged"
+status = "compile-fail"
 
 [[test]]
 id = "associations__has_one_associations__test_has_one_proxy_should_not_respond_to_private_methods"
@@ -497,7 +497,7 @@ area = "associations"
 ruby = "test_has_one_proxy_should_not_respond_to_private_methods"
 class = "HasOneAssociationsTest"
 kind = "def"
-status = "untriaged"
+status = "na(R09)"
 
 [[test]]
 id = "associations__has_one_associations__test_has_one_proxy_should_respond_to_private_methods_via_send"
@@ -506,7 +506,7 @@ area = "associations"
 ruby = "test_has_one_proxy_should_respond_to_private_methods_via_send"
 class = "HasOneAssociationsTest"
 kind = "def"
-status = "untriaged"
+status = "na(R09)"
 
 [[test]]
 id = "associations__has_one_associations__test_save_of_record_with_loaded_has_one"
@@ -515,7 +515,7 @@ area = "associations"
 ruby = "test_save_of_record_with_loaded_has_one"
 class = "HasOneAssociationsTest"
 kind = "def"
-status = "untriaged"
+status = "na(R18)"
 
 [[test]]
 id = "associations__has_one_associations__test_build_respects_hash_condition"
@@ -524,7 +524,7 @@ area = "associations"
 ruby = "test_build_respects_hash_condition"
 class = "HasOneAssociationsTest"
 kind = "def"
-status = "untriaged"
+status = "na(R18)"
 
 [[test]]
 id = "associations__has_one_associations__test_create_respects_hash_condition"
@@ -533,7 +533,7 @@ area = "associations"
 ruby = "test_create_respects_hash_condition"
 class = "HasOneAssociationsTest"
 kind = "def"
-status = "untriaged"
+status = "na(R18)"
 
 [[test]]
 id = "associations__has_one_associations__test_attributes_are_being_set_when_initialized_from_has_one_association_with_where_clause"
@@ -542,7 +542,7 @@ area = "associations"
 ruby = "test_attributes_are_being_set_when_initialized_from_has_one_association_with_where_clause"
 class = "HasOneAssociationsTest"
 kind = "def"
-status = "untriaged"
+status = "na(R18)"
 
 [[test]]
 id = "associations__has_one_associations__test_creation_failure_replaces_existing_without_dependent_option"
@@ -551,7 +551,7 @@ area = "associations"
 ruby = "test_creation_failure_replaces_existing_without_dependent_option"
 class = "HasOneAssociationsTest"
 kind = "def"
-status = "untriaged"
+status = "na(R18)"
 
 [[test]]
 id = "associations__has_one_associations__test_creation_failure_replaces_existing_with_dependent_option"
@@ -560,7 +560,7 @@ area = "associations"
 ruby = "test_creation_failure_replaces_existing_with_dependent_option"
 class = "HasOneAssociationsTest"
 kind = "def"
-status = "untriaged"
+status = "na(R18)"
 
 [[test]]
 id = "associations__has_one_associations__test_creation_failure_due_to_new_record_should_raise_error"
@@ -569,7 +569,7 @@ area = "associations"
 ruby = "test_creation_failure_due_to_new_record_should_raise_error"
 class = "HasOneAssociationsTest"
 kind = "def"
-status = "untriaged"
+status = "na(R18)"
 
 [[test]]
 id = "associations__has_one_associations__test_replacement_failure_due_to_existing_record_should_raise_error"
@@ -578,7 +578,7 @@ area = "associations"
 ruby = "test_replacement_failure_due_to_existing_record_should_raise_error"
 class = "HasOneAssociationsTest"
 kind = "def"
-status = "untriaged"
+status = "na(R18)"
 
 [[test]]
 id = "associations__has_one_associations__test_replacement_failure_due_to_new_record_should_raise_error"
@@ -587,7 +587,7 @@ area = "associations"
 ruby = "test_replacement_failure_due_to_new_record_should_raise_error"
 class = "HasOneAssociationsTest"
 kind = "def"
-status = "untriaged"
+status = "na(R18)"
 
 [[test]]
 id = "associations__has_one_associations__test_association_keys_bypass_attribute_protection"
@@ -596,7 +596,7 @@ area = "associations"
 ruby = "test_association_keys_bypass_attribute_protection"
 class = "HasOneAssociationsTest"
 kind = "def"
-status = "untriaged"
+status = "compile-fail"
 
 [[test]]
 id = "associations__has_one_associations__test_association_protect_foreign_key"
@@ -605,7 +605,7 @@ area = "associations"
 ruby = "test_association_protect_foreign_key"
 class = "HasOneAssociationsTest"
 kind = "def"
-status = "untriaged"
+status = "compile-fail"
 
 [[test]]
 id = "associations__has_one_associations__test_build_with_block"
@@ -614,7 +614,7 @@ area = "associations"
 ruby = "test_build_with_block"
 class = "HasOneAssociationsTest"
 kind = "def"
-status = "untriaged"
+status = "na(R18)"
 
 [[test]]
 id = "associations__has_one_associations__test_create_with_block"
@@ -623,7 +623,7 @@ area = "associations"
 ruby = "test_create_with_block"
 class = "HasOneAssociationsTest"
 kind = "def"
-status = "untriaged"
+status = "na(R18)"
 
 [[test]]
 id = "associations__has_one_associations__test_create_bang_with_block"
@@ -632,7 +632,7 @@ area = "associations"
 ruby = "test_create_bang_with_block"
 class = "HasOneAssociationsTest"
 kind = "def"
-status = "untriaged"
+status = "na(R18)"
 
 [[test]]
 id = "associations__has_one_associations__test_association_attributes_are_available_to_after_initialize"
@@ -641,7 +641,7 @@ area = "associations"
 ruby = "test_association_attributes_are_available_to_after_initialize"
 class = "HasOneAssociationsTest"
 kind = "def"
-status = "untriaged"
+status = "na(R14)"
 
 [[test]]
 id = "associations__has_one_associations__test_has_one_transaction"
@@ -650,7 +650,7 @@ area = "associations"
 ruby = "test_has_one_transaction"
 class = "HasOneAssociationsTest"
 kind = "def"
-status = "untriaged"
+status = "na(R08)"
 
 [[test]]
 id = "associations__has_one_associations__test_has_one_assignment_dont_trigger_save_on_change_of_same_object"
@@ -659,7 +659,7 @@ area = "associations"
 ruby = "test_has_one_assignment_dont_trigger_save_on_change_of_same_object"
 class = "HasOneAssociationsTest"
 kind = "def"
-status = "untriaged"
+status = "na(R18)"
 
 [[test]]
 id = "associations__has_one_associations__test_has_one_assignment_triggers_save_on_change_on_replacing_object"
@@ -668,7 +668,7 @@ area = "associations"
 ruby = "test_has_one_assignment_triggers_save_on_change_on_replacing_object"
 class = "HasOneAssociationsTest"
 kind = "def"
-status = "untriaged"
+status = "na(R18)"
 
 [[test]]
 id = "associations__has_one_associations__test_has_one_autosave_with_primary_key_manually_set"
@@ -677,7 +677,7 @@ area = "associations"
 ruby = "test_has_one_autosave_with_primary_key_manually_set"
 class = "HasOneAssociationsTest"
 kind = "def"
-status = "untriaged"
+status = "na(R18)"
 
 [[test]]
 id = "associations__has_one_associations__test_has_one_loading_for_new_record"
@@ -686,7 +686,7 @@ area = "associations"
 ruby = "test_has_one_loading_for_new_record"
 class = "HasOneAssociationsTest"
 kind = "def"
-status = "untriaged"
+status = "na(R01)"
 
 [[test]]
 id = "associations__has_one_associations__test_has_one_relationship_cannot_have_a_counter_cache"
@@ -695,7 +695,7 @@ area = "associations"
 ruby = "test_has_one_relationship_cannot_have_a_counter_cache"
 class = "HasOneAssociationsTest"
 kind = "def"
-status = "untriaged"
+status = "compile-fail"
 
 [[test]]
 id = "associations__has_one_associations__test_with_polymorphic_has_one_with_custom_columns_name"
@@ -704,7 +704,7 @@ area = "associations"
 ruby = "test_with_polymorphic_has_one_with_custom_columns_name"
 class = "HasOneAssociationsTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "associations__has_one_associations__test_dangerous_association_name_raises_argumenterror"
@@ -713,7 +713,7 @@ area = "associations"
 ruby = "test_dangerous_association_name_raises_ArgumentError"
 class = "HasOneAssociationsTest"
 kind = "test"
-status = "untriaged"
+status = "compile-fail"
 
 [[test]]
 id = "associations__has_one_associations__test_has_one_with_touch_option_on_create"
@@ -722,7 +722,7 @@ area = "associations"
 ruby = "test_has_one_with_touch_option_on_create"
 class = "HasOneAssociationsTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "associations__has_one_associations__test_polymorphic_has_one_with_touch_option_on_create_wont_cache_association_so_fetching_after_transaction_commit_works"
@@ -731,7 +731,7 @@ area = "associations"
 ruby = "test_polymorphic_has_one_with_touch_option_on_create_wont_cache_association_so_fetching_after_transaction_commit_works"
 class = "HasOneAssociationsTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "associations__has_one_associations__test_polymorphic_has_one_with_touch_option_on_update_will_touch_record_by_fetching_from_database_if_needed"
@@ -740,7 +740,7 @@ area = "associations"
 ruby = "test_polymorphic_has_one_with_touch_option_on_update_will_touch_record_by_fetching_from_database_if_needed"
 class = "HasOneAssociationsTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "associations__has_one_associations__test_has_one_with_touch_option_on_update"
@@ -749,7 +749,7 @@ area = "associations"
 ruby = "test_has_one_with_touch_option_on_update"
 class = "HasOneAssociationsTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "associations__has_one_associations__test_has_one_with_touch_option_on_touch"
@@ -758,7 +758,7 @@ area = "associations"
 ruby = "test_has_one_with_touch_option_on_touch"
 class = "HasOneAssociationsTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "associations__has_one_associations__test_has_one_with_touch_option_on_destroy"
@@ -767,7 +767,7 @@ area = "associations"
 ruby = "test_has_one_with_touch_option_on_destroy"
 class = "HasOneAssociationsTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "associations__has_one_associations__test_has_one_with_touch_option_on_empty_update"
@@ -776,7 +776,7 @@ area = "associations"
 ruby = "test_has_one_with_touch_option_on_empty_update"
 class = "HasOneAssociationsTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "associations__has_one_associations__test_has_one_double_belongs_to_destroys_both_from_either_end"
@@ -785,7 +785,7 @@ area = "associations"
 ruby = "test_has_one_double_belongs_to_destroys_both_from_either_end"
 class = "HasOneAssociationsTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "associations__has_one_associations__test_association_enum_works_properly"
@@ -794,7 +794,7 @@ area = "associations"
 ruby = "test_association_enum_works_properly"
 class = "HasOneAssociationsTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "associations__has_one_associations__test_association_enum_works_properly_with_nested_join"
@@ -803,7 +803,7 @@ area = "associations"
 ruby = "test_association_enum_works_properly_with_nested_join"
 class = "HasOneAssociationsTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "associations__has_one_associations__test_destroyed_by_association_set_in_child_destroy_callback_on_parent_destroy"
@@ -812,7 +812,7 @@ area = "associations"
 ruby = "test_destroyed_by_association_set_in_child_destroy_callback_on_parent_destroy"
 class = "HasOneAssociationsTest"
 kind = "test"
-status = "untriaged"
+status = "na(R14)"
 
 [[test]]
 id = "associations__has_one_associations__test_destroyed_by_association_set_in_child_destroy_callback_on_replace"
@@ -821,7 +821,7 @@ area = "associations"
 ruby = "test_destroyed_by_association_set_in_child_destroy_callback_on_replace"
 class = "HasOneAssociationsTest"
 kind = "test"
-status = "untriaged"
+status = "na(R14)"
 
 [[test]]
 id = "associations__has_one_associations__test_dependency_should_halt_parent_destruction"
@@ -830,7 +830,7 @@ area = "associations"
 ruby = "test_dependency_should_halt_parent_destruction"
 class = "HasOneAssociationsTest"
 kind = "def"
-status = "untriaged"
+status = "na(R14)"
 
 [[test]]
 id = "associations__has_one_associations__test_has_one_with_touch_option_on_nonpersisted_built_associations_doesnt_update_parent"
@@ -839,7 +839,7 @@ area = "associations"
 ruby = "test_has_one_with_touch_option_on_nonpersisted_built_associations_doesnt_update_parent"
 class = "HasOneAssociationsTest"
 kind = "def"
-status = "untriaged"
+status = "na(R18)"
 
 [[test]]
 id = "associations__has_one_associations__test_composite_primary_key_malformed_association_class"
@@ -848,7 +848,7 @@ area = "associations"
 ruby = "test_composite_primary_key_malformed_association_class"
 class = "HasOneAssociationsTest"
 kind = "test"
-status = "untriaged"
+status = "compile-fail"
 
 [[test]]
 id = "associations__has_one_associations__test_composite_primary_key_malformed_association_owner_class"
@@ -857,7 +857,7 @@ area = "associations"
 ruby = "test_composite_primary_key_malformed_association_owner_class"
 class = "HasOneAssociationsTest"
 kind = "test"
-status = "untriaged"
+status = "compile-fail"
 
 [[test]]
 id = "associations__has_one_associations__test_async_load_has_one"
@@ -866,7 +866,7 @@ area = "associations"
 ruby = "test_async_load_has_one"
 class = "AsyncHasOneAssociationsTest"
 kind = "def"
-status = "untriaged"
+status = "na(R01)"
 
 [[test]]
 id = "associations__has_one_associations__test_association"
@@ -875,7 +875,7 @@ area = "associations"
 ruby = "test_<association>"
 class = "DeprecatedHasOneAssociationsTest"
 kind = "test"
-status = "untriaged"
+status = "na(R01)"
 
 [[test]]
 id = "associations__has_one_associations__test_association_2"
@@ -884,7 +884,7 @@ area = "associations"
 ruby = "test_<association>="
 class = "DeprecatedHasOneAssociationsTest"
 kind = "test"
-status = "untriaged"
+status = "na(R01)"
 
 [[test]]
 id = "associations__has_one_associations__test_reload_association_2"
@@ -893,7 +893,7 @@ area = "associations"
 ruby = "test_reload_<association>"
 class = "DeprecatedHasOneAssociationsTest"
 kind = "test"
-status = "untriaged"
+status = "na(R01)"
 
 [[test]]
 id = "associations__has_one_associations__test_reset_association_2"
@@ -902,7 +902,7 @@ area = "associations"
 ruby = "test_reset_<association>"
 class = "DeprecatedHasOneAssociationsTest"
 kind = "test"
-status = "untriaged"
+status = "na(R01)"
 
 [[test]]
 id = "associations__has_one_associations__test_build_association"
@@ -911,7 +911,7 @@ area = "associations"
 ruby = "test_build_<association>"
 class = "DeprecatedHasOneAssociationsTest"
 kind = "test"
-status = "untriaged"
+status = "na(R18)"
 
 [[test]]
 id = "associations__has_one_associations__test_create_association_2"
@@ -920,7 +920,7 @@ area = "associations"
 ruby = "test_create_<association>"
 class = "DeprecatedHasOneAssociationsTest"
 kind = "test"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "associations__has_one_associations__test_create_association_3"
@@ -929,7 +929,7 @@ area = "associations"
 ruby = "test_create_<association>!"
 class = "DeprecatedHasOneAssociationsTest"
 kind = "test"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "associations__has_one_associations__test_parent_destroy_not_deprecated"
@@ -938,7 +938,7 @@ area = "associations"
 ruby = "test_parent_destroy_(not_deprecated)"
 class = "DeprecatedHasOneAssociationsTest"
 kind = "test"
-status = "untriaged"
+status = "na(R16)"
 
 [[test]]
 id = "associations__has_one_associations__test_parent_destroy_deprecated"
@@ -947,4 +947,4 @@ area = "associations"
 ruby = "test_parent_destroy_(deprecated)"
 class = "DeprecatedHasOneAssociationsTest"
 kind = "test"
-status = "untriaged"
+status = "na(R16)"

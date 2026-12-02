@@ -11,7 +11,7 @@ area = "querying"
 ruby = "test_each_should_execute_one_query_per_batch"
 class = "EachTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "batches__test_each_should_not_return_query_chain_and_execute_only_one_query"
@@ -20,7 +20,7 @@ area = "querying"
 ruby = "test_each_should_not_return_query_chain_and_execute_only_one_query"
 class = "EachTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "batches__test_each_should_return_an_enumerator_if_no_block_is_present"
@@ -29,7 +29,7 @@ area = "querying"
 ruby = "test_each_should_return_an_enumerator_if_no_block_is_present"
 class = "EachTest"
 kind = "def"
-status = "untriaged"
+status = "na(R09)"
 
 [[test]]
 id = "batches__test_each_should_return_a_sized_enumerator"
@@ -38,7 +38,7 @@ area = "querying"
 ruby = "test_each_should_return_a_sized_enumerator"
 class = "EachTest"
 kind = "def"
-status = "untriaged"
+status = "na(R09)"
 
 [[test]]
 id = "batches__test_each_enumerator_should_execute_one_query_per_batch"
@@ -47,7 +47,7 @@ area = "querying"
 ruby = "test_each_enumerator_should_execute_one_query_per_batch"
 class = "EachTest"
 kind = "def"
-status = "untriaged"
+status = "na(R09)"
 
 [[test]]
 id = "batches__test_each_should_raise_if_select_is_set_without_id"
@@ -56,7 +56,7 @@ area = "querying"
 ruby = "test_each_should_raise_if_select_is_set_without_id"
 class = "EachTest"
 kind = "def"
-status = "untriaged"
+status = "compile-fail"
 
 [[test]]
 id = "batches__test_each_should_execute_if_id_is_in_select"
@@ -65,7 +65,7 @@ area = "querying"
 ruby = "test_each_should_execute_if_id_is_in_select"
 class = "EachTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "batches__test_find_each_should_honor_limit_if_passed_a_block"
@@ -74,7 +74,7 @@ area = "querying"
 ruby = "test_find_each_should_honor_limit_if_passed_a_block"
 class = "EachTest"
 kind = "test"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "batches__test_find_each_should_honor_limit_if_no_block_is_passed"
@@ -83,7 +83,7 @@ area = "querying"
 ruby = "test_find_each_should_honor_limit_if_no_block_is_passed"
 class = "EachTest"
 kind = "test"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "batches__test_warn_if_order_scope_is_set"
@@ -92,7 +92,7 @@ area = "querying"
 ruby = "test_warn_if_order_scope_is_set"
 class = "EachTest"
 kind = "def"
-status = "untriaged"
+status = "na(R13)"
 
 [[test]]
 id = "batches__test_logger_not_required"
@@ -101,7 +101,7 @@ area = "querying"
 ruby = "test_logger_not_required"
 class = "EachTest"
 kind = "def"
-status = "untriaged"
+status = "na(R13)"
 
 [[test]]
 id = "batches__test_find_in_batches_should_return_batches"
@@ -110,7 +110,7 @@ area = "querying"
 ruby = "test_find_in_batches_should_return_batches"
 class = "EachTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "batches__test_find_in_batches_should_start_from_the_start_option"
@@ -119,7 +119,7 @@ area = "querying"
 ruby = "test_find_in_batches_should_start_from_the_start_option"
 class = "EachTest"
 kind = "def"
-status = "untriaged"
+status = "deferred(batches-range)"
 
 [[test]]
 id = "batches__test_find_in_batches_should_end_at_the_finish_option"
@@ -128,7 +128,7 @@ area = "querying"
 ruby = "test_find_in_batches_should_end_at_the_finish_option"
 class = "EachTest"
 kind = "def"
-status = "untriaged"
+status = "deferred(batches-range)"
 
 [[test]]
 id = "batches__test_find_in_batches_shouldnt_execute_query_unless_needed"
@@ -137,7 +137,7 @@ area = "querying"
 ruby = "test_find_in_batches_shouldnt_execute_query_unless_needed"
 class = "EachTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "batches__test_find_in_batches_should_quote_batch_order"
@@ -146,7 +146,7 @@ area = "querying"
 ruby = "test_find_in_batches_should_quote_batch_order"
 class = "EachTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "batches__test_find_in_batches_should_quote_batch_order_with_desc_order"
@@ -155,7 +155,7 @@ area = "querying"
 ruby = "test_find_in_batches_should_quote_batch_order_with_desc_order"
 class = "EachTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "batches__test_each_should_raise_if_order_is_invalid"
@@ -164,7 +164,7 @@ area = "querying"
 ruby = "test_each_should_raise_if_order_is_invalid"
 class = "EachTest"
 kind = "def"
-status = "untriaged"
+status = "compile-fail"
 
 [[test]]
 id = "batches__test_in_batches_without_block_should_raise_if_order_is_invalid"
@@ -173,7 +173,7 @@ area = "querying"
 ruby = "test_in_batches_without_block_should_raise_if_order_is_invalid"
 class = "EachTest"
 kind = "def"
-status = "untriaged"
+status = "compile-fail"
 
 [[test]]
 id = "batches__test_find_in_batches_should_not_use_records_after_yielding_them_in_case_original_array_is_modified"
@@ -182,7 +182,7 @@ area = "querying"
 ruby = "test_find_in_batches_should_not_use_records_after_yielding_them_in_case_original_array_is_modified"
 class = "EachTest"
 kind = "def"
-status = "untriaged"
+status = "na(R09)"
 
 [[test]]
 id = "batches__test_find_in_batches_should_ignore_the_order_default_scope"
@@ -191,7 +191,7 @@ area = "querying"
 ruby = "test_find_in_batches_should_ignore_the_order_default_scope"
 class = "EachTest"
 kind = "def"
-status = "untriaged"
+status = "na(R06)"
 
 [[test]]
 id = "batches__test_find_in_batches_should_error_on_ignore_the_order"
@@ -200,7 +200,8 @@ area = "querying"
 ruby = "test_find_in_batches_should_error_on_ignore_the_order"
 class = "EachTest"
 kind = "def"
-status = "untriaged"
+status = "na(R17)"
+decision = "D53"
 
 [[test]]
 id = "batches__test_find_in_batches_should_not_error_if_config_overridden"
@@ -209,7 +210,8 @@ area = "querying"
 ruby = "test_find_in_batches_should_not_error_if_config_overridden"
 class = "EachTest"
 kind = "def"
-status = "untriaged"
+status = "na(R17)"
+decision = "D53"
 
 [[test]]
 id = "batches__test_find_in_batches_should_error_on_config_specified_to_error"
@@ -218,7 +220,8 @@ area = "querying"
 ruby = "test_find_in_batches_should_error_on_config_specified_to_error"
 class = "EachTest"
 kind = "def"
-status = "untriaged"
+status = "na(R17)"
+decision = "D53"
 
 [[test]]
 id = "batches__test_find_in_batches_should_not_error_by_default"
@@ -227,7 +230,8 @@ area = "querying"
 ruby = "test_find_in_batches_should_not_error_by_default"
 class = "EachTest"
 kind = "def"
-status = "untriaged"
+status = "na(R17)"
+decision = "D53"
 
 [[test]]
 id = "batches__test_find_in_batches_should_not_ignore_the_default_scope_if_it_is_other_then_order"
@@ -236,7 +240,7 @@ area = "querying"
 ruby = "test_find_in_batches_should_not_ignore_the_default_scope_if_it_is_other_then_order"
 class = "EachTest"
 kind = "def"
-status = "untriaged"
+status = "na(R06)"
 
 [[test]]
 id = "batches__test_find_in_batches_should_use_any_column_as_primary_key"
@@ -245,7 +249,7 @@ area = "querying"
 ruby = "test_find_in_batches_should_use_any_column_as_primary_key"
 class = "EachTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "batches__test_find_in_batches_should_use_any_column_as_primary_key_when_start_is_not_specified"
@@ -254,7 +258,7 @@ area = "querying"
 ruby = "test_find_in_batches_should_use_any_column_as_primary_key_when_start_is_not_specified"
 class = "EachTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "batches__test_find_in_batches_should_return_an_enumerator"
@@ -263,7 +267,7 @@ area = "querying"
 ruby = "test_find_in_batches_should_return_an_enumerator"
 class = "EachTest"
 kind = "def"
-status = "untriaged"
+status = "na(R09)"
 
 [[test]]
 id = "batches__test_find_in_batches_should_honor_limit_if_passed_a_block"
@@ -272,7 +276,7 @@ area = "querying"
 ruby = "test_find_in_batches_should_honor_limit_if_passed_a_block"
 class = "EachTest"
 kind = "test"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "batches__test_find_in_batches_should_honor_limit_if_no_block_is_passed"
@@ -281,7 +285,7 @@ area = "querying"
 ruby = "test_find_in_batches_should_honor_limit_if_no_block_is_passed"
 class = "EachTest"
 kind = "test"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "batches__test_in_batches_should_not_execute_any_query"
@@ -290,7 +294,7 @@ area = "querying"
 ruby = "test_in_batches_should_not_execute_any_query"
 class = "EachTest"
 kind = "def"
-status = "untriaged"
+status = "deferred(in-batches-relation)"
 
 [[test]]
 id = "batches__test_in_batches_should_error_on_ignore_the_order"
@@ -299,7 +303,8 @@ area = "querying"
 ruby = "test_in_batches_should_error_on_ignore_the_order"
 class = "EachTest"
 kind = "def"
-status = "untriaged"
+status = "na(R17)"
+decision = "D53"
 
 [[test]]
 id = "batches__test_in_batches_has_attribute_readers"
@@ -308,7 +313,7 @@ area = "querying"
 ruby = "test_in_batches_has_attribute_readers"
 class = "EachTest"
 kind = "def"
-status = "untriaged"
+status = "deferred(in-batches-relation)"
 
 [[test]]
 id = "batches__test_in_batches_should_yield_relation_if_block_given"
@@ -317,7 +322,7 @@ area = "querying"
 ruby = "test_in_batches_should_yield_relation_if_block_given"
 class = "EachTest"
 kind = "def"
-status = "untriaged"
+status = "deferred(in-batches-relation)"
 
 [[test]]
 id = "batches__test_in_batches_should_be_enumerable_if_no_block_given"
@@ -326,7 +331,7 @@ area = "querying"
 ruby = "test_in_batches_should_be_enumerable_if_no_block_given"
 class = "EachTest"
 kind = "def"
-status = "untriaged"
+status = "na(R09)"
 
 [[test]]
 id = "batches__test_in_batches_each_record_should_yield_record_if_block_is_given"
@@ -335,7 +340,7 @@ area = "querying"
 ruby = "test_in_batches_each_record_should_yield_record_if_block_is_given"
 class = "EachTest"
 kind = "def"
-status = "untriaged"
+status = "deferred(in-batches-relation)"
 
 [[test]]
 id = "batches__test_in_batches_each_record_should_return_enumerator_if_no_block_given"
@@ -344,7 +349,7 @@ area = "querying"
 ruby = "test_in_batches_each_record_should_return_enumerator_if_no_block_given"
 class = "EachTest"
 kind = "def"
-status = "untriaged"
+status = "na(R09)"
 
 [[test]]
 id = "batches__test_in_batches_each_record_should_be_ordered_by_id"
@@ -353,7 +358,7 @@ area = "querying"
 ruby = "test_in_batches_each_record_should_be_ordered_by_id"
 class = "EachTest"
 kind = "def"
-status = "untriaged"
+status = "deferred(in-batches-relation)"
 
 [[test]]
 id = "batches__test_in_batches_update_all_affect_all_records"
@@ -362,7 +367,7 @@ area = "querying"
 ruby = "test_in_batches_update_all_affect_all_records"
 class = "EachTest"
 kind = "def"
-status = "untriaged"
+status = "deferred(in-batches-relation)"
 
 [[test]]
 id = "batches__test_in_batches_update_all_returns_rows_affected"
@@ -371,7 +376,7 @@ area = "querying"
 ruby = "test_in_batches_update_all_returns_rows_affected"
 class = "EachTest"
 kind = "def"
-status = "untriaged"
+status = "deferred(in-batches-relation)"
 
 [[test]]
 id = "batches__test_in_batches_update_all_returns_zero_when_no_batches"
@@ -380,7 +385,7 @@ area = "querying"
 ruby = "test_in_batches_update_all_returns_zero_when_no_batches"
 class = "EachTest"
 kind = "def"
-status = "untriaged"
+status = "deferred(in-batches-relation)"
 
 [[test]]
 id = "batches__test_in_batches_touch_all_affect_all_records"
@@ -389,7 +394,7 @@ area = "querying"
 ruby = "test_in_batches_touch_all_affect_all_records"
 class = "EachTest"
 kind = "def"
-status = "untriaged"
+status = "deferred(in-batches-relation)"
 
 [[test]]
 id = "batches__test_in_batches_touch_all_returns_rows_affected"
@@ -398,7 +403,7 @@ area = "querying"
 ruby = "test_in_batches_touch_all_returns_rows_affected"
 class = "EachTest"
 kind = "def"
-status = "untriaged"
+status = "deferred(in-batches-relation)"
 
 [[test]]
 id = "batches__test_in_batches_touch_all_returns_zero_when_no_batches"
@@ -407,7 +412,7 @@ area = "querying"
 ruby = "test_in_batches_touch_all_returns_zero_when_no_batches"
 class = "EachTest"
 kind = "def"
-status = "untriaged"
+status = "deferred(in-batches-relation)"
 
 [[test]]
 id = "batches__test_in_batches_delete_all_should_not_delete_records_in_other_batches"
@@ -416,7 +421,7 @@ area = "querying"
 ruby = "test_in_batches_delete_all_should_not_delete_records_in_other_batches"
 class = "EachTest"
 kind = "def"
-status = "untriaged"
+status = "deferred(in-batches-relation)"
 
 [[test]]
 id = "batches__test_in_batches_delete_all_returns_rows_affected"
@@ -425,7 +430,7 @@ area = "querying"
 ruby = "test_in_batches_delete_all_returns_rows_affected"
 class = "EachTest"
 kind = "def"
-status = "untriaged"
+status = "deferred(in-batches-relation)"
 
 [[test]]
 id = "batches__test_in_batches_delete_all_returns_zero_when_no_batches"
@@ -434,7 +439,7 @@ area = "querying"
 ruby = "test_in_batches_delete_all_returns_zero_when_no_batches"
 class = "EachTest"
 kind = "def"
-status = "untriaged"
+status = "deferred(in-batches-relation)"
 
 [[test]]
 id = "batches__test_in_batches_destroy_all_should_not_destroy_records_in_other_batches"
@@ -443,7 +448,7 @@ area = "querying"
 ruby = "test_in_batches_destroy_all_should_not_destroy_records_in_other_batches"
 class = "EachTest"
 kind = "def"
-status = "untriaged"
+status = "deferred(in-batches-relation)"
 
 [[test]]
 id = "batches__test_in_batches_destroy_all_returns_rows_affected"
@@ -452,7 +457,7 @@ area = "querying"
 ruby = "test_in_batches_destroy_all_returns_rows_affected"
 class = "EachTest"
 kind = "def"
-status = "untriaged"
+status = "deferred(in-batches-relation)"
 
 [[test]]
 id = "batches__test_in_batches_destroy_all_returns_zero_when_no_batches"
@@ -461,7 +466,7 @@ area = "querying"
 ruby = "test_in_batches_destroy_all_returns_zero_when_no_batches"
 class = "EachTest"
 kind = "def"
-status = "untriaged"
+status = "deferred(in-batches-relation)"
 
 [[test]]
 id = "batches__test_in_batches_should_not_be_loaded"
@@ -470,7 +475,7 @@ area = "querying"
 ruby = "test_in_batches_should_not_be_loaded"
 class = "EachTest"
 kind = "def"
-status = "untriaged"
+status = "na(R01)"
 
 [[test]]
 id = "batches__test_in_batches_should_be_loaded"
@@ -479,7 +484,7 @@ area = "querying"
 ruby = "test_in_batches_should_be_loaded"
 class = "EachTest"
 kind = "def"
-status = "untriaged"
+status = "na(R01)"
 
 [[test]]
 id = "batches__test_in_batches_if_not_loaded_executes_more_queries"
@@ -488,7 +493,7 @@ area = "querying"
 ruby = "test_in_batches_if_not_loaded_executes_more_queries"
 class = "EachTest"
 kind = "def"
-status = "untriaged"
+status = "na(R01)"
 
 [[test]]
 id = "batches__test_in_batches_when_loaded_runs_no_queries"
@@ -497,7 +502,7 @@ area = "querying"
 ruby = "test_in_batches_when_loaded_runs_no_queries"
 class = "EachTest"
 kind = "def"
-status = "untriaged"
+status = "na(R01)"
 
 [[test]]
 id = "batches__test_in_batches_when_loaded_runs_no_queries_with_order_argument"
@@ -506,7 +511,7 @@ area = "querying"
 ruby = "test_in_batches_when_loaded_runs_no_queries_with_order_argument"
 class = "EachTest"
 kind = "def"
-status = "untriaged"
+status = "na(R01)"
 
 [[test]]
 id = "batches__test_in_batches_when_loaded_runs_no_queries_with_start_and_end_arguments"
@@ -515,7 +520,7 @@ area = "querying"
 ruby = "test_in_batches_when_loaded_runs_no_queries_with_start_and_end_arguments"
 class = "EachTest"
 kind = "def"
-status = "untriaged"
+status = "na(R01)"
 
 [[test]]
 id = "batches__test_in_batches_when_loaded_runs_no_queries_with_start_and_end_arguments_and_reverse_order"
@@ -524,7 +529,7 @@ area = "querying"
 ruby = "test_in_batches_when_loaded_runs_no_queries_with_start_and_end_arguments_and_reverse_order"
 class = "EachTest"
 kind = "def"
-status = "untriaged"
+status = "na(R01)"
 
 [[test]]
 id = "batches__test_in_batches_when_loaded_can_return_an_enum"
@@ -533,7 +538,7 @@ area = "querying"
 ruby = "test_in_batches_when_loaded_can_return_an_enum"
 class = "EachTest"
 kind = "def"
-status = "untriaged"
+status = "na(R01)"
 
 [[test]]
 id = "batches__test_in_batches_when_loaded_runs_no_queries_when_batching_over_cpk_model"
@@ -542,7 +547,7 @@ area = "querying"
 ruby = "test_in_batches_when_loaded_runs_no_queries_when_batching_over_cpk_model"
 class = "EachTest"
 kind = "def"
-status = "untriaged"
+status = "na(R01)"
 
 [[test]]
 id = "batches__test_in_batches_when_loaded_iterates_using_custom_column"
@@ -551,7 +556,7 @@ area = "querying"
 ruby = "test_in_batches_when_loaded_iterates_using_custom_column"
 class = "EachTest"
 kind = "def"
-status = "untriaged"
+status = "na(R01)"
 
 [[test]]
 id = "batches__test_in_batches_should_return_relations"
@@ -560,7 +565,7 @@ area = "querying"
 ruby = "test_in_batches_should_return_relations"
 class = "EachTest"
 kind = "def"
-status = "untriaged"
+status = "deferred(in-batches-relation)"
 
 [[test]]
 id = "batches__test_in_batches_should_start_from_the_start_option"
@@ -569,7 +574,7 @@ area = "querying"
 ruby = "test_in_batches_should_start_from_the_start_option"
 class = "EachTest"
 kind = "def"
-status = "untriaged"
+status = "deferred(batches-range)"
 
 [[test]]
 id = "batches__test_in_batches_should_end_at_the_finish_option"
@@ -578,7 +583,7 @@ area = "querying"
 ruby = "test_in_batches_should_end_at_the_finish_option"
 class = "EachTest"
 kind = "def"
-status = "untriaged"
+status = "deferred(batches-range)"
 
 [[test]]
 id = "batches__test_in_batches_executes_range_queries_when_unconstrained"
@@ -587,7 +592,7 @@ area = "querying"
 ruby = "test_in_batches_executes_range_queries_when_unconstrained"
 class = "EachTest"
 kind = "def"
-status = "untriaged"
+status = "deferred(in-batches-relation)"
 
 [[test]]
 id = "batches__test_in_batches_executes_in_queries_when_unconstrained_and_opted_out_of_ranges"
@@ -596,7 +601,7 @@ area = "querying"
 ruby = "test_in_batches_executes_in_queries_when_unconstrained_and_opted_out_of_ranges"
 class = "EachTest"
 kind = "def"
-status = "untriaged"
+status = "deferred(in-batches-relation)"
 
 [[test]]
 id = "batches__test_in_batches_executes_in_queries_when_constrained"
@@ -605,7 +610,7 @@ area = "querying"
 ruby = "test_in_batches_executes_in_queries_when_constrained"
 class = "EachTest"
 kind = "def"
-status = "untriaged"
+status = "deferred(in-batches-relation)"
 
 [[test]]
 id = "batches__test_in_batches_executes_range_queries_when_constrained_and_opted_in_into_ranges"
@@ -614,7 +619,7 @@ area = "querying"
 ruby = "test_in_batches_executes_range_queries_when_constrained_and_opted_in_into_ranges"
 class = "EachTest"
 kind = "def"
-status = "untriaged"
+status = "deferred(in-batches-relation)"
 
 [[test]]
 id = "batches__test_in_batches_no_subqueries_for_whole_tables_batching"
@@ -623,7 +628,7 @@ area = "querying"
 ruby = "test_in_batches_no_subqueries_for_whole_tables_batching"
 class = "EachTest"
 kind = "def"
-status = "untriaged"
+status = "deferred(in-batches-relation)"
 
 [[test]]
 id = "batches__test_in_batches_shouldnt_execute_query_unless_needed"
@@ -632,7 +637,7 @@ area = "querying"
 ruby = "test_in_batches_shouldnt_execute_query_unless_needed"
 class = "EachTest"
 kind = "def"
-status = "untriaged"
+status = "deferred(in-batches-relation)"
 
 [[test]]
 id = "batches__test_in_batches_should_unscope_cursor_after_pluck"
@@ -641,7 +646,7 @@ area = "querying"
 ruby = "test_in_batches_should_unscope_cursor_after_pluck"
 class = "EachTest"
 kind = "def"
-status = "untriaged"
+status = "deferred(in-batches-relation)"
 
 [[test]]
 id = "batches__test_in_batches_loaded_should_unscope_cursor_after_pluck"
@@ -650,7 +655,7 @@ area = "querying"
 ruby = "test_in_batches_loaded_should_unscope_cursor_after_pluck"
 class = "EachTest"
 kind = "def"
-status = "untriaged"
+status = "na(R01)"
 
 [[test]]
 id = "batches__test_in_batches_should_quote_batch_order"
@@ -659,7 +664,7 @@ area = "querying"
 ruby = "test_in_batches_should_quote_batch_order"
 class = "EachTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "batches__test_in_batches_should_quote_batch_order_with_desc_order"
@@ -668,7 +673,7 @@ area = "querying"
 ruby = "test_in_batches_should_quote_batch_order_with_desc_order"
 class = "EachTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "batches__test_in_batches_enumerator_should_quote_batch_order_with_desc_order"
@@ -677,7 +682,7 @@ area = "querying"
 ruby = "test_in_batches_enumerator_should_quote_batch_order_with_desc_order"
 class = "EachTest"
 kind = "def"
-status = "untriaged"
+status = "na(R09)"
 
 [[test]]
 id = "batches__test_in_batches_enumerator_each_record_should_quote_batch_order_with_desc_order"
@@ -686,7 +691,7 @@ area = "querying"
 ruby = "test_in_batches_enumerator_each_record_should_quote_batch_order_with_desc_order"
 class = "EachTest"
 kind = "def"
-status = "untriaged"
+status = "na(R09)"
 
 [[test]]
 id = "batches__test_in_batches_should_not_use_records_after_yielding_them_in_case_original_array_is_modified"
@@ -695,7 +700,7 @@ area = "querying"
 ruby = "test_in_batches_should_not_use_records_after_yielding_them_in_case_original_array_is_modified"
 class = "EachTest"
 kind = "def"
-status = "untriaged"
+status = "na(R09)"
 
 [[test]]
 id = "batches__test_in_batches_should_not_ignore_default_scope_without_order_statements"
@@ -704,7 +709,7 @@ area = "querying"
 ruby = "test_in_batches_should_not_ignore_default_scope_without_order_statements"
 class = "EachTest"
 kind = "def"
-status = "untriaged"
+status = "na(R06)"
 
 [[test]]
 id = "batches__test_in_batches_should_use_any_column_as_primary_key"
@@ -713,7 +718,7 @@ area = "querying"
 ruby = "test_in_batches_should_use_any_column_as_primary_key"
 class = "EachTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "batches__test_in_batches_should_use_any_column_as_primary_key_when_start_is_not_specified"
@@ -722,7 +727,7 @@ area = "querying"
 ruby = "test_in_batches_should_use_any_column_as_primary_key_when_start_is_not_specified"
 class = "EachTest"
 kind = "def"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "batches__test_in_batches_should_return_an_enumerator"
@@ -731,7 +736,7 @@ area = "querying"
 ruby = "test_in_batches_should_return_an_enumerator"
 class = "EachTest"
 kind = "def"
-status = "untriaged"
+status = "na(R09)"
 
 [[test]]
 id = "batches__test_in_batches_relations_should_not_overlap_with_each_other"
@@ -740,7 +745,7 @@ area = "querying"
 ruby = "test_in_batches_relations_should_not_overlap_with_each_other"
 class = "EachTest"
 kind = "def"
-status = "untriaged"
+status = "deferred(in-batches-relation)"
 
 [[test]]
 id = "batches__test_in_batches_relations_with_condition_should_not_overlap_with_each_other"
@@ -749,7 +754,7 @@ area = "querying"
 ruby = "test_in_batches_relations_with_condition_should_not_overlap_with_each_other"
 class = "EachTest"
 kind = "def"
-status = "untriaged"
+status = "deferred(in-batches-relation)"
 
 [[test]]
 id = "batches__test_in_batches_relations_update_all_should_not_affect_matching_records_in_other_batches"
@@ -758,7 +763,7 @@ area = "querying"
 ruby = "test_in_batches_relations_update_all_should_not_affect_matching_records_in_other_batches"
 class = "EachTest"
 kind = "def"
-status = "untriaged"
+status = "deferred(in-batches-relation)"
 
 [[test]]
 id = "batches__test_in_batches_with_custom_columns_raises_when_start_missing_items"
@@ -767,7 +772,7 @@ area = "querying"
 ruby = "test_in_batches_with_custom_columns_raises_when_start_missing_items"
 class = "EachTest"
 kind = "def"
-status = "untriaged"
+status = "deferred(batches-custom-columns)"
 
 [[test]]
 id = "batches__test_in_batches_with_custom_columns_raises_when_finish_missing_items"
@@ -776,7 +781,7 @@ area = "querying"
 ruby = "test_in_batches_with_custom_columns_raises_when_finish_missing_items"
 class = "EachTest"
 kind = "def"
-status = "untriaged"
+status = "deferred(batches-custom-columns)"
 
 [[test]]
 id = "batches__test_in_batches_with_custom_columns_raises_when_non_unique_columns"
@@ -785,7 +790,7 @@ area = "querying"
 ruby = "test_in_batches_with_custom_columns_raises_when_non_unique_columns"
 class = "EachTest"
 kind = "def"
-status = "untriaged"
+status = "deferred(batches-custom-columns)"
 
 [[test]]
 id = "batches__test_in_batches_iterating_using_custom_columns"
@@ -794,7 +799,7 @@ area = "querying"
 ruby = "test_in_batches_iterating_using_custom_columns"
 class = "EachTest"
 kind = "def"
-status = "untriaged"
+status = "deferred(batches-custom-columns)"
 
 [[test]]
 id = "batches__test_find_in_batches_should_return_a_sized_enumerator"
@@ -803,7 +808,7 @@ area = "querying"
 ruby = "test_find_in_batches_should_return_a_sized_enumerator"
 class = "EachTest"
 kind = "def"
-status = "untriaged"
+status = "na(R09)"
 
 [[test]]
 id = "batches__test_in_batches_should_return_limit_records_when_limit_is_less_than_batch_size_and_load_is_load"
@@ -812,7 +817,7 @@ area = "querying"
 ruby = "test_in_batches_should_return_limit_records_when_limit_is_less_than_batch_size_and_load_is_#{load}"
 class = "EachTest"
 kind = "test"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "batches__test_in_batches_should_return_limit_records_when_limit_is_greater_than_batch_size_and_load_is_load"
@@ -821,7 +826,7 @@ area = "querying"
 ruby = "test_in_batches_should_return_limit_records_when_limit_is_greater_than_batch_size_and_load_is_#{load}"
 class = "EachTest"
 kind = "test"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "batches__test_in_batches_should_return_limit_records_when_limit_is_greater_than_batch_size_with_use_ranges_and_load_is_load"
@@ -830,7 +835,7 @@ area = "querying"
 ruby = "test_in_batches_should_return_limit_records_when_limit_is_greater_than_batch_size_with_use_ranges_and_load_is_#{load}"
 class = "EachTest"
 kind = "test"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "batches__test_in_batches_should_return_limit_records_when_limit_is_a_multiple_of_the_batch_size_and_load_is_load"
@@ -839,7 +844,7 @@ area = "querying"
 ruby = "test_in_batches_should_return_limit_records_when_limit_is_a_multiple_of_the_batch_size_and_load_is_#{load}"
 class = "EachTest"
 kind = "test"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "batches__test_in_batches_should_return_no_records_if_the_limit_is_0_and_load_is_load"
@@ -848,7 +853,7 @@ area = "querying"
 ruby = "test_in_batches_should_return_no_records_if_the_limit_is_0_and_load_is_#{load}"
 class = "EachTest"
 kind = "test"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "batches__test_in_batches_should_return_all_if_the_limit_is_greater_than_the_number_of_records_when_load_is_load"
@@ -857,7 +862,7 @@ area = "querying"
 ruby = "test_in_batches_should_return_all_if_the_limit_is_greater_than_the_number_of_records_when_load_is_#{load}"
 class = "EachTest"
 kind = "test"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "batches__test_find_each_respects_table_alias"
@@ -866,7 +871,7 @@ area = "querying"
 ruby = "test_.find_each_respects_table_alias"
 class = "EachTest"
 kind = "test"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "batches__test_find_each_bypasses_the_query_cache_for_its_own_queries"
@@ -875,7 +880,7 @@ area = "querying"
 ruby = "test_.find_each_bypasses_the_query_cache_for_its_own_queries"
 class = "EachTest"
 kind = "test"
-status = "untriaged"
+status = "na(R13)"
 
 [[test]]
 id = "batches__test_find_each_does_not_disable_the_query_cache_inside_the_given_block"
@@ -884,7 +889,7 @@ area = "querying"
 ruby = "test_.find_each_does_not_disable_the_query_cache_inside_the_given_block"
 class = "EachTest"
 kind = "test"
-status = "untriaged"
+status = "na(R13)"
 
 [[test]]
 id = "batches__test_find_in_batches_bypasses_the_query_cache_for_its_own_queries"
@@ -893,7 +898,7 @@ area = "querying"
 ruby = "test_.find_in_batches_bypasses_the_query_cache_for_its_own_queries"
 class = "EachTest"
 kind = "test"
-status = "untriaged"
+status = "na(R13)"
 
 [[test]]
 id = "batches__test_find_in_batches_does_not_disable_the_query_cache_inside_the_given_block"
@@ -902,7 +907,7 @@ area = "querying"
 ruby = "test_.find_in_batches_does_not_disable_the_query_cache_inside_the_given_block"
 class = "EachTest"
 kind = "test"
-status = "untriaged"
+status = "na(R13)"
 
 [[test]]
 id = "batches__test_in_batches_bypasses_the_query_cache_for_its_own_queries"
@@ -911,7 +916,7 @@ area = "querying"
 ruby = "test_.in_batches_bypasses_the_query_cache_for_its_own_queries"
 class = "EachTest"
 kind = "test"
-status = "untriaged"
+status = "na(R13)"
 
 [[test]]
 id = "batches__test_in_batches_does_not_disable_the_query_cache_inside_the_given_block"
@@ -920,7 +925,7 @@ area = "querying"
 ruby = "test_.in_batches_does_not_disable_the_query_cache_inside_the_given_block"
 class = "EachTest"
 kind = "test"
-status = "untriaged"
+status = "na(R13)"
 
 [[test]]
 id = "batches__test_find_each_iterates_over_composite_primary_key"
@@ -929,7 +934,7 @@ area = "querying"
 ruby = "test_.find_each_iterates_over_composite_primary_key"
 class = "EachTest"
 kind = "test"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "batches__test_in_batches_should_start_from_the_start_option_when_using_composite_primary_key"
@@ -938,7 +943,7 @@ area = "querying"
 ruby = "test_.in_batches_should_start_from_the_start_option_when_using_composite_primary_key"
 class = "EachTest"
 kind = "test"
-status = "untriaged"
+status = "deferred(batches-range)"
 
 [[test]]
 id = "batches__test_in_batches_should_end_at_the_finish_option_when_using_composite_primary_key"
@@ -947,7 +952,7 @@ area = "querying"
 ruby = "test_.in_batches_should_end_at_the_finish_option_when_using_composite_primary_key"
 class = "EachTest"
 kind = "test"
-status = "untriaged"
+status = "deferred(batches-range)"
 
 [[test]]
 id = "batches__test_in_batches_with_scope_and_using_composite_primary_key"
@@ -956,7 +961,7 @@ area = "querying"
 ruby = "test_.in_batches_with_scope_and_using_composite_primary_key"
 class = "EachTest"
 kind = "test"
-status = "untriaged"
+status = "port"
 
 [[test]]
 id = "batches__test_find_each_with_multiple_column_ordering_and_using_composite_primary_key"
@@ -965,7 +970,7 @@ area = "querying"
 ruby = "test_.find_each_with_multiple_column_ordering_and_using_composite_primary_key"
 class = "EachTest"
 kind = "test"
-status = "untriaged"
+status = "deferred(batches-custom-columns)"
 
 [[test]]
 id = "batches__test_in_batches_should_start_from_the_start_option_when_using_composite_primary_key_with_multiple_column_ordering"
@@ -974,7 +979,7 @@ area = "querying"
 ruby = "test_.in_batches_should_start_from_the_start_option_when_using_composite_primary_key_with_multiple_column_ordering"
 class = "EachTest"
 kind = "test"
-status = "untriaged"
+status = "deferred(batches-custom-columns)"
 
 [[test]]
 id = "batches__test_in_batches_should_end_at_the_finish_option_when_using_composite_primary_key_with_multiple_column_ordering"
@@ -983,7 +988,7 @@ area = "querying"
 ruby = "test_.in_batches_should_end_at_the_finish_option_when_using_composite_primary_key_with_multiple_column_ordering"
 class = "EachTest"
 kind = "test"
-status = "untriaged"
+status = "deferred(batches-custom-columns)"
 
 [[test]]
 id = "batches__test_in_batches_with_scope_and_multiple_column_ordering_and_using_composite_primary_key"
@@ -992,4 +997,4 @@ area = "querying"
 ruby = "test_.in_batches_with_scope_and_multiple_column_ordering_and_using_composite_primary_key"
 class = "EachTest"
 kind = "test"
-status = "untriaged"
+status = "deferred(batches-custom-columns)"
