@@ -1,0 +1,85 @@
+{
+  "set": "chefs",
+  "model_class": "Chef",
+  "table": "chefs",
+  "labels": {
+    "gordon_ramsay": 1,
+    "marco_pierre_white": 2
+  },
+  "tables": [
+    {
+      "table": "chefs",
+      "primary_key": [
+        "id"
+      ],
+      "columns": [
+        {
+          "name": "id",
+          "sql_type": "INTEGER",
+          "null": false
+        },
+        {
+          "name": "employable_id",
+          "sql_type": "INTEGER",
+          "null": true
+        },
+        {
+          "name": "employable_type",
+          "sql_type": "varchar",
+          "null": true
+        },
+        {
+          "name": "department_id",
+          "sql_type": "INTEGER",
+          "null": true
+        },
+        {
+          "name": "employable_list_type",
+          "sql_type": "varchar",
+          "null": true
+        },
+        {
+          "name": "employable_list_id",
+          "sql_type": "INTEGER",
+          "null": true
+        },
+        {
+          "name": "created_at",
+          "sql_type": "datetime(6)",
+          "null": false
+        },
+        {
+          "name": "updated_at",
+          "sql_type": "datetime(6)",
+          "null": false
+        }
+      ],
+      "rows": [
+        {
+          "id": 1,
+          "employable_id": null,
+          "employable_type": null,
+          "department_id": null,
+          "employable_list_type": null,
+          "employable_list_id": null,
+          "created_at": "2026-12-02T17:00:30.023109Z",
+          "updated_at": "2026-12-02T17:00:30.023109Z"
+        },
+        {
+          "id": 2,
+          "employable_id": null,
+          "employable_type": null,
+          "department_id": null,
+          "employable_list_type": null,
+          "employable_list_id": null,
+          "created_at": "2026-12-02T17:00:30.023109Z",
+          "updated_at": "2026-12-02T17:00:30.023109Z"
+        }
+      ],
+      "volatile_columns": [
+        "created_at",
+        "updated_at"
+      ]
+    }
+  ]
+}

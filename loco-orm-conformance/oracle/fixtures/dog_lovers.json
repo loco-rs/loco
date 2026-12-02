@@ -1,0 +1,56 @@
+{
+  "set": "dog_lovers",
+  "model_class": "DogLover",
+  "table": "dog_lovers",
+  "labels": {
+    "david": 1,
+    "joanna": 2
+  },
+  "tables": [
+    {
+      "table": "dog_lovers",
+      "primary_key": [
+        "id"
+      ],
+      "columns": [
+        {
+          "name": "id",
+          "sql_type": "INTEGER",
+          "null": false
+        },
+        {
+          "name": "trained_dogs_count",
+          "sql_type": "INTEGER",
+          "null": true
+        },
+        {
+          "name": "bred_dogs_count",
+          "sql_type": "INTEGER",
+          "null": true
+        },
+        {
+          "name": "dogs_count",
+          "sql_type": "INTEGER",
+          "null": true
+        }
+      ],
+      "rows": [
+        {
+          "id": 1,
+          "trained_dogs_count": 1,
+          "bred_dogs_count": 0,
+          "dogs_count": 0
+        },
+        {
+          "id": 2,
+          "trained_dogs_count": 0,
+          "bred_dogs_count": 0,
+          "dogs_count": 1
+        }
+      ],
+      "volatile_columns": [
+
+      ]
+    }
+  ]
+}

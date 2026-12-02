@@ -1,0 +1,42 @@
+{
+  "set": "member_types",
+  "model_class": "MemberType",
+  "table": "member_types",
+  "labels": {
+    "founding": 1,
+    "provisional": 2
+  },
+  "tables": [
+    {
+      "table": "member_types",
+      "primary_key": [
+        "id"
+      ],
+      "columns": [
+        {
+          "name": "id",
+          "sql_type": "INTEGER",
+          "null": false
+        },
+        {
+          "name": "name",
+          "sql_type": "varchar",
+          "null": true
+        }
+      ],
+      "rows": [
+        {
+          "id": 1,
+          "name": "Founding"
+        },
+        {
+          "id": 2,
+          "name": "Provisional"
+        }
+      ],
+      "volatile_columns": [
+
+      ]
+    }
+  ]
+}

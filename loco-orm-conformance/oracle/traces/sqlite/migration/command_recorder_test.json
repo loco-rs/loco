@@ -1,0 +1,5630 @@
+{
+  "file": "test/cases/migration/command_recorder_test.rb",
+  "ruby": "3.3.6",
+  "activerecord": "8.1.4.1",
+  "tests": [
+    {
+      "id": "test/cases/migration/command_recorder_test.rb::ActiveRecord::Migration::CommandRecorderTest#test_inverse_of_raise_exception_on_unknown_commands",
+      "class": "ActiveRecord::Migration::CommandRecorderTest",
+      "name": "test_inverse_of_raise_exception_on_unknown_commands",
+      "line": 45,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 46,
+          "occurrence": 0,
+          "kind": "assert_raises",
+          "expected": {
+            "args": [
+              {
+                "__class": "ActiveRecord::IrreversibleMigration"
+              }
+            ]
+          },
+          "value": {
+            "__exception": "ActiveRecord::IrreversibleMigration",
+            "message": "\n\nThis migration uses execute, which is not automatically reversible.\nTo make the migration reversible you can either:\n1. Define #up and #down methods in place of the #change method.\n2. Use the #reversible method to define reversible behavior.\n\n\n"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/migration/command_recorder_test.rb::ActiveRecord::Migration::CommandRecorderTest#test_invert_add_belongs_to_alias",
+      "class": "ActiveRecord::Migration::CommandRecorderTest",
+      "name": "test_invert_add_belongs_to_alias",
+      "line": 402,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 404,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [
+            {
+              "__sym": "remove_reference"
+            },
+            [
+              {
+                "__sym": "table"
+              },
+              {
+                "__sym": "user"
+              }
+            ],
+            null
+          ],
+          "value": [
+            {
+              "__sym": "remove_reference"
+            },
+            [
+              {
+                "__sym": "table"
+              },
+              {
+                "__sym": "user"
+              }
+            ],
+            null
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/migration/command_recorder_test.rb::ActiveRecord::Migration::CommandRecorderTest#test_invert_add_check_constraint",
+      "class": "ActiveRecord::Migration::CommandRecorderTest",
+      "name": "test_invert_add_check_constraint",
+      "line": 524,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 526,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [
+            {
+              "__sym": "remove_check_constraint"
+            },
+            [
+              {
+                "__sym": "dogs"
+              },
+              "speed > 0",
+              {
+                ":name": "speed_check"
+              }
+            ],
+            null
+          ],
+          "value": [
+            {
+              "__sym": "remove_check_constraint"
+            },
+            [
+              {
+                "__sym": "dogs"
+              },
+              "speed > 0",
+              {
+                ":name": "speed_check"
+              }
+            ],
+            null
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/migration/command_recorder_test.rb::ActiveRecord::Migration::CommandRecorderTest#test_invert_add_check_constraint_if_not_exists",
+      "class": "ActiveRecord::Migration::CommandRecorderTest",
+      "name": "test_invert_add_check_constraint_if_not_exists",
+      "line": 529,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 531,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [
+            {
+              "__sym": "remove_check_constraint"
+            },
+            [
+              {
+                "__sym": "dogs"
+              },
+              "speed > 0",
+              {
+                ":name": "speed_check",
+                ":if_exists": true
+              }
+            ],
+            null
+          ],
+          "value": [
+            {
+              "__sym": "remove_check_constraint"
+            },
+            [
+              {
+                "__sym": "dogs"
+              },
+              "speed > 0",
+              {
+                ":name": "speed_check",
+                ":if_exists": true
+              }
+            ],
+            null
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/migration/command_recorder_test.rb::ActiveRecord::Migration::CommandRecorderTest#test_invert_add_column",
+      "class": "ActiveRecord::Migration::CommandRecorderTest",
+      "name": "test_invert_add_column",
+      "line": 221,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 223,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [
+            {
+              "__sym": "remove_column"
+            },
+            [
+              {
+                "__sym": "table"
+              },
+              {
+                "__sym": "column"
+              },
+              {
+                "__sym": "type"
+              },
+              {
+              }
+            ],
+            null
+          ],
+          "value": [
+            {
+              "__sym": "remove_column"
+            },
+            [
+              {
+                "__sym": "table"
+              },
+              {
+                "__sym": "column"
+              },
+              {
+                "__sym": "type"
+              },
+              {
+              }
+            ],
+            null
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/migration/command_recorder_test.rb::ActiveRecord::Migration::CommandRecorderTest#test_invert_add_column_if_not_exists",
+      "class": "ActiveRecord::Migration::CommandRecorderTest",
+      "name": "test_invert_add_column_if_not_exists",
+      "line": 226,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 228,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [
+            {
+              "__sym": "remove_column"
+            },
+            [
+              {
+                "__sym": "table"
+              },
+              {
+                "__sym": "column"
+              },
+              {
+                "__sym": "type"
+              },
+              {
+                ":if_exists": true
+              }
+            ],
+            null
+          ],
+          "value": [
+            {
+              "__sym": "remove_column"
+            },
+            [
+              {
+                "__sym": "table"
+              },
+              {
+                "__sym": "column"
+              },
+              {
+                "__sym": "type"
+              },
+              {
+                ":if_exists": true
+              }
+            ],
+            null
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/migration/command_recorder_test.rb::ActiveRecord::Migration::CommandRecorderTest#test_invert_add_enum_value",
+      "class": "ActiveRecord::Migration::CommandRecorderTest",
+      "name": "test_invert_add_enum_value",
+      "line": 602,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 603,
+          "occurrence": 0,
+          "kind": "assert_raises",
+          "expected": {
+            "args": [
+              {
+                "__class": "ActiveRecord::IrreversibleMigration"
+              }
+            ]
+          },
+          "value": {
+            "__exception": "ActiveRecord::IrreversibleMigration",
+            "message": "\n\nThis migration uses add_enum_value, which is not automatically reversible.\nTo make the migration reversible you can either:\n1. Define #up and #down methods in place of the #change method.\n2. Use the #reversible method to define reversible behavior.\n\n\n"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/migration/command_recorder_test.rb::ActiveRecord::Migration::CommandRecorderTest#test_invert_add_foreign_key",
+      "class": "ActiveRecord::Migration::CommandRecorderTest",
+      "name": "test_invert_add_foreign_key",
+      "line": 442,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 444,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [
+            {
+              "__sym": "remove_foreign_key"
+            },
+            [
+              {
+                "__sym": "dogs"
+              },
+              {
+                "__sym": "people"
+              }
+            ],
+            null
+          ],
+          "value": [
+            {
+              "__sym": "remove_foreign_key"
+            },
+            [
+              {
+                "__sym": "dogs"
+              },
+              {
+                "__sym": "people"
+              }
+            ],
+            null
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/migration/command_recorder_test.rb::ActiveRecord::Migration::CommandRecorderTest#test_invert_add_foreign_key_with_column",
+      "class": "ActiveRecord::Migration::CommandRecorderTest",
+      "name": "test_invert_add_foreign_key_with_column",
+      "line": 452,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 454,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [
+            {
+              "__sym": "remove_foreign_key"
+            },
+            [
+              {
+                "__sym": "dogs"
+              },
+              {
+                "__sym": "people"
+              },
+              {
+                ":column": "owner_id"
+              }
+            ],
+            null
+          ],
+          "value": [
+            {
+              "__sym": "remove_foreign_key"
+            },
+            [
+              {
+                "__sym": "dogs"
+              },
+              {
+                "__sym": "people"
+              },
+              {
+                ":column": "owner_id"
+              }
+            ],
+            null
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/migration/command_recorder_test.rb::ActiveRecord::Migration::CommandRecorderTest#test_invert_add_foreign_key_with_column_and_name",
+      "class": "ActiveRecord::Migration::CommandRecorderTest",
+      "name": "test_invert_add_foreign_key_with_column_and_name",
+      "line": 467,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 469,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [
+            {
+              "__sym": "remove_foreign_key"
+            },
+            [
+              {
+                "__sym": "dogs"
+              },
+              {
+                "__sym": "people"
+              },
+              {
+                ":column": "owner_id",
+                ":name": "fk"
+              }
+            ],
+            null
+          ],
+          "value": [
+            {
+              "__sym": "remove_foreign_key"
+            },
+            [
+              {
+                "__sym": "dogs"
+              },
+              {
+                "__sym": "people"
+              },
+              {
+                ":column": "owner_id",
+                ":name": "fk"
+              }
+            ],
+            null
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/migration/command_recorder_test.rb::ActiveRecord::Migration::CommandRecorderTest#test_invert_add_index",
+      "class": "ActiveRecord::Migration::CommandRecorderTest",
+      "name": "test_invert_add_index",
+      "line": 314,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 316,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [
+            {
+              "__sym": "remove_index"
+            },
+            [
+              {
+                "__sym": "table"
+              },
+              [
+                {
+                  "__sym": "one"
+                },
+                {
+                  "__sym": "two"
+                }
+              ]
+            ],
+            null
+          ],
+          "value": [
+            {
+              "__sym": "remove_index"
+            },
+            [
+              {
+                "__sym": "table"
+              },
+              [
+                {
+                  "__sym": "one"
+                },
+                {
+                  "__sym": "two"
+                }
+              ]
+            ],
+            null
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/migration/command_recorder_test.rb::ActiveRecord::Migration::CommandRecorderTest#test_invert_add_index_with_algorithm_option",
+      "class": "ActiveRecord::Migration::CommandRecorderTest",
+      "name": "test_invert_add_index_with_algorithm_option",
+      "line": 324,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 326,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [
+            {
+              "__sym": "remove_index"
+            },
+            [
+              {
+                "__sym": "table"
+              },
+              {
+                "__sym": "one"
+              },
+              {
+                ":algorithm": {
+                  "__sym": "concurrently"
+                }
+              }
+            ],
+            null
+          ],
+          "value": [
+            {
+              "__sym": "remove_index"
+            },
+            [
+              {
+                "__sym": "table"
+              },
+              {
+                "__sym": "one"
+              },
+              {
+                ":algorithm": {
+                  "__sym": "concurrently"
+                }
+              }
+            ],
+            null
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/migration/command_recorder_test.rb::ActiveRecord::Migration::CommandRecorderTest#test_invert_add_index_with_name",
+      "class": "ActiveRecord::Migration::CommandRecorderTest",
+      "name": "test_invert_add_index_with_name",
+      "line": 319,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 321,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [
+            {
+              "__sym": "remove_index"
+            },
+            [
+              {
+                "__sym": "table"
+              },
+              [
+                {
+                  "__sym": "one"
+                },
+                {
+                  "__sym": "two"
+                }
+              ],
+              {
+                ":name": "new_index"
+              }
+            ],
+            null
+          ],
+          "value": [
+            {
+              "__sym": "remove_index"
+            },
+            [
+              {
+                "__sym": "table"
+              },
+              [
+                {
+                  "__sym": "one"
+                },
+                {
+                  "__sym": "two"
+                }
+              ],
+              {
+                ":name": "new_index"
+              }
+            ],
+            null
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/migration/command_recorder_test.rb::ActiveRecord::Migration::CommandRecorderTest#test_invert_add_reference",
+      "class": "ActiveRecord::Migration::CommandRecorderTest",
+      "name": "test_invert_add_reference",
+      "line": 397,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 399,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [
+            {
+              "__sym": "remove_reference"
+            },
+            [
+              {
+                "__sym": "table"
+              },
+              {
+                "__sym": "taggable"
+              },
+              {
+                ":polymorphic": true
+              }
+            ],
+            null
+          ],
+          "value": [
+            {
+              "__sym": "remove_reference"
+            },
+            [
+              {
+                "__sym": "table"
+              },
+              {
+                "__sym": "taggable"
+              },
+              {
+                ":polymorphic": true
+              }
+            ],
+            null
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/migration/command_recorder_test.rb::ActiveRecord::Migration::CommandRecorderTest#test_invert_add_timestamps",
+      "class": "ActiveRecord::Migration::CommandRecorderTest",
+      "name": "test_invert_add_timestamps",
+      "line": 387,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 389,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [
+            {
+              "__sym": "remove_timestamps"
+            },
+            [
+              {
+                "__sym": "table"
+              }
+            ],
+            null
+          ],
+          "value": [
+            {
+              "__sym": "remove_timestamps"
+            },
+            [
+              {
+                "__sym": "table"
+              }
+            ],
+            null
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/migration/command_recorder_test.rb::ActiveRecord::Migration::CommandRecorderTest#test_invert_add_unique_constraint_constraint_with_using_index",
+      "class": "ActiveRecord::Migration::CommandRecorderTest",
+      "name": "test_invert_add_unique_constraint_constraint_with_using_index",
+      "line": 550,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 551,
+          "occurrence": 0,
+          "kind": "assert_raises",
+          "expected": {
+            "args": [
+              {
+                "__class": "ActiveRecord::IrreversibleMigration"
+              }
+            ]
+          },
+          "value": {
+            "__exception": "ActiveRecord::IrreversibleMigration",
+            "message": "\n\nadd_unique_constraint is not reversible if given an using_index.\n\n"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/migration/command_recorder_test.rb::ActiveRecord::Migration::CommandRecorderTest#test_invert_change_column",
+      "class": "ActiveRecord::Migration::CommandRecorderTest",
+      "name": "test_invert_change_column",
+      "line": 231,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 232,
+          "occurrence": 0,
+          "kind": "assert_raises",
+          "expected": {
+            "args": [
+              {
+                "__class": "ActiveRecord::IrreversibleMigration"
+              }
+            ]
+          },
+          "value": {
+            "__exception": "ActiveRecord::IrreversibleMigration",
+            "message": "\n\nThis migration uses change_column, which is not automatically reversible.\nTo make the migration reversible you can either:\n1. Define #up and #down methods in place of the #change method.\n2. Use the #reversible method to define reversible behavior.\n\n\n"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/migration/command_recorder_test.rb::ActiveRecord::Migration::CommandRecorderTest#test_invert_change_column_default",
+      "class": "ActiveRecord::Migration::CommandRecorderTest",
+      "name": "test_invert_change_column_default",
+      "line": 237,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 238,
+          "occurrence": 0,
+          "kind": "assert_raises",
+          "expected": {
+            "args": [
+              {
+                "__class": "ActiveRecord::IrreversibleMigration"
+              }
+            ]
+          },
+          "value": {
+            "__exception": "ActiveRecord::IrreversibleMigration",
+            "message": "\n\nchange_column_default is only reversible if given a :from and :to option.\n\n"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/migration/command_recorder_test.rb::ActiveRecord::Migration::CommandRecorderTest#test_invert_change_column_default_with_from_and_to",
+      "class": "ActiveRecord::Migration::CommandRecorderTest",
+      "name": "test_invert_change_column_default_with_from_and_to",
+      "line": 243,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 245,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [
+            {
+              "__sym": "change_column_default"
+            },
+            [
+              {
+                "__sym": "table"
+              },
+              {
+                "__sym": "column"
+              },
+              {
+                ":from": "new_value",
+                ":to": "old_value"
+              }
+            ]
+          ],
+          "value": [
+            {
+              "__sym": "change_column_default"
+            },
+            [
+              {
+                "__sym": "table"
+              },
+              {
+                "__sym": "column"
+              },
+              {
+                ":from": "new_value",
+                ":to": "old_value"
+              }
+            ]
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/migration/command_recorder_test.rb::ActiveRecord::Migration::CommandRecorderTest#test_invert_change_column_default_with_from_and_to_with_boolean",
+      "class": "ActiveRecord::Migration::CommandRecorderTest",
+      "name": "test_invert_change_column_default_with_from_and_to_with_boolean",
+      "line": 248,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 250,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [
+            {
+              "__sym": "change_column_default"
+            },
+            [
+              {
+                "__sym": "table"
+              },
+              {
+                "__sym": "column"
+              },
+              {
+                ":from": false,
+                ":to": true
+              }
+            ]
+          ],
+          "value": [
+            {
+              "__sym": "change_column_default"
+            },
+            [
+              {
+                "__sym": "table"
+              },
+              {
+                "__sym": "column"
+              },
+              {
+                ":from": false,
+                ":to": true
+              }
+            ]
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/migration/command_recorder_test.rb::ActiveRecord::Migration::CommandRecorderTest#test_invert_change_column_null",
+      "class": "ActiveRecord::Migration::CommandRecorderTest",
+      "name": "test_invert_change_column_null",
+      "line": 287,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 289,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [
+            {
+              "__sym": "change_column_null"
+            },
+            [
+              {
+                "__sym": "table"
+              },
+              {
+                "__sym": "column"
+              },
+              false
+            ]
+          ],
+          "value": [
+            {
+              "__sym": "change_column_null"
+            },
+            [
+              {
+                "__sym": "table"
+              },
+              {
+                "__sym": "column"
+              },
+              false
+            ]
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/migration/command_recorder_test.rb::ActiveRecord::Migration::CommandRecorderTest#test_invert_change_table",
+      "class": "ActiveRecord::Migration::CommandRecorderTest",
+      "name": "test_invert_change_table",
+      "line": 94,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 102,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [
+            [
+              {
+                "__sym": "rename_column"
+              },
+              [
+                {
+                  "__sym": "fruits"
+                },
+                {
+                  "__sym": "cultivar"
+                },
+                {
+                  "__sym": "kind"
+                }
+              ]
+            ],
+            [
+              {
+                "__sym": "remove_column"
+              },
+              [
+                {
+                  "__sym": "fruits"
+                },
+                {
+                  "__sym": "name"
+                },
+                {
+                  "__sym": "string"
+                }
+              ],
+              null
+            ]
+          ],
+          "value": [
+            [
+              {
+                "__sym": "rename_column"
+              },
+              [
+                {
+                  "__sym": "fruits"
+                },
+                {
+                  "__sym": "cultivar"
+                },
+                {
+                  "__sym": "kind"
+                }
+              ]
+            ],
+            [
+              {
+                "__sym": "remove_column"
+              },
+              [
+                {
+                  "__sym": "fruits"
+                },
+                {
+                  "__sym": "name"
+                },
+                {
+                  "__sym": "string"
+                }
+              ],
+              null
+            ]
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            }
+          ]
+        },
+        {
+          "line": 107,
+          "occurrence": 0,
+          "kind": "assert_raises",
+          "expected": {
+            "args": [
+              {
+                "__class": "ActiveRecord::IrreversibleMigration"
+              }
+            ]
+          },
+          "value": {
+            "__exception": "ActiveRecord::IrreversibleMigration",
+            "message": "\n\nremove_columns is only reversible if given a type.\n\n"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/migration/command_recorder_test.rb::ActiveRecord::Migration::CommandRecorderTest#test_invert_create_enum",
+      "class": "ActiveRecord::Migration::CommandRecorderTest",
+      "name": "test_invert_create_enum",
+      "line": 572,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 574,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [
+            {
+              "__sym": "drop_enum"
+            },
+            [
+              {
+                "__sym": "color"
+              },
+              [
+                "blue",
+                "green"
+              ]
+            ],
+            null
+          ],
+          "value": [
+            {
+              "__sym": "drop_enum"
+            },
+            [
+              {
+                "__sym": "color"
+              },
+              [
+                "blue",
+                "green"
+              ]
+            ],
+            null
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/migration/command_recorder_test.rb::ActiveRecord::Migration::CommandRecorderTest#test_invert_create_join_table",
+      "class": "ActiveRecord::Migration::CommandRecorderTest",
+      "name": "test_invert_create_join_table",
+      "line": 200,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 202,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [
+            {
+              "__sym": "drop_join_table"
+            },
+            [
+              {
+                "__sym": "musics"
+              },
+              {
+                "__sym": "artists"
+              }
+            ],
+            null
+          ],
+          "value": [
+            {
+              "__sym": "drop_join_table"
+            },
+            [
+              {
+                "__sym": "musics"
+              },
+              {
+                "__sym": "artists"
+              }
+            ],
+            null
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/migration/command_recorder_test.rb::ActiveRecord::Migration::CommandRecorderTest#test_invert_create_join_table_with_table_name",
+      "class": "ActiveRecord::Migration::CommandRecorderTest",
+      "name": "test_invert_create_join_table_with_table_name",
+      "line": 205,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 207,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [
+            {
+              "__sym": "drop_join_table"
+            },
+            [
+              {
+                "__sym": "musics"
+              },
+              {
+                "__sym": "artists"
+              },
+              {
+                ":table_name": {
+                  "__sym": "catalog"
+                }
+              }
+            ],
+            null
+          ],
+          "value": [
+            {
+              "__sym": "drop_join_table"
+            },
+            [
+              {
+                "__sym": "musics"
+              },
+              {
+                "__sym": "artists"
+              },
+              {
+                ":table_name": {
+                  "__sym": "catalog"
+                }
+              }
+            ],
+            null
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/migration/command_recorder_test.rb::ActiveRecord::Migration::CommandRecorderTest#test_invert_create_schema",
+      "class": "ActiveRecord::Migration::CommandRecorderTest",
+      "name": "test_invert_create_schema",
+      "line": 432,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 434,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [
+            {
+              "__sym": "drop_schema"
+            },
+            [
+              "myschema"
+            ],
+            null
+          ],
+          "value": [
+            {
+              "__sym": "drop_schema"
+            },
+            [
+              "myschema"
+            ],
+            null
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/migration/command_recorder_test.rb::ActiveRecord::Migration::CommandRecorderTest#test_invert_create_table",
+      "class": "ActiveRecord::Migration::CommandRecorderTest",
+      "name": "test_invert_create_table",
+      "line": 140,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 145,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [
+            {
+              "__sym": "drop_table"
+            },
+            [
+              {
+                "__sym": "system_settings"
+              }
+            ],
+            null
+          ],
+          "value": [
+            {
+              "__sym": "drop_table"
+            },
+            [
+              {
+                "__sym": "system_settings"
+              }
+            ],
+            null
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/migration/command_recorder_test.rb::ActiveRecord::Migration::CommandRecorderTest#test_invert_create_table_with_if_not_exists",
+      "class": "ActiveRecord::Migration::CommandRecorderTest",
+      "name": "test_invert_create_table_with_if_not_exists",
+      "line": 148,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 153,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [
+            {
+              "__sym": "drop_table"
+            },
+            [
+              {
+                "__sym": "system_settings"
+              },
+              {
+              }
+            ],
+            null
+          ],
+          "value": [
+            {
+              "__sym": "drop_table"
+            },
+            [
+              {
+                "__sym": "system_settings"
+              },
+              {
+              }
+            ],
+            null
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/migration/command_recorder_test.rb::ActiveRecord::Migration::CommandRecorderTest#test_invert_create_table_with_options_and_block",
+      "class": "ActiveRecord::Migration::CommandRecorderTest",
+      "name": "test_invert_create_table_with_options_and_block",
+      "line": 156,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 159,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [
+            {
+              "__sym": "drop_table"
+            },
+            [
+              {
+                "__sym": "people_reminders"
+              },
+              {
+                ":id": false
+              }
+            ],
+            {
+              "__opaque": "Proc"
+            }
+          ],
+          "value": [
+            {
+              "__sym": "drop_table"
+            },
+            [
+              {
+                "__sym": "people_reminders"
+              },
+              {
+                ":id": false
+              }
+            ],
+            {
+              "__opaque": "Proc"
+            }
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "opaque": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/migration/command_recorder_test.rb::ActiveRecord::Migration::CommandRecorderTest#test_invert_create_virtual_table",
+      "class": "ActiveRecord::Migration::CommandRecorderTest",
+      "name": "test_invert_create_virtual_table",
+      "line": 625,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 627,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [
+            {
+              "__sym": "drop_virtual_table"
+            },
+            [
+              {
+                "__sym": "searchables"
+              },
+              {
+                "__sym": "fts5"
+              },
+              [
+                "content",
+                "meta UNINDEXED",
+                "tokenize='porter ascii'"
+              ]
+            ],
+            null
+          ],
+          "value": [
+            {
+              "__sym": "drop_virtual_table"
+            },
+            [
+              {
+                "__sym": "searchables"
+              },
+              {
+                "__sym": "fts5"
+              },
+              [
+                "content",
+                "meta UNINDEXED",
+                "tokenize='porter ascii'"
+              ]
+            ],
+            null
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/migration/command_recorder_test.rb::ActiveRecord::Migration::CommandRecorderTest#test_invert_disable_extension",
+      "class": "ActiveRecord::Migration::CommandRecorderTest",
+      "name": "test_invert_disable_extension",
+      "line": 427,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 429,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [
+            {
+              "__sym": "enable_extension"
+            },
+            [
+              "uuid-ossp"
+            ],
+            null
+          ],
+          "value": [
+            {
+              "__sym": "enable_extension"
+            },
+            [
+              "uuid-ossp"
+            ],
+            null
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/migration/command_recorder_test.rb::ActiveRecord::Migration::CommandRecorderTest#test_invert_drop_enum",
+      "class": "ActiveRecord::Migration::CommandRecorderTest",
+      "name": "test_invert_drop_enum",
+      "line": 577,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 579,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [
+            {
+              "__sym": "create_enum"
+            },
+            [
+              {
+                "__sym": "color"
+              },
+              [
+                "blue",
+                "green"
+              ]
+            ],
+            null
+          ],
+          "value": [
+            {
+              "__sym": "create_enum"
+            },
+            [
+              {
+                "__sym": "color"
+              },
+              [
+                "blue",
+                "green"
+              ]
+            ],
+            null
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/migration/command_recorder_test.rb::ActiveRecord::Migration::CommandRecorderTest#test_invert_drop_enum_without_values",
+      "class": "ActiveRecord::Migration::CommandRecorderTest",
+      "name": "test_invert_drop_enum_without_values",
+      "line": 582,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 583,
+          "occurrence": 0,
+          "kind": "assert_raises",
+          "expected": {
+            "args": [
+              {
+                "__class": "ActiveRecord::IrreversibleMigration"
+              }
+            ]
+          },
+          "value": {
+            "__exception": "ActiveRecord::IrreversibleMigration",
+            "message": "\n\ndrop_enum is only reversible if given a list of enum values.\n\n"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            }
+          ]
+        },
+        {
+          "line": 587,
+          "occurrence": 0,
+          "kind": "assert_raises",
+          "expected": {
+            "args": [
+              {
+                "__class": "ActiveRecord::IrreversibleMigration"
+              }
+            ]
+          },
+          "value": {
+            "__exception": "ActiveRecord::IrreversibleMigration",
+            "message": "\n\ndrop_enum is only reversible if given a list of enum values.\n\n"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/migration/command_recorder_test.rb::ActiveRecord::Migration::CommandRecorderTest#test_invert_drop_join_table",
+      "class": "ActiveRecord::Migration::CommandRecorderTest",
+      "name": "test_invert_drop_join_table",
+      "line": 210,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 213,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [
+            {
+              "__sym": "create_join_table"
+            },
+            [
+              {
+                "__sym": "musics"
+              },
+              {
+                "__sym": "artists"
+              },
+              {
+                ":table_name": {
+                  "__sym": "catalog"
+                }
+              }
+            ],
+            {
+              "__opaque": "Proc"
+            }
+          ],
+          "value": [
+            {
+              "__sym": "create_join_table"
+            },
+            [
+              {
+                "__sym": "musics"
+              },
+              {
+                "__sym": "artists"
+              },
+              {
+                ":table_name": {
+                  "__sym": "catalog"
+                }
+              }
+            ],
+            {
+              "__opaque": "Proc"
+            }
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "opaque": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/migration/command_recorder_test.rb::ActiveRecord::Migration::CommandRecorderTest#test_invert_drop_schema",
+      "class": "ActiveRecord::Migration::CommandRecorderTest",
+      "name": "test_invert_drop_schema",
+      "line": 437,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 439,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [
+            {
+              "__sym": "create_schema"
+            },
+            [
+              "myschema"
+            ],
+            null
+          ],
+          "value": [
+            {
+              "__sym": "create_schema"
+            },
+            [
+              "myschema"
+            ],
+            null
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/migration/command_recorder_test.rb::ActiveRecord::Migration::CommandRecorderTest#test_invert_drop_table",
+      "class": "ActiveRecord::Migration::CommandRecorderTest",
+      "name": "test_invert_drop_table",
+      "line": 162,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 165,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [
+            {
+              "__sym": "create_table"
+            },
+            [
+              {
+                "__sym": "people_reminders"
+              },
+              {
+                ":id": false
+              }
+            ],
+            {
+              "__opaque": "Proc"
+            }
+          ],
+          "value": [
+            {
+              "__sym": "create_table"
+            },
+            [
+              {
+                "__sym": "people_reminders"
+              },
+              {
+                ":id": false
+              }
+            ],
+            {
+              "__opaque": "Proc"
+            }
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "opaque": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/migration/command_recorder_test.rb::ActiveRecord::Migration::CommandRecorderTest#test_invert_drop_table_with_if_exists",
+      "class": "ActiveRecord::Migration::CommandRecorderTest",
+      "name": "test_invert_drop_table_with_if_exists",
+      "line": 168,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 171,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [
+            {
+              "__sym": "create_table"
+            },
+            [
+              {
+                "__sym": "people_reminders"
+              },
+              {
+                ":id": false
+              }
+            ],
+            {
+              "__opaque": "Proc"
+            }
+          ],
+          "value": [
+            {
+              "__sym": "create_table"
+            },
+            [
+              {
+                "__sym": "people_reminders"
+              },
+              {
+                ":id": false
+              }
+            ],
+            {
+              "__opaque": "Proc"
+            }
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "opaque": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/migration/command_recorder_test.rb::ActiveRecord::Migration::CommandRecorderTest#test_invert_drop_table_with_multiple_tables",
+      "class": "ActiveRecord::Migration::CommandRecorderTest",
+      "name": "test_invert_drop_table_with_multiple_tables",
+      "line": 180,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 181,
+          "occurrence": 0,
+          "kind": "assert_raises",
+          "expected": {
+            "args": [
+              {
+                "__class": "ActiveRecord::IrreversibleMigration"
+              }
+            ],
+            "match": "To avoid mistakes, drop_table is only reversible if given a single table name."
+          },
+          "value": {
+            "__exception": "ActiveRecord::IrreversibleMigration",
+            "message": "\n\nTo avoid mistakes, drop_table is only reversible if given a single table name.\n\n"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": 2
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/migration/command_recorder_test.rb::ActiveRecord::Migration::CommandRecorderTest#test_invert_drop_table_with_multiple_tables_and_block",
+      "class": "ActiveRecord::Migration::CommandRecorderTest",
+      "name": "test_invert_drop_table_with_multiple_tables_and_block",
+      "line": 192,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 195,
+          "occurrence": 0,
+          "kind": "assert_raises",
+          "expected": {
+            "args": [
+              {
+                "__class": "ActiveRecord::IrreversibleMigration"
+              }
+            ],
+            "match": "To avoid mistakes, drop_table is only reversible if given a single table name."
+          },
+          "value": {
+            "__exception": "ActiveRecord::IrreversibleMigration",
+            "message": "\n\nTo avoid mistakes, drop_table is only reversible if given a single table name.\n\n"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": 2
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/migration/command_recorder_test.rb::ActiveRecord::Migration::CommandRecorderTest#test_invert_drop_table_with_multiple_tables_and_options",
+      "class": "ActiveRecord::Migration::CommandRecorderTest",
+      "name": "test_invert_drop_table_with_multiple_tables_and_options",
+      "line": 186,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 187,
+          "occurrence": 0,
+          "kind": "assert_raises",
+          "expected": {
+            "args": [
+              {
+                "__class": "ActiveRecord::IrreversibleMigration"
+              }
+            ],
+            "match": "To avoid mistakes, drop_table is only reversible if given a single table name."
+          },
+          "value": {
+            "__exception": "ActiveRecord::IrreversibleMigration",
+            "message": "\n\nTo avoid mistakes, drop_table is only reversible if given a single table name.\n\n"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": 2
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/migration/command_recorder_test.rb::ActiveRecord::Migration::CommandRecorderTest#test_invert_drop_table_without_a_block_nor_option",
+      "class": "ActiveRecord::Migration::CommandRecorderTest",
+      "name": "test_invert_drop_table_without_a_block_nor_option",
+      "line": 174,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 175,
+          "occurrence": 0,
+          "kind": "assert_raises",
+          "expected": {
+            "args": [
+              {
+                "__class": "ActiveRecord::IrreversibleMigration"
+              }
+            ],
+            "match": "To avoid mistakes, drop_table is only reversible if given options or a block (can be empty)."
+          },
+          "value": {
+            "__exception": "ActiveRecord::IrreversibleMigration",
+            "message": "\n\nTo avoid mistakes, drop_table is only reversible if given options or a block (can be empty).\n\n"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": 2
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/migration/command_recorder_test.rb::ActiveRecord::Migration::CommandRecorderTest#test_invert_drop_virtual_table",
+      "class": "ActiveRecord::Migration::CommandRecorderTest",
+      "name": "test_invert_drop_virtual_table",
+      "line": 630,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 632,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [
+            {
+              "__sym": "create_virtual_table"
+            },
+            [
+              {
+                "__sym": "searchables"
+              },
+              {
+                "__sym": "fts5"
+              },
+              [
+                "title",
+                "content"
+              ]
+            ],
+            null
+          ],
+          "value": [
+            {
+              "__sym": "create_virtual_table"
+            },
+            [
+              {
+                "__sym": "searchables"
+              },
+              {
+                "__sym": "fts5"
+              },
+              [
+                "title",
+                "content"
+              ]
+            ],
+            null
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/migration/command_recorder_test.rb::ActiveRecord::Migration::CommandRecorderTest#test_invert_drop_virtual_table_without_options",
+      "class": "ActiveRecord::Migration::CommandRecorderTest",
+      "name": "test_invert_drop_virtual_table_without_options",
+      "line": 635,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 636,
+          "occurrence": 0,
+          "kind": "assert_raises",
+          "expected": {
+            "args": [
+              {
+                "__class": "ActiveRecord::IrreversibleMigration"
+              }
+            ]
+          },
+          "value": {
+            "__exception": "ActiveRecord::IrreversibleMigration",
+            "message": "\n\ndrop_virtual_table is only reversible if given options.\n\n"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/migration/command_recorder_test.rb::ActiveRecord::Migration::CommandRecorderTest#test_invert_drop_virtual_table_without_values",
+      "class": "ActiveRecord::Migration::CommandRecorderTest",
+      "name": "test_invert_drop_virtual_table_without_values",
+      "line": 641,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 642,
+          "occurrence": 0,
+          "kind": "assert_raises",
+          "expected": {
+            "args": [
+              {
+                "__class": "ActiveRecord::IrreversibleMigration"
+              }
+            ]
+          },
+          "value": {
+            "__exception": "ActiveRecord::IrreversibleMigration",
+            "message": "\n\ndrop_virtual_table is only reversible if given options.\n\n"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/migration/command_recorder_test.rb::ActiveRecord::Migration::CommandRecorderTest#test_invert_enable_extension",
+      "class": "ActiveRecord::Migration::CommandRecorderTest",
+      "name": "test_invert_enable_extension",
+      "line": 422,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 424,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [
+            {
+              "__sym": "disable_extension"
+            },
+            [
+              "uuid-ossp"
+            ],
+            null
+          ],
+          "value": [
+            {
+              "__sym": "disable_extension"
+            },
+            [
+              "uuid-ossp"
+            ],
+            null
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/migration/command_recorder_test.rb::ActiveRecord::Migration::CommandRecorderTest#test_invert_remove_belongs_to_alias",
+      "class": "ActiveRecord::Migration::CommandRecorderTest",
+      "name": "test_invert_remove_belongs_to_alias",
+      "line": 417,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 419,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [
+            {
+              "__sym": "add_reference"
+            },
+            [
+              {
+                "__sym": "table"
+              },
+              {
+                "__sym": "user"
+              }
+            ],
+            null
+          ],
+          "value": [
+            {
+              "__sym": "add_reference"
+            },
+            [
+              {
+                "__sym": "table"
+              },
+              {
+                "__sym": "user"
+              }
+            ],
+            null
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/migration/command_recorder_test.rb::ActiveRecord::Migration::CommandRecorderTest#test_invert_remove_check_constraint",
+      "class": "ActiveRecord::Migration::CommandRecorderTest",
+      "name": "test_invert_remove_check_constraint",
+      "line": 534,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 536,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [
+            {
+              "__sym": "add_check_constraint"
+            },
+            [
+              {
+                "__sym": "dogs"
+              },
+              "speed > 0",
+              {
+                ":name": "speed_check"
+              }
+            ],
+            null
+          ],
+          "value": [
+            {
+              "__sym": "add_check_constraint"
+            },
+            [
+              {
+                "__sym": "dogs"
+              },
+              "speed > 0",
+              {
+                ":name": "speed_check"
+              }
+            ],
+            null
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/migration/command_recorder_test.rb::ActiveRecord::Migration::CommandRecorderTest#test_invert_remove_check_constraint_if_exists",
+      "class": "ActiveRecord::Migration::CommandRecorderTest",
+      "name": "test_invert_remove_check_constraint_if_exists",
+      "line": 545,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 547,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [
+            {
+              "__sym": "add_check_constraint"
+            },
+            [
+              {
+                "__sym": "dogs"
+              },
+              "speed > 0",
+              {
+                ":name": "speed_check",
+                ":if_not_exists": true
+              }
+            ],
+            null
+          ],
+          "value": [
+            {
+              "__sym": "add_check_constraint"
+            },
+            [
+              {
+                "__sym": "dogs"
+              },
+              "speed > 0",
+              {
+                ":name": "speed_check",
+                ":if_not_exists": true
+              }
+            ],
+            null
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/migration/command_recorder_test.rb::ActiveRecord::Migration::CommandRecorderTest#test_invert_remove_check_constraint_without_expression",
+      "class": "ActiveRecord::Migration::CommandRecorderTest",
+      "name": "test_invert_remove_check_constraint_without_expression",
+      "line": 539,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 540,
+          "occurrence": 0,
+          "kind": "assert_raises",
+          "expected": {
+            "args": [
+              {
+                "__class": "ActiveRecord::IrreversibleMigration"
+              }
+            ]
+          },
+          "value": {
+            "__exception": "ActiveRecord::IrreversibleMigration",
+            "message": "\n\nremove_check_constraint is only reversible if given an expression.\n\n"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/migration/command_recorder_test.rb::ActiveRecord::Migration::CommandRecorderTest#test_invert_remove_column",
+      "class": "ActiveRecord::Migration::CommandRecorderTest",
+      "name": "test_invert_remove_column",
+      "line": 292,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 294,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [
+            {
+              "__sym": "add_column"
+            },
+            [
+              {
+                "__sym": "table"
+              },
+              {
+                "__sym": "column"
+              },
+              {
+                "__sym": "type"
+              },
+              {
+              }
+            ],
+            null
+          ],
+          "value": [
+            {
+              "__sym": "add_column"
+            },
+            [
+              {
+                "__sym": "table"
+              },
+              {
+                "__sym": "column"
+              },
+              {
+                "__sym": "type"
+              },
+              {
+              }
+            ],
+            null
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/migration/command_recorder_test.rb::ActiveRecord::Migration::CommandRecorderTest#test_invert_remove_column_with_options_but_no_type",
+      "class": "ActiveRecord::Migration::CommandRecorderTest",
+      "name": "test_invert_remove_column_with_options_but_no_type",
+      "line": 303,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 304,
+          "occurrence": 0,
+          "kind": "assert_raises",
+          "expected": {
+            "args": [
+              {
+                "__class": "ActiveRecord::IrreversibleMigration"
+              }
+            ]
+          },
+          "value": {
+            "__exception": "ActiveRecord::IrreversibleMigration",
+            "message": "\n\nremove_column is only reversible if given a type.\n\n"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/migration/command_recorder_test.rb::ActiveRecord::Migration::CommandRecorderTest#test_invert_remove_column_without_type",
+      "class": "ActiveRecord::Migration::CommandRecorderTest",
+      "name": "test_invert_remove_column_without_type",
+      "line": 297,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 298,
+          "occurrence": 0,
+          "kind": "assert_raises",
+          "expected": {
+            "args": [
+              {
+                "__class": "ActiveRecord::IrreversibleMigration"
+              }
+            ]
+          },
+          "value": {
+            "__exception": "ActiveRecord::IrreversibleMigration",
+            "message": "\n\nremove_column is only reversible if given a type.\n\n"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/migration/command_recorder_test.rb::ActiveRecord::Migration::CommandRecorderTest#test_invert_remove_foreign_key",
+      "class": "ActiveRecord::Migration::CommandRecorderTest",
+      "name": "test_invert_remove_foreign_key",
+      "line": 447,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 449,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [
+            {
+              "__sym": "add_foreign_key"
+            },
+            [
+              {
+                "__sym": "dogs"
+              },
+              {
+                "__sym": "people"
+              }
+            ]
+          ],
+          "value": [
+            {
+              "__sym": "add_foreign_key"
+            },
+            [
+              {
+                "__sym": "dogs"
+              },
+              {
+                "__sym": "people"
+              }
+            ]
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/migration/command_recorder_test.rb::ActiveRecord::Migration::CommandRecorderTest#test_invert_remove_foreign_key_if_exists",
+      "class": "ActiveRecord::Migration::CommandRecorderTest",
+      "name": "test_invert_remove_foreign_key_if_exists",
+      "line": 462,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 464,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [
+            {
+              "__sym": "add_foreign_key"
+            },
+            [
+              {
+                "__sym": "dogs"
+              },
+              {
+                "__sym": "people"
+              },
+              {
+                ":if_not_exists": true
+              }
+            ]
+          ],
+          "value": [
+            {
+              "__sym": "add_foreign_key"
+            },
+            [
+              {
+                "__sym": "dogs"
+              },
+              {
+                "__sym": "people"
+              },
+              {
+                ":if_not_exists": true
+              }
+            ]
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/migration/command_recorder_test.rb::ActiveRecord::Migration::CommandRecorderTest#test_invert_remove_foreign_key_is_irreversible_without_to_table",
+      "class": "ActiveRecord::Migration::CommandRecorderTest",
+      "name": "test_invert_remove_foreign_key_is_irreversible_without_to_table",
+      "line": 500,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 501,
+          "occurrence": 0,
+          "kind": "assert_raises",
+          "expected": {
+            "args": [
+              {
+                "__class": "ActiveRecord::IrreversibleMigration"
+              }
+            ]
+          },
+          "value": {
+            "__exception": "ActiveRecord::IrreversibleMigration",
+            "message": "\n\nremove_foreign_key is only reversible if given a second table\n\n"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            }
+          ]
+        },
+        {
+          "line": 505,
+          "occurrence": 0,
+          "kind": "assert_raises",
+          "expected": {
+            "args": [
+              {
+                "__class": "ActiveRecord::IrreversibleMigration"
+              }
+            ]
+          },
+          "value": {
+            "__exception": "ActiveRecord::IrreversibleMigration",
+            "message": "\n\nremove_foreign_key is only reversible if given a second table\n\n"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 509,
+          "occurrence": 0,
+          "kind": "assert_raises",
+          "expected": {
+            "args": [
+              {
+                "__class": "ActiveRecord::IrreversibleMigration"
+              }
+            ]
+          },
+          "value": {
+            "__exception": "ActiveRecord::IrreversibleMigration",
+            "message": "\n\nremove_foreign_key is only reversible if given a second table\n\n"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/migration/command_recorder_test.rb::ActiveRecord::Migration::CommandRecorderTest#test_invert_remove_foreign_key_with_column",
+      "class": "ActiveRecord::Migration::CommandRecorderTest",
+      "name": "test_invert_remove_foreign_key_with_column",
+      "line": 457,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 459,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [
+            {
+              "__sym": "add_foreign_key"
+            },
+            [
+              {
+                "__sym": "dogs"
+              },
+              {
+                "__sym": "people"
+              },
+              {
+                ":column": "owner_id"
+              }
+            ]
+          ],
+          "value": [
+            {
+              "__sym": "add_foreign_key"
+            },
+            [
+              {
+                "__sym": "dogs"
+              },
+              {
+                "__sym": "people"
+              },
+              {
+                ":column": "owner_id"
+              }
+            ]
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/migration/command_recorder_test.rb::ActiveRecord::Migration::CommandRecorderTest#test_invert_remove_foreign_key_with_column_and_name",
+      "class": "ActiveRecord::Migration::CommandRecorderTest",
+      "name": "test_invert_remove_foreign_key_with_column_and_name",
+      "line": 472,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 474,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [
+            {
+              "__sym": "add_foreign_key"
+            },
+            [
+              {
+                "__sym": "dogs"
+              },
+              {
+                "__sym": "people"
+              },
+              {
+                ":column": "owner_id",
+                ":name": "fk"
+              }
+            ]
+          ],
+          "value": [
+            {
+              "__sym": "add_foreign_key"
+            },
+            [
+              {
+                "__sym": "dogs"
+              },
+              {
+                "__sym": "people"
+              },
+              {
+                ":column": "owner_id",
+                ":name": "fk"
+              }
+            ]
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/migration/command_recorder_test.rb::ActiveRecord::Migration::CommandRecorderTest#test_invert_remove_foreign_key_with_on_delete_on_update",
+      "class": "ActiveRecord::Migration::CommandRecorderTest",
+      "name": "test_invert_remove_foreign_key_with_on_delete_on_update",
+      "line": 487,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 489,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [
+            {
+              "__sym": "add_foreign_key"
+            },
+            [
+              {
+                "__sym": "dogs"
+              },
+              {
+                "__sym": "people"
+              },
+              {
+                ":on_delete": {
+                  "__sym": "nullify"
+                },
+                ":on_update": {
+                  "__sym": "cascade"
+                }
+              }
+            ]
+          ],
+          "value": [
+            {
+              "__sym": "add_foreign_key"
+            },
+            [
+              {
+                "__sym": "dogs"
+              },
+              {
+                "__sym": "people"
+              },
+              {
+                ":on_delete": {
+                  "__sym": "nullify"
+                },
+                ":on_update": {
+                  "__sym": "cascade"
+                }
+              }
+            ]
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/migration/command_recorder_test.rb::ActiveRecord::Migration::CommandRecorderTest#test_invert_remove_foreign_key_with_primary_key",
+      "class": "ActiveRecord::Migration::CommandRecorderTest",
+      "name": "test_invert_remove_foreign_key_with_primary_key",
+      "line": 477,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 479,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [
+            {
+              "__sym": "add_foreign_key"
+            },
+            [
+              {
+                "__sym": "dogs"
+              },
+              {
+                "__sym": "people"
+              },
+              {
+                ":primary_key": "person_id"
+              }
+            ]
+          ],
+          "value": [
+            {
+              "__sym": "add_foreign_key"
+            },
+            [
+              {
+                "__sym": "dogs"
+              },
+              {
+                "__sym": "people"
+              },
+              {
+                ":primary_key": "person_id"
+              }
+            ]
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/migration/command_recorder_test.rb::ActiveRecord::Migration::CommandRecorderTest#test_invert_remove_foreign_key_with_primary_key_and_to_table_in_options",
+      "class": "ActiveRecord::Migration::CommandRecorderTest",
+      "name": "test_invert_remove_foreign_key_with_primary_key_and_to_table_in_options",
+      "line": 482,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 484,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [
+            {
+              "__sym": "add_foreign_key"
+            },
+            [
+              {
+                "__sym": "dogs"
+              },
+              {
+                "__sym": "people"
+              },
+              {
+                ":primary_key": "uuid"
+              }
+            ]
+          ],
+          "value": [
+            {
+              "__sym": "add_foreign_key"
+            },
+            [
+              {
+                "__sym": "dogs"
+              },
+              {
+                "__sym": "people"
+              },
+              {
+                ":primary_key": "uuid"
+              }
+            ]
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/migration/command_recorder_test.rb::ActiveRecord::Migration::CommandRecorderTest#test_invert_remove_foreign_key_with_to_table_in_options",
+      "class": "ActiveRecord::Migration::CommandRecorderTest",
+      "name": "test_invert_remove_foreign_key_with_to_table_in_options",
+      "line": 492,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 494,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [
+            {
+              "__sym": "add_foreign_key"
+            },
+            [
+              {
+                "__sym": "dogs"
+              },
+              {
+                "__sym": "people"
+              }
+            ]
+          ],
+          "value": [
+            {
+              "__sym": "add_foreign_key"
+            },
+            [
+              {
+                "__sym": "dogs"
+              },
+              {
+                "__sym": "people"
+              }
+            ]
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            }
+          ]
+        },
+        {
+          "line": 497,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [
+            {
+              "__sym": "add_foreign_key"
+            },
+            [
+              {
+                "__sym": "dogs"
+              },
+              {
+                "__sym": "people"
+              },
+              {
+                ":column": {
+                  "__sym": "owner_id"
+                }
+              }
+            ]
+          ],
+          "value": [
+            {
+              "__sym": "add_foreign_key"
+            },
+            [
+              {
+                "__sym": "dogs"
+              },
+              {
+                "__sym": "people"
+              },
+              {
+                ":column": {
+                  "__sym": "owner_id"
+                }
+              }
+            ]
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/migration/command_recorder_test.rb::ActiveRecord::Migration::CommandRecorderTest#test_invert_remove_index",
+      "class": "ActiveRecord::Migration::CommandRecorderTest",
+      "name": "test_invert_remove_index",
+      "line": 351,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 353,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [
+            {
+              "__sym": "add_index"
+            },
+            [
+              {
+                "__sym": "table"
+              },
+              {
+                "__sym": "one"
+              }
+            ]
+          ],
+          "value": [
+            {
+              "__sym": "add_index"
+            },
+            [
+              {
+                "__sym": "table"
+              },
+              {
+                "__sym": "one"
+              }
+            ]
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/migration/command_recorder_test.rb::ActiveRecord::Migration::CommandRecorderTest#test_invert_remove_index_with_column",
+      "class": "ActiveRecord::Migration::CommandRecorderTest",
+      "name": "test_invert_remove_index_with_column",
+      "line": 361,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 363,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [
+            {
+              "__sym": "add_index"
+            },
+            [
+              {
+                "__sym": "table"
+              },
+              [
+                {
+                  "__sym": "one"
+                },
+                {
+                  "__sym": "two"
+                }
+              ],
+              {
+                ":options": true
+              }
+            ]
+          ],
+          "value": [
+            {
+              "__sym": "add_index"
+            },
+            [
+              {
+                "__sym": "table"
+              },
+              [
+                {
+                  "__sym": "one"
+                },
+                {
+                  "__sym": "two"
+                }
+              ],
+              {
+                ":options": true
+              }
+            ]
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/migration/command_recorder_test.rb::ActiveRecord::Migration::CommandRecorderTest#test_invert_remove_index_with_name",
+      "class": "ActiveRecord::Migration::CommandRecorderTest",
+      "name": "test_invert_remove_index_with_name",
+      "line": 366,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 368,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [
+            {
+              "__sym": "add_index"
+            },
+            [
+              {
+                "__sym": "table"
+              },
+              [
+                {
+                  "__sym": "one"
+                },
+                {
+                  "__sym": "two"
+                }
+              ],
+              {
+                ":name": "new_index"
+              }
+            ]
+          ],
+          "value": [
+            {
+              "__sym": "add_index"
+            },
+            [
+              {
+                "__sym": "table"
+              },
+              [
+                {
+                  "__sym": "one"
+                },
+                {
+                  "__sym": "two"
+                }
+              ],
+              {
+                ":name": "new_index"
+              }
+            ]
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/migration/command_recorder_test.rb::ActiveRecord::Migration::CommandRecorderTest#test_invert_remove_index_with_no_column",
+      "class": "ActiveRecord::Migration::CommandRecorderTest",
+      "name": "test_invert_remove_index_with_no_column",
+      "line": 376,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 377,
+          "occurrence": 0,
+          "kind": "assert_raises",
+          "expected": {
+            "args": [
+              {
+                "__class": "ActiveRecord::IrreversibleMigration"
+              }
+            ]
+          },
+          "value": {
+            "__exception": "ActiveRecord::IrreversibleMigration",
+            "message": "\n\nremove_index is only reversible if given a :column option.\n\n"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/migration/command_recorder_test.rb::ActiveRecord::Migration::CommandRecorderTest#test_invert_remove_index_with_no_special_options",
+      "class": "ActiveRecord::Migration::CommandRecorderTest",
+      "name": "test_invert_remove_index_with_no_special_options",
+      "line": 371,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 373,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [
+            {
+              "__sym": "add_index"
+            },
+            [
+              {
+                "__sym": "table"
+              },
+              [
+                {
+                  "__sym": "one"
+                },
+                {
+                  "__sym": "two"
+                }
+              ]
+            ]
+          ],
+          "value": [
+            {
+              "__sym": "add_index"
+            },
+            [
+              {
+                "__sym": "table"
+              },
+              [
+                {
+                  "__sym": "one"
+                },
+                {
+                  "__sym": "two"
+                }
+              ]
+            ]
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/migration/command_recorder_test.rb::ActiveRecord::Migration::CommandRecorderTest#test_invert_remove_index_with_positional_column",
+      "class": "ActiveRecord::Migration::CommandRecorderTest",
+      "name": "test_invert_remove_index_with_positional_column",
+      "line": 356,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 358,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [
+            {
+              "__sym": "add_index"
+            },
+            [
+              {
+                "__sym": "table"
+              },
+              [
+                {
+                  "__sym": "one"
+                },
+                {
+                  "__sym": "two"
+                }
+              ],
+              {
+                ":options": true
+              }
+            ]
+          ],
+          "value": [
+            {
+              "__sym": "add_index"
+            },
+            [
+              {
+                "__sym": "table"
+              },
+              [
+                {
+                  "__sym": "one"
+                },
+                {
+                  "__sym": "two"
+                }
+              ],
+              {
+                ":options": true
+              }
+            ]
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/migration/command_recorder_test.rb::ActiveRecord::Migration::CommandRecorderTest#test_invert_remove_reference",
+      "class": "ActiveRecord::Migration::CommandRecorderTest",
+      "name": "test_invert_remove_reference",
+      "line": 407,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 409,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [
+            {
+              "__sym": "add_reference"
+            },
+            [
+              {
+                "__sym": "table"
+              },
+              {
+                "__sym": "taggable"
+              },
+              {
+                ":polymorphic": true
+              }
+            ],
+            null
+          ],
+          "value": [
+            {
+              "__sym": "add_reference"
+            },
+            [
+              {
+                "__sym": "table"
+              },
+              {
+                "__sym": "taggable"
+              },
+              {
+                ":polymorphic": true
+              }
+            ],
+            null
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/migration/command_recorder_test.rb::ActiveRecord::Migration::CommandRecorderTest#test_invert_remove_reference_with_index_and_foreign_key",
+      "class": "ActiveRecord::Migration::CommandRecorderTest",
+      "name": "test_invert_remove_reference_with_index_and_foreign_key",
+      "line": 412,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 414,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [
+            {
+              "__sym": "add_reference"
+            },
+            [
+              {
+                "__sym": "table"
+              },
+              {
+                "__sym": "taggable"
+              },
+              {
+                ":index": true,
+                ":foreign_key": true
+              }
+            ],
+            null
+          ],
+          "value": [
+            {
+              "__sym": "add_reference"
+            },
+            [
+              {
+                "__sym": "table"
+              },
+              {
+                "__sym": "taggable"
+              },
+              {
+                ":index": true,
+                ":foreign_key": true
+              }
+            ],
+            null
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/migration/command_recorder_test.rb::ActiveRecord::Migration::CommandRecorderTest#test_invert_remove_timestamps",
+      "class": "ActiveRecord::Migration::CommandRecorderTest",
+      "name": "test_invert_remove_timestamps",
+      "line": 392,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 394,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [
+            {
+              "__sym": "add_timestamps"
+            },
+            [
+              {
+                "__sym": "table"
+              },
+              {
+                ":null": true
+              }
+            ],
+            null
+          ],
+          "value": [
+            {
+              "__sym": "add_timestamps"
+            },
+            [
+              {
+                "__sym": "table"
+              },
+              {
+                ":null": true
+              }
+            ],
+            null
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/migration/command_recorder_test.rb::ActiveRecord::Migration::CommandRecorderTest#test_invert_remove_unique_constraint_constraint",
+      "class": "ActiveRecord::Migration::CommandRecorderTest",
+      "name": "test_invert_remove_unique_constraint_constraint",
+      "line": 556,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 558,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [
+            {
+              "__sym": "add_unique_constraint"
+            },
+            [
+              {
+                "__sym": "dogs"
+              },
+              [
+                "speed"
+              ],
+              {
+                ":deferrable": {
+                  "__sym": "deferred"
+                },
+                ":name": "uniq_speed"
+              }
+            ],
+            null
+          ],
+          "value": [
+            {
+              "__sym": "add_unique_constraint"
+            },
+            [
+              {
+                "__sym": "dogs"
+              },
+              [
+                "speed"
+              ],
+              {
+                ":deferrable": {
+                  "__sym": "deferred"
+                },
+                ":name": "uniq_speed"
+              }
+            ],
+            null
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/migration/command_recorder_test.rb::ActiveRecord::Migration::CommandRecorderTest#test_invert_remove_unique_constraint_constraint_without_columns",
+      "class": "ActiveRecord::Migration::CommandRecorderTest",
+      "name": "test_invert_remove_unique_constraint_constraint_without_columns",
+      "line": 566,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 567,
+          "occurrence": 0,
+          "kind": "assert_raises",
+          "expected": {
+            "args": [
+              {
+                "__class": "ActiveRecord::IrreversibleMigration"
+              }
+            ]
+          },
+          "value": {
+            "__exception": "ActiveRecord::IrreversibleMigration",
+            "message": "\n\nremove_unique_constraint is only reversible if given an column_name.\n\n"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/migration/command_recorder_test.rb::ActiveRecord::Migration::CommandRecorderTest#test_invert_remove_unique_constraint_constraint_without_options",
+      "class": "ActiveRecord::Migration::CommandRecorderTest",
+      "name": "test_invert_remove_unique_constraint_constraint_without_options",
+      "line": 561,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 563,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [
+            {
+              "__sym": "add_unique_constraint"
+            },
+            [
+              {
+                "__sym": "dogs"
+              },
+              [
+                "speed"
+              ]
+            ],
+            null
+          ],
+          "value": [
+            {
+              "__sym": "add_unique_constraint"
+            },
+            [
+              {
+                "__sym": "dogs"
+              },
+              [
+                "speed"
+              ]
+            ],
+            null
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/migration/command_recorder_test.rb::ActiveRecord::Migration::CommandRecorderTest#test_invert_rename_column",
+      "class": "ActiveRecord::Migration::CommandRecorderTest",
+      "name": "test_invert_rename_column",
+      "line": 309,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 311,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [
+            {
+              "__sym": "rename_column"
+            },
+            [
+              {
+                "__sym": "table"
+              },
+              {
+                "__sym": "new"
+              },
+              {
+                "__sym": "old"
+              }
+            ]
+          ],
+          "value": [
+            {
+              "__sym": "rename_column"
+            },
+            [
+              {
+                "__sym": "table"
+              },
+              {
+                "__sym": "new"
+              },
+              {
+                "__sym": "old"
+              }
+            ]
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/migration/command_recorder_test.rb::ActiveRecord::Migration::CommandRecorderTest#test_invert_rename_enum",
+      "class": "ActiveRecord::Migration::CommandRecorderTest",
+      "name": "test_invert_rename_enum",
+      "line": 592,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 594,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [
+            {
+              "__sym": "rename_enum"
+            },
+            [
+              {
+                "__sym": "breed"
+              },
+              {
+                "__sym": "dog_breed"
+              }
+            ]
+          ],
+          "value": [
+            {
+              "__sym": "rename_enum"
+            },
+            [
+              {
+                "__sym": "breed"
+              },
+              {
+                "__sym": "dog_breed"
+              }
+            ]
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/migration/command_recorder_test.rb::ActiveRecord::Migration::CommandRecorderTest#test_invert_rename_enum_value",
+      "class": "ActiveRecord::Migration::CommandRecorderTest",
+      "name": "test_invert_rename_enum_value",
+      "line": 608,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 610,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [
+            {
+              "__sym": "rename_enum_value"
+            },
+            [
+              {
+                "__sym": "dog_breed"
+              },
+              {
+                ":from": {
+                  "__sym": "beagle"
+                },
+                ":to": {
+                  "__sym": "retriever"
+                }
+              }
+            ]
+          ],
+          "value": [
+            {
+              "__sym": "rename_enum_value"
+            },
+            [
+              {
+                "__sym": "dog_breed"
+              },
+              {
+                ":from": {
+                  "__sym": "beagle"
+                },
+                ":to": {
+                  "__sym": "retriever"
+                }
+              }
+            ]
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/migration/command_recorder_test.rb::ActiveRecord::Migration::CommandRecorderTest#test_invert_rename_enum_value_without_from",
+      "class": "ActiveRecord::Migration::CommandRecorderTest",
+      "name": "test_invert_rename_enum_value_without_from",
+      "line": 613,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 614,
+          "occurrence": 0,
+          "kind": "assert_raises",
+          "expected": {
+            "args": [
+              {
+                "__class": "ActiveRecord::IrreversibleMigration"
+              }
+            ]
+          },
+          "value": {
+            "__exception": "ActiveRecord::IrreversibleMigration",
+            "message": "\n\nrename_enum_value is only reversible if given a :from and :to option.\n\n"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/migration/command_recorder_test.rb::ActiveRecord::Migration::CommandRecorderTest#test_invert_rename_enum_value_without_to",
+      "class": "ActiveRecord::Migration::CommandRecorderTest",
+      "name": "test_invert_rename_enum_value_without_to",
+      "line": 619,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 620,
+          "occurrence": 0,
+          "kind": "assert_raises",
+          "expected": {
+            "args": [
+              {
+                "__class": "ActiveRecord::IrreversibleMigration"
+              }
+            ]
+          },
+          "value": {
+            "__exception": "ActiveRecord::IrreversibleMigration",
+            "message": "\n\nrename_enum_value is only reversible if given a :from and :to option.\n\n"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/migration/command_recorder_test.rb::ActiveRecord::Migration::CommandRecorderTest#test_invert_rename_enum_with_to_option",
+      "class": "ActiveRecord::Migration::CommandRecorderTest",
+      "name": "test_invert_rename_enum_with_to_option",
+      "line": 597,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 599,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [
+            {
+              "__sym": "rename_enum"
+            },
+            [
+              {
+                "__sym": "breed"
+              },
+              {
+                "__sym": "dog_breed"
+              }
+            ]
+          ],
+          "value": [
+            {
+              "__sym": "rename_enum"
+            },
+            [
+              {
+                "__sym": "breed"
+              },
+              {
+                "__sym": "dog_breed"
+              }
+            ]
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/migration/command_recorder_test.rb::ActiveRecord::Migration::CommandRecorderTest#test_invert_rename_index",
+      "class": "ActiveRecord::Migration::CommandRecorderTest",
+      "name": "test_invert_rename_index",
+      "line": 382,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 384,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [
+            {
+              "__sym": "rename_index"
+            },
+            [
+              {
+                "__sym": "table"
+              },
+              {
+                "__sym": "new"
+              },
+              {
+                "__sym": "old"
+              }
+            ]
+          ],
+          "value": [
+            {
+              "__sym": "rename_index"
+            },
+            [
+              {
+                "__sym": "table"
+              },
+              {
+                "__sym": "new"
+              },
+              {
+                "__sym": "old"
+              }
+            ]
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/migration/command_recorder_test.rb::ActiveRecord::Migration::CommandRecorderTest#test_invert_rename_table",
+      "class": "ActiveRecord::Migration::CommandRecorderTest",
+      "name": "test_invert_rename_table",
+      "line": 216,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 218,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [
+            {
+              "__sym": "rename_table"
+            },
+            [
+              {
+                "__sym": "new"
+              },
+              {
+                "__sym": "old"
+              }
+            ]
+          ],
+          "value": [
+            {
+              "__sym": "rename_table"
+            },
+            [
+              {
+                "__sym": "new"
+              },
+              {
+                "__sym": "old"
+              }
+            ]
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/migration/command_recorder_test.rb::ActiveRecord::Migration::CommandRecorderTest#test_invert_transaction_with_irreversible_inside_is_irreversible",
+      "class": "ActiveRecord::Migration::CommandRecorderTest",
+      "name": "test_invert_transaction_with_irreversible_inside_is_irreversible",
+      "line": 514,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 515,
+          "occurrence": 0,
+          "kind": "assert_raises",
+          "expected": {
+            "args": [
+              {
+                "__class": "ActiveRecord::IrreversibleMigration"
+              }
+            ]
+          },
+          "value": {
+            "__exception": "ActiveRecord::IrreversibleMigration",
+            "message": "\n\nThis migration uses execute, which is not automatically reversible.\nTo make the migration reversible you can either:\n1. Define #up and #down methods in place of the #change method.\n2. Use the #reversible method to define reversible behavior.\n\n\n"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/migration/command_recorder_test.rb::ActiveRecord::Migration::CommandRecorderTest#test_inverted_commands_are_reversed",
+      "class": "ActiveRecord::Migration::CommandRecorderTest",
+      "name": "test_inverted_commands_are_reversed",
+      "line": 62,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 68,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [
+            [
+              {
+                "__sym": "world"
+              }
+            ],
+            [
+              {
+                "__sym": "hello"
+              }
+            ]
+          ],
+          "value": [
+            [
+              {
+                "__sym": "world"
+              }
+            ],
+            [
+              {
+                "__sym": "hello"
+              }
+            ]
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/migration/command_recorder_test.rb::ActiveRecord::Migration::CommandRecorderTest#test_irreversible_commands_raise_exception",
+      "class": "ActiveRecord::Migration::CommandRecorderTest",
+      "name": "test_irreversible_commands_raise_exception",
+      "line": 51,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 52,
+          "occurrence": 0,
+          "kind": "assert_raises",
+          "expected": {
+            "args": [
+              {
+                "__class": "ActiveRecord::IrreversibleMigration"
+              }
+            ]
+          },
+          "value": {
+            "__exception": "ActiveRecord::IrreversibleMigration",
+            "message": "\n\nThis migration uses execute, which is not automatically reversible.\nTo make the migration reversible you can either:\n1. Define #up and #down methods in place of the #change method.\n2. Use the #reversible method to define reversible behavior.\n\n\n"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/migration/command_recorder_test.rb::ActiveRecord::Migration::CommandRecorderTest#test_record",
+      "class": "ActiveRecord::Migration::CommandRecorderTest",
+      "name": "test_record",
+      "line": 57,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 59,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": 1,
+          "value": 1,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/migration/command_recorder_test.rb::ActiveRecord::Migration::CommandRecorderTest#test_respond_to_delegates",
+      "class": "ActiveRecord::Migration::CommandRecorderTest",
+      "name": "test_respond_to_delegates",
+      "line": 13,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 17,
+          "occurrence": 0,
+          "kind": "assert_respond_to",
+          "expected": "america",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/migration/command_recorder_test.rb::ActiveRecord::Migration::CommandRecorderTest#test_revert_order",
+      "class": "ActiveRecord::Migration::CommandRecorderTest",
+      "name": "test_revert_order",
+      "line": 71,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 88,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [
+            [
+              {
+                "__sym": "create_table"
+              },
+              [
+                "apples"
+              ],
+              {
+                "__opaque": "Proc"
+              }
+            ],
+            [
+              {
+                "__sym": "drop_table"
+              },
+              [
+                "elderberries"
+              ],
+              null
+            ],
+            [
+              {
+                "__sym": "create_table"
+              },
+              [
+                "clementines"
+              ],
+              {
+                "__opaque": "Proc"
+              }
+            ],
+            [
+              {
+                "__sym": "create_table"
+              },
+              [
+                "dates"
+              ],
+              null
+            ],
+            [
+              {
+                "__sym": "drop_table"
+              },
+              [
+                "bananas"
+              ],
+              {
+                "__opaque": "Proc"
+              }
+            ],
+            [
+              {
+                "__sym": "drop_table"
+              },
+              [
+                "grapes"
+              ],
+              null
+            ],
+            [
+              {
+                "__sym": "drop_table"
+              },
+              [
+                "figs"
+              ],
+              {
+                "__opaque": "Proc"
+              }
+            ]
+          ],
+          "value": [
+            [
+              {
+                "__sym": "create_table"
+              },
+              [
+                "apples"
+              ],
+              {
+                "__opaque": "Proc"
+              }
+            ],
+            [
+              {
+                "__sym": "drop_table"
+              },
+              [
+                "elderberries"
+              ],
+              null
+            ],
+            [
+              {
+                "__sym": "create_table"
+              },
+              [
+                "clementines"
+              ],
+              {
+                "__opaque": "Proc"
+              }
+            ],
+            [
+              {
+                "__sym": "create_table"
+              },
+              [
+                "dates"
+              ],
+              null
+            ],
+            [
+              {
+                "__sym": "drop_table"
+              },
+              [
+                "bananas"
+              ],
+              {
+                "__opaque": "Proc"
+              }
+            ],
+            [
+              {
+                "__sym": "drop_table"
+              },
+              [
+                "grapes"
+              ],
+              null
+            ],
+            [
+              {
+                "__sym": "drop_table"
+              },
+              [
+                "figs"
+              ],
+              {
+                "__opaque": "Proc"
+              }
+            ]
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "opaque": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/migration/command_recorder_test.rb::ActiveRecord::Migration::CommandRecorderTest#test_send_calls_super",
+      "class": "ActiveRecord::Migration::CommandRecorderTest",
+      "name": "test_send_calls_super",
+      "line": 20,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 21,
+          "occurrence": 0,
+          "kind": "assert_raises",
+          "expected": {
+            "args": [
+              {
+                "__class": "NoMethodError"
+              }
+            ]
+          },
+          "value": {
+            "__exception": "NoMethodError",
+            "message": "undefined method `non_existing_method' for an instance of ActiveRecord::Migration::CommandRecorder"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/migration/command_recorder_test.rb::ActiveRecord::Migration::CommandRecorderTest#test_send_delegates_to_record",
+      "class": "ActiveRecord::Migration::CommandRecorderTest",
+      "name": "test_send_delegates_to_record",
+      "line": 26,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 30,
+          "occurrence": 0,
+          "kind": "assert_respond_to",
+          "expected": "create_table",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            }
+          ]
+        },
+        {
+          "line": 32,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [
+            [
+              {
+                "__sym": "create_table"
+              },
+              [
+                {
+                  "__sym": "horses"
+                }
+              ],
+              null
+            ]
+          ],
+          "value": [
+            [
+              {
+                "__sym": "create_table"
+              },
+              [
+                {
+                  "__sym": "horses"
+                }
+              ],
+              null
+            ]
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/migration/command_recorder_test.rb::ActiveRecord::Migration::CommandRecorderTest#test_unknown_commands_delegate",
+      "class": "ActiveRecord::Migration::CommandRecorderTest",
+      "name": "test_unknown_commands_delegate",
+      "line": 35,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 42,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "bar",
+          "value": "bar",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    }
+  ],
+  "kind": "activerecord",
+  "adapter": "sqlite3",
+  "runs": 2
+}

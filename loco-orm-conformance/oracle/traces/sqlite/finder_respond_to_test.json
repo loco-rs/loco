@@ -1,0 +1,455 @@
+{
+  "file": "test/cases/finder_respond_to_test.rb",
+  "ruby": "3.3.6",
+  "activerecord": "8.1.4.1",
+  "tests": [
+    {
+      "id": "test/cases/finder_respond_to_test.rb::FinderRespondToTest#test_should_not_respond_to_find_by_invalid_method_syntax",
+      "class": "FinderRespondToTest",
+      "name": "test_should_not_respond_to_find_by_invalid_method_syntax",
+      "line": 49,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 50,
+          "occurrence": 0,
+          "kind": "refute_respond_to",
+          "expected": "fail_to_find_by_title",
+          "value": true,
+          "inner": [
+            {
+              "kind": "refute",
+              "value": false
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            }
+          ]
+        },
+        {
+          "line": 51,
+          "occurrence": 0,
+          "kind": "refute_respond_to",
+          "expected": "find_by_title?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "refute",
+              "value": false
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 52,
+          "occurrence": 0,
+          "kind": "refute_respond_to",
+          "expected": "fail_to_find_or_create_by_title",
+          "value": true,
+          "inner": [
+            {
+              "kind": "refute",
+              "value": false
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 53,
+          "occurrence": 0,
+          "kind": "refute_respond_to",
+          "expected": "find_or_create_by_title?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "refute",
+              "value": false
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/finder_respond_to_test.rb::FinderRespondToTest#test_should_not_respond_to_find_by_one_missing_attribute",
+      "class": "FinderRespondToTest",
+      "name": "test_should_not_respond_to_find_by_one_missing_attribute",
+      "line": 45,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 46,
+          "occurrence": 0,
+          "kind": "refute_respond_to",
+          "expected": "find_by_undertitle",
+          "value": true,
+          "inner": [
+            {
+              "kind": "refute",
+              "value": false
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/finder_respond_to_test.rb::FinderRespondToTest#test_should_preserve_normal_respond_to_behavior_and_respond_to_newly_added_method",
+      "class": "FinderRespondToTest",
+      "name": "test_should_preserve_normal_respond_to_behavior_and_respond_to_newly_added_method",
+      "line": 14,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 16,
+          "occurrence": 0,
+          "kind": "assert_respond_to",
+          "expected": "method_added_for_finder_respond_to_test",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/finder_respond_to_test.rb::FinderRespondToTest#test_should_preserve_normal_respond_to_behavior_and_respond_to_standard_object_method",
+      "class": "FinderRespondToTest",
+      "name": "test_should_preserve_normal_respond_to_behavior_and_respond_to_standard_object_method",
+      "line": 21,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 22,
+          "occurrence": 0,
+          "kind": "assert_respond_to",
+          "expected": "to_s",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/finder_respond_to_test.rb::FinderRespondToTest#test_should_preserve_normal_respond_to_behavior_on_base",
+      "class": "FinderRespondToTest",
+      "name": "test_should_preserve_normal_respond_to_behavior_on_base",
+      "line": 9,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 10,
+          "occurrence": 0,
+          "kind": "assert_respond_to",
+          "expected": "new",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            }
+          ],
+          "statements_volatile": true
+        },
+        {
+          "line": 11,
+          "occurrence": 0,
+          "kind": "refute_respond_to",
+          "expected": "find_by_something",
+          "value": true,
+          "inner": [
+            {
+              "kind": "refute",
+              "value": false
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/finder_respond_to_test.rb::FinderRespondToTest#test_should_respond_to_find_all_by_an_aliased_attribute",
+      "class": "FinderRespondToTest",
+      "name": "test_should_respond_to_find_all_by_an_aliased_attribute",
+      "line": 40,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 42,
+          "occurrence": 0,
+          "kind": "assert_respond_to",
+          "expected": "find_by_heading",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/finder_respond_to_test.rb::FinderRespondToTest#test_should_respond_to_find_by_one_attribute_before_caching",
+      "class": "FinderRespondToTest",
+      "name": "test_should_respond_to_find_by_one_attribute_before_caching",
+      "line": 25,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 27,
+          "occurrence": 0,
+          "kind": "assert_respond_to",
+          "expected": "find_by_title",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/finder_respond_to_test.rb::FinderRespondToTest#test_should_respond_to_find_by_two_attributes",
+      "class": "FinderRespondToTest",
+      "name": "test_should_respond_to_find_by_two_attributes",
+      "line": 35,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 37,
+          "occurrence": 0,
+          "kind": "assert_respond_to",
+          "expected": "find_by_title_and_author_name",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/finder_respond_to_test.rb::FinderRespondToTest#test_should_respond_to_find_by_with_bang",
+      "class": "FinderRespondToTest",
+      "name": "test_should_respond_to_find_by_with_bang",
+      "line": 30,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 32,
+          "occurrence": 0,
+          "kind": "assert_respond_to",
+          "expected": "find_by_title!",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN immediate TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "PRAGMA foreign_keys",
+              "name": null
+            },
+            {
+              "sql": "PRAGMA defer_foreign_keys",
+              "name": null
+            },
+            {
+              "sql": "PRAGMA defer_foreign_keys = ON",
+              "name": null
+            },
+            {
+              "sql": "PRAGMA foreign_keys = OFF",
+              "name": null
+            },
+            {
+              "sql": "DELETE FROM \"topics\";\nINSERT INTO \"topics\" (\"id\", \"title\", \"author_name\", \"author_email_address\", \"written_on\", \"bonus_time\", \"last_read\", \"content\", \"important\", \"binary_content\", \"approved\", \"replies_count\", \"unique_replies_count\", \"parent_id\", \"parent_title\", \"type\", \"group\", \"created_at\", \"updated_at\") VALUES (1, 'The First Topic', 'David', 'david@loudthinking.com', '2003-07-16 14:28:11.223300', '2000-01-01 14:28:00', '2004-04-15', '--- Have a nice day\n...\n', NULL, NULL, FALSE, 1, '0', NULL, NULL, NULL, NULL, '2026-12-02 16:56:53.435651', '2026-12-02 16:56:53.435651'), (2, 'The Second Topic of the day', 'Mary', NULL, '2004-07-15 14:28:00.009900', NULL, NULL, '--- Have a nice day\n...\n', NULL, NULL, TRUE, 0, '0', 1, NULL, 'Reply', NULL, '2026-12-02 16:56:53.435651', '2026-12-02 16:56:53.435651'), (3, 'The Third Topic of the day', 'Carl', NULL, '2012-08-12 20:24:22.129346', NULL, NULL, '--- I''m a troll\n...\n', NULL, NULL, TRUE, 1, '0', NULL, NULL, NULL, NULL, '2026-12-02 16:56:53.435651', '2026-12-02 16:56:53.435651'), (4, 'The Fourth Topic of the day', 'Carl', NULL, '2006-07-15 14:28:00.009900', NULL, NULL, '--- Why not?\n...\n', NULL, NULL, TRUE, '0', '0', 3, NULL, 'Reply', NULL, '2026-12-02 16:56:53.435651', '2026-12-02 16:56:53.435651'), (5, 'The Fifth Topic of the day', 'Jason', NULL, '2013-07-13 11:11:00.009900', NULL, NULL, '--- Omakase\n...\n', NULL, NULL, TRUE, '0', '0', NULL, NULL, NULL, NULL, '2026-12-02 16:56:53.435651', '2026-12-02 16:56:53.435651')",
+              "name": "Fixtures Load"
+            },
+            {
+              "sql": "PRAGMA defer_foreign_keys = 0",
+              "name": null
+            },
+            {
+              "sql": "PRAGMA foreign_keys = 1",
+              "name": null
+            },
+            {
+              "sql": "COMMIT TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            }
+          ],
+          "statements_volatile": true
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 5
+    }
+  ],
+  "kind": "activerecord",
+  "adapter": "sqlite3",
+  "runs": 2
+}

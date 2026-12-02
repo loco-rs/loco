@@ -4,6 +4,7 @@ source "https://rubygems.org"
 
 gem "activerecord", "8.1.4.1"
 gem "activejob", "8.1.4.1"      # activerecord/test/activejob/helper, a few cases require it
+gem "railties", "8.1.4.1"     # provides minitest/rails_plugin, loaded by active_support/testing/autorun
 gem "sqlite3", "2.9.4"
 gem "pg", "~> 1.6"
 # mysql2 0.5.6 does not build here: no libmysqlclient/libmariadb headers (mkmf fails

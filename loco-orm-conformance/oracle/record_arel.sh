@@ -10,6 +10,7 @@ OUT="$HERE/traces/arel"
 WORK="${ORACLE_WORK:-$HERE/scratch}/arel"
 rm -rf "$OUT" "$WORK"; mkdir -p "$OUT" "$WORK/run1" "$WORK/run2"
 cd "$WORK"
+export LANG=C.UTF-8 LC_ALL=C.UTF-8
 for run in run1 run2; do
   BUNDLE_GEMFILE="$HERE/Gemfile" ORACLE_OUT="$WORK/$run" ORACLE_AR_ROOT="$AR" \
     bundle exec ruby -I"$AR/test" "$HERE/bin/run_arel.rb" > "$WORK/$run.log" 2>&1 || true

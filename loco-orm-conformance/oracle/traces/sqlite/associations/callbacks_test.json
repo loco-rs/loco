@@ -1,0 +1,3080 @@
+{
+  "file": "test/cases/associations/callbacks_test.rb",
+  "ruby": "3.3.6",
+  "activerecord": "8.1.4.1",
+  "tests": [
+    {
+      "id": "test/cases/associations/callbacks_test.rb::AssociationCallbacksTest#test_adding_macro_callbacks",
+      "class": "AssociationCallbacksTest",
+      "name": "test_adding_macro_callbacks",
+      "line": 21,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 18,
+          "occurrence": 0,
+          "kind": "assert_empty",
+          "value": [
+
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"authors\".* FROM \"authors\" WHERE \"authors\".\"id\" = ? LIMIT ?",
+              "name": "Author Load",
+              "binds": [
+                1,
+                1
+              ]
+            },
+            {
+              "sql": "SELECT \"posts\".* FROM \"posts\" WHERE \"posts\".\"id\" = ? LIMIT ?",
+              "name": "Post Load",
+              "binds": [
+                2,
+                1
+              ]
+            },
+            {
+              "sql": "SELECT \"posts\".* FROM \"posts\" WHERE \"posts\".\"id\" = ? LIMIT ?",
+              "name": "Post Load",
+              "binds": [
+                3,
+                1
+              ]
+            }
+          ]
+        },
+        {
+          "line": 23,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [
+            "before_adding2",
+            "after_adding2"
+          ],
+          "value": [
+            "before_adding2",
+            "after_adding2"
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 25,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [
+            "before_adding2",
+            "after_adding2",
+            "before_adding2",
+            "after_adding2"
+          ],
+          "value": [
+            "before_adding2",
+            "after_adding2",
+            "before_adding2",
+            "after_adding2"
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/associations/callbacks_test.rb::AssociationCallbacksTest#test_adding_with_proc_callbacks",
+      "class": "AssociationCallbacksTest",
+      "name": "test_adding_with_proc_callbacks",
+      "line": 29,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 18,
+          "occurrence": 0,
+          "kind": "assert_empty",
+          "value": [
+
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"authors\".* FROM \"authors\" WHERE \"authors\".\"id\" = ? LIMIT ?",
+              "name": "Author Load",
+              "binds": [
+                1,
+                1
+              ]
+            },
+            {
+              "sql": "SELECT \"posts\".* FROM \"posts\" WHERE \"posts\".\"id\" = ? LIMIT ?",
+              "name": "Post Load",
+              "binds": [
+                2,
+                1
+              ]
+            },
+            {
+              "sql": "SELECT \"posts\".* FROM \"posts\" WHERE \"posts\".\"id\" = ? LIMIT ?",
+              "name": "Post Load",
+              "binds": [
+                3,
+                1
+              ]
+            }
+          ]
+        },
+        {
+          "line": 31,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [
+            "before_adding2",
+            "after_adding2"
+          ],
+          "value": [
+            "before_adding2",
+            "after_adding2"
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 33,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [
+            "before_adding2",
+            "after_adding2",
+            "before_adding2",
+            "after_adding2"
+          ],
+          "value": [
+            "before_adding2",
+            "after_adding2",
+            "before_adding2",
+            "after_adding2"
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/associations/callbacks_test.rb::AssociationCallbacksTest#test_dont_add_if_before_callback_raises_exception",
+      "class": "AssociationCallbacksTest",
+      "name": "test_dont_add_if_before_callback_raises_exception",
+      "line": 197,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 18,
+          "occurrence": 0,
+          "kind": "assert_empty",
+          "value": [
+
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"authors\".* FROM \"authors\" WHERE \"authors\".\"id\" = ? LIMIT ?",
+              "name": "Author Load",
+              "binds": [
+                1,
+                1
+              ]
+            },
+            {
+              "sql": "SELECT \"posts\".* FROM \"posts\" WHERE \"posts\".\"id\" = ? LIMIT ?",
+              "name": "Post Load",
+              "binds": [
+                2,
+                1
+              ]
+            },
+            {
+              "sql": "SELECT \"posts\".* FROM \"posts\" WHERE \"posts\".\"id\" = ? LIMIT ?",
+              "name": "Post Load",
+              "binds": [
+                3,
+                1
+              ]
+            }
+          ]
+        },
+        {
+          "line": 198,
+          "occurrence": 0,
+          "kind": "refute_includes",
+          "value": {
+            "__relation": "Post",
+            "unloaded_sql": "SELECT \"posts\".* FROM \"posts\" WHERE \"posts\".\"author_id\" = 1"
+          },
+          "expected": {
+            "__record": "Post",
+            "attributes": {
+              "id": 3,
+              "author_id": 0,
+              "title": "I don't have any comments",
+              "body": "I just don't want to",
+              "type": "Post",
+              "legacy_comments_count": 0,
+              "taggings_with_delete_all_count": 0,
+              "taggings_with_destroy_count": 0,
+              "tags_count": 0,
+              "indestructible_tags_count": 0,
+              "tags_with_destroy_count": 0,
+              "tags_with_nullify_count": 0,
+              "deleted_at": null
+            }
+          },
+          "inner": [
+            {
+              "kind": "refute_operator",
+              "value": {
+                "__relation": "Post",
+                "unloaded_sql": "SELECT \"posts\".* FROM \"posts\" WHERE \"posts\".\"author_id\" = 1"
+              }
+            },
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "refute",
+              "value": false
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "SELECT 1 AS one FROM \"posts\" WHERE \"posts\".\"author_id\" = ? AND \"posts\".\"id\" = ? LIMIT ?",
+              "name": "Post Exists?",
+              "binds": [
+                1,
+                3,
+                1
+              ]
+            }
+          ]
+        },
+        {
+          "line": 203,
+          "occurrence": 0,
+          "kind": "assert_empty",
+          "value": [
+
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 204,
+          "occurrence": 0,
+          "kind": "refute_includes",
+          "value": {
+            "__relation": "Post",
+            "unloaded_sql": "SELECT \"posts\".* FROM \"posts\" WHERE \"posts\".\"author_id\" = 1"
+          },
+          "expected": {
+            "__record": "Post",
+            "attributes": {
+              "id": 3,
+              "author_id": 0,
+              "title": "I don't have any comments",
+              "body": "I just don't want to",
+              "type": "Post",
+              "legacy_comments_count": 0,
+              "taggings_with_delete_all_count": 0,
+              "taggings_with_destroy_count": 0,
+              "tags_count": 0,
+              "indestructible_tags_count": 0,
+              "tags_with_destroy_count": 0,
+              "tags_with_nullify_count": 0,
+              "deleted_at": null
+            }
+          },
+          "inner": [
+            {
+              "kind": "refute_operator",
+              "value": {
+                "__relation": "Post",
+                "unloaded_sql": "SELECT \"posts\".* FROM \"posts\" WHERE \"posts\".\"author_id\" = 1"
+              }
+            },
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "refute",
+              "value": false
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "SELECT 1 AS one FROM \"posts\" WHERE \"posts\".\"author_id\" = ? AND \"posts\".\"id\" = ? LIMIT ?",
+              "name": "Post Exists?",
+              "binds": [
+                1,
+                3,
+                1
+              ]
+            }
+          ]
+        },
+        {
+          "line": 206,
+          "occurrence": 0,
+          "kind": "refute_includes",
+          "value": {
+            "__relation": "Post",
+            "unloaded_sql": "SELECT \"posts\".* FROM \"posts\" WHERE \"posts\".\"author_id\" = 1"
+          },
+          "expected": {
+            "__record": "Post",
+            "attributes": {
+              "id": 3,
+              "author_id": 0,
+              "title": "I don't have any comments",
+              "body": "I just don't want to",
+              "type": "Post",
+              "legacy_comments_count": 0,
+              "taggings_with_delete_all_count": 0,
+              "taggings_with_destroy_count": 0,
+              "tags_count": 0,
+              "indestructible_tags_count": 0,
+              "tags_with_destroy_count": 0,
+              "tags_with_nullify_count": 0,
+              "deleted_at": null
+            }
+          },
+          "inner": [
+            {
+              "kind": "refute_operator",
+              "value": {
+                "__relation": "Post",
+                "unloaded_sql": "SELECT \"posts\".* FROM \"posts\" WHERE \"posts\".\"author_id\" = 1"
+              }
+            },
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "refute",
+              "value": false
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "SELECT \"authors\".* FROM \"authors\" WHERE \"authors\".\"id\" = ? LIMIT ?",
+              "name": "Author Load",
+              "binds": [
+                1,
+                1
+              ]
+            },
+            {
+              "sql": "SELECT 1 AS one FROM \"posts\" WHERE \"posts\".\"author_id\" = ? AND \"posts\".\"id\" = ? LIMIT ?",
+              "name": "Post Exists?",
+              "binds": [
+                1,
+                3,
+                1
+              ]
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/associations/callbacks_test.rb::AssociationCallbacksTest#test_has_and_belongs_to_many_add_callback",
+      "class": "AssociationCallbacksTest",
+      "name": "test_has_and_belongs_to_many_add_callback",
+      "line": 113,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 18,
+          "occurrence": 0,
+          "kind": "assert_empty",
+          "value": [
+
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"authors\".* FROM \"authors\" WHERE \"authors\".\"id\" = ? LIMIT ?",
+              "name": "Author Load",
+              "binds": [
+                1,
+                1
+              ]
+            },
+            {
+              "sql": "SELECT \"posts\".* FROM \"posts\" WHERE \"posts\".\"id\" = ? LIMIT ?",
+              "name": "Post Load",
+              "binds": [
+                2,
+                1
+              ]
+            },
+            {
+              "sql": "SELECT \"posts\".* FROM \"posts\" WHERE \"posts\".\"id\" = ? LIMIT ?",
+              "name": "Post Load",
+              "binds": [
+                3,
+                1
+              ]
+            }
+          ]
+        },
+        {
+          "line": 116,
+          "occurrence": 0,
+          "kind": "assert_empty",
+          "value": [
+
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "SELECT \"developers\".\"id\", \"developers\".\"name\", \"developers\".\"salary\", \"developers\".\"firm_id\", \"developers\".\"mentor_id\", \"developers\".\"legacy_created_at\", \"developers\".\"legacy_updated_at\", \"developers\".\"legacy_created_on\", \"developers\".\"legacy_updated_on\" FROM \"developers\" WHERE \"developers\".\"id\" = ? LIMIT ?",
+              "name": "Developer Load",
+              "binds": [
+                1,
+                1
+              ]
+            },
+            {
+              "sql": "SELECT \"projects\".* FROM \"projects\" WHERE \"projects\".\"id\" = ? LIMIT ?",
+              "name": "Project Load",
+              "binds": [
+                1,
+                1
+              ]
+            }
+          ]
+        },
+        {
+          "line": 118,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [
+            "before_adding1",
+            "after_adding1"
+          ],
+          "value": [
+            "before_adding1",
+            "after_adding1"
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"developers_projects\" (\"developer_id\", \"project_id\") VALUES (?, ?)",
+              "name": "Project::HABTM_DevelopersWithCallbacks Create",
+              "binds": [
+                1,
+                1
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            }
+          ]
+        },
+        {
+          "line": 120,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [
+            "before_adding1",
+            "after_adding1",
+            "before_adding1",
+            "after_adding1"
+          ],
+          "value": [
+            "before_adding1",
+            "after_adding1",
+            "before_adding1",
+            "after_adding1"
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"developers_projects\" (\"developer_id\", \"project_id\") VALUES (?, ?)",
+              "name": "Project::HABTM_DevelopersWithCallbacks Create",
+              "binds": [
+                1,
+                1
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/associations/callbacks_test.rb::AssociationCallbacksTest#test_has_and_belongs_to_many_after_add_called_after_save",
+      "class": "AssociationCallbacksTest",
+      "name": "test_has_and_belongs_to_many_after_add_called_after_save",
+      "line": 145,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 18,
+          "occurrence": 0,
+          "kind": "assert_empty",
+          "value": [
+
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"authors\".* FROM \"authors\" WHERE \"authors\".\"id\" = ? LIMIT ?",
+              "name": "Author Load",
+              "binds": [
+                1,
+                1
+              ]
+            },
+            {
+              "sql": "SELECT \"posts\".* FROM \"posts\" WHERE \"posts\".\"id\" = ? LIMIT ?",
+              "name": "Post Load",
+              "binds": [
+                2,
+                1
+              ]
+            },
+            {
+              "sql": "SELECT \"posts\".* FROM \"posts\" WHERE \"posts\".\"id\" = ? LIMIT ?",
+              "name": "Post Load",
+              "binds": [
+                3,
+                1
+              ]
+            }
+          ]
+        },
+        {
+          "line": 147,
+          "occurrence": 0,
+          "kind": "assert_empty",
+          "value": [
+
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "SELECT \"projects\".* FROM \"projects\" WHERE \"projects\".\"id\" = ? LIMIT ?",
+              "name": "Project Load",
+              "binds": [
+                1,
+                1
+              ]
+            }
+          ]
+        },
+        {
+          "line": 150,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "after_adding12",
+          "value": "after_adding12",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"developers\" (\"name\", \"legacy_created_at\", \"legacy_updated_at\", \"legacy_created_on\", \"legacy_updated_on\") VALUES (?, ?, ?, ?, ?) RETURNING \"id\"",
+              "name": "Developer Create",
+              "binds": [
+                "alice",
+                "2026-12-02 16:55:36.811357",
+                "2026-12-02 16:55:36.811357",
+                "2026-12-02 16:55:36.811357",
+                "2026-12-02 16:55:36.811357"
+              ]
+            },
+            {
+              "sql": "INSERT INTO \"audit_logs\" (\"message\", \"developer_id\") VALUES (?, ?) RETURNING \"id\"",
+              "name": "AuditLog Create",
+              "binds": [
+                "Computer created",
+                12
+              ]
+            },
+            {
+              "sql": "INSERT INTO \"developers_projects\" (\"developer_id\", \"project_id\") VALUES (?, ?)",
+              "name": "Project::HABTM_DevelopersWithCallbacks Create",
+              "binds": [
+                12,
+                1
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            }
+          ],
+          "statements_volatile": true
+        },
+        {
+          "line": 153,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "after_adding13",
+          "value": "after_adding13",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"developers\" (\"name\", \"legacy_created_at\", \"legacy_updated_at\", \"legacy_created_on\", \"legacy_updated_on\") VALUES (?, ?, ?, ?, ?) RETURNING \"id\"",
+              "name": "Developer Create",
+              "binds": [
+                "bob",
+                "2026-12-02 16:55:36.828875",
+                "2026-12-02 16:55:36.828875",
+                "2026-12-02 16:55:36.828875",
+                "2026-12-02 16:55:36.828875"
+              ]
+            },
+            {
+              "sql": "INSERT INTO \"audit_logs\" (\"message\", \"developer_id\") VALUES (?, ?) RETURNING \"id\"",
+              "name": "AuditLog Create",
+              "binds": [
+                "Computer created",
+                13
+              ]
+            },
+            {
+              "sql": "INSERT INTO \"developers_projects\" (\"developer_id\", \"project_id\") VALUES (?, ?)",
+              "name": "Project::HABTM_DevelopersWithCallbacks Create",
+              "binds": [
+                13,
+                1
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            }
+          ],
+          "statements_volatile": true
+        },
+        {
+          "line": 156,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "after_adding<new>",
+          "value": "after_adding<new>",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/associations/callbacks_test.rb::AssociationCallbacksTest#test_has_and_belongs_to_many_before_add_called_before_save",
+      "class": "AssociationCallbacksTest",
+      "name": "test_has_and_belongs_to_many_before_add_called_before_save",
+      "line": 124,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 18,
+          "occurrence": 0,
+          "kind": "assert_empty",
+          "value": [
+
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"authors\".* FROM \"authors\" WHERE \"authors\".\"id\" = ? LIMIT ?",
+              "name": "Author Load",
+              "binds": [
+                1,
+                1
+              ]
+            },
+            {
+              "sql": "SELECT \"posts\".* FROM \"posts\" WHERE \"posts\".\"id\" = ? LIMIT ?",
+              "name": "Post Load",
+              "binds": [
+                2,
+                1
+              ]
+            },
+            {
+              "sql": "SELECT \"posts\".* FROM \"posts\" WHERE \"posts\".\"id\" = ? LIMIT ?",
+              "name": "Post Load",
+              "binds": [
+                3,
+                1
+              ]
+            }
+          ]
+        },
+        {
+          "line": 139,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": {
+            "__record": "Developer",
+            "attributes": {
+              "id": 12,
+              "name": "alice",
+              "salary": 70000,
+              "firm_id": null,
+              "mentor_id": null,
+              "legacy_created_at": "2026-12-02T16:55:36.932109Z",
+              "legacy_updated_at": "2026-12-02T16:55:36.932109Z",
+              "legacy_created_on": "2026-12-02T16:55:36.932109Z",
+              "legacy_updated_on": "2026-12-02T16:55:36.932109Z",
+              "last_name": null
+            }
+          },
+          "value": {
+            "__record": "Developer",
+            "attributes": {
+              "id": 12,
+              "name": "alice",
+              "salary": 70000,
+              "firm_id": null,
+              "mentor_id": null,
+              "legacy_created_at": "2026-12-02T16:55:36.932109Z",
+              "legacy_updated_at": "2026-12-02T16:55:36.932109Z",
+              "legacy_created_on": "2026-12-02T16:55:36.932109Z",
+              "legacy_updated_on": "2026-12-02T16:55:36.932109Z",
+              "last_name": null
+            }
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"projects\" (\"type\") VALUES (?) RETURNING \"id\"",
+              "name": "#<Class:0x00007ff497c45d40> Create",
+              "binds": [
+                "Project"
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"developers\" (\"name\", \"legacy_created_at\", \"legacy_updated_at\", \"legacy_created_on\", \"legacy_updated_on\") VALUES (?, ?, ?, ?, ?) RETURNING \"id\"",
+              "name": "Developer Create",
+              "binds": [
+                "alice",
+                "2026-12-02 16:55:36.932109",
+                "2026-12-02 16:55:36.932109",
+                "2026-12-02 16:55:36.932109",
+                "2026-12-02 16:55:36.932109"
+              ]
+            },
+            {
+              "sql": "INSERT INTO \"audit_logs\" (\"message\", \"developer_id\") VALUES (?, ?) RETURNING \"id\"",
+              "name": "AuditLog Create",
+              "binds": [
+                "Computer created",
+                12
+              ]
+            },
+            {
+              "sql": "INSERT INTO \"developers_projects\" (\"developer_id\", \"project_id\") VALUES (?, ?)",
+              "name": "Project::HABTM_DevelopersWithCallbacks Create",
+              "binds": [
+                12,
+                3
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            }
+          ],
+          "volatile": true,
+          "volatile_paths": [
+            "expected.attributes.legacy_created_at",
+            "expected.attributes.legacy_updated_at",
+            "expected.attributes.legacy_created_on",
+            "expected.attributes.legacy_updated_on",
+            "value.attributes.legacy_created_at",
+            "value.attributes.legacy_updated_at",
+            "value.attributes.legacy_created_on",
+            "value.attributes.legacy_updated_on"
+          ],
+          "statements_volatile": true
+        },
+        {
+          "line": 140,
+          "occurrence": 0,
+          "kind": "refute_nil",
+          "value": true,
+          "inner": [
+            {
+              "kind": "refute",
+              "value": false
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 141,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": true,
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 142,
+          "occurrence": 0,
+          "kind": "refute_predicate",
+          "expected": "new_record?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "refute",
+              "value": false
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/associations/callbacks_test.rb::AssociationCallbacksTest#test_has_and_belongs_to_many_callbacks_for_save_on_parent",
+      "class": "AssociationCallbacksTest",
+      "name": "test_has_and_belongs_to_many_callbacks_for_save_on_parent",
+      "line": 186,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 18,
+          "occurrence": 0,
+          "kind": "assert_empty",
+          "value": [
+
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN immediate TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "PRAGMA foreign_keys",
+              "name": null
+            },
+            {
+              "sql": "PRAGMA defer_foreign_keys",
+              "name": null
+            },
+            {
+              "sql": "PRAGMA defer_foreign_keys = ON",
+              "name": null
+            },
+            {
+              "sql": "PRAGMA foreign_keys = OFF",
+              "name": null
+            },
+            {
+              "sql": "DELETE FROM \"author_addresses\";\nDELETE FROM \"authors\";\nDELETE FROM \"developers\";\nDELETE FROM \"computers_developers\";\nDELETE FROM \"posts\";\nDELETE FROM \"projects\";\nINSERT INTO \"author_addresses\" (\"id\") VALUES (1), (2), (3), (4);\nINSERT INTO \"authors\" (\"id\", \"name\", \"author_address_id\", \"author_address_extra_id\", \"organization_id\", \"owned_essay_id\", \"published_author_id\") VALUES (1, 'David', 1, 2, 'No Such Agency', 'A Modest Proposal', NULL), (2, 'Mary', 3, NULL, NULL, NULL, NULL), (3, 'Bob', 4, NULL, NULL, NULL, NULL);\nINSERT INTO \"developers\" (\"id\", \"name\", \"first_name\", \"salary\", \"firm_id\", \"mentor_id\", \"legacy_created_at\", \"legacy_updated_at\", \"legacy_created_on\", \"legacy_updated_on\") VALUES (1, 'David', NULL, 80000, NULL, NULL, '2026-12-02 16:55:36.697188', '2026-12-02 16:55:36.697188', '2026-12-02 16:55:36.697188', '2026-12-02 16:55:36.697188'), (2, 'Jamis', NULL, 150000, NULL, NULL, '2026-12-02 16:55:36.697188', '2026-12-02 16:55:36.697188', '2026-12-02 16:55:36.697188', '2026-12-02 16:55:36.697188'), (3, 'fixture_3', NULL, 100000, NULL, NULL, '2026-12-02 16:55:36.697188', '2026-12-02 16:55:36.697188', '2026-12-02 16:55:36.697188', '2026-12-02 16:55:36.697188'), (4, 'fixture_4', NULL, 100000, NULL, NULL, '2026-12-02 16:55:36.697188', '2026-12-02 16:55:36.697188', '2026-12-02 16:55:36.697188', '2026-12-02 16:55:36.697188'), (5, 'fixture_5', NULL, 100000, NULL, NULL, '2026-12-02 16:55:36.697188', '2026-12-02 16:55:36.697188', '2026-12-02 16:55:36.697188', '2026-12-02 16:55:36.697188'), (6, 'fixture_6', NULL, 100000, NULL, NULL, '2026-12-02 16:55:36.697188', '2026-12-02 16:55:36.697188', '2026-12-02 16:55:36.697188', '2026-12-02 16:55:36.697188'), (7, 'fixture_7', NULL, 100000, NULL, NULL, '2026-12-02 16:55:36.697188', '2026-12-02 16:55:36.697188', '2026-12-02 16:55:36.697188', '2026-12-02 16:55:36.697188'), (8, 'fixture_8', NULL, 100000, NULL, NULL, '2026-12-02 16:55:36.697188', '2026-12-02 16:55:36.697188', '2026-12-02 16:55:36.697188', '2026-12-02 16:55:36.697188'), (9, 'fixture_9', NULL, 100000, NULL, NULL, '2026-12-02 16:55:36.697188', '2026-12-02 16:55:36.697188', '2026-12-02 16:55:36.697188', '2026-12-02 16:55:36.697188'), (10, 'fixture_10', NULL, 100000, NULL, NULL, '2026-12-02 16:55:36.697188', '2026-12-02 16:55:36.697188', '2026-12-02 16:55:36.697188', '2026-12-02 16:55:36.697188'), (11, 'Jamis', NULL, 9000, NULL, NULL, '2026-12-02 16:55:36.697188', '2026-12-02 16:55:36.697188', '2026-12-02 16:55:36.697188', '2026-12-02 16:55:36.697188');\nINSERT INTO \"computers_developers\" (\"computer_id\", \"developer_id\", \"created_at\", \"updated_at\") VALUES (536958526, 1, '2026-12-02 16:55:36.697188', '2026-12-02 16:55:36.697188');\nINSERT INTO \"posts\" (\"id\", \"author_id\", \"title\", \"body\", \"type\", \"legacy_comments_count\", \"taggings_with_delete_all_count\", \"taggings_with_destroy_count\", \"tags_count\", \"indestructible_tags_count\", \"tags_with_destroy_count\", \"tags_with_nullify_count\", \"deleted_at\") VALUES (1, 1, 'Welcome to the weblog', 'Such a lovely day', 'Post', 2, '0', '0', 1, '0', '0', '0', NULL), (2, 1, 'So I was thinking', 'Like I hopefully always am', 'SpecialPost', 1, '0', '0', 1, '0', '0', '0', NULL), (3, 0, 'I don''t have any comments', 'I just don''t want to', 'Post', '0', '0', '0', '0', '0', '0', '0', NULL), (4, 1, 'sti comments', 'hello', 'Post', 5, '0', '0', '0', '0', '0', '0', NULL), (5, 1, 'sti me', 'hello', 'StiPost', 2, '0', '0', '0', '0', '0', '0', NULL), (6, 1, 'habtm sti test', 'hello', 'Post', '0', '0', '0', '0', '0', '0', '0', NULL), (7, 2, 'eager loading with OR''d conditions', 'hello', 'Post', 1, '0', '0', 3, '0', '0', '0', NULL), (8, 3, 'misc post by bob', 'hello', 'Post', '0', '0', '0', 1, '0', '0', '0', NULL), (9, 2, 'misc post by mary', 'hullo', 'Post', '0', '0', '0', 1, '0', '0', '0', NULL), (10, 3, 'other post by bob', 'hello', 'Post', '0', '0', '0', 1, '0', '0', '0', NULL), (11, 2, 'other post by mary', 'hello', 'Post', '0', '0', '0', 1, '0', '0', '0', NULL);\nINSERT INTO \"projects\" (\"id\", \"name\", \"type\", \"firm_id\", \"mentor_id\") VALUES (2, 'Active Controller', NULL, NULL, NULL), (1, 'Active Record', NULL, NULL, NULL)",
+              "name": "Fixtures Load"
+            },
+            {
+              "sql": "PRAGMA defer_foreign_keys = 0",
+              "name": null
+            },
+            {
+              "sql": "PRAGMA foreign_keys = 1",
+              "name": null
+            },
+            {
+              "sql": "COMMIT TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"authors\".* FROM \"authors\" WHERE \"authors\".\"id\" = ? LIMIT ?",
+              "name": "Author Load",
+              "binds": [
+                1,
+                1
+              ]
+            },
+            {
+              "sql": "SELECT \"posts\".* FROM \"posts\" WHERE \"posts\".\"id\" = ? LIMIT ?",
+              "name": "Post Load",
+              "binds": [
+                2,
+                1
+              ]
+            },
+            {
+              "sql": "SELECT \"posts\".* FROM \"posts\" WHERE \"posts\".\"id\" = ? LIMIT ?",
+              "name": "Post Load",
+              "binds": [
+                3,
+                1
+              ]
+            }
+          ],
+          "statements_volatile": true
+        },
+        {
+          "line": 191,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [
+            "before_adding<new>",
+            "after_adding<new>"
+          ],
+          "value": [
+            "before_adding<new>",
+            "after_adding<new>"
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 192,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": true,
+          "passed": true,
+          "statements": [
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"projects\" (\"name\") VALUES (?) RETURNING \"id\"",
+              "name": "Project Create",
+              "binds": [
+                "Callbacks"
+              ]
+            },
+            {
+              "sql": "INSERT INTO \"developers\" (\"name\", \"salary\", \"legacy_created_at\", \"legacy_updated_at\", \"legacy_created_on\", \"legacy_updated_on\") VALUES (?, ?, ?, ?, ?, ?) RETURNING \"id\"",
+              "name": "Developer Create",
+              "binds": [
+                "Jack",
+                95000,
+                "2026-12-02 16:55:36.750791",
+                "2026-12-02 16:55:36.750791",
+                "2026-12-02 16:55:36.750791",
+                "2026-12-02 16:55:36.750791"
+              ]
+            },
+            {
+              "sql": "INSERT INTO \"audit_logs\" (\"message\", \"developer_id\") VALUES (?, ?) RETURNING \"id\"",
+              "name": "AuditLog Create",
+              "binds": [
+                "Computer created",
+                12
+              ]
+            },
+            {
+              "sql": "INSERT INTO \"developers_projects\" (\"developer_id\", \"project_id\") VALUES (?, ?)",
+              "name": "Project::HABTM_DevelopersWithCallbacks Create",
+              "binds": [
+                12,
+                3
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            }
+          ],
+          "statements_volatile": true
+        },
+        {
+          "line": 193,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": 1,
+          "value": 1,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "SELECT COUNT(*) FROM \"developers\" INNER JOIN \"developers_projects\" ON \"developers\".\"id\" = \"developers_projects\".\"developer_id\" WHERE \"developers_projects\".\"project_id\" = ?",
+              "name": "Developer Count",
+              "binds": [
+                3
+              ]
+            }
+          ]
+        },
+        {
+          "line": 194,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [
+            "before_adding<new>",
+            "after_adding<new>"
+          ],
+          "value": [
+            "before_adding<new>",
+            "after_adding<new>"
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 33
+    },
+    {
+      "id": "test/cases/associations/callbacks_test.rb::AssociationCallbacksTest#test_has_and_belongs_to_many_does_not_fire_callbacks_on_clear",
+      "class": "AssociationCallbacksTest",
+      "name": "test_has_and_belongs_to_many_does_not_fire_callbacks_on_clear",
+      "line": 172,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 18,
+          "occurrence": 0,
+          "kind": "assert_empty",
+          "value": [
+
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"authors\".* FROM \"authors\" WHERE \"authors\".\"id\" = ? LIMIT ?",
+              "name": "Author Load",
+              "binds": [
+                1,
+                1
+              ]
+            },
+            {
+              "sql": "SELECT \"posts\".* FROM \"posts\" WHERE \"posts\".\"id\" = ? LIMIT ?",
+              "name": "Post Load",
+              "binds": [
+                2,
+                1
+              ]
+            },
+            {
+              "sql": "SELECT \"posts\".* FROM \"posts\" WHERE \"posts\".\"id\" = ? LIMIT ?",
+              "name": "Post Load",
+              "binds": [
+                3,
+                1
+              ]
+            }
+          ]
+        },
+        {
+          "line": 174,
+          "occurrence": 0,
+          "kind": "assert_empty",
+          "value": [
+
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "SELECT \"projects\".* FROM \"projects\" WHERE \"projects\".\"id\" = ? LIMIT ?",
+              "name": "Project Load",
+              "binds": [
+                1,
+                1
+              ]
+            }
+          ]
+        },
+        {
+          "line": 179,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": true,
+          "passed": true,
+          "statements": [
+            {
+              "sql": "SELECT COUNT(*) FROM \"developers\" INNER JOIN \"developers_projects\" ON \"developers\".\"id\" = \"developers_projects\".\"developer_id\" WHERE \"developers_projects\".\"project_id\" = ?",
+              "name": "Developer Count",
+              "binds": [
+                1
+              ]
+            },
+            {
+              "sql": "SELECT \"developers\".\"id\", \"developers\".\"name\", \"developers\".\"salary\", \"developers\".\"firm_id\", \"developers\".\"mentor_id\", \"developers\".\"legacy_created_at\", \"developers\".\"legacy_updated_at\", \"developers\".\"legacy_created_on\", \"developers\".\"legacy_updated_on\" FROM \"developers\" WHERE \"developers\".\"id\" = ? LIMIT ?",
+              "name": "Developer Load",
+              "binds": [
+                1,
+                1
+              ]
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"developers_projects\" (\"developer_id\", \"project_id\") VALUES (?, ?)",
+              "name": "Project::HABTM_Developers Create",
+              "binds": [
+                1,
+                1
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"developers\".\"id\", \"developers\".\"name\", \"developers\".\"salary\", \"developers\".\"firm_id\", \"developers\".\"mentor_id\", \"developers\".\"legacy_created_at\", \"developers\".\"legacy_updated_at\", \"developers\".\"legacy_created_on\", \"developers\".\"legacy_updated_on\" FROM \"developers\" WHERE \"developers\".\"id\" = ? LIMIT ?",
+              "name": "Developer Load",
+              "binds": [
+                2,
+                1
+              ]
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"developers_projects\" (\"developer_id\", \"project_id\") VALUES (?, ?)",
+              "name": "Project::HABTM_Developers Create",
+              "binds": [
+                2,
+                1
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"projects\".* FROM \"projects\" WHERE \"projects\".\"id\" = ? LIMIT ?",
+              "name": "Project Load",
+              "binds": [
+                1,
+                1
+              ]
+            },
+            {
+              "sql": "SELECT COUNT(*) FROM \"developers\" INNER JOIN \"developers_projects\" ON \"developers\".\"id\" = \"developers_projects\".\"developer_id\" WHERE \"developers_projects\".\"project_id\" = ?",
+              "name": "Developer Count",
+              "binds": [
+                1
+              ]
+            }
+          ]
+        },
+        {
+          "line": 182,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": {
+            "__relation": "Developer",
+            "records": [
+
+            ]
+          },
+          "passed": true,
+          "statements": [
+            {
+              "sql": "SELECT \"developers\".\"id\", \"developers\".\"name\", \"developers\".\"salary\", \"developers\".\"firm_id\", \"developers\".\"mentor_id\", \"developers\".\"legacy_created_at\", \"developers\".\"legacy_updated_at\", \"developers\".\"legacy_created_on\", \"developers\".\"legacy_updated_on\" FROM \"developers\" INNER JOIN \"developers_projects\" ON \"developers\".\"id\" = \"developers_projects\".\"developer_id\" WHERE \"developers_projects\".\"project_id\" = ?",
+              "name": "Developer Load",
+              "binds": [
+                1
+              ]
+            },
+            {
+              "sql": "DELETE FROM \"developers_projects\" WHERE \"developers_projects\".\"project_id\" = ? AND \"developers_projects\".\"developer_id\" IN (?, ?)",
+              "name": "Project::HABTM_DevelopersWithCallbacks Delete All",
+              "binds": [
+                1,
+                1,
+                2
+              ]
+            }
+          ]
+        },
+        {
+          "line": 183,
+          "occurrence": 0,
+          "kind": "assert_empty",
+          "value": [
+
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/associations/callbacks_test.rb::AssociationCallbacksTest#test_has_and_belongs_to_many_remove_callback",
+      "class": "AssociationCallbacksTest",
+      "name": "test_has_and_belongs_to_many_remove_callback",
+      "line": 159,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 18,
+          "occurrence": 0,
+          "kind": "assert_empty",
+          "value": [
+
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"authors\".* FROM \"authors\" WHERE \"authors\".\"id\" = ? LIMIT ?",
+              "name": "Author Load",
+              "binds": [
+                1,
+                1
+              ]
+            },
+            {
+              "sql": "SELECT \"posts\".* FROM \"posts\" WHERE \"posts\".\"id\" = ? LIMIT ?",
+              "name": "Post Load",
+              "binds": [
+                2,
+                1
+              ]
+            },
+            {
+              "sql": "SELECT \"posts\".* FROM \"posts\" WHERE \"posts\".\"id\" = ? LIMIT ?",
+              "name": "Post Load",
+              "binds": [
+                3,
+                1
+              ]
+            }
+          ]
+        },
+        {
+          "line": 163,
+          "occurrence": 0,
+          "kind": "assert_empty",
+          "value": [
+
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "SELECT \"developers\".\"id\", \"developers\".\"name\", \"developers\".\"salary\", \"developers\".\"firm_id\", \"developers\".\"mentor_id\", \"developers\".\"legacy_created_at\", \"developers\".\"legacy_updated_at\", \"developers\".\"legacy_created_on\", \"developers\".\"legacy_updated_on\" FROM \"developers\" WHERE \"developers\".\"id\" = ? LIMIT ?",
+              "name": "Developer Load",
+              "binds": [
+                1,
+                1
+              ]
+            },
+            {
+              "sql": "SELECT \"developers\".\"id\", \"developers\".\"name\", \"developers\".\"salary\", \"developers\".\"firm_id\", \"developers\".\"mentor_id\", \"developers\".\"legacy_created_at\", \"developers\".\"legacy_updated_at\", \"developers\".\"legacy_created_on\", \"developers\".\"legacy_updated_on\" FROM \"developers\" WHERE \"developers\".\"id\" = ? LIMIT ?",
+              "name": "Developer Load",
+              "binds": [
+                2,
+                1
+              ]
+            },
+            {
+              "sql": "SELECT \"projects\".* FROM \"projects\" WHERE \"projects\".\"id\" = ? LIMIT ?",
+              "name": "Project Load",
+              "binds": [
+                1,
+                1
+              ]
+            }
+          ]
+        },
+        {
+          "line": 165,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [
+            "before_removing1",
+            "after_removing1"
+          ],
+          "value": [
+            "before_removing1",
+            "after_removing1"
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "DELETE FROM \"developers_projects\" WHERE \"developers_projects\".\"project_id\" = ? AND \"developers_projects\".\"developer_id\" = ?",
+              "name": "Project::HABTM_DevelopersWithCallbacks Delete All",
+              "binds": [
+                1,
+                1
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            }
+          ]
+        },
+        {
+          "line": 168,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [
+            "before_removing1",
+            "after_removing1",
+            "before_removing2",
+            "after_removing2"
+          ],
+          "value": [
+            "before_removing1",
+            "after_removing1",
+            "before_removing2",
+            "after_removing2"
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "DELETE FROM \"developers_projects\" WHERE \"developers_projects\".\"project_id\" = ? AND \"developers_projects\".\"developer_id\" = ?",
+              "name": "Project::HABTM_DevelopersWithCallbacks Delete All",
+              "binds": [
+                1,
+                2
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/associations/callbacks_test.rb::AssociationCallbacksTest#test_has_many_callbacks_for_destroy_on_parent",
+      "class": "AssociationCallbacksTest",
+      "name": "test_has_many_callbacks_for_destroy_on_parent",
+      "line": 105,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 18,
+          "occurrence": 0,
+          "kind": "assert_empty",
+          "value": [
+
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"authors\".* FROM \"authors\" WHERE \"authors\".\"id\" = ? LIMIT ?",
+              "name": "Author Load",
+              "binds": [
+                1,
+                1
+              ]
+            },
+            {
+              "sql": "SELECT \"posts\".* FROM \"posts\" WHERE \"posts\".\"id\" = ? LIMIT ?",
+              "name": "Post Load",
+              "binds": [
+                2,
+                1
+              ]
+            },
+            {
+              "sql": "SELECT \"posts\".* FROM \"posts\" WHERE \"posts\".\"id\" = ? LIMIT ?",
+              "name": "Post Load",
+              "binds": [
+                3,
+                1
+              ]
+            }
+          ],
+          "statements_volatile": true
+        },
+        {
+          "line": 110,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [
+            "before_remove2",
+            "after_remove2"
+          ],
+          "value": [
+            "before_remove2",
+            "after_remove2"
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"companies\" (\"type\", \"name\") VALUES (?, ?) RETURNING \"id\"",
+              "name": "Firm Create",
+              "binds": [
+                "Firm",
+                "Firm"
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"companies\" (\"type\", \"firm_id\", \"name\") VALUES (?, ?, ?) RETURNING \"id\"",
+              "name": "Client Create",
+              "binds": [
+                "Client",
+                1,
+                "Client"
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"companies\".* FROM \"companies\" WHERE \"companies\".\"type\" IN (?, ?, ?, ?) AND \"companies\".\"firm_id\" = ? ORDER BY id",
+              "name": "Client Load",
+              "binds": [
+                "Client",
+                "SpecialClient",
+                "LargeClient",
+                "VerySpecialClient",
+                1
+              ]
+            },
+            {
+              "sql": "DELETE FROM \"companies\" WHERE \"companies\".\"id\" = ?",
+              "name": "Client Destroy",
+              "binds": [
+                2
+              ]
+            },
+            {
+              "sql": "SELECT \"companies\".* FROM \"companies\" WHERE \"companies\".\"type\" IN (?, ?, ?, ?) AND \"companies\".\"client_of\" = ? ORDER BY id",
+              "name": "Client Load",
+              "binds": [
+                "Client",
+                "SpecialClient",
+                "LargeClient",
+                "VerySpecialClient",
+                1
+              ]
+            },
+            {
+              "sql": "DELETE FROM \"companies\" WHERE (\"companies\".\"id\") IN (SELECT \"companies\".\"id\" FROM \"companies\" WHERE \"companies\".\"type\" IN (?, ?, ?, ?) AND \"companies\".\"client_of\" = ? ORDER BY id)",
+              "name": "Client Delete All",
+              "binds": [
+                "Client",
+                "SpecialClient",
+                "LargeClient",
+                "VerySpecialClient",
+                1
+              ]
+            },
+            {
+              "sql": "DELETE FROM \"companies\" WHERE \"companies\".\"type\" IN (?, ?, ?, ?) AND \"companies\".\"firm_name\" = ?",
+              "name": "Client Delete All",
+              "binds": [
+                "Client",
+                "SpecialClient",
+                "LargeClient",
+                "VerySpecialClient",
+                "Firm"
+              ]
+            },
+            {
+              "sql": "SELECT \"accounts\".* FROM \"accounts\" WHERE \"accounts\".\"firm_id\" = ? LIMIT ?",
+              "name": "Account Load",
+              "binds": [
+                1,
+                1
+              ]
+            },
+            {
+              "sql": "SELECT \"accounts\".* FROM \"accounts\" WHERE \"accounts\".\"firm_id\" = ? LIMIT ?",
+              "name": "Account Load",
+              "binds": [
+                1,
+                1
+              ]
+            },
+            {
+              "sql": "DELETE FROM \"companies\" WHERE \"companies\".\"id\" = ?",
+              "name": "Firm Destroy",
+              "binds": [
+                1
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 8
+    },
+    {
+      "id": "test/cases/associations/callbacks_test.rb::AssociationCallbacksTest#test_has_many_callbacks_for_save_on_parent",
+      "class": "AssociationCallbacksTest",
+      "name": "test_has_many_callbacks_for_save_on_parent",
+      "line": 94,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 18,
+          "occurrence": 0,
+          "kind": "assert_empty",
+          "value": [
+
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"authors\".* FROM \"authors\" WHERE \"authors\".\"id\" = ? LIMIT ?",
+              "name": "Author Load",
+              "binds": [
+                1,
+                1
+              ]
+            },
+            {
+              "sql": "SELECT \"posts\".* FROM \"posts\" WHERE \"posts\".\"id\" = ? LIMIT ?",
+              "name": "Post Load",
+              "binds": [
+                2,
+                1
+              ]
+            },
+            {
+              "sql": "SELECT \"posts\".* FROM \"posts\" WHERE \"posts\".\"id\" = ? LIMIT ?",
+              "name": "Post Load",
+              "binds": [
+                3,
+                1
+              ]
+            }
+          ]
+        },
+        {
+          "line": 99,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [
+            "before_adding<new>",
+            "after_adding"
+          ],
+          "value": [
+            "before_adding<new>",
+            "after_adding"
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 100,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": true,
+          "passed": true,
+          "statements": [
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"authors\" (\"name\") VALUES (?) RETURNING \"id\"",
+              "name": "Author Create",
+              "binds": [
+                "Jack"
+              ]
+            },
+            {
+              "sql": "INSERT INTO \"posts\" (\"author_id\", \"title\", \"body\") VALUES (?, ?, ?) RETURNING \"id\"",
+              "name": "Post Create",
+              "binds": [
+                4,
+                "Call me back!",
+                "Before you wake up and after you sleep"
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            }
+          ]
+        },
+        {
+          "line": 101,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": 1,
+          "value": 1,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "SELECT COUNT(*) FROM \"posts\" WHERE \"posts\".\"author_id\" = ?",
+              "name": "Post Count",
+              "binds": [
+                4
+              ]
+            }
+          ]
+        },
+        {
+          "line": 102,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [
+            "before_adding<new>",
+            "after_adding"
+          ],
+          "value": [
+            "before_adding<new>",
+            "after_adding"
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/associations/callbacks_test.rb::AssociationCallbacksTest#test_has_many_callbacks_halt_execution_when_abort_is_trown_when_adding_to_association",
+      "class": "AssociationCallbacksTest",
+      "name": "test_has_many_callbacks_halt_execution_when_abort_is_trown_when_adding_to_association",
+      "line": 65,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 18,
+          "occurrence": 0,
+          "kind": "assert_empty",
+          "value": [
+
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"authors\".* FROM \"authors\" WHERE \"authors\".\"id\" = ? LIMIT ?",
+              "name": "Author Load",
+              "binds": [
+                1,
+                1
+              ]
+            },
+            {
+              "sql": "SELECT \"posts\".* FROM \"posts\" WHERE \"posts\".\"id\" = ? LIMIT ?",
+              "name": "Post Load",
+              "binds": [
+                2,
+                1
+              ]
+            },
+            {
+              "sql": "SELECT \"posts\".* FROM \"posts\" WHERE \"posts\".\"id\" = ? LIMIT ?",
+              "name": "Post Load",
+              "binds": [
+                3,
+                1
+              ]
+            }
+          ]
+        },
+        {
+          "line": 70,
+          "occurrence": 0,
+          "kind": "assert_empty",
+          "value": {
+            "__relation": "Post",
+            "unloaded_sql": "SELECT \"posts\".* FROM \"posts\" WHERE \"posts\".\"author_id\" = 4"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"authors\" (\"name\") VALUES (?) RETURNING \"id\"",
+              "name": "Author Create",
+              "binds": [
+                "Roger"
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"posts\" (\"title\", \"body\") VALUES (?, ?) RETURNING \"id\"",
+              "name": "Post Create",
+              "binds": [
+                "hello",
+                "abc"
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT 1 AS one FROM \"posts\" WHERE \"posts\".\"author_id\" = ? LIMIT ?",
+              "name": "Post Exists?",
+              "binds": [
+                4,
+                1
+              ]
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/associations/callbacks_test.rb::AssociationCallbacksTest#test_has_many_callbacks_halt_execution_when_abort_is_trown_when_removing_from_association",
+      "class": "AssociationCallbacksTest",
+      "name": "test_has_many_callbacks_halt_execution_when_abort_is_trown_when_removing_from_association",
+      "line": 73,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 18,
+          "occurrence": 0,
+          "kind": "assert_empty",
+          "value": [
+
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"authors\".* FROM \"authors\" WHERE \"authors\".\"id\" = ? LIMIT ?",
+              "name": "Author Load",
+              "binds": [
+                1,
+                1
+              ]
+            },
+            {
+              "sql": "SELECT \"posts\".* FROM \"posts\" WHERE \"posts\".\"id\" = ? LIMIT ?",
+              "name": "Post Load",
+              "binds": [
+                2,
+                1
+              ]
+            },
+            {
+              "sql": "SELECT \"posts\".* FROM \"posts\" WHERE \"posts\".\"id\" = ? LIMIT ?",
+              "name": "Post Load",
+              "binds": [
+                3,
+                1
+              ]
+            }
+          ]
+        },
+        {
+          "line": 77,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": 1,
+          "value": 1,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"authors\" (\"name\") VALUES (?) RETURNING \"id\"",
+              "name": "Author Create",
+              "binds": [
+                "Roger"
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"posts\" (\"author_id\", \"title\", \"body\") VALUES (?, ?, ?) RETURNING \"id\"",
+              "name": "Post Create",
+              "binds": [
+                4,
+                "hello",
+                "abc"
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT COUNT(*) FROM \"posts\" WHERE \"posts\".\"author_id\" = ?",
+              "name": "Post Count",
+              "binds": [
+                4
+              ]
+            }
+          ]
+        },
+        {
+          "line": 79,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": 1,
+          "value": 1,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "SELECT \"posts\".* FROM \"posts\" WHERE \"posts\".\"author_id\" = ? AND \"posts\".\"id\" = ? LIMIT ?",
+              "name": "Post Load",
+              "binds": [
+                4,
+                12,
+                1
+              ]
+            },
+            {
+              "sql": "SELECT COUNT(*) FROM \"posts\" WHERE \"posts\".\"author_id\" = ?",
+              "name": "Post Count",
+              "binds": [
+                4
+              ]
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/associations/callbacks_test.rb::AssociationCallbacksTest#test_has_many_callbacks_with_create",
+      "class": "AssociationCallbacksTest",
+      "name": "test_has_many_callbacks_with_create",
+      "line": 82,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 18,
+          "occurrence": 0,
+          "kind": "assert_empty",
+          "value": [
+
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"authors\".* FROM \"authors\" WHERE \"authors\".\"id\" = ? LIMIT ?",
+              "name": "Author Load",
+              "binds": [
+                1,
+                1
+              ]
+            },
+            {
+              "sql": "SELECT \"posts\".* FROM \"posts\" WHERE \"posts\".\"id\" = ? LIMIT ?",
+              "name": "Post Load",
+              "binds": [
+                2,
+                1
+              ]
+            },
+            {
+              "sql": "SELECT \"posts\".* FROM \"posts\" WHERE \"posts\".\"id\" = ? LIMIT ?",
+              "name": "Post Load",
+              "binds": [
+                3,
+                1
+              ]
+            }
+          ]
+        },
+        {
+          "line": 85,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [
+            "before_adding<new>",
+            "after_adding12"
+          ],
+          "value": [
+            "before_adding<new>",
+            "after_adding12"
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"authors\" (\"name\") VALUES (?) RETURNING \"id\"",
+              "name": "Author Create",
+              "binds": [
+                "Morten"
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"posts\" (\"author_id\", \"title\", \"body\") VALUES (?, ?, ?) RETURNING \"id\"",
+              "name": "Post Create",
+              "binds": [
+                4,
+                "Hello",
+                "How are you doing?"
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/associations/callbacks_test.rb::AssociationCallbacksTest#test_has_many_callbacks_with_create!",
+      "class": "AssociationCallbacksTest",
+      "name": "test_has_many_callbacks_with_create!",
+      "line": 88,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 18,
+          "occurrence": 0,
+          "kind": "assert_empty",
+          "value": [
+
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"authors\".* FROM \"authors\" WHERE \"authors\".\"id\" = ? LIMIT ?",
+              "name": "Author Load",
+              "binds": [
+                1,
+                1
+              ]
+            },
+            {
+              "sql": "SELECT \"posts\".* FROM \"posts\" WHERE \"posts\".\"id\" = ? LIMIT ?",
+              "name": "Post Load",
+              "binds": [
+                2,
+                1
+              ]
+            },
+            {
+              "sql": "SELECT \"posts\".* FROM \"posts\" WHERE \"posts\".\"id\" = ? LIMIT ?",
+              "name": "Post Load",
+              "binds": [
+                3,
+                1
+              ]
+            }
+          ]
+        },
+        {
+          "line": 91,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [
+            "before_adding<new>",
+            "after_adding12"
+          ],
+          "value": [
+            "before_adding<new>",
+            "after_adding12"
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"authors\" (\"name\") VALUES (?) RETURNING \"id\"",
+              "name": "Author Create",
+              "binds": [
+                "Morten"
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"posts\" (\"author_id\", \"title\", \"body\") VALUES (?, ?, ?) RETURNING \"id\"",
+              "name": "Post Create",
+              "binds": [
+                4,
+                "Hello",
+                "How are you doing?"
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/associations/callbacks_test.rb::AssociationCallbacksTest#test_multiple_callbacks",
+      "class": "AssociationCallbacksTest",
+      "name": "test_multiple_callbacks",
+      "line": 55,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 18,
+          "occurrence": 0,
+          "kind": "assert_empty",
+          "value": [
+
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"authors\".* FROM \"authors\" WHERE \"authors\".\"id\" = ? LIMIT ?",
+              "name": "Author Load",
+              "binds": [
+                1,
+                1
+              ]
+            },
+            {
+              "sql": "SELECT \"posts\".* FROM \"posts\" WHERE \"posts\".\"id\" = ? LIMIT ?",
+              "name": "Post Load",
+              "binds": [
+                2,
+                1
+              ]
+            },
+            {
+              "sql": "SELECT \"posts\".* FROM \"posts\" WHERE \"posts\".\"id\" = ? LIMIT ?",
+              "name": "Post Load",
+              "binds": [
+                3,
+                1
+              ]
+            }
+          ]
+        },
+        {
+          "line": 57,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [
+            "before_adding2",
+            "before_adding_proc2",
+            "after_adding2",
+            "after_adding_proc2"
+          ],
+          "value": [
+            "before_adding2",
+            "before_adding_proc2",
+            "after_adding2",
+            "after_adding_proc2"
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 60,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [
+            "before_adding2",
+            "before_adding_proc2",
+            "after_adding2",
+            "after_adding_proc2",
+            "before_adding2",
+            "before_adding_proc2",
+            "after_adding2",
+            "after_adding_proc2"
+          ],
+          "value": [
+            "before_adding2",
+            "before_adding_proc2",
+            "after_adding2",
+            "after_adding_proc2",
+            "before_adding2",
+            "before_adding_proc2",
+            "after_adding2",
+            "after_adding_proc2"
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/associations/callbacks_test.rb::AssociationCallbacksTest#test_removing_with_macro_callbacks",
+      "class": "AssociationCallbacksTest",
+      "name": "test_removing_with_macro_callbacks",
+      "line": 37,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 18,
+          "occurrence": 0,
+          "kind": "assert_empty",
+          "value": [
+
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"authors\".* FROM \"authors\" WHERE \"authors\".\"id\" = ? LIMIT ?",
+              "name": "Author Load",
+              "binds": [
+                1,
+                1
+              ]
+            },
+            {
+              "sql": "SELECT \"posts\".* FROM \"posts\" WHERE \"posts\".\"id\" = ? LIMIT ?",
+              "name": "Post Load",
+              "binds": [
+                2,
+                1
+              ]
+            },
+            {
+              "sql": "SELECT \"posts\".* FROM \"posts\" WHERE \"posts\".\"id\" = ? LIMIT ?",
+              "name": "Post Load",
+              "binds": [
+                3,
+                1
+              ]
+            }
+          ]
+        },
+        {
+          "line": 40,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [
+            "before_removing1",
+            "after_removing1"
+          ],
+          "value": [
+            "before_removing1",
+            "after_removing1"
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "SELECT \"posts\".* FROM \"posts\" WHERE \"posts\".\"author_id\" = ?",
+              "name": "Post Load",
+              "binds": [
+                1
+              ]
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "UPDATE \"posts\" SET \"author_id\" = ? WHERE \"posts\".\"author_id\" = ? AND \"posts\".\"id\" = ?",
+              "name": "Post Update All",
+              "binds": [
+                null,
+                1,
+                1
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            }
+          ]
+        },
+        {
+          "line": 42,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [
+            "before_removing1",
+            "after_removing1",
+            "before_removing2",
+            "after_removing2"
+          ],
+          "value": [
+            "before_removing1",
+            "after_removing1",
+            "before_removing2",
+            "after_removing2"
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "UPDATE \"posts\" SET \"author_id\" = ? WHERE \"posts\".\"author_id\" = ? AND \"posts\".\"id\" = ?",
+              "name": "Post Update All",
+              "binds": [
+                null,
+                1,
+                2
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/associations/callbacks_test.rb::AssociationCallbacksTest#test_removing_with_proc_callbacks",
+      "class": "AssociationCallbacksTest",
+      "name": "test_removing_with_proc_callbacks",
+      "line": 46,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 18,
+          "occurrence": 0,
+          "kind": "assert_empty",
+          "value": [
+
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"authors\".* FROM \"authors\" WHERE \"authors\".\"id\" = ? LIMIT ?",
+              "name": "Author Load",
+              "binds": [
+                1,
+                1
+              ]
+            },
+            {
+              "sql": "SELECT \"posts\".* FROM \"posts\" WHERE \"posts\".\"id\" = ? LIMIT ?",
+              "name": "Post Load",
+              "binds": [
+                2,
+                1
+              ]
+            },
+            {
+              "sql": "SELECT \"posts\".* FROM \"posts\" WHERE \"posts\".\"id\" = ? LIMIT ?",
+              "name": "Post Load",
+              "binds": [
+                3,
+                1
+              ]
+            }
+          ]
+        },
+        {
+          "line": 49,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [
+            "before_removing1",
+            "after_removing1"
+          ],
+          "value": [
+            "before_removing1",
+            "after_removing1"
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "SELECT \"posts\".* FROM \"posts\" WHERE \"posts\".\"author_id\" = ?",
+              "name": "Post Load",
+              "binds": [
+                1
+              ]
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "UPDATE \"posts\" SET \"author_id\" = ? WHERE \"posts\".\"author_id\" = ? AND \"posts\".\"id\" = ?",
+              "name": "Post Update All",
+              "binds": [
+                null,
+                1,
+                1
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            }
+          ]
+        },
+        {
+          "line": 51,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [
+            "before_removing1",
+            "after_removing1",
+            "before_removing2",
+            "after_removing2"
+          ],
+          "value": [
+            "before_removing1",
+            "after_removing1",
+            "before_removing2",
+            "after_removing2"
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "UPDATE \"posts\" SET \"author_id\" = ? WHERE \"posts\".\"author_id\" = ? AND \"posts\".\"id\" = ?",
+              "name": "Post Update All",
+              "binds": [
+                null,
+                1,
+                2
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    }
+  ],
+  "kind": "activerecord",
+  "adapter": "sqlite3",
+  "runs": 2
+}

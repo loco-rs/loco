@@ -1,0 +1,117 @@
+{
+  "set": "accounts",
+  "model_class": "Account",
+  "table": "accounts",
+  "labels": {
+    "last_account": 4,
+    "odegy_account": 6,
+    "rails_core_account": 3,
+    "rails_core_account_2": 5,
+    "signals37": 1,
+    "unknown": 2
+  },
+  "tables": [
+    {
+      "table": "accounts",
+      "primary_key": [
+        "id"
+      ],
+      "columns": [
+        {
+          "name": "id",
+          "sql_type": "INTEGER",
+          "null": false
+        },
+        {
+          "name": "firm_id",
+          "sql_type": "INTEGER",
+          "null": true
+        },
+        {
+          "name": "firm_name",
+          "sql_type": "varchar",
+          "null": true
+        },
+        {
+          "name": "credit_limit",
+          "sql_type": "INTEGER",
+          "null": true
+        },
+        {
+          "name": "status",
+          "sql_type": "varchar",
+          "null": true
+        },
+        {
+          "name": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "sql_type": "INTEGER",
+          "null": true
+        },
+        {
+          "name": "updated_at",
+          "sql_type": "datetime(6)",
+          "null": true
+        }
+      ],
+      "rows": [
+        {
+          "id": 1,
+          "firm_id": 1,
+          "firm_name": "37signals",
+          "credit_limit": 50,
+          "status": "active",
+          "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa": null,
+          "updated_at": "2026-12-02T17:00:29.963072Z"
+        },
+        {
+          "id": 2,
+          "firm_id": null,
+          "firm_name": null,
+          "credit_limit": 50,
+          "status": null,
+          "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa": null,
+          "updated_at": "2026-12-02T17:00:29.963072Z"
+        },
+        {
+          "id": 3,
+          "firm_id": 6,
+          "firm_name": null,
+          "credit_limit": 50,
+          "status": "suspended",
+          "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa": null,
+          "updated_at": "2026-12-02T17:00:29.963072Z"
+        },
+        {
+          "id": 4,
+          "firm_id": 2,
+          "firm_name": null,
+          "credit_limit": 60,
+          "status": "trial",
+          "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa": null,
+          "updated_at": "2026-12-02T17:00:29.963072Z"
+        },
+        {
+          "id": 5,
+          "firm_id": 6,
+          "firm_name": null,
+          "credit_limit": 55,
+          "status": "active",
+          "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa": null,
+          "updated_at": "2026-12-02T17:00:29.963072Z"
+        },
+        {
+          "id": 6,
+          "firm_id": 9,
+          "firm_name": null,
+          "credit_limit": 53,
+          "status": "trial",
+          "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa": null,
+          "updated_at": "2026-12-02T17:00:29.963072Z"
+        }
+      ],
+      "volatile_columns": [
+        "updated_at"
+      ]
+    }
+  ]
+}

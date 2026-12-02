@@ -1,0 +1,4 @@
+{
+  "set": "other_topics",
+  "error": "ActiveRecord::StatementInvalid: Could not find table 'other_topics'"
+}

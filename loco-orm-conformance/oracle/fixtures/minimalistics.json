@@ -1,0 +1,42 @@
+{
+  "set": "minimalistics",
+  "model_class": "Minimalistic",
+  "table": "minimalistics",
+  "labels": {
+    "first": 1,
+    "zero": 0
+  },
+  "tables": [
+    {
+      "table": "minimalistics",
+      "primary_key": [
+        "id"
+      ],
+      "columns": [
+        {
+          "name": "id",
+          "sql_type": "INTEGER",
+          "null": false
+        },
+        {
+          "name": "expires_at",
+          "sql_type": "bigint",
+          "null": true
+        }
+      ],
+      "rows": [
+        {
+          "id": 0,
+          "expires_at": null
+        },
+        {
+          "id": 1,
+          "expires_at": null
+        }
+      ],
+      "volatile_columns": [
+
+      ]
+    }
+  ]
+}

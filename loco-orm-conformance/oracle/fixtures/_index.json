@@ -1,0 +1,679 @@
+{
+  "1_need_quoting": {
+    "error": "ActiveRecord::Fixture::FormatError: fixture is not a hash: /tmp/claude-0/-home-user-loco/69229850-1641-5808-a6b1-0555f9c79887/scratchpad/ext/rails-8.1.4.1/activerecord/test/fixtures/1_need_quoting.yml"
+  },
+  "accounts": {
+    "tables": {
+      "accounts": 6
+    }
+  },
+  "admin/accounts": {
+    "tables": {
+      "admin_accounts": 1
+    }
+  },
+  "admin/randomly_named_a9": {
+    "error": "ActiveRecord::StatementInvalid: Could not find table 'admin_randomly_named_a9'"
+  },
+  "admin/randomly_named_b0": {
+    "error": "ActiveRecord::StatementInvalid: Could not find table 'admin_randomly_named_b0'"
+  },
+  "admin/users": {
+    "tables": {
+      "admin_users": 2
+    }
+  },
+  "aircrafts": {
+    "tables": {
+      "aircraft": 2
+    }
+  },
+  "all/developers": {
+    "error": "ActiveRecord::StatementInvalid: SQLite3::SQLException: no such table: all_developers"
+  },
+  "all/namespaced/accounts": {
+    "error": "ActiveRecord::StatementInvalid: Could not find table 'all_namespaced_accounts'"
+  },
+  "all/people": {
+    "error": "ActiveRecord::StatementInvalid: SQLite3::SQLException: no such table: all_people"
+  },
+  "all/tasks": {
+    "error": "ActiveRecord::StatementInvalid: SQLite3::SQLException: no such table: all_tasks"
+  },
+  "author_addresses": {
+    "tables": {
+      "author_addresses": 4
+    }
+  },
+  "author_favorites": {
+    "tables": {
+      "author_favorites": 1
+    }
+  },
+  "authors": {
+    "tables": {
+      "authors": 3
+    }
+  },
+  "bad_posts": {
+    "error": "ActiveRecord::StatementInvalid: Could not find table 'bad_posts'"
+  },
+  "binaries": {
+    "tables": {
+      "binaries": 2
+    }
+  },
+  "book_identifiers": {
+    "tables": {
+      "book_identifiers": 2
+    }
+  },
+  "books": {
+    "tables": {
+      "books": 4
+    }
+  },
+  "bulbs": {
+    "tables": {
+      "bulbs": 2
+    }
+  },
+  "cake_designers": {
+    "tables": {
+      "cake_designers": 2
+    }
+  },
+  "cars": {
+    "tables": {
+      "cars": 2
+    }
+  },
+  "categories": {
+    "tables": {
+      "categories": 7
+    }
+  },
+  "categories/special_categories": {
+    "error": "ActiveRecord::StatementInvalid: Could not find table 'categories_special_categories'"
+  },
+  "categories/subsubdir/arbitrary_filename": {
+    "error": "ActiveRecord::StatementInvalid: Could not find table 'categories_subsubdir_arbitrary_filename'"
+  },
+  "categories_ordered": {
+    "error": "ActiveRecord::StatementInvalid: Could not find table 'categories_ordered'"
+  },
+  "categories_posts": {
+    "tables": {
+      "categories_posts": 8
+    }
+  },
+  "categorizations": {
+    "tables": {
+      "categorizations": 4
+    }
+  },
+  "chefs": {
+    "tables": {
+      "chefs": 2
+    }
+  },
+  "citations": {
+    "tables": {
+      "citations": 65536
+    }
+  },
+  "clothing_items": {
+    "tables": {
+      "clothing_items": 4
+    }
+  },
+  "clubs": {
+    "tables": {
+      "clubs": 3
+    }
+  },
+  "collections": {
+    "tables": {
+      "collections": 1
+    }
+  },
+  "colleges": {
+    "error": "ActiveRecord::StatementInvalid: Could not find table 'colleges'"
+  },
+  "comments": {
+    "tables": {
+      "comments": 12
+    }
+  },
+  "companies": {
+    "tables": {
+      "companies": 12
+    }
+  },
+  "computers": {
+    "tables": {
+      "computers": 2
+    }
+  },
+  "content": {
+    "tables": {
+      "content": 1
+    }
+  },
+  "content_positions": {
+    "tables": {
+      "content_positions": 1
+    }
+  },
+  "courses": {
+    "error": "ActiveRecord::StatementInvalid: Could not find table 'courses'"
+  },
+  "cpk_authors": {
+    "tables": {
+      "cpk_authors": 2
+    }
+  },
+  "cpk_books": {
+    "tables": {
+      "cpk_books": 4
+    }
+  },
+  "cpk_order_agreements": {
+    "tables": {
+      "cpk_order_agreements": 3
+    }
+  },
+  "cpk_order_tags": {
+    "tables": {
+      "cpk_order_tags": 3
+    }
+  },
+  "cpk_orders": {
+    "tables": {
+      "cpk_orders": 4
+    }
+  },
+  "cpk_posts": {
+    "tables": {
+      "cpk_posts": 2
+    }
+  },
+  "cpk_reviews": {
+    "tables": {
+      "cpk_reviews": 2
+    }
+  },
+  "cpk_tags": {
+    "tables": {
+      "cpk_tags": 3
+    }
+  },
+  "customers": {
+    "tables": {
+      "customers": 4
+    }
+  },
+  "dashboards": {
+    "tables": {
+      "dashboards": 2
+    }
+  },
+  "dead_parrots": {
+    "tables": {
+      "parrots": 1
+    }
+  },
+  "developers": {
+    "tables": {
+      "developers": 11
+    }
+  },
+  "developers_projects": {
+    "tables": {
+      "developers_projects": 4
+    }
+  },
+  "dog_lovers": {
+    "tables": {
+      "dog_lovers": 2
+    }
+  },
+  "dogs": {
+    "tables": {
+      "dogs": 1
+    }
+  },
+  "doubloons": {
+    "tables": {
+      "doubloons": 1
+    }
+  },
+  "drink_designers": {
+    "tables": {
+      "drink_designers": 2
+    }
+  },
+  "edges": {
+    "tables": {
+      "edges": 4
+    }
+  },
+  "encrypted_book_that_ignores_cases": {
+    "tables": {
+      "encrypted_books": 1
+    }
+  },
+  "encrypted_book_with_json": {
+    "tables": {
+      "encrypted_books": 1
+    }
+  },
+  "encrypted_books": {
+    "tables": {
+      "encrypted_books": 1
+    }
+  },
+  "entrants": {
+    "tables": {
+      "entrants": 3
+    }
+  },
+  "essays": {
+    "tables": {
+      "essays": 3
+    }
+  },
+  "faces": {
+    "tables": {
+      "faces": 3
+    }
+  },
+  "fk_object_to_point_to": {
+    "error": "ActiveRecord::StatementInvalid: Could not find table 'fk_object_to_point_to'"
+  },
+  "fk_test_has_fk": {
+    "tables": {
+      "fk_test_has_fk": 1
+    }
+  },
+  "fk_test_has_pk": {
+    "tables": {
+      "fk_test_has_pk": 1
+    }
+  },
+  "friendships": {
+    "tables": {
+      "friendships": 1
+    }
+  },
+  "funny_jokes": {
+    "tables": {
+      "funny_jokes": 2
+    }
+  },
+  "humans": {
+    "tables": {
+      "humans": 2
+    }
+  },
+  "interests": {
+    "tables": {
+      "interests": 7
+    }
+  },
+  "items": {
+    "tables": {
+      "items": 1
+    }
+  },
+  "jobs": {
+    "tables": {
+      "jobs": 3
+    }
+  },
+  "legacy_things": {
+    "tables": {
+      "legacy_things": 1
+    }
+  },
+  "live_parrots": {
+    "tables": {
+      "parrots": 1
+    }
+  },
+  "mateys": {
+    "tables": {
+      "mateys": 1
+    }
+  },
+  "member_details": {
+    "tables": {
+      "member_details": 2
+    }
+  },
+  "member_types": {
+    "tables": {
+      "member_types": 2
+    }
+  },
+  "members": {
+    "tables": {
+      "members": 3
+    }
+  },
+  "memberships": {
+    "tables": {
+      "memberships": 6
+    }
+  },
+  "minimalistics": {
+    "tables": {
+      "minimalistics": 2
+    }
+  },
+  "minivans": {
+    "tables": {
+      "minivans": 1
+    }
+  },
+  "mixed_case_monkeys": {
+    "tables": {
+      "mixed_case_monkeys": 2
+    }
+  },
+  "mixins": {
+    "tables": {
+      "mixins": 20
+    }
+  },
+  "movies": {
+    "tables": {
+      "movies": 2
+    }
+  },
+  "naked/yml/accounts": {
+    "error": "ActiveRecord::StatementInvalid: SQLite3::SQLException: no such table: naked_yml_accounts"
+  },
+  "naked/yml/companies": {
+    "error": "ActiveRecord::StatementInvalid: SQLite3::SQLException: no such table: naked_yml_companies"
+  },
+  "naked/yml/courses": {
+    "error": "ActiveRecord::Fixture::FormatError: fixture is not a hash: /tmp/claude-0/-home-user-loco/69229850-1641-5808-a6b1-0555f9c79887/scratchpad/ext/rails-8.1.4.1/activerecord/test/fixtures/naked/yml/courses.yml"
+  },
+  "naked/yml/courses_with_invalid_key": {
+    "error": "ActiveRecord::Fixture::FormatError: fixture key is not a hash: /tmp/claude-0/-home-user-loco/69229850-1641-5808-a6b1-0555f9c79887/scratchpad/ext/rails-8.1.4.1/activerecord/test/fixtures/naked/yml/courses_with_invalid_key.yml, keys: [\"two\"]"
+  },
+  "naked/yml/parrots": {
+    "error": "ActiveRecord::StatementInvalid: Could not find table 'naked_yml_parrots'"
+  },
+  "naked/yml/trees": {
+    "error": "ActiveRecord::StatementInvalid: Could not find table 'naked_yml_trees'"
+  },
+  "nodes": {
+    "tables": {
+      "nodes": 5
+    }
+  },
+  "organizations": {
+    "tables": {
+      "organizations": 2
+    }
+  },
+  "other_books": {
+    "tables": {
+      "books": 2
+    }
+  },
+  "other_comments": {
+    "tables": {
+      "comments": 1
+    }
+  },
+  "other_dogs": {
+    "tables": {
+      "dogs": 1
+    }
+  },
+  "other_posts": {
+    "tables": {
+      "posts": 1
+    }
+  },
+  "other_topics": {
+    "error": "ActiveRecord::StatementInvalid: Could not find table 'other_topics'"
+  },
+  "owners": {
+    "tables": {
+      "owners": 2
+    }
+  },
+  "paragraphs": {
+    "tables": {
+      "paragraphs": 1001
+    }
+  },
+  "parrots": {
+    "tables": {
+      "parrots": 5
+    }
+  },
+  "parrots_pirates": {
+    "tables": {
+      "parrots_pirates": 2
+    }
+  },
+  "people": {
+    "tables": {
+      "people": 3
+    }
+  },
+  "peoples_treasures": {
+    "tables": {
+      "peoples_treasures": 1
+    }
+  },
+  "pets": {
+    "tables": {
+      "pets": 4
+    }
+  },
+  "pirates": {
+    "error": "ArgumentError: comparison of Array with Array failed"
+  },
+  "posts": {
+    "tables": {
+      "posts": 11
+    }
+  },
+  "price_estimates": {
+    "tables": {
+      "price_estimates": 4
+    }
+  },
+  "primary_key_error/primary_key_error": {
+    "error": "ActiveRecord::FixtureSet::TableRow::PrimaryKeyError: Unable to set owned_essay to a_modest_proposal because the association has a"
+  },
+  "products": {
+    "tables": {
+      "products": 1
+    }
+  },
+  "projects": {
+    "tables": {
+      "projects": 2
+    }
+  },
+  "randomly_named_a9": {
+    "error": "ActiveRecord::StatementInvalid: Could not find table 'randomly_named_a9'"
+  },
+  "ratings": {
+    "tables": {
+      "ratings": 3
+    }
+  },
+  "readers": {
+    "tables": {
+      "readers": 3
+    }
+  },
+  "references": {
+    "tables": {
+      "references": 3
+    }
+  },
+  "reserved_words/distinct": {
+    "error": "ActiveRecord::StatementInvalid: Could not find table 'reserved_words_distinct'"
+  },
+  "reserved_words/distinct_select": {
+    "error": "ActiveRecord::StatementInvalid: Could not find table 'reserved_words_distinct_select'"
+  },
+  "reserved_words/group": {
+    "error": "ActiveRecord::StatementInvalid: Could not find table 'reserved_words_group'"
+  },
+  "reserved_words/select": {
+    "error": "ActiveRecord::StatementInvalid: Could not find table 'reserved_words_select'"
+  },
+  "reserved_words/values": {
+    "error": "ActiveRecord::StatementInvalid: Could not find table 'reserved_words_values'"
+  },
+  "sharded_blog_posts": {
+    "tables": {
+      "sharded_blog_posts": 3
+    }
+  },
+  "sharded_blog_posts_tags": {
+    "tables": {
+      "sharded_blog_posts_tags": 5
+    }
+  },
+  "sharded_blogs": {
+    "tables": {
+      "sharded_blogs": 2
+    }
+  },
+  "sharded_comments": {
+    "tables": {
+      "sharded_comments": 4
+    }
+  },
+  "sharded_tags": {
+    "tables": {
+      "sharded_tags": 8
+    }
+  },
+  "ships": {
+    "tables": {
+      "ships": 2
+    }
+  },
+  "speedometers": {
+    "tables": {
+      "speedometers": 2
+    }
+  },
+  "sponsors": {
+    "tables": {
+      "sponsors": 4
+    }
+  },
+  "strict_zines": {
+    "tables": {
+      "zines": 1
+    }
+  },
+  "string_key_objects": {
+    "tables": {
+      "string_key_objects": 2
+    }
+  },
+  "subscribers": {
+    "tables": {
+      "subscribers": 3
+    }
+  },
+  "subscriptions": {
+    "tables": {
+      "subscriptions": 3
+    }
+  },
+  "taggings": {
+    "tables": {
+      "taggings": 13
+    }
+  },
+  "tags": {
+    "tables": {
+      "tags": 3
+    }
+  },
+  "tasks": {
+    "tables": {
+      "tasks": 2
+    }
+  },
+  "to_be_linked/accounts": {
+    "error": "ActiveRecord::StatementInvalid: Could not find table 'to_be_linked_accounts'"
+  },
+  "to_be_linked/users": {
+    "error": "ActiveRecord::StatementInvalid: Could not find table 'to_be_linked_users'"
+  },
+  "topics": {
+    "tables": {
+      "topics": 5
+    }
+  },
+  "toys": {
+    "tables": {
+      "toys": 3
+    }
+  },
+  "traffic_lights": {
+    "tables": {
+      "traffic_lights": 1
+    }
+  },
+  "treasures": {
+    "tables": {
+      "treasures": 4
+    }
+  },
+  "trees": {
+    "tables": {
+      "trees": 1
+    }
+  },
+  "uuid_children": {
+    "error": "ActiveRecord::StatementInvalid: Could not find table 'uuid_children'"
+  },
+  "uuid_parents": {
+    "error": "ActiveRecord::StatementInvalid: Could not find table 'uuid_parents'"
+  },
+  "variants": {
+    "tables": {
+      "variants": 1
+    }
+  },
+  "vegetables": {
+    "tables": {
+      "vegetables": 4
+    }
+  },
+  "vertices": {
+    "tables": {
+      "vertices": 5
+    }
+  },
+  "virtual_columns": {
+    "error": "ActiveRecord::StatementInvalid: Could not find table 'virtual_columns'"
+  },
+  "warehouse-things": {
+    "tables": {
+      "warehouse-things": 1
+    }
+  },
+  "zines": {
+    "tables": {
+      "zines": 2
+    }
+  }
+}

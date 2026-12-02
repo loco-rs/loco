@@ -1,0 +1,548 @@
+{
+  "file": "test/cases/associations/eager_singularization_test.rb",
+  "ruby": "3.3.6",
+  "activerecord": "8.1.4.1",
+  "tests": [
+    {
+      "id": "test/cases/associations/eager_singularization_test.rb::EagerSingularizationTest#test_eager_no_extra_singularization_belongs_to",
+      "class": "EagerSingularizationTest",
+      "name": "test_eager_no_extra_singularization_belongs_to",
+      "line": 107,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 108,
+          "occurrence": 0,
+          "kind": "assert_nothing_raised",
+          "expected": {
+            "args": [
+
+            ]
+          },
+          "value": [
+
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "CREATE TABLE \"viri\" (\"id\" integer PRIMARY KEY AUTOINCREMENT NOT NULL, \"octopus_id\" integer, \"species\" varchar)",
+              "name": null
+            },
+            {
+              "sql": "CREATE TABLE \"octopi\" (\"id\" integer PRIMARY KEY AUTOINCREMENT NOT NULL, \"species\" varchar)",
+              "name": null
+            },
+            {
+              "sql": "CREATE TABLE \"passes\" (\"id\" integer PRIMARY KEY AUTOINCREMENT NOT NULL, \"bus_id\" integer, \"rides\" integer)",
+              "name": null
+            },
+            {
+              "sql": "CREATE TABLE \"buses\" (\"id\" integer PRIMARY KEY AUTOINCREMENT NOT NULL, \"name\" varchar)",
+              "name": null
+            },
+            {
+              "sql": "CREATE TABLE \"crises_messes\" (\"crisis_id\" integer, \"mess_id\" integer)",
+              "name": null
+            },
+            {
+              "sql": "CREATE TABLE \"messes\" (\"id\" integer PRIMARY KEY AUTOINCREMENT NOT NULL, \"name\" varchar)",
+              "name": null
+            },
+            {
+              "sql": "CREATE TABLE \"crises\" (\"id\" integer PRIMARY KEY AUTOINCREMENT NOT NULL, \"name\" varchar)",
+              "name": null
+            },
+            {
+              "sql": "CREATE TABLE \"successes\" (\"id\" integer PRIMARY KEY AUTOINCREMENT NOT NULL, \"name\" varchar)",
+              "name": null
+            },
+            {
+              "sql": "CREATE TABLE \"analyses\" (\"id\" integer PRIMARY KEY AUTOINCREMENT NOT NULL, \"crisis_id\" integer, \"success_id\" integer)",
+              "name": null
+            },
+            {
+              "sql": "CREATE TABLE \"dresses\" (\"id\" integer PRIMARY KEY AUTOINCREMENT NOT NULL, \"crisis_id\" integer)",
+              "name": null
+            },
+            {
+              "sql": "CREATE TABLE \"compresses\" (\"id\" integer PRIMARY KEY AUTOINCREMENT NOT NULL, \"dress_id\" integer)",
+              "name": null
+            },
+            {
+              "sql": "SELECT \"viri\".* FROM \"viri\"",
+              "name": "EagerSingularizationTest::Virus Load"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 13,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/associations/eager_singularization_test.rb::EagerSingularizationTest#test_eager_no_extra_singularization_has_and_belongs_to_many",
+      "class": "EagerSingularizationTest",
+      "name": "test_eager_no_extra_singularization_has_and_belongs_to_many",
+      "line": 125,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 126,
+          "occurrence": 0,
+          "kind": "assert_nothing_raised",
+          "expected": {
+            "args": [
+
+            ]
+          },
+          "value": [
+
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "CREATE TABLE \"viri\" (\"id\" integer PRIMARY KEY AUTOINCREMENT NOT NULL, \"octopus_id\" integer, \"species\" varchar)",
+              "name": null
+            },
+            {
+              "sql": "CREATE TABLE \"octopi\" (\"id\" integer PRIMARY KEY AUTOINCREMENT NOT NULL, \"species\" varchar)",
+              "name": null
+            },
+            {
+              "sql": "CREATE TABLE \"passes\" (\"id\" integer PRIMARY KEY AUTOINCREMENT NOT NULL, \"bus_id\" integer, \"rides\" integer)",
+              "name": null
+            },
+            {
+              "sql": "CREATE TABLE \"buses\" (\"id\" integer PRIMARY KEY AUTOINCREMENT NOT NULL, \"name\" varchar)",
+              "name": null
+            },
+            {
+              "sql": "CREATE TABLE \"crises_messes\" (\"crisis_id\" integer, \"mess_id\" integer)",
+              "name": null
+            },
+            {
+              "sql": "CREATE TABLE \"messes\" (\"id\" integer PRIMARY KEY AUTOINCREMENT NOT NULL, \"name\" varchar)",
+              "name": null
+            },
+            {
+              "sql": "CREATE TABLE \"crises\" (\"id\" integer PRIMARY KEY AUTOINCREMENT NOT NULL, \"name\" varchar)",
+              "name": null
+            },
+            {
+              "sql": "CREATE TABLE \"successes\" (\"id\" integer PRIMARY KEY AUTOINCREMENT NOT NULL, \"name\" varchar)",
+              "name": null
+            },
+            {
+              "sql": "CREATE TABLE \"analyses\" (\"id\" integer PRIMARY KEY AUTOINCREMENT NOT NULL, \"crisis_id\" integer, \"success_id\" integer)",
+              "name": null
+            },
+            {
+              "sql": "CREATE TABLE \"dresses\" (\"id\" integer PRIMARY KEY AUTOINCREMENT NOT NULL, \"crisis_id\" integer)",
+              "name": null
+            },
+            {
+              "sql": "CREATE TABLE \"compresses\" (\"id\" integer PRIMARY KEY AUTOINCREMENT NOT NULL, \"dress_id\" integer)",
+              "name": null
+            },
+            {
+              "sql": "SELECT \"crises\".* FROM \"crises\"",
+              "name": "EagerSingularizationTest::Crisis Load"
+            },
+            {
+              "sql": "SELECT \"messes\".* FROM \"messes\"",
+              "name": "EagerSingularizationTest::Mess Load"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 13,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/associations/eager_singularization_test.rb::EagerSingularizationTest#test_eager_no_extra_singularization_has_many",
+      "class": "EagerSingularizationTest",
+      "name": "test_eager_no_extra_singularization_has_many",
+      "line": 119,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 120,
+          "occurrence": 0,
+          "kind": "assert_nothing_raised",
+          "expected": {
+            "args": [
+
+            ]
+          },
+          "value": [
+
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "CREATE TABLE \"viri\" (\"id\" integer PRIMARY KEY AUTOINCREMENT NOT NULL, \"octopus_id\" integer, \"species\" varchar)",
+              "name": null
+            },
+            {
+              "sql": "CREATE TABLE \"octopi\" (\"id\" integer PRIMARY KEY AUTOINCREMENT NOT NULL, \"species\" varchar)",
+              "name": null
+            },
+            {
+              "sql": "CREATE TABLE \"passes\" (\"id\" integer PRIMARY KEY AUTOINCREMENT NOT NULL, \"bus_id\" integer, \"rides\" integer)",
+              "name": null
+            },
+            {
+              "sql": "CREATE TABLE \"buses\" (\"id\" integer PRIMARY KEY AUTOINCREMENT NOT NULL, \"name\" varchar)",
+              "name": null
+            },
+            {
+              "sql": "CREATE TABLE \"crises_messes\" (\"crisis_id\" integer, \"mess_id\" integer)",
+              "name": null
+            },
+            {
+              "sql": "CREATE TABLE \"messes\" (\"id\" integer PRIMARY KEY AUTOINCREMENT NOT NULL, \"name\" varchar)",
+              "name": null
+            },
+            {
+              "sql": "CREATE TABLE \"crises\" (\"id\" integer PRIMARY KEY AUTOINCREMENT NOT NULL, \"name\" varchar)",
+              "name": null
+            },
+            {
+              "sql": "CREATE TABLE \"successes\" (\"id\" integer PRIMARY KEY AUTOINCREMENT NOT NULL, \"name\" varchar)",
+              "name": null
+            },
+            {
+              "sql": "CREATE TABLE \"analyses\" (\"id\" integer PRIMARY KEY AUTOINCREMENT NOT NULL, \"crisis_id\" integer, \"success_id\" integer)",
+              "name": null
+            },
+            {
+              "sql": "CREATE TABLE \"dresses\" (\"id\" integer PRIMARY KEY AUTOINCREMENT NOT NULL, \"crisis_id\" integer)",
+              "name": null
+            },
+            {
+              "sql": "CREATE TABLE \"compresses\" (\"id\" integer PRIMARY KEY AUTOINCREMENT NOT NULL, \"dress_id\" integer)",
+              "name": null
+            },
+            {
+              "sql": "SELECT \"buses\".* FROM \"buses\"",
+              "name": "EagerSingularizationTest::Bus Load"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 13,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/associations/eager_singularization_test.rb::EagerSingularizationTest#test_eager_no_extra_singularization_has_many_through_belongs_to",
+      "class": "EagerSingularizationTest",
+      "name": "test_eager_no_extra_singularization_has_many_through_belongs_to",
+      "line": 132,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 133,
+          "occurrence": 0,
+          "kind": "assert_nothing_raised",
+          "expected": {
+            "args": [
+
+            ]
+          },
+          "value": [
+
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "CREATE TABLE \"viri\" (\"id\" integer PRIMARY KEY AUTOINCREMENT NOT NULL, \"octopus_id\" integer, \"species\" varchar)",
+              "name": null
+            },
+            {
+              "sql": "CREATE TABLE \"octopi\" (\"id\" integer PRIMARY KEY AUTOINCREMENT NOT NULL, \"species\" varchar)",
+              "name": null
+            },
+            {
+              "sql": "CREATE TABLE \"passes\" (\"id\" integer PRIMARY KEY AUTOINCREMENT NOT NULL, \"bus_id\" integer, \"rides\" integer)",
+              "name": null
+            },
+            {
+              "sql": "CREATE TABLE \"buses\" (\"id\" integer PRIMARY KEY AUTOINCREMENT NOT NULL, \"name\" varchar)",
+              "name": null
+            },
+            {
+              "sql": "CREATE TABLE \"crises_messes\" (\"crisis_id\" integer, \"mess_id\" integer)",
+              "name": null
+            },
+            {
+              "sql": "CREATE TABLE \"messes\" (\"id\" integer PRIMARY KEY AUTOINCREMENT NOT NULL, \"name\" varchar)",
+              "name": null
+            },
+            {
+              "sql": "CREATE TABLE \"crises\" (\"id\" integer PRIMARY KEY AUTOINCREMENT NOT NULL, \"name\" varchar)",
+              "name": null
+            },
+            {
+              "sql": "CREATE TABLE \"successes\" (\"id\" integer PRIMARY KEY AUTOINCREMENT NOT NULL, \"name\" varchar)",
+              "name": null
+            },
+            {
+              "sql": "CREATE TABLE \"analyses\" (\"id\" integer PRIMARY KEY AUTOINCREMENT NOT NULL, \"crisis_id\" integer, \"success_id\" integer)",
+              "name": null
+            },
+            {
+              "sql": "CREATE TABLE \"dresses\" (\"id\" integer PRIMARY KEY AUTOINCREMENT NOT NULL, \"crisis_id\" integer)",
+              "name": null
+            },
+            {
+              "sql": "CREATE TABLE \"compresses\" (\"id\" integer PRIMARY KEY AUTOINCREMENT NOT NULL, \"dress_id\" integer)",
+              "name": null
+            },
+            {
+              "sql": "SELECT \"crises\".* FROM \"crises\"",
+              "name": "EagerSingularizationTest::Crisis Load"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 13,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/associations/eager_singularization_test.rb::EagerSingularizationTest#test_eager_no_extra_singularization_has_many_through_has_many",
+      "class": "EagerSingularizationTest",
+      "name": "test_eager_no_extra_singularization_has_many_through_has_many",
+      "line": 138,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 139,
+          "occurrence": 0,
+          "kind": "assert_nothing_raised",
+          "expected": {
+            "args": [
+
+            ]
+          },
+          "value": [
+
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "CREATE TABLE \"viri\" (\"id\" integer PRIMARY KEY AUTOINCREMENT NOT NULL, \"octopus_id\" integer, \"species\" varchar)",
+              "name": null
+            },
+            {
+              "sql": "CREATE TABLE \"octopi\" (\"id\" integer PRIMARY KEY AUTOINCREMENT NOT NULL, \"species\" varchar)",
+              "name": null
+            },
+            {
+              "sql": "CREATE TABLE \"passes\" (\"id\" integer PRIMARY KEY AUTOINCREMENT NOT NULL, \"bus_id\" integer, \"rides\" integer)",
+              "name": null
+            },
+            {
+              "sql": "CREATE TABLE \"buses\" (\"id\" integer PRIMARY KEY AUTOINCREMENT NOT NULL, \"name\" varchar)",
+              "name": null
+            },
+            {
+              "sql": "CREATE TABLE \"crises_messes\" (\"crisis_id\" integer, \"mess_id\" integer)",
+              "name": null
+            },
+            {
+              "sql": "CREATE TABLE \"messes\" (\"id\" integer PRIMARY KEY AUTOINCREMENT NOT NULL, \"name\" varchar)",
+              "name": null
+            },
+            {
+              "sql": "CREATE TABLE \"crises\" (\"id\" integer PRIMARY KEY AUTOINCREMENT NOT NULL, \"name\" varchar)",
+              "name": null
+            },
+            {
+              "sql": "CREATE TABLE \"successes\" (\"id\" integer PRIMARY KEY AUTOINCREMENT NOT NULL, \"name\" varchar)",
+              "name": null
+            },
+            {
+              "sql": "CREATE TABLE \"analyses\" (\"id\" integer PRIMARY KEY AUTOINCREMENT NOT NULL, \"crisis_id\" integer, \"success_id\" integer)",
+              "name": null
+            },
+            {
+              "sql": "CREATE TABLE \"dresses\" (\"id\" integer PRIMARY KEY AUTOINCREMENT NOT NULL, \"crisis_id\" integer)",
+              "name": null
+            },
+            {
+              "sql": "CREATE TABLE \"compresses\" (\"id\" integer PRIMARY KEY AUTOINCREMENT NOT NULL, \"dress_id\" integer)",
+              "name": null
+            },
+            {
+              "sql": "SELECT \"crises\".* FROM \"crises\"",
+              "name": "EagerSingularizationTest::Crisis Load"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 13,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/associations/eager_singularization_test.rb::EagerSingularizationTest#test_eager_no_extra_singularization_has_one",
+      "class": "EagerSingularizationTest",
+      "name": "test_eager_no_extra_singularization_has_one",
+      "line": 113,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 114,
+          "occurrence": 0,
+          "kind": "assert_nothing_raised",
+          "expected": {
+            "args": [
+
+            ]
+          },
+          "value": [
+
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "CREATE TABLE \"viri\" (\"id\" integer PRIMARY KEY AUTOINCREMENT NOT NULL, \"octopus_id\" integer, \"species\" varchar)",
+              "name": null
+            },
+            {
+              "sql": "CREATE TABLE \"octopi\" (\"id\" integer PRIMARY KEY AUTOINCREMENT NOT NULL, \"species\" varchar)",
+              "name": null
+            },
+            {
+              "sql": "CREATE TABLE \"passes\" (\"id\" integer PRIMARY KEY AUTOINCREMENT NOT NULL, \"bus_id\" integer, \"rides\" integer)",
+              "name": null
+            },
+            {
+              "sql": "CREATE TABLE \"buses\" (\"id\" integer PRIMARY KEY AUTOINCREMENT NOT NULL, \"name\" varchar)",
+              "name": null
+            },
+            {
+              "sql": "CREATE TABLE \"crises_messes\" (\"crisis_id\" integer, \"mess_id\" integer)",
+              "name": null
+            },
+            {
+              "sql": "CREATE TABLE \"messes\" (\"id\" integer PRIMARY KEY AUTOINCREMENT NOT NULL, \"name\" varchar)",
+              "name": null
+            },
+            {
+              "sql": "CREATE TABLE \"crises\" (\"id\" integer PRIMARY KEY AUTOINCREMENT NOT NULL, \"name\" varchar)",
+              "name": null
+            },
+            {
+              "sql": "CREATE TABLE \"successes\" (\"id\" integer PRIMARY KEY AUTOINCREMENT NOT NULL, \"name\" varchar)",
+              "name": null
+            },
+            {
+              "sql": "CREATE TABLE \"analyses\" (\"id\" integer PRIMARY KEY AUTOINCREMENT NOT NULL, \"crisis_id\" integer, \"success_id\" integer)",
+              "name": null
+            },
+            {
+              "sql": "CREATE TABLE \"dresses\" (\"id\" integer PRIMARY KEY AUTOINCREMENT NOT NULL, \"crisis_id\" integer)",
+              "name": null
+            },
+            {
+              "sql": "CREATE TABLE \"compresses\" (\"id\" integer PRIMARY KEY AUTOINCREMENT NOT NULL, \"dress_id\" integer)",
+              "name": null
+            },
+            {
+              "sql": "SELECT \"octopi\".* FROM \"octopi\"",
+              "name": "EagerSingularizationTest::Octopus Load"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 13,
+      "schema_queries": 0
+    }
+  ],
+  "kind": "activerecord",
+  "adapter": "sqlite3",
+  "runs": 2
+}

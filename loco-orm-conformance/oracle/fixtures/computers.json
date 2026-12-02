@@ -1,0 +1,78 @@
+{
+  "set": "computers",
+  "model_class": "Computer",
+  "table": "computers",
+  "labels": {
+    "laptop": 536958526,
+    "workstation": 1
+  },
+  "tables": [
+    {
+      "table": "computers",
+      "primary_key": [
+        "id"
+      ],
+      "columns": [
+        {
+          "name": "id",
+          "sql_type": "INTEGER",
+          "null": false
+        },
+        {
+          "name": "system",
+          "sql_type": "varchar",
+          "null": true
+        },
+        {
+          "name": "developer",
+          "sql_type": "INTEGER",
+          "null": false
+        },
+        {
+          "name": "extendedWarranty",
+          "sql_type": "INTEGER",
+          "null": false
+        },
+        {
+          "name": "timezone",
+          "sql_type": "INTEGER",
+          "null": true
+        },
+        {
+          "name": "created_at",
+          "sql_type": "datetime(6)",
+          "null": false
+        },
+        {
+          "name": "updated_at",
+          "sql_type": "datetime(6)",
+          "null": false
+        }
+      ],
+      "rows": [
+        {
+          "id": 1,
+          "system": "Linux",
+          "developer": 1,
+          "extendedWarranty": 1,
+          "timezone": 1,
+          "created_at": "2026-12-02T17:00:33.362645Z",
+          "updated_at": "2026-12-02T17:00:33.362645Z"
+        },
+        {
+          "id": 536958526,
+          "system": "MacOS 1",
+          "developer": 1,
+          "extendedWarranty": 1,
+          "timezone": 1,
+          "created_at": "2026-12-02T17:00:33.362645Z",
+          "updated_at": "2026-12-02T17:00:33.362645Z"
+        }
+      ],
+      "volatile_columns": [
+        "created_at",
+        "updated_at"
+      ]
+    }
+  ]
+}

@@ -1,0 +1,80 @@
+{
+  "set": "toys",
+  "model_class": "Toy",
+  "table": "toys",
+  "labels": {
+    "bone": 1,
+    "bulbuli": 3,
+    "doll": 2
+  },
+  "tables": [
+    {
+      "table": "toys",
+      "primary_key": [
+        "toy_id"
+      ],
+      "columns": [
+        {
+          "name": "toy_id",
+          "sql_type": "INTEGER",
+          "null": false
+        },
+        {
+          "name": "name",
+          "sql_type": "varchar",
+          "null": true
+        },
+        {
+          "name": "pet_id",
+          "sql_type": "INTEGER",
+          "null": true
+        },
+        {
+          "name": "integer",
+          "sql_type": "INTEGER",
+          "null": true
+        },
+        {
+          "name": "created_at",
+          "sql_type": "datetime(6)",
+          "null": false
+        },
+        {
+          "name": "updated_at",
+          "sql_type": "datetime(6)",
+          "null": false
+        }
+      ],
+      "rows": [
+        {
+          "toy_id": 1,
+          "name": "Bone",
+          "pet_id": 1,
+          "integer": null,
+          "created_at": "2026-12-02T17:00:33.644142Z",
+          "updated_at": "2026-12-02T17:00:33.644142Z"
+        },
+        {
+          "toy_id": 2,
+          "name": "Doll",
+          "pet_id": 2,
+          "integer": null,
+          "created_at": "2026-12-02T17:00:33.644142Z",
+          "updated_at": "2026-12-02T17:00:33.644142Z"
+        },
+        {
+          "toy_id": 3,
+          "name": "Bulbuli",
+          "pet_id": 4,
+          "integer": null,
+          "created_at": "2026-12-02T17:00:33.644142Z",
+          "updated_at": "2026-12-02T17:00:33.644142Z"
+        }
+      ],
+      "volatile_columns": [
+        "created_at",
+        "updated_at"
+      ]
+    }
+  ]
+}

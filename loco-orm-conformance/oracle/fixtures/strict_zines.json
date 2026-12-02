@@ -1,0 +1,37 @@
+{
+  "set": "strict_zines",
+  "model_class": "StrictZine",
+  "table": "zines",
+  "labels": {
+    "going_out": 96939498
+  },
+  "tables": [
+    {
+      "table": "zines",
+      "primary_key": [
+        "id"
+      ],
+      "columns": [
+        {
+          "name": "id",
+          "sql_type": "INTEGER",
+          "null": false
+        },
+        {
+          "name": "title",
+          "sql_type": "varchar",
+          "null": true
+        }
+      ],
+      "rows": [
+        {
+          "id": 96939498,
+          "title": "Hello"
+        }
+      ],
+      "volatile_columns": [
+
+      ]
+    }
+  ]
+}

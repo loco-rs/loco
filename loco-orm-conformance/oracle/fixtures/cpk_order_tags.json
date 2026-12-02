@@ -1,0 +1,59 @@
+{
+  "set": "cpk_order_tags",
+  "model_class": "Cpk::OrderTag",
+  "table": "cpk_order_tags",
+  "tables": [
+    {
+      "table": "cpk_order_tags",
+      "primary_key": [
+        "order_id",
+        "tag_id"
+      ],
+      "columns": [
+        {
+          "name": "order_id",
+          "sql_type": "INTEGER",
+          "null": true
+        },
+        {
+          "name": "tag_id",
+          "sql_type": "INTEGER",
+          "null": true
+        },
+        {
+          "name": "attached_by",
+          "sql_type": "varchar",
+          "null": true
+        },
+        {
+          "name": "attached_reason",
+          "sql_type": "varchar",
+          "null": true
+        }
+      ],
+      "rows": [
+        {
+          "order_id": 115020421,
+          "tag_id": 922593408,
+          "attached_by": null,
+          "attached_reason": null
+        },
+        {
+          "order_id": 885633525,
+          "tag_id": 348709127,
+          "attached_by": null,
+          "attached_reason": null
+        },
+        {
+          "order_id": 885633525,
+          "tag_id": 922593408,
+          "attached_by": null,
+          "attached_reason": null
+        }
+      ],
+      "volatile_columns": [
+
+      ]
+    }
+  ]
+}

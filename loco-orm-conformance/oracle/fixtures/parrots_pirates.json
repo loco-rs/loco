@@ -1,0 +1,42 @@
+{
+  "set": "parrots_pirates",
+  "model_class": null,
+  "table": {
+    "__sym": "parrots_pirates"
+  },
+  "tables": [
+    {
+      "table": {
+        "__sym": "parrots_pirates"
+      },
+      "primary_key": [
+
+      ],
+      "columns": [
+        {
+          "name": "parrot_id",
+          "sql_type": "INTEGER",
+          "null": true
+        },
+        {
+          "name": "pirate_id",
+          "sql_type": "INTEGER",
+          "null": true
+        }
+      ],
+      "rows": [
+        {
+          "parrot_id": 380424410,
+          "pirate_id": 959118195
+        },
+        {
+          "parrot_id": 380982691,
+          "pirate_id": 959118195
+        }
+      ],
+      "volatile_columns": [
+
+      ]
+    }
+  ]
+}

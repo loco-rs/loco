@@ -1,0 +1,106 @@
+{
+  "set": "cars",
+  "model_class": "Car",
+  "table": "cars",
+  "labels": {
+    "honda": 1,
+    "zyke": 2
+  },
+  "tables": [
+    {
+      "table": "cars",
+      "primary_key": [
+        "id"
+      ],
+      "columns": [
+        {
+          "name": "id",
+          "sql_type": "INTEGER",
+          "null": false
+        },
+        {
+          "name": "person_id",
+          "sql_type": "INTEGER",
+          "null": true
+        },
+        {
+          "name": "name",
+          "sql_type": "varchar",
+          "null": true
+        },
+        {
+          "name": "engines_count",
+          "sql_type": "INTEGER",
+          "null": true
+        },
+        {
+          "name": "wheels_count",
+          "sql_type": "INTEGER",
+          "null": false
+        },
+        {
+          "name": "wheels_owned_at",
+          "sql_type": "datetime(6)",
+          "null": true
+        },
+        {
+          "name": "bulbs_count",
+          "sql_type": "INTEGER",
+          "null": true
+        },
+        {
+          "name": "custom_tires_count",
+          "sql_type": "INTEGER",
+          "null": true
+        },
+        {
+          "name": "lock_version",
+          "sql_type": "INTEGER",
+          "null": false
+        },
+        {
+          "name": "created_at",
+          "sql_type": "datetime(6)",
+          "null": false
+        },
+        {
+          "name": "updated_at",
+          "sql_type": "datetime(6)",
+          "null": false
+        }
+      ],
+      "rows": [
+        {
+          "id": 1,
+          "person_id": 1,
+          "name": "honda",
+          "engines_count": 0,
+          "wheels_count": 0,
+          "wheels_owned_at": null,
+          "bulbs_count": 0,
+          "custom_tires_count": 0,
+          "lock_version": 0,
+          "created_at": "2026-12-02T17:00:30.006832Z",
+          "updated_at": "2026-12-02T17:00:30.006832Z"
+        },
+        {
+          "id": 2,
+          "person_id": 2,
+          "name": "zyke",
+          "engines_count": 0,
+          "wheels_count": 0,
+          "wheels_owned_at": null,
+          "bulbs_count": 0,
+          "custom_tires_count": 0,
+          "lock_version": 0,
+          "created_at": "2026-12-02T17:00:30.006832Z",
+          "updated_at": "2026-12-02T17:00:30.006832Z"
+        }
+      ],
+      "volatile_columns": [
+        "created_at",
+        "updated_at"
+      ]
+    }
+  ]
+}

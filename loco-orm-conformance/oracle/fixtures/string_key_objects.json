@@ -1,0 +1,49 @@
+{
+  "set": "string_key_objects",
+  "model_class": "StringKeyObject",
+  "table": "string_key_objects",
+  "labels": {
+    "first": "record1",
+    "second": "record2"
+  },
+  "tables": [
+    {
+      "table": "string_key_objects",
+      "primary_key": [
+
+      ],
+      "columns": [
+        {
+          "name": "id",
+          "sql_type": "varchar",
+          "null": false
+        },
+        {
+          "name": "name",
+          "sql_type": "varchar",
+          "null": true
+        },
+        {
+          "name": "lock_version",
+          "sql_type": "INTEGER",
+          "null": false
+        }
+      ],
+      "rows": [
+        {
+          "id": "record1",
+          "name": "first record",
+          "lock_version": 0
+        },
+        {
+          "id": "record2",
+          "name": "second record",
+          "lock_version": 0
+        }
+      ],
+      "volatile_columns": [
+
+      ]
+    }
+  ]
+}

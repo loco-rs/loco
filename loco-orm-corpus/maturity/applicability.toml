@@ -1,0 +1,577 @@
+# Applicability of the maturity space, v1 (PLAN §5A.2). Companion of taxonomy.toml.
+# Status: DRAFT until frozen with the taxonomy. Written by M-F1.
+#
+# A cell is APPLICABLE unless this file excludes it, and every exclusion carries a reason
+# from [reasons]. coverage.py expands the rules below into the explicit excluded-cell list
+# (state/maturity/excluded.json: one line per cell with rule id and reason) so every
+# excluded cell can be audited; KPI 3's 10% independent re-check samples that list.
+#
+# Selector grammar (lists are unions):
+#   "X.key"        one value                     "X.pre.*"   glob on the id
+#   "X:*"          every value of axis X         "X:@attr"   attribute present and truthy
+#   "X:@attr=v"    attribute equals v, or is a list containing v. For F, attribute `in`
+#                  is tested after facet-alias expansion and the implicit `ident` facet.
+# A rule excludes (or, in [[allow]], admits) every pair (x, y) with x in `a` minus `a_not`
+# and y in `b` minus `b_not`.
+
+[meta]
+version = "1.0.0-draft"
+frozen = false
+taxonomy_version = "1.0.0-draft"
+
+# --------------------------------------------------------------------------------------
+# The closed reason list. PLAN §5A.2 names the first four. M-F1 adds two (decision
+# needed): without them the S×C, S×E, C×E, F×C, F×E and *×A pairs would either be
+# counted although nothing can depend on both values, or be dropped with no reason.
+# --------------------------------------------------------------------------------------
+[reasons]
+dialect-lacks-feature = "The dialect has no such feature, context or shape, and the API cannot even reach it there. If the API accepts the call and answers Error::Unsupported, the cell is NOT excluded: it is applicable with expected outcome Unsupported (see [capability])."
+shape-meaningless     = "The feature takes no input and produces no output that the shape could alter (no shared facet)."
+fault-not-injectable  = "The fault cannot be produced on this dialect by any tool of §5A.5."
+context-does-not-apply = "The context cannot be established for this value (no transaction to cut, read-only session cannot run a write fault, the runner owns its own transaction, a second connection is required)."
+independent-layers    = "ADDED. The two values act in layers with no shared code path in the ORM, and one of them is represented in the other axis by a named class. Allowed only in the pair blocks marked `designated` or in rules that name the representing class in `why`. Fable audits every rule with this reason at each gate (§5A.11, 'applicable-pair count shrinks')."
+app-lacks-carrier     = "ADDED. The app's SPEC declares no table, column, relation, context or workload step that could carry the value. Derived from the app's declared lists, never written by hand per cell."
+
+# --------------------------------------------------------------------------------------
+# Capability, not exclusion. F values with `unsup = [dialects]` in taxonomy.toml.
+#   2-way (F, D): applicable; passes iff the call returns Error::Unsupported naming the
+#                 feature, sends no SQL, and never surfaces a driver error.
+#   3-way (F, D, S): excluded, reason dialect-lacks-feature.
+# The list is regenerated from the spec's capability table at G1 with axis F.
+# --------------------------------------------------------------------------------------
+[capability]
+source = "taxonomy.toml F.values[*].unsup (provisional)"
+
+# --------------------------------------------------------------------------------------
+# Derived exclusions (no hand-written cells).
+# --------------------------------------------------------------------------------------
+[derived]
+dialect_disjoint = { applies_to = ["CE", "SC", "SE", "DS", "DC", "DE"], rule = "values whose `d` lists share no dialect, or a D value outside the other's `d`", reason = "dialect-lacks-feature (S, C) or fault-not-injectable (E)" }
+pending_apps     = { applies_to = ["FA", "SA", "CA", "EA"], rule = "A values with pending = true take part only in 1-way and in D×A until their SPEC exists; their other pairs enter the space then (growth rule), they are not excluded", reason = "none: not yet in the space" }
+
+# ======================================================================================
+# The fifteen axis pairs.
+#   cross      every pair, minus [[exclude]] rules and derived exclusions
+#   facet      (F, S) applicable iff F.in ∩ S.facets ≠ ∅
+#   declared   applicable iff admitted by the named attribute or by an [[allow]] rule
+#   carrier    (S, A) applicable iff S.requires ⊆ A.has
+#   uses       (F, A) applicable iff group(F) ∈ A.core_groups ∪ A.uses
+# `default_reason` is the reason of every pair the mode leaves out.
+# ======================================================================================
+[pairs]
+FD = { mode = "cross" }
+FS = { mode = "facet", default_reason = "shape-meaningless" }
+FC = { mode = "cross" }
+FE = { mode = "declared", attr = "F.faults", default_reason = "independent-layers", why = "a fault acts on a statement exchange or a transaction, not on a query node; operation class × E × dialect is enumerated in faults.toml and every F belongs to one class" }
+FA = { mode = "uses", default_reason = "app-lacks-carrier" }
+DS = { mode = "cross" }
+DC = { mode = "cross" }
+DE = { mode = "cross" }
+DA = { mode = "cross" }
+SC = { mode = "declared", default_reason = "independent-layers", why = "a value's bytes do not depend on the executor; the interactions that exist are size × buffering/cancellation, statement count × connection ownership, time × zone, identifiers × schema" }
+SE = { mode = "declared", default_reason = "independent-layers", why = "a fault is indifferent to cell contents; the interactions that exist are size × cut point, key shape × constraint errors, multi-statement shapes × cut between statements" }
+SA = { mode = "carrier", default_reason = "app-lacks-carrier" }
+CE = { mode = "cross" }
+CA = { mode = "declared", attr = "A.contexts + A.base_contexts", default_reason = "app-lacks-carrier" }
+EA = { mode = "declared", attr = "A.faults + A.base_faults", default_reason = "app-lacks-carrier" }
+
+# ======================================================================================
+# Exclusions
+# ======================================================================================
+
+# ---- D × S, D × C, D × E (explicit, so each has its reason)
+[[exclude]]
+id = "DS-1"
+axes = ["D", "S"]
+a = ["D.sqlite", "D.mysql"]
+b = ["S.array.edge"]
+reason = "dialect-lacks-feature"
+why = "no array column type"
+
+[[exclude]]
+id = "DC-1"
+axes = ["D", "C"]
+a = ["D.sqlite"]
+b = ["C.tx.repeatable_read", "C.tx.serializable"]
+reason = "dialect-lacks-feature"
+why = "SQLite has one isolation behaviour; F.tx.isolation × sqlite carries the Unsupported outcome"
+
+[[exclude]]
+id = "DC-2"
+axes = ["D", "C"]
+a = ["D.sqlite"]
+b = ["C.stmt_timeout"]
+reason = "dialect-lacks-feature"
+why = "no server-side statement timeout; busy_timeout is E.sqlite.busy. Revisit if the spec adds a client-side deadline (then this cell becomes applicable)"
+
+[[exclude]]
+id = "DC-3"
+axes = ["D", "C"]
+a = ["D.postgres", "D.mysql"]
+b = ["C.sqlite.memory", "C.sqlite.wal"]
+reason = "context-does-not-apply"
+why = "SQLite storage modes"
+
+[[exclude]]
+id = "DC-4"
+axes = ["D", "C"]
+a = ["D.sqlite", "D.mysql"]
+b = ["C.pg.schema"]
+reason = "context-does-not-apply"
+why = "search_path is PostgreSQL's; a MySQL schema is a database"
+
+[[exclude]]
+id = "DE-1"
+axes = ["D", "E"]
+a = ["D.sqlite"]
+b = ["E.conn.*", "E.net.delay", "E.server.restart", "E.server.down", "E.packet_too_large"]
+reason = "fault-not-injectable"
+why = "in-process database, no socket (§5A.5)"
+
+[[exclude]]
+id = "DE-2"
+axes = ["D", "E"]
+a = ["D.sqlite"]
+b = ["E.deadlock", "E.serialization_failure", "E.lock_timeout", "E.stmt_timeout"]
+reason = "dialect-lacks-feature"
+why = "one writer, no deadlock detector, no statement timeout; the SQLite forms are E.sqlite.busy and E.sqlite.busy_snapshot"
+
+[[exclude]]
+id = "DE-3"
+axes = ["D", "E"]
+a = ["D.postgres", "D.mysql"]
+b = ["E.sqlite.busy", "E.sqlite.busy_snapshot"]
+reason = "dialect-lacks-feature"
+why = "SQLite result codes"
+
+[[exclude]]
+id = "DE-4"
+axes = ["D", "E"]
+a = ["D.mysql"]
+b = ["E.serialization_failure"]
+reason = "dialect-lacks-feature"
+why = "InnoDB SERIALIZABLE blocks and deadlocks (1213, 1205) instead of failing serialisation; those are E.deadlock and E.lock_timeout"
+
+[[exclude]]
+id = "DE-5"
+axes = ["D", "E"]
+a = ["D.sqlite", "D.mysql"]
+b = ["E.violation.exclusion"]
+reason = "dialect-lacks-feature"
+why = "exclusion constraints are PostgreSQL's"
+
+[[exclude]]
+id = "DE-6"
+axes = ["D", "E"]
+a = ["D.postgres"]
+b = ["E.packet_too_large"]
+reason = "fault-not-injectable"
+why = "no settable packet limit below the 1 GiB field limit, which is outside S"
+
+# ---- F × C
+[[exclude]]
+id = "FC-1"
+axes = ["F", "C"]
+a = ["F:@op=node", "F:@op=type"]
+b = ["C:*"]
+b_not = ["C.pool"]
+reason = "independent-layers"
+why = "nodes and codecs render and decode the same bytes on any executor; they are represented in every context by the operation that executes them (their op class)"
+
+[[exclude]]
+id = "FC-2"
+axes = ["F", "C"]
+a = ["F:@op=migration"]
+b = ["C.tx", "C.savepoint.*", "C.tx.repeatable_read", "C.tx.serializable", "C.tx.failed", "C.replica", "C.conc.8", "C.conc.32", "C.stream.interleaved", "C.stmt_cache.evict"]
+reason = "context-does-not-apply"
+why = "the runner owns its connection and transaction and runs on the primary; two runners (C.conc.2) is the concurrency case"
+
+[[exclude]]
+id = "FC-3"
+axes = ["F", "C"]
+a = ["F:*"]
+a_not = ["F:@in=time"]
+b = ["C.tz.non_utc"]
+reason = "independent-layers"
+why = "only operations that carry time values can depend on a zone; represented by every F with facet time"
+
+[[exclude]]
+id = "FC-4"
+axes = ["F", "C"]
+a = ["F:*"]
+a_not = ["F:@in=list", "F:@in=bulk", "F.conn.raw_query", "F.conn.raw_execute", "F.find.by_key", "F.write.update"]
+b = ["C.stmt_cache.evict"]
+reason = "independent-layers"
+why = "cache pressure comes from statements whose text varies with input length or column set; represented by list, bulk, raw and changeset operations"
+
+[[exclude]]
+id = "FC-5"
+axes = ["F", "C"]
+a = ["F:*"]
+a_not = ["F.batch.*", "F.find.by_key", "F.find.all", "F.write.create", "F.write.update", "F.write.delete", "F.preload.with", "F.tx.transaction", "F.agg.count", "F.conn.raw_query"]
+b = ["C.stream.interleaved"]
+reason = "independent-layers"
+why = "the open stream is the subject; the inner operation is represented by one F per operation class"
+
+[[exclude]]
+id = "FC-6"
+axes = ["F", "C"]
+a = ["F:@op=single_read", "F:@op=streamed_read", "F:@op=preload"]
+a_not = ["F.lock.*", "F.valid.uniqueness", "F.find.exists", "F.agg.count", "F.agg.sum", "F.find.by_key"]
+b = ["C.tx.repeatable_read", "C.tx.serializable"]
+reason = "independent-layers"
+why = "the isolation level changes what a read sees, not how the ORM issues it; represented by the listed reads (locking, check-then-act, aggregate, key lookup)"
+
+[[exclude]]
+id = "FC-7"
+axes = ["F", "C"]
+a = ["F.conn.connect", "F.conn.acquire"]
+b = ["C.tx", "C.savepoint.*", "C.tx.repeatable_read", "C.tx.serializable", "C.tx.failed", "C.stream.interleaved", "C.stmt_cache.evict", "C.stmt_timeout"]
+reason = "context-does-not-apply"
+why = "connecting and acquiring happen before any of these contexts exist"
+
+# ---- C × E
+[[exclude]]
+id = "CE-1"
+axes = ["C", "E"]
+a = ["C.pool"]
+b = ["E.conn.drop_mid_tx", "E.conn.drop_during_commit", "E.serialization_failure", "E.sqlite.busy_snapshot"]
+reason = "context-does-not-apply"
+why = "autocommit: no open transaction to cut or to fail"
+
+[[exclude]]
+id = "CE-2"
+axes = ["C", "E"]
+a = ["C.replica"]
+b = ["E:*"]
+b_not = ["E.none", "E.conn.drop_before_stmt", "E.conn.drop_mid_stmt", "E.conn.drop_mid_result", "E.conn.blackhole", "E.net.delay", "E.server.restart", "E.server.down", "E.stmt_timeout", "E.pool.exhausted", "E.pool.closed", "E.read_only_write", "E.schema.changed_under_cache", "E.sqlite.busy"]
+reason = "context-does-not-apply"
+why = "a read-only session cannot take part in write faults"
+
+[[exclude]]
+id = "CE-3"
+axes = ["C", "E"]
+a = ["C.pool_size_1"]
+b = ["E.deadlock", "E.serialization_failure", "E.lock_timeout", "E.sqlite.busy", "E.sqlite.busy_snapshot", "E.race.*", "E.migration.concurrent_runner"]
+reason = "context-does-not-apply"
+why = "each needs two connections of the same pool"
+
+[[exclude]]
+id = "CE-4"
+axes = ["C", "E"]
+a = ["C.tx", "C.savepoint.*", "C.tx.repeatable_read", "C.tx.serializable", "C.tx.failed", "C.conc.8", "C.conc.32", "C.replica", "C.stream.interleaved", "C.stmt_cache.evict"]
+b = ["E.migration.*"]
+reason = "context-does-not-apply"
+why = "same as FC-2"
+
+[[exclude]]
+id = "CE-5"
+axes = ["C", "E"]
+a = ["C.savepoint.d2", "C.savepoint.d5"]
+b = ["E:*"]
+b_not = ["E.none", "E.deadlock", "E.serialization_failure", "E.lock_timeout", "E.stmt_timeout", "E.violation.unique", "E.violation.fk", "E.violation.not_null", "E.violation.check", "E.conn.drop_mid_tx", "E.sqlite.busy", "E.sqlite.busy_snapshot"]
+reason = "independent-layers"
+why = "depth matters only where the ORM must unwind its savepoint stack: errors that abort a statement or the whole transaction. All other faults are represented by C.savepoint.d1"
+
+[[exclude]]
+id = "CE-6"
+axes = ["C", "E"]
+a = ["C.tx.repeatable_read", "C.tx.serializable"]
+b = ["E:*"]
+b_not = ["E.none", "E.serialization_failure", "E.deadlock", "E.lock_timeout", "E.race.unique", "E.race.stale", "E.race.lost_update", "E.race.double_claim", "E.race.fk", "E.conn.drop_mid_tx", "E.conn.drop_during_commit"]
+reason = "independent-layers"
+why = "the isolation level alters lock and conflict faults only; the rest are represented by C.tx"
+
+[[exclude]]
+id = "CE-7"
+axes = ["C", "E"]
+a = ["C.cancel"]
+b = ["E:*"]
+b_not = ["E.none", "E.lock_timeout", "E.deadlock", "E.conn.blackhole", "E.net.delay", "E.pool.exhausted", "E.sqlite.busy", "E.migration.interrupted"]
+reason = "independent-layers"
+why = "a dropped future meets a fault only while it is suspended waiting: on a lock, on the network, on the pool. Elsewhere cancellation is represented by C.cancel × E.none for every executing F"
+
+[[exclude]]
+id = "CE-8"
+axes = ["C", "E"]
+a = ["C.tx.failed"]
+b = ["E:*"]
+b_not = ["E.none", "E.violation.unique", "E.violation.fk", "E.violation.not_null", "E.violation.check", "E.violation.exclusion", "E.stmt_timeout", "E.lock_timeout", "E.deadlock", "E.serialization_failure"]
+reason = "context-does-not-apply"
+why = "only a statement error inside a transaction produces this state"
+
+[[exclude]]
+id = "CE-9"
+axes = ["C", "E"]
+a = ["C.stream.interleaved"]
+b = ["E:*"]
+b_not = ["E.none", "E.conn.drop_mid_result", "E.pool.exhausted", "E.stmt_timeout", "E.pool.closed"]
+reason = "independent-layers"
+why = "an open stream meets a fault only through its connection and the pool; other faults are represented by the streamed_read rows of faults.toml"
+
+[[exclude]]
+id = "CE-10"
+axes = ["C", "E"]
+a = ["C.stmt_cache.evict"]
+b = ["E:*"]
+b_not = ["E.none", "E.schema.changed_under_cache", "E.conn.drop_before_stmt", "E.server.restart"]
+reason = "independent-layers"
+why = "the statement cache meets a fault only when server-side statements vanish or go stale"
+
+[[exclude]]
+id = "CE-11"
+axes = ["C", "E"]
+a = ["C.rt.current_thread"]
+b = ["E:*"]
+b_not = ["E.none", "E.sqlite.busy", "E.pool.exhausted", "E.conn.blackhole", "E.stmt_timeout", "E.pool.closed"]
+reason = "independent-layers"
+why = "the runtime flavour matters where something waits or blocks a worker; other faults are represented by the multi-thread base"
+
+[[exclude]]
+id = "CE-12"
+axes = ["C", "E"]
+a = ["C.tz.non_utc"]
+b = ["E:*"]
+b_not = ["E.none", "E.conn.drop_before_stmt", "E.server.restart"]
+reason = "independent-layers"
+why = "zones meet faults only when a reconnect must re-apply session settings"
+
+[[exclude]]
+id = "CE-13"
+axes = ["C", "E"]
+a = ["C.sqlite.memory"]
+b = ["E:*"]
+b_not = ["E.none", "E.pool.exhausted", "E.pool.closed", "E.race.unique", "E.migration.failed_stmt", "E.sqlite.busy"]
+reason = "independent-layers"
+why = "the storage mode changes connection sharing and locking only"
+
+[[exclude]]
+id = "CE-14"
+axes = ["C", "E"]
+a = ["C.sqlite.wal"]
+b = ["E:*"]
+b_not = ["E.none", "E.sqlite.busy", "E.sqlite.busy_snapshot", "E.race.unique", "E.race.lost_update", "E.race.double_claim", "E.race.stale", "E.migration.interrupted", "E.migration.failed_stmt"]
+reason = "independent-layers"
+why = "the journal mode changes locking and recovery only"
+
+[[exclude]]
+id = "CE-15"
+axes = ["C", "E"]
+a = ["C.pg.schema"]
+b = ["E:*"]
+b_not = ["E.none", "E.conn.drop_before_stmt", "E.server.restart", "E.schema.changed_under_cache", "E.migration.interrupted", "E.migration.failed_stmt", "E.migration.concurrent_runner", "E.violation.unique", "E.violation.fk"]
+reason = "independent-layers"
+why = "search_path meets faults at reconnect, in cached plans, in the runner's own tables and in parsing constraint names"
+
+[[exclude]]
+id = "CE-16"
+axes = ["C", "E"]
+a = ["C.stmt_timeout"]
+b = ["E:*"]
+b_not = ["E.none", "E.stmt_timeout", "E.lock_timeout", "E.conn.drop_before_stmt", "E.server.restart", "E.net.delay", "E.conn.blackhole"]
+reason = "independent-layers"
+why = "a timeout setting meets faults where time passes or where a reconnect must re-apply it"
+
+# ======================================================================================
+# Admissions for the `declared` pairs
+# ======================================================================================
+
+# ---- F × E (beyond F.faults)
+[[allow]]
+id = "FE-1"
+axes = ["F", "E"]
+a = ["F:*"]
+a_not = ["F:@op=node", "F:@op=type"]
+b = ["E.none"]
+why = "every executing feature runs fault-free"
+
+[[allow]]
+id = "FE-2"
+axes = ["F", "E"]
+a = ["F:@multi"]
+b = ["E.conn.drop_before_stmt", "E.conn.drop_mid_stmt", "E.conn.drop_mid_tx", "E.stmt_timeout", "E.pool.exhausted", "E.sqlite.busy"]
+why = "a feature that issues several statements has its own between-statements state: atomicity, partial results, connection reuse"
+
+[[allow]]
+id = "FE-3"
+axes = ["F", "E"]
+a = ["F:@op=transaction", "F:@op=savepoint"]
+b = ["E:@op=transaction"]
+why = "transaction machinery is where every transactional fault is handled"
+
+# ---- S × C
+[[allow]]
+id = "SC-1"
+axes = ["S", "C"]
+a = ["S:*"]
+b = ["C.pool"]
+why = "base context"
+
+[[allow]]
+id = "SC-2"
+axes = ["S", "C"]
+a = ["S.rows.large_1e5", "S.rows.large_1e6"]
+b = ["C.tx", "C.cancel", "C.stmt_timeout", "C.conc.8", "C.pool_size_1", "C.stream.interleaved", "C.rt.current_thread", "C.replica"]
+why = "large results × buffering, cancellation mid-stream, connection ownership"
+
+[[allow]]
+id = "SC-3"
+axes = ["S", "C"]
+a = ["S.tree.eager_depth", "S.tree.self_ref_50", "S.rel.fanout"]
+b = ["C.tx", "C.savepoint.d1", "C.pool_size_1", "C.cancel", "C.replica", "C.conc.8"]
+why = "preload issues several statements: all must use the caller's executor, and must not need a second connection"
+
+[[allow]]
+id = "SC-4"
+axes = ["S", "C"]
+a = ["S.time.*"]
+b = ["C.tz.non_utc"]
+why = "time × zone"
+
+[[allow]]
+id = "SC-5"
+axes = ["S", "C"]
+a = ["S.str.large_1mb", "S.blob.edge", "S.json.structure"]
+b = ["C.tx", "C.cancel", "C.stmt_timeout"]
+why = "large single values × partial sends and cancellation"
+
+[[allow]]
+id = "SC-6"
+axes = ["S", "C"]
+a = ["S.bulk.sizes", "S.bulk.dup_in_batch", "S.in.over_bind_limit", "S.wide.120cols"]
+b = ["C.tx", "C.savepoint.d1", "C.cancel", "C.pool_size_1", "C.conc.8", "C.stmt_cache.evict"]
+why = "chunked statements × atomicity and connection ownership; variable statement text × cache"
+
+[[allow]]
+id = "SC-7"
+axes = ["S", "C"]
+a = ["S.in.empty", "S.in.single", "S.in.null_member"]
+b = ["C.stmt_cache.evict"]
+why = "list length changes statement text"
+
+[[allow]]
+id = "SC-8"
+axes = ["S", "C"]
+a = ["S.ident.reserved", "S.ident.odd"]
+b = ["C.pg.schema"]
+why = "identifier quoting × schema qualification"
+
+[[allow]]
+id = "SC-9"
+axes = ["S", "C"]
+a = ["S.schema.drift"]
+b = ["C.stmt_cache.evict", "C.pg.schema"]
+why = "drift × cached statements; drift check × search_path"
+
+[[allow]]
+id = "SC-10"
+axes = ["S", "C"]
+a = ["S.ddl.populated"]
+b = ["C.pg.schema", "C.sqlite.wal", "C.conc.2"]
+why = "DDL on live data × schema, journal mode, a concurrent reader"
+
+[[allow]]
+id = "SC-11"
+axes = ["S", "C"]
+a = ["S.key.integer", "S.key.uuid"]
+b = ["C.conc.8", "C.conc.32"]
+why = "key allocation under concurrent inserts"
+
+[[allow]]
+id = "SC-12"
+axes = ["S", "C"]
+a = ["S.int.overflow", "S.col.db_default"]
+b = ["C.tx", "C.savepoint.d1"]
+why = "a rejected value inside a transaction; read-back of assigned values on the same executor"
+
+# ---- S × E
+[[allow]]
+id = "SE-1"
+axes = ["S", "E"]
+a = ["S:*"]
+b = ["E.none"]
+why = "base"
+
+[[allow]]
+id = "SE-2"
+axes = ["S", "E"]
+a = ["S.rows.large_1e5", "S.rows.large_1e6"]
+b = ["E.conn.drop_mid_result", "E.stmt_timeout", "E.conn.blackhole", "E.net.delay", "E.server.restart", "E.pool.closed"]
+why = "long results × cuts and timeouts"
+
+[[allow]]
+id = "SE-3"
+axes = ["S", "E"]
+a = ["S.str.large_1mb", "S.blob.edge", "S.json.structure"]
+b = ["E.conn.drop_mid_stmt", "E.conn.drop_mid_result", "E.packet_too_large"]
+why = "large values span packets"
+
+[[allow]]
+id = "SE-4"
+axes = ["S", "E"]
+a = ["S.bulk.sizes", "S.in.over_bind_limit", "S.wide.120cols"]
+b = ["E.conn.drop_mid_stmt", "E.conn.drop_mid_tx", "E.violation.unique", "E.violation.not_null", "E.deadlock", "E.stmt_timeout", "E.packet_too_large"]
+why = "chunked statements × failure in chunk k"
+
+[[allow]]
+id = "SE-5"
+axes = ["S", "E"]
+a = ["S.bulk.dup_in_batch", "S.str.case", "S.uni.normalization", "S.str.empty_ws", "S.soft.deleted_mix", "S.col.db_default"]
+b = ["E.violation.unique", "E.race.unique"]
+why = "values the ORM considers distinct and the database considers equal (or the reverse)"
+
+[[allow]]
+id = "SE-6"
+axes = ["S", "E"]
+a = ["S.key.integer", "S.key.uuid", "S.key.string", "S.key.composite2", "S.key.composite3"]
+b = ["E.violation.unique", "E.race.unique", "E.violation.fk", "E.race.fk"]
+why = "constraint errors must be typed and name the right columns for every key kind"
+
+[[allow]]
+id = "SE-7"
+axes = ["S", "E"]
+a = ["S.null.heavy"]
+b = ["E.violation.not_null", "E.violation.fk"]
+why = "NULL meets constraints"
+
+[[allow]]
+id = "SE-8"
+axes = ["S", "E"]
+a = ["S.ident.reserved", "S.ident.odd"]
+b = ["E.violation.unique", "E.violation.fk", "E.violation.not_null", "E.violation.check", "E.migration.interrupted", "E.migration.failed_stmt"]
+why = "constraint and column names are parsed out of error messages; DDL recovery quotes them again"
+
+[[allow]]
+id = "SE-9"
+axes = ["S", "E"]
+a = ["S.tree.eager_depth", "S.rel.fanout", "S.tree.self_ref_50"]
+b = ["E.conn.drop_before_stmt", "E.conn.drop_mid_tx", "E.stmt_timeout", "E.pool.exhausted"]
+why = "a fault between the statements of one preload"
+
+[[allow]]
+id = "SE-10"
+axes = ["S", "E"]
+a = ["S.schema.drift"]
+b = ["E.schema.changed_under_cache"]
+why = "drift that appears while connections are warm"
+
+[[allow]]
+id = "SE-11"
+axes = ["S", "E"]
+a = ["S.ddl.populated"]
+b = ["E.migration.interrupted", "E.migration.failed_stmt", "E.violation.unique", "E.violation.fk", "E.violation.not_null", "E.violation.check", "E.lock_timeout", "E.sqlite.busy"]
+why = "DDL on live data is where migrations lose rows"
+
+[[allow]]
+id = "SE-12"
+axes = ["S", "E"]
+a = ["S.int.overflow"]
+b = ["E.race.lost_update"]
+why = "concurrent increments at the boundary"
+
+[[allow]]
+id = "SE-13"
+axes = ["S", "E"]
+a = ["S.col.db_default"]
+b = ["E.conn.drop_mid_result"]
+why = "the write happened and the returned row was lost"

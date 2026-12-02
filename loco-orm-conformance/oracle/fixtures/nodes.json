@@ -1,0 +1,87 @@
+{
+  "set": "nodes",
+  "model_class": "Node",
+  "table": "nodes",
+  "labels": {
+    "child_one_of_a": 4,
+    "child_two_of_b": 5,
+    "grandparent": 1,
+    "parent_a": 2,
+    "parent_b": 3
+  },
+  "tables": [
+    {
+      "table": "nodes",
+      "primary_key": [
+        "id"
+      ],
+      "columns": [
+        {
+          "name": "id",
+          "sql_type": "INTEGER",
+          "null": false
+        },
+        {
+          "name": "tree_id",
+          "sql_type": "INTEGER",
+          "null": true
+        },
+        {
+          "name": "parent_id",
+          "sql_type": "INTEGER",
+          "null": true
+        },
+        {
+          "name": "name",
+          "sql_type": "varchar",
+          "null": true
+        },
+        {
+          "name": "updated_at",
+          "sql_type": "datetime(6)",
+          "null": true
+        }
+      ],
+      "rows": [
+        {
+          "id": 1,
+          "tree_id": 1,
+          "parent_id": null,
+          "name": "Grand Parent",
+          "updated_at": "2026-12-02T17:00:33.511193Z"
+        },
+        {
+          "id": 2,
+          "tree_id": 1,
+          "parent_id": 1,
+          "name": "Parent A",
+          "updated_at": "2026-12-02T17:00:33.511193Z"
+        },
+        {
+          "id": 3,
+          "tree_id": 1,
+          "parent_id": 1,
+          "name": "Parent B",
+          "updated_at": "2026-12-02T17:00:33.511193Z"
+        },
+        {
+          "id": 4,
+          "tree_id": 1,
+          "parent_id": 2,
+          "name": "Child one",
+          "updated_at": "2026-12-02T17:00:33.511193Z"
+        },
+        {
+          "id": 5,
+          "tree_id": 1,
+          "parent_id": 2,
+          "name": "Child two",
+          "updated_at": "2026-12-02T17:00:33.511193Z"
+        }
+      ],
+      "volatile_columns": [
+        "updated_at"
+      ]
+    }
+  ]
+}

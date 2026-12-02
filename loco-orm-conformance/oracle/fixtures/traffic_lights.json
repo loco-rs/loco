@@ -1,0 +1,62 @@
+{
+  "set": "traffic_lights",
+  "model_class": "TrafficLight",
+  "table": "traffic_lights",
+  "labels": {
+    "uk": 166799263
+  },
+  "tables": [
+    {
+      "table": "traffic_lights",
+      "primary_key": [
+        "id"
+      ],
+      "columns": [
+        {
+          "name": "id",
+          "sql_type": "INTEGER",
+          "null": false
+        },
+        {
+          "name": "location",
+          "sql_type": "varchar",
+          "null": true
+        },
+        {
+          "name": "state",
+          "sql_type": "varchar",
+          "null": true
+        },
+        {
+          "name": "long_state",
+          "sql_type": "TEXT",
+          "null": false
+        },
+        {
+          "name": "created_at",
+          "sql_type": "datetime(6)",
+          "null": true
+        },
+        {
+          "name": "updated_at",
+          "sql_type": "datetime(6)",
+          "null": true
+        }
+      ],
+      "rows": [
+        {
+          "id": 166799263,
+          "location": "UK",
+          "state": "---\n- Green\n- Red\n- Orange\n",
+          "long_state": "---\n- Green, go ahead\n- Red, wait\n- Orange, caution light is about to switch\n",
+          "created_at": "2026-12-02T17:00:33.646951Z",
+          "updated_at": "2026-12-02T17:00:33.646951Z"
+        }
+      ],
+      "volatile_columns": [
+        "created_at",
+        "updated_at"
+      ]
+    }
+  ]
+}

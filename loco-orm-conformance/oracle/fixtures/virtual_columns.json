@@ -1,0 +1,4 @@
+{
+  "set": "virtual_columns",
+  "error": "ActiveRecord::StatementInvalid: Could not find table 'virtual_columns'"
+}

@@ -1,0 +1,1449 @@
+{
+  "file": "test/cases/migration/pending_migrations_test.rb",
+  "ruby": "3.3.6",
+  "activerecord": "8.1.4.1",
+  "tests": [
+    {
+      "id": "test/cases/migration/pending_migrations_test.rb::ActiveRecord::Migration::PendingMigrationsTest#test_checks_if_supported",
+      "class": "ActiveRecord::Migration::PendingMigrationsTest",
+      "name": "test_checks_if_supported",
+      "line": 47,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 112,
+          "occurrence": 0,
+          "kind": "assert_nothing_raised",
+          "at": 49,
+          "expected": {
+            "args": [
+
+            ]
+          },
+          "value": null,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "CREATE TABLE \"schema_migrations\" (\"version\" varchar NOT NULL PRIMARY KEY)",
+              "name": null
+            },
+            {
+              "sql": "CREATE TABLE \"ar_internal_metadata\" (\"key\" varchar NOT NULL PRIMARY KEY, \"value\" varchar, \"created_at\" datetime(6) NOT NULL, \"updated_at\" datetime(6) NOT NULL)",
+              "name": null
+            },
+            {
+              "sql": "SELECT * FROM \"ar_internal_metadata\" WHERE \"ar_internal_metadata\".\"key\" = ? ORDER BY \"ar_internal_metadata\".\"key\" ASC LIMIT 1",
+              "name": "ActiveRecord::InternalMetadata Load",
+              "binds": [
+                "environment"
+              ]
+            },
+            {
+              "sql": "INSERT INTO \"ar_internal_metadata\" (\"key\", \"value\", \"created_at\", \"updated_at\") VALUES ('environment', 'default_env', '2026-12-02 16:57:27.972149', '2026-12-02 16:57:27.972152') RETURNING \"key\"",
+              "name": "ActiveRecord::InternalMetadata Create"
+            },
+            {
+              "sql": "SELECT \"schema_migrations\".\"version\" FROM \"schema_migrations\" ORDER BY \"schema_migrations\".\"version\" ASC",
+              "name": "ActiveRecord::SchemaMigration Load"
+            },
+            {
+              "sql": "CREATE TABLE \"schema_migrations\" (\"version\" varchar NOT NULL PRIMARY KEY)",
+              "name": null
+            },
+            {
+              "sql": "CREATE TABLE \"ar_internal_metadata\" (\"key\" varchar NOT NULL PRIMARY KEY, \"value\" varchar, \"created_at\" datetime(6) NOT NULL, \"updated_at\" datetime(6) NOT NULL)",
+              "name": null
+            },
+            {
+              "sql": "SELECT \"schema_migrations\".\"version\" FROM \"schema_migrations\" ORDER BY \"schema_migrations\".\"version\" ASC",
+              "name": "ActiveRecord::SchemaMigration Load"
+            }
+          ],
+          "statements_volatile": true
+        },
+        {
+          "line": 112,
+          "occurrence": 1,
+          "kind": "assert_nothing_raised",
+          "at": 49,
+          "expected": {
+            "args": [
+
+            ]
+          },
+          "value": null,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "SELECT \"schema_migrations\".\"version\" FROM \"schema_migrations\" ORDER BY \"schema_migrations\".\"version\" ASC",
+              "name": "ActiveRecord::SchemaMigration Load"
+            },
+            {
+              "sql": "SELECT \"schema_migrations\".\"version\" FROM \"schema_migrations\" ORDER BY \"schema_migrations\".\"version\" ASC",
+              "name": "ActiveRecord::SchemaMigration Load"
+            },
+            {
+              "sql": "SELECT \"schema_migrations\".\"version\" FROM \"schema_migrations\" ORDER BY \"schema_migrations\".\"version\" ASC",
+              "name": "ActiveRecord::SchemaMigration Load"
+            },
+            {
+              "sql": "SELECT \"schema_migrations\".\"version\" FROM \"schema_migrations\" ORDER BY \"schema_migrations\".\"version\" ASC",
+              "name": "ActiveRecord::SchemaMigration Load"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 0,
+      "schema_queries": 20
+    },
+    {
+      "id": "test/cases/migration/pending_migrations_test.rb::ActiveRecord::Migration::PendingMigrationsTest#test_errors_if_pending",
+      "class": "ActiveRecord::Migration::PendingMigrationsTest",
+      "name": "test_errors_if_pending",
+      "line": 42,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 92,
+          "occurrence": 0,
+          "kind": "assert_raises",
+          "at": 44,
+          "expected": {
+            "args": [
+              {
+                "__class": "ActiveRecord::PendingMigrationError"
+              }
+            ]
+          },
+          "value": {
+            "__exception": "ActiveRecord::PendingMigrationError",
+            "message": "\n\nMigrations are pending. To resolve this issue, run:\n\n        bin/rails db:migrate\n\nYou have 1 pending migration:\n\n/tmp/pending_migrations_test-20261202-8011-244m0q/primary-migrations/01_create_foo.rb\n\n\n"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "CREATE TABLE \"schema_migrations\" (\"version\" varchar NOT NULL PRIMARY KEY)",
+              "name": null
+            },
+            {
+              "sql": "CREATE TABLE \"ar_internal_metadata\" (\"key\" varchar NOT NULL PRIMARY KEY, \"value\" varchar, \"created_at\" datetime(6) NOT NULL, \"updated_at\" datetime(6) NOT NULL)",
+              "name": null
+            },
+            {
+              "sql": "SELECT \"schema_migrations\".\"version\" FROM \"schema_migrations\" ORDER BY \"schema_migrations\".\"version\" ASC",
+              "name": "ActiveRecord::SchemaMigration Load"
+            },
+            {
+              "sql": "CREATE TABLE \"schema_migrations\" (\"version\" varchar NOT NULL PRIMARY KEY)",
+              "name": null
+            },
+            {
+              "sql": "CREATE TABLE \"ar_internal_metadata\" (\"key\" varchar NOT NULL PRIMARY KEY, \"value\" varchar, \"created_at\" datetime(6) NOT NULL, \"updated_at\" datetime(6) NOT NULL)",
+              "name": null
+            },
+            {
+              "sql": "SELECT \"schema_migrations\".\"version\" FROM \"schema_migrations\" ORDER BY \"schema_migrations\".\"version\" ASC",
+              "name": "ActiveRecord::SchemaMigration Load"
+            }
+          ],
+          "volatile": true,
+          "volatile_paths": [
+            "value.message"
+          ]
+        },
+        {
+          "line": 96,
+          "occurrence": 0,
+          "kind": "assert_raises",
+          "at": 44,
+          "expected": {
+            "args": [
+              {
+                "__class": "ActiveRecord::PendingMigrationError"
+              }
+            ]
+          },
+          "value": {
+            "__exception": "ActiveRecord::PendingMigrationError",
+            "message": "\n\nMigrations are pending. To resolve this issue, run:\n\n        bin/rails db:migrate\n\nYou have 1 pending migration:\n\n/tmp/pending_migrations_test-20261202-8011-244m0q/primary-migrations/01_create_foo.rb\n\n\n"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "SELECT \"schema_migrations\".\"version\" FROM \"schema_migrations\" ORDER BY \"schema_migrations\".\"version\" ASC",
+              "name": "ActiveRecord::SchemaMigration Load"
+            },
+            {
+              "sql": "SELECT \"schema_migrations\".\"version\" FROM \"schema_migrations\" ORDER BY \"schema_migrations\".\"version\" ASC",
+              "name": "ActiveRecord::SchemaMigration Load"
+            }
+          ],
+          "volatile": true,
+          "volatile_paths": [
+            "value.message"
+          ]
+        },
+        {
+          "line": 100,
+          "occurrence": 0,
+          "kind": "assert_includes",
+          "at": 44,
+          "value": "\n\nMigrations are pending. To resolve this issue, run:\n\n        bin/rails db:migrate\n\nYou have 1 pending migration:\n\n/tmp/pending_migrations_test-20261202-8011-244m0q/primary-migrations/01_create_foo.rb\n\n\n",
+          "expected": "Migrations are pending.",
+          "inner": [
+            {
+              "kind": "assert_operator",
+              "value": "\n\nMigrations are pending. To resolve this issue, run:\n\n        bin/rails db:migrate\n\nYou have 1 pending migration:\n\n/tmp/pending_migrations_test-20261202-8011-244m0q/primary-migrations/01_create_foo.rb\n\n\n"
+            },
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ],
+          "volatile": true,
+          "volatile_paths": [
+            "value",
+            "inner[0].value"
+          ]
+        },
+        {
+          "line": 102,
+          "occurrence": 0,
+          "kind": "assert_includes",
+          "at": 44,
+          "value": "\n\nMigrations are pending. To resolve this issue, run:\n\n        bin/rails db:migrate\n\nYou have 1 pending migration:\n\n/tmp/pending_migrations_test-20261202-8011-244m0q/primary-migrations/01_create_foo.rb\n\n\n",
+          "expected": "01_create_foo.rb",
+          "inner": [
+            {
+              "kind": "assert_operator",
+              "value": "\n\nMigrations are pending. To resolve this issue, run:\n\n        bin/rails db:migrate\n\nYou have 1 pending migration:\n\n/tmp/pending_migrations_test-20261202-8011-244m0q/primary-migrations/01_create_foo.rb\n\n\n"
+            },
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ],
+          "volatile": true,
+          "volatile_paths": [
+            "value",
+            "inner[0].value"
+          ]
+        },
+        {
+          "line": 92,
+          "occurrence": 1,
+          "kind": "assert_raises",
+          "at": 44,
+          "expected": {
+            "args": [
+              {
+                "__class": "ActiveRecord::PendingMigrationError"
+              }
+            ]
+          },
+          "value": {
+            "__exception": "ActiveRecord::PendingMigrationError",
+            "message": "\n\nMigrations are pending. To resolve this issue, run:\n\n        bin/rails db:migrate\n\nYou have 1 pending migration:\n\n/tmp/pending_migrations_test-20261202-8011-244m0q/primary-migrations/01_create_foo.rb\n\n\n"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "SELECT \"schema_migrations\".\"version\" FROM \"schema_migrations\" ORDER BY \"schema_migrations\".\"version\" ASC",
+              "name": "ActiveRecord::SchemaMigration Load"
+            },
+            {
+              "sql": "SELECT \"schema_migrations\".\"version\" FROM \"schema_migrations\" ORDER BY \"schema_migrations\".\"version\" ASC",
+              "name": "ActiveRecord::SchemaMigration Load"
+            }
+          ],
+          "volatile": true,
+          "volatile_paths": [
+            "value.message"
+          ]
+        },
+        {
+          "line": 96,
+          "occurrence": 1,
+          "kind": "assert_raises",
+          "at": 44,
+          "expected": {
+            "args": [
+              {
+                "__class": "ActiveRecord::PendingMigrationError"
+              }
+            ]
+          },
+          "value": {
+            "__exception": "ActiveRecord::PendingMigrationError",
+            "message": "\n\nMigrations are pending. To resolve this issue, run:\n\n        bin/rails db:migrate\n\nYou have 1 pending migration:\n\n/tmp/pending_migrations_test-20261202-8011-244m0q/primary-migrations/01_create_foo.rb\n\n\n"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "SELECT \"schema_migrations\".\"version\" FROM \"schema_migrations\" ORDER BY \"schema_migrations\".\"version\" ASC",
+              "name": "ActiveRecord::SchemaMigration Load"
+            },
+            {
+              "sql": "SELECT \"schema_migrations\".\"version\" FROM \"schema_migrations\" ORDER BY \"schema_migrations\".\"version\" ASC",
+              "name": "ActiveRecord::SchemaMigration Load"
+            }
+          ],
+          "volatile": true,
+          "volatile_paths": [
+            "value.message"
+          ]
+        },
+        {
+          "line": 100,
+          "occurrence": 1,
+          "kind": "assert_includes",
+          "at": 44,
+          "value": "\n\nMigrations are pending. To resolve this issue, run:\n\n        bin/rails db:migrate\n\nYou have 1 pending migration:\n\n/tmp/pending_migrations_test-20261202-8011-244m0q/primary-migrations/01_create_foo.rb\n\n\n",
+          "expected": "Migrations are pending.",
+          "inner": [
+            {
+              "kind": "assert_operator",
+              "value": "\n\nMigrations are pending. To resolve this issue, run:\n\n        bin/rails db:migrate\n\nYou have 1 pending migration:\n\n/tmp/pending_migrations_test-20261202-8011-244m0q/primary-migrations/01_create_foo.rb\n\n\n"
+            },
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ],
+          "volatile": true,
+          "volatile_paths": [
+            "value",
+            "inner[0].value"
+          ]
+        },
+        {
+          "line": 102,
+          "occurrence": 1,
+          "kind": "assert_includes",
+          "at": 44,
+          "value": "\n\nMigrations are pending. To resolve this issue, run:\n\n        bin/rails db:migrate\n\nYou have 1 pending migration:\n\n/tmp/pending_migrations_test-20261202-8011-244m0q/primary-migrations/01_create_foo.rb\n\n\n",
+          "expected": "01_create_foo.rb",
+          "inner": [
+            {
+              "kind": "assert_operator",
+              "value": "\n\nMigrations are pending. To resolve this issue, run:\n\n        bin/rails db:migrate\n\nYou have 1 pending migration:\n\n/tmp/pending_migrations_test-20261202-8011-244m0q/primary-migrations/01_create_foo.rb\n\n\n"
+            },
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ],
+          "volatile": true,
+          "volatile_paths": [
+            "value",
+            "inner[0].value"
+          ]
+        }
+      ],
+      "trailing_statements": 0,
+      "schema_queries": 24
+    },
+    {
+      "id": "test/cases/migration/pending_migrations_test.rb::ActiveRecord::Migration::PendingMigrationsTest#test_okay_with_no_migrations",
+      "class": "ActiveRecord::Migration::PendingMigrationsTest",
+      "name": "test_okay_with_no_migrations",
+      "line": 52,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 112,
+          "occurrence": 0,
+          "kind": "assert_nothing_raised",
+          "at": 53,
+          "expected": {
+            "args": [
+
+            ]
+          },
+          "value": null,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "CREATE TABLE \"schema_migrations\" (\"version\" varchar NOT NULL PRIMARY KEY)",
+              "name": null
+            },
+            {
+              "sql": "CREATE TABLE \"ar_internal_metadata\" (\"key\" varchar NOT NULL PRIMARY KEY, \"value\" varchar, \"created_at\" datetime(6) NOT NULL, \"updated_at\" datetime(6) NOT NULL)",
+              "name": null
+            },
+            {
+              "sql": "SELECT \"schema_migrations\".\"version\" FROM \"schema_migrations\" ORDER BY \"schema_migrations\".\"version\" ASC",
+              "name": "ActiveRecord::SchemaMigration Load"
+            },
+            {
+              "sql": "CREATE TABLE \"schema_migrations\" (\"version\" varchar NOT NULL PRIMARY KEY)",
+              "name": null
+            },
+            {
+              "sql": "CREATE TABLE \"ar_internal_metadata\" (\"key\" varchar NOT NULL PRIMARY KEY, \"value\" varchar, \"created_at\" datetime(6) NOT NULL, \"updated_at\" datetime(6) NOT NULL)",
+              "name": null
+            },
+            {
+              "sql": "SELECT \"schema_migrations\".\"version\" FROM \"schema_migrations\" ORDER BY \"schema_migrations\".\"version\" ASC",
+              "name": "ActiveRecord::SchemaMigration Load"
+            }
+          ]
+        },
+        {
+          "line": 112,
+          "occurrence": 1,
+          "kind": "assert_nothing_raised",
+          "at": 53,
+          "expected": {
+            "args": [
+
+            ]
+          },
+          "value": null,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "SELECT \"schema_migrations\".\"version\" FROM \"schema_migrations\" ORDER BY \"schema_migrations\".\"version\" ASC",
+              "name": "ActiveRecord::SchemaMigration Load"
+            },
+            {
+              "sql": "SELECT \"schema_migrations\".\"version\" FROM \"schema_migrations\" ORDER BY \"schema_migrations\".\"version\" ASC",
+              "name": "ActiveRecord::SchemaMigration Load"
+            },
+            {
+              "sql": "SELECT \"schema_migrations\".\"version\" FROM \"schema_migrations\" ORDER BY \"schema_migrations\".\"version\" ASC",
+              "name": "ActiveRecord::SchemaMigration Load"
+            },
+            {
+              "sql": "SELECT \"schema_migrations\".\"version\" FROM \"schema_migrations\" ORDER BY \"schema_migrations\".\"version\" ASC",
+              "name": "ActiveRecord::SchemaMigration Load"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 0,
+      "schema_queries": 18
+    },
+    {
+      "id": "test/cases/migration/pending_migrations_test.rb::ActiveRecord::Migration::PendingMigrationsTest#test_understands_migrations_created_out_of_order",
+      "class": "ActiveRecord::Migration::PendingMigrationsTest",
+      "name": "test_understands_migrations_created_out_of_order",
+      "line": 57,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 112,
+          "occurrence": 0,
+          "kind": "assert_nothing_raised",
+          "at": 61,
+          "expected": {
+            "args": [
+
+            ]
+          },
+          "value": null,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "CREATE TABLE \"schema_migrations\" (\"version\" varchar NOT NULL PRIMARY KEY)",
+              "name": null
+            },
+            {
+              "sql": "CREATE TABLE \"ar_internal_metadata\" (\"key\" varchar NOT NULL PRIMARY KEY, \"value\" varchar, \"created_at\" datetime(6) NOT NULL, \"updated_at\" datetime(6) NOT NULL)",
+              "name": null
+            },
+            {
+              "sql": "SELECT * FROM \"ar_internal_metadata\" WHERE \"ar_internal_metadata\".\"key\" = ? ORDER BY \"ar_internal_metadata\".\"key\" ASC LIMIT 1",
+              "name": "ActiveRecord::InternalMetadata Load",
+              "binds": [
+                "environment"
+              ]
+            },
+            {
+              "sql": "INSERT INTO \"ar_internal_metadata\" (\"key\", \"value\", \"created_at\", \"updated_at\") VALUES ('environment', 'default_env', '2026-12-02 16:57:28.010960', '2026-12-02 16:57:28.010964') RETURNING \"key\"",
+              "name": "ActiveRecord::InternalMetadata Create"
+            },
+            {
+              "sql": "SELECT \"schema_migrations\".\"version\" FROM \"schema_migrations\" ORDER BY \"schema_migrations\".\"version\" ASC",
+              "name": "ActiveRecord::SchemaMigration Load"
+            },
+            {
+              "sql": "BEGIN immediate TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"schema_migrations\" (\"version\") VALUES ('5') RETURNING \"version\"",
+              "name": "ActiveRecord::SchemaMigration Create"
+            },
+            {
+              "sql": "COMMIT TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"schema_migrations\".\"version\" FROM \"schema_migrations\" ORDER BY \"schema_migrations\".\"version\" ASC",
+              "name": "ActiveRecord::SchemaMigration Load"
+            },
+            {
+              "sql": "CREATE TABLE \"schema_migrations\" (\"version\" varchar NOT NULL PRIMARY KEY)",
+              "name": null
+            },
+            {
+              "sql": "CREATE TABLE \"ar_internal_metadata\" (\"key\" varchar NOT NULL PRIMARY KEY, \"value\" varchar, \"created_at\" datetime(6) NOT NULL, \"updated_at\" datetime(6) NOT NULL)",
+              "name": null
+            },
+            {
+              "sql": "SELECT \"schema_migrations\".\"version\" FROM \"schema_migrations\" ORDER BY \"schema_migrations\".\"version\" ASC",
+              "name": "ActiveRecord::SchemaMigration Load"
+            }
+          ],
+          "statements_volatile": true
+        },
+        {
+          "line": 112,
+          "occurrence": 1,
+          "kind": "assert_nothing_raised",
+          "at": 61,
+          "expected": {
+            "args": [
+
+            ]
+          },
+          "value": null,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "SELECT \"schema_migrations\".\"version\" FROM \"schema_migrations\" ORDER BY \"schema_migrations\".\"version\" ASC",
+              "name": "ActiveRecord::SchemaMigration Load"
+            },
+            {
+              "sql": "SELECT \"schema_migrations\".\"version\" FROM \"schema_migrations\" ORDER BY \"schema_migrations\".\"version\" ASC",
+              "name": "ActiveRecord::SchemaMigration Load"
+            },
+            {
+              "sql": "SELECT \"schema_migrations\".\"version\" FROM \"schema_migrations\" ORDER BY \"schema_migrations\".\"version\" ASC",
+              "name": "ActiveRecord::SchemaMigration Load"
+            },
+            {
+              "sql": "SELECT \"schema_migrations\".\"version\" FROM \"schema_migrations\" ORDER BY \"schema_migrations\".\"version\" ASC",
+              "name": "ActiveRecord::SchemaMigration Load"
+            }
+          ]
+        },
+        {
+          "line": 92,
+          "occurrence": 0,
+          "kind": "assert_raises",
+          "at": 65,
+          "expected": {
+            "args": [
+              {
+                "__class": "ActiveRecord::PendingMigrationError"
+              }
+            ]
+          },
+          "value": {
+            "__exception": "ActiveRecord::PendingMigrationError",
+            "message": "\n\nMigrations are pending. To resolve this issue, run:\n\n        bin/rails db:migrate\n\nYou have 1 pending migration:\n\n/tmp/pending_migrations_test-20261202-8011-kfnjqq/primary-migrations/01_create_foo.rb\n\n\n"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "SELECT \"schema_migrations\".\"version\" FROM \"schema_migrations\" ORDER BY \"schema_migrations\".\"version\" ASC",
+              "name": "ActiveRecord::SchemaMigration Load"
+            },
+            {
+              "sql": "SELECT \"schema_migrations\".\"version\" FROM \"schema_migrations\" ORDER BY \"schema_migrations\".\"version\" ASC",
+              "name": "ActiveRecord::SchemaMigration Load"
+            }
+          ],
+          "volatile": true,
+          "volatile_paths": [
+            "value.message"
+          ]
+        },
+        {
+          "line": 96,
+          "occurrence": 0,
+          "kind": "assert_raises",
+          "at": 65,
+          "expected": {
+            "args": [
+              {
+                "__class": "ActiveRecord::PendingMigrationError"
+              }
+            ]
+          },
+          "value": {
+            "__exception": "ActiveRecord::PendingMigrationError",
+            "message": "\n\nMigrations are pending. To resolve this issue, run:\n\n        bin/rails db:migrate\n\nYou have 1 pending migration:\n\n/tmp/pending_migrations_test-20261202-8011-kfnjqq/primary-migrations/01_create_foo.rb\n\n\n"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "SELECT \"schema_migrations\".\"version\" FROM \"schema_migrations\" ORDER BY \"schema_migrations\".\"version\" ASC",
+              "name": "ActiveRecord::SchemaMigration Load"
+            },
+            {
+              "sql": "SELECT \"schema_migrations\".\"version\" FROM \"schema_migrations\" ORDER BY \"schema_migrations\".\"version\" ASC",
+              "name": "ActiveRecord::SchemaMigration Load"
+            }
+          ],
+          "volatile": true,
+          "volatile_paths": [
+            "value.message"
+          ]
+        },
+        {
+          "line": 100,
+          "occurrence": 0,
+          "kind": "assert_includes",
+          "at": 65,
+          "value": "\n\nMigrations are pending. To resolve this issue, run:\n\n        bin/rails db:migrate\n\nYou have 1 pending migration:\n\n/tmp/pending_migrations_test-20261202-8011-kfnjqq/primary-migrations/01_create_foo.rb\n\n\n",
+          "expected": "Migrations are pending.",
+          "inner": [
+            {
+              "kind": "assert_operator",
+              "value": "\n\nMigrations are pending. To resolve this issue, run:\n\n        bin/rails db:migrate\n\nYou have 1 pending migration:\n\n/tmp/pending_migrations_test-20261202-8011-kfnjqq/primary-migrations/01_create_foo.rb\n\n\n"
+            },
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ],
+          "volatile": true,
+          "volatile_paths": [
+            "value",
+            "inner[0].value"
+          ]
+        },
+        {
+          "line": 102,
+          "occurrence": 0,
+          "kind": "assert_includes",
+          "at": 65,
+          "value": "\n\nMigrations are pending. To resolve this issue, run:\n\n        bin/rails db:migrate\n\nYou have 1 pending migration:\n\n/tmp/pending_migrations_test-20261202-8011-kfnjqq/primary-migrations/01_create_foo.rb\n\n\n",
+          "expected": "01_create_foo.rb",
+          "inner": [
+            {
+              "kind": "assert_operator",
+              "value": "\n\nMigrations are pending. To resolve this issue, run:\n\n        bin/rails db:migrate\n\nYou have 1 pending migration:\n\n/tmp/pending_migrations_test-20261202-8011-kfnjqq/primary-migrations/01_create_foo.rb\n\n\n"
+            },
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ],
+          "volatile": true,
+          "volatile_paths": [
+            "value",
+            "inner[0].value"
+          ]
+        },
+        {
+          "line": 92,
+          "occurrence": 1,
+          "kind": "assert_raises",
+          "at": 65,
+          "expected": {
+            "args": [
+              {
+                "__class": "ActiveRecord::PendingMigrationError"
+              }
+            ]
+          },
+          "value": {
+            "__exception": "ActiveRecord::PendingMigrationError",
+            "message": "\n\nMigrations are pending. To resolve this issue, run:\n\n        bin/rails db:migrate\n\nYou have 1 pending migration:\n\n/tmp/pending_migrations_test-20261202-8011-kfnjqq/primary-migrations/01_create_foo.rb\n\n\n"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "SELECT \"schema_migrations\".\"version\" FROM \"schema_migrations\" ORDER BY \"schema_migrations\".\"version\" ASC",
+              "name": "ActiveRecord::SchemaMigration Load"
+            },
+            {
+              "sql": "SELECT \"schema_migrations\".\"version\" FROM \"schema_migrations\" ORDER BY \"schema_migrations\".\"version\" ASC",
+              "name": "ActiveRecord::SchemaMigration Load"
+            }
+          ],
+          "volatile": true,
+          "volatile_paths": [
+            "value.message"
+          ]
+        },
+        {
+          "line": 96,
+          "occurrence": 1,
+          "kind": "assert_raises",
+          "at": 65,
+          "expected": {
+            "args": [
+              {
+                "__class": "ActiveRecord::PendingMigrationError"
+              }
+            ]
+          },
+          "value": {
+            "__exception": "ActiveRecord::PendingMigrationError",
+            "message": "\n\nMigrations are pending. To resolve this issue, run:\n\n        bin/rails db:migrate\n\nYou have 1 pending migration:\n\n/tmp/pending_migrations_test-20261202-8011-kfnjqq/primary-migrations/01_create_foo.rb\n\n\n"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "SELECT \"schema_migrations\".\"version\" FROM \"schema_migrations\" ORDER BY \"schema_migrations\".\"version\" ASC",
+              "name": "ActiveRecord::SchemaMigration Load"
+            },
+            {
+              "sql": "SELECT \"schema_migrations\".\"version\" FROM \"schema_migrations\" ORDER BY \"schema_migrations\".\"version\" ASC",
+              "name": "ActiveRecord::SchemaMigration Load"
+            }
+          ],
+          "volatile": true,
+          "volatile_paths": [
+            "value.message"
+          ]
+        },
+        {
+          "line": 100,
+          "occurrence": 1,
+          "kind": "assert_includes",
+          "at": 65,
+          "value": "\n\nMigrations are pending. To resolve this issue, run:\n\n        bin/rails db:migrate\n\nYou have 1 pending migration:\n\n/tmp/pending_migrations_test-20261202-8011-kfnjqq/primary-migrations/01_create_foo.rb\n\n\n",
+          "expected": "Migrations are pending.",
+          "inner": [
+            {
+              "kind": "assert_operator",
+              "value": "\n\nMigrations are pending. To resolve this issue, run:\n\n        bin/rails db:migrate\n\nYou have 1 pending migration:\n\n/tmp/pending_migrations_test-20261202-8011-kfnjqq/primary-migrations/01_create_foo.rb\n\n\n"
+            },
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ],
+          "volatile": true,
+          "volatile_paths": [
+            "value",
+            "inner[0].value"
+          ]
+        },
+        {
+          "line": 102,
+          "occurrence": 1,
+          "kind": "assert_includes",
+          "at": 65,
+          "value": "\n\nMigrations are pending. To resolve this issue, run:\n\n        bin/rails db:migrate\n\nYou have 1 pending migration:\n\n/tmp/pending_migrations_test-20261202-8011-kfnjqq/primary-migrations/01_create_foo.rb\n\n\n",
+          "expected": "01_create_foo.rb",
+          "inner": [
+            {
+              "kind": "assert_operator",
+              "value": "\n\nMigrations are pending. To resolve this issue, run:\n\n        bin/rails db:migrate\n\nYou have 1 pending migration:\n\n/tmp/pending_migrations_test-20261202-8011-kfnjqq/primary-migrations/01_create_foo.rb\n\n\n"
+            },
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ],
+          "volatile": true,
+          "volatile_paths": [
+            "value",
+            "inner[0].value"
+          ]
+        }
+      ],
+      "trailing_statements": 0,
+      "schema_queries": 44
+    },
+    {
+      "id": "test/cases/migration/pending_migrations_test.rb::ActiveRecord::Migration::PendingMigrationsTest#test_with_multiple_database",
+      "class": "ActiveRecord::Migration::PendingMigrationsTest",
+      "name": "test_with_multiple_database",
+      "line": 68,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 92,
+          "occurrence": 0,
+          "kind": "assert_raises",
+          "at": 71,
+          "expected": {
+            "args": [
+              {
+                "__class": "ActiveRecord::PendingMigrationError"
+              }
+            ]
+          },
+          "value": {
+            "__exception": "ActiveRecord::PendingMigrationError",
+            "message": "\n\nMigrations are pending. To resolve this issue, run:\n\n        bin/rails db:migrate\n\nYou have 2 pending migrations:\n\n/tmp/pending_migrations_test-20261202-8011-9e7mc5/primary-migrations/01_create_bar.rb\n/tmp/pending_migrations_test-20261202-8011-9e7mc5/secondary-migrations/02_create_foo.rb\n\n\n"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "CREATE TABLE \"schema_migrations\" (\"version\" varchar NOT NULL PRIMARY KEY)",
+              "name": null
+            },
+            {
+              "sql": "CREATE TABLE \"ar_internal_metadata\" (\"key\" varchar NOT NULL PRIMARY KEY, \"value\" varchar, \"created_at\" datetime(6) NOT NULL, \"updated_at\" datetime(6) NOT NULL)",
+              "name": null
+            },
+            {
+              "sql": "SELECT \"schema_migrations\".\"version\" FROM \"schema_migrations\" ORDER BY \"schema_migrations\".\"version\" ASC",
+              "name": "ActiveRecord::SchemaMigration Load"
+            },
+            {
+              "sql": "CREATE TABLE \"schema_migrations\" (\"version\" varchar NOT NULL PRIMARY KEY)",
+              "name": null
+            },
+            {
+              "sql": "CREATE TABLE \"ar_internal_metadata\" (\"key\" varchar NOT NULL PRIMARY KEY, \"value\" varchar, \"created_at\" datetime(6) NOT NULL, \"updated_at\" datetime(6) NOT NULL)",
+              "name": null
+            },
+            {
+              "sql": "SELECT \"schema_migrations\".\"version\" FROM \"schema_migrations\" ORDER BY \"schema_migrations\".\"version\" ASC",
+              "name": "ActiveRecord::SchemaMigration Load"
+            }
+          ],
+          "volatile": true,
+          "volatile_paths": [
+            "value.message"
+          ]
+        },
+        {
+          "line": 96,
+          "occurrence": 0,
+          "kind": "assert_raises",
+          "at": 71,
+          "expected": {
+            "args": [
+              {
+                "__class": "ActiveRecord::PendingMigrationError"
+              }
+            ]
+          },
+          "value": {
+            "__exception": "ActiveRecord::PendingMigrationError",
+            "message": "\n\nMigrations are pending. To resolve this issue, run:\n\n        bin/rails db:migrate\n\nYou have 2 pending migrations:\n\n/tmp/pending_migrations_test-20261202-8011-9e7mc5/primary-migrations/01_create_bar.rb\n/tmp/pending_migrations_test-20261202-8011-9e7mc5/secondary-migrations/02_create_foo.rb\n\n\n"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "SELECT \"schema_migrations\".\"version\" FROM \"schema_migrations\" ORDER BY \"schema_migrations\".\"version\" ASC",
+              "name": "ActiveRecord::SchemaMigration Load"
+            },
+            {
+              "sql": "SELECT \"schema_migrations\".\"version\" FROM \"schema_migrations\" ORDER BY \"schema_migrations\".\"version\" ASC",
+              "name": "ActiveRecord::SchemaMigration Load"
+            }
+          ],
+          "volatile": true,
+          "volatile_paths": [
+            "value.message"
+          ]
+        },
+        {
+          "line": 100,
+          "occurrence": 0,
+          "kind": "assert_includes",
+          "at": 71,
+          "value": "\n\nMigrations are pending. To resolve this issue, run:\n\n        bin/rails db:migrate\n\nYou have 2 pending migrations:\n\n/tmp/pending_migrations_test-20261202-8011-9e7mc5/primary-migrations/01_create_bar.rb\n/tmp/pending_migrations_test-20261202-8011-9e7mc5/secondary-migrations/02_create_foo.rb\n\n\n",
+          "expected": "Migrations are pending.",
+          "inner": [
+            {
+              "kind": "assert_operator",
+              "value": "\n\nMigrations are pending. To resolve this issue, run:\n\n        bin/rails db:migrate\n\nYou have 2 pending migrations:\n\n/tmp/pending_migrations_test-20261202-8011-9e7mc5/primary-migrations/01_create_bar.rb\n/tmp/pending_migrations_test-20261202-8011-9e7mc5/secondary-migrations/02_create_foo.rb\n\n\n"
+            },
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ],
+          "volatile": true,
+          "volatile_paths": [
+            "value",
+            "inner[0].value"
+          ]
+        },
+        {
+          "line": 102,
+          "occurrence": 0,
+          "kind": "assert_includes",
+          "at": 71,
+          "value": "\n\nMigrations are pending. To resolve this issue, run:\n\n        bin/rails db:migrate\n\nYou have 2 pending migrations:\n\n/tmp/pending_migrations_test-20261202-8011-9e7mc5/primary-migrations/01_create_bar.rb\n/tmp/pending_migrations_test-20261202-8011-9e7mc5/secondary-migrations/02_create_foo.rb\n\n\n",
+          "expected": "01_create_bar.rb",
+          "inner": [
+            {
+              "kind": "assert_operator",
+              "value": "\n\nMigrations are pending. To resolve this issue, run:\n\n        bin/rails db:migrate\n\nYou have 2 pending migrations:\n\n/tmp/pending_migrations_test-20261202-8011-9e7mc5/primary-migrations/01_create_bar.rb\n/tmp/pending_migrations_test-20261202-8011-9e7mc5/secondary-migrations/02_create_foo.rb\n\n\n"
+            },
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ],
+          "volatile": true,
+          "volatile_paths": [
+            "value",
+            "inner[0].value"
+          ]
+        },
+        {
+          "line": 102,
+          "occurrence": 1,
+          "kind": "assert_includes",
+          "at": 71,
+          "value": "\n\nMigrations are pending. To resolve this issue, run:\n\n        bin/rails db:migrate\n\nYou have 2 pending migrations:\n\n/tmp/pending_migrations_test-20261202-8011-9e7mc5/primary-migrations/01_create_bar.rb\n/tmp/pending_migrations_test-20261202-8011-9e7mc5/secondary-migrations/02_create_foo.rb\n\n\n",
+          "expected": "02_create_foo.rb",
+          "inner": [
+            {
+              "kind": "assert_operator",
+              "value": "\n\nMigrations are pending. To resolve this issue, run:\n\n        bin/rails db:migrate\n\nYou have 2 pending migrations:\n\n/tmp/pending_migrations_test-20261202-8011-9e7mc5/primary-migrations/01_create_bar.rb\n/tmp/pending_migrations_test-20261202-8011-9e7mc5/secondary-migrations/02_create_foo.rb\n\n\n"
+            },
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ],
+          "volatile": true,
+          "volatile_paths": [
+            "value",
+            "inner[0].value"
+          ]
+        },
+        {
+          "line": 92,
+          "occurrence": 1,
+          "kind": "assert_raises",
+          "at": 71,
+          "expected": {
+            "args": [
+              {
+                "__class": "ActiveRecord::PendingMigrationError"
+              }
+            ]
+          },
+          "value": {
+            "__exception": "ActiveRecord::PendingMigrationError",
+            "message": "\n\nMigrations are pending. To resolve this issue, run:\n\n        bin/rails db:migrate\n\nYou have 2 pending migrations:\n\n/tmp/pending_migrations_test-20261202-8011-9e7mc5/primary-migrations/01_create_bar.rb\n/tmp/pending_migrations_test-20261202-8011-9e7mc5/secondary-migrations/02_create_foo.rb\n\n\n"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "SELECT \"schema_migrations\".\"version\" FROM \"schema_migrations\" ORDER BY \"schema_migrations\".\"version\" ASC",
+              "name": "ActiveRecord::SchemaMigration Load"
+            },
+            {
+              "sql": "SELECT \"schema_migrations\".\"version\" FROM \"schema_migrations\" ORDER BY \"schema_migrations\".\"version\" ASC",
+              "name": "ActiveRecord::SchemaMigration Load"
+            }
+          ],
+          "volatile": true,
+          "volatile_paths": [
+            "value.message"
+          ]
+        },
+        {
+          "line": 96,
+          "occurrence": 1,
+          "kind": "assert_raises",
+          "at": 71,
+          "expected": {
+            "args": [
+              {
+                "__class": "ActiveRecord::PendingMigrationError"
+              }
+            ]
+          },
+          "value": {
+            "__exception": "ActiveRecord::PendingMigrationError",
+            "message": "\n\nMigrations are pending. To resolve this issue, run:\n\n        bin/rails db:migrate\n\nYou have 2 pending migrations:\n\n/tmp/pending_migrations_test-20261202-8011-9e7mc5/primary-migrations/01_create_bar.rb\n/tmp/pending_migrations_test-20261202-8011-9e7mc5/secondary-migrations/02_create_foo.rb\n\n\n"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "SELECT \"schema_migrations\".\"version\" FROM \"schema_migrations\" ORDER BY \"schema_migrations\".\"version\" ASC",
+              "name": "ActiveRecord::SchemaMigration Load"
+            },
+            {
+              "sql": "SELECT \"schema_migrations\".\"version\" FROM \"schema_migrations\" ORDER BY \"schema_migrations\".\"version\" ASC",
+              "name": "ActiveRecord::SchemaMigration Load"
+            }
+          ],
+          "volatile": true,
+          "volatile_paths": [
+            "value.message"
+          ]
+        },
+        {
+          "line": 100,
+          "occurrence": 1,
+          "kind": "assert_includes",
+          "at": 71,
+          "value": "\n\nMigrations are pending. To resolve this issue, run:\n\n        bin/rails db:migrate\n\nYou have 2 pending migrations:\n\n/tmp/pending_migrations_test-20261202-8011-9e7mc5/primary-migrations/01_create_bar.rb\n/tmp/pending_migrations_test-20261202-8011-9e7mc5/secondary-migrations/02_create_foo.rb\n\n\n",
+          "expected": "Migrations are pending.",
+          "inner": [
+            {
+              "kind": "assert_operator",
+              "value": "\n\nMigrations are pending. To resolve this issue, run:\n\n        bin/rails db:migrate\n\nYou have 2 pending migrations:\n\n/tmp/pending_migrations_test-20261202-8011-9e7mc5/primary-migrations/01_create_bar.rb\n/tmp/pending_migrations_test-20261202-8011-9e7mc5/secondary-migrations/02_create_foo.rb\n\n\n"
+            },
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ],
+          "volatile": true,
+          "volatile_paths": [
+            "value",
+            "inner[0].value"
+          ]
+        },
+        {
+          "line": 102,
+          "occurrence": 2,
+          "kind": "assert_includes",
+          "at": 71,
+          "value": "\n\nMigrations are pending. To resolve this issue, run:\n\n        bin/rails db:migrate\n\nYou have 2 pending migrations:\n\n/tmp/pending_migrations_test-20261202-8011-9e7mc5/primary-migrations/01_create_bar.rb\n/tmp/pending_migrations_test-20261202-8011-9e7mc5/secondary-migrations/02_create_foo.rb\n\n\n",
+          "expected": "01_create_bar.rb",
+          "inner": [
+            {
+              "kind": "assert_operator",
+              "value": "\n\nMigrations are pending. To resolve this issue, run:\n\n        bin/rails db:migrate\n\nYou have 2 pending migrations:\n\n/tmp/pending_migrations_test-20261202-8011-9e7mc5/primary-migrations/01_create_bar.rb\n/tmp/pending_migrations_test-20261202-8011-9e7mc5/secondary-migrations/02_create_foo.rb\n\n\n"
+            },
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ],
+          "volatile": true,
+          "volatile_paths": [
+            "value",
+            "inner[0].value"
+          ]
+        },
+        {
+          "line": 102,
+          "occurrence": 3,
+          "kind": "assert_includes",
+          "at": 71,
+          "value": "\n\nMigrations are pending. To resolve this issue, run:\n\n        bin/rails db:migrate\n\nYou have 2 pending migrations:\n\n/tmp/pending_migrations_test-20261202-8011-9e7mc5/primary-migrations/01_create_bar.rb\n/tmp/pending_migrations_test-20261202-8011-9e7mc5/secondary-migrations/02_create_foo.rb\n\n\n",
+          "expected": "02_create_foo.rb",
+          "inner": [
+            {
+              "kind": "assert_operator",
+              "value": "\n\nMigrations are pending. To resolve this issue, run:\n\n        bin/rails db:migrate\n\nYou have 2 pending migrations:\n\n/tmp/pending_migrations_test-20261202-8011-9e7mc5/primary-migrations/01_create_bar.rb\n/tmp/pending_migrations_test-20261202-8011-9e7mc5/secondary-migrations/02_create_foo.rb\n\n\n"
+            },
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ],
+          "volatile": true,
+          "volatile_paths": [
+            "value",
+            "inner[0].value"
+          ]
+        },
+        {
+          "line": 112,
+          "occurrence": 0,
+          "kind": "assert_nothing_raised",
+          "at": 79,
+          "expected": {
+            "args": [
+
+            ]
+          },
+          "value": null,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "SELECT * FROM \"ar_internal_metadata\" WHERE \"ar_internal_metadata\".\"key\" = ? ORDER BY \"ar_internal_metadata\".\"key\" ASC LIMIT 1",
+              "name": "ActiveRecord::InternalMetadata Load",
+              "binds": [
+                "environment"
+              ]
+            },
+            {
+              "sql": "INSERT INTO \"ar_internal_metadata\" (\"key\", \"value\", \"created_at\", \"updated_at\") VALUES ('environment', 'default_env', '2026-12-02 16:57:27.950935', '2026-12-02 16:57:27.950939') RETURNING \"key\"",
+              "name": "ActiveRecord::InternalMetadata Create"
+            },
+            {
+              "sql": "SELECT \"schema_migrations\".\"version\" FROM \"schema_migrations\" ORDER BY \"schema_migrations\".\"version\" ASC",
+              "name": "ActiveRecord::SchemaMigration Load"
+            },
+            {
+              "sql": "BEGIN immediate TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"schema_migrations\" (\"version\") VALUES ('2') RETURNING \"version\"",
+              "name": "ActiveRecord::SchemaMigration Create"
+            },
+            {
+              "sql": "COMMIT TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT * FROM \"ar_internal_metadata\" WHERE \"ar_internal_metadata\".\"key\" = ? ORDER BY \"ar_internal_metadata\".\"key\" ASC LIMIT 1",
+              "name": "ActiveRecord::InternalMetadata Load",
+              "binds": [
+                "environment"
+              ]
+            },
+            {
+              "sql": "INSERT INTO \"ar_internal_metadata\" (\"key\", \"value\", \"created_at\", \"updated_at\") VALUES ('environment', 'default_env', '2026-12-02 16:57:27.955857', '2026-12-02 16:57:27.955860') RETURNING \"key\"",
+              "name": "ActiveRecord::InternalMetadata Create"
+            },
+            {
+              "sql": "SELECT \"schema_migrations\".\"version\" FROM \"schema_migrations\" ORDER BY \"schema_migrations\".\"version\" ASC",
+              "name": "ActiveRecord::SchemaMigration Load"
+            },
+            {
+              "sql": "BEGIN immediate TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"schema_migrations\" (\"version\") VALUES ('1') RETURNING \"version\"",
+              "name": "ActiveRecord::SchemaMigration Create"
+            },
+            {
+              "sql": "COMMIT TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"schema_migrations\".\"version\" FROM \"schema_migrations\" ORDER BY \"schema_migrations\".\"version\" ASC",
+              "name": "ActiveRecord::SchemaMigration Load"
+            },
+            {
+              "sql": "SELECT \"schema_migrations\".\"version\" FROM \"schema_migrations\" ORDER BY \"schema_migrations\".\"version\" ASC",
+              "name": "ActiveRecord::SchemaMigration Load"
+            }
+          ],
+          "statements_volatile": true
+        },
+        {
+          "line": 112,
+          "occurrence": 1,
+          "kind": "assert_nothing_raised",
+          "at": 79,
+          "expected": {
+            "args": [
+
+            ]
+          },
+          "value": null,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "SELECT \"schema_migrations\".\"version\" FROM \"schema_migrations\" ORDER BY \"schema_migrations\".\"version\" ASC",
+              "name": "ActiveRecord::SchemaMigration Load"
+            },
+            {
+              "sql": "SELECT \"schema_migrations\".\"version\" FROM \"schema_migrations\" ORDER BY \"schema_migrations\".\"version\" ASC",
+              "name": "ActiveRecord::SchemaMigration Load"
+            },
+            {
+              "sql": "SELECT \"schema_migrations\".\"version\" FROM \"schema_migrations\" ORDER BY \"schema_migrations\".\"version\" ASC",
+              "name": "ActiveRecord::SchemaMigration Load"
+            },
+            {
+              "sql": "SELECT \"schema_migrations\".\"version\" FROM \"schema_migrations\" ORDER BY \"schema_migrations\".\"version\" ASC",
+              "name": "ActiveRecord::SchemaMigration Load"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 0,
+      "schema_queries": 47
+    },
+    {
+      "id": "test/cases/migration/pending_migrations_test.rb::ActiveRecord::Migration::PendingMigrationsTest#test_with_stdlib_logger",
+      "class": "ActiveRecord::Migration::PendingMigrationsTest",
+      "name": "test_with_stdlib_logger",
+      "line": 82,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 84,
+          "occurrence": 0,
+          "kind": "assert_nothing_raised",
+          "expected": {
+            "args": [
+
+            ]
+          },
+          "value": null,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "CREATE TABLE \"schema_migrations\" (\"version\" varchar NOT NULL PRIMARY KEY)",
+              "name": null
+            },
+            {
+              "sql": "CREATE TABLE \"ar_internal_metadata\" (\"key\" varchar NOT NULL PRIMARY KEY, \"value\" varchar, \"created_at\" datetime(6) NOT NULL, \"updated_at\" datetime(6) NOT NULL)",
+              "name": null
+            },
+            {
+              "sql": "SELECT \"schema_migrations\".\"version\" FROM \"schema_migrations\" ORDER BY \"schema_migrations\".\"version\" ASC",
+              "name": "ActiveRecord::SchemaMigration Load"
+            },
+            {
+              "sql": "CREATE TABLE \"schema_migrations\" (\"version\" varchar NOT NULL PRIMARY KEY)",
+              "name": null
+            },
+            {
+              "sql": "CREATE TABLE \"ar_internal_metadata\" (\"key\" varchar NOT NULL PRIMARY KEY, \"value\" varchar, \"created_at\" datetime(6) NOT NULL, \"updated_at\" datetime(6) NOT NULL)",
+              "name": null
+            },
+            {
+              "sql": "SELECT \"schema_migrations\".\"version\" FROM \"schema_migrations\" ORDER BY \"schema_migrations\".\"version\" ASC",
+              "name": "ActiveRecord::SchemaMigration Load"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 0,
+      "schema_queries": 6
+    }
+  ],
+  "kind": "activerecord",
+  "adapter": "sqlite3",
+  "runs": 2
+}

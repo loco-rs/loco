@@ -1,0 +1,63 @@
+{
+  "set": "projects",
+  "model_class": "Project",
+  "table": "projects",
+  "labels": {
+    "action_controller": 2,
+    "active_record": 1
+  },
+  "tables": [
+    {
+      "table": "projects",
+      "primary_key": [
+        "id"
+      ],
+      "columns": [
+        {
+          "name": "id",
+          "sql_type": "INTEGER",
+          "null": false
+        },
+        {
+          "name": "name",
+          "sql_type": "varchar",
+          "null": true
+        },
+        {
+          "name": "type",
+          "sql_type": "varchar",
+          "null": true
+        },
+        {
+          "name": "firm_id",
+          "sql_type": "INTEGER",
+          "null": true
+        },
+        {
+          "name": "mentor_id",
+          "sql_type": "INTEGER",
+          "null": true
+        }
+      ],
+      "rows": [
+        {
+          "id": 1,
+          "name": "Active Record",
+          "type": null,
+          "firm_id": null,
+          "mentor_id": null
+        },
+        {
+          "id": 2,
+          "name": "Active Controller",
+          "type": null,
+          "firm_id": null,
+          "mentor_id": null
+        }
+      ],
+      "volatile_columns": [
+
+      ]
+    }
+  ]
+}

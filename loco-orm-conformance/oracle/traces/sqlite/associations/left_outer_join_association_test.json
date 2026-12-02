@@ -1,0 +1,1126 @@
+{
+  "file": "test/cases/associations/left_outer_join_association_test.rb",
+  "ruby": "3.3.6",
+  "activerecord": "8.1.4.1",
+  "tests": [
+    {
+      "id": "test/cases/associations/left_outer_join_association_test.rb::LeftOuterJoinAssociationTest#test_construct_finder_sql_applies_aliases_tables_on_association_conditions",
+      "class": "LeftOuterJoinAssociationTest",
+      "name": "test_construct_finder_sql_applies_aliases_tables_on_association_conditions",
+      "line": 27,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 29,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": {
+            "__record": "Author",
+            "attributes": {
+              "id": 1,
+              "name": "David",
+              "author_address_id": 1,
+              "author_address_extra_id": 2,
+              "organization_id": "No Such Agency",
+              "owned_essay_id": "A Modest Proposal",
+              "published_author_id": null
+            }
+          },
+          "value": {
+            "__record": "Author",
+            "attributes": {
+              "id": 1,
+              "name": "David",
+              "author_address_id": 1,
+              "author_address_extra_id": 2,
+              "organization_id": "No Such Agency",
+              "owned_essay_id": "A Modest Proposal",
+              "published_author_id": null
+            }
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"authors\".* FROM \"authors\" LEFT OUTER JOIN \"posts\" ON \"posts\".\"title\" = ? AND \"posts\".\"author_id\" = \"authors\".\"id\" LEFT OUTER JOIN \"posts\" AS \"welcome_posts_authors\" ON \"welcome_posts_authors\".\"title\" = ? AND \"welcome_posts_authors\".\"author_id\" = \"authors\".\"id\" ORDER BY \"authors\".\"id\" ASC LIMIT ?",
+              "name": "Author Load",
+              "binds": [
+                "So I was thinking",
+                "Welcome to the weblog",
+                1
+              ]
+            },
+            {
+              "sql": "SELECT \"authors\".* FROM \"authors\" WHERE \"authors\".\"id\" = ? LIMIT ?",
+              "name": "Author Load",
+              "binds": [
+                1,
+                1
+              ]
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/associations/left_outer_join_association_test.rb::LeftOuterJoinAssociationTest#test_construct_finder_sql_does_not_table_name_collide_on_duplicate_associations",
+      "class": "LeftOuterJoinAssociationTest",
+      "name": "test_construct_finder_sql_does_not_table_name_collide_on_duplicate_associations",
+      "line": 32,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 33,
+          "occurrence": 0,
+          "kind": "assert_nothing_raised",
+          "expected": {
+            "args": [
+
+            ]
+          },
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"people\".* FROM \"people\" LEFT OUTER JOIN \"people\" AS \"agents_people\" ON \"agents_people\".\"primary_contact_id\" = \"people\".\"id\" LEFT OUTER JOIN \"people\" AS \"agents_people_2\" ON \"agents_people_2\".\"primary_contact_id\" = \"agents_people\".\"id\" LEFT OUTER JOIN \"people\" AS \"agents_people_3\" ON \"agents_people_3\".\"primary_contact_id\" = \"agents_people_2\".\"id\" LEFT OUTER JOIN \"people\" AS \"primary_contacts_people\" ON \"primary_contacts_people\".\"id\" = \"agents_people_2\".\"primary_contact_id\" LEFT OUTER JOIN \"people\" AS \"agents_people_4\" ON \"agents_people_4\".\"primary_contact_id\" = \"primary_contacts_people\".\"id\"",
+              "name": "Person Load"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/associations/left_outer_join_association_test.rb::LeftOuterJoinAssociationTest#test_construct_finder_sql_ignores_empty_left_outer_joins_array",
+      "class": "LeftOuterJoinAssociationTest",
+      "name": "test_construct_finder_sql_ignores_empty_left_outer_joins_array",
+      "line": 76,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 78,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": true,
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"authors\".* FROM \"authors\"",
+              "name": "Author Load"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/associations/left_outer_join_association_test.rb::LeftOuterJoinAssociationTest#test_construct_finder_sql_ignores_empty_left_outer_joins_hash",
+      "class": "LeftOuterJoinAssociationTest",
+      "name": "test_construct_finder_sql_ignores_empty_left_outer_joins_hash",
+      "line": 71,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 73,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": true,
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN immediate TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "PRAGMA foreign_keys",
+              "name": null
+            },
+            {
+              "sql": "PRAGMA defer_foreign_keys",
+              "name": null
+            },
+            {
+              "sql": "PRAGMA defer_foreign_keys = ON",
+              "name": null
+            },
+            {
+              "sql": "PRAGMA foreign_keys = OFF",
+              "name": null
+            },
+            {
+              "sql": "DELETE FROM \"author_addresses\";\nDELETE FROM \"authors\";\nDELETE FROM \"categorizations\";\nDELETE FROM \"comments\";\nDELETE FROM \"essays\";\nDELETE FROM \"people\";\nDELETE FROM \"posts\";\nDELETE FROM \"ratings\";\nINSERT INTO \"author_addresses\" (\"id\") VALUES (1), (2), (3), (4);\nINSERT INTO \"authors\" (\"id\", \"name\", \"author_address_id\", \"author_address_extra_id\", \"organization_id\", \"owned_essay_id\", \"published_author_id\") VALUES (1, 'David', 1, 2, 'No Such Agency', 'A Modest Proposal', NULL), (2, 'Mary', 3, NULL, NULL, NULL, NULL), (3, 'Bob', 4, NULL, NULL, NULL, NULL);\nINSERT INTO \"categorizations\" (\"id\", \"category_id\", \"named_category_name\", \"post_id\", \"author_id\", \"special\") VALUES (1, 1, NULL, 1, 1, NULL), (2, 3, NULL, 2, 2, NULL), (3, 1, NULL, 2, 2, NULL), (4, 2, NULL, 8, 3, NULL);\nINSERT INTO \"comments\" (\"id\", \"post_id\", \"body\", \"type\", \"label\", \"tags_count\", \"children_count\", \"parent_id\", \"author_type\", \"author_id\", \"resource_id\", \"resource_type\", \"origin_id\", \"origin_type\", \"developer_id\", \"updated_at\", \"deleted_at\", \"comments\", \"company\") VALUES (1, 1, 'Thank you for the welcome', 'Comment', '0', '0', '0', NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, '2026-12-02 16:56:11.623804', NULL, NULL, NULL), (2, 1, 'Thank you again for the welcome', 'Comment', '0', '0', '0', 1, NULL, NULL, NULL, NULL, NULL, NULL, NULL, '2026-12-02 16:56:11.623804', NULL, NULL, NULL), (3, 2, 'Don''t think too hard', 'SpecialComment', '0', '0', '0', NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, '2026-12-02 16:56:11.623804', NULL, NULL, NULL), (5, 4, 'Very Special type', 'VerySpecialComment', '0', '0', '0', NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, '2026-12-02 16:56:11.623804', NULL, NULL, NULL), (6, 4, 'Special type', 'SpecialComment', '0', '0', '0', NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, '2026-12-02 16:56:11.623804', NULL, NULL, NULL), (7, 4, 'Special type 2', 'SpecialComment', '0', '0', '0', NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, '2026-12-02 16:56:11.623804', NULL, NULL, NULL), (8, 4, 'Normal type', 'Comment', '0', '0', '0', NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, '2026-12-02 16:56:11.623804', NULL, NULL, NULL), (9, 5, 'Normal type', 'Comment', '0', '0', '0', NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, '2026-12-02 16:56:11.623804', NULL, NULL, NULL), (10, 5, 'Special Type', 'SpecialComment', '0', '0', '0', NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, '2026-12-02 16:56:11.623804', NULL, NULL, NULL), (11, 7, 'go wild', 'SpecialComment', '0', '0', '0', NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, '2026-12-02 16:56:11.623804', NULL, NULL, NULL), (12, 4, 'Sub special comment', 'SubSpecialComment', '0', '0', '0', NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, '2026-12-02 16:56:11.623804', NULL, NULL, NULL), (13, 5, 'afrase', 'Comment', '0', '0', '0', NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, '2026-12-02 16:56:11.623804', NULL, NULL, 15);\nINSERT INTO \"essays\" (\"id\", \"type\", \"name\", \"writer_id\", \"writer_type\", \"category_id\", \"author_id\", \"book_id\") VALUES (868201481, NULL, 'A Modest Proposal', 'David', 'Author', 'General', 'David', NULL), (921819970, NULL, 'Stay Home', 'Mary', 'Author', NULL, NULL, NULL), (606697136, NULL, 'Connecting The Dots', 'Steve', 'Human', NULL, NULL, NULL);\nINSERT INTO \"people\" (\"id\", \"first_name\", \"primary_contact_id\", \"gender\", \"number1_fan_id\", \"lock_version\", \"comments\", \"followers_count\", \"friends_too_count\", \"best_friend_id\", \"best_friend_of_id\", \"insures\", \"born_at\", \"cars_count\", \"created_at\", \"updated_at\") VALUES (1, 'Michael', 2, 'M', 3, '0', NULL, 1, 1, NULL, NULL, '0', NULL, 1, '2026-12-02 16:56:11.627149', '2026-12-02 16:56:11.627149'), (2, 'David', 3, 'M', 1, '0', NULL, 1, 1, NULL, NULL, '0', NULL, 1, '2026-12-02 16:56:11.627149', '2026-12-02 16:56:11.627149'), (3, 'Susan', 2, 'F', 1, '0', NULL, 1, 1, NULL, NULL, '0', NULL, '0', '2026-12-02 16:56:11.627149', '2026-12-02 16:56:11.627149');\nINSERT INTO \"posts\" (\"id\", \"author_id\", \"title\", \"body\", \"type\", \"legacy_comments_count\", \"taggings_with_delete_all_count\", \"taggings_with_destroy_count\", \"tags_count\", \"indestructible_tags_count\", \"tags_with_destroy_count\", \"tags_with_nullify_count\", \"deleted_at\") VALUES (1, 1, 'Welcome to the weblog', 'Such a lovely day', 'Post', 2, '0', '0', 1, '0', '0', '0', NULL), (2, 1, 'So I was thinking', 'Like I hopefully always am', 'SpecialPost', 1, '0', '0', 1, '0', '0', '0', NULL), (3, 0, 'I don''t have any comments', 'I just don''t want to', 'Post', '0', '0', '0', '0', '0', '0', '0', NULL), (4, 1, 'sti comments', 'hello', 'Post', 5, '0', '0', '0', '0', '0', '0', NULL), (5, 1, 'sti me', 'hello', 'StiPost', 2, '0', '0', '0', '0', '0', '0', NULL), (6, 1, 'habtm sti test', 'hello', 'Post', '0', '0', '0', '0', '0', '0', '0', NULL), (7, 2, 'eager loading with OR''d conditions', 'hello', 'Post', 1, '0', '0', 3, '0', '0', '0', NULL), (8, 3, 'misc post by bob', 'hello', 'Post', '0', '0', '0', 1, '0', '0', '0', NULL), (9, 2, 'misc post by mary', 'hullo', 'Post', '0', '0', '0', 1, '0', '0', '0', NULL), (10, 3, 'other post by bob', 'hello', 'Post', '0', '0', '0', 1, '0', '0', '0', NULL), (11, 2, 'other post by mary', 'hello', 'Post', '0', '0', '0', 1, '0', '0', '0', NULL);\nINSERT INTO \"ratings\" (\"id\", \"comment_id\", \"value\") VALUES (1, 8, 1), (2, 6, 1), (3, 12, 1)",
+              "name": "Fixtures Load"
+            },
+            {
+              "sql": "PRAGMA defer_foreign_keys = 0",
+              "name": null
+            },
+            {
+              "sql": "PRAGMA foreign_keys = 1",
+              "name": null
+            },
+            {
+              "sql": "COMMIT TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"authors\".* FROM \"authors\"",
+              "name": "Author Load"
+            }
+          ],
+          "statements_volatile": true
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 33
+    },
+    {
+      "id": "test/cases/associations/left_outer_join_association_test.rb::LeftOuterJoinAssociationTest#test_does_not_override_select",
+      "class": "LeftOuterJoinAssociationTest",
+      "name": "test_does_not_override_select",
+      "line": 113,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 115,
+          "occurrence": 0,
+          "kind": "assert_predicate",
+          "expected": "any?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT 1 AS one FROM \"authors\" LEFT OUTER JOIN \"posts\" ON \"posts\".\"author_id\" = \"authors\".\"id\" LIMIT ?",
+              "name": "Author Exists?",
+              "binds": [
+                1
+              ]
+            }
+          ]
+        },
+        {
+          "line": 116,
+          "occurrence": 0,
+          "kind": "assert_respond_to",
+          "expected": "addr_id",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "SELECT authors.name, (authors.author_address_id || ' ' || authors.author_address_extra_id) as addr_id FROM \"authors\" LEFT OUTER JOIN \"posts\" ON \"posts\".\"author_id\" = \"authors\".\"id\" ORDER BY \"authors\".\"id\" ASC LIMIT ?",
+              "name": "Author Load",
+              "binds": [
+                1
+              ]
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/associations/left_outer_join_association_test.rb::LeftOuterJoinAssociationTest#test_find_with_sti_join",
+      "class": "LeftOuterJoinAssociationTest",
+      "name": "test_find_with_sti_join",
+      "line": 104,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 108,
+          "occurrence": 0,
+          "kind": "assert_empty",
+          "value": {
+            "__relation": "Post",
+            "unloaded_sql": "SELECT \"posts\".* FROM \"posts\" LEFT OUTER JOIN \"comments\" ON \"comments\".\"deleted_at\" IS NULL AND \"comments\".\"post_id\" = \"posts\".\"id\" AND \"comments\".\"type\" IN ('SpecialComment', 'SubSpecialComment') WHERE \"posts\".\"id\" = 4 AND \"comments\".\"type\" = 'Comment'"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"posts\".* FROM \"posts\" WHERE \"posts\".\"id\" = ? LIMIT ?",
+              "name": "Post Load",
+              "binds": [
+                4,
+                1
+              ]
+            },
+            {
+              "sql": "SELECT 1 AS one FROM \"posts\" LEFT OUTER JOIN \"comments\" ON \"comments\".\"deleted_at\" IS NULL AND \"comments\".\"post_id\" = \"posts\".\"id\" AND \"comments\".\"type\" IN (?, ?) WHERE \"posts\".\"id\" = ? AND \"comments\".\"type\" = ? LIMIT ?",
+              "name": "Post Exists?",
+              "binds": [
+                "SpecialComment",
+                "SubSpecialComment",
+                4,
+                "Comment",
+                1
+              ]
+            }
+          ]
+        },
+        {
+          "line": 109,
+          "occurrence": 0,
+          "kind": "refute_empty",
+          "value": {
+            "__relation": "Post",
+            "unloaded_sql": "SELECT \"posts\".* FROM \"posts\" LEFT OUTER JOIN \"comments\" ON \"comments\".\"deleted_at\" IS NULL AND \"comments\".\"post_id\" = \"posts\".\"id\" AND \"comments\".\"type\" IN ('SpecialComment', 'SubSpecialComment') WHERE \"posts\".\"id\" = 4 AND \"comments\".\"type\" = 'SpecialComment'"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "refute",
+              "value": false
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "SELECT 1 AS one FROM \"posts\" LEFT OUTER JOIN \"comments\" ON \"comments\".\"deleted_at\" IS NULL AND \"comments\".\"post_id\" = \"posts\".\"id\" AND \"comments\".\"type\" IN (?, ?) WHERE \"posts\".\"id\" = ? AND \"comments\".\"type\" = ? LIMIT ?",
+              "name": "Post Exists?",
+              "binds": [
+                "SpecialComment",
+                "SubSpecialComment",
+                4,
+                "SpecialComment",
+                1
+              ]
+            }
+          ]
+        },
+        {
+          "line": 110,
+          "occurrence": 0,
+          "kind": "refute_empty",
+          "value": {
+            "__relation": "Post",
+            "unloaded_sql": "SELECT \"posts\".* FROM \"posts\" LEFT OUTER JOIN \"comments\" ON \"comments\".\"deleted_at\" IS NULL AND \"comments\".\"post_id\" = \"posts\".\"id\" AND \"comments\".\"type\" IN ('SpecialComment', 'SubSpecialComment') WHERE \"posts\".\"id\" = 4 AND \"comments\".\"type\" = 'SubSpecialComment'"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "refute",
+              "value": false
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "SELECT 1 AS one FROM \"posts\" LEFT OUTER JOIN \"comments\" ON \"comments\".\"deleted_at\" IS NULL AND \"comments\".\"post_id\" = \"posts\".\"id\" AND \"comments\".\"type\" IN (?, ?) WHERE \"posts\".\"id\" = ? AND \"comments\".\"type\" = ? LIMIT ?",
+              "name": "Post Exists?",
+              "binds": [
+                "SpecialComment",
+                "SubSpecialComment",
+                4,
+                "SubSpecialComment",
+                1
+              ]
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/associations/left_outer_join_association_test.rb::LeftOuterJoinAssociationTest#test_join_conditions_added_to_join_clause",
+      "class": "LeftOuterJoinAssociationTest",
+      "name": "test_join_conditions_added_to_join_clause",
+      "line": 98,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 100,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": true,
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"authors\".* FROM \"authors\" LEFT OUTER JOIN \"essays\" ON \"essays\".\"writer_type\" = ? AND \"essays\".\"writer_id\" = \"authors\".\"name\"",
+              "name": "Author Load",
+              "binds": [
+                "Author"
+              ]
+            }
+          ]
+        },
+        {
+          "line": 101,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": true,
+          "passed": true,
+          "statements": [
+
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/associations/left_outer_join_association_test.rb::LeftOuterJoinAssociationTest#test_left_joins_aliases_left_outer_joins",
+      "class": "LeftOuterJoinAssociationTest",
+      "name": "test_left_joins_aliases_left_outer_joins",
+      "line": 51,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 52,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "SELECT \"posts\".* FROM \"posts\" LEFT OUTER JOIN \"comments\" ON \"comments\".\"post_id\" = \"posts\".\"id\"",
+          "value": "SELECT \"posts\".* FROM \"posts\" LEFT OUTER JOIN \"comments\" ON \"comments\".\"post_id\" = \"posts\".\"id\"",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/associations/left_outer_join_association_test.rb::LeftOuterJoinAssociationTest#test_left_outer_joins_actually_does_a_left_outer_join",
+      "class": "LeftOuterJoinAssociationTest",
+      "name": "test_left_outer_joins_actually_does_a_left_outer_join",
+      "line": 60,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 62,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": true,
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"authors\".* FROM \"authors\" LEFT OUTER JOIN \"posts\" ON \"posts\".\"author_id\" = \"authors\".\"id\"",
+              "name": "Author Load"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/associations/left_outer_join_association_test.rb::LeftOuterJoinAssociationTest#test_left_outer_joins_count_is_same_as_size_of_loaded_results",
+      "class": "LeftOuterJoinAssociationTest",
+      "name": "test_left_outer_joins_count_is_same_as_size_of_loaded_results",
+      "line": 42,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 43,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": 18,
+          "value": 18,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"posts\".* FROM \"posts\" LEFT OUTER JOIN \"comments\" ON \"comments\".\"post_id\" = \"posts\".\"id\"",
+              "name": "Post Load"
+            }
+          ],
+          "statements_volatile": true
+        },
+        {
+          "line": 44,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": 18,
+          "value": 18,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "SELECT COUNT(*) FROM \"posts\" LEFT OUTER JOIN \"comments\" ON \"comments\".\"post_id\" = \"posts\".\"id\"",
+              "name": "Post Count"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/associations/left_outer_join_association_test.rb::LeftOuterJoinAssociationTest#test_left_outer_joins_forbids_to_use_string_as_argument",
+      "class": "LeftOuterJoinAssociationTest",
+      "name": "test_left_outer_joins_forbids_to_use_string_as_argument",
+      "line": 81,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 82,
+          "occurrence": 0,
+          "kind": "assert_raises",
+          "expected": {
+            "args": [
+              {
+                "__class": "ArgumentError"
+              }
+            ]
+          },
+          "value": {
+            "__exception": "ArgumentError",
+            "message": "only Hash, Symbol and Array are allowed"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/associations/left_outer_join_association_test.rb::LeftOuterJoinAssociationTest#test_left_outer_joins_includes_all_nested_associations",
+      "class": "LeftOuterJoinAssociationTest",
+      "name": "test_left_outer_joins_includes_all_nested_associations",
+      "line": 127,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 130,
+          "occurrence": 0,
+          "kind": "assert_match",
+          "expected": {
+            "__regexp": "\"friendships\"\\.\"friend_id\""
+          },
+          "value": "SELECT \"friendships\".* FROM \"friendships\" LEFT OUTER JOIN \"people\" ON \"people\".\"id\" = \"friendships\".\"friend_id\" LEFT OUTER JOIN \"references\" ON \"references\".\"favorite\" = ? AND \"references\".\"person_id\" = \"people\".\"id\" LEFT OUTER JOIN \"jobs\" ON \"jobs\".\"id\" = \"references\".\"job_id\" LEFT OUTER JOIN \"people\" AS \"followers_friendships_join\" ON \"followers_friendships_join\".\"id\" = \"friendships\".\"follower_id\" LEFT OUTER JOIN \"references\" AS \"favorite_references_friendships_join\" ON \"favorite_references_friendships_join\".\"favorite\" = ? AND \"favorite_references_friendships_join\".\"person_id\" = \"followers_friendships_join\".\"id\" LEFT OUTER JOIN \"jobs\" AS \"follower_favorite_reference_jobs_friendships\" ON \"follower_favorite_reference_jobs_friendships\".\"id\" = \"favorite_references_friendships_join\".\"job_id\"",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": 86
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"friendships\".* FROM \"friendships\" LEFT OUTER JOIN \"people\" ON \"people\".\"id\" = \"friendships\".\"friend_id\" LEFT OUTER JOIN \"references\" ON \"references\".\"favorite\" = ? AND \"references\".\"person_id\" = \"people\".\"id\" LEFT OUTER JOIN \"jobs\" ON \"jobs\".\"id\" = \"references\".\"job_id\" LEFT OUTER JOIN \"people\" AS \"followers_friendships_join\" ON \"followers_friendships_join\".\"id\" = \"friendships\".\"follower_id\" LEFT OUTER JOIN \"references\" AS \"favorite_references_friendships_join\" ON \"favorite_references_friendships_join\".\"favorite\" = ? AND \"favorite_references_friendships_join\".\"person_id\" = \"followers_friendships_join\".\"id\" LEFT OUTER JOIN \"jobs\" AS \"follower_favorite_reference_jobs_friendships\" ON \"follower_favorite_reference_jobs_friendships\".\"id\" = \"favorite_references_friendships_join\".\"job_id\"",
+              "name": "Friendship Load",
+              "binds": [
+                1,
+                1
+              ]
+            }
+          ]
+        },
+        {
+          "line": 131,
+          "occurrence": 0,
+          "kind": "assert_match",
+          "expected": {
+            "__regexp": "\"friendships\"\\.\"follower_id\""
+          },
+          "value": "SELECT \"friendships\".* FROM \"friendships\" LEFT OUTER JOIN \"people\" ON \"people\".\"id\" = \"friendships\".\"friend_id\" LEFT OUTER JOIN \"references\" ON \"references\".\"favorite\" = ? AND \"references\".\"person_id\" = \"people\".\"id\" LEFT OUTER JOIN \"jobs\" ON \"jobs\".\"id\" = \"references\".\"job_id\" LEFT OUTER JOIN \"people\" AS \"followers_friendships_join\" ON \"followers_friendships_join\".\"id\" = \"friendships\".\"follower_id\" LEFT OUTER JOIN \"references\" AS \"favorite_references_friendships_join\" ON \"favorite_references_friendships_join\".\"favorite\" = ? AND \"favorite_references_friendships_join\".\"person_id\" = \"followers_friendships_join\".\"id\" LEFT OUTER JOIN \"jobs\" AS \"follower_favorite_reference_jobs_friendships\" ON \"follower_favorite_reference_jobs_friendships\".\"id\" = \"favorite_references_friendships_join\".\"job_id\"",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": 375
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 4
+    },
+    {
+      "id": "test/cases/associations/left_outer_join_association_test.rb::LeftOuterJoinAssociationTest#test_left_outer_joins_is_deduped_when_same_association_is_joined",
+      "class": "LeftOuterJoinAssociationTest",
+      "name": "test_left_outer_joins_is_deduped_when_same_association_is_joined",
+      "line": 65,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 67,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": true,
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"authors\".* FROM \"authors\" INNER JOIN \"posts\" ON \"posts\".\"author_id\" = \"authors\".\"id\"",
+              "name": "Author Load"
+            }
+          ]
+        },
+        {
+          "line": 68,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": true,
+          "passed": true,
+          "statements": [
+
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/associations/left_outer_join_association_test.rb::LeftOuterJoinAssociationTest#test_left_outer_joins_return_has_value_for_every_comment",
+      "class": "LeftOuterJoinAssociationTest",
+      "name": "test_left_outer_joins_return_has_value_for_every_comment",
+      "line": 55,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 57,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [
+            3,
+            1,
+            2,
+            4,
+            5,
+            6,
+            7,
+            9,
+            11,
+            8,
+            10
+          ],
+          "value": [
+            3,
+            1,
+            2,
+            4,
+            5,
+            6,
+            7,
+            9,
+            11,
+            8,
+            10
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"posts\".\"id\" FROM \"posts\"",
+              "name": "Post Pluck"
+            },
+            {
+              "sql": "SELECT \"posts\".\"id\" FROM \"posts\" LEFT OUTER JOIN \"comments\" ON \"comments\".\"post_id\" = \"posts\".\"id\"",
+              "name": "Post Pluck"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/associations/left_outer_join_association_test.rb::LeftOuterJoinAssociationTest#test_left_outer_joins_with_arel_join",
+      "class": "LeftOuterJoinAssociationTest",
+      "name": "test_left_outer_joins_with_arel_join",
+      "line": 89,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 95,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": 17,
+          "value": 17,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT COUNT(*) FROM \"authors\" LEFT OUTER JOIN \"posts\" ON \"posts\".\"author_id\" = \"authors\".\"id\" LEFT OUTER JOIN \"comments\" ON \"comments\".\"post_id\" = \"posts\".\"id\"",
+              "name": "Author Count"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/associations/left_outer_join_association_test.rb::LeftOuterJoinAssociationTest#test_left_outer_joins_with_string_join",
+      "class": "LeftOuterJoinAssociationTest",
+      "name": "test_left_outer_joins_with_string_join",
+      "line": 85,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 86,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": 17,
+          "value": 17,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT COUNT(*) FROM \"authors\" LEFT OUTER JOIN \"posts\" ON \"posts\".\"author_id\" = \"authors\".\"id\" LEFT OUTER JOIN comments ON comments.post_id = posts.id",
+              "name": "Author Count"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/associations/left_outer_join_association_test.rb::LeftOuterJoinAssociationTest#test_merging_left_joins_should_be_left_joins",
+      "class": "LeftOuterJoinAssociationTest",
+      "name": "test_merging_left_joins_should_be_left_joins",
+      "line": 47,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 48,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": 5,
+          "value": 5,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT COUNT(*) FROM \"authors\" LEFT OUTER JOIN \"posts\" ON \"posts\".\"author_id\" = \"authors\".\"id\" LEFT OUTER JOIN \"comments\" ON \"comments\".\"post_id\" = \"posts\".\"id\" WHERE \"comments\".\"id\" IS NULL",
+              "name": "Author Count"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/associations/left_outer_join_association_test.rb::LeftOuterJoinAssociationTest#test_merging_multiple_left_joins_from_different_associations",
+      "class": "LeftOuterJoinAssociationTest",
+      "name": "test_merging_multiple_left_joins_from_different_associations",
+      "line": 19,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 21,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": 17,
+          "value": 17,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT COUNT(*) FROM \"authors\" INNER JOIN \"posts\" ON \"posts\".\"author_id\" = \"authors\".\"id\" LEFT OUTER JOIN \"comments\" ON \"comments\".\"post_id\" = \"posts\".\"id\" LEFT OUTER JOIN \"ratings\" ON \"ratings\".\"comment_id\" = \"comments\".\"id\"",
+              "name": "Author Count"
+            }
+          ]
+        },
+        {
+          "line": 24,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": 17,
+          "value": 17,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "SELECT COUNT(*) FROM \"authors\" LEFT OUTER JOIN \"posts\" ON \"posts\".\"author_id\" = \"authors\".\"id\" LEFT OUTER JOIN \"comments\" ON \"comments\".\"post_id\" = \"posts\".\"id\" LEFT OUTER JOIN \"ratings\" ON \"ratings\".\"comment_id\" = \"comments\".\"id\"",
+              "name": "Author Count"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/associations/left_outer_join_association_test.rb::LeftOuterJoinAssociationTest#test_the_default_scope_of_the_target_is_applied_when_joining_associations",
+      "class": "LeftOuterJoinAssociationTest",
+      "name": "test_the_default_scope_of_the_target_is_applied_when_joining_associations",
+      "line": 119,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 124,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [
+            {
+              "__record": "Author",
+              "attributes": {
+                "id": 4,
+                "name": "Jon",
+                "author_address_id": null,
+                "author_address_extra_id": null,
+                "organization_id": null,
+                "owned_essay_id": null,
+                "published_author_id": null
+              }
+            }
+          ],
+          "value": {
+            "__relation": "Author",
+            "records": [
+              {
+                "__record": "Author",
+                "attributes": {
+                  "id": 4,
+                  "name": "Jon",
+                  "author_address_id": null,
+                  "author_address_extra_id": null,
+                  "organization_id": null,
+                  "owned_essay_id": null,
+                  "published_author_id": null
+                }
+              }
+            ]
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"authors\" (\"name\") VALUES (?) RETURNING \"id\"",
+              "name": "Author Create",
+              "binds": [
+                "Jon"
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"categorizations\" (\"author_id\") VALUES (?) RETURNING \"id\"",
+              "name": "Categorization Create",
+              "binds": [
+                4
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"categorizations\" (\"author_id\", \"special\") VALUES (?, ?) RETURNING \"id\"",
+              "name": "Categorization Create",
+              "binds": [
+                4,
+                1
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"authors\".* FROM \"authors\" LEFT OUTER JOIN \"categorizations\" ON \"categorizations\".\"special\" = ? AND \"categorizations\".\"author_id\" = \"authors\".\"id\" WHERE \"authors\".\"id\" = ?",
+              "name": "Author Load",
+              "binds": [
+                1,
+                4
+              ]
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 2
+    }
+  ],
+  "kind": "activerecord",
+  "adapter": "sqlite3",
+  "runs": 2
+}

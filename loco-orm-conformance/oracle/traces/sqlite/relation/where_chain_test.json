@@ -1,0 +1,4936 @@
+{
+  "file": "test/cases/relation/where_chain_test.rb",
+  "ruby": "3.3.6",
+  "activerecord": "8.1.4.1",
+  "tests": [
+    {
+      "id": "test/cases/relation/where_chain_test.rb::ActiveRecord::WhereChainTest#test_associated_merged_with_scope_on_association",
+      "class": "ActiveRecord::WhereChainTest",
+      "name": "test_associated_merged_with_scope_on_association",
+      "line": 48,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 49,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": 5,
+          "value": 5,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"authors\".* FROM \"authors\" WHERE \"authors\".\"id\" = ? LIMIT ?",
+              "name": "Author Load",
+              "binds": [
+                1,
+                1
+              ]
+            },
+            {
+              "sql": "SELECT COUNT(*) FROM \"posts\" WHERE \"posts\".\"author_id\" = ?",
+              "name": "Post Count",
+              "binds": [
+                1
+              ]
+            },
+            {
+              "sql": "SELECT COUNT(*) FROM \"posts\" INNER JOIN \"authors\" ON \"authors\".\"id\" = \"posts\".\"author_id\" WHERE \"authors\".\"id\" = ?",
+              "name": "Post Count",
+              "binds": [
+                1
+              ]
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/relation/where_chain_test.rb::ActiveRecord::WhereChainTest#test_associated_ordered_merged_joined_with_scope_on_association",
+      "class": "ActiveRecord::WhereChainTest",
+      "name": "test_associated_ordered_merged_joined_with_scope_on_association",
+      "line": 72,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 73,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": 5,
+          "value": 5,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"authors\".* FROM \"authors\" WHERE \"authors\".\"id\" = ? LIMIT ?",
+              "name": "Author Load",
+              "binds": [
+                1,
+                1
+              ]
+            },
+            {
+              "sql": "SELECT COUNT(*) FROM \"posts\" WHERE \"posts\".\"author_id\" = ?",
+              "name": "Post Count",
+              "binds": [
+                1
+              ]
+            },
+            {
+              "sql": "SELECT COUNT(*) FROM \"posts\" INNER JOIN \"authors\" ON \"authors\".\"id\" = \"posts\".\"author_id\" WHERE \"authors\".\"id\" = ?",
+              "name": "Post Count",
+              "binds": [
+                1
+              ]
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/relation/where_chain_test.rb::ActiveRecord::WhereChainTest#test_associated_ordered_merged_with_scope_on_association",
+      "class": "ActiveRecord::WhereChainTest",
+      "name": "test_associated_ordered_merged_with_scope_on_association",
+      "line": 68,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 69,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": 5,
+          "value": 5,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"authors\".* FROM \"authors\" WHERE \"authors\".\"id\" = ? LIMIT ?",
+              "name": "Author Load",
+              "binds": [
+                1,
+                1
+              ]
+            },
+            {
+              "sql": "SELECT COUNT(*) FROM \"posts\" WHERE \"posts\".\"author_id\" = ?",
+              "name": "Post Count",
+              "binds": [
+                1
+              ]
+            },
+            {
+              "sql": "SELECT COUNT(*) FROM \"posts\" INNER JOIN \"authors\" ON \"authors\".\"id\" = \"posts\".\"author_id\" WHERE \"authors\".\"id\" = ?",
+              "name": "Post Count",
+              "binds": [
+                1
+              ]
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/relation/where_chain_test.rb::ActiveRecord::WhereChainTest#test_associated_unscoped_merged_joined_extended_early_with_scope_on_association",
+      "class": "ActiveRecord::WhereChainTest",
+      "name": "test_associated_unscoped_merged_joined_extended_early_with_scope_on_association",
+      "line": 60,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 61,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": 5,
+          "value": 5,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"authors\".* FROM \"authors\" WHERE \"authors\".\"id\" = ? LIMIT ?",
+              "name": "Author Load",
+              "binds": [
+                1,
+                1
+              ]
+            },
+            {
+              "sql": "SELECT COUNT(*) FROM \"posts\" WHERE \"posts\".\"author_id\" = ?",
+              "name": "Post Count",
+              "binds": [
+                1
+              ]
+            },
+            {
+              "sql": "SELECT COUNT(*) FROM \"posts\" INNER JOIN \"authors\" ON \"authors\".\"id\" = \"posts\".\"author_id\" WHERE \"authors\".\"id\" = ?",
+              "name": "Post Count",
+              "binds": [
+                1
+              ]
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/relation/where_chain_test.rb::ActiveRecord::WhereChainTest#test_associated_unscoped_merged_joined_extended_late_with_scope_on_association",
+      "class": "ActiveRecord::WhereChainTest",
+      "name": "test_associated_unscoped_merged_joined_extended_late_with_scope_on_association",
+      "line": 64,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 65,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": 5,
+          "value": 5,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"authors\".* FROM \"authors\" WHERE \"authors\".\"id\" = ? LIMIT ?",
+              "name": "Author Load",
+              "binds": [
+                1,
+                1
+              ]
+            },
+            {
+              "sql": "SELECT COUNT(*) FROM \"posts\" WHERE \"posts\".\"author_id\" = ?",
+              "name": "Post Count",
+              "binds": [
+                1
+              ]
+            },
+            {
+              "sql": "SELECT COUNT(*) FROM \"posts\" INNER JOIN \"authors\" ON \"authors\".\"id\" = \"posts\".\"author_id\" WHERE \"authors\".\"id\" = ?",
+              "name": "Post Count",
+              "binds": [
+                1
+              ]
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/relation/where_chain_test.rb::ActiveRecord::WhereChainTest#test_associated_unscoped_merged_joined_with_scope_on_association",
+      "class": "ActiveRecord::WhereChainTest",
+      "name": "test_associated_unscoped_merged_joined_with_scope_on_association",
+      "line": 56,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 57,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": 5,
+          "value": 5,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"authors\".* FROM \"authors\" WHERE \"authors\".\"id\" = ? LIMIT ?",
+              "name": "Author Load",
+              "binds": [
+                1,
+                1
+              ]
+            },
+            {
+              "sql": "SELECT COUNT(*) FROM \"posts\" WHERE \"posts\".\"author_id\" = ?",
+              "name": "Post Count",
+              "binds": [
+                1
+              ]
+            },
+            {
+              "sql": "SELECT COUNT(*) FROM \"posts\" INNER JOIN \"authors\" ON \"authors\".\"id\" = \"posts\".\"author_id\" WHERE \"authors\".\"id\" = ?",
+              "name": "Post Count",
+              "binds": [
+                1
+              ]
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/relation/where_chain_test.rb::ActiveRecord::WhereChainTest#test_associated_unscoped_merged_with_scope_on_association",
+      "class": "ActiveRecord::WhereChainTest",
+      "name": "test_associated_unscoped_merged_with_scope_on_association",
+      "line": 52,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 53,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": 5,
+          "value": 5,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"authors\".* FROM \"authors\" WHERE \"authors\".\"id\" = ? LIMIT ?",
+              "name": "Author Load",
+              "binds": [
+                1,
+                1
+              ]
+            },
+            {
+              "sql": "SELECT COUNT(*) FROM \"posts\" WHERE \"posts\".\"author_id\" = ?",
+              "name": "Post Count",
+              "binds": [
+                1
+              ]
+            },
+            {
+              "sql": "SELECT COUNT(*) FROM \"posts\" INNER JOIN \"authors\" ON \"authors\".\"id\" = \"posts\".\"author_id\" WHERE \"authors\".\"id\" = ?",
+              "name": "Post Count",
+              "binds": [
+                1
+              ]
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/relation/where_chain_test.rb::ActiveRecord::WhereChainTest#test_associated_with_add_joins_before",
+      "class": "ActiveRecord::WhereChainTest",
+      "name": "test_associated_with_add_joins_before",
+      "line": 96,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 98,
+          "occurrence": 0,
+          "kind": "assert_includes",
+          "at": 97,
+          "value": {
+            "__relation": "Comment",
+            "unloaded_sql": "SELECT \"comments\".* FROM \"comments\" INNER JOIN \"comments\" AS \"children\" ON \"children\".\"parent_id\" = \"comments\".\"id\" WHERE \"children\".\"id\" IS NOT NULL"
+          },
+          "expected": {
+            "__record": "Comment",
+            "attributes": {
+              "id": 1,
+              "post_id": 1,
+              "body": "Thank you for the welcome",
+              "type": "Comment",
+              "label": "default",
+              "tags_count": 0,
+              "children_count": 0,
+              "parent_id": null,
+              "author_type": null,
+              "author_id": null,
+              "resource_id": null,
+              "resource_type": null,
+              "origin_id": null,
+              "origin_type": null,
+              "developer_id": null,
+              "updated_at": "2026-12-02T16:58:29.029992Z",
+              "deleted_at": null,
+              "comments": null,
+              "company": null
+            }
+          },
+          "inner": [
+            {
+              "kind": "assert_operator",
+              "value": {
+                "__relation": "Comment",
+                "unloaded_sql": "SELECT \"comments\".* FROM \"comments\" INNER JOIN \"comments\" AS \"children\" ON \"children\".\"parent_id\" = \"comments\".\"id\" WHERE \"children\".\"id\" IS NOT NULL"
+              }
+            },
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"comments\".* FROM \"comments\" WHERE \"comments\".\"id\" = ? LIMIT ?",
+              "name": "Comment Load",
+              "binds": [
+                1,
+                1
+              ]
+            },
+            {
+              "sql": "SELECT 1 AS one FROM \"comments\" INNER JOIN \"comments\" AS \"children\" ON \"children\".\"parent_id\" = \"comments\".\"id\" WHERE \"children\".\"id\" IS NOT NULL AND \"comments\".\"id\" = ? LIMIT ?",
+              "name": "Comment Exists?",
+              "binds": [
+                1,
+                1
+              ]
+            }
+          ],
+          "volatile": true,
+          "volatile_paths": [
+            "expected.attributes.updated_at"
+          ]
+        },
+        {
+          "line": 99,
+          "occurrence": 0,
+          "kind": "refute_includes",
+          "at": 97,
+          "value": {
+            "__relation": "Comment",
+            "unloaded_sql": "SELECT \"comments\".* FROM \"comments\" INNER JOIN \"comments\" AS \"children\" ON \"children\".\"parent_id\" = \"comments\".\"id\" WHERE \"children\".\"id\" IS NOT NULL"
+          },
+          "expected": {
+            "__record": "Comment",
+            "attributes": {
+              "id": 2,
+              "post_id": 1,
+              "body": "Thank you again for the welcome",
+              "type": "Comment",
+              "label": "default",
+              "tags_count": 0,
+              "children_count": 0,
+              "parent_id": 1,
+              "author_type": null,
+              "author_id": null,
+              "resource_id": null,
+              "resource_type": null,
+              "origin_id": null,
+              "origin_type": null,
+              "developer_id": null,
+              "updated_at": "2026-12-02T16:58:29.029992Z",
+              "deleted_at": null,
+              "comments": null,
+              "company": null
+            }
+          },
+          "inner": [
+            {
+              "kind": "refute_operator",
+              "value": {
+                "__relation": "Comment",
+                "unloaded_sql": "SELECT \"comments\".* FROM \"comments\" INNER JOIN \"comments\" AS \"children\" ON \"children\".\"parent_id\" = \"comments\".\"id\" WHERE \"children\".\"id\" IS NOT NULL"
+              }
+            },
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "refute",
+              "value": false
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "SELECT \"comments\".* FROM \"comments\" WHERE \"comments\".\"id\" = ? LIMIT ?",
+              "name": "Comment Load",
+              "binds": [
+                2,
+                1
+              ]
+            },
+            {
+              "sql": "SELECT 1 AS one FROM \"comments\" INNER JOIN \"comments\" AS \"children\" ON \"children\".\"parent_id\" = \"comments\".\"id\" WHERE \"children\".\"id\" IS NOT NULL AND \"comments\".\"id\" = ? LIMIT ?",
+              "name": "Comment Exists?",
+              "binds": [
+                2,
+                1
+              ]
+            }
+          ],
+          "volatile": true,
+          "volatile_paths": [
+            "expected.attributes.updated_at"
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/relation/where_chain_test.rb::ActiveRecord::WhereChainTest#test_associated_with_add_left_joins_before",
+      "class": "ActiveRecord::WhereChainTest",
+      "name": "test_associated_with_add_left_joins_before",
+      "line": 103,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 105,
+          "occurrence": 0,
+          "kind": "assert_includes",
+          "at": 104,
+          "value": {
+            "__relation": "Comment",
+            "unloaded_sql": "SELECT \"comments\".* FROM \"comments\" LEFT OUTER JOIN \"comments\" AS \"children\" ON \"children\".\"parent_id\" = \"comments\".\"id\" WHERE \"children\".\"id\" IS NOT NULL"
+          },
+          "expected": {
+            "__record": "Comment",
+            "attributes": {
+              "id": 1,
+              "post_id": 1,
+              "body": "Thank you for the welcome",
+              "type": "Comment",
+              "label": "default",
+              "tags_count": 0,
+              "children_count": 0,
+              "parent_id": null,
+              "author_type": null,
+              "author_id": null,
+              "resource_id": null,
+              "resource_type": null,
+              "origin_id": null,
+              "origin_type": null,
+              "developer_id": null,
+              "updated_at": "2026-12-02T16:58:29.029992Z",
+              "deleted_at": null,
+              "comments": null,
+              "company": null
+            }
+          },
+          "inner": [
+            {
+              "kind": "assert_operator",
+              "value": {
+                "__relation": "Comment",
+                "unloaded_sql": "SELECT \"comments\".* FROM \"comments\" LEFT OUTER JOIN \"comments\" AS \"children\" ON \"children\".\"parent_id\" = \"comments\".\"id\" WHERE \"children\".\"id\" IS NOT NULL"
+              }
+            },
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"comments\".* FROM \"comments\" WHERE \"comments\".\"id\" = ? LIMIT ?",
+              "name": "Comment Load",
+              "binds": [
+                1,
+                1
+              ]
+            },
+            {
+              "sql": "SELECT 1 AS one FROM \"comments\" LEFT OUTER JOIN \"comments\" AS \"children\" ON \"children\".\"parent_id\" = \"comments\".\"id\" WHERE \"children\".\"id\" IS NOT NULL AND \"comments\".\"id\" = ? LIMIT ?",
+              "name": "Comment Exists?",
+              "binds": [
+                1,
+                1
+              ]
+            }
+          ],
+          "volatile": true,
+          "volatile_paths": [
+            "expected.attributes.updated_at"
+          ]
+        },
+        {
+          "line": 106,
+          "occurrence": 0,
+          "kind": "refute_includes",
+          "at": 104,
+          "value": {
+            "__relation": "Comment",
+            "unloaded_sql": "SELECT \"comments\".* FROM \"comments\" LEFT OUTER JOIN \"comments\" AS \"children\" ON \"children\".\"parent_id\" = \"comments\".\"id\" WHERE \"children\".\"id\" IS NOT NULL"
+          },
+          "expected": {
+            "__record": "Comment",
+            "attributes": {
+              "id": 2,
+              "post_id": 1,
+              "body": "Thank you again for the welcome",
+              "type": "Comment",
+              "label": "default",
+              "tags_count": 0,
+              "children_count": 0,
+              "parent_id": 1,
+              "author_type": null,
+              "author_id": null,
+              "resource_id": null,
+              "resource_type": null,
+              "origin_id": null,
+              "origin_type": null,
+              "developer_id": null,
+              "updated_at": "2026-12-02T16:58:29.029992Z",
+              "deleted_at": null,
+              "comments": null,
+              "company": null
+            }
+          },
+          "inner": [
+            {
+              "kind": "refute_operator",
+              "value": {
+                "__relation": "Comment",
+                "unloaded_sql": "SELECT \"comments\".* FROM \"comments\" LEFT OUTER JOIN \"comments\" AS \"children\" ON \"children\".\"parent_id\" = \"comments\".\"id\" WHERE \"children\".\"id\" IS NOT NULL"
+              }
+            },
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "refute",
+              "value": false
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "SELECT \"comments\".* FROM \"comments\" WHERE \"comments\".\"id\" = ? LIMIT ?",
+              "name": "Comment Load",
+              "binds": [
+                2,
+                1
+              ]
+            },
+            {
+              "sql": "SELECT 1 AS one FROM \"comments\" LEFT OUTER JOIN \"comments\" AS \"children\" ON \"children\".\"parent_id\" = \"comments\".\"id\" WHERE \"children\".\"id\" IS NOT NULL AND \"comments\".\"id\" = ? LIMIT ?",
+              "name": "Comment Exists?",
+              "binds": [
+                2,
+                1
+              ]
+            }
+          ],
+          "volatile": true,
+          "volatile_paths": [
+            "expected.attributes.updated_at"
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/relation/where_chain_test.rb::ActiveRecord::WhereChainTest#test_associated_with_add_left_outer_joins_before",
+      "class": "ActiveRecord::WhereChainTest",
+      "name": "test_associated_with_add_left_outer_joins_before",
+      "line": 110,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 112,
+          "occurrence": 0,
+          "kind": "assert_includes",
+          "at": 111,
+          "value": {
+            "__relation": "Comment",
+            "unloaded_sql": "SELECT \"comments\".* FROM \"comments\" LEFT OUTER JOIN \"comments\" AS \"children\" ON \"children\".\"parent_id\" = \"comments\".\"id\" WHERE \"children\".\"id\" IS NOT NULL"
+          },
+          "expected": {
+            "__record": "Comment",
+            "attributes": {
+              "id": 1,
+              "post_id": 1,
+              "body": "Thank you for the welcome",
+              "type": "Comment",
+              "label": "default",
+              "tags_count": 0,
+              "children_count": 0,
+              "parent_id": null,
+              "author_type": null,
+              "author_id": null,
+              "resource_id": null,
+              "resource_type": null,
+              "origin_id": null,
+              "origin_type": null,
+              "developer_id": null,
+              "updated_at": "2026-12-02T16:58:29.029992Z",
+              "deleted_at": null,
+              "comments": null,
+              "company": null
+            }
+          },
+          "inner": [
+            {
+              "kind": "assert_operator",
+              "value": {
+                "__relation": "Comment",
+                "unloaded_sql": "SELECT \"comments\".* FROM \"comments\" LEFT OUTER JOIN \"comments\" AS \"children\" ON \"children\".\"parent_id\" = \"comments\".\"id\" WHERE \"children\".\"id\" IS NOT NULL"
+              }
+            },
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"comments\".* FROM \"comments\" WHERE \"comments\".\"id\" = ? LIMIT ?",
+              "name": "Comment Load",
+              "binds": [
+                1,
+                1
+              ]
+            },
+            {
+              "sql": "SELECT 1 AS one FROM \"comments\" LEFT OUTER JOIN \"comments\" AS \"children\" ON \"children\".\"parent_id\" = \"comments\".\"id\" WHERE \"children\".\"id\" IS NOT NULL AND \"comments\".\"id\" = ? LIMIT ?",
+              "name": "Comment Exists?",
+              "binds": [
+                1,
+                1
+              ]
+            }
+          ],
+          "volatile": true,
+          "volatile_paths": [
+            "expected.attributes.updated_at"
+          ]
+        },
+        {
+          "line": 113,
+          "occurrence": 0,
+          "kind": "refute_includes",
+          "at": 111,
+          "value": {
+            "__relation": "Comment",
+            "unloaded_sql": "SELECT \"comments\".* FROM \"comments\" LEFT OUTER JOIN \"comments\" AS \"children\" ON \"children\".\"parent_id\" = \"comments\".\"id\" WHERE \"children\".\"id\" IS NOT NULL"
+          },
+          "expected": {
+            "__record": "Comment",
+            "attributes": {
+              "id": 2,
+              "post_id": 1,
+              "body": "Thank you again for the welcome",
+              "type": "Comment",
+              "label": "default",
+              "tags_count": 0,
+              "children_count": 0,
+              "parent_id": 1,
+              "author_type": null,
+              "author_id": null,
+              "resource_id": null,
+              "resource_type": null,
+              "origin_id": null,
+              "origin_type": null,
+              "developer_id": null,
+              "updated_at": "2026-12-02T16:58:29.029992Z",
+              "deleted_at": null,
+              "comments": null,
+              "company": null
+            }
+          },
+          "inner": [
+            {
+              "kind": "refute_operator",
+              "value": {
+                "__relation": "Comment",
+                "unloaded_sql": "SELECT \"comments\".* FROM \"comments\" LEFT OUTER JOIN \"comments\" AS \"children\" ON \"children\".\"parent_id\" = \"comments\".\"id\" WHERE \"children\".\"id\" IS NOT NULL"
+              }
+            },
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "refute",
+              "value": false
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "SELECT \"comments\".* FROM \"comments\" WHERE \"comments\".\"id\" = ? LIMIT ?",
+              "name": "Comment Load",
+              "binds": [
+                2,
+                1
+              ]
+            },
+            {
+              "sql": "SELECT 1 AS one FROM \"comments\" LEFT OUTER JOIN \"comments\" AS \"children\" ON \"children\".\"parent_id\" = \"comments\".\"id\" WHERE \"children\".\"id\" IS NOT NULL AND \"comments\".\"id\" = ? LIMIT ?",
+              "name": "Comment Exists?",
+              "binds": [
+                2,
+                1
+              ]
+            }
+          ],
+          "volatile": true,
+          "volatile_paths": [
+            "expected.attributes.updated_at"
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/relation/where_chain_test.rb::ActiveRecord::WhereChainTest#test_associated_with_association",
+      "class": "ActiveRecord::WhereChainTest",
+      "name": "test_associated_with_association",
+      "line": 17,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 19,
+          "occurrence": 0,
+          "kind": "assert_includes",
+          "at": 18,
+          "value": {
+            "__relation": "Post",
+            "unloaded_sql": "SELECT \"posts\".* FROM \"posts\" INNER JOIN \"authors\" ON \"authors\".\"id\" = \"posts\".\"author_id\" WHERE \"authors\".\"id\" IS NOT NULL"
+          },
+          "expected": {
+            "__record": "Post",
+            "attributes": {
+              "id": 1,
+              "author_id": 1,
+              "title": "Welcome to the weblog",
+              "body": "Such a lovely day",
+              "type": "Post",
+              "legacy_comments_count": 2,
+              "taggings_with_delete_all_count": 0,
+              "taggings_with_destroy_count": 0,
+              "tags_count": 1,
+              "indestructible_tags_count": 0,
+              "tags_with_destroy_count": 0,
+              "tags_with_nullify_count": 0,
+              "deleted_at": null
+            }
+          },
+          "inner": [
+            {
+              "kind": "assert_operator",
+              "value": {
+                "__relation": "Post",
+                "unloaded_sql": "SELECT \"posts\".* FROM \"posts\" INNER JOIN \"authors\" ON \"authors\".\"id\" = \"posts\".\"author_id\" WHERE \"authors\".\"id\" IS NOT NULL"
+              }
+            },
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"posts\".* FROM \"posts\" WHERE \"posts\".\"id\" = ? LIMIT ?",
+              "name": "Post Load",
+              "binds": [
+                1,
+                1
+              ]
+            },
+            {
+              "sql": "SELECT 1 AS one FROM \"posts\" INNER JOIN \"authors\" ON \"authors\".\"id\" = \"posts\".\"author_id\" WHERE \"authors\".\"id\" IS NOT NULL AND \"posts\".\"id\" = ? LIMIT ?",
+              "name": "Post Exists?",
+              "binds": [
+                1,
+                1
+              ]
+            }
+          ]
+        },
+        {
+          "line": 20,
+          "occurrence": 0,
+          "kind": "assert_includes",
+          "at": 18,
+          "value": {
+            "__relation": "Post",
+            "unloaded_sql": "SELECT \"posts\".* FROM \"posts\" INNER JOIN \"authors\" ON \"authors\".\"id\" = \"posts\".\"author_id\" WHERE \"authors\".\"id\" IS NOT NULL"
+          },
+          "expected": {
+            "__record": "Post",
+            "attributes": {
+              "id": 6,
+              "author_id": 1,
+              "title": "habtm sti test",
+              "body": "hello",
+              "type": "Post",
+              "legacy_comments_count": 0,
+              "taggings_with_delete_all_count": 0,
+              "taggings_with_destroy_count": 0,
+              "tags_count": 0,
+              "indestructible_tags_count": 0,
+              "tags_with_destroy_count": 0,
+              "tags_with_nullify_count": 0,
+              "deleted_at": null
+            }
+          },
+          "inner": [
+            {
+              "kind": "assert_operator",
+              "value": {
+                "__relation": "Post",
+                "unloaded_sql": "SELECT \"posts\".* FROM \"posts\" INNER JOIN \"authors\" ON \"authors\".\"id\" = \"posts\".\"author_id\" WHERE \"authors\".\"id\" IS NOT NULL"
+              }
+            },
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "SELECT \"posts\".* FROM \"posts\" WHERE \"posts\".\"id\" = ? LIMIT ?",
+              "name": "Post Load",
+              "binds": [
+                6,
+                1
+              ]
+            },
+            {
+              "sql": "SELECT 1 AS one FROM \"posts\" INNER JOIN \"authors\" ON \"authors\".\"id\" = \"posts\".\"author_id\" WHERE \"authors\".\"id\" IS NOT NULL AND \"posts\".\"id\" = ? LIMIT ?",
+              "name": "Post Exists?",
+              "binds": [
+                6,
+                1
+              ]
+            }
+          ]
+        },
+        {
+          "line": 21,
+          "occurrence": 0,
+          "kind": "refute_includes",
+          "at": 18,
+          "value": {
+            "__relation": "Post",
+            "unloaded_sql": "SELECT \"posts\".* FROM \"posts\" INNER JOIN \"authors\" ON \"authors\".\"id\" = \"posts\".\"author_id\" WHERE \"authors\".\"id\" IS NOT NULL"
+          },
+          "expected": {
+            "__record": "Post",
+            "attributes": {
+              "id": 3,
+              "author_id": 0,
+              "title": "I don't have any comments",
+              "body": "I just don't want to",
+              "type": "Post",
+              "legacy_comments_count": 0,
+              "taggings_with_delete_all_count": 0,
+              "taggings_with_destroy_count": 0,
+              "tags_count": 0,
+              "indestructible_tags_count": 0,
+              "tags_with_destroy_count": 0,
+              "tags_with_nullify_count": 0,
+              "deleted_at": null
+            }
+          },
+          "inner": [
+            {
+              "kind": "refute_operator",
+              "value": {
+                "__relation": "Post",
+                "unloaded_sql": "SELECT \"posts\".* FROM \"posts\" INNER JOIN \"authors\" ON \"authors\".\"id\" = \"posts\".\"author_id\" WHERE \"authors\".\"id\" IS NOT NULL"
+              }
+            },
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "refute",
+              "value": false
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "SELECT \"posts\".* FROM \"posts\" WHERE \"posts\".\"id\" = ? LIMIT ?",
+              "name": "Post Load",
+              "binds": [
+                3,
+                1
+              ]
+            },
+            {
+              "sql": "SELECT 1 AS one FROM \"posts\" INNER JOIN \"authors\" ON \"authors\".\"id\" = \"posts\".\"author_id\" WHERE \"authors\".\"id\" IS NOT NULL AND \"posts\".\"id\" = ? LIMIT ?",
+              "name": "Post Exists?",
+              "binds": [
+                3,
+                1
+              ]
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/relation/where_chain_test.rb::ActiveRecord::WhereChainTest#test_associated_with_child_association",
+      "class": "ActiveRecord::WhereChainTest",
+      "name": "test_associated_with_child_association",
+      "line": 25,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 27,
+          "occurrence": 0,
+          "kind": "assert_includes",
+          "at": 26,
+          "value": {
+            "__relation": "Comment",
+            "unloaded_sql": "SELECT \"comments\".* FROM \"comments\" INNER JOIN \"comments\" AS \"children\" ON \"children\".\"parent_id\" = \"comments\".\"id\" WHERE \"children\".\"id\" IS NOT NULL"
+          },
+          "expected": {
+            "__record": "Comment",
+            "attributes": {
+              "id": 1,
+              "post_id": 1,
+              "body": "Thank you for the welcome",
+              "type": "Comment",
+              "label": "default",
+              "tags_count": 0,
+              "children_count": 0,
+              "parent_id": null,
+              "author_type": null,
+              "author_id": null,
+              "resource_id": null,
+              "resource_type": null,
+              "origin_id": null,
+              "origin_type": null,
+              "developer_id": null,
+              "updated_at": "2026-12-02T16:58:29.029992Z",
+              "deleted_at": null,
+              "comments": null,
+              "company": null
+            }
+          },
+          "inner": [
+            {
+              "kind": "assert_operator",
+              "value": {
+                "__relation": "Comment",
+                "unloaded_sql": "SELECT \"comments\".* FROM \"comments\" INNER JOIN \"comments\" AS \"children\" ON \"children\".\"parent_id\" = \"comments\".\"id\" WHERE \"children\".\"id\" IS NOT NULL"
+              }
+            },
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"comments\".* FROM \"comments\" WHERE \"comments\".\"id\" = ? LIMIT ?",
+              "name": "Comment Load",
+              "binds": [
+                1,
+                1
+              ]
+            },
+            {
+              "sql": "SELECT 1 AS one FROM \"comments\" INNER JOIN \"comments\" AS \"children\" ON \"children\".\"parent_id\" = \"comments\".\"id\" WHERE \"children\".\"id\" IS NOT NULL AND \"comments\".\"id\" = ? LIMIT ?",
+              "name": "Comment Exists?",
+              "binds": [
+                1,
+                1
+              ]
+            }
+          ],
+          "volatile": true,
+          "volatile_paths": [
+            "expected.attributes.updated_at"
+          ]
+        },
+        {
+          "line": 28,
+          "occurrence": 0,
+          "kind": "refute_includes",
+          "at": 26,
+          "value": {
+            "__relation": "Comment",
+            "unloaded_sql": "SELECT \"comments\".* FROM \"comments\" INNER JOIN \"comments\" AS \"children\" ON \"children\".\"parent_id\" = \"comments\".\"id\" WHERE \"children\".\"id\" IS NOT NULL"
+          },
+          "expected": {
+            "__record": "Comment",
+            "attributes": {
+              "id": 2,
+              "post_id": 1,
+              "body": "Thank you again for the welcome",
+              "type": "Comment",
+              "label": "default",
+              "tags_count": 0,
+              "children_count": 0,
+              "parent_id": 1,
+              "author_type": null,
+              "author_id": null,
+              "resource_id": null,
+              "resource_type": null,
+              "origin_id": null,
+              "origin_type": null,
+              "developer_id": null,
+              "updated_at": "2026-12-02T16:58:29.029992Z",
+              "deleted_at": null,
+              "comments": null,
+              "company": null
+            }
+          },
+          "inner": [
+            {
+              "kind": "refute_operator",
+              "value": {
+                "__relation": "Comment",
+                "unloaded_sql": "SELECT \"comments\".* FROM \"comments\" INNER JOIN \"comments\" AS \"children\" ON \"children\".\"parent_id\" = \"comments\".\"id\" WHERE \"children\".\"id\" IS NOT NULL"
+              }
+            },
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "refute",
+              "value": false
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "SELECT \"comments\".* FROM \"comments\" WHERE \"comments\".\"id\" = ? LIMIT ?",
+              "name": "Comment Load",
+              "binds": [
+                2,
+                1
+              ]
+            },
+            {
+              "sql": "SELECT 1 AS one FROM \"comments\" INNER JOIN \"comments\" AS \"children\" ON \"children\".\"parent_id\" = \"comments\".\"id\" WHERE \"children\".\"id\" IS NOT NULL AND \"comments\".\"id\" = ? LIMIT ?",
+              "name": "Comment Exists?",
+              "binds": [
+                2,
+                1
+              ]
+            }
+          ],
+          "volatile": true,
+          "volatile_paths": [
+            "expected.attributes.updated_at"
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/relation/where_chain_test.rb::ActiveRecord::WhereChainTest#test_associated_with_composite_primary_key",
+      "class": "ActiveRecord::WhereChainTest",
+      "name": "test_associated_with_composite_primary_key",
+      "line": 117,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 121,
+          "occurrence": 0,
+          "kind": "assert_predicate",
+          "expected": "any?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"cpk_authors\" DEFAULT VALUES RETURNING \"id\"",
+              "name": "Cpk::Author Create"
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"cpk_books\" (\"author_id\", \"id\") VALUES (?, ?) RETURNING \"author_id\", \"id\"",
+              "name": "Cpk::Book Create",
+              "binds": [
+                1,
+                2
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT 1 AS one FROM \"cpk_authors\" INNER JOIN \"cpk_books\" AS \"books\" ON \"books\".\"author_id\" = \"cpk_authors\".\"id\" WHERE NOT (\"books\".\"author_id\" IS NULL AND \"books\".\"id\" IS NULL) LIMIT ?",
+              "name": "Cpk::Author Exists?",
+              "binds": [
+                1
+              ]
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/relation/where_chain_test.rb::ActiveRecord::WhereChainTest#test_associated_with_enum",
+      "class": "ActiveRecord::WhereChainTest",
+      "name": "test_associated_with_enum",
+      "line": 76,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 77,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": {
+            "__record": "Author",
+            "attributes": {
+              "id": 2,
+              "name": "Mary",
+              "author_address_id": 3,
+              "author_address_extra_id": null,
+              "organization_id": null,
+              "owned_essay_id": null,
+              "published_author_id": null
+            }
+          },
+          "value": {
+            "__record": "Author",
+            "attributes": {
+              "id": 2,
+              "name": "Mary",
+              "author_address_id": 3,
+              "author_address_extra_id": null,
+              "organization_id": null,
+              "owned_essay_id": null,
+              "published_author_id": null
+            }
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"authors\".* FROM \"authors\" WHERE \"authors\".\"id\" = ? LIMIT ?",
+              "name": "Author Load",
+              "binds": [
+                2,
+                1
+              ]
+            },
+            {
+              "sql": "SELECT \"authors\".* FROM \"authors\" INNER JOIN \"books\" AS \"reading_listing\" ON \"reading_listing\".\"last_read\" = ? AND \"reading_listing\".\"last_read\" = \"authors\".\"id\" WHERE \"reading_listing\".\"id\" IS NOT NULL ORDER BY \"authors\".\"id\" ASC LIMIT ?",
+              "name": "Author Load",
+              "binds": [
+                2,
+                1
+              ]
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/relation/where_chain_test.rb::ActiveRecord::WhereChainTest#test_associated_with_enum_extended_early",
+      "class": "ActiveRecord::WhereChainTest",
+      "name": "test_associated_with_enum_extended_early",
+      "line": 88,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 89,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": {
+            "__record": "Author",
+            "attributes": {
+              "id": 2,
+              "name": "Mary",
+              "author_address_id": 3,
+              "author_address_extra_id": null,
+              "organization_id": null,
+              "owned_essay_id": null,
+              "published_author_id": null
+            }
+          },
+          "value": {
+            "__record": "Author",
+            "attributes": {
+              "id": 2,
+              "name": "Mary",
+              "author_address_id": 3,
+              "author_address_extra_id": null,
+              "organization_id": null,
+              "owned_essay_id": null,
+              "published_author_id": null
+            }
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"authors\".* FROM \"authors\" WHERE \"authors\".\"id\" = ? LIMIT ?",
+              "name": "Author Load",
+              "binds": [
+                2,
+                1
+              ]
+            },
+            {
+              "sql": "SELECT \"authors\".* FROM \"authors\" INNER JOIN \"books\" AS \"reading_listing\" ON \"reading_listing\".\"last_read\" = ? AND \"reading_listing\".\"last_read\" = \"authors\".\"id\" WHERE \"reading_listing\".\"id\" IS NOT NULL ORDER BY \"authors\".\"id\" DESC LIMIT ?",
+              "name": "Author Load",
+              "binds": [
+                2,
+                1
+              ]
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/relation/where_chain_test.rb::ActiveRecord::WhereChainTest#test_associated_with_enum_extended_late",
+      "class": "ActiveRecord::WhereChainTest",
+      "name": "test_associated_with_enum_extended_late",
+      "line": 92,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 93,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": {
+            "__record": "Author",
+            "attributes": {
+              "id": 2,
+              "name": "Mary",
+              "author_address_id": 3,
+              "author_address_extra_id": null,
+              "organization_id": null,
+              "owned_essay_id": null,
+              "published_author_id": null
+            }
+          },
+          "value": {
+            "__record": "Author",
+            "attributes": {
+              "id": 2,
+              "name": "Mary",
+              "author_address_id": 3,
+              "author_address_extra_id": null,
+              "organization_id": null,
+              "owned_essay_id": null,
+              "published_author_id": null
+            }
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"authors\".* FROM \"authors\" WHERE \"authors\".\"id\" = ? LIMIT ?",
+              "name": "Author Load",
+              "binds": [
+                2,
+                1
+              ]
+            },
+            {
+              "sql": "SELECT \"authors\".* FROM \"authors\" INNER JOIN \"books\" AS \"reading_listing\" ON \"reading_listing\".\"last_read\" = ? AND \"reading_listing\".\"last_read\" = \"authors\".\"id\" WHERE \"reading_listing\".\"id\" IS NOT NULL ORDER BY \"authors\".\"id\" DESC LIMIT ?",
+              "name": "Author Load",
+              "binds": [
+                2,
+                1
+              ]
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/relation/where_chain_test.rb::ActiveRecord::WhereChainTest#test_associated_with_enum_ordered",
+      "class": "ActiveRecord::WhereChainTest",
+      "name": "test_associated_with_enum_ordered",
+      "line": 80,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 81,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": {
+            "__record": "Author",
+            "attributes": {
+              "id": 2,
+              "name": "Mary",
+              "author_address_id": 3,
+              "author_address_extra_id": null,
+              "organization_id": null,
+              "owned_essay_id": null,
+              "published_author_id": null
+            }
+          },
+          "value": {
+            "__record": "Author",
+            "attributes": {
+              "id": 2,
+              "name": "Mary",
+              "author_address_id": 3,
+              "author_address_extra_id": null,
+              "organization_id": null,
+              "owned_essay_id": null,
+              "published_author_id": null
+            }
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"authors\".* FROM \"authors\" WHERE \"authors\".\"id\" = ? LIMIT ?",
+              "name": "Author Load",
+              "binds": [
+                2,
+                1
+              ]
+            },
+            {
+              "sql": "SELECT \"authors\".* FROM \"authors\" INNER JOIN \"books\" AS \"reading_listing\" ON \"reading_listing\".\"last_read\" = ? AND \"reading_listing\".\"last_read\" = \"authors\".\"id\" WHERE \"reading_listing\".\"id\" IS NOT NULL ORDER BY \"authors\".\"id\" DESC LIMIT ?",
+              "name": "Author Load",
+              "binds": [
+                2,
+                1
+              ]
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/relation/where_chain_test.rb::ActiveRecord::WhereChainTest#test_associated_with_enum_unscoped",
+      "class": "ActiveRecord::WhereChainTest",
+      "name": "test_associated_with_enum_unscoped",
+      "line": 84,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 85,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": {
+            "__record": "Author",
+            "attributes": {
+              "id": 2,
+              "name": "Mary",
+              "author_address_id": 3,
+              "author_address_extra_id": null,
+              "organization_id": null,
+              "owned_essay_id": null,
+              "published_author_id": null
+            }
+          },
+          "value": {
+            "__record": "Author",
+            "attributes": {
+              "id": 2,
+              "name": "Mary",
+              "author_address_id": 3,
+              "author_address_extra_id": null,
+              "organization_id": null,
+              "owned_essay_id": null,
+              "published_author_id": null
+            }
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"authors\".* FROM \"authors\" WHERE \"authors\".\"id\" = ? LIMIT ?",
+              "name": "Author Load",
+              "binds": [
+                2,
+                1
+              ]
+            },
+            {
+              "sql": "SELECT \"authors\".* FROM \"authors\" INNER JOIN \"books\" AS \"reading_listing\" ON \"reading_listing\".\"last_read\" = ? AND \"reading_listing\".\"last_read\" = \"authors\".\"id\" WHERE \"reading_listing\".\"id\" IS NOT NULL ORDER BY \"authors\".\"id\" ASC LIMIT ?",
+              "name": "Author Load",
+              "binds": [
+                2,
+                1
+              ]
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/relation/where_chain_test.rb::ActiveRecord::WhereChainTest#test_associated_with_invalid_association_name",
+      "class": "ActiveRecord::WhereChainTest",
+      "name": "test_associated_with_invalid_association_name",
+      "line": 40,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 41,
+          "occurrence": 0,
+          "kind": "assert_raises",
+          "expected": {
+            "args": [
+              {
+                "__class": "ArgumentError"
+              }
+            ]
+          },
+          "value": {
+            "__exception": "ArgumentError",
+            "message": "An association named `:cars` does not exist on the model `Post`."
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            }
+          ]
+        },
+        {
+          "line": 45,
+          "occurrence": 0,
+          "kind": "assert_match",
+          "expected": {
+            "__regexp": "An association named `:cars` does not exist on the model `Post`\\."
+          },
+          "value": "An association named `:cars` does not exist on the model `Post`.",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": 0
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/relation/where_chain_test.rb::ActiveRecord::WhereChainTest#test_associated_with_multiple_associations",
+      "class": "ActiveRecord::WhereChainTest",
+      "name": "test_associated_with_multiple_associations",
+      "line": 32,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 34,
+          "occurrence": 0,
+          "kind": "assert_includes",
+          "at": 33,
+          "value": {
+            "__relation": "Post",
+            "unloaded_sql": "SELECT \"posts\".* FROM \"posts\" INNER JOIN \"authors\" ON \"authors\".\"id\" = \"posts\".\"author_id\" INNER JOIN \"comments\" ON \"comments\".\"post_id\" = \"posts\".\"id\" WHERE \"authors\".\"id\" IS NOT NULL AND \"comments\".\"id\" IS NOT NULL"
+          },
+          "expected": {
+            "__record": "Post",
+            "attributes": {
+              "id": 1,
+              "author_id": 1,
+              "title": "Welcome to the weblog",
+              "body": "Such a lovely day",
+              "type": "Post",
+              "legacy_comments_count": 2,
+              "taggings_with_delete_all_count": 0,
+              "taggings_with_destroy_count": 0,
+              "tags_count": 1,
+              "indestructible_tags_count": 0,
+              "tags_with_destroy_count": 0,
+              "tags_with_nullify_count": 0,
+              "deleted_at": null
+            }
+          },
+          "inner": [
+            {
+              "kind": "assert_operator",
+              "value": {
+                "__relation": "Post",
+                "unloaded_sql": "SELECT \"posts\".* FROM \"posts\" INNER JOIN \"authors\" ON \"authors\".\"id\" = \"posts\".\"author_id\" INNER JOIN \"comments\" ON \"comments\".\"post_id\" = \"posts\".\"id\" WHERE \"authors\".\"id\" IS NOT NULL AND \"comments\".\"id\" IS NOT NULL"
+              }
+            },
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"posts\".* FROM \"posts\" WHERE \"posts\".\"id\" = ? LIMIT ?",
+              "name": "Post Load",
+              "binds": [
+                1,
+                1
+              ]
+            },
+            {
+              "sql": "SELECT 1 AS one FROM \"posts\" INNER JOIN \"authors\" ON \"authors\".\"id\" = \"posts\".\"author_id\" INNER JOIN \"comments\" ON \"comments\".\"post_id\" = \"posts\".\"id\" WHERE \"authors\".\"id\" IS NOT NULL AND \"comments\".\"id\" IS NOT NULL AND \"posts\".\"id\" = ? LIMIT ?",
+              "name": "Post Exists?",
+              "binds": [
+                1,
+                1
+              ]
+            }
+          ]
+        },
+        {
+          "line": 35,
+          "occurrence": 0,
+          "kind": "refute_includes",
+          "at": 33,
+          "value": {
+            "__relation": "Post",
+            "unloaded_sql": "SELECT \"posts\".* FROM \"posts\" INNER JOIN \"authors\" ON \"authors\".\"id\" = \"posts\".\"author_id\" INNER JOIN \"comments\" ON \"comments\".\"post_id\" = \"posts\".\"id\" WHERE \"authors\".\"id\" IS NOT NULL AND \"comments\".\"id\" IS NOT NULL"
+          },
+          "expected": {
+            "__record": "Post",
+            "attributes": {
+              "id": 6,
+              "author_id": 1,
+              "title": "habtm sti test",
+              "body": "hello",
+              "type": "Post",
+              "legacy_comments_count": 0,
+              "taggings_with_delete_all_count": 0,
+              "taggings_with_destroy_count": 0,
+              "tags_count": 0,
+              "indestructible_tags_count": 0,
+              "tags_with_destroy_count": 0,
+              "tags_with_nullify_count": 0,
+              "deleted_at": null
+            }
+          },
+          "inner": [
+            {
+              "kind": "refute_operator",
+              "value": {
+                "__relation": "Post",
+                "unloaded_sql": "SELECT \"posts\".* FROM \"posts\" INNER JOIN \"authors\" ON \"authors\".\"id\" = \"posts\".\"author_id\" INNER JOIN \"comments\" ON \"comments\".\"post_id\" = \"posts\".\"id\" WHERE \"authors\".\"id\" IS NOT NULL AND \"comments\".\"id\" IS NOT NULL"
+              }
+            },
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "refute",
+              "value": false
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "SELECT \"posts\".* FROM \"posts\" WHERE \"posts\".\"id\" = ? LIMIT ?",
+              "name": "Post Load",
+              "binds": [
+                6,
+                1
+              ]
+            },
+            {
+              "sql": "SELECT 1 AS one FROM \"posts\" INNER JOIN \"authors\" ON \"authors\".\"id\" = \"posts\".\"author_id\" INNER JOIN \"comments\" ON \"comments\".\"post_id\" = \"posts\".\"id\" WHERE \"authors\".\"id\" IS NOT NULL AND \"comments\".\"id\" IS NOT NULL AND \"posts\".\"id\" = ? LIMIT ?",
+              "name": "Post Exists?",
+              "binds": [
+                6,
+                1
+              ]
+            }
+          ]
+        },
+        {
+          "line": 36,
+          "occurrence": 0,
+          "kind": "refute_includes",
+          "at": 33,
+          "value": {
+            "__relation": "Post",
+            "unloaded_sql": "SELECT \"posts\".* FROM \"posts\" INNER JOIN \"authors\" ON \"authors\".\"id\" = \"posts\".\"author_id\" INNER JOIN \"comments\" ON \"comments\".\"post_id\" = \"posts\".\"id\" WHERE \"authors\".\"id\" IS NOT NULL AND \"comments\".\"id\" IS NOT NULL"
+          },
+          "expected": {
+            "__record": "Post",
+            "attributes": {
+              "id": 3,
+              "author_id": 0,
+              "title": "I don't have any comments",
+              "body": "I just don't want to",
+              "type": "Post",
+              "legacy_comments_count": 0,
+              "taggings_with_delete_all_count": 0,
+              "taggings_with_destroy_count": 0,
+              "tags_count": 0,
+              "indestructible_tags_count": 0,
+              "tags_with_destroy_count": 0,
+              "tags_with_nullify_count": 0,
+              "deleted_at": null
+            }
+          },
+          "inner": [
+            {
+              "kind": "refute_operator",
+              "value": {
+                "__relation": "Post",
+                "unloaded_sql": "SELECT \"posts\".* FROM \"posts\" INNER JOIN \"authors\" ON \"authors\".\"id\" = \"posts\".\"author_id\" INNER JOIN \"comments\" ON \"comments\".\"post_id\" = \"posts\".\"id\" WHERE \"authors\".\"id\" IS NOT NULL AND \"comments\".\"id\" IS NOT NULL"
+              }
+            },
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "refute",
+              "value": false
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "SELECT \"posts\".* FROM \"posts\" WHERE \"posts\".\"id\" = ? LIMIT ?",
+              "name": "Post Load",
+              "binds": [
+                3,
+                1
+              ]
+            },
+            {
+              "sql": "SELECT 1 AS one FROM \"posts\" INNER JOIN \"authors\" ON \"authors\".\"id\" = \"posts\".\"author_id\" INNER JOIN \"comments\" ON \"comments\".\"post_id\" = \"posts\".\"id\" WHERE \"authors\".\"id\" IS NOT NULL AND \"comments\".\"id\" IS NOT NULL AND \"posts\".\"id\" = ? LIMIT ?",
+              "name": "Post Exists?",
+              "binds": [
+                3,
+                1
+              ]
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/relation/where_chain_test.rb::ActiveRecord::WhereChainTest#test_association_not_eq",
+      "class": "ActiveRecord::WhereChainTest",
+      "name": "test_association_not_eq",
+      "line": 218,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 221,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "\"comments\".\"title\" != ?",
+          "value": "\"comments\".\"title\" != ?",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/relation/where_chain_test.rb::ActiveRecord::WhereChainTest#test_chaining_multiple",
+      "class": "ActiveRecord::WhereChainTest",
+      "name": "test_chaining_multiple",
+      "line": 242,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 248,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": {
+            "__opaque": "ActiveRecord::Relation::WhereClause"
+          },
+          "value": {
+            "__opaque": "ActiveRecord::Relation::WhereClause"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "opaque": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/relation/where_chain_test.rb::ActiveRecord::WhereChainTest#test_missing_merged_with_scope_on_association",
+      "class": "ActiveRecord::WhereChainTest",
+      "name": "test_missing_merged_with_scope_on_association",
+      "line": 149,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 152,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": 5,
+          "value": 5,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"authors\".* FROM \"authors\" WHERE \"authors\".\"id\" = ? LIMIT ?",
+              "name": "Author Load",
+              "binds": [
+                1,
+                1
+              ]
+            },
+            {
+              "sql": "SELECT COUNT(*) FROM \"posts\" WHERE \"posts\".\"author_id\" = ?",
+              "name": "Post Count",
+              "binds": [
+                1
+              ]
+            },
+            {
+              "sql": "SELECT COUNT(*) FROM \"posts\" LEFT OUTER JOIN \"authors\" ON \"authors\".\"id\" = \"posts\".\"author_id\" WHERE \"authors\".\"id\" = ?",
+              "name": "Post Count",
+              "binds": [
+                1
+              ]
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/relation/where_chain_test.rb::ActiveRecord::WhereChainTest#test_missing_ordered_merged_joined_with_scope_on_association",
+      "class": "ActiveRecord::WhereChainTest",
+      "name": "test_missing_ordered_merged_joined_with_scope_on_association",
+      "line": 167,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 168,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": 5,
+          "value": 5,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"authors\".* FROM \"authors\" WHERE \"authors\".\"id\" = ? LIMIT ?",
+              "name": "Author Load",
+              "binds": [
+                1,
+                1
+              ]
+            },
+            {
+              "sql": "SELECT COUNT(*) FROM \"posts\" WHERE \"posts\".\"author_id\" = ?",
+              "name": "Post Count",
+              "binds": [
+                1
+              ]
+            },
+            {
+              "sql": "SELECT COUNT(*) FROM \"posts\" INNER JOIN \"authors\" ON \"authors\".\"id\" = \"posts\".\"author_id\" WHERE \"authors\".\"id\" = ?",
+              "name": "Post Count",
+              "binds": [
+                1
+              ]
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/relation/where_chain_test.rb::ActiveRecord::WhereChainTest#test_missing_ordered_merged_with_scope_on_association",
+      "class": "ActiveRecord::WhereChainTest",
+      "name": "test_missing_ordered_merged_with_scope_on_association",
+      "line": 163,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 164,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": 5,
+          "value": 5,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"authors\".* FROM \"authors\" WHERE \"authors\".\"id\" = ? LIMIT ?",
+              "name": "Author Load",
+              "binds": [
+                1,
+                1
+              ]
+            },
+            {
+              "sql": "SELECT COUNT(*) FROM \"posts\" WHERE \"posts\".\"author_id\" = ?",
+              "name": "Post Count",
+              "binds": [
+                1
+              ]
+            },
+            {
+              "sql": "SELECT COUNT(*) FROM \"posts\" LEFT OUTER JOIN \"authors\" ON \"authors\".\"id\" = \"posts\".\"author_id\" WHERE \"authors\".\"id\" = ?",
+              "name": "Post Count",
+              "binds": [
+                1
+              ]
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/relation/where_chain_test.rb::ActiveRecord::WhereChainTest#test_missing_unscoped_merged_joined_extended_early_with_scope_on_association",
+      "class": "ActiveRecord::WhereChainTest",
+      "name": "test_missing_unscoped_merged_joined_extended_early_with_scope_on_association",
+      "line": 171,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 172,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": 5,
+          "value": 5,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"authors\".* FROM \"authors\" WHERE \"authors\".\"id\" = ? LIMIT ?",
+              "name": "Author Load",
+              "binds": [
+                1,
+                1
+              ]
+            },
+            {
+              "sql": "SELECT COUNT(*) FROM \"posts\" WHERE \"posts\".\"author_id\" = ?",
+              "name": "Post Count",
+              "binds": [
+                1
+              ]
+            },
+            {
+              "sql": "SELECT COUNT(*) FROM \"posts\" INNER JOIN \"authors\" ON \"authors\".\"id\" = \"posts\".\"author_id\" WHERE \"authors\".\"id\" = ?",
+              "name": "Post Count",
+              "binds": [
+                1
+              ]
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/relation/where_chain_test.rb::ActiveRecord::WhereChainTest#test_missing_unscoped_merged_joined_extended_late_with_scope_on_association",
+      "class": "ActiveRecord::WhereChainTest",
+      "name": "test_missing_unscoped_merged_joined_extended_late_with_scope_on_association",
+      "line": 175,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 176,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": 5,
+          "value": 5,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"authors\".* FROM \"authors\" WHERE \"authors\".\"id\" = ? LIMIT ?",
+              "name": "Author Load",
+              "binds": [
+                1,
+                1
+              ]
+            },
+            {
+              "sql": "SELECT COUNT(*) FROM \"posts\" WHERE \"posts\".\"author_id\" = ?",
+              "name": "Post Count",
+              "binds": [
+                1
+              ]
+            },
+            {
+              "sql": "SELECT COUNT(*) FROM \"posts\" INNER JOIN \"authors\" ON \"authors\".\"id\" = \"posts\".\"author_id\" WHERE \"authors\".\"id\" = ?",
+              "name": "Post Count",
+              "binds": [
+                1
+              ]
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/relation/where_chain_test.rb::ActiveRecord::WhereChainTest#test_missing_unscoped_merged_joined_with_scope_on_association",
+      "class": "ActiveRecord::WhereChainTest",
+      "name": "test_missing_unscoped_merged_joined_with_scope_on_association",
+      "line": 159,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 160,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": 5,
+          "value": 5,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"authors\".* FROM \"authors\" WHERE \"authors\".\"id\" = ? LIMIT ?",
+              "name": "Author Load",
+              "binds": [
+                1,
+                1
+              ]
+            },
+            {
+              "sql": "SELECT COUNT(*) FROM \"posts\" WHERE \"posts\".\"author_id\" = ?",
+              "name": "Post Count",
+              "binds": [
+                1
+              ]
+            },
+            {
+              "sql": "SELECT COUNT(*) FROM \"posts\" LEFT OUTER JOIN \"authors\" ON \"authors\".\"id\" = \"posts\".\"author_id\" WHERE \"authors\".\"id\" = ?",
+              "name": "Post Count",
+              "binds": [
+                1
+              ]
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/relation/where_chain_test.rb::ActiveRecord::WhereChainTest#test_missing_unscoped_merged_with_scope_on_association",
+      "class": "ActiveRecord::WhereChainTest",
+      "name": "test_missing_unscoped_merged_with_scope_on_association",
+      "line": 155,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 156,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": 5,
+          "value": 5,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"authors\".* FROM \"authors\" WHERE \"authors\".\"id\" = ? LIMIT ?",
+              "name": "Author Load",
+              "binds": [
+                1,
+                1
+              ]
+            },
+            {
+              "sql": "SELECT COUNT(*) FROM \"posts\" WHERE \"posts\".\"author_id\" = ?",
+              "name": "Post Count",
+              "binds": [
+                1
+              ]
+            },
+            {
+              "sql": "SELECT COUNT(*) FROM \"posts\" INNER JOIN \"authors\" ON \"authors\".\"id\" = \"posts\".\"author_id\" WHERE \"authors\".\"id\" = ?",
+              "name": "Post Count",
+              "binds": [
+                1
+              ]
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/relation/where_chain_test.rb::ActiveRecord::WhereChainTest#test_missing_with_association",
+      "class": "ActiveRecord::WhereChainTest",
+      "name": "test_missing_with_association",
+      "line": 124,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 125,
+          "occurrence": 0,
+          "kind": "assert_predicate",
+          "expected": "blank?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"posts\".* FROM \"posts\" WHERE \"posts\".\"id\" = ? LIMIT ?",
+              "name": "Post Load",
+              "binds": [
+                3,
+                1
+              ]
+            },
+            {
+              "sql": "SELECT \"authors\".* FROM \"authors\" WHERE \"authors\".\"id\" = ? LIMIT ?",
+              "name": "Author Load",
+              "binds": [
+                0,
+                1
+              ]
+            }
+          ]
+        },
+        {
+          "line": 126,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [
+            {
+              "__record": "Post",
+              "attributes": {
+                "id": 3,
+                "author_id": 0,
+                "title": "I don't have any comments",
+                "body": "I just don't want to",
+                "type": "Post",
+                "legacy_comments_count": 0,
+                "taggings_with_delete_all_count": 0,
+                "taggings_with_destroy_count": 0,
+                "tags_count": 0,
+                "indestructible_tags_count": 0,
+                "tags_with_destroy_count": 0,
+                "tags_with_nullify_count": 0,
+                "deleted_at": null
+              }
+            }
+          ],
+          "value": [
+            {
+              "__record": "Post",
+              "attributes": {
+                "id": 3,
+                "author_id": 0,
+                "title": "I don't have any comments",
+                "body": "I just don't want to",
+                "type": "Post",
+                "legacy_comments_count": 0,
+                "taggings_with_delete_all_count": 0,
+                "taggings_with_destroy_count": 0,
+                "tags_count": 0,
+                "indestructible_tags_count": 0,
+                "tags_with_destroy_count": 0,
+                "tags_with_nullify_count": 0,
+                "deleted_at": null
+              }
+            }
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "SELECT \"posts\".* FROM \"posts\" LEFT OUTER JOIN \"authors\" ON \"authors\".\"id\" = \"posts\".\"author_id\" WHERE \"authors\".\"id\" IS NULL",
+              "name": "Post Load"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/relation/where_chain_test.rb::ActiveRecord::WhereChainTest#test_missing_with_child_association",
+      "class": "ActiveRecord::WhereChainTest",
+      "name": "test_missing_with_child_association",
+      "line": 129,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 131,
+          "occurrence": 0,
+          "kind": "assert_includes",
+          "at": 130,
+          "value": {
+            "__relation": "Comment",
+            "unloaded_sql": "SELECT \"comments\".* FROM \"comments\" LEFT OUTER JOIN \"comments\" AS \"children\" ON \"children\".\"parent_id\" = \"comments\".\"id\" WHERE \"children\".\"id\" IS NULL"
+          },
+          "expected": {
+            "__record": "Comment",
+            "attributes": {
+              "id": 2,
+              "post_id": 1,
+              "body": "Thank you again for the welcome",
+              "type": "Comment",
+              "label": "default",
+              "tags_count": 0,
+              "children_count": 0,
+              "parent_id": 1,
+              "author_type": null,
+              "author_id": null,
+              "resource_id": null,
+              "resource_type": null,
+              "origin_id": null,
+              "origin_type": null,
+              "developer_id": null,
+              "updated_at": "2026-12-02T16:58:29.029992Z",
+              "deleted_at": null,
+              "comments": null,
+              "company": null
+            }
+          },
+          "inner": [
+            {
+              "kind": "assert_operator",
+              "value": {
+                "__relation": "Comment",
+                "unloaded_sql": "SELECT \"comments\".* FROM \"comments\" LEFT OUTER JOIN \"comments\" AS \"children\" ON \"children\".\"parent_id\" = \"comments\".\"id\" WHERE \"children\".\"id\" IS NULL"
+              }
+            },
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN immediate TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "PRAGMA foreign_keys",
+              "name": null
+            },
+            {
+              "sql": "PRAGMA defer_foreign_keys",
+              "name": null
+            },
+            {
+              "sql": "PRAGMA defer_foreign_keys = ON",
+              "name": null
+            },
+            {
+              "sql": "PRAGMA foreign_keys = OFF",
+              "name": null
+            },
+            {
+              "sql": "DELETE FROM \"author_addresses\";\nDELETE FROM \"authors\";\nDELETE FROM \"books\";\nDELETE FROM \"comments\";\nDELETE FROM \"essays\";\nDELETE FROM \"humans\";\nDELETE FROM \"posts\";\nINSERT INTO \"author_addresses\" (\"id\") VALUES (1), (2), (3), (4);\nINSERT INTO \"authors\" (\"id\", \"name\", \"author_address_id\", \"author_address_extra_id\", \"organization_id\", \"owned_essay_id\", \"published_author_id\") VALUES (1, 'David', 1, 2, 'No Such Agency', 'A Modest Proposal', NULL), (2, 'Mary', 3, NULL, NULL, NULL, NULL), (3, 'Bob', 4, NULL, NULL, NULL, NULL);\nINSERT INTO \"books\" (\"id\", \"author_id\", \"format\", \"format_record_id\", \"format_record_type\", \"name\", \"status\", \"last_read\", \"nullable_status\", \"language\", \"author_visibility\", \"illustrator_visibility\", \"font_size\", \"difficulty\", \"rating\", \"cover\", \"symbol_status\", \"isbn\", \"external_id\", \"original_name\", \"published_on\", \"boolean_status\", \"tags_count\", \"created_at\", \"updated_at\", \"updated_on\") VALUES (1, 1, 'paperback', NULL, NULL, 'Agile Web Development with Rails', 2, 3, NULL, 0, 0, 0, 1, 1, NULL, 'soft', 'proposed', NULL, NULL, NULL, NULL, TRUE, '0', '2026-12-02 16:58:29.028119', '2026-12-02 16:58:29.028119', '2026-12-02'), (2, 1, 'ebook', NULL, NULL, 'Ruby for Rails', 0, 2, NULL, '0', '0', '0', '0', '0', NULL, 'hard', 'proposed', NULL, NULL, NULL, NULL, NULL, '0', '2026-12-02 16:58:29.028119', '2026-12-02 16:58:29.028119', '2026-12-02'), (3, 1, 'hardcover', NULL, NULL, 'Domain-Driven Design', 2, NULL, NULL, '0', '0', '0', '0', '0', NULL, 'hard', 'proposed', NULL, NULL, NULL, NULL, NULL, '0', '2026-12-02 16:58:29.028119', '2026-12-02 16:58:29.028119', '2026-12-02'), (4, 1, NULL, NULL, NULL, 'Thoughtleadering', '0', '0', NULL, '0', '0', '0', '0', '0', NULL, 'hard', 'proposed', NULL, NULL, NULL, NULL, NULL, '0', '2026-12-02 16:58:29.028119', '2026-12-02 16:58:29.028119', '2026-12-02');\nINSERT INTO \"comments\" (\"id\", \"post_id\", \"body\", \"type\", \"label\", \"tags_count\", \"children_count\", \"parent_id\", \"author_type\", \"author_id\", \"resource_id\", \"resource_type\", \"origin_id\", \"origin_type\", \"developer_id\", \"updated_at\", \"deleted_at\", \"comments\", \"company\") VALUES (1, 1, 'Thank you for the welcome', 'Comment', '0', '0', '0', NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, '2026-12-02 16:58:29.029992', NULL, NULL, NULL), (2, 1, 'Thank you again for the welcome', 'Comment', '0', '0', '0', 1, NULL, NULL, NULL, NULL, NULL, NULL, NULL, '2026-12-02 16:58:29.029992', NULL, NULL, NULL), (3, 2, 'Don''t think too hard', 'SpecialComment', '0', '0', '0', NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, '2026-12-02 16:58:29.029992', NULL, NULL, NULL), (5, 4, 'Very Special type', 'VerySpecialComment', '0', '0', '0', NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, '2026-12-02 16:58:29.029992', NULL, NULL, NULL), (6, 4, 'Special type', 'SpecialComment', '0', '0', '0', NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, '2026-12-02 16:58:29.029992', NULL, NULL, NULL), (7, 4, 'Special type 2', 'SpecialComment', '0', '0', '0', NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, '2026-12-02 16:58:29.029992', NULL, NULL, NULL), (8, 4, 'Normal type', 'Comment', '0', '0', '0', NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, '2026-12-02 16:58:29.029992', NULL, NULL, NULL), (9, 5, 'Normal type', 'Comment', '0', '0', '0', NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, '2026-12-02 16:58:29.029992', NULL, NULL, NULL), (10, 5, 'Special Type', 'SpecialComment', '0', '0', '0', NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, '2026-12-02 16:58:29.029992', NULL, NULL, NULL), (11, 7, 'go wild', 'SpecialComment', '0', '0', '0', NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, '2026-12-02 16:58:29.029992', NULL, NULL, NULL), (12, 4, 'Sub special comment', 'SubSpecialComment', '0', '0', '0', NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, '2026-12-02 16:58:29.029992', NULL, NULL, NULL), (13, 5, 'afrase', 'Comment', '0', '0', '0', NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, '2026-12-02 16:58:29.029992', NULL, NULL, 15);\nINSERT INTO \"essays\" (\"id\", \"type\", \"name\", \"writer_id\", \"writer_type\", \"category_id\", \"author_id\", \"book_id\") VALUES (868201481, NULL, 'A Modest Proposal', 'David', 'Author', 'General', 'David', NULL), (921819970, NULL, 'Stay Home', 'Mary', 'Author', NULL, NULL, NULL), (606697136, NULL, 'Connecting The Dots', 'Steve', 'Human', NULL, NULL, NULL);\nINSERT INTO \"humans\" (\"id\", \"name\") VALUES (970345986, 'Gordon'), (380377255, 'Steve');\nINSERT INTO \"posts\" (\"id\", \"author_id\", \"title\", \"body\", \"type\", \"legacy_comments_count\", \"taggings_with_delete_all_count\", \"taggings_with_destroy_count\", \"tags_count\", \"indestructible_tags_count\", \"tags_with_destroy_count\", \"tags_with_nullify_count\", \"deleted_at\") VALUES (1, 1, 'Welcome to the weblog', 'Such a lovely day', 'Post', 2, '0', '0', 1, '0', '0', '0', NULL), (2, 1, 'So I was thinking', 'Like I hopefully always am', 'SpecialPost', 1, '0', '0', 1, '0', '0', '0', NULL), (3, 0, 'I don''t have any comments', 'I just don''t want to', 'Post', '0', '0', '0', '0', '0', '0', '0', NULL), (4, 1, 'sti comments', 'hello', 'Post', 5, '0', '0', '0', '0', '0', '0', NULL), (5, 1, 'sti me', 'hello', 'StiPost', 2, '0', '0', '0', '0', '0', '0', NULL), (6, 1, 'habtm sti test', 'hello', 'Post', '0', '0', '0', '0', '0', '0', '0', NULL), (7, 2, 'eager loading with OR''d conditions', 'hello', 'Post', 1, '0', '0', 3, '0', '0', '0', NULL), (8, 3, 'misc post by bob', 'hello', 'Post', '0', '0', '0', 1, '0', '0', '0', NULL), (9, 2, 'misc post by mary', 'hullo', 'Post', '0', '0', '0', 1, '0', '0', '0', NULL), (10, 3, 'other post by bob', 'hello', 'Post', '0', '0', '0', 1, '0', '0', '0', NULL), (11, 2, 'other post by mary', 'hello', 'Post', '0', '0', '0', 1, '0', '0', '0', NULL)",
+              "name": "Fixtures Load"
+            },
+            {
+              "sql": "PRAGMA defer_foreign_keys = 0",
+              "name": null
+            },
+            {
+              "sql": "PRAGMA foreign_keys = 1",
+              "name": null
+            },
+            {
+              "sql": "COMMIT TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"comments\".* FROM \"comments\" WHERE \"comments\".\"id\" = ? LIMIT ?",
+              "name": "Comment Load",
+              "binds": [
+                2,
+                1
+              ]
+            },
+            {
+              "sql": "SELECT 1 AS one FROM \"comments\" LEFT OUTER JOIN \"comments\" AS \"children\" ON \"children\".\"parent_id\" = \"comments\".\"id\" WHERE \"children\".\"id\" IS NULL AND \"comments\".\"id\" = ? LIMIT ?",
+              "name": "Comment Exists?",
+              "binds": [
+                2,
+                1
+              ]
+            }
+          ],
+          "volatile": true,
+          "volatile_paths": [
+            "expected.attributes.updated_at"
+          ],
+          "statements_volatile": true
+        },
+        {
+          "line": 132,
+          "occurrence": 0,
+          "kind": "refute_includes",
+          "at": 130,
+          "value": {
+            "__relation": "Comment",
+            "unloaded_sql": "SELECT \"comments\".* FROM \"comments\" LEFT OUTER JOIN \"comments\" AS \"children\" ON \"children\".\"parent_id\" = \"comments\".\"id\" WHERE \"children\".\"id\" IS NULL"
+          },
+          "expected": {
+            "__record": "Comment",
+            "attributes": {
+              "id": 1,
+              "post_id": 1,
+              "body": "Thank you for the welcome",
+              "type": "Comment",
+              "label": "default",
+              "tags_count": 0,
+              "children_count": 0,
+              "parent_id": null,
+              "author_type": null,
+              "author_id": null,
+              "resource_id": null,
+              "resource_type": null,
+              "origin_id": null,
+              "origin_type": null,
+              "developer_id": null,
+              "updated_at": "2026-12-02T16:58:29.029992Z",
+              "deleted_at": null,
+              "comments": null,
+              "company": null
+            }
+          },
+          "inner": [
+            {
+              "kind": "refute_operator",
+              "value": {
+                "__relation": "Comment",
+                "unloaded_sql": "SELECT \"comments\".* FROM \"comments\" LEFT OUTER JOIN \"comments\" AS \"children\" ON \"children\".\"parent_id\" = \"comments\".\"id\" WHERE \"children\".\"id\" IS NULL"
+              }
+            },
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "refute",
+              "value": false
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "SELECT \"comments\".* FROM \"comments\" WHERE \"comments\".\"id\" = ? LIMIT ?",
+              "name": "Comment Load",
+              "binds": [
+                1,
+                1
+              ]
+            },
+            {
+              "sql": "SELECT 1 AS one FROM \"comments\" LEFT OUTER JOIN \"comments\" AS \"children\" ON \"children\".\"parent_id\" = \"comments\".\"id\" WHERE \"children\".\"id\" IS NULL AND \"comments\".\"id\" = ? LIMIT ?",
+              "name": "Comment Exists?",
+              "binds": [
+                1,
+                1
+              ]
+            }
+          ],
+          "volatile": true,
+          "volatile_paths": [
+            "expected.attributes.updated_at"
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 29
+    },
+    {
+      "id": "test/cases/relation/where_chain_test.rb::ActiveRecord::WhereChainTest#test_missing_with_composite_primary_key",
+      "class": "ActiveRecord::WhereChainTest",
+      "name": "test_missing_with_composite_primary_key",
+      "line": 199,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 202,
+          "occurrence": 0,
+          "kind": "assert_predicate",
+          "expected": "any?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"cpk_books\" (\"author_id\", \"id\") VALUES (?, ?) RETURNING \"author_id\", \"id\"",
+              "name": "Cpk::Book Create",
+              "binds": [
+                1,
+                2
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT 1 AS one FROM \"cpk_books\" LEFT OUTER JOIN \"cpk_authors\" AS \"author\" ON \"author\".\"id\" = \"cpk_books\".\"author_id\" WHERE \"author\".\"id\" IS NULL LIMIT ?",
+              "name": "Cpk::Book Exists?",
+              "binds": [
+                1
+              ]
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 8
+    },
+    {
+      "id": "test/cases/relation/where_chain_test.rb::ActiveRecord::WhereChainTest#test_missing_with_enum",
+      "class": "ActiveRecord::WhereChainTest",
+      "name": "test_missing_with_enum",
+      "line": 179,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 180,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": {
+            "__record": "Author",
+            "attributes": {
+              "id": 2,
+              "name": "Mary",
+              "author_address_id": 3,
+              "author_address_extra_id": null,
+              "organization_id": null,
+              "owned_essay_id": null,
+              "published_author_id": null
+            }
+          },
+          "value": {
+            "__record": "Author",
+            "attributes": {
+              "id": 2,
+              "name": "Mary",
+              "author_address_id": 3,
+              "author_address_extra_id": null,
+              "organization_id": null,
+              "owned_essay_id": null,
+              "published_author_id": null
+            }
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"authors\".* FROM \"authors\" WHERE \"authors\".\"id\" = ? LIMIT ?",
+              "name": "Author Load",
+              "binds": [
+                2,
+                1
+              ]
+            },
+            {
+              "sql": "SELECT \"authors\".* FROM \"authors\" INNER JOIN \"books\" ON \"books\".\"last_read\" = ? AND \"books\".\"last_read\" = \"authors\".\"id\" LEFT OUTER JOIN \"books\" AS \"unread_listing\" ON \"unread_listing\".\"last_read\" = ? AND \"unread_listing\".\"last_read\" = \"authors\".\"id\" WHERE \"unread_listing\".\"id\" IS NULL ORDER BY \"authors\".\"id\" ASC LIMIT ?",
+              "name": "Author Load",
+              "binds": [
+                2,
+                0,
+                1
+              ]
+            }
+          ],
+          "statements_volatile": true
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/relation/where_chain_test.rb::ActiveRecord::WhereChainTest#test_missing_with_enum_extended_early",
+      "class": "ActiveRecord::WhereChainTest",
+      "name": "test_missing_with_enum_extended_early",
+      "line": 191,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 192,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": {
+            "__record": "Author",
+            "attributes": {
+              "id": 2,
+              "name": "Mary",
+              "author_address_id": 3,
+              "author_address_extra_id": null,
+              "organization_id": null,
+              "owned_essay_id": null,
+              "published_author_id": null
+            }
+          },
+          "value": {
+            "__record": "Author",
+            "attributes": {
+              "id": 2,
+              "name": "Mary",
+              "author_address_id": 3,
+              "author_address_extra_id": null,
+              "organization_id": null,
+              "owned_essay_id": null,
+              "published_author_id": null
+            }
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"authors\".* FROM \"authors\" WHERE \"authors\".\"id\" = ? LIMIT ?",
+              "name": "Author Load",
+              "binds": [
+                2,
+                1
+              ]
+            },
+            {
+              "sql": "SELECT \"authors\".* FROM \"authors\" INNER JOIN \"books\" ON \"books\".\"last_read\" = ? AND \"books\".\"last_read\" = \"authors\".\"id\" LEFT OUTER JOIN \"books\" AS \"unread_listing\" ON \"unread_listing\".\"last_read\" = ? AND \"unread_listing\".\"last_read\" = \"authors\".\"id\" WHERE \"unread_listing\".\"id\" IS NULL ORDER BY \"authors\".\"id\" DESC LIMIT ?",
+              "name": "Author Load",
+              "binds": [
+                2,
+                0,
+                1
+              ]
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/relation/where_chain_test.rb::ActiveRecord::WhereChainTest#test_missing_with_enum_extended_late",
+      "class": "ActiveRecord::WhereChainTest",
+      "name": "test_missing_with_enum_extended_late",
+      "line": 195,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 196,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": {
+            "__record": "Author",
+            "attributes": {
+              "id": 2,
+              "name": "Mary",
+              "author_address_id": 3,
+              "author_address_extra_id": null,
+              "organization_id": null,
+              "owned_essay_id": null,
+              "published_author_id": null
+            }
+          },
+          "value": {
+            "__record": "Author",
+            "attributes": {
+              "id": 2,
+              "name": "Mary",
+              "author_address_id": 3,
+              "author_address_extra_id": null,
+              "organization_id": null,
+              "owned_essay_id": null,
+              "published_author_id": null
+            }
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"authors\".* FROM \"authors\" WHERE \"authors\".\"id\" = ? LIMIT ?",
+              "name": "Author Load",
+              "binds": [
+                2,
+                1
+              ]
+            },
+            {
+              "sql": "SELECT \"authors\".* FROM \"authors\" INNER JOIN \"books\" ON \"books\".\"last_read\" = ? AND \"books\".\"last_read\" = \"authors\".\"id\" LEFT OUTER JOIN \"books\" AS \"unread_listing\" ON \"unread_listing\".\"last_read\" = ? AND \"unread_listing\".\"last_read\" = \"authors\".\"id\" WHERE \"unread_listing\".\"id\" IS NULL ORDER BY \"authors\".\"id\" DESC LIMIT ?",
+              "name": "Author Load",
+              "binds": [
+                2,
+                0,
+                1
+              ]
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/relation/where_chain_test.rb::ActiveRecord::WhereChainTest#test_missing_with_enum_ordered",
+      "class": "ActiveRecord::WhereChainTest",
+      "name": "test_missing_with_enum_ordered",
+      "line": 183,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 184,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": {
+            "__record": "Author",
+            "attributes": {
+              "id": 2,
+              "name": "Mary",
+              "author_address_id": 3,
+              "author_address_extra_id": null,
+              "organization_id": null,
+              "owned_essay_id": null,
+              "published_author_id": null
+            }
+          },
+          "value": {
+            "__record": "Author",
+            "attributes": {
+              "id": 2,
+              "name": "Mary",
+              "author_address_id": 3,
+              "author_address_extra_id": null,
+              "organization_id": null,
+              "owned_essay_id": null,
+              "published_author_id": null
+            }
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"authors\".* FROM \"authors\" WHERE \"authors\".\"id\" = ? LIMIT ?",
+              "name": "Author Load",
+              "binds": [
+                2,
+                1
+              ]
+            },
+            {
+              "sql": "SELECT \"authors\".* FROM \"authors\" INNER JOIN \"books\" ON \"books\".\"last_read\" = ? AND \"books\".\"last_read\" = \"authors\".\"id\" LEFT OUTER JOIN \"books\" AS \"unread_listing\" ON \"unread_listing\".\"last_read\" = ? AND \"unread_listing\".\"last_read\" = \"authors\".\"id\" WHERE \"unread_listing\".\"id\" IS NULL ORDER BY \"authors\".\"id\" DESC LIMIT ?",
+              "name": "Author Load",
+              "binds": [
+                2,
+                0,
+                1
+              ]
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/relation/where_chain_test.rb::ActiveRecord::WhereChainTest#test_missing_with_enum_unscoped",
+      "class": "ActiveRecord::WhereChainTest",
+      "name": "test_missing_with_enum_unscoped",
+      "line": 187,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 188,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": {
+            "__record": "Author",
+            "attributes": {
+              "id": 2,
+              "name": "Mary",
+              "author_address_id": 3,
+              "author_address_extra_id": null,
+              "organization_id": null,
+              "owned_essay_id": null,
+              "published_author_id": null
+            }
+          },
+          "value": {
+            "__record": "Author",
+            "attributes": {
+              "id": 2,
+              "name": "Mary",
+              "author_address_id": 3,
+              "author_address_extra_id": null,
+              "organization_id": null,
+              "owned_essay_id": null,
+              "published_author_id": null
+            }
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"authors\".* FROM \"authors\" WHERE \"authors\".\"id\" = ? LIMIT ?",
+              "name": "Author Load",
+              "binds": [
+                2,
+                1
+              ]
+            },
+            {
+              "sql": "SELECT \"authors\".* FROM \"authors\" INNER JOIN \"books\" ON \"books\".\"last_read\" = ? AND \"books\".\"last_read\" = \"authors\".\"id\" LEFT OUTER JOIN \"books\" AS \"unread_listing\" ON \"unread_listing\".\"last_read\" = ? AND \"unread_listing\".\"last_read\" = \"authors\".\"id\" WHERE \"unread_listing\".\"id\" IS NULL ORDER BY \"authors\".\"id\" ASC LIMIT ?",
+              "name": "Author Load",
+              "binds": [
+                2,
+                0,
+                1
+              ]
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/relation/where_chain_test.rb::ActiveRecord::WhereChainTest#test_missing_with_invalid_association_name",
+      "class": "ActiveRecord::WhereChainTest",
+      "name": "test_missing_with_invalid_association_name",
+      "line": 136,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 137,
+          "occurrence": 0,
+          "kind": "assert_raises",
+          "expected": {
+            "args": [
+              {
+                "__class": "ArgumentError"
+              }
+            ]
+          },
+          "value": {
+            "__exception": "ArgumentError",
+            "message": "An association named `:cars` does not exist on the model `Post`."
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            }
+          ]
+        },
+        {
+          "line": 141,
+          "occurrence": 0,
+          "kind": "assert_match",
+          "expected": {
+            "__regexp": "An association named `:cars` does not exist on the model `Post`\\."
+          },
+          "value": "An association named `:cars` does not exist on the model `Post`.",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": 0
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/relation/where_chain_test.rb::ActiveRecord::WhereChainTest#test_missing_with_multiple_association",
+      "class": "ActiveRecord::WhereChainTest",
+      "name": "test_missing_with_multiple_association",
+      "line": 144,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 145,
+          "occurrence": 0,
+          "kind": "assert_predicate",
+          "expected": "empty?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"posts\".* FROM \"posts\" WHERE \"posts\".\"id\" = ? LIMIT ?",
+              "name": "Post Load",
+              "binds": [
+                3,
+                1
+              ]
+            }
+          ]
+        },
+        {
+          "line": 146,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [
+            {
+              "__record": "Post",
+              "attributes": {
+                "id": 3,
+                "author_id": 0,
+                "title": "I don't have any comments",
+                "body": "I just don't want to",
+                "type": "Post",
+                "legacy_comments_count": 0,
+                "taggings_with_delete_all_count": 0,
+                "taggings_with_destroy_count": 0,
+                "tags_count": 0,
+                "indestructible_tags_count": 0,
+                "tags_with_destroy_count": 0,
+                "tags_with_nullify_count": 0,
+                "deleted_at": null
+              }
+            }
+          ],
+          "value": [
+            {
+              "__record": "Post",
+              "attributes": {
+                "id": 3,
+                "author_id": 0,
+                "title": "I don't have any comments",
+                "body": "I just don't want to",
+                "type": "Post",
+                "legacy_comments_count": 0,
+                "taggings_with_delete_all_count": 0,
+                "taggings_with_destroy_count": 0,
+                "tags_count": 0,
+                "indestructible_tags_count": 0,
+                "tags_with_destroy_count": 0,
+                "tags_with_nullify_count": 0,
+                "deleted_at": null
+              }
+            }
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "SELECT \"posts\".* FROM \"posts\" LEFT OUTER JOIN \"authors\" ON \"authors\".\"id\" = \"posts\".\"author_id\" LEFT OUTER JOIN \"comments\" ON \"comments\".\"post_id\" = \"posts\".\"id\" WHERE \"authors\".\"id\" IS NULL AND \"comments\".\"id\" IS NULL",
+              "name": "Post Load"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/relation/where_chain_test.rb::ActiveRecord::WhereChainTest#test_not_eq_with_preceding_where",
+      "class": "ActiveRecord::WhereChainTest",
+      "name": "test_not_eq_with_preceding_where",
+      "line": 224,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 230,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": {
+            "__opaque": "ActiveRecord::Relation::WhereClause"
+          },
+          "value": {
+            "__opaque": "ActiveRecord::Relation::WhereClause"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "opaque": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/relation/where_chain_test.rb::ActiveRecord::WhereChainTest#test_not_eq_with_succeeding_where",
+      "class": "ActiveRecord::WhereChainTest",
+      "name": "test_not_eq_with_succeeding_where",
+      "line": 233,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 239,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": {
+            "__opaque": "ActiveRecord::Relation::WhereClause"
+          },
+          "value": {
+            "__opaque": "ActiveRecord::Relation::WhereClause"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "opaque": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/relation/where_chain_test.rb::ActiveRecord::WhereChainTest#test_not_inverts_where_clause",
+      "class": "ActiveRecord::WhereChainTest",
+      "name": "test_not_inverts_where_clause",
+      "line": 205,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 209,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": {
+            "__opaque": "ActiveRecord::Relation::WhereClause"
+          },
+          "value": {
+            "__opaque": "ActiveRecord::Relation::WhereClause"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "opaque": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/relation/where_chain_test.rb::ActiveRecord::WhereChainTest#test_not_with_nil",
+      "class": "ActiveRecord::WhereChainTest",
+      "name": "test_not_with_nil",
+      "line": 212,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 213,
+          "occurrence": 0,
+          "kind": "assert_raises",
+          "expected": {
+            "args": [
+              {
+                "__class": "ArgumentError"
+              }
+            ]
+          },
+          "value": {
+            "__exception": "ArgumentError",
+            "message": "Unsupported argument type:  (NilClass)"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/relation/where_chain_test.rb::ActiveRecord::WhereChainTest#test_rewhere_with_alias_condition",
+      "class": "ActiveRecord::WhereChainTest",
+      "name": "test_rewhere_with_alias_condition",
+      "line": 272,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 276,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [
+            {
+              "__record": "Post",
+              "attributes": {
+                "id": 9,
+                "author_id": 2,
+                "title": "misc post by mary",
+                "body": "hullo",
+                "type": "Post",
+                "legacy_comments_count": 0,
+                "taggings_with_delete_all_count": 0,
+                "taggings_with_destroy_count": 0,
+                "tags_count": 1,
+                "indestructible_tags_count": 0,
+                "tags_with_destroy_count": 0,
+                "tags_with_nullify_count": 0,
+                "deleted_at": null
+              }
+            }
+          ],
+          "value": [
+            {
+              "__record": "Post",
+              "attributes": {
+                "id": 9,
+                "author_id": 2,
+                "title": "misc post by mary",
+                "body": "hullo",
+                "type": "Post",
+                "legacy_comments_count": 0,
+                "taggings_with_delete_all_count": 0,
+                "taggings_with_destroy_count": 0,
+                "tags_count": 1,
+                "indestructible_tags_count": 0,
+                "tags_with_destroy_count": 0,
+                "tags_with_nullify_count": 0,
+                "deleted_at": null
+              }
+            }
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"posts\".* FROM \"posts\" WHERE \"posts\".\"body\" = ?",
+              "name": "Post Load",
+              "binds": [
+                "hullo"
+              ]
+            },
+            {
+              "sql": "SELECT \"posts\".* FROM \"posts\" WHERE \"posts\".\"body\" = ?",
+              "name": "Post Load",
+              "binds": [
+                "hullo"
+              ]
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/relation/where_chain_test.rb::ActiveRecord::WhereChainTest#test_rewhere_with_infinite_lower_bound_range",
+      "class": "ActiveRecord::WhereChainTest",
+      "name": "test_rewhere_with_infinite_lower_bound_range",
+      "line": 307,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 311,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [
+            {
+              "__record": "Post",
+              "attributes": {
+                "id": 4,
+                "author_id": 1,
+                "title": "sti comments",
+                "body": "hello",
+                "type": "Post",
+                "legacy_comments_count": 5,
+                "taggings_with_delete_all_count": 0,
+                "taggings_with_destroy_count": 0,
+                "tags_count": 0,
+                "indestructible_tags_count": 0,
+                "tags_with_destroy_count": 0,
+                "tags_with_nullify_count": 0,
+                "deleted_at": null
+              }
+            }
+          ],
+          "value": [
+            {
+              "__record": "Post",
+              "attributes": {
+                "id": 4,
+                "author_id": 1,
+                "title": "sti comments",
+                "body": "hello",
+                "type": "Post",
+                "legacy_comments_count": 5,
+                "taggings_with_delete_all_count": 0,
+                "taggings_with_destroy_count": 0,
+                "tags_count": 0,
+                "indestructible_tags_count": 0,
+                "tags_with_destroy_count": 0,
+                "tags_with_nullify_count": 0,
+                "deleted_at": null
+              }
+            }
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"posts\".* FROM \"posts\" WHERE \"posts\".\"legacy_comments_count\" BETWEEN ? AND ?",
+              "name": "Post Load",
+              "binds": [
+                3,
+                5
+              ]
+            },
+            {
+              "sql": "SELECT \"posts\".* FROM \"posts\" WHERE \"posts\".\"legacy_comments_count\" BETWEEN ? AND ?",
+              "name": "Post Load",
+              "binds": [
+                3,
+                5
+              ]
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/relation/where_chain_test.rb::ActiveRecord::WhereChainTest#test_rewhere_with_infinite_range",
+      "class": "ActiveRecord::WhereChainTest",
+      "name": "test_rewhere_with_infinite_range",
+      "line": 314,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 318,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [
+            {
+              "__record": "Post",
+              "attributes": {
+                "id": 4,
+                "author_id": 1,
+                "title": "sti comments",
+                "body": "hello",
+                "type": "Post",
+                "legacy_comments_count": 5,
+                "taggings_with_delete_all_count": 0,
+                "taggings_with_destroy_count": 0,
+                "tags_count": 0,
+                "indestructible_tags_count": 0,
+                "tags_with_destroy_count": 0,
+                "tags_with_nullify_count": 0,
+                "deleted_at": null
+              }
+            }
+          ],
+          "value": [
+            {
+              "__record": "Post",
+              "attributes": {
+                "id": 4,
+                "author_id": 1,
+                "title": "sti comments",
+                "body": "hello",
+                "type": "Post",
+                "legacy_comments_count": 5,
+                "taggings_with_delete_all_count": 0,
+                "taggings_with_destroy_count": 0,
+                "tags_count": 0,
+                "indestructible_tags_count": 0,
+                "tags_with_destroy_count": 0,
+                "tags_with_nullify_count": 0,
+                "deleted_at": null
+              }
+            }
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"posts\".* FROM \"posts\" WHERE \"posts\".\"legacy_comments_count\" BETWEEN ? AND ?",
+              "name": "Post Load",
+              "binds": [
+                3,
+                5
+              ]
+            },
+            {
+              "sql": "SELECT \"posts\".* FROM \"posts\" WHERE \"posts\".\"legacy_comments_count\" BETWEEN ? AND ?",
+              "name": "Post Load",
+              "binds": [
+                3,
+                5
+              ]
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/relation/where_chain_test.rb::ActiveRecord::WhereChainTest#test_rewhere_with_infinite_upper_bound_range",
+      "class": "ActiveRecord::WhereChainTest",
+      "name": "test_rewhere_with_infinite_upper_bound_range",
+      "line": 300,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 304,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [
+            {
+              "__record": "Post",
+              "attributes": {
+                "id": 4,
+                "author_id": 1,
+                "title": "sti comments",
+                "body": "hello",
+                "type": "Post",
+                "legacy_comments_count": 5,
+                "taggings_with_delete_all_count": 0,
+                "taggings_with_destroy_count": 0,
+                "tags_count": 0,
+                "indestructible_tags_count": 0,
+                "tags_with_destroy_count": 0,
+                "tags_with_nullify_count": 0,
+                "deleted_at": null
+              }
+            }
+          ],
+          "value": [
+            {
+              "__record": "Post",
+              "attributes": {
+                "id": 4,
+                "author_id": 1,
+                "title": "sti comments",
+                "body": "hello",
+                "type": "Post",
+                "legacy_comments_count": 5,
+                "taggings_with_delete_all_count": 0,
+                "taggings_with_destroy_count": 0,
+                "tags_count": 0,
+                "indestructible_tags_count": 0,
+                "tags_with_destroy_count": 0,
+                "tags_with_nullify_count": 0,
+                "deleted_at": null
+              }
+            }
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"posts\".* FROM \"posts\" WHERE \"posts\".\"legacy_comments_count\" BETWEEN ? AND ?",
+              "name": "Post Load",
+              "binds": [
+                3,
+                5
+              ]
+            },
+            {
+              "sql": "SELECT \"posts\".* FROM \"posts\" WHERE \"posts\".\"legacy_comments_count\" BETWEEN ? AND ?",
+              "name": "Post Load",
+              "binds": [
+                3,
+                5
+              ]
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/relation/where_chain_test.rb::ActiveRecord::WhereChainTest#test_rewhere_with_multiple_overwriting_conditions",
+      "class": "ActiveRecord::WhereChainTest",
+      "name": "test_rewhere_with_multiple_overwriting_conditions",
+      "line": 258,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 262,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [
+            {
+              "__record": "Post",
+              "attributes": {
+                "id": 9,
+                "author_id": 2,
+                "title": "misc post by mary",
+                "body": "hullo",
+                "type": "Post",
+                "legacy_comments_count": 0,
+                "taggings_with_delete_all_count": 0,
+                "taggings_with_destroy_count": 0,
+                "tags_count": 1,
+                "indestructible_tags_count": 0,
+                "tags_with_destroy_count": 0,
+                "tags_with_nullify_count": 0,
+                "deleted_at": null
+              }
+            }
+          ],
+          "value": [
+            {
+              "__record": "Post",
+              "attributes": {
+                "id": 9,
+                "author_id": 2,
+                "title": "misc post by mary",
+                "body": "hullo",
+                "type": "Post",
+                "legacy_comments_count": 0,
+                "taggings_with_delete_all_count": 0,
+                "taggings_with_destroy_count": 0,
+                "tags_count": 1,
+                "indestructible_tags_count": 0,
+                "tags_with_destroy_count": 0,
+                "tags_with_nullify_count": 0,
+                "deleted_at": null
+              }
+            }
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"posts\".* FROM \"posts\" WHERE \"posts\".\"body\" = ? AND \"posts\".\"type\" = ?",
+              "name": "Post Load",
+              "binds": [
+                "hullo",
+                "Post"
+              ]
+            },
+            {
+              "sql": "SELECT \"posts\".* FROM \"posts\" WHERE \"posts\".\"body\" = ? AND \"posts\".\"type\" = ?",
+              "name": "Post Load",
+              "binds": [
+                "hullo",
+                "Post"
+              ]
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/relation/where_chain_test.rb::ActiveRecord::WhereChainTest#test_rewhere_with_nested_condition",
+      "class": "ActiveRecord::WhereChainTest",
+      "name": "test_rewhere_with_nested_condition",
+      "line": 279,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 283,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [
+            {
+              "__record": "SpecialPost",
+              "attributes": {
+                "id": 2,
+                "author_id": 1,
+                "title": "So I was thinking",
+                "body": "Like I hopefully always am",
+                "type": "SpecialPost",
+                "legacy_comments_count": 1,
+                "taggings_with_delete_all_count": 0,
+                "taggings_with_destroy_count": 0,
+                "tags_count": 1,
+                "indestructible_tags_count": 0,
+                "tags_with_destroy_count": 0,
+                "tags_with_nullify_count": 0,
+                "deleted_at": null
+              }
+            }
+          ],
+          "value": [
+            {
+              "__record": "SpecialPost",
+              "attributes": {
+                "id": 2,
+                "author_id": 1,
+                "title": "So I was thinking",
+                "body": "Like I hopefully always am",
+                "type": "SpecialPost",
+                "legacy_comments_count": 1,
+                "taggings_with_delete_all_count": 0,
+                "taggings_with_destroy_count": 0,
+                "tags_count": 1,
+                "indestructible_tags_count": 0,
+                "tags_with_destroy_count": 0,
+                "tags_with_nullify_count": 0,
+                "deleted_at": null
+              }
+            }
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"comments\".* FROM \"comments\" WHERE \"comments\".\"id\" = ? LIMIT ?",
+              "name": "Comment Load",
+              "binds": [
+                3,
+                1
+              ]
+            },
+            {
+              "sql": "SELECT \"posts\".* FROM \"posts\" LEFT OUTER JOIN \"comments\" ON \"comments\".\"post_id\" = \"posts\".\"id\" WHERE \"comments\".\"id\" = ?",
+              "name": "Post Load",
+              "binds": [
+                3
+              ]
+            },
+            {
+              "sql": "SELECT \"posts\".* FROM \"posts\" LEFT OUTER JOIN \"comments\" ON \"comments\".\"post_id\" = \"posts\".\"id\" WHERE \"comments\".\"id\" = ?",
+              "name": "Post Load",
+              "binds": [
+                3
+              ]
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/relation/where_chain_test.rb::ActiveRecord::WhereChainTest#test_rewhere_with_nil",
+      "class": "ActiveRecord::WhereChainTest",
+      "name": "test_rewhere_with_nil",
+      "line": 321,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 325,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [
+            {
+              "__record": "Post",
+              "attributes": {
+                "id": 1,
+                "author_id": 1,
+                "title": "Welcome to the weblog",
+                "body": "Such a lovely day",
+                "type": "Post",
+                "legacy_comments_count": 2,
+                "taggings_with_delete_all_count": 0,
+                "taggings_with_destroy_count": 0,
+                "tags_count": 1,
+                "indestructible_tags_count": 0,
+                "tags_with_destroy_count": 0,
+                "tags_with_nullify_count": 0,
+                "deleted_at": null
+              }
+            },
+            {
+              "__record": "SpecialPost",
+              "attributes": {
+                "id": 2,
+                "author_id": 1,
+                "title": "So I was thinking",
+                "body": "Like I hopefully always am",
+                "type": "SpecialPost",
+                "legacy_comments_count": 1,
+                "taggings_with_delete_all_count": 0,
+                "taggings_with_destroy_count": 0,
+                "tags_count": 1,
+                "indestructible_tags_count": 0,
+                "tags_with_destroy_count": 0,
+                "tags_with_nullify_count": 0,
+                "deleted_at": null
+              }
+            },
+            {
+              "__record": "Post",
+              "attributes": {
+                "id": 3,
+                "author_id": 0,
+                "title": "I don't have any comments",
+                "body": "I just don't want to",
+                "type": "Post",
+                "legacy_comments_count": 0,
+                "taggings_with_delete_all_count": 0,
+                "taggings_with_destroy_count": 0,
+                "tags_count": 0,
+                "indestructible_tags_count": 0,
+                "tags_with_destroy_count": 0,
+                "tags_with_nullify_count": 0,
+                "deleted_at": null
+              }
+            },
+            {
+              "__record": "Post",
+              "attributes": {
+                "id": 4,
+                "author_id": 1,
+                "title": "sti comments",
+                "body": "hello",
+                "type": "Post",
+                "legacy_comments_count": 5,
+                "taggings_with_delete_all_count": 0,
+                "taggings_with_destroy_count": 0,
+                "tags_count": 0,
+                "indestructible_tags_count": 0,
+                "tags_with_destroy_count": 0,
+                "tags_with_nullify_count": 0,
+                "deleted_at": null
+              }
+            },
+            {
+              "__record": "StiPost",
+              "attributes": {
+                "id": 5,
+                "author_id": 1,
+                "title": "sti me",
+                "body": "hello",
+                "type": "StiPost",
+                "legacy_comments_count": 2,
+                "taggings_with_delete_all_count": 0,
+                "taggings_with_destroy_count": 0,
+                "tags_count": 0,
+                "indestructible_tags_count": 0,
+                "tags_with_destroy_count": 0,
+                "tags_with_nullify_count": 0,
+                "deleted_at": null
+              }
+            },
+            {
+              "__record": "Post",
+              "attributes": {
+                "id": 6,
+                "author_id": 1,
+                "title": "habtm sti test",
+                "body": "hello",
+                "type": "Post",
+                "legacy_comments_count": 0,
+                "taggings_with_delete_all_count": 0,
+                "taggings_with_destroy_count": 0,
+                "tags_count": 0,
+                "indestructible_tags_count": 0,
+                "tags_with_destroy_count": 0,
+                "tags_with_nullify_count": 0,
+                "deleted_at": null
+              }
+            },
+            {
+              "__record": "Post",
+              "attributes": {
+                "id": 7,
+                "author_id": 2,
+                "title": "eager loading with OR'd conditions",
+                "body": "hello",
+                "type": "Post",
+                "legacy_comments_count": 1,
+                "taggings_with_delete_all_count": 0,
+                "taggings_with_destroy_count": 0,
+                "tags_count": 3,
+                "indestructible_tags_count": 0,
+                "tags_with_destroy_count": 0,
+                "tags_with_nullify_count": 0,
+                "deleted_at": null
+              }
+            },
+            {
+              "__record": "Post",
+              "attributes": {
+                "id": 8,
+                "author_id": 3,
+                "title": "misc post by bob",
+                "body": "hello",
+                "type": "Post",
+                "legacy_comments_count": 0,
+                "taggings_with_delete_all_count": 0,
+                "taggings_with_destroy_count": 0,
+                "tags_count": 1,
+                "indestructible_tags_count": 0,
+                "tags_with_destroy_count": 0,
+                "tags_with_nullify_count": 0,
+                "deleted_at": null
+              }
+            },
+            {
+              "__record": "Post",
+              "attributes": {
+                "id": 9,
+                "author_id": 2,
+                "title": "misc post by mary",
+                "body": "hullo",
+                "type": "Post",
+                "legacy_comments_count": 0,
+                "taggings_with_delete_all_count": 0,
+                "taggings_with_destroy_count": 0,
+                "tags_count": 1,
+                "indestructible_tags_count": 0,
+                "tags_with_destroy_count": 0,
+                "tags_with_nullify_count": 0,
+                "deleted_at": null
+              }
+            },
+            {
+              "__record": "Post",
+              "attributes": {
+                "id": 10,
+                "author_id": 3,
+                "title": "other post by bob",
+                "body": "hello",
+                "type": "Post",
+                "legacy_comments_count": 0,
+                "taggings_with_delete_all_count": 0,
+                "taggings_with_destroy_count": 0,
+                "tags_count": 1,
+                "indestructible_tags_count": 0,
+                "tags_with_destroy_count": 0,
+                "tags_with_nullify_count": 0,
+                "deleted_at": null
+              }
+            },
+            {
+              "__record": "Post",
+              "attributes": {
+                "id": 11,
+                "author_id": 2,
+                "title": "other post by mary",
+                "body": "hello",
+                "type": "Post",
+                "legacy_comments_count": 0,
+                "taggings_with_delete_all_count": 0,
+                "taggings_with_destroy_count": 0,
+                "tags_count": 1,
+                "indestructible_tags_count": 0,
+                "tags_with_destroy_count": 0,
+                "tags_with_nullify_count": 0,
+                "deleted_at": null
+              }
+            }
+          ],
+          "value": [
+            {
+              "__record": "Post",
+              "attributes": {
+                "id": 1,
+                "author_id": 1,
+                "title": "Welcome to the weblog",
+                "body": "Such a lovely day",
+                "type": "Post",
+                "legacy_comments_count": 2,
+                "taggings_with_delete_all_count": 0,
+                "taggings_with_destroy_count": 0,
+                "tags_count": 1,
+                "indestructible_tags_count": 0,
+                "tags_with_destroy_count": 0,
+                "tags_with_nullify_count": 0,
+                "deleted_at": null
+              }
+            },
+            {
+              "__record": "SpecialPost",
+              "attributes": {
+                "id": 2,
+                "author_id": 1,
+                "title": "So I was thinking",
+                "body": "Like I hopefully always am",
+                "type": "SpecialPost",
+                "legacy_comments_count": 1,
+                "taggings_with_delete_all_count": 0,
+                "taggings_with_destroy_count": 0,
+                "tags_count": 1,
+                "indestructible_tags_count": 0,
+                "tags_with_destroy_count": 0,
+                "tags_with_nullify_count": 0,
+                "deleted_at": null
+              }
+            },
+            {
+              "__record": "Post",
+              "attributes": {
+                "id": 3,
+                "author_id": 0,
+                "title": "I don't have any comments",
+                "body": "I just don't want to",
+                "type": "Post",
+                "legacy_comments_count": 0,
+                "taggings_with_delete_all_count": 0,
+                "taggings_with_destroy_count": 0,
+                "tags_count": 0,
+                "indestructible_tags_count": 0,
+                "tags_with_destroy_count": 0,
+                "tags_with_nullify_count": 0,
+                "deleted_at": null
+              }
+            },
+            {
+              "__record": "Post",
+              "attributes": {
+                "id": 4,
+                "author_id": 1,
+                "title": "sti comments",
+                "body": "hello",
+                "type": "Post",
+                "legacy_comments_count": 5,
+                "taggings_with_delete_all_count": 0,
+                "taggings_with_destroy_count": 0,
+                "tags_count": 0,
+                "indestructible_tags_count": 0,
+                "tags_with_destroy_count": 0,
+                "tags_with_nullify_count": 0,
+                "deleted_at": null
+              }
+            },
+            {
+              "__record": "StiPost",
+              "attributes": {
+                "id": 5,
+                "author_id": 1,
+                "title": "sti me",
+                "body": "hello",
+                "type": "StiPost",
+                "legacy_comments_count": 2,
+                "taggings_with_delete_all_count": 0,
+                "taggings_with_destroy_count": 0,
+                "tags_count": 0,
+                "indestructible_tags_count": 0,
+                "tags_with_destroy_count": 0,
+                "tags_with_nullify_count": 0,
+                "deleted_at": null
+              }
+            },
+            {
+              "__record": "Post",
+              "attributes": {
+                "id": 6,
+                "author_id": 1,
+                "title": "habtm sti test",
+                "body": "hello",
+                "type": "Post",
+                "legacy_comments_count": 0,
+                "taggings_with_delete_all_count": 0,
+                "taggings_with_destroy_count": 0,
+                "tags_count": 0,
+                "indestructible_tags_count": 0,
+                "tags_with_destroy_count": 0,
+                "tags_with_nullify_count": 0,
+                "deleted_at": null
+              }
+            },
+            {
+              "__record": "Post",
+              "attributes": {
+                "id": 7,
+                "author_id": 2,
+                "title": "eager loading with OR'd conditions",
+                "body": "hello",
+                "type": "Post",
+                "legacy_comments_count": 1,
+                "taggings_with_delete_all_count": 0,
+                "taggings_with_destroy_count": 0,
+                "tags_count": 3,
+                "indestructible_tags_count": 0,
+                "tags_with_destroy_count": 0,
+                "tags_with_nullify_count": 0,
+                "deleted_at": null
+              }
+            },
+            {
+              "__record": "Post",
+              "attributes": {
+                "id": 8,
+                "author_id": 3,
+                "title": "misc post by bob",
+                "body": "hello",
+                "type": "Post",
+                "legacy_comments_count": 0,
+                "taggings_with_delete_all_count": 0,
+                "taggings_with_destroy_count": 0,
+                "tags_count": 1,
+                "indestructible_tags_count": 0,
+                "tags_with_destroy_count": 0,
+                "tags_with_nullify_count": 0,
+                "deleted_at": null
+              }
+            },
+            {
+              "__record": "Post",
+              "attributes": {
+                "id": 9,
+                "author_id": 2,
+                "title": "misc post by mary",
+                "body": "hullo",
+                "type": "Post",
+                "legacy_comments_count": 0,
+                "taggings_with_delete_all_count": 0,
+                "taggings_with_destroy_count": 0,
+                "tags_count": 1,
+                "indestructible_tags_count": 0,
+                "tags_with_destroy_count": 0,
+                "tags_with_nullify_count": 0,
+                "deleted_at": null
+              }
+            },
+            {
+              "__record": "Post",
+              "attributes": {
+                "id": 10,
+                "author_id": 3,
+                "title": "other post by bob",
+                "body": "hello",
+                "type": "Post",
+                "legacy_comments_count": 0,
+                "taggings_with_delete_all_count": 0,
+                "taggings_with_destroy_count": 0,
+                "tags_count": 1,
+                "indestructible_tags_count": 0,
+                "tags_with_destroy_count": 0,
+                "tags_with_nullify_count": 0,
+                "deleted_at": null
+              }
+            },
+            {
+              "__record": "Post",
+              "attributes": {
+                "id": 11,
+                "author_id": 2,
+                "title": "other post by mary",
+                "body": "hello",
+                "type": "Post",
+                "legacy_comments_count": 0,
+                "taggings_with_delete_all_count": 0,
+                "taggings_with_destroy_count": 0,
+                "tags_count": 1,
+                "indestructible_tags_count": 0,
+                "tags_with_destroy_count": 0,
+                "tags_with_nullify_count": 0,
+                "deleted_at": null
+              }
+            }
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"posts\".* FROM \"posts\"",
+              "name": "Post Load"
+            },
+            {
+              "sql": "SELECT \"posts\".* FROM \"posts\"",
+              "name": "Post Load"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/relation/where_chain_test.rb::ActiveRecord::WhereChainTest#test_rewhere_with_one_condition",
+      "class": "ActiveRecord::WhereChainTest",
+      "name": "test_rewhere_with_one_condition",
+      "line": 251,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 255,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [
+            {
+              "__record": "Post",
+              "attributes": {
+                "id": 9,
+                "author_id": 2,
+                "title": "misc post by mary",
+                "body": "hullo",
+                "type": "Post",
+                "legacy_comments_count": 0,
+                "taggings_with_delete_all_count": 0,
+                "taggings_with_destroy_count": 0,
+                "tags_count": 1,
+                "indestructible_tags_count": 0,
+                "tags_with_destroy_count": 0,
+                "tags_with_nullify_count": 0,
+                "deleted_at": null
+              }
+            }
+          ],
+          "value": [
+            {
+              "__record": "Post",
+              "attributes": {
+                "id": 9,
+                "author_id": 2,
+                "title": "misc post by mary",
+                "body": "hullo",
+                "type": "Post",
+                "legacy_comments_count": 0,
+                "taggings_with_delete_all_count": 0,
+                "taggings_with_destroy_count": 0,
+                "tags_count": 1,
+                "indestructible_tags_count": 0,
+                "tags_with_destroy_count": 0,
+                "tags_with_nullify_count": 0,
+                "deleted_at": null
+              }
+            }
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"posts\".* FROM \"posts\" WHERE \"posts\".\"body\" = ?",
+              "name": "Post Load",
+              "binds": [
+                "hullo"
+              ]
+            },
+            {
+              "sql": "SELECT \"posts\".* FROM \"posts\" WHERE \"posts\".\"body\" = ?",
+              "name": "Post Load",
+              "binds": [
+                "hullo"
+              ]
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/relation/where_chain_test.rb::ActiveRecord::WhereChainTest#test_rewhere_with_one_overwriting_condition_and_one_unrelated",
+      "class": "ActiveRecord::WhereChainTest",
+      "name": "test_rewhere_with_one_overwriting_condition_and_one_unrelated",
+      "line": 265,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 269,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [
+            {
+              "__record": "Post",
+              "attributes": {
+                "id": 9,
+                "author_id": 2,
+                "title": "misc post by mary",
+                "body": "hullo",
+                "type": "Post",
+                "legacy_comments_count": 0,
+                "taggings_with_delete_all_count": 0,
+                "taggings_with_destroy_count": 0,
+                "tags_count": 1,
+                "indestructible_tags_count": 0,
+                "tags_with_destroy_count": 0,
+                "tags_with_nullify_count": 0,
+                "deleted_at": null
+              }
+            }
+          ],
+          "value": [
+            {
+              "__record": "Post",
+              "attributes": {
+                "id": 9,
+                "author_id": 2,
+                "title": "misc post by mary",
+                "body": "hullo",
+                "type": "Post",
+                "legacy_comments_count": 0,
+                "taggings_with_delete_all_count": 0,
+                "taggings_with_destroy_count": 0,
+                "tags_count": 1,
+                "indestructible_tags_count": 0,
+                "tags_with_destroy_count": 0,
+                "tags_with_nullify_count": 0,
+                "deleted_at": null
+              }
+            }
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"posts\".* FROM \"posts\" WHERE \"posts\".\"body\" = ? AND \"posts\".\"type\" = ?",
+              "name": "Post Load",
+              "binds": [
+                "hullo",
+                "Post"
+              ]
+            },
+            {
+              "sql": "SELECT \"posts\".* FROM \"posts\" WHERE \"posts\".\"type\" = ? AND \"posts\".\"body\" = ?",
+              "name": "Post Load",
+              "binds": [
+                "Post",
+                "hullo"
+              ]
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/relation/where_chain_test.rb::ActiveRecord::WhereChainTest#test_rewhere_with_polymorphic_association",
+      "class": "ActiveRecord::WhereChainTest",
+      "name": "test_rewhere_with_polymorphic_association",
+      "line": 286,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 290,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [
+            {
+              "__record": "Essay",
+              "attributes": {
+                "id": 606697136,
+                "type": null,
+                "name": "Connecting The Dots",
+                "writer_id": "Steve",
+                "writer_type": "Human",
+                "category_id": null,
+                "author_id": null,
+                "book_id": null
+              }
+            }
+          ],
+          "value": [
+            {
+              "__record": "Essay",
+              "attributes": {
+                "id": 606697136,
+                "type": null,
+                "name": "Connecting The Dots",
+                "writer_id": "Steve",
+                "writer_type": "Human",
+                "category_id": null,
+                "author_id": null,
+                "book_id": null
+              }
+            }
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"authors\".* FROM \"authors\" WHERE \"authors\".\"id\" = ? LIMIT ?",
+              "name": "Author Load",
+              "binds": [
+                1,
+                1
+              ]
+            },
+            {
+              "sql": "SELECT \"humans\".* FROM \"humans\" WHERE \"humans\".\"id\" = ? LIMIT ?",
+              "name": "Human Load",
+              "binds": [
+                380377255,
+                1
+              ]
+            },
+            {
+              "sql": "SELECT \"essays\".* FROM \"essays\" WHERE \"essays\".\"writer_type\" = ? AND \"essays\".\"writer_id\" = ?",
+              "name": "Essay Load",
+              "binds": [
+                "Human",
+                "Steve"
+              ]
+            },
+            {
+              "sql": "SELECT \"essays\".* FROM \"essays\" WHERE \"essays\".\"writer_type\" = ? AND \"essays\".\"writer_id\" = ?",
+              "name": "Essay Load",
+              "binds": [
+                "Human",
+                "Steve"
+              ]
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/relation/where_chain_test.rb::ActiveRecord::WhereChainTest#test_rewhere_with_range",
+      "class": "ActiveRecord::WhereChainTest",
+      "name": "test_rewhere_with_range",
+      "line": 293,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 297,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [
+            {
+              "__record": "Post",
+              "attributes": {
+                "id": 4,
+                "author_id": 1,
+                "title": "sti comments",
+                "body": "hello",
+                "type": "Post",
+                "legacy_comments_count": 5,
+                "taggings_with_delete_all_count": 0,
+                "taggings_with_destroy_count": 0,
+                "tags_count": 0,
+                "indestructible_tags_count": 0,
+                "tags_with_destroy_count": 0,
+                "tags_with_nullify_count": 0,
+                "deleted_at": null
+              }
+            }
+          ],
+          "value": [
+            {
+              "__record": "Post",
+              "attributes": {
+                "id": 4,
+                "author_id": 1,
+                "title": "sti comments",
+                "body": "hello",
+                "type": "Post",
+                "legacy_comments_count": 5,
+                "taggings_with_delete_all_count": 0,
+                "taggings_with_destroy_count": 0,
+                "tags_count": 0,
+                "indestructible_tags_count": 0,
+                "tags_with_destroy_count": 0,
+                "tags_with_nullify_count": 0,
+                "deleted_at": null
+              }
+            }
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"posts\".* FROM \"posts\" WHERE \"posts\".\"legacy_comments_count\" BETWEEN ? AND ?",
+              "name": "Post Load",
+              "binds": [
+                3,
+                5
+              ]
+            },
+            {
+              "sql": "SELECT \"posts\".* FROM \"posts\" WHERE \"posts\".\"legacy_comments_count\" BETWEEN ? AND ?",
+              "name": "Post Load",
+              "binds": [
+                3,
+                5
+              ]
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    }
+  ],
+  "kind": "activerecord",
+  "adapter": "sqlite3",
+  "runs": 2
+}

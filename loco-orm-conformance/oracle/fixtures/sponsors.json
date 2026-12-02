@@ -1,0 +1,88 @@
+{
+  "set": "sponsors",
+  "model_class": "Sponsor",
+  "table": "sponsors",
+  "labels": {
+    "boring_club_sponsor_for_groucho": 473392477,
+    "moustache_club_sponsor_for_groucho": 258575788,
+    "outrageous_club_sponsor_for_groucho": 614785727,
+    "sponsor_for_author_david": 256486143
+  },
+  "tables": [
+    {
+      "table": "sponsors",
+      "primary_key": [
+        "id"
+      ],
+      "columns": [
+        {
+          "name": "id",
+          "sql_type": "INTEGER",
+          "null": false
+        },
+        {
+          "name": "club_id",
+          "sql_type": "INTEGER",
+          "null": true
+        },
+        {
+          "name": "sponsorable_type",
+          "sql_type": "varchar",
+          "null": true
+        },
+        {
+          "name": "sponsorable_id",
+          "sql_type": "INTEGER",
+          "null": true
+        },
+        {
+          "name": "sponsor_type",
+          "sql_type": "varchar",
+          "null": true
+        },
+        {
+          "name": "sponsor_id",
+          "sql_type": "INTEGER",
+          "null": true
+        }
+      ],
+      "rows": [
+        {
+          "id": 256486143,
+          "club_id": null,
+          "sponsorable_type": "Author",
+          "sponsorable_id": 1,
+          "sponsor_type": null,
+          "sponsor_id": null
+        },
+        {
+          "id": 258575788,
+          "club_id": 828473226,
+          "sponsorable_type": "Member",
+          "sponsorable_id": 1,
+          "sponsor_type": null,
+          "sponsor_id": null
+        },
+        {
+          "id": 473392477,
+          "club_id": 1068705287,
+          "sponsorable_type": "Member",
+          "sponsorable_id": 2,
+          "sponsor_type": null,
+          "sponsor_id": null
+        },
+        {
+          "id": 614785727,
+          "club_id": 818171476,
+          "sponsorable_type": "Member",
+          "sponsorable_id": 3,
+          "sponsor_type": null,
+          "sponsor_id": null
+        }
+      ],
+      "volatile_columns": [
+
+      ]
+    }
+  ]
+}

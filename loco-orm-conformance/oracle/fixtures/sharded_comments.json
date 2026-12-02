@@ -1,0 +1,70 @@
+{
+  "set": "sharded_comments",
+  "model_class": "Sharded::Comment",
+  "table": "sharded_comments",
+  "labels": {
+    "great_comment_blog_post_one": 798232039,
+    "great_comment_blog_post_two": 70386037,
+    "unique_comment_blog_post_one": 1015521921,
+    "wow_comment_blog_post_one": 940407687
+  },
+  "tables": [
+    {
+      "table": "sharded_comments",
+      "primary_key": [
+        "id"
+      ],
+      "columns": [
+        {
+          "name": "id",
+          "sql_type": "INTEGER",
+          "null": false
+        },
+        {
+          "name": "body",
+          "sql_type": "varchar",
+          "null": true
+        },
+        {
+          "name": "blog_post_id",
+          "sql_type": "INTEGER",
+          "null": true
+        },
+        {
+          "name": "blog_id",
+          "sql_type": "INTEGER",
+          "null": true
+        }
+      ],
+      "rows": [
+        {
+          "id": 70386037,
+          "body": "I really enjoyed the post!",
+          "blog_post_id": 1055755181,
+          "blog_id": 308674288
+        },
+        {
+          "id": 798232039,
+          "body": "I really enjoyed the post!",
+          "blog_post_id": 357271355,
+          "blog_id": 969142904
+        },
+        {
+          "id": 940407687,
+          "body": "Wow!",
+          "blog_post_id": 357271355,
+          "blog_id": 969142904
+        },
+        {
+          "id": 1015521921,
+          "body": "Your first blog post is great!",
+          "blog_post_id": 357271355,
+          "blog_id": 969142904
+        }
+      ],
+      "volatile_columns": [
+
+      ]
+    }
+  ]
+}

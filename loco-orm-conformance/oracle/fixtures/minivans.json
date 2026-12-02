@@ -1,0 +1,49 @@
+{
+  "set": "minivans",
+  "model_class": "Minivan",
+  "table": "minivans",
+  "labels": {
+    "cool_first": "m1"
+  },
+  "tables": [
+    {
+      "table": "minivans",
+      "primary_key": [
+
+      ],
+      "columns": [
+        {
+          "name": "minivan_id",
+          "sql_type": "varchar",
+          "null": true
+        },
+        {
+          "name": "name",
+          "sql_type": "varchar",
+          "null": true
+        },
+        {
+          "name": "speedometer_id",
+          "sql_type": "varchar",
+          "null": true
+        },
+        {
+          "name": "color",
+          "sql_type": "varchar",
+          "null": true
+        }
+      ],
+      "rows": [
+        {
+          "minivan_id": "m1",
+          "name": "my_minivan",
+          "speedometer_id": "s1",
+          "color": "blue"
+        }
+      ],
+      "volatile_columns": [
+
+      ]
+    }
+  ]
+}

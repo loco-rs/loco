@@ -1,0 +1,708 @@
+{
+  "file": "test/cases/associations/nested_error_test.rb",
+  "ruby": "3.3.6",
+  "activerecord": "8.1.4.1",
+  "tests": [
+    {
+      "id": "test/cases/associations/nested_error_test.rb::AssociationsNestedErrorInAssociationOrderTest#test_index_in_association_order",
+      "class": "AssociationsNestedErrorInAssociationOrderTest",
+      "name": "test_index_in_association_order",
+      "line": 8,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 17,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": {
+            "__class": "ActiveRecord::Associations::NestedError"
+          },
+          "value": {
+            "__class": "ActiveRecord::Associations::NestedError"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"guitars\" DEFAULT VALUES RETURNING \"id\"",
+              "name": "Guitar Create"
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"tuning_pegs\" (\"guitar_id\", \"pitch\") VALUES (?, ?) RETURNING \"id\"",
+              "name": "TuningPeg Create",
+              "binds": [
+                1,
+                1.0
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"tuning_pegs\" (\"guitar_id\", \"pitch\") VALUES (?, ?) RETURNING \"id\"",
+              "name": "TuningPeg Create",
+              "binds": [
+                1,
+                2.0
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            }
+          ]
+        },
+        {
+          "line": 18,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": {
+            "__opaque": "ActiveModel::Error"
+          },
+          "value": {
+            "__opaque": "ActiveModel::Error"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "opaque": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 19,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": {
+            "__sym": "tuning_pegs[1].pitch"
+          },
+          "value": {
+            "__sym": "tuning_pegs[1].pitch"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 20,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": {
+            "__sym": "not_a_number"
+          },
+          "value": {
+            "__sym": "not_a_number"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 21,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "is not a number",
+          "value": "is not a number",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 22,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": {
+            "__record": "Guitar",
+            "attributes": {
+              "id": 1,
+              "color": null
+            }
+          },
+          "value": {
+            "__record": "Guitar",
+            "attributes": {
+              "id": 1,
+              "color": null
+            }
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/associations/nested_error_test.rb::AssociationsNestedErrorInNestedAttributesOrderTest#test_index_in_nested_attributes_order",
+      "class": "AssociationsNestedErrorInNestedAttributesOrderTest",
+      "name": "test_index_in_nested_attributes_order",
+      "line": 43,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 51,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": {
+            "__class": "ActiveRecord::Associations::NestedError"
+          },
+          "value": {
+            "__class": "ActiveRecord::Associations::NestedError"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"guitars\" DEFAULT VALUES RETURNING \"id\"",
+              "name": "#<Class:0x00007f690b8c2000> Create"
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"tuning_pegs\" (\"guitar_id\", \"pitch\") VALUES (?, ?) RETURNING \"id\"",
+              "name": "#<Class:0x00007f690b8c9620> Create",
+              "binds": [
+                1,
+                1.0
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"tuning_pegs\" (\"guitar_id\", \"pitch\") VALUES (?, ?) RETURNING \"id\"",
+              "name": "#<Class:0x00007f690b8c9620> Create",
+              "binds": [
+                1,
+                2.0
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"tuning_pegs\".* FROM \"tuning_pegs\" WHERE \"tuning_pegs\".\"guitar_id\" = ? AND \"tuning_pegs\".\"id\" = ?",
+              "name": "TuningPeg Load",
+              "binds": [
+                1,
+                2
+              ]
+            },
+            {
+              "sql": "ROLLBACK TO SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            }
+          ],
+          "statements_volatile": true
+        },
+        {
+          "line": 52,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": {
+            "__opaque": "ActiveModel::Error"
+          },
+          "value": {
+            "__opaque": "ActiveModel::Error"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "opaque": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 53,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": {
+            "__sym": "tuning_pegs[0].pitch"
+          },
+          "value": {
+            "__sym": "tuning_pegs[0].pitch"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 54,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": {
+            "__sym": "not_a_number"
+          },
+          "value": {
+            "__sym": "not_a_number"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 55,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "is not a number",
+          "value": "is not a number",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 56,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": {
+            "__record": "Guitar",
+            "attributes": {
+              "id": 1,
+              "color": null
+            }
+          },
+          "value": {
+            "__record": "Guitar",
+            "attributes": {
+              "id": 1,
+              "color": null
+            }
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 9
+    },
+    {
+      "id": "test/cases/associations/nested_error_test.rb::AssociationsNestedErrorInNestedAttributesOrderTest#test_index_unaffected_by_reject_if",
+      "class": "AssociationsNestedErrorInNestedAttributesOrderTest",
+      "name": "test_index_unaffected_by_reject_if",
+      "line": 59,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 71,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": {
+            "__class": "ActiveRecord::Associations::NestedError"
+          },
+          "value": {
+            "__class": "ActiveRecord::Associations::NestedError"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"guitars\" DEFAULT VALUES RETURNING \"id\"",
+              "name": "#<Class:0x00007f690b140ca0> Create"
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            }
+          ],
+          "statements_volatile": true
+        },
+        {
+          "line": 72,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": {
+            "__sym": "tuning_pegs[1].pitch"
+          },
+          "value": {
+            "__sym": "tuning_pegs[1].pitch"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 73,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": {
+            "__sym": "not_a_number"
+          },
+          "value": {
+            "__sym": "not_a_number"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 74,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "is not a number",
+          "value": "is not a number",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 75,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": {
+            "__record": "Guitar",
+            "attributes": {
+              "id": 1,
+              "color": null
+            }
+          },
+          "value": {
+            "__record": "Guitar",
+            "attributes": {
+              "id": 1,
+              "color": null
+            }
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/associations/nested_error_test.rb::AssociationsNestedErrorInNestedAttributesOrderTest::AssociationsNestedErrorWithSingularAssociationTest#test_no_index_when_singular_association",
+      "class": "AssociationsNestedErrorInNestedAttributesOrderTest::AssociationsNestedErrorWithSingularAssociationTest",
+      "name": "test_no_index_when_singular_association",
+      "line": 97,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 106,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": {
+            "__class": "ActiveRecord::Associations::NestedError"
+          },
+          "value": {
+            "__class": "ActiveRecord::Associations::NestedError"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            }
+          ]
+        },
+        {
+          "line": 107,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": {
+            "__opaque": "ActiveModel::Error"
+          },
+          "value": {
+            "__opaque": "ActiveModel::Error"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "opaque": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 108,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": {
+            "__sym": "pet.name"
+          },
+          "value": {
+            "__sym": "pet.name"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 109,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": {
+            "__sym": "blank"
+          },
+          "value": {
+            "__sym": "blank"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 110,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "can't be blank",
+          "value": "can't be blank",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 111,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": {
+            "__record": "Owner",
+            "attributes": {
+              "owner_id": null,
+              "name": null,
+              "updated_at": null,
+              "happy_at": null,
+              "essay_id": null
+            }
+          },
+          "value": {
+            "__record": "Owner",
+            "attributes": {
+              "owner_id": null,
+              "name": null,
+              "updated_at": null,
+              "happy_at": null,
+              "essay_id": null
+            }
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 8
+    }
+  ],
+  "kind": "activerecord",
+  "adapter": "sqlite3",
+  "runs": 2
+}

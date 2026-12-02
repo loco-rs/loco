@@ -1,0 +1,1069 @@
+{
+  "file": "test/cases/migration/rename_table_test.rb",
+  "ruby": "3.3.6",
+  "activerecord": "8.1.4.1",
+  "tests": [
+    {
+      "id": "test/cases/migration/rename_table_test.rb::ActiveRecord::Migration::RenameTableTest#test_rename_table",
+      "class": "ActiveRecord::Migration::RenameTableTest",
+      "name": "test_rename_table",
+      "line": 43,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 48,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "http://www.foreverflying.com/octopus-black7.jpg",
+          "value": "http://www.foreverflying.com/octopus-black7.jpg",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "CREATE TABLE \"test_models\" (\"id\" integer PRIMARY KEY AUTOINCREMENT NOT NULL, \"created_at\" datetime(6), \"updated_at\" datetime(6))",
+              "name": null
+            },
+            {
+              "sql": "ALTER TABLE \"test_models\" ADD \"url\" varchar",
+              "name": null
+            },
+            {
+              "sql": "PRAGMA foreign_keys",
+              "name": null
+            },
+            {
+              "sql": "PRAGMA defer_foreign_keys",
+              "name": null
+            },
+            {
+              "sql": "PRAGMA defer_foreign_keys = ON",
+              "name": null
+            },
+            {
+              "sql": "PRAGMA foreign_keys = OFF",
+              "name": null
+            },
+            {
+              "sql": "BEGIN immediate TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "CREATE TEMPORARY TABLE \"atest_models\" (\"id\" integer PRIMARY KEY AUTOINCREMENT NOT NULL, \"created_at\" datetime(6), \"updated_at\" datetime(6), \"url\" varchar)",
+              "name": null
+            },
+            {
+              "sql": "INSERT INTO \"atest_models\" (\"id\",\"created_at\",\"updated_at\",\"url\")\n                     SELECT \"id\",\"created_at\",\"updated_at\",\"url\" FROM \"test_models\"",
+              "name": "SQL"
+            },
+            {
+              "sql": "DROP TABLE \"test_models\"",
+              "name": null
+            },
+            {
+              "sql": "CREATE TABLE \"test_models\" (\"id\" integer PRIMARY KEY AUTOINCREMENT NOT NULL, \"updated_at\" datetime(6), \"url\" varchar)",
+              "name": null
+            },
+            {
+              "sql": "INSERT INTO \"test_models\" (\"id\",\"updated_at\",\"url\")\n                     SELECT \"id\",\"updated_at\",\"url\" FROM \"atest_models\"",
+              "name": "SQL"
+            },
+            {
+              "sql": "DROP TABLE \"atest_models\"",
+              "name": null
+            },
+            {
+              "sql": "COMMIT TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "PRAGMA defer_foreign_keys = 0",
+              "name": null
+            },
+            {
+              "sql": "PRAGMA foreign_keys = 1",
+              "name": null
+            },
+            {
+              "sql": "PRAGMA foreign_keys",
+              "name": null
+            },
+            {
+              "sql": "PRAGMA defer_foreign_keys",
+              "name": null
+            },
+            {
+              "sql": "PRAGMA defer_foreign_keys = ON",
+              "name": null
+            },
+            {
+              "sql": "PRAGMA foreign_keys = OFF",
+              "name": null
+            },
+            {
+              "sql": "BEGIN immediate TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "CREATE TEMPORARY TABLE \"atest_models\" (\"id\" integer PRIMARY KEY AUTOINCREMENT NOT NULL, \"updated_at\" datetime(6), \"url\" varchar)",
+              "name": null
+            },
+            {
+              "sql": "INSERT INTO \"atest_models\" (\"id\",\"updated_at\",\"url\")\n                     SELECT \"id\",\"updated_at\",\"url\" FROM \"test_models\"",
+              "name": "SQL"
+            },
+            {
+              "sql": "DROP TABLE \"test_models\"",
+              "name": null
+            },
+            {
+              "sql": "CREATE TABLE \"test_models\" (\"id\" integer PRIMARY KEY AUTOINCREMENT NOT NULL, \"url\" varchar)",
+              "name": null
+            },
+            {
+              "sql": "INSERT INTO \"test_models\" (\"id\",\"url\")\n                     SELECT \"id\",\"url\" FROM \"atest_models\"",
+              "name": "SQL"
+            },
+            {
+              "sql": "DROP TABLE \"atest_models\"",
+              "name": null
+            },
+            {
+              "sql": "COMMIT TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "PRAGMA defer_foreign_keys = 0",
+              "name": null
+            },
+            {
+              "sql": "PRAGMA foreign_keys = 1",
+              "name": null
+            },
+            {
+              "sql": "ALTER TABLE \"test_models\" RENAME TO \"octopi\"",
+              "name": "SQL"
+            },
+            {
+              "sql": "INSERT INTO octopi (\"id\", \"url\") VALUES (1, 'http://www.foreverflying.com/octopus-black7.jpg')",
+              "name": null
+            },
+            {
+              "sql": "SELECT url FROM octopi WHERE id=1",
+              "name": null
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 39
+    },
+    {
+      "id": "test/cases/migration/rename_table_test.rb::ActiveRecord::Migration::RenameTableTest#test_rename_table_does_not_rename_custom_named_index",
+      "class": "ActiveRecord::Migration::RenameTableTest",
+      "name": "test_rename_table_does_not_rename_custom_named_index",
+      "line": 92,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 97,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [
+            "special_url_idx"
+          ],
+          "value": [
+            "special_url_idx"
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "CREATE TABLE \"test_models\" (\"id\" integer PRIMARY KEY AUTOINCREMENT NOT NULL, \"created_at\" datetime(6), \"updated_at\" datetime(6))",
+              "name": null
+            },
+            {
+              "sql": "ALTER TABLE \"test_models\" ADD \"url\" varchar",
+              "name": null
+            },
+            {
+              "sql": "PRAGMA foreign_keys",
+              "name": null
+            },
+            {
+              "sql": "PRAGMA defer_foreign_keys",
+              "name": null
+            },
+            {
+              "sql": "PRAGMA defer_foreign_keys = ON",
+              "name": null
+            },
+            {
+              "sql": "PRAGMA foreign_keys = OFF",
+              "name": null
+            },
+            {
+              "sql": "BEGIN immediate TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "CREATE TEMPORARY TABLE \"atest_models\" (\"id\" integer PRIMARY KEY AUTOINCREMENT NOT NULL, \"created_at\" datetime(6), \"updated_at\" datetime(6), \"url\" varchar)",
+              "name": null
+            },
+            {
+              "sql": "INSERT INTO \"atest_models\" (\"id\",\"created_at\",\"updated_at\",\"url\")\n                     SELECT \"id\",\"created_at\",\"updated_at\",\"url\" FROM \"test_models\"",
+              "name": "SQL"
+            },
+            {
+              "sql": "DROP TABLE \"test_models\"",
+              "name": null
+            },
+            {
+              "sql": "CREATE TABLE \"test_models\" (\"id\" integer PRIMARY KEY AUTOINCREMENT NOT NULL, \"updated_at\" datetime(6), \"url\" varchar)",
+              "name": null
+            },
+            {
+              "sql": "INSERT INTO \"test_models\" (\"id\",\"updated_at\",\"url\")\n                     SELECT \"id\",\"updated_at\",\"url\" FROM \"atest_models\"",
+              "name": "SQL"
+            },
+            {
+              "sql": "DROP TABLE \"atest_models\"",
+              "name": null
+            },
+            {
+              "sql": "COMMIT TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "PRAGMA defer_foreign_keys = 0",
+              "name": null
+            },
+            {
+              "sql": "PRAGMA foreign_keys = 1",
+              "name": null
+            },
+            {
+              "sql": "PRAGMA foreign_keys",
+              "name": null
+            },
+            {
+              "sql": "PRAGMA defer_foreign_keys",
+              "name": null
+            },
+            {
+              "sql": "PRAGMA defer_foreign_keys = ON",
+              "name": null
+            },
+            {
+              "sql": "PRAGMA foreign_keys = OFF",
+              "name": null
+            },
+            {
+              "sql": "BEGIN immediate TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "CREATE TEMPORARY TABLE \"atest_models\" (\"id\" integer PRIMARY KEY AUTOINCREMENT NOT NULL, \"updated_at\" datetime(6), \"url\" varchar)",
+              "name": null
+            },
+            {
+              "sql": "INSERT INTO \"atest_models\" (\"id\",\"updated_at\",\"url\")\n                     SELECT \"id\",\"updated_at\",\"url\" FROM \"test_models\"",
+              "name": "SQL"
+            },
+            {
+              "sql": "DROP TABLE \"test_models\"",
+              "name": null
+            },
+            {
+              "sql": "CREATE TABLE \"test_models\" (\"id\" integer PRIMARY KEY AUTOINCREMENT NOT NULL, \"url\" varchar)",
+              "name": null
+            },
+            {
+              "sql": "INSERT INTO \"test_models\" (\"id\",\"url\")\n                     SELECT \"id\",\"url\" FROM \"atest_models\"",
+              "name": "SQL"
+            },
+            {
+              "sql": "DROP TABLE \"atest_models\"",
+              "name": null
+            },
+            {
+              "sql": "COMMIT TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "PRAGMA defer_foreign_keys = 0",
+              "name": null
+            },
+            {
+              "sql": "PRAGMA foreign_keys = 1",
+              "name": null
+            },
+            {
+              "sql": "CREATE INDEX \"special_url_idx\" ON \"test_models\" (\"url\")",
+              "name": null
+            },
+            {
+              "sql": "ALTER TABLE \"test_models\" RENAME TO \"octopi\"",
+              "name": "SQL"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 46
+    },
+    {
+      "id": "test/cases/migration/rename_table_test.rb::ActiveRecord::Migration::RenameTableTest#test_rename_table_raises_for_long_table_names",
+      "class": "ActiveRecord::Migration::RenameTableTest",
+      "name": "test_rename_table_raises_for_long_table_names",
+      "line": 51,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 56,
+          "occurrence": 0,
+          "kind": "assert_raises",
+          "expected": {
+            "args": [
+              {
+                "__class": "ArgumentError"
+              }
+            ]
+          },
+          "value": {
+            "__exception": "ArgumentError",
+            "message": "Table name 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa' is too long (65 characters); the limit is 64 characters"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "CREATE TABLE \"test_models\" (\"id\" integer PRIMARY KEY AUTOINCREMENT NOT NULL, \"created_at\" datetime(6), \"updated_at\" datetime(6))",
+              "name": null
+            },
+            {
+              "sql": "ALTER TABLE \"test_models\" ADD \"url\" varchar",
+              "name": null
+            },
+            {
+              "sql": "PRAGMA foreign_keys",
+              "name": null
+            },
+            {
+              "sql": "PRAGMA defer_foreign_keys",
+              "name": null
+            },
+            {
+              "sql": "PRAGMA defer_foreign_keys = ON",
+              "name": null
+            },
+            {
+              "sql": "PRAGMA foreign_keys = OFF",
+              "name": null
+            },
+            {
+              "sql": "BEGIN immediate TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "CREATE TEMPORARY TABLE \"atest_models\" (\"id\" integer PRIMARY KEY AUTOINCREMENT NOT NULL, \"created_at\" datetime(6), \"updated_at\" datetime(6), \"url\" varchar)",
+              "name": null
+            },
+            {
+              "sql": "INSERT INTO \"atest_models\" (\"id\",\"created_at\",\"updated_at\",\"url\")\n                     SELECT \"id\",\"created_at\",\"updated_at\",\"url\" FROM \"test_models\"",
+              "name": "SQL"
+            },
+            {
+              "sql": "DROP TABLE \"test_models\"",
+              "name": null
+            },
+            {
+              "sql": "CREATE TABLE \"test_models\" (\"id\" integer PRIMARY KEY AUTOINCREMENT NOT NULL, \"updated_at\" datetime(6), \"url\" varchar)",
+              "name": null
+            },
+            {
+              "sql": "INSERT INTO \"test_models\" (\"id\",\"updated_at\",\"url\")\n                     SELECT \"id\",\"updated_at\",\"url\" FROM \"atest_models\"",
+              "name": "SQL"
+            },
+            {
+              "sql": "DROP TABLE \"atest_models\"",
+              "name": null
+            },
+            {
+              "sql": "COMMIT TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "PRAGMA defer_foreign_keys = 0",
+              "name": null
+            },
+            {
+              "sql": "PRAGMA foreign_keys = 1",
+              "name": null
+            },
+            {
+              "sql": "PRAGMA foreign_keys",
+              "name": null
+            },
+            {
+              "sql": "PRAGMA defer_foreign_keys",
+              "name": null
+            },
+            {
+              "sql": "PRAGMA defer_foreign_keys = ON",
+              "name": null
+            },
+            {
+              "sql": "PRAGMA foreign_keys = OFF",
+              "name": null
+            },
+            {
+              "sql": "BEGIN immediate TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "CREATE TEMPORARY TABLE \"atest_models\" (\"id\" integer PRIMARY KEY AUTOINCREMENT NOT NULL, \"updated_at\" datetime(6), \"url\" varchar)",
+              "name": null
+            },
+            {
+              "sql": "INSERT INTO \"atest_models\" (\"id\",\"updated_at\",\"url\")\n                     SELECT \"id\",\"updated_at\",\"url\" FROM \"test_models\"",
+              "name": "SQL"
+            },
+            {
+              "sql": "DROP TABLE \"test_models\"",
+              "name": null
+            },
+            {
+              "sql": "CREATE TABLE \"test_models\" (\"id\" integer PRIMARY KEY AUTOINCREMENT NOT NULL, \"url\" varchar)",
+              "name": null
+            },
+            {
+              "sql": "INSERT INTO \"test_models\" (\"id\",\"url\")\n                     SELECT \"id\",\"url\" FROM \"atest_models\"",
+              "name": "SQL"
+            },
+            {
+              "sql": "DROP TABLE \"atest_models\"",
+              "name": null
+            },
+            {
+              "sql": "COMMIT TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "PRAGMA defer_foreign_keys = 0",
+              "name": null
+            },
+            {
+              "sql": "PRAGMA foreign_keys = 1",
+              "name": null
+            }
+          ]
+        },
+        {
+          "line": 59,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "Table name 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa' is too long (65 characters); the limit is 64 characters",
+          "value": "Table name 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa' is too long (65 characters); the limit is 64 characters",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 62,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": true,
+          "passed": true,
+          "statements": [
+            {
+              "sql": "ALTER TABLE \"test_models\" RENAME TO \"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\"",
+              "name": "SQL"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 41
+    },
+    {
+      "id": "test/cases/migration/rename_table_test.rb::ActiveRecord::Migration::RenameTableTest#test_rename_table_should_work_with_reserved_words",
+      "class": "ActiveRecord::Migration::RenameTableTest",
+      "name": "test_rename_table_should_work_with_reserved_words",
+      "line": 24,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 35,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "http://rubyonrails.com",
+          "value": "http://rubyonrails.com",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "CREATE TABLE \"test_models\" (\"id\" integer PRIMARY KEY AUTOINCREMENT NOT NULL, \"created_at\" datetime(6), \"updated_at\" datetime(6))",
+              "name": null
+            },
+            {
+              "sql": "ALTER TABLE \"test_models\" ADD \"url\" varchar",
+              "name": null
+            },
+            {
+              "sql": "PRAGMA foreign_keys",
+              "name": null
+            },
+            {
+              "sql": "PRAGMA defer_foreign_keys",
+              "name": null
+            },
+            {
+              "sql": "PRAGMA defer_foreign_keys = ON",
+              "name": null
+            },
+            {
+              "sql": "PRAGMA foreign_keys = OFF",
+              "name": null
+            },
+            {
+              "sql": "BEGIN immediate TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "CREATE TEMPORARY TABLE \"atest_models\" (\"id\" integer PRIMARY KEY AUTOINCREMENT NOT NULL, \"created_at\" datetime(6), \"updated_at\" datetime(6), \"url\" varchar)",
+              "name": null
+            },
+            {
+              "sql": "INSERT INTO \"atest_models\" (\"id\",\"created_at\",\"updated_at\",\"url\")\n                     SELECT \"id\",\"created_at\",\"updated_at\",\"url\" FROM \"test_models\"",
+              "name": "SQL"
+            },
+            {
+              "sql": "DROP TABLE \"test_models\"",
+              "name": null
+            },
+            {
+              "sql": "CREATE TABLE \"test_models\" (\"id\" integer PRIMARY KEY AUTOINCREMENT NOT NULL, \"updated_at\" datetime(6), \"url\" varchar)",
+              "name": null
+            },
+            {
+              "sql": "INSERT INTO \"test_models\" (\"id\",\"updated_at\",\"url\")\n                     SELECT \"id\",\"updated_at\",\"url\" FROM \"atest_models\"",
+              "name": "SQL"
+            },
+            {
+              "sql": "DROP TABLE \"atest_models\"",
+              "name": null
+            },
+            {
+              "sql": "COMMIT TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "PRAGMA defer_foreign_keys = 0",
+              "name": null
+            },
+            {
+              "sql": "PRAGMA foreign_keys = 1",
+              "name": null
+            },
+            {
+              "sql": "PRAGMA foreign_keys",
+              "name": null
+            },
+            {
+              "sql": "PRAGMA defer_foreign_keys",
+              "name": null
+            },
+            {
+              "sql": "PRAGMA defer_foreign_keys = ON",
+              "name": null
+            },
+            {
+              "sql": "PRAGMA foreign_keys = OFF",
+              "name": null
+            },
+            {
+              "sql": "BEGIN immediate TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "CREATE TEMPORARY TABLE \"atest_models\" (\"id\" integer PRIMARY KEY AUTOINCREMENT NOT NULL, \"updated_at\" datetime(6), \"url\" varchar)",
+              "name": null
+            },
+            {
+              "sql": "INSERT INTO \"atest_models\" (\"id\",\"updated_at\",\"url\")\n                     SELECT \"id\",\"updated_at\",\"url\" FROM \"test_models\"",
+              "name": "SQL"
+            },
+            {
+              "sql": "DROP TABLE \"test_models\"",
+              "name": null
+            },
+            {
+              "sql": "CREATE TABLE \"test_models\" (\"id\" integer PRIMARY KEY AUTOINCREMENT NOT NULL, \"url\" varchar)",
+              "name": null
+            },
+            {
+              "sql": "INSERT INTO \"test_models\" (\"id\",\"url\")\n                     SELECT \"id\",\"url\" FROM \"atest_models\"",
+              "name": "SQL"
+            },
+            {
+              "sql": "DROP TABLE \"atest_models\"",
+              "name": null
+            },
+            {
+              "sql": "COMMIT TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "PRAGMA defer_foreign_keys = 0",
+              "name": null
+            },
+            {
+              "sql": "PRAGMA foreign_keys = 1",
+              "name": null
+            },
+            {
+              "sql": "ALTER TABLE \"references\" RENAME TO \"old_references\"",
+              "name": "SQL"
+            },
+            {
+              "sql": "ALTER TABLE \"test_models\" RENAME TO \"references\"",
+              "name": "SQL"
+            },
+            {
+              "sql": "INSERT INTO \"references\" (id, url) VALUES (123, 'http://rubyonrails.com')",
+              "name": null
+            },
+            {
+              "sql": "SELECT url FROM \"references\" WHERE id=123",
+              "name": null
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 3,
+      "schema_queries": 41
+    },
+    {
+      "id": "test/cases/migration/rename_table_test.rb::ActiveRecord::Migration::RenameTableTest#test_rename_table_with_an_index",
+      "class": "ActiveRecord::Migration::RenameTableTest",
+      "name": "test_rename_table_with_an_index",
+      "line": 67,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 74,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "http://www.foreverflying.com/octopus-black7.jpg",
+          "value": "http://www.foreverflying.com/octopus-black7.jpg",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "CREATE TABLE \"test_models\" (\"id\" integer PRIMARY KEY AUTOINCREMENT NOT NULL, \"created_at\" datetime(6), \"updated_at\" datetime(6))",
+              "name": null
+            },
+            {
+              "sql": "ALTER TABLE \"test_models\" ADD \"url\" varchar",
+              "name": null
+            },
+            {
+              "sql": "PRAGMA foreign_keys",
+              "name": null
+            },
+            {
+              "sql": "PRAGMA defer_foreign_keys",
+              "name": null
+            },
+            {
+              "sql": "PRAGMA defer_foreign_keys = ON",
+              "name": null
+            },
+            {
+              "sql": "PRAGMA foreign_keys = OFF",
+              "name": null
+            },
+            {
+              "sql": "BEGIN immediate TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "CREATE TEMPORARY TABLE \"atest_models\" (\"id\" integer PRIMARY KEY AUTOINCREMENT NOT NULL, \"created_at\" datetime(6), \"updated_at\" datetime(6), \"url\" varchar)",
+              "name": null
+            },
+            {
+              "sql": "INSERT INTO \"atest_models\" (\"id\",\"created_at\",\"updated_at\",\"url\")\n                     SELECT \"id\",\"created_at\",\"updated_at\",\"url\" FROM \"test_models\"",
+              "name": "SQL"
+            },
+            {
+              "sql": "DROP TABLE \"test_models\"",
+              "name": null
+            },
+            {
+              "sql": "CREATE TABLE \"test_models\" (\"id\" integer PRIMARY KEY AUTOINCREMENT NOT NULL, \"updated_at\" datetime(6), \"url\" varchar)",
+              "name": null
+            },
+            {
+              "sql": "INSERT INTO \"test_models\" (\"id\",\"updated_at\",\"url\")\n                     SELECT \"id\",\"updated_at\",\"url\" FROM \"atest_models\"",
+              "name": "SQL"
+            },
+            {
+              "sql": "DROP TABLE \"atest_models\"",
+              "name": null
+            },
+            {
+              "sql": "COMMIT TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "PRAGMA defer_foreign_keys = 0",
+              "name": null
+            },
+            {
+              "sql": "PRAGMA foreign_keys = 1",
+              "name": null
+            },
+            {
+              "sql": "PRAGMA foreign_keys",
+              "name": null
+            },
+            {
+              "sql": "PRAGMA defer_foreign_keys",
+              "name": null
+            },
+            {
+              "sql": "PRAGMA defer_foreign_keys = ON",
+              "name": null
+            },
+            {
+              "sql": "PRAGMA foreign_keys = OFF",
+              "name": null
+            },
+            {
+              "sql": "BEGIN immediate TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "CREATE TEMPORARY TABLE \"atest_models\" (\"id\" integer PRIMARY KEY AUTOINCREMENT NOT NULL, \"updated_at\" datetime(6), \"url\" varchar)",
+              "name": null
+            },
+            {
+              "sql": "INSERT INTO \"atest_models\" (\"id\",\"updated_at\",\"url\")\n                     SELECT \"id\",\"updated_at\",\"url\" FROM \"test_models\"",
+              "name": "SQL"
+            },
+            {
+              "sql": "DROP TABLE \"test_models\"",
+              "name": null
+            },
+            {
+              "sql": "CREATE TABLE \"test_models\" (\"id\" integer PRIMARY KEY AUTOINCREMENT NOT NULL, \"url\" varchar)",
+              "name": null
+            },
+            {
+              "sql": "INSERT INTO \"test_models\" (\"id\",\"url\")\n                     SELECT \"id\",\"url\" FROM \"atest_models\"",
+              "name": "SQL"
+            },
+            {
+              "sql": "DROP TABLE \"atest_models\"",
+              "name": null
+            },
+            {
+              "sql": "COMMIT TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "PRAGMA defer_foreign_keys = 0",
+              "name": null
+            },
+            {
+              "sql": "PRAGMA foreign_keys = 1",
+              "name": null
+            },
+            {
+              "sql": "CREATE INDEX \"index_test_models_on_url\" ON \"test_models\" (\"url\")",
+              "name": null
+            },
+            {
+              "sql": "ALTER TABLE \"test_models\" RENAME TO \"octopi\"",
+              "name": "SQL"
+            },
+            {
+              "sql": "CREATE INDEX \"index_octopi_on_url\" ON \"octopi\" (\"url\")",
+              "name": null
+            },
+            {
+              "sql": "DROP INDEX \"index_test_models_on_url\"",
+              "name": "SQL"
+            },
+            {
+              "sql": "INSERT INTO octopi (\"id\", \"url\") VALUES (1, 'http://www.foreverflying.com/octopus-black7.jpg')",
+              "name": null
+            },
+            {
+              "sql": "SELECT url FROM octopi WHERE id=1",
+              "name": null
+            }
+          ]
+        },
+        {
+          "line": 76,
+          "occurrence": 0,
+          "kind": "assert_includes",
+          "value": [
+            "url"
+          ],
+          "expected": "url",
+          "inner": [
+            {
+              "kind": "assert_operator",
+              "value": [
+                "url"
+              ]
+            },
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 77,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "index_octopi_on_url",
+          "value": "index_octopi_on_url",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        }
+      ],
+      "trailing_statements": 4,
+      "schema_queries": 52
+    },
+    {
+      "id": "test/cases/migration/rename_table_test.rb::ActiveRecord::Migration::RenameTableTest#test_rename_table_with_long_table_name_and_index",
+      "class": "ActiveRecord::Migration::RenameTableTest",
+      "name": "test_rename_table_with_long_table_name_and_index",
+      "line": 80,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 87,
+          "occurrence": 0,
+          "kind": "assert_includes",
+          "value": [
+            "url"
+          ],
+          "expected": "url",
+          "inner": [
+            {
+              "kind": "assert_operator",
+              "value": [
+                "url"
+              ]
+            },
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "CREATE TABLE \"test_models\" (\"id\" integer PRIMARY KEY AUTOINCREMENT NOT NULL, \"created_at\" datetime(6), \"updated_at\" datetime(6))",
+              "name": null
+            },
+            {
+              "sql": "ALTER TABLE \"test_models\" ADD \"url\" varchar",
+              "name": null
+            },
+            {
+              "sql": "PRAGMA foreign_keys",
+              "name": null
+            },
+            {
+              "sql": "PRAGMA defer_foreign_keys",
+              "name": null
+            },
+            {
+              "sql": "PRAGMA defer_foreign_keys = ON",
+              "name": null
+            },
+            {
+              "sql": "PRAGMA foreign_keys = OFF",
+              "name": null
+            },
+            {
+              "sql": "BEGIN immediate TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "CREATE TEMPORARY TABLE \"atest_models\" (\"id\" integer PRIMARY KEY AUTOINCREMENT NOT NULL, \"created_at\" datetime(6), \"updated_at\" datetime(6), \"url\" varchar)",
+              "name": null
+            },
+            {
+              "sql": "INSERT INTO \"atest_models\" (\"id\",\"created_at\",\"updated_at\",\"url\")\n                     SELECT \"id\",\"created_at\",\"updated_at\",\"url\" FROM \"test_models\"",
+              "name": "SQL"
+            },
+            {
+              "sql": "DROP TABLE \"test_models\"",
+              "name": null
+            },
+            {
+              "sql": "CREATE TABLE \"test_models\" (\"id\" integer PRIMARY KEY AUTOINCREMENT NOT NULL, \"updated_at\" datetime(6), \"url\" varchar)",
+              "name": null
+            },
+            {
+              "sql": "INSERT INTO \"test_models\" (\"id\",\"updated_at\",\"url\")\n                     SELECT \"id\",\"updated_at\",\"url\" FROM \"atest_models\"",
+              "name": "SQL"
+            },
+            {
+              "sql": "DROP TABLE \"atest_models\"",
+              "name": null
+            },
+            {
+              "sql": "COMMIT TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "PRAGMA defer_foreign_keys = 0",
+              "name": null
+            },
+            {
+              "sql": "PRAGMA foreign_keys = 1",
+              "name": null
+            },
+            {
+              "sql": "PRAGMA foreign_keys",
+              "name": null
+            },
+            {
+              "sql": "PRAGMA defer_foreign_keys",
+              "name": null
+            },
+            {
+              "sql": "PRAGMA defer_foreign_keys = ON",
+              "name": null
+            },
+            {
+              "sql": "PRAGMA foreign_keys = OFF",
+              "name": null
+            },
+            {
+              "sql": "BEGIN immediate TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "CREATE TEMPORARY TABLE \"atest_models\" (\"id\" integer PRIMARY KEY AUTOINCREMENT NOT NULL, \"updated_at\" datetime(6), \"url\" varchar)",
+              "name": null
+            },
+            {
+              "sql": "INSERT INTO \"atest_models\" (\"id\",\"updated_at\",\"url\")\n                     SELECT \"id\",\"updated_at\",\"url\" FROM \"test_models\"",
+              "name": "SQL"
+            },
+            {
+              "sql": "DROP TABLE \"test_models\"",
+              "name": null
+            },
+            {
+              "sql": "CREATE TABLE \"test_models\" (\"id\" integer PRIMARY KEY AUTOINCREMENT NOT NULL, \"url\" varchar)",
+              "name": null
+            },
+            {
+              "sql": "INSERT INTO \"test_models\" (\"id\",\"url\")\n                     SELECT \"id\",\"url\" FROM \"atest_models\"",
+              "name": "SQL"
+            },
+            {
+              "sql": "DROP TABLE \"atest_models\"",
+              "name": null
+            },
+            {
+              "sql": "COMMIT TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "PRAGMA defer_foreign_keys = 0",
+              "name": null
+            },
+            {
+              "sql": "PRAGMA foreign_keys = 1",
+              "name": null
+            },
+            {
+              "sql": "CREATE INDEX \"index_test_models_on_url\" ON \"test_models\" (\"url\")",
+              "name": null
+            },
+            {
+              "sql": "ALTER TABLE \"test_models\" RENAME TO \"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\"",
+              "name": "SQL"
+            },
+            {
+              "sql": "CREATE INDEX \"idx_on_url_4cb2ba9721\" ON \"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\" (\"url\")",
+              "name": null
+            },
+            {
+              "sql": "DROP INDEX \"index_test_models_on_url\"",
+              "name": "SQL"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 4,
+      "schema_queries": 52
+    }
+  ],
+  "kind": "activerecord",
+  "adapter": "sqlite3",
+  "runs": 2
+}

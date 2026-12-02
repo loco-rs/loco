@@ -1,0 +1,63 @@
+{
+  "set": "aircrafts",
+  "model_class": "Aircraft",
+  "table": "aircraft",
+  "labels": {
+    "no_manufactured_at": 398851060,
+    "no_wheels": 322662132
+  },
+  "tables": [
+    {
+      "table": "aircraft",
+      "primary_key": [
+        "id"
+      ],
+      "columns": [
+        {
+          "name": "id",
+          "sql_type": "INTEGER",
+          "null": false
+        },
+        {
+          "name": "name",
+          "sql_type": "varchar",
+          "null": true
+        },
+        {
+          "name": "wheels_count",
+          "sql_type": "INTEGER",
+          "null": false
+        },
+        {
+          "name": "wheels_owned_at",
+          "sql_type": "datetime(6)",
+          "null": true
+        },
+        {
+          "name": "manufactured_at",
+          "sql_type": "datetime(6)",
+          "null": true
+        }
+      ],
+      "rows": [
+        {
+          "id": 322662132,
+          "name": "boeing-with-no-wheels",
+          "wheels_count": 0,
+          "wheels_owned_at": null,
+          "manufactured_at": "2024-01-01T00:00:00.000000Z"
+        },
+        {
+          "id": 398851060,
+          "name": "boeing-with-no-manufactured-at",
+          "wheels_count": 2,
+          "wheels_owned_at": null,
+          "manufactured_at": "2026-12-02T17:00:29.000000Z"
+        }
+      ],
+      "volatile_columns": [
+        "manufactured_at"
+      ]
+    }
+  ]
+}

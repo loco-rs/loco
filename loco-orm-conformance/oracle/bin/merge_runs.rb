@@ -19,7 +19,21 @@ b_tests = b["tests"].to_h { |t| [t["id"], t] }
 
 # The part of an item that must be equal across runs.
 def comparable(item)
-  item.reject { |k, _| %w[volatile statements_volatile].include?(k) }
+  item.reject { |k, _| %w[volatile volatile_paths statements_volatile].include?(k) }
+end
+
+# JSON paths (as "value.attributes.updated_at") where two values differ, so a
+# consumer can still check the stable parts of a volatile value.
+def diff_paths(x, y, path = "", out = [])
+  return out if out.size >= 20
+  if x.is_a?(Hash) && y.is_a?(Hash) && x.keys.sort == y.keys.sort
+    x.each_key { |k| diff_paths(x[k], y[k], path.empty? ? k.to_s : "#{path}.#{k}", out) }
+  elsif x.is_a?(Array) && y.is_a?(Array) && x.size == y.size
+    x.each_index { |i| diff_paths(x[i], y[i], "#{path}[#{i}]", out) }
+  elsif x != y
+    out << path
+  end
+  out
 end
 
 def item_key(item)
@@ -48,7 +62,10 @@ a["tests"].each do |t|
       sb = o["statements"]
       ia = comparable(item).reject { |k, _| k == "statements" }
       ib = comparable(o).reject { |k, _| k == "statements" }
-      item["volatile"] = true if ia != ib
+      if ia != ib
+        item["volatile"] = true
+        item["volatile_paths"] = diff_paths(ia, ib)
+      end
       item["statements_volatile"] = true if sa != sb
     end
   end

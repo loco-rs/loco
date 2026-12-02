@@ -1,0 +1,83 @@
+{
+  "set": "encrypted_book_with_json",
+  "model_class": "EncryptedBookWithJson",
+  "table": "encrypted_books",
+  "labels": {
+    "pickaxe": 1063381865
+  },
+  "tables": [
+    {
+      "table": "encrypted_books",
+      "primary_key": [
+        "id"
+      ],
+      "columns": [
+        {
+          "name": "id",
+          "sql_type": "INTEGER",
+          "null": false
+        },
+        {
+          "name": "author_id",
+          "sql_type": "INTEGER",
+          "null": true
+        },
+        {
+          "name": "format",
+          "sql_type": "varchar",
+          "null": true
+        },
+        {
+          "name": "name",
+          "sql_type": "varchar(1024)",
+          "null": true
+        },
+        {
+          "name": "original_name",
+          "sql_type": "varchar",
+          "null": true
+        },
+        {
+          "name": "logo",
+          "sql_type": "BLOB",
+          "null": true
+        },
+        {
+          "name": "metadata",
+          "sql_type": "json",
+          "null": true
+        },
+        {
+          "name": "created_at",
+          "sql_type": "datetime(6)",
+          "null": true
+        },
+        {
+          "name": "updated_at",
+          "sql_type": "datetime(6)",
+          "null": true
+        }
+      ],
+      "rows": [
+        {
+          "id": 1063381865,
+          "author_id": 1,
+          "format": null,
+          "name": "Programming Ruby",
+          "original_name": null,
+          "logo": null,
+          "metadata": {
+            "pages": 448,
+            "edition": 4
+          },
+          "created_at": "2026-12-02T17:00:33.444675Z",
+          "updated_at": "2026-12-02T17:00:33.444675Z"
+        }
+      ],
+      "volatile_columns": [
+        "created_at",
+        "updated_at"
+      ]
+    }
+  ]
+}

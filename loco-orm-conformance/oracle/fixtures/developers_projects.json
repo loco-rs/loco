@@ -1,0 +1,68 @@
+{
+  "set": "developers_projects",
+  "model_class": null,
+  "table": {
+    "__sym": "developers_projects"
+  },
+  "tables": [
+    {
+      "table": {
+        "__sym": "developers_projects"
+      },
+      "primary_key": [
+
+      ],
+      "columns": [
+        {
+          "name": "developer_id",
+          "sql_type": "INTEGER",
+          "null": false
+        },
+        {
+          "name": "project_id",
+          "sql_type": "INTEGER",
+          "null": false
+        },
+        {
+          "name": "joined_on",
+          "sql_type": "date",
+          "null": true
+        },
+        {
+          "name": "access_level",
+          "sql_type": "INTEGER",
+          "null": true
+        }
+      ],
+      "rows": [
+        {
+          "developer_id": 1,
+          "project_id": 1,
+          "joined_on": "2004-10-10",
+          "access_level": 1
+        },
+        {
+          "developer_id": 1,
+          "project_id": 2,
+          "joined_on": "2004-10-10",
+          "access_level": 1
+        },
+        {
+          "developer_id": 2,
+          "project_id": 1,
+          "joined_on": null,
+          "access_level": 1
+        },
+        {
+          "developer_id": 11,
+          "project_id": 1,
+          "joined_on": null,
+          "access_level": 1
+        }
+      ],
+      "volatile_columns": [
+
+      ]
+    }
+  ]
+}

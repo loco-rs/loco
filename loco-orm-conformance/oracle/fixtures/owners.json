@@ -1,0 +1,63 @@
+{
+  "set": "owners",
+  "model_class": "Owner",
+  "table": "owners",
+  "labels": {
+    "ashley": 2,
+    "blackbeard": 1
+  },
+  "tables": [
+    {
+      "table": "owners",
+      "primary_key": [
+        "owner_id"
+      ],
+      "columns": [
+        {
+          "name": "owner_id",
+          "sql_type": "INTEGER",
+          "null": false
+        },
+        {
+          "name": "name",
+          "sql_type": "varchar",
+          "null": true
+        },
+        {
+          "name": "updated_at",
+          "sql_type": "datetime(6)",
+          "null": true
+        },
+        {
+          "name": "happy_at",
+          "sql_type": "datetime(6)",
+          "null": true
+        },
+        {
+          "name": "essay_id",
+          "sql_type": "varchar",
+          "null": true
+        }
+      ],
+      "rows": [
+        {
+          "owner_id": 1,
+          "name": "blackbeard",
+          "updated_at": "2026-12-02T17:00:33.528820Z",
+          "happy_at": "2150-10-10T16:00:00.000000Z",
+          "essay_id": "A Modest Proposal"
+        },
+        {
+          "owner_id": 2,
+          "name": "ashley",
+          "updated_at": "2026-12-02T17:00:33.528820Z",
+          "happy_at": null,
+          "essay_id": null
+        }
+      ],
+      "volatile_columns": [
+        "updated_at"
+      ]
+    }
+  ]
+}

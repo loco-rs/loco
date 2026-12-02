@@ -1,0 +1,112 @@
+{
+  "set": "admin/users",
+  "model_class": "Admin::User",
+  "table": "admin_users",
+  "labels": {
+    "david": 127326141,
+    "jamis": 721854606
+  },
+  "tables": [
+    {
+      "table": "admin_users",
+      "primary_key": [
+        "id"
+      ],
+      "columns": [
+        {
+          "name": "id",
+          "sql_type": "INTEGER",
+          "null": false
+        },
+        {
+          "name": "name",
+          "sql_type": "varchar",
+          "null": true
+        },
+        {
+          "name": "settings",
+          "sql_type": "varchar(1024)",
+          "null": true
+        },
+        {
+          "name": "parent",
+          "sql_type": "varchar(1024)",
+          "null": true
+        },
+        {
+          "name": "spouse",
+          "sql_type": "varchar(1024)",
+          "null": true
+        },
+        {
+          "name": "configs",
+          "sql_type": "varchar(1024)",
+          "null": true
+        },
+        {
+          "name": "preferences",
+          "sql_type": "varchar(1024)",
+          "null": true
+        },
+        {
+          "name": "json_data",
+          "sql_type": "varchar(1024)",
+          "null": true
+        },
+        {
+          "name": "json_data_empty",
+          "sql_type": "varchar(1024)",
+          "null": true
+        },
+        {
+          "name": "params",
+          "sql_type": "TEXT",
+          "null": true
+        },
+        {
+          "name": "account_id",
+          "sql_type": "INTEGER",
+          "null": true
+        },
+        {
+          "name": "json_options",
+          "sql_type": "json",
+          "null": true
+        }
+      ],
+      "rows": [
+        {
+          "id": 127326141,
+          "name": "David",
+          "settings": null,
+          "parent": null,
+          "spouse": null,
+          "configs": null,
+          "preferences": "",
+          "json_data": null,
+          "json_data_empty": "",
+          "params": null,
+          "account_id": 330255392,
+          "json_options": null
+        },
+        {
+          "id": 721854606,
+          "name": "Jamis",
+          "settings": "---\n:symbol: symbol\nstring: string\n",
+          "parent": null,
+          "spouse": null,
+          "configs": null,
+          "preferences": "",
+          "json_data": null,
+          "json_data_empty": "",
+          "params": null,
+          "account_id": 330255392,
+          "json_options": null
+        }
+      ],
+      "volatile_columns": [
+
+      ]
+    }
+  ]
+}

@@ -1,0 +1,42 @@
+{
+  "set": "zines",
+  "model_class": "Zine",
+  "table": "zines",
+  "labels": {
+    "going_out": 96939498,
+    "staying_in": 550984916
+  },
+  "tables": [
+    {
+      "table": "zines",
+      "primary_key": [
+        "id"
+      ],
+      "columns": [
+        {
+          "name": "id",
+          "sql_type": "INTEGER",
+          "null": false
+        },
+        {
+          "name": "title",
+          "sql_type": "varchar",
+          "null": true
+        }
+      ],
+      "rows": [
+        {
+          "id": 96939498,
+          "title": "Outdoor Pursuits 2k+8"
+        },
+        {
+          "id": 550984916,
+          "title": "Staying in '08"
+        }
+      ],
+      "volatile_columns": [
+
+      ]
+    }
+  ]
+}

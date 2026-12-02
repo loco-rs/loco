@@ -1,0 +1,228 @@
+{
+  "set": "companies",
+  "model_class": "Company",
+  "table": "companies",
+  "labels": {
+    "a_third_client": 10,
+    "another_client": 5,
+    "another_firm": 4,
+    "another_first_firm_client": 11,
+    "first_client": 2,
+    "first_firm": 1,
+    "jadedpixel": 8,
+    "leetsoft": 7,
+    "odegy": 9,
+    "rails_core": 6,
+    "recursive_association_fk": 15,
+    "second_client": 3
+  },
+  "tables": [
+    {
+      "table": "companies",
+      "primary_key": [
+        "id"
+      ],
+      "columns": [
+        {
+          "name": "id",
+          "sql_type": "INTEGER",
+          "null": false
+        },
+        {
+          "name": "type",
+          "sql_type": "varchar",
+          "null": true
+        },
+        {
+          "name": "firm_id",
+          "sql_type": "INTEGER",
+          "null": true
+        },
+        {
+          "name": "firm_name",
+          "sql_type": "varchar",
+          "null": true
+        },
+        {
+          "name": "name",
+          "sql_type": "varchar",
+          "null": true
+        },
+        {
+          "name": "client_of",
+          "sql_type": "bigint",
+          "null": true
+        },
+        {
+          "name": "rating",
+          "sql_type": "bigint",
+          "null": true
+        },
+        {
+          "name": "account_id",
+          "sql_type": "INTEGER",
+          "null": true
+        },
+        {
+          "name": "description",
+          "sql_type": "varchar",
+          "null": true
+        },
+        {
+          "name": "status",
+          "sql_type": "INTEGER",
+          "null": true
+        }
+      ],
+      "rows": [
+        {
+          "id": 1,
+          "type": "Firm",
+          "firm_id": 1,
+          "firm_name": null,
+          "name": "37signals",
+          "client_of": null,
+          "rating": 1,
+          "account_id": null,
+          "description": "",
+          "status": 0
+        },
+        {
+          "id": 2,
+          "type": "Client",
+          "firm_id": 1,
+          "firm_name": "37signals",
+          "name": "Summit",
+          "client_of": 2,
+          "rating": 1,
+          "account_id": null,
+          "description": "",
+          "status": 0
+        },
+        {
+          "id": 3,
+          "type": "Client",
+          "firm_id": 1,
+          "firm_name": null,
+          "name": "Microsoft",
+          "client_of": 1,
+          "rating": 1,
+          "account_id": null,
+          "description": "",
+          "status": 0
+        },
+        {
+          "id": 4,
+          "type": "Firm",
+          "firm_id": null,
+          "firm_name": null,
+          "name": "Flamboyant Software",
+          "client_of": null,
+          "rating": 1,
+          "account_id": null,
+          "description": "",
+          "status": 0
+        },
+        {
+          "id": 5,
+          "type": "Client",
+          "firm_id": 4,
+          "firm_name": null,
+          "name": "Ex Nihilo",
+          "client_of": 4,
+          "rating": 1,
+          "account_id": null,
+          "description": "",
+          "status": 0
+        },
+        {
+          "id": 6,
+          "type": "DependentFirm",
+          "firm_id": null,
+          "firm_name": null,
+          "name": "RailsCore",
+          "client_of": null,
+          "rating": 1,
+          "account_id": null,
+          "description": "",
+          "status": 0
+        },
+        {
+          "id": 7,
+          "type": null,
+          "firm_id": null,
+          "firm_name": null,
+          "name": "Leetsoft",
+          "client_of": 6,
+          "rating": 1,
+          "account_id": null,
+          "description": "",
+          "status": 0
+        },
+        {
+          "id": 8,
+          "type": null,
+          "firm_id": null,
+          "firm_name": null,
+          "name": "Jadedpixel",
+          "client_of": 6,
+          "rating": 1,
+          "account_id": null,
+          "description": "",
+          "status": 0
+        },
+        {
+          "id": 9,
+          "type": "ExclusivelyDependentFirm",
+          "firm_id": null,
+          "firm_name": null,
+          "name": "Odegy",
+          "client_of": null,
+          "rating": 1,
+          "account_id": null,
+          "description": "",
+          "status": 0
+        },
+        {
+          "id": 10,
+          "type": "Client",
+          "firm_id": 4,
+          "firm_name": null,
+          "name": "Ex Nihilo Part Deux",
+          "client_of": 4,
+          "rating": 1,
+          "account_id": null,
+          "description": "",
+          "status": 0
+        },
+        {
+          "id": 11,
+          "type": "Client",
+          "firm_id": 1,
+          "firm_name": "37signals",
+          "name": "Apex",
+          "client_of": 1,
+          "rating": 1,
+          "account_id": null,
+          "description": "",
+          "status": 0
+        },
+        {
+          "id": 15,
+          "type": "Firm",
+          "firm_id": null,
+          "firm_name": null,
+          "name": "RVshare",
+          "client_of": null,
+          "rating": 1,
+          "account_id": null,
+          "description": "",
+          "status": 0
+        }
+      ],
+      "volatile_columns": [
+
+      ]
+    }
+  ]
+}

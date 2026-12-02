@@ -1,0 +1,55 @@
+{
+  "set": "clubs",
+  "model_class": "Club",
+  "table": "clubs",
+  "labels": {
+    "boring_club": 1068705287,
+    "moustache_club": 828473226,
+    "outrageous_club": 818171476
+  },
+  "tables": [
+    {
+      "table": "clubs",
+      "primary_key": [
+        "id"
+      ],
+      "columns": [
+        {
+          "name": "id",
+          "sql_type": "INTEGER",
+          "null": false
+        },
+        {
+          "name": "name",
+          "sql_type": "varchar",
+          "null": true
+        },
+        {
+          "name": "category_id",
+          "sql_type": "INTEGER",
+          "null": true
+        }
+      ],
+      "rows": [
+        {
+          "id": 818171476,
+          "name": "Skull and bones",
+          "category_id": 2
+        },
+        {
+          "id": 828473226,
+          "name": "Moustache and Eyebrow Fancier Club",
+          "category_id": null
+        },
+        {
+          "id": 1068705287,
+          "name": "Banana appreciation society",
+          "category_id": 1
+        }
+      ],
+      "volatile_columns": [
+
+      ]
+    }
+  ]
+}

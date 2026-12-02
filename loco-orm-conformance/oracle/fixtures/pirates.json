@@ -1,0 +1,6 @@
+{
+  "set": "pirates",
+  "model_class": "Pirate",
+  "table": "pirates",
+  "error": "ArgumentError: comparison of Array with Array failed"
+}

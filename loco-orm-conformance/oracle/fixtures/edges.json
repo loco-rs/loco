@@ -1,0 +1,46 @@
+{
+  "set": "edges",
+  "model_class": "Edge",
+  "table": "edges",
+  "tables": [
+    {
+      "table": "edges",
+      "primary_key": [
+
+      ],
+      "columns": [
+        {
+          "name": "source_id",
+          "sql_type": "INTEGER",
+          "null": false
+        },
+        {
+          "name": "sink_id",
+          "sql_type": "INTEGER",
+          "null": false
+        }
+      ],
+      "rows": [
+        {
+          "source_id": 1,
+          "sink_id": 2
+        },
+        {
+          "source_id": 2,
+          "sink_id": 3
+        },
+        {
+          "source_id": 3,
+          "sink_id": 4
+        },
+        {
+          "source_id": 4,
+          "sink_id": 5
+        }
+      ],
+      "volatile_columns": [
+
+      ]
+    }
+  ]
+}

@@ -91,7 +91,8 @@ module Oracle
     def ser(v, depth = 0)
       return { "__opaque" => "depth" } if depth > 8
       case v
-      when nil, true, false, Integer, String then v
+      when nil, true, false, Integer then v
+      when String then ser_string(v)
       when Float
         v.finite? ? v : { "__float" => v.to_s }
       when Symbol then { "__sym" => v.to_s }
@@ -111,6 +112,21 @@ module Oracle
       end
     end
 
+    # Strings that are valid UTF-8 (or plain ASCII) pass through; binary data
+    # (BLOB columns, non-UTF-8 bytes) becomes {"__binary": base64}.
+    def ser_string(v)
+      return v if v.encoding == Encoding::UTF_8 && v.valid_encoding?
+      return v.dup.force_encoding(Encoding::UTF_8) if v.ascii_only?
+      if v.encoding != Encoding::BINARY && v.valid_encoding?
+        begin
+          return v.encode(Encoding::UTF_8)
+        rescue EncodingError
+          nil
+        end
+      end
+      { "__binary" => [v].pack("m0") }
+    end
+
     def ser_other(v, depth)
       if defined?(ActiveSupport::TimeWithZone) && v.is_a?(ActiveSupport::TimeWithZone)
         v.utc.iso8601(6)
@@ -118,11 +134,6 @@ module Oracle
         { "__duration" => v.iso8601 }
       elsif defined?(ActiveRecord::Base) && v.is_a?(ActiveRecord::Base)
         { "__record" => v.class.name, "attributes" => ser(v.attributes, depth + 1) }
-      elsif defined?(ActiveRecord::Relation) && v.is_a?(ActiveRecord::Relation)
-        # A relation compared by value is compared through its records.
-        { "__relation" => v.klass.name, "records" => ser(v.to_a, depth + 1) }
-      elsif defined?(ActiveRecord::Associations::CollectionProxy) && v.is_a?(ActiveRecord::Associations::CollectionProxy)
-        { "__relation" => v.klass.name, "records" => ser(v.to_a, depth + 1) }
       elsif defined?(ActiveRecord::Result) && v.is_a?(ActiveRecord::Result)
         { "__result" => { "columns" => v.columns, "rows" => ser(v.rows, depth + 1) } }
       elsif defined?(ActiveModel::Errors) && v.is_a?(ActiveModel::Errors)
@@ -144,13 +155,24 @@ module Oracle
       end
     end
 
+    # Last line of defence before JSON: any string not routed through ser
+    # (SQL text, failure messages) is made JSON-safe the same way.
+    def scrub(v)
+      case v
+      when String then ser_string(v)
+      when Array then v.map { |x| scrub(x) }
+      when Hash then v.to_h { |k, x| [scrub(k).to_s, scrub(x)] }
+      else v
+      end
+    end
+
     def payload(file, tests, extra)
-      {
+      scrub({
         "file" => file,
         "ruby" => RUBY_VERSION,
         "activerecord" => (defined?(ActiveRecord::VERSION) ? ActiveRecord::VERSION::STRING : nil),
         "tests" => tests.sort_by { |t| t["id"] },
-      }.merge(extra)
+      }.merge(extra))
     end
 
     # One JSON file (ORACLE_FILE set), or one file per test file under the

@@ -1,0 +1,97 @@
+{
+  "set": "customers",
+  "model_class": "Customer",
+  "table": "customers",
+  "labels": {
+    "barney": 3,
+    "david": 1,
+    "mary": 4,
+    "zaphod": 2
+  },
+  "tables": [
+    {
+      "table": "customers",
+      "primary_key": [
+        "id"
+      ],
+      "columns": [
+        {
+          "name": "id",
+          "sql_type": "INTEGER",
+          "null": false
+        },
+        {
+          "name": "name",
+          "sql_type": "varchar",
+          "null": true
+        },
+        {
+          "name": "balance",
+          "sql_type": "INTEGER",
+          "null": true
+        },
+        {
+          "name": "address_street",
+          "sql_type": "varchar",
+          "null": true
+        },
+        {
+          "name": "address_city",
+          "sql_type": "varchar",
+          "null": true
+        },
+        {
+          "name": "address_country",
+          "sql_type": "varchar",
+          "null": true
+        },
+        {
+          "name": "gps_location",
+          "sql_type": "varchar",
+          "null": true
+        }
+      ],
+      "rows": [
+        {
+          "id": 1,
+          "name": "David",
+          "balance": 50,
+          "address_street": "Funny Street",
+          "address_city": "Scary Town",
+          "address_country": "Loony Land",
+          "gps_location": "35.544623640962634x-105.9309951055148"
+        },
+        {
+          "id": 2,
+          "name": "Zaphod",
+          "balance": 62,
+          "address_street": "Avenue Road",
+          "address_city": "Hamlet Town",
+          "address_country": "Nation Land",
+          "gps_location": null
+        },
+        {
+          "id": 3,
+          "name": "Barney Gumble",
+          "balance": 1,
+          "address_street": "Quiet Road",
+          "address_city": "Peaceful Town",
+          "address_country": "Tranquil Land",
+          "gps_location": null
+        },
+        {
+          "id": 4,
+          "name": "Mary",
+          "balance": 1,
+          "address_street": "Funny Street",
+          "address_city": "Peaceful Town",
+          "address_country": "Nation Land",
+          "gps_location": null
+        }
+      ],
+      "volatile_columns": [
+
+      ]
+    }
+  ]
+}

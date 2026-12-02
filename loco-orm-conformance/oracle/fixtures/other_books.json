@@ -1,0 +1,211 @@
+{
+  "set": "other_books",
+  "model_class": "Book",
+  "table": "books",
+  "labels": {
+    "awdr": 217747229,
+    "rfr": 630765853
+  },
+  "tables": [
+    {
+      "table": "books",
+      "primary_key": [
+        "id"
+      ],
+      "columns": [
+        {
+          "name": "id",
+          "sql_type": "INTEGER",
+          "null": false
+        },
+        {
+          "name": "author_id",
+          "sql_type": "INTEGER",
+          "null": true
+        },
+        {
+          "name": "format",
+          "sql_type": "varchar",
+          "null": true
+        },
+        {
+          "name": "format_record_id",
+          "sql_type": "INTEGER",
+          "null": true
+        },
+        {
+          "name": "format_record_type",
+          "sql_type": "varchar",
+          "null": true
+        },
+        {
+          "name": "name",
+          "sql_type": "varchar",
+          "null": true
+        },
+        {
+          "name": "status",
+          "sql_type": "INTEGER",
+          "null": true
+        },
+        {
+          "name": "last_read",
+          "sql_type": "INTEGER",
+          "null": true
+        },
+        {
+          "name": "nullable_status",
+          "sql_type": "INTEGER",
+          "null": true
+        },
+        {
+          "name": "language",
+          "sql_type": "INTEGER",
+          "null": true
+        },
+        {
+          "name": "author_visibility",
+          "sql_type": "INTEGER",
+          "null": true
+        },
+        {
+          "name": "illustrator_visibility",
+          "sql_type": "INTEGER",
+          "null": true
+        },
+        {
+          "name": "font_size",
+          "sql_type": "INTEGER",
+          "null": true
+        },
+        {
+          "name": "difficulty",
+          "sql_type": "INTEGER",
+          "null": true
+        },
+        {
+          "name": "rating",
+          "sql_type": "float",
+          "null": true
+        },
+        {
+          "name": "cover",
+          "sql_type": "varchar",
+          "null": true
+        },
+        {
+          "name": "symbol_status",
+          "sql_type": "varchar",
+          "null": true
+        },
+        {
+          "name": "isbn",
+          "sql_type": "varchar",
+          "null": true
+        },
+        {
+          "name": "external_id",
+          "sql_type": "varchar",
+          "null": true
+        },
+        {
+          "name": "original_name",
+          "sql_type": "varchar",
+          "null": true
+        },
+        {
+          "name": "published_on",
+          "sql_type": "datetime(6)",
+          "null": true
+        },
+        {
+          "name": "boolean_status",
+          "sql_type": "boolean",
+          "null": true
+        },
+        {
+          "name": "tags_count",
+          "sql_type": "INTEGER",
+          "null": true
+        },
+        {
+          "name": "created_at",
+          "sql_type": "datetime(6)",
+          "null": true
+        },
+        {
+          "name": "updated_at",
+          "sql_type": "datetime(6)",
+          "null": true
+        },
+        {
+          "name": "updated_on",
+          "sql_type": "date",
+          "null": true
+        }
+      ],
+      "rows": [
+        {
+          "id": 217747229,
+          "author_id": null,
+          "format": "paperback",
+          "format_record_id": null,
+          "format_record_type": null,
+          "name": "Agile Web Development with Rails",
+          "status": 2,
+          "last_read": 0,
+          "nullable_status": null,
+          "language": 0,
+          "author_visibility": 0,
+          "illustrator_visibility": 0,
+          "font_size": 0,
+          "difficulty": 0,
+          "rating": null,
+          "cover": "hard",
+          "symbol_status": "proposed",
+          "isbn": null,
+          "external_id": null,
+          "original_name": null,
+          "published_on": null,
+          "boolean_status": null,
+          "tags_count": 0,
+          "created_at": "2026-12-02T17:00:33.516026Z",
+          "updated_at": "2026-12-02T17:00:33.516026Z",
+          "updated_on": "2026-12-02"
+        },
+        {
+          "id": 630765853,
+          "author_id": null,
+          "format": "ebook",
+          "format_record_id": null,
+          "format_record_type": null,
+          "name": "Ruby for Rails",
+          "status": 2,
+          "last_read": 0,
+          "nullable_status": null,
+          "language": 0,
+          "author_visibility": 0,
+          "illustrator_visibility": 0,
+          "font_size": 0,
+          "difficulty": 0,
+          "rating": null,
+          "cover": "hard",
+          "symbol_status": "proposed",
+          "isbn": null,
+          "external_id": null,
+          "original_name": null,
+          "published_on": null,
+          "boolean_status": null,
+          "tags_count": 0,
+          "created_at": "2026-12-02T17:00:33.516026Z",
+          "updated_at": "2026-12-02T17:00:33.516026Z",
+          "updated_on": "2026-12-02"
+        }
+      ],
+      "volatile_columns": [
+        "created_at",
+        "updated_at"
+      ]
+    }
+  ]
+}
