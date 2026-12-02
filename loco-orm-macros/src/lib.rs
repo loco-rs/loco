@@ -633,8 +633,10 @@ impl<'a> Generator<'a> {
         let changes = self.changes();
         let loaded = self.loaded();
         let morphs = self.morph_enums();
+        let scope_key = self.scope_key();
         Ok(quote! {
             #model_impl
+            #scope_key
             #module
             #consts
             #new_shape
@@ -646,6 +648,68 @@ impl<'a> Generator<'a> {
 
     fn required(&self) -> Vec<&FieldInfo> {
         self.fields.iter().filter(|f| f.required()).collect()
+    }
+
+    // -- scope key and CTE shape (D71.1, D71.7) ---------------------------
+
+    /// `ScopeKey`: the table name's 64-bit FNV-1a hash as 32 base-4 digit types,
+    /// so `Cond<Self> & Cond<Self>` stays `Cond<Self>`. `Shaped`: the row type a
+    /// select must have to be this model's common table expression.
+    fn scope_key(&self) -> Tokens {
+        let p = quote!(::loco_orm::__private);
+        let model = self.model;
+        let mut hash: u64 = 0xcbf2_9ce4_8422_2325;
+        for byte in self.table.bytes() {
+            hash ^= u64::from(byte);
+            hash = hash.wrapping_mul(0x0100_0000_01b3);
+        }
+        let mut key = quote!(#p::End);
+        for n in 0..32 {
+            let digit = match (hash >> (2 * n)) & 3 {
+                0 => quote!(#p::Q0),
+                1 => quote!(#p::Q1),
+                2 => quote!(#p::Q2),
+                _ => quote!(#p::Q3),
+            };
+            key = quote!(#p::H<#digit, #key>);
+        }
+        let shaped = if self
+            .fields
+            .iter()
+            .any(|f| matches!(f.kind, FieldKind::Morph(_)))
+        {
+            quote!()
+        } else {
+            let types: Vec<Tokens> = self
+                .fields
+                .iter()
+                .map(|f| {
+                    let ty = &f.ty;
+                    if f.nullable {
+                        quote!(::core::option::Option<#ty>)
+                    } else {
+                        quote!(#ty)
+                    }
+                })
+                .collect();
+            let row = if types.len() == 1 {
+                let only = &types[0];
+                quote!(#only)
+            } else {
+                quote!((#(#types,)*))
+            };
+            quote! {
+                impl #p::Shaped for #model {
+                    type Row = #row;
+                }
+            }
+        };
+        quote! {
+            impl #p::ScopeKey for #model {
+                type Key = #key;
+            }
+            #shaped
+        }
     }
 
     // -- impl Model, Keyed, Writable --------------------------------------

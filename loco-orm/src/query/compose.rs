@@ -1,0 +1,485 @@
+//! W1 query composition (D71): `reverse_order`, row locks, set operations, common
+//! table expressions, subqueries and `to_sql`.
+
+use std::marker::PhantomData;
+
+use super::{default_order, model_columns, Query, Select};
+use crate::ast::{CteAst, LockAst, LockStrength, LockWait, Node, OrderAst, SelectAst, SetOp};
+use crate::error::Result;
+use crate::exec::{Connection, Db, Dialect, Executor, Savepoint, Transaction};
+use crate::expr::{Compare, Cond, IntoCond};
+use crate::load::LoadSet;
+use crate::model::{Keyed, Model};
+use crate::scope::Scope;
+
+/// Render a select to SQL text without running it.
+fn sql_of(ast: &SelectAst, dialect: Dialect) -> Result<String> {
+    Ok(crate::render::select(ast, dialect)?.sql)
+}
+
+/// Reverse every ordering term; `fallback` is the order used when there is none.
+fn reverse_terms(ast: &mut SelectAst, fallback: impl FnOnce(&mut SelectAst)) {
+    if ast.order.is_empty() {
+        fallback(ast);
+        if ast.order.is_empty() {
+            ast.pending = Some("reverse_order on a query with no order and no primary key");
+            return;
+        }
+    }
+    let terms = std::mem::take(&mut ast.order);
+    ast.order = terms.into_iter().map(OrderAst::reversed).collect();
+}
+
+/// Combine two selects with a set operator, keeping left-to-right meaning. SQL
+/// evaluates a chain left to right except that PostgreSQL binds `INTERSECT`
+/// tighter, so `(a ∪ b) ∩ c` keeps `a ∪ b` as one derived table.
+fn combine(mut base: SelectAst, op: SetOp, arm: SelectAst) -> SelectAst {
+    let looser = base
+        .set_ops
+        .iter()
+        .any(|(earlier, _)| *earlier != SetOp::Intersect);
+    if op == SetOp::Intersect && looser {
+        base = base.wrapped("__setw", vec![Node::Star]);
+    }
+    base.set_ops.push((op, arm));
+    base
+}
+
+impl<M: Model, S, L> Query<M, S, L> {
+    /// Reverse every ordering term, NULL placement included. A query with no order
+    /// is read in descending primary-key order; with neither, rendering returns
+    /// `Error::Unsupported`.
+    pub fn reverse_order(mut self) -> Self {
+        reverse_terms(&mut self.ast, default_order::<M>);
+        self
+    }
+
+    /// The SQL this query sends to `all`, for logs and tests. Binds stay
+    /// placeholders. A construct the dialect lacks is `Error::Unsupported`.
+    pub fn to_sql(&self, dialect: Dialect) -> Result<String> {
+        sql_of(&self.ast, dialect)
+    }
+
+    const fn locked(mut self, strength: LockStrength) -> Locked<M, S, L> {
+        self.ast.lock = Some(LockAst {
+            strength,
+            wait: LockWait::Wait,
+        });
+        Locked { query: self }
+    }
+
+    /// `SELECT … FOR UPDATE`: the rows stay locked until the transaction ends. Only a
+    /// primary executor runs it; SQLite returns `Error::Unsupported`.
+    pub const fn for_update(self) -> Locked<M, S, L> {
+        self.locked(LockStrength::Update)
+    }
+
+    /// `FOR NO KEY UPDATE` (PostgreSQL).
+    pub const fn for_no_key_update(self) -> Locked<M, S, L> {
+        self.locked(LockStrength::NoKeyUpdate)
+    }
+
+    /// `FOR SHARE`: other transactions may read and share-lock, not write.
+    pub const fn for_share(self) -> Locked<M, S, L> {
+        self.locked(LockStrength::Share)
+    }
+
+    /// `FOR KEY SHARE` (PostgreSQL).
+    pub const fn for_key_share(self) -> Locked<M, S, L> {
+        self.locked(LockStrength::KeyShare)
+    }
+
+    fn set_op<S2, L2>(self, op: SetOp, other: Query<M, S2, L2>) -> Query<M, M, L> {
+        let combined = combine(self.ast, op, other.ast);
+        Query {
+            ast: combined.wrapped(M::TABLE, model_columns::<M>()),
+            loads: self.loads,
+            _marker: PhantomData,
+        }
+    }
+
+    /// `UNION` (duplicates removed) with another query over the same model. Each
+    /// side keeps its own filter, order and limit; the result is a query over `M`
+    /// again, so it can be filtered, ordered and limited as a whole.
+    pub fn union<S2, L2>(self, other: Query<M, S2, L2>) -> Query<M, M, L> {
+        self.set_op(SetOp::Union, other)
+    }
+
+    /// `UNION ALL`: duplicates kept.
+    pub fn union_all<S2, L2>(self, other: Query<M, S2, L2>) -> Query<M, M, L> {
+        self.set_op(SetOp::UnionAll, other)
+    }
+
+    /// `INTERSECT`: rows both queries return.
+    pub fn intersect<S2, L2>(self, other: Query<M, S2, L2>) -> Query<M, M, L> {
+        self.set_op(SetOp::Intersect, other)
+    }
+
+    /// `EXCEPT`: rows of this query that the other does not return.
+    pub fn except<S2, L2>(self, other: Query<M, S2, L2>) -> Query<M, M, L> {
+        self.set_op(SetOp::Except, other)
+    }
+
+    /// Also define the common tables of `other` here, so this query can join them.
+    pub fn with_cte<N, S2, L2>(mut self, other: &Query<N, S2, L2>) -> Self {
+        for cte in &other.ast.ctes {
+            if !self.ast.ctes.iter().any(|own| own.name == cte.name) {
+                self.ast.ctes.push(cte.clone());
+            }
+        }
+        self
+    }
+
+    /// A subquery that may also read the columns of the enclosing query's table
+    /// `O`; pass it to `exists` or `not_exists`.
+    pub fn correlate<O: Model>(self) -> Correlated<O, S::Plus<O>>
+    where
+        S: Scope,
+    {
+        Correlated {
+            ast: self.ast,
+            _marker: PhantomData,
+        }
+    }
+}
+
+impl<M: Model + Shaped> Query<M, M, ()> {
+    /// A query over a common table expression: `WITH <M::TABLE> (<columns>) AS
+    /// (<select>) SELECT … FROM <M::TABLE>`. The select's row type must be the
+    /// model's fields in order.
+    #[must_use]
+    pub fn cte<S>(select: Select<S, M::Row>) -> Self {
+        let mut query = Self::new();
+        query.ast.ctes.push(CteAst {
+            name: M::TABLE,
+            columns: M::COLUMNS.iter().map(|c| c.name).collect(),
+            query: select.ast,
+            recursive: false,
+        });
+        query
+    }
+
+    /// `WITH RECURSIVE`: the rows of `base`, then `UNION ALL` the rows `step`
+    /// selects from the table so far, until a step adds none.
+    pub fn recursive_cte<S, S2, F>(base: Select<S, M::Row>, step: F) -> Self
+    where
+        F: FnOnce(Self) -> Select<S2, M::Row>,
+    {
+        let step = step(Self::new());
+        let mut query = Self::new();
+        let mut body = base.ast;
+        body.set_ops.push((SetOp::UnionAll, step.ast));
+        query.ast.ctes.push(CteAst {
+            name: M::TABLE,
+            columns: M::COLUMNS.iter().map(|c| c.name).collect(),
+            query: body,
+            recursive: true,
+        });
+        query
+    }
+}
+
+/// The row type of a model that can be the shape of a common table expression:
+/// its fields in order, `Option` for nullable ones (one field: the bare type).
+/// Emitted by `#[model]`.
+#[doc(hidden)]
+pub trait Shaped {
+    type Row;
+}
+
+impl<S, T> Select<S, T> {
+    /// Reverse every ordering term. With no order, rendering returns
+    /// `Error::Unsupported`.
+    #[must_use]
+    pub fn reverse_order(mut self) -> Self {
+        reverse_terms(&mut self.ast, |_| {});
+        self
+    }
+
+    /// The SQL this select sends, for logs and tests.
+    pub fn to_sql(&self, dialect: Dialect) -> Result<String> {
+        sql_of(&self.ast, dialect)
+    }
+
+    fn set_op<S2>(self, op: SetOp, other: Select<S2, T>) -> Self {
+        Self {
+            ast: combine(self.ast, op, other.ast),
+            decode: self.decode,
+            _marker: PhantomData,
+        }
+    }
+
+    /// `UNION` with another select of the same row type. Each side keeps its own
+    /// order and limit.
+    #[must_use]
+    pub fn union<S2>(self, other: Select<S2, T>) -> Self {
+        self.set_op(SetOp::Union, other)
+    }
+
+    /// `UNION ALL`.
+    #[must_use]
+    pub fn union_all<S2>(self, other: Select<S2, T>) -> Self {
+        self.set_op(SetOp::UnionAll, other)
+    }
+
+    /// `INTERSECT`.
+    #[must_use]
+    pub fn intersect<S2>(self, other: Select<S2, T>) -> Self {
+        self.set_op(SetOp::Intersect, other)
+    }
+
+    /// `EXCEPT`.
+    #[must_use]
+    pub fn except<S2>(self, other: Select<S2, T>) -> Self {
+        self.set_op(SetOp::Except, other)
+    }
+}
+
+/// An executor that can take row locks: the primary, not a `Replica` (D71.5).
+#[doc(hidden)]
+#[diagnostic::on_unimplemented(
+    message = "`{Self}` cannot take row locks; `for_update` and `for_share` run on the primary (`Db`, `Connection`, `Transaction` or `Savepoint`)",
+    label = "this executor reads a replica"
+)]
+pub trait Lockable: Executor {}
+
+impl Lockable for Db {}
+impl Lockable for Connection {}
+impl Lockable for Transaction<'_> {}
+impl Lockable for Savepoint<'_> {}
+
+/// A query with a row lock (`for_update`, `for_share`, …). Its terminals need a
+/// primary executor: on a `Replica` they are a compile error, on SQLite
+/// `Error::Unsupported`.
+pub struct Locked<M, S = M, L = ()> {
+    query: Query<M, S, L>,
+}
+
+impl<M: Model, S, L> Locked<M, S, L> {
+    const fn wait(mut self, wait: LockWait) -> Self {
+        if let Some(lock) = self.query.ast.lock.as_mut() {
+            lock.wait = wait;
+        }
+        self
+    }
+
+    /// `SKIP LOCKED`: leave out rows another transaction holds.
+    pub const fn skip_locked(self) -> Self {
+        self.wait(LockWait::SkipLocked)
+    }
+
+    /// `NOWAIT`: fail at once instead of waiting for a held row.
+    pub const fn nowait(self) -> Self {
+        self.wait(LockWait::Nowait)
+    }
+
+    /// The SQL this locked query sends.
+    pub fn to_sql(&self, dialect: Dialect) -> Result<String> {
+        self.query.to_sql(dialect)
+    }
+
+    /// The matching rows, locked.
+    pub async fn all<E>(self, db: &E) -> Result<Vec<L::Output>>
+    where
+        E: Lockable,
+        L: LoadSet<M>,
+    {
+        self.query.all(db).await
+    }
+
+    /// The first row, locked; primary-key order when the query has none.
+    pub async fn first<E>(self, db: &E) -> Result<Option<L::Output>>
+    where
+        E: Lockable,
+        L: LoadSet<M>,
+    {
+        self.query.first(db).await
+    }
+
+    /// Exactly one row, locked.
+    pub async fn one<E>(self, db: &E) -> Result<L::Output>
+    where
+        E: Lockable,
+        L: LoadSet<M>,
+    {
+        self.query.one(db).await
+    }
+}
+
+impl<M: Keyed, S, L> Locked<M, S, L> {
+    /// The row with this key, locked, or `Error::NotFound`.
+    pub async fn find<E>(self, key: impl Into<M::Key>, db: &E) -> Result<L::Output>
+    where
+        E: Lockable,
+        L: LoadSet<M>,
+    {
+        self.query.find(key, db).await
+    }
+}
+
+/// A subquery that reads the enclosing query's table `O`
+/// (`Query::correlate::<O>()`). It only filters; `exists` turns it into a
+/// condition over `O`.
+pub struct Correlated<O, S> {
+    ast: SelectAst,
+    _marker: PhantomData<fn() -> (O, S)>,
+}
+
+impl<O, S> Correlated<O, S> {
+    /// Keep the rows matching a condition, which may read `O`.
+    pub fn filter<C, I>(mut self, condition: C) -> Self
+    where
+        C: IntoCond<S, I>,
+    {
+        self.ast.and_filter(condition.into_cond_node());
+        self
+    }
+}
+
+/// A select usable as a subquery: `Out` is the scope of the condition it makes.
+#[doc(hidden)]
+pub trait Subquery {
+    type Out;
+    #[doc(hidden)]
+    fn into_subquery(self) -> SelectAst;
+}
+
+impl<M, S, L> Subquery for Query<M, S, L> {
+    type Out = ();
+    fn into_subquery(self) -> SelectAst {
+        self.ast
+    }
+}
+
+impl<S, T> Subquery for Select<S, T> {
+    type Out = ();
+    fn into_subquery(self) -> SelectAst {
+        self.ast
+    }
+}
+
+impl<O, S> Subquery for Correlated<O, S> {
+    type Out = O;
+    fn into_subquery(self) -> SelectAst {
+        self.ast
+    }
+}
+
+fn exists_node(mut query: SelectAst, negated: bool) -> Node {
+    if query.is_empty_set() {
+        return Node::Const(negated);
+    }
+    query.columns = Vec::new();
+    if query.limit.is_none() && query.offset.is_none() {
+        query.order.clear();
+    }
+    Node::Exists {
+        query: Box::new(query),
+        negated,
+    }
+}
+
+/// `EXISTS (subquery)`: a query, a select, or a correlated subquery
+/// (`Query::correlate`). A subquery that cannot match folds to a constant.
+pub fn exists<Q: Subquery>(query: Q) -> Cond<Q::Out> {
+    Cond::from_node(exists_node(query.into_subquery(), false))
+}
+
+/// `NOT EXISTS (subquery)`.
+pub fn not_exists<Q: Subquery>(query: Q) -> Cond<Q::Out> {
+    Cond::from_node(exists_node(query.into_subquery(), true))
+}
+
+/// A single-column select whose values compare with `T` (`T` or `Option<T>`).
+#[doc(hidden)]
+#[diagnostic::on_unimplemented(
+    message = "`{Self}` is not a one-column select of `{T}`",
+    label = "`in_query` takes a select of exactly one expression of the column's type"
+)]
+pub trait ValuesOf<T, I> {
+    #[doc(hidden)]
+    fn into_values(self) -> SelectAst;
+}
+
+/// Witness: the select returns `T`.
+#[doc(hidden)]
+pub struct Exact;
+/// Witness: the select returns `Option<T>`.
+#[doc(hidden)]
+pub struct Optional;
+
+impl<S, T> ValuesOf<T, Exact> for Select<S, T> {
+    fn into_values(self) -> SelectAst {
+        self.ast
+    }
+}
+
+impl<S, T> ValuesOf<T, Optional> for Select<S, Option<T>> {
+    fn into_values(self) -> SelectAst {
+        self.ast
+    }
+}
+
+fn in_query_node(expr: Node, mut query: SelectAst, negated: bool) -> Node {
+    if query.is_empty_set() {
+        return Node::Const(negated);
+    }
+    if query.limit.is_none() && query.offset.is_none() && query.set_ops.is_empty() {
+        query.order.clear();
+    }
+    Node::InQuery {
+        expr: Box::new(expr),
+        query: Box::new(query),
+        negated,
+    }
+}
+
+/// `IN (SELECT …)` and `NOT IN (SELECT …)`, on every expression.
+pub trait InQuery: Compare {
+    /// `self IN (select)`; the select returns one expression of this type.
+    fn in_query<Q, I>(self, query: Q) -> Cond<Self::Scope>
+    where
+        Q: ValuesOf<Self::Type, I>,
+    {
+        Cond::from_node(in_query_node(self.into_node(), query.into_values(), false))
+    }
+
+    /// `self NOT IN (select)`. As in SQL, a NULL among the select's values makes
+    /// the condition match nothing; filter them out in the select.
+    fn not_in_query<Q, I>(self, query: Q) -> Cond<Self::Scope>
+    where
+        Q: ValuesOf<Self::Type, I>,
+    {
+        Cond::from_node(in_query_node(self.into_node(), query.into_values(), true))
+    }
+}
+
+impl<X: Compare> InQuery for X {}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::error::Error;
+
+    #[test]
+    fn reverse_without_order_or_key_is_pending() {
+        let mut ast = SelectAst::new("t", vec![Node::column("t", "a")]);
+        reverse_terms(&mut ast, |_| {});
+        assert!(ast.pending.is_some());
+        assert!(matches!(
+            sql_of(&ast, Dialect::Sqlite),
+            Err(Error::Unsupported { .. })
+        ));
+    }
+
+    #[test]
+    fn chained_set_operations_nest() {
+        let a = SelectAst::new("t", vec![Node::column("t", "a")]);
+        let one = combine(a.clone(), SetOp::Union, a.clone());
+        let two = combine(one, SetOp::Except, a.clone());
+        assert_eq!(two.set_ops.len(), 2);
+        let three = combine(two, SetOp::Intersect, a);
+        assert_eq!(three.set_ops.len(), 1);
+        assert!(three.from.is_some());
+    }
+}

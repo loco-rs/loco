@@ -44,7 +44,7 @@ pub use exec::{
 pub use expr::{Compare, Cond, Expr, Sort, Text};
 pub use load::{Include, Relation, RelationOps};
 pub use model::{Column, Keyed, Model, Record, Required, Writable};
-pub use query::{Grouped, Page, Query, Select};
+pub use query::{exists, not_exists, Correlated, Grouped, InQuery, Locked, Page, Query, Select};
 pub use types::{Date, Decimal, Id, Json, NaiveDateTime, Time, Timestamp, Uuid};
 pub use write::{ManyRows, OneRow};
 
@@ -61,6 +61,7 @@ pub mod prelude {
     };
     pub use crate::load::{Include, RelationOps};
     pub use crate::model::{Column, Keyed, Model, Record, Required, Writable};
+    pub use crate::query::{exists, not_exists, InQuery};
     pub use crate::query::{Page, Query};
     pub use crate::types::{Date, Decimal, Id, Json, NaiveDateTime, Time, Timestamp, Uuid};
     pub use loco_orm_macros::{db_enum, model};
@@ -81,7 +82,8 @@ pub mod __private {
         Preload, Relation, SameSet, There, With,
     };
     pub use crate::model::{Column, ColumnInfo, FoundRow, Keyed, Model, Morph, Writable};
-    pub use crate::scope::Within;
+    pub use crate::query::Shaped;
+    pub use crate::scope::{End, ScopeKey, Within, H, Q0, Q1, Q2, Q3};
     pub use crate::types::{
         decode_nullable, decode_required, Bind, DbEnum, LogicalType, NotNull, Nullability,
         Nullable, SqlType,

@@ -1,0 +1,15 @@
+error[E0308]: mismatched types
+ --> tests/ui/w1_union_other_model.rs:6:33
+  |
+6 |     let _ = Post::query().union(Comment::query());
+  |                           ----- ^^^^^^^^^^^^^^^^ expected `Query<Post, _, _>`, found `Query<Comment>`
+  |                           |
+  |                           arguments to this method are incorrect
+  |
+  = note: expected struct `Query<Post, _, _>`
+             found struct `Query<Comment, Comment, ()>`
+note: method defined here
+ --> src/query/compose.rs
+  |
+  |     pub fn union<S2, L2>(self, other: Query<M, S2, L2>) -> Query<M, M, L> {
+  |            ^^^^^

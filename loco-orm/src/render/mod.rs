@@ -6,7 +6,10 @@ use sea_query as sq;
 use sea_query::{QueryStatementBuilder, QueryStatementWriter};
 use sq::Alias;
 
-use crate::ast::{BinOp, DeleteAst, Func, InsertAst, Node, Nulls, SelectAst, Statement, UpdateAst};
+use crate::ast::{
+    BinOp, DeleteAst, Func, InsertAst, LockStrength, LockWait, Node, Nulls, SelectAst, SetOp,
+    Statement, UpdateAst,
+};
 use crate::error::Dialect;
 use crate::error::{Error, Result};
 use crate::types::{Bind, LogicalType};
@@ -302,6 +305,7 @@ fn expr(node: &Node, dialect: Dialect) -> Result<sq::Expr> {
             sq::Expr::FunctionCall(call)
         }
         Node::CountStar => sq::Expr::cust("COUNT(*)"),
+        Node::Star => sq::Expr::cust("*"),
         Node::Keyed(inner, _) => expr(inner, dialect)?,
         Node::Key(n) => sq::Expr::col(Alias::new(format!("__k{n}"))),
         Node::Exists { query, negated } => {
@@ -322,10 +326,124 @@ fn expr(node: &Node, dialect: Dialect) -> Result<sq::Expr> {
             };
             sq::Expr::FunctionCall(sq::Func::cast_as(expr(inner, dialect)?, Alias::new(name)))
         }
+        Node::InQuery {
+            expr: inner,
+            query,
+            negated,
+        } => binary(
+            expr(inner, dialect)?,
+            if *negated {
+                sq::BinOper::NotIn
+            } else {
+                sq::BinOper::In
+            },
+            sq::Expr::SubQuery(None, Box::new(select_statement(query, dialect)?.into())),
+        ),
     })
 }
 
+/// A select that cannot stand bare as an arm of a compound select (its own order,
+/// window, `WITH` or compound) becomes `SELECT * FROM (arm) AS __set<n>`.
+fn compound_arm(ast: &SelectAst, n: usize, dialect: Dialect) -> Result<sq::SelectStatement> {
+    let st = select_statement(ast, dialect)?;
+    let bare = ast.order.is_empty()
+        && ast.limit.is_none()
+        && ast.offset.is_none()
+        && ast.ctes.is_empty()
+        && ast.set_ops.is_empty();
+    if bare {
+        return Ok(st);
+    }
+    let mut outer = sq::SelectStatement::new();
+    outer
+        .column(sq::Asterisk)
+        .from_subquery(st, Alias::new(format!("__set{n}")));
+    Ok(outer)
+}
+
+/// `UNION`/`INTERSECT`/`EXCEPT`: each arm keeps its own order and limit.
+fn compound_statement(ast: &SelectAst, dialect: Dialect) -> Result<sq::SelectStatement> {
+    if ast.lock.is_some() {
+        return Err(unsupported("row lock on a compound select", dialect));
+    }
+    let mut base = ast.clone();
+    let arms = std::mem::take(&mut base.set_ops);
+    let mut st = compound_arm(&base, 0, dialect)?;
+    for (n, (op, arm)) in arms.iter().enumerate() {
+        let kind = match op {
+            SetOp::Union => sq::UnionType::Distinct,
+            SetOp::UnionAll => sq::UnionType::All,
+            SetOp::Intersect => sq::UnionType::Intersect,
+            SetOp::Except => sq::UnionType::Except,
+        };
+        st.union(kind, compound_arm(arm, n + 1, dialect)?);
+    }
+    Ok(st)
+}
+
+fn lock_clause(ast: &SelectAst, st: &mut sq::SelectStatement, dialect: Dialect) -> Result<()> {
+    let Some(lock) = ast.lock else {
+        return Ok(());
+    };
+    // SPEC §13: SQLite has no row locks; its builder would drop the clause silently.
+    if dialect == Dialect::Sqlite {
+        return Err(unsupported("row lock (FOR UPDATE / FOR SHARE)", dialect));
+    }
+    if ast.from.is_some() || ast.distinct || !ast.group_by.is_empty() || ast.having.is_some() {
+        return Err(unsupported(
+            "row lock on a derived, distinct or grouped select",
+            dialect,
+        ));
+    }
+    let kind = match lock.strength {
+        LockStrength::Update => sq::LockType::Update,
+        LockStrength::NoKeyUpdate => sq::LockType::NoKeyUpdate,
+        LockStrength::Share => sq::LockType::Share,
+        LockStrength::KeyShare => sq::LockType::KeyShare,
+    };
+    // With joins, lock the rows of the queried table only (`FOR UPDATE OF t`): the
+    // nullable side of an outer join cannot be locked.
+    let tables: Vec<Alias> = if ast.joins.is_empty() {
+        Vec::new()
+    } else {
+        vec![Alias::new(ast.table)]
+    };
+    match lock.wait {
+        LockWait::Wait => st.lock_with_tables(kind, tables),
+        LockWait::Nowait => st.lock_with_tables_behavior(kind, tables, sq::LockBehavior::Nowait),
+        LockWait::SkipLocked => {
+            st.lock_with_tables_behavior(kind, tables, sq::LockBehavior::SkipLocked)
+        }
+    };
+    Ok(())
+}
+
+fn with_clause(ast: &SelectAst, st: &mut sq::SelectStatement, dialect: Dialect) -> Result<()> {
+    // sea-query asserts that a WITH clause has at least one table.
+    if ast.ctes.is_empty() {
+        return Ok(());
+    }
+    let mut clause = sq::WithClause::new();
+    clause.recursive(ast.ctes.iter().any(|cte| cte.recursive));
+    for cte in &ast.ctes {
+        let mut table = sq::CommonTableExpression::new();
+        table
+            .table_name(Alias::new(cte.name))
+            .columns(cte.columns.iter().map(|c| Alias::new(*c)))
+            .query(select_statement(&cte.query, dialect)?);
+        clause.cte(table);
+    }
+    st.with_cte(clause);
+    Ok(())
+}
+
 fn select_statement(ast: &SelectAst, dialect: Dialect) -> Result<sq::SelectStatement> {
+    if let Some(feature) = ast.pending {
+        return Err(unsupported(feature, dialect));
+    }
+    if !ast.set_ops.is_empty() {
+        return compound_statement(ast, dialect);
+    }
     let mut st = sq::SelectStatement::new();
     if ast.columns.is_empty() {
         st.expr(sq::Expr::cust("1"));
@@ -405,6 +523,8 @@ fn select_statement(ast: &SelectAst, dialect: Dialect) -> Result<sq::SelectState
     if ast.distinct {
         st.distinct();
     }
+    lock_clause(ast, &mut st, dialect)?;
+    with_clause(ast, &mut st, dialect)?;
     Ok(st)
 }
 
@@ -481,4 +601,183 @@ pub fn delete(ast: &DeleteAst, dialect: Dialect) -> Result<Statement> {
         st.and_where(expr(filter, dialect)?);
     }
     build!(st, dialect)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{delete, insert, select, update};
+    use crate::ast::{
+        BinOp, CteAst, DeleteAst, InsertAst, JoinAst, LockAst, LockStrength, LockWait, Node,
+        SelectAst, UpdateAst,
+    };
+    use crate::error::{Dialect, Error};
+    use crate::types::Bind;
+
+    fn column(table: &'static str, column: &'static str) -> Node {
+        Node::Column { table, column }
+    }
+
+    fn id_is(n: i64) -> Node {
+        Node::Binary(
+            Box::new(column("posts", "id")),
+            BinOp::Eq,
+            Box::new(Node::Bind(Bind::I64(n))),
+        )
+    }
+
+    fn sql(result: crate::error::Result<crate::ast::Statement>) -> String {
+        match result {
+            Ok(statement) => statement.sql,
+            Err(error) => format!("error: {error}"),
+        }
+    }
+
+    /// The sea-query APIs whose builders reach a `panic!`/`unimplemented!` (see
+    /// `PANIC_AUDIT.md`) must never be named by the renderer.
+    #[test]
+    fn renderer_avoids_panicking_builder_apis() {
+        let source = include_str!("mod.rs");
+        let body = source.split("#[cfg(test)]").next().unwrap_or(source);
+        for forbidden in [
+            "cond_where",
+            "or_where",
+            "SubQueryOper",
+            "PgFunction",
+            "JoinOn",
+            "FullOuterJoin",
+            "TableCreateStatement",
+            "TableAlterStatement",
+            "IndexCreateStatement",
+            "ForeignKey",
+            "from_values",
+            "Value::Array",
+            "TableRef::SubQuery",
+            "search(",
+            "cycle(",
+        ] {
+            assert!(
+                !body.contains(forbidden),
+                "render/mod.rs names `{forbidden}`"
+            );
+        }
+    }
+
+    #[test]
+    fn insert_update_delete_render_on_both_dialects() {
+        let ins = InsertAst {
+            table: "posts",
+            columns: vec!["title"],
+            values: vec![Bind::Text("hi".into())],
+            returning: vec!["id", "title"],
+        };
+        let empty = InsertAst {
+            table: "posts",
+            columns: vec![],
+            values: vec![],
+            returning: vec!["id"],
+        };
+        let upd = UpdateAst {
+            table: "posts",
+            sets: vec![("title", Node::Bind(Bind::Text("x".into())))],
+            filter: Some(id_is(1)),
+            returning: vec!["id"],
+        };
+        let del = DeleteAst {
+            table: "posts",
+            filter: Some(id_is(2)),
+        };
+        for (dialect, expected) in [
+            (
+                Dialect::Sqlite,
+                [
+                    r#"INSERT INTO "posts" ("title") VALUES (?) RETURNING "id", "title""#,
+                    r#"INSERT INTO "posts" DEFAULT VALUES RETURNING "id""#,
+                    r#"UPDATE "posts" SET "title" = ? WHERE "posts"."id" = ? RETURNING "id""#,
+                    r#"DELETE FROM "posts" WHERE "posts"."id" = ?"#,
+                ],
+            ),
+            (
+                Dialect::Postgres,
+                [
+                    r#"INSERT INTO "posts" ("title") VALUES ($1) RETURNING "id", "title""#,
+                    r#"INSERT INTO "posts" VALUES (DEFAULT) RETURNING "id""#,
+                    r#"UPDATE "posts" SET "title" = $1 WHERE "posts"."id" = $2 RETURNING "id""#,
+                    r#"DELETE FROM "posts" WHERE "posts"."id" = $1"#,
+                ],
+            ),
+        ] {
+            assert_eq!(sql(insert(&ins, dialect)), expected[0]);
+            assert_eq!(sql(insert(&empty, dialect)), expected[1]);
+            assert_eq!(sql(update(&upd, dialect)), expected[2]);
+            assert_eq!(sql(delete(&del, dialect)), expected[3]);
+        }
+    }
+
+    fn locked(mut ast: SelectAst) -> SelectAst {
+        ast.lock = Some(LockAst {
+            strength: LockStrength::Update,
+            wait: LockWait::SkipLocked,
+        });
+        ast
+    }
+
+    #[test]
+    fn row_locks_are_a_capability_check() {
+        let plain = locked(SelectAst::new("posts", vec![column("posts", "id")]));
+        // sea-query's SQLite builder drops the lock silently; render refuses instead.
+        assert!(matches!(
+            select(&plain, Dialect::Sqlite),
+            Err(Error::Unsupported {
+                dialect: Dialect::Sqlite,
+                ..
+            })
+        ));
+        assert_eq!(
+            sql(select(&plain, Dialect::Postgres)),
+            r#"SELECT "posts"."id" FROM "posts" FOR UPDATE SKIP LOCKED"#
+        );
+        let mut joined = SelectAst::new("posts", vec![column("posts", "id")]);
+        joined.joins.push(JoinAst {
+            left: false,
+            table: "users",
+            on: Node::Const(true),
+        });
+        assert!(
+            sql(select(&locked(joined), Dialect::Postgres)).contains(r#"FOR UPDATE OF "posts""#)
+        );
+        let mut grouped = SelectAst::new("posts", vec![column("posts", "id")]);
+        grouped.distinct = true;
+        assert!(matches!(
+            select(&locked(grouped), Dialect::Postgres),
+            Err(Error::Unsupported { .. })
+        ));
+        let mut compound = SelectAst::new("posts", vec![column("posts", "id")]);
+        compound.set_ops.push((
+            crate::ast::SetOp::Union,
+            SelectAst::new("posts", vec![column("posts", "id")]),
+        ));
+        assert!(matches!(
+            select(&locked(compound), Dialect::Postgres),
+            Err(Error::Unsupported { .. })
+        ));
+    }
+
+    #[test]
+    fn empty_with_clause_is_never_built() {
+        // sea-query asserts on an empty WITH; render only adds one for a non-empty list.
+        let ast = SelectAst::new("posts", vec![column("posts", "id")]);
+        assert!(ast.ctes.is_empty());
+        assert_eq!(
+            sql(select(&ast, Dialect::Sqlite)),
+            r#"SELECT "posts"."id" FROM "posts""#
+        );
+        let mut with = SelectAst::new("posts", vec![column("posts", "id")]);
+        with.ctes.push(CteAst {
+            name: "posts",
+            columns: vec!["id"],
+            query: SelectAst::new("posts_src", vec![column("posts_src", "id")]),
+            recursive: false,
+        });
+        assert!(sql(select(&with, Dialect::Postgres)).starts_with(r#"WITH "posts" ("id") AS"#));
+    }
 }

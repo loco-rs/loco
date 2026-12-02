@@ -240,13 +240,22 @@ fn plain_query<E: Executor>(query: &SelectAst, feature: &'static str, db: &E) ->
         && query.having.is_none()
         && query.limit.is_none()
         && query.offset.is_none()
-        && !query.distinct;
+        && !query.distinct
+        // D71.6: a set operation, CTE or derived table filters rows the outer
+        // filter does not describe.
+        && query.from.is_none()
+        && query.set_ops.is_empty()
+        && query.ctes.is_empty();
     if plain {
         Ok(())
     } else {
         let feature = match feature {
-            "update_all" => "update_all on a query with joins, grouping, limit or offset",
-            _ => "delete_all on a query with joins, grouping, limit or offset",
+            "update_all" => {
+                "update_all on a query with joins, grouping, a limit, an offset or a set operation"
+            }
+            _ => {
+                "delete_all on a query with joins, grouping, a limit, an offset or a set operation"
+            }
         };
         Err(Error::Unsupported {
             feature,

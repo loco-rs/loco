@@ -15,14 +15,17 @@ an executor, and can be cloned, stored, passed to functions, or used as a subque
 | `where` | `filter` |
 | `where.not`, `or`, `and` | `!`, `\|`, `&` on conditions |
 | `order`, `reorder` | `order_by`, `reorder` |
-| `reverse_order` | `reverse_order` (planned, deferred: reverse-order) |
+| `reverse_order` | `reverse_order` |
 | `limit`, `offset` | `limit`, `offset` |
 | `select`, `pluck`, `pick` | `select(..)` + `all` / `first` |
 | `group`, `having` | `group_by`, `having` |
 | `joins`, `left_outer_joins` | `join`, `left_join`, `join_on`, `left_join_on` |
 | `includes`, `preload`, `eager_load` | `with` |
 | `distinct` | `distinct` |
-| `lock` | `for_update`, `for_share`, `skip_locked`, `nowait` (planned, deferred: row-locks) |
+| `lock` | `for_update`, `for_no_key_update`, `for_share`, `for_key_share`, then `skip_locked` / `nowait` (§12.2) |
+| `where(id: Model.select(..))`, `where.exists` | `in_query`, `not_in_query`, `exists`, `not_exists` (§3.6) |
+| `Arel` `union`, `intersect`, `except`; `with` (CTE) | `union`, `union_all`, `intersect`, `except`, `cte`, `recursive_cte`, `with_cte` (§24) |
+| `to_sql` | `to_sql(dialect)` (§18) |
 | `none` | `Book::none()` |
 | `find_each`, `in_batches` | `batches` (planned, deferred: batches-stream) |
 | `unscope`, `only`, `rewhere`, `regroup` | not yet implemented — planned (deferred: unscope); today see §9 |
@@ -141,8 +144,7 @@ let q = Book::filter(Book::author_id.in_list([Id::new(1), Id::new(2)]));
 
 `eq ne lt le gt ge between in_list not_in_list is_null is_not_null` exist on every
 column and expression; `like not_like ilike starts_with ends_with contains` on text
-ones. `in_query` and `not_in_query` (planned, deferred: in-query) will take a
-subquery. `val(x)` turns a plain value into an expression, `lower(..)`, `upper(..)`
+ones. `in_query` and `not_in_query` take a one-column subquery (§3.6). `val(x)` turns a plain value into an expression, `lower(..)`, `upper(..)`
 and `length(..)` wrap a text expression, and `coalesce(expr, fallback)` replaces
 NULL: `Book::filter(lower(Book::title).eq("dune"))`. An expression has the type
 `Expr<Scope, T, NotNull>` or `Expr<Scope, T, Nullable>`; you rarely write it, since
@@ -200,10 +202,29 @@ what they say.
 ### 3.4 Optional and dynamic filters
 
 `filter` accepts `Option<Cond<_>>`; `None` adds nothing. Two conditions are combined
-with the operators of §3.3 and nothing else. Folding a list of conditions starts
-from `Cond::always()` (for `&`) or `Cond::never()` (for `|`) today;
-`Cond::all_of(list)` and `Cond::any_of(list)` (planned, deferred: cond-fold) will do
-it in one call.
+with the operators of §3.3 and nothing else. A list is folded with
+`Cond::all_of(list)` (AND; an empty list is `Cond::always()`) or
+`Cond::any_of(list)` (OR; an empty list is `Cond::never()`, so the query matches
+nothing and sends no statement).
+
+Conditions on the same model keep its type through `&` and `|`, so a named
+condition is an ordinary function returning `Cond<Book>`:
+
+```rust
+# use loco_orm::{prelude::*, guide::bookstore::*};
+fn bargain() -> Cond<Book> {
+    Book::price.lt(Decimal::new(500, 2)) & !Book::out_of_print.eq(true)
+}
+fn any_title(words: &[&str]) -> Cond<Book> {
+    Cond::any_of(words.iter().map(|w| Book::title.contains(*w)))
+}
+fn every_year(years: &[i32]) -> Cond<Book> {
+    Cond::all_of(years.iter().map(|y| Book::year_published.ne(*y)))
+}
+```
+
+Conditions on two models combine into a condition on both, `Cond<(Book, Author)>`,
+usable once the query joins both.
 
 ```rust
 # use loco_orm::{prelude::*, guide::bookstore::*};
@@ -248,8 +269,7 @@ let customers = Customer::filter(Customer::id.in_list(ids)).all(db).await?;
 # Ok(()) }
 ```
 
-> Not yet implemented — planned (deferred: in-query).
-```rust,ignore
+```rust
 # use loco_orm::{prelude::*, guide::bookstore::*};
 # async fn run(db: &Db) -> Result<()> {
 // IN (SELECT …)
@@ -258,9 +278,42 @@ let prolific = Book::query()
     .having(count().gt(10))
     .select(Book::author_id);
 let authors = Author::filter(Author::id.in_query(prolific)).all(db).await?;
-# let _ = authors;
+// NOT IN (SELECT …)
+let unpublished = Author::filter(Author::id.not_in_query(Book::query().select(Book::author_id)))
+    .all(db)
+    .await?;
+# let _ = (authors, unpublished);
 # Ok(()) }
 ```
+
+`in_query` and `not_in_query` come from the `InQuery` trait (in the prelude) and
+take a `Select` of exactly one column of the left side's type; `Option<T>` columns
+are accepted. Selecting two columns, or a column of another type, is a compile
+error: *`Select<…>` is not a one-column select of `Id<Author>`*. A subquery that is
+known to be empty (`Book::none()`, `limit(0)`) is folded away and sends nothing.
+
+`exists(query)` and `not_exists(query)` take a `Query` or a `Select`. A subquery
+that reads a column of the outer query is a *correlated* one and says so with
+`correlate::<Outer>()`, which returns a `Correlated` value: it has `filter` and no
+terminals, and its filter may name both tables.
+
+```rust
+# use loco_orm::{prelude::*, guide::bookstore::*};
+# async fn run(db: &Db) -> Result<()> {
+// Authors with at least one out-of-print book: WHERE EXISTS (SELECT 1 FROM books WHERE …)
+let has_old = Book::query()
+    .correlate::<Author>()
+    .filter(Book::author_id.eq(Author::id) & Book::out_of_print.eq(true));
+let authors = Author::filter(exists(has_old)).all(db).await?;
+// An uncorrelated subquery is a `Cond<()>`, which fits any query: every author,
+// but only while the books table is empty.
+let before_any_books = Author::filter(not_exists(Book::query())).all(db).await?;
+# let _ = (authors, before_any_books);
+# Ok(()) }
+```
+
+A correlated subquery over `Author` used inside a query over `Customer` is a compile
+error (*`Author` is not part of this query*), as for any other column.
 
 A list longer than the database's parameter limit is sent as a single array
 parameter; the call does not change.
@@ -280,10 +333,11 @@ let q = q.reorder(Author::id);                                                 /
 # Ok(()) }
 ```
 
-> Not yet implemented — planned (deferred: reverse-order).
-```rust,ignore
+```rust
 # use loco_orm::{prelude::*, guide::bookstore::*};
 # async fn run(db: &Db) -> Result<()> {
+// ORDER BY id DESC. With no order at all it reverses the primary key; a `Select`
+// with neither an order nor a key returns `Error::Unsupported` when run.
 let q = Author::query().order_by(Author::id).reverse_order();
 # let _ = q.all(db).await?;
 # Ok(()) }
@@ -431,9 +485,8 @@ let big_days: Vec<(Date, Option<Decimal>)> = Order::query()
 ## 9. Overriding conditions
 
 Rails offers `unscope`, `only`, `reselect`, `reorder`, `reverse_order`, `rewhere`
-and `regroup` to take a relation apart after it was built. Loco has `reorder` and
-`select` (which replaces the selection) today; `reverse_order` is planned (deferred:
-reverse-order).
+and `regroup` to take a relation apart after it was built. Loco has `reorder`,
+`reverse_order` and `select` (which replaces the selection).
 
 `unscope`, `only`, `rewhere` and `regroup`: Not yet implemented — planned (deferred:
 unscope). Today's workaround: a query is a value built by functions, so build the
@@ -495,8 +548,7 @@ assert!(matches!(second, Err(Error::Stale { .. })));
 
 ### 12.2 Pessimistic locking
 
-> Not yet implemented — planned (deferred: row-locks).
-```rust,ignore
+```rust
 # use loco_orm::{prelude::*, guide::bookstore::*};
 # async fn run(db: &Db, id: Id<Book>) -> Result<()> {
 db.transaction(async |tx| {
@@ -519,9 +571,14 @@ let claimed = db.transaction(async |tx| {
 # Ok(()) }
 ```
 
-`for_update`, `for_share`, `skip_locked` and `nowait` are methods, not SQL
-fragments. SQLite has no row locks: these return `Error::Unsupported` there, and the
-equivalent is a transaction that takes the write lock up front. `transaction_with`
+`for_update`, `for_no_key_update`, `for_share` and `for_key_share` turn the query
+into a `Locked` query, which has `skip_locked`, `nowait`, `to_sql` and the
+row-returning terminals `all`, `first`, `one` and `find` (no `count`, no writes).
+With a join the clause is `FOR UPDATE OF books`, locking only the queried table.
+They are methods, not SQL fragments. A lock runs on the primary only: passing a
+`Replica` is a compile error, *`Replica` cannot take row locks*. SQLite has no
+row locks: these return `Error::Unsupported` there, and the equivalent is a
+transaction that takes the write lock up front. `transaction_with`
 takes the options first and the same block as `transaction`:
 
 > Not yet implemented — planned (deferred: tx-options).
@@ -838,8 +895,18 @@ let emails: Vec<String> = base.select(Customer::email).distinct().order_by(Custo
 A query that selects columns is a `Select<Scope, T>` and a grouped one a
 `Grouped<Scope>`; both chain the same way.
 
-`to_sql(dialect)` (planned, deferred: explain) will show what a query would send,
-for logs and tests.
+`to_sql(dialect)` returns the SQL a query, `Select` or `Locked` query would send,
+with placeholders, for logs and tests; it is `Err(Error::Unsupported)` exactly when
+running it would be:
+
+```rust
+# use loco_orm::{prelude::*, guide::bookstore::*};
+# fn run() -> Result<()> {
+let sql = Book::filter(Book::views.gt(100)).limit(5).to_sql(Dialect::Postgres)?;
+// SELECT "books"."id", … FROM "books" WHERE "books"."views" > $1 LIMIT $2
+println!("{sql}");
+# Ok(()) }
+```
 
 ## 19. Find or create
 
@@ -1003,3 +1070,71 @@ println!("{plan}");
 ```
 
 The text is the database's own and differs between PostgreSQL and SQLite.
+
+## 24. Set operations and common table expressions
+
+Rails reaches these through Arel or SQL strings; here they are typed.
+
+`union`, `union_all`, `intersect` and `except` combine two queries over the same
+model; each side keeps its own joins and filters, and the result is an ordinary
+`Query<Book>` that can be filtered, ordered, counted and paged. On a `Select` they
+combine two selects with the same row type. Combining queries of two models, or
+selects of two row types, is a compile error (mismatched types).
+
+```rust
+# use loco_orm::{prelude::*, guide::bookstore::*};
+# async fn run(db: &Db) -> Result<()> {
+let classics = Book::filter(Book::year_published.lt(1950));
+let popular = Book::filter(Book::views.gt(10_000));
+let either = classics.clone().union(popular.clone()).order_by(Book::title).all(db).await?;
+let both = classics.clone().intersect(popular.clone()).count(db).await?;
+let only_old = classics.except(popular).all(db).await?;
+// On selects: the ids of two kinds of author, duplicates kept.
+let ids: Vec<Id<Author>> = Book::query()
+    .select(Book::author_id)
+    .union_all(Review::query().join(Review::book).select(Book::author_id))
+    .all(db)
+    .await?;
+# let _ = (either, both, only_old, ids);
+# Ok(()) }
+```
+
+A side that has its own `order_by` or `limit` is kept intact (`SELECT * FROM (…)`),
+and `a.union(b).intersect(c)` reads left to right on both databases. A set
+operation cannot take a row lock or a bulk `delete_all`/`update_all`; those return
+`Error::Unsupported`.
+
+A CTE is a model whose rows come from a query. Declare it like any model (its table
+need not exist) and build it with `cte`, which takes a `Select` of exactly the
+model's field types; `recursive_cte` adds a step that joins the CTE itself
+(`WITH RECURSIVE … UNION ALL …`). `with_cte` attaches a CTE to another query so the
+query can `join_on` it.
+
+```rust
+# use loco_orm::{prelude::*, guide::bookstore::*};
+#[model(table = "author_totals")]
+pub struct AuthorTotal {
+    #[key]
+    pub author_id: Id<Author>,
+    pub books: i64,
+}
+
+# async fn run(db: &Db) -> Result<()> {
+let totals = Query::<AuthorTotal>::cte(
+    Book::query().group_by(Book::author_id).select((Book::author_id, count())),
+);
+let busy = totals.clone().filter(AuthorTotal::books.ge(3)).all(db).await?;
+let authors = Author::query()
+    .with_cte(&totals)
+    .join_on::<AuthorTotal, _>(AuthorTotal::author_id.eq(Author::id))
+    .filter(AuthorTotal::books.ge(3))
+    .all(db)
+    .await?;
+# let _ = (busy, authors);
+# Ok(()) }
+```
+
+A CTE model of the wrong shape (`cte` given a select of other types) is a compile
+error. The `#[cte]` attribute of the specification, which would also forbid writes
+to such a model, is not yet implemented — planned (deferred: raw-typed); today do
+not call `create` or `delete_all` on a CTE model.
