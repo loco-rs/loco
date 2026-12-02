@@ -281,9 +281,15 @@ mod tests {
             errors: BTreeMap::from([
                 (
                     "title".to_string(),
-                    vec![error("length", Some("can't be blank")), error("ascii", None)],
+                    vec![
+                        error("length", Some("can't be blank")),
+                        error("ascii", None),
+                    ],
                 ),
-                ("__all__".to_string(), vec![error("dates_out_of_order", None)]),
+                (
+                    "__all__".to_string(),
+                    vec![error("dates_out_of_order", None)],
+                ),
             ]),
         };
         assert_eq!(

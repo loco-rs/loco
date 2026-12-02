@@ -21,8 +21,10 @@ async fn clock_travels_through_requests() {
     #[allow(clippy::items_after_statements)]
     async fn action(State(clock): State<Clock>) -> Result<Response> {
         // The free function reads the request's clock; `State<Clock>` is the
-        // same clock.
-        assert_eq!(loco_rs::clock::now(), clock.now());
+        // same clock. (Off a frozen clock two reads differ by the time between
+        // them, so compare within a second.)
+        let (free, state) = (loco_rs::clock::now(), clock.now());
+        assert!((free - state).num_seconds().abs() < 1);
         format::text(&loco_rs::clock::now().to_rfc3339())
     }
 

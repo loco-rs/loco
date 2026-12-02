@@ -203,7 +203,11 @@ stage_semver() {
   need_tool cargo-semver-checks cargo-semver-checks || return 1
   local base="${GATE_SEMVER_BASELINE:-$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -1)}"
   echo "comparing loco-rs against crates.io $base"
-  cargo semver-checks check-release -p loco-rs --baseline-version "$base" --all-features
+  # This branch builds the next minor release: additive API and deprecations
+  # are expected; only breaking changes should fail. Override with
+  # GATE_SEMVER_RELEASE=patch|major.
+  cargo semver-checks check-release -p loco-rs --baseline-version "$base" --all-features \
+    --release-type "${GATE_SEMVER_RELEASE:-minor}"
 }
 
 stage_deny() { need_tool cargo-deny cargo-deny && cargo deny check; }

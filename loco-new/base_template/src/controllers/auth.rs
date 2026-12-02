@@ -73,6 +73,10 @@ async fn register(
 
 /// Verify register user. if the user not verified his email, he can't login to
 /// the system.
+///
+/// # Errors
+///
+/// When the token is unknown or the user cannot be saved.
 #[debug_handler]
 pub async fn verify(State(ctx): State<AppContext>, Path(token): Path<String>) -> Result<Response> {
     let Ok(user) = users::Model::find_by_verification_token(&ctx.db, &token).await else {
@@ -205,6 +209,10 @@ async fn magic_link(
 }
 
 /// Verifies a magic link token and authenticates the user.
+///
+/// # Errors
+///
+/// When the token is unknown or expired, or a JWT cannot be issued.
 pub async fn magic_link_verify(
     Path(token): Path<String>,
     State(ctx): State<AppContext>,

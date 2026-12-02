@@ -96,9 +96,11 @@ fn expand(input: &DeriveInput) -> syn::Result<TokenStream2> {
         let status = attr.status;
         quote!(#pat => #status,)
     });
-    let code_arms = arms.iter().map(|(pat, attr)| match &attr.code {
-        Some(code) => quote!(#pat => #code,),
-        None => quote!(#pat => ::loco_rs::errors::canonical_code(self.status()),),
+    let code_arms = arms.iter().map(|(pat, attr)| {
+        attr.code.as_ref().map_or_else(
+            || quote!(#pat => ::loco_rs::errors::canonical_code(self.status()),),
+            |code| quote!(#pat => #code,),
+        )
     });
     let description_arms = arms.iter().map(|(pat, attr)| {
         if attr.expose {

@@ -70,9 +70,13 @@ async fn start(port: i32) -> (AppContext, tokio::task::JoinHandle<()>) {
 }
 
 async fn get_text(port: i32, path: &str) -> (u16, String) {
-    let res = reqwest::get(format!("{}{path}", get_base_url_port(port)))
-        .await
-        .expect("Valid response");
+    let res = reqwest::get(format!(
+        "{}{}",
+        get_base_url_port(port),
+        path.trim_start_matches('/')
+    ))
+    .await
+    .expect("Valid response");
     let status = res.status().as_u16();
     (status, res.text().await.expect("text response"))
 }

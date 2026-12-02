@@ -735,9 +735,7 @@ fn scaffold_generates_validation_from_the_column_dsl() {
         "{dto}"
     );
     assert!(
-        dto.contains(
-            ".unique_except(\"slug\", Column::Slug, self.slug.as_str(), Column::Id, id)"
-        ),
+        dto.contains(".unique_except(\"slug\", Column::Slug, self.slug.as_str(), Column::Id, id)"),
         "{dto}"
     );
     assert!(!dto.contains("impl ValidateWith for UpdatePost"), "{dto}");
@@ -756,10 +754,12 @@ fn scaffold_generates_validation_from_the_column_dsl() {
 /// nullable reference is only checked when it is set.
 #[test]
 fn scaffold_reference_only_uses_valid_with_for_update() {
-    let (dto, controller) =
-        scaffold_backend(&[("title", "string"), ("category", "references?")]);
+    let (dto, controller) = scaffold_backend(&[("title", "string"), ("category", "references?")]);
 
-    assert!(!dto.contains("#[validate("), "a nullable string may be blank: {dto}");
+    assert!(
+        !dto.contains("#[validate("),
+        "a nullable string may be blank: {dto}"
+    );
     assert!(dto.contains("impl ValidateWith for CreatePost {"), "{dto}");
     assert!(dto.contains("impl ValidateWith for UpdatePost {"), "{dto}");
     assert!(!dto.contains("validate_for"), "{dto}");

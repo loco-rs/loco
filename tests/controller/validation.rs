@@ -434,8 +434,14 @@ mod html {
 
         let shown = server.get("/page").await.text();
         assert!(shown.contains("<i>is too short</i>"), "{shown}");
-        assert!(shown.contains(r#"<input name="title" value="ab">"#), "{shown}");
-        assert!(shown.contains("[]"), "the password is never refilled: {shown}");
+        assert!(
+            shown.contains(r#"<input name="title" value="ab">"#),
+            "{shown}"
+        );
+        assert!(
+            shown.contains("[]"),
+            "the password is never refilled: {shown}"
+        );
 
         // Shown once.
         let again = server.get("/page").await.text();

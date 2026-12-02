@@ -170,7 +170,7 @@ fn actions_are_wired_to_the_verb_their_name_implies() {
         ("publish", "get"),
     ] {
         assert!(
-            controller.contains(&format!(".add(\"{action}\", {verb}({action}))")),
+            controller.contains(&format!(".{verb}(\"{action}\", {action})")),
             "`{action}` should be wired as `{verb}`:\n{controller}"
         );
     }
