@@ -1,0 +1,815 @@
+# Querying
+
+Maps to the Rails guide *Active Record Query Interface*, section by section.
+Contract: `../../SPEC.md` §3–§5. Examples use the bookstore models of
+`basics.md` §3; hidden lines are explained there.
+
+## 1. What the query interface is
+
+A query is a value of type `Query<Book>`. It is built by chaining methods, costs
+nothing until a terminal method (`all`, `first`, `one`, `count`, …) is awaited with
+an executor, and can be cloned, stored, passed to functions, or used as a subquery.
+
+| Rails | Loco |
+|---|---|
+| `where` | `filter` |
+| `where.not`, `or`, `and` | `!`, `\|`, `&` on conditions |
+| `order`, `reorder`, `reverse_order` | `order_by`, `reorder`, `reverse_order` |
+| `limit`, `offset` | `limit`, `offset` |
+| `select`, `pluck`, `pick` | `select(..)` + `all` / `first` |
+| `group`, `having` | `group_by`, `having` |
+| `joins`, `left_outer_joins` | `join`, `left_join`, `join_on`, `left_join_on` |
+| `includes`, `preload`, `eager_load` | `with` |
+| `distinct` | `distinct` |
+| `lock` | `for_update`, `for_share`, `skip_locked`, `nowait` |
+| `none` | `Book::none()` |
+| `find_each`, `in_batches` | `batches` |
+| `readonly`, `unscope`, `only`, `rewhere`, `regroup`, `extending`, dynamic finders | not provided (see §9, §11, §16) |
+
+## 2. Retrieving records
+
+### 2.1 A single record
+
+```rust
+# use loco_orm::{prelude::*, guide::bookstore::*};
+# async fn run(db: &Db) -> Result<()> {
+// find: by primary key; Err(Error::NotFound) when there is no such row.
+let customer: Customer = Customer::find(Id::new(10), db).await?;
+
+// find_many: every key must exist; rows come back in the order of the keys.
+let some: Vec<Customer> = Customer::find_many([Id::new(4), Id::new(1), Id::new(10)], db).await?;
+
+// first / last: Option. Ordered by primary key unless the query has an order.
+let first: Option<Customer> = Customer::query().first(db).await?;
+let newest: Option<Customer> = Customer::query().order_by(Customer::created_at).last(db).await?;
+
+// find_by: the first row matching a condition.
+let lifo: Option<Customer> = Customer::find_by(Customer::first_name.eq("Lifo"), db).await?;
+
+// one: exactly one row, or Err(NotFound) / Err(MultipleRows). Rails `sole`.
+let by_email: Customer = Customer::filter(Customer::email.eq("lifo@example.com")).one(db).await?;
+# let _ = (customer, some, first, newest, lifo, by_email);
+# Ok(()) }
+```
+
+There are no `!` variants. `find` returns `Err(NotFound)` because asking for a key
+that does not exist is nearly always a bug or a 404; `find_by` returns `Option`
+because not finding is an ordinary outcome. Turn one into the other with
+`.ok_or(..)` or by matching on `Error::NotFound`.
+
+Rails `take` (any row, no order) is `.limit(1).all(db)`; Loco has no verb that
+returns an arbitrary row because the answer would differ between dialects.
+
+Composite keys are tuples:
+
+```rust
+# use loco_orm::{prelude::*, guide::bookstore::*};
+# async fn run(db: &Db, book: Id<Book>, tag: Id<Tag>) -> Result<()> {
+let tagging: Tagging = Tagging::find((book, tag), db).await?;
+# let _ = tagging;
+# Ok(()) }
+```
+
+### 2.2 Many records in batches
+
+```rust
+# use loco_orm::{prelude::*, guide::bookstore::*};
+# async fn run(db: &Db) -> Result<()> {
+let mut batches = Customer::filter(Customer::orders_count.gt(0)).batches(1000, db);
+while let Some(customers) = batches.next().await? {
+    for customer in &customers {
+        println!("{}", customer.email);
+    }
+}
+# Ok(()) }
+```
+
+`batches` walks the table by primary key, one statement of `size` rows at a time
+(Rails `find_each` and `find_in_batches`). Between batches the connection is free,
+so the loop body can write. `stream(db)` is the other tool — one statement, read row
+by row, for exports that must not hold rows in memory:
+
+```rust
+# use loco_orm::{prelude::*, guide::bookstore::*};
+# use futures_util::TryStreamExt;
+# async fn run(db: &Db) -> Result<()> {
+let mut rows = std::pin::pin!(Book::query().order_by(Book::id).stream(db));
+while let Some(book) = rows.try_next().await? {
+    println!("{},{}", book.isbn, book.title);
+}
+# Ok(()) }
+```
+
+## 3. Conditions
+
+A condition is a typed value, `Cond<Book>`, produced by calling a comparison on a
+column constant.
+
+### 3.1 Comparisons
+
+```rust
+# use loco_orm::{prelude::*, guide::bookstore::*};
+# async fn run(db: &Db, since: Timestamp) -> Result<()> {
+let q = Book::filter(Book::title.eq("Introduction to Algorithms"));
+let q = Book::filter(Book::year_published.ge(1990));
+let q = Book::filter(Book::created_at.gt(since));
+let q = Book::filter(Book::year_published.between(1990, 1999));          // inclusive
+let q = Book::filter(Book::year_published.ge(1990) & Book::year_published.lt(2000));   // half-open
+let q = Book::filter(Book::author_id.in_list([Id::new(1), Id::new(2)]));
+# let _ = q.all(db).await?;
+# Ok(()) }
+```
+
+`eq ne lt le gt ge between in_list not_in_list in_query not_in_query is_null
+is_not_null` exist on every column; `like not_like ilike starts_with ends_with
+contains` on text columns. The value must have the column's type:
+`Book::year_published.ge("1990")` is a compile error whose first line reads
+*column `book::year_published` is `i32`; it cannot be compared with `&str`*.
+
+Values are always bound parameters. There is no string-interpolated condition to
+get wrong, so the Rails guide's warning about SQL injection in `where("… #{x}")`
+has no counterpart.
+
+### 3.2 NULL
+
+```rust
+# use loco_orm::{prelude::*, guide::bookstore::*};
+# async fn run(db: &Db, wanted: Option<String>) -> Result<()> {
+let untitled = Author::filter(Author::title.is_null()).all(db).await?;
+let doctors = Author::filter(Author::title.eq("Dr.")).all(db).await?;
+// A value that may be absent: `is` renders `= ?` or `IS NULL`.
+let either = Author::filter(Author::title.is(wanted.as_deref())).all(db).await?;
+# let _ = (untitled, doctors, either);
+# Ok(()) }
+```
+
+`Author::title.eq(None)` does not compile. In Rails `where(title: nil)` quietly
+becomes `IS NULL`; in Rust `String` and `Option<String>` are different types, and the
+choice between `= ?` and `IS NULL` is written down.
+
+### 3.3 AND, OR, NOT
+
+```rust
+# use loco_orm::{prelude::*, guide::bookstore::*};
+# async fn run(db: &Db) -> Result<()> {
+let q = Book::filter(
+    (Book::out_of_print.eq(true) | Book::year_published.lt(1950)) & !Book::title.starts_with("The "),
+);
+// Several filter calls are ANDed.
+let q = q.filter(Book::price.le(Decimal::new(5000, 2)));
+# let _ = q.all(db).await?;
+# Ok(()) }
+```
+
+`&`, `|` and `!` are Rust's operators, so precedence is Rust's and parentheses mean
+what they say.
+
+### 3.4 Optional and dynamic filters
+
+`filter` accepts `Option<Cond<_>>`; `None` adds nothing. `Cond::all` and `Cond::any`
+fold a list.
+
+```rust
+# use loco_orm::{prelude::*, guide::bookstore::*};
+pub struct BookSearch {
+    pub title: Option<String>,
+    pub min_year: Option<i32>,
+    pub authors: Vec<Id<Author>>,
+}
+
+pub fn search(params: &BookSearch) -> Query<Book> {
+    Book::query()
+        .filter(params.title.as_deref().map(|t| Book::title.contains(t)))
+        .filter(params.min_year.map(|y| Book::year_published.ge(y)))
+        .filter((!params.authors.is_empty()).then(|| Book::author_id.in_list(params.authors.iter().copied())))
+}
+```
+
+### 3.5 LIKE
+
+```rust
+# use loco_orm::{prelude::*, guide::bookstore::*};
+# async fn run(db: &Db, typed_by_user: &str) -> Result<()> {
+// The literal is escaped: a user typing "100%" searches for those four characters.
+let found = Book::filter(Book::title.contains(typed_by_user)).all(db).await?;
+// A pattern you write yourself keeps its wildcards.
+let found = Book::filter(Book::isbn.like("978-1-%")).all(db).await?;
+# let _ = found;
+# Ok(()) }
+```
+
+The Rails guide tells the reader to call `sanitize_sql_like`; `starts_with`,
+`ends_with` and `contains` do it always.
+
+### 3.6 Lists and subqueries
+
+```rust
+# use loco_orm::{prelude::*, guide::bookstore::*};
+# async fn run(db: &Db, ids: Vec<Id<Customer>>) -> Result<()> {
+// An empty list is valid: it matches nothing, and no statement is sent.
+let customers = Customer::filter(Customer::id.in_list(ids)).all(db).await?;
+
+// IN (SELECT …)
+let prolific = Book::query()
+    .group_by(Book::author_id)
+    .having(count().gt(10))
+    .select(Book::author_id);
+let authors = Author::filter(Author::id.in_query(prolific)).all(db).await?;
+# let _ = (customers, authors);
+# Ok(()) }
+```
+
+A list longer than the database's parameter limit is sent as a single array
+parameter; the call does not change.
+
+## 4. Ordering
+
+```rust
+# use loco_orm::{prelude::*, guide::bookstore::*};
+# async fn run(db: &Db) -> Result<()> {
+let q = Book::query().order_by(Book::created_at);                              // ascending
+let q = Book::query().order_by(Book::created_at.desc());
+let q = Book::query().order_by((Book::title.asc(), Book::created_at.desc()));
+let q = Author::query().order_by(Author::title.asc().nulls_last());
+let q = q.order_by(Author::last_name);                                         // appended
+let q = q.reorder(Author::id);                                                 // replaces
+let q = q.reverse_order();
+# let _ = q.all(db).await?;
+# Ok(()) }
+```
+
+A fixed order of values (Rails `in_order_of`):
+
+```rust
+# use loco_orm::{prelude::*, guide::bookstore::*};
+# async fn run(db: &Db) -> Result<()> {
+let orders = Order::query()
+    .order_by(in_order_of(Order::status, [OrderStatus::BeingPackaged, OrderStatus::Shipped, OrderStatus::Complete]))
+    .all(db).await?;
+# let _ = orders;
+# Ok(()) }
+```
+
+## 5. Selecting specific fields
+
+`select` changes the result type to exactly what was selected.
+
+```rust
+# use loco_orm::{prelude::*, guide::bookstore::*};
+# async fn run(db: &Db) -> Result<()> {
+let isbns: Vec<String> = Book::query().select(Book::isbn).all(db).await?;
+let pairs: Vec<(Id<Book>, String)> = Book::query().select((Book::id, Book::title)).all(db).await?;
+let surnames: Vec<String> = Customer::query().select(Customer::last_name).distinct().all(db).await?;
+let one: Option<String> = Book::filter(Book::views.gt(1000)).select(Book::title).first(db).await?;
+# let _ = (isbns, pairs, surnames, one);
+# Ok(()) }
+```
+
+This is `select`, `pluck` and `pick` in one. Rails `select(:isbn)` returns `Book`
+objects whose other attributes raise `MissingAttributeError` when read; Loco returns
+`Vec<String>`. For wide rows, name the shape:
+
+```rust
+use loco_orm::prelude::*;
+use loco_orm::guide::bookstore::*;
+
+#[projection(Book)]
+pub struct BookLine {
+    pub id: Id<Book>,
+    pub title: String,
+    pub price: Decimal,
+}
+
+pub async fn lines(db: &Db) -> Result<Vec<BookLine>> {
+    Book::query().order_by(Book::title).select_as::<BookLine>().all(db).await
+}
+```
+
+`#[projection(Book)]` checks at compile time that `Book` has columns `id`, `title`
+and `price` of exactly those types.
+
+## 6. Limit and offset
+
+```rust
+# use loco_orm::{prelude::*, guide::bookstore::*};
+# async fn run(db: &Db) -> Result<()> {
+let five = Customer::query().order_by(Customer::id).limit(5).offset(30).all(db).await?;
+
+// Page numbers, with a total.
+let page: Page<Book> = Book::query().order_by(Book::title).paginate(2, 25, db).await?;
+println!("{} of {} pages", page.page, page.total_pages());
+
+// Keyset: stable under concurrent inserts and fast at any depth.
+let newest = Keyset::by((Book::created_at.desc(), Book::id.desc()));
+let first = Book::query().keyset(&newest).limit(25).fetch(db).await?;
+let second = Book::query().keyset(&newest).after(first.next).limit(25).fetch(db).await?;
+# let _ = (five, second);
+# Ok(()) }
+```
+
+The cursor is a typed tuple (`(Timestamp, Id<Book>)` here); encode it for a URL with
+serde.
+
+## 7. Grouping
+
+```rust
+# use loco_orm::{prelude::*, guide::bookstore::*};
+# async fn run(db: &Db) -> Result<()> {
+let per_status: Vec<(OrderStatus, i64)> = Order::query()
+    .group_by(Order::status)
+    .select((Order::status, count()))
+    .all(db).await?;
+
+let per_day: Vec<(Date, i64, Option<Decimal>)> = Order::query()
+    .group_by(date(Order::created_at))
+    .select((date(Order::created_at), count(), sum(Order::total)))
+    .order_by(date(Order::created_at))
+    .all(db).await?;
+# let _ = (per_status, per_day);
+# Ok(()) }
+```
+
+Rails returns a hash from `group(:status).count`; Loco returns the rows, and
+`.into_iter().collect::<HashMap<_, _>>()` makes the map when one is wanted.
+`sum` is `Option` because the sum of no rows is `NULL`.
+
+## 8. Having
+
+```rust
+# use loco_orm::{prelude::*, guide::bookstore::*};
+# async fn run(db: &Db) -> Result<()> {
+let big_days: Vec<(Date, Option<Decimal>)> = Order::query()
+    .group_by(date(Order::created_at))
+    .having(sum(Order::total).gt(Decimal::new(200, 0)))
+    .select((date(Order::created_at), sum(Order::total)))
+    .all(db).await?;
+# let _ = big_days;
+# Ok(()) }
+```
+
+## 9. Overriding conditions
+
+Rails offers `unscope`, `only`, `reselect`, `reorder`, `reverse_order`, `rewhere`
+and `regroup` to take a relation apart after it was built. Loco keeps `reorder` and
+`reverse_order` and drops the rest: a query is a value built by functions, so the
+way to get a query without a filter is not to add it.
+
+```rust
+# use loco_orm::{prelude::*, guide::bookstore::*};
+fn catalogue(include_out_of_print: bool) -> Query<Book> {
+    Book::query()
+        .filter((!include_out_of_print).then(|| Book::out_of_print.eq(false)))
+        .order_by(Book::title)
+}
+```
+
+## 10. Null relation
+
+```rust
+# use loco_orm::{prelude::*, guide::bookstore::*};
+fn visible_reviews(book: &Book, may_see: bool) -> Query<Review> {
+    if may_see {
+        book.related(Book::reviews)
+    } else {
+        Review::none()          // chainable; returns nothing and sends no SQL
+    }
+}
+```
+
+## 11. Read-only records
+
+Not provided. `readonly` in Rails guards an object that tracks and saves its own
+changes. A Loco model is plain data; changing a field of your copy changes nothing
+in the database, and a write is always an explicit `change()…update(db)`. To make
+writes impossible, hand the code a replica: `db.replica()` is an executor on which
+`create`, `update` and `delete` do not compile.
+
+## 12. Locking records for update
+
+### 12.1 Optimistic locking
+
+A model with a `#[lock_version]` field (here `Customer`) checks the version on every
+update and delete:
+
+```rust
+# use loco_orm::{prelude::*, guide::bookstore::*};
+# async fn run(db: &Db) -> Result<()> {
+let c1 = Customer::find(Id::new(1), db).await?;
+let c2 = Customer::find(Id::new(1), db).await?;
+
+c1.change().first_name("Sandra").update(db).await?;
+let second = c2.change().first_name("Michael").update(db).await;
+assert!(matches!(second, Err(Error::Stale { .. })));
+# Ok(()) }
+```
+
+### 12.2 Pessimistic locking
+
+```rust
+# use loco_orm::{prelude::*, guide::bookstore::*};
+# async fn run(db: &Db, id: Id<Book>) -> Result<()> {
+db.transaction(async |tx| {
+    let book = Book::filter(Book::id.eq(id)).for_update().one(tx).await?;
+    book.change().views(Book::views + 1).update(tx).await?;
+    Ok::<_, Error>(())
+}).await?;
+
+// Queue-style claim: take one row nobody else holds.
+let claimed = db.transaction(async |tx| {
+    Order::filter(Order::status.eq(OrderStatus::BeingPackaged))
+        .order_by(Order::id)
+        .limit(1)
+        .for_update()
+        .skip_locked()
+        .first(tx)
+        .await
+}).await?;
+# let _ = claimed;
+# Ok(()) }
+```
+
+`for_update`, `for_share`, `skip_locked` and `nowait` are methods, not SQL
+fragments. SQLite has no row locks: these return `Error::Unsupported` there, and the
+equivalent is a transaction that takes the write lock up front:
+
+```rust
+# use loco_orm::{prelude::*, guide::bookstore::*};
+# async fn run(db: &Db, id: Id<Book>) -> Result<()> {
+db.transaction_with(TxOptions::new().immediate(), async |tx| {
+    let book = Book::find(id, tx).await?;
+    book.change().views(Book::views + 1).update(tx).await?;
+    Ok::<_, Error>(())
+}).await?;
+# Ok(()) }
+```
+
+## 13. Joining tables
+
+### 13.1 Through a relation
+
+```rust
+# use loco_orm::{prelude::*, guide::bookstore::*};
+# async fn run(db: &Db) -> Result<()> {
+// Books that have at least one published review, each book once.
+let books: Vec<Book> = Book::query()
+    .join(Book::reviews)
+    .filter(Review::state.eq(ReviewState::Published))
+    .distinct()
+    .all(db).await?;
+
+// Chained: the second relation starts from a model already in the query.
+let books: Vec<Book> = Book::query()
+    .join(Book::reviews)
+    .join(Review::customer)
+    .filter(Customer::last_name.eq("Smith"))
+    .distinct()
+    .all(db).await?;
+# let _ = books;
+# Ok(()) }
+```
+
+After `join(Book::reviews)` the columns of `Review` may be used in `filter`,
+`order_by`, `group_by` and `select`. Using a column of a table that was not joined
+is a compile error: *`Customer` is not part of this query (scope `Book`)*.
+
+### 13.2 Left joins
+
+```rust
+# use loco_orm::{prelude::*, guide::bookstore::*};
+# async fn run(db: &Db) -> Result<()> {
+// Every customer with their review count, zero included.
+let counts: Vec<(Id<Customer>, String, i64)> = Customer::query()
+    .left_join(Customer::reviews)
+    .group_by((Customer::id, Customer::email))
+    .select((Customer::id, Customer::email, count_of(Review::id)))
+    .all(db).await?;
+
+// A column of a left-joined table is an Option in the result.
+let latest: Vec<(String, Option<i32>)> = Book::query()
+    .left_join(Book::reviews)
+    .select((Book::title, Review::rating))
+    .all(db).await?;
+# let _ = (counts, latest);
+# Ok(()) }
+```
+
+### 13.3 Joins without a relation, and self-joins
+
+```rust
+# use loco_orm::{prelude::*, guide::bookstore::*};
+alias!(pub Manager = Employee);
+
+# async fn run(db: &Db) -> Result<()> {
+// Any condition can be an ON clause.
+let same_year: Vec<(String, String)> = Book::query()
+    .join_on::<Author, _>(Author::id.eq(Book::author_id) & Book::year_published.ge(2000))
+    .select((Book::title, Author::last_name))
+    .all(db).await?;
+
+// A table joined to itself needs an alias.
+let pairs: Vec<(String, String)> = Employee::query()
+    .join_as::<Manager, _>(Employee::manager)
+    .select((Employee::name, Manager::col(Employee::name)))
+    .all(db).await?;
+# let _ = (same_year, pairs);
+# Ok(()) }
+```
+
+### 13.4 Conditions on related rows without joining
+
+```rust
+# use loco_orm::{prelude::*, guide::bookstore::*};
+# async fn run(db: &Db) -> Result<()> {
+// EXISTS: no duplicates, no DISTINCT needed.
+let reviewed = Book::filter(Book::reviews.any(Review::rating.ge(4))).all(db).await?;
+// Rails `where.missing(:reviews)`.
+let unreviewed = Book::filter(Book::reviews.none()).all(db).await?;
+// Rails `where.associated(:reviews)`.
+let any_review = Book::filter(Book::reviews.exists()).all(db).await?;
+# let _ = (reviewed, unreviewed, any_review);
+# Ok(()) }
+```
+
+## 14. Eager loading
+
+The N+1 problem in Rails:
+
+```ruby
+books = Book.limit(10)
+books.each { |book| puts book.author.last_name }   # 11 queries
+```
+
+The same loop cannot be written in Loco: a `Book` has no `author` method. Ask for
+the relation and the type gains it:
+
+```rust
+# use loco_orm::{prelude::*, guide::bookstore::*};
+# async fn run(db: &Db) -> Result<()> {
+let books = Book::query().with(Book::author).limit(10).all(db).await?;    // 2 statements
+for book in &books {
+    println!("{} — {}", book.title, book.author().last_name);
+}
+# Ok(()) }
+```
+
+Several relations, nested relations, and refinements of what is loaded:
+
+```rust
+# use loco_orm::{prelude::*, guide::bookstore::*};
+# async fn run(db: &Db) -> Result<()> {
+let books = Book::query()
+    .with(Book::author)
+    .with(Book::reviews
+        .filter(Review::state.eq(ReviewState::Published))
+        .order_by(Review::created_at.desc())
+        .limit_per_parent(3)
+        .with(Review::customer))
+    .with_count(Book::line_items)
+    .all(db).await?;
+
+for book in &books {
+    println!("{} sold {} times", book.title, book.line_items_count());
+    for review in book.reviews() {
+        println!("  {} by {}", review.rating, review.customer().email);
+    }
+}
+# Ok(()) }
+```
+
+Rails has three methods — `includes`, `preload`, `eager_load` — because it can load
+either with separate queries or with one big `LEFT OUTER JOIN`, and `includes`
+picks. Loco always uses one extra statement per relation; `join` is for filtering,
+`with` is for loading, and combining them is the answer to "filter by one thing,
+load another":
+
+```rust
+# use loco_orm::{prelude::*, guide::bookstore::*};
+# async fn run(db: &Db) -> Result<()> {
+let authors = Author::query()
+    .filter(Author::books.any(Book::out_of_print.eq(true)))
+    .with(Author::books)          // all of each author's books, not only the matching ones
+    .all(db).await?;
+# let _ = authors;
+# Ok(()) }
+```
+
+Rows you already hold can be loaded after the fact:
+
+```rust
+# use loco_orm::{prelude::*, guide::bookstore::*};
+# async fn run(db: &Db, books: Vec<Book>) -> Result<()> {
+let reviews = Book::reviews.load_for(&books, db).await?;          // HashMap<Id<Book>, Vec<Review>>
+let loaded = Book::preload(books, Book::author, db).await?;       // Vec of loaded books
+# let _ = (reviews, loaded);
+# Ok(()) }
+```
+
+`strict_loading` has no counterpart: there is no lazy loading to forbid.
+
+## 15. Scopes
+
+A scope is a function.
+
+```rust
+# use loco_orm::{prelude::*, guide::bookstore::*};
+impl Book {
+    pub fn in_print() -> Cond<Book> {
+        Book::out_of_print.eq(false)
+    }
+    pub fn old() -> Cond<Book> {
+        Book::year_published.lt(1975)
+    }
+    pub fn costs_more_than(amount: Decimal) -> Cond<Book> {
+        Book::price.gt(amount)
+    }
+    pub fn recent(q: Query<Book>) -> Query<Book> {
+        q.order_by(Book::created_at.desc()).limit(20)
+    }
+}
+
+# async fn run(db: &Db) -> Result<()> {
+let books = Book::filter(Book::in_print() & Book::costs_more_than(Decimal::new(20, 0)))
+    .scope(Book::recent)
+    .all(db).await?;
+let classics = Book::filter(Book::in_print() | Book::old()).count(db).await?;
+# let _ = (books, classics);
+# Ok(()) }
+```
+
+Condition scopes compose with `&` and `|` (Rails `merge` and `or`), take arguments
+like any function, and work inside relation conditions:
+`Author::books.any(Book::in_print())`.
+
+There is no `default_scope` and therefore no `unscoped`. The one widespread use —
+hiding soft-deleted rows — is built in: a model with a `#[soft_delete]` field is
+filtered everywhere, and `with_deleted()` / `only_deleted()` lift the filter.
+
+## 16. Dynamic finders
+
+Not provided. `find_by_first_name("Ryan")` is `Customer::find_by(Customer::first_name.eq("Ryan"), db)`:
+the same length, checked by the compiler, and found by "go to definition".
+
+## 17. Enums
+
+```rust
+# use loco_orm::{prelude::*, guide::bookstore::*};
+# async fn run(db: &Db) -> Result<()> {
+let shipped = Order::filter(Order::status.eq(OrderStatus::Shipped)).all(db).await?;
+let open = Order::filter(Order::status.ne(OrderStatus::Complete) & Order::status.ne(OrderStatus::Cancelled)).all(db).await?;
+
+if let Some(order) = shipped.into_iter().next() {
+    let order = order.change().status(OrderStatus::Complete).update(db).await?;
+    assert!(matches!(order.status, OrderStatus::Complete));
+}
+# let _ = open;
+# Ok(()) }
+```
+
+A Rails `enum` generates `shipped?`, `shipped!`, `Order.shipped` and
+`Order.not_shipped`. A Rust enum already has `match`, and the four generated methods
+are one comparison each, so `#[db_enum]` generates only the mapping to the stored
+value (`text`, `int`, or a native PostgreSQL enum type). A stored value that is not a
+variant is `Error::Decode`, never a silent default.
+
+## 18. Method chaining
+
+Each method returns a new query value; nothing runs until a terminal method is
+awaited. Chains can therefore be split across functions and reused:
+
+```rust
+# use loco_orm::{prelude::*, guide::bookstore::*};
+# async fn run(db: &Db, since: Timestamp) -> Result<()> {
+let base = Customer::query()
+    .join(Customer::orders)
+    .filter(Order::created_at.gt(since));
+
+let how_many = base.clone().distinct().count(db).await?;
+let emails: Vec<String> = base.select(Customer::email).distinct().order_by(Customer::email).all(db).await?;
+# let _ = (how_many, emails);
+# Ok(()) }
+```
+
+`to_sql(dialect)` shows what a query would send, for logs and tests.
+
+## 19. Find or create
+
+```rust
+# use loco_orm::{prelude::*, guide::bookstore::*};
+# async fn run(db: &Db) -> Result<()> {
+// SELECT, then INSERT if nothing matched. Fine when no one else inserts.
+let tag: Tag = Tag::filter(Tag::name.eq("rust"))
+    .first_or_create(Tag::new().name("rust"), db)
+    .await?;
+
+// INSERT, and SELECT if a unique index refused it. Safe under concurrency;
+// needs a unique index on `name`. The bool says whether the row is new.
+let (tag, created): (Tag, bool) = Tag::new().name("rust")
+    .create_or_find(Tag::name.eq("rust"), db)
+    .await?;
+# let _ = (tag, created);
+# Ok(()) }
+```
+
+Rails `find_or_initialize_by` has no counterpart: Loco has no unsaved record. Keep
+the create shape (`Tag::new().name("rust")`) in a variable instead.
+
+## 20. Finding by SQL
+
+```rust
+# use loco_orm::{prelude::*, guide::bookstore::*};
+#[derive(Row)]
+pub struct Bestseller {
+    pub title: String,
+    pub sold: i64,
+}
+
+# async fn run(db: &Db) -> Result<()> {
+let rows: Vec<Bestseller> = raw::query::<Bestseller>(
+    "SELECT b.title, SUM(li.quantity) AS sold
+       FROM books b JOIN line_items li ON li.book_id = b.id
+      GROUP BY b.title ORDER BY sold DESC LIMIT ?")
+    .bind(10_i64)
+    .all(db).await?;
+
+let touched: u64 = raw::execute("UPDATE books SET views = 0 WHERE year_published < ?")
+    .bind(1950_i32)
+    .run(db).await?;
+
+// A raw fragment inside a typed query.
+let odd = Book::filter(Cond::raw("books.id % 2 = ?", (1_i64,))).count(db).await?;
+# let _ = (rows, touched, odd);
+# Ok(()) }
+```
+
+Raw SQL runs on the same executors, binds parameters, decodes by position into a
+`#[derive(Row)]` struct, a model or a tuple, and returns the same errors. Every
+escape hatch has `raw` in its name so that a project can count them.
+
+## 21. Existence of records
+
+```rust
+# use loco_orm::{prelude::*, guide::bookstore::*};
+# async fn run(db: &Db) -> Result<()> {
+let any = Customer::query().exists(db).await?;
+let has_one = Customer::filter(Customer::id.eq(Id::new(1))).exists(db).await?;
+let named = Customer::filter(Customer::first_name.eq("Ryan")).exists(db).await?;
+# let _ = (any, has_one, named);
+# Ok(()) }
+```
+
+`exists` is `SELECT 1 … LIMIT 1`. Rails also offers `any?`, `many?`, `none?`,
+`empty?`; they are `exists`, `count > 1`, and `!exists`.
+
+## 22. Calculations
+
+```rust
+# use loco_orm::{prelude::*, guide::bookstore::*};
+# async fn run(db: &Db) -> Result<()> {
+let customers: i64 = Customer::count(db).await?;
+let with_title: i64 = Author::query().select(count_of(Author::title)).one(db).await?;
+let surnames: i64 = Customer::query().select(count_distinct(Customer::last_name)).one(db).await?;
+
+let (average, lowest, highest, revenue): (Option<Decimal>, Option<Decimal>, Option<Decimal>, Option<Decimal>) =
+    Order::query()
+        .select((avg(Order::total), min(Order::total), max(Order::total), sum(Order::total)))
+        .one(db).await?;
+
+// Conditional aggregates: several counts in one statement.
+let (all, hidden): (i64, i64) = Review::query()
+    .select((count(), count().filter(Review::state.eq(ReviewState::Hidden))))
+    .one(db).await?;
+# let _ = (customers, with_title, surnames, average, lowest, highest, revenue, all, hidden);
+# Ok(()) }
+```
+
+`count` is a terminal because it is so common; every other aggregate is an
+expression in `select`, so several can share one round trip. Window functions use
+the same expressions with `.over(..)`:
+
+```rust
+# use loco_orm::{prelude::*, guide::bookstore::*};
+# async fn run(db: &Db) -> Result<()> {
+let ranked: Vec<(Id<Author>, String, i64)> = Book::query()
+    .select((
+        Book::author_id,
+        Book::title,
+        rank().over(Window::new().partition_by(Book::author_id).order_by(Book::views.desc())),
+    ))
+    .all(db).await?;
+# let _ = ranked;
+# Ok(()) }
+```
+
+## 23. Running EXPLAIN
+
+```rust
+# use loco_orm::{prelude::*, guide::bookstore::*};
+# async fn run(db: &Db) -> Result<()> {
+let plan: String = Customer::filter(Customer::id.eq(Id::new(1)))
+    .join(Customer::orders)
+    .explain(db).await?;
+println!("{plan}");
+# Ok(()) }
+```
+
+The text is the database's own and differs between PostgreSQL and SQLite.
