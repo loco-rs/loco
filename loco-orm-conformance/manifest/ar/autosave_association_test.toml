@@ -210,7 +210,9 @@ class = "TestDefaultAutosaveAssociationOnAHasOneAssociation"
 kind = "def"
 status = "deferred(autosave)"
 decision = "D61"
-tags = ["was:na(R01)", "t1e:was:port"][[test]]
+tags = ["was:na(R01)", "t1e:was:port"]
+
+[[test]]
 id = "autosave_association__test_callbacks_firing_order_on_create"
 src = "autosave_association_test.rb:297"
 area = "associations"
@@ -483,7 +485,9 @@ class = "TestDefaultAutosaveAssociationOnABelongsToAssociation"
 kind = "def"
 status = "deferred(autosave)"
 decision = "D61"
-tags = ["was:na(R01)", "t1e:was:port"][[test]]
+tags = ["was:na(R01)", "t1e:was:port"]
+
+[[test]]
 id = "autosave_association__test_invalid_adding_with_nested_attributes"
 src = "autosave_association_test.rb:583"
 area = "associations"
@@ -833,7 +837,9 @@ class = "TestDefaultAutosaveAssociationOnAHasManyAssociation"
 kind = "def"
 status = "deferred(autosave)"
 decision = "D61"
-tags = ["was:na(R01)", "t1e:was:port"][[test]]
+tags = ["was:na(R01)", "t1e:was:port"]
+
+[[test]]
 id = "autosave_association__test_autosave_new_record_on_belongs_to_can_be_disabled_per_relationship"
 src = "autosave_association_test.rb:1104"
 area = "associations"
@@ -1402,7 +1408,9 @@ class = "TestAutosaveAssociationOnAHasOneAssociation"
 kind = "def"
 status = "deferred(autosave)"
 decision = "D61"
-tags = ["was:na(R01)", "t1e:was:port"][[test]]
+tags = ["was:na(R01)", "t1e:was:port"]
+
+[[test]]
 id = "autosave_association__test_mark_for_destruction_is_ignored_without_autosave_true"
 src = "autosave_association_test.rb:1800"
 area = "associations"
@@ -1565,7 +1573,9 @@ class = "TestAutosaveAssociationOnABelongsToAssociation"
 kind = "def"
 status = "deferred(autosave)"
 decision = "D61"
-tags = ["was:na(R01)", "t1e:was:port"][[test]]
+tags = ["was:na(R01)", "t1e:was:port"]
+
+[[test]]
 id = "autosave_association__test_should_save_with_non_nullable_foreign_keys"
 src = "autosave_association_test.rb:2002"
 area = "associations"
@@ -1750,7 +1760,9 @@ class = "AutosaveAssociationOnACollectionAssociationTests"
 kind = "def"
 status = "deferred(autosave)"
 decision = "D61"
-tags = ["was:na(R01)", "t1e:was:port"][[test]]
+tags = ["was:na(R01)", "t1e:was:port"]
+
+[[test]]
 id = "autosave_association__test_should_automatically_validate_associations"
 src = "autosave_association_test.rb:2232"
 area = "associations"
