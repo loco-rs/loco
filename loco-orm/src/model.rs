@@ -11,12 +11,13 @@ use crate::error::{Error, Result};
 use crate::exec::{Executor, Suits, WriteKind};
 use crate::expr::IntoCond;
 use crate::load::{LoadSet, Relation};
-use crate::query::Query;
+use crate::query::{Page, Query};
 use crate::types::{Bind, LogicalType, SqlType};
 use crate::write::{Changes, OneRow};
 
 /// What Loco knows about one column.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[doc(hidden)]
 pub struct ColumnInfo {
     /// Column name in the database.
     pub name: &'static str,
@@ -107,18 +108,33 @@ pub trait Model: Clone + Debug + Send + Sync + Sized + 'static {
         }
     }
 
-    /// The first row matching a condition, in primary-key order, or
-    /// `Error::NotFound`.
-    fn find_by_or_not_found<C, I, E>(
-        condition: C,
+    /// The first row, in primary-key order.
+    fn first<E: Executor>(db: &E) -> impl Future<Output = Result<Option<Self>>> + Send {
+        async move { Query::<Self>::new().first(db).await }
+    }
+
+    /// The last row, in primary-key order.
+    fn last<E: Executor>(db: &E) -> impl Future<Output = Result<Option<Self>>> + Send {
+        async move { Query::<Self>::new().last(db).await }
+    }
+
+    /// The only row: `Error::NotFound` for none, `Error::MultipleRows` for more.
+    fn one<E: Executor>(db: &E) -> impl Future<Output = Result<Self>> + Send {
+        async move { Query::<Self>::new().one(db).await }
+    }
+
+    /// Whether the table has a row.
+    fn exists<E: Executor>(db: &E) -> impl Future<Output = Result<bool>> + Send {
+        async move { Query::<Self>::new().exists(db).await }
+    }
+
+    /// One page of rows in primary-key order, and the total. Pages start at 1.
+    fn paginate<E: Executor>(
+        page: u64,
+        per_page: u64,
         db: &E,
-    ) -> impl Future<Output = Result<Self>> + Send
-    where
-        C: IntoCond<Self, I>,
-        E: Executor,
-    {
-        let found = Self::find_by(condition, db);
-        async move { found.await.required() }
+    ) -> impl Future<Output = Result<Page<Self>>> + Send {
+        async move { Query::<Self>::new().paginate(page, per_page, db).await }
     }
 
     /// The number of rows.
@@ -160,9 +176,10 @@ pub trait Keyed: Model {
     /// The rows with these keys, in the order given. Duplicate keys give the same row
     /// more than once; a missing key is `Error::NotFound`. An empty list sends no SQL.
     fn find_many<E: Executor>(
-        keys: Vec<Self::Key>,
+        keys: impl IntoIterator<Item = Self::Key>,
         db: &E,
     ) -> impl Future<Output = Result<Vec<Self>>> + Send {
+        let keys: Vec<Self::Key> = keys.into_iter().collect();
         async move {
             if keys.is_empty() {
                 return Ok(Vec::new());
@@ -195,6 +212,11 @@ pub trait Keyed: Model {
             Ok(out)
         }
     }
+
+    /// The key of every row.
+    fn ids<E: Executor>(db: &E) -> impl Future<Output = Result<Vec<Self::Key>>> + Send {
+        async move { Query::<Self>::new().ids(db).await }
+    }
 }
 
 /// `key_column = key`.
@@ -220,6 +242,12 @@ pub trait Column: Copy + Send + Sync + 'static {
     const NAME: &'static str;
 }
 
+impl<C: Column> crate::error::ErrorKey for C {
+    fn error_key(self) -> &'static str {
+        C::NAME
+    }
+}
+
 /// A polymorphic reference (`#[morph_to]`): the two columns that store it.
 #[doc(hidden)]
 pub trait Morph: Copy + Send + Sync + 'static {
@@ -231,23 +259,33 @@ pub trait Morph: Copy + Send + Sync + 'static {
     const ID_COLUMN: &'static str;
 }
 
-/// `.required()` on the result of a finder: `Ok(None)` becomes `Error::NotFound`
-/// naming the model.
-pub trait Required<M> {
+/// A row a finder returns: a model, or a model with loaded relations.
+#[doc(hidden)]
+pub trait FoundRow {
+    /// The model's name, for `Error::NotFound`.
+    const MODEL: &'static str;
+}
+
+/// `.required()` on the result of a finder (`find_by`, `first`, `last`): `Ok(None)`
+/// becomes `Error::NotFound` naming the model. It is the one spelling of a Rails
+/// bang finder.
+pub trait Required<M>: crate::exec::sealed::Sealed {
     /// The row, or `Error::NotFound`.
     fn required(self) -> Result<M>;
 }
 
-impl<M: Model> Required<M> for Result<Option<M>> {
+impl<M: FoundRow> crate::exec::sealed::Sealed for Result<Option<M>> {}
+
+impl<M: FoundRow> Required<M> for Result<Option<M>> {
     fn required(self) -> Result<M> {
-        self?.ok_or(Error::NotFound { model: M::NAME })
+        self?.ok_or(Error::NotFound { model: M::MODEL })
     }
 }
 
 /// Operations on one stored record.
 pub trait Record: Keyed {
     /// Start a changeset for this record.
-    fn change(self) -> Self::Changes<OneRow<Self>> {
+    fn change(self) -> Self::Changes<OneRow> {
         Changes::for_record(self).into()
     }
 

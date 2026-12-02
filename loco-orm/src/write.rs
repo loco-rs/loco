@@ -13,9 +13,11 @@ use crate::types::{Bind, NotNull, SqlType};
 
 /// Create-shape state: the required column has a value.
 #[derive(Clone, Copy, Debug)]
+#[doc(hidden)]
 pub struct Set;
 /// Create-shape state: the required column has no value yet.
 #[derive(Clone, Copy, Debug)]
+#[doc(hidden)]
 pub struct Unset;
 
 fn column_names<M: Model>() -> Vec<&'static str> {
@@ -63,19 +65,26 @@ where
     decode_returned::<M>(&rows)
 }
 
-/// Changeset target: one stored record. `PostChanges<OneRow<Post>>` is what
-/// `post.change()` returns; only `change()` builds one.
-pub struct OneRow<M>(M);
+/// Changeset target: one stored record. `PostChanges<OneRow>` is what
+/// `post.change()` returns.
+pub struct OneRow(());
 /// Changeset target: every row matching a query. `PostChanges<ManyRows>` is what
-/// `query.change()` returns; only `change()` builds one.
-pub struct ManyRows(SelectAst);
+/// `query.change()` returns.
+pub struct ManyRows(());
 
-/// A changeset: the columns to write and what to write them on (SPEC §6.3). The
-/// setters are on the type `#[model]` generates around it (`PostChanges`).
+/// What a changeset writes to.
+enum Target<M> {
+    Record(M),
+    Query(Box<SelectAst>),
+}
+
+/// The changeset behind the type `#[model]` generates (`PostChanges<T>`), which is
+/// the one to name: the columns to write and what to write them on (SPEC §6.3).
+#[doc(hidden)]
 pub struct Changes<M, T> {
     sets: Vec<(&'static str, Node)>,
-    target: T,
-    _model: PhantomData<fn() -> M>,
+    target: Target<M>,
+    _target: PhantomData<fn() -> T>,
 }
 
 impl<M: Model, T> Changes<M, T> {
@@ -117,12 +126,12 @@ impl<M: Model, T> Changes<M, T> {
     }
 }
 
-impl<M: Keyed> Changes<M, OneRow<M>> {
+impl<M: Keyed> Changes<M, OneRow> {
     pub(crate) fn for_record(record: M) -> Self {
         Self {
             sets: Vec::new(),
-            target: OneRow(record),
-            _model: PhantomData,
+            target: Target::Record(record),
+            _target: PhantomData,
         }
     }
 
@@ -133,11 +142,10 @@ impl<M: Keyed> Changes<M, OneRow<M>> {
     where
         E: Executor + Suits<M::Write>,
     {
-        let Self {
-            sets,
-            target: OneRow(record),
-            ..
-        } = self;
+        let Self { sets, target, .. } = self;
+        let Target::Record(record) = target else {
+            return Err(Error::NotFound { model: M::NAME });
+        };
         let current = record.__binds();
         let mut sets: Vec<(&'static str, Node)> = sets
             .into_iter()
@@ -184,8 +192,8 @@ impl<M: Model> Changes<M, ManyRows> {
     pub(crate) fn for_query(ast: SelectAst) -> Self {
         Self {
             sets: Vec::new(),
-            target: ManyRows(ast),
-            _model: PhantomData,
+            target: Target::Query(Box::new(ast)),
+            _target: PhantomData,
         }
     }
 
@@ -196,10 +204,13 @@ impl<M: Model> Changes<M, ManyRows> {
         E: Executor + Suits<M::Write>,
     {
         let Self {
-            mut sets,
-            target: ManyRows(query),
-            ..
+            mut sets, target, ..
         } = self;
+        let Target::Query(query) = target else {
+            return Err(Error::UnfilteredWrite {
+                operation: "update_all",
+            });
+        };
         plain_query(&query, "update_all", db)?;
         filtered(&query, "update_all")?;
         if sets.is_empty() || matches!(query.filter, Some(Node::Const(false))) {
@@ -213,7 +224,7 @@ impl<M: Model> Changes<M, ManyRows> {
         let ast = UpdateAst {
             table: M::TABLE,
             sets,
-            filter: query.filter,
+            filter: query.filter.clone(),
             returning: Vec::new(),
         };
         let statement = crate::render::update(&ast, db.dialect())?;

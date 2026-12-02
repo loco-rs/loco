@@ -14,17 +14,21 @@ an executor, and can be cloned, stored, passed to functions, or used as a subque
 |---|---|
 | `where` | `filter` |
 | `where.not`, `or`, `and` | `!`, `\|`, `&` on conditions |
-| `order`, `reorder`, `reverse_order` | `order_by`, `reorder`, `reverse_order` |
+| `order`, `reorder` | `order_by`, `reorder` |
+| `reverse_order` | `reverse_order` (planned, deferred: reverse-order) |
 | `limit`, `offset` | `limit`, `offset` |
 | `select`, `pluck`, `pick` | `select(..)` + `all` / `first` |
 | `group`, `having` | `group_by`, `having` |
 | `joins`, `left_outer_joins` | `join`, `left_join`, `join_on`, `left_join_on` |
 | `includes`, `preload`, `eager_load` | `with` |
 | `distinct` | `distinct` |
-| `lock` | `for_update`, `for_share`, `skip_locked`, `nowait` |
+| `lock` | `for_update`, `for_share`, `skip_locked`, `nowait` (planned, deferred: row-locks) |
 | `none` | `Book::none()` |
-| `find_each`, `in_batches` | `batches` |
-| `readonly`, `unscope`, `only`, `rewhere`, `regroup`, `extending`, dynamic finders | not provided (see §9, §11, §16) |
+| `find_each`, `in_batches` | `batches` (planned, deferred: batches-stream) |
+| `unscope`, `only`, `rewhere`, `regroup` | not yet implemented — planned (deferred: unscope); today see §9 |
+| `readonly` | not yet implemented — planned (deferred: readonly-records); today see §11 |
+| `extending` | not yet implemented — planned (deferred: relation-extending); today a function that takes and returns a `Query` (§15) |
+| dynamic finders (`find_by_name`) | not provided (see §16) |
 
 ## 2. Retrieving records
 
@@ -37,10 +41,10 @@ an executor, and can be cloned, stored, passed to functions, or used as a subque
 let customer: Customer = Customer::find(Id::new(10), db).await?;
 
 // find_many: every key must exist; rows come back in the order of the keys.
-let some: Vec<Customer> = Customer::find_many(vec![Id::new(4), Id::new(1), Id::new(10)], db).await?;
+let some: Vec<Customer> = Customer::find_many([Id::new(4), Id::new(1), Id::new(10)], db).await?;
 
 // first / last: Option. Ordered by primary key unless the query has an order.
-let first: Option<Customer> = Customer::query().first(db).await?;
+let first: Option<Customer> = Customer::first(db).await?;
 let newest: Option<Customer> = Customer::query().order_by(Customer::created_at).last(db).await?;
 
 // find_by: the first row matching a condition.
@@ -48,14 +52,26 @@ let lifo: Option<Customer> = Customer::find_by(Customer::first_name.eq("Lifo"), 
 
 // one: exactly one row, or Err(NotFound) / Err(MultipleRows). Rails `sole`.
 let by_email: Customer = Customer::filter(Customer::email.eq("lifo@example.com")).one(db).await?;
-# let _ = (customer, some, first, newest, lifo, by_email);
+
+// required: the bang. Option becomes Err(Error::NotFound) naming the model.
+let ryan: Customer = Customer::find_by(Customer::first_name.eq("Ryan"), db).await.required()?;
+# let _ = (customer, some, first, newest, lifo, by_email, ryan);
 # Ok(()) }
 ```
 
-There are no `!` variants. `find` returns `Err(NotFound)` because asking for a key
-that does not exist is nearly always a bug or a 404; `find_by` returns `Option`
-because not finding is an ordinary outcome. Turn one into the other with
-`.ok_or(..)` or by matching on `Error::NotFound`.
+`find` returns `Err(NotFound)` because asking for a key that does not exist is
+nearly always a bug or a 404; `find_by`, `first` and `last` return `Option` because
+not finding is an ordinary outcome. `.required()` is the one spelling of Rails'
+`!` variants: it works on every `Result<Option<_>>` the ORM returns, including
+loaded rows, so `find_by!` is `find_by(..).await.required()?` and `first!` is
+`first(db).await.required()?`.
+
+Every terminal exists both on a query and on the model, with the same name and
+result: `all`, `first`, `last`, `one`, `find_by`, `count`, `exists`, `paginate` on
+both, and for a model with a primary key `find`, `find_many` and `ids`.
+`Customer::first(db)` is `Customer::query().first(db)`, and
+`Customer::filter(..).find_by(cond, db)` is `find_by` narrowed by a query.
+`find_many` takes any iterator of keys: an array, a `Vec`, or `ids.iter().copied()`.
 
 Rails `take` (any row, no order) is `.limit(1).all(db)`; Loco has no verb that
 returns an arbitrary row because the answer would differ between dialects.
@@ -123,9 +139,14 @@ let q = Book::filter(Book::author_id.in_list([Id::new(1), Id::new(2)]));
 # Ok(()) }
 ```
 
-`eq ne lt le gt ge between in_list not_in_list in_query not_in_query is_null
-is_not_null` exist on every column; `like not_like ilike starts_with ends_with
-contains` on text columns. The value must have the column's type:
+`eq ne lt le gt ge between in_list not_in_list is_null is_not_null` exist on every
+column and expression; `like not_like ilike starts_with ends_with contains` on text
+ones. `in_query` and `not_in_query` (planned, deferred: in-query) will take a
+subquery. `val(x)` turns a plain value into an expression, `lower(..)`, `upper(..)`
+and `length(..)` wrap a text expression, and `coalesce(expr, fallback)` replaces
+NULL: `Book::filter(lower(Book::title).eq("dune"))`. An expression has the type
+`Expr<Scope, T, NotNull>` or `Expr<Scope, T, Nullable>`; you rarely write it, since
+helpers return `Cond<Book>` or take `impl` arguments. The value must have the column's type:
 `Book::year_published.ge("1990")` is a compile error whose first line reads
 *column `book::year_published` is `i32`; it cannot be compared with `&str`*.
 
@@ -178,9 +199,11 @@ what they say.
 
 ### 3.4 Optional and dynamic filters
 
-`filter` accepts `Option<Cond<_>>`; `None` adds nothing. `both` and `either` combine
-two conditions; `Cond::all` and `Cond::any`, which fold a list, are not yet implemented
-(planned, deferred: cond-fold).
+`filter` accepts `Option<Cond<_>>`; `None` adds nothing. Two conditions are combined
+with the operators of §3.3 and nothing else. Folding a list of conditions starts
+from `Cond::always()` (for `&`) or `Cond::never()` (for `|`) today;
+`Cond::all_of(list)` and `Cond::any_of(list)` (planned, deferred: cond-fold) will do
+it in one call.
 
 ```rust
 # use loco_orm::{prelude::*, guide::bookstore::*};
@@ -250,7 +273,7 @@ parameter; the call does not change.
 let q = Book::query().order_by(Book::created_at);                              // ascending
 let q = Book::query().order_by(Book::created_at.desc());
 let q = Book::query().order_by((Book::title.asc(), Book::created_at.desc()));
-let q = Author::query().order_by(Author::title.asc().nulls_last());
+let q = Author::query().order_by(Author::title.asc().nulls_last());            // or .nulls_first()
 let q = q.order_by(Author::last_name);                                         // appended
 let q = q.reorder(Author::id);                                                 // replaces
 # let _ = q.all(db).await?;
@@ -338,13 +361,14 @@ println!("{} of {} pages", page.page, page.total_pages);
 # async fn run(db: &Db) -> Result<()> {
 // Keyset: stable under concurrent inserts and fast at any depth.
 let newest = Keyset::by((Book::created_at.desc(), Book::id.desc()));
-let first = Book::query().keyset(&newest).limit(25).fetch(db).await?;
-let second = Book::query().keyset(&newest).after(first.next).limit(25).fetch(db).await?;
+let first = Book::query().keyset(&newest).limit(25).page(db).await?;
+let second = Book::query().keyset(&newest).after(first.next).limit(25).page(db).await?;
 # let _ = second;
 # Ok(()) }
 ```
 
-The cursor is a typed tuple (`(Timestamp, Id<Book>)` here); encode it for a URL with
+`page(db)` returns the rows with the cursor of the next page; `all(db)` returns the
+rows alone. There is no separate `fetch` verb. The cursor is a typed tuple (`(Timestamp, Id<Book>)` here); encode it for a URL with
 serde.
 
 ## 7. Grouping
@@ -407,9 +431,14 @@ let big_days: Vec<(Date, Option<Decimal>)> = Order::query()
 ## 9. Overriding conditions
 
 Rails offers `unscope`, `only`, `reselect`, `reorder`, `reverse_order`, `rewhere`
-and `regroup` to take a relation apart after it was built. Loco keeps `reorder` and
-`reverse_order` and drops the rest: a query is a value built by functions, so the
-way to get a query without a filter is not to add it.
+and `regroup` to take a relation apart after it was built. Loco has `reorder` and
+`select` (which replaces the selection) today; `reverse_order` is planned (deferred:
+reverse-order).
+
+`unscope`, `only`, `rewhere` and `regroup`: Not yet implemented — planned (deferred:
+unscope). Today's workaround: a query is a value built by functions, so build the
+query without the part instead of removing it afterwards — pass a flag or an
+`Option` to the function that builds it.
 
 ```rust
 # use loco_orm::{prelude::*, guide::bookstore::*};
@@ -435,8 +464,11 @@ fn visible_reviews(book: &Book, may_see: bool) -> Query<Review> {
 
 ## 11. Read-only records
 
-Not provided. `readonly` in Rails guards an object that tracks and saves its own
-changes. A Loco model is plain data; changing a field of your copy changes nothing
+Not yet implemented — planned (deferred: readonly-records): a typed read-only
+record that has no `change()` or `delete()`.
+
+Today's workaround covers the same ground from the other side. A Loco model is plain
+data; changing a field of your copy changes nothing
 in the database, and a write is always an explicit `change()…update(db)`. To make
 writes impossible, hand the code a replica: `db.replica()` is an executor on which
 `create`, `update` and `delete` do not compile.
@@ -470,7 +502,7 @@ assert!(matches!(second, Err(Error::Stale { .. })));
 db.transaction(async |tx| {
     let book = Book::filter(Book::id.eq(id)).for_update().one(tx).await?;
     book.change().views(Book::views + 1).update(tx).await?;
-    Ok::<_, Error>(())
+    Ok(())
 }).await?;
 
 // Queue-style claim: take one row nobody else holds.
@@ -489,7 +521,8 @@ let claimed = db.transaction(async |tx| {
 
 `for_update`, `for_share`, `skip_locked` and `nowait` are methods, not SQL
 fragments. SQLite has no row locks: these return `Error::Unsupported` there, and the
-equivalent is a transaction that takes the write lock up front:
+equivalent is a transaction that takes the write lock up front. `transaction_with`
+takes the options first and the same block as `transaction`:
 
 > Not yet implemented — planned (deferred: tx-options).
 ```rust,ignore
@@ -498,7 +531,7 @@ equivalent is a transaction that takes the write lock up front:
 db.transaction_with(TxOptions::new().immediate(), async |tx| {
     let book = Book::find(id, tx).await?;
     book.change().views(Book::views + 1).update(tx).await?;
-    Ok::<_, Error>(())
+    Ok(())
 }).await?;
 # Ok(()) }
 ```
@@ -590,7 +623,7 @@ let pairs: Vec<(String, String)> = Employee::query()
 // EXISTS: no duplicates, no DISTINCT needed.
 let reviewed = Book::filter(Book::reviews.any(Review::rating.ge(4))).all(db).await?;
 // Rails `where.missing(:reviews)`.
-let unreviewed = Book::filter(Book::reviews.none()).all(db).await?;
+let unreviewed = Book::filter(Book::reviews.missing()).all(db).await?;
 // Rails `where.associated(:reviews)`.
 let any_review = Book::filter(Book::reviews.exists()).all(db).await?;
 # let _ = (reviewed, unreviewed, any_review);
@@ -692,7 +725,18 @@ let loaded = Book::preload(books, Book::author, db).await?;       // Vec of load
 # Ok(()) }
 ```
 
-`strict_loading` has no counterpart: there is no lazy loading to forbid.
+Implicit lazy loading is not provided, so the N+1 that `strict_loading` guards
+against cannot be written: a relation that was not named in `with` has no accessor.
+`strict_loading` itself — refusing an explicit `related(..)` query on rows marked
+strict — is not yet implemented — planned (deferred: strict-loading). Today's
+workaround: take the loaded type (below) in the function's signature, so the caller
+has to load.
+
+The loaded row has a name, for function signatures: `book::With<(book::author,)>`
+is what `Book::query().with(Book::author)` yields, and
+`book::With<(book::author, book::reviews)>` what two `with` calls yield. A nested
+or filtered load is spelled with `Include`, the same value `Book::reviews.with(..)`
+builds: `book::With<(Include<book::reviews, (Include<review::customer>, ())>,)>`.
 
 ## 15. Scopes
 
@@ -736,9 +780,13 @@ Condition scopes compose with `&` and `|` (Rails `merge` and `or`), take argumen
 like any function, and work inside relation conditions:
 `Author::books.any(Book::in_print())`.
 
-There is no `default_scope` and therefore no `unscoped`. The one widespread use —
-hiding soft-deleted rows — is built in: a model with a `#[soft_delete]` field is
-filtered everywhere, and `with_deleted()` / `only_deleted()` lift the filter.
+`default_scope` and `unscoped`: Not yet implemented — planned (deferred:
+default-scope), as an explicit, typed scope declared on the model. The one
+widespread use, hiding soft-deleted rows, is planned on its own (deferred:
+soft-delete): a model with a `#[soft_delete]` field will be filtered everywhere, and
+`with_deleted()` / `only_deleted()` will lift the filter. Today's workaround for
+both: write the scope as a function and start from it,
+`Book::filter(Book::in_print())`.
 
 ## 16. Dynamic finders
 
@@ -765,7 +813,9 @@ A Rails `enum` generates `shipped?`, `shipped!`, `Order.shipped` and
 `Order.not_shipped`. A Rust enum already has `match`, and the four generated methods
 are one comparison each, so `#[db_enum]` generates only the mapping to the stored
 value (`text`, `int`, or a native PostgreSQL enum type). A stored value that is not a
-variant is `Error::Decode`, never a silent default.
+variant is `Error::Decode`, never a silent default. The mapping is the `DbEnum`
+trait, should you need it outside a query: `status.as_db()` is the stored text and
+`OrderStatus::from_db("shipped")` the way back.
 
 ## 18. Method chaining
 
@@ -785,7 +835,11 @@ let emails: Vec<String> = base.select(Customer::email).distinct().order_by(Custo
 # Ok(()) }
 ```
 
-`to_sql(dialect)` shows what a query would send, for logs and tests.
+A query that selects columns is a `Select<Scope, T>` and a grouped one a
+`Grouped<Scope>`; both chain the same way.
+
+`to_sql(dialect)` (planned, deferred: explain) will show what a query would send,
+for logs and tests.
 
 ## 19. Find or create
 
@@ -794,12 +848,12 @@ let emails: Vec<String> = base.select(Customer::email).distinct().order_by(Custo
 # use loco_orm::{prelude::*, guide::bookstore::*};
 # async fn run(db: &Db) -> Result<()> {
 // SELECT, then INSERT if nothing matched. Fine when no one else inserts.
-let tag: Tag = Tag::filter(Tag::name.eq("rust"))
+let (tag, created): (Tag, bool) = Tag::filter(Tag::name.eq("rust"))
     .first_or_create(Tag::new().name("rust"), db)
     .await?;
 
 // INSERT, and SELECT if a unique index refused it. Safe under concurrency;
-// needs a unique index on `name`. The bool says whether the row is new.
+// needs a unique index on `name`.
 let (tag, created): (Tag, bool) = Tag::new().name("rust")
     .create_or_find(Tag::name.eq("rust"), db)
     .await?;
@@ -807,20 +861,43 @@ let (tag, created): (Tag, bool) = Tag::new().name("rust")
 # Ok(()) }
 ```
 
+Both return `(Tag, bool)`; the bool says whether the row is new.
+
 Rails `find_or_initialize_by` has no counterpart: Loco has no unsaved record. Keep
 the create shape (`Tag::new().name("rust")`) in a variable instead.
 
 ## 20. Finding by SQL
 
+Two verbs, named for what comes back: `raw::query` returns rows, `raw::execute`
+returns the number of rows affected. Both bind parameters and end in a terminal
+that takes the executor, like every other call.
+
 ```rust
 # use loco_orm::{prelude::*, raw, guide::bookstore::*};
 # async fn run(db: &Db) -> Result<()> {
-let touched: u64 = raw::sql("UPDATE books SET views = 0 WHERE year_published < ?")
+// Rows decode by position into a model or a tuple of column types.
+let old: Vec<Book> = raw::query::<Book>("SELECT * FROM books WHERE year_published < ?")
     .bind(1950_i32)
-    .execute(db).await?;
-# let _ = touched;
+    .all(db).await?;
+let top: Option<(String, i64)> = raw::query(
+    "SELECT b.title, SUM(li.quantity) AS sold
+       FROM books b JOIN line_items li ON li.book_id = b.id
+      GROUP BY b.title ORDER BY sold DESC")
+    .first(db).await?;
+let (total,): (i64,) = raw::query("SELECT COUNT(*) FROM books").one(db).await?;
+
+let touched: u64 = raw::execute("UPDATE books SET views = 0 WHERE year_published < ?")
+    .bind(1950_i32)
+    .run(db).await?;
+# let _ = (old, top, total, touched);
 # Ok(()) }
 ```
+
+`raw::query(text)` is a `RawQuery` with `bind`, `bind_null` and the terminals `all`,
+`first` and `one`; `raw::execute(text)` is a `RawExecute` with `bind`, `bind_null`
+and `run`. The text is sent as written, with the dialect's own placeholders (`?` on
+SQLite, `$1` on PostgreSQL). `run` needs the primary, so it does not compile on a
+replica; `raw::query` runs on any executor.
 
 > Not yet implemented — planned (deferred: raw-typed).
 ```rust,ignore
@@ -839,26 +916,22 @@ let rows: Vec<Bestseller> = raw::query::<Bestseller>(
     .bind(10_i64)
     .all(db).await?;
 
-let touched: u64 = raw::execute("UPDATE books SET views = 0 WHERE year_published < ?")
-    .bind(1950_i32)
-    .run(db).await?;
-
 // A raw fragment inside a typed query.
 let odd = Book::filter(Cond::raw("books.id % 2 = ?", (1_i64,))).count(db).await?;
-# let _ = (rows, touched, odd);
+# let _ = (rows, odd);
 # Ok(()) }
 ```
 
-Raw SQL runs on the same executors, binds parameters, decodes by position into a
-`#[derive(Row)]` struct, a model or a tuple, and returns the same errors. Every
-escape hatch has `raw` in its name so that a project can count them.
+Raw SQL runs on the same executors, binds parameters, decodes by position and
+returns the same errors. Every escape hatch has `raw` in its name so that a project
+can count them.
 
 ## 21. Existence of records
 
 ```rust
 # use loco_orm::{prelude::*, guide::bookstore::*};
 # async fn run(db: &Db) -> Result<()> {
-let any = Customer::query().exists(db).await?;
+let any = Customer::exists(db).await?;
 let has_one = Customer::filter(Customer::id.eq(Id::new(1))).exists(db).await?;
 let named = Customer::filter(Customer::first_name.eq("Ryan")).exists(db).await?;
 # let _ = (any, has_one, named);

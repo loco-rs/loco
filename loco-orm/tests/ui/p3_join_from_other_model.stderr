@@ -6,12 +6,12 @@ error[E0277]: `User` is not part of this query (scope `Post`); join it or use a 
   |                           |
   |                           required by a bound introduced by this call
   |
-help: the trait `Within<Post, _>` is not implemented for `User`
+help: the trait `loco_orm::scope::Within<Post, _>` is not implemented for `User`
  --> tests/ui/support/models.rs
   |
   | pub struct User {
   | ^^^^^^^^^^^^^^^
-help: the trait `Within<S, loco_orm::scope::Both<I, J>>` is implemented for `(X, Y)`
+help: the trait `loco_orm::scope::Within<S, loco_orm::scope::Both<I, J>>` is implemented for `(X, Y)`
  --> src/scope.rs
   |
   | / impl<S, X, Y, I, J> Within<S, Both<I, J>> for (X, Y)

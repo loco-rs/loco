@@ -20,6 +20,7 @@ use crate::query::{fetch_models, model_columns};
 use crate::types::SqlType;
 
 /// How many target rows a relation reaches from one source row.
+#[doc(hidden)]
 pub trait Cardinality: Send + Sync + 'static {
     /// `T`, `Option<T>` or `Vec<T>`.
     type Wrap<T: Clone + Debug + Send + Sync + 'static>: Clone + Debug + Send + Sync + 'static;
@@ -32,12 +33,15 @@ pub trait Cardinality: Send + Sync + 'static {
 
 /// Exactly one row (`belongs_to` over a NOT NULL key).
 #[derive(Clone, Copy, Debug)]
+#[doc(hidden)]
 pub struct One;
 /// At most one row (`has_one`, or `belongs_to` over a nullable key).
 #[derive(Clone, Copy, Debug)]
+#[doc(hidden)]
 pub struct OptionalOne;
 /// Any number of rows (`has_many`).
 #[derive(Clone, Copy, Debug)]
+#[doc(hidden)]
 pub struct Many;
 
 impl Cardinality for One {
@@ -90,6 +94,7 @@ pub trait Relation: Copy + Send + Sync + 'static {
 }
 
 /// One thing loaded next to a list of `M` rows.
+#[doc(hidden)]
 pub trait Load<M: Model>: Send + Sync + 'static {
     /// What is attached to each row.
     type Value: Clone + Debug + Send + Sync + 'static;
@@ -103,6 +108,7 @@ pub trait Load<M: Model>: Send + Sync + 'static {
 }
 
 /// Everything loaded next to a list of `M` rows: `()` or `(first, rest)`.
+#[doc(hidden)]
 pub trait LoadSet<M: Model>: Send + Sync + Sized + 'static {
     /// The loaded values attached to one row.
     type Values: Clone + Debug + Send + Sync + 'static;
@@ -160,14 +166,14 @@ where
 
 /// A relation prepared for loading: optionally filtered, ordered and with relations
 /// of its own (`Post::comments.with(Comment::author)`).
-pub struct Loaded<R, N = ()> {
+pub struct Include<R, N = ()> {
     nested: N,
     filter: Option<Node>,
     order: Vec<OrderAst>,
     _relation: PhantomData<fn() -> R>,
 }
 
-impl<R: Relation> Loaded<R, ()> {
+impl<R: Relation> Include<R, ()> {
     fn new() -> Self {
         Self {
             nested: (),
@@ -178,10 +184,10 @@ impl<R: Relation> Loaded<R, ()> {
     }
 }
 
-impl<R: Relation, N> Loaded<R, N> {
+impl<R: Relation, N> Include<R, N> {
     /// Also load a relation of the target rows.
-    pub fn with<P: Preload<R::Target>>(self, preload: P) -> Loaded<R, (P::Loaded, N)> {
-        Loaded {
+    pub fn with<P: Preload<R::Target>>(self, preload: P) -> Include<R, (P::Spec, N)> {
+        Include {
             nested: (preload.into_load(), self.nested),
             filter: self.filter,
             order: self.order,
@@ -212,7 +218,7 @@ impl<R: Relation, N> Loaded<R, N> {
     }
 }
 
-impl<R, N> Load<R::Source> for Loaded<R, N>
+impl<R, N> Load<R::Source> for Include<R, N>
 where
     R: Relation,
     N: LoadSet<R::Target>,
@@ -276,6 +282,7 @@ where
 
 /// A list of relations as a type: `()`, `(a,)`, `(a, b)`, … in the order of the
 /// `with` calls. It names the row type those calls give (see [`With`]).
+#[doc(hidden)]
 pub trait LoadList<M: Model> {
     /// The load set the `with` calls build.
     type Set: LoadSet<M>;
@@ -286,15 +293,15 @@ impl<M: Model> LoadList<M> for () {
 }
 
 impl<M: Model, A: Preload<M>> LoadList<M> for (A,) {
-    type Set = (A::Loaded, ());
+    type Set = (A::Spec, ());
 }
 
 impl<M: Model, A: Preload<M>, B: Preload<M>> LoadList<M> for (A, B) {
-    type Set = (B::Loaded, (A::Loaded, ()));
+    type Set = (B::Spec, (A::Spec, ()));
 }
 
 impl<M: Model, A: Preload<M>, B: Preload<M>, C: Preload<M>> LoadList<M> for (A, B, C) {
-    type Set = (C::Loaded, (B::Loaded, (A::Loaded, ())));
+    type Set = (C::Spec, (B::Spec, (A::Spec, ())));
 }
 
 impl<M, A, B, C, D> LoadList<M> for (A, B, C, D)
@@ -305,34 +312,36 @@ where
     C: Preload<M>,
     D: Preload<M>,
 {
-    type Set = (D::Loaded, (C::Loaded, (B::Loaded, (A::Loaded, ()))));
+    type Set = (D::Spec, (C::Spec, (B::Spec, (A::Spec, ()))));
 }
 
 /// The row type of `M::query().with(a).with(b)`: `With<M, (a, b)>`. `#[model]` also
 /// generates the shorter `post::With<(post::author, post::comments)>`.
+#[doc(hidden)]
 pub type With<M, R> = <<R as LoadList<M>>::Set as LoadSet<M>>::Output;
 
-/// Something accepted by `with`: a relation constant or a prepared [`Loaded`].
+/// Something accepted by `with`: a relation constant or a prepared [`Include`].
+#[doc(hidden)]
 pub trait Preload<M: Model> {
     /// The loader it turns into.
-    type Loaded: Load<M>;
+    type Spec: Load<M>;
     #[doc(hidden)]
-    fn into_load(self) -> Self::Loaded;
+    fn into_load(self) -> Self::Spec;
 }
 
 impl<R: Relation> Preload<R::Source> for R {
-    type Loaded = Loaded<R, ()>;
-    fn into_load(self) -> Loaded<R, ()> {
-        Loaded::new()
+    type Spec = Include<R, ()>;
+    fn into_load(self) -> Include<R, ()> {
+        Include::new()
     }
 }
 
-impl<R, N> Preload<R::Source> for Loaded<R, N>
+impl<R, N> Preload<R::Source> for Include<R, N>
 where
     R: Relation,
     N: LoadSet<R::Target>,
 {
-    type Loaded = Self;
+    type Spec = Self;
     fn into_load(self) -> Self {
         self
     }
@@ -341,24 +350,24 @@ where
 /// Methods on a relation constant.
 pub trait RelationOps: Relation {
     /// Load the relation together with a relation of its target.
-    fn with<P: Preload<Self::Target>>(self, preload: P) -> Loaded<Self, (P::Loaded, ())> {
-        Loaded::<Self, ()>::new().with(preload)
+    fn with<P: Preload<Self::Target>>(self, preload: P) -> Include<Self, (P::Spec, ())> {
+        Include::<Self, ()>::new().with(preload)
     }
 
     /// Load only the target rows matching a condition.
-    fn filter<C, I>(self, condition: C) -> Loaded<Self, ()>
+    fn filter<C, I>(self, condition: C) -> Include<Self, ()>
     where
         C: IntoCond<Self::Target, I>,
     {
-        Loaded::<Self, ()>::new().filter(condition)
+        Include::<Self, ()>::new().filter(condition)
     }
 
     /// Order the loaded rows of each parent.
-    fn order_by<O, I>(self, order: O) -> Loaded<Self, ()>
+    fn order_by<O, I>(self, order: O) -> Include<Self, ()>
     where
         O: IntoOrder<Self::Target, I>,
     {
-        Loaded::<Self, ()>::new().order_by(order)
+        Include::<Self, ()>::new().order_by(order)
     }
 
     /// Source rows that have at least one related row (`EXISTS`).
@@ -381,7 +390,7 @@ pub trait RelationOps: Relation {
     }
 
     /// Source rows that have no related row (`NOT EXISTS`).
-    fn none(self) -> Cond<Self::Source> {
+    fn missing(self) -> Cond<Self::Source> {
         Cond::from_node(Node::Exists {
             query: Box::new(subquery::<Self>(None)),
             negated: true,
@@ -425,8 +434,10 @@ impl<K: Clone> KeyField<K> for Option<K> {
 }
 
 /// Witness: the relation is the first one loaded.
+#[doc(hidden)]
 pub struct Here;
 /// Witness: the relation is further down the list.
+#[doc(hidden)]
 pub struct There<I>(PhantomData<fn() -> I>);
 
 /// Load rows by key into a map; used by polymorphic loaders.

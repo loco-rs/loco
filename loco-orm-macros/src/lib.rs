@@ -173,6 +173,12 @@ const RESERVED: &[&str] = &[
     "find",
     "find_by",
     "find_many",
+    "first",
+    "last",
+    "one",
+    "exists",
+    "paginate",
+    "ids",
     "count",
     "change",
     "delete",
@@ -795,6 +801,14 @@ impl<'a> Generator<'a> {
         let state = quote!((#(#state,)*));
 
         quote! {
+            impl #p::FoundRow for #model {
+                const MODEL: &'static str = #model_name;
+            }
+
+            impl<L: #p::LoadSet<#model>> #p::FoundRow for #loaded<L> {
+                const MODEL: &'static str = #model_name;
+            }
+
             impl #p::Model for #model {
                 const NAME: &'static str = #model_name;
                 const TABLE: &'static str = #table;
@@ -1058,7 +1072,7 @@ impl<'a> Generator<'a> {
             });
             items.push(self.has_trait(
                 name,
-                quote!(#p::Loaded<#name, N>),
+                quote!(#p::Include<#name, N>),
                 quote!(N: #p::LoadSet<#target>, T: #p::LoadSet<#model>),
                 card,
                 quote!(N::Output),
@@ -1107,7 +1121,7 @@ impl<'a> Generator<'a> {
             name.unraw(),
         );
         let label = format!("`{}` was not asked for with `.with(..)`", name.unraw());
-        let generics = if head.to_string().contains("Loaded") {
+        let generics = if head.to_string().contains("Include") {
             quote!(<N, T>)
         } else {
             quote!(<T>)
@@ -1249,7 +1263,7 @@ impl<'a> Generator<'a> {
             }
 
             impl #p::Preload<#model> for #ident {
-                type Loaded = #ident;
+                type Spec = #ident;
                 fn into_load(self) -> #ident {
                     self
                 }
@@ -1527,7 +1541,7 @@ impl<'a> Generator<'a> {
         let keyed = self.fields.iter().any(|f| f.key);
         let update = keyed.then(|| {
             quote! {
-                impl #changes<#p::OneRow<#model>> {
+                impl #changes<#p::OneRow> {
                     /// Write the columns whose value differs and return the stored row.
                     pub async fn update<E>(self, db: &E) -> #p::Result<#model>
                     where
@@ -1639,7 +1653,9 @@ impl<'a> Generator<'a> {
 
         quote! {
             /// A record together with the relations the query loaded. It dereferences
-            /// to the record; each loaded relation has an accessor.
+            /// to the record; each loaded relation has an accessor. Name it through
+            /// the model's module: `post::With<(post::author,)>`.
+            #[doc(hidden)]
             #vis struct #loaded<L: #p::LoadSet<#model>> {
                 model: #model,
                 values: <L as #p::LoadSet<#model>>::Values,

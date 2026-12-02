@@ -1,12 +1,12 @@
-error[E0599]: no method named `title` found for struct `NewPost<(Unset, Set)>` in the current scope
+error[E0599]: no method named `title` found for struct `NewPost<(loco_orm::write::Unset, loco_orm::write::Set)>` in the current scope
  --> tests/ui/p4_required_set_twice.rs:5:36
   |
 5 |     let _ = Post::new().title("a").title("b");
-  |                                    ^^^^^ method not found in `NewPost<(Unset, Set)>`
+  |                                    ^^^^^ method not found in `NewPost<(loco_orm::write::Unset, loco_orm::write::Set)>`
   |
  ::: tests/ui/support/models.rs
   |
   | #[model]
   | -------- method `title` not found for this struct
   |
-  = note: the method was found for `NewPost<(S0, Unset)>`
+  = note: the method was found for `NewPost<(S0, loco_orm::write::Unset)>`

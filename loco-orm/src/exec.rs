@@ -148,12 +148,12 @@ pub trait Executor: sealed::Sealed + Send + Sync {
     fn __execute(&self, statement: Statement) -> impl Future<Output = Result<u64>> + Send;
 }
 
-/// An executor on which several statements are one atomic unit. Sealed.
+/// An executor inside a transaction: several statements are one atomic unit. Sealed.
 #[diagnostic::on_unimplemented(
-    message = "`{Self}` is not atomic; this operation sends several statements and needs a `Transaction` or a `Savepoint`",
+    message = "`{Self}` is not a transaction; this operation sends several statements and needs a `Transaction` or a `Savepoint`",
     label = "run this inside `db.transaction(..)`"
 )]
-pub trait Atomic: Executor {}
+pub trait InTransaction: Executor {}
 
 /// An executor that reaches the primary database and may write through the typed
 /// API (D54). `Replica` is the one executor that is not `Primary`. Sealed.
@@ -169,11 +169,11 @@ pub trait Primary: Executor {}
 ///
 /// The concrete types have the same method inherently, and there the returned future
 /// is `Send`. Through a generic `E: Transact` it is not known to be `Send`; generic
-/// code that must be `Send` takes `&(impl Atomic + Primary)` and lets its caller open
+/// code that must be `Send` takes `&(impl InTransaction + Primary)` and lets its caller open
 /// the block.
 pub trait Transact: Primary {
     /// What the block receives.
-    type Tx<'a>: Atomic + Primary;
+    type Tx<'a>: InTransaction + Primary;
 
     /// Run `f` atomically: `Ok` keeps its writes, `Err` undoes them.
     fn transaction<F, T>(&self, f: F) -> impl Future<Output = Result<T>>
@@ -215,13 +215,16 @@ impl Transact for Savepoint<'_> {
 }
 
 /// How many statements a write on a model sends (SPEC §6.6). Sealed.
+#[doc(hidden)]
 pub trait WriteKind: sealed::Sealed + Send + Sync + 'static {}
 
 /// The write is one statement; any primary executor suits it.
 #[derive(Clone, Copy, Debug)]
+#[doc(hidden)]
 pub struct SingleStatement;
 /// The write is several statements; it needs an atomic executor.
 #[derive(Clone, Copy, Debug)]
+#[doc(hidden)]
 pub struct MultiStatement;
 
 impl sealed::Sealed for SingleStatement {}
@@ -235,9 +238,10 @@ impl WriteKind for MultiStatement {}
     label = "writes need the primary: `Db`, `Connection`, `Transaction` or `Savepoint`",
     note = "a write that sends several statements also needs a transaction or savepoint"
 )]
+#[doc(hidden)]
 pub trait Suits<W> {}
 impl<E: Executor + Primary> Suits<SingleStatement> for E {}
-impl<E: Atomic + Primary> Suits<MultiStatement> for E {}
+impl<E: InTransaction + Primary> Suits<MultiStatement> for E {}
 
 fn lock<T>(mutex: &StdMutex<T>) -> MutexGuard<'_, T> {
     match mutex.lock() {
@@ -270,6 +274,7 @@ pub struct PoolStatus {
 }
 
 /// A boxed, sendable future; the argument type of [`Db::transaction_boxed`].
+#[doc(hidden)]
 pub type BoxFuture<'a, T> = Pin<Box<dyn Future<Output = T> + Send + 'a>>;
 
 impl Db {
@@ -613,15 +618,6 @@ pub struct Transaction<'a> {
 }
 
 impl Transaction<'_> {
-    /// Run `f` in a savepoint: `Ok` releases it, `Err` rolls back to it.
-    pub async fn savepoint<F, T, Er>(&self, f: F) -> Result<T, Er>
-    where
-        F: AsyncFnOnce(&Savepoint<'_>) -> Result<T, Er>,
-        Er: From<Error>,
-    {
-        self.core.savepoint(f).await
-    }
-
     /// Open a savepoint and return its guard. Dropping the guard rolls back to it.
     pub async fn begin_savepoint(&self) -> Result<Savepoint<'_>> {
         self.core.begin_savepoint().await
@@ -719,7 +715,7 @@ impl Executor for Transaction<'_> {
         async move { self.core.execute(statement).await }
     }
 }
-impl Atomic for Transaction<'_> {}
+impl InTransaction for Transaction<'_> {}
 impl Primary for Transaction<'_> {}
 
 /// An open savepoint inside a transaction. Savepoints nest to any depth.
@@ -735,15 +731,6 @@ pub struct Savepoint<'a> {
 }
 
 impl Savepoint<'_> {
-    /// Run `f` in a nested savepoint.
-    pub async fn savepoint<F, T, Er>(&self, f: F) -> Result<T, Er>
-    where
-        F: AsyncFnOnce(&Savepoint<'_>) -> Result<T, Er>,
-        Er: From<Error>,
-    {
-        self.core.savepoint(f).await
-    }
-
     /// Open a nested savepoint and return its guard.
     pub async fn begin_savepoint(&self) -> Result<Savepoint<'_>> {
         self.core.begin_savepoint().await
@@ -754,7 +741,7 @@ impl Savepoint<'_> {
         self.rollback_only.store(true, Ordering::Relaxed);
     }
 
-    /// Run `f` in a nested savepoint; the same as [`Savepoint::savepoint`].
+    /// Run `f` in a nested savepoint: `Ok` releases it, `Err` rolls back to it.
     pub async fn transaction<F, T>(&self, f: F) -> Result<T>
     where
         F: AsyncFnOnce(&Savepoint<'_>) -> Result<T>,
@@ -844,5 +831,5 @@ impl Executor for Savepoint<'_> {
         async move { self.core.execute(statement).await }
     }
 }
-impl Atomic for Savepoint<'_> {}
+impl InTransaction for Savepoint<'_> {}
 impl Primary for Savepoint<'_> {}

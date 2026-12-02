@@ -22,7 +22,7 @@ help: the following other types implement trait `Primary`
 ...
   | impl Primary for Savepoint<'_> {}
   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ `Savepoint<'_>`
-  = note: required for `Replica` to implement `Suits<SingleStatement>`
+  = note: required for `Replica` to implement `loco_orm::exec::Suits<loco_orm::exec::SingleStatement>`
 note: required by a bound in `NewPost::<(S0, S1)>::create`
  --> tests/ui/support/models.rs
   |
@@ -51,7 +51,7 @@ help: the following other types implement trait `Primary`
 ...
   | impl Primary for Savepoint<'_> {}
   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ `Savepoint<'_>`
-  = note: required for `Replica` to implement `Suits<SingleStatement>`
+  = note: required for `Replica` to implement `loco_orm::exec::Suits<loco_orm::exec::SingleStatement>`
 note: required by a bound in `NewPost::<(S0, S1)>::create`
  --> tests/ui/support/models.rs
   |
@@ -80,7 +80,7 @@ help: the following other types implement trait `Primary`
 ...
   | impl Primary for Savepoint<'_> {}
   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ `Savepoint<'_>`
-  = note: required for `Replica` to implement `Suits<SingleStatement>`
+  = note: required for `Replica` to implement `loco_orm::exec::Suits<loco_orm::exec::SingleStatement>`
 note: required by a bound in `NewPost::<(S0, S1)>::create`
  --> tests/ui/support/models.rs
   |

@@ -24,6 +24,7 @@ pub use uuid::Uuid;
 /// The logical SQL type of a column or bind.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 #[non_exhaustive]
+#[doc(hidden)]
 pub enum LogicalType {
     Bool,
     SmallInt,
@@ -45,6 +46,7 @@ pub enum LogicalType {
 /// A value sent to the database with a statement.
 #[derive(Clone, Debug, PartialEq)]
 #[non_exhaustive]
+#[doc(hidden)]
 pub enum Bind {
     /// SQL NULL of the given type.
     Null(LogicalType),
@@ -70,6 +72,7 @@ pub enum Bind {
 
 /// Truncate a timestamp to microseconds, the precision both dialects store.
 #[must_use]
+#[doc(hidden)]
 pub fn truncate_micros(t: Timestamp) -> Timestamp {
     use chrono::Timelike;
     let nanos = t.nanosecond();
@@ -81,8 +84,10 @@ pub fn truncate_micros(t: Timestamp) -> Timestamp {
 /// A Rust type that maps to one SQL type.
 pub trait SqlType: Clone + Send + Sync + 'static {
     /// The SQL type.
+    #[doc(hidden)]
     const LOGICAL: LogicalType;
     /// The bind for this value.
+    #[doc(hidden)]
     fn to_bind(&self) -> Bind;
     /// Read a value at a column position; `None` for SQL NULL.
     #[doc(hidden)]
@@ -265,6 +270,7 @@ pub trait DbEnum: Sized + Clone + Send + Sync + 'static {
 }
 
 /// Whether an expression can be NULL.
+#[doc(hidden)]
 pub trait Nullability: Send + Sync + 'static {
     /// True for `Nullable`.
     const NULLABLE: bool;

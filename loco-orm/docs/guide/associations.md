@@ -12,7 +12,7 @@ typed constant (`Author::books`). It is used in four ways:
 |---|---|---|
 | query one record's related rows | `author.related(Author::books)` | `SELECT … WHERE author_id = ?` |
 | load it for many records | `.with(Author::books)` | one extra statement |
-| filter by it | `Author::books.any(cond)`, `.exists()`, `.none()` | `EXISTS (…)` |
+| filter by it | `Author::books.any(cond)`, `.exists()`, `.missing()` | `EXISTS (…)` |
 | join it | `.join(Author::books)`, `.left_join(..)` | `JOIN … ON …` |
 
 What Rails does and Loco does not: a relation is never a field or a method that
@@ -143,7 +143,7 @@ let removed: u64 = author.related(Author::books).filter(Book::out_of_print.eq(tr
 | `books.clear`, `books.destroy_all` | `author.related(Author::books).delete_all(db)` |
 | `books.empty?`, `books.exists?`, `books.size` | `.exists(db)`, `.count(db)` |
 | `books.find(id)`, `books.where(..)` | `.find(id, db)`, `.filter(..)` |
-| `book_ids`, `book_ids = [..]` | `.ids(db)`; assignment is not provided (it is a hidden diff) |
+| `book_ids`, `book_ids = [..]` | `.ids(db)`; assignment is planned (deferred: association-collection-writes), today `update_all` / `delete_all` on the related query |
 | `books.reload` | run the query again |
 
 ### 2.4 `has_many … through`
@@ -212,7 +212,10 @@ pub async fn rating(vendor: &Vendor, db: &Db) -> Result<Option<i32>> {
 
 ### 2.6 `has_and_belongs_to_many`
 
-Not provided. Declare the join table as a model (two lines longer) and use
+Not yet implemented — planned (deferred: habtm): a relation over a join table that
+has no model of its own.
+
+Today's workaround: declare the join table as a model (two lines longer) and use
 `has_many … through`, as `Book` ⇄ `Tag` does with `Tagging`:
 
 > Not yet implemented — planned (deferred: relation-through).
@@ -242,9 +245,8 @@ impl Change for Migration {
 }
 ```
 
-Why: every HABTM join table eventually needs a column (a position, a timestamp, who
-added it), and Rails then requires a migration from HABTM to `through`. Loco starts
-with the form that survives.
+The workaround has one advantage worth knowing: when the join table later needs a
+column (a position, a timestamp, who added it), nothing has to be migrated.
 
 ## 3. Choosing a relation
 
@@ -256,14 +258,17 @@ The foreign key decides. The table that has the `<other>_id` column gets
 
 ### 3.2 `through` or a plain join table
 
-Always `through` (§2.6).
+`through` is the form available today. `has_and_belongs_to_many` is planned
+(deferred: habtm, §2.6) for join tables that will never carry a column of their own.
 
 ### 3.3 Database constraints or `dependent`
 
 Prefer the database: `on_delete(OnDelete::Cascade)` in the migration is atomic, runs
 for every writer, and costs no round trip. Use the relation option
-`dependent = delete | nullify | restrict` only when the child model's hooks must run
-or the schema is not yours (§7.3).
+`dependent = delete | nullify | restrict` only when the schema is not yours (§7.3).
+`dependent = delete` is one `DELETE` for all children and does not run the child
+model's hooks; a variant that loads each child and runs them is planned (deferred:
+dependent-child-hooks).
 
 ## 4. Advanced relations
 
@@ -408,8 +413,11 @@ let named: Vec<(String, String)> = Employee::query()
 
 ## 5. Single table inheritance
 
-Not provided. Rust has no class inheritance to map it onto. The same table shape —
-one table, a discriminator column — is a model with an enum column and a `match`:
+Not yet implemented — planned (deferred: sti): one table mapped to a closed Rust
+enum of record types, chosen by the discriminator column.
+
+Today's workaround keeps the same table shape — one table, a discriminator column —
+as one model with an enum column and a `match`:
 
 ```rust
 use loco_orm::prelude::*;
@@ -440,8 +448,9 @@ impl Vehicle {
 
 ## 6. Delegated types
 
-Not provided as a feature; it is the polymorphic reference of §4.1 pointed the other
-way. An `Entry` with `#[morph_to(Message, Comment)] pub entryable: Entryable` is the
+Not yet implemented — planned (deferred: delegated-type) as a declaration of its
+own. Today's workaround is the polymorphic reference of §4.1 pointed the other way:
+an `Entry` with `#[morph_to(Message, Comment)] pub entryable: Entryable` is the
 Rails `delegated_type :entryable`, and `.with(Entry::entryable)` loads the concrete
 rows.
 
@@ -451,7 +460,7 @@ rows.
 
 Rails caches the result of `author.books` on the object and offers `reload` to
 refresh it. Loco has no such cache: `related(..)` is a query, and a loaded value
-(`LoadedAuthor`) is an immutable snapshot of what the statement returned. To see new
+(`author::With<(author::books,)>`) is an immutable snapshot of what the statement returned. To see new
 data, run the query again.
 
 ### 7.2 Name collisions
@@ -508,17 +517,18 @@ let many = Author::query().with(Author::books.filter(in_print()).order_by(Book::
 # Ok(()) }
 ```
 
-The only refinement that can be declared on the relation is a default order:
-`#[has_many(books: Book, order_by = Book::title)]`.
+Declaring a refinement on the relation itself is planned: a default order,
+`#[has_many(books: Book, order_by = Book::title)]` (planned, deferred:
+relation-options), and a condition (planned, deferred: association-scope).
 
 ### 7.5 Bi-directional relations
 
 Rails needs `inverse_of` so that `author.books.first.author` is the same object as
-`author`. Loco has no object identity to preserve — rows are values — so `inverse`
-matters only for nested preloads that would load the parent again:
-`.with(Author::books.with(Book::author))` reuses the authors already loaded when
-`Book::author` is declared as the inverse (it is inferred when the names follow the
-conventions).
+`author`. Loco has no object identity to preserve — rows are values — so an inverse
+matters only for nested preloads that would load the parent again. The `inverse`
+option (planned, deferred: inverse-of) will let
+`.with(Author::books.with(Book::author))` reuse the authors already loaded. Today
+that nested load sends one more statement and returns equal values.
 
 ## 8. Reference
 
@@ -540,10 +550,16 @@ conventions).
 | `order_by = expr` | `has_many` | default order of the related rows | scope lambda |
 | `inverse = relation` | all | the opposite relation | `inverse_of:` |
 
-Not provided: `class_name` (the type is written in the attribute), `optional`
-(`Option<Id<_>>`), `autosave`, `validate`, `strict_loading`, `polymorphic` (the
-`#[morph_to]` field), `readonly`, `extend` and association callbacks
-(`before_add`, …): write the logic in the function that performs the write.
+Already covered by the type system, so there is no option: `class_name` (the type is
+written in the attribute), `optional` (`Option<Id<_>>`) and `polymorphic` (the
+`#[morph_to]` field).
+
+Not yet implemented — planned: `autosave` and `validate` (deferred: autosave),
+`strict_loading` (deferred: strict-loading), `readonly` (deferred:
+readonly-records), `extend` (deferred: relation-extending) and association callbacks
+such as `before_add` (deferred: association-collection-writes). Today's workaround
+for all of them: write the logic in the function that performs the write, inside one
+`db.transaction(..)`.
 
 Every option is checked by the compiler: it expands to a reference to the named
 field or relation, so a typo is an "no associated item" error at the attribute.
@@ -612,7 +628,7 @@ if let Some(first) = books.into_iter().next() {
 > Not yet implemented — planned (deferred: loaded-into-parts).
 ```rust,ignore
 # use loco_orm::{prelude::*, guide::bookstore::*};
-# async fn run(db: &Db, first: Loaded<Book>) -> Result<()> {
+# async fn run(db: &Db, first: book::With<(book::author,)>) -> Result<()> {
 let (book, related) = first.into_parts();     // the Book, and a tuple of what was loaded
 # Ok(()) }
 ```
@@ -622,7 +638,7 @@ let (book, related) = first.into_parts();     // the Book, and a tuple of what w
 | `belongs_to` with a non-null key | `&Author` |
 | `belongs_to` with an `Option` key, `has_one` | `Option<&Account>` |
 | `has_many` | `&[Review]` |
-| nested (`Book::reviews.with(Review::customer)`) | `&[LoadedReview<…>]` |
+| nested (`Book::reviews.with(Review::customer)`) | `&[review::With<(review::customer,)>]` |
 | `with_count(Book::reviews)` (planned, deferred: eager-load-options) | `reviews_count() -> i64` |
 | `#[morph_to]` | `&ImageableRecord` |
 
@@ -634,7 +650,7 @@ let (book, related) = first.into_parts();     // the Book, and a tuple of what w
 | `query.with(R)` / `.with_count(R)` (planned, deferred: eager-load-options) | load / count for every row |
 | `R.with(nested)` | nested load |
 | `R.filter(c)`, `R.order_by(o)`, `R.limit_per_parent(n)` (planned, deferred: eager-load-options), `R.with_deleted()` (planned, deferred: soft-delete) | refine what `with` loads |
-| `R.any(c)`, `R.exists()`, `R.none()` | a condition on the source model |
+| `R.any(c)`, `R.exists()`, `R.missing()` | a condition on the source model: some related row matches, some exists, none exists |
 | `query.join(R)`, `.left_join(R)`, `.join_as::<Alias, _>(R)` (planned, deferred: join-aliases) | join |
 | `R.load_for(&rows, db)`, `R.count_for(&rows, db)` (planned, deferred: preload-helpers) | load for rows already in hand |
 | `Model::preload(rows, R, db)` (planned, deferred: preload-helpers) | wrap rows already in hand as loaded values |

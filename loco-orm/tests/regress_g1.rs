@@ -275,8 +275,8 @@ async fn after_commit_follows_the_savepoint(db: &Db) -> Result<()> {
 async fn replica_is_read_only(db: &Db) -> Result<()> {
     let replica = db.replica();
     assert_eq!(Item::count(&replica).await?, Item::count(db).await?);
-    // `raw::execute(.., &replica)` and `create(&replica)` do not compile:
-    // tests/ui/g1_replica_raw_execute, g1_replica_raw_sql_execute, g1_replica_create.
+    // `raw::execute(..).run(&replica)` and `create(&replica)` do not compile:
+    // tests/ui/g1_replica_raw_execute, g1_replica_create.
     Ok(())
 }
 
@@ -394,7 +394,7 @@ fn part_names(item: &item::With<(item::parts,)>) -> Vec<&str> {
 }
 
 async fn loaded_rows_have_a_name(db: &Db) -> Result<()> {
-    let items: Vec<With<Item, (item::parts,)>> = Item::query()
+    let items: Vec<item::With<(item::parts,)>> = Item::query()
         .order_by(Item::id)
         .with(Item::parts.order_by(Part::id))
         .all(db)
@@ -414,14 +414,21 @@ async fn loaded_rows_have_a_name(db: &Db) -> Result<()> {
 /// DX-N1: "find or 404" without building the error by hand.
 async fn required_names_the_model(db: &Db) -> Result<()> {
     let first = Item::query().order_by(Item::id).first(db).await?.unwrap();
-    let found = Item::find_by_or_not_found(Item::label.eq(first.label.as_str()), db).await?;
+    let found = Item::filter(Item::grp.ge(0))
+        .find_by(Item::label.eq(first.label.as_str()), db)
+        .await
+        .required()?;
     assert_eq!(found, first);
     let again = Item::find_by(Item::label.eq(first.label.as_str()), db)
         .await
         .required()?;
     assert_eq!(again, first);
 
-    let missing = Item::find_by_or_not_found(Item::label.eq("no such label"), db).await;
+    let missing = Item::query()
+        .with(Item::parts)
+        .find_by(Item::label.eq("no such label"), db)
+        .await
+        .required();
     assert!(matches!(missing, Err(Error::NotFound { model }) if model == Item::NAME));
     let missing = Item::find_by(Item::label.eq("no such label"), db)
         .await
@@ -431,7 +438,7 @@ async fn required_names_the_model(db: &Db) -> Result<()> {
 }
 
 /// Guide alignment: a changeset and a sort term have names an application can write.
-fn relabel(changes: ItemChanges<OneRow<Item>>, label: &str) -> ItemChanges<OneRow<Item>> {
+fn relabel(changes: ItemChanges<OneRow>, label: &str) -> ItemChanges<OneRow> {
     changes.label(label)
 }
 
@@ -443,7 +450,7 @@ async fn changesets_have_a_name(db: &Db) -> Result<()> {
     assert_eq!(Order::TABLE, "g1_orders");
     let by_label: Sort<Item> = Item::label.desc();
     let first = Item::query().order_by(by_label).first(db).await?.unwrap();
-    let changes: <Item as Model>::Changes<OneRow<Item>> = first.clone().change();
+    let changes: <Item as Model>::Changes<OneRow> = first.clone().change();
     let renamed = relabel(changes, "renamed").update(db).await?;
     assert_eq!(renamed.label, "renamed");
     let restored = relabel(renamed.change(), &first.label).update(db).await?;
@@ -455,9 +462,56 @@ async fn changesets_have_a_name(db: &Db) -> Result<()> {
     Ok(())
 }
 
+/// G1-coherence 6, 7, 10: one raw verb each for rows and for row counts, the model
+/// has the query's terminals, and validation errors are keyed by column constants.
+async fn one_spelling_each(db: &Db) -> Result<()> {
+    let total = Item::count(db).await?;
+    let counted: (i64,) = raw::query("SELECT COUNT(*) FROM g1_items").one(db).await?;
+    assert_eq!(counted.0, total);
+    let text = match db.dialect() {
+        Dialect::Postgres => "SELECT * FROM g1_items WHERE grp >= $1 ORDER BY id",
+        _ => "SELECT * FROM g1_items WHERE grp >= ? ORDER BY id",
+    };
+    let rows = raw::query::<Item>(text).bind(0_i32).all(db).await?;
+    assert_eq!(rows, Item::query().order_by(Item::id).all(db).await?);
+    let labels: Vec<(String, Option<i32>)> =
+        raw::query("SELECT label, b FROM g1_items ORDER BY id")
+            .all(&db.replica())
+            .await?;
+    assert_eq!(labels.len(), rows.len());
+    assert_eq!(
+        raw::execute("DELETE FROM g1_items WHERE label = 'no such label'")
+            .run(db)
+            .await?,
+        0
+    );
+
+    assert_eq!(Item::first(db).await?, rows.first().cloned());
+    assert_eq!(Item::last(db).await?, rows.last().cloned());
+    assert_eq!(Item::exists(db).await?, total > 0);
+    let ids = Item::ids(db).await?;
+    assert_eq!(ids.len(), rows.len());
+    let some = Item::find_many(ids.iter().copied().take(2), db).await?;
+    assert_eq!(some.len(), rows.len().min(2));
+    let page = Item::paginate(1, 2, db).await?;
+    assert_eq!(page.items.len(), rows.len().min(2));
+    assert!(matches!(
+        Item::paginate(0, 2, db).await,
+        Err(Error::Validation(errors)) if !errors.is_empty()
+    ));
+
+    let mut errors = loco_orm::error::ValidationErrors::new();
+    errors.add(Item::label, "is taken");
+    errors.add_base("order", "is closed");
+    assert_eq!(errors.on(Item::label).collect::<Vec<_>>(), ["is taken"]);
+    assert_eq!(errors.on(Item::grp).count(), 0);
+    assert_eq!(errors.iter().count(), 2);
+    Ok(())
+}
+
 async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
     for statement in ddl {
-        raw::execute(statement, db).await?;
+        raw::execute(statement).run(db).await?;
     }
     seed(db).await?;
     last_and_first_respect_order_and_window(db).await?;
@@ -470,6 +524,7 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
     transactions_compose(db).await?;
     loaded_rows_have_a_name(db).await?;
     required_names_the_model(db).await?;
+    one_spelling_each(db).await?;
     changesets_have_a_name(db).await?;
     bulk_writes_need_a_filter(db).await?;
     Ok(())
@@ -489,8 +544,8 @@ async fn postgres() -> Result<()> {
     };
     let db = Db::connect(&url).await?;
     every_check(&db, &POSTGRES_DDL).await?;
-    raw::execute("DROP TABLE g1_parts", &db).await?;
-    raw::execute("DROP TABLE g1_items", &db).await?;
+    raw::execute("DROP TABLE g1_parts").run(&db).await?;
+    raw::execute("DROP TABLE g1_items").run(&db).await?;
     Ok(())
 }
 
@@ -501,7 +556,7 @@ async fn replica_url_is_a_separate_pool() -> Result<()> {
     let options = ConnectOptions::new("sqlite::memory:").replica_url("sqlite::memory:");
     let db = Db::connect_with(options).await?;
     for statement in SQLITE_DDL {
-        raw::execute(statement, &db).await?;
+        raw::execute(statement).run(&db).await?;
     }
     add("primary-only", &db).await?;
     assert_eq!(Item::count(&db).await?, 1);

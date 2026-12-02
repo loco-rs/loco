@@ -61,7 +61,16 @@ pub struct DatabaseError {
     pub dialect: Dialect,
 }
 
-/// Validation failures, one entry per field.
+/// Something a validation error is recorded on: a typed column constant. Every
+/// `Column` is one; nothing else is.
+#[doc(hidden)]
+pub trait ErrorKey {
+    /// The name the error is filed under.
+    fn error_key(self) -> &'static str;
+}
+
+/// Validation failures, one entry per column or, for a rule that is not about one
+/// column, per name given to `add_base`.
 #[derive(Clone, Debug, PartialEq, Eq, Default)]
 pub struct ValidationErrors {
     errors: Vec<(String, String)>,
@@ -74,16 +83,32 @@ impl ValidationErrors {
         Self::default()
     }
 
-    /// A set with one entry.
-    pub fn single(field: impl Into<String>, message: impl Into<String>) -> Self {
+    /// A set with one entry that is not about a column.
+    pub(crate) fn for_base(name: &str, message: &str) -> Self {
         let mut errors = Self::default();
-        errors.add(field, message);
+        errors.add_base(name, message);
         errors
     }
 
-    /// Record a failure for a field.
-    pub fn add(&mut self, field: impl Into<String>, message: impl Into<String>) {
-        self.errors.push((field.into(), message.into()));
+    /// Record a failure for a column: `errors.add(Review::rating, "must be 1 to 5")`.
+    pub fn add<C: ErrorKey>(&mut self, column: C, message: impl Into<String>) {
+        self.errors
+            .push((column.error_key().to_string(), message.into()));
+    }
+
+    /// Record a failure that is not about one column (an argument, or the record as
+    /// a whole), under a name of your choosing.
+    pub fn add_base(&mut self, name: impl Into<String>, message: impl Into<String>) {
+        self.errors.push((name.into(), message.into()));
+    }
+
+    /// The messages recorded for a column: `errors.on(Review::rating)`.
+    pub fn on<C: ErrorKey>(&self, column: C) -> impl Iterator<Item = &str> {
+        let key = column.error_key();
+        self.errors
+            .iter()
+            .filter(move |(name, _)| name == key)
+            .map(|(_, message)| message.as_str())
     }
 
     /// True when nothing failed.
@@ -92,7 +117,7 @@ impl ValidationErrors {
         self.errors.is_empty()
     }
 
-    /// `(field, message)` pairs in the order they were recorded.
+    /// `(name, message)` pairs in the order they were recorded.
     pub fn iter(&self) -> impl Iterator<Item = (&str, &str)> {
         self.errors.iter().map(|(f, m)| (f.as_str(), m.as_str()))
     }

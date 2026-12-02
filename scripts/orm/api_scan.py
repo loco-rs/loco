@@ -12,10 +12,16 @@ Walks public items from the crate root (following local re-exports) and fails on
   deref     a Deref/DerefMut impl for a relation type (name matches --relation-types)
   verb      an inherent public method whose name is not in the verb table (--verbs FILE:
             TOML `allowed = [...]`, optional `prefixes = [...]`); skipped without --verbs
+  unguided  a public item (type, trait, function, method, alias) that is not
+            `#[doc(hidden)]`, whose name the guide (--guide DIR of *.md, default
+            loco-orm/docs/guide) never mentions and that is not in UNGUIDED_OK below.
+            What an application can name is what the guide teaches (D69.12).
+`str-name` skips DB_REPORTED: fields that carry a name the database reported back in an
+error. They are output data, never a way to address a column (D69.10).
 Writes {violations: [...]} as JSON (--json FILE) and optionally a sorted API index
 (--index-out FILE: one line per public item, used by ratchet.py).
 
-  api_scan.py DOC_JSON [--json OUT] [--index-out OUT] [--verbs FILE]
+  api_scan.py DOC_JSON [--json OUT] [--index-out OUT] [--verbs FILE] [--guide DIR | --no-guide]
   api_scan.py --self-test
 """
 import argparse
@@ -28,14 +34,46 @@ import tomllib
 BANNED = ("sea_query", "sea_orm", "sqlx", "sea_query_sqlx")
 NAME_POS = re.compile(r"^(columns?|cols?|tables?|table_name|relations?|rels?|assoc\w*)$")
 STR_TY = re.compile(r"\b(str|String)\b")
+# Names the database reported in an error (D69.10): output only.
+DB_REPORTED = {
+    "loco_orm::error::Violation.table",
+    "loco_orm::error::Violation.column",
+    "loco_orm::error::Error.column",
+}
+# Public items the guide does not need to teach (D69.12). Keep this short: an entry is
+# either std-shaped plumbing every Rust reader knows or a name reachable only from an
+# error value.
+UNGUIDED_OK = set()
+WORD = re.compile(r"[A-Za-z_][A-Za-z0-9_]*")
+
+
+def guide_words(directory):
+    """Every identifier the guide mentions, or None when there is no guide to read."""
+    if not directory or not os.path.isdir(directory):
+        return None
+    words = set()
+    for name in sorted(os.listdir(directory)):
+        if name.endswith(".md"):
+            with open(os.path.join(directory, name), encoding="utf-8") as f:
+                words.update(WORD.findall(f.read()))
+    return words
 
 
 class Scan:
-    def __init__(self, doc, rel_re, verbs):
+    def __init__(self, doc, rel_re, verbs, guide=None):
         self.doc, self.index, self.paths = doc, doc["index"], doc.get("paths", {})
         self.crates = {str(k): v["name"] for k, v in doc.get("external_crates", {}).items()}
         self.rel_re, self.verbs = re.compile(rel_re), verbs
         self.out, self.api, self.seen = [], [], set()
+        self.guide = guide
+
+    def named(self, where, name):
+        """Flag a public item the guide never names."""
+        if self.guide is None or not name or name.startswith("__"):
+            return
+        if name in self.guide or where in UNGUIDED_OK or name in UNGUIDED_OK:
+            return
+        self.flag("unguided", where, f"`{name}` is not named in the guide")
 
     # --- types ---
     def crate_of(self, path_obj):
@@ -107,6 +145,8 @@ class Scan:
             self.flag(rule, where, detail)
 
     def check_name_pos(self, where, name, rendered):
+        if where in DB_REPORTED:
+            return
         if NAME_POS.match(name or "") and STR_TY.search(rendered):
             self.flag("str-name", where, f"{name}: {rendered}")
 
@@ -118,6 +158,7 @@ class Scan:
             params.append(f"{name}: {r}")
             self.check_name_pos(where, name, r)
         ret = self.ty(sig["output"], found) if sig.get("output") else "()"
+        self.named(where, item.get("name"))
         self.check_types(where, raw, found)
         if inherent and self.verbs is not None:
             name = item["name"]
@@ -149,6 +190,7 @@ class Scan:
             self.function(where, item, raw, inherent=False)
         elif kind in ("struct", "enum", "union"):
             self.api.append(f"{kind} {where}")
+            self.named(where, name)
             fields = []
             k = inner.get("kind")
             if isinstance(k, dict):
@@ -169,6 +211,7 @@ class Scan:
                 self.impl(i, where, name, raw)
         elif kind == "trait":
             self.api.append(f"trait {where}")
+            self.named(where, name)
             for i in inner.get("items", []):
                 ti = self.index.get(str(i))
                 if ti and "function" in ti["inner"]:
@@ -178,6 +221,8 @@ class Scan:
             r = self.ty(inner.get("type"), found)
             self.check_types(where, raw, found)
             self.api.append(f"{kind} {where}: {r}")
+            if kind == "type_alias":
+                self.named(where, name)
 
     def impl(self, iid, owner, owner_name, raw):
         item = self.index.get(str(iid))
@@ -206,8 +251,8 @@ class Scan:
                 self.function(f"{owner}::{mi['name']}", mi, raw, inherent=True)
 
 
-def scan(doc, rel_re=r"(Relation|HasMany|HasOne|BelongsTo|Preload|Loaded|Assoc)", verbs=None):
-    s = Scan(doc, rel_re, verbs)
+def scan(doc, rel_re=r"(Relation|HasMany|HasOne|BelongsTo|Preload|Loaded|Include|Assoc)", verbs=None, guide=None):
+    s = Scan(doc, rel_re, verbs, guide)
     s.walk(doc["root"], [], False)
     key = lambda v: (v["rule"], v["item"], v["detail"])  # noqa: E731
     uniq = {key(v): v for v in s.out}
@@ -232,6 +277,13 @@ def self_test():
     assert have == want, (sorted(have - want), sorted(want - have))
     assert "fn loco_orm::raw::fetch_rows(sql: &str) -> Vec<SqliteRow>" in api, api  # raw is exempt
     assert not any(v["item"].startswith("loco_orm::raw") for v in got)
+    # The guide rule: off without a guide, and a name the guide has is not flagged.
+    assert not any(v["rule"] == "unguided" for v in got)
+    guided, _ = scan(doc, verbs=verbs, guide={"HasMany", "filter"})
+    flagged = {v["item"] for v in guided if v["rule"] == "unguided"}
+    assert "loco_orm::relation::HasMany" not in flagged, sorted(flagged)
+    assert "loco_orm::query::order_by_name" in flagged, sorted(flagged)
+    assert have <= {(v["rule"], v["item"]) for v in guided}
     print("api_scan.py self-test: ok")
 
 
@@ -241,7 +293,11 @@ def main():
     ap.add_argument("--json", help="write violations here")
     ap.add_argument("--index-out", help="write the sorted public API index here")
     ap.add_argument("--verbs", help="verb table TOML with `allowed` (and optional `prefixes`)")
-    ap.add_argument("--relation-types", default=r"(Relation|HasMany|HasOne|BelongsTo|Preload|Loaded|Assoc)")
+    ap.add_argument("--relation-types", default=r"(Relation|HasMany|HasOne|BelongsTo|Preload|Loaded|Include|Assoc)")
+    here = os.path.dirname(os.path.abspath(__file__))
+    ap.add_argument("--guide", default=os.path.join(here, "..", "..", "loco-orm", "docs", "guide"),
+                    help="directory of guide *.md; public items it never names fail")
+    ap.add_argument("--no-guide", action="store_true", help="skip the unguided rule")
     ap.add_argument("--self-test", action="store_true")
     a = ap.parse_args()
     if a.self_test:
@@ -250,7 +306,8 @@ def main():
         ap.print_help()
         sys.exit(2)
     verbs = tomllib.load(open(a.verbs, "rb")) if a.verbs else None
-    got, api = scan(json.load(open(a.doc_json)), a.relation_types, verbs)
+    guide = None if a.no_guide else guide_words(a.guide)
+    got, api = scan(json.load(open(a.doc_json)), a.relation_types, verbs, guide)
     if a.json:
         with open(a.json, "w") as f:
             json.dump({"violations": got, "verbs_checked": verbs is not None}, f, indent=1)

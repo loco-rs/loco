@@ -4,12 +4,7 @@ error[E0277]: cannot create `Post`: required column `post::user_id` (`Id<User>`)
 5 |     let _ = Post::new().title("t").create(db).await;
   |                                    ^^^^^^ call `.user_id(..)` before `.create(..)`
   |
-  = help: the trait `__user_id_is_set` is not implemented for `Unset`
-help: the trait `__user_id_is_set` is implemented for `Set`
- --> tests/ui/support/models.rs
-  |
-  | #[model]
-  | ^^^^^^^^
+  = help: the trait `__user_id_is_set` is not implemented for `loco_orm::write::Unset`
 note: required by a bound in `NewPost::<(S0, S1)>::create`
  --> tests/ui/support/models.rs
   |
@@ -21,7 +16,6 @@ note: required by a bound in `NewPost::<(S0, S1)>::create`
   | |     pub id: Id<Post>,
   | |     pub user_id: Id<User>,
   | |_______________^ required by this bound in `NewPost::<(S0, S1)>::create`
-  = note: this error originates in the attribute macro `model` (in Nightly builds, run with -Z macro-backtrace for more info)
 
 error[E0277]: cannot create `Post`: required column `post::user_id` (`Id<User>`) is not set
  --> tests/ui/p4_missing_user_id.rs:5:13
@@ -29,12 +23,7 @@ error[E0277]: cannot create `Post`: required column `post::user_id` (`Id<User>`)
 5 |     let _ = Post::new().title("t").create(db).await;
   |             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ call `.user_id(..)` before `.create(..)`
   |
-  = help: the trait `__user_id_is_set` is not implemented for `Unset`
-help: the trait `__user_id_is_set` is implemented for `Set`
- --> tests/ui/support/models.rs
-  |
-  | #[model]
-  | ^^^^^^^^
+  = help: the trait `__user_id_is_set` is not implemented for `loco_orm::write::Unset`
 note: required by a bound in `NewPost::<(S0, S1)>::create`
  --> tests/ui/support/models.rs
   |
@@ -46,7 +35,6 @@ note: required by a bound in `NewPost::<(S0, S1)>::create`
   | |     pub id: Id<Post>,
   | |     pub user_id: Id<User>,
   | |_______________^ required by this bound in `NewPost::<(S0, S1)>::create`
-  = note: this error originates in the attribute macro `model` (in Nightly builds, run with -Z macro-backtrace for more info)
 
 error[E0277]: cannot create `Post`: required column `post::user_id` (`Id<User>`) is not set
  --> tests/ui/p4_missing_user_id.rs:5:47
@@ -54,12 +42,7 @@ error[E0277]: cannot create `Post`: required column `post::user_id` (`Id<User>`)
 5 |     let _ = Post::new().title("t").create(db).await;
   |                                               ^^^^^ call `.user_id(..)` before `.create(..)`
   |
-  = help: the trait `__user_id_is_set` is not implemented for `Unset`
-help: the trait `__user_id_is_set` is implemented for `Set`
- --> tests/ui/support/models.rs
-  |
-  | #[model]
-  | ^^^^^^^^
+  = help: the trait `__user_id_is_set` is not implemented for `loco_orm::write::Unset`
 note: required by a bound in `NewPost::<(S0, S1)>::create`
  --> tests/ui/support/models.rs
   |
@@ -71,4 +54,3 @@ note: required by a bound in `NewPost::<(S0, S1)>::create`
   | |     pub id: Id<Post>,
   | |     pub user_id: Id<User>,
   | |_______________^ required by this bound in `NewPost::<(S0, S1)>::create`
-  = note: this error originates in the attribute macro `model` (in Nightly builds, run with -Z macro-backtrace for more info)

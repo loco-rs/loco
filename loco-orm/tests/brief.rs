@@ -99,7 +99,7 @@ fn at(text: &str) -> Timestamp {
 async fn scenario(db: &Db, ddl: &[&str]) -> Result<Doc> {
     // 1. migrate
     for statement in ddl {
-        raw::execute(statement, db).await?;
+        raw::execute(statement).run(db).await?;
     }
     let migrate = "ok";
 
@@ -156,7 +156,7 @@ async fn scenario(db: &Db, ddl: &[&str]) -> Result<Doc> {
     let find = json!({ "by_pk": by_pk.email, "by_email": by_email.email });
 
     // 4. filter
-    let filtered = Post::filter(Post::votes.gt(10).and(Post::published_at.is_not_null()))
+    let filtered = Post::filter(Post::votes.gt(10) & Post::published_at.is_not_null())
         .order_by(Post::published_at.desc())
         .limit(10)
         .all(db)

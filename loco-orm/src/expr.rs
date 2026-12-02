@@ -13,6 +13,7 @@ use crate::types::{
 
 /// Something that renders as a SQL expression with a known scope, type and
 /// nullability.
+#[doc(hidden)]
 pub trait IntoExpr: Sized {
     /// The tables the expression reads: a model, `()` for none, a tuple, or `Agg<_>`.
     type Scope;
@@ -99,18 +100,6 @@ impl<S> Cond<S> {
     pub fn never() -> Self {
         Self::from_node(Node::Const(false))
     }
-
-    /// `self AND other`.
-    #[must_use]
-    pub fn and(self, other: Self) -> Self {
-        Self::from_node(self.node.and(other.node))
-    }
-
-    /// `self OR other`.
-    #[must_use]
-    pub fn or(self, other: Self) -> Self {
-        Self::from_node(self.node.or(other.node))
-    }
 }
 
 impl<S> Clone for Cond<S> {
@@ -151,34 +140,15 @@ impl<S> Not for Cond<S> {
     }
 }
 
-/// `a = b` between two expressions of different tables, for `join_on` (SPEC §4.4).
-pub fn on<A, B>(a: A, b: B) -> Cond<(A::Scope, B::Scope)>
-where
-    A: IntoExpr,
-    B: IntoExpr<Type = A::Type>,
-{
-    Cond::from_node(a.into_node().binary(BinOp::Eq, b.into_node()))
-}
-
-/// `a AND b` for conditions over different scopes.
-#[must_use]
-pub fn both<A, B>(a: Cond<A>, b: Cond<B>) -> Cond<(A, B)> {
-    Cond::from_node(a.node.and(b.node))
-}
-
-/// `a OR b` for conditions over different scopes.
-#[must_use]
-pub fn either<A, B>(a: Cond<A>, b: Cond<B>) -> Cond<(A, B)> {
-    Cond::from_node(a.node.or(b.node))
-}
-
 /// Something accepted where a condition over scope `S` is expected.
+#[doc(hidden)]
 pub trait IntoCond<S, I> {
     #[doc(hidden)]
     fn into_cond_node(self) -> Node;
 }
 
 /// Witness for `Option<Cond<_>>`.
+#[doc(hidden)]
 pub struct Maybe<I>(PhantomData<fn() -> I>);
 
 impl<S, I, T: Within<S, I>> IntoCond<S, I> for Cond<T> {
@@ -202,6 +172,7 @@ impl<S, I, T: Within<S, I>> IntoCond<S, Maybe<I>> for Option<Cond<T>> {
     message = "column `{X}` is `{T}`; it cannot be compared with `{Self}`",
     label = "expected `{T}` or an expression of that type"
 )]
+#[doc(hidden)]
 pub trait Operand<X, T> {
     /// The scope of the resulting condition.
     type Out;
@@ -274,6 +245,7 @@ impl Arith {
     message = "column `{X}` is `{T}` and NOT NULL; it cannot take `{Self}`",
     label = "expected a `{T}` value"
 )]
+#[doc(hidden)]
 pub trait Value<X, T> {
     #[doc(hidden)]
     fn into_bind(self) -> Bind;
@@ -379,6 +351,7 @@ where
     message = "column `{X}` is `{T}` and NOT NULL; it cannot take `{Self}`",
     label = "expected a `{T}` value or expression, not an `Option`"
 )]
+#[doc(hidden)]
 pub trait Present<X, T> {}
 
 #[diagnostic::do_not_recommend]
@@ -417,14 +390,17 @@ where
 
 /// What a nullable column's setter accepts (D55): a plain value, `Some(value)` or
 /// `None`. `W` is an inferred witness.
+#[doc(hidden)]
 pub trait Assign<C: Column, W> {
     #[doc(hidden)]
     fn assign_bind(self) -> Bind;
 }
 
 /// Witness: a plain value.
+#[doc(hidden)]
 pub struct Plain;
 /// Witness: an `Option` of the column's type.
+#[doc(hidden)]
 pub struct Optional;
 
 impl<C: Column, V: Value<C, C::Type>> Assign<C, Plain> for V {
@@ -444,6 +420,7 @@ impl<C: Column> Assign<C, Optional> for Option<C::Type> {
 
 /// What a changeset setter of a nullable column accepts: a value, an expression of
 /// the column's type, `Some(value)` or `None`.
+#[doc(hidden)]
 pub trait AssignExpr<C: Column, W> {
     /// The tables the assigned expression reads.
     type Out;
@@ -501,16 +478,20 @@ impl<S> Clone for Sort<S> {
 
 /// Something accepted by `order_by`: an expression (ascending), a [`Sort`], or a
 /// tuple of those.
+#[doc(hidden)]
 pub trait IntoOrder<S, I> {
     #[doc(hidden)]
     fn into_orders(self, out: &mut Vec<OrderAst>);
 }
 
 /// Witness: a bare expression.
+#[doc(hidden)]
 pub struct ByExpr<I>(PhantomData<fn() -> I>);
 /// Witness: a [`Sort`].
+#[doc(hidden)]
 pub struct BySort<I>(PhantomData<fn() -> I>);
 /// Witness: a whole record.
+#[doc(hidden)]
 pub struct ByRecord<I>(PhantomData<fn() -> I>);
 
 impl<S, I, X> IntoOrder<S, ByExpr<I>> for X
@@ -760,6 +741,7 @@ pub fn count_distinct<X: IntoExpr>(expr: X) -> Expr<Agg<X::Scope>, i64, NotNull>
 }
 
 /// A type `SUM` is defined for, and the type of the sum.
+#[doc(hidden)]
 pub trait Summable: SqlType {
     /// The Rust type of the sum.
     type Sum: SqlType;

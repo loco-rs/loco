@@ -6,13 +6,13 @@ error[E0277]: column `post::created_at` is `chrono::datetime::DateTime<chrono::o
   |                              |
   |                              required by a bound introduced by this call
   |
-  = help: the trait `Value<post::created_at, chrono::datetime::DateTime<chrono::offset::utc::Utc>>` is not implemented for `{integer}`
-  = help: the following other types implement trait `Value<X, T>`:
-            `f32` implements `Value<X, f32>`
-            `f64` implements `Value<X, f64>`
-            `i16` implements `Value<X, i16>`
-            `i32` implements `Value<X, i32>`
-            `i64` implements `Value<X, i64>`
+  = help: the trait `loco_orm::expr::Value<post::created_at, chrono::datetime::DateTime<chrono::offset::utc::Utc>>` is not implemented for `{integer}`
+  = help: the following other types implement trait `loco_orm::expr::Value<X, T>`:
+            `f32` implements `loco_orm::expr::Value<X, f32>`
+            `f64` implements `loco_orm::expr::Value<X, f64>`
+            `i16` implements `loco_orm::expr::Value<X, i16>`
+            `i32` implements `loco_orm::expr::Value<X, i32>`
+            `i64` implements `loco_orm::expr::Value<X, i64>`
 note: required by a bound in `between`
  --> src/expr.rs
   |
@@ -30,13 +30,13 @@ error[E0277]: column `post::created_at` is `chrono::datetime::DateTime<chrono::o
   |                              |
   |                              required by a bound introduced by this call
   |
-  = help: the trait `Value<post::created_at, chrono::datetime::DateTime<chrono::offset::utc::Utc>>` is not implemented for `{integer}`
-  = help: the following other types implement trait `Value<X, T>`:
-            `f32` implements `Value<X, f32>`
-            `f64` implements `Value<X, f64>`
-            `i16` implements `Value<X, i16>`
-            `i32` implements `Value<X, i32>`
-            `i64` implements `Value<X, i64>`
+  = help: the trait `loco_orm::expr::Value<post::created_at, chrono::datetime::DateTime<chrono::offset::utc::Utc>>` is not implemented for `{integer}`
+  = help: the following other types implement trait `loco_orm::expr::Value<X, T>`:
+            `f32` implements `loco_orm::expr::Value<X, f32>`
+            `f64` implements `loco_orm::expr::Value<X, f64>`
+            `i16` implements `loco_orm::expr::Value<X, i16>`
+            `i32` implements `loco_orm::expr::Value<X, i32>`
+            `i64` implements `loco_orm::expr::Value<X, i64>`
 note: required by a bound in `between`
  --> src/expr.rs
   |

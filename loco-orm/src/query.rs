@@ -259,7 +259,7 @@ impl<M: Model, S, L> Query<M, S, L> {
     /// Load a relation with the rows: one extra statement, and the result type gains
     /// the accessor.
     // TODO(spec §5.3): `with_count`.
-    pub fn with<P: Preload<M>>(self, preload: P) -> Query<M, S, (P::Loaded, L)> {
+    pub fn with<P: Preload<M>>(self, preload: P) -> Query<M, S, (P::Spec, L)> {
         Query {
             ast: self.ast,
             loads: (preload.into_load(), self.loads),
@@ -361,6 +361,17 @@ impl<M: Model, S, L> Query<M, S, L> {
         Ok(self.all(db).await?.into_iter().next())
     }
 
+    /// The first row matching a condition; the query's order, or primary-key order
+    /// when it has none.
+    pub async fn find_by<C, I, E>(self, condition: C, db: &E) -> Result<Option<L::Output>>
+    where
+        C: IntoCond<S, I>,
+        E: Executor,
+        L: LoadSet<M>,
+    {
+        self.filter(condition).first(db).await
+    }
+
     /// Exactly one row: `Error::NotFound` for none, `Error::MultipleRows` for more.
     pub async fn one<E: Executor>(mut self, db: &E) -> Result<L::Output>
     where
@@ -406,13 +417,13 @@ impl<M: Model, S, L> Query<M, S, L> {
         L: LoadSet<M>,
     {
         if page == 0 {
-            return Err(Error::Validation(ValidationErrors::single(
+            return Err(Error::Validation(ValidationErrors::for_base(
                 "page",
                 "must be at least 1",
             )));
         }
         if per_page == 0 {
-            return Err(Error::Validation(ValidationErrors::single(
+            return Err(Error::Validation(ValidationErrors::for_base(
                 "per_page",
                 "must be at least 1",
             )));
@@ -513,6 +524,7 @@ fn relation_join<R: Relation>(left: bool) -> JoinAst {
 /// output is the Rust type of the row: `T`, `Option<T>` where the expression can be
 /// NULL (a nullable column, or a column of a left-joined table), or a tuple of those.
 // TODO(spec §4.6): whole records inside a projection (`(Post, User)`).
+#[doc(hidden)]
 pub trait Projection<S, I> {
     /// The Rust type of one result row.
     type Output;

@@ -109,9 +109,14 @@ v1() {
 
 v2() {
   local rc=0
-  { "$CARGO" clippy "${RUNTIME[@]/#/-p}" --all-features --all-targets -- "${CI_LINTS[@]}" "${RUNTIME_LINTS[@]}"
-    if have_conf; then "$CARGO" clippy -p loco-orm-conformance --all-features --all-targets -- "${CI_LINTS[@]}"; fi
-  } >"$D/clippy.txt" 2>&1 || rc=1
+  # Each step sets rc on its own: a trailing `if` returning 0 must not mask a clippy failure.
+  "$CARGO" clippy "${RUNTIME[@]/#/-p}" --all-features --all-targets -- "${CI_LINTS[@]}" "${RUNTIME_LINTS[@]}" \
+    >"$D/clippy.txt" 2>&1 || rc=1
+  if have_conf 2>/dev/null; then
+    "$CARGO" clippy -p loco-orm-conformance --all-features --all-targets -- "${CI_LINTS[@]}" \
+      >>"$D/clippy.txt" 2>&1 || rc=1
+  fi
+  grep -q '^error' "$D/clippy.txt" && rc=1
   grep -c '^error' "$D/clippy.txt" | sed 's/^/  clippy errors: /'
   return $rc
 }

@@ -4,8 +4,8 @@ error[E0277]: relation `post::comments` is not loaded; add `.with(Post::comments
 7 |         let _ = post.comments();
   |                      ^^^^^^^^ `comments` was not asked for with `.with(..)`
   |
-  = help: the trait `__has_comments<There<_>>` is not implemented for `(Loaded<post::user>, ())`
-help: the trait `__has_comments<Here>` is implemented for `(Loaded<post::comments, N>, T)`
+  = help: the trait `__has_comments<loco_orm::load::There<_>>` is not implemented for `(Include<post::user>, ())`
+help: the trait `__has_comments<loco_orm::load::Here>` is implemented for `(Include<post::comments, N>, T)`
  --> tests/ui/support/models.rs
   |
   | #[model]

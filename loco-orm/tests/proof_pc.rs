@@ -57,7 +57,7 @@ async fn setup() -> Result<(Db, Article, Photo)> {
          author_id INTEGER NOT NULL REFERENCES authors(id), body TEXT NOT NULL, \
          subject_type TEXT NOT NULL, subject_id INTEGER NOT NULL)",
     ] {
-        raw::execute(ddl, &db).await?;
+        raw::execute(ddl).run(&db).await?;
     }
     let ann = Author::new().name("ann").create(&db).await?;
     let article = Article::new().title("On trains").create(&db).await?;
@@ -196,8 +196,8 @@ async fn an_unknown_stored_type_is_a_decode_error() -> Result<()> {
     let (db, _article, _photo) = setup().await?;
     raw::execute(
         "INSERT INTO notes (author_id, body, subject_type, subject_id) VALUES (1, 'x', 'Video', 1)",
-        &db,
     )
+    .run(&db)
     .await?;
     let outcome = Note::query().all(&db).await;
     assert!(
@@ -210,10 +210,7 @@ async fn an_unknown_stored_type_is_a_decode_error() -> Result<()> {
 #[tokio::test]
 async fn a_dangling_reference_is_reported() -> Result<()> {
     let (db, _article, _photo) = setup().await?;
-    raw::execute(
-        "INSERT INTO notes (author_id, body, subject_type, subject_id) VALUES (1, 'x', 'Photo', 999)",
-        &db,
-    )
+    raw::execute("INSERT INTO notes (author_id, body, subject_type, subject_id) VALUES (1, 'x', 'Photo', 999)").run(&db)
     .await?;
     // The field still decodes; only the preload needs the record.
     assert_eq!(Note::count(&db).await?, 4);

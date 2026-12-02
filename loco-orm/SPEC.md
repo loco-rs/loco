@@ -42,7 +42,7 @@ source of model structure, a connection found through a task-local or a global.
 | Crate | Contents |
 |---|---|
 | `loco-orm` | the library; Cargo features `sqlite`, `postgres` (at least one), `maturity-trace` (off by default, adds no public item) |
-| `loco-orm-macros` | `#[model]`, `#[db_enum]`, `#[derive(Row)]`, `#[projection]`, `alias!`, `loaded!`, `migrations!`; re-exported by `loco-orm`, never named by applications |
+| `loco-orm-macros` | `#[model]`, `#[db_enum]`, `#[derive(Row)]`, `#[projection]`, `alias!`, `migrations!` (`loaded!` is struck: the loaded row is named `post::With<(..)>`, D69.2); re-exported by `loco-orm`, never named by applications |
 
 Pinned: `sea-query` 1.0.2, `sea-query-sqlx` 0.9.1, `sqlx` 0.9.1, edition 2024,
 toolchain 1.98. Public type re-exports from other crates are exactly: `chrono`
@@ -62,7 +62,7 @@ toolchain 1.98. Public type re-exports from other crates are exactly: `chrono`
 | `expr` | `model`, `scope`, `ast`, `types` | typed columns, conditions, ordering, aggregates |
 | `scope` | `model`, `types` | scope tuples and nullability markers (`Within`, `Opt`) |
 | `model` | `exec`, `expr`, `load`, `write`, `ast`, `types` | the `Model` trait, `Column`, `Keyed`, finders |
-| `load` | `exec`, `expr`, `model`, `ast`, `types` | relations, preload sets, `Loaded` |
+| `load` | `exec`, `expr`, `model`, `ast`, `types` | relations, preload sets, `Include` (D69.2) |
 | `write` | `exec`, `model`, `ast`, `types` | `Changes`, insert, update and delete |
 | `raw` | `exec`, `ast`, `types`, `error` | the named escape hatch |
 | `query` | everything above | `Query`, `Select`, `Page`; builds on `model`, `load` and `write` |
@@ -233,10 +233,13 @@ For `struct Post` in module `m`:
 4. The create shape `NewPost<State>` and `Post::new()` (§6.1).
 5. The changeset `PostChanges<T>` (§6.3): a generated type around `Changes<Post, T>`
    whose setters are inherent, so `post.change().title(..)` needs no import. It is
-   `<Post as Model>::Changes<T>`. (G1 review, DX-M5.) `T` is `loco_orm::OneRow<Post>`
+   `<Post as Model>::Changes<T>`. (G1 review, DX-M5.) `T` is `loco_orm::OneRow`
    (from `record.change()`) or `loco_orm::ManyRows` (from `query.change()`); both are
-   exported so the type can be written, and only `change()` constructs them (D68.27).
-6. The loaded wrapper `LoadedPost<L>` with one accessor per relation (§5.3).
+   unparameterised markers, exported so the type can be written, and only `change()`
+   constructs them. `PostChanges<T>` is the one changeset name: the generic
+   `Changes<M, T>` behind it is `#[doc(hidden)]` (D68.27, amended by D69.3).
+6. The loaded wrapper with one accessor per relation (§5.3). Its one public name is
+   `post::With<(..)>`; the generated struct `LoadedPost<L>` is `#[doc(hidden)]` (D69.2).
 7. Positional decode (`FromRow`) and bind (`ToRow`) code.
 8. For each `#[morph_to]` field, the key enum and record enum (§5.5).
 
@@ -259,7 +262,7 @@ pub trait Model: Sized + Clone + Send + Sync + Unpin + 'static {
     const TABLE: &'static str;
     const SCHEMA: Option<&'static str>;
     const COLUMNS: &'static [ColumnInfo];
-    type Loaded<L: LoadSet<Self>>: Send;          // LoadedPost<L>
+    type Loaded<L: LoadSet<Self>>: Send;          // named post::With<(..)> (D69.2)
     type Write: WriteKind;                        // SingleStatement | MultiStatement (§6.6)
 
     fn query() -> Query<Self>;
@@ -269,6 +272,12 @@ pub trait Model: Sized + Clone + Send + Sync + Unpin + 'static {
     fn find_by<C, I, E>(cond: C, db: &E) -> impl Future<Output = Result<Option<Self>>> + Send
         where C: IntoCond<Self, I>, E: Executor;
     fn count<E: Executor>(db: &E) -> impl Future<Output = Result<i64>> + Send;
+    // Every `Query` terminal is also on the model, same name and result (D69.7):
+    fn first<E: Executor>(db: &E) -> impl Future<Output = Result<Option<Self>>> + Send;
+    fn last<E: Executor>(db: &E) -> impl Future<Output = Result<Option<Self>>> + Send;
+    fn one<E: Executor>(db: &E) -> impl Future<Output = Result<Self>> + Send;
+    fn exists<E: Executor>(db: &E) -> impl Future<Output = Result<bool>> + Send;
+    fn paginate<E: Executor>(page: u64, per_page: u64, db: &E) -> impl Future<Output = Result<Page<Self>>> + Send;
     fn record() -> Whole<Self>;                   // "the whole row" in a projection (§4.6); `Whole`, not the `Record` trait (D68.2)
 }
 
@@ -278,8 +287,9 @@ pub trait Keyed: Model {
     fn key_is(key: impl Borrow<Self::Key>) -> Cond<Self>;
     fn find<E: Executor>(key: impl Borrow<Self::Key> + Send, db: &E)
         -> impl Future<Output = Result<Self>> + Send;                     // Err(NotFound)
-    fn find_many<K, E>(keys: K, db: &E) -> impl Future<Output = Result<Vec<Self>>> + Send
-        where K: IntoIterator<Item = Self::Key> + Send, E: Executor;      // input order; Err(NotFound) if any is missing; empty input ⇒ Ok(vec![]), no statement (D68.21)
+    fn find_many<E: Executor>(keys: impl IntoIterator<Item = Self::Key>, db: &E)
+        -> impl Future<Output = Result<Vec<Self>>> + Send;                // any iterator of keys (D69.7); input order; Err(NotFound) if any is missing; empty input ⇒ Ok(vec![]), no statement (D68.21)
+    fn ids<E: Executor>(db: &E) -> impl Future<Output = Result<Vec<Self::Key>>> + Send;   // D69.7
     fn reload<E: Executor>(&self, db: &E) -> impl Future<Output = Result<Self>> + Send;
 }
 
@@ -293,7 +303,7 @@ pub trait Writable: Model {
 
 // Instance methods for models that are both; provided by a blanket extension trait.
 pub trait Record: Keyed + Writable {
-    fn change(&self) -> Self::Changes<OneRow<Self>>;     // PostChanges<OneRow<Post>>
+    fn change(self) -> Self::Changes<OneRow>;            // PostChanges<OneRow> (D69.3)
     fn delete<E>(self, db: &E) -> impl Future<Output = Result<()>> + Send
         where E: Executor + Suits<Self::Write>;
     fn touch<E: Executor>(&self, db: &E) -> impl Future<Output = Result<Self>> + Send;
@@ -474,17 +484,18 @@ pub struct Cond<S> { /* private */ }
 impl<S> Cond<S> {
     pub fn always() -> Self;                       // TRUE; the identity for &
     pub fn never() -> Self;                        // FALSE; the identity for |
-    pub fn all<I: IntoIterator<Item = Cond<S>>>(conds: I) -> Self;   // AND; empty ⇒ always
-    pub fn any<I: IntoIterator<Item = Cond<S>>>(conds: I) -> Self;   // OR; empty ⇒ never
+    pub fn all_of<I: IntoIterator<Item = Cond<S>>>(conds: I) -> Self;   // AND; empty ⇒ always (named so `all`/`any` keep one meaning each, D69.4)
+    pub fn any_of<I: IntoIterator<Item = Cond<S>>>(conds: I) -> Self;   // OR; empty ⇒ never (D69.4)
     pub fn raw<B: raw::Binds>(sql: &str, binds: B) -> Self;          // §4.12 (D68.1)
 }
 impl<S> BitAnd for Cond<S> { type Output = Cond<S>; }   // a & b
 impl<S> BitOr  for Cond<S> { type Output = Cond<S>; }   // a | b
 impl<S> Not    for Cond<S> { type Output = Cond<S>; }   // !a
-
-pub fn both<A, B>(a: Cond<A>, b: Cond<B>) -> Cond<(A, B)>;      // AND across different scopes
-pub fn either<A, B>(a: Cond<A>, b: Cond<B>) -> Cond<(A, B)>;    // OR across different scopes
 ```
+
+The operators are the one binary spelling: `&` and `|` also join conditions of
+different scopes (the result reads both, D62.8). There are no `both`, `either`, `on`,
+`Cond::and` or `Cond::or` (D69.5).
 
 `S` is the scope the condition reads: `Cond<Post>` for conditions on `posts`,
 `Cond<(Post, User)>` when it reads two tables (a column-to-column comparison across
@@ -579,6 +590,7 @@ All take `&E where E: Executor` last and return `impl Future<Output = Result<..>
 | `first(db)` | `Option<..>` | adds primary-key order when the query has none and `M: Keyed` |
 | `last(db)` | `Option<..>` | reverses the order (primary key when none); `M: Keyed` or an explicit order required |
 | `first_n(n, db)`, `last_n(n, db)` | `Vec<..>` | Rails `first(n)`/`last(n)`: `LIMIT n` in SQL, order as `first`/`last`; `last_n` returns the rows in the query's order (D68.24) |
+| `find_by(cond, db)` | `Option<..>` | `filter(cond).first(db)` (D69.7) |
 | `first_or_create(new, db)` | `(M, bool)` | §6.1; `bool` = created |
 | `one(db)` | the row | `Err(NotFound)` for zero rows, `Err(MultipleRows)` for more than one (fetches at most 2) |
 | `find(key, db)` | the row | the query's filters **and** the key; `Err(NotFound)`; `M: Keyed` |
@@ -713,7 +725,7 @@ impl<S, C> Keyset<S, C> {
 impl<..> KeysetQuery<M, S, L, C> {
     pub fn after(self, cursor: Option<C>) -> Self;
     pub fn limit(self, n: u64) -> Self;
-    pub fn fetch<E: Executor>(self, db: &E) -> impl Future<Output = Result<KeysetPage<L::Output<M>, C>>> + Send;
+    pub fn page<E: Executor>(self, db: &E) -> impl Future<Output = Result<KeysetPage<L::Output<M>, C>>> + Send;   // `page`, and `all` for the rows alone; no `fetch` verb (D69.6)
 }
 pub struct KeysetPage<T, C> { pub items: Vec<T>, pub next: Option<C> }
 ```
@@ -806,10 +818,13 @@ Self-referential relations get the two common recursive queries directly (§5.6)
 
 ```rust
 pub mod raw {
+    // Two verbs, named for what comes back: rows, or a row count. There is no
+    // `raw::sql` and no two-argument `raw::execute(text, db)` (D69.6).
     pub fn query<T: FromRow>(sql: &str) -> RawQuery<T>;      // T: a model, a #[derive(Row)] struct, or a tuple
     pub fn execute(sql: &str) -> RawExecute;
     impl<T> RawQuery<T> {
         pub fn bind<V: SqlType>(self, v: V) -> Self;
+        pub fn bind_null(self) -> Self;
         pub async fn all<E: Executor>(self, db: &E) -> Result<Vec<T>>;
         pub async fn first<E: Executor>(self, db: &E) -> Result<Option<T>>;
         pub async fn one<E: Executor>(self, db: &E) -> Result<T>;
@@ -817,7 +832,8 @@ pub mod raw {
     }
     impl RawExecute {
         pub fn bind<V: SqlType>(self, v: V) -> Self;
-        pub async fn run<E: Executor>(self, db: &E) -> Result<u64>;        // rows affected
+        pub fn bind_null(self) -> Self;
+        pub async fn run<E: Primary>(self, db: &E) -> Result<u64>;         // rows affected; not on a `Replica` (D69.6)
     }
 }
 ```
@@ -955,16 +971,17 @@ pub trait RelationOps: Relation {
 }
 pub trait Preloadable: Model {
     fn preload<P: Preload<Self>, E: Executor>(rows: Vec<Self>, relation: P, db: &E)
-        -> impl Future<Output = Result<Vec<Self::Loaded<(P::Loaded,)>>>> + Send;
+        -> impl Future<Output = Result<Vec<Self::Loaded<(P::Spec,)>>>> + Send;
 }
 ```
 
 Nesting depth is not limited by the design (the corpus needs 6). A relation may be
-loaded once per level. `loaded!(Post { author, comments { author } })` expands to the
-wrapper type for use in a function signature. The same type is named without a macro
-as `post::With<(post::author, post::comments)>` (generated; the relations in the order
-of the `with` calls), which is `loco_orm::With<Post, (..)>`; an entry may be a
-`Loaded<R, N>` for a nested load. (G1 review, DX-M7.)
+loaded once per level. The loaded row has one public name, for use in a function
+signature: `post::With<(post::author, post::comments)>` (generated; the relations in
+the order of the `with` calls). An entry may be an `Include<R, N>` for a nested or
+refined load; `Include` is the preload spec, the value `Post::comments.with(..)`
+builds, and is never a row. The `loaded!` macro, the root alias `loco_orm::With` and
+the name `Loaded<R, N>` are struck. (G1 review, DX-M7; D69.2.)
 
 Fallback fixed by PLAN §0A (proof PB): if the generated accessor's bound cannot be
 made to produce the required diagnostic, the accessor is replaced by
@@ -977,8 +994,8 @@ is a type, so N+1 cannot be written by accident.
 ### 5.4 Conditions through a relation
 
 `Post::filter(Post::comments.any(Comment::approved.eq(true)))` renders a correlated
-`EXISTS`; `.exists()` is `any` with no condition; `.none()` is `NOT EXISTS` (Rails
-`where.missing`). To filter **and** read the related table, join it (§4.4).
+`EXISTS`; `.exists()` is `any` with no condition; `.missing()` is `NOT EXISTS` (Rails
+`where.missing`; not `none`, which on a model is the empty query, D69.4). To filter **and** read the related table, join it (§4.4).
 
 ### 5.5 Polymorphic relations
 
@@ -1097,9 +1114,9 @@ a missing column at run time, from the database.
 ```rust
 impl<M: Writable> InsertMany<M> {
     pub fn on_conflict_ignore(self) -> Self;                             // ON CONFLICT DO NOTHING
-    pub async fn run<E: Atomic>(self, db: &E) -> Result<u64>;            // rows inserted
-    pub async fn returning<E: Atomic>(self, db: &E) -> Result<Vec<M>>;   // in input order
-    pub async fn returning_keys<E: Atomic>(self, db: &E) -> Result<Vec<M::Key>> where M: Keyed;
+    pub async fn run<E: InTransaction>(self, db: &E) -> Result<u64>;            // rows inserted
+    pub async fn returning<E: InTransaction>(self, db: &E) -> Result<Vec<M>>;   // in input order
+    pub async fn returning_keys<E: InTransaction>(self, db: &E) -> Result<Vec<M::Key>> where M: Keyed;
 }
 impl<M: Writable> Upsert<M> {
     pub fn on_conflict<Cs: ColumnTuple<M>>(self, target: Cs) -> UpsertOn<M>;   // the unique key
@@ -1110,8 +1127,8 @@ impl<M: Writable> UpsertOn<M> {
     pub fn set<C: Column<Model = M>, V: Operand<C, C::Type>>(self, column: C, value: V) -> Self;   // col = expr; may use excluded(col)
     pub fn ignore(self) -> Self;                                        // DO NOTHING
     pub fn filter<W, I>(self, cond: W) -> Self where W: IntoCond<M, I>; // DO UPDATE … WHERE
-    pub async fn run<E: Atomic>(self, db: &E) -> Result<u64>;
-    pub async fn returning<E: Atomic>(self, db: &E) -> Result<Vec<M>>;
+    pub async fn run<E: InTransaction>(self, db: &E) -> Result<u64>;
+    pub async fn returning<E: InTransaction>(self, db: &E) -> Result<Vec<M>>;
 }
 impl<M: Writable, Cs> InsertSelect<M, Cs> {
     pub fn from<S>(self, rows: Select<S, Cs::Types>) -> Self;           // INSERT INTO … SELECT; types must match
@@ -1121,7 +1138,7 @@ impl<M: Writable, Cs> InsertSelect<M, Cs> {
 ```
 
 Rows are sent in as few statements as the bind limit allows (§13); because that can
-be more than one statement, the bulk forms require an `Atomic` executor (a
+be more than one statement, the bulk forms require an `InTransaction` executor (D69.11) (a
 transaction or savepoint) — the compiler, not a comment, guarantees all-or-nothing.
 Bulk forms run validations, set managed timestamps, and **skip hooks and counter
 caches** (as Rails `insert_all` does). `insert_many` and `upsert_many` validate every
@@ -1141,7 +1158,8 @@ let n = Post::filter(Post::author_id.eq(user.id)).change().status(Status::Archiv
 ```
 
 ```rust
-impl<M: Record> Changes<M, OneRow<M>> {
+// `Changes<M, T>` is #[doc(hidden)]; applications name `PostChanges<T>` (D69.3).
+impl<M: Record> Changes<M, OneRow> {
     pub fn is_empty(&self) -> bool;
     pub fn changed<C: Column<Model = M>>(&self, column: C) -> bool;
     pub fn no_touch(self) -> Self;                                  // leave updated_at alone
@@ -1211,7 +1229,7 @@ one statement. The macro then sets `Model::Write = MultiStatement`, and:
 pub trait Primary: Executor {}              // sealed: Db, Connection, Transaction, Savepoint; not Replica (D54)
 pub trait Suits<W: WriteKind> {}            // sealed
 impl<E: Executor + Primary> Suits<SingleStatement> for E {}
-impl<E: Atomic + Primary>   Suits<MultiStatement>  for E {}
+impl<E: InTransaction + Primary>   Suits<MultiStatement>  for E {}
 ```
 
 Every typed write is bounded by `Suits<..>`, and every `Suits` impl requires `Primary`,
@@ -1284,17 +1302,20 @@ default scope.
 Every rule accepts `message = "…"`; the default messages are Rails' (D68.18).
 Validations run in `create`, `update` (changed columns only, plus model-level),
 `insert_many`, `upsert` and `upsert_many`, before any statement. `validate()` (on
-`NewPost<Ready>` and `Changes<M, OneRow<M>>`) is synchronous and runs every rule except
+`NewPost<Ready>` and `PostChanges<OneRow>`) is synchronous and runs every rule except
 `unique`, which needs a query and runs only in the write (D68.18). Failure is
 `Error::Validation(ValidationErrors)`:
 
 ```rust
 pub struct ValidationErrors { /* private */ }
 impl ValidationErrors {
+    pub fn new() -> Self;
     pub fn is_empty(&self) -> bool;
-    pub fn on<C: Column>(&self, column: C) -> &[ValidationError];   // typed (§1.3 rule 5, D68.17)
+    pub fn add<C: Column>(&mut self, column: C, message: impl Into<String>);            // typed (D69.10)
+    pub fn add_base(&mut self, name: impl Into<String>, message: impl Into<String>);    // not about one column (D69.10)
+    pub fn on<C: Column>(&self, column: C) -> impl Iterator<Item = &str>;   // typed (§1.3 rule 5, D68.17, D69.10); the kernel yields messages, `&[ValidationError]` arrives with model-validate
     pub fn base(&self) -> &[ValidationError];
-    pub fn iter(&self) -> impl Iterator<Item = (&str, &ValidationError)>;
+    pub fn iter(&self) -> impl Iterator<Item = (&str, &str)>;
 }
 pub struct ValidationError { pub rule: &'static str, pub message: String }
 
@@ -1322,7 +1343,7 @@ in `f32`/`f64` are `ValueOutOfRange` (neither dialect stores them portably).
 
 There is no regex rule: Loco does not put a regex engine in the ORM; `with = path`
 takes any function. `skip_validation()` exists on `NewPost<Ready>` and
-`Changes<M, OneRow<M>>`.
+`PostChanges<OneRow>`.
 
 ### 6.9 Hooks
 
@@ -1387,10 +1408,11 @@ pub trait Executor: Send + Sync { /* sealed */
     fn dialect(&self) -> Dialect;
     fn now(&self) -> Timestamp;
 }
-pub trait Atomic: Executor {}                              // sealed
+pub trait InTransaction: Executor {}                       // sealed; was `Atomic` (D69.11)
+pub trait Transact: Primary { /* transaction(f) on Db, Transaction, Savepoint */ }   // sealed; exported at the crate root (D69.11)
 ```
 
-| Type | `Executor` | `Atomic` | Writes through typed API |
+| Type | `Executor` | `InTransaction` | Writes through typed API |
 |---|---|---|---|
 | `Db` | yes — each statement takes a connection from the pool and returns it | no | yes |
 | `Connection` | yes — every statement on this connection | no | yes |
@@ -1458,13 +1480,18 @@ let order = db.transaction(async |tx| {
   statement in a savepoint. Loco does not add a savepoint per statement.
 - Calling `db.transaction` inside a transaction block takes a **second** connection
   (it is an independent transaction); with a pool of size 1 it ends in
-  `PoolTimeout`. Nested work uses `tx.savepoint`, or `tx.transaction(..)`, which on a
+  `PoolTimeout`. Nested work uses `tx.transaction(..)`, which on a
   `Transaction` or `Savepoint` opens a savepoint and never a second connection. The
   `Transact` trait (`Db`, `Transaction`, `Savepoint`) lets one function do either.
+  The whole surface is two pairs: blocks with `transaction` / `transaction_as`,
+  guards with `begin` / `begin_savepoint`; there is no closure `savepoint(f)`
+  (D69.11). `transaction_with(options, f)` (§7.3) is planned.
 
 ```rust
 impl Transaction<'_> {
-    pub async fn savepoint<F, T, Er>(&self, f: F) -> Result<T, Er>
+    pub async fn transaction<F, T>(&self, f: F) -> Result<T>              // a savepoint block (D69.11)
+        where F: AsyncFnOnce(&Savepoint<'_>) -> Result<T>;
+    pub async fn transaction_as<F, T, Er>(&self, f: F) -> Result<T, Er>
         where F: AsyncFnOnce(&Savepoint<'_>) -> Result<T, Er>, Er: From<Error>;
     pub async fn begin_savepoint(&self) -> Result<Savepoint<'_>>;
     pub fn set_rollback_only(&self);
@@ -1472,7 +1499,7 @@ impl Transaction<'_> {
     pub async fn commit(self) -> Result<()>;
     pub async fn rollback(self) -> Result<()>;
 }
-impl Savepoint<'_> {      // the same five methods; `commit` is RELEASE, `rollback` is ROLLBACK TO + RELEASE
+impl Savepoint<'_> {      // the same methods; `commit` is RELEASE, `rollback` is ROLLBACK TO + RELEASE
 }
 ```
 
@@ -1952,7 +1979,7 @@ Eloquent (and the Rust framework modelled on it, `research/orm-eval/laravel/REPO
 | `find(id)` / `find`, `findOrFail` | `Post::find(id, &db)` | `Err(NotFound)` |
 | `find([ids])` / `findMany` | `Post::find_many(ids, &db)` | input order; any missing ⇒ `NotFound` |
 | `find_by(..)` / `firstWhere` | `Post::find_by(cond, &db)` | `Option` |
-| `find_by!` / `firstOrFail` | `Post::find_by_or_not_found(cond, &db)`, or `.required()` on any `Result<Option<M>>` | `Error::NotFound` names the model |
+| `find_by!` / `firstOrFail` | `Post::find_by(cond, &db).await.required()` — `.required()` works on any `Result<Option<_>>` and is the one bang spelling (D69.7) | `Error::NotFound` names the model |
 | `find_by_title` (dynamic) | not provided | dynamic finders are strings in disguise |
 | `take` / — | `.limit(1).all` | no unordered single-row verb |
 | `first`, `last` / `first`, `latest()->first` | `.first(&db)`, `.last(&db)` | key order when unordered |
@@ -1964,7 +1991,7 @@ Eloquent (and the Rust framework modelled on it, `research/orm-eval/laravel/REPO
 | `or` / `orWhere` | `a \| b` | |
 | `where(a: [..])` / `whereIn` | `col.in_list(..)` | empty list is valid |
 | `where(a: 1..5)` / `whereBetween` | `col.between(1, 5)` | inclusive; half-open is `ge & lt` |
-| `where.missing`, `where.associated` / `doesntHave`, `has` | `rel.none()`, `rel.exists()` | |
+| `where.missing`, `where.associated` / `doesntHave`, `has` | `rel.missing()`, `rel.exists()` | |
 | — / `whereHas` | `rel.any(cond)` | |
 | `where("x LIKE ?")` / `whereLike` | `like`, `starts_with`, `ends_with`, `contains` | escaped helpers |
 | `order`, `in_order_of` / `orderBy` | `.order_by(..)`, `in_order_of(..)` | |
@@ -2013,7 +2040,7 @@ Eloquent (and the Rust framework modelled on it, `research/orm-eval/laravel/REPO
 | `upsert`, `upsert_all` / `upsert` | `Post::upsert(row).on_conflict(..).update(..)` | |
 | `insert_all` from a relation / `insertUsing` | `Post::insert_into(cols).from(select)` | |
 | `transaction` / `DB::transaction` | `db.transaction(async \|tx\| …)` | explicit executor |
-| `transaction(requires_new: true)` / nested | `tx.savepoint(async \|sp\| …)` | |
+| `transaction(requires_new: true)` / nested | `tx.transaction(async \|sp\| …)` (D69.11) | |
 | `transaction(isolation:)` | `db.transaction_with(TxOptions::new().isolation(..), …)` | |
 | `raise ActiveRecord::Rollback` | `tx.set_rollback_only()` or return `Err` | |
 | `with_lock`, `lock!` | `Post::filter(..).for_update().one(tx)` | |
@@ -2079,7 +2106,7 @@ Eloquent (and the Rust framework modelled on it, `research/orm-eval/laravel/REPO
 | 7 | `Post.new(hash)`, errors from the database | type-state `Post::new()` | a missing required column does not compile |
 | 8 | the record tracks dirty state | `change()` returns a changeset | the model stays plain data, comparable and constructible |
 | 9 | `save` vs `save!`, `find_by` vs `find_by!` | one method returning `Result` | `?` replaces the pair |
-| 10 | implicit transaction around every save | none; `Atomic` bound where a write is multi-statement | no hidden round trips; atomicity is in the signature |
+| 10 | implicit transaction around every save | none; `InTransaction` bound where a write is multi-statement | no hidden round trips; atomicity is in the signature |
 | 11 | the connection is ambient (thread-local) | `&impl Executor` argument | no task-locals; which connection runs a query is visible |
 | 12 | `connected_to` switches roles for a block | `db.replica()` is a value; writes on it do not compile | same reason |
 | 13 | `default_scope` | none; soft delete built in | default scopes leak; the one good use is a feature |
@@ -2205,7 +2232,7 @@ Nothing here was compiled or run. Specific risks, each owned by a proof or cell:
    extended result code 275 carrying the constraint name.
 9. **ActiveRecord comparisons** in §9.3 (char padding), §9.1 (SQLite timestamp text
    format) and D22 notes are from the decision log, not re-checked here.
-10. **`loaded!`, `alias!`, `#[cte]`, `#[projection]`** are specified by example;
+10. **`alias!`, `#[cte]`, `#[projection]`** are specified by example;
     their expansion is not written.
 11. **SQLite `PRAGMA case_sensitive_like`** (§7.1) is deprecated in SQLite's
     documentation though still honoured; whether sqlx's bundled build keeps it, and

@@ -71,7 +71,7 @@ async fn setup() -> Result<(Db, User)> {
         "CREATE TABLE counters (id INTEGER PRIMARY KEY AUTOINCREMENT, \
          hits INTEGER NOT NULL DEFAULT 7, note TEXT)",
     ] {
-        raw::execute(ddl, &db).await?;
+        raw::execute(ddl).run(&db).await?;
     }
     let user = User::new().email("alice@x.test").create(&db).await?;
     Ok((db, user))

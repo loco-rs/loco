@@ -4,8 +4,8 @@ error[E0277]: relation `post::user` is not loaded; add `.with(Post::user)` to th
 6 |         let _ = post.user();
   |                      ^^^^ `user` was not asked for with `.with(..)`
   |
-  = help: the trait `__has_user<There<_>>` is not implemented for `(Loaded<post::comments>, ())`
-help: the trait `__has_user<Here>` is implemented for `(Loaded<post::user, N>, T)`
+  = help: the trait `__has_user<loco_orm::load::There<_>>` is not implemented for `(Include<post::comments>, ())`
+help: the trait `__has_user<loco_orm::load::Here>` is implemented for `(Include<post::user, N>, T)`
  --> tests/ui/support/models.rs
   |
   | #[model]

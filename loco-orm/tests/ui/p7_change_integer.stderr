@@ -4,13 +4,13 @@ error[E0277]: column `post::updated_at` is `chrono::datetime::DateTime<chrono::o
 5 |     let _ = post.change().updated_at(5);
   |                           ^^^^^^^^^^ expected `chrono::datetime::DateTime<chrono::offset::utc::Utc>` or an expression of that type
   |
-  = help: the trait `Operand<post::updated_at, chrono::datetime::DateTime<chrono::offset::utc::Utc>>` is not implemented for `{integer}`
-  = help: the following other types implement trait `Operand<X, T>`:
-            `f32` implements `Operand<X, f32>`
-            `f64` implements `Operand<X, f64>`
-            `i16` implements `Operand<X, i16>`
-            `i32` implements `Operand<X, i32>`
-            `i64` implements `Operand<X, i64>`
+  = help: the trait `loco_orm::expr::Operand<post::updated_at, chrono::datetime::DateTime<chrono::offset::utc::Utc>>` is not implemented for `{integer}`
+  = help: the following other types implement trait `loco_orm::expr::Operand<X, T>`:
+            `f32` implements `loco_orm::expr::Operand<X, f32>`
+            `f64` implements `loco_orm::expr::Operand<X, f64>`
+            `i16` implements `loco_orm::expr::Operand<X, i16>`
+            `i32` implements `loco_orm::expr::Operand<X, i32>`
+            `i64` implements `loco_orm::expr::Operand<X, i64>`
 note: required by a bound in `PostChanges::<T>::updated_at`
  --> tests/ui/support/models.rs
   |

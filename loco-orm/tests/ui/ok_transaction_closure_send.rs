@@ -11,9 +11,9 @@ fn assert_send<T: Send>(value: T) -> T {
 async fn case(db: &Db) -> Result<User> {
     assert_send(db.transaction(async |tx| {
         let user = User::new().email("a@x.test").name("a").create(tx).await?;
-        tx.savepoint(async |sp| {
+        tx.transaction(async |sp| {
             Post::new().user_id(user.id).title("t").create(sp).await?;
-            Ok::<(), Error>(())
+            Ok(())
         })
         .await?;
         Ok::<User, Error>(user)

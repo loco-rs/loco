@@ -4,7 +4,7 @@
 //!
 //! Primary design: `Model::Loaded<L>` (a generic associated type) with one generated
 //! accessor per relation, bounded by a per-relation trait over the load list. The
-//! load list is a cons list `(Loaded<relation, nested>, rest)`, not a flat tuple.
+//! load list is a cons list `(Include<relation, nested>, rest)`, not a flat tuple.
 
 // Tests fail by panicking.
 #![allow(
@@ -55,8 +55,8 @@ pub struct Comment {
 
 // The result types, written out. Nothing below needs them spelled; they are here to
 // show that the loaded state is an ordinary, nameable type.
-type PostWithComments = LoadedPost<(Loaded<post::comments>, ())>;
-type UserWithPostsAndComments = LoadedUser<(Loaded<user::posts, (Loaded<post::comments>, ())>, ())>;
+type PostWithComments = post::With<(post::comments,)>;
+type UserWithPostsAndComments = user::With<(Include<user::posts, (Include<post::comments>, ())>,)>;
 
 async fn setup() -> Result<Db> {
     let db = Db::connect("sqlite::memory:").await?;
@@ -71,7 +71,7 @@ async fn setup() -> Result<Db> {
         "CREATE TABLE comments (id INTEGER PRIMARY KEY AUTOINCREMENT, \
          post_id INTEGER NOT NULL REFERENCES posts(id), body TEXT NOT NULL)",
     ] {
-        raw::execute(ddl, &db).await?;
+        raw::execute(ddl).run(&db).await?;
     }
     let alice = User::new().email("alice@x.test").create(&db).await?;
     let bob = User::new().email("bob@x.test").create(&db).await?;

@@ -59,8 +59,8 @@ async fn setup() -> Result<Db> {
     raw::execute(
         "CREATE TABLE entries (id INTEGER PRIMARY KEY AUTOINCREMENT, \
          label TEXT NOT NULL, hits INTEGER NOT NULL DEFAULT 0)",
-        &db,
     )
+    .run(&db)
     .await?;
     Ok(db)
 }
@@ -132,13 +132,13 @@ async fn transaction_blocks_commit_and_roll_back() -> Result<()> {
     db.transaction(async |tx| {
         record("outer", tx).await?;
         let inner: Result<()> = tx
-            .savepoint(async |sp| {
+            .transaction(async |sp| {
                 record("inner", sp).await?;
                 Err(Error::Configuration("inner failure".to_string()))
             })
             .await;
         assert!(inner.is_err());
-        tx.savepoint(async |sp| {
+        tx.transaction(async |sp| {
             record("second", sp).await?;
             Ok(())
         })

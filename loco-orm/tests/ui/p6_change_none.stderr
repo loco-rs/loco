@@ -4,16 +4,16 @@ error[E0277]: column `post::title` is `String` and NOT NULL; it cannot take `Opt
 5 |     let _ = post.change().title(None::<String>);
   |                           ^^^^^ expected a `String` value or expression, not an `Option`
   |
-  = help: the trait `Present<post::title, String>` is not implemented for `Option<String>`
-  = help: the following other types implement trait `Present<X, T>`:
+  = help: the trait `loco_orm::expr::Present<post::title, String>` is not implemented for `Option<String>`
+  = help: the following other types implement trait `loco_orm::expr::Present<X, T>`:
             &String
             &[u8]
             &loco_orm::Id<M, K>
             &str
+            Decimal
             Expr<S, U, N>
-            String
-            Vec<u8>
-            bool
+            Json<U>
+            NaiveDateTime
           and $N others
 note: required by a bound in `PostChanges::<T>::title`
  --> tests/ui/support/models.rs

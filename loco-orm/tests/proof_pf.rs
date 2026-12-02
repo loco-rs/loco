@@ -51,7 +51,7 @@ async fn setup() -> Result<Seeded> {
          user_id INTEGER NOT NULL REFERENCES users(id), title TEXT NOT NULL, body TEXT, \
          votes INTEGER NOT NULL DEFAULT 0)",
     ] {
-        raw::execute(ddl, &db).await?;
+        raw::execute(ddl).run(&db).await?;
     }
     let alice = User::new().email("alice@x.test").create(&db).await?;
     let bob = User::new().email("bob@x.test").create(&db).await?;

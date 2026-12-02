@@ -53,15 +53,15 @@ async fn setup() -> Result<Db> {
     // TODO(spec §10): replace with a migration once the schema builder exists.
     raw::execute(
         "CREATE TABLE users (id INTEGER PRIMARY KEY AUTOINCREMENT, email TEXT NOT NULL UNIQUE)",
-        &db,
     )
+    .run(&db)
     .await?;
     raw::execute(
         "CREATE TABLE posts (id INTEGER PRIMARY KEY AUTOINCREMENT, \
          user_id INTEGER NOT NULL REFERENCES users(id), title TEXT NOT NULL, body TEXT, \
          votes INTEGER NOT NULL DEFAULT 0)",
-        &db,
     )
+    .run(&db)
     .await?;
     let alice = User::new().email("alice@x.test").create(&db).await?;
     let bob = User::new().email("bob@x.test").create(&db).await?;
@@ -112,7 +112,7 @@ async fn condition_on_its_own_model() -> Result<()> {
     assert_eq!(titles(&posts), ["A2", "A3", "B1"]);
 
     // The three ways to combine conditions of one scope.
-    let posts = Post::filter(popular().and(has_body())).all(&db).await?;
+    let posts = Post::filter(popular() & has_body()).all(&db).await?;
     assert_eq!(titles(&posts), ["A3"]);
     let posts = Post::filter(popular() & has_body()).all(&db).await?;
     assert_eq!(titles(&posts), ["A3"]);
@@ -157,7 +157,7 @@ async fn condition_in_a_joined_scope() -> Result<()> {
 
     let posts = Post::query()
         .join(Post::user)
-        .filter(either(has_body(), !alice()))
+        .filter(has_body() | !alice())
         .order_by((User::email, Post::id))
         .all(&db)
         .await?;
@@ -175,7 +175,7 @@ async fn condition_in_a_joined_scope() -> Result<()> {
 
     let users = User::query()
         .join(User::posts)
-        .filter(both(alice(), has_body()))
+        .filter(alice() & has_body())
         .distinct()
         .all(&db)
         .await?;
@@ -224,7 +224,7 @@ async fn condition_through_a_relation() -> Result<()> {
         .await?;
     assert_eq!(emails(&users), ["alice@x.test"]);
 
-    let users = User::filter(User::posts.none()).all(&db).await?;
+    let users = User::filter(User::posts.missing()).all(&db).await?;
     assert_eq!(emails(&users), ["carol@x.test"]);
 
     let users = User::filter(User::posts.exists() & !alice())

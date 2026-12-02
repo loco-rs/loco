@@ -29,6 +29,7 @@ pub mod load;
 pub mod model;
 pub mod query;
 pub mod raw;
+#[doc(hidden)]
 pub mod scope;
 pub mod types;
 pub mod write;
@@ -37,28 +38,28 @@ pub use loco_orm_macros::{db_enum, model};
 
 pub use error::{Error, Result};
 pub use exec::{
-    Atomic, Clock, ConnectOptions, Connection, Db, Dialect, Executor, FixedClock, Primary, Replica,
-    Savepoint, SystemClock, Transaction,
+    Clock, ConnectOptions, Connection, Db, Dialect, Executor, FixedClock, InTransaction, Primary,
+    Replica, Savepoint, SystemClock, Transact, Transaction,
 };
-pub use expr::{Cond, Expr, Sort};
-pub use load::{Loaded, Relation, With};
+pub use expr::{Compare, Cond, Expr, Sort, Text};
+pub use load::{Include, Relation, RelationOps};
 pub use model::{Column, Keyed, Model, Record, Required, Writable};
-pub use query::{Page, Query, Select};
+pub use query::{Grouped, Page, Query, Select};
 pub use types::{Date, Decimal, Id, Json, NaiveDateTime, Time, Timestamp, Uuid};
-pub use write::{Changes, ManyRows, OneRow};
+pub use write::{ManyRows, OneRow};
 
 /// Everything application code normally needs.
 pub mod prelude {
     pub use crate::error::{Error, Result};
     pub use crate::exec::{
-        Atomic, Connection, Db, Dialect, Executor, Primary, Replica, Savepoint, Transact,
+        Connection, Db, Dialect, Executor, InTransaction, Primary, Replica, Savepoint, Transact,
         Transaction,
     };
     pub use crate::expr::{
-        avg, both, coalesce, count, count_distinct, count_of, either, length, lower, max, min, on,
-        sum, upper, val, Compare, Cond, Expr, Text,
+        avg, coalesce, count, count_distinct, count_of, length, lower, max, min, sum, upper, val,
+        Compare, Cond, Expr, Text,
     };
-    pub use crate::load::{Loaded, RelationOps, With};
+    pub use crate::load::{Include, RelationOps};
     pub use crate::model::{Column, Keyed, Model, Record, Required, Writable};
     pub use crate::query::{Page, Query};
     pub use crate::types::{Date, Decimal, Id, Json, NaiveDateTime, Time, Timestamp, Uuid};
@@ -76,10 +77,10 @@ pub mod __private {
         Expr, Fragment, IntoExpr, Operand, Present, Value,
     };
     pub use crate::load::{
-        load_by_keys, Cardinality, Here, KeyField, Load, LoadSet, Loaded, Many, One, OptionalOne,
+        load_by_keys, Cardinality, Here, Include, KeyField, Load, LoadSet, Many, One, OptionalOne,
         Preload, Relation, SameSet, There, With,
     };
-    pub use crate::model::{Column, ColumnInfo, Keyed, Model, Morph, Writable};
+    pub use crate::model::{Column, ColumnInfo, FoundRow, Keyed, Model, Morph, Writable};
     pub use crate::scope::Within;
     pub use crate::types::{
         decode_nullable, decode_required, Bind, DbEnum, LogicalType, NotNull, Nullability,
