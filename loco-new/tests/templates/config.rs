@@ -224,3 +224,115 @@ fn cache_kind_per_environment(
         assertion::yaml::assert_path_value_eq_string(&content, &["cache", "kind"], expected);
     }
 }
+
+/// The `get_env(name="X")` calls in `content` that have no `default=`,
+/// ignoring comment lines (the file's header mentions `get_env(name="X")`).
+fn required_env_vars(content: &str) -> std::collections::BTreeSet<String> {
+    let mut names = std::collections::BTreeSet::new();
+    for line in content.lines().filter(|l| !l.trim_start().starts_with('#')) {
+        collect_required_env_vars(line, &mut names);
+    }
+    names
+}
+
+fn collect_required_env_vars(line: &str, names: &mut std::collections::BTreeSet<String>) {
+    let mut rest = line;
+    while let Some(start) = rest.find("get_env(") {
+        let after = &rest[start + "get_env(".len()..];
+        let Some(end) = after.find(')') else { break };
+        let args = &after[..end];
+        if !args.contains("default") {
+            if let Some(name) = args
+                .split("name=\"")
+                .nth(1)
+                .and_then(|tail| tail.split('"').next())
+            {
+                names.insert(name.to_string());
+            }
+        }
+        rest = &after[end..];
+    }
+}
+
+/// `.env.example` must list every variable production requires, for every
+/// feature combination, so a deploy can be checked against it.
+#[rstest]
+fn env_example_lists_every_required_production_var(
+    #[values(DBOption::None, DBOption::Sqlite, DBOption::Postgres)] db: DBOption,
+    #[values(
+        BackgroundOption::Async,
+        BackgroundOption::QueueRedis,
+        BackgroundOption::QueuePostgres
+    )]
+    background: BackgroundOption,
+) {
+    let generator = run_generator(db, background, AssetsOption::None);
+    let production = std::fs::read_to_string(generator.path("config/production.yaml"))
+        .expect("production config was not generated");
+    let example = std::fs::read_to_string(generator.path(".env.example"))
+        .expect(".env.example was not generated");
+
+    let listed: std::collections::BTreeSet<String> = example
+        .lines()
+        .map(|line| line.trim_start_matches('#').trim())
+        .filter_map(|line| line.split_once('=').map(|(name, _)| name.to_string()))
+        .filter(|name| {
+            !name.is_empty()
+                && name
+                    .chars()
+                    .all(|c| c.is_ascii_uppercase() || c.is_ascii_digit() || c == '_')
+        })
+        .collect();
+
+    let required = required_env_vars(&production);
+    assert!(!required.is_empty(), "production requires no variables?");
+    let missing: Vec<_> = required.difference(&listed).collect();
+    assert!(
+        missing.is_empty(),
+        ".env.example does not list {missing:?}, which config/production.yaml requires:\n{example}"
+    );
+}
+
+/// `.env` holds secrets: a fresh app must not be one `git add .` away from
+/// committing it.
+#[test]
+fn gitignore_ignores_dotenv() {
+    let generator = run_generator(
+        DBOption::Sqlite,
+        BackgroundOption::Async,
+        AssetsOption::None,
+    );
+    let gitignore =
+        std::fs::read_to_string(generator.path(".gitignore")).expect("app has a .gitignore");
+    let lines: Vec<&str> = gitignore.lines().map(str::trim).collect();
+    assert!(lines.contains(&".env"), "{gitignore}");
+    assert!(lines.contains(&".env.*.local"), "{gitignore}");
+}
+
+/// Every starter declares `AppSettings`, has a `settings:` block for it in each
+/// environment, and validates it at boot.
+#[rstest]
+fn starters_read_typed_settings(#[values(DBOption::None, DBOption::Sqlite)] db: DBOption) {
+    let generator = run_generator(db, BackgroundOption::Async, AssetsOption::None);
+
+    let settings_rs = std::fs::read_to_string(generator.path("src/settings.rs"))
+        .expect("src/settings.rs was not generated");
+    assert!(settings_rs.contains("pub struct AppSettings"));
+
+    let lib_rs = std::fs::read_to_string(generator.path("src/lib.rs")).expect("src/lib.rs");
+    assert!(lib_rs.contains("pub mod settings;"));
+
+    let app_rs = std::fs::read_to_string(generator.path("src/app.rs")).expect("src/app.rs");
+    assert!(
+        app_rs.contains("ctx.settings::<AppSettings>()?"),
+        "the boot path must parse AppSettings:\n{app_rs}"
+    );
+
+    for config_file in CONFIG_FILES {
+        let content = assertion::yaml::load(generator.path(config_file));
+        assert!(
+            assertion::yaml::get_value_at_path(&content, &["settings", "support_email"]).is_some(),
+            "{config_file} has no `settings.support_email`, so AppSettings fails at boot"
+        );
+    }
+}

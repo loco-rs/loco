@@ -183,3 +183,9 @@ auth:
     # `name:`. A YAML list of these tries each in order and uses the first
     # that yields a token. See https://loco.rs/docs/how-to/jwt-locations
 {%- endif %}
+
+# The app's own settings, read as `AppSettings` (src/settings.rs): validated at
+# boot in `Hooks::after_context`, then `Settings(s): Settings<AppSettings>` in a
+# handler or `ctx.settings::<AppSettings>()?` anywhere else.
+settings:
+  support_email: <%= get_env(name="SUPPORT_EMAIL", default="support@example.com") %>

@@ -7,6 +7,7 @@
   <a href="{{host}}/api/auth/verify/{{verifyToken}}">
     Verify Your Account
   </a>
+  <p>Questions? Write to <a href="mailto:{{supportEmail}}">{{supportEmail}}</a>.</p>
   <p>Best regards,<br>The Loco Team</p>
 </body>
 

@@ -275,6 +275,14 @@ this table:
 The axum "handler does not implement `Handler`" family cannot be annotated by
 Loco (the trait is foreign): put `#[debug_handler]` on the handler, see section 3.
 
+## 12. Boot fails: "config/<env>.yaml references environment variables that are not set"
+
+`Error::MissingEnvVars`. Every `get_env(name="X")` without a `default=` whose
+variable is unset is listed, all at once. Do not chase them one by one and do
+not add `std::env::var` fallbacks: export them, add them to `.env` /
+`.env.<env>.local` (not read in production unless `LOCO_DOTENV=1`), or give the
+`get_env` a `default=`. `cargo loco doctor` shows which `.env` files were loaded.
+
 ## Failures that are not your code
 
 Rule these out before debugging a generated app — all of them produce errors

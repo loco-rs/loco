@@ -380,6 +380,67 @@ impl AppContext {
     }
 }
 
+/// Where [`AppContext::settings`] caches a parsed settings type. Private, so
+/// no app entry in the shared store can collide with it.
+struct SettingsCell<T>(Arc<T>);
+
+/// The settings [`AppContext::settings`] already parsed as `T`, if any.
+pub(crate) fn cached_settings<T>(store: &SharedStore) -> Option<Arc<T>>
+where
+    T: Send + Sync + 'static,
+{
+    store
+        .get_ref::<SettingsCell<T>>()
+        .map(|cell| cell.0.clone())
+}
+
+impl AppContext {
+    /// The config's `settings:` block as `T`, parsed once per process and
+    /// shared after that.
+    ///
+    /// Call it in [`Hooks::after_context`] so a malformed block fails boot
+    /// rather than the first request that reads it, and read it in handlers
+    /// with the [`Settings`](crate::controller::extractor::app::Settings)
+    /// extractor.
+    ///
+    /// ```rust,ignore
+    /// async fn after_context(ctx: AppContext) -> Result<AppContext> {
+    ///     ctx.settings::<AppSettings>()?;
+    ///     Ok(ctx)
+    /// }
+    /// ```
+    ///
+    /// # Errors
+    ///
+    /// When the `settings:` block does not deserialize into `T`; the message
+    /// names the type and the field.
+    pub fn settings<T>(&self) -> Result<Arc<T>>
+    where
+        T: serde::de::DeserializeOwned + Send + Sync + 'static,
+    {
+        if let Some(cached) = cached_settings::<T>(&self.shared_store) {
+            return Ok(cached);
+        }
+        // Same reading as `Config::settings` (an absent block is an empty
+        // one), minus the backtrace wrapper, so the message stays one line.
+        let raw = self
+            .config
+            .settings
+            .clone()
+            .unwrap_or_else(|| serde_json::Value::Object(serde_json::Map::new()));
+        let parsed: T = serde_json::from_value(raw).map_err(|err| {
+            crate::Error::Message(format!(
+                "config `settings:` does not match `{}`: {err}",
+                std::any::type_name::<T>()
+            ))
+        })?;
+        let parsed = Arc::new(parsed);
+        // Two first calls racing both parse; either result is the same.
+        self.shared_store.insert(SettingsCell(parsed.clone()));
+        Ok(parsed)
+    }
+}
+
 impl AppContextBuilder {
     /// Set the background-queue provider (default: none).
     pub fn queue_provider(mut self, queue_provider: Arc<bgworker::Queue>) -> Self {

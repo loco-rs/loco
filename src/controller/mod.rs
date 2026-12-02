@@ -298,6 +298,7 @@ impl IntoResponse for Error {
             | Self::JSON(_)
             | Self::YAMLFile(_, _)
             | Self::YAML(_)
+            | Self::MissingEnvVars { .. }
             | Self::Worker(_)
             | Self::IO(_)
             | Self::InvalidHeaderValue(_)

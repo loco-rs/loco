@@ -202,7 +202,7 @@ mode in agent-written Loco code.
 | a unique public id | the generated `pid` (`Uuid`) | your own id scheme |
 | paginate | `model::query::PaginationQuery` | manual `LIMIT`/`OFFSET` arithmetic |
 | validate | `Validatable` | `if` checks in a handler |
-| read a setting | `ctx.config` | `std::env::var` |
+| read a setting | one `AppSettings` struct: `Settings<T>` in a handler, `ctx.settings::<T>()` elsewhere; `.env` for local values | `std::env::var`, `dotenvy` |
 | the current time | `ctx.clock.now()`, or `loco_rs::clock::now()` where no ctx is in reach | `Utc::now()`, `Local::now()`, `SystemTime::now()` |
 
 Reinvention does not always show up in `Cargo.toml`. A hand-rolled retry loop
@@ -274,3 +274,6 @@ If you produce any of these, the code is not idiomatic Loco:
 10. `.unwrap()` / `.expect()` in a handler or worker.
 11. `Utc::now()` / `Local::now()` in app code → `ctx.clock.now()` (or
     `loco_rs::clock::now()`), so tests can travel the clock instead of sleeping.
+12. `ctx.config.settings::<T>()` in a handler → `Settings<T>` (parsed once,
+    validated in `after_context`).
+13. `ctx.shared_store.get::<T>().ok_or(..)` in a handler → `Service<T>`.

@@ -3,8 +3,13 @@ use axum::{extract::FromRequestParts, http::request::Parts};
 use std::any::Any;
 
 /// An extractor that streamlines the process of getting static Data from the `DiContainer`.
+///
+/// Deprecated: use [`Service<T>`](super::app::Service), which reads the same
+/// store and says which type is missing.
+#[deprecated(note = "use `Service<T>`")]
 pub struct SharedStore<T>(pub T);
 
+#[allow(deprecated)]
 impl<T> FromRequestParts<AppContext> for SharedStore<T>
 where
     T: Any + Clone + Send + Sync + 'static,

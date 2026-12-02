@@ -113,6 +113,8 @@ pub enum Resource {
     /// Hand-written code that exists but is never reached
     /// (`cargo loco doctor --wiring`).
     Wiring,
+    /// Which `.env*` files fed config rendering, and whether they are safe.
+    Dotenv,
 }
 
 /// Represents the status of a resource check.
@@ -209,6 +211,9 @@ pub async fn run_all<H: crate::app::Hooks>(
             }
         }
     }
+
+    let dir = std::env::current_dir().unwrap_or_else(|_| std::path::PathBuf::from("."));
+    checks.insert(Resource::Dotenv, check_dotenv(&dir, production));
 
     if production {
         checks.insert(
@@ -353,6 +358,71 @@ pub fn check_production_safety(config: &Config) -> Check {
             description: Some(problems.join("\n   ")),
         }
     }
+}
+
+/// Reports which `.env*` files config rendering read, and warns when `.env`
+/// exists in production (it is skipped there unless `LOCO_DOTENV=1`) or is
+/// not listed in the app's `.gitignore`.
+///
+/// `dir` is the app directory (where `.env` and `.gitignore` live).
+#[must_use]
+pub fn check_dotenv(dir: &std::path::Path, production: bool) -> Check {
+    let loaded: Vec<String> = crate::env_vars::loaded()
+        .map(|dotenv| {
+            dotenv
+                .files()
+                .iter()
+                .map(|file| {
+                    file.file_name().map_or_else(
+                        || file.display().to_string(),
+                        |n| n.to_string_lossy().into(),
+                    )
+                })
+                .collect()
+        })
+        .unwrap_or_default();
+
+    let mut problems = Vec::new();
+    let dotenv_exists = dir.join(".env").is_file();
+    if dotenv_exists && production {
+        problems.push(
+            ".env exists, but production reads only the real environment (set LOCO_DOTENV=1 to \
+             read it anyway). Set these variables on the server instead."
+                .to_string(),
+        );
+    }
+    if dotenv_exists && !gitignores_dotenv(dir) {
+        problems.push(
+            ".env is not in .gitignore; it usually holds secrets. Add `.env` and \
+             `.env.*.local` to .gitignore."
+                .to_string(),
+        );
+    }
+
+    let message = if loaded.is_empty() {
+        ".env files: none loaded".to_string()
+    } else {
+        format!(".env files: loaded {}", loaded.join(", "))
+    };
+    Check {
+        status: if problems.is_empty() {
+            CheckStatus::Ok
+        } else {
+            CheckStatus::NotConfigure
+        },
+        message,
+        description: (!problems.is_empty()).then(|| problems.join("\n   ")),
+    }
+}
+
+/// Whether the app's `.gitignore` has a line that ignores `.env`.
+fn gitignores_dotenv(dir: &std::path::Path) -> bool {
+    std::fs::read_to_string(dir.join(".gitignore")).is_ok_and(|content| {
+        content
+            .lines()
+            .map(str::trim)
+            .any(|line| matches!(line, ".env" | "/.env" | ".env*" | "/.env*" | "*.env"))
+    })
 }
 
 /// Checks "blessed" / major dependencies in a Loco app Cargo.toml, and
@@ -651,5 +721,45 @@ auth:
         let mut cfg = config("");
         cfg.auth = None;
         assert_eq!(check_production_safety(&cfg).status, CheckStatus::NotOk);
+    }
+
+    fn dotenv_dir(name: &str, gitignore: Option<&str>) -> std::path::PathBuf {
+        let dir =
+            std::env::temp_dir().join(format!("loco-doctor-dotenv-{name}-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        std::fs::write(dir.join(".env"), "A=1\n").unwrap();
+        match gitignore {
+            Some(content) => std::fs::write(dir.join(".gitignore"), content).unwrap(),
+            None => {
+                let _ = std::fs::remove_file(dir.join(".gitignore"));
+            }
+        }
+        dir
+    }
+
+    #[test]
+    fn dotenv_gitignored_in_development_is_ok() {
+        let dir = dotenv_dir("ok", Some("target/\n.env\n.env.*.local\n"));
+        let check = super::check_dotenv(&dir, false);
+        assert_eq!(check.status, CheckStatus::Ok, "{check}");
+    }
+
+    #[test]
+    fn dotenv_not_gitignored_warns() {
+        let dir = dotenv_dir("not-ignored", Some("target/\n"));
+        let check = super::check_dotenv(&dir, false);
+        assert_eq!(check.status, CheckStatus::NotConfigure);
+        assert!(check.description.unwrap_or_default().contains(".gitignore"));
+    }
+
+    #[test]
+    fn dotenv_in_production_warns() {
+        let dir = dotenv_dir("production", Some(".env\n"));
+        let check = super::check_dotenv(&dir, true);
+        assert_eq!(check.status, CheckStatus::NotConfigure);
+        assert!(check
+            .description
+            .unwrap_or_default()
+            .contains("LOCO_DOTENV"));
     }
 }

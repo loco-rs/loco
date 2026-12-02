@@ -187,6 +187,10 @@ impl Config {
     /// let config = Config::from_folder(&Environment::Development, Path::new("config"))?;
     /// ```
     pub fn from_folder(env: &Environment, path: &Path) -> Result<Self> {
+        // `.env*` files feed `get_env` below. Every entry point (CLI,
+        // playground, `boot_test`) loads config through here.
+        crate::env_vars::load_dotenv(&env.to_string());
+
         // `{env}.yaml` is the base configuration, `{env}.local.yaml` is an
         // optional, git-ignorable override layered on top of it. When both
         // exist they are deep-merged (local wins), rather than one file
@@ -245,7 +249,7 @@ impl Config {
     /// or parsed as YAML.
     fn load_yaml_value(path: &Path) -> Result<serde_yaml::Value> {
         let content = fs::read_to_string(path)?;
-        let rendered = template::render(&content)?;
+        let rendered = template::render_file(&content, path)?;
 
         serde_yaml::from_str(&rendered)
             .map_err(|err| Error::YAMLFile(err, path.to_string_lossy().to_string()))

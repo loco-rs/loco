@@ -36,6 +36,7 @@ use crate::{
     , workers::downloader::DownloadWorker
     {%- endif %}
 };
+use crate::settings::AppSettings;
 
 pub struct App;
 #[async_trait]
@@ -68,6 +69,13 @@ impl Hooks for App {
         Box::new(initializers::view_engine::ViewEngineInitializer)
         {%- endif -%}
         ])
+    }
+
+    async fn after_context(ctx: AppContext) -> Result<AppContext> {
+        // Parse the `settings:` block once, so a typo in it fails boot rather
+        // than the first request that reads it.
+        ctx.settings::<AppSettings>()?;
+        Ok(ctx)
     }
 
     fn routes(_ctx: &AppContext) -> AppRoutes {

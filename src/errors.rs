@@ -120,6 +120,25 @@ pub enum Error {
     #[error(transparent)]
     YAML(#[from] serde_yaml::Error),
 
+    /// A config file uses `get_env` for variables that are not set and have
+    /// no `default=`. Lists every one, so a deploy fixes them all at once.
+    #[error(
+        "{} references environment variables that are not set:\n  {}\nSet them, give \
+         `get_env` a `default=`, or add them to .env (non-production only).",
+        .file.display(),
+        .names.join(", ")
+    )]
+    MissingEnvVars {
+        /// The config file being rendered.
+        file: std::path::PathBuf,
+        /// The missing variable names, sorted.
+        names: Vec<String>,
+        /// A rendering error the missing values caused downstream (e.g.
+        /// `"" | int`), kept as context.
+        #[source]
+        cause: Option<Box<Self>>,
+    },
+
     #[cfg(feature = "mailer")]
     #[error("Error sending email: '{0}'")]
     EmailSender(#[from] lettre::error::Error),

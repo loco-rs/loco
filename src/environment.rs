@@ -16,7 +16,7 @@ use super::config::Config;
 use crate::{env_vars, Result};
 use serde::{Deserialize, Serialize};
 use serde_variant::to_variant_name;
-use std::{env, path::Path, str::FromStr};
+use std::{path::Path, str::FromStr};
 
 pub const DEFAULT_ENVIRONMENT: &str = "development";
 
@@ -26,12 +26,16 @@ impl From<String> for Environment {
     }
 }
 
+/// The environment name from `LOCO_ENV`, `RAILS_ENV` or `NODE_ENV`, in that
+/// order, falling back to `development`. Each is read from the real
+/// environment first, then from the base `.env` file (only the base one: the
+/// env-specific files cannot be chosen before the environment is known).
 #[must_use]
 pub fn resolve_from_env() -> String {
-    env::var(env_vars::LOCO_ENV)
-        .or_else(|_| env::var(env_vars::RAILS_ENV))
-        .or_else(|_| env::var(env_vars::NODE_ENV))
-        .unwrap_or_else(|_| DEFAULT_ENVIRONMENT.to_string())
+    env_vars::base_var(env_vars::LOCO_ENV)
+        .or_else(|| env_vars::base_var(env_vars::RAILS_ENV))
+        .or_else(|| env_vars::base_var(env_vars::NODE_ENV))
+        .unwrap_or_else(|| DEFAULT_ENVIRONMENT.to_string())
 }
 
 /// Application environment
@@ -54,8 +58,10 @@ impl Environment {
     /// Returns error if an error occurs during loading
     /// configuration file an parse into [`Config`] struct.
     pub fn load(&self) -> Result<Config> {
-        env::var(env_vars::CONFIG_FOLDER).map_or_else(
-            |_| Config::new(self),
+        // Before `LOCO_CONFIG_FOLDER` is read, so it can live in `.env` too.
+        env_vars::load_dotenv(&self.to_string());
+        env_vars::var(env_vars::CONFIG_FOLDER).map_or_else(
+            || Config::new(self),
             |config_folder| self.load_from_folder(Path::new(&config_folder)),
         )
     }

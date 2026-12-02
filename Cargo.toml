@@ -289,6 +289,8 @@ rustls = { version = "0.23", default-features = false, features = [
 scraper = { version = "0.25.0", features = ["deterministic"], optional = true }
 
 dashmap = "6"
+# `.env*` files for config rendering (read into an overlay, never `set_var`).
+dotenvy = "0.15"
 notify = "8.1.0"
 
 [workspace.dependencies]

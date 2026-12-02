@@ -1,3 +1,4 @@
+pub mod app;
 #[cfg(feature = "auth")]
 pub mod auth;
 pub mod shared_store;

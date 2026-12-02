@@ -162,3 +162,7 @@ auth:
     # Token expiration time in seconds
     expiration: 604800 # 7 days
 {%- endif %}
+
+# The app's own settings, read as `AppSettings` (src/settings.rs).
+settings:
+  support_email: support@example.com

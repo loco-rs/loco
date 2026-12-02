@@ -28,12 +28,12 @@ are the answer to most "how do I get at X" questions:
 | Field | Use |
 |---|---|
 | `ctx.db` | `DatabaseConnection` — all Sea-ORM calls |
-| `ctx.config` | typed `config/<env>.yaml`; **the only** source of settings |
+| `ctx.config` | typed `config/<env>.yaml`; **the only** source of settings. Your own `settings:` block: `ctx.settings::<T>()` (parsed once), `Settings(s): Settings<T>` in a handler |
 | `ctx.mailer` | mailer transport (mailers use it via `&ctx`) |
 | `ctx.storage` | file storage abstraction |
 | `ctx.cache` | cache abstraction |
 | `ctx.queue_provider` | background queue (workers use it via `&ctx`) |
-| `ctx.shared_store` | `Arc<SharedStore>`, typed DI slot; populated in `Hooks::after_context` |
+| `ctx.shared_store` | `Arc<SharedStore>`, typed DI slot; populated in `Hooks::after_context`, read in a handler with `Service(svc): Service<Arc<Svc>>` |
 | `ctx.environment` | current environment |
 | `ctx.clock` | the current time: `ctx.clock.now()` (or `loco_rs::clock::now()` without a ctx); tests move it with `ctx.clock.travel(..)` |
 

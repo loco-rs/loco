@@ -52,10 +52,11 @@ pub use crate::auth::{
 pub use crate::controller::extractor::auth;
 #[cfg(feature = "auth")]
 pub use crate::controller::extractor::webhook::{SignedWebhook, WebhookSource};
-pub use crate::controller::extractor::{
-    shared_store::SharedStore,
-    validate::{JsonValidate, JsonValidateWithMessage},
-};
+// The deprecated `SharedStore<T>` extractor stays in the prelude until 2.0;
+// apps using it see the deprecation note at their use site.
+#[allow(deprecated)]
+pub use crate::controller::extractor::shared_store::SharedStore;
+pub use crate::controller::extractor::validate::{JsonValidate, JsonValidateWithMessage};
 #[cfg(feature = "auth_session")]
 pub use crate::controller::middleware::forgery_protection::CsrfToken;
 #[cfg(feature = "with-db")]
@@ -107,6 +108,12 @@ pub mod model {
 }
 #[cfg(feature = "testing-core")]
 pub use crate::testing::prelude::*;
+
+// Typed access to what the app registered: `Service(svc): Service<Arc<Svc>>`,
+// `Settings(s): Settings<AppSettings>`, `Db(db): Db`.
+#[cfg(feature = "with-db")]
+pub use crate::controller::extractor::app::Db;
+pub use crate::controller::extractor::app::{Service, Settings};
 
 #[cfg(test)]
 mod tests {

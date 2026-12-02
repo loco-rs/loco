@@ -4,7 +4,7 @@
 use loco_rs::prelude::*;
 use serde_json::json;
 
-use crate::models::users;
+use crate::{models::users, settings::AppSettings};
 
 static welcome: Dir<'_> = include_dir!("src/mailers/auth/welcome");
 static forgot: Dir<'_> = include_dir!("src/mailers/auth/forgot");
@@ -20,6 +20,8 @@ impl AuthMailer {
     ///
     /// When email sending is failed
     pub async fn send_welcome(ctx: &AppContext, user: &users::Model) -> Result<()> {
+        // Parsed once at boot (`Hooks::after_context`); this is an `Arc` clone.
+        let settings = ctx.settings::<AppSettings>()?;
         Self::mail_template(
             ctx,
             &welcome,
@@ -28,7 +30,8 @@ impl AuthMailer {
                 locals: json!({
                   "name": user.name,
                   "verifyToken": user.email_verification_token,
-                  "host": ctx.config.server.full_url()
+                  "host": ctx.config.server.full_url(),
+                  "supportEmail": settings.support_email
                 }),
                 ..Default::default()
             },

@@ -1,6 +1,16 @@
+use std::{cell::RefCell, collections::BTreeSet, path::Path};
+
 use tera::{Context, Kwargs, State, Tera, TeraResult, Value};
 
-use crate::Result;
+use crate::{env_vars, Error, Result};
+
+thread_local! {
+    /// Set while a config file renders (see [`render_config_string`]): `get_env`
+    /// records missing variables here instead of failing on the first one, so
+    /// a deploy learns about all of them at once. Rendering is synchronous, so
+    /// a thread-local is enough.
+    static MISSING_ENV: RefCell<Option<BTreeSet<String>>> = const { RefCell::new(None) };
+}
 
 /// Template name used for the throwaway instance in [`render_string`].
 const INLINE_TEMPLATE: &str = "__loco_inline";
@@ -12,19 +22,34 @@ const INLINE_TEMPLATE: &str = "__loco_inline";
 /// return the variable when set, fall back to `default` when given, and error
 /// when neither is available.
 ///
+/// The variable is read from the real environment first, then from the
+/// `.env*` overlay (see `env_vars`), so `.env` reaches every config file.
+///
 /// Every Loco config depends on this — see [`crate::config`].
 // `Kwargs` by value is Tera's `Function` signature, not a choice.
 #[allow(clippy::needless_pass_by_value)]
 fn get_env(kwargs: Kwargs, _state: &State<'_>) -> TeraResult<Value> {
     let name: String = kwargs.must_get("name")?;
-    match std::env::var(&name) {
-        Ok(value) => Ok(Value::from(value)),
-        Err(_) => kwargs.get::<Value>("default")?.ok_or_else(|| {
-            tera::Error::message(format!(
-                "environment variable `{name}` not found and no `default` was given"
-            ))
-        }),
+    if let Some(value) = env_vars::var(&name) {
+        return Ok(Value::from(value));
     }
+    if let Some(default) = kwargs.get::<Value>("default")? {
+        return Ok(default);
+    }
+    let collected = MISSING_ENV.with(|missing| {
+        missing.borrow_mut().as_mut().is_some_and(|names| {
+            names.insert(name.clone());
+            true
+        })
+    });
+    if collected {
+        // Rendering goes on so every other missing variable is found too;
+        // the caller turns the collected names into one error.
+        return Ok(Value::from(""));
+    }
+    Err(tera::Error::message(format!(
+        "environment variable `{name}` not found and no `default` was given"
+    )))
 }
 
 /// Registers the functions Loco guarantees in every rendering context,
@@ -72,6 +97,45 @@ pub fn render_string(tera_template: &str, locals: &serde_json::Value) -> Result<
     register_functions(&mut tera);
     tera.add_raw_template(INLINE_TEMPLATE, tera_template)?;
     Ok(tera.render(INLINE_TEMPLATE, &Context::from_serialize(locals)?)?)
+}
+
+/// Turns collect mode off again, even if rendering panics.
+struct CollectGuard;
+
+impl Drop for CollectGuard {
+    fn drop(&mut self) {
+        MISSING_ENV.with(|missing| *missing.borrow_mut() = None);
+    }
+}
+
+/// Renders a config file's (already Tera-syntax) template, reporting every
+/// environment variable it needs but cannot find in one
+/// [`Error::MissingEnvVars`] naming `file`.
+///
+/// A missing variable renders as `""` while collecting, so a filter further
+/// along (`| int`) may fail on it. The missing variables are the root cause,
+/// so their error wins and carries the Tera error as its source.
+///
+/// # Errors
+/// [`Error::MissingEnvVars`] when variables are missing, otherwise whatever
+/// rendering returns.
+pub(crate) fn render_config_string(tera_template: &str, file: &Path) -> Result<String> {
+    MISSING_ENV.with(|missing| *missing.borrow_mut() = Some(BTreeSet::new()));
+    let guard = CollectGuard;
+    let rendered = render_string(tera_template, &serde_json::json!({}));
+    let missing = MISSING_ENV
+        .with(|missing| missing.borrow_mut().take())
+        .unwrap_or_default();
+    drop(guard);
+
+    if missing.is_empty() {
+        return rendered;
+    }
+    Err(Error::MissingEnvVars {
+        file: file.to_path_buf(),
+        names: missing.into_iter().collect(),
+        cause: rendered.err().map(Box::new),
+    })
 }
 
 #[cfg(test)]
