@@ -1641,3 +1641,38 @@ The first statement is
 `SELECT "items"."name", "above"."name" FROM "items" LEFT JOIN "items" AS "above" ON "items"."parent_id" = "above"."id" ORDER BY "items"."name" ASC`.
 Two aliases of one table (`Parent`, `Grand`) walk two levels. An alias is joined on
 an explicit condition; a relation is not joined under an alias.
+
+## 32. A select as one value, and a select with no table
+
+Rails writes `where("price > (SELECT price FROM items WHERE name = 'Mug')")` as a
+string, or builds it in Arel. Here a select of exactly one expression becomes a value
+with `.scalar()`: it renders as `(SELECT …)` and is used wherever an expression of
+its type is — compared, selected, or assigned in `update_all().set(..)`. The value
+is NULL when the select returns no row, so it is nullable; it reads nothing from
+the query around it.
+
+`select(..)`, the free function, is a statement with no `FROM`: Arel's
+`SelectManager.new.project(..)`. Its values are expressions that read no table of
+their own, most often `exists(..)`. A condition read as a value is `Option<bool>`.
+
+```rust
+# use loco_orm::prelude::*;
+# #[model(table = "items")]
+# pub struct Item { pub id: Id<Item>, pub parent_id: Option<Id<Item>>, pub name: String, pub price: i32 }
+# async fn guide_scalar(db: &Db) -> Result<()> {
+// Is there anything over 80? One statement, no table of its own.
+let any: Option<bool> = select(exists(Item::filter(Item::price.gt(80))))
+    .one(db)
+    .await?;
+// Items that cost more than the Mug does.
+let mug = Item::filter(Item::name.eq("Mug")).select(Item::price);
+let dearer = Item::filter(Item::price.gt(mug.scalar())).count(db).await?;
+# let _ = (any, dearer);
+# Ok(()) }
+```
+
+The statements are `SELECT EXISTS(SELECT 1 FROM "items" WHERE "items"."price" > ?) LIMIT 2`
+and `SELECT COUNT(*) FROM "items" WHERE "items"."price" > (SELECT "items"."price" FROM "items" WHERE "items"."name" = ?)`.
+A select of two expressions has no `scalar`, and `select(Item::name)` does not
+compile: a column needs a table. Comparing an integer column with a `f64` value such
+as an `avg(..)` subquery is a type error, as it is between two columns.

@@ -426,3 +426,41 @@ async fn arel__visitors__to_sql__test_the_to_sql_visitor_nodes_cte_handles_ctes_
     rows.expect("query");
     check_sql("L18", &sql);
 }
+
+/// `users.id IN (subquery)`: the node of the four "can handle subqueries" rows.
+/// Arel projects the bare name (`project(:id)`); a typed select names the column
+/// of its table.
+async fn id_in_users_where(cond: Cond<User>, negated: bool, key: &str) {
+    let cx = Cx::arel().await;
+    let subquery = User::filter(cond).select(User::id);
+    let node = if negated {
+        User::id.not_in_query(subquery)
+    } else {
+        User::id.in_query(subquery)
+    };
+    let q = User::filter(node).select(User::id);
+    let (rows, sql) = capture(q.all(cx.db())).await;
+    rows.expect("query");
+    check_sql(key, &sql);
+}
+
+#[tokio::test]
+async fn arel__visitors__to_sql__test_the_to_sql_visitor_nodes_in_can_handle_subqueries() {
+    id_in_users_where(User::name.eq("Aaron"), false, "L18").await;
+}
+
+#[tokio::test]
+async fn arel__visitors__to_sql__test_the_to_sql_visitor_nodes_notin_can_handle_subqueries() {
+    id_in_users_where(User::name.eq("Aaron"), true, "L18").await;
+}
+
+#[tokio::test]
+async fn arel__visitors__to_sql__test_the_to_sql_visitor_nodes_matches_can_handle_subqueries() {
+    id_in_users_where(name_matches("foo%"), false, "L18").await;
+}
+
+#[tokio::test]
+async fn arel__visitors__to_sql__test_the_to_sql_visitor_nodes_doesnotmatch_can_handle_subqueries()
+{
+    id_in_users_where(name_does_not_match("foo%"), false, "L18").await;
+}

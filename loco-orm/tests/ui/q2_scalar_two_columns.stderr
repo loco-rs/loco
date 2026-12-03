@@ -1,0 +1,8 @@
+error[E0599]: the method `scalar` exists for struct `loco_orm::Select<Post, (loco_orm::Id<Post>, String)>`, but its trait bounds were not satisfied
+ --> tests/ui/q2_scalar_two_columns.rs:7:54
+  |
+7 |     let _ = Post::query().filter(Post::title.eq(pair.scalar()));
+  |                                                      ^^^^^^ method cannot be called due to unsatisfied trait bounds
+  |
+  = note: the following trait bounds were not satisfied:
+          `(loco_orm::Id<Post>, String): SqlType`

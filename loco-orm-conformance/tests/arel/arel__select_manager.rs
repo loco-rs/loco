@@ -1,7 +1,7 @@
 //! `arel/select_manager_test.rb`. Most rows project nothing (`SELECT FROM`) or
 //! `*`, which a typed query cannot spell; the ports here select a column.
 
-use loco_orm_conformance::arel::{name_matches, Comment, Reply, User, Users2, UsersTop};
+use loco_orm_conformance::arel::{name_matches, Answer, Comment, Reply, User, Users2, UsersTop};
 use loco_orm_conformance::prelude::*;
 
 #[tokio::test]
@@ -169,4 +169,33 @@ async fn arel__select_manager__test_joins_joins_itself() {
     let (rows, sql) = capture(q.all(cx.db())).await;
     rows.expect("query");
     check_sql("L677", &sql);
+}
+
+/// The inner manager of the two `exists` rows: `SELECT * FROM "users"`, which the
+/// Rails assertion renders on its own as well.
+async fn every_user(cx: &Cx, key: &str) {
+    let (rows, sql) = capture(User::query().all(cx.db())).await;
+    rows.expect("query");
+    check_sql(key, &sql);
+}
+
+#[tokio::test]
+async fn arel__select_manager__test_exists_should_create_an_exists_clause() {
+    let cx = Cx::arel().await;
+    // `SelectManager.new.project(manager.exists)`: a select with no FROM.
+    let q = select(exists(User::query()));
+    let (rows, sql) = capture(q.all(cx.db())).await;
+    rows.expect("query");
+    check_sql("L224", &sql);
+    every_user(&cx, "L224").await;
+}
+
+#[tokio::test]
+async fn arel__select_manager__test_exists_can_be_aliased() {
+    let cx = Cx::arel().await;
+    let q = select(exists(User::query()).as_(Answer::foo));
+    let (rows, sql) = capture(q.all(cx.db())).await;
+    rows.expect("query");
+    check_sql("L233", &sql);
+    every_user(&cx, "L233").await;
 }

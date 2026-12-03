@@ -597,6 +597,103 @@ async fn guide_alias(db: &Db) -> Result<()> {
     Ok(())
 }
 
+// -- 7: a select with no FROM, and a select as one value ----------------------------
+
+/// The names of a row of answers.
+#[model(table = "q2_found")]
+pub struct Found {
+    #[key]
+    pub id: Id<Item>,
+    pub any: bool,
+}
+
+#[test]
+fn tableless_and_scalar_snapshots() {
+    snap(
+        "EXISTS as a value, no FROM",
+        |d| select(exists(Item::filter(Item::price.gt(80)))).to_sql(d),
+        r#"SELECT EXISTS(SELECT 1 FROM "q2_items" WHERE "q2_items"."price" > ?)"#,
+        r#"SELECT EXISTS(SELECT 1 FROM "q2_items" WHERE "q2_items"."price" > $1)"#,
+    );
+    snap(
+        "two values, one named",
+        |d| select((exists(Item::query()).as_(Found::any), val(1_i32))).to_sql(d),
+        r#"SELECT EXISTS(SELECT 1 FROM "q2_items") AS "any", ?"#,
+        r#"SELECT EXISTS(SELECT 1 FROM "q2_items") AS "any", $1"#,
+    );
+    snap(
+        "compared with a scalar subquery",
+        |d| {
+            let mug = Item::filter(Item::name.eq("Mug")).select(Item::price);
+            Item::filter(Item::price.gt(mug.scalar())).to_sql(d)
+        },
+        r#"{ITEM} WHERE "q2_items"."price" > (SELECT "q2_items"."price" FROM "q2_items" WHERE "q2_items"."name" = ?)"#,
+        r#"{ITEM} WHERE "q2_items"."price" > (SELECT "q2_items"."price" FROM "q2_items" WHERE "q2_items"."name" = $1)"#,
+    );
+    snap(
+        "an aggregate subquery, selected",
+        |d| {
+            let dearest = Item::query().select(max(Item::price));
+            Item::query()
+                .select((Item::name, dearest.scalar()))
+                .to_sql(d)
+        },
+        r#"SELECT "q2_items"."name", (SELECT MAX("q2_items"."price") FROM "q2_items") FROM "q2_items""#,
+        r#"SELECT "q2_items"."name", (SELECT MAX("q2_items"."price") FROM "q2_items") FROM "q2_items""#,
+    );
+}
+
+async fn tableless_and_scalar_checks(db: &Db) -> Result<()> {
+    // A condition is nullable as a value, so it reads as `Option<bool>`.
+    let over = |n: i32| select(exists(Item::filter(Item::price.gt(n))));
+    assert_eq!(over(80).one(db).await?, Some(true));
+    assert_eq!(over(100).one(db).await?, Some(false));
+    let (any, none) = select((
+        exists(Item::query()),
+        exists(Item::filter(Item::name.eq("Cocoa"))),
+    ))
+    .one(db)
+    .await?;
+    assert_eq!((any, none), (Some(true), Some(false)));
+
+    let mug = Item::filter(Item::name.eq("Mug")).select(Item::price);
+    let dearer = Item::filter(Item::price.gt(mug.scalar())).order_by(Item::id);
+    assert_eq!(names(dearer, db).await?, ["Sencha", "Coffee"]);
+    // An aggregate select is one value too; here the dearest item.
+    let dearest = Item::query().select(max(Item::price));
+    let top = Item::filter(Item::price.eq(dearest.clone().scalar()));
+    assert_eq!(names(top, db).await?, ["Coffee"]);
+    // No row: the value is NULL, and the comparison matches nothing.
+    let nothing = Item::filter(Item::name.eq("Cocoa")).select(Item::price);
+    let unknown = Item::filter(Item::price.gt(nothing.clone().scalar()));
+    assert!(names(unknown, db).await?.is_empty());
+    // Selected, it is nullable.
+    let beside: Vec<(String, Option<i32>)> = Item::query()
+        .order_by(Item::id)
+        .limit(1)
+        .select((Item::name, dearest.scalar()))
+        .all(db)
+        .await?;
+    assert_eq!(beside, [("Tea".to_string(), Some(90))]);
+    let absent: Option<i32> = select(nothing.scalar()).one(db).await?;
+    assert_eq!(absent, None);
+    guide_scalar(db).await
+}
+
+/// docs/guide/querying.md §32.
+async fn guide_scalar(db: &Db) -> Result<()> {
+    // Is there anything over 80? One statement, no table of its own.
+    let any: Option<bool> = select(exists(Item::filter(Item::price.gt(80))))
+        .one(db)
+        .await?;
+    // Items that cost more than the Mug does.
+    let mug = Item::filter(Item::name.eq("Mug")).select(Item::price);
+    let dearer = Item::filter(Item::price.gt(mug.scalar())).count(db).await?;
+    assert_eq!(any, Some(true));
+    assert_eq!(dearer, 2);
+    Ok(())
+}
+
 // -- both dialects ---------------------------------------------------------------
 
 async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
@@ -608,6 +705,7 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
     bare_union_checks(db).await?;
     common_table_checks(db).await?;
     alias_checks(db).await?;
+    tableless_and_scalar_checks(db).await?;
     Ok(())
 }
 

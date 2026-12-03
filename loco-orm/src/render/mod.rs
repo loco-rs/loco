@@ -623,6 +623,9 @@ fn expr(node: &Node, dialect: Dialect) -> Result<sq::Expr> {
             };
             sq::Expr::FunctionCall(sq::Func::cast_as(expr(inner, dialect)?, Alias::new(name)))
         }
+        Node::Scalar(query) => {
+            sq::Expr::SubQuery(None, Box::new(select_statement(query, dialect)?.into()))
+        }
         Node::InQuery {
             expr: inner,
             query,
@@ -812,6 +815,7 @@ fn select_statement(ast: &SelectAst, dialect: Dialect) -> Result<sq::SelectState
         Some(inner) => {
             st.from_subquery(select_statement(inner, dialect)?, Alias::new(ast.table));
         }
+        None if ast.tableless => {}
         None => {
             st.from(Alias::new(ast.table));
         }

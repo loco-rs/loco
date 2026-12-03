@@ -935,12 +935,25 @@ pub fn exists<Q: Subquery>(query: Q) -> Cond<Q::Out>;
 pub fn not_exists<Q: Subquery>(query: Q) -> Cond<Q::Out>;
 pub struct Correlated<O, S> { /* private */ }
 impl<O, S> Correlated<O, S> { pub fn filter<C, I>(self, cond: C) -> Self where C: IntoCond<S, I>; }
+// D79: a one-expression select as one value, and a select with no FROM
+impl<S, T> Select<S, T> { pub fn scalar(self) -> Expr<(), U, Nullable>; }   // T is U or Option<U>
+pub fn select<P: Projection<(), I>, I>(projection: P) -> Select<(), P::Output>;
 ```
 
 `in_query` takes a one-column `Select<S, T>` (or `Select<S, Option<T>>`) whose type
 is the left side's; any other select is a compile error,
-`` `…` is not a one-column select of `T` `` (D71.3). `.scalar()` stays planned
-(deferred: scalar-subquery). `exists(query)`/`not_exists(query)` take a `Query`,
+`` `…` is not a one-column select of `T` `` (D71.3). `select.scalar()` (D79) is the
+select as one value, `(SELECT …)`: an expression of the selected type, always
+nullable (no row is NULL), with scope `()`, so it is an operand, a projection entry or
+a `set` value in any query: `Item::filter(Item::price.gt(mug_price.scalar()))`. It
+takes a select of exactly one expression (anything else has no `scalar`), and it
+reads nothing from the enclosing query: the correlated form stays planned (deferred:
+scalar-subquery). More than one row is the database's error on PostgreSQL; SQLite
+takes the first. The free function `select(exprs)` (D79) is a statement with no
+`FROM`: its expressions have scope `()`, so they are values, `exists(..)` conditions
+and scalar subqueries, never a table's columns: `select(exists(q)).one(db)` is
+`SELECT EXISTS(SELECT 1 FROM …)`. A condition selected as a value is
+`Option<bool>`. `exists(query)`/`not_exists(query)` take a `Query`,
 a `Select` or a `Correlated`; an uncorrelated subquery gives `Cond<()>`, which joins
 any scope. Both fold an empty-set subquery (`none()`, a constant-false filter,
 `limit(0)`) to a constant, and drop an order that has no limit or offset (D71.2). A

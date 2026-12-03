@@ -980,7 +980,7 @@ pub fn check_sql(key: &str, sql: &Sql) {
          --- Rails (normalised)\n{}\n+++ loco-orm (normalised)\n{}\n\
          If the two are equivalent for a reason on the closed list (redundant-parentheses, \
          explicit-as, explicit-asc, bind-vs-literal, star-vs-columns, not-equal-spelling, \
-         result-type-cast), add an entry to manifest/sql-equivalences.toml.",
+         result-type-cast, unqualified-column, exists-select-list), add an entry to manifest/sql-equivalences.toml.",
         r.join("\n"),
         l.join("\n")
     );

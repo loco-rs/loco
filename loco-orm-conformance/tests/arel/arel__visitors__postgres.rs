@@ -86,3 +86,22 @@ async fn arel__visitors__postgres__test_nodes_doesnotmatch_can_handle_escape() {
     rows.expect("query");
     check_sql("L15", &sql);
 }
+
+/// `users.id IN (SELECT id FROM users WHERE <cond>)`; Arel projects the bare name.
+async fn id_in_users_where(cond: Cond<User>) {
+    let cx = Cx::arel().await;
+    let q = User::filter(User::id.in_query(User::filter(cond).select(User::id))).select(User::id);
+    let (rows, sql) = capture(q.all(cx.db())).await;
+    rows.expect("query");
+    check_sql("L15", &sql);
+}
+
+#[tokio::test]
+async fn arel__visitors__postgres__test_nodes_matches_can_handle_subqueries() {
+    id_in_users_where(name_matches("foo%")).await;
+}
+
+#[tokio::test]
+async fn arel__visitors__postgres__test_nodes_doesnotmatch_can_handle_subqueries() {
+    id_in_users_where(name_does_not_match("foo%")).await;
+}

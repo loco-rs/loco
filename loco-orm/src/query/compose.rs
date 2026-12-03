@@ -3,15 +3,15 @@
 
 use std::marker::PhantomData;
 
-use super::{default_order, model_columns, Query, Select};
+use super::{decode_row, default_order, model_columns, Projection, Query, Select};
 use crate::ast::{CteAst, LockAst, LockStrength, LockWait, Node, OrderAst, SelectAst, SetOp};
 use crate::error::{Error, Result};
 use crate::exec::{Connection, Db, Dialect, Executor, Savepoint, Transaction};
-use crate::expr::{Compare, Cond, IntoCond};
+use crate::expr::{Compare, Cond, Expr, IntoCond};
 use crate::load::LoadSet;
 use crate::model::{Keyed, Model};
 use crate::scope::Scope;
-use crate::types::{Bind, Value};
+use crate::types::{Bind, Nullable, SqlType, Value};
 
 /// Render a select to SQL text without running it.
 fn sql_of(ast: &SelectAst, dialect: Dialect) -> Result<String> {
@@ -468,6 +468,60 @@ impl<S, T> ValuesOf<T, Optional> for Select<S, Option<T>> {
     fn into_values(self) -> SelectAst {
         self.ast
     }
+}
+
+/// `SELECT <expressions>` with no `FROM`: values the database computes without
+/// reading a table of the statement itself, such as `select(exists(query))` or
+/// `select(val(1))`. The expressions read no table; a subquery among them reads
+/// its own. Rails: `SelectManager.new.project(..)`, `select_value("SELECT …")`.
+pub fn select<P, I>(projection: P) -> Select<(), P::Output>
+where
+    P: Projection<(), I>,
+{
+    let mut nodes = Vec::new();
+    projection.nodes(&mut nodes);
+    let mut ast = SelectAst::new("", nodes);
+    ast.tableless = true;
+    Select {
+        ast,
+        decode: decode_row::<(), I, P>,
+        _marker: PhantomData,
+    }
+}
+
+impl<S, T> Select<S, T> {
+    /// This select as one value, `(SELECT …)`: a scalar subquery, usable wherever
+    /// an expression of its type is (`Product::price.gt(average.scalar())`). It
+    /// selects exactly one expression. The value is NULL when the select returns
+    /// no row, so the expression is nullable; a select returning more than one row
+    /// is an error on PostgreSQL, and SQLite takes the first. It reads nothing
+    /// from the enclosing query.
+    #[must_use]
+    pub fn scalar(self) -> Expr<(), <Self as OneValue>::Type, Nullable>
+    where
+        Self: OneValue,
+    {
+        Expr::from_node(Node::Scalar(Box::new(self.ast)))
+    }
+}
+
+/// A select of exactly one expression; `Type` is that expression's SQL type, with
+/// or without `Option` around it in the select's rows.
+#[doc(hidden)]
+#[diagnostic::on_unimplemented(
+    message = "`{Self}` is not a select of one expression",
+    label = "`scalar` reads one value: select exactly one expression"
+)]
+pub trait OneValue {
+    type Type: SqlType;
+}
+
+impl<S, T: SqlType> OneValue for Select<S, T> {
+    type Type = T;
+}
+
+impl<S, T: SqlType> OneValue for Select<S, Option<T>> {
+    type Type = T;
 }
 
 fn in_query_node(expr: Node, mut query: SelectAst, negated: bool) -> Node {

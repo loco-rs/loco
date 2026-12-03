@@ -169,6 +169,8 @@ pub enum Node {
     Cast(Box<Self>, LogicalType),
     /// `*`: every column of a derived table.
     Star,
+    /// `(SELECT …)` as a value: a scalar subquery (D79).
+    Scalar(Box<SelectAst>),
     /// `expr [NOT] IN (SELECT …)` (D71.3).
     InQuery {
         expr: Box<Self>,
@@ -342,6 +344,8 @@ pub struct SelectAst {
     pub set_ops: Vec<(SetOp, Self)>,
     /// `WITH` clauses.
     pub ctes: Vec<CteAst>,
+    /// `SELECT <columns>` with no `FROM` (D79); `table` is not read.
+    pub tableless: bool,
     /// A construct the builder accepted but cannot express; rendering reports it as
     /// `Error::Unsupported` (e.g. `reverse_order` with no order and no key).
     pub pending: Option<&'static str>,
@@ -366,6 +370,7 @@ impl SelectAst {
             lock: None,
             set_ops: Vec::new(),
             ctes: Vec::new(),
+            tableless: false,
             pending: None,
         }
     }

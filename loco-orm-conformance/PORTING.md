@@ -65,8 +65,8 @@ the n-th occurrence explicitly (from 0).
 
 Add an entry to `manifest/sql-equivalences.toml` with one of the closed
 reasons: `redundant-parentheses`, `explicit-as`, `explicit-asc`,
-`bind-vs-literal`, or (D74) `star-vs-columns`, `not-equal-spelling` and
-`result-type-cast`. The oracle re-checks that reason structurally on every run.
+`bind-vs-literal`, (D74) `star-vs-columns`, `not-equal-spelling` and
+`result-type-cast`, or (D79) `unqualified-column` and `exists-select-list`. The oracle re-checks that reason structurally on every run.
 An entry that no longer holds is a failure, not a silent pass.
 
 - `star-vs-columns`: Rails' `*` (directly after `SELECT`) or `"t".*` matches
@@ -76,6 +76,11 @@ An entry that no longer holds is a failure, not a silent pass.
 - `result-type-cast`: loco-orm's `CAST(<agg>(args) AS <type>)` is Rails'
   `<agg>(args)` for SUM/AVG/MIN/MAX/COUNT, with identical args and the declared
   result type (COUNT `BIGINT`, AVG `DOUBLE PRECISION`, SUM/MIN/MAX by column).
+- `unqualified-column`: a bare name in a Rails select list (`SELECT id FROM
+  "users"`) is that table's column as loco-orm qualifies it, only when the
+  select reads exactly one schema table, with no join, and the table has it.
+- `exists-select-list`: the select list of an `EXISTS (SELECT … FROM …)`
+  subquery is not compared (`*` against `1`); everything from `FROM` on is.
 
 ## Skips and perturbation
 

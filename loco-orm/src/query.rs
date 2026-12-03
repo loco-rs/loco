@@ -5,7 +5,7 @@ mod alias;
 mod compose;
 
 pub use alias::TableAlias;
-pub use compose::{exists, not_exists, Correlated, InQuery, Locked};
+pub use compose::{exists, not_exists, select, Correlated, InQuery, Locked};
 #[doc(hidden)]
 pub use compose::{Exact, Lockable, Optional, Shaped, Subquery, ValuesOf};
 

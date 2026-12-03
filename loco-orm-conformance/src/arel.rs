@@ -149,3 +149,13 @@ alias!(
     /// Arel's `users.alias`: the second `users` of a self-join.
     pub Users2 = User as "users_2"
 );
+
+/// Shape model: the name `foo` that `manager.exists.as("foo")` gives its value.
+#[model(table = "answers")]
+pub struct Answer {
+    #[key]
+    pub id: Id<User>,
+    pub foo: bool,
+}
+
+crate::ser_model!(Answer);

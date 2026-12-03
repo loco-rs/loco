@@ -47,7 +47,9 @@ pub use expr::{
 };
 pub use load::{Include, Relation, RelationOps};
 pub use model::{Column, Keyed, Model, Record, Required, Writable};
-pub use query::{exists, not_exists, Correlated, Grouped, InQuery, Locked, Page, Query, Select};
+pub use query::{
+    exists, not_exists, select, Correlated, Grouped, InQuery, Locked, Page, Query, Select,
+};
 pub use types::{Date, Decimal, Id, Json, NaiveDateTime, Time, Timestamp, Uuid, Value};
 pub use write::{InsertMany, ManyRows, NewRow, OneRow};
 
@@ -66,7 +68,7 @@ pub mod prelude {
     };
     pub use crate::load::{Include, RelationOps};
     pub use crate::model::{Column, Keyed, Model, Record, Required, Writable};
-    pub use crate::query::{exists, not_exists, InQuery, TableAlias};
+    pub use crate::query::{exists, not_exists, select, InQuery, TableAlias};
     pub use crate::query::{Page, Query};
     pub use crate::types::{Date, Decimal, Id, Json, NaiveDateTime, Time, Timestamp, Uuid};
     pub use loco_orm_macros::{db_enum, model};

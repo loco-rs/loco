@@ -255,7 +255,9 @@ pub fn is_fragment(toks: &[Tok]) -> bool {
 /// casts, `star-vs-columns` expands Rails' stars, `not-equal-spelling` folds `!=`
 /// into `<>` (D74); then the token-dropping reasons (parentheses, `AS`, `ASC`) are
 /// applied to both sides, then `bind-vs-literal`, if named, compares what is
-/// left. Each of the three D74 reasons must rewrite something: an entry naming one
+/// left. `unqualified-column` qualifies Rails' bare select-list names and
+/// `exists-select-list` drops the select list of an `EXISTS` subquery on both
+/// sides (D79). Each of the three D74 reasons and the two D79 ones must rewrite something: an entry naming one
 /// that changes nothing does not hold. With `fragment` set (an Arel node that is
 /// not a whole statement), the check holds when it holds against some contiguous
 /// run of `loco`. `None` when a reason is not on the list.
@@ -279,6 +281,7 @@ pub fn reason_holds(
     let mut drop_words: Vec<&str> = Vec::new();
     let mut bind = false;
     let (mut star, mut not_equal, mut cast) = (false, false, false);
+    let (mut bare, mut exists) = (false, false);
     for r in reason.split('+') {
         match r.trim() {
             "redundant-parentheses" => drop_paren = true,
@@ -288,6 +291,8 @@ pub fn reason_holds(
             "star-vs-columns" => star = true,
             "not-equal-spelling" => not_equal = true,
             "result-type-cast" => cast = true,
+            "unqualified-column" => bare = true,
+            "exists-select-list" => exists = true,
             _ => return None,
         }
     }
@@ -304,6 +309,21 @@ pub fn reason_holds(
             Some((r, n)) if n > 0 => rails = r,
             _ => return Some(false),
         }
+    }
+    if bare {
+        match qualify_columns(&rails, schema) {
+            (r, n) if n > 0 => rails = r,
+            _ => return Some(false),
+        }
+    }
+    if exists {
+        let (r, n) = drop_exists_lists(&rails);
+        let (l, m) = drop_exists_lists(&loco);
+        if n.is_empty() || n == m {
+            return Some(false);
+        }
+        rails = r;
+        loco = l;
     }
     if not_equal {
         let bang = |t: &[Tok]| t.iter().filter(|t| **t == Tok::Op("!=".into())).count();
@@ -653,6 +673,83 @@ fn expand_stars(toks: &[Tok], schema: &Schema) -> Option<(Vec<Tok>, usize)> {
         }
     }
     Some((out, n))
+}
+
+/// `unqualified-column` (D79): a bare column name in a select list of Rails'
+/// (`SELECT id FROM "users"`) is the column of the one table that select reads,
+/// written as loco-orm qualifies it. It holds only where the name cannot mean
+/// anything else: the select's `FROM` is exactly one schema table, with no join,
+/// and that table has a column of that name. Returns the rewritten tokens and how
+/// many names were qualified.
+fn qualify_columns(toks: &[Tok], schema: &Schema) -> (Vec<Tok>, usize) {
+    let mut out = Vec::with_capacity(toks.len());
+    let mut n = 0;
+    for (i, t) in toks.iter().enumerate() {
+        let column = (|| {
+            let Tok::Word(name) = t else { return None };
+            let prev = toks.get(i.checked_sub(1)?)?;
+            let next = toks.get(i + 1)?;
+            if !(word(prev, "SELECT") || op(prev, ",")) || !(word(next, "FROM") || op(next, ",")) {
+                return None;
+            }
+            let tables = from_tables(toks, i + 1)?;
+            let [(table, q)] = tables.as_slice() else {
+                return None;
+            };
+            let (column, _) = schema
+                .columns(table)?
+                .iter()
+                .find(|(c, _)| c.eq_ignore_ascii_case(name))?;
+            Some((q.clone(), column.clone()))
+        })();
+        if let Some((q, column)) = column {
+            n += 1;
+            out.extend([Tok::Ident(q), Tok::Op(".".into()), Tok::Ident(column)]);
+        } else {
+            out.push(t.clone());
+        }
+    }
+    (out, n)
+}
+
+/// `exists-select-list` (D79): `EXISTS (SELECT <list> FROM …)` is true when the
+/// subquery returns a row, whatever `<list>` is, so the list is dropped on both
+/// sides. Returns the rewritten tokens and the lists dropped; the reason holds only
+/// when the two sides' lists differ.
+fn drop_exists_lists(toks: &[Tok]) -> (Vec<Tok>, Vec<Vec<Tok>>) {
+    let mut out = Vec::with_capacity(toks.len());
+    let mut n = Vec::new();
+    let mut i = 0;
+    while let Some(t) = toks.get(i) {
+        out.push(t.clone());
+        i += 1;
+        let opens = word(t, "EXISTS")
+            && toks.get(i).is_some_and(|t| op(t, "("))
+            && toks.get(i + 1).is_some_and(|t| word(t, "SELECT"));
+        if !opens {
+            continue;
+        }
+        // The end of the list: the `FROM` of this select, outside any parentheses.
+        let mut depth = 0usize;
+        let mut end = None;
+        for (j, t) in toks.iter().enumerate().skip(i + 2) {
+            if op(t, "(") {
+                depth += 1;
+            } else if op(t, ")") {
+                let Some(d) = depth.checked_sub(1) else { break };
+                depth = d;
+            } else if depth == 0 && word(t, "FROM") {
+                end = Some(j);
+                break;
+            }
+        }
+        if let Some(end) = end {
+            out.extend([toks[i].clone(), toks[i + 1].clone()]);
+            n.push(toks[i + 2..end].to_vec());
+            i = end;
+        }
+    }
+    (out, n)
 }
 
 /// `not-equal-spelling`: `!=` and `<>` are one operator; fold to `<>`.
@@ -1075,6 +1172,56 @@ mod tests {
         assert_eq!(class("products", "price"), Some(TypeClass::Other));
         let ar = Schema::active_record();
         assert!(ar.columns("accounts").is_some_and(|c| c[0].0 == "id"));
+    }
+
+    #[test]
+    fn unqualified_column_and_exists_list() {
+        let s = Schema::arel();
+        let holds = |r: &str, l: &str, reason: &str| {
+            reason_holds(
+                reason,
+                &tokens(r),
+                &tokens(l),
+                &[],
+                is_fragment(&tokens(r)),
+                s,
+            )
+        };
+        let r = "SELECT id FROM \"users\" WHERE \"users\".\"name\" = 'a'";
+        let l = "SELECT \"users\".\"id\" FROM \"users\" WHERE \"users\".\"name\" = 'a'";
+        assert_eq!(holds(r, l, "unqualified-column"), Some(true));
+        // Another column, a name the table lacks, or a join: not the same column.
+        let other = l.replace("\"users\".\"id\"", "\"users\".\"age\"");
+        assert_eq!(holds(r, &other, "unqualified-column"), Some(false));
+        let missing = "SELECT nope FROM \"users\"";
+        assert_eq!(
+            holds(
+                missing,
+                "SELECT \"users\".\"nope\" FROM \"users\"",
+                "unqualified-column"
+            ),
+            Some(false)
+        );
+        let joined = "SELECT id FROM \"users\" INNER JOIN \"photos\" ON 1 = 1";
+        let joined_l = "SELECT \"users\".\"id\" FROM \"users\" INNER JOIN \"photos\" ON 1 = 1";
+        assert_eq!(holds(joined, joined_l, "unqualified-column"), Some(false));
+        // Named where nothing is bare: does not hold.
+        assert_eq!(holds(l, l, "unqualified-column"), Some(false));
+
+        let r = "SELECT EXISTS (SELECT * FROM \"users\")";
+        let l = "SELECT EXISTS (SELECT 1 FROM \"users\")";
+        assert_eq!(holds(r, l, "exists-select-list"), Some(true));
+        // Only the list of the EXISTS subquery is dropped.
+        let filtered = "SELECT EXISTS (SELECT 1 FROM \"users\" WHERE \"users\".\"id\" = 1)";
+        assert_eq!(holds(r, filtered, "exists-select-list"), Some(false));
+        let other = "SELECT EXISTS (SELECT 1 FROM \"photos\")";
+        assert_eq!(holds(r, other, "exists-select-list"), Some(false));
+        let plain = "SELECT * FROM \"users\"";
+        assert_eq!(
+            holds(plain, "SELECT 1 FROM \"users\"", "exists-select-list"),
+            Some(false)
+        );
+        assert_eq!(holds(l, l, "exists-select-list"), Some(false));
     }
 
     #[test]
