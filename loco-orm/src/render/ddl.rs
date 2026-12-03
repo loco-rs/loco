@@ -384,13 +384,22 @@ fn create_index(index: &IndexDef, dialect: Dialect) -> Result<String> {
     if let (Some(method), true) = (&index.using, pg) {
         let _ = write!(sql, " USING {method}");
     }
-    match &index.expression {
-        Some(expression) => {
-            let _ = write!(sql, " ({expression})");
-        }
-        None => {
-            let _ = write!(sql, " ({})", quote_list(&index.columns));
-        }
+    if let Some(expression) = &index.expression {
+        let _ = write!(sql, " ({expression})");
+    } else {
+        // `lengths` is never rendered: Rails uses it on MySQL only (D76.4).
+        let columns: Vec<String> = index
+            .columns
+            .iter()
+            .map(|c| {
+                if index.desc.contains(c) {
+                    format!("{} DESC", quote(c))
+                } else {
+                    quote(c)
+                }
+            })
+            .collect();
+        let _ = write!(sql, " ({})", columns.join(", "));
     }
     if index.nulls_not_distinct {
         if !pg {
@@ -719,6 +728,8 @@ mod tests {
             nulls_not_distinct: false,
             concurrently: false,
             using: None,
+            desc: Vec::new(),
+            lengths: Vec::new(),
         };
         let ops = [
             DdlOp::CreateTable {

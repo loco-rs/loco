@@ -129,8 +129,15 @@ primary key), `t.timestamps()` (`created_at` and `updated_at`), `t.soft_delete()
 `t.references("author_id", "authors")` adds the key column (`bigint`, or `uuid`
 with `.uuid()`), an index and a foreign key, and returns a `ReferenceBuilder`:
 `.null()`, `.on_delete(OnDelete::Cascade)`, `.on_update(..)`, `.deferrable()`,
-`.name(..)` for the constraint and `.index(false)` to skip the index. `OnDelete` is
-`Restrict`, `Cascade`, `SetNull`, `NoAction` or `SetDefault`.
+`.name(..)` for the constraint, `.index(false)` to skip the index and
+`.foreign_key(false)` to skip the constraint (the column and its index stay).
+`OnDelete` is `Restrict`, `Cascade`, `SetNull`, `NoAction` or `SetDefault`.
+
+**Differs from Rails.** Rails' `t.references` and `add_reference` add no foreign key
+unless given `foreign_key: true`. Loco adds one by default, because an integer column
+that names another table's rows should be checked by the database. Write
+`.foreign_key(false)` for Rails' default, for example a column that points into
+another database or one filled before its parent rows exist.
 
 `t.morph("imageable")` adds `imageable_type` and `imageable_id` and an index on both.
 On an existing table: `s.add_reference(table, name, ref_table)` and
@@ -173,6 +180,26 @@ partial index, `.expression("lower(email)")`, `.nulls_not_distinct()`, `.using("
 and `.concurrently()` (§6.3). `columns` is anything that implements `Columns`: one
 name, an array, a slice or a vector of names.
 
+`.desc(column)` sorts that column descending (Rails `order: { column: :desc }`), on
+both databases; the other columns stay ascending. `.length(column, n)` is Rails'
+`length: { column: n }` prefix length. Rails uses it on MySQL only and ignores it on
+PostgreSQL and SQLite, and Loco does the same: the length is recorded (`Schema::recorded`,
+§4.4) but not part of the SQL. Naming a column that is not in the index is a
+configuration error.
+
+```rust
+# use loco_orm::migrate::prelude::*;
+# fn f(s: &mut Schema) {
+s.add_index("books", ["author", "published_on"])
+    .desc("published_on")
+    .length("author", 10)
+    .where_("published_on IS NOT NULL");
+# }
+```
+
+creates `idx_books_author_published_on` on `("author", "published_on" DESC)`, only for
+rows with a `published_on`.
+
 `t.check(name, sql)` and `s.add_check(table, name, sql)` add a named `CHECK`;
 `s.remove_check(table, name, sql)` takes the expression so it can be put back.
 `t.foreign_key(columns, ref_table, ref_columns)` and `s.add_foreign_key(..)` return a
@@ -182,8 +209,34 @@ name, an array, a slice or a vector of names.
 ### 3.7 Changing tables
 
 `s.change_table("books", |t| …)` gives the same `TableBuilder`, plus `t.remove(name)`,
-`t.rename(from, to)` and `t.remove_index(columns)`. Each call is recorded as its own
-operation, in order (`s.operations()` lists them). Outside a block:
+`t.rename(from, to)`, `t.remove_index(columns)` and the three column changes of §3.8:
+`t.change(column, |c| …)` (with `.from(|c| …)` to make it reversible),
+`t.change_default(column, from, to)` and `t.change_null(column, nullable)` (with
+`.backfill(value)`). Each call is recorded as its own operation, in order
+(`s.operations()` lists them):
+
+```rust
+# use loco_orm::migrate::prelude::*;
+# fn f(s: &mut Schema) {
+s.change_table("books", |t| {
+    t.change("isbn", |c| {
+        c.string().limit(20);
+    })
+    .from(|c| {
+        c.string().limit(13);
+    });
+    t.change_default("pages", 0, 1);
+    t.change_null("title", false).backfill("untitled".to_owned());
+    t.references("shelf_id", "shelves").null().foreign_key(false);
+    t.index(["author", "published_on"])
+        .desc("published_on")
+        .where_("published_on IS NOT NULL");
+});
+# }
+```
+
+Using `change`, `change_default` or `change_null` in `create_table` is a configuration
+error. On SQLite the three go through the table rebuild of §8.3. Outside a block:
 `s.rename_table`, `s.add_column`, `s.remove_column`, `s.remove_column_with` (which
 takes the column's definition so it can be put back), `s.rename_column`,
 `s.drop_table` and `s.drop_table_with` (which takes the table's definition).
@@ -191,8 +244,13 @@ takes the column's definition so it can be put back), `s.rename_column`,
 ### 3.8 Changing columns
 
 `s.change_null(table, column, false)` makes a column `NOT NULL`;
-`.backfill(value)` on the `ChangeNullBuilder` first replaces the `NULL`s.
-`s.change_default(table, column, from, to)` changes the default.
+`.backfill(value)` on the `ChangeNullBuilder` first replaces the `NULL`s. As in Rails'
+`change_column_null(table, column, true, value)`, a backfill given with `true` is used
+when the change is reverted, which makes the column `NOT NULL` again.
+`s.change_default(table, column, from, to)` changes the default. It always takes both
+values, so it is always reversible; Rails' irreversible
+`change_column_default(table, column, value)` form does not exist and does not
+compile.
 `s.change_column(table, column, |c| …)` changes the type and options; it is
 irreversible unless the `ChangeColumnBuilder` is told the previous definition:
 
@@ -260,6 +318,33 @@ A migration that only writes `up` is irreversible: its `down` is
 `s.revert(|s| …)` records the inverse of what the closure describes, so a later
 migration can undo an earlier one by repeating its body.
 
+### 4.4 Inspecting recorded operations
+
+`s.recorded()` returns the recorded operations with their arguments, as a
+`RecordedOp` per operation, in the order `s.operations()` lists them (Rails'
+`CommandRecorder#commands`). Inside `revert` each one is recorded as its inverse:
+
+```rust
+# use loco_orm::migrate::prelude::*;
+# use loco_orm::migrate::RecordedOp;
+let mut s = Schema::new();
+s.revert(|s| s.rename_table("books", "volumes"));
+assert_eq!(
+    s.recorded(),
+    [RecordedOp::RenameTable { from: "volumes".to_owned(), to: "books".to_owned() }]
+);
+```
+
+`Migrations::recorded(version, direction)` gives the same list for one migration.
+`RecordedOp::verb()` is the operation's name (`rename_table`), and an operation with no
+inverse is `RecordedOp::Irreversible(op)` (`is_irreversible()`), so a revert of
+`t.remove("name")` shows which column it could not put back. The arguments are plain
+data: a `CreateTable` carries a `TableSpec` (its `ColumnSpec`s, with a `ColumnType`
+each, `IndexSpec`s, `ForeignKeySpec`s and `CheckSpec`s; `column(name)` finds one), and
+`add_reference` carries a `ReferenceSpec` whose `foreign_key` is `None` after
+`.foreign_key(false)`. `s.recorded()` returns a new `Vec` because builders are read
+when it is called; changing a `RecordedOp` changes nothing in the migration.
+
 ## 5. Running migrations
 
 ```rust
@@ -294,6 +379,23 @@ In a Loco app: `cargo loco db migrate`, `cargo loco db rollback`,
 but no longer in the code). A missing version does not block `up`; reverting one is
 `Error::Configuration`. A version merged late, lower than ones already applied, runs
 on the next `up`.
+
+`current_version()` is Rails' `current_version`: the highest version applied, or
+`None` before the first migration. A `Dirty` version (§6.2) does not count; a
+`Missing` one does, because it is applied. A version is an `i64`
+(`20260101120000`).
+
+```rust
+# use loco_orm::prelude::*;
+# use loco_orm::migrate::{Migrations, Migrator};
+# async fn run(db: &Db, all: Migrations) -> Result<()> {
+let migrator = Migrator::new(db, all);
+migrator.up().await?;
+if let Some(version) = migrator.current_version().await? {
+    println!("schema at {version}");
+}
+# Ok(()) }
+```
 
 ### 5.2 Changing the output
 

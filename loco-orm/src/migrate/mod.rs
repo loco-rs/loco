@@ -18,6 +18,7 @@
 
 mod catalog;
 mod drift;
+mod recorded;
 mod runner;
 mod schema;
 
@@ -27,6 +28,10 @@ use crate::ast::ddl::DdlOp;
 use crate::error::{Dialect, Error, Result};
 
 pub use drift::{Drift, DriftKind};
+pub use recorded::{
+    CheckSpec, ColumnSpec, ColumnType, ForeignKeySpec, IndexSpec, RecordedOp, ReferenceSpec,
+    TableSpec,
+};
 pub use runner::{Applied, Event, Mark, Migrator, State, Status};
 pub use schema::{
     ChangeColumnBuilder, ChangeNullBuilder, Collation, ColumnBuilder, Columns, DefaultValue,
@@ -180,16 +185,29 @@ impl Migrations {
 
     /// The recorded operations of one migration (`add_column posts.title`, …).
     pub fn operations(&self, version: i64, direction: Direction) -> Result<Vec<String>> {
-        let entry = self
-            .entries
-            .iter()
-            .find(|e| e.version == version)
-            .ok_or_else(|| Error::Configuration(format!("no migration {version}")))?;
-        Ok(entry
+        Ok(self
+            .entry(version)?
             .record(direction)?
             .iter()
             .map(Op::description)
             .collect())
+    }
+
+    /// The recorded operations of one migration with their arguments (D76.1).
+    pub fn recorded(&self, version: i64, direction: Direction) -> Result<Vec<RecordedOp>> {
+        Ok(self
+            .entry(version)?
+            .record(direction)?
+            .into_iter()
+            .map(|op| op.recorded)
+            .collect())
+    }
+
+    fn entry(&self, version: i64) -> Result<&Entry> {
+        self.entries
+            .iter()
+            .find(|e| e.version == version)
+            .ok_or_else(|| Error::Configuration(format!("no migration {version}")))
     }
 
     fn sorted(&self) -> Result<Vec<&Entry>> {

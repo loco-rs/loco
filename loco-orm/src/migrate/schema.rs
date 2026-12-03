@@ -7,6 +7,10 @@ use crate::ast::ddl::{
     IndexDef, TableDef,
 };
 use crate::error::Dialect;
+
+use super::recorded::{
+    ColumnSpec, ForeignKeySpec, IndexSpec, RecordedOp, ReferenceSpec, TableSpec,
+};
 use crate::render::ddl::short_name;
 use crate::types::{Bind, SqlType};
 
@@ -113,10 +117,11 @@ impl Columns for Vec<String> {
 /// One recorded operation and how to invert it (§10.2).
 #[derive(Clone, Debug)]
 pub struct Op {
-    pub verb: &'static str,
+    /// The operation with its arguments (D76.1); its verb starts the description.
+    pub recorded: RecordedOp,
     pub target: String,
     pub steps: Vec<DdlOp>,
-    pub inverse: Option<(&'static str, Vec<DdlOp>)>,
+    pub inverse: Option<(RecordedOp, Vec<DdlOp>)>,
     /// The inverse of an operation that has none: running it fails before any
     /// statement with `Error::Irreversible`.
     pub irreversible: bool,
@@ -126,13 +131,13 @@ pub struct Op {
 
 impl Op {
     fn new(
-        verb: &'static str,
+        recorded: RecordedOp,
         target: impl Into<String>,
         steps: Vec<DdlOp>,
-        inverse: Option<(&'static str, Vec<DdlOp>)>,
+        inverse: Option<(RecordedOp, Vec<DdlOp>)>,
     ) -> Self {
         Self {
-            verb,
+            recorded,
             target: target.into(),
             steps,
             inverse,
@@ -142,21 +147,24 @@ impl Op {
     }
 
     pub fn description(&self) -> String {
-        format!("{} {}", self.verb, self.target)
+        format!("{} {}", self.recorded.verb(), self.target)
     }
 
     fn invert(&self) -> Self {
         match &self.inverse {
-            Some((verb, steps)) if !self.irreversible => Self {
-                verb,
+            Some((recorded, steps)) if !self.irreversible => Self {
+                recorded: recorded.clone(),
                 target: self.target.clone(),
                 steps: steps.clone(),
-                inverse: Some((self.verb, self.steps.clone())),
+                inverse: Some((self.recorded.clone(), self.steps.clone())),
                 irreversible: false,
                 only: self.only,
             },
             _ => Self {
-                verb: self.verb,
+                recorded: match &self.recorded {
+                    RecordedOp::Irreversible(op) => RecordedOp::Irreversible(op.clone()),
+                    other => RecordedOp::Irreversible(Box::new(other.clone())),
+                },
                 target: self.target.clone(),
                 steps: Vec::new(),
                 inverse: None,
@@ -438,6 +446,8 @@ impl ColumnBuilder {
                 nulls_not_distinct: false,
                 concurrently: false,
                 using: None,
+                desc: Vec::new(),
+                lengths: Vec::new(),
             };
             def.name = default_index_name(table, &def);
             def
@@ -470,6 +480,8 @@ impl IndexBuilder {
                 nulls_not_distinct: false,
                 concurrently: false,
                 using: None,
+                desc: Vec::new(),
+                lengths: Vec::new(),
             },
             named: false,
         }
@@ -518,8 +530,34 @@ impl IndexBuilder {
         self
     }
 
-    fn finish(&self) -> IndexDef {
+    /// Sort `column` descending in the index (Rails `order: { column: :desc }`); the
+    /// other columns stay ascending. Both dialects.
+    pub fn desc(&mut self, column: &str) -> &mut Self {
+        if !self.def.desc.iter().any(|c| c == column) {
+            self.def.desc.push(column.to_owned());
+        }
+        self
+    }
+
+    /// A prefix length for `column` (Rails `length: { column: n }`). MySQL is the
+    /// only database that uses one; Rails ignores it on PostgreSQL and SQLite, and so
+    /// does Loco: it is recorded (`Schema::recorded()`) but not rendered (D76.4).
+    pub fn length(&mut self, column: &str, length: u32) -> &mut Self {
+        self.def.lengths.retain(|(c, _)| c != column);
+        self.def.lengths.push((column.to_owned(), length));
+        self
+    }
+
+    fn finish(&self, errors: &mut Vec<String>) -> IndexDef {
         let mut def = self.def.clone();
+        for column in def.desc.iter().chain(def.lengths.iter().map(|(c, _)| c)) {
+            if !def.columns.contains(column) {
+                errors.push(format!(
+                    "index on {}: desc/length names `{column}`, which is not one of its columns",
+                    def.table
+                ));
+            }
+        }
         if !self.named {
             def.name = default_index_name(&def.table, &def);
         }
@@ -591,7 +629,9 @@ impl ForeignKeyBuilder {
 pub struct ReferenceBuilder {
     column: ColumnBuilder,
     fk: ForeignKeyBuilder,
+    ref_table: String,
     index: bool,
+    foreign_key: bool,
 }
 
 impl ReferenceBuilder {
@@ -604,7 +644,9 @@ impl ReferenceBuilder {
                 ref_table,
                 vec!["id".to_owned()],
             ),
+            ref_table: ref_table.to_owned(),
             index: true,
+            foreign_key: true,
         }
     }
 
@@ -644,18 +686,30 @@ impl ReferenceBuilder {
         self
     }
 
+    /// Whether the column gets a foreign key constraint (default `true`, SPEC §10.3;
+    /// Rails defaults to `false`, D76.3). `foreign_key(false)` keeps the column and
+    /// its index only.
+    pub const fn foreign_key(&mut self, foreign_key: bool) -> &mut Self {
+        self.foreign_key = foreign_key;
+        self
+    }
+
     /// A `uuid` reference, for a table keyed by `uuid_id()`.
     pub fn uuid(&mut self) -> &mut Self {
         self.column.uuid();
         self
     }
 
-    fn finish(&self, errors: &mut Vec<String>) -> (ColumnDef, Option<IndexDef>, ForeignKeyDef) {
-        let fk = self.fk.finish();
-        let (column, _) = self.column.finish(&fk.table, errors);
+    fn finish(
+        &self,
+        errors: &mut Vec<String>,
+    ) -> (ColumnDef, Option<IndexDef>, Option<ForeignKeyDef>) {
+        let table = &self.fk.def.table;
+        let (column, _) = self.column.finish(table, errors);
         let index = self
             .index
-            .then(|| IndexBuilder::new(&fk.table, vec![column.name.clone()]).finish());
+            .then(|| IndexBuilder::new(table, vec![column.name.clone()]).finish(errors));
+        let fk = self.foreign_key.then(|| self.fk.finish());
         (column, index, fk)
     }
 }
@@ -673,6 +727,9 @@ enum TableItem {
     Check(String, String),
     Remove(String),
     Rename(String, String),
+    Change(usize),
+    Null(usize),
+    Default(String, DefaultValue, DefaultValue),
 }
 
 /// The block of `create_table`, `create_join_table`, `drop_table_with` and
@@ -685,6 +742,8 @@ pub struct TableBuilder {
     references: Vec<ReferenceBuilder>,
     indexes: Vec<IndexBuilder>,
     foreign_keys: Vec<ForeignKeyBuilder>,
+    changes: Vec<ChangeColumnBuilder>,
+    nulls: Vec<ChangeNullBuilder>,
     primary_key: Vec<String>,
     items: Vec<TableItem>,
     errors: Vec<String>,
@@ -699,6 +758,8 @@ impl TableBuilder {
             references: Vec::new(),
             indexes: Vec::new(),
             foreign_keys: Vec::new(),
+            changes: Vec::new(),
+            nulls: Vec::new(),
             primary_key: Vec::new(),
             items: Vec::new(),
             errors: Vec::new(),
@@ -874,6 +935,42 @@ impl TableBuilder {
         self.push_index(columns.__columns(), true)
     }
 
+    /// `change_table` only: change a column's type and options (Rails `t.change`),
+    /// as `Schema::change_column`. Irreversible unless `.from(|c| …)` is given.
+    pub fn change(
+        &mut self,
+        name: &str,
+        f: impl FnOnce(&mut ColumnBuilder),
+    ) -> &mut ChangeColumnBuilder {
+        let at = self.changes.len();
+        self.changes
+            .push(ChangeColumnBuilder::new(&self.name, name, f));
+        self.items.push(TableItem::Change(at));
+        &mut self.changes[at]
+    }
+
+    /// `change_table` only: make a column nullable (`true`) or NOT NULL (`false`), as
+    /// `Schema::change_null`; inverse the opposite.
+    pub fn change_null(&mut self, name: &str, nullable: bool) -> &mut ChangeNullBuilder {
+        let at = self.nulls.len();
+        self.nulls
+            .push(ChangeNullBuilder::new(&self.name, name, nullable));
+        self.items.push(TableItem::Null(at));
+        &mut self.nulls[at]
+    }
+
+    /// `change_table` only: change a column's default from `from` to `to`, as
+    /// `Schema::change_default`; reversible because both are given.
+    pub fn change_default(
+        &mut self,
+        name: &str,
+        from: impl Into<DefaultValue>,
+        to: impl Into<DefaultValue>,
+    ) {
+        self.items
+            .push(TableItem::Default(name.to_owned(), from.into(), to.into()));
+    }
+
     fn definition(&self, errors: &mut Vec<String>) -> (TableDef, Vec<IndexDef>) {
         errors.extend(self.errors.iter().cloned());
         let mut def = TableDef {
@@ -895,17 +992,23 @@ impl TableBuilder {
                     let (column, index, fk) = self.references[*i].finish(errors);
                     def.columns.push(column);
                     indexes.extend(index);
-                    def.foreign_keys.push(fk);
+                    def.foreign_keys.extend(fk);
                 }
-                TableItem::Index(i) => indexes.push(self.indexes[*i].finish()),
+                TableItem::Index(i) => indexes.push(self.indexes[*i].finish(errors)),
                 TableItem::ForeignKey(i) => def.foreign_keys.push(self.foreign_keys[*i].finish()),
                 TableItem::Check(name, sql) => def.checks.push(CheckDef {
                     name: check_name(&self.name, name),
                     sql: sql.clone(),
                 }),
-                TableItem::RemoveIndex(_) | TableItem::Remove(_) | TableItem::Rename(..) => {
+                TableItem::RemoveIndex(_)
+                | TableItem::Remove(_)
+                | TableItem::Rename(..)
+                | TableItem::Change(_)
+                | TableItem::Null(_)
+                | TableItem::Default(..) => {
                     errors.push(format!(
-                        "create_table {}: remove, rename and remove_index are for change_table",
+                        "create_table {}: remove, rename, remove_index, change, change_null and \
+                         change_default are for change_table",
                         self.name
                     ));
                 }
@@ -925,23 +1028,19 @@ impl TableBuilder {
                     add_column_op(table, column, index)
                 }
                 TableItem::Reference(i) => {
-                    let (column, index, fk) = self.references[*i].finish(errors);
-                    reference_op(table, column, index, fk, true)
+                    let reference = &self.references[*i];
+                    let (column, index, fk) = reference.finish(errors);
+                    reference_op(table, column, index, fk, &reference.ref_table, true)
                 }
-                TableItem::Index(i) => index_op(self.indexes[*i].finish(), true),
-                TableItem::RemoveIndex(i) => index_op(self.indexes[*i].finish(), false),
+                TableItem::Index(i) => index_op(self.indexes[*i].finish(errors), true),
+                TableItem::RemoveIndex(i) => index_op(self.indexes[*i].finish(errors), false),
                 TableItem::ForeignKey(i) => fk_op(self.foreign_keys[*i].finish(), true),
                 TableItem::Check(name, sql) => check_op(table, name, sql, true),
-                TableItem::Remove(name) => Op::new(
-                    "remove_column",
-                    format!("{table}.{name}"),
-                    vec![DdlOp::RemoveColumn {
-                        table: table.to_owned(),
-                        name: name.clone(),
-                    }],
-                    None,
-                ),
+                TableItem::Remove(name) => remove_column_op(table, name),
                 TableItem::Rename(from, to) => rename_column_op(table, from, to),
+                TableItem::Change(i) => self.changes[*i].op(errors),
+                TableItem::Null(i) => self.nulls[*i].op(),
+                TableItem::Default(name, from, to) => change_default_op(table, name, from, to),
             });
         }
         ops
@@ -950,6 +1049,8 @@ impl TableBuilder {
 
 fn add_column_op(table: &str, column: ColumnDef, index: Option<IndexDef>) -> Op {
     let target = format!("{table}.{}", column.name);
+    let spec = ColumnSpec::of(&column);
+    let index_spec = index.as_ref().map(IndexSpec::of);
     let name = column.name.clone();
     let mut steps = vec![DdlOp::AddColumn {
         table: table.to_owned(),
@@ -962,13 +1063,42 @@ fn add_column_op(table: &str, column: ColumnDef, index: Option<IndexDef>) -> Op 
     }
     inverse.push(DdlOp::RemoveColumn {
         table: table.to_owned(),
-        name,
+        name: name.clone(),
     });
     Op::new(
-        "add_column",
+        RecordedOp::AddColumn {
+            table: table.to_owned(),
+            column: spec.clone(),
+            index: index_spec.clone(),
+        },
         target,
         steps,
-        Some(("remove_column", inverse)),
+        Some((
+            RecordedOp::RemoveColumn {
+                table: table.to_owned(),
+                name,
+                column: Some(spec),
+                index: index_spec,
+            },
+            inverse,
+        )),
+    )
+}
+
+fn remove_column_op(table: &str, name: &str) -> Op {
+    Op::new(
+        RecordedOp::RemoveColumn {
+            table: table.to_owned(),
+            name: name.to_owned(),
+            column: None,
+            index: None,
+        },
+        format!("{table}.{name}"),
+        vec![DdlOp::RemoveColumn {
+            table: table.to_owned(),
+            name: name.to_owned(),
+        }],
+        None,
     )
 }
 
@@ -976,78 +1106,80 @@ fn reference_op(
     table: &str,
     column: ColumnDef,
     index: Option<IndexDef>,
-    fk: ForeignKeyDef,
+    fk: Option<ForeignKeyDef>,
+    ref_table: &str,
     add: bool,
 ) -> Op {
     let target = format!("{table}.{}", column.name);
+    let spec = ReferenceSpec {
+        table: table.to_owned(),
+        column: ColumnSpec::of(&column),
+        ref_table: ref_table.to_owned(),
+        index: index.as_ref().map(IndexSpec::of),
+        foreign_key: fk.as_ref().map(ForeignKeySpec::of),
+    };
     let name = column.name.clone();
     let mut up = vec![DdlOp::AddColumn {
         table: table.to_owned(),
         column,
     }];
-    let mut down = vec![DdlOp::RemoveForeignKey(fk.clone())];
+    let mut down = Vec::new();
+    if let Some(fk) = &fk {
+        down.push(DdlOp::RemoveForeignKey(fk.clone()));
+    }
     if let Some(index) = index {
         up.push(DdlOp::AddIndex(index.clone()));
         down.push(DdlOp::RemoveIndex(index));
     }
-    up.push(DdlOp::AddForeignKey(fk));
+    if let Some(fk) = fk {
+        up.push(DdlOp::AddForeignKey(fk));
+    }
     down.push(DdlOp::RemoveColumn {
         table: table.to_owned(),
         name,
     });
+    let added = RecordedOp::AddReference(spec.clone());
+    let removed = RecordedOp::RemoveReference(spec);
     if add {
-        Op::new(
-            "add_reference",
-            target,
-            up,
-            Some(("remove_reference", down)),
-        )
+        Op::new(added, target, up, Some((removed, down)))
     } else {
-        Op::new(
-            "remove_reference",
-            target,
-            down,
-            Some(("add_reference", up)),
-        )
+        Op::new(removed, target, down, Some((added, up)))
     }
 }
 
 fn index_op(def: IndexDef, add: bool) -> Op {
     let target = format!("{}.{}", def.table, def.name);
-    if add {
-        Op::new(
-            "add_index",
-            target,
-            vec![DdlOp::AddIndex(def.clone())],
-            Some(("remove_index", vec![DdlOp::RemoveIndex(def)])),
-        )
+    let spec = IndexSpec::of(&def);
+    let added = (
+        RecordedOp::AddIndex(spec.clone()),
+        vec![DdlOp::AddIndex(def.clone())],
+    );
+    let removed = (RecordedOp::RemoveIndex(spec), vec![DdlOp::RemoveIndex(def)]);
+    let (this, inverse) = if add {
+        (added, removed)
     } else {
-        Op::new(
-            "remove_index",
-            target,
-            vec![DdlOp::RemoveIndex(def.clone())],
-            Some(("add_index", vec![DdlOp::AddIndex(def)])),
-        )
-    }
+        (removed, added)
+    };
+    Op::new(this.0, target, this.1, Some(inverse))
 }
 
 fn fk_op(def: ForeignKeyDef, add: bool) -> Op {
     let target = format!("{}.{}", def.table, def.name);
-    if add {
-        Op::new(
-            "add_foreign_key",
-            target,
-            vec![DdlOp::AddForeignKey(def.clone())],
-            Some(("remove_foreign_key", vec![DdlOp::RemoveForeignKey(def)])),
-        )
+    let spec = ForeignKeySpec::of(&def);
+    let added = (
+        RecordedOp::AddForeignKey(spec.clone()),
+        vec![DdlOp::AddForeignKey(def.clone())],
+    );
+    let removed = (
+        RecordedOp::RemoveForeignKey(spec),
+        vec![DdlOp::RemoveForeignKey(def)],
+    );
+    let (this, inverse) = if add {
+        (added, removed)
     } else {
-        Op::new(
-            "remove_foreign_key",
-            target,
-            vec![DdlOp::RemoveForeignKey(def.clone())],
-            Some(("add_foreign_key", vec![DdlOp::AddForeignKey(def)])),
-        )
-    }
+        (removed, added)
+    };
+    Op::new(this.0, target, this.1, Some(inverse))
 }
 
 fn check_op(table: &str, name: &str, sql: &str, add: bool) -> Op {
@@ -1056,48 +1188,82 @@ fn check_op(table: &str, name: &str, sql: &str, add: bool) -> Op {
         sql: sql.to_owned(),
     };
     let target = format!("{table}.{}", check.name);
-    let added = DdlOp::AddCheck {
-        table: table.to_owned(),
-        check: check.clone(),
-    };
-    let removed = DdlOp::RemoveCheck {
-        table: table.to_owned(),
-        check,
-    };
-    if add {
-        Op::new(
-            "add_check",
-            target,
-            vec![added],
-            Some(("remove_check", vec![removed])),
-        )
+    let added = (
+        RecordedOp::AddCheck {
+            table: table.to_owned(),
+            name: check.name.clone(),
+            sql: sql.to_owned(),
+        },
+        vec![DdlOp::AddCheck {
+            table: table.to_owned(),
+            check: check.clone(),
+        }],
+    );
+    let removed = (
+        RecordedOp::RemoveCheck {
+            table: table.to_owned(),
+            name: check.name.clone(),
+            sql: sql.to_owned(),
+        },
+        vec![DdlOp::RemoveCheck {
+            table: table.to_owned(),
+            check,
+        }],
+    );
+    let (this, inverse) = if add {
+        (added, removed)
     } else {
-        Op::new(
-            "remove_check",
-            target,
-            vec![removed],
-            Some(("add_check", vec![added])),
-        )
-    }
+        (removed, added)
+    };
+    Op::new(this.0, target, this.1, Some(inverse))
 }
 
 fn rename_column_op(table: &str, from: &str, to: &str) -> Op {
-    Op::new(
-        "rename_column",
-        format!("{table}.{from}"),
-        vec![DdlOp::RenameColumn {
-            table: table.to_owned(),
-            from: from.to_owned(),
-            to: to.to_owned(),
-        }],
-        Some((
-            "rename_column",
+    let rename = |from: &str, to: &str| {
+        (
+            RecordedOp::RenameColumn {
+                table: table.to_owned(),
+                from: from.to_owned(),
+                to: to.to_owned(),
+            },
             vec![DdlOp::RenameColumn {
                 table: table.to_owned(),
-                from: to.to_owned(),
-                to: from.to_owned(),
+                from: from.to_owned(),
+                to: to.to_owned(),
             }],
-        )),
+        )
+    };
+    let (recorded, steps) = rename(from, to);
+    Op::new(
+        recorded,
+        format!("{table}.{from}"),
+        steps,
+        Some(rename(to, from)),
+    )
+}
+
+fn change_default_op(table: &str, name: &str, from: &DefaultValue, to: &DefaultValue) -> Op {
+    let change = |from: &DefaultValue, to: &DefaultValue| {
+        (
+            RecordedOp::ChangeDefault {
+                table: table.to_owned(),
+                column: name.to_owned(),
+                from: from.clone(),
+                to: to.clone(),
+            },
+            vec![DdlOp::ChangeDefault {
+                table: table.to_owned(),
+                column: name.to_owned(),
+                to: to.0.clone(),
+            }],
+        )
+    };
+    let (recorded, steps) = change(from, to);
+    Op::new(
+        recorded,
+        format!("{table}.{name}"),
+        steps,
+        Some(change(to, from)),
     )
 }
 
@@ -1114,6 +1280,16 @@ pub struct ChangeColumnBuilder {
 }
 
 impl ChangeColumnBuilder {
+    fn new(table: &str, name: &str, f: impl FnOnce(&mut ColumnBuilder)) -> Self {
+        let mut to = ColumnBuilder::untyped(name);
+        f(&mut to);
+        Self {
+            table: table.to_owned(),
+            to,
+            from: None,
+        }
+    }
+
     /// The column as it was before, so the change can be reverted.
     pub fn from(&mut self, f: impl FnOnce(&mut ColumnBuilder)) -> &mut Self {
         let mut old = ColumnBuilder::untyped(&self.to.def.name);
@@ -1125,10 +1301,19 @@ impl ChangeColumnBuilder {
     fn op(&self, errors: &mut Vec<String>) -> Op {
         let (to, _) = self.to.finish(&self.table, errors);
         let target = format!("{}.{}", self.table, to.name);
-        let inverse = self.from.as_ref().map(|from| {
-            let (from, _) = from.finish(&self.table, errors);
+        let from = self
+            .from
+            .as_ref()
+            .map(|from| from.finish(&self.table, errors).0);
+        let to_spec = ColumnSpec::of(&to);
+        let from_spec = from.as_ref().map(ColumnSpec::of);
+        let inverse = from.map(|from| {
             (
-                "change_column",
+                RecordedOp::ChangeColumn {
+                    table: self.table.clone(),
+                    column: ColumnSpec::of(&from),
+                    from: Some(to_spec.clone()),
+                },
                 vec![DdlOp::ChangeColumn {
                     table: self.table.clone(),
                     column: from,
@@ -1136,7 +1321,11 @@ impl ChangeColumnBuilder {
             )
         });
         Op::new(
-            "change_column",
+            RecordedOp::ChangeColumn {
+                table: self.table.clone(),
+                column: to_spec,
+                from: from_spec,
+            },
             target,
             vec![DdlOp::ChangeColumn {
                 table: self.table.clone(),
@@ -1157,33 +1346,56 @@ pub struct ChangeNullBuilder {
 }
 
 impl ChangeNullBuilder {
-    /// Replace NULLs with `value` before the column becomes NOT NULL.
+    fn new(table: &str, column: &str, null: bool) -> Self {
+        Self {
+            table: table.to_owned(),
+            column: column.to_owned(),
+            null,
+            backfill: None,
+        }
+    }
+
+    /// Replace NULLs with `value` before the column becomes NOT NULL: on the way up
+    /// when `nullable` is `false`, on the way down when it is `true` (Rails'
+    /// `change_column_null(table, column, null, default)`).
     #[allow(clippy::needless_pass_by_value)]
     pub fn backfill(&mut self, value: impl SqlType) -> &mut Self {
         self.backfill = Some(value.to_bind());
         self
     }
 
-    fn op(&self) -> Op {
-        let step = |null| DdlOp::ChangeNull {
-            table: self.table.clone(),
-            column: self.column.clone(),
-            null,
-        };
+    fn direction(&self, null: bool) -> (RecordedOp, Vec<DdlOp>) {
         let mut steps = Vec::new();
-        if let (Some(value), false) = (&self.backfill, self.null) {
+        if let (Some(value), false) = (&self.backfill, null) {
             steps.push(DdlOp::Backfill {
                 table: self.table.clone(),
                 column: self.column.clone(),
                 value: value.clone(),
             });
         }
-        steps.push(step(self.null));
+        steps.push(DdlOp::ChangeNull {
+            table: self.table.clone(),
+            column: self.column.clone(),
+            null,
+        });
+        (
+            RecordedOp::ChangeNull {
+                table: self.table.clone(),
+                column: self.column.clone(),
+                null,
+                backfill: self.backfill.as_ref().and_then(Bind::to_value),
+            },
+            steps,
+        )
+    }
+
+    fn op(&self) -> Op {
+        let (recorded, steps) = self.direction(self.null);
         Op::new(
-            "change_null",
+            recorded,
             format!("{}.{}", self.table, self.column),
             steps,
-            Some(("change_null", vec![step(!self.null)])),
+            Some(self.direction(!self.null)),
         )
     }
 }
@@ -1193,7 +1405,7 @@ impl ChangeNullBuilder {
 
 #[derive(Clone, Debug)]
 enum Item {
-    Op(Op),
+    Op(Box<Op>),
     Index(usize, bool),
     ForeignKey(usize, bool),
     Reference(usize, bool),
@@ -1222,7 +1434,7 @@ impl Schema {
     }
 
     fn push(&mut self, op: Op) {
-        self.items.push(Item::Op(op));
+        self.items.push(Item::Op(Box::new(op)));
     }
 
     /// `create_table(name, |t| …)`; inverse `drop_table`.
@@ -1230,12 +1442,16 @@ impl Schema {
         let mut t = TableBuilder::new(name, false);
         f(&mut t);
         let (def, indexes) = t.definition(&mut self.errors);
+        let spec = TableSpec::of(&def, &indexes);
         self.push(Op::new(
-            "create_table",
+            RecordedOp::CreateTable(spec.clone()),
             name,
             vec![DdlOp::CreateTable { def, indexes }],
             Some((
-                "drop_table",
+                RecordedOp::DropTable {
+                    name: name.to_owned(),
+                    definition: Some(spec),
+                },
                 vec![DdlOp::DropTable {
                     name: name.to_owned(),
                 }],
@@ -1257,7 +1473,10 @@ impl Schema {
     /// Drop a table. Irreversible; `drop_table_with` is reversible.
     pub fn drop_table(&mut self, name: &str) {
         self.push(Op::new(
-            "drop_table",
+            RecordedOp::DropTable {
+                name: name.to_owned(),
+                definition: None,
+            },
             name,
             vec![DdlOp::DropTable {
                 name: name.to_owned(),
@@ -1271,27 +1490,40 @@ impl Schema {
         let mut t = TableBuilder::new(name, false);
         f(&mut t);
         let (def, indexes) = t.definition(&mut self.errors);
+        let spec = TableSpec::of(&def, &indexes);
         self.push(Op::new(
-            "drop_table",
+            RecordedOp::DropTable {
+                name: name.to_owned(),
+                definition: Some(spec.clone()),
+            },
             name,
             vec![DdlOp::DropTable {
                 name: name.to_owned(),
             }],
-            Some(("create_table", vec![DdlOp::CreateTable { def, indexes }])),
+            Some((
+                RecordedOp::CreateTable(spec),
+                vec![DdlOp::CreateTable { def, indexes }],
+            )),
         ));
     }
 
     /// Rename a table; inverse swapped.
     pub fn rename_table(&mut self, from: &str, to: &str) {
         self.push(Op::new(
-            "rename_table",
+            RecordedOp::RenameTable {
+                from: from.to_owned(),
+                to: to.to_owned(),
+            },
             from,
             vec![DdlOp::RenameTable {
                 from: from.to_owned(),
                 to: to.to_owned(),
             }],
             Some((
-                "rename_table",
+                RecordedOp::RenameTable {
+                    from: to.to_owned(),
+                    to: from.to_owned(),
+                },
                 vec![DdlOp::RenameTable {
                     from: to.to_owned(),
                     to: from.to_owned(),
@@ -1321,15 +1553,7 @@ impl Schema {
 
     /// Remove a column. Irreversible; `remove_column_with` is reversible.
     pub fn remove_column(&mut self, table: &str, name: &str) {
-        self.push(Op::new(
-            "remove_column",
-            format!("{table}.{name}"),
-            vec![DdlOp::RemoveColumn {
-                table: table.to_owned(),
-                name: name.to_owned(),
-            }],
-            None,
-        ));
+        self.push(remove_column_op(table, name));
     }
 
     /// Remove a column whose definition is given, so the removal can be reverted.
@@ -1359,14 +1583,8 @@ impl Schema {
         name: &str,
         f: impl FnOnce(&mut ColumnBuilder),
     ) -> &mut ChangeColumnBuilder {
-        let mut to = ColumnBuilder::untyped(name);
-        f(&mut to);
         let at = self.changes.len();
-        self.changes.push(ChangeColumnBuilder {
-            table: table.to_owned(),
-            to,
-            from: None,
-        });
+        self.changes.push(ChangeColumnBuilder::new(table, name, f));
         self.items.push(Item::Change(at));
         &mut self.changes[at]
     }
@@ -1379,12 +1597,8 @@ impl Schema {
         nullable: bool,
     ) -> &mut ChangeNullBuilder {
         let at = self.nulls.len();
-        self.nulls.push(ChangeNullBuilder {
-            table: table.to_owned(),
-            column: name.to_owned(),
-            null: nullable,
-            backfill: None,
-        });
+        self.nulls
+            .push(ChangeNullBuilder::new(table, name, nullable));
         self.items.push(Item::Null(at));
         &mut self.nulls[at]
     }
@@ -1397,17 +1611,7 @@ impl Schema {
         from: impl Into<DefaultValue>,
         to: impl Into<DefaultValue>,
     ) {
-        let step = |to: Option<DefaultDef>| DdlOp::ChangeDefault {
-            table: table.to_owned(),
-            column: name.to_owned(),
-            to,
-        };
-        self.push(Op::new(
-            "change_default",
-            format!("{table}.{name}"),
-            vec![step(to.into().0)],
-            Some(("change_default", vec![step(from.into().0)])),
-        ));
+        self.push(change_default_op(table, name, &from.into(), &to.into()));
     }
 
     /// An index on `columns`; inverse `remove_index`.
@@ -1537,7 +1741,10 @@ impl Schema {
     /// Add a value to an enum type. Irreversible (PostgreSQL cannot remove one).
     pub fn add_enum_value(&mut self, name: &str, value: &str) {
         self.push(Op::new(
-            "add_enum_value",
+            RecordedOp::AddEnumValue {
+                name: name.to_owned(),
+                value: value.to_owned(),
+            },
             format!("{name}.{value}"),
             vec![DdlOp::AddEnumValue {
                 name: name.to_owned(),
@@ -1560,7 +1767,10 @@ impl Schema {
     /// Raw SQL. Irreversible; `execute_with_down` is reversible.
     pub fn execute(&mut self, sql: &str) {
         self.push(Op::new(
-            "execute",
+            RecordedOp::Execute {
+                sql: sql.to_owned(),
+                down: None,
+            },
             sql,
             vec![DdlOp::Execute(sql.to_owned())],
             None,
@@ -1570,10 +1780,19 @@ impl Schema {
     /// Raw SQL with the SQL that undoes it.
     pub fn execute_with_down(&mut self, up_sql: &str, down_sql: &str) {
         self.push(Op::new(
-            "execute",
+            RecordedOp::Execute {
+                sql: up_sql.to_owned(),
+                down: Some(down_sql.to_owned()),
+            },
             up_sql,
             vec![DdlOp::Execute(up_sql.to_owned())],
-            Some(("execute", vec![DdlOp::Execute(down_sql.to_owned())])),
+            Some((
+                RecordedOp::Execute {
+                    sql: down_sql.to_owned(),
+                    down: Some(up_sql.to_owned()),
+                },
+                vec![DdlOp::Execute(down_sql.to_owned())],
+            )),
         ));
     }
 
@@ -1607,10 +1826,23 @@ impl Schema {
         self.finish().0.iter().map(Op::description).collect()
     }
 
+    /// The recorded operations with their arguments, in order (D76.1): the same list
+    /// as `operations()`, typed. Inside `revert` each operation is recorded as its
+    /// inverse (`rename_table(a, b)` as `RenameTable { from: b, to: a }`).
+    #[must_use]
+    pub fn recorded(&self) -> Vec<RecordedOp> {
+        self.finish().0.into_iter().map(|op| op.recorded).collect()
+    }
+
     /// What the default `Change::change` records: nothing to run, and no inverse, so
     /// a migration that defines only `up` fails `down` with `Error::Irreversible`.
     pub(crate) fn no_change(&mut self) {
-        self.push(Op::new("change", "(only up is defined)", Vec::new(), None));
+        self.push(Op::new(
+            RecordedOp::UpOnly,
+            "(only up is defined)",
+            Vec::new(),
+            None,
+        ));
     }
 
     pub(crate) fn finish(&self) -> (Vec<Op>, Vec<String>) {
@@ -1618,12 +1850,20 @@ impl Schema {
         let mut ops = Vec::with_capacity(self.items.len());
         for item in &self.items {
             ops.push(match item {
-                Item::Op(op) => op.clone(),
-                Item::Index(i, add) => index_op(self.indexes[*i].finish(), *add),
+                Item::Op(op) => (**op).clone(),
+                Item::Index(i, add) => index_op(self.indexes[*i].finish(&mut errors), *add),
                 Item::ForeignKey(i, add) => fk_op(self.foreign_keys[*i].finish(), *add),
                 Item::Reference(i, add) => {
-                    let (column, index, fk) = self.references[*i].finish(&mut errors);
-                    reference_op(&fk.table.clone(), column, index, fk, *add)
+                    let reference = &self.references[*i];
+                    let (column, index, fk) = reference.finish(&mut errors);
+                    reference_op(
+                        &reference.fk.def.table,
+                        column,
+                        index,
+                        fk,
+                        &reference.ref_table,
+                        *add,
+                    )
                 }
                 Item::Change(i) => self.changes[*i].op(&mut errors),
                 Item::Null(i) => self.nulls[*i].op(),
@@ -1643,6 +1883,14 @@ impl Schema {
 }
 
 fn enum_op(name: &str, values: Vec<String>, create: bool) -> Op {
+    let recorded_create = RecordedOp::CreateEnum {
+        name: name.to_owned(),
+        values: values.clone(),
+    };
+    let recorded_drop = RecordedOp::DropEnum {
+        name: name.to_owned(),
+        values: values.clone(),
+    };
     let created = DdlOp::CreateEnum {
         name: name.to_owned(),
         values,
@@ -1652,22 +1900,30 @@ fn enum_op(name: &str, values: Vec<String>, create: bool) -> Op {
     };
     if create {
         Op::new(
-            "create_enum",
+            recorded_create,
             name,
             vec![created],
-            Some(("drop_enum", vec![dropped])),
+            Some((recorded_drop, vec![dropped])),
         )
     } else {
         Op::new(
-            "drop_enum",
+            recorded_drop,
             name,
             vec![dropped],
-            Some(("create_enum", vec![created])),
+            Some((recorded_create, vec![created])),
         )
     }
 }
 
 fn view_op(name: &str, sql: &str, create: bool) -> Op {
+    let recorded_create = RecordedOp::CreateView {
+        name: name.to_owned(),
+        sql: sql.to_owned(),
+    };
+    let recorded_drop = RecordedOp::DropView {
+        name: name.to_owned(),
+        sql: sql.to_owned(),
+    };
     let created = DdlOp::CreateView {
         name: name.to_owned(),
         sql: sql.to_owned(),
@@ -1677,17 +1933,17 @@ fn view_op(name: &str, sql: &str, create: bool) -> Op {
     };
     if create {
         Op::new(
-            "create_view",
+            recorded_create,
             name,
             vec![created],
-            Some(("drop_view", vec![dropped])),
+            Some((recorded_drop, vec![dropped])),
         )
     } else {
         Op::new(
-            "drop_view",
+            recorded_drop,
             name,
             vec![dropped],
-            Some(("create_view", vec![created])),
+            Some((recorded_create, vec![created])),
         )
     }
 }

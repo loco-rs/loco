@@ -1,0 +1,381 @@
+//! Recorded operations with their arguments (D66 addendum, D76.1): what
+//! `Schema::recorded()` returns, so a test can assert that an operation — or its
+//! inverse — maps to a specific schema operation with specific arguments.
+
+use crate::ast::ddl::{
+    CheckDef, ColType, CollationDef, ColumnDef, FkAction, ForeignKeyDef, IndexDef, TableDef,
+};
+use crate::types::Value;
+
+use super::schema::{Collation, DefaultValue, OnDelete};
+
+/// A column's logical type as the migration named it (§10.3).
+#[derive(Clone, Debug, PartialEq, Eq)]
+#[non_exhaustive]
+pub enum ColumnType {
+    Boolean,
+    SmallInteger,
+    Integer,
+    BigInteger,
+    Float,
+    Double,
+    /// `numeric(precision, scale)`; `None` is unconstrained.
+    Decimal(Option<(u32, u32)>),
+    /// `varchar(limit)` (Rails `:string`, `t.string`); `None` is unbounded. Named
+    /// `Varchar`, not `String`: a public `String` variant would make rustc spell
+    /// `std::string::String` in full in every diagnostic of the crate.
+    Varchar(Option<u32>),
+    Char(u32),
+    Text,
+    Binary,
+    Date,
+    Time,
+    Timestamp,
+    DateTime,
+    Uuid,
+    Json,
+    EnumText(Vec<String>),
+    EnumInt(Vec<i16>),
+    EnumNative(String),
+    Array(Box<Self>),
+}
+
+impl ColumnType {
+    fn of(ty: &ColType) -> Self {
+        match ty {
+            ColType::Boolean => Self::Boolean,
+            ColType::SmallInt => Self::SmallInteger,
+            ColType::Integer => Self::Integer,
+            ColType::BigInt => Self::BigInteger,
+            ColType::Float => Self::Float,
+            ColType::Double => Self::Double,
+            ColType::Decimal(p) => Self::Decimal(*p),
+            ColType::String(n) => Self::Varchar(*n),
+            ColType::Char(n) => Self::Char(*n),
+            ColType::Text => Self::Text,
+            ColType::Binary => Self::Binary,
+            ColType::Date => Self::Date,
+            ColType::Time => Self::Time,
+            ColType::Timestamp => Self::Timestamp,
+            ColType::DateTime => Self::DateTime,
+            ColType::Uuid => Self::Uuid,
+            ColType::Json => Self::Json,
+            ColType::EnumText(v) => Self::EnumText(v.clone()),
+            ColType::EnumInt(v) => Self::EnumInt(v.clone()),
+            ColType::EnumNative { type_name, .. } => Self::EnumNative(type_name.clone()),
+            ColType::Array(e) => Self::Array(Box::new(Self::of(e))),
+        }
+    }
+}
+
+/// A column and its options.
+#[derive(Clone, Debug, PartialEq)]
+#[non_exhaustive]
+#[allow(clippy::struct_excessive_bools)]
+pub struct ColumnSpec {
+    pub name: String,
+    pub ty: ColumnType,
+    pub null: bool,
+    pub default: DefaultValue,
+    pub primary_key: bool,
+    pub unique: bool,
+    pub collation: Option<Collation>,
+    pub check: Option<String>,
+    pub comment: Option<String>,
+    pub generated: Option<String>,
+}
+
+impl ColumnSpec {
+    pub(crate) fn of(def: &ColumnDef) -> Self {
+        Self {
+            name: def.name.clone(),
+            ty: ColumnType::of(&def.ty),
+            null: def.null,
+            default: DefaultValue(def.default.clone()),
+            primary_key: def.primary_key,
+            unique: def.unique,
+            collation: def.collation.as_ref().map(|c| match c {
+                CollationDef::Binary => Collation::Binary,
+                CollationDef::NoCase => Collation::NoCase,
+                CollationDef::Named(n) => Collation::Named(n.clone()),
+            }),
+            check: def.check.clone(),
+            comment: def.comment.clone(),
+            generated: def.generated.clone(),
+        }
+    }
+}
+
+/// An index and its options.
+#[derive(Clone, Debug, PartialEq, Eq)]
+#[non_exhaustive]
+pub struct IndexSpec {
+    pub table: String,
+    pub name: String,
+    pub columns: Vec<String>,
+    pub expression: Option<String>,
+    pub unique: bool,
+    pub where_: Option<String>,
+    pub nulls_not_distinct: bool,
+    pub concurrently: bool,
+    pub using: Option<String>,
+    /// Columns sorted `DESC`.
+    pub desc: Vec<String>,
+    /// Per-column prefix lengths (recorded; MySQL-only, so not rendered).
+    pub lengths: Vec<(String, u32)>,
+}
+
+impl IndexSpec {
+    pub(crate) fn of(def: &IndexDef) -> Self {
+        Self {
+            table: def.table.clone(),
+            name: def.name.clone(),
+            columns: def.columns.clone(),
+            expression: def.expression.clone(),
+            unique: def.unique,
+            where_: def.where_.clone(),
+            nulls_not_distinct: def.nulls_not_distinct,
+            concurrently: def.concurrently,
+            using: def.using.clone(),
+            desc: def.desc.clone(),
+            lengths: def.lengths.clone(),
+        }
+    }
+}
+
+const fn on_delete(action: FkAction) -> OnDelete {
+    match action {
+        FkAction::Restrict => OnDelete::Restrict,
+        FkAction::Cascade => OnDelete::Cascade,
+        FkAction::SetNull => OnDelete::SetNull,
+        FkAction::NoAction => OnDelete::NoAction,
+        FkAction::SetDefault => OnDelete::SetDefault,
+    }
+}
+
+/// A foreign key and its options.
+#[derive(Clone, Debug, PartialEq, Eq)]
+#[non_exhaustive]
+pub struct ForeignKeySpec {
+    pub table: String,
+    pub name: String,
+    pub columns: Vec<String>,
+    pub ref_table: String,
+    pub ref_columns: Vec<String>,
+    pub on_delete: Option<OnDelete>,
+    pub on_update: Option<OnDelete>,
+    pub deferrable: bool,
+}
+
+impl ForeignKeySpec {
+    pub(crate) fn of(def: &ForeignKeyDef) -> Self {
+        Self {
+            table: def.table.clone(),
+            name: def.name.clone(),
+            columns: def.columns.clone(),
+            ref_table: def.ref_table.clone(),
+            ref_columns: def.ref_columns.clone(),
+            on_delete: def.on_delete.map(on_delete),
+            on_update: def.on_update.map(on_delete),
+            deferrable: def.deferrable,
+        }
+    }
+}
+
+/// A named table check.
+#[derive(Clone, Debug, PartialEq, Eq)]
+#[non_exhaustive]
+pub struct CheckSpec {
+    pub name: String,
+    pub sql: String,
+}
+
+/// A table: columns, composite key, foreign keys, checks and indexes.
+#[derive(Clone, Debug, PartialEq)]
+#[non_exhaustive]
+pub struct TableSpec {
+    pub name: String,
+    pub columns: Vec<ColumnSpec>,
+    pub primary_key: Vec<String>,
+    pub foreign_keys: Vec<ForeignKeySpec>,
+    pub checks: Vec<CheckSpec>,
+    pub indexes: Vec<IndexSpec>,
+}
+
+impl TableSpec {
+    pub(crate) fn of(def: &TableDef, indexes: &[IndexDef]) -> Self {
+        Self {
+            name: def.name.clone(),
+            columns: def.columns.iter().map(ColumnSpec::of).collect(),
+            primary_key: def.primary_key.clone(),
+            foreign_keys: def.foreign_keys.iter().map(ForeignKeySpec::of).collect(),
+            checks: def
+                .checks
+                .iter()
+                .map(|c: &CheckDef| CheckSpec {
+                    name: c.name.clone(),
+                    sql: c.sql.clone(),
+                })
+                .collect(),
+            indexes: indexes.iter().map(IndexSpec::of).collect(),
+        }
+    }
+
+    /// The column called `name`.
+    #[must_use]
+    pub fn column(&self, name: &str) -> Option<&ColumnSpec> {
+        self.columns.iter().find(|c| c.name == name)
+    }
+}
+
+/// A reference: its column, index (unless `index(false)`) and foreign key (unless
+/// `foreign_key(false)`).
+#[derive(Clone, Debug, PartialEq)]
+#[non_exhaustive]
+pub struct ReferenceSpec {
+    pub table: String,
+    pub column: ColumnSpec,
+    pub ref_table: String,
+    pub index: Option<IndexSpec>,
+    pub foreign_key: Option<ForeignKeySpec>,
+}
+
+/// One recorded operation with its arguments. An inverted operation is recorded as
+/// the operation it becomes (`rename_table(a, b)` inverts to `RenameTable { from: b,
+/// to: a }`); an operation with no inverse becomes `Irreversible`.
+#[derive(Clone, Debug, PartialEq)]
+#[non_exhaustive]
+pub enum RecordedOp {
+    CreateTable(TableSpec),
+    /// `definition` is given by `drop_table_with`.
+    DropTable {
+        name: String,
+        definition: Option<TableSpec>,
+    },
+    RenameTable {
+        from: String,
+        to: String,
+    },
+    AddColumn {
+        table: String,
+        column: ColumnSpec,
+        index: Option<IndexSpec>,
+    },
+    /// `column` is given by `remove_column_with` (or by inverting `add_column`).
+    RemoveColumn {
+        table: String,
+        name: String,
+        column: Option<ColumnSpec>,
+        index: Option<IndexSpec>,
+    },
+    RenameColumn {
+        table: String,
+        from: String,
+        to: String,
+    },
+    /// `from` is the previous definition, when given.
+    ChangeColumn {
+        table: String,
+        column: ColumnSpec,
+        from: Option<ColumnSpec>,
+    },
+    ChangeNull {
+        table: String,
+        column: String,
+        null: bool,
+        backfill: Option<Value>,
+    },
+    ChangeDefault {
+        table: String,
+        column: String,
+        from: DefaultValue,
+        to: DefaultValue,
+    },
+    AddIndex(IndexSpec),
+    RemoveIndex(IndexSpec),
+    AddForeignKey(ForeignKeySpec),
+    RemoveForeignKey(ForeignKeySpec),
+    AddReference(ReferenceSpec),
+    RemoveReference(ReferenceSpec),
+    AddCheck {
+        table: String,
+        name: String,
+        sql: String,
+    },
+    RemoveCheck {
+        table: String,
+        name: String,
+        sql: String,
+    },
+    CreateEnum {
+        name: String,
+        values: Vec<String>,
+    },
+    DropEnum {
+        name: String,
+        values: Vec<String>,
+    },
+    AddEnumValue {
+        name: String,
+        value: String,
+    },
+    CreateView {
+        name: String,
+        sql: String,
+    },
+    DropView {
+        name: String,
+        sql: String,
+    },
+    /// `down` is given by `execute_with_down`.
+    Execute {
+        sql: String,
+        down: Option<String>,
+    },
+    /// The inverse of an operation that has none; running it fails with
+    /// `Error::Irreversible` before any statement.
+    Irreversible(Box<Self>),
+    /// What the default `Change::change` records: a migration that defines only `up`.
+    UpOnly,
+}
+
+impl RecordedOp {
+    /// The Rails-style verb: `create_table`, `add_index`, … (an `Irreversible`
+    /// operation keeps its own verb; `UpOnly` is `change`).
+    #[must_use]
+    pub fn verb(&self) -> &'static str {
+        match self {
+            Self::CreateTable(_) => "create_table",
+            Self::DropTable { .. } => "drop_table",
+            Self::RenameTable { .. } => "rename_table",
+            Self::AddColumn { .. } => "add_column",
+            Self::RemoveColumn { .. } => "remove_column",
+            Self::RenameColumn { .. } => "rename_column",
+            Self::ChangeColumn { .. } => "change_column",
+            Self::ChangeNull { .. } => "change_null",
+            Self::ChangeDefault { .. } => "change_default",
+            Self::AddIndex(_) => "add_index",
+            Self::RemoveIndex(_) => "remove_index",
+            Self::AddForeignKey(_) => "add_foreign_key",
+            Self::RemoveForeignKey(_) => "remove_foreign_key",
+            Self::AddReference(_) => "add_reference",
+            Self::RemoveReference(_) => "remove_reference",
+            Self::AddCheck { .. } => "add_check",
+            Self::RemoveCheck { .. } => "remove_check",
+            Self::CreateEnum { .. } => "create_enum",
+            Self::DropEnum { .. } => "drop_enum",
+            Self::AddEnumValue { .. } => "add_enum_value",
+            Self::CreateView { .. } => "create_view",
+            Self::DropView { .. } => "drop_view",
+            Self::Execute { .. } => "execute",
+            Self::Irreversible(op) => op.verb(),
+            Self::UpOnly => "change",
+        }
+    }
+
+    /// True for the inverse of an operation that has none.
+    #[must_use]
+    pub const fn is_irreversible(&self) -> bool {
+        matches!(self, Self::Irreversible(_) | Self::UpOnly)
+    }
+}

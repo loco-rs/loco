@@ -1,0 +1,31 @@
+error[E0061]: this method takes 4 arguments but 3 arguments were supplied
+ --> tests/ui/w4_change_default_without_from.rs:8:7
+  |
+8 |     s.change_default("posts", "votes", 1);
+  |       ^^^^^^^^^^^^^^--------------------- argument #4 is missing
+  |
+note: method defined here
+ --> src/migrate/schema.rs
+  |
+  |     pub fn change_default(
+  |            ^^^^^^^^^^^^^^
+help: provide the argument
+  |
+8 |     s.change_default("posts", "votes", 1, /* to */);
+  |                                         ++++++++++
+
+error[E0061]: this method takes 3 arguments but 2 arguments were supplied
+  --> tests/ui/w4_change_default_without_from.rs:10:11
+   |
+10 |         t.change_default("votes", 1);
+   |           ^^^^^^^^^^^^^^------------ argument #3 is missing
+   |
+note: method defined here
+  --> src/migrate/schema.rs
+   |
+   |     pub fn change_default(
+   |            ^^^^^^^^^^^^^^
+help: provide the argument
+   |
+10 |         t.change_default("votes", 1, /* to */);
+   |                                    ++++++++++
