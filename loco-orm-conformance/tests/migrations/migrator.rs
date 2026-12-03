@@ -6,7 +6,7 @@
 //! `Migrator.new(:up, migrations, …, target)` is `up_to(target)`; `:down` to a
 //! target is `down_to(target)`; `current_version` is the highest applied version
 //! in `status` (`mig::current_version`). Each test runs on a scratch database.
-use loco_orm::migrate::{Migrations, Migrator};
+use loco_orm::migrate::{Applied, Direction, Migrations, Migrator, State, Status};
 use loco_orm_conformance::mig::{self, Mig, Step};
 use loco_orm_conformance::prelude::*;
 
@@ -55,5 +55,335 @@ async fn migrator__test_migrator_rollback() {
             .await
             .unwrap_or_else(|e| panic!("rollback: {e}"));
         check(key, &mig::current_version(&migrator).await);
+    }
+}
+
+// ---- Sensors, versions and status ----------------------------------------------------
+
+/// `Sensor.new(name, version)` for each `(version, name)`: migrations that do nothing
+/// but run.
+fn named(list: &[(i64, &str)]) -> Migrations {
+    list.iter().fold(Migrations::new(), |m, (v, name)| {
+        m.add(*v, name, Step::new(|_| {}))
+    })
+}
+
+/// `sensors` with the versions `from..from + count` (`Sensor.new(nil, 0)` too).
+fn sensors_from(from: i64, count: i64) -> Migrations {
+    (from..from + count).fold(Migrations::new(), |m, v| {
+        m.add(v, &format!("sensor_{v}"), Step::new(|_| {}))
+    })
+}
+
+/// `@schema_migration.create_version(v)`: record a version as applied without running
+/// it. The runner creates `schema_migrations` on first use, so one `status` call does it.
+async fn create_version(m: &Mig, version: i64) {
+    Migrator::new(m.db(), Migrations::new())
+        .status()
+        .await
+        .unwrap_or_else(|e| panic!("schema_migrations: {e}"));
+    m.execute(&format!(
+        "INSERT INTO schema_migrations (version, name, applied_at) \
+         VALUES ({version}, 'v{version}', CURRENT_TIMESTAMP)"
+    ))
+    .await
+    .unwrap_or_else(|e| panic!("create_version: {e}"));
+}
+
+/// `sensor.went_up` / `sensor.went_down`: the runner ran that version that way.
+fn went(applied: &[Applied], version: i64, direction: Direction) -> bool {
+    applied
+        .iter()
+        .any(|a| a.version == version && a.direction == direction)
+}
+
+/// `Migration#name.humanize`.
+fn humanize(name: &str) -> String {
+    let text = name.replace('_', " ");
+    let mut chars = text.chars();
+    chars.next().map_or_else(String::new, |c| {
+        c.to_uppercase().collect::<String>() + chars.as_str()
+    })
+}
+
+/// `migrations_status`: `[up|down, "%.3d", name]` per migration, from `status`.
+/// A version recorded in the database but not in the code has no file.
+fn migrations_status(statuses: &[Status]) -> Vec<[String; 3]> {
+    statuses
+        .iter()
+        .map(|s| {
+            let (state, name) = match s.state {
+                State::Pending => ("down", humanize(&s.name)),
+                State::Missing => ("up", "********** NO FILE **********".to_owned()),
+                _ => ("up", humanize(&s.name)),
+            };
+            [state.to_owned(), format!("{:03}", s.version), name]
+        })
+        .collect()
+}
+
+/// `migrator.get_all_versions`: every version recorded in `schema_migrations`.
+async fn all_versions(migrator: &Migrator<'_>) -> loco_orm::Result<Vec<i64>> {
+    Ok(migrator
+        .status()
+        .await?
+        .iter()
+        .filter(|s| s.state != State::Pending)
+        .map(|s| s.version)
+        .collect())
+}
+
+/// `valid/`: the three migrations of Rails' fixture directory.
+fn valid() -> Migrations {
+    named(&[
+        (1, "valid_people_have_last_names"),
+        (2, "we_need_reminders"),
+        (3, "innocent_jointable"),
+    ])
+}
+
+/// `old_and_new_versions/`.
+fn old_and_new_versions() -> Migrations {
+    named(&[
+        (230, "add_people_hobby"),
+        (231, "add_people_last_name"),
+        (20_210_716_122_844, "add_people_description"),
+        (20_210_716_123_013, "add_people_number_of_legs"),
+    ])
+}
+
+#[tokio::test]
+async fn migrator__test_finds_pending_migrations() {
+    let m = Mig::new().await;
+    create_version(&m, 1).await;
+    let migrator = Migrator::new(m.db(), named(&[(1, "foo"), (3, "bar")]));
+    let pending: Option<Vec<Status>> = migrator.status().await.ok().map(|all| {
+        all.into_iter()
+            .filter(|s| s.state == State::Pending)
+            .collect()
+    });
+    check("L146", &pending.as_ref().map(Vec::len));
+    // `migration_list.last`, the `Migration` object itself.
+    check(
+        "L147",
+        &pending.and_then(|p| p.first().map(|s| s.name.clone())),
+    );
+}
+
+#[tokio::test]
+async fn migrator__test_migrations_status() {
+    let m = Mig::new().await;
+    create_version(&m, 2).await;
+    create_version(&m, 10).await;
+    let status = Migrator::new(m.db(), valid()).status().await;
+    check("L156", &status.map(|s| migrations_status(&s)));
+}
+
+#[tokio::test]
+async fn migrator__test_migrations_status_order_new_and_old_version() {
+    let m = Mig::new().await;
+    for v in [230, 231, 20_210_716_122_844, 20_210_716_123_013] {
+        create_version(&m, v).await;
+    }
+    let status = Migrator::new(m.db(), old_and_new_versions()).status().await;
+    check("L171", &status.map(|s| migrations_status(&s)));
+}
+
+#[tokio::test]
+async fn migrator__test_migrations_status_order_new_and_old_version_applied_out_of_order() {
+    let m = Mig::new().await;
+    // The newer migration is applied and the older one is not.
+    for v in [230, 231, 20_210_716_123_013] {
+        create_version(&m, v).await;
+    }
+    let status = Migrator::new(m.db(), old_and_new_versions()).status().await;
+    check("L191", &status.map(|s| migrations_status(&s)));
+}
+
+#[tokio::test]
+async fn migrator__test_migrator_interleaved_migrations() {
+    let m = Mig::new().await;
+    let pass_one = Migrator::new(m.db(), named(&[(1, "One")]));
+    let ran = pass_one.up().await.unwrap_or_else(|e| panic!("up: {e}"));
+    check("L250", &went(&ran, 1, Direction::Up));
+    check("L251", &went(&ran, 1, Direction::Down));
+
+    let pass_two = Migrator::new(m.db(), named(&[(1, "One"), (3, "Three")]));
+    let ran = pass_two.up().await.unwrap_or_else(|e| panic!("up: {e}"));
+    check("L255", &went(&ran, 1, Direction::Up));
+    check("L256", &went(&ran, 3, Direction::Up));
+    // `pass_two.all? { |x| !x.went_down }`
+    check("L257", &!ran.iter().any(|a| a.direction == Direction::Down));
+
+    // `:down` without a target reverts what is applied: One and Three, not Two.
+    let pass_three = Migrator::new(m.db(), named(&[(1, "One"), (2, "Two"), (3, "Three")]));
+    let ran = pass_three
+        .down_to(0)
+        .await
+        .unwrap_or_else(|e| panic!("down: {e}"));
+    check("L264", &went(&ran, 1, Direction::Down));
+    check("L265", &went(&ran, 2, Direction::Down));
+    check("L266", &went(&ran, 3, Direction::Down));
+}
+
+#[tokio::test]
+async fn migrator__test_up_calls_up() {
+    let m = Mig::new().await;
+    let migrator = Migrator::new(m.db(), sensors_from(0, 3));
+    let ran = migrator.up().await.unwrap_or_else(|e| panic!("up: {e}"));
+    check("L273", &(0..3).all(|v| went(&ran, v, Direction::Up)));
+    check("L274", &(0..3).all(|v| !went(&ran, v, Direction::Down)));
+    check("L275", &mig::current_version(&migrator).await);
+}
+
+#[tokio::test]
+async fn migrator__test_down_calls_down() {
+    let m = Mig::new().await;
+    let migrator = Migrator::new(m.db(), sensors_from(0, 3));
+    // `test_up_calls_up`
+    let ran = migrator.up().await.unwrap_or_else(|e| panic!("up: {e}"));
+    check("L273", &(0..3).all(|v| went(&ran, v, Direction::Up)));
+    check("L274", &(0..3).all(|v| !went(&ran, v, Direction::Down)));
+    check("L275", &mig::current_version(&migrator).await);
+
+    let ran = migrator
+        .down_to(-1)
+        .await
+        .unwrap_or_else(|e| panic!("down: {e}"));
+    check("L284", &(0..3).all(|v| !went(&ran, v, Direction::Up)));
+    check("L285", &(0..3).all(|v| went(&ran, v, Direction::Down)));
+    check("L286", &mig::current_version(&migrator).await);
+}
+
+#[tokio::test]
+async fn migrator__test_current_version() {
+    let m = Mig::new().await;
+    create_version(&m, 1000).await;
+    // `MigrationContext.new("db/migrate")`: no migration files, one recorded version.
+    let migrator = Migrator::new(m.db(), Migrations::new());
+    // The version has no file, so it is `Missing`; Rails counts every recorded version.
+    let version = migrator
+        .status()
+        .await
+        .map(|all| all.iter().map(|s| s.version).max().unwrap_or(0));
+    check("L294", &version);
+}
+
+#[tokio::test]
+async fn migrator__test_migrator_one_up_one_down() {
+    let m = Mig::new().await;
+    let migrator = Migrator::new(m.db(), sensors(3));
+    let calls = migrator.up_to(1).await.map(|a| mig::calls(&a));
+    check("L324", &calls);
+    let calls = migrator.down_to(0).await.map(|a| mig::calls(&a));
+    check("L328", &calls);
+}
+
+#[tokio::test]
+async fn migrator__test_migrator_double_up() {
+    let m = Mig::new().await;
+    let migrator = Migrator::new(m.db(), sensors(3));
+    check("L334", &mig::current_version(&migrator).await);
+    let calls = migrator.up_to(1).await.map(|a| mig::calls(&a));
+    check("L337", &calls);
+    let calls = migrator.up_to(1).await.map(|a| mig::calls(&a));
+    check("L341", &calls);
+}
+
+#[tokio::test]
+async fn migrator__test_migrator_double_down() {
+    let m = Mig::new().await;
+    let migrator = Migrator::new(m.db(), sensors(3));
+    check("L348", &mig::current_version(&migrator).await);
+    // `run` on version 1 is the one migration, up and then down.
+    let calls = migrator.up_to(1).await.map(|a| mig::calls(&a));
+    check("L351", &calls);
+    let calls = migrator.down_to(0).await.map(|a| mig::calls(&a));
+    check("L356", &calls);
+    let calls = migrator.down_to(0).await.map(|a| mig::calls(&a));
+    check("L360", &calls);
+    check("L362", &mig::current_version(&migrator).await);
+}
+
+#[tokio::test]
+async fn migrator__test_target_version_zero_should_run_only_once() {
+    let m = Mig::new().await;
+    let migrator = Migrator::new(m.db(), sensors(3));
+    let calls = migrator.up_to(1).await.map(|a| mig::calls(&a));
+    check("L393", &calls);
+    let calls = migrator.down_to(0).await.map(|a| mig::calls(&a));
+    check("L398", &calls);
+    let calls = migrator.down_to(0).await.map(|a| mig::calls(&a));
+    check("L403", &calls);
+}
+
+#[tokio::test]
+async fn migrator__test_migrator_going_down_due_to_version_target() {
+    let m = Mig::new().await;
+    let migrator = Migrator::new(m.db(), sensors(3));
+    let calls = migrator.up_to(1).await.map(|a| mig::calls(&a));
+    check("L412", &calls);
+    // `migrate(0)`: a target below the current version goes down.
+    let calls = migrator.down_to(0).await.map(|a| mig::calls(&a));
+    check("L416", &calls);
+    let calls = migrator.up().await.map(|a| mig::calls(&a));
+    check("L420", &calls);
+}
+
+#[tokio::test]
+async fn migrator__test_migrator_db_has_no_schema_migrations_table() {
+    let mut m = Mig::new().await;
+    // `@schema_migration.drop_table`: the scratch database has none yet.
+    check("L476", &!m.catalog().table_exists("schema_migrations").await);
+    let migrator = Migrator::new(m.db(), sensors(3));
+    migrator
+        .up_to(1)
+        .await
+        .unwrap_or_else(|e| panic!("up_to: {e}"));
+    check("L478", &m.catalog().table_exists("schema_migrations").await);
+}
+
+#[tokio::test]
+async fn migrator__test_migrator_forward() {
+    let m = Mig::new().await;
+    let migrator = Migrator::new(m.db(), sensors(3));
+    migrator
+        .up_to(1)
+        .await
+        .unwrap_or_else(|e| panic!("up_to: {e}"));
+    check("L486", &mig::current_version(&migrator).await);
+    // `forward(2)`: the next two migrations. The versions are 1, 2, 3, so that is
+    // `up_to(3)`; loco-orm has no step-counted `up`.
+    migrator
+        .up_to(3)
+        .await
+        .unwrap_or_else(|e| panic!("up_to: {e}"));
+    check("L489", &mig::current_version(&migrator).await);
+    // `forward`: nothing left to run.
+    migrator.up().await.unwrap_or_else(|e| panic!("up: {e}"));
+    check("L492", &mig::current_version(&migrator).await);
+}
+
+#[tokio::test]
+async fn migrator__test_only_loads_pending_migrations() {
+    let m = Mig::new().await;
+    create_version(&m, 1).await;
+    let migrator = Migrator::new(m.db(), sensors(3));
+    let calls = migrator.up().await.map(|a| mig::calls(&a));
+    check("L504", &calls);
+}
+
+#[tokio::test]
+async fn migrator__test_get_all_versions() {
+    let m = Mig::new().await;
+    let migrator = Migrator::new(m.db(), sensors(3));
+    migrator.up().await.unwrap_or_else(|e| panic!("up: {e}"));
+    check("L513", &all_versions(&migrator).await);
+    for key in ["L516", "L519", "L522"] {
+        migrator
+            .down(1)
+            .await
+            .unwrap_or_else(|e| panic!("rollback: {e}"));
+        check(key, &all_versions(&migrator).await);
     }
 }
