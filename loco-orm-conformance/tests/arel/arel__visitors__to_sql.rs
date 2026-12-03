@@ -137,12 +137,15 @@ async fn arel__visitors__to_sql__test_the_to_sql_visitor_nodes_in_can_handle_ran
 ) {
     let cx = Cx::arel().await;
     let id = Id::<User>::new;
-    // `1..Infinity`, `-Infinity..3`, `-Infinity...3`, `-Infinity..Infinity`.
+    // `1..Infinity`, `-Infinity..3`, `-Infinity...3`, `-Infinity..Infinity`. A range
+    // open at both ends excludes nothing, which is the empty `NOT IN` list (`1 = 1`;
+    // `Cond::always()` is the `TRUE` keyword).
+    let nothing: [Id<User>; 0] = [];
     for cond in [
         User::id.ge(id(1)),
         User::id.le(id(3)),
         User::id.lt(id(3)),
-        Cond::always(),
+        User::id.not_in_list(nothing),
     ] {
         let (rows, sql) = capture(User::query().select(cond).all(cx.db())).await;
         rows.expect("query");
@@ -206,11 +209,13 @@ async fn arel__visitors__to_sql__test_the_to_sql_visitor_nodes_notin_can_handle_
     let cx = Cx::arel().await;
     let id = Id::<User>::new;
     // `not_between 1..Infinity`, `-Infinity..3`, `-Infinity...3`, `-Infinity..Infinity`.
+    let nothing: [Id<User>; 0] = [];
     for cond in [
         User::id.lt(id(1)),
         User::id.gt(id(3)),
         User::id.ge(id(3)),
-        Cond::never(),
+        // Outside an unbounded range is nothing: the empty `IN` list (`1 = 0`).
+        User::id.in_list(nothing),
     ] {
         let (rows, sql) = capture(User::query().select(cond).all(cx.db())).await;
         rows.expect("query");
@@ -305,6 +310,35 @@ async fn arel__visitors__to_sql__test_the_to_sql_visitor_nodes_case_supports_ext
             .when(User::name.in_list(["foo", "bar"]), 1_i64)
             .otherwise(0_i64),
     );
+    let (rows, sql) = capture(q.all(cx.db())).await;
+    rows.expect("query");
+    check_sql("L18", &sql);
+}
+
+#[tokio::test]
+async fn arel__visitors__to_sql__test_the_to_sql_visitor_nodes_in_can_handle_two_dot_ranges() {
+    let cx = Cx::arel().await;
+    let range = User::id.between(Id::<User>::new(1), Id::<User>::new(3));
+    let (rows, sql) = capture(User::filter(range).select(User::id).all(cx.db())).await;
+    rows.expect("query");
+    check_sql("L18", &sql);
+}
+
+#[tokio::test]
+async fn arel__visitors__to_sql__test_the_to_sql_visitor_constants_should_handle_true() {
+    let cx = Cx::arel().await;
+    // Rails compiles `Nodes::True` alone. A constant filter is dropped before
+    // rendering, so the port keeps it in a `CASE` arm.
+    let q = User::query().select(case().when(Cond::<User>::always(), User::id).end());
+    let (rows, sql) = capture(q.all(cx.db())).await;
+    rows.expect("query");
+    check_sql("L18", &sql);
+}
+
+#[tokio::test]
+async fn arel__visitors__to_sql__test_the_to_sql_visitor_constants_should_handle_false() {
+    let cx = Cx::arel().await;
+    let q = User::query().select(case().when(Cond::<User>::never(), User::id).end());
     let (rows, sql) = capture(q.all(cx.db())).await;
     rows.expect("query");
     check_sql("L18", &sql);

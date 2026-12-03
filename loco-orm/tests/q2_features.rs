@@ -1,0 +1,221 @@
+//! Query features of D79: SQL snapshots for SQLite and Postgres, and the same
+//! constructs run against SQLite always and Postgres when `ORM_PG_URL` is set. The
+//! examples of `docs/guide/querying.md` §31 onwards are the `guide_*` functions
+//! here, verbatim. The compile-time halves are `tests/ui/q2_*.rs`.
+
+// Tests fail by panicking.
+#![allow(
+    clippy::panic,
+    clippy::unwrap_used,
+    clippy::expect_used,
+    clippy::too_many_lines,
+    clippy::type_complexity
+)]
+
+use loco_orm::prelude::*;
+use loco_orm::raw;
+
+#[model(table = "q2_shops")]
+#[has_many(items: Item)]
+pub struct Shop {
+    pub id: Id<Shop>,
+    pub name: String,
+}
+
+#[model(table = "q2_items")]
+#[belongs_to(shop: Shop)]
+pub struct Item {
+    pub id: Id<Item>,
+    pub shop_id: Id<Shop>,
+    pub parent_id: Option<Id<Item>>,
+    pub name: String,
+    pub price: i32,
+}
+
+const SQLITE_DDL: [&str; 2] = [
+    "CREATE TABLE q2_shops (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL)",
+    "CREATE TABLE q2_items (id INTEGER PRIMARY KEY AUTOINCREMENT, \
+     shop_id INTEGER NOT NULL REFERENCES q2_shops(id), parent_id INTEGER, \
+     name TEXT NOT NULL, price INTEGER NOT NULL)",
+];
+
+const POSTGRES_DDL: [&str; 4] = [
+    "DROP TABLE IF EXISTS q2_items",
+    "DROP TABLE IF EXISTS q2_shops",
+    "CREATE TABLE q2_shops (id bigserial PRIMARY KEY, name text NOT NULL)",
+    "CREATE TABLE q2_items (id bigserial PRIMARY KEY, \
+     shop_id bigint NOT NULL REFERENCES q2_shops(id), parent_id bigint, \
+     name text NOT NULL, price integer NOT NULL)",
+];
+
+const COLS: &str = r#""q2_items"."id", "q2_items"."shop_id", "q2_items"."parent_id", "q2_items"."name", "q2_items"."price""#;
+
+fn sql<F>(build: F) -> [String; 2]
+where
+    F: Fn(Dialect) -> Result<String>,
+{
+    [Dialect::Sqlite, Dialect::Postgres].map(|d| match build(d) {
+        Ok(text) => text,
+        Err(Error::Unsupported { feature, .. }) => format!("Unsupported: {feature}"),
+        Err(other) => format!("error: {other}"),
+    })
+}
+
+/// Both renderings of a statement; `{ITEM}` in the expectation is the plain select
+/// of `Item` and `{COLS}` its select list.
+#[track_caller]
+fn snap<F>(name: &str, build: F, sqlite: &str, postgres: &str)
+where
+    F: Fn(Dialect) -> Result<String>,
+{
+    let [s, p] = sql(build);
+    let item = format!(r#"SELECT {COLS} FROM "q2_items""#);
+    let fill = |text: &str| text.replace("{ITEM}", &item).replace("{COLS}", COLS);
+    let (sqlite, postgres) = (fill(sqlite), fill(postgres));
+    assert!(
+        s == sqlite && p == postgres,
+        "{name}\n  sqlite:   {s}\n  postgres: {p}"
+    );
+}
+
+async fn names(query: Query<Item>, db: &Db) -> Result<Vec<String>> {
+    query.order_by(Item::id).select(Item::name).all(db).await
+}
+
+/// Tea (40) > Green tea (55) > Sencha (70); Coffee (90); Mug (60) in the other shop.
+async fn seed(db: &Db, ddl: &[&str]) -> Result<(Shop, Shop)> {
+    for statement in ddl {
+        raw::execute(statement).run(db).await?;
+    }
+    let north = Shop::new().name("North").create(db).await?;
+    let south = Shop::new().name("South").create(db).await?;
+    let tea = Item::new()
+        .shop_id(north.id)
+        .name("Tea")
+        .price(40)
+        .create(db)
+        .await?;
+    let green = Item::new()
+        .shop_id(north.id)
+        .parent_id(tea.id)
+        .name("Green tea")
+        .price(55)
+        .create(db)
+        .await?;
+    Item::new()
+        .shop_id(north.id)
+        .parent_id(green.id)
+        .name("Sencha")
+        .price(70)
+        .create(db)
+        .await?;
+    Item::new()
+        .shop_id(north.id)
+        .name("Coffee")
+        .price(90)
+        .create(db)
+        .await?;
+    Item::new()
+        .shop_id(south.id)
+        .name("Mug")
+        .price(60)
+        .create(db)
+        .await?;
+    Ok((north, south))
+}
+
+// -- 1: BETWEEN and the constants ------------------------------------------------
+
+#[test]
+fn between_snapshots() {
+    snap(
+        "between",
+        |d| Item::filter(Item::price.between(50, 70)).to_sql(d),
+        r#"{ITEM} WHERE "q2_items"."price" BETWEEN ? AND ?"#,
+        r#"{ITEM} WHERE "q2_items"."price" BETWEEN $1 AND $2"#,
+    );
+    snap(
+        "not between",
+        |d| Item::filter(!Item::price.between(50, 70)).to_sql(d),
+        r#"{ITEM} WHERE NOT ("q2_items"."price" BETWEEN ? AND ?)"#,
+        r#"{ITEM} WHERE NOT ("q2_items"."price" BETWEEN $1 AND $2)"#,
+    );
+    snap(
+        "between beside or",
+        |d| Item::filter(Item::price.between(50, 70) | Item::name.eq("Tea")).to_sql(d),
+        r#"{ITEM} WHERE ("q2_items"."price" BETWEEN ? AND ?) OR "q2_items"."name" = ?"#,
+        r#"{ITEM} WHERE ("q2_items"."price" BETWEEN $1 AND $2) OR "q2_items"."name" = $3"#,
+    );
+    snap(
+        "having never",
+        |d| {
+            Item::query()
+                .group_by(Item::shop_id)
+                .having(Cond::<Item>::never())
+                .select(Item::shop_id)
+                .to_sql(d)
+        },
+        r#"SELECT "q2_items"."shop_id" FROM "q2_items" GROUP BY "q2_items"."shop_id" HAVING FALSE"#,
+        r#"SELECT "q2_items"."shop_id" FROM "q2_items" GROUP BY "q2_items"."shop_id" HAVING FALSE"#,
+    );
+    snap(
+        "case over a constant",
+        |d| {
+            Item::query()
+                .select(case().when(Cond::<Item>::always(), Item::price).end())
+                .to_sql(d)
+        },
+        r#"SELECT (CASE WHEN (TRUE) THEN "q2_items"."price" END) FROM "q2_items""#,
+        r#"SELECT (CASE WHEN (TRUE) THEN "q2_items"."price" END) FROM "q2_items""#,
+    );
+}
+
+async fn between_checks(db: &Db) -> Result<()> {
+    let mid = names(Item::filter(Item::price.between(55, 70)), db).await?;
+    assert_eq!(mid, ["Green tea", "Sencha", "Mug"]);
+    let outside = names(Item::filter(!Item::price.between(55, 70)), db).await?;
+    assert_eq!(outside, ["Tea", "Coffee"]);
+    // The constants are keywords the database evaluates.
+    let none = Item::query()
+        .group_by(Item::shop_id)
+        .having(Cond::<Item>::never())
+        .select(Item::shop_id)
+        .all(db)
+        .await?;
+    assert!(none.is_empty());
+    let all = Item::query()
+        .order_by(Item::id)
+        .select(case().when(Cond::<Item>::always(), Item::price).end())
+        .all(db)
+        .await?;
+    assert_eq!(all, [Some(40), Some(55), Some(70), Some(90), Some(60)]);
+    Ok(())
+}
+
+// -- both dialects ---------------------------------------------------------------
+
+async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
+    let (_north, _south) = seed(db, ddl).await?;
+    between_checks(db).await?;
+    Ok(())
+}
+
+#[tokio::test]
+async fn sqlite() -> Result<()> {
+    let db = Db::connect("sqlite::memory:").await?;
+    every_check(&db, &SQLITE_DDL).await
+}
+
+#[tokio::test]
+async fn postgres() -> Result<()> {
+    let Ok(url) = std::env::var("ORM_PG_URL") else {
+        eprintln!("q2_features: ORM_PG_URL is not set; the Postgres run is skipped");
+        return Ok(());
+    };
+    let db = Db::connect(&url).await?;
+    every_check(&db, &POSTGRES_DDL).await?;
+    for statement in ["DROP TABLE q2_items", "DROP TABLE q2_shops"] {
+        raw::execute(statement).run(&db).await?;
+    }
+    Ok(())
+}

@@ -354,7 +354,7 @@ impl<M: Model> Changes<M, ManyRows> {
                 operation: "update_all",
             });
         };
-        let never = matches!(query.filter, Some(Node::Const(false)));
+        let never = query.filter.as_ref().and_then(Node::truth) == Some(false);
         let filter = bulk_filter::<M>(*query, "update_all", db.dialect())?;
         if sets.is_empty() || never {
             return Ok(0);
@@ -431,12 +431,14 @@ fn bulk_filter<M: Model>(
 /// A bulk write needs a filter, or `.all_rows()` to say that every row is meant. An
 /// `Option` condition that turned out `None` is no filter.
 const fn filtered(query: &SelectAst, operation: &'static str) -> Result<()> {
-    match query.filter {
-        None | Some(Node::Const(true)) if !query.all_rows => {
-            Err(Error::UnfilteredWrite { operation })
-        }
-        _ => Ok(()),
+    let unfiltered = match &query.filter {
+        None => true,
+        Some(node) => matches!(node.truth(), Some(true)),
+    };
+    if unfiltered && !query.all_rows {
+        return Err(Error::UnfilteredWrite { operation });
     }
+    Ok(())
 }
 
 pub(crate) async fn delete_record<M: Keyed, E: Executor>(record: &M, db: &E) -> Result<()> {
@@ -455,7 +457,7 @@ pub(crate) async fn delete_matching<M: Model, E: Executor>(
     query: SelectAst,
     db: &E,
 ) -> Result<u64> {
-    let never = matches!(query.filter, Some(Node::Const(false)));
+    let never = query.filter.as_ref().and_then(Node::truth) == Some(false);
     let filter = bulk_filter::<M>(query, "delete_all", db.dialect())?;
     if never {
         return Ok(0);

@@ -135,7 +135,7 @@ column constant.
 let q = Book::filter(Book::title.eq("Introduction to Algorithms"));
 let q = Book::filter(Book::year_published.ge(1990));
 let q = Book::filter(Book::created_at.gt(since));
-let q = Book::filter(Book::year_published.between(1990, 1999));          // inclusive
+let q = Book::filter(Book::year_published.between(1990, 1999));          // BETWEEN ? AND ?, inclusive
 let q = Book::filter(Book::year_published.ge(1990) & Book::year_published.lt(2000));   // half-open
 let q = Book::filter(Book::author_id.in_list([Id::new(1), Id::new(2)]));
 # let _ = q.all(db).await?;

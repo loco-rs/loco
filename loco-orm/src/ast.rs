@@ -190,22 +190,20 @@ impl Node {
     /// `a AND b`, folding constants.
     #[must_use]
     pub fn and(self, other: Self) -> Self {
-        match (self, other) {
-            (Self::Const(true), b) => b,
-            (a, Self::Const(true)) => a,
-            (Self::Const(false), _) | (_, Self::Const(false)) => Self::Const(false),
-            (a, b) => Self::Binary(Box::new(a), BinOp::And, Box::new(b)),
+        match (self.truth(), other.truth()) {
+            (Some(true), _) | (_, Some(false)) => other,
+            (Some(false), _) | (_, Some(true)) => self,
+            (None, None) => Self::Binary(Box::new(self), BinOp::And, Box::new(other)),
         }
     }
 
     /// `a OR b`, folding constants.
     #[must_use]
     pub fn or(self, other: Self) -> Self {
-        match (self, other) {
-            (Self::Const(false), b) => b,
-            (a, Self::Const(false)) => a,
-            (Self::Const(true), _) | (_, Self::Const(true)) => Self::Const(true),
-            (a, b) => Self::Binary(Box::new(a), BinOp::Or, Box::new(b)),
+        match (self.truth(), other.truth()) {
+            (Some(false), _) | (_, Some(true)) => other,
+            (Some(true), _) | (_, Some(false)) => self,
+            (None, None) => Self::Binary(Box::new(self), BinOp::Or, Box::new(other)),
         }
     }
 
@@ -214,7 +212,28 @@ impl Node {
     pub fn negate(self) -> Self {
         match self {
             Self::Const(b) => Self::Const(!b),
+            Self::In {
+                expr,
+                list,
+                negated,
+            } if list.is_empty() => Self::In {
+                expr,
+                list,
+                negated: !negated,
+            },
             other => Self::Not(Box::new(other)),
+        }
+    }
+
+    /// The value of a condition that reads no row: `Cond::always()` / `never()`
+    /// (`TRUE` / `FALSE`), or a list condition over an empty list (`1 = 0` for
+    /// `IN ()`, `1 = 1` for `NOT IN ()`, as Rails writes them).
+    #[must_use]
+    pub const fn truth(&self) -> Option<bool> {
+        match self {
+            Self::Const(value) => Some(*value),
+            Self::In { list, negated, .. } if list.is_empty() => Some(*negated),
+            _ => None,
         }
     }
 
@@ -367,7 +386,8 @@ impl SelectAst {
     /// so it is not sent.
     pub fn is_empty_set(&self) -> bool {
         self.limit == Some(0)
-            || (self.set_ops.is_empty() && matches!(self.filter, Some(Node::Const(false))))
+            || (self.set_ops.is_empty()
+                && self.filter.as_ref().and_then(Node::truth) == Some(false))
     }
 
     /// Keep at most `n` rows without widening a limit the caller already set.

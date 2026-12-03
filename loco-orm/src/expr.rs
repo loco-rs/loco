@@ -643,9 +643,6 @@ pub trait Compare: IntoExpr {
             .into_iter()
             .map(|v| Node::Bind(v.into_bind()))
             .collect();
-        if list.is_empty() {
-            return Cond::from_node(Node::Const(false));
-        }
         Cond::from_node(Node::In {
             expr: Box::new(self.into_node()),
             list,
@@ -663,9 +660,6 @@ pub trait Compare: IntoExpr {
             .into_iter()
             .map(|v| Node::Bind(v.into_bind()))
             .collect();
-        if list.is_empty() {
-            return Cond::from_node(Node::Const(true));
-        }
         Cond::from_node(Node::In {
             expr: Box::new(self.into_node()),
             list,

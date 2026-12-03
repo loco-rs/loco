@@ -506,7 +506,7 @@ pub trait Compare: IntoExpr {
     fn le<V: Operand<Self, Self::Type>>(self, v: V) -> Cond<..>;
     fn gt<V: Operand<Self, Self::Type>>(self, v: V) -> Cond<..>;
     fn ge<V: Operand<Self, Self::Type>>(self, v: V) -> Cond<..>;
-    fn between<A, B>(self, low: A, high: B) -> Cond<..>          // inclusive both ends
+    fn between<A, B>(self, low: A, high: B) -> Cond<..>          // `x BETWEEN low AND high`, inclusive both ends (D79)
         where A: Operand<Self, Self::Type>, B: Operand<Self, Self::Type>;
     fn in_list<I>(self, values: I) -> Cond<Self::Scope>
         where I: IntoIterator, I::Item: Value<Self, Self::Type>;
@@ -576,8 +576,8 @@ Tuples compare as row values: `(Rate::base, Rate::quote, Rate::day).in_list(keys
 ```rust
 pub struct Cond<S> { /* private */ }
 impl<S> Cond<S> {
-    pub fn always() -> Self;                       // TRUE; the identity for &
-    pub fn never() -> Self;                        // FALSE; the identity for |
+    pub fn always() -> Self;                       // `TRUE` (both dialects, D79); the identity for &
+    pub fn never() -> Self;                        // `FALSE`; the identity for |
     pub fn all_of<I: IntoIterator<Item = Cond<S>>>(conds: I) -> Self;   // AND; empty ⇒ always (named so `all`/`any` keep one meaning each, D69.4)
     pub fn any_of<I: IntoIterator<Item = Cond<S>>>(conds: I) -> Self;   // OR; empty ⇒ never (D69.4)
     pub fn raw<B: raw::Binds>(sql: &str, binds: B) -> Self;          // §4.12 (D68.1)

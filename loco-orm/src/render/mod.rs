@@ -163,6 +163,11 @@ fn value_to_bind(value: sq::Value, dialect: Dialect) -> Result<Bind> {
     })
 }
 
+/// `TRUE` / `FALSE`: both dialects read the keywords (SQLite since 3.23).
+fn constant(value: bool) -> sq::Expr {
+    sq::Expr::cust(if value { "TRUE" } else { "FALSE" })
+}
+
 fn col(table: &str, column: &str) -> sq::Expr {
     sq::Expr::col((Alias::new(table), Alias::new(column)))
 }
@@ -321,8 +326,7 @@ fn expr(node: &Node, dialect: Dialect) -> Result<sq::Expr> {
     Ok(match node {
         Node::Column { table, column } => col(table, column),
         Node::Bind(bind) => bind_expr(bind, dialect)?,
-        Node::Const(true) => sq::Expr::cust("(1 = 1)"),
-        Node::Const(false) => sq::Expr::cust("(1 = 0)"),
+        Node::Const(value) => constant(*value),
         // SQLite has no XOR operator: the bits of either side less the bits of both.
         Node::Binary(left, BinOp::BitXor, right) if dialect == Dialect::Sqlite => {
             let (left, right) = (expr(left, dialect)?, expr(right, dialect)?);
@@ -407,18 +411,14 @@ fn expr(node: &Node, dialect: Dialect) -> Result<sq::Expr> {
             expr: inner,
             low,
             high,
-        } => binary(
-            binary(
-                expr(inner, dialect)?,
-                sq::BinOper::GreaterThanOrEqual,
-                expr(low, dialect)?,
-            ),
-            sq::BinOper::And,
-            binary(
-                expr(inner, dialect)?,
-                sq::BinOper::SmallerThanOrEqual,
-                expr(high, dialect)?,
-            ),
+        } => tpl(
+            "? BETWEEN ? AND ?",
+            vec![
+                atom(expr(inner, dialect)?, dialect),
+                atom(expr(low, dialect)?, dialect),
+                atom(expr(high, dialect)?, dialect),
+            ],
+            dialect,
         ),
         Node::Like {
             expr: inner,
@@ -441,7 +441,7 @@ fn expr(node: &Node, dialect: Dialect) -> Result<sq::Expr> {
             literal,
         } => {
             if literal.is_empty() {
-                return Ok(sq::Expr::cust("(1 = 1)"));
+                return Ok(constant(true));
             }
             let name = match dialect {
                 Dialect::Sqlite => "instr",
@@ -458,7 +458,7 @@ fn expr(node: &Node, dialect: Dialect) -> Result<sq::Expr> {
             literal,
         } => {
             if literal.is_empty() {
-                return Ok(sq::Expr::cust("(1 = 1)"));
+                return Ok(constant(true));
             }
             let head = match dialect {
                 Dialect::Sqlite => call(
@@ -481,7 +481,7 @@ fn expr(node: &Node, dialect: Dialect) -> Result<sq::Expr> {
             literal,
         } => {
             if literal.is_empty() {
-                return Ok(sq::Expr::cust("(1 = 1)"));
+                return Ok(constant(true));
             }
             let tail = match dialect {
                 Dialect::Sqlite => call(
