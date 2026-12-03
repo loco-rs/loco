@@ -120,4 +120,19 @@ test [0m[1mtests/ui/p1_arithmetic_operand.rs[0m [should fail to compile] ... 
 [0mtest [0m[1mtests/ui/p1_eq_int_on_string.rs[0m [should fail to compile] ... [0m[32mok
 [0mtest [0m[1mtests/ui/p1_eq_str_on_int.rs[0m [should fail to compile] ... [0m[32mok
 [0mtest [0m[1mtests/ui/p1_filter_in_query.rs[0m [should fail to compile] ... [0m[32mok
-[0mtest [0m[1mtests/ui/p1_gt_str_on_int.rs[0m [should fail to compile] ... 
+[0mtest [0m[1mtests/ui/p1_gt_str_on_int.rs[0m [should fail to compile] ... [0m[32mok
+[0mtest [0m[1mtests/ui/p1_gt_string_on_int.rs[0m [should fail to compile] ... [0m[32mok
+[0mtest [0m[1mtests/ui/p1_i64_on_i32.rs[0m [should fail to compile] ... [0m[32mok
+[0mtest [0m[1mtests/ui/p1_in_list_str_on_int.rs[0m [should fail to compile] ... [0m[32mok
+[0mtest [0m[1mtests/ui/p1_loaded_filter_value.rs[0m [should fail to compile] ... [0m[32mok
+[0mtest [0m[1mtests/ui/p1_wrong_id_type.rs[0m [should fail to compile] ... [0m[32mok
+[0mtest [0m[1mtests/ui/p2_column_of_other_model.rs[0m [should fail to compile] ... [0m[32mok
+[0mtest [0m[1mtests/ui/p2_unknown_change_setter.rs[0m [should fail to compile] ... [0m[32mok
+[0mtest [0m[1mtests/ui/p2_unknown_column.rs[0m [should fail to compile] ... [0m[32mok
+[0mtest [0m[1mtests/ui/p2_unknown_create_setter.rs[0m [should fail to compile] ... [0m[32mok
+[0mtest [0m[1mtests/ui/p2_unknown_in_order.rs[0m [should fail to compile] ... [0m[32mok
+[0mtest [0m[1mtests/ui/p2_unknown_in_select.rs[0m [should fail to compile] ... [0m[32mok
+[0mtest [0m[1mtests/ui/p2_unknown_relation.rs[0m [should fail to compile] ... [0m[32mok
+[0mtest [0m[1mtests/ui/p3_and_unjoined.rs[0m [should fail to compile] ... [0m[32mok
+[0mtest [0m[1mtests/ui/p3_any_scope.rs[0m [should fail to compile] ... [0m[32mok
+[0mtest [0m[1mtests/ui/p3_column_pair_unjoined.rs[0m [should fail to compile] ... 
