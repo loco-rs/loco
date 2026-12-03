@@ -2177,7 +2177,7 @@ pub enum Event {
     MigrationStarted { version: i64, name: String, direction: Direction },
     MigrationFinished(Applied),
     OperationStarted { version: i64, index: u32, description: String },
-    OperationFinished { version: i64, index: u32 },
+    OperationFinished { version: i64, index: u32, statements: u32, elapsed: Duration },  // statements the operation sent, bookkeeping excluded (R2)
 }
 pub struct Status { pub version: i64, pub name: String, pub state: State, pub applied_at: Option<Timestamp> }
 pub enum State { Pending, Applied, Dirty, Missing }     // Missing: recorded in the database, absent from the code

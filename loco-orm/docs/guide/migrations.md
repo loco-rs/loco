@@ -514,6 +514,11 @@ if let Some(version) = migrator.current_version().await? {
 `Migrator::new(db, all).on_event(|e| …)` receives an `Event` for each step:
 `MigrationStarted`, `OperationStarted` (with the operation's description, such as
 `add_column books.pages`), `OperationFinished` and `MigrationFinished`.
+`OperationFinished` carries `statements`, how many SQL statements the operation
+sent, and `elapsed`, how long they took (Rails' `-> 0.0012s` line); the runner's own
+`schema_migrations` bookkeeping is not counted. A `create_table` whose references
+have `index(false)` is one statement on both dialects; each index adds one. For
+every statement the pool runs, bookkeeping included, use `Db::on_statement`.
 
 ### 5.3 Plans
 

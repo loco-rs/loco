@@ -71,9 +71,14 @@ pub enum Event {
         index: u32,
         description: String,
     },
+    /// One operation ran: `statements` is how many SQL statements it sent (Rails'
+    /// `assert_queries_count` around a schema call), `elapsed` how long they took
+    /// (Rails' `-> 0.0012s` line). Bookkeeping of `schema_migrations` is not counted.
     OperationFinished {
         version: i64,
         index: u32,
+        statements: u32,
+        elapsed: Duration,
     },
 }
 
@@ -763,15 +768,19 @@ impl<'a> Migrator<'a> {
                 index,
                 description: op.description.clone(),
             });
+            let started = Instant::now();
             for sql in &op.statements {
                 s.execute(sql.as_str()).await?;
             }
+            let elapsed = started.elapsed();
             if dirty {
                 s.set_progress(entry.version, index + 1, true).await?;
             }
             self.emit(&Event::OperationFinished {
                 version: entry.version,
                 index,
+                statements: count(op.statements.len()),
+                elapsed,
             });
         }
         Ok(())
