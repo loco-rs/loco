@@ -361,3 +361,19 @@ dialect = "all"
 reason = "bind-vs-literal"
 rails = '"users"."id" = 1'
 loco = 'SELECT "users"."id" FROM "users" WHERE "users"."id" = ?'
+
+[[equivalent]]
+test = "arel__attributes__math__test_minimum_should_be_compatible_with_math_operator"
+key = "L32"
+dialect = "all"
+reason = "bind-vs-literal"
+rails = 'MIN ("users"."id") * 2'
+loco = 'SELECT MIN ("users"."id") * ? FROM "users"'
+
+[[equivalent]]
+test = "arel__attributes__math__test_minimum_should_be_compatible_with_math_operator"
+key = "L32"
+dialect = "all"
+reason = "bind-vs-literal"
+rails = 'MIN ("users"."id") / 2'
+loco = 'SELECT MIN ("users"."id") / ? FROM "users"'

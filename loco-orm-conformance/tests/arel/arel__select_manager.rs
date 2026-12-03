@@ -41,3 +41,11 @@ async fn arel__select_manager__test_delete_copies_where() {
     n.expect("delete");
     check_sql("L942", &sql);
 }
+
+#[tokio::test]
+async fn arel__select_manager__test_delete_copies_from() {
+    let cx = Cx::arel().await;
+    let (n, sql) = capture(User::query().all_rows().delete_all(cx.db())).await;
+    n.expect("delete");
+    check_sql("L932", &sql);
+}

@@ -36,3 +36,15 @@ async fn arel__attributes__math__test_count_should_be_compatible_with_math_opera
     rows.expect("query");
     check_sql("L18", &sql);
 }
+
+#[tokio::test]
+async fn arel__attributes__math__test_minimum_should_be_compatible_with_math_operator() {
+    let cx = Cx::arel().await;
+    let two = || Id::<User>::new(2);
+    let (rows, sql) = capture(User::query().select(min(User::id) * two()).all(cx.db())).await;
+    rows.expect("query");
+    check_sql("L32", &sql);
+    let (rows, sql) = capture(User::query().select(min(User::id) / two()).all(cx.db())).await;
+    rows.expect("query");
+    check_sql("L32", &sql);
+}
