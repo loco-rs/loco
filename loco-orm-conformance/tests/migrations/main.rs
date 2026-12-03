@@ -26,7 +26,7 @@ mod migration__column_attributes {}
 /// `migration/column_positioning_test.rb`: 7 manifest rows, 0 `port`.
 mod migration__column_positioning {}
 /// `migration/columns_test.rb`: 37 manifest rows, 29 `port`.
-mod migration__columns {}
+mod migration__columns;
 /// `migration/command_recorder_test.rb`: 101 manifest rows, 57 `port`.
 mod migration__command_recorder;
 /// `migration/compatibility_test.rb`: 60 manifest rows, 11 `port`.
@@ -36,9 +36,9 @@ mod migration__create_join_table {}
 /// `migration/exclusion_constraint_test.rb`: 13 manifest rows, 0 `port`.
 mod migration__exclusion_constraint {}
 /// `migration/foreign_key_test.rb`: 78 manifest rows, 38 `port`.
-mod migration__foreign_key {}
+mod migration__foreign_key;
 /// `migration/index_test.rb`: 33 manifest rows, 11 `port`.
-mod migration__index {}
+mod migration__index;
 /// `migration/invalid_options_test.rb`: 5 manifest rows, 0 `port`.
 mod migration__invalid_options {}
 /// `migration/logger_test.rb`: 1 manifest rows, 1 `port`.
@@ -46,19 +46,19 @@ mod migration__logger {}
 /// `migration/pending_migrations_test.rb`: 6 manifest rows, 4 `port`.
 mod migration__pending_migrations {}
 /// `migration/references_foreign_key_test.rb`: 23 manifest rows, 16 `port`.
-mod migration__references_foreign_key {}
+mod migration__references_foreign_key;
 /// `migration/references_index_test.rb`: 12 manifest rows, 11 `port`.
 mod migration__references_index {}
 /// `migration/references_statements_test.rb`: 22 manifest rows, 18 `port`.
 mod migration__references_statements {}
 /// `migration/rename_table_test.rb`: 6 manifest rows, 6 `port`.
-mod migration__rename_table {}
+mod migration__rename_table;
 /// `migration/schema_definitions_test.rb`: 8 manifest rows, 0 `port`.
 mod migration__schema_definitions {}
 /// `migration/unique_constraint_test.rb`: 15 manifest rows, 0 `port`.
 mod migration__unique_constraint {}
 /// `migrator_test.rb`: 35 manifest rows, 21 `port`.
-mod migrator {}
+mod migrator;
 /// `multi_db_migrator_test.rb`: 8 manifest rows, 6 `port`.
 mod multi_db_migrator {}
 /// `schema_dumper_test.rb`: 68 manifest rows, 0 `port`.
