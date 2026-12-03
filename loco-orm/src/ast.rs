@@ -133,8 +133,10 @@ pub enum Node {
         right: Box<Self>,
         negated: bool,
     },
-    /// `CASE WHEN cond THEN value … [ELSE otherwise] END`.
+    /// `CASE WHEN cond THEN value … [ELSE otherwise] END`; with an `operand`,
+    /// `CASE operand WHEN candidate THEN value …`.
     Case {
+        operand: Option<Box<Self>>,
         arms: Vec<(Self, Self)>,
         otherwise: Option<Box<Self>>,
     },

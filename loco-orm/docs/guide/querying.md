@@ -1308,6 +1308,33 @@ expression: it can be compared, sorted by, summed (`sum(case().when(c, x).otherw
 and aliased. A value of the wrong type (`.when(c, "cheap").otherwise(1)`) does not
 compile.
 
+`case_of(operand)` is the form that compares one expression with a list of
+candidates (`CASE x WHEN a THEN … WHEN b THEN …`). A candidate is a value or an
+expression of the operand's type:
+
+```rust
+# use loco_orm::prelude::*;
+# async fn guide_case_of(db: &Db) -> Result<()> {
+let codes: Vec<(String, i32)> = Item::query()
+    .select((
+        Item::name,
+        case_of(Item::name).when("Tea", 1).when("Mug", 2).otherwise(0),
+    ))
+    .all(db)
+    .await?;
+// Without `otherwise` the value is NULL when no candidate matches.
+let labels: Vec<Option<String>> = Item::query()
+    .select(case_of(Item::price).when(40, "forty").end())
+    .all(db)
+    .await?;
+# assert_eq!((codes.len(), labels.len()), (5, 5));
+# Ok(()) }
+```
+
+The comparison is `=`, so a NULL operand matches no candidate; test for NULL with
+`case().when(x.is_null(), ..)`. A candidate of another type
+(`case_of(Item::name).when(1, ..)`) does not compile.
+
 `concat` takes a tuple of two to six pieces, each a text expression, a `&str` or a
 `String`. As in SQL, the result is NULL when any piece is NULL, and its type says
 so: `concat((Item::name, Item::note))` is an `Option<String>`. Wrap a nullable

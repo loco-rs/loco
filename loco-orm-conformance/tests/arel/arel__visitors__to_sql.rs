@@ -343,3 +343,62 @@ async fn arel__visitors__to_sql__test_the_to_sql_visitor_constants_should_handle
     rows.expect("query");
     check_sql("L18", &sql);
 }
+
+#[tokio::test]
+async fn arel__visitors__to_sql__test_the_to_sql_visitor_nodes_case_supports_simple_case_expressions(
+) {
+    let cx = Cx::arel().await;
+    let q = User::query().select(case_of(User::name).when("foo", 1_i64).otherwise(0_i64));
+    let (rows, sql) = capture(q.all(cx.db())).await;
+    rows.expect("query");
+    check_sql("L18", &sql);
+}
+
+#[tokio::test]
+async fn arel__visitors__to_sql__test_the_to_sql_visitor_nodes_case_works_without_default_branch() {
+    let cx = Cx::arel().await;
+    let q = User::query().select(case_of(User::name).when("foo", 1_i64).end());
+    let (rows, sql) = capture(q.all(cx.db())).await;
+    rows.expect("query");
+    check_sql("L18", &sql);
+}
+
+#[tokio::test]
+async fn arel__visitors__to_sql__test_the_to_sql_visitor_nodes_case_allows_chaining_multiple_conditions(
+) {
+    let cx = Cx::arel().await;
+    let q = User::query().select(
+        case_of(User::name)
+            .when("foo", 1_i64)
+            .when("bar", 2_i64)
+            .otherwise(0_i64),
+    );
+    let (rows, sql) = capture(q.all(cx.db())).await;
+    rows.expect("query");
+    check_sql("L18", &sql);
+}
+
+#[tokio::test]
+async fn arel__visitors__to_sql__test_the_to_sql_visitor_nodes_case_supports_when_with_two_arguments_and_no_then(
+) {
+    let cx = Cx::arel().await;
+    let q = User::query().select(
+        case_of(User::name)
+            .when("foo", 1_i64)
+            .when("bar", 0_i64)
+            .end(),
+    );
+    let (rows, sql) = capture(q.all(cx.db())).await;
+    rows.expect("query");
+    check_sql("L18", &sql);
+}
+
+#[tokio::test]
+async fn arel__visitors__to_sql__test_the_to_sql_visitor_nodes_case_can_be_chained_as_a_predicate()
+{
+    let cx = Cx::arel().await;
+    let q = User::query().select(case_of(User::name).when("foo", "bar").otherwise("baz"));
+    let (rows, sql) = capture(q.all(cx.db())).await;
+    rows.expect("query");
+    check_sql("L18", &sql);
+}

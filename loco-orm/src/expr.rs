@@ -961,6 +961,7 @@ impl<S, T: SqlType, N: Nullability> Case<S, T, N> {
         V: Operand<Expr<S, T, N>, T>,
     {
         Expr::from_node(Node::Case {
+            operand: None,
             arms: self.arms,
             otherwise: Some(Box::new(value.operand_node().0)),
         })
@@ -970,6 +971,94 @@ impl<S, T: SqlType, N: Nullability> Case<S, T, N> {
     #[must_use]
     pub fn end(self) -> Expr<S, T, Nullable> {
         Expr::from_node(Node::Case {
+            operand: None,
+            arms: self.arms,
+            otherwise: None,
+        })
+    }
+}
+
+/// A `CASE operand` with no arm yet; see [`case_of`].
+pub struct CaseOfStart<X>(X);
+
+/// `CASE operand WHEN candidate THEN value …`: the operand is compared with each
+/// candidate in turn. Add arms with `when`, then finish with `otherwise` or `end`.
+///
+/// A candidate is a value or an expression of the operand's type; the first arm
+/// fixes the type of the result. A NULL operand matches no candidate.
+pub const fn case_of<X: IntoExpr>(operand: X) -> CaseOfStart<X> {
+    CaseOfStart(operand)
+}
+
+impl<X: IntoExpr> CaseOfStart<X> {
+    /// `WHEN candidate THEN value`.
+    #[allow(clippy::type_complexity)]
+    pub fn when<W, V>(
+        self,
+        candidate: W,
+        value: V,
+    ) -> CaseOf<X, (W::Out, V::Scope), V::Type, V::Null>
+    where
+        W: Operand<X, X::Type>,
+        V: CaseValue,
+    {
+        CaseOf {
+            operand: self.0.into_node(),
+            arms: vec![(candidate.operand_node().0, value.case_node())],
+            _marker: PhantomData,
+        }
+    }
+}
+
+/// A `CASE operand` with at least one arm, over scope `S`, of type `T`.
+#[must_use = "a CASE is finished with `otherwise(..)` or `end()`"]
+pub struct CaseOf<X, S, T, N> {
+    operand: Node,
+    arms: Vec<(Node, Node)>,
+    #[allow(clippy::type_complexity)]
+    _marker: PhantomData<fn() -> (X, S, T, N)>,
+}
+
+impl<X: IntoExpr, S, T: SqlType, N: Nullability> CaseOf<X, S, T, N> {
+    /// Another `WHEN candidate THEN value`; arms are tried in the order written.
+    #[allow(clippy::type_complexity)]
+    pub fn when<W, V>(
+        mut self,
+        candidate: W,
+        value: V,
+    ) -> CaseOf<X, (W::Out, V::Out), T, <N as Nullability>::Or<V::Null>>
+    where
+        W: Operand<X, X::Type>,
+        V: Operand<Expr<S, T, N>, T>,
+    {
+        self.arms
+            .push((candidate.operand_node().0, value.operand_node().0));
+        CaseOf {
+            operand: self.operand,
+            arms: self.arms,
+            _marker: PhantomData,
+        }
+    }
+
+    /// `ELSE value END`: the value when no candidate matches. The result is nullable
+    /// only if one of the values is.
+    #[allow(clippy::type_complexity)]
+    pub fn otherwise<V>(self, value: V) -> Expr<V::Out, T, <N as Nullability>::Or<V::Null>>
+    where
+        V: Operand<Expr<S, T, N>, T>,
+    {
+        Expr::from_node(Node::Case {
+            operand: Some(Box::new(self.operand)),
+            arms: self.arms,
+            otherwise: Some(Box::new(value.operand_node().0)),
+        })
+    }
+
+    /// `END` with no `ELSE`: NULL when no candidate matches.
+    #[must_use]
+    pub fn end(self) -> Expr<S, T, Nullable> {
+        Expr::from_node(Node::Case {
+            operand: Some(Box::new(self.operand)),
             arms: self.arms,
             otherwise: None,
         })

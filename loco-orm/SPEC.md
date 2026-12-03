@@ -371,6 +371,7 @@ Constructors (free functions in the prelude; `S` flows from the arguments):
 | `greatest(a, b)` / `least(a, b)` | `GREATEST`/`LEAST`; SQLite scalar `MAX`/`MIN` | type of `a` |
 | `date(e)` | UTC calendar date of a timestamp | `Date` |
 | `case().when(cond, e).otherwise(e)` | `CASE WHEN` | type of the branches |
+| `case_of(x).when(v, e).otherwise(e)` | `CASE x WHEN v` | type of the branches (D79) |
 | `cast::<T>(e)` | `CAST` | `T` |
 | `exists(subquery)` / `not_exists(subquery)` | | a `Cond` |
 | `excluded(column)` | the row proposed by an upsert (§6.4) | type of the column |
@@ -428,7 +429,24 @@ impl<S, T, N> Case<S, T, N> {
     pub fn end(self) -> Expr<S, T, Nullable>;        // no ELSE: NULL when no arm matches
 }
 pub fn concat<L: ConcatList>(parts: L) -> Expr<L::Scope, String, L::Null>;
+
+// CASE operand WHEN candidate THEN value … (D79)
+pub fn case_of<X: IntoExpr>(operand: X) -> CaseOfStart<X>;
+impl<X: IntoExpr> CaseOfStart<X> {
+    pub fn when<W: Operand<X, X::Type>, V: CaseValue>(self, candidate: W, value: V)
+        -> CaseOf<X, (W::Out, V::Scope), V::Type, V::Null>;
+}
+impl<X: IntoExpr, S, T, N> CaseOf<X, S, T, N> {
+    pub fn when<W: Operand<X, X::Type>, V: Operand<Expr<S, T, N>, T>>(self, candidate: W, value: V)
+        -> CaseOf<X, (W::Out, V::Out), T, N::Or<V::Null>>;
+    pub fn otherwise<V: Operand<Expr<S, T, N>, T>>(self, value: V) -> Expr<V::Out, T, N::Or<V::Null>>;
+    pub fn end(self) -> Expr<S, T, Nullable>;
+}
 ```
+
+`case_of(x)` is the form with an operand: each candidate is a value or expression of
+`x`'s type, compared with `=`, so a NULL operand matches no arm. It renders
+`CASE x WHEN ? THEN ? … [ELSE ?] END` on both dialects.
 
 `CaseValue` is any expression or a plain value (the types `Operand` takes as
 literals); the first arm fixes `T`. `Case` is not an expression until `otherwise` or

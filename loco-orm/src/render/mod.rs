@@ -524,7 +524,31 @@ fn expr(node: &Node, dialect: Dialect) -> Result<sq::Expr> {
                 ),
             }
         }
-        Node::Case { arms, otherwise } => {
+        Node::Case {
+            operand: Some(operand),
+            arms,
+            otherwise,
+        } => {
+            // sea-query's `CaseStatement` has no operand.
+            let mut template = String::from("CASE ?");
+            let mut parts = vec![atom(expr(operand, dialect)?, dialect)];
+            for (candidate, value) in arms {
+                template.push_str(" WHEN ? THEN ?");
+                parts.push(atom(expr(candidate, dialect)?, dialect));
+                parts.push(atom(expr(value, dialect)?, dialect));
+            }
+            if let Some(value) = otherwise {
+                template.push_str(" ELSE ?");
+                parts.push(atom(expr(value, dialect)?, dialect));
+            }
+            template.push_str(" END");
+            tpl(&template, parts, dialect)
+        }
+        Node::Case {
+            operand: None,
+            arms,
+            otherwise,
+        } => {
             let mut case = sq::CaseStatement::new();
             for (cond, value) in arms {
                 case = case.case(expr(cond, dialect)?, expr(value, dialect)?);

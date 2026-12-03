@@ -192,11 +192,124 @@ async fn between_checks(db: &Db) -> Result<()> {
     Ok(())
 }
 
+// -- 2: CASE with an operand ------------------------------------------------------
+
+#[test]
+fn case_of_snapshots() {
+    snap(
+        "case_of / otherwise",
+        |d| {
+            Item::query()
+                .select(
+                    case_of(Item::name)
+                        .when("Tea", 1)
+                        .when("Mug", 2)
+                        .otherwise(0),
+                )
+                .to_sql(d)
+        },
+        r#"SELECT CASE "q2_items"."name" WHEN ? THEN ? WHEN ? THEN ? ELSE ? END FROM "q2_items""#,
+        r#"SELECT CASE "q2_items"."name" WHEN $1 THEN $2 WHEN $3 THEN $4 ELSE $5 END FROM "q2_items""#,
+    );
+    snap(
+        "case_of / end, expression operand, candidate and value, in a filter",
+        |d| {
+            Item::filter(
+                case_of(Item::price + 5)
+                    .when(Item::price, Item::name)
+                    .when(60, "sixty")
+                    .end()
+                    .eq("sixty"),
+            )
+            .to_sql(d)
+        },
+        r#"{ITEM} WHERE (CASE ("q2_items"."price" + ?) WHEN "q2_items"."price" THEN "q2_items"."name" WHEN ? THEN ? END) = ?"#,
+        r#"{ITEM} WHERE (CASE ("q2_items"."price" + $1) WHEN "q2_items"."price" THEN "q2_items"."name" WHEN $2 THEN $3 END) = $4"#,
+    );
+}
+
+async fn case_of_checks(db: &Db) -> Result<()> {
+    let codes = Item::query()
+        .order_by(Item::id)
+        .select(
+            case_of(Item::name)
+                .when("Tea", 1)
+                .when("Mug", 2)
+                .otherwise(0),
+        )
+        .all(db)
+        .await?;
+    assert_eq!(codes, [1, 0, 0, 0, 2]);
+
+    // No ELSE: NULL when no candidate matches, so the type is an `Option`.
+    let labels: Vec<Option<String>> = Item::query()
+        .order_by(Item::id)
+        .select(
+            case_of(Item::price)
+                .when(40, "forty")
+                .when(90, "ninety")
+                .end(),
+        )
+        .all(db)
+        .await?;
+    let labels: Vec<Option<&str>> = labels.iter().map(Option::as_deref).collect();
+    assert_eq!(labels, [Some("forty"), None, None, Some("ninety"), None]);
+
+    // An expression operand and an expression candidate; the result is compared.
+    let sixty = names(
+        Item::filter(
+            case_of(Item::price + 5)
+                .when(Item::price, Item::name)
+                .when(60, "sixty")
+                .end()
+                .eq("sixty"),
+        ),
+        db,
+    )
+    .await?;
+    assert_eq!(sixty, ["Green tea"]);
+
+    // A NULL operand matches no candidate, a NULL one included.
+    let roots = Item::query()
+        .order_by(Item::id)
+        .select(
+            case_of(Item::parent_id)
+                .when(Id::<Item>::new(1), "child of tea")
+                .otherwise("other"),
+        )
+        .all(db)
+        .await?;
+    assert_eq!(roots, ["other", "child of tea", "other", "other", "other"]);
+    Ok(())
+}
+
+async fn guide_case_of(db: &Db) -> Result<()> {
+    let codes: Vec<(String, i32)> = Item::query()
+        .select((
+            Item::name,
+            case_of(Item::name)
+                .when("Tea", 1)
+                .when("Mug", 2)
+                .otherwise(0),
+        ))
+        .all(db)
+        .await?;
+    // Without `otherwise` the value is NULL when no candidate matches.
+    let labels: Vec<Option<String>> = Item::query()
+        .select(case_of(Item::price).when(40, "forty").end())
+        .all(db)
+        .await?;
+    assert_eq!((codes.len(), labels.len()), (5, 5));
+    Ok(())
+}
+
 // -- both dialects ---------------------------------------------------------------
 
 async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
     let (_north, _south) = seed(db, ddl).await?;
     between_checks(db).await?;
+    case_of_checks(db).await?;
+    guide_case_of(db).await?;
     Ok(())
 }
 

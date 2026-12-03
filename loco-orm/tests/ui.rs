@@ -18,7 +18,7 @@
 fn ui() {
     let cases = trybuild::TestCases::new();
     for probe in [
-        "p1", "p2", "p3", "p4", "p5", "p6", "p7", "replica", "g1", "w1", "w4", "q",
+        "p1", "p2", "p3", "p4", "p5", "p6", "p7", "replica", "g1", "w1", "w4", "q", "q2",
     ] {
         cases.compile_fail(format!("tests/ui/{probe}_*.rs"));
     }
