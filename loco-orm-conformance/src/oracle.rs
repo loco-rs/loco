@@ -883,7 +883,8 @@ pub fn check_sql(key: &str, sql: &Sql) {
         "oracle: SQL mismatch in `{id}` at {key} ({dialect})\n{problems}\
          --- Rails (normalised)\n{}\n+++ loco-orm (normalised)\n{}\n\
          If the two are equivalent for a reason on the closed list (redundant-parentheses, \
-         explicit-as, explicit-asc, bind-vs-literal), add an entry to manifest/sql-equivalences.toml.",
+         explicit-as, explicit-asc, bind-vs-literal, star-vs-columns, not-equal-spelling, \
+         result-type-cast), add an entry to manifest/sql-equivalences.toml.",
         r.join("\n"),
         l.join("\n")
     );
@@ -977,6 +978,11 @@ fn mode(
                 &l,
                 binds,
                 st.arel && sql::is_fragment(&r),
+                if st.arel {
+                    sql::Schema::arel()
+                } else {
+                    sql::Schema::active_record()
+                },
             ) {
                 Some(true) => Ok(Mode::Equivalent(e.reason.clone())),
                 Some(false) => Err(format!(

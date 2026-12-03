@@ -49,3 +49,30 @@ async fn arel__select_manager__test_delete_copies_from() {
     n.expect("delete");
     check_sql("L932", &sql);
 }
+
+// `SELECT *` rows (D74 `star-vs-columns`): loco-orm lists every column of `users`.
+
+#[tokio::test]
+async fn arel__select_manager__test_order_generates_order_clauses() {
+    let cx = Cx::arel().await;
+    let (rows, sql) = capture(User::query().order_by(User::id).all(cx.db())).await;
+    rows.expect("query");
+    check_sql("L408", &sql);
+}
+
+#[tokio::test]
+async fn arel__select_manager__test_order_takes_args() {
+    let cx = Cx::arel().await;
+    let q = User::query().order_by((User::id, User::name));
+    let (rows, sql) = capture(q.all(cx.db())).await;
+    rows.expect("query");
+    check_sql("L420", &sql);
+}
+
+#[tokio::test]
+async fn arel__select_manager__test_order_has_order_attributes() {
+    let cx = Cx::arel().await;
+    let (rows, sql) = capture(User::query().order_by(User::id.desc()).all(cx.db())).await;
+    rows.expect("query");
+    check_sql("L437", &sql);
+}

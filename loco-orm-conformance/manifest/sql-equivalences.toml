@@ -3,7 +3,14 @@
 # captured statement passes only through an entry here, and only when its
 # `reason` holds structurally between the two texts (src/sql.rs `reason_holds`).
 #
-# reason is one of: redundant-parentheses, explicit-as, explicit-asc, bind-vs-literal.
+# reason is one of: redundant-parentheses, explicit-as, explicit-asc, bind-vs-literal,
+# star-vs-columns, not-equal-spelling, result-type-cast (the last three: D74).
+# `star-vs-columns`: Rails' `*` / `"t".*` is every column of the table(s) in schema
+# order (src/arel_schema.sql for Arel, src/schema/columns.tsv otherwise), never a
+# subset. `not-equal-spelling`: `!=` and `<>` fold, only where named.
+# `result-type-cast`: loco-orm's `CAST(<agg>(args) AS <type>)` is Rails' `<agg>(args)`
+# for SUM/AVG/MIN/MAX/COUNT, args token-identical, <type> the declared result's.
+# Each D74 reason must rewrite something, or the entry does not hold.
 # Reasons compose with `+` (`redundant-parentheses+bind-vs-literal`). For an Arel
 # fragment the reason must hold against some window of the captured statement.
 # `bind-vs-literal` holds only where the value loco-orm bound to each placeholder
@@ -489,3 +496,60 @@ dialect = "all"
 reason = "bind-vs-literal"
 rails = "\"users\".\"name\" NOT LIKE 'foo%'"
 loco = 'SELECT "users"."id" FROM "users" WHERE "users"."name" NOT LIKE ?'
+# ---- D74 reasons ------------------------------------------------------------------
+
+[[equivalent]]
+test = "arel__attributes__attribute__test_not_eq_should_generate_in_sql"
+key = "L18"
+dialect = "all"
+reason = "not-equal-spelling+bind-vs-literal"
+rails = 'SELECT "users"."id" FROM "users" WHERE "users"."id" != 10'
+loco = 'SELECT "users"."id" FROM "users" WHERE "users"."id" <> ?'
+
+[[equivalent]]
+test = "arel__attributes__attribute__test_not_eq_any_should_generate_ors_in_sql"
+key = "L43"
+dialect = "all"
+reason = "not-equal-spelling+redundant-parentheses+bind-vs-literal"
+rails = 'SELECT "users"."id" FROM "users" WHERE ("users"."id" != 1 OR "users"."id" != 2)'
+loco = 'SELECT "users"."id" FROM "users" WHERE "users"."id" <> ? OR "users"."id" <> ?'
+
+[[equivalent]]
+test = "arel__attributes__attribute__test_not_eq_all_should_generate_ands_in_sql"
+key = "L59"
+dialect = "all"
+reason = "not-equal-spelling+redundant-parentheses+bind-vs-literal"
+rails = 'SELECT "users"."id" FROM "users" WHERE ("users"."id" != 1 AND "users"."id" != 2)'
+loco = 'SELECT "users"."id" FROM "users" WHERE "users"."id" <> ? AND "users"."id" <> ?'
+
+[[equivalent]]
+test = "arel__select_manager__test_order_generates_order_clauses"
+key = "L408"
+dialect = "all"
+reason = "star-vs-columns+explicit-asc"
+rails = 'SELECT * FROM "users" ORDER BY "users"."id"'
+loco = 'SELECT "users"."id", "users"."name", "users"."bool", "users"."created_at", "users"."karma", "users"."income", "users"."first_name", "users"."last_name", "users"."age" FROM "users" ORDER BY "users"."id" ASC'
+
+[[equivalent]]
+test = "arel__select_manager__test_order_takes_args"
+key = "L420"
+dialect = "all"
+reason = "star-vs-columns+explicit-asc"
+rails = 'SELECT * FROM "users" ORDER BY "users"."id", "users"."name"'
+loco = 'SELECT "users"."id", "users"."name", "users"."bool", "users"."created_at", "users"."karma", "users"."income", "users"."first_name", "users"."last_name", "users"."age" FROM "users" ORDER BY "users"."id" ASC, "users"."name" ASC'
+
+[[equivalent]]
+test = "arel__select_manager__test_order_has_order_attributes"
+key = "L437"
+dialect = "all"
+reason = "star-vs-columns"
+rails = 'SELECT * FROM "users" ORDER BY "users"."id" DESC'
+loco = 'SELECT "users"."id", "users"."name", "users"."bool", "users"."created_at", "users"."karma", "users"."income", "users"."first_name", "users"."last_name", "users"."age" FROM "users" ORDER BY "users"."id" DESC'
+
+[[equivalent]]
+test = "arel__table__test_take_should_add_a_limit"
+key = "L148"
+dialect = "all"
+reason = "star-vs-columns+bind-vs-literal"
+rails = 'SELECT * FROM "users" LIMIT 1'
+loco = 'SELECT "users"."id", "users"."name", "users"."bool", "users"."created_at", "users"."karma", "users"."income", "users"."first_name", "users"."last_name", "users"."age" FROM "users" LIMIT ?'

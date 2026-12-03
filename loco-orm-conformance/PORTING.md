@@ -64,9 +64,18 @@ the n-th occurrence explicitly (from 0).
 ## When the SQL differs for a known reason
 
 Add an entry to `manifest/sql-equivalences.toml` with one of the closed
-reasons: `redundant-parentheses`, `explicit-as`, `explicit-asc` or
-`bind-vs-literal`. The oracle re-checks that reason structurally on every run.
+reasons: `redundant-parentheses`, `explicit-as`, `explicit-asc`,
+`bind-vs-literal`, or (D74) `star-vs-columns`, `not-equal-spelling` and
+`result-type-cast`. The oracle re-checks that reason structurally on every run.
 An entry that no longer holds is a failure, not a silent pass.
+
+- `star-vs-columns`: Rails' `*` (directly after `SELECT`) or `"t".*` matches
+  only the full column list of that table, in schema order (`arel_schema.sql`
+  for arel, `schema/columns.tsv` otherwise).
+- `not-equal-spelling`: `!=` and `<>` fold; the entry must actually use it.
+- `result-type-cast`: loco-orm's `CAST(<agg>(args) AS <type>)` is Rails'
+  `<agg>(args)` for SUM/AVG/MIN/MAX/COUNT, with identical args and the declared
+  result type (COUNT `BIGINT`, AVG `DOUBLE PRECISION`, SUM/MIN/MAX by column).
 
 ## Skips and perturbation
 
@@ -145,9 +154,9 @@ The key is the line of the compile. Matching uses the driver's statement, not
   `limit("omg")` gives a bare "mismatched types"; `limit("omg".into())` makes
   the first error line name `u64`.
 
-Not portable with the closed reasons: rows that project `*` or nothing
-(`SELECT FROM`), `SUM`/`AVG`, which loco-orm wraps in a `CAST`, and
-`between`, which renders `>= ? AND <= ?`. These are listed in
+Rows whose Rails SQL projects nothing (`SELECT FROM`) are na(R12), D66.
+Still not portable: `between`, which renders `>= ? AND <= ?`, and
+`SUM`/`AVG` over key columns (`Id` is not `Summable`). These are listed in
 `research/orm-eval/state/GAPS-PP.md`.
 
 ## Running
