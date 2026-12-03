@@ -12,7 +12,7 @@ mod column_definition {}
 /// `comment_test.rb`: 17 manifest rows, 0 `port`.
 mod comment {}
 /// `invertible_migration_test.rb`: 28 manifest rows, 23 `port`.
-mod invertible_migration {}
+mod invertible_migration;
 /// `migration_test.rb`: 92 manifest rows, 22 `port`.
 mod migration {}
 /// `migration/change_schema_test.rb`: 35 manifest rows, 23 `port`.
