@@ -436,6 +436,42 @@ pub async fn lines(db: &Db) -> Result<Vec<BookLine>> {
 `#[projection(Book)]` checks at compile time that `Book` has columns `id`, `title`
 and `price` of exactly those types.
 
+A select-list entry can be given a name with `as_`, and `order_by` can then sort by
+that name with `aliased`. The name is a column of a model, never a string; usually
+that model is a shape written for the rows of the query (nothing needs to be stored
+in its table), and the expression must have that column's type.
+
+```rust
+# use loco_orm::prelude::*;
+#[model(table = "q_shop_totals")]
+pub struct ShopTotal {
+    #[key]
+    pub shop_id: Id<Shop>,
+    pub items: i64,
+    pub worth: i64,
+}
+
+# async fn guide_alias(db: &Db) -> Result<()> {
+// `ShopTotal` is a shape model: nothing is stored in it, its columns are names.
+let by_worth: Vec<(Id<Shop>, i64, Option<i64>)> = Item::query()
+    .group_by(Item::shop_id)
+    .select((
+        Item::shop_id,
+        count().as_(ShopTotal::items),
+        sum(Item::price).as_(ShopTotal::worth),
+    ))
+    .order_by(aliased(ShopTotal::worth).desc())
+    .all(db)
+    .await?;
+# assert_eq!(by_worth.len(), 2);
+# Ok(()) }
+```
+
+This renders `COUNT(*) AS "items", … ORDER BY "worth" DESC`. `as_` comes from the
+`Alias` trait, which every expression has. Outside a select list an aliased
+expression is just the expression; `aliased` is for `order_by` only, since neither
+database lets `WHERE` or `HAVING` see a select-list name.
+
 ## 6. Limit and offset
 
 ```rust

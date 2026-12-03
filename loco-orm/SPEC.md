@@ -731,6 +731,22 @@ was selected.
 
 `pluck` is `select(column).all(db)`; there is no second spelling.
 
+Select-list names (D75.3). `Alias` is implemented for every `IntoExpr`:
+
+```rust
+pub trait Alias: IntoExpr {
+    fn as_<C: Column<Type = Self::Type>>(self, name: C) -> Expr<Self::Scope, Self::Type, Self::Null>;
+}
+pub fn aliased<C: Column>(name: C) -> Expr<(), C::Type, C::Null>;
+```
+
+`e.as_(Shape::total)` renders `e AS "total"` as a select-list entry and plain `e`
+anywhere else; `aliased(Shape::total)` renders the bare name `"total"` and is meant
+for `order_by`. The name is a column marker (of any model; typically a shape model
+declared for the query), so no column name is ever a string, and the expression's
+type must equal the column's. A name no select-list entry carries is the database's
+error.
+
 ### 4.7 Pagination
 
 ```rust

@@ -271,15 +271,97 @@ async fn guide_distinct(db: &Db, note: Option<&str>) -> Result<()> {
     Ok(())
 }
 
+// -- 3: projection aliases -----------------------------------------------------------
+
+/// The shape of a per-shop summary: its columns name the select-list entries.
+#[model(table = "q_shop_totals")]
+pub struct ShopTotal {
+    #[key]
+    pub shop_id: Id<Shop>,
+    pub items: i64,
+    pub worth: i64,
+}
+
+#[test]
+fn alias_snapshots() {
+    snap(
+        "as_ / aliased",
+        |d| {
+            Item::query()
+                .group_by(Item::shop_id)
+                .select((
+                    Item::shop_id,
+                    count().as_(ShopTotal::items),
+                    sum(Item::price).as_(ShopTotal::worth),
+                ))
+                .order_by((aliased(ShopTotal::worth).desc(), Item::shop_id))
+                .to_sql(d)
+        },
+        r#"SELECT "q_items"."shop_id", COUNT(*) AS "items", CAST(SUM("q_items"."price") AS BIGINT) AS "worth" FROM "q_items" GROUP BY "q_items"."shop_id" ORDER BY "worth" DESC, "q_items"."shop_id" ASC"#,
+        r#"SELECT "q_items"."shop_id", COUNT(*) AS "items", CAST(SUM("q_items"."price") AS BIGINT) AS "worth" FROM "q_items" GROUP BY "q_items"."shop_id" ORDER BY "worth" DESC, "q_items"."shop_id" ASC"#,
+    );
+    // Outside a select list an aliased expression is the expression.
+    snap(
+        "alias in a filter",
+        |d| Item::filter(Item::price.as_(Item::stock).gt(1)).to_sql(d),
+        r#"{ITEM} WHERE "q_items"."price" > ?"#,
+        r#"{ITEM} WHERE "q_items"."price" > $1"#,
+    );
+}
+
+async fn alias_checks(db: &Db, north: &Shop, south: &Shop) -> Result<()> {
+    let totals: Vec<(Id<Shop>, i64, Option<i64>)> = Item::query()
+        .group_by(Item::shop_id)
+        .select((
+            Item::shop_id,
+            count().as_(ShopTotal::items),
+            sum(Item::price).as_(ShopTotal::worth),
+        ))
+        .order_by(aliased(ShopTotal::worth).desc())
+        .all(db)
+        .await?;
+    assert_eq!(
+        totals,
+        [(north.id, 3, Some(380)), (south.id, 2, Some(130))]
+    );
+    let fewest = Item::query()
+        .group_by(Item::shop_id)
+        .select((Item::shop_id, count().as_(ShopTotal::items)))
+        .order_by(aliased(ShopTotal::items))
+        .first(db)
+        .await?;
+    assert_eq!(fewest, Some((south.id, 2)));
+    Ok(())
+}
+
+/// docs/guide/querying.md §5.
+async fn guide_alias(db: &Db) -> Result<()> {
+    // `ShopTotal` is a shape model: nothing is stored in it, its columns are names.
+    let by_worth: Vec<(Id<Shop>, i64, Option<i64>)> = Item::query()
+        .group_by(Item::shop_id)
+        .select((
+            Item::shop_id,
+            count().as_(ShopTotal::items),
+            sum(Item::price).as_(ShopTotal::worth),
+        ))
+        .order_by(aliased(ShopTotal::worth).desc())
+        .all(db)
+        .await?;
+    assert_eq!(by_worth.len(), 2);
+    Ok(())
+}
+
 // -- both dialects ---------------------------------------------------------------
 
 async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
-    let (_north, _south) = seed(db, ddl).await?;
+    let (north, south) = seed(db, ddl).await?;
     like_checks(db).await?;
     guide_like(db).await?;
     distinct_checks(db).await?;
     guide_distinct(db, None).await?;
     guide_distinct(db, Some("green")).await?;
+    alias_checks(db, &north, &south).await?;
+    guide_alias(db).await?;
     Ok(())
 }
 

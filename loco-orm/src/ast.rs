@@ -93,6 +93,11 @@ pub enum Node {
     Keyed(Box<Self>, usize),
     /// The `__k<n>` column of the derived table.
     Key(usize),
+    /// A select-list entry with a name of its own: `expr AS name` in a select list,
+    /// the bare expression anywhere else.
+    Aliased(Box<Self>, &'static str),
+    /// The select-list entry called `name`, by that name (for `ORDER BY`).
+    AliasRef(&'static str),
     Exists {
         query: Box<SelectAst>,
         negated: bool,

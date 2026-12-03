@@ -848,6 +848,30 @@ pub trait Text: IntoExpr<Type = String> {
 
 impl<X: IntoExpr<Type = String>> Text for X {}
 
+/// Naming a select-list entry, available on every expression.
+pub trait Alias: IntoExpr {
+    /// `self AS name` in a select list. The name is a column of a model — usually a
+    /// shape model written for the query's rows — of the expression's type, so it is
+    /// never a string; read it back in `order_by` with [`aliased`].
+    fn as_<C>(self, name: C) -> Expr<Self::Scope, Self::Type, Self::Null>
+    where
+        C: Column<Type = Self::Type>,
+    {
+        let _ = name;
+        Expr::from_node(Node::Aliased(Box::new(self.into_node()), C::NAME))
+    }
+}
+
+impl<X: IntoExpr> Alias for X {}
+
+/// The select-list entry that was named `name` with [`Alias::as_`], for `order_by`:
+/// `ORDER BY name`. It reads no table; a statement whose select list has no entry
+/// of that name is rejected by the database.
+pub fn aliased<C: Column>(name: C) -> Expr<(), C::Type, C::Null> {
+    let _ = name;
+    Expr::from_node(Node::AliasRef(C::NAME))
+}
+
 /// A bound value as an expression.
 #[allow(clippy::needless_pass_by_value)]
 pub fn val<T: SqlType>(value: T) -> Expr<(), T, NotNull> {

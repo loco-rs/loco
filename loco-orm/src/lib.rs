@@ -42,7 +42,7 @@ pub use exec::{
     Clock, ConnectOptions, Connection, Db, Dialect, Executor, FixedClock, InTransaction, Primary,
     Replica, Savepoint, StatementEvent, SystemClock, Transact, Transaction,
 };
-pub use expr::{Compare, Cond, Expr, LikePattern, Sort, Text};
+pub use expr::{Alias, Compare, Cond, Expr, LikePattern, Sort, Text};
 pub use load::{Include, Relation, RelationOps};
 pub use model::{Column, Keyed, Model, Record, Required, Writable};
 pub use query::{exists, not_exists, Correlated, Grouped, InQuery, Locked, Page, Query, Select};
@@ -57,8 +57,8 @@ pub mod prelude {
         Transaction,
     };
     pub use crate::expr::{
-        avg, coalesce, count, count_distinct, count_of, length, lower, max, min, sum, upper, val,
-        Compare, Cond, Expr, LikePattern, Text,
+        aliased, avg, coalesce, count, count_distinct, count_of, length, lower, max, min, sum,
+        upper, val, Alias, Compare, Cond, Expr, LikePattern, Text,
     };
     pub use crate::load::{Include, RelationOps};
     pub use crate::model::{Column, Keyed, Model, Record, Required, Writable};
