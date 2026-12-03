@@ -4,13 +4,10 @@
 //! integer `price` and `quantity`. loco-orm names a check `ck_<table>_<name>`
 //! (SPEC §10.3), where Rails keeps the name it was given, so each port strips
 //! that prefix before it compares a name. `check_constraints` is a raw catalog
-//! read (`catx`).
-//!
-//! Not ported (GAPS-PP): `test_remove_constraint_from_change_table_with_options`,
-//! because `TableBuilder` has `check` but no `remove_check`.
+//! read (`catx`). `remove_check` takes the expression as well as the name, so the
+//! removal can be reversed and SQLite can rebuild the table without it.
 use crate::catx;
 use loco_orm_conformance::mig::Mig;
-use loco_orm_conformance::oracle::Dialect;
 use loco_orm_conformance::prelude::*;
 
 async fn setup() -> Mig {
@@ -48,10 +45,6 @@ fn rails_name(table: &str, name: &str) -> String {
 
 #[tokio::test]
 async fn migration__check_constraint__test_add_check_constraint_with_non_existent_table_raises() {
-    // SQLite reports `Error::Configuration` for a table no migration created
-    if known_gap(Dialect::Sqlite, "sqlite-missing-table-error") {
-        return;
-    }
     let mut m = setup().await;
     let r = m
         .apply(|s| s.add_check("refunds", "quantity_check", "quantity > 0"))
@@ -164,4 +157,27 @@ async fn migration__check_constraint__test_check_constraint_violation_on_update(
         .unwrap_or_else(|e| panic!("insert: {e}"));
     let r = m.execute("UPDATE trades SET price = -10").await;
     check_err("L349", &r);
+}
+
+#[tokio::test]
+async fn migration__check_constraint__test_remove_non_existing_check_constraint() {
+    let mut m = setup().await;
+    let r = m
+        .apply(|s| s.remove_check("trades", "nonexistent", "price > 0"))
+        .await;
+    check_err("L293", &r);
+}
+
+#[tokio::test]
+async fn migration__check_constraint__test_remove_constraint_from_change_table_with_options() {
+    let mut m = setup().await;
+    m.apply(|s| s.add_check("trades", "price_check", "price > 0"))
+        .await
+        .unwrap_or_else(|e| panic!("add_check: {e}"));
+    m.apply(|s| {
+        s.change_table("trades", |t| t.remove_check("price_check", "price > 0"));
+    })
+    .await
+    .unwrap_or_else(|e| panic!("change_table: {e}"));
+    check("L315", &checks(&mut m, "trades").await.len());
 }

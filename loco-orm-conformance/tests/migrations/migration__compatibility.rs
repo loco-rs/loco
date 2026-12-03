@@ -6,7 +6,6 @@
 //! loco-orm columns are NOT NULL unless `.null()`, and `create_table` adds no `id`.
 use crate::migration__column_attributes::declared_type;
 use loco_orm_conformance::mig::Mig;
-use loco_orm_conformance::oracle::Dialect;
 use loco_orm_conformance::prelude::*;
 
 /// `setup`: `testings (foo string(5), bar string(100))`.
@@ -38,9 +37,6 @@ async fn precision_6(m: &mut Mig, table: &str, name: &str) -> bool {
 
 #[tokio::test]
 async fn migration__compatibility__test_timestamps_sets_default_precision_on_create_table() {
-    if known_gap(Dialect::Sqlite, "sqlite-datetime-declared-type") {
-        return;
-    }
     let mut m = setup().await;
     m.apply(|s| {
         s.create_table("more_testings", |t| {
@@ -131,9 +127,6 @@ async fn migration__compatibility__test_remove_foreign_key_on_8_1() {
 
 #[tokio::test]
 async fn migration__compatibility__test_datetime_sets_precision_6_on_create_table() {
-    if known_gap(Dialect::Sqlite, "sqlite-datetime-declared-type") {
-        return;
-    }
     let mut m = setup().await;
     m.apply(|s| {
         s.create_table("more_testings", |t| {
@@ -151,9 +144,6 @@ async fn migration__compatibility__test_datetime_sets_precision_6_on_create_tabl
 
 #[tokio::test]
 async fn migration__compatibility__test_datetime_sets_precision_6_on_change_table() {
-    if known_gap(Dialect::Sqlite, "sqlite-datetime-declared-type") {
-        return;
-    }
     let mut m = setup().await;
     m.apply(|s| {
         s.create_table("more_testings", |t| {
@@ -181,9 +171,6 @@ async fn migration__compatibility__test_datetime_sets_precision_6_on_change_tabl
 
 #[tokio::test]
 async fn migration__compatibility__test_datetime_sets_precision_6_on_change_column() {
-    if known_gap(Dialect::Sqlite, "sqlite-datetime-declared-type") {
-        return;
-    }
     let mut m = setup().await;
     m.apply(|s| {
         s.create_table("more_testings", |t| {
@@ -218,8 +205,9 @@ async fn migration__compatibility__test_change_table_with_polymorphic_reference_
     })
     .await
     .unwrap_or_else(|e| panic!("change_table: {e}"));
-    // Rails names the index `index_testings_on_widget_type_and_widget_id`; loco-orm
-    // derives `idx_testings_widget_type_widget_id`. Both are on the two columns.
+    // A 6.0 migration names the index `index_testings_on_widget_type_and_widget_id`;
+    // loco-orm names it as current Rails does (`index_testings_on_widget`). Both are
+    // on the two columns.
     check(
         "L1061",
         &m.catalog()

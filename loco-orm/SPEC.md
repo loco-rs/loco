@@ -2056,8 +2056,9 @@ model it once described has changed or gone. Models are not importable from
 | `change_default(table, name, from, to)` | swapped |
 | `add_index(table, cols)` / `remove_index(table, cols)` | each other (remove needs the same definition) |
 | `add_foreign_key(table, cols, ref_table, ref_cols)` / `remove_foreign_key(..)` | each other |
+| `add_foreign_key_to(table, ref_table)` / `remove_foreign_key_to(..)` | each other (columns inferred, §10.3) |
 | `add_reference(table, name, ref_table)` / `remove_reference(..)` | each other (column + index + foreign key) |
-| `add_check(table, name, sql)` / `remove_check(table, name, sql)` | each other |
+| `add_check(table, name, sql)` / `remove_check(table, name, sql)` | each other; `remove_check_if_exists(..)` skips a missing one |
 | `create_enum(name, values)` / `drop_enum(name, values)` | each other |
 | `add_enum_value(name, value)` | none (PostgreSQL cannot remove one) |
 | `create_view(name, sql)` / `drop_view(name, sql)` | each other |
@@ -2094,20 +2095,37 @@ compile.
 ### 10.3 Columns, indexes, constraints
 
 Table builder `t`: `id()` (`bigint` identity primary key), `uuid_id()`,
-`primary_key([cols])` (composite), `timestamps()`, `soft_delete()`, `lock_version()`,
-`references(name, table)`, `morph(name)` (`<name>_type` + `<name>_id` + index),
+`primary_key([cols])` (composite), `timestamps()` (a builder: `.null()`,
+`.precision(n)`), `soft_delete()`, `lock_version()`, `references(name, table)`,
+`morph(name)` (`<name>_type` + `<name>_id` + an index named
+`index_<table>_on_<name>`; a builder: `.null()`, `.default(v)` for the type column,
+`.key(|c| …)` / `.uuid()` for the id column's type, `.index(false)`),
 `index(cols)`, `unique(cols)`, `check(name, sql)`, `foreign_key(cols, table, cols)`,
-and one method per logical type: `boolean`, `small_integer`, `integer`,
-`big_integer`, `float`, `double`, `decimal(name, p, s)`, `string`, `char(name, n)`,
-`text`, `binary`, `date`, `time`, `timestamp`, `datetime` (zone-less), `uuid`,
-`json`, `enum_text(name, values)`, `enum_int(name, values)`, `enum_native(name,
-type_name)`, `array(name, element)`.
+`foreign_key_to(table)`, and one method per logical type: `boolean`,
+`small_integer`, `integer`, `big_integer`, `float`, `double`, `decimal(name, p, s)`,
+`decimal_unbounded(name)` (PostgreSQL `numeric`, SQLite `decimal`: no precision or
+scale), `string`, `char(name, n)`, `text`, `binary`, `date`, `time`, `timestamp`,
+`datetime` (zone-less), `uuid`, `json`, `enum_text(name, values)`, `enum_int(name,
+values)`, `enum_native(name, type_name)`, `array(name, element)`. Inside
+`change_table` the same builder also removes: `remove(name)`, `remove_index(cols)`,
+`remove_foreign_key(cols, table, cols)`, `remove_foreign_key_to(table)`,
+`remove_check(name, sql)`, `remove_morph(name)` (each given the definition it
+removes, so the removal reverses). A column defined twice in one `create_table`,
+the primary key included, is `Error::Configuration` before any SQL (Rails
+`ArgumentError`).
 
 Column modifiers: `null()` (columns are **NOT NULL by default**), `default(value)`,
-`default_sql(expr)`, `limit(n)`, `unique()`, `index()`, `primary_key()`,
-`collation(Collation)`, `check(sql)`, `comment(text)`, `generated(sql)` (stored).
-Rails: columns are nullable unless `null: false`; Loco inverts the default because
-the model's `Option<T>` is the exception, not the rule.
+`default_sql(expr)`, `limit(n)`, `precision(n)`, `unique()`, `index()`,
+`primary_key()`, `collation(Collation)`, `check(sql)`, `comment(text)`,
+`generated(sql)` (stored). Rails: columns are nullable unless `null: false`; Loco
+inverts the default because the model's `Option<T>` is the exception, not the rule.
+
+`precision(n)` is the fractional-second digits of a `timestamp`, `datetime` or
+`time` column (on another type: `Error::Configuration`). The default is six, as in
+Rails: PostgreSQL `timestamp(6)`, SQLite declared type `datetime(6)` (SQLite stores
+what it is given; the declared type is what Rails declares). `precision(None)`
+writes no precision (Rails `precision: nil`); `datetime(..).precision(None)` is
+PostgreSQL's plain `timestamp without time zone`, Rails' `:timestamp`.
 
 Index builder: `unique()`, `name(n)`, `where_(sql)` (partial index — both dialects),
 `expression(sql)` (for example `lower(email)`), `nulls_not_distinct()` (PostgreSQL
@@ -2120,8 +2138,32 @@ SQLite; D76.4). `desc`/`length` naming a column outside the index is
 
 Reference/foreign-key builder: `on_delete(OnDelete)`, `on_update(OnDelete)` with
 `Restrict | Cascade | SetNull | NoAction | SetDefault` (`sea-query`
-`foreign_key/common.rs:18-24`), `deferrable()`, `name(n)`, `null()`, `index(false)`,
-`foreign_key(false)` (references only: the column and its index, no constraint).
+`foreign_key/common.rs:18-24`), `deferrable()` (`DEFERRABLE INITIALLY DEFERRED`),
+`deferrable_immediate()` (`DEFERRABLE INITIALLY IMMEDIATE`), both on both dialects
+(SQLite writes them in the table's foreign key clause), `name(n)`, `null()`,
+`index(false)`, `foreign_key(false)` (references only: the column and its index, no
+constraint). Foreign keys only: `validate(false)` (PostgreSQL `NOT VALID`; SQLite
+has no such state and ignores it, as Rails does), `if_not_exists()` (adding) and
+`if_exists()` (removing).
+
+`add_foreign_key_to(table, ref_table)` infers the columns as Rails does:
+`<ref_table, singular>_id` referencing `id`. `.column(cols)` and
+`.primary_key(cols)` replace either side; with only `primary_key([a, b])` each
+referencing column is `<ref_table, singular>_<key column>` (a composite key). A
+different number of columns on the two sides is `Error::Configuration`.
+`remove_foreign_key_to(table, ref_table)` removes the key on the inferred columns,
+and when the table has none on them, its first key to `ref_table`.
+
+Existence is decided from the migrations, not asked of the database: the catalog
+built by replaying the earlier migrations says whether the table has the index,
+foreign key or check. Removing one it does not have is `Error::Configuration`
+(Rails `ArgumentError`) unless the operation says `if_exists()`
+(`remove_check_if_exists` for a check), which then does nothing; `add_index(..)
+.if_not_exists()` and `add_foreign_key(..).if_not_exists()` do nothing when it is
+already there. The inverse of a conditional operation that did nothing does
+nothing: going down does not create the index `remove_index(..).if_exists()` did
+not find, nor remove the one `add_index(..).if_not_exists()` found. An operation on a table the migrations never created is
+`Error::Database` on both dialects (Rails `StatementInvalid`).
 `references` / `add_reference` add the foreign key **by default**; Rails adds none
 unless `foreign_key: true`. Loco keeps the constraint as the default because the
 column names another table's rows (D76.3).
@@ -2138,8 +2180,20 @@ Enums (D25, cms §8): `enum_text` is `varchar` + `CHECK (col IN (…))` on both;
 ENUM` (created with `create_enum`) and on SQLite the same `varchar` + `CHECK` as
 `enum_text`, so one migration serves both.
 
-Default names: `idx_<table>_<cols>`, `uq_<table>_<cols>`, `fk_<table>_<cols>`,
-`ck_<table>_<name>`, truncated with a hash suffix at 63 bytes.
+Default names. An index, unique or not, is named as Rails names it:
+`index_<table>_on_<a>_and_<b>` (an expression index: the expression's words), and
+when that is over 62 bytes, `idx_on_<a>_<b>` cut to 51 bytes plus `_` and the first
+ten hex digits of the SHA-256 of the long name. Foreign keys are
+`fk_<table>_<cols>` and checks `ck_<table>_<name>`, truncated with a hash suffix at
+63 bytes. `rename_column` and `rename_table` rename the indexes whose name was
+derived (`ALTER INDEX … RENAME TO`; SQLite recreates the index), so a derived name
+always matches the columns it is on; a name given with `name(n)` is kept.
+
+Identifier limit: 63 bytes on PostgreSQL and 64 on SQLite (Rails'
+`max_identifier_length` for each), `loco_orm::migrate::identifier_limit(dialect)`.
+A table, column or explicit index name over it is `Error::Configuration` before
+any SQL. Schema-qualified table names (`public.posts`) are not accepted: a name is
+one identifier.
 
 ### 10.4 The runner
 

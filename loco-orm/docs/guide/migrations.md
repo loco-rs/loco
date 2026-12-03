@@ -97,13 +97,14 @@ name and return a `ColumnBuilder`:
 | `small_integer`, `integer`, `big_integer` | `smallint`, `integer`, `bigint` | same, with a range `CHECK` |
 | `float`, `double` | `real`, `double precision` | `float`, `double` |
 | `decimal(name, precision, scale)` | `numeric(p, s)` | `decimal(p, s)` |
+| `decimal_unbounded(name)` | `numeric` | `decimal` |
 | `string` (`.limit(n)` for `varchar(n)`) | `varchar` | `varchar`, with a length `CHECK` when limited |
 | `char(name, n)` | `char(n)` | `char(n)`, with a length `CHECK` |
 | `text` | `text` | `text` |
 | `binary` | `bytea` | `blob` |
 | `date`, `time` | `date`, `time(6)` | `date`, `time` |
-| `timestamp` | `timestamp(6) with time zone` | `datetime` |
-| `datetime` (no time zone) | `timestamp(6)` | `text` |
+| `timestamp` | `timestamp(6) with time zone` | `datetime(6)` |
+| `datetime` (no time zone) | `timestamp(6)` | `datetime(6)` |
 | `uuid` | `uuid` | `char(36)` |
 | `json` | `jsonb` | `json` |
 | `enum_text(name, values)` | `varchar` + `CHECK (… IN …)` | same |
@@ -115,8 +116,17 @@ The range and length checks on SQLite make an out-of-range or too-long value fai
 with `Error::ValueOutOfRange` and `Error::ValueTooLong`, as PostgreSQL does.
 
 Shorthands: `t.id()` (a `bigint` identity primary key), `t.uuid_id()` (a `uuid`
-primary key), `t.timestamps()` (`created_at` and `updated_at`), `t.soft_delete()`
-(a nullable `deleted_at`) and `t.lock_version()` (an `integer` defaulting to 0).
+primary key), `t.timestamps()` (`created_at` and `updated_at`; `.null()` and
+`.precision(n)` change both), `t.soft_delete()` (a nullable `deleted_at`) and
+`t.lock_version()` (an `integer` defaulting to 0).
+
+Defining a column twice in one `create_table`, the primary key included, is a
+configuration error before any SQL runs, as it is an `ArgumentError` in Rails.
+
+Names are limited to what the database takes: 63 bytes on PostgreSQL and 64 on
+SQLite (`loco_orm::migrate::identifier_limit(dialect)`). A longer table, column or
+index name is a configuration error. A table name is one identifier:
+`public.books` is not accepted.
 
 ### 3.2 Primary keys and composite primary keys
 
@@ -129,7 +139,7 @@ primary key), `t.timestamps()` (`created_at` and `updated_at`), `t.soft_delete()
 `t.references("author_id", "authors")` adds the key column (`bigint`, or `uuid`
 with `.uuid()`), an index and a foreign key, and returns a `ReferenceBuilder`:
 `.null()`, `.on_delete(OnDelete::Cascade)`, `.on_update(..)`, `.deferrable()`,
-`.name(..)` for the constraint, `.index(false)` to skip the index and
+`.deferrable_immediate()`, `.name(..)` for the constraint, `.index(false)` to skip the index and
 `.foreign_key(false)` to skip the constraint (the column and its index stay).
 `OnDelete` is `Restrict`, `Cascade`, `SetNull`, `NoAction` or `SetDefault`.
 
@@ -139,7 +149,12 @@ that names another table's rows should be checked by the database. Write
 `.foreign_key(false)` for Rails' default, for example a column that points into
 another database or one filled before its parent rows exist.
 
-`t.morph("imageable")` adds `imageable_type` and `imageable_id` and an index on both.
+`t.morph("imageable")` adds `imageable_type` and `imageable_id` and an index on
+both, named `index_<table>_on_imageable` as in Rails. It returns a `MorphBuilder`:
+`.null()` for both columns, `.default("Photo")` for the type column, `.key(|c| …)`
+or `.uuid()` for the id column's type (Rails `type:`) and `.index(false)`. In
+`change_table`, `t.remove_morph("imageable")` with the same options removes the
+three, and reverses.
 On an existing table: `s.add_reference(table, name, ref_table)` and
 `s.remove_reference(table, name, ref_table)`.
 
@@ -162,11 +177,16 @@ table with a model of its own (`through`, `associations.md`) is an ordinary
 ### 3.5 Column modifiers
 
 On a `ColumnBuilder`: `null`, `default(value)`, `default_sql("now()")`, `limit(n)`,
-`unique`, `index`, `primary_key`, `collation(Collation::NoCase)` (also
+`precision(n)`, `unique`, `index`, `primary_key`, `collation(Collation::NoCase)` (also
 `Collation::Binary` and `Collation::Named(..)`), `check("price >= 0")`, `comment(..)`
 (PostgreSQL) and `generated("price * quantity")` for a stored generated column. The
 type methods of §3.1 also exist on the builder for `add_column` and
 `change_column`: `s.add_column("books", "pages", |c| { c.integer().default(0); })`.
+
+`precision(n)` is the number of fractional-second digits of a `timestamp`,
+`datetime` or `time` column. The default is six, as in Rails. `precision(None)`
+writes none: on PostgreSQL `t.datetime("at").precision(None)` is the plain
+`timestamp without time zone` that Rails calls `:timestamp`.
 
 A default is a `DefaultValue`: any `SqlType` value or a string converts into one,
 `DefaultValue::sql("now()")` is an expression and `DefaultValue::none()` is no
@@ -197,19 +217,74 @@ s.add_index("books", ["author", "published_on"])
 # }
 ```
 
-creates `idx_books_author_published_on` on `("author", "published_on" DESC)`, only for
+creates `index_books_on_author_and_published_on` on `("author", "published_on" DESC)`, only for
 rows with a `published_on`.
+
+Indexes are named as Rails names them: `index_<table>_on_<a>_and_<b>`, unique or
+not, and when that is longer than 62 bytes, `idx_on_<a>_<b>` cut short with a hash
+(`idx_on_foo_bar_first_name_last_name_administrator_5939248142`).
+`loco_orm::migrate::index_name(table, columns, expression)` returns the name.
+`rename_column` and `rename_table` rename the indexes that were named this way, so
+the name keeps describing the columns; a name given with `.name(..)` is kept.
+
+`.if_not_exists()` on `add_index` and `.if_exists()` on `remove_index` skip the
+operation when the index is already there, or is not. Loco decides this from the
+migrations themselves (the schema the earlier migrations built), so the plan for a
+database is the same on every machine. Rolling back undoes only what was done: an
+`add_index(..).if_not_exists()` that found the index leaves it in place. Without them, removing an index, foreign key
+or check the table does not have is a configuration error, as it is an
+`ArgumentError` in Rails; an operation on a table that was never created is a
+database error.
 
 `t.check(name, sql)` and `s.add_check(table, name, sql)` add a named `CHECK`;
 `s.remove_check(table, name, sql)` takes the expression so it can be put back.
+`s.remove_check_if_exists(..)` skips a check that is not there.
 `t.foreign_key(columns, ref_table, ref_columns)` and `s.add_foreign_key(..)` return a
-`ForeignKeyBuilder` with `on_delete`, `on_update`, `deferrable` and `name`;
+`ForeignKeyBuilder` with `on_delete`, `on_update`, `name`, `deferrable()`
+(`DEFERRABLE INITIALLY DEFERRED`: checked at commit), `deferrable_immediate()`
+(checked per statement until the transaction defers it), `validate(false)`
+(PostgreSQL `NOT VALID`: existing rows are not checked; SQLite ignores it, as Rails
+does), `if_not_exists()` and `if_exists()`. Deferrable keys work on both databases.
 `s.remove_foreign_key(..)` takes the same arguments.
+
+`s.add_foreign_key_to("books", "authors")` infers the columns the way Rails'
+`add_foreign_key :books, :authors` does: `books.author_id` references `authors.id`.
+`.column(..)` and `.primary_key(..)` name either side; for a composite key,
+`.primary_key(["tenant_id", "id"])` alone infers `author_tenant_id` and `author_id`.
+`s.remove_foreign_key_to("books", "authors")` removes it; if the key to `authors` is
+on other columns, it is still the one removed.
+
+```rust
+# use loco_orm::migrate::prelude::*;
+# fn f(s: &mut Schema) {
+s.create_table("events", |t| {
+    t.id();
+    t.datetime("starts_at").precision(0);
+    t.decimal_unbounded("ratio");
+    t.morph("subject").null().default("Book").key(|c| {
+        c.string();
+    });
+    t.timestamps().null().precision(3);
+});
+s.add_foreign_key_to("books", "authors")
+    .deferrable_immediate()
+    .validate(false)
+    .if_not_exists();
+s.change_table("books", |t| {
+    t.remove_check("pages_positive", "pages > 0");
+    t.remove_foreign_key_to("publishers");
+    t.remove_index("isbn").if_exists();
+});
+# }
+```
 
 ### 3.7 Changing tables
 
 `s.change_table("books", |t| …)` gives the same `TableBuilder`, plus `t.remove(name)`,
-`t.rename(from, to)`, `t.remove_index(columns)` and the three column changes of §3.8:
+`t.rename(from, to)`, `t.remove_index(columns)`, `t.remove_check(name, sql)`,
+`t.remove_foreign_key(columns, ref_table, ref_columns)`,
+`t.remove_foreign_key_to(ref_table)`, `t.remove_morph(name)` and the three column
+changes of §3.8:
 `t.change(column, |c| …)` (with `.from(|c| …)` to make it reversible),
 `t.change_default(column, from, to)` and `t.change_null(column, nullable)` (with
 `.backfill(value)`). Each call is recorded as its own operation, in order

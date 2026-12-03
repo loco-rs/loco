@@ -67,7 +67,9 @@ async fn add_reference(m: &mut Mig, name: &'static str, index: bool) {
 /// column and an index on both (`morph`).
 async fn add_polymorphic(m: &mut Mig, name: &'static str) {
     m.apply(move |s| {
-        s.change_table(TABLE, |t| t.morph(name));
+        s.change_table(TABLE, |t| {
+            t.morph(name);
+        });
     })
     .await
     .unwrap_or_else(|e| panic!("morph: {e}"));
@@ -295,4 +297,42 @@ async fn migration__references_statements__test_remove_belongs_to_alias() {
     remove_supplier(&mut m).await;
     let exists = integer_column(&mut m, "supplier_id").await;
     check("L130", &exists);
+}
+
+#[tokio::test]
+async fn migration__references_statements__test_creates_reference_type_column_with_default() {
+    let mut m = setup().await;
+    // `add_reference table_name, :taggable, polymorphic: { default: "Photo" }`.
+    m.apply(|s| {
+        s.change_table(TABLE, |t| {
+            t.morph("taggable").null().default("Photo");
+        });
+    })
+    .await
+    .unwrap_or_else(|e| panic!("morph: {e}"));
+    let column = m.catalog().column(TABLE, "taggable_type").await;
+    let exists = string_column(&mut m, "taggable_type").await
+        && column.and_then(|c| c.default).as_deref() == Some("Photo");
+    check("L57", &exists);
+}
+
+#[tokio::test]
+async fn migration__references_statements__test_creates_reference_type_column_with_not_null() {
+    // `create_table table_name, force: true`: the table replaces the setup's, so
+    // the port starts without it.
+    let mut m = Mig::new().await;
+    m.apply(|s| {
+        s.create_table(TABLE, |t| {
+            t.id();
+            t.morph("taggable");
+        });
+    })
+    .await
+    .unwrap_or_else(|e| panic!("create_table: {e}"));
+    let id = m.catalog().column(TABLE, "taggable_id").await;
+    let kind = m.catalog().column(TABLE, "taggable_type").await;
+    let id = integer_column(&mut m, "taggable_id").await && id.is_some_and(|c| !c.null);
+    let kind = string_column(&mut m, "taggable_type").await && kind.is_some_and(|c| !c.null);
+    check("L64", &id);
+    check("L65", &kind);
 }

@@ -29,7 +29,7 @@ async fn migration__change_table__test_index_creates_index_with_options() {
     let mut mock = Mock::new();
     // `expect :add_index, nil, [:delete_me, :bar], unique: true`: loco-orm names a
     // unique index `uq_<table>_<cols>` and describes it by that name.
-    mock.expect("add_index", "delete_me", "uq_delete_me_bar");
+    mock.expect("add_index", "delete_me", "index_delete_me_on_bar");
     let ops = mig::change_table("delete_me", |t| {
         t.index("bar").unique();
     });
@@ -114,12 +114,10 @@ async fn migration__change_table__test_references_column_type_with_polymorphic_a
     // `polymorphic: true` is `morph`: the `_type` and `_id` columns and their index.
     mock.expect("add_column", "delete_me", "taggable_type")
         .expect("add_column", "delete_me", "taggable_id")
-        .expect(
-            "add_index",
-            "delete_me",
-            "idx_delete_me_taggable_type_taggable_id",
-        );
-    let ops = mig::change_table("delete_me", |t| t.morph("taggable"));
+        .expect("add_index", "delete_me", "index_delete_me_on_taggable");
+    let ops = mig::change_table("delete_me", |t| {
+        t.morph("taggable");
+    });
     check("L13", &mock.verify(&ops));
 }
 
@@ -130,17 +128,19 @@ async fn migration__change_table__test_references_column_type_with_polymorphic_a
     let mut mock = Mock::new();
     mock.expect("add_column", "delete_me", "taggable_type")
         .expect("add_column", "delete_me", "taggable_id")
-        .expect(
-            "add_index",
-            "delete_me",
-            "idx_delete_me_taggable_type_taggable_id",
-        );
+        .expect("add_index", "delete_me", "index_delete_me_on_taggable");
     // `null: false` is loco-orm's default: both columns are NOT NULL.
-    let not_null = recorded(|t| t.morph("taggable")).iter().all(|op| match op {
+    let not_null = recorded(|t| {
+        t.morph("taggable");
+    })
+    .iter()
+    .all(|op| match op {
         RecordedOp::AddColumn { column, .. } => !column.null,
         _ => true,
     });
-    let ops = mig::change_table("delete_me", |t| t.morph("taggable"));
+    let ops = mig::change_table("delete_me", |t| {
+        t.morph("taggable");
+    });
     check("L13", &(mock.verify(&ops) && not_null));
 }
 
@@ -155,7 +155,9 @@ async fn migration__change_table__test_timestamps_creates_updated_at_and_created
         "delete_me",
         "updated_at",
     );
-    let ops = mig::change_table("delete_me", TableBuilder::timestamps);
+    let ops = mig::change_table("delete_me", |t| {
+        t.timestamps();
+    });
     check("L13", &mock.verify(&ops));
 }
 
@@ -358,7 +360,7 @@ async fn migration__change_table__test_remove_drops_multiple_columns_when_column
 async fn migration__change_table__test_remove_index_removes_index_with_options() {
     let _cx = Cx::new(&[]).await;
     let mut mock = Mock::new();
-    mock.expect("remove_index", "delete_me", "uq_delete_me_bar");
+    mock.expect("remove_index", "delete_me", "index_delete_me_on_bar");
     let ops = mig::change_table("delete_me", |t| {
         t.remove_index("bar").unique();
     });
@@ -396,4 +398,106 @@ async fn migration__change_table__test_remove_check_constraint_removes_check_con
     let mut s = Schema::new();
     s.remove_check("delete_me", "price_check", "price > discounted_price");
     check("L13", &mock.verify(&s.operations()));
+}
+
+use loco_orm::migrate::{ColumnSpec, ColumnType};
+
+/// What `remove_morph("taggable")` records, in order: the index, then `_id`, then
+/// `_type` (Rails' single `remove_reference .. polymorphic: true`).
+fn expect_remove_taggable(mock: &mut Mock) {
+    mock.expect("remove_index", "delete_me", "index_delete_me_on_taggable")
+        .expect("remove_column", "delete_me", "taggable_id")
+        .expect("remove_column", "delete_me", "taggable_type");
+}
+
+#[tokio::test]
+async fn migration__change_table__test_remove_references_column_type_with_polymorphic_removes_type()
+{
+    let _cx = Cx::new(&[]).await;
+    let mut mock = Mock::new();
+    expect_remove_taggable(&mut mock);
+    let ops = mig::change_table("delete_me", |t| {
+        t.remove_morph("taggable");
+    });
+    check("L13", &mock.verify(&ops));
+}
+
+#[tokio::test]
+async fn migration__change_table__test_remove_references_column_type_with_polymorphic_and_options_null_is_false_removes_table_flag(
+) {
+    let _cx = Cx::new(&[]).await;
+    let mut mock = Mock::new();
+    expect_remove_taggable(&mut mock);
+    // `null: false` is loco-orm's default: both removed columns are recorded NOT
+    // NULL (what the inverse adds back).
+    let mut s = Schema::new();
+    s.change_table("delete_me", |t| {
+        t.remove_morph("taggable");
+    });
+    let not_null = s.recorded().iter().all(|op| match op {
+        RecordedOp::RemoveColumn { column, .. } => column.as_ref().is_some_and(|c| !c.null),
+        _ => true,
+    });
+    check("L13", &(mock.verify(&s.operations()) && not_null));
+}
+
+/// Whether the `taggable_id` column `ops` add or remove is a string.
+fn string_key(ops: &[RecordedOp]) -> bool {
+    ops.iter().any(|op| match op {
+        RecordedOp::AddColumn { column, .. } => is_string_key(Some(column)),
+        RecordedOp::RemoveColumn { column, .. } => is_string_key(column.as_ref()),
+        _ => false,
+    })
+}
+
+fn is_string_key(column: Option<&ColumnSpec>) -> bool {
+    column.is_some_and(|c| c.name == "taggable_id" && matches!(c.ty, ColumnType::Varchar(_)))
+}
+
+#[tokio::test]
+async fn migration__change_table__test_references_column_type_with_polymorphic_and_type() {
+    let _cx = Cx::new(&[]).await;
+    let mut mock = Mock::new();
+    mock.expect("add_column", "delete_me", "taggable_type")
+        .expect("add_column", "delete_me", "taggable_id")
+        .expect("add_index", "delete_me", "index_delete_me_on_taggable");
+    // `type: :string` is `.key(|c| c.string())`.
+    let mut s = Schema::new();
+    s.change_table("delete_me", |t| {
+        t.morph("taggable").key(|c| {
+            c.string();
+        });
+    });
+    check(
+        "L13",
+        &(mock.verify(&s.operations()) && string_key(&s.recorded())),
+    );
+}
+
+#[tokio::test]
+async fn migration__change_table__test_remove_references_column_type_with_polymorphic_and_type() {
+    let _cx = Cx::new(&[]).await;
+    let mut mock = Mock::new();
+    expect_remove_taggable(&mut mock);
+    let mut s = Schema::new();
+    s.change_table("delete_me", |t| {
+        t.remove_morph("taggable").key(|c| {
+            c.string();
+        });
+    });
+    check(
+        "L13",
+        &(mock.verify(&s.operations()) && string_key(&s.recorded())),
+    );
+}
+
+#[tokio::test]
+async fn migration__change_table__test_index_creates_index() {
+    let _cx = Cx::new(&[]).await;
+    let mut mock = Mock::new();
+    mock.expect("add_index", "delete_me", "index_delete_me_on_bar");
+    let ops = mig::change_table("delete_me", |t| {
+        t.index("bar");
+    });
+    check("L13", &mock.verify(&ops));
 }
