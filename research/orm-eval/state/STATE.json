@@ -2,11 +2,11 @@
   "phase": "2",
   "wave": null,
   "cycle": 0,
-  "step": "phase 2 cycle 2: pilot ports done (arel 29, migrations 25), verify 11 green; bind-capture fix (D73) in progress; next: merge it, verify 12, mass ports",
+  "step": "phase 2 cycle 2: D73 statement instrumentation merged (binds checked), verify 12 green; arel mass ports running (3 porters, 195 rows); next: merge, verify, migrations mass ports",
   "units": {},
   "parked": false,
   "fix_rounds": {},
-  "last_green": 11,
+  "last_green": 12,
   "batch_size": 1000,
   "open_decisions": [],
   "probes": {
