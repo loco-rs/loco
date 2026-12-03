@@ -439,7 +439,7 @@ The n/a share is expected to be large and is unknown until triage. That is why K
 ### 5.4 SQL comparison (Arel)
 
 1. **`identical`**: equal after normalising whitespace, keyword case, quote style and placeholder style.
-2. **`equivalent`**: not identical, but both statements return the same rows on a discriminating dataset on that dialect. Fragments are wrapped in a `SELECT … WHERE`. An entry goes in `manifest/sql-equivalences.toml` with a reason from a closed list: redundant parentheses, explicit `AS`, explicit `ASC`, bind against inline literal. MySQL entries are `equivalent-unexecuted` until a server is available.
+2. **`equivalent`**: not identical, but both statements return the same rows on a discriminating dataset on that dialect. Fragments are wrapped in a `SELECT … WHERE`. An entry goes in `manifest/sql-equivalences.toml` with a reason from a closed list: redundant parentheses, explicit `AS`, explicit `ASC`, bind against inline literal (the bound value must equal the literal, D73), star against the full column list, `!=` against `<>`, result-type cast around an aggregate (D74). MySQL entries are `equivalent-unexecuted` until a server is available.
 3. Otherwise fail.
 
 The dashboard reports the split.
