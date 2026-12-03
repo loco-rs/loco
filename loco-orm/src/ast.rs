@@ -27,6 +27,12 @@ pub enum BinOp {
     BitXor,
     ShiftLeft,
     ShiftRight,
+    /// `array @> array`: the left holds every element of the right (PostgreSQL).
+    ArrayContains,
+    /// `array && array`: the two share an element (PostgreSQL).
+    ArrayOverlaps,
+    /// `value = ANY(array)`: the value is an element of the array (PostgreSQL).
+    AnyOf,
 }
 
 /// A SQL function Loco renders itself.

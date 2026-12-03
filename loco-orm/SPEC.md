@@ -178,7 +178,7 @@ with neither has no managed timestamps (legacy tables need no opt-out).
 | `Json<T>` | json | `jsonb` | `json` (TEXT) |
 | `Id<M, K = i64>` | typed key or foreign key | type of `K` | type of `K` |
 | `#[db_enum]` enum | enum | `varchar` + `CHECK`, `smallint` + `CHECK`, or a native type | `varchar` + `CHECK` or `integer` + `CHECK` (native renders as text + `CHECK`) |
-| `Vec<T>` (`T` scalar) | array | `T[]` | `Unsupported` |
+| `Vec<T>` (`T`: `bool`, `i16`, `i32`, `i64`, `f64`, `String`, `Uuid`) | array of non-null elements (D75.10) | `boolean[]`, `smallint[]`, `integer[]`, `bigint[]`, `double precision[]`, `text[]`, `uuid[]` | `Unsupported` at `check_schema`, at render of any statement binding one, and at decode |
 | `Option<T>` | nullable `T` | | |
 
 Any other field type is a compile error naming the field (`SqlType` is not
@@ -478,8 +478,23 @@ impl<S> JsonAt<S> {
 }
 ```
 
-Array (`Vec<T>` columns, PostgreSQL): `contains(values)`, `overlaps(values)`;
-other dialects `Error::Unsupported`.
+Array (`Vec<T>` columns, PostgreSQL; D75.10):
+
+```rust
+pub trait Array: IntoExpr where Self::Type: ArrayType {     // ArrayType: Vec<T>, Item = T
+    fn contains<V: Operand<Self, Self::Type>>(self, values: V) -> Cond<V::Out>;   // self @> values
+    fn overlaps<V: Operand<Self, Self::Type>>(self, values: V) -> Cond<V::Out>;   // self && values
+    fn any<V>(self, value: V) -> Cond<V::Out>;      // value = ANY(self); V: an element value or expression
+}
+```
+
+An array value is `Vec<T>`, `&[T]` or `[T; N]` (and the same of `&str` for
+`Vec<String>`). The typed API binds it as PostgreSQL's text form under a cast,
+`CAST($1 AS integer[])` — `render` never builds a sea-query array value — while a
+raw statement binds it natively. On SQLite the model compiles and every use is
+`Error::Unsupported` (`"array columns"` for a bind, a decode or `check_schema`;
+`"array operators"` for the three operators), decided at run time because one
+binary may serve both dialects (§1.3 rule 8).
 
 ### 3.2 Comparison
 
@@ -2378,7 +2393,11 @@ Eloquent (and the Rust framework modelled on it, `research/orm-eval/laravel/REPO
 | `INTERSECT` after `UNION`/`EXCEPT` (D71.6) | binds tighter | left to right | the left part is wrapped in `SELECT * FROM (…)`, so both read left to right |
 | `in_query`, `exists`, correlated subqueries, CTEs (D71.3, D71.4, D71.7) | yes | yes | — |
 | `distinct_on` | yes | no | `Unsupported` |
-| array columns, `contains`, `overlaps` | yes | no | `Unsupported` |
+| array columns, `contains`, `overlaps`, `any` (D75.10) | yes | no | `Unsupported` |
+| `insert_many`, `insert` without `RETURNING` (D75.8) | multi-row `VALUES`, `ON CONFLICT DO NOTHING` | same | — |
+| `update_all` / `delete_all` with `limit`, `offset` or joins (D75.9) | `key IN (SELECT key … LIMIT n)` | same | — |
+| `case`, `concat`, window functions, aggregate `FILTER`, `as_` (D75.3–D75.5) | yes | yes | — |
+| bitwise `&`, `\|`, `~`, `<<`, `>>`; XOR (D75.6) | `#` | `(a \| b) - (a & b)` | emulated, same number |
 | `ilike` / `not_ilike` | `ILIKE` / `NOT ILIKE` | `lower(x) [NOT] LIKE lower(p)` (ASCII folding only; the driver sets `case_sensitive_like`, so bare `LIKE` is exact) | emulated; difference documented |
 | `is_distinct_from` / `is_not_distinct_from` | `IS [NOT] DISTINCT FROM` | `IS NOT` / `IS` | same |
 | `LikePattern::escape` | `ESCAPE $n` | `ESCAPE ?` | same |

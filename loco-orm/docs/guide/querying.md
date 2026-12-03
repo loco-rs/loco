@@ -1470,3 +1470,76 @@ Order by something unique (add the key, as above) or which rows are hit is the
 database's choice. The model needs a single-column primary key; a query that is
 grouped, `distinct`, a set operation or built on a CTE is refused with
 `Error::Unsupported`, because its rows are not rows of the table.
+
+## 30. Array columns (PostgreSQL)
+
+A field of type `Vec<T>` is a PostgreSQL array column. `T` is `bool`, `i16`, `i32`,
+`i64`, `f64`, `String` or `Uuid` (`Vec<u8>` is not an array: it is bytes), and
+`Option<Vec<T>>` is a nullable one. In a migration the column is
+`t.array("tags", |e| { e.text(); })`.
+
+```rust
+# use loco_orm::prelude::*;
+#[model(table = "q_tagged")]
+pub struct Tagged {
+    pub id: Id<Tagged>,
+    pub name: String,
+    pub tags: Vec<String>,          // text[]
+    pub scores: Vec<i32>,           // integer[]
+    pub marks: Option<Vec<i64>>,    // bigint[], nullable
+}
+```
+
+The `Array` trait gives an array expression three operators:
+
+```rust
+# use loco_orm::prelude::*;
+# async fn guide_arrays(db: &Db) -> Result<()> {
+let mug = Tagged::new()
+    .name("mug")
+    .tags(["kitchen", "gift"])
+    .scores([4, 5])
+    .create(db)
+    .await?;
+// Every one of these tags.
+let gifts = Tagged::filter(Tagged::tags.contains(["gift", "kitchen"]))
+    .all(db)
+    .await?;
+// At least one of these tags.
+let either = Tagged::filter(Tagged::tags.overlaps(["garden", "gift"]))
+    .count(db)
+    .await?;
+// One value among the elements.
+let fives = Tagged::filter(Tagged::scores.any(5)).count(db).await?;
+// The whole array is one value: it is compared and replaced as such.
+let mug = mug.change().scores(vec![5, 5, 5]).update(db).await?;
+let same = Tagged::filter(Tagged::scores.eq([5, 5, 5])).count(db).await?;
+# assert_eq!((gifts.len(), either, fives, same), (1, 1, 1, 1));
+# mug.delete(db).await?;
+# Ok(()) }
+```
+
+| Method | SQL | True when |
+|---|---|---|
+| `tags.contains(values)` | `tags @> $1` | the array holds every one of the values |
+| `tags.overlaps(values)` | `tags && $1` | the array holds at least one of them |
+| `tags.any(value)` | `$1 = ANY(tags)` | the value is an element |
+
+An array value is a `Vec<T>`, a slice `&[T]` or an array `[T; N]`; for a text array
+also the same of `&str`. The other side of `contains` and `overlaps` may be another
+array column. `eq`, `ne`, `is_null` and the setters of `new()` and `change()` work as
+for any column. On a `String` column `contains` is still the substring match of §3;
+which one is meant follows from the column's type. Elements are never NULL: a
+`text[]` holding a NULL element fails to load.
+
+The value travels as one bind in PostgreSQL's text form under a cast,
+`CAST($1 AS text[])`, so a text array column should be `text[]` rather than
+`varchar(n)[]`.
+
+**SQLite has no arrays.** A model with an array column compiles for both dialects,
+and on SQLite every use fails with `Error::Unsupported { feature: "array columns", .. }`
+(or `"array operators"`): `db.check_schema::<Tagged>()` at startup, any statement
+that binds an array or uses one of the three operators — refused before it is
+sent — and reading such a column back. A migration that creates one fails the same
+way. An application that must run on both stores the list as `Json<Vec<T>>`
+instead.

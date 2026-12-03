@@ -70,6 +70,7 @@ fn prepare(statement: Statement) -> Result<Query> {
             Bind::Uuid(v) => query.bind(v.hyphenated().to_string()),
             Bind::Decimal(v) => query.bind(v.to_string()),
             Bind::Json(v) => query.bind(v.to_string()),
+            Bind::Array(..) => return Err(NO_ARRAYS),
             Bind::Unencodable(message) => return Err(Error::Configuration(message)),
         };
     }
@@ -191,6 +192,32 @@ pub(super) fn get_date(row: &SqliteRow, index: usize) -> Result<Option<Date>> {
             .map(Some)
             .map_err(|e| fail(index, format!("`{value}` is not a date: {e}"))),
     }
+}
+
+/// SQLite has no array type (SPEC §13).
+const NO_ARRAYS: Error = Error::Unsupported {
+    feature: "array columns",
+    dialect: Dialect::Sqlite,
+};
+
+macro_rules! no_arrays {
+    ($($name:ident -> $t:ty;)+) => {
+        $(
+            pub(super) fn $name(_row: &SqliteRow, _index: usize) -> Result<Option<$t>> {
+                Err(NO_ARRAYS)
+            }
+        )+
+    };
+}
+
+no_arrays! {
+    get_array_bool -> Vec<bool>;
+    get_array_i16 -> Vec<i16>;
+    get_array_i32 -> Vec<i32>;
+    get_array_i64 -> Vec<i64>;
+    get_array_f64 -> Vec<f64>;
+    get_array_string -> Vec<String>;
+    get_array_uuid -> Vec<Uuid>;
 }
 
 pub(super) fn get_time(row: &SqliteRow, index: usize) -> Result<Option<Time>> {

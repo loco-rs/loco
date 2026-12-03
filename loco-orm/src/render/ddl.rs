@@ -97,6 +97,8 @@ pub fn literal(bind: &Bind, dialect: Dialect) -> Result<String> {
         Bind::Time(v) => text_literal(&v.format(SQLITE_TIME).to_string()),
         Bind::Uuid(v) => text_literal(&v.hyphenated().to_string()),
         Bind::Json(v) => text_literal(&v.to_string()),
+        Bind::Array(..) if sqlite => return Err(unsupported("array columns", dialect)),
+        Bind::Array(_, items) => text_literal(&super::array_literal(items)?),
         Bind::Unencodable(message) => return Err(Error::Configuration(message.clone())),
     })
 }

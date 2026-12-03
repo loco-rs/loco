@@ -12,7 +12,7 @@ use crate::ast::{
 };
 use crate::error::Dialect;
 use crate::error::{Error, Result};
-use crate::types::{Bind, LogicalType};
+use crate::types::{Bind, Element, LogicalType};
 
 pub mod ddl;
 
@@ -38,6 +38,8 @@ fn bind_to_value(bind: &Bind) -> Result<sq::Value> {
             LogicalType::Time => sq::Value::ChronoTime(None),
             LogicalType::Uuid => sq::Value::Uuid(None),
             LogicalType::Json => sq::Value::Json(None),
+            // Sent as text under a cast: see `bind_expr`.
+            LogicalType::Array(_) => sq::Value::String(None),
         },
         Bind::Bool(v) => sq::Value::Bool(Some(*v)),
         Bind::I16(v) => sq::Value::SmallInt(Some(*v)),
@@ -54,8 +56,74 @@ fn bind_to_value(bind: &Bind) -> Result<sq::Value> {
         Bind::Uuid(v) => sq::Value::Uuid(Some(*v)),
         Bind::Decimal(v) => sq::Value::Decimal(Some(*v)),
         Bind::Json(v) => sq::Value::Json(Some(Box::new(v.clone()))),
+        Bind::Array(_, items) => sq::Value::String(Some(array_literal(items)?)),
         Bind::Unencodable(message) => return Err(Error::Configuration(message.clone())),
     })
+}
+
+/// A bind as an expression. An array goes out as its text form under a cast,
+/// `CAST($1 AS integer[])`, so that no sea-query array value is ever built; SQLite
+/// has no arrays.
+fn bind_expr(bind: &Bind, dialect: Dialect) -> Result<sq::Expr> {
+    let value = sq::Expr::Value(bind_to_value(bind)?);
+    let (Bind::Array(element, _) | Bind::Null(LogicalType::Array(element))) = bind else {
+        return Ok(value);
+    };
+    if dialect != Dialect::Postgres {
+        return Err(unsupported("array columns", dialect));
+    }
+    let name = match element {
+        Element::Bool => "boolean[]",
+        Element::SmallInt => "smallint[]",
+        Element::Integer => "integer[]",
+        Element::BigInt => "bigint[]",
+        Element::Double => "double precision[]",
+        Element::Text => "text[]",
+        Element::Uuid => "uuid[]",
+    };
+    Ok(sq::Expr::FunctionCall(sq::Func::cast_as(value, Alias::new(name))))
+}
+
+/// PostgreSQL's text form of an array: `{1,2}`, `{"a","b \"quoted\""}`.
+pub(super) fn array_literal(items: &[Bind]) -> Result<String> {
+    use std::fmt::Write as _;
+    let mut out = String::from("{");
+    for (n, item) in items.iter().enumerate() {
+        if n > 0 {
+            out.push(',');
+        }
+        // Writing to a `String` cannot fail.
+        let _ = match item {
+            Bind::Bool(v) => write!(out, "{}", if *v { 't' } else { 'f' }),
+            Bind::I16(v) => write!(out, "{v}"),
+            Bind::I32(v) => write!(out, "{v}"),
+            Bind::I64(v) => write!(out, "{v}"),
+            Bind::F64(v) if v.is_nan() => write!(out, "NaN"),
+            Bind::F64(v) if v.is_infinite() => {
+                write!(out, "{}Infinity", if *v < 0.0 { "-" } else { "" })
+            }
+            Bind::F64(v) => write!(out, "{v:?}"),
+            Bind::Uuid(v) => write!(out, "{}", v.hyphenated()),
+            Bind::Text(v) => {
+                out.push('"');
+                for c in v.chars() {
+                    if matches!(c, '"' | '\\') {
+                        out.push('\\');
+                    }
+                    out.push(c);
+                }
+                out.push('"');
+                Ok(())
+            }
+            other => {
+                return Err(Error::Configuration(format!(
+                    "{other:?} cannot be an array element"
+                )))
+            }
+        };
+    }
+    out.push('}');
+    Ok(out)
 }
 
 fn value_to_bind(value: sq::Value, dialect: Dialect) -> Result<Bind> {
@@ -250,7 +318,7 @@ fn over(func: sq::Expr, window: &WindowAst, dialect: Dialect) -> Result<sq::Expr
 fn expr(node: &Node, dialect: Dialect) -> Result<sq::Expr> {
     Ok(match node {
         Node::Column { table, column } => col(table, column),
-        Node::Bind(bind) => sq::Expr::Value(bind_to_value(bind)?),
+        Node::Bind(bind) => bind_expr(bind, dialect)?,
         Node::Const(true) => sq::Expr::cust("(1 = 1)"),
         Node::Const(false) => sq::Expr::cust("(1 = 0)"),
         // SQLite has no XOR operator: the bits of either side less the bits of both.
@@ -263,6 +331,16 @@ fn expr(node: &Node, dialect: Dialect) -> Result<sq::Expr> {
             )
         }
         Node::BitNot(inner) => tpl("~?", vec![atom(expr(inner, dialect)?, dialect)], dialect),
+        Node::Binary(_, BinOp::ArrayContains | BinOp::ArrayOverlaps | BinOp::AnyOf, _)
+            if dialect != Dialect::Postgres =>
+        {
+            return Err(unsupported("array operators", dialect));
+        }
+        Node::Binary(value, BinOp::AnyOf, array) => tpl(
+            "? = ANY(?)",
+            vec![atom(expr(value, dialect)?, dialect), expr(array, dialect)?],
+            dialect,
+        ),
         Node::Binary(left, op, right) => {
             let op = match op {
                 BinOp::Eq => sq::BinOper::Equal,
@@ -283,6 +361,9 @@ fn expr(node: &Node, dialect: Dialect) -> Result<sq::Expr> {
                 BinOp::BitXor => sq::BinOper::Custom("#"),
                 BinOp::ShiftLeft => sq::BinOper::LShift,
                 BinOp::ShiftRight => sq::BinOper::RShift,
+                BinOp::ArrayContains => sq::BinOper::Custom("@>"),
+                BinOp::ArrayOverlaps => sq::BinOper::Custom("&&"),
+                BinOp::AnyOf => return Err(unsupported("array operators", dialect)),
             };
             binary(expr(left, dialect)?, op, expr(right, dialect)?)
         }
@@ -760,7 +841,7 @@ pub fn insert(ast: &InsertAst, dialect: Dialect) -> Result<Statement> {
         for row in &ast.rows {
             let mut values = Vec::with_capacity(row.len());
             for bind in row {
-                values.push(sq::Expr::Value(bind_to_value(bind)?));
+                values.push(bind_expr(bind, dialect)?);
             }
             st.values(values)
                 .map_err(|e| Error::Configuration(format!("cannot build INSERT: {e}")))?;

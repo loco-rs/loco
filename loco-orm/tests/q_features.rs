@@ -1,6 +1,6 @@
 //! Query features of D75: SQL snapshots for SQLite and Postgres, and the same
 //! constructs run against SQLite always and Postgres when `ORM_PG_URL` is set. The
-//! examples of `docs/guide/querying.md` §25–§27 are the `guide_*` functions here,
+//! examples of `docs/guide/querying.md` §25–§30 are the `guide_*` functions here,
 //! verbatim. The compile-time halves are `tests/ui/q_*.rs`.
 
 // Tests fail by panicking.
@@ -1269,6 +1269,269 @@ async fn guide_limited_write(db: &Db) -> Result<()> {
     Ok(())
 }
 
+// -- 10: PostgreSQL array columns ---------------------------------------------------------
+
+#[model(table = "q_tagged")]
+pub struct Tagged {
+    pub id: Id<Tagged>,
+    pub name: String,
+    pub tags: Vec<String>,
+    pub scores: Vec<i32>,
+    pub marks: Option<Vec<i64>>,
+    #[column(default)]
+    pub small: Vec<i16>,
+    #[column(default)]
+    pub ratios: Vec<f64>,
+    #[column(default)]
+    pub switches: Vec<bool>,
+    #[column(default)]
+    pub refs: Vec<Uuid>,
+}
+
+const TAGGED_DDL: [&str; 2] = [
+    "DROP TABLE IF EXISTS q_tagged",
+    "CREATE TABLE q_tagged (id bigserial PRIMARY KEY, name text NOT NULL, \
+     tags text[] NOT NULL, scores integer[] NOT NULL, marks bigint[], \
+     small smallint[] NOT NULL DEFAULT '{}', ratios double precision[] NOT NULL DEFAULT '{}', \
+     switches boolean[] NOT NULL DEFAULT '{}', refs uuid[] NOT NULL DEFAULT '{}')",
+];
+
+const TAGGED: &str = r#"SELECT "q_tagged"."id", "q_tagged"."name", "q_tagged"."tags", "q_tagged"."scores", "q_tagged"."marks", "q_tagged"."small", "q_tagged"."ratios", "q_tagged"."switches", "q_tagged"."refs" FROM "q_tagged""#;
+
+/// Array constructs render on PostgreSQL and are `Unsupported` on SQLite.
+fn array_snap(name: &str, query: &Query<Tagged>, postgres: &str) {
+    let rendered = query.clone().to_sql(Dialect::Postgres).unwrap();
+    assert_eq!(rendered, postgres.replace("{TAGGED}", TAGGED), "{name}");
+    let refused = query.clone().to_sql(Dialect::Sqlite);
+    assert!(
+        matches!(
+            refused,
+            Err(Error::Unsupported {
+                dialect: Dialect::Sqlite,
+                ..
+            })
+        ),
+        "{name}: {refused:?}"
+    );
+}
+
+#[test]
+fn array_snapshots() {
+    array_snap(
+        "contains",
+        &Tagged::filter(Tagged::tags.contains(["red", "blue"])),
+        r#"{TAGGED} WHERE "q_tagged"."tags" @> CAST($1 AS text[])"#,
+    );
+    array_snap(
+        "overlaps",
+        &Tagged::filter(Tagged::scores.overlaps(vec![1, 2]) & Tagged::marks.overlaps([7_i64])),
+        r#"{TAGGED} WHERE ("q_tagged"."scores" && CAST($1 AS integer[])) AND ("q_tagged"."marks" && CAST($2 AS bigint[]))"#,
+    );
+    array_snap(
+        "any",
+        &Tagged::filter(Tagged::tags.any("red") | Tagged::scores.any(3)),
+        r#"{TAGGED} WHERE ($1 = ANY("q_tagged"."tags")) OR ($2 = ANY("q_tagged"."scores"))"#,
+    );
+    array_snap(
+        "eq",
+        &Tagged::filter(Tagged::scores.eq([1, 2])),
+        r#"{TAGGED} WHERE "q_tagged"."scores" = CAST($1 AS integer[])"#,
+    );
+    // Two array columns: no bind, yet still an array operator.
+    array_snap(
+        "columns",
+        &Tagged::filter(Tagged::tags.contains(Tagged::tags)),
+        r#"{TAGGED} WHERE "q_tagged"."tags" @> "q_tagged"."tags""#,
+    );
+    // The text form of the bind: quotes and backslashes are escaped.
+    let (_, binds) = Tagged::filter(Tagged::tags.contains(["a,b", r#"c"d\e"#, ""]))
+        .to_sql_with_binds(Dialect::Postgres)
+        .unwrap();
+    assert_eq!(binds[0].as_str(), Some(r#"{"a,b","c\"d\\e",""}"#));
+}
+
+async fn tagged_names(query: Query<Tagged>, db: &Db) -> Result<Vec<String>> {
+    query.order_by(Tagged::id).select(Tagged::name).all(db).await
+}
+
+async fn array_postgres_checks(db: &Db) -> Result<()> {
+    for statement in TAGGED_DDL {
+        raw::execute(statement).run(db).await?;
+    }
+    assert_eq!(db.check_schema::<Tagged>().await?, []);
+
+    let awkward = ["a,b", r#"c"d"#, r"e\f", "{g}", "", "NULL", "h\u{e9}llo", " pad "];
+    let first = Uuid::from_u128(1);
+    let plain = Tagged::new()
+        .name("plain")
+        .tags(["red", "blue"])
+        .scores(vec![1, 2, 3])
+        .create(db)
+        .await?;
+    assert_eq!(plain.tags, ["red", "blue"]);
+    assert_eq!(plain.scores, [1, 2, 3]);
+    assert_eq!(plain.marks, None);
+    assert!(plain.small.is_empty() && plain.ratios.is_empty() && plain.refs.is_empty());
+    let full = Tagged::new()
+        .name("full")
+        .tags(awkward)
+        .scores(Vec::<i32>::new())
+        .marks(vec![i64::MAX, -1])
+        .small([i16::MIN, 7])
+        .ratios([1.5, -0.25, f64::INFINITY, 1e300])
+        .switches([true, false])
+        .refs([first, Uuid::nil()])
+        .create(db)
+        .await?;
+    assert_eq!(full.tags, awkward);
+    assert!(full.scores.is_empty());
+    assert_eq!(full.marks, Some(vec![i64::MAX, -1]));
+    assert_eq!(full.small, [i16::MIN, 7]);
+    assert_eq!(full.ratios, [1.5, -0.25, f64::INFINITY, 1e300]);
+    assert_eq!(full.switches, [true, false]);
+    assert_eq!(full.refs, [first, Uuid::nil()]);
+    let again = Tagged::find(full.id, db).await?;
+    assert_eq!(again.tags, awkward);
+
+    // Operators.
+    let all = Tagged::query;
+    assert_eq!(tagged_names(all().filter(Tagged::tags.contains(["red"])), db).await?, ["plain"]);
+    assert_eq!(
+        tagged_names(all().filter(Tagged::tags.contains(["red", "green"])), db).await?,
+        [""; 0]
+    );
+    assert_eq!(
+        tagged_names(all().filter(Tagged::tags.overlaps(vec!["green", "NULL", "red"])), db).await?,
+        ["plain", "full"]
+    );
+    assert_eq!(tagged_names(all().filter(Tagged::tags.any(r#"c"d"#)), db).await?, ["full"]);
+    assert_eq!(tagged_names(all().filter(Tagged::scores.any(2)), db).await?, ["plain"]);
+    assert_eq!(tagged_names(all().filter(Tagged::scores.eq([1, 2, 3])), db).await?, ["plain"]);
+    assert_eq!(
+        tagged_names(all().filter(Tagged::marks.contains([-1_i64])), db).await?,
+        ["full"]
+    );
+    assert_eq!(tagged_names(all().filter(Tagged::marks.is_null()), db).await?, ["plain"]);
+    assert_eq!(tagged_names(all().filter(Tagged::refs.any(first)), db).await?, ["full"]);
+    assert_eq!(
+        tagged_names(all().filter(Tagged::switches.contains([true, false])), db).await?,
+        ["full"]
+    );
+    assert_eq!(
+        tagged_names(all().filter(Tagged::tags.contains(Tagged::tags)), db).await?,
+        ["plain", "full"]
+    );
+    // A selected array, and an array as a raw bind.
+    let scores: Vec<Vec<i32>> = Tagged::query().order_by(Tagged::id).select(Tagged::scores).all(db).await?;
+    assert_eq!(scores, [vec![1, 2, 3], vec![]]);
+    let (name,): (String,) = raw::query("SELECT name FROM q_tagged WHERE scores = $1")
+        .bind(vec![1, 2, 3])
+        .one(db)
+        .await?;
+    assert_eq!(name, "plain");
+
+    // Writes: a record update, a bulk update, NULL, a bulk insert.
+    let plain = plain.change().tags(["green"]).marks(vec![5_i64]).update(db).await?;
+    assert_eq!((plain.tags.as_slice(), plain.marks.as_deref()), (&["green".to_owned()][..], Some(&[5_i64][..])));
+    let changed = Tagged::filter(Tagged::tags.any("green"))
+        .change()
+        .scores([9])
+        .marks(None::<Vec<i64>>)
+        .update_all(db)
+        .await?;
+    assert_eq!(changed, 1);
+    let plain = Tagged::find(plain.id, db).await?;
+    assert_eq!((plain.scores, plain.marks), (vec![9], None));
+    let inserted = db
+        .transaction(async |tx| {
+            let rows = [vec!["x"], vec![], vec!["y", "z"]]
+                .map(|tags| Tagged::new().name("bulk").tags(tags).scores([0]));
+            Tagged::insert_many(rows).run(tx).await
+        })
+        .await?;
+    assert_eq!(inserted, 3);
+    assert_eq!(Tagged::filter(Tagged::scores.any(0)).count(db).await?, 3);
+
+    guide_arrays(db).await?;
+    raw::execute("DROP TABLE q_tagged").run(db).await?;
+    Ok(())
+}
+
+/// SQLite has no arrays: every use is `Unsupported`, before or instead of a statement.
+async fn array_sqlite_checks(db: &Db) -> Result<()> {
+    fn refused<T: std::fmt::Debug>(what: &str, outcome: &Result<T>) {
+        assert!(
+            matches!(
+                outcome,
+                Err(Error::Unsupported {
+                    feature: "array columns" | "array operators",
+                    dialect: Dialect::Sqlite
+                })
+            ),
+            "{what}: {outcome:?}"
+        );
+    }
+    raw::execute(
+        "CREATE TABLE q_tagged (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL, \
+         tags TEXT NOT NULL, scores TEXT NOT NULL, marks TEXT, small TEXT NOT NULL DEFAULT '{}', \
+         ratios TEXT NOT NULL DEFAULT '{}', switches TEXT NOT NULL DEFAULT '{}', \
+         refs TEXT NOT NULL DEFAULT '{}')",
+    )
+    .run(db)
+    .await?;
+    refused("check_schema", &db.check_schema::<Tagged>().await);
+    refused(
+        "create",
+        &Tagged::new().name("n").tags(["a"]).scores([1]).create(db).await,
+    );
+    refused(
+        "filter",
+        &Tagged::filter(Tagged::tags.contains(["a"])).all(db).await,
+    );
+    refused("any", &Tagged::filter(Tagged::scores.any(1)).all(db).await);
+    refused(
+        "update_all",
+        &Tagged::query().all_rows().change().scores([1]).update_all(db).await,
+    );
+    refused(
+        "raw bind",
+        &raw::execute("UPDATE q_tagged SET scores = ?").bind(vec![1]).run(db).await,
+    );
+    // Reading one back is refused too.
+    raw::execute("INSERT INTO q_tagged (name, tags, scores) VALUES ('n', '{}', '{}')")
+        .run(db)
+        .await?;
+    refused("read", &Tagged::query().all(db).await);
+    raw::execute("DROP TABLE q_tagged").run(db).await?;
+    Ok(())
+}
+
+/// docs/guide/querying.md §30.
+async fn guide_arrays(db: &Db) -> Result<()> {
+    let mug = Tagged::new()
+        .name("mug")
+        .tags(["kitchen", "gift"])
+        .scores([4, 5])
+        .create(db)
+        .await?;
+    // Every one of these tags.
+    let gifts = Tagged::filter(Tagged::tags.contains(["gift", "kitchen"]))
+        .all(db)
+        .await?;
+    // At least one of these tags.
+    let either = Tagged::filter(Tagged::tags.overlaps(["garden", "gift"]))
+        .count(db)
+        .await?;
+    // One value among the elements.
+    let fives = Tagged::filter(Tagged::scores.any(5)).count(db).await?;
+    // The whole array is one value: it is compared and replaced as such.
+    let mug = mug.change().scores(vec![5, 5, 5]).update(db).await?;
+    let same = Tagged::filter(Tagged::scores.eq([5, 5, 5])).count(db).await?;
+    assert_eq!((gifts.len(), either, fives, same), (1, 1, 1, 1));
+    mug.delete(db).await?;
+    Ok(())
+}
+
 // -- both dialects ---------------------------------------------------------------
 
 async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
@@ -1298,7 +1561,8 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
 #[tokio::test]
 async fn sqlite() -> Result<()> {
     let db = Db::connect("sqlite::memory:").await?;
-    every_check(&db, &SQLITE_DDL).await
+    every_check(&db, &SQLITE_DDL).await?;
+    array_sqlite_checks(&db).await
 }
 
 #[tokio::test]
@@ -1309,6 +1573,7 @@ async fn postgres() -> Result<()> {
     };
     let db = Db::connect(&url).await?;
     every_check(&db, &POSTGRES_DDL).await?;
+    array_postgres_checks(&db).await?;
     for statement in ["DROP TABLE q_items", "DROP TABLE q_shops"] {
         raw::execute(statement).run(&db).await?;
     }

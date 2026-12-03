@@ -7,6 +7,7 @@ use crate::ast::{BinOp, FrameBound, FrameUnit, Func, Node, Nulls, OrderAst, Wind
 use crate::model::{Column, Model, Morph};
 use crate::scope::{Agg, Over, SameKey, ScopeKey, Union, Within};
 use crate::types::{
+    ArrayItem,
     Bind, Date, Decimal, Id, Json, LogicalType, NaiveDateTime, NotNull, Nullability, Nullable,
     SqlType, Time, Timestamp, Uuid,
 };
@@ -1137,6 +1138,84 @@ where
 }
 
 impl<X: IntoExpr> Bits for X where X::Type: Integer {}
+
+macro_rules! array_values {
+    ($([$($generics:tt)*] $v:ty => $t:ty, |$s:ident| $items:expr;)+) => {
+        $(
+            impl<X: IntoExpr<Type = Vec<$t>>, $($generics)*> Operand<X, Vec<$t>> for $v {
+                type Out = X::Scope;
+                type Null = NotNull;
+                fn operand_node(self) -> Fragment {
+                    let $s = self;
+                    let items: Vec<$t> = $items;
+                    Fragment(Node::Bind(items.to_bind()))
+                }
+            }
+            impl<X, Y, $($generics)*> Present<X, Y> for $v {}
+            impl<X, $($generics)*> Value<X, Vec<$t>> for $v {
+                fn into_bind(self) -> Bind {
+                    let $s = self;
+                    let items: Vec<$t> = $items;
+                    items.to_bind()
+                }
+            }
+        )+
+    };
+}
+
+// What an array column takes as a value: a `Vec`, a slice or an array of its
+// element type, and for text the same of `&str`.
+array_values! {
+    [T: ArrayItem] Vec<T> => T, |v| v;
+    [T: ArrayItem] &[T] => T, |v| v.to_vec();
+    [T: ArrayItem, const N: usize] [T; N] => T, |v| v.to_vec();
+    [] Vec<&str> => String, |v| v.into_iter().map(String::from).collect();
+    [] &[&str] => String, |v| v.iter().copied().map(String::from).collect();
+    [const N: usize] [&str; N] => String, |v| v.into_iter().map(String::from).collect();
+}
+
+/// An array type and its element: `Vec<T>` holds `T`.
+#[doc(hidden)]
+pub trait ArrayType: SqlType {
+    /// The element type.
+    type Item: SqlType;
+}
+
+impl<T: ArrayItem> ArrayType for Vec<T> {
+    type Item = T;
+}
+
+/// Array operators, available on every expression whose type is a `Vec<T>` array
+/// column. PostgreSQL only: on SQLite each is `Error::Unsupported`.
+pub trait Array: IntoExpr
+where
+    Self::Type: ArrayType,
+{
+    /// `self @> values`: the array holds every one of the values.
+    fn contains<V: Operand<Self, Self::Type>>(self, values: V) -> Cond<V::Out> {
+        Cond::from_node(self.into_node().binary(BinOp::ArrayContains, values.operand_node().0))
+    }
+
+    /// `self && values`: the array holds at least one of the values.
+    fn overlaps<V: Operand<Self, Self::Type>>(self, values: V) -> Cond<V::Out> {
+        Cond::from_node(self.into_node().binary(BinOp::ArrayOverlaps, values.operand_node().0))
+    }
+
+    /// `value = ANY(self)`: the value is an element of the array. The value is one
+    /// element, or an expression of the element type.
+    #[allow(clippy::type_complexity)]
+    fn any<V>(self, value: V) -> Cond<V::Out>
+    where
+        V: Operand<
+            Expr<Self::Scope, <Self::Type as ArrayType>::Item, Self::Null>,
+            <Self::Type as ArrayType>::Item,
+        >,
+    {
+        Cond::from_node(value.operand_node().0.binary(BinOp::AnyOf, self.into_node()))
+    }
+}
+
+impl<X: IntoExpr> Array for X where X::Type: ArrayType {}
 
 /// A key type and the type it is stored as: `Id<M, K>` is stored as `K`.
 #[doc(hidden)]
