@@ -873,8 +873,9 @@ area = "arel"
 ruby = "test_update copies where clauses"
 class = "Arel::SelectManagerTest"
 kind = "it"
-status = "port"
-tags = ["t1e:was:port", "g2:was:na(R12)"]
+status = "compile-fail"
+tags = ["t1e:was:port", "g2:was:na(R12)", "pp:was:port"]
+decision = "pp:was:port: sets the primary key in a changeset, which does not compile (D66.4)"
 
 [[test]]
 id = "arel__select_manager__test_update_copies_where_clauses_when_nesting_is_triggered"
@@ -883,8 +884,9 @@ area = "arel"
 ruby = "test_update copies where clauses when nesting is triggered"
 class = "Arel::SelectManagerTest"
 kind = "it"
-status = "port"
-tags = ["t1e:was:port", "g2:was:na(R12)"]
+status = "compile-fail"
+tags = ["t1e:was:port", "g2:was:na(R12)", "pp:was:port"]
+decision = "pp:was:port: sets the primary key in a changeset, which does not compile (D66.4)"
 
 [[test]]
 id = "arel__select_manager__test_project_takes_sql_literals"

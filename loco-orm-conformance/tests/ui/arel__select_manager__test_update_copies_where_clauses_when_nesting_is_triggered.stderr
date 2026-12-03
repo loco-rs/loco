@@ -1,0 +1,11 @@
+error[E0599]: no method named `id` found for struct `loco_orm_conformance::arel::UserChanges<T>` in the current scope
+  --> tests/ui/arel__select_manager__test_update_copies_where_clauses_when_nesting_is_triggered.rs:13:10
+   |
+10 |       let _ = User::filter(User::id.eq(Id::<User>::new(10)))
+   |  _____________-
+11 | |         .limit(42)
+12 | |         .change()
+13 | |         .id(Id::<User>::new(1));
+   | |         -^^ method not found in `loco_orm_conformance::arel::UserChanges<ManyRows>`
+   | |_________|
+   |
