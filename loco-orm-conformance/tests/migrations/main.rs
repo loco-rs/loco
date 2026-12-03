@@ -6,7 +6,7 @@
 #![allow(non_snake_case)]
 
 /// `active_record_schema_test.rb`: 15 manifest rows, 6 `port`.
-mod active_record_schema {}
+mod active_record_schema;
 /// `column_definition_test.rb`: 3 manifest rows, 0 `port`.
 mod column_definition {}
 /// `comment_test.rb`: 17 manifest rows, 0 `port`.
@@ -30,7 +30,7 @@ mod migration__columns;
 /// `migration/command_recorder_test.rb`: 101 manifest rows, 57 `port`.
 mod migration__command_recorder;
 /// `migration/compatibility_test.rb`: 60 manifest rows, 11 `port`.
-mod migration__compatibility {}
+mod migration__compatibility;
 /// `migration/create_join_table_test.rb`: 20 manifest rows, 19 `port`.
 mod migration__create_join_table;
 /// `migration/exclusion_constraint_test.rb`: 13 manifest rows, 0 `port`.
@@ -44,7 +44,7 @@ mod migration__invalid_options {}
 /// `migration/logger_test.rb`: 1 manifest rows, 1 `port`.
 mod migration__logger {}
 /// `migration/pending_migrations_test.rb`: 6 manifest rows, 4 `port`.
-mod migration__pending_migrations {}
+mod migration__pending_migrations;
 /// `migration/references_foreign_key_test.rb`: 23 manifest rows, 16 `port`.
 mod migration__references_foreign_key;
 /// `migration/references_index_test.rb`: 12 manifest rows, 11 `port`.
@@ -60,7 +60,7 @@ mod migration__unique_constraint {}
 /// `migrator_test.rb`: 35 manifest rows, 21 `port`.
 mod migrator;
 /// `multi_db_migrator_test.rb`: 8 manifest rows, 6 `port`.
-mod multi_db_migrator {}
+mod multi_db_migrator;
 /// `schema_dumper_test.rb`: 68 manifest rows, 0 `port`.
 mod schema_dumper {}
 /// `schema_loading_test.rb`: 4 manifest rows, 0 `port`.

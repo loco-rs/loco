@@ -119,8 +119,9 @@ area = "migrations"
 ruby = "test_legacy_migrations_not_raise_exception_on_reverting_transaction"
 class = "ActiveRecord::Migration::CompatibilityTest"
 kind = "def"
-status = "port"
-tags = ["g2:was:na(R16)"]
+status = "na(R16)"
+decision = "version-specific legacy behaviour of a Migration[x] revert inside a transaction (D66/D67 rule 8)"
+tags = ["g2:was:na(R16)", "pp:was:port"]
 
 [[test]]
 id = "migration__compatibility__test_change_column_comment_can_be_reverted"

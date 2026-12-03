@@ -8,6 +8,7 @@
 //! in `status` (`mig::current_version`). Each test runs on a scratch database.
 use loco_orm::migrate::{Applied, Direction, Migrations, Migrator, State, Status};
 use loco_orm_conformance::mig::{self, Mig, Step};
+use loco_orm_conformance::oracle::Dialect;
 use loco_orm_conformance::prelude::*;
 
 /// `sensors(count)`: migrations that do nothing but run.
@@ -388,5 +389,30 @@ async fn migrator__test_get_all_versions() {
             .await
             .unwrap_or_else(|e| panic!("rollback: {e}"));
         check(key, &all_versions(&migrator).await);
+    }
+}
+
+#[tokio::test]
+async fn migrator__test_migrator_with_missing_version_numbers() {
+    // `up_to` of a version no migration has applies everything below it instead of
+    // raising `UnknownMigrationVersionError`.
+    if known_gap(Dialect::Sqlite, "up-to-unknown-version")
+        || known_gap(Dialect::Postgres, "up-to-unknown-version")
+    {
+        return;
+    }
+    let m = Mig::new().await;
+    let migrator = Migrator::new(m.db(), named(&[(1, "foo"), (2, "bar")]));
+    // `Migrator.new(:up, list, .., target).run` / `.migrate`: a target no
+    // migration has is `UnknownMigrationVersionError`.
+    let results = [
+        ("L66", migrator.up_to(3).await),
+        ("L71", migrator.up_to(-1).await),
+        ("L76", migrator.up_to(0).await),
+        ("L81", migrator.up_to(3).await),
+        ("L86", migrator.up_to(-1).await),
+    ];
+    for (key, result) in results {
+        check_err(key, &result);
     }
 }

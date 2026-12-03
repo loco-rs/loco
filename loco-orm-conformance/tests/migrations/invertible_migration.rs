@@ -20,6 +20,16 @@ fn horses(s: &mut Schema) {
     });
 }
 
+/// The check constraints a migration wrote, without loco-orm's `loco_range_*` integer
+/// range checks that SQLite columns carry.
+async fn user_checks(m: &mut Mig, table: &str) -> Vec<crate::catx::Check> {
+    crate::catx::check_constraints(m, table)
+        .await
+        .into_iter()
+        .filter(|c| !c.name.starts_with("loco_range_"))
+        .collect()
+}
+
 /// `InvertibleMigration.new.migrate(:up)`.
 async fn with_horses() -> Mig {
     let mut m = Mig::new().await;
@@ -363,4 +373,87 @@ async fn invertible_migration__test_revert_order() {
     };
     let commands: Vec<_> = s.recorded().iter().map(|op| rec.cmd(op)).collect();
     check("L476", &commands);
+}
+
+#[tokio::test]
+async fn invertible_migration__test_migrate_revert_change_table() {
+    let mut m = with_horses().await;
+    // `t.column :name, :string; t.remove :remind_at, type: :datetime` in
+    // `change_table`: `TableBuilder::remove` is irreversible (GAPS-PP), so the typed
+    // `remove_column_with` gives the same reversible step.
+    m.apply(|s| {
+        s.add_column("horses", "name", |c| {
+            c.string().null();
+        });
+        s.remove_column_with("horses", "remind_at", |c| {
+            c.datetime().null();
+        });
+    })
+    .await
+    .unwrap_or_else(|e| panic!("up: {e}"));
+    check(
+        "L316",
+        &m.catalog().column("horses", "remind_at").await.is_some(),
+    );
+    m.revert_last()
+        .await
+        .unwrap_or_else(|e| panic!("down: {e}"));
+    check(
+        "L318",
+        &m.catalog().column("horses", "remind_at").await.is_some(),
+    );
+}
+
+#[tokio::test]
+async fn invertible_migration__test_migrations_can_handle_foreign_keys_to_specific_tables() {
+    let mut m = with_horses().await;
+    m.apply(|s| {
+        s.create_table("developers", |t| {
+            t.id();
+        });
+    })
+    .await
+    .unwrap_or_else(|e| panic!("developers: {e}"));
+    // `t.references :owner, foreign_key: { to_table: :developers }`.
+    m.apply(|s| {
+        s.change_table("horses", |t| {
+            t.references("owner_id", "developers").null();
+        });
+    })
+    .await
+    .unwrap_or_else(|e| panic!("up: {e}"));
+    check(
+        "L519",
+        &m.catalog().column("horses", "owner_id").await.is_some(),
+    );
+    m.revert_last()
+        .await
+        .unwrap_or_else(|e| panic!("down: {e}"));
+    check(
+        "L521",
+        &m.catalog().column("horses", "owner_id").await.is_some(),
+    );
+}
+
+#[tokio::test]
+async fn invertible_migration__test_migrate_revert_add_check_constraint_with_invalid_option() {
+    let mut m = with_horses().await;
+    // `add_check_constraint :horses, "place_id > 0", invalid: :option`: loco-orm has no
+    // free-form options to be invalid, so the constraint is added as named.
+    m.apply(|s| {
+        s.add_check("horses", "place_id_positive", "place_id > 0");
+    })
+    .await
+    .unwrap_or_else(|e| panic!("up: {e}"));
+    // SQLite also holds loco-orm's own `loco_range_*` integer-range checks.
+    check("L601", &user_checks(&mut m, "horses").await.len());
+    m.revert_last()
+        .await
+        .unwrap_or_else(|e| panic!("down: {e}"));
+    let left: Vec<String> = user_checks(&mut m, "horses")
+        .await
+        .into_iter()
+        .map(|c| c.name)
+        .collect();
+    check("L604", &left);
 }
