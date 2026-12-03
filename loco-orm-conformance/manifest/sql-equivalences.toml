@@ -199,7 +199,7 @@ test = "arel__visitors__to_sql__test_the_to_sql_visitor_should_visit_date"
 key = "L18"
 dialect = "all"
 reason = "bind-vs-literal"
-rails = '"users"."created_at" = '2026-12-02''
+rails = "\"users\".\"created_at\" = '2026-12-02'"
 loco = 'SELECT "users"."id" FROM "users" WHERE "users"."created_at" = ?'
 
 [[equivalent]]
