@@ -7,4 +7,5 @@ async fn associations__a__test_x() {
     check(key!(), &"abc".to_string());
     oracle::check(key!(), &vec![1, 2, 3]);
     oracle::check_sql(key!(), "SELECT 1");
+    if !matches!(Dialect::current(), Dialect::Postgres) { return; }
 }

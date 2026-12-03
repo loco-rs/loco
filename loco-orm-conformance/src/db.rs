@@ -47,7 +47,7 @@ impl std::fmt::Debug for Cx {
 /// are process-wide.
 static SERIAL: tokio::sync::Semaphore = tokio::sync::Semaphore::const_new(1);
 
-fn test_id() -> String {
+pub(crate) fn test_id() -> String {
     let t = std::thread::current();
     let name = t.name().unwrap_or("");
     let id = name.rsplit("::").next().unwrap_or(name);

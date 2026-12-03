@@ -86,6 +86,14 @@ An entry that no longer holds is a failure, not a silent pass.
 - **Perturbation:** `ORACLE_PERTURB=1` corrupts every expected value. A port
   that still passes under it is hollow, and KPI 4 counts it.
 - **Minimum:** every port must make at least one check or skip.
+- **Dialect gates:** never write `if Dialect::current() ... { return; }`; the
+  oracle cannot see it, and `oracle_lint.py` rejects it. Use
+  `if rails_skipped() { return; }` when Rails did not run the test on this
+  dialect (its trace says `skip`, or only another dialect's trace has it).
+  Use `if known_gap(Dialect::Sqlite, "<slug>") { return; }` when Rails ran
+  it and loco-orm cannot yet pass it. The slug must have a row in
+  `research/orm-eval/state/GAPS-PP.md`, and the KPIs count the test as not
+  passing.
 
 ## When loco-orm cannot express the test
 

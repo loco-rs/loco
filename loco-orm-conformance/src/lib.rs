@@ -38,7 +38,7 @@ pub use db::Cx;
 /// What a conformance test file imports.
 pub mod prelude {
     pub use crate::db::Cx;
-    pub use crate::oracle::{check, check_err, check_sql};
+    pub use crate::oracle::{check, check_err, check_sql, known_gap, rails_skipped};
     pub use crate::ser::Ser;
     pub use crate::sql::{capture, Sql};
     pub use loco_orm::prelude::*;

@@ -6,7 +6,6 @@
 //! and the name when it was given one) rather than Rails' `column:` / `name:`.
 use crate::catx;
 use loco_orm_conformance::mig::Mig;
-use loco_orm_conformance::oracle::Dialect;
 use loco_orm_conformance::prelude::*;
 
 async fn setup() -> Mig {
@@ -236,8 +235,7 @@ async fn migration__index__test_add_partial_index() {
 
 #[tokio::test]
 async fn migration__index__test_add_index_with_nulls_not_distinct_assert_exists_with_same_values() {
-    // `NULLS NOT DISTINCT` is PostgreSQL 15 (the row is `postgres` only).
-    if !matches!(Dialect::current(), Dialect::Postgres) {
+    if rails_skipped() {
         return;
     }
     let mut m = setup().await;
@@ -253,7 +251,7 @@ async fn migration__index__test_add_index_with_nulls_not_distinct_assert_exists_
 #[tokio::test]
 async fn migration__index__test_add_index_with_nulls_not_distinct_assert_exists_with_different_values(
 ) {
-    if !matches!(Dialect::current(), Dialect::Postgres) {
+    if rails_skipped() {
         return;
     }
     let mut m = setup().await;

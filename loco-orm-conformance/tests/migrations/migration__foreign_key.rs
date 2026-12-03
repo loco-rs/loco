@@ -364,8 +364,7 @@ async fn migration__foreign_key__test_add_foreign_key_with_on_update() {
 #[tokio::test]
 async fn migration__foreign_key__test_remove_constraint() {
     // `remove_constraint` is PostgreSQL's SQL-standard DROP CONSTRAINT; the
-    // SQLite run is skipped in the trace.
-    if !matches!(Dialect::current(), Dialect::Postgres) {
+    if rails_skipped() {
         return;
     }
     let mut m = setup().await;
@@ -424,8 +423,7 @@ async fn migration__foreign_key__test_remove_foreign_key_by_symbol_column() {
 
 #[tokio::test]
 async fn migration__foreign_key__test_remove_foreign_key_by_name() {
-    // `skip if current_adapter?(:SQLite3Adapter)`.
-    if !matches!(Dialect::current(), Dialect::Postgres) {
+    if rails_skipped() {
         return;
     }
     let mut m = setup().await;
@@ -502,8 +500,7 @@ async fn migration__foreign_key__test_not_deferrable_foreign_key() {
 async fn migration__foreign_key__test_deferrable_initially_deferred_foreign_key() {
     // `DEFERRABLE INITIALLY DEFERRED` is PostgreSQL-only in loco-orm (SPEC
     // §10.3); on SQLite `add_foreign_key(..).deferrable()` is an error
-    // (GAPS-PP: deferrable foreign keys on SQLite).
-    if !matches!(Dialect::current(), Dialect::Postgres) {
+    if known_gap(Dialect::Sqlite, "sqlite-deferrable-fk") {
         return;
     }
     let mut m = setup().await;

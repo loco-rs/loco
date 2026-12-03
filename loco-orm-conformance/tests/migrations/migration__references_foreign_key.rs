@@ -143,8 +143,7 @@ async fn migration__references_foreign_key__test_deferrable_false_option_can_be_
 #[tokio::test]
 async fn migration__references_foreign_key__test_deferrable_deferred_option_can_be_passed() {
     // PostgreSQL only: a deferrable foreign key is an error on SQLite in loco-orm
-    // (GAPS-PP: deferrable foreign keys on SQLite).
-    if !matches!(Dialect::current(), Dialect::Postgres) {
+    if known_gap(Dialect::Sqlite, "sqlite-deferrable-fk") {
         return;
     }
     let mut m = setup().await;

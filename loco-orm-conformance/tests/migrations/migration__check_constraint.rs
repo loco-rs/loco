@@ -49,8 +49,7 @@ fn rails_name(table: &str, name: &str) -> String {
 #[tokio::test]
 async fn migration__check_constraint__test_add_check_constraint_with_non_existent_table_raises() {
     // SQLite reports `Error::Configuration` for a table no migration created
-    // (GAPS-PP), so only PostgreSQL is checked.
-    if !matches!(Dialect::current(), Dialect::Postgres) {
+    if known_gap(Dialect::Sqlite, "sqlite-missing-table-error") {
         return;
     }
     let mut m = setup().await;
@@ -73,8 +72,7 @@ async fn migration__check_constraint__test_added_check_constraint_ensures_valid_
 
 #[tokio::test]
 async fn migration__check_constraint__test_remove_constraint() {
-    // The row is PostgreSQL-only in the manifest (`remove_constraint`).
-    if !matches!(Dialect::current(), Dialect::Postgres) {
+    if rails_skipped() {
         return;
     }
     let mut m = setup().await;
