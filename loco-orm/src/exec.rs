@@ -17,6 +17,12 @@ pub use crate::error::Dialect;
 use crate::error::{Error, Result};
 use crate::types::{truncate_micros, Timestamp};
 
+mod instrument;
+use instrument::Hooks;
+pub use instrument::StatementEvent;
+
+type StatementHook = Arc<dyn Fn(&StatementEvent<'_>) + Send + Sync>;
+
 /// Source of the timestamps Loco writes (`created_at`, `updated_at`).
 pub trait Clock: Send + Sync + 'static {
     /// The current instant.
@@ -55,6 +61,7 @@ pub struct ConnectOptions {
     lock_timeout: Option<Duration>,
     replica_url: Option<String>,
     clock: Arc<dyn Clock>,
+    hooks: Vec<StatementHook>,
 }
 
 impl ConnectOptions {
@@ -70,6 +77,7 @@ impl ConnectOptions {
             lock_timeout: Some(Duration::from_secs(5)),
             replica_url: None,
             clock: Arc::new(SystemClock),
+            hooks: Vec::new(),
         }
     }
 
@@ -126,6 +134,16 @@ impl ConnectOptions {
     /// Replace the clock.
     pub fn clock(mut self, clock: impl Clock) -> Self {
         self.clock = Arc::new(clock);
+        self
+    }
+
+    /// Call `hook` after every statement the pool runs, from the first one; the same
+    /// as [`Db::on_statement`] right after connecting.
+    pub fn on_statement<F>(mut self, hook: F) -> Self
+    where
+        F: Fn(&StatementEvent<'_>) + Send + Sync + 'static,
+    {
+        self.hooks.push(Arc::new(hook));
         self
     }
 }
@@ -256,6 +274,7 @@ struct DbInner {
     replica: Option<driver::Pool>,
     clock: Arc<dyn Clock>,
     dialect: Dialect,
+    hooks: Arc<Hooks>,
 }
 
 /// A cloneable handle to a connection pool.
@@ -308,12 +327,17 @@ impl Db {
             }
             None => None,
         };
+        let hooks = Arc::new(Hooks::default());
+        for hook in options.hooks {
+            hooks.add(hook);
+        }
         Ok(Self {
             inner: Arc::new(DbInner {
                 pool,
                 replica,
                 clock: options.clock,
                 dialect,
+                hooks,
             }),
         })
     }
@@ -322,6 +346,35 @@ impl Db {
     #[must_use]
     pub fn dialect(&self) -> Dialect {
         self.inner.dialect
+    }
+
+    /// Call `hook` after every statement this pool runs: reads, writes, migrations,
+    /// raw SQL, and the transaction control around them (`BEGIN`, `COMMIT`,
+    /// `ROLLBACK`, savepoints), through the `Db`, its replica, and every
+    /// `Connection`, `Transaction` and `Savepoint` it hands out, including those
+    /// already open. The [`StatementEvent`] carries the SQL, the bound values, the
+    /// time taken and the outcome.
+    ///
+    /// Hooks run synchronously on the task that ran the statement, in the order they
+    /// were added, and stay for the life of the pool: keep them cheap and hand slow
+    /// work to a channel. A statement refused before it is sent (a value that cannot
+    /// be encoded) is not reported.
+    ///
+    /// ```no_run
+    /// # use loco_orm::prelude::*;
+    /// # async fn run(db: &Db) -> Result<()> {
+    /// db.on_statement(|event| {
+    ///     if event.elapsed() > std::time::Duration::from_millis(100) {
+    ///         eprintln!("slow: {} {:?}", event.sql(), event.binds());
+    ///     }
+    /// });
+    /// # Ok(()) }
+    /// ```
+    pub fn on_statement<F>(&self, hook: F)
+    where
+        F: Fn(&StatementEvent<'_>) + Send + Sync + 'static,
+    {
+        self.inner.hooks.add(Arc::new(hook));
     }
 
     /// The clock, truncated to microseconds.
@@ -344,13 +397,16 @@ impl Db {
             conn: Mutex::new(conn),
             clock: self.inner.clock.clone(),
             dialect: self.inner.dialect,
+            hooks: self.inner.hooks.clone(),
         })
     }
 
     /// Begin a transaction and return its guard. Dropping the guard rolls back.
     // TODO(spec §7.3): `begin_with(TxOptions)` (isolation, read-only, deferrable, retry).
     pub async fn begin(&self) -> Result<Transaction<'_>> {
-        let tx = self.inner.pool.begin().await?;
+        let inner = &self.inner;
+        let traced = inner.hooks.start_control("BEGIN", inner.dialect);
+        let tx = instrument::opened(traced, inner.pool.begin().await)?;
         Ok(Transaction {
             core: TxCore {
                 tx: Mutex::new(tx),
@@ -358,8 +414,13 @@ impl Db {
                 counter: AtomicU64::new(0),
                 rollback_only: AtomicBool::new(false),
                 after_commit: StdMutex::new(Vec::new()),
-                clock: self.inner.clock.clone(),
-                dialect: self.inner.dialect,
+                clock: inner.clock.clone(),
+                dialect: inner.dialect,
+                open: TxOpen {
+                    hooks: inner.hooks.clone(),
+                    dialect: inner.dialect,
+                    open: true,
+                },
             },
             _db: PhantomData,
         })
@@ -421,7 +482,7 @@ impl Db {
             sql: "SELECT 1".to_string(),
             binds: Vec::new(),
         };
-        self.inner.pool.fetch(statement).await.map(|_| ())
+        self.__fetch(statement).await.map(|_| ())
     }
 
     /// Pool counters.
@@ -449,10 +510,16 @@ impl Executor for Db {
         truncate_micros(self.inner.clock.now())
     }
     fn __fetch(&self, statement: Statement) -> impl Future<Output = Result<Vec<Row>>> + Send {
-        async move { self.inner.pool.fetch(statement).await }
+        async move {
+            let traced = self.inner.hooks.start(&statement, self.inner.dialect);
+            instrument::fetched(traced, self.inner.pool.fetch(statement).await)
+        }
     }
     fn __execute(&self, statement: Statement) -> impl Future<Output = Result<u64>> + Send {
-        async move { self.inner.pool.execute(statement).await }
+        async move {
+            let traced = self.inner.hooks.start(&statement, self.inner.dialect);
+            instrument::executed(traced, self.inner.pool.execute(statement).await)
+        }
     }
 }
 impl Primary for Db {}
@@ -475,12 +542,9 @@ impl Executor for Replica {
     fn __fetch(&self, statement: Statement) -> impl Future<Output = Result<Vec<Row>>> + Send {
         async move {
             let inner = &self.db.inner;
-            inner
-                .replica
-                .as_ref()
-                .unwrap_or(&inner.pool)
-                .fetch(statement)
-                .await
+            let traced = inner.hooks.start(&statement, inner.dialect);
+            let pool = inner.replica.as_ref().unwrap_or(&inner.pool);
+            instrument::fetched(traced, pool.fetch(statement).await)
         }
     }
     fn __execute(&self, _statement: Statement) -> impl Future<Output = Result<u64>> + Send {
@@ -494,6 +558,7 @@ pub struct Connection {
     conn: Mutex<driver::Conn>,
     clock: Arc<dyn Clock>,
     dialect: Dialect,
+    hooks: Arc<Hooks>,
 }
 
 impl sealed::Sealed for Connection {}
@@ -507,13 +572,15 @@ impl Executor for Connection {
     fn __fetch(&self, statement: Statement) -> impl Future<Output = Result<Vec<Row>>> + Send {
         async move {
             let mut conn = self.conn.lock().await;
-            conn.fetch(statement).await
+            let traced = self.hooks.start(&statement, self.dialect);
+            instrument::fetched(traced, conn.fetch(statement).await)
         }
     }
     fn __execute(&self, statement: Statement) -> impl Future<Output = Result<u64>> + Send {
         async move {
             let mut conn = self.conn.lock().await;
-            conn.execute(statement).await
+            let traced = self.hooks.start(&statement, self.dialect);
+            instrument::executed(traced, conn.execute(statement).await)
         }
     }
 }
@@ -531,6 +598,34 @@ pub(crate) struct TxCore {
     after_commit: StdMutex<Vec<AfterCommit>>,
     clock: Arc<dyn Clock>,
     dialect: Dialect,
+    open: TxOpen,
+}
+
+/// Reports the transaction's end: the `COMMIT` or `ROLLBACK` the driver sends, or
+/// the `ROLLBACK` it sends when an open transaction is dropped.
+struct TxOpen {
+    hooks: Arc<Hooks>,
+    dialect: Dialect,
+    open: bool,
+}
+
+impl TxOpen {
+    /// Run the driver's `COMMIT` or `ROLLBACK` and report it.
+    async fn close(mut self, sql: &str, run: impl Future<Output = Result<()>>) -> Result<()> {
+        self.open = false;
+        let traced = self.hooks.start_control(sql, self.dialect);
+        instrument::finished(traced, run.await)
+    }
+}
+
+impl Drop for TxOpen {
+    fn drop(&mut self) {
+        if self.open
+            && let Some(p) = self.hooks.start_control("ROLLBACK", self.dialect)
+        {
+            p.finished(&Ok(()));
+        }
+    }
 }
 
 const fn bare(sql: String) -> Statement {
@@ -549,7 +644,7 @@ impl TxCore {
             let Some(sql) = next else {
                 return Ok(());
             };
-            tx.execute(bare(sql)).await?;
+            self.traced_execute(tx, bare(sql)).await?;
             let mut pending = lock(&self.pending);
             if !pending.is_empty() {
                 pending.remove(0);
@@ -557,16 +652,22 @@ impl TxCore {
         }
     }
 
+    async fn traced_execute(&self, tx: &mut driver::Tx, statement: Statement) -> Result<u64> {
+        let traced = self.open.hooks.start(&statement, self.dialect);
+        instrument::executed(traced, tx.execute(statement).await)
+    }
+
     async fn fetch(&self, statement: Statement) -> Result<Vec<Row>> {
         let mut tx = self.tx.lock().await;
         self.run_pending(&mut tx).await?;
-        tx.fetch(statement).await
+        let traced = self.open.hooks.start(&statement, self.dialect);
+        instrument::fetched(traced, tx.fetch(statement).await)
     }
 
     async fn execute(&self, statement: Statement) -> Result<u64> {
         let mut tx = self.tx.lock().await;
         self.run_pending(&mut tx).await?;
-        tx.execute(statement).await
+        self.traced_execute(&mut tx, statement).await
     }
 
     async fn begin_savepoint(&self) -> Result<Savepoint<'_>> {
@@ -663,6 +764,8 @@ impl Transaction<'_> {
             tx,
             pending,
             after_commit,
+            open,
+            dialect,
             ..
         } = self.core;
         let mut tx = tx.into_inner();
@@ -671,9 +774,11 @@ impl Transaction<'_> {
             Err(poisoned) => poisoned.into_inner(),
         };
         for sql in queued {
-            tx.execute(bare(sql)).await?;
+            let statement = bare(sql);
+            let traced = open.hooks.start(&statement, dialect);
+            instrument::executed(traced, tx.execute(statement).await)?;
         }
-        tx.commit().await?;
+        open.close("COMMIT", tx.commit()).await?;
         let callbacks = match after_commit.into_inner() {
             Ok(callbacks) => callbacks,
             Err(poisoned) => poisoned.into_inner(),
@@ -686,8 +791,8 @@ impl Transaction<'_> {
 
     /// Roll back.
     pub async fn rollback(self) -> Result<()> {
-        let TxCore { tx, .. } = self.core;
-        tx.into_inner().rollback().await
+        let TxCore { tx, open, .. } = self.core;
+        open.close("ROLLBACK", tx.into_inner().rollback()).await
     }
 
     /// Commit, or roll back when `set_rollback_only` was called.

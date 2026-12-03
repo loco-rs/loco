@@ -1,24 +1,22 @@
 //! SQL capture and the §5.4 comparison.
 //!
-//! loco-orm has no public `to_sql` (planned, deferred with `explain`), so the
-//! harness runs the query and records what reached the driver: sqlx emits every
-//! statement as a `sqlx::query` tracing event, and a process-wide subscriber keeps
-//! the ones sent while [`capture`] runs. Binds are not part of that text, so the
-//! captured statements carry placeholders where Rails inlines literals.
+//! [`crate::db::Cx`] registers [`record`] with `Db::on_statement` (SPEC §7.8), so
+//! every statement the test's database runs, and the values bound to it, reach the
+//! buffer while [`capture`] runs. The captured text carries placeholders where Rails
+//! may inline literals; the binds say what each placeholder stood for.
 
 use std::future::Future;
-use std::sync::{Mutex, MutexGuard, OnceLock, PoisonError};
+use std::sync::{Mutex, MutexGuard, PoisonError};
 
-use tracing_core::field::{Field, Visit};
-use tracing_core::span::{Attributes, Id, Record};
-use tracing_core::subscriber::{Interest, Subscriber};
-use tracing_core::{Event, LevelFilter, Metadata};
+use loco_orm::{StatementEvent, Value};
 
 /// Statements captured by [`capture`], in the order they were sent.
-#[derive(Clone, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Debug, Default, PartialEq)]
 pub struct Sql {
     /// The statement texts, transaction control left out.
     pub statements: Vec<String>,
+    /// The values bound to each statement, one per placeholder, in order.
+    pub binds: Vec<Vec<Value>>,
 }
 
 impl Sql {
@@ -38,7 +36,7 @@ impl Sql {
         }
     }
 
-    /// The `i`-th captured statement (0-based), as its own `Sql`.
+    /// The `i`-th captured statement (0-based), with its binds, as its own `Sql`.
     ///
     /// # Panics
     /// When fewer than `i + 1` statements were captured.
@@ -50,140 +48,43 @@ impl Sql {
             .unwrap_or_else(|| panic!("oracle: no statement {i}; captured {:#?}", self.statements));
         Self {
             statements: vec![s.clone()],
+            binds: vec![self.binds_of(i).to_vec()],
         }
+    }
+
+    /// The binds of statement `i`; empty when it had none.
+    #[must_use]
+    pub fn binds_of(&self, i: usize) -> &[Value] {
+        self.binds.get(i).map_or(&[], Vec::as_slice)
     }
 }
 
-static BUFFER: Mutex<Option<Vec<String>>> = Mutex::new(None);
+type Buffer = Option<(Vec<String>, Vec<Vec<Value>>)>;
 
-fn buffer() -> MutexGuard<'static, Option<Vec<String>>> {
+static BUFFER: Mutex<Buffer> = Mutex::new(None);
+
+fn buffer() -> MutexGuard<'static, Buffer> {
     BUFFER.lock().unwrap_or_else(PoisonError::into_inner)
 }
 
-struct Capture;
-
-impl Capture {
-    fn wanted(meta: &Metadata<'_>) -> bool {
-        meta.target() == "sqlx::query"
+/// The statement hook [`crate::db::Cx`] registers: while [`capture`] runs, keep
+/// every statement but transaction control, with its binds.
+pub fn record(event: &StatementEvent<'_>) {
+    if event.is_transaction_control() {
+        return;
     }
-}
-
-impl Subscriber for Capture {
-    fn register_callsite(&self, meta: &'static Metadata<'static>) -> Interest {
-        if Self::wanted(meta) {
-            Interest::always()
-        } else {
-            Interest::never()
-        }
+    if let Some((statements, binds)) = buffer().as_mut() {
+        statements.push(event.sql().trim().to_owned());
+        binds.push(event.binds().to_vec());
     }
-
-    fn enabled(&self, meta: &Metadata<'_>) -> bool {
-        Self::wanted(meta)
-    }
-
-    fn max_level_hint(&self) -> Option<LevelFilter> {
-        Some(LevelFilter::TRACE)
-    }
-
-    fn new_span(&self, _: &Attributes<'_>) -> Id {
-        Id::from_u64(1)
-    }
-
-    fn record(&self, _: &Id, _: &Record<'_>) {}
-
-    fn record_follows_from(&self, _: &Id, _: &Id) {}
-
-    fn event(&self, event: &Event<'_>) {
-        if buffer().is_none() {
-            return;
-        }
-        let mut v = Fields::default();
-        event.record(&mut v);
-        // sqlx puts the whole text in `db.statement` when `summary` is shortened.
-        let text = if v.statement.trim().is_empty() {
-            v.summary
-        } else {
-            v.statement
-        };
-        let text = text.trim().to_owned();
-        if !text.is_empty()
-            && !is_transaction_control(&text)
-            && let Some(buf) = buffer().as_mut()
-        {
-            buf.push(text);
-        }
-    }
-
-    fn enter(&self, _: &Id) {}
-
-    fn exit(&self, _: &Id) {}
-}
-
-#[derive(Default)]
-struct Fields {
-    summary: String,
-    statement: String,
-}
-
-impl Visit for Fields {
-    fn record_str(&mut self, field: &Field, value: &str) {
-        match field.name() {
-            "summary" => value.clone_into(&mut self.summary),
-            "db.statement" => value.clone_into(&mut self.statement),
-            _ => {}
-        }
-    }
-
-    fn record_debug(&mut self, field: &Field, value: &dyn std::fmt::Debug) {
-        if matches!(field.name(), "summary" | "db.statement") {
-            let s = format!("{value:?}");
-            let s = s
-                .trim_matches('"')
-                .replace("\\n", "\n")
-                .replace("\\\"", "\"");
-            self.record_str(field, &s);
-        }
-    }
-}
-
-fn is_transaction_control(sql: &str) -> bool {
-    let first = sql
-        .split_whitespace()
-        .next()
-        .unwrap_or("")
-        .to_ascii_uppercase();
-    matches!(
-        first.as_str(),
-        "BEGIN" | "COMMIT" | "ROLLBACK" | "SAVEPOINT" | "RELEASE" | "START" | "END"
-    )
-}
-
-/// Install the process-wide capture subscriber (idempotent). [`crate::db::Cx`]
-/// calls it before anything connects.
-///
-/// # Panics
-/// When another global tracing subscriber is already installed.
-pub fn install() {
-    static ONCE: OnceLock<()> = OnceLock::new();
-    ONCE.get_or_init(|| {
-        // Another global subscriber would hide sqlx's events from the harness.
-        tracing_core::dispatcher::set_global_default(tracing_core::Dispatch::new(Capture))
-            .unwrap_or_else(|_| panic!("oracle: a global tracing subscriber is already set"));
-    });
 }
 
 /// Run `fut` and return its output together with the statements it sent.
 pub async fn capture<F: Future>(fut: F) -> (F::Output, Sql) {
-    install();
-    *buffer() = Some(Vec::new());
+    *buffer() = Some((Vec::new(), Vec::new()));
     let out = fut.await;
-    // The SQLite worker logs a statement when its iterator drops, which can trail
-    // the last row by a moment; let it land.
-    for _ in 0..4 {
-        tokio::task::yield_now().await;
-    }
-    let statements = buffer().take().unwrap_or_default();
-    (out, Sql { statements })
+    let (statements, binds) = buffer().take().unwrap_or_default();
+    (out, Sql { statements, binds })
 }
 
 // ---- §5.4 normalisation ------------------------------------------------------
@@ -337,8 +238,18 @@ pub fn is_fragment(toks: &[Tok]) -> bool {
 /// `bind-vs-literal`, if named, compares what is left. With `fragment` set (an Arel
 /// node that is not a whole statement), the check holds when it holds against some
 /// contiguous run of `loco`. `None` when a reason is not on the list.
+///
+/// `bind-vs-literal` lets a placeholder of `loco` stand for a literal of `rails`
+/// only when the value bound to it (`binds`, one per placeholder of `loco`, in
+/// order) equals that literal ([`literal_matches`]).
 #[must_use]
-pub fn reason_holds(reason: &str, rails: &[Tok], loco: &[Tok], fragment: bool) -> Option<bool> {
+pub fn reason_holds(
+    reason: &str,
+    rails: &[Tok],
+    loco: &[Tok],
+    binds: &[Value],
+    fragment: bool,
+) -> Option<bool> {
     let mut drop_paren = false;
     let mut drop_words: Vec<&str> = Vec::new();
     let mut bind = false;
@@ -358,22 +269,138 @@ pub fn reason_holds(reason: &str, rails: &[Tok], loco: &[Tok], fragment: bool) -
     };
     let r: Vec<Tok> = rails.iter().filter(keep).cloned().collect();
     let l: Vec<Tok> = loco.iter().filter(keep).cloned().collect();
-    let same = |a: &[Tok], b: &[Tok]| {
-        if bind {
-            a.len() == b.len()
-                && a.iter().zip(b).any(|(x, y)| x != y)
-                && a.iter()
-                    .zip(b)
-                    .all(|(x, y)| x == y || (*y == Tok::Placeholder && x.is_literal()))
-        } else {
-            a == b
+    // `first`: how many of `loco`'s placeholders come before `b`.
+    let same = |a: &[Tok], b: &[Tok], first: usize| {
+        if !bind {
+            return a == b;
         }
+        let mut n = first;
+        let mut differs = false;
+        a.len() == b.len()
+            && a.iter().zip(b).all(|(x, y)| {
+                if *y != Tok::Placeholder {
+                    return x == y;
+                }
+                n += 1;
+                if x == y {
+                    return true;
+                }
+                differs = true;
+                binds.get(n - 1).is_some_and(|v| literal_matches(x, v))
+            })
+            && differs
     };
     Some(if fragment {
-        !r.is_empty() && l.windows(r.len()).any(|w| same(&r, w))
+        !r.is_empty()
+            && l.windows(r.len()).enumerate().any(|(at, w)| {
+                let first = l[..at].iter().filter(|t| **t == Tok::Placeholder).count();
+                same(&r, w, first)
+            })
     } else {
-        same(&r, &l)
+        same(&r, &l, 0)
     })
+}
+
+/// Does the bound `value` equal the literal `lit` Rails wrote in its place?
+///
+/// Numbers compare by value (`10`, `10.0` and a decimal `10` agree); strings by
+/// content, with dates, times and UUIDs in their SQL text form; `NULL`, `TRUE` and
+/// `FALSE` as themselves, and SQLite's `1`/`0` for a boolean.
+#[must_use]
+pub fn literal_matches(lit: &Tok, value: &Value) -> bool {
+    match lit {
+        Tok::Num(n) => number_matches(n, value),
+        Tok::Str(s) => text_matches(s, value),
+        Tok::Word(w) => match w.as_str() {
+            "NULL" => *value == Value::Null,
+            "TRUE" => *value == Value::Bool(true),
+            "FALSE" => *value == Value::Bool(false),
+            _ => false,
+        },
+        _ => false,
+    }
+}
+
+/// Does the bound `value` equal what Rails bound (a JSON value in its trace)?
+///
+/// The same rules as [`literal_matches`]: a JSON number is a number literal, a
+/// string a string literal. A JSON object (Rails' encoding of a binary value or a
+/// non-finite float) is not compared.
+#[must_use]
+pub fn json_bind_matches(rails: &serde_json::Value, value: &Value) -> bool {
+    use serde_json::Value as J;
+    match rails {
+        J::Null => *value == Value::Null,
+        J::Bool(b) => *value == Value::Bool(*b),
+        J::Number(n) => number_matches(&n.to_string(), value),
+        J::String(s) => text_matches(s, value),
+        J::Object(_) => true,
+        J::Array(_) => false,
+    }
+}
+
+fn number_matches(lit: &str, value: &Value) -> bool {
+    if let Some(i) = value.as_i64() {
+        // Integers compare exactly: `f64` would blur large ids.
+        return lit.parse::<i64>().map_or_else(
+            |_| lit.parse::<rust_decimal::Decimal>() == Ok(rust_decimal::Decimal::from(i)),
+            |l| l == i,
+        );
+    }
+    let Ok(want) = lit.parse::<f64>() else {
+        return false;
+    };
+    let got = match value {
+        Value::Bool(b) => f64::from(u8::from(*b)),
+        Value::Decimal(d) => {
+            return lit.parse::<rust_decimal::Decimal>().is_ok_and(|l| l == *d);
+        }
+        Value::F32(f) => f64::from(*f),
+        Value::F64(f) => *f,
+        _ => return false,
+    };
+    (got - want).abs() <= f64::EPSILON * want.abs().max(1.0)
+}
+
+fn text_matches(lit: &str, value: &Value) -> bool {
+    let text = match value {
+        Value::Text(s) => return s == lit,
+        Value::Uuid(u) => u.to_string(),
+        Value::Date(d) => d.to_string(),
+        Value::Time(t) => t.to_string(),
+        Value::NaiveDateTime(t) => t.to_string(),
+        Value::Timestamp(t) => t.naive_utc().to_string(),
+        Value::Json(j) => j.to_string(),
+        _ => return false,
+    };
+    instant(&text) == instant(lit)
+}
+
+/// A date/time text with the spellings that do not change its meaning folded:
+/// `T` or space between date and time, a UTC suffix, trailing zero fractions.
+fn instant(s: &str) -> String {
+    let s = s.trim();
+    let s = s
+        .strip_suffix(" UTC")
+        .or_else(|| s.strip_suffix("+00:00"))
+        .or_else(|| s.strip_suffix('Z'))
+        .unwrap_or(s);
+    let s = if s.len() > 10 && s.as_bytes()[10] == b'T' {
+        format!("{} {}", &s[..10], &s[11..])
+    } else {
+        s.to_owned()
+    };
+    match s.rsplit_once('.') {
+        Some((whole, frac)) if whole.contains(':') && frac.bytes().all(|b| b.is_ascii_digit()) => {
+            let frac = frac.trim_end_matches('0');
+            if frac.is_empty() {
+                whole.to_owned()
+            } else {
+                format!("{whole}.{frac}")
+            }
+        }
+        _ => s,
+    }
 }
 
 #[cfg(test)]
@@ -391,23 +418,130 @@ mod tests {
     fn bind_vs_literal() {
         let r = tokens("SELECT \"u\".\"id\" FROM \"u\" WHERE \"u\".\"id\" > 10");
         let l = tokens("SELECT \"u\".\"id\" FROM \"u\" WHERE \"u\".\"id\" > $1");
-        assert_eq!(reason_holds("bind-vs-literal", &r, &l, false), Some(true));
-        assert_eq!(reason_holds("explicit-asc", &r, &l, false), Some(false));
-        assert_eq!(reason_holds("no-such-reason", &r, &l, false), None);
+        let ten = [Value::I64(10)];
+        assert_eq!(
+            reason_holds("bind-vs-literal", &r, &l, &ten, false),
+            Some(true)
+        );
+        assert_eq!(
+            reason_holds("explicit-asc", &r, &l, &ten, false),
+            Some(false)
+        );
+        assert_eq!(reason_holds("no-such-reason", &r, &l, &ten, false), None);
+    }
+
+    #[test]
+    fn bind_vs_literal_needs_the_bound_value_to_equal_the_literal() {
+        let r = tokens("SELECT \"u\".\"id\" FROM \"u\" WHERE \"u\".\"id\" > 10");
+        let l = tokens("SELECT \"u\".\"id\" FROM \"u\" WHERE \"u\".\"id\" > ?");
+        let holds = |binds: &[Value]| reason_holds("bind-vs-literal", &r, &l, binds, false);
+        // Off by one: the shape agrees, the query does not.
+        assert_eq!(holds(&[Value::I64(11)]), Some(false));
+        assert_eq!(holds(&[Value::Text("10".into())]), Some(false));
+        assert_eq!(holds(&[]), Some(false));
+        assert_eq!(holds(&[Value::I32(10)]), Some(true));
+        assert_eq!(holds(&[Value::F64(10.0)]), Some(true));
+
+        let r = tokens("SELECT 1 FROM u WHERE name = 'fake_name' AND x IN (1, 2) AND d IS NULL");
+        let l = tokens("SELECT 1 FROM u WHERE name = ? AND x IN (?, ?) AND d IS ?");
+        let name = || Value::Text("fake_name".into());
+        let ok = [name(), Value::I64(1), Value::I64(2), Value::Null];
+        assert_eq!(
+            reason_holds("bind-vs-literal", &r, &l, &ok, false),
+            Some(true)
+        );
+        // The right values in the wrong order.
+        let swapped = [name(), Value::I64(2), Value::I64(1), Value::Null];
+        assert_eq!(
+            reason_holds("bind-vs-literal", &r, &l, &swapped, false),
+            Some(false)
+        );
+        let other = [
+            Value::Text("fake".into()),
+            Value::I64(1),
+            Value::I64(2),
+            Value::Null,
+        ];
+        assert_eq!(
+            reason_holds("bind-vs-literal", &r, &l, &other, false),
+            Some(false)
+        );
+    }
+
+    #[test]
+    fn literals_normalise_sensibly() {
+        let date = chrono::NaiveDate::from_ymd_opt(1999, 12, 31).unwrap_or_default();
+        let at = date.and_hms_opt(12, 0, 0).unwrap_or_default();
+        let lit = |s: &str| Tok::Str(s.into());
+        assert!(literal_matches(&lit("1999-12-31"), &Value::Date(date)));
+        assert!(literal_matches(
+            &lit("1999-12-31 12:00:00"),
+            &Value::NaiveDateTime(at)
+        ));
+        assert!(literal_matches(
+            &lit("1999-12-31T12:00:00.000000Z"),
+            &Value::Timestamp(at.and_utc())
+        ));
+        assert!(!literal_matches(
+            &lit("1999-12-31 12:00:01"),
+            &Value::NaiveDateTime(at)
+        ));
+        assert!(literal_matches(
+            &Tok::Word("TRUE".into()),
+            &Value::Bool(true)
+        ));
+        assert!(!literal_matches(
+            &Tok::Word("TRUE".into()),
+            &Value::Bool(false)
+        ));
+        assert!(literal_matches(&Tok::Word("NULL".into()), &Value::Null));
+        assert!(literal_matches(&Tok::Num("1".into()), &Value::Bool(true)));
+        let d = Value::Decimal(rust_decimal::Decimal::new(25, 1));
+        assert!(literal_matches(&Tok::Num("2.50".into()), &d));
+        let big = Value::I64(9_007_199_254_740_992);
+        assert!(!literal_matches(&Tok::Num("9007199254740993".into()), &big));
+        assert!(json_bind_matches(&serde_json::json!(6), &Value::I64(6)));
+        assert!(!json_bind_matches(&serde_json::json!(6), &Value::I64(7)));
+        assert!(json_bind_matches(&serde_json::json!(null), &Value::Null));
+        let text = serde_json::json!("1999-12-31 12:00:00");
+        assert!(json_bind_matches(&text, &Value::NaiveDateTime(at)));
     }
 
     #[test]
     fn composed_reasons_and_fragments() {
         let r = tokens("(\"u\".\"id\" < 1 OR \"u\".\"id\" > 3)");
         let l = tokens("SELECT \"u\".\"id\" FROM \"u\" WHERE \"u\".\"id\" < ? OR \"u\".\"id\" > ?");
+        let b = [Value::I64(1), Value::I64(3)];
         let both = "redundant-parentheses+bind-vs-literal";
-        assert_eq!(reason_holds(both, &r, &l, true), Some(true));
-        assert_eq!(reason_holds("bind-vs-literal", &r, &l, true), Some(false));
-        assert_eq!(reason_holds(both, &r, &l, false), Some(false));
+        assert_eq!(reason_holds(both, &r, &l, &b, true), Some(true));
+        assert_eq!(
+            reason_holds("bind-vs-literal", &r, &l, &b, true),
+            Some(false)
+        );
+        assert_eq!(reason_holds(both, &r, &l, &b, false), Some(false));
+        let off = [Value::I64(1), Value::I64(4)];
+        assert_eq!(reason_holds(both, &r, &l, &off, true), Some(false));
         let other =
             tokens("SELECT \"u\".\"id\" FROM \"u\" WHERE \"u\".\"id\" < ? OR \"u\".\"id\" >= ?");
-        assert_eq!(reason_holds(both, &r, &other, true), Some(false));
+        assert_eq!(reason_holds(both, &r, &other, &b, true), Some(false));
         assert!(is_fragment(&r));
         assert!(!is_fragment(&tokens("( SELECT 1 UNION SELECT 2 )")));
+    }
+
+    #[test]
+    fn a_fragment_window_reads_the_binds_after_the_placeholders_before_it() {
+        // The window starts after one placeholder, so its literal is bind 1, not 0.
+        let r = tokens("\"u\".\"id\" > 3");
+        let l = tokens("SELECT 1 FROM \"u\" WHERE \"u\".\"name\" = ? AND \"u\".\"id\" > ?");
+        let b = [Value::Text("x".into()), Value::I64(3)];
+        assert_eq!(
+            reason_holds("bind-vs-literal", &r, &l, &b, true),
+            Some(true)
+        );
+        let b = [Value::I64(3), Value::I64(4)];
+        assert_eq!(
+            reason_holds("bind-vs-literal", &r, &l, &b, true),
+            Some(false)
+        );
     }
 }

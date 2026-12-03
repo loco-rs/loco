@@ -789,7 +789,9 @@ pub fn check_sql(key: &str, sql: &Sql) {
         .as_mut()
         .unwrap_or_else(|| panic!("oracle: no test in progress; create a `Cx` first"));
     let a = lookup(st, key, true);
-    let rails: Vec<String> = if st.arel {
+    // Each Rails statement with the values it bound (Active Record only: Arel
+    // traces inline their literals).
+    let rails: Vec<(String, Option<Vec<Value>>)> = if st.arel {
         let d = &a["dialects"][st.dialect.arel_key()];
         let Some(s) = d["sql"].as_str() else {
             let msg = format!("Rails raised {} on this dialect", d["error"]);
@@ -805,7 +807,7 @@ pub fn check_sql(key: &str, sql: &Sql) {
                 "Rails renders this node as nothing on this dialect",
             );
         }
-        vec![s.to_owned()]
+        vec![(s.to_owned(), None)]
     } else {
         if a["statements_volatile"] == Value::Bool(true) {
             return skip(st, key, "statements volatile");
@@ -815,8 +817,11 @@ pub fn check_sql(key: &str, sql: &Sql) {
             .into_iter()
             .flatten()
             .filter(|s| s["name"].as_str() != Some("TRANSACTION"))
-            .filter_map(|s| s["sql"].as_str().map(str::to_owned))
-            .filter(|s| {
+            .filter_map(|s| {
+                let binds = s["binds"].as_array().cloned();
+                s["sql"].as_str().map(|sql| (sql.to_owned(), binds))
+            })
+            .filter(|(s, _)| {
                 !matches!(
                     s.split_whitespace()
                         .next()
@@ -827,10 +832,10 @@ pub fn check_sql(key: &str, sql: &Sql) {
             })
             .collect()
     };
-    let rails: Vec<String> = if perturb_on() {
+    let rails: Vec<(String, Option<Vec<Value>>)> = if perturb_on() {
         rails
             .into_iter()
-            .map(|s| format!("{s} PERTURBED"))
+            .map(|(s, b)| (format!("{s} PERTURBED"), b))
             .collect()
     } else {
         rails
@@ -846,8 +851,11 @@ pub fn check_sql(key: &str, sql: &Sql) {
     }
     let mut modes = Vec::new();
     if problems.is_empty() {
-        for (r, l) in rails.iter().zip(&sql.statements) {
-            match mode(st, key, r, l) {
+        for (i, ((r, rb), l)) in rails.iter().zip(&sql.statements).enumerate() {
+            match mode(st, key, r, l, sql.binds_of(i)).and_then(|m| {
+                same_binds(rb.as_deref(), sql.binds_of(i))?;
+                Ok(m)
+            }) {
                 Ok(m) => modes.push(m),
                 Err(msg) => problems.push_str(&msg),
             }
@@ -870,12 +878,7 @@ pub fn check_sql(key: &str, sql: &Sql) {
     let id = st.id.clone();
     let dialect = st.dialect.trace_dir();
     drop(guard);
-    let r: Vec<String> = rails.iter().map(|s| sql::render(&sql::tokens(s))).collect();
-    let l: Vec<String> = sql
-        .statements
-        .iter()
-        .map(|s| sql::render(&sql::tokens(s)))
-        .collect();
+    let (r, l) = shown(&rails, sql);
     panic!(
         "oracle: SQL mismatch in `{id}` at {key} ({dialect})\n{problems}\
          --- Rails (normalised)\n{}\n+++ loco-orm (normalised)\n{}\n\
@@ -886,13 +889,72 @@ pub fn check_sql(key: &str, sql: &Sql) {
     );
 }
 
+/// Both sides normalised, one statement per line, with their binds.
+fn shown(rails: &[(String, Option<Vec<Value>>)], sql: &Sql) -> (Vec<String>, Vec<String>) {
+    let r = rails
+        .iter()
+        .map(|(s, b)| {
+            let text = sql::render(&sql::tokens(s));
+            match b {
+                Some(b) => format!("{text}  binds {}", Value::from(b.clone())),
+                None => text,
+            }
+        })
+        .collect();
+    let l = sql
+        .statements
+        .iter()
+        .enumerate()
+        .map(|(i, s)| {
+            let text = sql::render(&sql::tokens(s));
+            match sql.binds_of(i) {
+                [] => text,
+                b => format!("{text}  binds {b:?}"),
+            }
+        })
+        .collect();
+    (r, l)
+}
+
 enum Mode {
     Identical,
     Fragment,
     Equivalent(String),
 }
 
-fn mode(st: &State, key: &str, rails: &str, loco: &str) -> Result<Mode, String> {
+/// Where Rails bound values too (Active Record statements), loco-orm must bind the
+/// same ones, in order: two statements with the same placeholders are only the same
+/// query when the values agree.
+fn same_binds(rails: Option<&[Value]>, loco: &[loco_orm::Value]) -> Result<(), String> {
+    let Some(rails) = rails else {
+        return Ok(());
+    };
+    if rails.len() != loco.len() {
+        // A literal on one side and a bind on the other: the text comparison and
+        // its `bind-vs-literal` entry decide.
+        return Ok(());
+    }
+    rails
+        .iter()
+        .zip(loco)
+        .position(|(r, l)| !sql::json_bind_matches(r, l))
+        .map_or(Ok(()), |i| {
+            Err(format!(
+                "bind {} differs: Rails bound {}, loco-orm {:?}\n",
+                i + 1,
+                rails[i],
+                loco[i]
+            ))
+        })
+}
+
+fn mode(
+    st: &State,
+    key: &str,
+    rails: &str,
+    loco: &str,
+    binds: &[loco_orm::Value],
+) -> Result<Mode, String> {
     let r = sql::tokens(rails);
     let l = sql::tokens(loco);
     if r == l {
@@ -909,7 +971,13 @@ fn mode(st: &State, key: &str, rails: &str, loco: &str) -> Result<Mode, String> 
             && e.rails == r
             && e.loco == l
         {
-            return match sql::reason_holds(&e.reason, &r, &l, st.arel && sql::is_fragment(&r)) {
+            return match sql::reason_holds(
+                &e.reason,
+                &r,
+                &l,
+                binds,
+                st.arel && sql::is_fragment(&r),
+            ) {
                 Some(true) => Ok(Mode::Equivalent(e.reason.clone())),
                 Some(false) => Err(format!(
                     "sql-equivalences.toml entry for {key} claims `{}`, which does not hold\n",

@@ -1644,6 +1644,35 @@ default on them is not `DefaultMismatch` (D72.6). PostgreSQL reads
 `information_schema` for `current_schema()`; SQLite reads `pragma_table_info`, and
 its declared types are compared by affinity family (D72.6).
 
+### 7.8 Instrumentation (D73)
+
+```rust
+impl Db { pub fn on_statement<F: Fn(&StatementEvent<'_>) + Send + Sync + 'static>(&self, hook: F) }
+impl ConnectOptions { pub fn on_statement<F: Fn(&StatementEvent<'_>) + Send + Sync + 'static>(self, hook: F) -> Self }
+impl StatementEvent<'_> {
+    pub fn sql(&self) -> &str; pub fn binds(&self) -> &[Value]; pub fn dialect(&self) -> Dialect;
+    pub fn elapsed(&self) -> Duration; pub fn rows_returned(&self) -> Option<u64>;
+    pub fn rows_affected(&self) -> Option<u64>; pub fn error(&self) -> Option<&Error>;
+    pub fn is_transaction_control(&self) -> bool;
+}
+#[non_exhaustive] pub enum Value { Null, Bool, I16, I32, I64, F32, F64, Text, Bytes, Timestamp, NaiveDateTime, Date, Time, Uuid, Decimal, Json }
+impl Query / Select / Locked { pub fn to_sql_with_binds(&self, d: Dialect) -> Result<(String, Vec<Value>)> }
+```
+
+Every statement an executor sends is reported after it finishes, to the hooks of the
+`Db` it came from: reads, writes, raw SQL, migration DDL, `ping`, through the pool,
+the replica, a `Connection`, a `Transaction` and a `Savepoint`. The `BEGIN`,
+`COMMIT` and `ROLLBACK` the driver sends itself are reported as events with no
+binds (a dropped open transaction as `ROLLBACK`); savepoint statements are reported
+as sent. Hooks are synchronous, run in registration order, and cannot be removed;
+with none registered the cost is one read-lock check per statement. The hook lives in
+`exec` (`exec/instrument.rs`); binds are converted from the driver's encoding in
+`types` (`Bind::to_value`), so no `sqlx` type is public. A statement whose bind
+cannot be encoded is refused before it is sent and not reported. `to_sql_with_binds`
+renders without running, and its pair equals what the hook sees for the same query.
+Rails: `ActiveSupport::Notifications` `sql.active_record`, which logs type-cast
+binds; Loco hands typed values to a closure and has no global subscriber.
+
 ---
 
 ## 8. Errors

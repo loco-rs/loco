@@ -40,13 +40,13 @@ pub use loco_orm_macros::{db_enum, migrations, model};
 pub use error::{Error, Result};
 pub use exec::{
     Clock, ConnectOptions, Connection, Db, Dialect, Executor, FixedClock, InTransaction, Primary,
-    Replica, Savepoint, SystemClock, Transact, Transaction,
+    Replica, Savepoint, StatementEvent, SystemClock, Transact, Transaction,
 };
 pub use expr::{Compare, Cond, Expr, Sort, Text};
 pub use load::{Include, Relation, RelationOps};
 pub use model::{Column, Keyed, Model, Record, Required, Writable};
 pub use query::{exists, not_exists, Correlated, Grouped, InQuery, Locked, Page, Query, Select};
-pub use types::{Date, Decimal, Id, Json, NaiveDateTime, Time, Timestamp, Uuid};
+pub use types::{Date, Decimal, Id, Json, NaiveDateTime, Time, Timestamp, Uuid, Value};
 pub use write::{ManyRows, OneRow};
 
 /// Everything application code normally needs.
