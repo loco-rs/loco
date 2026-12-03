@@ -287,3 +287,81 @@ async fn arel__attributes__attribute__test_eq_all_should_generate_ands_in_sql() 
     rows.expect("query");
     check_sql("L452", &sql);
 }
+
+#[tokio::test]
+async fn arel__attributes__attribute__test_in_any_should_generate_ors_in_sql() {
+    let cx = Cx::arel().await;
+    let q = User::filter(Cond::any_of(
+        [[1, 2], [3, 4]].map(|ids| User::id.in_list(ids.map(Id::<User>::new))),
+    ))
+    .select(User::id);
+    let (rows, sql) = capture(q.all(cx.db())).await;
+    rows.expect("query");
+    check_sql("L778", &sql);
+}
+
+#[tokio::test]
+async fn arel__attributes__attribute__test_in_all_should_generate_ands_in_sql() {
+    let cx = Cx::arel().await;
+    let q = User::filter(Cond::all_of(
+        [[1, 2], [3, 4]].map(|ids| User::id.in_list(ids.map(Id::<User>::new))),
+    ))
+    .select(User::id);
+    let (rows, sql) = capture(q.all(cx.db())).await;
+    rows.expect("query");
+    check_sql("L794", &sql);
+}
+
+#[tokio::test]
+async fn arel__attributes__attribute__test_not_in_should_generate_not_in_in_sql() {
+    let cx = Cx::arel().await;
+    let q = User::filter(User::id.not_in_list([1, 2, 3].map(Id::<User>::new))).select(User::id);
+    let (rows, sql) = capture(q.all(cx.db())).await;
+    rows.expect("query");
+    check_sql("L999", &sql);
+}
+
+#[tokio::test]
+async fn arel__attributes__attribute__test_not_in_any_should_generate_ors_in_sql() {
+    let cx = Cx::arel().await;
+    let q = User::filter(Cond::any_of(
+        [[1, 2], [3, 4]].map(|ids| User::id.not_in_list(ids.map(Id::<User>::new))),
+    ))
+    .select(User::id);
+    let (rows, sql) = capture(q.all(cx.db())).await;
+    rows.expect("query");
+    check_sql("L1015", &sql);
+}
+
+#[tokio::test]
+async fn arel__attributes__attribute__test_not_in_all_should_generate_ands_in_sql() {
+    let cx = Cx::arel().await;
+    let q = User::filter(Cond::all_of(
+        [[1, 2], [3, 4]].map(|ids| User::id.not_in_list(ids.map(Id::<User>::new))),
+    ))
+    .select(User::id);
+    let (rows, sql) = capture(q.all(cx.db())).await;
+    rows.expect("query");
+    check_sql("L1031", &sql);
+}
+
+#[tokio::test]
+async fn arel__attributes__attribute__test_eq_all_should_generate_ands_in_sql_2() {
+    let cx = Cx::arel().await;
+    let q = User::filter(Cond::all_of(
+        [1, 2].map(|n| User::id.eq(Id::<User>::new(n))),
+    ))
+    .select(User::id);
+    let (rows, sql) = capture(q.all(cx.db())).await;
+    rows.expect("query");
+    check_sql("L1047", &sql);
+}
+
+#[tokio::test]
+async fn arel__attributes__attribute__test_equality_to_sql_should_produce_sql() {
+    let cx = Cx::arel().await;
+    let q = User::filter(User::id.eq(Id::<User>::new(1))).select(User::id);
+    let (rows, sql) = capture(q.all(cx.db())).await;
+    rows.expect("query");
+    check_sql("L1118", &sql);
+}
