@@ -47,7 +47,7 @@ pub use load::{Include, Relation, RelationOps};
 pub use model::{Column, Keyed, Model, Record, Required, Writable};
 pub use query::{exists, not_exists, Correlated, Grouped, InQuery, Locked, Page, Query, Select};
 pub use types::{Date, Decimal, Id, Json, NaiveDateTime, Time, Timestamp, Uuid, Value};
-pub use write::{ManyRows, OneRow};
+pub use write::{InsertMany, ManyRows, NewRow, OneRow};
 
 /// Everything application code normally needs.
 pub mod prelude {
@@ -90,6 +90,8 @@ pub mod __private {
         decode_nullable, decode_required, Bind, DbEnum, LogicalType, NotNull, Nullability,
         Nullable, SqlType,
     };
-    pub use crate::write::{insert, Changes, ManyRows, OneRow, Set, Unset};
+    pub use crate::write::{
+        insert, insert_only, Changes, InsertMany, ManyRows, NewRow, OneRow, Set, Unset,
+    };
     pub use std::future::Future;
 }

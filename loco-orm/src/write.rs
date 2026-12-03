@@ -5,7 +5,8 @@ use std::marker::PhantomData;
 
 use crate::ast::{DeleteAst, InsertAst, Node, SelectAst, UpdateAst};
 use crate::error::{Error, Result};
-use crate::exec::{Executor, Suits};
+use crate::error::Dialect;
+use crate::exec::{Executor, InTransaction, Suits};
 use crate::expr::{AssignExpr, Operand};
 use crate::model::{key_filter, Column, Keyed, Model, Morph};
 use crate::scope::Within;
@@ -39,7 +40,44 @@ where
     M: Model,
     E: Executor + Suits<M::Write>,
 {
-    // A setter called twice keeps its last value.
+    let (columns, binds) = stored_row::<M>(given, &db.now().to_bind());
+    let ast = InsertAst {
+        table: M::TABLE,
+        columns,
+        rows: vec![binds],
+        ignore_conflicts: false,
+        returning: column_names::<M>(),
+    };
+    let statement = crate::render::insert(&ast, db.dialect())?;
+    let rows = db.__fetch(statement).await?;
+    decode_returned::<M>(&rows)
+}
+
+/// `INSERT` one row without `RETURNING`: the number of rows inserted.
+#[doc(hidden)]
+pub async fn insert_only<M, E>(given: Vec<(&'static str, Bind)>, db: &E) -> Result<u64>
+where
+    M: Model,
+    E: Executor + Suits<M::Write>,
+{
+    let (columns, binds) = stored_row::<M>(given, &db.now().to_bind());
+    let ast = InsertAst {
+        table: M::TABLE,
+        columns,
+        rows: vec![binds],
+        ignore_conflicts: false,
+        returning: Vec::new(),
+    };
+    db.__execute(crate::render::insert(&ast, db.dialect())?).await
+}
+
+/// What one create shape stores: a setter called twice keeps its last value, the
+/// managed timestamps are filled in, and the columns are in the model's order, so
+/// that two rows setting the same columns have the same column list.
+fn stored_row<M: Model>(
+    given: Vec<(&'static str, Bind)>,
+    now: &Bind,
+) -> (Vec<&'static str>, Vec<Bind>) {
     let mut values: Vec<(&'static str, Bind)> = Vec::with_capacity(given.len());
     for (name, bind) in given {
         match values.iter_mut().find(|(seen, _)| *seen == name) {
@@ -47,22 +85,122 @@ where
             None => values.push((name, bind)),
         }
     }
-    let now = db.now();
     for managed in [M::CREATED_AT, M::UPDATED_AT].into_iter().flatten() {
         if !values.iter().any(|(name, _)| *name == managed) {
-            values.push((managed, now.to_bind()));
+            values.push((managed, now.clone()));
         }
     }
-    let (columns, binds): (Vec<&'static str>, Vec<Bind>) = values.into_iter().unzip();
-    let ast = InsertAst {
-        table: M::TABLE,
-        columns,
-        values: binds,
-        returning: column_names::<M>(),
-    };
-    let statement = crate::render::insert(&ast, db.dialect())?;
-    let rows = db.__fetch(statement).await?;
-    decode_returned::<M>(&rows)
+    values.sort_by_key(|(name, _)| M::COLUMNS.iter().position(|c| c.name == *name));
+    values.into_iter().unzip()
+}
+
+/// A finished create shape — every required column set — as one row of
+/// [`InsertMany`]. `#[model]` implements it for `NewPost<..>`; it is what
+/// `Post::insert_many` takes.
+pub trait NewRow<M: Model> {
+    /// The columns the shape sets, in call order.
+    #[doc(hidden)]
+    fn __values(self) -> Vec<(&'static str, Bind)>;
+}
+
+/// The most binds one statement may carry (SPEC §13).
+const fn bind_limit(dialect: Dialect) -> usize {
+    match dialect {
+        Dialect::Sqlite => 32_766,
+        Dialect::Postgres => 65_535,
+    }
+}
+
+/// A bulk insert, from `Post::insert_many(rows)`: the rows go out in as few
+/// statements as the bind limit allows, which is why it runs only inside a
+/// transaction. Managed timestamps are set; hooks do not run (SPEC §6.2).
+#[must_use = "an insert does nothing until `.run(tx)` or `.returning(tx)` is awaited"]
+pub struct InsertMany<M> {
+    rows: Vec<Vec<(&'static str, Bind)>>,
+    ignore_conflicts: bool,
+    _model: PhantomData<fn() -> M>,
+}
+
+impl<M: Model> InsertMany<M> {
+    #[doc(hidden)]
+    pub fn __new<R>(rows: R) -> Self
+    where
+        R: IntoIterator,
+        R::Item: NewRow<M>,
+    {
+        Self {
+            rows: rows.into_iter().map(NewRow::__values).collect(),
+            ignore_conflicts: false,
+            _model: PhantomData,
+        }
+    }
+
+    /// Skip the rows that would break a unique constraint (`ON CONFLICT DO NOTHING`)
+    /// instead of failing; `run` then counts only the rows that were inserted.
+    pub const fn on_conflict_ignore(mut self) -> Self {
+        self.ignore_conflicts = true;
+        self
+    }
+
+    /// The statements to send: consecutive rows that set the same columns share one
+    /// `INSERT`, split so that none carries more than `limit` binds.
+    fn statements(self, now: &Bind, limit: usize, returning: &[&'static str]) -> Vec<InsertAst> {
+        let mut out: Vec<InsertAst> = Vec::new();
+        for given in self.rows {
+            let (columns, binds) = stored_row::<M>(given, now);
+            // A row of defaults only is `DEFAULT VALUES`, which inserts one row.
+            let room = if columns.is_empty() { 1 } else { (limit / columns.len()).max(1) };
+            match out.last_mut() {
+                Some(last) if last.columns == columns && last.rows.len() < room => {
+                    last.rows.push(binds);
+                }
+                _ => out.push(InsertAst {
+                    table: M::TABLE,
+                    columns,
+                    rows: vec![binds],
+                    ignore_conflicts: self.ignore_conflicts,
+                    returning: returning.to_vec(),
+                }),
+            }
+        }
+        out
+    }
+
+    /// Insert the rows and return how many were inserted. No rows, no statement.
+    ///
+    /// # Errors
+    /// Any database error; the surrounding transaction decides what is kept.
+    pub async fn run<E>(self, db: &E) -> Result<u64>
+    where
+        E: InTransaction + Suits<M::Write>,
+    {
+        let dialect = db.dialect();
+        let mut inserted = 0;
+        for ast in self.statements(&db.now().to_bind(), bind_limit(dialect), &[]) {
+            inserted += db.__execute(crate::render::insert(&ast, dialect)?).await?;
+        }
+        Ok(inserted)
+    }
+
+    /// Insert the rows and return them as the database stored them, in input order
+    /// (rows skipped by `on_conflict_ignore` are absent).
+    ///
+    /// # Errors
+    /// Any database error; the surrounding transaction decides what is kept.
+    pub async fn returning<E>(self, db: &E) -> Result<Vec<M>>
+    where
+        E: InTransaction + Suits<M::Write>,
+    {
+        let dialect = db.dialect();
+        let mut stored = Vec::with_capacity(self.rows.len());
+        let columns = column_names::<M>();
+        for ast in self.statements(&db.now().to_bind(), bind_limit(dialect), &columns) {
+            for row in db.__fetch(crate::render::insert(&ast, dialect)?).await? {
+                stored.push(M::__from_row(&row, 0)?);
+            }
+        }
+        Ok(stored)
+    }
 }
 
 /// Changeset target: one stored record. `PostChanges<OneRow>` is what

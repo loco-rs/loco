@@ -757,12 +757,17 @@ pub fn insert(ast: &InsertAst, dialect: Dialect) -> Result<Statement> {
         st.or_default_values();
     } else {
         st.columns(ast.columns.iter().map(|c| Alias::new(*c)));
-        let mut values = Vec::with_capacity(ast.values.len());
-        for bind in &ast.values {
-            values.push(sq::Expr::Value(bind_to_value(bind)?));
+        for row in &ast.rows {
+            let mut values = Vec::with_capacity(row.len());
+            for bind in row {
+                values.push(sq::Expr::Value(bind_to_value(bind)?));
+            }
+            st.values(values)
+                .map_err(|e| Error::Configuration(format!("cannot build INSERT: {e}")))?;
         }
-        st.values(values)
-            .map_err(|e| Error::Configuration(format!("cannot build INSERT: {e}")))?;
+    }
+    if ast.ignore_conflicts {
+        st.on_conflict(sq::OnConflict::new().do_nothing().to_owned());
     }
     if !ast.returning.is_empty() {
         st.returning(returning(&ast.returning));
@@ -929,15 +934,39 @@ mod tests {
         let ins = InsertAst {
             table: "posts",
             columns: vec!["title"],
-            values: vec![Bind::Text("hi".into())],
+            rows: vec![vec![Bind::Text("hi".into())]],
+            ignore_conflicts: false,
             returning: vec!["id", "title"],
         };
         let empty = InsertAst {
             table: "posts",
             columns: vec![],
-            values: vec![],
+            rows: vec![],
+            ignore_conflicts: false,
             returning: vec!["id"],
         };
+        let many = InsertAst {
+            table: "posts",
+            columns: vec!["title", "views"],
+            rows: vec![
+                vec![Bind::Text("a".into()), Bind::I64(1)],
+                vec![Bind::Text("b".into()), Bind::I64(2)],
+            ],
+            ignore_conflicts: true,
+            returning: vec![],
+        };
+        for (dialect, expected) in [
+            (
+                Dialect::Sqlite,
+                r#"INSERT INTO "posts" ("title", "views") VALUES (?, ?), (?, ?) ON CONFLICT  DO NOTHING"#,
+            ),
+            (
+                Dialect::Postgres,
+                r#"INSERT INTO "posts" ("title", "views") VALUES ($1, $2), ($3, $4) ON CONFLICT  DO NOTHING"#,
+            ),
+        ] {
+            assert_eq!(sql(insert(&many, dialect)), expected);
+        }
         let upd = UpdateAst {
             table: "posts",
             sets: vec![("title", Node::Bind(Bind::Text("x".into())))],

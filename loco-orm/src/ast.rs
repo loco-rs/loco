@@ -398,12 +398,15 @@ impl OrderAst {
     }
 }
 
-/// `INSERT INTO table (columns) VALUES (values) RETURNING returning`.
+/// `INSERT INTO table (columns) VALUES (row), (row) [ON CONFLICT DO NOTHING]
+/// [RETURNING returning]`. Every row has one bind per column; with no columns the
+/// statement is `DEFAULT VALUES` and inserts one row.
 #[derive(Clone, Debug, PartialEq)]
 pub struct InsertAst {
     pub table: &'static str,
     pub columns: Vec<&'static str>,
-    pub values: Vec<Bind>,
+    pub rows: Vec<Vec<Bind>>,
+    pub ignore_conflicts: bool,
     pub returning: Vec<&'static str>,
 }
 

@@ -1298,6 +1298,17 @@ impl<M: Writable, Cs> InsertSelect<M, Cs> {
 Rows are sent in as few statements as the bind limit allows (§13); because that can
 be more than one statement, the bulk forms require an `InTransaction` executor (D69.11) (a
 transaction or savepoint) — the compiler, not a comment, guarantees all-or-nothing.
+
+**Shipped (D75.8).** `Post::insert_many(rows)` takes any `IntoIterator` whose items
+are `NewRow<Post>` — a create shape with every required column set — and gives
+`InsertMany<Post>` with `on_conflict_ignore`, `run` and `returning`
+(`returning_keys`, `Upsert` and `InsertSelect` are not built yet). A row's columns
+are put in the model's column order; consecutive rows with the same column list
+share one multi-row `INSERT`, cut at `floor(limit / columns)` rows, so rows that set
+different optional columns keep their database defaults instead of being padded. A
+row that sets nothing is its own `DEFAULT VALUES` statement. The create shape also
+has `insert(db) -> Result<u64>`: the `create` statement without `RETURNING`, on any
+executor `create` accepts.
 Bulk forms run validations, set managed timestamps, and **skip hooks and counter
 caches** (as Rails `insert_all` does). `insert_many` and `upsert_many` validate every
 row; `insert_into` does not (its values are a query, not in hand) (D68.22). An empty

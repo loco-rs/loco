@@ -1372,3 +1372,58 @@ let even = Item::filter(Item::id.raw().bit_and(1).eq(0)).all(db).await?;
 `raw()` works on any expression whose type is an `Id`, foreign keys included, and
 keeps its nullability. Going the other way needs no helper: compare a key with
 `Id::new(n)`.
+
+## 28. Inserting without reading back
+
+`create` sends `INSERT … RETURNING` and gives the stored record. When the record is
+not needed there are two cheaper forms, and both return the number of rows inserted.
+
+```rust
+# use loco_orm::prelude::*;
+# async fn guide_insert_many(db: &Db, shop: &Shop) -> Result<()> {
+// One row, without reading it back.
+let one = Item::new()
+    .shop_id(shop.id)
+    .name("Saucer")
+    .price(30)
+    .flags(0)
+    .insert(db)
+    .await?;
+// Many rows: one statement, inside a transaction.
+let many = db
+    .transaction(async |tx| {
+        let rows = ["Spoon", "Fork", "Knife"].map(|name| {
+            Item::new()
+                .shop_id(shop.id)
+                .name(name)
+                .price(15)
+                .flags(0)
+        });
+        Item::insert_many(rows).run(tx).await
+    })
+    .await?;
+# assert_eq!((one, many), (1, 3));
+# Item::filter(Item::price.le(30)).delete_all(db).await?;
+# Ok(()) }
+```
+
+`insert` exists on a create shape exactly when `create` does: once every required
+column is set. `Item::insert_many(rows)` takes any iterator of such shapes — each is
+a `NewRow` — and gives an `InsertMany`:
+
+| Method | Result |
+|---|---|
+| `.run(tx)` | `u64`, the rows inserted |
+| `.returning(tx)` | `Vec<Item>`, the stored rows in input order |
+| `.on_conflict_ignore()` | rows that would break a unique constraint are skipped (`ON CONFLICT DO NOTHING`) instead of failing the statement; they are not counted and not returned |
+
+Columns a row does not set are left to the database default, and `created_at` and
+`updated_at` are filled in as `create` does. Hooks do not run. No rows means no
+statement and `Ok(0)`.
+
+The rows go out as `INSERT INTO … VALUES (…), (…), …`. One statement can carry
+32,766 binds on SQLite and 65,535 on PostgreSQL, so a long list is split, and so is
+a list whose rows set different optional columns (neighbouring rows with the same
+columns share a statement). Because that can be several statements, `run` and
+`returning` take a transaction or savepoint, not a `Db`: either every row is
+inserted or none is.

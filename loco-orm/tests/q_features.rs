@@ -996,6 +996,159 @@ async fn guide_raw_key(db: &Db) -> Result<()> {
     Ok(())
 }
 
+// -- 8: inserts that do not read back -------------------------------------------------
+
+/// Marks the rows the insert checks add, so that they can be removed again.
+const BULK: i32 = 4096;
+
+async fn bulk_count(db: &Db) -> Result<i64> {
+    Item::filter(Item::flags.eq(BULK)).count(db).await
+}
+
+async fn insert_checks(db: &Db, north: &Shop) -> Result<()> {
+    let shop = north.id;
+    // One row, no RETURNING; unset columns take the database default.
+    let inserted = Item::new()
+        .shop_id(shop)
+        .name("Jar")
+        .price(5)
+        .flags(BULK)
+        .insert(db)
+        .await?;
+    assert_eq!(inserted, 1);
+    let (stock, note): (i32, Option<String>) = Item::filter(Item::name.eq("Jar"))
+        .select((Item::stock, Item::note))
+        .one(db)
+        .await?;
+    assert_eq!((stock, note), (0, None));
+
+    // Several rows in one statement.
+    let inserted = db
+        .transaction(async |tx| {
+            let rows = (0..3).map(|n| {
+                Item::new()
+                    .shop_id(shop)
+                    .name(format!("bulk {n}"))
+                    .price(n)
+                    .flags(BULK)
+            });
+            Item::insert_many(rows).run(tx).await
+        })
+        .await?;
+    assert_eq!(inserted, 3);
+    assert_eq!(bulk_count(db).await?, 4);
+
+    // No rows, no statement.
+    let nothing = db
+        .transaction(async |tx| {
+            let rows = (0..0).map(|n| Item::new().shop_id(shop).name("x").price(n).flags(BULK));
+            Item::insert_many(rows).run(tx).await
+        })
+        .await?;
+    assert_eq!(nothing, 0);
+
+    // Rows that set different columns: each keeps its own, the rest are defaults.
+    let stored = db
+        .transaction(async |tx| {
+            let row = |name: &str| Item::new().shop_id(shop).name(name).price(1).flags(BULK);
+            Item::insert_many([
+                row("mixed a"),
+                row("mixed b").note("b").stock(7),
+                row("mixed c").stock(9).note("c"),
+                row("mixed d"),
+            ])
+            .returning(tx)
+            .await
+        })
+        .await?;
+    let seen: Vec<(&str, Option<&str>, i32)> = stored
+        .iter()
+        .map(|item| (item.name.as_str(), item.note.as_deref(), item.stock))
+        .collect();
+    assert_eq!(
+        seen,
+        [
+            ("mixed a", None, 0),
+            ("mixed b", Some("b"), 7),
+            ("mixed c", Some("c"), 9),
+            ("mixed d", None, 0),
+        ]
+    );
+    assert!(stored.windows(2).all(|pair| pair[0].id.get() < pair[1].id.get()));
+
+    // A conflicting row fails the statement, and the transaction with it ...
+    let taken = stored[0].id;
+    let clash = |tx_name: &str| {
+        [
+            Item::new().id(taken).shop_id(shop).name(tx_name).price(1).flags(BULK),
+            Item::new().shop_id(shop).name(tx_name).price(2).flags(BULK),
+        ]
+    };
+    let failed: Result<u64> = db
+        .transaction(async |tx| Item::insert_many(clash("clash")).run(tx).await)
+        .await;
+    assert!(failed.is_err(), "{failed:?}");
+    assert_eq!(bulk_count(db).await?, 8);
+    // ... unless conflicts are skipped: then only the new row counts.
+    let inserted = db
+        .transaction(async |tx| {
+            Item::insert_many(clash("no clash"))
+                .on_conflict_ignore()
+                .run(tx)
+                .await
+        })
+        .await?;
+    assert_eq!(inserted, 1);
+    assert_eq!(bulk_count(db).await?, 9);
+
+    // More rows than one statement can bind (SQLite 32,766, Postgres 65,535).
+    let many = 17_000;
+    let inserted = db
+        .transaction(async |tx| {
+            let rows = (0..many).map(|n| Item::new().shop_id(shop).name("many").price(n).flags(BULK));
+            Item::insert_many(rows).run(tx).await
+        })
+        .await?;
+    assert_eq!(inserted, 17_000);
+    let (rows, top): (i64, Option<i32>) = Item::filter(Item::name.eq("many"))
+        .select((count(), max(Item::price)))
+        .one(db)
+        .await?;
+    assert_eq!((rows, top), (17_000, Some(16_999)));
+
+    let removed = Item::filter(Item::flags.eq(BULK)).delete_all(db).await?;
+    assert_eq!(removed, 17_009);
+    Ok(())
+}
+
+/// docs/guide/querying.md §28.
+async fn guide_insert_many(db: &Db, shop: &Shop) -> Result<()> {
+    // One row, without reading it back.
+    let one = Item::new()
+        .shop_id(shop.id)
+        .name("Saucer")
+        .price(30)
+        .flags(0)
+        .insert(db)
+        .await?;
+    // Many rows: one statement, inside a transaction.
+    let many = db
+        .transaction(async |tx| {
+            let rows = ["Spoon", "Fork", "Knife"].map(|name| {
+                Item::new()
+                    .shop_id(shop.id)
+                    .name(name)
+                    .price(15)
+                    .flags(0)
+            });
+            Item::insert_many(rows).run(tx).await
+        })
+        .await?;
+    assert_eq!((one, many), (1, 3));
+    Item::filter(Item::price.le(30)).delete_all(db).await?;
+    Ok(())
+}
+
 // -- both dialects ---------------------------------------------------------------
 
 async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
@@ -1015,6 +1168,8 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
     guide_bits(db).await?;
     raw_key_checks(db).await?;
     guide_raw_key(db).await?;
+    insert_checks(db, &north).await?;
+    guide_insert_many(db, &north).await?;
     Ok(())
 }
 

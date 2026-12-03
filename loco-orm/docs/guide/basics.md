@@ -298,6 +298,10 @@ gives back the row as the database stored it.
 Rails has `new` + `save` and `create`. Loco has no unsaved-record state: there is a
 create shape (not yet a `Book`) and a `Book` (a stored row).
 
+When the stored record is not needed, `.insert(db)` in place of `.create(db)` skips
+reading it back, and `Book::insert_many(rows).run(tx)` inserts many rows in one
+statement; both are in [querying §28](querying.md).
+
 ### 5.2 Read
 
 ```rust
