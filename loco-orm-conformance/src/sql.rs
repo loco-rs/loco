@@ -6,7 +6,7 @@
 //! may inline literals; the binds say what each placeholder stood for.
 
 use std::future::Future;
-use std::sync::{Mutex, MutexGuard, PoisonError};
+use std::sync::{Mutex, MutexGuard, OnceLock, PoisonError};
 
 use loco_orm::{StatementEvent, Value};
 
@@ -233,15 +233,22 @@ pub fn is_fragment(toks: &[Tok]) -> bool {
 /// that must hold between the two token streams.
 ///
 /// `reason` is one reason or several joined by `+`
-/// (`redundant-parentheses+bind-vs-literal`): the token-dropping reasons
-/// (parentheses, `AS`, `ASC`) are applied to both sides first, then
-/// `bind-vs-literal`, if named, compares what is left. With `fragment` set (an Arel
-/// node that is not a whole statement), the check holds when it holds against some
-/// contiguous run of `loco`. `None` when a reason is not on the list.
+/// (`redundant-parentheses+bind-vs-literal`). The rewriting reasons go first, in
+/// a fixed order whatever the order written: `result-type-cast` unwraps loco's
+/// casts, `star-vs-columns` expands Rails' stars, `not-equal-spelling` folds `!=`
+/// into `<>` (D74); then the token-dropping reasons (parentheses, `AS`, `ASC`) are
+/// applied to both sides, then `bind-vs-literal`, if named, compares what is
+/// left. Each of the three D74 reasons must rewrite something: an entry naming one
+/// that changes nothing does not hold. With `fragment` set (an Arel node that is
+/// not a whole statement), the check holds when it holds against some contiguous
+/// run of `loco`. `None` when a reason is not on the list.
 ///
 /// `bind-vs-literal` lets a placeholder of `loco` stand for a literal of `rails`
 /// only when the value bound to it (`binds`, one per placeholder of `loco`, in
-/// order) equals that literal ([`literal_matches`]).
+/// order) equals that literal ([`literal_matches`]). `schema` is the tables the
+/// statements ran against ([`Schema::arel`] or [`Schema::active_record`]): the
+/// column lists for `star-vs-columns` and the column types for
+/// `result-type-cast`.
 #[must_use]
 pub fn reason_holds(
     reason: &str,
@@ -249,18 +256,45 @@ pub fn reason_holds(
     loco: &[Tok],
     binds: &[Value],
     fragment: bool,
+    schema: &Schema,
 ) -> Option<bool> {
     let mut drop_paren = false;
     let mut drop_words: Vec<&str> = Vec::new();
     let mut bind = false;
+    let (mut star, mut not_equal, mut cast) = (false, false, false);
     for r in reason.split('+') {
         match r.trim() {
             "redundant-parentheses" => drop_paren = true,
             "explicit-as" => drop_words.push("AS"),
             "explicit-asc" => drop_words.push("ASC"),
             "bind-vs-literal" => bind = true,
+            "star-vs-columns" => star = true,
+            "not-equal-spelling" => not_equal = true,
+            "result-type-cast" => cast = true,
             _ => return None,
         }
+    }
+    let mut rails = rails.to_vec();
+    let mut loco = loco.to_vec();
+    if cast {
+        match strip_result_casts(&loco, schema) {
+            (l, n) if n > 0 => loco = l,
+            _ => return Some(false),
+        }
+    }
+    if star {
+        match expand_stars(&rails, schema) {
+            Some((r, n)) if n > 0 => rails = r,
+            _ => return Some(false),
+        }
+    }
+    if not_equal {
+        let bang = |t: &[Tok]| t.iter().filter(|t| **t == Tok::Op("!=".into())).count();
+        if bang(&rails) == bang(&loco) {
+            return Some(false);
+        }
+        rails = fold_not_equal(rails);
+        loco = fold_not_equal(loco);
     }
     let keep = |t: &&Tok| match t {
         Tok::Op(o) => !(drop_paren && (o == "(" || o == ")")),
@@ -299,6 +333,352 @@ pub fn reason_holds(
     } else {
         same(&r, &l, 0)
     })
+}
+
+// ---- the harness schema (star-vs-columns, result-type-cast) ---------------------
+
+/// What `result-type-cast` needs to know of a column's type.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum TypeClass {
+    /// An integer type: its `SUM` is cast to `BIGINT`.
+    Integer,
+    /// A floating-point type: its `SUM` is cast to `DOUBLE PRECISION`.
+    Float,
+    /// Anything else (decimal, text, ...): loco-orm casts no aggregate of it.
+    Other,
+}
+
+impl TypeClass {
+    fn of(sql_type: &str) -> Self {
+        let t = sql_type.trim().to_ascii_uppercase();
+        let base = t.split(['(', ' ']).next().unwrap_or("");
+        match base {
+            "BIGINT" | "INTEGER" | "INT" | "SMALLINT" | "INT2" | "INT4" | "INT8" => Self::Integer,
+            "REAL" | "DOUBLE" | "FLOAT" | "FLOAT4" | "FLOAT8" => Self::Float,
+            _ => Self::Other,
+        }
+    }
+}
+
+/// Tables and their columns, in schema order.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct Schema {
+    tables: Vec<(String, Vec<(String, TypeClass)>)>,
+}
+
+impl Schema {
+    /// The Arel tables: `src/arel_schema.sql`.
+    #[must_use]
+    pub fn arel() -> &'static Self {
+        static S: OnceLock<Schema> = OnceLock::new();
+        S.get_or_init(|| Self::from_ddl(include_str!("arel_schema.sql")))
+    }
+
+    /// The Rails test schema: `src/schema/columns.tsv` (generated with the models).
+    #[must_use]
+    pub fn active_record() -> &'static Self {
+        static S: OnceLock<Schema> = OnceLock::new();
+        S.get_or_init(|| Self::from_tsv(include_str!("schema/columns.tsv")))
+    }
+
+    /// The tables of a script of `CREATE TABLE "t" ("c" TYPE ..., ...)` statements.
+    #[must_use]
+    pub fn from_ddl(script: &str) -> Self {
+        let toks = tokens(script);
+        let mut tables = Vec::new();
+        let mut i = 0;
+        while i + 3 < toks.len() {
+            let head = (&toks[i], &toks[i + 1], &toks[i + 2], &toks[i + 3]);
+            let (Tok::Word(create), Tok::Word(table), Tok::Ident(name), Tok::Op(open)) = head
+            else {
+                i += 1;
+                continue;
+            };
+            if create != "CREATE" || table != "TABLE" || open != "(" {
+                i += 1;
+                continue;
+            }
+            i += 4;
+            let mut columns = Vec::new();
+            // One column definition per comma at depth 1.
+            let mut item: Vec<&Tok> = Vec::new();
+            let mut depth = 1;
+            while i < toks.len() && depth > 0 {
+                let t = &toks[i];
+                i += 1;
+                match t {
+                    Tok::Op(paren) if paren == "(" => depth += 1,
+                    Tok::Op(paren) if paren == ")" => depth -= 1,
+                    _ => {}
+                }
+                let end = depth == 0 || (depth == 1 && *t == Tok::Op(",".into()));
+                if !end {
+                    item.push(t);
+                    continue;
+                }
+                if let [Tok::Ident(col), Tok::Word(ty), ..] = item.as_slice() {
+                    columns.push((col.clone(), TypeClass::of(ty)));
+                }
+                item.clear();
+            }
+            tables.push((name.clone(), columns));
+        }
+        Self { tables }
+    }
+
+    /// The tables of `columns.tsv` (`table column sqlite_type pg_type ...`, a
+    /// header line first), types read from the PostgreSQL column.
+    #[must_use]
+    pub fn from_tsv(tsv: &str) -> Self {
+        let mut tables: Vec<(String, Vec<(String, TypeClass)>)> = Vec::new();
+        for line in tsv.lines().skip(1) {
+            let f: Vec<&str> = line.split('\t').collect();
+            let [table, column, _, pg, ..] = f.as_slice() else {
+                continue;
+            };
+            let col = ((*column).to_owned(), TypeClass::of(pg));
+            match tables.last_mut() {
+                Some((t, cols)) if t == table => cols.push(col),
+                _ => tables.push(((*table).to_owned(), vec![col])),
+            }
+        }
+        Self { tables }
+    }
+
+    /// The columns of `table`, in schema order.
+    #[must_use]
+    pub fn columns(&self, table: &str) -> Option<&[(String, TypeClass)]> {
+        self.tables
+            .iter()
+            .find(|(t, _)| t == table)
+            .map(|(_, c)| c.as_slice())
+    }
+}
+
+fn op(t: &Tok, o: &str) -> bool {
+    matches!(t, Tok::Op(x) if x == o)
+}
+
+fn word(t: &Tok, w: &str) -> bool {
+    matches!(t, Tok::Word(x) if x == w)
+}
+
+/// `"q"."c1" , "q"."c2" , ...`: every column of `table`, qualified by `q`.
+fn column_list(out: &mut Vec<Tok>, q: &str, table: &str, schema: &Schema) -> Option<()> {
+    let cols = schema.columns(table)?;
+    for (n, (c, _)) in cols.iter().enumerate() {
+        if n > 0 {
+            out.push(Tok::Op(",".into()));
+        }
+        out.extend([
+            Tok::Ident(q.into()),
+            Tok::Op(".".into()),
+            Tok::Ident(c.clone()),
+        ]);
+    }
+    (!cols.is_empty()).then_some(())
+}
+
+/// The tables after the `FROM` that closes the projection starting at `from`:
+/// `(table, qualifier)` in order, through `JOIN`s and commas. `None` for anything
+/// that is not a quoted schema table (a subquery, a common table, a bare name).
+fn from_tables(toks: &[Tok], from: usize) -> Option<Vec<(String, String)>> {
+    let mut depth = 0usize;
+    let mut i = from;
+    loop {
+        let t = toks.get(i)?;
+        if op(t, "(") {
+            depth += 1;
+        } else if op(t, ")") {
+            depth = depth.checked_sub(1)?;
+        } else if depth == 0 && word(t, "FROM") {
+            break;
+        }
+        i += 1;
+    }
+    i += 1;
+    let mut tables = Vec::new();
+    loop {
+        let Some(Tok::Ident(table)) = toks.get(i) else {
+            return None;
+        };
+        i += 1;
+        if toks.get(i).is_some_and(|t| word(t, "AS")) {
+            i += 1;
+        }
+        let q = match toks.get(i) {
+            Some(Tok::Ident(alias)) => {
+                i += 1;
+                alias.clone()
+            }
+            _ => table.clone(),
+        };
+        tables.push((table.clone(), q));
+        // Skip an `ON` condition, then look for the next table.
+        let mut depth = 0usize;
+        loop {
+            let Some(t) = toks.get(i) else {
+                return Some(tables);
+            };
+            if op(t, "(") {
+                depth += 1;
+            } else if op(t, ")") {
+                let Some(d) = depth.checked_sub(1) else {
+                    return Some(tables);
+                };
+                depth = d;
+            } else if depth == 0 && (op(t, ",") || word(t, "JOIN")) {
+                i += 1;
+                break;
+            } else if depth == 0
+                && matches!(t, Tok::Word(w) if matches!(w.as_str(),
+                    "WHERE" | "GROUP" | "HAVING" | "ORDER" | "LIMIT" | "OFFSET" | "UNION"
+                    | "INTERSECT" | "EXCEPT" | "WINDOW" | "FOR" | "RETURNING"))
+            {
+                return Some(tables);
+            }
+            i += 1;
+        }
+    }
+}
+
+/// `star-vs-columns`: Rails' `*` (right after `SELECT`) or `"t".*`, replaced by
+/// every column of the table(s) in schema order, qualified as loco-orm writes
+/// them. A bare `*` takes the tables of its `FROM`. `None` when a star's tables
+/// are not in `schema`; otherwise the rewritten tokens and how many stars.
+fn expand_stars(toks: &[Tok], schema: &Schema) -> Option<(Vec<Tok>, usize)> {
+    let mut out = Vec::with_capacity(toks.len());
+    let mut n = 0;
+    for (i, t) in toks.iter().enumerate() {
+        if !op(t, "*") {
+            out.push(t.clone());
+            continue;
+        }
+        let prev = i.checked_sub(1).map(|p| &toks[p]);
+        if prev.is_some_and(|p| word(p, "SELECT")) {
+            n += 1;
+            for (k, (table, q)) in from_tables(toks, i + 1)?.iter().enumerate() {
+                if k > 0 {
+                    out.push(Tok::Op(",".into()));
+                }
+                column_list(&mut out, q, table, schema)?;
+            }
+        } else if prev.is_some_and(|p| op(p, "."))
+            && let Some(Tok::Ident(table)) = i.checked_sub(2).map(|p| &toks[p])
+        {
+            n += 1;
+            out.truncate(out.len() - 2);
+            column_list(&mut out, table, table, schema)?;
+        } else {
+            out.push(t.clone());
+        }
+    }
+    Some((out, n))
+}
+
+/// `not-equal-spelling`: `!=` and `<>` are one operator; fold to `<>`.
+fn fold_not_equal(toks: Vec<Tok>) -> Vec<Tok> {
+    toks.into_iter()
+        .map(|t| {
+            if op(&t, "!=") {
+                Tok::Op("<>".into())
+            } else {
+                t
+            }
+        })
+        .collect()
+}
+
+/// The type loco-orm casts `agg(args)` to (SPEC §6): `COUNT` -> `BIGINT`, `AVG` ->
+/// `DOUBLE PRECISION`, `SUM`/`MIN`/`MAX` of one schema column by its type
+/// (integer -> `BIGINT`, float -> `DOUBLE PRECISION`, anything else: no cast).
+/// loco-orm spells both types the same on SQLite and PostgreSQL
+/// (`render::expr`, `Node::Cast`).
+fn result_cast(agg: &str, args: &[Tok], schema: &Schema) -> Option<&'static [&'static str]> {
+    const BIGINT: &[&str] = &["BIGINT"];
+    const DOUBLE: &[&str] = &["DOUBLE", "PRECISION"];
+    match agg {
+        "COUNT" => Some(BIGINT),
+        "AVG" => Some(DOUBLE),
+        "SUM" | "MIN" | "MAX" => {
+            let args = match args {
+                [Tok::Word(d), rest @ ..] if d == "DISTINCT" => rest,
+                _ => args,
+            };
+            let [Tok::Ident(t), dot, Tok::Ident(c)] = args else {
+                return None;
+            };
+            if !op(dot, ".") {
+                return None;
+            }
+            let (_, class) = schema.columns(t)?.iter().find(|(name, _)| name == c)?;
+            match class {
+                TypeClass::Integer => Some(BIGINT),
+                TypeClass::Float => Some(DOUBLE),
+                TypeClass::Other => None,
+            }
+        }
+        _ => None,
+    }
+}
+
+/// `result-type-cast`: `CAST ( AGG ( args ) AS <type> )` in loco-orm's text
+/// becomes `AGG ( args )` where `<type>` is exactly [`result_cast`]'s. Other casts
+/// stay. Returns the rewritten tokens and how many casts went.
+fn strip_result_casts(toks: &[Tok], schema: &Schema) -> (Vec<Tok>, usize) {
+    let mut out = Vec::with_capacity(toks.len());
+    let mut n = 0;
+    let mut i = 0;
+    while i < toks.len() {
+        if let Some((inner, next)) = result_cast_at(toks, i, schema) {
+            out.extend_from_slice(inner);
+            n += 1;
+            i = next;
+        } else {
+            out.push(toks[i].clone());
+            i += 1;
+        }
+    }
+    (out, n)
+}
+
+/// At `i`, a `CAST` of an aggregate to its result type: the aggregate's tokens and
+/// the index after the closing parenthesis.
+fn result_cast_at<'t>(toks: &'t [Tok], i: usize, schema: &Schema) -> Option<(&'t [Tok], usize)> {
+    if !word(toks.get(i)?, "CAST") || !op(toks.get(i + 1)?, "(") {
+        return None;
+    }
+    let Tok::Word(agg) = toks.get(i + 2)? else {
+        return None;
+    };
+    if !op(toks.get(i + 3)?, "(") {
+        return None;
+    }
+    // The aggregate's closing parenthesis.
+    let mut depth = 0usize;
+    let mut close = i + 3;
+    loop {
+        let t = toks.get(close)?;
+        if op(t, "(") {
+            depth += 1;
+        } else if op(t, ")") {
+            depth -= 1;
+            if depth == 0 {
+                break;
+            }
+        }
+        close += 1;
+    }
+    let want = result_cast(agg, &toks[i + 4..close], schema)?;
+    if !word(toks.get(close + 1)?, "AS") {
+        return None;
+    }
+    let ty = toks.get(close + 2..close + 2 + want.len())?;
+    if !ty.iter().zip(want).all(|(t, w)| word(t, w)) {
+        return None;
+    }
+    let end = close + 2 + want.len();
+    op(toks.get(end)?, ")").then_some((&toks[i + 2..=close], end + 1))
 }
 
 /// Does the bound `value` equal the literal `lit` Rails wrote in its place?
@@ -407,6 +787,9 @@ fn instant(s: &str) -> String {
 mod tests {
     use super::*;
 
+    /// No tables: the reasons that do not read the schema.
+    const S: &Schema = &Schema { tables: Vec::new() };
+
     #[test]
     fn normalises_quotes_case_and_placeholders() {
         let a = tokens("select `users`.`id` from users where id = $1");
@@ -420,21 +803,21 @@ mod tests {
         let l = tokens("SELECT \"u\".\"id\" FROM \"u\" WHERE \"u\".\"id\" > $1");
         let ten = [Value::I64(10)];
         assert_eq!(
-            reason_holds("bind-vs-literal", &r, &l, &ten, false),
+            reason_holds("bind-vs-literal", &r, &l, &ten, false, S),
             Some(true)
         );
         assert_eq!(
-            reason_holds("explicit-asc", &r, &l, &ten, false),
+            reason_holds("explicit-asc", &r, &l, &ten, false, S),
             Some(false)
         );
-        assert_eq!(reason_holds("no-such-reason", &r, &l, &ten, false), None);
+        assert_eq!(reason_holds("no-such-reason", &r, &l, &ten, false, S), None);
     }
 
     #[test]
     fn bind_vs_literal_needs_the_bound_value_to_equal_the_literal() {
         let r = tokens("SELECT \"u\".\"id\" FROM \"u\" WHERE \"u\".\"id\" > 10");
         let l = tokens("SELECT \"u\".\"id\" FROM \"u\" WHERE \"u\".\"id\" > ?");
-        let holds = |binds: &[Value]| reason_holds("bind-vs-literal", &r, &l, binds, false);
+        let holds = |binds: &[Value]| reason_holds("bind-vs-literal", &r, &l, binds, false, S);
         // Off by one: the shape agrees, the query does not.
         assert_eq!(holds(&[Value::I64(11)]), Some(false));
         assert_eq!(holds(&[Value::Text("10".into())]), Some(false));
@@ -447,13 +830,13 @@ mod tests {
         let name = || Value::Text("fake_name".into());
         let ok = [name(), Value::I64(1), Value::I64(2), Value::Null];
         assert_eq!(
-            reason_holds("bind-vs-literal", &r, &l, &ok, false),
+            reason_holds("bind-vs-literal", &r, &l, &ok, false, S),
             Some(true)
         );
         // The right values in the wrong order.
         let swapped = [name(), Value::I64(2), Value::I64(1), Value::Null];
         assert_eq!(
-            reason_holds("bind-vs-literal", &r, &l, &swapped, false),
+            reason_holds("bind-vs-literal", &r, &l, &swapped, false, S),
             Some(false)
         );
         let other = [
@@ -463,7 +846,7 @@ mod tests {
             Value::Null,
         ];
         assert_eq!(
-            reason_holds("bind-vs-literal", &r, &l, &other, false),
+            reason_holds("bind-vs-literal", &r, &l, &other, false, S),
             Some(false)
         );
     }
@@ -513,17 +896,17 @@ mod tests {
         let l = tokens("SELECT \"u\".\"id\" FROM \"u\" WHERE \"u\".\"id\" < ? OR \"u\".\"id\" > ?");
         let b = [Value::I64(1), Value::I64(3)];
         let both = "redundant-parentheses+bind-vs-literal";
-        assert_eq!(reason_holds(both, &r, &l, &b, true), Some(true));
+        assert_eq!(reason_holds(both, &r, &l, &b, true, S), Some(true));
         assert_eq!(
-            reason_holds("bind-vs-literal", &r, &l, &b, true),
+            reason_holds("bind-vs-literal", &r, &l, &b, true, S),
             Some(false)
         );
-        assert_eq!(reason_holds(both, &r, &l, &b, false), Some(false));
+        assert_eq!(reason_holds(both, &r, &l, &b, false, S), Some(false));
         let off = [Value::I64(1), Value::I64(4)];
-        assert_eq!(reason_holds(both, &r, &l, &off, true), Some(false));
+        assert_eq!(reason_holds(both, &r, &l, &off, true, S), Some(false));
         let other =
             tokens("SELECT \"u\".\"id\" FROM \"u\" WHERE \"u\".\"id\" < ? OR \"u\".\"id\" >= ?");
-        assert_eq!(reason_holds(both, &r, &other, &b, true), Some(false));
+        assert_eq!(reason_holds(both, &r, &other, &b, true, S), Some(false));
         assert!(is_fragment(&r));
         assert!(!is_fragment(&tokens("( SELECT 1 UNION SELECT 2 )")));
     }
@@ -535,13 +918,217 @@ mod tests {
         let l = tokens("SELECT 1 FROM \"u\" WHERE \"u\".\"name\" = ? AND \"u\".\"id\" > ?");
         let b = [Value::Text("x".into()), Value::I64(3)];
         assert_eq!(
-            reason_holds("bind-vs-literal", &r, &l, &b, true),
+            reason_holds("bind-vs-literal", &r, &l, &b, true, S),
             Some(true)
         );
         let b = [Value::I64(3), Value::I64(4)];
         assert_eq!(
-            reason_holds("bind-vs-literal", &r, &l, &b, true),
+            reason_holds("bind-vs-literal", &r, &l, &b, true, S),
             Some(false)
         );
+    }
+
+    const USERS: &str = "\"users\".\"id\", \"users\".\"name\", \"users\".\"bool\", \
+        \"users\".\"created_at\", \"users\".\"karma\", \"users\".\"income\", \
+        \"users\".\"first_name\", \"users\".\"last_name\", \"users\".\"age\"";
+
+    #[test]
+    fn the_arel_schema_parses_in_order() {
+        let s = Schema::arel();
+        let names = |t: &str| {
+            s.columns(t)
+                .unwrap_or_default()
+                .iter()
+                .map(|(c, _)| c.as_str())
+                .collect::<Vec<_>>()
+        };
+        assert_eq!(
+            names("users"),
+            [
+                "id",
+                "name",
+                "bool",
+                "created_at",
+                "karma",
+                "income",
+                "first_name",
+                "last_name",
+                "age"
+            ]
+        );
+        assert_eq!(names("products"), ["id", "price", "tags"]);
+        assert_eq!(names("comments"), ["id", "parent_id", "author_id"]);
+        assert_eq!(names("bar"), ["id", "score"]);
+        let class = |t: &str, c: &str| {
+            s.columns(t)
+                .and_then(|cs| cs.iter().find(|(n, _)| n == c))
+                .map(|(_, k)| *k)
+        };
+        assert_eq!(class("users", "karma"), Some(TypeClass::Integer));
+        assert_eq!(class("products", "price"), Some(TypeClass::Other));
+        let ar = Schema::active_record();
+        assert!(ar.columns("accounts").is_some_and(|c| c[0].0 == "id"));
+    }
+
+    #[test]
+    fn star_vs_columns() {
+        let s = Schema::arel();
+        let holds = |r: &str, l: &str, b: &[Value], reason: &str| {
+            reason_holds(
+                reason,
+                &tokens(r),
+                &tokens(l),
+                b,
+                is_fragment(&tokens(r)),
+                s,
+            )
+        };
+        let full = format!("SELECT {USERS} FROM \"users\" ORDER BY \"users\".\"id\"");
+        let r = "SELECT * FROM \"users\" ORDER BY \"users\".\"id\"";
+        assert_eq!(holds(r, &full, &[], "star-vs-columns"), Some(true));
+        let qualified = "SELECT \"users\".* FROM \"users\" ORDER BY \"users\".\"id\"";
+        assert_eq!(holds(qualified, &full, &[], "star-vs-columns"), Some(true));
+        // A subset, a reordering, or an extra column is not the star.
+        let subset = full.replace(", \"users\".\"age\"", "");
+        assert_eq!(holds(r, &subset, &[], "star-vs-columns"), Some(false));
+        let swapped = full.replace(
+            "\"users\".\"id\", \"users\".\"name\"",
+            "\"users\".\"name\", \"users\".\"id\"",
+        );
+        assert_eq!(holds(r, &swapped, &[], "star-vs-columns"), Some(false));
+        let extra = full.replace("\"users\".\"age\"", "\"users\".\"age\", \"users\".\"age\"");
+        assert_eq!(holds(r, &extra, &[], "star-vs-columns"), Some(false));
+        // Not named: no folding; named where there is no star: does not hold.
+        assert_eq!(holds(r, &full, &[], "bind-vs-literal"), Some(false));
+        assert_eq!(holds(&full, &full, &[], "star-vs-columns"), Some(false));
+        // An unknown table cannot be checked.
+        let cte = "SELECT * FROM \"expr1\"";
+        assert_eq!(
+            holds(
+                cte,
+                "SELECT \"expr1\".\"id\" FROM \"expr1\"",
+                &[],
+                "star-vs-columns"
+            ),
+            Some(false)
+        );
+        // `COUNT(*)` and `a * 2` are not projections.
+        let count = "SELECT COUNT(*) FROM \"users\"";
+        assert_eq!(holds(count, count, &[], "star-vs-columns"), Some(false));
+        // A star over a join is every column of each table, by qualifier.
+        let r =
+            "SELECT * FROM \"bar\" INNER JOIN \"bar\" AS \"b2\" ON \"bar\".\"id\" = \"b2\".\"id\"";
+        let l = "SELECT \"bar\".\"id\", \"bar\".\"score\", \"b2\".\"id\", \"b2\".\"score\" \
+                 FROM \"bar\" INNER JOIN \"bar\" AS \"b2\" ON \"bar\".\"id\" = \"b2\".\"id\"";
+        assert_eq!(holds(r, l, &[], "star-vs-columns"), Some(true));
+        let half = "SELECT \"bar\".\"id\", \"bar\".\"score\" \
+                    FROM \"bar\" INNER JOIN \"bar\" AS \"b2\" ON \"bar\".\"id\" = \"b2\".\"id\"";
+        assert_eq!(holds(r, half, &[], "star-vs-columns"), Some(false));
+        // Composes: with a bound LIMIT, and inside a set operation.
+        let r = "SELECT * FROM \"bar\" LIMIT 1";
+        let l = "SELECT \"bar\".\"id\", \"bar\".\"score\" FROM \"bar\" LIMIT ?";
+        let both = "star-vs-columns+bind-vs-literal";
+        assert_eq!(holds(r, l, &[Value::I64(1)], both), Some(true));
+        assert_eq!(holds(r, l, &[Value::I64(2)], both), Some(false));
+        let r =
+            "( SELECT * FROM \"bar\" WHERE \"bar\".\"score\" < 18 UNION SELECT * FROM \"bar\" )";
+        let l =
+            "( SELECT \"bar\".\"id\", \"bar\".\"score\" FROM \"bar\" WHERE \"bar\".\"score\" < 18 \
+                 UNION SELECT \"bar\".\"id\", \"bar\".\"score\" FROM \"bar\" )";
+        assert_eq!(holds(r, l, &[], "star-vs-columns"), Some(true));
+    }
+
+    #[test]
+    fn not_equal_spelling() {
+        let rails =
+            tokens("SELECT \"u\".\"id\" FROM \"u\" WHERE (\"u\".\"id\" != 1 OR \"u\".\"id\" != 2)");
+        let loco =
+            tokens("SELECT \"u\".\"id\" FROM \"u\" WHERE \"u\".\"id\" <> ? OR \"u\".\"id\" <> ?");
+        let binds = [Value::I64(1), Value::I64(2)];
+        let all = "not-equal-spelling+redundant-parentheses+bind-vs-literal";
+        assert_eq!(
+            reason_holds(all, &rails, &loco, &binds, false, S),
+            Some(true)
+        );
+        // Only when named.
+        let unnamed = "redundant-parentheses+bind-vs-literal";
+        assert_eq!(
+            reason_holds(unnamed, &rails, &loco, &binds, false, S),
+            Some(false)
+        );
+        // `<>` is not `<` or `=`.
+        let lt =
+            tokens("SELECT \"u\".\"id\" FROM \"u\" WHERE \"u\".\"id\" < ? OR \"u\".\"id\" <> ?");
+        assert_eq!(
+            reason_holds(all, &rails, &lt, &binds, false, S),
+            Some(false)
+        );
+        // Named where both sides spell it the same: does not hold.
+        let same = tokens("SELECT 1 FROM \"u\" WHERE \"u\".\"id\" <> 1");
+        assert_eq!(
+            reason_holds("not-equal-spelling", &same, &same, &[], false, S),
+            Some(false)
+        );
+        let a = tokens("\"u\".\"id\" != 10");
+        let s = tokens("SELECT 1 FROM \"u\" WHERE \"u\".\"id\" <> 10");
+        assert_eq!(
+            reason_holds("not-equal-spelling", &a, &s, &[], true, S),
+            Some(true)
+        );
+    }
+
+    #[test]
+    fn result_type_cast() {
+        let s = Schema::arel();
+        let holds = |reason: &str, r: &str, l: &str, b: &[Value]| {
+            let r = tokens(r);
+            reason_holds(reason, &r, &tokens(l), b, is_fragment(&r), s)
+        };
+        let r = "SELECT SUM(\"users\".\"karma\") FROM \"users\"";
+        let ok = "SELECT CAST(SUM(\"users\".\"karma\") AS BIGINT) FROM \"users\"";
+        assert_eq!(holds("result-type-cast", r, ok, &[]), Some(true));
+        // The type is the declared result type's: an integer sum is not a double.
+        let dbl = "SELECT CAST(SUM(\"users\".\"karma\") AS DOUBLE PRECISION) FROM \"users\"";
+        assert_eq!(holds("result-type-cast", r, dbl, &[]), Some(false));
+        // A decimal sum is not cast at all.
+        let r = "SELECT SUM(\"users\".\"income\") FROM \"users\"";
+        let dec = "SELECT CAST(SUM(\"users\".\"income\") AS BIGINT) FROM \"users\"";
+        assert_eq!(holds("result-type-cast", r, dec, &[]), Some(false));
+        // AVG is a double; COUNT a bigint.
+        let r = "SELECT AVG(\"users\".\"id\") FROM \"users\"";
+        let ok = "SELECT CAST(AVG(\"users\".\"id\") AS DOUBLE PRECISION) FROM \"users\"";
+        assert_eq!(holds("result-type-cast", r, ok, &[]), Some(true));
+        let big = "SELECT CAST(AVG(\"users\".\"id\") AS BIGINT) FROM \"users\"";
+        assert_eq!(holds("result-type-cast", r, big, &[]), Some(false));
+        // The argument must match token for token, and the function too.
+        let other = "SELECT CAST(AVG(\"users\".\"karma\") AS DOUBLE PRECISION) FROM \"users\"";
+        assert_eq!(holds("result-type-cast", r, other, &[]), Some(false));
+        let sum = "SELECT CAST(SUM(\"users\".\"id\") AS BIGINT) FROM \"users\"";
+        assert_eq!(holds("result-type-cast", r, sum, &[]), Some(false));
+        // Not an aggregate.
+        let r = "SELECT LOWER(\"users\".\"name\") FROM \"users\"";
+        let l = "SELECT CAST(LOWER(\"users\".\"name\") AS TEXT) FROM \"users\"";
+        assert_eq!(holds("result-type-cast", r, l, &[]), Some(false));
+        // Only when named; composes; a fragment.
+        let r = "AVG(\"users\".\"id\") * 2";
+        let l = "SELECT CAST(AVG(\"users\".\"id\") AS DOUBLE PRECISION) * ? FROM \"users\"";
+        let both = "result-type-cast+bind-vs-literal";
+        assert_eq!(holds(both, r, l, &[Value::I64(2)]), Some(true));
+        assert_eq!(holds(both, r, l, &[Value::I64(3)]), Some(false));
+        assert_eq!(
+            holds("bind-vs-literal", r, l, &[Value::I64(2)]),
+            Some(false)
+        );
+        let r = "SELECT COUNT(\"users\".\"id\") FROM \"users\"";
+        assert_eq!(holds("result-type-cast", r, r, &[]), Some(false));
+        // Star and cast together: `SELECT * ... > (SELECT AVG(..))`.
+        let r = "SELECT * FROM \"bar\" WHERE \"bar\".\"score\" > (SELECT AVG(\"bar\".\"score\") FROM \"bar\")";
+        let l = "SELECT \"bar\".\"id\", \"bar\".\"score\" FROM \"bar\" WHERE \"bar\".\"score\" > \
+                 (SELECT CAST(AVG(\"bar\".\"score\") AS DOUBLE PRECISION) FROM \"bar\")";
+        assert_eq!(
+            holds("star-vs-columns+result-type-cast", r, l, &[]),
+            Some(true)
+        );
+        assert_eq!(holds("star-vs-columns", r, l, &[]), Some(false));
     }
 }
