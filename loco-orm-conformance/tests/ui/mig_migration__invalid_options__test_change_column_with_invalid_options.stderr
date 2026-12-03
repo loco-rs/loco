@@ -1,0 +1,11 @@
+error[E0599]: no method named `liimit` found for mutable reference `&mut ColumnBuilder` in the current scope
+  --> tests/ui/mig_migration__invalid_options__test_change_column_with_invalid_options.rs:11:18
+   |
+11 |         c.text().liimit(true);
+   |                  ^^^^^^
+   |
+help: there is a method `limit` with a similar name
+   |
+11 -         c.text().liimit(true);
+11 +         c.text().limit(true);
+   |
