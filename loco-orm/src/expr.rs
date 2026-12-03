@@ -1070,6 +1070,100 @@ pub fn concat<L: ConcatList>(parts: L) -> Expr<L::Scope, String, L::Null> {
     Expr::from_node(nodes.fold(first, |acc, next| acc.binary(BinOp::Concat, next)))
 }
 
+/// An integer type: what the bitwise operators of [`Bits`] are defined for.
+#[doc(hidden)]
+pub trait Integer: SqlType {}
+impl Integer for i16 {}
+impl Integer for i32 {}
+impl Integer for i64 {}
+
+/// Bitwise operators, available on every integer expression. They are methods and
+/// not `&` / `|`, which combine conditions.
+pub trait Bits: IntoExpr
+where
+    Self::Type: Integer,
+{
+    /// `self & v`: the bits set in both.
+    #[allow(clippy::type_complexity)]
+    fn bit_and<V>(self, v: V) -> Expr<V::Out, Self::Type, <Self::Null as Nullability>::Or<V::Null>>
+    where
+        V: Operand<Self, Self::Type>,
+    {
+        Expr::from_node(self.into_node().binary(BinOp::BitAnd, v.operand_node().0))
+    }
+
+    /// `self | v`: the bits set in either.
+    #[allow(clippy::type_complexity)]
+    fn bit_or<V>(self, v: V) -> Expr<V::Out, Self::Type, <Self::Null as Nullability>::Or<V::Null>>
+    where
+        V: Operand<Self, Self::Type>,
+    {
+        Expr::from_node(self.into_node().binary(BinOp::BitOr, v.operand_node().0))
+    }
+
+    /// The bits set in exactly one of the two: `self # v` on PostgreSQL; SQLite has
+    /// no XOR operator and gets `(self | v) - (self & v)`.
+    #[allow(clippy::type_complexity)]
+    fn bit_xor<V>(self, v: V) -> Expr<V::Out, Self::Type, <Self::Null as Nullability>::Or<V::Null>>
+    where
+        V: Operand<Self, Self::Type>,
+    {
+        Expr::from_node(self.into_node().binary(BinOp::BitXor, v.operand_node().0))
+    }
+
+    /// `~self`: every bit flipped.
+    fn bit_not(self) -> Expr<Self::Scope, Self::Type, Self::Null> {
+        Expr::from_node(Node::BitNot(Box::new(self.into_node())))
+    }
+
+    /// `self << bits`. The count is an `i32` value or expression whatever the width
+    /// of `self`.
+    #[allow(clippy::type_complexity)]
+    fn shift_left<V>(self, bits: V) -> Expr<V::Out, Self::Type, <Self::Null as Nullability>::Or<V::Null>>
+    where
+        V: Operand<Expr<Self::Scope, i32, Self::Null>, i32>,
+    {
+        Expr::from_node(self.into_node().binary(BinOp::ShiftLeft, bits.operand_node().0))
+    }
+
+    /// `self >> bits`; the sign bit is kept (an arithmetic shift) on both dialects.
+    #[allow(clippy::type_complexity)]
+    fn shift_right<V>(self, bits: V) -> Expr<V::Out, Self::Type, <Self::Null as Nullability>::Or<V::Null>>
+    where
+        V: Operand<Expr<Self::Scope, i32, Self::Null>, i32>,
+    {
+        Expr::from_node(self.into_node().binary(BinOp::ShiftRight, bits.operand_node().0))
+    }
+}
+
+impl<X: IntoExpr> Bits for X where X::Type: Integer {}
+
+/// A key type and the type it is stored as: `Id<M, K>` is stored as `K`.
+#[doc(hidden)]
+pub trait KeyType: SqlType {
+    /// The stored type.
+    type Raw: SqlType;
+}
+
+impl<M: 'static, K: SqlType> KeyType for Id<M, K> {
+    type Raw = K;
+}
+
+/// The stored value of a key, available on every `Id` expression.
+pub trait RawKey: IntoExpr
+where
+    Self::Type: KeyType,
+{
+    /// The key as its stored type — `i64` for an `Id<M>` — so that arithmetic,
+    /// `sum`, `avg` and the bitwise operators apply. The SQL is unchanged; only the
+    /// type the expression is checked with differs.
+    fn raw(self) -> Expr<Self::Scope, <Self::Type as KeyType>::Raw, Self::Null> {
+        Expr::from_node(self.into_node())
+    }
+}
+
+impl<X: IntoExpr> RawKey for X where X::Type: KeyType {}
+
 /// A bound value as an expression.
 #[allow(clippy::needless_pass_by_value)]
 pub fn val<T: SqlType>(value: T) -> Expr<(), T, NotNull> {

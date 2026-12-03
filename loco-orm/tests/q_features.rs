@@ -800,6 +800,202 @@ async fn guide_window(db: &Db) -> Result<()> {
     Ok(())
 }
 
+// -- 6: bitwise operators ------------------------------------------------------------
+
+#[test]
+fn bits_snapshots() {
+    snap(
+        "bit_and / bit_or",
+        |d| {
+            Item::filter(Item::flags.bit_and(4).eq(4))
+                .filter(Item::flags.bit_or(Item::stock).gt(0))
+                .to_sql(d)
+        },
+        r#"{ITEM} WHERE ("q_items"."flags" & ?) = ? AND ("q_items"."flags" | "q_items"."stock") > ?"#,
+        r#"{ITEM} WHERE ("q_items"."flags" & $1) = $2 AND ("q_items"."flags" | "q_items"."stock") > $3"#,
+    );
+    snap(
+        "bit_xor",
+        |d| Item::query().select(Item::flags.bit_xor(3)).to_sql(d),
+        r#"SELECT ("q_items"."flags" | ?) - ("q_items"."flags" & ?) FROM "q_items""#,
+        r#"SELECT "q_items"."flags" # $1 FROM "q_items""#,
+    );
+    snap(
+        "shifts and bit_not",
+        |d| {
+            Item::query()
+                .select((
+                    Item::flags.shift_left(2),
+                    Item::flags.shift_right(1),
+                    Item::flags.bit_not(),
+                    Item::flags.bit_and(6).bit_not(),
+                ))
+                .to_sql(d)
+        },
+        r#"SELECT "q_items"."flags" << ?, "q_items"."flags" >> ?, ~"q_items"."flags", ~("q_items"."flags" & ?) FROM "q_items""#,
+        r#"SELECT "q_items"."flags" << $1, "q_items"."flags" >> $2, ~"q_items"."flags", ~("q_items"."flags" & $3) FROM "q_items""#,
+    );
+}
+
+async fn bits_checks(db: &Db) -> Result<()> {
+    // flags: 0b0101, 0b0011, 0b1000, 0b0110, 0b0001.
+    assert_eq!(
+        names(Item::filter(Item::flags.bit_and(0b0100).eq(0b0100)), db).await?,
+        ["Tea 100%", "TEA cup"]
+    );
+    assert_eq!(
+        names(Item::filter(Item::flags.bit_and(0b0011).ne(0)), db).await?,
+        ["Tea 100%", "tea_pot", "TEA cup", "Mug"]
+    );
+    let rows: Vec<(i32, i32, i32, i32, i32, i32)> = Item::query()
+        .order_by(Item::id)
+        .select((
+            Item::flags.bit_and(0b0110),
+            Item::flags.bit_or(0b1000),
+            Item::flags.bit_xor(0b0011),
+            Item::flags.shift_left(2),
+            Item::flags.shift_right(1),
+            Item::flags.bit_not(),
+        ))
+        .all(db)
+        .await?;
+    assert_eq!(
+        rows,
+        [
+            (0b0100, 0b1101, 0b0110, 0b1_0100, 0b0010, !0b0101),
+            (0b0010, 0b1011, 0b0000, 0b0_1100, 0b0001, !0b0011),
+            (0b0000, 0b1000, 0b1011, 0b10_0000, 0b0100, !0b1000),
+            (0b0110, 0b1110, 0b0101, 0b1_1000, 0b0011, !0b0110),
+            (0b0000, 0b1001, 0b0010, 0b0_0100, 0b0000, !0b0001),
+        ]
+    );
+    // Two columns, an arithmetic neighbour, and a negative operand.
+    let mixed: Vec<(i32, i32, i32)> = Item::query()
+        .order_by(Item::id)
+        .limit(1)
+        .select((
+            Item::flags.bit_xor(Item::price),
+            Item::flags.bit_and(4) + 1,
+            Item::flags.bit_xor(-1),
+        ))
+        .all(db)
+        .await?;
+    assert_eq!(mixed, [(0b0101 ^ 40, 5, !0b0101)]);
+    // Setting and clearing a bit in a bulk update.
+    let changed = Item::filter(Item::name.eq("Mug"))
+        .change()
+        .flags(Item::flags.bit_or(0b1000).bit_and(0b1110))
+        .update_all(db)
+        .await?;
+    assert_eq!(changed, 1);
+    let mug: i32 = Item::filter(Item::name.eq("Mug"))
+        .select(Item::flags)
+        .one(db)
+        .await?;
+    assert_eq!(mug, 0b1000);
+    Item::filter(Item::name.eq("Mug"))
+        .change()
+        .flags(0b0001)
+        .update_all(db)
+        .await?;
+    Ok(())
+}
+
+/// docs/guide/querying.md §26.
+async fn guide_bits(db: &Db) -> Result<()> {
+    const FRAGILE: i32 = 0b0100;
+    // The items whose FRAGILE bit is set.
+    let fragile = Item::filter(Item::flags.bit_and(FRAGILE).eq(FRAGILE))
+        .all(db)
+        .await?;
+    // Every bitwise operator is a method on an integer expression.
+    let bits: Vec<(i32, i32, i32, i32, i32)> = Item::query()
+        .select((
+            Item::flags.bit_or(FRAGILE),
+            Item::flags.bit_xor(FRAGILE),
+            Item::flags.bit_not(),
+            Item::flags.shift_left(1),
+            Item::flags.shift_right(1),
+        ))
+        .all(db)
+        .await?;
+    assert_eq!((fragile.len(), bits.len()), (2, 5));
+    Ok(())
+}
+
+// -- 7: the integer view of a key ----------------------------------------------------
+
+#[test]
+fn raw_key_snapshots() {
+    snap(
+        "raw",
+        |d| {
+            Item::filter((Item::id.raw() + 1).gt(Item::shop_id.raw() * 2))
+                .filter(Item::id.raw().bit_and(1).eq(1))
+                .to_sql(d)
+        },
+        r#"{ITEM} WHERE "q_items"."id" + ? > "q_items"."shop_id" * ? AND ("q_items"."id" & ?) = ?"#,
+        r#"{ITEM} WHERE "q_items"."id" + $1 > "q_items"."shop_id" * $2 AND ("q_items"."id" & $3) = $4"#,
+    );
+    snap(
+        "aggregates of a key",
+        |d| {
+            Item::query()
+                .select((sum(Item::id.raw()), avg(Item::shop_id.raw()), max(Item::id)))
+                .to_sql(d)
+        },
+        r#"SELECT CAST(SUM("q_items"."id") AS BIGINT), CAST(AVG("q_items"."shop_id") AS DOUBLE PRECISION), MAX("q_items"."id") FROM "q_items""#,
+        r#"SELECT CAST(SUM("q_items"."id") AS BIGINT), CAST(AVG("q_items"."shop_id") AS DOUBLE PRECISION), MAX("q_items"."id") FROM "q_items""#,
+    );
+}
+
+async fn raw_key_checks(db: &Db) -> Result<()> {
+    let ids: Vec<Id<Item>> = Item::query().order_by(Item::id).select(Item::id).all(db).await?;
+    let first = *ids[0].get();
+    let (total, mean, next): (Option<i64>, Option<f64>, Option<i64>) = Item::query()
+        .select((
+            sum(Item::id.raw()),
+            avg(Item::id.raw()),
+            max(Item::id.raw() + 1),
+        ))
+        .one(db)
+        .await?;
+    assert_eq!(total, Some(5 * first + 10));
+    #[allow(clippy::cast_precision_loss)]
+    let expected = (first + 2) as f64;
+    assert_eq!(mean, Some(expected));
+    assert_eq!(next, Some(first + 5));
+    // The typed key and its integer view read the same column.
+    let odd_offsets: Vec<i64> = Item::filter((Item::id.raw() - first).bit_and(1).eq(1))
+        .order_by(Item::id)
+        .select(Item::id.raw() - first)
+        .all(db)
+        .await?;
+    assert_eq!(odd_offsets, [1, 3]);
+    // A nullable or foreign key keeps its nullability and scope.
+    let shops: Vec<i64> = Item::query()
+        .select(Item::shop_id.raw())
+        .distinct()
+        .order_by(Item::shop_id)
+        .all(db)
+        .await?;
+    assert_eq!(shops.len(), 2);
+    Ok(())
+}
+
+/// docs/guide/querying.md §27.
+async fn guide_raw_key(db: &Db) -> Result<()> {
+    // `Item::id` is an `Id<Item>`; `Item::id.raw()` is the same column as an `i64`.
+    let (highest, total): (Option<i64>, Option<i64>) = Item::query()
+        .select((max(Item::id.raw()), sum(Item::id.raw())))
+        .one(db)
+        .await?;
+    // The rows with an even key.
+    let even = Item::filter(Item::id.raw().bit_and(1).eq(0)).all(db).await?;
+    assert!(highest.is_some() && total.is_some() && !even.is_empty());
+    Ok(())
+}
+
 // -- both dialects ---------------------------------------------------------------
 
 async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
@@ -815,6 +1011,10 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
     guide_case(db).await?;
     window_checks(db).await?;
     guide_window(db).await?;
+    bits_checks(db).await?;
+    guide_bits(db).await?;
+    raw_key_checks(db).await?;
+    guide_raw_key(db).await?;
     Ok(())
 }
 

@@ -22,6 +22,11 @@ pub enum BinOp {
     Div,
     /// Text concatenation, `||`.
     Concat,
+    BitAnd,
+    BitOr,
+    BitXor,
+    ShiftLeft,
+    ShiftRight,
 }
 
 /// A SQL function Loco renders itself.
@@ -82,6 +87,8 @@ pub enum Node {
     Const(bool),
     Binary(Box<Self>, BinOp, Box<Self>),
     Not(Box<Self>),
+    /// Bitwise complement, `~expr`.
+    BitNot(Box<Self>),
     IsNull(Box<Self>),
     IsNotNull(Box<Self>),
     In {

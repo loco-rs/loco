@@ -1311,3 +1311,64 @@ compile.
 `String`. As in SQL, the result is NULL when any piece is NULL, and its type says
 so: `concat((Item::name, Item::note))` is an `Option<String>`. Wrap a nullable
 piece in `coalesce` to keep the text.
+
+## 26. Bitwise operators
+
+Integer expressions (`i16`, `i32`, `i64`) have the bitwise operators as methods of
+the `Bits` trait: `bit_and`, `bit_or`, `bit_xor`, `bit_not`, `shift_left` and
+`shift_right`. They are methods because `&` and `|` already combine conditions.
+
+```rust
+# use loco_orm::prelude::*;
+# async fn guide_bits(db: &Db) -> Result<()> {
+const FRAGILE: i32 = 0b0100;
+// The items whose FRAGILE bit is set.
+let fragile = Item::filter(Item::flags.bit_and(FRAGILE).eq(FRAGILE))
+    .all(db)
+    .await?;
+// Every bitwise operator is a method on an integer expression.
+let bits: Vec<(i32, i32, i32, i32, i32)> = Item::query()
+    .select((
+        Item::flags.bit_or(FRAGILE),
+        Item::flags.bit_xor(FRAGILE),
+        Item::flags.bit_not(),
+        Item::flags.shift_left(1),
+        Item::flags.shift_right(1),
+    ))
+    .all(db)
+    .await?;
+# assert_eq!((fragile.len(), bits.len()), (2, 5));
+# Ok(()) }
+```
+
+The right-hand side is a value or an expression of the same integer type; a shift
+count is always an `i32`. The result has the type of the left-hand side, so it
+chains (`Item::flags.bit_or(8).bit_and(14)`) and works as a value in a bulk update:
+`.change().flags(Item::flags.bit_or(FRAGILE)).update_all(db)` sets the bit in every
+matching row. PostgreSQL renders `&`, `|`, `#`, `~`, `<<`, `>>`; SQLite has no XOR
+operator and gets `(a | b) - (a & b)`, which is the same number.
+
+## 27. Keys as integers
+
+A key column is an `Id<Model>`, not a number: `Item::id + 1` and `sum(Item::id)` do
+not compile, and an `Id<Shop>` cannot be compared with an `Id<Item>`. When the
+number itself is wanted, `raw()` (the `RawKey` trait) gives the same column as its
+stored type — `i64` unless the model says otherwise. The SQL does not change.
+
+```rust
+# use loco_orm::prelude::*;
+# async fn guide_raw_key(db: &Db) -> Result<()> {
+// `Item::id` is an `Id<Item>`; `Item::id.raw()` is the same column as an `i64`.
+let (highest, total): (Option<i64>, Option<i64>) = Item::query()
+    .select((max(Item::id.raw()), sum(Item::id.raw())))
+    .one(db)
+    .await?;
+// The rows with an even key.
+let even = Item::filter(Item::id.raw().bit_and(1).eq(0)).all(db).await?;
+# assert!(highest.is_some() && total.is_some() && !even.is_empty());
+# Ok(()) }
+```
+
+`raw()` works on any expression whose type is an `Id`, foreign keys included, and
+keeps its nullability. Going the other way needs no helper: compare a key with
+`Id::new(n)`.

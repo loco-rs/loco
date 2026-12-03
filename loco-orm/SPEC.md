@@ -436,6 +436,32 @@ literals); the first arm fixes `T`. `Case` is not an expression until `otherwise
 `String`; the result is nullable when any piece is (`||` semantics on both
 dialects, not PostgreSQL's NULL-skipping `concat()`).
 
+Bitwise operators (D75.6), on every expression whose type is `i16`, `i32` or `i64`:
+
+```rust
+pub trait Bits: IntoExpr where Self::Type: Integer {
+    fn bit_and<V: Operand<Self, Self::Type>>(self, v: V) -> Expr<V::Out, Self::Type, ..>;    // &
+    fn bit_or<V: Operand<Self, Self::Type>>(self, v: V) -> Expr<V::Out, Self::Type, ..>;     // |
+    fn bit_xor<V: Operand<Self, Self::Type>>(self, v: V) -> Expr<V::Out, Self::Type, ..>;    // PG `#`; SQLite `(a | b) - (a & b)`
+    fn bit_not(self) -> Expr<Self::Scope, Self::Type, Self::Null>;                            // ~
+    fn shift_left<V>(self, bits: V) -> Expr<V::Out, Self::Type, ..>;     // <<; V: an i32 value or expression
+    fn shift_right<V>(self, bits: V) -> Expr<V::Out, Self::Type, ..>;    // >>, arithmetic
+}
+```
+
+They are methods because `&` and `|` are the `Cond` combinators.
+
+The stored type of a key (D75.7):
+
+```rust
+pub trait RawKey: IntoExpr where Self::Type: KeyType {      // KeyType: Id<M, K>, Raw = K
+    fn raw(self) -> Expr<Self::Scope, <Self::Type as KeyType>::Raw, Self::Null>;
+}
+```
+
+`User::id.raw()` is the same node typed as the key's stored type, so arithmetic,
+`sum`/`avg` and `Bits` apply; no SQL changes.
+
 JSON (`Column<Type = Json<T>>` only):
 
 ```rust

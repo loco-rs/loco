@@ -253,6 +253,16 @@ fn expr(node: &Node, dialect: Dialect) -> Result<sq::Expr> {
         Node::Bind(bind) => sq::Expr::Value(bind_to_value(bind)?),
         Node::Const(true) => sq::Expr::cust("(1 = 1)"),
         Node::Const(false) => sq::Expr::cust("(1 = 0)"),
+        // SQLite has no XOR operator: the bits of either side less the bits of both.
+        Node::Binary(left, BinOp::BitXor, right) if dialect == Dialect::Sqlite => {
+            let (left, right) = (expr(left, dialect)?, expr(right, dialect)?);
+            binary(
+                binary(left.clone(), sq::BinOper::BitOr, right.clone()),
+                sq::BinOper::Sub,
+                binary(left, sq::BinOper::BitAnd, right),
+            )
+        }
+        Node::BitNot(inner) => tpl("~?", vec![atom(expr(inner, dialect)?, dialect)], dialect),
         Node::Binary(left, op, right) => {
             let op = match op {
                 BinOp::Eq => sq::BinOper::Equal,
@@ -268,6 +278,11 @@ fn expr(node: &Node, dialect: Dialect) -> Result<sq::Expr> {
                 BinOp::Mul => sq::BinOper::Mul,
                 BinOp::Div => sq::BinOper::Div,
                 BinOp::Concat => sq::BinOper::Custom("||"),
+                BinOp::BitAnd => sq::BinOper::BitAnd,
+                BinOp::BitOr => sq::BinOper::BitOr,
+                BinOp::BitXor => sq::BinOper::Custom("#"),
+                BinOp::ShiftLeft => sq::BinOper::LShift,
+                BinOp::ShiftRight => sq::BinOper::RShift,
             };
             binary(expr(left, dialect)?, op, expr(right, dialect)?)
         }
