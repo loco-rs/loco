@@ -3,7 +3,7 @@
 //! matches the fragment inside the captured statement.
 
 use loco_orm_conformance::arel::{
-    name_does_not_match, name_matches, Bar, Expr1, Foo, Product, User,
+    name_does_not_match, name_matches, Bar, Expr1, Foo, Product, Rate, User,
 };
 use loco_orm_conformance::prelude::*;
 
@@ -463,4 +463,17 @@ async fn arel__visitors__to_sql__test_the_to_sql_visitor_nodes_matches_can_handl
 async fn arel__visitors__to_sql__test_the_to_sql_visitor_nodes_doesnotmatch_can_handle_subqueries()
 {
     id_in_users_where(name_does_not_match("foo%"), false, "L18").await;
+}
+
+#[tokio::test]
+async fn arel__visitors__to_sql__test_the_to_sql_visitor_nodes_infixoperation_should_handle_multiplication(
+) {
+    let cx = Cx::arel().await;
+    // Rails compiles the node alone; a query that reads two tables joins them.
+    let q = Product::query()
+        .join_on::<Rate, _, _>(Rate::product_id.eq(Product::id))
+        .select(Product::price * Rate::rate);
+    let (rows, sql) = capture(q.all(cx.db())).await;
+    rows.expect("query");
+    check_sql("L18", &sql);
 }

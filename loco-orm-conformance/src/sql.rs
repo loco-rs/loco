@@ -1163,6 +1163,7 @@ mod tests {
         assert_eq!(names("products"), ["id", "price", "tags"]);
         assert_eq!(names("comments"), ["id", "parent_id", "author_id"]);
         assert_eq!(names("bar"), ["id", "score"]);
+        assert_eq!(names("currency_rates"), ["id", "product_id", "rate"]);
         let class = |t: &str, c: &str| {
             s.columns(t)
                 .and_then(|cs| cs.iter().find(|(n, _)| n == c))

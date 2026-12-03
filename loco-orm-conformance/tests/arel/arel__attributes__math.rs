@@ -109,7 +109,7 @@ async fn arel__attributes__math__test_count_should_be_compatible_with_math_opera
     // Left out: `^` (`L..#4`). Arel writes `a ^ 2` on every dialect; PostgreSQL reads
     // that as a power and SQLite does not parse it. `bit_xor` is XOR on both
     // (`#`, and `(a | b) - (a & b)`), so the two texts are not the same statement:
-    // an intentional divergence (R17, D79.9), not an equivalence.
+    // an intentional divergence (R17, D79.10), not an equivalence.
 }
 
 #[tokio::test]
@@ -172,7 +172,7 @@ async fn arel__attributes__math__test_maximum_should_be_compatible_with_math_ope
     // Left out: `^` (`L..#4`). Arel writes `a ^ 2` on every dialect; PostgreSQL reads
     // that as a power and SQLite does not parse it. `bit_xor` is XOR on both
     // (`#`, and `(a | b) - (a & b)`), so the two texts are not the same statement:
-    // an intentional divergence (R17, D79.9), not an equivalence.
+    // an intentional divergence (R17, D79.10), not an equivalence.
 }
 
 #[tokio::test]
@@ -235,7 +235,7 @@ async fn arel__attributes__math__test_minimum_should_be_compatible_with_math_ope
     // Left out: `^` (`L..#4`). Arel writes `a ^ 2` on every dialect; PostgreSQL reads
     // that as a power and SQLite does not parse it. `bit_xor` is XOR on both
     // (`#`, and `(a | b) - (a & b)`), so the two texts are not the same statement:
-    // an intentional divergence (R17, D79.9), not an equivalence.
+    // an intentional divergence (R17, D79.10), not an equivalence.
 }
 
 #[tokio::test]
@@ -278,7 +278,7 @@ async fn arel__attributes__math__test_attribute_node_should_be_compatible_with_m
     // Left out: `^` (`L..#4`). Arel writes `a ^ 2` on every dialect; PostgreSQL reads
     // that as a power and SQLite does not parse it. `bit_xor` is XOR on both
     // (`#`, and `(a | b) - (a & b)`), so the two texts are not the same statement:
-    // an intentional divergence (R17, D79.9), not an equivalence.
+    // an intentional divergence (R17, D79.10), not an equivalence.
 }
 
 #[tokio::test]
@@ -320,5 +320,5 @@ async fn arel__attributes__math__test_average_should_be_compatible_with_math_ope
     check_sql("L48", &sql);
     // Left out: `&`, `|`, `^`, `<<`, `>>`. An average is a float (`f64`), and the
     // bitwise operators are defined on integer expressions only (`Bits`):
-    // PostgreSQL rejects `AVG(x) & 2` itself. See D79.9.
+    // PostgreSQL rejects `AVG(x) & 2` itself. See D79.10.
 }

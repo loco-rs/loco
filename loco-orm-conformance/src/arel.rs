@@ -159,3 +159,13 @@ pub struct Answer {
 }
 
 crate::ser_model!(Answer);
+
+/// `currency_rates`: the other side of the `to_sql` multiplication row.
+#[model(table = "currency_rates")]
+pub struct Rate {
+    pub id: Id<Rate>,
+    pub product_id: Option<Id<Product>>,
+    #[column(decimal(10, 2))]
+    pub rate: Option<Decimal>,
+}
+crate::ser_model!(Rate);

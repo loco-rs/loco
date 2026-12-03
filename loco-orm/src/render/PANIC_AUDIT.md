@@ -59,6 +59,16 @@ sea-query surface named by `render/mod.rs`, and the sites next to it:
 | `InsertStatement::values` called once per row | `insert_many` | `query/insert.rs:304` (U7) | the internal `unreachable!` is dead on every call; a row of another length is `Err`, mapped by `build!`, and `write::InsertMany` only groups rows with one column list |
 | `OnConflict::new().do_nothing()` | `on_conflict_ignore` | — | no target and no update: the builders write `ON CONFLICT  DO NOTHING` and have no panicking branch |
 
+D79 re-audit (unit Q2; no site became reachable, the totals stand):
+
+| New call | Used for | Nearest site | Why it stays unreachable |
+|---|---|---|---|
+| `Expr::cust("TRUE" / "FALSE")`, `tpl("? BETWEEN ? AND ?")`, `tpl("CASE ? WHEN ? THEN ? … END")` | constants, `between`, `case_of` | — | custom expressions, as in D75; the `?` count equals the operands pushed beside each `WHEN ? THEN ?` |
+| `SelectStatement::join_as` with a `Condition` | `join_as` / `left_join_as` | `backend/query_builder.rs:1035` (U7) | the `ON` is always `JoinOn::Condition`; render never builds `JoinOn::Columns` |
+| `Expr::SubQuery(None, ..)` | `select.scalar()` | — | the operator-less arm writes `(…)` and has no panicking branch |
+| a `SelectStatement` with no `from` | `select(..)` | — | the writer skips `FROM` when there is none |
+| `CommonTableExpression` without `columns` | a common table whose select names its columns | `backend/query_builder.rs:892` (G1) | the column list is optional in the writer; the empty-`WITH` guard is unchanged |
+
 Array constructs on SQLite are refused by render (`bind_expr`, the three operators)
 and by both drivers before any builder runs.
 
