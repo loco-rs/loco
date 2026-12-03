@@ -178,6 +178,7 @@ ruby = "test_add_column_not_null_without_default"
 class = "ActiveRecord::Migration::ChangeSchemaTest"
 kind = "def"
 status = "port"
+dialects = ["postgres"]
 
 [[test]]
 id = "migration__change_schema__test_add_column_not_null_with_default"
@@ -207,6 +208,7 @@ class = "ActiveRecord::Migration::ChangeSchemaTest"
 kind = "def"
 status = "port"
 tags = ["t1e:was:port", "t1f:was:deferred(schema-reflection)"]
+dialects = ["postgres"]
 
 [[test]]
 id = "migration__change_schema__test_add_column_with_datetime_in_timestamptz_mode"

@@ -70,7 +70,10 @@ async fn migration__create_join_table__test_create_join_table_without_indexes() 
     let mut m = Mig::new().await;
     create(&mut m, "artists", "musics").await;
     // `assert_predicate indexes, :blank?`
-    check("L72", &m.catalog().indexes("artists_musics").await.is_empty());
+    check(
+        "L72",
+        &m.catalog().indexes("artists_musics").await.is_empty(),
+    );
 }
 
 #[tokio::test]

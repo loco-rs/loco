@@ -151,9 +151,12 @@ async fn migration__change_table__test_timestamps_creates_updated_at_and_created
     let mut mock = Mock::new();
     // `add_timestamps` is the two columns; `null: true` has no `timestamps()` option in
     // loco-orm, so the columns are NOT NULL here (left out of the check).
-    mock.expect("add_column", "delete_me", "created_at")
-        .expect("add_column", "delete_me", "updated_at");
-    let ops = mig::change_table("delete_me", |t| t.timestamps());
+    mock.expect("add_column", "delete_me", "created_at").expect(
+        "add_column",
+        "delete_me",
+        "updated_at",
+    );
+    let ops = mig::change_table("delete_me", TableBuilder::timestamps);
     check("L13", &mock.verify(&ops));
 }
 
@@ -337,8 +340,8 @@ async fn migration__change_table__test_remove_drops_multiple_columns() {
 }
 
 #[tokio::test]
-async fn migration__change_table__test_remove_drops_multiple_columns_when_column_options_are_given(
-) {
+async fn migration__change_table__test_remove_drops_multiple_columns_when_column_options_are_given()
+{
     let _cx = Cx::new(&[]).await;
     let mut mock = Mock::new();
     // `type: :string, null: false` only make the removal reversible in Rails; `remove`

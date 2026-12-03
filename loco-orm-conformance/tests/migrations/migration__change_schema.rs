@@ -4,8 +4,11 @@
 //! `connection.columns(:testings)` is the raw catalog read in `catalog.rs`.
 //! loco-orm columns are NOT NULL unless `.null()` (Rails' are nullable), and
 //! `create_table` adds no implicit `id` (§10.2): the ports spell out both.
+use crate::migration__column_attributes::declared_type;
+use loco_orm::raw;
 use loco_orm_conformance::catalog::Column;
 use loco_orm_conformance::mig::Mig;
+use loco_orm_conformance::oracle::Dialect;
 use loco_orm_conformance::prelude::*;
 
 #[tokio::test]
@@ -100,4 +103,367 @@ async fn migration__change_schema__test_change_column_null() {
         .unwrap_or_else(|e| panic!("migrate(:down): {e}"));
     let foo = m.catalog().column("testings", "foo").await;
     check("L408", &foo.map(|c| c.null));
+}
+
+#[tokio::test]
+async fn migration__change_schema__test_create_table_without_id() {
+    let mut m = Mig::new().await;
+    m.apply(|s| {
+        s.create_table("testings", |t| {
+            t.string("foo").null();
+        });
+    })
+    .await
+    .unwrap_or_else(|e| panic!("create_table: {e}"));
+    let columns = m.catalog().columns("testings").await;
+    check("L24", &columns.len());
+}
+
+#[tokio::test]
+async fn migration__change_schema__test_add_column_with_primary_key_attribute() {
+    let mut m = Mig::new().await;
+    m.apply(|s| {
+        s.create_table("testings", |t| {
+            t.string("foo").null();
+        });
+    })
+    .await
+    .unwrap_or_else(|e| panic!("create_table: {e}"));
+    m.apply(|s| {
+        s.add_column("testings", "id", |c| {
+            c.big_integer().primary_key();
+        });
+    })
+    .await
+    .unwrap_or_else(|e| panic!("add_column: {e}"));
+    let columns = m.catalog().columns("testings").await;
+    check("L31", &columns.len());
+}
+
+#[tokio::test]
+async fn migration__change_schema__test_create_table_with_not_null_column() {
+    let mut m = Mig::new().await;
+    m.apply(|s| {
+        s.create_table("testings", |t| {
+            t.id();
+            t.string("foo");
+        });
+    })
+    .await
+    .unwrap_or_else(|e| panic!("create_table: {e}"));
+    let r = m.execute("insert into testings (foo) values (NULL)").await;
+    check_err("L48", &r);
+}
+
+#[tokio::test]
+async fn migration__change_schema__test_create_table_with_bigint() {
+    let mut m = Mig::new().await;
+    m.apply(|s| {
+        s.create_table("testings", |t| {
+            t.big_integer("eight_int").null();
+        });
+    })
+    .await
+    .unwrap_or_else(|e| panic!("create_table: {e}"));
+    let eight = declared_type(&mut m, "testings", "eight_int").await;
+    if m.dialect() == Dialect::Sqlite {
+        // `assert_equal "bigint", eight.sql_type`.
+        check("L110", &eight);
+    } else {
+        // `eight.type` is `:integer` and `eight.limit` its byte width.
+        let (kind, limit) = match eight.as_deref() {
+            Some("bigint") => ("integer", Some(8)),
+            Some("integer") => ("integer", Some(4)),
+            Some("smallint") => ("integer", Some(2)),
+            Some(other) => (other, None),
+            None => ("", None),
+        };
+        check("L112", &loco_orm_conformance::mig::Sym::new(kind));
+        check("L113", &limit);
+    }
+}
+
+#[tokio::test]
+async fn migration__change_schema__test_create_table_with_limits() {
+    let mut m = Mig::new().await;
+    // `limit: 1 | 4 | 8` on `:integer` are `smallint` / `integer` / `bigint`: loco-orm
+    // spells the width as the column type (`limit` applies to string and char only).
+    m.apply(|s| {
+        s.create_table("testings", |t| {
+            t.string("foo").limit(255).null();
+            t.integer("default_int").null();
+            t.small_integer("one_int").null();
+            t.integer("four_int").null();
+            t.big_integer("eight_int").null();
+        });
+    })
+    .await
+    .unwrap_or_else(|e| panic!("create_table: {e}"));
+    let columns = m.catalog().columns("testings").await;
+    let sql_type = |name: &str| {
+        columns
+            .iter()
+            .find(|c| c.name == name)
+            .map(|c| c.sql_type.clone())
+    };
+    // L132 `foo.limit`: the declared type is `varchar(255)`.
+    let foo = declared_type(&mut m, "testings", "foo").await;
+    check("L132", &foo.and_then(|t| limit_of(&t)));
+    if m.dialect() == Dialect::Postgres {
+        check("L140", &sql_type("default_int"));
+        check("L141", &sql_type("one_int"));
+        check("L142", &sql_type("four_int"));
+        check("L143", &sql_type("eight_int"));
+    }
+}
+
+/// The `(n)` of a declared type such as `varchar(255)`.
+fn limit_of(sql_type: &str) -> Option<i64> {
+    let inner = sql_type.split_once('(')?.1.split_once(')')?.0;
+    inner.parse().ok()
+}
+
+#[tokio::test]
+async fn migration__change_schema__test_create_table_with_timestamps_should_create_datetime_columns(
+) {
+    let mut m = Mig::new().await;
+    m.apply(|s| {
+        s.create_table("testings", |t| {
+            t.id();
+            t.timestamps();
+        });
+    })
+    .await
+    .unwrap_or_else(|e| panic!("create_table: {e}"));
+    let created = m.catalog().column("testings", "created_at").await;
+    let updated = m.catalog().column("testings", "updated_at").await;
+    check("L212", &created.map(|c| c.null));
+    check("L213", &updated.map(|c| c.null));
+}
+
+#[tokio::test]
+async fn migration__change_schema__test_create_table_without_a_block() {
+    let mut m = Mig::new().await;
+    m.apply(|s| {
+        s.create_table("testings", |t| {
+            t.id();
+        });
+    })
+    .await
+    .unwrap_or_else(|e| panic!("create_table: {e}"));
+    check("L231", &m.catalog().table_exists("testings").await);
+}
+
+#[tokio::test]
+async fn migration__change_schema__test_add_column_not_null_without_default() {
+    // SQLite cannot add a NOT NULL column without a default (Rails skips it there).
+    if Dialect::current() == Dialect::Sqlite {
+        return;
+    }
+    let mut m = Mig::new().await;
+    m.apply(|s| {
+        s.create_table("testings", |t| {
+            t.id();
+            t.string("foo").null();
+        });
+    })
+    .await
+    .unwrap_or_else(|e| panic!("create_table: {e}"));
+    m.apply(|s| {
+        s.add_column("testings", "bar", |c| {
+            c.string();
+        });
+    })
+    .await
+    .unwrap_or_else(|e| panic!("add_column: {e}"));
+    let r = m
+        .execute("insert into testings (foo, bar) values ('hello', NULL)")
+        .await;
+    check_err("L243", &r);
+}
+
+#[tokio::test]
+async fn migration__change_schema__test_change_column_quotes_column_names() {
+    let mut m = Mig::new().await;
+    m.apply(|s| {
+        s.create_table("testings", |t| {
+            t.id();
+            t.string("select").null();
+        });
+    })
+    .await
+    .unwrap_or_else(|e| panic!("create_table: {e}"));
+    m.apply(|s| {
+        s.change_column("testings", "select", |c| {
+            c.string().limit(10).null();
+        });
+    })
+    .await
+    .unwrap_or_else(|e| panic!("change_column: {e}"));
+    m.execute("insert into testings (\"select\") values ('7 chars')")
+        .await
+        .unwrap_or_else(|e| panic!("insert: {e}"));
+    let n = raw::query::<(i64,)>("SELECT COUNT(*) FROM testings")
+        .one(m.db())
+        .await
+        .unwrap_or_else(|e| panic!("count: {e}"));
+    check("L347", &n.0);
+}
+
+#[tokio::test]
+async fn migration__change_schema__test_add_column_with_array() {
+    // PostgreSQL only (`if current_adapter?(:PostgreSQLAdapter)`).
+    if Dialect::current() != Dialect::Postgres {
+        return;
+    }
+    let mut m = Mig::new().await;
+    m.apply(|s| {
+        s.create_table("testings", |t| {
+            t.id();
+        });
+    })
+    .await
+    .unwrap_or_else(|e| panic!("create_table: {e}"));
+    m.apply(|s| {
+        s.add_column("testings", "foo", |c| {
+            c.array(|e| {
+                e.string();
+            })
+            .null();
+        });
+    })
+    .await
+    .unwrap_or_else(|e| panic!("add_column: {e}"));
+    let foo = declared_type(&mut m, "testings", "foo").await;
+    check("L87", &foo.map(|t| t.ends_with("[]")));
+}
+
+#[tokio::test]
+async fn migration__change_schema__test_create_table_with_array_column() {
+    if Dialect::current() != Dialect::Postgres {
+        return;
+    }
+    let mut m = Mig::new().await;
+    m.apply(|s| {
+        s.create_table("testings", |t| {
+            t.id();
+            t.array("foo", |e| {
+                e.string();
+            })
+            .null();
+        });
+    })
+    .await
+    .unwrap_or_else(|e| panic!("create_table: {e}"));
+    let foo = declared_type(&mut m, "testings", "foo").await;
+    check("L98", &foo.map(|t| t.ends_with("[]")));
+}
+
+#[tokio::test]
+async fn migration__change_schema__test_add_column_with_postgresql_datetime_type() {
+    // SQLite reports its datetime columns as `TEXT`, Rails as `datetime(6)`
+    // (GAPS-PP); PostgreSQL only.
+    if Dialect::current() != Dialect::Postgres {
+        return;
+    }
+    let mut m = Mig::new().await;
+    m.apply(|s| {
+        s.create_table("testings", |t| {
+            t.id();
+            t.datetime("foo").null();
+        });
+    })
+    .await
+    .unwrap_or_else(|e| panic!("create_table: {e}"));
+    let foo = declared_type(&mut m, "testings", "foo").await;
+    check("L295", &foo);
+}
+
+#[tokio::test]
+async fn migration__change_schema__test_keeping_default_and_notnull_constraints_on_change() {
+    let mut m = Mig::new().await;
+    m.apply(|s| {
+        s.create_table("testings", |t| {
+            t.id();
+            t.string("title").null();
+        });
+    })
+    .await
+    .unwrap_or_else(|e| panic!("create_table: {e}"));
+    // `person_klass.column_defaults[..]`: the integer value of the column default.
+    let default_of = |c: Option<Column>| c.and_then(|c| c.default?.parse::<i64>().ok());
+
+    m.apply(|s| {
+        s.add_column("testings", "wealth", |c| {
+            c.integer().default(99);
+        });
+    })
+    .await
+    .unwrap_or_else(|e| panic!("add_column: {e}"));
+    let wealth = m.catalog().column("testings", "wealth").await;
+    check("L359", &default_of(wealth.clone()));
+    check("L360", &wealth.map(|c| c.null));
+    // `assert_nothing_raised`: the insert must simply succeed.
+    m.execute("insert into testings (title) values ('tester')")
+        .await
+        .unwrap_or_else(|e| panic!("insert: {e}"));
+
+    // Change the default and keep NOT NULL.
+    m.apply(|s| s.change_default("testings", "wealth", 99, 100))
+        .await
+        .unwrap_or_else(|e| panic!("change_default: {e}"));
+    let wealth = m.catalog().column("testings", "wealth").await;
+    check("L366", &default_of(wealth.clone()));
+    check("L367", &wealth.map(|c| c.null));
+
+    // Rename keeps the default and NOT NULL.
+    m.apply(|s| s.rename_column("testings", "wealth", "money"))
+        .await
+        .unwrap_or_else(|e| panic!("rename_column: {e}"));
+    let old = m.catalog().column("testings", "wealth").await;
+    check("L372", &old.map(|c| c.name));
+    let money = m.catalog().column("testings", "money").await;
+    check("L373", &default_of(money.clone()));
+    check("L374", &money.map(|c| c.null));
+
+    m.apply(|s| {
+        s.change_column("testings", "money", |c| {
+            c.integer().default(1000);
+        });
+    })
+    .await
+    .unwrap_or_else(|e| panic!("change_column: {e}"));
+    let money = m.catalog().column("testings", "money").await;
+    check("L379", &default_of(money.clone()));
+    check("L380", &money.map(|c| c.null));
+
+    // Nullable, default cleared.
+    m.apply(|s| {
+        s.change_column("testings", "money", |c| {
+            c.integer().null();
+        });
+    })
+    .await
+    .unwrap_or_else(|e| panic!("change_column: {e}"));
+    let money = m.catalog().column("testings", "money").await;
+    check("L385", &money.clone().and_then(|c| c.default));
+    check("L386", &money.map(|c| c.null));
+
+    // NOT NULL again, with NULL rows set to a value.
+    m.execute("UPDATE testings SET money = NULL")
+        .await
+        .unwrap_or_else(|e| panic!("update: {e}"));
+    m.apply(|s| {
+        s.change_null("testings", "money", false).backfill(2000);
+    })
+    .await
+    .unwrap_or_else(|e| panic!("change_null: {e}"));
+    let money = m.catalog().column("testings", "money").await;
+    check("L392", &money.clone().and_then(|c| c.default));
+    check("L393", &money.map(|c| c.null));
+    let first = raw::query::<(i64,)>("SELECT money FROM testings")
+        .first(m.db())
+        .await
+        .unwrap_or_else(|e| panic!("select: {e}"));
+    check("L394", &first.map(|r| r.0));
 }

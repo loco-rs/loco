@@ -73,9 +73,7 @@ async fn col(m: &mut Mig, table: &str, name: &str) -> Option<Column> {
 
 /// Apply one step, failing the test when the migration itself fails.
 async fn step(m: &mut Mig, what: &str, f: impl Fn(&mut Schema) + Send + Sync + 'static) {
-    m.apply(f)
-        .await
-        .unwrap_or_else(|e| panic!("{what}: {e}"));
+    m.apply(f).await.unwrap_or_else(|e| panic!("{what}: {e}"));
 }
 
 /// The first column of every row of `sql`, as text (nil rows are dropped).
@@ -193,7 +191,10 @@ async fn migration__columns__test_rename_column_using_symbol_arguments() {
     // `assert_includes TestModel.column_names, "nick_name"`: Rails records the
     // collection; the port checks the column list it was taken from.
     check("L37", &m.catalog().column_names("test_models").await);
-    check("L38", &strings(&m, "SELECT nick_name FROM test_models").await);
+    check(
+        "L38",
+        &strings(&m, "SELECT nick_name FROM test_models").await,
+    );
 }
 
 #[tokio::test]
@@ -334,9 +335,7 @@ async fn migration__columns__test_change_column() {
     })
     .await;
     let approved = col(&mut m, "test_models", "approved").await;
-    let still_true = approved
-        .clone()
-        .filter(|c| c.default_bool() == Some(true));
+    let still_true = approved.clone().filter(|c| c.default_bool() == Some(true));
     check("L205", &still_true.map(|c| c.name));
     let now_false = approved.filter(|c| c.default_bool() == Some(false));
     check("L209", &now_false.is_some());
@@ -541,10 +540,10 @@ async fn migration__columns__test_change_column_default_with_from_and_to() {
 #[tokio::test]
 async fn migration__columns__test_change_column_default_preserves_existing_column_default_function()
 {
-    let mut m = Mig::new().await;
-    if m.dialect() != Dialect::Sqlite {
+    if Dialect::current() != Dialect::Sqlite {
         return; // `skip unless current_adapter?(:SQLite3Adapter)`
     }
+    let mut m = Mig::new().await;
     m.test_models().await;
     step(&mut m, "change_default", |s| {
         s.change_default(
@@ -588,10 +587,10 @@ async fn migration__columns__test_change_column_default_preserves_existing_colum
 #[tokio::test]
 async fn migration__columns__test_change_column_default_supports_default_function_with_concatenation_operator(
 ) {
-    let mut m = Mig::new().await;
-    if m.dialect() != Dialect::Sqlite {
+    if Dialect::current() != Dialect::Sqlite {
         return; // `skip unless current_adapter?(:SQLite3Adapter)`
     }
+    let mut m = Mig::new().await;
     m.test_models().await;
     add_string(&mut m, "ruby_on_rails").await;
     step(&mut m, "change_default", |s| {
@@ -679,4 +678,33 @@ async fn migration__columns__test_column_with_index() {
         "L386",
         &m.catalog().index_exists("my_table", &["item_number"]).await,
     );
+}
+
+#[tokio::test]
+async fn migration__columns__test_rename_column() {
+    let mut m = Mig::new().await;
+    m.test_models().await;
+    m.apply(|s| {
+        s.add_column("test_models", "first_name", |c| {
+            c.string().null();
+        });
+    })
+    .await
+    .unwrap_or_else(|e| panic!("add_column: {e}"));
+    m.execute("insert into test_models (id, first_name) values (1, 'foo')")
+        .await
+        .unwrap_or_else(|e| panic!("insert: {e}"));
+    m.apply(|s| s.rename_column("test_models", "first_name", "nick_name"))
+        .await
+        .unwrap_or_else(|e| panic!("rename_column: {e}"));
+    // `assert_includes TestModel.column_names, "nick_name"`: the collection it was
+    // taken from.
+    let names = m.catalog().column_names("test_models").await;
+    check("L50", &names);
+    let nicks = raw::query::<(String,)>("SELECT nick_name FROM test_models")
+        .all(m.db())
+        .await
+        .unwrap_or_else(|e| panic!("select: {e}"));
+    let nicks: Vec<String> = nicks.into_iter().map(|r| r.0).collect();
+    check("L51", &nicks);
 }
