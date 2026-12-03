@@ -313,7 +313,9 @@ async fn migration__foreign_key__test_add_on_delete_restrict_foreign_key() {
     check("L303", &fks.len());
     check(
         "L310",
-        &fks.first().and_then(|f| f.on_delete.as_deref()).map(Sym::new),
+        &fks.first()
+            .and_then(|f| f.on_delete.as_deref())
+            .map(Sym::new),
     );
 }
 
@@ -325,7 +327,9 @@ async fn migration__foreign_key__test_add_on_delete_cascade_foreign_key() {
     check("L318", &fks.len());
     check(
         "L321",
-        &fks.first().and_then(|f| f.on_delete.as_deref()).map(Sym::new),
+        &fks.first()
+            .and_then(|f| f.on_delete.as_deref())
+            .map(Sym::new),
     );
 }
 
@@ -337,7 +341,9 @@ async fn migration__foreign_key__test_add_on_delete_nullify_foreign_key() {
     check("L328", &fks.len());
     check(
         "L331",
-        &fks.first().and_then(|f| f.on_delete.as_deref()).map(Sym::new),
+        &fks.first()
+            .and_then(|f| f.on_delete.as_deref())
+            .map(Sym::new),
     );
 }
 
@@ -349,7 +355,9 @@ async fn migration__foreign_key__test_add_foreign_key_with_on_update() {
     check("L348", &fks.len());
     check(
         "L351",
-        &fks.first().and_then(|f| f.on_update.as_deref()).map(Sym::new),
+        &fks.first()
+            .and_then(|f| f.on_update.as_deref())
+            .map(Sym::new),
     );
 }
 
@@ -367,7 +375,10 @@ async fn migration__foreign_key__test_remove_constraint() {
     })
     .await
     .unwrap_or_else(|e| panic!("add_foreign_key: {e}"));
-    check("L419", &catx::foreign_keys(&mut m, "astronauts").await.len());
+    check(
+        "L419",
+        &catx::foreign_keys(&mut m, "astronauts").await.len(),
+    );
     m.apply(|s| {
         s.remove_foreign_key("astronauts", "rocket_id", "rockets", "id")
             .name("fancy_named_fk");
@@ -443,7 +454,8 @@ async fn migration__foreign_key__test_remove_foreign_key_by_the_select_one_on_th
     .await
     .unwrap_or_else(|e| panic!("add_foreign_key: {e}"));
     m.apply(|s| {
-        s.add_reference("astronauts", "myrocket_id", "rockets").null();
+        s.add_reference("astronauts", "myrocket_id", "rockets")
+            .null();
     })
     .await
     .unwrap_or_else(|e| panic!("add_reference: {e}"));

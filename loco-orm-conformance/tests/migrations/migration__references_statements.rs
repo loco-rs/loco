@@ -105,8 +105,8 @@ async fn migration__references_statements__test_creates_reference_id_column() {
 }
 
 #[tokio::test]
-async fn migration__references_statements__test_primary_key_and_references_columns_should_be_identical_type()
- {
+async fn migration__references_statements__test_primary_key_and_references_columns_should_be_identical_type(
+) {
     let mut m = setup().await;
     add_reference(&mut m, "user", true).await;
     let pk = m.catalog().column("users", "id").await.map(|c| c.sql_type);
@@ -154,8 +154,8 @@ async fn migration__references_statements__test_creates_reference_type_column() 
 }
 
 #[tokio::test]
-async fn migration__references_statements__test_does_not_create_reference_id_index_if_index_is_false()
- {
+async fn migration__references_statements__test_does_not_create_reference_id_index_if_index_is_false(
+) {
     let mut m = setup().await;
     add_reference(&mut m, "user", false).await;
     let exists = index_exists(&mut m, &["user_id"]).await;
@@ -163,8 +163,8 @@ async fn migration__references_statements__test_does_not_create_reference_id_ind
 }
 
 #[tokio::test]
-async fn migration__references_statements__test_create_reference_id_index_even_if_index_option_is_not_passed()
- {
+async fn migration__references_statements__test_create_reference_id_index_even_if_index_option_is_not_passed(
+) {
     let mut m = setup().await;
     add_reference(&mut m, "user", true).await;
     let exists = index_exists(&mut m, &["user_id"]).await;
@@ -187,7 +187,8 @@ async fn migration__references_statements__test_creates_named_index() {
             .null()
             .index(false)
             .foreign_key(false);
-        s.add_index(TABLE, "tag_id").name("index_taggings_on_tag_id");
+        s.add_index(TABLE, "tag_id")
+            .name("index_taggings_on_tag_id");
     })
     .await
     .unwrap_or_else(|e| panic!("add_reference: {e}"));
@@ -214,9 +215,12 @@ async fn migration__references_statements__test_creates_named_unique_index() {
     })
     .await
     .unwrap_or_else(|e| panic!("add_reference: {e}"));
-    let named = m.catalog().indexes(TABLE).await.iter().any(|i| {
-        i.name == "index_taggings_on_tag_id" && i.columns == ["tag_id"] && i.unique
-    });
+    let named = m
+        .catalog()
+        .indexes(TABLE)
+        .await
+        .iter()
+        .any(|i| i.name == "index_taggings_on_tag_id" && i.columns == ["tag_id"] && i.unique);
     check("L82", &named);
 }
 

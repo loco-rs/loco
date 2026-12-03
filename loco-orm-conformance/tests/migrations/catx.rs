@@ -1,5 +1,5 @@
 //! Extra raw catalog reads for the migrations ports (D66.1): foreign-key
-//! actions and names, check constraints and views. They match on the
+//! actions and names, check constraints. They match on the
 //! [`Catalog`] connections directly, like `catalog.rs`, and never go through
 //! the ORM under test.
 use loco_orm_conformance::catalog::Catalog;
@@ -47,12 +47,13 @@ fn pg_action(code: &str) -> Option<String> {
 pub async fn foreign_keys(m: &mut Mig, table: &str) -> Vec<Fk> {
     match m.catalog() {
         Catalog::Sqlite(c) => {
-            let sql: Option<String> =
-                sqlx::query_scalar("SELECT sql FROM sqlite_master WHERE type = 'table' AND name = ?")
-                    .bind(table)
-                    .fetch_optional(&mut *c)
-                    .await
-                    .unwrap_or_else(|e| panic!("catx: table sql: {e}"));
+            let sql: Option<String> = sqlx::query_scalar(
+                "SELECT sql FROM sqlite_master WHERE type = 'table' AND name = ?",
+            )
+            .bind(table)
+            .fetch_optional(&mut *c)
+            .await
+            .unwrap_or_else(|e| panic!("catx: table sql: {e}"));
             let sql = sql.unwrap_or_default().to_ascii_uppercase();
             sqlx::query(
                 "SELECT \"table\", \"from\", \"to\", on_update, on_delete \
@@ -75,7 +76,9 @@ pub async fn foreign_keys(m: &mut Mig, table: &str) -> Vec<Fk> {
                     name: String::new(),
                     column: r.get(1),
                     to_table: r.get(0),
-                    primary_key: r.get::<Option<String>, _>(2).unwrap_or_else(|| "id".to_owned()),
+                    primary_key: r
+                        .get::<Option<String>, _>(2)
+                        .unwrap_or_else(|| "id".to_owned()),
                     on_delete: action(&r.get::<String, _>(4)),
                     on_update: action(&r.get::<String, _>(3)),
                     deferrable,
@@ -102,7 +105,14 @@ pub async fn foreign_keys(m: &mut Mig, table: &str) -> Vec<Fk> {
         .iter()
         .map(|r| {
             let deferrable = if r.get::<bool, _>(6) {
-                Some(if r.get::<bool, _>(7) { "deferred" } else { "immediate" }.to_owned())
+                Some(
+                    if r.get::<bool, _>(7) {
+                        "deferred"
+                    } else {
+                        "immediate"
+                    }
+                    .to_owned(),
+                )
             } else {
                 None
             };
@@ -127,7 +137,6 @@ pub struct Check {
     /// The constraint's SQL as the catalog reports it, with parentheses and
     /// whitespace as stored.
     pub expression: String,
-    pub validated: bool,
 }
 
 /// `connection.check_constraints(table)`.
@@ -137,16 +146,17 @@ pub struct Check {
 pub async fn check_constraints(m: &mut Mig, table: &str) -> Vec<Check> {
     match m.catalog() {
         Catalog::Sqlite(c) => {
-            let sql: Option<String> =
-                sqlx::query_scalar("SELECT sql FROM sqlite_master WHERE type = 'table' AND name = ?")
-                    .bind(table)
-                    .fetch_optional(c)
-                    .await
-                    .unwrap_or_else(|e| panic!("catx: table sql: {e}"));
+            let sql: Option<String> = sqlx::query_scalar(
+                "SELECT sql FROM sqlite_master WHERE type = 'table' AND name = ?",
+            )
+            .bind(table)
+            .fetch_optional(c)
+            .await
+            .unwrap_or_else(|e| panic!("catx: table sql: {e}"));
             parse_sqlite_checks(&sql.unwrap_or_default())
         }
         Catalog::Postgres(c) => sqlx::query(
-            "SELECT k.conname::text, pg_get_constraintdef(k.oid), k.convalidated \
+            "SELECT k.conname::text, pg_get_constraintdef(k.oid) \
              FROM pg_constraint k JOIN pg_class t ON t.oid = k.conrelid \
              JOIN pg_namespace n ON n.oid = t.relnamespace \
              WHERE k.contype = 'c' AND n.nspname = current_schema() AND t.relname = $1 \
@@ -167,7 +177,6 @@ pub async fn check_constraints(m: &mut Mig, table: &str) -> Vec<Check> {
             Check {
                 name: r.get(0),
                 expression: strip_outer_parens(&body),
-                validated: r.get(2),
             }
         })
         .collect(),
@@ -233,31 +242,32 @@ fn parse_sqlite_checks(sql: &str) -> Vec<Check> {
         out.push(Check {
             name,
             expression: after[open + 1..end].trim().to_owned(),
-            validated: true,
         });
         from = start + check_at + " CHECK".len() + end;
     }
     out
 }
 
-/// `connection.views`: the view names.
+/// `index.nulls_not_distinct` of the first index whose leading column is
+/// `column` (PostgreSQL 15); `None` when there is no such index or on SQLite.
 ///
 /// # Panics
 /// When the catalog query fails.
-pub async fn views(m: &mut Mig) -> Vec<String> {
+pub async fn nulls_not_distinct(m: &mut Mig, table: &str, column: &str) -> Option<bool> {
     match m.catalog() {
-        Catalog::Sqlite(c) => sqlx::query_scalar(
-            "SELECT name FROM sqlite_master WHERE type = 'view' ORDER BY name",
-        )
-        .fetch_all(c)
-        .await
-        .unwrap_or_else(|e| panic!("catx: views: {e}")),
+        Catalog::Sqlite(_) => None,
         Catalog::Postgres(c) => sqlx::query_scalar(
-            "SELECT table_name::text FROM information_schema.views \
-             WHERE table_schema = current_schema() ORDER BY table_name",
+            "SELECT i.indnullsnotdistinct FROM pg_index i \
+             JOIN pg_class t ON t.oid = i.indrelid \
+             JOIN pg_namespace n ON n.oid = t.relnamespace \
+             JOIN pg_attribute a ON a.attrelid = t.oid AND a.attnum = i.indkey[0] \
+             WHERE n.nspname = current_schema() AND t.relname = $1 AND a.attname = $2 \
+             AND NOT i.indisprimary LIMIT 1",
         )
-        .fetch_all(c)
+        .bind(table)
+        .bind(column)
+        .fetch_optional(c)
         .await
-        .unwrap_or_else(|e| panic!("catx: views: {e}")),
+        .unwrap_or_else(|e| panic!("catx: nulls_not_distinct: {e}")),
     }
 }
