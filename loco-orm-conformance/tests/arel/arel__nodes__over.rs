@@ -1,6 +1,6 @@
 //! `arel/nodes/over_test.rb`: `COUNT(..) OVER (..)`.
 
-use loco_orm_conformance::arel::{User, Windowed};
+use loco_orm_conformance::arel::{Named, User, Windowed};
 use loco_orm_conformance::prelude::*;
 
 #[tokio::test]
@@ -20,4 +20,13 @@ async fn arel__nodes__over__test_with_expression_should_use_definition_in_sub_ex
     // No `foo` column in the `FakeRecord` schema: compiled and captured only.
     let (_rows, sql) = capture(q.all(cx.db())).await;
     check_sql("L46", &sql);
+}
+
+#[tokio::test]
+async fn arel__nodes__over__test_as_should_alias_the_expression() {
+    let cx = Cx::arel().await;
+    let q = User::query().select(count_of(User::id).over(Window::new()).as_(Named::foo));
+    let (rows, sql) = capture(q.all(cx.db())).await;
+    rows.expect("query");
+    check_sql("L9", &sql);
 }

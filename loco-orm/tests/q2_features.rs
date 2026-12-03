@@ -303,6 +303,36 @@ async fn guide_case_of(db: &Db) -> Result<()> {
     Ok(())
 }
 
+// -- 3: arithmetic on an average --------------------------------------------------
+
+#[test]
+fn avg_math_snapshots() {
+    snap(
+        "avg * 2",
+        |d| Item::query().select(avg(Item::price) * 2.0).to_sql(d),
+        r#"SELECT CAST(AVG("q2_items"."price") AS DOUBLE PRECISION) * ? FROM "q2_items""#,
+        r#"SELECT CAST(AVG("q2_items"."price") AS DOUBLE PRECISION) * $1 FROM "q2_items""#,
+    );
+    snap(
+        "avg - 1",
+        |d| Item::query().select(avg(Item::price) - 1.0).to_sql(d),
+        r#"SELECT CAST(AVG("q2_items"."price") AS DOUBLE PRECISION) - ? FROM "q2_items""#,
+        r#"SELECT CAST(AVG("q2_items"."price") AS DOUBLE PRECISION) - $1 FROM "q2_items""#,
+    );
+}
+
+async fn avg_math_checks(db: &Db) -> Result<()> {
+    // (40 + 55 + 70 + 90 + 60) / 5 = 63.
+    let doubled = Item::query().select(avg(Item::price) * 2.0).one(db).await?;
+    let halved = Item::query().select(avg(Item::price) / 2.0).one(db).await?;
+    let less = Item::query().select(avg(Item::price) - 1.0).one(db).await?;
+    assert_eq!(
+        (doubled, halved, less),
+        (Some(126.0), Some(31.5), Some(62.0))
+    );
+    Ok(())
+}
+
 // -- both dialects ---------------------------------------------------------------
 
 async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
@@ -310,6 +340,7 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
     between_checks(db).await?;
     case_of_checks(db).await?;
     guide_case_of(db).await?;
+    avg_math_checks(db).await?;
     Ok(())
 }
 

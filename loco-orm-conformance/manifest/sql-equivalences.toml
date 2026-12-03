@@ -1529,3 +1529,51 @@ dialect = "all"
 reason = "bind-vs-literal"
 rails = "CASE \"users\".\"name\" WHEN 'foo' THEN 'bar' ELSE 'baz' END"
 loco = 'SELECT CASE "users"."name" WHEN ? THEN ? ELSE ? END FROM "users"'
+
+[[equivalent]]
+test = "arel__nodes__sum__test_as_should_alias_the_sum"
+key = "L9"
+dialect = "all"
+reason = "result-type-cast"
+rails = 'SUM("users"."id") AS foo'
+loco = 'SELECT CAST(SUM("users"."id") AS BIGINT) AS "foo" FROM "users"'
+
+[[equivalent]]
+test = "arel__nodes__filter__test_filter_as_should_alias_the_expression"
+key = "L19"
+dialect = "all"
+reason = "bind-vs-literal"
+rails = 'COUNT("users"."id") FILTER (WHERE "users"."income" >= 40000) AS rich_users_count'
+loco = 'SELECT COUNT("users"."id") FILTER (WHERE "users"."income" >= ?) AS "rich_users_count" FROM "users"'
+
+[[equivalent]]
+test = "arel__attributes__math__test_average_should_be_compatible_with_math_operator"
+key = "L11"
+dialect = "all"
+reason = "result-type-cast+bind-vs-literal"
+rails = 'AVG("users"."id") * 2'
+loco = 'SELECT CAST(AVG("users"."id") AS DOUBLE PRECISION) * ? FROM "users"'
+
+[[equivalent]]
+test = "arel__attributes__math__test_average_should_be_compatible_with_math_operator"
+key = "L11"
+dialect = "all"
+reason = "result-type-cast+bind-vs-literal"
+rails = 'AVG("users"."id") / 2'
+loco = 'SELECT CAST(AVG("users"."id") AS DOUBLE PRECISION) / ? FROM "users"'
+
+[[equivalent]]
+test = "arel__attributes__math__test_average_should_be_compatible_with_math_operator_2"
+key = "L48"
+dialect = "all"
+reason = "redundant-parentheses+result-type-cast+bind-vs-literal"
+rails = '(AVG("users"."id") + 2)'
+loco = 'SELECT CAST(AVG("users"."id") AS DOUBLE PRECISION) + ? FROM "users"'
+
+[[equivalent]]
+test = "arel__attributes__math__test_average_should_be_compatible_with_math_operator_2"
+key = "L48"
+dialect = "all"
+reason = "redundant-parentheses+result-type-cast+bind-vs-literal"
+rails = '(AVG("users"."id") - 2)'
+loco = 'SELECT CAST(AVG("users"."id") AS DOUBLE PRECISION) - ? FROM "users"'

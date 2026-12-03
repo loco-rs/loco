@@ -120,11 +120,17 @@ impl Tok {
 
 /// Tokenise and normalise: whitespace, keyword case, quote style and placeholder
 /// style no longer matter.
+///
+/// Quote style includes an alias written bare: `AS foo` is `AS "foo"` when `foo` is
+/// all lower case, since both dialects read an unquoted lower-case name as that
+/// name (D79). The type of a `CAST(x AS type)` is not an alias and stays a word.
 #[must_use]
 pub fn tokens(sql: &str) -> Vec<Tok> {
     let c: Vec<char> = sql.chars().collect();
     let mut out = Vec::new();
     let mut i = 0;
+    // One entry per open parenthesis: is it the one of a `CAST(`?
+    let mut casts: Vec<bool> = Vec::new();
     while i < c.len() {
         let ch = c[i];
         if ch.is_whitespace() {
@@ -178,15 +184,26 @@ pub fn tokens(sql: &str) -> Vec<Tok> {
             while i < c.len() && (c[i].is_alphanumeric() || c[i] == '_' || c[i] == '$') {
                 i += 1;
             }
-            out.push(Tok::Word(
-                c[st..i].iter().collect::<String>().to_uppercase(),
-            ));
+            let text: String = c[st..i].iter().collect();
+            let alias = out.last() == Some(&Tok::Word("AS".into()))
+                && casts.last() != Some(&true)
+                && !text.chars().any(char::is_uppercase);
+            out.push(if alias {
+                Tok::Ident(text)
+            } else {
+                Tok::Word(text.to_uppercase())
+            });
         } else {
             let two: String = c[i..(i + 2).min(c.len())].iter().collect();
             if matches!(two.as_str(), "<=" | ">=" | "<>" | "!=" | "||" | "::" | "->") {
                 out.push(Tok::Op(two));
                 i += 2;
             } else {
+                if ch == '(' {
+                    casts.push(out.last() == Some(&Tok::Word("CAST".into())));
+                } else if ch == ')' {
+                    casts.pop();
+                }
                 out.push(Tok::Op(ch.to_string()));
                 i += 1;
             }
@@ -795,6 +812,34 @@ mod tests {
         let a = tokens("select `users`.`id` from users where id = $1");
         let b = tokens("SELECT  \"users\".\"id\"\nFROM USERS WHERE ID = ?");
         assert_eq!(a, b);
+    }
+
+    #[test]
+    fn a_bare_lower_case_alias_is_the_quoted_one() {
+        assert_eq!(
+            tokens("COUNT(\"u\".\"id\") AS foo"),
+            tokens("COUNT(\"u\".\"id\") AS \"foo\"")
+        );
+        // PostgreSQL folds `Foo` to `foo`, which is not `"Foo"`.
+        assert_ne!(tokens("x AS Foo"), tokens("x AS \"Foo\""));
+        assert_ne!(tokens("x AS FOO"), tokens("x AS \"foo\""));
+        // A cast's type is not an alias, also behind a nested call.
+        assert_eq!(
+            tokens("CAST(SUM(x) AS bigint) AS n"),
+            vec![
+                Tok::Word("CAST".into()),
+                Tok::Op("(".into()),
+                Tok::Word("SUM".into()),
+                Tok::Op("(".into()),
+                Tok::Word("X".into()),
+                Tok::Op(")".into()),
+                Tok::Word("AS".into()),
+                Tok::Word("BIGINT".into()),
+                Tok::Op(")".into()),
+                Tok::Word("AS".into()),
+                Tok::Ident("n".into()),
+            ]
+        );
     }
 
     #[test]

@@ -93,3 +93,14 @@ pub struct Windowed {
 }
 
 crate::ser_model!(Windowed);
+
+/// Shape model: the names Arel's `as("foo")` / `as("rich_users_count")` rows give
+/// their expressions.
+#[model(table = "users")]
+pub struct Named {
+    pub id: Id<Named>,
+    pub foo: i64,
+    pub rich_users_count: i64,
+}
+
+crate::ser_model!(Named);
