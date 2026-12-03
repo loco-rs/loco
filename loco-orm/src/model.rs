@@ -285,7 +285,10 @@ impl<M: FoundRow> Required<M> for Result<Option<M>> {
 /// Operations on one stored record.
 pub trait Record: Keyed {
     /// Start a changeset for this record.
-    fn change(self) -> Self::Changes<OneRow> {
+    fn change(self) -> Self::Changes<OneRow>
+    where
+        Self: Writable,
+    {
         Changes::for_record(self).into()
     }
 
@@ -293,6 +296,7 @@ pub trait Record: Keyed {
     // TODO(spec §6.6): dependents, counter caches and touch; today this is one DELETE.
     fn delete<E>(self, db: &E) -> impl Future<Output = Result<()>> + Send
     where
+        Self: Writable,
         E: Executor + Suits<Self::Write>,
     {
         async move { crate::write::delete_record::<Self, E>(&self, db).await }

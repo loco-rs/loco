@@ -133,8 +133,8 @@ reports drift instead.
 | `#[model(table = "CUSTMAST")]` | exact table name, always quoted | snake_case plural |
 | `#[model(schema = "audit")]` | schema-qualified table (PostgreSQL schema); SQLite: `Unsupported` | none |
 | `#[model(key = (resource_id, slot_start))]` | composite primary key, 2–4 fields | the field named `id`, or the `#[key]` field |
-| `#[model(key = none)]` | table without a primary key: implements `Model` and `Writable`, not `Keyed` | |
-| `#[model(view)]` | read-only view: implements `Model` only | |
+| `#[model(key = none)]` | table without a primary key: implements `Model` and `Writable`, not `Keyed`; a field named `id` is a plain column; `has_many` / `has_one` are refused | |
+| `#[model(view)]` | read-only view: implements `Model`, and `Keyed` only when a field is marked `#[key]` (a view never assumes `id`, as Rails' views); never `Writable`, so `new`, `insert_many`, setters, `change`, `update_all`, `delete_all` and `delete` do not compile | |
 | `#[model(hooks)]` | the application provides `impl Hooks for M` (§6.9) | generated empty impl |
 | `#[model(validate = path::to::fn)]` | model-level validation `fn(&Validator<M>) -> ()` (§6.8) | none |
 | `#[belongs_to(..)]`, `#[has_one(..)]`, `#[has_many(..)]` | relations, §5.1; must follow `#[model]` | |

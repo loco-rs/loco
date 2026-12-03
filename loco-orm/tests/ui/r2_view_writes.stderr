@@ -1,0 +1,67 @@
+error[E0599]: no associated function or constant named `new` found for struct `Paperback` in the current scope
+  --> tests/ui/r2_view_writes.rs:12:24
+   |
+ 6 | pub struct Paperback {
+   | -------------------- associated function or constant `new` not found for this struct
+...
+12 |     let _ = Paperback::new();
+   |                        ^^^ associated function or constant not found in `Paperback`
+   |
+   = help: items from traits can only be used if the trait is implemented and in scope
+   = note: the following traits define an item `new`, perhaps you need to implement one of them:
+           candidate #1: `crypto_common::KeyInit`
+           candidate #2: `crypto_common::KeyIvInit`
+           candidate #3: `crypto_common::TryKeyInit`
+           candidate #4: `digest::block_api::VariableOutputCore`
+           candidate #5: `digest::digest::Digest`
+           candidate #6: `futures_intrusive::buffer::ring_buffer::RingBuf`
+           candidate #7: `parking_lot_core::thread_parker::ThreadParkerT`
+           candidate #8: `rand::distr::uniform::UniformSampler`
+           candidate #9: `typenum::marker_traits::Bit`
+help: there is a method `ne` with a similar name, but with different arguments
+  --> $RUST/core/src/cmp.rs
+
+error[E0599]: the method `all_rows` exists for struct `Query<Paperback>`, but its trait bounds were not satisfied
+  --> tests/ui/r2_view_writes.rs:13:24
+   |
+ 6 | pub struct Paperback {
+   | -------------------- doesn't satisfy `Paperback: Writable`
+...
+13 |     Paperback::query().all_rows().delete_all(db).await?;
+   |                        ^^^^^^^^ method cannot be called on `Query<Paperback>` due to unsatisfied trait bounds
+   |
+   = note: the following trait bounds were not satisfied:
+           `Paperback: Writable`
+note: the trait `Writable` must be implemented
+  --> src/model.rs
+   |
+   | pub trait Writable: Model {
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^
+
+error[E0599]: the method `change` exists for struct `Query<Paperback>`, but its trait bounds were not satisfied
+  --> tests/ui/r2_view_writes.rs:14:48
+   |
+ 6 | pub struct Paperback {
+   | -------------------- doesn't satisfy `Paperback: Writable`
+...
+14 |     Paperback::filter(Paperback::status.eq(2)).change();
+   |                                                ^^^^^^ method cannot be called on `Query<Paperback>` due to unsatisfied trait bounds
+   |
+  ::: src/query.rs
+   |
+   | pub struct Query<M, S = M, L = ()> {
+   | ---------------------------------- doesn't satisfy `Query<Paperback>: Keyed` or `Query<Paperback>: loco_orm::Record`
+   |
+   = note: the following trait bounds were not satisfied:
+           `Paperback: Writable`
+           `Query<Paperback>: Keyed`
+           which is required by `Query<Paperback>: loco_orm::Record`
+           `&Query<Paperback>: Keyed`
+           which is required by `&Query<Paperback>: loco_orm::Record`
+           `&mut Query<Paperback>: Keyed`
+           which is required by `&mut Query<Paperback>: loco_orm::Record`
+note: the trait `Writable` must be implemented
+  --> src/model.rs
+   |
+   | pub trait Writable: Model {
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^

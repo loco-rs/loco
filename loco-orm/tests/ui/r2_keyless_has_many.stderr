@@ -1,0 +1,11 @@
+error: `has_many` and `has_one` need the source model's key; this model has none
+  --> tests/ui/r2_keyless_has_many.rs:12:12
+   |
+12 | #[has_many(items: Item)]
+   |            ^^^^^
+
+error: `#[key]` contradicts `#[model(key = none)]`
+  --> tests/ui/r2_keyless_has_many.rs:20:9
+   |
+20 |     pub number: i64,
+   |         ^^^^^^
