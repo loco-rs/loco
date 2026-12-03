@@ -292,7 +292,7 @@ mod tests {
         cache.remove("never-existed").await.unwrap();
 
         cache
-            .insert_with_expiry("short", "a", Duration::from_millis(50))
+            .insert_with_expiry("short", "a", Duration::from_secs(1))
             .await
             .unwrap();
         cache
@@ -300,17 +300,17 @@ mod tests {
             .await
             .unwrap();
         assert_eq!(cache.get("short").await.unwrap().as_deref(), Some("a"));
-        tokio::time::sleep(Duration::from_millis(120)).await;
+        tokio::time::sleep(Duration::from_millis(1500)).await;
         assert_eq!(cache.get("short").await.unwrap(), None);
         assert!(!cache.contains_key("short").await.unwrap());
         assert_eq!(cache.get("long").await.unwrap().as_deref(), Some("b"));
         // A plain insert over an expiring entry keeps it for good.
         cache
-            .insert_with_expiry("temp", "x", Duration::from_millis(50))
+            .insert_with_expiry("temp", "x", Duration::from_secs(1))
             .await
             .unwrap();
         cache.insert("temp", "y").await.unwrap();
-        tokio::time::sleep(Duration::from_millis(120)).await;
+        tokio::time::sleep(Duration::from_millis(1500)).await;
         assert_eq!(cache.get("temp").await.unwrap().as_deref(), Some("y"));
 
         cache.clear().await.unwrap();

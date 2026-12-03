@@ -53,10 +53,34 @@ pub fn new_with_prefix(prefix: impl AsRef<Path>) -> StorageResult<Box<dyn StoreD
 }
 
 impl LocalStore {
+    /// The key `path` names, refused unless every segment is a plain file
+    /// name. `..`, `.`, a drive prefix, a backslash or a NUL byte could point
+    /// the key outside `root`, so none of them is accepted. The empty key
+    /// (the root) and a trailing `/` (a directory) still are.
+    fn key(path: &Path) -> StorageResult<String> {
+        let key = normalize(path);
+        let plain = !key.contains(['\\', '\0'])
+            && Path::new(&key)
+                .components()
+                .all(|part| matches!(part, std::path::Component::Normal(_)))
+            && key
+                .split('/')
+                .all(|segment| segment != "." && segment != "..");
+        if plain {
+            Ok(key)
+        } else {
+            Err(io::Error::new(
+                io::ErrorKind::InvalidInput,
+                format!("{key}: storage keys may not leave the store's root"),
+            )
+            .into())
+        }
+    }
+
     /// The file a key maps to. A key naming a directory (trailing `/`) is
     /// only valid where a directory is.
     fn file(&self, path: &Path) -> StorageResult<(String, PathBuf)> {
-        let key = normalize(path);
+        let key = Self::key(path)?;
         if key.is_empty() || key.ends_with('/') {
             return Err(io::Error::new(io::ErrorKind::IsADirectory, key).into());
         }
@@ -111,7 +135,7 @@ impl StoreDriver for LocalStore {
     }
 
     async fn delete(&self, path: &Path) -> StorageResult<()> {
-        let key = normalize(path);
+        let key = Self::key(path)?;
         let full = self.root.join(&key);
         let result = if key.is_empty() || key.ends_with('/') {
             tokio::fs::remove_dir(&full).await
@@ -142,11 +166,11 @@ impl StoreDriver for LocalStore {
     }
 
     async fn exists(&self, path: &Path) -> StorageResult<bool> {
-        Ok(self.metadata(&normalize(path)).await.is_ok())
+        Ok(self.metadata(&Self::key(path)?).await.is_ok())
     }
 
     async fn list(&self, path: &Path, recursive: bool) -> StorageResult<Vec<ListEntry>> {
-        let mut prefix = normalize(path);
+        let mut prefix = Self::key(path)?;
         if !prefix.is_empty() && !prefix.ends_with('/') {
             prefix.push('/');
         }
@@ -191,7 +215,7 @@ impl StoreDriver for LocalStore {
     }
 
     async fn stat(&self, path: &Path) -> StorageResult<ListEntry> {
-        let meta = self.metadata(&normalize(path)).await?;
+        let meta = self.metadata(&Self::key(path)?).await?;
         Ok(entry(path.display().to_string(), &meta))
     }
 
@@ -218,5 +242,62 @@ impl StoreDriver for LocalStore {
         }
         file.flush().await?;
         Ok(UploadResponse::new(None, None))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::path::Path;
+
+    use bytes::Bytes;
+
+    use super::new_with_prefix;
+
+    /// A key may not reach outside the store's root through any method.
+    #[tokio::test]
+    async fn keys_that_escape_the_root_are_refused_by_every_method() {
+        let tree = tree_fs::TreeBuilder::default()
+            .drop(true)
+            .add("outside.txt", "secret")
+            .create()
+            .expect("temp dir");
+        let store = new_with_prefix(tree.root.join("root")).expect("store");
+        let body = Bytes::from("x");
+        let ok = Path::new("ok.txt");
+
+        for bad in [
+            "../outside.txt",
+            "uploads/../../outside.txt",
+            "./ok.txt",
+            "a/./b",
+            "..",
+            "../",
+            "a\\..\\..\\outside.txt",
+            "a\0b",
+        ] {
+            let bad = Path::new(bad);
+            assert!(store.upload(bad, &body).await.is_err(), "upload {bad:?}");
+            assert!(store.get(bad).await.is_err(), "get {bad:?}");
+            assert!(store.get_stream(bad).await.is_err(), "get_stream {bad:?}");
+            assert!(store.delete(bad).await.is_err(), "delete {bad:?}");
+            assert!(store.exists(bad).await.is_err(), "exists {bad:?}");
+            assert!(store.stat(bad).await.is_err(), "stat {bad:?}");
+            assert!(store.list(bad, true).await.is_err(), "list {bad:?}");
+            assert!(store.rename(ok, bad).await.is_err(), "rename to {bad:?}");
+            assert!(store.copy(bad, ok).await.is_err(), "copy from {bad:?}");
+        }
+        assert_eq!(
+            std::fs::read_to_string(tree.root.join("outside.txt")).unwrap(),
+            "secret"
+        );
+
+        // Plain keys, the root and directory keys behave as before.
+        store.upload(Path::new("/a/b.txt"), &body).await.unwrap();
+        assert!(tree.root.join("root/a/b.txt").exists());
+        assert!(store.exists(Path::new("a/")).await.unwrap());
+        assert!(!store.list(Path::new(""), true).await.unwrap().is_empty());
+        store.delete(Path::new("a/b.txt")).await.unwrap();
+        store.delete(Path::new("a/")).await.unwrap();
+        assert!(!tree.root.join("root/a").exists());
     }
 }

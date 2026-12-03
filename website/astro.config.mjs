@@ -74,6 +74,21 @@ export default defineConfig({
     starlight({
       title: 'Loco',
       customCss: ['./src/styles/starlight.css'],
+      // Starlight emits og:title/description and `twitter:card:
+      // summary_large_image` but no image, so shared docs links rendered as
+      // bare text. Give every docs page the site-wide share card. URLs must
+      // be absolute for social crawlers.
+      head: [
+        { tag: 'meta', attrs: { property: 'og:image', content: 'https://loco.rs/og-image.png' } },
+        { tag: 'meta', attrs: { property: 'og:image:width', content: '1200' } },
+        { tag: 'meta', attrs: { property: 'og:image:height', content: '630' } },
+        {
+          tag: 'meta',
+          attrs: { property: 'og:image:alt', content: 'Loco — the one-person framework for Rust' },
+        },
+        { tag: 'meta', attrs: { name: 'twitter:image', content: 'https://loco.rs/og-image.png' } },
+        { tag: 'link', attrs: { rel: 'apple-touch-icon', href: '/apple-touch-icon.png' } },
+      ],
       // The docs Header override (below) renders the marketing brand + a
       // VersionBadge itself, so Starlight's default SiteTitle isn't used.
       components: {

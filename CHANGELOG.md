@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+## 1.4.0 - 2026-11-30
+
+### Security
+
+- The local storage driver refuses keys that would leave its root: `..`, `.`, a drive prefix, a backslash or a NUL byte. Since 1.3.0 a key such as `uploads/../../config/production.yaml` reached files outside `storage.path`. Upgrade if your app passes a name from a request to `ctx.storage`. The storage guide's upload example now strips directories from the client's file name. Reported by @orshih6.
+
 ### Added
 
 - `MultiStorageInitializer` builds a second, multi-store `Storage` with a `Single`, `Mirror` or `Backup` strategy from `initializers.multi_storage`, and exposes it to handlers as `Extension<Arc<Storage>>`. A strategy that names a missing store, names one store twice, or gives `Mirror`/`Backup` no secondaries fails at startup.
@@ -49,8 +55,6 @@
 - **`sign_in` test helper** in `loco_rs::testing::prelude` (Devise's
   `sign_in user`): signs a test server in as a user id on any session store.
 - `auth.oauth.state_cookie_name` sets the state cookie prefix.
-
-### Changed
 
 - **Breaking:** `OAuthHandler::on_failure` takes the callback request's
   `&Parts` as its second argument, so a failure page can read headers or the
