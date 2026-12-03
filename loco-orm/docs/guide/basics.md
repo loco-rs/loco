@@ -393,7 +393,9 @@ and `delete_all` on a query (one statement, no hooks).
 
 `update_all` and `delete_all` on a query with no filter are refused with
 `Error::UnfilteredWrite`; say that every row is meant with `.all_rows()`:
-`Review::query().all_rows().delete_all(db)`.
+`Review::query().all_rows().delete_all(db)`. A query with a `limit` is not
+unfiltered: `order_by(..).limit(n)` followed by `update_all` or `delete_all` writes
+those `n` rows ([querying §29](querying.md)).
 
 ## 6. Validations
 

@@ -1427,3 +1427,46 @@ a list whose rows set different optional columns (neighbouring rows with the sam
 columns share a statement). Because that can be several statements, `run` and
 `returning` take a transaction or savepoint, not a `Db`: either every row is
 inserted or none is.
+
+## 29. Updating and deleting a limited set
+
+`update_all` and `delete_all` work on a query with `order_by`, `limit` and `offset`:
+"the three items with the least stock", "the oldest matching row".
+
+```rust
+# use loco_orm::prelude::*;
+# async fn guide_limited_write(db: &Db) -> Result<()> {
+// Restock the three items with the least stock.
+let restocked = Item::query()
+    .order_by((Item::stock, Item::id))
+    .limit(3)
+    .change()
+    .stock(Item::stock + 10)
+    .update_all(db)
+    .await?;
+// Delete the oldest sold-out item, if there is one.
+let removed = Item::filter(Item::stock.eq(0) & Item::price.gt(1000))
+    .order_by(Item::id)
+    .limit(1)
+    .delete_all(db)
+    .await?;
+# assert_eq!((restocked, removed), (3, 0));
+# Item::filter(Item::stock.gt(0)).change().stock(0).update_all(db).await?;
+# Ok(()) }
+```
+
+Neither PostgreSQL nor a stock SQLite accepts `UPDATE … ORDER BY … LIMIT`, so the
+rows are named by key, in one statement on both:
+
+```sql
+UPDATE "items" SET "stock" = "items"."stock" + $1
+WHERE "items"."id" IN (SELECT "items"."id" FROM "items"
+                       ORDER BY "items"."stock" ASC, "items"."id" ASC LIMIT $2)
+```
+
+A limit says how many rows are meant, so a limited query needs no filter and no
+`.all_rows()`; without a limit the rule of [basics §5.4](basics.md) still holds.
+Order by something unique (add the key, as above) or which rows are hit is the
+database's choice. The model needs a single-column primary key; a query that is
+grouped, `distinct`, a set operation or built on a CTE is refused with
+`Error::Unsupported`, because its rows are not rows of the table.

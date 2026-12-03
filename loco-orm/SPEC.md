@@ -1366,6 +1366,14 @@ check. Expressions may use the row's own columns, `excluded` is not available, a
 correlated scalar subquery (§4.9) is allowed as a value. With `order_by` + `limit`
 the statement is rewritten as `WHERE key IN (SELECT key … ORDER BY … LIMIT n)`.
 
+**Shipped (D75.9).** `update_all` and `delete_all` on a query with a `limit`, an
+`offset` or joins render `WHERE "t"."key" IN (SELECT "t"."key" FROM "t" … WHERE …
+ORDER BY … LIMIT n OFFSET m)` on both dialects, one statement. A limit or offset
+counts as a filter for `Error::UnfilteredWrite`. The model must have exactly one
+primary-key column, otherwise `Error::Unsupported`; so is a query that is grouped,
+`DISTINCT`, a set operation, a derived table or carries a CTE. A row lock on the
+query is dropped from the subquery.
+
 `increment` and `decrement` are `change().col(Col + n)`; there is no separate verb.
 
 ### 6.4 `excluded`

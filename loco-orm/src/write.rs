@@ -349,9 +349,9 @@ impl<M: Model> Changes<M, ManyRows> {
                 operation: "update_all",
             });
         };
-        plain_query(&query, "update_all", db)?;
-        filtered(&query, "update_all")?;
-        if sets.is_empty() || matches!(query.filter, Some(Node::Const(false))) {
+        let never = matches!(query.filter, Some(Node::Const(false)));
+        let filter = bulk_filter::<M>(*query, "update_all", db.dialect())?;
+        if sets.is_empty() || never {
             return Ok(0);
         }
         if let Some(updated_at) = M::UPDATED_AT
@@ -362,7 +362,7 @@ impl<M: Model> Changes<M, ManyRows> {
         let ast = UpdateAst {
             table: M::TABLE,
             sets,
-            filter: query.filter.clone(),
+            filter,
             returning: Vec::new(),
         };
         let statement = crate::render::update(&ast, db.dialect())?;
@@ -370,36 +370,57 @@ impl<M: Model> Changes<M, ManyRows> {
     }
 }
 
-/// `update_all` and `delete_all` take a filter only.
-// TODO(spec §6.3): joins, limit and order in bulk writes (as a key subquery).
-fn plain_query<E: Executor>(query: &SelectAst, feature: &'static str, db: &E) -> Result<()> {
-    let plain = query.joins.is_empty()
-        && query.group_by.is_empty()
+/// The `WHERE` of a bulk write (SPEC §6.3). A plain query gives its own filter. A
+/// query with a limit, an offset or joins cannot be written as `UPDATE`/`DELETE …
+/// WHERE` on either dialect, so its rows are named by key instead:
+/// `key IN (SELECT key FROM … WHERE … ORDER BY … LIMIT n)`.
+fn bulk_filter<M: Model>(
+    mut query: SelectAst,
+    operation: &'static str,
+    dialect: Dialect,
+) -> Result<Option<Node>> {
+    let update = operation == "update_all";
+    // D71.6: grouping, a set operation, a CTE or a derived table select rows that
+    // are not rows of the table.
+    let rows_of_the_table = query.group_by.is_empty()
         && query.having.is_none()
-        && query.limit.is_none()
-        && query.offset.is_none()
         && !query.distinct
-        // D71.6: a set operation, CTE or derived table filters rows the outer
-        // filter does not describe.
         && query.from.is_none()
         && query.set_ops.is_empty()
         && query.ctes.is_empty();
-    if plain {
-        Ok(())
-    } else {
-        let feature = match feature {
-            "update_all" => {
-                "update_all on a query with joins, grouping, a limit, an offset or a set operation"
-            }
-            _ => {
-                "delete_all on a query with joins, grouping, a limit, an offset or a set operation"
-            }
+    if !rows_of_the_table {
+        let feature = if update {
+            "update_all on a query with grouping, DISTINCT, a set operation or a CTE"
+        } else {
+            "delete_all on a query with grouping, DISTINCT, a set operation or a CTE"
         };
-        Err(Error::Unsupported {
-            feature,
-            dialect: db.dialect(),
-        })
+        return Err(Error::Unsupported { feature, dialect });
     }
+    // A limit says how many rows are meant, as a filter does.
+    let limited = query.limit.is_some() || query.offset.is_some();
+    if !limited {
+        filtered(&query, operation)?;
+    }
+    if !limited && query.joins.is_empty() {
+        return Ok(query.filter);
+    }
+    let mut keys = M::COLUMNS.iter().filter(|column| column.primary_key);
+    let (Some(key), None) = (keys.next(), keys.next()) else {
+        let feature = if update {
+            "update_all with a limit, an offset or joins on a model without a single-column primary key"
+        } else {
+            "delete_all with a limit, an offset or joins on a model without a single-column primary key"
+        };
+        return Err(Error::Unsupported { feature, dialect });
+    };
+    let key = Node::column(M::TABLE, key.name);
+    query.columns = vec![key.clone()];
+    query.lock = None;
+    Ok(Some(Node::InQuery {
+        expr: Box::new(key),
+        query: Box::new(query),
+        negated: false,
+    }))
 }
 
 /// A bulk write needs a filter, or `.all_rows()` to say that every row is meant. An
@@ -429,14 +450,14 @@ pub(crate) async fn delete_matching<M: Model, E: Executor>(
     query: SelectAst,
     db: &E,
 ) -> Result<u64> {
-    plain_query(&query, "delete_all", db)?;
-    filtered(&query, "delete_all")?;
-    if matches!(query.filter, Some(Node::Const(false))) {
+    let never = matches!(query.filter, Some(Node::Const(false)));
+    let filter = bulk_filter::<M>(query, "delete_all", db.dialect())?;
+    if never {
         return Ok(0);
     }
     let ast = DeleteAst {
         table: M::TABLE,
-        filter: query.filter,
+        filter,
     };
     let statement = crate::render::delete(&ast, db.dialect())?;
     db.__execute(statement).await

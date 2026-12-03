@@ -1149,6 +1149,126 @@ async fn guide_insert_many(db: &Db, shop: &Shop) -> Result<()> {
     Ok(())
 }
 
+// -- 9: bulk writes on a limited, ordered query -----------------------------------------
+
+async fn stocks(db: &Db) -> Result<Vec<(String, i32)>> {
+    Item::query()
+        .order_by(Item::id)
+        .select((Item::name, Item::stock))
+        .all(db)
+        .await
+}
+
+fn stocked(expected: [i32; 5]) -> Vec<(String, i32)> {
+    ["Tea 100%", "tea_pot", "Coffee", "TEA cup", "Mug"]
+        .into_iter()
+        .map(String::from)
+        .zip(expected)
+        .collect()
+}
+
+async fn limited_write_checks(db: &Db, north: &Shop) -> Result<()> {
+    // Prices: 40, 250, 90, 70, 60. The two dearest; no filter is needed with a limit.
+    let changed = Item::query()
+        .order_by(Item::price.desc())
+        .limit(2)
+        .change()
+        .stock(5)
+        .update_all(db)
+        .await?;
+    assert_eq!(changed, 2);
+    assert_eq!(stocks(db).await?, stocked([0, 5, 5, 0, 0]));
+    // Filter, order, limit and offset together: of 40, 60, 70, 90 the middle two.
+    let changed = Item::filter(Item::price.lt(100))
+        .order_by(Item::price)
+        .limit(2)
+        .offset(1)
+        .change()
+        .stock(Item::stock + 9)
+        .update_all(db)
+        .await?;
+    assert_eq!(changed, 2);
+    assert_eq!(stocks(db).await?, stocked([0, 5, 5, 9, 9]));
+    // A limit larger than the matching rows writes them all; a filter that matches
+    // nothing writes none.
+    let changed = Item::filter(Item::stock.gt(0))
+        .order_by(Item::id)
+        .limit(100)
+        .change()
+        .stock(0)
+        .update_all(db)
+        .await?;
+    assert_eq!(changed, 4);
+    let changed = Item::filter(Item::stock.gt(0))
+        .limit(3)
+        .change()
+        .stock(1)
+        .update_all(db)
+        .await?;
+    assert_eq!(changed, 0);
+    assert_eq!(stocks(db).await?, stocked([0; 5]));
+
+    // delete_all: the two cheapest of three, then the newest row of the table.
+    db.transaction(async |tx| {
+        let rows = [3, 1, 2].map(|price| {
+            Item::new()
+                .shop_id(north.id)
+                .name("spare")
+                .price(price)
+                .flags(BULK)
+        });
+        Item::insert_many(rows).run(tx).await
+    })
+    .await?;
+    let removed = Item::filter(Item::flags.eq(BULK))
+        .order_by(Item::price)
+        .limit(2)
+        .delete_all(db)
+        .await?;
+    assert_eq!(removed, 2);
+    let left: Vec<i32> = Item::filter(Item::flags.eq(BULK))
+        .select(Item::price)
+        .all(db)
+        .await?;
+    assert_eq!(left, [3]);
+    let removed = Item::query()
+        .order_by(Item::id.desc())
+        .limit(1)
+        .delete_all(db)
+        .await?;
+    assert_eq!(removed, 1);
+    assert_eq!(Item::query().count(db).await?, 5);
+
+    // Without a limit an unfiltered bulk write is still refused.
+    let refused = Item::query().order_by(Item::id).delete_all(db).await;
+    assert!(
+        matches!(refused, Err(Error::UnfilteredWrite { .. })),
+        "{refused:?}"
+    );
+    Ok(())
+}
+
+/// docs/guide/querying.md §29.
+async fn guide_limited_write(db: &Db) -> Result<()> {
+    // Restock the three items with the least stock.
+    let restocked = Item::query()
+        .order_by((Item::stock, Item::id))
+        .limit(3)
+        .change()
+        .stock(Item::stock + 10)
+        .update_all(db)
+        .await?;
+    // Delete the oldest sold-out item, if there is one.
+    let removed = Item::filter(Item::stock.eq(0) & Item::price.gt(1000))
+        .order_by(Item::id)
+        .limit(1)
+        .delete_all(db)
+        .await?;
+    assert_eq!((restocked, removed), (3, 0));
+    Item::filter(Item::stock.gt(0)).change().stock(0).update_all(db).await?;
+    Ok(())
+}
+
 // -- both dialects ---------------------------------------------------------------
 
 async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
@@ -1170,6 +1290,8 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
     guide_raw_key(db).await?;
     insert_checks(db, &north).await?;
     guide_insert_many(db, &north).await?;
+    limited_write_checks(db, &north).await?;
+    guide_limited_write(db).await?;
     Ok(())
 }
 
