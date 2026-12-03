@@ -4,6 +4,8 @@
 # `reason` holds structurally between the two texts (src/sql.rs `reason_holds`).
 #
 # reason is one of: redundant-parentheses, explicit-as, explicit-asc, bind-vs-literal.
+# Reasons compose with `+` (`redundant-parentheses+bind-vs-literal`). For an Arel
+# fragment the reason must hold against some window of the captured statement.
 # `rails` and `loco` are compared after normalisation; dialect is sqlite | postgres | all.
 
 [[equivalent]]

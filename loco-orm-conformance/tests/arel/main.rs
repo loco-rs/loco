@@ -105,11 +105,11 @@ mod arel__nodes__unary_operation {}
 mod arel__nodes__update_statement {}
 /// `arel/nodes/window_test.rb`: 6 manifest rows, 0 `port`.
 mod arel__nodes__window {}
-/// `arel/select_manager_test.rb`: 113 manifest rows, 40 `port`.
+/// `arel/select_manager_test.rb`: 113 manifest rows, 39 `port`.
 mod arel__select_manager;
 /// `arel/table_test.rb`: 25 manifest rows, 6 `port`.
 mod arel__table {}
-/// `arel/update_manager_test.rb`: 16 manifest rows, 3 `port`.
+/// `arel/update_manager_test.rb`: 16 manifest rows, 2 `port`.
 mod arel__update_manager;
 /// `arel/visitors/dispatch_contamination_test.rb`: 2 manifest rows, 0 `port`.
 mod arel__visitors__dispatch_contamination {}

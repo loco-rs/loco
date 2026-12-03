@@ -113,6 +113,43 @@ and `loco_orm::migrate::Schema` directly. Compile-fail rows go in
   `Vec<Applied>` (`mig::calls`). `apply` keeps a cumulative list, because the
   SQLite rebuild replays every earlier migration.
 
+## Worked examples: arel
+
+An Arel test compiles one node and records its `to_sql`. A port builds the
+same query on the `users`/`products` models (`src/arel.rs`), runs it on
+`cx.db()` under `capture`, and passes the captured statement to `check_sql`.
+The key is the line of the compile. Matching uses the driver's statement, not
+`Query::to_sql`: that also leaves binds as placeholders, and writes have no
+`to_sql`.
+
+- `arel__attributes__attribute__test_lteq_any_should_generate_ors_in_sql`:
+  Rails puts `(a OR b)` in parentheses and inlines `1`; loco-orm does neither.
+  Reasons compose with `+`: `redundant-parentheses+bind-vs-literal`.
+- `arel__visitors__to_sql__test_the_to_sql_visitor_nodes_notin_can_handle_two_dot_ranges`:
+  a recorded fragment (`("users"."id" < 1 OR …)`) needs an equivalence, which
+  is then checked against every window of the statement. A leading `(` alone
+  does not make it a statement; `( SELECT …` does.
+- `arel__attributes__attribute__test_not_in_can_be_constructed_with_a_union`:
+  the set-operation parentheses differ per dialect (`UNION (SELECT …)` on
+  PostgreSQL), so it needs one `sqlite` entry and one `postgres` entry.
+- `arel__attributes__math__test_maximum_should_be_compatible_with_math_operator`:
+  a `#{…}` row expands to one Rails test per value, all on one line. The oracle
+  serves their compiles in order, so the first `"L25"` is `*` and the second
+  is `/`.
+- `arel__visitors__postgres__test_locking_defaults_to_for_update`: `for_update`
+  exists on `Query`, not on `Select`. On SQLite, Arel records `""` and loco-orm
+  returns `Unsupported`, so the check skips and the result is not unwrapped.
+  Perturbed, the check fails anyway.
+- `arel__visitors__to_sql__test_the_to_sql_visitor_should_escape_limit`: a
+  compile-fail row is `tests/ui/<manifest id>.rs` (`arel_*` in `tests/ui.rs`).
+  `limit("omg")` gives a bare "mismatched types"; `limit("omg".into())` makes
+  the first error line name `u64`.
+
+Not portable with the closed reasons: rows that project `*` or nothing
+(`SELECT FROM`), `SUM`/`AVG`, which loco-orm wraps in a `CAST`, and
+`between`, which renders `>= ? AND <= ?`. These are listed in
+`research/orm-eval/state/GAPS-PP.md`.
+
 ## Running
 
 ```sh
