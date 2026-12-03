@@ -340,6 +340,28 @@ fn expr(node: &Node, dialect: Dialect) -> Result<sq::Expr> {
             };
             binary(tail, sq::BinOper::Equal, text(literal))
         }
+        Node::Distinct {
+            left,
+            right,
+            negated,
+        } => {
+            let (left, right) = (expr(left, dialect)?, expr(right, dialect)?);
+            match (dialect, *negated) {
+                // SQLite's `IS` and `IS NOT` compare any two values NULL-safely.
+                (Dialect::Sqlite, false) => binary(left, sq::BinOper::IsNot, right),
+                (Dialect::Sqlite, true) => binary(left, sq::BinOper::Is, right),
+                (Dialect::Postgres, false) => tpl(
+                    "? IS DISTINCT FROM ?",
+                    vec![atom(left, dialect), atom(right, dialect)],
+                    dialect,
+                ),
+                (Dialect::Postgres, true) => tpl(
+                    "? IS NOT DISTINCT FROM ?",
+                    vec![atom(left, dialect), atom(right, dialect)],
+                    dialect,
+                ),
+            }
+        }
         Node::Func(func, args) => {
             let mut rendered = Vec::with_capacity(args.len());
             for arg in args {

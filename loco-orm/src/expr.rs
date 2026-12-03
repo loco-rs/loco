@@ -476,6 +476,34 @@ impl<C: Column> AssignExpr<C, Optional> for Option<C::Type> {
     }
 }
 
+/// The right-hand side of a NULL-safe comparison with expression `X`: what
+/// [`Operand`] accepts, or an `Option` of a value (`None` is SQL NULL). `W` is an
+/// inferred witness.
+#[doc(hidden)]
+pub trait NullSafe<X: IntoExpr, W> {
+    /// The scope of the resulting condition.
+    type Out;
+    #[doc(hidden)]
+    fn null_safe_node(self) -> Fragment;
+}
+
+impl<X: IntoExpr, V: Operand<X, X::Type>> NullSafe<X, Plain> for V {
+    type Out = V::Out;
+    fn null_safe_node(self) -> Fragment {
+        self.operand_node()
+    }
+}
+
+impl<X: IntoExpr, V: Value<X, X::Type>> NullSafe<X, Optional> for Option<V> {
+    type Out = X::Scope;
+    fn null_safe_node(self) -> Fragment {
+        Fragment(Node::Bind(match self {
+            Some(value) => value.into_bind(),
+            None => Bind::Null(<X::Type as SqlType>::LOGICAL),
+        }))
+    }
+}
+
 /// An `ORDER BY` term over scope `S`.
 pub struct Sort<S> {
     ast: OrderAst,
@@ -660,6 +688,29 @@ pub trait Compare: IntoExpr {
     #[allow(clippy::wrong_self_convention)]
     fn is_not_null(self) -> Cond<Self::Scope> {
         Cond::from_node(Node::IsNotNull(Box::new(self.into_node())))
+    }
+
+    /// `self IS DISTINCT FROM v`: like `ne`, but NULL is a value that equals NULL
+    /// and differs from everything else, so the result is never NULL. `v` is a
+    /// value, an expression, or an `Option` of a value (`None` is NULL). SQLite
+    /// renders `IS NOT`.
+    #[allow(clippy::wrong_self_convention)]
+    fn is_distinct_from<V: NullSafe<Self, W>, W>(self, v: V) -> Cond<V::Out> {
+        Cond::from_node(Node::Distinct {
+            left: Box::new(self.into_node()),
+            right: Box::new(v.null_safe_node().0),
+            negated: false,
+        })
+    }
+
+    /// `self IS NOT DISTINCT FROM v`: NULL-safe equality. SQLite renders `IS`.
+    #[allow(clippy::wrong_self_convention)]
+    fn is_not_distinct_from<V: NullSafe<Self, W>, W>(self, v: V) -> Cond<V::Out> {
+        Cond::from_node(Node::Distinct {
+            left: Box::new(self.into_node()),
+            right: Box::new(v.null_safe_node().0),
+            negated: true,
+        })
     }
 
     /// Ascending order.

@@ -81,6 +81,12 @@ pub enum Node {
         expr: Box<Self>,
         literal: String,
     },
+    /// `left IS DISTINCT FROM right`, or `IS NOT DISTINCT FROM` when `negated`.
+    Distinct {
+        left: Box<Self>,
+        right: Box<Self>,
+        negated: bool,
+    },
     Func(Func, Vec<Self>),
     CountStar,
     /// A select-list entry named `__k<n>`, readable from an enclosing select.

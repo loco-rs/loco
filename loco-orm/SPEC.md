@@ -435,6 +435,10 @@ pub trait Compare: IntoExpr {
         where Self: IntoExpr<Null = Nullable>;                   // None ⇒ IS NULL, Some(v) ⇒ = v
     fn is_not<V: Value<Self, Self::Type>>(self, v: Option<V>) -> Cond<Self::Scope>
         where Self: IntoExpr<Null = Nullable>;                   // null-safe inequality: Some(v) ⇒ (<> v OR IS NULL)
+    // NULL-safe comparison (D75.2). `V`: what `Operand` accepts, or `Option<value>` (None = NULL).
+    // PostgreSQL `IS [NOT] DISTINCT FROM`; SQLite `IS NOT` / `IS`.
+    fn is_distinct_from<V: NullSafe<Self, W>, W>(self, v: V) -> Cond<..>;
+    fn is_not_distinct_from<V: NullSafe<Self, W>, W>(self, v: V) -> Cond<..>;
     fn asc(self) -> Sort<Self::Scope>;
     fn desc(self) -> Sort<Self::Scope>;
 }
@@ -2271,6 +2275,7 @@ Eloquent (and the Rust framework modelled on it, `research/orm-eval/laravel/REPO
 | `distinct_on` | yes | no | `Unsupported` |
 | array columns, `contains`, `overlaps` | yes | no | `Unsupported` |
 | `ilike` / `not_ilike` | `ILIKE` / `NOT ILIKE` | `lower(x) [NOT] LIKE lower(p)` (ASCII folding only; the driver sets `case_sensitive_like`, so bare `LIKE` is exact) | emulated; difference documented |
+| `is_distinct_from` / `is_not_distinct_from` | `IS [NOT] DISTINCT FROM` | `IS NOT` / `IS` | same |
 | `LikePattern::escape` | `ESCAPE $n` | `ESCAPE ?` | same |
 | `enum_native` | `CREATE TYPE` | `varchar` + `CHECK` | emulated |
 | `nulls_not_distinct`, `deferrable`, `Collation::NoCase` (PG) | per §10.3 | per §10.3 | `Unsupported` |

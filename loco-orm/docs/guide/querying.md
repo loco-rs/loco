@@ -178,6 +178,23 @@ let either = Author::filter(Author::title.is(wanted.as_deref())).all(db).await?;
 # Ok(()) }
 ```
 
+`is_distinct_from` and `is_not_distinct_from` compare NULL-safely: NULL is not
+distinct from NULL and is distinct from every value, so the condition is never NULL
+itself. They take a value, an expression, or an `Option` of a value. PostgreSQL
+renders `IS [NOT] DISTINCT FROM`; SQLite renders `IS NOT` / `IS`, which mean the
+same there.
+
+```rust
+# use loco_orm::prelude::*;
+# async fn guide_distinct(db: &Db, note: Option<&str>) -> Result<()> {
+// `note` may be `None`: the rows whose note is NULL, or the rows with that note.
+let same = Item::filter(Item::note.is_not_distinct_from(note)).all(db).await?;
+// Everything else, the rows with a NULL note included (`ne` would drop them).
+let different = Item::filter(Item::note.is_distinct_from(note)).all(db).await?;
+# assert_eq!(same.len() + different.len(), 5);
+# Ok(()) }
+```
+
 `Author::title.eq(None)` does not compile. In Rails `where(title: nil)` quietly
 becomes `IS NULL`; in Rust `String` and `Option<String>` are different types, and the
 choice between `= ?` and `IS NULL` is written down.

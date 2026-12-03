@@ -202,12 +202,84 @@ async fn guide_like(db: &Db) -> Result<()> {
     Ok(())
 }
 
+// -- 2: IS [NOT] DISTINCT FROM -----------------------------------------------------
+
+#[test]
+fn distinct_snapshots() {
+    snap(
+        "is_distinct_from / is_not_distinct_from",
+        |d| {
+            Item::filter(Item::note.is_distinct_from("green"))
+                .filter(Item::note.is_not_distinct_from(None::<&str>))
+                .filter(Item::price.is_distinct_from(Item::stock))
+                .to_sql(d)
+        },
+        r#"{ITEM} WHERE "q_items"."note" IS NOT ? AND "q_items"."note" IS ? AND "q_items"."price" IS NOT "q_items"."stock""#,
+        r#"{ITEM} WHERE ("q_items"."note" IS DISTINCT FROM $1) AND ("q_items"."note" IS NOT DISTINCT FROM $2) AND ("q_items"."price" IS DISTINCT FROM "q_items"."stock")"#,
+    );
+}
+
+async fn distinct_checks(db: &Db) -> Result<()> {
+    // `ne` drops the rows whose note is NULL; `is_distinct_from` keeps them.
+    assert_eq!(
+        names(Item::filter(Item::note.ne("green")), db).await?,
+        ["Coffee"]
+    );
+    assert_eq!(
+        names(Item::filter(Item::note.is_distinct_from("green")), db).await?,
+        ["tea_pot", "Coffee", "Mug"]
+    );
+    assert_eq!(
+        names(Item::filter(Item::note.is_not_distinct_from("green")), db).await?,
+        ["Tea 100%", "TEA cup"]
+    );
+    // An `Option` value: `None` is NULL, and NULL is not distinct from NULL.
+    let wanted: Option<&str> = None;
+    assert_eq!(
+        names(Item::filter(Item::note.is_not_distinct_from(wanted)), db).await?,
+        ["tea_pot", "Mug"]
+    );
+    assert_eq!(
+        names(Item::filter(Item::note.is_distinct_from(wanted)), db).await?,
+        ["Tea 100%", "Coffee", "TEA cup"]
+    );
+    assert_eq!(
+        names(
+            Item::filter(Item::note.is_not_distinct_from(Some("dark"))),
+            db
+        )
+        .await?,
+        ["Coffee"]
+    );
+    // Against another expression.
+    assert_eq!(
+        Item::filter(Item::price.is_distinct_from(Item::stock))
+            .count(db)
+            .await?,
+        5
+    );
+    Ok(())
+}
+
+/// docs/guide/querying.md §3.2.
+async fn guide_distinct(db: &Db, note: Option<&str>) -> Result<()> {
+    // `note` may be `None`: the rows whose note is NULL, or the rows with that note.
+    let same = Item::filter(Item::note.is_not_distinct_from(note)).all(db).await?;
+    // Everything else, the rows with a NULL note included (`ne` would drop them).
+    let different = Item::filter(Item::note.is_distinct_from(note)).all(db).await?;
+    assert_eq!(same.len() + different.len(), 5);
+    Ok(())
+}
+
 // -- both dialects ---------------------------------------------------------------
 
 async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
     let (_north, _south) = seed(db, ddl).await?;
     like_checks(db).await?;
     guide_like(db).await?;
+    distinct_checks(db).await?;
+    guide_distinct(db, None).await?;
+    guide_distinct(db, Some("green")).await?;
     Ok(())
 }
 
