@@ -2,11 +2,11 @@
   "phase": "2",
   "wave": null,
   "cycle": 0,
-  "step": "phase 2 cycle 2: D73 statement instrumentation merged (binds checked), verify 12 green; arel mass ports running (3 porters, 195 rows); next: merge, verify, migrations mass ports",
+  "step": "phase 2 cycle 2: arel bulk ports merged, verify 14 green; units Q (query gaps), M (migration gaps), H (harness reasons D74) running; next: merge them, re-port unblocked rows, migrations bulk ports",
   "units": {},
   "parked": false,
   "fix_rounds": {},
-  "last_green": 12,
+  "last_green": 14,
   "batch_size": 1000,
   "open_decisions": [],
   "probes": {
