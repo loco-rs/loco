@@ -553,3 +553,931 @@ dialect = "all"
 reason = "star-vs-columns+bind-vs-literal"
 rails = 'SELECT * FROM "users" LIMIT 1'
 loco = 'SELECT "users"."id", "users"."name", "users"."bool", "users"."created_at", "users"."karma", "users"."income", "users"."first_name", "users"."last_name", "users"."age" FROM "users" LIMIT ?'
+
+[[equivalent]]
+test = "arel__attributes__attribute__test_average_should_generate_the_proper_sql"
+key = "L321"
+dialect = "sqlite"
+reason = "result-type-cast"
+rails = "SELECT AVG ( \"users\" . \"id\" ) FROM \"users\""
+loco = "SELECT CAST ( AVG ( \"users\" . \"id\" ) AS DOUBLE PRECISION ) FROM \"users\""
+
+[[equivalent]]
+test = "arel__attributes__attribute__test_does_not_match_all_should_generate_ands_in_sql"
+key = "L556"
+dialect = "sqlite"
+reason = "redundant-parentheses+bind-vs-literal"
+rails = "SELECT \"users\" . \"id\" FROM \"users\" WHERE ( \"users\" . \"name\" NOT LIKE '%chunky%' AND \"users\" . \"name\" NOT LIKE '%bacon%' )"
+loco = "SELECT \"users\" . \"id\" FROM \"users\" WHERE \"users\" . \"name\" NOT LIKE ? AND \"users\" . \"name\" NOT LIKE ?"
+
+[[equivalent]]
+test = "arel__attributes__attribute__test_does_not_match_any_should_generate_ors_in_sql"
+key = "L540"
+dialect = "sqlite"
+reason = "redundant-parentheses+bind-vs-literal"
+rails = "SELECT \"users\" . \"id\" FROM \"users\" WHERE ( \"users\" . \"name\" NOT LIKE '%chunky%' OR \"users\" . \"name\" NOT LIKE '%bacon%' )"
+loco = "SELECT \"users\" . \"id\" FROM \"users\" WHERE \"users\" . \"name\" NOT LIKE ? OR \"users\" . \"name\" NOT LIKE ?"
+
+[[equivalent]]
+test = "arel__attributes__attribute__test_does_not_match_should_generate_not_like_in_sql"
+key = "L524"
+dialect = "sqlite"
+reason = "bind-vs-literal"
+rails = "SELECT \"users\" . \"id\" FROM \"users\" WHERE \"users\" . \"name\" NOT LIKE '%bacon%'"
+loco = "SELECT \"users\" . \"id\" FROM \"users\" WHERE \"users\" . \"name\" NOT LIKE ?"
+
+[[equivalent]]
+test = "arel__attributes__attribute__test_matches_all_should_generate_ands_in_sql"
+key = "L508"
+dialect = "sqlite"
+reason = "redundant-parentheses+bind-vs-literal"
+rails = "SELECT \"users\" . \"id\" FROM \"users\" WHERE ( \"users\" . \"name\" LIKE '%chunky%' AND \"users\" . \"name\" LIKE '%bacon%' )"
+loco = "SELECT \"users\" . \"id\" FROM \"users\" WHERE \"users\" . \"name\" LIKE ? AND \"users\" . \"name\" LIKE ?"
+
+[[equivalent]]
+test = "arel__attributes__attribute__test_matches_any_should_generate_ors_in_sql"
+key = "L492"
+dialect = "sqlite"
+reason = "redundant-parentheses+bind-vs-literal"
+rails = "SELECT \"users\" . \"id\" FROM \"users\" WHERE ( \"users\" . \"name\" LIKE '%chunky%' OR \"users\" . \"name\" LIKE '%bacon%' )"
+loco = "SELECT \"users\" . \"id\" FROM \"users\" WHERE \"users\" . \"name\" LIKE ? OR \"users\" . \"name\" LIKE ?"
+
+[[equivalent]]
+test = "arel__attributes__attribute__test_matches_should_generate_like_in_sql"
+key = "L476"
+dialect = "sqlite"
+reason = "bind-vs-literal"
+rails = "SELECT \"users\" . \"id\" FROM \"users\" WHERE \"users\" . \"name\" LIKE '%bacon%'"
+loco = "SELECT \"users\" . \"id\" FROM \"users\" WHERE \"users\" . \"name\" LIKE ?"
+
+[[equivalent]]
+test = "arel__attributes__attribute__test_sum_should_generate_the_proper_sql"
+key = "L369"
+dialect = "sqlite"
+reason = "result-type-cast"
+rails = "SELECT SUM ( \"users\" . \"id\" ) FROM \"users\""
+loco = "SELECT CAST ( SUM ( \"users\" . \"id\" ) AS BIGINT ) FROM \"users\""
+
+[[equivalent]]
+test = "arel__attributes__math__test_attribute_node_should_be_compatible_with_math_operator"
+key = "L39"
+dialect = "sqlite"
+reason = "bind-vs-literal"
+rails = "\"users\" . \"id\" * 2"
+loco = "SELECT \"users\" . \"id\" * ? FROM \"users\""
+
+[[equivalent]]
+test = "arel__attributes__math__test_attribute_node_should_be_compatible_with_math_operator_2"
+key = "L76"
+dialect = "sqlite"
+reason = "redundant-parentheses+bind-vs-literal"
+rails = "( \"users\" . \"id\" + 2 )"
+loco = "SELECT \"users\" . \"id\" + ? FROM \"users\""
+
+[[equivalent]]
+test = "arel__attributes__math__test_count_should_be_compatible_with_math_operator_2"
+key = "L55"
+dialect = "sqlite"
+reason = "redundant-parentheses+bind-vs-literal"
+rails = "( COUNT ( \"users\" . \"id\" ) + 2 )"
+loco = "SELECT COUNT ( \"users\" . \"id\" ) + ? FROM \"users\""
+
+[[equivalent]]
+test = "arel__attributes__math__test_maximum_should_be_compatible_with_math_operator_2"
+key = "L62"
+dialect = "sqlite"
+reason = "redundant-parentheses+bind-vs-literal"
+rails = "( MAX ( \"users\" . \"id\" ) + 2 )"
+loco = "SELECT MAX ( \"users\" . \"id\" ) + ? FROM \"users\""
+
+[[equivalent]]
+test = "arel__attributes__math__test_minimum_should_be_compatible_with_math_operator_2"
+key = "L69"
+dialect = "sqlite"
+reason = "redundant-parentheses+bind-vs-literal"
+rails = "( MIN ( \"users\" . \"id\" ) + 2 )"
+loco = "SELECT MIN ( \"users\" . \"id\" ) + ? FROM \"users\""
+
+[[equivalent]]
+test = "arel__delete_manager__test_handles_limit_properly"
+key = "L13"
+dialect = "sqlite"
+reason = "redundant-parentheses+bind-vs-literal"
+rails = "DELETE FROM \"users\" WHERE ( \"users\" . \"id\" ) IN ( SELECT \"users\" . \"id\" FROM \"users\" LIMIT 10 )"
+loco = "DELETE FROM \"users\" WHERE \"users\" . \"id\" IN ( SELECT \"users\" . \"id\" FROM \"users\" LIMIT ? )"
+
+[[equivalent]]
+test = "arel__insert_manager__test_combo_combines_columns_and_values_list_in_order"
+key = "L209"
+dialect = "sqlite"
+reason = "bind-vs-literal"
+rails = "INSERT INTO \"users\" ( \"id\" , \"name\" ) VALUES ( 1 , 'aaron' ) , ( 2 , 'david' )"
+loco = "INSERT INTO \"users\" ( \"id\" , \"name\" ) VALUES ( ? , ? ) , ( ? , ? )"
+
+[[equivalent]]
+test = "arel__insert_manager__test_insert_defaults_the_table"
+key = "L125"
+dialect = "sqlite"
+reason = "bind-vs-literal"
+rails = "INSERT INTO \"users\" ( \"id\" , \"name\" ) VALUES ( 1 , 'aaron' )"
+loco = "INSERT INTO \"users\" ( \"id\" , \"name\" ) VALUES ( ? , ? )"
+
+[[equivalent]]
+test = "arel__insert_manager__test_insert_takes_a_list_of_lists"
+key = "L116"
+dialect = "sqlite"
+reason = "bind-vs-literal"
+rails = "INSERT INTO \"users\" ( \"id\" , \"name\" ) VALUES ( 1 , 'aaron' )"
+loco = "INSERT INTO \"users\" ( \"id\" , \"name\" ) VALUES ( ? , ? )"
+
+[[equivalent]]
+test = "arel__nodes__filter__test_filter_over_should_reference_the_window_definition_by_name"
+key = "L29"
+dialect = "sqlite"
+reason = "bind-vs-literal"
+rails = "COUNT ( \"users\" . \"id\" ) FILTER ( WHERE \"users\" . \"income\" >= 40000 ) OVER ( PARTITION BY \"users\" . \"year\" )"
+loco = "SELECT COUNT ( \"users\" . \"id\" ) FILTER ( WHERE \"users\" . \"income\" >= ? ) OVER ( PARTITION BY \"users\" . \"year\" ) FROM \"users\""
+
+[[equivalent]]
+test = "arel__nodes__filter__test_filter_should_add_filter_to_expression"
+key = "L11"
+dialect = "sqlite"
+reason = "bind-vs-literal"
+rails = "COUNT ( \"users\" . \"id\" ) FILTER ( WHERE \"users\" . \"income\" >= 40000 )"
+loco = "SELECT COUNT ( \"users\" . \"id\" ) FILTER ( WHERE \"users\" . \"income\" >= ? ) FROM \"users\""
+
+[[equivalent]]
+test = "arel__nodes__over__test_with_expression_should_use_definition_in_sub_expression"
+key = "L46"
+dialect = "sqlite"
+reason = "explicit-asc"
+rails = "COUNT ( \"users\" . \"id\" ) OVER ( ORDER BY \"users\" . \"foo\" )"
+loco = "SELECT COUNT ( \"users\" . \"id\" ) OVER ( ORDER BY \"users\" . \"foo\" ASC ) FROM \"users\""
+
+[[equivalent]]
+test = "arel__nodes__sum__test_order_should_order_the_sum"
+key = "L30"
+dialect = "sqlite"
+reason = "result-type-cast+redundant-parentheses"
+rails = "SUM ( \"users\" . \"id\" ) DESC"
+loco = "SELECT CAST ( SUM ( \"users\" . \"id\" ) AS BIGINT ) FROM \"users\" ORDER BY CAST ( SUM ( \"users\" . \"id\" ) AS BIGINT ) DESC"
+
+[[equivalent]]
+test = "arel__select_manager__test_where_sql_handles_database_specific_statements"
+key = "L974"
+dialect = "sqlite"
+reason = "bind-vs-literal"
+rails = "\"users\" . \"id\" = 10 AND \"users\" . \"name\" LIKE 'foo%'"
+loco = "SELECT \"users\" . \"id\" FROM \"users\" WHERE \"users\" . \"id\" = ? AND \"users\" . \"name\" LIKE ?"
+
+[[equivalent]]
+test = "arel__visitors__postgres__test_nodes_doesnotmatch_can_handle_escape"
+key = "L15"
+dialect = "sqlite"
+reason = "bind-vs-literal"
+rails = "\"users\" . \"name\" NOT LIKE 'foo!%' ESCAPE '!'"
+loco = "SELECT \"users\" . \"name\" NOT LIKE ? ESCAPE ? FROM \"users\""
+
+[[equivalent]]
+test = "arel__visitors__postgres__test_nodes_doesnotmatch_should_know_how_to_visit"
+key = "L15"
+dialect = "sqlite"
+reason = "bind-vs-literal"
+rails = "\"users\" . \"name\" NOT LIKE 'foo%'"
+loco = "SELECT \"users\" . \"name\" NOT LIKE ? FROM \"users\""
+
+[[equivalent]]
+test = "arel__visitors__postgres__test_nodes_isnotdistinctfrom_should_construct_a_valid_generic_sql_statement"
+key = "L15"
+dialect = "sqlite"
+reason = "bind-vs-literal"
+rails = "\"users\" . \"name\" IS 'Aaron Patterson'"
+loco = "SELECT \"users\" . \"name\" IS ? FROM \"users\""
+
+[[equivalent]]
+test = "arel__visitors__postgres__test_nodes_matches_can_handle_escape"
+key = "L15"
+dialect = "sqlite"
+reason = "bind-vs-literal"
+rails = "\"users\" . \"name\" LIKE 'foo!%' ESCAPE '!'"
+loco = "SELECT \"users\" . \"name\" LIKE ? ESCAPE ? FROM \"users\""
+
+[[equivalent]]
+test = "arel__visitors__postgres__test_nodes_matches_should_know_how_to_visit"
+key = "L15"
+dialect = "sqlite"
+reason = "bind-vs-literal"
+rails = "\"users\" . \"name\" LIKE 'foo%'"
+loco = "SELECT \"users\" . \"name\" LIKE ? FROM \"users\""
+
+[[equivalent]]
+test = "arel__visitors__sqlite__test_nodes_isdistinctfrom_should_handle_nil"
+key = "L13"
+dialect = "sqlite"
+reason = "bind-vs-literal"
+rails = "\"users\" . \"name\" IS NOT NULL"
+loco = "SELECT \"users\" . \"name\" IS NOT ? FROM \"users\""
+
+[[equivalent]]
+test = "arel__visitors__sqlite__test_nodes_isnotdistinctfrom_should_construct_a_valid_generic_sql_statement"
+key = "L13"
+dialect = "sqlite"
+reason = "bind-vs-literal"
+rails = "\"users\" . \"name\" IS 'Aaron Patterson'"
+loco = "SELECT \"users\" . \"name\" IS ? FROM \"users\""
+
+[[equivalent]]
+test = "arel__visitors__sqlite__test_nodes_isnotdistinctfrom_should_handle_nil"
+key = "L13"
+dialect = "sqlite"
+reason = "bind-vs-literal"
+rails = "\"users\" . \"name\" IS NULL"
+loco = "SELECT \"users\" . \"name\" IS ? FROM \"users\""
+
+[[equivalent]]
+test = "arel__visitors__to_sql__test_the_to_sql_visitor_nodes_case_supports_extended_case_expressions"
+key = "L18"
+dialect = "sqlite"
+reason = "redundant-parentheses+bind-vs-literal"
+rails = "CASE WHEN \"users\" . \"name\" IN ( 'foo' , 'bar' ) THEN 1 ELSE 0 END"
+loco = "SELECT ( CASE WHEN ( \"users\" . \"name\" IN ( ? , ? ) ) THEN ? ELSE ? END ) FROM \"users\""
+
+[[equivalent]]
+test = "arel__visitors__to_sql__test_the_to_sql_visitor_nodes_doesnotmatch_can_handle_escape"
+key = "L18"
+dialect = "sqlite"
+reason = "bind-vs-literal"
+rails = "\"users\" . \"name\" NOT LIKE 'foo!%' ESCAPE '!'"
+loco = "SELECT \"users\" . \"name\" NOT LIKE ? ESCAPE ? FROM \"users\""
+
+[[equivalent]]
+test = "arel__visitors__to_sql__test_the_to_sql_visitor_nodes_doesnotmatch_should_know_how_to_visit"
+key = "L18"
+dialect = "sqlite"
+reason = "bind-vs-literal"
+rails = "\"users\" . \"name\" NOT LIKE 'foo%'"
+loco = "SELECT \"users\" . \"name\" NOT LIKE ? FROM \"users\""
+
+[[equivalent]]
+test = "arel__visitors__to_sql__test_the_to_sql_visitor_nodes_isnotdistinctfrom_should_construct_a_valid_generic_sql_statement"
+key = "L18"
+dialect = "sqlite"
+reason = "bind-vs-literal"
+rails = "\"users\" . \"name\" IS 'Aaron Patterson'"
+loco = "SELECT \"users\" . \"name\" IS ? FROM \"users\""
+
+[[equivalent]]
+test = "arel__visitors__to_sql__test_the_to_sql_visitor_nodes_isnotdistinctfrom_should_handle_nil"
+key = "L18"
+dialect = "sqlite"
+reason = "bind-vs-literal"
+rails = "\"users\" . \"name\" IS NULL"
+loco = "SELECT \"users\" . \"name\" IS ? FROM \"users\""
+
+[[equivalent]]
+test = "arel__visitors__to_sql__test_the_to_sql_visitor_nodes_matches_can_handle_escape"
+key = "L18"
+dialect = "sqlite"
+reason = "bind-vs-literal"
+rails = "\"users\" . \"name\" LIKE 'foo!%' ESCAPE '!'"
+loco = "SELECT \"users\" . \"name\" LIKE ? ESCAPE ? FROM \"users\""
+
+[[equivalent]]
+test = "arel__visitors__to_sql__test_the_to_sql_visitor_nodes_matches_should_know_how_to_visit"
+key = "L18"
+dialect = "sqlite"
+reason = "bind-vs-literal"
+rails = "\"users\" . \"name\" LIKE 'foo%'"
+loco = "SELECT \"users\" . \"name\" LIKE ? FROM \"users\""
+
+[[equivalent]]
+test = "arel__attributes__math__test_attribute_node_should_be_compatible_with_math_operator"
+key = "L39"
+dialect = "sqlite"
+reason = "bind-vs-literal"
+rails = "\"users\" . \"id\" / 2"
+loco = "SELECT \"users\" . \"id\" / ? FROM \"users\""
+
+[[equivalent]]
+test = "arel__attributes__math__test_attribute_node_should_be_compatible_with_math_operator_2"
+key = "L76"
+dialect = "sqlite"
+reason = "redundant-parentheses+bind-vs-literal"
+rails = "( \"users\" . \"id\" - 2 )"
+loco = "SELECT \"users\" . \"id\" - ? FROM \"users\""
+
+[[equivalent]]
+test = "arel__attributes__math__test_count_should_be_compatible_with_math_operator_2"
+key = "L55"
+dialect = "sqlite"
+reason = "redundant-parentheses+bind-vs-literal"
+rails = "( COUNT ( \"users\" . \"id\" ) - 2 )"
+loco = "SELECT COUNT ( \"users\" . \"id\" ) - ? FROM \"users\""
+
+[[equivalent]]
+test = "arel__attributes__math__test_maximum_should_be_compatible_with_math_operator_2"
+key = "L62"
+dialect = "sqlite"
+reason = "redundant-parentheses+bind-vs-literal"
+rails = "( MAX ( \"users\" . \"id\" ) - 2 )"
+loco = "SELECT MAX ( \"users\" . \"id\" ) - ? FROM \"users\""
+
+[[equivalent]]
+test = "arel__attributes__math__test_minimum_should_be_compatible_with_math_operator_2"
+key = "L69"
+dialect = "sqlite"
+reason = "redundant-parentheses+bind-vs-literal"
+rails = "( MIN ( \"users\" . \"id\" ) - 2 )"
+loco = "SELECT MIN ( \"users\" . \"id\" ) - ? FROM \"users\""
+
+[[equivalent]]
+test = "arel__attributes__math__test_attribute_node_should_be_compatible_with_math_operator_2"
+key = "L76"
+dialect = "sqlite"
+reason = "redundant-parentheses+bind-vs-literal"
+rails = "( \"users\" . \"id\" & 2 )"
+loco = "SELECT \"users\" . \"id\" & ? FROM \"users\""
+
+[[equivalent]]
+test = "arel__attributes__math__test_count_should_be_compatible_with_math_operator_2"
+key = "L55"
+dialect = "sqlite"
+reason = "redundant-parentheses+bind-vs-literal"
+rails = "( COUNT ( \"users\" . \"id\" ) & 2 )"
+loco = "SELECT COUNT ( \"users\" . \"id\" ) & ? FROM \"users\""
+
+[[equivalent]]
+test = "arel__attributes__math__test_maximum_should_be_compatible_with_math_operator_2"
+key = "L62"
+dialect = "sqlite"
+reason = "redundant-parentheses+bind-vs-literal"
+rails = "( MAX ( \"users\" . \"id\" ) & 2 )"
+loco = "SELECT MAX ( \"users\" . \"id\" ) & ? FROM \"users\""
+
+[[equivalent]]
+test = "arel__attributes__math__test_minimum_should_be_compatible_with_math_operator_2"
+key = "L69"
+dialect = "sqlite"
+reason = "redundant-parentheses+bind-vs-literal"
+rails = "( MIN ( \"users\" . \"id\" ) & 2 )"
+loco = "SELECT MIN ( \"users\" . \"id\" ) & ? FROM \"users\""
+
+[[equivalent]]
+test = "arel__attributes__math__test_attribute_node_should_be_compatible_with_math_operator_2"
+key = "L76"
+dialect = "sqlite"
+reason = "redundant-parentheses+bind-vs-literal"
+rails = "( \"users\" . \"id\" | 2 )"
+loco = "SELECT \"users\" . \"id\" | ? FROM \"users\""
+
+[[equivalent]]
+test = "arel__attributes__math__test_count_should_be_compatible_with_math_operator_2"
+key = "L55"
+dialect = "sqlite"
+reason = "redundant-parentheses+bind-vs-literal"
+rails = "( COUNT ( \"users\" . \"id\" ) | 2 )"
+loco = "SELECT COUNT ( \"users\" . \"id\" ) | ? FROM \"users\""
+
+[[equivalent]]
+test = "arel__attributes__math__test_maximum_should_be_compatible_with_math_operator_2"
+key = "L62"
+dialect = "sqlite"
+reason = "redundant-parentheses+bind-vs-literal"
+rails = "( MAX ( \"users\" . \"id\" ) | 2 )"
+loco = "SELECT MAX ( \"users\" . \"id\" ) | ? FROM \"users\""
+
+[[equivalent]]
+test = "arel__attributes__math__test_minimum_should_be_compatible_with_math_operator_2"
+key = "L69"
+dialect = "sqlite"
+reason = "redundant-parentheses+bind-vs-literal"
+rails = "( MIN ( \"users\" . \"id\" ) | 2 )"
+loco = "SELECT MIN ( \"users\" . \"id\" ) | ? FROM \"users\""
+
+[[equivalent]]
+test = "arel__attributes__math__test_attribute_node_should_be_compatible_with_math_operator_2"
+key = "L76#5"
+dialect = "sqlite"
+reason = "redundant-parentheses+bind-vs-literal"
+rails = "( \"users\" . \"id\" < < 2 )"
+loco = "SELECT \"users\" . \"id\" < < ? FROM \"users\""
+
+[[equivalent]]
+test = "arel__attributes__math__test_count_should_be_compatible_with_math_operator_2"
+key = "L55#5"
+dialect = "sqlite"
+reason = "redundant-parentheses+bind-vs-literal"
+rails = "( COUNT ( \"users\" . \"id\" ) < < 2 )"
+loco = "SELECT COUNT ( \"users\" . \"id\" ) < < ? FROM \"users\""
+
+[[equivalent]]
+test = "arel__attributes__math__test_maximum_should_be_compatible_with_math_operator_2"
+key = "L62#5"
+dialect = "sqlite"
+reason = "redundant-parentheses+bind-vs-literal"
+rails = "( MAX ( \"users\" . \"id\" ) < < 2 )"
+loco = "SELECT MAX ( \"users\" . \"id\" ) < < ? FROM \"users\""
+
+[[equivalent]]
+test = "arel__attributes__math__test_minimum_should_be_compatible_with_math_operator_2"
+key = "L69#5"
+dialect = "sqlite"
+reason = "redundant-parentheses+bind-vs-literal"
+rails = "( MIN ( \"users\" . \"id\" ) < < 2 )"
+loco = "SELECT MIN ( \"users\" . \"id\" ) < < ? FROM \"users\""
+
+[[equivalent]]
+test = "arel__attributes__math__test_attribute_node_should_be_compatible_with_math_operator_2"
+key = "L76#6"
+dialect = "sqlite"
+reason = "redundant-parentheses+bind-vs-literal"
+rails = "( \"users\" . \"id\" > > 2 )"
+loco = "SELECT \"users\" . \"id\" > > ? FROM \"users\""
+
+[[equivalent]]
+test = "arel__attributes__math__test_count_should_be_compatible_with_math_operator_2"
+key = "L55#6"
+dialect = "sqlite"
+reason = "redundant-parentheses+bind-vs-literal"
+rails = "( COUNT ( \"users\" . \"id\" ) > > 2 )"
+loco = "SELECT COUNT ( \"users\" . \"id\" ) > > ? FROM \"users\""
+
+[[equivalent]]
+test = "arel__attributes__math__test_maximum_should_be_compatible_with_math_operator_2"
+key = "L62#6"
+dialect = "sqlite"
+reason = "redundant-parentheses+bind-vs-literal"
+rails = "( MAX ( \"users\" . \"id\" ) > > 2 )"
+loco = "SELECT MAX ( \"users\" . \"id\" ) > > ? FROM \"users\""
+
+[[equivalent]]
+test = "arel__attributes__math__test_minimum_should_be_compatible_with_math_operator_2"
+key = "L69#6"
+dialect = "sqlite"
+reason = "redundant-parentheses+bind-vs-literal"
+rails = "( MIN ( \"users\" . \"id\" ) > > 2 )"
+loco = "SELECT MIN ( \"users\" . \"id\" ) > > ? FROM \"users\""
+
+[[equivalent]]
+test = "arel__attributes__attribute__test_average_should_generate_the_proper_sql"
+key = "L321"
+dialect = "postgres"
+reason = "result-type-cast"
+rails = "SELECT AVG ( \"users\" . \"id\" ) FROM \"users\""
+loco = "SELECT CAST ( AVG ( \"users\" . \"id\" ) AS DOUBLE PRECISION ) FROM \"users\""
+
+[[equivalent]]
+test = "arel__attributes__attribute__test_does_not_match_all_should_generate_ands_in_sql"
+key = "L556"
+dialect = "postgres"
+reason = "redundant-parentheses+bind-vs-literal"
+rails = "SELECT \"users\" . \"id\" FROM \"users\" WHERE ( \"users\" . \"name\" NOT ILIKE '%chunky%' AND \"users\" . \"name\" NOT ILIKE '%bacon%' )"
+loco = "SELECT \"users\" . \"id\" FROM \"users\" WHERE ( \"users\" . \"name\" NOT ILIKE ? ) AND ( \"users\" . \"name\" NOT ILIKE ? )"
+
+[[equivalent]]
+test = "arel__attributes__attribute__test_does_not_match_any_should_generate_ors_in_sql"
+key = "L540"
+dialect = "postgres"
+reason = "redundant-parentheses+bind-vs-literal"
+rails = "SELECT \"users\" . \"id\" FROM \"users\" WHERE ( \"users\" . \"name\" NOT ILIKE '%chunky%' OR \"users\" . \"name\" NOT ILIKE '%bacon%' )"
+loco = "SELECT \"users\" . \"id\" FROM \"users\" WHERE ( \"users\" . \"name\" NOT ILIKE ? ) OR ( \"users\" . \"name\" NOT ILIKE ? )"
+
+[[equivalent]]
+test = "arel__attributes__attribute__test_does_not_match_should_generate_not_like_in_sql"
+key = "L524"
+dialect = "postgres"
+reason = "bind-vs-literal"
+rails = "SELECT \"users\" . \"id\" FROM \"users\" WHERE \"users\" . \"name\" NOT ILIKE '%bacon%'"
+loco = "SELECT \"users\" . \"id\" FROM \"users\" WHERE \"users\" . \"name\" NOT ILIKE ?"
+
+[[equivalent]]
+test = "arel__attributes__attribute__test_matches_all_should_generate_ands_in_sql"
+key = "L508"
+dialect = "postgres"
+reason = "redundant-parentheses+bind-vs-literal"
+rails = "SELECT \"users\" . \"id\" FROM \"users\" WHERE ( \"users\" . \"name\" ILIKE '%chunky%' AND \"users\" . \"name\" ILIKE '%bacon%' )"
+loco = "SELECT \"users\" . \"id\" FROM \"users\" WHERE ( \"users\" . \"name\" ILIKE ? ) AND ( \"users\" . \"name\" ILIKE ? )"
+
+[[equivalent]]
+test = "arel__attributes__attribute__test_matches_any_should_generate_ors_in_sql"
+key = "L492"
+dialect = "postgres"
+reason = "redundant-parentheses+bind-vs-literal"
+rails = "SELECT \"users\" . \"id\" FROM \"users\" WHERE ( \"users\" . \"name\" ILIKE '%chunky%' OR \"users\" . \"name\" ILIKE '%bacon%' )"
+loco = "SELECT \"users\" . \"id\" FROM \"users\" WHERE ( \"users\" . \"name\" ILIKE ? ) OR ( \"users\" . \"name\" ILIKE ? )"
+
+[[equivalent]]
+test = "arel__attributes__attribute__test_matches_should_generate_like_in_sql"
+key = "L476"
+dialect = "postgres"
+reason = "bind-vs-literal"
+rails = "SELECT \"users\" . \"id\" FROM \"users\" WHERE \"users\" . \"name\" ILIKE '%bacon%'"
+loco = "SELECT \"users\" . \"id\" FROM \"users\" WHERE \"users\" . \"name\" ILIKE ?"
+
+[[equivalent]]
+test = "arel__attributes__attribute__test_sum_should_generate_the_proper_sql"
+key = "L369"
+dialect = "postgres"
+reason = "result-type-cast"
+rails = "SELECT SUM ( \"users\" . \"id\" ) FROM \"users\""
+loco = "SELECT CAST ( SUM ( \"users\" . \"id\" ) AS BIGINT ) FROM \"users\""
+
+[[equivalent]]
+test = "arel__attributes__math__test_attribute_node_should_be_compatible_with_math_operator"
+key = "L39"
+dialect = "postgres"
+reason = "bind-vs-literal"
+rails = "\"users\" . \"id\" * 2"
+loco = "SELECT \"users\" . \"id\" * ? FROM \"users\""
+
+[[equivalent]]
+test = "arel__attributes__math__test_attribute_node_should_be_compatible_with_math_operator_2"
+key = "L76"
+dialect = "postgres"
+reason = "redundant-parentheses+bind-vs-literal"
+rails = "( \"users\" . \"id\" + 2 )"
+loco = "SELECT \"users\" . \"id\" + ? FROM \"users\""
+
+[[equivalent]]
+test = "arel__attributes__math__test_count_should_be_compatible_with_math_operator_2"
+key = "L55"
+dialect = "postgres"
+reason = "redundant-parentheses+bind-vs-literal"
+rails = "( COUNT ( \"users\" . \"id\" ) + 2 )"
+loco = "SELECT COUNT ( \"users\" . \"id\" ) + ? FROM \"users\""
+
+[[equivalent]]
+test = "arel__attributes__math__test_maximum_should_be_compatible_with_math_operator_2"
+key = "L62"
+dialect = "postgres"
+reason = "redundant-parentheses+bind-vs-literal"
+rails = "( MAX ( \"users\" . \"id\" ) + 2 )"
+loco = "SELECT MAX ( \"users\" . \"id\" ) + ? FROM \"users\""
+
+[[equivalent]]
+test = "arel__attributes__math__test_minimum_should_be_compatible_with_math_operator_2"
+key = "L69"
+dialect = "postgres"
+reason = "redundant-parentheses+bind-vs-literal"
+rails = "( MIN ( \"users\" . \"id\" ) + 2 )"
+loco = "SELECT MIN ( \"users\" . \"id\" ) + ? FROM \"users\""
+
+[[equivalent]]
+test = "arel__delete_manager__test_handles_limit_properly"
+key = "L13"
+dialect = "postgres"
+reason = "redundant-parentheses+bind-vs-literal"
+rails = "DELETE FROM \"users\" WHERE ( \"users\" . \"id\" ) IN ( SELECT \"users\" . \"id\" FROM \"users\" LIMIT 10 )"
+loco = "DELETE FROM \"users\" WHERE \"users\" . \"id\" IN ( SELECT \"users\" . \"id\" FROM \"users\" LIMIT ? )"
+
+[[equivalent]]
+test = "arel__insert_manager__test_combo_combines_columns_and_values_list_in_order"
+key = "L209"
+dialect = "postgres"
+reason = "bind-vs-literal"
+rails = "INSERT INTO \"users\" ( \"id\" , \"name\" ) VALUES ( 1 , 'aaron' ) , ( 2 , 'david' )"
+loco = "INSERT INTO \"users\" ( \"id\" , \"name\" ) VALUES ( ? , ? ) , ( ? , ? )"
+
+[[equivalent]]
+test = "arel__nodes__filter__test_filter_over_should_reference_the_window_definition_by_name"
+key = "L29"
+dialect = "postgres"
+reason = "bind-vs-literal"
+rails = "COUNT ( \"users\" . \"id\" ) FILTER ( WHERE \"users\" . \"income\" >= 40000 ) OVER ( PARTITION BY \"users\" . \"year\" )"
+loco = "SELECT COUNT ( \"users\" . \"id\" ) FILTER ( WHERE \"users\" . \"income\" >= ? ) OVER ( PARTITION BY \"users\" . \"year\" ) FROM \"users\""
+
+[[equivalent]]
+test = "arel__nodes__filter__test_filter_should_add_filter_to_expression"
+key = "L11"
+dialect = "postgres"
+reason = "bind-vs-literal"
+rails = "COUNT ( \"users\" . \"id\" ) FILTER ( WHERE \"users\" . \"income\" >= 40000 )"
+loco = "SELECT COUNT ( \"users\" . \"id\" ) FILTER ( WHERE \"users\" . \"income\" >= ? ) FROM \"users\""
+
+[[equivalent]]
+test = "arel__nodes__over__test_with_expression_should_use_definition_in_sub_expression"
+key = "L46"
+dialect = "postgres"
+reason = "explicit-asc"
+rails = "COUNT ( \"users\" . \"id\" ) OVER ( ORDER BY \"users\" . \"foo\" )"
+loco = "SELECT COUNT ( \"users\" . \"id\" ) OVER ( ORDER BY \"users\" . \"foo\" ASC ) FROM \"users\""
+
+[[equivalent]]
+test = "arel__nodes__sum__test_order_should_order_the_sum"
+key = "L30"
+dialect = "postgres"
+reason = "result-type-cast+redundant-parentheses"
+rails = "SUM ( \"users\" . \"id\" ) DESC"
+loco = "SELECT CAST ( SUM ( \"users\" . \"id\" ) AS BIGINT ) FROM \"users\" ORDER BY CAST ( SUM ( \"users\" . \"id\" ) AS BIGINT ) DESC"
+
+[[equivalent]]
+test = "arel__select_manager__test_where_sql_handles_database_specific_statements"
+key = "L974"
+dialect = "postgres"
+reason = "redundant-parentheses+bind-vs-literal"
+rails = "\"users\" . \"id\" = 10 AND \"users\" . \"name\" ILIKE 'foo%'"
+loco = "SELECT \"users\" . \"id\" FROM \"users\" WHERE \"users\" . \"id\" = ? AND ( \"users\" . \"name\" ILIKE ? )"
+
+[[equivalent]]
+test = "arel__visitors__postgres__test_nodes_doesnotmatch_can_handle_escape"
+key = "L15"
+dialect = "postgres"
+reason = "bind-vs-literal"
+rails = "\"users\" . \"name\" NOT ILIKE 'foo!%' ESCAPE '!'"
+loco = "SELECT \"users\" . \"name\" NOT ILIKE ? ESCAPE ? FROM \"users\""
+
+[[equivalent]]
+test = "arel__visitors__postgres__test_nodes_doesnotmatch_should_know_how_to_visit"
+key = "L15"
+dialect = "postgres"
+reason = "bind-vs-literal"
+rails = "\"users\" . \"name\" NOT ILIKE 'foo%'"
+loco = "SELECT \"users\" . \"name\" NOT ILIKE ? FROM \"users\""
+
+[[equivalent]]
+test = "arel__visitors__postgres__test_nodes_isnotdistinctfrom_should_construct_a_valid_generic_sql_statement"
+key = "L15"
+dialect = "postgres"
+reason = "bind-vs-literal"
+rails = "\"users\" . \"name\" IS NOT DISTINCT FROM 'Aaron Patterson'"
+loco = "SELECT \"users\" . \"name\" IS NOT DISTINCT FROM ? FROM \"users\""
+
+[[equivalent]]
+test = "arel__visitors__postgres__test_nodes_matches_can_handle_escape"
+key = "L15"
+dialect = "postgres"
+reason = "bind-vs-literal"
+rails = "\"users\" . \"name\" ILIKE 'foo!%' ESCAPE '!'"
+loco = "SELECT \"users\" . \"name\" ILIKE ? ESCAPE ? FROM \"users\""
+
+[[equivalent]]
+test = "arel__visitors__postgres__test_nodes_matches_should_know_how_to_visit"
+key = "L15"
+dialect = "postgres"
+reason = "bind-vs-literal"
+rails = "\"users\" . \"name\" ILIKE 'foo%'"
+loco = "SELECT \"users\" . \"name\" ILIKE ? FROM \"users\""
+
+[[equivalent]]
+test = "arel__visitors__sqlite__test_nodes_isdistinctfrom_should_handle_nil"
+key = "L13"
+dialect = "postgres"
+reason = "bind-vs-literal"
+rails = "\"users\" . \"name\" IS DISTINCT FROM NULL"
+loco = "SELECT \"users\" . \"name\" IS DISTINCT FROM ? FROM \"users\""
+
+[[equivalent]]
+test = "arel__visitors__sqlite__test_nodes_isnotdistinctfrom_should_construct_a_valid_generic_sql_statement"
+key = "L13"
+dialect = "postgres"
+reason = "bind-vs-literal"
+rails = "\"users\" . \"name\" IS NOT DISTINCT FROM 'Aaron Patterson'"
+loco = "SELECT \"users\" . \"name\" IS NOT DISTINCT FROM ? FROM \"users\""
+
+[[equivalent]]
+test = "arel__visitors__sqlite__test_nodes_isnotdistinctfrom_should_handle_nil"
+key = "L13"
+dialect = "postgres"
+reason = "bind-vs-literal"
+rails = "\"users\" . \"name\" IS NOT DISTINCT FROM NULL"
+loco = "SELECT \"users\" . \"name\" IS NOT DISTINCT FROM ? FROM \"users\""
+
+[[equivalent]]
+test = "arel__visitors__to_sql__test_the_to_sql_visitor_nodes_case_supports_extended_case_expressions"
+key = "L18"
+dialect = "postgres"
+reason = "redundant-parentheses+bind-vs-literal"
+rails = "CASE WHEN \"users\" . \"name\" IN ( 'foo' , 'bar' ) THEN 1 ELSE 0 END"
+loco = "SELECT ( CASE WHEN ( \"users\" . \"name\" IN ( ? , ? ) ) THEN ? ELSE ? END ) FROM \"users\""
+
+[[equivalent]]
+test = "arel__visitors__to_sql__test_the_to_sql_visitor_nodes_doesnotmatch_can_handle_escape"
+key = "L18"
+dialect = "postgres"
+reason = "bind-vs-literal"
+rails = "\"users\" . \"name\" NOT ILIKE 'foo!%' ESCAPE '!'"
+loco = "SELECT \"users\" . \"name\" NOT ILIKE ? ESCAPE ? FROM \"users\""
+
+[[equivalent]]
+test = "arel__visitors__to_sql__test_the_to_sql_visitor_nodes_doesnotmatch_should_know_how_to_visit"
+key = "L18"
+dialect = "postgres"
+reason = "bind-vs-literal"
+rails = "\"users\" . \"name\" NOT ILIKE 'foo%'"
+loco = "SELECT \"users\" . \"name\" NOT ILIKE ? FROM \"users\""
+
+[[equivalent]]
+test = "arel__visitors__to_sql__test_the_to_sql_visitor_nodes_isnotdistinctfrom_should_construct_a_valid_generic_sql_statement"
+key = "L18"
+dialect = "postgres"
+reason = "bind-vs-literal"
+rails = "\"users\" . \"name\" IS NOT DISTINCT FROM 'Aaron Patterson'"
+loco = "SELECT \"users\" . \"name\" IS NOT DISTINCT FROM ? FROM \"users\""
+
+[[equivalent]]
+test = "arel__visitors__to_sql__test_the_to_sql_visitor_nodes_isnotdistinctfrom_should_handle_nil"
+key = "L18"
+dialect = "postgres"
+reason = "bind-vs-literal"
+rails = "\"users\" . \"name\" IS NOT DISTINCT FROM NULL"
+loco = "SELECT \"users\" . \"name\" IS NOT DISTINCT FROM ? FROM \"users\""
+
+[[equivalent]]
+test = "arel__visitors__to_sql__test_the_to_sql_visitor_nodes_matches_can_handle_escape"
+key = "L18"
+dialect = "postgres"
+reason = "bind-vs-literal"
+rails = "\"users\" . \"name\" ILIKE 'foo!%' ESCAPE '!'"
+loco = "SELECT \"users\" . \"name\" ILIKE ? ESCAPE ? FROM \"users\""
+
+[[equivalent]]
+test = "arel__visitors__to_sql__test_the_to_sql_visitor_nodes_matches_should_know_how_to_visit"
+key = "L18"
+dialect = "postgres"
+reason = "bind-vs-literal"
+rails = "\"users\" . \"name\" ILIKE 'foo%'"
+loco = "SELECT \"users\" . \"name\" ILIKE ? FROM \"users\""
+
+[[equivalent]]
+test = "arel__attributes__math__test_attribute_node_should_be_compatible_with_math_operator"
+key = "L39"
+dialect = "postgres"
+reason = "bind-vs-literal"
+rails = "\"users\" . \"id\" / 2"
+loco = "SELECT \"users\" . \"id\" / ? FROM \"users\""
+
+[[equivalent]]
+test = "arel__attributes__math__test_attribute_node_should_be_compatible_with_math_operator_2"
+key = "L76"
+dialect = "postgres"
+reason = "redundant-parentheses+bind-vs-literal"
+rails = "( \"users\" . \"id\" - 2 )"
+loco = "SELECT \"users\" . \"id\" - ? FROM \"users\""
+
+[[equivalent]]
+test = "arel__attributes__math__test_count_should_be_compatible_with_math_operator_2"
+key = "L55"
+dialect = "postgres"
+reason = "redundant-parentheses+bind-vs-literal"
+rails = "( COUNT ( \"users\" . \"id\" ) - 2 )"
+loco = "SELECT COUNT ( \"users\" . \"id\" ) - ? FROM \"users\""
+
+[[equivalent]]
+test = "arel__attributes__math__test_maximum_should_be_compatible_with_math_operator_2"
+key = "L62"
+dialect = "postgres"
+reason = "redundant-parentheses+bind-vs-literal"
+rails = "( MAX ( \"users\" . \"id\" ) - 2 )"
+loco = "SELECT MAX ( \"users\" . \"id\" ) - ? FROM \"users\""
+
+[[equivalent]]
+test = "arel__attributes__math__test_minimum_should_be_compatible_with_math_operator_2"
+key = "L69"
+dialect = "postgres"
+reason = "redundant-parentheses+bind-vs-literal"
+rails = "( MIN ( \"users\" . \"id\" ) - 2 )"
+loco = "SELECT MIN ( \"users\" . \"id\" ) - ? FROM \"users\""
+
+[[equivalent]]
+test = "arel__attributes__math__test_attribute_node_should_be_compatible_with_math_operator_2"
+key = "L76"
+dialect = "postgres"
+reason = "redundant-parentheses+bind-vs-literal"
+rails = "( \"users\" . \"id\" & 2 )"
+loco = "SELECT \"users\" . \"id\" & ? FROM \"users\""
+
+[[equivalent]]
+test = "arel__attributes__math__test_count_should_be_compatible_with_math_operator_2"
+key = "L55"
+dialect = "postgres"
+reason = "redundant-parentheses+bind-vs-literal"
+rails = "( COUNT ( \"users\" . \"id\" ) & 2 )"
+loco = "SELECT COUNT ( \"users\" . \"id\" ) & ? FROM \"users\""
+
+[[equivalent]]
+test = "arel__attributes__math__test_maximum_should_be_compatible_with_math_operator_2"
+key = "L62"
+dialect = "postgres"
+reason = "redundant-parentheses+bind-vs-literal"
+rails = "( MAX ( \"users\" . \"id\" ) & 2 )"
+loco = "SELECT MAX ( \"users\" . \"id\" ) & ? FROM \"users\""
+
+[[equivalent]]
+test = "arel__attributes__math__test_minimum_should_be_compatible_with_math_operator_2"
+key = "L69"
+dialect = "postgres"
+reason = "redundant-parentheses+bind-vs-literal"
+rails = "( MIN ( \"users\" . \"id\" ) & 2 )"
+loco = "SELECT MIN ( \"users\" . \"id\" ) & ? FROM \"users\""
+
+[[equivalent]]
+test = "arel__attributes__math__test_attribute_node_should_be_compatible_with_math_operator_2"
+key = "L76"
+dialect = "postgres"
+reason = "redundant-parentheses+bind-vs-literal"
+rails = "( \"users\" . \"id\" | 2 )"
+loco = "SELECT \"users\" . \"id\" | ? FROM \"users\""
+
+[[equivalent]]
+test = "arel__attributes__math__test_count_should_be_compatible_with_math_operator_2"
+key = "L55"
+dialect = "postgres"
+reason = "redundant-parentheses+bind-vs-literal"
+rails = "( COUNT ( \"users\" . \"id\" ) | 2 )"
+loco = "SELECT COUNT ( \"users\" . \"id\" ) | ? FROM \"users\""
+
+[[equivalent]]
+test = "arel__attributes__math__test_maximum_should_be_compatible_with_math_operator_2"
+key = "L62"
+dialect = "postgres"
+reason = "redundant-parentheses+bind-vs-literal"
+rails = "( MAX ( \"users\" . \"id\" ) | 2 )"
+loco = "SELECT MAX ( \"users\" . \"id\" ) | ? FROM \"users\""
+
+[[equivalent]]
+test = "arel__attributes__math__test_minimum_should_be_compatible_with_math_operator_2"
+key = "L69"
+dialect = "postgres"
+reason = "redundant-parentheses+bind-vs-literal"
+rails = "( MIN ( \"users\" . \"id\" ) | 2 )"
+loco = "SELECT MIN ( \"users\" . \"id\" ) | ? FROM \"users\""
+
+[[equivalent]]
+test = "arel__attributes__math__test_attribute_node_should_be_compatible_with_math_operator_2"
+key = "L76#5"
+dialect = "postgres"
+reason = "redundant-parentheses+bind-vs-literal"
+rails = "( \"users\" . \"id\" < < 2 )"
+loco = "SELECT \"users\" . \"id\" < < ? FROM \"users\""
+
+[[equivalent]]
+test = "arel__attributes__math__test_count_should_be_compatible_with_math_operator_2"
+key = "L55#5"
+dialect = "postgres"
+reason = "redundant-parentheses+bind-vs-literal"
+rails = "( COUNT ( \"users\" . \"id\" ) < < 2 )"
+loco = "SELECT COUNT ( \"users\" . \"id\" ) < < ? FROM \"users\""
+
+[[equivalent]]
+test = "arel__attributes__math__test_maximum_should_be_compatible_with_math_operator_2"
+key = "L62#5"
+dialect = "postgres"
+reason = "redundant-parentheses+bind-vs-literal"
+rails = "( MAX ( \"users\" . \"id\" ) < < 2 )"
+loco = "SELECT MAX ( \"users\" . \"id\" ) < < ? FROM \"users\""
+
+[[equivalent]]
+test = "arel__attributes__math__test_minimum_should_be_compatible_with_math_operator_2"
+key = "L69#5"
+dialect = "postgres"
+reason = "redundant-parentheses+bind-vs-literal"
+rails = "( MIN ( \"users\" . \"id\" ) < < 2 )"
+loco = "SELECT MIN ( \"users\" . \"id\" ) < < ? FROM \"users\""
+
+[[equivalent]]
+test = "arel__attributes__math__test_attribute_node_should_be_compatible_with_math_operator_2"
+key = "L76#6"
+dialect = "postgres"
+reason = "redundant-parentheses+bind-vs-literal"
+rails = "( \"users\" . \"id\" > > 2 )"
+loco = "SELECT \"users\" . \"id\" > > ? FROM \"users\""
+
+[[equivalent]]
+test = "arel__attributes__math__test_count_should_be_compatible_with_math_operator_2"
+key = "L55#6"
+dialect = "postgres"
+reason = "redundant-parentheses+bind-vs-literal"
+rails = "( COUNT ( \"users\" . \"id\" ) > > 2 )"
+loco = "SELECT COUNT ( \"users\" . \"id\" ) > > ? FROM \"users\""
+
+[[equivalent]]
+test = "arel__attributes__math__test_maximum_should_be_compatible_with_math_operator_2"
+key = "L62#6"
+dialect = "postgres"
+reason = "redundant-parentheses+bind-vs-literal"
+rails = "( MAX ( \"users\" . \"id\" ) > > 2 )"
+loco = "SELECT MAX ( \"users\" . \"id\" ) > > ? FROM \"users\""
+
+[[equivalent]]
+test = "arel__attributes__math__test_minimum_should_be_compatible_with_math_operator_2"
+key = "L69#6"
+dialect = "postgres"
+reason = "redundant-parentheses+bind-vs-literal"
+rails = "( MIN ( \"users\" . \"id\" ) > > 2 )"
+loco = "SELECT MIN ( \"users\" . \"id\" ) > > ? FROM \"users\""
+
+[[equivalent]]
+test = "arel__insert_manager__test_insert_defaults_the_table"
+key = "L125"
+dialect = "postgres"
+reason = "bind-vs-literal"
+rails = "INSERT INTO \"users\" ( \"id\" , \"name\" ) VALUES ( 1 , 'aaron' )"
+loco = "INSERT INTO \"users\" ( \"id\" , \"name\" ) VALUES ( ? , ? )"
+
+[[equivalent]]
+test = "arel__insert_manager__test_insert_takes_a_list_of_lists"
+key = "L116"
+dialect = "postgres"
+reason = "bind-vs-literal"
+rails = "INSERT INTO \"users\" ( \"id\" , \"name\" ) VALUES ( 1 , 'aaron' )"
+loco = "INSERT INTO \"users\" ( \"id\" , \"name\" ) VALUES ( ? , ? )"

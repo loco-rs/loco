@@ -11,3 +11,31 @@ async fn arel__visitors__sqlite__test_does_not_support_locking() {
     let (_rows, sql) = capture(User::query().for_update().all(cx.db())).await;
     check_sql("L25", &sql);
 }
+
+#[tokio::test]
+async fn arel__visitors__sqlite__test_nodes_isnotdistinctfrom_should_construct_a_valid_generic_sql_statement(
+) {
+    let cx = Cx::arel().await;
+    let q = User::query().select(User::name.is_not_distinct_from("Aaron Patterson"));
+    let (rows, sql) = capture(q.all(cx.db())).await;
+    rows.expect("query");
+    check_sql("L13", &sql);
+}
+
+#[tokio::test]
+async fn arel__visitors__sqlite__test_nodes_isnotdistinctfrom_should_handle_nil() {
+    let cx = Cx::arel().await;
+    let q = User::query().select(User::name.is_not_distinct_from(None::<String>));
+    let (rows, sql) = capture(q.all(cx.db())).await;
+    rows.expect("query");
+    check_sql("L13", &sql);
+}
+
+#[tokio::test]
+async fn arel__visitors__sqlite__test_nodes_isdistinctfrom_should_handle_nil() {
+    let cx = Cx::arel().await;
+    let q = User::query().select(User::name.is_distinct_from(None::<String>));
+    let (rows, sql) = capture(q.all(cx.db())).await;
+    rows.expect("query");
+    check_sql("L13", &sql);
+}

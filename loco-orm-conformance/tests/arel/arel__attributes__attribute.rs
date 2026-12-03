@@ -2,7 +2,7 @@
 //! compares `to_sql`; a port runs the same query on the `FakeRecord` tables and
 //! compares the captured statement.
 
-use loco_orm_conformance::arel::User;
+use loco_orm_conformance::arel::{name_does_not_match, name_matches, User};
 use loco_orm_conformance::prelude::*;
 
 #[tokio::test]
@@ -399,4 +399,85 @@ async fn arel__attributes__attribute__test_not_eq_all_should_generate_ands_in_sq
     let (rows, sql) = capture(q.all(cx.db())).await;
     rows.expect("query");
     check_sql("L59", &sql);
+}
+
+// `matches` rows. Arel's `matches` is `ILIKE` on PostgreSQL and `LIKE` on SQLite;
+// loco-orm's `ilike` is the case-insensitive match on both.
+
+#[tokio::test]
+async fn arel__attributes__attribute__test_matches_should_generate_like_in_sql() {
+    let cx = Cx::arel().await;
+    let q = User::filter(name_matches("%bacon%")).select(User::id);
+    let (rows, sql) = capture(q.all(cx.db())).await;
+    rows.expect("query");
+    check_sql("L476", &sql);
+}
+
+#[tokio::test]
+async fn arel__attributes__attribute__test_matches_any_should_generate_ors_in_sql() {
+    let cx = Cx::arel().await;
+    let q = User::filter(Cond::any_of(["%chunky%", "%bacon%"].map(name_matches))).select(User::id);
+    let (rows, sql) = capture(q.all(cx.db())).await;
+    rows.expect("query");
+    check_sql("L492", &sql);
+}
+
+#[tokio::test]
+async fn arel__attributes__attribute__test_matches_all_should_generate_ands_in_sql() {
+    let cx = Cx::arel().await;
+    let q = User::filter(Cond::all_of(["%chunky%", "%bacon%"].map(name_matches))).select(User::id);
+    let (rows, sql) = capture(q.all(cx.db())).await;
+    rows.expect("query");
+    check_sql("L508", &sql);
+}
+
+#[tokio::test]
+async fn arel__attributes__attribute__test_does_not_match_should_generate_not_like_in_sql() {
+    let cx = Cx::arel().await;
+    let q = User::filter(name_does_not_match("%bacon%")).select(User::id);
+    let (rows, sql) = capture(q.all(cx.db())).await;
+    rows.expect("query");
+    check_sql("L524", &sql);
+}
+
+#[tokio::test]
+async fn arel__attributes__attribute__test_does_not_match_any_should_generate_ors_in_sql() {
+    let cx = Cx::arel().await;
+    let q = User::filter(Cond::any_of(
+        ["%chunky%", "%bacon%"].map(name_does_not_match),
+    ))
+    .select(User::id);
+    let (rows, sql) = capture(q.all(cx.db())).await;
+    rows.expect("query");
+    check_sql("L540", &sql);
+}
+
+#[tokio::test]
+async fn arel__attributes__attribute__test_does_not_match_all_should_generate_ands_in_sql() {
+    let cx = Cx::arel().await;
+    let q = User::filter(Cond::all_of(
+        ["%chunky%", "%bacon%"].map(name_does_not_match),
+    ))
+    .select(User::id);
+    let (rows, sql) = capture(q.all(cx.db())).await;
+    rows.expect("query");
+    check_sql("L556", &sql);
+}
+
+#[tokio::test]
+async fn arel__attributes__attribute__test_average_should_generate_the_proper_sql() {
+    let cx = Cx::arel().await;
+    let q = User::query().select(avg(User::id.raw()));
+    let (rows, sql) = capture(q.all(cx.db())).await;
+    rows.expect("query");
+    check_sql("L321", &sql);
+}
+
+#[tokio::test]
+async fn arel__attributes__attribute__test_sum_should_generate_the_proper_sql() {
+    let cx = Cx::arel().await;
+    let q = User::query().select(sum(User::id.raw()));
+    let (rows, sql) = capture(q.all(cx.db())).await;
+    rows.expect("query");
+    check_sql("L369", &sql);
 }

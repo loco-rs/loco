@@ -20,3 +20,12 @@ async fn arel__delete_manager__test_where_uses_where_values() {
     n.expect("delete");
     check_sql("L37", &sql);
 }
+
+#[tokio::test]
+async fn arel__delete_manager__test_handles_limit_properly() {
+    let cx = Cx::arel().await;
+    // A limited delete is a keyed `IN (SELECT id .. LIMIT n)`; the limit is bound.
+    let (n, sql) = capture(User::query().limit(10).delete_all(cx.db())).await;
+    n.expect("delete");
+    check_sql("L13", &sql);
+}

@@ -2,7 +2,7 @@
 //! Rails records the node alone, so a port puts it in a query and the oracle
 //! matches the fragment inside the captured statement.
 
-use loco_orm_conformance::arel::{Product, User};
+use loco_orm_conformance::arel::{name_does_not_match, name_matches, Product, User};
 use loco_orm_conformance::prelude::*;
 
 #[tokio::test]
@@ -216,4 +216,96 @@ async fn arel__visitors__to_sql__test_the_to_sql_visitor_nodes_notin_can_handle_
         rows.expect("query");
         check_sql("L18", &sql);
     }
+}
+
+#[tokio::test]
+async fn arel__visitors__to_sql__test_the_to_sql_visitor_nodes_isnotdistinctfrom_should_construct_a_valid_generic_sql_statement(
+) {
+    let cx = Cx::arel().await;
+    let q = User::query().select(User::name.is_not_distinct_from("Aaron Patterson"));
+    let (rows, sql) = capture(q.all(cx.db())).await;
+    rows.expect("query");
+    check_sql("L18", &sql);
+}
+
+#[tokio::test]
+async fn arel__visitors__to_sql__test_the_to_sql_visitor_nodes_isnotdistinctfrom_should_handle_nil()
+{
+    let cx = Cx::arel().await;
+    let q = User::query().select(User::name.is_not_distinct_from(None::<String>));
+    let (rows, sql) = capture(q.all(cx.db())).await;
+    rows.expect("query");
+    check_sql("L18", &sql);
+}
+
+#[tokio::test]
+async fn arel__visitors__to_sql__test_the_to_sql_visitor_nodes_matches_should_know_how_to_visit() {
+    let cx = Cx::arel().await;
+    let q = User::query().select(name_matches("foo%"));
+    let (rows, sql) = capture(q.all(cx.db())).await;
+    rows.expect("query");
+    check_sql("L18", &sql);
+}
+
+#[tokio::test]
+async fn arel__visitors__to_sql__test_the_to_sql_visitor_nodes_matches_can_handle_escape() {
+    let cx = Cx::arel().await;
+    let q = User::query().select(name_matches(LikePattern::new("foo!%").escape('!')));
+    let (rows, sql) = capture(q.all(cx.db())).await;
+    rows.expect("query");
+    check_sql("L18", &sql);
+}
+
+#[tokio::test]
+async fn arel__visitors__to_sql__test_the_to_sql_visitor_nodes_doesnotmatch_should_know_how_to_visit(
+) {
+    let cx = Cx::arel().await;
+    let q = User::query().select(name_does_not_match("foo%"));
+    let (rows, sql) = capture(q.all(cx.db())).await;
+    rows.expect("query");
+    check_sql("L18", &sql);
+}
+
+#[tokio::test]
+async fn arel__visitors__to_sql__test_the_to_sql_visitor_nodes_doesnotmatch_can_handle_escape() {
+    let cx = Cx::arel().await;
+    let q = User::query().select(name_does_not_match(LikePattern::new("foo!%").escape('!')));
+    let (rows, sql) = capture(q.all(cx.db())).await;
+    rows.expect("query");
+    check_sql("L18", &sql);
+}
+
+#[tokio::test]
+async fn arel__visitors__to_sql__test_the_to_sql_visitor_nodes_ordering_should_handle_nulls_last() {
+    let cx = Cx::arel().await;
+    let q = User::query()
+        .select(User::id)
+        .order_by(User::id.desc().nulls_last());
+    let (rows, sql) = capture(q.all(cx.db())).await;
+    rows.expect("query");
+    check_sql("L18", &sql);
+}
+
+#[tokio::test]
+async fn arel__visitors__to_sql__test_the_to_sql_visitor_nodes_infixoperation_should_handle_concatenation(
+) {
+    let cx = Cx::arel().await;
+    let q = User::query().select(concat((User::name, User::name)));
+    let (rows, sql) = capture(q.all(cx.db())).await;
+    rows.expect("query");
+    check_sql("L18", &sql);
+}
+
+#[tokio::test]
+async fn arel__visitors__to_sql__test_the_to_sql_visitor_nodes_case_supports_extended_case_expressions(
+) {
+    let cx = Cx::arel().await;
+    let q = User::query().select(
+        case()
+            .when(User::name.in_list(["foo", "bar"]), 1_i64)
+            .otherwise(0_i64),
+    );
+    let (rows, sql) = capture(q.all(cx.db())).await;
+    rows.expect("query");
+    check_sql("L18", &sql);
 }

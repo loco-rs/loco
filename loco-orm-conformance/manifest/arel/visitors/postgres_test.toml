@@ -359,9 +359,10 @@ area = "arel"
 ruby = "test_Nodes::InfixOperation should handle Contains"
 class = "Arel::Visitors::PostgresTest"
 kind = "it"
-status = "na(R12)"
-tags = ["t1e:was:port"]
+status = "port"
+tags = ["t1e:was:port", "pp:was:na(R12)"]
 dialects = ["postgres"]
+decision = "D66/D75: a jsonb `products.metadata @>` operand; the schema has no jsonb column, and an array bind is not a bind-vs-literal (GAPS-PP)"
 
 [[test]]
 id = "arel__visitors__postgres__test_nodes_infixoperation_should_handle_overlaps"
@@ -370,8 +371,8 @@ area = "arel"
 ruby = "test_Nodes::InfixOperation should handle Overlaps"
 class = "Arel::Visitors::PostgresTest"
 kind = "it"
-status = "na(R12)"
-tags = ["t1e:was:port", "g2:was:na(R12)", "pp:was:port"]
+status = "port"
+tags = ["t1e:was:port", "g2:was:na(R12)", "pp:was:port", "pp:was:na(R12)"]
 dialects = ["postgres"]
-decision = "D66: visitor output of an Arel `@>`/`&&` infix node, which has no typed builder in loco-orm"
+decision = "D75: `Vec<T>` columns have `overlaps`, so the row is expressible; the array bind is not a bind-vs-literal (GAPS-PP)"
 

@@ -1,7 +1,7 @@
 //! `arel/select_manager_test.rb`. Most rows project nothing (`SELECT FROM`) or
 //! `*`, which a typed query cannot spell; the ports here select a column.
 
-use loco_orm_conformance::arel::User;
+use loco_orm_conformance::arel::{name_matches, User};
 use loco_orm_conformance::prelude::*;
 
 #[tokio::test]
@@ -75,4 +75,14 @@ async fn arel__select_manager__test_order_has_order_attributes() {
     let (rows, sql) = capture(User::query().order_by(User::id.desc()).all(cx.db())).await;
     rows.expect("query");
     check_sql("L437", &sql);
+}
+
+#[tokio::test]
+async fn arel__select_manager__test_where_sql_handles_database_specific_statements() {
+    let cx = Cx::arel().await;
+    // `matches` is `ILIKE` on PostgreSQL and `LIKE` on SQLite; Rails switches the visitor.
+    let q = User::filter(User::id.eq(Id::<User>::new(10)) & name_matches("foo%")).select(User::id);
+    let (rows, sql) = capture(q.all(cx.db())).await;
+    rows.expect("query");
+    check_sql("L974", &sql);
 }
