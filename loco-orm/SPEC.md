@@ -697,6 +697,8 @@ impl<M: Model, S, L> Query<M, S, L> {
     pub fn union_all<S2, L2>(self, other: Query<M, S2, L2>) -> Query<M, M, L>;
     pub fn intersect<S2, L2>(self, other: Query<M, S2, L2>) -> Query<M, M, L>;
     pub fn except<S2, L2>(self, other: Query<M, S2, L2>) -> Query<M, M, L>;
+    //    Rendered bare (`a UNION b`) while the result has no clause of its own, and as
+    //    a derived table (`SELECT cols FROM (a UNION b) AS "t" …`) once it has (D79).
     // -- CTEs (§4.11, D71.7)
     pub fn with_cte<N, S2, L2>(self, cte: &Query<N, S2, L2>) -> Self;
     // -- inspection (D71.8)

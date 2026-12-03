@@ -333,6 +333,72 @@ async fn avg_math_checks(db: &Db) -> Result<()> {
     Ok(())
 }
 
+// -- 4: a set operation with nothing after it is the compound itself ----------------
+
+#[test]
+fn bare_union_snapshots() {
+    snap(
+        "union with no clause of its own",
+        |d| {
+            Item::filter(Item::price.lt(50))
+                .union(Item::filter(Item::price.gt(80)))
+                .to_sql(d)
+        },
+        r#"{ITEM} WHERE "q2_items"."price" < ? UNION {ITEM} WHERE "q2_items"."price" > ?"#,
+        r#"{ITEM} WHERE "q2_items"."price" < $1 UNION ({ITEM} WHERE "q2_items"."price" > $2)"#,
+    );
+    snap(
+        "a clause on the result needs the derived table",
+        |d| {
+            Item::filter(Item::price.lt(50))
+                .union_all(Item::filter(Item::price.gt(80)))
+                .order_by(Item::price.desc())
+                .to_sql(d)
+        },
+        r#"SELECT {COLS} FROM ({ITEM} WHERE "q2_items"."price" < ? UNION ALL {ITEM} WHERE "q2_items"."price" > ?) AS "q2_items" ORDER BY "q2_items"."price" DESC"#,
+        r#"SELECT {COLS} FROM ({ITEM} WHERE "q2_items"."price" < $1 UNION ALL ({ITEM} WHERE "q2_items"."price" > $2)) AS "q2_items" ORDER BY "q2_items"."price" DESC"#,
+    );
+    snap(
+        "a union as an arm of an intersect keeps its grouping",
+        |d| {
+            Item::filter(Item::price.lt(50))
+                .union(Item::filter(Item::price.gt(80)))
+                .intersect(Item::filter(Item::price.gt(60)))
+                .to_sql(d)
+        },
+        r#"SELECT * FROM ({ITEM} WHERE "q2_items"."price" < ? UNION {ITEM} WHERE "q2_items"."price" > ?) AS "__set0" INTERSECT {ITEM} WHERE "q2_items"."price" > ?"#,
+        r#"SELECT * FROM ({ITEM} WHERE "q2_items"."price" < $1 UNION ({ITEM} WHERE "q2_items"."price" > $2)) AS "__set0" INTERSECT ({ITEM} WHERE "q2_items"."price" > $3)"#,
+    );
+}
+
+async fn bare_union_checks(db: &Db) -> Result<()> {
+    let cheap = Item::filter(Item::price.lt(50));
+    let dear = Item::filter(Item::price.gt(80));
+    let mut ends: Vec<String> = cheap
+        .clone()
+        .union(dear.clone())
+        .all(db)
+        .await?
+        .into_iter()
+        .map(|item| item.name)
+        .collect();
+    ends.sort();
+    assert_eq!(ends, ["Coffee", "Tea"]);
+    // The same compound as a subquery, counted, and under an intersect.
+    assert_eq!(cheap.clone().union(dear.clone()).count(db).await?, 2);
+    let within =
+        Item::filter(Item::id.in_query(cheap.clone().union(dear.clone()).select(Item::id)));
+    assert_eq!(names(within, db).await?, ["Tea", "Coffee"]);
+    let both = cheap
+        .union(dear)
+        .intersect(Item::filter(Item::price.gt(60)))
+        .all(db)
+        .await?;
+    assert_eq!(both.len(), 1);
+    assert_eq!(both[0].name, "Coffee");
+    Ok(())
+}
+
 // -- both dialects ---------------------------------------------------------------
 
 async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
@@ -341,6 +407,7 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
     case_of_checks(db).await?;
     guide_case_of(db).await?;
     avg_math_checks(db).await?;
+    bare_union_checks(db).await?;
     Ok(())
 }
 

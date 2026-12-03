@@ -86,3 +86,21 @@ async fn arel__select_manager__test_where_sql_handles_database_specific_statemen
     rows.expect("query");
     check_sql("L974", &sql);
 }
+
+#[tokio::test]
+async fn arel__select_manager__test_union_should_union_two_managers() {
+    let cx = Cx::arel().await;
+    let q = User::filter(User::age.lt(18)).union(User::filter(User::age.gt(99)));
+    let (rows, sql) = capture(q.all(cx.db())).await;
+    rows.expect("query");
+    check_sql("L255", &sql);
+}
+
+#[tokio::test]
+async fn arel__select_manager__test_union_should_union_all() {
+    let cx = Cx::arel().await;
+    let q = User::filter(User::age.lt(18)).union_all(User::filter(User::age.gt(99)));
+    let (rows, sql) = capture(q.all(cx.db())).await;
+    rows.expect("query");
+    check_sql("L263", &sql);
+}

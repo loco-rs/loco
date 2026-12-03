@@ -1227,6 +1227,9 @@ let ids: Vec<Id<Author>> = Book::query()
 # Ok(()) }
 ```
 
+A combination used as it stands is the compound statement itself
+(`SELECT … UNION SELECT …`); once the result is filtered, ordered or limited it
+becomes a derived table (`SELECT … FROM (… UNION …) AS "books" ORDER BY …`).
 A side that has its own `order_by` or `limit` is kept intact (`SELECT * FROM (…)`),
 and `a.union(b).intersect(c)` reads left to right on both databases. A set
 operation cannot take a row lock or a bulk `delete_all`/`update_all`; those return

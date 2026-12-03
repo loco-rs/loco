@@ -1577,3 +1577,35 @@ dialect = "all"
 reason = "redundant-parentheses+result-type-cast+bind-vs-literal"
 rails = '(AVG("users"."id") - 2)'
 loco = 'SELECT CAST(AVG("users"."id") AS DOUBLE PRECISION) - ? FROM "users"'
+
+[[equivalent]]
+test = "arel__select_manager__test_union_should_union_two_managers"
+key = "L255"
+dialect = "sqlite"
+reason = "star-vs-columns+redundant-parentheses+bind-vs-literal"
+rails = '( SELECT * FROM "users" WHERE "users"."age" < 18 UNION SELECT * FROM "users" WHERE "users"."age" > 99 )'
+loco = 'SELECT "users"."id", "users"."name", "users"."bool", "users"."created_at", "users"."karma", "users"."income", "users"."first_name", "users"."last_name", "users"."age" FROM "users" WHERE "users"."age" < ? UNION SELECT "users"."id", "users"."name", "users"."bool", "users"."created_at", "users"."karma", "users"."income", "users"."first_name", "users"."last_name", "users"."age" FROM "users" WHERE "users"."age" > ?'
+
+[[equivalent]]
+test = "arel__select_manager__test_union_should_union_two_managers"
+key = "L255"
+dialect = "postgres"
+reason = "star-vs-columns+redundant-parentheses+bind-vs-literal"
+rails = '( SELECT * FROM "users" WHERE "users"."age" < 18 UNION SELECT * FROM "users" WHERE "users"."age" > 99 )'
+loco = 'SELECT "users"."id", "users"."name", "users"."bool", "users"."created_at", "users"."karma", "users"."income", "users"."first_name", "users"."last_name", "users"."age" FROM "users" WHERE "users"."age" < $1 UNION (SELECT "users"."id", "users"."name", "users"."bool", "users"."created_at", "users"."karma", "users"."income", "users"."first_name", "users"."last_name", "users"."age" FROM "users" WHERE "users"."age" > $2)'
+
+[[equivalent]]
+test = "arel__select_manager__test_union_should_union_all"
+key = "L263"
+dialect = "sqlite"
+reason = "star-vs-columns+redundant-parentheses+bind-vs-literal"
+rails = '( SELECT * FROM "users" WHERE "users"."age" < 18 UNION ALL SELECT * FROM "users" WHERE "users"."age" > 99 )'
+loco = 'SELECT "users"."id", "users"."name", "users"."bool", "users"."created_at", "users"."karma", "users"."income", "users"."first_name", "users"."last_name", "users"."age" FROM "users" WHERE "users"."age" < ? UNION ALL SELECT "users"."id", "users"."name", "users"."bool", "users"."created_at", "users"."karma", "users"."income", "users"."first_name", "users"."last_name", "users"."age" FROM "users" WHERE "users"."age" > ?'
+
+[[equivalent]]
+test = "arel__select_manager__test_union_should_union_all"
+key = "L263"
+dialect = "postgres"
+reason = "star-vs-columns+redundant-parentheses+bind-vs-literal"
+rails = '( SELECT * FROM "users" WHERE "users"."age" < 18 UNION ALL SELECT * FROM "users" WHERE "users"."age" > 99 )'
+loco = 'SELECT "users"."id", "users"."name", "users"."bool", "users"."created_at", "users"."karma", "users"."income", "users"."first_name", "users"."last_name", "users"."age" FROM "users" WHERE "users"."age" < $1 UNION ALL (SELECT "users"."id", "users"."name", "users"."bool", "users"."created_at", "users"."karma", "users"."income", "users"."first_name", "users"."last_name", "users"."age" FROM "users" WHERE "users"."age" > $2)'
