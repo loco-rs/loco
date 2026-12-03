@@ -315,38 +315,64 @@ pub fn contains(hay: &[Tok], needle: &[Tok]) -> bool {
 }
 
 /// Is the recorded SQL a fragment (a node that is not a whole statement)?
+///
+/// Leading parentheses are looked through: Arel wraps a set operation as
+/// `( SELECT … UNION SELECT … )`, a statement, and a grouping as
+/// `( a OR b )`, a fragment.
 #[must_use]
 pub fn is_fragment(toks: &[Tok]) -> bool {
+    let first = toks.iter().find(|t| !matches!(t, Tok::Op(o) if o == "("));
     !matches!(
-        toks.first(),
+        first,
         Some(Tok::Word(w)) if matches!(w.as_str(), "SELECT" | "INSERT" | "UPDATE" | "DELETE" | "WITH")
-    ) && !matches!(toks.first(), Some(Tok::Op(o)) if o == "(")
+    )
 }
 
 /// The closed list of §5.4 `equivalent` reasons, each with the structural check
 /// that must hold between the two token streams.
+///
+/// `reason` is one reason or several joined by `+`
+/// (`redundant-parentheses+bind-vs-literal`): the token-dropping reasons
+/// (parentheses, `AS`, `ASC`) are applied to both sides first, then
+/// `bind-vs-literal`, if named, compares what is left. With `fragment` set (an Arel
+/// node that is not a whole statement), the check holds when it holds against some
+/// contiguous run of `loco`. `None` when a reason is not on the list.
 #[must_use]
-pub fn reason_holds(reason: &str, rails: &[Tok], loco: &[Tok]) -> Option<bool> {
-    let without = |t: &[Tok], drop: &dyn Fn(&Tok) -> bool| -> Vec<Tok> {
-        t.iter().filter(|x| !drop(x)).cloned().collect()
+pub fn reason_holds(reason: &str, rails: &[Tok], loco: &[Tok], fragment: bool) -> Option<bool> {
+    let mut drop_paren = false;
+    let mut drop_words: Vec<&str> = Vec::new();
+    let mut bind = false;
+    for r in reason.split('+') {
+        match r.trim() {
+            "redundant-parentheses" => drop_paren = true,
+            "explicit-as" => drop_words.push("AS"),
+            "explicit-asc" => drop_words.push("ASC"),
+            "bind-vs-literal" => bind = true,
+            _ => return None,
+        }
+    }
+    let keep = |t: &&Tok| match t {
+        Tok::Op(o) => !(drop_paren && (o == "(" || o == ")")),
+        Tok::Word(w) => !drop_words.contains(&w.as_str()),
+        _ => true,
     };
-    let word = |w: &'static str| move |t: &Tok| matches!(t, Tok::Word(x) if x == w);
-    Some(match reason {
-        "redundant-parentheses" => {
-            let paren = |t: &Tok| matches!(t, Tok::Op(o) if o == "(" || o == ")");
-            without(rails, &paren) == without(loco, &paren)
+    let r: Vec<Tok> = rails.iter().filter(keep).cloned().collect();
+    let l: Vec<Tok> = loco.iter().filter(keep).cloned().collect();
+    let same = |a: &[Tok], b: &[Tok]| {
+        if bind {
+            a.len() == b.len()
+                && a.iter().zip(b).any(|(x, y)| x != y)
+                && a.iter()
+                    .zip(b)
+                    .all(|(x, y)| x == y || (*y == Tok::Placeholder && x.is_literal()))
+        } else {
+            a == b
         }
-        "explicit-as" => without(rails, &word("AS")) == without(loco, &word("AS")),
-        "explicit-asc" => without(rails, &word("ASC")) == without(loco, &word("ASC")),
-        "bind-vs-literal" => {
-            rails.len() == loco.len()
-                && rails.iter().zip(loco).any(|(r, l)| r != l)
-                && rails
-                    .iter()
-                    .zip(loco)
-                    .all(|(r, l)| r == l || (*l == Tok::Placeholder && r.is_literal()))
-        }
-        _ => return None,
+    };
+    Some(if fragment {
+        !r.is_empty() && l.windows(r.len()).any(|w| same(&r, w))
+    } else {
+        same(&r, &l)
     })
 }
 
@@ -365,7 +391,23 @@ mod tests {
     fn bind_vs_literal() {
         let r = tokens("SELECT \"u\".\"id\" FROM \"u\" WHERE \"u\".\"id\" > 10");
         let l = tokens("SELECT \"u\".\"id\" FROM \"u\" WHERE \"u\".\"id\" > $1");
-        assert_eq!(reason_holds("bind-vs-literal", &r, &l), Some(true));
-        assert_eq!(reason_holds("explicit-asc", &r, &l), Some(false));
+        assert_eq!(reason_holds("bind-vs-literal", &r, &l, false), Some(true));
+        assert_eq!(reason_holds("explicit-asc", &r, &l, false), Some(false));
+        assert_eq!(reason_holds("no-such-reason", &r, &l, false), None);
+    }
+
+    #[test]
+    fn composed_reasons_and_fragments() {
+        let r = tokens("(\"u\".\"id\" < 1 OR \"u\".\"id\" > 3)");
+        let l = tokens("SELECT \"u\".\"id\" FROM \"u\" WHERE \"u\".\"id\" < ? OR \"u\".\"id\" > ?");
+        let both = "redundant-parentheses+bind-vs-literal";
+        assert_eq!(reason_holds(both, &r, &l, true), Some(true));
+        assert_eq!(reason_holds("bind-vs-literal", &r, &l, true), Some(false));
+        assert_eq!(reason_holds(both, &r, &l, false), Some(false));
+        let other =
+            tokens("SELECT \"u\".\"id\" FROM \"u\" WHERE \"u\".\"id\" < ? OR \"u\".\"id\" >= ?");
+        assert_eq!(reason_holds(both, &r, &other, true), Some(false));
+        assert!(is_fragment(&r));
+        assert!(!is_fragment(&tokens("( SELECT 1 UNION SELECT 2 )")));
     }
 }

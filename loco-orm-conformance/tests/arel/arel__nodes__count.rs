@@ -1,0 +1,18 @@
+//! `arel/nodes/count_test.rb`: `Nodes::Count` compiled on its own. A port puts the
+//! count in a `HAVING` and compares the recorded fragment.
+
+use loco_orm_conformance::arel::User;
+use loco_orm_conformance::prelude::*;
+
+#[tokio::test]
+async fn arel__nodes__count__test_eq_should_compare_the_count() {
+    let cx = Cx::arel().await;
+    let q = User::query()
+        .group_by(User::id)
+        .having(count_of(User::id).eq(2_i64))
+        .select(User::id);
+    let (rows, sql) = capture(q.all(cx.db())).await;
+    rows.expect("query");
+    // `COUNT("users"."id") = 2` inside `HAVING`; the 2 is bound.
+    check_sql("L18", &sql);
+}

@@ -10,7 +10,7 @@ mod arel__attributes {}
 /// `arel/attributes/attribute_test.rb`: 128 manifest rows, 82 `port`.
 mod arel__attributes__attribute;
 /// `arel/attributes/math_test.rb`: 10 manifest rows, 10 `port`.
-mod arel__attributes__math {}
+mod arel__attributes__math;
 /// `arel/collectors/bind_test.rb`: 1 manifest rows, 0 `port`.
 mod arel__collectors__bind {}
 /// `arel/collectors/composite_test.rb`: 2 manifest rows, 0 `port`.
@@ -22,7 +22,7 @@ mod arel__collectors__substitute_bind_collector {}
 /// `arel/crud_test.rb`: 3 manifest rows, 0 `port`.
 mod arel__crud {}
 /// `arel/delete_manager_test.rb`: 5 manifest rows, 3 `port`.
-mod arel__delete_manager {}
+mod arel__delete_manager;
 /// `arel/factory_methods_test.rb`: 11 manifest rows, 0 `port`.
 mod arel__factory_methods {}
 /// `arel/insert_manager_test.rb`: 19 manifest rows, 8 `port`.
@@ -50,7 +50,7 @@ mod arel__nodes__casted {}
 /// `arel/nodes/comment_test.rb`: 2 manifest rows, 0 `port`.
 mod arel__nodes__comment {}
 /// `arel/nodes/count_test.rb`: 4 manifest rows, 2 `port`.
-mod arel__nodes__count {}
+mod arel__nodes__count;
 /// `arel/nodes/cte_test.rb`: 4 manifest rows, 0 `port`.
 mod arel__nodes__cte {}
 /// `arel/nodes/delete_statement_test.rb`: 3 manifest rows, 0 `port`.
@@ -106,11 +106,11 @@ mod arel__nodes__update_statement {}
 /// `arel/nodes/window_test.rb`: 6 manifest rows, 0 `port`.
 mod arel__nodes__window {}
 /// `arel/select_manager_test.rb`: 113 manifest rows, 40 `port`.
-mod arel__select_manager {}
+mod arel__select_manager;
 /// `arel/table_test.rb`: 25 manifest rows, 6 `port`.
 mod arel__table {}
 /// `arel/update_manager_test.rb`: 16 manifest rows, 3 `port`.
-mod arel__update_manager {}
+mod arel__update_manager;
 /// `arel/visitors/dispatch_contamination_test.rb`: 2 manifest rows, 0 `port`.
 mod arel__visitors__dispatch_contamination {}
 /// `arel/visitors/dot_test.rb`: 20 manifest rows, 0 `port`.
@@ -118,8 +118,8 @@ mod arel__visitors__dot {}
 /// `arel/visitors/mysql_test.rb`: 22 manifest rows, 0 `port`.
 mod arel__visitors__mysql {}
 /// `arel/visitors/postgres_test.rb`: 38 manifest rows, 12 `port`.
-mod arel__visitors__postgres {}
+mod arel__visitors__postgres;
 /// `arel/visitors/sqlite_test.rb`: 7 manifest rows, 5 `port`.
 mod arel__visitors__sqlite {}
 /// `arel/visitors/to_sql_test.rb`: 131 manifest rows, 51 `port`.
-mod arel__visitors__to_sql {}
+mod arel__visitors__to_sql;

@@ -57,3 +57,71 @@ async fn arel__attributes__attribute__test_gt_should_generate_in_sql() {
     // Rails inlines `10`; loco-orm binds it (sql-equivalences.toml: bind-vs-literal).
     check_sql("L75", &sql);
 }
+
+#[tokio::test]
+async fn arel__attributes__attribute__test_desc_should_generate_desc_in_sql() {
+    let cx = Cx::arel().await;
+    let q = User::query().order_by(User::id.desc()).select(User::id);
+    let (rows, sql) = capture(q.all(cx.db())).await;
+    rows.expect("query");
+    check_sql("L1079", &sql);
+}
+
+#[tokio::test]
+async fn arel__attributes__attribute__test_in_should_generate_in_in_sql() {
+    let cx = Cx::arel().await;
+    let ids = [1, 2, 3].map(Id::<User>::new);
+    let q = User::filter(User::id.in_list(ids)).select(User::id);
+    let (rows, sql) = capture(q.all(cx.db())).await;
+    rows.expect("query");
+    check_sql("L762", &sql);
+}
+
+#[tokio::test]
+async fn arel__attributes__attribute__test_lteq_any_should_generate_ors_in_sql() {
+    let cx = Cx::arel().await;
+    let any = Cond::any_of([1, 2].map(|n| User::id.le(Id::<User>::new(n))));
+    let (rows, sql) = capture(User::filter(any).select(User::id).all(cx.db())).await;
+    rows.expect("query");
+    // Rails wraps the ORs in parentheses and inlines the bounds.
+    check_sql("L290", &sql);
+}
+
+#[tokio::test]
+async fn arel__attributes__attribute__test_lteq_all_should_generate_ands_in_sql() {
+    let cx = Cx::arel().await;
+    let all = User::id.le(Id::<User>::new(1)) & User::id.le(Id::<User>::new(2));
+    let (rows, sql) = capture(User::filter(all).select(User::id).all(cx.db())).await;
+    rows.expect("query");
+    check_sql("L306", &sql);
+}
+
+#[tokio::test]
+async fn arel__attributes__attribute__test_not_in_can_be_constructed_with_a_union() {
+    let cx = Cx::arel().await;
+    let union = User::query()
+        .select(User::id)
+        .union(User::query().select(User::id));
+    let q = User::filter(User::id.in_query(union)).select(User::id);
+    let (rows, sql) = capture(q.all(cx.db())).await;
+    rows.expect("query");
+    // Rails records only the predicate, with the union in doubled parentheses.
+    check_sql("L965", &sql);
+}
+
+#[tokio::test]
+async fn arel__attributes__attribute__test_gt_should_accept_various_data_types() {
+    let cx = Cx::arel().await;
+    let by_name = User::filter(User::name.gt("fake_name")).select(User::id);
+    let (rows, sql) = capture(by_name.all(cx.db())).await;
+    rows.expect("query");
+    check_sql("L95", &sql);
+
+    let day = Date::from_ymd_opt(2026, 12, 2).expect("date");
+    let q = User::filter(User::name.gt("fake_name"))
+        .filter(User::created_at.gt(day))
+        .select(User::id);
+    let (rows, sql) = capture(q.all(cx.db())).await;
+    rows.expect("query");
+    check_sql("L99", &sql);
+}

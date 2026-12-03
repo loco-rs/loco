@@ -1,0 +1,43 @@
+//! `arel/select_manager_test.rb`. Most rows project nothing (`SELECT FROM`) or
+//! `*`, which a typed query cannot spell; the ports here select a column.
+
+use loco_orm_conformance::arel::User;
+use loco_orm_conformance::prelude::*;
+
+#[tokio::test]
+async fn arel__select_manager__test_from_makes_sql() {
+    let cx = Cx::arel().await;
+    let (rows, sql) = capture(User::query().select(User::id).all(cx.db())).await;
+    rows.expect("query");
+    check_sql("L1158", &sql);
+}
+
+#[tokio::test]
+async fn arel__select_manager__test_take_knows_take() {
+    let cx = Cx::arel().await;
+    let q = User::filter(User::id.eq(Id::<User>::new(1)))
+        .limit(1)
+        .select(User::id);
+    let (rows, sql) = capture(q.all(cx.db())).await;
+    rows.expect("query");
+    // Both the id and the LIMIT are bound.
+    check_sql("L1107", &sql);
+}
+
+#[tokio::test]
+async fn arel__select_manager__test_where_knows_where() {
+    let cx = Cx::arel().await;
+    let q = User::filter(User::id.eq(Id::<User>::new(1))).select(User::id);
+    let (rows, sql) = capture(q.all(cx.db())).await;
+    rows.expect("query");
+    check_sql("L1136", &sql);
+}
+
+#[tokio::test]
+async fn arel__select_manager__test_delete_copies_where() {
+    let cx = Cx::arel().await;
+    let q = User::filter(User::id.eq(Id::<User>::new(10)));
+    let (n, sql) = capture(q.delete_all(cx.db())).await;
+    n.expect("delete");
+    check_sql("L942", &sql);
+}

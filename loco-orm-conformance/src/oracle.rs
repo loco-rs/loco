@@ -329,6 +329,17 @@ pub fn begin(id: &str, dialect: Dialect) {
                 .collect();
             match named.as_slice() {
                 [one] => (**one).clone(),
+                // An Arel `#{…}` template (`math_test.rb`'s `[:*, :/].each`) expands
+                // to one Rails test per value, all declared on this line: the row
+                // serves their compiles in order, so `"L25"` is the first value's
+                // and the next `"L25"` the second's.
+                [] if arel && row.ruby.contains("#{") => {
+                    let compiles: Vec<Value> = many
+                        .iter()
+                        .flat_map(|t| t["compiles"].as_array().cloned().unwrap_or_default())
+                        .collect();
+                    json!({ "line": row.line, "compiles": compiles })
+                }
                 _ => panic!(
                     "oracle: {} trace tests on line {} of {} and none singled out by `{}` \
                      (a dynamic template; see PORTING.md)",
@@ -784,6 +795,16 @@ pub fn check_sql(key: &str, sql: &Sql) {
             let msg = format!("Rails raised {} on this dialect", d["error"]);
             return skip(st, key, &msg);
         };
+        if s.trim().is_empty() && !perturb_on() {
+            // Arel's SQLite visitor drops a `Lock` node; loco-orm refuses the lock
+            // instead (`Error::Unsupported`), so there is nothing to compare.
+            // Perturbed, the empty text is corrupted like any other and must fail.
+            return skip(
+                st,
+                key,
+                "Rails renders this node as nothing on this dialect",
+            );
+        }
         vec![s.to_owned()]
     } else {
         if a["statements_volatile"] == Value::Bool(true) {
@@ -888,7 +909,7 @@ fn mode(st: &State, key: &str, rails: &str, loco: &str) -> Result<Mode, String> 
             && e.rails == r
             && e.loco == l
         {
-            return match sql::reason_holds(&e.reason, &r, &l) {
+            return match sql::reason_holds(&e.reason, &r, &l, st.arel && sql::is_fragment(&r)) {
                 Some(true) => Ok(Mode::Equivalent(e.reason.clone())),
                 Some(false) => Err(format!(
                     "sql-equivalences.toml entry for {key} claims `{}`, which does not hold\n",

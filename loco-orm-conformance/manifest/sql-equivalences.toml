@@ -13,3 +13,179 @@ dialect = "all"
 reason = "bind-vs-literal"
 rails = 'SELECT "users"."id" FROM "users" WHERE "users"."id" > 10'
 loco = 'SELECT "users"."id" FROM "users" WHERE "users"."id" > ?'
+
+[[equivalent]]
+test = "arel__attributes__attribute__test_gt_should_accept_various_data_types"
+key = "L95"
+dialect = "all"
+reason = "bind-vs-literal"
+rails = "SELECT \"users\".\"id\" FROM \"users\" WHERE \"users\".\"name\" > 'fake_name'"
+loco = 'SELECT "users"."id" FROM "users" WHERE "users"."name" > ?'
+
+[[equivalent]]
+test = "arel__attributes__attribute__test_in_should_generate_in_in_sql"
+key = "L762"
+dialect = "all"
+reason = "bind-vs-literal"
+rails = 'SELECT "users"."id" FROM "users" WHERE "users"."id" IN (1, 2, 3)'
+loco = 'SELECT "users"."id" FROM "users" WHERE "users"."id" IN (?, ?, ?)'
+
+[[equivalent]]
+test = "arel__attributes__attribute__test_lteq_all_should_generate_ands_in_sql"
+key = "L306"
+dialect = "all"
+reason = "redundant-parentheses+bind-vs-literal"
+rails = 'SELECT "users"."id" FROM "users" WHERE ("users"."id" <= 1 AND "users"."id" <= 2)'
+loco = 'SELECT "users"."id" FROM "users" WHERE "users"."id" <= ? AND "users"."id" <= ?'
+
+[[equivalent]]
+test = "arel__attributes__attribute__test_lteq_any_should_generate_ors_in_sql"
+key = "L290"
+dialect = "all"
+reason = "redundant-parentheses+bind-vs-literal"
+rails = 'SELECT "users"."id" FROM "users" WHERE ("users"."id" <= 1 OR "users"."id" <= 2)'
+loco = 'SELECT "users"."id" FROM "users" WHERE "users"."id" <= ? OR "users"."id" <= ?'
+
+[[equivalent]]
+test = "arel__attributes__attribute__test_not_in_can_be_constructed_with_a_union"
+key = "L965"
+dialect = "sqlite"
+reason = "redundant-parentheses"
+rails = '"users"."id" IN ((SELECT "users"."id" FROM "users" UNION SELECT "users"."id" FROM "users"))'
+loco = 'SELECT "users"."id" FROM "users" WHERE "users"."id" IN (SELECT "users"."id" FROM "users" UNION SELECT "users"."id" FROM "users")'
+
+[[equivalent]]
+test = "arel__attributes__math__test_count_should_be_compatible_with_math_operator"
+key = "L18"
+dialect = "all"
+reason = "bind-vs-literal"
+rails = 'COUNT ("users"."id") * 2'
+loco = 'SELECT COUNT ("users"."id") * ? FROM "users"'
+
+[[equivalent]]
+test = "arel__attributes__math__test_maximum_should_be_compatible_with_math_operator"
+key = "L25"
+dialect = "all"
+reason = "bind-vs-literal"
+rails = 'MAX ("users"."id") * 2'
+loco = 'SELECT MAX ("users"."id") * ? FROM "users"'
+
+[[equivalent]]
+test = "arel__delete_manager__test_where_uses_where_values"
+key = "L37"
+dialect = "all"
+reason = "bind-vs-literal"
+rails = 'DELETE FROM "users" WHERE "users"."id" = 10'
+loco = 'DELETE FROM "users" WHERE "users"."id" = ?'
+
+[[equivalent]]
+test = "arel__nodes__count__test_eq_should_compare_the_count"
+key = "L18"
+dialect = "all"
+reason = "bind-vs-literal"
+rails = 'COUNT ("users"."id") = 2'
+loco = 'SELECT "users"."id" FROM "users" GROUP BY "users"."id" HAVING COUNT ("users"."id") = ?'
+
+[[equivalent]]
+test = "arel__select_manager__test_delete_copies_where"
+key = "L942"
+dialect = "all"
+reason = "bind-vs-literal"
+rails = 'DELETE FROM "users" WHERE "users"."id" = 10'
+loco = 'DELETE FROM "users" WHERE "users"."id" = ?'
+
+[[equivalent]]
+test = "arel__select_manager__test_take_knows_take"
+key = "L1107"
+dialect = "all"
+reason = "bind-vs-literal"
+rails = 'SELECT "users"."id" FROM "users" WHERE "users"."id" = 1 LIMIT 1'
+loco = 'SELECT "users"."id" FROM "users" WHERE "users"."id" = ? LIMIT ?'
+
+[[equivalent]]
+test = "arel__select_manager__test_where_knows_where"
+key = "L1136"
+dialect = "all"
+reason = "bind-vs-literal"
+rails = 'SELECT "users"."id" FROM "users" WHERE "users"."id" = 1'
+loco = 'SELECT "users"."id" FROM "users" WHERE "users"."id" = ?'
+
+[[equivalent]]
+test = "arel__update_manager__test_set_updates_with_null"
+key = "L82"
+dialect = "all"
+reason = "bind-vs-literal"
+rails = 'UPDATE "users" SET "name" = NULL'
+loco = 'UPDATE "users" SET "name" = ?'
+
+[[equivalent]]
+test = "arel__visitors__postgres__test_nodes_matches_should_know_how_to_visit_case_sensitive"
+key = "L15"
+dialect = "all"
+reason = "bind-vs-literal"
+rails = "\"users\".\"name\" LIKE 'foo%'"
+loco = 'SELECT "users"."id" FROM "users" WHERE "users"."name" LIKE ?'
+
+[[equivalent]]
+test = "arel__visitors__to_sql__test_the_to_sql_visitor_nodes_equality_should_escape_strings"
+key = "L18"
+dialect = "all"
+reason = "bind-vs-literal"
+rails = "\"users\".\"name\" = 'Aaron Patterson'"
+loco = 'SELECT "users"."id" FROM "users" WHERE "users"."name" = ?'
+
+[[equivalent]]
+test = "arel__visitors__to_sql__test_the_to_sql_visitor_nodes_in_can_handle_three_dot_ranges"
+key = "L18"
+dialect = "all"
+reason = "bind-vs-literal"
+rails = '"users"."id" >= 1 AND "users"."id" < 3'
+loco = 'SELECT "users"."id" FROM "users" WHERE "users"."id" >= ? AND "users"."id" < ?'
+
+[[equivalent]]
+test = "arel__visitors__to_sql__test_the_to_sql_visitor_nodes_infixoperation_should_handle_division"
+key = "L18"
+dialect = "all"
+reason = "bind-vs-literal"
+rails = '"products"."price" / 5'
+loco = 'SELECT "products"."price" / ? FROM "products"'
+
+[[equivalent]]
+test = "arel__visitors__to_sql__test_the_to_sql_visitor_nodes_notin_can_handle_two_dot_ranges"
+key = "L18"
+dialect = "all"
+reason = "redundant-parentheses+bind-vs-literal"
+rails = '("users"."id" < 1 OR "users"."id" > 3)'
+loco = 'SELECT "users"."id" FROM "users" WHERE "users"."id" < ? OR "users"."id" > ?'
+
+[[equivalent]]
+test = "arel__attributes__attribute__test_gt_should_accept_various_data_types"
+key = "L99"
+dialect = "all"
+reason = "bind-vs-literal"
+rails = "SELECT \"users\".\"id\" FROM \"users\" WHERE \"users\".\"name\" > 'fake_name' AND \"users\".\"created_at\" > '2026-12-02 17:01:52 +0000'"
+loco = "SELECT \"users\".\"id\" FROM \"users\" WHERE \"users\".\"name\" > ? AND \"users\".\"created_at\" > ?"
+
+[[equivalent]]
+test = "arel__attributes__math__test_count_should_be_compatible_with_math_operator"
+key = "L18"
+dialect = "all"
+reason = "bind-vs-literal"
+rails = "COUNT (\"users\".\"id\") / 2"
+loco = "SELECT COUNT (\"users\".\"id\") / ? FROM \"users\""
+
+[[equivalent]]
+test = "arel__attributes__math__test_maximum_should_be_compatible_with_math_operator"
+key = "L25"
+dialect = "all"
+reason = "bind-vs-literal"
+rails = "MAX (\"users\".\"id\") / 2"
+loco = "SELECT MAX (\"users\".\"id\") / ? FROM \"users\""
+
+[[equivalent]]
+test = "arel__attributes__attribute__test_not_in_can_be_constructed_with_a_union"
+key = "L965"
+dialect = "postgres"
+reason = "redundant-parentheses"
+rails = "\"users\".\"id\" IN ((SELECT \"users\".\"id\" FROM \"users\" UNION SELECT \"users\".\"id\" FROM \"users\"))"
+loco = "SELECT \"users\".\"id\" FROM \"users\" WHERE \"users\".\"id\" IN (SELECT \"users\".\"id\" FROM \"users\" UNION (SELECT \"users\".\"id\" FROM \"users\"))"
