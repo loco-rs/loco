@@ -379,18 +379,41 @@ Constructors (free functions in the prelude; `S` flows from the arguments):
 Arithmetic: `+ - * /` and unary `-` between a numeric expression and a value or
 another expression of the same type (`Post::votes + 1`, `Level::on_hand - Level::reserved`).
 
-Aggregates take `.filter(cond)` (conditional aggregate, rendered as
-`AGG(CASE WHEN cond THEN e END)` on every dialect) and `.over(Window)`:
+Aggregates (`Expr<Agg<A>, T, N>`; `count()` is `Expr<Agg<()>, i64>`) take
+`.filter(cond)` and `.over(window)` (D75.5):
 
 ```rust
-pub struct Window<S> { /* private */ }
-impl<S> Window<S> {
-    pub fn new() -> Self;
-    pub fn partition_by<X: ExprList<S>>(self, exprs: X) -> Self;
-    pub fn order_by<O: OrderList<S>>(self, order: O) -> Self;
-    pub fn rows_unbounded_preceding(self) -> Self;      // ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW
+impl<A, T, N> Expr<Agg<A>, T, N> {
+    pub fn filter<C>(self, cond: Cond<C>) -> Expr<Agg<(A, C)>, T, N>;        // agg FILTER (WHERE cond), both dialects
+    pub fn over<S, I>(self, window: Window<S>) -> Expr<Over<S>, T, N> where A: Within<S, I>;
 }
+pub struct WindowFn<A, T, N> { /* private */ }      // row_number() etc.; not an expression until .over(..)
+impl<A, T, N> WindowFn<A, T, N> {
+    pub fn over<S, I>(self, window: Window<S>) -> Expr<Over<S>, T, N> where A: Within<S, I>;
+}
+pub struct Window<S> { /* private */ }               // S: the scope of the query it is used in, inferred
+impl<S> Window<S> {
+    pub fn new() -> Self;                                                   // OVER ()
+    pub fn partition_by<X: Projection<S, I>, I>(self, exprs: X) -> Self;
+    pub fn order_by<O: IntoOrder<S, I>, I>(self, order: O) -> Self;
+    pub fn frame(self, frame: Frame) -> Self;
+}
+pub struct Frame { /* private */ }
+impl Frame {
+    pub const fn rows(start: Bound, end: Bound) -> Self;      // ROWS BETWEEN start AND end
+    pub const fn range(start: Bound, end: Bound) -> Self;
+    pub const fn groups(start: Bound, end: Bound) -> Self;
+}
+pub enum Bound { UnboundedPreceding, Preceding(u32), CurrentRow, Following(u32), UnboundedFollowing }
 ```
+
+`Over<S>` is within scope `S` only, which is what lets `S` be inferred from the
+`select` or `order_by` the function is passed to. `.filter` precedes `.over`
+(`agg FILTER (WHERE c) OVER (w)`); both are placed inside the stabilising cast of
+`sum`/`avg`. A frame starting at `UnboundedFollowing` or ending at
+`UnboundedPreceding` is `Error::Configuration` at render. Named windows (`WINDOW w
+AS`) are not provided: a `Window` value is `Clone` and reusable. The SQL is the
+same on both dialects (SQLite ≥ 3.30 for `FILTER` and `NULLS FIRST/LAST`).
 
 `case()` and `concat` (D75.4):
 

@@ -3,9 +3,9 @@
 use std::marker::PhantomData;
 use std::ops::{BitAnd, BitOr, Not};
 
-use crate::ast::{BinOp, Func, Node, Nulls, OrderAst};
+use crate::ast::{BinOp, FrameBound, FrameUnit, Func, Node, Nulls, OrderAst, WindowAst};
 use crate::model::{Column, Model, Morph};
-use crate::scope::{Agg, SameKey, ScopeKey, Union, Within};
+use crate::scope::{Agg, Over, SameKey, ScopeKey, Union, Within};
 use crate::types::{
     Bind, Date, Decimal, Id, Json, LogicalType, NaiveDateTime, NotNull, Nullability, Nullable,
     SqlType, Time, Timestamp, Uuid,
@@ -1078,8 +1078,218 @@ pub fn val<T: SqlType>(value: T) -> Expr<(), T, NotNull> {
 
 /// `COUNT(*)`.
 #[must_use]
-pub fn count() -> Expr<(), i64, NotNull> {
+pub fn count() -> Expr<Agg<()>, i64, NotNull> {
     Expr::from_node(Node::CountStar)
+}
+
+/// One end of a window [`Frame`].
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Bound {
+    /// The first row of the partition.
+    UnboundedPreceding,
+    /// So many rows (or groups, or units of the ordering value) before the current row.
+    Preceding(u32),
+    /// The current row.
+    CurrentRow,
+    /// So many rows (or groups, or units of the ordering value) after the current row.
+    Following(u32),
+    /// The last row of the partition.
+    UnboundedFollowing,
+}
+
+impl Bound {
+    const fn ast(self) -> FrameBound {
+        match self {
+            Self::UnboundedPreceding => FrameBound::UnboundedPreceding,
+            Self::Preceding(n) => FrameBound::Preceding(n),
+            Self::CurrentRow => FrameBound::CurrentRow,
+            Self::Following(n) => FrameBound::Following(n),
+            Self::UnboundedFollowing => FrameBound::UnboundedFollowing,
+        }
+    }
+}
+
+/// The frame of a [`Window`]: which rows around the current one a window function
+/// sees. `BETWEEN start AND end`.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Frame {
+    unit: FrameUnit,
+    start: Bound,
+    end: Bound,
+}
+
+impl Frame {
+    /// `ROWS BETWEEN start AND end`: bounds count rows.
+    #[must_use]
+    pub const fn rows(start: Bound, end: Bound) -> Self {
+        Self {
+            unit: FrameUnit::Rows,
+            start,
+            end,
+        }
+    }
+
+    /// `RANGE BETWEEN start AND end`: bounds are distances in the ordering value;
+    /// rows that tie with the current row are in the frame together.
+    #[must_use]
+    pub const fn range(start: Bound, end: Bound) -> Self {
+        Self {
+            unit: FrameUnit::Range,
+            start,
+            end,
+        }
+    }
+
+    /// `GROUPS BETWEEN start AND end`: bounds count groups of tied rows.
+    #[must_use]
+    pub const fn groups(start: Bound, end: Bound) -> Self {
+        Self {
+            unit: FrameUnit::Groups,
+            start,
+            end,
+        }
+    }
+}
+
+/// The window of a window function, over the rows of a query with scope `S`:
+/// `OVER (PARTITION BY … ORDER BY … frame)`. `S` is inferred from the query the
+/// function is selected in.
+pub struct Window<S> {
+    ast: WindowAst,
+    _marker: PhantomData<fn() -> S>,
+}
+
+impl<S> Default for Window<S> {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
+impl<S> Clone for Window<S> {
+    fn clone(&self) -> Self {
+        Self {
+            ast: self.ast.clone(),
+            _marker: PhantomData,
+        }
+    }
+}
+
+impl<S> Window<S> {
+    /// The whole result as one partition, in no order: `OVER ()`.
+    #[must_use]
+    pub fn new() -> Self {
+        Self {
+            ast: WindowAst::default(),
+            _marker: PhantomData,
+        }
+    }
+
+    /// `PARTITION BY` one expression or a tuple of expressions.
+    #[must_use]
+    pub fn partition_by<X, I>(mut self, exprs: X) -> Self
+    where
+        X: crate::query::Projection<S, I>,
+    {
+        exprs.nodes(&mut self.ast.partition);
+        self
+    }
+
+    /// `ORDER BY` inside the window; takes what a query's `order_by` takes.
+    #[must_use]
+    pub fn order_by<O, I>(mut self, order: O) -> Self
+    where
+        O: IntoOrder<S, I>,
+    {
+        order.into_orders(&mut self.ast.order);
+        self
+    }
+
+    /// The frame. Without one the database's default applies: with an `ORDER BY`,
+    /// from the start of the partition through the current row and its ties.
+    #[must_use]
+    pub const fn frame(mut self, frame: Frame) -> Self {
+        self.ast.frame = Some((frame.unit, frame.start.ast(), frame.end.ast()));
+        self
+    }
+}
+
+fn over(func: Node, window: WindowAst) -> Node {
+    func.map_call(|call| Node::Over {
+        func: Box::new(call),
+        window: Box::new(window),
+    })
+}
+
+/// A window function that still needs its window: finish it with `over(..)`.
+#[must_use = "a window function needs `.over(Window::new()..)`"]
+pub struct WindowFn<A, T, N> {
+    node: Node,
+    #[allow(clippy::type_complexity)]
+    _marker: PhantomData<fn() -> (A, T, N)>,
+}
+
+impl<A, T, N> WindowFn<A, T, N> {
+    fn new(func: Func, args: Vec<Node>) -> Self {
+        Self {
+            node: Node::Func(func, args),
+            _marker: PhantomData,
+        }
+    }
+
+    /// `OVER (window)`.
+    pub fn over<S, I>(self, window: Window<S>) -> Expr<Over<S>, T, N>
+    where
+        A: Within<S, I>,
+    {
+        Expr::from_node(over(self.node, window.ast))
+    }
+}
+
+/// `ROW_NUMBER()`: 1, 2, 3 … in the window's order.
+pub fn row_number() -> WindowFn<(), i64, NotNull> {
+    WindowFn::new(Func::RowNumber, Vec::new())
+}
+
+/// `RANK()`: ties share a rank and leave a gap after it.
+pub fn rank() -> WindowFn<(), i64, NotNull> {
+    WindowFn::new(Func::Rank, Vec::new())
+}
+
+/// `DENSE_RANK()`: ties share a rank, with no gaps.
+pub fn dense_rank() -> WindowFn<(), i64, NotNull> {
+    WindowFn::new(Func::DenseRank, Vec::new())
+}
+
+/// `LAG(expr)`: the value in the previous row of the window; NULL in the first.
+pub fn lag<X: IntoExpr>(expr: X) -> WindowFn<X::Scope, X::Type, Nullable> {
+    WindowFn::new(Func::Lag, vec![expr.into_node()])
+}
+
+/// `LEAD(expr)`: the value in the next row of the window; NULL in the last.
+pub fn lead<X: IntoExpr>(expr: X) -> WindowFn<X::Scope, X::Type, Nullable> {
+    WindowFn::new(Func::Lead, vec![expr.into_node()])
+}
+
+impl<A, T, N> Expr<Agg<A>, T, N> {
+    /// The aggregate as a window function: `agg OVER (window)`, one value per row
+    /// instead of one per group.
+    #[must_use]
+    pub fn over<S, I>(self, window: Window<S>) -> Expr<Over<S>, T, N>
+    where
+        A: Within<S, I>,
+    {
+        Expr::from_node(over(self.node, window.ast))
+    }
+
+    /// A conditional aggregate: `agg FILTER (WHERE cond)`, the aggregate over the
+    /// rows that satisfy `cond`.
+    #[must_use]
+    pub fn filter<C>(self, cond: Cond<C>) -> Expr<Agg<(A, C)>, T, N> {
+        Expr::from_node(self.node.map_call(|call| Node::Filter {
+            aggregate: Box::new(call),
+            cond: Box::new(cond.node),
+        }))
+    }
 }
 
 /// `COUNT(expr)`: the rows where `expr` is not NULL.

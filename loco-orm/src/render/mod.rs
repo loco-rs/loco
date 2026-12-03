@@ -7,8 +7,8 @@ use sea_query::{QueryStatementBuilder, QueryStatementWriter};
 use sq::Alias;
 
 use crate::ast::{
-    BinOp, DeleteAst, Func, InsertAst, LockStrength, LockWait, Node, Nulls, SelectAst, SetOp,
-    Statement, UpdateAst,
+    BinOp, DeleteAst, FrameBound, FrameUnit, Func, InsertAst, LockStrength, LockWait, Node, Nulls,
+    SelectAst, SetOp, Statement, UpdateAst, WindowAst,
 };
 use crate::error::Dialect;
 use crate::error::{Error, Result};
@@ -180,6 +180,69 @@ fn like(
         sq::BinOper::Like
     };
     binary(left, op, right)
+}
+
+fn frame_bound(bound: FrameBound) -> String {
+    match bound {
+        FrameBound::UnboundedPreceding => "UNBOUNDED PRECEDING".to_string(),
+        FrameBound::Preceding(n) => format!("{n} PRECEDING"),
+        FrameBound::CurrentRow => "CURRENT ROW".to_string(),
+        FrameBound::Following(n) => format!("{n} FOLLOWING"),
+        FrameBound::UnboundedFollowing => "UNBOUNDED FOLLOWING".to_string(),
+    }
+}
+
+/// `func OVER (PARTITION BY … ORDER BY … frame)`. sea-query's own window support
+/// hangs off the select statement, so the clause is a [`tpl`] around the rendered
+/// function, partition keys and ordering terms.
+fn over(func: sq::Expr, window: &WindowAst, dialect: Dialect) -> Result<sq::Expr> {
+    let mut exprs = vec![func];
+    let mut clauses = Vec::new();
+    if !window.partition.is_empty() {
+        let mut keys = Vec::with_capacity(window.partition.len());
+        for key in &window.partition {
+            exprs.push(atom(expr(key, dialect)?, dialect));
+            keys.push("?");
+        }
+        clauses.push(format!("PARTITION BY {}", keys.join(", ")));
+    }
+    if !window.order.is_empty() {
+        let mut terms = Vec::with_capacity(window.order.len());
+        for term in &window.order {
+            exprs.push(atom(expr(&term.expr, dialect)?, dialect));
+            let direction = if term.desc { "DESC" } else { "ASC" };
+            terms.push(match term.nulls {
+                None => format!("? {direction}"),
+                Some(Nulls::First) => format!("? {direction} NULLS FIRST"),
+                Some(Nulls::Last) => format!("? {direction} NULLS LAST"),
+            });
+        }
+        clauses.push(format!("ORDER BY {}", terms.join(", ")));
+    }
+    if let Some((unit, start, end)) = window.frame {
+        // A frame runs forwards; the databases reject one that cannot.
+        if start == FrameBound::UnboundedFollowing || end == FrameBound::UnboundedPreceding {
+            return Err(Error::Configuration(
+                "a window frame cannot start at UNBOUNDED FOLLOWING or end at UNBOUNDED PRECEDING"
+                    .to_string(),
+            ));
+        }
+        let unit = match unit {
+            FrameUnit::Rows => "ROWS",
+            FrameUnit::Range => "RANGE",
+            FrameUnit::Groups => "GROUPS",
+        };
+        clauses.push(format!(
+            "{unit} BETWEEN {} AND {}",
+            frame_bound(start),
+            frame_bound(end)
+        ));
+    }
+    Ok(tpl(
+        &format!("? OVER ({})", clauses.join(" ")),
+        exprs,
+        dialect,
+    ))
 }
 
 // One arm per AST node.
@@ -395,6 +458,11 @@ fn expr(node: &Node, dialect: Dialect) -> Result<sq::Expr> {
                 Func::Upper => sq::Func::upper(first()?),
                 Func::Length => sq::Func::cust(Alias::new("length")).arg(first()?),
                 Func::Abs => sq::Func::abs(first()?),
+                Func::RowNumber => sq::Func::cust(Alias::new("ROW_NUMBER")),
+                Func::Rank => sq::Func::cust(Alias::new("RANK")),
+                Func::DenseRank => sq::Func::cust(Alias::new("DENSE_RANK")),
+                Func::Lag => sq::Func::cust(Alias::new("LAG")).arg(first()?),
+                Func::Lead => sq::Func::cust(Alias::new("LEAD")).arg(first()?),
                 Func::Coalesce => {
                     let head = first()?;
                     let mut all = vec![head];
@@ -404,6 +472,12 @@ fn expr(node: &Node, dialect: Dialect) -> Result<sq::Expr> {
             };
             sq::Expr::FunctionCall(call)
         }
+        Node::Over { func, window } => over(expr(func, dialect)?, window, dialect)?,
+        Node::Filter { aggregate, cond } => tpl(
+            "? FILTER (WHERE ?)",
+            vec![expr(aggregate, dialect)?, expr(cond, dialect)?],
+            dialect,
+        ),
         Node::CountStar => sq::Expr::cust("COUNT(*)"),
         Node::Star => sq::Expr::cust("*"),
         Node::Keyed(inner, _) | Node::Aliased(inner, _) => expr(inner, dialect)?,

@@ -38,6 +38,37 @@ pub enum Func {
     Upper,
     Length,
     Abs,
+    RowNumber,
+    Rank,
+    DenseRank,
+    Lag,
+    Lead,
+}
+
+/// The unit of a window frame.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum FrameUnit {
+    Rows,
+    Range,
+    Groups,
+}
+
+/// One end of a window frame.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum FrameBound {
+    UnboundedPreceding,
+    Preceding(u32),
+    CurrentRow,
+    Following(u32),
+    UnboundedFollowing,
+}
+
+/// `OVER (PARTITION BY … ORDER BY … frame)`.
+#[derive(Clone, Debug, PartialEq, Default)]
+pub struct WindowAst {
+    pub partition: Vec<Node>,
+    pub order: Vec<OrderAst>,
+    pub frame: Option<(FrameUnit, FrameBound, FrameBound)>,
 }
 
 /// An expression node.
@@ -95,6 +126,16 @@ pub enum Node {
         otherwise: Option<Box<Self>>,
     },
     Func(Func, Vec<Self>),
+    /// `func OVER (window)`.
+    Over {
+        func: Box<Self>,
+        window: Box<WindowAst>,
+    },
+    /// `aggregate FILTER (WHERE cond)`.
+    Filter {
+        aggregate: Box<Self>,
+        cond: Box<Self>,
+    },
     CountStar,
     /// A select-list entry named `__k<n>`, readable from an enclosing select.
     Keyed(Box<Self>, usize),
@@ -122,6 +163,17 @@ pub enum Node {
 }
 
 impl Node {
+    /// Apply `wrap` to the function call inside the casts and names around it, so
+    /// `CAST(SUM(x) AS BIGINT)` becomes `CAST(SUM(x) OVER (…) AS BIGINT)`.
+    #[must_use]
+    pub fn map_call(self, wrap: impl FnOnce(Self) -> Self) -> Self {
+        match self {
+            Self::Cast(inner, to) => Self::Cast(Box::new(inner.map_call(wrap)), to),
+            Self::Aliased(inner, name) => Self::Aliased(Box::new(inner.map_call(wrap)), name),
+            other => wrap(other),
+        }
+    }
+
     /// `a AND b`, folding constants.
     #[must_use]
     pub fn and(self, other: Self) -> Self {

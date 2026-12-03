@@ -1116,36 +1116,73 @@ let (average, lowest, highest, revenue): (Option<f64>, Option<Decimal>, Option<D
 # Ok(()) }
 ```
 
-> Not yet implemented — planned (deferred: conditional-aggregates).
-```rust,ignore
-# use loco_orm::{prelude::*, guide::bookstore::*};
-# async fn run(db: &Db) -> Result<()> {
-// Conditional aggregates: several counts in one statement.
-let (all, hidden): (i64, i64) = Review::query()
-    .select((count(), count().filter(Review::state.eq(ReviewState::Hidden))))
-    .one(db).await?;
-# let _ = (all, hidden);
-# Ok(()) }
-```
-
 `count` is a terminal because it is so common; every other aggregate is an
-expression in `select`, so several can share one round trip. Window functions use
-the same expressions with `.over(..)`:
+expression in `select`, so several can share one round trip. An aggregate takes
+`.filter(cond)` to count or sum only some of the rows (`FILTER (WHERE …)`), and
+`.over(window)` to become a window function: one value per row, computed over the
+rows around it, instead of one per group. `row_number()`, `rank()`, `dense_rank()`,
+`lag(e)` and `lead(e)` exist only as window functions and are not expressions
+until they are given `.over(..)`.
 
-> Not yet implemented — planned (deferred: window-functions).
-```rust,ignore
-# use loco_orm::{prelude::*, guide::bookstore::*};
-# async fn run(db: &Db) -> Result<()> {
-let ranked: Vec<(Id<Author>, String, i64)> = Book::query()
+```rust
+# use loco_orm::prelude::*;
+# async fn guide_window(db: &Db) -> Result<()> {
+// Conditional aggregates: several counts in one statement.
+let (all, unnoted): (i64, i64) = Item::query()
+    .select((count(), count().filter(Item::note.is_null())))
+    .one(db)
+    .await?;
+
+// Each item with its price rank inside its shop.
+let ranked: Vec<(Id<Shop>, String, i64)> = Item::query()
     .select((
-        Book::author_id,
-        Book::title,
-        rank().over(Window::new().partition_by(Book::author_id).order_by(Book::views.desc())),
+        Item::shop_id,
+        Item::name,
+        rank().over(
+            Window::new()
+                .partition_by(Item::shop_id)
+                .order_by(Item::price.desc()),
+        ),
     ))
-    .all(db).await?;
-# let _ = ranked;
+    .all(db)
+    .await?;
+
+// A running total, and the price of the item before.
+let by_id = Window::new().order_by(Item::id);
+let running: Vec<(String, Option<i64>, Option<i32>)> = Item::query()
+    .select((
+        Item::name,
+        sum(Item::price).over(by_id.clone()),
+        lag(Item::price).over(by_id),
+    ))
+    .all(db)
+    .await?;
+
+// A moving sum over this row and the one before it.
+let moving: Vec<Option<i64>> = Item::query()
+    .select(
+        sum(Item::price).over(
+            Window::new()
+                .order_by(Item::id)
+                .frame(Frame::rows(Bound::Preceding(1), Bound::CurrentRow)),
+        ),
+    )
+    .all(db)
+    .await?;
+# assert_eq!((all, unnoted, ranked.len(), running.len(), moving.len()), (5, 2, 5, 5, 5));
 # Ok(()) }
 ```
+
+A `Window` belongs to the query it is used in: `partition_by` and `order_by` take
+what `group_by` and `order_by` take, and a column of a table the query does not read
+is a compile error. `Window::new()` alone is `OVER ()`, the whole result. A frame is
+`Frame::rows`, `Frame::range` or `Frame::groups` between two `Bound`s —
+`UnboundedPreceding`, `Preceding(n)`, `CurrentRow`, `Following(n)`,
+`UnboundedFollowing`; with an `order_by` and no frame the databases run from the
+start of the partition through the current row. `.filter(..)` comes before
+`.over(..)` when both are used. Both dialects render the same SQL. A window function
+can be selected and sorted by, but not filtered on: SQL evaluates `WHERE` first, so
+filter on it from a CTE or derived table.
 
 ## 23. Running EXPLAIN
 

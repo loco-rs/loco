@@ -510,6 +510,296 @@ async fn guide_case(db: &Db) -> Result<()> {
     Ok(())
 }
 
+// -- 5: window functions and FILTER --------------------------------------------------
+
+#[test]
+fn window_snapshots() {
+    snap(
+        "rank over partition",
+        |d| {
+            Item::query()
+                .select((
+                    Item::name,
+                    rank().over(
+                        Window::new()
+                            .partition_by(Item::shop_id)
+                            .order_by(Item::price.desc()),
+                    ),
+                ))
+                .to_sql(d)
+        },
+        r#"SELECT "q_items"."name", RANK() OVER (PARTITION BY "q_items"."shop_id" ORDER BY "q_items"."price" DESC) FROM "q_items""#,
+        r#"SELECT "q_items"."name", RANK() OVER (PARTITION BY "q_items"."shop_id" ORDER BY "q_items"."price" DESC) FROM "q_items""#,
+    );
+    snap(
+        "aggregate over a frame",
+        |d| {
+            Item::query()
+                .select(
+                    sum(Item::price).over(
+                        Window::new()
+                            .order_by(Item::id)
+                            .frame(Frame::rows(Bound::Preceding(1), Bound::CurrentRow)),
+                    ),
+                )
+                .to_sql(d)
+        },
+        r#"SELECT CAST((SUM("q_items"."price") OVER (ORDER BY "q_items"."id" ASC ROWS BETWEEN 1 PRECEDING AND CURRENT ROW)) AS BIGINT) FROM "q_items""#,
+        r#"SELECT CAST((SUM("q_items"."price") OVER (ORDER BY "q_items"."id" ASC ROWS BETWEEN 1 PRECEDING AND CURRENT ROW)) AS BIGINT) FROM "q_items""#,
+    );
+    snap(
+        "empty window, lag, range and groups frames",
+        |d| {
+            Item::query()
+                .select((
+                    count().over(Window::new()),
+                    lag(Item::price).over(Window::new().order_by(Item::id)),
+                    max(Item::price).over(Window::new().order_by(Item::price.asc().nulls_last()).frame(
+                        Frame::range(Bound::UnboundedPreceding, Bound::UnboundedFollowing),
+                    )),
+                    min(Item::price).over(
+                        Window::new()
+                            .order_by(Item::price)
+                            .frame(Frame::groups(Bound::CurrentRow, Bound::Following(1))),
+                    ),
+                ))
+                .to_sql(d)
+        },
+        r#"SELECT COUNT(*) OVER (), LAG("q_items"."price") OVER (ORDER BY "q_items"."id" ASC), MAX("q_items"."price") OVER (ORDER BY "q_items"."price" ASC NULLS LAST RANGE BETWEEN UNBOUNDED PRECEDING AND UNBOUNDED FOLLOWING), MIN("q_items"."price") OVER (ORDER BY "q_items"."price" ASC GROUPS BETWEEN CURRENT ROW AND 1 FOLLOWING) FROM "q_items""#,
+        r#"SELECT COUNT(*) OVER (), LAG("q_items"."price") OVER (ORDER BY "q_items"."id" ASC), MAX("q_items"."price") OVER (ORDER BY "q_items"."price" ASC NULLS LAST RANGE BETWEEN UNBOUNDED PRECEDING AND UNBOUNDED FOLLOWING), MIN("q_items"."price") OVER (ORDER BY "q_items"."price" ASC GROUPS BETWEEN CURRENT ROW AND 1 FOLLOWING) FROM "q_items""#,
+    );
+    snap(
+        "filter",
+        |d| {
+            Item::query()
+                .select((
+                    count(),
+                    count().filter(Item::note.is_null()),
+                    sum(Item::price).filter(Item::price.lt(80)),
+                ))
+                .to_sql(d)
+        },
+        r#"SELECT COUNT(*), COUNT(*) FILTER (WHERE "q_items"."note" IS NULL), CAST((SUM("q_items"."price") FILTER (WHERE "q_items"."price" < ?)) AS BIGINT) FROM "q_items""#,
+        r#"SELECT COUNT(*), COUNT(*) FILTER (WHERE "q_items"."note" IS NULL), CAST((SUM("q_items"."price") FILTER (WHERE "q_items"."price" < $1)) AS BIGINT) FROM "q_items""#,
+    );
+    snap(
+        "filter then over",
+        |d| {
+            Item::query()
+                .select(
+                    count()
+                        .filter(Item::note.is_not_null())
+                        .over(Window::new().partition_by(Item::shop_id)),
+                )
+                .to_sql(d)
+        },
+        r#"SELECT COUNT(*) FILTER (WHERE "q_items"."note" IS NOT NULL) OVER (PARTITION BY "q_items"."shop_id") FROM "q_items""#,
+        r#"SELECT COUNT(*) FILTER (WHERE "q_items"."note" IS NOT NULL) OVER (PARTITION BY "q_items"."shop_id") FROM "q_items""#,
+    );
+    snap(
+        "a frame that cannot run forwards",
+        |d| {
+            Item::query()
+                .select(count().over(
+                    Window::new()
+                        .frame(Frame::rows(Bound::UnboundedFollowing, Bound::CurrentRow)),
+                ))
+                .to_sql(d)
+        },
+        "error: configuration: a window frame cannot start at UNBOUNDED FOLLOWING or end at UNBOUNDED PRECEDING",
+        "error: configuration: a window frame cannot start at UNBOUNDED FOLLOWING or end at UNBOUNDED PRECEDING",
+    );
+}
+
+async fn window_checks(db: &Db) -> Result<()> {
+    let by_shop = || Window::new().partition_by(Item::shop_id);
+    let ranked: Vec<(String, i64, i64, i64)> = Item::query()
+        .order_by(Item::id)
+        .select((
+            Item::name,
+            rank().over(by_shop().order_by(Item::price.desc())),
+            row_number().over(Window::new().order_by(Item::price)),
+            dense_rank().over(Window::new().order_by(Item::note.desc().nulls_last())),
+        ))
+        .all(db)
+        .await?;
+    let ranked: Vec<(&str, i64, i64, i64)> = ranked
+        .iter()
+        .map(|(n, a, b, c)| (n.as_str(), *a, *b, *c))
+        .collect();
+    assert_eq!(
+        ranked,
+        [
+            ("Tea 100%", 3, 1, 1),
+            ("tea_pot", 1, 5, 3),
+            ("Coffee", 2, 4, 2),
+            ("TEA cup", 1, 3, 1),
+            ("Mug", 2, 2, 3),
+        ]
+    );
+
+    let neighbours: Vec<(Option<i32>, Option<i32>)> = Item::query()
+        .order_by(Item::id)
+        .select((
+            lag(Item::price).over(Window::new().order_by(Item::id)),
+            lead(Item::price).over(by_shop().order_by(Item::id)),
+        ))
+        .all(db)
+        .await?;
+    assert_eq!(
+        neighbours,
+        [
+            (None, Some(250)),
+            (Some(40), Some(90)),
+            (Some(250), None),
+            (Some(90), Some(60)),
+            (Some(70), None),
+        ]
+    );
+
+    let running: Vec<(Option<i64>, Option<i64>, i64, Option<i32>)> = Item::query()
+        .order_by(Item::id)
+        .select((
+            // The default frame: everything up to the current row.
+            sum(Item::price).over(Window::new().order_by(Item::id)),
+            sum(Item::price).over(
+                Window::new()
+                    .order_by(Item::id)
+                    .frame(Frame::rows(Bound::Preceding(1), Bound::CurrentRow)),
+            ),
+            count().over(by_shop()),
+            max(Item::price).over(by_shop().order_by(Item::id).frame(Frame::rows(
+                Bound::CurrentRow,
+                Bound::UnboundedFollowing,
+            ))),
+        ))
+        .all(db)
+        .await?;
+    assert_eq!(
+        running,
+        [
+            (Some(40), Some(40), 3, Some(250)),
+            (Some(290), Some(290), 3, Some(250)),
+            (Some(380), Some(340), 3, Some(90)),
+            (Some(450), Some(160), 2, Some(70)),
+            (Some(510), Some(130), 2, Some(60)),
+        ]
+    );
+
+    // A window function sorts the result too.
+    let cheapest_first: Vec<String> = Item::query()
+        .order_by((
+            row_number().over(by_shop().order_by(Item::price)),
+            Item::id,
+        ))
+        .select(Item::name)
+        .all(db)
+        .await?;
+    assert_eq!(
+        cheapest_first,
+        ["Tea 100%", "Mug", "Coffee", "TEA cup", "tea_pot"]
+    );
+
+    // Through a join: the window reads both tables.
+    let shares: Vec<(String, i64)> = Item::query()
+        .join(Item::shop)
+        .order_by(Item::id)
+        .limit(1)
+        .select((
+            Shop::name,
+            count().over(Window::new().partition_by(Shop::name)),
+        ))
+        .all(db)
+        .await?;
+    assert_eq!(shares, [("North".to_string(), 3)]);
+
+    // FILTER: several conditional aggregates in one statement.
+    let (all, unnoted, cheap, dearest_noted): (i64, i64, Option<i64>, Option<i32>) = Item::query()
+        .select((
+            count(),
+            count().filter(Item::note.is_null()),
+            sum(Item::price).filter(Item::price.lt(80)),
+            max(Item::price).filter(Item::note.is_not_null()),
+        ))
+        .one(db)
+        .await?;
+    assert_eq!((all, unnoted, cheap, dearest_noted), (5, 2, Some(170), Some(90)));
+    let per_shop: Vec<(Id<Shop>, i64, i64)> = Item::query()
+        .group_by(Item::shop_id)
+        .select((
+            Item::shop_id,
+            count_of(Item::id).filter(Item::price.gt(65)),
+            count().filter(Item::note.is_not_null()),
+        ))
+        .order_by(Item::shop_id)
+        .all(db)
+        .await?;
+    assert_eq!(
+        per_shop.iter().map(|r| (r.1, r.2)).collect::<Vec<_>>(),
+        [(2, 2), (1, 1)]
+    );
+    // FILTER, then OVER: the share of noted items next to every row.
+    let noted: Vec<i64> = Item::query()
+        .order_by(Item::id)
+        .select(
+            count()
+                .filter(Item::note.is_not_null())
+                .over(Window::new().partition_by(Item::shop_id)),
+        )
+        .all(db)
+        .await?;
+    assert_eq!(noted, [2, 2, 2, 1, 1]);
+    Ok(())
+}
+
+/// docs/guide/querying.md §22.
+async fn guide_window(db: &Db) -> Result<()> {
+    // Conditional aggregates: several counts in one statement.
+    let (all, unnoted): (i64, i64) = Item::query()
+        .select((count(), count().filter(Item::note.is_null())))
+        .one(db)
+        .await?;
+
+    // Each item with its price rank inside its shop.
+    let ranked: Vec<(Id<Shop>, String, i64)> = Item::query()
+        .select((
+            Item::shop_id,
+            Item::name,
+            rank().over(
+                Window::new()
+                    .partition_by(Item::shop_id)
+                    .order_by(Item::price.desc()),
+            ),
+        ))
+        .all(db)
+        .await?;
+
+    // A running total, and the price of the item before.
+    let by_id = Window::new().order_by(Item::id);
+    let running: Vec<(String, Option<i64>, Option<i32>)> = Item::query()
+        .select((
+            Item::name,
+            sum(Item::price).over(by_id.clone()),
+            lag(Item::price).over(by_id),
+        ))
+        .all(db)
+        .await?;
+
+    // A moving sum over this row and the one before it.
+    let moving: Vec<Option<i64>> = Item::query()
+        .select(
+            sum(Item::price).over(
+                Window::new()
+                    .order_by(Item::id)
+                    .frame(Frame::rows(Bound::Preceding(1), Bound::CurrentRow)),
+            ),
+        )
+        .all(db)
+        .await?;
+    assert_eq!((all, unnoted, ranked.len(), running.len(), moving.len()), (5, 2, 5, 5, 5));
+    Ok(())
+}
+
 // -- both dialects ---------------------------------------------------------------
 
 async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
@@ -523,6 +813,8 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
     guide_alias(db).await?;
     case_checks(db).await?;
     guide_case(db).await?;
+    window_checks(db).await?;
+    guide_window(db).await?;
     Ok(())
 }
 
