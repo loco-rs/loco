@@ -26,7 +26,7 @@ mod arel__delete_manager;
 /// `arel/factory_methods_test.rb`: 11 manifest rows, 0 `port`.
 mod arel__factory_methods {}
 /// `arel/insert_manager_test.rb`: 19 manifest rows, 8 `port`.
-mod arel__insert_manager {}
+mod arel__insert_manager;
 /// `arel/nodes_test.rb`: 1 manifest rows, 0 `port`.
 mod arel__nodes {}
 /// `arel/nodes/and_test.rb`: 3 manifest rows, 0 `port`.
@@ -66,7 +66,7 @@ mod arel__nodes__extract {}
 /// `arel/nodes/false_test.rb`: 2 manifest rows, 0 `port`.
 mod arel__nodes__false {}
 /// `arel/nodes/filter_test.rb`: 3 manifest rows, 3 `port`.
-mod arel__nodes__filter {}
+mod arel__nodes__filter;
 /// `arel/nodes/fragments_test.rb`: 4 manifest rows, 0 `port`.
 mod arel__nodes__fragments {}
 /// `arel/nodes/grouping_test.rb`: 3 manifest rows, 0 `port`.
@@ -86,7 +86,7 @@ mod arel__nodes__not {}
 /// `arel/nodes/or_test.rb`: 3 manifest rows, 0 `port`.
 mod arel__nodes__or {}
 /// `arel/nodes/over_test.rb`: 7 manifest rows, 3 `port`.
-mod arel__nodes__over {}
+mod arel__nodes__over;
 /// `arel/nodes/select_core_test.rb`: 4 manifest rows, 0 `port`.
 mod arel__nodes__select_core {}
 /// `arel/nodes/select_statement_test.rb`: 3 manifest rows, 0 `port`.
@@ -94,7 +94,7 @@ mod arel__nodes__select_statement {}
 /// `arel/nodes/sql_literal_test.rb`: 11 manifest rows, 0 `port`.
 mod arel__nodes__sql_literal {}
 /// `arel/nodes/sum_test.rb`: 4 manifest rows, 2 `port`.
-mod arel__nodes__sum {}
+mod arel__nodes__sum;
 /// `arel/nodes/table_alias_test.rb`: 3 manifest rows, 0 `port`.
 mod arel__nodes__table_alias {}
 /// `arel/nodes/true_test.rb`: 2 manifest rows, 0 `port`.

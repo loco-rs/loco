@@ -2,7 +2,7 @@
 //! Rails ran these on PostgreSQL only; on SQLite the trace has no SQL and the
 //! oracle skips.
 
-use loco_orm_conformance::arel::User;
+use loco_orm_conformance::arel::{name_does_not_match, name_matches, User};
 use loco_orm_conformance::prelude::*;
 
 #[tokio::test]
@@ -36,6 +36,52 @@ async fn arel__visitors__postgres__test_nodes_doesnotmatch_should_know_how_to_vi
 {
     let cx = Cx::arel().await;
     let q = User::filter(User::name.not_like("foo%")).select(User::id);
+    let (rows, sql) = capture(q.all(cx.db())).await;
+    rows.expect("query");
+    check_sql("L15", &sql);
+}
+
+#[tokio::test]
+async fn arel__visitors__postgres__test_nodes_isnotdistinctfrom_should_construct_a_valid_generic_sql_statement(
+) {
+    let cx = Cx::arel().await;
+    let q = User::query().select(User::name.is_not_distinct_from("Aaron Patterson"));
+    let (rows, sql) = capture(q.all(cx.db())).await;
+    rows.expect("query");
+    check_sql("L15", &sql);
+}
+
+#[tokio::test]
+async fn arel__visitors__postgres__test_nodes_matches_should_know_how_to_visit() {
+    let cx = Cx::arel().await;
+    let q = User::query().select(name_matches("foo%"));
+    let (rows, sql) = capture(q.all(cx.db())).await;
+    rows.expect("query");
+    check_sql("L15", &sql);
+}
+
+#[tokio::test]
+async fn arel__visitors__postgres__test_nodes_matches_can_handle_escape() {
+    let cx = Cx::arel().await;
+    let q = User::query().select(name_matches(LikePattern::new("foo!%").escape('!')));
+    let (rows, sql) = capture(q.all(cx.db())).await;
+    rows.expect("query");
+    check_sql("L15", &sql);
+}
+
+#[tokio::test]
+async fn arel__visitors__postgres__test_nodes_doesnotmatch_should_know_how_to_visit() {
+    let cx = Cx::arel().await;
+    let q = User::query().select(name_does_not_match("foo%"));
+    let (rows, sql) = capture(q.all(cx.db())).await;
+    rows.expect("query");
+    check_sql("L15", &sql);
+}
+
+#[tokio::test]
+async fn arel__visitors__postgres__test_nodes_doesnotmatch_can_handle_escape() {
+    let cx = Cx::arel().await;
+    let q = User::query().select(name_does_not_match(LikePattern::new("foo!%").escape('!')));
     let (rows, sql) = capture(q.all(cx.db())).await;
     rows.expect("query");
     check_sql("L15", &sql);

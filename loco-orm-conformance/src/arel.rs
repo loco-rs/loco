@@ -3,6 +3,7 @@
 //! captured SQL with the recorded `to_sql`.
 #![allow(missing_docs)]
 
+use crate::oracle::Dialect;
 use loco_orm::prelude::*;
 
 /// Arel's `users`.
@@ -36,6 +37,7 @@ pub struct Product {
     pub id: Id<Product>,
     #[column(decimal(10, 2))]
     pub price: Option<Decimal>,
+    pub tags: Option<Vec<String>>,
 }
 crate::ser_model!(Product);
 
@@ -55,3 +57,39 @@ pub struct Bar {
     pub score: Option<i64>,
 }
 crate::ser_model!(Bar);
+
+/// Arel's `users.name.matches(p)`: `ILIKE` on PostgreSQL, plain `LIKE` on SQLite
+/// (where `LIKE` is already case-insensitive for ASCII and loco-orm's `ilike`
+/// would render `LOWER(..) LIKE LOWER(..)`).
+#[must_use]
+pub fn name_matches(pattern: impl Into<LikePattern>) -> Cond<User> {
+    match Dialect::current() {
+        Dialect::Postgres => User::name.ilike(pattern),
+        Dialect::Sqlite => User::name.like(pattern),
+    }
+}
+
+/// Arel's `users.name.does_not_match(p)` (see [`name_matches`]).
+#[must_use]
+pub fn name_does_not_match(pattern: impl Into<LikePattern>) -> Cond<User> {
+    match Dialect::current() {
+        Dialect::Postgres => User::name.not_ilike(pattern),
+        Dialect::Sqlite => User::name.not_like(pattern),
+    }
+}
+
+// Shape model: nothing is stored in it; its columns are the names Arel's `year` /
+// `foo` window rows use (D75 windows).
+
+/// `users` with the `year` and `foo` columns Arel's window rows name (the
+/// `FakeRecord` schema has neither, so those statements are only compiled).
+#[model(table = "users")]
+pub struct Windowed {
+    pub id: Id<Windowed>,
+    #[column(decimal(10, 2))]
+    pub income: Option<Decimal>,
+    pub year: Option<i64>,
+    pub foo: Option<i64>,
+}
+
+crate::ser_model!(Windowed);
