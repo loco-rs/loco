@@ -94,6 +94,12 @@ An entry that no longer holds is a failure, not a silent pass.
   it and loco-orm cannot yet pass it. The slug must have a row in
   `research/orm-eval/state/GAPS-PP.md`, and the KPIs count the test as not
   passing.
+  Put either call first in the test, before `Mig::new()` or any query: a
+  test that returns without one oracle call panics.
+- **One scratch database per test:** a second `Mig::new()` in the same test
+  waits for the first one's lock forever. Reuse the one you have.
+- **PostgreSQL state persists between tests** in the shared Arel schema: a
+  port that inserts rows deletes them before and after.
 
 ## When loco-orm cannot express the test
 

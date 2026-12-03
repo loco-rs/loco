@@ -1,0 +1,15 @@
+error[E0061]: this method takes 4 arguments but 3 arguments were supplied
+  --> tests/ui/mig_migration__command_recorder__test_invert_change_column_default.rs:10:7
+   |
+10 |     s.change_default("table", "column", "default_value");
+   |       ^^^^^^^^^^^^^^------------------------------------ argument #4 is missing
+   |
+note: method defined here
+  --> $WORKSPACE/loco-orm/src/migrate/schema.rs
+   |
+   |     pub fn change_default(
+   |            ^^^^^^^^^^^^^^
+help: provide the argument
+   |
+10 |     s.change_default("table", "column", "default_value", /* to */);
+   |                                                        ++++++++++

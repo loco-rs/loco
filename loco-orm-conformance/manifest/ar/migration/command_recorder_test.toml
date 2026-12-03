@@ -264,7 +264,9 @@ area = "migrations"
 ruby = "test_invert_change_column_default"
 class = "ActiveRecord::Migration::CommandRecorderTest"
 kind = "def"
-status = "port"
+status = "compile-fail"
+decision = "change_default takes both from and to, so the one-default call does not compile (as columns_test change_column_null)"
+tags = ["pp:was:port"]
 
 [[test]]
 id = "migration__command_recorder__test_invert_change_column_default_with_from_and_to"

@@ -556,3 +556,34 @@ async fn migration__foreign_key__test_add_foreign_key_preserves_existing_column_
         &serde_json::json!({ "from": col.is_some_and(|c| c.sql_type.eq_ignore_ascii_case("bigint")) }),
     );
 }
+
+#[tokio::test]
+async fn migration__foreign_key__test_add_foreign_key_with_non_existent_from_table_raises() {
+    // SQLite reports `Error::Configuration` for a table no migration created
+    // (Rails: StatementInvalid "Could not find table"); L358 matches Rails' text.
+    if known_gap(Dialect::Sqlite, "sqlite-missing-table-error") {
+        return;
+    }
+    let mut m = setup().await;
+    let r = m
+        .apply(|s| {
+            s.add_foreign_key("missions", "rocket_id", "rockets", "id");
+        })
+        .await;
+    check_err("L355", &r);
+}
+
+#[tokio::test]
+async fn migration__foreign_key__test_add_foreign_key_with_non_existent_to_table_raises() {
+    // The Rails test repeats the from-table case (`add_foreign_key :missions, :rockets`).
+    if known_gap(Dialect::Sqlite, "sqlite-missing-table-error") {
+        return;
+    }
+    let mut m = setup().await;
+    let r = m
+        .apply(|s| {
+            s.add_foreign_key("missions", "rocket_id", "rockets", "id");
+        })
+        .await;
+    check_err("L362", &r);
+}
