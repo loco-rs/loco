@@ -2152,6 +2152,8 @@ impl<'a> Migrator<'a> {
     pub async fn up_to(&self, version: i64) -> Result<Vec<Applied>>;
     pub async fn down(&self, steps: u32) -> Result<Vec<Applied>>;
     pub async fn down_to(&self, version: i64) -> Result<Vec<Applied>>;
+    pub async fn run(&self, version: i64, direction: Direction) -> Result<Option<Applied>>;  // one migration (Rails db:migrate:up/down VERSION=x)
+    pub async fn check_pending(&self) -> Result<()>;           // Error::PendingMigrations { versions } (Rails check_all_pending!)
     pub async fn redo(&self, steps: u32) -> Result<Vec<Applied>>;      // down then up
     pub async fn reset(&self) -> Result<Vec<Applied>>;         // drop every table, view and enum type in the current schema, then up (D72.4)
     pub async fn status(&self) -> Result<Vec<Status>>;
@@ -2197,8 +2199,16 @@ pub struct Applied { pub version: i64, pub name: String, pub direction: Directio
   `partial-reported` outcome is exactly this report.
 - **Order.** Pending migrations run in version order even when an older version was
   merged late (as Rails). `State::Missing` does not block `up`. Versions need not be
-  contiguous: `up_to(v)`/`down_to(v)` take any `v`, applying every version ≤ `v` and
-  reverting every version > `v` (Rails, D68.6).
+  contiguous: `up_to(v)`/`down_to(v)` apply every version ≤ `v` and revert every
+  version > `v` (Rails, D68.6). `v` must be `0` (the empty schema) or a version in the
+  code; any other is `Error::UnknownMigrationVersion { version }` before the lock is
+  taken (Rails `invalid_target?`). `run(v, direction)` runs that one migration
+  whatever else is pending, `Ok(None)` when it is already in that state; a version not
+  in the code, `0` included, is `UnknownMigrationVersion` (Rails `Migrator#run`).
+- **Pending check.** `check_pending()` is `Ok(())` when every migration in the code is
+  applied and `Error::PendingMigrations { versions }` (ascending) otherwise; a dirty
+  row is `MigrationDirty`. An app calls it at boot (Rails `check_all_pending!`, the
+  `CheckPending` middleware).
 - **Multiple databases.** A `Migrator` is bound to one `Db` and one `Migrations`
   list; an app with two databases has two directories and two migrators.
 - **Callbacks.** `Migrator::on_event(|e: &Event| …)` reports start/finish of each
@@ -2234,7 +2244,13 @@ while the old table is dropped), only for a migration that contains a rebuild, a
 `PRAGMA foreign_key_check` runs before `COMMIT`: any violation is
 `Error::ForeignKeyViolation` and the migration rolls back (D72.5). The new definition
 comes from **replaying the recorded operations of all earlier migrations**
-(operations are data), not from parsing `sqlite_master`. A table whose shape was
+(operations are data), not from parsing `sqlite_master`. Reverting a migration
+records only its `down` (Rails never runs `up` to go down): the state its `up` left
+is the catalog before it plus the inverse of each `down` operation, applied in
+reverse order. Only a hand-written `down` with an operation that has no inverse
+(`execute`, `drop_table`) falls back to recording `up` for the catalog. PostgreSQL
+needs no catalog, and neither does a migration without statements, so nothing else is
+recorded there. A table whose shape was
 changed by `execute(sql)` (an `ALTER`, `CREATE` or `DROP` naming it) cannot be
 rebuilt this way: the operation fails with `Error::Unsupported { feature: "rebuilding
 a SQLite table changed by execute()", .. }` before any statement; `feature` is a

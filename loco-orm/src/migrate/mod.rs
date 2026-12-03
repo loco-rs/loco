@@ -207,7 +207,7 @@ impl Migrations {
         self.entries
             .iter()
             .find(|e| e.version == version)
-            .ok_or_else(|| Error::Configuration(format!("no migration {version}")))
+            .ok_or(Error::UnknownMigrationVersion { version })
     }
 
     fn sorted(&self) -> Result<Vec<&Entry>> {
@@ -242,6 +242,53 @@ impl Migrations {
             }
         }
         Ok(catalog)
+    }
+
+    /// The catalog one run of `entry` resolves `ops` against. Only SQLite reads it
+    /// (its table rebuilds need the definition), and only when an operation has
+    /// steps; otherwise it is empty and no other migration is recorded.
+    ///
+    /// `Up` starts from the `up` of every earlier migration. `Down` does not record
+    /// this migration's `up` (Rails runs only `down`): it starts from the catalog
+    /// before this migration and applies the inverse of each `down` operation in
+    /// reverse order, which rebuilds the state `up` left. A `down` written by hand
+    /// with an operation that has no inverse (raw `execute`, `drop_table`) falls
+    /// back to recording `up`.
+    fn catalog_for(
+        &self,
+        entry: &Entry,
+        direction: Direction,
+        ops: &[Op],
+        dialect: Dialect,
+    ) -> Result<catalog::Catalog> {
+        if dialect != Dialect::Sqlite || ops.iter().all(|op| op.steps.is_empty()) {
+            return Ok(catalog::Catalog::default());
+        }
+        let mut catalog = self.catalog_before(entry.version, false, dialect)?;
+        if direction == Direction::Down {
+            if ops
+                .iter()
+                .all(|op| op.inverse.is_some() || op.steps.is_empty())
+            {
+                for op in ops.iter().rev() {
+                    for step in op.inverse.iter().flat_map(|(_, steps)| steps) {
+                        catalog.apply(step);
+                    }
+                }
+            } else {
+                for op in entry.ops(Direction::Up, Some(dialect))? {
+                    for step in &op.steps {
+                        catalog.apply(step);
+                    }
+                }
+            }
+        }
+        Ok(catalog)
+    }
+
+    /// True when `version` is one of the migrations in the code.
+    fn contains(&self, version: i64) -> bool {
+        self.entries.iter().any(|e| e.version == version)
     }
 }
 

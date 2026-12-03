@@ -21,7 +21,7 @@
 
 use std::sync::Arc;
 
-use loco_orm::migrate::{Applied, Change, Direction, Migrations, Migrator, Schema, State};
+use loco_orm::migrate::{Applied, Change, Direction, Migrations, Migrator, Schema};
 use loco_orm::{raw, ConnectOptions, Db};
 use serde_json::{json, Value};
 use sqlx::{Connection as _, Executor as _};
@@ -203,15 +203,9 @@ impl Mig {
 /// `migrator.current_version`: the highest applied version, 0 when none.
 ///
 /// # Errors
-/// What `status` returns.
+/// What `Migrator::current_version` returns.
 pub async fn current_version(m: &Migrator<'_>) -> loco_orm::Result<i64> {
-    Ok(m.status()
-        .await?
-        .iter()
-        .filter(|s| s.state == State::Applied)
-        .map(|s| s.version)
-        .max()
-        .unwrap_or(0))
+    Ok(m.current_version().await?.unwrap_or(0))
 }
 
 /// The migrator's `calls` log of Rails' `sensors`: `[[:up, 1], …]` per migration

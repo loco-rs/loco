@@ -213,6 +213,12 @@ pub enum Error {
         version: i64,
         completed_operations: u32,
     },
+    /// `up_to`, `down_to` or `Migrator::run` named a version that is not in the code
+    /// (Rails `UnknownMigrationVersionError`).
+    UnknownMigrationVersion { version: i64 },
+    /// `Migrator::check_pending` found migrations that are not applied (Rails
+    /// `PendingMigrationError`); `versions` in order.
+    PendingMigrations { versions: Vec<i64> },
     /// Any other database error.
     Database(DatabaseError),
 }
@@ -289,6 +295,8 @@ impl Error {
             Self::Irreversible { .. } => "irreversible",
             Self::MigrationLocked => "migration_locked",
             Self::MigrationDirty { .. } => "migration_dirty",
+            Self::UnknownMigrationVersion { .. } => "unknown_migration_version",
+            Self::PendingMigrations { .. } => "pending_migrations",
             Self::Database(_) => "database",
         }
     }
@@ -366,6 +374,16 @@ impl fmt::Display for Error {
                 f,
                 "migration {version} stopped after {completed_operations} operations"
             ),
+            Self::UnknownMigrationVersion { version } => {
+                write!(f, "no migration with version number {version}")
+            }
+            Self::PendingMigrations { versions } => {
+                f.write_str("migrations are pending; run them before continuing:")?;
+                for version in versions {
+                    write!(f, " {version}")?;
+                }
+                Ok(())
+            }
             Self::Database(e) => write!(f, "database error: {}", e.message),
         }
     }

@@ -364,6 +364,8 @@ Every method returns the `Applied` migrations in the order they ran.
 |---|---|
 | `db:migrate` | `up()` |
 | `db:migrate VERSION=x` | `up_to(x)` / `down_to(x)` |
+| `db:migrate:up VERSION=x` / `db:migrate:down VERSION=x` | `run(x, Direction::Up)` / `run(x, Direction::Down)` |
+| `ActiveRecord::Migration.check_all_pending!` | `check_pending()` |
 | `db:rollback STEP=n` | `down(n)` |
 | `db:migrate:redo STEP=n` | `redo(n)` |
 | `db:migrate:reset` | `reset()`: drop every table, view and enum type, then `up()` |
@@ -371,6 +373,30 @@ Every method returns the `Applied` migrations in the order they ran.
 
 In a Loco app: `cargo loco db migrate`, `cargo loco db rollback`,
 `cargo loco db status`.
+
+The version given to `up_to`, `down_to` or `run` must be one of the migrations
+(`up_to` and `down_to` also take `0`, the empty schema): any other is
+`Error::UnknownMigrationVersion` and nothing runs. `run` applies or reverts that one
+migration whatever else is pending, and returns `None` when it is already in that
+state.
+
+To refuse to start on an old schema, as Rails' `CheckPending` does, call
+`check_pending()` at boot: it is `Error::PendingMigrations { versions }` while a
+migration in the code is not applied.
+
+```rust
+# use loco_orm::prelude::*;
+# use loco_orm::migrate::{Migrations, Migrator};
+# async fn boot(db: &Db, all: Migrations) -> Result<()> {
+match Migrator::new(db, all).check_pending().await {
+    Ok(()) => {}
+    Err(Error::PendingMigrations { versions }) => {
+        eprintln!("run `cargo loco db migrate` first: {versions:?} pending");
+    }
+    Err(other) => return Err(other),
+}
+# Ok(()) }
+```
 
 ### 5.1 Status and version control
 
@@ -475,7 +501,10 @@ and recreates its indexes and the views that read it, with foreign keys off; the
 it checks every foreign key before committing (a violation is
 `Error::ForeignKeyViolation` and nothing changes). The new definition comes from the
 migrations themselves, so a table changed by `execute()` cannot be rebuilt:
-`Error::Unsupported`.
+`Error::Unsupported`. Reverting a migration records only its `down`: the table it
+rebuilds is described by the earlier migrations and the inverse of each `down`
+operation, so `up` is never called on the way down unless a hand-written `down`
+contains an operation with no inverse.
 
 ## 9. Not covered
 
