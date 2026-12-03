@@ -20,7 +20,7 @@ mod migration__change_schema;
 /// `migration/change_table_test.rb`: 51 manifest rows, 32 `port`.
 mod migration__change_table;
 /// `migration/check_constraint_test.rb`: 27 manifest rows, 10 `port`.
-mod migration__check_constraint {}
+mod migration__check_constraint;
 /// `migration/column_attributes_test.rb`: 11 manifest rows, 10 `port`.
 mod migration__column_attributes {}
 /// `migration/column_positioning_test.rb`: 7 manifest rows, 0 `port`.
@@ -48,9 +48,9 @@ mod migration__pending_migrations {}
 /// `migration/references_foreign_key_test.rb`: 23 manifest rows, 16 `port`.
 mod migration__references_foreign_key;
 /// `migration/references_index_test.rb`: 12 manifest rows, 11 `port`.
-mod migration__references_index {}
+mod migration__references_index;
 /// `migration/references_statements_test.rb`: 22 manifest rows, 18 `port`.
-mod migration__references_statements {}
+mod migration__references_statements;
 /// `migration/rename_table_test.rb`: 6 manifest rows, 6 `port`.
 mod migration__rename_table;
 /// `migration/schema_definitions_test.rb`: 8 manifest rows, 0 `port`.
@@ -67,5 +67,7 @@ mod schema_dumper {}
 mod schema_loading {}
 /// `tasks/database_tasks_test.rb`: 89 manifest rows, 0 `port`.
 mod tasks__database_tasks {}
+/// Raw catalog reads shared by the ports (foreign-key actions, checks, views).
+mod catx;
 /// `view_test.rb`: 21 manifest rows, 8 `port`.
-mod view {}
+mod view;

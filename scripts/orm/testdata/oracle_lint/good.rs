@@ -6,4 +6,5 @@ async fn arel__x__test_a() {
     oracle::check(key!("second", 2), &users.iter().map(|u| u.name.clone()).collect::<Vec<_>>());
     oracle::check_err(key!(), &User::find(&db, 99).await);
     oracle::check_sql(key!(), &Post::query().filter(post::TITLE.eq("x")));
+    s.change_table("trades", |t| t.check("price_check", "price > 0"));
 }

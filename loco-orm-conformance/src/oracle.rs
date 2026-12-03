@@ -340,6 +340,10 @@ pub fn begin(id: &str, dialect: Dialect) {
                         .collect();
                     json!({ "line": row.line, "compiles": compiles })
                 }
+                // An inherited test (`ForeignKeyChangeColumnWithPrefixTest <
+                // ForeignKeyChangeColumnTest`) is recorded once per class on the
+                // declaring line: the base class, recorded first, serves the row.
+                [first, _, ..] if !arel => (**first).clone(),
                 _ => panic!(
                     "oracle: {} trace tests on line {} of {} and none singled out by `{}` \
                      (a dynamic template; see PORTING.md)",

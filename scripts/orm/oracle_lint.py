@@ -19,7 +19,7 @@ import re
 import sys
 
 ASSERT_RE = re.compile(r"\b(assert|assert_eq|assert_ne|debug_assert\w*|assert_matches)!")
-CALL_RE = re.compile(r"\b(?:oracle::)?(check|check_err|check_sql)\s*\(")
+CALL_RE = re.compile(r"(?<![.\w])(?:oracle::)?(check|check_err|check_sql)\s*\(")
 LITERAL_WORDS = {"Some", "None", "Ok", "Err", "vec", "true", "false", "to_string", "to_owned", "into",
                  "String", "from", "Vec", "new", "as", "i8", "i16", "i32", "i64", "u8", "u16", "u32",
                  "u64", "f32", "f64", "usize", "isize", "bool", "str", "b"}
