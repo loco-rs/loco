@@ -57,7 +57,7 @@ pub mod prelude {
         Transaction,
     };
     pub use crate::expr::{
-        aliased, avg, coalesce, count, count_distinct, count_of, length, lower, max, min, sum,
+        aliased, avg, case, coalesce, concat, count, count_distinct, count_of, length, lower, max, min, sum,
         upper, val, Alias, Compare, Cond, Expr, LikePattern, Text,
     };
     pub use crate::load::{Include, RelationOps};

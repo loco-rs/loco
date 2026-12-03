@@ -293,6 +293,14 @@ macro_rules! values {
                 }
             }
             impl<X, T> Present<X, T> for $v {}
+            impl CaseValue for $v {
+                type Scope = ();
+                type Type = $t;
+                type Null = NotNull;
+                fn case_node(self) -> Node {
+                    Node::Bind(<$t as SqlType>::to_bind(&<$t>::from(self)))
+                }
+            }
             impl<X> Value<X, $t> for $v {
                 fn into_bind(self) -> Bind {
                     <$t as SqlType>::to_bind(&<$t>::from(self))
@@ -870,6 +878,196 @@ impl<X: IntoExpr> Alias for X {}
 pub fn aliased<C: Column>(name: C) -> Expr<(), C::Type, C::Null> {
     let _ = name;
     Expr::from_node(Node::AliasRef(C::NAME))
+}
+
+/// The value of the first arm of a [`case`]: an expression, or a plain value. It
+/// fixes the type of the whole `CASE`.
+#[diagnostic::on_unimplemented(
+    message = "`{Self}` cannot be the value of a `CASE` arm",
+    label = "expected an expression or a plain value; wrap other values in `val(..)`"
+)]
+#[doc(hidden)]
+pub trait CaseValue {
+    /// The tables the value reads.
+    type Scope;
+    /// The type of the `CASE`.
+    type Type: SqlType;
+    /// Whether the value can be NULL.
+    type Null: Nullability;
+    #[doc(hidden)]
+    fn case_node(self) -> Node;
+}
+
+impl<X: IntoExpr> CaseValue for X {
+    type Scope = X::Scope;
+    type Type = X::Type;
+    type Null = X::Null;
+    fn case_node(self) -> Node {
+        self.into_node()
+    }
+}
+
+/// A `CASE` with no arm yet; see [`case`].
+pub struct CaseStart(());
+
+/// `CASE WHEN …`: add arms with `when`, then finish with `otherwise` or `end`.
+///
+/// The first arm fixes the type; every later value must have it.
+#[must_use]
+pub const fn case() -> CaseStart {
+    CaseStart(())
+}
+
+impl CaseStart {
+    /// `WHEN cond THEN value`. The value is an expression or a plain value, and its
+    /// type is the type of the whole `CASE`.
+    #[must_use]
+    pub fn when<C, V: CaseValue>(
+        self,
+        cond: Cond<C>,
+        value: V,
+    ) -> Case<(C, V::Scope), V::Type, V::Null> {
+        Case {
+            arms: vec![(cond.node, value.case_node())],
+            _marker: PhantomData,
+        }
+    }
+}
+
+/// A `CASE` with at least one arm, over scope `S`, of type `T`.
+#[must_use = "a CASE is finished with `otherwise(..)` or `end()`"]
+pub struct Case<S, T, N> {
+    arms: Vec<(Node, Node)>,
+    #[allow(clippy::type_complexity)]
+    _marker: PhantomData<fn() -> (S, T, N)>,
+}
+
+impl<S, T: SqlType, N: Nullability> Case<S, T, N> {
+    /// Another `WHEN cond THEN value`; arms are tried in the order written.
+    #[allow(clippy::type_complexity)]
+    pub fn when<C, V>(
+        mut self,
+        cond: Cond<C>,
+        value: V,
+    ) -> Case<(C, V::Out), T, <N as Nullability>::Or<V::Null>>
+    where
+        V: Operand<Expr<S, T, N>, T>,
+    {
+        self.arms.push((cond.node, value.operand_node().0));
+        Case {
+            arms: self.arms,
+            _marker: PhantomData,
+        }
+    }
+
+    /// `ELSE value END`: the value when no arm matches. The result is nullable only
+    /// if one of the values is.
+    #[allow(clippy::type_complexity)]
+    pub fn otherwise<V>(self, value: V) -> Expr<V::Out, T, <N as Nullability>::Or<V::Null>>
+    where
+        V: Operand<Expr<S, T, N>, T>,
+    {
+        Expr::from_node(Node::Case {
+            arms: self.arms,
+            otherwise: Some(Box::new(value.operand_node().0)),
+        })
+    }
+
+    /// `END` with no `ELSE`: NULL when no arm matches.
+    pub fn end(self) -> Expr<S, T, Nullable> {
+        Expr::from_node(Node::Case {
+            arms: self.arms,
+            otherwise: None,
+        })
+    }
+}
+
+/// One piece of a [`concat`]: a text expression, or a `&str` / `String`.
+#[diagnostic::on_unimplemented(
+    message = "`{Self}` cannot be concatenated",
+    label = "expected a text expression, a `&str` or a `String`"
+)]
+#[doc(hidden)]
+pub trait ConcatPart {
+    /// The tables the piece reads.
+    type Scope;
+    /// Whether the piece can be NULL.
+    type Null: Nullability;
+    #[doc(hidden)]
+    fn part_node(self) -> Node;
+}
+
+impl<X: IntoExpr<Type = String>> ConcatPart for X {
+    type Scope = X::Scope;
+    type Null = X::Null;
+    fn part_node(self) -> Node {
+        self.into_node()
+    }
+}
+
+macro_rules! concat_literal {
+    ($($v:ty),+) => {
+        $(impl ConcatPart for $v {
+            type Scope = ();
+            type Null = NotNull;
+            fn part_node(self) -> Node {
+                Node::Bind(Bind::Text(String::from(self)))
+            }
+        })+
+    };
+}
+
+concat_literal!(&str, String, &String);
+
+/// The argument of [`concat`]: a tuple of two to six pieces.
+#[doc(hidden)]
+pub trait ConcatList {
+    /// The tables the pieces read.
+    type Scope;
+    /// NULL when any piece is.
+    type Null: Nullability;
+    #[doc(hidden)]
+    fn part_nodes(self, out: &mut Vec<Node>);
+}
+
+impl<A: ConcatPart, B: ConcatPart> ConcatList for (A, B) {
+    type Scope = (A::Scope, B::Scope);
+    type Null = <A::Null as Nullability>::Or<B::Null>;
+    fn part_nodes(self, out: &mut Vec<Node>) {
+        out.push(self.0.part_node());
+        out.push(self.1.part_node());
+    }
+}
+
+macro_rules! concat_tuple {
+    ($head:ident, $($tail:ident),+) => {
+        impl<$head: ConcatPart, $($tail: ConcatPart),+> ConcatList for ($head, $($tail),+) {
+            type Scope = ($head::Scope, <($($tail,)+) as ConcatList>::Scope);
+            type Null = <$head::Null as Nullability>::Or<<($($tail,)+) as ConcatList>::Null>;
+            #[allow(non_snake_case)]
+            fn part_nodes(self, out: &mut Vec<Node>) {
+                let ($head, $($tail),+) = self;
+                out.push($head.part_node());
+                ($($tail,)+).part_nodes(out);
+            }
+        }
+    };
+}
+
+concat_tuple!(A, B, C);
+concat_tuple!(A, B, C, D);
+concat_tuple!(A, B, C, D, E);
+concat_tuple!(A, B, C, D, E, F);
+
+/// `a || b || …`: the pieces joined into one text. A piece is a text expression or
+/// a `&str` / `String`; the result is NULL when any piece is (wrap a nullable piece
+/// in [`coalesce`] to avoid that).
+pub fn concat<L: ConcatList>(parts: L) -> Expr<L::Scope, String, L::Null> {
+    let mut nodes = Vec::new();
+    parts.part_nodes(&mut nodes);
+    let mut nodes = nodes.into_iter();
+    let first = nodes.next().unwrap_or(Node::Const(true));
+    Expr::from_node(nodes.fold(first, |acc, next| acc.binary(BinOp::Concat, next)))
 }
 
 /// A bound value as an expression.

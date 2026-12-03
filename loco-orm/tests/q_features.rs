@@ -351,6 +351,165 @@ async fn guide_alias(db: &Db) -> Result<()> {
     Ok(())
 }
 
+// -- 4: CASE and concat --------------------------------------------------------------
+
+#[test]
+fn case_snapshots() {
+    snap(
+        "case / otherwise",
+        |d| {
+            Item::query()
+                .select(
+                    case()
+                        .when(Item::price.lt(50), "cheap")
+                        .when(Item::price.lt(100), "fair")
+                        .otherwise("dear"),
+                )
+                .to_sql(d)
+        },
+        r#"SELECT (CASE WHEN ("q_items"."price" < ?) THEN ? WHEN ("q_items"."price" < ?) THEN ? ELSE ? END) FROM "q_items""#,
+        r#"SELECT (CASE WHEN ("q_items"."price" < $1) THEN $2 WHEN ("q_items"."price" < $3) THEN $4 ELSE $5 END) FROM "q_items""#,
+    );
+    snap(
+        "case / end, expression arms, in a filter",
+        |d| {
+            Item::filter(
+                case()
+                    .when(Item::note.is_null(), Item::price)
+                    .end()
+                    .gt(Item::stock),
+            )
+            .to_sql(d)
+        },
+        r#"{ITEM} WHERE (CASE WHEN ("q_items"."note" IS NULL) THEN "q_items"."price" END) > "q_items"."stock""#,
+        r#"{ITEM} WHERE (CASE WHEN ("q_items"."note" IS NULL) THEN "q_items"."price" END) > "q_items"."stock""#,
+    );
+    snap(
+        "concat",
+        |d| {
+            Item::query()
+                .select(concat((Item::name, " (", coalesce(Item::note, "-"), ")")))
+                .to_sql(d)
+        },
+        r#"SELECT (("q_items"."name" || ?) || COALESCE("q_items"."note", ?)) || ? FROM "q_items""#,
+        r#"SELECT (("q_items"."name" || $1) || COALESCE("q_items"."note", $2)) || $3 FROM "q_items""#,
+    );
+}
+
+async fn case_checks(db: &Db) -> Result<()> {
+    let bands: Vec<(String, String)> = Item::query()
+        .order_by(Item::id)
+        .select((
+            Item::name,
+            case()
+                .when(Item::price.lt(50), "cheap")
+                .when(Item::price.lt(100), "fair")
+                .otherwise("dear"),
+        ))
+        .all(db)
+        .await?;
+    let bands: Vec<&str> = bands.iter().map(|(_, band)| band.as_str()).collect();
+    assert_eq!(bands, ["cheap", "dear", "fair", "fair", "fair"]);
+
+    // No ELSE: NULL when no arm matches, so the type is an `Option`.
+    let noted: Vec<Option<i32>> = Item::query()
+        .order_by(Item::id)
+        .select(case().when(Item::note.is_not_null(), Item::price).end())
+        .all(db)
+        .await?;
+    assert_eq!(noted, [Some(40), None, Some(90), Some(70), None]);
+
+    // A nullable arm makes the whole CASE nullable.
+    let notes: Vec<Option<String>> = Item::query()
+        .order_by(Item::id)
+        .select(
+            case()
+                .when(Item::price.gt(80), "dear")
+                .otherwise(Item::note),
+        )
+        .all(db)
+        .await?;
+    assert_eq!(
+        notes,
+        [
+            Some("green".to_string()),
+            Some("dear".to_string()),
+            Some("dear".to_string()),
+            Some("green".to_string()),
+            None
+        ]
+    );
+
+    // A CASE is an expression: it sorts, filters and feeds an aggregate.
+    let sorted = names(
+        Item::query().order_by(
+            case()
+                .when(Item::note.is_null(), 0)
+                .otherwise(1)
+                .desc(),
+        ),
+        db,
+    )
+    .await?;
+    assert_eq!(sorted, ["Tea 100%", "Coffee", "TEA cup", "tea_pot", "Mug"]);
+    let cheap_total: Option<i64> = Item::query()
+        .select(sum(case().when(Item::price.lt(80), Item::price).otherwise(0)))
+        .one(db)
+        .await?;
+    assert_eq!(cheap_total, Some(170));
+
+    let labels: Vec<String> = Item::query()
+        .order_by(Item::id)
+        .limit(2)
+        .select(concat((Item::name, " (", coalesce(Item::note, "-"), ")")))
+        .all(db)
+        .await?;
+    assert_eq!(labels, ["Tea 100% (green)", "tea_pot (-)"]);
+    // NULL in, NULL out.
+    let raw_notes: Vec<Option<String>> = Item::query()
+        .order_by(Item::id)
+        .limit(2)
+        .select(concat((Item::name, Item::note)))
+        .all(db)
+        .await?;
+    assert_eq!(raw_notes, [Some("Tea 100%green".to_string()), None]);
+    assert_eq!(
+        names(
+            Item::filter(concat((Item::name, "!")).eq("Mug!")),
+            db
+        )
+        .await?,
+        ["Mug"]
+    );
+    Ok(())
+}
+
+/// docs/guide/querying.md §25.
+async fn guide_case(db: &Db) -> Result<()> {
+    let bands: Vec<(String, String)> = Item::query()
+        .select((
+            Item::name,
+            case()
+                .when(Item::price.lt(50), "cheap")
+                .when(Item::price.lt(100), "fair")
+                .otherwise("dear"),
+        ))
+        .all(db)
+        .await?;
+    // Without `otherwise` the value is NULL when no arm matches.
+    let noted_prices: Vec<Option<i32>> = Item::query()
+        .select(case().when(Item::note.is_not_null(), Item::price).end())
+        .all(db)
+        .await?;
+    // `concat` joins text expressions and literals with `||`.
+    let labels: Vec<String> = Item::query()
+        .select(concat((Item::name, " (", coalesce(Item::note, "-"), ")")))
+        .all(db)
+        .await?;
+    assert_eq!((bands.len(), noted_prices.len(), labels.len()), (5, 5, 5));
+    Ok(())
+}
+
 // -- both dialects ---------------------------------------------------------------
 
 async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
@@ -362,6 +521,8 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
     guide_distinct(db, Some("green")).await?;
     alias_checks(db, &north, &south).await?;
     guide_alias(db).await?;
+    case_checks(db).await?;
+    guide_case(db).await?;
     Ok(())
 }
 

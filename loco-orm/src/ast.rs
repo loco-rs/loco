@@ -20,6 +20,8 @@ pub enum BinOp {
     Sub,
     Mul,
     Div,
+    /// Text concatenation, `||`.
+    Concat,
 }
 
 /// A SQL function Loco renders itself.
@@ -86,6 +88,11 @@ pub enum Node {
         left: Box<Self>,
         right: Box<Self>,
         negated: bool,
+    },
+    /// `CASE WHEN cond THEN value … [ELSE otherwise] END`.
+    Case {
+        arms: Vec<(Self, Self)>,
+        otherwise: Option<Box<Self>>,
     },
     Func(Func, Vec<Self>),
     CountStar,

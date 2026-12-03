@@ -1229,3 +1229,48 @@ A CTE model of the wrong shape (`cte` given a select of other types) is a compil
 error. The `#[cte]` attribute of the specification, which would also forbid writes
 to such a model, is not yet implemented — planned (deferred: raw-typed); today do
 not call `create` or `delete_all` on a CTE model.
+
+## 25. CASE and concatenation
+
+`case()` builds a `CASE WHEN … THEN … ELSE … END`. Each `when` takes a condition
+and a value; the first value fixes the type, and every later one — and the
+`otherwise` — must have it. A value is an expression or a plain value.
+
+```rust
+# use loco_orm::prelude::*;
+# async fn guide_case(db: &Db) -> Result<()> {
+let bands: Vec<(String, String)> = Item::query()
+    .select((
+        Item::name,
+        case()
+            .when(Item::price.lt(50), "cheap")
+            .when(Item::price.lt(100), "fair")
+            .otherwise("dear"),
+    ))
+    .all(db)
+    .await?;
+// Without `otherwise` the value is NULL when no arm matches.
+let noted_prices: Vec<Option<i32>> = Item::query()
+    .select(case().when(Item::note.is_not_null(), Item::price).end())
+    .all(db)
+    .await?;
+// `concat` joins text expressions and literals with `||`.
+let labels: Vec<String> = Item::query()
+    .select(concat((Item::name, " (", coalesce(Item::note, "-"), ")")))
+    .all(db)
+    .await?;
+# assert_eq!((bands.len(), noted_prices.len(), labels.len()), (5, 5, 5));
+# Ok(()) }
+```
+
+A `case()` is finished by `otherwise(value)` or by `end()`; until then it is not an
+expression and cannot be selected. With `otherwise` the result is nullable only if
+one of the values is; with `end()` it always is. The finished `CASE` is an ordinary
+expression: it can be compared, sorted by, summed (`sum(case().when(c, x).otherwise(0))`)
+and aliased. A value of the wrong type (`.when(c, "cheap").otherwise(1)`) does not
+compile.
+
+`concat` takes a tuple of two to six pieces, each a text expression, a `&str` or a
+`String`. As in SQL, the result is NULL when any piece is NULL, and its type says
+so: `concat((Item::name, Item::note))` is an `Option<String>`. Wrap a nullable
+piece in `coalesce` to keep the text.

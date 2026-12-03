@@ -204,6 +204,7 @@ fn expr(node: &Node, dialect: Dialect) -> Result<sq::Expr> {
                 BinOp::Sub => sq::BinOper::Sub,
                 BinOp::Mul => sq::BinOper::Mul,
                 BinOp::Div => sq::BinOper::Div,
+                BinOp::Concat => sq::BinOper::Custom("||"),
             };
             binary(expr(left, dialect)?, op, expr(right, dialect)?)
         }
@@ -361,6 +362,16 @@ fn expr(node: &Node, dialect: Dialect) -> Result<sq::Expr> {
                     dialect,
                 ),
             }
+        }
+        Node::Case { arms, otherwise } => {
+            let mut case = sq::CaseStatement::new();
+            for (cond, value) in arms {
+                case = case.case(expr(cond, dialect)?, expr(value, dialect)?);
+            }
+            if let Some(value) = otherwise {
+                case = case.finally(expr(value, dialect)?);
+            }
+            sq::Expr::Case(Box::new(case))
         }
         Node::Func(func, args) => {
             let mut rendered = Vec::with_capacity(args.len());

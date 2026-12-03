@@ -392,6 +392,27 @@ impl<S> Window<S> {
 }
 ```
 
+`case()` and `concat` (D75.4):
+
+```rust
+pub fn case() -> CaseStart;
+impl CaseStart {
+    pub fn when<C, V: CaseValue>(self, cond: Cond<C>, value: V) -> Case<(C, V::Scope), V::Type, V::Null>;
+}
+impl<S, T, N> Case<S, T, N> {
+    pub fn when<C, V: Operand<Expr<S, T, N>, T>>(self, cond: Cond<C>, value: V) -> Case<(C, V::Out), T, N::Or<V::Null>>;
+    pub fn otherwise<V: Operand<Expr<S, T, N>, T>>(self, value: V) -> Expr<V::Out, T, N::Or<V::Null>>;
+    pub fn end(self) -> Expr<S, T, Nullable>;        // no ELSE: NULL when no arm matches
+}
+pub fn concat<L: ConcatList>(parts: L) -> Expr<L::Scope, String, L::Null>;
+```
+
+`CaseValue` is any expression or a plain value (the types `Operand` takes as
+literals); the first arm fixes `T`. `Case` is not an expression until `otherwise` or
+`end`. `ConcatList` is a tuple of 2–6 pieces, each a text expression, `&str` or
+`String`; the result is nullable when any piece is (`||` semantics on both
+dialects, not PostgreSQL's NULL-skipping `concat()`).
+
 JSON (`Column<Type = Json<T>>` only):
 
 ```rust
