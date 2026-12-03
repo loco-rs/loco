@@ -532,6 +532,21 @@ impl<'a> Migrator<'a> {
         .await
     }
 
+    /// The highest version recorded as applied in `schema_migrations` (Rails
+    /// `current_version`), whether or not it is still in the code; `None` when nothing
+    /// is applied. A dirty row (§10.4) is not applied and does not count (D76.5).
+    pub async fn current_version(&self) -> Result<Option<i64>> {
+        self.with_session(async |s| {
+            let rows = s.rows().await?;
+            Ok(rows
+                .iter()
+                .rev()
+                .find(|(_, r)| !r.dirty)
+                .map(|(version, _)| *version))
+        })
+        .await
+    }
+
     /// Clear a dirty row after fixing the database by hand: `Mark::Applied` keeps the
     /// migration as applied, `Mark::Reverted` forgets it.
     pub async fn repair(&self, version: i64, mark: Mark) -> Result<()> {

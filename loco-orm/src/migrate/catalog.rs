@@ -167,6 +167,12 @@ impl Catalog {
                     }
                     for index in &mut t.indexes {
                         rename_in(&mut index.columns, from, to);
+                        rename_in(&mut index.desc, from, to);
+                        for (column, _) in &mut index.lengths {
+                            if column == from {
+                                to.clone_into(column);
+                            }
+                        }
                         if let Some(e) = &mut index.expression {
                             *e = replace_word(e, from, to);
                         }
