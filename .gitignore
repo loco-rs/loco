@@ -80,3 +80,4 @@ docs/superpowers/
 /RELEASE-*.md
 /REMAINING-WORK.md
 __pycache__/
+research/orm-eval/state/verify/*.running/

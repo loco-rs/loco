@@ -33,9 +33,14 @@ N="$1"; shift
 THROUGH=V5
 [ "${1:-}" = "--through" ] && THROUGH="${2:?--through needs a tier}"
 [[ "$N" =~ ^[0-9]+$ ]] || { echo "verify.sh: N must be a number" >&2; exit 2; }
-D="$E/state/verify/$N"
-[ -e "$D" ] && { echo "verify.sh: $D exists; verify runs are never overwritten" >&2; exit 2; }
+FINAL="$E/state/verify/$N"
+# Written to an ignored N.running/ and moved into place on exit, so a run in
+# progress never leaves the tree dirty and a committed verify/N is always complete.
+D="$FINAL.running"
+[ -e "$FINAL" ] && { echo "verify.sh: $FINAL exists; verify runs are never overwritten" >&2; exit 2; }
+[ -e "$D" ] && { echo "verify.sh: $D exists (another run, or a crashed one: remove it)" >&2; exit 2; }
 mkdir -p "$D"
+trap 'mv "$D" "$FINAL"' EXIT
 cd "$L" || exit 2
 
 CRATES=(loco-orm loco-orm-macros loco-orm-conformance)
