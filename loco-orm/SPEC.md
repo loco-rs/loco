@@ -1943,6 +1943,25 @@ descriptions are listed by `Schema::operations()` and `Migrations::operations(ve
 direction)`, and `change_table` records each of its calls as its own operation
 (D66, D72.3). A migration that defines only `up` has an irreversible `down`.
 
+`Schema::recorded() -> Vec<RecordedOp>` and `Migrations::recorded(version,
+direction) -> Result<Vec<RecordedOp>>` list the same operations with their arguments
+(Rails `CommandRecorder#commands`; D76.1). `RecordedOp` is `#[non_exhaustive]`, one
+variant per row of the table above (`RenameTable { from, to }`,
+`AddIndex(IndexSpec)`, `AddReference(ReferenceSpec)`, `ChangeNull { table, column,
+null, backfill }`, …) plus `Irreversible(Box<RecordedOp>)` for an operation recorded
+inside `revert` that has no inverse and `UpOnly` for a migration with only `up`. The
+arguments are plain data (`TableSpec`, `ColumnSpec` with a `ColumnType`, `IndexSpec`,
+`ForeignKeySpec`, `CheckSpec`); `RecordedOp::verb()` is the description's first word.
+It returns a `Vec`, not a slice, because builders are resolved when it is called.
+
+`change_table` also takes `t.change(name, |c| …)` (with `.from`), `t.change_default(name,
+from, to)` and `t.change_null(name, nullable)` (with `.backfill`), recorded as the
+`change_column`, `change_default` and `change_null` rows (D76.2); in `create_table`
+they are `Error::Configuration`. A `change_null(.., true).backfill(v)` fills NULLs with
+`v` when it is reverted (Rails `change_column_null(t, c, true, v)`). `change_default`
+has no one-value form: Rails' irreversible `change_column_default(t, c, v)` does not
+compile.
+
 ### 10.3 Columns, indexes, constraints
 
 Table builder `t`: `id()` (`bigint` identity primary key), `uuid_id()`,
@@ -1964,11 +1983,19 @@ the model's `Option<T>` is the exception, not the rule.
 Index builder: `unique()`, `name(n)`, `where_(sql)` (partial index — both dialects),
 `expression(sql)` (for example `lower(email)`), `nulls_not_distinct()` (PostgreSQL
 15; SQLite `Unsupported`), `concurrently()` (PostgreSQL; forces a non-transactional
-migration; ignored on SQLite), `using(method)`.
+migration; ignored on SQLite), `using(method)`, `desc(col)` (that column `DESC`, both
+dialects; Rails `order:`) and `length(col, n)` (Rails `length:`: recorded, never
+rendered, because Rails applies it on MySQL only and ignores it on PostgreSQL and
+SQLite; D76.4). `desc`/`length` naming a column outside the index is
+`Error::Configuration`.
 
 Reference/foreign-key builder: `on_delete(OnDelete)`, `on_update(OnDelete)` with
 `Restrict | Cascade | SetNull | NoAction | SetDefault` (`sea-query`
-`foreign_key/common.rs:18-24`), `deferrable()`, `name(n)`, `null()`, `index(false)`.
+`foreign_key/common.rs:18-24`), `deferrable()`, `name(n)`, `null()`, `index(false)`,
+`foreign_key(false)` (references only: the column and its index, no constraint).
+`references` / `add_reference` add the foreign key **by default**; Rails adds none
+unless `foreign_key: true`. Loco keeps the constraint as the default because the
+column names another table's rows (D76.3).
 
 `Collation`: `Binary` (PostgreSQL `"C"`, SQLite `BINARY`), `NoCase` (SQLite
 `NOCASE`; PostgreSQL `Unsupported` — use an expression index on `lower(col)`),
@@ -1999,6 +2026,7 @@ impl<'a> Migrator<'a> {
     pub async fn redo(&self, steps: u32) -> Result<Vec<Applied>>;      // down then up
     pub async fn reset(&self) -> Result<Vec<Applied>>;         // drop every table, view and enum type in the current schema, then up (D72.4)
     pub async fn status(&self) -> Result<Vec<Status>>;
+    pub async fn current_version(&self) -> Result<Option<i64>>;  // highest applied, non-dirty version (Missing counts); None before the first (D76.5)
     pub async fn repair(&self, version: i64, mark: Mark) -> Result<()>;    // clear a dirty row: Mark::Applied | Mark::Reverted
     pub fn plan(&self, direction: Direction, dialect: Dialect) -> Result<Vec<String>>;   // SQL without a database
     pub fn on_event<F>(self, f: F) -> Self where F: Fn(&Event) + Send + Sync + 'static;   // D68.5
