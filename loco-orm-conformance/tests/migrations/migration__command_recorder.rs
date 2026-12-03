@@ -78,6 +78,7 @@ const SYM: Rec = Rec {
     empty_opts: false,
     column_sym: false,
     keyed: false,
+    ty: None,
 };
 
 /// The command Rails would record for the one operation `f` records, reverted.
@@ -459,4 +460,36 @@ async fn migration__command_recorder__test_invert_drop_enum() {
     let _cx = Cx::new(&[]).await;
     let create = inverse(SYM, |s| s.drop_enum("color", ["blue", "green"]));
     check("L579", &create);
+}
+
+#[tokio::test]
+async fn migration__command_recorder__test_invert_add_column() {
+    let _cx = Cx::new(&[]).await;
+    let rec = Rec {
+        empty_opts: true,
+        ty: Some("type"),
+        ..SYM
+    };
+    let remove = inverse(rec, |s| {
+        s.add_column("table", "column", |c| {
+            c.string();
+        })
+    });
+    check("L223", &remove);
+}
+
+#[tokio::test]
+async fn migration__command_recorder__test_invert_remove_column() {
+    let _cx = Cx::new(&[]).await;
+    let rec = Rec {
+        empty_opts: true,
+        ty: Some("type"),
+        ..SYM
+    };
+    let add = inverse(rec, |s| {
+        s.remove_column_with("table", "column", |c| {
+            c.string();
+        })
+    });
+    check("L294", &add);
 }

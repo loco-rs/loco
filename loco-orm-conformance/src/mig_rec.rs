@@ -43,6 +43,8 @@ pub struct Rec {
     pub column_sym: bool,
     /// The table has Rails' default `id` (no `id: false` option is recorded).
     pub keyed: bool,
+    /// The test's own (placeholder) Rails column type symbol, e.g. `:type`.
+    pub ty: Option<&'static str>,
 }
 
 /// What `f` records when reverted.
@@ -89,7 +91,7 @@ const fn action(a: OnDelete) -> &'static str {
 
 /// A column type as Rails names it.
 #[must_use]
-pub fn type_name(ty: &ColumnType) -> &'static str {
+pub const fn type_name(ty: &ColumnType) -> &'static str {
     match ty {
         ColumnType::Boolean => "boolean",
         ColumnType::SmallInteger | ColumnType::Integer => "integer",
@@ -256,7 +258,7 @@ impl Rec {
                 let mut args = vec![
                     self.n(table),
                     self.n(&column.name),
-                    opt_sym(type_name(&column.ty)),
+                    opt_sym(self.ty.unwrap_or_else(|| type_name(&column.ty))),
                 ];
                 if self.empty_opts {
                     args.push(json!({}));
