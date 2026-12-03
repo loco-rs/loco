@@ -922,7 +922,6 @@ pub const fn case() -> CaseStart {
 impl CaseStart {
     /// `WHEN cond THEN value`. The value is an expression or a plain value, and its
     /// type is the type of the whole `CASE`.
-    #[must_use]
     pub fn when<C, V: CaseValue>(
         self,
         cond: Cond<C>,
@@ -975,6 +974,7 @@ impl<S, T: SqlType, N: Nullability> Case<S, T, N> {
     }
 
     /// `END` with no `ELSE`: NULL when no arm matches.
+    #[must_use]
     pub fn end(self) -> Expr<S, T, Nullable> {
         Expr::from_node(Node::Case {
             arms: self.arms,
@@ -1410,6 +1410,7 @@ impl<A, T, N> WindowFn<A, T, N> {
     }
 
     /// `OVER (window)`.
+    #[must_use]
     pub fn over<S, I>(self, window: Window<S>) -> Expr<Over<S>, T, N>
     where
         A: Within<S, I>,

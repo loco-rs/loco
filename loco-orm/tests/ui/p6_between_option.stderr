@@ -9,13 +9,13 @@ error[E0277]: column `post::votes` is `i32` and NOT NULL; it cannot take `Option
   = help: the trait `loco_orm::expr::Value<post::votes, i32>` is not implemented for `Option<{integer}>`
   = help: the following other types implement trait `loco_orm::expr::Value<X, T>`:
             `&String` implements `loco_orm::expr::Value<X, String>`
+            `&[&str]` implements `loco_orm::expr::Value<X, Vec<String>>`
+            `&[T]` implements `loco_orm::expr::Value<X, Vec<T>>`
             `&[u8]` implements `loco_orm::expr::Value<X, Vec<u8>>`
             `&loco_orm::Id<M, K>` implements `loco_orm::expr::Value<X, loco_orm::Id<M, K>>`
             `&str` implements `loco_orm::expr::Value<X, String>`
             `String` implements `loco_orm::expr::Value<X, String>`
-            `Vec<u8>` implements `loco_orm::expr::Value<X, Vec<u8>>`
-            `bool` implements `loco_orm::expr::Value<X, bool>`
-            `chrono::datetime::DateTime<chrono::offset::utc::Utc>` implements `loco_orm::expr::Value<X, chrono::datetime::DateTime<chrono::offset::utc::Utc>>`
+            `Vec<&str>` implements `loco_orm::expr::Value<X, Vec<String>>`
           and $N others
 note: required by a bound in `between`
  --> src/expr.rs
@@ -37,13 +37,13 @@ error[E0277]: column `post::votes` is `i32` and NOT NULL; it cannot take `Option
   = help: the trait `loco_orm::expr::Value<post::votes, i32>` is not implemented for `Option<{integer}>`
   = help: the following other types implement trait `loco_orm::expr::Value<X, T>`:
             `&String` implements `loco_orm::expr::Value<X, String>`
+            `&[&str]` implements `loco_orm::expr::Value<X, Vec<String>>`
+            `&[T]` implements `loco_orm::expr::Value<X, Vec<T>>`
             `&[u8]` implements `loco_orm::expr::Value<X, Vec<u8>>`
             `&loco_orm::Id<M, K>` implements `loco_orm::expr::Value<X, loco_orm::Id<M, K>>`
             `&str` implements `loco_orm::expr::Value<X, String>`
             `String` implements `loco_orm::expr::Value<X, String>`
-            `Vec<u8>` implements `loco_orm::expr::Value<X, Vec<u8>>`
-            `bool` implements `loco_orm::expr::Value<X, bool>`
-            `chrono::datetime::DateTime<chrono::offset::utc::Utc>` implements `loco_orm::expr::Value<X, chrono::datetime::DateTime<chrono::offset::utc::Utc>>`
+            `Vec<&str>` implements `loco_orm::expr::Value<X, Vec<String>>`
           and $N others
 note: required by a bound in `between`
  --> src/expr.rs

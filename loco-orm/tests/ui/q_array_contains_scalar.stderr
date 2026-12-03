@@ -1,0 +1,13 @@
+error[E0277]: column `tagged::scores` is `Vec<i32>`; it cannot be compared with `{integer}`
+  --> tests/ui/q_array_contains_scalar.rs:11:28
+   |
+11 |     let _ = Tagged::scores.contains(1);
+   |                            ^^^^^^^^ expected `Vec<i32>` or an expression of that type
+   |
+   = help: the trait `loco_orm::expr::Operand<tagged::scores, Vec<i32>>` is not implemented for `{integer}`
+   = help: the following other types implement trait `loco_orm::expr::Operand<X, T>`:
+             `f32` implements `loco_orm::expr::Operand<X, f32>`
+             `f64` implements `loco_orm::expr::Operand<X, f64>`
+             `i16` implements `loco_orm::expr::Operand<X, i16>`
+             `i32` implements `loco_orm::expr::Operand<X, i32>`
+             `i64` implements `loco_orm::expr::Operand<X, i64>`

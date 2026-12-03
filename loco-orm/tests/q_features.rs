@@ -420,7 +420,7 @@ async fn case_checks(db: &Db) -> Result<()> {
     assert_eq!(noted, [Some(40), None, Some(90), Some(70), None]);
 
     // A nullable arm makes the whole CASE nullable.
-    let notes: Vec<Option<String>> = Item::query()
+    let note_texts: Vec<Option<String>> = Item::query()
         .order_by(Item::id)
         .select(
             case()
@@ -430,7 +430,7 @@ async fn case_checks(db: &Db) -> Result<()> {
         .all(db)
         .await?;
     assert_eq!(
-        notes,
+        note_texts,
         [
             Some("green".to_string()),
             Some("dear".to_string()),
@@ -880,7 +880,7 @@ async fn bits_checks(db: &Db) -> Result<()> {
         ))
         .all(db)
         .await?;
-    assert_eq!(mixed, [(0b0101 ^ 40, 5, !0b0101)]);
+    assert_eq!(mixed, [(0b0101 ^ 0b10_1000, 5, !0b0101)]);
     // Setting and clearing a bit in a bulk update.
     let changed = Item::filter(Item::name.eq("Mug"))
         .change()

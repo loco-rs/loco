@@ -203,7 +203,7 @@ const NO_ARRAYS: Error = Error::Unsupported {
 macro_rules! no_arrays {
     ($($name:ident -> $t:ty;)+) => {
         $(
-            pub(super) fn $name(_row: &SqliteRow, _index: usize) -> Result<Option<$t>> {
+            pub(super) const fn $name(_row: &SqliteRow, _index: usize) -> Result<Option<$t>> {
                 Err(NO_ARRAYS)
             }
         )+

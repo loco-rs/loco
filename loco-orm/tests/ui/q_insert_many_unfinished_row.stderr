@@ -1,0 +1,39 @@
+error[E0277]: cannot create `User`: required column `user::name` (`String`) is not set
+ --> tests/ui/q_insert_many_unfinished_row.rs:5:31
+  |
+5 |     let _ = User::insert_many([User::new().email("a@x.test")]);
+  |             ----------------- ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ call `.name(..)` before `.create(..)`
+  |             |
+  |             required by a bound introduced by this call
+  |
+  = help: the trait `__name_is_set` is not implemented for `loco_orm::write::Unset`
+help: the trait `NewRow<User>` is conditionally implemented for `NewUser<(S0, S1)>`
+ --> tests/ui/support/models.rs
+  |
+  |   #[model]
+  |   ^^^^^^^^
+  |   #[has_many(posts: Post)]
+  |   pub struct User {
+  |  ____________-
+  | |     pub id: Id<User>,
+  | |     pub email: String,
+  | |     pub name: String,
+  | |____________- unsatisfied requirement introduced here: `loco_orm::write::Unset: __name_is_set`
+note: required for `NewUser<(loco_orm::write::Set, loco_orm::write::Unset)>` to implement `NewRow<User>`
+ --> tests/ui/support/models.rs
+  |
+  |   #[model]
+  |   ^^^^^^^^
+  |   #[has_many(posts: Post)]
+  |   pub struct User {
+  |  ____________-
+  | |     pub id: Id<User>,
+  | |     pub email: String,
+  | |     pub name: String,
+  | |____________- unsatisfied trait bound introduced here
+note: required by a bound in `User::insert_many`
+ --> tests/ui/support/models.rs
+  |
+  | #[model]
+  | ^^^^^^^^ required by this bound in `User::insert_many`
+  = note: this error originates in the attribute macro `model` (in Nightly builds, run with -Z macro-backtrace for more info)

@@ -1,0 +1,22 @@
+error[E0277]: column `Expr<Tagged, i32>` is `i32`; it cannot be compared with `&str`
+  --> tests/ui/q_array_any_type.rs:11:28
+   |
+11 |     let _ = Tagged::scores.any("one");
+   |                            ^^^ expected `i32` or an expression of that type
+   |
+   = help: the trait `loco_orm::expr::Operand<Expr<Tagged, i32>, i32>` is not implemented for `&str`
+help: the trait `loco_orm::expr::Operand<X, String>` is implemented for `&str`
+  --> src/expr.rs
+   |
+   |               impl<X: IntoExpr<Type = $t>> Operand<X, $t> for $v {
+   |               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+...
+   | / values! {
+   | |     bool => [bool];
+   | |     i16 => [i16];
+   | |     i32 => [i32];
+...  |
+   | |     serde_json::Value => [serde_json::Value];
+   | | }
+   | |_- in this macro invocation
+   = note: this error originates in the macro `values` (in Nightly builds, run with -Z macro-backtrace for more info)

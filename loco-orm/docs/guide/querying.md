@@ -1122,7 +1122,7 @@ expression in `select`, so several can share one round trip. An aggregate takes
 `.over(window)` to become a window function: one value per row, computed over the
 rows around it, instead of one per group. `row_number()`, `rank()`, `dense_rank()`,
 `lag(e)` and `lead(e)` exist only as window functions and are not expressions
-until they are given `.over(..)`.
+until they are given `.over(..)`; their type until then is `WindowFn`.
 
 ```rust
 # use loco_orm::prelude::*;
@@ -1300,7 +1300,8 @@ let labels: Vec<String> = Item::query()
 # Ok(()) }
 ```
 
-A `case()` is finished by `otherwise(value)` or by `end()`; until then it is not an
+A `case()` (a `CaseStart`, then a `Case` once it has a `when`) is finished by
+`otherwise(value)` or by `end()`; until then it is not an
 expression and cannot be selected. With `otherwise` the result is nullable only if
 one of the values is; with `end()` it always is. The finished `CASE` is an ordinary
 expression: it can be compared, sorted by, summed (`sum(case().when(c, x).otherwise(0))`)

@@ -30,7 +30,8 @@ fn bind_to_value(bind: &Bind) -> Result<sq::Value> {
             LogicalType::Real => sq::Value::Float(None),
             LogicalType::Double => sq::Value::Double(None),
             LogicalType::Decimal => sq::Value::Decimal(None),
-            LogicalType::Text => sq::Value::String(None),
+            // An array is sent as text under a cast: see `bind_expr`.
+            LogicalType::Text | LogicalType::Array(_) => sq::Value::String(None),
             LogicalType::Bytes => sq::Value::Bytes(None),
             LogicalType::Timestamp => sq::Value::ChronoDateTimeUtc(None),
             LogicalType::NaiveDateTime => sq::Value::ChronoDateTime(None),
@@ -38,8 +39,6 @@ fn bind_to_value(bind: &Bind) -> Result<sq::Value> {
             LogicalType::Time => sq::Value::ChronoTime(None),
             LogicalType::Uuid => sq::Value::Uuid(None),
             LogicalType::Json => sq::Value::Json(None),
-            // Sent as text under a cast: see `bind_expr`.
-            LogicalType::Array(_) => sq::Value::String(None),
         },
         Bind::Bool(v) => sq::Value::Bool(Some(*v)),
         Bind::I16(v) => sq::Value::SmallInt(Some(*v)),
@@ -85,7 +84,7 @@ fn bind_expr(bind: &Bind, dialect: Dialect) -> Result<sq::Expr> {
 }
 
 /// PostgreSQL's text form of an array: `{1,2}`, `{"a","b \"quoted\""}`.
-pub(super) fn array_literal(items: &[Bind]) -> Result<String> {
+fn array_literal(items: &[Bind]) -> Result<String> {
     use std::fmt::Write as _;
     let mut out = String::from("{");
     for (n, item) in items.iter().enumerate() {
