@@ -4,8 +4,8 @@
 use std::marker::PhantomData;
 
 use crate::ast::{DeleteAst, InsertAst, Node, SelectAst, UpdateAst};
-use crate::error::{Error, Result};
 use crate::error::Dialect;
+use crate::error::{Error, Result};
 use crate::exec::{Executor, InTransaction, Suits};
 use crate::expr::{AssignExpr, Operand};
 use crate::model::{key_filter, Column, Keyed, Model, Morph};
@@ -68,7 +68,8 @@ where
         ignore_conflicts: false,
         returning: Vec::new(),
     };
-    db.__execute(crate::render::insert(&ast, db.dialect())?).await
+    db.__execute(crate::render::insert(&ast, db.dialect())?)
+        .await
 }
 
 /// What one create shape stores: a setter called twice keeps its last value, the
@@ -149,7 +150,11 @@ impl<M: Model> InsertMany<M> {
         for given in self.rows {
             let (columns, binds) = stored_row::<M>(given, now);
             // A row of defaults only is `DEFAULT VALUES`, which inserts one row.
-            let room = if columns.is_empty() { 1 } else { (limit / columns.len()).max(1) };
+            let room = if columns.is_empty() {
+                1
+            } else {
+                (limit / columns.len()).max(1)
+            };
             match out.last_mut() {
                 Some(last) if last.columns == columns && last.rows.len() < room => {
                     last.rows.push(binds);

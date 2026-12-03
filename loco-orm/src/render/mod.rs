@@ -80,7 +80,10 @@ fn bind_expr(bind: &Bind, dialect: Dialect) -> Result<sq::Expr> {
         Element::Text => "text[]",
         Element::Uuid => "uuid[]",
     };
-    Ok(sq::Expr::FunctionCall(sq::Func::cast_as(value, Alias::new(name))))
+    Ok(sq::Expr::FunctionCall(sq::Func::cast_as(
+        value,
+        Alias::new(name),
+    )))
 }
 
 /// PostgreSQL's text form of an array: `{1,2}`, `{"a","b \"quoted\""}`.

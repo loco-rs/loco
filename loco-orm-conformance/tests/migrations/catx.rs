@@ -163,7 +163,10 @@ pub async fn check_constraints(m: &mut Mig, table: &str) -> Vec<Check> {
             let (owner, sql) = row.unwrap_or_default();
             parse_sqlite_checks(&sql)
                 .into_iter()
-                .map(|k| Check { table: owner.clone(), ..k })
+                .map(|k| Check {
+                    table: owner.clone(),
+                    ..k
+                })
                 .collect()
         }
         Catalog::Postgres(c) => sqlx::query(

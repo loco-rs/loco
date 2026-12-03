@@ -7,9 +7,8 @@ use crate::ast::{BinOp, FrameBound, FrameUnit, Func, Node, Nulls, OrderAst, Wind
 use crate::model::{Column, Model, Morph};
 use crate::scope::{Agg, Over, SameKey, ScopeKey, Union, Within};
 use crate::types::{
-    ArrayItem,
-    Bind, Date, Decimal, Id, Json, LogicalType, NaiveDateTime, NotNull, Nullability, Nullable,
-    SqlType, Time, Timestamp, Uuid,
+    ArrayItem, Bind, Date, Decimal, Id, Json, LogicalType, NaiveDateTime, NotNull, Nullability,
+    Nullable, SqlType, Time, Timestamp, Uuid,
 };
 
 /// Something that renders as a SQL expression with a known scope, type and
@@ -1120,20 +1119,32 @@ where
     /// `self << bits`. The count is an `i32` value or expression whatever the width
     /// of `self`.
     #[allow(clippy::type_complexity)]
-    fn shift_left<V>(self, bits: V) -> Expr<V::Out, Self::Type, <Self::Null as Nullability>::Or<V::Null>>
+    fn shift_left<V>(
+        self,
+        bits: V,
+    ) -> Expr<V::Out, Self::Type, <Self::Null as Nullability>::Or<V::Null>>
     where
         V: Operand<Expr<Self::Scope, i32, Self::Null>, i32>,
     {
-        Expr::from_node(self.into_node().binary(BinOp::ShiftLeft, bits.operand_node().0))
+        Expr::from_node(
+            self.into_node()
+                .binary(BinOp::ShiftLeft, bits.operand_node().0),
+        )
     }
 
     /// `self >> bits`; the sign bit is kept (an arithmetic shift) on both dialects.
     #[allow(clippy::type_complexity)]
-    fn shift_right<V>(self, bits: V) -> Expr<V::Out, Self::Type, <Self::Null as Nullability>::Or<V::Null>>
+    fn shift_right<V>(
+        self,
+        bits: V,
+    ) -> Expr<V::Out, Self::Type, <Self::Null as Nullability>::Or<V::Null>>
     where
         V: Operand<Expr<Self::Scope, i32, Self::Null>, i32>,
     {
-        Expr::from_node(self.into_node().binary(BinOp::ShiftRight, bits.operand_node().0))
+        Expr::from_node(
+            self.into_node()
+                .binary(BinOp::ShiftRight, bits.operand_node().0),
+        )
     }
 }
 
@@ -1193,12 +1204,18 @@ where
 {
     /// `self @> values`: the array holds every one of the values.
     fn contains<V: Operand<Self, Self::Type>>(self, values: V) -> Cond<V::Out> {
-        Cond::from_node(self.into_node().binary(BinOp::ArrayContains, values.operand_node().0))
+        Cond::from_node(
+            self.into_node()
+                .binary(BinOp::ArrayContains, values.operand_node().0),
+        )
     }
 
     /// `self && values`: the array holds at least one of the values.
     fn overlaps<V: Operand<Self, Self::Type>>(self, values: V) -> Cond<V::Out> {
-        Cond::from_node(self.into_node().binary(BinOp::ArrayOverlaps, values.operand_node().0))
+        Cond::from_node(
+            self.into_node()
+                .binary(BinOp::ArrayOverlaps, values.operand_node().0),
+        )
     }
 
     /// `value = ANY(self)`: the value is an element of the array. The value is one
@@ -1211,7 +1228,12 @@ where
             <Self::Type as ArrayType>::Item,
         >,
     {
-        Cond::from_node(value.operand_node().0.binary(BinOp::AnyOf, self.into_node()))
+        Cond::from_node(
+            value
+                .operand_node()
+                .0
+                .binary(BinOp::AnyOf, self.into_node()),
+        )
     }
 }
 

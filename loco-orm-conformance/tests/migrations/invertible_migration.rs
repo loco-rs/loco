@@ -149,9 +149,7 @@ async fn invertible_migration__test_migrate_revert() {
 async fn invertible_migration__test_migrate_revert_transaction() {
     let mut m = Mig::new().await;
     // `transaction do super end`: the runner already runs a step in a transaction.
-    m.apply(horses)
-        .await
-        .unwrap_or_else(|e| panic!("up: {e}"));
+    m.apply(horses).await.unwrap_or_else(|e| panic!("up: {e}"));
     check("L365", &m.catalog().table_exists("horses").await);
     m.revert_last()
         .await
@@ -170,17 +168,29 @@ async fn invertible_migration__test_migrate_revert_change_column_default() {
     })
     .await
     .unwrap_or_else(|e| panic!("up: {e}"));
-    let default = m.catalog().column("horses", "name").await.map(|c| c.default);
+    let default = m
+        .catalog()
+        .column("horses", "name")
+        .await
+        .map(|c| c.default);
     check("L374", &default);
     m.apply(|s| s.change_default("horses", "name", "Sekitoba", "Diomed"))
         .await
         .unwrap_or_else(|e| panic!("change_default: {e}"));
-    let default = m.catalog().column("horses", "name").await.map(|c| c.default);
+    let default = m
+        .catalog()
+        .column("horses", "name")
+        .await
+        .map(|c| c.default);
     check("L379", &default);
     m.revert_last()
         .await
         .unwrap_or_else(|e| panic!("down: {e}"));
-    let default = m.catalog().column("horses", "name").await.map(|c| c.default);
+    let default = m
+        .catalog()
+        .column("horses", "name")
+        .await
+        .map(|c| c.default);
     check("L383", &default);
 }
 
@@ -260,7 +270,10 @@ async fn invertible_migration__test_migrate_revert_add_index_with_name() {
     m.revert_last()
         .await
         .unwrap_or_else(|e| panic!("down: {e}"));
-    check("L532", &m.catalog().index_exists("horses", &["content"]).await);
+    check(
+        "L532",
+        &m.catalog().index_exists("horses", &["content"]).await,
+    );
     let named = m
         .catalog()
         .indexes("horses")

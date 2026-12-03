@@ -334,7 +334,10 @@ async fn migrator__test_migrator_going_down_due_to_version_target() {
 async fn migrator__test_migrator_db_has_no_schema_migrations_table() {
     let mut m = Mig::new().await;
     // `@schema_migration.drop_table`: the scratch database has none yet.
-    check("L476", &!m.catalog().table_exists("schema_migrations").await);
+    check(
+        "L476",
+        &!m.catalog().table_exists("schema_migrations").await,
+    );
     let migrator = Migrator::new(m.db(), sensors(3));
     migrator
         .up_to(1)

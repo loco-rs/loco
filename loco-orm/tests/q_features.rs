@@ -264,9 +264,13 @@ async fn distinct_checks(db: &Db) -> Result<()> {
 /// docs/guide/querying.md §3.2.
 async fn guide_distinct(db: &Db, note: Option<&str>) -> Result<()> {
     // `note` may be `None`: the rows whose note is NULL, or the rows with that note.
-    let same = Item::filter(Item::note.is_not_distinct_from(note)).all(db).await?;
+    let same = Item::filter(Item::note.is_not_distinct_from(note))
+        .all(db)
+        .await?;
     // Everything else, the rows with a NULL note included (`ne` would drop them).
-    let different = Item::filter(Item::note.is_distinct_from(note)).all(db).await?;
+    let different = Item::filter(Item::note.is_distinct_from(note))
+        .all(db)
+        .await?;
     assert_eq!(same.len() + different.len(), 5);
     Ok(())
 }
@@ -320,10 +324,7 @@ async fn alias_checks(db: &Db, north: &Shop, south: &Shop) -> Result<()> {
         .order_by(aliased(ShopTotal::worth).desc())
         .all(db)
         .await?;
-    assert_eq!(
-        totals,
-        [(north.id, 3, Some(380)), (south.id, 2, Some(130))]
-    );
+    assert_eq!(totals, [(north.id, 3, Some(380)), (south.id, 2, Some(130))]);
     let fewest = Item::query()
         .group_by(Item::shop_id)
         .select((Item::shop_id, count().as_(ShopTotal::items)))
@@ -442,18 +443,15 @@ async fn case_checks(db: &Db) -> Result<()> {
 
     // A CASE is an expression: it sorts, filters and feeds an aggregate.
     let sorted = names(
-        Item::query().order_by(
-            case()
-                .when(Item::note.is_null(), 0)
-                .otherwise(1)
-                .desc(),
-        ),
+        Item::query().order_by(case().when(Item::note.is_null(), 0).otherwise(1).desc()),
         db,
     )
     .await?;
     assert_eq!(sorted, ["Tea 100%", "Coffee", "TEA cup", "tea_pot", "Mug"]);
     let cheap_total: Option<i64> = Item::query()
-        .select(sum(case().when(Item::price.lt(80), Item::price).otherwise(0)))
+        .select(sum(case()
+            .when(Item::price.lt(80), Item::price)
+            .otherwise(0)))
         .one(db)
         .await?;
     assert_eq!(cheap_total, Some(170));
@@ -474,11 +472,7 @@ async fn case_checks(db: &Db) -> Result<()> {
         .await?;
     assert_eq!(raw_notes, [Some("Tea 100%green".to_string()), None]);
     assert_eq!(
-        names(
-            Item::filter(concat((Item::name, "!")).eq("Mug!")),
-            db
-        )
-        .await?,
+        names(Item::filter(concat((Item::name, "!")).eq("Mug!")), db).await?,
         ["Mug"]
     );
     Ok(())
@@ -554,9 +548,14 @@ fn window_snapshots() {
                 .select((
                     count().over(Window::new()),
                     lag(Item::price).over(Window::new().order_by(Item::id)),
-                    max(Item::price).over(Window::new().order_by(Item::price.asc().nulls_last()).frame(
-                        Frame::range(Bound::UnboundedPreceding, Bound::UnboundedFollowing),
-                    )),
+                    max(Item::price).over(
+                        Window::new()
+                            .order_by(Item::price.asc().nulls_last())
+                            .frame(Frame::range(
+                                Bound::UnboundedPreceding,
+                                Bound::UnboundedFollowing,
+                            )),
+                    ),
                     min(Item::price).over(
                         Window::new()
                             .order_by(Item::price)
@@ -668,10 +667,11 @@ async fn window_checks(db: &Db) -> Result<()> {
                     .frame(Frame::rows(Bound::Preceding(1), Bound::CurrentRow)),
             ),
             count().over(by_shop()),
-            max(Item::price).over(by_shop().order_by(Item::id).frame(Frame::rows(
-                Bound::CurrentRow,
-                Bound::UnboundedFollowing,
-            ))),
+            max(Item::price).over(
+                by_shop()
+                    .order_by(Item::id)
+                    .frame(Frame::rows(Bound::CurrentRow, Bound::UnboundedFollowing)),
+            ),
         ))
         .all(db)
         .await?;
@@ -688,10 +688,7 @@ async fn window_checks(db: &Db) -> Result<()> {
 
     // A window function sorts the result too.
     let cheapest_first: Vec<String> = Item::query()
-        .order_by((
-            row_number().over(by_shop().order_by(Item::price)),
-            Item::id,
-        ))
+        .order_by((row_number().over(by_shop().order_by(Item::price)), Item::id))
         .select(Item::name)
         .all(db)
         .await?;
@@ -723,7 +720,10 @@ async fn window_checks(db: &Db) -> Result<()> {
         ))
         .one(db)
         .await?;
-    assert_eq!((all, unnoted, cheap, dearest_noted), (5, 2, Some(170), Some(90)));
+    assert_eq!(
+        (all, unnoted, cheap, dearest_noted),
+        (5, 2, Some(170), Some(90))
+    );
     let per_shop: Vec<(Id<Shop>, i64, i64)> = Item::query()
         .group_by(Item::shop_id)
         .select((
@@ -796,7 +796,10 @@ async fn guide_window(db: &Db) -> Result<()> {
         )
         .all(db)
         .await?;
-    assert_eq!((all, unnoted, ranked.len(), running.len(), moving.len()), (5, 2, 5, 5, 5));
+    assert_eq!(
+        (all, unnoted, ranked.len(), running.len(), moving.len()),
+        (5, 2, 5, 5, 5)
+    );
     Ok(())
 }
 
@@ -950,7 +953,11 @@ fn raw_key_snapshots() {
 }
 
 async fn raw_key_checks(db: &Db) -> Result<()> {
-    let ids: Vec<Id<Item>> = Item::query().order_by(Item::id).select(Item::id).all(db).await?;
+    let ids: Vec<Id<Item>> = Item::query()
+        .order_by(Item::id)
+        .select(Item::id)
+        .all(db)
+        .await?;
     let first = *ids[0].get();
     let (total, mean, next): (Option<i64>, Option<f64>, Option<i64>) = Item::query()
         .select((
@@ -991,7 +998,9 @@ async fn guide_raw_key(db: &Db) -> Result<()> {
         .one(db)
         .await?;
     // The rows with an even key.
-    let even = Item::filter(Item::id.raw().bit_and(1).eq(0)).all(db).await?;
+    let even = Item::filter(Item::id.raw().bit_and(1).eq(0))
+        .all(db)
+        .await?;
     assert!(highest.is_some() && total.is_some() && !even.is_empty());
     Ok(())
 }
@@ -1074,13 +1083,20 @@ async fn insert_checks(db: &Db, north: &Shop) -> Result<()> {
             ("mixed d", None, 0),
         ]
     );
-    assert!(stored.windows(2).all(|pair| pair[0].id.get() < pair[1].id.get()));
+    assert!(stored
+        .windows(2)
+        .all(|pair| pair[0].id.get() < pair[1].id.get()));
 
     // A conflicting row fails the statement, and the transaction with it ...
     let taken = stored[0].id;
     let clash = |tx_name: &str| {
         [
-            Item::new().id(taken).shop_id(shop).name(tx_name).price(1).flags(BULK),
+            Item::new()
+                .id(taken)
+                .shop_id(shop)
+                .name(tx_name)
+                .price(1)
+                .flags(BULK),
             Item::new().shop_id(shop).name(tx_name).price(2).flags(BULK),
         ]
     };
@@ -1105,7 +1121,8 @@ async fn insert_checks(db: &Db, north: &Shop) -> Result<()> {
     let many = 17_000;
     let inserted = db
         .transaction(async |tx| {
-            let rows = (0..many).map(|n| Item::new().shop_id(shop).name("many").price(n).flags(BULK));
+            let rows =
+                (0..many).map(|n| Item::new().shop_id(shop).name("many").price(n).flags(BULK));
             Item::insert_many(rows).run(tx).await
         })
         .await?;
@@ -1134,13 +1151,8 @@ async fn guide_insert_many(db: &Db, shop: &Shop) -> Result<()> {
     // Many rows: one statement, inside a transaction.
     let many = db
         .transaction(async |tx| {
-            let rows = ["Spoon", "Fork", "Knife"].map(|name| {
-                Item::new()
-                    .shop_id(shop.id)
-                    .name(name)
-                    .price(15)
-                    .flags(0)
-            });
+            let rows = ["Spoon", "Fork", "Knife"]
+                .map(|name| Item::new().shop_id(shop.id).name(name).price(15).flags(0));
             Item::insert_many(rows).run(tx).await
         })
         .await?;
@@ -1265,7 +1277,11 @@ async fn guide_limited_write(db: &Db) -> Result<()> {
         .delete_all(db)
         .await?;
     assert_eq!((restocked, removed), (3, 0));
-    Item::filter(Item::stock.gt(0)).change().stock(0).update_all(db).await?;
+    Item::filter(Item::stock.gt(0))
+        .change()
+        .stock(0)
+        .update_all(db)
+        .await?;
     Ok(())
 }
 
@@ -1351,7 +1367,11 @@ fn array_snapshots() {
 }
 
 async fn tagged_names(query: Query<Tagged>, db: &Db) -> Result<Vec<String>> {
-    query.order_by(Tagged::id).select(Tagged::name).all(db).await
+    query
+        .order_by(Tagged::id)
+        .select(Tagged::name)
+        .all(db)
+        .await
 }
 
 async fn array_postgres_checks(db: &Db) -> Result<()> {
@@ -1360,7 +1380,16 @@ async fn array_postgres_checks(db: &Db) -> Result<()> {
     }
     assert_eq!(db.check_schema::<Tagged>().await?, []);
 
-    let awkward = ["a,b", r#"c"d"#, r"e\f", "{g}", "", "NULL", "h\u{e9}llo", " pad "];
+    let awkward = [
+        "a,b",
+        r#"c"d"#,
+        r"e\f",
+        "{g}",
+        "",
+        "NULL",
+        "h\u{e9}llo",
+        " pad ",
+    ];
     let first = Uuid::from_u128(1);
     let plain = Tagged::new()
         .name("plain")
@@ -1395,24 +1424,46 @@ async fn array_postgres_checks(db: &Db) -> Result<()> {
 
     // Operators.
     let all = Tagged::query;
-    assert_eq!(tagged_names(all().filter(Tagged::tags.contains(["red"])), db).await?, ["plain"]);
+    assert_eq!(
+        tagged_names(all().filter(Tagged::tags.contains(["red"])), db).await?,
+        ["plain"]
+    );
     assert_eq!(
         tagged_names(all().filter(Tagged::tags.contains(["red", "green"])), db).await?,
         [""; 0]
     );
     assert_eq!(
-        tagged_names(all().filter(Tagged::tags.overlaps(vec!["green", "NULL", "red"])), db).await?,
+        tagged_names(
+            all().filter(Tagged::tags.overlaps(vec!["green", "NULL", "red"])),
+            db
+        )
+        .await?,
         ["plain", "full"]
     );
-    assert_eq!(tagged_names(all().filter(Tagged::tags.any(r#"c"d"#)), db).await?, ["full"]);
-    assert_eq!(tagged_names(all().filter(Tagged::scores.any(2)), db).await?, ["plain"]);
-    assert_eq!(tagged_names(all().filter(Tagged::scores.eq([1, 2, 3])), db).await?, ["plain"]);
+    assert_eq!(
+        tagged_names(all().filter(Tagged::tags.any(r#"c"d"#)), db).await?,
+        ["full"]
+    );
+    assert_eq!(
+        tagged_names(all().filter(Tagged::scores.any(2)), db).await?,
+        ["plain"]
+    );
+    assert_eq!(
+        tagged_names(all().filter(Tagged::scores.eq([1, 2, 3])), db).await?,
+        ["plain"]
+    );
     assert_eq!(
         tagged_names(all().filter(Tagged::marks.contains([-1_i64])), db).await?,
         ["full"]
     );
-    assert_eq!(tagged_names(all().filter(Tagged::marks.is_null()), db).await?, ["plain"]);
-    assert_eq!(tagged_names(all().filter(Tagged::refs.any(first)), db).await?, ["full"]);
+    assert_eq!(
+        tagged_names(all().filter(Tagged::marks.is_null()), db).await?,
+        ["plain"]
+    );
+    assert_eq!(
+        tagged_names(all().filter(Tagged::refs.any(first)), db).await?,
+        ["full"]
+    );
     assert_eq!(
         tagged_names(all().filter(Tagged::switches.contains([true, false])), db).await?,
         ["full"]
@@ -1422,7 +1473,11 @@ async fn array_postgres_checks(db: &Db) -> Result<()> {
         ["plain", "full"]
     );
     // A selected array, and an array as a raw bind.
-    let scores: Vec<Vec<i32>> = Tagged::query().order_by(Tagged::id).select(Tagged::scores).all(db).await?;
+    let scores: Vec<Vec<i32>> = Tagged::query()
+        .order_by(Tagged::id)
+        .select(Tagged::scores)
+        .all(db)
+        .await?;
     assert_eq!(scores, [vec![1, 2, 3], vec![]]);
     let (name,): (String,) = raw::query("SELECT name FROM q_tagged WHERE scores = $1")
         .bind(vec![1, 2, 3])
@@ -1431,8 +1486,16 @@ async fn array_postgres_checks(db: &Db) -> Result<()> {
     assert_eq!(name, "plain");
 
     // Writes: a record update, a bulk update, NULL, a bulk insert.
-    let plain = plain.change().tags(["green"]).marks(vec![5_i64]).update(db).await?;
-    assert_eq!((plain.tags.as_slice(), plain.marks.as_deref()), (&["green".to_owned()][..], Some(&[5_i64][..])));
+    let plain = plain
+        .change()
+        .tags(["green"])
+        .marks(vec![5_i64])
+        .update(db)
+        .await?;
+    assert_eq!(
+        (plain.tags.as_slice(), plain.marks.as_deref()),
+        (&["green".to_owned()][..], Some(&[5_i64][..]))
+    );
     let changed = Tagged::filter(Tagged::tags.any("green"))
         .change()
         .scores([9])
@@ -1482,7 +1545,12 @@ async fn array_sqlite_checks(db: &Db) -> Result<()> {
     refused("check_schema", &db.check_schema::<Tagged>().await);
     refused(
         "create",
-        &Tagged::new().name("n").tags(["a"]).scores([1]).create(db).await,
+        &Tagged::new()
+            .name("n")
+            .tags(["a"])
+            .scores([1])
+            .create(db)
+            .await,
     );
     refused(
         "filter",
@@ -1491,11 +1559,19 @@ async fn array_sqlite_checks(db: &Db) -> Result<()> {
     refused("any", &Tagged::filter(Tagged::scores.any(1)).all(db).await);
     refused(
         "update_all",
-        &Tagged::query().all_rows().change().scores([1]).update_all(db).await,
+        &Tagged::query()
+            .all_rows()
+            .change()
+            .scores([1])
+            .update_all(db)
+            .await,
     );
     refused(
         "raw bind",
-        &raw::execute("UPDATE q_tagged SET scores = ?").bind(vec![1]).run(db).await,
+        &raw::execute("UPDATE q_tagged SET scores = ?")
+            .bind(vec![1])
+            .run(db)
+            .await,
     );
     // Reading one back is refused too.
     raw::execute("INSERT INTO q_tagged (name, tags, scores) VALUES ('n', '{}', '{}')")
@@ -1526,7 +1602,9 @@ async fn guide_arrays(db: &Db) -> Result<()> {
     let fives = Tagged::filter(Tagged::scores.any(5)).count(db).await?;
     // The whole array is one value: it is compared and replaced as such.
     let mug = mug.change().scores(vec![5, 5, 5]).update(db).await?;
-    let same = Tagged::filter(Tagged::scores.eq([5, 5, 5])).count(db).await?;
+    let same = Tagged::filter(Tagged::scores.eq([5, 5, 5]))
+        .count(db)
+        .await?;
     assert_eq!((gifts.len(), either, fives, same), (1, 1, 1, 1));
     mug.delete(db).await?;
     Ok(())
