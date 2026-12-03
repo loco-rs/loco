@@ -834,8 +834,8 @@ area = "arel"
 ruby = "test_update creates an update statement"
 class = "Arel::SelectManagerTest"
 kind = "it"
-status = "port"
-tags = ["t1e:was:port", "g2:was:na(R12)"]
+status = "compile-fail"
+tags = ["t1e:was:port", "g2:was:na(R12)", "pp:was:port"]
 
 [[test]]
 id = "arel__select_manager__test_update_takes_a_string"

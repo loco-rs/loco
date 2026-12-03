@@ -1,0 +1,5 @@
+error[E0599]: no method named `id` found for struct `loco_orm_conformance::arel::UserChanges<T>` in the current scope
+ --> tests/ui/arel__select_manager__test_update_creates_an_update_statement.rs:9:47
+  |
+9 |     let _ = User::query().all_rows().change().id(Id::<User>::new(1));
+  |                                               ^^ method not found in `loco_orm_conformance::arel::UserChanges<ManyRows>`

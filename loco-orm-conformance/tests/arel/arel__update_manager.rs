@@ -1,6 +1,6 @@
 //! `arel/update_manager_test.rb`: `UpdateManager` statements, ported as
 //! `Query::change()…update_all`. Setting the key is a compile-fail case
-//! (`tests/ui/arel_update_manager_set_key.rs`).
+//! (`tests/ui/arel__update_manager__test_set_takes_a_list_of_lists.rs`).
 
 use loco_orm_conformance::arel::User;
 use loco_orm_conformance::prelude::*;
