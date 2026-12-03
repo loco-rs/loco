@@ -79,3 +79,4 @@ docs/superpowers/
 # playbook in the crate.
 /RELEASE-*.md
 /REMAINING-WORK.md
+__pycache__/
