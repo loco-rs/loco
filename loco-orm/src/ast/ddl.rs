@@ -38,6 +38,17 @@ pub enum ColType {
     Array(Box<Self>),
 }
 
+/// Fractional-second digits of a `timestamp` / `datetime` / `time` column.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum Precision {
+    /// Six digits for timestamps (Rails' default); the database's own for `time`.
+    #[default]
+    Default,
+    /// No precision in the type (Rails `precision: nil`).
+    Unset,
+    Digits(u32),
+}
+
 /// A column default.
 #[derive(Clone, Debug, PartialEq)]
 pub enum DefaultDef {
@@ -80,6 +91,8 @@ pub struct ColumnDef {
     pub comment: Option<String>,
     /// A stored generated column's expression.
     pub generated: Option<String>,
+    /// Fractional-second digits (temporal types only).
+    pub precision: Precision,
 }
 
 impl ColumnDef {
@@ -96,12 +109,14 @@ impl ColumnDef {
             check: None,
             comment: None,
             generated: None,
+            precision: Precision::Default,
         }
     }
 }
 
 /// An index.
 #[derive(Clone, Debug, PartialEq, Eq)]
+#[allow(clippy::struct_excessive_bools)]
 pub struct IndexDef {
     pub name: String,
     pub table: String,
@@ -117,10 +132,16 @@ pub struct IndexDef {
     /// Per-column prefix lengths. Recorded only: MySQL is the one database that
     /// uses them, and Rails ignores them on PostgreSQL and SQLite (D76.4).
     pub lengths: Vec<(String, u32)>,
+    /// Removing: skip when the table has no such index.
+    pub if_exists: bool,
+    /// Set on the inverse of a conditional operation: it does nothing when the
+    /// operation it reverses did nothing.
+    pub undo: bool,
 }
 
 /// A foreign key.
 #[derive(Clone, Debug, PartialEq, Eq)]
+#[allow(clippy::struct_excessive_bools)]
 pub struct ForeignKeyDef {
     pub name: String,
     pub table: String,
@@ -129,7 +150,21 @@ pub struct ForeignKeyDef {
     pub ref_columns: Vec<String>,
     pub on_delete: Option<FkAction>,
     pub on_update: Option<FkAction>,
+    /// `DEFERRABLE`; `INITIALLY DEFERRED` unless `immediate`.
     pub deferrable: bool,
+    /// With `deferrable`: `INITIALLY IMMEDIATE`.
+    pub immediate: bool,
+    /// `false` is PostgreSQL's `NOT VALID` (Rails `validate: false`).
+    pub validate: bool,
+    /// Adding: skip when the table already has a foreign key on these columns to
+    /// this table. Removing: skip when it has none.
+    pub if_exists: bool,
+    /// Set on the inverse of a conditional operation: it does nothing when the
+    /// operation it reverses did nothing.
+    pub undo: bool,
+    /// Removing: the columns were inferred, so when no key has them, the table's
+    /// first key to `ref_table` is the one meant (Rails `remove_foreign_key :a, :b`).
+    pub any_column: bool,
 }
 
 /// A named table check.
@@ -137,6 +172,11 @@ pub struct ForeignKeyDef {
 pub struct CheckDef {
     pub name: String,
     pub sql: String,
+    /// Removing: skip when the table has no such check.
+    pub if_exists: bool,
+    /// Set on the inverse of a conditional operation: it does nothing when the
+    /// operation it reverses did nothing.
+    pub undo: bool,
 }
 
 /// A table definition.
@@ -208,6 +248,13 @@ pub enum DdlOp {
     },
     AddIndex(IndexDef),
     RemoveIndex(IndexDef),
+    /// An index whose derived name follows a renamed column or table. Made by
+    /// `Catalog::resolve`, never recorded. PostgreSQL `ALTER INDEX … RENAME TO`;
+    /// SQLite drops `from` and creates `to`.
+    RenameIndex {
+        from: String,
+        to: IndexDef,
+    },
     /// PostgreSQL only; SQLite rebuilds.
     AddForeignKey(ForeignKeyDef),
     /// PostgreSQL only; SQLite rebuilds.

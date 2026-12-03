@@ -10,7 +10,7 @@ use sq::Alias;
 
 use crate::ast::ddl::{
     CheckDef, ColType, CollationDef, ColumnDef, DdlOp, DefaultDef, FkAction, ForeignKeyDef,
-    IndexDef, TableDef,
+    IndexDef, Precision, TableDef,
 };
 use crate::error::{Dialect, Error, Result};
 use crate::types::Bind;
@@ -110,9 +110,21 @@ fn default_sql(default: &DefaultDef, dialect: Dialect) -> Result<String> {
     })
 }
 
-/// The column type as the dialect spells it (§2.4).
-pub fn type_sql(ty: &ColType, dialect: Dialect) -> Result<String> {
+/// `base(n)`, or `base` with no digits.
+fn with_digits(base: &str, digits: Option<u32>) -> String {
+    digits.map_or_else(|| base.to_owned(), |n| format!("{base}({n})"))
+}
+
+/// The column type as the dialect spells it (§2.4). `precision` is the
+/// fractional-second digits of a temporal type: timestamps default to six (as
+/// Rails), `time` to six on PostgreSQL and to the bare type on SQLite.
+pub fn type_sql(ty: &ColType, precision: Precision, dialect: Dialect) -> Result<String> {
     let pg = dialect == Dialect::Postgres;
+    let digits = |default: Option<u32>| match precision {
+        Precision::Default => default,
+        Precision::Unset => None,
+        Precision::Digits(n) => Some(n),
+    };
     Ok(match ty {
         ColType::Boolean => "boolean".to_owned(),
         ColType::SmallInt | ColType::EnumInt(_) => "smallint".to_owned(),
@@ -130,11 +142,17 @@ pub fn type_sql(ty: &ColType, dialect: Dialect) -> Result<String> {
         ColType::Binary if pg => "bytea".to_owned(),
         ColType::Binary => "blob".to_owned(),
         ColType::Date => "date".to_owned(),
-        ColType::Time if pg => "time(6)".to_owned(),
-        ColType::Time => "time".to_owned(),
-        ColType::Timestamp if pg => "timestamp(6) with time zone".to_owned(),
-        ColType::Timestamp => "datetime".to_owned(),
-        ColType::DateTime if pg => "timestamp(6)".to_owned(),
+        ColType::Time if pg => with_digits("time", digits(Some(6))),
+        ColType::Time => with_digits("time", digits(None)),
+        ColType::Timestamp if pg => {
+            format!(
+                "{} with time zone",
+                with_digits("timestamp", digits(Some(6)))
+            )
+        }
+        ColType::DateTime if pg => with_digits("timestamp", digits(Some(6))),
+        // SQLite: the declared type Rails gives a datetime column (`datetime(6)`).
+        ColType::Timestamp | ColType::DateTime => with_digits("datetime", digits(Some(6))),
         ColType::Uuid if pg => "uuid".to_owned(),
         ColType::Uuid => "char(36)".to_owned(),
         ColType::Json if pg => "jsonb".to_owned(),
@@ -143,8 +161,10 @@ pub fn type_sql(ty: &ColType, dialect: Dialect) -> Result<String> {
         ColType::String(None) | ColType::EnumText(_) | ColType::EnumNative { .. } => {
             "varchar".to_owned()
         }
-        ColType::Text | ColType::DateTime => "text".to_owned(),
-        ColType::Array(element) if pg => format!("{}[]", type_sql(element, dialect)?),
+        ColType::Text => "text".to_owned(),
+        ColType::Array(element) if pg => {
+            format!("{}[]", type_sql(element, Precision::Default, dialect)?)
+        }
         ColType::Array(_) => return Err(unsupported("array columns", dialect)),
     })
 }
@@ -253,7 +273,7 @@ fn column_type_sql(column: &ColumnDef, dialect: Dialect) -> Result<String> {
     if column.identity && dialect == Dialect::Sqlite {
         return Ok("integer".to_owned());
     }
-    type_sql(&column.ty, dialect)
+    type_sql(&column.ty, column.precision, dialect)
 }
 
 fn sq_column(table: &str, column: &ColumnDef, dialect: Dialect) -> Result<sq::ColumnDef> {
@@ -307,11 +327,19 @@ fn create_table(def: &TableDef, as_name: &str, dialect: Dialect) -> Result<Vec<S
         create.primary_key(&mut pk);
     }
     let mut later = Vec::new();
+    // Deferrable keys: sea-query's foreign key builder has no DEFERRABLE, so SQLite
+    // gets the clause written into the statement and PostgreSQL an ALTER TABLE.
+    let mut inline = Vec::new();
     for fk in &def.foreign_keys {
-        if fk.deferrable {
-            if dialect == Dialect::Sqlite {
-                return Err(unsupported("a deferrable foreign key", dialect));
-            }
+        if fk.deferrable && dialect == Dialect::Sqlite {
+            inline.push(format!(
+                "CONSTRAINT {} {}",
+                quote(&fk.name),
+                foreign_key_clause(fk, dialect)
+            ));
+            continue;
+        }
+        if fk.deferrable || (!fk.validate && dialect == Dialect::Postgres) {
             later.push(add_foreign_key(fk, dialect));
             continue;
         }
@@ -347,7 +375,16 @@ fn create_table(def: &TableDef, as_name: &str, dialect: Dialect) -> Result<Vec<S
             sq::Expr::cust(check.sql.clone()),
         ));
     }
-    let mut out = vec![build(&create, dialect)?];
+    let mut statement = build(&create, dialect)?;
+    if !inline.is_empty() {
+        // sea-query ends `CREATE TABLE` with the closing parenthesis (no table
+        // options are ever set here); the clauses go in front of it.
+        let Some(body) = statement.strip_suffix(')') else {
+            return Err(unsupported("a deferrable foreign key", dialect));
+        };
+        statement = format!("{}, {} )", body.trim_end(), inline.join(", "));
+    }
+    let mut out = vec![statement];
     out.extend(later);
     out.extend(comments(as_name, &def.columns, dialect));
     Ok(out)
@@ -423,11 +460,10 @@ fn drop_index(index: &IndexDef, dialect: Dialect) -> String {
     }
 }
 
-fn add_foreign_key(fk: &ForeignKeyDef, _dialect: Dialect) -> String {
+/// `FOREIGN KEY (…) REFERENCES … [ON …] [DEFERRABLE INITIALLY …] [NOT VALID]`.
+fn foreign_key_clause(fk: &ForeignKeyDef, dialect: Dialect) -> String {
     let mut sql = format!(
-        "ALTER TABLE {} ADD CONSTRAINT {} FOREIGN KEY ({}) REFERENCES {} ({})",
-        quote(&fk.table),
-        quote(&fk.name),
+        "FOREIGN KEY ({}) REFERENCES {} ({})",
         quote_list(&fk.columns),
         quote(&fk.ref_table),
         quote_list(&fk.ref_columns)
@@ -439,9 +475,26 @@ fn add_foreign_key(fk: &ForeignKeyDef, _dialect: Dialect) -> String {
         let _ = write!(sql, " ON UPDATE {}", fk_action_sql(action));
     }
     if fk.deferrable {
-        sql.push_str(" DEFERRABLE INITIALLY DEFERRED");
+        sql.push_str(if fk.immediate {
+            " DEFERRABLE INITIALLY IMMEDIATE"
+        } else {
+            " DEFERRABLE INITIALLY DEFERRED"
+        });
+    }
+    // SQLite has no unvalidated constraints; Rails ignores `validate: false` there.
+    if !fk.validate && dialect == Dialect::Postgres {
+        sql.push_str(" NOT VALID");
     }
     sql
+}
+
+fn add_foreign_key(fk: &ForeignKeyDef, dialect: Dialect) -> String {
+    format!(
+        "ALTER TABLE {} ADD CONSTRAINT {} {}",
+        quote(&fk.table),
+        quote(&fk.name),
+        foreign_key_clause(fk, dialect)
+    )
 }
 
 fn add_check(table: &str, check: &CheckDef) -> String {
@@ -480,7 +533,7 @@ fn change_column(table: &str, column: &ColumnDef, dialect: Dialect) -> Result<Ve
     pg_only("change_column without a rebuild", dialect)?;
     let t = quote(table);
     let c = quote(&column.name);
-    let ty = type_sql(&column.ty, dialect)?;
+    let ty = type_sql(&column.ty, column.precision, dialect)?;
     let mut ty_clause = format!("ALTER TABLE {t} ALTER COLUMN {c} TYPE {ty}");
     if let Some(collation) = &column.collation {
         let _ = write!(ty_clause, " {}", collation_sql(collation, dialect)?);
@@ -622,6 +675,15 @@ pub fn render(op: &DdlOp, dialect: Dialect) -> Result<Vec<String>> {
         )],
         DdlOp::AddIndex(index) => vec![create_index(index, dialect)?],
         DdlOp::RemoveIndex(index) => vec![drop_index(index, dialect)],
+        DdlOp::RenameIndex { from, to } if pg => vec![format!(
+            "ALTER INDEX {} RENAME TO {}",
+            quote(from),
+            quote(&to.name)
+        )],
+        DdlOp::RenameIndex { from, to } => vec![
+            format!("DROP INDEX {}", quote(from)),
+            create_index(to, dialect)?,
+        ],
         DdlOp::AddForeignKey(fk) => {
             pg_only("add_foreign_key without a rebuild", dialect)?;
             vec![add_foreign_key(fk, dialect)]
@@ -683,6 +745,11 @@ mod tests {
             on_delete: Some(FkAction::Cascade),
             on_update: None,
             deferrable: false,
+            immediate: false,
+            validate: true,
+            if_exists: false,
+            undo: false,
+            any_column: false,
         }
     }
 
@@ -698,6 +765,8 @@ mod tests {
             checks: vec![CheckDef {
                 name: "posts_ck".to_owned(),
                 sql: "user_id > 0".to_owned(),
+                if_exists: false,
+                undo: false,
             }],
         }
     }
@@ -732,6 +801,8 @@ mod tests {
             using: None,
             desc: Vec::new(),
             lengths: Vec::new(),
+            if_exists: false,
+            undo: false,
         };
         let ops = [
             DdlOp::CreateTable {

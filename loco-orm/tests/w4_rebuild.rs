@@ -89,7 +89,7 @@ async fn data_indexes_and_views_survive() {
     assert_eq!(body, "");
     let snap = snapshot(&db).await;
     assert!(
-        snap.iter().any(|l| l.contains("idx_posts_title")),
+        snap.iter().any(|l| l.contains("index_posts_on_title")),
         "{snap:#?}"
     );
     assert!(!snap.iter().any(|l| l.contains("title_upper")), "{snap:#?}");

@@ -51,7 +51,7 @@ fn invert_add_index_is_remove_index_with_its_columns() {
     };
     assert_eq!(index.table, "table");
     assert_eq!(index.columns, ["one", "two"]);
-    assert_eq!(index.name, "idx_table_one_two");
+    assert_eq!(index.name, "index_table_on_one_and_two");
 }
 
 #[test]
@@ -109,7 +109,10 @@ fn descriptions_are_unchanged() {
     });
     assert_eq!(
         s.operations(),
-        ["remove_index posts.idx_posts_a_b", "rename_table old"]
+        [
+            "remove_index posts.index_posts_on_a_and_b",
+            "rename_table old"
+        ]
     );
     assert_eq!(
         s.recorded()
@@ -467,7 +470,7 @@ async fn references_without_foreign_key() {
         assert!(
             comment_lines
                 .iter()
-                .any(|l| l.contains("idx_comments_post_id")),
+                .any(|l| l.contains("index_comments_on_post_id")),
             "{comment_lines:?}"
         );
         assert!(
@@ -477,7 +480,7 @@ async fn references_without_foreign_key() {
                 || (l.starts_with("fk|posts|") && l.contains("editor_id"))),
             "{lines:?}"
         );
-        assert!(lines.iter().any(|l| l.contains("idx_posts_editor_id")));
+        assert!(lines.iter().any(|l| l.contains("index_posts_on_editor_id")));
         // No constraint: a dangling id is accepted.
         raw::execute("INSERT INTO comments (post_id) VALUES (999)")
             .run(&db)
@@ -547,7 +550,7 @@ async fn index_desc_and_length() {
             ),
         );
         migrator.up().await.unwrap();
-        let sql = index_sql(&db, "idx_posts_title_created_at").await;
+        let sql = index_sql(&db, "index_posts_on_title_and_created_at").await;
         assert!(
             sql.contains("created_at DESC") || sql.contains("\"created_at\" DESC"),
             "{sql}"
@@ -586,7 +589,7 @@ fn index_options_are_recorded_and_planned() {
         let plan = plan(db_free.clone(), dialect);
         assert!(
             plan.iter().any(|l| l
-                == "CREATE INDEX \"idx_posts_title_created_at\" ON \"posts\" (\"title\", \"created_at\" DESC)"),
+                == "CREATE INDEX \"index_posts_on_title_and_created_at\" ON \"posts\" (\"title\", \"created_at\" DESC)"),
             "{plan:?}"
         );
     }

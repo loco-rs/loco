@@ -4,9 +4,11 @@
 
 use crate::ast::ddl::{
     CheckDef, ColType, CollationDef, ColumnDef, DdlOp, DefaultDef, FkAction, ForeignKeyDef,
-    IndexDef, TableDef,
+    IndexDef, Precision, TableDef,
 };
 use crate::error::Dialect;
+
+use super::catalog::{index_name, MAX_IDENTIFIER};
 
 use super::recorded::{
     ColumnSpec, ForeignKeySpec, IndexSpec, RecordedOp, ReferenceSpec, TableSpec,
@@ -186,20 +188,9 @@ fn join_names(columns: &[String]) -> String {
     columns.join("_")
 }
 
+/// Rails' index name: `index_<table>_on_<a>_and_<b>` (`catalog::index_name`).
 fn default_index_name(table: &str, def: &IndexDef) -> String {
-    let prefix = if def.unique { "uq" } else { "idx" };
-    let body = match &def.expression {
-        Some(expression) if def.columns.is_empty() => expression
-            .chars()
-            .map(|c| if c.is_ascii_alphanumeric() { c } else { '_' })
-            .collect::<String>()
-            .split('_')
-            .filter(|s| !s.is_empty())
-            .collect::<Vec<_>>()
-            .join("_"),
-        _ => join_names(&def.columns),
-    };
-    short_name(&format!("{prefix}_{table}_{body}"))
+    index_name(table, &def.columns, def.expression.as_deref())
 }
 
 fn check_name(table: &str, name: &str) -> String {
@@ -283,6 +274,9 @@ column_types! {
     timestamp => ColType::Timestamp;
     /// A timestamp without time zone (`NaiveDateTime`).
     datetime => ColType::DateTime;
+    /// `numeric` with no precision or scale (Rails `t.decimal :x`): any number of
+    /// digits on PostgreSQL.
+    decimal_unbounded => ColType::Decimal(None);
     /// `uuid` / `char(36)`.
     uuid => ColType::Uuid;
     /// `jsonb` / `json`.
@@ -384,13 +378,22 @@ impl ColumnBuilder {
         self
     }
 
+    /// Fractional-second digits of a `timestamp`, `datetime` or `time` column:
+    /// `precision(3)`, or `precision(None)` for a type with none (Rails
+    /// `precision: nil`; `datetime().precision(None)` is Rails' `:timestamp`,
+    /// PostgreSQL `timestamp without time zone`). Timestamps default to six.
+    pub fn precision(&mut self, digits: impl Into<Option<u32>>) -> &mut Self {
+        self.def.precision = digits.into().map_or(Precision::Unset, Precision::Digits);
+        self
+    }
+
     /// `UNIQUE`.
     pub const fn unique(&mut self) -> &mut Self {
         self.def.unique = true;
         self
     }
 
-    /// An index on this column (`idx_<table>_<column>`).
+    /// An index on this column (`index_<table>_on_<column>`).
     pub const fn index(&mut self) -> &mut Self {
         self.index = true;
         self
@@ -435,6 +438,17 @@ impl ColumnBuilder {
         if !self.typed {
             errors.push(format!("column {table}.{}: no type given", self.def.name));
         }
+        if self.def.precision != Precision::Default
+            && !matches!(
+                self.def.ty,
+                ColType::Timestamp | ColType::DateTime | ColType::Time
+            )
+        {
+            errors.push(format!(
+                "column {table}.{}: precision() applies to timestamp, datetime and time columns",
+                self.def.name
+            ));
+        }
         let index = self.index.then(|| {
             let mut def = IndexDef {
                 name: String::new(),
@@ -448,6 +462,8 @@ impl ColumnBuilder {
                 using: None,
                 desc: Vec::new(),
                 lengths: Vec::new(),
+                if_exists: false,
+                undo: false,
             };
             def.name = default_index_name(table, &def);
             def
@@ -482,12 +498,28 @@ impl IndexBuilder {
                 using: None,
                 desc: Vec::new(),
                 lengths: Vec::new(),
+                if_exists: false,
+                undo: false,
             },
             named: false,
         }
     }
 
-    /// A unique index (`uq_<table>_<cols>`).
+    /// `add_index`: nothing when the migrations already gave the table an index of
+    /// this name (Rails `if_not_exists: true`).
+    pub const fn if_not_exists(&mut self) -> &mut Self {
+        self.def.if_exists = true;
+        self
+    }
+
+    /// `remove_index`: nothing when the table has no such index (Rails
+    /// `if_exists: true`); without it that is `Error::Configuration`.
+    pub const fn if_exists(&mut self) -> &mut Self {
+        self.def.if_exists = true;
+        self
+    }
+
+    /// A unique index (named like any other, `index_<table>_on_<cols>`).
     pub const fn unique(&mut self) -> &mut Self {
         self.def.unique = true;
         self
@@ -565,11 +597,15 @@ impl IndexBuilder {
     }
 }
 
-/// A foreign key: `on_delete`, `on_update`, `deferrable`, `name`.
+/// A foreign key: `on_delete`, `on_update`, `deferrable`, `deferrable_immediate`,
+/// `validate`, `if_not_exists` / `if_exists`, `name`, and for the `_to` forms
+/// `column` and `primary_key`.
 #[derive(Clone, Debug)]
 pub struct ForeignKeyBuilder {
     def: ForeignKeyDef,
     named: bool,
+    /// No columns given: `<referenced table, singular>_<key column>` for each.
+    inferred: bool,
 }
 
 impl ForeignKeyBuilder {
@@ -584,9 +620,65 @@ impl ForeignKeyBuilder {
                 on_delete: None,
                 on_update: None,
                 deferrable: false,
+                immediate: false,
+                validate: true,
+                if_exists: false,
+                undo: false,
+                any_column: false,
             },
             named: false,
+            inferred: false,
         }
+    }
+
+    /// To `ref_table(id)` from the column Rails infers, `<ref_table, singular>_id`.
+    fn inferred(table: &str, ref_table: &str) -> Self {
+        let mut fk = Self::new(table, Vec::new(), ref_table, vec!["id".to_owned()]);
+        fk.inferred = true;
+        fk
+    }
+
+    /// The referencing column(s) instead of the inferred ones (Rails `column:`).
+    pub fn column(&mut self, columns: impl Columns) -> &mut Self {
+        self.def.columns = columns.__columns();
+        self.inferred = false;
+        self
+    }
+
+    /// The referenced column(s) instead of `id` (Rails `primary_key:`). With no
+    /// `column`, each referencing column is `<ref_table, singular>_<key column>`.
+    pub fn primary_key(&mut self, columns: impl Columns) -> &mut Self {
+        self.def.ref_columns = columns.__columns();
+        self
+    }
+
+    /// `DEFERRABLE INITIALLY IMMEDIATE`: checked per statement unless the transaction
+    /// runs `SET CONSTRAINTS … DEFERRED` (Rails `deferrable: :immediate`).
+    pub const fn deferrable_immediate(&mut self) -> &mut Self {
+        self.def.deferrable = true;
+        self.def.immediate = true;
+        self
+    }
+
+    /// `validate(false)` adds the key `NOT VALID` on PostgreSQL: existing rows are
+    /// not checked. SQLite has no such state and ignores it, as Rails does.
+    pub const fn validate(&mut self, validate: bool) -> &mut Self {
+        self.def.validate = validate;
+        self
+    }
+
+    /// `add_foreign_key`: nothing when the migrations already gave the table a
+    /// foreign key on these columns to this table.
+    pub const fn if_not_exists(&mut self) -> &mut Self {
+        self.def.if_exists = true;
+        self
+    }
+
+    /// `remove_foreign_key`: nothing when the table has no such foreign key; without
+    /// it that is `Error::Configuration`.
+    pub const fn if_exists(&mut self) -> &mut Self {
+        self.def.if_exists = true;
+        self
     }
 
     /// `ON DELETE`.
@@ -601,9 +693,11 @@ impl ForeignKeyBuilder {
         self
     }
 
-    /// `DEFERRABLE INITIALLY DEFERRED` (PostgreSQL).
+    /// `DEFERRABLE INITIALLY DEFERRED`: checked at commit. Both dialects; on SQLite
+    /// adding one to an existing table rebuilds the table, like any foreign key.
     pub const fn deferrable(&mut self) -> &mut Self {
         self.def.deferrable = true;
+        self.def.immediate = false;
         self
     }
 
@@ -614,8 +708,28 @@ impl ForeignKeyBuilder {
         self
     }
 
-    fn finish(&self) -> ForeignKeyDef {
+    fn finish(&self, errors: &mut Vec<String>) -> ForeignKeyDef {
         let mut def = self.def.clone();
+        def.any_column = self.inferred;
+        if self.inferred {
+            let stem = singular(&def.ref_table);
+            def.columns = def
+                .ref_columns
+                .iter()
+                .map(|key| format!("{stem}_{key}"))
+                .collect();
+        }
+        if def.columns.len() != def.ref_columns.len() {
+            errors.push(format!(
+                "foreign key {} -> {}: {} column(s) ({}) for {} referenced column(s) ({})",
+                def.table,
+                def.ref_table,
+                def.columns.len(),
+                def.columns.join(", "),
+                def.ref_columns.len(),
+                def.ref_columns.join(", ")
+            ));
+        }
         if !self.named {
             def.name = fk_name(&def.table, &def.columns);
         }
@@ -662,9 +776,15 @@ impl ReferenceBuilder {
         self
     }
 
-    /// `DEFERRABLE INITIALLY DEFERRED` (PostgreSQL).
+    /// `DEFERRABLE INITIALLY DEFERRED`.
     pub const fn deferrable(&mut self) -> &mut Self {
         self.fk.deferrable();
+        self
+    }
+
+    /// `DEFERRABLE INITIALLY IMMEDIATE`.
+    pub const fn deferrable_immediate(&mut self) -> &mut Self {
+        self.fk.deferrable_immediate();
         self
     }
 
@@ -709,8 +829,124 @@ impl ReferenceBuilder {
         let index = self
             .index
             .then(|| IndexBuilder::new(table, vec![column.name.clone()]).finish(errors));
-        let fk = self.foreign_key.then(|| self.fk.finish());
+        let fk = self.foreign_key.then(|| self.fk.finish(errors));
         (column, index, fk)
+    }
+}
+
+/// `timestamps()`: `created_at` and `updated_at`, timestamps with time zone, NOT
+/// NULL, six fractional digits. `null()` and `precision(..)` change both.
+#[derive(Clone, Debug)]
+pub struct TimestampsBuilder {
+    created: ColumnBuilder,
+    updated: ColumnBuilder,
+}
+
+impl TimestampsBuilder {
+    pub(super) fn new() -> Self {
+        Self {
+            created: ColumnBuilder::new("created_at", ColType::Timestamp),
+            updated: ColumnBuilder::new("updated_at", ColType::Timestamp),
+        }
+    }
+
+    /// Accept NULL in both columns (Rails `t.timestamps null: true`).
+    pub const fn null(&mut self) -> &mut Self {
+        self.created.null();
+        self.updated.null();
+        self
+    }
+
+    /// Fractional-second digits of both columns; `precision(None)` for none.
+    pub fn precision(&mut self, digits: impl Into<Option<u32>>) -> &mut Self {
+        let digits = digits.into();
+        self.created.precision(digits);
+        self.updated.precision(digits);
+        self
+    }
+
+    /// `created_at`, then `updated_at`.
+    pub(super) fn columns(&self, table: &str, errors: &mut Vec<String>) -> [ColumnDef; 2] {
+        [
+            self.created.finish(table, errors).0,
+            self.updated.finish(table, errors).0,
+        ]
+    }
+}
+
+/// A polymorphic reference (Rails `t.references :x, polymorphic: true`):
+/// `<name>_type varchar`, `<name>_id bigint`, both NOT NULL, and an index on
+/// `(<name>_type, <name>_id)` named `index_<table>_on_<name>`, as Rails names it.
+#[derive(Clone, Debug)]
+pub struct MorphBuilder {
+    table: String,
+    name: String,
+    kind: ColumnBuilder,
+    id: ColumnBuilder,
+    index: bool,
+}
+
+impl MorphBuilder {
+    pub(super) fn new(table: &str, name: &str) -> Self {
+        Self {
+            table: table.to_owned(),
+            name: name.to_owned(),
+            kind: ColumnBuilder::new(&format!("{name}_type"), ColType::String(None)),
+            id: ColumnBuilder::new(&format!("{name}_id"), ColType::BigInt),
+            index: true,
+        }
+    }
+
+    /// Accept NULL in both columns.
+    pub const fn null(&mut self) -> &mut Self {
+        self.kind.null();
+        self.id.null();
+        self
+    }
+
+    /// A default for `<name>_type` (Rails `polymorphic: { default: "Photo" }`).
+    pub fn default(&mut self, value: impl Into<DefaultValue>) -> &mut Self {
+        self.kind.default(value);
+        self
+    }
+
+    /// The type and options of `<name>_id` (Rails `type:`):
+    /// `t.morph("subject").key(|c| { c.string(); })`.
+    pub fn key(&mut self, f: impl FnOnce(&mut ColumnBuilder)) -> &mut Self {
+        f(&mut self.id);
+        self
+    }
+
+    /// A `uuid` `<name>_id`, for tables keyed by `uuid_id()`.
+    pub fn uuid(&mut self) -> &mut Self {
+        self.id.uuid();
+        self
+    }
+
+    /// Whether the pair gets its index (default `true`).
+    pub const fn index(&mut self, index: bool) -> &mut Self {
+        self.index = index;
+        self
+    }
+
+    /// `<name>_type`, `<name>_id` and the index on both.
+    pub(super) fn finish(
+        &self,
+        errors: &mut Vec<String>,
+    ) -> (ColumnDef, ColumnDef, Option<IndexDef>) {
+        let (kind, _) = self.kind.finish(&self.table, errors);
+        let (id, _) = self.id.finish(&self.table, errors);
+        let index = self.index.then(|| {
+            let mut index =
+                IndexBuilder::new(&self.table, vec![kind.name.clone(), id.name.clone()]);
+            index.name(&index_name(
+                &self.table,
+                std::slice::from_ref(&self.name),
+                None,
+            ));
+            index.finish(errors)
+        });
+        (kind, id, index)
     }
 }
 
@@ -724,7 +960,12 @@ enum TableItem {
     Index(usize),
     RemoveIndex(usize),
     ForeignKey(usize),
+    RemoveForeignKey(usize),
     Check(String, String),
+    RemoveCheck(String, String),
+    Timestamps(usize),
+    Morph(usize),
+    RemoveMorph(usize),
     Remove(String),
     Rename(String, String),
     Change(usize),
@@ -744,6 +985,8 @@ pub struct TableBuilder {
     foreign_keys: Vec<ForeignKeyBuilder>,
     changes: Vec<ChangeColumnBuilder>,
     nulls: Vec<ChangeNullBuilder>,
+    timestamps: Vec<TimestampsBuilder>,
+    morphs: Vec<MorphBuilder>,
     primary_key: Vec<String>,
     items: Vec<TableItem>,
     errors: Vec<String>,
@@ -760,6 +1003,8 @@ impl TableBuilder {
             foreign_keys: Vec::new(),
             changes: Vec::new(),
             nulls: Vec::new(),
+            timestamps: Vec::new(),
+            morphs: Vec::new(),
             primary_key: Vec::new(),
             items: Vec::new(),
             errors: Vec::new(),
@@ -808,10 +1053,13 @@ impl TableBuilder {
         self.primary_key = columns.__columns();
     }
 
-    /// `created_at` and `updated_at`, timestamps with time zone, NOT NULL.
-    pub fn timestamps(&mut self) {
-        self.push_column("created_at", ColType::Timestamp);
-        self.push_column("updated_at", ColType::Timestamp);
+    /// `created_at` and `updated_at`, timestamps with time zone, NOT NULL;
+    /// `t.timestamps().null().precision(3)` changes both.
+    pub fn timestamps(&mut self) -> &mut TimestampsBuilder {
+        let at = self.timestamps.len();
+        self.timestamps.push(TimestampsBuilder::new());
+        self.items.push(TableItem::Timestamps(at));
+        &mut self.timestamps[at]
     }
 
     /// `deleted_at`, a nullable timestamp (§6.7).
@@ -877,12 +1125,26 @@ impl TableBuilder {
     }
 
     /// A polymorphic reference: `<name>_type`, `<name>_id` and an index on both.
-    pub fn morph(&mut self, name: &str) {
-        let kind = format!("{name}_type");
-        let id = format!("{name}_id");
-        self.push_column(&kind, ColType::String(None));
-        self.push_column(&id, ColType::BigInt);
-        self.push_index(vec![kind, id], false);
+    /// `null()`, `default(..)`, `key(|c| ..)`, `uuid()` and `index(false)` adjust it.
+    pub fn morph(&mut self, name: &str) -> &mut MorphBuilder {
+        self.push_morph(name, false)
+    }
+
+    /// `change_table` only: remove a polymorphic reference, its index first (give
+    /// the same definition; the inverse adds it back).
+    pub fn remove_morph(&mut self, name: &str) -> &mut MorphBuilder {
+        self.push_morph(name, true)
+    }
+
+    fn push_morph(&mut self, name: &str, remove: bool) -> &mut MorphBuilder {
+        let at = self.morphs.len();
+        self.morphs.push(MorphBuilder::new(&self.name, name));
+        self.items.push(if remove {
+            TableItem::RemoveMorph(at)
+        } else {
+            TableItem::Morph(at)
+        });
+        &mut self.morphs[at]
     }
 
     /// An index on `columns`.
@@ -908,15 +1170,61 @@ impl TableBuilder {
         ref_table: &str,
         ref_columns: impl Columns,
     ) -> &mut ForeignKeyBuilder {
-        let at = self.foreign_keys.len();
-        self.foreign_keys.push(ForeignKeyBuilder::new(
+        let fk = ForeignKeyBuilder::new(
             &self.name,
             columns.__columns(),
             ref_table,
             ref_columns.__columns(),
-        ));
-        self.items.push(TableItem::ForeignKey(at));
+        );
+        self.push_foreign_key(fk, false)
+    }
+
+    /// A foreign key to `ref_table(id)` from `<ref_table, singular>_id` (Rails
+    /// `t.foreign_key :authors`); `column(..)` and `primary_key(..)` override.
+    pub fn foreign_key_to(&mut self, ref_table: &str) -> &mut ForeignKeyBuilder {
+        let fk = ForeignKeyBuilder::inferred(&self.name, ref_table);
+        self.push_foreign_key(fk, false)
+    }
+
+    /// `change_table` only: remove a foreign key (give the same definition).
+    pub fn remove_foreign_key(
+        &mut self,
+        columns: impl Columns,
+        ref_table: &str,
+        ref_columns: impl Columns,
+    ) -> &mut ForeignKeyBuilder {
+        let fk = ForeignKeyBuilder::new(
+            &self.name,
+            columns.__columns(),
+            ref_table,
+            ref_columns.__columns(),
+        );
+        self.push_foreign_key(fk, true)
+    }
+
+    /// `change_table` only: remove the foreign key to `ref_table`, columns inferred
+    /// as in `foreign_key_to`.
+    pub fn remove_foreign_key_to(&mut self, ref_table: &str) -> &mut ForeignKeyBuilder {
+        let fk = ForeignKeyBuilder::inferred(&self.name, ref_table);
+        self.push_foreign_key(fk, true)
+    }
+
+    fn push_foreign_key(&mut self, fk: ForeignKeyBuilder, remove: bool) -> &mut ForeignKeyBuilder {
+        let at = self.foreign_keys.len();
+        self.foreign_keys.push(fk);
+        self.items.push(if remove {
+            TableItem::RemoveForeignKey(at)
+        } else {
+            TableItem::ForeignKey(at)
+        });
         &mut self.foreign_keys[at]
+    }
+
+    /// `change_table` only: remove a named check (give its SQL, so the removal can
+    /// be reverted).
+    pub fn remove_check(&mut self, name: &str, sql: impl Into<String>) {
+        self.items
+            .push(TableItem::RemoveCheck(name.to_owned(), sql.into()));
     }
 
     /// `change_table` only: remove a column (irreversible).
@@ -995,24 +1303,63 @@ impl TableBuilder {
                     def.foreign_keys.extend(fk);
                 }
                 TableItem::Index(i) => indexes.push(self.indexes[*i].finish(errors)),
-                TableItem::ForeignKey(i) => def.foreign_keys.push(self.foreign_keys[*i].finish()),
+                TableItem::ForeignKey(i) => {
+                    def.foreign_keys.push(self.foreign_keys[*i].finish(errors));
+                }
                 TableItem::Check(name, sql) => def.checks.push(CheckDef {
                     name: check_name(&self.name, name),
                     sql: sql.clone(),
+                    if_exists: false,
+                    undo: false,
                 }),
+                TableItem::Timestamps(i) => {
+                    def.columns
+                        .extend(self.timestamps[*i].columns(&self.name, errors));
+                }
+                TableItem::Morph(i) => {
+                    let (kind, id, index) = self.morphs[*i].finish(errors);
+                    def.columns.push(kind);
+                    def.columns.push(id);
+                    indexes.extend(index);
+                }
                 TableItem::RemoveIndex(_)
+                | TableItem::RemoveForeignKey(_)
+                | TableItem::RemoveCheck(..)
+                | TableItem::RemoveMorph(_)
                 | TableItem::Remove(_)
                 | TableItem::Rename(..)
                 | TableItem::Change(_)
                 | TableItem::Null(_)
                 | TableItem::Default(..) => {
                     errors.push(format!(
-                        "create_table {}: remove, rename, remove_index, change, change_null and \
-                         change_default are for change_table",
+                        "create_table {}: remove, rename, remove_index, remove_foreign_key, \
+                         remove_check, remove_morph, change, change_null and change_default are \
+                         for change_table",
                         self.name
                     ));
                 }
             }
+        }
+        // Rails raises ArgumentError for a column defined twice, before any SQL.
+        for (at, column) in def.columns.iter().enumerate() {
+            let Some(first) = def.columns[..at].iter().find(|c| c.name == column.name) else {
+                continue;
+            };
+            errors.push(
+                if first.primary_key || def.primary_key.contains(&first.name) {
+                    format!(
+                        "you can't redefine the primary key column '{}' on '{}'. Define the \
+                         primary key once: `id()`, `uuid_id()` or one column with \
+                         `primary_key()`.",
+                        column.name, self.name
+                    )
+                } else {
+                    format!(
+                        "you can't define an already defined column '{}' on '{}'.",
+                        column.name, self.name
+                    )
+                },
+            );
         }
         (def, indexes)
     }
@@ -1022,7 +1369,34 @@ impl TableBuilder {
         let table = self.name.as_str();
         let mut ops = Vec::new();
         for item in &self.items {
-            ops.push(match item {
+            let op = match item {
+                TableItem::Timestamps(i) => {
+                    let [created, updated] = self.timestamps[*i].columns(table, errors);
+                    ops.push(add_column_op(table, created, None));
+                    add_column_op(table, updated, None)
+                }
+                TableItem::Morph(i) | TableItem::RemoveMorph(i) => {
+                    let (kind, id, index) = self.morphs[*i].finish(errors);
+                    let add = matches!(item, TableItem::Morph(_));
+                    let mut added = vec![
+                        add_column_op(table, kind, None),
+                        add_column_op(table, id, None),
+                    ];
+                    added.extend(index.map(|index| index_op(index, true)));
+                    if !add {
+                        added = added.iter().rev().map(Op::invert).collect();
+                    }
+                    let last = added.pop();
+                    ops.extend(added);
+                    match last {
+                        Some(op) => op,
+                        None => continue,
+                    }
+                }
+                TableItem::RemoveForeignKey(i) => {
+                    fk_op(self.foreign_keys[*i].finish(errors), false)
+                }
+                TableItem::RemoveCheck(name, sql) => check_op(table, name, sql, false, false),
                 TableItem::Column(i) => {
                     let (column, index) = self.columns[*i].finish(table, errors);
                     add_column_op(table, column, index)
@@ -1034,14 +1408,15 @@ impl TableBuilder {
                 }
                 TableItem::Index(i) => index_op(self.indexes[*i].finish(errors), true),
                 TableItem::RemoveIndex(i) => index_op(self.indexes[*i].finish(errors), false),
-                TableItem::ForeignKey(i) => fk_op(self.foreign_keys[*i].finish(), true),
-                TableItem::Check(name, sql) => check_op(table, name, sql, true),
+                TableItem::ForeignKey(i) => fk_op(self.foreign_keys[*i].finish(errors), true),
+                TableItem::Check(name, sql) => check_op(table, name, sql, true, false),
                 TableItem::Remove(name) => remove_column_op(table, name),
                 TableItem::Rename(from, to) => rename_column_op(table, from, to),
                 TableItem::Change(i) => self.changes[*i].op(errors),
                 TableItem::Null(i) => self.nulls[*i].op(),
                 TableItem::Default(name, from, to) => change_default_op(table, name, from, to),
-            });
+            };
+            ops.push(op);
         }
         ops
     }
@@ -1150,11 +1525,20 @@ fn reference_op(
 fn index_op(def: IndexDef, add: bool) -> Op {
     let target = format!("{}.{}", def.table, def.name);
     let spec = IndexSpec::of(&def);
+    // The inverse of a conditional operation undoes only what it did (`undo`).
+    let undone = IndexDef {
+        undo: def.if_exists,
+        ..def.clone()
+    };
+    let (to_add, to_remove) = if add { (def, undone) } else { (undone, def) };
     let added = (
         RecordedOp::AddIndex(spec.clone()),
-        vec![DdlOp::AddIndex(def.clone())],
+        vec![DdlOp::AddIndex(to_add)],
     );
-    let removed = (RecordedOp::RemoveIndex(spec), vec![DdlOp::RemoveIndex(def)]);
+    let removed = (
+        RecordedOp::RemoveIndex(spec),
+        vec![DdlOp::RemoveIndex(to_remove)],
+    );
     let (this, inverse) = if add {
         (added, removed)
     } else {
@@ -1166,13 +1550,18 @@ fn index_op(def: IndexDef, add: bool) -> Op {
 fn fk_op(def: ForeignKeyDef, add: bool) -> Op {
     let target = format!("{}.{}", def.table, def.name);
     let spec = ForeignKeySpec::of(&def);
+    let undone = ForeignKeyDef {
+        undo: def.if_exists,
+        ..def.clone()
+    };
+    let (to_add, to_remove) = if add { (def, undone) } else { (undone, def) };
     let added = (
         RecordedOp::AddForeignKey(spec.clone()),
-        vec![DdlOp::AddForeignKey(def.clone())],
+        vec![DdlOp::AddForeignKey(to_add)],
     );
     let removed = (
         RecordedOp::RemoveForeignKey(spec),
-        vec![DdlOp::RemoveForeignKey(def)],
+        vec![DdlOp::RemoveForeignKey(to_remove)],
     );
     let (this, inverse) = if add {
         (added, removed)
@@ -1182,10 +1571,12 @@ fn fk_op(def: ForeignKeyDef, add: bool) -> Op {
     Op::new(this.0, target, this.1, Some(inverse))
 }
 
-fn check_op(table: &str, name: &str, sql: &str, add: bool) -> Op {
+fn check_op(table: &str, name: &str, sql: &str, add: bool, if_exists: bool) -> Op {
     let check = CheckDef {
         name: check_name(table, name),
         sql: sql.to_owned(),
+        if_exists,
+        undo: false,
     };
     let target = format!("{table}.{}", check.name);
     let added = (
@@ -1196,7 +1587,10 @@ fn check_op(table: &str, name: &str, sql: &str, add: bool) -> Op {
         },
         vec![DdlOp::AddCheck {
             table: table.to_owned(),
-            check: check.clone(),
+            check: CheckDef {
+                undo: if_exists && !add,
+                ..check.clone()
+            },
         }],
     );
     let removed = (
@@ -1643,7 +2037,27 @@ impl Schema {
         self.fk_item(table, columns, ref_table, ref_columns, true)
     }
 
+    /// A foreign key to `ref_table(id)` from the column Rails infers,
+    /// `<ref_table, singular>_id` (`add_foreign_key :articles, :authors`);
+    /// `column(..)` and `primary_key(..)` override.
+    pub fn add_foreign_key_to(&mut self, table: &str, ref_table: &str) -> &mut ForeignKeyBuilder {
+        self.push_foreign_key(ForeignKeyBuilder::inferred(table, ref_table), true)
+    }
+
+    /// Remove the foreign key to `ref_table`, columns inferred as in
+    /// `add_foreign_key_to`; inverse `add_foreign_key_to`. When the migrations gave
+    /// the table no key on the inferred columns, its first key to `ref_table` is
+    /// removed (Rails `remove_foreign_key :astronauts, :rockets`).
+    pub fn remove_foreign_key_to(
+        &mut self,
+        table: &str,
+        ref_table: &str,
+    ) -> &mut ForeignKeyBuilder {
+        self.push_foreign_key(ForeignKeyBuilder::inferred(table, ref_table), false)
+    }
+
     /// Remove a foreign key (give the same definition); inverse `add_foreign_key`.
+    /// One the table does not have is `Error::Configuration` unless `if_exists()`.
     pub fn remove_foreign_key(
         &mut self,
         table: &str,
@@ -1662,13 +2076,18 @@ impl Schema {
         ref_columns: impl Columns,
         add: bool,
     ) -> &mut ForeignKeyBuilder {
-        let at = self.foreign_keys.len();
-        self.foreign_keys.push(ForeignKeyBuilder::new(
+        let fk = ForeignKeyBuilder::new(
             table,
             columns.__columns(),
             ref_table,
             ref_columns.__columns(),
-        ));
+        );
+        self.push_foreign_key(fk, add)
+    }
+
+    fn push_foreign_key(&mut self, fk: ForeignKeyBuilder, add: bool) -> &mut ForeignKeyBuilder {
+        let at = self.foreign_keys.len();
+        self.foreign_keys.push(fk);
         self.items.push(Item::ForeignKey(at, add));
         &mut self.foreign_keys[at]
     }
@@ -1710,12 +2129,19 @@ impl Schema {
 
     /// A named check (`ck_<table>_<name>`); inverse `remove_check`.
     pub fn add_check(&mut self, table: &str, name: &str, sql: &str) {
-        self.push(check_op(table, name, sql, true));
+        self.push(check_op(table, name, sql, true, false));
     }
 
-    /// Remove a named check (give its SQL); inverse `add_check`.
+    /// Remove a named check (give its SQL); inverse `add_check`. One the table does
+    /// not have is `Error::Configuration`.
     pub fn remove_check(&mut self, table: &str, name: &str, sql: &str) {
-        self.push(check_op(table, name, sql, false));
+        self.push(check_op(table, name, sql, false, false));
+    }
+
+    /// `remove_check`, or nothing when the table has no such check (Rails
+    /// `if_exists: true`).
+    pub fn remove_check_if_exists(&mut self, table: &str, name: &str, sql: &str) {
+        self.push(check_op(table, name, sql, false, true));
     }
 
     /// A PostgreSQL enum type (nothing on SQLite); inverse `drop_enum`.
@@ -1852,7 +2278,7 @@ impl Schema {
             ops.push(match item {
                 Item::Op(op) => (**op).clone(),
                 Item::Index(i, add) => index_op(self.indexes[*i].finish(&mut errors), *add),
-                Item::ForeignKey(i, add) => fk_op(self.foreign_keys[*i].finish(), *add),
+                Item::ForeignKey(i, add) => fk_op(self.foreign_keys[*i].finish(&mut errors), *add),
                 Item::Reference(i, add) => {
                     let reference = &self.references[*i];
                     let (column, index, fk) = reference.finish(&mut errors);
@@ -1875,7 +2301,7 @@ impl Schema {
                 .iter()
                 .chain(op.inverse.iter().flat_map(|(_, s)| s))
             {
-                validate(step, &mut errors);
+                validate(step, MAX_IDENTIFIER, &mut errors);
             }
         }
         (ops, errors)
@@ -1948,33 +2374,43 @@ fn view_op(name: &str, sql: &str, create: bool) -> Op {
     }
 }
 
-fn check_ident(name: &str, errors: &mut Vec<String>) {
+fn check_ident(name: &str, limit: usize, errors: &mut Vec<String>) {
     if name.is_empty() {
         errors.push("an empty name".to_owned());
-    } else if name.len() > 63 {
-        errors.push(format!("`{name}` is longer than 63 bytes"));
+    } else if name.len() > limit {
+        errors.push(format!(
+            "`{name}` is too long ({} bytes); the limit is {limit} bytes",
+            name.len()
+        ));
     } else if name.contains('"') || name.contains('\0') {
         errors.push(format!("`{name}` contains a double quote or NUL"));
     }
 }
 
-fn check_table(def: &TableDef, errors: &mut Vec<String>) {
-    check_ident(&def.name, errors);
+fn check_table(def: &TableDef, limit: usize, errors: &mut Vec<String>) {
+    check_ident(&def.name, limit, errors);
     for column in &def.columns {
-        check_ident(&column.name, errors);
+        check_ident(&column.name, limit, errors);
     }
     if def.columns.is_empty() {
         errors.push(format!("create_table {}: no columns", def.name));
     }
 }
 
-fn validate(step: &DdlOp, errors: &mut Vec<String>) {
+/// The names of one step, against `limit` bytes: `MAX_IDENTIFIER` while recording,
+/// the dialect's own (`catalog::identifier_limit`) when the step is resolved.
+pub(super) fn validate(step: &DdlOp, limit: usize, errors: &mut Vec<String>) {
+    let check_ident = |name: &str, errors: &mut Vec<String>| check_ident(name, limit, errors);
     match step {
         DdlOp::CreateTable { def, indexes } | DdlOp::Rebuild { def, indexes, .. } => {
-            check_table(def, errors);
+            check_table(def, limit, errors);
             for index in indexes {
                 check_ident(&index.name, errors);
             }
+        }
+        DdlOp::RenameIndex { from, to } => {
+            check_ident(from, errors);
+            check_ident(&to.name, errors);
         }
         DdlOp::DropTable { name }
         | DdlOp::CreateEnum { name, .. }

@@ -327,7 +327,7 @@ async fn non_transactional_dirty_and_repair() {
         assert!(snapshot(&db)
             .await
             .iter()
-            .any(|l| l.contains("idx_tags_label")));
+            .any(|l| l.contains("index_tags_on_label")));
         for err in [m.up().await.unwrap_err(), m.down(1).await.unwrap_err()] {
             assert!(
                 matches!(
