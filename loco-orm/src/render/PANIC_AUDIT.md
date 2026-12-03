@@ -45,6 +45,23 @@ Totals: G1 1, U1 1, U2 30, U3 15, U4 34, U5 2, U6 3, U7 8 — 94 sites, 0 reacha
 W4 re-audit: all 34 U4 sites stay unreachable through `render/ddl.rs` (reasons per row);
 `table_ref_builder.rs:10` (U7) also holds for ddl.rs, which never builds a `TableRef`.
 
+D75 re-audit (query features; no site became reachable, the totals stand). New
+sea-query surface named by `render/mod.rs`, and the sites next to it:
+
+| New call | Used for | Nearest site | Why it stays unreachable |
+|---|---|---|---|
+| `BinOper::Escape`, `BitAnd`, `BitOr`, `LShift`, `RShift`, `Custom("ILIKE" / "#" / "@>" / "&&" / …)` | `ESCAPE`, bitwise operators, `ILIKE`, `IS [NOT] DISTINCT FROM`, array operators | `backend/query_builder.rs:713` (U7) | every one is a named variant with its own arm; the wildcard needs a variant of a newer sea-query |
+| `Expr::cust_with_exprs` (helper `tpl`) | window calls and `OVER (…)`, aggregate `FILTER`, `= ANY(…)`, SQLite emulations | — | the custom-expression writer has no panicking branch; the templates are `'static` text of render, `?` count equal to the operands passed |
+| `Expr::Case` / `CaseStatement` | `case()` | — | no panicking branch; the typed builder cannot produce a `CASE` without a `WHEN` |
+| `Func::cust` | window function names | `backend/query_builder.rs:794` (U7) | `Func::cust` is `Function::Custom`, not `PgFunction` (guard test forbids `PgFunction`) |
+| `Func::cast_as` with an `Alias` of `<element>[]` | array binds, `CAST($n AS integer[])` | `backend/postgres/query.rs:86`, `:395` (U5) | the array travels as a `Value::String` in PostgreSQL's text form; render still never builds `Value::Array` (guard test) |
+| `SelectStatement::expr_as` | projection alias | — | no panicking branch |
+| `InsertStatement::values` called once per row | `insert_many` | `query/insert.rs:304` (U7) | the internal `unreachable!` is dead on every call; a row of another length is `Err`, mapped by `build!`, and `write::InsertMany` only groups rows with one column list |
+| `OnConflict::new().do_nothing()` | `on_conflict_ignore` | — | no target and no update: the builders write `ON CONFLICT  DO NOTHING` and have no panicking branch |
+
+Array constructs on SQLite are refused by render (`bind_expr`, the three operators)
+and by both drivers before any builder runs.
+
 | Site | Macro | Class | Why render cannot reach it |
 |---|---|---|---|
 | `value.rs:367` | `panic!` | U1 | compile-time `const fn` size check; evaluated by rustc, never at run time |

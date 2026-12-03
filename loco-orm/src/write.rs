@@ -5,7 +5,8 @@ use std::marker::PhantomData;
 
 use crate::ast::{DeleteAst, InsertAst, Node, SelectAst, UpdateAst};
 use crate::error::{Error, Result};
-use crate::exec::{Executor, Suits};
+use crate::error::Dialect;
+use crate::exec::{Executor, InTransaction, Suits};
 use crate::expr::{AssignExpr, Operand};
 use crate::model::{key_filter, Column, Keyed, Model, Morph};
 use crate::scope::Within;
@@ -39,7 +40,44 @@ where
     M: Model,
     E: Executor + Suits<M::Write>,
 {
-    // A setter called twice keeps its last value.
+    let (columns, binds) = stored_row::<M>(given, &db.now().to_bind());
+    let ast = InsertAst {
+        table: M::TABLE,
+        columns,
+        rows: vec![binds],
+        ignore_conflicts: false,
+        returning: column_names::<M>(),
+    };
+    let statement = crate::render::insert(&ast, db.dialect())?;
+    let rows = db.__fetch(statement).await?;
+    decode_returned::<M>(&rows)
+}
+
+/// `INSERT` one row without `RETURNING`: the number of rows inserted.
+#[doc(hidden)]
+pub async fn insert_only<M, E>(given: Vec<(&'static str, Bind)>, db: &E) -> Result<u64>
+where
+    M: Model,
+    E: Executor + Suits<M::Write>,
+{
+    let (columns, binds) = stored_row::<M>(given, &db.now().to_bind());
+    let ast = InsertAst {
+        table: M::TABLE,
+        columns,
+        rows: vec![binds],
+        ignore_conflicts: false,
+        returning: Vec::new(),
+    };
+    db.__execute(crate::render::insert(&ast, db.dialect())?).await
+}
+
+/// What one create shape stores: a setter called twice keeps its last value, the
+/// managed timestamps are filled in, and the columns are in the model's order, so
+/// that two rows setting the same columns have the same column list.
+fn stored_row<M: Model>(
+    given: Vec<(&'static str, Bind)>,
+    now: &Bind,
+) -> (Vec<&'static str>, Vec<Bind>) {
     let mut values: Vec<(&'static str, Bind)> = Vec::with_capacity(given.len());
     for (name, bind) in given {
         match values.iter_mut().find(|(seen, _)| *seen == name) {
@@ -47,22 +85,122 @@ where
             None => values.push((name, bind)),
         }
     }
-    let now = db.now();
     for managed in [M::CREATED_AT, M::UPDATED_AT].into_iter().flatten() {
         if !values.iter().any(|(name, _)| *name == managed) {
-            values.push((managed, now.to_bind()));
+            values.push((managed, now.clone()));
         }
     }
-    let (columns, binds): (Vec<&'static str>, Vec<Bind>) = values.into_iter().unzip();
-    let ast = InsertAst {
-        table: M::TABLE,
-        columns,
-        values: binds,
-        returning: column_names::<M>(),
-    };
-    let statement = crate::render::insert(&ast, db.dialect())?;
-    let rows = db.__fetch(statement).await?;
-    decode_returned::<M>(&rows)
+    values.sort_by_key(|(name, _)| M::COLUMNS.iter().position(|c| c.name == *name));
+    values.into_iter().unzip()
+}
+
+/// A finished create shape — every required column set — as one row of
+/// [`InsertMany`]. `#[model]` implements it for `NewPost<..>`; it is what
+/// `Post::insert_many` takes.
+pub trait NewRow<M: Model> {
+    /// The columns the shape sets, in call order.
+    #[doc(hidden)]
+    fn __values(self) -> Vec<(&'static str, Bind)>;
+}
+
+/// The most binds one statement may carry (SPEC §13).
+const fn bind_limit(dialect: Dialect) -> usize {
+    match dialect {
+        Dialect::Sqlite => 32_766,
+        Dialect::Postgres => 65_535,
+    }
+}
+
+/// A bulk insert, from `Post::insert_many(rows)`: the rows go out in as few
+/// statements as the bind limit allows, which is why it runs only inside a
+/// transaction. Managed timestamps are set; hooks do not run (SPEC §6.2).
+#[must_use = "an insert does nothing until `.run(tx)` or `.returning(tx)` is awaited"]
+pub struct InsertMany<M> {
+    rows: Vec<Vec<(&'static str, Bind)>>,
+    ignore_conflicts: bool,
+    _model: PhantomData<fn() -> M>,
+}
+
+impl<M: Model> InsertMany<M> {
+    #[doc(hidden)]
+    pub fn __new<R>(rows: R) -> Self
+    where
+        R: IntoIterator,
+        R::Item: NewRow<M>,
+    {
+        Self {
+            rows: rows.into_iter().map(NewRow::__values).collect(),
+            ignore_conflicts: false,
+            _model: PhantomData,
+        }
+    }
+
+    /// Skip the rows that would break a unique constraint (`ON CONFLICT DO NOTHING`)
+    /// instead of failing; `run` then counts only the rows that were inserted.
+    pub const fn on_conflict_ignore(mut self) -> Self {
+        self.ignore_conflicts = true;
+        self
+    }
+
+    /// The statements to send: consecutive rows that set the same columns share one
+    /// `INSERT`, split so that none carries more than `limit` binds.
+    fn statements(self, now: &Bind, limit: usize, returning: &[&'static str]) -> Vec<InsertAst> {
+        let mut out: Vec<InsertAst> = Vec::new();
+        for given in self.rows {
+            let (columns, binds) = stored_row::<M>(given, now);
+            // A row of defaults only is `DEFAULT VALUES`, which inserts one row.
+            let room = if columns.is_empty() { 1 } else { (limit / columns.len()).max(1) };
+            match out.last_mut() {
+                Some(last) if last.columns == columns && last.rows.len() < room => {
+                    last.rows.push(binds);
+                }
+                _ => out.push(InsertAst {
+                    table: M::TABLE,
+                    columns,
+                    rows: vec![binds],
+                    ignore_conflicts: self.ignore_conflicts,
+                    returning: returning.to_vec(),
+                }),
+            }
+        }
+        out
+    }
+
+    /// Insert the rows and return how many were inserted. No rows, no statement.
+    ///
+    /// # Errors
+    /// Any database error; the surrounding transaction decides what is kept.
+    pub async fn run<E>(self, db: &E) -> Result<u64>
+    where
+        E: InTransaction + Suits<M::Write>,
+    {
+        let dialect = db.dialect();
+        let mut inserted = 0;
+        for ast in self.statements(&db.now().to_bind(), bind_limit(dialect), &[]) {
+            inserted += db.__execute(crate::render::insert(&ast, dialect)?).await?;
+        }
+        Ok(inserted)
+    }
+
+    /// Insert the rows and return them as the database stored them, in input order
+    /// (rows skipped by `on_conflict_ignore` are absent).
+    ///
+    /// # Errors
+    /// Any database error; the surrounding transaction decides what is kept.
+    pub async fn returning<E>(self, db: &E) -> Result<Vec<M>>
+    where
+        E: InTransaction + Suits<M::Write>,
+    {
+        let dialect = db.dialect();
+        let mut stored = Vec::with_capacity(self.rows.len());
+        let columns = column_names::<M>();
+        for ast in self.statements(&db.now().to_bind(), bind_limit(dialect), &columns) {
+            for row in db.__fetch(crate::render::insert(&ast, dialect)?).await? {
+                stored.push(M::__from_row(&row, 0)?);
+            }
+        }
+        Ok(stored)
+    }
 }
 
 /// Changeset target: one stored record. `PostChanges<OneRow>` is what
@@ -211,9 +349,9 @@ impl<M: Model> Changes<M, ManyRows> {
                 operation: "update_all",
             });
         };
-        plain_query(&query, "update_all", db)?;
-        filtered(&query, "update_all")?;
-        if sets.is_empty() || matches!(query.filter, Some(Node::Const(false))) {
+        let never = matches!(query.filter, Some(Node::Const(false)));
+        let filter = bulk_filter::<M>(*query, "update_all", db.dialect())?;
+        if sets.is_empty() || never {
             return Ok(0);
         }
         if let Some(updated_at) = M::UPDATED_AT
@@ -224,7 +362,7 @@ impl<M: Model> Changes<M, ManyRows> {
         let ast = UpdateAst {
             table: M::TABLE,
             sets,
-            filter: query.filter.clone(),
+            filter,
             returning: Vec::new(),
         };
         let statement = crate::render::update(&ast, db.dialect())?;
@@ -232,36 +370,57 @@ impl<M: Model> Changes<M, ManyRows> {
     }
 }
 
-/// `update_all` and `delete_all` take a filter only.
-// TODO(spec §6.3): joins, limit and order in bulk writes (as a key subquery).
-fn plain_query<E: Executor>(query: &SelectAst, feature: &'static str, db: &E) -> Result<()> {
-    let plain = query.joins.is_empty()
-        && query.group_by.is_empty()
+/// The `WHERE` of a bulk write (SPEC §6.3). A plain query gives its own filter. A
+/// query with a limit, an offset or joins cannot be written as `UPDATE`/`DELETE …
+/// WHERE` on either dialect, so its rows are named by key instead:
+/// `key IN (SELECT key FROM … WHERE … ORDER BY … LIMIT n)`.
+fn bulk_filter<M: Model>(
+    mut query: SelectAst,
+    operation: &'static str,
+    dialect: Dialect,
+) -> Result<Option<Node>> {
+    let update = operation == "update_all";
+    // D71.6: grouping, a set operation, a CTE or a derived table select rows that
+    // are not rows of the table.
+    let rows_of_the_table = query.group_by.is_empty()
         && query.having.is_none()
-        && query.limit.is_none()
-        && query.offset.is_none()
         && !query.distinct
-        // D71.6: a set operation, CTE or derived table filters rows the outer
-        // filter does not describe.
         && query.from.is_none()
         && query.set_ops.is_empty()
         && query.ctes.is_empty();
-    if plain {
-        Ok(())
-    } else {
-        let feature = match feature {
-            "update_all" => {
-                "update_all on a query with joins, grouping, a limit, an offset or a set operation"
-            }
-            _ => {
-                "delete_all on a query with joins, grouping, a limit, an offset or a set operation"
-            }
+    if !rows_of_the_table {
+        let feature = if update {
+            "update_all on a query with grouping, DISTINCT, a set operation or a CTE"
+        } else {
+            "delete_all on a query with grouping, DISTINCT, a set operation or a CTE"
         };
-        Err(Error::Unsupported {
-            feature,
-            dialect: db.dialect(),
-        })
+        return Err(Error::Unsupported { feature, dialect });
     }
+    // A limit says how many rows are meant, as a filter does.
+    let limited = query.limit.is_some() || query.offset.is_some();
+    if !limited {
+        filtered(&query, operation)?;
+    }
+    if !limited && query.joins.is_empty() {
+        return Ok(query.filter);
+    }
+    let mut keys = M::COLUMNS.iter().filter(|column| column.primary_key);
+    let (Some(key), None) = (keys.next(), keys.next()) else {
+        let feature = if update {
+            "update_all with a limit, an offset or joins on a model without a single-column primary key"
+        } else {
+            "delete_all with a limit, an offset or joins on a model without a single-column primary key"
+        };
+        return Err(Error::Unsupported { feature, dialect });
+    };
+    let key = Node::column(M::TABLE, key.name);
+    query.columns = vec![key.clone()];
+    query.lock = None;
+    Ok(Some(Node::InQuery {
+        expr: Box::new(key),
+        query: Box::new(query),
+        negated: false,
+    }))
 }
 
 /// A bulk write needs a filter, or `.all_rows()` to say that every row is meant. An
@@ -291,14 +450,14 @@ pub(crate) async fn delete_matching<M: Model, E: Executor>(
     query: SelectAst,
     db: &E,
 ) -> Result<u64> {
-    plain_query(&query, "delete_all", db)?;
-    filtered(&query, "delete_all")?;
-    if matches!(query.filter, Some(Node::Const(false))) {
+    let never = matches!(query.filter, Some(Node::Const(false)));
+    let filter = bulk_filter::<M>(query, "delete_all", db.dialect())?;
+    if never {
         return Ok(0);
     }
     let ast = DeleteAst {
         table: M::TABLE,
-        filter: query.filter,
+        filter,
     };
     let statement = crate::render::delete(&ast, db.dialect())?;
     db.__execute(statement).await

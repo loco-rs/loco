@@ -1,7 +1,7 @@
 //! The schema check (SPEC §7.7): a model's columns against the live catalog.
 
 use crate::ast::Statement;
-use crate::error::{Dialect, Result};
+use crate::error::{Dialect, Error, Result};
 use crate::exec::{Db, Executor};
 use crate::model::{ColumnInfo, Model};
 use crate::types::{Bind, LogicalType};
@@ -70,6 +70,16 @@ impl Db {
     /// model and the table agree.
     pub async fn check_schema<M: Model>(&self) -> Result<Vec<Drift>> {
         let dialect = self.dialect();
+        // SQLite has no arrays (SPEC §13): the model cannot be stored there at all.
+        let arrays = M::COLUMNS
+            .iter()
+            .any(|column| matches!(column.logical, LogicalType::Array(_)));
+        if arrays && dialect == Dialect::Sqlite {
+            return Err(Error::Unsupported {
+                feature: "array columns",
+                dialect,
+            });
+        }
         let sql = match dialect {
             Dialect::Postgres => PG_COLUMNS,
             _ => SQLITE_COLUMNS,
@@ -227,6 +237,7 @@ fn type_fits(logical: LogicalType, ty: &str, dialect: Dialect) -> bool {
             LogicalType::Time => ty == "time without time zone",
             LogicalType::Uuid => ty == "uuid",
             LogicalType::Json => matches!(ty.as_str(), "json" | "jsonb"),
+            LogicalType::Array(_) => ty == "array",
         };
     }
     // SQLite stores by affinity; the declared type is checked by family.
@@ -243,5 +254,6 @@ fn type_fits(logical: LogicalType, ty: &str, dialect: Dialect) -> bool {
         LogicalType::Time => has(&["time", "text"]),
         LogicalType::Uuid => has(&["uuid", "char", "text", "blob"]),
         LogicalType::Json => has(&["json", "text"]),
+        LogicalType::Array(_) => false,
     }
 }

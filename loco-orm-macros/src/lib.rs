@@ -1404,6 +1404,16 @@ impl<'a> Generator<'a> {
                 pub fn new() -> #new_shape<(#(#state,)*)> {
                     #new_shape { values: ::std::vec::Vec::new(), state: ::core::marker::PhantomData }
                 }
+
+                /// A bulk insert of finished create shapes: `.run(tx)` sends them in
+                /// as few statements as possible and returns the number inserted.
+                pub fn insert_many<R>(rows: R) -> #p::InsertMany<#model>
+                where
+                    R: ::core::iter::IntoIterator,
+                    R::Item: #p::NewRow<#model>,
+                {
+                    #p::InsertMany::__new(rows)
+                }
             }
         }
     }
@@ -1523,10 +1533,14 @@ impl<'a> Generator<'a> {
             }
         }
 
-        let bounds = required.iter().zip(&slots).map(|(field, slot)| {
-            let marker = format_ident!("__{}_is_set", field.ident.unraw());
-            quote! { #slot: #module::#marker }
-        });
+        let bounds = required
+            .iter()
+            .zip(&slots)
+            .map(|(field, slot)| {
+                let marker = format_ident!("__{}_is_set", field.ident.unraw());
+                quote! { #slot: #module::#marker }
+            })
+            .collect::<Vec<_>>();
 
         quote! {
             /// The create shape: one setter per column; `create` exists once every
@@ -1551,6 +1565,25 @@ impl<'a> Generator<'a> {
                     E: #p::Executor + #p::Suits<<#model as #p::Model>::Write>,
                 {
                     #p::insert::<#model, E>(self.values, db).await
+                }
+
+                /// Insert the row without reading it back: the number of rows
+                /// inserted, which is 1.
+                pub async fn insert<E>(self, db: &E) -> #p::Result<u64>
+                where
+                    #(#bounds,)*
+                    E: #p::Executor + #p::Suits<<#model as #p::Model>::Write>,
+                {
+                    #p::insert_only::<#model, E>(self.values, db).await
+                }
+            }
+
+            impl<#(#slots,)*> #p::NewRow<#model> for #new_shape<(#(#slots,)*)>
+            where
+                #(#bounds,)*
+            {
+                fn __values(self) -> ::std::vec::Vec<(&'static str, #p::Bind)> {
+                    self.values
                 }
             }
         }

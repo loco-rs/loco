@@ -41,6 +41,22 @@ pub enum LogicalType {
     Time,
     Uuid,
     Json,
+    /// A PostgreSQL array of the element type.
+    Array(Element),
+}
+
+/// The element type of an array column (`Vec<T>`).
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+#[non_exhaustive]
+#[doc(hidden)]
+pub enum Element {
+    Bool,
+    SmallInt,
+    Integer,
+    BigInt,
+    Double,
+    Text,
+    Uuid,
 }
 
 /// A value sent to the database with a statement.
@@ -65,6 +81,8 @@ pub enum Bind {
     Uuid(Uuid),
     Decimal(Decimal),
     Json(serde_json::Value),
+    /// An array of non-null elements, each a bind of the element type (PostgreSQL).
+    Array(Element, Vec<Self>),
     /// A value that could not be encoded; executing a statement that carries it fails
     /// with `Error::Configuration` before anything is sent.
     Unencodable(String),
@@ -108,6 +126,9 @@ pub enum Value {
     Decimal(Decimal),
     /// A JSON document.
     Json(serde_json::Value),
+    /// An array, bound as such by a raw statement. The typed API sends an array as
+    /// its text form (`{a,b}`) under a cast, which is reported as `Text`.
+    Array(Vec<Self>),
 }
 
 impl Value {
@@ -155,6 +176,9 @@ impl Bind {
             Self::Uuid(v) => Value::Uuid(*v),
             Self::Decimal(v) => Value::Decimal(*v),
             Self::Json(v) => Value::Json(v.clone()),
+            Self::Array(_, items) => {
+                Value::Array(items.iter().map(Self::to_value).collect::<Option<_>>()?)
+            }
             Self::Unencodable(_) => return None,
         })
     }
@@ -217,6 +241,57 @@ simple_sql_type!(Time, Time, Time, get_time);
 simple_sql_type!(Uuid, Uuid, Uuid, get_uuid);
 simple_sql_type!(Decimal, Decimal, Decimal, get_decimal);
 simple_sql_type!(serde_json::Value, Json, Json, get_json);
+
+/// A type that can be the element of an array column: `bool`, `i16`, `i32`, `i64`,
+/// `f64`, `String` and `Uuid`.
+#[diagnostic::on_unimplemented(
+    message = "`Vec<{Self}>` is not a column type",
+    note = "array columns hold `bool`, `i16`, `i32`, `i64`, `f64`, `String` or `Uuid`; bytes are `Vec<u8>`"
+)]
+#[doc(hidden)]
+pub trait ArrayItem: SqlType {
+    /// The element type.
+    #[doc(hidden)]
+    const ELEMENT: Element;
+    /// Read a whole array at a column position.
+    #[doc(hidden)]
+    fn decode_array(row: &Row, index: usize) -> Result<Option<Vec<Self>>>;
+}
+
+macro_rules! array_item {
+    ($($t:ty, $element:ident, $getter:ident;)+) => {
+        $(
+            impl ArrayItem for $t {
+                const ELEMENT: Element = Element::$element;
+                fn decode_array(row: &Row, index: usize) -> Result<Option<Vec<Self>>> {
+                    row.$getter(index)
+                }
+            }
+        )+
+    };
+}
+
+array_item! {
+    bool, Bool, get_array_bool;
+    i16, SmallInt, get_array_i16;
+    i32, Integer, get_array_i32;
+    i64, BigInt, get_array_i64;
+    f64, Double, get_array_f64;
+    String, Text, get_array_string;
+    Uuid, Uuid, get_array_uuid;
+}
+
+/// A PostgreSQL array column. SQLite has no arrays: a statement that binds one, and
+/// reading one back, is `Error::Unsupported` there.
+impl<T: ArrayItem> SqlType for Vec<T> {
+    const LOGICAL: LogicalType = LogicalType::Array(T::ELEMENT);
+    fn to_bind(&self) -> Bind {
+        Bind::Array(T::ELEMENT, self.iter().map(SqlType::to_bind).collect())
+    }
+    fn decode(row: &Row, index: usize) -> Result<Option<Self>> {
+        T::decode_array(row, index)
+    }
+}
 
 impl SqlType for Timestamp {
     const LOGICAL: LogicalType = LogicalType::Timestamp;

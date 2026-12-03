@@ -178,7 +178,7 @@ with neither has no managed timestamps (legacy tables need no opt-out).
 | `Json<T>` | json | `jsonb` | `json` (TEXT) |
 | `Id<M, K = i64>` | typed key or foreign key | type of `K` | type of `K` |
 | `#[db_enum]` enum | enum | `varchar` + `CHECK`, `smallint` + `CHECK`, or a native type | `varchar` + `CHECK` or `integer` + `CHECK` (native renders as text + `CHECK`) |
-| `Vec<T>` (`T` scalar) | array | `T[]` | `Unsupported` |
+| `Vec<T>` (`T`: `bool`, `i16`, `i32`, `i64`, `f64`, `String`, `Uuid`) | array of non-null elements (D75.10) | `boolean[]`, `smallint[]`, `integer[]`, `bigint[]`, `double precision[]`, `text[]`, `uuid[]` | `Unsupported` at `check_schema`, at render of any statement binding one, and at decode |
 | `Option<T>` | nullable `T` | | |
 
 Any other field type is a compile error naming the field (`SqlType` is not
@@ -379,18 +379,88 @@ Constructors (free functions in the prelude; `S` flows from the arguments):
 Arithmetic: `+ - * /` and unary `-` between a numeric expression and a value or
 another expression of the same type (`Post::votes + 1`, `Level::on_hand - Level::reserved`).
 
-Aggregates take `.filter(cond)` (conditional aggregate, rendered as
-`AGG(CASE WHEN cond THEN e END)` on every dialect) and `.over(Window)`:
+Aggregates (`Expr<Agg<A>, T, N>`; `count()` is `Expr<Agg<()>, i64>`) take
+`.filter(cond)` and `.over(window)` (D75.5):
 
 ```rust
-pub struct Window<S> { /* private */ }
+impl<A, T, N> Expr<Agg<A>, T, N> {
+    pub fn filter<C>(self, cond: Cond<C>) -> Expr<Agg<(A, C)>, T, N>;        // agg FILTER (WHERE cond), both dialects
+    pub fn over<S, I>(self, window: Window<S>) -> Expr<Over<S>, T, N> where A: Within<S, I>;
+}
+pub struct WindowFn<A, T, N> { /* private */ }      // row_number() etc.; not an expression until .over(..)
+impl<A, T, N> WindowFn<A, T, N> {
+    pub fn over<S, I>(self, window: Window<S>) -> Expr<Over<S>, T, N> where A: Within<S, I>;
+}
+pub struct Window<S> { /* private */ }               // S: the scope of the query it is used in, inferred
 impl<S> Window<S> {
-    pub fn new() -> Self;
-    pub fn partition_by<X: ExprList<S>>(self, exprs: X) -> Self;
-    pub fn order_by<O: OrderList<S>>(self, order: O) -> Self;
-    pub fn rows_unbounded_preceding(self) -> Self;      // ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW
+    pub fn new() -> Self;                                                   // OVER ()
+    pub fn partition_by<X: Projection<S, I>, I>(self, exprs: X) -> Self;
+    pub fn order_by<O: IntoOrder<S, I>, I>(self, order: O) -> Self;
+    pub fn frame(self, frame: Frame) -> Self;
+}
+pub struct Frame { /* private */ }
+impl Frame {
+    pub const fn rows(start: Bound, end: Bound) -> Self;      // ROWS BETWEEN start AND end
+    pub const fn range(start: Bound, end: Bound) -> Self;
+    pub const fn groups(start: Bound, end: Bound) -> Self;
+}
+pub enum Bound { UnboundedPreceding, Preceding(u32), CurrentRow, Following(u32), UnboundedFollowing }
+```
+
+`Over<S>` is within scope `S` only, which is what lets `S` be inferred from the
+`select` or `order_by` the function is passed to. `.filter` precedes `.over`
+(`agg FILTER (WHERE c) OVER (w)`); both are placed inside the stabilising cast of
+`sum`/`avg`. A frame starting at `UnboundedFollowing` or ending at
+`UnboundedPreceding` is `Error::Configuration` at render. Named windows (`WINDOW w
+AS`) are not provided: a `Window` value is `Clone` and reusable. The SQL is the
+same on both dialects (SQLite ≥ 3.30 for `FILTER` and `NULLS FIRST/LAST`).
+
+`case()` and `concat` (D75.4):
+
+```rust
+pub fn case() -> CaseStart;
+impl CaseStart {
+    pub fn when<C, V: CaseValue>(self, cond: Cond<C>, value: V) -> Case<(C, V::Scope), V::Type, V::Null>;
+}
+impl<S, T, N> Case<S, T, N> {
+    pub fn when<C, V: Operand<Expr<S, T, N>, T>>(self, cond: Cond<C>, value: V) -> Case<(C, V::Out), T, N::Or<V::Null>>;
+    pub fn otherwise<V: Operand<Expr<S, T, N>, T>>(self, value: V) -> Expr<V::Out, T, N::Or<V::Null>>;
+    pub fn end(self) -> Expr<S, T, Nullable>;        // no ELSE: NULL when no arm matches
+}
+pub fn concat<L: ConcatList>(parts: L) -> Expr<L::Scope, String, L::Null>;
+```
+
+`CaseValue` is any expression or a plain value (the types `Operand` takes as
+literals); the first arm fixes `T`. `Case` is not an expression until `otherwise` or
+`end`. `ConcatList` is a tuple of 2–6 pieces, each a text expression, `&str` or
+`String`; the result is nullable when any piece is (`||` semantics on both
+dialects, not PostgreSQL's NULL-skipping `concat()`).
+
+Bitwise operators (D75.6), on every expression whose type is `i16`, `i32` or `i64`:
+
+```rust
+pub trait Bits: IntoExpr where Self::Type: Integer {
+    fn bit_and<V: Operand<Self, Self::Type>>(self, v: V) -> Expr<V::Out, Self::Type, ..>;    // &
+    fn bit_or<V: Operand<Self, Self::Type>>(self, v: V) -> Expr<V::Out, Self::Type, ..>;     // |
+    fn bit_xor<V: Operand<Self, Self::Type>>(self, v: V) -> Expr<V::Out, Self::Type, ..>;    // PG `#`; SQLite `(a | b) - (a & b)`
+    fn bit_not(self) -> Expr<Self::Scope, Self::Type, Self::Null>;                            // ~
+    fn shift_left<V>(self, bits: V) -> Expr<V::Out, Self::Type, ..>;     // <<; V: an i32 value or expression
+    fn shift_right<V>(self, bits: V) -> Expr<V::Out, Self::Type, ..>;    // >>, arithmetic
 }
 ```
+
+They are methods because `&` and `|` are the `Cond` combinators.
+
+The stored type of a key (D75.7):
+
+```rust
+pub trait RawKey: IntoExpr where Self::Type: KeyType {      // KeyType: Id<M, K>, Raw = K
+    fn raw(self) -> Expr<Self::Scope, <Self::Type as KeyType>::Raw, Self::Null>;
+}
+```
+
+`User::id.raw()` is the same node typed as the key's stored type, so arithmetic,
+`sum`/`avg` and `Bits` apply; no SQL changes.
 
 JSON (`Column<Type = Json<T>>` only):
 
@@ -408,8 +478,23 @@ impl<S> JsonAt<S> {
 }
 ```
 
-Array (`Vec<T>` columns, PostgreSQL): `contains(values)`, `overlaps(values)`;
-other dialects `Error::Unsupported`.
+Array (`Vec<T>` columns, PostgreSQL; D75.10):
+
+```rust
+pub trait Array: IntoExpr where Self::Type: ArrayType {     // ArrayType: Vec<T>, Item = T
+    fn contains<V: Operand<Self, Self::Type>>(self, values: V) -> Cond<V::Out>;   // self @> values
+    fn overlaps<V: Operand<Self, Self::Type>>(self, values: V) -> Cond<V::Out>;   // self && values
+    fn any<V>(self, value: V) -> Cond<V::Out>;      // value = ANY(self); V: an element value or expression
+}
+```
+
+An array value is `Vec<T>`, `&[T]` or `[T; N]` (and the same of `&str` for
+`Vec<String>`). The typed API binds it as PostgreSQL's text form under a cast,
+`CAST($1 AS integer[])` — `render` never builds a sea-query array value — while a
+raw statement binds it natively. On SQLite the model compiles and every use is
+`Error::Unsupported` (`"array columns"` for a bind, a decode or `check_schema`;
+`"array operators"` for the three operators), decided at run time because one
+binary may serve both dialects (§1.3 rule 8).
 
 ### 3.2 Comparison
 
@@ -435,19 +520,28 @@ pub trait Compare: IntoExpr {
         where Self: IntoExpr<Null = Nullable>;                   // None ⇒ IS NULL, Some(v) ⇒ = v
     fn is_not<V: Value<Self, Self::Type>>(self, v: Option<V>) -> Cond<Self::Scope>
         where Self: IntoExpr<Null = Nullable>;                   // null-safe inequality: Some(v) ⇒ (<> v OR IS NULL)
+    // NULL-safe comparison (D75.2). `V`: what `Operand` accepts, or `Option<value>` (None = NULL).
+    // PostgreSQL `IS [NOT] DISTINCT FROM`; SQLite `IS NOT` / `IS`.
+    fn is_distinct_from<V: NullSafe<Self, W>, W>(self, v: V) -> Cond<..>;
+    fn is_not_distinct_from<V: NullSafe<Self, W>, W>(self, v: V) -> Cond<..>;
     fn asc(self) -> Sort<Self::Scope>;
     fn desc(self) -> Sort<Self::Scope>;
 }
 impl<X: IntoExpr> Compare for X {}
 
 pub trait Text: IntoExpr<Type = String> {
-    fn like<V: Operand<Self, String>>(self, pattern: V) -> Cond<..>;      // caller's wildcards; ESCAPE '\' always emitted
-    fn not_like<V: Operand<Self, String>>(self, pattern: V) -> Cond<..>;
-    fn ilike<V: Operand<Self, String>>(self, pattern: V) -> Cond<..>;     // ILIKE; elsewhere lower(x) LIKE lower(p)
+    fn like(self, pattern: impl Into<LikePattern>) -> Cond<Self::Scope>;      // caller's wildcards; case-sensitive on both dialects
+    fn not_like(self, pattern: impl Into<LikePattern>) -> Cond<Self::Scope>;
+    fn ilike(self, pattern: impl Into<LikePattern>) -> Cond<Self::Scope>;     // ILIKE; SQLite: lower(x) LIKE lower(p)
+    fn not_ilike(self, pattern: impl Into<LikePattern>) -> Cond<Self::Scope>; // NOT ILIKE; SQLite: lower(x) NOT LIKE lower(p)
     fn starts_with(self, literal: &str) -> Cond<Self::Scope>;             // literal is escaped: % _ \ match themselves
     fn ends_with(self, literal: &str) -> Cond<Self::Scope>;
     fn contains(self, literal: &str) -> Cond<Self::Scope>;
 }
+// A pattern and, optionally, its escape character: `LikePattern::new("50!%").escape('!')`
+// renders `LIKE ? ESCAPE ?`. `&str`, `String` and `&String` convert to a pattern with no
+// ESCAPE clause (D75.1); nothing is emitted that the caller did not ask for.
+pub struct LikePattern { /* private */ }
 pub fn escape_like(literal: &str) -> String;     // for building a pattern passed to like()
 ```
 
@@ -721,6 +815,22 @@ other attributes raise when read; Loco returns a different type that has only wh
 was selected.
 
 `pluck` is `select(column).all(db)`; there is no second spelling.
+
+Select-list names (D75.3). `Alias` is implemented for every `IntoExpr`:
+
+```rust
+pub trait Alias: IntoExpr {
+    fn as_<C: Column<Type = Self::Type>>(self, name: C) -> Expr<Self::Scope, Self::Type, Self::Null>;
+}
+pub fn aliased<C: Column>(name: C) -> Expr<(), C::Type, C::Null>;
+```
+
+`e.as_(Shape::total)` renders `e AS "total"` as a select-list entry and plain `e`
+anywhere else; `aliased(Shape::total)` renders the bare name `"total"` and is meant
+for `order_by`. The name is a column marker (of any model; typically a shape model
+declared for the query), so no column name is ever a string, and the expression's
+type must equal the column's. A name no select-list entry carries is the database's
+error.
 
 ### 4.7 Pagination
 
@@ -1203,6 +1313,17 @@ impl<M: Writable, Cs> InsertSelect<M, Cs> {
 Rows are sent in as few statements as the bind limit allows (§13); because that can
 be more than one statement, the bulk forms require an `InTransaction` executor (D69.11) (a
 transaction or savepoint) — the compiler, not a comment, guarantees all-or-nothing.
+
+**Shipped (D75.8).** `Post::insert_many(rows)` takes any `IntoIterator` whose items
+are `NewRow<Post>` — a create shape with every required column set — and gives
+`InsertMany<Post>` with `on_conflict_ignore`, `run` and `returning`
+(`returning_keys`, `Upsert` and `InsertSelect` are not built yet). A row's columns
+are put in the model's column order; consecutive rows with the same column list
+share one multi-row `INSERT`, cut at `floor(limit / columns)` rows, so rows that set
+different optional columns keep their database defaults instead of being padded. A
+row that sets nothing is its own `DEFAULT VALUES` statement. The create shape also
+has `insert(db) -> Result<u64>`: the `create` statement without `RETURNING`, on any
+executor `create` accepts.
 Bulk forms run validations, set managed timestamps, and **skip hooks and counter
 caches** (as Rails `insert_all` does). `insert_many` and `upsert_many` validate every
 row; `insert_into` does not (its values are a query, not in hand) (D68.22). An empty
@@ -1259,6 +1380,14 @@ Many rows (`update_all`): exactly the listed columns are written; `updated_at` i
 check. Expressions may use the row's own columns, `excluded` is not available, and a
 correlated scalar subquery (§4.9) is allowed as a value. With `order_by` + `limit`
 the statement is rewritten as `WHERE key IN (SELECT key … ORDER BY … LIMIT n)`.
+
+**Shipped (D75.9).** `update_all` and `delete_all` on a query with a `limit`, an
+`offset` or joins render `WHERE "t"."key" IN (SELECT "t"."key" FROM "t" … WHERE …
+ORDER BY … LIMIT n OFFSET m)` on both dialects, one statement. A limit or offset
+counts as a filter for `Error::UnfilteredWrite`. The model must have exactly one
+primary-key column, otherwise `Error::Unsupported`; so is a query that is grouped,
+`DISTINCT`, a set operation, a derived table or carries a CTE. A row lock on the
+query is dropped from the subquery.
 
 `increment` and `decrement` are `change().col(Col + n)`; there is no separate verb.
 
@@ -2292,8 +2421,14 @@ Eloquent (and the Rust framework modelled on it, `research/orm-eval/laravel/REPO
 | `INTERSECT` after `UNION`/`EXCEPT` (D71.6) | binds tighter | left to right | the left part is wrapped in `SELECT * FROM (…)`, so both read left to right |
 | `in_query`, `exists`, correlated subqueries, CTEs (D71.3, D71.4, D71.7) | yes | yes | — |
 | `distinct_on` | yes | no | `Unsupported` |
-| array columns, `contains`, `overlaps` | yes | no | `Unsupported` |
-| `ilike` | `ILIKE` | `lower(x) LIKE lower(p)` (ASCII folding only) | emulated; difference documented |
+| array columns, `contains`, `overlaps`, `any` (D75.10) | yes | no | `Unsupported` |
+| `insert_many`, `insert` without `RETURNING` (D75.8) | multi-row `VALUES`, `ON CONFLICT DO NOTHING` | same | — |
+| `update_all` / `delete_all` with `limit`, `offset` or joins (D75.9) | `key IN (SELECT key … LIMIT n)` | same | — |
+| `case`, `concat`, window functions, aggregate `FILTER`, `as_` (D75.3–D75.5) | yes | yes | — |
+| bitwise `&`, `\|`, `~`, `<<`, `>>`; XOR (D75.6) | `#` | `(a \| b) - (a & b)` | emulated, same number |
+| `ilike` / `not_ilike` | `ILIKE` / `NOT ILIKE` | `lower(x) [NOT] LIKE lower(p)` (ASCII folding only; the driver sets `case_sensitive_like`, so bare `LIKE` is exact) | emulated; difference documented |
+| `is_distinct_from` / `is_not_distinct_from` | `IS [NOT] DISTINCT FROM` | `IS NOT` / `IS` | same |
+| `LikePattern::escape` | `ESCAPE $n` | `ESCAPE ?` | same |
 | `enum_native` | `CREATE TYPE` | `varchar` + `CHECK` | emulated |
 | `nulls_not_distinct`, `deferrable`, `Collation::NoCase` (PG) | per §10.3 | per §10.3 | `Unsupported` |
 | isolation levels | all | serializable only | accepted, strongest used |
