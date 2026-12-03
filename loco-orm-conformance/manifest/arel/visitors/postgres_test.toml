@@ -370,6 +370,8 @@ area = "arel"
 ruby = "test_Nodes::InfixOperation should handle Overlaps"
 class = "Arel::Visitors::PostgresTest"
 kind = "it"
-status = "port"
-tags = ["t1e:was:port", "g2:was:na(R12)"]
+status = "na(R12)"
+tags = ["t1e:was:port", "g2:was:na(R12)", "pp:was:port"]
 dialects = ["postgres"]
+decision = "D66: visitor output of an Arel `@>`/`&&` infix node, which has no typed builder in loco-orm"
+
