@@ -109,6 +109,79 @@ fn call(name: &'static str, args: Vec<sq::Expr>) -> sq::Expr {
     sq::Expr::FunctionCall(sq::Func::cust(Alias::new(name)).args(args))
 }
 
+/// Custom SQL around rendered sub-expressions: each `?` of `template` is the next of
+/// `exprs`. A `?` must be followed by a space, a `)`, a `,` or the end of the
+/// template, and the template must hold exactly `exprs.len()` of them (sea-query
+/// indexes `exprs` by the placeholders it finds).
+fn tpl(template: &str, exprs: Vec<sq::Expr>, dialect: Dialect) -> sq::Expr {
+    debug_assert_eq!(template.matches('?').count(), exprs.len());
+    let text = match dialect {
+        Dialect::Sqlite => template.to_string(),
+        Dialect::Postgres => {
+            let mut out = String::with_capacity(template.len() + exprs.len());
+            let mut n = 0;
+            for c in template.chars() {
+                if c == '?' {
+                    n += 1;
+                    out.push('$');
+                    out.push_str(&n.to_string());
+                } else {
+                    out.push(c);
+                }
+            }
+            out
+        }
+    };
+    sq::Expr::cust_with_exprs(text, exprs)
+}
+
+/// An operand of a [`tpl`] template: anything but a column, value, function call or
+/// `CASE` gets parentheses, since the template is written without knowing it.
+fn atom(inner: sq::Expr, dialect: Dialect) -> sq::Expr {
+    match inner {
+        sq::Expr::Column(_)
+        | sq::Expr::Value(_)
+        | sq::Expr::FunctionCall(_)
+        | sq::Expr::Case(_) => inner,
+        other => tpl("(?)", vec![other], dialect),
+    }
+}
+
+/// `LIKE` and its relatives. PostgreSQL has `ILIKE`; SQLite folds both sides with
+/// `lower` (the driver turns `case_sensitive_like` on, so `LIKE` itself is exact).
+fn like(
+    mut left: sq::Expr,
+    mut right: sq::Expr,
+    negated: bool,
+    case_insensitive: bool,
+    escape: Option<char>,
+    dialect: Dialect,
+) -> sq::Expr {
+    let escape = escape.map(|c| text(&c.to_string()));
+    if case_insensitive && dialect == Dialect::Postgres {
+        let (left, right) = (atom(left, dialect), atom(right, dialect));
+        return match (negated, escape) {
+            (false, None) => tpl("? ILIKE ?", vec![left, right], dialect),
+            (true, None) => tpl("? NOT ILIKE ?", vec![left, right], dialect),
+            (false, Some(c)) => tpl("? ILIKE ? ESCAPE ?", vec![left, right, c], dialect),
+            (true, Some(c)) => tpl("? NOT ILIKE ? ESCAPE ?", vec![left, right, c], dialect),
+        };
+    }
+    if case_insensitive {
+        left = sq::Expr::FunctionCall(sq::Func::lower(left));
+        right = sq::Expr::FunctionCall(sq::Func::lower(right));
+    }
+    if let Some(c) = escape {
+        right = binary(right, sq::BinOper::Escape, c);
+    }
+    let op = if negated {
+        sq::BinOper::NotLike
+    } else {
+        sq::BinOper::Like
+    };
+    binary(left, op, right)
+}
+
 // One arm per AST node.
 #[allow(clippy::too_many_lines)]
 fn expr(node: &Node, dialect: Dialect) -> Result<sq::Expr> {
@@ -190,23 +263,15 @@ fn expr(node: &Node, dialect: Dialect) -> Result<sq::Expr> {
             pattern,
             negated,
             case_insensitive,
-        } => {
-            let mut left = expr(inner, dialect)?;
-            let mut right = expr(pattern, dialect)?;
-            if *case_insensitive {
-                left = sq::Expr::FunctionCall(sq::Func::lower(left));
-                right = sq::Expr::FunctionCall(sq::Func::lower(right));
-            }
-            binary(
-                left,
-                if *negated {
-                    sq::BinOper::NotLike
-                } else {
-                    sq::BinOper::Like
-                },
-                right,
-            )
-        }
+            escape,
+        } => like(
+            expr(inner, dialect)?,
+            expr(pattern, dialect)?,
+            *negated,
+            *case_insensitive,
+            *escape,
+            dialect,
+        ),
         // D56: these three never use LIKE, so they need no escaping and are
         // case-sensitive on both dialects.
         Node::Contains {

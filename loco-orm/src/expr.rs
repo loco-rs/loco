@@ -689,37 +689,85 @@ pub trait Compare: IntoExpr {
 
 impl<X: IntoExpr> Compare for X {}
 
-/// Text matching, available on every text expression. All five are case-sensitive on
-/// both dialects except `ilike`.
+/// A `LIKE` pattern: text with the wildcards `%` and `_`, and optionally the
+/// character that escapes them. A `&str` or `String` is a pattern with no escape
+/// character.
+#[derive(Clone, Debug)]
+pub struct LikePattern {
+    text: String,
+    escape: Option<char>,
+}
+
+impl LikePattern {
+    /// A pattern; `%` and `_` are wildcards.
+    pub fn new(text: impl Into<String>) -> Self {
+        Self {
+            text: text.into(),
+            escape: None,
+        }
+    }
+
+    /// `ESCAPE 'c'`: a wildcard that follows `c` in the pattern is matched
+    /// literally.
+    #[must_use]
+    pub const fn escape(mut self, c: char) -> Self {
+        self.escape = Some(c);
+        self
+    }
+
+    fn node<X: IntoExpr>(self, expr: X, negated: bool, case_insensitive: bool) -> Node {
+        Node::Like {
+            expr: Box::new(expr.into_node()),
+            pattern: Box::new(Node::Bind(Bind::Text(self.text))),
+            negated,
+            case_insensitive,
+            escape: self.escape,
+        }
+    }
+}
+
+impl From<&str> for LikePattern {
+    fn from(text: &str) -> Self {
+        Self::new(text)
+    }
+}
+
+impl From<String> for LikePattern {
+    fn from(text: String) -> Self {
+        Self::new(text)
+    }
+}
+
+impl From<&String> for LikePattern {
+    fn from(text: &String) -> Self {
+        Self::new(text.as_str())
+    }
+}
+
+/// Text matching, available on every text expression. `like`, `not_like`,
+/// `contains`, `starts_with` and `ends_with` are case-sensitive on both dialects;
+/// `ilike` and `not_ilike` are not.
 pub trait Text: IntoExpr<Type = String> {
     /// `self LIKE pattern`; `%` and `_` are wildcards.
-    fn like(self, pattern: impl Into<String>) -> Cond<Self::Scope> {
-        Cond::from_node(Node::Like {
-            expr: Box::new(self.into_node()),
-            pattern: Box::new(Node::Bind(Bind::Text(pattern.into()))),
-            negated: false,
-            case_insensitive: false,
-        })
+    fn like(self, pattern: impl Into<LikePattern>) -> Cond<Self::Scope> {
+        Cond::from_node(pattern.into().node(self, false, false))
     }
 
     /// `self NOT LIKE pattern`.
-    fn not_like(self, pattern: impl Into<String>) -> Cond<Self::Scope> {
-        Cond::from_node(Node::Like {
-            expr: Box::new(self.into_node()),
-            pattern: Box::new(Node::Bind(Bind::Text(pattern.into()))),
-            negated: true,
-            case_insensitive: false,
-        })
+    fn not_like(self, pattern: impl Into<LikePattern>) -> Cond<Self::Scope> {
+        Cond::from_node(pattern.into().node(self, true, false))
     }
 
-    /// Case-insensitive `LIKE`, rendered as `lower(self) LIKE lower(pattern)`.
-    fn ilike(self, pattern: impl Into<String>) -> Cond<Self::Scope> {
-        Cond::from_node(Node::Like {
-            expr: Box::new(self.into_node()),
-            pattern: Box::new(Node::Bind(Bind::Text(pattern.into()))),
-            negated: false,
-            case_insensitive: true,
-        })
+    /// Case-insensitive `LIKE`: `ILIKE` on PostgreSQL, `lower(self) LIKE
+    /// lower(pattern)` on SQLite (which folds ASCII letters only).
+    fn ilike(self, pattern: impl Into<LikePattern>) -> Cond<Self::Scope> {
+        Cond::from_node(pattern.into().node(self, false, true))
+    }
+
+    /// Case-insensitive `NOT LIKE`: `NOT ILIKE` on PostgreSQL, `lower(self) NOT LIKE
+    /// lower(pattern)` on SQLite.
+    fn not_ilike(self, pattern: impl Into<LikePattern>) -> Cond<Self::Scope> {
+        Cond::from_node(pattern.into().node(self, true, true))
     }
 
     /// The text contains `literal` (no wildcards).

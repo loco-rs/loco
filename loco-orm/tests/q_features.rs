@@ -1,0 +1,232 @@
+//! Query features of D75: SQL snapshots for SQLite and Postgres, and the same
+//! constructs run against SQLite always and Postgres when `ORM_PG_URL` is set. The
+//! examples of `docs/guide/querying.md` §25–§27 are the `guide_*` functions here,
+//! verbatim. The compile-time halves are `tests/ui/q_*.rs`.
+
+// Tests fail by panicking.
+#![allow(
+    clippy::panic,
+    clippy::unwrap_used,
+    clippy::expect_used,
+    clippy::too_many_lines,
+    clippy::type_complexity
+)]
+
+use loco_orm::prelude::*;
+use loco_orm::raw;
+
+#[model(table = "q_shops")]
+#[has_many(items: Item)]
+pub struct Shop {
+    pub id: Id<Shop>,
+    pub name: String,
+}
+
+#[model(table = "q_items")]
+#[belongs_to(shop: Shop)]
+pub struct Item {
+    pub id: Id<Item>,
+    pub shop_id: Id<Shop>,
+    pub name: String,
+    pub note: Option<String>,
+    pub price: i32,
+    pub flags: i32,
+    #[column(default)]
+    pub stock: i32,
+}
+
+const SQLITE_DDL: [&str; 2] = [
+    "CREATE TABLE q_shops (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL)",
+    "CREATE TABLE q_items (id INTEGER PRIMARY KEY AUTOINCREMENT, \
+     shop_id INTEGER NOT NULL REFERENCES q_shops(id), name TEXT NOT NULL, note TEXT, \
+     price INTEGER NOT NULL, flags INTEGER NOT NULL, stock INTEGER NOT NULL DEFAULT 0)",
+];
+
+const POSTGRES_DDL: [&str; 4] = [
+    "DROP TABLE IF EXISTS q_items",
+    "DROP TABLE IF EXISTS q_shops",
+    "CREATE TABLE q_shops (id bigserial PRIMARY KEY, name text NOT NULL)",
+    "CREATE TABLE q_items (id bigserial PRIMARY KEY, \
+     shop_id bigint NOT NULL REFERENCES q_shops(id), name text NOT NULL, note text, \
+     price integer NOT NULL, flags integer NOT NULL, stock integer NOT NULL DEFAULT 0)",
+];
+
+const ITEM: &str = r#"SELECT "q_items"."id", "q_items"."shop_id", "q_items"."name", "q_items"."note", "q_items"."price", "q_items"."flags", "q_items"."stock" FROM "q_items""#;
+
+fn sql<F>(build: F) -> [String; 2]
+where
+    F: Fn(Dialect) -> Result<String>,
+{
+    [Dialect::Sqlite, Dialect::Postgres].map(|d| match build(d) {
+        Ok(text) => text,
+        Err(Error::Unsupported { feature, .. }) => format!("Unsupported: {feature}"),
+        Err(other) => format!("error: {other}"),
+    })
+}
+
+/// Both renderings of a statement; `{ITEM}` in the expectation is the select list
+/// of `Item`.
+#[track_caller]
+fn snap<F>(name: &str, build: F, sqlite: &str, postgres: &str)
+where
+    F: Fn(Dialect) -> Result<String>,
+{
+    let [s, p] = sql(build);
+    let (sqlite, postgres) = (
+        sqlite.replace("{ITEM}", ITEM),
+        postgres.replace("{ITEM}", ITEM),
+    );
+    assert!(
+        s == sqlite && p == postgres,
+        "{name}\n  sqlite:   {s}\n  postgres: {p}"
+    );
+}
+
+async fn names(query: Query<Item>, db: &Db) -> Result<Vec<String>> {
+    query.order_by(Item::id).select(Item::name).all(db).await
+}
+
+async fn seed(db: &Db, ddl: &[&str]) -> Result<(Shop, Shop)> {
+    for statement in ddl {
+        raw::execute(statement).run(db).await?;
+    }
+    let north = Shop::new().name("North").create(db).await?;
+    let south = Shop::new().name("South").create(db).await?;
+    for (shop, name, note, price, flags) in [
+        (&north, "Tea 100%", Some("green"), 40, 0b0101),
+        (&north, "tea_pot", None, 250, 0b0011),
+        (&north, "Coffee", Some("dark"), 90, 0b1000),
+        (&south, "TEA cup", Some("green"), 70, 0b0110),
+        (&south, "Mug", None, 60, 0b0001),
+    ] {
+        let item = Item::new()
+            .shop_id(shop.id)
+            .name(name)
+            .price(price)
+            .flags(flags);
+        match note {
+            Some(note) => item.note(note).create(db).await?,
+            None => item.create(db).await?,
+        };
+    }
+    Ok((north, south))
+}
+
+// -- 1: ILIKE and ESCAPE --------------------------------------------------------
+
+#[test]
+fn like_snapshots() {
+    snap(
+        "ilike",
+        |d| Item::filter(Item::name.ilike("tea%")).to_sql(d),
+        r#"{ITEM} WHERE LOWER("q_items"."name") LIKE LOWER(?)"#,
+        r#"{ITEM} WHERE "q_items"."name" ILIKE $1"#,
+    );
+    snap(
+        "not_ilike",
+        |d| Item::filter(Item::name.not_ilike("tea%")).to_sql(d),
+        r#"{ITEM} WHERE LOWER("q_items"."name") NOT LIKE LOWER(?)"#,
+        r#"{ITEM} WHERE "q_items"."name" NOT ILIKE $1"#,
+    );
+    snap(
+        "like escape",
+        |d| Item::filter(Item::name.like(LikePattern::new("%100!%").escape('!'))).to_sql(d),
+        r#"{ITEM} WHERE "q_items"."name" LIKE ? ESCAPE ?"#,
+        r#"{ITEM} WHERE "q_items"."name" LIKE $1 ESCAPE $2"#,
+    );
+    snap(
+        "not_like / ilike escape",
+        |d| {
+            Item::filter(Item::name.not_like(LikePattern::new("tea!_%").escape('!')))
+                .filter(Item::name.ilike(LikePattern::new("TEA!_%").escape('!')))
+                .filter(lower(Item::name).not_ilike(LikePattern::new("x").escape('!')))
+                .to_sql(d)
+        },
+        r#"{ITEM} WHERE "q_items"."name" NOT LIKE ? ESCAPE ? AND LOWER("q_items"."name") LIKE LOWER(?) ESCAPE ? AND LOWER(LOWER("q_items"."name")) NOT LIKE LOWER(?) ESCAPE ?"#,
+        r#"{ITEM} WHERE "q_items"."name" NOT LIKE $1 ESCAPE $2 AND ("q_items"."name" ILIKE $3 ESCAPE $4) AND (LOWER("q_items"."name") NOT ILIKE $5 ESCAPE $6)"#,
+    );
+}
+
+async fn like_checks(db: &Db) -> Result<()> {
+    // `like` is case-sensitive on both dialects; `ilike` is not.
+    assert_eq!(
+        names(Item::filter(Item::name.like("tea%")), db).await?,
+        ["tea_pot"]
+    );
+    assert_eq!(
+        names(Item::filter(Item::name.ilike("tea%")), db).await?,
+        ["Tea 100%", "tea_pot", "TEA cup"]
+    );
+    assert_eq!(
+        names(Item::filter(Item::name.not_ilike("tea%")), db).await?,
+        ["Coffee", "Mug"]
+    );
+    // An escaped wildcard is matched literally.
+    assert_eq!(
+        names(
+            Item::filter(Item::name.like(LikePattern::new("%100!%").escape('!'))),
+            db
+        )
+        .await?,
+        ["Tea 100%"]
+    );
+    assert_eq!(
+        names(
+            Item::filter(Item::name.ilike(LikePattern::new("TEA!_%").escape('!'))),
+            db
+        )
+        .await?,
+        ["tea_pot"]
+    );
+    assert_eq!(
+        names(
+            Item::filter(Item::name.not_ilike(LikePattern::new("TEA!_%").escape('!'))),
+            db
+        )
+        .await?,
+        ["Tea 100%", "Coffee", "TEA cup", "Mug"]
+    );
+    Ok(())
+}
+
+/// docs/guide/querying.md §3.5.
+async fn guide_like(db: &Db) -> Result<()> {
+    // Any case: "Tea 100%", "tea_pot", "TEA cup".
+    let teas = Item::filter(Item::name.ilike("tea%")).all(db).await?;
+    let others = Item::filter(Item::name.not_ilike("tea%")).all(db).await?;
+    // `!%` is a percent sign, the first `%` is a wildcard: names ending in "100%".
+    let full = Item::filter(Item::name.like(LikePattern::new("%100!%").escape('!')))
+        .all(db)
+        .await?;
+    assert_eq!((teas.len(), others.len(), full.len()), (3, 2, 1));
+    Ok(())
+}
+
+// -- both dialects ---------------------------------------------------------------
+
+async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
+    let (_north, _south) = seed(db, ddl).await?;
+    like_checks(db).await?;
+    guide_like(db).await?;
+    Ok(())
+}
+
+#[tokio::test]
+async fn sqlite() -> Result<()> {
+    let db = Db::connect("sqlite::memory:").await?;
+    every_check(&db, &SQLITE_DDL).await
+}
+
+#[tokio::test]
+async fn postgres() -> Result<()> {
+    let Ok(url) = std::env::var("ORM_PG_URL") else {
+        eprintln!("q_features: ORM_PG_URL is not set; the Postgres run is skipped");
+        return Ok(());
+    };
+    let db = Db::connect(&url).await?;
+    every_check(&db, &POSTGRES_DDL).await?;
+    for statement in ["DROP TABLE q_items", "DROP TABLE q_shops"] {
+        raw::execute(statement).run(&db).await?;
+    }
+    Ok(())
+}

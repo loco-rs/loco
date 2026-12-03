@@ -66,6 +66,8 @@ pub enum Node {
         pattern: Box<Self>,
         negated: bool,
         case_insensitive: bool,
+        /// The `ESCAPE` character, when the pattern names one.
+        escape: Option<char>,
     },
     StartsWith {
         expr: Box<Self>,

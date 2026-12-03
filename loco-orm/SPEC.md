@@ -441,13 +441,18 @@ pub trait Compare: IntoExpr {
 impl<X: IntoExpr> Compare for X {}
 
 pub trait Text: IntoExpr<Type = String> {
-    fn like<V: Operand<Self, String>>(self, pattern: V) -> Cond<..>;      // caller's wildcards; ESCAPE '\' always emitted
-    fn not_like<V: Operand<Self, String>>(self, pattern: V) -> Cond<..>;
-    fn ilike<V: Operand<Self, String>>(self, pattern: V) -> Cond<..>;     // ILIKE; elsewhere lower(x) LIKE lower(p)
+    fn like(self, pattern: impl Into<LikePattern>) -> Cond<Self::Scope>;      // caller's wildcards; case-sensitive on both dialects
+    fn not_like(self, pattern: impl Into<LikePattern>) -> Cond<Self::Scope>;
+    fn ilike(self, pattern: impl Into<LikePattern>) -> Cond<Self::Scope>;     // ILIKE; SQLite: lower(x) LIKE lower(p)
+    fn not_ilike(self, pattern: impl Into<LikePattern>) -> Cond<Self::Scope>; // NOT ILIKE; SQLite: lower(x) NOT LIKE lower(p)
     fn starts_with(self, literal: &str) -> Cond<Self::Scope>;             // literal is escaped: % _ \ match themselves
     fn ends_with(self, literal: &str) -> Cond<Self::Scope>;
     fn contains(self, literal: &str) -> Cond<Self::Scope>;
 }
+// A pattern and, optionally, its escape character: `LikePattern::new("50!%").escape('!')`
+// renders `LIKE ? ESCAPE ?`. `&str`, `String` and `&String` convert to a pattern with no
+// ESCAPE clause (D75.1); nothing is emitted that the caller did not ask for.
+pub struct LikePattern { /* private */ }
 pub fn escape_like(literal: &str) -> String;     // for building a pattern passed to like()
 ```
 
@@ -2265,7 +2270,8 @@ Eloquent (and the Rust framework modelled on it, `research/orm-eval/laravel/REPO
 | `in_query`, `exists`, correlated subqueries, CTEs (D71.3, D71.4, D71.7) | yes | yes | — |
 | `distinct_on` | yes | no | `Unsupported` |
 | array columns, `contains`, `overlaps` | yes | no | `Unsupported` |
-| `ilike` | `ILIKE` | `lower(x) LIKE lower(p)` (ASCII folding only) | emulated; difference documented |
+| `ilike` / `not_ilike` | `ILIKE` / `NOT ILIKE` | `lower(x) [NOT] LIKE lower(p)` (ASCII folding only; the driver sets `case_sensitive_like`, so bare `LIKE` is exact) | emulated; difference documented |
+| `LikePattern::escape` | `ESCAPE $n` | `ESCAPE ?` | same |
 | `enum_native` | `CREATE TYPE` | `varchar` + `CHECK` | emulated |
 | `nulls_not_distinct`, `deferrable`, `Collation::NoCase` (PG) | per §10.3 | per §10.3 | `Unsupported` |
 | isolation levels | all | serializable only | accepted, strongest used |

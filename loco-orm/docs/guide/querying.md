@@ -258,6 +258,30 @@ let found = Book::filter(Book::isbn.like("978-1-%")).all(db).await?;
 The Rails guide tells the reader to call `sanitize_sql_like`; `starts_with`,
 `ends_with` and `contains` do it always.
 
+`like` and `not_like` are case-sensitive on both dialects. `ilike` and `not_ilike`
+ignore case: `ILIKE` on PostgreSQL, `lower(x) LIKE lower(pattern)` on SQLite, which
+folds ASCII letters only (`É` and `é` stay different there). To match a wildcard
+character literally inside a pattern you write yourself, name an escape character
+with `LikePattern`; it renders `ESCAPE`.
+
+The examples from here to the end of this section, and those of §25–§27, use the
+models `Shop` and `Item` of `tests/q_features.rs`, where each one is compiled and
+run on both dialects (`guide_*` functions).
+
+```rust
+# use loco_orm::prelude::*;
+# async fn guide_like(db: &Db) -> Result<()> {
+// Any case: "Tea 100%", "tea_pot", "TEA cup".
+let teas = Item::filter(Item::name.ilike("tea%")).all(db).await?;
+let others = Item::filter(Item::name.not_ilike("tea%")).all(db).await?;
+// `!%` is a percent sign, the first `%` is a wildcard: names ending in "100%".
+let full = Item::filter(Item::name.like(LikePattern::new("%100!%").escape('!')))
+    .all(db)
+    .await?;
+# assert_eq!((teas.len(), others.len(), full.len()), (3, 2, 1));
+# Ok(()) }
+```
+
 ### 3.6 Lists and subqueries
 
 ```rust
