@@ -185,3 +185,19 @@ dialect = "postgres"
 reason = "redundant-parentheses"
 rails = "\"users\".\"id\" IN ((SELECT \"users\".\"id\" FROM \"users\" UNION SELECT \"users\".\"id\" FROM \"users\"))"
 loco = "SELECT \"users\".\"id\" FROM \"users\" WHERE \"users\".\"id\" IN (SELECT \"users\".\"id\" FROM \"users\" UNION (SELECT \"users\".\"id\" FROM \"users\"))"
+
+[[equivalent]]
+test = "arel__attributes__math__test_minimum_should_be_compatible_with_math_operator"
+key = "L32"
+dialect = "all"
+reason = "bind-vs-literal"
+rails = 'MIN ("users"."id") * 2'
+loco = 'SELECT MIN ("users"."id") * ? FROM "users"'
+
+[[equivalent]]
+test = "arel__attributes__math__test_minimum_should_be_compatible_with_math_operator"
+key = "L32"
+dialect = "all"
+reason = "bind-vs-literal"
+rails = 'MIN ("users"."id") / 2'
+loco = 'SELECT MIN ("users"."id") / ? FROM "users"'
