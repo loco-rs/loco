@@ -2,7 +2,14 @@
 # The only way ORM work invokes cargo: one toolchain, one target dir, one build at a time.
 set -euo pipefail
 L=/home/user/loco
-export CARGO_INCREMENTAL=0 RUST_BACKTRACE=0 CARGO_TARGET_DIR="$L/target"
+# A git worktree gets its own target dir: worktrees sharing one target clobber each
+# other's workspace-member builds (same package id, different sources), so a test
+# can run against another worktree's manifest/traces. Builds still serialise on
+# the main lock.
+T="$L/target"
+root=$(git rev-parse --show-toplevel 2>/dev/null || echo "$L")
+[ "$root" != "$L" ] && T="$root/target"
+export CARGO_INCREMENTAL=0 RUST_BACKTRACE=0 CARGO_TARGET_DIR="$T"
 if [ -f "$L/target" ]; then echo "cargo.sh: target is PARKED (no-build stretch). Run scripts/orm/park.sh unpark first." >&2; exit 3; fi
-mkdir -p "$L/target"
+mkdir -p "$L/target" "$T"
 exec flock "$L/target/.orm.lock" cargo +1.98 "$@"
