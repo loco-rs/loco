@@ -473,7 +473,7 @@ async fn migration__command_recorder__test_invert_add_column() {
     let remove = inverse(rec, |s| {
         s.add_column("table", "column", |c| {
             c.string();
-        })
+        });
     });
     check("L223", &remove);
 }
@@ -489,7 +489,7 @@ async fn migration__command_recorder__test_invert_remove_column() {
     let add = inverse(rec, |s| {
         s.remove_column_with("table", "column", |c| {
             c.string();
-        })
+        });
     });
     check("L294", &add);
 }
