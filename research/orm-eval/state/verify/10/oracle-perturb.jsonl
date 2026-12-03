@@ -1,0 +1,10 @@
+{"checks":0,"dialect":"sqlite","failed":true,"id":"arel__attributes__attribute__test_asc_should_generate_asc_in_sql","perturb":true,"skips":0,"sql":{"equivalent":0,"fragment":0,"identical":0}}
+{"checks":0,"dialect":"sqlite","failed":true,"id":"arel__attributes__attribute__test_eq_should_handle_nil","perturb":true,"skips":0,"sql":{"equivalent":0,"fragment":0,"identical":0}}
+{"checks":0,"dialect":"sqlite","failed":true,"id":"arel__attributes__attribute__test_gt_should_generate_in_sql","perturb":true,"skips":0,"sql":{"equivalent":0,"fragment":0,"identical":0}}
+{"checks":0,"dialect":"sqlite","failed":true,"id":"arel__attributes__attribute__test_maximum_should_generate_proper_sql","perturb":true,"skips":0,"sql":{"equivalent":0,"fragment":0,"identical":0}}
+{"checks":0,"dialect":"sqlite","failed":true,"id":"arel__attributes__attribute__test_minimum_should_generate_proper_sql","perturb":true,"skips":0,"sql":{"equivalent":0,"fragment":0,"identical":0}}
+{"checks":0,"dialect":"sqlite","failed":true,"id":"arel__attributes__attribute__test_not_eq_should_handle_nil","perturb":true,"skips":0,"sql":{"equivalent":0,"fragment":0,"identical":0}}
+{"checks":0,"dialect":"sqlite","failed":true,"id":"calculations__test_count_with_column_parameter","perturb":true,"skips":0,"sql":{"equivalent":0,"fragment":0,"identical":0}}
+{"checks":0,"dialect":"sqlite","failed":true,"id":"calculations__test_pluck_and_distinct","perturb":true,"skips":0,"sql":{"equivalent":0,"fragment":0,"identical":0}}
+{"checks":0,"dialect":"sqlite","failed":true,"id":"calculations__test_should_count_manual_with_count_all","perturb":true,"skips":0,"sql":{"equivalent":0,"fragment":0,"identical":0}}
+{"checks":0,"dialect":"sqlite","failed":true,"id":"calculations__test_should_sum_field_with_conditions","perturb":true,"skips":0,"sql":{"equivalent":0,"fragment":0,"identical":0}}

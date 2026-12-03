@@ -2,11 +2,11 @@
  "phase": "2",
  "wave": null,
  "cycle": 0,
- "step": "phase 2 cycle 1 running: H1 harness (main), I1 W1 (worktree loco-w1), I4 W4 (worktree loco-w4), arel+migrations re-judge; then merge, verify 9, PP pilot ports",
+ "step": "phase 2 cycle 1 done (H1 harness, W1, W4, re-judge+audit arel/migrations), verify 10 green; next: cycle 2 pilot ports arel + migrations",
  "units": {},
  "parked": false,
  "fix_rounds": {},
- "last_green": 8,
+ "last_green": 10,
  "batch_size": 1000,
  "open_decisions": [],
  "probes": {

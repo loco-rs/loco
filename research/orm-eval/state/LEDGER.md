@@ -47,3 +47,5 @@
   - dx-p4-repeat and dx-p3-desc: see D70.
 
 - G2 KPI 3 audit (arel + migrations): 167 rows, 13.2% raw disagreement, 4.2% after settling (7 manifest fixes, `g2a:was:`). Met for both areas. review/G2-audit.md.
+
+- Phase 2 cycle 1 complete: H1 harness, W1 query core (D71), W4 migrations (D72), DDL panic re-audit (35 U4/U7 sites unreachable; FK-name quote guard). Verify 9 was red at V2 on semicolon lints from the W4 merge, landed mid-run; fixed. Verify 10 green.
