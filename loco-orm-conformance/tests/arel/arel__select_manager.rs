@@ -1,7 +1,7 @@
 //! `arel/select_manager_test.rb`. Most rows project nothing (`SELECT FROM`) or
 //! `*`, which a typed query cannot spell; the ports here select a column.
 
-use loco_orm_conformance::arel::{name_matches, Comment, Reply, User, UsersTop};
+use loco_orm_conformance::arel::{name_matches, Comment, Reply, User, Users2, UsersTop};
 use loco_orm_conformance::prelude::*;
 
 #[tokio::test]
@@ -135,4 +135,38 @@ async fn arel__select_manager__test_with_should_support_with_recursive() {
     let (rows, sql) = capture(q.all(cx.db())).await;
     rows.expect("query");
     check_sql("L354", &sql);
+}
+
+#[tokio::test]
+async fn arel__select_manager__test_joins_joins_itself() {
+    let cx = Cx::arel().await;
+    // Rails' `*` over the join is every column of both tables, so both are selected.
+    let q = User::query()
+        .join_as::<Users2, _, _>(User::id.eq(Users2::col(User::id)))
+        .select((
+            (
+                User::id,
+                User::name,
+                User::bool_,
+                User::created_at,
+                User::karma,
+            ),
+            (User::income, User::first_name, User::last_name, User::age),
+            (
+                Users2::col(User::id),
+                Users2::col(User::name),
+                Users2::col(User::bool_),
+                Users2::col(User::created_at),
+                Users2::col(User::karma),
+            ),
+            (
+                Users2::col(User::income),
+                Users2::col(User::first_name),
+                Users2::col(User::last_name),
+                Users2::col(User::age),
+            ),
+        ));
+    let (rows, sql) = capture(q.all(cx.db())).await;
+    rows.expect("query");
+    check_sql("L677", &sql);
 }

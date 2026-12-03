@@ -389,10 +389,11 @@ let tree = Employee::filter(Employee::manager_id.is_null())
 # Ok(()) }
 ```
 
-> Not yet implemented — planned (deferred: recursive-relations, join-aliases).
+> Not yet implemented — planned (deferred: recursive-relations). The self-join at
+> the end is built in its explicit form, shown here; see querying.md §31.
 ```rust,ignore
 # use loco_orm::{prelude::*, guide::bookstore::*};
-alias!(pub Boss = Employee);
+alias!(pub Boss = Employee as "bosses");
 
 # async fn run(db: &Db, employee: Employee) -> Result<()> {
 // The whole chain upwards, and everything below, each in one recursive statement.
@@ -401,7 +402,7 @@ let below: i64 = Employee::subordinates.descendants(employee.id).count(db).await
 
 // A self-join needs an alias for the second occurrence of the table.
 let named: Vec<(String, String)> = Employee::query()
-    .join_as::<Boss, _>(Employee::manager)
+    .join_as::<Boss, _, _>(Employee::manager_id.eq(Boss::col(Employee::id)))
     .select((Employee::name, Boss::col(Employee::name)))
     .all(db).await?;
 # let _ = (chain, below, named);
@@ -647,7 +648,7 @@ let (book, related) = first.into_parts();     // the Book, and a tuple of what w
 | `R.with(nested)` | nested load |
 | `R.filter(c)`, `R.order_by(o)`, `R.limit_per_parent(n)` (planned, deferred: eager-load-options), `R.with_deleted()` (planned, deferred: soft-delete) | refine what `with` loads |
 | `R.any(c)`, `R.exists()`, `R.missing()` | a condition on the source model: some related row matches, some exists, none exists |
-| `query.join(R)`, `.left_join(R)`, `.join_as::<Alias, _>(R)` (planned, deferred: join-aliases) | join |
+| `query.join(R)`, `.left_join(R)`, `.join_as::<Alias, _, _>(condition)` | join |
 | `R.load_for(&rows, db)`, `R.count_for(&rows, db)` (planned, deferred: preload-helpers) | load for rows already in hand |
 | `Model::preload(rows, R, db)` (planned, deferred: preload-helpers) | wrap rows already in hand as loaded values |
 | `record.attach(R, key, db)`, `record.detach(R, key, db)` (planned, deferred: relation-through) | `through` over a pure join model |

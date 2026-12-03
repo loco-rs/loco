@@ -817,15 +817,16 @@ fn select_statement(ast: &SelectAst, dialect: Dialect) -> Result<sq::SelectState
         }
     }
     for join in &ast.joins {
-        st.join(
-            if join.left {
-                sq::JoinType::LeftJoin
-            } else {
-                sq::JoinType::InnerJoin
-            },
-            Alias::new(join.table),
-            sq::Condition::all().add(expr(&join.on, dialect)?),
-        );
+        let kind = if join.left {
+            sq::JoinType::LeftJoin
+        } else {
+            sq::JoinType::InnerJoin
+        };
+        let on = sq::Condition::all().add(expr(&join.on, dialect)?);
+        match join.alias {
+            Some(alias) => st.join_as(kind, Alias::new(join.table), Alias::new(alias), on),
+            None => st.join(kind, Alias::new(join.table), on),
+        };
     }
     if let Some(filter) = &ast.filter {
         st.and_where(expr(filter, dialect)?);
@@ -1188,6 +1189,7 @@ mod tests {
         joined.joins.push(JoinAst {
             left: false,
             table: "users",
+            alias: None,
             on: Node::Const(true),
         });
         assert!(

@@ -1,8 +1,10 @@
 //! Queries (SPEC §4): `Query<M, S, L>` returns `M` rows, may mention the tables in
 //! scope `S`, and loads the relations `L`.
 
+mod alias;
 mod compose;
 
+pub use alias::TableAlias;
 pub use compose::{exists, not_exists, Correlated, InQuery, Locked};
 #[doc(hidden)]
 pub use compose::{Exact, Lockable, Optional, Shaped, Subquery, ValuesOf};
@@ -241,6 +243,7 @@ impl<M: Model, S, L> Query<M, S, L> {
         self.ast.joins.push(JoinAst {
             left: false,
             table: N::TABLE,
+            alias: None,
             on: condition.node(),
         });
         self.rescope()
@@ -256,6 +259,7 @@ impl<M: Model, S, L> Query<M, S, L> {
         self.ast.joins.push(JoinAst {
             left: true,
             table: N::TABLE,
+            alias: None,
             on: condition.node(),
         });
         self.rescope()
@@ -518,6 +522,7 @@ fn relation_join<R: Relation>(left: bool) -> JoinAst {
     JoinAst {
         left,
         table: <R::Target as Model>::TABLE,
+        alias: None,
         on: Node::column(<R::Source as Model>::TABLE, R::SOURCE_COLUMN).binary(
             BinOp::Eq,
             Node::column(<R::Target as Model>::TABLE, R::TARGET_COLUMN),

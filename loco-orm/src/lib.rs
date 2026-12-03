@@ -53,6 +53,7 @@ pub use write::{InsertMany, ManyRows, NewRow, OneRow};
 
 /// Everything application code normally needs.
 pub mod prelude {
+    pub use crate::alias;
     pub use crate::error::{Error, Result};
     pub use crate::exec::{
         Connection, Db, Dialect, Executor, InTransaction, Primary, Replica, Savepoint, Transact,
@@ -65,7 +66,7 @@ pub mod prelude {
     };
     pub use crate::load::{Include, RelationOps};
     pub use crate::model::{Column, Keyed, Model, Record, Required, Writable};
-    pub use crate::query::{exists, not_exists, InQuery};
+    pub use crate::query::{exists, not_exists, InQuery, TableAlias};
     pub use crate::query::{Page, Query};
     pub use crate::types::{Date, Decimal, Id, Json, NaiveDateTime, Time, Timestamp, Uuid};
     pub use loco_orm_macros::{db_enum, model};

@@ -494,6 +494,109 @@ async fn common_table_checks(db: &Db) -> Result<()> {
     Ok(())
 }
 
+// -- 6: table aliases: a table read twice -------------------------------------------
+
+alias!(
+    /// The item above an item.
+    pub Parent = Item as "parents"
+);
+alias!(pub Grand = Item as "grands");
+
+#[test]
+fn alias_snapshots() {
+    snap(
+        "self-join through an alias",
+        |d| {
+            Item::query()
+                .join_as::<Parent, _, _>(Item::parent_id.eq(Parent::col(Item::id)))
+                .select((Item::name, Parent::col(Item::name)))
+                .to_sql(d)
+        },
+        r#"SELECT "q2_items"."name", "parents"."name" FROM "q2_items" INNER JOIN "q2_items" AS "parents" ON "q2_items"."parent_id" = "parents"."id""#,
+        r#"SELECT "q2_items"."name", "parents"."name" FROM "q2_items" INNER JOIN "q2_items" AS "parents" ON "q2_items"."parent_id" = "parents"."id""#,
+    );
+    snap(
+        "left join, filter and order on the alias",
+        |d| {
+            Item::query()
+                .left_join_as::<Parent, _, _>(Item::parent_id.eq(Parent::col(Item::id)))
+                .filter(Parent::col(Item::price).lt(50))
+                .order_by(Parent::col(Item::name))
+                .to_sql(d)
+        },
+        r#"{ITEM} LEFT JOIN "q2_items" AS "parents" ON "q2_items"."parent_id" = "parents"."id" WHERE "parents"."price" < ? ORDER BY "parents"."name" ASC"#,
+        r#"{ITEM} LEFT JOIN "q2_items" AS "parents" ON "q2_items"."parent_id" = "parents"."id" WHERE "parents"."price" < $1 ORDER BY "parents"."name" ASC"#,
+    );
+}
+
+async fn alias_checks(db: &Db) -> Result<()> {
+    let pairs: Vec<(String, String)> = Item::query()
+        .join_as::<Parent, _, _>(Item::parent_id.eq(Parent::col(Item::id)))
+        .order_by(Item::id)
+        .select((Item::name, Parent::col(Item::name)))
+        .all(db)
+        .await?;
+    assert_eq!(
+        pairs,
+        [
+            ("Green tea".to_string(), "Tea".to_string()),
+            ("Sencha".to_string(), "Green tea".to_string())
+        ]
+    );
+    // A left-joined alias reads as nullable.
+    let with_parent: Vec<(String, Option<String>)> = Item::query()
+        .left_join_as::<Parent, _, _>(Item::parent_id.eq(Parent::col(Item::id)))
+        .order_by(Item::id)
+        .select((Item::name, Parent::col(Item::name)))
+        .all(db)
+        .await?;
+    assert_eq!(with_parent.len(), 5);
+    assert_eq!(with_parent[0], ("Tea".to_string(), None));
+    assert_eq!(
+        with_parent[2],
+        ("Sencha".to_string(), Some("Green tea".to_string()))
+    );
+    // Whole rows, filtered on the alias: the items whose parent is cheap.
+    let under_cheap = Item::query()
+        .join_as::<Parent, _, _>(Item::parent_id.eq(Parent::col(Item::id)))
+        .filter(Parent::col(Item::price).lt(50))
+        .all(db)
+        .await?;
+    assert_eq!(under_cheap.len(), 1);
+    assert_eq!(under_cheap[0].name, "Green tea");
+    // Two aliases of one table.
+    let grand: Vec<(String, String)> = Item::query()
+        .join_as::<Parent, _, _>(Item::parent_id.eq(Parent::col(Item::id)))
+        .join_as::<Grand, _, _>(Parent::col(Item::parent_id).eq(Grand::col(Item::id)))
+        .select((Item::name, Grand::col(Item::name)))
+        .all(db)
+        .await?;
+    assert_eq!(grand, [("Sencha".to_string(), "Tea".to_string())]);
+    guide_alias(db).await
+}
+
+/// docs/guide/querying.md §31.
+async fn guide_alias(db: &Db) -> Result<()> {
+    alias!(pub Above = Item as "above");
+
+    // Every item with the name of the item above it, if there is one.
+    let rows: Vec<(String, Option<String>)> = Item::query()
+        .left_join_as::<Above, _, _>(Item::parent_id.eq(Above::col(Item::id)))
+        .order_by(Item::name)
+        .select((Item::name, Above::col(Item::name)))
+        .all(db)
+        .await?;
+    // Items that cost more than the item above them.
+    let dearer = Item::query()
+        .join_as::<Above, _, _>(Item::parent_id.eq(Above::col(Item::id)))
+        .filter(Item::price.gt(Above::col(Item::price)))
+        .count(db)
+        .await?;
+    assert_eq!(rows.len(), 5);
+    assert_eq!(dearer, 2);
+    Ok(())
+}
+
 // -- both dialects ---------------------------------------------------------------
 
 async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
@@ -504,6 +607,7 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
     avg_math_checks(db).await?;
     bare_union_checks(db).await?;
     common_table_checks(db).await?;
+    alias_checks(db).await?;
     Ok(())
 }
 

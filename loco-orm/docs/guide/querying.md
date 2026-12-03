@@ -734,20 +734,9 @@ let same_year: Vec<(String, String)> = Book::query()
 # Ok(()) }
 ```
 
-> Not yet implemented — planned (deferred: join-aliases).
-```rust,ignore
-# use loco_orm::{prelude::*, guide::bookstore::*};
-alias!(pub Manager = Employee);
-
-# async fn run(db: &Db) -> Result<()> {
-// A table joined to itself needs an alias.
-let pairs: Vec<(String, String)> = Employee::query()
-    .join_as::<Manager, _>(Employee::manager)
-    .select((Employee::name, Manager::col(Employee::name)))
-    .all(db).await?;
-# let _ = pairs;
-# Ok(()) }
-```
+A table joined to itself needs an alias: `alias!(pub Manager = Employee as "managers");`
+and `join_as::<Manager, _, _>(Employee::manager_id.eq(Manager::col(Employee::id)))`.
+Section 31 has the runnable form.
 
 ### 13.4 Conditions on related rows without joining
 
@@ -1613,3 +1602,42 @@ that binds an array or uses one of the three operators — refused before it is
 sent — and reading such a column back. A migration that creates one fails the same
 way. An application that must run on both stores the list as `Json<Vec<T>>`
 instead.
+
+## 31. Table aliases and self-joins
+
+Rails reaches a second copy of a table through `Arel::Table#alias` or a hand-written
+`joins("INNER JOIN items parents ON …")`. Here the alias is a type, declared once:
+`alias!(pub Above = Item as "above");` names the table of `Item` a second time.
+`join_as` / `left_join_as` join it on a condition, and `Above::col(Item::name)` is
+the model's column read through the alias. The alias sits in the query's scope
+like a joined model: its columns are nullable after `left_join_as`, and reading it
+in a query that has not joined it is a compile error.
+
+```rust
+# use loco_orm::prelude::*;
+# #[model(table = "items")]
+# pub struct Item { pub id: Id<Item>, pub parent_id: Option<Id<Item>>, pub name: String, pub price: i32 }
+# async fn guide_alias(db: &Db) -> Result<()> {
+alias!(pub Above = Item as "above");
+
+// Every item with the name of the item above it, if there is one.
+let rows: Vec<(String, Option<String>)> = Item::query()
+    .left_join_as::<Above, _, _>(Item::parent_id.eq(Above::col(Item::id)))
+    .order_by(Item::name)
+    .select((Item::name, Above::col(Item::name)))
+    .all(db)
+    .await?;
+// Items that cost more than the item above them.
+let dearer = Item::query()
+    .join_as::<Above, _, _>(Item::parent_id.eq(Above::col(Item::id)))
+    .filter(Item::price.gt(Above::col(Item::price)))
+    .count(db)
+    .await?;
+# let _ = (rows, dearer);
+# Ok(()) }
+```
+
+The first statement is
+`SELECT "items"."name", "above"."name" FROM "items" LEFT JOIN "items" AS "above" ON "items"."parent_id" = "above"."id" ORDER BY "items"."name" ASC`.
+Two aliases of one table (`Parent`, `Grand`) walk two levels. An alias is joined on
+an explicit condition; a relation is not joined under an alias.

@@ -144,3 +144,8 @@ pub struct Foo {
 }
 
 crate::ser_model!(Foo);
+
+alias!(
+    /// Arel's `users.alias`: the second `users` of a self-join.
+    pub Users2 = User as "users_2"
+);

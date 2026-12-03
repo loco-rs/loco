@@ -42,7 +42,7 @@ source of model structure, a connection found through a task-local or a global.
 | Crate | Contents |
 |---|---|
 | `loco-orm` | the library; Cargo features `sqlite`, `postgres` (at least one), `maturity-trace` (off by default, adds no public item) |
-| `loco-orm-macros` | `#[model]`, `#[db_enum]`, `#[derive(Row)]`, `#[projection]`, `alias!`, `migrations!` (`loaded!` is struck: the loaded row is named `post::With<(..)>`, D69.2); re-exported by `loco-orm`, never named by applications |
+| `loco-orm-macros` | `#[model]`, `#[db_enum]`, `#[derive(Row)]`, `#[projection]`, `migrations!` (`alias!` is a declarative macro of `loco-orm` itself, D79; `loaded!` is struck: the loaded row is named `post::With<(..)>`, D69.2); re-exported by `loco-orm`, never named by applications |
 
 Pinned: `sea-query` 1.0.2, `sea-query-sqlx` 0.9.1, `sqlx` 0.9.1, edition 2024,
 toolchain 1.98. Public type re-exports from other crates are exactly: `chrono`
@@ -683,7 +683,11 @@ impl<M: Model, S, L> Query<M, S, L> {
     pub fn left_join<R>(self, relation: R) -> Query<M, S::Plus<Opt<R::Target>>, L> where R: Relation, R::Source: Within<S, _>;
     pub fn join_on<N: Model, C>(self, on: C) -> Query<M, S::Plus<N>, L> where C: IntoCond<S::Plus<N>, _>;
     pub fn left_join_on<N: Model, C>(self, on: C) -> Query<M, S::Plus<Opt<N>>, L> where C: IntoCond<S::Plus<N>, _>;
-    pub fn join_as<A: Alias, R>(self, relation: R) -> Query<M, S::Plus<A>, L> where R: Relation<Target = A::Model>;
+    // -- table aliases (D79): `alias!(pub Above = Item as "above");` declares a type
+    //    `Above: TableAlias<Model = Item>`; `Above::col(Item::name)` is
+    //    `Expr<Above, String>` (`"above"."name"`). Renders `JOIN "items" AS "above" ON …`.
+    pub fn join_as<A: TableAlias, C>(self, on: C) -> Query<M, S::Plus<A>, L> where C: IntoCond<S::Plus<A>, _>;
+    pub fn left_join_as<A: TableAlias, C>(self, on: C) -> Query<M, S::Plus<Opt<A>>, L> where C: IntoCond<S::Plus<A>, _>;
     pub fn correlate<O: Model>(self) -> Correlated<O, S::Plus<O>>;           // §4.9 (D71.4)
     // -- loading (§5.3); not available after select()
     pub fn with<P: Preload<M>>(self, relation: P) -> Query<M, S, L::Plus<P::Loaded>>;
@@ -766,13 +770,20 @@ and `LEFT` exist: `RIGHT` is a `LEFT` written backwards, `FULL` has no corpus us
 A model joined to itself needs an alias, declared once:
 
 ```rust
-alias!(pub Manager = Employee);                       // a type implementing Alias<Model = Employee>
+alias!(pub Manager = Employee as "managers");         // a type implementing TableAlias<Model = Employee>
 let q = Employee::query()
-    .join_as::<Manager, _>(Employee::manager)
+    .join_as::<Manager, _, _>(Employee::manager_id.eq(Manager::col(Employee::id)))
     .select((Employee::name, Manager::col(Employee::name)));
+// … FROM "employees" INNER JOIN "employees" AS "managers" ON "employees"."manager_id" = "managers"."id"
 ```
 
-`Manager::col(c)` is the aliased column (`IntoExpr` with scope `Manager`).
+`Manager::col(c)` is the aliased column, an `Expr<Manager, C::Type, C::Null>`; the
+alias is a member of the scope exactly as a joined model is, so it is `Opt` after
+`left_join_as` and unreadable in a query that has not joined it. The SQL name is
+written in the declaration because a Rust type name is not a table name. An alias is
+joined on an explicit condition; joining a relation under an alias is not built
+(D79: the relation's `ON` would have to be re-qualified, and the explicit form says
+the same in one line).
 
 ### 4.5 Scopes
 
@@ -2608,7 +2619,7 @@ Nothing here was compiled or run. Specific risks, each owned by a proof or cell:
    extended result code 275 carrying the constraint name.
 9. **ActiveRecord comparisons** in §9.3 (char padding), §9.1 (SQLite timestamp text
    format) and D22 notes are from the decision log, not re-checked here.
-10. **`alias!`, `#[cte]`, `#[projection]`** are specified by example;
+10. **`#[cte]`, `#[projection]`** are specified by example;
     their expansion is not written.
 11. **SQLite `PRAGMA case_sensitive_like`** (§7.1) is deprecated in SQLite's
     documentation though still honoured; whether sqlx's bundled build keeps it, and

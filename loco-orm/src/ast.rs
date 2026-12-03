@@ -272,6 +272,8 @@ pub struct OrderAst {
 pub struct JoinAst {
     pub left: bool,
     pub table: &'static str,
+    /// `table AS alias`: the name the joined table goes by (D79).
+    pub alias: Option<&'static str>,
     pub on: Node,
 }
 
