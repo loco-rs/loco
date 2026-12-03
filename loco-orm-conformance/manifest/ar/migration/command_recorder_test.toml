@@ -498,7 +498,9 @@ area = "migrations"
 ruby = "test_invert_remove_index_with_no_column"
 class = "ActiveRecord::Migration::CommandRecorderTest"
 kind = "def"
-status = "port"
+status = "compile-fail"
+tags = ["pp:was:port"]
+decision = "pp:was:port: Schema::remove_index requires the columns, so remove_index(table) alone does not compile"
 
 [[test]]
 id = "migration__command_recorder__test_invert_rename_index"
@@ -723,7 +725,9 @@ area = "migrations"
 ruby = "test_invert_remove_foreign_key_is_irreversible_without_to_table"
 class = "ActiveRecord::Migration::CommandRecorderTest"
 kind = "def"
-status = "port"
+status = "compile-fail"
+tags = ["pp:was:port"]
+decision = "pp:was:port: Schema::remove_foreign_key requires the full definition, so the partial call does not compile"
 
 [[test]]
 id = "migration__command_recorder__test_invert_transaction_with_irreversible_inside_is_irreversible"
@@ -769,7 +773,9 @@ area = "migrations"
 ruby = "test_invert_remove_check_constraint_without_expression"
 class = "ActiveRecord::Migration::CommandRecorderTest"
 kind = "def"
-status = "port"
+status = "compile-fail"
+tags = ["pp:was:port"]
+decision = "pp:was:port: Schema::remove_check requires the expression, so the call without it does not compile"
 
 [[test]]
 id = "migration__command_recorder__test_invert_remove_check_constraint_if_exists"
