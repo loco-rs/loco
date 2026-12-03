@@ -364,6 +364,13 @@ getters! {
     get_uuid -> Uuid;
     get_decimal -> Decimal;
     get_json -> serde_json::Value;
+    get_array_bool -> Vec<bool>;
+    get_array_i16 -> Vec<i16>;
+    get_array_i32 -> Vec<i32>;
+    get_array_i64 -> Vec<i64>;
+    get_array_f64 -> Vec<f64>;
+    get_array_string -> Vec<String>;
+    get_array_uuid -> Vec<Uuid>;
 }
 
 impl Row {

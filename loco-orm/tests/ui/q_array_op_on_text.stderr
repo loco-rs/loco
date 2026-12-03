@@ -1,0 +1,25 @@
+error[E0599]: the method `overlaps` exists for struct `post::title`, but its trait bounds were not satisfied
+ --> tests/ui/q_array_op_on_text.rs:5:25
+  |
+5 |     let _ = Post::title.overlaps(["a"]);
+  |                         ^^^^^^^^ method cannot be called on `post::title` due to unsatisfied trait bounds
+  |
+ ::: tests/ui/support/models.rs
+  |
+  | #[model]
+  | -------- method `overlaps` not found for this struct because it doesn't satisfy `post::title: loco_orm::Array`
+  |
+  = note: the following trait bounds were not satisfied:
+          `String: loco_orm::expr::ArrayType`
+          which is required by `post::title: loco_orm::Array`
+          `&post::title: loco_orm::expr::IntoExpr`
+          which is required by `&post::title: loco_orm::Array`
+          `&post::title: Column`
+          which is required by `&post::title: loco_orm::Array`
+          `&mut post::title: loco_orm::expr::IntoExpr`
+          which is required by `&mut post::title: loco_orm::Array`
+          `&mut post::title: Column`
+          which is required by `&mut post::title: loco_orm::Array`
+  = help: items from traits can only be used if the trait is implemented and in scope
+  = note: the following trait defines an item `overlaps`, perhaps you need to implement it:
+          candidate #1: `loco_orm::Array`

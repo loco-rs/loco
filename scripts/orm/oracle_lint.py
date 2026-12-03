@@ -3,6 +3,8 @@
 
 In every .rs file under loco-orm-conformance/tests/ it rejects
   - assert!, assert_eq!, assert_ne!, debug_assert*!, assert_matches!;
+  - an `if` on Dialect::current() that only returns (a skip the report cannot see;
+    use oracle::rails_skipped or oracle::known_gap);
   - a literal expected value passed to oracle::check / check_err / check_sql:
     the second argument is literal when, after removing string/char/number
     literals, it names nothing but literal-building words (Some, None, Ok, Err,
@@ -19,7 +21,8 @@ import re
 import sys
 
 ASSERT_RE = re.compile(r"\b(assert|assert_eq|assert_ne|debug_assert\w*|assert_matches)!")
-CALL_RE = re.compile(r"\b(?:oracle::)?(check|check_err|check_sql)\s*\(")
+GATE_RE = re.compile(r"\bif\b[^{;]*\bDialect::current\(\)[^{;]*\{\s*return\s*;\s*\}")
+CALL_RE = re.compile(r"(?<![.\w])(?:oracle::)?(check|check_err|check_sql)\s*\(")
 LITERAL_WORDS = {"Some", "None", "Ok", "Err", "vec", "true", "false", "to_string", "to_owned", "into",
                  "String", "from", "Vec", "new", "as", "i8", "i16", "i32", "i64", "u8", "u16", "u32",
                  "u64", "f32", "f64", "usize", "isize", "bool", "str", "b"}
@@ -73,11 +76,14 @@ def lint_file(path, rel):
     out = []
     for m in ASSERT_RE.finditer(text):
         out.append(f"{rel}:{text.count(chr(10), 0, m.start()) + 1}: `{m.group(0)}` in a conformance test; use oracle::check")
+    for m in GATE_RE.finditer(text):
+        out.append(f"{rel}:{text.count(chr(10), 0, m.start()) + 1}: a dialect gate returns without the oracle; "
+                   "use `if rails_skipped()` or `if known_gap(dialect, gap)`")
     for m in CALL_RE.finditer(text):
         args, _ = args_of(text, m.end())
         if len(args) >= 2 and is_literal(args[1]):
             out.append(f"{rel}:{text.count(chr(10), 0, m.start()) + 1}: literal expected value `{args[1]}` in {m.group(1)}")
-    return out
+    return sorted(out, key=lambda hit: int(hit[len(rel) + 1:].split(":", 1)[0]))
 
 
 def lint(dirs):
@@ -101,6 +107,7 @@ def self_test():
         "bad.rs:7: literal expected value `&\"abc\".to_string()` in check",
         "bad.rs:8: literal expected value `&vec![1, 2, 3]` in check",
         "bad.rs:9: literal expected value `\"SELECT 1\"` in check_sql",
+        "bad.rs:10: a dialect gate returns without the oracle; use `if rails_skipped()` or `if known_gap(dialect, gap)`",
     ]
     assert got == want, "\n".join(got)
     print("oracle_lint.py self-test: ok")

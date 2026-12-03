@@ -6,14 +6,14 @@ error[E0277]: column `post::title` is `String` and NOT NULL; it cannot take `Opt
   |
   = help: the trait `loco_orm::expr::Present<post::title, String>` is not implemented for `Option<String>`
   = help: the following other types implement trait `loco_orm::expr::Present<X, T>`:
-            &String
-            &[u8]
-            &loco_orm::Id<M, K>
-            &str
-            Expr<S, U, N>
-            String
-            Vec<u8>
-            bool
+            `&String` implements `loco_orm::expr::Present<X, T>`
+            `&[&str]` implements `loco_orm::expr::Present<X, Y>`
+            `&[T]` implements `loco_orm::expr::Present<X, Y>`
+            `&[u8]` implements `loco_orm::expr::Present<X, T>`
+            `&loco_orm::Id<M, K>` implements `loco_orm::expr::Present<X, T>`
+            `&str` implements `loco_orm::expr::Present<X, T>`
+            `Expr<S, U, N>` implements `loco_orm::expr::Present<X, T>`
+            `String` implements `loco_orm::expr::Present<X, T>`
           and $N others
 note: required by a bound in `PostChanges::<T>::title`
  --> tests/ui/support/models.rs

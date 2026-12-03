@@ -178,6 +178,23 @@ let either = Author::filter(Author::title.is(wanted.as_deref())).all(db).await?;
 # Ok(()) }
 ```
 
+`is_distinct_from` and `is_not_distinct_from` compare NULL-safely: NULL is not
+distinct from NULL and is distinct from every value, so the condition is never NULL
+itself. They take a value, an expression, or an `Option` of a value. PostgreSQL
+renders `IS [NOT] DISTINCT FROM`; SQLite renders `IS NOT` / `IS`, which mean the
+same there.
+
+```rust
+# use loco_orm::prelude::*;
+# async fn guide_distinct(db: &Db, note: Option<&str>) -> Result<()> {
+// `note` may be `None`: the rows whose note is NULL, or the rows with that note.
+let same = Item::filter(Item::note.is_not_distinct_from(note)).all(db).await?;
+// Everything else, the rows with a NULL note included (`ne` would drop them).
+let different = Item::filter(Item::note.is_distinct_from(note)).all(db).await?;
+# assert_eq!(same.len() + different.len(), 5);
+# Ok(()) }
+```
+
 `Author::title.eq(None)` does not compile. In Rails `where(title: nil)` quietly
 becomes `IS NULL`; in Rust `String` and `Option<String>` are different types, and the
 choice between `= ?` and `IS NULL` is written down.
@@ -257,6 +274,30 @@ let found = Book::filter(Book::isbn.like("978-1-%")).all(db).await?;
 
 The Rails guide tells the reader to call `sanitize_sql_like`; `starts_with`,
 `ends_with` and `contains` do it always.
+
+`like` and `not_like` are case-sensitive on both dialects. `ilike` and `not_ilike`
+ignore case: `ILIKE` on PostgreSQL, `lower(x) LIKE lower(pattern)` on SQLite, which
+folds ASCII letters only (`É` and `é` stay different there). To match a wildcard
+character literally inside a pattern you write yourself, name an escape character
+with `LikePattern`; it renders `ESCAPE`.
+
+The examples from here to the end of this section, and those of §25–§27, use the
+models `Shop` and `Item` of `tests/q_features.rs`, where each one is compiled and
+run on both dialects (`guide_*` functions).
+
+```rust
+# use loco_orm::prelude::*;
+# async fn guide_like(db: &Db) -> Result<()> {
+// Any case: "Tea 100%", "tea_pot", "TEA cup".
+let teas = Item::filter(Item::name.ilike("tea%")).all(db).await?;
+let others = Item::filter(Item::name.not_ilike("tea%")).all(db).await?;
+// `!%` is a percent sign, the first `%` is a wildcard: names ending in "100%".
+let full = Item::filter(Item::name.like(LikePattern::new("%100!%").escape('!')))
+    .all(db)
+    .await?;
+# assert_eq!((teas.len(), others.len(), full.len()), (3, 2, 1));
+# Ok(()) }
+```
 
 ### 3.6 Lists and subqueries
 
@@ -394,6 +435,42 @@ pub async fn lines(db: &Db) -> Result<Vec<BookLine>> {
 
 `#[projection(Book)]` checks at compile time that `Book` has columns `id`, `title`
 and `price` of exactly those types.
+
+A select-list entry can be given a name with `as_`, and `order_by` can then sort by
+that name with `aliased`. The name is a column of a model, never a string; usually
+that model is a shape written for the rows of the query (nothing needs to be stored
+in its table), and the expression must have that column's type.
+
+```rust
+# use loco_orm::prelude::*;
+#[model(table = "q_shop_totals")]
+pub struct ShopTotal {
+    #[key]
+    pub shop_id: Id<Shop>,
+    pub items: i64,
+    pub worth: i64,
+}
+
+# async fn guide_alias(db: &Db) -> Result<()> {
+// `ShopTotal` is a shape model: nothing is stored in it, its columns are names.
+let by_worth: Vec<(Id<Shop>, i64, Option<i64>)> = Item::query()
+    .group_by(Item::shop_id)
+    .select((
+        Item::shop_id,
+        count().as_(ShopTotal::items),
+        sum(Item::price).as_(ShopTotal::worth),
+    ))
+    .order_by(aliased(ShopTotal::worth).desc())
+    .all(db)
+    .await?;
+# assert_eq!(by_worth.len(), 2);
+# Ok(()) }
+```
+
+This renders `COUNT(*) AS "items", … ORDER BY "worth" DESC`. `as_` comes from the
+`Alias` trait, which every expression has. Outside a select list an aliased
+expression is just the expression; `aliased` is for `order_by` only, since neither
+database lets `WHERE` or `HAVING` see a select-list name.
 
 ## 6. Limit and offset
 
@@ -1039,36 +1116,73 @@ let (average, lowest, highest, revenue): (Option<f64>, Option<Decimal>, Option<D
 # Ok(()) }
 ```
 
-> Not yet implemented — planned (deferred: conditional-aggregates).
-```rust,ignore
-# use loco_orm::{prelude::*, guide::bookstore::*};
-# async fn run(db: &Db) -> Result<()> {
-// Conditional aggregates: several counts in one statement.
-let (all, hidden): (i64, i64) = Review::query()
-    .select((count(), count().filter(Review::state.eq(ReviewState::Hidden))))
-    .one(db).await?;
-# let _ = (all, hidden);
-# Ok(()) }
-```
-
 `count` is a terminal because it is so common; every other aggregate is an
-expression in `select`, so several can share one round trip. Window functions use
-the same expressions with `.over(..)`:
+expression in `select`, so several can share one round trip. An aggregate takes
+`.filter(cond)` to count or sum only some of the rows (`FILTER (WHERE …)`), and
+`.over(window)` to become a window function: one value per row, computed over the
+rows around it, instead of one per group. `row_number()`, `rank()`, `dense_rank()`,
+`lag(e)` and `lead(e)` exist only as window functions and are not expressions
+until they are given `.over(..)`; their type until then is `WindowFn`.
 
-> Not yet implemented — planned (deferred: window-functions).
-```rust,ignore
-# use loco_orm::{prelude::*, guide::bookstore::*};
-# async fn run(db: &Db) -> Result<()> {
-let ranked: Vec<(Id<Author>, String, i64)> = Book::query()
+```rust
+# use loco_orm::prelude::*;
+# async fn guide_window(db: &Db) -> Result<()> {
+// Conditional aggregates: several counts in one statement.
+let (all, unnoted): (i64, i64) = Item::query()
+    .select((count(), count().filter(Item::note.is_null())))
+    .one(db)
+    .await?;
+
+// Each item with its price rank inside its shop.
+let ranked: Vec<(Id<Shop>, String, i64)> = Item::query()
     .select((
-        Book::author_id,
-        Book::title,
-        rank().over(Window::new().partition_by(Book::author_id).order_by(Book::views.desc())),
+        Item::shop_id,
+        Item::name,
+        rank().over(
+            Window::new()
+                .partition_by(Item::shop_id)
+                .order_by(Item::price.desc()),
+        ),
     ))
-    .all(db).await?;
-# let _ = ranked;
+    .all(db)
+    .await?;
+
+// A running total, and the price of the item before.
+let by_id = Window::new().order_by(Item::id);
+let running: Vec<(String, Option<i64>, Option<i32>)> = Item::query()
+    .select((
+        Item::name,
+        sum(Item::price).over(by_id.clone()),
+        lag(Item::price).over(by_id),
+    ))
+    .all(db)
+    .await?;
+
+// A moving sum over this row and the one before it.
+let moving: Vec<Option<i64>> = Item::query()
+    .select(
+        sum(Item::price).over(
+            Window::new()
+                .order_by(Item::id)
+                .frame(Frame::rows(Bound::Preceding(1), Bound::CurrentRow)),
+        ),
+    )
+    .all(db)
+    .await?;
+# assert_eq!((all, unnoted, ranked.len(), running.len(), moving.len()), (5, 2, 5, 5, 5));
 # Ok(()) }
 ```
+
+A `Window` belongs to the query it is used in: `partition_by` and `order_by` take
+what `group_by` and `order_by` take, and a column of a table the query does not read
+is a compile error. `Window::new()` alone is `OVER ()`, the whole result. A frame is
+`Frame::rows`, `Frame::range` or `Frame::groups` between two `Bound`s —
+`UnboundedPreceding`, `Preceding(n)`, `CurrentRow`, `Following(n)`,
+`UnboundedFollowing`; with an `order_by` and no frame the databases run from the
+start of the partition through the current row. `.filter(..)` comes before
+`.over(..)` when both are used. Both dialects render the same SQL. A window function
+can be selected and sorted by, but not filtered on: SQL evaluates `WHERE` first, so
+filter on it from a CTE or derived table.
 
 ## 23. Running EXPLAIN
 
@@ -1152,3 +1266,281 @@ A CTE model of the wrong shape (`cte` given a select of other types) is a compil
 error. The `#[cte]` attribute of the specification, which would also forbid writes
 to such a model, is not yet implemented — planned (deferred: raw-typed); today do
 not call `create` or `delete_all` on a CTE model.
+
+## 25. CASE and concatenation
+
+`case()` builds a `CASE WHEN … THEN … ELSE … END`. Each `when` takes a condition
+and a value; the first value fixes the type, and every later one — and the
+`otherwise` — must have it. A value is an expression or a plain value.
+
+```rust
+# use loco_orm::prelude::*;
+# async fn guide_case(db: &Db) -> Result<()> {
+let bands: Vec<(String, String)> = Item::query()
+    .select((
+        Item::name,
+        case()
+            .when(Item::price.lt(50), "cheap")
+            .when(Item::price.lt(100), "fair")
+            .otherwise("dear"),
+    ))
+    .all(db)
+    .await?;
+// Without `otherwise` the value is NULL when no arm matches.
+let noted_prices: Vec<Option<i32>> = Item::query()
+    .select(case().when(Item::note.is_not_null(), Item::price).end())
+    .all(db)
+    .await?;
+// `concat` joins text expressions and literals with `||`.
+let labels: Vec<String> = Item::query()
+    .select(concat((Item::name, " (", coalesce(Item::note, "-"), ")")))
+    .all(db)
+    .await?;
+# assert_eq!((bands.len(), noted_prices.len(), labels.len()), (5, 5, 5));
+# Ok(()) }
+```
+
+A `case()` (a `CaseStart`, then a `Case` once it has a `when`) is finished by
+`otherwise(value)` or by `end()`; until then it is not an
+expression and cannot be selected. With `otherwise` the result is nullable only if
+one of the values is; with `end()` it always is. The finished `CASE` is an ordinary
+expression: it can be compared, sorted by, summed (`sum(case().when(c, x).otherwise(0))`)
+and aliased. A value of the wrong type (`.when(c, "cheap").otherwise(1)`) does not
+compile.
+
+`concat` takes a tuple of two to six pieces, each a text expression, a `&str` or a
+`String`. As in SQL, the result is NULL when any piece is NULL, and its type says
+so: `concat((Item::name, Item::note))` is an `Option<String>`. Wrap a nullable
+piece in `coalesce` to keep the text.
+
+## 26. Bitwise operators
+
+Integer expressions (`i16`, `i32`, `i64`) have the bitwise operators as methods of
+the `Bits` trait: `bit_and`, `bit_or`, `bit_xor`, `bit_not`, `shift_left` and
+`shift_right`. They are methods because `&` and `|` already combine conditions.
+
+```rust
+# use loco_orm::prelude::*;
+# async fn guide_bits(db: &Db) -> Result<()> {
+const FRAGILE: i32 = 0b0100;
+// The items whose FRAGILE bit is set.
+let fragile = Item::filter(Item::flags.bit_and(FRAGILE).eq(FRAGILE))
+    .all(db)
+    .await?;
+// Every bitwise operator is a method on an integer expression.
+let bits: Vec<(i32, i32, i32, i32, i32)> = Item::query()
+    .select((
+        Item::flags.bit_or(FRAGILE),
+        Item::flags.bit_xor(FRAGILE),
+        Item::flags.bit_not(),
+        Item::flags.shift_left(1),
+        Item::flags.shift_right(1),
+    ))
+    .all(db)
+    .await?;
+# assert_eq!((fragile.len(), bits.len()), (2, 5));
+# Ok(()) }
+```
+
+The right-hand side is a value or an expression of the same integer type; a shift
+count is always an `i32`. The result has the type of the left-hand side, so it
+chains (`Item::flags.bit_or(8).bit_and(14)`) and works as a value in a bulk update:
+`.change().flags(Item::flags.bit_or(FRAGILE)).update_all(db)` sets the bit in every
+matching row. PostgreSQL renders `&`, `|`, `#`, `~`, `<<`, `>>`; SQLite has no XOR
+operator and gets `(a | b) - (a & b)`, which is the same number.
+
+## 27. Keys as integers
+
+A key column is an `Id<Model>`, not a number: `Item::id + 1` and `sum(Item::id)` do
+not compile, and an `Id<Shop>` cannot be compared with an `Id<Item>`. When the
+number itself is wanted, `raw()` (the `RawKey` trait) gives the same column as its
+stored type — `i64` unless the model says otherwise. The SQL does not change.
+
+```rust
+# use loco_orm::prelude::*;
+# async fn guide_raw_key(db: &Db) -> Result<()> {
+// `Item::id` is an `Id<Item>`; `Item::id.raw()` is the same column as an `i64`.
+let (highest, total): (Option<i64>, Option<i64>) = Item::query()
+    .select((max(Item::id.raw()), sum(Item::id.raw())))
+    .one(db)
+    .await?;
+// The rows with an even key.
+let even = Item::filter(Item::id.raw().bit_and(1).eq(0)).all(db).await?;
+# assert!(highest.is_some() && total.is_some() && !even.is_empty());
+# Ok(()) }
+```
+
+`raw()` works on any expression whose type is an `Id`, foreign keys included, and
+keeps its nullability. Going the other way needs no helper: compare a key with
+`Id::new(n)`.
+
+## 28. Inserting without reading back
+
+`create` sends `INSERT … RETURNING` and gives the stored record. When the record is
+not needed there are two cheaper forms, and both return the number of rows inserted.
+
+```rust
+# use loco_orm::prelude::*;
+# async fn guide_insert_many(db: &Db, shop: &Shop) -> Result<()> {
+// One row, without reading it back.
+let one = Item::new()
+    .shop_id(shop.id)
+    .name("Saucer")
+    .price(30)
+    .flags(0)
+    .insert(db)
+    .await?;
+// Many rows: one statement, inside a transaction.
+let many = db
+    .transaction(async |tx| {
+        let rows = ["Spoon", "Fork", "Knife"].map(|name| {
+            Item::new()
+                .shop_id(shop.id)
+                .name(name)
+                .price(15)
+                .flags(0)
+        });
+        Item::insert_many(rows).run(tx).await
+    })
+    .await?;
+# assert_eq!((one, many), (1, 3));
+# Item::filter(Item::price.le(30)).delete_all(db).await?;
+# Ok(()) }
+```
+
+`insert` exists on a create shape exactly when `create` does: once every required
+column is set. `Item::insert_many(rows)` takes any iterator of such shapes — each is
+a `NewRow` — and gives an `InsertMany`:
+
+| Method | Result |
+|---|---|
+| `.run(tx)` | `u64`, the rows inserted |
+| `.returning(tx)` | `Vec<Item>`, the stored rows in input order |
+| `.on_conflict_ignore()` | rows that would break a unique constraint are skipped (`ON CONFLICT DO NOTHING`) instead of failing the statement; they are not counted and not returned |
+
+Columns a row does not set are left to the database default, and `created_at` and
+`updated_at` are filled in as `create` does. Hooks do not run. No rows means no
+statement and `Ok(0)`.
+
+The rows go out as `INSERT INTO … VALUES (…), (…), …`. One statement can carry
+32,766 binds on SQLite and 65,535 on PostgreSQL, so a long list is split, and so is
+a list whose rows set different optional columns (neighbouring rows with the same
+columns share a statement). Because that can be several statements, `run` and
+`returning` take a transaction or savepoint, not a `Db`: either every row is
+inserted or none is.
+
+## 29. Updating and deleting a limited set
+
+`update_all` and `delete_all` work on a query with `order_by`, `limit` and `offset`:
+"the three items with the least stock", "the oldest matching row".
+
+```rust
+# use loco_orm::prelude::*;
+# async fn guide_limited_write(db: &Db) -> Result<()> {
+// Restock the three items with the least stock.
+let restocked = Item::query()
+    .order_by((Item::stock, Item::id))
+    .limit(3)
+    .change()
+    .stock(Item::stock + 10)
+    .update_all(db)
+    .await?;
+// Delete the oldest sold-out item, if there is one.
+let removed = Item::filter(Item::stock.eq(0) & Item::price.gt(1000))
+    .order_by(Item::id)
+    .limit(1)
+    .delete_all(db)
+    .await?;
+# assert_eq!((restocked, removed), (3, 0));
+# Item::filter(Item::stock.gt(0)).change().stock(0).update_all(db).await?;
+# Ok(()) }
+```
+
+Neither PostgreSQL nor a stock SQLite accepts `UPDATE … ORDER BY … LIMIT`, so the
+rows are named by key, in one statement on both:
+
+```sql
+UPDATE "items" SET "stock" = "items"."stock" + $1
+WHERE "items"."id" IN (SELECT "items"."id" FROM "items"
+                       ORDER BY "items"."stock" ASC, "items"."id" ASC LIMIT $2)
+```
+
+A limit says how many rows are meant, so a limited query needs no filter and no
+`.all_rows()`; without a limit the rule of [basics §5.4](basics.md) still holds.
+Order by something unique (add the key, as above) or which rows are hit is the
+database's choice. The model needs a single-column primary key; a query that is
+grouped, `distinct`, a set operation or built on a CTE is refused with
+`Error::Unsupported`, because its rows are not rows of the table.
+
+## 30. Array columns (PostgreSQL)
+
+A field of type `Vec<T>` is a PostgreSQL array column. `T` is `bool`, `i16`, `i32`,
+`i64`, `f64`, `String` or `Uuid` (`Vec<u8>` is not an array: it is bytes), and
+`Option<Vec<T>>` is a nullable one. In a migration the column is
+`t.array("tags", |e| { e.text(); })`.
+
+```rust
+# use loco_orm::prelude::*;
+#[model(table = "q_tagged")]
+pub struct Tagged {
+    pub id: Id<Tagged>,
+    pub name: String,
+    pub tags: Vec<String>,          // text[]
+    pub scores: Vec<i32>,           // integer[]
+    pub marks: Option<Vec<i64>>,    // bigint[], nullable
+}
+```
+
+The `Array` trait gives an array expression three operators:
+
+```rust
+# use loco_orm::prelude::*;
+# async fn guide_arrays(db: &Db) -> Result<()> {
+let mug = Tagged::new()
+    .name("mug")
+    .tags(["kitchen", "gift"])
+    .scores([4, 5])
+    .create(db)
+    .await?;
+// Every one of these tags.
+let gifts = Tagged::filter(Tagged::tags.contains(["gift", "kitchen"]))
+    .all(db)
+    .await?;
+// At least one of these tags.
+let either = Tagged::filter(Tagged::tags.overlaps(["garden", "gift"]))
+    .count(db)
+    .await?;
+// One value among the elements.
+let fives = Tagged::filter(Tagged::scores.any(5)).count(db).await?;
+// The whole array is one value: it is compared and replaced as such.
+let mug = mug.change().scores(vec![5, 5, 5]).update(db).await?;
+let same = Tagged::filter(Tagged::scores.eq([5, 5, 5])).count(db).await?;
+# assert_eq!((gifts.len(), either, fives, same), (1, 1, 1, 1));
+# mug.delete(db).await?;
+# Ok(()) }
+```
+
+| Method | SQL | True when |
+|---|---|---|
+| `tags.contains(values)` | `tags @> $1` | the array holds every one of the values |
+| `tags.overlaps(values)` | `tags && $1` | the array holds at least one of them |
+| `tags.any(value)` | `$1 = ANY(tags)` | the value is an element |
+
+An array value is a `Vec<T>`, a slice `&[T]` or an array `[T; N]`; for a text array
+also the same of `&str`. The other side of `contains` and `overlaps` may be another
+array column. `eq`, `ne`, `is_null` and the setters of `new()` and `change()` work as
+for any column. On a `String` column `contains` is still the substring match of §3;
+which one is meant follows from the column's type. Elements are never NULL: a
+`text[]` holding a NULL element fails to load.
+
+The value travels as one bind in PostgreSQL's text form under a cast,
+`CAST($1 AS text[])`, so a text array column should be `text[]` rather than
+`varchar(n)[]`.
+
+**SQLite has no arrays.** A model with an array column compiles for both dialects,
+and on SQLite every use fails with `Error::Unsupported { feature: "array columns", .. }`
+(or `"array operators"`): `db.check_schema::<Tagged>()` at startup, any statement
+that binds an array or uses one of the three operators — refused before it is
+sent — and reading such a column back. A migration that creates one fails the same
+way. An application that must run on both stores the list as `Json<Vec<T>>`
+instead.

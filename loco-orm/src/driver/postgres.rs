@@ -9,7 +9,9 @@ use super::{translate, PoolConfig, Row, RowInner};
 use crate::ast::Statement;
 use crate::error::Dialect;
 use crate::error::{Error, Result};
-use crate::types::{Bind, Date, Decimal, LogicalType, NaiveDateTime, Time, Timestamp, Uuid};
+use crate::types::{
+    Bind, Date, Decimal, Element, LogicalType, NaiveDateTime, Time, Timestamp, Uuid,
+};
 
 pub(super) async fn connect(config: &PoolConfig) -> Result<sqlx::PgPool> {
     let options = PgConnectOptions::from_str(&config.url)
@@ -49,6 +51,15 @@ fn prepare(statement: Statement) -> Result<Query> {
                 LogicalType::Time => query.bind(None::<Time>),
                 LogicalType::Uuid => query.bind(None::<Uuid>),
                 LogicalType::Json => query.bind(None::<serde_json::Value>),
+                LogicalType::Array(element) => match element {
+                    Element::Bool => query.bind(None::<Vec<bool>>),
+                    Element::SmallInt => query.bind(None::<Vec<i16>>),
+                    Element::Integer => query.bind(None::<Vec<i32>>),
+                    Element::BigInt => query.bind(None::<Vec<i64>>),
+                    Element::Double => query.bind(None::<Vec<f64>>),
+                    Element::Text => query.bind(None::<Vec<String>>),
+                    Element::Uuid => query.bind(None::<Vec<Uuid>>),
+                },
             },
             Bind::Bool(v) => query.bind(v),
             Bind::I16(v) => query.bind(v),
@@ -65,6 +76,34 @@ fn prepare(statement: Statement) -> Result<Query> {
             Bind::Uuid(v) => query.bind(v),
             Bind::Decimal(v) => query.bind(v),
             Bind::Json(v) => query.bind(v),
+            Bind::Array(element, items) => {
+                // The elements as one typed vector, which the driver sends as an array.
+                macro_rules! typed {
+                    ($variant:ident, $t:ty) => {{
+                        let mut out: Vec<$t> = Vec::with_capacity(items.len());
+                        for item in items {
+                            match item {
+                                Bind::$variant(v) => out.push(v),
+                                other => {
+                                    return Err(Error::Configuration(format!(
+                                        "array element {other:?} is not of the array's element type"
+                                    )))
+                                }
+                            }
+                        }
+                        query.bind(out)
+                    }};
+                }
+                match element {
+                    Element::Bool => typed!(Bool, bool),
+                    Element::SmallInt => typed!(I16, i16),
+                    Element::Integer => typed!(I32, i32),
+                    Element::BigInt => typed!(I64, i64),
+                    Element::Double => typed!(F64, f64),
+                    Element::Text => typed!(Text, String),
+                    Element::Uuid => typed!(Uuid, Uuid),
+                }
+            }
             Bind::Unencodable(message) => return Err(Error::Configuration(message)),
         };
     }
@@ -126,6 +165,13 @@ exact! {
     get_uuid -> Uuid;
     get_decimal -> Decimal;
     get_json -> serde_json::Value;
+    get_array_bool -> Vec<bool>;
+    get_array_i16 -> Vec<i16>;
+    get_array_i32 -> Vec<i32>;
+    get_array_i64 -> Vec<i64>;
+    get_array_f64 -> Vec<f64>;
+    get_array_string -> Vec<String>;
+    get_array_uuid -> Vec<Uuid>;
 }
 
 /// `integer`, or `smallint` widened.

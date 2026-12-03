@@ -1,0 +1,15 @@
+error[E0061]: this method takes 3 arguments but 2 arguments were supplied
+ --> tests/ui/mig_migration__command_recorder__test_invert_remove_check_constraint_without_expression.rs:8:7
+  |
+8 |     s.remove_check("dogs", "x");
+  |       ^^^^^^^^^^^^------------- argument #3 of type `&str` is missing
+  |
+note: method defined here
+ --> $WORKSPACE/loco-orm/src/migrate/schema.rs
+  |
+  |     pub fn remove_check(&mut self, table: &str, name: &str, sql: &str) {
+  |            ^^^^^^^^^^^^
+help: provide the argument
+  |
+8 |     s.remove_check("dogs", "x", /* &str */);
+  |                               ++++++++++++

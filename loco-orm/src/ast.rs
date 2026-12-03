@@ -20,6 +20,19 @@ pub enum BinOp {
     Sub,
     Mul,
     Div,
+    /// Text concatenation, `||`.
+    Concat,
+    BitAnd,
+    BitOr,
+    BitXor,
+    ShiftLeft,
+    ShiftRight,
+    /// `array @> array`: the left holds every element of the right (PostgreSQL).
+    ArrayContains,
+    /// `array && array`: the two share an element (PostgreSQL).
+    ArrayOverlaps,
+    /// `value = ANY(array)`: the value is an element of the array (PostgreSQL).
+    AnyOf,
 }
 
 /// A SQL function Loco renders itself.
@@ -36,6 +49,37 @@ pub enum Func {
     Upper,
     Length,
     Abs,
+    RowNumber,
+    Rank,
+    DenseRank,
+    Lag,
+    Lead,
+}
+
+/// The unit of a window frame.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum FrameUnit {
+    Rows,
+    Range,
+    Groups,
+}
+
+/// One end of a window frame.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum FrameBound {
+    UnboundedPreceding,
+    Preceding(u32),
+    CurrentRow,
+    Following(u32),
+    UnboundedFollowing,
+}
+
+/// `OVER (PARTITION BY … ORDER BY … frame)`.
+#[derive(Clone, Debug, PartialEq, Default)]
+pub struct WindowAst {
+    pub partition: Vec<Node>,
+    pub order: Vec<OrderAst>,
+    pub frame: Option<(FrameUnit, FrameBound, FrameBound)>,
 }
 
 /// An expression node.
@@ -49,6 +93,8 @@ pub enum Node {
     Const(bool),
     Binary(Box<Self>, BinOp, Box<Self>),
     Not(Box<Self>),
+    /// Bitwise complement, `~expr`.
+    BitNot(Box<Self>),
     IsNull(Box<Self>),
     IsNotNull(Box<Self>),
     In {
@@ -66,6 +112,8 @@ pub enum Node {
         pattern: Box<Self>,
         negated: bool,
         case_insensitive: bool,
+        /// The `ESCAPE` character, when the pattern names one.
+        escape: Option<char>,
     },
     StartsWith {
         expr: Box<Self>,
@@ -79,12 +127,38 @@ pub enum Node {
         expr: Box<Self>,
         literal: String,
     },
+    /// `left IS DISTINCT FROM right`, or `IS NOT DISTINCT FROM` when `negated`.
+    Distinct {
+        left: Box<Self>,
+        right: Box<Self>,
+        negated: bool,
+    },
+    /// `CASE WHEN cond THEN value … [ELSE otherwise] END`.
+    Case {
+        arms: Vec<(Self, Self)>,
+        otherwise: Option<Box<Self>>,
+    },
     Func(Func, Vec<Self>),
+    /// `func OVER (window)`.
+    Over {
+        func: Box<Self>,
+        window: Box<WindowAst>,
+    },
+    /// `aggregate FILTER (WHERE cond)`.
+    Filter {
+        aggregate: Box<Self>,
+        cond: Box<Self>,
+    },
     CountStar,
     /// A select-list entry named `__k<n>`, readable from an enclosing select.
     Keyed(Box<Self>, usize),
     /// The `__k<n>` column of the derived table.
     Key(usize),
+    /// A select-list entry with a name of its own: `expr AS name` in a select list,
+    /// the bare expression anywhere else.
+    Aliased(Box<Self>, &'static str),
+    /// The select-list entry called `name`, by that name (for `ORDER BY`).
+    AliasRef(&'static str),
     Exists {
         query: Box<SelectAst>,
         negated: bool,
@@ -102,6 +176,17 @@ pub enum Node {
 }
 
 impl Node {
+    /// Apply `wrap` to the function call inside the casts and names around it, so
+    /// `CAST(SUM(x) AS BIGINT)` becomes `CAST(SUM(x) OVER (…) AS BIGINT)`.
+    #[must_use]
+    pub fn map_call(self, wrap: impl FnOnce(Self) -> Self) -> Self {
+        match self {
+            Self::Cast(inner, to) => Self::Cast(Box::new(inner.map_call(wrap)), to),
+            Self::Aliased(inner, name) => Self::Aliased(Box::new(inner.map_call(wrap)), name),
+            other => wrap(other),
+        }
+    }
+
     /// `a AND b`, folding constants.
     #[must_use]
     pub fn and(self, other: Self) -> Self {
@@ -319,12 +404,15 @@ impl OrderAst {
     }
 }
 
-/// `INSERT INTO table (columns) VALUES (values) RETURNING returning`.
+/// `INSERT INTO table (columns) VALUES (row), (row) [ON CONFLICT DO NOTHING]
+/// [RETURNING returning]`. Every row has one bind per column; with no columns the
+/// statement is `DEFAULT VALUES` and inserts one row.
 #[derive(Clone, Debug, PartialEq)]
 pub struct InsertAst {
     pub table: &'static str,
     pub columns: Vec<&'static str>,
-    pub values: Vec<Bind>,
+    pub rows: Vec<Vec<Bind>>,
+    pub ignore_conflicts: bool,
     pub returning: Vec<&'static str>,
 }
 

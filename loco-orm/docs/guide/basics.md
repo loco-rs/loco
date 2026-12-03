@@ -298,6 +298,10 @@ gives back the row as the database stored it.
 Rails has `new` + `save` and `create`. Loco has no unsaved-record state: there is a
 create shape (not yet a `Book`) and a `Book` (a stored row).
 
+When the stored record is not needed, `.insert(db)` in place of `.create(db)` skips
+reading it back, and `Book::insert_many(rows).run(tx)` inserts many rows in one
+statement; both are in [querying §28](querying.md).
+
 ### 5.2 Read
 
 ```rust
@@ -389,7 +393,9 @@ and `delete_all` on a query (one statement, no hooks).
 
 `update_all` and `delete_all` on a query with no filter are refused with
 `Error::UnfilteredWrite`; say that every row is meant with `.all_rows()`:
-`Review::query().all_rows().delete_all(db)`.
+`Review::query().all_rows().delete_all(db)`. A query with a `limit` is not
+unfiltered: `order_by(..).limit(n)` followed by `update_all` or `delete_all` writes
+those `n` rows ([querying §29](querying.md)).
 
 ## 6. Validations
 

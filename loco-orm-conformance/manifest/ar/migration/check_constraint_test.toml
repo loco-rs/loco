@@ -52,8 +52,9 @@ area = "migrations"
 ruby = "test_add_constraint_with_same_name_to_different_table"
 class = "ActiveRecord::Migration::CheckConstraintTest"
 kind = "def"
-status = "port"
-tags = ["t1e:was:port", "t1f:was:deferred(schema-reflection)"]
+status = "na(R15)"
+decision = "no trace on either recorded dialect: supports_non_unique_constraint_name? is false on the recorded adapters"
+tags = ["t1e:was:port", "t1f:was:deferred(schema-reflection)", "pp:was:port"]
 
 [[test]]
 id = "migration__check_constraint__test_add_check_constraint_with_non_existent_table_raises"

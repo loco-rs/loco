@@ -1,0 +1,73 @@
+error[E0277]: `loco_orm::Db` is not a transaction; this operation sends several statements and needs a `Transaction` or a `Savepoint`
+ --> tests/ui/q_insert_many_outside_transaction.rs:6:41
+  |
+6 |     let _ = User::insert_many(rows).run(db).await;
+  |                                     --- ^^ run this inside `db.transaction(..)`
+  |                                     |
+  |                                     required by a bound introduced by this call
+  |
+  = help: the trait `loco_orm::InTransaction` is not implemented for `loco_orm::Db`
+help: the following other types implement trait `loco_orm::InTransaction`
+ --> src/exec.rs
+  |
+  | impl InTransaction for Transaction<'_> {}
+  | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ `Transaction<'_>`
+...
+  | impl InTransaction for Savepoint<'_> {}
+  | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ `Savepoint<'_>`
+note: required by a bound in `InsertMany::<M>::run`
+ --> src/write.rs
+  |
+  |     pub async fn run<E>(self, db: &E) -> Result<u64>
+  |                  --- required by a bound in this associated function
+  |     where
+  |         E: InTransaction + Suits<M::Write>,
+  |            ^^^^^^^^^^^^^ required by this bound in `InsertMany::<M>::run`
+
+error[E0277]: `loco_orm::Db` is not a transaction; this operation sends several statements and needs a `Transaction` or a `Savepoint`
+ --> tests/ui/q_insert_many_outside_transaction.rs:6:13
+  |
+6 |     let _ = User::insert_many(rows).run(db).await;
+  |             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ run this inside `db.transaction(..)`
+  |
+  = help: the trait `loco_orm::InTransaction` is not implemented for `loco_orm::Db`
+help: the following other types implement trait `loco_orm::InTransaction`
+ --> src/exec.rs
+  |
+  | impl InTransaction for Transaction<'_> {}
+  | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ `Transaction<'_>`
+...
+  | impl InTransaction for Savepoint<'_> {}
+  | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ `Savepoint<'_>`
+note: required by a bound in `InsertMany::<M>::run`
+ --> src/write.rs
+  |
+  |     pub async fn run<E>(self, db: &E) -> Result<u64>
+  |                  --- required by a bound in this associated function
+  |     where
+  |         E: InTransaction + Suits<M::Write>,
+  |            ^^^^^^^^^^^^^ required by this bound in `InsertMany::<M>::run`
+
+error[E0277]: `loco_orm::Db` is not a transaction; this operation sends several statements and needs a `Transaction` or a `Savepoint`
+ --> tests/ui/q_insert_many_outside_transaction.rs:6:45
+  |
+6 |     let _ = User::insert_many(rows).run(db).await;
+  |                                             ^^^^^ run this inside `db.transaction(..)`
+  |
+  = help: the trait `loco_orm::InTransaction` is not implemented for `loco_orm::Db`
+help: the following other types implement trait `loco_orm::InTransaction`
+ --> src/exec.rs
+  |
+  | impl InTransaction for Transaction<'_> {}
+  | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ `Transaction<'_>`
+...
+  | impl InTransaction for Savepoint<'_> {}
+  | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ `Savepoint<'_>`
+note: required by a bound in `InsertMany::<M>::run`
+ --> src/write.rs
+  |
+  |     pub async fn run<E>(self, db: &E) -> Result<u64>
+  |                  --- required by a bound in this associated function
+  |     where
+  |         E: InTransaction + Suits<M::Write>,
+  |            ^^^^^^^^^^^^^ required by this bound in `InsertMany::<M>::run`

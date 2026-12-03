@@ -30,6 +30,18 @@ pub struct Opt<T>(PhantomData<fn() -> T>);
 /// (`COUNT` over no rows is 0).
 pub struct Agg<S>(PhantomData<fn() -> S>);
 
+/// The scope of a window function evaluated over the rows of a query with scope
+/// `S`: it belongs to exactly that query.
+pub struct Over<S>(PhantomData<fn() -> S>);
+
+/// Witness: a window function of this query.
+pub struct InWindow;
+
+#[diagnostic::do_not_recommend]
+impl<S> Within<S, InWindow> for Over<S> {
+    type Null = NotNull;
+}
+
 /// Witness: the scope is the model itself.
 pub struct Same;
 /// Witness: position `K` of a scope of `N` tables.
@@ -260,6 +272,10 @@ impl<S> ScopeKey for Agg<S> {
 }
 
 impl<T> ScopeKey for Opt<T> {
+    type Key = Never;
+}
+
+impl<S> ScopeKey for Over<S> {
     type Key = Never;
 }
 

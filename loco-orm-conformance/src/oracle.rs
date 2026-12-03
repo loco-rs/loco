@@ -42,6 +42,9 @@ pub enum Dialect {
 }
 
 impl Dialect {
+    /// Every supported dialect.
+    pub const ALL: [Self; 2] = [Self::Sqlite, Self::Postgres];
+
     /// The dialect of this run.
     ///
     /// # Panics
@@ -296,6 +299,111 @@ static STATE: Mutex<Option<State>> = Mutex::new(None);
 /// # Panics
 /// When the id has no manifest row or no recorded trace.
 pub fn begin(id: &str, dialect: Dialect) {
+    let (arel, trace, file) = served(id, dialect);
+    *lock(&STATE) = Some(State {
+        id: id.to_owned(),
+        dialect,
+        arel,
+        trace,
+        file,
+        seen: HashMap::new(),
+        tally: Tally::default(),
+    });
+}
+
+/// Whether Rails skipped this test on the current dialect.
+///
+/// `skip if current_adapter?(..)` or `skip unless supports_..?` records the
+/// outcome `skip` there. A port starts with `if oracle::rails_skipped() { return; }` instead of
+/// matching on the dialect itself, so the skip is Rails' recorded one and the
+/// report counts it as a skip, not as a test that checked nothing.
+///
+/// # Panics
+/// When the test has no manifest row or no recorded trace on this dialect.
+#[must_use]
+pub fn rails_skipped() -> bool {
+    let id = crate::db::test_id();
+    let dialect = Dialect::current();
+    // A class Rails defines only for some adapters (`if supports_..?` around
+    // the class) has no test at all on this dialect's line: also a Rails skip,
+    // as long as another dialect did record it.
+    let skipped = recorded_on(&id, dialect).map_or_else(
+        || {
+            Dialect::ALL
+                .iter()
+                .any(|d| *d != dialect && recorded_on(&id, *d).is_some())
+        },
+        |outcome| outcome == "skip",
+    );
+    if !skipped {
+        return false;
+    }
+    write_report(&json!({
+        "id": id,
+        "dialect": dialect.trace_dir(),
+        "perturb": perturb_on(),
+        "checks": 0,
+        "skips": 1,
+        "rails_skipped": true,
+        "failed": false,
+    }));
+    true
+}
+
+/// Whether this is a known gap: Rails runs the test on `dialect` and
+/// loco-orm cannot yet pass it there.
+///
+/// On that dialect the port stops, and the report records it as a gap (no check,
+/// so the KPIs count it as not passing). `gap` names its GAPS-PP.md row.
+/// Remove the call when the gap is built.
+#[must_use]
+pub fn known_gap(dialect: Dialect, gap: &str) -> bool {
+    if Dialect::current() != dialect {
+        return false;
+    }
+    write_report(&json!({
+        "id": crate::db::test_id(),
+        "dialect": dialect.trace_dir(),
+        "perturb": perturb_on(),
+        "checks": 0,
+        "skips": 0,
+        "gap": gap,
+        "failed": false,
+    }));
+    true
+}
+
+/// The recorded outcome of test `id` on `dialect`, or `None` when the trace has
+/// no test on its line.
+fn recorded_on(id: &str, dialect: Dialect) -> Option<String> {
+    let row = row(id);
+    let rel = row.file.strip_suffix(".rb").unwrap_or(&row.file);
+    let file = root().join(format!("oracle/traces/{}/{rel}.json", dialect.trace_dir()));
+    if !file.exists() {
+        return None;
+    }
+    let doc = trace_file(&file);
+    doc["tests"]
+        .as_array()?
+        .iter()
+        .find(|t| t["line"].as_u64() == Some(row.line))
+        .map(|t| t["outcome"].as_str().unwrap_or("pass").to_owned())
+}
+
+fn write_report(line: &Value) {
+    if let Ok(path) = std::env::var("ORACLE_REPORT")
+        && !path.is_empty()
+        && let Ok(mut f) = std::fs::OpenOptions::new()
+            .create(true)
+            .append(true)
+            .open(&path)
+    {
+        let _ = writeln!(f, "{line}");
+    }
+}
+
+/// The trace serving test `id` on `dialect`: (is Arel, trace, trace file).
+fn served(id: &str, dialect: Dialect) -> (bool, Value, PathBuf) {
     let row = row(id);
     let arel = row.area == "arel";
     let rel = row.file.strip_suffix(".rb").unwrap_or(&row.file);
@@ -340,6 +448,10 @@ pub fn begin(id: &str, dialect: Dialect) {
                         .collect();
                     json!({ "line": row.line, "compiles": compiles })
                 }
+                // An inherited test (`ForeignKeyChangeColumnWithPrefixTest <
+                // ForeignKeyChangeColumnTest`) is recorded once per class on the
+                // declaring line: the base class, recorded first, serves the row.
+                [first, _, ..] if !arel => (**first).clone(),
                 _ => panic!(
                     "oracle: {} trace tests on line {} of {} and none singled out by `{}` \
                      (a dynamic template; see PORTING.md)",
@@ -351,15 +463,7 @@ pub fn begin(id: &str, dialect: Dialect) {
             }
         }
     };
-    *lock(&STATE) = Some(State {
-        id: id.to_owned(),
-        dialect,
-        arel,
-        trace,
-        file,
-        seen: HashMap::new(),
-        tally: Tally::default(),
-    });
+    (arel, trace, file)
 }
 
 fn strip_numbering(name: &str) -> &str {
@@ -382,8 +486,6 @@ pub fn end() {
     };
     let t = &st.tally;
     let panicking = std::thread::panicking();
-    if let Ok(path) = std::env::var("ORACLE_REPORT")
-        && !path.is_empty()
     {
         {
             let line = json!({
@@ -395,13 +497,7 @@ pub fn end() {
                 "sql": {"identical": t.identical, "fragment": t.fragment, "equivalent": t.equivalent},
                 "failed": panicking,
             });
-            if let Ok(mut f) = std::fs::OpenOptions::new()
-                .create(true)
-                .append(true)
-                .open(&path)
-            {
-                let _ = writeln!(f, "{line}");
-            }
+            write_report(&line);
         }
     }
     assert!(

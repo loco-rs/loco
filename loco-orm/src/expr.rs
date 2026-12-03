@@ -3,12 +3,12 @@
 use std::marker::PhantomData;
 use std::ops::{BitAnd, BitOr, Not};
 
-use crate::ast::{BinOp, Func, Node, Nulls, OrderAst};
+use crate::ast::{BinOp, FrameBound, FrameUnit, Func, Node, Nulls, OrderAst, WindowAst};
 use crate::model::{Column, Model, Morph};
-use crate::scope::{Agg, SameKey, ScopeKey, Union, Within};
+use crate::scope::{Agg, Over, SameKey, ScopeKey, Union, Within};
 use crate::types::{
-    Bind, Date, Decimal, Id, Json, LogicalType, NaiveDateTime, NotNull, Nullability, Nullable,
-    SqlType, Time, Timestamp, Uuid,
+    ArrayItem, Bind, Date, Decimal, Id, Json, LogicalType, NaiveDateTime, NotNull, Nullability,
+    Nullable, SqlType, Time, Timestamp, Uuid,
 };
 
 /// Something that renders as a SQL expression with a known scope, type and
@@ -293,6 +293,14 @@ macro_rules! values {
                 }
             }
             impl<X, T> Present<X, T> for $v {}
+            impl CaseValue for $v {
+                type Scope = ();
+                type Type = $t;
+                type Null = NotNull;
+                fn case_node(self) -> Node {
+                    Node::Bind(<$t as SqlType>::to_bind(&<$t>::from(self)))
+                }
+            }
             impl<X> Value<X, $t> for $v {
                 fn into_bind(self) -> Bind {
                     <$t as SqlType>::to_bind(&<$t>::from(self))
@@ -473,6 +481,34 @@ impl<C: Column> AssignExpr<C, Optional> for Option<C::Type> {
             Some(value) => value.to_bind(),
             None => Bind::Null(<C::Type as SqlType>::LOGICAL),
         })
+    }
+}
+
+/// The right-hand side of a NULL-safe comparison with expression `X`: what
+/// [`Operand`] accepts, or an `Option` of a value (`None` is SQL NULL). `W` is an
+/// inferred witness.
+#[doc(hidden)]
+pub trait NullSafe<X: IntoExpr, W> {
+    /// The scope of the resulting condition.
+    type Out;
+    #[doc(hidden)]
+    fn null_safe_node(self) -> Fragment;
+}
+
+impl<X: IntoExpr, V: Operand<X, X::Type>> NullSafe<X, Plain> for V {
+    type Out = V::Out;
+    fn null_safe_node(self) -> Fragment {
+        self.operand_node()
+    }
+}
+
+impl<X: IntoExpr, V: Value<X, X::Type>> NullSafe<X, Optional> for Option<V> {
+    type Out = X::Scope;
+    fn null_safe_node(self) -> Fragment {
+        Fragment(Node::Bind(match self {
+            Some(value) => value.into_bind(),
+            None => Bind::Null(<X::Type as SqlType>::LOGICAL),
+        }))
     }
 }
 
@@ -662,6 +698,29 @@ pub trait Compare: IntoExpr {
         Cond::from_node(Node::IsNotNull(Box::new(self.into_node())))
     }
 
+    /// `self IS DISTINCT FROM v`: like `ne`, but NULL is a value that equals NULL
+    /// and differs from everything else, so the result is never NULL. `v` is a
+    /// value, an expression, or an `Option` of a value (`None` is NULL). SQLite
+    /// renders `IS NOT`.
+    #[allow(clippy::wrong_self_convention)]
+    fn is_distinct_from<V: NullSafe<Self, W>, W>(self, v: V) -> Cond<V::Out> {
+        Cond::from_node(Node::Distinct {
+            left: Box::new(self.into_node()),
+            right: Box::new(v.null_safe_node().0),
+            negated: false,
+        })
+    }
+
+    /// `self IS NOT DISTINCT FROM v`: NULL-safe equality. SQLite renders `IS`.
+    #[allow(clippy::wrong_self_convention)]
+    fn is_not_distinct_from<V: NullSafe<Self, W>, W>(self, v: V) -> Cond<V::Out> {
+        Cond::from_node(Node::Distinct {
+            left: Box::new(self.into_node()),
+            right: Box::new(v.null_safe_node().0),
+            negated: true,
+        })
+    }
+
     /// Ascending order.
     fn asc(self) -> Sort<Self::Scope> {
         Sort {
@@ -689,37 +748,85 @@ pub trait Compare: IntoExpr {
 
 impl<X: IntoExpr> Compare for X {}
 
-/// Text matching, available on every text expression. All five are case-sensitive on
-/// both dialects except `ilike`.
+/// A `LIKE` pattern: text with the wildcards `%` and `_`, and optionally the
+/// character that escapes them. A `&str` or `String` is a pattern with no escape
+/// character.
+#[derive(Clone, Debug)]
+pub struct LikePattern {
+    text: String,
+    escape: Option<char>,
+}
+
+impl LikePattern {
+    /// A pattern; `%` and `_` are wildcards.
+    pub fn new(text: impl Into<String>) -> Self {
+        Self {
+            text: text.into(),
+            escape: None,
+        }
+    }
+
+    /// `ESCAPE 'c'`: a wildcard that follows `c` in the pattern is matched
+    /// literally.
+    #[must_use]
+    pub const fn escape(mut self, c: char) -> Self {
+        self.escape = Some(c);
+        self
+    }
+
+    fn node<X: IntoExpr>(self, expr: X, negated: bool, case_insensitive: bool) -> Node {
+        Node::Like {
+            expr: Box::new(expr.into_node()),
+            pattern: Box::new(Node::Bind(Bind::Text(self.text))),
+            negated,
+            case_insensitive,
+            escape: self.escape,
+        }
+    }
+}
+
+impl From<&str> for LikePattern {
+    fn from(text: &str) -> Self {
+        Self::new(text)
+    }
+}
+
+impl From<String> for LikePattern {
+    fn from(text: String) -> Self {
+        Self::new(text)
+    }
+}
+
+impl From<&String> for LikePattern {
+    fn from(text: &String) -> Self {
+        Self::new(text.as_str())
+    }
+}
+
+/// Text matching, available on every text expression. `like`, `not_like`,
+/// `contains`, `starts_with` and `ends_with` are case-sensitive on both dialects;
+/// `ilike` and `not_ilike` are not.
 pub trait Text: IntoExpr<Type = String> {
     /// `self LIKE pattern`; `%` and `_` are wildcards.
-    fn like(self, pattern: impl Into<String>) -> Cond<Self::Scope> {
-        Cond::from_node(Node::Like {
-            expr: Box::new(self.into_node()),
-            pattern: Box::new(Node::Bind(Bind::Text(pattern.into()))),
-            negated: false,
-            case_insensitive: false,
-        })
+    fn like(self, pattern: impl Into<LikePattern>) -> Cond<Self::Scope> {
+        Cond::from_node(pattern.into().node(self, false, false))
     }
 
     /// `self NOT LIKE pattern`.
-    fn not_like(self, pattern: impl Into<String>) -> Cond<Self::Scope> {
-        Cond::from_node(Node::Like {
-            expr: Box::new(self.into_node()),
-            pattern: Box::new(Node::Bind(Bind::Text(pattern.into()))),
-            negated: true,
-            case_insensitive: false,
-        })
+    fn not_like(self, pattern: impl Into<LikePattern>) -> Cond<Self::Scope> {
+        Cond::from_node(pattern.into().node(self, true, false))
     }
 
-    /// Case-insensitive `LIKE`, rendered as `lower(self) LIKE lower(pattern)`.
-    fn ilike(self, pattern: impl Into<String>) -> Cond<Self::Scope> {
-        Cond::from_node(Node::Like {
-            expr: Box::new(self.into_node()),
-            pattern: Box::new(Node::Bind(Bind::Text(pattern.into()))),
-            negated: false,
-            case_insensitive: true,
-        })
+    /// Case-insensitive `LIKE`: `ILIKE` on PostgreSQL, `lower(self) LIKE
+    /// lower(pattern)` on SQLite (which folds ASCII letters only).
+    fn ilike(self, pattern: impl Into<LikePattern>) -> Cond<Self::Scope> {
+        Cond::from_node(pattern.into().node(self, false, true))
+    }
+
+    /// Case-insensitive `NOT LIKE`: `NOT ILIKE` on PostgreSQL, `lower(self) NOT LIKE
+    /// lower(pattern)` on SQLite.
+    fn not_ilike(self, pattern: impl Into<LikePattern>) -> Cond<Self::Scope> {
+        Cond::from_node(pattern.into().node(self, true, true))
     }
 
     /// The text contains `literal` (no wildcards).
@@ -749,6 +856,415 @@ pub trait Text: IntoExpr<Type = String> {
 
 impl<X: IntoExpr<Type = String>> Text for X {}
 
+/// Naming a select-list entry, available on every expression.
+pub trait Alias: IntoExpr {
+    /// `self AS name` in a select list. The name is a column of a model — usually a
+    /// shape model written for the query's rows — of the expression's type, so it is
+    /// never a string; read it back in `order_by` with [`aliased`].
+    fn as_<C>(self, name: C) -> Expr<Self::Scope, Self::Type, Self::Null>
+    where
+        C: Column<Type = Self::Type>,
+    {
+        let _ = name;
+        Expr::from_node(Node::Aliased(Box::new(self.into_node()), C::NAME))
+    }
+}
+
+impl<X: IntoExpr> Alias for X {}
+
+/// The select-list entry that was named `name` with [`Alias::as_`], for `order_by`:
+/// `ORDER BY name`. It reads no table; a statement whose select list has no entry
+/// of that name is rejected by the database.
+pub fn aliased<C: Column>(name: C) -> Expr<(), C::Type, C::Null> {
+    let _ = name;
+    Expr::from_node(Node::AliasRef(C::NAME))
+}
+
+/// The value of the first arm of a [`case`]: an expression, or a plain value. It
+/// fixes the type of the whole `CASE`.
+#[diagnostic::on_unimplemented(
+    message = "`{Self}` cannot be the value of a `CASE` arm",
+    label = "expected an expression or a plain value; wrap other values in `val(..)`"
+)]
+#[doc(hidden)]
+pub trait CaseValue {
+    /// The tables the value reads.
+    type Scope;
+    /// The type of the `CASE`.
+    type Type: SqlType;
+    /// Whether the value can be NULL.
+    type Null: Nullability;
+    #[doc(hidden)]
+    fn case_node(self) -> Node;
+}
+
+impl<X: IntoExpr> CaseValue for X {
+    type Scope = X::Scope;
+    type Type = X::Type;
+    type Null = X::Null;
+    fn case_node(self) -> Node {
+        self.into_node()
+    }
+}
+
+/// A `CASE` with no arm yet; see [`case`].
+pub struct CaseStart(());
+
+/// `CASE WHEN …`: add arms with `when`, then finish with `otherwise` or `end`.
+///
+/// The first arm fixes the type; every later value must have it.
+#[must_use]
+pub const fn case() -> CaseStart {
+    CaseStart(())
+}
+
+impl CaseStart {
+    /// `WHEN cond THEN value`. The value is an expression or a plain value, and its
+    /// type is the type of the whole `CASE`.
+    pub fn when<C, V: CaseValue>(
+        self,
+        cond: Cond<C>,
+        value: V,
+    ) -> Case<(C, V::Scope), V::Type, V::Null> {
+        Case {
+            arms: vec![(cond.node, value.case_node())],
+            _marker: PhantomData,
+        }
+    }
+}
+
+/// A `CASE` with at least one arm, over scope `S`, of type `T`.
+#[must_use = "a CASE is finished with `otherwise(..)` or `end()`"]
+pub struct Case<S, T, N> {
+    arms: Vec<(Node, Node)>,
+    #[allow(clippy::type_complexity)]
+    _marker: PhantomData<fn() -> (S, T, N)>,
+}
+
+impl<S, T: SqlType, N: Nullability> Case<S, T, N> {
+    /// Another `WHEN cond THEN value`; arms are tried in the order written.
+    #[allow(clippy::type_complexity)]
+    pub fn when<C, V>(
+        mut self,
+        cond: Cond<C>,
+        value: V,
+    ) -> Case<(C, V::Out), T, <N as Nullability>::Or<V::Null>>
+    where
+        V: Operand<Expr<S, T, N>, T>,
+    {
+        self.arms.push((cond.node, value.operand_node().0));
+        Case {
+            arms: self.arms,
+            _marker: PhantomData,
+        }
+    }
+
+    /// `ELSE value END`: the value when no arm matches. The result is nullable only
+    /// if one of the values is.
+    #[allow(clippy::type_complexity)]
+    pub fn otherwise<V>(self, value: V) -> Expr<V::Out, T, <N as Nullability>::Or<V::Null>>
+    where
+        V: Operand<Expr<S, T, N>, T>,
+    {
+        Expr::from_node(Node::Case {
+            arms: self.arms,
+            otherwise: Some(Box::new(value.operand_node().0)),
+        })
+    }
+
+    /// `END` with no `ELSE`: NULL when no arm matches.
+    #[must_use]
+    pub fn end(self) -> Expr<S, T, Nullable> {
+        Expr::from_node(Node::Case {
+            arms: self.arms,
+            otherwise: None,
+        })
+    }
+}
+
+/// One piece of a [`concat`]: a text expression, or a `&str` / `String`.
+#[diagnostic::on_unimplemented(
+    message = "`{Self}` cannot be concatenated",
+    label = "expected a text expression, a `&str` or a `String`"
+)]
+#[doc(hidden)]
+pub trait ConcatPart {
+    /// The tables the piece reads.
+    type Scope;
+    /// Whether the piece can be NULL.
+    type Null: Nullability;
+    #[doc(hidden)]
+    fn part_node(self) -> Node;
+}
+
+impl<X: IntoExpr<Type = String>> ConcatPart for X {
+    type Scope = X::Scope;
+    type Null = X::Null;
+    fn part_node(self) -> Node {
+        self.into_node()
+    }
+}
+
+macro_rules! concat_literal {
+    ($($v:ty),+) => {
+        $(impl ConcatPart for $v {
+            type Scope = ();
+            type Null = NotNull;
+            fn part_node(self) -> Node {
+                Node::Bind(Bind::Text(String::from(self)))
+            }
+        })+
+    };
+}
+
+concat_literal!(&str, String, &String);
+
+/// The argument of [`concat`]: a tuple of two to six pieces.
+#[doc(hidden)]
+pub trait ConcatList {
+    /// The tables the pieces read.
+    type Scope;
+    /// NULL when any piece is.
+    type Null: Nullability;
+    #[doc(hidden)]
+    fn part_nodes(self, out: &mut Vec<Node>);
+}
+
+impl<A: ConcatPart, B: ConcatPart> ConcatList for (A, B) {
+    type Scope = (A::Scope, B::Scope);
+    type Null = <A::Null as Nullability>::Or<B::Null>;
+    fn part_nodes(self, out: &mut Vec<Node>) {
+        out.push(self.0.part_node());
+        out.push(self.1.part_node());
+    }
+}
+
+macro_rules! concat_tuple {
+    ($head:ident, $($tail:ident),+) => {
+        impl<$head: ConcatPart, $($tail: ConcatPart),+> ConcatList for ($head, $($tail),+) {
+            type Scope = ($head::Scope, <($($tail,)+) as ConcatList>::Scope);
+            type Null = <$head::Null as Nullability>::Or<<($($tail,)+) as ConcatList>::Null>;
+            #[allow(non_snake_case)]
+            fn part_nodes(self, out: &mut Vec<Node>) {
+                let ($head, $($tail),+) = self;
+                out.push($head.part_node());
+                ($($tail,)+).part_nodes(out);
+            }
+        }
+    };
+}
+
+concat_tuple!(A, B, C);
+concat_tuple!(A, B, C, D);
+concat_tuple!(A, B, C, D, E);
+concat_tuple!(A, B, C, D, E, F);
+
+/// `a || b || …`: the pieces joined into one text. A piece is a text expression or
+/// a `&str` / `String`; the result is NULL when any piece is (wrap a nullable piece
+/// in [`coalesce`] to avoid that).
+pub fn concat<L: ConcatList>(parts: L) -> Expr<L::Scope, String, L::Null> {
+    let mut nodes = Vec::new();
+    parts.part_nodes(&mut nodes);
+    let mut nodes = nodes.into_iter();
+    let first = nodes.next().unwrap_or(Node::Const(true));
+    Expr::from_node(nodes.fold(first, |acc, next| acc.binary(BinOp::Concat, next)))
+}
+
+/// An integer type: what the bitwise operators of [`Bits`] are defined for.
+#[doc(hidden)]
+pub trait Integer: SqlType {}
+impl Integer for i16 {}
+impl Integer for i32 {}
+impl Integer for i64 {}
+
+/// Bitwise operators, available on every integer expression. They are methods and
+/// not `&` / `|`, which combine conditions.
+pub trait Bits: IntoExpr
+where
+    Self::Type: Integer,
+{
+    /// `self & v`: the bits set in both.
+    #[allow(clippy::type_complexity)]
+    fn bit_and<V>(self, v: V) -> Expr<V::Out, Self::Type, <Self::Null as Nullability>::Or<V::Null>>
+    where
+        V: Operand<Self, Self::Type>,
+    {
+        Expr::from_node(self.into_node().binary(BinOp::BitAnd, v.operand_node().0))
+    }
+
+    /// `self | v`: the bits set in either.
+    #[allow(clippy::type_complexity)]
+    fn bit_or<V>(self, v: V) -> Expr<V::Out, Self::Type, <Self::Null as Nullability>::Or<V::Null>>
+    where
+        V: Operand<Self, Self::Type>,
+    {
+        Expr::from_node(self.into_node().binary(BinOp::BitOr, v.operand_node().0))
+    }
+
+    /// The bits set in exactly one of the two: `self # v` on PostgreSQL; SQLite has
+    /// no XOR operator and gets `(self | v) - (self & v)`.
+    #[allow(clippy::type_complexity)]
+    fn bit_xor<V>(self, v: V) -> Expr<V::Out, Self::Type, <Self::Null as Nullability>::Or<V::Null>>
+    where
+        V: Operand<Self, Self::Type>,
+    {
+        Expr::from_node(self.into_node().binary(BinOp::BitXor, v.operand_node().0))
+    }
+
+    /// `~self`: every bit flipped.
+    fn bit_not(self) -> Expr<Self::Scope, Self::Type, Self::Null> {
+        Expr::from_node(Node::BitNot(Box::new(self.into_node())))
+    }
+
+    /// `self << bits`. The count is an `i32` value or expression whatever the width
+    /// of `self`.
+    #[allow(clippy::type_complexity)]
+    fn shift_left<V>(
+        self,
+        bits: V,
+    ) -> Expr<V::Out, Self::Type, <Self::Null as Nullability>::Or<V::Null>>
+    where
+        V: Operand<Expr<Self::Scope, i32, Self::Null>, i32>,
+    {
+        Expr::from_node(
+            self.into_node()
+                .binary(BinOp::ShiftLeft, bits.operand_node().0),
+        )
+    }
+
+    /// `self >> bits`; the sign bit is kept (an arithmetic shift) on both dialects.
+    #[allow(clippy::type_complexity)]
+    fn shift_right<V>(
+        self,
+        bits: V,
+    ) -> Expr<V::Out, Self::Type, <Self::Null as Nullability>::Or<V::Null>>
+    where
+        V: Operand<Expr<Self::Scope, i32, Self::Null>, i32>,
+    {
+        Expr::from_node(
+            self.into_node()
+                .binary(BinOp::ShiftRight, bits.operand_node().0),
+        )
+    }
+}
+
+impl<X: IntoExpr> Bits for X where X::Type: Integer {}
+
+macro_rules! array_values {
+    ($([$($generics:tt)*] $v:ty => $t:ty, |$s:ident| $items:expr;)+) => {
+        $(
+            impl<X: IntoExpr<Type = Vec<$t>>, $($generics)*> Operand<X, Vec<$t>> for $v {
+                type Out = X::Scope;
+                type Null = NotNull;
+                fn operand_node(self) -> Fragment {
+                    let $s = self;
+                    let items: Vec<$t> = $items;
+                    Fragment(Node::Bind(items.to_bind()))
+                }
+            }
+            impl<X, Y, $($generics)*> Present<X, Y> for $v {}
+            impl<X, $($generics)*> Value<X, Vec<$t>> for $v {
+                fn into_bind(self) -> Bind {
+                    let $s = self;
+                    let items: Vec<$t> = $items;
+                    items.to_bind()
+                }
+            }
+        )+
+    };
+}
+
+// What an array column takes as a value: a `Vec`, a slice or an array of its
+// element type, and for text the same of `&str`.
+array_values! {
+    [T: ArrayItem] Vec<T> => T, |v| v;
+    [T: ArrayItem] &[T] => T, |v| v.to_vec();
+    [T: ArrayItem, const N: usize] [T; N] => T, |v| v.to_vec();
+    [] Vec<&str> => String, |v| v.into_iter().map(String::from).collect();
+    [] &[&str] => String, |v| v.iter().copied().map(String::from).collect();
+    [const N: usize] [&str; N] => String, |v| v.into_iter().map(String::from).collect();
+}
+
+/// An array type and its element: `Vec<T>` holds `T`.
+#[doc(hidden)]
+pub trait ArrayType: SqlType {
+    /// The element type.
+    type Item: SqlType;
+}
+
+impl<T: ArrayItem> ArrayType for Vec<T> {
+    type Item = T;
+}
+
+/// Array operators, available on every expression whose type is a `Vec<T>` array
+/// column. PostgreSQL only: on SQLite each is `Error::Unsupported`.
+pub trait Array: IntoExpr
+where
+    Self::Type: ArrayType,
+{
+    /// `self @> values`: the array holds every one of the values.
+    fn contains<V: Operand<Self, Self::Type>>(self, values: V) -> Cond<V::Out> {
+        Cond::from_node(
+            self.into_node()
+                .binary(BinOp::ArrayContains, values.operand_node().0),
+        )
+    }
+
+    /// `self && values`: the array holds at least one of the values.
+    fn overlaps<V: Operand<Self, Self::Type>>(self, values: V) -> Cond<V::Out> {
+        Cond::from_node(
+            self.into_node()
+                .binary(BinOp::ArrayOverlaps, values.operand_node().0),
+        )
+    }
+
+    /// `value = ANY(self)`: the value is an element of the array. The value is one
+    /// element, or an expression of the element type.
+    #[allow(clippy::type_complexity)]
+    fn any<V>(self, value: V) -> Cond<V::Out>
+    where
+        V: Operand<
+            Expr<Self::Scope, <Self::Type as ArrayType>::Item, Self::Null>,
+            <Self::Type as ArrayType>::Item,
+        >,
+    {
+        Cond::from_node(
+            value
+                .operand_node()
+                .0
+                .binary(BinOp::AnyOf, self.into_node()),
+        )
+    }
+}
+
+impl<X: IntoExpr> Array for X where X::Type: ArrayType {}
+
+/// A key type and the type it is stored as: `Id<M, K>` is stored as `K`.
+#[doc(hidden)]
+pub trait KeyType: SqlType {
+    /// The stored type.
+    type Raw: SqlType;
+}
+
+impl<M: 'static, K: SqlType> KeyType for Id<M, K> {
+    type Raw = K;
+}
+
+/// The stored value of a key, available on every `Id` expression.
+pub trait RawKey: IntoExpr
+where
+    Self::Type: KeyType,
+{
+    /// The key as its stored type — `i64` for an `Id<M>` — so that arithmetic,
+    /// `sum`, `avg` and the bitwise operators apply. The SQL is unchanged; only the
+    /// type the expression is checked with differs.
+    fn raw(self) -> Expr<Self::Scope, <Self::Type as KeyType>::Raw, Self::Null> {
+        Expr::from_node(self.into_node())
+    }
+}
+
+impl<X: IntoExpr> RawKey for X where X::Type: KeyType {}
+
 /// A bound value as an expression.
 #[allow(clippy::needless_pass_by_value)]
 pub fn val<T: SqlType>(value: T) -> Expr<(), T, NotNull> {
@@ -757,8 +1273,219 @@ pub fn val<T: SqlType>(value: T) -> Expr<(), T, NotNull> {
 
 /// `COUNT(*)`.
 #[must_use]
-pub fn count() -> Expr<(), i64, NotNull> {
+pub fn count() -> Expr<Agg<()>, i64, NotNull> {
     Expr::from_node(Node::CountStar)
+}
+
+/// One end of a window [`Frame`].
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Bound {
+    /// The first row of the partition.
+    UnboundedPreceding,
+    /// So many rows (or groups, or units of the ordering value) before the current row.
+    Preceding(u32),
+    /// The current row.
+    CurrentRow,
+    /// So many rows (or groups, or units of the ordering value) after the current row.
+    Following(u32),
+    /// The last row of the partition.
+    UnboundedFollowing,
+}
+
+impl Bound {
+    const fn ast(self) -> FrameBound {
+        match self {
+            Self::UnboundedPreceding => FrameBound::UnboundedPreceding,
+            Self::Preceding(n) => FrameBound::Preceding(n),
+            Self::CurrentRow => FrameBound::CurrentRow,
+            Self::Following(n) => FrameBound::Following(n),
+            Self::UnboundedFollowing => FrameBound::UnboundedFollowing,
+        }
+    }
+}
+
+/// The frame of a [`Window`]: which rows around the current one a window function
+/// sees. `BETWEEN start AND end`.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Frame {
+    unit: FrameUnit,
+    start: Bound,
+    end: Bound,
+}
+
+impl Frame {
+    /// `ROWS BETWEEN start AND end`: bounds count rows.
+    #[must_use]
+    pub const fn rows(start: Bound, end: Bound) -> Self {
+        Self {
+            unit: FrameUnit::Rows,
+            start,
+            end,
+        }
+    }
+
+    /// `RANGE BETWEEN start AND end`: bounds are distances in the ordering value;
+    /// rows that tie with the current row are in the frame together.
+    #[must_use]
+    pub const fn range(start: Bound, end: Bound) -> Self {
+        Self {
+            unit: FrameUnit::Range,
+            start,
+            end,
+        }
+    }
+
+    /// `GROUPS BETWEEN start AND end`: bounds count groups of tied rows.
+    #[must_use]
+    pub const fn groups(start: Bound, end: Bound) -> Self {
+        Self {
+            unit: FrameUnit::Groups,
+            start,
+            end,
+        }
+    }
+}
+
+/// The window of a window function, over the rows of a query with scope `S`:
+/// `OVER (PARTITION BY … ORDER BY … frame)`. `S` is inferred from the query the
+/// function is selected in.
+pub struct Window<S> {
+    ast: WindowAst,
+    _marker: PhantomData<fn() -> S>,
+}
+
+impl<S> Default for Window<S> {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
+impl<S> Clone for Window<S> {
+    fn clone(&self) -> Self {
+        Self {
+            ast: self.ast.clone(),
+            _marker: PhantomData,
+        }
+    }
+}
+
+impl<S> Window<S> {
+    /// The whole result as one partition, in no order: `OVER ()`.
+    #[must_use]
+    pub fn new() -> Self {
+        Self {
+            ast: WindowAst::default(),
+            _marker: PhantomData,
+        }
+    }
+
+    /// `PARTITION BY` one expression or a tuple of expressions.
+    #[must_use]
+    pub fn partition_by<X, I>(mut self, exprs: X) -> Self
+    where
+        X: crate::query::Projection<S, I>,
+    {
+        exprs.nodes(&mut self.ast.partition);
+        self
+    }
+
+    /// `ORDER BY` inside the window; takes what a query's `order_by` takes.
+    #[must_use]
+    pub fn order_by<O, I>(mut self, order: O) -> Self
+    where
+        O: IntoOrder<S, I>,
+    {
+        order.into_orders(&mut self.ast.order);
+        self
+    }
+
+    /// The frame. Without one the database's default applies: with an `ORDER BY`,
+    /// from the start of the partition through the current row and its ties.
+    #[must_use]
+    pub const fn frame(mut self, frame: Frame) -> Self {
+        self.ast.frame = Some((frame.unit, frame.start.ast(), frame.end.ast()));
+        self
+    }
+}
+
+fn over(func: Node, window: WindowAst) -> Node {
+    func.map_call(|call| Node::Over {
+        func: Box::new(call),
+        window: Box::new(window),
+    })
+}
+
+/// A window function that still needs its window: finish it with `over(..)`.
+#[must_use = "a window function needs `.over(Window::new()..)`"]
+pub struct WindowFn<A, T, N> {
+    node: Node,
+    #[allow(clippy::type_complexity)]
+    _marker: PhantomData<fn() -> (A, T, N)>,
+}
+
+impl<A, T, N> WindowFn<A, T, N> {
+    fn new(func: Func, args: Vec<Node>) -> Self {
+        Self {
+            node: Node::Func(func, args),
+            _marker: PhantomData,
+        }
+    }
+
+    /// `OVER (window)`.
+    #[must_use]
+    pub fn over<S, I>(self, window: Window<S>) -> Expr<Over<S>, T, N>
+    where
+        A: Within<S, I>,
+    {
+        Expr::from_node(over(self.node, window.ast))
+    }
+}
+
+/// `ROW_NUMBER()`: 1, 2, 3 … in the window's order.
+pub fn row_number() -> WindowFn<(), i64, NotNull> {
+    WindowFn::new(Func::RowNumber, Vec::new())
+}
+
+/// `RANK()`: ties share a rank and leave a gap after it.
+pub fn rank() -> WindowFn<(), i64, NotNull> {
+    WindowFn::new(Func::Rank, Vec::new())
+}
+
+/// `DENSE_RANK()`: ties share a rank, with no gaps.
+pub fn dense_rank() -> WindowFn<(), i64, NotNull> {
+    WindowFn::new(Func::DenseRank, Vec::new())
+}
+
+/// `LAG(expr)`: the value in the previous row of the window; NULL in the first.
+pub fn lag<X: IntoExpr>(expr: X) -> WindowFn<X::Scope, X::Type, Nullable> {
+    WindowFn::new(Func::Lag, vec![expr.into_node()])
+}
+
+/// `LEAD(expr)`: the value in the next row of the window; NULL in the last.
+pub fn lead<X: IntoExpr>(expr: X) -> WindowFn<X::Scope, X::Type, Nullable> {
+    WindowFn::new(Func::Lead, vec![expr.into_node()])
+}
+
+impl<A, T, N> Expr<Agg<A>, T, N> {
+    /// The aggregate as a window function: `agg OVER (window)`, one value per row
+    /// instead of one per group.
+    #[must_use]
+    pub fn over<S, I>(self, window: Window<S>) -> Expr<Over<S>, T, N>
+    where
+        A: Within<S, I>,
+    {
+        Expr::from_node(over(self.node, window.ast))
+    }
+
+    /// A conditional aggregate: `agg FILTER (WHERE cond)`, the aggregate over the
+    /// rows that satisfy `cond`.
+    #[must_use]
+    pub fn filter<C>(self, cond: Cond<C>) -> Expr<Agg<(A, C)>, T, N> {
+        Expr::from_node(self.node.map_call(|call| Node::Filter {
+            aggregate: Box::new(call),
+            cond: Box::new(cond.node),
+        }))
+    }
 }
 
 /// `COUNT(expr)`: the rows where `expr` is not NULL.

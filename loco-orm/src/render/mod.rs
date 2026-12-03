@@ -7,12 +7,12 @@ use sea_query::{QueryStatementBuilder, QueryStatementWriter};
 use sq::Alias;
 
 use crate::ast::{
-    BinOp, DeleteAst, Func, InsertAst, LockStrength, LockWait, Node, Nulls, SelectAst, SetOp,
-    Statement, UpdateAst,
+    BinOp, DeleteAst, FrameBound, FrameUnit, Func, InsertAst, LockStrength, LockWait, Node, Nulls,
+    SelectAst, SetOp, Statement, UpdateAst, WindowAst,
 };
 use crate::error::Dialect;
 use crate::error::{Error, Result};
-use crate::types::{Bind, LogicalType};
+use crate::types::{Bind, Element, LogicalType};
 
 pub mod ddl;
 
@@ -30,7 +30,8 @@ fn bind_to_value(bind: &Bind) -> Result<sq::Value> {
             LogicalType::Real => sq::Value::Float(None),
             LogicalType::Double => sq::Value::Double(None),
             LogicalType::Decimal => sq::Value::Decimal(None),
-            LogicalType::Text => sq::Value::String(None),
+            // An array is sent as text under a cast: see `bind_expr`.
+            LogicalType::Text | LogicalType::Array(_) => sq::Value::String(None),
             LogicalType::Bytes => sq::Value::Bytes(None),
             LogicalType::Timestamp => sq::Value::ChronoDateTimeUtc(None),
             LogicalType::NaiveDateTime => sq::Value::ChronoDateTime(None),
@@ -54,8 +55,77 @@ fn bind_to_value(bind: &Bind) -> Result<sq::Value> {
         Bind::Uuid(v) => sq::Value::Uuid(Some(*v)),
         Bind::Decimal(v) => sq::Value::Decimal(Some(*v)),
         Bind::Json(v) => sq::Value::Json(Some(Box::new(v.clone()))),
+        Bind::Array(_, items) => sq::Value::String(Some(array_literal(items)?)),
         Bind::Unencodable(message) => return Err(Error::Configuration(message.clone())),
     })
+}
+
+/// A bind as an expression. An array goes out as its text form under a cast,
+/// `CAST($1 AS integer[])`, so that no sea-query array value is ever built; SQLite
+/// has no arrays.
+fn bind_expr(bind: &Bind, dialect: Dialect) -> Result<sq::Expr> {
+    let value = sq::Expr::Value(bind_to_value(bind)?);
+    let (Bind::Array(element, _) | Bind::Null(LogicalType::Array(element))) = bind else {
+        return Ok(value);
+    };
+    if dialect != Dialect::Postgres {
+        return Err(unsupported("array columns", dialect));
+    }
+    let name = match element {
+        Element::Bool => "boolean[]",
+        Element::SmallInt => "smallint[]",
+        Element::Integer => "integer[]",
+        Element::BigInt => "bigint[]",
+        Element::Double => "double precision[]",
+        Element::Text => "text[]",
+        Element::Uuid => "uuid[]",
+    };
+    Ok(sq::Expr::FunctionCall(sq::Func::cast_as(
+        value,
+        Alias::new(name),
+    )))
+}
+
+/// PostgreSQL's text form of an array: `{1,2}`, `{"a","b \"quoted\""}`.
+fn array_literal(items: &[Bind]) -> Result<String> {
+    use std::fmt::Write as _;
+    let mut out = String::from("{");
+    for (n, item) in items.iter().enumerate() {
+        if n > 0 {
+            out.push(',');
+        }
+        // Writing to a `String` cannot fail.
+        let _ = match item {
+            Bind::Bool(v) => write!(out, "{}", if *v { 't' } else { 'f' }),
+            Bind::I16(v) => write!(out, "{v}"),
+            Bind::I32(v) => write!(out, "{v}"),
+            Bind::I64(v) => write!(out, "{v}"),
+            Bind::F64(v) if v.is_nan() => write!(out, "NaN"),
+            Bind::F64(v) if v.is_infinite() => {
+                write!(out, "{}Infinity", if *v < 0.0 { "-" } else { "" })
+            }
+            Bind::F64(v) => write!(out, "{v:?}"),
+            Bind::Uuid(v) => write!(out, "{}", v.hyphenated()),
+            Bind::Text(v) => {
+                out.push('"');
+                for c in v.chars() {
+                    if matches!(c, '"' | '\\') {
+                        out.push('\\');
+                    }
+                    out.push(c);
+                }
+                out.push('"');
+                Ok(())
+            }
+            other => {
+                return Err(Error::Configuration(format!(
+                    "{other:?} cannot be an array element"
+                )))
+            }
+        };
+    }
+    out.push('}');
+    Ok(out)
 }
 
 fn value_to_bind(value: sq::Value, dialect: Dialect) -> Result<Bind> {
@@ -109,14 +179,170 @@ fn call(name: &'static str, args: Vec<sq::Expr>) -> sq::Expr {
     sq::Expr::FunctionCall(sq::Func::cust(Alias::new(name)).args(args))
 }
 
+/// Custom SQL around rendered sub-expressions: each `?` of `template` is the next of
+/// `exprs`. A `?` must be followed by a space, a `)`, a `,` or the end of the
+/// template, and the template must hold exactly `exprs.len()` of them (sea-query
+/// indexes `exprs` by the placeholders it finds).
+fn tpl(template: &str, exprs: Vec<sq::Expr>, dialect: Dialect) -> sq::Expr {
+    debug_assert_eq!(template.matches('?').count(), exprs.len());
+    let text = match dialect {
+        Dialect::Sqlite => template.to_string(),
+        Dialect::Postgres => {
+            let mut out = String::with_capacity(template.len() + exprs.len());
+            let mut n = 0;
+            for c in template.chars() {
+                if c == '?' {
+                    n += 1;
+                    out.push('$');
+                    out.push_str(&n.to_string());
+                } else {
+                    out.push(c);
+                }
+            }
+            out
+        }
+    };
+    sq::Expr::cust_with_exprs(text, exprs)
+}
+
+/// An operand of a [`tpl`] template: anything but a column, value, function call or
+/// `CASE` gets parentheses, since the template is written without knowing it.
+fn atom(inner: sq::Expr, dialect: Dialect) -> sq::Expr {
+    match inner {
+        sq::Expr::Column(_)
+        | sq::Expr::Value(_)
+        | sq::Expr::FunctionCall(_)
+        | sq::Expr::Case(_) => inner,
+        other => tpl("(?)", vec![other], dialect),
+    }
+}
+
+/// `LIKE` and its relatives. PostgreSQL has `ILIKE`; SQLite folds both sides with
+/// `lower` (the driver turns `case_sensitive_like` on, so `LIKE` itself is exact).
+fn like(
+    mut left: sq::Expr,
+    mut right: sq::Expr,
+    negated: bool,
+    case_insensitive: bool,
+    escape: Option<char>,
+    dialect: Dialect,
+) -> sq::Expr {
+    let escape = escape.map(|c| text(&c.to_string()));
+    if case_insensitive && dialect == Dialect::Postgres {
+        let (left, right) = (atom(left, dialect), atom(right, dialect));
+        return match (negated, escape) {
+            (false, None) => tpl("? ILIKE ?", vec![left, right], dialect),
+            (true, None) => tpl("? NOT ILIKE ?", vec![left, right], dialect),
+            (false, Some(c)) => tpl("? ILIKE ? ESCAPE ?", vec![left, right, c], dialect),
+            (true, Some(c)) => tpl("? NOT ILIKE ? ESCAPE ?", vec![left, right, c], dialect),
+        };
+    }
+    if case_insensitive {
+        left = sq::Expr::FunctionCall(sq::Func::lower(left));
+        right = sq::Expr::FunctionCall(sq::Func::lower(right));
+    }
+    if let Some(c) = escape {
+        right = binary(right, sq::BinOper::Escape, c);
+    }
+    let op = if negated {
+        sq::BinOper::NotLike
+    } else {
+        sq::BinOper::Like
+    };
+    binary(left, op, right)
+}
+
+fn frame_bound(bound: FrameBound) -> String {
+    match bound {
+        FrameBound::UnboundedPreceding => "UNBOUNDED PRECEDING".to_string(),
+        FrameBound::Preceding(n) => format!("{n} PRECEDING"),
+        FrameBound::CurrentRow => "CURRENT ROW".to_string(),
+        FrameBound::Following(n) => format!("{n} FOLLOWING"),
+        FrameBound::UnboundedFollowing => "UNBOUNDED FOLLOWING".to_string(),
+    }
+}
+
+/// `func OVER (PARTITION BY … ORDER BY … frame)`. sea-query's own window support
+/// hangs off the select statement, so the clause is a [`tpl`] around the rendered
+/// function, partition keys and ordering terms.
+fn over(func: sq::Expr, window: &WindowAst, dialect: Dialect) -> Result<sq::Expr> {
+    let mut exprs = vec![func];
+    let mut clauses = Vec::new();
+    if !window.partition.is_empty() {
+        let mut keys = Vec::with_capacity(window.partition.len());
+        for key in &window.partition {
+            exprs.push(atom(expr(key, dialect)?, dialect));
+            keys.push("?");
+        }
+        clauses.push(format!("PARTITION BY {}", keys.join(", ")));
+    }
+    if !window.order.is_empty() {
+        let mut terms = Vec::with_capacity(window.order.len());
+        for term in &window.order {
+            exprs.push(atom(expr(&term.expr, dialect)?, dialect));
+            let direction = if term.desc { "DESC" } else { "ASC" };
+            terms.push(match term.nulls {
+                None => format!("? {direction}"),
+                Some(Nulls::First) => format!("? {direction} NULLS FIRST"),
+                Some(Nulls::Last) => format!("? {direction} NULLS LAST"),
+            });
+        }
+        clauses.push(format!("ORDER BY {}", terms.join(", ")));
+    }
+    if let Some((unit, start, end)) = window.frame {
+        // A frame runs forwards; the databases reject one that cannot.
+        if start == FrameBound::UnboundedFollowing || end == FrameBound::UnboundedPreceding {
+            return Err(Error::Configuration(
+                "a window frame cannot start at UNBOUNDED FOLLOWING or end at UNBOUNDED PRECEDING"
+                    .to_string(),
+            ));
+        }
+        let unit = match unit {
+            FrameUnit::Rows => "ROWS",
+            FrameUnit::Range => "RANGE",
+            FrameUnit::Groups => "GROUPS",
+        };
+        clauses.push(format!(
+            "{unit} BETWEEN {} AND {}",
+            frame_bound(start),
+            frame_bound(end)
+        ));
+    }
+    Ok(tpl(
+        &format!("? OVER ({})", clauses.join(" ")),
+        exprs,
+        dialect,
+    ))
+}
+
 // One arm per AST node.
 #[allow(clippy::too_many_lines)]
 fn expr(node: &Node, dialect: Dialect) -> Result<sq::Expr> {
     Ok(match node {
         Node::Column { table, column } => col(table, column),
-        Node::Bind(bind) => sq::Expr::Value(bind_to_value(bind)?),
+        Node::Bind(bind) => bind_expr(bind, dialect)?,
         Node::Const(true) => sq::Expr::cust("(1 = 1)"),
         Node::Const(false) => sq::Expr::cust("(1 = 0)"),
+        // SQLite has no XOR operator: the bits of either side less the bits of both.
+        Node::Binary(left, BinOp::BitXor, right) if dialect == Dialect::Sqlite => {
+            let (left, right) = (expr(left, dialect)?, expr(right, dialect)?);
+            binary(
+                binary(left.clone(), sq::BinOper::BitOr, right.clone()),
+                sq::BinOper::Sub,
+                binary(left, sq::BinOper::BitAnd, right),
+            )
+        }
+        Node::BitNot(inner) => tpl("~?", vec![atom(expr(inner, dialect)?, dialect)], dialect),
+        Node::Binary(_, BinOp::ArrayContains | BinOp::ArrayOverlaps | BinOp::AnyOf, _)
+            if dialect != Dialect::Postgres =>
+        {
+            return Err(unsupported("array operators", dialect));
+        }
+        Node::Binary(value, BinOp::AnyOf, array) => tpl(
+            "? = ANY(?)",
+            vec![atom(expr(value, dialect)?, dialect), expr(array, dialect)?],
+            dialect,
+        ),
         Node::Binary(left, op, right) => {
             let op = match op {
                 BinOp::Eq => sq::BinOper::Equal,
@@ -131,6 +357,15 @@ fn expr(node: &Node, dialect: Dialect) -> Result<sq::Expr> {
                 BinOp::Sub => sq::BinOper::Sub,
                 BinOp::Mul => sq::BinOper::Mul,
                 BinOp::Div => sq::BinOper::Div,
+                BinOp::Concat => sq::BinOper::Custom("||"),
+                BinOp::BitAnd => sq::BinOper::BitAnd,
+                BinOp::BitOr => sq::BinOper::BitOr,
+                BinOp::BitXor => sq::BinOper::Custom("#"),
+                BinOp::ShiftLeft => sq::BinOper::LShift,
+                BinOp::ShiftRight => sq::BinOper::RShift,
+                BinOp::ArrayContains => sq::BinOper::Custom("@>"),
+                BinOp::ArrayOverlaps => sq::BinOper::Custom("&&"),
+                BinOp::AnyOf => return Err(unsupported("array operators", dialect)),
             };
             binary(expr(left, dialect)?, op, expr(right, dialect)?)
         }
@@ -190,23 +425,15 @@ fn expr(node: &Node, dialect: Dialect) -> Result<sq::Expr> {
             pattern,
             negated,
             case_insensitive,
-        } => {
-            let mut left = expr(inner, dialect)?;
-            let mut right = expr(pattern, dialect)?;
-            if *case_insensitive {
-                left = sq::Expr::FunctionCall(sq::Func::lower(left));
-                right = sq::Expr::FunctionCall(sq::Func::lower(right));
-            }
-            binary(
-                left,
-                if *negated {
-                    sq::BinOper::NotLike
-                } else {
-                    sq::BinOper::Like
-                },
-                right,
-            )
-        }
+            escape,
+        } => like(
+            expr(inner, dialect)?,
+            expr(pattern, dialect)?,
+            *negated,
+            *case_insensitive,
+            *escape,
+            dialect,
+        ),
         // D56: these three never use LIKE, so they need no escaping and are
         // case-sensitive on both dialects.
         Node::Contains {
@@ -275,6 +502,38 @@ fn expr(node: &Node, dialect: Dialect) -> Result<sq::Expr> {
             };
             binary(tail, sq::BinOper::Equal, text(literal))
         }
+        Node::Distinct {
+            left,
+            right,
+            negated,
+        } => {
+            let (left, right) = (expr(left, dialect)?, expr(right, dialect)?);
+            match (dialect, *negated) {
+                // SQLite's `IS` and `IS NOT` compare any two values NULL-safely.
+                (Dialect::Sqlite, false) => binary(left, sq::BinOper::IsNot, right),
+                (Dialect::Sqlite, true) => binary(left, sq::BinOper::Is, right),
+                (Dialect::Postgres, false) => tpl(
+                    "? IS DISTINCT FROM ?",
+                    vec![atom(left, dialect), atom(right, dialect)],
+                    dialect,
+                ),
+                (Dialect::Postgres, true) => tpl(
+                    "? IS NOT DISTINCT FROM ?",
+                    vec![atom(left, dialect), atom(right, dialect)],
+                    dialect,
+                ),
+            }
+        }
+        Node::Case { arms, otherwise } => {
+            let mut case = sq::CaseStatement::new();
+            for (cond, value) in arms {
+                case = case.case(expr(cond, dialect)?, expr(value, dialect)?);
+            }
+            if let Some(value) = otherwise {
+                case = case.finally(expr(value, dialect)?);
+            }
+            sq::Expr::Case(Box::new(case))
+        }
         Node::Func(func, args) => {
             let mut rendered = Vec::with_capacity(args.len());
             for arg in args {
@@ -297,6 +556,11 @@ fn expr(node: &Node, dialect: Dialect) -> Result<sq::Expr> {
                 Func::Upper => sq::Func::upper(first()?),
                 Func::Length => sq::Func::cust(Alias::new("length")).arg(first()?),
                 Func::Abs => sq::Func::abs(first()?),
+                Func::RowNumber => sq::Func::cust(Alias::new("ROW_NUMBER")),
+                Func::Rank => sq::Func::cust(Alias::new("RANK")),
+                Func::DenseRank => sq::Func::cust(Alias::new("DENSE_RANK")),
+                Func::Lag => sq::Func::cust(Alias::new("LAG")).arg(first()?),
+                Func::Lead => sq::Func::cust(Alias::new("LEAD")).arg(first()?),
                 Func::Coalesce => {
                     let head = first()?;
                     let mut all = vec![head];
@@ -306,9 +570,16 @@ fn expr(node: &Node, dialect: Dialect) -> Result<sq::Expr> {
             };
             sq::Expr::FunctionCall(call)
         }
+        Node::Over { func, window } => over(expr(func, dialect)?, window, dialect)?,
+        Node::Filter { aggregate, cond } => tpl(
+            "? FILTER (WHERE ?)",
+            vec![expr(aggregate, dialect)?, expr(cond, dialect)?],
+            dialect,
+        ),
         Node::CountStar => sq::Expr::cust("COUNT(*)"),
         Node::Star => sq::Expr::cust("*"),
-        Node::Keyed(inner, _) => expr(inner, dialect)?,
+        Node::Keyed(inner, _) | Node::Aliased(inner, _) => expr(inner, dialect)?,
+        Node::AliasRef(name) => sq::Expr::col(Alias::new(*name)),
         Node::Key(n) => sq::Expr::col(Alias::new(format!("__k{n}"))),
         Node::Exists { query, negated } => {
             let exists = sq::Expr::exists(select_statement(query, dialect)?);
@@ -455,6 +726,9 @@ fn select_statement(ast: &SelectAst, dialect: Dialect) -> Result<sq::SelectState
             Node::Keyed(inner, n) => {
                 st.expr_as(expr(inner, dialect)?, Alias::new(format!("__k{n}")));
             }
+            Node::Aliased(inner, name) => {
+                st.expr_as(expr(inner, dialect)?, Alias::new(*name));
+            }
             other => {
                 st.expr(expr(other, dialect)?);
             }
@@ -566,12 +840,17 @@ pub fn insert(ast: &InsertAst, dialect: Dialect) -> Result<Statement> {
         st.or_default_values();
     } else {
         st.columns(ast.columns.iter().map(|c| Alias::new(*c)));
-        let mut values = Vec::with_capacity(ast.values.len());
-        for bind in &ast.values {
-            values.push(sq::Expr::Value(bind_to_value(bind)?));
+        for row in &ast.rows {
+            let mut values = Vec::with_capacity(row.len());
+            for bind in row {
+                values.push(bind_expr(bind, dialect)?);
+            }
+            st.values(values)
+                .map_err(|e| Error::Configuration(format!("cannot build INSERT: {e}")))?;
         }
-        st.values(values)
-            .map_err(|e| Error::Configuration(format!("cannot build INSERT: {e}")))?;
+    }
+    if ast.ignore_conflicts {
+        st.on_conflict(sq::OnConflict::new().do_nothing().to_owned());
     }
     if !ast.returning.is_empty() {
         st.returning(returning(&ast.returning));
@@ -738,15 +1017,39 @@ mod tests {
         let ins = InsertAst {
             table: "posts",
             columns: vec!["title"],
-            values: vec![Bind::Text("hi".into())],
+            rows: vec![vec![Bind::Text("hi".into())]],
+            ignore_conflicts: false,
             returning: vec!["id", "title"],
         };
         let empty = InsertAst {
             table: "posts",
             columns: vec![],
-            values: vec![],
+            rows: vec![],
+            ignore_conflicts: false,
             returning: vec!["id"],
         };
+        let many = InsertAst {
+            table: "posts",
+            columns: vec!["title", "views"],
+            rows: vec![
+                vec![Bind::Text("a".into()), Bind::I64(1)],
+                vec![Bind::Text("b".into()), Bind::I64(2)],
+            ],
+            ignore_conflicts: true,
+            returning: vec![],
+        };
+        for (dialect, expected) in [
+            (
+                Dialect::Sqlite,
+                r#"INSERT INTO "posts" ("title", "views") VALUES (?, ?), (?, ?) ON CONFLICT  DO NOTHING"#,
+            ),
+            (
+                Dialect::Postgres,
+                r#"INSERT INTO "posts" ("title", "views") VALUES ($1, $2), ($3, $4) ON CONFLICT  DO NOTHING"#,
+            ),
+        ] {
+            assert_eq!(sql(insert(&many, dialect)), expected);
+        }
         let upd = UpdateAst {
             table: "posts",
             sets: vec![("title", Node::Bind(Bind::Text("x".into())))],

@@ -2,8 +2,17 @@
 //!
 //! The setup creates `testing_parents`. Rails' `t.references :x, foreign_key:
 //! true` is loco-orm's `t.references("x_id", table)`, which always adds the
-//! foreign key and an index. `connection.foreign_keys` is a raw catalog read.
-use loco_orm_conformance::mig::Mig;
+//! foreign key and an index (D76.3); Rails' default of no foreign key is
+//! `.foreign_key(false)`. `connection.foreign_keys` is a raw catalog read.
+//!
+//! Not ported (GAPS-PP): `foreign_keys_can_be_created_in_one_query_when_index_is_not_added`
+//! counts statements, which loco-orm does not expose; the two `deferrable:
+//! :immediate` rows, because there is no `DEFERRABLE INITIALLY IMMEDIATE`; the
+//! two polymorphic `foreign_key: true` rows are compile-fail cases
+//! (`tests/ui/mig_migration__references_foreign_key__*`).
+use crate::catx;
+use loco_orm_conformance::mig::{Mig, Sym};
+use loco_orm_conformance::oracle::Dialect;
 use loco_orm_conformance::prelude::*;
 
 async fn setup() -> Mig {
@@ -16,6 +25,28 @@ async fn setup() -> Mig {
     .await
     .unwrap_or_else(|e| panic!("setup: {e}"));
     m
+}
+
+/// `t.references :other, index: { unique: true }` on `testing_parents`: the
+/// column and its unique index, without a foreign key.
+async fn add_other(m: &mut Mig) {
+    m.apply(|s| {
+        s.add_column("testing_parents", "other_id", |c| {
+            c.big_integer().null();
+        });
+        s.add_index("testing_parents", "other_id").unique();
+    })
+    .await
+    .unwrap_or_else(|e| panic!("other_id: {e}"));
+}
+
+/// `[from_table, to_table, column]` for every foreign key, sorted by column.
+async fn triples(m: &mut Mig, table: &str) -> Vec<(String, String, String)> {
+    let mut fks = m.catalog().foreign_keys(table).await;
+    fks.sort_by(|a, b| a.column.cmp(&b.column));
+    fks.into_iter()
+        .map(|f| (f.from_table, f.to_table, f.column))
+        .collect()
 }
 
 #[tokio::test]
@@ -36,6 +67,225 @@ async fn migration__references_foreign_key__test_foreign_keys_can_be_created_wit
 }
 
 #[tokio::test]
+async fn migration__references_foreign_key__test_no_foreign_key_is_created_by_default() {
+    let mut m = setup().await;
+    m.apply(|s| {
+        s.create_table("testings", |t| {
+            t.id();
+            t.references("testing_parent_id", "testing_parents")
+                .null()
+                .foreign_key(false);
+        });
+    })
+    .await
+    .unwrap_or_else(|e| panic!("create_table: {e}"));
+    check("L34", &triples(&mut m, "testings").await);
+}
+
+#[tokio::test]
+async fn migration__references_foreign_key__test_options_hash_can_be_passed() {
+    let mut m = setup().await;
+    add_other(&mut m).await;
+    m.apply(|s| {
+        s.create_table("testings", |t| {
+            t.id();
+            t.big_integer("testing_parent_id").null().index();
+            t.foreign_key("testing_parent_id", "testing_parents", "other_id");
+        });
+    })
+    .await
+    .unwrap_or_else(|e| panic!("create_table: {e}"));
+    let fks = m.catalog().foreign_keys("testings").await;
+    let fk = fks.iter().find(|k| k.to_table == "testing_parents");
+    check("L54", &fk.map(|f| f.primary_key.clone()));
+}
+
+#[tokio::test]
+async fn migration__references_foreign_key__test_to_table_option_can_be_passed() {
+    let mut m = setup().await;
+    m.apply(|s| {
+        s.create_table("testings", |t| {
+            t.id();
+            t.references("parent_id", "testing_parents").null();
+        });
+    })
+    .await
+    .unwrap_or_else(|e| panic!("create_table: {e}"));
+    check("L62", &triples(&mut m, "testings").await);
+}
+
+#[tokio::test]
+async fn migration__references_foreign_key__test_deferrable_false_option_can_be_passed() {
+    let mut m = setup().await;
+    m.apply(|s| {
+        s.create_table("testings", |t| {
+            t.id();
+            t.references("testing_parent_id", "testing_parents").null();
+        });
+    })
+    .await
+    .unwrap_or_else(|e| panic!("create_table: {e}"));
+    let fks: Vec<(String, String, String, bool)> = catx::foreign_keys(&mut m, "testings")
+        .await
+        .into_iter()
+        .map(|f| {
+            (
+                "testings".to_owned(),
+                f.to_table,
+                f.column,
+                f.deferrable.is_some(),
+            )
+        })
+        .collect();
+    check("L73", &fks);
+}
+
+#[tokio::test]
+async fn migration__references_foreign_key__test_deferrable_deferred_option_can_be_passed() {
+    // PostgreSQL only: a deferrable foreign key is an error on SQLite in loco-orm
+    if known_gap(Dialect::Sqlite, "sqlite-deferrable-fk") {
+        return;
+    }
+    let mut m = setup().await;
+    m.apply(|s| {
+        s.create_table("testings", |t| {
+            t.id();
+            t.references("testing_parent_id", "testing_parents")
+                .null()
+                .deferrable();
+        });
+    })
+    .await
+    .unwrap_or_else(|e| panic!("create_table: {e}"));
+    let fks: Vec<(String, String, String, Option<Sym>)> = catx::foreign_keys(&mut m, "testings")
+        .await
+        .into_iter()
+        .map(|f| {
+            (
+                "testings".to_owned(),
+                f.to_table,
+                f.column,
+                f.deferrable.as_deref().map(Sym::new),
+            )
+        })
+        .collect();
+    check("L93", &fks);
+}
+
+#[tokio::test]
+async fn migration__references_foreign_key__test_foreign_keys_can_be_created_while_changing_the_table(
+) {
+    let mut m = setup().await;
+    m.apply(|s| {
+        s.create_table("testings", |t| {
+            t.id();
+        });
+    })
+    .await
+    .unwrap_or_else(|e| panic!("create_table: {e}"));
+    m.apply(|s| {
+        s.change_table("testings", |t| {
+            t.references("testing_parent_id", "testing_parents").null();
+        });
+    })
+    .await
+    .unwrap_or_else(|e| panic!("change_table: {e}"));
+    let fks = m.catalog().foreign_keys("testings").await;
+    let fk = fks.first();
+    check("L139", &fk.map(|f| f.from_table.clone()));
+    check("L140", &fk.map(|f| f.to_table.clone()));
+}
+
+#[tokio::test]
+async fn migration__references_foreign_key__test_foreign_keys_are_not_added_by_default_when_changing_the_table(
+) {
+    let mut m = setup().await;
+    m.apply(|s| {
+        s.create_table("testings", |t| {
+            t.id();
+        });
+    })
+    .await
+    .unwrap_or_else(|e| panic!("create_table: {e}"));
+    m.apply(|s| {
+        s.change_table("testings", |t| {
+            t.references("testing_parent_id", "testing_parents")
+                .null()
+                .foreign_key(false);
+        });
+    })
+    .await
+    .unwrap_or_else(|e| panic!("change_table: {e}"));
+    check("L149", &triples(&mut m, "testings").await);
+}
+
+#[tokio::test]
+async fn migration__references_foreign_key__test_foreign_keys_accept_options_when_changing_the_table(
+) {
+    let mut m = setup().await;
+    add_other(&mut m).await;
+    m.apply(|s| {
+        s.create_table("testings", |t| {
+            t.id();
+        });
+    })
+    .await
+    .unwrap_or_else(|e| panic!("create_table: {e}"));
+    m.apply(|s| {
+        s.change_table("testings", |t| {
+            t.big_integer("testing_parent_id").null().index();
+            t.foreign_key("testing_parent_id", "testing_parents", "other_id");
+        });
+    })
+    .await
+    .unwrap_or_else(|e| panic!("change_table: {e}"));
+    let fks = m.catalog().foreign_keys("testings").await;
+    let fk = fks.iter().find(|k| k.to_table == "testing_parents");
+    check("L162", &fk.map(|f| f.primary_key.clone()));
+}
+
+/// `assert_difference "@connection.foreign_keys('testings').size", -1` around
+/// `step`, with the table `testings(testing_parent_id references testing_parents)`.
+async fn foreign_key_count_difference(
+    step: impl Fn(&mut loco_orm::migrate::Schema) + Send + Sync + 'static,
+) -> (Mig, i64) {
+    let mut m = setup().await;
+    m.apply(|s| {
+        s.create_table("testings", |t| {
+            t.id();
+            t.references("testing_parent_id", "testing_parents").null();
+        });
+    })
+    .await
+    .unwrap_or_else(|e| panic!("create_table: {e}"));
+    let before = i64::try_from(m.catalog().foreign_keys("testings").await.len())
+        .unwrap_or_else(|e| panic!("{e}"));
+    m.apply(step).await.unwrap_or_else(|e| panic!("step: {e}"));
+    let after = i64::try_from(m.catalog().foreign_keys("testings").await.len())
+        .unwrap_or_else(|e| panic!("{e}"));
+    (m, after - before)
+}
+
+#[tokio::test]
+async fn migration__references_foreign_key__test_foreign_key_column_can_be_removed() {
+    let (_m, difference) = foreign_key_count_difference(|s| {
+        s.remove_reference("testings", "testing_parent_id", "testing_parents")
+            .null();
+    })
+    .await;
+    check("L179", &difference);
+}
+
+#[tokio::test]
+async fn migration__references_foreign_key__test_removing_column_removes_foreign_key() {
+    let (_m, difference) = foreign_key_count_difference(|s| {
+        s.remove_column("testings", "testing_parent_id");
+    })
+    .await;
+    check("L189", &difference);
+}
+
+#[tokio::test]
 async fn migration__references_foreign_key__test_multiple_foreign_keys_can_be_added_to_the_same_table(
 ) {
     let mut m = setup().await;
@@ -49,11 +299,33 @@ async fn migration__references_foreign_key__test_multiple_foreign_keys_can_be_ad
     })
     .await
     .unwrap_or_else(|e| panic!("create_table: {e}"));
-    let mut fks = m.catalog().foreign_keys("testings").await;
-    fks.sort_by(|a, b| a.column.cmp(&b.column));
-    let definitions: Vec<(String, String, String)> = fks
-        .into_iter()
-        .map(|f| (f.from_table, f.to_table, f.column))
-        .collect();
-    check("L272", &definitions);
+    check("L272", &triples(&mut m, "testings").await);
+}
+
+#[tokio::test]
+async fn migration__references_foreign_key__test_multiple_foreign_keys_can_be_removed_to_the_selected_one(
+) {
+    let mut m = setup().await;
+    m.apply(|s| {
+        s.create_table("testings", |t| {
+            t.id();
+            t.references("parent1_id", "testing_parents").null();
+            t.references("parent2_id", "testing_parents").null();
+        });
+    })
+    .await
+    .unwrap_or_else(|e| panic!("create_table: {e}"));
+    let before = m.catalog().foreign_keys("testings").await.len();
+    m.apply(|s| {
+        s.remove_reference("testings", "parent1_id", "testing_parents")
+            .null();
+    })
+    .await
+    .unwrap_or_else(|e| panic!("remove_reference: {e}"));
+    let after = m.catalog().foreign_keys("testings").await.len();
+    check(
+        "L283",
+        &(i64::try_from(after).unwrap_or(0) - i64::try_from(before).unwrap_or(0)),
+    );
+    check("L290", &triples(&mut m, "testings").await);
 }
