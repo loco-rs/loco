@@ -30,3 +30,13 @@ async fn arel__visitors__postgres__test_nodes_matches_should_know_how_to_visit_c
     rows.expect("query");
     check_sql("L15", &sql);
 }
+
+#[tokio::test]
+async fn arel__visitors__postgres__test_nodes_doesnotmatch_should_know_how_to_visit_case_sensitive()
+{
+    let cx = Cx::arel().await;
+    let q = User::filter(User::name.not_like("foo%")).select(User::id);
+    let (rows, sql) = capture(q.all(cx.db())).await;
+    rows.expect("query");
+    check_sql("L15", &sql);
+}

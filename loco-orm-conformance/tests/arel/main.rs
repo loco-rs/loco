@@ -120,6 +120,6 @@ mod arel__visitors__mysql {}
 /// `arel/visitors/postgres_test.rb`: 38 manifest rows, 12 `port`.
 mod arel__visitors__postgres;
 /// `arel/visitors/sqlite_test.rb`: 7 manifest rows, 5 `port`.
-mod arel__visitors__sqlite {}
+mod arel__visitors__sqlite;
 /// `arel/visitors/to_sql_test.rb`: 131 manifest rows, 51 `port`.
 mod arel__visitors__to_sql;
