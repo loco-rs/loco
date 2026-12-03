@@ -11,7 +11,11 @@
 //! `PORTING.md` is the guide to writing a test.
 
 pub mod arel;
+/// Raw schema reflection for the migrations area (D66.1).
+pub mod catalog;
 pub mod db;
+/// The migrations-area harness: scratch database, steps, recorder projections.
+pub mod mig;
 pub mod oracle;
 pub mod ser;
 pub mod sql;

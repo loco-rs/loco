@@ -16,9 +16,9 @@ mod invertible_migration {}
 /// `migration_test.rb`: 92 manifest rows, 22 `port`.
 mod migration {}
 /// `migration/change_schema_test.rb`: 35 manifest rows, 23 `port`.
-mod migration__change_schema {}
+mod migration__change_schema;
 /// `migration/change_table_test.rb`: 51 manifest rows, 32 `port`.
-mod migration__change_table {}
+mod migration__change_table;
 /// `migration/check_constraint_test.rb`: 27 manifest rows, 10 `port`.
 mod migration__check_constraint {}
 /// `migration/column_attributes_test.rb`: 11 manifest rows, 10 `port`.
@@ -28,7 +28,7 @@ mod migration__column_positioning {}
 /// `migration/columns_test.rb`: 37 manifest rows, 29 `port`.
 mod migration__columns {}
 /// `migration/command_recorder_test.rb`: 101 manifest rows, 57 `port`.
-mod migration__command_recorder {}
+mod migration__command_recorder;
 /// `migration/compatibility_test.rb`: 60 manifest rows, 11 `port`.
 mod migration__compatibility {}
 /// `migration/create_join_table_test.rb`: 20 manifest rows, 19 `port`.
