@@ -23,6 +23,16 @@ How to write a port: see [PORTING.md](PORTING.md).
   `orm_conf_tpl_<schema hash>`, under an advisory lock. Each test process
   clones it once, as `orm_conf_p<pid>`, and each test runs inside a
   transaction that is rolled back.
+- **Migrations area** (`src/mig.rs`): schema-altering tests cannot share
+  that database or roll back, so `Mig::new()` gives each test a scratch
+  database. On SQLite it is a temp *file* (`loco-orm-mig-<pid>.db`), because
+  the raw catalog connection (`src/catalog.rs`) must see it; it is removed when
+  the test ends. On Postgres it is a *schema* `mig_p<pid>` in the `ORM_PG_URL`
+  database, dropped and recreated per test, with `search_path` pinned on both
+  connections. A schema is much cheaper than a template clone per test, and the
+  runner's `schema_migrations` lands in it too. Tests are serialised, so one
+  name per process is enough; a schema left by a dead process is dropped on the
+  next run.
 
 ## TODO
 

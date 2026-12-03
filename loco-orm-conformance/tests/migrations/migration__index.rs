@@ -33,13 +33,19 @@ async fn migration__index__test_add_index() {
     })
     .await
     .unwrap_or_else(|e| panic!("add_index: {e}"));
-    check("L238", &m.catalog().index_exists("testings", &["last_name"]).await);
+    check(
+        "L238",
+        &m.catalog().index_exists("testings", &["last_name"]).await,
+    );
     m.apply(|s| {
         s.remove_index("testings", "last_name");
     })
     .await
     .unwrap_or_else(|e| panic!("remove_index: {e}"));
-    check("L240", &m.catalog().index_exists("testings", &["last_name"]).await);
+    check(
+        "L240",
+        &m.catalog().index_exists("testings", &["last_name"]).await,
+    );
 
     // The rest of the Rails test only has to run without raising. `length:` and
     // `order:` have no loco-orm counterpart and are left out.

@@ -1,6 +1,7 @@
-//! Schema reflection for the migrations area (D66.1): Rails'
-//! `connection.columns` / `indexes` / `foreign_keys` / `table_exists?`, read with
-//! raw sqlx from the database catalog, never through the ORM under test.
+//! Schema reflection for the migrations area (D66.1).
+//!
+//! Rails' `connection.columns` / `indexes` / `foreign_keys` / `table_exists?`, read
+//! with raw sqlx from the database catalog, never through the ORM under test.
 //!
 //! The values are shaped as Rails returns them: `column.default` is the default as
 //! text with quotes and casts stripped (`'hello'::character varying` -> `hello`),
@@ -67,10 +68,8 @@ fn rails_default(raw: Option<String>) -> Option<String> {
     while let Some(inner) = s.strip_prefix('(').and_then(|x| x.strip_suffix(')')) {
         s = inner.trim();
     }
-    if let Some(at) = s.rfind("::") {
-        if !s[at..].contains('\'') {
-            s = &s[..at];
-        }
+    if let Some(at) = s.rfind("::").filter(|&at| !s[at..].contains('\'')) {
+        s = &s[..at];
     }
     if let Some(q) = s.strip_prefix('\'').and_then(|x| x.strip_suffix('\'')) {
         return Some(q.replace("''", "'"));
@@ -129,12 +128,19 @@ impl Catalog {
 
     /// `connection.columns(table).map(&:name)`.
     pub async fn column_names(&mut self, table: &str) -> Vec<String> {
-        self.columns(table).await.into_iter().map(|c| c.name).collect()
+        self.columns(table)
+            .await
+            .into_iter()
+            .map(|c| c.name)
+            .collect()
     }
 
     /// `connection.columns(table).find { |c| c.name == name }`.
     pub async fn column(&mut self, table: &str, name: &str) -> Option<Column> {
-        self.columns(table).await.into_iter().find(|c| c.name == name)
+        self.columns(table)
+            .await
+            .into_iter()
+            .find(|c| c.name == name)
     }
 
     /// `connection.indexes(table)`: secondary indexes, without the primary key's.
@@ -199,10 +205,12 @@ impl Catalog {
 
     /// `connection.index_exists?(table, columns)`.
     pub async fn index_exists(&mut self, table: &str, columns: &[&str]) -> bool {
-        self.indexes(table)
-            .await
-            .iter()
-            .any(|i| i.columns.iter().map(String::as_str).eq(columns.iter().copied()))
+        self.indexes(table).await.iter().any(|i| {
+            i.columns
+                .iter()
+                .map(String::as_str)
+                .eq(columns.iter().copied())
+        })
     }
 
     /// `connection.foreign_keys(table)` (single-column keys).
@@ -258,19 +266,23 @@ impl Catalog {
     /// When the catalog query fails.
     pub async fn table_exists(&mut self, table: &str) -> bool {
         let n: i64 = match self {
-            Self::Sqlite(c) => sqlx::query_scalar(
-                "SELECT count(*) FROM sqlite_master WHERE type = 'table' AND name = ?",
-            )
-            .bind(table)
-            .fetch_one(c)
-            .await,
-            Self::Postgres(c) => sqlx::query_scalar(
-                "SELECT count(*) FROM information_schema.tables \
+            Self::Sqlite(c) => {
+                sqlx::query_scalar(
+                    "SELECT count(*) FROM sqlite_master WHERE type = 'table' AND name = ?",
+                )
+                .bind(table)
+                .fetch_one(c)
+                .await
+            }
+            Self::Postgres(c) => {
+                sqlx::query_scalar(
+                    "SELECT count(*) FROM information_schema.tables \
                  WHERE table_schema = current_schema() AND table_name = $1",
-            )
-            .bind(table)
-            .fetch_one(c)
-            .await,
+                )
+                .bind(table)
+                .fetch_one(c)
+                .await
+            }
         }
         .unwrap_or_else(|e| fail("table_exists", &e));
         n > 0

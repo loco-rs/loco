@@ -4,6 +4,7 @@
 //! `connection.columns(:testings)` is the raw catalog read in `catalog.rs`.
 //! loco-orm columns are NOT NULL unless `.null()` (Rails' are nullable), and
 //! `create_table` adds no implicit `id` (§10.2): the ports spell out both.
+use loco_orm_conformance::catalog::Column;
 use loco_orm_conformance::mig::Mig;
 use loco_orm_conformance::prelude::*;
 
@@ -41,8 +42,8 @@ async fn migration__change_schema__test_create_table_with_defaults() {
     let find = |name: &str| columns.iter().find(|c| c.name == name);
     check("L72", &find("one").and_then(|c| c.default.clone()));
     // `two.fetch_cast_type(connection).deserialize(two.default)`
-    check("L73", &find("two").and_then(|c| c.default_bool()));
-    check("L74", &find("three").and_then(|c| c.default_bool()));
+    check("L73", &find("two").and_then(Column::default_bool));
+    check("L74", &find("three").and_then(Column::default_bool));
     check("L75", &find("four").and_then(|c| c.default.clone()));
     check("L76", &find("five").and_then(|c| c.default.clone()));
 }

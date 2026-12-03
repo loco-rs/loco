@@ -1,6 +1,7 @@
-//! Migrations-area harness: a scratch database per test, cumulative migration
-//! steps, and the projections that put loco-orm's recorded operations into the
-//! shape Rails' command recorder and migrator record.
+//! Migrations-area harness: a scratch database per test.
+//!
+//! Also cumulative migration steps, and the projections that put loco-orm's
+//! recorded operations into the shape Rails' command recorder and migrator record.
 //!
 //! A migrations test changes the schema, so it cannot share [`Cx`]'s database or
 //! roll back inside its transaction (DDL autocommits on SQLite's rebuilds, and
@@ -58,7 +59,7 @@ pub struct Mig {
     steps: Vec<Step>,
     file: Option<std::path::PathBuf>,
     // Dropped last: ends the oracle and hands back the test lock.
-    _cx: Cx,
+    cx: Cx,
 }
 
 impl std::fmt::Debug for Mig {
@@ -121,14 +122,14 @@ impl Mig {
             catalog,
             steps: Vec::new(),
             file,
-            _cx: cx,
+            cx,
         }
     }
 
     /// The dialect of this run.
     #[must_use]
     pub const fn dialect(&self) -> Dialect {
-        self._cx.dialect()
+        self.cx.dialect()
     }
 
     /// The scratch database.
@@ -270,14 +271,13 @@ impl Ser for Sym {
 }
 
 /// A recorded operation as Rails' recorder lists it: `[:verb, [args…], block]`.
+///
 /// loco-orm describes an operation as `"verb table"` or `"verb table.column"`; the
 /// target's parts become the symbol arguments. loco-orm records no block, so the
 /// block slot is `nil`.
 #[must_use]
 pub fn command(description: &str) -> Value {
-    let (verb, target) = description
-        .split_once(' ')
-        .unwrap_or((description, ""));
+    let (verb, target) = description.split_once(' ').unwrap_or((description, ""));
     let args: Vec<Value> = target
         .split('.')
         .filter(|p| !p.is_empty())
@@ -286,8 +286,9 @@ pub fn command(description: &str) -> Value {
     json!([Sym::new(verb).ser(), args, Value::Null])
 }
 
-/// Rails' `Minitest::Mock` for `change_table` (D66 addendum): each `expect
-/// :verb, nil, [:table, :name…]` is the operation loco-orm records for it, and
+/// Rails' `Minitest::Mock` for `change_table` (D66 addendum).
+///
+/// Each `expect :verb, nil, [:table, :name…]` is the operation loco-orm records for it, and
 /// `verify` is true when the recorded list is exactly the expected one.
 #[derive(Debug, Default)]
 pub struct Mock {
@@ -322,7 +323,10 @@ impl Mock {
 
 /// What `change_table(table, f)` records.
 #[must_use]
-pub fn change_table(table: &str, f: impl FnOnce(&mut loco_orm::migrate::TableBuilder)) -> Vec<String> {
+pub fn change_table(
+    table: &str,
+    f: impl FnOnce(&mut loco_orm::migrate::TableBuilder),
+) -> Vec<String> {
     let mut s = Schema::new();
     s.change_table(table, f);
     s.operations()

@@ -36,8 +36,8 @@ async fn migration__references_foreign_key__test_foreign_keys_can_be_created_wit
 }
 
 #[tokio::test]
-async fn migration__references_foreign_key__test_multiple_foreign_keys_can_be_added_to_the_same_table()
-{
+async fn migration__references_foreign_key__test_multiple_foreign_keys_can_be_added_to_the_same_table(
+) {
     let mut m = setup().await;
     m.apply(|s| {
         s.create_table("testings", |t| {

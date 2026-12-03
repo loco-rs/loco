@@ -85,6 +85,34 @@ An entry that no longer holds is a failure, not a silent pass.
   example, `sum_field_with_conditions` checks the value but not the SQL,
   because loco-orm has no raw SQL conditions.
 
+## Worked examples: migrations
+
+A schema-changing test starts with `let mut m = Mig::new().await;` (`src/mig.rs`)
+instead of `Cx::new`. `m.apply(|s| …)` runs one migration step on a scratch
+database, and `m.catalog()` reads the schema back with raw sqlx
+(`src/catalog.rs`, D66.1). A test that only records operations uses `Cx::new(&[])`
+and `loco_orm::migrate::Schema` directly. Compile-fail rows go in
+`tests/ui/mig_<manifest id>.rs` (`tests/ui.rs`).
+
+- `migration__change_schema__test_create_table_with_defaults`: loco-orm columns
+  are NOT NULL and `create_table` adds no `id`. Write `t.id()` and `.null()`, or
+  the table is not Rails' table.
+- `migration__change_table__test_index_creates_index_with_options`: the
+  `Minitest::Mock` is the recorded op list (`mig::Mock`). An index is described
+  by its *name* (`add_index delete_me.uq_delete_me_bar`), not by its columns.
+- `migration__command_recorder__test_invert_create_table`: an inverted op keeps
+  the original target, and `mig::command` turns `"drop_table x"` into
+  `[:drop_table, [:x], nil]`. Rows that need the inverse's arguments are gaps.
+- `migration__columns__test_rename_column_preserves_default_value_not_null`:
+  `column.default` is text without quotes or a cast. `catalog::Column::default`
+  strips them; a boolean default goes through `default_bool()`.
+- `migration__foreign_key__test_add_foreign_key_inferes_column`: loco-orm's
+  `references` always adds a foreign key. Where Rails' setup has none, write
+  `big_integer(..).index()`, or the test sees two keys.
+- `migrator__test_migrator_one_down`: the `sensors` log is the runner's
+  `Vec<Applied>` (`mig::calls`). `apply` keeps a cumulative list, because the
+  SQLite rebuild replays every earlier migration.
+
 ## Running
 
 ```sh

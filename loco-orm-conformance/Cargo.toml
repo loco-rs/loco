@@ -22,3 +22,7 @@ tracing-core = "0.1"
 chrono = "0.4.45"
 rust_decimal = "1.43"
 base64 = "0.22"
+
+[dev-dependencies]
+# Compile-fail rows (tests/ui.rs).
+trybuild = "1.0.126"
