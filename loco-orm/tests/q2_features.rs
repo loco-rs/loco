@@ -399,6 +399,101 @@ async fn bare_union_checks(db: &Db) -> Result<()> {
     Ok(())
 }
 
+// -- 5: common tables: no column list when the select names its columns; UNION -----
+
+/// Common table: the cheap items, under the names the select already gives.
+#[model(table = "q2_cheap")]
+pub struct Cheap {
+    #[key]
+    pub id: Id<Item>,
+    pub name: String,
+}
+
+/// Common table: an item and what it costs, a name the select does not give.
+#[model(table = "q2_priced")]
+pub struct Priced {
+    #[key]
+    pub id: Id<Item>,
+    pub cost: i32,
+}
+
+/// Common table: an item and the item above it.
+#[model(table = "q2_lineage")]
+pub struct Lineage {
+    #[key]
+    pub id: Id<Item>,
+    pub parent_id: Option<Id<Item>>,
+}
+
+fn lineage_of(name: &str) -> Query<Lineage> {
+    Query::<Lineage>::recursive_cte_distinct(
+        Item::filter(Item::name.eq(name)).select((Item::id, Item::parent_id)),
+        |line| {
+            line.join_on::<Item, _, _>(Lineage::parent_id.eq(Item::id))
+                .select((Item::id, Item::parent_id))
+        },
+    )
+}
+
+#[test]
+fn common_table_snapshots() {
+    snap(
+        "the select names the columns: no column list",
+        |d| {
+            Query::<Cheap>::cte(Item::filter(Item::price.lt(60)).select((Item::id, Item::name)))
+                .to_sql(d)
+        },
+        r#"WITH "q2_cheap" AS (SELECT "q2_items"."id", "q2_items"."name" FROM "q2_items" WHERE "q2_items"."price" < ?) SELECT "q2_cheap"."id", "q2_cheap"."name" FROM "q2_cheap""#,
+        r#"WITH "q2_cheap" AS (SELECT "q2_items"."id", "q2_items"."name" FROM "q2_items" WHERE "q2_items"."price" < $1) SELECT "q2_cheap"."id", "q2_cheap"."name" FROM "q2_cheap""#,
+    );
+    snap(
+        "another name: the column list renames",
+        |d| Query::<Priced>::cte(Item::query().select((Item::id, Item::price))).to_sql(d),
+        r#"WITH "q2_priced" ("id", "cost") AS (SELECT "q2_items"."id", "q2_items"."price" FROM "q2_items") SELECT "q2_priced"."id", "q2_priced"."cost" FROM "q2_priced""#,
+        r#"WITH "q2_priced" ("id", "cost") AS (SELECT "q2_items"."id", "q2_items"."price" FROM "q2_items") SELECT "q2_priced"."id", "q2_priced"."cost" FROM "q2_priced""#,
+    );
+    snap(
+        "an alias gives the name: no column list",
+        |d| {
+            Query::<Priced>::cte(Item::query().select((Item::id, Item::price.as_(Priced::cost))))
+                .to_sql(d)
+        },
+        r#"WITH "q2_priced" AS (SELECT "q2_items"."id", "q2_items"."price" AS "cost" FROM "q2_items") SELECT "q2_priced"."id", "q2_priced"."cost" FROM "q2_priced""#,
+        r#"WITH "q2_priced" AS (SELECT "q2_items"."id", "q2_items"."price" AS "cost" FROM "q2_items") SELECT "q2_priced"."id", "q2_priced"."cost" FROM "q2_priced""#,
+    );
+    snap(
+        "recursive, duplicates dropped",
+        |d| lineage_of("Sencha").to_sql(d),
+        r#"WITH RECURSIVE "q2_lineage" AS (SELECT "q2_items"."id", "q2_items"."parent_id" FROM "q2_items" WHERE "q2_items"."name" = ? UNION SELECT "q2_items"."id", "q2_items"."parent_id" FROM "q2_lineage" INNER JOIN "q2_items" ON "q2_lineage"."parent_id" = "q2_items"."id") SELECT "q2_lineage"."id", "q2_lineage"."parent_id" FROM "q2_lineage""#,
+        r#"WITH RECURSIVE "q2_lineage" AS (SELECT "q2_items"."id", "q2_items"."parent_id" FROM "q2_items" WHERE "q2_items"."name" = $1 UNION (SELECT "q2_items"."id", "q2_items"."parent_id" FROM "q2_lineage" INNER JOIN "q2_items" ON "q2_lineage"."parent_id" = "q2_items"."id")) SELECT "q2_lineage"."id", "q2_lineage"."parent_id" FROM "q2_lineage""#,
+    );
+}
+
+async fn common_table_checks(db: &Db) -> Result<()> {
+    let cheap =
+        Query::<Cheap>::cte(Item::filter(Item::price.lt(60)).select((Item::id, Item::name)));
+    let mut found: Vec<String> = cheap.all(db).await?.into_iter().map(|c| c.name).collect();
+    found.sort();
+    assert_eq!(found, ["Green tea", "Tea"]);
+    let priced =
+        Query::<Priced>::cte(Item::query().select((Item::id, Item::price.as_(Priced::cost))));
+    assert_eq!(priced.filter(Priced::cost.gt(60)).count(db).await?, 2);
+    // Sencha, its parent and its grandparent.
+    let line = lineage_of("Sencha");
+    assert_eq!(line.clone().count(db).await?, 3);
+    let above = Item::query()
+        .with_cte(&line)
+        .join_on::<Lineage, _, _>(Lineage::id.eq(Item::id));
+    let above: Vec<String> = above.order_by(Item::id).select(Item::name).all(db).await?;
+    assert_eq!(above, ["Tea", "Green tea", "Sencha"]);
+    // The common table read by name inside a subquery, defined on the statement.
+    let within = Item::query()
+        .with_cte(&line)
+        .filter(Item::id.in_query(Lineage::query().select(Lineage::id)));
+    assert_eq!(names(within, db).await?, ["Tea", "Green tea", "Sencha"]);
+    Ok(())
+}
+
 // -- both dialects ---------------------------------------------------------------
 
 async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
@@ -408,6 +503,7 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
     guide_case_of(db).await?;
     avg_math_checks(db).await?;
     bare_union_checks(db).await?;
+    common_table_checks(db).await?;
     Ok(())
 }
 

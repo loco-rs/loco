@@ -2,7 +2,9 @@
 //! Rails records the node alone, so a port puts it in a query and the oracle
 //! matches the fragment inside the captured statement.
 
-use loco_orm_conformance::arel::{name_does_not_match, name_matches, Product, User};
+use loco_orm_conformance::arel::{
+    name_does_not_match, name_matches, Bar, Expr1, Foo, Product, User,
+};
 use loco_orm_conformance::prelude::*;
 
 #[tokio::test]
@@ -398,6 +400,28 @@ async fn arel__visitors__to_sql__test_the_to_sql_visitor_nodes_case_can_be_chain
 {
     let cx = Cx::arel().await;
     let q = User::query().select(case_of(User::name).when("foo", "bar").otherwise("baz"));
+    let (rows, sql) = capture(q.all(cx.db())).await;
+    rows.expect("query");
+    check_sql("L18", &sql);
+}
+
+#[tokio::test]
+async fn arel__visitors__to_sql__test_the_to_sql_visitor_nodes_with_handles_cte_nodes() {
+    let cx = Cx::arel().await;
+    let q =
+        Query::<Expr1>::cte(Bar::query().select((Bar::id, Bar::score))).filter(Expr1::score.gt(5));
+    let (rows, sql) = capture(q.all(cx.db())).await;
+    rows.expect("query");
+    check_sql("L18", &sql);
+}
+
+#[tokio::test]
+async fn arel__visitors__to_sql__test_the_to_sql_visitor_nodes_cte_handles_ctes_with_no_materialized_modifier(
+) {
+    let cx = Cx::arel().await;
+    // Arel compiles the bare node; a common table only exists inside a statement,
+    // so the recorded text is the `WITH` entry of this one.
+    let q = Query::<Foo>::cte(Bar::query().select((Bar::id, Bar::score)));
     let (rows, sql) = capture(q.all(cx.db())).await;
     rows.expect("query");
     check_sql("L18", &sql);

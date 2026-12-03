@@ -1609,3 +1609,43 @@ dialect = "postgres"
 reason = "star-vs-columns+redundant-parentheses+bind-vs-literal"
 rails = '( SELECT * FROM "users" WHERE "users"."age" < 18 UNION ALL SELECT * FROM "users" WHERE "users"."age" > 99 )'
 loco = 'SELECT "users"."id", "users"."name", "users"."bool", "users"."created_at", "users"."karma", "users"."income", "users"."first_name", "users"."last_name", "users"."age" FROM "users" WHERE "users"."age" < $1 UNION ALL (SELECT "users"."id", "users"."name", "users"."bool", "users"."created_at", "users"."karma", "users"."income", "users"."first_name", "users"."last_name", "users"."age" FROM "users" WHERE "users"."age" > $2)'
+
+[[equivalent]]
+test = "arel__select_manager__test_with_should_support_basic_with"
+key = "L328"
+dialect = "all"
+reason = "star-vs-columns+bind-vs-literal"
+rails = 'WITH "users_top" AS (SELECT "users"."id" FROM "users" WHERE "users"."karma" > 100) SELECT * FROM "comments" WHERE "comments"."author_id" IN (SELECT "users_top"."id" FROM "users_top")'
+loco = 'WITH "users_top" AS (SELECT "users"."id" FROM "users" WHERE "users"."karma" > ?) SELECT "comments"."id", "comments"."parent_id", "comments"."author_id" FROM "comments" WHERE "comments"."author_id" IN (SELECT "users_top"."id" FROM "users_top")'
+
+[[equivalent]]
+test = "arel__select_manager__test_with_should_support_with_recursive"
+key = "L354"
+dialect = "sqlite"
+reason = "star-vs-columns+bind-vs-literal"
+rails = 'WITH RECURSIVE "replies" AS ( SELECT "comments"."id", "comments"."parent_id" FROM "comments" WHERE "comments"."id" = 42 UNION SELECT "comments"."id", "comments"."parent_id" FROM "comments" INNER JOIN "replies" ON "comments"."parent_id" = "replies"."id" ) SELECT * FROM "replies"'
+loco = 'WITH RECURSIVE "replies" AS (SELECT "comments"."id", "comments"."parent_id" FROM "comments" WHERE "comments"."id" = ? UNION SELECT "comments"."id", "comments"."parent_id" FROM "comments" INNER JOIN "replies" ON "comments"."parent_id" = "replies"."id") SELECT "replies"."id", "replies"."parent_id" FROM "replies"'
+
+[[equivalent]]
+test = "arel__select_manager__test_with_should_support_with_recursive"
+key = "L354"
+dialect = "postgres"
+reason = "star-vs-columns+bind-vs-literal+redundant-parentheses"
+rails = 'WITH RECURSIVE "replies" AS ( SELECT "comments"."id", "comments"."parent_id" FROM "comments" WHERE "comments"."id" = 42 UNION SELECT "comments"."id", "comments"."parent_id" FROM "comments" INNER JOIN "replies" ON "comments"."parent_id" = "replies"."id" ) SELECT * FROM "replies"'
+loco = 'WITH RECURSIVE "replies" AS (SELECT "comments"."id", "comments"."parent_id" FROM "comments" WHERE "comments"."id" = $1 UNION (SELECT "comments"."id", "comments"."parent_id" FROM "comments" INNER JOIN "replies" ON "comments"."parent_id" = "replies"."id")) SELECT "replies"."id", "replies"."parent_id" FROM "replies"'
+
+[[equivalent]]
+test = "arel__visitors__to_sql__test_the_to_sql_visitor_nodes_with_handles_cte_nodes"
+key = "L18"
+dialect = "all"
+reason = "star-vs-columns+bind-vs-literal"
+rails = 'WITH "expr1" AS (SELECT * FROM "bar") SELECT * FROM "expr1" WHERE "expr1"."score" > 5'
+loco = 'WITH "expr1" AS (SELECT "bar"."id", "bar"."score" FROM "bar") SELECT "expr1"."id", "expr1"."score" FROM "expr1" WHERE "expr1"."score" > ?'
+
+[[equivalent]]
+test = "arel__visitors__to_sql__test_the_to_sql_visitor_nodes_cte_handles_ctes_with_no_materialized_modifier"
+key = "L18"
+dialect = "all"
+reason = "star-vs-columns"
+rails = '"foo" AS (SELECT * FROM "bar")'
+loco = 'WITH "foo" AS (SELECT "bar"."id", "bar"."score" FROM "bar") SELECT "foo"."id", "foo"."score" FROM "foo"'

@@ -1265,6 +1265,45 @@ let authors = Author::query()
 # Ok(()) }
 ```
 
+`recursive_cte_distinct` is the same with `UNION` in place of `UNION ALL`: a row
+the table already holds is not added again, which is what ends a walk over data
+that loops back on itself.
+
+```rust
+# use loco_orm::prelude::*;
+# #[model(table = "items")]
+# pub struct Item { pub id: Id<Item>, pub parent_id: Option<Id<Item>>, pub name: String }
+#[model(table = "lineage")]
+pub struct Lineage {
+    #[key]
+    pub id: Id<Item>,
+    pub parent_id: Option<Id<Item>>,
+}
+
+# async fn run(db: &Db) -> Result<()> {
+// An item and everything above it.
+let line = Query::<Lineage>::recursive_cte_distinct(
+    Item::filter(Item::name.eq("Sencha")).select((Item::id, Item::parent_id)),
+    |line| {
+        line.join_on::<Item, _, _>(Lineage::parent_id.eq(Item::id))
+            .select((Item::id, Item::parent_id))
+    },
+);
+// Read the common table by name in a subquery; `with_cte` defines it once.
+let above = Item::query()
+    .with_cte(&line)
+    .filter(Item::id.in_query(Lineage::query().select(Lineage::id)))
+    .all(db)
+    .await?;
+# let _ = above;
+# Ok(()) }
+```
+
+The `WITH` clause lists the column names only when it has to: a select of plain
+columns (or `as_` aliases) that already carry the model's field names renders
+`WITH "lineage" AS (…)`, anything else `WITH "author_totals" ("author_id", "books")
+AS (…)`.
+
 A CTE model of the wrong shape (`cte` given a select of other types) is a compile
 error. The `#[cte]` attribute of the specification, which would also forbid writes
 to such a model, is not yet implemented — planned (deferred: raw-typed); today do

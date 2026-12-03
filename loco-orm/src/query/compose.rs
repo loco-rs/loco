@@ -188,10 +188,26 @@ impl<M: Model + Shaped> Query<M, M, ()> {
     where
         F: FnOnce(Self) -> Select<S2, M::Row>,
     {
+        Self::recursive(SetOp::UnionAll, base, step)
+    }
+
+    /// `WITH RECURSIVE … UNION …`: as `recursive_cte`, but a row the table already
+    /// holds is not added again, so a walk over a graph with cycles ends.
+    pub fn recursive_cte_distinct<S, S2, F>(base: Select<S, M::Row>, step: F) -> Self
+    where
+        F: FnOnce(Self) -> Select<S2, M::Row>,
+    {
+        Self::recursive(SetOp::Union, base, step)
+    }
+
+    fn recursive<S, S2, F>(op: SetOp, base: Select<S, M::Row>, step: F) -> Self
+    where
+        F: FnOnce(Self) -> Select<S2, M::Row>,
+    {
         let step = step(Self::new());
         let mut query = Self::new();
         let mut body = base.ast;
-        body.set_ops.push((SetOp::UnionAll, step.ast));
+        body.set_ops.push((op, step.ast));
         query.ast.ctes.push(CteAst {
             name: M::TABLE,
             columns: M::COLUMNS.iter().map(|c| c.name).collect(),

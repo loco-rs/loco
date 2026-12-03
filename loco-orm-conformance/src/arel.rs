@@ -104,3 +104,43 @@ pub struct Named {
 }
 
 crate::ser_model!(Named);
+
+/// Common table: `users_top` of `select_manager_test.rb` ("should support basic WITH").
+#[model(table = "users_top")]
+pub struct UsersTop {
+    #[key]
+    pub id: Id<User>,
+}
+
+crate::ser_model!(UsersTop);
+
+/// Common table: `replies` of `select_manager_test.rb` ("should support WITH RECURSIVE").
+#[model(table = "replies")]
+pub struct Reply {
+    #[key]
+    pub id: Id<Comment>,
+    pub parent_id: Option<i64>,
+}
+
+crate::ser_model!(Reply);
+
+/// Common table: `expr1` of `to_sql_test.rb` ("handles Cte nodes"), every column of `bar`.
+#[model(table = "expr1")]
+pub struct Expr1 {
+    #[key]
+    pub id: Id<Bar>,
+    pub score: Option<i64>,
+}
+
+crate::ser_model!(Expr1);
+
+/// Common table: `foo` of `to_sql_test.rb` ("handles CTEs with no MATERIALIZED
+/// modifier"), every column of `bar`.
+#[model(table = "foo")]
+pub struct Foo {
+    #[key]
+    pub id: Id<Bar>,
+    pub score: Option<i64>,
+}
+
+crate::ser_model!(Foo);

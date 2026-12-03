@@ -742,6 +742,23 @@ fn lock_clause(ast: &SelectAst, st: &mut sq::SelectStatement, dialect: Dialect) 
     Ok(())
 }
 
+/// Does the select already call its output columns `names`? The names of a
+/// compound are those of its first arm; a column is called by its own name and an
+/// aliased entry by its alias, anything else has no portable name.
+fn names_its_columns(query: &SelectAst, names: &[&'static str]) -> bool {
+    query.from.is_none()
+        && query.columns.len() == names.len()
+        && query
+            .columns
+            .iter()
+            .zip(names)
+            .all(|(node, name)| match node {
+                Node::Column { column, .. } => column == name,
+                Node::Aliased(_, alias) => alias == name,
+                _ => false,
+            })
+}
+
 fn with_clause(ast: &SelectAst, st: &mut sq::SelectStatement, dialect: Dialect) -> Result<()> {
     // sea-query asserts that a WITH clause has at least one table.
     if ast.ctes.is_empty() {
@@ -751,10 +768,13 @@ fn with_clause(ast: &SelectAst, st: &mut sq::SelectStatement, dialect: Dialect) 
     clause.recursive(ast.ctes.iter().any(|cte| cte.recursive));
     for cte in &ast.ctes {
         let mut table = sq::CommonTableExpression::new();
-        table
-            .table_name(Alias::new(cte.name))
-            .columns(cte.columns.iter().map(|c| Alias::new(*c)))
-            .query(select_statement(&cte.query, dialect)?);
+        table.table_name(Alias::new(cte.name));
+        // `name (columns) AS (…)` renames the select's columns; when they already
+        // carry those names the list says nothing and is left out.
+        if !names_its_columns(&cte.query, &cte.columns) {
+            table.columns(cte.columns.iter().map(|c| Alias::new(*c)));
+        }
+        table.query(select_statement(&cte.query, dialect)?);
         clause.cte(table);
     }
     st.with_cte(clause);
@@ -1206,6 +1226,6 @@ mod tests {
             query: SelectAst::new("posts_src", vec![column("posts_src", "id")]),
             recursive: false,
         });
-        assert!(sql(select(&with, Dialect::Postgres)).starts_with(r#"WITH "posts" ("id") AS"#));
+        assert!(sql(select(&with, Dialect::Postgres)).starts_with(r#"WITH "posts" AS"#));
     }
 }

@@ -978,7 +978,16 @@ returns an ordinary `Query<M>` rendered as `WITH "m" ("cols") AS (…) SELECT �
 `recursive_cte(base, |this| step)` is `WITH RECURSIVE … base UNION ALL step`, where
 `this` is the CTE itself, to be joined in the step. `q.with_cte(&cte)` attaches another
 query's CTEs so `q` can `join_on` the CTE model. A select of the wrong shape is a
-compile error (mismatched types). The `#[cte]` attribute and `#[derive(Row)]` below
+compile error (mismatched types).
+
+D79: the column list is written only when it renames something. A select whose
+entries are plain columns or `as_` aliases already called by the model's field
+names renders `WITH "m" AS (…)`; any other entry (an aggregate, a bind, a column of
+another name) keeps `WITH "m" ("cols") AS (…)`. `recursive_cte_distinct(base, step)`
+is the `UNION` form (`WITH RECURSIVE … base UNION step`): a row already in the table
+is not added again, so walking a graph that has cycles ends. Inside a subquery the
+common table is read by name, `M::query()`, and its definition is attached to the
+statement with `with_cte`. The `#[cte]` attribute and `#[derive(Row)]` below
 stay planned (deferred: raw-typed).
 
 A CTE is a model-shaped type backed by a query instead of a table:

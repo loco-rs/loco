@@ -1,7 +1,7 @@
 //! `arel/select_manager_test.rb`. Most rows project nothing (`SELECT FROM`) or
 //! `*`, which a typed query cannot spell; the ports here select a column.
 
-use loco_orm_conformance::arel::{name_matches, User};
+use loco_orm_conformance::arel::{name_matches, Comment, Reply, User, UsersTop};
 use loco_orm_conformance::prelude::*;
 
 #[tokio::test]
@@ -103,4 +103,36 @@ async fn arel__select_manager__test_union_should_union_all() {
     let (rows, sql) = capture(q.all(cx.db())).await;
     rows.expect("query");
     check_sql("L263", &sql);
+}
+
+#[tokio::test]
+async fn arel__select_manager__test_with_should_support_basic_with() {
+    let cx = Cx::arel().await;
+    let top = Query::<UsersTop>::cte(User::filter(User::karma.gt(100)).select(User::id));
+    // `users_top.project(users_top[:id])` reads the common table by name: a plain
+    // query over its model, with the definition attached to the outer statement.
+    let q = Comment::query()
+        .with_cte(&top)
+        .filter(Comment::author_id.in_query(UsersTop::query().select(UsersTop::id.raw())));
+    let (rows, sql) = capture(q.all(cx.db())).await;
+    rows.expect("query");
+    check_sql("L328", &sql);
+}
+
+#[tokio::test]
+async fn arel__select_manager__test_with_should_support_with_recursive() {
+    let cx = Cx::arel().await;
+    let q = Query::<Reply>::recursive_cte_distinct(
+        Comment::filter(Comment::id.eq(Id::<Comment>::new(42)))
+            .select((Comment::id, Comment::parent_id)),
+        // Arel's recursive term reads `comments` and joins the common table.
+        |_replies| {
+            Comment::query()
+                .join_on::<Reply, _, _>(Comment::parent_id.eq(Reply::id.raw()))
+                .select((Comment::id, Comment::parent_id))
+        },
+    );
+    let (rows, sql) = capture(q.all(cx.db())).await;
+    rows.expect("query");
+    check_sql("L354", &sql);
 }

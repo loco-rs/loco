@@ -559,11 +559,73 @@ fn from_tables(toks: &[Tok], from: usize) -> Option<Vec<(String, String)>> {
     }
 }
 
+/// `schema` plus the common tables the statement defines itself: `"t" AS (SELECT
+/// …)` is a table whose columns are those of its select (D79), either the columns
+/// of the table a `*` reads or the names of a list of plain columns. A common
+/// table whose columns cannot be read that way is not added, so a star over it
+/// still fails to expand.
+fn with_common_tables(toks: &[Tok], schema: &Schema) -> Schema {
+    let mut schema = schema.clone();
+    for i in 0..toks.len() {
+        let (Some(Tok::Ident(name)), Some(a), Some(open), Some(select)) = (
+            toks.get(i),
+            toks.get(i + 1),
+            toks.get(i + 2),
+            toks.get(i + 3),
+        ) else {
+            continue;
+        };
+        if !(word(a, "AS") && op(open, "(") && word(select, "SELECT")) {
+            continue;
+        }
+        let first = i + 4;
+        let columns = if toks.get(first).is_some_and(|t| op(t, "*")) {
+            from_tables(toks, first + 1).and_then(|tables| match tables.as_slice() {
+                [(table, _)] => schema.columns(table).map(<[_]>::to_vec),
+                _ => None,
+            })
+        } else {
+            plain_columns(&toks[first..], &schema)
+        };
+        if let Some(columns) = columns {
+            schema.tables.push((name.clone(), columns));
+        }
+    }
+    schema
+}
+
+/// The select list `"t"."a", "t"."b" FROM` as columns, with the types `schema`
+/// gives them. `None` for anything but qualified columns.
+fn plain_columns(toks: &[Tok], schema: &Schema) -> Option<Vec<(String, TypeClass)>> {
+    let mut columns = Vec::new();
+    let mut i = 0;
+    loop {
+        let [Tok::Ident(table), dot, Tok::Ident(column)] = toks.get(i..i + 3)? else {
+            return None;
+        };
+        if !op(dot, ".") {
+            return None;
+        }
+        let class = schema
+            .columns(table)
+            .and_then(|cols| cols.iter().find(|(c, _)| c == column))
+            .map_or(TypeClass::Other, |(_, class)| *class);
+        columns.push((column.clone(), class));
+        i += 3;
+        match toks.get(i)? {
+            t if op(t, ",") => i += 1,
+            t if word(t, "FROM") => return Some(columns),
+            _ => return None,
+        }
+    }
+}
+
 /// `star-vs-columns`: Rails' `*` (right after `SELECT`) or `"t".*`, replaced by
 /// every column of the table(s) in schema order, qualified as loco-orm writes
 /// them. A bare `*` takes the tables of its `FROM`. `None` when a star's tables
 /// are not in `schema`; otherwise the rewritten tokens and how many stars.
 fn expand_stars(toks: &[Tok], schema: &Schema) -> Option<(Vec<Tok>, usize)> {
+    let schema = &with_common_tables(toks, schema);
     let mut out = Vec::with_capacity(toks.len());
     let mut n = 0;
     for (i, t) in toks.iter().enumerate() {
@@ -1060,6 +1122,22 @@ mod tests {
         // `COUNT(*)` and `a * 2` are not projections.
         let count = "SELECT COUNT(*) FROM \"users\"";
         assert_eq!(holds(count, count, &[], "star-vs-columns"), Some(false));
+        // A common table is a table of the statement's own (D79): its columns are
+        // those of its select, a star or a list of plain columns.
+        let r = "WITH \"t\" AS (SELECT * FROM \"bar\") SELECT * FROM \"t\"";
+        let l = "WITH \"t\" AS (SELECT \"bar\".\"id\", \"bar\".\"score\" FROM \"bar\") \
+                 SELECT \"t\".\"id\", \"t\".\"score\" FROM \"t\"";
+        assert_eq!(holds(r, l, &[], "star-vs-columns"), Some(true));
+        let r = "WITH \"t\" AS (SELECT \"bar\".\"score\" FROM \"bar\") SELECT * FROM \"t\"";
+        let l = "WITH \"t\" AS (SELECT \"bar\".\"score\" FROM \"bar\") \
+                 SELECT \"t\".\"score\" FROM \"t\"";
+        assert_eq!(holds(r, l, &[], "star-vs-columns"), Some(true));
+        let more = "WITH \"t\" AS (SELECT \"bar\".\"score\" FROM \"bar\") \
+                    SELECT \"t\".\"id\", \"t\".\"score\" FROM \"t\"";
+        assert_eq!(holds(r, more, &[], "star-vs-columns"), Some(false));
+        // A common table whose columns are not plain columns is not expanded.
+        let r = "WITH \"t\" AS (SELECT COUNT(*) FROM \"bar\") SELECT * FROM \"t\"";
+        assert_eq!(holds(r, r, &[], "star-vs-columns"), Some(false));
         // A star over a join is every column of each table, by qualifier.
         let r =
             "SELECT * FROM \"bar\" INNER JOIN \"bar\" AS \"b2\" ON \"bar\".\"id\" = \"b2\".\"id\"";
