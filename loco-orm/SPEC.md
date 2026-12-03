@@ -2066,6 +2066,10 @@ model it once described has changed or gone. Models are not importable from
 | `execute(sql)` | none; `execute_with_down(up_sql, down_sql)` is reversible |
 | `run(step)` — an async data step given a `&Transaction` | none; `run_with_down(up, down)` — not provided yet (deferred: migration-data-steps, D72.2); today a data step is `execute` / `execute_with_down` or an `up`/`down` pair |
 | `on(Dialect, \|s\| …)` | the block's inverse; for the rare dialect-specific step |
+| `reversible(\|dir\| { dir.up(\|s\| …); dir.down(\|s\| …) })` | the two blocks swapped; one operation (`RecordedOp::Reversible { up, down }`) |
+| `up_only(\|s\| …)` | nothing (a data backfill that runs going up only) |
+| `revert(\|s\| …)` | the block itself; nests |
+| `revert_migration(&m)` | `m`'s `up`; records `m`'s `down`, one operation each when they all invert, else one `Reversible` of `m.down` and `m.up` |
 
 Running `down` on a migration with a non-invertible operation fails **before any
 statement** with `Error::Irreversible { version, operation }`. `operation` is the
@@ -2080,7 +2084,11 @@ direction) -> Result<Vec<RecordedOp>>` list the same operations with their argum
 variant per row of the table above (`RenameTable { from, to }`,
 `AddIndex(IndexSpec)`, `AddReference(ReferenceSpec)`, `ChangeNull { table, column,
 null, backfill }`, …) plus `Irreversible(Box<RecordedOp>)` for an operation recorded
-inside `revert` that has no inverse and `UpOnly` for a migration with only `up`. The
+inside `revert` that has no inverse and `UpOnly` for a migration with only `up`;
+`reversible` is `Reversible { up, down }` and `up_only` is `UpOnlyBlock(ops)`. A block
+is one operation whose steps are its up block's: an operation with no inverse in the
+up block fails it going up, one in the down block going down, and `on(..)` inside a
+block is `Error::Configuration` (put the block inside `on`). The
 arguments are plain data (`TableSpec`, `ColumnSpec` with a `ColumnType`, `IndexSpec`,
 `ForeignKeySpec`, `CheckSpec`); `RecordedOp::verb()` is the description's first word.
 It returns a `Vec`, not a slice, because builders are resolved when it is called.
@@ -2387,7 +2395,7 @@ Eloquent (and the Rust framework modelled on it, `research/orm-eval/laravel/REPO
 | `add_reference`, `remove_reference`, `add_foreign_key`, `remove_foreign_key` | same; `polymorphic: true` is `add_morph` / `remove_morph` |
 | `add_check_constraint`, `remove_check_constraint` | `add_check`, `remove_check` |
 | `create_enum`, `drop_enum`, `add_enum_value` | same |
-| `execute`, `reversible`, `revert` | `execute`, `execute_with_down`, `revert` |
+| `execute`, `reversible`, `up_only`, `revert`, `revert SomeMigration` | `execute`, `execute_with_down`, `reversible`, `up_only`, `revert`, `revert_migration(&SomeMigration)` |
 | `db:migrate`, `db:rollback`, `db:migrate:status`, `db:migrate:redo`, `db:reset` | `Migrator::up`, `down`, `status`, `redo`, `reset` |
 | `schema.rb`, `db:schema:load` | not provided yet (deferred: schema-dump, D67); today `reset` replays the migrations |
 

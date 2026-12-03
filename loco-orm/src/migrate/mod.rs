@@ -16,6 +16,7 @@
 //! }
 //! ```
 
+mod blocks;
 mod catalog;
 mod drift;
 mod recorded;
@@ -28,6 +29,7 @@ use std::sync::Arc;
 use crate::ast::ddl::DdlOp;
 use crate::error::{Dialect, Error, Result};
 
+pub use blocks::Reversible;
 pub use drift::{Drift, DriftKind};
 pub use recorded::{
     CheckSpec, ColumnSpec, ColumnType, ForeignKeySpec, IndexSpec, JoinTableSpec, MorphSpec,

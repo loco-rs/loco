@@ -1444,6 +1444,11 @@ impl Schema {
         ops
     }
 
+    /// A configuration error, reported when the migration is recorded.
+    pub(super) fn error(&mut self, message: String) {
+        self.errors.push(message);
+    }
+
     /// `create_table(name, |t| …)`; inverse `drop_table`.
     pub fn create_table(&mut self, name: &str, f: impl FnOnce(&mut TableBuilder)) {
         let mut t = TableBuilder::new(name, false);

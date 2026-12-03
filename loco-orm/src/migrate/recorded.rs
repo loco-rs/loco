@@ -374,6 +374,17 @@ pub enum RecordedOp {
     Irreversible(Box<Self>),
     /// What the default `Change::change` records: a migration that defines only `up`.
     UpOnly,
+    /// `reversible(|dir| …)`: the operations `dir.up` recorded run up, those
+    /// `dir.down` recorded run down; reverted, the two lists swap. Also what
+    /// `revert_migration` records for a migration whose `down` has an operation with
+    /// no inverse (`up` is that migration's `down`, `down` its `up`).
+    Reversible {
+        up: Vec<Self>,
+        down: Vec<Self>,
+    },
+    /// `up_only(|s| …)`: runs going up and records nothing to run going down. Its
+    /// inverse is `Reversible` with an empty `up`.
+    UpOnlyBlock(Vec<Self>),
 }
 
 impl RecordedOp {
@@ -413,6 +424,8 @@ impl RecordedOp {
             Self::Execute { .. } => "execute",
             Self::Irreversible(op) => op.verb(),
             Self::UpOnly => "change",
+            Self::Reversible { .. } => "reversible",
+            Self::UpOnlyBlock(_) => "up_only",
         }
     }
 

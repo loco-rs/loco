@@ -358,7 +358,51 @@ A migration that only writes `up` is irreversible: its `down` is
 ### 4.3 Reverting previous migrations
 
 `s.revert(|s| …)` records the inverse of what the closure describes, so a later
-migration can undo an earlier one by repeating its body.
+migration can undo an earlier one by repeating its body. `s.revert_migration(&m)`
+does the same with the earlier migration itself (Rails `revert SomeMigration`): it
+records `m`'s `down`, and reverted it runs `m`'s `up`, so it works for `change` and
+`up`/`down` migrations alike.
+
+Inside `change`, three blocks choose what runs in each direction, so a migration
+with one data step does not have to become an `up`/`down` pair:
+
+- `s.reversible(|dir| { dir.up(|s| …); dir.down(|s| …); })` runs the `up` block
+  going up and the `down` block going down (Rails `reversible do |dir|`);
+- `s.up_only(|s| …)` runs going up and is skipped going down, for a backfill of a
+  column the same migration adds;
+- `s.revert` and `s.revert_migration` swap them like any other operation.
+
+```rust
+# use loco_orm::migrate::prelude::*;
+# struct AddPonies;
+# impl Change for AddPonies {
+#     fn change(&self, s: &mut Schema) {
+#         s.create_table("ponies", |t| {
+#             t.id();
+#         });
+#     }
+# }
+struct GuideBlocks;
+impl Change for GuideBlocks {
+    fn change(&self, s: &mut Schema) {
+        s.add_column("horses", "state", |c| {
+            c.string().null();
+        });
+        s.reversible(|dir| {
+            dir.up(|s| s.execute("UPDATE horses SET state = 'active'"));
+            dir.down(|s| s.execute("UPDATE horses SET name = state"));
+        });
+        s.up_only(|s| s.execute("UPDATE horses SET name = 'migrated'"));
+        s.revert_migration(&AddPonies);
+    }
+}
+```
+
+Going down it runs in reverse order: `ponies` is created again, the
+`up_only` block is skipped, `UPDATE horses SET name = state` runs, and `state` is
+removed. Each block is one recorded operation (`reversible`, `up_only`). The blocks
+record, they do not run: the closures are called when the migration is recorded,
+so they hold schema operations and SQL, not Rust code that reads rows.
 
 ### 4.4 Inspecting recorded operations
 

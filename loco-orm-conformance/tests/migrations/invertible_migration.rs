@@ -5,7 +5,8 @@
 //! step recorded). Each test runs on a scratch database, so `teardown`'s table
 //! drops are not needed.
 use loco_orm::migrate::{Change, Migrations, Migrator, Schema};
-use loco_orm_conformance::mig::Mig;
+use loco_orm::raw;
+use loco_orm_conformance::mig::{Mig, Sym};
 use loco_orm_conformance::mig_rec::Rec;
 use loco_orm_conformance::prelude::*;
 
@@ -456,4 +457,241 @@ async fn invertible_migration__test_migrate_revert_add_check_constraint_with_inv
         .map(|c| c.name)
         .collect();
     check("L604", &left);
+}
+
+/// `InvertibleMigration` as a migration object.
+struct Invertible;
+
+impl Change for Invertible {
+    fn change(&self, s: &mut Schema) {
+        horses(s);
+    }
+}
+
+/// What a callback in `InvertibleByPartsMigration` does: `received << dir`, with
+/// `table_exists?("horses")` / `("new_horses")` read by the same statement (it
+/// fails when either table is missing).
+fn receive(dir: &str) -> String {
+    format!(
+        "INSERT INTO received (dir, horses, new_horses) \
+         SELECT '{dir}', (SELECT COUNT(*) FROM horses), (SELECT COUNT(*) FROM new_horses)"
+    )
+}
+
+/// `received`, in order: each callback's direction and whether it saw both tables.
+async fn received(m: &Mig) -> Vec<(String, bool)> {
+    raw::query::<(String, i64, i64)>("SELECT dir, horses, new_horses FROM received ORDER BY id")
+        .all(m.db())
+        .await
+        .unwrap_or_else(|e| panic!("received: {e}"))
+        .into_iter()
+        .map(|(dir, horses, new_horses)| (dir, horses >= 0 && new_horses >= 0))
+        .collect()
+}
+
+/// The `assert migration.connection.table_exists?(..)` pair inside each callback,
+/// for the callbacks from `from` on.
+fn check_callbacks(rows: &[(String, bool)], from: usize) {
+    for (_, seen) in rows.iter().skip(from) {
+        check("L326", seen);
+        check("L327", seen);
+    }
+}
+
+fn dirs(rows: &[(String, bool)]) -> Vec<Sym> {
+    rows.iter().map(|(dir, _)| Sym::new(dir)).collect()
+}
+
+#[tokio::test]
+async fn invertible_migration__test_migrate_revert_by_part() {
+    let mut m = with_horses().await;
+    // The test's `received` array is a table the callbacks append to.
+    m.apply(|s| {
+        s.create_table("received", |t| {
+            t.id();
+            t.string("dir");
+            t.big_integer("horses");
+            t.big_integer("new_horses");
+        });
+    })
+    .await
+    .unwrap_or_else(|e| panic!("received: {e}"));
+    // `InvertibleByPartsMigration`: `@test.yield :both` runs in both directions, so
+    // it is the first statement of each block.
+    m.apply(|s| {
+        s.create_table("new_horses", |t| {
+            t.id();
+            t.string("breed").null();
+        });
+        s.reversible(|dir| {
+            dir.up(|s| {
+                s.execute(&receive("both"));
+                s.execute(&receive("up"));
+            });
+            dir.down(|s| {
+                s.execute(&receive("both"));
+                s.execute(&receive("down"));
+            });
+        });
+        s.revert(|s| {
+            s.create_table("horses", |t| {
+                t.id();
+                t.text("content").null();
+                t.datetime("remind_at").null();
+            });
+        });
+    })
+    .await
+    .unwrap_or_else(|e| panic!("up: {e}"));
+    let rows = received(&m).await;
+    check_callbacks(&rows, 0);
+    check("L331", &dirs(&rows));
+    check("L332", &m.catalog().table_exists("horses").await);
+    check("L333", &m.catalog().table_exists("new_horses").await);
+    m.revert_last()
+        .await
+        .unwrap_or_else(|e| panic!("down: {e}"));
+    let rows = received(&m).await;
+    check_callbacks(&rows, 2);
+    check("L335", &dirs(&rows));
+    check("L336", &m.catalog().table_exists("horses").await);
+    check("L337", &m.catalog().table_exists("new_horses").await);
+}
+
+/// `RevertWholeMigration.new(klass)`: `revert @migration`.
+struct RevertWhole<M>(M);
+
+impl<M: Change> Change for RevertWhole<M> {
+    fn change(&self, s: &mut Schema) {
+        s.revert_migration(&self.0);
+    }
+}
+
+/// One pass of `test_migrate_revert_whole_migration`'s loop: `InvertibleMigration`
+/// is version 1, `RevertWholeMigration.new(klass)` version 2.
+async fn revert_whole(m: &mut Mig, klass: impl Change) {
+    let db = m.db().clone();
+    let runner = Migrator::new(
+        &db,
+        Migrations::new().add(1, "invertible", Invertible).add(
+            2,
+            "revert_whole",
+            RevertWhole(klass),
+        ),
+    );
+    runner.up().await.unwrap_or_else(|e| panic!("up: {e}"));
+    check("L346", &m.catalog().table_exists("horses").await);
+    runner
+        .down(1)
+        .await
+        .unwrap_or_else(|e| panic!("revert.down: {e}"));
+    check("L348", &m.catalog().table_exists("horses").await);
+    runner.down(1).await.unwrap_or_else(|e| panic!("down: {e}"));
+    check("L350", &m.catalog().table_exists("horses").await);
+}
+
+#[tokio::test]
+async fn invertible_migration__test_migrate_revert_whole_migration() {
+    let mut m = Mig::new().await;
+    revert_whole(&mut m, Legacy).await;
+    revert_whole(&mut m, Invertible).await;
+}
+
+/// `InvertibleRevertMigration`: `revert { create_table "horses" … }`.
+struct InvertibleRevert;
+
+impl Change for InvertibleRevert {
+    fn change(&self, s: &mut Schema) {
+        s.revert(|s| {
+            s.create_table("horses", |t| {
+                t.id();
+                t.text("content").null();
+                t.datetime("remind_at").null();
+            });
+        });
+    }
+}
+
+/// `NestedRevertWholeMigration.new(klass)`: `revert { revert @migration }`.
+struct NestedRevertWhole<M>(M);
+
+impl<M: Change> Change for NestedRevertWhole<M> {
+    fn change(&self, s: &mut Schema) {
+        s.revert(|s| s.revert_migration(&self.0));
+    }
+}
+
+/// `migration.migrate :down`, then `:up`, on a migration never run: the runner takes a
+/// version down only once it is applied, so this runs `migration`'s `down` as its
+/// `up` and its `up` as its `down`.
+struct DownFirst<M>(M);
+
+impl<M: Change> Change for DownFirst<M> {
+    fn up(&self, s: &mut Schema) {
+        self.0.down(s);
+    }
+
+    fn down(&self, s: &mut Schema) {
+        self.0.up(s);
+    }
+}
+
+#[tokio::test]
+async fn invertible_migration__test_migrate_nested_revert_whole_migration() {
+    let mut m = Mig::new().await;
+    let db = m.db().clone();
+    let runner = Migrator::new(
+        &db,
+        Migrations::new().add(1, "nested", DownFirst(NestedRevertWhole(InvertibleRevert))),
+    );
+    runner.up().await.unwrap_or_else(|e| panic!("down: {e}"));
+    check("L357", &m.catalog().table_exists("horses").await);
+    runner.down(1).await.unwrap_or_else(|e| panic!("up: {e}"));
+    check("L359", &m.catalog().table_exists("horses").await);
+}
+
+/// A horse's `oldie`, read back (`horse.reload.oldie`).
+async fn oldie(m: &Mig, id: i64) -> i64 {
+    raw::query::<(i64,)>(&format!("SELECT oldie FROM horses WHERE id = {id}"))
+        .one(m.db())
+        .await
+        .unwrap_or_else(|e| panic!("oldie: {e}"))
+        .0
+}
+
+/// `Horse.create`: its id.
+async fn create_horse(m: &Mig) -> i64 {
+    m.execute("INSERT INTO horses (content) VALUES (NULL)")
+        .await
+        .unwrap_or_else(|e| panic!("Horse.create: {e}"));
+    raw::query::<(i64,)>("SELECT MAX(id) FROM horses")
+        .one(m.db())
+        .await
+        .unwrap_or_else(|e| panic!("id: {e}"))
+        .0
+}
+
+#[tokio::test]
+async fn invertible_migration__test_up_only() {
+    let mut m = with_horses().await;
+    let horse1 = create_horse(&m).await;
+    // `UpOnlyMigration`.
+    m.apply(|s| {
+        s.add_column("horses", "oldie", |c| {
+            c.integer().null().default(0);
+        });
+        s.up_only(|s| s.execute("update horses set oldie = 1"));
+    })
+    .await
+    .unwrap_or_else(|e| panic!("up: {e}"));
+    let horse2 = create_horse(&m).await;
+    check("L562", &oldie(&m, horse1).await);
+    check("L563", &oldie(&m, horse2).await);
+    m.revert_last()
+        .await
+        .unwrap_or_else(|e| panic!("down: {e}"));
+    check(
+        "L567",
+        &m.catalog().column("horses", "oldie").await.is_some(),
+    );
 }
