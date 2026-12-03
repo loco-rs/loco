@@ -7,7 +7,6 @@
 //! loco-orm columns are NOT NULL unless `.null()`, and `create_table` adds no `id`.
 use crate::migration__column_attributes::declared_type;
 use loco_orm_conformance::mig::Mig;
-use loco_orm_conformance::oracle::Dialect;
 use loco_orm_conformance::prelude::*;
 
 /// `column.precision` of a datetime column: the `(n)` of its declared type; a
@@ -114,9 +113,6 @@ async fn timestamps_are_precision_6(m: &mut Mig, keys: [&str; 2]) {
 
 #[tokio::test]
 async fn active_record_schema__test_timestamps_with_implicit_default_on_create_table() {
-    if known_gap(Dialect::Sqlite, "sqlite-datetime-declared-type") {
-        return;
-    }
     let mut m = Mig::new().await;
     m.apply(|s| {
         s.create_table("has_timestamps", |t| {
@@ -131,9 +127,6 @@ async fn active_record_schema__test_timestamps_with_implicit_default_on_create_t
 
 #[tokio::test]
 async fn active_record_schema__test_timestamps_with_implicit_default_on_change_table() {
-    if known_gap(Dialect::Sqlite, "sqlite-datetime-declared-type") {
-        return;
-    }
     let mut m = Mig::new().await;
     m.apply(|s| {
         s.create_table("has_timestamps", |t| {
@@ -153,9 +146,6 @@ async fn active_record_schema__test_timestamps_with_implicit_default_on_change_t
     if rails_skipped() {
         return;
     }
-    if known_gap(Dialect::Sqlite, "sqlite-datetime-declared-type") {
-        return;
-    }
     let mut m = Mig::new().await;
     // `bulk: true` joins the `ALTER`s into one statement; the catalog result is the same.
     m.apply(|s| {
@@ -173,9 +163,6 @@ async fn active_record_schema__test_timestamps_with_implicit_default_on_change_t
 
 #[tokio::test]
 async fn active_record_schema__test_timestamps_with_implicit_default_on_add_timestamps() {
-    if known_gap(Dialect::Sqlite, "sqlite-datetime-declared-type") {
-        return;
-    }
     let mut m = Mig::new().await;
     m.apply(|s| {
         s.create_table("has_timestamps", |t| {

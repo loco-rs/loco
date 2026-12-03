@@ -93,9 +93,10 @@ async fn migration__index__test_add_index() {
     .unwrap_or_else(|e| panic!("add/remove_index: {e}"));
 }
 
-/// `connection.index_name_length`: loco-orm rejects names over 63 bytes on both
-/// dialects (`check_ident`); Rails allows 64 on SQLite (GAPS-PP).
-const NAME_LENGTH: usize = 63;
+/// `connection.index_name_length`: 63 on PostgreSQL, 64 on SQLite.
+fn name_length(m: &Mig) -> usize {
+    loco_orm::migrate::identifier_limit(m.db().dialect())
+}
 
 /// `connection.index_name_exists?(testings, name)`.
 async fn name_exists(m: &mut Mig, name: &str) -> bool {
@@ -109,7 +110,7 @@ async fn name_exists(m: &mut Mig, name: &str) -> bool {
 #[tokio::test]
 async fn migration__index__test_add_index_works_with_long_index_names() {
     let mut m = setup().await;
-    let name = "x".repeat(NAME_LENGTH);
+    let name = "x".repeat(name_length(&m));
     let named = name.clone();
     m.apply(move |s| {
         s.add_index("testings", "foo").name(&named);
@@ -123,7 +124,7 @@ async fn migration__index__test_add_index_works_with_long_index_names() {
 #[tokio::test]
 async fn migration__index__test_add_index_does_not_accept_too_long_index_names() {
     let mut m = setup().await;
-    let named = "x".repeat(NAME_LENGTH + 1);
+    let named = "x".repeat(name_length(&m) + 1);
     // The failed step stays in `Mig`'s list, so it goes last.
     let r = m
         .apply(move |s| {
@@ -145,15 +146,11 @@ async fn migration__index__test_add_index_fallback_to_short_name() {
     })
     .await
     .unwrap_or_else(|e| panic!("add_index: {e}"));
-    // Rails falls back to `idx_on_<columns>_<hash>`; loco-orm's default name is its
-    // own, so the index is found by its columns.
-    let exists = m
-        .catalog()
-        .index_exists(
-            "testings",
-            &["foo", "bar", "first_name", "last_name", "administrator"],
-        )
-        .await;
+    let exists = name_exists(
+        &mut m,
+        "idx_on_foo_bar_first_name_last_name_administrator_5939248142",
+    )
+    .await;
     check("L122", &exists);
 }
 
@@ -162,7 +159,7 @@ async fn migration__index__test_internal_index_with_name_matching_database_limit
     // `internal: true` only exempts the name from Rails' own limit check; the name
     // is the database's longest.
     let mut m = setup().await;
-    let name = "x".repeat(NAME_LENGTH);
+    let name = "x".repeat(name_length(&m));
     let named = name.clone();
     m.apply(move |s| {
         s.add_index("testings", "foo").name(&named);
@@ -262,4 +259,15 @@ async fn migration__index__test_add_index_with_nulls_not_distinct_assert_exists_
     .unwrap_or_else(|e| panic!("add_index: {e}"));
     let same = catx::nulls_not_distinct(&mut m, "testings", "last_name").await == Some(true);
     check("L335", &same);
+}
+
+#[tokio::test]
+async fn migration__index__test_remove_nonexistent_index() {
+    let mut m = setup().await;
+    let r = m
+        .apply(|s| {
+            s.remove_index("testings", "no_such_index");
+        })
+        .await;
+    check_err("L76", &r);
 }

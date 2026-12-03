@@ -672,7 +672,7 @@ async fn migration__columns__test_column_with_index() {
     .await;
     // `index_exists?("my_table", :item_number, name: :index_my_table_on_item_number)`:
     // the index is looked up by its column; loco-orm's default name is
-    // `idx_my_table_item_number` (SPEC §10.3), so the name is not compared.
+    // `index_my_table_on_item_number` (SPEC §10.3), so the name is not compared.
     check(
         "L386",
         &m.catalog().index_exists("my_table", &["item_number"]).await,
@@ -706,4 +706,98 @@ async fn migration__columns__test_rename_column() {
         .unwrap_or_else(|e| panic!("select: {e}"));
     let nicks: Vec<String> = nicks.into_iter().map(|r| r.0).collect();
     check("L51", &nicks);
+}
+
+#[tokio::test]
+async fn migration__columns__test_rename_column_with_an_index() {
+    let mut m = Mig::new().await;
+    m.test_models().await;
+    add_string(&mut m, "hat_name").await;
+    step(&mut m, "add_index", |s| {
+        s.add_index("test_models", "hat_name");
+    })
+    .await;
+    check("L100", &index_names(&mut m, "test_models").await.len());
+    step(&mut m, "rename_column", |s| {
+        s.rename_column("test_models", "hat_name", "name");
+    })
+    .await;
+    check("L103", &index_names(&mut m, "test_models").await);
+}
+
+/// `hat_size`, `hat_style` and a unique index on `(hat_style, hat_size)`.
+async fn hat_index(m: &mut Mig) {
+    step(m, "hat columns", |s| {
+        s.add_column("test_models", "hat_size", |c| {
+            c.integer().null();
+        });
+        s.add_column("test_models", "hat_style", |c| {
+            c.string().null().limit(100);
+        });
+        s.add_index("test_models", ["hat_style", "hat_size"])
+            .unique();
+    })
+    .await;
+}
+
+#[tokio::test]
+async fn migration__columns__test_rename_column_with_multi_column_index() {
+    let mut m = Mig::new().await;
+    m.test_models().await;
+    hat_index(&mut m).await;
+    step(&mut m, "rename_column", |s| {
+        s.rename_column("test_models", "hat_size", "size");
+    })
+    .await;
+    check("L112", &index_names(&mut m, "test_models").await);
+    step(&mut m, "rename_column", |s| {
+        s.rename_column("test_models", "hat_style", "style");
+    })
+    .await;
+    check("L115", &index_names(&mut m, "test_models").await);
+}
+
+#[tokio::test]
+async fn migration__columns__test_remove_column_with_multi_column_index() {
+    // Rails' SQLite adapter copies the table and keeps the index on the column
+    // that is left; loco-orm drops an index with any of its columns, on both
+    // dialects.
+    if known_gap(
+        loco_orm_conformance::oracle::Dialect::Sqlite,
+        "sqlite-remove-column-keeps-index",
+    ) {
+        return;
+    }
+    let mut m = Mig::new().await;
+    m.test_models().await;
+    hat_index(&mut m).await;
+    check("L145", &index_names(&mut m, "test_models").await.len());
+    step(&mut m, "remove_column", |s| {
+        s.remove_column("test_models", "hat_size");
+    })
+    .await;
+    // `if current_adapter?(:PostgreSQLAdapter)`: the index goes with the column.
+    check("L151", &index_names(&mut m, "test_models").await);
+}
+
+#[tokio::test]
+async fn migration__columns__test_change_column_with_long_index_name() {
+    let mut m = Mig::new().await;
+    m.test_models().await;
+    // `connection.index_name_length`.
+    let limit = loco_orm::migrate::identifier_limit(m.db().dialect());
+    let prefix = "test_models_";
+    let name = format!("{prefix}{}", "x".repeat(limit - prefix.len()));
+    add_string(&mut m, "category").await;
+    step(&mut m, "add_index", move |s| {
+        s.add_index("test_models", "category").name(&name);
+    })
+    .await;
+    step(&mut m, "change_column", |s| {
+        s.change_column("test_models", "category", |c| {
+            c.string().default("article");
+        });
+    })
+    .await;
+    check("L263", &index_names(&mut m, "test_models").await);
 }

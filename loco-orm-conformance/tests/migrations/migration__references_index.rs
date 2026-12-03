@@ -1,9 +1,8 @@
 //! `migration/references_index_test.rb`.
 //!
-//! The table is `testings` (`references_index_test.rb:11`). loco-orm names a
-//! default index `idx_<table>_<columns>`, not Rails' `index_testings_on_foo_id`,
-//! so the default-name rows are checked by the indexed columns; the rows that
-//! name the index explicitly check the name too. A custom name goes through
+//! The table is `testings` (`references_index_test.rb:11`). Default index
+//! names are Rails' (`index_testings_on_foo_id`, and `index_testings_on_foo` for a
+//! polymorphic pair), so every row checks the name too. A custom name goes through
 //! `index(false)` plus `t.index(..).name(..)` (a `references` index has no name
 //! option). No row here wants a foreign key (Rails' default), so each
 //! `references` says `foreign_key(false)`.
@@ -46,7 +45,7 @@ async fn migration__references_index__test_creates_index() {
     })
     .await
     .unwrap_or_else(|e| panic!("create_table: {e}"));
-    let exists = index_exists(&mut m, &["foo_id"], None, false).await;
+    let exists = index_exists(&mut m, &["foo_id"], Some("index_testings_on_foo_id"), false).await;
     check("L25", &exists);
 }
 
@@ -62,7 +61,7 @@ async fn migration__references_index__test_creates_index_by_default_even_if_inde
     })
     .await
     .unwrap_or_else(|e| panic!("create_table: {e}"));
-    let exists = index_exists(&mut m, &["foo_id"], None, false).await;
+    let exists = index_exists(&mut m, &["foo_id"], Some("index_testings_on_foo_id"), false).await;
     check("L43", &exists);
 }
 
@@ -79,7 +78,7 @@ async fn migration__references_index__test_does_not_create_index_explicit() {
     })
     .await
     .unwrap_or_else(|e| panic!("create_table: {e}"));
-    let exists = index_exists(&mut m, &["foo_id"], None, false).await;
+    let exists = index_exists(&mut m, &["foo_id"], Some("index_testings_on_foo_id"), false).await;
     check("L51", &exists);
 }
 
@@ -124,7 +123,13 @@ async fn migration__references_index__test_creates_polymorphic_index() {
     })
     .await
     .unwrap_or_else(|e| panic!("create_table: {e}"));
-    let exists = index_exists(&mut m, &["foo_type", "foo_id"], None, false).await;
+    let exists = index_exists(
+        &mut m,
+        &["foo_type", "foo_id"],
+        Some("index_testings_on_foo"),
+        false,
+    )
+    .await;
     check("L69", &exists);
 }
 
@@ -163,7 +168,7 @@ async fn migration__references_index__test_creates_index_for_existing_table() {
     })
     .await
     .unwrap_or_else(|e| panic!("change_table: {e}"));
-    let exists = index_exists(&mut m, &["foo_id"], None, false).await;
+    let exists = index_exists(&mut m, &["foo_id"], Some("index_testings_on_foo_id"), false).await;
     check("L86", &exists);
 }
 
@@ -178,7 +183,7 @@ async fn migration__references_index__test_creates_index_for_existing_table_even
     })
     .await
     .unwrap_or_else(|e| panic!("change_table: {e}"));
-    let exists = index_exists(&mut m, &["foo_id"], None, false).await;
+    let exists = index_exists(&mut m, &["foo_id"], Some("index_testings_on_foo_id"), false).await;
     check("L95", &exists);
 }
 
@@ -194,7 +199,7 @@ async fn migration__references_index__test_does_not_create_index_for_existing_ta
     })
     .await
     .unwrap_or_else(|e| panic!("change_table: {e}"));
-    let exists = index_exists(&mut m, &["foo_id"], None, false).await;
+    let exists = index_exists(&mut m, &["foo_id"], Some("index_testings_on_foo_id"), false).await;
     check("L104", &exists);
 }
 
@@ -202,11 +207,19 @@ async fn migration__references_index__test_does_not_create_index_for_existing_ta
 async fn migration__references_index__test_creates_polymorphic_index_for_existing_table() {
     let mut m = empty_table().await;
     m.apply(|s| {
-        s.change_table(TABLE, |t| t.morph("foo"));
+        s.change_table(TABLE, |t| {
+            t.morph("foo");
+        });
     })
     .await
     .unwrap_or_else(|e| panic!("change_table: {e}"));
-    let exists = index_exists(&mut m, &["foo_type", "foo_id"], None, false).await;
+    let exists = index_exists(
+        &mut m,
+        &["foo_type", "foo_id"],
+        Some("index_testings_on_foo"),
+        false,
+    )
+    .await;
     check("L113", &exists);
 }
 
