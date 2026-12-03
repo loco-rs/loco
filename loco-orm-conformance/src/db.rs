@@ -86,7 +86,6 @@ impl Cx {
             .forget();
         // Until `Self` exists, a panic while opening must still hand it back.
         let opening = Release;
-        crate::sql::install();
         let id = test_id();
         let dialect = Dialect::current();
         oracle::begin(&id, dialect);
@@ -95,6 +94,7 @@ impl Cx {
             Dialect::Sqlite => sqlite(arel, &fixtures).await,
             Dialect::Postgres => postgres(arel).await,
         };
+        db.on_statement(crate::sql::record);
         std::mem::forget(opening);
         Self {
             db,

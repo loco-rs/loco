@@ -908,6 +908,20 @@ println!("{sql}");
 # Ok(()) }
 ```
 
+`to_sql_with_binds(dialect)` returns the same text and the values bound to its
+placeholders, in order: the pair a statement hook sees when the query runs (basics
+§11, "Watching statements").
+
+```rust
+# use loco_orm::{prelude::*, guide::bookstore::*, Value};
+# fn run() -> Result<()> {
+let (sql, binds) = Book::filter(Book::views.gt(100)).limit(5).to_sql_with_binds(Dialect::Sqlite)?;
+// SELECT … WHERE "books"."views" > ? LIMIT ?
+assert_eq!(binds[1], Value::I64(5));
+# let _ = sql;
+# Ok(()) }
+```
+
 ## 19. Find or create
 
 > Not yet implemented — planned (deferred: find-or-create).

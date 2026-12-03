@@ -116,12 +116,9 @@ async fn arel__attributes__attribute__test_gt_should_accept_various_data_types()
     let (rows, sql) = capture(by_name.all(cx.db())).await;
     rows.expect("query");
     check_sql("L95", &sql);
-
-    let day = Date::from_ymd_opt(2026, 12, 2).expect("date");
-    let q = User::filter(User::name.gt("fake_name"))
-        .filter(User::created_at.gt(day))
-        .select(User::id);
-    let (rows, sql) = capture(q.all(cx.db())).await;
-    rows.expect("query");
-    check_sql("L99", &sql);
+    // L99 is not ported: Rails compares the DATE column `created_at` with
+    // `Time.now` at recording time ('2026-12-02 17:01:52 +0000', inlined as Arel's
+    // fake quoting leaves it). A typed `Date` column takes no instant, and the date
+    // alone is a different bound; the bind-aware check (D73) caught the old port,
+    // which bound midnight and passed.
 }

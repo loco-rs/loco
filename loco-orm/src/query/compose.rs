@@ -5,16 +5,33 @@ use std::marker::PhantomData;
 
 use super::{default_order, model_columns, Query, Select};
 use crate::ast::{CteAst, LockAst, LockStrength, LockWait, Node, OrderAst, SelectAst, SetOp};
-use crate::error::Result;
+use crate::error::{Error, Result};
 use crate::exec::{Connection, Db, Dialect, Executor, Savepoint, Transaction};
 use crate::expr::{Compare, Cond, IntoCond};
 use crate::load::LoadSet;
 use crate::model::{Keyed, Model};
 use crate::scope::Scope;
+use crate::types::{Bind, Value};
 
 /// Render a select to SQL text without running it.
 fn sql_of(ast: &SelectAst, dialect: Dialect) -> Result<String> {
     Ok(crate::render::select(ast, dialect)?.sql)
+}
+
+/// Render a select to SQL text and the values bound to its placeholders.
+fn sql_with_binds(ast: &SelectAst, dialect: Dialect) -> Result<(String, Vec<Value>)> {
+    let statement = crate::render::select(ast, dialect)?;
+    let binds = statement
+        .binds
+        .iter()
+        .map(|b| match b {
+            Bind::Unencodable(message) => Err(Error::Configuration(message.clone())),
+            other => other
+                .to_value()
+                .ok_or_else(|| Error::Configuration("a bound value cannot be encoded".to_owned())),
+        })
+        .collect::<Result<Vec<_>>>()?;
+    Ok((statement.sql, binds))
 }
 
 /// Reverse every ordering term; `fallback` is the order used when there is none.
@@ -58,6 +75,12 @@ impl<M: Model, S, L> Query<M, S, L> {
     /// placeholders. A construct the dialect lacks is `Error::Unsupported`.
     pub fn to_sql(&self, dialect: Dialect) -> Result<String> {
         sql_of(&self.ast, dialect)
+    }
+
+    /// [`to_sql`](Self::to_sql) with the values bound to its placeholders, in
+    /// order: exactly what `all` sends.
+    pub fn to_sql_with_binds(&self, dialect: Dialect) -> Result<(String, Vec<Value>)> {
+        sql_with_binds(&self.ast, dialect)
     }
 
     const fn locked(mut self, strength: LockStrength) -> Locked<M, S, L> {
@@ -201,6 +224,12 @@ impl<S, T> Select<S, T> {
         sql_of(&self.ast, dialect)
     }
 
+    /// [`to_sql`](Self::to_sql) with the values bound to its placeholders, in
+    /// order: exactly what `all` sends.
+    pub fn to_sql_with_binds(&self, dialect: Dialect) -> Result<(String, Vec<Value>)> {
+        sql_with_binds(&self.ast, dialect)
+    }
+
     fn set_op<S2>(self, op: SetOp, other: Select<S2, T>) -> Self {
         Self {
             ast: combine(self.ast, op, other.ast),
@@ -276,6 +305,11 @@ impl<M: Model, S, L> Locked<M, S, L> {
     /// The SQL this locked query sends.
     pub fn to_sql(&self, dialect: Dialect) -> Result<String> {
         self.query.to_sql(dialect)
+    }
+
+    /// The SQL this locked query sends, with the values bound to its placeholders.
+    pub fn to_sql_with_binds(&self, dialect: Dialect) -> Result<(String, Vec<Value>)> {
+        self.query.to_sql_with_binds(dialect)
     }
 
     /// The matching rows, locked.

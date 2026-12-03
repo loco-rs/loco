@@ -70,6 +70,96 @@ pub enum Bind {
     Unencodable(String),
 }
 
+/// A value bound to a statement, as the database receives it: what
+/// [`StatementEvent::binds`](crate::exec::StatementEvent::binds) and
+/// `to_sql_with_binds` report, one per placeholder in order.
+#[derive(Clone, Debug, PartialEq)]
+#[non_exhaustive]
+pub enum Value {
+    /// SQL `NULL`.
+    Null,
+    /// A boolean.
+    Bool(bool),
+    /// A 16-bit integer.
+    I16(i16),
+    /// A 32-bit integer.
+    I32(i32),
+    /// A 64-bit integer.
+    I64(i64),
+    /// A 32-bit float.
+    F32(f32),
+    /// A 64-bit float.
+    F64(f64),
+    /// Text.
+    Text(String),
+    /// Bytes.
+    Bytes(Vec<u8>),
+    /// A UTC instant.
+    Timestamp(Timestamp),
+    /// A date and time without a zone.
+    NaiveDateTime(NaiveDateTime),
+    /// A calendar date.
+    Date(Date),
+    /// A time of day.
+    Time(Time),
+    /// A UUID.
+    Uuid(Uuid),
+    /// A decimal.
+    Decimal(Decimal),
+    /// A JSON document.
+    Json(serde_json::Value),
+}
+
+impl Value {
+    /// The integer, widened to `i64`, when this is one.
+    #[must_use]
+    pub const fn as_i64(&self) -> Option<i64> {
+        match *self {
+            Self::I16(v) => Some(v as i64),
+            Self::I32(v) => Some(v as i64),
+            Self::I64(v) => Some(v),
+            _ => None,
+        }
+    }
+
+    /// The text, when this is text.
+    #[must_use]
+    pub fn as_str(&self) -> Option<&str> {
+        match self {
+            Self::Text(v) => Some(v),
+            _ => None,
+        }
+    }
+}
+
+impl Bind {
+    /// The public form of this bind; `None` for a value that could not be encoded
+    /// (the statement carrying it is refused before it is sent).
+    #[doc(hidden)]
+    #[must_use]
+    pub fn to_value(&self) -> Option<Value> {
+        Some(match self {
+            Self::Null(_) => Value::Null,
+            Self::Bool(v) => Value::Bool(*v),
+            Self::I16(v) => Value::I16(*v),
+            Self::I32(v) => Value::I32(*v),
+            Self::I64(v) => Value::I64(*v),
+            Self::F32(v) => Value::F32(*v),
+            Self::F64(v) => Value::F64(*v),
+            Self::Text(v) => Value::Text(v.clone()),
+            Self::Bytes(v) => Value::Bytes(v.clone()),
+            Self::Timestamp(v) => Value::Timestamp(*v),
+            Self::NaiveDateTime(v) => Value::NaiveDateTime(*v),
+            Self::Date(v) => Value::Date(*v),
+            Self::Time(v) => Value::Time(*v),
+            Self::Uuid(v) => Value::Uuid(*v),
+            Self::Decimal(v) => Value::Decimal(*v),
+            Self::Json(v) => Value::Json(v.clone()),
+            Self::Unencodable(_) => return None,
+        })
+    }
+}
+
 /// Truncate a timestamp to microseconds, the precision both dialects store.
 #[must_use]
 #[doc(hidden)]

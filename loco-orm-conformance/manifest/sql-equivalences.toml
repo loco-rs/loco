@@ -6,6 +6,8 @@
 # reason is one of: redundant-parentheses, explicit-as, explicit-asc, bind-vs-literal.
 # Reasons compose with `+` (`redundant-parentheses+bind-vs-literal`). For an Arel
 # fragment the reason must hold against some window of the captured statement.
+# `bind-vs-literal` holds only where the value loco-orm bound to each placeholder
+# equals the literal Rails wrote there (D73).
 # `rails` and `loco` are compared after normalisation; dialect is sqlite | postgres | all.
 
 [[equivalent]]
@@ -159,14 +161,6 @@ dialect = "all"
 reason = "redundant-parentheses+bind-vs-literal"
 rails = '("users"."id" < 1 OR "users"."id" > 3)'
 loco = 'SELECT "users"."id" FROM "users" WHERE "users"."id" < ? OR "users"."id" > ?'
-
-[[equivalent]]
-test = "arel__attributes__attribute__test_gt_should_accept_various_data_types"
-key = "L99"
-dialect = "all"
-reason = "bind-vs-literal"
-rails = "SELECT \"users\".\"id\" FROM \"users\" WHERE \"users\".\"name\" > 'fake_name' AND \"users\".\"created_at\" > '2026-12-02 17:01:52 +0000'"
-loco = "SELECT \"users\".\"id\" FROM \"users\" WHERE \"users\".\"name\" > ? AND \"users\".\"created_at\" > ?"
 
 [[equivalent]]
 test = "arel__attributes__math__test_count_should_be_compatible_with_math_operator"

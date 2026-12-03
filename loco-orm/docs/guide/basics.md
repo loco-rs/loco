@@ -674,6 +674,55 @@ function needs, and all four are sealed (only the ORM's own types implement them
 | `&(impl InTransaction + Primary)` | `Transaction`, `Savepoint` | writes that must share a transaction |
 | `&impl Transact` | `Db`, `Transaction`, `Savepoint` | code that opens its own block |
 
+### Watching statements
+
+`db.on_statement(hook)` calls `hook` after every statement the pool runs: reads,
+writes, raw SQL, migration DDL and the transaction control around them (`BEGIN`,
+`COMMIT`, `ROLLBACK`, savepoints), through the `Db`, its `Replica`, and every
+`Connection`, `Transaction` and `Savepoint` it hands out. Rails'
+`ActiveSupport::Notifications.subscribe("sql.active_record")`, with the values
+typed instead of logged. `ConnectOptions::new(url).on_statement(hook)` registers one
+before the first statement.
+
+```rust
+# use loco_orm::prelude::*;
+# use loco_orm::{StatementEvent, Value};
+# use std::time::Duration;
+# async fn run(db: &Db) -> Result<()> {
+db.on_statement(|event: &StatementEvent<'_>| {
+    if event.is_transaction_control() {
+        return;
+    }
+    if event.elapsed() > Duration::from_millis(100) {
+        eprintln!("slow ({:?}): {} {:?}", event.dialect(), event.sql(), event.binds());
+    }
+    if let Some(error) = event.error() {
+        eprintln!("failed: {} ({})", event.sql(), error.label());
+    }
+    let ids: Vec<i64> = event.binds().iter().filter_map(Value::as_i64).collect();
+    let _ = (ids, event.rows_returned(), event.rows_affected());
+});
+# Ok(()) }
+```
+
+| `StatementEvent` | Gives |
+|---|---|
+| `sql()` | the text sent, with the dialect's placeholders (`?` or `$1`) |
+| `binds()` | the bound values, one `Value` per placeholder, in order |
+| `dialect()` | the `Dialect` it ran on |
+| `elapsed()` | the time from sending it until its result (every row of a read) arrived |
+| `rows_returned()` | rows a read returned; `None` for a write or a failure |
+| `rows_affected()` | rows a write changed; `None` for a read or a failure |
+| `error()` | the `Error` it failed with |
+| `is_transaction_control()` | true for `BEGIN`, `COMMIT`, `ROLLBACK`, `SAVEPOINT` and `RELEASE` |
+
+A `Value` is `Null`, `Bool`, `I16`, `I32`, `I64`, `F32`, `F64`, `Text`, `Bytes`,
+`Timestamp`, `NaiveDateTime`, `Date`, `Time`, `Uuid`, `Decimal` or `Json`;
+`as_i64()` and `as_str()` read the common ones. Hooks run synchronously, in the
+order they were added, on the task that ran the statement, and stay for the life of
+the pool: keep them cheap and send slow work to a channel. A dropped `Transaction`
+reports the `ROLLBACK` the driver sends for it.
+
 ## 12. Errors
 
 Every fallible call returns `loco_orm::Result<T>`, whose error is the one enum
