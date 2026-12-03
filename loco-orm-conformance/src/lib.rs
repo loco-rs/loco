@@ -16,6 +16,8 @@ pub mod catalog;
 pub mod db;
 /// The migrations-area harness: scratch database, steps, recorder projections.
 pub mod mig;
+/// Rails command shapes for recorded operations.
+pub mod mig_rec;
 pub mod oracle;
 pub mod ser;
 pub mod sql;
