@@ -141,7 +141,14 @@ another database or one filled before its parent rows exist.
 
 `t.morph("imageable")` adds `imageable_type` and `imageable_id` and an index on both.
 On an existing table: `s.add_reference(table, name, ref_table)` and
-`s.remove_reference(table, name, ref_table)`.
+`s.remove_reference(table, name, ref_table)`; for a polymorphic reference (Rails
+`add_reference .., polymorphic: true`), `s.add_morph(table, name, |m| ..)` and
+`s.remove_morph(..)`, each one operation that inverts to the other. Its builder takes
+`m.null()`, `m.uuid()` or `m.string()` for the key type (default `bigint`),
+`m.type_default(v)` and `m.index(false)`. `s.add_timestamps(table)` and
+`s.remove_timestamps(table)` add or remove `created_at` and `updated_at` as one
+operation; `add_timestamps_with(table, |c| ..)` applies a modifier to both. §3.4 has
+an example of both.
 
 ### 3.4 Creating a join table
 
@@ -155,9 +162,44 @@ s.create_join_table("books", "tags", |t| {
 ```
 
 creates `books_tags` with two `bigint NOT NULL` columns, `book_id` and `tag_id`,
-as Rails does: no key, no foreign keys, and only the indexes the closure adds. A join
-table with a model of its own (`through`, `associations.md`) is an ordinary
-`create_table` with two `references` and a `primary_key`.
+as Rails does: no key, no foreign keys, and only the indexes the closure adds. The
+name is the two table names sorted and joined by `_`, with a shared prefix written
+once (`audio_artists` and `audio_musics` give `audio_artists_musics`).
+`s.drop_join_table("books", "tags", |t| ..)` is its inverse: in `change` it drops the
+table, and reverted it creates it again from the same arguments.
+
+Rails' `table_name:` and `column_options:` are methods on `s.join_table(a, b)`,
+which ends in `.create(..)` or `.drop(..)`. `.columns(|c| ..)` runs on both key
+columns: `c.null()`, `c.default(..)`, or a key type such as `c.uuid()`. With
+the timestamps and polymorphic reference of §3.3:
+
+```rust
+# use loco_orm::migrate::prelude::*;
+struct GuideJoinTables;
+impl Change for GuideJoinTables {
+    fn change(&self, s: &mut Schema) {
+        s.create_join_table("books", "authors", |_| {});
+        s.join_table("books", "tags")
+            .table_name("taggings")
+            .columns(|c| {
+                c.null();
+            })
+            .create(|t| {
+                t.index(["book_id", "tag_id"]).unique();
+            });
+        s.add_timestamps("books");
+        s.add_morph("books", "owner", |m| {
+            m.null();
+        });
+    }
+}
+```
+
+Each of the four calls is recorded as one operation (`create_join_table`,
+`create_join_table`, `add_timestamps`, `add_morph`; §4.4), so the migration rolls
+back without a `down`. A join table with a model of its own (`through`,
+`associations.md`) is an ordinary `create_table` with two `references` and a
+`primary_key`.
 
 ### 3.5 Column modifiers
 

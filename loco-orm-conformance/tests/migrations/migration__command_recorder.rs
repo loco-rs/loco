@@ -493,3 +493,70 @@ async fn migration__command_recorder__test_invert_remove_column() {
     });
     check("L294", &add);
 }
+
+#[tokio::test]
+async fn migration__command_recorder__test_invert_create_join_table() {
+    let _cx = Cx::new(&[]).await;
+    let drop = inverse(SYM, |s| s.create_join_table("musics", "artists", |_| {}));
+    check("L202", &drop);
+}
+
+#[tokio::test]
+async fn migration__command_recorder__test_invert_create_join_table_with_table_name() {
+    let _cx = Cx::new(&[]).await;
+    let drop = inverse(SYM, |s| {
+        s.join_table("musics", "artists")
+            .table_name("catalog")
+            .create(|_| {});
+    });
+    check("L207", &drop);
+}
+
+#[tokio::test]
+async fn migration__command_recorder__test_invert_drop_join_table() {
+    let _cx = Cx::new(&[]).await;
+    // `block = Proc.new { }` (line 211) is the table block.
+    let rec = Rec {
+        block: Some(211),
+        ..SYM
+    };
+    let create = inverse(rec, |s| {
+        s.join_table("musics", "artists")
+            .table_name("catalog")
+            .drop(|_| {});
+    });
+    check("L213", &create);
+}
+
+#[tokio::test]
+async fn migration__command_recorder__test_invert_add_timestamps() {
+    let _cx = Cx::new(&[]).await;
+    let remove = inverse(SYM, |s| s.add_timestamps("table"));
+    check("L389", &remove);
+}
+
+#[tokio::test]
+async fn migration__command_recorder__test_invert_remove_timestamps() {
+    let _cx = Cx::new(&[]).await;
+    let add = inverse(SYM, |s| {
+        s.remove_timestamps_with("table", |c| {
+            c.null();
+        });
+    });
+    check("L394", &add);
+}
+
+#[tokio::test]
+async fn migration__command_recorder__test_invert_add_reference() {
+    let _cx = Cx::new(&[]).await;
+    // `add_reference :table, :taggable, polymorphic: true` is `add_morph`.
+    let remove = inverse(SYM, |s| s.add_morph("table", "taggable", |_| {}));
+    check("L399", &remove);
+}
+
+#[tokio::test]
+async fn migration__command_recorder__test_invert_remove_reference() {
+    let _cx = Cx::new(&[]).await;
+    let add = inverse(SYM, |s| s.remove_morph("table", "taggable", |_| {}));
+    check("L409", &add);
+}

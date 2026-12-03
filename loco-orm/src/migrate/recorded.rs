@@ -240,6 +240,37 @@ pub struct ReferenceSpec {
     pub foreign_key: Option<ForeignKeySpec>,
 }
 
+/// A join table: the two tables as given, the `table_name(..)` override, and the
+/// table it creates (its two reference columns first).
+#[derive(Clone, Debug, PartialEq)]
+#[non_exhaustive]
+pub struct JoinTableSpec {
+    pub tables: [String; 2],
+    pub table_name: Option<String>,
+    pub table: TableSpec,
+}
+
+/// `created_at` and `updated_at` added to (or removed from) an existing table.
+#[derive(Clone, Debug, PartialEq)]
+#[non_exhaustive]
+pub struct TimestampsSpec {
+    pub table: String,
+    pub created_at: ColumnSpec,
+    pub updated_at: ColumnSpec,
+}
+
+/// A polymorphic reference: `<name>_type`, `<name>_id` and (unless `index(false)`)
+/// an index on both.
+#[derive(Clone, Debug, PartialEq)]
+#[non_exhaustive]
+pub struct MorphSpec {
+    pub table: String,
+    pub name: String,
+    pub type_column: ColumnSpec,
+    pub id_column: ColumnSpec,
+    pub index: Option<IndexSpec>,
+}
+
 /// One recorded operation with its arguments. An inverted operation is recorded as
 /// the operation it becomes (`rename_table(a, b)` inverts to `RenameTable { from: b,
 /// to: a }`); an operation with no inverse becomes `Irreversible`.
@@ -297,6 +328,12 @@ pub enum RecordedOp {
     RemoveForeignKey(ForeignKeySpec),
     AddReference(ReferenceSpec),
     RemoveReference(ReferenceSpec),
+    CreateJoinTable(JoinTableSpec),
+    DropJoinTable(JoinTableSpec),
+    AddTimestamps(TimestampsSpec),
+    RemoveTimestamps(TimestampsSpec),
+    AddMorph(MorphSpec),
+    RemoveMorph(MorphSpec),
     AddCheck {
         table: String,
         name: String,
@@ -360,6 +397,12 @@ impl RecordedOp {
             Self::RemoveForeignKey(_) => "remove_foreign_key",
             Self::AddReference(_) => "add_reference",
             Self::RemoveReference(_) => "remove_reference",
+            Self::CreateJoinTable(_) => "create_join_table",
+            Self::DropJoinTable(_) => "drop_join_table",
+            Self::AddTimestamps(_) => "add_timestamps",
+            Self::RemoveTimestamps(_) => "remove_timestamps",
+            Self::AddMorph(_) => "add_morph",
+            Self::RemoveMorph(_) => "remove_morph",
             Self::AddCheck { .. } => "add_check",
             Self::RemoveCheck { .. } => "remove_check",
             Self::CreateEnum { .. } => "create_enum",

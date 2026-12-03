@@ -19,6 +19,7 @@
 mod catalog;
 mod drift;
 mod recorded;
+mod recorder;
 mod runner;
 mod schema;
 
@@ -29,9 +30,10 @@ use crate::error::{Dialect, Error, Result};
 
 pub use drift::{Drift, DriftKind};
 pub use recorded::{
-    CheckSpec, ColumnSpec, ColumnType, ForeignKeySpec, IndexSpec, RecordedOp, ReferenceSpec,
-    TableSpec,
+    CheckSpec, ColumnSpec, ColumnType, ForeignKeySpec, IndexSpec, JoinTableSpec, MorphSpec,
+    RecordedOp, ReferenceSpec, TableSpec, TimestampsSpec,
 };
+pub use recorder::{JoinTable, MorphBuilder};
 pub use runner::{Applied, Event, Mark, Migrator, State, Status};
 pub use schema::{
     ChangeColumnBuilder, ChangeNullBuilder, Collation, ColumnBuilder, Columns, DefaultValue,

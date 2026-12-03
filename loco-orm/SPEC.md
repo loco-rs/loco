@@ -2045,7 +2045,7 @@ model it once described has changed or gone. Models are not importable from
 | Operation | Inverse |
 |---|---|
 | `create_table(name, \|t\| …)` | `drop_table` |
-| `create_join_table(a, b, \|t\| …)` | `drop_table` |
+| `create_join_table(a, b, \|t\| …)` / `drop_join_table(a, b, \|t\| …)` | each other; `join_table(a, b).table_name(n).columns(\|c\| …)` then `.create(\|t\| …)` / `.drop(\|t\| …)` sets the name and the two key columns (null, default, key type). The default name is Rails': the sorted names joined by `_`, a shared prefix written once (`audio_artists` + `audio_musics` → `audio_artists_musics`); the keys are `<singular>_id bigint NOT NULL`, unindexed |
 | `drop_table(name)` | none → `Irreversible`; `drop_table_with(name, \|t\| …)` is reversible |
 | `rename_table(from, to)` | swapped |
 | `add_column(table, name, \|c\| …)` | `remove_column` |
@@ -2057,6 +2057,8 @@ model it once described has changed or gone. Models are not importable from
 | `add_index(table, cols)` / `remove_index(table, cols)` | each other (remove needs the same definition) |
 | `add_foreign_key(table, cols, ref_table, ref_cols)` / `remove_foreign_key(..)` | each other |
 | `add_reference(table, name, ref_table)` / `remove_reference(..)` | each other (column + index + foreign key) |
+| `add_morph(table, name, \|r\| …)` / `remove_morph(..)` | each other (`<name>_type` string + `<name>_id` + index on both; `r.uuid()` / `r.string()` key, `r.null()`, `r.type_default(v)`, `r.index(false)`) — Rails `add_reference polymorphic: true` |
+| `add_timestamps(table)` / `remove_timestamps(table)` | each other (`created_at` + `updated_at`, `timestamptz NOT NULL`); `_with(table, \|c\| …)` applies the closure to both columns |
 | `add_check(table, name, sql)` / `remove_check(table, name, sql)` | each other |
 | `create_enum(name, values)` / `drop_enum(name, values)` | each other |
 | `add_enum_value(name, value)` | none (PostgreSQL cannot remove one) |
@@ -2379,10 +2381,10 @@ Eloquent (and the Rust framework modelled on it, `research/orm-eval/laravel/REPO
 
 | AR | Loco |
 |---|---|
-| `create_table`, `drop_table`, `rename_table`, `create_join_table` | same names on `Schema` |
+| `create_table`, `drop_table`, `rename_table`, `create_join_table`, `drop_join_table`, `add_timestamps`, `remove_timestamps` | same names on `Schema` (`table_name:` / `column_options:` are `join_table(a, b).table_name(..).columns(..)`) |
 | `add_column`, `remove_column`, `rename_column`, `change_column`, `change_column_null`, `change_column_default` | `add_column`, `remove_column`, `rename_column`, `change_column`, `change_null`, `change_default` |
 | `add_index`, `remove_index` | same |
-| `add_reference`, `remove_reference`, `add_foreign_key`, `remove_foreign_key` | same |
+| `add_reference`, `remove_reference`, `add_foreign_key`, `remove_foreign_key` | same; `polymorphic: true` is `add_morph` / `remove_morph` |
 | `add_check_constraint`, `remove_check_constraint` | `add_check`, `remove_check` |
 | `create_enum`, `drop_enum`, `add_enum_value` | same |
 | `execute`, `reversible`, `revert` | `execute`, `execute_with_down`, `revert` |
