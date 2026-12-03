@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+## 1.4.0 - 2026-11-30
+
+### Security
+
+- The local storage driver refuses keys that would leave its root: `..`, `.`, a drive prefix, a backslash or a NUL byte. Since 1.3.0 a key such as `uploads/../../config/production.yaml` reached files outside `storage.path`. Upgrade if your app passes a name from a request to `ctx.storage`. The storage guide's upload example now strips directories from the client's file name. Reported by @orshih6.
+
 ### Added
 
 - `format::respond_to` and `format::respond_with`: one action answers HTML or JSON, like Rails' `respond_to`. The opt-in `respond_to` middleware serves any route as JSON under a prefix such as `/api/v1`, or at `<path>.json` with `extension: true` (off by default), turning redirects into `{"ok":true,"redirect":to}`, sign-in redirects into `401`, and HTML-only answers into `406`.
@@ -48,8 +54,6 @@
 - **`sign_in` test helper** in `loco_rs::testing::prelude` (Devise's
   `sign_in user`): signs a test server in as a user id on any session store.
 - `auth.oauth.state_cookie_name` sets the state cookie prefix.
-
-### Changed
 
 - **Breaking:** `OAuthHandler::on_failure` takes the callback request's
   `&Parts` as its second argument, so a failure page can read headers or the
