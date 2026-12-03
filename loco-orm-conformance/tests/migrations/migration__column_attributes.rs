@@ -183,7 +183,7 @@ async fn migration__column_attributes__test_add_column_without_limit() {
 #[tokio::test]
 async fn migration__column_attributes__test_unabstracted_database_dependent_types() {
     // MySQL and PostgreSQL only.
-    if Dialect::current() != Dialect::Postgres {
+    if rails_skipped() {
         return;
     }
     let mut m = Mig::new().await;
@@ -205,7 +205,7 @@ async fn migration__column_attributes__test_unabstracted_database_dependent_type
 #[tokio::test]
 async fn migration__column_attributes__test_native_decimal_insert_manual_vs_automatic() {
     // Not SQLite: its decimal is a float.
-    if Dialect::current() == Dialect::Sqlite {
+    if rails_skipped() {
         return;
     }
     let mut m = Mig::new().await;
@@ -267,7 +267,7 @@ async fn migration__column_attributes__test_add_column_with_precision_and_scale(
 #[tokio::test]
 async fn migration__column_attributes__test_change_column_with_new_precision_and_scale() {
     // SQLite only: its decimal precision is kept in the schema, not enforced.
-    if Dialect::current() != Dialect::Sqlite {
+    if rails_skipped() {
         return;
     }
     let mut m = Mig::new().await;
@@ -295,7 +295,7 @@ async fn migration__column_attributes__test_change_column_with_new_precision_and
 #[tokio::test]
 async fn migration__column_attributes__test_change_column_preserve_other_column_precision_and_scale(
 ) {
-    if Dialect::current() != Dialect::Sqlite {
+    if rails_skipped() {
         return;
     }
     let mut m = Mig::new().await;
@@ -331,7 +331,7 @@ async fn migration__column_attributes__test_change_column_preserve_other_column_
 #[tokio::test]
 async fn migration__column_attributes__test_native_types() {
     // Not SQLite.
-    if Dialect::current() == Dialect::Sqlite {
+    if rails_skipped() {
         return;
     }
     let mut m = Mig::new().await;
@@ -404,7 +404,7 @@ async fn migration__column_attributes__test_native_types() {
 #[tokio::test]
 async fn migration__column_attributes__test_out_of_range_limit_should_raise() {
     // MySQL and PostgreSQL only.
-    if Dialect::current() != Dialect::Postgres {
+    if rails_skipped() {
         return;
     }
     let mut m = Mig::new().await;

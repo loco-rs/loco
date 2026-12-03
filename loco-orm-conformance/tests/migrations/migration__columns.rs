@@ -7,7 +7,6 @@ use loco_orm::migrate::{DefaultValue, Schema};
 use loco_orm::raw;
 use loco_orm_conformance::catalog::{Catalog, Column};
 use loco_orm_conformance::mig::Mig;
-use loco_orm_conformance::oracle::Dialect;
 use loco_orm_conformance::prelude::*;
 
 #[tokio::test]
@@ -540,8 +539,8 @@ async fn migration__columns__test_change_column_default_with_from_and_to() {
 #[tokio::test]
 async fn migration__columns__test_change_column_default_preserves_existing_column_default_function()
 {
-    if Dialect::current() != Dialect::Sqlite {
-        return; // `skip unless current_adapter?(:SQLite3Adapter)`
+    if rails_skipped() {
+        return;
     }
     let mut m = Mig::new().await;
     m.test_models().await;
@@ -587,8 +586,8 @@ async fn migration__columns__test_change_column_default_preserves_existing_colum
 #[tokio::test]
 async fn migration__columns__test_change_column_default_supports_default_function_with_concatenation_operator(
 ) {
-    if Dialect::current() != Dialect::Sqlite {
-        return; // `skip unless current_adapter?(:SQLite3Adapter)`
+    if rails_skipped() {
+        return;
     }
     let mut m = Mig::new().await;
     m.test_models().await;

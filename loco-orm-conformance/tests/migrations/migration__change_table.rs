@@ -53,7 +53,6 @@ async fn migration__change_table__test_remove_drops_single_column() {
 // the option back from the recorded operation (`Schema::recorded`, D76.1).
 
 use loco_orm::migrate::{DefaultValue, RecordedOp, Schema, TableBuilder};
-use loco_orm_conformance::oracle::Dialect;
 
 /// What `change_table("delete_me", f)` records, with its arguments.
 fn recorded(f: impl FnOnce(&mut TableBuilder)) -> Vec<RecordedOp> {
@@ -202,7 +201,7 @@ async fn migration__change_table__test_string_creates_string_column() {
 #[tokio::test]
 async fn migration__change_table__test_json_creates_json_column() {
     // PostgreSQL only in Rails (`current_adapter?(:PostgreSQLAdapter)`).
-    if Dialect::current() != Dialect::Postgres {
+    if rails_skipped() {
         return;
     }
     let _cx = Cx::new(&[]).await;

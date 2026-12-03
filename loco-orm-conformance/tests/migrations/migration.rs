@@ -418,7 +418,7 @@ async fn migration__test_create_table_with_binary_column() {
 async fn migration__test_out_of_range_integer_limit_should_raise() {
     // PostgreSQL only (Rails records no SQLite run); loco-orm rejects `limit` on
     // non-string columns on every dialect.
-    if Dialect::current() != Dialect::Postgres {
+    if rails_skipped() {
         return;
     }
     let mut m = Mig::new().await;
@@ -437,7 +437,7 @@ async fn migration__test_out_of_range_integer_limit_should_raise() {
 async fn migration__test_out_of_range_text_limit_should_raise() {
     // PostgreSQL only (Rails records no SQLite run); loco-orm rejects `limit` on
     // non-string columns on every dialect.
-    if Dialect::current() != Dialect::Postgres {
+    if rails_skipped() {
         return;
     }
     let mut m = Mig::new().await;
@@ -455,7 +455,7 @@ async fn migration__test_out_of_range_text_limit_should_raise() {
 async fn migration__test_out_of_range_binary_limit_should_raise() {
     // PostgreSQL only (Rails records no SQLite run); loco-orm rejects `limit` on
     // non-string columns on every dialect.
-    if Dialect::current() != Dialect::Postgres {
+    if rails_skipped() {
         return;
     }
     let mut m = Mig::new().await;
@@ -533,7 +533,7 @@ async fn migration__test_drop_index_by_name() {
 /// Hold the migrator's advisory lock from another session, then run `migrate`.
 async fn with_another_process_holding_lock(key: &str, last: &str, end: &str) {
     // PostgreSQL only: SQLite has no advisory locks.
-    if Dialect::current() != Dialect::Postgres {
+    if rails_skipped() {
         return;
     }
     let mut m = Mig::new().await;
@@ -585,7 +585,7 @@ async fn migration__test_migrator_one_up_with_unavailable_lock_using_run() {
 #[tokio::test]
 async fn migration__test_with_advisory_lock_closes_connection() {
     // PostgreSQL only.
-    if Dialect::current() != Dialect::Postgres {
+    if rails_skipped() {
         return;
     }
     let m = Mig::new().await;

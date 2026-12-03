@@ -257,7 +257,7 @@ async fn migration__change_schema__test_create_table_without_a_block() {
 #[tokio::test]
 async fn migration__change_schema__test_add_column_not_null_without_default() {
     // SQLite cannot add a NOT NULL column without a default (Rails skips it there).
-    if Dialect::current() == Dialect::Sqlite {
+    if rails_skipped() {
         return;
     }
     let mut m = Mig::new().await;
@@ -313,7 +313,7 @@ async fn migration__change_schema__test_change_column_quotes_column_names() {
 #[tokio::test]
 async fn migration__change_schema__test_add_column_with_array() {
     // PostgreSQL only (`if current_adapter?(:PostgreSQLAdapter)`).
-    if Dialect::current() != Dialect::Postgres {
+    if rails_skipped() {
         return;
     }
     let mut m = Mig::new().await;
@@ -340,7 +340,7 @@ async fn migration__change_schema__test_add_column_with_array() {
 
 #[tokio::test]
 async fn migration__change_schema__test_create_table_with_array_column() {
-    if Dialect::current() != Dialect::Postgres {
+    if rails_skipped() {
         return;
     }
     let mut m = Mig::new().await;
@@ -361,9 +361,9 @@ async fn migration__change_schema__test_create_table_with_array_column() {
 
 #[tokio::test]
 async fn migration__change_schema__test_add_column_with_postgresql_datetime_type() {
-    // SQLite reports its datetime columns as `TEXT`, Rails as `datetime(6)`
-    // (GAPS-PP); PostgreSQL only.
-    if Dialect::current() != Dialect::Postgres {
+    // Rails runs this on SQLite too (L292, L299: `datetime(6)`); loco-orm's
+    // SQLite catalog type is `TEXT`.
+    if known_gap(Dialect::Sqlite, "sqlite-datetime-declared-type") {
         return;
     }
     let mut m = Mig::new().await;
