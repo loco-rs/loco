@@ -171,6 +171,7 @@ ruby = "test_json_creates_json_column"
 class = "ActiveRecord::Migration::TableTest"
 kind = "def"
 status = "port"
+dialects = ["postgres"]
 tags = ["t1e:was:port", "t1f:was:deferred(change-table)"]
 
 [[test]]

@@ -32,7 +32,7 @@ mod migration__command_recorder;
 /// `migration/compatibility_test.rb`: 60 manifest rows, 11 `port`.
 mod migration__compatibility {}
 /// `migration/create_join_table_test.rb`: 20 manifest rows, 19 `port`.
-mod migration__create_join_table {}
+mod migration__create_join_table;
 /// `migration/exclusion_constraint_test.rb`: 13 manifest rows, 0 `port`.
 mod migration__exclusion_constraint {}
 /// `migration/foreign_key_test.rb`: 78 manifest rows, 38 `port`.

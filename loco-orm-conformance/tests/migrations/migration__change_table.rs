@@ -44,3 +44,342 @@ async fn migration__change_table__test_remove_drops_single_column() {
     let ops = mig::change_table("delete_me", |t| t.remove("bar"));
     check("L13", &mock.verify(&ops));
 }
+
+// ---- the rest of the file -------------------------------------------------------
+//
+// Each Rails expectation names one connection call; loco-orm records one operation
+// per `change_table` call, described `<verb> <table>.<target>` (`Mock::expect`).
+// Where Rails checks an option (`null: false`, `unique: true`), the port also reads
+// the option back from the recorded operation (`Schema::recorded`, D76.1).
+
+use loco_orm::migrate::{DefaultValue, RecordedOp, Schema, TableBuilder};
+use loco_orm_conformance::oracle::Dialect;
+
+/// What `change_table("delete_me", f)` records, with its arguments.
+fn recorded(f: impl FnOnce(&mut TableBuilder)) -> Vec<RecordedOp> {
+    let mut s = Schema::new();
+    s.change_table("delete_me", f);
+    s.recorded()
+}
+
+#[tokio::test]
+async fn migration__change_table__test_references_column_type_adds_id() {
+    let _cx = Cx::new(&[]).await;
+    let mut mock = Mock::new();
+    // `t.references :customer` (loco-orm names the column and the table it points at).
+    mock.expect("add_reference", "delete_me", "customer_id");
+    let ops = mig::change_table("delete_me", |t| {
+        t.references("customer_id", "customers");
+    });
+    check("L13", &mock.verify(&ops));
+}
+
+#[tokio::test]
+async fn migration__change_table__test_remove_references_column_type_removes_id() {
+    let _cx = Cx::new(&[]).await;
+    let mut mock = Mock::new();
+    mock.expect("remove_reference", "delete_me", "customer_id");
+    // loco-orm's `TableBuilder` has no `remove_references`; the same operation is
+    // `Schema::remove_reference`.
+    let mut s = Schema::new();
+    s.remove_reference("delete_me", "customer_id", "customers");
+    check("L13", &mock.verify(&s.operations()));
+}
+
+#[tokio::test]
+async fn migration__change_table__test_add_belongs_to_works_like_add_references() {
+    let _cx = Cx::new(&[]).await;
+    let mut mock = Mock::new();
+    // `belongs_to` is an alias of `references` in Rails; loco-orm has only `references`.
+    mock.expect("add_reference", "delete_me", "customer_id");
+    let ops = mig::change_table("delete_me", |t| {
+        t.references("customer_id", "customers");
+    });
+    check("L13", &mock.verify(&ops));
+}
+
+#[tokio::test]
+async fn migration__change_table__test_remove_belongs_to_works_like_remove_references() {
+    let _cx = Cx::new(&[]).await;
+    let mut mock = Mock::new();
+    mock.expect("remove_reference", "delete_me", "customer_id");
+    let mut s = Schema::new();
+    s.remove_reference("delete_me", "customer_id", "customers");
+    check("L13", &mock.verify(&s.operations()));
+}
+
+#[tokio::test]
+async fn migration__change_table__test_references_column_type_with_polymorphic_adds_type() {
+    let _cx = Cx::new(&[]).await;
+    let mut mock = Mock::new();
+    // `polymorphic: true` is `morph`: the `_type` and `_id` columns and their index.
+    mock.expect("add_column", "delete_me", "taggable_type")
+        .expect("add_column", "delete_me", "taggable_id")
+        .expect(
+            "add_index",
+            "delete_me",
+            "idx_delete_me_taggable_type_taggable_id",
+        );
+    let ops = mig::change_table("delete_me", |t| t.morph("taggable"));
+    check("L13", &mock.verify(&ops));
+}
+
+#[tokio::test]
+async fn migration__change_table__test_references_column_type_with_polymorphic_and_options_null_is_false_adds_table_flag(
+) {
+    let _cx = Cx::new(&[]).await;
+    let mut mock = Mock::new();
+    mock.expect("add_column", "delete_me", "taggable_type")
+        .expect("add_column", "delete_me", "taggable_id")
+        .expect(
+            "add_index",
+            "delete_me",
+            "idx_delete_me_taggable_type_taggable_id",
+        );
+    // `null: false` is loco-orm's default: both columns are NOT NULL.
+    let not_null = recorded(|t| t.morph("taggable")).iter().all(|op| match op {
+        RecordedOp::AddColumn { column, .. } => !column.null,
+        _ => true,
+    });
+    let ops = mig::change_table("delete_me", |t| t.morph("taggable"));
+    check("L13", &(mock.verify(&ops) && not_null));
+}
+
+#[tokio::test]
+async fn migration__change_table__test_timestamps_creates_updated_at_and_created_at() {
+    let _cx = Cx::new(&[]).await;
+    let mut mock = Mock::new();
+    // `add_timestamps` is the two columns; `null: true` has no `timestamps()` option in
+    // loco-orm, so the columns are NOT NULL here (left out of the check).
+    mock.expect("add_column", "delete_me", "created_at")
+        .expect("add_column", "delete_me", "updated_at");
+    let ops = mig::change_table("delete_me", |t| t.timestamps());
+    check("L13", &mock.verify(&ops));
+}
+
+#[tokio::test]
+async fn migration__change_table__test_remove_timestamps_creates_updated_at_and_created_at() {
+    let _cx = Cx::new(&[]).await;
+    let mut mock = Mock::new();
+    mock.expect("remove_columns", "delete_me", "created_at")
+        .expect("remove_columns", "delete_me", "updated_at");
+    let ops = mig::change_table("delete_me", |t| {
+        t.remove("created_at");
+        t.remove("updated_at");
+    });
+    check("L13", &mock.verify(&ops));
+}
+
+#[tokio::test]
+async fn migration__change_table__test_bigint_creates_bigint_column() {
+    let _cx = Cx::new(&[]).await;
+    let mut mock = Mock::new();
+    mock.expect("add_column", "delete_me", "foo")
+        .expect("add_column", "delete_me", "bar");
+    let ops = mig::change_table("delete_me", |t| {
+        t.big_integer("foo").null();
+        t.big_integer("bar").null();
+    });
+    check("L13", &mock.verify(&ops));
+}
+
+#[tokio::test]
+async fn migration__change_table__test_string_creates_string_column() {
+    let _cx = Cx::new(&[]).await;
+    let mut mock = Mock::new();
+    mock.expect("add_column", "delete_me", "foo")
+        .expect("add_column", "delete_me", "bar");
+    let ops = mig::change_table("delete_me", |t| {
+        t.string("foo").null();
+        t.string("bar").null();
+    });
+    check("L13", &mock.verify(&ops));
+}
+
+#[tokio::test]
+async fn migration__change_table__test_json_creates_json_column() {
+    // PostgreSQL only in Rails (`current_adapter?(:PostgreSQLAdapter)`).
+    if Dialect::current() != Dialect::Postgres {
+        return;
+    }
+    let _cx = Cx::new(&[]).await;
+    let mut mock = Mock::new();
+    mock.expect("add_column", "delete_me", "foo")
+        .expect("add_column", "delete_me", "bar");
+    let ops = mig::change_table("delete_me", |t| {
+        t.json("foo").null();
+        t.json("bar").null();
+    });
+    check("L13", &mock.verify(&ops));
+}
+
+#[tokio::test]
+async fn migration__change_table__test_column_creates_column() {
+    let _cx = Cx::new(&[]).await;
+    let mut mock = Mock::new();
+    mock.expect("add_column", "delete_me", "bar");
+    let ops = mig::change_table("delete_me", |t| {
+        t.integer("bar").null();
+    });
+    check("L13", &mock.verify(&ops));
+}
+
+#[tokio::test]
+async fn migration__change_table__test_column_creates_column_with_options() {
+    let _cx = Cx::new(&[]).await;
+    let mut mock = Mock::new();
+    mock.expect("add_column", "delete_me", "bar");
+    // `null: false`: the column is NOT NULL (loco-orm's default).
+    let not_null = matches!(
+        recorded(|t| {
+            t.integer("bar");
+        })
+        .as_slice(),
+        [RecordedOp::AddColumn { column, .. }] if !column.null
+    );
+    let ops = mig::change_table("delete_me", |t| {
+        t.integer("bar");
+    });
+    check("L13", &(mock.verify(&ops) && not_null));
+}
+
+#[tokio::test]
+async fn migration__change_table__test_column_creates_column_with_index() {
+    let _cx = Cx::new(&[]).await;
+    let mut mock = Mock::new();
+    // `index: true`: Rails sends `add_column` then `add_index`; loco-orm records one
+    // `add_column` that carries its index.
+    mock.expect("add_column", "delete_me", "bar");
+    let with_index = matches!(
+        recorded(|t| {
+            t.integer("bar").null().index();
+        })
+        .as_slice(),
+        [RecordedOp::AddColumn { index: Some(i), .. }] if i.columns == ["bar"]
+    );
+    let ops = mig::change_table("delete_me", |t| {
+        t.integer("bar").null().index();
+    });
+    check("L13", &(mock.verify(&ops) && with_index));
+}
+
+#[tokio::test]
+async fn migration__change_table__test_change_changes_column() {
+    let _cx = Cx::new(&[]).await;
+    let mut mock = Mock::new();
+    mock.expect("change_column", "delete_me", "bar");
+    let ops = mig::change_table("delete_me", |t| {
+        t.change("bar", |c| {
+            c.string();
+        });
+    });
+    check("L13", &mock.verify(&ops));
+}
+
+#[tokio::test]
+async fn migration__change_table__test_change_changes_column_with_options() {
+    let _cx = Cx::new(&[]).await;
+    let mut mock = Mock::new();
+    mock.expect("change_column", "delete_me", "bar");
+    let nullable = matches!(
+        recorded(|t| {
+            t.change("bar", |c| {
+                c.string().null();
+            });
+        })
+        .as_slice(),
+        [RecordedOp::ChangeColumn { column, .. }] if column.null
+    );
+    let ops = mig::change_table("delete_me", |t| {
+        t.change("bar", |c| {
+            c.string().null();
+        });
+    });
+    check("L13", &(mock.verify(&ops) && nullable));
+}
+
+#[tokio::test]
+async fn migration__change_table__test_change_default_changes_column() {
+    let _cx = Cx::new(&[]).await;
+    let mut mock = Mock::new();
+    // `t.change_default :bar, :string` passes `:string` as the new default; loco-orm
+    // also needs the old one (§3.8), here none.
+    mock.expect("change_default", "delete_me", "bar");
+    let ops = mig::change_table("delete_me", |t| {
+        t.change_default("bar", DefaultValue::none(), "string");
+    });
+    check("L13", &mock.verify(&ops));
+}
+
+#[tokio::test]
+async fn migration__change_table__test_change_null_changes_column() {
+    let _cx = Cx::new(&[]).await;
+    let mut mock = Mock::new();
+    mock.expect("change_null", "delete_me", "bar");
+    let ops = mig::change_table("delete_me", |t| {
+        t.change_null("bar", true);
+    });
+    check("L13", &mock.verify(&ops));
+}
+
+#[tokio::test]
+async fn migration__change_table__test_remove_drops_multiple_columns() {
+    let _cx = Cx::new(&[]).await;
+    let mut mock = Mock::new();
+    // One `remove_columns :bar, :baz` is one `remove_column` per column here.
+    mock.expect("remove_columns", "delete_me", "bar")
+        .expect("remove_columns", "delete_me", "baz");
+    let ops = mig::change_table("delete_me", |t| {
+        t.remove("bar");
+        t.remove("baz");
+    });
+    check("L13", &mock.verify(&ops));
+}
+
+#[tokio::test]
+async fn migration__change_table__test_remove_drops_multiple_columns_when_column_options_are_given(
+) {
+    let _cx = Cx::new(&[]).await;
+    let mut mock = Mock::new();
+    // `type: :string, null: false` only make the removal reversible in Rails; `remove`
+    // takes no definition in loco-orm (`remove_column_with` does, outside a block).
+    mock.expect("remove_columns", "delete_me", "bar")
+        .expect("remove_columns", "delete_me", "baz");
+    let ops = mig::change_table("delete_me", |t| {
+        t.remove("bar");
+        t.remove("baz");
+    });
+    check("L13", &mock.verify(&ops));
+}
+
+#[tokio::test]
+async fn migration__change_table__test_remove_index_removes_index_with_options() {
+    let _cx = Cx::new(&[]).await;
+    let mut mock = Mock::new();
+    mock.expect("remove_index", "delete_me", "uq_delete_me_bar");
+    let ops = mig::change_table("delete_me", |t| {
+        t.remove_index("bar").unique();
+    });
+    check("L13", &mock.verify(&ops));
+}
+
+#[tokio::test]
+async fn migration__change_table__test_rename_renames_column() {
+    let _cx = Cx::new(&[]).await;
+    let mut mock = Mock::new();
+    mock.expect("rename_column", "delete_me", "bar");
+    let ops = mig::change_table("delete_me", |t| t.rename("bar", "baz"));
+    check("L13", &mock.verify(&ops));
+}
+
+#[tokio::test]
+async fn migration__change_table__test_check_constraint_creates_check_constraint() {
+    let _cx = Cx::new(&[]).await;
+    let mut mock = Mock::new();
+    // loco-orm names a check `ck_<table>_<name>`.
+    mock.expect("add_check", "delete_me", "ck_delete_me_price_check");
+    let ops = mig::change_table("delete_me", |t| {
+        t.check("price_check", "price > discounted_price");
+    });
+    check("L13", &mock.verify(&ops));
+}
