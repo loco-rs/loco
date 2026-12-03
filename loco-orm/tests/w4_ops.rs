@@ -179,7 +179,7 @@ inversion!(add_index_partial_unique, |s| {
 inversion!(add_index_expression, |s| {
     s.add_index("notes", Vec::<&str>::new())
         .expression("lower(title)")
-        .name("idx_notes_lower_title");
+        .name("index_notes_on_lower_title");
 });
 
 inversion!(remove_index, |s| {

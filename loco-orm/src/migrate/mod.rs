@@ -30,6 +30,7 @@ use crate::ast::ddl::DdlOp;
 use crate::error::{Dialect, Error, Result};
 
 pub use blocks::Reversible;
+pub use catalog::{identifier_limit, index_name};
 pub use drift::{Drift, DriftKind};
 pub use recorded::{
     CheckSpec, ColumnSpec, ColumnType, ForeignKeySpec, IndexSpec, JoinTableSpec, MorphSpec,
@@ -248,9 +249,10 @@ impl Migrations {
         Ok(catalog)
     }
 
-    /// The catalog one run of `entry` resolves `ops` against. Only SQLite reads it
-    /// (its table rebuilds need the definition), and only when an operation has
-    /// steps; otherwise it is empty and no other migration is recorded.
+    /// The catalog one run of `entry` resolves `ops` against: SQLite rebuilds,
+    /// derived index names and `if_exists` / `if_not_exists` read it. It is built
+    /// only when an operation has steps; otherwise it is empty and no other
+    /// migration is recorded.
     ///
     /// `Up` starts from the `up` of every earlier migration. `Down` does not record
     /// this migration's `up` (Rails runs only `down`): it starts from the catalog
@@ -265,7 +267,7 @@ impl Migrations {
         ops: &[Op],
         dialect: Dialect,
     ) -> Result<catalog::Catalog> {
-        if dialect != Dialect::Sqlite || ops.iter().all(|op| op.steps.is_empty()) {
+        if ops.iter().all(|op| op.steps.is_empty()) {
             return Ok(catalog::Catalog::default());
         }
         let mut catalog = self.catalog_before(entry.version, false, dialect)?;

@@ -361,11 +361,6 @@ async fn migration__change_schema__test_create_table_with_array_column() {
 
 #[tokio::test]
 async fn migration__change_schema__test_add_column_with_postgresql_datetime_type() {
-    // Rails runs this on SQLite too (L292, L299: `datetime(6)`); loco-orm's
-    // SQLite catalog type is `TEXT`.
-    if known_gap(Dialect::Sqlite, "sqlite-datetime-declared-type") {
-        return;
-    }
     let mut m = Mig::new().await;
     m.apply(|s| {
         s.create_table("testings", |t| {
@@ -376,7 +371,11 @@ async fn migration__change_schema__test_add_column_with_postgresql_datetime_type
     .await
     .unwrap_or_else(|e| panic!("create_table: {e}"));
     let foo = declared_type(&mut m, "testings", "foo").await;
-    check("L295", &foo);
+    // `if current_adapter?(:PostgreSQLAdapter) .. else ..` (L294-L300).
+    match Dialect::current() {
+        Dialect::Postgres => check("L295", &foo),
+        Dialect::Sqlite => check("L299", &foo),
+    }
 }
 
 #[tokio::test]
@@ -466,4 +465,129 @@ async fn migration__change_schema__test_keeping_default_and_notnull_constraints_
         .await
         .unwrap_or_else(|e| panic!("select: {e}"));
     check("L394", &first.map(|r| r.0));
+}
+
+#[tokio::test]
+async fn migration__change_schema__test_create_table_raises_when_redefining_primary_key_column() {
+    let mut m = Mig::new().await;
+    let r = m
+        .apply(|s| {
+            s.create_table("testings", |t| {
+                t.id();
+                t.string("id");
+            });
+        })
+        .await;
+    // L179 compares Rails' message text.
+    check_err("L173", &r);
+}
+
+#[tokio::test]
+async fn migration__change_schema__test_create_table_raises_when_redefining_custom_primary_key_column(
+) {
+    let mut m = Mig::new().await;
+    // `create_table :testings, primary_key: :testing_id`.
+    let r = m
+        .apply(|s| {
+            s.create_table("testings", |t| {
+                t.big_integer("testing_id").primary_key();
+                t.string("testing_id");
+            });
+        })
+        .await;
+    // L189 compares Rails' message text.
+    check_err("L183", &r);
+}
+
+#[tokio::test]
+async fn migration__change_schema__test_create_table_raises_when_defining_existing_column() {
+    let mut m = Mig::new().await;
+    let r = m
+        .apply(|s| {
+            s.create_table("testings", |t| {
+                t.id();
+                t.string("testing_column");
+                t.integer("testing_column");
+            });
+        })
+        .await;
+    // L200 compares Rails' message text.
+    check_err("L193", &r);
+}
+
+#[tokio::test]
+async fn migration__change_schema__test_create_table_with_timestamps_should_create_datetime_columns_with_options(
+) {
+    let mut m = Mig::new().await;
+    m.apply(|s| {
+        s.create_table("testings", |t| {
+            t.id();
+            t.timestamps().null();
+        });
+    })
+    .await
+    .unwrap_or_else(|e| panic!("create_table: {e}"));
+    let created = m.catalog().column("testings", "created_at").await;
+    let updated = m.catalog().column("testings", "updated_at").await;
+    check("L225", &created.is_some_and(|c| c.null));
+    check("L226", &updated.is_some_and(|c| c.null));
+}
+
+/// `column.sql_type` of `testings.foo`, checked on the adapter branch Rails took
+/// (`pg` / `sqlite` are the two branches' lines).
+async fn check_foo_type(m: &mut Mig, pg: &str, sqlite: &str) {
+    let declared = declared_type(m, "testings", "foo").await;
+    match Dialect::current() {
+        Dialect::Postgres => check(pg, &declared),
+        Dialect::Sqlite => check(sqlite, &declared),
+    }
+}
+
+#[tokio::test]
+async fn migration__change_schema__test_add_column_with_timestamp_type() {
+    let mut m = Mig::new().await;
+    // `t.column :foo, :timestamp`: PostgreSQL's timestamp without a precision, and
+    // an alias of `:datetime` elsewhere.
+    m.apply(|s| {
+        s.create_table("testings", |t| {
+            t.id();
+            if Dialect::current() == Dialect::Postgres {
+                t.datetime("foo").null().precision(None);
+            } else {
+                t.datetime("foo").null();
+            }
+        });
+    })
+    .await
+    .unwrap_or_else(|e| panic!("create_table: {e}"));
+    // L274 (`column.type`) is Rails' cast type for the SQL type checked here.
+    check_foo_type(&mut m, "L277", "L281").await;
+}
+
+#[tokio::test]
+async fn migration__change_schema__test_change_column_with_timestamp_type() {
+    let mut m = Mig::new().await;
+    m.apply(|s| {
+        s.create_table("testings", |t| {
+            t.id();
+            t.datetime("foo");
+        });
+    })
+    .await
+    .unwrap_or_else(|e| panic!("create_table: {e}"));
+    // `change_column :testings, :foo, :timestamp`: PostgreSQL's timestamp without
+    // a precision, and an alias of `:datetime` elsewhere.
+    m.apply(|s| {
+        s.change_column("testings", "foo", |c| {
+            if Dialect::current() == Dialect::Postgres {
+                c.datetime().null().precision(None);
+            } else {
+                c.datetime().null();
+            }
+        });
+    })
+    .await
+    .unwrap_or_else(|e| panic!("change_column: {e}"));
+    // L327 (`column.type`) is Rails' cast type for the SQL type checked here.
+    check_foo_type(&mut m, "L330", "L334").await;
 }

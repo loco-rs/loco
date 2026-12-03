@@ -646,3 +646,37 @@ async fn migration__test_with_advisory_lock_closes_connection() {
     // `assert_no_changes`: records nothing when the value is unchanged.
     check("L1121", &(before != after).then_some(true));
 }
+
+#[tokio::test]
+async fn migration__test_create_table_raises_for_long_table_names() {
+    // On PostgreSQL the short name is `public.<63 a>`: a schema-qualified table
+    // name, which loco-orm does not take.
+    if known_gap(Dialect::Postgres, "schema-qualified-table-name") {
+        return;
+    }
+    let mut m = Mig::new().await;
+    // `connection.table_name_length`.
+    let name_limit = loco_orm::migrate::identifier_limit(m.db().dialect());
+    let long_name = "a".repeat(name_limit + 1);
+    let short_name = "a".repeat(name_limit);
+    // The short name first: `Mig` replays its steps, and the refused one would be
+    // replayed with it.
+    let name = short_name.clone();
+    m.apply(move |s| {
+        s.create_table(&name, |t| {
+            t.id();
+        });
+    })
+    .await
+    .unwrap_or_else(|e| panic!("create_table: {e}"));
+    check("L205", &m.catalog().table_exists(&short_name).await);
+    let r = m
+        .apply(move |s| {
+            s.create_table(&long_name, |t| {
+                t.id();
+            });
+        })
+        .await;
+    // L202 compares Rails' message text.
+    check_err("L199", &r);
+}

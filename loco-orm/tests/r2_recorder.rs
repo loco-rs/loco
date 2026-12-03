@@ -83,14 +83,14 @@ fn join_table_sql() {
         plan(catalog, Dialect::Postgres),
         [
             r#"CREATE TABLE "catalog" ( "music_id" bigint NULL, "artist_id" bigint NULL )"#,
-            r#"CREATE INDEX "idx_catalog_artist_id_music_id" ON "catalog" ("artist_id", "music_id")"#,
+            r#"CREATE INDEX "index_catalog_on_artist_id_and_music_id" ON "catalog" ("artist_id", "music_id")"#,
         ]
     );
     assert_eq!(
         plan(catalog, Dialect::Sqlite),
         [
             r#"CREATE TABLE "catalog" ( "music_id" bigint NULL, "artist_id" bigint NULL )"#,
-            r#"CREATE INDEX "idx_catalog_artist_id_music_id" ON "catalog" ("artist_id", "music_id")"#,
+            r#"CREATE INDEX "index_catalog_on_artist_id_and_music_id" ON "catalog" ("artist_id", "music_id")"#,
         ]
     );
     assert_eq!(
@@ -274,13 +274,13 @@ fn morph_sql() {
         [
             r#"ALTER TABLE "comments" ADD COLUMN "commentable_type" varchar NOT NULL"#,
             r#"ALTER TABLE "comments" ADD COLUMN "commentable_id" bigint NOT NULL"#,
-            r#"CREATE INDEX "idx_comments_commentable_type_commentable_id" ON "comments" ("commentable_type", "commentable_id")"#,
+            r#"CREATE INDEX "index_comments_on_commentable_type_and_commentable_id" ON "comments" ("commentable_type", "commentable_id")"#,
         ]
     );
     assert_eq!(
         plan_down(morph, Dialect::Postgres),
         [
-            r#"DROP INDEX "idx_comments_commentable_type_commentable_id""#,
+            r#"DROP INDEX "index_comments_on_commentable_type_and_commentable_id""#,
             r#"ALTER TABLE "comments" DROP COLUMN "commentable_id""#,
             r#"ALTER TABLE "comments" DROP COLUMN "commentable_type""#,
         ]
@@ -377,4 +377,24 @@ async fn guide_join_tables_example() {
         )
         .await;
     }
+}
+
+#[test]
+fn foreign_key_and_index_options_are_recorded() {
+    let ops = recorded(|s| {
+        s.add_foreign_key("comments", "post_id", "posts", "id")
+            .deferrable_immediate()
+            .validate(false)
+            .if_not_exists();
+        s.add_foreign_key("comments", "author_id", "authors", "id");
+        s.remove_index("comments", "post_id").if_exists();
+    });
+    let [RecordedOp::AddForeignKey(a), RecordedOp::AddForeignKey(b), RecordedOp::RemoveIndex(i)] =
+        ops.as_slice()
+    else {
+        panic!("{ops:?}");
+    };
+    assert!(a.deferrable && a.initially_immediate && !a.validate && a.if_exists);
+    assert!(!b.deferrable && !b.initially_immediate && b.validate && !b.if_exists);
+    assert!(i.if_exists);
 }

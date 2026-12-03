@@ -142,6 +142,7 @@ ser_tuple!(0 A, 1 B);
 ser_tuple!(0 A, 1 B, 2 C);
 ser_tuple!(0 A, 1 B, 2 C, 3 D);
 ser_tuple!(0 A, 1 B, 2 C, 3 D, 4 E);
+ser_tuple!(0 A, 1 B, 2 C, 3 D, 4 E, 5 F);
 
 impl Ser for Value {
     fn ser(&self) -> Value {

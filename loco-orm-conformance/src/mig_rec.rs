@@ -163,8 +163,8 @@ impl Rec {
 
     fn index_options(spec: &IndexSpec) -> Map<String, Value> {
         let mut o = Map::new();
-        let prefix = if spec.unique { "uq" } else { "idx" };
-        let default = format!("{prefix}_{}_{}", spec.table, spec.columns.join("_"));
+        let default =
+            loco_orm::migrate::index_name(&spec.table, &spec.columns, spec.expression.as_deref());
         if spec.name != default {
             o.insert(":name".into(), json!(spec.name));
         }

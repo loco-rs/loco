@@ -287,3 +287,47 @@ pub async fn nulls_not_distinct(m: &mut Mig, table: &str, column: &str) -> Optio
         .unwrap_or_else(|e| panic!("catx: nulls_not_distinct: {e}")),
     }
 }
+
+/// `connection.foreign_keys(table).map(&:column)` with every column of a
+/// composite key, in key order.
+///
+/// # Panics
+/// When the catalog query fails.
+pub async fn foreign_key_columns(m: &mut Mig, table: &str) -> Vec<Vec<String>> {
+    match m.catalog() {
+        Catalog::Sqlite(c) => {
+            let rows: Vec<(i64, String)> = sqlx::query_as(
+                "SELECT id, \"from\" FROM pragma_foreign_key_list(?) ORDER BY id, seq",
+            )
+            .bind(table)
+            .fetch_all(&mut *c)
+            .await
+            .unwrap_or_else(|e| panic!("catx: foreign key columns: {e}"));
+            let mut keys: Vec<(i64, Vec<String>)> = Vec::new();
+            for (id, column) in rows {
+                match keys.last_mut() {
+                    Some((last, columns)) if *last == id => columns.push(column),
+                    _ => keys.push((id, vec![column])),
+                }
+            }
+            keys.into_iter().map(|k| k.1).collect()
+        }
+        Catalog::Postgres(c) => sqlx::query(
+            "SELECT ARRAY(SELECT a.attname::text FROM unnest(k.conkey) WITH ORDINALITY AS u(n, i) \
+                          JOIN pg_attribute a ON a.attrelid = k.conrelid AND a.attnum = u.n \
+                          ORDER BY u.i) \
+             FROM pg_constraint k \
+             JOIN pg_class t ON t.oid = k.conrelid \
+             JOIN pg_namespace n ON n.oid = t.relnamespace \
+             WHERE k.contype = 'f' AND n.nspname = current_schema() AND t.relname = $1 \
+             ORDER BY k.conname",
+        )
+        .bind(table)
+        .fetch_all(c)
+        .await
+        .unwrap_or_else(|e| panic!("catx: foreign key columns: {e}"))
+        .iter()
+        .map(|r| r.get::<Vec<String>, _>(0))
+        .collect(),
+    }
+}

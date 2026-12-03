@@ -2,10 +2,205 @@
 //! SQLite needs it to rebuild a table (§10.6): the new table is the old definition
 //! with the change applied, and the old definition is only known from the migrations.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
-use crate::ast::ddl::{ColType, ColumnDef, DdlOp, IndexDef, TableDef};
-use crate::error::{Dialect, Error, Result};
+use crate::ast::ddl::{ColType, ColumnDef, DdlOp, ForeignKeyDef, IndexDef, TableDef};
+use crate::error::{DatabaseError, Dialect, Error, Result};
+
+/// The longest identifier a dialect takes, in bytes (Rails `max_identifier_length`:
+/// PostgreSQL 63, SQLite 64).
+#[must_use]
+pub const fn identifier_limit(dialect: Dialect) -> usize {
+    match dialect {
+        Dialect::Postgres => 63,
+        _ => 64,
+    }
+}
+
+/// The longest name in any dialect; `Schema` checks against it before a dialect is
+/// known, and `Catalog::resolve` against the dialect's own.
+pub(super) const MAX_IDENTIFIER: usize = 64;
+
+/// Rails' `max_index_name_size`: a derived index name longer than this is shortened.
+const MAX_INDEX_NAME: usize = 62;
+
+const SHA256_K: [u32; 64] = [
+    0x428a_2f98,
+    0x7137_4491,
+    0xb5c0_fbcf,
+    0xe9b5_dba5,
+    0x3956_c25b,
+    0x59f1_11f1,
+    0x923f_82a4,
+    0xab1c_5ed5,
+    0xd807_aa98,
+    0x1283_5b01,
+    0x2431_85be,
+    0x550c_7dc3,
+    0x72be_5d74,
+    0x80de_b1fe,
+    0x9bdc_06a7,
+    0xc19b_f174,
+    0xe49b_69c1,
+    0xefbe_4786,
+    0x0fc1_9dc6,
+    0x240c_a1cc,
+    0x2de9_2c6f,
+    0x4a74_84aa,
+    0x5cb0_a9dc,
+    0x76f9_88da,
+    0x983e_5152,
+    0xa831_c66d,
+    0xb003_27c8,
+    0xbf59_7fc7,
+    0xc6e0_0bf3,
+    0xd5a7_9147,
+    0x06ca_6351,
+    0x1429_2967,
+    0x27b7_0a85,
+    0x2e1b_2138,
+    0x4d2c_6dfc,
+    0x5338_0d13,
+    0x650a_7354,
+    0x766a_0abb,
+    0x81c2_c92e,
+    0x9272_2c85,
+    0xa2bf_e8a1,
+    0xa81a_664b,
+    0xc24b_8b70,
+    0xc76c_51a3,
+    0xd192_e819,
+    0xd699_0624,
+    0xf40e_3585,
+    0x106a_a070,
+    0x19a4_c116,
+    0x1e37_6c08,
+    0x2748_774c,
+    0x34b0_bcb5,
+    0x391c_0cb3,
+    0x4ed8_aa4a,
+    0x5b9c_ca4f,
+    0x682e_6ff3,
+    0x748f_82ee,
+    0x78a5_636f,
+    0x84c8_7814,
+    0x8cc7_0208,
+    0x90be_fffa,
+    0xa450_6ceb,
+    0xbef9_a3f7,
+    0xc671_78f2,
+];
+
+/// SHA-256, for the hash Rails puts in a shortened index name. The first two words
+/// are all a name needs.
+#[allow(clippy::many_single_char_names)]
+fn sha256(data: &[u8]) -> [u32; 8] {
+    let mut state: [u32; 8] = [
+        0x6a09_e667,
+        0xbb67_ae85,
+        0x3c6e_f372,
+        0xa54f_f53a,
+        0x510e_527f,
+        0x9b05_688c,
+        0x1f83_d9ab,
+        0x5be0_cd19,
+    ];
+    let bits = u64::try_from(data.len())
+        .unwrap_or(u64::MAX)
+        .wrapping_mul(8);
+    let mut message = data.to_vec();
+    message.push(0x80);
+    while message.len() % 64 != 56 {
+        message.push(0);
+    }
+    message.extend_from_slice(&bits.to_be_bytes());
+    for block in message.as_chunks::<64>().0 {
+        let mut w = [0u32; 64];
+        for (slot, word) in w.iter_mut().zip(block.as_chunks::<4>().0) {
+            *slot = u32::from_be_bytes(*word);
+        }
+        for i in 16..64 {
+            let s0 = w[i - 15].rotate_right(7) ^ w[i - 15].rotate_right(18) ^ (w[i - 15] >> 3);
+            let s1 = w[i - 2].rotate_right(17) ^ w[i - 2].rotate_right(19) ^ (w[i - 2] >> 10);
+            w[i] = w[i - 16]
+                .wrapping_add(s0)
+                .wrapping_add(w[i - 7])
+                .wrapping_add(s1);
+        }
+        let [mut a, mut b, mut c, mut d, mut e, mut f, mut g, mut h] = state;
+        for (k, word) in SHA256_K.iter().zip(w) {
+            let s1 = e.rotate_right(6) ^ e.rotate_right(11) ^ e.rotate_right(25);
+            let ch = (e & f) ^ (!e & g);
+            let t1 = h
+                .wrapping_add(s1)
+                .wrapping_add(ch)
+                .wrapping_add(*k)
+                .wrapping_add(word);
+            let s0 = a.rotate_right(2) ^ a.rotate_right(13) ^ a.rotate_right(22);
+            let maj = (a & b) ^ (a & c) ^ (b & c);
+            h = g;
+            g = f;
+            f = e;
+            e = d.wrapping_add(t1);
+            d = c;
+            c = b;
+            b = a;
+            a = t1.wrapping_add(s0.wrapping_add(maj));
+        }
+        for (slot, value) in state.iter_mut().zip([a, b, c, d, e, f, g, h]) {
+            *slot = slot.wrapping_add(value);
+        }
+    }
+    state
+}
+
+/// The name Rails gives an index (`generate_index_name`):
+/// `index_<table>_on_<a>_and_<b>`, and for an expression index its words joined by
+/// `_`. A name over 62 bytes becomes `idx_on_<a>_<b>` cut to 51 bytes, then `_` and
+/// the first ten hex digits of the long name's SHA-256.
+#[must_use]
+pub fn index_name(table: &str, columns: &[String], expression: Option<&str>) -> String {
+    let words: Vec<String> = match expression {
+        Some(expression) if columns.is_empty() => vec![expression
+            .split(|c: char| !(c.is_alphanumeric() || c == '_'))
+            .filter(|s| !s.is_empty())
+            .collect::<Vec<_>>()
+            .join("_")],
+        _ => columns.to_vec(),
+    };
+    let name = format!("index_{table}_on_{}", words.join("_and_"));
+    if name.len() <= MAX_INDEX_NAME {
+        return name;
+    }
+    let digest = sha256(name.as_bytes());
+    let hash = format!("{:08x}{:08x}", digest[0], digest[1]);
+    let short = format!("idx_on_{}", words.join("_"));
+    let mut cut = short.len().min(MAX_INDEX_NAME - 11);
+    while !short.is_char_boundary(cut) {
+        cut -= 1;
+    }
+    format!("{}_{}", &short[..cut], &hash[..10])
+}
+
+fn derived_name(index: &IndexDef) -> String {
+    index_name(&index.table, &index.columns, index.expression.as_deref())
+}
+
+/// The same foreign key: the same name, or the same columns to the same table.
+fn same_foreign_key(a: &ForeignKeyDef, b: &ForeignKeyDef) -> bool {
+    a.name == b.name || (a.columns == b.columns && a.ref_table == b.ref_table)
+}
+
+/// Where the key a removal means is in `keys`: the same key, else (columns
+/// inferred) the first one to the same table.
+fn removed_foreign_key(keys: &[ForeignKeyDef], fk: &ForeignKeyDef) -> Option<usize> {
+    keys.iter()
+        .position(|f| same_foreign_key(f, fk))
+        .or_else(|| {
+            keys.iter()
+                .position(|f| fk.any_column && f.ref_table == fk.ref_table)
+        })
+}
 
 #[derive(Clone, Debug)]
 struct Table {
@@ -20,6 +215,30 @@ pub struct Catalog {
     tables: BTreeMap<String, Table>,
     enums: BTreeMap<String, Vec<String>>,
     views: BTreeMap<String, String>,
+    /// Conditional operations (`if_exists`, `if_not_exists`) that did nothing,
+    /// by object. Their inverse then does nothing either.
+    skipped: BTreeSet<String>,
+}
+
+/// The object an index, foreign key or check operation is about, whether the
+/// operation is conditional, and whether it is the inverse of a conditional one.
+fn conditional(op: &DdlOp) -> Option<(String, bool, bool)> {
+    match op {
+        DdlOp::AddIndex(i) | DdlOp::RemoveIndex(i) => {
+            Some((format!("index {}.{}", i.table, i.name), i.if_exists, i.undo))
+        }
+        DdlOp::AddForeignKey(f) | DdlOp::RemoveForeignKey(f) => Some((
+            format!("foreign key {}.{}", f.table, f.name),
+            f.if_exists,
+            f.undo,
+        )),
+        DdlOp::AddCheck { table, check } | DdlOp::RemoveCheck { table, check } => Some((
+            format!("check {table}.{}", check.name),
+            check.if_exists,
+            check.undo,
+        )),
+        _ => None,
+    }
 }
 
 const fn is_word_byte(b: u8) -> bool {
@@ -92,6 +311,13 @@ impl Catalog {
     /// Record one operation's effect.
     #[allow(clippy::too_many_lines)]
     pub fn apply(&mut self, op: &DdlOp) {
+        if let Some((object, conditional, false)) = conditional(op) {
+            if conditional && matches!(self.checked(op), Ok(None)) {
+                self.skipped.insert(object);
+            } else {
+                self.skipped.remove(&object);
+            }
+        }
         match op {
             DdlOp::CreateTable { def, indexes } | DdlOp::Rebuild { def, indexes, .. } => {
                 self.tables.insert(
@@ -110,7 +336,13 @@ impl Catalog {
                 if let Some(mut table) = self.tables.remove(from) {
                     to.clone_into(&mut table.def.name);
                     for index in &mut table.indexes {
+                        // A derived index name follows the table (Rails
+                        // `rename_table_indexes`).
+                        let derived = index.name == derived_name(index);
                         to.clone_into(&mut index.table);
+                        if derived {
+                            index.name = derived_name(index);
+                        }
                     }
                     for fk in &mut table.def.foreign_keys {
                         to.clone_into(&mut fk.table);
@@ -166,7 +398,14 @@ impl Catalog {
                         check.sql = replace_word(&check.sql, from, to);
                     }
                     for index in &mut t.indexes {
+                        // A derived index name follows the column (Rails
+                        // `rename_column_indexes`).
+                        let derived =
+                            index.columns.contains(from) && index.name == derived_name(index);
                         rename_in(&mut index.columns, from, to);
+                        if derived {
+                            index.name = derived_name(index);
+                        }
                         rename_in(&mut index.desc, from, to);
                         for (column, _) in &mut index.lengths {
                             if column == from {
@@ -218,8 +457,17 @@ impl Catalog {
             }
             DdlOp::Backfill { .. } => {}
             DdlOp::AddIndex(index) => {
-                if let Some(t) = self.table_mut(&index.table) {
+                if let Some(t) = self.table_mut(&index.table)
+                    && !(index.if_exists && t.indexes.iter().any(|i| i.name == index.name))
+                {
                     t.indexes.push(index.clone());
+                }
+            }
+            DdlOp::RenameIndex { from, to } => {
+                if let Some(t) = self.table_mut(&to.table) {
+                    for index in t.indexes.iter_mut().filter(|i| i.name == *from) {
+                        to.name.clone_into(&mut index.name);
+                    }
                 }
             }
             DdlOp::RemoveIndex(index) => {
@@ -228,13 +476,17 @@ impl Catalog {
                 }
             }
             DdlOp::AddForeignKey(fk) => {
-                if let Some(t) = self.table_mut(&fk.table) {
+                if let Some(t) = self.table_mut(&fk.table)
+                    && !(fk.if_exists && t.def.foreign_keys.iter().any(|f| same_foreign_key(f, fk)))
+                {
                     t.def.foreign_keys.push(fk.clone());
                 }
             }
             DdlOp::RemoveForeignKey(fk) => {
-                if let Some(t) = self.table_mut(&fk.table) {
-                    t.def.foreign_keys.retain(|f| f.name != fk.name);
+                if let Some(t) = self.table_mut(&fk.table)
+                    && let Some(at) = removed_foreign_key(&t.def.foreign_keys, fk)
+                {
+                    t.def.foreign_keys.remove(at);
                 }
             }
             DdlOp::AddCheck { table, check } => {
@@ -279,6 +531,129 @@ impl Catalog {
     /// The operation as the dialect runs it, recorded into the catalog. On SQLite an
     /// operation `ALTER TABLE` cannot do becomes a table rebuild (§10.6).
     pub fn resolve(&mut self, op: &DdlOp, dialect: Dialect) -> Result<Vec<DdlOp>> {
+        let mut errors = Vec::new();
+        super::schema::validate(op, identifier_limit(dialect), &mut errors);
+        if !errors.is_empty() {
+            return Err(Error::Configuration(errors.join("; ")));
+        }
+        let Some(op) = self.checked(op)? else {
+            return Ok(Vec::new());
+        };
+        let op = &op;
+        let renamed = match op {
+            DdlOp::RenameColumn { table, .. } => Some((table.clone(), self.index_names(table))),
+            DdlOp::RenameTable { from, to } => Some((to.clone(), self.index_names(from))),
+            _ => None,
+        };
+        let mut out = self.resolve_checked(op, dialect)?;
+        if let Some((table, before)) = renamed
+            && let Some(t) = self.tables.get(&table)
+        {
+            for (from, to) in before.iter().zip(&t.indexes) {
+                if *from != to.name {
+                    out.push(DdlOp::RenameIndex {
+                        from: from.clone(),
+                        to: to.clone(),
+                    });
+                }
+            }
+        }
+        Ok(out)
+    }
+
+    fn index_names(&self, table: &str) -> Vec<String> {
+        self.tables.get(table).map_or_else(Vec::new, |t| {
+            t.indexes.iter().map(|i| i.name.clone()).collect()
+        })
+    }
+
+    /// What the migrations know of `table`; `None` when they did not create it or
+    /// `execute()` changed it, and then nothing can be said about what it holds.
+    fn replayed(&self, table: &str) -> Option<&Table> {
+        self.tables.get(table).filter(|t| !t.tainted)
+    }
+
+    /// Rails' checks before a statement runs: removing an index, foreign key or check
+    /// the table does not have is `Error::Configuration` (Rails `ArgumentError`), or
+    /// nothing with `if_exists`; adding one that is there with `if_not_exists` is
+    /// nothing. `None` is "skip the operation". A removed foreign key takes the name
+    /// the table knows it by.
+    fn checked(&self, op: &DdlOp) -> Result<Option<DdlOp>> {
+        if let Some((object, _, true)) = conditional(op)
+            && self.skipped.contains(&object)
+        {
+            return Ok(None);
+        }
+        let missing = |skip: bool, message: String| {
+            if skip {
+                Ok(None)
+            } else {
+                Err(Error::Configuration(message))
+            }
+        };
+        match op {
+            DdlOp::RemoveIndex(index) => {
+                if let Some(t) = self.replayed(&index.table)
+                    && !t.indexes.iter().any(|i| i.name == index.name)
+                {
+                    return missing(
+                        index.if_exists,
+                        format!(
+                            "No indexes found on {} with the options provided (no index named \
+                             `{}`)",
+                            index.table, index.name
+                        ),
+                    );
+                }
+            }
+            DdlOp::AddIndex(index) if index.if_exists => {
+                if let Some(t) = self.replayed(&index.table)
+                    && t.indexes.iter().any(|i| i.name == index.name)
+                {
+                    return Ok(None);
+                }
+            }
+            DdlOp::RemoveForeignKey(fk) => {
+                if let Some(t) = self.replayed(&fk.table) {
+                    let Some(at) = removed_foreign_key(&t.def.foreign_keys, fk) else {
+                        return missing(
+                            fk.if_exists,
+                            format!(
+                                "Table '{}' has no foreign key for {} ({})",
+                                fk.table,
+                                fk.ref_table,
+                                fk.columns.join(", ")
+                            ),
+                        );
+                    };
+                    return Ok(Some(DdlOp::RemoveForeignKey(
+                        t.def.foreign_keys[at].clone(),
+                    )));
+                }
+            }
+            DdlOp::AddForeignKey(fk) if fk.if_exists => {
+                if let Some(t) = self.replayed(&fk.table)
+                    && t.def.foreign_keys.iter().any(|f| same_foreign_key(f, fk))
+                {
+                    return Ok(None);
+                }
+            }
+            DdlOp::RemoveCheck { table, check } => {
+                if let Some(t) = self.replayed(table)
+                    && !t.def.checks.iter().any(|c| c.name == check.name)
+                {
+                    return missing(
+                        check.if_exists,
+                        format!("Table '{table}' has no check constraint for {}", check.name),
+                    );
+                }
+            }
+            _ => {}
+        }
+        Ok(Some(op.clone()))
+    }
+
+    fn resolve_checked(&mut self, op: &DdlOp, dialect: Dialect) -> Result<Vec<DdlOp>> {
         if dialect != Dialect::Sqlite {
             self.apply(op);
             return Ok(vec![op.clone()]);
@@ -335,9 +710,16 @@ impl Catalog {
                 dialect: Dialect::Sqlite,
             }),
             Some(t) => Ok(t),
-            None => Err(Error::Configuration(format!(
-                "SQLite has to rebuild table `{table}`, which no migration created"
-            ))),
+            // What the database would say, had the statement reached it (Rails:
+            // `StatementInvalid`, "Could not find table").
+            None => Err(Error::Database(DatabaseError {
+                code: None,
+                message: format!(
+                    "Could not find table '{table}': SQLite has to rebuild it for this change, \
+                     and no migration created it"
+                ),
+                dialect: Dialect::Sqlite,
+            })),
         }
     }
 
@@ -425,7 +807,33 @@ const fn sqlite_can_add(column: &ColumnDef) -> bool {
 
 #[cfg(test)]
 mod tests {
-    use super::{mentions, replace_word};
+    use super::{index_name, mentions, replace_word, sha256};
+
+    #[test]
+    fn sha256_known_answer() {
+        let digest = sha256(b"abc");
+        assert_eq!(digest[0], 0xba78_16bf);
+        assert_eq!(digest[7], 0xf200_15ad);
+        // Two blocks.
+        let long = sha256(b"abcdbcdecdefdefgefghfghighijhijkijkljklmklmnlmnomnopnopq");
+        assert_eq!(long[0], 0x248d_6a61);
+    }
+
+    #[test]
+    fn index_names_follow_rails() {
+        let cols = |names: &[&str]| names.iter().map(|n| (*n).to_owned()).collect::<Vec<_>>();
+        assert_eq!(
+            index_name("posts", &cols(&["a", "b"]), None),
+            "index_posts_on_a_and_b"
+        );
+        assert_eq!(
+            index_name("users", &[], Some("lower(email)")),
+            "index_users_on_lower_email"
+        );
+        let long = index_name("posts", &cols(&[&"c".repeat(40), &"d".repeat(40)]), None);
+        assert_eq!(long.len(), 62);
+        assert!(long.starts_with("idx_on_cccc"));
+    }
 
     #[test]
     fn words() {

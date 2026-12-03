@@ -8,13 +8,10 @@
 //! `assert_queries_count` is the operation's statement count from
 //! `Event::OperationFinished` (`Mig::apply_counted`).
 //!
-//! Not ported (GAPS-PP): the two `deferrable:
-//! :immediate` rows, because there is no `DEFERRABLE INITIALLY IMMEDIATE`; the
-//! two polymorphic `foreign_key: true` rows are compile-fail cases
+//! The two polymorphic `foreign_key: true` rows are compile-fail cases
 //! (`tests/ui/mig_migration__references_foreign_key__*`).
 use crate::catx;
 use loco_orm_conformance::mig::{Mig, Sym};
-use loco_orm_conformance::oracle::Dialect;
 use loco_orm_conformance::prelude::*;
 
 async fn setup() -> Mig {
@@ -163,10 +160,6 @@ async fn migration__references_foreign_key__test_deferrable_false_option_can_be_
 
 #[tokio::test]
 async fn migration__references_foreign_key__test_deferrable_deferred_option_can_be_passed() {
-    // PostgreSQL only: a deferrable foreign key is an error on SQLite in loco-orm
-    if known_gap(Dialect::Sqlite, "sqlite-deferrable-fk") {
-        return;
-    }
     let mut m = setup().await;
     m.apply(|s| {
         s.create_table("testings", |t| {
@@ -349,4 +342,75 @@ async fn migration__references_foreign_key__test_multiple_foreign_keys_can_be_re
         &(i64::try_from(after).unwrap_or(0) - i64::try_from(before).unwrap_or(0)),
     );
     check("L290", &triples(&mut m, "testings").await);
+}
+
+use loco_orm::migrate::OnDelete;
+
+#[tokio::test]
+async fn migration__references_foreign_key__test_deferrable_immediate_option_can_be_passed() {
+    let mut m = setup().await;
+    m.apply(|s| {
+        s.create_table("testings", |t| {
+            t.id();
+            t.references("testing_parent_id", "testing_parents")
+                .null()
+                .deferrable_immediate();
+        });
+    })
+    .await
+    .unwrap_or_else(|e| panic!("create_table: {e}"));
+    let fks: Vec<(String, String, String, Option<Sym>)> = catx::foreign_keys(&mut m, "testings")
+        .await
+        .into_iter()
+        .map(|f| {
+            (
+                "testings".to_owned(),
+                f.to_table,
+                f.column,
+                f.deferrable.as_deref().map(Sym::new),
+            )
+        })
+        .collect();
+    check("L83", &fks);
+}
+
+#[tokio::test]
+async fn migration__references_foreign_key__test_deferrable_and_on_delete_update_option_can_be_passed(
+) {
+    type Row = (
+        String,
+        String,
+        String,
+        Option<Sym>,
+        Option<Sym>,
+        Option<Sym>,
+    );
+    let mut m = setup().await;
+    m.apply(|s| {
+        s.create_table("testings", |t| {
+            t.id();
+            t.references("testing_parent_id", "testing_parents")
+                .null()
+                .on_update(OnDelete::Cascade)
+                .on_delete(OnDelete::Cascade)
+                .deferrable_immediate();
+        });
+    })
+    .await
+    .unwrap_or_else(|e| panic!("create_table: {e}"));
+    let fks: Vec<Row> = catx::foreign_keys(&mut m, "testings")
+        .await
+        .into_iter()
+        .map(|f| {
+            (
+                "testings".to_owned(),
+                f.to_table,
+                f.column,
+                f.on_delete.as_deref().map(Sym::new),
+                f.on_update.as_deref().map(Sym::new),
+                f.deferrable.as_deref().map(Sym::new),
+            )
+        })
+        .collect();
+    check("L103", &fks);
 }

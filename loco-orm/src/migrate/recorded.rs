@@ -109,6 +109,7 @@ impl ColumnSpec {
 /// An index and its options.
 #[derive(Clone, Debug, PartialEq, Eq)]
 #[non_exhaustive]
+#[allow(clippy::struct_excessive_bools)]
 pub struct IndexSpec {
     pub table: String,
     pub name: String,
@@ -123,6 +124,8 @@ pub struct IndexSpec {
     pub desc: Vec<String>,
     /// Per-column prefix lengths (recorded; MySQL-only, so not rendered).
     pub lengths: Vec<(String, u32)>,
+    /// `remove_index(..).if_exists()`: skipped when the table has no such index.
+    pub if_exists: bool,
 }
 
 impl IndexSpec {
@@ -139,6 +142,7 @@ impl IndexSpec {
             using: def.using.clone(),
             desc: def.desc.clone(),
             lengths: def.lengths.clone(),
+            if_exists: def.if_exists,
         }
     }
 }
@@ -156,6 +160,7 @@ const fn on_delete(action: FkAction) -> OnDelete {
 /// A foreign key and its options.
 #[derive(Clone, Debug, PartialEq, Eq)]
 #[non_exhaustive]
+#[allow(clippy::struct_excessive_bools)]
 pub struct ForeignKeySpec {
     pub table: String,
     pub name: String,
@@ -164,7 +169,15 @@ pub struct ForeignKeySpec {
     pub ref_columns: Vec<String>,
     pub on_delete: Option<OnDelete>,
     pub on_update: Option<OnDelete>,
+    /// `DEFERRABLE`, `INITIALLY DEFERRED` unless `initially_immediate`.
     pub deferrable: bool,
+    /// With `deferrable`: `INITIALLY IMMEDIATE` (Rails `deferrable: :immediate`).
+    pub initially_immediate: bool,
+    /// `false` is PostgreSQL's `NOT VALID` (Rails `validate: false`).
+    pub validate: bool,
+    /// `if_not_exists()` adding, `if_exists()` removing: skipped when there is
+    /// already one (adding) or none (removing).
+    pub if_exists: bool,
 }
 
 impl ForeignKeySpec {
@@ -178,6 +191,9 @@ impl ForeignKeySpec {
             on_delete: def.on_delete.map(on_delete),
             on_update: def.on_update.map(on_delete),
             deferrable: def.deferrable,
+            initially_immediate: def.deferrable && def.immediate,
+            validate: def.validate,
+            if_exists: def.if_exists,
         }
     }
 }

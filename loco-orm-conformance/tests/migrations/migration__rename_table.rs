@@ -45,11 +45,9 @@ async fn select_value(m: &Mig, sql: &str) -> Option<String> {
         .map(|r| r.0)
 }
 
-/// `connection.table_name_length`: 63 on PostgreSQL, 64 on SQLite in Rails.
-/// loco-orm rejects identifiers over 63 bytes on both (`check_ident`), so the
-/// SQLite runs use 63 (GAPS-PP: SQLite identifier limit).
-const fn name_limit() -> usize {
-    63
+/// `connection.table_name_length`: 63 on PostgreSQL, 64 on SQLite.
+fn name_limit(m: &Mig) -> usize {
+    loco_orm::migrate::identifier_limit(m.db().dialect())
 }
 
 /// The migration helper's setup (`rename_table_test.rb:12`): `test_models` with
@@ -111,7 +109,7 @@ async fn migration__rename_table__test_rename_table() {
 #[tokio::test]
 async fn migration__rename_table__test_rename_table_raises_for_long_table_names() {
     let mut m = setup().await;
-    let limit = name_limit();
+    let limit = name_limit(&m);
     // Rails raises first, then renames to the longest allowed name. A failed step
     // stays in `Mig`'s step list, so the allowed rename runs first here and the
     // failing one (from that name to a name one byte too long) runs last.
@@ -149,15 +147,14 @@ async fn migration__rename_table__test_rename_table_with_an_index() {
     let v = select_value(&m, "SELECT url FROM octopi WHERE id=1").await;
     check("L74", &v);
     let index = m.catalog().indexes("octopi").await.into_iter().next();
-    check("L76", &index.map(|i| i.columns));
-    // L77 (`index_octopi_on_url`) is Rails' naming; loco-orm names the index
-    // `idx_<table>_<columns>`.
+    check("L76", &index.as_ref().map(|i| i.columns.clone()));
+    check("L77", &index.map(|i| i.name));
 }
 
 #[tokio::test]
 async fn migration__rename_table__test_rename_table_with_long_table_name_and_index() {
     let mut m = setup().await;
-    let long_name = "a".repeat(name_limit());
+    let long_name = "a".repeat(name_limit(&m));
     m.apply(|s| {
         s.add_index("test_models", "url");
     })

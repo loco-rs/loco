@@ -122,7 +122,7 @@ and `loco_orm::migrate::Schema` directly. Compile-fail rows go in
   the table is not Rails' table.
 - `migration__change_table__test_index_creates_index_with_options`: the
   `Minitest::Mock` is the recorded op list (`mig::Mock`). An index is described
-  by its *name* (`add_index delete_me.uq_delete_me_bar`), not by its columns.
+  by its *name* (`add_index delete_me.index_delete_me_on_bar`), not by its columns.
 - `migration__command_recorder__test_invert_create_table`: an inverted op keeps
   the original target, and `mig::command` turns `"drop_table x"` into
   `[:drop_table, [:x], nil]`. Rows that need the inverse's arguments are gaps.
