@@ -492,3 +492,27 @@ A write on a model with hooks (or `#[belongs_to(touch)]`) issued on `&Db` opens 
 6. Convention: the fixture lookup (`authors(:david)`) is a recorded statement, so a query-count row checks `statements.len().saturating_sub(1)` (relations L996, L1004).
 7. `Id<M>` sums go through `.raw()`; `scope::Opt<T>` is not in the prelude.
 8. Not ported: rows needing `through`, nested joins, group by association, raw fragments, STI and most of relations_test (the 111 rows: 5 ported).
+
+## D93 — Coordinator rulings on D84–D92 (owner asked the coordinator to decide)
+
+The owner asked why these were parked; they are inside the mandate (D61: build every gap except the owner-excluded list), so they are ruled here against the goals: Rails behaviour, typed API, no owner-excluded feature. Only a change to the owner-excluded list or to a KPI goes back to the owner.
+
+Accepted as built:
+- D84 `insert_select`, `JsonDoc::contains`, `bind-vs-literal`. D86 `sum_distinct`/`avg_distinct`, no LIMIT on scalar aggregates, `count_values`. D90 `avg_decimal`, `first_n`/`last_n`/`nth`/`nth_last`, `pick`/`pluck`/`sole` spellings. D85.4 named savepoints as `&'static str` identifiers.
+- D85.5 (reverses D20 for locks): the lock clause renders as nothing on SQLite. Rails' SQLite adapter does the same; SQLite locks the database for a write transaction.
+- D87/D88.3 hidden transaction for hooked writes on `&Db`: Rails wraps every save in one.
+- D88.2 `touch` bumps the parent's `lock_version`: Rails' `touch` does.
+- D89/D92.2 equivalence reasons `count-derived-table` and `outer-join-spelling`: same semantics, spelling only. D92.1 join `ON` target-first: Rails' spelling. D92.3 `exists` fix. D92.6 `statements.len() - 1` convention.
+
+Build (queued for the next units, not gaps by choice):
+- D88.1 `no_touching`: an explicit `.no_touch()` on the write and on the changeset, not ambient block state (which stays excluded).
+- D91.1 `#[validate]` on models; the hook-based validation in conformance models is interim and is replaced when it lands.
+- D91.2 `upsert` stamps managed timestamps on the insert half, and `updated_at` on the update half when values change (Rails `record_timestamps`). GAPS-PP `upsert-timestamps`.
+- D91.3 a create may carry a caller- or hook-supplied key. GAPS-PP `persistence-prefetched-pk`.
+- D92.4 the documented `#[has_many]`/`#[belongs_to]` options: `through`, `source`, `as`, `dependent`, `inverse_of`, `counter_cache`. GAPS-PP `relation-through`. Also `nested-join`, `group-by-association`, `select-exists`.
+- `returning_keys` on bulk inserts (insert_all `returns_primary_key` / `returns_nothing_if_returning_false`).
+
+D91 proposed `na`, ruled:
+- `na(R17)`, decision D93: `test_build`, `test_build_many` (a typed draft is not an unsaved record; there is no unsaved-record state to build).
+- `na(R09)`: `destroyed_returns_boolean`, `persisted_returns_boolean`, `find_via_reload`, `update_column(s)_should_not_leave_the_object_dirty` (in-memory record state, D66).
+- Rejected, stay `port`: insert_all `empty_arrays` (an empty `insert_many` is a no-op to port), `returns_primary_key` and `returns_nothing_if_returning_false` (R14 is the wrong reason; they need `returning_keys`), `when_table_name_contains_database` (schema-qualified table names are a feature to build), `returns_object_even_if_validations_failed` and `save_invalid_record` (port as an error result once `#[validate]` lands). `insert_with_type_casting_and_serialize` is `na(R11)` (serialized coders) where its manifest row exists.

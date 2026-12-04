@@ -1,0 +1,6 @@
+{
+ "ok": false,
+ "failures": [
+  "no baseline: run `ratchet.py update --init` once"
+ ]
+}
