@@ -6,6 +6,7 @@
 //! the setup, and the rows with a stable assertion are ported.
 
 use loco_orm::raw;
+use loco_orm_conformance::ar::MutatingDeveloper;
 use loco_orm_conformance::models::Car;
 use loco_orm_conformance::oracle::Dialect as OracleDialect;
 use loco_orm_conformance::prelude::*;
@@ -70,6 +71,168 @@ async fn timestamp__test_saving_a_unchanged_record_doesnt_update_its_timestamp()
     if known_gap(OracleDialect::Sqlite, "timestamp-volatile")
         || known_gap(OracleDialect::Postgres, "timestamp-volatile")
     {
+        return;
+    }
+}
+
+/// `timestamp_test` rows whose every assertion is a recorded clock reading, or a touch
+/// across a relation the oracle can only compare by instant (`GAPS-PP.md`).
+fn gap(slug: &str) -> bool {
+    known_gap(OracleDialect::Sqlite, slug) || known_gap(OracleDialect::Postgres, slug)
+}
+
+/// `klass.create!`, then `save!` with a callback that sets the name: the stored name.
+async fn mutated_name(tx: &Transaction<'_>) -> Result<Option<String>> {
+    let developer = MutatingDeveloper::new().create(tx).await?;
+    developer
+        .change()
+        .update(tx)
+        .await?
+        .reload(tx)
+        .await
+        .map(|d| d.name)
+}
+
+#[tokio::test]
+async fn timestamp__test_saving_an_unchanged_record_with_a_mutating_before_save_callback_updates_its_timestamp(
+) {
+    // The `updated_at` comparison is a clock reading; the name is not.
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    check("L245", &mutated_name(&tx).await);
+}
+
+#[tokio::test]
+async fn timestamp__test_saving_an_unchanged_record_with_a_mutating_before_update_callback_updates_its_timestamp(
+) {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    check("L275", &mutated_name(&tx).await);
+}
+
+#[tokio::test]
+async fn timestamp__test_saving_an_unchanged_record_with_a_non_mutating_before_update_callback_does_not_update_its_timestamp(
+) {
+    if gap("timestamp-volatile") {
+        return;
+    }
+}
+
+#[tokio::test]
+async fn timestamp__test_saving_a_record_with_a_belongs_to_that_specifies_touching_the_parent_should_update_the_parent_updated_at(
+) {
+    if gap("timestamp-volatile") {
+        return;
+    }
+}
+
+#[tokio::test]
+async fn timestamp__test_destroying_a_record_with_a_belongs_to_that_specifies_touching_the_parent_should_update_the_parent_updated_at(
+) {
+    if gap("timestamp-volatile") {
+        return;
+    }
+}
+
+#[tokio::test]
+async fn timestamp__test_touching_a_record_with_a_belongs_to_that_uses_a_counter_cache_should_update_the_parent(
+) {
+    if gap("timestamp-volatile") {
+        return;
+    }
+}
+
+#[tokio::test]
+async fn timestamp__test_touching_a_record_touches_parent_record_and_grandparent_record() {
+    if gap("timestamp-volatile") {
+        return;
+    }
+}
+
+#[tokio::test]
+async fn timestamp__test_touching_a_record_touches_polymorphic_record() {
+    if gap("timestamp-volatile") {
+        return;
+    }
+}
+
+#[tokio::test]
+async fn timestamp__test_changing_parent_of_a_record_touches_both_new_and_old_parent_record() {
+    if gap("timestamp-volatile") {
+        return;
+    }
+}
+
+#[tokio::test]
+async fn timestamp__test_changing_parent_of_a_record_touches_both_new_and_old_polymorphic_parent_record_changes_within_same_class(
+) {
+    if gap("timestamp-volatile") {
+        return;
+    }
+}
+
+#[tokio::test]
+async fn timestamp__test_changing_parent_of_a_record_touches_both_new_and_old_polymorphic_parent_record_changes_with_other_class(
+) {
+    if gap("timestamp-volatile") {
+        return;
+    }
+}
+
+#[tokio::test]
+async fn timestamp__test_clearing_association_touches_the_old_record() {
+    if gap("timestamp-volatile") {
+        return;
+    }
+}
+
+#[tokio::test]
+async fn timestamp__test_timestamp_column_values_are_present_in_create_callbacks() {
+    if gap("timestamp-volatile") {
+        return;
+    }
+}
+
+#[tokio::test]
+async fn timestamp__test_timestamp_column_values_are_present_in_update_callbacks() {
+    if gap("timestamp-volatile") {
+        return;
+    }
+}
+
+#[tokio::test]
+async fn timestamp__test_timestamp_column_values_are_present_in_save_callbacks() {
+    if gap("timestamp-volatile") {
+        return;
+    }
+}
+
+#[tokio::test]
+async fn timestamp__test_saving_cpk_record_with_touching_should_touch_parent() {
+    if gap("persistence-composite-key") {
+        return;
+    }
+}
+
+#[tokio::test]
+async fn timestamp__test_destroying_cpk_record_with_touching_should_touch_parent() {
+    if gap("persistence-composite-key") {
+        return;
+    }
+}
+
+#[tokio::test]
+async fn timestamp__test_changing_cpk_parent_touches_both_new_and_old_parent_when_one_fk_component_changes(
+) {
+    if gap("persistence-composite-key") {
+        return;
+    }
+}
+
+#[tokio::test]
+async fn timestamp__test_changing_cpk_parent_touches_both_new_and_old_parent_when_all_fk_components_change(
+) {
+    if gap("persistence-composite-key") {
         return;
     }
 }

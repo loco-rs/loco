@@ -10,6 +10,7 @@
 
 use loco_orm_conformance::ar::Person;
 use loco_orm_conformance::models::People;
+use loco_orm_conformance::oracle::Dialect as OracleDialect;
 use loco_orm_conformance::prelude::*;
 
 const FIXTURES: &[&str] = &["people"];
@@ -296,4 +297,80 @@ async fn locking__test_lock_with_custom_column_without_default_queries_count() {
     let t2 = LockedWithCustomColumn::find(t2.id, &tx).await.unwrap();
     check("L477", &t2.title);
     check("L478", &t2.custom_lock_version.unwrap_or(0));
+}
+
+// ---- batch D ----------------------------------------------------------------------------
+
+#[tokio::test]
+async fn locking__test_explicit_update_lock_column_raise_error() {
+    // `person.lock_version = 42`: the version has no setter on a changeset, so there is
+    // no way to write a stale one on purpose (`GAPS-PP.md`, `lock-version-residual`).
+    if known_gap(OracleDialect::Sqlite, "lock-version-residual")
+        || known_gap(OracleDialect::Postgres, "lock-version-residual")
+    {
+        return;
+    }
+}
+
+#[tokio::test]
+async fn locking__test_update_without_attributes_does_not_only_update_lock_version() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let p1 = Person::new().first_name("anika").create(&tx).await.unwrap();
+    let lock_version = p1.lock_version;
+    // `p1.save` with nothing changed writes nothing, so the version stays.
+    let saved = p1.change().update(&tx).await.unwrap();
+    let reloaded = saved.reload(&tx).await.unwrap();
+    check("L504", &(reloaded.lock_version == lock_version));
+}
+
+#[tokio::test]
+async fn locking__test_destroy_stale_object() {
+    use loco_orm_conformance::ar::LockedWithoutDefault;
+    let cx = Cx::new(&["legacy_things"]).await;
+    let tx = cx.tx().await;
+    let t1 = LockedWithoutDefault::new()
+        .title("title1")
+        .create(&tx)
+        .await
+        .unwrap();
+    let stale = LockedWithoutDefault::find(t1.id, &tx).await.unwrap();
+    let stale_id = stale.id;
+    t1.change().title("title2").update(&tx).await.unwrap();
+    let destroyed = stale.delete(&tx).await;
+    check_err("L665", &destroyed);
+    // `assert_not_predicate stale_object, :destroyed?`: the row is still there.
+    let still = LockedWithoutDefault::find(stale_id, &tx).await.is_ok();
+    check("L669", &still);
+}
+
+async fn find_locked(tx: &Transaction<'_>) -> Result<People> {
+    tx.transaction(async |sp| People::query().for_update().find(Id::new(1), sp).await)
+        .await
+}
+
+#[tokio::test]
+async fn locking__test_typical_find_with_lock() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    check("L714", &find_locked(&tx).await);
+}
+
+#[tokio::test]
+async fn locking__test_eager_find_with_lock() {
+    // PostgreSQL refuses `FOR UPDATE` on an outer join; Rails skips it there.
+    if rails_skipped() {
+        return;
+    }
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    check("L725", &find_locked(&tx).await);
+}
+
+#[tokio::test]
+async fn locking__test_lock_does_not_raise_when_the_object_is_not_dirty() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    // `person.lock!`: the `FOR UPDATE` re-read of a row nothing has changed.
+    check("L735", &find_locked(&tx).await);
 }

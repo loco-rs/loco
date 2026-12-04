@@ -427,3 +427,27 @@ pub struct TouchTopic {
     pub updated_at: Option<NaiveDateTime>,
 }
 crate::ser_model!(TouchTopic);
+
+/// `developers` with `before_save :change_name` / `before_update :change_name`
+/// (`timestamp_test`): an existing row's name becomes "Jack Bauer" on every write.
+#[model(table = "developers", hooks)]
+pub struct MutatingDeveloper {
+    pub id: Id<MutatingDeveloper>,
+    pub name: Option<String>,
+    #[column(default)]
+    pub salary: Option<i32>,
+    pub firm_id: Option<i64>,
+    pub mentor_id: Option<i32>,
+    pub legacy_created_at: Option<NaiveDateTime>,
+    pub legacy_updated_at: Option<NaiveDateTime>,
+    pub legacy_created_on: Option<NaiveDateTime>,
+    pub legacy_updated_on: Option<NaiveDateTime>,
+}
+crate::ser_model!(MutatingDeveloper);
+
+impl Hooks for MutatingDeveloper {
+    fn before_update(changes: &mut Draft<'_, Self>) -> Result<()> {
+        changes.set(Self::name, "Jack Bauer");
+        Ok(())
+    }
+}

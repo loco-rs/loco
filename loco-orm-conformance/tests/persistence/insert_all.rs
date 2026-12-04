@@ -10,6 +10,7 @@
 //! an index name, an expression target, raw SQL or a nil key stay unported.
 
 use loco_orm_conformance::models::Book;
+use loco_orm_conformance::oracle::Dialect as OracleDialect;
 use loco_orm_conformance::prelude::*;
 
 const FIXTURES: &[&str] = &["books"];
@@ -306,4 +307,232 @@ async fn insert_all__test_upsert_all_only_updates_the_list_of_columns_provided_v
     check("L537", &book.name);
     check("L538", &book.isbn);
     check("L539", &book.author_id);
+}
+
+// ---- batch C ----------------------------------------------------------------------------
+
+/// `enum :status, [:proposed, :written, :published]` (`models/book.rb`): the column holds
+/// the index, Rails reads the name.
+const fn status_name(status: Option<i32>) -> Option<&'static str> {
+    match status {
+        Some(0) => Some("proposed"),
+        Some(1) => Some("written"),
+        Some(2) => Some("published"),
+        _ => None,
+    }
+}
+
+#[tokio::test]
+async fn insert_all__test_insert() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let before = book_count(&tx).await.unwrap();
+    let id = Id::<Book, i32>::new(1_000_000);
+    Book::insert_many([Book::new().id(id).name("Rework").author_id(1)])
+        .on_conflict_ignore()
+        .run(&tx)
+        .await
+        .unwrap();
+    let after = book_count(&tx).await.unwrap();
+    check("L35", &(after - before));
+    let row = Book::new().id(id).name("Remote").author_id(1);
+    Book::upsert(row)
+        .on_conflict(Book::id)
+        .update_all()
+        .run(&tx)
+        .await
+        .unwrap();
+    check("L41", &Book::find(id, &tx).await.map(|b| b.name));
+}
+
+#[tokio::test]
+async fn insert_all__test_insert_all_with_skip_duplicates_and_autonumber_id_not_given() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let before = book_count(&tx).await.unwrap();
+    // Same `(author_id, name)`, no ids: the unique index skips the second.
+    let rows = [(); 2].map(|()| Book::new().author_id(8).name("Refactoring"));
+    Book::insert_many(rows)
+        .on_conflict_ignore()
+        .run(&tx)
+        .await
+        .unwrap();
+    let after = book_count(&tx).await.unwrap();
+    check("L165", &(after - before));
+}
+
+#[tokio::test]
+async fn insert_all__test_insert_all_implicitly_sets_primary_keys_when_nil() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let before = book_count(&tx).await.unwrap();
+    // `{ id: nil, .. }` is a row with no key: the database numbers it.
+    Book::insert_many([Book::new().name("New edition")])
+        .run(&tx)
+        .await
+        .unwrap();
+    let after = book_count(&tx).await.unwrap();
+    check("L457", &(after - before));
+}
+
+#[tokio::test]
+async fn insert_all__test_insert_all_with_enum_values() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    // The enum is a name in Rails and its index in the column.
+    let rows = [
+        Book::new()
+            .status(2)
+            .isbn("1234566")
+            .name("Rework")
+            .author_id(1),
+        Book::new()
+            .status(0)
+            .isbn("1234567")
+            .name("Remote")
+            .author_id(2),
+    ];
+    Book::insert_many(rows).run(&tx).await.unwrap();
+    let found = Book::filter(Book::isbn.in_list(["1234566", "1234567"]))
+        .order_by(Book::id.asc())
+        .all(&tx)
+        .await;
+    check(
+        "L784",
+        &found.map(|books| {
+            books
+                .iter()
+                .map(|b| status_name(b.status))
+                .collect::<Vec<_>>()
+        }),
+    );
+}
+
+#[tokio::test]
+async fn insert_all__test_upsert_all_does_nothing_with_on_duplicate_skip() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let book = Book::find(Id::new(2), &tx).await.unwrap();
+    check("L920", &status_name(book.status));
+    let row = Book::new()
+        .name(book.name.clone().unwrap_or_default())
+        .author_id(book.author_id.unwrap_or_default())
+        .status(2);
+    Book::upsert(row)
+        .on_conflict((Book::name, Book::author_id))
+        .ignore()
+        .run(&tx)
+        .await
+        .unwrap();
+    check(
+        "L927",
+        &book.reload(&tx).await.map(|b| status_name(b.status)),
+    );
+}
+
+// Rows loco-orm cannot express (see `GAPS-PP.md`): the port stops on both dialects.
+
+fn gap(slug: &str) -> bool {
+    known_gap(OracleDialect::Sqlite, slug) || known_gap(OracleDialect::Postgres, slug)
+}
+
+#[tokio::test]
+async fn insert_all__test_upsert_all_implicitly_sets_primary_keys_when_nil() {
+    if gap("upsert-index-name") {
+        return;
+    }
+}
+
+#[tokio::test]
+async fn insert_all__test_upsert_all_updates_using_provided_sql() {
+    if gap("upsert-index-name") {
+        return;
+    }
+}
+
+#[tokio::test]
+async fn insert_all__test_upsert_all_updates_using_values_function_on_duplicate_raw_sql() {
+    if gap("upsert-index-name") {
+        return;
+    }
+}
+
+#[tokio::test]
+async fn insert_all__test_upsert_all_updates_using_provided_sql_and_unique_by() {
+    if gap("upsert-index-name") {
+        return;
+    }
+}
+
+#[tokio::test]
+async fn insert_all__test_insert_all_and_upsert_all_works_with_composite_primary_keys_when_unique_by_is_provided(
+) {
+    if gap("persistence-composite-key") {
+        return;
+    }
+}
+
+#[tokio::test]
+async fn insert_all__test_insert_all_bang_does_not_require_unique_index() {
+    if gap("persistence-composite-key") {
+        return;
+    }
+}
+
+#[tokio::test]
+async fn insert_all__test_upsert_all_does_not_touch_updated_at_when_values_do_not_change() {
+    if gap("upsert-timestamps") {
+        return;
+    }
+}
+
+#[tokio::test]
+async fn insert_all__test_upsert_all_touches_updated_at_and_updated_on_when_values_change() {
+    if gap("upsert-timestamps") {
+        return;
+    }
+}
+
+#[tokio::test]
+async fn insert_all__test_upsert_all_respects_updated_at_precision_when_touched_implicitly() {
+    if gap("upsert-timestamps") {
+        return;
+    }
+}
+
+#[tokio::test]
+async fn insert_all__test_upsert_all_uses_given_updated_at_over_implicit_updated_at() {
+    if gap("upsert-timestamps") {
+        return;
+    }
+}
+
+#[tokio::test]
+async fn insert_all__test_upsert_all_uses_given_updated_on_over_implicit_updated_on() {
+    if gap("upsert-timestamps") {
+        return;
+    }
+}
+
+#[tokio::test]
+async fn insert_all__test_upsert_all_implicitly_sets_timestamps_on_create_when_model_record_timestamps_is_true(
+) {
+    if gap("upsert-timestamps") {
+        return;
+    }
+}
+
+#[tokio::test]
+async fn insert_all__test_upsert_all_respects_created_at_precision_when_touched_implicitly() {
+    if gap("upsert-timestamps") {
+        return;
+    }
+}
+
+#[tokio::test]
+async fn insert_all__test_upsert_all_implicitly_sets_timestamps_on_update_when_model_record_timestamps_is_true(
+) {
+    if gap("upsert-timestamps") {
+        return;
+    }
 }
