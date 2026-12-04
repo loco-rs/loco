@@ -1,5 +1,6 @@
 //! `validations/presence_validation_test.rb`.
 
+use loco_orm_conformance::ar::assoc::v1::{ContextInterest, ContextInterestContext};
 use loco_orm_conformance::ar::*;
 use loco_orm_conformance::prelude::*;
 
@@ -12,4 +13,21 @@ async fn validations__presence_validation__test_validates_presence_of_non_associ
     // `Boy.validates_presence_of(:name)`: invalid without a name, valid once it is set.
     check("L18", &PresentNameHuman::new().validate().is_err());
     check("L21", &PresentNameHuman::new().name("Alex").validate().is_ok());
+}
+
+#[tokio::test]
+async fn validations__presence_validation__test_validates_presence_with_on_context() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    // `Interest.validates_presence_of(:topic, on: :required_name)`: `save!` passes, and
+    // `valid?(:required_name)` does not.
+    let (valid, _sql) = capture(async {
+        ContextInterest::new().insert(&tx).await.unwrap();
+        ContextInterest::new()
+            .context(ContextInterestContext::RequiredName)
+            .validate()
+            .is_ok()
+    })
+    .await;
+    check("L102", &valid);
 }

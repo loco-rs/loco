@@ -2044,3 +2044,68 @@ let n = car.related(Car::funky_bulbs).delete_all(&tx).await?;
 reply.change().parent_id(other.id).update(&tx).await?;
 // A belongs_to without `counter_cache` leaves the parent's `*_count` column alone.
 ```
+
+## 45. Unique values and validation contexts
+
+`#[validate(unique)]` asks the database whether another row holds the value. The query runs
+on the write's own executor, so inside its transaction, and an update leaves the record itself
+out. `unique(scope = org)` or `unique(scope = (org, kind))` narrows it to rows that agree on
+the scope columns, `unique(case_insensitive)` compares `LOWER(..)` on both sides, and
+`unique(allow_null)` skips a `None`. A taken value is `ErrorKind::Taken`
+("has already been taken"). `validate()` stays synchronous and skips `unique`;
+`validate_with(&db)` is the same check with the queries.
+
+`on = create`, `on = update` or `on = import` limits a rule to a context. A write runs the
+rules without `on`, plus the ones of its context: `create` for an insert, `update` for an
+update. `.context(UserContext::Import)` adds a named one (Rails `valid?(:import)`).
+
+```rust
+# use loco_orm::error::ErrorKind;
+# use loco_orm::prelude::*;
+# #[model(table = "v1_users")]
+# pub struct User {
+#     pub id: Id<User>,
+#     #[validate(unique)]
+#     pub email: String,
+#     pub org: i64,
+#     #[validate(unique(scope = org))]
+#     pub handle: String,
+#     #[validate(unique(case_insensitive))]
+#     pub nick: String,
+#     #[validate(unique(allow_null))]
+#     pub code: Option<String>,
+#     #[validate(presence, on = create)]
+#     pub password: Option<String>,
+#     #[validate(presence, on = update)]
+#     pub note: Option<String>,
+#     #[validate(presence, on = import)]
+#     pub source: Option<String>,
+#     #[validate(unique(scope = (org, handle), message = "is taken here"))]
+#     pub badge: Option<String>,
+# }
+# fn kinds(error: &Error, column: impl loco_orm::error::ErrorKey) -> Vec<ErrorKind> {
+#     match error {
+#         Error::Validation(errors) => errors.kinds_on(column).cloned().collect(),
+#         other => panic!("expected a validation error, got {other}"),
+#     }
+# }
+# macro_rules! user {
+#     ($email:expr) => {
+#         User::new().email($email).org(1).handle($email).nick($email).password("secret")
+#     };
+# }
+# async fn guide_unique_and_contexts(db: &Db) -> Result<()> {
+let ann = user!("ann@example.com").create(db).await?;
+// A second row with the same email is `taken`, and nothing is inserted.
+let dup = user!("ann@example.com").create(db).await.unwrap_err();
+assert_eq!(kinds(&dup, User::email), vec![ErrorKind::Taken]);
+// Updating the record itself does not count its own row.
+ann.clone().change().email("ann@example.com").update(db).await?;
+// `on = update` runs only on an update.
+let no_note = ann.clone().change().note(" ").update(db).await;
+assert_eq!(kinds(&no_note.unwrap_err(), User::note), vec![ErrorKind::Blank]);
+# Ok(()) }
+```
+
+An update checks the columns it sets, so a rule on an unchanged column does not run; the one
+exception is `unique`, which looks again when a scope column changed or the value is `NULL`.

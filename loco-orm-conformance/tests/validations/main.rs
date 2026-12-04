@@ -5,7 +5,7 @@
 //! (`tests/validations/<module>.rs`) when porting its first test.
 #![allow(non_snake_case)]
 
-/// `validations_test.rb`: 21 manifest rows, 6 `port`.
+/// `validations_test.rb`: 21 manifest rows, 12 `port`.
 mod validations;
 /// `validations/absence_validation_test.rb`: 5 manifest rows, 1 `port`.
 mod validations__absence_validation;
@@ -19,7 +19,7 @@ mod validations__i18n_validation {}
 mod validations__length_validation {}
 /// `validations/numericality_validation_test.rb`: 14 manifest rows, 1 `port`.
 mod validations__numericality_validation;
-/// `validations/presence_validation_test.rb`: 8 manifest rows, 1 `port`.
+/// `validations/presence_validation_test.rb`: 8 manifest rows, 2 `port`.
 mod validations__presence_validation;
-/// `validations/uniqueness_validation_test.rb`: 55 manifest rows, 27 `port`.
-mod validations__uniqueness_validation {}
+/// `validations/uniqueness_validation_test.rb`: 55 manifest rows, 30 `port`.
+mod validations__uniqueness_validation;

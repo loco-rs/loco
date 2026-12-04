@@ -361,6 +361,7 @@ pub mod assoc {
 
     /// Unit F2: the has_many fixture models (`src/ar/assoc/f2.rs`).
     pub mod f2;
+    pub mod v1;
 
     /// `Company` with the associations of `Firm` / `DependentFirm` (`company.rb`).
     ///

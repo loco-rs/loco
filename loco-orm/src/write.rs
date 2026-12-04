@@ -116,7 +116,7 @@ where
 /// The pool to open a transaction on: a multi-statement write on a pool (D87). A write
 /// of one statement is atomic already.
 fn pool_of<M: Model, E: Executor>(db: &E) -> Option<&crate::exec::Db> {
-    if <M::Write as crate::exec::WriteKind>::MULTI {
+    if <M::Write as crate::exec::WriteKind>::MULTI || M::QUERY_RULES {
         db.__pool()
     } else {
         None
@@ -127,29 +127,51 @@ fn pool_of<M: Model, E: Executor>(db: &E) -> Option<&crate::exec::Db> {
 #[doc(hidden)]
 pub const SKIP_VALIDATION: &str = "\0skip_validation";
 
-/// Take the `skip_validation` marker out of a create's values: whether it was there.
-fn take_skip(given: &mut Vec<(&'static str, Bind)>) -> bool {
-    let before = given.len();
-    given.retain(|(name, _)| *name != SKIP_VALIDATION);
-    given.len() != before
+/// Take the markers (`skip_validation()`, `context(..)`) out of a create's values: whether
+/// validation is skipped, and the contexts asked for (0 when none).
+fn take_marks(given: &mut Vec<(&'static str, Bind)>) -> (bool, u64) {
+    let mut skip = false;
+    let mut contexts = 0_u64;
+    given.retain(|(name, bind)| {
+        if *name == SKIP_VALIDATION {
+            skip = true;
+            false
+        } else if *name == crate::validate::CONTEXT {
+            if let Bind::I64(mask) = bind {
+                contexts |= mask.cast_unsigned();
+            }
+            false
+        } else {
+            true
+        }
+    });
+    (skip, contexts)
 }
 
 /// Whether a create with these values passes the model's `#[validate]` rules (Rails
 /// `valid?` on a new record); rules that need a query (`unique`) are not run.
 #[doc(hidden)]
 pub fn validate_new<M: Model>(given: &[(&'static str, Bind)]) -> Result<(), crate::error::ValidationErrors> {
-    let mut values: Vec<_> = given
-        .iter()
-        .filter(|(name, _)| *name != SKIP_VALIDATION)
-        .cloned()
-        .collect();
-    match check_rules::<M>(&Draft::creating(&mut values)) {
+    let mut values = given.to_vec();
+    let (_, contexts) = take_marks(&mut values);
+    match check_rules::<M>(&Draft::creating(&mut values).in_contexts(contexts)) {
         Err(Error::Validation(errors)) => Err(errors),
         _ => Ok(()),
     }
 }
 
-/// Run a model's `#[validate]` rules over what a write sets.
+/// Like [`validate_new`], and the `unique` rules run their `SELECT` on `db`.
+#[doc(hidden)]
+pub async fn validate_new_with<M: Model, E: Executor>(
+    given: &[(&'static str, Bind)],
+    db: &E,
+) -> Result<()> {
+    let mut values = given.to_vec();
+    let (_, contexts) = take_marks(&mut values);
+    check_all::<M, E>(&Draft::creating(&mut values).in_contexts(contexts), db).await
+}
+
+/// Run a model's `#[validate]` rules over what a write sets (those that need no query).
 fn check_rules<M: Model>(draft: &Draft<'_, M>) -> Result<()> {
     if !M::VALIDATED {
         return Ok(());
@@ -163,13 +185,81 @@ fn check_rules<M: Model>(draft: &Draft<'_, M>) -> Result<()> {
     }
 }
 
+/// Every rule, the `unique` ones on `db` (the write's own executor, so inside its transaction).
+async fn check_all<M: Model, E: Executor>(draft: &Draft<'_, M>, db: &E) -> Result<()> {
+    if !M::VALIDATED && !M::QUERY_RULES {
+        return Ok(());
+    }
+    let mut errors = crate::error::ValidationErrors::new();
+    if M::VALIDATED {
+        M::__validate(draft, &mut errors);
+    }
+    if M::QUERY_RULES {
+        M::__validate_queries(draft, db, &mut errors).await?;
+    }
+    if errors.is_empty() {
+        Ok(())
+    } else {
+        Err(Error::Validation(errors))
+    }
+}
+
+/// `unique`: whether another row holds the value (and the scope). An update that sets
+/// neither the column nor a scope column is not checked (unless the value is `NULL`), and
+/// the record is left out.
+#[doc(hidden)]
+pub async fn unique_taken<M: Model, E: Executor>(
+    draft: &Draft<'_, M>,
+    db: &E,
+    spec: &crate::validate::UniqueSpec<'_>,
+) -> Result<bool> {
+    let Some(value) = draft.__effective(spec.column) else {
+        return Ok(false);
+    };
+    if spec.allow_null && matches!(value, Bind::Null(_)) {
+        return Ok(false);
+    }
+    // Rails (`validation_needed?`) re-checks an unchanged `NULL` too: a unique index does
+    // not make two `NULL`s collide, so the query is the only check there is.
+    let changed = std::iter::once(&spec.column)
+        .chain(spec.scope)
+        .any(|name| draft.__sets(name));
+    if !changed && !matches!(value, Bind::Null(_)) {
+        return Ok(false);
+    }
+    let same = |name: &'static str, bind: Bind, lowered: bool| {
+        let column = Node::column(M::TABLE, name);
+        match bind {
+            Bind::Null(_) => Node::IsNull(Box::new(column)),
+            Bind::Text(_) if lowered => Node::Func(crate::ast::Func::Lower, vec![column])
+                .binary(
+                    BinOp::Eq,
+                    Node::Func(crate::ast::Func::Lower, vec![Node::Bind(bind)]),
+                ),
+            bind => column.binary(BinOp::Eq, Node::Bind(bind)),
+        }
+    };
+    let mut ast = SelectAst::new(M::TABLE, Vec::new());
+    ast.and_filter(same(spec.column, value, spec.case_insensitive));
+    if let Some((key, bind)) = draft.record().and_then(Model::__key_bind) {
+        ast.and_filter(Node::column(M::TABLE, key).binary(BinOp::Ne, Node::Bind(bind)));
+    }
+    for name in spec.scope {
+        let Some(value) = draft.__effective(name) else {
+            return Ok(false);
+        };
+        ast.and_filter(same(name, value, false));
+    }
+    crate::query::exists_rows::<E>(ast, false, db).await
+}
+
 /// The rules over every row of a bulk write (Rails' `insert_all` runs none; D96 runs the
 /// rules that need no query, like `insert_many` did for `NOT NULL`).
 pub(crate) fn check_rows<M: Model>(rows: &mut [Vec<(&'static str, Bind)>]) -> Result<()> {
     for row in rows {
-        let skip = take_skip(row);
+        let (skip, contexts) = take_marks(row);
         if !skip {
-            check_rules::<M>(&Draft::creating(row))?;
+            check_rules::<M>(&Draft::creating(row).in_contexts(contexts))?;
         }
     }
     Ok(())
@@ -180,12 +270,12 @@ where
     M: Model,
     E: Executor,
 {
-    let skip = take_skip(&mut given);
+    let (skip, contexts) = take_marks(&mut given);
     if M::HOOKED {
         M::__before_create(&mut Draft::creating(&mut given))?;
     }
     if !skip {
-        check_rules::<M>(&Draft::creating(&mut given))?;
+        check_all::<M, E>(&Draft::creating(&mut given).in_contexts(contexts), db).await?;
     }
     let (columns, binds) = stored_row::<M>(given, db.now());
     let ast = InsertAst {
@@ -581,12 +671,13 @@ where
     E: Executor + Suits<M::Write>,
 {
     // The hooks see the stored row, so a hooked model reads it back.
-    if M::HOOKED || M::TOUCHES || M::COUNTS {
+    if M::HOOKED || M::TOUCHES || M::COUNTS || M::QUERY_RULES {
         return insert::<M, E>(given, db).await.map(|_| 1);
     }
     let mut given = given;
-    if !take_skip(&mut given) {
-        check_rules::<M>(&Draft::creating(&mut given))?;
+    let (skip, contexts) = take_marks(&mut given);
+    if !skip {
+        check_rules::<M>(&Draft::creating(&mut given).in_contexts(contexts))?;
     }
     let (columns, binds) = stored_row::<M>(given, db.now());
     let ast = InsertAst {
@@ -799,6 +890,7 @@ pub struct Changes<M, T> {
     target: Target<M>,
     bump_lock: bool,
     skip_validation: bool,
+    contexts: u64,
     _target: PhantomData<fn() -> T>,
 }
 
@@ -847,6 +939,7 @@ impl<M: Keyed + Writable> Changes<M, OneRow> {
             sets: Vec::new(),
             bump_lock: false,
             skip_validation: false,
+            contexts: 0,
             target: Target::Record(record),
             _target: PhantomData,
         }
@@ -868,10 +961,31 @@ impl<M: Keyed + Writable> Changes<M, OneRow> {
             return Ok(());
         };
         let mut sets = self.sets.clone();
-        match check_rules::<M>(&Draft::updating(record, &mut sets)) {
+        match check_rules::<M>(&Draft::updating(record, &mut sets).in_contexts(self.contexts)) {
             Err(Error::Validation(errors)) => Err(errors),
             _ => Ok(()),
         }
+    }
+
+    /// Like [`validate`](Self::validate), with the `unique` rules run on `db`.
+    ///
+    /// # Errors
+    /// `Error::Validation` with the rules that failed; any other error is the query's.
+    pub async fn validate_with<E: Executor>(&self, db: &E) -> Result<()> {
+        let Target::Record(record) = &self.target else {
+            return Ok(());
+        };
+        let mut sets = self.sets.clone();
+        check_all::<M, E>(&Draft::updating(record, &mut sets).in_contexts(self.contexts), db).await
+    }
+
+    /// Check the rules of this context as well (Rails `save(context:)`): the first call
+    /// replaces the write's own context, later ones add to it.
+    #[doc(hidden)]
+    #[must_use]
+    pub const fn __context(mut self, mask: u64) -> Self {
+        self.contexts |= mask;
+        self
     }
 
     /// Write the columns whose value differs and return the stored row. When nothing
@@ -894,6 +1008,7 @@ impl<M: Keyed + Writable> Changes<M, OneRow> {
             mut sets,
             target,
             skip_validation,
+            contexts,
             ..
         } = self;
         let Target::Record(record) = target else {
@@ -903,7 +1018,7 @@ impl<M: Keyed + Writable> Changes<M, OneRow> {
             M::__before_update(&mut Draft::updating(&record, &mut sets))?;
         }
         if !skip_validation {
-            check_rules::<M>(&Draft::updating(&record, &mut sets))?;
+            check_all::<M, E>(&Draft::updating(&record, &mut sets).in_contexts(contexts), db).await?;
         }
         let current = record.__binds();
         let mut sets: Vec<(&'static str, Node)> = sets
@@ -983,6 +1098,7 @@ impl<M: Writable> Changes<M, ManyRows> {
             sets: Vec::new(),
             bump_lock: false,
             skip_validation: false,
+            contexts: 0,
             target: Target::Query(Box::new(ast)),
             _target: PhantomData,
         }

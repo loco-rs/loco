@@ -64,6 +64,26 @@ pub trait Model: Clone + Debug + Send + Sync + Sized + 'static {
     #[doc(hidden)]
     fn __validate(_draft: &Draft<'_, Self>, _errors: &mut crate::error::ValidationErrors) {}
 
+    /// Whether a field declares a rule that needs a query (`unique`).
+    #[doc(hidden)]
+    const QUERY_RULES: bool = false;
+
+    /// The `#[validate(unique)]` rules: each one a `SELECT` on the write's executor.
+    #[doc(hidden)]
+    fn __validate_queries<E: Executor>(
+        _draft: &Draft<'_, Self>,
+        _db: &E,
+        _errors: &mut crate::error::ValidationErrors,
+    ) -> impl Future<Output = Result<()>> + Send {
+        async { Ok(()) }
+    }
+
+    /// The key column and this record's key, when the model has one.
+    #[doc(hidden)]
+    fn __key_bind(&self) -> Option<(&'static str, Bind)> {
+        None
+    }
+
     #[doc(hidden)]
     fn __before_create(_new: &mut Draft<'_, Self>) -> Result<()> {
         Ok(())
@@ -284,6 +304,8 @@ pub trait Hooks: Record {
 pub struct Draft<'a, M: Model> {
     slot: DraftSlot<'a>,
     record: Option<&'a M>,
+    /// The validation contexts asked for (a set of bits); 0 is the write's own.
+    contexts: u64,
 }
 
 pub(crate) enum DraftSlot<'a> {
@@ -296,6 +318,59 @@ impl<'a, M: Model> Draft<'a, M> {
         Self {
             slot: DraftSlot::Create(values),
             record: None,
+            contexts: 0,
+        }
+    }
+
+    /// Check the rules of these contexts instead of the write's own.
+    pub(crate) const fn in_contexts(mut self, contexts: u64) -> Self {
+        self.contexts = contexts;
+        self
+    }
+
+    /// Whether a rule that runs in `rule` (a set of contexts; 0 for every context)
+    /// applies to this write.
+    #[doc(hidden)]
+    #[must_use]
+    pub const fn __in_context(&self, rule: u64) -> bool {
+        let active = if self.contexts != 0 {
+            self.contexts
+        } else if self.record.is_none() {
+            1
+        } else {
+            2
+        };
+        rule == 0 || active & rule != 0
+    }
+
+    /// Whether a rule on the column applies by name (see `__applies`).
+    #[doc(hidden)]
+    #[must_use]
+    pub fn __sets(&self, name: &str) -> bool {
+        match &self.slot {
+            DraftSlot::Create(_) => true,
+            DraftSlot::Update(sets) => sets.iter().any(|(n, _)| *n == name),
+        }
+    }
+
+    /// What the record would hold in the column after this write: the value the write
+    /// sets, else the stored one. `None` when the write sets an expression.
+    #[doc(hidden)]
+    #[must_use]
+    pub fn __effective(&self, name: &str) -> Option<Bind> {
+        let at = M::COLUMNS.iter().position(|c| c.name == name)?;
+        let stored = || self.record.and_then(|r| r.__binds().into_iter().nth(at));
+        match &self.slot {
+            // A nullable column the write leaves unset is stored as NULL.
+            DraftSlot::Create(_) => self.bind_of(name).cloned().or_else(|| {
+                let c = &M::COLUMNS[at];
+                (c.nullable && !c.has_default).then(|| Bind::Null(c.logical))
+            }),
+            DraftSlot::Update(sets) => match sets.iter().find(|(n, _)| *n == name) {
+                Some((_, Node::Bind(bind))) => Some(bind.clone()),
+                Some(_) => None,
+                None => stored(),
+            },
         }
     }
 
@@ -303,6 +378,7 @@ impl<'a, M: Model> Draft<'a, M> {
         Self {
             slot: DraftSlot::Update(sets),
             record: Some(record),
+            contexts: 0,
         }
     }
 
