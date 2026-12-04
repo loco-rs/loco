@@ -258,3 +258,75 @@ async fn transactions__test_using_named_savepoints() {
         .await;
     block.unwrap();
 }
+
+/// `ActiveRecord.after_all_transactions_commit` with nothing open is just a call: there is
+/// no ambient connection to ask whether a transaction is open.
+fn called_by(
+    counter: &std::sync::Arc<std::sync::atomic::AtomicUsize>,
+) -> impl FnOnce() + Send + 'static {
+    let counter = std::sync::Arc::clone(counter);
+    move || {
+        counter.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+    }
+}
+
+fn seen(counter: &std::sync::atomic::AtomicUsize) -> usize {
+    counter.load(std::sync::atomic::Ordering::SeqCst)
+}
+
+/// The no-transaction calls (`L41`, `L44`) and the commit, nested and rollback blocks;
+/// `invalidate!` on the internal transaction (`L75`, `L77`) has no counterpart.
+#[tokio::test]
+async fn transactions__test_after_all_transactions_commit() {
+    use std::sync::{atomic::AtomicUsize, Arc};
+    let cx = Cx::isolated(FIXTURES).await;
+    let called = Arc::new(AtomicUsize::new(0));
+    called_by(&called)();
+    check("L41", &seen(&called));
+    called_by(&called)();
+    check("L44", &seen(&called));
+
+    called.store(0, std::sync::atomic::Ordering::SeqCst);
+    let (mut inside, mut nested, mut after_nested) = (0, 0, 0);
+    cx.db()
+        .transaction(async |tx| {
+            tx.after_commit(called_by(&called));
+            inside = seen(&called);
+            Ok(())
+        })
+        .await
+        .unwrap();
+    check("L49", &inside);
+    check("L51", &seen(&called));
+
+    called.store(0, std::sync::atomic::Ordering::SeqCst);
+    cx.db()
+        .transaction(async |tx| {
+            tx.transaction(async |sp| {
+                sp.after_commit(called_by(&called));
+                nested = seen(&called);
+                Ok(())
+            })
+            .await?;
+            after_nested = seen(&called);
+            Ok(())
+        })
+        .await
+        .unwrap();
+    check("L57", &nested);
+    check("L59", &after_nested);
+    check("L61", &seen(&called));
+
+    called.store(0, std::sync::atomic::Ordering::SeqCst);
+    cx.db()
+        .transaction(async |tx| {
+            tx.after_commit(called_by(&called));
+            inside = seen(&called);
+            tx.set_rollback_only();
+            Ok(())
+        })
+        .await
+        .unwrap();
+    check("L66", &inside);
+    check("L69", &seen(&called));
+}

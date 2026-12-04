@@ -151,7 +151,7 @@ reports drift instead.
 | `#[key]` | this field is the primary key (when it is not called `id`) |
 | `#[key(auto)]` | database-generated key; implied for an integer `Id<Self>` named `id` |
 | `#[key(generate = Uuid::now_v7)]` | key produced by the application at `create` when not set |
-| `#[lock_version]` | optimistic locking counter (§6.5); non-null `i32`/`i64`, starts at 0, no changeset setter; one per model |
+| `#[lock_version]` | optimistic locking counter (§6.5); `i32`/`i64`, or an `Option` of one (§6.5); starts at 0, no changeset setter; one per model |
 | `#[soft_delete]` | `Option<Timestamp>` deletion marker (§6.7) |
 | `#[morph_to(Post, Page)]` | polymorphic reference stored in `<field>_type` + `<field>_id` (§5.5) |
 | `#[validate(..)]` | field validations (§6.8) |
@@ -1534,6 +1534,14 @@ counters do too) unless `.bump_lock_version()` is called on the changeset, which
 `lock_version = lock_version + 1` (Rails `update_counters`, `increment_counter`).
 Upserts do not check or bump the lock.
 
+The lock field may be an `Option<i32>`/`Option<i64>` for a column without a default
+(Rails' `lock_without_default`): a NULL counts as 0. The check is `lock_version IS NULL`
+for a record that holds NULL (`= NULL` matches nothing), and the bump is `lock_version =
+COALESCE(lock_version, 0) + 1`, so the first write leaves 1. A record loaded from a NULL
+reads `None`, not 0. A create that does not give the field inserts 0, so a record the ORM
+made starts at 0 and never holds NULL (D88). The field may have any name: a legacy `version` column is `#[lock_version]
+pub version: i32` and `Error::Stale` names the record by its key.
+
 ### 6.6 Delete, dependents, counter caches, touch — and when a transaction is required
 
 `record.delete(db)` deletes by key (and lock version). `query.delete_all(db)` deletes
@@ -1549,19 +1557,29 @@ pub trait Primary: Executor {}              // sealed: Db, Connection, Transacti
 pub trait Suits<W: WriteKind> {}            // sealed
 impl<E: Executor + Primary> Suits<SingleStatement> for E {}
 impl<E: InTransaction + Primary>   Suits<MultiStatement>  for E {}
+impl                               Suits<MultiStatement>  for Db {}      // D87
 ```
 
 Every typed write is bounded by `Suits<..>`, and every `Suits` impl requires `Primary`,
 so a write through a `Replica` does not compile (D54). For a `MultiStatement` model,
-`create`, `update` and `delete` accept only a transaction or savepoint; passing the pool is a compile error that says why. Rails: every `save` and
-`destroy` opens a transaction implicitly. Loco: no implicit transaction (PLAN §1.4);
-the type system asks for one exactly when atomicity is at stake.
+`create`, `update` and `delete` accept a transaction, a savepoint or the pool. On a
+transaction or savepoint the write joins it. On the pool (`&Db`) the write opens a
+transaction of its own, runs the hooks and the other statements inside it, and commits
+(`after_commit` then runs), as Rails wraps every `save` and `destroy`. A `Connection`
+has no `begin` and is refused at compile time. The implicit transaction is the write's
+only: a one-statement write sends no `BEGIN` (D87).
 
 - `counter_cache = comments_count` on `Comment`'s `belongs_to(post)`: create adds 1,
   delete subtracts 1, a change of `post_id` moves 1 — each as
   `SET comments_count = comments_count ± 1` (never read-modify-write). `update_all`,
   `delete_all` and bulk inserts do not maintain it.
-- `touch`: sets the parent's `updated_at` to the same clock reading.
+- `touch` (a bare flag on `belongs_to`): a create, an update that changes a column, or a delete
+  of the child sets the parent's `updated_at` to the clock (and moves its `#[lock_version]`
+  up by one, as `touch` does), in the same transaction as the write. An update that moves the
+  foreign key touches the old parent too. A changeset with no change, a `NULL` key, a parent
+  without `updated_at` and a parent that is gone send nothing and fail nothing. `update_all`,
+  `delete_all`, bulk inserts and `touch` itself do not touch parents (D88). Rails'
+  `no_touching` block has no counterpart: it is ambient state (gap, D88).
 - `dependent = restrict`: `Error::ForeignKeyViolation` before any delete if a
   dependent row exists.
 - `dependent = delete` is one `DELETE … WHERE fk = key` (Rails `:delete_all`): the
@@ -1694,9 +1712,11 @@ impl Error { pub const fn aborted<M: Model>(op: Op) -> Error; }   // Error::Abor
 ```
 
 - `#[model(hooks)]` requires `impl Hooks for M` (a missing impl is a compile error)
-  and makes the model's `Write` `MultiStatement`: a hooked model writes only through a
-  `Transaction` or `Savepoint`. That is the typed answer to "an `after_write` error
-  rolls back": the statement has run, and only a transaction can take it back.
+  and makes the model's `Write` `MultiStatement`: a hooked model's write runs in a
+  transaction, so that an `after_write` error can take the statement back. On a
+  `Transaction` or `Savepoint` it joins the caller's; on the pool (`&Db`) it opens its
+  own (Rails wraps every save), runs the hooks inside it and commits, and `after_commit`
+  runs then (D87).
 - `before_*` are synchronous and see a `Draft` (typed `get(column)` / `set(column,
   value)`); they normalise or reject. `before_update` runs before the comparison, so it
   also runs when nothing differs. A `before_*` returning `Err(e)` halts the write: no
@@ -2639,7 +2659,7 @@ Eloquent (and the Rust framework modelled on it, `research/orm-eval/laravel/REPO
 | 7 | `Post.new(hash)`, errors from the database | type-state `Post::new()` | a missing required column does not compile |
 | 8 | the record tracks dirty state | `change()` returns a changeset | the model stays plain data, comparable and constructible |
 | 9 | `save` vs `save!`, `find_by` vs `find_by!` | one method returning `Result` | `?` replaces the pair |
-| 10 | implicit transaction around every save | none; `InTransaction` bound where a write is multi-statement | no hidden round trips; atomicity is in the signature |
+| 10 | implicit transaction around every save | only a multi-statement write (hooks, touch) opens one on the pool; a one-statement write sends no `BEGIN` | no hidden round trips for plain writes (D87) |
 | 11 | the connection is ambient (thread-local) | `&impl Executor` argument | no task-locals; which connection runs a query is visible |
 | 12 | `connected_to` switches roles for a block | `db.replica()` is a value; writes on it do not compile | same reason |
 | 13 | `default_scope` | none; soft delete built in | default scopes leak; the one good use is a feature |

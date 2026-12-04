@@ -303,6 +303,8 @@ struct RelationDecl {
     name: Ident,
     target: Type,
     foreign_key: Option<Ident>,
+    /// `touch`: the parent's `updated_at` moves when this record is written (SPEC §6.6).
+    touch: bool,
 }
 
 struct RelationBody {
@@ -323,8 +325,13 @@ impl Parse for RelationBody {
                 break;
             }
             let key = Ident::parse_any(input)?;
-            input.parse::<Token![=]>()?;
-            let value: Expr = input.parse()?;
+            // A bare flag (`touch`) is `touch = true`.
+            let value: Expr = if input.peek(Token![=]) {
+                input.parse::<Token![=]>()?;
+                input.parse()?
+            } else {
+                syn::parse_quote!(true)
+            };
             options.push((key, value));
         }
         Ok(Self {
@@ -338,8 +345,17 @@ impl Parse for RelationBody {
 fn parse_relation(attr: &Attribute, kind: RelationKind) -> Result<RelationDecl> {
     let body: RelationBody = attr.parse_args()?;
     let mut foreign_key = None;
+    let mut touch = false;
     for (key, value) in body.options {
-        if key == "foreign_key" {
+        if key == "touch" && kind == RelationKind::BelongsTo {
+            match value {
+                Expr::Lit(syn::ExprLit {
+                    lit: syn::Lit::Bool(flag),
+                    ..
+                }) => touch = flag.value,
+                other => return Err(Error::new(other.span(), "`touch` is a flag: write `touch`")),
+            }
+        } else if key == "foreign_key" {
             match value {
                 Expr::Path(path) if path.path.get_ident().is_some() => {
                     foreign_key = path.path.get_ident().cloned();
@@ -362,6 +378,7 @@ fn parse_relation(attr: &Attribute, kind: RelationKind) -> Result<RelationDecl> 
         name: body.name,
         target: body.target,
         foreign_key,
+        touch,
     })
 }
 
@@ -560,10 +577,10 @@ fn parse_field(field: &mut syn::Field) -> Result<FieldInfo> {
             "a managed timestamp must be `Timestamp` or `NaiveDateTime` (or an `Option` of one)",
         ));
     }
-    if lock_version && (nullable || !is_integer(&ty)) {
+    if lock_version && !is_integer(&ty) {
         return Err(Error::new_spanned(
             &field.ty,
-            "`#[lock_version]` needs a non-null integer field (`i32` or `i64`)",
+            "`#[lock_version]` needs an integer field (`i32` or `i64`, or an `Option` of one)",
         ));
     }
     let timestamp_name = name == "created_at" || name == "updated_at";
@@ -1035,11 +1052,48 @@ impl<'a> Generator<'a> {
                 }
             }
         });
-        let write_kind = if self.hooks {
+        let touching = self
+            .relations
+            .iter()
+            .filter(|r| r.touch)
+            .map(|relation| {
+                let fk = relation
+                    .foreign_key
+                    .clone()
+                    .unwrap_or_else(|| format_ident!("{}_id", relation.name));
+                let target = &relation.target;
+                quote! {
+                    #p::touch_parent::<#target, _>(
+                        #p::KeyField::<<#target as #p::Keyed>::Key>::key_option(&self.#fk),
+                        __old.and_then(|old| {
+                            #p::KeyField::<<#target as #p::Keyed>::Key>::key_option(&old.#fk)
+                        }),
+                        db,
+                    )
+                    .await?;
+                }
+            })
+            .collect::<Vec<_>>();
+        let write_kind = if self.hooks || !touching.is_empty() {
             quote!(#p::MultiStatement)
         } else {
             quote!(#p::SingleStatement)
         };
+        let touches = (!touching.is_empty()).then(|| {
+            quote! {
+                const TOUCHES: bool = true;
+                fn __touch_parents<E: #p::Executor>(
+                    &self,
+                    __old: ::core::option::Option<&Self>,
+                    db: &E,
+                ) -> impl #p::Future<Output = #p::Result<()>> + ::core::marker::Send {
+                    async move {
+                        #(#touching)*
+                        ::core::result::Result::Ok(())
+                    }
+                }
+            }
+        });
         let hooked = self.hooks.then(|| {
             quote! {
                 const HOOKED: bool = true;
@@ -1100,6 +1154,7 @@ impl<'a> Generator<'a> {
 
                 type Write = #write_kind;
                 #hooked
+                #touches
                 type Loaded<L: #p::LoadSet<Self>> = #loaded<L>;
                 type Changes<T> = #changes<T>;
 

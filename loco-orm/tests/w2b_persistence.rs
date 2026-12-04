@@ -274,15 +274,12 @@ async fn ordering(db: &Db) -> Result<()> {
 
 async fn guide_hooks(db: &Db) -> Result<()> {
     // guide: hooks-run
-    // A model with hooks writes inside a transaction, so that a failing hook can take
-    // the write back.
-    let subscriber = db
-        .transaction(async |tx| {
-            Subscriber::new()
-                .email("  Ann@Example.test ")
-                .create(tx)
-                .await
-        })
+    // On the pool the write opens a transaction of its own (Rails wraps every save), runs
+    // the hooks inside it and commits; `after_commit` runs then. Inside
+    // `db.transaction(..)` the write joins that transaction instead.
+    let subscriber = Subscriber::new()
+        .email("  Ann@Example.test ")
+        .create(db)
         .await?;
     assert_eq!(subscriber.email, "ann@example.test");
     // end guide
@@ -387,6 +384,52 @@ async fn named_savepoints(db: &Db) -> Result<()> {
     Ok(())
 }
 
+/// D87: a hooked write on the pool opens its own transaction and commits it.
+async fn on_the_pool(db: &Db) -> Result<()> {
+    events();
+    let log: Log = Arc::default();
+    let sink = log.clone();
+    db.on_statement(move |e| sink.lock().unwrap().push(e.sql().to_owned()));
+
+    let made = Note::new().title("pooled").create(db).await?;
+    assert_eq!(
+        events(),
+        ["commit pooled Create"],
+        "after_commit ran on commit"
+    );
+    let sql = std::mem::take(&mut *log.lock().unwrap());
+    assert_eq!(sql.len(), 3, "BEGIN, INSERT, COMMIT: {sql:?}");
+    assert!(
+        sql[0].starts_with("BEGIN") && sql[2].starts_with("COMMIT"),
+        "{sql:?}"
+    );
+
+    let renamed = made.change().title("renamed").update(db).await?;
+    assert_eq!(events(), ["commit renamed Update"]);
+    renamed.delete(db).await?;
+    assert_eq!(events(), ["commit renamed Delete"]);
+
+    // A failing hook takes the pool's own transaction back, the INSERT with it.
+    let err = Note::new()
+        .title("boom")
+        .create(db)
+        .await
+        .expect_err("after_write failed");
+    assert!(matches!(err, Error::RolledBack), "{err:?}");
+    assert_eq!(events(), ["rollback boom Create"]);
+    assert!(!titles(db).await?.contains(&"boom".to_owned()));
+
+    // A halted write sends nothing, not even a BEGIN that matters.
+    let err = Note::new()
+        .title("abort")
+        .create(db)
+        .await
+        .expect_err("halted");
+    assert_eq!(err.label(), "aborted");
+    assert!(events().is_empty());
+    Ok(())
+}
+
 async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
     for statement in ddl {
         raw::execute(statement).run(db).await?;
@@ -396,7 +439,8 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
     halting(db).await?;
     failing_after_write(db).await?;
     ordering(db).await?;
-    named_savepoints(db).await
+    named_savepoints(db).await?;
+    on_the_pool(db).await
 }
 
 #[tokio::test]

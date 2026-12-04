@@ -3,7 +3,7 @@
 
 use std::marker::PhantomData;
 
-use crate::ast::{BinOp, DeleteAst, InsertAst, Node, SelectAst, UpdateAst};
+use crate::ast::{BinOp, DeleteAst, Func, InsertAst, Node, SelectAst, UpdateAst};
 use crate::error::Dialect;
 use crate::error::{Error, Result};
 use crate::exec::{Deferred, Executor, InTransaction, Suits};
@@ -38,13 +38,20 @@ pub(crate) fn stamp_bind<M: Model>(column: &str, now: Timestamp) -> Bind {
     }
 }
 
-/// `column = column + 1` for a lock version or a counter.
+/// `column = column + 1` for a lock version or a counter. A nullable lock column holding
+/// NULL counts as 0 (Rails' lock type reads NULL as 0): `COALESCE(column, 0) + 1`.
 fn bumped<M: Model>(column: &'static str, current: &Bind) -> Node {
-    let one = match current {
-        Bind::I64(_) => Bind::I64(1),
-        _ => Bind::I32(1),
+    let (one, zero) = match current {
+        Bind::I64(_) | Bind::Null(LogicalType::BigInt) => (Bind::I64(1), Bind::I64(0)),
+        _ => (Bind::I32(1), Bind::I32(0)),
     };
-    Node::column(M::TABLE, column).binary(BinOp::Add, Node::Bind(one))
+    let base = Node::column(M::TABLE, column);
+    let base = if matches!(current, Bind::Null(_)) {
+        Node::Func(Func::Coalesce, vec![base, Node::Bind(zero)])
+    } else {
+        base
+    };
+    base.binary(BinOp::Add, Node::Bind(one))
 }
 
 /// The value of the `#[lock_version]` column in a record, as a bind.
@@ -71,6 +78,10 @@ fn stale<M: Keyed>(record: &M) -> Error {
 fn record_filter<M: Keyed>(record: &M) -> Node {
     let key = key_filter::<M>(&record.key());
     match lock_value(record) {
+        // A nullable lock column holding NULL is matched with `IS NULL`: `= NULL` never is.
+        Some((column, Bind::Null(_))) => {
+            key.and(Node::IsNull(Box::new(Node::column(M::TABLE, column))))
+        }
         Some((column, bind)) => {
             key.and(Node::column(M::TABLE, column).binary(BinOp::Eq, Node::Bind(bind)))
         }
@@ -88,10 +99,34 @@ fn decode_returned<M: Model>(rows: &[crate::driver::Row]) -> Result<M> {
 /// `INSERT … RETURNING` one row. Columns that were not given are left to the
 /// database default; `created_at` and `updated_at` are set from the executor's clock.
 #[doc(hidden)]
-pub async fn insert<M, E>(mut given: Vec<(&'static str, Bind)>, db: &E) -> Result<M>
+pub async fn insert<M, E>(given: Vec<(&'static str, Bind)>, db: &E) -> Result<M>
 where
     M: Model,
     E: Executor + Suits<M::Write>,
+{
+    match pool_of::<M, E>(db) {
+        Some(pool) => {
+            pool.transaction(async |tx| insert_in::<M, _>(given, tx).await)
+                .await
+        }
+        None => insert_in::<M, E>(given, db).await,
+    }
+}
+
+/// The pool to open a transaction on: a multi-statement write on a pool (D87). A write
+/// of one statement is atomic already.
+fn pool_of<M: Model, E: Executor>(db: &E) -> Option<&crate::exec::Db> {
+    if <M::Write as crate::exec::WriteKind>::MULTI {
+        db.__pool()
+    } else {
+        None
+    }
+}
+
+async fn insert_in<M, E>(mut given: Vec<(&'static str, Bind)>, db: &E) -> Result<M>
+where
+    M: Model,
+    E: Executor,
 {
     if M::HOOKED {
         M::__before_create(&mut Draft::creating(&mut given))?;
@@ -107,8 +142,47 @@ where
     let statement = crate::render::insert(&ast, db.dialect())?;
     let rows = db.__fetch(statement).await?;
     let record = decode_returned::<M>(&rows)?;
+    if M::TOUCHES {
+        record.__touch_parents(None, db).await?;
+    }
     settle::<M, E>(&record, Op::Create, db).await?;
     Ok(record)
+}
+
+/// `UPDATE parent SET updated_at = now WHERE key` for a `belongs_to(.., touch)` (and the
+/// parent's lock version up by one: Rails' `touch` moves it). The parent the record
+/// pointed at before an update is touched too when the key moved. A parent without
+/// `updated_at` or a key of `NULL` sends nothing; a parent that is gone is unexceptional.
+#[doc(hidden)]
+pub async fn touch_parent<P, E>(new: Option<P::Key>, old: Option<P::Key>, db: &E) -> Result<()>
+where
+    P: Keyed,
+    E: Executor,
+{
+    let Some(updated_at) = P::UPDATED_AT else {
+        return Ok(());
+    };
+    let now = db.now();
+    let moved = old.filter(|old| new.as_ref() != Some(old));
+    for key in new.into_iter().chain(moved) {
+        let mut sets = vec![(updated_at, Node::Bind(stamp_bind::<P>(updated_at, now)))];
+        if let Some(lock) = P::LOCK_VERSION {
+            let wide = P::COLUMNS
+                .iter()
+                .any(|c| c.name == lock && c.logical == LogicalType::BigInt);
+            let current = if wide { Bind::I64(0) } else { Bind::I32(0) };
+            sets.push((lock, bumped::<P>(lock, &current)));
+        }
+        let ast = UpdateAst {
+            table: P::TABLE,
+            sets,
+            filter: Some(key_filter::<P>(&key)),
+            returning: Vec::new(),
+        };
+        db.__execute(crate::render::update(&ast, db.dialect())?)
+            .await?;
+    }
+    Ok(())
 }
 
 /// After a write's statement: the model's `after_write`, then what it wants done when the
@@ -168,6 +242,19 @@ pub(crate) fn stored_row<M: Model>(
         if !values.iter().any(|(name, _)| *name == managed) {
             values.push((managed, stamp_bind::<M>(managed, now)));
         }
+    }
+    // A nullable lock column starts at 0 (Rails' lock type), not at NULL.
+    if let Some(lock) = M::LOCK_VERSION
+        && !values.iter().any(|(name, _)| *name == lock)
+        && let Some(info) = M::COLUMNS.iter().find(|c| c.name == lock)
+        && info.nullable
+    {
+        let zero = if info.logical == LogicalType::BigInt {
+            Bind::I64(0)
+        } else {
+            Bind::I32(0)
+        };
+        values.push((lock, zero));
     }
     values.sort_by_key(|(name, _)| M::COLUMNS.iter().position(|c| c.name == *name));
     values.into_iter().unzip()
@@ -394,6 +481,13 @@ impl<M: Keyed + Writable> Changes<M, OneRow> {
     where
         E: Executor + Suits<M::Write>,
     {
+        match pool_of::<M, E>(db) {
+            Some(pool) => pool.transaction(async |tx| self.update_in(tx).await).await,
+            None => self.update_in(db).await,
+        }
+    }
+
+    async fn update_in<E: Executor>(self, db: &E) -> Result<M> {
         let Self {
             mut sets, target, ..
         } = self;
@@ -447,6 +541,9 @@ impl<M: Keyed + Writable> Changes<M, OneRow> {
             None if M::LOCK_VERSION.is_some() => return Err(stale(&record)),
             _ => decode_returned::<M>(&rows)?,
         };
+        if M::TOUCHES {
+            stored.__touch_parents(Some(&record), db).await?;
+        }
         settle::<M, E>(&stored, Op::Update, db).await?;
         Ok(stored)
     }
@@ -593,6 +690,16 @@ const fn filtered(query: &SelectAst, operation: &'static str) -> Result<()> {
 }
 
 pub(crate) async fn delete_record<M: Keyed, E: Executor>(record: &M, db: &E) -> Result<()> {
+    match pool_of::<M, E>(db) {
+        Some(pool) => {
+            pool.transaction(async |tx| delete_in::<M, _>(record, tx).await)
+                .await
+        }
+        None => delete_in::<M, E>(record, db).await,
+    }
+}
+
+async fn delete_in<M: Keyed, E: Executor>(record: &M, db: &E) -> Result<()> {
     if M::HOOKED {
         record.__before_delete()?;
     }
@@ -604,7 +711,12 @@ pub(crate) async fn delete_record<M: Keyed, E: Executor>(record: &M, db: &E) -> 
     match db.__execute(statement).await? {
         0 if M::LOCK_VERSION.is_some() => Err(stale(record)),
         0 => Err(Error::NotFound { model: M::NAME }),
-        _ => settle::<M, E>(record, Op::Delete, db).await,
+        _ => {
+            if M::TOUCHES {
+                record.__touch_parents(None, db).await?;
+            }
+            settle::<M, E>(record, Op::Delete, db).await
+        }
     }
 }
 

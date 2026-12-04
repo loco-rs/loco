@@ -490,6 +490,42 @@ setter on a changeset. `update_all` leaves the version alone, like Rails' counte
 helpers; call `.bump_lock_version()` on the changeset to move it the way
 `update_counters` does.
 
+The lock field can be an `Option<i32>` over a nullable column with no default; a NULL
+counts as 0 and the first update leaves 1 (see `tests/w2c_locking.rs`):
+
+```rust,ignore
+#[model(table = "w2c_gadgets")]
+pub struct Gadget {
+    pub id: Id<Gadget>,
+    pub title: String,
+    #[lock_version]
+    pub revision: Option<i32>,
+}
+```
+
+#### Touching the parent
+
+`#[belongs_to(post: Post, touch)]` moves the parent's `updated_at` whenever a comment is
+created, changed or deleted (Rails `belongs_to :post, touch: true`). The comment's write
+becomes more than one statement, so it needs a transaction or the pool, which opens one for
+it; a `Connection` is refused at compile time (see `tests/w2c_touch.rs`):
+
+```rust,ignore
+#[model(table = "w2c_comments")]
+#[belongs_to(post: Post, touch)]
+pub struct Comment {
+    pub id: Id<Comment>,
+    pub post_id: Id<Post>,
+    pub body: String,
+}
+
+let comment = Comment::new().post_id(post.id).body("hi").create(db).await?; // post touched
+comment.delete(db).await?;                                                  // touched again
+```
+
+There is no `no_touching` block, since it would be ambient state: write the child with a
+plain `update_all` when the parent must stay as it is.
+
 #### Upsert
 
 `upsert` inserts a row, or does something else when it collides with a unique key.
@@ -671,11 +707,10 @@ impl Hooks for Subscriber {
 }
 
 # async fn run(db: &Db) -> Result<()> {
-// A model with hooks writes inside a transaction, so that a failing hook can take
-// the write back.
-let subscriber = db
-    .transaction(async |tx| Subscriber::new().email("  Ann@Example.test ").create(tx).await)
-    .await?;
+// On the pool the write opens a transaction of its own (Rails wraps every save), runs
+// the hooks inside it and commits; `after_commit` runs then. Inside
+// `db.transaction(..)` the write joins that transaction instead.
+let subscriber = Subscriber::new().email("  Ann@Example.test ").create(db).await?;
 assert_eq!(subscriber.email, "ann@example.test");
 # Ok(()) }
 ```
