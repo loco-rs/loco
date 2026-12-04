@@ -1865,3 +1865,50 @@ let has_second: bool = shops().offset(1).exists(db).await?;
 # let _ = has_second;
 # Ok(()) }
 ```
+
+## 40. Through, nested joins, grouping over a join
+
+A `through` relation reaches across a join model; `join` follows every link, and
+`join(A::b).join(B::c)` chains. `group_by` takes a column of any joined table, and a
+grouped select can ask `exists` whether a group survives its `HAVING`.
+
+```rust
+# use loco_orm::prelude::*;
+# #[model(table = "g40_shops")]
+# #[has_many(items: Item, dependent = delete_all)]
+# #[has_many(sales: Sale, through = items, source = sales)]
+# pub struct Shop { pub id: Id<Shop>, pub name: String }
+# #[model(table = "g40_items")]
+# #[belongs_to(shop: Shop)]
+# #[has_many(sales: Sale)]
+# pub struct Item { pub id: Id<Item>, pub shop_id: Id<Shop>, pub name: String }
+# #[model(table = "g40_sales")]
+# #[belongs_to(item: Item)]
+# pub struct Sale { pub id: Id<Sale>, pub item_id: Id<Item>, pub amount: i64 }
+# async fn guide_through(db: &Db) -> Result<()> {
+// Every sale of a shop, without naming the items.
+let sales_of_north = Shop::query()
+    .join(Shop::sales)
+    .filter(Shop::name.eq("North"))
+    .select(Sale::amount)
+    .all(db)
+    .await?;
+// The same chain written link by link, and grouped by a joined column.
+let per_item: Vec<(String, i64)> = Shop::query()
+    .join(Shop::items)
+    .join(Item::sales)
+    .group_by(Item::name)
+    .select((Item::name, count()))
+    .all(db)
+    .await?;
+// Is any item sold more than twice?
+let busy = Item::query()
+    .join(Item::sales)
+    .group_by(Item::name)
+    .having(count().gt(2))
+    .select((Item::name, count()))
+    .exists(db)
+    .await?;
+# let _ = (sales_of_north, per_item, busy);
+# Ok(()) }
+```

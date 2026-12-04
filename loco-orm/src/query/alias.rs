@@ -5,6 +5,7 @@
 
 use crate::ast::{JoinAst, Node};
 use crate::expr::{Cond, Expr};
+use crate::load::Relation;
 use crate::model::{Column, Model};
 use crate::scope::{Opt, Scope, Within};
 
@@ -82,4 +83,83 @@ impl<M: Model, S, L> Query<M, S, L> {
         });
         self.rescope()
     }
+
+    /// `INNER JOIN <table> AS <alias> ON ..` along a relation: the relation says which
+    /// columns meet, the alias names the table it reaches. A manager of each employee:
+    /// `Employee::query().join_alias::<Manager, _, _>(Employee::manager)` is
+    /// `INNER JOIN "employees" AS "managers" ON "managers"."id" = "employees"."manager_id"`.
+    /// The relation must be a single link; a `through` relation joins several tables, which
+    /// one alias cannot name.
+    pub fn join_alias<A, R, I>(mut self, _relation: R) -> Query<M, S::Plus<A>, L>
+    where
+        A: TableAlias<Model = R::Target>,
+        R: Relation,
+        R::Source: Within<S, I>,
+        S: Scope,
+    {
+        alias_join::<R>(&mut self.ast, <R::Source as Model>::TABLE, A::NAME, false);
+        self.rescope()
+    }
+
+    /// `LEFT JOIN` along a relation under an alias; the alias's columns are nullable.
+    pub fn left_join_alias<A, R, I>(mut self, _relation: R) -> Query<M, S::Plus<Opt<A>>, L>
+    where
+        A: TableAlias<Model = R::Target>,
+        R: Relation,
+        R::Source: Within<S, I>,
+        S: Scope,
+    {
+        alias_join::<R>(&mut self.ast, <R::Source as Model>::TABLE, A::NAME, true);
+        self.rescope()
+    }
+
+    /// As [`join_alias`](Self::join_alias), starting from a table already joined under an
+    /// alias: the manager's manager is
+    /// `.join_alias::<Manager, _, _>(Employee::manager).join_alias_from::<Manager, Boss, _, _>(Employee::manager)`.
+    pub fn join_alias_from<F, A, R, I>(mut self, _relation: R) -> Query<M, S::Plus<A>, L>
+    where
+        F: TableAlias<Model = R::Source>,
+        A: TableAlias<Model = R::Target>,
+        R: Relation,
+        F: Within<S, I>,
+        S: Scope,
+    {
+        alias_join::<R>(&mut self.ast, F::NAME, A::NAME, false);
+        self.rescope()
+    }
+
+    /// `LEFT JOIN` along a relation, from an aliased table, under an alias.
+    pub fn left_join_alias_from<F, A, R, I>(
+        mut self,
+        _relation: R,
+    ) -> Query<M, S::Plus<Opt<A>>, L>
+    where
+        F: TableAlias<Model = R::Source>,
+        A: TableAlias<Model = R::Target>,
+        R: Relation,
+        F: Within<S, I>,
+        S: Scope,
+    {
+        alias_join::<R>(&mut self.ast, F::NAME, A::NAME, true);
+        self.rescope()
+    }
+}
+
+fn alias_join<R: Relation>(
+    ast: &mut crate::ast::SelectAst,
+    from: &'static str,
+    to: &'static str,
+    left: bool,
+) {
+    let hops = R::hops();
+    let [hop] = hops.as_slice() else {
+        ast.pending = Some("an aliased join along a `through` relation");
+        return;
+    };
+    ast.joins.push(JoinAst {
+        left,
+        table: hop.to_table,
+        alias: Some(to),
+        on: hop.on_as(from, to),
+    });
 }

@@ -145,6 +145,9 @@ where
     if M::TOUCHES {
         record.__touch_parents(None, db).await?;
     }
+    if M::COUNTS {
+        record.__count_parents(None, 1, db).await?;
+    }
     settle::<M, E>(&record, Op::Create, db).await?;
     Ok(record)
 }
@@ -185,6 +188,141 @@ where
     Ok(())
 }
 
+/// `UPDATE parent SET column = column + delta WHERE key` for a `counter_cache` (SPEC §6.6):
+/// never a read-modify-write. A key of `NULL` and a parent that is gone send nothing.
+#[doc(hidden)]
+pub async fn count_parent<P, E>(
+    column: &'static str,
+    key: Option<P::Key>,
+    delta: i64,
+    db: &E,
+) -> Result<()>
+where
+    P: Keyed,
+    E: Executor,
+{
+    let Some(key) = key else {
+        return Ok(());
+    };
+    let info = P::COLUMNS.iter().find(|c| c.name == column);
+    let wide = info.is_some_and(|c| c.logical == LogicalType::BigInt);
+    let amount = if wide {
+        Bind::I64(delta.abs())
+    } else {
+        Bind::I32(i32::try_from(delta.abs()).unwrap_or(1))
+    };
+    let base = Node::column(P::TABLE, column);
+    let base = if info.is_some_and(|c| c.nullable) {
+        let zero = if wide { Bind::I64(0) } else { Bind::I32(0) };
+        Node::Func(Func::Coalesce, vec![base, Node::Bind(zero)])
+    } else {
+        base
+    };
+    let op = if delta < 0 { BinOp::Sub } else { BinOp::Add };
+    let ast = UpdateAst {
+        table: P::TABLE,
+        sets: vec![(column, base.binary(op, Node::Bind(amount)))],
+        filter: Some(key_filter::<P>(&key)),
+        returning: Vec::new(),
+    };
+    db.__execute(crate::render::update(&ast, db.dialect())?)
+        .await?;
+    Ok(())
+}
+
+/// What a `dependent` option does to the rows that depend on a deleted record.
+#[doc(hidden)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Dependent {
+    /// Delete each row through the typed delete path (hooks and their dependents run).
+    Delete,
+    /// One `DELETE` of every row.
+    DeleteAll,
+    /// One `UPDATE` setting the foreign key to `NULL`.
+    Nullify,
+    /// `Error::ForeignKeyViolation` when a row depends on the record.
+    Restrict,
+}
+
+/// Run one `dependent` option of the relation `R` for `source` (SPEC §6.6).
+#[doc(hidden)]
+pub async fn run_dependent<R, E>(how: Dependent, source: &R::Source, db: &E) -> Result<()>
+where
+    R: crate::load::Relation,
+    R::Target: Keyed,
+    E: Executor,
+{
+    let Some(key) = R::source_key(source) else {
+        return Ok(());
+    };
+    let query = crate::query::related_query::<R>(&key);
+    match how {
+        Dependent::Delete => {
+            for child in query.all(db).await? {
+                delete_record::<R::Target, E>(&child, db).await?;
+            }
+            Ok(())
+        }
+        Dependent::Restrict => {
+            if query.exists(db).await? {
+                return Err(Error::ForeignKeyViolation(crate::error::Violation {
+                    constraint: None,
+                    table: Some(<R::Target as Model>::TABLE.to_owned()),
+                    column: None,
+                    message: format!(
+                        "cannot delete {}: `{}` rows depend on it",
+                        <R::Source as Model>::NAME,
+                        <R::Target as Model>::NAME
+                    ),
+                }));
+            }
+            Ok(())
+        }
+        Dependent::DeleteAll | Dependent::Nullify => {
+            let hops = R::hops();
+            let [hop] = hops.as_slice() else {
+                return Err(Error::Unsupported {
+                    feature: "`dependent` on a `through` relation",
+                    dialect: db.dialect(),
+                });
+            };
+            let mut filter = Node::column(hop.to_table, hop.to_col)
+                .binary(BinOp::Eq, Node::Bind(key.to_bind()));
+            if let Some((table, column, stored)) = hop.extra {
+                filter = filter.and(
+                    Node::column(table, column)
+                        .binary(BinOp::Eq, Node::Bind(Bind::Text(stored.to_owned()))),
+                );
+            }
+            let statement = if how == Dependent::DeleteAll {
+                crate::render::delete(
+                    &DeleteAst {
+                        table: hop.to_table,
+                        filter: Some(filter),
+                    },
+                    db.dialect(),
+                )?
+            } else {
+                let logical = <R::Target as Model>::COLUMNS
+                    .iter()
+                    .find(|c| c.name == hop.to_col)
+                    .map_or(LogicalType::BigInt, |c| c.logical);
+                crate::render::update(
+                    &UpdateAst {
+                        table: hop.to_table,
+                        sets: vec![(hop.to_col, Node::Bind(Bind::Null(logical)))],
+                        filter: Some(filter),
+                        returning: Vec::new(),
+                    },
+                    db.dialect(),
+                )?
+            };
+            db.__execute(statement).await?;
+            Ok(())
+        }
+    }
+}
+
 /// After a write's statement: the model's `after_write`, then what it wants done when the
 /// transaction ends. A model without hooks does nothing here.
 async fn settle<M: Model, E: Executor>(record: &M, op: Op, db: &E) -> Result<()> {
@@ -209,7 +347,7 @@ where
     E: Executor + Suits<M::Write>,
 {
     // The hooks see the stored row, so a hooked model reads it back.
-    if M::HOOKED {
+    if M::HOOKED || M::TOUCHES || M::COUNTS {
         return insert::<M, E>(given, db).await.map(|_| 1);
     }
     let (columns, binds) = stored_row::<M>(given, db.now());
@@ -544,6 +682,9 @@ impl<M: Keyed + Writable> Changes<M, OneRow> {
         if M::TOUCHES {
             stored.__touch_parents(Some(&record), db).await?;
         }
+        if M::COUNTS {
+            stored.__count_parents(Some(&record), 0, db).await?;
+        }
         settle::<M, E>(&stored, Op::Update, db).await?;
         Ok(stored)
     }
@@ -703,6 +844,9 @@ async fn delete_in<M: Keyed, E: Executor>(record: &M, db: &E) -> Result<()> {
     if M::HOOKED {
         record.__before_delete()?;
     }
+    if M::DEPENDENTS {
+        record.__dependents(db).await?;
+    }
     let ast = DeleteAst {
         table: M::TABLE,
         filter: Some(record_filter(record)),
@@ -714,6 +858,9 @@ async fn delete_in<M: Keyed, E: Executor>(record: &M, db: &E) -> Result<()> {
         _ => {
             if M::TOUCHES {
                 record.__touch_parents(None, db).await?;
+            }
+            if M::COUNTS {
+                record.__count_parents(None, -1, db).await?;
             }
             settle::<M, E>(record, Op::Delete, db).await
         }

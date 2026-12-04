@@ -526,6 +526,21 @@ Owner: do not spend effort on clippy or formatting until a late stage; cut coord
 - The coordinator merges finished units in batches and runs one verify per batch.
 - The orm scripts resolve the checkout from their own location (worktrees work).
 
+## D95 — Unit A1: association options
+
+- Built (SPEC §5.1, §4.4, §6.6; guide associations.md 2.4/2.5/7.5/8.x, querying.md §40; tests `a1_features.rs`, SQLite and Postgres, snapshots on both): `through` (+ `source`, `source_type`, any depth, has_one through), polymorphic `as`, `dependent`, `counter_cache`, relation-driven aliased joins (`join_alias`, `left_join_alias`, `join_alias_from`, `left_join_alias_from`), `Select::exists`. Each works for `join`, `with` (nested), `related`, `any`/`exists`/`missing`.
+- Design: a relation is a list of links (`Hop`: `to.col = from.col`, plus an optional type-column filter for polymorphic ones). `through` concatenates the links of `through` and `source`; every consumer (join, preload, scope, `related`) walks the list. Preload stays one statement per relation: it selects the first link's key as an extra column and groups by it. A `through` that visits one table twice is `Unsupported` until aliased.
+- Ruling 1: `dependent = delete` destroys each child through its own delete (hooks and their dependents run; closes deferred(dependent-child-hooks)). `delete_all` is the single-statement Rails `:delete_all`, `nullify` one `UPDATE .. SET NULL`, `restrict` returns `ForeignKeyViolation`. All run in the delete's transaction before the parent row goes. A model with `dependent` or `counter_cache` is `MultiStatement` (D87).
+- Ruling 2: `dependent` is refused on `through` relations and `dependent = nullify` on `as` (type column not nullable); put `dependent` on the relation `through` names.
+- Ruling 3: `inverse_of` is dropped. It saves the lazy `child.parent` query and shares one in-memory parent; this ORM has no lazy reads and no shared parent, so it has no typed meaning. The macro rejects `inverse`/`inverse_of` with that explanation.
+- Ruling 4: `polymorphic` is the `#[morph_to]` field; the option is a compile error pointing there. A polymorphic `as` filters `<field>_type = <stored name>` in every consumer (a bound parameter).
+- Ruling 5: `counter_cache` is `belongs_to`-only; create adds 1, delete subtracts 1, an update that moves the key moves the count (one `UPDATE c = c ± 1` per parent, in the write's transaction). A counter on a `#[morph_to]` field is a gap.
+- Ruling 6: default `source` for `has_many … through` is the singular of the relation's name (`tags` reads `tag`), for `has_one` the relation's own name; `source = ..` overrides. Rails tries both; a macro cannot see which exists.
+- Ruling 7: `insert_only` (bulk-shaped insert) routes touching and counting models through `insert`; this also fixes a latent touch bypass.
+- Ruling 8: aliased relation joins take single-link relations (`join_alias::<Manager, _, _>(Employee::manager)`); a `through` relation under one alias is `Unsupported` (D79's "relation under alias not built" is superseded).
+- `group_by` over a joined scope column, left joins and `HAVING` already worked; tests added. Scopes go to six tables; a five-table chain is tested.
+- GAPS-PP lines closed: `relation-through` (through, source, as, dependent, counter_cache; inverse_of is a ruling, not a gap), `nested-join`, `group-by-association`, `select-exists`. The coordinator removes them. New gaps recorded in GAPS-PP.
+
 ## D97 — Unit E1: associations ports
 
 Unit E1 ported `belongs_to_associations_test.rb` and `has_one_associations_test.rb`. `has_many`, `eager` and `cascaded_eager_loading` are not started: the unit stopped after two complete files.
