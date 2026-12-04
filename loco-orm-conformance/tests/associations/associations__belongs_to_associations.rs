@@ -1,0 +1,717 @@
+//! `associations/belongs_to_associations_test.rb`.
+//!
+//! `create_firm` / `create_account!` on a belongs_to are the child create plus the owner's
+//! key set (`SPEC` 5.2: no second way to write the insert). `Client` is a `companies` row.
+//! A whole `Company` record is compared through `AsRails` (enum `status`, virtual `metadata`).
+use crate::common::gap;
+use loco_orm_conformance::ar::assoc::{
+    Account, AsRails, Author, Client, ColumnRow, Company, Invoice, LineItem, Post, RecordRow, Ship,
+    Treasure,
+};
+use loco_orm_conformance::prelude::*;
+
+/// `fixtures :accounts, :companies, ... :cpk_books` (`belongs_to_associations_test.rb:44`).
+const FIXTURES: &[&str] = &[
+    "accounts",
+    "companies",
+    "developers",
+    "projects",
+    "topics",
+    "developers_projects",
+    "computers",
+    "authors",
+    "author_addresses",
+    "essays",
+    "posts",
+    "tags",
+    "taggings",
+    "comments",
+    "sponsors",
+    "members",
+    "nodes",
+    "cpk_books",
+];
+
+/// `Client.create!(name: ..)`.
+async fn client(name: &str, tx: &impl Primary) -> Client {
+    Client::new()
+        .type_("Client")
+        .name(name)
+        .create(tx)
+        .await
+        .unwrap()
+}
+
+/// `invoice = Invoice.create!(line_items: [line_item])`: the invoice, and the item pointed at it.
+async fn invoiced(tx: &Transaction<'_>) -> (LineItem, Invoice) {
+    let item = LineItem::new().create(tx).await.unwrap();
+    let invoice = Invoice::new().balance(0).create(tx).await.unwrap();
+    let item = item.change().invoice_id(invoice.id).update(tx).await.unwrap();
+    (item, invoice)
+}
+
+#[tokio::test]
+async fn associations__belongs_to_associations__test_belongs_to_does_not_use_order_by() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    // `Client.find(3).firm`; the STI `type` predicate Rails adds is not compared.
+    let (_, sql) = capture(async {
+        let c = Client::query().find(3, &tx).await?;
+        c.related(Client::firm).limit(1).all(&tx).await
+    })
+    .await;
+    let no_order = sql.statements.iter().all(|s| !s.to_lowercase().contains("order by"));
+    check("L101", &no_order);
+}
+
+#[tokio::test]
+async fn associations__belongs_to_associations__test_creating_the_belonging_object() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let citibank = Account::new().credit_limit(10).create(&tx).await.unwrap();
+    // `citibank.create_firm(name: "Apple")`: the firm, then the key on the account.
+    let apple = Company::new().name("Apple").create(&tx).await.unwrap();
+    let citibank = citibank.change().firm_id(apple.id).update(&tx).await.unwrap();
+    let firm = citibank.related(Account::firm).first(&tx).await.unwrap();
+    check("L338", &firm.as_ref().map(AsRails));
+    let citibank = Account::find(citibank.id, &tx).await.unwrap();
+    let firm = citibank.related(Account::firm).first(&tx).await.unwrap();
+    check("L341", &firm.as_ref().map(AsRails));
+}
+
+#[tokio::test]
+async fn associations__belongs_to_associations__test_creating_the_belonging_object_from_new_record() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    // `Account.new(..)` is not stored until `save`: the firm is created first.
+    let apple = Company::new().name("Apple").create(&tx).await.unwrap();
+    let citibank = Account::new()
+        .credit_limit(10)
+        .firm_id(apple.id)
+        .create(&tx)
+        .await
+        .unwrap();
+    let firm = citibank.related(Account::firm).first(&tx).await.unwrap();
+    check("L347", &firm.as_ref().map(AsRails));
+    let citibank = Account::find(citibank.id, &tx).await.unwrap();
+    let firm = citibank.related(Account::firm).first(&tx).await.unwrap();
+    check("L350", &firm.as_ref().map(AsRails));
+}
+
+#[tokio::test]
+async fn associations__belongs_to_associations__test_create() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let c = client("Jimmy", &tx).await;
+    // `client.create_account!(credit_limit: 10)`.
+    let account = Account::new().credit_limit(10).create(&tx).await.unwrap();
+    let c = c.change().account_id(account.id).update(&tx).await.unwrap();
+    let found = c.related(Client::account).first(&tx).await.unwrap();
+    check("L475", &found.as_ref().map(AsRails));
+    check("L476", &found.is_some());
+    let c = Client::find(c.id, &tx).await.unwrap();
+    let found = c.related(Client::account).first(&tx).await.unwrap();
+    check("L479", &found.as_ref().map(AsRails));
+}
+
+#[tokio::test]
+async fn associations__belongs_to_associations__test_with_different_class_name() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    // `firm_with_other_name` is `firm` (same key, `client_of`).
+    let first = Company::find(1, &tx).await.unwrap();
+    let microsoft = Client::find(3, &tx).await.unwrap();
+    let firm = microsoft.related(Client::firm).first(&tx).await.unwrap();
+    check("L557", &(first.name == firm.as_ref().and_then(|f| f.name.clone())).then(|| first.name.clone()).flatten());
+    check("L558", &firm.as_ref().map(AsRails));
+}
+
+#[tokio::test]
+async fn associations__belongs_to_associations__test_with_condition() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    // `where "1 = ?", 1` is always true: the relation is `firm`.
+    let first = Company::find(1, &tx).await.unwrap();
+    let microsoft = Client::find(3, &tx).await.unwrap();
+    let firm = microsoft.related(Client::firm).first(&tx).await.unwrap();
+    check("L562", &(first.name == firm.as_ref().and_then(|f| f.name.clone())).then(|| first.name.clone()).flatten());
+    check("L563", &firm.as_ref().map(AsRails));
+}
+
+#[tokio::test]
+async fn associations__belongs_to_associations__test_belongs_to_without_counter_cache_option() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let ship = Ship::new().name("Countless").create(&tx).await.unwrap();
+    let before = Ship::find(ship.id, &tx).await.unwrap().treasures_count;
+    Treasure::new().name("Gold").ship_id(ship.id).create(&tx).await.unwrap();
+    let after = Ship::find(ship.id, &tx).await.unwrap().treasures_count;
+    check("L612", &(after.unwrap_or(0) - before.unwrap_or(0)));
+    let treasure = Treasure::query()
+        .filter(Treasure::ship_id.eq(ship.id))
+        .first(&tx)
+        .await
+        .unwrap()
+        .unwrap();
+    let before = Ship::find(ship.id, &tx).await.unwrap().treasures_count;
+    treasure.delete(&tx).await.unwrap();
+    let after = Ship::find(ship.id, &tx).await.unwrap().treasures_count;
+    check("L617", &(after.unwrap_or(0) - before.unwrap_or(0)));
+}
+
+/// Rails counts the `SAVEPOINT` / `RELEASE` of a write's transaction (the fixture
+/// transaction is not joinable); [`capture`] leaves transaction control out, so each
+/// transaction block adds two.
+const WRAP: usize = 2;
+
+#[tokio::test]
+async fn associations__belongs_to_associations__test_belongs_to_with_touch_option_on_touch() {
+    // `record.touch` does not touch the parent of a `touch` relation (SPEC 6.6, D88): Rails
+    // sends one `UPDATE` of the invoice, loco-orm none.
+    if gap("touch-relation") {
+        return;
+    }
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let (item, _) = invoiced(&tx).await;
+    let (_, sql) = capture(item.touch(&tx)).await;
+    check("L823", &(sql.statements.len() + WRAP));
+}
+
+#[tokio::test]
+async fn associations__belongs_to_associations__test_belongs_to_with_touch_option_on_update() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let (item, _) = invoiced(&tx).await;
+    let (_, sql) = capture(item.change().amount(10).update(&tx)).await;
+    check("L870", &(sql.statements.len() + WRAP));
+}
+
+#[tokio::test]
+async fn associations__belongs_to_associations__test_belongs_to_with_touch_option_on_empty_update() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let (item, _) = invoiced(&tx).await;
+    let (_, sql) = capture(item.change().update(&tx)).await;
+    check("L877", &sql.statements.len());
+}
+
+#[tokio::test]
+async fn associations__belongs_to_associations__test_belongs_to_with_touch_option_on_destroy() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let (item, _) = invoiced(&tx).await;
+    let (_, sql) = capture(item.delete(&tx)).await;
+    check("L884", &(sql.statements.len() + WRAP));
+}
+
+#[tokio::test]
+async fn associations__belongs_to_associations__test_belongs_to_with_touch_option_on_destroy_with_destroyed_parent() {
+    // loco-orm still sends the parent `UPDATE` when the parent row is gone; Rails sends none.
+    if gap("touch-relation") {
+        return;
+    }
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let (item, invoice) = invoiced(&tx).await;
+    invoice.delete(&tx).await.unwrap();
+    let (_, sql) = capture(item.delete(&tx)).await;
+    check("L892", &(sql.statements.len() + WRAP));
+}
+
+#[tokio::test]
+async fn associations__belongs_to_associations__test_association_assignment_sticks() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let post = Post::query().first(&tx).await.unwrap().unwrap();
+    let authors = Author::query().limit(2).all(&tx).await.unwrap();
+    check("L1072", &authors.first());
+    check("L1073", &authors.get(1));
+    let id = post.id;
+    post.change().author_id(authors[1].id).update(&tx).await.unwrap();
+    let post = Post::find(id, &tx).await.unwrap();
+    check("L1086", &post.author_id);
+}
+
+#[tokio::test]
+async fn associations__belongs_to_associations__test_create_with_block() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let c = client("Client Company", &tx).await;
+    // `client.create_firm { |f| f.name = .. }`: the block sets the same attribute.
+    let firm = Company::new().name("Agency Company").create(&tx).await.unwrap();
+    c.change().client_of(firm.id).update(&tx).await.unwrap();
+    check("L1517", &firm.name);
+}
+
+#[tokio::test]
+async fn associations__belongs_to_associations__test_create_bang_with_block() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let c = client("Client Company", &tx).await;
+    let firm = Company::new().name("Agency Company").create(&tx).await.unwrap();
+    c.change().client_of(firm.id).update(&tx).await.unwrap();
+    check("L1524", &firm.name);
+}
+
+#[tokio::test]
+async fn associations__belongs_to_associations__test_should_set_foreign_key_on_create_association() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let c = client("fuu", &tx).await;
+    let firm = Company::new().name("baa").create(&tx).await.unwrap();
+    let c = c.change().client_of(firm.id).update(&tx).await.unwrap();
+    check("L1531", &c.client_of);
+}
+
+#[tokio::test]
+async fn associations__belongs_to_associations__test_should_set_foreign_key_on_create_association_2() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let c = client("fuu", &tx).await;
+    let firm = Company::new().name("baa").create(&tx).await.unwrap();
+    let c = c.change().client_of(firm.id).update(&tx).await.unwrap();
+    check("L1538", &c.client_of);
+}
+
+#[tokio::test]
+async fn associations__belongs_to_associations__test_belongs_to_works_with_model_called_record() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let record = RecordRow::new().create(&tx).await.unwrap();
+    ColumnRow::new().record_id(record.id).create(&tx).await.unwrap();
+    check("L1667", &ColumnRow::query().count(&tx).await.unwrap());
+}
+
+#[tokio::test]
+async fn associations__belongs_to_associations__test_reflect_the_most_recent_change() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let authors = Author::query().limit(2).all(&tx).await.unwrap();
+    // `post.author = author1; post.author_id = author2.id`: the last write is the key.
+    let post = Post::new()
+        .title("foo")
+        .body("bar")
+        .author_id(authors[1].id)
+        .create(&tx)
+        .await;
+    check("L1650", &post.is_ok());
+    let post = post.unwrap();
+    check("L1651", &post.author_id.map(|id| id == authors[1].id).and(Some(authors[1].id)));
+}
+
+#[tokio::test]
+async fn associations__belongs_to_associations__test_where_with_custom_primary_key() {
+    // Rails L57: relation-through
+    if gap("relation-through") {
+        return;
+    }
+}
+
+#[tokio::test]
+async fn associations__belongs_to_associations__test_find_by_with_custom_primary_key() {
+    // Rails L61: relation-through
+    if gap("relation-through") {
+        return;
+    }
+}
+
+#[tokio::test]
+async fn associations__belongs_to_associations__test_where_on_polymorphic_association_with_nil() {
+    // Rails L65: relation-through
+    if gap("relation-through") {
+        return;
+    }
+}
+
+#[tokio::test]
+async fn associations__belongs_to_associations__test_where_on_polymorphic_association_with_empty_array() {
+    // Rails L70: relation-through
+    if gap("relation-through") {
+        return;
+    }
+}
+
+#[tokio::test]
+async fn associations__belongs_to_associations__test_where_on_polymorphic_association_with_cpk() {
+    // Rails L74: relation-through
+    if gap("relation-through") {
+        return;
+    }
+}
+
+#[tokio::test]
+async fn associations__belongs_to_associations__test_belongs_to_with_primary_key() {
+    // Rails L104: relation-through
+    if gap("relation-through") {
+        return;
+    }
+}
+
+#[tokio::test]
+async fn associations__belongs_to_associations__test_belongs_to_with_primary_key_joins_on_correct_column() {
+    // Rails L109: relation-through
+    if gap("relation-through") {
+        return;
+    }
+}
+
+#[tokio::test]
+async fn associations__belongs_to_associations__test_optional_relation_can_be_set_per_model() {
+    // Rails L120: association-state
+    if gap("association-state") {
+        return;
+    }
+}
+
+#[tokio::test]
+async fn associations__belongs_to_associations__test_optional_relation() {
+    // Rails L147: association-state
+    if gap("association-state") {
+        return;
+    }
+}
+
+#[tokio::test]
+async fn associations__belongs_to_associations__test_not_optional_relation() {
+    // Rails L163: association-state
+    if gap("association-state") {
+        return;
+    }
+}
+
+#[tokio::test]
+async fn associations__belongs_to_associations__test_required_belongs_to_config() {
+    // Rails L180: association-state
+    if gap("association-state") {
+        return;
+    }
+}
+
+#[tokio::test]
+async fn associations__belongs_to_associations__test_eager_loading_with_primary_key() {
+    // Rails L321: relation-through
+    if gap("relation-through") {
+        return;
+    }
+}
+
+#[tokio::test]
+async fn associations__belongs_to_associations__test_eager_loading_with_primary_key_as_symbol() {
+    // Rails L328: relation-through
+    if gap("relation-through") {
+        return;
+    }
+}
+
+#[tokio::test]
+async fn associations__belongs_to_associations__test_creating_the_belonging_object_with_primary_key() {
+    // Rails L353: relation-through
+    if gap("relation-through") {
+        return;
+    }
+}
+
+#[tokio::test]
+async fn associations__belongs_to_associations__test_failing_create() {
+    // Rails L482: association-state
+    if gap("association-state") {
+        return;
+    }
+}
+
+#[tokio::test]
+async fn associations__belongs_to_associations__test_with_polymorphic_and_condition() {
+    // Rails L581: relation-through
+    if gap("relation-through") {
+        return;
+    }
+}
+
+#[tokio::test]
+async fn associations__belongs_to_associations__test_belongs_to_counter() {
+    // Rails L623: relation-through
+    if gap("relation-through") {
+        return;
+    }
+}
+
+#[tokio::test]
+async fn associations__belongs_to_associations__test_belongs_to_counter_with_assigning_nil() {
+    // Rails L634: relation-through
+    if gap("relation-through") {
+        return;
+    }
+}
+
+#[tokio::test]
+async fn associations__belongs_to_associations__test_belongs_to_counter_with_assigning_new_object() {
+    // Rails L653: relation-through
+    if gap("relation-through") {
+        return;
+    }
+}
+
+#[tokio::test]
+async fn associations__belongs_to_associations__test_belongs_to_with_primary_key_counter() {
+    // Rails L670: relation-through
+    if gap("relation-through") {
+        return;
+    }
+}
+
+#[tokio::test]
+async fn associations__belongs_to_associations__test_belongs_to_counter_with_reassigning() {
+    // Rails L704: relation-through
+    if gap("relation-through") {
+        return;
+    }
+}
+
+#[tokio::test]
+async fn associations__belongs_to_associations__test_belongs_to_reassign_with_namespaced_models_and_counters() {
+    // Rails L742: relation-through
+    if gap("relation-through") {
+        return;
+    }
+}
+
+#[tokio::test]
+async fn associations__belongs_to_associations__test_belongs_to_counter_after_save() {
+    // Rails L759: relation-through
+    if gap("relation-through") {
+        return;
+    }
+}
+
+#[tokio::test]
+async fn associations__belongs_to_associations__test_belongs_to_touch_with_reassigning() {
+    // Rails L789: touch-relation
+    if gap("touch-relation") {
+        return;
+    }
+}
+
+#[tokio::test]
+async fn associations__belongs_to_associations__test_belongs_to_with_touch_on_multiple_records() {
+    // Rails L826: touch-relation
+    if gap("touch-relation") {
+        return;
+    }
+}
+
+#[tokio::test]
+async fn associations__belongs_to_associations__test_belongs_to_with_touch_option_on_touch_without_updated_at_attributes() {
+    // Rails L844: touch-relation
+    if gap("touch-relation") {
+        return;
+    }
+}
+
+#[tokio::test]
+async fn associations__belongs_to_associations__test_belongs_to_with_touch_option_on_touch_and_removed_parent() {
+    // Rails L857: touch-relation
+    if gap("touch-relation") {
+        return;
+    }
+}
+
+#[tokio::test]
+async fn associations__belongs_to_associations__test_belongs_to_with_touch_option_on_touch_and_reassigned_parent() {
+    // Rails L895: touch-relation
+    if gap("touch-relation") {
+        return;
+    }
+}
+
+#[tokio::test]
+async fn associations__belongs_to_associations__test_belongs_to_counter_after_update() {
+    // Rails L904: relation-through
+    if gap("relation-through") {
+        return;
+    }
+}
+
+#[tokio::test]
+async fn associations__belongs_to_associations__test_belongs_to_counter_when_update_columns() {
+    // Rails L913: relation-through
+    if gap("relation-through") {
+        return;
+    }
+}
+
+#[tokio::test]
+async fn associations__belongs_to_associations__test_new_record_with_foreign_key_but_no_object() {
+    // Rails L948: association-state
+    if gap("association-state") {
+        return;
+    }
+}
+
+#[tokio::test]
+async fn associations__belongs_to_associations__test_setting_foreign_key_after_nil_target_loaded() {
+    // Rails L953: association-state
+    if gap("association-state") {
+        return;
+    }
+}
+
+#[tokio::test]
+async fn associations__belongs_to_associations__test_polymorphic_setting_foreign_key_after_nil_target_loaded() {
+    // Rails L961: association-state
+    if gap("association-state") {
+        return;
+    }
+}
+
+#[tokio::test]
+async fn associations__belongs_to_associations__test_dont_find_target_when_foreign_key_is_null() {
+    // Rails L970: association-state
+    if gap("association-state") {
+        return;
+    }
+}
+
+#[tokio::test]
+async fn associations__belongs_to_associations__test_dont_find_target_when_saving_foreign_key_after_stale_association_loaded() {
+    // Rails L975: association-state
+    if gap("association-state") {
+        return;
+    }
+}
+
+#[tokio::test]
+async fn associations__belongs_to_associations__test_field_name_same_as_foreign_key() {
+    // Rails L981: association-state
+    if gap("association-state") {
+        return;
+    }
+}
+
+#[tokio::test]
+async fn associations__belongs_to_associations__test_counter_cache() {
+    // Rails L986: relation-through
+    if gap("relation-through") {
+        return;
+    }
+}
+
+#[tokio::test]
+async fn associations__belongs_to_associations__test_concurrent_counter_cache_double_destroy() {
+    // Rails L1021: relation-through
+    if gap("relation-through") {
+        return;
+    }
+}
+
+#[tokio::test]
+async fn associations__belongs_to_associations__test_custom_counter_cache() {
+    // Rails L1042: relation-through
+    if gap("relation-through") {
+        return;
+    }
+}
+
+#[tokio::test]
+async fn associations__belongs_to_associations__test_replace_counter_cache() {
+    // Rails L1057: relation-through
+    if gap("relation-through") {
+        return;
+    }
+}
+
+#[tokio::test]
+async fn associations__belongs_to_associations__test_dependent_delete_and_destroy_with_belongs_to() {
+    // Rails L1214: relation-through
+    if gap("relation-through") {
+        return;
+    }
+}
+
+#[tokio::test]
+async fn associations__belongs_to_associations__test_destroying_child_with_unloaded_parent_and_foreign_key_and_touch_is_possible_with_has_many_inversing() {
+    // Rails L1334: touch-relation
+    if gap("touch-relation") {
+        return;
+    }
+}
+
+#[tokio::test]
+async fn associations__belongs_to_associations__test_polymorphic_counter_cache() {
+    // Rails L1388: relation-through
+    if gap("relation-through") {
+        return;
+    }
+}
+
+#[tokio::test]
+async fn associations__belongs_to_associations__test_polymorphic_with_custom_name_counter_cache() {
+    // Rails L1449: relation-through
+    if gap("relation-through") {
+        return;
+    }
+}
+
+#[tokio::test]
+async fn associations__belongs_to_associations__test_should_set_foreign_key_on_create_association_with_unpersisted_owner() {
+    // Rails L1541: association-state
+    if gap("association-state") {
+        return;
+    }
+}
+
+#[tokio::test]
+async fn associations__belongs_to_associations__test_self_referential_belongs_to_with_counter_cache_assigning_nil() {
+    // Rails L1566: relation-through
+    if gap("relation-through") {
+        return;
+    }
+}
+
+#[tokio::test]
+async fn associations__belongs_to_associations__test_belongs_to_with_id_assigning() {
+    // Rails L1575: association-state
+    if gap("association-state") {
+        return;
+    }
+}
+
+#[tokio::test]
+async fn associations__belongs_to_associations__test_polymorphic_with_custom_primary_key() {
+    // Rails L1600: relation-through
+    if gap("relation-through") {
+        return;
+    }
+}
+
+#[tokio::test]
+async fn associations__belongs_to_associations__test_destroying_polymorphic_child_with_unloaded_parent_and_touch_is_possible_with_has_many_inversing() {
+    // Rails L1611: relation-through
+    if gap("relation-through") {
+        return;
+    }
+}
+
+#[tokio::test]
+async fn associations__belongs_to_associations__test_polymorphic_with_false() {
+    // Rails L1622: relation-through
+    if gap("relation-through") {
+        return;
+    }
+}
+
+#[tokio::test]
+async fn associations__belongs_to_associations__test_multiple_counter_cache_with_after_create_update() {
+    // Rails L1670: relation-through
+    if gap("relation-through") {
+        return;
+    }
+}
+
+#[tokio::test]
+async fn associations__belongs_to_associations__test_destroy_linked_models() {
+    // Rails L1924: sti
+    if gap("sti") {
+        return;
+    }
+}

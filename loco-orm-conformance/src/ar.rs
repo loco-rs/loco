@@ -528,6 +528,122 @@ pub mod assoc {
         pub access_level: Option<i32>,
     }
     crate::ser_model!(DevelopersProject);
+
+    // ==== Unit E1: associations ports (belongs_to, has_one, has_many, eager) ====
+    // Everything below belongs to unit E1; unit W2e edits other models in this file.
+
+    /// Reads a `companies` row as Rails does: `enum :status, [:active, :suspended]` and the
+    /// virtual `attribute :metadata, :json` of `Company` (`models/company.rb`), neither of
+    /// which is a column loco-orm reads. Use it where a whole `Company`/`Firm`/`Client`
+    /// record is compared.
+    pub struct AsRails<'a, M>(pub &'a M);
+
+    impl<M: Model> crate::ser::Ser for AsRails<'_, M> {
+        fn ser(&self) -> serde_json::Value {
+            let mut v = crate::ser::record(self.0);
+            if let Some(attrs) = v["attributes"].as_object_mut() {
+                if attrs.contains_key("credit_limit") {
+                    // `accounts` has a 64-character column SQLite cannot name here.
+                    let width = if crate::oracle::Dialect::current() == crate::oracle::Dialect::Postgres { 63 } else { 64 };
+                    attrs.insert("a".repeat(width), serde_json::Value::Null);
+                    return v;
+                }
+                let status = match attrs.get("status").and_then(serde_json::Value::as_i64) {
+                    Some(0) => serde_json::json!("active"),
+                    Some(1) => serde_json::json!("suspended"),
+                    _ => serde_json::Value::Null,
+                };
+                attrs.insert("status".into(), status);
+                attrs.insert("metadata".into(), serde_json::Value::Null);
+            }
+            v
+        }
+    }
+
+    /// `Client < Company` (`company.rb`). STI is not provided (R05): this is the `companies`
+    /// table, and a port that needs the `type = 'Client'` rows filters on `type_`.
+    ///
+    /// `firm_with_other_name` and `firm_with_condition` (`where "1 = ?", 1`) are `firm`: the
+    /// same key, and a condition that is always true. `firm_with_primary_key` needs the
+    /// `primary_key` option (GAPS-PP `relation-through`).
+    #[model(table = "companies")]
+    #[belongs_to(firm: Company, foreign_key = client_of)]
+    #[belongs_to(firm_with_basic_id: Company, foreign_key = firm_id)]
+    #[belongs_to(account: Account)]
+    pub struct Client {
+        pub id: Id<Client>,
+        #[column(name = "type")]
+        pub type_: Option<String>,
+        pub firm_id: Option<Id<Company>>,
+        pub firm_name: Option<String>,
+        pub name: Option<String>,
+        pub client_of: Option<Id<Company>>,
+        #[column(default)]
+        pub rating: Option<i64>,
+        pub account_id: Option<Id<Account>>,
+        #[column(default)]
+        pub description: Option<String>,
+        #[column(default)]
+        pub status: Option<i32>,
+    }
+    crate::ser_model!(Client);
+
+    /// `Ship` (`ship.rb`), without its `has_many :treasures, counter_cache` side.
+    #[model(table = "ships")]
+    pub struct Ship {
+        pub id: Id<Ship>,
+        pub name: Option<String>,
+        #[column(default)]
+        pub treasures_count: Option<i32>,
+    }
+    crate::ser_model!(Ship);
+
+    /// `Treasure` (`treasure.rb`): `belongs_to :ship` (no `counter_cache` option).
+    #[model(table = "treasures")]
+    #[belongs_to(ship: Ship)]
+    pub struct Treasure {
+        pub id: Id<Treasure>,
+        pub name: Option<String>,
+        pub ship_id: Option<Id<Ship>>,
+    }
+    crate::ser_model!(Treasure);
+
+    /// `Invoice` (`invoice.rb`): `updated_at` is the column a child's `touch` moves.
+    #[model(table = "invoices")]
+    pub struct Invoice {
+        pub id: Id<Invoice>,
+        #[column(default)]
+        pub balance: Option<i32>,
+        #[timestamp(updated)]
+        pub updated_at: Option<NaiveDateTime>,
+    }
+    crate::ser_model!(Invoice);
+
+    /// `LineItem` (`line_item.rb`): `belongs_to :invoice, touch: true`.
+    #[model(table = "line_items")]
+    #[belongs_to(invoice: Invoice, touch)]
+    pub struct LineItem {
+        pub id: Id<LineItem>,
+        pub invoice_id: Option<Id<Invoice>>,
+        pub amount: Option<i32>,
+    }
+    crate::ser_model!(LineItem);
+
+    /// `Record` (`record.rb`): a model whose name is a loco-orm word.
+    #[model(table = "records")]
+    pub struct RecordRow {
+        pub id: Id<RecordRow>,
+    }
+    crate::ser_model!(RecordRow);
+
+    /// `Column` (`column.rb`): `belongs_to :record`.
+    #[model(table = "columns")]
+    #[belongs_to(record: RecordRow)]
+    pub struct ColumnRow {
+        pub id: Id<ColumnRow>,
+        pub record_id: Option<Id<RecordRow>>,
+    }
+    crate::ser_model!(ColumnRow);
 }
 
 /// `developers` with Rails' `validates_inclusion_of :salary, in: 50000..200000`
