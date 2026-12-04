@@ -525,3 +525,19 @@ Owner: do not spend effort on clippy or formatting until a late stage; cut coord
 - `record.sh N "label"` runs verify N, writes KPIs, sets `last_green` on a pass, commits and pushes in one command, so a verify never leaves the tree dirty between coordinator turns.
 - The coordinator merges finished units in batches and runs one verify per batch.
 - The orm scripts resolve the checkout from their own location (worktrees work).
+
+## D97 — Unit E1: associations ports
+
+Unit E1 ported `belongs_to_associations_test.rb` and `has_one_associations_test.rb`. `has_many`, `eager` and `cascaded_eager_loading` are not started: the unit stopped after two complete files.
+
+Rulings (D93: decided, not asked):
+- `AsRails<&M>` (in the E1 block of `ar::assoc`) is the way a whole `Company`/`Firm`/`Client`/`Account` is compared with a Rails record: `status` enum shown by name, virtual `metadata` null, and `Account`'s over-long column (64 characters on SQLite, 63 on Postgres) as a null attribute. No model gains a field it does not read.
+- Query counts: `capture` drops SAVEPOINT/RELEASE/BEGIN/COMMIT, `assert_queries_count` keeps them. A port adds `WRAP` (2) per Rails transaction block and compares the sum.
+- `row.related(Rel).first(..)` orders by key (a bounded read); Rails' `has_one`/`belongs_to` reader does not. A row asserting "no ORDER BY" ports as `.limit(1).all(..)`, the unordered form. Not a gap: the typed API has both, and `first` is the documented one.
+- STI (R05): `Client`/`Firm` are the `companies` table; a port that needs `type` filters on `type_` explicitly. The `type IN (..)` predicate Rails adds is not compared.
+- `known_gap` slugs are GAPS-PP rows: `relation-through` (counter_cache, polymorphic, `primary_key`, `dependent`, inverse), `touch-relation` (`touch` called on the child does not touch the parent; `touch` of a missing parent still sends the `UPDATE`), `nested-join`, `sti`, plus two new rows, `association-state` and `partial-select`.
+- loco-orm and loco-orm-macros are unchanged.
+
+Proposed `na`, for triage (statuses not changed here): the optional/required validation rows (`test_optional_relation*`, `test_required_belongs_to_config`, `test_not_optional_relation`) and the unsaved/nil-target state rows (`test_new_record_with_foreign_key_but_no_object`, `test_*_after_nil_target_loaded`, `test_dont_find_target_*`, `test_has_one_loading_for_new_record`, `test_save_still_works_after_accessing_nil_has_one`).
+
+Ported: belongs_to 17 of 72 port rows (the rest `known_gap`, two of them touch rows that were first ported), has_one 4 of 23 (the rest `known_gap`).
