@@ -1457,6 +1457,18 @@ updated_at ELSE now END`, as Rails), unless the rows set `updated_at` themselves
 upsert with nothing left to update is `DO NOTHING`. `Single` runs on any executor
 `create` accepts and `returning` gives an `Option`; `Bulk` needs `InTransaction`.
 
+**Shipped (D103).** A model may declare several `#[timestamp(created)]` and several
+`#[timestamp(updated)]` columns (`updated_at` and `updated_on`); each is a `Timestamp`,
+`NaiveDateTime` or `Date`, and the stamp is written in that type. On an upsert every
+`updated` column moves only when a written value changes, and `created` columns are never
+in `DO UPDATE`. `.no_touch()` on a changeset (`update`, `update_all`) leaves every
+`updated` column and every `belongs_to(.., touch)` parent alone (Rails `save(touch:
+false)`); there is no `no_touching` block (ambient state). `insert_many(..).returning_keys(tx)`
+is `INSERT … RETURNING "id"` and answers the keys in input order. A `before_create` hook may
+`set` the key column, and the row is stored under it. `#[model(table = "schema.t")]` quotes
+each part (`"schema"."t"`, `"schema"."t"."col"`); migrations take a `schema.t` table name
+and hold each part to the identifier limit.
+
 **Shipped (D83, D84).** `Post::insert_select(columns, query)` is `INSERT INTO posts
 (columns) SELECT …` (Laravel's `insertUsing`): `columns` is one column or a tuple of up
 to eight of the model, `query` a `Select` whose row type is exactly the columns' types

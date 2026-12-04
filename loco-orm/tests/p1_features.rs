@@ -2,7 +2,7 @@
 //! stamps on an upsert, `no_touch`, `returning_keys`, a key handed to a create by a hook,
 //! and a schema-qualified table. SQL snapshots for both dialects; the behaviour runs
 //! against SQLite always and Postgres when `ORM_PG_URL` is set.
-//! `docs/guide/querying.md` §40 is `guide_p1`.
+//! `docs/guide/querying.md` §43 is `guide_p1`.
 
 // Tests fail by panicking.
 #![allow(
