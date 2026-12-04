@@ -156,6 +156,10 @@ fn alias_join<R: Relation>(
         ast.pending = Some("an aliased join along a `through` relation");
         return;
     };
+    if !hop.scope.is_empty() {
+        ast.pending = Some("an aliased join along a scoped relation");
+        return;
+    }
     ast.joins.push(JoinAst {
         left,
         table: hop.to_table,

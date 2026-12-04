@@ -344,6 +344,15 @@ where
             };
             let mut filter = Node::column(hop.to_table, hop.to_col)
                 .binary(BinOp::Eq, Node::Bind(key.to_bind()));
+            if let Some(why) = hop.scope.pending {
+                return Err(Error::Unsupported {
+                    feature: why,
+                    dialect: db.dialect(),
+                });
+            }
+            if let Some(scope) = &hop.scope.filter {
+                filter = filter.and(scope.clone());
+            }
             if let Some((table, column, stored)) = hop.extra {
                 filter = filter.and(
                     Node::column(table, column)

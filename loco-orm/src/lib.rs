@@ -93,7 +93,7 @@ pub mod __private {
     };
     pub use crate::load::{
         check_single, check_through, check_through_morph, counter_column, hops_of, load_by_keys,
-        morph_hop, morph_source_hop, Cardinality, Here, Hop, Include, KeyField, Load, LoadSet,
+        morph_hop, morph_source_hop, scope_last, Cardinality, Here, Hop, HopScope, Include, KeyField, Load, LoadSet,
         Many, One, OptionalOne, Preload, Relation, SameSet, SingleCard, There, With,
     };
     pub use crate::model::{

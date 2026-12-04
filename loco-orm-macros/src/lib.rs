@@ -331,6 +331,9 @@ struct RelationDecl {
     dependent: Option<Ident>,
     /// `counter_cache = field`: the parent's count column (§6.6).
     counter_cache: Option<Ident>,
+    /// `scope = |q| ..` or `scope = Model::named_scope`: a typed `fn(Query<Target>) -> Query<Target>`
+    /// applied wherever the relation is read (D101).
+    scope: Option<Expr>,
 }
 
 struct RelationBody {
@@ -394,6 +397,7 @@ fn parse_relation(attr: &Attribute, kind: RelationKind) -> Result<RelationDecl> 
         morph_as: None,
         dependent: None,
         counter_cache: None,
+        scope: None,
     };
     let has = kind != RelationKind::BelongsTo;
     for (key, value) in body.options {
@@ -414,6 +418,7 @@ fn parse_relation(attr: &Attribute, kind: RelationKind) -> Result<RelationDecl> 
                     return Err(Error::new(other.span(), "expected a field name"));
                 }
             },
+            "scope" => decl.scope = Some(value),
             "through" if has => decl.through = Some(option_ident(&key, value)?),
             "source" if has => decl.source = Some(option_ident(&key, value)?),
             "source_type" if has => match value {
@@ -1782,6 +1787,7 @@ impl<'a> Generator<'a> {
                                     to_table: <#target as #p::Model>::TABLE,
                                     to_col: <#target as #p::Keyed>::KEY_COLUMN,
                                     extra: ::core::option::Option::None,
+                                    scope: #p::HopScope::default(),
                                 }]
                             },
                             quote!(#p::KeyField::<Self::Key>::key_option(&__source.#fk)),
@@ -1811,6 +1817,7 @@ impl<'a> Generator<'a> {
                                     to_table: <#target as #p::Model>::TABLE,
                                     to_col: #column,
                                     extra: ::core::option::Option::None,
+                                    scope: #p::HopScope::default(),
                                 }]
                             }
                         };
@@ -1822,6 +1829,16 @@ impl<'a> Generator<'a> {
                         )
                     }
                 }
+            };
+            let hops = match &relation.scope {
+                Some(scope) => quote! {
+                    {
+                        let mut __hops: ::std::vec::Vec<#p::Hop> = { #hops };
+                        #p::scope_last::<#target>(&mut __hops, #scope);
+                        __hops
+                    }
+                },
+                None => hops,
             };
             items.push(quote! {
                 #[derive(Clone, Copy, Debug)]
