@@ -11,7 +11,8 @@ area = "arel"
 ruby = "test_defaults limit to -1"
 class = "Arel::Visitors::SqliteTest"
 kind = "it"
-status = "port"
+status = "na(R12)"
+decision = "D83"
 
 [[test]]
 id = "arel__visitors__sqlite__test_does_not_support_locking"
