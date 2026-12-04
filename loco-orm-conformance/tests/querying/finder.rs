@@ -1,5 +1,6 @@
 //! `finder_test.rb`.
 
+use loco_orm_conformance::ar::assoc;
 use loco_orm_conformance::models::Topic;
 use loco_orm_conformance::oracle::Dialect as OracleDialect;
 use loco_orm_conformance::prelude::*;
@@ -277,4 +278,53 @@ async fn finder__test_last_with_integer_and_order_should_keep_the_order() {
         .last_n(2, &tx)
         .await;
     check("L1081", &last_two);
+}
+
+// ---- Q5: `exists?` over a joined, distinct, offset relation ---------------------------
+
+/// `fixtures :posts, :comments, ...` (`finder_test.rb:36`), for the rows over `Post`.
+const POST_FIXTURES: &[&str] = &["posts", "comments", "authors", "author_addresses"];
+
+/// `Post.left_joins(:comments).distinct`.
+fn posts_with_comments() -> Query<assoc::Post, (assoc::Post, loco_orm::scope::Opt<assoc::Comment>)>
+{
+    assoc::Post::query()
+        .left_join(assoc::Post::comments)
+        .distinct()
+}
+
+#[tokio::test]
+async fn finder__test_exists_with_distinct_and_offset_and_joins() {
+    let cx = Cx::new(POST_FIXTURES).await;
+    let tx = cx.tx().await;
+    let (found, sql) = capture(posts_with_comments().offset(10).exists(&tx)).await;
+    check("L347", &found);
+    check_sql("L347", &sql);
+    let (found, sql) = capture(posts_with_comments().offset(11).exists(&tx)).await;
+    check("L348", &found);
+    check_sql("L348", &sql);
+}
+
+#[tokio::test]
+async fn finder__test_find_on_association_proxy_conditions() {
+    let cx = Cx::new(POST_FIXTURES).await;
+    let tx = cx.tx().await;
+    // `Comment.where(post_id: authors(:david).posts)`: the association is a subquery.
+    let (rows, sql) = capture(async {
+        let david = assoc::Author::query().find(1, &tx).await?;
+        assoc::Comment::filter(
+            assoc::Comment::post_id
+                .in_query(david.related(assoc::Author::posts).select(assoc::Post::id)),
+        )
+        .all(&tx)
+        .await
+    })
+    .await;
+    let ids = rows.map(|rows| {
+        let mut ids: Vec<_> = rows.iter().map(|c| c.id).collect();
+        ids.sort();
+        ids
+    });
+    check("L1426", &ids);
+    check_sql("L1426", &sql);
 }

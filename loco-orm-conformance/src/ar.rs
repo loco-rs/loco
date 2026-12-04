@@ -409,12 +409,27 @@ pub mod assoc {
     }
     crate::ser_model!(Contract);
 
-    /// `Post` (`post.rb`): `has_many :comments`.
+    /// `Author` (`author.rb`): `has_many :posts`.
+    #[model(table = "authors")]
+    #[has_many(posts: Post, foreign_key = author_id)]
+    pub struct Author {
+        pub id: Id<Author>,
+        pub name: String,
+        pub author_address_id: Option<i64>,
+        pub author_address_extra_id: Option<i64>,
+        pub organization_id: Option<String>,
+        pub owned_essay_id: Option<String>,
+        pub published_author_id: Option<i32>,
+    }
+    crate::ser_model!(Author);
+
+    /// `Post` (`post.rb`): `belongs_to :author`, `has_many :comments`.
     #[model(table = "posts")]
+    #[belongs_to(author: Author)]
     #[has_many(comments: Comment, foreign_key = post_id)]
     pub struct Post {
         pub id: Id<Post>,
-        pub author_id: Option<i64>,
+        pub author_id: Option<Id<Author>>,
         pub title: String,
         pub body: String,
         #[column(name = "type")]

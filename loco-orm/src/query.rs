@@ -462,8 +462,14 @@ impl<M: Model, S, L> Query<M, S, L> {
         if ast.is_empty_set() {
             return Ok(false);
         }
-        ast.columns = Vec::new();
-        if ast.offset.is_none() {
+        // `DISTINCT` with an `OFFSET` counts distinct whole rows, so the select list is
+        // what is skipped over (Rails keeps it too, and drops the order); otherwise the
+        // select list is not read.
+        let distinct_page = ast.distinct && ast.offset.is_some();
+        if !distinct_page {
+            ast.columns = Vec::new();
+        }
+        if ast.offset.is_none() || distinct_page {
             ast.order.clear();
         }
         ast.cap(1);
