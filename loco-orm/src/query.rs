@@ -17,7 +17,7 @@ use crate::error::{Error, Result, ValidationErrors};
 use crate::exec::{Executor, Suits};
 use crate::expr::{ByExpr, Cond, IntoCond, IntoExpr, IntoOrder};
 use crate::load::{LoadSet, Preload, Relation};
-use crate::model::{Keyed, Model};
+use crate::model::{Keyed, Model, Writable};
 use crate::scope::{Opt, Scope, Within};
 use crate::types::{Nullability, SqlType};
 use crate::write::{Changes, ManyRows};
@@ -455,7 +455,10 @@ impl<M: Model, S, L> Query<M, S, L> {
             total_pages,
         })
     }
+}
 
+/// Bulk writes: only a model that can be written (not a `#[model(view)]`).
+impl<M: Writable, S, L> Query<M, S, L> {
     /// A changeset for every matching row (`UPDATE … WHERE`).
     pub fn change(self) -> M::Changes<ManyRows> {
         Changes::for_query(self.ast).into()

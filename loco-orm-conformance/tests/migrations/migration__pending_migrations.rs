@@ -1,33 +1,37 @@
 //! `migration/pending_migrations_test.rb`.
 //!
-//! Rails runs these on a file-backed SQLite database only. `assert_no_pending_migrations`
-//! is `Migration.check_all_pending!` (and the `CheckPending` middleware) not raising;
-//! loco-orm has no such check, so it is read as "`status` lists no pending migration".
-//! It records `nil` twice (`2.times`), so the port records `None` exactly when nothing
-//! is pending. The `assert_pending_migrations` half (`PendingMigrationError`) has no
-//! counterpart: see GAPS-PP.md.
-use loco_orm::migrate::{Migrations, Migrator, State};
+//! Rails runs these on a file-backed SQLite database only. `check_all_pending!` and
+//! the `CheckPending` middleware are `Migrator::check_pending`: `Ok` when nothing is
+//! pending, `Error::PendingMigrations` (Rails `PendingMigrationError`) otherwise.
+//! `assert_includes error.message, ..` (L100/L102) is not ported: Rails' message is
+//! its `bin/rails db:migrate` advice and the migration file paths in a temporary
+//! directory; loco-orm's error carries the versions instead.
+use loco_orm::migrate::{Migrations, Migrator};
 use loco_orm_conformance::mig::{Mig, Step};
 use loco_orm_conformance::prelude::*;
 
-/// The versions `status` lists as pending: `None` when there are none.
-async fn pending(m: &Mig, migrations: &Migrations) -> Option<Vec<i64>> {
-    let all = Migrator::new(m.db(), migrations.clone())
-        .status()
-        .await
-        .unwrap_or_else(|e| panic!("status: {e}"));
-    let versions: Vec<i64> = all
-        .iter()
-        .filter(|s| s.state == State::Pending)
-        .map(|s| s.version)
-        .collect();
-    (!versions.is_empty()).then_some(versions)
+/// A migration file with an empty class body.
+fn empty() -> Step {
+    Step::new(|_| {})
 }
 
-/// `assert_no_pending_migrations`: `check_all_pending!` and the middleware, twice.
+/// `assert_no_pending_migrations`: `check_all_pending!` and the middleware, twice;
+/// each records `nil` when nothing raised.
 async fn assert_no_pending_migrations(m: &Mig, migrations: &Migrations) {
+    let migrator = Migrator::new(m.db(), migrations.clone());
     for key in ["L112#0", "L112#1"] {
-        check(key, &pending(m, migrations).await);
+        let raised = migrator.check_pending().await.err().map(|e| e.to_string());
+        check(key, &raised);
+    }
+}
+
+/// `assert_pending_migrations`: `check_all_pending!` (L92) and the middleware
+/// (L96) raise `PendingMigrationError`, twice.
+async fn assert_pending_migrations(m: &Mig, migrations: &Migrations) {
+    let migrator = Migrator::new(m.db(), migrations.clone());
+    for _ in 0..2 {
+        check_err("L92", &migrator.check_pending().await);
+        check_err("L96", &migrator.check_pending().await);
     }
 }
 
@@ -48,10 +52,37 @@ async fn migration__pending_migrations__test_checks_if_supported() {
     let m = Mig::new().await;
     // `create_migration "01", "create_foo"` is not needed: `run_migrations` with no
     // files migrates nothing, so the check is the same as the empty case after a run.
-    let migrations = Migrations::new().add(1, "create_foo", Step::new(|_| {}));
+    let migrations = Migrations::new().add(1, "create_foo", empty());
     Migrator::new(m.db(), migrations.clone())
         .up()
         .await
         .unwrap_or_else(|e| panic!("up: {e}"));
     assert_no_pending_migrations(&m, &migrations).await;
+}
+
+#[tokio::test]
+async fn migration__pending_migrations__test_errors_if_pending() {
+    if rails_skipped() {
+        return;
+    }
+    let m = Mig::new().await;
+    let migrations = Migrations::new().add(1, "create_foo", empty());
+    assert_pending_migrations(&m, &migrations).await;
+}
+
+#[tokio::test]
+async fn migration__pending_migrations__test_understands_migrations_created_out_of_order() {
+    if rails_skipped() {
+        return;
+    }
+    let m = Mig::new().await;
+    let migrations = Migrations::new().add(5, "create_bar", empty());
+    Migrator::new(m.db(), migrations.clone())
+        .up()
+        .await
+        .unwrap_or_else(|e| panic!("run_migrations: {e}"));
+    assert_no_pending_migrations(&m, &migrations).await;
+    // A migration created at 01, older than the applied 05.
+    let migrations = migrations.add(1, "create_foo", empty());
+    assert_pending_migrations(&m, &migrations).await;
 }

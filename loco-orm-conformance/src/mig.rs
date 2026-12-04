@@ -19,9 +19,9 @@
 //! Tests in one process are serialised by [`Cx`]'s lock, so one scratch name per
 //! process is enough.
 
-use std::sync::Arc;
+use std::sync::{Arc, Mutex, PoisonError};
 
-use loco_orm::migrate::{Applied, Change, Direction, Migrations, Migrator, Schema, State};
+use loco_orm::migrate::{Applied, Change, Direction, Event, Migrations, Migrator, Schema};
 use loco_orm::{raw, ConnectOptions, Db};
 use serde_json::{json, Value};
 use sqlx::{Connection as _, Executor as _};
@@ -157,6 +157,40 @@ impl Mig {
         Migrator::new(&self.db, self.migrations()).up().await
     }
 
+    /// [`Mig::apply`], returning how many statements each of the step's operations
+    /// sent (`Event::OperationFinished`): Rails' `assert_queries_count` around a
+    /// `connection.<op>` call. `schema_migrations` bookkeeping is not counted.
+    ///
+    /// # Errors
+    /// What the runner returns.
+    pub async fn apply_counted(
+        &mut self,
+        f: impl Fn(&mut Schema) + Send + Sync + 'static,
+    ) -> loco_orm::Result<Vec<u32>> {
+        self.steps.push(Step::new(f));
+        let version = i64::try_from(self.steps.len()).unwrap_or(i64::MAX);
+        let seen = Arc::new(Mutex::new(Vec::new()));
+        let log = seen.clone();
+        Migrator::new(&self.db, self.migrations())
+            .on_event(move |e| {
+                if let Event::OperationFinished {
+                    version: v,
+                    statements,
+                    ..
+                } = e
+                    && *v == version
+                {
+                    log.lock()
+                        .unwrap_or_else(PoisonError::into_inner)
+                        .push(*statements);
+                }
+            })
+            .up()
+            .await?;
+        let counts = std::mem::take(&mut *seen.lock().unwrap_or_else(PoisonError::into_inner));
+        Ok(counts)
+    }
+
     /// Roll back the last applied step.
     ///
     /// # Errors
@@ -203,15 +237,9 @@ impl Mig {
 /// `migrator.current_version`: the highest applied version, 0 when none.
 ///
 /// # Errors
-/// What `status` returns.
+/// What `Migrator::current_version` returns.
 pub async fn current_version(m: &Migrator<'_>) -> loco_orm::Result<i64> {
-    Ok(m.status()
-        .await?
-        .iter()
-        .filter(|s| s.state == State::Applied)
-        .map(|s| s.version)
-        .max()
-        .unwrap_or(0))
+    Ok(m.current_version().await?.unwrap_or(0))
 }
 
 /// The migrator's `calls` log of Rails' `sensors`: `[[:up, 1], …]` per migration

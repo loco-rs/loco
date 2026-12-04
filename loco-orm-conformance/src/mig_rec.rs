@@ -344,6 +344,47 @@ impl Rec {
             RecordedOp::DropEnum { name, values } => {
                 three("drop_enum", vec![opt_sym(name), json!(values)], Value::Null)
             }
+            RecordedOp::CreateJoinTable(j) | RecordedOp::DropJoinTable(j) => {
+                let verb = if matches!(op, RecordedOp::CreateJoinTable(_)) {
+                    "create_join_table"
+                } else {
+                    "drop_join_table"
+                };
+                let mut args: Vec<Value> = j.tables.iter().map(|t| self.n(t)).collect();
+                if let Some(name) = &j.table_name {
+                    args.push(json!({ ":table_name": self.n(name) }));
+                }
+                let block = self.block.map_or(Value::Null, |line| Proc(line).ser());
+                three(verb, args, block)
+            }
+            RecordedOp::AddTimestamps(t) | RecordedOp::RemoveTimestamps(t) => {
+                let verb = if matches!(op, RecordedOp::AddTimestamps(_)) {
+                    "add_timestamps"
+                } else {
+                    "remove_timestamps"
+                };
+                let mut args = vec![self.n(&t.table)];
+                if t.created_at.null {
+                    args.push(json!({ ":null": true }));
+                }
+                three(verb, args, Value::Null)
+            }
+            RecordedOp::AddMorph(m) | RecordedOp::RemoveMorph(m) => {
+                let verb = if matches!(op, RecordedOp::AddMorph(_)) {
+                    "add_reference"
+                } else {
+                    "remove_reference"
+                };
+                three(
+                    verb,
+                    vec![
+                        self.n(&m.table),
+                        self.n(&m.name),
+                        json!({ ":polymorphic": true }),
+                    ],
+                    Value::Null,
+                )
+            }
             other => panic!("mig_rec: no Rails command for {other:?}"),
         }
     }

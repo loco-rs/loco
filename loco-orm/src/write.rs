@@ -8,7 +8,7 @@ use crate::error::Dialect;
 use crate::error::{Error, Result};
 use crate::exec::{Executor, InTransaction, Suits};
 use crate::expr::{AssignExpr, Operand};
-use crate::model::{key_filter, Column, Keyed, Model, Morph};
+use crate::model::{key_filter, Column, Keyed, Model, Morph, Writable};
 use crate::scope::Within;
 use crate::types::{Bind, NotNull, SqlType};
 
@@ -122,7 +122,7 @@ pub struct InsertMany<M> {
     _model: PhantomData<fn() -> M>,
 }
 
-impl<M: Model> InsertMany<M> {
+impl<M: Writable> InsertMany<M> {
     #[doc(hidden)]
     pub fn __new<R>(rows: R) -> Self
     where
@@ -269,7 +269,7 @@ impl<M: Model, T> Changes<M, T> {
     }
 }
 
-impl<M: Keyed> Changes<M, OneRow> {
+impl<M: Keyed + Writable> Changes<M, OneRow> {
     pub(crate) fn for_record(record: M) -> Self {
         Self {
             sets: Vec::new(),
@@ -331,7 +331,7 @@ fn same_bind(a: &Bind, b: &Bind) -> bool {
     }
 }
 
-impl<M: Model> Changes<M, ManyRows> {
+impl<M: Writable> Changes<M, ManyRows> {
     pub(crate) fn for_query(ast: SelectAst) -> Self {
         Self {
             sets: Vec::new(),

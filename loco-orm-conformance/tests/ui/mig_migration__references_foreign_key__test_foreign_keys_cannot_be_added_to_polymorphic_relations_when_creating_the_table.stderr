@@ -1,13 +1,7 @@
-error[E0599]: no method named `foreign_key` found for unit type `()` in the current scope
+error[E0599]: no method named `foreign_key` found for mutable reference `&mut migrate::schema::MorphBuilder` in the current scope
  --> tests/ui/mig_migration__references_foreign_key__test_foreign_keys_cannot_be_added_to_polymorphic_relations_when_creating_the_table.rs:9:35
   |
 9 |         t.morph("testing_parent").foreign_key(true);
-  |         -                         ^^^^^^^^^^^ method not found in `()`
+  |         -                         ^^^^^^^^^^^ method not found in `&mut migrate::schema::MorphBuilder`
   |         |
   |         method `foreign_key` is available on `&mut TableBuilder`
-  |
-note: method `morph` modifies its receiver in-place
- --> tests/ui/mig_migration__references_foreign_key__test_foreign_keys_cannot_be_added_to_polymorphic_relations_when_creating_the_table.rs:9:11
-  |
-9 |         t.morph("testing_parent").foreign_key(true);
-  |           ^^^^^ this call modifies `t` in-place

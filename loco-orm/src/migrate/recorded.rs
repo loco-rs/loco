@@ -109,6 +109,7 @@ impl ColumnSpec {
 /// An index and its options.
 #[derive(Clone, Debug, PartialEq, Eq)]
 #[non_exhaustive]
+#[allow(clippy::struct_excessive_bools)]
 pub struct IndexSpec {
     pub table: String,
     pub name: String,
@@ -123,6 +124,8 @@ pub struct IndexSpec {
     pub desc: Vec<String>,
     /// Per-column prefix lengths (recorded; MySQL-only, so not rendered).
     pub lengths: Vec<(String, u32)>,
+    /// `remove_index(..).if_exists()`: skipped when the table has no such index.
+    pub if_exists: bool,
 }
 
 impl IndexSpec {
@@ -139,6 +142,7 @@ impl IndexSpec {
             using: def.using.clone(),
             desc: def.desc.clone(),
             lengths: def.lengths.clone(),
+            if_exists: def.if_exists,
         }
     }
 }
@@ -156,6 +160,7 @@ const fn on_delete(action: FkAction) -> OnDelete {
 /// A foreign key and its options.
 #[derive(Clone, Debug, PartialEq, Eq)]
 #[non_exhaustive]
+#[allow(clippy::struct_excessive_bools)]
 pub struct ForeignKeySpec {
     pub table: String,
     pub name: String,
@@ -164,7 +169,15 @@ pub struct ForeignKeySpec {
     pub ref_columns: Vec<String>,
     pub on_delete: Option<OnDelete>,
     pub on_update: Option<OnDelete>,
+    /// `DEFERRABLE`, `INITIALLY DEFERRED` unless `initially_immediate`.
     pub deferrable: bool,
+    /// With `deferrable`: `INITIALLY IMMEDIATE` (Rails `deferrable: :immediate`).
+    pub initially_immediate: bool,
+    /// `false` is PostgreSQL's `NOT VALID` (Rails `validate: false`).
+    pub validate: bool,
+    /// `if_not_exists()` adding, `if_exists()` removing: skipped when there is
+    /// already one (adding) or none (removing).
+    pub if_exists: bool,
 }
 
 impl ForeignKeySpec {
@@ -178,6 +191,9 @@ impl ForeignKeySpec {
             on_delete: def.on_delete.map(on_delete),
             on_update: def.on_update.map(on_delete),
             deferrable: def.deferrable,
+            initially_immediate: def.deferrable && def.immediate,
+            validate: def.validate,
+            if_exists: def.if_exists,
         }
     }
 }
@@ -240,6 +256,37 @@ pub struct ReferenceSpec {
     pub foreign_key: Option<ForeignKeySpec>,
 }
 
+/// A join table: the two tables as given, the `table_name(..)` override, and the
+/// table it creates (its two reference columns first).
+#[derive(Clone, Debug, PartialEq)]
+#[non_exhaustive]
+pub struct JoinTableSpec {
+    pub tables: [String; 2],
+    pub table_name: Option<String>,
+    pub table: TableSpec,
+}
+
+/// `created_at` and `updated_at` added to (or removed from) an existing table.
+#[derive(Clone, Debug, PartialEq)]
+#[non_exhaustive]
+pub struct TimestampsSpec {
+    pub table: String,
+    pub created_at: ColumnSpec,
+    pub updated_at: ColumnSpec,
+}
+
+/// A polymorphic reference: `<name>_type`, `<name>_id` and (unless `index(false)`)
+/// an index on both.
+#[derive(Clone, Debug, PartialEq)]
+#[non_exhaustive]
+pub struct MorphSpec {
+    pub table: String,
+    pub name: String,
+    pub type_column: ColumnSpec,
+    pub id_column: ColumnSpec,
+    pub index: Option<IndexSpec>,
+}
+
 /// One recorded operation with its arguments. An inverted operation is recorded as
 /// the operation it becomes (`rename_table(a, b)` inverts to `RenameTable { from: b,
 /// to: a }`); an operation with no inverse becomes `Irreversible`.
@@ -297,6 +344,12 @@ pub enum RecordedOp {
     RemoveForeignKey(ForeignKeySpec),
     AddReference(ReferenceSpec),
     RemoveReference(ReferenceSpec),
+    CreateJoinTable(JoinTableSpec),
+    DropJoinTable(JoinTableSpec),
+    AddTimestamps(TimestampsSpec),
+    RemoveTimestamps(TimestampsSpec),
+    AddMorph(MorphSpec),
+    RemoveMorph(MorphSpec),
     AddCheck {
         table: String,
         name: String,
@@ -337,6 +390,17 @@ pub enum RecordedOp {
     Irreversible(Box<Self>),
     /// What the default `Change::change` records: a migration that defines only `up`.
     UpOnly,
+    /// `reversible(|dir| …)`: the operations `dir.up` recorded run up, those
+    /// `dir.down` recorded run down; reverted, the two lists swap. Also what
+    /// `revert_migration` records for a migration whose `down` has an operation with
+    /// no inverse (`up` is that migration's `down`, `down` its `up`).
+    Reversible {
+        up: Vec<Self>,
+        down: Vec<Self>,
+    },
+    /// `up_only(|s| …)`: runs going up and records nothing to run going down. Its
+    /// inverse is `Reversible` with an empty `up`.
+    UpOnlyBlock(Vec<Self>),
 }
 
 impl RecordedOp {
@@ -360,6 +424,12 @@ impl RecordedOp {
             Self::RemoveForeignKey(_) => "remove_foreign_key",
             Self::AddReference(_) => "add_reference",
             Self::RemoveReference(_) => "remove_reference",
+            Self::CreateJoinTable(_) => "create_join_table",
+            Self::DropJoinTable(_) => "drop_join_table",
+            Self::AddTimestamps(_) => "add_timestamps",
+            Self::RemoveTimestamps(_) => "remove_timestamps",
+            Self::AddMorph(_) => "add_morph",
+            Self::RemoveMorph(_) => "remove_morph",
             Self::AddCheck { .. } => "add_check",
             Self::RemoveCheck { .. } => "remove_check",
             Self::CreateEnum { .. } => "create_enum",
@@ -370,6 +440,8 @@ impl RecordedOp {
             Self::Execute { .. } => "execute",
             Self::Irreversible(op) => op.verb(),
             Self::UpOnly => "change",
+            Self::Reversible { .. } => "reversible",
+            Self::UpOnlyBlock(_) => "up_only",
         }
     }
 

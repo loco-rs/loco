@@ -207,6 +207,10 @@ const RESERVED: &[&str] = &[
 
 struct ModelArgs {
     table: Option<String>,
+    /// `#[model(view)]`: read-only; keyed only by an explicit `#[key]`.
+    view: bool,
+    /// `#[model(key = none)]`: a writable table without a key.
+    keyless: bool,
 }
 
 fn string_value(expr: &Expr) -> Result<String> {
@@ -220,7 +224,11 @@ fn string_value(expr: &Expr) -> Result<String> {
 }
 
 fn parse_model_args(args: Tokens) -> Result<ModelArgs> {
-    let mut out = ModelArgs { table: None };
+    let mut out = ModelArgs {
+        table: None,
+        view: false,
+        keyless: false,
+    };
     if args.is_empty() {
         return Ok(out);
     }
@@ -233,15 +241,20 @@ fn parse_model_args(args: Tokens) -> Result<ModelArgs> {
             .unwrap_or_default();
         match (name.as_str(), &meta) {
             ("table", Meta::NameValue(pair)) => out.table = Some(string_value(&pair.value)?),
+            ("view", Meta::Path(_)) => out.view = true,
+            ("key", Meta::NameValue(pair)) if matches!(&pair.value, Expr::Path(path) if path.path.is_ident("none")) =>
+            {
+                out.keyless = true;
+            }
             ("key", _) => {
-                // TODO(spec §2.2): composite keys and `key = none`.
+                // TODO(spec §2.2): composite keys.
                 return Err(Error::new(
                     meta.span(),
-                    "`#[model(key = ..)]` is not supported yet: declare a single key field named `id` or marked `#[key]`",
+                    "`#[model(key = ..)]` takes only `none`; for a key, name a field `id` or mark it `#[key]`",
                 ));
             }
-            ("schema" | "view" | "hooks" | "validate", _) => {
-                // TODO(spec §2.2): schema, view, hooks, validate.
+            ("schema" | "hooks" | "validate", _) => {
+                // TODO(spec §2.2): schema, hooks, validate.
                 return Err(Error::new(
                     meta.span(),
                     format!("`#[model({name})]` is not supported yet"),
@@ -250,7 +263,7 @@ fn parse_model_args(args: Tokens) -> Result<ModelArgs> {
             _ => {
                 return Err(Error::new(
                     meta.span(),
-                    "unknown `#[model]` option; expected `table = \"..\"`",
+                    "unknown `#[model]` option; expected `table = \"..\"`, `view` or `key = none`",
                 ));
             }
         }
@@ -356,6 +369,8 @@ struct FieldInfo {
     nullable: bool,
     column: String,
     key: bool,
+    /// Marked `#[key]` (not only named `id`).
+    key_attr: bool,
     has_default: bool,
     managed: bool,
     kind: FieldKind,
@@ -435,7 +450,7 @@ fn parse_field(field: &mut syn::Field) -> Result<FieldInfo> {
         ));
     }
     let mut column = name.clone();
-    let mut key = name == "id";
+    let mut key_attr = false;
     let mut has_default = false;
     let mut unmanaged = false;
     let mut morph_attr = None;
@@ -461,7 +476,7 @@ fn parse_field(field: &mut syn::Field) -> Result<FieldInfo> {
                 }
             }
         } else if attr.path().is_ident("key") {
-            key = true;
+            key_attr = true;
         } else if attr.path().is_ident("morph_to") {
             morph_attr = Some(attr);
         } else if attr.path().is_ident("timestamp") {
@@ -515,7 +530,8 @@ fn parse_field(field: &mut syn::Field) -> Result<FieldInfo> {
         ty,
         nullable,
         column,
-        key,
+        key: key_attr || name == "id",
+        key_attr,
         has_default,
         managed,
         kind,
@@ -561,19 +577,50 @@ fn model_impl(args: Tokens, input: Tokens) -> Result<Tokens> {
         fields.push(parse_field(field)?);
     }
 
-    let keys: Vec<&FieldInfo> = fields.iter().filter(|f| f.key).collect();
-    if keys.len() != 1 {
-        // TODO(spec §2.2): composite keys and tables without a key.
+    if args.view && args.keyless {
         return Err(Error::new(
             item.ident.span(),
-            "`#[model]` needs exactly one key: a field named `id` or one marked `#[key]`",
+            "`#[model(view)]` already has no key unless a field is marked `#[key]`; drop `key = none`",
         ));
     }
-    let key = keys[0];
-    if key.nullable || matches!(key.kind, FieldKind::Morph(_)) {
+    if args.view || args.keyless {
+        // A view or keyless table does not assume `id` is its key (Rails' views).
+        for field in &mut fields {
+            field.key = field.key_attr;
+        }
+    }
+    let keys: Vec<&FieldInfo> = fields.iter().filter(|f| f.key).collect();
+    if args.keyless && !keys.is_empty() {
+        return Err(Error::new(
+            keys[0].ident.span(),
+            "`#[key]` contradicts `#[model(key = none)]`",
+        ));
+    }
+    if keys.len() > 1 || (keys.is_empty() && !args.view && !args.keyless) {
+        // TODO(spec §2.2): composite keys.
+        return Err(Error::new(
+            item.ident.span(),
+            "`#[model]` needs exactly one key: a field named `id` or one marked `#[key]` \
+             (or `#[model(key = none)]`, or `#[model(view)]`)",
+        ));
+    }
+    let key = keys.first().copied();
+    if let Some(key) = key
+        && (key.nullable || matches!(key.kind, FieldKind::Morph(_)))
+    {
         return Err(Error::new(
             key.ident.span(),
             "the key field must be a plain NOT NULL column",
+        ));
+    }
+    if key.is_none()
+        && let Some(relation) = relations
+            .iter()
+            .find(|r| matches!(r.kind, RelationKind::HasMany | RelationKind::HasOne))
+    {
+        return Err(Error::new(
+            relation.name.span(),
+            "`has_many` and `has_one` need the source model's key; this model has none",
         ));
     }
     for relation in &relations {
@@ -607,7 +654,9 @@ struct Generator<'a> {
     loaded: Ident,
     fields: &'a [FieldInfo],
     relations: &'a [RelationDecl],
-    key: &'a FieldInfo,
+    key: Option<&'a FieldInfo>,
+    /// Not a view: `new`, `insert_many`, setters and bulk writes are generated.
+    writable: bool,
 }
 
 impl<'a> Generator<'a> {
@@ -616,7 +665,7 @@ impl<'a> Generator<'a> {
         args: &ModelArgs,
         fields: &'a [FieldInfo],
         relations: &'a [RelationDecl],
-        key: &'a FieldInfo,
+        key: Option<&'a FieldInfo>,
     ) -> Self {
         let model = &item.ident;
         let model_name = model.to_string();
@@ -634,6 +683,7 @@ impl<'a> Generator<'a> {
             fields,
             relations,
             key,
+            writable: !args.view,
         }
     }
 
@@ -641,7 +691,7 @@ impl<'a> Generator<'a> {
         let model_impl = self.model_impl();
         let module = self.module()?;
         let consts = self.consts();
-        let new_shape = self.new_shape();
+        let new_shape = self.writable.then(|| self.new_shape());
         let changes = self.changes();
         let loaded = self.loaded();
         let morphs = self.morph_enums();
@@ -866,15 +916,33 @@ impl<'a> Generator<'a> {
         let created_at = managed("created_at");
         let updated_at = managed("updated_at");
 
-        let key_ident = &self.key.ident;
-        let key_ty = &self.key.ty;
-        let key_column = &self.key.column;
+        let keyed = self.key.map(|key| {
+            let key_ident = &key.ident;
+            let key_ty = &key.ty;
+            let key_column = &key.column;
+            quote! {
+                impl #p::Keyed for #model {
+                    type Key = #key_ty;
+                    const KEY_COLUMN: &'static str = #key_column;
+                    fn key(&self) -> #key_ty {
+                        ::core::clone::Clone::clone(&self.#key_ident)
+                    }
+                }
+            }
+        });
         let state = self
             .required()
             .iter()
             .map(|_| quote!(#p::Unset))
             .collect::<Vec<_>>();
         let state = quote!((#(#state,)*));
+        let writable = self.writable.then(|| {
+            quote! {
+                impl #p::Writable for #model {
+                    type New = #new_shape<#state>;
+                }
+            }
+        });
 
         quote! {
             impl #p::FoundRow for #model {
@@ -909,17 +977,9 @@ impl<'a> Generator<'a> {
                 }
             }
 
-            impl #p::Keyed for #model {
-                type Key = #key_ty;
-                const KEY_COLUMN: &'static str = #key_column;
-                fn key(&self) -> #key_ty {
-                    ::core::clone::Clone::clone(&self.#key_ident)
-                }
-            }
+            #keyed
 
-            impl #p::Writable for #model {
-                type New = #new_shape<#state>;
-            }
+            #writable
         }
     }
 
@@ -1395,11 +1455,8 @@ impl<'a> Generator<'a> {
             .iter()
             .map(|_| quote!(#p::Unset))
             .collect::<Vec<_>>();
-        quote! {
-            #[allow(non_upper_case_globals, clippy::new_ret_no_self)]
-            impl #model {
-                #(#consts)*
-
+        let create = self.writable.then(|| {
+            quote! {
                 /// The create shape with nothing set.
                 pub fn new() -> #new_shape<(#(#state,)*)> {
                     #new_shape { values: ::std::vec::Vec::new(), state: ::core::marker::PhantomData }
@@ -1414,6 +1471,14 @@ impl<'a> Generator<'a> {
                 {
                     #p::InsertMany::__new(rows)
                 }
+            }
+        });
+        quote! {
+            #[allow(non_upper_case_globals, clippy::new_ret_no_self)]
+            impl #model {
+                #(#consts)*
+
+                #create
             }
         }
     }
@@ -1598,7 +1663,9 @@ impl<'a> Generator<'a> {
         let module = &self.module;
         let changes = &self.changes_trait;
         let mut setters = Vec::new();
-        for field in self.fields.iter().filter(|f| !f.key) {
+        // A view's changeset has no setters: it cannot be written (SPEC §2.2).
+        let settable = self.fields.iter().filter(|f| self.writable && !f.key);
+        for field in settable {
             let ident = &field.ident;
             let ty = &field.ty;
             let doc = format!("Set `{}`.", ident.unraw());
@@ -1647,8 +1714,20 @@ impl<'a> Generator<'a> {
                 }
             }
         }
-        let keyed = self.fields.iter().any(|f| f.key);
-        let update = keyed.then(|| {
+        let update_all = self.writable.then(|| {
+            quote! {
+                impl #changes<#p::ManyRows> {
+                    /// One `UPDATE … WHERE`; returns the number of rows written.
+                    pub async fn update_all<E>(self, db: &E) -> #p::Result<u64>
+                    where
+                        E: #p::Executor + #p::Suits<<#model as #p::Model>::Write>,
+                    {
+                        self.0.update_all(db).await
+                    }
+                }
+            }
+        });
+        let update = (self.writable && self.key.is_some()).then(|| {
             quote! {
                 impl #changes<#p::OneRow> {
                     /// Write the columns whose value differs and return the stored row.
@@ -1677,15 +1756,7 @@ impl<'a> Generator<'a> {
 
             #update
 
-            impl #changes<#p::ManyRows> {
-                /// One `UPDATE … WHERE`; returns the number of rows written.
-                pub async fn update_all<E>(self, db: &E) -> #p::Result<u64>
-                where
-                    E: #p::Executor + #p::Suits<<#model as #p::Model>::Write>,
-                {
-                    self.0.update_all(db).await
-                }
-            }
+            #update_all
         }
     }
 

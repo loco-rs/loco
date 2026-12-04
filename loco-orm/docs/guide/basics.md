@@ -268,6 +268,43 @@ pub struct LegacyCustomer {
 - `#[timestamp(none)]` stops the ORM from managing a column that merely happens to
   be called `created_at`.
 
+### 4.1 Views and tables without a key
+
+A database view is a model marked `view`. It reads like a table and cannot be
+written: `new`, `insert_many`, `change`, `update_all`, `delete_all` and `delete`
+do not compile. A view never assumes `id` is its key; mark the key with `#[key]`
+when the view exposes one, and `find` and `reload` work.
+
+```rust
+/// `CREATE VIEW paperbacks AS SELECT name, status FROM books WHERE format = 'paperback'`
+#[model(view, table = "paperbacks")]
+pub struct Paperback {
+    pub name: String,
+    pub status: i32,
+}
+
+/// A view that exposes the table's key: mark it, a view never assumes `id`.
+#[model(view, table = "ebooks")]
+pub struct Ebook {
+    #[key]
+    pub id: Id<Book>,
+    pub name: String,
+}
+```
+
+A table without a primary key is `key = none`. It is written in bulk (`create`,
+`insert_many`, `update_all`, `delete_all`) but has no `find`, `update` or `delete`
+of one record, and cannot be the source of a `has_many` or `has_one`.
+
+```rust
+/// An append-only log with no primary key.
+#[model(table = "events", key = none)]
+pub struct Event {
+    pub name: String,
+    pub hits: i32,
+}
+```
+
 ## 5. CRUD: reading and writing data
 
 ### 5.1 Create

@@ -202,7 +202,7 @@ fn fk_name(table: &str, columns: &[String]) -> String {
 }
 
 /// A naive English singular, for `create_join_table` column names.
-fn singular(word: &str) -> String {
+pub(super) fn singular(word: &str) -> String {
     if let Some(stem) = word.strip_suffix("ies") {
         format!("{stem}y")
     } else if word.ends_with("sses") || word.ends_with("xes") || word.ends_with("ches") {
@@ -1827,8 +1827,20 @@ impl Schema {
         Self::default()
     }
 
-    fn push(&mut self, op: Op) {
+    pub(super) fn push(&mut self, op: Op) {
         self.items.push(Item::Op(Box::new(op)));
+    }
+
+    /// The operations `inner` recorded; its errors become this schema's.
+    pub(super) fn absorb(&mut self, inner: &Self) -> Vec<Op> {
+        let (ops, errors) = inner.finish();
+        self.errors.extend(errors);
+        ops
+    }
+
+    /// A configuration error, reported when the migration is recorded.
+    pub(super) fn error(&mut self, message: String) {
+        self.errors.push(message);
     }
 
     /// `create_table(name, |t| …)`; inverse `drop_table`.
@@ -1851,17 +1863,6 @@ impl Schema {
                 }],
             )),
         ));
-    }
-
-    /// `<a>_<b>` (names sorted) with `<a singular>_id` and `<b singular>_id`, no `id`.
-    pub fn create_join_table(&mut self, a: &str, b: &str, f: impl FnOnce(&mut TableBuilder)) {
-        let (first, second) = if a <= b { (a, b) } else { (b, a) };
-        let name = format!("{first}_{second}");
-        self.create_table(&name, |t| {
-            t.big_integer(&format!("{}_id", singular(first)));
-            t.big_integer(&format!("{}_id", singular(second)));
-            f(t);
-        });
     }
 
     /// Drop a table. Irreversible; `drop_table_with` is reversible.

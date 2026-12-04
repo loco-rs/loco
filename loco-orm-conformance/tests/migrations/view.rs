@@ -1,1 +1,180 @@
 //! `view_test.rb`.
+//!
+//! A Rails model over a view is an ordinary model whose primary key is looked up
+//! (and is absent for a view). loco-orm says it in the type: `#[model(view)]` is
+//! read-only and keyed only by an explicit `#[key]` (`self.primary_key = "id"`),
+//! so `does_not_assume_id_column_as_primary_key` and `does_not_have_a_primary_key`
+//! read the key flags of the generated columns. `UpdateableViewTest` writes through
+//! a PostgreSQL updatable view, which to loco-orm is a table: a plain
+//! `#[model(table = "printed_books")]`. The schema-reflection and schema-dump rows
+//! stay deferred (manifest).
+use loco_orm::raw;
+use loco_orm_conformance::prelude::*;
+
+/// `ViewBehavior::Ebook`: `self.primary_key = "id"`.
+#[model(view, table = "ebooks'")]
+pub struct Ebook {
+    #[key]
+    pub id: i32,
+    pub name: Option<String>,
+    pub cover: Option<String>,
+    pub status: Option<i32>,
+}
+
+/// The anonymous model of `test_does_not_assume_id_column_as_primary_key`.
+#[model(view, table = "ebooks'")]
+pub struct EbookRow {
+    pub id: i32,
+    pub name: Option<String>,
+    pub cover: Option<String>,
+    pub status: Option<i32>,
+}
+
+/// `ViewWithoutPrimaryKeyTest::Paperback`.
+#[model(view, table = "paperbacks")]
+pub struct Paperback {
+    pub name: Option<String>,
+    pub status: Option<i32>,
+}
+
+/// `UpdateableViewTest::PrintedBook`: an updatable view, so a writable model.
+#[model(table = "printed_books")]
+pub struct PrintedBook {
+    pub id: i32,
+    pub name: Option<String>,
+    pub status: Option<i32>,
+    pub format: Option<String>,
+}
+
+const EBOOKS: &str = "CREATE VIEW \"ebooks'\" AS \
+                      SELECT id, name, cover, status FROM books WHERE format = 'ebook'";
+const PAPERBACKS: &str = "CREATE VIEW paperbacks AS \
+                          SELECT name, status FROM books WHERE format = 'paperback'";
+const PRINTED_BOOKS: &str = "CREATE VIEW printed_books AS \
+                             SELECT id, name, status, format FROM books WHERE format = 'paperback'";
+
+async fn view(db: &loco_orm::Transaction<'_>, sql: &str) {
+    raw::execute(sql)
+        .run(db)
+        .await
+        .unwrap_or_else(|e| panic!("CREATE VIEW: {e}"));
+}
+
+/// The name of the column marked as the model's key, as `Model.primary_key`.
+fn primary_key<M: Model>() -> Option<&'static str> {
+    M::COLUMNS.iter().find(|c| c.primary_key).map(|c| c.name)
+}
+
+/// `record.attributes`.
+fn attributes<M: Model>(m: &M) -> serde_json::Value {
+    loco_orm_conformance::ser::record(m)["attributes"].clone()
+}
+
+#[tokio::test]
+async fn view__test_reading() {
+    let cx = Cx::new(&["books"]).await;
+    let tx = cx.tx().await;
+    view(&tx, EBOOKS).await;
+    let books = Ebook::all(&tx)
+        .await
+        .unwrap_or_else(|e| panic!("Ebook.all: {e}"));
+    check("L35", &books.iter().map(|b| b.id).collect::<Vec<_>>());
+    check(
+        "L36",
+        &books.iter().map(|b| b.name.clone()).collect::<Vec<_>>(),
+    );
+}
+
+#[tokio::test]
+async fn view__test_attributes() {
+    let cx = Cx::new(&["books"]).await;
+    let tx = cx.tx().await;
+    view(&tx, EBOOKS).await;
+    let first = Ebook::query()
+        .first(&tx)
+        .await
+        .required()
+        .unwrap_or_else(|e| panic!("Ebook.first: {e}"));
+    check("L66", &attributes(&first));
+}
+
+#[tokio::test]
+async fn view__test_does_not_assume_id_column_as_primary_key() {
+    let _cx = Cx::new(&["books"]).await;
+    check("L74", &primary_key::<EbookRow>());
+}
+
+#[tokio::test]
+async fn view__test_reading_2() {
+    let cx = Cx::new(&["books"]).await;
+    let tx = cx.tx().await;
+    view(&tx, PAPERBACKS).await;
+    let names = Paperback::query()
+        .select(Paperback::name)
+        .all(&tx)
+        .await
+        .unwrap_or_else(|e| panic!("Paperback.all: {e}"));
+    check("L119", &names);
+}
+
+#[tokio::test]
+async fn view__test_attributes_2() {
+    let cx = Cx::new(&["books"]).await;
+    let tx = cx.tx().await;
+    view(&tx, PAPERBACKS).await;
+    // `take`: `first` on a model without a key adds no order.
+    let taken = Paperback::query()
+        .first(&tx)
+        .await
+        .required()
+        .unwrap_or_else(|e| panic!("Paperback.take: {e}"));
+    check("L142", &attributes(&taken));
+}
+
+#[tokio::test]
+async fn view__test_does_not_have_a_primary_key() {
+    let _cx = Cx::new(&["books"]).await;
+    check("L147", &primary_key::<Paperback>());
+}
+
+#[tokio::test]
+async fn view__test_insert_record_populates_primary_key() {
+    // PostgreSQL only: SQLite views cannot be written.
+    if rails_skipped() {
+        return;
+    }
+    let cx = Cx::new(&["books"]).await;
+    let tx = cx.tx().await;
+    view(&tx, PRINTED_BOOKS).await;
+    let book = PrintedBook::new()
+        .name("Rails in Action")
+        .status(0)
+        .format("paperback")
+        .create(&tx)
+        .await
+        .unwrap_or_else(|e| panic!("PrintedBook.create!: {e}"));
+    check("L195", &book.id);
+    check("L196", &(book.id > 0));
+}
+
+#[tokio::test]
+async fn view__test_update_record_to_fail_view_conditions() {
+    if rails_skipped() {
+        return;
+    }
+    let cx = Cx::new(&["books"]).await;
+    let tx = cx.tx().await;
+    view(&tx, PRINTED_BOOKS).await;
+    let book = PrintedBook::query()
+        .first(&tx)
+        .await
+        .required()
+        .unwrap_or_else(|e| panic!("PrintedBook.first: {e}"));
+    let book = book
+        .change()
+        .format("ebook")
+        .update(&tx)
+        .await
+        .unwrap_or_else(|e| panic!("save!: {e}"));
+    check_err("L204", &book.reload(&tx).await);
+}

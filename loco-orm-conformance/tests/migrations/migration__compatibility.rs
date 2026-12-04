@@ -221,3 +221,60 @@ async fn migration__compatibility__test_change_table_with_polymorphic_reference_
             .await,
     );
 }
+
+#[tokio::test]
+async fn migration__compatibility__test_create_join_table_with_polymorphic_reference_uses_all_column_names_in_index(
+) {
+    let mut m = setup().await;
+    m.apply(|s| {
+        s.create_join_table("more", "testings", |t| {
+            t.morph("widget");
+            t.morph("gizmo");
+        });
+    })
+    .await
+    .unwrap_or_else(|e| panic!("create_join_table: {e}"));
+    // Index names differ (`idx_more_testings_widget_type_widget_id`); both are on
+    // the two columns, as in the `change_table` row.
+    check(
+        "L1077",
+        &m.catalog()
+            .index_exists("more_testings", &["widget_type", "widget_id"])
+            .await,
+    );
+    check(
+        "L1078",
+        &m.catalog()
+            .index_exists("more_testings", &["gizmo_type", "gizmo_id"])
+            .await,
+    );
+}
+
+#[tokio::test]
+async fn migration__compatibility__test_polymorphic_add_reference_uses_all_column_names_in_index() {
+    let mut m = setup().await;
+    // `add_reference :testings, :widget, polymorphic: true, index: true` is
+    // `add_morph`; Rails' reference columns accept NULL.
+    m.apply(|s| {
+        s.add_morph("testings", "widget", |r| {
+            r.null();
+        });
+        s.add_morph("testings", "gizmo", |r| {
+            r.null();
+        });
+    })
+    .await
+    .unwrap_or_else(|e| panic!("add_morph: {e}"));
+    check(
+        "L1093",
+        &m.catalog()
+            .index_exists("testings", &["widget_type", "widget_id"])
+            .await,
+    );
+    check(
+        "L1094",
+        &m.catalog()
+            .index_exists("testings", &["gizmo_type", "gizmo_id"])
+            .await,
+    );
+}

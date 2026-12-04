@@ -156,7 +156,14 @@ or `.uuid()` for the id column's type (Rails `type:`) and `.index(false)`. In
 `change_table`, `t.remove_morph("imageable")` with the same options removes the
 three, and reverses.
 On an existing table: `s.add_reference(table, name, ref_table)` and
-`s.remove_reference(table, name, ref_table)`.
+`s.remove_reference(table, name, ref_table)`; for a polymorphic reference (Rails
+`add_reference .., polymorphic: true`), `s.add_morph(table, name, |m| ..)` and
+`s.remove_morph(..)`, each one operation that inverts to the other. Its builder takes
+`m.null()`, `m.uuid()` or `m.string()` for the key type (default `bigint`),
+`m.type_default(v)` and `m.index(false)`. `s.add_timestamps(table)` and
+`s.remove_timestamps(table)` add or remove `created_at` and `updated_at` as one
+operation; `add_timestamps_with(table, |c| ..)` applies a modifier to both. §3.4 has
+an example of both.
 
 ### 3.4 Creating a join table
 
@@ -170,9 +177,44 @@ s.create_join_table("books", "tags", |t| {
 ```
 
 creates `books_tags` with two `bigint NOT NULL` columns, `book_id` and `tag_id`,
-as Rails does: no key, no foreign keys, and only the indexes the closure adds. A join
-table with a model of its own (`through`, `associations.md`) is an ordinary
-`create_table` with two `references` and a `primary_key`.
+as Rails does: no key, no foreign keys, and only the indexes the closure adds. The
+name is the two table names sorted and joined by `_`, with a shared prefix written
+once (`audio_artists` and `audio_musics` give `audio_artists_musics`).
+`s.drop_join_table("books", "tags", |t| ..)` is its inverse: in `change` it drops the
+table, and reverted it creates it again from the same arguments.
+
+Rails' `table_name:` and `column_options:` are methods on `s.join_table(a, b)`,
+which ends in `.create(..)` or `.drop(..)`. `.columns(|c| ..)` runs on both key
+columns: `c.null()`, `c.default(..)`, or a key type such as `c.uuid()`. With
+the timestamps and polymorphic reference of §3.3:
+
+```rust
+# use loco_orm::migrate::prelude::*;
+struct GuideJoinTables;
+impl Change for GuideJoinTables {
+    fn change(&self, s: &mut Schema) {
+        s.create_join_table("books", "authors", |_| {});
+        s.join_table("books", "tags")
+            .table_name("taggings")
+            .columns(|c| {
+                c.null();
+            })
+            .create(|t| {
+                t.index(["book_id", "tag_id"]).unique();
+            });
+        s.add_timestamps("books");
+        s.add_morph("books", "owner", |m| {
+            m.null();
+        });
+    }
+}
+```
+
+Each of the four calls is recorded as one operation (`create_join_table`,
+`create_join_table`, `add_timestamps`, `add_morph`; §4.4), so the migration rolls
+back without a `down`. A join table with a model of its own (`through`,
+`associations.md`) is an ordinary `create_table` with two `references` and a
+`primary_key`.
 
 ### 3.5 Column modifiers
 
@@ -391,7 +433,51 @@ A migration that only writes `up` is irreversible: its `down` is
 ### 4.3 Reverting previous migrations
 
 `s.revert(|s| …)` records the inverse of what the closure describes, so a later
-migration can undo an earlier one by repeating its body.
+migration can undo an earlier one by repeating its body. `s.revert_migration(&m)`
+does the same with the earlier migration itself (Rails `revert SomeMigration`): it
+records `m`'s `down`, and reverted it runs `m`'s `up`, so it works for `change` and
+`up`/`down` migrations alike.
+
+Inside `change`, three blocks choose what runs in each direction, so a migration
+with one data step does not have to become an `up`/`down` pair:
+
+- `s.reversible(|dir| { dir.up(|s| …); dir.down(|s| …); })` runs the `up` block
+  going up and the `down` block going down (Rails `reversible do |dir|`);
+- `s.up_only(|s| …)` runs going up and is skipped going down, for a backfill of a
+  column the same migration adds;
+- `s.revert` and `s.revert_migration` swap them like any other operation.
+
+```rust
+# use loco_orm::migrate::prelude::*;
+# struct AddPonies;
+# impl Change for AddPonies {
+#     fn change(&self, s: &mut Schema) {
+#         s.create_table("ponies", |t| {
+#             t.id();
+#         });
+#     }
+# }
+struct GuideBlocks;
+impl Change for GuideBlocks {
+    fn change(&self, s: &mut Schema) {
+        s.add_column("horses", "state", |c| {
+            c.string().null();
+        });
+        s.reversible(|dir| {
+            dir.up(|s| s.execute("UPDATE horses SET state = 'active'"));
+            dir.down(|s| s.execute("UPDATE horses SET name = state"));
+        });
+        s.up_only(|s| s.execute("UPDATE horses SET name = 'migrated'"));
+        s.revert_migration(&AddPonies);
+    }
+}
+```
+
+Going down it runs in reverse order: `ponies` is created again, the
+`up_only` block is skipped, `UPDATE horses SET name = state` runs, and `state` is
+removed. Each block is one recorded operation (`reversible`, `up_only`). The blocks
+record, they do not run: the closures are called when the migration is recorded,
+so they hold schema operations and SQL, not Rust code that reads rows.
 
 ### 4.4 Inspecting recorded operations
 
@@ -439,6 +525,8 @@ Every method returns the `Applied` migrations in the order they ran.
 |---|---|
 | `db:migrate` | `up()` |
 | `db:migrate VERSION=x` | `up_to(x)` / `down_to(x)` |
+| `db:migrate:up VERSION=x` / `db:migrate:down VERSION=x` | `run(x, Direction::Up)` / `run(x, Direction::Down)` |
+| `ActiveRecord::Migration.check_all_pending!` | `check_pending()` |
 | `db:rollback STEP=n` | `down(n)` |
 | `db:migrate:redo STEP=n` | `redo(n)` |
 | `db:migrate:reset` | `reset()`: drop every table, view and enum type, then `up()` |
@@ -446,6 +534,30 @@ Every method returns the `Applied` migrations in the order they ran.
 
 In a Loco app: `cargo loco db migrate`, `cargo loco db rollback`,
 `cargo loco db status`.
+
+The version given to `up_to`, `down_to` or `run` must be one of the migrations
+(`up_to` and `down_to` also take `0`, the empty schema): any other is
+`Error::UnknownMigrationVersion` and nothing runs. `run` applies or reverts that one
+migration whatever else is pending, and returns `None` when it is already in that
+state.
+
+To refuse to start on an old schema, as Rails' `CheckPending` does, call
+`check_pending()` at boot: it is `Error::PendingMigrations { versions }` while a
+migration in the code is not applied.
+
+```rust
+# use loco_orm::prelude::*;
+# use loco_orm::migrate::{Migrations, Migrator};
+# async fn boot(db: &Db, all: Migrations) -> Result<()> {
+match Migrator::new(db, all).check_pending().await {
+    Ok(()) => {}
+    Err(Error::PendingMigrations { versions }) => {
+        eprintln!("run `cargo loco db migrate` first: {versions:?} pending");
+    }
+    Err(other) => return Err(other),
+}
+# Ok(()) }
+```
 
 ### 5.1 Status and version control
 
@@ -477,6 +589,11 @@ if let Some(version) = migrator.current_version().await? {
 `Migrator::new(db, all).on_event(|e| …)` receives an `Event` for each step:
 `MigrationStarted`, `OperationStarted` (with the operation's description, such as
 `add_column books.pages`), `OperationFinished` and `MigrationFinished`.
+`OperationFinished` carries `statements`, how many SQL statements the operation
+sent, and `elapsed`, how long they took (Rails' `-> 0.0012s` line); the runner's own
+`schema_migrations` bookkeeping is not counted. A `create_table` whose references
+have `index(false)` is one statement on both dialects; each index adds one. For
+every statement the pool runs, bookkeeping included, use `Db::on_statement`.
 
 ### 5.3 Plans
 
@@ -550,7 +667,10 @@ and recreates its indexes and the views that read it, with foreign keys off; the
 it checks every foreign key before committing (a violation is
 `Error::ForeignKeyViolation` and nothing changes). The new definition comes from the
 migrations themselves, so a table changed by `execute()` cannot be rebuilt:
-`Error::Unsupported`.
+`Error::Unsupported`. Reverting a migration records only its `down`: the table it
+rebuilds is described by the earlier migrations and the inverse of each `down`
+operation, so `up` is never called on the way down unless a hand-written `down`
+contains an operation with no inverse.
 
 ## 9. Not covered
 

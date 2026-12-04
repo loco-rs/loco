@@ -54,7 +54,7 @@ note: required by a bound in `delete`
   |
   |     fn delete<E>(self, db: &E) -> impl Future<Output = Result<()>> + Send
   |        ------ required by a bound in this associated function
-  |     where
+...
   |         E: Executor + Suits<Self::Write>,
   |                       ^^^^^^^^^^^^^^^^^^ required by this bound in `Record::delete`
 
@@ -85,6 +85,6 @@ note: required by a bound in `delete`
   |
   |     fn delete<E>(self, db: &E) -> impl Future<Output = Result<()>> + Send
   |        ------ required by a bound in this associated function
-  |     where
+...
   |         E: Executor + Suits<Self::Write>,
   |                       ^^^^^^^^^^^^^^^^^^ required by this bound in `Record::delete`

@@ -8,7 +8,6 @@
 //! in `status` (`mig::current_version`). Each test runs on a scratch database.
 use loco_orm::migrate::{Applied, Direction, Migrations, Migrator, State, Status};
 use loco_orm_conformance::mig::{self, Mig, Step};
-use loco_orm_conformance::oracle::Dialect;
 use loco_orm_conformance::prelude::*;
 
 /// `sensors(count)`: migrations that do nothing but run.
@@ -247,8 +246,9 @@ async fn migrator__test_down_calls_down() {
     check("L274", &(0..3).all(|v| !went(&ran, v, Direction::Down)));
     check("L275", &mig::current_version(&migrator).await);
 
+    // `Migrator.new(:down, list)` with no target reverts every migration.
     let ran = migrator
-        .down_to(-1)
+        .down(u32::MAX)
         .await
         .unwrap_or_else(|e| panic!("down: {e}"));
     check("L284", &(0..3).all(|v| !went(&ran, v, Direction::Up)));
@@ -394,25 +394,15 @@ async fn migrator__test_get_all_versions() {
 
 #[tokio::test]
 async fn migrator__test_migrator_with_missing_version_numbers() {
-    // `up_to` of a version no migration has applies everything below it instead of
-    // raising `UnknownMigrationVersionError`.
-    if known_gap(Dialect::Sqlite, "up-to-unknown-version")
-        || known_gap(Dialect::Postgres, "up-to-unknown-version")
-    {
-        return;
-    }
     let m = Mig::new().await;
     let migrator = Migrator::new(m.db(), named(&[(1, "foo"), (2, "bar")]));
-    // `Migrator.new(:up, list, .., target).run` / `.migrate`: a target no
-    // migration has is `UnknownMigrationVersionError`.
-    let results = [
-        ("L66", migrator.up_to(3).await),
-        ("L71", migrator.up_to(-1).await),
-        ("L76", migrator.up_to(0).await),
-        ("L81", migrator.up_to(3).await),
-        ("L86", migrator.up_to(-1).await),
-    ];
-    for (key, result) in results {
-        check_err(key, &result);
+    // `Migrator.new(:up, list, .., target).run` is `Migrator::run`: a target no
+    // migration has, 0 included, is `UnknownMigrationVersionError`.
+    for (key, target) in [("L66", 3), ("L71", -1), ("L76", 0)] {
+        check_err(key, &migrator.run(target, Direction::Up).await);
+    }
+    // `.migrate` is `up_to`: 0 would be valid there, 3 and -1 are not.
+    for (key, target) in [("L81", 3), ("L86", -1)] {
+        check_err(key, &migrator.up_to(target).await);
     }
 }

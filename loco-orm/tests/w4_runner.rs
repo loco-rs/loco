@@ -416,7 +416,9 @@ async fn events_in_order() {
                     index,
                     description,
                 } => format!("op {version} {index} {description}"),
-                Event::OperationFinished { version, index } => format!("done {version} {index}"),
+                Event::OperationFinished { version, index, .. } => {
+                    format!("done {version} {index}")
+                }
                 _ => "other".to_owned(),
             };
             log.lock().unwrap().push(line);

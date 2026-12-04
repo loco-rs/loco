@@ -300,6 +300,41 @@ async fn migration__test_instance_based_migration_up() {
     check("L585", &down.load(Ordering::SeqCst));
 }
 
+#[tokio::test]
+async fn migration__test_instance_based_migration_down() {
+    let m = Mig::new().await;
+    let (up, down) = (
+        Arc::new(AtomicBool::new(false)),
+        Arc::new(AtomicBool::new(false)),
+    );
+    let migrator = Migrator::new(
+        m.db(),
+        Migrations::new().add(
+            1,
+            "mock",
+            Mock {
+                went_up: up.clone(),
+                went_down: down.clone(),
+            },
+        ),
+    );
+    // `migrate :down` runs `down` of a migration Rails does not track; the runner
+    // reverts only an applied one, so apply it first and forget that it went up.
+    migrator
+        .up()
+        .await
+        .unwrap_or_else(|e| panic!("setup up: {e}"));
+    up.store(false, Ordering::SeqCst);
+    check("L590", &up.load(Ordering::SeqCst));
+    check("L591", &down.load(Ordering::SeqCst));
+    migrator
+        .down(1)
+        .await
+        .unwrap_or_else(|e| panic!("migrate :down: {e}"));
+    check("L594", &up.load(Ordering::SeqCst));
+    check("L595", &down.load(Ordering::SeqCst));
+}
+
 /// `add_column "people", "last_name"` followed by `raise "Something broke"`.
 fn breaks_after_add() -> Step {
     Step::new(|s| {

@@ -5,10 +5,10 @@
 //! foreign key and an index (D76.3); Rails' default of no foreign key is
 //! `.foreign_key(false)`. `connection.foreign_keys` is a raw catalog read.
 //!
-//! Not ported (GAPS-PP): `foreign_keys_can_be_created_in_one_query_when_index_is_not_added`
-//! counts statements, which loco-orm does not expose; the two `deferrable:
-//! :immediate` rows, because there is no `DEFERRABLE INITIALLY IMMEDIATE`; the
-//! two polymorphic `foreign_key: true` rows are compile-fail cases
+//! `assert_queries_count` is the operation's statement count from
+//! `Event::OperationFinished` (`Mig::apply_counted`).
+//!
+//! The two polymorphic `foreign_key: true` rows are compile-fail cases
 //! (`tests/ui/mig_migration__references_foreign_key__*`).
 use crate::catx;
 use loco_orm_conformance::mig::{Mig, Sym};
@@ -63,6 +63,25 @@ async fn migration__references_foreign_key__test_foreign_keys_can_be_created_wit
     let fk = fks.first();
     check("L25", &fk.map(|f| f.from_table.clone()));
     check("L26", &fk.map(|f| f.to_table.clone()));
+}
+
+#[tokio::test]
+async fn migration__references_foreign_key__test_foreign_keys_can_be_created_in_one_query_when_index_is_not_added(
+) {
+    let mut m = setup().await;
+    let counts = m
+        .apply_counted(|s| {
+            s.create_table("testings", |t| {
+                t.id();
+                t.references("testing_parent_id", "testing_parents")
+                    .null()
+                    .index(false);
+            });
+        })
+        .await
+        .unwrap_or_else(|e| panic!("create_table: {e}"));
+    // One operation: `assert_queries_count(1)` is its statement count.
+    check("L38", &counts.iter().sum::<u32>());
 }
 
 #[tokio::test]

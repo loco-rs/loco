@@ -133,8 +133,8 @@ reports drift instead.
 | `#[model(table = "CUSTMAST")]` | exact table name, always quoted | snake_case plural |
 | `#[model(schema = "audit")]` | schema-qualified table (PostgreSQL schema); SQLite: `Unsupported` | none |
 | `#[model(key = (resource_id, slot_start))]` | composite primary key, 2–4 fields | the field named `id`, or the `#[key]` field |
-| `#[model(key = none)]` | table without a primary key: implements `Model` and `Writable`, not `Keyed` | |
-| `#[model(view)]` | read-only view: implements `Model` only | |
+| `#[model(key = none)]` | table without a primary key: implements `Model` and `Writable`, not `Keyed`; a field named `id` is a plain column; `has_many` / `has_one` are refused | |
+| `#[model(view)]` | read-only view: implements `Model`, and `Keyed` only when a field is marked `#[key]` (a view never assumes `id`, as Rails' views); never `Writable`, so `new`, `insert_many`, setters, `change`, `update_all`, `delete_all` and `delete` do not compile | |
 | `#[model(hooks)]` | the application provides `impl Hooks for M` (§6.9) | generated empty impl |
 | `#[model(validate = path::to::fn)]` | model-level validation `fn(&Validator<M>) -> ()` (§6.8) | none |
 | `#[belongs_to(..)]`, `#[has_one(..)]`, `#[has_many(..)]` | relations, §5.1; must follow `#[model]` | |
@@ -2098,7 +2098,7 @@ model it once described has changed or gone. Models are not importable from
 | Operation | Inverse |
 |---|---|
 | `create_table(name, \|t\| …)` | `drop_table` |
-| `create_join_table(a, b, \|t\| …)` | `drop_table` |
+| `create_join_table(a, b, \|t\| …)` / `drop_join_table(a, b, \|t\| …)` | each other; `join_table(a, b).table_name(n).columns(\|c\| …)` then `.create(\|t\| …)` / `.drop(\|t\| …)` sets the name and the two key columns (null, default, key type). The default name is Rails': the sorted names joined by `_`, a shared prefix written once (`audio_artists` + `audio_musics` → `audio_artists_musics`); the keys are `<singular>_id bigint NOT NULL`, unindexed |
 | `drop_table(name)` | none → `Irreversible`; `drop_table_with(name, \|t\| …)` is reversible |
 | `rename_table(from, to)` | swapped |
 | `add_column(table, name, \|c\| …)` | `remove_column` |
@@ -2111,6 +2111,8 @@ model it once described has changed or gone. Models are not importable from
 | `add_foreign_key(table, cols, ref_table, ref_cols)` / `remove_foreign_key(..)` | each other |
 | `add_foreign_key_to(table, ref_table)` / `remove_foreign_key_to(..)` | each other (columns inferred, §10.3) |
 | `add_reference(table, name, ref_table)` / `remove_reference(..)` | each other (column + index + foreign key) |
+| `add_morph(table, name, \|r\| …)` / `remove_morph(..)` | each other (`<name>_type` string + `<name>_id` + index on both; `r.uuid()` / `r.string()` key, `r.null()`, `r.type_default(v)`, `r.index(false)`) — Rails `add_reference polymorphic: true` |
+| `add_timestamps(table)` / `remove_timestamps(table)` | each other (`created_at` + `updated_at`, `timestamptz NOT NULL`); `_with(table, \|c\| …)` applies the closure to both columns |
 | `add_check(table, name, sql)` / `remove_check(table, name, sql)` | each other; `remove_check_if_exists(..)` skips a missing one |
 | `create_enum(name, values)` / `drop_enum(name, values)` | each other |
 | `add_enum_value(name, value)` | none (PostgreSQL cannot remove one) |
@@ -2118,6 +2120,10 @@ model it once described has changed or gone. Models are not importable from
 | `execute(sql)` | none; `execute_with_down(up_sql, down_sql)` is reversible |
 | `run(step)` — an async data step given a `&Transaction` | none; `run_with_down(up, down)` — not provided yet (deferred: migration-data-steps, D72.2); today a data step is `execute` / `execute_with_down` or an `up`/`down` pair |
 | `on(Dialect, \|s\| …)` | the block's inverse; for the rare dialect-specific step |
+| `reversible(\|dir\| { dir.up(\|s\| …); dir.down(\|s\| …) })` | the two blocks swapped; one operation (`RecordedOp::Reversible { up, down }`) |
+| `up_only(\|s\| …)` | nothing (a data backfill that runs going up only) |
+| `revert(\|s\| …)` | the block itself; nests |
+| `revert_migration(&m)` | `m`'s `up`; records `m`'s `down`, one operation each when they all invert, else one `Reversible` of `m.down` and `m.up` |
 
 Running `down` on a migration with a non-invertible operation fails **before any
 statement** with `Error::Irreversible { version, operation }`. `operation` is the
@@ -2132,9 +2138,15 @@ direction) -> Result<Vec<RecordedOp>>` list the same operations with their argum
 variant per row of the table above (`RenameTable { from, to }`,
 `AddIndex(IndexSpec)`, `AddReference(ReferenceSpec)`, `ChangeNull { table, column,
 null, backfill }`, …) plus `Irreversible(Box<RecordedOp>)` for an operation recorded
-inside `revert` that has no inverse and `UpOnly` for a migration with only `up`. The
+inside `revert` that has no inverse and `UpOnly` for a migration with only `up`;
+`reversible` is `Reversible { up, down }` and `up_only` is `UpOnlyBlock(ops)`. A block
+is one operation whose steps are its up block's: an operation with no inverse in the
+up block fails it going up, one in the down block going down, and `on(..)` inside a
+block is `Error::Configuration` (put the block inside `on`). The
 arguments are plain data (`TableSpec`, `ColumnSpec` with a `ColumnType`, `IndexSpec`,
-`ForeignKeySpec`, `CheckSpec`); `RecordedOp::verb()` is the description's first word.
+`ForeignKeySpec`, `CheckSpec`) and carry the builder options: `IndexSpec::if_exists`,
+`ForeignKeySpec::{deferrable, initially_immediate, validate, if_exists}`;
+`RecordedOp::verb()` is the description's first word.
 It returns a `Vec`, not a slice, because builders are resolved when it is called.
 
 `change_table` also takes `t.change(name, |c| …)` (with `.from`), `t.change_default(name,
@@ -2259,6 +2271,8 @@ impl<'a> Migrator<'a> {
     pub async fn up_to(&self, version: i64) -> Result<Vec<Applied>>;
     pub async fn down(&self, steps: u32) -> Result<Vec<Applied>>;
     pub async fn down_to(&self, version: i64) -> Result<Vec<Applied>>;
+    pub async fn run(&self, version: i64, direction: Direction) -> Result<Option<Applied>>;  // one migration (Rails db:migrate:up/down VERSION=x)
+    pub async fn check_pending(&self) -> Result<()>;           // Error::PendingMigrations { versions } (Rails check_all_pending!)
     pub async fn redo(&self, steps: u32) -> Result<Vec<Applied>>;      // down then up
     pub async fn reset(&self) -> Result<Vec<Applied>>;         // drop every table, view and enum type in the current schema, then up (D72.4)
     pub async fn status(&self) -> Result<Vec<Status>>;
@@ -2272,7 +2286,7 @@ pub enum Event {
     MigrationStarted { version: i64, name: String, direction: Direction },
     MigrationFinished(Applied),
     OperationStarted { version: i64, index: u32, description: String },
-    OperationFinished { version: i64, index: u32 },
+    OperationFinished { version: i64, index: u32, statements: u32, elapsed: Duration },  // statements the operation sent, bookkeeping excluded (R2)
 }
 pub struct Status { pub version: i64, pub name: String, pub state: State, pub applied_at: Option<Timestamp> }
 pub enum State { Pending, Applied, Dirty, Missing }     // Missing: recorded in the database, absent from the code
@@ -2304,8 +2318,16 @@ pub struct Applied { pub version: i64, pub name: String, pub direction: Directio
   `partial-reported` outcome is exactly this report.
 - **Order.** Pending migrations run in version order even when an older version was
   merged late (as Rails). `State::Missing` does not block `up`. Versions need not be
-  contiguous: `up_to(v)`/`down_to(v)` take any `v`, applying every version ≤ `v` and
-  reverting every version > `v` (Rails, D68.6).
+  contiguous: `up_to(v)`/`down_to(v)` apply every version ≤ `v` and revert every
+  version > `v` (Rails, D68.6). `v` must be `0` (the empty schema) or a version in the
+  code; any other is `Error::UnknownMigrationVersion { version }` before the lock is
+  taken (Rails `invalid_target?`). `run(v, direction)` runs that one migration
+  whatever else is pending, `Ok(None)` when it is already in that state; a version not
+  in the code, `0` included, is `UnknownMigrationVersion` (Rails `Migrator#run`).
+- **Pending check.** `check_pending()` is `Ok(())` when every migration in the code is
+  applied and `Error::PendingMigrations { versions }` (ascending) otherwise; a dirty
+  row is `MigrationDirty`. An app calls it at boot (Rails `check_all_pending!`, the
+  `CheckPending` middleware).
 - **Multiple databases.** A `Migrator` is bound to one `Db` and one `Migrations`
   list; an app with two databases has two directories and two migrators.
 - **Callbacks.** `Migrator::on_event(|e: &Event| …)` reports start/finish of each
@@ -2341,7 +2363,13 @@ while the old table is dropped), only for a migration that contains a rebuild, a
 `PRAGMA foreign_key_check` runs before `COMMIT`: any violation is
 `Error::ForeignKeyViolation` and the migration rolls back (D72.5). The new definition
 comes from **replaying the recorded operations of all earlier migrations**
-(operations are data), not from parsing `sqlite_master`. A table whose shape was
+(operations are data), not from parsing `sqlite_master`. Reverting a migration
+records only its `down` (Rails never runs `up` to go down): the state its `up` left
+is the catalog before it plus the inverse of each `down` operation, applied in
+reverse order. Only a hand-written `down` with an operation that has no inverse
+(`execute`, `drop_table`) falls back to recording `up` for the catalog. PostgreSQL
+needs no catalog, and neither does a migration without statements, so nothing else is
+recorded there. A table whose shape was
 changed by `execute(sql)` (an `ALTER`, `CREATE` or `DROP` naming it) cannot be
 rebuilt this way: the operation fails with `Error::Unsupported { feature: "rebuilding
 a SQLite table changed by execute()", .. }` before any statement; `feature` is a
@@ -2470,13 +2498,13 @@ Eloquent (and the Rust framework modelled on it, `research/orm-eval/laravel/REPO
 
 | AR | Loco |
 |---|---|
-| `create_table`, `drop_table`, `rename_table`, `create_join_table` | same names on `Schema` |
+| `create_table`, `drop_table`, `rename_table`, `create_join_table`, `drop_join_table`, `add_timestamps`, `remove_timestamps` | same names on `Schema` (`table_name:` / `column_options:` are `join_table(a, b).table_name(..).columns(..)`) |
 | `add_column`, `remove_column`, `rename_column`, `change_column`, `change_column_null`, `change_column_default` | `add_column`, `remove_column`, `rename_column`, `change_column`, `change_null`, `change_default` |
 | `add_index`, `remove_index` | same |
-| `add_reference`, `remove_reference`, `add_foreign_key`, `remove_foreign_key` | same |
+| `add_reference`, `remove_reference`, `add_foreign_key`, `remove_foreign_key` | same; `polymorphic: true` is `add_morph` / `remove_morph` |
 | `add_check_constraint`, `remove_check_constraint` | `add_check`, `remove_check` |
 | `create_enum`, `drop_enum`, `add_enum_value` | same |
-| `execute`, `reversible`, `revert` | `execute`, `execute_with_down`, `revert` |
+| `execute`, `reversible`, `up_only`, `revert`, `revert SomeMigration` | `execute`, `execute_with_down`, `reversible`, `up_only`, `revert`, `revert_migration(&SomeMigration)` |
 | `db:migrate`, `db:rollback`, `db:migrate:status`, `db:migrate:redo`, `db:reset` | `Migrator::up`, `down`, `status`, `redo`, `reset` |
 | `schema.rb`, `db:schema:load` | not provided yet (deferred: schema-dump, D67); today `reset` replays the migrations |
 

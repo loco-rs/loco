@@ -71,9 +71,14 @@ pub enum Event {
         index: u32,
         description: String,
     },
+    /// One operation ran: `statements` is how many SQL statements it sent (Rails'
+    /// `assert_queries_count` around a schema call), `elapsed` how long they took
+    /// (Rails' `-> 0.0012s` line). Bookkeeping of `schema_migrations` is not counted.
     OperationFinished {
         version: i64,
         index: u32,
+        statements: u32,
+        elapsed: Duration,
     },
 }
 
@@ -447,8 +452,11 @@ impl<'a> Migrator<'a> {
             .await
     }
 
-    /// Apply every pending migration with a version ≤ `version`.
+    /// Apply every pending migration with a version ≤ `version`. `version` must be
+    /// `0` or a migration in the code, else `Error::UnknownMigrationVersion` (Rails
+    /// `db:migrate VERSION=x`).
     pub async fn up_to(&self, version: i64) -> Result<Vec<Applied>> {
+        self.target(version)?;
         self.with_session(async |s| self.up_in(s, version, None).await)
             .await
     }
@@ -459,10 +467,64 @@ impl<'a> Migrator<'a> {
             .await
     }
 
-    /// Revert every applied migration with a version > `version`.
+    /// Revert every applied migration with a version > `version`; `down_to(0)`
+    /// reverts them all. `version` must be `0` or a migration in the code, else
+    /// `Error::UnknownMigrationVersion`.
     pub async fn down_to(&self, version: i64) -> Result<Vec<Applied>> {
+        self.target(version)?;
         self.with_session(async |s| self.down_in(s, None, version).await)
             .await
+    }
+
+    /// Run one migration in one direction, whatever else is pending (Rails
+    /// `db:migrate:up VERSION=x` / `db:migrate:down VERSION=x`). `None` when it is
+    /// already in that state. A version that is not in the code, `0` included, is
+    /// `Error::UnknownMigrationVersion`.
+    pub async fn run(&self, version: i64, direction: Direction) -> Result<Option<Applied>> {
+        let entries = self.migrations.sorted()?;
+        let Some(entry) = entries.iter().find(|e| e.version == version) else {
+            return Err(Error::UnknownMigrationVersion { version });
+        };
+        self.with_session(async |s| {
+            let rows = s.rows().await?;
+            dirty_error(&rows)?;
+            if rows.contains_key(&version) == (direction == Direction::Up) {
+                return Ok(None);
+            }
+            self.run_entry(s, entry, direction).await
+        })
+        .await
+    }
+
+    /// `Error::PendingMigrations` when a migration in the code is not applied (Rails
+    /// `ActiveRecord::Migration.check_all_pending!`); a dirty row is
+    /// `Error::MigrationDirty`. Call it at boot to refuse to serve on an old schema.
+    pub async fn check_pending(&self) -> Result<()> {
+        let entries = self.migrations.sorted()?;
+        self.with_session(async |s| {
+            let rows = s.rows().await?;
+            dirty_error(&rows)?;
+            let versions: Vec<i64> = entries
+                .iter()
+                .map(|e| e.version)
+                .filter(|v| !rows.contains_key(v))
+                .collect();
+            if versions.is_empty() {
+                Ok(())
+            } else {
+                Err(Error::PendingMigrations { versions })
+            }
+        })
+        .await
+    }
+
+    /// Rails `invalid_target?`: a target is `0` or a version in the code.
+    fn target(&self, version: i64) -> Result<()> {
+        if version == 0 || self.migrations.contains(version) {
+            Ok(())
+        } else {
+            Err(Error::UnknownMigrationVersion { version })
+        }
     }
 
     /// Revert the last `steps` migrations, then apply them again.
@@ -573,12 +635,14 @@ impl<'a> Migrator<'a> {
     /// starts with a `-- <version> <name>` line.
     pub fn plan(&self, direction: Direction, dialect: Dialect) -> Result<Vec<String>> {
         let mut entries = self.migrations.sorted()?;
-        let mut catalog = if direction == Direction::Up {
+        let mut catalog = if direction == Direction::Up || dialect != Dialect::Sqlite {
             super::catalog::Catalog::default()
         } else {
-            entries.reverse();
             self.migrations.catalog_before(i64::MAX, true, dialect)?
         };
+        if direction == Direction::Down {
+            entries.reverse();
+        }
         let mut out = Vec::new();
         for entry in entries {
             let ops = entry.ops(direction, Some(dialect))?;
@@ -606,7 +670,7 @@ impl<'a> Migrator<'a> {
             {
                 continue;
             }
-            if let Some(applied) = self.run(s, entry, Direction::Up).await? {
+            if let Some(applied) = self.run_entry(s, entry, Direction::Up).await? {
                 out.push(applied);
             }
         }
@@ -634,7 +698,7 @@ impl<'a> Migrator<'a> {
                     "migration {version} is applied but not in the code; it cannot be reverted"
                 )));
             };
-            if let Some(applied) = self.run(s, entry, Direction::Down).await? {
+            if let Some(applied) = self.run_entry(s, entry, Direction::Down).await? {
                 out.push(applied);
             }
         }
@@ -642,7 +706,7 @@ impl<'a> Migrator<'a> {
     }
 
     /// Run one migration. `None` when another runner got there first.
-    async fn run(
+    async fn run_entry(
         &self,
         s: &Session,
         entry: &Entry,
@@ -651,9 +715,9 @@ impl<'a> Migrator<'a> {
         let dialect = s.dialect;
         // Irreversible, Unsupported and bad definitions fail here, before any statement.
         let ops = entry.ops(direction, Some(dialect))?;
-        let mut catalog =
-            self.migrations
-                .catalog_before(entry.version, direction == Direction::Down, dialect)?;
+        let mut catalog = self
+            .migrations
+            .catalog_for(entry, direction, &ops, dialect)?;
         let planned = plan_entry(entry, &ops, &mut catalog, dialect)?;
         let fk_off = dialect == Dialect::Sqlite && planned.iter().any(|p| p.rebuild);
         let started = Instant::now();
@@ -704,15 +768,19 @@ impl<'a> Migrator<'a> {
                 index,
                 description: op.description.clone(),
             });
+            let started = Instant::now();
             for sql in &op.statements {
                 s.execute(sql.as_str()).await?;
             }
+            let elapsed = started.elapsed();
             if dirty {
                 s.set_progress(entry.version, index + 1, true).await?;
             }
             self.emit(&Event::OperationFinished {
                 version: entry.version,
                 index,
+                statements: count(op.statements.len()),
+                elapsed,
             });
         }
         Ok(())
