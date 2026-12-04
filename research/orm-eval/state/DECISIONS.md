@@ -441,3 +441,13 @@ Ported 40 of the calculations `port` rows (about 125 remain; `finder_test` not s
 - `avg` stays `f64`, not Decimal (GAPS-PP `average-decimal`).
 - Harness: `grouped::map` renders a Ruby hash (inspect keys); `check_unordered` compares a collection as a set, for results the database orders freely (`assert_includes c.keys`); `result-type-cast` equivalences added for the SUM/AVG CAST on both dialects.
 - A Rails `assert_match` on SQL text is ported as the statement count (derived-table spelling differs): GAPS-PP `sql-text-match`.
+
+## D88 — Unit W2c: pool-wrapped hooked writes, isolated tests, residual locking and touch
+
+- D87 ruling built: `Suits<MultiStatement> for Db` via `Executor::__pool` and `WriteKind::MULTI`. A hooked (or touching) write on the pool opens its own transaction; on a `Connection` (no begin) it is still a compile error. SPEC §6.6/§6.9 and table row 10 reworded; ui probe `w2c_hooked_write_on_connection`.
+- `Cx::isolated` (conformance): a private database per test (Postgres clones the template and drops it on Drop; SQLite a fresh in-memory db). Used by the transaction-callback ports and `after_all_transactions_commit`.
+- Ported: callbacks 16 rows (transaction_callbacks), transactions `test_after_all_transactions_commit` (L41..L69), locking 4 rows. All fail under `ORACLE_PERTURB`.
+- Nullable `#[lock_version]` (`Option<int>`): NULL counts as 0. The WHERE uses `IS NULL`, the bump is `COALESCE(col,0)+1`, a create inserts 0, a loaded NULL reads `None`.
+- `#[belongs_to(.., touch)]` is a bare flag (`touch = 3` is an error). `Model::TOUCHES` makes the write multi-statement; `touch_parent` sets the parent's `updated_at` (and bumps its lock) in the child's transaction on create, a changing update, and delete. A moved key touches the old parent too. A no-op update touches nothing. `update_all`, `delete_all` and bulk writes do not touch.
+- Gaps (left): `no_touching` (ambient state, no counterpart by design), `touch_later`, `test_explicit_update_lock_column_raise_error` (no setter for the lock field), `invalidate!` rows (L75/L77), increment/decrement/update_counters locking rows, non-integer lock rows, find_with_lock, destroy_dependents, not_preventing_writes rows; step 4 bulk porting of persistence/timestamp rows not done. GAPS-PP had no lines for these slugs, so none edited.
+- Owner review: (1) whether `no_touching` should exist as an explicit argument; (2) touch bumping the parent's lock; (3) `Db` wrapping hidden transactions for hooked writes.
