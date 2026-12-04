@@ -1,0 +1,1214 @@
+//! `associations/eager_test.rb`.
+//!
+//! `includes(:x)` / `preload(:x)` is `.with(Model::x)` (D61: one extra statement per level, never
+//! an implicit load), nested `includes(a: :b)` is `.with(A::a.with(B::b))`, and a
+//! `where("authors.name = ?")` / `references` on an eager-loaded table is a typed `.join(..)` plus
+//! `.filter(..)`. STI is not provided (R05), so rows over `SpecialPost` / `StiPost` / `Client`
+//! compare plain `posts` / `companies` rows. Rails' `loaded?` and `association(:x)` have no
+//! counterpart: a loaded accessor is a compile-time guarantee (R01).
+use crate::common::gap;
+use loco_orm_conformance::ar::assoc::{Author, Comment, Post};
+use loco_orm_conformance::prelude::*;
+
+/// `fixtures :posts, :comments, :authors, :categories, :companies, :accounts, :tags, :taggings,
+/// :people, :readers, :categorizations, :owners, :pets, :jobs, :references, :developers,
+/// :projects, :developers_projects, ...` (`eager_test.rb:40`).
+const FIXTURES: &[&str] = &[
+    "posts",
+    "comments",
+    "authors",
+    "author_addresses",
+    "categories",
+    "companies",
+    "accounts",
+    "tags",
+    "taggings",
+    "people",
+    "readers",
+    "categorizations",
+    "owners",
+    "pets",
+    "jobs",
+    "references",
+    "developers",
+    "projects",
+    "developers_projects",
+];
+
+#[tokio::test]
+async fn associations__eager__test_loading_with_one_association() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let posts = Post::query().with(Post::comments).order_by(Post::id).all(&tx).await.unwrap();
+    let post = posts.iter().find(|p| *p.id.get() == 1).unwrap();
+    check("L73", &post.comments().len());
+    let by_title = Post::query()
+        .filter(Post::title.eq("Welcome to the weblog"))
+        .with(Post::comments)
+        .first(&tx)
+        .await
+        .unwrap()
+        .unwrap();
+    check("L77", &by_title.comments().len());
+}
+
+#[tokio::test]
+async fn associations__eager__test_duplicate_middle_objects() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let comments = Comment::query()
+        .filter(Comment::post_id.eq(Id::<Post>::new(1)))
+        .with(Comment::post.with(Post::author))
+        .all(&tx)
+        .await
+        .unwrap();
+    let (_, sql) = capture(async {
+        for c in &comments {
+            let _ = c.post().author().map(|a| a.name.clone());
+        }
+        Ok::<_, loco_orm::Error>(())
+    })
+    .await;
+    check("L264", &sql.statements.len());
+}
+
+#[tokio::test]
+async fn associations__eager__test_loading_from_an_association() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let david = Author::query().order_by(Author::id).first(&tx).await.unwrap().unwrap();
+    let posts = david.related(Author::posts).with(Post::comments).order_by(Post::id).all(&tx).await.unwrap();
+    check("L377", &posts[0].comments().len());
+}
+
+#[tokio::test]
+async fn associations__eager__test_loading_with_no_associations() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let post = Post::query().with(Post::author).find(Id::<Post>::new(3), &tx).await.unwrap();
+    check("L385", &post.author().map(|a| a.name.clone()));
+}
+
+#[tokio::test]
+async fn associations__eager__test_eager_association_loading_with_belongs_to() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let comments = Comment::query().with(Comment::post).order_by(Comment::id).all(&tx).await.unwrap();
+    check("L454", &comments.len());
+    let titles: Vec<String> = comments.iter().map(|c| c.post().title.clone()).collect();
+    check("L456", &titles);
+    check("L457", &titles);
+}
+
+async fn limited(db: &impl Executor, post_id: Option<i64>, limit: u64, offset: u64) -> (usize, Vec<i64>) {
+    let mut q = Comment::query().with(Comment::post).order_by(Comment::id).limit(limit);
+    if offset > 0 {
+        q = q.offset(offset);
+    }
+    if let Some(p) = post_id {
+        q = q.filter(Comment::post_id.eq(Id::<Post>::new(p)));
+    }
+    let comments = q.all(db).await.unwrap();
+    (comments.len(), comments.iter().map(|c| *c.id.get()).collect())
+}
+
+#[tokio::test]
+async fn associations__eager__test_eager_association_loading_with_belongs_to_and_limit() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let (n, ids) = limited(&tx, None, 5, 0).await;
+    check("L462", &n);
+    check("L463", &ids);
+}
+
+#[tokio::test]
+async fn associations__eager__test_eager_association_loading_with_belongs_to_and_limit_and_conditions() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let (n, ids) = limited(&tx, Some(4), 3, 0).await;
+    check("L468", &n);
+    check("L469", &ids);
+}
+
+#[tokio::test]
+async fn associations__eager__test_eager_association_loading_with_belongs_to_and_limit_and_offset() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let (n, ids) = limited(&tx, None, 3, 2).await;
+    check("L474", &n);
+    check("L475", &ids);
+}
+
+#[tokio::test]
+async fn associations__eager__test_eager_association_loading_with_belongs_to_and_limit_and_offset_and_conditions() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let (n, ids) = limited(&tx, Some(4), 3, 1).await;
+    check("L480", &n);
+    check("L481", &ids);
+}
+
+#[tokio::test]
+async fn associations__eager__test_eager_association_loading_with_belongs_to_and_limit_and_offset_and_conditions_array() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let (n, ids) = limited(&tx, Some(4), 3, 1).await;
+    check("L486", &n);
+    check("L487", &ids);
+}
+
+#[tokio::test]
+async fn associations__eager__test_eager_association_loading_with_belongs_to_and_conditions_hash() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let comments = Comment::query()
+        .join(Comment::post)
+        .filter(Post::id.eq(Id::<Post>::new(4)))
+        .with(Comment::post)
+        .order_by(Comment::id)
+        .limit(3)
+        .all(&tx)
+        .await
+        .unwrap();
+    check("L501", &comments.len());
+    check("L502", &comments.iter().map(|c| *c.id.get()).collect::<Vec<_>>());
+    let (_, sql) = capture(async {
+        let _ = comments[0].post();
+        Ok::<_, loco_orm::Error>(())
+    })
+    .await;
+    check("L503", &sql.statements.len());
+}
+
+#[tokio::test]
+async fn associations__eager__test_eager_with_has_many_and_limit() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let posts = Post::query()
+        .order_by(Post::id)
+        .with(Post::author)
+        .with(Post::comments)
+        .limit(2)
+        .all(&tx)
+        .await
+        .unwrap();
+    check("L684", &posts.len());
+    check("L685", &posts.iter().map(|p| p.comments().len()).sum::<usize>());
+}
+
+async fn hello_posts(db: &impl Executor) -> Vec<i64> {
+    let posts = Post::query()
+        .with(Post::author)
+        .with(Post::comments)
+        .filter(Post::body.eq("hello"))
+        .order_by(Post::id)
+        .limit(2)
+        .all(db)
+        .await
+        .unwrap();
+    posts.iter().map(|p| *p.id.get()).collect()
+}
+
+#[tokio::test]
+async fn associations__eager__test_eager_with_has_many_and_limit_and_conditions() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let ids = hello_posts(&tx).await;
+    check("L690", &ids.len());
+    check("L691", &ids);
+}
+
+#[tokio::test]
+async fn associations__eager__test_eager_with_has_many_and_limit_and_conditions_array() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let ids = hello_posts(&tx).await;
+    check("L696", &ids.len());
+    check("L697", &ids);
+}
+
+#[tokio::test]
+async fn associations__eager__test_eager_with_has_many_and_limit_and_conditions_array_on_the_eagers() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let q = || {
+        Post::query()
+            .join(Post::author)
+            .filter(Author::name.eq("David"))
+            .with(Post::author)
+            .with(Post::comments)
+            .limit(2)
+    };
+    let posts = q().all(&tx).await.unwrap();
+    check("L702", &posts.len());
+    check("L705", &q().count(&tx).await.unwrap());
+}
+
+#[tokio::test]
+async fn associations__eager__test_eager_with_has_many_and_limit_and_high_offset() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let posts = Post::query()
+        .join(Post::author)
+        .filter(Author::name.eq("David"))
+        .with(Post::author)
+        .with(Post::comments)
+        .limit(2)
+        .offset(10)
+        .all(&tx)
+        .await
+        .unwrap();
+    check("L710", &posts.len());
+}
+
+#[tokio::test]
+async fn associations__eager__test_count_eager_with_has_many_and_limit_and_high_offset() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let n = Post::query()
+        .join(Post::author)
+        .filter(Author::name.eq("David"))
+        .limit(2)
+        .offset(10)
+        .count(&tx)
+        .await
+        .unwrap();
+    check("L732", &n);
+}
+
+#[tokio::test]
+async fn associations__eager__test_eager_with_has_many_and_limit_with_no_results() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let posts = Post::query()
+        .with(Post::author)
+        .with(Post::comments)
+        .filter(Post::title.eq("magic forest"))
+        .limit(2)
+        .all(&tx)
+        .await
+        .unwrap();
+    check("L737", &posts.len());
+}
+
+#[tokio::test]
+async fn associations__eager__test_deep_preload() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let post = Post::query()
+        .with(Post::author.with(Author::posts))
+        .with(Post::comments.with(Comment::post))
+        .order_by(Post::id)
+        .first(&tx)
+        .await
+        .unwrap()
+        .unwrap();
+    check("L1430", &!post.author().unwrap().posts().is_empty());
+    check("L1431", &(post.comments().first().unwrap().post().id == post.id));
+}
+
+// ---- known gaps: the port stops on the row of GAPS-PP.md named by the slug ----
+
+#[tokio::test]
+async fn associations__eager__test_preloading_too_many_ids() {
+    // Rails L42: assoc-fixture-models
+    if gap("assoc-fixture-models") {
+        return;
+    }
+}
+
+#[tokio::test]
+async fn associations__eager__test_eager_loading_too_many_ids() {
+    // Rails L46: eager-load-join
+    if gap("eager-load-join") {
+        return;
+    }
+}
+
+#[tokio::test]
+async fn associations__eager__test_eager_with_has_one_through_join_model_with_conditions_on_the_through() {
+    // Rails L59: assoc-fixture-models
+    if gap("assoc-fixture-models") {
+        return;
+    }
+}
+
+#[tokio::test]
+async fn associations__eager__test_loading_with_one_association_with_non_preload() {
+    // Rails L85: eager-load-join
+    if gap("eager-load-join") {
+        return;
+    }
+}
+
+#[tokio::test]
+async fn associations__eager__test_loading_conditions_with_or() {
+    // Rails L91: raw-sql-fragment
+    if gap("raw-sql-fragment") {
+        return;
+    }
+}
+
+#[tokio::test]
+async fn associations__eager__test_loading_polymorphic_association_with_mixed_table_conditions() {
+    // Rails L100: assoc-fixture-models
+    if gap("assoc-fixture-models") {
+        return;
+    }
+}
+
+#[tokio::test]
+async fn associations__eager__test_loading_with_scope_including_joins() {
+    // Rails L122: assoc-fixture-models
+    if gap("assoc-fixture-models") {
+        return;
+    }
+}
+
+#[tokio::test]
+async fn associations__eager__test_loading_association_with_same_table_joins() {
+    // Rails L136: assoc-fixture-models
+    if gap("assoc-fixture-models") {
+        return;
+    }
+}
+
+#[tokio::test]
+async fn associations__eager__test_loading_association_with_intersection_joins() {
+    // Rails L152: assoc-fixture-models
+    if gap("assoc-fixture-models") {
+        return;
+    }
+}
+
+#[tokio::test]
+async fn associations__eager__test_with_ordering() {
+    // Rails L187: assoc-fixture-models
+    if gap("assoc-fixture-models") {
+        return;
+    }
+}
+
+#[tokio::test]
+async fn associations__eager__test_has_many_through_with_order() {
+    // Rails L196: assoc-fixture-models
+    if gap("assoc-fixture-models") {
+        return;
+    }
+}
+
+#[tokio::test]
+async fn associations__eager__test_eager_loaded_has_one_association_with_references_does_not_run_additional_queries() {
+    // Rails L202: eager-load-join
+    if gap("eager-load-join") {
+        return;
+    }
+}
+
+#[tokio::test]
+async fn associations__eager__test_eager_loaded_has_one_association_without_primary_key() {
+    // Rails L209: eager-load-join
+    if gap("eager-load-join") {
+        return;
+    }
+}
+
+#[tokio::test]
+async fn associations__eager__test_eager_loaded_has_many_association_without_primary_key() {
+    // Rails L219: eager-load-join
+    if gap("eager-load-join") {
+        return;
+    }
+}
+
+#[tokio::test]
+async fn associations__eager__test_type_cast_in_where_references_association_name() {
+    // Rails L230: raw-sql-fragment
+    if gap("raw-sql-fragment") {
+        return;
+    }
+}
+
+#[tokio::test]
+async fn associations__eager__test_attribute_alias_in_where_references_association_name() {
+    // Rails L240: raw-sql-fragment
+    if gap("raw-sql-fragment") {
+        return;
+    }
+}
+
+#[tokio::test]
+async fn associations__eager__test_loading_with_multiple_associations() {
+    // Rails L255: assoc-fixture-models
+    if gap("assoc-fixture-models") {
+        return;
+    }
+}
+
+#[tokio::test]
+async fn associations__eager__test_including_duplicate_objects_from_belongs_to() {
+    // Rails L269: assoc-fixture-models
+    if gap("assoc-fixture-models") {
+        return;
+    }
+}
+
+#[tokio::test]
+async fn associations__eager__test_including_duplicate_objects_from_has_many() {
+    // Rails L282: assoc-fixture-models
+    if gap("assoc-fixture-models") {
+        return;
+    }
+}
+
+#[tokio::test]
+async fn associations__eager__test_associations_loaded_for_all_records() {
+    // Rails L295: collection-proxy
+    if gap("collection-proxy") {
+        return;
+    }
+}
+
+#[tokio::test]
+async fn associations__eager__test_finding_with_includes_on_has_many_association_with_same_include_includes_only_once() {
+    // Rails L305: assoc-fixture-models
+    if gap("assoc-fixture-models") {
+        return;
+    }
+}
+
+#[tokio::test]
+async fn associations__eager__test_finding_with_includes_on_has_one_association_with_same_include_includes_only_once() {
+    // Rails L314: assoc-fixture-models
+    if gap("assoc-fixture-models") {
+        return;
+    }
+}
+
+#[tokio::test]
+async fn associations__eager__test_finding_with_includes_on_belongs_to_association_with_same_include_includes_only_once() {
+    // Rails L325: assoc-fixture-models
+    if gap("assoc-fixture-models") {
+        return;
+    }
+}
+
+#[tokio::test]
+async fn associations__eager__test_finding_with_includes_on_null_belongs_to_association_with_same_include_includes_only_once() {
+    // Rails L336: assoc-fixture-models
+    if gap("assoc-fixture-models") {
+        return;
+    }
+}
+
+#[tokio::test]
+async fn associations__eager__test_finding_with_includes_on_null_composite_belongs_to_association_includes_only_once() {
+    // Rails L346: assoc-fixture-models
+    if gap("assoc-fixture-models") {
+        return;
+    }
+}
+
+#[tokio::test]
+async fn associations__eager__test_finding_with_includes_on_null_belongs_to_polymorphic_association() {
+    // Rails L355: assoc-fixture-models
+    if gap("assoc-fixture-models") {
+        return;
+    }
+}
+
+#[tokio::test]
+async fn associations__eager__test_finding_with_includes_on_empty_polymorphic_type_column() {
+    // Rails L364: assoc-fixture-models
+    if gap("assoc-fixture-models") {
+        return;
+    }
+}
+
+#[tokio::test]
+async fn associations__eager__test_loading_from_an_association_that_has_a_hash_of_conditions() {
+    // Rails L380: assoc-fixture-models
+    if gap("assoc-fixture-models") {
+        return;
+    }
+}
+
+#[tokio::test]
+async fn associations__eager__test_three_level_nested_preloading_does_not_raise_exception_when_association_does_not_exist() {
+    // Rails L395: assoc-fixture-models
+    if gap("assoc-fixture-models") {
+        return;
+    }
+}
+
+#[tokio::test]
+async fn associations__eager__test_nested_loading_through_has_one_association() {
+    // Rails L403: assoc-fixture-models
+    if gap("assoc-fixture-models") {
+        return;
+    }
+}
+
+#[tokio::test]
+async fn associations__eager__test_nested_loading_through_has_one_association_with_order() {
+    // Rails L408: assoc-fixture-models
+    if gap("assoc-fixture-models") {
+        return;
+    }
+}
+
+#[tokio::test]
+async fn associations__eager__test_nested_loading_through_has_one_association_with_order_on_association() {
+    // Rails L413: assoc-fixture-models
+    if gap("assoc-fixture-models") {
+        return;
+    }
+}
+
+#[tokio::test]
+async fn associations__eager__test_nested_loading_through_has_one_association_with_order_on_nested_association() {
+    // Rails L418: assoc-fixture-models
+    if gap("assoc-fixture-models") {
+        return;
+    }
+}
+
+#[tokio::test]
+async fn associations__eager__test_nested_loading_through_has_one_association_with_conditions() {
+    // Rails L423: assoc-fixture-models
+    if gap("assoc-fixture-models") {
+        return;
+    }
+}
+
+#[tokio::test]
+async fn associations__eager__test_nested_loading_through_has_one_association_with_conditions_on_association() {
+    // Rails L431: assoc-fixture-models
+    if gap("assoc-fixture-models") {
+        return;
+    }
+}
+
+#[tokio::test]
+async fn associations__eager__test_nested_loading_through_has_one_association_with_conditions_on_nested_association() {
+    // Rails L439: assoc-fixture-models
+    if gap("assoc-fixture-models") {
+        return;
+    }
+}
+
+#[tokio::test]
+async fn associations__eager__test_eager_association_loading_with_belongs_to_and_foreign_keys() {
+    // Rails L447: assoc-fixture-models
+    if gap("assoc-fixture-models") {
+        return;
+    }
+}
+
+#[tokio::test]
+async fn associations__eager__test_eager_association_loading_with_belongs_to_and_limit_and_multiple_associations() {
+    // Rails L526: assoc-fixture-models
+    if gap("assoc-fixture-models") {
+        return;
+    }
+}
+
+#[tokio::test]
+async fn associations__eager__test_eager_association_loading_with_belongs_to_and_limit_and_offset_and_multiple_associations() {
+    // Rails L532: assoc-fixture-models
+    if gap("assoc-fixture-models") {
+        return;
+    }
+}
+
+#[tokio::test]
+async fn associations__eager__test_eager_association_loading_with_belongs_to_inferred_foreign_key_from_association_name() {
+    // Rails L538: assoc-fixture-models
+    if gap("assoc-fixture-models") {
+        return;
+    }
+}
+
+#[tokio::test]
+async fn associations__eager__test_eager_load_belongs_to_quotes_table_and_column_names() {
+    // Rails L543: raw-sql-fragment
+    if gap("raw-sql-fragment") {
+        return;
+    }
+}
+
+#[tokio::test]
+async fn associations__eager__test_eager_load_has_one_quotes_table_and_column_names() {
+    // Rails L549: raw-sql-fragment
+    if gap("raw-sql-fragment") {
+        return;
+    }
+}
+
+#[tokio::test]
+async fn associations__eager__test_eager_load_has_many_quotes_table_and_column_names() {
+    // Rails L555: raw-sql-fragment
+    if gap("raw-sql-fragment") {
+        return;
+    }
+}
+
+#[tokio::test]
+async fn associations__eager__test_eager_load_has_many_through_quotes_table_and_column_names() {
+    // Rails L561: eager-load-join
+    if gap("eager-load-join") {
+        return;
+    }
+}
+
+#[tokio::test]
+async fn associations__eager__test_eager_load_has_many_with_string_keys() {
+    // Rails L567: eager-load-join
+    if gap("eager-load-join") {
+        return;
+    }
+}
+
+#[tokio::test]
+async fn associations__eager__test_string_id_column_joins() {
+    // Rails L573: assoc-fixture-models
+    if gap("assoc-fixture-models") {
+        return;
+    }
+}
+
+#[tokio::test]
+async fn associations__eager__test_eager_load_has_many_through_with_string_keys() {
+    // Rails L585: eager-load-join
+    if gap("eager-load-join") {
+        return;
+    }
+}
+
+#[tokio::test]
+async fn associations__eager__test_eager_load_belongs_to_with_string_keys() {
+    // Rails L591: eager-load-join
+    if gap("eager-load-join") {
+        return;
+    }
+}
+
+#[tokio::test]
+async fn associations__eager__test_eager_with_has_many_through() {
+    // Rails L602: assoc-fixture-models
+    if gap("assoc-fixture-models") {
+        return;
+    }
+}
+
+#[tokio::test]
+async fn associations__eager__test_eager_with_has_many_through_a_belongs_to_association() {
+    // Rails L611: assoc-fixture-models
+    if gap("assoc-fixture-models") {
+        return;
+    }
+}
+
+#[tokio::test]
+async fn associations__eager__test_eager_with_has_many_through_join_model_with_conditions() {
+    // Rails L653: assoc-fixture-models
+    if gap("assoc-fixture-models") {
+        return;
+    }
+}
+
+#[tokio::test]
+async fn associations__eager__test_eager_with_has_many_through_join_model_with_conditions_on_top_level() {
+    // Rails L659: assoc-fixture-models
+    if gap("assoc-fixture-models") {
+        return;
+    }
+}
+
+#[tokio::test]
+async fn associations__eager__test_eager_with_has_many_through_join_model_with_include() {
+    // Rails L663: assoc-fixture-models
+    if gap("assoc-fixture-models") {
+        return;
+    }
+}
+
+#[tokio::test]
+async fn associations__eager__test_eager_with_has_many_through_with_conditions_join_model_with_include() {
+    // Rails L670: assoc-fixture-models
+    if gap("assoc-fixture-models") {
+        return;
+    }
+}
+
+#[tokio::test]
+async fn associations__eager__test_eager_with_has_many_and_limit_and_high_offset_and_multiple_array_conditions() {
+    // Rails L713: eager-load-join
+    if gap("eager-load-join") {
+        return;
+    }
+}
+
+#[tokio::test]
+async fn associations__eager__test_eager_with_has_many_and_limit_and_high_offset_and_multiple_hash_conditions() {
+    // Rails L722: eager-load-join
+    if gap("eager-load-join") {
+        return;
+    }
+}
+
+#[tokio::test]
+async fn associations__eager__test_eager_count_performed_on_a_has_many_association_with_multi_table_conditional() {
+    // Rails L740: assoc-fixture-models
+    if gap("assoc-fixture-models") {
+        return;
+    }
+}
+
+#[tokio::test]
+async fn associations__eager__test_eager_count_performed_on_a_has_many_through_association_with_multi_table_conditional() {
+    // Rails L746: assoc-fixture-models
+    if gap("assoc-fixture-models") {
+        return;
+    }
+}
+
+#[tokio::test]
+async fn associations__eager__test_eager_with_has_many_and_limit_and_conditions_on_the_eagers() {
+    // Rails L778: assoc-fixture-models
+    if gap("assoc-fixture-models") {
+        return;
+    }
+}
+
+#[tokio::test]
+async fn associations__eager__test_eager_with_has_many_and_limit_and_scoped_conditions_on_the_eagers() {
+    // Rails L797: assoc-fixture-models
+    if gap("assoc-fixture-models") {
+        return;
+    }
+}
+
+#[tokio::test]
+async fn associations__eager__test_eager_with_has_one_dependent_does_not_destroy_dependent() {
+    // Rails L850: assoc-fixture-models
+    if gap("assoc-fixture-models") {
+        return;
+    }
+}
+
+#[tokio::test]
+async fn associations__eager__test_eager_with_multi_table_conditional_properly_counts_the_records_when_using_size() {
+    // Rails L858: assoc-fixture-models
+    if gap("assoc-fixture-models") {
+        return;
+    }
+}
+
+#[tokio::test]
+async fn associations__eager__test_eager_has_many_through_with_order() {
+    // Rails L894: assoc-fixture-models
+    if gap("assoc-fixture-models") {
+        return;
+    }
+}
+
+#[tokio::test]
+async fn associations__eager__test_eager_has_many_through_multiple_with_order() {
+    // Rails L906: assoc-fixture-models
+    if gap("assoc-fixture-models") {
+        return;
+    }
+}
+
+#[tokio::test]
+async fn associations__eager__test_limited_eager_with_order() {
+    // Rails L985: assoc-fixture-models
+    if gap("assoc-fixture-models") {
+        return;
+    }
+}
+
+#[tokio::test]
+async fn associations__eager__test_limited_eager_with_multiple_order_columns() {
+    // Rails L1002: assoc-fixture-models
+    if gap("assoc-fixture-models") {
+        return;
+    }
+}
+
+#[tokio::test]
+async fn associations__eager__test_limited_eager_with_numeric_in_association() {
+    // Rails L1019: assoc-fixture-models
+    if gap("assoc-fixture-models") {
+        return;
+    }
+}
+
+#[tokio::test]
+async fn associations__eager__test_eager_with_multiple_associations_with_same_table_has_one() {
+    // Rails L1060: assoc-fixture-models
+    if gap("assoc-fixture-models") {
+        return;
+    }
+}
+
+#[tokio::test]
+async fn associations__eager__test_eager_with_multiple_associations_with_same_table_belongs_to() {
+    // Rails L1073: assoc-fixture-models
+    if gap("assoc-fixture-models") {
+        return;
+    }
+}
+
+#[tokio::test]
+async fn associations__eager__test_eager_with_valid_association_as_string_not_symbol() {
+    // Rails L1088: assoc-fixture-models
+    if gap("assoc-fixture-models") {
+        return;
+    }
+}
+
+#[tokio::test]
+async fn associations__eager__test_preconfigured_includes_with_belongs_to() {
+    // Rails L1099: assoc-fixture-models
+    if gap("assoc-fixture-models") {
+        return;
+    }
+}
+
+#[tokio::test]
+async fn associations__eager__test_preconfigured_includes_with_has_one() {
+    // Rails L1104: assoc-fixture-models
+    if gap("assoc-fixture-models") {
+        return;
+    }
+}
+
+#[tokio::test]
+async fn associations__eager__test_eager_association_with_scope_with_joins() {
+    // Rails L1109: assoc-fixture-models
+    if gap("assoc-fixture-models") {
+        return;
+    }
+}
+
+#[tokio::test]
+async fn associations__eager__test_preconfigured_includes_with_has_many() {
+    // Rails L1115: assoc-fixture-models
+    if gap("assoc-fixture-models") {
+        return;
+    }
+}
+
+#[tokio::test]
+async fn associations__eager__test_count_with_include() {
+    // Rails L1143: assoc-fixture-models
+    if gap("assoc-fixture-models") {
+        return;
+    }
+}
+
+#[tokio::test]
+async fn associations__eager__test_conditions_on_join_table_with_include_and_limit() {
+    // Rails L1169: assoc-fixture-models
+    if gap("assoc-fixture-models") {
+        return;
+    }
+}
+
+#[tokio::test]
+async fn associations__eager__test_order_on_join_table_with_include_and_limit() {
+    // Rails L1179: assoc-fixture-models
+    if gap("assoc-fixture-models") {
+        return;
+    }
+}
+
+#[tokio::test]
+async fn associations__eager__test_eager_loading_with_order_on_joined_table_preloads() {
+    // Rails L1183: eager-load-join
+    if gap("eager-load-join") {
+        return;
+    }
+}
+
+#[tokio::test]
+async fn associations__eager__test_eager_loading_with_conditions_on_joined_table_preloads() {
+    // Rails L1191: eager-load-join
+    if gap("eager-load-join") {
+        return;
+    }
+}
+
+#[tokio::test]
+async fn associations__eager__test_eager_loading_with_conditions_on_join_model_preloads() {
+    // Rails L1243: eager-load-join
+    if gap("eager-load-join") {
+        return;
+    }
+}
+
+#[tokio::test]
+async fn associations__eager__test_preload_belongs_to_uses_exclusive_scope() {
+    // Rails L1251: assoc-fixture-models
+    if gap("assoc-fixture-models") {
+        return;
+    }
+}
+
+#[tokio::test]
+async fn associations__eager__test_preload_has_many_uses_exclusive_scope() {
+    // Rails L1260: assoc-fixture-models
+    if gap("assoc-fixture-models") {
+        return;
+    }
+}
+
+#[tokio::test]
+async fn associations__eager__test_preload_has_many_using_primary_key() {
+    // Rails L1268: assoc-fixture-models
+    if gap("assoc-fixture-models") {
+        return;
+    }
+}
+
+#[tokio::test]
+async fn associations__eager__test_include_has_many_using_primary_key() {
+    // Rails L1276: assoc-fixture-models
+    if gap("assoc-fixture-models") {
+        return;
+    }
+}
+
+#[tokio::test]
+async fn associations__eager__test_preload_has_one_using_primary_key() {
+    // Rails L1284: assoc-fixture-models
+    if gap("assoc-fixture-models") {
+        return;
+    }
+}
+
+#[tokio::test]
+async fn associations__eager__test_include_has_one_using_primary_key() {
+    // Rails L1292: assoc-fixture-models
+    if gap("assoc-fixture-models") {
+        return;
+    }
+}
+
+#[tokio::test]
+async fn associations__eager__test_preloading_empty_belongs_to() {
+    // Rails L1300: assoc-fixture-models
+    if gap("assoc-fixture-models") {
+        return;
+    }
+}
+
+#[tokio::test]
+async fn associations__eager__test_preloading_empty_belongs_to_polymorphic() {
+    // Rails L1308: assoc-fixture-models
+    if gap("assoc-fixture-models") {
+        return;
+    }
+}
+
+#[tokio::test]
+async fn associations__eager__test_preloading_through_empty_belongs_to() {
+    // Rails L1316: assoc-fixture-models
+    if gap("assoc-fixture-models") {
+        return;
+    }
+}
+
+#[tokio::test]
+async fn associations__eager__test_preloading_has_many_through_with_distinct() {
+    // Rails L1323: assoc-fixture-models
+    if gap("assoc-fixture-models") {
+        return;
+    }
+}
+
+#[tokio::test]
+async fn associations__eager__test_preloading_has_one_using_reorder() {
+    // Rails L1329: assoc-fixture-models
+    if gap("assoc-fixture-models") {
+        return;
+    }
+}
+
+#[tokio::test]
+async fn associations__eager__test_preloading_polymorphic_with_custom_foreign_type() {
+    // Rails L1347: assoc-fixture-models
+    if gap("assoc-fixture-models") {
+        return;
+    }
+}
+
+#[tokio::test]
+async fn associations__eager__test_eager_load_multiple_associations_with_references() {
+    // Rails L1382: eager-load-join
+    if gap("eager-load-join") {
+        return;
+    }
+}
+
+#[tokio::test]
+async fn associations__eager__test_preloading_has_many_through_with_custom_scope() {
+    // Rails L1392: assoc-fixture-models
+    if gap("assoc-fixture-models") {
+        return;
+    }
+}
+
+#[tokio::test]
+async fn associations__eager__test_preloading_does_not_cache_has_many_association_subset_when_preloaded_with_a_through_association() {
+    // Rails L1434: assoc-fixture-models
+    if gap("assoc-fixture-models") {
+        return;
+    }
+}
+
+#[tokio::test]
+async fn associations__eager__test_preloading_a_through_association_twice_does_not_reset_it() {
+    // Rails L1440: assoc-fixture-models
+    if gap("assoc-fixture-models") {
+        return;
+    }
+}
+
+#[tokio::test]
+async fn associations__eager__test_works_in_combination_with_order_symbol_and_reorder_symbol() {
+    // Rails L1447: assoc-fixture-models
+    if gap("assoc-fixture-models") {
+        return;
+    }
+}
+
+#[tokio::test]
+async fn associations__eager__test_preloading_with_a_polymorphic_association_and_using_the_existential_predicate_but_also_using_a_select() {
+    // Rails L1455: assoc-fixture-models
+    if gap("assoc-fixture-models") {
+        return;
+    }
+}
+
+#[tokio::test]
+async fn associations__eager__test_preloading_the_same_association_twice_works() {
+    // Rails L1463: assoc-fixture-models
+    if gap("assoc-fixture-models") {
+        return;
+    }
+}
+
+#[tokio::test]
+async fn associations__eager__test_preloading_with_a_polymorphic_association_and_using_the_existential_predicate() {
+    // Rails L1472: assoc-fixture-models
+    if gap("assoc-fixture-models") {
+        return;
+    }
+}
+
+#[tokio::test]
+async fn associations__eager__test_including_associations_with_where_not_adds_implicit_references() {
+    // Rails L1491: raw-sql-fragment
+    if gap("raw-sql-fragment") {
+        return;
+    }
+}
+
+#[tokio::test]
+async fn associations__eager__test_preloading_a_polymorphic_association_with_references_to_the_associated_table() {
+    // Rails L1613: assoc-fixture-models
+    if gap("assoc-fixture-models") {
+        return;
+    }
+}
+
+#[tokio::test]
+async fn associations__eager__test_eager_loading_a_polymorphic_association_with_references_to_the_associated_table() {
+    // Rails L1618: assoc-fixture-models
+    if gap("assoc-fixture-models") {
+        return;
+    }
+}
+
+#[tokio::test]
+async fn associations__eager__test_preloading_through_a_polymorphic_association_doesn_t_require_the_association_to_exist() {
+    // Rails L1636: assoc-fixture-models
+    if gap("assoc-fixture-models") {
+        return;
+    }
+}
+
+#[tokio::test]
+async fn associations__eager__test_preloading_a_regular_association_through_a_polymorphic_association_doesn_t_require_the_association_to_exist_on_all_types() {
+    // Rails L1647: assoc-fixture-models
+    if gap("assoc-fixture-models") {
+        return;
+    }
+}
+
+#[tokio::test]
+async fn associations__eager__test_preloading_belongs_to_association_associated_by_a_composite_query_constraints() {
+    // Rails L1665: assoc-fixture-models
+    if gap("assoc-fixture-models") {
+        return;
+    }
+}
+
+#[tokio::test]
+async fn associations__eager__test_preloading_belongs_to_association_sql() {
+    // Rails L1675: assoc-fixture-models
+    if gap("assoc-fixture-models") {
+        return;
+    }
+}
+
+#[tokio::test]
+async fn associations__eager__test_preloading_has_many_association_associated_by_a_composite_query_constraints() {
+    // Rails L1689: assoc-fixture-models
+    if gap("assoc-fixture-models") {
+        return;
+    }
+}
+
+#[tokio::test]
+async fn associations__eager__test_preloading_has_many_through_association_associated_by_a_composite_query_constraints() {
+    // Rails L1698: assoc-fixture-models
+    if gap("assoc-fixture-models") {
+        return;
+    }
+}
+
+#[tokio::test]
+async fn associations__eager__test_preloading_belongs_to_cpk_model_with_one_of_the_keys_being_shared_between_models() {
+    // Rails L1715: assoc-fixture-models
+    if gap("assoc-fixture-models") {
+        return;
+    }
+}
+
+#[tokio::test]
+async fn associations__eager__test_preloading_belongs_to_with_cpk() {
+    // Rails L1735: assoc-fixture-models
+    if gap("assoc-fixture-models") {
+        return;
+    }
+}
+
+#[tokio::test]
+async fn associations__eager__test_preloading_has_many_with_cpk() {
+    // Rails L1741: assoc-fixture-models
+    if gap("assoc-fixture-models") {
+        return;
+    }
+}
+
+#[tokio::test]
+async fn associations__eager__test_preloading_has_one_with_cpk() {
+    // Rails L1768: assoc-fixture-models
+    if gap("assoc-fixture-models") {
+        return;
+    }
+}
