@@ -141,7 +141,7 @@ def self_test():
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("--crate", default="/home/user/loco/loco-orm")
+    ap.add_argument("--crate", default=os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "loco-orm"))
     ap.add_argument("--self-test", action="store_true")
     a = ap.parse_args()
     if a.self_test:

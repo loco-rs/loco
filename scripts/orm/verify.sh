@@ -14,7 +14,12 @@
 #       eval.sh, and round.sh when STATE.json says maturity is M3
 # Afterwards: features.py -> features.json, summary.json {tiers, repeat_identical, mutation}.
 #
+#   verify.sh unit [--through V4]  a unit's check before handing back: not recorded, output in
+#                                  target/unit-verify/ of the checkout the script lives in
 #   verify.sh N [--through V3]     stop after the named tier (default V5)
+#   verify.sh N --strict           rustfmt and clippy fail their tier. Without it (the default
+#                                  until hardening, D94) rustfmt is reported in fmt.log
+#                                  without failing V0, and clippy (V2) is skipped.
 #   verify.sh --help
 #
 # Conformance runs also write ORACLE_REPORT jsonl (oracle-conformance-*.jsonl,
@@ -23,7 +28,7 @@
 # the output formats of mutants.sh / eval.sh / round.sh, which do not exist yet.
 set -uo pipefail
 HERE="$(cd "$(dirname "$0")" && pwd)"
-L=/home/user/loco
+L="$(git -C "$(dirname "$0")" rev-parse --show-toplevel)"
 E="$L/research/orm-eval"
 CARGO="$HERE/cargo.sh"
 PY="python3 -I"
@@ -31,9 +36,21 @@ PY="python3 -I"
 case "${1:-}" in ''|-h|--help) sed -n '2,24p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;; esac
 N="$1"; shift
 THROUGH=V5
-[ "${1:-}" = "--through" ] && THROUGH="${2:?--through needs a tier}"
-[[ "$N" =~ ^[0-9]+$ ]] || { echo "verify.sh: N must be a number" >&2; exit 2; }
-FINAL="$E/state/verify/$N"
+STRICT=0
+while [ $# -gt 0 ]; do
+  case "$1" in
+    --through) THROUGH="${2:?--through needs a tier}"; shift 2 ;;
+    --strict) STRICT=1; shift ;;
+    *) echo "verify.sh: unknown argument $1" >&2; exit 2 ;;
+  esac
+done
+if [ "$N" = unit ]; then
+  # A unit's pre-handback check: same tiers, unrecorded, in the worktree's own target dir.
+  FINAL="$L/target/unit-verify"; rm -rf "$FINAL" "$FINAL.running"
+else
+  [[ "$N" =~ ^[0-9]+$ ]] || { echo "verify.sh: N must be a number or 'unit'" >&2; exit 2; }
+  FINAL="$E/state/verify/$N"
+fi
 # Written to an ignored N.running/ and moved into place on exit, so a run in
 # progress never leaves the tree dirty and a committed verify/N is always complete.
 D="$FINAL.running"
@@ -87,7 +104,11 @@ v0() {
   local fmt_crates=("${RUNTIME[@]}")
   if conf_or_skip; then fmt_crates=("${CRATES[@]}"); fi
   [ $FAILED -eq 0 ] || rc=1
-  step fmt "$CARGO" fmt --check "${fmt_crates[@]/#/-p}" || rc=1
+  if [ $STRICT -eq 1 ]; then
+    step fmt "$CARGO" fmt --check "${fmt_crates[@]/#/-p}" || rc=1
+  else
+    step fmt "$CARGO" fmt --check "${fmt_crates[@]/#/-p}" || echo "  fmt: not clean (reported only; --strict enforces)"
+  fi
   step layers sh -c "$PY '$HERE/layers.py' >'$D/layers.txt'" || rc=1
   if conf_or_skip; then step oracle_lint $PY "$HERE/oracle_lint.py" || rc=1; fi
   [ $FAILED -eq 0 ] || rc=1
@@ -114,6 +135,8 @@ v1() {
 
 v2() {
   local rc=0
+  # Until hardening (D94) clippy does not run at all: V1's cargo check catches compile errors.
+  [ $STRICT -eq 1 ] || { echo "  clippy: skipped (--strict runs it)"; echo "skipped (not --strict)" >"$D/clippy.txt"; return 0; }
   # Each step sets rc on its own: a trailing `if` returning 0 must not mask a clippy failure.
   "$CARGO" clippy "${RUNTIME[@]/#/-p}" --all-features --all-targets -- "${CI_LINTS[@]}" "${RUNTIME_LINTS[@]}" \
     >"$D/clippy.txt" 2>&1 || rc=1
@@ -199,4 +222,10 @@ if os.path.exists(m):
 open(os.path.join(d, "summary.json"), "w").write(json.dumps(out, indent=1, sort_keys=True) + "\n")
 print("summary:", json.dumps(tiers))
 EOF
+if [ "$N" = unit ]; then
+  # The unit's KPI view: written into its own output dir, no history line, so a branch never
+  # carries KPI.md / kpi-history.jsonl changes. KPI 4 must read "0 of N still pass".
+  mv "$D" "$FINAL"; trap - EXIT
+  $PY "$HERE/kpi.py" --verify "$FINAL" --state "$FINAL" --manifest "$L/loco-orm-conformance/manifest" --no-history 2>&1 | sed -n '1,5p'
+fi
 for t in "${TIERS[@]}"; do [ "${t#*:}" = pass ] || exit 1; done

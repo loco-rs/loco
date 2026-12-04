@@ -516,3 +516,12 @@ D91 proposed `na`, ruled:
 - `na(R17)`, decision D93: `test_build`, `test_build_many` (a typed draft is not an unsaved record; there is no unsaved-record state to build).
 - `na(R09)`: `destroyed_returns_boolean`, `persisted_returns_boolean`, `find_via_reload`, `update_column(s)_should_not_leave_the_object_dirty` (in-memory record state, D66).
 - Rejected, stay `port`: insert_all `empty_arrays` (an empty `insert_many` is a no-op to port), `returns_primary_key` and `returns_nothing_if_returning_false` (R14 is the wrong reason; they need `returning_keys`), `when_table_name_contains_database` (schema-qualified table names are a feature to build), `returns_object_even_if_validations_failed` and `save_invalid_record` (port as an error result once `#[validate]` lands). `insert_with_type_casting_and_serialize` is `na(R11)` (serialized coders) where its manifest row exists.
+
+## D94 — Cheaper coordination; lints deferred to hardening (owner direction)
+
+Owner: do not spend effort on clippy or formatting until a late stage; cut coordination waste.
+- `verify.sh` skips clippy (V2) and reports rustfmt without failing V0 unless `--strict`. V1's `cargo check` still catches compile errors. `--strict` comes back in W7 (hardening).
+- `verify.sh unit` runs the same tiers on a unit's worktree, unrecorded (output in `target/unit-verify`, KPIs without history). Units must hand back with a green unit verify and KPI 4 at zero (`state/UNIT-CHECKS.md`), so merge failures surface on the unit, not on the coordinator.
+- `record.sh N "label"` runs verify N, writes KPIs, sets `last_green` on a pass, commits and pushes in one command, so a verify never leaves the tree dirty between coordinator turns.
+- The coordinator merges finished units in batches and runs one verify per batch.
+- The orm scripts resolve the checkout from their own location (worktrees work).

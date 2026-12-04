@@ -7,7 +7,7 @@ import os
 import re
 import tomllib
 
-L = "/home/user/loco"
+L = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", ".."))
 E = f"{L}/research/orm-eval"
 STATE = f"{E}/state"
 MANIFEST = f"{L}/loco-orm-conformance/manifest"

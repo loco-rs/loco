@@ -8,7 +8,7 @@
 # Outside render/: Expr::cust*, Alias::new.
 set -euo pipefail
 HERE="$(cd "$(dirname "$0")" && pwd)"
-L=/home/user/loco
+L="$(git -C "$(dirname "$0")" rev-parse --show-toplevel)"
 ANY='(task_local!|thread_local!|lazy_static!|static[[:space:]]+[A-Z_]+[[:space:]]*:[^=]*(Pool|Db|Conn|Connection)\b|(OnceLock|OnceCell|LazyLock|LazyCell)<[^>]*(Pool|Db|Conn|Connection))'
 RENDER_ONLY='(Expr::cust|Alias::new)'
 
