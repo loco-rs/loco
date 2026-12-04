@@ -355,6 +355,9 @@ crate::ser_model!(LockedWithCustomColumn);
 pub mod assoc {
     use loco_orm::prelude::*;
 
+    /// Unit F1: the association fixture models (`src/ar/assoc/f1.rs`).
+    pub mod f1;
+
     /// `Company` with the associations of `Firm` / `DependentFirm` (`company.rb`).
     ///
     /// `account` is `has_one :account, foreign_key: "firm_id"`; `companies` is
