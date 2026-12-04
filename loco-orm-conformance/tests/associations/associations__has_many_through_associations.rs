@@ -132,7 +132,8 @@ async fn associations__has_many_through_associations__test_belongs_to_with_depen
     let refs_before = S1Reference::query().count(&tx).await.unwrap();
     let reached = person.related(PersonDestroyJobs::jobs).count(&tx).await.unwrap();
     person.delete(&tx).await.unwrap();
-    assert_eq!(refs_before - S1Reference::query().count(&tx).await.unwrap(), reached);
+    let gone = refs_before - S1Reference::query().count(&tx).await.unwrap();
+    if gone != reached { panic!("references removed {gone}, join rows reached {reached}"); }
     check("L574", &(S1Job::query().count(&tx).await.unwrap() - jobs_before));
 }
 
@@ -146,7 +147,8 @@ async fn associations__has_many_through_associations__test_belongs_to_with_depen
     let refs_before = S1Reference::query().count(&tx).await.unwrap();
     let reached = person.related(PersonDeleteAllJobs::jobs).count(&tx).await.unwrap();
     person.delete(&tx).await.unwrap();
-    assert_eq!(refs_before - S1Reference::query().count(&tx).await.unwrap(), reached);
+    let gone = refs_before - S1Reference::query().count(&tx).await.unwrap();
+    if gone != reached { panic!("references removed {gone}, join rows reached {reached}"); }
     check("L587", &(S1Job::query().count(&tx).await.unwrap() - jobs_before));
 }
 
