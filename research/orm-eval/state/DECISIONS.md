@@ -336,3 +336,12 @@ Source: D61 (gaps are built), D76, D77; GAPS-PP migrations rows for `migrator`, 
 5. `#[model(view)]`: implements `Model`, and `Keyed` only when a field is marked `#[key]`; a field named `id` is not assumed to be the key (Rails' views). Never `Writable`: no `new`, `insert_many`, setters, `update`, `update_all`. `#[model(key = none)]`: `Model + Writable`, not `Keyed`; `has_many` / `has_one` on it and a `#[key]` field are macro errors. `Writable` is now a bound in loco-orm: `Query::{change, all_rows, delete_all}`, `InsertMany`, `Changes<M, ManyRows>`, `Changes<M, OneRow>` and `Record::{change, delete}`. A PostgreSQL updatable view is written through a plain `#[model(table = ..)]`. Composite keys stay a TODO.
 6. Edits outside the unit's files, all small: `schema.rs` helpers for the recorder ops, `query.rs`, `write.rs`, `model.rs` (the `Writable` bounds), `loco-orm-conformance/src/mig.rs` (`apply_counted`), `replica_delete.stderr` (diagnostic text only).
 7. Gap left: `sqlite-bigint-declared-type`: on SQLite a `bigint` key is declared `bigint`, Rails declares `integer` (same affinity); the PostgreSQL half runs. Owner to confirm.
+
+## D80 — Model routing is strongly towards Sonnet (owner instruction, 2026-12-04)
+
+Measured over phases 0–2 (this session's transcripts): Opus 52% of output tokens, Fable 26%, Sonnet 22%. The owner ruled this wrong: the split must lean strongly to Sonnet. From now on:
+- Sonnet is the default for every unit, implementation included; Opus only orchestrates, briefs, does one review per gate and takes the second escalation step; Fable only the gate coherence review and the last escalation step.
+- Ladder: Sonnet → Sonnet with failure notes → Opus → Fable.
+- `scripts/orm/model_split.py` measures the split each cycle; the floor is 70% Sonnet output tokens.
+- Unit Q2 (Fable, stopped at the weekly limit with 8 unmerged commits) is finished by a Sonnet unit from its worktree, not resumed on Fable.
+- PLAN §3 now opens with these rules; its table's Model column is read through D80.
