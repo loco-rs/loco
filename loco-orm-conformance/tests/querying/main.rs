@@ -24,7 +24,7 @@ mod explain {}
 /// `explain_subscriber_test.rb`: 8 manifest rows, 0 `port`.
 mod explain_subscriber {}
 /// `finder_test.rb`: 278 manifest rows, 166 `port`.
-mod finder {}
+mod finder;
 /// `finder_respond_to_test.rb`: 9 manifest rows, 0 `port`.
 mod finder_respond_to {}
 /// `null_relation_test.rb`: 14 manifest rows, 7 `port`.

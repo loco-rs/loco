@@ -243,6 +243,19 @@ Still not portable: `between`, which renders `>= ? AND <= ?`, and
   `check_sql` on such a test fails on the statement count; check the value only and
   say so in a comment. `Account.delete_all` is `.all_rows().delete_all(&tx)`.
 
+- **Ranked finders.** `Topic.second` / `third_to_last` are `Topic::query().nth(1, &tx)` /
+  `.nth_last(2, &tx)`; Rails' `limit(1).second` is `Topic::query().limit(1).nth(1, ..)`
+  (a window, so `None`). `take` has no verb: `.limit(1).all`, first element. A
+  `first!` / `take!` row records `assert_nothing_raised true`, so port it as
+  `check(key, &found.is_ok())` with `.first(..).await.required()`; the key is the line
+  of the `assert_nothing_raised` block, not of the finder (look it up in the trace).
+- **Whole-record values.** Where the trace holds a whole `Topic`, the comparison
+  covers `content` (a YAML-serialized column) and STI `type`; the skeleton model
+  differs, so these rows are `known_gap(.., "serialized-attribute")`. Rows that
+  record a title or `nil` pass.
+- **Empty `IN`.** `Topic::id.in_list([] as [Id<Topic>; 0])` sends no SQL: port
+  `assert_queries_count(0)` as `check(key, &sql.statements.len())`.
+
 ## Running
 
 ```sh

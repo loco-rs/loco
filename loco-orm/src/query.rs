@@ -44,6 +44,37 @@ pub(crate) fn default_order<M: Model>(ast: &mut SelectAst) {
     }
 }
 
+/// The query read backwards: every ordering term reversed (NULL placement included),
+/// skipping `skip` rows, at most `n` rows. A query with a limit or offset of its own
+/// is first turned into a derived table that also returns its sort keys, so the
+/// window is the one being read backwards.
+fn reversed_window<M: Model>(mut ast: SelectAst, n: u64, skip: u64) -> SelectAst {
+    let terms = std::mem::take(&mut ast.order);
+    if ast.limit.is_none() && ast.offset.is_none() {
+        ast.order = terms.into_iter().map(OrderAst::reversed).collect();
+    } else {
+        let mut reversed = Vec::with_capacity(terms.len());
+        for (i, term) in terms.iter().enumerate() {
+            ast.columns
+                .push(Node::Keyed(Box::new(term.expr.clone()), i));
+            reversed.push(
+                OrderAst {
+                    expr: Node::Key(i),
+                    desc: term.desc,
+                    nulls: term.nulls,
+                }
+                .reversed(),
+            );
+        }
+        ast.order = terms;
+        ast = ast.wrapped(M::TABLE, model_columns::<M>());
+        ast.order = reversed;
+    }
+    ast.limit = Some(n);
+    ast.offset = (skip > 0).then_some(skip);
+    ast
+}
+
 /// Run a select whose columns are the model's and decode the rows.
 pub(crate) async fn fetch_models<M: Model, E: Executor>(ast: SelectAst, db: &E) -> Result<Vec<M>> {
     if ast.is_empty_set() {
@@ -334,37 +365,64 @@ impl<M: Model, S, L> Query<M, S, L> {
     /// The last row: the first one with every ordering term reversed, NULL placement
     /// included. A limit or offset is applied first, so this is the last row of that
     /// window.
-    pub async fn last<E: Executor>(mut self, db: &E) -> Result<Option<L::Output>>
+    pub async fn last<E: Executor>(self, db: &E) -> Result<Option<L::Output>>
+    where
+        L: LoadSet<M>,
+    {
+        Ok(self.last_n(1, db).await?.pop())
+    }
+
+    /// The first `n` rows, in primary-key order when the query has no order
+    /// (`first(n)`). An existing limit is the upper bound.
+    pub async fn first_n<E: Executor>(mut self, n: u64, db: &E) -> Result<Vec<L::Output>>
     where
         L: LoadSet<M>,
     {
         default_order::<M>(&mut self.ast);
-        let mut ast = self.ast;
-        let terms = std::mem::take(&mut ast.order);
-        if ast.limit.is_none() && ast.offset.is_none() {
-            ast.order = terms.into_iter().map(OrderAst::reversed).collect();
-        } else {
-            // Keep the window as a derived table that also returns its sort keys,
-            // then read it backwards.
-            let mut reversed = Vec::with_capacity(terms.len());
-            for (n, term) in terms.iter().enumerate() {
-                ast.columns
-                    .push(Node::Keyed(Box::new(term.expr.clone()), n));
-                reversed.push(
-                    OrderAst {
-                        expr: Node::Key(n),
-                        desc: term.desc,
-                        nulls: term.nulls,
-                    }
-                    .reversed(),
-                );
-            }
-            ast.order = terms;
-            ast = ast.wrapped(M::TABLE, model_columns::<M>());
-            ast.order = reversed;
+        self.ast.cap(n);
+        self.all(db).await
+    }
+
+    /// The last `n` rows, in the order the query returns them (`last(n)`): read
+    /// backwards with a `LIMIT`, then put back in order. A limit or offset is applied
+    /// first, so these are the last rows of that window.
+    pub async fn last_n<E: Executor>(mut self, n: u64, db: &E) -> Result<Vec<L::Output>>
+    where
+        L: LoadSet<M>,
+    {
+        default_order::<M>(&mut self.ast);
+        self.ast = reversed_window::<M>(self.ast, n, 0);
+        let mut rows = self.all(db).await?;
+        rows.reverse();
+        Ok(rows)
+    }
+
+    /// The row at `index` (0 is `first`), in primary-key order when the query has no
+    /// order: Rails' `second`, `third`, `fourth` and `fifth` are `nth(1)` to `nth(4)`.
+    /// An existing offset is counted from, an existing limit is the window the row
+    /// is counted in.
+    pub async fn nth<E: Executor>(mut self, index: u64, db: &E) -> Result<Option<L::Output>>
+    where
+        L: LoadSet<M>,
+    {
+        default_order::<M>(&mut self.ast);
+        // A limit is the window the row is counted in: past its end there is no row.
+        if self.ast.limit.is_some_and(|limit| limit <= index) {
+            return Ok(None);
         }
-        ast.limit = Some(1);
-        self.ast = ast;
+        self.ast.offset = Some(self.ast.offset.unwrap_or(0) + index);
+        self.ast.limit = Some(1);
+        Ok(self.all(db).await?.into_iter().next())
+    }
+
+    /// The row `index` places from the end (0 is `last`): Rails' `second_to_last` is
+    /// `nth_last(1)` and `third_to_last` is `nth_last(2)`.
+    pub async fn nth_last<E: Executor>(mut self, index: u64, db: &E) -> Result<Option<L::Output>>
+    where
+        L: LoadSet<M>,
+    {
+        default_order::<M>(&mut self.ast);
+        self.ast = reversed_window::<M>(self.ast, 1, index);
         Ok(self.all(db).await?.into_iter().next())
     }
 

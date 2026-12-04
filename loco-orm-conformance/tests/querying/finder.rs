@@ -1,0 +1,280 @@
+//! `finder_test.rb`.
+
+use loco_orm_conformance::models::Topic;
+use loco_orm_conformance::oracle::Dialect as OracleDialect;
+use loco_orm_conformance::prelude::*;
+
+/// `fixtures :topics, ...` (`finder_test.rb:34`); the tests ported here read topics only.
+const FIXTURES: &[&str] = &["topics"];
+
+/// `Topic.where("title = '<title>'")`: the raw string is the typed condition.
+fn titled(title: &str) -> Query<Topic> {
+    Topic::filter(Topic::title.eq(title))
+}
+
+#[tokio::test]
+async fn finder__test_take() {
+    // The recorded row is a whole `Topic`: its `content` is a YAML-serialized column
+    // (and `Reply` rows are STI), which the skeleton reads as the raw column text.
+    if known_gap(OracleDialect::Sqlite, "serialized-attribute")
+        || known_gap(OracleDialect::Postgres, "serialized-attribute")
+    {
+        return;
+    }
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    // `take` is an unordered `first`: loco-orm has the one verb (`limit(1).all`).
+    let rows = titled("The First Topic").limit(1).all(&tx).await;
+    check("L791", &rows.map(|r| r.into_iter().next()));
+}
+
+#[tokio::test]
+async fn finder__test_take_failing() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let rows = titled("This title does not exist").limit(1).all(&tx).await;
+    check("L795", &rows.map(|r| r.into_iter().next()));
+}
+
+#[tokio::test]
+async fn finder__test_take_bang_present() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let found = titled("The Second Topic of the day")
+        .first(&tx)
+        .await
+        .required();
+    check("L799", &found.is_ok());
+}
+
+#[tokio::test]
+async fn finder__test_take_bang_missing() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let found = titled("This title does not exist")
+        .first(&tx)
+        .await
+        .required();
+    check_err("L805", &found);
+}
+
+#[tokio::test]
+async fn finder__test_sole() {
+    // The recorded row is a whole `Topic`: its `content` is a YAML-serialized column
+    // (and `Reply` rows are STI), which the skeleton reads as the raw column text.
+    if known_gap(OracleDialect::Sqlite, "serialized-attribute")
+        || known_gap(OracleDialect::Postgres, "serialized-attribute")
+    {
+        return;
+    }
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    // `find_sole_by(cond)` is `filter(cond).one`.
+    check(
+        "L811",
+        &titled("The First Topic").one(&tx).await.map(|t| t.id),
+    );
+    let by = Topic::filter(Topic::title.eq("The First Topic"))
+        .one(&tx)
+        .await;
+    check("L812", &by);
+}
+
+#[tokio::test]
+async fn finder__test_sole_failing_none() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    check_err("L816", &titled("This title does not exist").one(&tx).await);
+    let by = Topic::filter(Topic::title.eq("This title does not exist"))
+        .one(&tx)
+        .await;
+    check_err("L819", &by);
+}
+
+#[tokio::test]
+async fn finder__test_sole_failing_many() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let carl = || Topic::filter(Topic::author_name.eq("Carl"));
+    check_err("L825", &carl().one(&tx).await);
+    check_err("L828", &carl().one(&tx).await);
+}
+
+#[tokio::test]
+async fn finder__test_first() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let first = titled("The Second Topic of the day").first(&tx).await;
+    check("L853", &first.map(|t| t.map(|t| t.title)));
+}
+
+#[tokio::test]
+async fn finder__test_first_failing() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let first = titled("The Second Topic of the day!").first(&tx).await;
+    check("L857", &first);
+}
+
+#[tokio::test]
+async fn finder__test_first_bang_present() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let found = titled("The Second Topic of the day")
+        .first(&tx)
+        .await
+        .required();
+    check("L861", &found.is_ok());
+}
+
+#[tokio::test]
+async fn finder__test_first_bang_missing() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let found = titled("This title does not exist")
+        .first(&tx)
+        .await
+        .required();
+    check_err("L867", &found);
+}
+
+#[tokio::test]
+async fn finder__test_second() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let second = Topic::query().nth(1, &tx).await;
+    check("L889", &second.map(|t| t.map(|t| t.title)));
+}
+
+#[tokio::test]
+async fn finder__test_second_with_offset() {
+    // The recorded row is a whole `Topic`: its `content` is a YAML-serialized column
+    // (and `Reply` rows are STI), which the skeleton reads as the raw column text.
+    if known_gap(OracleDialect::Sqlite, "serialized-attribute")
+        || known_gap(OracleDialect::Postgres, "serialized-attribute")
+    {
+        return;
+    }
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let second = Topic::query().offset(3).nth(1, &tx).await;
+    check("L893", &second);
+}
+
+#[tokio::test]
+async fn finder__test_third() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let third = Topic::query().nth(2, &tx).await;
+    check("L913", &third.map(|t| t.map(|t| t.title)));
+}
+
+#[tokio::test]
+async fn finder__test_fourth() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let fourth = Topic::query().nth(3, &tx).await;
+    check("L937", &fourth.map(|t| t.map(|t| t.title)));
+}
+
+#[tokio::test]
+async fn finder__test_fifth() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let fifth = Topic::query().nth(4, &tx).await;
+    check("L961", &fifth.map(|t| t.map(|t| t.title)));
+}
+
+#[tokio::test]
+async fn finder__test_second_to_last() {
+    // The recorded row is a whole `Topic`: its `content` is a YAML-serialized column
+    // (and `Reply` rows are STI), which the skeleton reads as the raw column text.
+    if known_gap(OracleDialect::Sqlite, "serialized-attribute")
+        || known_gap(OracleDialect::Postgres, "serialized-attribute")
+    {
+        return;
+    }
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let title = Topic::query().nth_last(1, &tx).await;
+    check("L985", &title.map(|t| t.map(|t| t.title)));
+    for (line, offset) in [("L988", 1), ("L989", 2), ("L990", 3)] {
+        let row = Topic::query().offset(offset).nth_last(1, &tx).await;
+        check(line, &row);
+    }
+    for (line, offset) in [("L991", 4), ("L992", 5)] {
+        let row = Topic::query().offset(offset).nth_last(1, &tx).await;
+        check(line, &row);
+    }
+    check("L995", &Topic::query().limit(1).nth(1, &tx).await);
+    check("L996", &Topic::query().limit(1).nth_last(1, &tx).await);
+}
+
+#[tokio::test]
+async fn finder__test_third_to_last() {
+    // The recorded row is a whole `Topic`: its `content` is a YAML-serialized column
+    // (and `Reply` rows are STI), which the skeleton reads as the raw column text.
+    if known_gap(OracleDialect::Sqlite, "serialized-attribute")
+        || known_gap(OracleDialect::Postgres, "serialized-attribute")
+    {
+        return;
+    }
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let title = Topic::query().nth_last(2, &tx).await;
+    check("L1014", &title.map(|t| t.map(|t| t.title)));
+    for (line, offset) in [
+        ("L1017", 1),
+        ("L1018", 2),
+        ("L1019", 3),
+        ("L1020", 4),
+        ("L1021", 5),
+    ] {
+        let row = Topic::query().offset(offset).nth_last(2, &tx).await;
+        check(line, &row);
+    }
+    check("L1024", &Topic::query().limit(1).nth(2, &tx).await);
+    check("L1025", &Topic::query().limit(1).nth_last(2, &tx).await);
+    check("L1026", &Topic::query().limit(2).nth(2, &tx).await);
+    check("L1027", &Topic::query().limit(2).nth_last(2, &tx).await);
+}
+
+#[tokio::test]
+async fn finder__test_last_bang_present() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let found = titled("The Second Topic of the day")
+        .last(&tx)
+        .await
+        .required();
+    check("L1055", &found.is_ok());
+}
+
+#[tokio::test]
+async fn finder__test_last_bang_missing() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let found = titled("This title does not exist")
+        .last(&tx)
+        .await
+        .required();
+    check_err("L1061", &found);
+}
+
+#[tokio::test]
+async fn finder__test_last_with_integer_and_order_should_keep_the_order() {
+    // The recorded row is a whole `Topic`: its `content` is a YAML-serialized column
+    // (and `Reply` rows are STI), which the skeleton reads as the raw column text.
+    if known_gap(OracleDialect::Sqlite, "serialized-attribute")
+        || known_gap(OracleDialect::Postgres, "serialized-attribute")
+    {
+        return;
+    }
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let last_two = Topic::query()
+        .order_by(Topic::title.asc())
+        .last_n(2, &tx)
+        .await;
+    check("L1081", &last_two);
+}
