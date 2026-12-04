@@ -572,7 +572,11 @@ async fn persistence__test_update_many_with_invalid_id_2() {
 /// `Topic.update(content: "updated")`: every row is loaded and updated one by one.
 async fn update_without_ids(tx: &Transaction<'_>, keys: [&str; 4]) {
     // Rails reads in key order; an unordered read fails the reversed-select run.
-    let topics = Topic::query().order_by(Topic::id.asc()).all(tx).await.unwrap();
+    let topics = Topic::query()
+        .order_by(Topic::id.asc())
+        .all(tx)
+        .await
+        .unwrap();
     check(keys[0], &topics.len());
     for topic in &topics {
         check(keys[1], &topic.content.as_deref().map(plain));
