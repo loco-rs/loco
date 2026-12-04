@@ -1,0 +1,322 @@
+//! `transaction_callbacks_test.rb`.
+//!
+//! These rows need a commit that really happens, so each runs on `Cx::isolated`: its own
+//! database on PostgreSQL (the shared one rolls back). Rails runs them inside the fixture
+//! transaction and fires the callbacks when its savepoint is released; here `after_commit`
+//! runs when the outermost transaction commits, which on `cx.db()` is the write's own
+//! (D87). The models are `ar::TopicWithCallbacks` and friends: a hook is a function of the
+//! row, so Rails' per-instance `history` is `ar::take_events()`, and an `on:` filter is the
+//! op the hook receives. `content = "abort"` stands in for `abort_before_update`,
+//! `abort_before_destroy` and a `valid?` that returns false.
+//!
+//! Not ported, with the reason: the rows that register callbacks on a particular instance
+//! and expect only that instance to hear them (`..._for_new_record_if_create_succeeds_
+//! creating_through_association`, `..._and_doesnt_leaky`), `touch` rows (`touch` runs no
+//! hooks), the savepoint rows with per-instance counters, `before_commit` rows (no such
+//! hook), and the `TopicWithTitleHistory` rows, which expect Rails to run the commit
+//! callbacks once per instance rather than once per write.
+
+use loco_orm_conformance::ar::{
+    take_events, PersonWithCallbacks, TopicOnActionAndCondition, TopicOnDestroyOrUpdate,
+    TopicOnMultipleActions, TopicWithCallbacks,
+};
+use loco_orm_conformance::fixtures::topics;
+use loco_orm_conformance::mig::Sym;
+use loco_orm_conformance::prelude::*;
+
+/// `fixtures :topics, :owners, :pets` (`transaction_callbacks_test.rb:7`).
+const FIXTURES: &[&str] = &["topics", "owners", "pets"];
+
+/// `add_transaction_execution_blocks`: the history of an `on:` callback, as Rails names it.
+fn on_ops(events: &[String]) -> Vec<Sym> {
+    events
+        .iter()
+        .filter_map(|e| e.split_once(':'))
+        .map(|(kind, op)| Sym::new(&format!("{kind}_on_{op}")))
+        .collect()
+}
+
+/// A callback without `on:` (`after_commit_block { :after_commit }`).
+fn plain(events: &[String]) -> Vec<Sym> {
+    events
+        .iter()
+        .filter_map(|e| e.split_once(':'))
+        .map(|(kind, _)| Sym::new(&format!("after_{kind}")))
+        .collect()
+}
+
+/// The events of one action, named as the Rails test names them.
+fn only(events: &[String], wanted: &str, name: &str) -> Vec<Sym> {
+    events
+        .iter()
+        .filter(|e| *e == wanted)
+        .map(|_| Sym::new(name))
+        .collect()
+}
+
+async fn first(db: &Db) -> TopicWithCallbacks {
+    TopicWithCallbacks::find(Id::new(topics::FIRST), db)
+        .await
+        .unwrap()
+}
+
+#[tokio::test]
+async fn transaction_callbacks__test_call_after_commit_after_transaction_commits() {
+    let cx = Cx::isolated(FIXTURES).await;
+    let first = first(cx.db()).await;
+    take_events();
+    // `@first.save!` with nothing changed still writes as far as callbacks go.
+    first.change().update(cx.db()).await.unwrap();
+    check("L118", &plain(&take_events()));
+}
+
+#[tokio::test]
+async fn transaction_callbacks__test_dont_call_any_callbacks_after_transaction_commits_for_invalid_record(
+) {
+    let cx = Cx::isolated(FIXTURES).await;
+    let first = first(cx.db()).await;
+    take_events();
+    // `def @first.valid?(*) = false`: a halted write.
+    let saved = first.change().content("abort").update(cx.db()).await;
+    check("L129", &saved.is_ok());
+    check("L130", &plain(&take_events()));
+}
+
+#[tokio::test]
+async fn transaction_callbacks__test_dont_call_any_callbacks_after_explicit_transaction_commits_for_invalid_record(
+) {
+    let cx = Cx::isolated(FIXTURES).await;
+    let first = first(cx.db()).await;
+    take_events();
+    let tx = cx.db().begin().await.unwrap();
+    let saved = first.change().content("abort").update(&tx).await;
+    tx.commit().await.unwrap();
+    check("L142", &saved.is_ok());
+    check("L144", &plain(&take_events()));
+}
+
+#[tokio::test]
+async fn transaction_callbacks__test_dont_call_after_commit_on_update_based_on_previous_transaction(
+) {
+    let cx = Cx::isolated(FIXTURES).await;
+    let first = first(cx.db()).await;
+    let first = first.change().update(cx.db()).await.unwrap();
+    // The blocks are added after the first save, so what it fired is not history.
+    take_events();
+    // `@first.abort_before_update = true; @first.transaction { @first.save }`.
+    let tx = cx.db().begin().await.unwrap();
+    let _halted = first.change().content("abort").update(&tx).await;
+    tx.commit().await.unwrap();
+    check("L154", &on_ops(&take_events()));
+}
+
+#[tokio::test]
+async fn transaction_callbacks__test_dont_call_after_commit_on_destroy_based_on_previous_transaction(
+) {
+    let cx = Cx::isolated(FIXTURES).await;
+    let first = first(cx.db()).await;
+    first.clone().delete(cx.db()).await.unwrap();
+    take_events();
+    // The record is gone; destroying it again does nothing and fires nothing (Rails also
+    // sets `abort_before_destroy`, which a deleted row cannot show).
+    let tx = cx.db().begin().await.unwrap();
+    let _again = first.delete(&tx).await;
+    tx.commit().await.unwrap();
+    check("L164", &on_ops(&take_events()));
+}
+
+#[tokio::test]
+async fn transaction_callbacks__test_only_call_after_commit_on_save_after_transaction_commits_for_saving_record(
+) {
+    let cx = Cx::isolated(FIXTURES).await;
+    take_events();
+    let record = TopicWithCallbacks::new()
+        .title("New topic")
+        .create(cx.db())
+        .await
+        .unwrap();
+    // `after_commit_block(:save)`: `after_save_commit` is create and update.
+    let saves = |events: &[String]| {
+        events
+            .iter()
+            .filter(|e| *e == "commit:create" || *e == "commit:update")
+            .map(|_| Sym::new("after_save"))
+            .collect::<Vec<_>>()
+    };
+    check("L172", &saves(&take_events()));
+    record
+        .change()
+        .title("Another topic")
+        .update(cx.db())
+        .await
+        .unwrap();
+    // Rails' history is cumulative; the first save's event is still in it.
+    let mut history = vec![Sym::new("after_save")];
+    history.extend(saves(&take_events()));
+    check("L175", &history);
+}
+
+#[tokio::test]
+async fn transaction_callbacks__test_only_call_after_commit_on_update_after_transaction_commits_for_existing_record(
+) {
+    let cx = Cx::isolated(FIXTURES).await;
+    let first = first(cx.db()).await;
+    take_events();
+    first.change().update(cx.db()).await.unwrap();
+    check("L182", &on_ops(&take_events()));
+}
+
+#[tokio::test]
+async fn transaction_callbacks__test_only_call_after_commit_on_destroy_after_transaction_commits_for_destroyed_record(
+) {
+    let cx = Cx::isolated(FIXTURES).await;
+    let first = first(cx.db()).await;
+    take_events();
+    first.delete(cx.db()).await.unwrap();
+    check("L189", &on_ops(&take_events()));
+}
+
+#[tokio::test]
+async fn transaction_callbacks__test_only_call_after_commit_on_create_after_transaction_commits_for_new_record(
+) {
+    let cx = Cx::isolated(FIXTURES).await;
+    take_events();
+    TopicWithCallbacks::new()
+        .title("New topic")
+        .create(cx.db())
+        .await
+        .unwrap();
+    check("L197", &on_ops(&take_events()));
+}
+
+#[tokio::test]
+async fn transaction_callbacks__test_only_call_after_commit_on_top_level_transactions() {
+    let cx = Cx::isolated(FIXTURES).await;
+    let first = first(cx.db()).await;
+    take_events();
+    check("L243", &plain(&take_events()));
+    // `@first.touch` in the Rails test: a write in a nested block (`touch` runs no hooks).
+    let mut inside = Vec::new();
+    cx.db()
+        .transaction(async |tx| {
+            tx.transaction(async |nested| first.change().update(nested).await)
+                .await?;
+            inside = plain(&take_events());
+            Ok(())
+        })
+        .await
+        .unwrap();
+    check("L249", &inside);
+    check("L251", &plain(&take_events()));
+}
+
+#[tokio::test]
+async fn transaction_callbacks__test_after_commit_callbacks_with_optimistic_locking() {
+    let cx = Cx::isolated(FIXTURES).await;
+    take_events();
+    let person = PersonWithCallbacks::new()
+        .first_name("first name")
+        .create(cx.db())
+        .await
+        .unwrap();
+    let person = person
+        .change()
+        .first_name("another name")
+        .update(cx.db())
+        .await
+        .unwrap();
+    person.delete(cx.db()).await.unwrap();
+    check("L586", &on_ops(&take_events()));
+}
+
+#[tokio::test]
+async fn transaction_callbacks__test_after_commit_on_multiple_actions() {
+    let cx = Cx::isolated(FIXTURES).await;
+    take_events();
+    let topic = TopicOnMultipleActions::new().create(cx.db()).await.unwrap();
+    let names = |events: Vec<String>| events.into_iter().map(|e| Sym::new(&e)).collect::<Vec<_>>();
+    check("L617", &names(take_events()));
+    let topic = topic.change().approved(true).update(cx.db()).await.unwrap();
+    check("L622", &names(take_events()));
+    topic.delete(cx.db()).await.unwrap();
+    check("L626", &names(take_events()));
+}
+
+#[tokio::test]
+async fn transaction_callbacks__test_trigger_once_on_multiple_deletion_within_transaction() {
+    let cx = Cx::isolated(FIXTURES).await;
+    let topic = TopicOnDestroyOrUpdate::new().create(cx.db()).await.unwrap();
+    let clone = TopicOnDestroyOrUpdate::find(topic.id, cx.db())
+        .await
+        .unwrap();
+    take_events();
+    // `before_destroy_for_transaction { topic_clone.destroy }`: a second record deletes the
+    // same row inside the transaction of the first delete.
+    cx.db()
+        .transaction(async |tx| {
+            let inner = clone.delete(tx).await;
+            let outer = topic.delete(tx).await;
+            Ok((inner.is_ok(), outer.is_ok()))
+        })
+        .await
+        .unwrap();
+    check(
+        "L788",
+        &only(&take_events(), "commit:destroy", "commit_on_destroy"),
+    );
+}
+
+#[tokio::test]
+async fn transaction_callbacks__test_trigger_once_on_multiple_deletions() {
+    let cx = Cx::isolated(FIXTURES).await;
+    let topic = TopicOnDestroyOrUpdate::new().create(cx.db()).await.unwrap();
+    let clone = TopicOnDestroyOrUpdate::find(topic.id, cx.db())
+        .await
+        .unwrap();
+    take_events();
+    topic.clone().delete(cx.db()).await.unwrap();
+    // The second and third deletes find nothing to delete and fire nothing.
+    let _second = topic.delete(cx.db()).await;
+    let _third = clone.delete(cx.db()).await;
+    check(
+        "L801",
+        &only(&take_events(), "commit:destroy", "commit_on_destroy"),
+    );
+}
+
+#[tokio::test]
+async fn transaction_callbacks__test_trigger_on_update_where_row_was_deleted() {
+    let cx = Cx::isolated(FIXTURES).await;
+    let topic = TopicOnDestroyOrUpdate::new().create(cx.db()).await.unwrap();
+    let clone = TopicOnDestroyOrUpdate::find(topic.id, cx.db())
+        .await
+        .unwrap();
+    take_events();
+    topic.delete(cx.db()).await.unwrap();
+    // `topic_clone.save` finds the row gone: the update matches nothing.
+    let _gone = clone
+        .change()
+        .author_name("Test Author")
+        .update(cx.db())
+        .await;
+    check(
+        "L855",
+        &only(&take_events(), "commit:update", "commit_on_update"),
+    );
+}
+
+#[tokio::test]
+async fn transaction_callbacks__test_callback_on_action_with_condition() {
+    let cx = Cx::isolated(FIXTURES).await;
+    take_events();
+    let names = |events: Vec<String>| events.into_iter().map(|e| Sym::new(&e)).collect::<Vec<_>>();
+    let topic = TopicOnActionAndCondition::new()
+        .create(cx.db())
+        .await
+        .unwrap();
+    check("L886", &names(take_events()));
+    let topic = topic.change().approved(true).update(cx.db()).await.unwrap();
+    check("L891", &names(take_events()));
+    topic.delete(cx.db()).await.unwrap();
+    check("L895", &names(take_events()));
+}

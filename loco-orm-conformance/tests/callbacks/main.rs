@@ -12,4 +12,4 @@ mod nested_attributes_with_callbacks {}
 /// `suppressor_test.rb`: 6 manifest rows, 0 `port`.
 mod suppressor {}
 /// `transaction_callbacks_test.rb`: 57 manifest rows, 21 `port`.
-mod transaction_callbacks {}
+mod transaction_callbacks;

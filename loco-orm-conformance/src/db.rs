@@ -6,8 +6,8 @@
 //!   `oracle/schema/postgres.sql` (under an advisory lock, reused while the schema
 //!   is unchanged) and cloned into `orm_conf_p<pid>`. Every test then runs in one
 //!   transaction that loads its fixtures and is rolled back when dropped.
-//!   TODO: the transactions area needs committed writes, so it will need a
-//!   template clone per test (`Cx::isolated`); see the README.
+//!   A test that needs a real commit (`after_commit`, `ALTER TABLE`) uses
+//!   [`Cx::isolated`]: its own clone of the template, dropped with the `Cx`.
 //!
 //! Arel tests get their own small schema (`src/arel_schema.sql`: Arel's
 //! `FakeRecord` tables), because Arel's `users` and `products` are not the Rails
@@ -32,6 +32,8 @@ pub struct Cx {
     dialect: Dialect,
     fixtures: Vec<Fixture>,
     id: String,
+    /// The throwaway database of an isolated PostgreSQL test.
+    private: Option<String>,
 }
 
 impl std::fmt::Debug for Cx {
@@ -76,7 +78,31 @@ impl Cx {
         Self::open(&[], true).await
     }
 
+    /// An ActiveRecord-area test that commits for real: its own database, so what it
+    /// commits (or alters) cannot reach another test. On SQLite every `Cx` already is
+    /// a fresh in-memory database. On PostgreSQL it is a throwaway clone of the schema
+    /// template, dropped when the `Cx` is, and the fixtures are committed in it, so
+    /// [`Cx::db`] sees them and [`Cx::tx`] does not load them a second time.
+    ///
+    /// # Panics
+    /// When the database cannot be set up or the test has no recorded trace.
+    pub async fn isolated(fixtures: &[&str]) -> Self {
+        let mut cx = Self::open_with(fixtures, false, true).await;
+        if cx.private.is_some() && !cx.fixtures.is_empty() {
+            let tx = cx.tx().await;
+            tx.commit()
+                .await
+                .unwrap_or_else(|e| panic!("oracle: fixtures commit failed: {e}"));
+            cx.fixtures.clear();
+        }
+        cx
+    }
+
     async fn open(fixtures: &[&str], arel: bool) -> Self {
+        Self::open_with(fixtures, arel, false).await
+    }
+
+    async fn open_with(fixtures: &[&str], arel: bool, isolated: bool) -> Self {
         // The permit is handed back by `Drop for Cx` (a guard field would make every
         // test trip clippy's significant-drop lint).
         SERIAL
@@ -90,8 +116,14 @@ impl Cx {
         let dialect = Dialect::current();
         oracle::begin(&id, dialect);
         let fixtures: Vec<Fixture> = fixtures.iter().filter_map(|s| load_fixture(s)).collect();
+        let mut private = None;
         let db = match dialect {
             Dialect::Sqlite => sqlite(arel, &fixtures).await,
+            Dialect::Postgres if isolated => {
+                let (db, name) = postgres_private(&id).await;
+                private = Some(name);
+                db
+            }
             Dialect::Postgres => postgres(arel).await,
         };
         db.on_statement(crate::sql::record);
@@ -101,6 +133,7 @@ impl Cx {
             dialect,
             fixtures,
             id,
+            private,
         }
     }
 
@@ -164,6 +197,9 @@ impl Cx {
 
 impl Drop for Cx {
     fn drop(&mut self) {
+        if let Some(name) = self.private.take() {
+            drop_private(&name);
+        }
         oracle::end();
         SERIAL.add_permits(1);
     }
@@ -315,6 +351,79 @@ async fn postgres(arel: bool) -> Db {
         .unwrap_or_else(|e| panic!("oracle: cannot connect to {name}: {e}"))
 }
 
+/// The schema template of this process, once `build_pg` has made sure it exists.
+static PG_TEMPLATE: Mutex<Option<String>> = Mutex::new(None);
+
+/// A database of its own, cloned from the template (see [`Cx::isolated`]).
+async fn postgres_private(id: &str) -> (Db, String) {
+    // Builds the template (and the per-process clone) on first use.
+    drop(postgres(false).await);
+    let tpl = PG_TEMPLATE
+        .lock()
+        .unwrap_or_else(PoisonError::into_inner)
+        .clone()
+        .unwrap_or_else(|| panic!("oracle: the schema template is not built"));
+    let name = format!(
+        "orm_conf_p{}_i{:08x}",
+        std::process::id(),
+        fnv(&[id]) & 0xffff_ffff
+    );
+    let admin_url = std::env::var("ORM_PG_URL").unwrap_or_default();
+    let made = async {
+        let mut admin = sqlx::PgConnection::connect(&admin_url).await?;
+        admin
+            .execute(sqlx::AssertSqlSafe(format!(
+                "DROP DATABASE IF EXISTS {} WITH (FORCE)",
+                quote_ident(&name)
+            )))
+            .await?;
+        // A template cannot be cloned while another session is connected to it.
+        admin.execute("SELECT pg_advisory_lock(7310071)").await?;
+        let cloned = admin
+            .execute(sqlx::AssertSqlSafe(format!(
+                "CREATE DATABASE {} TEMPLATE {}",
+                quote_ident(&name),
+                quote_ident(&tpl)
+            )))
+            .await;
+        admin.execute("SELECT pg_advisory_unlock(7310071)").await?;
+        admin.close().await?;
+        cloned.map(|_| ())
+    }
+    .await;
+    made.unwrap_or_else(|e| panic!("oracle: cannot clone the template for {id}: {e}"));
+    let db = Db::connect_with(ConnectOptions::new(pg_url(&name, "")).max_connections(2))
+        .await
+        .unwrap_or_else(|e| panic!("oracle: cannot connect to {name}: {e}"));
+    (db, name)
+}
+
+/// Drop a throwaway database from a thread of its own: `Drop` cannot await.
+fn drop_private(name: &str) {
+    let name = name.to_owned();
+    let url = std::env::var("ORM_PG_URL").unwrap_or_default();
+    let _ = std::thread::spawn(move || {
+        let Ok(rt) = tokio::runtime::Builder::new_current_thread()
+            .enable_all()
+            .build()
+        else {
+            return;
+        };
+        rt.block_on(async {
+            if let Ok(mut admin) = sqlx::PgConnection::connect(&url).await {
+                let _ = admin
+                    .execute(sqlx::AssertSqlSafe(format!(
+                        "DROP DATABASE IF EXISTS {} WITH (FORCE)",
+                        quote_ident(&name)
+                    )))
+                    .await;
+                let _ = admin.close().await;
+            }
+        });
+    })
+    .join();
+}
+
 async fn build_pg() -> Result<String, sqlx::Error> {
     let schema = read(&oracle::root().join("oracle/schema/postgres.sql"));
     let tpl = format!(
@@ -334,7 +443,10 @@ async fn build_pg() -> Result<String, sqlx::Error> {
         let dbs: Vec<String> = dbs.into_iter().map(|(d,)| d).collect();
         for d in &dbs {
             let stale = d.strip_prefix("orm_conf_p").is_some_and(|pid| {
-                pid.parse::<u32>()
+                pid.split('_')
+                    .next()
+                    .unwrap_or(pid)
+                    .parse::<u32>()
                     .is_ok_and(|p| !Path::new(&format!("/proc/{p}")).exists())
             }) || (d.starts_with("orm_conf_tpl_") && *d != tpl)
                 || d.ends_with("_building")
@@ -380,6 +492,7 @@ async fn build_pg() -> Result<String, sqlx::Error> {
                 quote_ident(&tpl)
             )))
             .await?;
+        *PG_TEMPLATE.lock().unwrap_or_else(PoisonError::into_inner) = Some(tpl.clone());
         Ok::<_, sqlx::Error>(())
     }
     .await;

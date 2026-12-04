@@ -145,3 +145,162 @@ impl Hooks for CanceledDeveloper {
         Err(Error::aborted::<Self>(Op::Delete))
     }
 }
+
+/// What the commit callbacks saw, in order.
+///
+/// The `transaction_callbacks_test.rb` models record `"commit:update"`, `"rollback:create"`, ... A callback is a function of the row, so
+/// Rails' per-instance `history` is this one list; the tests run one at a time.
+pub static CALLBACK_EVENTS: std::sync::Mutex<Vec<String>> = std::sync::Mutex::new(Vec::new());
+
+fn record_event(kind: &str, op: Op) {
+    let op = match op {
+        Op::Create => "create",
+        Op::Update => "update",
+        Op::Delete => "destroy",
+        _ => "other",
+    };
+    CALLBACK_EVENTS
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner)
+        .push(format!("{kind}:{op}"));
+}
+
+/// Take the recorded events (Rails' `history`, `clear_history`).
+pub fn take_events() -> Vec<String> {
+    std::mem::take(
+        &mut *CALLBACK_EVENTS
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner),
+    )
+}
+
+/// Rails' `valid?` returning false and `throw :abort` are one halt: the marker is
+/// `content == "abort"` on the changes of an update or on the stored row of a delete.
+const HALT: &str = "abort";
+
+macro_rules! topic_with_callbacks {
+    ($(#[$doc:meta])* $name:ident) => {
+        $(#[$doc])*
+        #[model(table = "topics", hooks)]
+        pub struct $name {
+            pub id: Id<$name>,
+            #[column(max_len = 250)]
+            pub title: Option<String>,
+            pub author_name: Option<String>,
+            pub content: Option<String>,
+            #[column(default)]
+            pub approved: Option<bool>,
+        }
+        crate::ser_model!($name);
+    };
+}
+
+topic_with_callbacks! {
+    /// `TopicWithCallbacks` (`transaction_callbacks_test.rb:29`).
+    ///
+    /// Every commit and rollback is
+    /// recorded in [`CALLBACK_EVENTS`]; `content = "abort"` halts an update or a delete (Rails'
+    /// `abort_before_update` / `abort_before_destroy` flags and a `valid?` that returns false).
+    TopicWithCallbacks
+}
+
+impl Hooks for TopicWithCallbacks {
+    fn before_update(changes: &mut Draft<'_, Self>) -> Result<()> {
+        if changes.get(Self::content).as_deref() == Some(HALT) {
+            return Err(Error::aborted::<Self>(Op::Update));
+        }
+        Ok(())
+    }
+
+    fn before_delete(&self) -> Result<()> {
+        if self.content.as_deref() == Some(HALT) {
+            return Err(Error::aborted::<Self>(Op::Delete));
+        }
+        Ok(())
+    }
+
+    fn after_commit(&self, op: Op) {
+        record_event("commit", op);
+    }
+
+    fn after_rollback(&self, op: Op) {
+        record_event("rollback", op);
+    }
+}
+
+topic_with_callbacks! {
+    /// `TopicWithCallbacksOnMultipleActions` (`transaction_callbacks_test.rb:619`).
+    ///
+    /// Three
+    /// `after_commit(on: [..])` callbacks. Rails runs commit callbacks in reverse order of
+    /// declaration, so the events are what that order gives for each action.
+    TopicOnMultipleActions
+}
+
+impl Hooks for TopicOnMultipleActions {
+    fn after_commit(&self, op: Op) {
+        let events: &[&str] = match op {
+            Op::Create => &["create_and_update", "create_and_destroy"],
+            Op::Update => &["update_and_destroy", "create_and_update"],
+            Op::Delete => &["update_and_destroy", "create_and_destroy"],
+            _ => &[],
+        };
+        let mut log = CALLBACK_EVENTS
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        log.extend(events.iter().map(|e| (*e).to_owned()));
+    }
+}
+
+topic_with_callbacks! {
+    /// `TopicWithCallbacksOnDestroy` and `TopicWithCallbacksOnUpdate`.
+    ///
+    /// (`transaction_callbacks_test.rb:750`): `after_commit` on one action.
+    TopicOnDestroyOrUpdate
+}
+
+impl Hooks for TopicOnDestroyOrUpdate {
+    fn after_commit(&self, op: Op) {
+        record_event("commit", op);
+    }
+}
+
+topic_with_callbacks! {
+    /// `TopicWithCallbacksOnActionAndCondition` (`transaction_callbacks_test.rb:866`).
+    ///
+    /// `after_commit(on: [:create, :update], if: :run_callback?)`; the condition is
+    /// evaluated, and recorded, first.
+    TopicOnActionAndCondition
+}
+
+impl Hooks for TopicOnActionAndCondition {
+    fn after_commit(&self, op: Op) {
+        if matches!(op, Op::Create | Op::Update) {
+            let mut log = CALLBACK_EVENTS
+                .lock()
+                .unwrap_or_else(std::sync::PoisonError::into_inner);
+            log.push("run_callback?".to_owned());
+            log.push("create_or_update".to_owned());
+        }
+    }
+}
+
+/// `PersonWithCallbacks` (`transaction_callbacks_test.rb:569`): `people` with the lock.
+#[model(table = "people", hooks)]
+pub struct PersonWithCallbacks {
+    pub id: Id<PersonWithCallbacks>,
+    pub first_name: String,
+    #[lock_version]
+    pub lock_version: i32,
+    #[timestamp(created)]
+    pub created_at: NaiveDateTime,
+    #[timestamp(updated)]
+    pub updated_at: NaiveDateTime,
+}
+crate::ser_model!(PersonWithCallbacks);
+
+impl Hooks for PersonWithCallbacks {
+    fn after_commit(&self, op: Op) {
+        record_event("commit", op);
+    }
+}
