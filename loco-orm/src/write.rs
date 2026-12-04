@@ -123,13 +123,69 @@ fn pool_of<M: Model, E: Executor>(db: &E) -> Option<&crate::exec::Db> {
     }
 }
 
+/// The marker a create shape's `skip_validation()` leaves among its values (never a column).
+#[doc(hidden)]
+pub const SKIP_VALIDATION: &str = "\0skip_validation";
+
+/// Take the `skip_validation` marker out of a create's values: whether it was there.
+fn take_skip(given: &mut Vec<(&'static str, Bind)>) -> bool {
+    let before = given.len();
+    given.retain(|(name, _)| *name != SKIP_VALIDATION);
+    given.len() != before
+}
+
+/// Whether a create with these values passes the model's `#[validate]` rules (Rails
+/// `valid?` on a new record); rules that need a query (`unique`) are not run.
+#[doc(hidden)]
+pub fn validate_new<M: Model>(given: &[(&'static str, Bind)]) -> Result<(), crate::error::ValidationErrors> {
+    let mut values: Vec<_> = given
+        .iter()
+        .filter(|(name, _)| *name != SKIP_VALIDATION)
+        .cloned()
+        .collect();
+    match check_rules::<M>(&Draft::creating(&mut values)) {
+        Err(Error::Validation(errors)) => Err(errors),
+        _ => Ok(()),
+    }
+}
+
+/// Run a model's `#[validate]` rules over what a write sets.
+fn check_rules<M: Model>(draft: &Draft<'_, M>) -> Result<()> {
+    if !M::VALIDATED {
+        return Ok(());
+    }
+    let mut errors = crate::error::ValidationErrors::new();
+    M::__validate(draft, &mut errors);
+    if errors.is_empty() {
+        Ok(())
+    } else {
+        Err(Error::Validation(errors))
+    }
+}
+
+/// The rules over every row of a bulk write (Rails' `insert_all` runs none; D96 runs the
+/// rules that need no query, like `insert_many` did for `NOT NULL`).
+pub(crate) fn check_rows<M: Model>(rows: &mut [Vec<(&'static str, Bind)>]) -> Result<()> {
+    for row in rows {
+        let skip = take_skip(row);
+        if !skip {
+            check_rules::<M>(&Draft::creating(row))?;
+        }
+    }
+    Ok(())
+}
+
 async fn insert_in<M, E>(mut given: Vec<(&'static str, Bind)>, db: &E) -> Result<M>
 where
     M: Model,
     E: Executor,
 {
+    let skip = take_skip(&mut given);
     if M::HOOKED {
         M::__before_create(&mut Draft::creating(&mut given))?;
+    }
+    if !skip {
+        check_rules::<M>(&Draft::creating(&mut given))?;
     }
     let (columns, binds) = stored_row::<M>(given, db.now());
     let ast = InsertAst {
@@ -350,6 +406,10 @@ where
     if M::HOOKED || M::TOUCHES || M::COUNTS {
         return insert::<M, E>(given, db).await.map(|_| 1);
     }
+    let mut given = given;
+    if !take_skip(&mut given) {
+        check_rules::<M>(&Draft::creating(&mut given))?;
+    }
     let (columns, binds) = stored_row::<M>(given, db.now());
     let ast = InsertAst {
         table: M::TABLE,
@@ -494,11 +554,13 @@ impl<M: Writable> InsertMany<M> {
         now: Timestamp,
         limit: usize,
         returning: &[&'static str],
-    ) -> Vec<InsertAst> {
+    ) -> Result<Vec<InsertAst>> {
         let conflict = self.ignore_conflicts;
-        plan_statements::<M>(self.rows, now, limit, returning, &|_, _| {
+        let mut rows = self.rows;
+        check_rows::<M>(&mut rows)?;
+        Ok(plan_statements::<M>(rows, now, limit, returning, &|_, _| {
             conflict.then(crate::ast::ConflictAst::ignore)
-        })
+        }))
     }
 
     /// Insert the rows and return how many were inserted. No rows, no statement.
@@ -511,7 +573,7 @@ impl<M: Writable> InsertMany<M> {
     {
         let dialect = db.dialect();
         let mut inserted = 0;
-        for ast in self.statements(db.now(), bind_limit(dialect), &[]) {
+        for ast in self.statements(db.now(), bind_limit(dialect), &[])? {
             inserted += db.__execute(crate::render::insert(&ast, dialect)?).await?;
         }
         Ok(inserted)
@@ -529,7 +591,7 @@ impl<M: Writable> InsertMany<M> {
         let dialect = db.dialect();
         let mut stored = Vec::with_capacity(self.rows.len());
         let columns = column_names::<M>();
-        for ast in self.statements(db.now(), bind_limit(dialect), &columns) {
+        for ast in self.statements(db.now(), bind_limit(dialect), &columns)? {
             for row in db.__fetch(crate::render::insert(&ast, dialect)?).await? {
                 stored.push(M::__from_row(&row, 0)?);
             }
@@ -558,6 +620,7 @@ pub struct Changes<M, T> {
     sets: Vec<(&'static str, Node)>,
     target: Target<M>,
     bump_lock: bool,
+    skip_validation: bool,
     _target: PhantomData<fn() -> T>,
 }
 
@@ -605,8 +668,31 @@ impl<M: Keyed + Writable> Changes<M, OneRow> {
         Self {
             sets: Vec::new(),
             bump_lock: false,
+            skip_validation: false,
             target: Target::Record(record),
             _target: PhantomData,
+        }
+    }
+
+    /// Write without running the model's `#[validate]` rules (Rails `save(validate: false)`).
+    pub const fn skip_validation(mut self) -> Self {
+        self.skip_validation = true;
+        self
+    }
+
+    /// Whether the write passes the model's `#[validate]` rules, without writing
+    /// (Rails `valid?`).
+    ///
+    /// # Errors
+    /// The rules that failed.
+    pub fn validate(&self) -> Result<(), crate::error::ValidationErrors> {
+        let Target::Record(record) = &self.target else {
+            return Ok(());
+        };
+        let mut sets = self.sets.clone();
+        match check_rules::<M>(&Draft::updating(record, &mut sets)) {
+            Err(Error::Validation(errors)) => Err(errors),
+            _ => Ok(()),
         }
     }
 
@@ -627,13 +713,19 @@ impl<M: Keyed + Writable> Changes<M, OneRow> {
 
     async fn update_in<E: Executor>(self, db: &E) -> Result<M> {
         let Self {
-            mut sets, target, ..
+            mut sets,
+            target,
+            skip_validation,
+            ..
         } = self;
         let Target::Record(record) = target else {
             return Err(Error::NotFound { model: M::NAME });
         };
         if M::HOOKED {
             M::__before_update(&mut Draft::updating(&record, &mut sets))?;
+        }
+        if !skip_validation {
+            check_rules::<M>(&Draft::updating(&record, &mut sets))?;
         }
         let current = record.__binds();
         let mut sets: Vec<(&'static str, Node)> = sets
@@ -712,6 +804,7 @@ impl<M: Writable> Changes<M, ManyRows> {
         Self {
             sets: Vec::new(),
             bump_lock: false,
+            skip_validation: false,
             target: Target::Query(Box::new(ast)),
             _target: PhantomData,
         }

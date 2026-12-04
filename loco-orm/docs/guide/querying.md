@@ -1910,5 +1910,24 @@ let busy = Item::query()
     .exists(db)
     .await?;
 # let _ = (sales_of_north, per_item, busy);
+
+## 41. Checking a record before it is written
+
+`#[validate(..)]` on a field adds a rule that runs before the statement. A failed create or
+update answers `Error::Validation` and sends nothing; `validate()` checks without writing, and
+`skip_validation()` is Rails' `save(validate: false)`.
+
+```rust
+# use loco_orm::prelude::*;
+# #[model(table = "posts")]
+# pub struct Post {
+#     pub id: Id<Post>,
+#     #[validate(presence, length(min = 3, max = 10))]
+#     pub title: String,
+# }
+# async fn guide_validate(db: &Db) -> Result<()> {
+assert!(Post::new().title("ab").validate().is_err());
+assert!(Post::new().title("hello").validate().is_ok());
+Post::new().title("ab").skip_validation().create(db).await?;
 # Ok(()) }
 ```

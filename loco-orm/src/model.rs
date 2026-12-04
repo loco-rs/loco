@@ -56,6 +56,14 @@ pub trait Model: Clone + Debug + Send + Sync + Sized + 'static {
     #[doc(hidden)]
     const HOOKED: bool = false;
 
+    /// Whether a field declares `#[validate(..)]`.
+    #[doc(hidden)]
+    const VALIDATED: bool = false;
+
+    /// The `#[validate(..)]` rules over what a write sets (SPEC §6.9).
+    #[doc(hidden)]
+    fn __validate(_draft: &Draft<'_, Self>, _errors: &mut crate::error::ValidationErrors) {}
+
     #[doc(hidden)]
     fn __before_create(_new: &mut Draft<'_, Self>) -> Result<()> {
         Ok(())
@@ -320,6 +328,14 @@ impl<'a, M: Model> Draft<'a, M> {
                     })
             }
         }
+    }
+
+    /// Whether a rule on the column applies: a create always checks it (an unset column
+    /// is NULL), an update only when it sets the column.
+    #[doc(hidden)]
+    #[must_use]
+    pub fn __applies<C: Column<Model = M>>(&self, column: C) -> bool {
+        self.record.is_none() || self.is_set(column)
     }
 
     /// Whether this write sets the column (to a value, an expression or NULL).

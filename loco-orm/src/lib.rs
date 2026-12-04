@@ -35,6 +35,7 @@ pub mod raw;
 pub mod scope;
 pub mod types;
 pub mod upsert;
+pub mod validate;
 pub mod write;
 
 pub use loco_orm_macros::{db_enum, migrations, model};
@@ -106,7 +107,7 @@ pub mod __private {
     };
     pub use crate::upsert::{Bulk, Single, Upsert};
     pub use crate::write::{
-        count_parent, insert, insert_only, run_dependent, touch_parent, Changes, Dependent, InsertMany, ManyRows, NewRow, OneRow, Set,
+        count_parent, insert, insert_only, run_dependent, touch_parent, validate_new, SKIP_VALIDATION, Changes, Dependent, InsertMany, ManyRows, NewRow, OneRow, Set,
         Unset,
     };
     pub use std::future::Future;

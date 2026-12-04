@@ -544,6 +544,9 @@ struct FieldInfo {
     /// Marked `#[lock_version]` (SPEC §6.5).
     lock_version: bool,
     kind: FieldKind,
+    /// The `#[validate(..)]` rules, each a statement over `__v` (the `Option<&T>` value)
+    /// and `__e` (the errors).
+    rules: Vec<Tokens>,
 }
 
 impl FieldInfo {
@@ -557,6 +560,122 @@ impl FieldInfo {
             FieldKind::Morph(_) => 2,
         }
     }
+}
+
+/// `#[validate(presence, length(min = 3, max = 20), range(min = 1, max = 5), inclusion = [..],
+/// exclusion = [..], absence, format = predicate, custom = check)]` (SPEC §6.9): each rule
+/// becomes a statement over `__v: Option<&T>` and `__e: &mut ValidationErrors`.
+fn parse_validate(attr: &Attribute, ident: &Ident) -> Result<Vec<Tokens>> {
+    let p = quote!(::loco_orm);
+    let col = quote!(Self::#ident);
+    let metas = attr.parse_args_with(Punctuated::<Meta, Token![,]>::parse_terminated)?;
+    let mut out = Vec::new();
+    for meta in metas {
+        let name = meta
+            .path()
+            .get_ident()
+            .map(std::string::ToString::to_string)
+            .unwrap_or_default();
+        let add = quote! { if let ::core::option::Option::Some(__k) = __r { __e.add_kind(#col, __k); } };
+        let rule = match (name.as_str(), &meta) {
+            ("presence" | "absence", Meta::Path(_) | Meta::List(_)) => {
+                // `presence(message = "Empty")` overrides the default text, as Rails' `message:`.
+                let mut message = None;
+                if let Meta::List(list) = &meta {
+                    let pairs =
+                        list.parse_args_with(Punctuated::<Meta, Token![,]>::parse_terminated)?;
+                    for pair in pairs {
+                        match &pair {
+                            Meta::NameValue(pair) if pair.path.is_ident("message") => {
+                                message = Some(string_value(&pair.value)?);
+                            }
+                            _ => return Err(Error::new(pair.span(), "expected `message = \"..\"`")),
+                        }
+                    }
+                }
+                let call = if name == "presence" {
+                    quote!(#p::validate::presence(__v))
+                } else {
+                    quote!(#p::validate::absence(__v))
+                };
+                let add = match message {
+                    Some(message) => quote! {
+                        if let ::core::option::Option::Some(__k) = __r {
+                            __e.add_kind_with(#col, __k, #message);
+                        }
+                    },
+                    None => add.clone(),
+                };
+                quote! { let __r = #call; #add }
+            }
+            ("length", Meta::List(list)) => {
+                let mut bounds = [quote!(None), quote!(None), quote!(None)];
+                let pairs = list.parse_args_with(Punctuated::<Meta, Token![,]>::parse_terminated)?;
+                for pair in pairs {
+                    let Meta::NameValue(pair) = &pair else {
+                        return Err(Error::new(pair.span(), "expected `min = n`, `max = n` or `is = n`"));
+                    };
+                    let value = &pair.value;
+                    let at = if pair.path.is_ident("min") {
+                        0
+                    } else if pair.path.is_ident("max") {
+                        1
+                    } else if pair.path.is_ident("is") {
+                        2
+                    } else {
+                        return Err(Error::new(pair.span(), "expected `min`, `max` or `is`"));
+                    };
+                    bounds[at] = quote!(::core::option::Option::Some((#value) as usize));
+                }
+                let [min, max, is] = bounds;
+                quote! { let __r = #p::validate::length(__v, #min, #max, #is); #add }
+            }
+            ("range", Meta::List(list)) => {
+                let mut bounds = [quote!(None), quote!(None)];
+                let pairs = list.parse_args_with(Punctuated::<Meta, Token![,]>::parse_terminated)?;
+                for pair in pairs {
+                    let Meta::NameValue(pair) = &pair else {
+                        return Err(Error::new(pair.span(), "expected `min = v` or `max = v`"));
+                    };
+                    let value = &pair.value;
+                    let at = if pair.path.is_ident("min") {
+                        0
+                    } else if pair.path.is_ident("max") {
+                        1
+                    } else {
+                        return Err(Error::new(pair.span(), "expected `min` or `max`"));
+                    };
+                    bounds[at] = quote!(::core::option::Option::Some(&(#value)));
+                }
+                let [min, max] = bounds;
+                quote! { let __r = #p::validate::range(__v, #min, #max); #add }
+            }
+            ("inclusion" | "exclusion" | "format" | "custom", Meta::NameValue(pair)) => {
+                let value = &pair.value;
+                match name.as_str() {
+                    "inclusion" => quote! { let __r = #p::validate::inclusion(__v, &#value); #add },
+                    "exclusion" => quote! { let __r = #p::validate::exclusion(__v, &#value); #add },
+                    "format" => quote! { let __r = #p::validate::format(__v, #value); #add },
+                    _ => quote! {
+                        if let ::core::option::Option::Some(__x) = __v {
+                            if let ::core::result::Result::Err(__m) = (#value)(__x) {
+                                __e.add(#col, __m);
+                            }
+                        }
+                    },
+                }
+            }
+            _ => {
+                return Err(Error::new(
+                    meta.span(),
+                    "unknown `#[validate]` rule: expected `presence`, `absence`, `length(..)`, \
+                     `range(..)`, `inclusion = [..]`, `exclusion = [..]`, `format = f` or `custom = f`",
+                ));
+            }
+        };
+        out.push(rule);
+    }
+    Ok(out)
 }
 
 fn parse_morph(attr: &Attribute, field_ty: &Type) -> Result<MorphInfo> {
@@ -626,6 +745,7 @@ fn parse_field(field: &mut syn::Field) -> Result<FieldInfo> {
     let mut declared: Option<Stamp> = None;
     let mut lock_version = false;
     let mut morph_attr = None;
+    let mut rules: Vec<Tokens> = Vec::new();
     let mut kept = Vec::new();
     for attr in std::mem::take(&mut field.attrs) {
         if attr.path().is_ident("column") {
@@ -666,8 +786,10 @@ fn parse_field(field: &mut syn::Field) -> Result<FieldInfo> {
             }
         } else if attr.path().is_ident("lock_version") {
             lock_version = true;
-        } else if attr.path().is_ident("soft_delete") || attr.path().is_ident("validate") {
-            // TODO(spec §6.7, §6.8): soft_delete, validate.
+        } else if attr.path().is_ident("validate") {
+            rules.extend(parse_validate(&attr, &ident)?);
+        } else if attr.path().is_ident("soft_delete") {
+            // TODO(spec §6.7, §6.8): soft_delete.
             return Err(Error::new(
                 attr.span(),
                 "this field attribute is not supported yet",
@@ -754,6 +876,7 @@ fn parse_field(field: &mut syn::Field) -> Result<FieldInfo> {
         stamp,
         lock_version,
         kind,
+        rules,
     })
 }
 
@@ -1299,6 +1422,28 @@ impl<'a> Generator<'a> {
                 }
             }
         });
+        let validated = self.fields.iter().any(|f| !f.rules.is_empty()).then(|| {
+            let blocks = self.fields.iter().filter(|f| !f.rules.is_empty()).map(|f| {
+                let ident = &f.ident;
+                let rules = &f.rules;
+                quote! {
+                    if __d.__applies(Self::#ident) {
+                        let __value = __d.get(Self::#ident);
+                        let __v = __value.as_ref();
+                        #(#rules)*
+                    }
+                }
+            });
+            quote! {
+                const VALIDATED: bool = true;
+                fn __validate(
+                    __d: &#p::Draft<'_, Self>,
+                    __e: &mut ::loco_orm::error::ValidationErrors,
+                ) {
+                    #(#blocks)*
+                }
+            }
+        });
         let hooked = self.hooks.then(|| {
             quote! {
                 const HOOKED: bool = true;
@@ -1359,6 +1504,7 @@ impl<'a> Generator<'a> {
 
                 type Write = #write_kind;
                 #hooked
+                #validated
                 #touches
                 #counts
                 #depends
@@ -2145,6 +2291,13 @@ impl<'a> Generator<'a> {
 
             impl<State> #new_shape<State> {
                 #(#optional)*
+
+                /// Create without running the model's `#[validate]` rules
+                /// (Rails `save(validate: false)`).
+                pub fn skip_validation(mut self) -> Self {
+                    self.values.push((#p::SKIP_VALIDATION, #p::Bind::Bool(true)));
+                    self
+                }
             }
 
             impl<#(#slots,)*> #new_shape<(#(#slots,)*)> {
@@ -2155,6 +2308,12 @@ impl<'a> Generator<'a> {
                     E: #p::Executor + #p::Suits<<#model as #p::Model>::Write>,
                 {
                     #p::insert::<#model, E>(self.values, db).await
+                }
+
+                /// Whether the row passes the model's `#[validate]` rules, without
+                /// writing (Rails `valid?` on a new record).
+                pub fn validate(&self) -> ::core::result::Result<(), ::loco_orm::error::ValidationErrors> {
+                    #p::validate_new::<#model>(&self.values)
                 }
 
                 /// Insert the row without reading it back: the number of rows
@@ -2277,6 +2436,18 @@ impl<'a> Generator<'a> {
                         E: #p::Executor + #p::Suits<<#model as #p::Model>::Write>,
                     {
                         self.0.update(db).await
+                    }
+
+                    /// Skip the `#[validate]` rules for this update (`save(validate: false)`).
+                    #[must_use]
+                    pub fn skip_validation(self) -> Self {
+                        Self(self.0.skip_validation())
+                    }
+
+                    /// Check the `#[validate]` rules on the columns set (`valid?`), sending
+                    /// nothing.
+                    pub fn validate(&self) -> ::core::result::Result<(), ::loco_orm::error::ValidationErrors> {
+                        self.0.validate()
                     }
                 }
             }

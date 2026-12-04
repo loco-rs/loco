@@ -81,11 +81,73 @@ pub trait ErrorKey {
     fn error_key(self) -> &'static str;
 }
 
+/// Why a validation rule failed: Rails' error `type` (`errors.add(:title, :blank)`).
+#[derive(Clone, Debug, PartialEq, Eq)]
+#[non_exhaustive]
+pub enum ErrorKind {
+    /// `presence`: nil, empty or blank.
+    Blank,
+    /// `absence`: a value was given.
+    Present,
+    /// `length(min)`: shorter than `count`.
+    TooShort { count: usize },
+    /// `length(max)`: longer than `count`.
+    TooLong { count: usize },
+    /// `length(is)`: not exactly `count`.
+    WrongLength { count: usize },
+    /// `range(min)`: not above or at the bound.
+    GreaterThanOrEqualTo { count: String },
+    /// `range(max)`: above the bound.
+    LessThanOrEqualTo { count: String },
+    /// `inclusion`: not in the list.
+    Inclusion,
+    /// `exclusion`: in the list.
+    Exclusion,
+    /// `format` or `custom` said no.
+    Invalid,
+    /// `unique`: another row has the value.
+    Taken,
+    /// A message of the caller's own (`errors.add(column, "text")`, a `custom` rule).
+    Custom,
+}
+
+impl ErrorKind {
+    /// Rails' default English message for the kind.
+    #[must_use]
+    pub fn message(&self) -> String {
+        match self {
+            Self::Blank => "can't be blank".into(),
+            Self::Present => "must be blank".into(),
+            Self::TooShort { count } => format!(
+                "is too short (minimum is {count} character{})",
+                if *count == 1 { "" } else { "s" }
+            ),
+            Self::TooLong { count } => format!(
+                "is too long (maximum is {count} character{})",
+                if *count == 1 { "" } else { "s" }
+            ),
+            Self::WrongLength { count } => format!(
+                "is the wrong length (should be {count} character{})",
+                if *count == 1 { "" } else { "s" }
+            ),
+            Self::GreaterThanOrEqualTo { count } => {
+                format!("must be greater than or equal to {count}")
+            }
+            Self::LessThanOrEqualTo { count } => format!("must be less than or equal to {count}"),
+            Self::Inclusion => "is not included in the list".into(),
+            Self::Exclusion => "is reserved".into(),
+            Self::Invalid => "is invalid".into(),
+            Self::Taken => "has already been taken".into(),
+            Self::Custom => String::new(),
+        }
+    }
+}
+
 /// Validation failures, one entry per column or, for a rule that is not about one
 /// column, per name given to `add_base`.
 #[derive(Clone, Debug, PartialEq, Eq, Default)]
 pub struct ValidationErrors {
-    errors: Vec<(String, String)>,
+    errors: Vec<(String, ErrorKind, String)>,
 }
 
 impl ValidationErrors {
@@ -104,14 +166,65 @@ impl ValidationErrors {
 
     /// Record a failure for a column: `errors.add(Review::rating, "must be 1 to 5")`.
     pub fn add<C: ErrorKey>(&mut self, column: C, message: impl Into<String>) {
+        self.errors.push((
+            column.error_key().to_string(),
+            ErrorKind::Custom,
+            message.into(),
+        ));
+    }
+
+    /// Record a typed failure for a column with the kind's default message
+    /// (Rails `errors.add(:title, :blank)`).
+    pub fn add_kind<C: ErrorKey>(&mut self, column: C, kind: ErrorKind) {
+        let message = kind.message();
         self.errors
-            .push((column.error_key().to_string(), message.into()));
+            .push((column.error_key().to_string(), kind, message));
+    }
+
+    /// Record a typed failure for a column with a message of your own
+    /// (Rails `errors.add(:title, :blank, message: "Empty")`).
+    pub fn add_kind_with<C: ErrorKey>(&mut self, column: C, kind: ErrorKind, message: &str) {
+        self.errors
+            .push((column.error_key().to_string(), kind, message.to_owned()));
+    }
+
+    /// The kinds recorded for a column: `errors.kinds_on(Topic::title)`
+    /// (Rails `errors.where(:title).map(&:type)`).
+    pub fn kinds_on<C: ErrorKey>(&self, column: C) -> impl Iterator<Item = &ErrorKind> {
+        let key = column.error_key();
+        self.errors
+            .iter()
+            .filter(move |(name, _, _)| name == key)
+            .map(|(_, kind, _)| kind)
+    }
+
+    /// Rails' `errors.full_messages`: the column humanized, then the message
+    /// (`"Author name can't be blank"`).
+    #[must_use]
+    pub fn full_messages(&self) -> Vec<String> {
+        self.errors
+            .iter()
+            .map(|(field, _, message)| {
+                let mut words = field.replace('_', " ");
+                if let Some(first) = words.get_mut(..1) {
+                    first.make_ascii_uppercase();
+                }
+                format!("{words} {message}")
+            })
+            .collect()
+    }
+
+    /// How many failures are recorded (Rails `errors.count`).
+    #[must_use]
+    pub const fn len(&self) -> usize {
+        self.errors.len()
     }
 
     /// Record a failure that is not about one column (an argument, or the record as
     /// a whole), under a name of your choosing.
     pub fn add_base(&mut self, name: impl Into<String>, message: impl Into<String>) {
-        self.errors.push((name.into(), message.into()));
+        self.errors
+            .push((name.into(), ErrorKind::Custom, message.into()));
     }
 
     /// The messages recorded for a column: `errors.on(Review::rating)`.
@@ -119,8 +232,8 @@ impl ValidationErrors {
         let key = column.error_key();
         self.errors
             .iter()
-            .filter(move |(name, _)| name == key)
-            .map(|(_, message)| message.as_str())
+            .filter(move |(name, _, _)| name == key)
+            .map(|(_, _, message)| message.as_str())
     }
 
     /// True when nothing failed.
@@ -131,14 +244,16 @@ impl ValidationErrors {
 
     /// `(name, message)` pairs in the order they were recorded.
     pub fn iter(&self) -> impl Iterator<Item = (&str, &str)> {
-        self.errors.iter().map(|(f, m)| (f.as_str(), m.as_str()))
+        self.errors
+            .iter()
+            .map(|(f, _, m)| (f.as_str(), m.as_str()))
     }
 }
 
 impl fmt::Display for ValidationErrors {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         let mut first = true;
-        for (field, message) in &self.errors {
+        for (field, _, message) in &self.errors {
             if !first {
                 f.write_str("; ")?;
             }

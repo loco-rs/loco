@@ -1665,6 +1665,13 @@ default scope.
 | `#[model(validate = f)]` | the model | `fn(&Validator<M>)`; `v.error(Post::title, "…")`, `v.base("…")` |
 
 Every rule accepts `message = "…"`; the default messages are Rails' (D68.18).
+
+Built (D96): `presence`, `absence`, `length(min, max, is)`, `range(min, max)`, `inclusion = [..]`,
+`exclusion = [..]`, `format = pred_fn`, `custom = fn(&T) -> Result<(), String>`, each with
+`presence(message = "..")`-style messages; failures carry a typed `ErrorKind` (`kinds_on`,
+`full_messages`). `None` passes every rule but `presence`. Updates check the columns they set.
+`.skip_validation()` on a create shape and on `PostChanges<OneRow>` is `save(validate: false)`.
+`unique` and model-level `validate` are not built (GAPS-PP `validate-unique`).
 Validations run in `create`, `update` (changed columns only, plus model-level),
 `insert_many`, `upsert` and `upsert_many`, before any statement. `validate()` (on
 `NewPost<Ready>` and `PostChanges<OneRow>`) is synchronous and runs every rule except
