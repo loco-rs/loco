@@ -540,7 +540,18 @@ struct FieldInfo {
     kind: FieldKind,
     /// The `#[validate(..)]` rules, each a statement over `__v` (the `Option<&T>` value)
     /// and `__e` (the errors).
-    rules: Vec<Tokens>,
+    rules: Vec<Rule>,
+}
+
+/// One `#[validate]` rule, as the statement the model's check runs.
+struct Rule {
+    /// A statement over `__d` (the draft), `__v` and `__e`; a `query` rule one over `__d`,
+    /// `__db` and `__e` that may `.await`.
+    stmt: Tokens,
+    /// Whether the rule needs the database (`unique`).
+    query: bool,
+    /// The contexts it runs in (`on = ..`), as `Create`/`Update`/`SpecialCase`.
+    contexts: Vec<Ident>,
 }
 
 impl FieldInfo {
@@ -559,11 +570,34 @@ impl FieldInfo {
 /// `#[validate(presence, length(min = 3, max = 20), range(min = 1, max = 5), inclusion = [..],
 /// exclusion = [..], absence, format = predicate, custom = check)]` (SPEC §6.9): each rule
 /// becomes a statement over `__v: Option<&T>` and `__e: &mut ValidationErrors`.
-fn parse_validate(attr: &Attribute, ident: &Ident) -> Result<Vec<Tokens>> {
+fn parse_validate(attr: &Attribute, ident: &Ident) -> Result<Vec<Rule>> {
     let p = quote!(::loco_orm);
     let col = quote!(Self::#ident);
     let metas = attr.parse_args_with(Punctuated::<Meta, Token![,]>::parse_terminated)?;
-    let mut out = Vec::new();
+    let mut out: Vec<(Tokens, bool)> = Vec::new();
+    // `on = create`, `on = [create, special_case]`: the contexts of every rule of this
+    // attribute (Rails' `validates :a, x, y, on: :create`).
+    let mut contexts = Vec::new();
+    for meta in &metas {
+        if let Meta::NameValue(pair) = meta
+            && pair.path.is_ident("on")
+        {
+            let names: Vec<&Expr> = match &pair.value {
+                Expr::Array(array) => array.elems.iter().collect(),
+                other => vec![other],
+            };
+            for name in names {
+                let id = match name {
+                    Expr::Path(path) => path.path.get_ident(),
+                    _ => None,
+                };
+                let Some(id) = id else {
+                    return Err(Error::new(name.span(), "expected a context name such as `create`"));
+                };
+                contexts.push(context_variant(id));
+            }
+        }
+    }
     for meta in metas {
         let name = meta
             .path()
@@ -571,7 +605,67 @@ fn parse_validate(attr: &Attribute, ident: &Ident) -> Result<Vec<Tokens>> {
             .map(std::string::ToString::to_string)
             .unwrap_or_default();
         let add = quote! { if let ::core::option::Option::Some(__k) = __r { __e.add_kind(#col, __k); } };
+        let mut query = false;
         let rule = match (name.as_str(), &meta) {
+            ("on", Meta::NameValue(_)) => continue,
+            ("unique", Meta::Path(_) | Meta::List(_)) => {
+                query = true;
+                let mut scope: Vec<Ident> = Vec::new();
+                let (mut ci, mut allow_null, mut message) = (false, false, None);
+                if let Meta::List(list) = &meta {
+                    let pairs =
+                        list.parse_args_with(Punctuated::<Meta, Token![,]>::parse_terminated)?;
+                    for pair in pairs {
+                        match &pair {
+                            Meta::Path(path) if path.is_ident("case_insensitive") => ci = true,
+                            Meta::Path(path) if path.is_ident("allow_null") => allow_null = true,
+                            Meta::NameValue(pair) if pair.path.is_ident("message") => {
+                                message = Some(string_value(&pair.value)?);
+                            }
+                            Meta::NameValue(pair) if pair.path.is_ident("scope") => {
+                                let items: Vec<&Expr> = match &pair.value {
+                                    Expr::Tuple(tuple) => tuple.elems.iter().collect(),
+                                    other => vec![other],
+                                };
+                                for item in items {
+                                    let id = match item {
+                                        Expr::Path(path) => path.path.get_ident(),
+                                        _ => None,
+                                    };
+                                    let Some(id) = id else {
+                                        return Err(Error::new(item.span(), "expected a column name"));
+                                    };
+                                    scope.push(id.clone());
+                                }
+                            }
+                            _ => {
+                                return Err(Error::new(
+                                    pair.span(),
+                                    "expected `scope = column`, `scope = (a, b)`, \
+                                     `case_insensitive`, `allow_null` or `message = \"..\"`",
+                                ));
+                            }
+                        }
+                    }
+                }
+                let add = match message {
+                    Some(message) => {
+                        quote! { __e.add_kind_with(#col, #p::error::ErrorKind::Taken, #message); }
+                    }
+                    None => quote! { __e.add_kind(#col, #p::error::ErrorKind::Taken); },
+                };
+                quote! {
+                    let __spec = #p::validate::UniqueSpec {
+                        column: #p::validate::column_name(#col),
+                        scope: &[#(#p::validate::column_name(Self::#scope)),*],
+                        case_insensitive: #ci,
+                        allow_null: #allow_null,
+                    };
+                    if #p::__private::unique_taken::<Self, _>(__d, __db, &__spec).await? {
+                        #add
+                    }
+                }
+            }
             ("presence" | "absence", Meta::Path(_) | Meta::List(_)) => {
                 // `presence(message = "Empty")` overrides the default text, as Rails' `message:`.
                 let mut message = None;
@@ -647,8 +741,8 @@ fn parse_validate(attr: &Attribute, ident: &Ident) -> Result<Vec<Tokens>> {
             ("inclusion" | "exclusion" | "format" | "custom", Meta::NameValue(pair)) => {
                 let value = &pair.value;
                 match name.as_str() {
-                    "inclusion" => quote! { let __r = #p::validate::inclusion(__v, &#value); #add },
-                    "exclusion" => quote! { let __r = #p::validate::exclusion(__v, &#value); #add },
+                    "inclusion" => quote! { let __r = #p::validate::inclusion(__v, &(#value)); #add },
+                    "exclusion" => quote! { let __r = #p::validate::exclusion(__v, &(#value)); #add },
                     "format" => quote! { let __r = #p::validate::format(__v, #value); #add },
                     _ => quote! {
                         if let ::core::option::Option::Some(__x) = __v {
@@ -663,13 +757,39 @@ fn parse_validate(attr: &Attribute, ident: &Ident) -> Result<Vec<Tokens>> {
                 return Err(Error::new(
                     meta.span(),
                     "unknown `#[validate]` rule: expected `presence`, `absence`, `length(..)`, \
-                     `range(..)`, `inclusion = [..]`, `exclusion = [..]`, `format = f` or `custom = f`",
+                     `range(..)`, `inclusion = [..]`, `exclusion = [..]`, `format = f`, `custom = f`, \
+                     `unique` or `on = context`",
                 ));
             }
         };
-        out.push(rule);
+        out.push((rule, query));
     }
-    Ok(out)
+    Ok(out
+        .into_iter()
+        .map(|(stmt, query)| Rule {
+            stmt,
+            query,
+            contexts: contexts.clone(),
+        })
+        .collect())
+}
+
+/// `special_case` is the context variant `SpecialCase`.
+fn context_variant(name: &Ident) -> Ident {
+    let camel: String = name
+        .unraw()
+        .to_string()
+        .split('_')
+        .filter(|part| !part.is_empty())
+        .map(|part| {
+            let mut chars = part.chars();
+            chars
+                .next()
+                .map(|first| first.to_uppercase().chain(chars).collect::<String>())
+                .unwrap_or_default()
+        })
+        .collect();
+    Ident::new(&camel, name.span())
 }
 
 fn parse_morph(attr: &Attribute, field_ty: &Type) -> Result<MorphInfo> {
@@ -739,7 +859,7 @@ fn parse_field(field: &mut syn::Field) -> Result<FieldInfo> {
     let mut declared: Option<Stamp> = None;
     let mut lock_version = false;
     let mut morph_attr = None;
-    let mut rules: Vec<Tokens> = Vec::new();
+    let mut rules: Vec<Rule> = Vec::new();
     let mut kept = Vec::new();
     for attr in std::mem::take(&mut field.attrs) {
         if attr.path().is_ident("column") {
@@ -1049,6 +1169,7 @@ impl<'a> Generator<'a> {
         let changes = self.changes();
         let loaded = self.loaded();
         let morphs = self.morph_enums();
+        let context_enum = self.context_enum();
         let scope_key = self.scope_key();
         Ok(quote! {
             #model_impl
@@ -1059,6 +1180,57 @@ impl<'a> Generator<'a> {
             #changes
             #loaded
             #morphs
+            #context_enum
+        })
+    }
+
+    fn context_enum_name(&self) -> Ident {
+        format_ident!("{}Context", self.model_name)
+    }
+
+    /// The names `on = name` rules give, besides `Create` and `Update`.
+    fn named_contexts(&self) -> Vec<Ident> {
+        let mut names: Vec<Ident> = Vec::new();
+        for rule in self.fields.iter().flat_map(|f| f.rules.iter()) {
+            for c in &rule.contexts {
+                if c != "Create" && c != "Update" && !names.contains(c) {
+                    names.push(c.clone());
+                }
+            }
+        }
+        names
+    }
+
+    fn has_rules(&self) -> bool {
+        self.fields.iter().any(|f| !f.rules.is_empty())
+    }
+
+    /// `<Model>Context`: the contexts a write of this model can run its rules in.
+    fn context_enum(&self) -> Option<Tokens> {
+        if !self.has_rules() {
+            return None;
+        }
+        let vis = self.vis;
+        let name = self.context_enum_name();
+        let named = self.named_contexts();
+        let p = quote!(::loco_orm::__private);
+        Some(quote! {
+            /// The validation contexts of this model (`on = ..`).
+            #[allow(dead_code)]
+            #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+            #vis enum #name {
+                /// An insert.
+                Create,
+                /// An update of a stored row.
+                Update,
+                #(#[doc = "A named context."] #named,)*
+            }
+
+            impl #p::ValidationContext for #name {
+                fn mask(self) -> u64 {
+                    1u64 << (self as u32)
+                }
+            }
         })
     }
 
@@ -1417,14 +1589,51 @@ impl<'a> Generator<'a> {
             }
         });
         let validated = self.fields.iter().any(|f| !f.rules.is_empty()).then(|| {
-            let blocks = self.fields.iter().filter(|f| !f.rules.is_empty()).map(|f| {
-                let ident = &f.ident;
-                let rules = &f.rules;
+            let ctx_enum = self.context_enum_name();
+            let blocks_of = |query: bool| -> Vec<Tokens> {
+                self.fields
+                    .iter()
+                    .filter(|f| f.rules.iter().any(|r| r.query == query))
+                    .map(|f| {
+                        let ident = &f.ident;
+                        let rules = f.rules.iter().filter(|r| r.query == query).map(|r| {
+                            let stmt = &r.stmt;
+                            if r.contexts.is_empty() {
+                                stmt.clone()
+                            } else {
+                                let masks = r.contexts.iter().map(|c| {
+                                    quote!(| #p::ValidationContext::mask(#ctx_enum::#c))
+                                });
+                                quote! {
+                                    if __d.__in_context(0u64 #(#masks)*) { #stmt }
+                                }
+                            }
+                        });
+                        quote! {
+                            if __d.__applies(Self::#ident) {
+                                let __value = __d.get(Self::#ident);
+                                let __v = __value.as_ref();
+                                let _ = __v;
+                                #(#rules)*
+                            }
+                        }
+                    })
+                    .collect()
+            };
+            let sync_blocks = blocks_of(false);
+            let query_blocks = blocks_of(true);
+            let queries = (!query_blocks.is_empty()).then(|| {
                 quote! {
-                    if __d.__applies(Self::#ident) {
-                        let __value = __d.get(Self::#ident);
-                        let __v = __value.as_ref();
-                        #(#rules)*
+                    const QUERY_RULES: bool = true;
+                    fn __validate_queries<E: #p::Executor>(
+                        __d: &#p::Draft<'_, Self>,
+                        __db: &E,
+                        __e: &mut ::loco_orm::error::ValidationErrors,
+                    ) -> impl #p::Future<Output = #p::Result<()>> + ::core::marker::Send {
+                        async move {
+                            #(#query_blocks)*
+                            ::core::result::Result::Ok(())
+                        }
                     }
                 }
             });
@@ -1434,7 +1643,17 @@ impl<'a> Generator<'a> {
                     __d: &#p::Draft<'_, Self>,
                     __e: &mut ::loco_orm::error::ValidationErrors,
                 ) {
-                    #(#blocks)*
+                    #(#sync_blocks)*
+                }
+                #queries
+            }
+        });
+        let key_bind = self.key.map(|key| {
+            let key_ident = &key.ident;
+            let key_column = &key.column;
+            quote! {
+                fn __key_bind(&self) -> ::core::option::Option<(&'static str, #p::Bind)> {
+                    ::core::option::Option::Some((#key_column, #p::SqlType::to_bind(&self.#key_ident)))
                 }
             }
         });
@@ -1499,6 +1718,7 @@ impl<'a> Generator<'a> {
                 type Write = #write_kind;
                 #hooked
                 #validated
+                #key_bind
                 #touches
                 #counts
                 #depends
@@ -2276,6 +2496,32 @@ impl<'a> Generator<'a> {
             })
             .collect::<Vec<_>>();
 
+        let ctx_enum = self.context_enum_name();
+        let context_new = self.has_rules().then(|| {
+            quote! {
+                /// Run the rules of this context as well (Rails `save(context: :name)`).
+                #[must_use]
+                pub fn context(mut self, context: #ctx_enum) -> Self {
+                    self.values.push((
+                        #p::CONTEXT,
+                        #p::Bind::I64(#p::ValidationContext::mask(context) as i64),
+                    ));
+                    self
+                }
+            }
+        });
+        let validate_with_new = self.has_rules().then(|| {
+            quote! {
+                /// Like `validate`, and also the rules that query the database
+                /// (`unique`), on `db`.
+                pub async fn validate_with<E: #p::Executor>(
+                    &self,
+                    db: &E,
+                ) -> #p::Result<()> {
+                    #p::validate_new_with::<#model, E>(&self.values, db).await
+                }
+            }
+        });
         quote! {
             /// The create shape: one setter per column; `create` exists once every
             /// required column is set.
@@ -2289,6 +2535,8 @@ impl<'a> Generator<'a> {
 
             impl<State> #new_shape<State> {
                 #(#optional)*
+
+                #context_new
 
                 /// Create without running the model's `#[validate]` rules
                 /// (Rails `save(validate: false)`).
@@ -2313,6 +2561,8 @@ impl<'a> Generator<'a> {
                 pub fn validate(&self) -> ::core::result::Result<(), ::loco_orm::error::ValidationErrors> {
                     #p::validate_new::<#model>(&self.values)
                 }
+
+                #validate_with_new
 
                 /// Insert the row without reading it back: the number of rows
                 /// inserted, which is 1.
@@ -2425,6 +2675,25 @@ impl<'a> Generator<'a> {
                 }
             }
         });
+        let ctx_enum = self.context_enum_name();
+        let update_extra = self.has_rules().then(|| {
+            quote! {
+                /// Run the rules of this context as well (Rails `save(context: :name)`).
+                #[must_use]
+                pub fn context(self, context: #ctx_enum) -> Self {
+                    Self(self.0.__context(#p::ValidationContext::mask(context)))
+                }
+
+                /// Like `validate`, and also the rules that query the database
+                /// (`unique`), on `db`.
+                pub async fn validate_with<E: #p::Executor>(
+                    &self,
+                    db: &E,
+                ) -> #p::Result<()> {
+                    self.0.validate_with(db).await
+                }
+            }
+        });
         let update = (self.writable && self.key.is_some()).then(|| {
             quote! {
                 impl #changes<#p::OneRow> {
@@ -2447,6 +2716,8 @@ impl<'a> Generator<'a> {
                     pub fn validate(&self) -> ::core::result::Result<(), ::loco_orm::error::ValidationErrors> {
                         self.0.validate()
                     }
+
+                    #update_extra
                 }
             }
         });

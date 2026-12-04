@@ -101,17 +101,17 @@ pub fn range<T: PartialOrd + ToString>(
 
 /// `inclusion(list)`; a NULL value passes.
 #[must_use]
-pub fn inclusion<T: PartialEq>(value: Option<&T>, list: &[T]) -> Option<ErrorKind> {
+pub fn inclusion<T, L: Members<T> + ?Sized>(value: Option<&T>, list: &L) -> Option<ErrorKind> {
     value
-        .is_some_and(|v| !list.contains(v))
+        .is_some_and(|v| !list.has(v))
         .then_some(ErrorKind::Inclusion)
 }
 
 /// `exclusion(list)`; a NULL value passes.
 #[must_use]
-pub fn exclusion<T: PartialEq>(value: Option<&T>, list: &[T]) -> Option<ErrorKind> {
+pub fn exclusion<T, L: Members<T> + ?Sized>(value: Option<&T>, list: &L) -> Option<ErrorKind> {
     value
-        .is_some_and(|v| list.contains(v))
+        .is_some_and(|v| list.has(v))
         .then_some(ErrorKind::Exclusion)
 }
 
@@ -119,4 +119,85 @@ pub fn exclusion<T: PartialEq>(value: Option<&T>, list: &[T]) -> Option<ErrorKin
 #[must_use]
 pub fn format<T>(value: Option<&T>, ok: fn(&T) -> bool) -> Option<ErrorKind> {
     value.is_some_and(|v| !ok(v)).then_some(ErrorKind::Invalid)
+}
+
+/// What `inclusion` and `exclusion` take: a list or a range of the value's type.
+pub trait Members<T> {
+    /// Whether the value is one of them.
+    fn has(&self, value: &T) -> bool;
+}
+impl<T: PartialEq> Members<T> for [T] {
+    fn has(&self, value: &T) -> bool {
+        self.contains(value)
+    }
+}
+impl<T: PartialEq, const N: usize> Members<T> for [T; N] {
+    fn has(&self, value: &T) -> bool {
+        self.contains(value)
+    }
+}
+impl<T: PartialEq> Members<T> for Vec<T> {
+    fn has(&self, value: &T) -> bool {
+        self.contains(value)
+    }
+}
+impl<T: PartialOrd> Members<T> for std::ops::RangeInclusive<T> {
+    fn has(&self, value: &T) -> bool {
+        self.contains(value)
+    }
+}
+impl<T: PartialOrd> Members<T> for std::ops::Range<T> {
+    fn has(&self, value: &T) -> bool {
+        self.contains(value)
+    }
+}
+
+/// A validation context (Rails `on:`): when a rule runs.
+///
+/// A write checks the rules of its own context: [`Context::Create`] for an insert,
+/// [`Context::Update`] for an update. A rule without `on` runs in every context. A model
+/// with validation rules also gets an enum `<Model>Context` (`Create`, `Update` and the
+/// names its rules give with `on = name`), which `.context(..)` takes (Rails
+/// `save(context: :name)`, `valid?(:name)`).
+pub trait ValidationContext: Copy {
+    /// The context as a bit of a set.
+    fn mask(self) -> u64;
+}
+
+/// The two contexts every model has.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Context {
+    /// An insert (`on: :create`).
+    Create,
+    /// An update of a stored row (`on: :update`).
+    Update,
+}
+
+impl ValidationContext for Context {
+    fn mask(self) -> u64 {
+        1 << (self as u32)
+    }
+}
+
+/// The marker a write shape's `context(..)` leaves among its values (never a column).
+#[doc(hidden)]
+pub const CONTEXT: &str = "\0context";
+
+/// Where a `unique` rule looks: the column, the scope columns and the options.
+#[doc(hidden)]
+pub struct UniqueSpec<'a> {
+    /// The checked column.
+    pub column: &'static str,
+    /// `scope = (a, b)`: rows count only when these columns are equal too.
+    pub scope: &'a [&'static str],
+    /// `case_insensitive`: compare `LOWER(column)`.
+    pub case_insensitive: bool,
+    /// `allow_null`: a NULL value is not checked.
+    pub allow_null: bool,
+}
+
+/// The column's database name, for `unique(scope = ..)`.
+#[doc(hidden)]
+pub fn column_name<C: crate::model::Column>(_column: C) -> &'static str {
+    C::NAME
 }
