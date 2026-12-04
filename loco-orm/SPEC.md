@@ -1672,7 +1672,13 @@ Built (D96): `presence`, `absence`, `length(min, max, is)`, `range(min, max)`, `
 `presence(message = "..")`-style messages; failures carry a typed `ErrorKind` (`kinds_on`,
 `full_messages`). `None` passes every rule but `presence`. Updates check the columns they set.
 `.skip_validation()` on a create shape and on `PostChanges<OneRow>` is `save(validate: false)`.
-`unique` and model-level `validate` are not built (GAPS-PP `validate-unique`).
+Built (D102): `unique`, `unique(scope = col | (a, b))`, `unique(case_insensitive)`, `unique(allow_null)`,
+`unique(message = "..")`: a `SELECT 1 .. LIMIT 1` on the write's own executor (inside its transaction),
+leaving the record's own key out on an update; an update checks it when it sets the column or a scope
+column, or the value is `NULL`. `validate_with(&db)` on a create shape and on `PostChanges<OneRow>`
+runs it without writing. Contexts: `#[validate(.., on = create | update | name)]` limits a rule; a
+write runs the rules without `on` plus its own context (`Create` on insert, `Update` on update), and
+`.context(PostContext::Name)` adds a named one (Rails `valid?(:name)`). Model-level `validate` is not built.
 Validations run in `create`, `update` (changed columns only, plus model-level),
 `insert_many`, `upsert` and `upsert_many`, before any statement. `validate()` (on
 `NewPost<Ready>` and `PostChanges<OneRow>`) is synchronous and runs every rule except
