@@ -173,6 +173,42 @@ Still not portable: `between`, which renders `>= ? AND <= ?`, and
 `SUM`/`AVG` over key columns (`Id` is not `Summable`). These are listed in
 `research/orm-eval/state/GAPS-PP.md`.
 
+## Worked examples: persistence
+
+`tests/persistence/{persistence,insert_all,locking,timestamp}.rs` and
+`tests/transactions/transactions.rs` are the first ports of the write path.
+
+- **No `save`.** Rails `topic.approved = true; topic.save` is
+  `topic.change().approved(true).update(&tx)`, which returns the stored row; a new
+  record is `Topic::new().title(..).create(&tx)`. Where Rails then reads the in-memory
+  object, keep the row `update` returned (or `reload`); where it re-finds, `find`.
+  `update_columns`, `update_column` and `update!` are the same call (no hooks to skip).
+- **`assert_difference "X.count", n`** is a count before and after; `check` the
+  difference as `i64`. `assert_no_difference` is the same with `0`.
+- **Predicate kinds record differently.** `assert_predicate` / `refute_predicate`
+  record `true` (the assertion held), so check the bool asserted (`!approved` for a
+  `refute_predicate`). Plain `refute x` / `assert_not x` record the value of `x`
+  itself (`false`), so check `x`, not its negation.
+- **Rows with no recorded key.** Only lines the trace recorded can be checked (a
+  guessed `L598` panics). List them with `scratchpad`-style `raw.py` or read
+  `oracle/traces/<dialect>/<file>.json`; `assert_raise` lines are `check_err`.
+- **Transaction blocks.** The fixture transaction is non-joinable, so Rails'
+  `Topic.transaction do` is `tx.transaction(..)` (a savepoint of `cx.tx()`); a nested
+  block without `requires_new:` joins, so reuse the handle; `requires_new: true` is a
+  second `transaction_as`. `raise` is `Err` of a small local error enum with
+  `From<Error>`; `raise ActiveRecord::Rollback` is `sp.set_rollback_only()`. A helper
+  that writes takes `&impl Primary`, one that only reads takes `&impl Executor`.
+- **Models.** The generated skeleton cannot be used for `accounts` on SQLite (a
+  64-character column) or `minivans` (no key); `src/ar.rs` holds hand-written
+  replacements. Only a field named `created_at` / `updated_at` is timestamp-managed.
+- **Gaps.** `known_gap(OracleDialect::Sqlite, "slug")` first in the test, one call per
+  dialect; a row of GAPS-PP.md carries the slug. A `known_gap` test passes under
+  `ORACLE_PERTURB`, a real port must fail.
+- **Missing for AR-fixture ports:** a list of which fixture tables lack a skeleton
+  model, a way to name a manifest id containing `!` / `?` (`test_insert!` is
+  `insert_all__test_insert_2`), and a note that `Cx::new` with an unknown or empty
+  fixture set fails with `no such table:`.
+
 ## Running
 
 ```sh

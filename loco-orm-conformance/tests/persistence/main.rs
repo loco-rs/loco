@@ -16,9 +16,9 @@ mod dirty {}
 /// `dup_test.rb`: 19 manifest rows, 0 `port`.
 mod dup {}
 /// `insert_all_test.rb`: 93 manifest rows, 38 `port`.
-mod insert_all {}
+mod insert_all;
 /// `locking_test.rb`: 69 manifest rows, 40 `port`.
-mod locking {}
+mod locking;
 /// `normalized_attribute_test.rb`: 7 manifest rows, 0 `port`.
 mod normalized_attribute {}
 /// `persistence_test.rb`: 174 manifest rows, 98 `port`.
@@ -34,7 +34,7 @@ mod secure_token {}
 /// `signed_id_test.rb`: 38 manifest rows, 0 `port`.
 mod signed_id {}
 /// `timestamp_test.rb`: 44 manifest rows, 23 `port`.
-mod timestamp {}
+mod timestamp;
 /// `token_for_test.rb`: 18 manifest rows, 0 `port`.
 mod token_for {}
 /// `touch_later_test.rb`: 11 manifest rows, 1 `port`.
