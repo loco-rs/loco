@@ -9,6 +9,8 @@
 //! `upsert_all` rows port to `Book::upsert(..).on_conflict(target)` (D82); the ones that need
 //! an index name, an expression target, raw SQL or a nil key stay unported.
 
+use chrono::{Datelike, Timelike};
+use loco_orm_conformance::ar::assoc::p1::{StampedBook, StampedShip};
 use loco_orm_conformance::models::Book;
 use loco_orm_conformance::oracle::Dialect as OracleDialect;
 use loco_orm_conformance::prelude::*;
@@ -479,60 +481,217 @@ async fn insert_all__test_insert_all_bang_does_not_require_unique_index() {
     }
 }
 
+// ---- upsert_all and the managed timestamps (P1, D103) ---------------------------------
+//
+// `StampedBook` / `StampedShip` (`ar::assoc::p1`) manage `created_at`, `updated_at` and the
+// second spelling `updated_on` (`created_on` on a ship), as Rails' models do. A row Rails
+// asserts on a clock reading (`assert_in_delta`) is `check_in_delta`: the port computes the
+// instant it expects, as the Rails test does, instead of the oracle skipping a volatile value.
+
+const SILENT_PLANET: &str = "Out of the Silent Planet";
+
+/// `Date.new(1938, 4, y)` as the `datetime` column `published_on`.
+fn published(day: u32) -> NaiveDateTime {
+    chrono::NaiveDate::from_ymd_opt(1938, 4, day)
+        .unwrap()
+        .and_hms_opt(0, 0, 0)
+        .unwrap()
+}
+
+fn years_ago(years: i64) -> NaiveDateTime {
+    chrono::Utc::now().naive_utc() - chrono::Duration::days(365 * years)
+}
+
+/// `Book.insert_all [{ id: 101, name:, published_on:, <the stamps given> }]`.
+macro_rules! first_edition {
+    () => {
+        StampedBook::new()
+            .id(Id::new(101))
+            .name(SILENT_PLANET)
+            .published_on(published(1))
+    };
+}
+
+/// `Book.upsert_all [row]`: update every column the row sets, keyed on the primary key.
+async fn upsert_book(
+    row: impl loco_orm::write::NewRow<StampedBook>,
+    tx: &Transaction<'_>,
+) -> Result<u64> {
+    StampedBook::upsert(row)
+        .on_conflict(StampedBook::id)
+        .update_all()
+        .run(tx)
+        .await
+}
+
 #[tokio::test]
 async fn insert_all__test_upsert_all_does_not_touch_updated_at_when_values_do_not_change() {
-    if gap("upsert-timestamps") {
-        return;
-    }
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let updated_at = years_ago(5);
+    StampedBook::insert_many([first_edition!().updated_at(updated_at)])
+        .run(&tx)
+        .await
+        .unwrap();
+    upsert_book(first_edition!(), &tx).await.unwrap();
+    let found = StampedBook::find(Id::new(101), &tx).await.unwrap();
+    check_in_delta("L559", updated_at, found.updated_at.unwrap(), 1.0);
 }
 
 #[tokio::test]
 async fn insert_all__test_upsert_all_touches_updated_at_and_updated_on_when_values_change() {
-    if gap("upsert-timestamps") {
-        return;
-    }
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let long_ago = years_ago(5);
+    StampedBook::insert_many([first_edition!()
+        .updated_at(long_ago)
+        .updated_on(long_ago.date())])
+    .run(&tx)
+    .await
+    .unwrap();
+    let revised = StampedBook::new()
+        .id(Id::new(101))
+        .name(SILENT_PLANET)
+        .published_on(published(8));
+    upsert_book(revised, &tx).await.unwrap();
+    let found = StampedBook::find(Id::new(101), &tx).await.unwrap();
+    check("L568", &found.updated_at.map(|t| t.year()));
+    check("L569", &found.updated_on.map(|d| d.year()));
 }
 
 #[tokio::test]
 async fn insert_all__test_upsert_all_respects_updated_at_precision_when_touched_implicitly() {
-    if gap("upsert-timestamps") {
-        return;
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let long_ago = years_ago(5);
+    StampedBook::insert_many([first_edition!()
+        .updated_at(long_ago)
+        .updated_on(long_ago.date())])
+    .run(&tx)
+    .await
+    .unwrap();
+    // A single upsert can land exactly on a second boundary, so try several times.
+    let mut subsecond = false;
+    for i in 1..=100 {
+        let edition = StampedBook::new()
+            .id(Id::new(101))
+            .name(format!("{SILENT_PLANET} (Edition {i})"));
+        upsert_book(edition, &tx).await.unwrap();
+        let found = StampedBook::find(Id::new(101), &tx).await.unwrap();
+        if found.updated_at.is_some_and(|t| t.nanosecond() > 0) {
+            subsecond = true;
+            break;
+        }
     }
+    check("L583", &subsecond);
 }
 
 #[tokio::test]
 async fn insert_all__test_upsert_all_uses_given_updated_at_over_implicit_updated_at() {
-    if gap("upsert-timestamps") {
-        return;
-    }
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let updated_at = years_ago(1);
+    StampedBook::insert_many([first_edition!().updated_at(years_ago(5))])
+        .run(&tx)
+        .await
+        .unwrap();
+    let revised = StampedBook::new()
+        .id(Id::new(101))
+        .name(SILENT_PLANET)
+        .published_on(published(8))
+        .updated_at(updated_at);
+    upsert_book(revised, &tx).await.unwrap();
+    let found = StampedBook::find(Id::new(101), &tx).await.unwrap();
+    check_in_delta("L593", updated_at, found.updated_at.unwrap(), 1.0);
 }
 
 #[tokio::test]
 async fn insert_all__test_upsert_all_uses_given_updated_on_over_implicit_updated_on() {
-    if gap("upsert-timestamps") {
-        return;
-    }
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    // `Time.now.utc.to_date - 30`, on the day Rails recorded the trace (2026-12-02).
+    let updated_on = chrono::NaiveDate::from_ymd_opt(2026, 11, 2).unwrap();
+    StampedBook::insert_many([first_edition!().updated_on(years_ago(5).date())])
+        .run(&tx)
+        .await
+        .unwrap();
+    let revised = StampedBook::new()
+        .id(Id::new(101))
+        .name(SILENT_PLANET)
+        .published_on(published(8))
+        .updated_on(updated_on);
+    upsert_book(revised, &tx).await.unwrap();
+    let found = StampedBook::find(Id::new(101), &tx).await.unwrap();
+    check("L603", &found.updated_on);
+}
+
+/// `Ship.upsert_all [{ id: 101, name: }]`.
+async fn upsert_ship(name: &str, tx: &Transaction<'_>) -> Result<u64> {
+    StampedShip::upsert(StampedShip::new().id(Id::new(101)).name(name))
+        .on_conflict(StampedShip::id)
+        .update_all()
+        .run(tx)
+        .await
 }
 
 #[tokio::test]
 async fn insert_all__test_upsert_all_implicitly_sets_timestamps_on_create_when_model_record_timestamps_is_true(
 ) {
-    if gap("upsert-timestamps") {
-        return;
-    }
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    upsert_ship("RSS Boaty McBoatface", &tx).await.unwrap();
+    let ship = StampedShip::find(Id::new(101), &tx).await.unwrap();
+    check("L613", &ship.created_at.map(|t| t.year()));
+    check("L614", &ship.created_on.map(|t| t.year()));
+    check("L615", &ship.updated_at.map(|t| t.year()));
+    check("L616", &ship.updated_on.map(|t| t.year()));
 }
 
 #[tokio::test]
 async fn insert_all__test_upsert_all_respects_created_at_precision_when_touched_implicitly() {
-    if gap("upsert-timestamps") {
-        return;
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let mut subsecond = false;
+    for i in 1..=100 {
+        let row = StampedBook::new()
+            .id(Id::new(101 + i))
+            .name(SILENT_PLANET)
+            .published_on(published(1));
+        upsert_book(row, &tx).await.unwrap();
+        let found = StampedBook::find(Id::new(101 + i), &tx).await.unwrap();
+        if found.created_at.is_some_and(|t| t.nanosecond() > 0) {
+            subsecond = true;
+            break;
+        }
     }
+    check("L671", &subsecond);
 }
 
 #[tokio::test]
 async fn insert_all__test_upsert_all_implicitly_sets_timestamps_on_update_when_model_record_timestamps_is_true(
 ) {
-    if gap("upsert-timestamps") {
-        return;
-    }
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    // `travel_to(Date.new(2016, 4, 17)) { Ship.create! .. }`: the clock is a fixed
+    // connection option, so the 2016 instant is given to the four stamps instead.
+    let then = chrono::NaiveDate::from_ymd_opt(2016, 4, 17)
+        .unwrap()
+        .and_hms_opt(0, 0, 0)
+        .unwrap();
+    StampedShip::new()
+        .id(Id::new(101))
+        .name("RSS Boaty McBoatface")
+        .created_at(then)
+        .created_on(then)
+        .updated_at(then)
+        .updated_on(then)
+        .create(&tx)
+        .await
+        .unwrap();
+    upsert_ship("RSS Sir David Attenborough", &tx).await.unwrap();
+    let ship = StampedShip::find(Id::new(101), &tx).await.unwrap();
+    check("L683", &ship.created_at.map(|t| t.year()));
+    check("L684", &ship.created_on.map(|t| t.year()));
+    check("L685", &ship.updated_at.map(|t| t.year()));
+    check("L686", &ship.updated_on.map(|t| t.year()));
 }

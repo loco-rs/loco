@@ -144,6 +144,14 @@ fn is_naive_datetime(ty: &Type) -> bool {
         .is_some_and(|last| last.ident == "NaiveDateTime" && last.arguments.is_empty())
 }
 
+fn is_date(ty: &Type) -> bool {
+    let Type::Path(path) = ty else { return false };
+    path.path
+        .segments
+        .last()
+        .is_some_and(|last| last.ident == "Date" || last.ident == "NaiveDate")
+}
+
 fn is_integer(ty: &Type) -> bool {
     let Type::Path(path) = ty else { return false };
     path.path
@@ -809,10 +817,10 @@ fn parse_field(field: &mut syn::Field) -> Result<FieldInfo> {
             "`#[lock_version]` cannot also be a timestamp or a `#[morph_to]`",
         ));
     }
-    if declared.is_some() && !(is_timestamp(&ty) || is_naive_datetime(&ty)) {
+    if declared.is_some() && !(is_timestamp(&ty) || is_naive_datetime(&ty) || is_date(&ty)) {
         return Err(Error::new_spanned(
             &field.ty,
-            "a managed timestamp must be `Timestamp` or `NaiveDateTime` (or an `Option` of one)",
+            "a managed timestamp must be `Timestamp`, `NaiveDateTime` or `Date` (or an `Option` of one)",
         ));
     }
     if lock_version && !is_integer(&ty) {
@@ -911,15 +919,6 @@ fn model_impl(args: Tokens, input: Tokens) -> Result<Tokens> {
     let mut fields = Vec::new();
     for field in &mut named.named {
         fields.push(parse_field(field)?);
-    }
-    for (role, what) in [(Stamp::Created, "created"), (Stamp::Updated, "updated")] {
-        let mut claimed = fields.iter().filter(|f| f.stamp == Some(role));
-        if let (Some(_), Some(second)) = (claimed.next(), claimed.next()) {
-            return Err(Error::new(
-                second.ident.span(),
-                format!("two fields are the {what} timestamp; keep one, or mark the other `#[timestamp(none)]`"),
-            ));
-        }
     }
     if fields.iter().filter(|f| f.lock_version).count() > 1 {
         return Err(Error::new(
@@ -1256,16 +1255,12 @@ impl<'a> Generator<'a> {
         }
 
         let managed = |which: Stamp| {
-            self.fields
+            let columns = self
+                .fields
                 .iter()
-                .find(|f| f.stamp == Some(which))
-                .map_or_else(
-                    || quote!(::core::option::Option::None),
-                    |field| {
-                        let column = &field.column;
-                        quote!(::core::option::Option::Some(#column))
-                    },
-                )
+                .filter(|f| f.stamp == Some(which))
+                .map(|f| &f.column);
+            quote!(&[#(#columns),*])
         };
         let created_at = managed(Stamp::Created);
         let updated_at = managed(Stamp::Updated);
@@ -1492,8 +1487,8 @@ impl<'a> Generator<'a> {
                 const NAME: &'static str = #model_name;
                 const TABLE: &'static str = #table;
                 const COLUMNS: &'static [#p::ColumnInfo] = &[#(#infos,)*];
-                const CREATED_AT: ::core::option::Option<&'static str> = #created_at;
-                const UPDATED_AT: ::core::option::Option<&'static str> = #updated_at;
+                const CREATED_AT: &'static [&'static str] = #created_at;
+                const UPDATED_AT: &'static [&'static str] = #updated_at;
                 const LOCK_VERSION: ::core::option::Option<&'static str> = #lock_version;
 
                 type Write = #write_kind;

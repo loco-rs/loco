@@ -42,10 +42,12 @@ pub trait Model: Clone + Debug + Send + Sync + Sized + 'static {
     const TABLE: &'static str;
     /// The columns, in the order rows are read.
     const COLUMNS: &'static [ColumnInfo];
-    /// The column Loco sets on create, when the model has one.
-    const CREATED_AT: Option<&'static str>;
-    /// The column Loco sets on create and on every update, when the model has one.
-    const UPDATED_AT: Option<&'static str>;
+    /// The columns Loco sets on create (`created_at`, and Rails' second spelling
+    /// `created_on`: every field marked `#[timestamp(created)]`).
+    const CREATED_AT: &'static [&'static str];
+    /// The columns Loco sets on create and on every update (`updated_at`, `updated_on`:
+    /// every field marked `#[timestamp(updated)]`).
+    const UPDATED_AT: &'static [&'static str];
     /// The `#[lock_version]` column, when the model has one: writes check and bump it.
     const LOCK_VERSION: Option<&'static str>;
 
