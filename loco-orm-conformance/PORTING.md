@@ -258,6 +258,22 @@ Still not portable: `between`, which renders `>= ? AND <= ?`, and
 - **Empty `IN`.** `Topic::id.in_list([] as [Id<Topic>; 0])` sends no SQL: port
   `assert_queries_count(0)` as `check(key, &sql.statements.len())`.
 
+- **Association models.** `ar::assoc` holds Rails' `Company`, `Account`, `Post`,
+  `Comment`, `Author`, `Developer`, `Project` with their associations. Rails'
+  `joins(:comments)` is `.join(Post::comments)` (`left_join` for `left_joins`);
+  `where(post_id: david.posts)` is `Comment::post_id.in_query(david.related(Author::posts)
+  .select(Post::id))`. `includes` is the explicit `.with(rel)`. `through` and the other
+  relation options the macro rejects are gaps, not workarounds.
+- **The fixture lookup is a statement.** `companies(:x)` / `authors(:david)` is a
+  `SELECT` inside the recorded window: do the `find` inside `capture(async { .. })`.
+  When the test counts queries, `check(key, &sql.statements.len().saturating_sub(1))`
+  drops the lookup.
+- **Sums over keys.** `Id<M>` is not summable or comparable with an integer: use
+  `.raw()`. A left-joined target is `loco_orm::scope::Opt<T>`.
+- **Value only.** Where the SQL differs for a reason with no closed name (a grouped
+  aggregate's select order and aliases, raw fragments), `check` the value and say why
+  in a comment. Use `check_unordered` for key lists.
+
 ## Running
 
 ```sh

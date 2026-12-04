@@ -471,3 +471,15 @@ A write on a model with hooks (or `#[belongs_to(touch)]`) issued on `&Db` opens 
 6. The fixture `developers_projects` generates an empty table name; finder ports list only the fixtures they read.
 7. research/orm-eval/state/GAPS-PP.md was empty at HEAD (before the coordinator restored it elsewhere). It was restored here from cb143a80 with the `sql-text-match`, `average-decimal` and `querying-not-ported` lines removed; the coordinator reconciles at merge.
 8. Not ported (for a later unit): calculations and finder rows that need associations, composite keys, raw SQL strings, eager loading or dynamic finders (dynamic finders are `na`).
+
+## D92 — Unit Q5: association-backed querying ports
+
+`querying` binary: 114 tests, all pass on SQLite and Postgres; the new ports fail under `ORACLE_PERTURB=1`. Hand-written Rails models with associations live in `ar::assoc` (Company, Account, Contract, Post, Comment, Author, Developer, Project, DevelopersProject). Items for owner review:
+1. Join `ON` is target column first (`ON "shops"."id" = "items"."shop_id"`), as Rails writes it. Changes `relation_join` and the w1_query snapshots; SPEC 4.4 notes it.
+2. New equivalence reason `outer-join-spelling` (`LEFT OUTER JOIN` against `LEFT JOIN`), in `sql.rs`, PORTING.md and `sql-equivalences.toml`.
+3. Bug fix: `exists` over a `distinct()` query with an `offset` returned false (it dropped the columns and the offset); it now counts whole distinct rows. Tests in `loco-orm/tests/q5_features.rs` on both dialects, SPEC row and guide section 39.
+4. The macro rejects `through`, `source`, `as`, `dependent`, `inverse_of` and `counter_cache` although SPEC documents them. Recorded as GAPS-PP `relation-through`. Also recorded: `group-by-association`, `select-exists`, `nested-join`, `raw-sql-fragment`, `sti`.
+5. Value-only checks (comment in each test): grouped aggregate order and aliases, raw fragments, SQLite offset-only.
+6. Convention: the fixture lookup (`authors(:david)`) is a recorded statement, so a query-count row checks `statements.len().saturating_sub(1)` (relations L996, L1004).
+7. `Id<M>` sums go through `.raw()`; `scope::Opt<T>` is not in the prelude.
+8. Not ported: rows needing `through`, nested joins, group by association, raw fragments, STI and most of relations_test (the 111 rows: 5 ported).

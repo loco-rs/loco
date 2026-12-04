@@ -1844,3 +1844,24 @@ let newest_three: Vec<Line> = Line::query().last_n(3, db).await?;
 # let _ = (second, second_to_last, newest_three);
 # Ok(()) }
 ```
+
+## 39. Is there a row past the offset?
+
+`exists(db)` asks whether the query returns a row at all, offset included. With `distinct()` and
+an `offset`, it counts whole distinct rows (Rails' `exists?` over `left_joins(..).distinct`),
+so a join that repeats a record does not make a second one appear.
+
+```rust
+# use loco_orm::prelude::*;
+# #[model(table = "shops")]
+# #[has_many(items: Item)]
+# pub struct Shop { pub id: Id<Shop>, pub name: String }
+# #[model(table = "items")]
+# #[belongs_to(shop: Shop)]
+# pub struct Item { pub id: Id<Item>, pub shop_id: Id<Shop> }
+# async fn guide_exists_page(db: &Db) -> Result<()> {
+let shops = || Shop::query().left_join(Shop::items).distinct();
+let has_second: bool = shops().offset(1).exists(db).await?;
+# let _ = has_second;
+# Ok(()) }
+```
