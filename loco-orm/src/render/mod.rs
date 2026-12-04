@@ -370,9 +370,8 @@ fn expr(node: &Node, dialect: Dialect) -> Result<sq::Expr> {
                 BinOp::BitXor => sq::BinOper::Custom("#"),
                 BinOp::ShiftLeft => sq::BinOper::LShift,
                 BinOp::ShiftRight => sq::BinOper::RShift,
-                BinOp::ArrayContains => sq::BinOper::Custom("@>"),
+                BinOp::ArrayContains | BinOp::JsonContains => sq::BinOper::Custom("@>"),
                 BinOp::ArrayOverlaps => sq::BinOper::Custom("&&"),
-                BinOp::JsonContains => sq::BinOper::Custom("@>"),
                 BinOp::AnyOf => return Err(unsupported("array operators", dialect)),
             };
             binary(expr(left, dialect)?, op, expr(right, dialect)?)

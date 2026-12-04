@@ -894,6 +894,10 @@ pub fn check_err<T: std::fmt::Debug>(key: &str, result: &loco_orm::Result<T>) {
 /// # Panics
 /// On a mismatch, with both statements normalised.
 #[track_caller]
+#[allow(
+    clippy::too_many_lines,
+    reason = "one linear match ladder over the equivalence kinds"
+)]
 pub fn check_sql(key: &str, sql: &Sql) {
     let mut guard = lock(&STATE);
     let st = guard

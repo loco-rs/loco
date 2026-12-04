@@ -269,6 +269,10 @@ pub fn is_fragment(toks: &[Tok]) -> bool {
 /// column lists for `star-vs-columns` and the column types for
 /// `result-type-cast`.
 #[must_use]
+#[allow(
+    clippy::too_many_lines,
+    reason = "one arm per equivalence reason; splitting scatters the table"
+)]
 pub fn reason_holds(
     reason: &str,
     rails: &[Tok],
