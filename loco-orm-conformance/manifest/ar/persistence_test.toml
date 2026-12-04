@@ -58,7 +58,7 @@ area = "persistence"
 ruby = "test_fills_auto_populated_columns_on_creation"
 class = "PersistenceTest"
 kind = "def"
-status = "port"
+status = "na(R15)"
 
 [[test]]
 id = "persistence__test_update_many"
