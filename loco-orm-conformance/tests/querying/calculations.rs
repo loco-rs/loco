@@ -1,7 +1,7 @@
 //! `calculations_test.rb`.
 
-use loco_orm_conformance::ar::Account;
-use loco_orm_conformance::models::{Book, NumericData};
+use loco_orm_conformance::ar::{Account, Minivan};
+use loco_orm_conformance::models::{Book, Company, NumericData, Post, Topic};
 use loco_orm_conformance::prelude::*;
 
 /// `fixtures :companies, :accounts, ...` (`calculations_test.rb:32`).
@@ -465,8 +465,9 @@ async fn calculations__test_should_calculate_grouped_with_invalid_field() {
 async fn calculations__test_should_return_decimal_average_of_integer_field() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    // `assert_instance_of BigDecimal` is not portable: `avg` is a `f64` by its type.
-    let (avg, sql) = capture(Account::query().select(avg(Account::id.raw())).one(&tx)).await;
+    // `assert_instance_of BigDecimal` is the type of `avg_decimal`.
+    let q = Account::query().select(avg_decimal(Account::id.raw()));
+    let (avg, sql) = capture(q.one(&tx)).await;
     check("L97", &avg);
     check_sql("L97", &sql);
 }
@@ -475,8 +476,8 @@ async fn calculations__test_should_return_decimal_average_of_integer_field() {
 async fn calculations__test_should_return_integer_average_if_db_returns_such() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    // `assert_instance_of BigDecimal` is not portable: `avg` is a `f64` by its type.
-    let (avg, sql) = capture(Book::query().select(avg(Book::status)).one(&tx)).await;
+    // `assert_instance_of BigDecimal` is the type of `avg_decimal`.
+    let (avg, sql) = capture(Book::query().select(avg_decimal(Book::status)).one(&tx)).await;
     check("L104", &avg);
     check_sql("L104", &sql);
 }
@@ -511,9 +512,9 @@ async fn calculations__test_should_return_decimal_average_if_db_returns_such() {
             .await
             .unwrap();
     }
-    // `assert_instance_of BigDecimal`: `avg` is an `f64`, so the value is checked, not its class.
+    // `assert_instance_of BigDecimal` is the type of `avg_decimal`.
     let avg = NumericData::query()
-        .select(avg(NumericData::bank_balance))
+        .select(avg_decimal(NumericData::bank_balance))
         .one(&tx)
         .await;
     check("L128", &avg);
@@ -567,4 +568,370 @@ async fn calculations__test_should_get_minimum_of_arel_attribute() {
     let (min, sql) = capture(Account::query().select(min(Account::credit_limit)).one(&tx)).await;
     check("L162", &min);
     check_sql("L162", &sql);
+}
+
+// ---- Unit Q4: single-table ports (no associations). ----
+
+#[tokio::test]
+async fn calculations__test_sum_should_return_valid_values_for_decimals() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    NumericData::new()
+        .bank_balance("19.83".parse::<Decimal>().unwrap())
+        .create(&tx)
+        .await
+        .unwrap();
+    let sum = NumericData::query()
+        .select(sum(NumericData::bank_balance))
+        .one(&tx)
+        .await;
+    check("L506", &sum);
+}
+
+#[tokio::test]
+async fn calculations__test_count_selected_arel_attribute() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let column = || Account::query().select(Account::firm_id);
+    check("L691", &column().count_values(&tx).await);
+    check("L692", &column().distinct().count_values(&tx).await);
+}
+
+#[tokio::test]
+async fn calculations__test_count_with_arel_attribute() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let (n, sql) = capture(Account::query().select(Account::firm_id).count_values(&tx)).await;
+    check("L707", &n);
+    check_sql("L707", &sql);
+}
+
+#[tokio::test]
+async fn calculations__test_count_with_arel_star() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let (n, sql) = capture(Account::query().count(&tx)).await;
+    check("L711", &n);
+    check_sql("L711", &sql);
+}
+
+#[tokio::test]
+async fn calculations__test_count_with_distinct() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let q = Account::query().select(Account::credit_limit).distinct();
+    check("L715", &q.count_values(&tx).await);
+}
+
+#[tokio::test]
+async fn calculations__test_count_with_column_and_options_parameter() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    // `where("credit_limit = 50 AND firm_id IS NOT NULL")` is the typed condition; the
+    // SQL text is raw in Rails, so only the value is compared.
+    let n = Account::filter(Account::credit_limit.eq(50) & Account::firm_id.is_not_null())
+        .select(Account::firm_id)
+        .count_values(&tx)
+        .await;
+    check("L723", &n);
+}
+
+#[tokio::test]
+async fn calculations__test_count_with_order() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let q = Account::query().order_by(Account::credit_limit.asc());
+    let (n, sql) = capture(q.count(&tx)).await;
+    check("L771", &n);
+    check_sql("L771", &sql);
+}
+
+#[tokio::test]
+async fn calculations__test_count_with_reverse_order() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    // `reverse_order` is spelled out: the ordering terms with the direction flipped.
+    let q = Account::query().order_by(Account::credit_limit.desc());
+    let (n, sql) = capture(q.count(&tx)).await;
+    check("L775", &n);
+    check_sql("L775", &sql);
+}
+
+#[tokio::test]
+async fn calculations__test_count_with_where_and_order() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let named = || Account::filter(Account::firm_name.eq("37signals"));
+    check("L779", &named().count(&tx).await);
+    let ordered = named().order_by(Account::firm_name.asc());
+    check("L780", &ordered.count(&tx).await);
+    let reversed = named().order_by(Account::firm_name.desc());
+    check("L781", &reversed.count(&tx).await);
+}
+
+#[tokio::test]
+async fn calculations__test_count_with_empty_in() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    // `async_count` is the same call. An empty `IN` sends nothing.
+    let none: [Id<Topic>; 0] = [];
+    let (n, sql) = capture(Topic::filter(Topic::id.in_list(none)).count(&tx)).await;
+    check("L789", &sql.statements.len());
+    n.unwrap();
+}
+
+#[tokio::test]
+async fn calculations__test_no_queries_for_empty_relation_on_count() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let none: [Id<Post>; 0] = [];
+    let (_, sql) = capture(Post::filter(Post::id.in_list(none)).count(&tx)).await;
+    check("L836", &sql.statements.len());
+}
+
+#[tokio::test]
+async fn calculations__test_no_queries_for_empty_relation_on_sum() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let none: [Id<Post>; 0] = [];
+    let q = Post::filter(Post::id.in_list(none)).select(sum(Post::tags_count));
+    let (_, sql) = capture(q.one(&tx)).await;
+    check("L842", &sql.statements.len());
+}
+
+#[tokio::test]
+async fn calculations__test_no_queries_for_empty_relation_on_average() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let none: [Id<Post>; 0] = [];
+    let q = Post::filter(Post::id.in_list(none)).select(avg(Post::tags_count));
+    let (_, sql) = capture(q.one(&tx)).await;
+    check("L848", &sql.statements.len());
+}
+
+#[tokio::test]
+async fn calculations__test_no_queries_for_empty_relation_on_minimum() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let none: [Id<Account>; 0] = [];
+    let q = Account::filter(Account::id.in_list(none)).select(min(Account::id));
+    let (_, sql) = capture(q.one(&tx)).await;
+    check("L854", &sql.statements.len());
+}
+
+#[tokio::test]
+async fn calculations__test_no_queries_for_empty_relation_on_maximum() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let none: [Id<Account>; 0] = [];
+    let q = Account::filter(Account::id.in_list(none)).select(max(Account::id));
+    let (_, sql) = capture(q.one(&tx)).await;
+    check("L860", &sql.statements.len());
+}
+
+#[tokio::test]
+async fn calculations__test_sum_with_grouped_calculation() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let grouped = Post::query()
+        .group_by(Post::tags_count)
+        .select((Post::tags_count, sum(val(0))))
+        .all(&tx)
+        .await;
+    check("L886", &grouped.map(grouped::map));
+}
+
+#[tokio::test]
+async fn calculations__test_distinct_is_honored_when_used_with_count_operation_after_group() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let all = Topic::query()
+        .group_by(Topic::approved)
+        .select((Topic::approved, count_of(Topic::author_name)))
+        .all(&tx)
+        .await
+        .map(grouped::map);
+    check(
+        "L902",
+        &all.as_ref().ok().and_then(|v| v.get("true")).cloned(),
+    );
+    let distinct = Topic::query()
+        .group_by(Topic::approved)
+        .select((Topic::approved, count_distinct(Topic::author_name)))
+        .all(&tx)
+        .await
+        .map(grouped::map);
+    check(
+        "L905",
+        &distinct.as_ref().ok().and_then(|v| v.get("true")).cloned(),
+    );
+}
+
+#[tokio::test]
+async fn calculations__test_pluck() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    // `async_pluck` is the same call.
+    let ids = Topic::query()
+        .order_by(Topic::id.asc())
+        .select(Topic::id)
+        .all(&tx)
+        .await;
+    check("L909", &ids);
+}
+
+#[tokio::test]
+async fn calculations__test_pluck_with_empty_in() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let none: [Id<Topic>; 0] = [];
+    let (ids, sql) = capture(
+        Topic::filter(Topic::id.in_list(none))
+            .select(Topic::id)
+            .all(&tx),
+    )
+    .await;
+    check("L923", &sql.statements.len());
+    // `assert_async_equal` records the async flag, then the value.
+    check("L926", &ids.is_ok());
+    check("L926#1", &ids);
+}
+
+#[tokio::test]
+async fn calculations__test_pluck_multiple_columns() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let ordered = || Topic::query().order_by(Topic::id.asc());
+    let two = ordered().select((Topic::id, Topic::title)).all(&tx).await;
+    check("L1271", &two);
+    let three = ordered()
+        .select((Topic::id, Topic::title, Topic::author_name))
+        .all(&tx)
+        .await;
+    check("L1276", &three);
+}
+
+#[tokio::test]
+async fn calculations__test_pluck_replaces_select_clause() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    // `pluck` replaces the select list: `select` again does the same.
+    let takes = || Topic::query().order_by(Topic::id.asc());
+    check("L1310", &takes().select(Topic::id).all(&tx).await);
+    check("L1311", &takes().select(Topic::approved).all(&tx).await);
+}
+
+#[tokio::test]
+async fn calculations__test_pick_one() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    // `pick(col)` is `select(col).first`; `heading` is an alias of `title`.
+    let pick = Topic::query()
+        .order_by(Topic::id.asc())
+        .select(Topic::title)
+        .first(&tx)
+        .await;
+    check("L1420", &pick);
+    let (none, sql) = capture(Topic::query().none().select(Topic::title).first(&tx)).await;
+    check("L1421", &sql.statements.len());
+    drop(none.unwrap());
+}
+
+#[tokio::test]
+async fn calculations__test_pick_two() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let columns = || (Topic::author_name, Topic::author_email_address);
+    let pick = Topic::query()
+        .order_by(Topic::id.asc())
+        .select(columns())
+        .first(&tx)
+        .await;
+    check("L1430", &pick);
+    let (none, sql) = capture(Topic::query().none().select(columns()).first(&tx)).await;
+    check("L1431", &sql.statements.len());
+    drop(none.unwrap());
+}
+
+#[tokio::test]
+async fn calculations__test_ids() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    check_unordered("L1072", &Company::query().ids(&tx).await);
+}
+
+#[tokio::test]
+async fn calculations__test_ids_with_scope() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let scoped = [Id::<Company>::new(1), Id::new(2)];
+    let ids = Company::filter(Company::id.in_list(scoped)).ids(&tx).await;
+    check_unordered("L1100", &ids);
+}
+
+#[tokio::test]
+async fn calculations__test_ids_with_contradicting_scope() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let none: [Id<Company>; 0] = [];
+    let rows = Company::filter(Company::id.in_list(none)).all(&tx).await;
+    check("L1134", &rows.map(|v| v.is_empty()));
+    let (ids, sql) = capture(Company::filter(Company::id.in_list(none)).ids(&tx)).await;
+    check("L1135", &sql.statements.len());
+    check("L1138", &ids.is_ok());
+    check("L1138#1", &ids);
+}
+
+#[tokio::test]
+async fn calculations__test_minimum_and_maximum_on_non_numeric_type() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let min_read = Topic::query().select(min(Topic::last_read)).one(&tx).await;
+    check("L1556", &min_read);
+    let max_read = Topic::query().select(max(Topic::last_read)).one(&tx).await;
+    check("L1557", &max_read);
+    let grouped_min = Topic::query()
+        .group_by(Topic::approved)
+        .select((Topic::approved, min(Topic::last_read)))
+        .all(&tx)
+        .await;
+    check("L1558", &grouped_min.map(grouped::map));
+    let grouped_max = Topic::query()
+        .group_by(Topic::approved)
+        .select((Topic::approved, max(Topic::last_read)))
+        .all(&tx)
+        .await;
+    check("L1559", &grouped_max.map(grouped::map));
+}
+
+#[tokio::test]
+async fn calculations__test_pick_delegate_to_all() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    // `Minivan.pick` is `Minivan.all.pick`: the query is the relation.
+    let pick = Minivan::query().select(Minivan::color).first(&tx).await;
+    check("L1441", &pick);
+}
+
+#[tokio::test]
+async fn calculations__test_minimum_and_maximum_on_time_attributes() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    // `assert_instance_of Time` is the type of `written_on`.
+    let min_at = Topic::query().select(min(Topic::written_on)).one(&tx).await;
+    check("L1577", &min_at);
+    let max_at = Topic::query().select(max(Topic::written_on)).one(&tx).await;
+    check("L1581", &max_at);
+    let grouped_min = Topic::query()
+        .group_by(Topic::approved)
+        .select((Topic::approved, min(Topic::written_on)))
+        .all(&tx)
+        .await;
+    check("L1589", &grouped_min.map(grouped::map));
+    let grouped_max = Topic::query()
+        .group_by(Topic::approved)
+        .select((Topic::approved, max(Topic::written_on)))
+        .all(&tx)
+        .await;
+    check("L1598", &grouped_max.map(grouped::map));
 }

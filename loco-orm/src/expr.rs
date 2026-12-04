@@ -1732,6 +1732,26 @@ where
     Expr::from_node(Node::Cast(Box::new(node), LogicalType::Double))
 }
 
+/// A type whose `AVG` the database computes exactly (integers and decimals).
+#[doc(hidden)]
+pub trait DecimalAverage: SqlType {}
+impl DecimalAverage for i16 {}
+impl DecimalAverage for i32 {}
+impl DecimalAverage for i64 {}
+impl DecimalAverage for Decimal {}
+
+/// `AVG(expr)` as a [`Decimal`], sent as written (no cast); NULL over no rows.
+/// Rails' `average` of an integer or decimal column, which is a `BigDecimal`. On
+/// PostgreSQL the average is `NUMERIC`; SQLite averages in floating point, so the
+/// decimal is the float's shortest text.
+pub fn avg_decimal<X>(expr: X) -> Expr<Agg<X::Scope>, Decimal, Nullable>
+where
+    X: IntoExpr,
+    X::Type: DecimalAverage,
+{
+    Expr::from_node(Node::Func(Func::Avg, vec![expr.into_node()]))
+}
+
 /// `MIN(expr)`; NULL over no rows.
 pub fn min<X: IntoExpr>(expr: X) -> Expr<Agg<X::Scope>, X::Type, Nullable> {
     Expr::from_node(Node::Func(Func::Min, vec![expr.into_node()]))

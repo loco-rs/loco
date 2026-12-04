@@ -1807,3 +1807,20 @@ let noted = Line::query()
 # let _ = noted;
 # Ok(()) }
 ```
+
+## 37. Exact averages
+
+`avg(col)` is a `f64`. `avg_decimal(col)` is Rails' `average` of an integer or decimal
+column: a `Decimal`, `AVG(col)` sent as written, `None` over no rows. PostgreSQL averages in
+`NUMERIC`; SQLite averages in floating point, so there the decimal is the float's shortest
+text (`3.5`).
+
+```rust
+# use loco_orm::prelude::*;
+# #[model(table = "lines")]
+# pub struct Line { pub id: Id<Line>, pub qty: i32 }
+# async fn guide_avg_decimal(db: &Db) -> Result<()> {
+let mean: Option<Decimal> = Line::query().select(avg_decimal(Line::qty)).one(db).await?;
+# let _ = mean;
+# Ok(()) }
+```
