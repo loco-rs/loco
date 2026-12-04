@@ -582,9 +582,10 @@ fn relation_join<R: Relation>(left: bool) -> JoinAst {
         left,
         table: <R::Target as Model>::TABLE,
         alias: None,
-        on: Node::column(<R::Source as Model>::TABLE, R::SOURCE_COLUMN).binary(
+        // The joined table's column first, as Rails writes it (`"companies"."id" = "accounts"."firm_id"`).
+        on: Node::column(<R::Target as Model>::TABLE, R::TARGET_COLUMN).binary(
             BinOp::Eq,
-            Node::column(<R::Target as Model>::TABLE, R::TARGET_COLUMN),
+            Node::column(<R::Source as Model>::TABLE, R::SOURCE_COLUMN),
         ),
     }
 }

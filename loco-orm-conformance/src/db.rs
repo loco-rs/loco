@@ -568,7 +568,7 @@ fn load_fixture(set: &str) -> Option<Fixture> {
                 .iter()
                 .any(|(n, ty)| n == "id" && ty.contains("int"));
             FixtureTable {
-                table: t["table"].as_str().unwrap_or("").to_owned(),
+                table: table_name(&t["table"]),
                 columns,
                 rows: t["rows"]
                     .as_array()
@@ -589,6 +589,15 @@ fn load_fixture(set: &str) -> Option<Fixture> {
         .unwrap_or_else(PoisonError::into_inner)
         .push(f.clone());
     Some(f)
+}
+
+/// A recorded table name: a string, or `{"__sym": "name"}` where Rails held a Symbol (join-table
+/// sets such as `developers_projects`, whose fixture has no model class).
+fn table_name(v: &Value) -> String {
+    v.as_str()
+        .or_else(|| v["__sym"].as_str())
+        .unwrap_or("")
+        .to_owned()
 }
 
 fn quote_ident(s: &str) -> String {
@@ -681,4 +690,30 @@ fn insert_sql(t: &FixtureTable, dialect: Dialect) -> Option<String> {
         let _ = write!(sql, "({})", vals.join(", "));
     }
     Some(sql)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// A join-table set records its table as `{"__sym": ..}` (no model class names it).
+    #[test]
+    fn join_table_fixture_has_its_table_name() {
+        let f = load_fixture("developers_projects").expect("recorded set");
+        let t = &f.tables[0];
+        assert_eq!(t.table, "developers_projects");
+        assert_eq!(t.rows.len(), 4);
+        for d in [Dialect::Sqlite, Dialect::Postgres] {
+            let sql = insert_sql(t, d).expect("rows to insert");
+            assert!(
+                sql.starts_with(
+                    r#"INSERT INTO "developers_projects" ("developer_id", "project_id", "joined_on", "access_level") VALUES (1, 1, '2004-10-10', 1)"#
+                ),
+                "{sql}"
+            );
+        }
+        // The other label-less, Symbol-named set.
+        let c = load_fixture("collections").expect("recorded set");
+        assert_eq!(c.tables[0].table, "collections");
+    }
 }

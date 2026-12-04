@@ -789,7 +789,8 @@ pub fn in_order_of<X, I>(expr: X, values: I) -> Sort<X::Scope>
 ### 4.4 Joins and aliases
 
 `join(Post::author)` joins through a declared relation; the `ON` clause is the
-relation's key equality (plus the target's soft-delete filter). `join_on::<N, _>(cond)`
+relation's key equality, target column first as Rails renders it
+(`"authors"."id" = "posts"."author_id"`) (plus the target's soft-delete filter). `join_on::<N, _>(cond)`
 joins any model on any condition whose scope is within the extended scope — the
 form for joins that have no foreign key (legacy tables, event tables). Joining a
 `through` relation (nested or not) emits one `INNER`/`LEFT` join per link of the chain,

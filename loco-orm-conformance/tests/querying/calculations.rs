@@ -1,6 +1,6 @@
 //! `calculations_test.rb`.
 
-use loco_orm_conformance::ar::{Account, Minivan};
+use loco_orm_conformance::ar::{assoc, Account, Minivan};
 use loco_orm_conformance::models::{Book, Company, NumericData, Post, Topic};
 use loco_orm_conformance::prelude::*;
 
@@ -934,4 +934,86 @@ async fn calculations__test_minimum_and_maximum_on_time_attributes() {
         .all(&tx)
         .await;
     check("L1598", &grouped_max.map(grouped::map));
+}
+
+// ---- Q5: association-backed rows (joins over `ar::assoc`) -----------------------------
+
+/// `Account.joins(:firm)`: `INNER JOIN "companies" ON "companies"."id" = "accounts"."firm_id"`.
+fn accounts_with_firm() -> Query<assoc::Account, (assoc::Account, assoc::Company)> {
+    assoc::Account::query().join(assoc::Account::firm)
+}
+
+#[tokio::test]
+async fn calculations__test_should_count_field_in_joined_table() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let q = accounts_with_firm().select(count_of(assoc::Company::id));
+    let (n, sql) = capture(q.one(&tx)).await;
+    check("L727", &n);
+    check_sql("L727", &sql);
+    // `.distinct.count("companies.id")` is `COUNT(DISTINCT "companies"."id")`.
+    let q = accounts_with_firm().select(count_distinct(assoc::Company::id));
+    let (n, sql) = capture(q.one(&tx)).await;
+    check("L728", &n);
+    check_sql("L728", &sql);
+}
+
+#[tokio::test]
+async fn calculations__test_count_arel_attribute_in_joined_table_with() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let q = accounts_with_firm().select(count_of(assoc::Company::id));
+    let (n, sql) = capture(q.one(&tx)).await;
+    check("L732", &n);
+    check_sql("L732", &sql);
+    let q = accounts_with_firm().select(count_distinct(assoc::Company::id));
+    let (n, sql) = capture(q.one(&tx)).await;
+    check("L733", &n);
+    check_sql("L733", &sql);
+}
+
+#[tokio::test]
+async fn calculations__test_count_selected_arel_attribute_in_joined_table() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let column = || accounts_with_firm().select(assoc::Company::id);
+    let (n, sql) = capture(column().count_values(&tx)).await;
+    check("L737", &n);
+    check_sql("L737", &sql);
+    let (n, sql) = capture(column().distinct().count_values(&tx)).await;
+    check("L738", &n);
+    check_sql("L738", &sql);
+}
+
+#[tokio::test]
+async fn calculations__test_should_count_field_in_joined_table_with_group_by() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let c = accounts_with_firm()
+        .group_by(assoc::Account::firm_id)
+        .select((assoc::Account::firm_id, count_of(assoc::Company::id)))
+        .all(&tx)
+        .await;
+    let keys: Vec<Option<Id<assoc::Company>>> = c
+        .as_ref()
+        .map(|rows| rows.iter().map(|(k, _)| *k).collect())
+        .unwrap_or_default();
+    for n in 0..4 {
+        check_unordered(&format!("L744#{n}"), &keys);
+    }
+}
+
+#[tokio::test]
+async fn calculations__test_should_count_field_in_joined_table_with_group_by_when_tables_share_column_names(
+) {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    // `Company.joins(:account).group("accounts.status").count`.
+    let counts = assoc::Company::query()
+        .join(assoc::Company::account)
+        .group_by(assoc::Account::status)
+        .select((assoc::Account::status, count()))
+        .all(&tx)
+        .await;
+    check("L752", &counts.map(grouped::map));
 }
