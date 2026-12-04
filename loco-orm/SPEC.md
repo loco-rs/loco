@@ -151,7 +151,7 @@ reports drift instead.
 | `#[key]` | this field is the primary key (when it is not called `id`) |
 | `#[key(auto)]` | database-generated key; implied for an integer `Id<Self>` named `id` |
 | `#[key(generate = Uuid::now_v7)]` | key produced by the application at `create` when not set |
-| `#[lock_version]` | optimistic locking counter (§6.5); non-null `i32`/`i64`, starts at 0, no changeset setter; one per model |
+| `#[lock_version]` | optimistic locking counter (§6.5); `i32`/`i64`, or an `Option` of one (§6.5); starts at 0, no changeset setter; one per model |
 | `#[soft_delete]` | `Option<Timestamp>` deletion marker (§6.7) |
 | `#[morph_to(Post, Page)]` | polymorphic reference stored in `<field>_type` + `<field>_id` (§5.5) |
 | `#[validate(..)]` | field validations (§6.8) |
@@ -1533,6 +1533,14 @@ as `update` does. `update_all` ignores the lock column (Rails' `update_all` and
 counters do too) unless `.bump_lock_version()` is called on the changeset, which adds
 `lock_version = lock_version + 1` (Rails `update_counters`, `increment_counter`).
 Upserts do not check or bump the lock.
+
+The lock field may be an `Option<i32>`/`Option<i64>` for a column without a default
+(Rails' `lock_without_default`): a NULL counts as 0. The check is `lock_version IS NULL`
+for a record that holds NULL (`= NULL` matches nothing), and the bump is `lock_version =
+COALESCE(lock_version, 0) + 1`, so the first write leaves 1. A record loaded from a NULL
+reads `None`, not 0, and an insert that does not give the field leaves the database
+default (D88). The field may have any name: a legacy `version` column is `#[lock_version]
+pub version: i32` and `Error::Stale` names the record by its key.
 
 ### 6.6 Delete, dependents, counter caches, touch — and when a transaction is required
 

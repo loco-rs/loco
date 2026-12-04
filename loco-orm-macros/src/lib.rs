@@ -560,10 +560,10 @@ fn parse_field(field: &mut syn::Field) -> Result<FieldInfo> {
             "a managed timestamp must be `Timestamp` or `NaiveDateTime` (or an `Option` of one)",
         ));
     }
-    if lock_version && (nullable || !is_integer(&ty)) {
+    if lock_version && !is_integer(&ty) {
         return Err(Error::new_spanned(
             &field.ty,
-            "`#[lock_version]` needs a non-null integer field (`i32` or `i64`)",
+            "`#[lock_version]` needs an integer field (`i32` or `i64`, or an `Option` of one)",
         ));
     }
     let timestamp_name = name == "created_at" || name == "updated_at";

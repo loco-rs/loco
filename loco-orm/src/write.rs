@@ -3,7 +3,7 @@
 
 use std::marker::PhantomData;
 
-use crate::ast::{BinOp, DeleteAst, InsertAst, Node, SelectAst, UpdateAst};
+use crate::ast::{BinOp, DeleteAst, Func, InsertAst, Node, SelectAst, UpdateAst};
 use crate::error::Dialect;
 use crate::error::{Error, Result};
 use crate::exec::{Deferred, Executor, InTransaction, Suits};
@@ -38,13 +38,20 @@ pub(crate) fn stamp_bind<M: Model>(column: &str, now: Timestamp) -> Bind {
     }
 }
 
-/// `column = column + 1` for a lock version or a counter.
+/// `column = column + 1` for a lock version or a counter. A nullable lock column holding
+/// NULL counts as 0 (Rails' lock type reads NULL as 0): `COALESCE(column, 0) + 1`.
 fn bumped<M: Model>(column: &'static str, current: &Bind) -> Node {
-    let one = match current {
-        Bind::I64(_) => Bind::I64(1),
-        _ => Bind::I32(1),
+    let (one, zero) = match current {
+        Bind::I64(_) | Bind::Null(LogicalType::BigInt) => (Bind::I64(1), Bind::I64(0)),
+        _ => (Bind::I32(1), Bind::I32(0)),
     };
-    Node::column(M::TABLE, column).binary(BinOp::Add, Node::Bind(one))
+    let base = Node::column(M::TABLE, column);
+    let base = if matches!(current, Bind::Null(_)) {
+        Node::Func(Func::Coalesce, vec![base, Node::Bind(zero)])
+    } else {
+        base
+    };
+    base.binary(BinOp::Add, Node::Bind(one))
 }
 
 /// The value of the `#[lock_version]` column in a record, as a bind.
@@ -71,6 +78,10 @@ fn stale<M: Keyed>(record: &M) -> Error {
 fn record_filter<M: Keyed>(record: &M) -> Node {
     let key = key_filter::<M>(&record.key());
     match lock_value(record) {
+        // A nullable lock column holding NULL is matched with `IS NULL`: `= NULL` never is.
+        Some((column, Bind::Null(_))) => {
+            key.and(Node::IsNull(Box::new(Node::column(M::TABLE, column))))
+        }
         Some((column, bind)) => {
             key.and(Node::column(M::TABLE, column).binary(BinOp::Eq, Node::Bind(bind)))
         }

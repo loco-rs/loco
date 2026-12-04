@@ -490,6 +490,19 @@ setter on a changeset. `update_all` leaves the version alone, like Rails' counte
 helpers; call `.bump_lock_version()` on the changeset to move it the way
 `update_counters` does.
 
+The lock field can be an `Option<i32>` over a nullable column with no default; a NULL
+counts as 0 and the first update leaves 1 (see `tests/w2c_locking.rs`):
+
+```rust,ignore
+#[model(table = "w2c_gadgets")]
+pub struct Gadget {
+    pub id: Id<Gadget>,
+    pub title: String,
+    #[lock_version]
+    pub revision: Option<i32>,
+}
+```
+
 #### Upsert
 
 `upsert` inserts a row, or does something else when it collides with a unique key.
