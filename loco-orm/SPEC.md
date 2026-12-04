@@ -1549,13 +1549,17 @@ pub trait Primary: Executor {}              // sealed: Db, Connection, Transacti
 pub trait Suits<W: WriteKind> {}            // sealed
 impl<E: Executor + Primary> Suits<SingleStatement> for E {}
 impl<E: InTransaction + Primary>   Suits<MultiStatement>  for E {}
+impl                               Suits<MultiStatement>  for Db {}      // D87
 ```
 
 Every typed write is bounded by `Suits<..>`, and every `Suits` impl requires `Primary`,
 so a write through a `Replica` does not compile (D54). For a `MultiStatement` model,
-`create`, `update` and `delete` accept only a transaction or savepoint; passing the pool is a compile error that says why. Rails: every `save` and
-`destroy` opens a transaction implicitly. Loco: no implicit transaction (PLAN §1.4);
-the type system asks for one exactly when atomicity is at stake.
+`create`, `update` and `delete` accept a transaction, a savepoint or the pool. On a
+transaction or savepoint the write joins it. On the pool (`&Db`) the write opens a
+transaction of its own, runs the hooks and the other statements inside it, and commits
+(`after_commit` then runs), as Rails wraps every `save` and `destroy`. A `Connection`
+has no `begin` and is refused at compile time. The implicit transaction is the write's
+only: a one-statement write sends no `BEGIN` (D87).
 
 - `counter_cache = comments_count` on `Comment`'s `belongs_to(post)`: create adds 1,
   delete subtracts 1, a change of `post_id` moves 1 — each as
@@ -1694,9 +1698,11 @@ impl Error { pub const fn aborted<M: Model>(op: Op) -> Error; }   // Error::Abor
 ```
 
 - `#[model(hooks)]` requires `impl Hooks for M` (a missing impl is a compile error)
-  and makes the model's `Write` `MultiStatement`: a hooked model writes only through a
-  `Transaction` or `Savepoint`. That is the typed answer to "an `after_write` error
-  rolls back": the statement has run, and only a transaction can take it back.
+  and makes the model's `Write` `MultiStatement`: a hooked model's write runs in a
+  transaction, so that an `after_write` error can take the statement back. On a
+  `Transaction` or `Savepoint` it joins the caller's; on the pool (`&Db`) it opens its
+  own (Rails wraps every save), runs the hooks inside it and commits, and `after_commit`
+  runs then (D87).
 - `before_*` are synchronous and see a `Draft` (typed `get(column)` / `set(column,
   value)`); they normalise or reject. `before_update` runs before the comparison, so it
   also runs when nothing differs. A `before_*` returning `Err(e)` halts the write: no
@@ -2639,7 +2645,7 @@ Eloquent (and the Rust framework modelled on it, `research/orm-eval/laravel/REPO
 | 7 | `Post.new(hash)`, errors from the database | type-state `Post::new()` | a missing required column does not compile |
 | 8 | the record tracks dirty state | `change()` returns a changeset | the model stays plain data, comparable and constructible |
 | 9 | `save` vs `save!`, `find_by` vs `find_by!` | one method returning `Result` | `?` replaces the pair |
-| 10 | implicit transaction around every save | none; `InTransaction` bound where a write is multi-statement | no hidden round trips; atomicity is in the signature |
+| 10 | implicit transaction around every save | only a multi-statement write (hooks, touch) opens one on the pool; a one-statement write sends no `BEGIN` | no hidden round trips for plain writes (D87) |
 | 11 | the connection is ambient (thread-local) | `&impl Executor` argument | no task-locals; which connection runs a query is visible |
 | 12 | `connected_to` switches roles for a block | `db.replica()` is a value; writes on it do not compile | same reason |
 | 13 | `default_scope` | none; soft delete built in | default scopes leak; the one good use is a feature |

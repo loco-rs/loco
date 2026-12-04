@@ -170,6 +170,12 @@ pub trait Executor: sealed::Sealed + Send + Sync {
     fn __defer(&self, deferred: Deferred) {
         deferred.committed();
     }
+    /// The pool, when this executor is one: a hooked model's write on a pool opens its
+    /// own transaction (SPEC §6.9).
+    #[doc(hidden)]
+    fn __pool(&self) -> Option<&Db> {
+        None
+    }
 }
 
 type Callback = Box<dyn FnOnce() + Send>;
@@ -276,7 +282,10 @@ impl Transact for Savepoint<'_> {
 
 /// How many statements a write on a model sends (SPEC §6.6). Sealed.
 #[doc(hidden)]
-pub trait WriteKind: sealed::Sealed + Send + Sync + 'static {}
+pub trait WriteKind: sealed::Sealed + Send + Sync + 'static {
+    /// The write sends several statements.
+    const MULTI: bool;
+}
 
 /// The write is one statement; any primary executor suits it.
 #[derive(Clone, Copy, Debug)]
@@ -289,8 +298,12 @@ pub struct MultiStatement;
 
 impl sealed::Sealed for SingleStatement {}
 impl sealed::Sealed for MultiStatement {}
-impl WriteKind for SingleStatement {}
-impl WriteKind for MultiStatement {}
+impl WriteKind for SingleStatement {
+    const MULTI: bool = false;
+}
+impl WriteKind for MultiStatement {
+    const MULTI: bool = true;
+}
 
 /// `E: Suits<W>`: executor `E` may run a write of kind `W`.
 #[diagnostic::on_unimplemented(
@@ -302,6 +315,8 @@ impl WriteKind for MultiStatement {}
 pub trait Suits<W> {}
 impl<E: Executor + Primary> Suits<SingleStatement> for E {}
 impl<E: InTransaction + Primary> Suits<MultiStatement> for E {}
+/// A pool runs a multi-statement write in a transaction of its own (D87).
+impl Suits<MultiStatement> for Db {}
 
 fn lock<T>(mutex: &StdMutex<T>) -> MutexGuard<'_, T> {
     match mutex.lock() {
@@ -562,6 +577,9 @@ impl Executor for Db {
             let traced = self.inner.hooks.start(&statement, self.inner.dialect);
             instrument::executed(traced, self.inner.pool.execute(statement).await)
         }
+    }
+    fn __pool(&self) -> Option<&Db> {
+        Some(self)
     }
 }
 impl Primary for Db {}

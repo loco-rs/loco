@@ -88,10 +88,34 @@ fn decode_returned<M: Model>(rows: &[crate::driver::Row]) -> Result<M> {
 /// `INSERT … RETURNING` one row. Columns that were not given are left to the
 /// database default; `created_at` and `updated_at` are set from the executor's clock.
 #[doc(hidden)]
-pub async fn insert<M, E>(mut given: Vec<(&'static str, Bind)>, db: &E) -> Result<M>
+pub async fn insert<M, E>(given: Vec<(&'static str, Bind)>, db: &E) -> Result<M>
 where
     M: Model,
     E: Executor + Suits<M::Write>,
+{
+    match pool_of::<M, E>(db) {
+        Some(pool) => {
+            pool.transaction(async |tx| insert_in::<M, _>(given, tx).await)
+                .await
+        }
+        None => insert_in::<M, E>(given, db).await,
+    }
+}
+
+/// The pool to open a transaction on: a multi-statement write on a pool (D87). A write
+/// of one statement is atomic already.
+fn pool_of<M: Model, E: Executor>(db: &E) -> Option<&crate::exec::Db> {
+    if <M::Write as crate::exec::WriteKind>::MULTI {
+        db.__pool()
+    } else {
+        None
+    }
+}
+
+async fn insert_in<M, E>(mut given: Vec<(&'static str, Bind)>, db: &E) -> Result<M>
+where
+    M: Model,
+    E: Executor,
 {
     if M::HOOKED {
         M::__before_create(&mut Draft::creating(&mut given))?;
@@ -394,6 +418,13 @@ impl<M: Keyed + Writable> Changes<M, OneRow> {
     where
         E: Executor + Suits<M::Write>,
     {
+        match pool_of::<M, E>(db) {
+            Some(pool) => pool.transaction(async |tx| self.update_in(tx).await).await,
+            None => self.update_in(db).await,
+        }
+    }
+
+    async fn update_in<E: Executor>(self, db: &E) -> Result<M> {
         let Self {
             mut sets, target, ..
         } = self;
@@ -593,6 +624,16 @@ const fn filtered(query: &SelectAst, operation: &'static str) -> Result<()> {
 }
 
 pub(crate) async fn delete_record<M: Keyed, E: Executor>(record: &M, db: &E) -> Result<()> {
+    match pool_of::<M, E>(db) {
+        Some(pool) => {
+            pool.transaction(async |tx| delete_in::<M, _>(record, tx).await)
+                .await
+        }
+        None => delete_in::<M, E>(record, db).await,
+    }
+}
+
+async fn delete_in<M: Keyed, E: Executor>(record: &M, db: &E) -> Result<()> {
     if M::HOOKED {
         record.__before_delete()?;
     }

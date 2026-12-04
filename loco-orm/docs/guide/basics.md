@@ -671,11 +671,10 @@ impl Hooks for Subscriber {
 }
 
 # async fn run(db: &Db) -> Result<()> {
-// A model with hooks writes inside a transaction, so that a failing hook can take
-// the write back.
-let subscriber = db
-    .transaction(async |tx| Subscriber::new().email("  Ann@Example.test ").create(tx).await)
-    .await?;
+// On the pool the write opens a transaction of its own (Rails wraps every save), runs
+// the hooks inside it and commits; `after_commit` runs then. Inside
+// `db.transaction(..)` the write joins that transaction instead.
+let subscriber = Subscriber::new().email("  Ann@Example.test ").create(db).await?;
 assert_eq!(subscriber.email, "ann@example.test");
 # Ok(()) }
 ```
