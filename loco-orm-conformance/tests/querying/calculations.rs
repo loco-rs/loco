@@ -307,8 +307,12 @@ async fn calculations__test_order_should_apply_before_count() {
             .limit(4)
             .select(Account::firm_id)
     };
-    check("L307", &accounts().count_values(&tx).await);
-    check("L308", &accounts().count_values(&tx).await);
+    let (n, sql) = capture(accounts().count_values(&tx)).await;
+    check("L307", &n);
+    check_sql("L307", &sql);
+    let (n, sql) = capture(accounts().count_values(&tx)).await;
+    check("L308", &n);
+    check_sql("L308", &sql);
 }
 
 #[tokio::test]
@@ -356,6 +360,7 @@ async fn calculations__test_limit_is_kept() {
     // compared (the `LIMIT` match is on Rails' spelling of the statement).
     let (_, sql) = capture(Account::query().limit(1).count(&tx)).await;
     check("L334", &sql.statements.len());
+    check_sql("L334", &sql);
 }
 
 #[tokio::test]
@@ -364,6 +369,7 @@ async fn calculations__test_offset_is_kept() {
     let tx = cx.tx().await;
     let (_, sql) = capture(Account::query().offset(1).count(&tx)).await;
     check("L340", &sql.statements.len());
+    check_sql("L340", &sql);
 }
 
 #[tokio::test]
@@ -372,6 +378,7 @@ async fn calculations__test_limit_with_offset_is_kept() {
     let tx = cx.tx().await;
     let (_, sql) = capture(Account::query().limit(1).offset(1).count(&tx)).await;
     check("L346", &sql.statements.len());
+    check_sql("L346", &sql);
 }
 
 #[tokio::test]
@@ -395,6 +402,7 @@ async fn calculations__test_no_order_by_when_counting_all() {
     )
     .await;
     check("L360", &sql.statements.len());
+    check_sql("L360", &sql);
 }
 
 #[tokio::test]

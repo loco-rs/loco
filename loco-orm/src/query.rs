@@ -69,10 +69,8 @@ pub(crate) async fn count_rows<E: Executor>(mut ast: SelectAst, db: &E) -> Resul
         ast = ast.wrapped("__counted", vec![Node::CountStar]);
     } else if windowed || ast.distinct || !ast.group_by.is_empty() || ast.having.is_some() {
         // The rows to count are the rows the query returns: count them as a derived
-        // table. The order only matters when a limit or offset picks rows by it.
-        if !windowed {
-            ast.order.clear();
-        }
+        // table. The order never changes how many rows a window holds, so it goes.
+        ast.order.clear();
         ast = ast.wrapped("__counted", vec![Node::CountStar]);
     } else {
         ast.columns = vec![Node::CountStar];

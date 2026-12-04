@@ -66,7 +66,7 @@ the n-th occurrence explicitly (from 0).
 Add an entry to `manifest/sql-equivalences.toml` with one of the closed
 reasons: `redundant-parentheses`, `explicit-as`, `explicit-asc`,
 `bind-vs-literal`, (D74) `star-vs-columns`, `not-equal-spelling` and
-`result-type-cast`, or (D79) `unqualified-column` and `exists-select-list`. The oracle re-checks that reason structurally on every run.
+`result-type-cast`, (D79) `unqualified-column` and `exists-select-list`, or (D89) `count-derived-table`. The oracle re-checks that reason structurally on every run.
 An entry that no longer holds is a failure, not a silent pass.
 
 - `star-vs-columns`: Rails' `*` (directly after `SELECT`) or `"t".*` matches
@@ -81,6 +81,11 @@ An entry that no longer holds is a failure, not a silent pass.
   select reads exactly one schema table, with no join, and the table has it.
 - `exists-select-list`: the select list of an `EXISTS (SELECT … FROM …)`
   subquery is not compared (`*` against `1`); everything from `FROM` on is.
+- `count-derived-table`: Rails' `SELECT COUNT(*) FROM (SELECT 1 AS one FROM …)
+  subquery_for_count` is loco-orm's derived-table count; only the inner select
+  list (dropped for `COUNT(*)`; kept, with the counted alias renamed, for
+  `COUNT(col)`) and the derived alias are not compared. DISTINCT, filter,
+  LIMIT and OFFSET (SQLite's `LIMIT -1` is a bound `?`) must agree.
 
 ## Skips and perturbation
 

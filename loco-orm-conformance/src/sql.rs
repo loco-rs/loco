@@ -257,7 +257,9 @@ pub fn is_fragment(toks: &[Tok]) -> bool {
 /// applied to both sides, then `bind-vs-literal`, if named, compares what is
 /// left. `unqualified-column` qualifies Rails' bare select-list names and
 /// `exists-select-list` drops the select list of an `EXISTS` subquery on both
-/// sides (D79). Each of the three D74 reasons and the two D79 ones must rewrite something: an entry naming one
+/// sides (D79); `count-derived-table` (D89) takes the alias and select list out of
+/// `COUNT(..) FROM (SELECT …) AS alias` on both. Each of the three D74 reasons and the
+/// D79 and D89 ones must rewrite something: an entry naming one
 /// that changes nothing does not hold. With `fragment` set (an Arel node that is
 /// not a whole statement), the check holds when it holds against some contiguous
 /// run of `loco`. `None` when a reason is not on the list.
@@ -285,7 +287,7 @@ pub fn reason_holds(
     let mut drop_words: Vec<&str> = Vec::new();
     let mut bind = false;
     let (mut star, mut not_equal, mut cast) = (false, false, false);
-    let (mut bare, mut exists) = (false, false);
+    let (mut bare, mut exists, mut derived) = (false, false, false);
     for r in reason.split('+') {
         match r.trim() {
             "redundant-parentheses" => drop_paren = true,
@@ -297,6 +299,7 @@ pub fn reason_holds(
             "result-type-cast" => cast = true,
             "unqualified-column" => bare = true,
             "exists-select-list" => exists = true,
+            "count-derived-table" => derived = true,
             _ => return None,
         }
     }
@@ -328,6 +331,15 @@ pub fn reason_holds(
         }
         rails = r;
         loco = l;
+    }
+    if derived {
+        match (normal_derived_count(&rails), normal_derived_count(&loco)) {
+            (Some(r), Some(l)) if rails != loco => {
+                rails = r;
+                loco = l;
+            }
+            _ => return Some(false),
+        }
     }
     if not_equal {
         let bang = |t: &[Tok]| t.iter().filter(|t| **t == Tok::Op("!=".into())).count();
@@ -842,6 +854,106 @@ fn drop_exists_lists(toks: &[Tok]) -> (Vec<Tok>, Vec<Vec<Tok>>) {
         }
     }
     (out, n)
+}
+
+/// `count-derived-table` (D89): `SELECT COUNT(x) FROM (SELECT [DISTINCT] <list> FROM …)
+/// [AS] <alias>` with the alias and the inner select list taken out: Rails writes
+/// `1 AS one` (or `"t".*`) and `subquery_for_count`, loco-orm the columns and its own
+/// alias. For `COUNT(*)` the list is dropped; for `COUNT(col)` the list is kept but
+/// its trailing `AS col` and the outer `col` are both renamed to one fixed name.
+/// `None` when the text is not that shape.
+fn normal_derived_count(toks: &[Tok]) -> Option<Vec<Tok>> {
+    let matching = |open: usize| {
+        let mut depth = 0usize;
+        (open..toks.len()).find(|&i| {
+            if op(&toks[i], "(") {
+                depth += 1;
+            } else if op(&toks[i], ")") {
+                depth -= 1;
+            }
+            depth == 0
+        })
+    };
+    if !word(toks.first()?, "SELECT") || !word(toks.get(1)?, "COUNT") || !op(toks.get(2)?, "(") {
+        return None;
+    }
+    let arg_end = matching(2)?;
+    let star = matches!(&toks[3..arg_end], [t] if op(t, "*"));
+    let name = match &toks[3..arg_end] {
+        [Tok::Ident(n)] => Some(n.clone()),
+        // A bare name is folded to lower case, like a bare alias.
+        [Tok::Word(n)] => Some(n.to_lowercase()),
+        _ => None,
+    };
+    if !star && name.is_none() {
+        return None;
+    }
+    if !word(toks.get(arg_end + 1)?, "FROM") || !op(toks.get(arg_end + 2)?, "(") {
+        return None;
+    }
+    let inner_end = matching(arg_end + 2)?;
+    let inner = &toks[arg_end + 3..inner_end];
+    // The alias: `[AS] <ident>` and nothing after.
+    let tail = &toks[inner_end + 1..];
+    let tail = match tail {
+        [a, rest @ ..] if word(a, "AS") => rest,
+        other => other,
+    };
+    if !matches!(tail, [Tok::Ident(_) | Tok::Word(_)]) || !word(inner.first()?, "SELECT") {
+        return None;
+    }
+    let distinct = inner.get(1).is_some_and(|t| word(t, "DISTINCT"));
+    let list_at = if distinct { 2 } else { 1 };
+    let mut depth = 0usize;
+    let from = (list_at..inner.len()).find(|&i| {
+        if op(&inner[i], "(") {
+            depth += 1;
+        } else if op(&inner[i], ")") {
+            depth = depth.saturating_sub(1);
+        }
+        depth == 0 && word(&inner[i], "FROM")
+    })?;
+    let fixed = || Tok::Ident("count_column".into());
+    let mut out = vec![
+        Tok::Word("SELECT".into()),
+        Tok::Word("COUNT".into()),
+        Tok::Op("(".into()),
+    ];
+    out.push(if star { Tok::Op("*".into()) } else { fixed() });
+    out.extend([
+        Tok::Op(")".into()),
+        Tok::Word("FROM".into()),
+        Tok::Op("(".into()),
+    ]);
+    out.push(Tok::Word("SELECT".into()));
+    if distinct {
+        out.push(Tok::Word("DISTINCT".into()));
+    }
+    if !star {
+        let mut list = inner[list_at..from].to_vec();
+        let n = list.len();
+        if n >= 2
+            && word(&list[n - 2], "AS")
+            && matches!(&list[n - 1], Tok::Ident(a) if Some(a) == name.as_ref())
+        {
+            list[n - 1] = fixed();
+        }
+        out.extend(list);
+    }
+    // SQLite spells "no limit" `LIMIT -1`; loco binds it.
+    let mut rest = inner[from..].to_vec();
+    while let Some(at) = rest.windows(3).position(|w| {
+        word(&w[0], "LIMIT") && op(&w[1], "-") && matches!(&w[2], Tok::Num(n) if n == "1")
+    }) {
+        rest.splice(at + 1..at + 3, [Tok::Placeholder]);
+    }
+    out.extend(rest);
+    out.extend([
+        Tok::Op(")".into()),
+        Tok::Word("AS".into()),
+        Tok::Ident("subquery".into()),
+    ]);
+    Some(out)
 }
 
 /// `not-equal-spelling`: `!=` and `<>` are one operator; fold to `<>`.
@@ -1547,5 +1659,35 @@ mod tests {
             Some(true)
         );
         assert_eq!(holds("star-vs-columns", r, l, &[]), Some(false));
+    }
+    #[test]
+    fn count_derived_table() {
+        let s = Schema::active_record();
+        let holds = |r: &str, l: &str| {
+            let r = tokens(r);
+            reason_holds("count-derived-table", &r, &tokens(l), &[], false, s)
+        };
+        let r = "SELECT COUNT(*) FROM (SELECT 1 AS one FROM \"accounts\" LIMIT ?) AS subquery_for_count";
+        let l = "SELECT COUNT(*) FROM (SELECT \"accounts\".\"id\" FROM \"accounts\" LIMIT ?) AS \"__counted\"";
+        assert_eq!(holds(r, l), Some(true));
+        // The rest of the inner select must agree: filter, limit, offset, DISTINCT.
+        let other = "SELECT COUNT(*) FROM (SELECT \"accounts\".\"id\" FROM \"accounts\" LIMIT ? OFFSET ?) AS x";
+        assert_eq!(holds(r, other), Some(false));
+        let distinct = "SELECT COUNT(*) FROM (SELECT DISTINCT \"accounts\".\"id\" FROM \"accounts\" LIMIT ?) AS x";
+        assert_eq!(holds(r, distinct), Some(false));
+        // The outer select must be the same count.
+        let sum = "SELECT SUM(*) FROM (SELECT 1 FROM \"accounts\" LIMIT ?) AS x";
+        assert_eq!(holds(r, sum), Some(false));
+        // A count over a column: the alias of the counted column may differ, the column may not.
+        let r = "SELECT COUNT(count_column) FROM (SELECT \"accounts\".\"firm_id\" AS count_column FROM \"accounts\" LIMIT ?) AS subquery_for_count";
+        let l = "SELECT COUNT(\"__k0\") FROM (SELECT \"accounts\".\"firm_id\" AS \"__k0\" FROM \"accounts\" LIMIT ?) AS \"__counted\"";
+        assert_eq!(holds(r, l), Some(true));
+        let wrong = "SELECT COUNT(\"__k0\") FROM (SELECT \"accounts\".\"id\" AS \"__k0\" FROM \"accounts\" LIMIT ?) AS \"__counted\"";
+        assert_eq!(holds(r, wrong), Some(false));
+        // Nothing to rewrite: the same text is not an equivalence.
+        assert_eq!(holds(r, r), Some(false));
+        // Not a derived-table count.
+        let plain = "SELECT COUNT(*) FROM \"accounts\"";
+        assert_eq!(holds(plain, plain), Some(false));
     }
 }
