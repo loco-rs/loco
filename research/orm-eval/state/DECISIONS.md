@@ -442,6 +442,10 @@ Ported 40 of the calculations `port` rows (about 125 remain; `finder_test` not s
 - Harness: `grouped::map` renders a Ruby hash (inspect keys); `check_unordered` compares a collection as a set, for results the database orders freely (`assert_includes c.keys`); `result-type-cast` equivalences added for the SUM/AVG CAST on both dialects.
 - A Rails `assert_match` on SQL text is ported as the statement count (derived-table spelling differs): GAPS-PP `sql-text-match`.
 
+## D87 — hooked writes on the pool open their own transaction (coordinator ruling)
+
+A write on a model with hooks (or `#[belongs_to(touch)]`) issued on `&Db` opens a transaction, runs the hooks inside it and commits; `after_commit` then runs. On a `&Transaction` it joins the caller's. This replaces W2b's compile-fail on `&Db` (D85 item 1): Rails wraps every save in a transaction and a hooked write should not need ceremony the call site does not show. A dedicated `Connection` is still refused at compile time. Built by W2c (D88).
+
 ## D88 — Unit W2c: pool-wrapped hooked writes, isolated tests, residual locking and touch
 
 - D87 ruling built: `Suits<MultiStatement> for Db` via `Executor::__pool` and `WriteKind::MULTI`. A hooked (or touching) write on the pool opens its own transaction; on a `Connection` (no begin) it is still a compile error. SPEC §6.6/§6.9 and table row 10 reworded; ui probe `w2c_hooked_write_on_connection`.
@@ -451,3 +455,19 @@ Ported 40 of the calculations `port` rows (about 125 remain; `finder_test` not s
 - `#[belongs_to(.., touch)]` is a bare flag (`touch = 3` is an error). `Model::TOUCHES` makes the write multi-statement; `touch_parent` sets the parent's `updated_at` (and bumps its lock) in the child's transaction on create, a changing update, and delete. A moved key touches the old parent too. A no-op update touches nothing. `update_all`, `delete_all` and bulk writes do not touch.
 - Gaps (left): `no_touching` (ambient state, no counterpart by design), `touch_later`, `test_explicit_update_lock_column_raise_error` (no setter for the lock field), `invalidate!` rows (L75/L77), increment/decrement/update_counters locking rows, non-integer lock rows, find_with_lock, destroy_dependents, not_preventing_writes rows; step 4 bulk porting of persistence/timestamp rows not done. GAPS-PP had no lines for these slugs, so none edited.
 - Owner review: (1) whether `no_touching` should exist as an explicit argument; (2) touch bumping the parent's lock; (3) `Db` wrapping hidden transactions for hooked writes.
+
+## D89 — Coordinator rulings applied to unit Q4
+
+(a) A new equivalence reason `count-derived-table` (`SELECT COUNT(*) FROM (SELECT ... ) subquery_for_count` against loco-orm's derived-table spelling, including the SQLite `LIMIT -1` / `LIMIT ?` fold) is in `manifest/sql-equivalences.toml`. (b) `avg_decimal(col)` gives the exact mean as `Option<Decimal>`; `avg` stays `f64`. (c) Hand-written association models for the join / `includes` rows: not started in this unit; those rows stay `port` in the manifest and are listed in the GAPS-PP `querying-not-ported` replacement below.
+
+## D90 — Unit Q4: calculations and finder ports
+
+`querying` binary: 90 tests, 90 pass on SQLite and on Postgres. Under `ORACLE_PERTURB=1` 84 fail; the other 6 are the `known_gap` finder tests (they return early). Items for owner review:
+1. `avg_decimal` (`DecimalAverage`): a free function beside `avg`, `Option<Decimal>` on both dialects.
+2. An unwindowed `count_values` renders `COUNT(col)`; a windowed one keeps the derived table. The `ORDER BY` inside the count subquery is dropped.
+3. New `first_n`, `last_n`, `nth(index)`, `nth_last(index)` on `Query` (SPEC row, guide section 38). `nth` counts from the query's offset and treats an existing `limit` as the window (`limit(1).nth(1)` is `None`). `take` has no verb: it stays `.limit(1).all`. `last` is `last_n(1)`.
+4. `pick(col)` is `select(col).first`; `pluck` is `select(..).all`; `sole` / `find_sole_by` are `.one`.
+5. Gap `serialized-attribute` (GAPS-PP, area `querying`): six finder tests compare a whole `Topic` / `Reply`, whose `content` is a YAML-serialized column and whose `type` is STI. The skeleton reads raw text.
+6. The fixture `developers_projects` generates an empty table name; finder ports list only the fixtures they read.
+7. research/orm-eval/state/GAPS-PP.md was empty at HEAD (before the coordinator restored it elsewhere). It was restored here from cb143a80 with the `sql-text-match`, `average-decimal` and `querying-not-ported` lines removed; the coordinator reconciles at merge.
+8. Not ported (for a later unit): calculations and finder rows that need associations, composite keys, raw SQL strings, eager loading or dynamic finders (dynamic finders are `na`).

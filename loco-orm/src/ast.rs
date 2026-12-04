@@ -445,9 +445,27 @@ impl SelectAst {
         }
     }
 
+    /// `SELECT COUNT(<first column>) FROM …` for a select without a window, else
     /// `SELECT COUNT(__k0) FROM (SELECT <first column> AS __k0 …) AS __counted`: the
     /// rows of this select whose first column is not NULL.
     pub fn counted_values(mut self) -> Self {
+        let windowed = self.limit.is_some() || self.offset.is_some();
+        if !windowed && self.set_ops.is_empty() && self.group_by.is_empty() && self.having.is_none()
+        {
+            // No window: the column is counted in place, `COUNT(col)` or, over a
+            // DISTINCT select, `COUNT(DISTINCT col)` (what Rails sends).
+            if let Some(first) = self.columns.first().cloned() {
+                let func = if self.distinct {
+                    Func::CountDistinct
+                } else {
+                    Func::Count
+                };
+                self.columns = vec![Node::Func(func, vec![first])];
+                self.distinct = false;
+                self.order.clear();
+                return self;
+            }
+        }
         if let Some(first) = self.columns.first_mut() {
             *first = Node::Keyed(Box::new(first.clone()), 0);
         }

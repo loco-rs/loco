@@ -751,6 +751,7 @@ All take `&E where E: Executor` last and return `impl Future<Output = Result<..>
 | `first(db)` | `Option<..>` | adds primary-key order when the query has none and `M: Keyed` |
 | `last(db)` | `Option<..>` | reverses the order (primary key when none); `M: Keyed` or an explicit order required |
 | `first_n(n, db)`, `last_n(n, db)` | `Vec<..>` | Rails `first(n)`/`last(n)`: `LIMIT n` in SQL, order as `first`/`last`; `last_n` returns the rows in the query's order (D68.24) |
+| `nth(i, db)`, `nth_last(i, db)` | `Option<..>` | Rails `second`..`fifth` (`nth(1)`..`nth(4)`) and `second_to_last`, `third_to_last` (`nth_last(1)`, `nth_last(2)`): `OFFSET i LIMIT 1` in `first`'s / `last`'s order (Q4) |
 | `find_by(cond, db)` | `Option<..>` | `filter(cond).first(db)` (D69.7) |
 | `first_or_create(new, db)` | `(M, bool)` | §6.1; `bool` = created |
 | `one(db)` | the row | `Err(NotFound)` for zero rows, `Err(MultipleRows)` for more than one (fetches at most 2) |
@@ -2554,7 +2555,7 @@ Eloquent (and the Rust framework modelled on it, `research/orm-eval/laravel/REPO
 | `ids` / `modelKeys` | `.ids(&db)` | |
 | `distinct` / `distinct` | `.distinct()` | |
 | `group`, `having` / `groupBy`, `having` | `.group_by(..).having(..).select(..)` | |
-| `count`, `sum`, `average`, `minimum`, `maximum` | `.count(&db)`; `.select(sum(col)).one(&db)`; `sum_distinct`, `avg_distinct`; `.select(col).count_values(&db)` counts the non-NULL values of a limited select (Q3) | one aggregate path; a select of aggregates only is one row, so `first`/`one` send no `LIMIT` |
+| `count`, `sum`, `average`, `minimum`, `maximum` | `.count(&db)`; `.select(sum(col)).one(&db)`; `sum_distinct`, `avg_distinct`; `avg_decimal(col)` is `AVG` as a `Decimal` (Q4); `.select(col).count_values(&db)` counts the non-NULL values of a limited select (Q3) | one aggregate path; a select of aggregates only is one row, so `first`/`one` send no `LIMIT` |
 | `exists?`, `any?`, `none?` / `exists`, `doesntExist` | `.exists(&db)` | |
 | `joins`, `left_outer_joins` / `join`, `leftJoin` | `.join(rel)`, `.left_join(rel)`, `.join_on`, `.left_join_on` | |
 | `includes`, `preload`, `eager_load` / `with` | `.with(rel)` | always separate statements |

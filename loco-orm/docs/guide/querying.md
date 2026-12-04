@@ -1807,3 +1807,40 @@ let noted = Line::query()
 # let _ = noted;
 # Ok(()) }
 ```
+
+## 37. Exact averages
+
+`avg(col)` is a `f64`. `avg_decimal(col)` is Rails' `average` of an integer or decimal
+column: a `Decimal`, `AVG(col)` sent as written, `None` over no rows. PostgreSQL averages in
+`NUMERIC`; SQLite averages in floating point, so there the decimal is the float's shortest
+text (`3.5`).
+
+```rust
+# use loco_orm::prelude::*;
+# #[model(table = "lines")]
+# pub struct Line { pub id: Id<Line>, pub qty: i32 }
+# async fn guide_avg_decimal(db: &Db) -> Result<()> {
+let mean: Option<Decimal> = Line::query().select(avg_decimal(Line::qty)).one(db).await?;
+# let _ = mean;
+# Ok(()) }
+```
+
+## 38. The nth row
+
+`first(db)` and `last(db)` read one end of the table. `nth(i, db)` is the row `i` places from
+the start (`nth(0)` is `first`), and `nth_last(i, db)` the row `i` places from the end
+(`nth_last(0)` is `last`). They are Rails' `second` to `fifth` and `second_to_last`,
+`third_to_last`; the order is the query's, or the primary key when it has none. `first_n(n, db)`
+and `last_n(n, db)` read the first or last `n` rows, in the order the query returns them.
+
+```rust
+# use loco_orm::prelude::*;
+# #[model(table = "lines")]
+# pub struct Line { pub id: Id<Line>, pub qty: i32 }
+# async fn guide_nth(db: &Db) -> Result<()> {
+let second: Option<Line> = Line::query().nth(1, db).await?;
+let second_to_last: Option<Line> = Line::query().nth_last(1, db).await?;
+let newest_three: Vec<Line> = Line::query().last_n(3, db).await?;
+# let _ = (second, second_to_last, newest_three);
+# Ok(()) }
+```

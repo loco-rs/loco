@@ -1964,3 +1964,99 @@ dialect = "postgres"
 reason = "result-type-cast+explicit-as"
 rails = "SELECT SUM ( \"accounts\" . \"credit_limit\" ) FROM \"accounts\""
 loco = "SELECT CAST ( SUM ( \"accounts\" . \"credit_limit\" ) AS BIGINT ) FROM \"accounts\""
+
+[[equivalent]]
+test = "calculations__test_limit_is_kept"
+key = "L334"
+dialect = "postgres"
+reason = "count-derived-table"
+rails = 'SELECT COUNT ( * ) FROM ( SELECT 1 AS "one" FROM "accounts" LIMIT ? ) SUBQUERY_FOR_COUNT'
+loco = 'SELECT COUNT ( * ) FROM ( SELECT "accounts" . "id" , "accounts" . "firm_id" , "accounts" . "firm_name" , "accounts" . "credit_limit" , "accounts" . "status" , "accounts" . "updated_at" FROM "accounts" LIMIT ? ) AS "__counted"'
+
+[[equivalent]]
+test = "calculations__test_limit_with_offset_is_kept"
+key = "L346"
+dialect = "postgres"
+reason = "count-derived-table"
+rails = 'SELECT COUNT ( * ) FROM ( SELECT 1 AS "one" FROM "accounts" LIMIT ? OFFSET ? ) SUBQUERY_FOR_COUNT'
+loco = 'SELECT COUNT ( * ) FROM ( SELECT "accounts" . "id" , "accounts" . "firm_id" , "accounts" . "firm_name" , "accounts" . "credit_limit" , "accounts" . "status" , "accounts" . "updated_at" FROM "accounts" LIMIT ? OFFSET ? ) AS "__counted"'
+
+[[equivalent]]
+test = "calculations__test_no_order_by_when_counting_all"
+key = "L360"
+dialect = "postgres"
+reason = "count-derived-table"
+rails = 'SELECT COUNT ( * ) FROM ( SELECT 1 AS "one" FROM "accounts" LIMIT ? ) SUBQUERY_FOR_COUNT'
+loco = 'SELECT COUNT ( * ) FROM ( SELECT "accounts" . "id" , "accounts" . "firm_id" , "accounts" . "firm_name" , "accounts" . "credit_limit" , "accounts" . "status" , "accounts" . "updated_at" FROM "accounts" LIMIT ? ) AS "__counted"'
+
+[[equivalent]]
+test = "calculations__test_offset_is_kept"
+key = "L340"
+dialect = "postgres"
+reason = "count-derived-table"
+rails = 'SELECT COUNT ( * ) FROM ( SELECT 1 AS "one" FROM "accounts" OFFSET ? ) SUBQUERY_FOR_COUNT'
+loco = 'SELECT COUNT ( * ) FROM ( SELECT "accounts" . "id" , "accounts" . "firm_id" , "accounts" . "firm_name" , "accounts" . "credit_limit" , "accounts" . "status" , "accounts" . "updated_at" FROM "accounts" OFFSET ? ) AS "__counted"'
+
+[[equivalent]]
+test = "calculations__test_limit_is_kept"
+key = "L334"
+dialect = "sqlite"
+reason = "count-derived-table"
+rails = 'SELECT COUNT ( * ) FROM ( SELECT 1 AS "one" FROM "accounts" LIMIT ? ) AS "subquery_for_count"'
+loco = 'SELECT COUNT ( * ) FROM ( SELECT "accounts" . "id" , "accounts" . "firm_id" , "accounts" . "firm_name" , "accounts" . "credit_limit" , "accounts" . "status" , "accounts" . "updated_at" FROM "accounts" LIMIT ? ) AS "__counted"'
+
+[[equivalent]]
+test = "calculations__test_limit_with_offset_is_kept"
+key = "L346"
+dialect = "sqlite"
+reason = "count-derived-table"
+rails = 'SELECT COUNT ( * ) FROM ( SELECT 1 AS "one" FROM "accounts" LIMIT ? OFFSET ? ) AS "subquery_for_count"'
+loco = 'SELECT COUNT ( * ) FROM ( SELECT "accounts" . "id" , "accounts" . "firm_id" , "accounts" . "firm_name" , "accounts" . "credit_limit" , "accounts" . "status" , "accounts" . "updated_at" FROM "accounts" LIMIT ? OFFSET ? ) AS "__counted"'
+
+[[equivalent]]
+test = "calculations__test_no_order_by_when_counting_all"
+key = "L360"
+dialect = "sqlite"
+reason = "count-derived-table"
+rails = 'SELECT COUNT ( * ) FROM ( SELECT 1 AS "one" FROM "accounts" LIMIT ? ) AS "subquery_for_count"'
+loco = 'SELECT COUNT ( * ) FROM ( SELECT "accounts" . "id" , "accounts" . "firm_id" , "accounts" . "firm_name" , "accounts" . "credit_limit" , "accounts" . "status" , "accounts" . "updated_at" FROM "accounts" LIMIT ? ) AS "__counted"'
+
+[[equivalent]]
+test = "calculations__test_offset_is_kept"
+key = "L340"
+dialect = "sqlite"
+reason = "count-derived-table"
+rails = 'SELECT COUNT ( * ) FROM ( SELECT 1 AS "one" FROM "accounts" LIMIT - 1 OFFSET ? ) AS "subquery_for_count"'
+loco = 'SELECT COUNT ( * ) FROM ( SELECT "accounts" . "id" , "accounts" . "firm_id" , "accounts" . "firm_name" , "accounts" . "credit_limit" , "accounts" . "status" , "accounts" . "updated_at" FROM "accounts" LIMIT ? OFFSET ? ) AS "__counted"'
+
+[[equivalent]]
+test = "calculations__test_order_should_apply_before_count"
+key = "L307"
+dialect = "sqlite"
+reason = "count-derived-table"
+rails = 'SELECT COUNT ( COUNT_COLUMN ) FROM ( SELECT "accounts" . "firm_id" AS "count_column" FROM "accounts" ORDER BY "accounts" . "id" DESC LIMIT ? ) AS "subquery_for_count"'
+loco = 'SELECT COUNT ( "__k0" ) FROM ( SELECT "accounts" . "firm_id" AS "__k0" FROM "accounts" ORDER BY "accounts" . "id" DESC LIMIT ? ) AS "__counted"'
+
+[[equivalent]]
+test = "calculations__test_order_should_apply_before_count"
+key = "L307"
+dialect = "postgres"
+reason = "count-derived-table"
+rails = 'SELECT COUNT ( COUNT_COLUMN ) FROM ( SELECT "accounts" . "firm_id" AS "count_column" FROM "accounts" ORDER BY "accounts" . "id" DESC LIMIT ? ) SUBQUERY_FOR_COUNT'
+loco = 'SELECT COUNT ( "__k0" ) FROM ( SELECT "accounts" . "firm_id" AS "__k0" FROM "accounts" ORDER BY "accounts" . "id" DESC LIMIT ? ) AS "__counted"'
+
+[[equivalent]]
+test = "calculations__test_order_should_apply_before_count"
+key = "L308"
+dialect = "sqlite"
+reason = "count-derived-table"
+rails = 'SELECT COUNT ( COUNT_COLUMN ) FROM ( SELECT "accounts" . "firm_id" AS "count_column" FROM "accounts" ORDER BY "accounts" . "id" DESC LIMIT ? ) AS "subquery_for_count"'
+loco = 'SELECT COUNT ( "__k0" ) FROM ( SELECT "accounts" . "firm_id" AS "__k0" FROM "accounts" ORDER BY "accounts" . "id" DESC LIMIT ? ) AS "__counted"'
+
+[[equivalent]]
+test = "calculations__test_order_should_apply_before_count"
+key = "L308"
+dialect = "postgres"
+reason = "count-derived-table"
+rails = 'SELECT COUNT ( COUNT_COLUMN ) FROM ( SELECT "accounts" . "firm_id" AS "count_column" FROM "accounts" ORDER BY "accounts" . "id" DESC LIMIT ? ) SUBQUERY_FOR_COUNT'
+loco = 'SELECT COUNT ( "__k0" ) FROM ( SELECT "accounts" . "firm_id" AS "__k0" FROM "accounts" ORDER BY "accounts" . "id" DESC LIMIT ? ) AS "__counted"'
