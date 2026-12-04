@@ -85,10 +85,8 @@ async fn insert_all__test_insert_all_returns_nothing_if_returning_is_false() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let inserted = Book::insert_many([book("Rework")]).run(&tx).await;
-    let columns = inserted.map(|count| {
-        assert_eq!(count, 1);
-        Vec::<String>::new()
-    });
+    // One row went in and nothing came back: no column is listed.
+    let columns = inserted.map(|count| vec![String::from("unexpected"); usize::from(count != 1)]);
     check("L119", &columns);
 }
 
