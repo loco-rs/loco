@@ -1017,3 +1017,208 @@ async fn calculations__test_should_count_field_in_joined_table_with_group_by_whe
         .await;
     check("L752", &counts.map(grouped::map));
 }
+
+// ---- Q5: scoped association calculations (`companies(:rails_core).companies`) ----------
+
+/// `companies(:rails_core)`: fixture id 6, whose `companies` (`client_of = 6`) are summed.
+async fn rails_core(tx: &impl Executor) -> assoc::Company {
+    assoc::Company::query()
+        .find(6, tx)
+        .await
+        .expect("fixture company 6")
+}
+
+#[tokio::test]
+async fn calculations__test_should_sum_scoped_field() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let (total, sql) = capture(async {
+        let core = rails_core(&tx).await;
+        core.related(assoc::Company::companies)
+            .select(sum(assoc::Company::id.raw()))
+            .one(&tx)
+            .await
+    })
+    .await;
+    check("L614", &total);
+    check_sql("L614", &sql);
+}
+
+#[tokio::test]
+async fn calculations__test_should_sum_scoped_field_with_conditions() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let core = rails_core(&tx).await;
+    // Rails passes the raw fragment `id > 7`; loco-orm has no raw condition, so the
+    // statement differs (`"companies"."id" > ?`): value only.
+    let q = core
+        .related(assoc::Company::companies)
+        .filter(assoc::Company::id.raw().gt(7))
+        .select(sum(assoc::Company::id.raw()));
+    check("L622", &q.one(&tx).await);
+}
+
+#[tokio::test]
+async fn calculations__test_should_group_by_scoped_field() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let core = rails_core(&tx).await;
+    // Rails selects the aggregate before the group key and aliases both, so the
+    // statement differs by column order: value only.
+    let rows = core
+        .related(assoc::Company::companies)
+        .group_by(assoc::Company::name)
+        .select((assoc::Company::name, sum(assoc::Company::id.raw())))
+        .all(&tx)
+        .await;
+    let by_name = rows.map(grouped::map);
+    check(
+        "L627",
+        &by_name
+            .as_ref()
+            .ok()
+            .and_then(|m| m.get("Leetsoft").cloned()),
+    );
+    check(
+        "L628",
+        &by_name
+            .as_ref()
+            .ok()
+            .and_then(|m| m.get("Jadedpixel").cloned()),
+    );
+}
+
+#[tokio::test]
+async fn calculations__test_should_return_zero_if_sum_conditions_return_nothing() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    // `where("1 = 2")` is raw SQL in Rails; a contradiction on the id runs the same empty
+    // aggregate, but the statement differs: value only.
+    let q = Account::filter(Account::id.raw().lt(0)).select(sum(Account::credit_limit));
+    check("L500", &q.one(&tx).await.map(Option::unwrap_or_default));
+    let core = rails_core(&tx).await;
+    let q = core
+        .related(assoc::Company::companies)
+        .filter(assoc::Company::id.raw().lt(0))
+        .select(sum(assoc::Company::id.raw()));
+    check("L501", &q.one(&tx).await.map(Option::unwrap_or_default));
+}
+
+// ---- Q5: distinct counts under order/limit/offset, with and without a join -----------
+
+#[tokio::test]
+async fn calculations__test_distinct_count_with_order_and_limit() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let q = assoc::Account::query()
+        .distinct()
+        .order_by(assoc::Account::firm_id)
+        .limit(4);
+    let (n, sql) = capture(q.count(&tx)).await;
+    check("L409", &n);
+    check_sql("L409", &sql);
+}
+
+#[tokio::test]
+async fn calculations__test_distinct_count_with_order_and_offset() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let q = assoc::Account::query()
+        .distinct()
+        .order_by(assoc::Account::firm_id)
+        .offset(2);
+    let (n, sql) = capture(q.count(&tx)).await;
+    check("L413", &n);
+    check_sql("L413", &sql);
+}
+
+#[tokio::test]
+async fn calculations__test_distinct_count_with_order_and_limit_and_offset() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let q = assoc::Account::query()
+        .distinct()
+        .order_by(assoc::Account::firm_id)
+        .limit(4)
+        .offset(2);
+    let (n, sql) = capture(q.count(&tx)).await;
+    check("L417", &n);
+    check_sql("L417", &sql);
+}
+
+#[tokio::test]
+async fn calculations__test_distinct_joins_count_with_order_and_limit() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let q = accounts_with_firm()
+        .distinct()
+        .order_by(assoc::Account::firm_id)
+        .limit(3);
+    let (n, sql) = capture(q.count(&tx)).await;
+    check("L421", &n);
+    check_sql("L421", &sql);
+}
+
+#[tokio::test]
+async fn calculations__test_distinct_joins_count_with_order_and_offset() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let q = accounts_with_firm()
+        .distinct()
+        .order_by(assoc::Account::firm_id)
+        .offset(2);
+    let (n, sql) = capture(q.count(&tx)).await;
+    check("L425", &n);
+    check_sql("L425", &sql);
+}
+
+#[tokio::test]
+async fn calculations__test_distinct_joins_count_with_order_and_limit_and_offset() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let q = accounts_with_firm()
+        .distinct()
+        .order_by(assoc::Account::firm_id)
+        .limit(3)
+        .offset(2);
+    let (n, sql) = capture(q.count(&tx)).await;
+    check("L429", &n);
+    check_sql("L429", &sql);
+}
+
+// ---- Q5: `includes` (explicit preload) under a count --------------------------------
+
+#[tokio::test]
+async fn calculations__test_should_not_perform_joined_include_by_default() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    // `includes(:firm)` without a reference to the firm's table preloads: `with` never
+    // joins, and a count runs no preload at all.
+    let (n, sql) = capture(async {
+        let all = assoc::Account::query().count(&tx).await;
+        let included = assoc::Account::query()
+            .with(assoc::Account::firm)
+            .count(&tx)
+            .await;
+        all.and(included)
+    })
+    .await;
+    check("L645", &n);
+    check_sql("L645", &sql);
+    let last = sql.statements.last().cloned().unwrap_or_default();
+    check("L647", &last);
+}
+
+#[tokio::test]
+async fn calculations__test_should_perform_joined_include_when_referencing_included_tables() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    // `where(companies: { name: ... })` references the table, so Rails eager-loads with a
+    // LEFT JOIN. loco-orm says so: `left_join` filters, `with` loads.
+    let q = assoc::Account::query()
+        .left_join(assoc::Account::firm)
+        .filter(assoc::Company::name.eq("37signals"));
+    let (n, sql) = capture(q.select(count_distinct(assoc::Account::id)).one(&tx)).await;
+    check("L652", &n);
+    check_sql("L652", &sql);
+}
