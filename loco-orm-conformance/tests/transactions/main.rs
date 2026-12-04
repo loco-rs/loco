@@ -10,4 +10,4 @@ mod transaction_instrumentation {}
 /// `transaction_isolation_test.rb`: 26 manifest rows, 8 `port`.
 mod transaction_isolation {}
 /// `transactions_test.rb`: 100 manifest rows, 28 `port`.
-mod transactions {}
+mod transactions;

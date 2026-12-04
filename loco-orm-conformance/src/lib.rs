@@ -10,6 +10,8 @@
 //!
 //! `PORTING.md` is the guide to writing a test.
 
+/// Hand-written models for fixture ports where the generated skeleton does not fit.
+pub mod ar;
 pub mod arel;
 /// Raw schema reflection for the migrations area (D66.1).
 pub mod catalog;

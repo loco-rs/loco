@@ -22,7 +22,7 @@ mod locking {}
 /// `normalized_attribute_test.rb`: 7 manifest rows, 0 `port`.
 mod normalized_attribute {}
 /// `persistence_test.rb`: 174 manifest rows, 98 `port`.
-mod persistence {}
+mod persistence;
 /// `persistence/reload_association_cache_test.rb`: 1 manifest rows, 0 `port`.
 mod persistence__reload_association_cache {}
 /// `primary_keys_test.rb`: 61 manifest rows, 23 `port`.
