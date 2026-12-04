@@ -87,13 +87,24 @@ pub struct CoolTopic {
     pub type_: Option<String>,
 }
 
-/// `TopicWithAfterCreate`'s uniqueness rule (`validates_uniqueness_of :title`).
-#[model(table = "topics")]
+/// `TopicWithAfterCreate` (`validates_uniqueness_of :title`; `after_create` saves again,
+/// naming the author after the title).
+#[model(table = "topics", hooks)]
 pub struct UniqAfterCreateTopic {
     pub id: Id<UniqAfterCreateTopic>,
     #[validate(unique)]
     pub title: Option<String>,
     pub author_name: Option<String>,
+}
+
+impl Hooks for UniqAfterCreateTopic {
+    fn before_create(new: &mut Draft<'_, Self>) -> Result<()> {
+        // Rails' `after_create` saves the author named after the title; the row is
+        // written once here, so the stored value is the same.
+        let title = new.get(Self::title).unwrap_or_default();
+        new.set(Self::author_name, format!("{title} by author"));
+        Ok(())
+    }
 }
 
 /// `Event` (`validates_uniqueness_of :title`).
@@ -139,13 +150,6 @@ pub struct EssayAuthor {
     pub name: String,
 }
 
-/// The `Person` an essay is written by.
-#[model(table = "people")]
-pub struct EssayPerson {
-    pub id: Id<EssayPerson>,
-    pub first_name: String,
-}
-
 /// `BigIntTest`: `validates :engines_count, uniqueness: true, inclusion: { in: 0..INT_MAX }`;
 /// the column is an `integer`, the field wide enough to hold the value Rails tries.
 #[model(table = "cars")]
@@ -154,9 +158,9 @@ pub struct BigIntTest {
     #[validate(unique, inclusion = 0..=2_147_483_647_i64)]
     pub engines_count: Option<i64>,
     #[timestamp(none)]
-    pub created_at: NaiveDateTime,
+    pub created_at: Option<NaiveDateTime>,
     #[timestamp(none)]
-    pub updated_at: NaiveDateTime,
+    pub updated_at: Option<NaiveDateTime>,
 }
 
 /// `BigIntReverseTest`: the same rules in the other order.
@@ -166,9 +170,9 @@ pub struct BigIntReverseTest {
     #[validate(inclusion = 0..=2_147_483_647_i64, unique)]
     pub engines_count: Option<i64>,
     #[timestamp(none)]
-    pub created_at: NaiveDateTime,
+    pub created_at: Option<NaiveDateTime>,
     #[timestamp(none)]
-    pub updated_at: NaiveDateTime,
+    pub updated_at: Option<NaiveDateTime>,
 }
 
 /// `LessonWithUniqKeyboard` (`validates_uniqueness_of :keyboard`, the key `name`).
@@ -242,4 +246,33 @@ pub struct ContextInterest {
     pub id: Id<ContextInterest>,
     #[validate(presence, on = required_name)]
     pub topic: Option<String>,
+}
+
+/// `Topic.validates_uniqueness_of(:title, scope: :author_name)`.
+#[model(table = "topics")]
+pub struct UniqReplyScopedTitle {
+    pub id: Id<UniqReplyScopedTitle>,
+    #[validate(unique(scope = author_name))]
+    pub title: Option<String>,
+    pub author_name: Option<String>,
+    pub content: Option<String>,
+}
+
+/// `Topic.validates_uniqueness_of(:title, case_sensitive: false)`.
+#[model(table = "topics")]
+pub struct UniqTopicCi {
+    pub id: Id<UniqTopicCi>,
+    #[validate(unique(case_insensitive))]
+    pub title: Option<String>,
+}
+
+/// `Topic.validates_uniqueness_of(:title, :parent_id, case_sensitive: false, allow_nil: true)`.
+#[model(table = "topics")]
+pub struct UniqTopicCiNullOk {
+    pub id: Id<UniqTopicCiNullOk>,
+    #[validate(unique(case_insensitive, allow_null))]
+    pub title: Option<String>,
+    pub content: Option<String>,
+    #[validate(unique(case_insensitive, allow_null))]
+    pub parent_id: Option<i32>,
 }

@@ -205,23 +205,26 @@ async fn check_all<M: Model, E: Executor>(draft: &Draft<'_, M>, db: &E) -> Resul
 }
 
 /// `unique`: whether another row holds the value (and the scope). An update that sets
-/// neither the column nor a scope column is not checked, and the record is left out.
+/// neither the column nor a scope column is not checked (unless the value is `NULL`), and
+/// the record is left out.
 #[doc(hidden)]
 pub async fn unique_taken<M: Model, E: Executor>(
     draft: &Draft<'_, M>,
     db: &E,
     spec: &crate::validate::UniqueSpec<'_>,
 ) -> Result<bool> {
-    if !std::iter::once(&spec.column)
-        .chain(spec.scope)
-        .any(|name| draft.__sets(name))
-    {
-        return Ok(false);
-    }
     let Some(value) = draft.__effective(spec.column) else {
         return Ok(false);
     };
     if spec.allow_null && matches!(value, Bind::Null(_)) {
+        return Ok(false);
+    }
+    // Rails (`validation_needed?`) re-checks an unchanged `NULL` too: a unique index does
+    // not make two `NULL`s collide, so the query is the only check there is.
+    let changed = std::iter::once(&spec.column)
+        .chain(spec.scope)
+        .any(|name| draft.__sets(name));
+    if !changed && !matches!(value, Bind::Null(_)) {
         return Ok(false);
     }
     let same = |name: &'static str, bind: Bind, lowered: bool| {

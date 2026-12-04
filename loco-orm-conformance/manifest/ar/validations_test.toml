@@ -11,7 +11,7 @@ area = "validations"
 ruby = "test_valid_uses_create_context_when_new"
 class = "ValidationsTest"
 kind = "def"
-status = "deferred(validation-contexts)"
+status = "port"
 
 [[test]]
 id = "validations__test_valid_uses_update_context_when_persisted"
@@ -20,7 +20,7 @@ area = "validations"
 ruby = "test_valid_uses_update_context_when_persisted"
 class = "ValidationsTest"
 kind = "def"
-status = "deferred(validation-contexts)"
+status = "port"
 
 [[test]]
 id = "validations__test_valid_using_special_context"
@@ -29,7 +29,7 @@ area = "validations"
 ruby = "test_valid_using_special_context"
 class = "ValidationsTest"
 kind = "def"
-status = "deferred(validation-contexts)"
+status = "port"
 
 [[test]]
 id = "validations__test_invalid_using_multiple_contexts"
@@ -38,7 +38,7 @@ area = "validations"
 ruby = "test_invalid_using_multiple_contexts"
 class = "ValidationsTest"
 kind = "def"
-status = "deferred(validation-contexts)"
+status = "port"
 
 [[test]]
 id = "validations__test_validate"
@@ -47,7 +47,7 @@ area = "validations"
 ruby = "test_validate"
 class = "ValidationsTest"
 kind = "def"
-status = "deferred(validation-contexts)"
+status = "port"
 
 [[test]]
 id = "validations__test_invalid_record_exception"
@@ -74,7 +74,7 @@ area = "validations"
 ruby = "test_validate_with_bang_and_context"
 class = "ValidationsTest"
 kind = "def"
-status = "deferred(validation-contexts)"
+status = "port"
 
 [[test]]
 id = "validations__test_exception_on_create_bang_many"

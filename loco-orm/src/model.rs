@@ -361,7 +361,11 @@ impl<'a, M: Model> Draft<'a, M> {
         let at = M::COLUMNS.iter().position(|c| c.name == name)?;
         let stored = || self.record.and_then(|r| r.__binds().into_iter().nth(at));
         match &self.slot {
-            DraftSlot::Create(_) => self.bind_of(name).cloned(),
+            // A nullable column the write leaves unset is stored as NULL.
+            DraftSlot::Create(_) => self.bind_of(name).cloned().or_else(|| {
+                let c = &M::COLUMNS[at];
+                (c.nullable && !c.has_default).then(|| Bind::Null(c.logical))
+            }),
             DraftSlot::Update(sets) => match sets.iter().find(|(n, _)| *n == name) {
                 Some((_, Node::Bind(bind))) => Some(bind.clone()),
                 Some(_) => None,

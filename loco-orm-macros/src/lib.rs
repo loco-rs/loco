@@ -1609,8 +1609,15 @@ impl<'a> Generator<'a> {
                                 }
                             }
                         });
+                        // A query rule gates itself: `unique` also looks at its scope columns
+                        // and at an unchanged NULL.
+                        let applies = if query {
+                            quote!(true)
+                        } else {
+                            quote!(__d.__applies(Self::#ident))
+                        };
                         quote! {
-                            if __d.__applies(Self::#ident) {
+                            if #applies {
                                 let __value = __d.get(Self::#ident);
                                 let __v = __value.as_ref();
                                 let _ = __v;

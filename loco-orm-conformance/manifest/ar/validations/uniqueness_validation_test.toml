@@ -79,7 +79,7 @@ area = "validations"
 ruby = "test_validates_uniqueness_with_newline_chars"
 class = "UniquenessValidationTest"
 kind = "def"
-status = "deferred(unique-case-insensitive)"
+status = "port"
 
 [[test]]
 id = "validations__uniqueness_validation__test_validate_uniqueness_with_scope"
@@ -173,7 +173,7 @@ area = "validations"
 ruby = "test_validate_case_insensitive_uniqueness"
 class = "UniquenessValidationTest"
 kind = "def"
-status = "deferred(unique-case-insensitive)"
+status = "port"
 
 [[test]]
 id = "validations__uniqueness_validation__test_validate_case_sensitive_uniqueness_with_special_sql_like_chars"
@@ -191,7 +191,7 @@ area = "validations"
 ruby = "test_validate_case_insensitive_uniqueness_with_special_sql_like_chars"
 class = "UniquenessValidationTest"
 kind = "def"
-status = "deferred(unique-case-insensitive)"
+status = "port"
 
 [[test]]
 id = "validations__uniqueness_validation__test_validate_uniqueness_by_default_database_collation"

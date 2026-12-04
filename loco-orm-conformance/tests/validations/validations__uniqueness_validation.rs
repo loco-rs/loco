@@ -1,0 +1,594 @@
+//! `validations/uniqueness_validation_test.rb` (unit V1, D102).
+//!
+//! `validates_uniqueness_of` is `#[validate(unique)]` on a static model per variation
+//! (`ar::assoc::v1`). `valid?` is `validate_with(&tx)` (the rule queries, so it needs the
+//! executor); `save` / `create` run the same rule inside the write. Rails' STI `type`
+//! condition is the `type_` scope of the models that need it. The statement text is not
+//! compared: the conditions are the same, in another order.
+
+use loco_orm::error::ErrorKey;
+use loco_orm_conformance::ar::assoc::v1::*;
+use loco_orm_conformance::models::Topic;
+use loco_orm_conformance::oracle::{known_gap, Dialect};
+use loco_orm_conformance::prelude::*;
+
+const FIXTURES: &[&str] = &["topics", "warehouse-things"];
+
+const TAKEN: &str = "has already been taken";
+
+/// `record.errors[:column]` of a failed write or `valid?`; empty when it succeeded.
+fn msgs<T>(result: &Result<T>, column: impl ErrorKey) -> Vec<String> {
+    match result {
+        Err(Error::Validation(errors)) => errors.on(column).map(str::to_owned).collect(),
+        _ => Vec::new(),
+    }
+}
+
+/// Rails' `errors` object: column to messages.
+fn errors_of<T>(result: &Result<T>) -> serde_json::Value {
+    let mut map = serde_json::Map::new();
+    if let Err(Error::Validation(errors)) = result {
+        for (column, message) in errors.iter() {
+            map.entry(column.to_owned())
+                .or_insert_with(|| serde_json::json!([]))
+                .as_array_mut()
+                .map(|list| list.push(serde_json::json!(message)));
+        }
+    }
+    serde_json::json!({ "__errors": map })
+}
+
+fn topic_id(topic: &Topic) -> i32 {
+    *topic.id.get() as i32
+}
+
+#[tokio::test]
+async fn validations__uniqueness_validation__test_validate_uniqueness() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let title = "I'm uniqué!";
+    let t = UniqTopic::new().title(title).create(&tx).await;
+    check("L95", &t.is_ok());
+    let t = t.unwrap();
+    // `t.content = ..; t.save`: the record does not collide with itself.
+    let again = t.change().content("Remaining unique").update(&tx).await;
+    check("L98", &again.is_ok());
+
+    let invalid = UniqTopic::new().title(title).validate_with(&tx).await;
+    check("L101", &invalid.is_ok());
+    let saved = UniqTopic::new().title(title).create(&tx).await;
+    check("L102", &saved.is_ok());
+    check("L103", &msgs(&saved, UniqTopic::title));
+
+    let renamed = UniqTopic::new()
+        .title("Now I am really also unique")
+        .create(&tx)
+        .await;
+    check("L106", &renamed.is_ok());
+}
+
+#[tokio::test]
+async fn validations__uniqueness_validation__test_validates_uniqueness_with_nil_value() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    // `NULL` is a value: the second `nil` title is taken.
+    let first = UniqTopic::new().create(&tx).await;
+    check("L131", &first.is_ok());
+    check("L134", &UniqTopic::new().validate_with(&tx).await.is_ok());
+    let saved = UniqTopic::new().create(&tx).await;
+    check("L135", &saved.is_ok());
+    check("L136", &msgs(&saved, UniqTopic::title));
+}
+
+#[tokio::test]
+async fn validations__uniqueness_validation__test_validates_uniqueness_with_validates() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    UniqTopic::new().title("abc").create(&tx).await.unwrap();
+    let t2 = UniqTopic::new().title("abc").validate_with(&tx).await;
+    check("L144", &t2.is_err());
+    check("L145", &msgs(&t2, UniqTopic::title));
+}
+
+#[tokio::test]
+async fn validations__uniqueness_validation__test_validate_uniqueness_when_integer_out_of_range() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let entry = BigIntTest::new().engines_count(2_147_483_648).create(&tx).await;
+    check("L150", &msgs(&entry, BigIntTest::engines_count));
+}
+
+#[tokio::test]
+async fn validations__uniqueness_validation__test_validate_uniqueness_when_integer_out_of_range_show_order_does_not_matter(
+) {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let entry = BigIntReverseTest::new()
+        .engines_count(2_147_483_648)
+        .create(&tx)
+        .await;
+    check("L155", &msgs(&entry, BigIntReverseTest::engines_count));
+}
+
+#[tokio::test]
+async fn validations__uniqueness_validation__test_validate_uniqueness_with_scope() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let t = Topic::new().title("I'm unique!").create(&tx).await.unwrap();
+    let reply = |title: &str, content: &str, parent: i32| {
+        UniqReply::new().title(title).content(content).parent_id(parent)
+    };
+    let r1 = reply("r1", "hello world", topic_id(&t)).create(&tx).await;
+    check("L171", &r1.is_ok());
+    let r2 = reply("r2", "hello world", topic_id(&t)).create(&tx).await;
+    check("L174", &r2.is_ok());
+    let r2 = reply("r2", "something else", topic_id(&t)).create(&tx).await;
+    check("L177", &r2.is_ok());
+
+    let t2 = Topic::new().title("I'm unique too!").create(&tx).await.unwrap();
+    let r3 = reply("r3", "hello world", topic_id(&t2)).create(&tx).await;
+    check("L181", &r3.is_ok());
+}
+
+#[tokio::test]
+async fn validations__uniqueness_validation__test_validate_uniqueness_with_object_scope() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    // `scope: :topic` is the `parent_id` it is made of.
+    let t = Topic::new().title("I'm unique!").create(&tx).await.unwrap();
+    let r1 = UniqReply::new()
+        .title("r1")
+        .content("hello world")
+        .parent_id(topic_id(&t))
+        .create(&tx)
+        .await;
+    check("L216", &r1.is_ok());
+    let r2 = UniqReply::new()
+        .title("r2")
+        .content("hello world")
+        .parent_id(topic_id(&t))
+        .create(&tx)
+        .await;
+    check("L219", &r2.is_ok());
+}
+
+#[tokio::test]
+async fn validations__uniqueness_validation__test_validate_uniqueness_with_polymorphic_object_scope(
+) {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    // `scope: :writer` on a polymorphic belongs_to is `writer_id` and `writer_type`.
+    let author = EssayAuthor::new().name("Sergey").create(&tx).await.unwrap();
+    let person = loco_orm_conformance::ar::Person::new().first_name("Sergey").create(&tx).await.unwrap();
+    let e1 = UniqEssay::new()
+        .name("Essay")
+        .writer_id(author.id.get().to_string())
+        .writer_type("Author")
+        .create(&tx)
+        .await;
+    check("L230", &e1.is_ok());
+    let e2 = UniqEssay::new()
+        .name("Essay")
+        .writer_id(person.id.get().to_string())
+        .writer_type("Person")
+        .create(&tx)
+        .await;
+    check("L233", &e2.is_ok());
+}
+
+#[tokio::test]
+async fn validations__uniqueness_validation__test_validate_uniqueness_with_object_arg() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    // `validates_uniqueness_of(:topic)` is the foreign key `parent_id`.
+    let t = Topic::new().title("I'm unique!").create(&tx).await.unwrap();
+    let r1 = UniqReplyTopic::new()
+        .title("r1")
+        .parent_id(topic_id(&t))
+        .create(&tx)
+        .await;
+    check("L251", &r1.is_ok());
+    let r2 = UniqReplyTopic::new()
+        .title("r2")
+        .parent_id(topic_id(&t))
+        .create(&tx)
+        .await;
+    check("L254", &r2.is_ok());
+}
+
+#[tokio::test]
+async fn validations__uniqueness_validation__test_validate_uniqueness_with_scope_array() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let t = Topic::new()
+        .title("The earth is actually flat!")
+        .create(&tx)
+        .await
+        .unwrap();
+    let reply = |email: &str, name: &str, content: &str| {
+        UniqReplyScoped::new()
+            .author_name(name)
+            .author_email_address(email)
+            .title("You're joking!")
+            .content(content)
+            .parent_id(topic_id(&t))
+    };
+    let mail = "jeremy@rubyonrails.com";
+    let alt = "jeremy_alt_email@rubyonrails.com";
+    let r1 = reply(mail, "jeremy", "Silly reply").create(&tx).await;
+    check("L278", &r1.is_ok());
+    let r2 = reply(mail, "jeremy", "Silly reply again...").create(&tx).await;
+    check("L281", &r2.is_ok());
+    // `r2.author_email_address = alt` then save.
+    let r2 = reply(alt, "jeremy", "Silly reply again...").create(&tx).await;
+    check("L284", &r2.is_ok());
+    let r3 = reply(alt, "jeremy", "It's cubic").create(&tx).await;
+    check("L287", &r3.is_ok());
+    // `r3.author_name = "jj"` then save, then back to `jeremy`: the stored row collides.
+    let r3 = reply(alt, "jj", "It's cubic").create(&tx).await;
+    check("L290", &r3.is_ok());
+    let back = r3.unwrap().change().author_name("jeremy").update(&tx).await;
+    check("L293", &back.is_ok());
+}
+
+#[tokio::test]
+async fn validations__uniqueness_validation__test_validate_case_sensitive_uniqueness_with_special_sql_like_chars(
+) {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    // `%` and `_` are plain characters in an equality, not wildcards.
+    for (key, title) in [("L341", "I'm unique!"), ("L344", "I'm %"), ("L347", "I'm uniqu_!")] {
+        let saved = UniqTopic::new().title(title).create(&tx).await;
+        check(key, &saved.is_ok());
+    }
+}
+
+#[tokio::test]
+async fn validations__uniqueness_validation__test_validate_uniqueness_by_default_database_collation(
+) {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let david = "david@loudthinking.com";
+    let count = |email: &str| {
+        Topic::query()
+            .filter(Topic::author_email_address.eq(email))
+            .count(&tx)
+    };
+    check("L369", &count(david).await.unwrap());
+    check(
+        "L371",
+        &UniqEmailTopic::new()
+            .author_email_address(david)
+            .validate_with(&tx)
+            .await
+            .is_ok(),
+    );
+    let saved = UniqEmailTopic::new().author_email_address(david).create(&tx).await;
+    check("L372", &saved.is_ok());
+    // The default collation is case-sensitive here: `David@..` is another value.
+    check(
+        "L380",
+        &UniqEmailTopic::new()
+            .author_email_address("David@loudthinking.com")
+            .validate_with(&tx)
+            .await
+            .is_ok(),
+    );
+    let saved = UniqEmailTopic::new()
+        .author_email_address("David@loudthinking.com")
+        .create(&tx)
+        .await;
+    check("L381", &saved.is_ok());
+    check("L384", &count(david).await.unwrap());
+    check("L385", &count("David@loudthinking.com").await.unwrap());
+}
+
+#[tokio::test]
+async fn validations__uniqueness_validation__test_validate_case_sensitive_uniqueness() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let t = UniqTopicNullOk::new().title("I'm unique!").create(&tx).await;
+    check("L392", &t.is_ok());
+    let again = t.unwrap().change().content("Remaining unique").update(&tx).await;
+    check("L395", &again.is_ok());
+
+    for (valid_key, save_key, title_key, parent_key, ne_key, title) in [
+        ("L398", "L399", "L400", "L401", "L402", "I'M UNIQUE!"),
+        ("L405", "L406", "L407", "L408", "L409", "I'M uNiQUe!"),
+    ] {
+        let valid = UniqTopicNullOk::new().title(title).validate_with(&tx).await;
+        check(valid_key, &valid.is_ok());
+        let saved = UniqTopicNullOk::new().title(title).create(&tx).await;
+        check(save_key, &saved.is_ok());
+        check(title_key, &msgs(&saved, UniqTopicNullOk::title));
+        check(parent_key, &msgs(&saved, UniqTopicNullOk::parent_id));
+        check(ne_key, &msgs(&saved, UniqTopicNullOk::title));
+    }
+}
+
+#[tokio::test]
+async fn validations__uniqueness_validation__test_validate_uniqueness_with_non_standard_table_names(
+) {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    // The fixture row holds `value = 1000`.
+    let i1 = UniqWarehouseThing::new().value(1000).create(&tx).await;
+    check("L423", &i1.is_ok());
+    check("L424", &!msgs(&i1, UniqWarehouseThing::value).is_empty());
+}
+
+#[tokio::test]
+async fn validations__uniqueness_validation__test_validate_uniqueness_with_columns_which_are_sql_keywords(
+) {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    // `key` is quoted: validating a record on it raises nothing.
+    let g = UniqGuid::new().key_("foo").validate_with(&tx).await;
+    check("L443", &!g.is_ok());
+}
+
+#[tokio::test]
+async fn validations__uniqueness_validation__test_validate_uniqueness_with_limit() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    // Event.title has limit 5: SQLite does not truncate, Postgres raises `ValueTooLong`.
+    match Dialect::current() {
+        Dialect::Sqlite => {
+            let e1 = UniqEvent::new().title("abcdefgh").create(&tx).await;
+            check("L451", &e1.is_ok());
+            let e2 = UniqEvent::new().title("abcdefgh").create(&tx).await;
+            check("L454", &e2.is_ok());
+        }
+        Dialect::Postgres => {
+            let e = UniqEvent::new().title("abcdefgh").create(&tx).await;
+            check_err("L456", &e);
+        }
+    }
+}
+
+#[tokio::test]
+async fn validations__uniqueness_validation__test_validate_uniqueness_with_limit_and_utf8() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let title = "一二三四五六七八";
+    match Dialect::current() {
+        Dialect::Sqlite => {
+            let e1 = UniqEvent::new().title(title).create(&tx).await;
+            check("L470", &e1.is_ok());
+            let e2 = UniqEvent::new().title(title).create(&tx).await;
+            check("L473", &e2.is_ok());
+        }
+        Dialect::Postgres => {
+            let e = UniqEvent::new().title(title).create(&tx).await;
+            check_err("L475", &e);
+        }
+    }
+}
+
+#[tokio::test]
+async fn validations__uniqueness_validation__test_validate_uniqueness_on_existing_relation() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    // `validates_uniqueness_of :event` is the `parent_id` key, in the STI `type` scope.
+    let event = UniqEvent::new().create(&tx).await.unwrap();
+    let key = *event.id.get() as i32;
+    let sti = "TopicWithUniqEvent";
+    let first = UniqEventTopic::new().parent_id(key).type_(sti).create(&tx).await;
+    check("L551", &first.is_ok());
+    let dup = UniqEventTopic::new()
+        .parent_id(key)
+        .type_(sti)
+        .validate_with(&tx)
+        .await;
+    check("L554", &dup.is_err());
+    check("L555", &msgs(&dup, UniqEventTopic::parent_id));
+}
+
+#[tokio::test]
+async fn validations__uniqueness_validation__test_validate_uniqueness_on_empty_relation() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let topic = UniqEventTopic::new()
+        .type_("TopicWithUniqEvent")
+        .validate_with(&tx)
+        .await;
+    check("L560", &topic.is_ok());
+}
+
+#[tokio::test]
+async fn validations__uniqueness_validation__test_validate_uniqueness_with_after_create_performing_save(
+) {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    // The `after_create` saves again, naming the author after the title.
+    let topic = UniqAfterCreateTopic::new().title("Title1").create(&tx).await;
+    let named = topic
+        .as_ref()
+        .is_ok_and(|t| t.author_name.as_deref().is_some_and(|a| a.starts_with("Title1")));
+    check("L618", &named);
+    let topic2 = UniqAfterCreateTopic::new().title("Title1").validate_with(&tx).await;
+    check("L621", &topic2.is_err());
+    check("L622", &msgs(&topic2, UniqAfterCreateTopic::title));
+}
+
+#[tokio::test]
+async fn validations__uniqueness_validation__test_validate_uniqueness_uuid() {
+    if rails_skipped() {
+        return;
+    }
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    // Updating a uuid-keyed record does not trip its own uniqueness rule.
+    let item = UuidValidatingItem::new()
+        .uuid(Uuid::from_u128(0x5eed_0000_0000_4000_8000_0000_0000_0001))
+        .title("item2")
+        .create(&tx)
+        .await
+        .unwrap();
+    let updated = item.change().title("item2-title2").update(&tx).await;
+    check("L633", &errors_of(&updated));
+}
+
+#[tokio::test]
+async fn validations__uniqueness_validation__test_validate_uniqueness_regular_id() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let item = CoolTopic::new().title("MyItem").create(&tx).await;
+    check("L638", &errors_of(&item));
+    let item = item.unwrap();
+    let item2 = CoolTopic::new()
+        .id(Id::new(*item.id.get()))
+        .title("MyItem2")
+        .validate_with(&tx)
+        .await;
+    check("L641", &item2.is_err());
+    check("L643", &msgs(&item2, CoolTopic::id));
+}
+
+#[tokio::test]
+async fn validations__uniqueness_validation__test_new_record() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let (valid, sql) = capture(async { UniqTopic::new().title("abc").validate_with(&tx).await }).await;
+    drop(valid);
+    check("L667", &sql.statements.len());
+}
+
+#[tokio::test]
+async fn validations__uniqueness_validation__test_changing_non_unique_attribute_and_unique_attribute_is_nil(
+) {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let t = UniqTopic::new().create(&tx).await.unwrap();
+    check("L699", &t.title);
+    // The unchanged `NULL` title is checked again on an update (it is no unique key).
+    let (valid, sql) = capture(async {
+        t.change().author_name("John").validate_with(&tx).await
+    })
+    .await;
+    check("L701", &sql.statements.len());
+}
+
+#[tokio::test]
+async fn validations__uniqueness_validation__test_uniqueness_on_custom_relation_primary_key() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    // `validates_uniqueness_of :keyboard` is the key of the keyboard it names (`name`).
+    LessonKeyboard::new().key_number(1).name("Keyboard #1").create(&tx).await.unwrap();
+    LessonWithUniqKeyboard::new()
+        .name("Keyboard #1")
+        .create(&tx)
+        .await
+        .unwrap();
+    let another = LessonWithUniqKeyboard::new()
+        .name("Keyboard #1")
+        .validate_with(&tx)
+        .await;
+    check("L795", &another.is_err());
+    check("L796", &msgs(&another, LessonWithUniqKeyboard::name));
+}
+
+#[tokio::test]
+async fn validations__uniqueness_validation__test_index_of_sublist_of_columns() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    // Rails knows the unique index and skips the query while `title` and its scope are
+    // untouched; loco-orm checks only what the update sets.
+    let t = UniqReplyScopedTitle::new()
+        .title("abc")
+        .author_name("John")
+        .create(&tx)
+        .await
+        .unwrap();
+    let (unchanged, sql) = capture(async {
+        t.clone().change().content("hello world").validate_with(&tx).await
+    })
+    .await;
+    drop(unchanged);
+    check("L805", &sql.statements.len());
+    let (changed, sql) = capture(async {
+        t.change().author_name("Amy").validate_with(&tx).await
+    })
+    .await;
+    drop(changed);
+    check("L810", &sql.statements.len());
+}
+
+#[tokio::test]
+async fn validations__uniqueness_validation__test_uniqueness_validation_for_model_with_composite_key(
+) {
+    // A composite primary key (`Cpk::Book`) is not a model loco-orm has.
+    if known_gap(Dialect::Sqlite, "validations-composite-key")
+        || known_gap(Dialect::Postgres, "validations-composite-key")
+    {
+        return;
+    }
+}
+
+#[tokio::test]
+async fn validations__uniqueness_validation__test_validates_uniqueness_with_newline_chars() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let t = UniqTopicCi::new().title("new\nline").create(&tx).await;
+    check("L162", &t.is_ok());
+}
+
+#[tokio::test]
+async fn validations__uniqueness_validation__test_validate_case_insensitive_uniqueness() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let new = |title: Option<&str>, parent: Option<i32>| {
+        let mut t = UniqTopicCiNullOk::new();
+        if let Some(title) = title {
+            t = t.title(title);
+        }
+        if let Some(parent) = parent {
+            t = t.parent_id(parent);
+        }
+        t
+    };
+    let t = new(Some("I'm unique!"), Some(2)).create(&tx).await;
+    check("L300", &t.is_ok());
+    let again = t.unwrap().change().content("Remaining unique").update(&tx).await;
+    check("L303", &again.is_ok());
+
+    let shout = Some("I'm UNIQUE!");
+    check("L306", &new(shout, Some(1)).validate_with(&tx).await.is_ok());
+    let saved = new(shout, Some(1)).create(&tx).await;
+    check("L307", &saved.is_ok());
+    check("L308", &!msgs(&saved, UniqTopicCiNullOk::title).is_empty());
+    check("L309", &!msgs(&saved, UniqTopicCiNullOk::parent_id).is_empty());
+    check("L310", &msgs(&saved, UniqTopicCiNullOk::title));
+
+    let truly = Some("I'm truly UNIQUE!");
+    check("L313", &new(truly, Some(1)).validate_with(&tx).await.is_ok());
+    let saved = new(truly, Some(1)).create(&tx).await;
+    check("L314", &saved.is_ok());
+    check("L315", &msgs(&saved, UniqTopicCiNullOk::title));
+    check("L316", &!msgs(&saved, UniqTopicCiNullOk::parent_id).is_empty());
+
+    check("L319", &new(truly, Some(4)).create(&tx).await.is_ok());
+    // Both `nil`: `allow_nil` skips them.
+    check("L323", &new(None, None).validate_with(&tx).await.is_ok());
+    check("L324", &new(None, None).create(&tx).await.is_ok());
+
+    check("L327", &new(Some("Я тоже уникальный!"), None).create(&tx).await.is_ok());
+    // Rails runs the next check only when the database lowers non-ASCII text: SQLite does
+    // not, Postgres does.
+    if let Dialect::Postgres = Dialect::current() {
+        let shout = Some("я тоже УНИКАЛЬНЫЙ!");
+        check("L332", &new(shout, None).validate_with(&tx).await.is_ok());
+        check("L333", &new(shout, None).create(&tx).await.is_ok());
+    }
+}
+
+#[tokio::test]
+async fn validations__uniqueness_validation__test_validate_case_insensitive_uniqueness_with_special_sql_like_chars(
+) {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    for (key, title) in [("L354", "I'm unique!"), ("L357", "I'm %"), ("L360", "I'm uniqu_!")] {
+        let saved = UniqTopicCi::new().title(title).create(&tx).await;
+        check(key, &saved.is_ok());
+    }
+}
