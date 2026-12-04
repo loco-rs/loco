@@ -609,3 +609,15 @@ Status: partial batch (budget). Fixture models and cascaded_eager_loading comple
 - has_many_associations_test (88 refs) and eager_test (180 refs) still carry `assoc-fixture-models`, so the GAPS-PP row stays. Models for them (Ship/Treasure, Car/Bulb/Engine, DependentFirm, Topic/Reply, ...) are not yet written.
 - Rulings: scope lambdas are not declared on fixtures (association-scope gap); habtm not declared (Vertex::sources omitted, relation-habtm); Rails' polymorphic Tagging is split into plain `Tagging` and `PostTagging` (morph_to(Post)) because fixtures hold taggable types with no model; Edge is a keyless model (`key = none`); one struct per companies-STI class when its `dependent:` options matter.
 - No new loco-orm feature, so no guide section.
+
+
+## D105 — Unit F3: eager_test.toml un-stubbed ports
+
+Unit F3 un-stubbed the 90 `assoc-fixture-models` rows of `associations__eager.rs` (Rails `eager_test.rb`). 10 ported (with_ordering, nested has_one x3, belongs_to foreign keys, inferred fk, string include, exclusive scope x2, through-empty-belongs_to); 80 re-slugged to a GAPS-PP slug (association-scope 30, persistence-composite-key 9, raw-sql-fragment 8, relation-primary-key 8, sti 5, eager-load-join 8, relation-habtm 2, collection-proxy 2, morph-to-optional 3, morph-nested-preload 2, morph-custom-type 1, preload-too-many-ids 1, assoc-account-wide-column 1). `assoc-fixture-models` no longer appears in the file. Models: `src/ar/assoc/f3.rs` (Citation, AuthorFavorite, Person, AuthorAddress, AddressedAuthor, AddressedPost, Client, Book).
+
+Rulings (decided per D93, not asked):
+- A Rails class that carries one more relation than the shared model gets its own struct over the same table, named for its role (`f3::Person`, `f3::Client`, `AddressedAuthor`); whole-record checks compare attributes only, so the struct name does not matter.
+- `includes: "comments"` (a string) is `.with(Post::comments)`; the string form has no counterpart (D61).
+- `assert_no_queries { x.assoc }` is `capture(..)` and `statements.len() == 0`; a loaded record is checked through the `LoadedX` deref (`&**p`).
+- Rows whose Rails test depends on STI type filtering (a `Client` whose `firm` must not find itself) are `sti`, not ported with a different meaning.
+- Rows that need a loco-orm change (chunked preload, optional morph, nested morph include, `foreign_type`) are gaps, not built in this unit.

@@ -1966,3 +1966,22 @@ let clubs = Club::query().with(Club::sponsored_member).all(db).await?;
 # let _ = (member, banner_clubs, clubs);
 # Ok(()) }
 ```
+
+## 43. Preloading through a has_one, and a missing owner
+
+`includes(author: :posts)` over a `has_one` is a nested `.with(..)`: one statement per level, and the loaded accessors read without a query.
+
+```rust
+let address = AuthorAddress::query()
+    .with(AuthorAddress::author.with(AddressedAuthor::posts))
+    .find(1, &tx)
+    .await?;
+let posts = address.author().map(|a| a.posts().len());
+```
+
+A `belongs_to` whose key points at no row preloads to `None`, and `through` over it preloads to an empty slice; neither runs a further statement.
+
+```rust
+let client = Client::query().with(Client::accounts).find(id, &tx).await?;
+assert!(client.accounts().is_empty());
+```
