@@ -576,7 +576,14 @@ fn expr(node: &Node, dialect: Dialect) -> Result<sq::Expr> {
                 Func::Count => sq::Func::count(first()?),
                 Func::CountDistinct => sq::Func::count_distinct(first()?),
                 Func::Sum => sq::Func::sum(first()?),
+                // sea-query builds `DISTINCT` inside a call for `COUNT` only.
+                Func::SumDistinct => {
+                    return Ok(tpl("SUM(DISTINCT ?)", vec![first()?], dialect));
+                }
                 Func::Avg => sq::Func::avg(first()?),
+                Func::AvgDistinct => {
+                    return Ok(tpl("AVG(DISTINCT ?)", vec![first()?], dialect));
+                }
                 Func::Min => sq::Func::min(first()?),
                 Func::Max => sq::Func::max(first()?),
                 Func::Lower => sq::Func::lower(first()?),
@@ -1219,14 +1226,11 @@ mod tests {
     #[test]
     fn row_locks_are_a_capability_check() {
         let plain = locked(SelectAst::new("posts", vec![column("posts", "id")]));
-        // sea-query's SQLite builder drops the lock silently; render refuses instead.
-        assert!(matches!(
-            select(&plain, Dialect::Sqlite),
-            Err(Error::Unsupported {
-                dialect: Dialect::Sqlite,
-                ..
-            })
-        ));
+        // SQLite locks the whole database for a write transaction, so the clause renders as nothing (D85).
+        assert_eq!(
+            sql(select(&plain, Dialect::Sqlite)),
+            r#"SELECT "posts"."id" FROM "posts""#
+        );
         assert_eq!(
             sql(select(&plain, Dialect::Postgres)),
             r#"SELECT "posts"."id" FROM "posts" FOR UPDATE SKIP LOCKED"#

@@ -732,7 +732,7 @@ impl<S, T> Select<S, T> {
 
     /// The first row.
     pub async fn first<E: Executor>(mut self, db: &E) -> Result<Option<T>> {
-        self.ast.cap(1);
+        self.ast.cap_rows(1);
         Ok(self.all(db).await?.into_iter().next())
     }
 
@@ -741,9 +741,25 @@ impl<S, T> Select<S, T> {
         count_rows::<E>(self.ast, db).await
     }
 
+    /// How many of the rows this select returns have a value in its first column
+    /// (Rails `limit(4).count(:firm_id)`): the select is counted as it is, limit and
+    /// order included, and NULLs are not counted.
+    pub async fn count_values<E: Executor>(self, db: &E) -> Result<i64> {
+        if self.ast.is_empty_set() {
+            return Ok(0);
+        }
+        let statement = crate::render::select(&self.ast.counted_values(), db.dialect())?;
+        let rows = db.__fetch(statement).await?;
+        match rows.first() {
+            Some(row) => <i64 as SqlType>::decode(row, 0)?
+                .ok_or_else(|| Error::decode(0, "COUNT returned NULL")),
+            None => Ok(0),
+        }
+    }
+
     /// Exactly one row: `Error::NotFound` for none, `Error::MultipleRows` for more.
     pub async fn one<E: Executor>(mut self, db: &E) -> Result<T> {
-        self.ast.cap(2);
+        self.ast.cap_rows(2);
         let mut rows = self.all(db).await?;
         match rows.len() {
             0 => Err(Error::NotFound { model: "row" }),

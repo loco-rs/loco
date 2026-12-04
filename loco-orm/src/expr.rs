@@ -1698,6 +1698,30 @@ where
     })
 }
 
+/// `SUM(DISTINCT expr)`: each value counted once. Rails' `distinct.sum(:col)`.
+pub fn sum_distinct<X>(expr: X) -> Expr<Agg<X::Scope>, <X::Type as Summable>::Sum, Nullable>
+where
+    X: IntoExpr,
+    X::Type: Summable,
+{
+    let node = Node::Func(Func::SumDistinct, vec![expr.into_node()]);
+    Expr::from_node(match <X::Type as Summable>::CAST {
+        Some(to) => Node::Cast(Box::new(node), to),
+        None => node,
+    })
+}
+
+/// `AVG(DISTINCT expr)` as a double: each value counted once. Rails'
+/// `distinct.average(:col)`.
+pub fn avg_distinct<X>(expr: X) -> Expr<Agg<X::Scope>, f64, Nullable>
+where
+    X: IntoExpr,
+    X::Type: Summable,
+{
+    let node = Node::Func(Func::AvgDistinct, vec![expr.into_node()]);
+    Expr::from_node(Node::Cast(Box::new(node), LogicalType::Double))
+}
+
 /// `AVG(expr)` as a double; NULL over no rows.
 pub fn avg<X>(expr: X) -> Expr<Agg<X::Scope>, f64, Nullable>
 where
