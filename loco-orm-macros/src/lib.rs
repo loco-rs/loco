@@ -495,12 +495,6 @@ fn parse_relation(attr: &Attribute, kind: RelationKind) -> Result<RelationDecl> 
             "`dependent = nullify` cannot clear a polymorphic reference (its columns are not nullable)",
         ));
     }
-    if decl.through.is_some() && kind == RelationKind::HasOne && decl.source_type.is_some() {
-        return Err(Error::new(
-            decl.name.span(),
-            "`source_type` belongs to `has_many … through`",
-        ));
-    }
     Ok(decl)
 }
 
@@ -1580,9 +1574,13 @@ impl<'a> Generator<'a> {
                 let through_ty = quote!(<#through as #p::Relation>);
                 let via = quote!(<#through_ty::Target>::#source_name);
                 let (last, check) = if let Some(source_type) = &relation.source_type {
+                    // A `#[morph_to]` source reaches one row, so a `has_one` only needs
+                    // its `through` to be single (T1).
+                    let single = (relation.kind == RelationKind::HasOne)
+                        .then(|| quote! { #p::check_single(#through); });
                     (
                         quote!(#p::morph_source_hop::<#source_type, _>(#via)),
-                        quote!(#p::check_through_morph::<#target, _, _>(#through, #via);),
+                        quote!(#p::check_through_morph::<#target, _, _>(#through, #via); #single),
                     )
                 } else {
                     let single = (relation.kind == RelationKind::HasOne).then(|| {

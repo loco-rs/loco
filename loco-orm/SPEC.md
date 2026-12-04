@@ -1134,7 +1134,8 @@ unless the relation says `distinct` or the query calls `.distinct()` (D68.12).
 Options, all checked at compile time because they expand to references to the other
 model's constants: `foreign_key = field` (on `belongs_to`: a field of self; on
 `has_*`: a field of the target), `primary_key = field` (when the key referenced is
-not the primary key), `source = relation` and `source_type = Model` (for `through`),
+not the primary key), `source = relation` and `source_type = Model` (for `through`, on
+`has_one` as on `has_many`; D99, guide section 41),
 `order_by = expr`, `distinct`, `counter_cache = field` (on `belongs_to`), `touch`,
 `dependent = delete | delete_all | nullify | restrict` (on `has_*`, §6.6).
 `through` takes no `foreign_key`, `as` or `dependent` (put those on the relation it names),

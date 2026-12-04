@@ -1912,3 +1912,38 @@ let busy = Item::query()
 # let _ = (sales_of_north, per_item, busy);
 # Ok(()) }
 ```
+
+## 41. A has_one through a polymorphic join
+
+`has_one … through` takes `source_type` like `has_many` does: the join model's
+polymorphic reference is read as one declared target, and `related`, `join`, `exists`
+and `.with` all follow it.
+
+```rust
+# use loco_orm::prelude::*;
+# #[model(table = "g41_members")]
+# pub struct Member { pub id: Id<Member>, pub name: String }
+# #[model(table = "g41_banners")]
+# pub struct Banner { pub id: Id<Banner>, pub label: String }
+# #[model(table = "g41_clubs")]
+# #[has_one(sponsor: Sponsor)]
+# #[has_one(sponsored_member: Member, through = sponsor, source = sponsorable, source_type = Member)]
+# #[has_one(sponsored_banner: Banner, through = sponsor, source = sponsorable, source_type = Banner)]
+# pub struct Club { pub id: Id<Club>, pub name: String }
+# #[model(table = "g41_sponsors")]
+# #[belongs_to(club: Club)]
+# pub struct Sponsor {
+#     pub id: Id<Sponsor>,
+#     pub club_id: Id<Club>,
+#     #[morph_to(Member, Banner)]
+#     pub sponsorable: Sponsorable,
+# }
+# async fn guide_has_one_through_source_type(db: &Db, club: &Club) -> Result<()> {
+// The member behind the club's sponsor, never a banner.
+let member = club.related(Club::sponsored_member).first(db).await?;
+// Clubs sponsored by a banner, and the preload of the member.
+let banner_clubs = Club::filter(Club::sponsored_banner.exists()).all(db).await?;
+let clubs = Club::query().with(Club::sponsored_member).all(db).await?;
+# let _ = (member, banner_clubs, clubs);
+# Ok(()) }
+```
