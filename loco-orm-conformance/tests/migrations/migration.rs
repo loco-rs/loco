@@ -649,14 +649,14 @@ async fn migration__test_with_advisory_lock_closes_connection() {
 
 #[tokio::test]
 async fn migration__test_create_table_raises_for_long_table_names() {
-    // On PostgreSQL the short name is `public.<63 a>`: a schema-qualified table name,
+    // On PostgreSQL the short name is `<scratch schema>.<63 a>`: a schema-qualified table name,
     // whose parts are each held to the limit.
     let mut m = Mig::new().await;
     // `connection.table_name_length`.
     let name_limit = loco_orm::migrate::identifier_limit(m.db().dialect());
     let long_name = "a".repeat(name_limit + 1);
     let short_name = if m.dialect() == Dialect::Postgres {
-        format!("public.{}", "a".repeat(name_limit))
+        format!("mig_p{}.{}", std::process::id(), "a".repeat(name_limit))
     } else {
         "a".repeat(name_limit)
     };
