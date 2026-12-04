@@ -529,3 +529,111 @@ pub mod assoc {
     }
     crate::ser_model!(DevelopersProject);
 }
+
+/// `developers` with Rails' `validates_inclusion_of :salary, in: 50000..200000`
+/// (`models/developer.rb`), which `persistence_test` relies on for the failing bulk updates.
+///
+/// The `#[validate]` field rules are not built (the macro refuses them), so the check is the
+/// hook a rule would be: a `before_update` that fails with `Error::Validation`.
+#[model(table = "developers", hooks)]
+pub struct ValidDeveloper {
+    pub id: Id<ValidDeveloper>,
+    pub name: Option<String>,
+    #[column(default)]
+    pub salary: Option<i32>,
+    pub firm_id: Option<i64>,
+    pub mentor_id: Option<i32>,
+    pub legacy_created_at: Option<NaiveDateTime>,
+    pub legacy_updated_at: Option<NaiveDateTime>,
+    pub legacy_created_on: Option<NaiveDateTime>,
+    pub legacy_updated_on: Option<NaiveDateTime>,
+}
+crate::ser_model!(ValidDeveloper);
+
+impl Hooks for ValidDeveloper {
+    fn before_update(changes: &mut Draft<'_, Self>) -> Result<()> {
+        match changes.get(Self::salary) {
+            Some(salary) if !(50_000..=200_000).contains(&salary) => {
+                let mut errors = loco_orm::error::ValidationErrors::new();
+                errors.add(Self::salary, "is not included in the list");
+                Err(Error::Validation(errors))
+            }
+            _ => Ok(()),
+        }
+    }
+}
+
+/// `topics` with the callbacks `persistence_test` hangs on `Topic`.
+///
+/// `validates_presence_of :title` (`Reply`), `before_update :change_approved_before_save`
+/// (`important = "approve"` approves the row) and `before_update :throw_abort`
+/// (`important = "abort"`).
+///
+/// The sentinel is a value in `important`, because a hook sees only the write.
+#[model(table = "topics", hooks)]
+pub struct HookedTopic {
+    pub id: Id<HookedTopic>,
+    #[column(max_len = 250)]
+    pub title: Option<String>,
+    pub author_name: Option<String>,
+    pub content: Option<String>,
+    pub important: Option<String>,
+    #[column(default)]
+    pub approved: Option<bool>,
+}
+crate::ser_model!(HookedTopic);
+
+impl Hooks for HookedTopic {
+    fn before_update(changes: &mut Draft<'_, Self>) -> Result<()> {
+        if changes.is_set(Self::title) && changes.get(Self::title).is_none() {
+            let mut errors = loco_orm::error::ValidationErrors::new();
+            errors.add(Self::title, "can't be blank");
+            return Err(Error::Validation(errors));
+        }
+        match changes.get(Self::important).as_deref() {
+            Some("approve") => changes.set(Self::approved, true),
+            Some("abort") => return Err(Error::aborted::<Self>(Op::Update)),
+            _ => {}
+        }
+        Ok(())
+    }
+}
+
+/// `topics` with `updated_at` managed, as Rails manages it: every write stamps it.
+#[model(table = "topics")]
+pub struct TouchTopic {
+    pub id: Id<TouchTopic>,
+    pub title: Option<String>,
+    pub written_on: Option<NaiveDateTime>,
+    #[column(default)]
+    pub replies_count: Option<i32>,
+    #[timestamp(none)]
+    pub created_at: Option<NaiveDateTime>,
+    #[timestamp(updated)]
+    pub updated_at: Option<NaiveDateTime>,
+}
+crate::ser_model!(TouchTopic);
+
+/// `developers` with `before_save :change_name` / `before_update :change_name`
+/// (`timestamp_test`): an existing row's name becomes "Jack Bauer" on every write.
+#[model(table = "developers", hooks)]
+pub struct MutatingDeveloper {
+    pub id: Id<MutatingDeveloper>,
+    pub name: Option<String>,
+    #[column(default)]
+    pub salary: Option<i32>,
+    pub firm_id: Option<i64>,
+    pub mentor_id: Option<i32>,
+    pub legacy_created_at: Option<NaiveDateTime>,
+    pub legacy_updated_at: Option<NaiveDateTime>,
+    pub legacy_created_on: Option<NaiveDateTime>,
+    pub legacy_updated_on: Option<NaiveDateTime>,
+}
+crate::ser_model!(MutatingDeveloper);
+
+impl Hooks for MutatingDeveloper {
+    fn before_update(changes: &mut Draft<'_, Self>) -> Result<()> {
+        changes.set(Self::name, "Jack Bauer");
+        Ok(())
+    }
+}

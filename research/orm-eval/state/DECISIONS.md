@@ -472,6 +472,15 @@ A write on a model with hooks (or `#[belongs_to(touch)]`) issued on `&Db` opens 
 7. research/orm-eval/state/GAPS-PP.md was empty at HEAD (before the coordinator restored it elsewhere). It was restored here from cb143a80 with the `sql-text-match`, `average-decimal` and `querying-not-ported` lines removed; the coordinator reconciles at merge.
 8. Not ported (for a later unit): calculations and finder rows that need associations, composite keys, raw SQL strings, eager loading or dynamic finders (dynamic finders are `na`).
 
+## D91 — Unit W2d: persistence bulk ports
+
+- Ported (both dialects, sqlite and postgres green): persistence (increment/decrement incl. touch, destroy_many, uuid pk, save/create/update edge rows, update_attribute family, update_columns rows), insert_all (insert, autonumber, implicit pk, enum values, on-duplicate skip), timestamp (mutating before_save/before_update), transactions `force_savepoint_on_instance`, locking (stale destroy, `for_update` finds, no-op update keeps the version). Every new port fails under ORACLE_PERTURB=1.
+- Conformance models only: `ValidDeveloper`, `HookedTopic` (validation and abort via `Hooks`, since `#[validate]` is not built), `TouchTopic`, `MutatingDeveloper`; local i64 `DefaultRow`; `plain()` unwraps Rails YAML-serialized content; `status_name` maps the Book enum ints.
+- Gap slugs added to GAPS-PP: `persistence-prefetched-pk`, `persistence-hook-nested-write`, `upsert-timestamps`. Existing slugs reused: upsert-index-name, persistence-composite-key, lock-version-residual, timestamp-volatile, persistence-key-update.
+- Not checked on purpose: L402 (Rails Client record carries `metadata` and a string `status` enum loco lacks); modified_date comparisons (clock values, volatile).
+- Owner review: (1) hook-based validation workaround vs building `#[validate]`; (2) `upsert` stamping timestamps; (3) key-assigning create (`persistence-prefetched-pk`).
+- Proposed `na`: build/build_many/build_through_factory x4 (R17, no unsaved-record state); destroyed_returns_boolean, persisted_returns_boolean, find_via_reload, returns_object_even_if_validations_failed, save_invalid_record, update_column(s)_should_not_leave_the_object_dirty (R09); insert_all empty_arrays / returns_primary_key / returns_nothing_if_returning_false (R14); insert_all_when_table_name_contains_database (R10); insert_with_type_casting_and_serialize (R11).
+
 ## D92 — Unit Q5: association-backed querying ports
 
 `querying` binary: 114 tests, all pass on SQLite and Postgres; the new ports fail under `ORACLE_PERTURB=1`. Hand-written Rails models with associations live in `ar::assoc` (Company, Account, Contract, Post, Comment, Author, Developer, Project, DevelopersProject). Items for owner review:

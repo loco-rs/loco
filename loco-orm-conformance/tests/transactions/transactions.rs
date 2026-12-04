@@ -330,3 +330,26 @@ async fn transactions__test_after_all_transactions_commit() {
     check("L66", &inside);
     check("L69", &seen(&called));
 }
+
+#[tokio::test]
+async fn transactions__test_force_savepoint_on_instance() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    // `@second.transaction(requires_new: true)` is a savepoint like `Topic.transaction`: the
+    // transaction is not on the instance in loco-orm, so the port opens it on the outer one.
+    let _outer: Result<(), Raised> = tx
+        .transaction_as(async |outer| {
+            approve_first_unapprove_second(outer).await?;
+            let inner: Result<(), Raised> = outer
+                .transaction_as(async |inner| {
+                    set_approved(inner, topics::FIRST, false).await?;
+                    Err(Raised::Bad)
+                })
+                .await;
+            let _ = inner;
+            Ok(())
+        })
+        .await;
+    check("L915", &approved(&tx, topics::FIRST).await);
+    check("L916", &approved(&tx, topics::SECOND).await.map(|a| !a));
+}
