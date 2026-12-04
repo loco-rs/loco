@@ -376,3 +376,54 @@ impl Hooks for ValidDeveloper {
         }
     }
 }
+
+/// `topics` with the callbacks `persistence_test` hangs on `Topic`.
+///
+/// `validates_presence_of :title` (`Reply`), `before_update :change_approved_before_save`
+/// (`important = "approve"` approves the row) and `before_update :throw_abort`
+/// (`important = "abort"`).
+///
+/// The sentinel is a value in `important`, because a hook sees only the write.
+#[model(table = "topics", hooks)]
+pub struct HookedTopic {
+    pub id: Id<HookedTopic>,
+    #[column(max_len = 250)]
+    pub title: Option<String>,
+    pub author_name: Option<String>,
+    pub content: Option<String>,
+    pub important: Option<String>,
+    #[column(default)]
+    pub approved: Option<bool>,
+}
+crate::ser_model!(HookedTopic);
+
+impl Hooks for HookedTopic {
+    fn before_update(changes: &mut Draft<'_, Self>) -> Result<()> {
+        if changes.is_set(Self::title) && changes.get(Self::title).is_none() {
+            let mut errors = loco_orm::error::ValidationErrors::new();
+            errors.add(Self::title, "can't be blank");
+            return Err(Error::Validation(errors));
+        }
+        match changes.get(Self::important).as_deref() {
+            Some("approve") => changes.set(Self::approved, true),
+            Some("abort") => return Err(Error::aborted::<Self>(Op::Update)),
+            _ => {}
+        }
+        Ok(())
+    }
+}
+
+/// `topics` with `updated_at` managed, as Rails manages it: every write stamps it.
+#[model(table = "topics")]
+pub struct TouchTopic {
+    pub id: Id<TouchTopic>,
+    pub title: Option<String>,
+    pub written_on: Option<NaiveDateTime>,
+    #[column(default)]
+    pub replies_count: Option<i32>,
+    #[timestamp(none)]
+    pub created_at: Option<NaiveDateTime>,
+    #[timestamp(updated)]
+    pub updated_at: Option<NaiveDateTime>,
+}
+crate::ser_model!(TouchTopic);
