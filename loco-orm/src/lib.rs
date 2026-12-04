@@ -93,7 +93,7 @@ pub mod __private {
     };
     pub use crate::load::{
         check_single, check_through, check_through_morph, counter_column, hops_of, load_by_keys,
-        morph_hop, morph_source_hop, scope_last, Cardinality, Here, Hop, HopScope, Include, KeyField, Load, LoadSet,
+        morph_hop, morph_source_hop, scope_last, Cardinality, Habtm, Here, Hop, HopScope, Include, KeyField, Load, LoadSet,
         Many, One, OptionalOne, Preload, Relation, SameSet, SingleCard, There, With,
     };
     pub use crate::model::{
@@ -107,7 +107,7 @@ pub mod __private {
     };
     pub use crate::upsert::{Bulk, Single, Upsert};
     pub use crate::write::{
-        count_parent, insert, insert_only, run_dependent, touch_parent, validate_new, SKIP_VALIDATION, Changes, Dependent, InsertMany, ManyRows, NewRow, OneRow, Set,
+        count_parent, insert, insert_only, run_dependent, run_dependent_habtm, run_dependent_through, touch_parent, validate_new, SKIP_VALIDATION, Changes, Dependent, InsertMany, ManyRows, NewRow, OneRow, Set,
         Unset,
     };
     pub use std::future::Future;

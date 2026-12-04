@@ -210,10 +210,16 @@ pub(crate) fn push_forward_joins<R: Relation>(ast: &mut SelectAst, left: bool) {
 /// the filter holds the polymorphic type tests. The second value is the first link's
 /// column, which the caller correlates with the source.
 pub(crate) fn chain_select<R: Relation>(columns: Vec<Node>) -> (SelectAst, Node) {
-    let hops = R::hops();
-    let table = hops
-        .last()
-        .map_or(<R::Target as Model>::TABLE, |hop| hop.to_table);
+    chain_select_hops(&R::hops(), <R::Target as Model>::TABLE, columns)
+}
+
+/// [`chain_select`] over a list of links.
+pub(crate) fn chain_select_hops(
+    hops: &[Hop],
+    target: &'static str,
+    columns: Vec<Node>,
+) -> (SelectAst, Node) {
+    let table = hops.last().map_or(target, |hop| hop.to_table);
     let mut ast = SelectAst::new(table, columns);
     for hop in hops.iter().skip(1).rev() {
         ast.joins.push(JoinAst {
@@ -231,7 +237,7 @@ pub(crate) fn chain_select<R: Relation>(columns: Vec<Node>) -> (SelectAst, Node)
         }
         seen.push(hop.from_table);
     }
-    for hop in &hops {
+    for hop in hops {
         if let Some(extra) = hop.extra {
             ast.and_filter(extra_node(extra));
         }
@@ -248,6 +254,24 @@ pub(crate) fn chain_select<R: Relation>(columns: Vec<Node>) -> (SelectAst, Node)
     );
     (ast, first)
 }
+
+/// The `EXISTS` of the rows the links `hops` reach from one row of the table the first
+/// link starts from (the source side stays an outer reference).
+pub(crate) fn reaches(hops: &[Hop], target: &'static str) -> Node {
+    let (mut ast, first) = chain_select_hops(hops, target, Vec::new());
+    if let Some(hop) = hops.first() {
+        ast.and_filter(first.binary(BinOp::Eq, Node::column(hop.from_table, hop.from_col)));
+    }
+    Node::Exists {
+        query: Box::new(ast),
+        negated: false,
+    }
+}
+
+/// A `has_and_belongs_to_many` relation: two links over a join table that has no model.
+/// `attach` and `detach` write its rows.
+#[doc(hidden)]
+pub trait Habtm: Relation {}
 
 /// A relation constant such as `Post::comments`.
 pub trait Relation: Copy + Send + Sync + 'static {

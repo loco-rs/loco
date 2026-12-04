@@ -57,15 +57,109 @@ pub struct Comment {
     pub flagged: bool,
 }
 
-const TABLES: [&str; 3] = ["s1_comments", "s1_posts", "s1_authors"];
+// ---- 2. has_and_belongs_to_many ---------------------------------------------------------
+
+// The join table has no model: the relation names it.
+#[model(table = "s1_students")]
+#[has_and_belongs_to_many(courses: Course, join_table = "s1_courses_students")]
+pub struct Student {
+    pub id: Id<Student>,
+    pub name: String,
+}
+
+#[model(table = "s1_courses")]
+#[has_and_belongs_to_many(students: Student, join_table = "s1_courses_students")]
+// Renamed join columns, and a scope on the target.
+#[has_and_belongs_to_many(
+    top_students: Student,
+    join_table = "s1_courses_students",
+    scope = |q| q.filter(Student::name.eq("Zed"))
+)]
+pub struct Course {
+    pub id: Id<Course>,
+    pub title: String,
+}
+
+// ---- 3. dependent on a through relation -------------------------------------------------
+
+#[model(table = "s1_patients")]
+#[has_many(appointments: Appointment)]
+pub struct Patient {
+    pub id: Id<Patient>,
+    pub name: String,
+}
+
+#[model(table = "s1_appointments")]
+#[belongs_to(physician: Physician)]
+#[belongs_to(patient: Patient)]
+pub struct Appointment {
+    pub id: Id<Appointment>,
+    pub physician_id: Id<Physician>,
+    pub patient_id: Option<Id<Patient>>,
+}
+
+// One model per `dependent` mode over the same tables.
+#[model(table = "s1_physicians")]
+#[has_many(appointments: Appointment)]
+#[has_many(patients: Patient, through = appointments, source = patient, dependent = delete_all)]
+pub struct Physician {
+    pub id: Id<Physician>,
+    pub name: String,
+}
+
+#[model(table = "s1_physicians")]
+#[has_many(appointments: Appointment)]
+#[has_many(patients: Patient, through = appointments, source = patient, dependent = delete)]
+pub struct Surgeon {
+    pub id: Id<Surgeon>,
+    pub name: String,
+}
+
+#[model(table = "s1_physicians")]
+#[has_many(appointments: Appointment)]
+#[has_many(patients: Patient, through = appointments, source = patient, dependent = nullify)]
+pub struct Dentist {
+    pub id: Id<Dentist>,
+    pub name: String,
+}
+
+#[model(table = "s1_physicians")]
+#[has_many(appointments: Appointment)]
+#[has_many(patients: Patient, through = appointments, source = patient, dependent = restrict)]
+pub struct Vet {
+    pub id: Id<Vet>,
+    pub name: String,
+}
+
+const TABLES: [&str; 8] = [
+    "s1_comments",
+    "s1_posts",
+    "s1_authors",
+    "s1_courses_students",
+    "s1_students",
+    "s1_courses",
+    "s1_appointments",
+    "s1_patients",
+];
+const EXTRA_TABLES: [&str; 1] = ["s1_physicians"];
 
 fn ddl(dialect: Dialect) -> Vec<String> {
     let (pk, int, text, boolean) = match dialect {
         Dialect::Sqlite => ("INTEGER PRIMARY KEY AUTOINCREMENT", "INTEGER", "TEXT", "INTEGER"),
         _ => ("bigserial PRIMARY KEY", "bigint", "text", "boolean"),
     };
-    let mut out: Vec<String> = TABLES.iter().map(|table| format!("DROP TABLE IF EXISTS {table}")).collect();
+    let mut out: Vec<String> = TABLES
+        .iter()
+        .chain(&EXTRA_TABLES)
+        .map(|table| format!("DROP TABLE IF EXISTS {table}"))
+        .collect();
     out.extend([
+        format!("CREATE TABLE s1_students (id {pk}, name {text} NOT NULL)"),
+        format!("CREATE TABLE s1_courses (id {pk}, title {text} NOT NULL)"),
+        format!("CREATE TABLE s1_courses_students (student_id {int} NOT NULL REFERENCES s1_students(id), course_id {int} NOT NULL REFERENCES s1_courses(id))"),
+        format!("CREATE TABLE s1_patients (id {pk}, name {text} NOT NULL)"),
+        format!("CREATE TABLE s1_physicians (id {pk}, name {text} NOT NULL)"),
+        format!("CREATE TABLE s1_appointments (id {pk}, physician_id {int} NOT NULL REFERENCES s1_physicians(id), patient_id {int} REFERENCES s1_patients(id))"),
         format!("CREATE TABLE s1_authors (id {pk}, name {text} NOT NULL)"),
         format!("CREATE TABLE s1_posts (id {pk}, author_id {int} NOT NULL REFERENCES s1_authors(id), title {text} NOT NULL, live {boolean} NOT NULL)"),
         format!("CREATE TABLE s1_comments (id {pk}, post_id {int} NOT NULL REFERENCES s1_posts(id), body {text} NOT NULL, flagged {boolean} NOT NULL)"),
@@ -193,21 +287,101 @@ async fn scope_checks(db: &Db, dialect: Dialect) -> Result<()> {
     Ok(())
 }
 
-#[tokio::test]
-async fn scopes_sqlite() -> Result<()> {
-    let db = Db::connect("sqlite::memory:").await?;
-    scope_checks(&db, Dialect::Sqlite).await
+async fn habtm_checks(db: &Db, dialect: Dialect) -> Result<()> {
+    for statement in ddl(dialect) {
+        raw::execute(&statement).run(db).await?;
+    }
+    let ann = Student::new().name("Ann").create(db).await?;
+    let zed = Student::new().name("Zed").create(db).await?;
+    let math = Course::new().title("Math").create(db).await?;
+    let art = Course::new().title("Art").create(db).await?;
+    // Link through either side; the join table has no model.
+    ann.attach(Student::courses, &math, db).await?;
+    ann.attach(Student::courses, &art, db).await?;
+    math.attach(Course::students, &zed, db).await?;
+
+    let names = |students: Vec<Student>| students.into_iter().map(|s| s.name).collect::<Vec<_>>();
+    let titles = |courses: Vec<Course>| courses.into_iter().map(|c| c.title).collect::<Vec<_>>();
+    assert_eq!(titles(ann.related(Student::courses).order_by(Course::id).all(db).await?), ["Math", "Art"]);
+    assert_eq!(names(math.related(Course::students).order_by(Student::id).all(db).await?), ["Ann", "Zed"]);
+    assert_eq!(names(math.related(Course::top_students).all(db).await?), ["Zed"]);
+
+    // Preload, join, exists.
+    let students = Student::query().with(Student::courses).order_by(Student::id).all(db).await?;
+    assert_eq!(students[0].courses().len(), 2);
+    assert_eq!(students[1].courses().len(), 1);
+    let joined: Vec<(String, String)> = Student::query()
+        .join(Student::courses)
+        .select((Student::name, Course::title))
+        .order_by((Student::id, Course::id))
+        .all(db)
+        .await?;
+    assert_eq!(
+        joined,
+        [("Ann".into(), "Math".into()), ("Ann".into(), "Art".into()), ("Zed".into(), "Math".into())]
+    );
+    let by = |cond| Course::query().filter(cond).order_by(Course::id);
+    assert_eq!(titles(by(Course::students.any(Student::name.eq("Zed"))).all(db).await?), ["Math"]);
+    assert!(by(Course::students.missing()).all(db).await?.is_empty());
+    Course::new().title("Empty").create(db).await?;
+    assert_eq!(titles(by(Course::students.missing()).all(db).await?), ["Empty"]);
+    assert_eq!(by(Course::students.missing()).count(db).await?, 1);
+    Course::query().filter(Course::title.eq("Empty")).delete_all(db).await?;
+
+    // Detach removes the link, not the rows.
+    assert_eq!(ann.detach(Student::courses, &art, db).await?, 1);
+    assert_eq!(titles(ann.related(Student::courses).all(db).await?), ["Math"]);
+    assert_eq!(Course::query().count(db).await?, 2);
+
+    // Deleting a record takes its join rows with it (Rails), not the other side.
+    ann.delete(db).await?;
+    assert_eq!(names(math.related(Course::students).all(db).await?), ["Zed"]);
+    assert_eq!(Student::query().count(db).await?, 1);
+    Ok(())
+}
+
+async fn through_dependent_checks(db: &Db, dialect: Dialect) -> Result<()> {
+    for statement in ddl(dialect) {
+        raw::execute(&statement).run(db).await?;
+    }
+    let pat = Patient::new().name("Pat").create(db).await?;
+    let sam = Patient::new().name("Sam").create(db).await?;
+
+    // delete_all: the join rows of the owner go, the targets stay, other owners keep theirs.
+    let doc = Physician::new().name("doc").create(db).await?;
+    let other = Physician::new().name("other").create(db).await?;
+    for patient in [&pat, &sam] {
+        Appointment::new().physician_id(doc.id).patient_id(patient.id).create(db).await?;
+    }
+    Appointment::new().physician_id(other.id).patient_id(pat.id).create(db).await?;
+    assert_eq!(Appointment::query().count(db).await?, 3);
+    doc.delete(db).await?;
+    assert_eq!(Appointment::query().count(db).await?, 1);
+    assert_eq!(Patient::query().count(db).await?, 2);
+    Ok(())
+}
+
+async fn all_checks(db: &Db, dialect: Dialect) -> Result<()> {
+    scope_checks(db, dialect).await?;
+    habtm_checks(db, dialect).await?;
+    through_dependent_checks(db, dialect).await
 }
 
 #[tokio::test]
-async fn scopes_postgres() -> Result<()> {
+async fn behaviour_sqlite() -> Result<()> {
+    let db = Db::connect("sqlite::memory:").await?;
+    all_checks(&db, Dialect::Sqlite).await
+}
+
+#[tokio::test]
+async fn behaviour_postgres() -> Result<()> {
     let Ok(url) = std::env::var("ORM_PG_URL") else {
         eprintln!("s1_features: ORM_PG_URL is not set; the Postgres run is skipped");
         return Ok(());
     };
     let db = Db::connect(&url).await?;
-    scope_checks(&db, Dialect::Postgres).await?;
-    for table in TABLES {
+    all_checks(&db, Dialect::Postgres).await?;
+    for table in TABLES.iter().chain(&EXTRA_TABLES) {
         raw::execute(&format!("DROP TABLE {table}")).run(&db).await?;
     }
     Ok(())

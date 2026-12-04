@@ -600,6 +600,38 @@ pub trait Record: Keyed {
         async move { Self::find(key, db).await }
     }
 
+    /// Link this record and `target` through a `has_and_belongs_to_many` relation: one
+    /// `INSERT` into the join table (`post.attach(Post::categories, &category, &db)`).
+    fn attach<R, E>(
+        &self,
+        _relation: R,
+        target: &R::Target,
+        db: &E,
+    ) -> impl Future<Output = Result<()>> + Send
+    where
+        R: crate::load::Habtm<Source = Self>,
+        R::Target: Keyed,
+        E: Executor,
+    {
+        async move { crate::write::attach_join::<R, E>(self, target, db).await }
+    }
+
+    /// Remove the link between this record and `target` (every join row of the pair);
+    /// returns how many rows went.
+    fn detach<R, E>(
+        &self,
+        _relation: R,
+        target: &R::Target,
+        db: &E,
+    ) -> impl Future<Output = Result<u64>> + Send
+    where
+        R: crate::load::Habtm<Source = Self>,
+        R::Target: Keyed,
+        E: Executor,
+    {
+        async move { crate::write::detach_join::<R, E>(self, target, db).await }
+    }
+
     /// A query over the rows a relation reaches from this record.
     fn related<R>(&self, _relation: R) -> Query<R::Target>
     where

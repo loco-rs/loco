@@ -388,6 +388,175 @@ where
     }
 }
 
+/// Run the `dependent` option of a `through` relation `R` (SPEC §6.6, D101). Rails acts on
+/// the join rows, not on the targets: the rows of `T` (the relation `through` names) that
+/// reach a target through `source` are deleted (`Delete`: each through its own delete,
+/// `DeleteAll`: one `DELETE`) or have their `source` key set to `NULL` (`Nullify`);
+/// `Restrict` refuses while a target is reached. `T` must be one plain link.
+#[doc(hidden)]
+pub async fn run_dependent_through<R, T, E>(how: Dependent, source: &R::Source, db: &E) -> Result<()>
+where
+    R: crate::load::Relation,
+    R::Target: Keyed,
+    T: crate::load::Relation<Source = R::Source, Key = R::Key>,
+    T::Target: Keyed,
+    E: Executor,
+{
+    let Some(key) = R::source_key(source) else {
+        return Ok(());
+    };
+    if how == Dependent::Restrict {
+        return run_dependent::<R, E>(how, source, db).await;
+    }
+    let through = T::hops();
+    let all = R::hops();
+    let ([join], [first, ..]) = (through.as_slice(), &all[through.len().min(all.len())..]) else {
+        return Err(Error::Unsupported {
+            feature: "`dependent` on a `through` over a `through` relation (Rails: read-only)",
+            dialect: db.dialect(),
+        });
+    };
+    if let Some(why) = join.scope.pending {
+        return Err(Error::Unsupported {
+            feature: why,
+            dialect: db.dialect(),
+        });
+    }
+    let reached = crate::load::reaches(&all[1..], <R::Target as Model>::TABLE);
+    match how {
+        Dependent::Delete => {
+            let rows = crate::query::related_query::<T>(&key)
+                .filter_node(reached)
+                .all(db)
+                .await?;
+            for row in rows {
+                delete_record::<T::Target, E>(&row, db).await?;
+            }
+            Ok(())
+        }
+        _ => {
+            let mut filter = Node::column(join.to_table, join.to_col)
+                .binary(BinOp::Eq, Node::Bind(key.to_bind()));
+            if let Some(scope) = &join.scope.filter {
+                filter = filter.and(scope.clone());
+            }
+            let filter = filter.and(reached);
+            let statement = if how == Dependent::DeleteAll {
+                crate::render::delete(
+                    &DeleteAst {
+                        table: join.to_table,
+                        filter: Some(filter),
+                    },
+                    db.dialect(),
+                )?
+            } else {
+                let logical = <T::Target as Model>::COLUMNS
+                    .iter()
+                    .find(|c| c.name == first.from_col)
+                    .map_or(LogicalType::BigInt, |c| c.logical);
+                crate::render::update(
+                    &UpdateAst {
+                        table: join.to_table,
+                        sets: vec![(first.from_col, Node::Bind(Bind::Null(logical)))],
+                        filter: Some(filter),
+                        returning: Vec::new(),
+                    },
+                    db.dialect(),
+                )?
+            };
+            db.__execute(statement).await?;
+            Ok(())
+        }
+    }
+}
+
+/// A deleted record takes its `has_and_belongs_to_many` join rows with it.
+#[doc(hidden)]
+pub async fn run_dependent_habtm<R, E>(source: &R::Source, db: &E) -> Result<()>
+where
+    R: crate::load::Habtm,
+    E: Executor,
+{
+    let Some(key) = R::source_key(source) else {
+        return Ok(());
+    };
+    let hops = R::hops();
+    let Some(join) = hops.first() else {
+        return Ok(());
+    };
+    let statement = crate::render::delete(
+        &DeleteAst {
+            table: join.to_table,
+            filter: Some(
+                Node::column(join.to_table, join.to_col).binary(BinOp::Eq, Node::Bind(key.to_bind())),
+            ),
+        },
+        db.dialect(),
+    )?;
+    db.__execute(statement).await?;
+    Ok(())
+}
+
+/// Insert the join row that links `source` and `target` through a habtm relation.
+pub(crate) async fn attach_join<R, E>(source: &R::Source, target: &R::Target, db: &E) -> Result<()>
+where
+    R: crate::load::Habtm,
+    R::Source: Keyed,
+    R::Target: Keyed,
+    E: Executor,
+{
+    let hops = R::hops();
+    let [to_join, to_target] = hops.as_slice() else {
+        return Err(Error::Unsupported {
+            feature: "`attach` on a relation that is not `has_and_belongs_to_many`",
+            dialect: db.dialect(),
+        });
+    };
+    let statement = crate::render::insert(
+        &InsertAst {
+            table: to_join.to_table,
+            columns: vec![to_join.to_col, to_target.from_col],
+            rows: vec![vec![source.key().to_bind(), target.key().to_bind()]],
+            conflict: None,
+            returning: Vec::new(),
+        },
+        db.dialect(),
+    )?;
+    db.__execute(statement).await?;
+    Ok(())
+}
+
+/// Delete the join rows that link `source` and `target` through a habtm relation.
+pub(crate) async fn detach_join<R, E>(source: &R::Source, target: &R::Target, db: &E) -> Result<u64>
+where
+    R: crate::load::Habtm,
+    R::Source: Keyed,
+    R::Target: Keyed,
+    E: Executor,
+{
+    let hops = R::hops();
+    let [to_join, to_target] = hops.as_slice() else {
+        return Err(Error::Unsupported {
+            feature: "`detach` on a relation that is not `has_and_belongs_to_many`",
+            dialect: db.dialect(),
+        });
+    };
+    let filter = Node::column(to_join.to_table, to_join.to_col)
+        .binary(BinOp::Eq, Node::Bind(source.key().to_bind()))
+        .and(
+            Node::column(to_join.to_table, to_target.from_col)
+                .binary(BinOp::Eq, Node::Bind(target.key().to_bind())),
+        );
+    let statement = crate::render::delete(
+        &DeleteAst {
+            table: to_join.to_table,
+            filter: Some(filter),
+        },
+        db.dialect(),
+    )?;
+    db.__execute(statement).await
+}
+
 /// After a write's statement: the model's `after_write`, then what it wants done when the
 /// transaction ends. A model without hooks does nothing here.
 async fn settle<M: Model, E: Executor>(record: &M, op: Op, db: &E) -> Result<()> {
