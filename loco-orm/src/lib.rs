@@ -33,6 +33,7 @@ pub mod raw;
 #[doc(hidden)]
 pub mod scope;
 pub mod types;
+pub mod upsert;
 pub mod write;
 
 pub use loco_orm_macros::{db_enum, migrations, model};
@@ -51,6 +52,7 @@ pub use query::{
     exists, not_exists, select, Correlated, Grouped, InQuery, Locked, Page, Query, Select,
 };
 pub use types::{Date, Decimal, Id, Json, NaiveDateTime, Time, Timestamp, Uuid, Value};
+pub use upsert::{excluded, Bulk, Single, Upsert, UpsertOn};
 pub use write::{InsertMany, ManyRows, NewRow, OneRow};
 
 /// Everything application code normally needs.
@@ -95,6 +97,7 @@ pub mod __private {
         decode_nullable, decode_required, Bind, DbEnum, LogicalType, NotNull, Nullability,
         Nullable, SqlType,
     };
+    pub use crate::upsert::{Bulk, Single, Upsert};
     pub use crate::write::{
         insert, insert_only, Changes, InsertMany, ManyRows, NewRow, OneRow, Set, Unset,
     };

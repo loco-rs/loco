@@ -1,0 +1,13 @@
+error[E0599]: the method `run` exists for struct `UpsertOn<Book, loco_orm::upsert::Pending, Single>`, but its trait bounds were not satisfied
+  --> tests/ui/w2a_upsert_without_action.rs:11:65
+   |
+11 |     Book::upsert(Book::new().isbn("1")).on_conflict(Book::isbn).run(db).await
+   |                                                                 ^^^ method cannot be called on `UpsertOn<Book, loco_orm::upsert::Pending, Single>` due to unsatisfied trait bounds
+   |
+  ::: src/upsert.rs
+   |
+   | pub struct Pending(());
+   | ------------------ doesn't satisfy `loco_orm::upsert::Pending: loco_orm::upsert::Ready`
+   |
+   = note: the following trait bounds were not satisfied:
+           `loco_orm::upsert::Pending: loco_orm::upsert::Ready`

@@ -1,0 +1,5 @@
+error: `#[lock_version]` cannot also be a timestamp or a `#[morph_to]`
+ --> tests/ui/w2a_lock_version_with_timestamp.rs:8:5
+  |
+8 |     pub version: i32,
+  |     ^^^

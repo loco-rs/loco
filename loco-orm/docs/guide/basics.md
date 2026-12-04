@@ -59,10 +59,10 @@ table compiled into the macro; when it guesses wrong, say so:
 - **Foreign keys.** `<relation>_id`, typed as the target's id: `author_id: Id<Author>`.
 - **Nullability.** `Option<T>` is a nullable column; anything else is `NOT NULL`.
 - **Timestamps.** Fields named `created_at` and `updated_at` of type `Timestamp` are
-  set by the ORM on create and on update.
+  set by the ORM on create and on update. A table that names them otherwise says so
+  with `#[timestamp(created)]` / `#[timestamp(updated)]` (§5.3).
 - **Optional conventions.** `<name>_type` + `<name>_id` behind a `#[morph_to]` field
-  (polymorphic reference). `#[lock_version]` (planned, deferred: lock-version) will
-  add optimistic locking and `#[soft_delete]` (planned, deferred: soft-delete) a
+  (polymorphic reference). `#[lock_version]` adds optimistic locking (§5.3) and `#[soft_delete]` (planned, deferred: soft-delete) a
   `deleted_at` marker.
 - **Column types.** A field's type is one of the types that implement `SqlType`:
   `bool`, `i16`, `i32`, `i64`, `f32`, `f64`, `String`, `Vec<u8>`, `Decimal`, `Uuid`,
@@ -411,6 +411,134 @@ let book = republish(book.change()).update(db).await?;
 # let _ = book;
 # Ok(()) }
 ```
+
+#### Touching a record
+
+`touch` sets `updated_at` to the clock and changes nothing else: one `UPDATE`, no
+validations, no hooks. It returns the row as stored. On a model with no update
+timestamp it sends nothing. `touch_columns` also sets named timestamp columns, all to
+the same clock reading:
+
+```rust
+# use loco_orm::{prelude::*, guide::bookstore::*};
+# async fn run(db: &Db, customer: Customer) -> Result<()> {
+let customer: Customer = customer.touch(db).await?;
+# let _ = customer;
+# Ok(()) }
+```
+
+```rust
+# use loco_orm::prelude::*;
+#[model(table = "guide_articles")]
+pub struct Article {
+    pub id: Id<Article>,
+    pub title: String,
+    pub read_at: Option<Timestamp>,
+    pub created_at: Timestamp,
+    pub updated_at: Timestamp,
+}
+
+# async fn run(db: &Db, article: Article) -> Result<()> {
+// updated_at and read_at, both set to the same instant.
+let article = article.touch_columns(Article::read_at, db).await?;
+# let _ = article;
+# Ok(()) }
+```
+
+A column that is not a `Timestamp` or `NaiveDateTime` is a compile error.
+
+#### Timestamps under other names
+
+Rails finds `created_on` and `updated_on` by name; Loco does not guess. A field says
+which role it plays, and then it is managed exactly as `created_at` / `updated_at`
+(set on create, `updated_at` moved by `update`, `touch` and upserts):
+
+```rust
+# use loco_orm::prelude::*;
+#[model(table = "guide_legacy_notes")]
+pub struct LegacyNote {
+    pub id: Id<LegacyNote>,
+    pub body: String,
+    #[timestamp(created)]
+    pub created_on: Timestamp,
+    #[timestamp(updated)]
+    pub legacy_updated_at: Timestamp,
+}
+```
+
+#### Optimistic locking
+
+A `#[lock_version]` integer column (`Customer::lock_version` above) makes `update`,
+`delete` and `touch` conditional on the version the record was read with, and moves it
+up by one. A record somebody else wrote in the meantime is not overwritten: the call
+fails with `Error::Stale`.
+
+```rust
+# use loco_orm::{prelude::*, guide::bookstore::*};
+# async fn run(db: &Db, id: Id<Customer>) -> Result<()> {
+let mine = Customer::find(id, db).await?;
+let theirs = Customer::find(id, db).await?;
+
+mine.change().first_name("Ada").update(db).await?;       // version 0 -> 1
+let lost = theirs.change().first_name("Grace").update(db).await;
+assert!(matches!(lost, Err(Error::Stale { .. })));       // they hold version 0
+# Ok(()) }
+```
+
+Read the row again and retry, or give up; nothing is retried for you. The field has no
+setter on a changeset. `update_all` leaves the version alone, like Rails' counter
+helpers; call `.bump_lock_version()` on the changeset to move it the way
+`update_counters` does.
+
+#### Upsert
+
+`upsert` inserts a row, or does something else when it collides with a unique key.
+Name the unique columns with `on_conflict`, then say what a conflict does:
+`update_all()` (every column the row sets, except the key and `created_at`),
+`update(cols)`, `set(col, expr)` with `excluded(col)` for the proposed value, or
+`ignore()`:
+
+```rust
+# use loco_orm::{prelude::*, guide::bookstore::*};
+# async fn run(db: &Db, author: Id<Author>, supplier: Id<Supplier>) -> Result<()> {
+use loco_orm::excluded;
+
+let new_book = || Book::new().author_id(author).supplier_id(supplier)
+    .title("Dune").year_published(1965).isbn("9780441013593").price(Decimal::new(999, 2));
+
+// Insert, or overwrite the stored row with the same isbn.
+let book: Option<Book> = Book::upsert(new_book())
+    .on_conflict(Book::isbn)
+    .update_all()
+    .returning(db)
+    .await?;
+
+// Only these columns; a computed value from the stored and the proposed one.
+Book::upsert(new_book())
+    .on_conflict(Book::isbn)
+    .set(Book::views, Book::views + excluded(Book::views))
+    .run(db)
+    .await?;
+
+// Keep the stored row.
+Book::upsert(new_book()).on_conflict(Book::isbn).ignore().run(db).await?;
+
+// Many rows need a transaction; equal isbns collapse into the last row.
+db.transaction(async |tx| {
+    Book::upsert_many([new_book(), new_book()])
+        .on_conflict(Book::isbn)
+        .update(Book::title)
+        .run(tx)
+        .await
+}).await?;
+# let _ = book;
+# Ok(()) }
+```
+
+`returning` gives `None` for a row a conflict skipped. `updated_at` moves only when a
+value the conflict writes changes (Rails does the same). The target is the columns of
+the unique index; a partial index adds `.target_where(cond)`. A conflict clause that is
+not given a body (`on_conflict(..).run(db)`) does not compile.
 
 ### 5.4 Delete
 

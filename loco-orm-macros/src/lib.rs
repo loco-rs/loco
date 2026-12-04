@@ -122,6 +122,22 @@ fn type_text(ty: &Type) -> String {
 
 /// The type is `Timestamp` (or the `DateTime<Utc>` it stands for), by its last path
 /// segment.
+fn is_naive_datetime(ty: &Type) -> bool {
+    let Type::Path(path) = ty else { return false };
+    path.path
+        .segments
+        .last()
+        .is_some_and(|last| last.ident == "NaiveDateTime" && last.arguments.is_empty())
+}
+
+fn is_integer(ty: &Type) -> bool {
+    let Type::Path(path) = ty else { return false };
+    path.path
+        .segments
+        .last()
+        .is_some_and(|last| last.ident == "i32" || last.ident == "i64")
+}
+
 fn is_timestamp(ty: &Type) -> bool {
     let Type::Path(path) = ty else { return false };
     let Some(last) = path.path.segments.last() else {
@@ -362,6 +378,13 @@ enum FieldKind {
     Morph(MorphInfo),
 }
 
+/// Which managed timestamp a field is (SPEC §2.3).
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Stamp {
+    Created,
+    Updated,
+}
+
 struct FieldInfo {
     ident: Ident,
     /// The type without `Option`.
@@ -373,6 +396,10 @@ struct FieldInfo {
     key_attr: bool,
     has_default: bool,
     managed: bool,
+    /// The managed timestamp this field is, when it is one.
+    stamp: Option<Stamp>,
+    /// Marked `#[lock_version]` (SPEC §6.5).
+    lock_version: bool,
     kind: FieldKind,
 }
 
@@ -453,6 +480,8 @@ fn parse_field(field: &mut syn::Field) -> Result<FieldInfo> {
     let mut key_attr = false;
     let mut has_default = false;
     let mut unmanaged = false;
+    let mut declared: Option<Stamp> = None;
+    let mut lock_version = false;
     let mut morph_attr = None;
     let mut kept = Vec::new();
     for attr in std::mem::take(&mut field.attrs) {
@@ -480,12 +509,22 @@ fn parse_field(field: &mut syn::Field) -> Result<FieldInfo> {
         } else if attr.path().is_ident("morph_to") {
             morph_attr = Some(attr);
         } else if attr.path().is_ident("timestamp") {
-            unmanaged = true;
-        } else if attr.path().is_ident("lock_version")
-            || attr.path().is_ident("soft_delete")
-            || attr.path().is_ident("validate")
-        {
-            // TODO(spec §6.5, §6.7, §6.8): lock_version, soft_delete, validate.
+            let which: Ident = attr.parse_args()?;
+            match which.to_string().as_str() {
+                "none" => unmanaged = true,
+                "created" => declared = Some(Stamp::Created),
+                "updated" => declared = Some(Stamp::Updated),
+                _ => {
+                    return Err(Error::new(
+                        which.span(),
+                        "expected `#[timestamp(created)]`, `#[timestamp(updated)]` or `#[timestamp(none)]`",
+                    ));
+                }
+            }
+        } else if attr.path().is_ident("lock_version") {
+            lock_version = true;
+        } else if attr.path().is_ident("soft_delete") || attr.path().is_ident("validate") {
+            // TODO(spec §6.7, §6.8): soft_delete, validate.
             return Err(Error::new(
                 attr.span(),
                 "this field attribute is not supported yet",
@@ -499,9 +538,44 @@ fn parse_field(field: &mut syn::Field) -> Result<FieldInfo> {
         Some(inner) => (inner.clone(), true),
         None => (field.ty.clone(), false),
     };
+    if unmanaged && declared.is_some() {
+        return Err(Error::new(
+            field.span(),
+            "`#[timestamp(none)]` and `#[timestamp(created|updated)]` exclude each other",
+        ));
+    }
+    if lock_version && (declared.is_some() || morph_attr.is_some()) {
+        return Err(Error::new(
+            field.span(),
+            "`#[lock_version]` cannot also be a timestamp or a `#[morph_to]`",
+        ));
+    }
+    if declared.is_some() && !(is_timestamp(&ty) || is_naive_datetime(&ty)) {
+        return Err(Error::new_spanned(
+            &field.ty,
+            "a managed timestamp must be `Timestamp` or `NaiveDateTime` (or an `Option` of one)",
+        ));
+    }
+    if lock_version && (nullable || !is_integer(&ty)) {
+        return Err(Error::new_spanned(
+            &field.ty,
+            "`#[lock_version]` needs a non-null integer field (`i32` or `i64`)",
+        ));
+    }
     let timestamp_name = name == "created_at" || name == "updated_at";
-    let managed = !unmanaged && timestamp_name && !nullable && is_timestamp(&ty);
-    if timestamp_name && !unmanaged && !managed {
+    let implicit =
+        !unmanaged && declared.is_none() && timestamp_name && !nullable && is_timestamp(&ty);
+    let stamp = declared.or_else(|| {
+        implicit.then(|| {
+            if name == "created_at" {
+                Stamp::Created
+            } else {
+                Stamp::Updated
+            }
+        })
+    });
+    let managed = stamp.is_some();
+    if timestamp_name && !unmanaged && declared.is_none() && !managed {
         // SPEC §2.3: only a `Timestamp` field of that name is managed. Any other
         // type would be written with the clock's timestamp, so it is refused.
         return Err(Error::new_spanned(
@@ -532,8 +606,10 @@ fn parse_field(field: &mut syn::Field) -> Result<FieldInfo> {
         column,
         key: key_attr || name == "id",
         key_attr,
-        has_default,
+        has_default: has_default || lock_version,
         managed,
+        stamp,
+        lock_version,
         kind,
     })
 }
@@ -575,6 +651,21 @@ fn model_impl(args: Tokens, input: Tokens) -> Result<Tokens> {
     let mut fields = Vec::new();
     for field in &mut named.named {
         fields.push(parse_field(field)?);
+    }
+    for (role, what) in [(Stamp::Created, "created"), (Stamp::Updated, "updated")] {
+        let mut claimed = fields.iter().filter(|f| f.stamp == Some(role));
+        if let (Some(_), Some(second)) = (claimed.next(), claimed.next()) {
+            return Err(Error::new(
+                second.ident.span(),
+                format!("two fields are the {what} timestamp; keep one, or mark the other `#[timestamp(none)]`"),
+            ));
+        }
+    }
+    if fields.iter().filter(|f| f.lock_version).count() > 1 {
+        return Err(Error::new(
+            item.ident.span(),
+            "a model has one `#[lock_version]` field",
+        ));
     }
 
     if args.view && args.keyless {
@@ -901,10 +992,10 @@ impl<'a> Generator<'a> {
             offset += field.width();
         }
 
-        let managed = |name: &str| {
+        let managed = |which: Stamp| {
             self.fields
                 .iter()
-                .find(|f| f.managed && f.ident == name)
+                .find(|f| f.stamp == Some(which))
                 .map_or_else(
                     || quote!(::core::option::Option::None),
                     |field| {
@@ -913,8 +1004,15 @@ impl<'a> Generator<'a> {
                     },
                 )
         };
-        let created_at = managed("created_at");
-        let updated_at = managed("updated_at");
+        let created_at = managed(Stamp::Created);
+        let updated_at = managed(Stamp::Updated);
+        let lock_version = self.fields.iter().find(|f| f.lock_version).map_or_else(
+            || quote!(::core::option::Option::None),
+            |field| {
+                let column = &field.column;
+                quote!(::core::option::Option::Some(#column))
+            },
+        );
 
         let keyed = self.key.map(|key| {
             let key_ident = &key.ident;
@@ -959,6 +1057,7 @@ impl<'a> Generator<'a> {
                 const COLUMNS: &'static [#p::ColumnInfo] = &[#(#infos,)*];
                 const CREATED_AT: ::core::option::Option<&'static str> = #created_at;
                 const UPDATED_AT: ::core::option::Option<&'static str> = #updated_at;
+                const LOCK_VERSION: ::core::option::Option<&'static str> = #lock_version;
 
                 type Write = #p::SingleStatement;
                 type Loaded<L: #p::LoadSet<Self>> = #loaded<L>;
@@ -1496,6 +1595,25 @@ impl<'a> Generator<'a> {
                 {
                     #p::InsertMany::__new(rows)
                 }
+
+                /// Insert one row, or on a unique-key conflict do something else:
+                /// `.on_conflict(cols)` then `.update_all()`, `.update(cols)`, `.set(..)`
+                /// or `.ignore()`, then `.run(db)` / `.returning(db)`.
+                pub fn upsert<N>(row: N) -> #p::Upsert<#model, #p::Single>
+                where
+                    N: #p::NewRow<#model>,
+                {
+                    #p::Upsert::__new([row])
+                }
+
+                /// `upsert` for many rows, in a transaction.
+                pub fn upsert_many<R>(rows: R) -> #p::Upsert<#model, #p::Bulk>
+                where
+                    R: ::core::iter::IntoIterator,
+                    R::Item: #p::NewRow<#model>,
+                {
+                    #p::Upsert::__new(rows)
+                }
             }
         });
         quote! {
@@ -1689,7 +1807,10 @@ impl<'a> Generator<'a> {
         let changes = &self.changes_trait;
         let mut setters = Vec::new();
         // A view's changeset has no setters: it cannot be written (SPEC §2.2).
-        let settable = self.fields.iter().filter(|f| self.writable && !f.key);
+        let settable = self
+            .fields
+            .iter()
+            .filter(|f| self.writable && !f.key && !f.lock_version);
         for field in settable {
             let ident = &field.ident;
             let ty = &field.ty;
@@ -1752,6 +1873,19 @@ impl<'a> Generator<'a> {
                 }
             }
         });
+        let bump = (self.writable && self.fields.iter().any(|f| f.lock_version)).then(|| {
+            quote! {
+                impl #changes<#p::ManyRows> {
+                    /// Also move the lock version up by one, as Rails' counter updates
+                    /// (`update_counters`, `increment_counter`) do; `update_all` leaves it
+                    /// alone otherwise.
+                    #[must_use]
+                    pub fn bump_lock_version(self) -> Self {
+                        Self(self.0.__bump_lock())
+                    }
+                }
+            }
+        });
         let update = (self.writable && self.key.is_some()).then(|| {
             quote! {
                 impl #changes<#p::OneRow> {
@@ -1782,6 +1916,8 @@ impl<'a> Generator<'a> {
             #update
 
             #update_all
+
+            #bump
         }
     }
 

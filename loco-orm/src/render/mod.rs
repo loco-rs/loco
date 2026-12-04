@@ -7,8 +7,8 @@ use sea_query::{QueryStatementBuilder, QueryStatementWriter};
 use sq::Alias;
 
 use crate::ast::{
-    BinOp, DeleteAst, FrameBound, FrameUnit, Func, InsertAst, LockStrength, LockWait, Node, Nulls,
-    SelectAst, SetOp, Statement, UpdateAst, WindowAst,
+    BinOp, ConflictAction, ConflictAst, DeleteAst, FrameBound, FrameUnit, Func, InsertAst,
+    LockStrength, LockWait, Node, Nulls, SelectAst, SetOp, Statement, UpdateAst, WindowAst,
 };
 use crate::error::Dialect;
 use crate::error::{Error, Result};
@@ -911,6 +911,33 @@ fn returning(columns: &[&'static str]) -> sq::ReturningClause {
     sq::Query::returning().columns(columns.iter().map(|c| Alias::new(*c)))
 }
 
+fn on_conflict(conflict: &ConflictAst, dialect: Dialect) -> Result<sq::OnConflict> {
+    let mut on = if conflict.target.is_empty() {
+        sq::OnConflict::new()
+    } else {
+        sq::OnConflict::columns(conflict.target.iter().map(|c| Alias::new(*c)))
+    };
+    if let Some(predicate) = &conflict.target_where {
+        on.target_and_where(expr(predicate, dialect)?);
+    }
+    match &conflict.action {
+        ConflictAction::Nothing => {
+            on.do_nothing();
+        }
+        ConflictAction::Update { sets, filter } => {
+            let mut values = Vec::with_capacity(sets.len());
+            for (column, value) in sets {
+                values.push((Alias::new(*column), expr(value, dialect)?));
+            }
+            on.values(values);
+            if let Some(filter) = filter {
+                on.action_and_where(expr(filter, dialect)?);
+            }
+        }
+    }
+    Ok(on)
+}
+
 /// Render an `INSERT … RETURNING`.
 pub fn insert(ast: &InsertAst, dialect: Dialect) -> Result<Statement> {
     let mut st = sq::InsertStatement::new();
@@ -928,8 +955,8 @@ pub fn insert(ast: &InsertAst, dialect: Dialect) -> Result<Statement> {
                 .map_err(|e| Error::Configuration(format!("cannot build INSERT: {e}")))?;
         }
     }
-    if ast.ignore_conflicts {
-        st.on_conflict(sq::OnConflict::new().do_nothing().to_owned());
+    if let Some(conflict) = &ast.conflict {
+        st.on_conflict(on_conflict(conflict, dialect)?);
     }
     if !ast.returning.is_empty() {
         st.returning(returning(&ast.returning));
@@ -1105,14 +1132,14 @@ mod tests {
             table: "posts",
             columns: vec!["title"],
             rows: vec![vec![Bind::Text("hi".into())]],
-            ignore_conflicts: false,
+            conflict: None,
             returning: vec!["id", "title"],
         };
         let empty = InsertAst {
             table: "posts",
             columns: vec![],
             rows: vec![],
-            ignore_conflicts: false,
+            conflict: None,
             returning: vec!["id"],
         };
         let many = InsertAst {
@@ -1122,7 +1149,7 @@ mod tests {
                 vec![Bind::Text("a".into()), Bind::I64(1)],
                 vec![Bind::Text("b".into()), Bind::I64(2)],
             ],
-            ignore_conflicts: true,
+            conflict: Some(crate::ast::ConflictAst::ignore()),
             returning: vec![],
         };
         for (dialect, expected) in [

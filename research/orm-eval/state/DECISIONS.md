@@ -365,6 +365,7 @@ Source: D61 (gaps are built), D67 (a gap not built is recorded with its reason),
     - `should_visit_datetime`: the recorded literal is the recording run's clock, against a DATE column.
     - `insert_manager` rows (partial column list, `DEFAULT VALUES`, `INSERT … SELECT`): the write side, outside this unit's files; still a real gap for a later unit.
 13. Harness changes outside `tests/arel` and the manifest, all needed by the ports: `loco-orm-conformance/src/sql.rs` (the two reasons, alias normalisation, common-table columns, unit tests), `src/oracle.rs` (the message listing the reasons), `PORTING.md`, `src/arel.rs` (shape models `Answer`, `Rate`, aliases) and `src/arel_schema.sql` (`currency_rates`, for the multiplication row; `product_id` is a harness join key because a query that reads two tables joins them). `loco-orm/src/write.rs` changed only where `JoinAst` gained `alias`.
+
 ## D80 — Model routing is strongly towards Sonnet (owner instruction, 2026-12-04)
 
 Measured over phases 0–2 (this session's transcripts): Opus 52% of output tokens, Fable 26%, Sonnet 22%. The owner ruled this wrong: the split must lean strongly to Sonnet. From now on:
@@ -385,6 +386,22 @@ Owner review: the Comparand API shape; six ui `.stderr` files (p1 x3, p7 x3) wer
 Compile-fail: `insert_inserts_null` has a ui case (`id(None)` on a NOT NULL key); manifest status left for the coordinator.
 
 Proposed divergences (coordinator decides, nothing reclassified): insert_inserts_false and insert_inserts_time (partial column list with literal text), insert_select, update_copies_limits and update_copies_order, update handles_limit_properly, the four contains/overlaps rows, sqlite defaults_limit_to_1, the two union/unionall rows, trueclass, datetime, the two table-alias '3' rows, and the three locking rows (`dialects = ["postgres"]` for the two PostgreSQL rows, divergence for the SQLite one).
+
+## D82 — Unit W2a: upsert, optimistic locking, touch, timestamp names
+
+Built in loco-orm (SPEC §2.3, §6.2, §6.5, guide basics §5.3). Owner review wanted on every choice below.
+
+1. **Upsert target is a typed column set.** `Book::upsert(row).on_conflict(Book::isbn)` or a tuple of up to five columns; `.target_where(cond)` names a partial index. No index name and no `ON CONSTRAINT`, so Rails' `unique_by: :index_name` becomes that index's columns. `ColumnSet<M>` ties the target to the model at compile time.
+2. **An upsert with no action does not compile.** Typestate `Pending -> Updating | Ignoring`; only those have `run` / `returning`. Action verbs: `update(cols)` (Rails `update_only`), `update_all()`, `set(col, expr)` with `excluded(col)`, `ignore()`, `filter(cond)` for `DO UPDATE ... WHERE`. Raw `on_duplicate` SQL is refused.
+3. **`Single` and `Bulk`.** `upsert` runs on any `Suits<M::Write>` executor and `returning` gives `Option<M>` (`None` when the conflict skipped the row); `upsert_many` needs `InTransaction`, like `insert_many`.
+4. **Rows with equal target values collapse, the last wins.** PostgreSQL refuses to touch a row twice in one statement; SQLite and Rails' MySQL take the last. Rails skips that test on PostgreSQL; we do the same thing everywhere.
+5. **`updated_at` moves only when a written value changes** (`CASE WHEN ... IS NOT DISTINCT FROM ... THEN updated_at ELSE now`), as Rails; an explicit `updated_at` in the row or a `set` wins. `update_all` leaves out the target, the key and `created_at`. An upsert with nothing to update is `DO NOTHING`.
+6. **Optimistic locking is `#[lock_version]`** on one non-null `i32`/`i64` field. `update`, `delete`, `touch` add `AND lock_version = loaded` and `update`/`touch` bump it; zero rows is `Error::Stale { model, key }` (same error whether the row changed or vanished). No changeset setter; the create shape may set it. A changeset with no changes sends nothing. `update_all` ignores the lock unless `.bump_lock_version()` (Rails `update_counters`). Upserts neither check nor bump it.
+7. **Not built, by choice:** a nullable or renamed lock column, `StaleObjectError#record` (the error names model and key), lock-version nil handling.
+8. **`touch` / `touch_columns(cols)`** write one `UPDATE` with the clock, no validations or hooks, and return the row as stored. A model with no update timestamp sends nothing and returns the record. `touch_columns` takes a column or a tuple of up to five and refuses non-timestamp columns at compile time.
+9. **Timestamp roles are explicit:** `#[timestamp(created)]` / `#[timestamp(updated)]` on a `Timestamp` or `NaiveDateTime` field (an `Option` too). `created_on` / `updated_on` are not guessed, unlike Rails. Two claimants for a role, a lock with a timestamp role, or a non-timestamp type are compile errors. A managed `NaiveDateTime` is written as the clock's UTC wall time. A managed timestamp has no setter whatever it is called.
+10. **Conformance.** New hand-written `ar::Person` (`#[lock_version]`, explicit timestamp roles) over `people`. Ported: locking_test 8 rows (`lock_existing`, `lock_destroy`, `lock_repeating`, `lock_new`, `lock_exception_record`, `lock_new_when_explicitly_passing_value`, `touch_existing_lock`, `touch_stale_object`); insert_all_test 6 `upsert_all` rows; timestamp_test 1 row (`touching_a_record_without_timestamps_is_unexceptional`). Left out inside ported rows, with comments: dirty-tracking asserts (`changed?`, `saved_changes`), `error.record`, an unsaved record's lock. `timestamp_test` rows on a volatile clock reading stay `known_gap("timestamp-volatile")` since a port would pass under `ORACLE_PERTURB`; loco-orm's own tests cover them.
+11. **GAPS-PP.md** rows `optimistic-lock-version`, `touch`, `timestamp-alias-column`, `upsert` are replaced by `lock-version-residual`, `touch-relation`, `timestamp-volatile`, `upsert-index-name`. Still open: `belongs_to touch:`, `touch_later`, `no_touching`, counter rows, `unique_by` by index name or expression, `on_duplicate`, nil-key upserts.
 
 ## D83 — Rulings on the last Arel rows (coordinator review of D81's proposals)
 

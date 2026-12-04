@@ -1,0 +1,18 @@
+warning: unreachable statement
+  --> tests/ui/w2a_lock_version_setter.rs:14:5
+   |
+13 |     let doc: Doc = todo!();
+   |                    ------- any code following this expression is unreachable
+14 |     let _ = doc.change().lock_version(5);
+   |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ unreachable statement
+   |
+   = note: `#[warn(unreachable_code)]` (part of `#[warn(unused)]`) on by default
+
+error[E0599]: no method named `lock_version` found for struct `DocChanges<T>` in the current scope
+  --> tests/ui/w2a_lock_version_setter.rs:14:26
+   |
+ 3 | #[model]
+   | -------- method `lock_version` not found for this struct
+...
+14 |     let _ = doc.change().lock_version(5);
+   |                          ^^^^^^^^^^^^ method not found in `DocChanges<OneRow>`

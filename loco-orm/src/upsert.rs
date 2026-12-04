@@ -1,0 +1,440 @@
+//! `INSERT … ON CONFLICT (target) DO UPDATE` (SPEC §6.2, §6.4): `Post::upsert(row)` and
+//! `Post::upsert_many(rows)`, then the unique columns, then what a conflict does.
+//!
+//! ```ignore
+//! // update every column the rows set, except the conflict target and the key
+//! Book::upsert_many(rows).on_conflict((Book::author_id, Book::name)).update_all().run(&tx).await?;
+//! // or name the columns, or compute them from the stored and the proposed value
+//! Counter::upsert(row).on_conflict(Counter::name).set(Counter::hits, Counter::hits + excluded(Counter::hits)).run(&db).await?;
+//! ```
+//!
+//! The conflict target is a typed set of columns; Rails' `unique_by:` names the index
+//! and looks its columns up, here the columns are named directly (a partial index adds
+//! `.target_where(..)`). Rails' rule for `updated_at` holds: it moves only when a value
+//! the conflict writes changes.
+
+use std::collections::HashSet;
+use std::fmt::Write as _;
+use std::marker::PhantomData;
+
+use crate::ast::{BinOp, ConflictAction, ConflictAst, InsertAst, Node};
+use crate::error::Result;
+use crate::exec::{Executor, InTransaction, Suits};
+use crate::expr::{AssignExpr, Expr, IntoCond, Operand};
+use crate::model::{Column, Model, Writable};
+use crate::scope::Within;
+use crate::types::{Bind, NotNull, Nullable, Timestamp};
+use crate::write::{bind_limit, column_names, plan_statements, stamp_bind, NewRow};
+
+type Tag<T> = PhantomData<fn() -> T>;
+
+/// A list of columns of `M`: one column, or a tuple of up to five.
+#[diagnostic::on_unimplemented(
+    message = "`{Self}` is not a column, or a tuple of columns, of `{M}`",
+    label = "expected `{M}::column` or `({M}::a, {M}::b)`"
+)]
+pub trait ColumnSet<M: Model> {
+    /// The column names, in the order given.
+    #[doc(hidden)]
+    fn __names(&self) -> Vec<&'static str>;
+}
+
+impl<M: Model, C: Column<Model = M>> ColumnSet<M> for C {
+    fn __names(&self) -> Vec<&'static str> {
+        vec![C::NAME]
+    }
+}
+
+macro_rules! column_tuples {
+    ($(($($c:ident),+)),+ $(,)?) => {$(
+        impl<M: Model, $($c: Column<Model = M>),+> ColumnSet<M> for ($($c,)+) {
+            fn __names(&self) -> Vec<&'static str> {
+                vec![$($c::NAME),+]
+            }
+        }
+    )+};
+}
+column_tuples!((A), (A, B), (A, B, C), (A, B, C, D), (A, B, C, D, E));
+
+/// The value an upsert proposed for `column`: `excluded.column`. Only meaningful inside
+/// [`UpsertOn::set`], [`UpsertOn::filter`].
+#[must_use]
+pub fn excluded<C: Column>(column: C) -> Expr<C::Model, C::Type, C::Null> {
+    let _ = column;
+    Expr::from_node(Node::column("excluded", C::NAME))
+}
+
+/// Cardinality: one row (`Post::upsert`); runs on any executor and returns an `Option`.
+#[derive(Clone, Copy, Debug)]
+pub struct Single(());
+/// Cardinality: many rows (`Post::upsert_many`); runs in a transaction.
+#[derive(Clone, Copy, Debug)]
+pub struct Bulk(());
+
+/// State: what a conflict does is not chosen yet.
+#[derive(Clone, Copy, Debug)]
+pub struct Pending(());
+/// State: a conflict updates (`update`, `update_all` or `set` was called).
+#[derive(Clone, Copy, Debug)]
+pub struct Updating(());
+/// State: a conflict is skipped (`ignore`).
+#[derive(Clone, Copy, Debug)]
+pub struct Ignoring(());
+
+mod sealed {
+    pub trait Sealed {}
+    impl Sealed for super::Pending {}
+    impl Sealed for super::Updating {}
+    impl Sealed for super::Ignoring {}
+}
+
+/// A state that can still gain an update.
+pub trait CanUpdate: sealed::Sealed {}
+impl CanUpdate for Pending {}
+impl CanUpdate for Updating {}
+
+/// A state that can run.
+pub trait Ready: sealed::Sealed {}
+impl Ready for Updating {}
+impl Ready for Ignoring {}
+
+/// Rows to upsert, from `Post::upsert(row)` / `Post::upsert_many(rows)`. Name the unique
+/// columns with [`on_conflict`](Self::on_conflict).
+#[must_use = "an upsert does nothing until `.run(db)` or `.returning(db)` is awaited"]
+pub struct Upsert<M, R> {
+    rows: Vec<Vec<(&'static str, Bind)>>,
+    _marker: Tag<(M, R)>,
+}
+
+impl<M: Writable, R> Upsert<M, R> {
+    #[doc(hidden)]
+    pub fn __new<I>(rows: I) -> Self
+    where
+        I: IntoIterator,
+        I::Item: NewRow<M>,
+    {
+        Self {
+            rows: rows.into_iter().map(NewRow::__values).collect(),
+            _marker: PhantomData,
+        }
+    }
+
+    /// The columns of the unique index (or primary key) a conflict is decided by:
+    /// `.on_conflict(Book::isbn)` or `.on_conflict((Book::author_id, Book::name))`. The
+    /// order does not matter.
+    #[allow(clippy::needless_pass_by_value)]
+    pub fn on_conflict<C: ColumnSet<M>>(self, target: C) -> UpsertOn<M, Pending, R> {
+        UpsertOn {
+            rows: self.rows,
+            target: target.__names(),
+            target_where: None,
+            copy: Vec::new(),
+            all: false,
+            sets: Vec::new(),
+            filter: None,
+            _marker: PhantomData,
+        }
+    }
+}
+
+/// An upsert with its conflict target; `S` says what a conflict does.
+#[must_use = "an upsert does nothing until `.run(db)` or `.returning(db)` is awaited"]
+pub struct UpsertOn<M, S, R> {
+    rows: Vec<Vec<(&'static str, Bind)>>,
+    target: Vec<&'static str>,
+    target_where: Option<Node>,
+    copy: Vec<&'static str>,
+    all: bool,
+    sets: Vec<(&'static str, Node)>,
+    filter: Option<Node>,
+    _marker: Tag<(M, S, R)>,
+}
+
+impl<M: Writable, S, R> UpsertOn<M, S, R> {
+    fn into_state<T>(self) -> UpsertOn<M, T, R> {
+        UpsertOn {
+            rows: self.rows,
+            target: self.target,
+            target_where: self.target_where,
+            copy: self.copy,
+            all: self.all,
+            sets: self.sets,
+            filter: self.filter,
+            _marker: PhantomData,
+        }
+    }
+
+    /// The predicate of a partial unique index: the conflict only applies to rows it
+    /// holds for (`ON CONFLICT (cols) WHERE cond`).
+    pub fn target_where<W, I>(mut self, cond: W) -> Self
+    where
+        W: IntoCond<M, I>,
+    {
+        self.target_where = Some(cond.into_cond_node());
+        self
+    }
+}
+
+impl<M: Writable, S: CanUpdate, R> UpsertOn<M, S, R> {
+    /// On a conflict set these columns to the proposed values (`col = excluded.col`)
+    /// and no others (Rails `update_only:`).
+    #[allow(clippy::needless_pass_by_value)]
+    pub fn update<C: ColumnSet<M>>(mut self, columns: C) -> UpsertOn<M, Updating, R> {
+        for name in columns.__names() {
+            if !self.copy.contains(&name) {
+                self.copy.push(name);
+            }
+        }
+        self.into_state()
+    }
+
+    /// On a conflict set every column the rows set to its proposed value, except the
+    /// conflict target, the key and `created_at` (Rails' default for `upsert_all`).
+    pub fn update_all(mut self) -> UpsertOn<M, Updating, R> {
+        self.all = true;
+        self.into_state()
+    }
+
+    /// On a conflict set `column` to an expression, which may read the stored row
+    /// (`Counter::hits`) and the proposed one ([`excluded`]). A later call for the same
+    /// column replaces the earlier.
+    pub fn set<C, V, I>(mut self, column: C, value: V) -> UpsertOn<M, Updating, R>
+    where
+        C: Column<Model = M>,
+        V: Operand<C, C::Type, Null = NotNull>,
+        V::Out: Within<M, I>,
+    {
+        let _ = column;
+        self.sets.retain(|(name, _)| *name != C::NAME);
+        self.sets.push((C::NAME, value.operand_node().0));
+        self.into_state()
+    }
+
+    /// On a conflict set a nullable `column` to an expression, a value or `None`.
+    pub fn set_nullable<C, V, W, I>(mut self, column: C, value: V) -> UpsertOn<M, Updating, R>
+    where
+        C: Column<Model = M, Null = Nullable>,
+        V: AssignExpr<C, W>,
+        V::Out: Within<M, I>,
+    {
+        let _ = column;
+        self.sets.retain(|(name, _)| *name != C::NAME);
+        self.sets.push((C::NAME, value.assign_node()));
+        self.into_state()
+    }
+}
+
+impl<M: Writable, R> UpsertOn<M, Pending, R> {
+    /// On a conflict keep the stored row (`DO NOTHING`).
+    pub fn ignore(self) -> UpsertOn<M, Ignoring, R> {
+        self.into_state()
+    }
+}
+
+impl<M: Writable, R> UpsertOn<M, Updating, R> {
+    /// Only update the stored row when the condition holds (`DO UPDATE … WHERE`); it
+    /// may read the stored row and [`excluded`]. A row it rejects is left as it is.
+    pub fn filter<W, I>(mut self, cond: W) -> Self
+    where
+        W: IntoCond<M, I>,
+    {
+        let node = cond.into_cond_node();
+        self.filter = Some(match self.filter.take() {
+            Some(earlier) => earlier.and(node),
+            None => node,
+        });
+        self
+    }
+}
+
+/// The key a row is deduplicated by: its target values, when it sets all of them.
+fn target_key(row: &[(&'static str, Bind)], target: &[&'static str]) -> Option<String> {
+    let mut key = String::new();
+    for column in target {
+        let (_, bind) = row.iter().rev().find(|(name, _)| name == column)?;
+        let _ = write!(key, "{bind:?}\u{1f}");
+    }
+    Some(key)
+}
+
+impl<M: Writable, S: Ready, R> UpsertOn<M, S, R> {
+    /// Rows with the same target values collapse into the last of them (a database
+    /// refuses to touch one row twice in a statement).
+    fn deduplicated(
+        rows: Vec<Vec<(&'static str, Bind)>>,
+        target: &[&'static str],
+    ) -> Vec<Vec<(&'static str, Bind)>> {
+        let mut seen = HashSet::new();
+        let mut kept: Vec<_> = rows
+            .into_iter()
+            .rev()
+            .filter(|row| match target_key(row, target) {
+                Some(key) => seen.insert(key),
+                None => true,
+            })
+            .collect();
+        kept.reverse();
+        kept
+    }
+
+    /// The `ON CONFLICT` of a statement that inserts `columns`.
+    fn conflict(
+        &self,
+        columns: &[&'static str],
+        explicit_stamp: bool,
+        now: Timestamp,
+    ) -> ConflictAst {
+        let update_stamp = M::UPDATED_AT;
+        let mut copy: Vec<&'static str> = self.copy.clone();
+        if self.all {
+            for column in columns {
+                let info = M::COLUMNS.iter().find(|c| c.name == *column);
+                let keep = !self.target.contains(column)
+                    && !info.is_some_and(|c| c.primary_key)
+                    && Some(*column) != M::CREATED_AT
+                    && (Some(*column) != update_stamp || explicit_stamp)
+                    && !copy.contains(column);
+                if keep {
+                    copy.push(column);
+                }
+            }
+        }
+        let mut sets: Vec<(&'static str, Node)> = copy
+            .iter()
+            .filter(|name| !self.sets.iter().any(|(set, _)| set == *name))
+            .map(|name| (*name, Node::column("excluded", name)))
+            .collect();
+        sets.extend(self.sets.iter().cloned());
+        let action = if sets.is_empty() {
+            // `ignore`, or nothing is left to write once the target and the key are set aside.
+            ConflictAction::Nothing
+        } else {
+            // `updated_at` moves only when a value the conflict writes changes.
+            if let Some(stamp) = update_stamp
+                && !sets.iter().any(|(name, _)| *name == stamp)
+            {
+                let unchanged = sets
+                    .iter()
+                    .map(|(name, value)| Node::Distinct {
+                        left: Box::new(Node::column(M::TABLE, name)),
+                        right: Box::new(value.clone()),
+                        negated: true,
+                    })
+                    .reduce(|a, b| a.binary(BinOp::And, b));
+                if let Some(unchanged) = unchanged {
+                    sets.push((
+                        stamp,
+                        Node::Case {
+                            operand: None,
+                            arms: vec![(unchanged, Node::column(M::TABLE, stamp))],
+                            otherwise: Some(Box::new(Node::Bind(stamp_bind::<M>(stamp, now)))),
+                        },
+                    ));
+                }
+            }
+            ConflictAction::Update {
+                sets,
+                filter: self.filter.clone(),
+            }
+        };
+        ConflictAst {
+            target: self.target.clone(),
+            target_where: self.target_where.clone(),
+            action,
+        }
+    }
+
+    fn statements(
+        self,
+        now: Timestamp,
+        limit: usize,
+        returning: &[&'static str],
+    ) -> Vec<InsertAst> {
+        let rows = Self::deduplicated(self.rows.clone(), &self.target);
+        plan_statements::<M>(rows, now, limit, returning, &|columns, explicit| {
+            Some(self.conflict(columns, explicit, now))
+        })
+    }
+}
+
+impl<M: Writable, S: Ready> UpsertOn<M, S, Bulk> {
+    /// Send the rows and return how many were inserted or updated. No rows, no
+    /// statement. Several statements may be needed (the bind limit), so a transaction
+    /// is required.
+    ///
+    /// # Errors
+    /// Any database error; a target with no unique index behind it is one.
+    pub async fn run<E>(self, db: &E) -> Result<u64>
+    where
+        E: InTransaction + Suits<M::Write>,
+    {
+        let dialect = db.dialect();
+        let mut written = 0;
+        for ast in self.statements(db.now(), bind_limit(dialect), &[]) {
+            written += db.__execute(crate::render::insert(&ast, dialect)?).await?;
+        }
+        Ok(written)
+    }
+
+    /// Send the rows and return the rows the database stored, in input order. A row a
+    /// conflict skipped (`ignore`, or a `filter` that rejected it) is absent.
+    ///
+    /// # Errors
+    /// Any database error.
+    pub async fn returning<E>(self, db: &E) -> Result<Vec<M>>
+    where
+        E: InTransaction + Suits<M::Write>,
+    {
+        let dialect = db.dialect();
+        let columns = column_names::<M>();
+        let mut stored = Vec::new();
+        for ast in self.statements(db.now(), bind_limit(dialect), &columns) {
+            for row in db.__fetch(crate::render::insert(&ast, dialect)?).await? {
+                stored.push(M::__from_row(&row, 0)?);
+            }
+        }
+        Ok(stored)
+    }
+}
+
+impl<M: Writable, S: Ready> UpsertOn<M, S, Single> {
+    /// Send the row and return how many rows were inserted or updated (0 or 1).
+    ///
+    /// # Errors
+    /// Any database error.
+    pub async fn run<E>(self, db: &E) -> Result<u64>
+    where
+        E: Executor + Suits<M::Write>,
+    {
+        let dialect = db.dialect();
+        let mut written = 0;
+        for ast in self.statements(db.now(), bind_limit(dialect), &[]) {
+            written += db.__execute(crate::render::insert(&ast, dialect)?).await?;
+        }
+        Ok(written)
+    }
+
+    /// Send the row and return it as stored, or `None` when a conflict skipped it
+    /// (`ignore`, or a `filter` that rejected it).
+    ///
+    /// # Errors
+    /// Any database error.
+    pub async fn returning<E>(self, db: &E) -> Result<Option<M>>
+    where
+        E: Executor + Suits<M::Write>,
+    {
+        let dialect = db.dialect();
+        let columns = column_names::<M>();
+        let mut stored = None;
+        for ast in self.statements(db.now(), bind_limit(dialect), &columns) {
+            if let Some(row) = db
+                .__fetch(crate::render::insert(&ast, dialect)?)
+                .await?
+                .first()
+            {
+                stored = Some(M::__from_row(row, 0)?);
+            }
+        }
+        Ok(stored)
+    }
+}
