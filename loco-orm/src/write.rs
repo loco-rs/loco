@@ -605,6 +605,31 @@ impl<M: Writable> InsertMany<M> {
     }
 }
 
+impl<M: Writable + Keyed> InsertMany<M> {
+    /// Insert the rows and return their keys, in input order (rows skipped by
+    /// `on_conflict_ignore` are absent): `INSERT … RETURNING "id"` and nothing else
+    /// (Rails `insert_all` answers the primary key by default).
+    ///
+    /// # Errors
+    /// Any database error; the surrounding transaction decides what is kept.
+    pub async fn returning_keys<E>(self, db: &E) -> Result<Vec<M::Key>>
+    where
+        E: InTransaction + Suits<M::Write>,
+    {
+        let dialect = db.dialect();
+        let mut keys = Vec::with_capacity(self.rows.len());
+        for ast in self.statements(db.now(), bind_limit(dialect), &[M::KEY_COLUMN])? {
+            for row in db.__fetch(crate::render::insert(&ast, dialect)?).await? {
+                match <M::Key as SqlType>::decode(&row, 0)? {
+                    Some(key) => keys.push(key),
+                    None => return Err(Error::NotFound { model: M::NAME }),
+                }
+            }
+        }
+        Ok(keys)
+    }
+}
+
 /// Changeset target: one stored record. `PostChanges<OneRow>` is what
 /// `post.change()` returns.
 pub struct OneRow(());
@@ -626,10 +651,20 @@ pub struct Changes<M, T> {
     target: Target<M>,
     bump_lock: bool,
     skip_validation: bool,
+    no_touch: bool,
     _target: PhantomData<fn() -> T>,
 }
 
 impl<M: Model, T> Changes<M, T> {
+    /// Leave every `#[timestamp(updated)]` column alone, and the parents a
+    /// `#[belongs_to(.., touch)]` would touch (Rails `save(touch: false)`).
+    #[doc(hidden)]
+    #[must_use]
+    pub const fn __no_touch(mut self) -> Self {
+        self.no_touch = true;
+        self
+    }
+
     /// Record `column = node`; a later call for the same column replaces the earlier.
     fn set(mut self, column: &'static str, node: Node) -> Self {
         self.sets.retain(|(name, _)| *name != column);
@@ -674,6 +709,7 @@ impl<M: Keyed + Writable> Changes<M, OneRow> {
             sets: Vec::new(),
             bump_lock: false,
             skip_validation: false,
+            no_touch: false,
             target: Target::Record(record),
             _target: PhantomData,
         }
@@ -721,6 +757,7 @@ impl<M: Keyed + Writable> Changes<M, OneRow> {
             mut sets,
             target,
             skip_validation,
+            no_touch,
             ..
         } = self;
         let Target::Record(record) = target else {
@@ -752,12 +789,14 @@ impl<M: Keyed + Writable> Changes<M, OneRow> {
             settle::<M, E>(&record, Op::Update, db).await?;
             return Ok(record);
         }
-        for updated_at in M::UPDATED_AT.iter().copied() {
-            if !sets.iter().any(|(name, _)| *name == updated_at) {
-                sets.push((
-                    updated_at,
-                    Node::Bind(stamp_bind::<M>(updated_at, db.now())),
-                ));
+        if !no_touch {
+            for updated_at in M::UPDATED_AT.iter().copied() {
+                if !sets.iter().any(|(name, _)| *name == updated_at) {
+                    sets.push((
+                        updated_at,
+                        Node::Bind(stamp_bind::<M>(updated_at, db.now())),
+                    ));
+                }
             }
         }
         if let Some((column, current)) = lock_value(&record) {
@@ -776,7 +815,7 @@ impl<M: Keyed + Writable> Changes<M, OneRow> {
             None if M::LOCK_VERSION.is_some() => return Err(stale(&record)),
             _ => decode_returned::<M>(&rows)?,
         };
-        if M::TOUCHES {
+        if M::TOUCHES && !no_touch {
             stored.__touch_parents(Some(&record), db).await?;
         }
         if M::COUNTS {
@@ -810,6 +849,7 @@ impl<M: Writable> Changes<M, ManyRows> {
             sets: Vec::new(),
             bump_lock: false,
             skip_validation: false,
+            no_touch: false,
             target: Target::Query(Box::new(ast)),
             _target: PhantomData,
         }
@@ -825,6 +865,7 @@ impl<M: Writable> Changes<M, ManyRows> {
             mut sets,
             target,
             bump_lock,
+            no_touch,
             ..
         } = self;
         let Target::Query(query) = target else {
@@ -837,12 +878,14 @@ impl<M: Writable> Changes<M, ManyRows> {
         if sets.is_empty() || never {
             return Ok(0);
         }
-        for updated_at in M::UPDATED_AT.iter().copied() {
-            if !sets.iter().any(|(name, _)| *name == updated_at) {
-                sets.push((
-                    updated_at,
-                    Node::Bind(stamp_bind::<M>(updated_at, db.now())),
-                ));
+        if !no_touch {
+            for updated_at in M::UPDATED_AT.iter().copied() {
+                if !sets.iter().any(|(name, _)| *name == updated_at) {
+                    sets.push((
+                        updated_at,
+                        Node::Bind(stamp_bind::<M>(updated_at, db.now())),
+                    ));
+                }
             }
         }
         if bump_lock

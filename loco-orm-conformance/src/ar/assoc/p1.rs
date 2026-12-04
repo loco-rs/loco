@@ -34,3 +34,19 @@ pub struct StampedShip {
     pub updated_on: Option<NaiveDateTime>,
 }
 crate::ser_model!(StampedShip);
+
+/// `PostWithPrefetchedPk` (`post.rb`): `before_create` hands the row its key (123456).
+#[model(table = "posts", hooks)]
+pub struct PrefetchedPost {
+    pub id: Id<PrefetchedPost>,
+    pub title: String,
+    pub body: String,
+}
+crate::ser_model!(PrefetchedPost);
+
+impl Hooks for PrefetchedPost {
+    fn before_create(new: &mut Draft<'_, Self>) -> Result<()> {
+        new.set(Self::id, Id::<Self>::new(123_456));
+        Ok(())
+    }
+}

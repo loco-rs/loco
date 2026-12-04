@@ -168,8 +168,21 @@ fn constant(value: bool) -> sq::Expr {
     sq::Expr::cust(if value { "TRUE" } else { "FALSE" })
 }
 
+/// A table name as sea-query takes it: `schema.t` is the two parts `"schema"."t"`.
+fn table_ref(name: &str) -> sq::TableRef {
+    match name.split_once('.') {
+        Some((schema, table)) => sq::IntoTableRef::into_table_ref((Alias::new(schema), Alias::new(table))),
+        None => sq::IntoTableRef::into_table_ref(Alias::new(name)),
+    }
+}
+
 fn col(table: &str, column: &str) -> sq::Expr {
-    sq::Expr::col((Alias::new(table), Alias::new(column)))
+    match table.split_once('.') {
+        Some((schema, table)) => {
+            sq::Expr::col((Alias::new(schema), Alias::new(table), Alias::new(column)))
+        }
+        None => sq::Expr::col((Alias::new(table), Alias::new(column))),
+    }
 }
 
 fn binary(left: sq::Expr, op: sq::BinOper, right: sq::Expr) -> sq::Expr {
@@ -828,7 +841,7 @@ fn select_statement(ast: &SelectAst, dialect: Dialect) -> Result<sq::SelectState
         }
         None if ast.tableless => {}
         None => {
-            st.from(Alias::new(ast.table));
+            st.from(table_ref(ast.table));
         }
     }
     for join in &ast.joins {
@@ -839,8 +852,8 @@ fn select_statement(ast: &SelectAst, dialect: Dialect) -> Result<sq::SelectState
         };
         let on = sq::Condition::all().add(expr(&join.on, dialect)?);
         match join.alias {
-            Some(alias) => st.join_as(kind, Alias::new(join.table), Alias::new(alias), on),
-            None => st.join(kind, Alias::new(join.table), on),
+            Some(alias) => st.join_as(kind, table_ref(join.table), Alias::new(alias), on),
+            None => st.join(kind, table_ref(join.table), on),
         };
     }
     if let Some(filter) = &ast.filter {
@@ -952,7 +965,7 @@ fn on_conflict(conflict: &ConflictAst, dialect: Dialect) -> Result<sq::OnConflic
 /// Render an `INSERT … RETURNING`.
 pub fn insert(ast: &InsertAst, dialect: Dialect) -> Result<Statement> {
     let mut st = sq::InsertStatement::new();
-    st.into_table(Alias::new(ast.table));
+    st.into_table(table_ref(ast.table));
     if ast.columns.is_empty() {
         st.or_default_values();
     } else {
@@ -986,7 +999,7 @@ pub fn insert(ast: &InsertAst, dialect: Dialect) -> Result<Statement> {
 /// Render an `UPDATE`.
 pub fn update(ast: &UpdateAst, dialect: Dialect) -> Result<Statement> {
     let mut st = sq::UpdateStatement::new();
-    st.table(Alias::new(ast.table));
+    st.table(table_ref(ast.table));
     for (column, value) in &ast.sets {
         st.value(Alias::new(*column), expr(value, dialect)?);
     }
@@ -1002,7 +1015,7 @@ pub fn update(ast: &UpdateAst, dialect: Dialect) -> Result<Statement> {
 /// Render a `DELETE`.
 pub fn delete(ast: &DeleteAst, dialect: Dialect) -> Result<Statement> {
     let mut st = sq::DeleteStatement::new();
-    st.from_table(Alias::new(ast.table));
+    st.from_table(table_ref(ast.table));
     if let Some(filter) = &ast.filter {
         st.and_where(expr(filter, dialect)?);
     }

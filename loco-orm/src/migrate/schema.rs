@@ -2388,8 +2388,15 @@ fn check_ident(name: &str, limit: usize, errors: &mut Vec<String>) {
     }
 }
 
+/// A table name: `schema.t` is two identifiers, each against the limit.
+fn check_table_name(name: &str, limit: usize, errors: &mut Vec<String>) {
+    for part in name.split('.') {
+        check_ident(part, limit, errors);
+    }
+}
+
 fn check_table(def: &TableDef, limit: usize, errors: &mut Vec<String>) {
-    check_ident(&def.name, limit, errors);
+    check_table_name(&def.name, limit, errors);
     for column in &def.columns {
         check_ident(&column.name, limit, errors);
     }
@@ -2402,6 +2409,7 @@ fn check_table(def: &TableDef, limit: usize, errors: &mut Vec<String>) {
 /// the dialect's own (`catalog::identifier_limit`) when the step is resolved.
 pub(super) fn validate(step: &DdlOp, limit: usize, errors: &mut Vec<String>) {
     let check_ident = |name: &str, errors: &mut Vec<String>| check_ident(name, limit, errors);
+    let check_name = |name: &str, errors: &mut Vec<String>| check_table_name(name, limit, errors);
     match step {
         DdlOp::CreateTable { def, indexes } | DdlOp::Rebuild { def, indexes, .. } => {
             check_table(def, limit, errors);
@@ -2413,18 +2421,18 @@ pub(super) fn validate(step: &DdlOp, limit: usize, errors: &mut Vec<String>) {
             check_ident(from, errors);
             check_ident(&to.name, errors);
         }
-        DdlOp::DropTable { name }
-        | DdlOp::CreateEnum { name, .. }
+        DdlOp::DropTable { name } => check_name(name, errors),
+        DdlOp::CreateEnum { name, .. }
         | DdlOp::DropEnum { name }
         | DdlOp::AddEnumValue { name, .. }
         | DdlOp::CreateView { name, .. }
         | DdlOp::DropView { name } => check_ident(name, errors),
         DdlOp::RenameTable { from, to } => {
-            check_ident(from, errors);
-            check_ident(to, errors);
+            check_name(from, errors);
+            check_name(to, errors);
         }
         DdlOp::AddColumn { table, column } | DdlOp::ChangeColumn { table, column } => {
-            check_ident(table, errors);
+            check_name(table, errors);
             check_ident(&column.name, errors);
         }
         DdlOp::RemoveColumn { table, name } => {

@@ -2420,6 +2420,18 @@ impl<'a> Generator<'a> {
                 }
             }
         });
+        let no_touch = self.writable.then(|| {
+            quote! {
+                impl<T> #changes<T> {
+                    /// Do not move `updated_at` (nor touch the parents) with this write
+                    /// (Rails `save(touch: false)`).
+                    #[must_use]
+                    pub fn no_touch(self) -> Self {
+                        Self(self.0.__no_touch())
+                    }
+                }
+            }
+        });
         let update = (self.writable && self.key.is_some()).then(|| {
             quote! {
                 impl #changes<#p::OneRow> {
@@ -2460,6 +2472,7 @@ impl<'a> Generator<'a> {
             }
 
             #update
+            #no_touch
 
             #update_all
 

@@ -61,6 +61,37 @@ async fn insert_all__test_insert_all() {
     check("L62", &(after - before));
 }
 
+/// The name of a column, as the result's `columns` lists it.
+fn column_name<C: Column>(_column: C) -> &'static str {
+    C::NAME
+}
+
+#[tokio::test]
+async fn insert_all__test_insert_all_returns_primary_key_if_returning_is_supported() {
+    // `insert_all!` answers the key by default; `returning_keys` is that answer.
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let keys = Book::insert_many([book("Rework")]).returning_keys(&tx).await;
+    let columns = keys.map(|keys| vec![column_name(Book::id); keys.len().min(1)]
+        .into_iter()
+        .map(|name| name.to_string())
+        .collect::<Vec<_>>());
+    check("L105", &columns);
+}
+
+#[tokio::test]
+async fn insert_all__test_insert_all_returns_nothing_if_returning_is_false() {
+    // `run` selects nothing back: no `RETURNING`, only the count.
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let inserted = Book::insert_many([book("Rework")]).run(&tx).await;
+    let columns = inserted.map(|count| {
+        assert_eq!(count, 1);
+        Vec::<String>::new()
+    });
+    check("L119", &columns);
+}
+
 #[tokio::test]
 async fn insert_all__test_insert_all_raises_on_duplicate_records() {
     let cx = Cx::new(FIXTURES).await;
