@@ -13,6 +13,18 @@ pub enum Dialect {
 /// Result alias used across the crate.
 pub type Result<T, E = Error> = std::result::Result<T, E>;
 
+/// What a write did to a row, as the hooks see it (and [`Error::Aborted`] names it).
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+#[non_exhaustive]
+pub enum Op {
+    /// `INSERT`.
+    Create,
+    /// `UPDATE`.
+    Update,
+    /// `DELETE`.
+    Delete,
+}
+
 /// Who raised a statement timeout (D21).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 #[non_exhaustive]
@@ -147,6 +159,9 @@ pub enum Error {
     MultipleRows { model: &'static str },
     /// Optimistic lock failure.
     Stale { model: &'static str, key: String },
+    /// A `before_*` hook stopped the write (Rails `throw :abort`: `save` answers false,
+    /// `save!` raises `RecordNotSaved`). No statement was sent.
+    Aborted { model: &'static str, operation: Op },
     /// Validation failed before any statement was sent.
     Validation(ValidationErrors),
     /// A stored value could not be decoded into the declared Rust type.
@@ -270,6 +285,7 @@ impl Error {
             Self::NotFound { .. } => "not_found",
             Self::MultipleRows { .. } => "multiple_rows",
             Self::Stale { .. } => "stale",
+            Self::Aborted { .. } => "aborted",
             Self::Validation(_) => "validation",
             Self::Decode { .. } => "decode",
             Self::UniqueViolation(_) => "unique_violation",
@@ -330,6 +346,9 @@ impl fmt::Display for Error {
             Self::NotFound { model } => write!(f, "{model}: record not found"),
             Self::MultipleRows { model } => write!(f, "{model}: more than one row matched"),
             Self::Stale { model, key } => write!(f, "{model} {key}: stale record"),
+            Self::Aborted { model, operation } => {
+                write!(f, "{model}: a before hook stopped the {operation:?}")
+            }
             Self::Validation(errors) => write!(f, "validation failed: {errors}"),
             Self::Decode {
                 model,

@@ -1653,25 +1653,47 @@ pub trait Hooks: Record {
     fn before_delete(&self) -> Result<()> { Ok(()) }
     fn after_write<E: Executor>(&self, op: Op, db: &E) -> impl Future<Output = Result<()>> + Send { async { Ok(()) } }
     fn after_commit(&self, op: Op) {}
+    fn after_rollback(&self, op: Op) {}
 }
 pub enum Op { Create, Update, Delete }
+impl<M: Model> Draft<'_, M> {
+    pub fn record(&self) -> Option<&M>;                      // the stored row (update); None while creating
+    pub fn is_set<C: Column<Model = M>>(&self, c: C) -> bool;
+    pub fn get<C: Column<Model = M>>(&self, c: C) -> Option<C::Type>;  // None: not set, NULL, or an expression
+    pub fn set<C: Column<Model = M>>(&mut self, c: C, v: impl Into<C::Type>);
+    pub fn clear<C: Column<Model = M, Null = Nullable>>(&mut self, c: C);
+}
+impl Error { pub const fn aborted<M: Model>(op: Op) -> Error; }   // Error::Aborted { model, operation }, label "aborted"
 ```
 
+- `#[model(hooks)]` requires `impl Hooks for M` (a missing impl is a compile error)
+  and makes the model's `Write` `MultiStatement`: a hooked model writes only through a
+  `Transaction` or `Savepoint`. That is the typed answer to "an `after_write` error
+  rolls back": the statement has run, and only a transaction can take it back.
 - `before_*` are synchronous and see a `Draft` (typed `get(column)` / `set(column,
-  value)`); they normalise or reject. They run before validation. A `before_*`
-  returning `Err(e)` halts the write: no validation, no statement, and the call
-  returns `e` unchanged (Rails `throw :abort`, D68.20).
-- `after_write` runs on the same executor, after the statement, before `create`/
-  `update`/`delete` returns; an error fails the call (and, in a transaction, is the
-  caller's reason to roll back).
+  value)`); they normalise or reject. `before_update` runs before the comparison, so it
+  also runs when nothing differs. A `before_*` returning `Err(e)` halts the write: no
+  statement, and the call returns `e` unchanged. `Error::aborted::<M>(op)` is the typed
+  halt (Rails `throw :abort`: `save!` raising `RecordNotSaved`, `destroy!` raising
+  `RecordNotDestroyed`).
+- `after_write` runs on the same transaction, after the statement, before `create`/
+  `update`/`delete` returns; an error fails the call, so the block that holds the
+  transaction rolls back (Rails: an exception in `after_save`).
 - `after_commit` is queued on the enclosing transaction and runs after a successful
-  commit, in order; on a pool it runs immediately. It cannot fail the write.
-  `tx.after_commit(|| …)` queues an arbitrary closure the same way.
+  commit, in the order the writes were made; it cannot fail the write.
+  `tx.after_commit(|| ...)` queues an arbitrary closure the same way.
+- `after_rollback` runs for every queued write when the write was undone: the
+  transaction rolled back or failed to commit (callbacks run after the ROLLBACK, in
+  write order), or a savepoint around the write rolled back (they run when the
+  savepoint rolls back and the queued `after_commit` of those writes is dropped). It is
+  not run for a guard dropped without `commit`/`rollback`, whose rollback the driver
+  sends on its own.
+- `insert_only` on a hooked model reads the row back (hooks see the stored row).
 - Bulk operations (`insert_many`, `upsert*`, `update_all`, `delete_all`,
-  `insert_into`) run no hooks.
+  `insert_into`) and `touch` run no hooks.
 
 Rails has 19 callback points with halting chains and conditional options; Loco has
-five functions on one trait, because every extra point is a place where a write
+six functions on one trait, because every extra point is a place where a write
 does something its call site does not show.
 
 ---

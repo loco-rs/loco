@@ -636,14 +636,13 @@ handle `Error::UniqueViolation`.
 
 ## 7. Hooks
 
-Rails callbacks become five functions on one trait, opted into with
+Rails callbacks become six functions on one trait, opted into with
 `#[model(hooks)]`:
 
-> Not yet implemented — planned (deferred: model-hooks).
-```rust,ignore
+```rust
 use loco_orm::prelude::*;
 
-#[model(hooks)]
+#[model(table = "guide_subscribers", hooks)]
 pub struct Subscriber {
     pub id: Id<Subscriber>,
     pub email: String,
@@ -652,9 +651,15 @@ pub struct Subscriber {
 }
 
 impl Hooks for Subscriber {
+    // Normalise or reject; `Err` halts the write (Rails `throw :abort`).
     fn before_create(new: &mut Draft<'_, Self>) -> Result<()> {
-        let email = new.get(Subscriber::email).trim().to_lowercase();
-        new.set(Subscriber::email, email);
+        let Some(email) = new.get(Subscriber::email) else {
+            return Ok(());
+        };
+        if email.trim().is_empty() {
+            return Err(Error::aborted::<Self>(Op::Create));
+        }
+        new.set(Subscriber::email, email.trim().to_lowercase());
         Ok(())
     }
 
@@ -664,12 +669,28 @@ impl Hooks for Subscriber {
         }
     }
 }
+
+# async fn run(db: &Db) -> Result<()> {
+// A model with hooks writes inside a transaction, so that a failing hook can take
+// the write back.
+let subscriber = db
+    .transaction(async |tx| Subscriber::new().email("  Ann@Example.test ").create(tx).await)
+    .await?;
+assert_eq!(subscriber.email, "ann@example.test");
+# Ok(()) }
 ```
 
-`before_create`, `before_update`, `before_delete` are synchronous and may reject;
-`after_write` is async and runs on the same executor; `after_commit` runs once the
-surrounding transaction has committed. Bulk operations (`insert_many`, `update_all`,
-`delete_all`, `upsert_many`) run no hooks.
+`before_create`, `before_update` and `before_delete` are synchronous and may reject:
+the error comes back from the call unchanged, no statement is sent, and
+`Error::aborted::<Self>(op)` is the typed "halted" error (`save!` raising
+`RecordNotSaved` in Rails; its label is `aborted`). `after_write` is async, runs on the
+same transaction after the statement, and an error from it fails the call, so the
+enclosing block rolls back. `after_commit` runs once the outermost transaction has
+committed, in the order the writes were made; `after_rollback` runs when the write was
+undone, whether the transaction rolled back, failed to commit, or a savepoint around
+the write rolled back (a savepoint that rolls back drops the `after_commit` of the
+writes inside it). Bulk operations (`insert_many`, `update_all`, `delete_all`,
+`upsert_many`) and `touch` run no hooks.
 
 ## 8. Migrations
 

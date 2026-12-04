@@ -6,9 +6,9 @@ use std::marker::PhantomData;
 use crate::ast::{BinOp, DeleteAst, InsertAst, Node, SelectAst, UpdateAst};
 use crate::error::Dialect;
 use crate::error::{Error, Result};
-use crate::exec::{Executor, InTransaction, Suits};
+use crate::exec::{Deferred, Executor, InTransaction, Suits};
 use crate::expr::{AssignExpr, Operand};
-use crate::model::{key_filter, Column, Keyed, Model, Morph, Writable};
+use crate::model::{key_filter, Column, Draft, Keyed, Model, Morph, Op, Writable};
 use crate::scope::Within;
 use crate::types::{Bind, LogicalType, NotNull, SqlType, Timestamp};
 
@@ -88,11 +88,14 @@ fn decode_returned<M: Model>(rows: &[crate::driver::Row]) -> Result<M> {
 /// `INSERT … RETURNING` one row. Columns that were not given are left to the
 /// database default; `created_at` and `updated_at` are set from the executor's clock.
 #[doc(hidden)]
-pub async fn insert<M, E>(given: Vec<(&'static str, Bind)>, db: &E) -> Result<M>
+pub async fn insert<M, E>(mut given: Vec<(&'static str, Bind)>, db: &E) -> Result<M>
 where
     M: Model,
     E: Executor + Suits<M::Write>,
 {
+    if M::HOOKED {
+        M::__before_create(&mut Draft::creating(&mut given))?;
+    }
     let (columns, binds) = stored_row::<M>(given, db.now());
     let ast = InsertAst {
         table: M::TABLE,
@@ -103,7 +106,25 @@ where
     };
     let statement = crate::render::insert(&ast, db.dialect())?;
     let rows = db.__fetch(statement).await?;
-    decode_returned::<M>(&rows)
+    let record = decode_returned::<M>(&rows)?;
+    settle::<M, E>(&record, Op::Create, db).await?;
+    Ok(record)
+}
+
+/// After a write's statement: the model's `after_write`, then what it wants done when the
+/// transaction ends. A model without hooks does nothing here.
+async fn settle<M: Model, E: Executor>(record: &M, op: Op, db: &E) -> Result<()> {
+    if !M::HOOKED {
+        return Ok(());
+    }
+    // Queued first: the statement has run, so a failing `after_write` still has the
+    // write undone with the transaction and `after_rollback` reports it.
+    let (committed, undone) = (record.clone(), record.clone());
+    db.__defer(Deferred::new(
+        move || committed.__after_commit(op),
+        move || undone.__after_rollback(op),
+    ));
+    record.__after_write(op, db).await
 }
 
 /// `INSERT` one row without `RETURNING`: the number of rows inserted.
@@ -113,6 +134,10 @@ where
     M: Model,
     E: Executor + Suits<M::Write>,
 {
+    // The hooks see the stored row, so a hooked model reads it back.
+    if M::HOOKED {
+        return insert::<M, E>(given, db).await.map(|_| 1);
+    }
     let (columns, binds) = stored_row::<M>(given, db.now());
     let ast = InsertAst {
         table: M::TABLE,
@@ -369,10 +394,15 @@ impl<M: Keyed + Writable> Changes<M, OneRow> {
     where
         E: Executor + Suits<M::Write>,
     {
-        let Self { sets, target, .. } = self;
+        let Self {
+            mut sets, target, ..
+        } = self;
         let Target::Record(record) = target else {
             return Err(Error::NotFound { model: M::NAME });
         };
+        if M::HOOKED {
+            M::__before_update(&mut Draft::updating(&record, &mut sets))?;
+        }
         let current = record.__binds();
         let mut sets: Vec<(&'static str, Node)> = sets
             .into_iter()
@@ -388,6 +418,9 @@ impl<M: Keyed + Writable> Changes<M, OneRow> {
             })
             .collect();
         if sets.is_empty() {
+            // Nothing differs: no statement, but the write still happened as far as
+            // the hooks are concerned (Rails runs the save callbacks too).
+            settle::<M, E>(&record, Op::Update, db).await?;
             return Ok(record);
         }
         if let Some(updated_at) = M::UPDATED_AT
@@ -410,10 +443,12 @@ impl<M: Keyed + Writable> Changes<M, OneRow> {
         };
         let statement = crate::render::update(&ast, db.dialect())?;
         let rows = db.__fetch(statement).await?;
-        match rows.first() {
-            None if M::LOCK_VERSION.is_some() => Err(stale(&record)),
-            _ => decode_returned::<M>(&rows),
-        }
+        let stored = match rows.first() {
+            None if M::LOCK_VERSION.is_some() => return Err(stale(&record)),
+            _ => decode_returned::<M>(&rows)?,
+        };
+        settle::<M, E>(&stored, Op::Update, db).await?;
+        Ok(stored)
     }
 }
 
@@ -558,6 +593,9 @@ const fn filtered(query: &SelectAst, operation: &'static str) -> Result<()> {
 }
 
 pub(crate) async fn delete_record<M: Keyed, E: Executor>(record: &M, db: &E) -> Result<()> {
+    if M::HOOKED {
+        record.__before_delete()?;
+    }
     let ast = DeleteAst {
         table: M::TABLE,
         filter: Some(record_filter(record)),
@@ -566,7 +604,7 @@ pub(crate) async fn delete_record<M: Keyed, E: Executor>(record: &M, db: &E) -> 
     match db.__execute(statement).await? {
         0 if M::LOCK_VERSION.is_some() => Err(stale(record)),
         0 => Err(Error::NotFound { model: M::NAME }),
-        _ => Ok(()),
+        _ => settle::<M, E>(record, Op::Delete, db).await,
     }
 }
 

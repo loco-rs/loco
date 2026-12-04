@@ -58,3 +58,90 @@ pub struct Person {
     pub updated_at: NaiveDateTime,
 }
 crate::ser_model!(Person);
+
+/// Whether a `HaltedDeveloper` after-callback ran (Rails' `after_save_called`).
+pub static HALTED_AFTER_CALLED: std::sync::atomic::AtomicBool =
+    std::sync::atomic::AtomicBool::new(false);
+
+/// `CallbackHaltedDeveloper` (`callbacks_test.rb:132`): `developers` with before hooks that halt.
+///
+/// Rails flags a *record* (`cancel_before_create = true`) and the flag is instance state; a
+/// hook is a function of the row, so the flag is the value `"cancel"` in `first_name`: a
+/// write that sets it (or a stored row that has it, for a delete) is halted. The
+/// `after_*_called` readers are [`HALTED_AFTER_CALLED`].
+#[model(table = "developers", hooks)]
+pub struct HaltedDeveloper {
+    pub id: Id<HaltedDeveloper>,
+    pub name: Option<String>,
+    pub first_name: Option<String>,
+    #[column(default)]
+    pub salary: Option<i32>,
+    pub firm_id: Option<i64>,
+    pub mentor_id: Option<i32>,
+    pub legacy_created_at: Option<NaiveDateTime>,
+    pub legacy_updated_at: Option<NaiveDateTime>,
+    pub legacy_created_on: Option<NaiveDateTime>,
+    pub legacy_updated_on: Option<NaiveDateTime>,
+}
+crate::ser_model!(HaltedDeveloper);
+
+impl Hooks for HaltedDeveloper {
+    fn before_create(new: &mut Draft<'_, Self>) -> Result<()> {
+        if new.get(Self::first_name).as_deref() == Some("cancel") {
+            return Err(Error::aborted::<Self>(Op::Create));
+        }
+        Ok(())
+    }
+
+    fn before_update(changes: &mut Draft<'_, Self>) -> Result<()> {
+        if changes.get(Self::first_name).as_deref() == Some("cancel") {
+            return Err(Error::aborted::<Self>(Op::Update));
+        }
+        Ok(())
+    }
+
+    fn before_delete(&self) -> Result<()> {
+        if self.first_name.as_deref() == Some("cancel") {
+            return Err(Error::aborted::<Self>(Op::Delete));
+        }
+        Ok(())
+    }
+
+    #[allow(clippy::unused_async_trait_impl)]
+    async fn after_write<E: Executor>(&self, _op: Op, _db: &E) -> Result<()> {
+        HALTED_AFTER_CALLED.store(true, std::sync::atomic::Ordering::SeqCst);
+        Ok(())
+    }
+}
+
+/// `DeveloperWithCanceledCallbacks` (`callbacks_test.rb:72`): `before_save` and
+/// `before_destroy` always `throw(:abort)`.
+#[model(table = "developers", hooks)]
+pub struct CanceledDeveloper {
+    pub id: Id<CanceledDeveloper>,
+    pub name: Option<String>,
+    pub first_name: Option<String>,
+    #[column(default)]
+    pub salary: Option<i32>,
+    pub firm_id: Option<i64>,
+    pub mentor_id: Option<i32>,
+    pub legacy_created_at: Option<NaiveDateTime>,
+    pub legacy_updated_at: Option<NaiveDateTime>,
+    pub legacy_created_on: Option<NaiveDateTime>,
+    pub legacy_updated_on: Option<NaiveDateTime>,
+}
+crate::ser_model!(CanceledDeveloper);
+
+impl Hooks for CanceledDeveloper {
+    fn before_create(_new: &mut Draft<'_, Self>) -> Result<()> {
+        Err(Error::aborted::<Self>(Op::Create))
+    }
+
+    fn before_update(_changes: &mut Draft<'_, Self>) -> Result<()> {
+        Err(Error::aborted::<Self>(Op::Update))
+    }
+
+    fn before_delete(&self) -> Result<()> {
+        Err(Error::aborted::<Self>(Op::Delete))
+    }
+}

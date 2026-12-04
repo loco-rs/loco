@@ -227,6 +227,8 @@ struct ModelArgs {
     view: bool,
     /// `#[model(key = none)]`: a writable table without a key.
     keyless: bool,
+    /// `#[model(hooks)]`: the application provides `impl Hooks for Model` (SPEC §6.9).
+    hooks: bool,
 }
 
 fn string_value(expr: &Expr) -> Result<String> {
@@ -244,6 +246,7 @@ fn parse_model_args(args: Tokens) -> Result<ModelArgs> {
         table: None,
         view: false,
         keyless: false,
+        hooks: false,
     };
     if args.is_empty() {
         return Ok(out);
@@ -258,6 +261,7 @@ fn parse_model_args(args: Tokens) -> Result<ModelArgs> {
         match (name.as_str(), &meta) {
             ("table", Meta::NameValue(pair)) => out.table = Some(string_value(&pair.value)?),
             ("view", Meta::Path(_)) => out.view = true,
+            ("hooks", Meta::Path(_)) => out.hooks = true,
             ("key", Meta::NameValue(pair)) if matches!(&pair.value, Expr::Path(path) if path.path.is_ident("none")) =>
             {
                 out.keyless = true;
@@ -269,8 +273,8 @@ fn parse_model_args(args: Tokens) -> Result<ModelArgs> {
                     "`#[model(key = ..)]` takes only `none`; for a key, name a field `id` or mark it `#[key]`",
                 ));
             }
-            ("schema" | "hooks" | "validate", _) => {
-                // TODO(spec §2.2): schema, hooks, validate.
+            ("schema" | "validate", _) => {
+                // TODO(spec §2.2): schema, validate.
                 return Err(Error::new(
                     meta.span(),
                     format!("`#[model({name})]` is not supported yet"),
@@ -748,6 +752,8 @@ struct Generator<'a> {
     key: Option<&'a FieldInfo>,
     /// Not a view: `new`, `insert_many`, setters and bulk writes are generated.
     writable: bool,
+    /// `#[model(hooks)]`: writes run the application's `Hooks` and need a transaction.
+    hooks: bool,
 }
 
 impl<'a> Generator<'a> {
@@ -775,6 +781,7 @@ impl<'a> Generator<'a> {
             relations,
             key,
             writable: !args.view,
+            hooks: args.hooks,
         }
     }
 
@@ -1028,6 +1035,38 @@ impl<'a> Generator<'a> {
                 }
             }
         });
+        let write_kind = if self.hooks {
+            quote!(#p::MultiStatement)
+        } else {
+            quote!(#p::SingleStatement)
+        };
+        let hooked = self.hooks.then(|| {
+            quote! {
+                const HOOKED: bool = true;
+                fn __before_create(new: &mut #p::Draft<'_, Self>) -> #p::Result<()> {
+                    <Self as #p::Hooks>::before_create(new)
+                }
+                fn __before_update(changes: &mut #p::Draft<'_, Self>) -> #p::Result<()> {
+                    <Self as #p::Hooks>::before_update(changes)
+                }
+                fn __before_delete(&self) -> #p::Result<()> {
+                    <Self as #p::Hooks>::before_delete(self)
+                }
+                fn __after_write<E: #p::Executor>(
+                    &self,
+                    op: #p::Op,
+                    db: &E,
+                ) -> impl #p::Future<Output = #p::Result<()>> + ::core::marker::Send {
+                    <Self as #p::Hooks>::after_write(self, op, db)
+                }
+                fn __after_commit(&self, op: #p::Op) {
+                    <Self as #p::Hooks>::after_commit(self, op);
+                }
+                fn __after_rollback(&self, op: #p::Op) {
+                    <Self as #p::Hooks>::after_rollback(self, op);
+                }
+            }
+        });
         let state = self
             .required()
             .iter()
@@ -1059,7 +1098,8 @@ impl<'a> Generator<'a> {
                 const UPDATED_AT: ::core::option::Option<&'static str> = #updated_at;
                 const LOCK_VERSION: ::core::option::Option<&'static str> = #lock_version;
 
-                type Write = #p::SingleStatement;
+                type Write = #write_kind;
+                #hooked
                 type Loaded<L: #p::LoadSet<Self>> = #loaded<L>;
                 type Changes<T> = #changes<T>;
 
@@ -2142,6 +2182,12 @@ fn db_enum_impl(args: Tokens, input: Tokens) -> Result<Tokens> {
             const LOGICAL: #p::LogicalType = #p::LogicalType::Text;
             fn to_bind(&self) -> #p::Bind {
                 #p::Bind::Text(::std::string::String::from(#p::DbEnum::as_db(self)))
+            }
+            fn from_bind(bind: &#p::Bind) -> ::core::option::Option<Self> {
+                match bind {
+                    #p::Bind::Text(text) => <#name as #p::DbEnum>::from_db(text),
+                    _ => ::core::option::Option::None,
+                }
             }
             fn decode(row: &#p::Row, index: usize) -> #p::Result<::core::option::Option<Self>> {
                 match row.get_string(index)? {

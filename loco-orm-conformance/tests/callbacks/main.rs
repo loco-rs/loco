@@ -6,7 +6,7 @@
 #![allow(non_snake_case)]
 
 /// `callbacks_test.rb`: 21 manifest rows, 4 `port`.
-mod callbacks {}
+mod callbacks;
 /// `nested_attributes_with_callbacks_test.rb`: 10 manifest rows, 0 `port`.
 mod nested_attributes_with_callbacks {}
 /// `suppressor_test.rb`: 6 manifest rows, 0 `port`.
