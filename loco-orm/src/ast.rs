@@ -433,7 +433,7 @@ impl OrderAst {
     }
 }
 
-/// `INSERT INTO table (columns) VALUES (row), (row) [ON CONFLICT DO NOTHING]
+/// `INSERT INTO table (columns) VALUES (row), (row) [ON CONFLICT …]
 /// [RETURNING returning]`. Every row has one bind per column; with no columns the
 /// statement is `DEFAULT VALUES` and inserts one row.
 #[derive(Clone, Debug, PartialEq)]
@@ -441,8 +441,43 @@ pub struct InsertAst {
     pub table: &'static str,
     pub columns: Vec<&'static str>,
     pub rows: Vec<Vec<Bind>>,
-    pub ignore_conflicts: bool,
+    pub conflict: Option<ConflictAst>,
     pub returning: Vec<&'static str>,
+}
+
+/// `ON CONFLICT [(target) [WHERE target_where]] action`.
+#[derive(Clone, Debug, PartialEq)]
+pub struct ConflictAst {
+    /// The columns of the unique index that decides a conflict; empty is any
+    /// constraint (`DO NOTHING` only).
+    pub target: Vec<&'static str>,
+    /// The predicate of a partial unique index.
+    pub target_where: Option<Node>,
+    pub action: ConflictAction,
+}
+
+impl ConflictAst {
+    /// `ON CONFLICT DO NOTHING`, whatever the constraint.
+    #[must_use]
+    pub const fn ignore() -> Self {
+        Self {
+            target: Vec::new(),
+            target_where: None,
+            action: ConflictAction::Nothing,
+        }
+    }
+}
+
+/// What a conflict does.
+#[derive(Clone, Debug, PartialEq)]
+pub enum ConflictAction {
+    /// `DO NOTHING`.
+    Nothing,
+    /// `DO UPDATE SET sets [WHERE filter]`.
+    Update {
+        sets: Vec<(&'static str, Node)>,
+        filter: Option<Node>,
+    },
 }
 
 /// `UPDATE table SET sets WHERE filter RETURNING returning`.

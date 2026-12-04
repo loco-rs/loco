@@ -45,6 +45,8 @@ pub trait Model: Clone + Debug + Send + Sync + Sized + 'static {
     const CREATED_AT: Option<&'static str>;
     /// The column Loco sets on create and on every update, when the model has one.
     const UPDATED_AT: Option<&'static str>;
+    /// The `#[lock_version]` column, when the model has one: writes check and bump it.
+    const LOCK_VERSION: Option<&'static str>;
 
     /// How many statements a write on this model sends (SPEC §6.6).
     type Write: WriteKind;
@@ -300,6 +302,29 @@ pub trait Record: Keyed {
         E: Executor + Suits<Self::Write>,
     {
         async move { crate::write::delete_record::<Self, E>(&self, db).await }
+    }
+
+    /// Set `updated_at` (when the model has one) to the clock with one `UPDATE`, and
+    /// return the row as stored. A model without a timestamp sends nothing. On a
+    /// `#[lock_version]` model the version is checked and bumped, as for `update`.
+    fn touch<E>(&self, db: &E) -> impl Future<Output = Result<Self>> + Send
+    where
+        Self: Writable,
+        E: Executor + Suits<Self::Write>,
+    {
+        async move { crate::write::touch_record::<Self, E>(self, Vec::new(), db).await }
+    }
+
+    /// `touch`, and the named timestamp columns too: `post.touch_columns(Post::read_at, &db)`
+    /// or a tuple of columns. They all get the same clock reading.
+    fn touch_columns<C, E>(&self, columns: C, db: &E) -> impl Future<Output = Result<Self>> + Send
+    where
+        Self: Writable,
+        C: crate::write::StampColumns<Self> + Send,
+        E: Executor + Suits<Self::Write>,
+    {
+        let names = columns.__names();
+        async move { crate::write::touch_record::<Self, E>(self, names, db).await }
     }
 
     /// Read this row again, or `Error::NotFound`.

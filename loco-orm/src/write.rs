@@ -3,14 +3,14 @@
 
 use std::marker::PhantomData;
 
-use crate::ast::{DeleteAst, InsertAst, Node, SelectAst, UpdateAst};
+use crate::ast::{BinOp, DeleteAst, InsertAst, Node, SelectAst, UpdateAst};
 use crate::error::Dialect;
 use crate::error::{Error, Result};
 use crate::exec::{Executor, InTransaction, Suits};
 use crate::expr::{AssignExpr, Operand};
 use crate::model::{key_filter, Column, Keyed, Model, Morph, Writable};
 use crate::scope::Within;
-use crate::types::{Bind, NotNull, SqlType};
+use crate::types::{Bind, LogicalType, NotNull, SqlType, Timestamp};
 
 /// Create-shape state: the required column has a value.
 #[derive(Clone, Copy, Debug)]
@@ -21,8 +21,61 @@ pub struct Set;
 #[doc(hidden)]
 pub struct Unset;
 
-fn column_names<M: Model>() -> Vec<&'static str> {
+pub(crate) fn column_names<M: Model>() -> Vec<&'static str> {
     M::COLUMNS.iter().map(|c| c.name).collect()
+}
+
+/// The clock reading as the bind a managed timestamp column stores: a `Timestamp`
+/// column gets the instant, a `NaiveDateTime` column its UTC wall clock.
+pub(crate) fn stamp_bind<M: Model>(column: &str, now: Timestamp) -> Bind {
+    let naive = M::COLUMNS
+        .iter()
+        .any(|c| c.name == column && c.logical == LogicalType::NaiveDateTime);
+    if naive {
+        Bind::NaiveDateTime(now.naive_utc())
+    } else {
+        now.to_bind()
+    }
+}
+
+/// `column = column + 1` for a lock version or a counter.
+fn bumped<M: Model>(column: &'static str, current: &Bind) -> Node {
+    let one = match current {
+        Bind::I64(_) => Bind::I64(1),
+        _ => Bind::I32(1),
+    };
+    Node::column(M::TABLE, column).binary(BinOp::Add, Node::Bind(one))
+}
+
+/// The value of the `#[lock_version]` column in a record, as a bind.
+fn lock_value<M: Model>(record: &M) -> Option<(&'static str, Bind)> {
+    let column = M::LOCK_VERSION?;
+    let at = M::COLUMNS.iter().position(|c| c.name == column)?;
+    record
+        .__binds()
+        .into_iter()
+        .nth(at)
+        .map(|bind| (column, bind))
+}
+
+/// `Error::Stale` for a record whose locked write matched no row.
+fn stale<M: Keyed>(record: &M) -> Error {
+    Error::Stale {
+        model: M::NAME,
+        key: format!("{:?}", record.key()),
+    }
+}
+
+/// The `WHERE` of a write to one record: its key, and its lock version when the model
+/// has one.
+fn record_filter<M: Keyed>(record: &M) -> Node {
+    let key = key_filter::<M>(&record.key());
+    match lock_value(record) {
+        Some((column, bind)) => {
+            key.and(Node::column(M::TABLE, column).binary(BinOp::Eq, Node::Bind(bind)))
+        }
+        None => key,
+    }
 }
 
 fn decode_returned<M: Model>(rows: &[crate::driver::Row]) -> Result<M> {
@@ -40,12 +93,12 @@ where
     M: Model,
     E: Executor + Suits<M::Write>,
 {
-    let (columns, binds) = stored_row::<M>(given, &db.now().to_bind());
+    let (columns, binds) = stored_row::<M>(given, db.now());
     let ast = InsertAst {
         table: M::TABLE,
         columns,
         rows: vec![binds],
-        ignore_conflicts: false,
+        conflict: None,
         returning: column_names::<M>(),
     };
     let statement = crate::render::insert(&ast, db.dialect())?;
@@ -60,12 +113,12 @@ where
     M: Model,
     E: Executor + Suits<M::Write>,
 {
-    let (columns, binds) = stored_row::<M>(given, &db.now().to_bind());
+    let (columns, binds) = stored_row::<M>(given, db.now());
     let ast = InsertAst {
         table: M::TABLE,
         columns,
         rows: vec![binds],
-        ignore_conflicts: false,
+        conflict: None,
         returning: Vec::new(),
     };
     db.__execute(crate::render::insert(&ast, db.dialect())?)
@@ -75,9 +128,9 @@ where
 /// What one create shape stores: a setter called twice keeps its last value, the
 /// managed timestamps are filled in, and the columns are in the model's order, so
 /// that two rows setting the same columns have the same column list.
-fn stored_row<M: Model>(
+pub(crate) fn stored_row<M: Model>(
     given: Vec<(&'static str, Bind)>,
-    now: &Bind,
+    now: Timestamp,
 ) -> (Vec<&'static str>, Vec<Bind>) {
     let mut values: Vec<(&'static str, Bind)> = Vec::with_capacity(given.len());
     for (name, bind) in given {
@@ -88,7 +141,7 @@ fn stored_row<M: Model>(
     }
     for managed in [M::CREATED_AT, M::UPDATED_AT].into_iter().flatten() {
         if !values.iter().any(|(name, _)| *name == managed) {
-            values.push((managed, now.clone()));
+            values.push((managed, stamp_bind::<M>(managed, now)));
         }
     }
     values.sort_by_key(|(name, _)| M::COLUMNS.iter().position(|c| c.name == *name));
@@ -105,11 +158,53 @@ pub trait NewRow<M: Model> {
 }
 
 /// The most binds one statement may carry (SPEC §13).
-const fn bind_limit(dialect: Dialect) -> usize {
+pub(crate) const fn bind_limit(dialect: Dialect) -> usize {
     match dialect {
         Dialect::Sqlite => 32_766,
         Dialect::Postgres => 65_535,
     }
+}
+
+/// The statements for a list of rows: consecutive rows that set the same columns share
+/// one `INSERT`, split so that none carries more than `limit` binds. `conflict` gives
+/// the `ON CONFLICT` of a statement from its column list and whether its rows set the
+/// update timestamp themselves.
+pub(crate) fn plan_statements<M: Model>(
+    rows: Vec<Vec<(&'static str, Bind)>>,
+    now: Timestamp,
+    limit: usize,
+    returning: &[&'static str],
+    conflict: &dyn Fn(&[&'static str], bool) -> Option<crate::ast::ConflictAst>,
+) -> Vec<InsertAst> {
+    let mut out: Vec<(InsertAst, bool)> = Vec::new();
+    for given in rows {
+        let explicit = M::UPDATED_AT.is_some_and(|c| given.iter().any(|(name, _)| *name == c));
+        let (columns, binds) = stored_row::<M>(given, now);
+        // A row of defaults only is `DEFAULT VALUES`, which inserts one row.
+        let room = if columns.is_empty() {
+            1
+        } else {
+            (limit / columns.len()).max(1)
+        };
+        match out.last_mut() {
+            Some((last, was))
+                if last.columns == columns && *was == explicit && last.rows.len() < room =>
+            {
+                last.rows.push(binds);
+            }
+            _ => out.push((
+                InsertAst {
+                    table: M::TABLE,
+                    conflict: conflict(&columns, explicit),
+                    columns,
+                    rows: vec![binds],
+                    returning: returning.to_vec(),
+                },
+                explicit,
+            )),
+        }
+    }
+    out.into_iter().map(|(ast, _)| ast).collect()
 }
 
 /// A bulk insert, from `Post::insert_many(rows)`: the rows go out in as few
@@ -143,32 +238,17 @@ impl<M: Writable> InsertMany<M> {
         self
     }
 
-    /// The statements to send: consecutive rows that set the same columns share one
-    /// `INSERT`, split so that none carries more than `limit` binds.
-    fn statements(self, now: &Bind, limit: usize, returning: &[&'static str]) -> Vec<InsertAst> {
-        let mut out: Vec<InsertAst> = Vec::new();
-        for given in self.rows {
-            let (columns, binds) = stored_row::<M>(given, now);
-            // A row of defaults only is `DEFAULT VALUES`, which inserts one row.
-            let room = if columns.is_empty() {
-                1
-            } else {
-                (limit / columns.len()).max(1)
-            };
-            match out.last_mut() {
-                Some(last) if last.columns == columns && last.rows.len() < room => {
-                    last.rows.push(binds);
-                }
-                _ => out.push(InsertAst {
-                    table: M::TABLE,
-                    columns,
-                    rows: vec![binds],
-                    ignore_conflicts: self.ignore_conflicts,
-                    returning: returning.to_vec(),
-                }),
-            }
-        }
-        out
+    /// The statements to send (see [`plan_statements`]).
+    fn statements(
+        self,
+        now: Timestamp,
+        limit: usize,
+        returning: &[&'static str],
+    ) -> Vec<InsertAst> {
+        let conflict = self.ignore_conflicts;
+        plan_statements::<M>(self.rows, now, limit, returning, &|_, _| {
+            conflict.then(crate::ast::ConflictAst::ignore)
+        })
     }
 
     /// Insert the rows and return how many were inserted. No rows, no statement.
@@ -181,7 +261,7 @@ impl<M: Writable> InsertMany<M> {
     {
         let dialect = db.dialect();
         let mut inserted = 0;
-        for ast in self.statements(&db.now().to_bind(), bind_limit(dialect), &[]) {
+        for ast in self.statements(db.now(), bind_limit(dialect), &[]) {
             inserted += db.__execute(crate::render::insert(&ast, dialect)?).await?;
         }
         Ok(inserted)
@@ -199,7 +279,7 @@ impl<M: Writable> InsertMany<M> {
         let dialect = db.dialect();
         let mut stored = Vec::with_capacity(self.rows.len());
         let columns = column_names::<M>();
-        for ast in self.statements(&db.now().to_bind(), bind_limit(dialect), &columns) {
+        for ast in self.statements(db.now(), bind_limit(dialect), &columns) {
             for row in db.__fetch(crate::render::insert(&ast, dialect)?).await? {
                 stored.push(M::__from_row(&row, 0)?);
             }
@@ -227,6 +307,7 @@ enum Target<M> {
 pub struct Changes<M, T> {
     sets: Vec<(&'static str, Node)>,
     target: Target<M>,
+    bump_lock: bool,
     _target: PhantomData<fn() -> T>,
 }
 
@@ -273,14 +354,17 @@ impl<M: Keyed + Writable> Changes<M, OneRow> {
     pub(crate) fn for_record(record: M) -> Self {
         Self {
             sets: Vec::new(),
+            bump_lock: false,
             target: Target::Record(record),
             _target: PhantomData,
         }
     }
 
     /// Write the columns whose value differs and return the stored row. When nothing
-    /// differs no statement is sent. `Error::NotFound` when the row is gone.
-    // TODO(spec §6.5): optimistic locking; TODO(spec §6.8): validation.
+    /// differs no statement is sent. `Error::NotFound` when the row is gone. On a model
+    /// with a `#[lock_version]` the statement also checks the version the record was
+    /// read with and bumps it; a record that was written in between is `Error::Stale`.
+    // TODO(spec §6.8): validation.
     pub async fn update<E>(self, db: &E) -> Result<M>
     where
         E: Executor + Suits<M::Write>,
@@ -309,17 +393,27 @@ impl<M: Keyed + Writable> Changes<M, OneRow> {
         if let Some(updated_at) = M::UPDATED_AT
             && !sets.iter().any(|(name, _)| *name == updated_at)
         {
-            sets.push((updated_at, Node::Bind(db.now().to_bind())));
+            sets.push((
+                updated_at,
+                Node::Bind(stamp_bind::<M>(updated_at, db.now())),
+            ));
+        }
+        if let Some((column, current)) = lock_value(&record) {
+            sets.retain(|(name, _)| *name != column);
+            sets.push((column, bumped::<M>(column, &current)));
         }
         let ast = UpdateAst {
             table: M::TABLE,
             sets,
-            filter: Some(key_filter::<M>(&record.key())),
+            filter: Some(record_filter(&record)),
             returning: column_names::<M>(),
         };
         let statement = crate::render::update(&ast, db.dialect())?;
         let rows = db.__fetch(statement).await?;
-        decode_returned::<M>(&rows)
+        match rows.first() {
+            None if M::LOCK_VERSION.is_some() => Err(stale(&record)),
+            _ => decode_returned::<M>(&rows),
+        }
     }
 }
 
@@ -332,9 +426,19 @@ fn same_bind(a: &Bind, b: &Bind) -> bool {
 }
 
 impl<M: Writable> Changes<M, ManyRows> {
+    /// Also move the `#[lock_version]` up by one, as Rails' counter updates do
+    /// (`update_counters`, `increment_counter`).
+    #[doc(hidden)]
+    #[must_use]
+    pub const fn __bump_lock(mut self) -> Self {
+        self.bump_lock = true;
+        self
+    }
+
     pub(crate) fn for_query(ast: SelectAst) -> Self {
         Self {
             sets: Vec::new(),
+            bump_lock: false,
             target: Target::Query(Box::new(ast)),
             _target: PhantomData,
         }
@@ -347,7 +451,10 @@ impl<M: Writable> Changes<M, ManyRows> {
         E: Executor + Suits<M::Write>,
     {
         let Self {
-            mut sets, target, ..
+            mut sets,
+            target,
+            bump_lock,
+            ..
         } = self;
         let Target::Query(query) = target else {
             return Err(Error::UnfilteredWrite {
@@ -362,7 +469,16 @@ impl<M: Writable> Changes<M, ManyRows> {
         if let Some(updated_at) = M::UPDATED_AT
             && !sets.iter().any(|(name, _)| *name == updated_at)
         {
-            sets.push((updated_at, Node::Bind(db.now().to_bind())));
+            sets.push((
+                updated_at,
+                Node::Bind(stamp_bind::<M>(updated_at, db.now())),
+            ));
+        }
+        if bump_lock
+            && let Some(column) = M::LOCK_VERSION
+            && !sets.iter().any(|(name, _)| *name == column)
+        {
+            sets.push((column, bumped::<M>(column, &Bind::I32(0))));
         }
         let ast = UpdateAst {
             table: M::TABLE,
@@ -444,12 +560,90 @@ const fn filtered(query: &SelectAst, operation: &'static str) -> Result<()> {
 pub(crate) async fn delete_record<M: Keyed, E: Executor>(record: &M, db: &E) -> Result<()> {
     let ast = DeleteAst {
         table: M::TABLE,
-        filter: Some(key_filter::<M>(&record.key())),
+        filter: Some(record_filter(record)),
     };
     let statement = crate::render::delete(&ast, db.dialect())?;
     match db.__execute(statement).await? {
+        0 if M::LOCK_VERSION.is_some() => Err(stale(record)),
         0 => Err(Error::NotFound { model: M::NAME }),
         _ => Ok(()),
+    }
+}
+
+/// The timestamp columns `touch_columns` may name: a tuple of columns of the model
+/// whose type is a timestamp.
+#[diagnostic::on_unimplemented(
+    message = "`{Self}` is not a list of timestamp columns of `{M}`",
+    label = "`touch_columns` takes one column, or a tuple of columns, of `{M}` that are `Timestamp` or `NaiveDateTime`"
+)]
+pub trait StampColumns<M: Model> {
+    /// The column names.
+    #[doc(hidden)]
+    fn __names(&self) -> Vec<&'static str>;
+}
+
+/// A column type `touch` can write the clock to.
+#[doc(hidden)]
+pub trait Stamped: SqlType {}
+impl Stamped for Timestamp {}
+impl Stamped for crate::types::NaiveDateTime {}
+
+impl<M: Model, C> StampColumns<M> for C
+where
+    C: Column<Model = M>,
+    C::Type: Stamped,
+{
+    fn __names(&self) -> Vec<&'static str> {
+        vec![C::NAME]
+    }
+}
+
+macro_rules! stamp_tuples {
+    ($(($($c:ident),+)),+ $(,)?) => {$(
+        impl<M: Model, $($c),+> StampColumns<M> for ($($c,)+)
+        where
+            $($c: Column<Model = M>, $c::Type: Stamped,)+
+        {
+            fn __names(&self) -> Vec<&'static str> {
+                vec![$($c::NAME),+]
+            }
+        }
+    )+};
+}
+stamp_tuples!((A), (A, B), (A, B, C), (A, B, C, D), (A, B, C, D, E));
+
+/// `UPDATE … SET updated_at = now, <named> = now WHERE key` (and the lock version):
+/// the record as stored. A model with no timestamp and no named column sends nothing.
+pub(crate) async fn touch_record<M, E>(record: &M, named: Vec<&'static str>, db: &E) -> Result<M>
+where
+    M: Keyed + Writable,
+    E: Executor + Suits<M::Write>,
+{
+    let now = db.now();
+    let mut sets: Vec<(&'static str, Node)> = Vec::new();
+    for column in M::UPDATED_AT.into_iter().chain(named) {
+        if !sets.iter().any(|(name, _)| *name == column) {
+            sets.push((column, Node::Bind(stamp_bind::<M>(column, now))));
+        }
+    }
+    if sets.is_empty() {
+        return Ok(record.clone());
+    }
+    if let Some((column, current)) = lock_value(record) {
+        sets.push((column, bumped::<M>(column, &current)));
+    }
+    let ast = UpdateAst {
+        table: M::TABLE,
+        sets,
+        filter: Some(record_filter(record)),
+        returning: column_names::<M>(),
+    };
+    let rows = db
+        .__fetch(crate::render::update(&ast, db.dialect())?)
+        .await?;
+    match rows.first() {
+        None if M::LOCK_VERSION.is_some() => Err(stale(record)),
+        _ => decode_returned::<M>(&rows),
     }
 }
 
