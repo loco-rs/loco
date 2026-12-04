@@ -27,6 +27,13 @@ use loco_orm::raw;
 #[has_many(live_comments: Comment, through = live_posts, source = comments)]
 // The scope of the relation applies to the target.
 #[has_many(flagged_comments: Comment, through = posts, source = comments, scope = |q| q.filter(Comment::flagged.eq(true)))]
+// Nested through (section 4): a through over a polymorphic `has_many :taggings, as: :taggable`.
+#[has_many(taggings: Tagging, through = posts, source = taggings)]
+#[has_many(tags: Tag, through = posts, source = tags)]
+// A through over a through, with a belongs_to source.
+#[has_many(tagging_tags: Tag, through = taggings, source = tag)]
+// A scope on the outer link composes with the inner hops.
+#[has_many(live_tags: Tag, through = live_posts, source = tags)]
 pub struct Author {
     pub id: Id<Author>,
     pub name: String,
@@ -35,6 +42,8 @@ pub struct Author {
 #[model(table = "s1_posts")]
 #[belongs_to(author: Author)]
 #[has_many(comments: Comment)]
+#[has_many(taggings: Tagging, as = taggable)]
+#[has_many(tags: Tag, through = taggings, source = tag)]
 pub struct Post {
     pub id: Id<Post>,
     pub author_id: Id<Author>,
@@ -55,6 +64,22 @@ pub struct Comment {
     pub post_id: Id<Post>,
     pub body: String,
     pub flagged: bool,
+}
+
+#[model(table = "s1_tags")]
+#[has_many(taggings: Tagging)]
+pub struct Tag {
+    pub id: Id<Tag>,
+    pub name: String,
+}
+
+#[model(table = "s1_taggings")]
+#[belongs_to(tag: Tag)]
+pub struct Tagging {
+    pub id: Id<Tagging>,
+    pub tag_id: Id<Tag>,
+    #[morph_to(Post, Comment)]
+    pub taggable: Taggable,
 }
 
 // ---- 2. has_and_belongs_to_many ---------------------------------------------------------
@@ -131,7 +156,9 @@ pub struct Vet {
     pub name: String,
 }
 
-const TABLES: [&str; 8] = [
+const TABLES: [&str; 10] = [
+    "s1_taggings",
+    "s1_tags",
     "s1_comments",
     "s1_posts",
     "s1_authors",
@@ -160,6 +187,8 @@ fn ddl(dialect: Dialect) -> Vec<String> {
         format!("CREATE TABLE s1_patients (id {pk}, name {text} NOT NULL)"),
         format!("CREATE TABLE s1_physicians (id {pk}, name {text} NOT NULL)"),
         format!("CREATE TABLE s1_appointments (id {pk}, physician_id {int} NOT NULL REFERENCES s1_physicians(id), patient_id {int} REFERENCES s1_patients(id))"),
+        format!("CREATE TABLE s1_tags (id {pk}, name {text} NOT NULL)"),
+        format!("CREATE TABLE s1_taggings (id {pk}, tag_id {int} NOT NULL REFERENCES s1_tags(id), taggable_id {int} NOT NULL, taggable_type {text} NOT NULL)"),
         format!("CREATE TABLE s1_authors (id {pk}, name {text} NOT NULL)"),
         format!("CREATE TABLE s1_posts (id {pk}, author_id {int} NOT NULL REFERENCES s1_authors(id), title {text} NOT NULL, live {boolean} NOT NULL)"),
         format!("CREATE TABLE s1_comments (id {pk}, post_id {int} NOT NULL REFERENCES s1_posts(id), body {text} NOT NULL, flagged {boolean} NOT NULL)"),
@@ -193,6 +222,12 @@ fn snapshots() {
     snap("scope exists", |d| Author::filter(Author::live_posts.exists()).to_sql(d), "SELECT \"s1_authors\".\"id\", \"s1_authors\".\"name\" FROM \"s1_authors\" WHERE EXISTS(SELECT 1 FROM \"s1_posts\" WHERE \"s1_posts\".\"live\" = ? AND \"s1_posts\".\"author_id\" = \"s1_authors\".\"id\")", "SELECT \"s1_authors\".\"id\", \"s1_authors\".\"name\" FROM \"s1_authors\" WHERE EXISTS(SELECT 1 FROM \"s1_posts\" WHERE \"s1_posts\".\"live\" = $1 AND \"s1_posts\".\"author_id\" = \"s1_authors\".\"id\")");
     snap("through scope join", |d| Author::query().join(Author::live_comments).select(Comment::body).to_sql(d), "SELECT \"s1_comments\".\"body\" FROM \"s1_authors\" INNER JOIN \"s1_posts\" ON \"s1_posts\".\"author_id\" = \"s1_authors\".\"id\" AND \"s1_posts\".\"live\" = ? INNER JOIN \"s1_comments\" ON \"s1_comments\".\"post_id\" = \"s1_posts\".\"id\"", "SELECT \"s1_comments\".\"body\" FROM \"s1_authors\" INNER JOIN \"s1_posts\" ON \"s1_posts\".\"author_id\" = \"s1_authors\".\"id\" AND \"s1_posts\".\"live\" = $1 INNER JOIN \"s1_comments\" ON \"s1_comments\".\"post_id\" = \"s1_posts\".\"id\"");
     snap("target scope join", |d| Author::query().join(Author::flagged_comments).select(Comment::body).to_sql(d), "SELECT \"s1_comments\".\"body\" FROM \"s1_authors\" INNER JOIN \"s1_posts\" ON \"s1_posts\".\"author_id\" = \"s1_authors\".\"id\" INNER JOIN \"s1_comments\" ON \"s1_comments\".\"post_id\" = \"s1_posts\".\"id\" AND \"s1_comments\".\"flagged\" = ?", "SELECT \"s1_comments\".\"body\" FROM \"s1_authors\" INNER JOIN \"s1_posts\" ON \"s1_posts\".\"author_id\" = \"s1_authors\".\"id\" INNER JOIN \"s1_comments\" ON \"s1_comments\".\"post_id\" = \"s1_posts\".\"id\" AND \"s1_comments\".\"flagged\" = $1");
+    snap("habtm join", |d| Student::query().join(Student::courses).select(Course::title).to_sql(d), "SELECT \"s1_courses\".\"title\" FROM \"s1_students\" INNER JOIN \"s1_courses_students\" ON \"s1_courses_students\".\"student_id\" = \"s1_students\".\"id\" INNER JOIN \"s1_courses\" ON \"s1_courses\".\"id\" = \"s1_courses_students\".\"course_id\"", "SELECT \"s1_courses\".\"title\" FROM \"s1_students\" INNER JOIN \"s1_courses_students\" ON \"s1_courses_students\".\"student_id\" = \"s1_students\".\"id\" INNER JOIN \"s1_courses\" ON \"s1_courses\".\"id\" = \"s1_courses_students\".\"course_id\"");
+    snap("habtm scope exists", |d| Course::filter(Course::top_students.exists()).to_sql(d), "SELECT \"s1_courses\".\"id\", \"s1_courses\".\"title\" FROM \"s1_courses\" WHERE EXISTS(SELECT 1 FROM \"s1_students\" INNER JOIN \"s1_courses_students\" ON \"s1_students\".\"id\" = \"s1_courses_students\".\"student_id\" WHERE \"s1_students\".\"name\" = ? AND \"s1_courses_students\".\"course_id\" = \"s1_courses\".\"id\")", "SELECT \"s1_courses\".\"id\", \"s1_courses\".\"title\" FROM \"s1_courses\" WHERE EXISTS(SELECT 1 FROM \"s1_students\" INNER JOIN \"s1_courses_students\" ON \"s1_students\".\"id\" = \"s1_courses_students\".\"student_id\" WHERE \"s1_students\".\"name\" = $1 AND \"s1_courses_students\".\"course_id\" = \"s1_courses\".\"id\")");
+    snap("nested join", |d| Author::query().join(Author::tags).select(Tag::name).to_sql(d), "SELECT \"s1_tags\".\"name\" FROM \"s1_authors\" INNER JOIN \"s1_posts\" ON \"s1_posts\".\"author_id\" = \"s1_authors\".\"id\" INNER JOIN \"s1_taggings\" ON \"s1_taggings\".\"taggable_id\" = \"s1_posts\".\"id\" AND \"s1_taggings\".\"taggable_type\" = ? INNER JOIN \"s1_tags\" ON \"s1_tags\".\"id\" = \"s1_taggings\".\"tag_id\"", "SELECT \"s1_tags\".\"name\" FROM \"s1_authors\" INNER JOIN \"s1_posts\" ON \"s1_posts\".\"author_id\" = \"s1_authors\".\"id\" INNER JOIN \"s1_taggings\" ON \"s1_taggings\".\"taggable_id\" = \"s1_posts\".\"id\" AND \"s1_taggings\".\"taggable_type\" = $1 INNER JOIN \"s1_tags\" ON \"s1_tags\".\"id\" = \"s1_taggings\".\"tag_id\"");
+    snap("nested through through join", |d| Author::query().join(Author::tagging_tags).select(Tag::name).to_sql(d), "SELECT \"s1_tags\".\"name\" FROM \"s1_authors\" INNER JOIN \"s1_posts\" ON \"s1_posts\".\"author_id\" = \"s1_authors\".\"id\" INNER JOIN \"s1_taggings\" ON \"s1_taggings\".\"taggable_id\" = \"s1_posts\".\"id\" AND \"s1_taggings\".\"taggable_type\" = ? INNER JOIN \"s1_tags\" ON \"s1_tags\".\"id\" = \"s1_taggings\".\"tag_id\"", "SELECT \"s1_tags\".\"name\" FROM \"s1_authors\" INNER JOIN \"s1_posts\" ON \"s1_posts\".\"author_id\" = \"s1_authors\".\"id\" INNER JOIN \"s1_taggings\" ON \"s1_taggings\".\"taggable_id\" = \"s1_posts\".\"id\" AND \"s1_taggings\".\"taggable_type\" = $1 INNER JOIN \"s1_tags\" ON \"s1_tags\".\"id\" = \"s1_taggings\".\"tag_id\"");
+    snap("nested exists", |d| Author::filter(Author::tags.exists()).to_sql(d), "SELECT \"s1_authors\".\"id\", \"s1_authors\".\"name\" FROM \"s1_authors\" WHERE EXISTS(SELECT 1 FROM \"s1_tags\" INNER JOIN \"s1_taggings\" ON \"s1_tags\".\"id\" = \"s1_taggings\".\"tag_id\" INNER JOIN \"s1_posts\" ON \"s1_taggings\".\"taggable_id\" = \"s1_posts\".\"id\" WHERE \"s1_taggings\".\"taggable_type\" = ? AND \"s1_posts\".\"author_id\" = \"s1_authors\".\"id\")", "SELECT \"s1_authors\".\"id\", \"s1_authors\".\"name\" FROM \"s1_authors\" WHERE EXISTS(SELECT 1 FROM \"s1_tags\" INNER JOIN \"s1_taggings\" ON \"s1_tags\".\"id\" = \"s1_taggings\".\"tag_id\" INNER JOIN \"s1_posts\" ON \"s1_taggings\".\"taggable_id\" = \"s1_posts\".\"id\" WHERE \"s1_taggings\".\"taggable_type\" = $1 AND \"s1_posts\".\"author_id\" = \"s1_authors\".\"id\")");
+    snap("nested scoped join", |d| Author::query().join(Author::live_tags).select(Tag::name).to_sql(d), "SELECT \"s1_tags\".\"name\" FROM \"s1_authors\" INNER JOIN \"s1_posts\" ON \"s1_posts\".\"author_id\" = \"s1_authors\".\"id\" AND \"s1_posts\".\"live\" = ? INNER JOIN \"s1_taggings\" ON \"s1_taggings\".\"taggable_id\" = \"s1_posts\".\"id\" AND \"s1_taggings\".\"taggable_type\" = ? INNER JOIN \"s1_tags\" ON \"s1_tags\".\"id\" = \"s1_taggings\".\"tag_id\"", "SELECT \"s1_tags\".\"name\" FROM \"s1_authors\" INNER JOIN \"s1_posts\" ON \"s1_posts\".\"author_id\" = \"s1_authors\".\"id\" AND \"s1_posts\".\"live\" = $1 INNER JOIN \"s1_taggings\" ON \"s1_taggings\".\"taggable_id\" = \"s1_posts\".\"id\" AND \"s1_taggings\".\"taggable_type\" = $2 INNER JOIN \"s1_tags\" ON \"s1_tags\".\"id\" = \"s1_taggings\".\"tag_id\"");
 }
 
 struct Seed {
@@ -376,7 +411,50 @@ async fn through_dependent_checks(db: &Db, dialect: Dialect) -> Result<()> {
     Ok(())
 }
 
+async fn nested_checks(db: &Db, dialect: Dialect) -> Result<()> {
+    let s = seed(db, dialect).await?;
+    let (p1, p2, p3) = {
+        let posts = s.ann.related(Author::posts).order_by(Post::id).all(db).await?;
+        (posts[0].id, posts[1].id, posts[2].id)
+    };
+    let general = Tag::new().name("general").create(db).await?;
+    let cooking = Tag::new().name("cooking").create(db).await?;
+    // Two taggings of `general` on Ann's posts (a duplicate in the result), one of `cooking`,
+    // and one on a *comment* with a colliding id that the polymorphic type must exclude.
+    for (tag, post) in [(&general, p1), (&general, p2), (&cooking, p3)] {
+        Tagging::new().tag_id(tag.id).taggable(Taggable::from(post)).create(db).await?;
+    }
+    let comment = Comment::query().order_by(Comment::id).first(db).await?.unwrap();
+    Tagging::new().tag_id(cooking.id).taggable(Taggable::from(comment.id)).create(db).await?;
+
+    let names = |tags: Vec<Tag>| tags.into_iter().map(|t| t.name).collect::<Vec<_>>();
+    assert_eq!(names(s.ann.related(Author::tags).order_by(Tag::id).all(db).await?), ["general", "general", "cooking"]);
+    assert_eq!(s.ann.related(Author::taggings).count(db).await?, 3);
+    assert_eq!(names(s.ann.related(Author::tagging_tags).order_by(Tag::id).all(db).await?), ["general", "general", "cooking"]);
+    assert!(s.bob.related(Author::tags).all(db).await?.is_empty());
+    assert_eq!(names(s.ann.related(Author::live_tags).order_by(Tag::id).all(db).await?), ["general", "cooking"]);
+
+    let authors = Author::query().with(Author::tags).with(Author::tagging_tags).order_by(Author::id).all(db).await?;
+    assert_eq!(authors[0].tags().len(), 3);
+    assert_eq!(authors[0].tagging_tags().len(), 3);
+    assert!(authors[1].tags().is_empty());
+
+    let owners: Vec<String> = Author::query()
+        .join(Author::tags)
+        .filter(Tag::name.eq("cooking"))
+        .select(Author::name)
+        .all(db)
+        .await?;
+    assert_eq!(owners, ["Ann"]);
+    assert_eq!(Author::query().join(Author::tagging_tags).filter(Tag::name.eq("nothing")).count(db).await?, 0);
+    let who = |authors: Vec<Author>| authors.into_iter().map(|a| a.name).collect::<Vec<_>>();
+    assert_eq!(who(Author::filter(Author::tags.exists()).all(db).await?), ["Ann"]);
+    assert_eq!(who(Author::filter(Author::tags.missing()).all(db).await?), ["Bob"]);
+    Ok(())
+}
+
 async fn all_checks(db: &Db, dialect: Dialect) -> Result<()> {
+    nested_checks(db, dialect).await?;
     scope_checks(db, dialect).await?;
     habtm_checks(db, dialect).await?;
     through_dependent_checks(db, dialect).await
