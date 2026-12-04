@@ -224,7 +224,7 @@ async fn associations__belongs_to_associations__test_association_assignment_stic
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let post = Post::query().first(&tx).await.unwrap().unwrap();
-    let authors = Author::query().limit(2).all(&tx).await.unwrap();
+    let authors = Author::query().order_by(Author::id).limit(2).all(&tx).await.unwrap();
     check("L1072", &authors.first());
     check("L1073", &authors.get(1));
     let id = post.id;
@@ -287,7 +287,7 @@ async fn associations__belongs_to_associations__test_belongs_to_works_with_model
 async fn associations__belongs_to_associations__test_reflect_the_most_recent_change() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let authors = Author::query().limit(2).all(&tx).await.unwrap();
+    let authors = Author::query().order_by(Author::id).limit(2).all(&tx).await.unwrap();
     // `post.author = author1; post.author_id = author2.id`: the last write is the key.
     let post = Post::new()
         .title("foo")
