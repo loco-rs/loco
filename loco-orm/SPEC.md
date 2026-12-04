@@ -1123,6 +1123,8 @@ marker and constant (`Post::comments`) — never a field.
 | `#[has_many(comments: Comment)]` | `Comment::post_id` | many |
 | `#[has_many(tags: Tag, through = taggings)]` | via relation `taggings` on self, then the join model's `tag` relation | many |
 | `#[has_one(account_history: AccountHistory, through = account)]` | via a `has_one`/`belongs_to` | optional one |
+| `#[has_many(courses: Course, join_table = "courses_students")]` as `#[has_and_belongs_to_many(..)]` | the join table, named by a string; columns `<this model>_id` and `<target>_id` | many |
+| `#[has_many(live: Post, scope = Post::only_live)]` | a typed scope on the rows the relation reaches (D101) | as the relation |
 | `#[has_many(comments: Comment, as = commentable)]` | the target's `#[morph_to]` field (§5.5) | many |
 | `#[has_one(image: Picture, as = imageable)]` | same | optional one |
 
@@ -1138,7 +1140,20 @@ not the primary key), `source = relation` and `source_type = Model` (for `throug
 `has_one` as on `has_many`; D99, guide section 41),
 `order_by = expr`, `distinct`, `counter_cache = field` (on `belongs_to`), `touch`,
 `dependent = delete | delete_all | nullify | restrict` (on `has_*`, §6.6).
-`through` takes no `foreign_key`, `as` or `dependent` (put those on the relation it names),
+`scope = <fn(Query<Target>) -> Query<Target>>` (D101) is a closure or a named function:
+`filter`, `order_by` and `distinct` are kept; `limit`, `offset`, joins and the like are `Unsupported`.
+It applies to the rows the link reaches in every consumer: `join` (in the `ON`, where order is
+ignored, as Rails), `with`, `related`, `exists`/`any`/`missing` and `dependent`. On a `through`
+chain the scope of each named relation applies to its own link. An aliased join along a scoped
+relation is `Unsupported`. `has_and_belongs_to_many` takes `join_table = "<table>"` (the one string
+name, there is no join model), optional `foreign_key = ".."` / `association_foreign_key = ".."`;
+`record.attach(Rel, &target, db)` inserts a join row, `record.detach(Rel, &target, db)` deletes it,
+and deleting the record deletes its join rows (Rails), never the other side.
+`dependent` on a `through` relation (D101) acts on the join rows that reach a target through the
+relation's `source`: `delete_all` one `DELETE`, `delete` each join row's own delete, `nullify` clears the
+source key on the join row, `restrict` refuses while there are any. The `through` must be one plain
+link; a nested `through` with `dependent` is `Unsupported`. `through` takes no `foreign_key` or `as`
+(put those on the relation it names),
 and `source` defaults to the singular of the relation's name for `has_many` (`tags` reads
 `tag` on the join model), the relation's own name for `has_one`; write `source = tags` when
 the join model's relation is plural. `inverse_of` does not exist (D95): it saves the query
