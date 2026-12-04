@@ -343,3 +343,36 @@ pub struct LockedWithCustomColumn {
     pub updated_at: Option<NaiveDateTime>,
 }
 crate::ser_model!(LockedWithCustomColumn);
+
+/// `developers` with Rails' `validates_inclusion_of :salary, in: 50000..200000`
+/// (`models/developer.rb`), which `persistence_test` relies on for the failing bulk updates.
+///
+/// The `#[validate]` field rules are not built (the macro refuses them), so the check is the
+/// hook a rule would be: a `before_update` that fails with `Error::Validation`.
+#[model(table = "developers", hooks)]
+pub struct ValidDeveloper {
+    pub id: Id<ValidDeveloper>,
+    pub name: Option<String>,
+    #[column(default)]
+    pub salary: Option<i32>,
+    pub firm_id: Option<i64>,
+    pub mentor_id: Option<i32>,
+    pub legacy_created_at: Option<NaiveDateTime>,
+    pub legacy_updated_at: Option<NaiveDateTime>,
+    pub legacy_created_on: Option<NaiveDateTime>,
+    pub legacy_updated_on: Option<NaiveDateTime>,
+}
+crate::ser_model!(ValidDeveloper);
+
+impl Hooks for ValidDeveloper {
+    fn before_update(changes: &mut Draft<'_, Self>) -> Result<()> {
+        match changes.get(Self::salary) {
+            Some(salary) if !(50_000..=200_000).contains(&salary) => {
+                let mut errors = loco_orm::error::ValidationErrors::new();
+                errors.add(Self::salary, "is not included in the list");
+                Err(Error::Validation(errors))
+            }
+            _ => Ok(()),
+        }
+    }
+}

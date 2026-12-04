@@ -6,9 +6,10 @@
 //! mutates `topic` in place and reads it back, a port keeps the row `update`
 //! returned, or `reload`s.
 
-use loco_orm_conformance::ar::{Account, Minivan};
+use loco_orm_conformance::ar::{Account, Minivan, ValidDeveloper};
 use loco_orm_conformance::fixtures::{accounts, minivans, topics};
-use loco_orm_conformance::models::{Minimalistic, Topic};
+use loco_orm_conformance::models::{AutoIdTest, Default, Minimalistic, Topic};
+use loco_orm_conformance::oracle::Dialect as OracleDialect;
 use loco_orm_conformance::prelude::*;
 
 /// `fixtures :topics, :companies, :developers, :accounts, ...` (`persistence_test.rb:33`).
@@ -346,4 +347,270 @@ async fn persistence__test_class_level_delete_with_invalid_ids() {
     let (deleted, sql) = capture(Topic::filter(Topic::id.in_list(none)).delete_all(&tx)).await;
     check("L1549", &sql.statements.len());
     let _ = deleted;
+}
+
+// ---- batch A: autoincrement, bulk update ------------------------------------------------
+
+/// `serialize :content` (YAML): Rails reads `"--- Have a nice day\n...\n"` back as the text
+/// it holds. loco-orm has no serialized columns, so the port unwraps the fixture's coder.
+fn plain(c: &str) -> String {
+    c.strip_prefix("--- ").map_or_else(
+        || c.to_owned(),
+        |rest| {
+            rest.trim_end_matches("\n...\n")
+                .trim_end_matches('\n')
+                .to_owned()
+        },
+    )
+}
+
+/// A row whose Rails test runs on an engine feature loco-orm lacks: the port stops on
+/// both dialects and the report records the gap (`GAPS-PP.md`).
+fn gap(slug: &str) -> bool {
+    known_gap(OracleDialect::Sqlite, slug) || known_gap(OracleDialect::Postgres, slug)
+}
+
+/// `defaults` as SQLite fills it: `random_number integer` holds `random()`, a 64-bit value,
+/// which the column's declared 32-bit width cannot read back (SPEC 9.6), so this model
+/// reads it as `i64`. Only the SQLite variant of the test uses it.
+#[model(table = "defaults")]
+pub struct DefaultRow {
+    pub id: Id<DefaultRow>,
+    #[column(default)]
+    pub random_number: Option<i64>,
+    #[column(default)]
+    pub ruby_on_rails: Option<String>,
+    #[column(default)]
+    pub modified_date: Option<Date>,
+    #[column(default)]
+    pub modified_date_function: Option<Date>,
+    #[column(default)]
+    pub modified_time: Option<NaiveDateTime>,
+    #[column(default)]
+    pub modified_time_without_precision: Option<NaiveDateTime>,
+    #[column(default)]
+    pub modified_time_function: Option<NaiveDateTime>,
+}
+
+#[tokio::test]
+async fn persistence__test_populates_non_primary_key_autoincremented_column() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    // `TitlePrimaryKeyTopic` (`primary_key = :title`) only changes which column Rails calls
+    // the key; the autoincremented `id` is still filled in by the database.
+    let created = Topic::new().title("title pk topic").create(&tx).await;
+    check("L39", &created.map(|t| t.id));
+}
+
+#[tokio::test]
+async fn persistence__test_populates_autoincremented_id_pk_regardless_of_its_position_in_columns_list(
+) {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    // Left out: L47 / L48 read the column reflection (`auto_populated?`), which has no
+    // loco-orm counterpart. The row's `published_at` default sits before the key.
+    let record = AutoIdTest::new().create(&tx).await.unwrap();
+    let last = AutoIdTest::query()
+        .order_by(AutoIdTest::auto_id.desc())
+        .first(&tx)
+        .await
+        .unwrap()
+        .unwrap();
+    check("L53", &Some(last.auto_id));
+    check("L54", &(last.auto_id > 0));
+    check("L55", &record.auto_id);
+}
+
+#[tokio::test]
+async fn persistence__test_populates_non_primary_key_autoincremented_column_for_a_cpk_model() {
+    if gap("persistence-composite-key") {
+        return;
+    }
+}
+
+#[tokio::test]
+async fn persistence__test_fills_auto_populated_columns_on_creation() {
+    // The PostgreSQL variant of the test (`identity` and virtual columns).
+    if rails_skipped() {
+        return;
+    }
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let record = Default::new().create(&tx).await.unwrap();
+    check("L69", &record.id);
+    check("L70", &record.ruby_on_rails);
+    check("L73", &record.virtual_stored_number);
+    check("L76", &record.random_number);
+    check("L79", &record.modified_time);
+    check("L80", &record.modified_time_without_precision);
+    check("L81", &record.modified_time_function);
+    check("L83", &record.binary_default_function);
+}
+
+#[tokio::test]
+async fn persistence__test_fills_auto_populated_columns_on_creation_2() {
+    // The SQLite variant.
+    if rails_skipped() {
+        return;
+    }
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let record = DefaultRow::new().create(&tx).await.unwrap();
+    check("L97", &record.id);
+    check("L98", &record.ruby_on_rails);
+    // Left out: L101 / L102 (`modified_date*`) record the day Rails ran, which is not a
+    // value a later run can reproduce.
+    check("L100", &record.random_number);
+    check("L103", &record.modified_time);
+    check("L104", &record.modified_time_without_precision);
+    check("L105", &record.modified_time_function);
+}
+
+#[tokio::test]
+async fn persistence__test_fills_auto_populated_columns_on_creation_3() {
+    // The MySQL variant: Rails ran nothing here.
+    if rails_skipped() {
+        return;
+    }
+}
+
+/// `Topic.update(ids, attributes)`: every id is found first (a missing one raises before any
+/// write), then each row gets its own changeset, in order.
+async fn update_many(tx: &Transaction<'_>, ids: &[i64], contents: &[&str]) -> Result<Vec<Topic>> {
+    let mut rows = Vec::new();
+    for id in ids {
+        rows.push(Topic::find(Id::new(*id), tx).await?);
+    }
+    let mut updated = Vec::new();
+    for (row, content) in rows.into_iter().zip(contents) {
+        updated.push(row.change().content(*content).update(tx).await?);
+    }
+    Ok(updated)
+}
+
+async fn content_of(tx: &Transaction<'_>, id: i64) -> Result<Option<String>> {
+    Ok(Topic::find(Id::new(id), tx)
+        .await?
+        .content
+        .as_deref()
+        .map(plain))
+}
+
+async fn update_many_checks(tx: &Transaction<'_>, ids: &[i64], contents: &[&str], keys: [&str; 3]) {
+    let updated = update_many(tx, ids, contents)
+        .await
+        .map(|rows| rows.iter().map(|t| t.id).collect::<Vec<_>>());
+    check(keys[0], &updated);
+    check(keys[1], &content_of(tx, topics::FIRST).await);
+    check(keys[2], &content_of(tx, topics::SECOND).await);
+}
+
+#[tokio::test]
+async fn persistence__test_update_many() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let ids = [topics::FIRST, topics::SECOND];
+    update_many_checks(
+        &tx,
+        &ids,
+        &["1 updated", "2 updated"],
+        ["L123", "L124", "L125"],
+    )
+    .await;
+}
+
+#[tokio::test]
+async fn persistence__test_update_many_2() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    // `update!` is `update`: a changeset has no non-raising form.
+    let ids = [topics::FIRST, topics::SECOND];
+    update_many_checks(
+        &tx,
+        &ids,
+        &["1 updated", "2 updated"],
+        ["L205", "L206", "L207"],
+    )
+    .await;
+}
+
+#[tokio::test]
+async fn persistence__test_update_many_with_duplicated_ids() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let ids = [topics::FIRST, topics::FIRST, topics::SECOND];
+    let contents = ["1 duplicated", "1 updated", "2 updated"];
+    update_many_checks(&tx, &ids, &contents, ["L133", "L134", "L135"]).await;
+}
+
+#[tokio::test]
+async fn persistence__test_update_many_with_duplicated_ids_2() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let ids = [topics::FIRST, topics::FIRST, topics::SECOND];
+    let contents = ["1 duplicated", "1 updated", "2 updated"];
+    update_many_checks(&tx, &ids, &contents, ["L215", "L216", "L217"]).await;
+}
+
+async fn update_many_invalid_id(tx: &Transaction<'_>, keys: [&str; 3]) {
+    let ids = [topics::FIRST, topics::SECOND, 99999];
+    let updated = update_many(tx, &ids, &["1 updated", "2 updated", ""]).await;
+    check_err(keys[0], &updated);
+    // `assert_not_equal "1 updated", content`: the recorded value is the stored content.
+    check(keys[1], &content_of(tx, topics::FIRST).await);
+    check(keys[2], &content_of(tx, topics::SECOND).await);
+}
+
+#[tokio::test]
+async fn persistence__test_update_many_with_invalid_id() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    update_many_invalid_id(&tx, ["L141", "L145", "L146"]).await;
+}
+
+#[tokio::test]
+async fn persistence__test_update_many_with_invalid_id_2() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    update_many_invalid_id(&tx, ["L223", "L227", "L228"]).await;
+}
+
+/// `Topic.update(content: "updated")`: every row is loaded and updated one by one.
+async fn update_without_ids(tx: &Transaction<'_>, keys: [&str; 4]) {
+    let topics = Topic::query().all(tx).await.unwrap();
+    check(keys[0], &topics.len());
+    for topic in &topics {
+        check(keys[1], &topic.content.as_deref().map(plain));
+    }
+    let mut updated = Vec::new();
+    for topic in topics {
+        updated.push(topic.change().content("updated").update(tx).await.unwrap());
+    }
+    check(keys[2], &updated.len());
+    for topic in &updated {
+        check(keys[3], &topic.content);
+    }
+}
+
+#[tokio::test]
+async fn persistence__test_class_level_update_without_ids() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    update_without_ids(&tx, ["L174", "L176", "L180", "L182"]).await;
+}
+
+#[tokio::test]
+async fn persistence__test_class_level_update_without_ids_2() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    update_without_ids(&tx, ["L256", "L258", "L262", "L264"]).await;
+}
+
+#[tokio::test]
+async fn persistence__test_raises_error_when_validations_failed() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let dev = ValidDeveloper::query().first(&tx).await.unwrap().unwrap();
+    let updated = dev.change().salary(1_000_000).update(&tx).await;
+    check_err("L280", &updated);
 }
