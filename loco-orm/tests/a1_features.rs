@@ -140,6 +140,88 @@ fn ddl(dialect: Dialect) -> Vec<String> {
     out
 }
 
+/// docs/guide/querying.md §40, with its hidden models.
+mod guide40 {
+    use loco_orm::prelude::*;
+    use loco_orm::raw;
+
+    #[model(table = "g40_shops")]
+    #[has_many(items: Item, dependent = delete_all)]
+    #[has_many(sales: Sale, through = items, source = sales)]
+    pub struct Shop {
+        pub id: Id<Shop>,
+        pub name: String,
+    }
+    #[model(table = "g40_items")]
+    #[belongs_to(shop: Shop)]
+    #[has_many(sales: Sale)]
+    pub struct Item {
+        pub id: Id<Item>,
+        pub shop_id: Id<Shop>,
+        pub name: String,
+    }
+    #[model(table = "g40_sales")]
+    #[belongs_to(item: Item)]
+    pub struct Sale {
+        pub id: Id<Sale>,
+        pub item_id: Id<Item>,
+        pub amount: i64,
+    }
+
+    pub async fn guide_through(db: &Db) -> Result<()> {
+        // Every sale of a shop, without naming the items.
+        let sales_of_north = Shop::query()
+            .join(Shop::sales)
+            .filter(Shop::name.eq("North"))
+            .order_by(Sale::id)
+            .select(Sale::amount)
+            .all(db)
+            .await?;
+        // The same chain written link by link, and grouped by a joined column.
+        let per_item: Vec<(String, i64)> = Shop::query()
+            .join(Shop::items)
+            .join(Item::sales)
+            .group_by(Item::name)
+            .select((Item::name, count()))
+            .order_by(Item::name)
+            .all(db)
+            .await?;
+        // Is any item sold more than twice?
+        let busy = Item::query()
+            .join(Item::sales)
+            .group_by(Item::name)
+            .having(count().gt(2))
+            .select((Item::name, count()))
+            .exists(db)
+            .await?;
+        assert_eq!(sales_of_north, [5, 7, 1]);
+        assert_eq!(per_item, [("mug".to_owned(), 2), ("tea".to_owned(), 1)]);
+        assert!(!busy);
+        Ok(())
+    }
+
+    pub async fn run(db: &Db, serial: &str, int: &str, text: &str) -> Result<()> {
+        for ddl in [
+            format!("CREATE TABLE g40_shops (id {serial}, name {text} NOT NULL)"),
+            format!("CREATE TABLE g40_items (id {serial}, shop_id {int} NOT NULL, name {text} NOT NULL)"),
+            format!("CREATE TABLE g40_sales (id {serial}, item_id {int} NOT NULL, amount {int} NOT NULL)"),
+        ] {
+            raw::execute(&ddl).run(db).await?;
+        }
+        let north = Shop::new().name("North").create(db).await?;
+        let mug = Item::new().shop_id(north.id).name("mug").create(db).await?;
+        let tea = Item::new().shop_id(north.id).name("tea").create(db).await?;
+        for (item, amount) in [(mug.id, 5), (mug.id, 7), (tea.id, 1)] {
+            Sale::new().item_id(item).amount(amount).create(db).await?;
+        }
+        guide_through(db).await?;
+        for table in ["g40_sales", "g40_items", "g40_shops"] {
+            raw::execute(&format!("DROP TABLE {table}")).run(db).await?;
+        }
+        Ok(())
+    }
+}
+
 fn sql<F>(build: F) -> [String; 2]
 where
     F: Fn(Dialect) -> Result<String>,
@@ -648,6 +730,11 @@ async fn every_check(db: &Db, dialect: Dialect) -> Result<()> {
     grouping(db).await?;
     counters_and_dependents(db, &s).await?;
     aliases(db).await?;
+    let (serial, int, text) = match dialect {
+        Dialect::Sqlite => ("INTEGER PRIMARY KEY AUTOINCREMENT", "INTEGER", "TEXT"),
+        _ => ("bigserial PRIMARY KEY", "bigint", "text"),
+    };
+    guide40::run(db, serial, int, text).await?;
     Ok(())
 }
 

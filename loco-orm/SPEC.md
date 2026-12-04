@@ -812,8 +812,10 @@ let q = Employee::query()
 alias is a member of the scope exactly as a joined model is, so it is `Opt` after
 `left_join_as` and unreadable in a query that has not joined it. The SQL name is
 written in the declaration because a Rust type name is not a table name. An alias is
-joined on an explicit condition; joining a relation under an alias is not built
-(D79: the relation's `ON` would have to be re-qualified, and the explicit form says
+joined on an explicit condition, or along a relation with
+`join_alias::<A, _, _>(Employee::manager)` / `left_join_alias` (`ON "managers"."id" =
+"employees"."manager_id"`), and from an aliased table with `join_alias_from::<F, A, _, _>`;
+the relation must be one link (D95). (D79, now superseded for single links: the relation's `ON` would have to be re-qualified, and the explicit form says
 the same in one line).
 
 ### 4.5 Scopes
@@ -833,6 +835,9 @@ impl<S, T> Select<S, T> {
     pub fn first<E: Executor>(self, db: &E) -> impl Future<Output = Result<Option<T>>> + Send;
     pub fn one<E: Executor>(self, db: &E) -> impl Future<Output = Result<T>> + Send;
     pub fn stream<E: Executor>(self, db: &E) -> impl Stream<Item = Result<T>> + Send;
+    /// Does the select return a row at all (offset included)? A grouped select asks whether
+    /// a group is left after `HAVING` (D95).
+    pub fn exists<E: Executor>(self, db: &E) -> impl Future<Output = Result<bool>> + Send;
     pub fn distinct(self) -> Self;
     pub fn distinct_on<X, I>(self, exprs: X) -> Self where X: ExprList<S, I>;   // PostgreSQL; else Unsupported
     pub fn order_by<O, I>(self, order: O) -> Self where O: IntoOrder<S, I>;
@@ -1130,8 +1135,17 @@ Options, all checked at compile time because they expand to references to the ot
 model's constants: `foreign_key = field` (on `belongs_to`: a field of self; on
 `has_*`: a field of the target), `primary_key = field` (when the key referenced is
 not the primary key), `source = relation` and `source_type = Model` (for `through`),
-`order_by = expr`, `distinct`, `inverse = relation`, `counter_cache = field`, `touch`,
-`dependent = delete | nullify | restrict` (§6.6). A relation over a composite key
+`order_by = expr`, `distinct`, `counter_cache = field` (on `belongs_to`), `touch`,
+`dependent = delete | delete_all | nullify | restrict` (on `has_*`, §6.6).
+`through` takes no `foreign_key`, `as` or `dependent` (put those on the relation it names),
+and `source` defaults to the singular of the relation's name for `has_many` (`tags` reads
+`tag` on the join model), the relation's own name for `has_one`; write `source = tags` when
+the join model's relation is plural. `inverse_of` does not exist (D95): it saves the query
+of a lazy `child.parent` and shares one in-memory parent, and this ORM has neither, so the
+attribute has no typed meaning; `.with(Book::author)` is one statement for every row.
+A polymorphic reference is `#[morph_to]`, not a `polymorphic` option; a polymorphic `as`
+relation filters the type column in `join`, `with`, `related`, `any`/`exists`/`missing`
+and in `dependent`. A relation over a composite key
 names tuples: `foreign_key = (base, quote)`.
 
 A relation needs no database foreign key; a "manual" relation between legacy tables
@@ -1584,12 +1598,17 @@ only: a one-statement write sends no `BEGIN` (D87).
   `no_touching` block has no counterpart: it is ambient state (gap, D88).
 - `dependent = restrict`: `Error::ForeignKeyViolation` before any delete if a
   dependent row exists.
-- `dependent = delete` is one `DELETE … WHERE fk = key` (Rails `:delete_all`): the
-  children's hooks and their own dependents do not run. Per-child hooks (Rails
-  `:destroy`) are a gap, deferred(dependent-child-hooks) (D68.13).
-- `counter_cache` on a `#[morph_to]` field names a column every target must have
-  (compile-checked) and is maintained on the variant's table. A cached count is read
-  as the plain field; `with_count`/`count_for` always run `COUNT` (D68.15).
+- `dependent = delete` destroys each child through its own delete (Rails `:destroy`):
+  the children's hooks and their own dependents run. `dependent = delete_all` is one
+  `DELETE … WHERE fk = key` (Rails `:delete_all`), nothing of the children runs.
+  `nullify` is one `UPDATE … SET fk = NULL` (the field must be `Option`; it is refused on
+  a polymorphic `as`). All run inside the delete's transaction, before the parent's row
+  goes (D95). `dependent` is refused on a `through` relation.
+- `counter_cache = field` on a `belongs_to` adds 1 on create, subtracts 1 on delete and
+  moves the count when an update changes the key (one `UPDATE .. SET c = c ± 1` per
+  parent, in the write's transaction). A cached count is read as the plain field;
+  `with_count`/`count_for` always run `COUNT` (D68.15). A counter on a `#[morph_to]`
+  field is a gap (D95).
 
 `record.touch(db)` sets `updated_at` to the clock with one `UPDATE` and returns the
 row as stored; on a model with no update timestamp it sends nothing and returns the

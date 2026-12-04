@@ -155,7 +155,8 @@ LineItem::new().order_id(order.id).book_id(book.id).quantity(2).create(db).await
 # Ok(()) }
 ```
 
-> Not yet implemented — planned (deferred: relation-through).
+> `through` is built (D95; a compiled example is querying.md §40). `attach` and `detach`
+> below are not yet implemented — planned (deferred: join-table-attach).
 ```rust,ignore
 # use loco_orm::{prelude::*, guide::bookstore::*};
 # async fn run(db: &Db, order: Order, book: Book, tag: Tag) -> Result<()> {
@@ -172,11 +173,18 @@ let was_attached: bool = book.detach(Book::tags, tag.id, db).await?;
 `#[has_many(books: Book, through = line_items)]` on `Order` says: follow my relation
 `line_items`, then the relation named `book` on `LineItem`. When the second relation
 has a different name, add `source = that_name`. `through` can chain through another
-`through`.
+`through`. Without `source`, a `has_many` looks for the singular of its own name on the
+join model (`tags` reads `tag`); when the join model's relation is plural, say so:
+`#[has_many(comments: Comment, through = posts, source = comments)]`. One statement
+loads the whole chain, and a record reached twice comes back twice, as in Rails.
+`dependent` and `foreign_key` belong on the relation `through` names, not on the
+`through` relation.
 
 ### 2.5 `has_one … through`
 
-> Not yet implemented — planned (deferred: relation-through).
+`has_one … through` is built (D95): both links must reach at most one row, and the
+compiler rejects a `has_many` link.
+
 ```rust,ignore
 use loco_orm::prelude::*;
 
@@ -375,6 +383,17 @@ row values are used where the dialect has them.
 
 ### 4.3 Self joins
 
+An alias names the second occurrence of the table; `join_alias` joins it along a
+relation, so the key equality is written once, on the relation (D95):
+
+```rust,ignore
+alias!(pub Manager = Employee as "managers");
+let named = Employee::query()
+    .join_alias::<Manager, _, _>(Employee::manager)
+    .select((Employee::name, Manager::col(Employee::name)));
+// INNER JOIN "employees" AS "managers" ON "managers"."id" = "employees"."manager_id"
+```
+
 ```rust
 # use loco_orm::{prelude::*, guide::bookstore::*};
 # async fn run(db: &Db, employee: Employee) -> Result<()> {
@@ -521,17 +540,14 @@ relation-options), and a condition (planned, deferred: association-scope).
 ### 7.5 Bi-directional relations
 
 Rails needs `inverse_of` so that `author.books.first.author` is the same object as
-`author`. Loco has no object identity to preserve — rows are values — so an inverse
-matters only for nested preloads that would load the parent again. The `inverse`
-option (planned, deferred: inverse-of) will let
-`.with(Author::books.with(Book::author))` reuse the authors already loaded. Today
-that nested load sends one more statement and returns equal values.
+`author`, and so that reading it sends no query. Loco has neither a shared in-memory
+parent nor a lazy read, so there is no `inverse_of` option (D95): the attribute is a
+compile error that says so. `.with(Author::books.with(Book::author))` loads the
+authors again in one statement and returns equal values.
 
 ## 8. Reference
 
 ### 8.1 Options
-
-> Not yet implemented — planned (deferred: relation-options). Only `foreign_key` is accepted today.
 
 | Option | On | Meaning | Rails |
 |---|---|---|---|
@@ -541,12 +557,12 @@ that nested load sends one more statement and returns equal values.
 | `source = relation` | with `through` | the relation on the join model | `source:` |
 | `source_type = Model` | with `through` | pick one target of a polymorphic `source` | `source_type:` |
 | `as = field` | `has_one`, `has_many` | the target's `#[morph_to]` field | `as:` |
-| `dependent = delete \| nullify \| restrict` | `has_one`, `has_many` | what `delete` does to the children | `dependent:` |
+| `dependent = delete \| delete_all \| nullify \| restrict` | `has_one`, `has_many` | what `delete` does to the children: each destroyed, one `DELETE`, one `UPDATE .. SET NULL`, or refuse | `dependent:` (`:destroy`, `:delete_all`, `:nullify`, `:restrict_with_error`) |
 | `counter_cache = field` | `belongs_to` | keep a count on the parent | `counter_cache:` |
 | `touch` | `belongs_to` | bump the parent's `updated_at` on write | `touch:` |
 | `order_by = expr` | `has_many` | default order of the related rows | scope lambda |
-| `inverse = relation` | all | the opposite relation | `inverse_of:` |
 
+Of these, `primary_key` and `order_by` are not built yet (deferred: relation-options).
 Already covered by the type system, so there is no option: `class_name` (the type is
 written in the attribute), `optional` (`Option<Id<_>>`) and `polymorphic` (the
 `#[morph_to]` field).
@@ -563,7 +579,7 @@ field or relation, so a typo is an "no associated item" error at the attribute.
 
 ### 8.2 Counter caches, `touch`, `dependent` — and transactions
 
-> Not yet implemented — planned (deferred: relation-options).
+These options are built (D95; `tests/a1_features.rs`).
 ```rust,ignore
 use loco_orm::prelude::*;
 
@@ -595,10 +611,11 @@ pub async fn reply(db: &Db, topic: &Topic, body: &str) -> Result<Reply> {
 
 Creating a `Reply` is now two statements (the insert and
 `UPDATE topics SET replies_count = replies_count + 1, updated_at = …`). Rails wraps
-every save in a transaction to keep them together. Loco does not open transactions
-behind your back; instead `Reply::new()…create(db)` with the pool **does not
-compile** — models with a counter cache, `touch` or `dependent` accept only a
-transaction or savepoint, and the error says so. Bulk operations (`insert_many`,
+every save in a transaction to keep them together; so does Loco, but only where the
+write has more than one statement (D87): `Reply::new()…create(db)` on the pool opens
+one, and on a transaction it joins yours. Deleting a `Topic` destroys each reply
+first, inside the same transaction. A `Connection`, which cannot begin one, is
+refused at compile time. Bulk operations (`insert_many`,
 `update_all`, `delete_all`) do not maintain counters, as in Rails.
 
 ### 8.3 Loaded relations
