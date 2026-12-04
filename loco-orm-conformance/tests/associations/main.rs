@@ -5,10 +5,12 @@
 //! (`tests/associations/<module>.rs`) when porting its first test.
 #![allow(non_snake_case)]
 
+mod common;
+
 /// `associations_test.rb`: 136 manifest rows, 32 `port`.
 mod associations {}
 /// `associations/belongs_to_associations_test.rb`: 177 manifest rows, 72 `port`.
-mod associations__belongs_to_associations {}
+mod associations__belongs_to_associations;
 /// `associations/bidirectional_destroy_dependencies_test.rb`: 3 manifest rows, 2 `port`.
 mod associations__bidirectional_destroy_dependencies {}
 /// `associations/callbacks_test.rb`: 18 manifest rows, 0 `port`.
@@ -36,7 +38,7 @@ mod associations__has_many_through_associations {}
 /// `associations/has_many_through_disable_joins_associations_test.rb`: 29 manifest rows, 0 `port`.
 mod associations__has_many_through_disable_joins_associations {}
 /// `associations/has_one_associations_test.rb`: 105 manifest rows, 23 `port`.
-mod associations__has_one_associations {}
+mod associations__has_one_associations;
 /// `associations/has_one_through_associations_test.rb`: 52 manifest rows, 13 `port`.
 mod associations__has_one_through_associations {}
 /// `associations/has_one_through_disable_joins_associations_test.rb`: 5 manifest rows, 0 `port`.
