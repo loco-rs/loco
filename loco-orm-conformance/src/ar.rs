@@ -304,3 +304,42 @@ impl Hooks for PersonWithCallbacks {
         record_event("commit", op);
     }
 }
+
+/// `LegacyThing` with `set_locking_column :version` (`locking_test.rb`): the generated model
+/// has no lock.
+#[model(table = "legacy_things")]
+pub struct LockedLegacyThing {
+    pub id: Id<LockedLegacyThing>,
+    pub tps_report_number: Option<i32>,
+    #[lock_version]
+    pub version: i32,
+}
+crate::ser_model!(LockedLegacyThing);
+
+/// `LockWithoutDefault`: a nullable `lock_version` with no default.
+#[model(table = "lock_without_defaults")]
+pub struct LockedWithoutDefault {
+    pub id: Id<LockedWithoutDefault>,
+    pub title: Option<String>,
+    #[lock_version]
+    pub lock_version: Option<i32>,
+    #[timestamp(created)]
+    pub created_at: Option<NaiveDateTime>,
+    #[timestamp(updated)]
+    pub updated_at: Option<NaiveDateTime>,
+}
+crate::ser_model!(LockedWithoutDefault);
+
+/// `LockWithCustomColumnWithoutDefault`: the same with `custom_lock_version`.
+#[model(table = "lock_without_defaults_cust")]
+pub struct LockedWithCustomColumn {
+    pub id: Id<LockedWithCustomColumn>,
+    pub title: Option<String>,
+    #[lock_version]
+    pub custom_lock_version: Option<i32>,
+    #[timestamp(none)]
+    pub created_at: Option<NaiveDateTime>,
+    #[timestamp(none)]
+    pub updated_at: Option<NaiveDateTime>,
+}
+crate::ser_model!(LockedWithCustomColumn);

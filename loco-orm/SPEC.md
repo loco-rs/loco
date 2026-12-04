@@ -1538,8 +1538,8 @@ The lock field may be an `Option<i32>`/`Option<i64>` for a column without a defa
 (Rails' `lock_without_default`): a NULL counts as 0. The check is `lock_version IS NULL`
 for a record that holds NULL (`= NULL` matches nothing), and the bump is `lock_version =
 COALESCE(lock_version, 0) + 1`, so the first write leaves 1. A record loaded from a NULL
-reads `None`, not 0, and an insert that does not give the field leaves the database
-default (D88). The field may have any name: a legacy `version` column is `#[lock_version]
+reads `None`, not 0. A create that does not give the field inserts 0, so a record the ORM
+made starts at 0 and never holds NULL (D88). The field may have any name: a legacy `version` column is `#[lock_version]
 pub version: i32` and `Error::Stale` names the record by its key.
 
 ### 6.6 Delete, dependents, counter caches, touch — and when a transaction is required

@@ -204,6 +204,19 @@ pub(crate) fn stored_row<M: Model>(
             values.push((managed, stamp_bind::<M>(managed, now)));
         }
     }
+    // A nullable lock column starts at 0 (Rails' lock type), not at NULL.
+    if let Some(lock) = M::LOCK_VERSION
+        && !values.iter().any(|(name, _)| *name == lock)
+        && let Some(info) = M::COLUMNS.iter().find(|c| c.name == lock)
+        && info.nullable
+    {
+        let zero = if info.logical == LogicalType::BigInt {
+            Bind::I64(0)
+        } else {
+            Bind::I32(0)
+        };
+        values.push((lock, zero));
+    }
     values.sort_by_key(|(name, _)| M::COLUMNS.iter().position(|c| c.name == *name));
     values.into_iter().unzip()
 }

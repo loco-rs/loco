@@ -204,3 +204,96 @@ async fn locking__test_touch_stale_object() {
     let touched = stale.touch(&tx).await;
     check_err("L195", &touched);
 }
+
+#[tokio::test]
+async fn locking__test_lock_column_name_existing() {
+    use loco_orm_conformance::ar::LockedLegacyThing;
+    let cx = Cx::new(&["legacy_things"]).await;
+    let tx = cx.tx().await;
+    let id = Id::new(loco_orm_conformance::fixtures::legacy_things::OBTUSE);
+    let t1 = LockedLegacyThing::find(id, &tx).await.unwrap();
+    let t2 = LockedLegacyThing::find(id, &tx).await.unwrap();
+    check("L257", &t1.version);
+    check("L258", &t2.version);
+    let t1 = t1
+        .change()
+        .tps_report_number(700)
+        .update(&tx)
+        .await
+        .unwrap();
+    check("L262", &t1.version);
+    check("L263", &t2.version);
+    let stale = t2.change().tps_report_number(800).update(&tx).await;
+    check_err("L266", &stale);
+}
+
+#[tokio::test]
+async fn locking__test_touch_stale_object_with_lock_without_default() {
+    use loco_orm_conformance::ar::LockedWithoutDefault;
+    let cx = Cx::new(&["legacy_things"]).await;
+    let tx = cx.tx().await;
+    let t1 = LockedWithoutDefault::new()
+        .title("title1")
+        .create(&tx)
+        .await
+        .unwrap();
+    let stale = LockedWithoutDefault::find(t1.id, &tx).await.unwrap();
+    t1.change().title("title2").update(&tx).await.unwrap();
+    let touched = stale.touch(&tx).await;
+    check_err("L341", &touched);
+    // L345 (`saved_changes?`) is dirty tracking; not ported.
+}
+
+/// `assert_queries_count(3)` counts `BEGIN` and `COMMIT` around one statement; a write
+/// without hooks is one statement here, so only the values are checked.
+#[tokio::test]
+async fn locking__test_lock_without_default_queries_count() {
+    use loco_orm_conformance::ar::LockedWithoutDefault;
+    let cx = Cx::new(&["legacy_things"]).await;
+    let tx = cx.tx().await;
+    let t1 = LockedWithoutDefault::new()
+        .title("title1")
+        .create(&tx)
+        .await
+        .unwrap();
+    check("L406", &t1.title);
+    check("L407", &t1.lock_version.unwrap_or(0));
+    let t1 = t1.change().title("title2").update(&tx).await.unwrap();
+    let t1 = LockedWithoutDefault::find(t1.id, &tx).await.unwrap();
+    check("L412", &t1.title);
+    check("L413", &t1.lock_version.unwrap_or(0));
+    let t2 = LockedWithoutDefault::new()
+        .title("title1")
+        .create(&tx)
+        .await
+        .unwrap();
+    let t2 = LockedWithoutDefault::find(t2.id, &tx).await.unwrap();
+    check("L420", &t2.title);
+    check("L421", &t2.lock_version.unwrap_or(0));
+}
+
+#[tokio::test]
+async fn locking__test_lock_with_custom_column_without_default_queries_count() {
+    use loco_orm_conformance::ar::LockedWithCustomColumn;
+    let cx = Cx::new(&["legacy_things"]).await;
+    let tx = cx.tx().await;
+    let t1 = LockedWithCustomColumn::new()
+        .title("title1")
+        .create(&tx)
+        .await
+        .unwrap();
+    check("L463", &t1.title);
+    check("L464", &t1.custom_lock_version.unwrap_or(0));
+    let t1 = t1.change().title("title2").update(&tx).await.unwrap();
+    let t1 = LockedWithCustomColumn::find(t1.id, &tx).await.unwrap();
+    check("L469", &t1.title);
+    check("L470", &t1.custom_lock_version.unwrap_or(0));
+    let t2 = LockedWithCustomColumn::new()
+        .title("title1")
+        .create(&tx)
+        .await
+        .unwrap();
+    let t2 = LockedWithCustomColumn::find(t2.id, &tx).await.unwrap();
+    check("L477", &t2.title);
+    check("L478", &t2.custom_lock_version.unwrap_or(0));
+}
