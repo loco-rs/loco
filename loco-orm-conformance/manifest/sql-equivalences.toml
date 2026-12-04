@@ -1820,3 +1820,147 @@ dialect = "postgres"
 reason = "bind-vs-literal"
 rails = "\"products\".\"metadata\" @> '{\"foo\":\"bar\"}'"
 loco = "SELECT \"products\".\"id\" FROM \"products\" WHERE \"products\".\"metadata\" @> $1"
+
+[[equivalent]]
+test = "calculations__test_should_average_arel_attribute"
+key = "L76"
+dialect = "sqlite"
+reason = "result-type-cast+explicit-as"
+rails = "SELECT AVG ( \"accounts\" . \"credit_limit\" ) FROM \"accounts\""
+loco = "SELECT CAST ( AVG ( \"accounts\" . \"credit_limit\" ) AS DOUBLE PRECISION ) FROM \"accounts\""
+
+[[equivalent]]
+test = "calculations__test_should_average_field"
+key = "L71"
+dialect = "sqlite"
+reason = "result-type-cast+explicit-as"
+rails = "SELECT AVG ( \"accounts\" . \"credit_limit\" ) FROM \"accounts\""
+loco = "SELECT CAST ( AVG ( \"accounts\" . \"credit_limit\" ) AS DOUBLE PRECISION ) FROM \"accounts\""
+
+[[equivalent]]
+test = "calculations__test_should_return_decimal_average_of_integer_field"
+key = "L97"
+dialect = "sqlite"
+reason = "result-type-cast+explicit-as"
+rails = "SELECT AVG ( \"accounts\" . \"id\" ) FROM \"accounts\""
+loco = "SELECT CAST ( AVG ( \"accounts\" . \"id\" ) AS DOUBLE PRECISION ) FROM \"accounts\""
+
+[[equivalent]]
+test = "calculations__test_should_return_integer_average_if_db_returns_such"
+key = "L104"
+dialect = "sqlite"
+reason = "result-type-cast+explicit-as"
+rails = "SELECT AVG ( \"books\" . \"status\" ) FROM \"books\""
+loco = "SELECT CAST ( AVG ( \"books\" . \"status\" ) AS DOUBLE PRECISION ) FROM \"books\""
+
+[[equivalent]]
+test = "calculations__test_should_return_nil_as_average"
+key = "L133"
+dialect = "sqlite"
+reason = "result-type-cast+explicit-as"
+rails = "SELECT AVG ( \"numeric_data\" . \"bank_balance\" ) FROM \"numeric_data\""
+loco = "SELECT CAST ( AVG ( \"numeric_data\" . \"bank_balance\" ) AS DOUBLE PRECISION ) FROM \"numeric_data\""
+
+[[equivalent]]
+test = "calculations__test_should_sum_arel_attribute"
+key = "L40"
+dialect = "sqlite"
+reason = "result-type-cast+explicit-as"
+rails = "SELECT SUM ( \"accounts\" . \"credit_limit\" ) FROM \"accounts\""
+loco = "SELECT CAST ( SUM ( \"accounts\" . \"credit_limit\" ) AS BIGINT ) FROM \"accounts\""
+
+[[equivalent]]
+test = "calculations__test_should_sum_field"
+key = "L35"
+dialect = "sqlite"
+reason = "result-type-cast+explicit-as"
+rails = "SELECT SUM ( \"accounts\" . \"credit_limit\" ) FROM \"accounts\""
+loco = "SELECT CAST ( SUM ( \"accounts\" . \"credit_limit\" ) AS BIGINT ) FROM \"accounts\""
+
+[[equivalent]]
+test = "calculations__test_should_sum_with_qualified_name_on_loaded"
+key = "L48"
+dialect = "sqlite"
+reason = "result-type-cast+explicit-as"
+rails = "SELECT SUM ( \"accounts\" . \"credit_limit\" ) FROM \"accounts\""
+loco = "SELECT CAST ( SUM ( \"accounts\" . \"credit_limit\" ) AS BIGINT ) FROM \"accounts\""
+
+[[equivalent]]
+test = "calculations__test_should_sum_with_qualified_name_on_loaded"
+key = "L53"
+dialect = "sqlite"
+reason = "result-type-cast+explicit-as"
+rails = "SELECT SUM ( \"accounts\" . \"credit_limit\" ) FROM \"accounts\""
+loco = "SELECT CAST ( SUM ( \"accounts\" . \"credit_limit\" ) AS BIGINT ) FROM \"accounts\""
+
+[[equivalent]]
+test = "calculations__test_should_average_arel_attribute"
+key = "L76"
+dialect = "postgres"
+reason = "result-type-cast+explicit-as"
+rails = "SELECT AVG ( \"accounts\" . \"credit_limit\" ) FROM \"accounts\""
+loco = "SELECT CAST ( AVG ( \"accounts\" . \"credit_limit\" ) AS DOUBLE PRECISION ) FROM \"accounts\""
+
+[[equivalent]]
+test = "calculations__test_should_average_field"
+key = "L71"
+dialect = "postgres"
+reason = "result-type-cast+explicit-as"
+rails = "SELECT AVG ( \"accounts\" . \"credit_limit\" ) FROM \"accounts\""
+loco = "SELECT CAST ( AVG ( \"accounts\" . \"credit_limit\" ) AS DOUBLE PRECISION ) FROM \"accounts\""
+
+[[equivalent]]
+test = "calculations__test_should_return_decimal_average_of_integer_field"
+key = "L97"
+dialect = "postgres"
+reason = "result-type-cast+explicit-as"
+rails = "SELECT AVG ( \"accounts\" . \"id\" ) FROM \"accounts\""
+loco = "SELECT CAST ( AVG ( \"accounts\" . \"id\" ) AS DOUBLE PRECISION ) FROM \"accounts\""
+
+[[equivalent]]
+test = "calculations__test_should_return_integer_average_if_db_returns_such"
+key = "L104"
+dialect = "postgres"
+reason = "result-type-cast+explicit-as"
+rails = "SELECT AVG ( \"books\" . \"status\" ) FROM \"books\""
+loco = "SELECT CAST ( AVG ( \"books\" . \"status\" ) AS DOUBLE PRECISION ) FROM \"books\""
+
+[[equivalent]]
+test = "calculations__test_should_return_nil_as_average"
+key = "L133"
+dialect = "postgres"
+reason = "result-type-cast+explicit-as"
+rails = "SELECT AVG ( \"numeric_data\" . \"bank_balance\" ) FROM \"numeric_data\""
+loco = "SELECT CAST ( AVG ( \"numeric_data\" . \"bank_balance\" ) AS DOUBLE PRECISION ) FROM \"numeric_data\""
+
+[[equivalent]]
+test = "calculations__test_should_sum_arel_attribute"
+key = "L40"
+dialect = "postgres"
+reason = "result-type-cast+explicit-as"
+rails = "SELECT SUM ( \"accounts\" . \"credit_limit\" ) FROM \"accounts\""
+loco = "SELECT CAST ( SUM ( \"accounts\" . \"credit_limit\" ) AS BIGINT ) FROM \"accounts\""
+
+[[equivalent]]
+test = "calculations__test_should_sum_field"
+key = "L35"
+dialect = "postgres"
+reason = "result-type-cast+explicit-as"
+rails = "SELECT SUM ( \"accounts\" . \"credit_limit\" ) FROM \"accounts\""
+loco = "SELECT CAST ( SUM ( \"accounts\" . \"credit_limit\" ) AS BIGINT ) FROM \"accounts\""
+
+[[equivalent]]
+test = "calculations__test_should_sum_with_qualified_name_on_loaded"
+key = "L48"
+dialect = "postgres"
+reason = "result-type-cast+explicit-as"
+rails = "SELECT SUM ( \"accounts\" . \"credit_limit\" ) FROM \"accounts\""
+loco = "SELECT CAST ( SUM ( \"accounts\" . \"credit_limit\" ) AS BIGINT ) FROM \"accounts\""
+
+[[equivalent]]
+test = "calculations__test_should_sum_with_qualified_name_on_loaded"
+key = "L53"
+dialect = "postgres"
+reason = "result-type-cast+explicit-as"
+rails = "SELECT SUM ( \"accounts\" . \"credit_limit\" ) FROM \"accounts\""
+loco = "SELECT CAST ( SUM ( \"accounts\" . \"credit_limit\" ) AS BIGINT ) FROM \"accounts\""

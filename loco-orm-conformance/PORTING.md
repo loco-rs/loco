@@ -214,6 +214,30 @@ Still not portable: `between`, which renders `>= ? AND <= ?`, and
   `insert_all__test_insert_2`), and a note that `Cx::new` with an unknown or empty
   fixture set fails with `no such table:`.
 
+## Worked examples: querying
+
+`tests/querying/calculations.rs` is the first port of the read path.
+
+- **One aggregate path.** `Account.sum(:credit_limit)` is
+  `Account::query().select(sum(Account::credit_limit)).one(&tx)` inside
+  `capture(..)`, then `check(key, &v)` and `check_sql(key, &sql)`. Rails wraps SUM in
+  no CAST and loco-orm does (`Option<i64>` in, `Option<i64>` out on both dialects):
+  that is one `result-type-cast` row in `manifest/sql-equivalences.toml` per dialect.
+  `average` returns `f64`, not Decimal, so the value of a Decimal average is a gap.
+- **A grouped hash.** `Account.group(:firm_id).sum(:credit_limit)` is
+  `.group_by(Account::firm_id).select((Account::firm_id, sum(..))).all(&tx)`; check
+  it with `grouped::map` (Ruby `inspect` keys: `nil`, `1`, `"[1, 2]"`). The select
+  list aliases differ from Rails', so the SQL is not compared. `assert_includes
+  c.keys, k` records the whole key list in the database's order, so use
+  `check_unordered` (both sides compared as sets), never a Rust sort.
+- **SQL asserted by regexp.** `assert_match(/LIMIT/, sql)` records the statement text,
+  which loco-orm spells with a different derived table. Check what the test is
+  about instead: the number of statements (`sql.statements.len()`, which is also
+  what `assert_no_queries` records) and, where the shape agrees, `check_sql`.
+- **Writes before the read.** Setup `INSERT`s differ in their `RETURNING` list, so
+  `check_sql` on such a test fails on the statement count; check the value only and
+  say so in a comment. `Account.delete_all` is `.all_rows().delete_all(&tx)`.
+
 ## Running
 
 ```sh

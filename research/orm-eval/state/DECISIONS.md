@@ -324,7 +324,6 @@ Source: D61 (gaps are built), D74.3, D76; GAPS-PP migrations rows for `index`, `
 8. No compile-fail cases: every misuse here depends on the catalog or the dialect (a missing index, a name over the limit, precision on a column whose type is only known when built), so it is `Error::Configuration` at plan time, before any statement.
 9. Edits outside the unit's files, all small: `migrate/mod.rs` (re-exports), `loco-orm-conformance/src/mig_rec.rs` (default index name through `index_name`), `src/ser.rs` (`Ser` for 6-tuples), `tests/migrations/catx.rs` (`foreign_key_columns`), and index-name expectations in `tests/{w4_runner,w4_rebuild,w4_ops,m_migrate}.rs`.
 
-
 ## D78 — R2: migrator, recorder and macro gaps (down without up, join tables, blocks, statement counts, views and keyless models)
 
 Source: D61 (gaps are built), D76, D77; GAPS-PP migrations rows for `migrator`, `invertible_migration`, `command_recorder`, `create_join_table`, `references_foreign_key` and `view_test`. Checked against Rails 8.1.4.1. Tests: `loco-orm/tests/r2_{migrator,recorder,blocks,events,views}.rs` on both dialects; ui `r2_*`. Guide `migrations.md` §3 and §5, `basics.md` §4.1; SPEC §2.2, §10. R1 (D77) was merged in before this entry.
@@ -432,3 +431,13 @@ Built: `persistence-callbacks`, `persistence-named-savepoint`, `sqlite-for-updat
 5. **SQLite row lock (§4.9).** The lock clause renders as nothing on SQLite (was `Error::Unsupported`, D20), so `with_lock` and `for_update().skip_locked()` run on both dialects. Owner: this reverses D20 for locks; the distinct/grouped refusal stays on Postgres only.
 6. **Deferred.** (a) `transaction_callbacks_test` (21 rows) and `after_all_transactions_commit` need a committed write, so a per-test database on Postgres (`Cx::isolated`); (b) nullable or renamed lock column, `StaleObjectError#record`, and the counter rows (they `ALTER TABLE` a shared database); (c) `#[belongs_to(touch)]`, `touch_later`, `no_touching`. GAPS-PP.md keeps these lines; `sqlite-for-update` and `persistence-named-savepoint` are removed.
 7. **Conformance.** Hooked classes `HaltedDeveloper` / `CanceledDeveloper` model a per-instance flag as `first_name == "cancel"`. Ported: callbacks_test 4 rows, transactions_test `using_named_savepoints`, locking_test the two `with_lock` rows that were SQLite gaps.
+
+## D86 — Unit Q3: querying pilot (calculations, finder)
+
+Ported 40 of the calculations `port` rows (about 125 remain; `finder_test` not started, GAPS-PP `querying-not-ported`). API choices for review:
+- `sum_distinct(col)` and `avg_distinct(col)` are free functions beside `sum` / `avg` (`SUM(DISTINCT ..)`); `avg_distinct` is `f64` like `avg`.
+- A select of aggregates only (no `group_by`, no set operation) is one row, so `Select::first` / `one` send no `LIMIT` (`SelectAst::cap_rows`); a grouped select is still capped.
+- `Select::count_values(&db) -> i64`: counts the non-NULL values of the select's first column over the window (`order_by`, `limit`, `offset` applied first). It is Rails `limit(n).count(:col)`; `count` still counts rows.
+- `avg` stays `f64`, not Decimal (GAPS-PP `average-decimal`).
+- Harness: `grouped::map` renders a Ruby hash (inspect keys); `check_unordered` compares a collection as a set, for results the database orders freely (`assert_includes c.keys`); `result-type-cast` equivalences added for the SUM/AVG CAST on both dialects.
+- A Rails `assert_match` on SQL text is ported as the statement count (derived-table spelling differs): GAPS-PP `sql-text-match`.
