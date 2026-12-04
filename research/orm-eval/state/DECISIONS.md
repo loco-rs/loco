@@ -621,6 +621,13 @@ Unit S1 closes the GAPS-PP rows `association-scope`, `relation-habtm`, `through-
 - Ruling 6: nested `through` needed no new syntax. `through` and `source` may be `through` relations to any depth and the hops are concatenated, so a polymorphic `as` or `source_type` link inside the chain filters its type column in every consumer.
 - Gaps left: `relation-primary-key` is not mine. A scope with `limit`/`offset` and an aliased join along a scoped relation stay `Unsupported` and are recorded as `association-scope-limit` and `association-scope-alias`.
 
+## D104 — Unit F2: has_many_associations_test un-stubbed ports
+
+- Built `src/ar/assoc/f2.rs`: DependentFirm/DepAccount/DepCompany, RestrictedWithExceptionFirm, Car/FunkyBulb/Engine, Topic/Reply, CountedPost/CountedComment, Ship/Treasure, AuthorWithErrorDestroyingAssociation/PostWithErrorDestroying. Ported 6 rows (do_not_call_callbacks_for_delete_all, delete_all_on_association_clears_scope, has_many_without_counter_cache_option, counter_cache_on_unloaded_association, calling_update_on_id_changes_the_counter_cache, calling_update_changing_ids_changes_the_counter_cache); each fails under ORACLE_PERTURB=1.
+- Re-slugged 22 rows: relation-primary-key (6), collection-proxy (4), association-scope (3), sti (2), persistence-composite-key (2), serialized-attribute (1), and new `singleton-method`, `morph-optional`, `morph-custom-columns`, `integer-enum` (1 each). 16 rows keep `assoc-fixture-models`; models for them already exist in f2.rs.
+- Rulings: a relation's owner and its fk share one id type, so every class whose `dependent:` is exercised has its own struct over the shared table (STI is the base table). `dependent: :destroy` is `dependent = delete`; Rails' `nil` is no option. A raising or aborting callback is a `before_delete` hook. Counter values are compared as absolute counts where Rails asserts an absolute value; reflection checks (`has_cached_counter?`) have no counterpart. `Firm` dependents are not ported: the table has no type filter and Firm 1 has `firm_id = 1`, so a dependent delete would hit the firm itself (sti).
+- No loco-orm change, so no new guide feature beyond the section.
+
 ## D106 — Coordinator: oracle_lint.py lints its own checkout
 
 `scripts/orm/oracle_lint.py` defaulted to /home/user/loco/loco-orm-conformance/tests, so a unit's `verify.sh unit` in a worktree linted the main checkout, not its own tests: F1's `assert!` in associations__cascaded_eager_loading.rs passed its unit verify and failed S1's. The default is now relative to the script. The flagged `assert!` (a value Rails does not record) is removed; the L176 oracle check stays.
