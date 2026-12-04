@@ -306,6 +306,87 @@ fn subscribers_ddl(db: &Db) -> &'static str {
     }
 }
 
+async fn named_savepoints(db: &Db) -> Result<()> {
+    let log: Log = Arc::default();
+    let sink = log.clone();
+    db.on_statement(move |e| {
+        let sql = e.sql();
+        if ["SAVEPOINT", "ROLLBACK TO", "RELEASE"]
+            .iter()
+            .any(|verb| sql.starts_with(verb))
+        {
+            sink.lock().unwrap().push(sql.to_owned());
+        }
+    });
+    events();
+
+    // guide: savepoints
+    let kept = db
+        .transaction(async |tx| {
+            Note::new().title("one").create(tx).await?;
+            let first = tx.savepoint("first").await?;
+            Note::new().title("two").create(&first).await?;
+            first.rollback_to().await?; // "two" is gone, the savepoint is still open
+            Note::new().title("three").create(&first).await?;
+            first.release().await?; // "three" stays, in the transaction
+            Note::filter(Note::title.ne(""))
+                .order_by(Note::id)
+                .select(Note::title)
+                .all(tx)
+                .await
+        })
+        .await?;
+    // end guide
+    assert!(
+        kept.ends_with(&["one".to_owned(), "three".to_owned()]),
+        "{kept:?}"
+    );
+    assert!(!kept.contains(&"two".to_owned()));
+    assert_eq!(
+        std::mem::take(&mut *log.lock().unwrap()),
+        [
+            "SAVEPOINT first",
+            "ROLLBACK TO SAVEPOINT first",
+            "RELEASE SAVEPOINT first"
+        ]
+    );
+    // The commit callback of "two" was dropped and its rollback callback ran; "one" and
+    // "three" committed in order.
+    assert_eq!(
+        events(),
+        [
+            "rollback two Create",
+            "commit one Create",
+            "commit three Create"
+        ]
+    );
+
+    // A named savepoint nests in another, and the bad names are refused before any SQL.
+    db.transaction(async |tx| {
+        let outer = tx.savepoint("outer_1").await?;
+        let inner = outer.savepoint("inner_1").await?;
+        inner.release().await?;
+        outer.release().await?;
+        for bad in ["", "1st", "a b", "x;DROP TABLE t", "loco_sp_9"] {
+            let refused = tx.savepoint(bad).await.err();
+            assert!(matches!(refused, Some(Error::Configuration(_))), "{bad}");
+        }
+        Ok(())
+    })
+    .await?;
+    assert_eq!(
+        std::mem::take(&mut *log.lock().unwrap()),
+        [
+            "SAVEPOINT outer_1",
+            "SAVEPOINT inner_1",
+            "RELEASE SAVEPOINT inner_1",
+            "RELEASE SAVEPOINT outer_1"
+        ]
+    );
+    events();
+    Ok(())
+}
+
 async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
     for statement in ddl {
         raw::execute(statement).run(db).await?;
@@ -314,7 +395,8 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
     guide_hooks(db).await?;
     halting(db).await?;
     failing_after_write(db).await?;
-    ordering(db).await
+    ordering(db).await?;
+    named_savepoints(db).await
 }
 
 #[tokio::test]

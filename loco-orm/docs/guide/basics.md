@@ -813,6 +813,25 @@ dropping one without either rolls it back. These two pairs are the whole surface
 blocks with `transaction` / `transaction_as`, guards with `begin` /
 `begin_savepoint`.
 
+A savepoint can be named and rolled back to without ending it (Rails
+`create_savepoint`, `rollback_to_savepoint`, `release_savepoint`):
+
+```rust
+# use loco_orm::{prelude::*, guide::bookstore::*};
+# async fn run(db: &Db, order: Order, book: Book) -> Result<()> {
+db.transaction(async |tx| {
+    let first = tx.savepoint("first").await?;
+    LineItem::new().order_id(order.id).book_id(book.id).quantity(1).create(&first).await?;
+    first.rollback_to().await?; // the line item is gone, the savepoint is still open
+    LineItem::new().order_id(order.id).book_id(book.id).quantity(2).create(&first).await?;
+    first.release().await?; // the second one stays, in the transaction
+    Ok(())
+}).await?;
+# Ok(()) }
+```
+
+`release` takes the guard, so releasing the same savepoint twice does not compile.
+
 An operation that sends several statements (planned: `dependent`, counter caches,
 `first_or_create`) only accepts an executor that is `InTransaction`, so calling it
 on the bare pool is a compile error that says to open a transaction.

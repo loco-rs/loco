@@ -712,7 +712,28 @@ impl TxCore {
 
     async fn begin_savepoint(&self) -> Result<Savepoint<'_>> {
         let n = self.counter.fetch_add(1, Ordering::Relaxed) + 1;
-        let name = format!("loco_sp_{n}");
+        self.open_savepoint(format!("loco_sp_{n}")).await
+    }
+
+    /// A savepoint under a name the caller chose. The name is a plain identifier, so it
+    /// is written without quoting, and it stays out of the `loco_sp_` names the blocks use.
+    async fn begin_named(&self, name: &'static str) -> Result<Savepoint<'_>> {
+        let mut chars = name.chars();
+        let plain = chars
+            .next()
+            .is_some_and(|c| c.is_ascii_alphabetic() || c == '_')
+            && chars.all(|c| c.is_ascii_alphanumeric() || c == '_')
+            && name.len() <= 63;
+        if !plain || name.starts_with("loco_sp_") {
+            return Err(Error::Configuration(format!(
+                "savepoint name `{name}`: use letters, digits and `_` (at most 63, not starting \
+                 with a digit or `loco_sp_`)"
+            )));
+        }
+        self.open_savepoint(name.to_owned()).await
+    }
+
+    async fn open_savepoint(&self, name: String) -> Result<Savepoint<'_>> {
         self.execute(bare(format!("SAVEPOINT {name}"))).await?;
         Ok(Savepoint {
             core: self,
@@ -775,6 +796,13 @@ impl Transaction<'_> {
     /// Open a savepoint and return its guard. Dropping the guard rolls back to it.
     pub async fn begin_savepoint(&self) -> Result<Savepoint<'_>> {
         self.core.begin_savepoint().await
+    }
+
+    /// Open a savepoint under a name (Rails `create_savepoint("first")`). The guard's
+    /// [`Savepoint::rollback_to`] goes back to it and keeps it open, and
+    /// [`Savepoint::release`] ends it.
+    pub async fn savepoint(&self, name: &'static str) -> Result<Savepoint<'_>> {
+        self.core.begin_named(name).await
     }
 
     /// Make the transaction block roll back while still returning its `Ok` value.
@@ -925,6 +953,29 @@ impl Savepoint<'_> {
     /// Open a nested savepoint and return its guard.
     pub async fn begin_savepoint(&self) -> Result<Savepoint<'_>> {
         self.core.begin_savepoint().await
+    }
+
+    /// Open a nested savepoint under a name, see [`Transaction::savepoint`].
+    pub async fn savepoint(&self, name: &'static str) -> Result<Savepoint<'_>> {
+        self.core.begin_named(name).await
+    }
+
+    /// `ROLLBACK TO SAVEPOINT`: undo what was written since this savepoint opened and
+    /// keep it open (Rails `rollback_to_savepoint`), so the block can try again and
+    /// still `release` it. The `after_commit` callbacks of the undone writes are
+    /// dropped and their `after_rollback` callbacks run.
+    pub async fn rollback_to(&self) -> Result<()> {
+        let back = format!("ROLLBACK TO SAVEPOINT {}", self.name);
+        self.core.execute(bare(back)).await?;
+        self.discard_callbacks();
+        Ok(())
+    }
+
+    /// `RELEASE SAVEPOINT` (Rails `release_savepoint`): what was written since stays,
+    /// as part of the enclosing transaction. The guard is consumed, so releasing twice
+    /// does not compile. The same as [`Savepoint::commit`].
+    pub async fn release(self) -> Result<()> {
+        self.commit().await
     }
 
     /// Make the savepoint block roll back while still returning its `Ok` value.

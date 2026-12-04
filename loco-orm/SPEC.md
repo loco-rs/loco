@@ -1815,14 +1815,27 @@ impl Transaction<'_> {
     pub async fn transaction_as<F, T, Er>(&self, f: F) -> Result<T, Er>
         where F: AsyncFnOnce(&Savepoint<'_>) -> Result<T, Er>, Er: From<Error>;
     pub async fn begin_savepoint(&self) -> Result<Savepoint<'_>>;
+    pub async fn savepoint(&self, name: &'static str) -> Result<Savepoint<'_>>;   // a named savepoint (D85)
     pub fn set_rollback_only(&self);
     pub fn after_commit<F: FnOnce() + Send + 'static>(&self, f: F);
     pub async fn commit(self) -> Result<()>;
     pub async fn rollback(self) -> Result<()>;
 }
 impl Savepoint<'_> {      // the same methods; `commit` is RELEASE, `rollback` is ROLLBACK TO + RELEASE
+    pub async fn rollback_to(&self) -> Result<()>;   // ROLLBACK TO SAVEPOINT; the savepoint stays open
+    pub async fn release(self) -> Result<()>;        // RELEASE SAVEPOINT (= commit); consumes the guard
 }
 ```
+
+A named savepoint (`tx.savepoint("first")`, Rails `create_savepoint`) is the same guard
+under a name the caller chose. The name is a `&'static str` that is a plain identifier
+(letters, digits, `_`, at most 63, not starting with a digit or `loco_sp_`); anything else
+is `Error::Configuration` before any SQL, because the name is written unquoted.
+`rollback_to(&self)` undoes the writes since the savepoint opened and keeps it open, so
+the block can write again and still `release`; the `after_commit` callbacks of the undone
+writes are dropped and their `after_rollback` callbacks run (§6.9). `release(self)` takes
+the guard, so releasing twice, which Rails reports as `StatementInvalid`, does not
+compile (ui probe `w2b_savepoint_released_twice`).
 
 Savepoints nest to any depth; rolling back level *k* discards levels deeper than
 *k*; an `Err` from a savepoint block rolls back that savepoint only and is returned
