@@ -1966,3 +1966,69 @@ let clubs = Club::query().with(Club::sponsored_member).all(db).await?;
 # let _ = (member, banner_clubs, clubs);
 # Ok(()) }
 ```
+
+## 43. Association scopes, many-to-many, dependent through, nested through
+
+A relation can carry a typed scope. It is a closure or a named function over the target's query,
+and it applies wherever the relation is read: `related`, `.with`, `join` (in the `ON`),
+`exists` and `dependent`.
+
+```rust
+# use loco_orm::prelude::*;
+# #[model(table = "g43_authors")]
+# #[has_many(posts: Post)]
+# #[has_many(live_posts: Post, scope = Post::only_live)]
+# #[has_many(recent_posts: Post, scope = |q| q.order_by(Post::id.desc()))]
+# #[has_many(taggings: Tagging, through = posts, source = taggings)]
+# #[has_many(tags: Tag, through = posts, source = tags)]
+# pub struct Author { pub id: Id<Author>, pub name: String }
+# #[model(table = "g43_posts")]
+# #[belongs_to(author: Author)]
+# #[has_many(taggings: Tagging, as = taggable)]
+# #[has_many(tags: Tag, through = taggings, source = tag)]
+# pub struct Post { pub id: Id<Post>, pub author_id: Id<Author>, pub live: bool }
+# impl Post { pub fn only_live(q: Query<Self>) -> Query<Self> { q.filter(Post::live.eq(true)) } }
+# #[model(table = "g43_tags")]
+# pub struct Tag { pub id: Id<Tag>, pub name: String }
+# #[model(table = "g43_taggings")]
+# #[belongs_to(tag: Tag)]
+# pub struct Tagging {
+#     pub id: Id<Tagging>,
+#     pub tag_id: Id<Tag>,
+#     #[morph_to(Post)]
+#     pub taggable: Taggable,
+# }
+# async fn guide_scopes(db: &Db, ann: &Author) -> Result<()> {
+let live = ann.related(Author::live_posts).all(db).await?;
+let authors = Author::query().with(Author::recent_posts).all(db).await?;
+// A left join keeps authors with no live post: the scope is in the `ON`.
+let any_live: Vec<String> = Author::query().left_join(Author::live_posts).select(Author::name).all(db).await?;
+// A `through` over a `through` over a polymorphic `as`: one statement.
+let tags = ann.related(Author::tags).all(db).await?;
+let cooking = Author::query().join(Author::tags).filter(Tag::name.eq("cooking")).all(db).await?;
+# let _ = (live, authors, any_live, tags, cooking);
+# Ok(()) }
+```
+
+`has_and_belongs_to_many` names its join table by a string and has no join model. `attach` and
+`detach` write the join rows, and deleting a record deletes its own join rows.
+
+```rust
+# use loco_orm::prelude::*;
+# #[model(table = "g43_students")]
+# #[has_and_belongs_to_many(courses: Course, join_table = "g43_courses_students")]
+# pub struct Student { pub id: Id<Student>, pub name: String }
+# #[model(table = "g43_courses")]
+# #[has_and_belongs_to_many(students: Student, join_table = "g43_courses_students")]
+# pub struct Course { pub id: Id<Course>, pub title: String }
+# async fn guide_habtm(db: &Db, ann: &Student, math: &Course) -> Result<()> {
+ann.attach(Student::courses, math, db).await?;
+let courses = ann.related(Student::courses).all(db).await?;
+let taking: Vec<String> = Student::query().join(Student::courses).select(Course::title).all(db).await?;
+ann.detach(Student::courses, math, db).await?;
+# let _ = (courses, taking);
+# Ok(()) }
+```
+
+`dependent` on a `has_many … through` removes the join rows that reach the targets (never the
+targets): `has_many(patients: Patient, through = appointments, source = patient, dependent = delete_all)`.

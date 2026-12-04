@@ -13,6 +13,12 @@ use crate::common::{gap, relation};
 use loco_orm_conformance::ar::assoc::t1::hmt::{
     AuthorFavorite, Author, Book, Categorization, Category, Owner, Person, Post,
 };
+use loco_orm_conformance::ar::assoc::s1::{
+    Looter, Category as S1Category, Job as S1Job, LootRow as S1LootRow, Owner as S1Owner, Pet as S1Pet,
+    PetTreasure as S1PetTreasure, PersonDeleteAllJobs, PersonDestroyJobs, Post as S1Post,
+    Reference as S1Reference, Treasure as S1Treasure,
+};
+use loco_orm_conformance::ar::assoc::t1::hmt::Person as HmtPerson;
 use loco_orm_conformance::prelude::*;
 
 /// `fixtures :posts, :readers, :people, :comments, :authors, :categories, :taggings, :tags,
@@ -94,10 +100,16 @@ async fn associations__has_many_through_associations__test_singleton_has_many_th
 
 #[tokio::test]
 async fn associations__has_many_through_associations__test_pk_is_not_required_for_join() {
-    // `Post.includes(:categories)` is `has_and_belongs_to_many`.
-    if gap("relation-habtm") {
-        return;
-    }
+    // `Post.includes(:categories)` is `has_and_belongs_to_many` (D101): a join table named by
+    // a string, no join model; `scategories` reads the same table through a model.
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let post = S1Post::query().with(S1Post::scategories).order_by(S1Post::id).first(&tx).await.unwrap().unwrap();
+    let post2 = S1Post::query().with(S1Post::categories).order_by(S1Post::id).first(&tx).await.unwrap().unwrap();
+    check("L217", &post.scategories().len());
+    let mut a: Vec<&S1Category> = post2.categories().iter().collect();
+    a.sort_by_key(|c| c.id);
+    check("L218", &a);
 }
 
 #[tokio::test]
@@ -111,16 +123,33 @@ async fn associations__has_many_through_associations__test_composite_primary_key
 async fn associations__has_many_through_associations__test_belongs_to_with_dependent_destroy() {
     // `has_many :jobs, through: :references, dependent: :destroy`: the through option
     // `dependent` removes the join rows of the jobs.
-    if gap("through-dependent") {
-        return;
-    }
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let person = PersonDestroyJobs::find(1, &tx).await.unwrap();
+    // A reference which is not linked to a job is not destroyed.
+    S1Reference::new().person_id(Some(1)).create(&tx).await.unwrap();
+    let jobs_before = S1Job::query().count(&tx).await.unwrap();
+    let refs_before = S1Reference::query().count(&tx).await.unwrap();
+    let reached = person.related(PersonDestroyJobs::jobs).count(&tx).await.unwrap();
+    person.delete(&tx).await.unwrap();
+    let gone = refs_before - S1Reference::query().count(&tx).await.unwrap();
+    if gone != reached { panic!("references removed {gone}, join rows reached {reached}"); }
+    check("L574", &(S1Job::query().count(&tx).await.unwrap() - jobs_before));
 }
 
 #[tokio::test]
 async fn associations__has_many_through_associations__test_belongs_to_with_dependent_delete_all() {
-    if gap("through-dependent") {
-        return;
-    }
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let person = PersonDeleteAllJobs::find(1, &tx).await.unwrap();
+    S1Reference::new().person_id(Some(1)).create(&tx).await.unwrap();
+    let jobs_before = S1Job::query().count(&tx).await.unwrap();
+    let refs_before = S1Reference::query().count(&tx).await.unwrap();
+    let reached = person.related(PersonDeleteAllJobs::jobs).count(&tx).await.unwrap();
+    person.delete(&tx).await.unwrap();
+    let gone = refs_before - S1Reference::query().count(&tx).await.unwrap();
+    if gone != reached { panic!("references removed {gone}, join rows reached {reached}"); }
+    check("L587", &(S1Job::query().count(&tx).await.unwrap() - jobs_before));
 }
 
 #[tokio::test]
@@ -385,10 +414,21 @@ async fn associations__has_many_through_associations__test_primary_key_option_on
 #[tokio::test]
 async fn associations__has_many_through_associations__test_preloading_empty_through_with_polymorphic_source_association() {
     // `Owner.includes(pets: :persons)`: `persons` goes through `pets` and `treasures`
-    // to a polymorphic `looter`, a nested through.
-    if gap("nested-through") {
-        return;
+    // to a polymorphic `looter`, a nested through (D101). Rails' `persons` on `Owner` is one
+    // relation over the chain; the statement count is not compared.
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let owner = S1Owner::new().owner_id(Id::new(9001)).name("Rainbow Unicat").create(&tx).await.unwrap();
+    let pet = S1Pet::new().pet_id(Id::new(9001)).owner_id(Some(owner.owner_id)).create(&tx).await.unwrap();
+    for _ in 0..1 { HmtPerson::new().first_name("dummy").create(&tx).await.unwrap(); }
+    let person = HmtPerson::new().first_name("Gaga").create(&tx).await.unwrap();
+    let treasure = S1Treasure::new().looter(Looter::from(person.id)).create(&tx).await.unwrap();
+    let non_looted = S1LootRow::new().create(&tx).await.unwrap();
+    for t in [*treasure.id.get(), *non_looted.id.get()] {
+        S1PetTreasure::new().pet_id(Some(pet.pet_id)).treasure_id(Some(Id::new(t))).rainbow_color(Some("Ultra violet indigo".into())).create(&tx).await.unwrap();
     }
+    let owners = S1Owner::query().filter(S1Owner::name.eq("Rainbow Unicat")).with(S1Owner::persons).order_by(S1Owner::owner_id).all(&tx).await.unwrap();
+    check("L1319", &owners[0].persons());
 }
 
 #[tokio::test]

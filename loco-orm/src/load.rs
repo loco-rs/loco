@@ -16,7 +16,7 @@ use crate::error::{Error, Result};
 use crate::exec::Executor;
 use crate::expr::{Cond, IntoCond, IntoOrder};
 use crate::model::{Keyed, Model, MorphTo};
-use crate::query::{fetch_models, model_columns};
+use crate::query::{fetch_models, model_columns, Query};
 use crate::types::{Bind, SqlType};
 
 /// How many target rows a relation reaches from one source row.
@@ -74,7 +74,7 @@ impl Cardinality for Many {
 /// One link of a relation: `to_table.to_col = from_table.from_col`, and when `extra` is
 /// set `extra.0.extra.1 = 'extra.2'` too (the type column of a polymorphic link, SPEC §5.5).
 #[doc(hidden)]
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq)]
 pub struct Hop {
     /// The table the link starts from.
     pub from_table: &'static str,
@@ -86,6 +86,75 @@ pub struct Hop {
     pub to_col: &'static str,
     /// `(table, type column, stored type)`.
     pub extra: Option<(&'static str, &'static str, &'static str)>,
+    /// The relation's own scope on the rows this link reaches (SPEC §5.1, D101).
+    pub scope: HopScope,
+}
+
+/// The typed scope of a relation (`scope = |q| q.filter(..).order_by(..)`): a condition on
+/// the rows the link reaches, the order they come in and `distinct`. It applies on preload,
+/// join, `related`, `exists`/`any`/`missing` and `dependent` (D101).
+#[doc(hidden)]
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct HopScope {
+    /// The condition (`AND`ed into the join's `ON` or the statement's `WHERE`).
+    pub filter: Option<Node>,
+    /// The ordering of loaded rows; a join ignores it, as Rails does.
+    pub order: Vec<OrderAst>,
+    /// `SELECT DISTINCT` of loaded rows.
+    pub distinct: bool,
+    /// A construct a relation scope cannot hold (`limit`, a join, ..).
+    pub pending: Option<&'static str>,
+}
+
+impl HopScope {
+    /// Whether the scope changes nothing.
+    pub fn is_empty(&self) -> bool {
+        self.filter.is_none() && self.order.is_empty() && !self.distinct && self.pending.is_none()
+    }
+
+    fn merge(&mut self, other: Self) {
+        self.filter = match (self.filter.take(), other.filter) {
+            (Some(a), Some(b)) => Some(a.and(b)),
+            (a, b) => a.or(b),
+        };
+        self.order.extend(other.order);
+        self.distinct |= other.distinct;
+        self.pending = self.pending.or(other.pending);
+    }
+}
+
+/// Give the last link of `hops` the scope `f` builds on a fresh query of the target.
+#[doc(hidden)]
+pub fn scope_last<M: Model>(hops: &mut [Hop], f: fn(Query<M>) -> Query<M>) {
+    let ast = f(Query::<M>::new()).into_ast();
+    let pending = ast.pending.or_else(|| {
+        (!ast.joins.is_empty()
+            || ast.limit.is_some()
+            || ast.offset.is_some()
+            || !ast.group_by.is_empty()
+            || ast.having.is_some()
+            || ast.lock.is_some()
+            || !ast.set_ops.is_empty()
+            || !ast.ctes.is_empty()
+            || ast.from.is_some())
+        .then_some("a relation scope may filter, order and use distinct only")
+    });
+    if let Some(last) = hops.last_mut() {
+        last.scope.merge(HopScope {
+            filter: ast.filter,
+            order: ast.order,
+            distinct: ast.distinct,
+            pending,
+        });
+    }
+}
+
+/// Order and `DISTINCT` of the scopes along `hops`, target link first.
+pub(crate) fn apply_scope_shape(ast: &mut SelectAst, hops: &[Hop]) {
+    for hop in hops.iter().rev() {
+        ast.order.extend(hop.scope.order.iter().cloned());
+        ast.distinct |= hop.scope.distinct;
+    }
 }
 
 impl Hop {
@@ -96,6 +165,9 @@ impl Hop {
             .binary(BinOp::Eq, Node::column(self.from_table, self.from_col));
         if let Some(extra) = self.extra {
             on = on.and(extra_node(extra));
+        }
+        if let Some(filter) = &self.scope.filter {
+            on = on.and(filter.clone());
         }
         on
     }
@@ -120,26 +192,34 @@ fn extra_node((table, column, stored): (&'static str, &'static str, &'static str
 }
 
 /// The `JOIN`s that reach the target of a relation from its source, in order.
-pub(crate) fn forward_joins<R: Relation>(left: bool) -> Vec<JoinAst> {
-    R::hops()
-        .iter()
-        .map(|hop| JoinAst {
+pub(crate) fn push_forward_joins<R: Relation>(ast: &mut SelectAst, left: bool) {
+    for hop in R::hops() {
+        if let Some(why) = hop.scope.pending {
+            ast.pending = Some(why);
+        }
+        ast.joins.push(JoinAst {
             left,
             table: hop.to_table,
             alias: None,
             on: hop.on(),
-        })
-        .collect()
+        });
+    }
 }
 
 /// `SELECT <columns> FROM <target> JOIN <the links back to the first table>`, where
 /// the filter holds the polymorphic type tests. The second value is the first link's
 /// column, which the caller correlates with the source.
 pub(crate) fn chain_select<R: Relation>(columns: Vec<Node>) -> (SelectAst, Node) {
-    let hops = R::hops();
-    let table = hops
-        .last()
-        .map_or(<R::Target as Model>::TABLE, |hop| hop.to_table);
+    chain_select_hops(&R::hops(), <R::Target as Model>::TABLE, columns)
+}
+
+/// [`chain_select`] over a list of links.
+pub(crate) fn chain_select_hops(
+    hops: &[Hop],
+    target: &'static str,
+    columns: Vec<Node>,
+) -> (SelectAst, Node) {
+    let table = hops.last().map_or(target, |hop| hop.to_table);
     let mut ast = SelectAst::new(table, columns);
     for hop in hops.iter().skip(1).rev() {
         ast.joins.push(JoinAst {
@@ -157,9 +237,15 @@ pub(crate) fn chain_select<R: Relation>(columns: Vec<Node>) -> (SelectAst, Node)
         }
         seen.push(hop.from_table);
     }
-    for hop in &hops {
+    for hop in hops {
         if let Some(extra) = hop.extra {
             ast.and_filter(extra_node(extra));
+        }
+        if let Some(filter) = &hop.scope.filter {
+            ast.and_filter(filter.clone());
+        }
+        if let Some(why) = hop.scope.pending {
+            ast.pending = Some(why);
         }
     }
     let first = hops.first().map_or_else(
@@ -168,6 +254,24 @@ pub(crate) fn chain_select<R: Relation>(columns: Vec<Node>) -> (SelectAst, Node)
     );
     (ast, first)
 }
+
+/// The `EXISTS` of the rows the links `hops` reach from one row of the table the first
+/// link starts from (the source side stays an outer reference).
+pub(crate) fn reaches(hops: &[Hop], target: &'static str) -> Node {
+    let (mut ast, first) = chain_select_hops(hops, target, Vec::new());
+    if let Some(hop) = hops.first() {
+        ast.and_filter(first.binary(BinOp::Eq, Node::column(hop.from_table, hop.from_col)));
+    }
+    Node::Exists {
+        query: Box::new(ast),
+        negated: false,
+    }
+}
+
+/// A `has_and_belongs_to_many` relation: two links over a join table that has no model.
+/// `attach` and `detach` write its rows.
+#[doc(hidden)]
+pub trait Habtm: Relation {}
 
 /// A relation constant such as `Post::comments`.
 pub trait Relation: Copy + Send + Sync + 'static {
@@ -354,7 +458,8 @@ where
                 if let Some(filter) = &self.filter {
                     ast.and_filter(filter.clone());
                 }
-                ast.order = self.order.clone();
+                apply_scope_shape(&mut ast, &R::hops());
+                ast.order.extend(self.order.iter().cloned());
                 if ast.is_empty_set() {
                     Vec::new()
                 } else {
@@ -550,6 +655,7 @@ pub fn morph_hop<S: Keyed, P: MorphTo<S>>(_field: P) -> Hop {
         to_table: table,
         to_col: P::ID_COLUMN,
         extra: Some((table, P::TYPE_COLUMN, P::STORED)),
+        scope: HopScope::default(),
     }
 }
 
@@ -564,6 +670,7 @@ pub fn morph_source_hop<T: Keyed, P: MorphTo<T>>(_field: P) -> Hop {
         to_table: T::TABLE,
         to_col: T::KEY_COLUMN,
         extra: Some((table, P::TYPE_COLUMN, P::STORED)),
+        scope: HopScope::default(),
     }
 }
 

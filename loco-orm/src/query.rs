@@ -274,7 +274,7 @@ impl<M: Model, S, L> Query<M, S, L> {
         R::Source: Within<S, I>,
         S: Scope,
     {
-        self.ast.joins.extend(crate::load::forward_joins::<R>(false));
+        crate::load::push_forward_joins::<R>(&mut self.ast, false);
         self.rescope()
     }
 
@@ -285,7 +285,7 @@ impl<M: Model, S, L> Query<M, S, L> {
         R::Source: Within<S, I>,
         S: Scope,
     {
-        self.ast.joins.extend(crate::load::forward_joins::<R>(true));
+        crate::load::push_forward_joins::<R>(&mut self.ast, true);
         self.rescope()
     }
 
@@ -603,6 +603,7 @@ pub(crate) fn related_query<R: Relation>(key: &R::Key) -> Query<R::Target> {
     ast.joins = chain.joins;
     ast.pending = chain.pending;
     ast.filter = chain.filter;
+    crate::load::apply_scope_shape(&mut ast, &R::hops());
     ast.and_filter(first.binary(BinOp::Eq, Node::Bind(key.to_bind())));
     Query {
         ast,

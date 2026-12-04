@@ -310,6 +310,8 @@ enum RelationKind {
     BelongsTo,
     HasMany,
     HasOne,
+    /// `has_and_belongs_to_many` over a join table with no model (D101).
+    Habtm,
 }
 
 struct RelationDecl {
@@ -331,6 +333,15 @@ struct RelationDecl {
     dependent: Option<Ident>,
     /// `counter_cache = field`: the parent's count column (§6.6).
     counter_cache: Option<Ident>,
+    /// `scope = |q| ..` or `scope = Model::named_scope`: a typed `fn(Query<Target>) -> Query<Target>`
+    /// applied wherever the relation is read (D101).
+    scope: Option<Expr>,
+    /// `join_table = "name"`: the table of a `has_and_belongs_to_many`.
+    join_table: Option<syn::LitStr>,
+    /// `foreign_key = ".."`: the join table's column for this model (habtm).
+    habtm_self: Option<syn::LitStr>,
+    /// `association_foreign_key = ".."`: the join table's column for the target (habtm).
+    habtm_other: Option<syn::LitStr>,
 }
 
 struct RelationBody {
@@ -394,11 +405,27 @@ fn parse_relation(attr: &Attribute, kind: RelationKind) -> Result<RelationDecl> 
         morph_as: None,
         dependent: None,
         counter_cache: None,
+        scope: None,
+        join_table: None,
+        habtm_self: None,
+        habtm_other: None,
     };
-    let has = kind != RelationKind::BelongsTo;
+    let has = !matches!(kind, RelationKind::BelongsTo | RelationKind::Habtm);
     for (key, value) in body.options {
         let name = key.to_string();
+        let literal = |value: &Expr| match value {
+            Expr::Lit(syn::ExprLit {
+                lit: syn::Lit::Str(text),
+                ..
+            }) => Ok(text.clone()),
+            other => Err(Error::new(other.span(), "expected a string literal")),
+        };
         match name.as_str() {
+            "join_table" if kind == RelationKind::Habtm => decl.join_table = Some(literal(&value)?),
+            "foreign_key" if kind == RelationKind::Habtm => decl.habtm_self = Some(literal(&value)?),
+            "association_foreign_key" if kind == RelationKind::Habtm => {
+                decl.habtm_other = Some(literal(&value)?);
+            }
             "touch" if kind == RelationKind::BelongsTo => match value {
                 Expr::Lit(syn::ExprLit {
                     lit: syn::Lit::Bool(flag),
@@ -414,6 +441,7 @@ fn parse_relation(attr: &Attribute, kind: RelationKind) -> Result<RelationDecl> 
                     return Err(Error::new(other.span(), "expected a field name"));
                 }
             },
+            "scope" => decl.scope = Some(value),
             "through" if has => decl.through = Some(option_ident(&key, value)?),
             "source" if has => decl.source = Some(option_ident(&key, value)?),
             "source_type" if has => match value {
@@ -462,11 +490,18 @@ fn parse_relation(attr: &Attribute, kind: RelationKind) -> Result<RelationDecl> 
             }
         }
     }
+    if kind == RelationKind::Habtm && decl.join_table.is_none() {
+        return Err(Error::new(
+            decl.name.span(),
+            "`has_and_belongs_to_many` names its join table: `join_table = \"categories_posts\"` \
+             (columns default to `<model>_id` and `<target>_id`; `foreign_key = \"..\"` and \
+             `association_foreign_key = \"..\"` rename them)",
+        ));
+    }
     if decl.through.is_some() {
         for (set, what) in [
             (decl.foreign_key.is_some(), "foreign_key"),
             (decl.morph_as.is_some(), "as"),
-            (decl.dependent.is_some(), "dependent"),
         ] {
             if set {
                 return Err(Error::new(
@@ -896,6 +931,8 @@ fn model_impl(args: Tokens, input: Tokens) -> Result<Tokens> {
             relations.push(parse_relation(&attr, RelationKind::HasMany)?);
         } else if attr.path().is_ident("has_one") {
             relations.push(parse_relation(&attr, RelationKind::HasOne)?);
+        } else if attr.path().is_ident("has_and_belongs_to_many") {
+            relations.push(parse_relation(&attr, RelationKind::Habtm)?);
         } else {
             kept.push(attr);
         }
@@ -967,7 +1004,7 @@ fn model_impl(args: Tokens, input: Tokens) -> Result<Tokens> {
     if key.is_none()
         && let Some(relation) = relations
             .iter()
-            .find(|r| matches!(r.kind, RelationKind::HasMany | RelationKind::HasOne))
+            .find(|r| !matches!(r.kind, RelationKind::BelongsTo))
     {
         return Err(Error::new(
             relation.name.span(),
@@ -1348,6 +1385,12 @@ impl<'a> Generator<'a> {
             .relations
             .iter()
             .filter_map(|relation| {
+                if relation.kind == RelationKind::Habtm {
+                    let (module, name) = (&self.module, &relation.name);
+                    return Some(quote! {
+                        #p::run_dependent_habtm::<#module::#name, E>(self, db).await?;
+                    });
+                }
                 let how = relation.dependent.as_ref()?;
                 let variant = match how.to_string().as_str() {
                     "delete" => quote!(Delete),
@@ -1357,8 +1400,13 @@ impl<'a> Generator<'a> {
                 };
                 let module = &self.module;
                 let name = &relation.name;
-                Some(quote! {
-                    #p::run_dependent::<#module::#name, E>(#p::Dependent::#variant, self, db).await?;
+                Some(match &relation.through {
+                    Some(through) => quote! {
+                        #p::run_dependent_through::<#module::#name, #module::#through, E>(#p::Dependent::#variant, self, db).await?;
+                    },
+                    None => quote! {
+                        #p::run_dependent::<#module::#name, E>(#p::Dependent::#variant, self, db).await?;
+                    },
                 })
             })
             .collect::<Vec<_>>();
@@ -1782,9 +1830,57 @@ impl<'a> Generator<'a> {
                                     to_table: <#target as #p::Model>::TABLE,
                                     to_col: <#target as #p::Keyed>::KEY_COLUMN,
                                     extra: ::core::option::Option::None,
+                                    scope: #p::HopScope::default(),
                                 }]
                             },
                             quote!(#p::KeyField::<Self::Key>::key_option(&__source.#fk)),
+                        )
+                    }
+                    RelationKind::Habtm => {
+                        let Some(join) = &relation.join_table else {
+                            return Err(Error::new(name.span(), "habtm needs `join_table`"));
+                        };
+                        let self_col = relation
+                            .habtm_self
+                            .as_ref()
+                            .map_or_else(|| format!("{}_id", self.module.unraw()), syn::LitStr::value);
+                        let other_col = relation.habtm_other.as_ref().map_or_else(
+                            || {
+                                let last = match target {
+                                    Type::Path(path) => path.path.segments.last().map(|s| s.ident.to_string()),
+                                    _ => None,
+                                };
+                                format!("{}_id", snake_case(&last.unwrap_or_default()))
+                            },
+                            syn::LitStr::value,
+                        );
+                        items.push(quote! {
+                            impl #p::Habtm for #name {}
+                        });
+                        (
+                            quote!(#p::Many),
+                            quote!(<#model as #p::Keyed>::Key),
+                            quote! {
+                                ::std::vec![
+                                    #p::Hop {
+                                        from_table: <#model as #p::Model>::TABLE,
+                                        from_col: <#model as #p::Keyed>::KEY_COLUMN,
+                                        to_table: #join,
+                                        to_col: #self_col,
+                                        extra: ::core::option::Option::None,
+                                        scope: #p::HopScope::default(),
+                                    },
+                                    #p::Hop {
+                                        from_table: #join,
+                                        from_col: #other_col,
+                                        to_table: <#target as #p::Model>::TABLE,
+                                        to_col: <#target as #p::Keyed>::KEY_COLUMN,
+                                        extra: ::core::option::Option::None,
+                                        scope: #p::HopScope::default(),
+                                    },
+                                ]
+                            },
+                            quote!(::core::option::Option::Some(#p::Keyed::key(__source))),
                         )
                     }
                     RelationKind::HasMany | RelationKind::HasOne => {
@@ -1811,6 +1907,7 @@ impl<'a> Generator<'a> {
                                     to_table: <#target as #p::Model>::TABLE,
                                     to_col: #column,
                                     extra: ::core::option::Option::None,
+                                    scope: #p::HopScope::default(),
                                 }]
                             }
                         };
@@ -1822,6 +1919,16 @@ impl<'a> Generator<'a> {
                         )
                     }
                 }
+            };
+            let hops = match &relation.scope {
+                Some(scope) => quote! {
+                    {
+                        let mut __hops: ::std::vec::Vec<#p::Hop> = { #hops };
+                        #p::scope_last::<#target>(&mut __hops, #scope);
+                        __hops
+                    }
+                },
+                None => hops,
             };
             items.push(quote! {
                 #[derive(Clone, Copy, Debug)]
@@ -2496,7 +2603,7 @@ impl<'a> Generator<'a> {
                 self.fields.iter().any(|f| f.ident == fk && f.nullable)
             };
             let accessor = match relation.kind {
-                RelationKind::HasMany => quote! {
+                RelationKind::HasMany | RelationKind::Habtm => quote! {
                     pub fn #name<I, W>(&self) -> &[#item]
                     where
                         L: #p::SameSet<#model, Me = W>,

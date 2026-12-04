@@ -64,6 +64,7 @@ Numbered decisions with rationale. Seeded from PLAN.md §0 and §0A; every API c
 | D58 | (O3) `oid` is out of scope (R15). `interval` is `deferred(interval)`: wanted, not in SPEC v1. |
 | D59 | (O3) A Rails guide section for a feature Loco deliberately does not provide (readonly, HABTM, delegated types) maps to the Loco guide section that explains the alternative, not to an n/a. No new reason code. |
 | D60 | Basis for na(R17) rows that are not HABTM: the divergence must be listed in SPEC §12 (a numbered row) or marked "not provided" in the SPEC §11 verb table. Such a row cites `decision = "D60"` plus a tag `spec:12.<n>` or `spec:11:<verb>`. A Rails feature the SPEC is silent on is never R17; it is `deferred(<feature>)`, or `port` if the SPEC can already express it. D53 is not a valid R17 basis; T1 used it as a placeholder on 366 rows, which the T1c pass re-judges. |
+| D106 | oracle_lint.py lints the checkout it lives in (was hard-wired to the main checkout); see ## D106 |
 
 ## D61 — Absent is a gap, not an exclusion (supersedes D60; reopens D47 and SPEC §11/§12 exclusions)
 
@@ -609,6 +610,16 @@ Status: partial batch (budget). Fixture models and cascaded_eager_loading comple
 - has_many_associations_test (88 refs) and eager_test (180 refs) still carry `assoc-fixture-models`, so the GAPS-PP row stays. Models for them (Ship/Treasure, Car/Bulb/Engine, DependentFirm, Topic/Reply, ...) are not yet written.
 - Rulings: scope lambdas are not declared on fixtures (association-scope gap); habtm not declared (Vertex::sources omitted, relation-habtm); Rails' polymorphic Tagging is split into plain `Tagging` and `PostTagging` (morph_to(Post)) because fixtures hold taggable types with no model; Edge is a keyless model (`key = none`); one struct per companies-STI class when its `dependent:` options matter.
 - No new loco-orm feature, so no guide section.
+
+## D101 — Unit S1: association scopes, habtm, nested through
+Unit S1 closes the GAPS-PP rows `association-scope`, `relation-habtm`, `through-dependent` and `nested-through`. Per D93 the API questions are mine. SQL snapshots on both dialects and behaviour tests are in `loco-orm/tests/s1_features.rs`; SPEC.md §5.1 lines and guide section 43 added.
+- Ruling 1: a scope is `scope = <expr>` on any relation, typed `fn(Query<Target>) -> Query<Target>`: a closure (`|q| q.order_by(Post::id.desc())`) or a named function (`Post::only_live`). It is not a string and not a lambda over a hash. `filter`, `order_by` and `distinct` are kept; `limit`, `offset`, joins, group and lock in a scope are `Unsupported`.
+- Ruling 2: where a scope applies. `join`/`left_join` put its filter in the join's `ON` (so a left join keeps the owner) and ignore its order, as Rails does. `with` (preload), `related`, `exists`/`any`/`missing` and `dependent = delete_all | nullify` add the filter to the `WHERE`; `with` and `related` also add the order (the scope's order first) and `distinct`. On a `through` chain each named relation's own scope applies to its own link; the relation's own scope applies to the target.
+- Ruling 3: an aliased join (`alias_join`) along a scoped relation is `Unsupported`; the alias machinery has no place for the `ON` filter.
+- Ruling 4: `has_and_belongs_to_many` takes `join_table = "<table>"`, the one place a string names a table, because the join table has no model (documented minimal form). The columns default to `<this model>_id` and `<target model, snake>_id`, overridable with `foreign_key = ".."` and `association_foreign_key = ".."`. It reads, joins, preloads, scopes and nests like a two-link `through`. `record.attach(Rel, &target, db)` inserts a join row and `record.detach(Rel, &target, db)` deletes it, answering the count. Deleting the owner deletes its join rows (Rails); the other side is never touched.
+- Ruling 5: `dependent` on a `has_many … through` is accepted (this reverses D95 ruling 2 for `through`). It acts on the join rows that reach a target through `source`, tested by an `EXISTS` over the remaining links, so a join row with no target is kept (Rails): `delete_all` is one `DELETE`, `delete` is each join row's own `delete`, `nullify` clears the source key on the join row, `restrict` refuses while any is reached. The relation named by `through` must be one plain link; `dependent` over a nested `through` is `Unsupported`.
+- Ruling 6: nested `through` needed no new syntax. `through` and `source` may be `through` relations to any depth and the hops are concatenated, so a polymorphic `as` or `source_type` link inside the chain filters its type column in every consumer.
+- Gaps left: `relation-primary-key` is not mine. A scope with `limit`/`offset` and an aliased join along a scoped relation stay `Unsupported` and are recorded as `association-scope-limit` and `association-scope-alias`.
 
 ## D106 — Coordinator: oracle_lint.py lints its own checkout
 
