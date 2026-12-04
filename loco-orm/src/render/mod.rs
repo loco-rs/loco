@@ -934,7 +934,15 @@ pub fn insert(ast: &InsertAst, dialect: Dialect) -> Result<Statement> {
     if !ast.returning.is_empty() {
         st.returning(returning(&ast.returning));
     }
-    build!(st, dialect)
+    let mut statement = build!(st, dialect)?;
+    if ast.columns.is_empty() && dialect == Dialect::Postgres {
+        // sea-query writes `VALUES (DEFAULT)`, which sets only the first column to its
+        // default; `DEFAULT VALUES` is the statement, and what SQLite already gets.
+        statement.sql = statement
+            .sql
+            .replacen("\" VALUES (DEFAULT)", "\" DEFAULT VALUES", 1);
+    }
+    Ok(statement)
 }
 
 /// Render an `UPDATE`.
@@ -1153,7 +1161,7 @@ mod tests {
                 Dialect::Postgres,
                 [
                     r#"INSERT INTO "posts" ("title") VALUES ($1) RETURNING "id", "title""#,
-                    r#"INSERT INTO "posts" VALUES (DEFAULT) RETURNING "id""#,
+                    r#"INSERT INTO "posts" DEFAULT VALUES RETURNING "id""#,
                     r#"UPDATE "posts" SET "title" = $1 WHERE "posts"."id" = $2 RETURNING "id""#,
                     r#"DELETE FROM "posts" WHERE "posts"."id" = $1"#,
                 ],

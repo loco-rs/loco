@@ -481,3 +481,14 @@ async fn arel__attributes__attribute__test_sum_should_generate_the_proper_sql() 
     rows.expect("query");
     check_sql("L369", &sql);
 }
+
+#[tokio::test]
+async fn arel__attributes__attribute__test_gt_should_handle_comparing_with_a_subquery() {
+    let cx = Cx::arel().await;
+    // `karma` is an integer and `AVG` a double: a comparison widens (D81), `set` does not.
+    let average = User::query().select(avg(User::karma));
+    let q = User::filter(User::karma.gt(average.scalar()));
+    let (rows, sql) = capture(q.all(cx.db())).await;
+    rows.expect("query");
+    check_sql("L86", &sql);
+}

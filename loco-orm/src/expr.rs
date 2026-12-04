@@ -213,6 +213,48 @@ pub trait Operand<X, T> {
     fn operand_node(self) -> Fragment;
 }
 
+/// The right-hand side of an ordering comparison (`gt`, `ge`, `lt`, `le`): anything
+/// [`Operand`] accepts, and also a floating-point expression against an integer one,
+/// as in `karma > (SELECT AVG(karma) …)`. The widening is for comparisons only:
+/// `set` and `change` take [`Operand`], so a double is never assigned to an integer
+/// column (D81). `W` is an inferred witness.
+#[diagnostic::on_unimplemented(
+    message = "`{X}` cannot be compared with `{Self}`",
+    label = "expected a value or expression of the same type, or a `f64` expression for an integer"
+)]
+#[doc(hidden)]
+pub trait Comparand<X: IntoExpr, W> {
+    /// The scope of the resulting condition.
+    type Out;
+    #[doc(hidden)]
+    fn comparand_node(self) -> Fragment;
+}
+
+#[diagnostic::do_not_recommend]
+impl<X: IntoExpr, V: Operand<X, X::Type>> Comparand<X, Plain> for V {
+    type Out = V::Out;
+    fn comparand_node(self) -> Fragment {
+        self.operand_node()
+    }
+}
+
+/// Witness: a `f64` expression compared with an integer one.
+#[doc(hidden)]
+pub struct Widened;
+
+/// An integer expression against a `f64` one: the database compares them as doubles.
+impl<X, S, N> Comparand<X, Widened> for Expr<S, f64, N>
+where
+    X: IntoExpr,
+    X::Type: Integer,
+    N: Nullability,
+{
+    type Out = (X::Scope, S);
+    fn comparand_node(self) -> Fragment {
+        Fragment(self.node)
+    }
+}
+
 /// An operand as it is rendered. Opaque: code outside this crate can only make one
 /// from a bound value.
 #[doc(hidden)]
@@ -613,23 +655,23 @@ pub trait Compare: IntoExpr {
     }
 
     /// `self > v`.
-    fn gt<V: Operand<Self, Self::Type>>(self, v: V) -> Cond<V::Out> {
-        Cond::from_node(self.into_node().binary(BinOp::Gt, v.operand_node().0))
+    fn gt<V: Comparand<Self, W>, W>(self, v: V) -> Cond<V::Out> {
+        Cond::from_node(self.into_node().binary(BinOp::Gt, v.comparand_node().0))
     }
 
     /// `self >= v`.
-    fn ge<V: Operand<Self, Self::Type>>(self, v: V) -> Cond<V::Out> {
-        Cond::from_node(self.into_node().binary(BinOp::Ge, v.operand_node().0))
+    fn ge<V: Comparand<Self, W>, W>(self, v: V) -> Cond<V::Out> {
+        Cond::from_node(self.into_node().binary(BinOp::Ge, v.comparand_node().0))
     }
 
     /// `self < v`.
-    fn lt<V: Operand<Self, Self::Type>>(self, v: V) -> Cond<V::Out> {
-        Cond::from_node(self.into_node().binary(BinOp::Lt, v.operand_node().0))
+    fn lt<V: Comparand<Self, W>, W>(self, v: V) -> Cond<V::Out> {
+        Cond::from_node(self.into_node().binary(BinOp::Lt, v.comparand_node().0))
     }
 
     /// `self <= v`.
-    fn le<V: Operand<Self, Self::Type>>(self, v: V) -> Cond<V::Out> {
-        Cond::from_node(self.into_node().binary(BinOp::Le, v.operand_node().0))
+    fn le<V: Comparand<Self, W>, W>(self, v: V) -> Cond<V::Out> {
+        Cond::from_node(self.into_node().binary(BinOp::Le, v.comparand_node().0))
     }
 
     /// `self IN (values)`. An empty list matches nothing and sends no SQL when it is
@@ -1705,6 +1747,17 @@ where
     V: Operand<X, X::Type>,
 {
     Cond::from_node(left.into_node().binary(op.op(), right.operand_node().0))
+}
+
+/// An ordering comparison between an expression and a [`Comparand`]; used by `gt`,
+/// `ge`, `lt` and `le` on column markers.
+#[doc(hidden)]
+pub fn compare_ordered<X, V, W>(left: X, op: Cmp, right: V) -> Cond<V::Out>
+where
+    X: IntoExpr,
+    V: Comparand<X, W>,
+{
+    Cond::from_node(left.into_node().binary(op.op(), right.comparand_node().0))
 }
 
 /// `type_column = stored`: the rows whose polymorphic reference is of one kind.

@@ -352,6 +352,14 @@ pub struct Expr<S, T, N = NotNull> { /* private */ }     // a built expression
 Implementors: every column marker; `Expr`; scalar subqueries (§4.9); aliased columns
 (§4.4); tuples of 2–4 expressions (row values, for composite keys).
 
+Ordering comparisons (`gt`, `ge`, `lt`, `le`) take what `Operand` accepts and, in
+addition, a `f64` expression against an integer one (D81): `karma > (SELECT AVG(karma)
+…)` is `Item::karma.gt(avg_karma.scalar())`. The widening is for those four comparisons
+only. It is a separate trait (`Comparand<X, W>`, with a witness `W`), so `set`/`change`
+and the arithmetic operators still take `Operand`, and a double is never assigned to an
+integer column; a `f64` *value* (`gt(1.5)`) is still a type error. `eq` and `ne` do not
+widen.
+
 Constructors (free functions in the prelude; `S` flows from the arguments):
 
 | Function | SQL | Result type |
