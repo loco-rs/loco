@@ -365,3 +365,11 @@ Source: D61 (gaps are built), D67 (a gap not built is recorded with its reason),
     - `should_visit_datetime`: the recorded literal is the recording run's clock, against a DATE column.
     - `insert_manager` rows (partial column list, `DEFAULT VALUES`, `INSERT … SELECT`): the write side, outside this unit's files; still a real gap for a later unit.
 13. Harness changes outside `tests/arel` and the manifest, all needed by the ports: `loco-orm-conformance/src/sql.rs` (the two reasons, alias normalisation, common-table columns, unit tests), `src/oracle.rs` (the message listing the reasons), `PORTING.md`, `src/arel.rs` (shape models `Answer`, `Rate`, aliases) and `src/arel_schema.sql` (`currency_rates`, for the multiplication row; `product_id` is a harness join key because a query that reads two tables joins them). `loco-orm/src/write.rs` changed only where `JoinAst` gained `alias`.
+## D80 — Model routing is strongly towards Sonnet (owner instruction, 2026-12-04)
+
+Measured over phases 0–2 (this session's transcripts): Opus 52% of output tokens, Fable 26%, Sonnet 22%. The owner ruled this wrong: the split must lean strongly to Sonnet. From now on:
+- Sonnet is the default for every unit, implementation included; Opus only orchestrates, briefs, does one review per gate and takes the second escalation step; Fable only the gate coherence review and the last escalation step.
+- Ladder: Sonnet → Sonnet with failure notes → Opus → Fable.
+- `scripts/orm/model_split.py` measures the split each cycle; the floor is 70% Sonnet output tokens.
+- Unit Q2 (Fable, stopped at the weekly limit with 8 unmerged commits) is finished by a Sonnet unit from its worktree, not resumed on Fable.
+- PLAN §3 now opens with these rules; its table's Model column is read through D80.

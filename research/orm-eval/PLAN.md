@@ -230,10 +230,14 @@ If two or more proofs fall back, Fable re-plans the API before W1.
 
 ## 3. Work units and model routing
 
-The rules behind the routing:
-- **Fable** writes what must be coherent as a whole and is hard to repair piecemeal: the type-level design, the macros that mirror it, and the user-facing spec. Each is written in one go by one author.
-- **Opus** writes well-specified modules against a frozen contract, builds trust machinery, reviews and triages failures.
-- **Sonnet** does volume work that an oracle or the compiler checks.
+**D80 overrides every Model cell in the table below.** The work is split strongly towards Sonnet:
+- **Sonnet is the default for every unit**, including implementation units (I1–I6), pilot and mass ports, triage, fixes, guide drafts and scripts. A unit goes to Sonnet unless it is on the short list below.
+- **Opus** only orchestrates (kept lean: diagnosis and merging also go to Sonnet), writes unit briefs, does one context-free review per gate (not three), and takes the second escalation step.
+- **Fable** only takes the gate coherence review (FR) and the last escalation step.
+- **Escalation ladder:** Sonnet → Sonnet again with the failure notes → Opus → Fable.
+- **Measured:** `scripts/orm/model_split.py --since <cycle start>` reports the output-token split each cycle; Sonnet must be at least 70% of output tokens. If it is under, the next cycle reroutes before starting new work.
+
+The table records the original routing and the reason for each unit; read its Model column through D80.
 
 | ID | Unit | Model | Why |
 |---|---|---|---|
@@ -285,7 +289,7 @@ There are 389 lines referencing `sea_orm`, `sea_query` or `sqlx::` under `L/src`
 - (h) skills, `AGENTS.md`, website docs, `examples/demo`, `evals/tasks`.
 - `bgworker` keeps raw sqlx through `loco_orm::raw`.
 
-**Escalation ladder:** Sonnet (test side) → Opus (two attempts) → Fable.
+**Escalation ladder:** see D80 at the top of this section.
 
 **Fable is also called for:** any re-plan trigger in §9, and the G2 flip decision.
 
