@@ -33,6 +33,8 @@ pub enum BinOp {
     ArrayOverlaps,
     /// `value = ANY(array)`: the value is an element of the array (PostgreSQL).
     AnyOf,
+    /// `jsonb @> jsonb`: the left document contains the right one (PostgreSQL).
+    JsonContains,
 }
 
 /// A SQL function Loco renders itself.

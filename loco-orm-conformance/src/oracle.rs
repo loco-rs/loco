@@ -108,6 +108,8 @@ pub struct Row {
     pub ruby: String,
     /// Rails test class.
     pub class: String,
+    /// The dialects the row applies to (`dialects = [..]`); empty for all.
+    pub dialects: Vec<String>,
 }
 
 fn manifest() -> &'static HashMap<String, Row> {
@@ -158,6 +160,13 @@ fn read_shard(path: &Path, out: &mut HashMap<String, Row>) {
             area: s("area"),
             ruby: s("ruby"),
             class: s("class"),
+            dialects: t
+                .get("dialects")
+                .and_then(toml::Value::as_array)
+                .into_iter()
+                .flatten()
+                .filter_map(|d| d.as_str().map(str::to_owned))
+                .collect(),
         };
         out.insert(row.id.clone(), row);
     }
@@ -335,7 +344,13 @@ pub fn rails_skipped() -> bool {
         },
         |outcome| outcome == "skip",
     );
-    if !skipped {
+    // A row declared for other dialects only (`dialects = ["postgres"]`) is a Rails
+    // skip here: the Arel traces are shared, so they cannot say so themselves.
+    let other = {
+        let dialects = &row(&id).dialects;
+        !dialects.is_empty() && !dialects.iter().any(|d| d == dialect.trace_dir())
+    };
+    if !skipped && !other {
         return false;
     }
     write_report(&json!({
@@ -893,6 +908,16 @@ pub fn check_sql(key: &str, sql: &Sql) {
             let msg = format!("Rails raised {} on this dialect", d["error"]);
             return skip(st, key, &msg);
         };
+        // A value Rails took from the wall clock (the trace marks the compile volatile)
+        // is not compared; perturbed, it is corrupted like any other and must fail.
+        let volatile = a["volatile"] == Value::Bool(true)
+            && a["volatile_paths"].as_array().is_some_and(|paths| {
+                let want = format!("dialects.{}.sql", st.dialect.arel_key());
+                paths.iter().any(|p| p.as_str() == Some(want.as_str()))
+            });
+        if volatile && !perturb_on() {
+            return skip(st, key, "Rails recorded a volatile value (the wall clock)");
+        }
         if s.trim().is_empty() && !perturb_on() {
             // Arel's SQLite visitor drops a `Lock` node; loco-orm refuses the lock
             // instead (`Error::Unsupported`), so there is nothing to compare.

@@ -477,3 +477,15 @@ async fn arel__visitors__to_sql__test_the_to_sql_visitor_nodes_infixoperation_sh
     rows.expect("query");
     check_sql("L18", &sql);
 }
+
+#[tokio::test]
+async fn arel__visitors__to_sql__test_the_to_sql_visitor_should_visit_datetime() {
+    let cx = Cx::arel().await;
+    // Rails compares with `DateTime.now`, which the trace marks volatile: the oracle skips
+    // the SQL comparison. The typed `Date` column takes a `Date`.
+    let day = Date::from_ymd_opt(2026, 12, 2).expect("date");
+    let q = User::filter(User::created_at.eq(day)).select(User::id);
+    let (rows, sql) = capture(q.all(cx.db())).await;
+    rows.expect("query");
+    check_sql("L18", &sql);
+}
