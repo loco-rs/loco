@@ -358,6 +358,9 @@ pub mod assoc {
     /// Unit F1: the association fixture models (`src/ar/assoc/f1.rs`).
     pub mod f1;
 
+    /// Unit F2: the has_many fixture models (`src/ar/assoc/f2.rs`).
+    pub mod f2;
+
     /// `Company` with the associations of `Firm` / `DependentFirm` (`company.rb`).
     ///
     /// `account` is `has_one :account, foreign_key: "firm_id"`; `companies` is

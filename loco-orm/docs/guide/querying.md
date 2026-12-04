@@ -1966,3 +1966,15 @@ let clubs = Club::query().with(Club::sponsored_member).all(db).await?;
 # let _ = (member, banner_clubs, clubs);
 # Ok(()) }
 ```
+
+## 43. Dependents and counter caches across a relation
+
+`Query::delete_all` is one DELETE: no hooks and no counter caches. A record's `delete` runs its `before_delete` hook, its `dependent` children and its counter caches. A foreign key update moves the counter cache from the old parent to the new one.
+
+```rust,ignore
+// One DELETE, the FunkyBulb hook never runs.
+let n = car.related(Car::funky_bulbs).delete_all(&tx).await?;
+// Moving a reply moves `replies_count` from the old topic to the new one.
+reply.change().parent_id(other.id).update(&tx).await?;
+// A belongs_to without `counter_cache` leaves the parent's `*_count` column alone.
+```
