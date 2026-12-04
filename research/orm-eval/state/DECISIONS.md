@@ -588,3 +588,14 @@ Ports `associations/has_many_associations_test`, `eager_test` and `cascaded_eage
 - loco-orm and loco-orm-macros are unchanged.
 
 Ported (real, each fails under `ORACLE_PERTURB=1`, green on both dialects): has_many 37 of 122 port rows, eager 19 of 132, cascaded 3 of 20. The rest are `known_gap` stubs.
+
+## D99 — Unit T1: through-association ports
+Unit T1 ported `has_one_through_associations_test.rb` (13 port rows: 6 ported, 7 `known_gap`) and `has_many_through_associations_test.rb` (48 port rows: 13 ported, 35 `known_gap`). `nested_through_associations_test.rb` is not started.
+Rulings (D93: decided, not asked):
+- Ruling 1: `has_one … through` takes `source_type` (before, only `has_many` did). The macro emits the same polymorphic filter on the source link as for `has_many`; `Club::sponsored_member.exists()`, `.join`, `.with` and `related` all follow it. SQL snapshots on both dialects and behaviour tests are in `loco-orm/tests/t1_features.rs`; SPEC.md §5 line and guide section 41 added.
+- Ruling 2: a Rails relation compared with `assert_equal` is recorded as `{"__relation": Class, "records": [..]}`; the conformance helper `relation(class, &result)` builds the same value from a typed read. Nothing in loco-orm changes for it.
+- Ruling 3: models for the has_many port live in `ar::assoc::hmt`; non-`id` keys use `#[key]` (`Owner`, `Pet`, `Toy`, `Subscriber`). Columns that are `bigint` on Postgres and `integer` on SQLite are declared `i64` (Person's `primary_contact_id`, `number1_fan_id`, `best_friend_id`, `best_friend_of_id`), so one model decodes on both.
+- Ruling 4: Rails' `setup` creates a dummy `Person`, which shifts recorded new ids. A port that depends on a new record's id creates the dummy first.
+- Ruling 5: preload statement counts are not compared (Rails counts a through preload as 3 statements, loco-orm as 2).
+- Ruling 6: rows whose relation carries a scope lambda (`order`, `where`, `includes`, `distinct`, `joins`, `rewhere`) are `known_gap("association-scope")`; a chain that reaches one table twice (`agents_of_agents`, `sum_on_columns`) is `through-alias`.
+New GAPS-PP rows: `association-scope`, `relation-primary-key`, `anonymous-model` (proposed `na`), `relation-habtm`, `through-dependent`, `nested-through`. Existing rows reused: `sti`, `persistence-composite-key`, `timestamp-volatile`, `through-alias`.

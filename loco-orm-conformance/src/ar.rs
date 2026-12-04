@@ -647,6 +647,386 @@ pub mod assoc {
         pub record_id: Option<Id<RecordRow>>,
     }
     crate::ser_model!(ColumnRow);
+
+    // ==== Unit T1: through models (has_one / has_many through ports) ====
+    // Everything in `t1` belongs to unit T1. It is a module of its own because it declares
+    // second models over tables the blocks above already use (`Author`, `Post`, `Comment`):
+    // the names are Rails' class names, which a whole-record comparison reads.
+
+    /// T1 through models. Associations are the Rails models' own
+    /// (`models/{member,club,sponsor,member_detail,minivan,speedometer,...}.rb`), restricted to
+    /// what a port reads. A relation's own scope lambda is not declared (GAPS-PP
+    /// `association-scope`); STI subclasses are the base table (R05).
+    pub mod t1 {
+        use loco_orm::prelude::*;
+
+        /// `Member` (`member.rb`): `has_one :sponsor, as: :sponsorable`, `has_one :sponsor_club,
+        /// through: :sponsor`, `belongs_to :member_type`, `has_one :member_detail`.
+        #[model(table = "members")]
+        #[has_one(sponsor: Sponsor, as = sponsorable)]
+        #[has_one(sponsor_club: Club, through = sponsor)]
+        #[has_one(member_detail: MemberDetail)]
+        #[belongs_to(member_type: MemberType)]
+        pub struct Member {
+            pub id: Id<Member>,
+            pub name: Option<String>,
+            pub member_type_id: Option<Id<MemberType>>,
+            pub admittable_type: Option<String>,
+            pub admittable_id: Option<i64>,
+        }
+        crate::ser_model!(Member);
+
+        /// `MemberType` (`member_type.rb`).
+        #[model(table = "member_types")]
+        pub struct MemberType {
+            pub id: Id<MemberType>,
+            pub name: Option<String>,
+        }
+        crate::ser_model!(MemberType);
+
+        /// `Organization` (`organization.rb`).
+        #[model(table = "organizations")]
+        pub struct Organization {
+            pub id: Id<Organization>,
+            pub name: Option<String>,
+        }
+        crate::ser_model!(Organization);
+
+        /// `MemberDetail` (`member_detail.rb`): `belongs_to :member`, `has_one :member_type,
+        /// through: :member`.
+        #[model(table = "member_details")]
+        #[belongs_to(member: Member)]
+        #[belongs_to(organization: Organization)]
+        #[has_one(member_type: MemberType, through = member)]
+        pub struct MemberDetail {
+            pub id: Id<MemberDetail>,
+            pub member_id: Option<Id<Member>>,
+            pub organization_id: Option<Id<Organization>>,
+            pub extra_data: Option<String>,
+        }
+        crate::ser_model!(MemberDetail);
+
+        /// `Club` (`club.rb`): `has_one :sponsor`, `has_one :sponsored_member, through: :sponsor,
+        /// source: :sponsorable, source_type: :Member`.
+        #[model(table = "clubs")]
+        #[has_one(sponsor: Sponsor)]
+        #[has_one(sponsored_member: Member, through = sponsor, source = sponsorable, source_type = Member)]
+        pub struct Club {
+            pub id: Id<Club>,
+            pub name: Option<String>,
+            pub category_id: Option<i32>,
+        }
+        crate::ser_model!(Club);
+
+        /// `Sponsor` (`sponsor.rb`): `belongs_to :sponsor_club, foreign_key: "club_id"`,
+        /// `belongs_to :sponsorable, polymorphic: true`. The columns are nullable in the table;
+        /// an optional `#[morph_to]` is not built, and the fixtures set them.
+        #[model(table = "sponsors")]
+        #[belongs_to(sponsor_club: Club, foreign_key = club_id)]
+        pub struct Sponsor {
+            pub id: Id<Sponsor>,
+            pub club_id: Option<Id<Club>>,
+            #[morph_to(Member, Author)]
+            pub sponsorable: Sponsorable,
+            pub sponsor_type: Option<String>,
+            pub sponsor_id: Option<i64>,
+        }
+        crate::ser_model!(Sponsor);
+
+        /// `Author` (`author.rb`), only as a target of `sponsorable`.
+        #[model(table = "authors")]
+        pub struct Author {
+            pub id: Id<Author>,
+            pub name: String,
+            pub author_address_id: Option<i64>,
+            pub author_address_extra_id: Option<i64>,
+            pub organization_id: Option<String>,
+            pub owned_essay_id: Option<String>,
+            pub published_author_id: Option<i32>,
+        }
+        crate::ser_model!(Author);
+
+        /// `Minivan` (`minivan.rb`): `belongs_to :speedometer`, `has_one :dashboard, through:
+        /// :speedometer`; keyed on `minivan_id`.
+        #[model(table = "minivans")]
+        #[belongs_to(speedometer: Speedometer)]
+        #[has_one(dashboard: Dashboard, through = speedometer)]
+        pub struct Minivan {
+            #[key]
+            pub minivan_id: String,
+            pub name: Option<String>,
+            pub speedometer_id: Option<String>,
+            pub color: Option<String>,
+        }
+        crate::ser_model!(Minivan);
+
+        /// `Speedometer` (`speedometer.rb`): `belongs_to :dashboard`; keyed on `speedometer_id`.
+        #[model(table = "speedometers")]
+        #[belongs_to(dashboard: Dashboard)]
+        pub struct Speedometer {
+            #[key]
+            pub speedometer_id: String,
+            pub name: Option<String>,
+            pub dashboard_id: Option<String>,
+        }
+        crate::ser_model!(Speedometer);
+
+        /// `Dashboard` (`dashboard.rb`): keyed on `dashboard_id`.
+        #[model(table = "dashboards")]
+        pub struct Dashboard {
+            #[key]
+            pub dashboard_id: String,
+            pub name: Option<String>,
+        }
+        crate::ser_model!(Dashboard);
+
+        /// `has_many_through_associations_test.rb` models. A relation's own scope lambda is
+        /// not declared (GAPS-PP `association-scope`), and `Post#categories` is a
+        /// `has_and_belongs_to_many` (not built).
+        pub mod hmt {
+            use loco_orm::prelude::*;
+
+            /// `Person` (`person.rb`): `readers`, `posts through readers`, `jobs through
+            /// references`, `agents` and `agents_of_agents` over `primary_contact_id`.
+            #[model(table = "people")]
+            #[has_many(readers: Reader, foreign_key = person_id)]
+            #[has_many(posts: Post, through = readers, source = post)]
+            #[has_many(references: Reference, foreign_key = person_id)]
+            #[has_many(jobs: Job, through = references, source = job)]
+            #[has_many(agents: Person, foreign_key = primary_contact_id)]
+            #[has_many(agents_of_agents: Person, through = agents, source = agents)]
+            pub struct Person {
+                pub id: Id<Person>,
+                pub first_name: String,
+                pub primary_contact_id: Option<i64>,
+                #[column(max_len = 1)]
+                pub gender: Option<String>,
+                pub number1_fan_id: Option<i64>,
+                #[column(default)]
+                pub lock_version: i32,
+                pub comments: Option<String>,
+                #[column(default)]
+                pub followers_count: Option<i32>,
+                #[column(default)]
+                pub friends_too_count: Option<i32>,
+                pub best_friend_id: Option<i64>,
+                pub best_friend_of_id: Option<i64>,
+                #[column(default)]
+                pub insures: i32,
+                pub born_at: Option<NaiveDateTime>,
+                #[column(default)]
+                pub cars_count: Option<i32>,
+                #[timestamp(created)]
+                pub created_at: NaiveDateTime,
+                #[timestamp(updated)]
+                pub updated_at: NaiveDateTime,
+            }
+            crate::ser_model!(Person);
+
+            /// `Reader` (`reader.rb`): `belongs_to :post`, `belongs_to :person`.
+            #[model(table = "readers")]
+            #[belongs_to(post: Post)]
+            #[belongs_to(person: Person)]
+            pub struct Reader {
+                pub id: Id<Reader>,
+                pub post_id: Id<Post>,
+                pub person_id: Id<Person>,
+                #[column(default)]
+                pub skimmer: Option<bool>,
+                pub first_post_id: Option<i32>,
+            }
+            crate::ser_model!(Reader);
+
+            /// `Post` (`post.rb`): `belongs_to :author`, `has_many :author_favorites, through:
+            /// :author`, `has_many :author_categorizations, through: :author, source:
+            /// :categorizations`.
+            #[model(table = "posts")]
+            #[belongs_to(author: Author)]
+            #[has_many(author_favorites: AuthorFavorite, through = author, source = author_favorites)]
+            #[has_many(author_categorizations: Categorization, through = author, source = categorizations)]
+            pub struct Post {
+                pub id: Id<Post>,
+                pub author_id: Option<Id<Author>>,
+                pub title: String,
+                pub body: String,
+                #[column(name = "type")]
+                pub type_: Option<String>,
+                #[column(default)]
+                pub legacy_comments_count: Option<i32>,
+                #[column(default)]
+                pub taggings_with_delete_all_count: Option<i32>,
+                #[column(default)]
+                pub taggings_with_destroy_count: Option<i32>,
+                #[column(default)]
+                pub tags_count: Option<i32>,
+                #[column(default)]
+                pub indestructible_tags_count: Option<i32>,
+                #[column(default)]
+                pub tags_with_destroy_count: Option<i32>,
+                #[column(default)]
+                pub tags_with_nullify_count: Option<i32>,
+                pub deleted_at: Option<NaiveDateTime>,
+            }
+            crate::ser_model!(Post);
+
+            /// `Author` (`author.rb`): `categorizations`, `categories through categorizations`,
+            /// `author_favorites`.
+            #[model(table = "authors")]
+            #[has_many(categorizations: Categorization, foreign_key = author_id)]
+            #[has_many(categories: Category, through = categorizations, source = category)]
+            #[has_many(author_favorites: AuthorFavorite, foreign_key = author_id)]
+            pub struct Author {
+                pub id: Id<Author>,
+                pub name: String,
+                pub author_address_id: Option<i64>,
+                pub author_address_extra_id: Option<i64>,
+                pub organization_id: Option<String>,
+                pub owned_essay_id: Option<String>,
+                pub published_author_id: Option<i32>,
+            }
+            crate::ser_model!(Author);
+
+            /// `AuthorFavorite` (`author_favorite.rb`): `belongs_to :author`.
+            #[model(table = "author_favorites")]
+            #[belongs_to(author: Author)]
+            pub struct AuthorFavorite {
+                pub id: Id<AuthorFavorite>,
+                pub author_id: Option<Id<Author>>,
+                pub favorite_author_id: Option<i32>,
+            }
+            crate::ser_model!(AuthorFavorite);
+
+            /// `Category` (`category.rb`): `categorizations`, `authors through categorizations`.
+            #[model(table = "categories")]
+            #[has_many(categorizations: Categorization, foreign_key = category_id)]
+            #[has_many(authors: Author, through = categorizations, source = author)]
+            pub struct Category {
+                pub id: Id<Category>,
+                pub name: String,
+                #[column(name = "type")]
+                pub type_: Option<String>,
+                pub categorizations_count: Option<i32>,
+            }
+            crate::ser_model!(Category);
+
+            /// `Categorization` (`categorization.rb`).
+            #[model(table = "categorizations")]
+            #[belongs_to(category: Category)]
+            #[belongs_to(author: Author)]
+            #[belongs_to(post: Post)]
+            pub struct Categorization {
+                pub id: Id<Categorization>,
+                pub category_id: Option<Id<Category>>,
+                pub named_category_name: Option<String>,
+                pub post_id: Option<Id<Post>>,
+                pub author_id: Option<Id<Author>>,
+                pub special: Option<bool>,
+            }
+            crate::ser_model!(Categorization);
+
+            /// `Reference` (`reference.rb`): `belongs_to :person`, `belongs_to :job`.
+            #[model(table = "references")]
+            #[belongs_to(person: Person)]
+            #[belongs_to(job: Job)]
+            pub struct Reference {
+                pub id: Id<Reference>,
+                pub person_id: Option<Id<Person>>,
+                pub job_id: Option<Id<Job>>,
+                pub favorite: Option<bool>,
+                #[column(default)]
+                pub lock_version: Option<i32>,
+            }
+            crate::ser_model!(Reference);
+
+            /// `Job` (`job.rb`): `has_many :references`, `has_many :people, through: :references`.
+            #[model(table = "jobs")]
+            #[has_many(references: Reference, foreign_key = job_id)]
+            #[has_many(people: Person, through = references, source = person)]
+            pub struct Job {
+                pub id: Id<Job>,
+                pub ideal_reference_id: Option<i32>,
+            }
+            crate::ser_model!(Job);
+
+            /// `Owner` (`owner.rb`), keyed on `owner_id`: `pets`, `toys through pets`.
+            #[model(table = "owners")]
+            #[has_many(pets: Pet, foreign_key = owner_id)]
+            #[has_many(toys: Toy, through = pets, source = toys)]
+            pub struct Owner {
+                #[key]
+                pub owner_id: Id<Owner>,
+                pub name: Option<String>,
+                #[timestamp(none)]
+                pub updated_at: Option<NaiveDateTime>,
+                pub happy_at: Option<NaiveDateTime>,
+                pub essay_id: Option<String>,
+            }
+            crate::ser_model!(Owner);
+
+            /// `Pet` (`pet.rb`), keyed on `pet_id`: `belongs_to :owner`, `has_many :toys`.
+            #[model(table = "pets")]
+            #[belongs_to(owner: Owner, foreign_key = owner_id)]
+            #[has_many(toys: Toy, foreign_key = pet_id)]
+            pub struct Pet {
+                #[key]
+                pub pet_id: Id<Pet>,
+                pub name: Option<String>,
+                pub owner_id: Option<Id<Owner>>,
+                #[column(name = "integer")]
+                pub integer_: Option<i32>,
+                #[timestamp(created)]
+                pub created_at: NaiveDateTime,
+                #[timestamp(updated)]
+                pub updated_at: NaiveDateTime,
+            }
+            crate::ser_model!(Pet);
+
+            /// `Toy` (`toy.rb`), keyed on `toy_id`: `belongs_to :pet`.
+            #[model(table = "toys")]
+            #[belongs_to(pet: Pet, foreign_key = pet_id)]
+            pub struct Toy {
+                #[key]
+                pub toy_id: Id<Toy>,
+                pub name: Option<String>,
+                pub pet_id: Option<Id<Pet>>,
+                #[column(name = "integer")]
+                pub integer_: Option<i32>,
+                #[timestamp(created)]
+                pub created_at: NaiveDateTime,
+                #[timestamp(updated)]
+                pub updated_at: NaiveDateTime,
+            }
+            crate::ser_model!(Toy);
+
+            /// `Book` (`book.rb`): `has_many :subscriptions`, `has_many :subscribers, through:
+            /// :subscriptions`. Only the columns the ports read are declared.
+            #[model(table = "books")]
+            #[has_many(subscriptions: Subscription, foreign_key = book_id)]
+            #[has_many(subscribers: Subscriber, through = subscriptions, source = subscriber)]
+            pub struct Book {
+                pub id: Id<Book>,
+                pub name: Option<String>,
+            }
+
+            /// `Subscription` (`subscription.rb`): `belongs_to :subscriber`, `belongs_to :book`.
+            #[model(table = "subscriptions")]
+            #[belongs_to(subscriber: Subscriber)]
+            #[belongs_to(book: Book)]
+            pub struct Subscription {
+                pub id: Id<Subscription>,
+                pub subscriber_id: Option<String>,
+                pub book_id: Option<Id<Book>>,
+            }
+
+            /// `Subscriber` (`subscriber.rb`), keyed on the string `nick`.
+            #[model(table = "subscribers")]
+            pub struct Subscriber {
+                #[key]
+                pub nick: String,
+                pub name: Option<String>,
+            }
+        }
+    }
 }
 
 /// `developers` with Rails' `validates_inclusion_of :salary, in: 50000..200000`
