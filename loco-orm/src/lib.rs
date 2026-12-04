@@ -67,9 +67,10 @@ pub mod prelude {
         Transaction,
     };
     pub use crate::expr::{
-        aliased, avg, case, case_of, coalesce, concat, count, count_distinct, count_of, dense_rank,
-        lag, lead, length, lower, max, min, rank, row_number, sum, upper, val, Alias, Array, Bits,
-        Bound, Compare, Cond, Expr, Frame, JsonDoc, LikePattern, RawKey, Text, Window,
+        aliased, avg, avg_distinct, case, case_of, coalesce, concat, count, count_distinct,
+        count_of, dense_rank, lag, lead, length, lower, max, min, rank, row_number, sum,
+        sum_distinct, upper, val, Alias, Array, Bits, Bound, Compare, Cond, Expr, Frame, JsonDoc,
+        LikePattern, RawKey, Text, Window,
     };
     pub use crate::load::{Include, RelationOps};
     pub use crate::model::{Column, Keyed, Model, Record, Required, Writable};

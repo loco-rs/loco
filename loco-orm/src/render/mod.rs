@@ -576,7 +576,14 @@ fn expr(node: &Node, dialect: Dialect) -> Result<sq::Expr> {
                 Func::Count => sq::Func::count(first()?),
                 Func::CountDistinct => sq::Func::count_distinct(first()?),
                 Func::Sum => sq::Func::sum(first()?),
+                // sea-query builds `DISTINCT` inside a call for `COUNT` only.
+                Func::SumDistinct => {
+                    return Ok(tpl("SUM(DISTINCT ?)", vec![first()?], dialect));
+                }
                 Func::Avg => sq::Func::avg(first()?),
+                Func::AvgDistinct => {
+                    return Ok(tpl("AVG(DISTINCT ?)", vec![first()?], dialect));
+                }
                 Func::Min => sq::Func::min(first()?),
                 Func::Max => sq::Func::max(first()?),
                 Func::Lower => sq::Func::lower(first()?),

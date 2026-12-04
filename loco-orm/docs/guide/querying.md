@@ -1765,3 +1765,24 @@ let fair = Product::filter(
 The fragment is bound as `jsonb`: `"products"."metadata" @> $1`. It is a `Json<T>` of the
 column's own `T`; use `Json<serde_json::Value>` for a column you search by fragments. On
 SQLite the use fails with `Error::Unsupported { feature: "jsonb containment", .. }`.
+
+## 36. Distinct aggregates
+
+`sum_distinct(col)` and `avg_distinct(col)` are `sum` and `avg` over the distinct values of
+the column (`SUM(DISTINCT ..)`, `AVG(DISTINCT ..)`). Like the other aggregates they are read
+with `.select(..).one(&db)`; a select of aggregates only is one row, so it is sent without a
+`LIMIT`.
+
+```rust
+# use loco_orm::prelude::*;
+# #[model(table = "lines")]
+# pub struct Line { pub id: Id<Line>, pub qty: i32 }
+# async fn guide_distinct(db: &Db) -> Result<()> {
+// Add up each quantity once, however often it was ordered.
+let once: Option<i64> = Line::query()
+    .select(sum_distinct(Line::qty))
+    .one(db)
+    .await?;
+# let _ = once;
+# Ok(()) }
+```

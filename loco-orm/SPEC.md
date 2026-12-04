@@ -2498,7 +2498,7 @@ Eloquent (and the Rust framework modelled on it, `research/orm-eval/laravel/REPO
 | `ids` / `modelKeys` | `.ids(&db)` | |
 | `distinct` / `distinct` | `.distinct()` | |
 | `group`, `having` / `groupBy`, `having` | `.group_by(..).having(..).select(..)` | |
-| `count`, `sum`, `average`, `minimum`, `maximum` | `.count(&db)`; `.select(sum(col)).one(&db)` | one aggregate path |
+| `count`, `sum`, `average`, `minimum`, `maximum` | `.count(&db)`; `.select(sum(col)).one(&db)`; `sum_distinct`, `avg_distinct` (Q3) | one aggregate path; a select of aggregates only is one row, so `first`/`one` send no `LIMIT` |
 | `exists?`, `any?`, `none?` / `exists`, `doesntExist` | `.exists(&db)` | |
 | `joins`, `left_outer_joins` / `join`, `leftJoin` | `.join(rel)`, `.left_join(rel)`, `.join_on`, `.left_join_on` | |
 | `includes`, `preload`, `eager_load` / `with` | `.with(rel)` | always separate statements |

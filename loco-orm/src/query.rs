@@ -732,7 +732,7 @@ impl<S, T> Select<S, T> {
 
     /// The first row.
     pub async fn first<E: Executor>(mut self, db: &E) -> Result<Option<T>> {
-        self.ast.cap(1);
+        self.ast.cap_rows(1);
         Ok(self.all(db).await?.into_iter().next())
     }
 
@@ -743,7 +743,7 @@ impl<S, T> Select<S, T> {
 
     /// Exactly one row: `Error::NotFound` for none, `Error::MultipleRows` for more.
     pub async fn one<E: Executor>(mut self, db: &E) -> Result<T> {
-        self.ast.cap(2);
+        self.ast.cap_rows(2);
         let mut rows = self.all(db).await?;
         match rows.len() {
             0 => Err(Error::NotFound { model: "row" }),

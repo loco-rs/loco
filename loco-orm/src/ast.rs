@@ -43,7 +43,9 @@ pub enum Func {
     Count,
     CountDistinct,
     Sum,
+    SumDistinct,
     Avg,
+    AvgDistinct,
     Min,
     Max,
     Coalesce,
@@ -182,6 +184,30 @@ pub enum Node {
 }
 
 impl Node {
+    /// An aggregate call (not a window function), possibly cast, named or filtered.
+    #[must_use]
+    pub fn is_aggregate(&self) -> bool {
+        match self {
+            Self::CountStar => true,
+            Self::Func(func, _) => matches!(
+                func,
+                Func::Count
+                    | Func::CountDistinct
+                    | Func::Sum
+                    | Func::SumDistinct
+                    | Func::Avg
+                    | Func::AvgDistinct
+                    | Func::Min
+                    | Func::Max
+            ),
+            Self::Cast(inner, _) | Self::Aliased(inner, _) | Self::Keyed(inner, _) => {
+                inner.is_aggregate()
+            }
+            Self::Filter { aggregate, .. } => aggregate.is_aggregate(),
+            _ => false,
+        }
+    }
+
     /// Apply `wrap` to the function call inside the casts and names around it, so
     /// `CAST(SUM(x) AS BIGINT)` becomes `CAST(SUM(x) OVER (…) AS BIGINT)`.
     #[must_use]
@@ -404,6 +430,19 @@ impl SelectAst {
     /// Keep at most `n` rows without widening a limit the caller already set.
     pub fn cap(&mut self, n: u64) {
         self.limit = Some(self.limit.map_or(n, |own| own.min(n)));
+    }
+
+    /// [`cap`](Self::cap), except for a select that is one group by construction
+    /// (only aggregates, no `GROUP BY`, no set operation): it returns at most one
+    /// row, so the cap would only add a `LIMIT` to the statement.
+    pub fn cap_rows(&mut self, n: u64) {
+        let one_group = self.group_by.is_empty()
+            && self.set_ops.is_empty()
+            && !self.columns.is_empty()
+            && self.columns.iter().all(Node::is_aggregate);
+        if !one_group {
+            self.cap(n);
+        }
     }
 
     /// `SELECT <columns> FROM (self) AS <alias>`.
