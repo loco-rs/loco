@@ -62,6 +62,11 @@ pub enum Direction {
 
 /// One migration. Write `change` for a reversible migration; write `up` and `down`
 /// when the inverse is not mechanical.
+#[diagnostic::on_unimplemented(
+    message = "`{Self}` is not a migration",
+    label = "expected a type that implements `Change`",
+    note = "a migration is a type with `impl Change`; a closure cannot be reverted, declare the migration and pass `&MyMigration`"
+)]
 pub trait Change: Send + Sync + 'static {
     /// The reversible description.
     fn change(&self, s: &mut Schema) {
