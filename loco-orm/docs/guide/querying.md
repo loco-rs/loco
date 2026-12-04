@@ -1786,3 +1786,23 @@ let once: Option<i64> = Line::query()
 # let _ = once;
 # Ok(()) }
 ```
+
+Rails' `limit(4).count(:firm_id)` counts the non-NULL values of the first four rows. Select the
+column and call `count_values`: the window (`order_by`, `limit`, `offset`) is applied first and
+`COUNT(column)` runs over the result. `count` counts the rows of the window, NULLs included.
+
+```rust
+# use loco_orm::prelude::*;
+# #[model(table = "lines")]
+# pub struct Line { pub id: Id<Line>, pub note: Option<String> }
+# async fn guide_count_values(db: &Db) -> Result<()> {
+// How many of the first four lines carry a note?
+let noted = Line::query()
+    .order_by(Line::id)
+    .limit(4)
+    .select(Line::note)
+    .count_values(db)
+    .await?;
+# let _ = noted;
+# Ok(()) }
+```

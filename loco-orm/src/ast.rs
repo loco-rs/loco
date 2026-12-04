@@ -445,6 +445,19 @@ impl SelectAst {
         }
     }
 
+    /// `SELECT COUNT(__k0) FROM (SELECT <first column> AS __k0 …) AS __counted`: the
+    /// rows of this select whose first column is not NULL.
+    pub fn counted_values(mut self) -> Self {
+        if let Some(first) = self.columns.first_mut() {
+            *first = Node::Keyed(Box::new(first.clone()), 0);
+        }
+        self.columns.truncate(1);
+        self.wrapped(
+            "__counted",
+            vec![Node::Func(Func::Count, vec![Node::Key(0)])],
+        )
+    }
+
     /// `SELECT <columns> FROM (self) AS <alias>`.
     pub fn wrapped(self, alias: &'static str, columns: Vec<Node>) -> Self {
         let mut outer = Self::new(alias, columns);

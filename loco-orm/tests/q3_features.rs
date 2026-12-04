@@ -13,14 +13,16 @@ use loco_orm::raw;
 pub struct Line {
     pub id: Id<Line>,
     pub qty: i32,
+    pub note: Option<String>,
 }
 
-const SQLITE_DDL: [&str; 1] =
-    ["CREATE TABLE q3_lines (id INTEGER PRIMARY KEY AUTOINCREMENT, qty INTEGER NOT NULL)"];
+const SQLITE_DDL: [&str; 1] = [
+    "CREATE TABLE q3_lines (id INTEGER PRIMARY KEY AUTOINCREMENT, qty INTEGER NOT NULL, note TEXT)",
+];
 
 const POSTGRES_DDL: [&str; 2] = [
     "DROP TABLE IF EXISTS q3_lines",
-    "CREATE TABLE q3_lines (id bigserial PRIMARY KEY, qty integer NOT NULL)",
+    "CREATE TABLE q3_lines (id bigserial PRIMARY KEY, qty integer NOT NULL, note text)",
 ];
 
 #[track_caller]
@@ -70,7 +72,24 @@ async fn distinct_aggregate_checks(db: &Db, ddl: &[&str]) -> Result<()> {
     assert_eq!(total, Some(14));
     assert_eq!(distinct_total, Some(12));
     assert_eq!(distinct_mean, Some(4.0));
-    guide_distinct_aggregates(db).await
+    guide_distinct_aggregates(db).await?;
+    count_values_checks(db).await
+}
+
+/// `Select::count_values` counts the values of the first column inside the window.
+async fn count_values_checks(db: &Db) -> Result<()> {
+    Line::new().qty(8).note("late").create(db).await?;
+    // Rows 1..=4 have no note, row 5 has one.
+    let window = |limit| {
+        Line::query()
+            .order_by(Line::id)
+            .limit(limit)
+            .select(Line::note)
+    };
+    assert_eq!(window(4).count_values(db).await?, 0);
+    assert_eq!(window(4).count(db).await?, 4);
+    assert_eq!(window(5).count_values(db).await?, 1);
+    Ok(())
 }
 
 /// docs/guide/querying.md §36.

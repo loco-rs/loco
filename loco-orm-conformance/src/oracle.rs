@@ -827,6 +827,23 @@ fn skip(st: &mut State, key: &str, why: &str) {
 }
 
 fn verify(key: &str, actual: &Value, what: &str) {
+    verify_as(key, actual, what, false);
+}
+
+/// Sort an array by the text of its elements (a collection whose order the
+/// database leaves open); anything else is returned as it is.
+fn sorted_array(v: &Value) -> Value {
+    match v {
+        Value::Array(items) => {
+            let mut items = items.clone();
+            items.sort_by_key(ToString::to_string);
+            Value::Array(items)
+        }
+        other => other.clone(),
+    }
+}
+
+fn verify_as(key: &str, actual: &Value, what: &str, unordered: bool) {
     let mut guard = lock(&STATE);
     let st = guard
         .as_mut()
@@ -846,6 +863,12 @@ fn verify(key: &str, actual: &Value, what: &str) {
     } else {
         expected
     };
+    let (expected, actual) = if unordered {
+        (sorted_array(&expected), sorted_array(actual))
+    } else {
+        (expected, actual.clone())
+    };
+    let actual = &actual;
     match compare(&expected, actual, "") {
         Ok(()) => st.tally.checks += 1,
         Err(at) => {
@@ -870,6 +893,16 @@ fn verify(key: &str, actual: &Value, what: &str) {
 #[track_caller]
 pub fn check<T: Ser + ?Sized>(key: &str, value: &T) {
     verify(key, &value.ser(), "value");
+}
+
+/// Like [`check`] for a collection the database returns in no particular order (the
+/// keys of a grouped calculation): both sides are compared as sets of elements.
+///
+/// # Panics
+/// On a mismatch, with both values and the first differing path.
+#[track_caller]
+pub fn check_unordered<T: Ser + ?Sized>(key: &str, value: &T) {
+    verify_as(key, &value.ser(), "value", true);
 }
 
 /// `result` must be the error Rails raised at `key` (mapped through
