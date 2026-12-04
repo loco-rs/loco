@@ -1,4 +1,6 @@
 {
- "ok": true,
- "failures": []
+ "ok": false,
+ "failures": [
+  "scripts/orm/oracle_lint.py changed without a new decision mentioning `oracle_lint.py`"
+ ]
 }

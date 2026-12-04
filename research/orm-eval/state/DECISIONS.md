@@ -609,3 +609,7 @@ Status: partial batch (budget). Fixture models and cascaded_eager_loading comple
 - has_many_associations_test (88 refs) and eager_test (180 refs) still carry `assoc-fixture-models`, so the GAPS-PP row stays. Models for them (Ship/Treasure, Car/Bulb/Engine, DependentFirm, Topic/Reply, ...) are not yet written.
 - Rulings: scope lambdas are not declared on fixtures (association-scope gap); habtm not declared (Vertex::sources omitted, relation-habtm); Rails' polymorphic Tagging is split into plain `Tagging` and `PostTagging` (morph_to(Post)) because fixtures hold taggable types with no model; Edge is a keyless model (`key = none`); one struct per companies-STI class when its `dependent:` options matter.
 - No new loco-orm feature, so no guide section.
+
+## D106 — Coordinator: oracle_lint.py lints its own checkout
+
+`scripts/orm/oracle_lint.py` defaulted to /home/user/loco/loco-orm-conformance/tests, so a unit's `verify.sh unit` in a worktree linted the main checkout, not its own tests: F1's `assert!` in associations__cascaded_eager_loading.rs passed its unit verify and failed S1's. The default is now relative to the script. The flagged `assert!` (a value Rails does not record) is removed; the L176 oracle check stays.
