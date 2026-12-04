@@ -556,3 +556,16 @@ Rulings (D93: decided, not asked):
 Proposed `na`, for triage (statuses not changed here): the optional/required validation rows (`test_optional_relation*`, `test_required_belongs_to_config`, `test_not_optional_relation`) and the unsaved/nil-target state rows (`test_new_record_with_foreign_key_but_no_object`, `test_*_after_nil_target_loaded`, `test_dont_find_target_*`, `test_has_one_loading_for_new_record`, `test_save_still_works_after_accessing_nil_has_one`).
 
 Ported: belongs_to 17 of 72 port rows (the rest `known_gap`, two of them touch rows that were first ported), has_one 4 of 23 (the rest `known_gap`).
+
+## D98 — Unit E2: associations ports (has_many, eager)
+
+Ports `associations/has_many_associations_test`, `eager_test` and `cascaded_eager_loading_test` on D97's conventions (D61, D66, D87, D93, D94). A1 (bf39d613) was merged mid-unit.
+
+- `ar::assoc::Company` gains `has_many clients: Client (firm_id)` and `clients_of_firm: Client (client_of)`. The test helper `clients(&firm)` adds `type_ = 'Client'`, because the `Firm` row itself has `firm_id = 1` and STI is not provided (R05).
+- `many?` / `none?` / `one?` / `empty?` port as `count` / `exists` statements (a relation is a query; each is its own statement). `size` on an unloaded association is `count`; `length` has no counterpart (nothing is loaded into a proxy).
+- Association scopes (`-> { where(..).order(..) }`, string conditions) are typed `.filter(..)` / `.order_by(..)` (D66). `includes(a: :b)` is `.with(A::a.with(B::b))`; `where("authors.name = ?")` plus `references` is `.join(..)` plus `.filter(..)`. `eager_load` as one JOINed statement is not provided (new row `eager-load-join`).
+- Loaded-state rows (`loaded?`, `association(:x).loaded?`) cannot be asserted: a loaded accessor is a compile-time guarantee. `test_deep_preload` ports as reading the nested accessors. Proposed `na` for triage (R01): the has_many `loaded?` / `reset` / `load_target` / `create_resets` rows, recorded as `collection-proxy`.
+- New GAPS-PP rows: `collection-proxy`, `eager-load-join`, `assoc-fixture-models`. The last is not a loco-orm gap: A1 built `through`, polymorphic, `dependent` and `counter_cache`, so the old `relation-through` stubs were re-slugged, but porting those rows needs models absent from `ar::assoc` (Person, Reader, Category, Categorization, Tag, Tagging, Member, Club, Vertex). 44 has_many rows, about 75 eager rows and 12 cascaded rows wait on that model set; it is the follow-up batch.
+- loco-orm and loco-orm-macros are unchanged.
+
+Ported (real, each fails under `ORACLE_PERTURB=1`, green on both dialects): has_many 37 of 122 port rows, eager 19 of 132, cascaded 3 of 20. The rest are `known_gap` stubs.
