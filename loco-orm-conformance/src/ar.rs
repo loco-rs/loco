@@ -343,3 +343,189 @@ pub struct LockedWithCustomColumn {
     pub updated_at: Option<NaiveDateTime>,
 }
 crate::ser_model!(LockedWithCustomColumn);
+
+/// Rails models with associations (unit Q5), over the same tables as the skeletons.
+///
+/// Keys are typed (`Id<Company>`), not the skeleton's bare integers, because a relation joins
+/// on them. Associations are the Rails models' own (`models/{company,account,post,comment,
+/// developer,project}.rb`), restricted to what a port reads. STI is not provided (R05): `Firm`,
+/// `Client` and `DependentFirm` are `Company` here, and a port that reads one filters on
+/// `Company::type_`. `has_and_belongs_to_many` is a keyless join model; the macro does not
+/// accept `through` yet, so a port that needs one is a recorded gap.
+pub mod assoc {
+    use loco_orm::prelude::*;
+
+    /// `Company` with the associations of `Firm` / `DependentFirm` (`company.rb`).
+    ///
+    /// `account` is `has_one :account, foreign_key: "firm_id"`; `companies` is
+    /// `has_many :companies, foreign_key: "client_of"`; `contracts` is the join to developers.
+    #[model(table = "companies")]
+    #[has_one(account: Account, foreign_key = firm_id)]
+    #[has_many(companies: Company, foreign_key = client_of)]
+    #[has_many(contracts: Contract, foreign_key = company_id)]
+    pub struct Company {
+        pub id: Id<Company>,
+        #[column(name = "type")]
+        pub type_: Option<String>,
+        pub firm_id: Option<i64>,
+        pub firm_name: Option<String>,
+        pub name: Option<String>,
+        pub client_of: Option<Id<Company>>,
+        #[column(default)]
+        pub rating: Option<i64>,
+        pub account_id: Option<i32>,
+        #[column(default)]
+        pub description: Option<String>,
+        #[column(default)]
+        pub status: Option<i32>,
+    }
+    crate::ser_model!(Company);
+
+    /// `Account` (`account.rb`): `belongs_to :firm, class_name: "Company"`.
+    #[model(table = "accounts")]
+    #[belongs_to(firm: Company)]
+    pub struct Account {
+        pub id: Id<Account>,
+        pub firm_id: Option<Id<Company>>,
+        pub firm_name: Option<String>,
+        pub credit_limit: Option<i32>,
+        pub status: Option<String>,
+        #[timestamp(none)]
+        pub updated_at: Option<NaiveDateTime>,
+    }
+    crate::ser_model!(Account);
+
+    /// `Contract` (`contract.rb`): the join between `Company` and `Developer`.
+    #[model(table = "contracts")]
+    #[belongs_to(company: Company)]
+    #[belongs_to(developer: Developer)]
+    pub struct Contract {
+        pub id: Id<Contract>,
+        pub developer_id: Option<Id<Developer>>,
+        pub company_id: Option<Id<Company>>,
+        pub metadata: Option<String>,
+        #[column(name = "count")]
+        pub count_: Option<i32>,
+    }
+    crate::ser_model!(Contract);
+
+    /// `Author` (`author.rb`): `has_many :posts`.
+    #[model(table = "authors")]
+    #[has_many(posts: Post, foreign_key = author_id)]
+    pub struct Author {
+        pub id: Id<Author>,
+        pub name: String,
+        pub author_address_id: Option<i64>,
+        pub author_address_extra_id: Option<i64>,
+        pub organization_id: Option<String>,
+        pub owned_essay_id: Option<String>,
+        pub published_author_id: Option<i32>,
+    }
+    crate::ser_model!(Author);
+
+    /// `Post` (`post.rb`): `belongs_to :author`, `has_many :comments`.
+    #[model(table = "posts")]
+    #[belongs_to(author: Author)]
+    #[has_many(comments: Comment, foreign_key = post_id)]
+    pub struct Post {
+        pub id: Id<Post>,
+        pub author_id: Option<Id<Author>>,
+        pub title: String,
+        pub body: String,
+        #[column(name = "type")]
+        pub type_: Option<String>,
+        #[column(default)]
+        pub legacy_comments_count: Option<i32>,
+        #[column(default)]
+        pub taggings_with_delete_all_count: Option<i32>,
+        #[column(default)]
+        pub taggings_with_destroy_count: Option<i32>,
+        #[column(default)]
+        pub tags_count: Option<i32>,
+        #[column(default)]
+        pub indestructible_tags_count: Option<i32>,
+        #[column(default)]
+        pub tags_with_destroy_count: Option<i32>,
+        #[column(default)]
+        pub tags_with_nullify_count: Option<i32>,
+        pub deleted_at: Option<NaiveDateTime>,
+    }
+    crate::ser_model!(Post);
+
+    /// `Comment` (`comment.rb`): `belongs_to :post`.
+    #[model(table = "comments")]
+    #[belongs_to(post: Post)]
+    pub struct Comment {
+        pub id: Id<Comment>,
+        pub post_id: Id<Post>,
+        pub body: String,
+        #[column(name = "type")]
+        pub type_: Option<String>,
+        #[column(default)]
+        pub label: Option<i32>,
+        #[column(default)]
+        pub tags_count: Option<i32>,
+        #[column(default)]
+        pub children_count: Option<i32>,
+        pub parent_id: Option<i32>,
+        pub author_type: Option<String>,
+        pub author_id: Option<i64>,
+        pub resource_id: Option<String>,
+        pub resource_type: Option<String>,
+        pub origin_id: Option<i32>,
+        pub origin_type: Option<String>,
+        pub developer_id: Option<i32>,
+        #[timestamp(none)]
+        pub updated_at: Option<NaiveDateTime>,
+        pub deleted_at: Option<NaiveDateTime>,
+        pub comments: Option<i32>,
+        pub company: Option<i32>,
+    }
+    crate::ser_model!(Comment);
+
+    /// `Developer` (`developer.rb`): `has_and_belongs_to_many :projects`, as a join model.
+    #[model(table = "developers")]
+    #[has_many(developers_projects: DevelopersProject, foreign_key = developer_id)]
+    #[has_many(contracts: Contract, foreign_key = developer_id)]
+    pub struct Developer {
+        pub id: Id<Developer>,
+        pub name: Option<String>,
+        pub first_name: Option<String>,
+        #[column(default)]
+        pub salary: Option<i32>,
+        pub firm_id: Option<i64>,
+        pub mentor_id: Option<i32>,
+        pub legacy_created_at: Option<NaiveDateTime>,
+        pub legacy_updated_at: Option<NaiveDateTime>,
+        pub legacy_created_on: Option<NaiveDateTime>,
+        pub legacy_updated_on: Option<NaiveDateTime>,
+    }
+    crate::ser_model!(Developer);
+
+    /// `Project` (`project.rb`): `has_and_belongs_to_many :developers`, as a join model.
+    #[model(table = "projects")]
+    #[has_many(developers_projects: DevelopersProject, foreign_key = project_id)]
+    pub struct Project {
+        pub id: Id<Project>,
+        pub name: Option<String>,
+        #[column(name = "type")]
+        pub type_: Option<String>,
+        pub firm_id: Option<i64>,
+        pub mentor_id: Option<i32>,
+    }
+    crate::ser_model!(Project);
+
+    /// The `developers_projects` join table: no primary key, so neither side can `has_many` it
+    /// as a keyed model; it is reached by its two `belongs_to`.
+    #[model(table = "developers_projects", key = none)]
+    #[belongs_to(developer: Developer)]
+    #[belongs_to(project: Project)]
+    pub struct DevelopersProject {
+        pub developer_id: Id<Developer>,
+        pub project_id: Id<Project>,
+        pub joined_on: Option<Date>,
+        #[column(default)]
+        pub access_level: Option<i32>,
+    }
+    crate::ser_model!(DevelopersProject);
+}

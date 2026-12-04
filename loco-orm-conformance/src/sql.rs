@@ -258,8 +258,9 @@ pub fn is_fragment(toks: &[Tok]) -> bool {
 /// left. `unqualified-column` qualifies Rails' bare select-list names and
 /// `exists-select-list` drops the select list of an `EXISTS` subquery on both
 /// sides (D79); `count-derived-table` (D89) takes the alias and select list out of
-/// `COUNT(..) FROM (SELECT …) AS alias` on both. Each of the three D74 reasons and the
-/// D79 and D89 ones must rewrite something: an entry naming one
+/// `COUNT(..) FROM (SELECT …) AS alias` on both. `outer-join-spelling` (D92) drops
+/// Rails' `OUTER` from `LEFT OUTER JOIN`. Each of the three D74 reasons and the
+/// D79, D89 and D92 ones must rewrite something: an entry naming one
 /// that changes nothing does not hold. With `fragment` set (an Arel node that is
 /// not a whole statement), the check holds when it holds against some contiguous
 /// run of `loco`. `None` when a reason is not on the list.
@@ -288,6 +289,7 @@ pub fn reason_holds(
     let mut bind = false;
     let (mut star, mut not_equal, mut cast) = (false, false, false);
     let (mut bare, mut exists, mut derived) = (false, false, false);
+    let mut outer = false;
     for r in reason.split('+') {
         match r.trim() {
             "redundant-parentheses" => drop_paren = true,
@@ -300,6 +302,7 @@ pub fn reason_holds(
             "unqualified-column" => bare = true,
             "exists-select-list" => exists = true,
             "count-derived-table" => derived = true,
+            "outer-join-spelling" => outer = true,
             _ => return None,
         }
     }
@@ -340,6 +343,14 @@ pub fn reason_holds(
             }
             _ => return Some(false),
         }
+    }
+    if outer {
+        // Rails writes `LEFT OUTER JOIN`; loco-orm writes `LEFT JOIN`. The same join.
+        let word = |t: &Tok| matches!(t, Tok::Word(w) if w == "OUTER");
+        if !rails.iter().any(word) || loco.iter().any(word) {
+            return Some(false);
+        }
+        rails.retain(|t| !word(t));
     }
     if not_equal {
         let bang = |t: &[Tok]| t.iter().filter(|t| **t == Tok::Op("!=".into())).count();
@@ -1659,6 +1670,21 @@ mod tests {
             Some(true)
         );
         assert_eq!(holds("star-vs-columns", r, l, &[]), Some(false));
+    }
+    #[test]
+    fn outer_join_spelling() {
+        let s = Schema::active_record();
+        let holds = |r: &str, l: &str| {
+            let r = tokens(r);
+            reason_holds("outer-join-spelling", &r, &tokens(l), &[], false, s)
+        };
+        let r = "SELECT 1 FROM \"a\" LEFT OUTER JOIN \"b\" ON \"b\".\"id\" = \"a\".\"b_id\"";
+        let l = "SELECT 1 FROM \"a\" LEFT JOIN \"b\" ON \"b\".\"id\" = \"a\".\"b_id\"";
+        assert_eq!(holds(r, l), Some(true));
+        // Nothing to rewrite, and a different join, are not the same join.
+        assert_eq!(holds(l, l), Some(false));
+        let inner = l.replace("LEFT", "INNER");
+        assert_eq!(holds(r, &inner), Some(false));
     }
     #[test]
     fn count_derived_table() {

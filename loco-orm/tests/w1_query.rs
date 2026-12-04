@@ -148,8 +148,8 @@ fn snapshots() {
                 .filter(Author::name.eq("Le Guin"))
                 .to_sql(d)
         },
-        r#"SELECT "w1_books"."id", "w1_books"."author_id", "w1_books"."title", "w1_books"."year", "w1_books"."views" FROM "w1_books" INNER JOIN "w1_authors" ON "w1_books"."author_id" = "w1_authors"."id" WHERE "w1_authors"."name" = ?"#,
-        r#"SELECT "w1_books"."id", "w1_books"."author_id", "w1_books"."title", "w1_books"."year", "w1_books"."views" FROM "w1_books" INNER JOIN "w1_authors" ON "w1_books"."author_id" = "w1_authors"."id" WHERE "w1_authors"."name" = $1"#,
+        r#"SELECT "w1_books"."id", "w1_books"."author_id", "w1_books"."title", "w1_books"."year", "w1_books"."views" FROM "w1_books" INNER JOIN "w1_authors" ON "w1_authors"."id" = "w1_books"."author_id" WHERE "w1_authors"."name" = ?"#,
+        r#"SELECT "w1_books"."id", "w1_books"."author_id", "w1_books"."title", "w1_books"."year", "w1_books"."views" FROM "w1_books" INNER JOIN "w1_authors" ON "w1_authors"."id" = "w1_books"."author_id" WHERE "w1_authors"."name" = $1"#,
     );
     snap(
         "RIGHT JOIN written as the swapped LEFT JOIN (D66)",
@@ -159,8 +159,8 @@ fn snapshots() {
                 .filter(Book::id.is_null())
                 .to_sql(d)
         },
-        r#"SELECT "w1_authors"."id", "w1_authors"."name", "w1_authors"."country" FROM "w1_authors" LEFT JOIN "w1_books" ON "w1_authors"."id" = "w1_books"."author_id" WHERE "w1_books"."id" IS NULL"#,
-        r#"SELECT "w1_authors"."id", "w1_authors"."name", "w1_authors"."country" FROM "w1_authors" LEFT JOIN "w1_books" ON "w1_authors"."id" = "w1_books"."author_id" WHERE "w1_books"."id" IS NULL"#,
+        r#"SELECT "w1_authors"."id", "w1_authors"."name", "w1_authors"."country" FROM "w1_authors" LEFT JOIN "w1_books" ON "w1_books"."author_id" = "w1_authors"."id" WHERE "w1_books"."id" IS NULL"#,
+        r#"SELECT "w1_authors"."id", "w1_authors"."name", "w1_authors"."country" FROM "w1_authors" LEFT JOIN "w1_books" ON "w1_books"."author_id" = "w1_authors"."id" WHERE "w1_books"."id" IS NULL"#,
     );
     snap(
         "group, having, aggregates",
@@ -302,8 +302,8 @@ fn snapshots() {
     snap(
         "for_update with a join locks the queried table",
         |d| locked_sql(&Book::query().join(Book::author).for_update(), d),
-        r#"SELECT "w1_books"."id", "w1_books"."author_id", "w1_books"."title", "w1_books"."year", "w1_books"."views" FROM "w1_books" INNER JOIN "w1_authors" ON "w1_books"."author_id" = "w1_authors"."id""#,
-        r#"SELECT "w1_books"."id", "w1_books"."author_id", "w1_books"."title", "w1_books"."year", "w1_books"."views" FROM "w1_books" INNER JOIN "w1_authors" ON "w1_books"."author_id" = "w1_authors"."id" FOR UPDATE OF "w1_books""#,
+        r#"SELECT "w1_books"."id", "w1_books"."author_id", "w1_books"."title", "w1_books"."year", "w1_books"."views" FROM "w1_books" INNER JOIN "w1_authors" ON "w1_authors"."id" = "w1_books"."author_id""#,
+        r#"SELECT "w1_books"."id", "w1_books"."author_id", "w1_books"."title", "w1_books"."year", "w1_books"."views" FROM "w1_books" INNER JOIN "w1_authors" ON "w1_authors"."id" = "w1_books"."author_id" FOR UPDATE OF "w1_books""#,
     );
     snap(
         "for_update on a distinct select",

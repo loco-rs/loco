@@ -8,6 +8,7 @@
 # `star-vs-columns`: Rails' `*` / `"t".*` is every column of the table(s) in schema
 # order (src/arel_schema.sql for Arel, src/schema/columns.tsv otherwise), never a
 # subset. `not-equal-spelling`: `!=` and `<>` fold, only where named.
+# `outer-join-spelling` (D92): Rails' `LEFT OUTER JOIN` is loco-orm's `LEFT JOIN`.
 # `result-type-cast`: loco-orm's `CAST(<agg>(args) AS <type>)` is Rails' `<agg>(args)`
 # for SUM/AVG/MIN/MAX/COUNT, args token-identical, <type> the declared result's.
 # Each D74 reason must rewrite something, or the entry does not hold.
@@ -2060,3 +2061,307 @@ dialect = "postgres"
 reason = "count-derived-table"
 rails = 'SELECT COUNT ( COUNT_COLUMN ) FROM ( SELECT "accounts" . "firm_id" AS "count_column" FROM "accounts" ORDER BY "accounts" . "id" DESC LIMIT ? ) SUBQUERY_FOR_COUNT'
 loco = 'SELECT COUNT ( "__k0" ) FROM ( SELECT "accounts" . "firm_id" AS "__k0" FROM "accounts" ORDER BY "accounts" . "id" DESC LIMIT ? ) AS "__counted"'
+[[equivalent]]
+test = "calculations__test_should_sum_scoped_field"
+key = "L614"
+dialect = "sqlite"
+reason = "star-vs-columns"
+rails = "SELECT \"companies\" . * FROM \"companies\" WHERE \"companies\" . \"id\" = ? LIMIT ?"
+loco = "SELECT \"companies\" . \"id\" , \"companies\" . \"type\" , \"companies\" . \"firm_id\" , \"companies\" . \"firm_name\" , \"companies\" . \"name\" , \"companies\" . \"client_of\" , \"companies\" . \"rating\" , \"companies\" . \"account_id\" , \"companies\" . \"description\" , \"companies\" . \"status\" FROM \"companies\" WHERE \"companies\" . \"id\" = ? LIMIT ?"
+
+[[equivalent]]
+test = "calculations__test_should_sum_scoped_field"
+key = "L614"
+dialect = "sqlite"
+reason = "result-type-cast"
+rails = "SELECT SUM ( \"companies\" . \"id\" ) FROM \"companies\" WHERE \"companies\" . \"client_of\" = ?"
+loco = "SELECT CAST ( SUM ( \"companies\" . \"id\" ) AS BIGINT ) FROM \"companies\" WHERE \"companies\" . \"client_of\" = ?"
+
+[[equivalent]]
+test = "calculations__test_should_sum_scoped_field"
+key = "L614"
+dialect = "postgres"
+reason = "star-vs-columns"
+rails = "SELECT \"companies\" . * FROM \"companies\" WHERE \"companies\" . \"id\" = ? LIMIT ?"
+loco = "SELECT \"companies\" . \"id\" , \"companies\" . \"type\" , \"companies\" . \"firm_id\" , \"companies\" . \"firm_name\" , \"companies\" . \"name\" , \"companies\" . \"client_of\" , \"companies\" . \"rating\" , \"companies\" . \"account_id\" , \"companies\" . \"description\" , \"companies\" . \"status\" FROM \"companies\" WHERE \"companies\" . \"id\" = ? LIMIT ?"
+
+[[equivalent]]
+test = "calculations__test_should_sum_scoped_field"
+key = "L614"
+dialect = "postgres"
+reason = "result-type-cast"
+rails = "SELECT SUM ( \"companies\" . \"id\" ) FROM \"companies\" WHERE \"companies\" . \"client_of\" = ?"
+loco = "SELECT CAST ( SUM ( \"companies\" . \"id\" ) AS BIGINT ) FROM \"companies\" WHERE \"companies\" . \"client_of\" = ?"
+
+[[equivalent]]
+test = "calculations__test_distinct_count_with_order_and_limit"
+key = "L409"
+dialect = "sqlite"
+reason = "star-vs-columns+count-derived-table"
+rails = "SELECT COUNT ( * ) FROM ( SELECT DISTINCT \"accounts\" . * FROM \"accounts\" LIMIT ? ) AS \"subquery_for_count\""
+loco = "SELECT COUNT ( * ) FROM ( SELECT DISTINCT \"accounts\" . \"id\" , \"accounts\" . \"firm_id\" , \"accounts\" . \"firm_name\" , \"accounts\" . \"credit_limit\" , \"accounts\" . \"status\" , \"accounts\" . \"updated_at\" FROM \"accounts\" LIMIT ? ) AS \"__counted\""
+
+[[equivalent]]
+test = "calculations__test_distinct_count_with_order_and_limit_and_offset"
+key = "L417"
+dialect = "sqlite"
+reason = "star-vs-columns+count-derived-table"
+rails = "SELECT COUNT ( * ) FROM ( SELECT DISTINCT \"accounts\" . * FROM \"accounts\" LIMIT ? OFFSET ? ) AS \"subquery_for_count\""
+loco = "SELECT COUNT ( * ) FROM ( SELECT DISTINCT \"accounts\" . \"id\" , \"accounts\" . \"firm_id\" , \"accounts\" . \"firm_name\" , \"accounts\" . \"credit_limit\" , \"accounts\" . \"status\" , \"accounts\" . \"updated_at\" FROM \"accounts\" LIMIT ? OFFSET ? ) AS \"__counted\""
+
+[[equivalent]]
+test = "calculations__test_distinct_joins_count_with_order_and_limit"
+key = "L421"
+dialect = "sqlite"
+reason = "star-vs-columns+count-derived-table"
+rails = "SELECT COUNT ( * ) FROM ( SELECT DISTINCT \"accounts\" . * FROM \"accounts\" INNER JOIN \"companies\" ON \"companies\" . \"id\" = \"accounts\" . \"firm_id\" LIMIT ? ) AS \"subquery_for_count\""
+loco = "SELECT COUNT ( * ) FROM ( SELECT DISTINCT \"accounts\" . \"id\" , \"accounts\" . \"firm_id\" , \"accounts\" . \"firm_name\" , \"accounts\" . \"credit_limit\" , \"accounts\" . \"status\" , \"accounts\" . \"updated_at\" FROM \"accounts\" INNER JOIN \"companies\" ON \"companies\" . \"id\" = \"accounts\" . \"firm_id\" LIMIT ? ) AS \"__counted\""
+
+[[equivalent]]
+test = "calculations__test_distinct_joins_count_with_order_and_limit_and_offset"
+key = "L429"
+dialect = "sqlite"
+reason = "star-vs-columns+count-derived-table"
+rails = "SELECT COUNT ( * ) FROM ( SELECT DISTINCT \"accounts\" . * FROM \"accounts\" INNER JOIN \"companies\" ON \"companies\" . \"id\" = \"accounts\" . \"firm_id\" LIMIT ? OFFSET ? ) AS \"subquery_for_count\""
+loco = "SELECT COUNT ( * ) FROM ( SELECT DISTINCT \"accounts\" . \"id\" , \"accounts\" . \"firm_id\" , \"accounts\" . \"firm_name\" , \"accounts\" . \"credit_limit\" , \"accounts\" . \"status\" , \"accounts\" . \"updated_at\" FROM \"accounts\" INNER JOIN \"companies\" ON \"companies\" . \"id\" = \"accounts\" . \"firm_id\" LIMIT ? OFFSET ? ) AS \"__counted\""
+
+[[equivalent]]
+test = "calculations__test_distinct_count_with_order_and_offset"
+key = "L413"
+dialect = "sqlite"
+reason = "star-vs-columns+count-derived-table"
+rails = "SELECT COUNT ( * ) FROM ( SELECT DISTINCT \"accounts\" . * FROM \"accounts\" LIMIT - 1 OFFSET ? ) AS \"subquery_for_count\""
+loco = "SELECT COUNT ( * ) FROM ( SELECT DISTINCT \"accounts\" . \"id\" , \"accounts\" . \"firm_id\" , \"accounts\" . \"firm_name\" , \"accounts\" . \"credit_limit\" , \"accounts\" . \"status\" , \"accounts\" . \"updated_at\" FROM \"accounts\" LIMIT ? OFFSET ? ) AS \"__counted\""
+
+[[equivalent]]
+test = "calculations__test_distinct_joins_count_with_order_and_offset"
+key = "L425"
+dialect = "sqlite"
+reason = "star-vs-columns+count-derived-table"
+rails = "SELECT COUNT ( * ) FROM ( SELECT DISTINCT \"accounts\" . * FROM \"accounts\" INNER JOIN \"companies\" ON \"companies\" . \"id\" = \"accounts\" . \"firm_id\" LIMIT - 1 OFFSET ? ) AS \"subquery_for_count\""
+loco = "SELECT COUNT ( * ) FROM ( SELECT DISTINCT \"accounts\" . \"id\" , \"accounts\" . \"firm_id\" , \"accounts\" . \"firm_name\" , \"accounts\" . \"credit_limit\" , \"accounts\" . \"status\" , \"accounts\" . \"updated_at\" FROM \"accounts\" INNER JOIN \"companies\" ON \"companies\" . \"id\" = \"accounts\" . \"firm_id\" LIMIT ? OFFSET ? ) AS \"__counted\""
+
+[[equivalent]]
+test = "calculations__test_should_perform_joined_include_when_referencing_included_tables"
+key = "L652"
+dialect = "sqlite"
+reason = "outer-join-spelling"
+rails = "SELECT COUNT ( DISTINCT \"accounts\" . \"id\" ) FROM \"accounts\" LEFT OUTER JOIN \"companies\" ON \"companies\" . \"id\" = \"accounts\" . \"firm_id\" WHERE \"companies\" . \"name\" = ?"
+loco = "SELECT COUNT ( DISTINCT \"accounts\" . \"id\" ) FROM \"accounts\" LEFT JOIN \"companies\" ON \"companies\" . \"id\" = \"accounts\" . \"firm_id\" WHERE \"companies\" . \"name\" = ?"
+
+[[equivalent]]
+test = "calculations__test_should_perform_joined_include_when_referencing_included_tables"
+key = "L652"
+dialect = "postgres"
+reason = "outer-join-spelling"
+rails = "SELECT COUNT ( DISTINCT \"accounts\" . \"id\" ) FROM \"accounts\" LEFT OUTER JOIN \"companies\" ON \"companies\" . \"id\" = \"accounts\" . \"firm_id\" WHERE \"companies\" . \"name\" = ?"
+loco = "SELECT COUNT ( DISTINCT \"accounts\" . \"id\" ) FROM \"accounts\" LEFT JOIN \"companies\" ON \"companies\" . \"id\" = \"accounts\" . \"firm_id\" WHERE \"companies\" . \"name\" = ?"
+
+[[equivalent]]
+test = "calculations__test_distinct_count_with_order_and_limit"
+key = "L409"
+dialect = "postgres"
+reason = "star-vs-columns+count-derived-table"
+rails = "SELECT COUNT ( * ) FROM ( SELECT DISTINCT \"accounts\" . * FROM \"accounts\" LIMIT ? ) SUBQUERY_FOR_COUNT"
+loco = "SELECT COUNT ( * ) FROM ( SELECT DISTINCT \"accounts\" . \"id\" , \"accounts\" . \"firm_id\" , \"accounts\" . \"firm_name\" , \"accounts\" . \"credit_limit\" , \"accounts\" . \"status\" , \"accounts\" . \"updated_at\" FROM \"accounts\" LIMIT ? ) AS \"__counted\""
+
+[[equivalent]]
+test = "calculations__test_distinct_count_with_order_and_limit_and_offset"
+key = "L417"
+dialect = "postgres"
+reason = "star-vs-columns+count-derived-table"
+rails = "SELECT COUNT ( * ) FROM ( SELECT DISTINCT \"accounts\" . * FROM \"accounts\" LIMIT ? OFFSET ? ) SUBQUERY_FOR_COUNT"
+loco = "SELECT COUNT ( * ) FROM ( SELECT DISTINCT \"accounts\" . \"id\" , \"accounts\" . \"firm_id\" , \"accounts\" . \"firm_name\" , \"accounts\" . \"credit_limit\" , \"accounts\" . \"status\" , \"accounts\" . \"updated_at\" FROM \"accounts\" LIMIT ? OFFSET ? ) AS \"__counted\""
+
+[[equivalent]]
+test = "calculations__test_distinct_count_with_order_and_offset"
+key = "L413"
+dialect = "postgres"
+reason = "star-vs-columns+count-derived-table"
+rails = "SELECT COUNT ( * ) FROM ( SELECT DISTINCT \"accounts\" . * FROM \"accounts\" OFFSET ? ) SUBQUERY_FOR_COUNT"
+loco = "SELECT COUNT ( * ) FROM ( SELECT DISTINCT \"accounts\" . \"id\" , \"accounts\" . \"firm_id\" , \"accounts\" . \"firm_name\" , \"accounts\" . \"credit_limit\" , \"accounts\" . \"status\" , \"accounts\" . \"updated_at\" FROM \"accounts\" OFFSET ? ) AS \"__counted\""
+
+[[equivalent]]
+test = "calculations__test_distinct_joins_count_with_order_and_limit"
+key = "L421"
+dialect = "postgres"
+reason = "star-vs-columns+count-derived-table"
+rails = "SELECT COUNT ( * ) FROM ( SELECT DISTINCT \"accounts\" . * FROM \"accounts\" INNER JOIN \"companies\" ON \"companies\" . \"id\" = \"accounts\" . \"firm_id\" LIMIT ? ) SUBQUERY_FOR_COUNT"
+loco = "SELECT COUNT ( * ) FROM ( SELECT DISTINCT \"accounts\" . \"id\" , \"accounts\" . \"firm_id\" , \"accounts\" . \"firm_name\" , \"accounts\" . \"credit_limit\" , \"accounts\" . \"status\" , \"accounts\" . \"updated_at\" FROM \"accounts\" INNER JOIN \"companies\" ON \"companies\" . \"id\" = \"accounts\" . \"firm_id\" LIMIT ? ) AS \"__counted\""
+
+[[equivalent]]
+test = "calculations__test_distinct_joins_count_with_order_and_limit_and_offset"
+key = "L429"
+dialect = "postgres"
+reason = "star-vs-columns+count-derived-table"
+rails = "SELECT COUNT ( * ) FROM ( SELECT DISTINCT \"accounts\" . * FROM \"accounts\" INNER JOIN \"companies\" ON \"companies\" . \"id\" = \"accounts\" . \"firm_id\" LIMIT ? OFFSET ? ) SUBQUERY_FOR_COUNT"
+loco = "SELECT COUNT ( * ) FROM ( SELECT DISTINCT \"accounts\" . \"id\" , \"accounts\" . \"firm_id\" , \"accounts\" . \"firm_name\" , \"accounts\" . \"credit_limit\" , \"accounts\" . \"status\" , \"accounts\" . \"updated_at\" FROM \"accounts\" INNER JOIN \"companies\" ON \"companies\" . \"id\" = \"accounts\" . \"firm_id\" LIMIT ? OFFSET ? ) AS \"__counted\""
+
+[[equivalent]]
+test = "calculations__test_distinct_joins_count_with_order_and_offset"
+key = "L425"
+dialect = "postgres"
+reason = "star-vs-columns+count-derived-table"
+rails = "SELECT COUNT ( * ) FROM ( SELECT DISTINCT \"accounts\" . * FROM \"accounts\" INNER JOIN \"companies\" ON \"companies\" . \"id\" = \"accounts\" . \"firm_id\" OFFSET ? ) SUBQUERY_FOR_COUNT"
+loco = "SELECT COUNT ( * ) FROM ( SELECT DISTINCT \"accounts\" . \"id\" , \"accounts\" . \"firm_id\" , \"accounts\" . \"firm_name\" , \"accounts\" . \"credit_limit\" , \"accounts\" . \"status\" , \"accounts\" . \"updated_at\" FROM \"accounts\" INNER JOIN \"companies\" ON \"companies\" . \"id\" = \"accounts\" . \"firm_id\" OFFSET ? ) AS \"__counted\""
+
+[[equivalent]]
+test = "finder__test_exists_with_distinct_and_offset_and_joins"
+key = "L347"
+dialect = "sqlite"
+reason = "star-vs-columns+outer-join-spelling"
+rails = "SELECT DISTINCT \"posts\" . * FROM \"posts\" LEFT OUTER JOIN \"comments\" ON \"comments\" . \"post_id\" = \"posts\" . \"id\" LIMIT ? OFFSET ?"
+loco = "SELECT DISTINCT \"posts\" . \"id\" , \"posts\" . \"author_id\" , \"posts\" . \"title\" , \"posts\" . \"body\" , \"posts\" . \"type\" , \"posts\" . \"legacy_comments_count\" , \"posts\" . \"taggings_with_delete_all_count\" , \"posts\" . \"taggings_with_destroy_count\" , \"posts\" . \"tags_count\" , \"posts\" . \"indestructible_tags_count\" , \"posts\" . \"tags_with_destroy_count\" , \"posts\" . \"tags_with_nullify_count\" , \"posts\" . \"deleted_at\" FROM \"posts\" LEFT JOIN \"comments\" ON \"comments\" . \"post_id\" = \"posts\" . \"id\" LIMIT ? OFFSET ?"
+
+[[equivalent]]
+test = "finder__test_exists_with_distinct_and_offset_and_joins"
+key = "L347"
+dialect = "postgres"
+reason = "star-vs-columns+outer-join-spelling"
+rails = "SELECT DISTINCT \"posts\" . * FROM \"posts\" LEFT OUTER JOIN \"comments\" ON \"comments\" . \"post_id\" = \"posts\" . \"id\" LIMIT ? OFFSET ?"
+loco = "SELECT DISTINCT \"posts\" . \"id\" , \"posts\" . \"author_id\" , \"posts\" . \"title\" , \"posts\" . \"body\" , \"posts\" . \"type\" , \"posts\" . \"legacy_comments_count\" , \"posts\" . \"taggings_with_delete_all_count\" , \"posts\" . \"taggings_with_destroy_count\" , \"posts\" . \"tags_count\" , \"posts\" . \"indestructible_tags_count\" , \"posts\" . \"tags_with_destroy_count\" , \"posts\" . \"tags_with_nullify_count\" , \"posts\" . \"deleted_at\" FROM \"posts\" LEFT JOIN \"comments\" ON \"comments\" . \"post_id\" = \"posts\" . \"id\" LIMIT ? OFFSET ?"
+
+[[equivalent]]
+test = "finder__test_exists_with_distinct_and_offset_and_joins"
+key = "L348"
+dialect = "sqlite"
+reason = "star-vs-columns+outer-join-spelling"
+rails = "SELECT DISTINCT \"posts\" . * FROM \"posts\" LEFT OUTER JOIN \"comments\" ON \"comments\" . \"post_id\" = \"posts\" . \"id\" LIMIT ? OFFSET ?"
+loco = "SELECT DISTINCT \"posts\" . \"id\" , \"posts\" . \"author_id\" , \"posts\" . \"title\" , \"posts\" . \"body\" , \"posts\" . \"type\" , \"posts\" . \"legacy_comments_count\" , \"posts\" . \"taggings_with_delete_all_count\" , \"posts\" . \"taggings_with_destroy_count\" , \"posts\" . \"tags_count\" , \"posts\" . \"indestructible_tags_count\" , \"posts\" . \"tags_with_destroy_count\" , \"posts\" . \"tags_with_nullify_count\" , \"posts\" . \"deleted_at\" FROM \"posts\" LEFT JOIN \"comments\" ON \"comments\" . \"post_id\" = \"posts\" . \"id\" LIMIT ? OFFSET ?"
+
+[[equivalent]]
+test = "finder__test_exists_with_distinct_and_offset_and_joins"
+key = "L348"
+dialect = "postgres"
+reason = "star-vs-columns+outer-join-spelling"
+rails = "SELECT DISTINCT \"posts\" . * FROM \"posts\" LEFT OUTER JOIN \"comments\" ON \"comments\" . \"post_id\" = \"posts\" . \"id\" LIMIT ? OFFSET ?"
+loco = "SELECT DISTINCT \"posts\" . \"id\" , \"posts\" . \"author_id\" , \"posts\" . \"title\" , \"posts\" . \"body\" , \"posts\" . \"type\" , \"posts\" . \"legacy_comments_count\" , \"posts\" . \"taggings_with_delete_all_count\" , \"posts\" . \"taggings_with_destroy_count\" , \"posts\" . \"tags_count\" , \"posts\" . \"indestructible_tags_count\" , \"posts\" . \"tags_with_destroy_count\" , \"posts\" . \"tags_with_nullify_count\" , \"posts\" . \"deleted_at\" FROM \"posts\" LEFT JOIN \"comments\" ON \"comments\" . \"post_id\" = \"posts\" . \"id\" LIMIT ? OFFSET ?"
+
+[[equivalent]]
+test = "finder__test_find_on_association_proxy_conditions"
+key = "L1426"
+dialect = "sqlite"
+reason = "star-vs-columns"
+rails = "SELECT \"authors\" . * FROM \"authors\" WHERE \"authors\" . \"id\" = ? LIMIT ?"
+loco = "SELECT \"authors\" . \"id\" , \"authors\" . \"name\" , \"authors\" . \"author_address_id\" , \"authors\" . \"author_address_extra_id\" , \"authors\" . \"organization_id\" , \"authors\" . \"owned_essay_id\" , \"authors\" . \"published_author_id\" FROM \"authors\" WHERE \"authors\" . \"id\" = ? LIMIT ?"
+
+[[equivalent]]
+test = "finder__test_find_on_association_proxy_conditions"
+key = "L1426"
+dialect = "sqlite"
+reason = "star-vs-columns"
+rails = "SELECT \"comments\" . * FROM \"comments\" WHERE \"comments\" . \"post_id\" IN ( SELECT \"posts\" . \"id\" FROM \"posts\" WHERE \"posts\" . \"author_id\" = ? )"
+loco = "SELECT \"comments\" . \"id\" , \"comments\" . \"post_id\" , \"comments\" . \"body\" , \"comments\" . \"type\" , \"comments\" . \"label\" , \"comments\" . \"tags_count\" , \"comments\" . \"children_count\" , \"comments\" . \"parent_id\" , \"comments\" . \"author_type\" , \"comments\" . \"author_id\" , \"comments\" . \"resource_id\" , \"comments\" . \"resource_type\" , \"comments\" . \"origin_id\" , \"comments\" . \"origin_type\" , \"comments\" . \"developer_id\" , \"comments\" . \"updated_at\" , \"comments\" . \"deleted_at\" , \"comments\" . \"comments\" , \"comments\" . \"company\" FROM \"comments\" WHERE \"comments\" . \"post_id\" IN ( SELECT \"posts\" . \"id\" FROM \"posts\" WHERE \"posts\" . \"author_id\" = ? )"
+
+[[equivalent]]
+test = "finder__test_find_on_association_proxy_conditions"
+key = "L1426"
+dialect = "postgres"
+reason = "star-vs-columns"
+rails = "SELECT \"authors\" . * FROM \"authors\" WHERE \"authors\" . \"id\" = ? LIMIT ?"
+loco = "SELECT \"authors\" . \"id\" , \"authors\" . \"name\" , \"authors\" . \"author_address_id\" , \"authors\" . \"author_address_extra_id\" , \"authors\" . \"organization_id\" , \"authors\" . \"owned_essay_id\" , \"authors\" . \"published_author_id\" FROM \"authors\" WHERE \"authors\" . \"id\" = ? LIMIT ?"
+
+[[equivalent]]
+test = "finder__test_find_on_association_proxy_conditions"
+key = "L1426"
+dialect = "postgres"
+reason = "star-vs-columns"
+rails = "SELECT \"comments\" . * FROM \"comments\" WHERE \"comments\" . \"post_id\" IN ( SELECT \"posts\" . \"id\" FROM \"posts\" WHERE \"posts\" . \"author_id\" = ? )"
+loco = "SELECT \"comments\" . \"id\" , \"comments\" . \"post_id\" , \"comments\" . \"body\" , \"comments\" . \"type\" , \"comments\" . \"label\" , \"comments\" . \"tags_count\" , \"comments\" . \"children_count\" , \"comments\" . \"parent_id\" , \"comments\" . \"author_type\" , \"comments\" . \"author_id\" , \"comments\" . \"resource_id\" , \"comments\" . \"resource_type\" , \"comments\" . \"origin_id\" , \"comments\" . \"origin_type\" , \"comments\" . \"developer_id\" , \"comments\" . \"updated_at\" , \"comments\" . \"deleted_at\" , \"comments\" . \"comments\" , \"comments\" . \"company\" FROM \"comments\" WHERE \"comments\" . \"post_id\" IN ( SELECT \"posts\" . \"id\" FROM \"posts\" WHERE \"posts\" . \"author_id\" = ? )"
+
+[[equivalent]]
+test = "relations__test_finding_with_assoc_order"
+key = "L287"
+dialect = "sqlite"
+reason = "star-vs-columns"
+rails = "SELECT \"topics\" . * FROM \"topics\" ORDER BY \"topics\" . \"id\" DESC"
+loco = "SELECT \"topics\" . \"id\" , \"topics\" . \"title\" , \"topics\" . \"author_name\" , \"topics\" . \"author_email_address\" , \"topics\" . \"written_on\" , \"topics\" . \"bonus_time\" , \"topics\" . \"last_read\" , \"topics\" . \"content\" , \"topics\" . \"important\" , \"topics\" . \"binary_content\" , \"topics\" . \"approved\" , \"topics\" . \"replies_count\" , \"topics\" . \"unique_replies_count\" , \"topics\" . \"parent_id\" , \"topics\" . \"parent_title\" , \"topics\" . \"type\" , \"topics\" . \"group\" , \"topics\" . \"created_at\" , \"topics\" . \"updated_at\" FROM \"topics\" ORDER BY \"topics\" . \"id\" DESC"
+
+[[equivalent]]
+test = "relations__test_finding_with_reversed_assoc_order"
+key = "L299"
+dialect = "sqlite"
+reason = "star-vs-columns"
+rails = "SELECT \"topics\" . * FROM \"topics\" ORDER BY \"topics\" . \"id\" DESC"
+loco = "SELECT \"topics\" . \"id\" , \"topics\" . \"title\" , \"topics\" . \"author_name\" , \"topics\" . \"author_email_address\" , \"topics\" . \"written_on\" , \"topics\" . \"bonus_time\" , \"topics\" . \"last_read\" , \"topics\" . \"content\" , \"topics\" . \"important\" , \"topics\" . \"binary_content\" , \"topics\" . \"approved\" , \"topics\" . \"replies_count\" , \"topics\" . \"unique_replies_count\" , \"topics\" . \"parent_id\" , \"topics\" . \"parent_title\" , \"topics\" . \"type\" , \"topics\" . \"group\" , \"topics\" . \"created_at\" , \"topics\" . \"updated_at\" FROM \"topics\" ORDER BY \"topics\" . \"id\" DESC"
+
+[[equivalent]]
+test = "relations__test_finding_with_assoc_order"
+key = "L287"
+dialect = "postgres"
+reason = "star-vs-columns"
+rails = "SELECT \"topics\" . * FROM \"topics\" ORDER BY \"topics\" . \"id\" DESC"
+loco = "SELECT \"topics\" . \"id\" , \"topics\" . \"title\" , \"topics\" . \"author_name\" , \"topics\" . \"author_email_address\" , \"topics\" . \"written_on\" , \"topics\" . \"bonus_time\" , \"topics\" . \"last_read\" , \"topics\" . \"content\" , \"topics\" . \"important\" , \"topics\" . \"binary_content\" , \"topics\" . \"approved\" , \"topics\" . \"replies_count\" , \"topics\" . \"unique_replies_count\" , \"topics\" . \"parent_id\" , \"topics\" . \"parent_title\" , \"topics\" . \"type\" , \"topics\" . \"group\" , \"topics\" . \"created_at\" , \"topics\" . \"updated_at\" FROM \"topics\" ORDER BY \"topics\" . \"id\" DESC"
+
+[[equivalent]]
+test = "relations__test_finding_with_reversed_assoc_order"
+key = "L299"
+dialect = "postgres"
+reason = "star-vs-columns"
+rails = "SELECT \"topics\" . * FROM \"topics\" ORDER BY \"topics\" . \"id\" DESC"
+loco = "SELECT \"topics\" . \"id\" , \"topics\" . \"title\" , \"topics\" . \"author_name\" , \"topics\" . \"author_email_address\" , \"topics\" . \"written_on\" , \"topics\" . \"bonus_time\" , \"topics\" . \"last_read\" , \"topics\" . \"content\" , \"topics\" . \"important\" , \"topics\" . \"binary_content\" , \"topics\" . \"approved\" , \"topics\" . \"replies_count\" , \"topics\" . \"unique_replies_count\" , \"topics\" . \"parent_id\" , \"topics\" . \"parent_title\" , \"topics\" . \"type\" , \"topics\" . \"group\" , \"topics\" . \"created_at\" , \"topics\" . \"updated_at\" FROM \"topics\" ORDER BY \"topics\" . \"id\" DESC"
+
+[[equivalent]]
+test = "relations__test_find_all_using_where_with_relation_with_joins"
+key = "L996"
+dialect = "sqlite"
+reason = "star-vs-columns"
+rails = "SELECT \"authors\" . * FROM \"authors\" WHERE \"authors\" . \"id\" = ? LIMIT ?"
+loco = "SELECT \"authors\" . \"id\" , \"authors\" . \"name\" , \"authors\" . \"author_address_id\" , \"authors\" . \"author_address_extra_id\" , \"authors\" . \"organization_id\" , \"authors\" . \"owned_essay_id\" , \"authors\" . \"published_author_id\" FROM \"authors\" WHERE \"authors\" . \"id\" = ? LIMIT ?"
+
+[[equivalent]]
+test = "relations__test_find_all_using_where_with_relation_with_joins"
+key = "L996"
+dialect = "sqlite"
+reason = "star-vs-columns"
+rails = "SELECT \"authors\" . * FROM \"authors\" WHERE \"authors\" . \"id\" IN ( SELECT \"authors\" . \"id\" FROM \"authors\" INNER JOIN \"posts\" ON \"posts\" . \"author_id\" = \"authors\" . \"id\" WHERE \"authors\" . \"id\" = ? )"
+loco = "SELECT \"authors\" . \"id\" , \"authors\" . \"name\" , \"authors\" . \"author_address_id\" , \"authors\" . \"author_address_extra_id\" , \"authors\" . \"organization_id\" , \"authors\" . \"owned_essay_id\" , \"authors\" . \"published_author_id\" FROM \"authors\" WHERE \"authors\" . \"id\" IN ( SELECT \"authors\" . \"id\" FROM \"authors\" INNER JOIN \"posts\" ON \"posts\" . \"author_id\" = \"authors\" . \"id\" WHERE \"authors\" . \"id\" = ? )"
+
+[[equivalent]]
+test = "relations__test_find_all_using_where_with_relation_with_select_to_build_subquery"
+key = "L1004"
+dialect = "sqlite"
+reason = "star-vs-columns"
+rails = "SELECT \"authors\" . * FROM \"authors\" WHERE \"authors\" . \"id\" = ? LIMIT ?"
+loco = "SELECT \"authors\" . \"id\" , \"authors\" . \"name\" , \"authors\" . \"author_address_id\" , \"authors\" . \"author_address_extra_id\" , \"authors\" . \"organization_id\" , \"authors\" . \"owned_essay_id\" , \"authors\" . \"published_author_id\" FROM \"authors\" WHERE \"authors\" . \"id\" = ? LIMIT ?"
+
+[[equivalent]]
+test = "relations__test_find_all_using_where_with_relation_with_select_to_build_subquery"
+key = "L1004"
+dialect = "sqlite"
+reason = "star-vs-columns"
+rails = "SELECT \"authors\" . * FROM \"authors\" WHERE \"authors\" . \"name\" IN ( SELECT \"authors\" . \"name\" FROM \"authors\" WHERE \"authors\" . \"id\" = ? )"
+loco = "SELECT \"authors\" . \"id\" , \"authors\" . \"name\" , \"authors\" . \"author_address_id\" , \"authors\" . \"author_address_extra_id\" , \"authors\" . \"organization_id\" , \"authors\" . \"owned_essay_id\" , \"authors\" . \"published_author_id\" FROM \"authors\" WHERE \"authors\" . \"name\" IN ( SELECT \"authors\" . \"name\" FROM \"authors\" WHERE \"authors\" . \"id\" = ? )"
+
+[[equivalent]]
+test = "relations__test_find_all_using_where_with_relation_with_joins"
+key = "L996"
+dialect = "postgres"
+reason = "star-vs-columns"
+rails = "SELECT \"authors\" . * FROM \"authors\" WHERE \"authors\" . \"id\" = ? LIMIT ?"
+loco = "SELECT \"authors\" . \"id\" , \"authors\" . \"name\" , \"authors\" . \"author_address_id\" , \"authors\" . \"author_address_extra_id\" , \"authors\" . \"organization_id\" , \"authors\" . \"owned_essay_id\" , \"authors\" . \"published_author_id\" FROM \"authors\" WHERE \"authors\" . \"id\" = ? LIMIT ?"
+
+[[equivalent]]
+test = "relations__test_find_all_using_where_with_relation_with_joins"
+key = "L996"
+dialect = "postgres"
+reason = "star-vs-columns"
+rails = "SELECT \"authors\" . * FROM \"authors\" WHERE \"authors\" . \"id\" IN ( SELECT \"authors\" . \"id\" FROM \"authors\" INNER JOIN \"posts\" ON \"posts\" . \"author_id\" = \"authors\" . \"id\" WHERE \"authors\" . \"id\" = ? )"
+loco = "SELECT \"authors\" . \"id\" , \"authors\" . \"name\" , \"authors\" . \"author_address_id\" , \"authors\" . \"author_address_extra_id\" , \"authors\" . \"organization_id\" , \"authors\" . \"owned_essay_id\" , \"authors\" . \"published_author_id\" FROM \"authors\" WHERE \"authors\" . \"id\" IN ( SELECT \"authors\" . \"id\" FROM \"authors\" INNER JOIN \"posts\" ON \"posts\" . \"author_id\" = \"authors\" . \"id\" WHERE \"authors\" . \"id\" = ? )"
+
+[[equivalent]]
+test = "relations__test_find_all_using_where_with_relation_with_select_to_build_subquery"
+key = "L1004"
+dialect = "postgres"
+reason = "star-vs-columns"
+rails = "SELECT \"authors\" . * FROM \"authors\" WHERE \"authors\" . \"id\" = ? LIMIT ?"
+loco = "SELECT \"authors\" . \"id\" , \"authors\" . \"name\" , \"authors\" . \"author_address_id\" , \"authors\" . \"author_address_extra_id\" , \"authors\" . \"organization_id\" , \"authors\" . \"owned_essay_id\" , \"authors\" . \"published_author_id\" FROM \"authors\" WHERE \"authors\" . \"id\" = ? LIMIT ?"
+
+[[equivalent]]
+test = "relations__test_find_all_using_where_with_relation_with_select_to_build_subquery"
+key = "L1004"
+dialect = "postgres"
+reason = "star-vs-columns"
+rails = "SELECT \"authors\" . * FROM \"authors\" WHERE \"authors\" . \"name\" IN ( SELECT \"authors\" . \"name\" FROM \"authors\" WHERE \"authors\" . \"id\" = ? )"
+loco = "SELECT \"authors\" . \"id\" , \"authors\" . \"name\" , \"authors\" . \"author_address_id\" , \"authors\" . \"author_address_extra_id\" , \"authors\" . \"organization_id\" , \"authors\" . \"owned_essay_id\" , \"authors\" . \"published_author_id\" FROM \"authors\" WHERE \"authors\" . \"name\" IN ( SELECT \"authors\" . \"name\" FROM \"authors\" WHERE \"authors\" . \"id\" = ? )"
+

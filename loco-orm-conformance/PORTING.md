@@ -66,7 +66,7 @@ the n-th occurrence explicitly (from 0).
 Add an entry to `manifest/sql-equivalences.toml` with one of the closed
 reasons: `redundant-parentheses`, `explicit-as`, `explicit-asc`,
 `bind-vs-literal`, (D74) `star-vs-columns`, `not-equal-spelling` and
-`result-type-cast`, (D79) `unqualified-column` and `exists-select-list`, or (D89) `count-derived-table`. The oracle re-checks that reason structurally on every run.
+`result-type-cast`, (D79) `unqualified-column` and `exists-select-list`, (D89) `count-derived-table`, or (D92) `outer-join-spelling`. The oracle re-checks that reason structurally on every run.
 An entry that no longer holds is a failure, not a silent pass.
 
 - `star-vs-columns`: Rails' `*` (directly after `SELECT`) or `"t".*` matches
@@ -81,6 +81,8 @@ An entry that no longer holds is a failure, not a silent pass.
   select reads exactly one schema table, with no join, and the table has it.
 - `exists-select-list`: the select list of an `EXISTS (SELECT … FROM …)`
   subquery is not compared (`*` against `1`); everything from `FROM` on is.
+- `outer-join-spelling`: Rails' `LEFT OUTER JOIN` is loco-orm's `LEFT JOIN`; the
+  `OUTER` word is the only difference.
 - `count-derived-table`: Rails' `SELECT COUNT(*) FROM (SELECT 1 AS one FROM …)
   subquery_for_count` is loco-orm's derived-table count; only the inner select
   list (dropped for `COUNT(*)`; kept, with the counted alias renamed, for
@@ -255,6 +257,22 @@ Still not portable: `between`, which renders `>= ? AND <= ?`, and
   record a title or `nil` pass.
 - **Empty `IN`.** `Topic::id.in_list([] as [Id<Topic>; 0])` sends no SQL: port
   `assert_queries_count(0)` as `check(key, &sql.statements.len())`.
+
+- **Association models.** `ar::assoc` holds Rails' `Company`, `Account`, `Post`,
+  `Comment`, `Author`, `Developer`, `Project` with their associations. Rails'
+  `joins(:comments)` is `.join(Post::comments)` (`left_join` for `left_joins`);
+  `where(post_id: david.posts)` is `Comment::post_id.in_query(david.related(Author::posts)
+  .select(Post::id))`. `includes` is the explicit `.with(rel)`. `through` and the other
+  relation options the macro rejects are gaps, not workarounds.
+- **The fixture lookup is a statement.** `companies(:x)` / `authors(:david)` is a
+  `SELECT` inside the recorded window: do the `find` inside `capture(async { .. })`.
+  When the test counts queries, `check(key, &sql.statements.len().saturating_sub(1))`
+  drops the lookup.
+- **Sums over keys.** `Id<M>` is not summable or comparable with an integer: use
+  `.raw()`. A left-joined target is `loco_orm::scope::Opt<T>`.
+- **Value only.** Where the SQL differs for a reason with no closed name (a grouped
+  aggregate's select order and aliases, raw fragments), `check` the value and say why
+  in a comment. Use `check_unordered` for key lists.
 
 ## Running
 

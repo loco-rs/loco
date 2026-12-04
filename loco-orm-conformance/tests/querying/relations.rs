@@ -1,0 +1,96 @@
+//! `relations_test.rb`.
+
+use loco_orm_conformance::ar::assoc;
+use loco_orm_conformance::models::{Post, Topic};
+use loco_orm_conformance::prelude::*;
+
+/// `fixtures :authors, :author_addresses, :topics, ... :posts, :comments` (`relations_test.rb:36`).
+const FIXTURES: &[&str] = &["authors", "author_addresses", "topics", "posts", "comments"];
+
+#[tokio::test]
+async fn relations__test_finding_with_assoc_order() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    // `order(id: :desc)`.
+    let (topics, sql) = capture(Topic::query().order_by(Topic::id.desc()).all(&tx)).await;
+    check("L287", &topics.as_ref().ok().map(Vec::len));
+    check_sql("L287", &sql);
+    // The next assertion reads `topics.first.title` (the relation is already loaded in Rails).
+    let first = topics.map(|rows| rows.into_iter().next().map(|t| t.title));
+    check("L288", &first.map(Option::flatten));
+}
+
+#[tokio::test]
+async fn relations__test_finding_with_reversed_assoc_order() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    // `order(id: :asc).reverse_order` is the direction written flipped (SPEC 4.3).
+    let (topics, sql) = capture(Topic::query().order_by(Topic::id.desc()).all(&tx)).await;
+    check("L299", &topics.as_ref().ok().map(Vec::len));
+    check_sql("L299", &sql);
+    let first = topics.map(|rows| rows.into_iter().next().map(|t| t.title));
+    check("L300", &first.map(Option::flatten));
+}
+
+#[tokio::test]
+async fn relations__test_find_all_using_where_with_relation_with_joins() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    // `Author.where(id: Author.joins(:posts).where(id: david.id))` is one statement: the
+    // relation is a subquery. `authors(:david)` is read before the counted block, but its
+    // statement is in the recorded window, so both are captured.
+    let (_, sql) = capture(async {
+        let david = assoc::Author::query().find(1, &tx).await?;
+        let inner = assoc::Author::query()
+            .join(assoc::Author::posts)
+            .filter(assoc::Author::id.eq(david.id))
+            .select(assoc::Author::id);
+        assoc::Author::filter(assoc::Author::id.in_query(inner))
+            .all(&tx)
+            .await
+    })
+    .await;
+    check("L996", &sql.statements.len().saturating_sub(1));
+    check_sql("L996", &sql);
+}
+
+#[tokio::test]
+async fn relations__test_find_all_using_where_with_relation_with_select_to_build_subquery() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    // `Author.where(name: Author.where(id: david.id).select(:name))`.
+    let (_, sql) = capture(async {
+        let david = assoc::Author::query().find(1, &tx).await?;
+        let inner =
+            assoc::Author::filter(assoc::Author::id.eq(david.id)).select(assoc::Author::name);
+        assoc::Author::filter(assoc::Author::name.in_query(inner))
+            .all(&tx)
+            .await
+    })
+    .await;
+    check("L1004", &sql.statements.len().saturating_sub(1));
+    check_sql("L1004", &sql);
+}
+
+#[tokio::test]
+async fn relations__test_count_with_distinct() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    // `posts.distinct(true).count(:comments_count)`; the column is `legacy_comments_count`.
+    let distinct = Post::query().select(count_distinct(Post::legacy_comments_count));
+    let (n, sql) = capture(distinct.one(&tx)).await;
+    check("L1070", &n);
+    check_sql("L1070", &sql);
+    let plain = Post::query().select(count_of(Post::legacy_comments_count));
+    let (n, sql) = capture(plain.one(&tx)).await;
+    check("L1071", &n);
+    check_sql("L1071", &sql);
+    let by_select = Post::query().select(Post::legacy_comments_count).distinct();
+    let (n, sql) = capture(by_select.count_values(&tx)).await;
+    check("L1073", &n);
+    check_sql("L1073", &sql);
+    let by_select = Post::query().select(Post::legacy_comments_count);
+    let (n, sql) = capture(by_select.count_values(&tx)).await;
+    check("L1074", &n);
+    check_sql("L1074", &sql);
+}

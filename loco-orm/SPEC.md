@@ -757,7 +757,7 @@ All take `&E where E: Executor` last and return `impl Future<Output = Result<..>
 | `one(db)` | the row | `Err(NotFound)` for zero rows, `Err(MultipleRows)` for more than one (fetches at most 2) |
 | `find(key, db)` | the row | the query's filters **and** the key; `Err(NotFound)`; `M: Keyed` |
 | `count(db)` | `i64` | `COUNT(*)`; with `distinct()` counts distinct rows; ignores order and loads; honours `limit`/`offset` (`SELECT COUNT(*) FROM (… LIMIT n OFFSET m)`, D68.10); a constant-false filter returns 0 without a statement |
-| `exists(db)` | `bool` | `SELECT 1 … LIMIT 1` |
+| `exists(db)` | `bool` | `SELECT 1 … LIMIT 1`; a `distinct()` query with an `offset` counts whole distinct rows (keeps its columns and the offset), so `left_join(..).distinct().offset(n).exists` is true only past the nth distinct row (D92, guide §39) |
 | `ids(db)` | `Vec<M::Key>` | `M: Keyed` |
 | `paginate(page, per_page, db)` | `Page<..>` | §4.7 |
 | `keyset(&ks)` | `KeysetQuery<..>` | §4.7 |
@@ -789,7 +789,8 @@ pub fn in_order_of<X, I>(expr: X, values: I) -> Sort<X::Scope>
 ### 4.4 Joins and aliases
 
 `join(Post::author)` joins through a declared relation; the `ON` clause is the
-relation's key equality (plus the target's soft-delete filter). `join_on::<N, _>(cond)`
+relation's key equality, target column first as Rails renders it
+(`"authors"."id" = "posts"."author_id"`) (plus the target's soft-delete filter). `join_on::<N, _>(cond)`
 joins any model on any condition whose scope is within the extended scope — the
 form for joins that have no foreign key (legacy tables, event tables). Joining a
 `through` relation (nested or not) emits one `INNER`/`LEFT` join per link of the chain,
