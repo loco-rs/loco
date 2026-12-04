@@ -4,7 +4,13 @@ error[E0277]: column `post::created_at` is `DateTime<Utc>`; it cannot be compare
 5 |     let _ = Post::created_at.ge(1.5);
   |                              ^^ expected `DateTime<Utc>` or an expression of that type
   |
-  = help: the trait `post::__created_at_operand<(Post, _)>` is not implemented for `{float}`
+  = help: the trait `loco_orm::expr::Operand<post::created_at, chrono::datetime::DateTime<chrono::offset::utc::Utc>>` is not implemented for `{float}`
+  = help: the following other types implement trait `loco_orm::expr::Operand<X, T>`:
+            `f32` implements `loco_orm::expr::Operand<X, f32>`
+            `f64` implements `loco_orm::expr::Operand<X, f64>`
+            `i16` implements `loco_orm::expr::Operand<X, i16>`
+            `i32` implements `loco_orm::expr::Operand<X, i32>`
+            `i64` implements `loco_orm::expr::Operand<X, i64>`
 note: required by a bound in `post::created_at::ge`
  --> tests/ui/support/models.rs
   |

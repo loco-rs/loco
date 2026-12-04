@@ -1777,3 +1777,11 @@ dialect = "postgres"
 reason = "unqualified-column+bind-vs-literal"
 rails = "\"users\".\"id\" IN (SELECT id FROM \"users\" WHERE \"users\".\"name\" NOT ILIKE 'foo%')"
 loco = 'SELECT "users"."id" FROM "users" WHERE "users"."id" IN (SELECT "users"."id" FROM "users" WHERE "users"."name" NOT ILIKE ?)'
+
+[[equivalent]]
+test = "arel__attributes__attribute__test_gt_should_handle_comparing_with_a_subquery"
+key = "L86"
+dialect = "all"
+reason = "star-vs-columns+result-type-cast"
+rails = 'SELECT * FROM "users" WHERE "users"."karma" > (SELECT AVG("users"."karma") FROM "users")'
+loco = 'SELECT "users"."id", "users"."name", "users"."bool", "users"."created_at", "users"."karma", "users"."income", "users"."first_name", "users"."last_name", "users"."age" FROM "users" WHERE "users"."karma" > (SELECT CAST(AVG("users"."karma") AS DOUBLE PRECISION) FROM "users")'

@@ -1674,5 +1674,32 @@ let dearer = Item::filter(Item::price.gt(mug.scalar())).count(db).await?;
 The statements are `SELECT EXISTS(SELECT 1 FROM "items" WHERE "items"."price" > ?) LIMIT 2`
 and `SELECT COUNT(*) FROM "items" WHERE "items"."price" > (SELECT "items"."price" FROM "items" WHERE "items"."name" = ?)`.
 A select of two expressions has no `scalar`, and `select(Item::name)` does not
-compile: a column needs a table. Comparing an integer column with a `f64` value such
-as an `avg(..)` subquery is a type error, as it is between two columns.
+compile: a column needs a table. A `f64` *value* is still a type error against an
+integer column, as it is between two columns; §33 covers the one case that widens.
+
+## 33. Comparing an integer with a double
+
+`avg(..)` is a `f64`, and Rails compares it with an integer column without a thought:
+`where("karma > (SELECT AVG(karma) FROM users)")`. Here the ordering comparisons
+(`gt`, `ge`, `lt`, `le`) accept a `f64` *expression*, such as `avg(..)` or a scalar
+subquery of one, against an integer column. The database compares them as doubles, so
+the statement is the one Rails writes.
+
+```rust
+# use loco_orm::prelude::*;
+# #[model(table = "items")]
+# pub struct Item { pub id: Id<Item>, pub name: String, pub price: i32 }
+# async fn guide_widening(db: &Db) -> Result<()> {
+// Items dearer than the average price: an integer column against a `f64` subquery.
+let average = Item::query().select(avg(Item::price));
+let above = Item::filter(Item::price.gt(average.scalar()))
+    .count(db)
+    .await?;
+# let _ = above;
+# Ok(()) }
+```
+
+The statement is `SELECT COUNT(*) FROM "items" WHERE "items"."price" > (SELECT CAST(AVG("items"."price") AS DOUBLE PRECISION) FROM "items")`.
+The widening is for comparisons only. `eq` and `ne` do not take it, a `f64` *value*
+(`price.gt(1.5)`) is still a type error, and `update_all().set(..)` and `change()` never
+accept a double for an integer column: a double is compared, never stored.

@@ -1026,26 +1026,40 @@ impl<'a> Generator<'a> {
                         );
                         let label =
                             format!("expected `{}` or an expression of that type", type_text(ty));
+                        let ordered = format_ident!("__{}_ordered", ident.unraw());
                         let methods = [
-                            ("eq", "Eq", "="),
-                            ("ne", "Ne", "<>"),
-                            ("gt", "Gt", ">"),
-                            ("ge", "Ge", ">="),
-                            ("lt", "Lt", "<"),
-                            ("le", "Le", "<="),
+                            ("eq", "Eq", "=", false),
+                            ("ne", "Ne", "<>", false),
+                            ("gt", "Gt", ">", true),
+                            ("ge", "Ge", ">=", true),
+                            ("lt", "Lt", "<", true),
+                            ("le", "Le", "<=", true),
                         ]
-                        .map(|(name, op, sign)| {
+                        .map(|(name, op, sign, order)| {
                             let method = format_ident!("{}", name);
                             let op = format_ident!("{}", op);
                             let doc = format!("`self {sign} v`; see `Compare::{name}`.");
-                            quote! {
-                                #[doc = #doc]
-                                #[allow(clippy::should_implement_trait)]
-                                pub fn #method<V, O>(self, __rhs: V) -> #p::Cond<O>
-                                where
-                                    V: #operand<O>,
-                                {
-                                    __rhs.__cond(#p::Cmp::#op)
+                            if order {
+                                quote! {
+                                    #[doc = #doc]
+                                    #[allow(clippy::should_implement_trait)]
+                                    pub fn #method<V, O, W>(self, __rhs: V) -> #p::Cond<O>
+                                    where
+                                        V: #ordered<O, W>,
+                                    {
+                                        __rhs.__cond(#p::Cmp::#op)
+                                    }
+                                }
+                            } else {
+                                quote! {
+                                    #[doc = #doc]
+                                    #[allow(clippy::should_implement_trait)]
+                                    pub fn #method<V, O>(self, __rhs: V) -> #p::Cond<O>
+                                    where
+                                        V: #operand<O>,
+                                    {
+                                        __rhs.__cond(#p::Cmp::#op)
+                                    }
                                 }
                             }
                         });
@@ -1059,6 +1073,17 @@ impl<'a> Generator<'a> {
                             impl<V: #p::Operand<#ident, #ty>> #operand<V::Out> for V {
                                 fn __cond(self, __op: #p::Cmp) -> #p::Cond<V::Out> {
                                     #p::compare(#ident, __op, self)
+                                }
+                            }
+                            #[doc(hidden)]
+                            #[diagnostic::on_unimplemented(message = #message, label = #label)]
+                            pub trait #ordered<O, W>: ::core::marker::Sized {
+                                fn __cond(self, __op: #p::Cmp) -> #p::Cond<O>;
+                            }
+                            #[diagnostic::do_not_recommend]
+                            impl<V: #p::Comparand<#ident, W>, W> #ordered<V::Out, W> for V {
+                                fn __cond(self, __op: #p::Cmp) -> #p::Cond<V::Out> {
+                                    #p::compare_ordered(#ident, __op, self)
                                 }
                             }
                             impl #ident {

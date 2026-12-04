@@ -373,3 +373,15 @@ Measured over phases 0–2 (this session's transcripts): Opus 52% of output toke
 - `scripts/orm/model_split.py` measures the split each cycle; the floor is 70% Sonnet output tokens.
 - Unit Q2 (Fable, stopped at the weekly limit with 8 unmerged commits) is finished by a Sonnet unit from its worktree, not resumed on Fable.
 - PLAN §3 now opens with these rules; its table's Model column is read through D80.
+
+## D81 — Unit A3: last Arel rows
+
+Built and ported:
+- `gt_should_handle_comparing_with_a_subquery` (L86): `gt/ge/lt/le` take an operand through the new hidden trait `Comparand<X, W>` with witnesses `Plain` (the old `Operand` rule) and `Widened` (an `Expr<_, f64, _>` against an integer column). `eq/ne` and `set` do not widen, so a double still cannot be assigned to an integer column (ui `a3_widen_not_assignable`, `a3_widen_value`). The macro emits a per-column `__<col>_ordered` trait. Tests `loco-orm/tests/a3_features.rs`; SPEC and guide section 33 updated. Equivalence entry: `star-vs-columns+result-type-cast`.
+- `values_accepts_sql_literals` (L194): `User::new().insert(db)` with nothing set renders `INSERT INTO "t" DEFAULT VALUES` on PostgreSQL too (sea-query gave `VALUES (DEFAULT)`; fixed in `render::insert`).
+
+Owner review: the Comparand API shape; six ui `.stderr` files (p1 x3, p7 x3) were re-recorded because the help lines grew (message and label unchanged).
+
+Compile-fail: `insert_inserts_null` has a ui case (`id(None)` on a NOT NULL key); manifest status left for the coordinator.
+
+Proposed divergences (coordinator decides, nothing reclassified): insert_inserts_false and insert_inserts_time (partial column list with literal text), insert_select, update_copies_limits and update_copies_order, update handles_limit_properly, the four contains/overlaps rows, sqlite defaults_limit_to_1, the two union/unionall rows, trueclass, datetime, the two table-alias '3' rows, and the three locking rows (`dialects = ["postgres"]` for the two PostgreSQL rows, divergence for the SQLite one).

@@ -34,6 +34,18 @@ async fn arel__insert_manager__test_insert_defaults_the_table() {
 }
 
 #[tokio::test]
+async fn arel__insert_manager__test_values_accepts_sql_literals() {
+    let cx = Cx::arel().await;
+    clear(&cx).await;
+    // `DEFAULT VALUES` is a row with no column set. `users.id` has no default in the
+    // arel schema, so the database refuses the row; the statement is what Rails
+    // recorded, so the result is not unwrapped.
+    let (_n, sql) = capture(User::new().insert(cx.db())).await;
+    check_sql("L194", &sql);
+    clear(&cx).await;
+}
+
+#[tokio::test]
 async fn arel__insert_manager__test_combo_combines_columns_and_values_list_in_order() {
     let cx = Cx::arel().await;
     clear(&cx).await;
