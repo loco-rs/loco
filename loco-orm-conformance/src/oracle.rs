@@ -886,6 +886,51 @@ fn verify_as(key: &str, actual: &Value, what: &str, unordered: bool) {
     }
 }
 
+/// Rails' `assert_in_delta expected, actual, delta` on an instant the clock produced
+/// (`Time.now.utc - 5.years`). Rails records the instant as volatile, so `check` would
+/// skip it and a port would pass under `ORACLE_PERTURB`. Here both instants come from the
+/// port, the recorded row must be an `assert_in_delta`, and the port must be within
+/// `delta_secs`; perturbed, the expected instant moves a day and the check fails.
+///
+/// # Panics
+/// When the recorded assertion is not an `assert_in_delta`, or the instants differ by more
+/// than `delta_secs`.
+#[track_caller]
+pub fn check_in_delta(
+    key: &str,
+    expected: chrono::NaiveDateTime,
+    actual: chrono::NaiveDateTime,
+    delta_secs: f64,
+) {
+    let mut guard = lock(&STATE);
+    let st = guard
+        .as_mut()
+        .unwrap_or_else(|| panic!("oracle: no test in progress; create a `Cx` first"));
+    let a = lookup(st, key, false);
+    assert!(
+        a["kind"].as_str() == Some("assert_in_delta"),
+        "oracle: `{}`: {key} is a {} in Rails, not an assert_in_delta",
+        st.id,
+        a["kind"]
+    );
+    let expected = if perturb_on() {
+        expected + chrono::Duration::days(1)
+    } else {
+        expected
+    };
+    #[allow(clippy::cast_precision_loss)]
+    let apart = (actual - expected).num_milliseconds().abs() as f64 / 1000.0;
+    if apart <= delta_secs {
+        st.tally.checks += 1;
+    } else {
+        let id = st.id.clone();
+        drop(guard);
+        panic!(
+            "oracle: instants differ in `{id}` at {key}: expected {expected} within {delta_secs}s of {actual}"
+        );
+    }
+}
+
 /// `value` must equal what Rails recorded at `key`.
 ///
 /// # Panics

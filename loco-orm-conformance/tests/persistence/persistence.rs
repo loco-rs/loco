@@ -6,6 +6,7 @@
 //! mutates `topic` in place and reads it back, a port keeps the row `update`
 //! returned, or `reload`s.
 
+use loco_orm_conformance::ar::assoc::p1::PrefetchedPost;
 use loco_orm_conformance::ar::{
     Account, HookedTopic, Minivan, TouchTopic, ValidDeveloper, WrongReply,
 };
@@ -775,11 +776,15 @@ async fn persistence__test_destroy_many_with_invalid_id() {
 
 #[tokio::test]
 async fn persistence__test_create_prefetched_pk() {
-    // `PostWithPrefetchedPk` assigns the key in `before_create`; loco-orm has no way
-    // to hand a create a computed key (the key column is the database's).
-    if gap("persistence-prefetched-pk") {
-        return;
-    }
+    // `before_create` of `PrefetchedPost` hands the create its key through the draft.
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let post = PrefetchedPost::new()
+        .title("New Message")
+        .body("New Body")
+        .create(&tx)
+        .await;
+    check("L616", &post.map(|p| p.id));
 }
 
 #[tokio::test]

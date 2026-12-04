@@ -633,6 +633,39 @@ Rulings (D93: decided, not asked):
 - Ruling 7: Rails' unique-index query elision is not modelled (no schema introspection); the rows that count queries pass because a changed column and an unchanged `NULL` are the cases that query.
 New GAPS-PP row: `validations-composite-key` (the composite key model of `uniqueness_validation_test`). `validate-unique` closed; `validation-contexts` reworded to `validation-contexts-associated`.
 
+## D103 — Unit P1: persistence gaps
+
+Closed GAPS-PP lines: `upsert-timestamps`, `timestamp-second-pair`, `no-touch`,
+`returning-keys`, `persistence-prefetched-pk`, `schema-qualified-table`,
+`schema-qualified-table-name`. Left open: `persistence-unsaved-return` (no typed form: an
+unsaved record has no type of its own, a create shape is not a model), `touch-relation` (the
+`no_touching` block is ambient state) and `timestamp-volatile` (Rails records those values as
+volatile, so a port cannot fail under `ORACLE_PERTURB`; `save_touch_false` stays there).
+
+Rulings (API questions decided under D93):
+
+1. `Model::CREATED_AT` / `UPDATED_AT` are slices: any number of `#[timestamp(created|updated)]`
+   columns, each `Timestamp`, `NaiveDateTime` or `Date`; the stamp is written in the column's
+   own type (`stamp_bind`). Rails stamps `updated_at` and `updated_on` together.
+2. Upsert: `created` columns are never in `DO UPDATE`; each `updated` column keeps its stored
+   value when every written value is unchanged, else takes the clock (D82 generalised), and a
+   given value is kept as given.
+3. `.no_touch()` is a method on the changeset (`update`, `update_all`), not a block and not a
+   thread-local: it skips the `updated` columns and the `belongs_to(touch)` parents of that
+   one write. A write with nothing to change still sends nothing.
+4. `insert_many(..).returning_keys(tx)` answers `Vec<M::Key>`, `RETURNING <key>` only;
+   `run` is Rails' `returning: false`.
+5. A key computed in a hook is `new.set(Self::id, ..)` in `before_create`; no setter for the
+   key on a create shape (a caller-supplied key stays out, D61).
+6. `#[model(table = "schema.t")]`: one dot splits schema and table; every statement quotes
+   each part, and a qualified column is `"schema"."t"."col"`. Migrations take the same name
+   and hold each part to the identifier limit (63 on PostgreSQL). SQLite has no schemas, so
+   only the quoting is shared there.
+7. `test_insert_all_when_table_name_contains_database` is MySQL-only in Rails: not a row for
+   either dialect here.
+8. `check_in_delta` joins `check`: a volatile `assert_in_delta` is compared in the port and
+   perturbed by a day under `ORACLE_PERTURB`.
+
 ## D104 — Unit F2: has_many_associations_test un-stubbed ports
 
 - Built `src/ar/assoc/f2.rs`: DependentFirm/DepAccount/DepCompany, RestrictedWithExceptionFirm, Car/FunkyBulb/Engine, Topic/Reply, CountedPost/CountedComment, Ship/Treasure, AuthorWithErrorDestroyingAssociation/PostWithErrorDestroying. Ported 6 rows (do_not_call_callbacks_for_delete_all, delete_all_on_association_clears_scope, has_many_without_counter_cache_option, counter_cache_on_unloaded_association, calling_update_on_id_changes_the_counter_cache, calling_update_changing_ids_changes_the_counter_cache); each fails under ORACLE_PERTURB=1.

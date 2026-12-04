@@ -104,7 +104,11 @@ impl Db {
             });
         }
         // Loco fills the timestamp columns itself; they need no database default.
-        let managed = [M::CREATED_AT, M::UPDATED_AT];
+        let managed: Vec<Option<&str>> = M::CREATED_AT
+            .iter()
+            .chain(M::UPDATED_AT)
+            .map(|c| Some(*c))
+            .collect();
         Ok(compare(M::TABLE, M::COLUMNS, &managed, &live, dialect))
     }
 }

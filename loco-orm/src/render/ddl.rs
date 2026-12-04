@@ -28,6 +28,23 @@ pub fn quote(ident: &str) -> String {
     format!("\"{}\"", ident.replace('"', "\"\""))
 }
 
+/// A table name, quoted per part: `schema.t` is `"schema"."t"`.
+pub fn quote_table(name: &str) -> String {
+    name.split('.').map(quote).collect::<Vec<_>>().join(".")
+}
+
+/// A table name as sea-query takes it (`schema.t` is two parts).
+fn table_ref(name: &str) -> sq::TableName {
+    use sq::IntoIden;
+    match name.split_once('.') {
+        Some((schema, table)) => sq::TableName(
+            Some(sq::SchemaName(None, Alias::new(schema).into_iden())),
+            Alias::new(table).into_iden(),
+        ),
+        None => sq::TableName(None, Alias::new(name).into_iden()),
+    }
+}
+
 fn quote_list(idents: &[String]) -> String {
     idents
         .iter()
@@ -315,7 +332,7 @@ fn build<S: sq::SchemaStatementBuilder>(statement: &S, dialect: Dialect) -> Resu
 /// `CREATE TABLE`, under `as_name` (the rebuild's `<table>__new`) when given.
 fn create_table(def: &TableDef, as_name: &str, dialect: Dialect) -> Result<Vec<String>> {
     let mut create = sq::Table::create();
-    create.table(Alias::new(as_name));
+    create.table(table_ref(as_name));
     for column in &def.columns {
         create.col(sq_column(&def.name, column, dialect)?);
     }
@@ -354,7 +371,7 @@ fn create_table(def: &TableDef, as_name: &str, dialect: Dialect) -> Result<Vec<S
         let mut key = sq::ForeignKey::create();
         key.name(fk.name.as_str())
             .from_tbl(Alias::new(as_name))
-            .to_tbl(Alias::new(fk.ref_table.as_str()));
+            .to_tbl(table_ref(fk.ref_table.as_str()));
         for column in &fk.columns {
             key.from_col(Alias::new(column.as_str()));
         }
@@ -400,7 +417,7 @@ fn comments(table: &str, columns: &[ColumnDef], dialect: Dialect) -> Vec<String>
             c.comment.as_ref().map(|text| {
                 format!(
                     "COMMENT ON COLUMN {}.{} IS {}",
-                    quote(table),
+                    quote_table(table),
                     quote(&c.name),
                     text_literal(text)
                 )
@@ -419,7 +436,7 @@ fn create_index(index: &IndexDef, dialect: Dialect) -> Result<String> {
     if index.concurrently && pg {
         sql.push_str("CONCURRENTLY ");
     }
-    let _ = write!(sql, "{} ON {}", quote(&index.name), quote(&index.table));
+    let _ = write!(sql, "{} ON {}", quote(&index.name), quote_table(&index.table));
     if let (Some(method), true) = (&index.using, pg) {
         let _ = write!(sql, " USING {method}");
     }
@@ -465,7 +482,7 @@ fn foreign_key_clause(fk: &ForeignKeyDef, dialect: Dialect) -> String {
     let mut sql = format!(
         "FOREIGN KEY ({}) REFERENCES {} ({})",
         quote_list(&fk.columns),
-        quote(&fk.ref_table),
+        quote_table(&fk.ref_table),
         quote_list(&fk.ref_columns)
     );
     if let Some(action) = fk.on_delete {
@@ -491,7 +508,7 @@ fn foreign_key_clause(fk: &ForeignKeyDef, dialect: Dialect) -> String {
 fn add_foreign_key(fk: &ForeignKeyDef, dialect: Dialect) -> String {
     format!(
         "ALTER TABLE {} ADD CONSTRAINT {} {}",
-        quote(&fk.table),
+        quote_table(&fk.table),
         quote(&fk.name),
         foreign_key_clause(fk, dialect)
     )
@@ -500,7 +517,7 @@ fn add_foreign_key(fk: &ForeignKeyDef, dialect: Dialect) -> String {
 fn add_check(table: &str, check: &CheckDef) -> String {
     format!(
         "ALTER TABLE {} ADD CONSTRAINT {} CHECK ({})",
-        quote(table),
+        quote_table(table),
         quote(&check.name),
         check.sql
     )
@@ -509,14 +526,14 @@ fn add_check(table: &str, check: &CheckDef) -> String {
 fn drop_constraint(table: &str, name: &str) -> String {
     format!(
         "ALTER TABLE {} DROP CONSTRAINT {}",
-        quote(table),
+        quote_table(table),
         quote(name)
     )
 }
 
 fn alter(table: &str) -> sq::TableAlterStatement {
     let mut alter = sq::Table::alter();
-    alter.table(Alias::new(table));
+    alter.table(table_ref(table));
     alter
 }
 
@@ -531,7 +548,7 @@ fn pg_only(op: &'static str, dialect: Dialect) -> Result<()> {
 
 fn change_column(table: &str, column: &ColumnDef, dialect: Dialect) -> Result<Vec<String>> {
     pg_only("change_column without a rebuild", dialect)?;
-    let t = quote(table);
+    let t = quote_table(table);
     let c = quote(&column.name);
     let ty = type_sql(&column.ty, column.precision, dialect)?;
     let mut ty_clause = format!("ALTER TABLE {t} ALTER COLUMN {c} TYPE {ty}");
@@ -605,7 +622,7 @@ pub fn render(op: &DdlOp, dialect: Dialect) -> Result<Vec<String>> {
         }
         DdlOp::DropTable { name } => {
             vec![build(
-                sq::Table::drop().table(Alias::new(name.as_str())),
+                sq::Table::drop().table(table_ref(name.as_str())),
                 dialect,
             )?]
         }
@@ -638,7 +655,7 @@ pub fn render(op: &DdlOp, dialect: Dialect) -> Result<Vec<String>> {
             pg_only("change_null without a rebuild", dialect)?;
             vec![format!(
                 "ALTER TABLE {} ALTER COLUMN {} {}",
-                quote(table),
+                quote_table(table),
                 quote(column),
                 if *null {
                     "DROP NOT NULL"
@@ -652,13 +669,13 @@ pub fn render(op: &DdlOp, dialect: Dialect) -> Result<Vec<String>> {
             vec![match to {
                 Some(default) => format!(
                     "ALTER TABLE {} ALTER COLUMN {} SET DEFAULT {}",
-                    quote(table),
+                    quote_table(table),
                     quote(column),
                     default_sql(default, dialect)?
                 ),
                 None => format!(
                     "ALTER TABLE {} ALTER COLUMN {} DROP DEFAULT",
-                    quote(table),
+                    quote_table(table),
                     quote(column)
                 ),
             }]
@@ -669,7 +686,7 @@ pub fn render(op: &DdlOp, dialect: Dialect) -> Result<Vec<String>> {
             value,
         } => vec![format!(
             "UPDATE {} SET {c} = {} WHERE {c} IS NULL",
-            quote(table),
+            quote_table(table),
             literal(value, dialect)?,
             c = quote(column)
         )],

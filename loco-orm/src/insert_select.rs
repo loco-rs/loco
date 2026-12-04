@@ -89,7 +89,7 @@ impl<M: Model> InsertSelect<M> {
             return Ok(None);
         }
         let (mut columns, mut select) = (self.columns.clone(), self.select.clone());
-        for managed in [M::CREATED_AT, M::UPDATED_AT].into_iter().flatten() {
+        for managed in M::CREATED_AT.iter().chain(M::UPDATED_AT).copied() {
             if !columns.contains(&managed) {
                 columns.push(managed);
                 select.columns.push(Node::Bind(now.clone()));

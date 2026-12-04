@@ -281,18 +281,17 @@ impl<M: Writable, S: Ready, R> UpsertOn<M, S, R> {
     fn conflict(
         &self,
         columns: &[&'static str],
-        explicit_stamp: bool,
+        explicit_stamps: &[&'static str],
         now: Timestamp,
     ) -> ConflictAst {
-        let update_stamp = M::UPDATED_AT;
         let mut copy: Vec<&'static str> = self.copy.clone();
         if self.all {
             for column in columns {
                 let info = M::COLUMNS.iter().find(|c| c.name == *column);
                 let keep = !self.target.contains(column)
                     && !info.is_some_and(|c| c.primary_key)
-                    && Some(*column) != M::CREATED_AT
-                    && (Some(*column) != update_stamp || explicit_stamp)
+                    && !M::CREATED_AT.contains(column)
+                    && (!M::UPDATED_AT.contains(column) || explicit_stamps.contains(column))
                     && !copy.contains(column);
                 if keep {
                     copy.push(column);
@@ -309,11 +308,14 @@ impl<M: Writable, S: Ready, R> UpsertOn<M, S, R> {
             // `ignore`, or nothing is left to write once the target and the key are set aside.
             ConflictAction::Nothing
         } else {
-            // `updated_at` moves only when a value the conflict writes changes.
-            if let Some(stamp) = update_stamp
-                && !sets.iter().any(|(name, _)| *name == stamp)
-            {
-                let unchanged = sets
+            // Each update timestamp (`updated_at`, `updated_on`) moves only when a value
+            // the conflict writes changes; a value the row gave is kept as given.
+            let written = sets.clone();
+            for stamp in M::UPDATED_AT.iter().copied() {
+                if sets.iter().any(|(name, _)| *name == stamp) {
+                    continue;
+                }
+                let unchanged = written
                     .iter()
                     .map(|(name, value)| Node::Distinct {
                         left: Box::new(Node::column(M::TABLE, name)),

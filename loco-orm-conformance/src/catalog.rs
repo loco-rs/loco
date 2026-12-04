@@ -275,11 +275,17 @@ impl Catalog {
                 .await
             }
             Self::Postgres(c) => {
+                // `schema.t` names its schema (Rails' `table_exists?("public.t")`).
+                let (schema, name) = match table.split_once('.') {
+                    Some((schema, name)) => (Some(schema), name),
+                    None => (None, table),
+                };
                 sqlx::query_scalar(
                     "SELECT count(*) FROM information_schema.tables \
-                 WHERE table_schema = current_schema() AND table_name = $1",
+                 WHERE table_schema = COALESCE($2, current_schema()) AND table_name = $1",
                 )
-                .bind(table)
+                .bind(name)
+                .bind(schema)
                 .fetch_one(c)
                 .await
             }

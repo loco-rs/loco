@@ -2127,4 +2127,38 @@ A `belongs_to` whose key points at no row preloads to `None`, and `through` over
 ```rust
 let client = Client::query().with(Client::accounts).find(id, &tx).await?;
 assert!(client.accounts().is_empty());
+
+## 47. Stamps, quiet writes, returned keys and schema tables
+
+A model may carry several managed stamps (`updated_at` and `updated_on`, a `Date` is fine);
+an upsert moves them only when a written value changed. `.no_touch()` is Rails'
+`save(touch: false)`, `returning_keys` answers the keys an `insert_many` stored, and a
+table named `schema.t` is quoted one part at a time.
+
+```rust
+# use loco_orm::prelude::*;
+# #[model(table = "g43_gadgets")]
+# pub struct Gadget {
+#     pub id: Id<Gadget, i32>,
+#     pub name: String,
+#     #[timestamp(created)]
+#     pub created_at: Option<NaiveDateTime>,
+#     #[timestamp(updated)]
+#     pub updated_at: Option<NaiveDateTime>,
+#     #[timestamp(updated)]
+#     pub updated_on: Option<Date>,
+# }
+# #[model(table = "public.g43_ledgers")]
+# pub struct Ledger { pub id: Id<Ledger, i32>, pub name: String }
+# async fn guide_stamps(gadget: Gadget, tx: &Transaction<'_>) -> Result<()> {
+// Both `updated` stamps are left as they are.
+let quiet = gadget.change().name("fan").no_touch().update(tx).await?;
+// The keys, and nothing else, come back: `INSERT … RETURNING "id"`.
+let keys = Gadget::insert_many([Gadget::new().name("a"), Gadget::new().name("b")])
+    .returning_keys(tx)
+    .await?;
+// `FROM "public"."g43_ledgers"`.
+let ledgers = Ledger::query().all(tx).await?;
+# let _ = (quiet, keys, ledgers);
+# Ok(()) }
 ```
