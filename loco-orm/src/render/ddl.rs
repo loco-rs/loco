@@ -34,12 +34,14 @@ pub fn quote_table(name: &str) -> String {
 }
 
 /// A table name as sea-query takes it (`schema.t` is two parts).
-fn table_ref(name: &str) -> sq::TableRef {
+fn table_ref(name: &str) -> sq::TableName {
+    use sq::IntoIden;
     match name.split_once('.') {
-        Some((schema, table)) => {
-            sq::IntoTableRef::into_table_ref((Alias::new(schema), Alias::new(table)))
-        }
-        None => sq::IntoTableRef::into_table_ref(Alias::new(name)),
+        Some((schema, table)) => sq::TableName(
+            Some(sq::SchemaName(None, Alias::new(schema).into_iden())),
+            Alias::new(table).into_iden(),
+        ),
+        None => sq::TableName(None, Alias::new(name).into_iden()),
     }
 }
 
