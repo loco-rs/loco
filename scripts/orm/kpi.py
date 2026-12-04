@@ -152,8 +152,11 @@ def kpi_rows(rows, vdir, state):
     tb = next((v(f) for f in ("trybuild.txt", "tests-loco-orm-sqlite.txt") if v(f) and os.path.exists(v(f))), None)
     if tb:
         cases = {}
-        for line in open(tb, encoding="utf-8", errors="replace"):
-            m = TRYBUILD_RE.match(ANSI_RE.sub("", line))
+        text = ANSI_RE.sub("", open(tb, encoding="utf-8", errors="replace").read())
+        # libtest's "running for over 60 seconds" notice splits a case's line; rejoin it
+        text = re.sub(r"test \S+ has been running for over \d+ seconds\n", "", text)
+        for line in text.splitlines():
+            m = TRYBUILD_RE.match(line)
             if m:
                 cases[m.group(1)] = m.group(2)
         ok = sum(r == "ok" for r in cases.values())
