@@ -101,6 +101,20 @@ impl Hop {
     }
 }
 
+impl Hop {
+    /// As [`Hop::on`], with the tables read under other names: `from` for the source side,
+    /// `to` for the target side (an alias, D79).
+    pub(crate) fn on_as(&self, from: &'static str, to: &'static str) -> Node {
+        let mut on =
+            Node::column(to, self.to_col).binary(BinOp::Eq, Node::column(from, self.from_col));
+        if let Some((table, column, stored)) = self.extra {
+            let holder = if table == self.to_table { to } else { from };
+            on = on.and(extra_node((holder, column, stored)));
+        }
+        on
+    }
+}
+
 fn extra_node((table, column, stored): (&'static str, &'static str, &'static str)) -> Node {
     Node::column(table, column).binary(BinOp::Eq, Node::Bind(Bind::Text(stored.to_owned())))
 }

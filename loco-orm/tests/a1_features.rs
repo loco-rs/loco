@@ -12,6 +12,7 @@
     clippy::type_complexity
 )]
 
+use loco_orm::alias;
 use loco_orm::prelude::*;
 use loco_orm::raw;
 
@@ -92,7 +93,20 @@ pub struct Badge {
     pub label: String,
 }
 
-const TABLES: [&str; 8] = [
+#[model(table = "a1_employees")]
+#[belongs_to(manager: Employee, foreign_key = manager_id)]
+#[has_many(reports: Employee, foreign_key = manager_id)]
+pub struct Employee {
+    pub id: Id<Employee>,
+    pub manager_id: Option<Id<Employee>>,
+    pub name: String,
+}
+
+alias!(pub Manager = Employee as "managers");
+alias!(pub Boss = Employee as "bosses");
+
+const TABLES: [&str; 9] = [
+    "a1_employees",
     "a1_badges",
     "a1_profiles",
     "a1_taggings",
@@ -121,6 +135,7 @@ fn ddl(dialect: Dialect) -> Vec<String> {
         format!("CREATE TABLE a1_taggings (id {pk}, post_id {int} NOT NULL REFERENCES a1_posts(id), tag_id {int} NOT NULL REFERENCES a1_tags(id))"),
         format!("CREATE TABLE a1_profiles (id {pk}, author_id {int} REFERENCES a1_authors(id), bio {text} NOT NULL)"),
         format!("CREATE TABLE a1_badges (id {pk}, profile_id {int} NOT NULL REFERENCES a1_profiles(id), label {text} NOT NULL)"),
+        format!("CREATE TABLE a1_employees (id {pk}, manager_id {int} REFERENCES a1_employees(id), name {text} NOT NULL)"),
     ]);
     out
 }
@@ -221,6 +236,29 @@ fn snapshots() {
             }),
             r#"SELECT "a1_authors"."name", COUNT(*) FROM "a1_posts" INNER JOIN "a1_authors" ON "a1_authors"."id" = "a1_posts"."author_id" GROUP BY "a1_authors"."name""#,
             r#"SELECT "a1_authors"."name", COUNT(*) FROM "a1_posts" INNER JOIN "a1_authors" ON "a1_authors"."id" = "a1_posts"."author_id" GROUP BY "a1_authors"."name""#,
+        ),
+        (
+            "aliased self join",
+            Box::new(|d| {
+                Employee::query()
+                    .join_alias::<Manager, _, _>(Employee::manager)
+                    .select((Employee::name, Manager::col(Employee::name)))
+                    .to_sql(d)
+            }),
+            r#"SELECT "a1_employees"."name", "managers"."name" FROM "a1_employees" INNER JOIN "a1_employees" AS "managers" ON "managers"."id" = "a1_employees"."manager_id""#,
+            r#"SELECT "a1_employees"."name", "managers"."name" FROM "a1_employees" INNER JOIN "a1_employees" AS "managers" ON "managers"."id" = "a1_employees"."manager_id""#,
+        ),
+        (
+            "aliased left join, two levels",
+            Box::new(|d| {
+                Employee::query()
+                    .left_join_alias::<Manager, _, _>(Employee::manager)
+                    .left_join_alias_from::<Manager, Boss, _, _>(Employee::manager)
+                    .select((Employee::name, Boss::col(Employee::name)))
+                    .to_sql(d)
+            }),
+            r#"SELECT "a1_employees"."name", "bosses"."name" FROM "a1_employees" LEFT JOIN "a1_employees" AS "managers" ON "managers"."id" = "a1_employees"."manager_id" LEFT JOIN "a1_employees" AS "bosses" ON "bosses"."id" = "managers"."manager_id""#,
+            r#"SELECT "a1_employees"."name", "bosses"."name" FROM "a1_employees" LEFT JOIN "a1_employees" AS "managers" ON "managers"."id" = "a1_employees"."manager_id" LEFT JOIN "a1_employees" AS "bosses" ON "bosses"."id" = "managers"."manager_id""#,
         ),
     ];
     for (name, build, sqlite, postgres) in cases {
@@ -391,6 +429,19 @@ async fn through_joins(db: &Db, s: &Seed) -> Result<()> {
         .all(db)
         .await?;
     assert_eq!(titles, ["P1", "P2", "P3"]);
+    // Five tables deep, each join reading from the one before.
+    let tags: Vec<String> = Comment::query()
+        .join(Comment::author)
+        .join(Author::posts)
+        .join(Post::taggings)
+        .join(Tagging::tag)
+        .filter(Comment::body.eq("c4"))
+        .distinct()
+        .order_by(Tag::name)
+        .select(Tag::name)
+        .all(db)
+        .await?;
+    assert_eq!(tags, ["orm", "rust"]);
     // A left join keeps authors without a match.
     let rows: Vec<(String, i64)> = Author::query()
         .left_join(Author::comments)
@@ -537,6 +588,57 @@ async fn counters_and_dependents(db: &Db, s: &Seed) -> Result<()> {
     Ok(())
 }
 
+async fn aliases(db: &Db) -> Result<()> {
+    let ceo = Employee::new().name("ceo").create(db).await?;
+    let lead = Employee::new().name("lead").manager_id(Some(ceo.id)).create(db).await?;
+    Employee::new().name("dev").manager_id(Some(lead.id)).create(db).await?;
+
+    let rows: Vec<(String, String)> = Employee::query()
+        .join_alias::<Manager, _, _>(Employee::manager)
+        .select((Employee::name, Manager::col(Employee::name)))
+        .order_by(Employee::id)
+        .all(db)
+        .await?;
+    assert_eq!(
+        rows,
+        [("lead".to_owned(), "ceo".to_owned()), ("dev".to_owned(), "lead".to_owned())]
+    );
+    // The aliased side filters like any column.
+    let under_ceo: Vec<String> = Employee::query()
+        .join_alias::<Manager, _, _>(Employee::manager)
+        .filter(Manager::col(Employee::name).eq("ceo"))
+        .select(Employee::name)
+        .all(db)
+        .await?;
+    assert_eq!(under_ceo, ["lead"]);
+    // Two levels, left joins: the boss of the boss, missing for the top.
+    let rows: Vec<(String, Option<String>)> = Employee::query()
+        .left_join_alias::<Manager, _, _>(Employee::manager)
+        .left_join_alias_from::<Manager, Boss, _, _>(Employee::manager)
+        .select((Employee::name, Boss::col(Employee::name)))
+        .order_by(Employee::id)
+        .all(db)
+        .await?;
+    assert_eq!(
+        rows,
+        [
+            ("ceo".to_owned(), None),
+            ("lead".to_owned(), None),
+            ("dev".to_owned(), Some("ceo".to_owned())),
+        ]
+    );
+    // Reports via the has_many side, counted per manager through the alias.
+    let rows: Vec<(String, i64)> = Employee::query()
+        .join_alias::<Manager, _, _>(Employee::manager)
+        .group_by(Manager::col(Employee::name))
+        .select((Manager::col(Employee::name), count()))
+        .order_by(Manager::col(Employee::name))
+        .all(db)
+        .await?;
+    assert_eq!(rows, [("ceo".to_owned(), 1), ("lead".to_owned(), 1)]);
+    Ok(())
+}
+
 async fn every_check(db: &Db, dialect: Dialect) -> Result<()> {
     let s = seed(db, dialect).await?;
     through_reads(db, &s).await?;
@@ -545,6 +647,7 @@ async fn every_check(db: &Db, dialect: Dialect) -> Result<()> {
     through_preload(db, &s).await?;
     grouping(db).await?;
     counters_and_dependents(db, &s).await?;
+    aliases(db).await?;
     Ok(())
 }
 
