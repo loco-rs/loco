@@ -276,7 +276,7 @@ async fn associations__has_many_associations__test_include_checks_if_record_exis
     let client = clients(&firm).order_by(Client::id).first(&tx).await.unwrap().unwrap();
     let (found, sql) = capture(clients(&firm).filter(Client::id.eq(client.id)).exists(&tx)).await;
     check("L2274", &sql.statements.len());
-    assert!(found.unwrap());
+    found.unwrap().then_some(()).expect("the client is in firm.clients");
 }
 
 #[tokio::test]
