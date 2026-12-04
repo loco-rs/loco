@@ -4,6 +4,8 @@
 //! `#[validate]` rules fail answers `Error::Validation` and sends no statement.
 //! `save(validate: false)` is `.skip_validation()` on the create shape.
 
+use loco_orm::error::ValidationErrors;
+use loco_orm_conformance::ar::assoc::v1::{ContextReply, ContextReplyContext};
 use loco_orm_conformance::ar::WrongReply;
 use loco_orm_conformance::prelude::*;
 
@@ -70,4 +72,135 @@ async fn validations__test_save_without_validation() {
         "L129",
         &WrongReply::new().skip_validation().create(&tx).await.is_ok(),
     );
+}
+
+/// The failures of `validate()`, empty when it passed.
+fn errors<T>(result: std::result::Result<T, ValidationErrors>) -> ValidationErrors {
+    result.err().unwrap_or_default()
+}
+
+fn on(errors: &ValidationErrors, column: impl loco_orm::error::ErrorKey) -> Vec<String> {
+    errors.on(column).map(str::to_owned).collect()
+}
+
+// `WrongReply`'s `on: :create`, `on: :update` and `on: :special_case` rules are
+// `ContextReply` (unit V1, D102): `valid?(:name)` is `.context(..)`, and `valid?` on a new
+// record is the create context, on a stored one the update context.
+
+#[tokio::test]
+async fn validations__test_valid_uses_create_context_when_new() {
+    let cx = Cx::new(FIXTURES).await;
+    let _tx = cx.tx().await;
+    let errors = errors(ContextReply::new().title("Wrong Create").validate());
+    check("L22", &!errors.is_empty());
+    check("L23", &!on(&errors, ContextReply::title).is_empty());
+    check("L24", &on(&errors, ContextReply::title));
+}
+
+#[tokio::test]
+async fn validations__test_valid_uses_update_context_when_persisted() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let saved = ContextReply::new().title("Bad").content("Good").create(&tx).await;
+    check("L31", &saved.is_ok());
+    let r = saved.unwrap();
+    let checked = r.change().title("Wrong Update").validate();
+    check("L34", &checked.is_ok());
+    let errors = errors(checked);
+    check("L36", &!on(&errors, ContextReply::title).is_empty());
+    check("L37", &on(&errors, ContextReply::title));
+}
+
+#[tokio::test]
+async fn validations__test_valid_using_special_context() {
+    let cx = Cx::new(FIXTURES).await;
+    let _tx = cx.tx().await;
+    let special = ContextReplyContext::SpecialCase;
+    let r = ContextReply::new().title("Valid title").context(special).validate();
+    check("L42", &r.is_ok());
+    check("L43", &on(&errors(r), ContextReply::author_name).join(""));
+
+    let r = ContextReply::new()
+        .title("Valid title")
+        .author_name("secret")
+        .content("Good")
+        .context(special)
+        .validate();
+    check("L47", &r.is_ok());
+
+    let r = ContextReply::new()
+        .title("Valid title")
+        .content("Good")
+        .context(special)
+        .validate();
+    check("L50", &r.is_ok());
+    check("L51", &on(&errors(r), ContextReply::author_name).join(""));
+
+    let r = ContextReply::new()
+        .title("Valid title")
+        .author_name("secret")
+        .content("Good")
+        .context(special)
+        .validate();
+    check("L54", &r.is_ok());
+}
+
+#[tokio::test]
+async fn validations__test_invalid_using_multiple_contexts() {
+    let cx = Cx::new(FIXTURES).await;
+    let _tx = cx.tx().await;
+    let r = ContextReply::new()
+        .title("Wrong Create")
+        .context(ContextReplyContext::SpecialCase)
+        .context(ContextReplyContext::Create)
+        .validate();
+    check("L59", &r.is_err());
+    let errors = errors(r);
+    check("L60", &on(&errors, ContextReply::author_name).join(""));
+    check("L61", &on(&errors, ContextReply::title).join(""));
+}
+
+#[tokio::test]
+async fn validations__test_validate() {
+    let cx = Cx::new(FIXTURES).await;
+    let _tx = cx.tx().await;
+    let special = ContextReplyContext::SpecialCase;
+    // `r.validate` (the create context) leaves `author_name` alone.
+    check(
+        "L68",
+        &on(&errors(ContextReply::new().validate()), ContextReply::author_name),
+    );
+    check(
+        "L71",
+        &on(
+            &errors(ContextReply::new().context(special).validate()),
+            ContextReply::author_name,
+        ),
+    );
+    check(
+        "L76",
+        &on(
+            &errors(ContextReply::new().author_name("secret").context(special).validate()),
+            ContextReply::author_name,
+        ),
+    );
+}
+
+#[tokio::test]
+async fn validations__test_validate_with_bang_and_context() {
+    let cx = Cx::new(FIXTURES).await;
+    let _tx = cx.tx().await;
+    let special = ContextReplyContext::SpecialCase;
+    let invalid = ContextReply::new()
+        .context(special)
+        .validate()
+        .map_err(Error::Validation);
+    check_err("L97", &invalid);
+    let r = ContextReply::new()
+        .title("Valid title")
+        .author_name("secret")
+        .content("Good")
+        .context(special)
+        .validate();
+    check("L101", &r.is_ok());
 }
