@@ -1,4 +1,4 @@
-error: a managed timestamp must be `Timestamp` or `NaiveDateTime` (or an `Option` of one)
+error: a managed timestamp must be `Timestamp`, `NaiveDateTime` or `Date` (or an `Option` of one)
  --> tests/ui/w2a_timestamp_wrong_type.rs:7:21
   |
 7 |     pub changed_on: String,
