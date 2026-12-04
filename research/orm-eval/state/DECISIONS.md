@@ -624,3 +624,14 @@ Unit S1 closes the GAPS-PP rows `association-scope`, `relation-habtm`, `through-
 ## D106 — Coordinator: oracle_lint.py lints its own checkout
 
 `scripts/orm/oracle_lint.py` defaulted to /home/user/loco/loco-orm-conformance/tests, so a unit's `verify.sh unit` in a worktree linted the main checkout, not its own tests: F1's `assert!` in associations__cascaded_eager_loading.rs passed its unit verify and failed S1's. The default is now relative to the script. The flagged `assert!` (a value Rails does not record) is removed; the L176 oracle check stays.
+
+## D107 — Unit N1: nested-through and join-model ports
+
+N1 ported `nested_through_associations_test.toml` (44 port rows) on `src/ar/assoc/n1.rs`; `join_model_test.toml` was not reached (coordinator stop).
+
+Rulings (D93):
+1. A loaded or `related(..)` association collection is compared as a Rails relation (`relation(class, ..)`); `assert_no_queries` on a preloaded accessor is `capture(accessor)` with 0 statements; preload statement counts are not compared (D99 R5).
+2. `assert_includes_and_joins_equal` ports its `joins` half only (`.join(rel)`, one statement, rows de-duplicated); the `includes` half is `eager-load-join`. `assert_empty` on an unloaded relation is asserted without an oracle key.
+3. Rows whose chain reaches one table twice (`members`, `member_details`, `sponsors`, `posts`, `people`, `chefs`) are `through-alias` gaps: loco-orm answers `Unsupported` and the join form is ambiguous. Rows through `memberships.type` are `sti`; string-key throughs are `relation-primary-key`; a condition on an intermediate table of a chain (`misc_post_first_blue_tags_2`, `first_blue_tags_2`) is `association-scope`.
+4. `Subscriber.id` is declared `#[column(name = "id")] legacy_id` so `nick` stays the key.
+No loco-orm change was made.

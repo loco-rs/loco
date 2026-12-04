@@ -1,0 +1,376 @@
+//! Unit N1 models (D107): the Rails models of `nested_through_associations_test.rb` and
+//! `join_model_test.rb`, each a struct over a fixture table with the associations of the Rails
+//! model restricted to what a port reads. Targets that F1 already built (`Tag`, `Category`
+//! columns, `Comment`, `Reader`, `Person` columns) are reused through `f1`.
+//!
+//! Rulings (D107):
+//! - A relation named in a `through` chain must have the model of the next link as its target
+//!   type, so a chain keeps one family of structs: `Author -> Post -> PostTagging -> Tag` is
+//!   all defined here; `Tag`, `Comment`, `Reader` come from F1 and are only ever targets.
+//! - A scope lambda that names another table's column (`where(posts: { title: .. })` on a
+//!   `Tag` target) is a filter on that table's column; it is valid wherever the relation reads
+//!   through the joined table (`related`, `join`).
+//! - `Sponsor` is two structs over `sponsors`: `MemberSponsor` closes the polymorphic
+//!   `sponsorable` over `Member` (the fixtures also hold an `Author` row), `Sponsor` has the
+//!   plain columns.
+#![allow(missing_docs)]
+
+use super::f1::{Author as F1Author, Comment, Post as F1Post, Reader, Tag};
+use loco_orm::prelude::*;
+
+const MISC_TITLES: [&str; 2] = ["misc post by bob", "misc post by mary"];
+
+// ---- authors, posts, taggings -------------------------------------------------------------
+
+/// `Author` (`author.rb`) with the nested `through` relations of the test.
+#[model(table = "authors")]
+#[has_many(posts: Post, foreign_key = author_id)]
+#[has_many(books: Book, foreign_key = author_id)]
+#[has_many(taggings: PostTagging, through = posts, source = taggings)]
+#[has_many(tags: Tag, through = posts, source = tags)]
+#[has_many(tagging_tags: Tag, through = taggings, source = tag)]
+#[has_many(distinct_tags: Tag, through = posts, source = tags, scope = |q| q.distinct().order_by(Tag::name))]
+#[has_many(subscriptions: Subscription, through = books, source = subscriptions)]
+#[has_many(subscribers: Subscriber, through = subscriptions, source = subscriber, scope = |q| q.order_by(Subscriber::nick))]
+#[has_many(distinct_subscribers: Subscriber, through = subscriptions, source = subscriber, scope = |q| q.distinct().order_by(Subscriber::nick))]
+#[has_many(misc_posts: Post, foreign_key = author_id, scope = |q| q.filter(Post::title.in_list(MISC_TITLES.map(String::from))))]
+#[has_many(misc_post_first_blue_tags: Tag, through = misc_posts, source = first_blue_tags)]
+pub struct Author {
+    pub id: Id<Author>,
+    pub name: String,
+    pub author_address_id: Option<i64>,
+    pub author_address_extra_id: Option<i64>,
+    pub organization_id: Option<String>,
+    pub owned_essay_id: Option<String>,
+    pub published_author_id: Option<i32>,
+}
+crate::ser_model!(Author);
+
+/// `Post` (`post.rb`): `taggings, as: :taggable`, `tags`, `first_taggings`, `first_blue_tags`,
+/// `first_blue_tags_2`, `comments`.
+#[model(table = "posts")]
+#[belongs_to(author: Author)]
+#[has_many(comments: Comment, foreign_key = post_id)]
+#[has_many(taggings: PostTagging, as = taggable)]
+#[has_many(tags: Tag, through = taggings, source = tag)]
+#[has_many(first_taggings: PostTagging, as = taggable, scope = |q| q.filter(PostTagging::comment.eq("first")))]
+#[has_many(first_blue_tags: Tag, through = first_taggings, source = tag, scope = |q| q.filter(Tag::name.eq("Blue")))]
+pub struct Post {
+    pub id: Id<Post>,
+    pub author_id: Option<Id<Author>>,
+    pub title: String,
+    pub body: String,
+    #[column(name = "type")]
+    pub type_: Option<String>,
+    #[column(default)]
+    pub legacy_comments_count: Option<i32>,
+    #[column(default)]
+    pub taggings_with_delete_all_count: Option<i32>,
+    #[column(default)]
+    pub taggings_with_destroy_count: Option<i32>,
+    #[column(default)]
+    pub tags_count: Option<i32>,
+    #[column(default)]
+    pub indestructible_tags_count: Option<i32>,
+    #[column(default)]
+    pub tags_with_destroy_count: Option<i32>,
+    #[column(default)]
+    pub tags_with_nullify_count: Option<i32>,
+    pub deleted_at: Option<NaiveDateTime>,
+}
+crate::ser_model!(Post);
+
+/// `Tagging` (`tagging.rb`) seen from a `Post`: `belongs_to :taggable, polymorphic: true` closed
+/// over `Post`, and `belongs_to :blue_tag, -> { where tags: { name: "Blue" } }`.
+#[model(table = "taggings")]
+#[belongs_to(tag: Tag)]
+#[belongs_to(blue_tag: Tag, foreign_key = tag_id, scope = |q| q.filter(Tag::name.eq("Blue")))]
+pub struct PostTagging {
+    pub id: Id<PostTagging>,
+    pub tag_id: Option<Id<Tag>>,
+    pub super_tag_id: Option<i32>,
+    #[morph_to(Post)]
+    pub taggable: PostTaggable,
+    pub comment: Option<String>,
+    #[column(name = "type")]
+    pub type_: Option<String>,
+}
+crate::ser_model!(PostTagging);
+
+/// `Categorization` (`categorization.rb`): `has_many :post_taggings, through: :author,
+/// source: :taggings`.
+#[model(table = "categorizations")]
+#[belongs_to(author: Author)]
+#[has_many(post_taggings: PostTagging, through = author, source = taggings)]
+pub struct Categorization {
+    pub id: Id<Categorization>,
+    pub category_id: Option<i64>,
+    pub named_category_name: Option<String>,
+    pub post_id: Option<i64>,
+    pub author_id: Option<Id<Author>>,
+    pub special: Option<bool>,
+}
+crate::ser_model!(Categorization);
+
+/// `Category` (`category.rb`): `has_and_belongs_to_many :posts`, `post_comments`,
+/// `ordered_post_comments` (`-> { order(id: :desc) }`).
+#[model(table = "categories")]
+#[has_and_belongs_to_many(posts: Post, join_table = "categories_posts")]
+#[has_many(post_comments: Comment, through = posts, source = comments)]
+#[has_many(ordered_post_comments: Comment, through = posts, source = comments, scope = |q| q.order_by(Comment::id.desc()))]
+pub struct Category {
+    pub id: Id<Category>,
+    pub name: String,
+    #[column(name = "type")]
+    pub type_: Option<String>,
+    #[column(default)]
+    pub categorizations_count: Option<i32>,
+}
+crate::ser_model!(Category);
+
+// ---- books, subscriptions ---------------------------------------------------------------------
+
+/// `Book` (`book.rb`): `has_many :subscriptions`. Only the key is declared; no port reads a book.
+#[model(table = "books")]
+#[has_many(subscriptions: Subscription, foreign_key = book_id)]
+pub struct Book {
+    pub id: Id<Book>,
+}
+
+/// `Subscription` (`subscription.rb`): `belongs_to :subscriber`, `belongs_to :book`.
+#[model(table = "subscriptions")]
+#[belongs_to(subscriber: Subscriber)]
+#[belongs_to(book: Book)]
+pub struct Subscription {
+    pub id: Id<Subscription>,
+    pub subscriber_id: Option<String>,
+    pub book_id: Option<Id<Book>>,
+}
+
+/// `Subscriber` (`subscriber.rb`), keyed on the string `nick`.
+#[model(table = "subscribers")]
+pub struct Subscriber {
+    #[key]
+    pub nick: String,
+    pub name: Option<String>,
+    #[column(name = "id")]
+    pub legacy_id: Option<i32>,
+    #[column(default)]
+    pub books_count: i32,
+    #[column(default)]
+    pub update_count: i32,
+}
+crate::ser_model!(Subscriber);
+
+// ---- members, clubs, organizations -------------------------------------------------------------
+
+/// `Member` (`member.rb`).
+#[model(table = "members")]
+#[belongs_to(member_type: MemberType, foreign_key = member_type_id)]
+#[has_one(member_detail: MemberDetail, foreign_key = member_id)]
+#[has_one(organization: Organization, through = member_detail, source = organization)]
+#[has_one(sponsor: MemberSponsor, as = sponsorable)]
+#[has_one(sponsor_club: Club, through = sponsor, source = sponsor_club)]
+#[has_many(nested_member_types: MemberType, through = member_detail, source = member_type)]
+#[has_one(nested_member_type: MemberType, through = member_detail, source = member_type)]
+#[has_many(nested_sponsors: Sponsor, through = sponsor_club, source = sponsor)]
+#[has_many(organization_member_details: MemberDetail, through = member_detail, source = organization_member_details)]
+#[has_many(organization_member_details_2: MemberDetail, through = organization, source = member_details)]
+pub struct Member {
+    pub id: Id<Member>,
+    pub name: Option<String>,
+    pub member_type_id: Option<Id<MemberType>>,
+    pub admittable_type: Option<String>,
+    pub admittable_id: Option<i64>,
+}
+crate::ser_model!(Member);
+
+/// `MemberType` (`member_type.rb`).
+#[model(table = "member_types")]
+pub struct MemberType {
+    pub id: Id<MemberType>,
+    pub name: Option<String>,
+}
+crate::ser_model!(MemberType);
+
+/// `MemberDetail` (`member_detail.rb`): `belongs_to :member`, `:organization`, `has_one
+/// :member_type, through: :member`, `has_many :organization_member_details, through:
+/// :organization, source: :member_details`.
+#[model(table = "member_details")]
+#[belongs_to(member: Member)]
+#[belongs_to(organization: Organization)]
+#[has_one(member_type: MemberType, through = member, source = member_type)]
+#[has_many(organization_member_details: MemberDetail, through = organization, source = member_details)]
+pub struct MemberDetail {
+    pub id: Id<MemberDetail>,
+    pub member_id: Option<Id<Member>>,
+    pub organization_id: Option<Id<Organization>>,
+    pub extra_data: Option<String>,
+}
+crate::ser_model!(MemberDetail);
+
+/// `Organization` (`organization.rb`): `has_many :member_details`.
+#[model(table = "organizations")]
+#[has_many(member_details: MemberDetail, foreign_key = organization_id)]
+pub struct Organization {
+    pub id: Id<Organization>,
+    pub name: Option<String>,
+}
+crate::ser_model!(Organization);
+
+/// `Sponsor` (`sponsor.rb`) with `sponsorable` closed over `Member`.
+#[model(table = "sponsors")]
+#[belongs_to(sponsor_club: Club, foreign_key = club_id)]
+pub struct MemberSponsor {
+    pub id: Id<MemberSponsor>,
+    pub club_id: Option<Id<Club>>,
+    #[morph_to(Member)]
+    pub sponsorable: SponsorSponsorable,
+    pub sponsor_type: Option<String>,
+    pub sponsor_id: Option<i64>,
+}
+crate::ser_model!(MemberSponsor);
+
+/// `Sponsor` with the plain columns.
+#[model(table = "sponsors")]
+#[belongs_to(sponsor_club: Club, foreign_key = club_id)]
+pub struct Sponsor {
+    pub id: Id<Sponsor>,
+    pub club_id: Option<Id<Club>>,
+    pub sponsorable_type: Option<String>,
+    pub sponsorable_id: Option<i64>,
+    pub sponsor_type: Option<String>,
+    pub sponsor_id: Option<i64>,
+}
+crate::ser_model!(Sponsor);
+
+/// `Club` (`club.rb`): `has_one :sponsor`.
+#[model(table = "clubs")]
+#[has_one(sponsor: Sponsor, foreign_key = club_id)]
+pub struct Club {
+    pub id: Id<Club>,
+    pub name: Option<String>,
+    pub category_id: Option<i32>,
+}
+crate::ser_model!(Club);
+
+// ---- people, references, jobs --------------------------------------------------------------------
+
+/// `Person` (`person.rb`): `agents, class_name: "Person", foreign_key: "primary_contact_id"`,
+/// `posts through readers`, `agents_posts through agents`, `agents_posts_authors`.
+#[model(table = "people")]
+#[has_many(readers: Reader, foreign_key = person_id)]
+#[has_many(posts: F1Post, through = readers, source = post)]
+#[has_many(agents: Person, foreign_key = primary_contact_id)]
+#[has_many(agents_posts: F1Post, through = agents, source = posts)]
+#[has_many(agents_posts_authors: F1Author, through = agents_posts, source = author)]
+pub struct Person {
+    pub id: Id<Person>,
+    pub first_name: String,
+    pub primary_contact_id: Option<Id<Person>>,
+    #[column(max_len = 1)]
+    pub gender: Option<String>,
+    pub number1_fan_id: Option<i64>,
+    #[column(default)]
+    pub lock_version: i32,
+    pub comments: Option<String>,
+    #[column(default)]
+    pub followers_count: Option<i32>,
+    #[column(default)]
+    pub friends_too_count: Option<i32>,
+    pub best_friend_id: Option<i64>,
+    pub best_friend_of_id: Option<i64>,
+    #[column(default)]
+    pub insures: i32,
+    pub born_at: Option<NaiveDateTime>,
+    #[column(default)]
+    pub cars_count: Option<i32>,
+    #[timestamp(created)]
+    pub created_at: NaiveDateTime,
+    #[timestamp(updated)]
+    pub updated_at: NaiveDateTime,
+}
+crate::ser_model!(Person);
+
+/// `Reference` (`reference.rb`): `belongs_to :person`, `has_many :agents_posts_authors,
+/// through: :person`.
+#[model(table = "references")]
+#[belongs_to(person: Person)]
+#[has_many(agents_posts_authors: F1Author, through = person, source = agents_posts_authors)]
+pub struct Reference {
+    pub id: Id<Reference>,
+    pub person_id: Option<Id<Person>>,
+    pub job_id: Option<Id<Job>>,
+    pub favorite: Option<bool>,
+    #[column(default)]
+    pub lock_version: Option<i32>,
+}
+crate::ser_model!(Reference);
+
+/// `Job` (`job.rb`): `has_many :references`, `:people through references`, `:agents through
+/// people`.
+#[model(table = "jobs")]
+#[has_many(references: Reference, foreign_key = job_id)]
+#[has_many(people: Person, through = references, source = person)]
+#[has_many(agents: Person, through = people, source = agents)]
+pub struct Job {
+    pub id: Id<Job>,
+    pub ideal_reference_id: Option<i32>,
+}
+crate::ser_model!(Job);
+
+// ---- hotels ----------------------------------------------------------------------------------------
+
+/// `Hotel` (`hotel.rb`): `departments`, `chefs through departments`, `cake_designers` and
+/// `drink_designers` through `chefs` over the polymorphic `employable`.
+#[model(table = "hotels")]
+#[has_many(departments: Department, foreign_key = hotel_id)]
+#[has_many(chefs: Chef, through = departments, source = chefs)]
+#[has_many(cake_designers: CakeDesigner, through = chefs, source = employable, source_type = CakeDesigner)]
+#[has_many(drink_designers: DrinkDesigner, through = chefs, source = employable, source_type = DrinkDesigner)]
+pub struct Hotel {
+    pub id: Id<Hotel>,
+}
+crate::ser_model!(Hotel);
+
+/// `Department` (`department.rb`).
+#[model(table = "departments")]
+#[has_many(chefs: Chef, foreign_key = department_id)]
+pub struct Department {
+    pub id: Id<Department>,
+    pub hotel_id: Option<Id<Hotel>>,
+}
+crate::ser_model!(Department);
+
+/// `Chef` (`chef.rb`): `belongs_to :employable, polymorphic: true`.
+#[model(table = "chefs")]
+pub struct Chef {
+    pub id: Id<Chef>,
+    #[morph_to(CakeDesigner, DrinkDesigner)]
+    pub employable: Employable,
+    pub department_id: Option<Id<Department>>,
+    pub employable_list_type: Option<String>,
+    pub employable_list_id: Option<i32>,
+    #[timestamp(created)]
+    pub created_at: NaiveDateTime,
+    #[timestamp(updated)]
+    pub updated_at: NaiveDateTime,
+}
+crate::ser_model!(Chef);
+
+/// `CakeDesigner` (`cake_designer.rb`): `has_one :chef, as: :employable`.
+#[model(table = "cake_designers")]
+#[has_one(chef: Chef, as = employable)]
+pub struct CakeDesigner {
+    pub id: Id<CakeDesigner>,
+}
+crate::ser_model!(CakeDesigner);
+
+/// `DrinkDesigner` (`drink_designer.rb`): `has_one :chef, as: :employable`.
+#[model(table = "drink_designers")]
+#[has_one(chef: Chef, as = employable)]
+pub struct DrinkDesigner {
+    pub id: Id<DrinkDesigner>,
+    pub name: Option<String>,
+}
+crate::ser_model!(DrinkDesigner);

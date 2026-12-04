@@ -54,7 +54,7 @@ mod associations__left_outer_join_association {}
 /// `associations/nested_error_test.rb`: 4 manifest rows, 0 `port`.
 mod associations__nested_error {}
 /// `associations/nested_through_associations_test.rb`: 64 manifest rows, 44 `port`.
-mod associations__nested_through_associations {}
+mod associations__nested_through_associations;
 /// `associations/required_test.rb`: 7 manifest rows, 2 `port`.
 mod associations__required {}
 /// `autosave_association_test.rb`: 183 manifest rows, 2 `port`.
