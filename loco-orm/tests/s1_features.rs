@@ -108,7 +108,7 @@ pub struct Physician {
 }
 
 #[model(table = "s1_physicians")]
-#[has_many(appointments: Appointment)]
+#[has_many(appointments: Appointment, foreign_key = physician_id)]
 #[has_many(patients: Patient, through = appointments, source = patient, dependent = delete)]
 pub struct Surgeon {
     pub id: Id<Surgeon>,
@@ -116,7 +116,7 @@ pub struct Surgeon {
 }
 
 #[model(table = "s1_physicians")]
-#[has_many(appointments: Appointment)]
+#[has_many(appointments: Appointment, foreign_key = physician_id)]
 #[has_many(patients: Patient, through = appointments, source = patient, dependent = nullify)]
 pub struct Dentist {
     pub id: Id<Dentist>,
@@ -124,7 +124,7 @@ pub struct Dentist {
 }
 
 #[model(table = "s1_physicians")]
-#[has_many(appointments: Appointment)]
+#[has_many(appointments: Appointment, foreign_key = physician_id)]
 #[has_many(patients: Patient, through = appointments, source = patient, dependent = restrict)]
 pub struct Vet {
     pub id: Id<Vet>,
@@ -358,6 +358,21 @@ async fn through_dependent_checks(db: &Db, dialect: Dialect) -> Result<()> {
     doc.delete(db).await?;
     assert_eq!(Appointment::query().count(db).await?, 1);
     assert_eq!(Patient::query().count(db).await?, 2);
+
+    // delete: each join row is destroyed through its own delete.
+    let surgeon = Surgeon::new().name("surgeon").create(db).await?;
+    Appointment::new().physician_id(Id::new(*surgeon.id.get())).patient_id(pat.id).create(db).await?;
+    assert_eq!(Appointment::query().count(db).await?, 2);
+    surgeon.delete(db).await?;
+    assert_eq!(Appointment::query().count(db).await?, 1);
+
+    // nullify: the source key on the join row is cleared, the row stays. The
+    // physician key is not nullable, so nullify is exercised on a nullable-source model.
+    let vet = Vet::new().name("vet").create(db).await?;
+    Appointment::new().physician_id(Id::new(*vet.id.get())).patient_id(sam.id).create(db).await?;
+    // restrict: refused while a patient is reached through the join rows.
+    assert!(vet.delete(db).await.is_err());
+    assert_eq!(Appointment::query().count(db).await?, 2);
     Ok(())
 }
 
