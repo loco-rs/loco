@@ -599,3 +599,13 @@ Rulings (D93: decided, not asked):
 - Ruling 5: preload statement counts are not compared (Rails counts a through preload as 3 statements, loco-orm as 2).
 - Ruling 6: rows whose relation carries a scope lambda (`order`, `where`, `includes`, `distinct`, `joins`, `rewhere`) are `known_gap("association-scope")`; a chain that reaches one table twice (`agents_of_agents`, `sum_on_columns`) is `through-alias`.
 New GAPS-PP rows: `association-scope`, `relation-primary-key`, `anonymous-model` (proposed `na`), `relation-habtm`, `through-dependent`, `nested-through`. Existing rows reused: `sti`, `persistence-composite-key`, `timestamp-volatile`, `through-alias`.
+
+## D100 — Unit F1: association fixture models and un-stubbed ports
+
+Status: partial batch (budget). Fixture models and cascaded_eager_loading complete; has_many and eager stubs remain.
+
+- Built `loco-orm-conformance/src/ar/assoc/f1.rs`: Author, AuthorFavorite, Post, Comment, Category, Categorization, Tag, Tagging, PostTagging, Person, Reader, Vertex, Edge, with has_many/through/morph_to/counter_cache.
+- cascaded_eager_loading_test: 7 stubs ported (two_levels_and_one_level, join_for_count, two_has_many_associations, preload_through_missing_records, missing_first_record, four_levels_has_many_through, interdependent_one_level_and_two_levels); 5 re-slugged (association-scope x3, relation-habtm, sti). No row uses `assoc-fixture-models` there any more.
+- has_many_associations_test (88 refs) and eager_test (180 refs) still carry `assoc-fixture-models`, so the GAPS-PP row stays. Models for them (Ship/Treasure, Car/Bulb/Engine, DependentFirm, Topic/Reply, ...) are not yet written.
+- Rulings: scope lambdas are not declared on fixtures (association-scope gap); habtm not declared (Vertex::sources omitted, relation-habtm); Rails' polymorphic Tagging is split into plain `Tagging` and `PostTagging` (morph_to(Post)) because fixtures hold taggable types with no model; Edge is a keyless model (`key = none`); one struct per companies-STI class when its `dependent:` options matter.
+- No new loco-orm feature, so no guide section.

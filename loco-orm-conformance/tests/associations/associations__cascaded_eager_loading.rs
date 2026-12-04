@@ -3,7 +3,7 @@
 //! `includes(posts: :comments)` is `.with(Author::posts.with(Post::comments))`: one statement per
 //! level (D61), and the loaded accessors (`posts()`, `comments()`) read memory only. Rows that
 //! need models outside `ar::assoc` (`Category`, `Categorization`, `Vertex`, `Firm#account`) are
-//! recorded as `assoc-fixture-models`; `eager_load` over a JOIN is `eager-load-join`.
+//! recorded under their own slugs; `eager_load` over a JOIN is `eager-load-join`.
 use crate::common::gap;
 use loco_orm_conformance::ar::assoc::f1::{
     Author as F1Author, Category, Comment as F1Comment, Post as F1Post, Vertex,
