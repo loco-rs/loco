@@ -1,0 +1,12 @@
+error[E0277]: the trait bound `Note: Hooks` is not satisfied
+ --> tests/ui/w2b_hooks_without_impl.rs:3:1
+  |
+3 | #[model(hooks)]
+  | ^^^^^^^^^^^^^^^ unsatisfied trait bound
+  |
+help: the trait `Hooks` is not implemented for `Note`
+ --> tests/ui/w2b_hooks_without_impl.rs:4:1
+  |
+4 | pub struct Note {
+  | ^^^^^^^^^^^^^^^
+  = note: this error originates in the attribute macro `model` (in Nightly builds, run with -Z macro-backtrace for more info)

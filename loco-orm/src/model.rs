@@ -7,6 +7,7 @@ use std::hash::Hash;
 
 use crate::ast::Node;
 use crate::driver::Row;
+pub use crate::error::Op;
 use crate::error::{Error, Result};
 use crate::exec::{Executor, Suits, WriteKind};
 use crate::expr::IntoCond;
@@ -50,6 +51,35 @@ pub trait Model: Clone + Debug + Send + Sync + Sized + 'static {
 
     /// How many statements a write on this model sends (SPEC §6.6).
     type Write: WriteKind;
+
+    /// Whether the model declared `#[model(hooks)]` and so has an `impl Hooks`.
+    #[doc(hidden)]
+    const HOOKED: bool = false;
+
+    #[doc(hidden)]
+    fn __before_create(_new: &mut Draft<'_, Self>) -> Result<()> {
+        Ok(())
+    }
+    #[doc(hidden)]
+    fn __before_update(_changes: &mut Draft<'_, Self>) -> Result<()> {
+        Ok(())
+    }
+    #[doc(hidden)]
+    fn __before_delete(&self) -> Result<()> {
+        Ok(())
+    }
+    #[doc(hidden)]
+    fn __after_write<E: Executor>(
+        &self,
+        _op: Op,
+        _db: &E,
+    ) -> impl Future<Output = Result<()>> + Send {
+        async { Ok(()) }
+    }
+    #[doc(hidden)]
+    fn __after_commit(&self, _op: Op) {}
+    #[doc(hidden)]
+    fn __after_rollback(&self, _op: Op) {}
 
     /// The record together with the relations `L` loaded (SPEC §5.3).
     type Loaded<L: LoadSet<Self>>: Clone + Debug + Send + Sync + 'static;
@@ -142,6 +172,159 @@ pub trait Model: Clone + Debug + Send + Sync + Sized + 'static {
     /// The number of rows.
     fn count<E: Executor>(db: &E) -> impl Future<Output = Result<i64>> + Send {
         async move { crate::query::count_rows::<E>(Query::<Self>::new().into_ast(), db).await }
+    }
+}
+
+/// The five points where application code joins a write (SPEC §6.9). `#[model(hooks)]`
+/// on the struct says the application provides `impl Hooks for Post`; every function
+/// has a default that does nothing.
+///
+/// Rails has 19 callback points; each extra one is a place where a write does
+/// something its call site does not show. A model with hooks writes only through a
+/// transaction (its `Write` is `MultiStatement`): `after_write` can fail a write whose
+/// statement has already run, and only a transaction can take that statement back.
+pub trait Hooks: Record {
+    /// Normalise or reject a row about to be inserted. `Err` halts the write: no
+    /// statement is sent and the call returns the error unchanged; `Error::Aborted` is
+    /// the Rails `throw :abort`, see [`Error::aborted`].
+    fn before_create(_new: &mut Draft<'_, Self>) -> Result<()> {
+        Ok(())
+    }
+
+    /// Normalise or reject the changes about to be written; `Draft::record` is the
+    /// row they apply to. Runs even when nothing differs, before the comparison.
+    fn before_update(_changes: &mut Draft<'_, Self>) -> Result<()> {
+        Ok(())
+    }
+
+    /// Stop or allow a delete.
+    fn before_delete(&self) -> Result<()> {
+        Ok(())
+    }
+
+    /// After the statement, on the same transaction: an `Err` fails the call, so the
+    /// block that holds the transaction rolls back (Rails: an exception in an
+    /// `after_save` rolls back the save). `self` is the row as stored (the deleted row
+    /// for `Op::Delete`).
+    fn after_write<E: Executor>(
+        &self,
+        _op: Op,
+        _db: &E,
+    ) -> impl Future<Output = Result<()>> + Send {
+        async { Ok(()) }
+    }
+
+    /// After the enclosing transaction commits, in the order the writes were made. It
+    /// cannot fail the write. Dropped, not run, when a savepoint around the write rolls
+    /// back.
+    fn after_commit(&self, _op: Op) {}
+
+    /// After the write was undone: the transaction rolled back or failed to commit, or a
+    /// savepoint around the write rolled back. Not run for a guard dropped without
+    /// `commit` or `rollback`.
+    fn after_rollback(&self, _op: Op) {}
+}
+
+/// The values a `before_*` hook sees and may change: the columns the create shape or
+/// the changeset sets, by typed column.
+pub struct Draft<'a, M: Model> {
+    slot: DraftSlot<'a>,
+    record: Option<&'a M>,
+}
+
+pub(crate) enum DraftSlot<'a> {
+    Create(&'a mut Vec<(&'static str, Bind)>),
+    Update(&'a mut Vec<(&'static str, Node)>),
+}
+
+impl<'a, M: Model> Draft<'a, M> {
+    pub(crate) const fn creating(values: &'a mut Vec<(&'static str, Bind)>) -> Self {
+        Self {
+            slot: DraftSlot::Create(values),
+            record: None,
+        }
+    }
+
+    pub(crate) const fn updating(record: &'a M, sets: &'a mut Vec<(&'static str, Node)>) -> Self {
+        Self {
+            slot: DraftSlot::Update(sets),
+            record: Some(record),
+        }
+    }
+
+    /// The stored row an update applies to; `None` while creating.
+    #[must_use]
+    pub const fn record(&self) -> Option<&M> {
+        self.record
+    }
+
+    fn bind_of(&self, name: &str) -> Option<&Bind> {
+        match &self.slot {
+            DraftSlot::Create(values) => values
+                .iter()
+                .rev()
+                .find(|(n, _)| *n == name)
+                .map(|(_, b)| b),
+            DraftSlot::Update(sets) => {
+                sets.iter()
+                    .find(|(n, _)| *n == name)
+                    .and_then(|(_, node)| match node {
+                        Node::Bind(bind) => Some(bind),
+                        _ => None,
+                    })
+            }
+        }
+    }
+
+    /// Whether this write sets the column (to a value, an expression or NULL).
+    #[must_use]
+    pub fn is_set<C: Column<Model = M>>(&self, _column: C) -> bool {
+        match &self.slot {
+            DraftSlot::Create(values) => values.iter().any(|(n, _)| *n == C::NAME),
+            DraftSlot::Update(sets) => sets.iter().any(|(n, _)| *n == C::NAME),
+        }
+    }
+
+    /// The value this write gives the column; `None` when it sets none, sets NULL, or
+    /// (in an update) sets an expression such as `views + 1`.
+    #[must_use]
+    pub fn get<C: Column<Model = M>>(&self, _column: C) -> Option<C::Type> {
+        self.bind_of(C::NAME)
+            .and_then(<C::Type as SqlType>::from_bind)
+    }
+
+    fn put(&mut self, name: &'static str, bind: Bind) {
+        match &mut self.slot {
+            DraftSlot::Create(values) => {
+                values.retain(|(n, _)| *n != name);
+                values.push((name, bind));
+            }
+            DraftSlot::Update(sets) => {
+                sets.retain(|(n, _)| *n != name);
+                sets.push((name, Node::Bind(bind)));
+            }
+        }
+    }
+
+    /// Give the column a value, replacing what the write set before.
+    pub fn set<C: Column<Model = M>>(&mut self, _column: C, value: impl Into<C::Type>) {
+        self.put(C::NAME, value.into().to_bind());
+    }
+
+    /// Set a nullable column to NULL.
+    pub fn clear<C: Column<Model = M, Null = crate::types::Nullable>>(&mut self, _column: C) {
+        self.put(C::NAME, Bind::Null(<C::Type as SqlType>::LOGICAL));
+    }
+}
+
+impl Error {
+    /// The error a `before_*` hook returns to stop the write: Rails' `throw :abort`.
+    #[must_use]
+    pub const fn aborted<M: Model>(operation: Op) -> Self {
+        Self::Aborted {
+            model: M::NAME,
+            operation,
+        }
     }
 }
 

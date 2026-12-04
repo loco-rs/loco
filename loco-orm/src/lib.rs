@@ -50,7 +50,7 @@ pub use expr::{
 };
 pub use insert_select::{InsertColumns, InsertSelect};
 pub use load::{Include, Relation, RelationOps};
-pub use model::{Column, Keyed, Model, Record, Required, Writable};
+pub use model::{Column, Draft, Hooks, Keyed, Model, Op, Record, Required, Writable};
 pub use query::{
     exists, not_exists, select, Correlated, Grouped, InQuery, Locked, Page, Query, Select,
 };
@@ -72,7 +72,7 @@ pub mod prelude {
         Bound, Compare, Cond, Expr, Frame, JsonDoc, LikePattern, RawKey, Text, Window,
     };
     pub use crate::load::{Include, RelationOps};
-    pub use crate::model::{Column, Keyed, Model, Record, Required, Writable};
+    pub use crate::model::{Column, Draft, Hooks, Keyed, Model, Op, Record, Required, Writable};
     pub use crate::query::{exists, not_exists, select, InQuery, TableAlias};
     pub use crate::query::{Page, Query};
     pub use crate::types::{Date, Decimal, Id, Json, NaiveDateTime, Time, Timestamp, Uuid};
@@ -93,7 +93,9 @@ pub mod __private {
         load_by_keys, Cardinality, Here, Include, KeyField, Load, LoadSet, Many, One, OptionalOne,
         Preload, Relation, SameSet, There, With,
     };
-    pub use crate::model::{Column, ColumnInfo, FoundRow, Keyed, Model, Morph, Writable};
+    pub use crate::model::{
+        Column, ColumnInfo, Draft, FoundRow, Hooks, Keyed, Model, Morph, Op, Writable,
+    };
     pub use crate::query::Shaped;
     pub use crate::scope::{End, ScopeKey, Within, H, Q0, Q1, Q2, Q3};
     pub use crate::types::{

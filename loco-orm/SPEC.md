@@ -948,10 +948,11 @@ and the writes are not available on it (a compile error). The terminals require
 with joins it is `FOR UPDATE OF <table>` so only the queried table's rows are
 locked (the nullable side of an outer join cannot be). A lock on a
 `distinct`/grouped/derived select or on a set operation is `Error::Unsupported`.
-SQLite has no row locks: every lock is `Error::Unsupported` there (D20; sea-query's
-SQLite builder would drop the clause silently, `render/PANIC_AUDIT.md`); the SQLite
-form of "lock, then decide" is a transaction begun with `TxOptions::immediate()`
-(§7.3). `nowait` contention is `Error::LockTimeout`.
+SQLite has no row locks, and a write transaction locks the whole database, so the
+clause renders as nothing there, as it does in Rails (D85; it was `Error::Unsupported`,
+D20). The statement runs, `skip_locked` and `nowait` are no-ops, and `with_lock`-style
+code is portable. To take the write lock before reading on SQLite, begin the transaction
+with `TxOptions::immediate()` (§7.3). `nowait` contention is `Error::LockTimeout`.
 
 ### 4.9 Subqueries
 
@@ -1679,25 +1680,47 @@ pub trait Hooks: Record {
     fn before_delete(&self) -> Result<()> { Ok(()) }
     fn after_write<E: Executor>(&self, op: Op, db: &E) -> impl Future<Output = Result<()>> + Send { async { Ok(()) } }
     fn after_commit(&self, op: Op) {}
+    fn after_rollback(&self, op: Op) {}
 }
 pub enum Op { Create, Update, Delete }
+impl<M: Model> Draft<'_, M> {
+    pub fn record(&self) -> Option<&M>;                      // the stored row (update); None while creating
+    pub fn is_set<C: Column<Model = M>>(&self, c: C) -> bool;
+    pub fn get<C: Column<Model = M>>(&self, c: C) -> Option<C::Type>;  // None: not set, NULL, or an expression
+    pub fn set<C: Column<Model = M>>(&mut self, c: C, v: impl Into<C::Type>);
+    pub fn clear<C: Column<Model = M, Null = Nullable>>(&mut self, c: C);
+}
+impl Error { pub const fn aborted<M: Model>(op: Op) -> Error; }   // Error::Aborted { model, operation }, label "aborted"
 ```
 
+- `#[model(hooks)]` requires `impl Hooks for M` (a missing impl is a compile error)
+  and makes the model's `Write` `MultiStatement`: a hooked model writes only through a
+  `Transaction` or `Savepoint`. That is the typed answer to "an `after_write` error
+  rolls back": the statement has run, and only a transaction can take it back.
 - `before_*` are synchronous and see a `Draft` (typed `get(column)` / `set(column,
-  value)`); they normalise or reject. They run before validation. A `before_*`
-  returning `Err(e)` halts the write: no validation, no statement, and the call
-  returns `e` unchanged (Rails `throw :abort`, D68.20).
-- `after_write` runs on the same executor, after the statement, before `create`/
-  `update`/`delete` returns; an error fails the call (and, in a transaction, is the
-  caller's reason to roll back).
+  value)`); they normalise or reject. `before_update` runs before the comparison, so it
+  also runs when nothing differs. A `before_*` returning `Err(e)` halts the write: no
+  statement, and the call returns `e` unchanged. `Error::aborted::<M>(op)` is the typed
+  halt (Rails `throw :abort`: `save!` raising `RecordNotSaved`, `destroy!` raising
+  `RecordNotDestroyed`).
+- `after_write` runs on the same transaction, after the statement, before `create`/
+  `update`/`delete` returns; an error fails the call, so the block that holds the
+  transaction rolls back (Rails: an exception in `after_save`).
 - `after_commit` is queued on the enclosing transaction and runs after a successful
-  commit, in order; on a pool it runs immediately. It cannot fail the write.
-  `tx.after_commit(|| …)` queues an arbitrary closure the same way.
+  commit, in the order the writes were made; it cannot fail the write.
+  `tx.after_commit(|| ...)` queues an arbitrary closure the same way.
+- `after_rollback` runs for every queued write when the write was undone: the
+  transaction rolled back or failed to commit (callbacks run after the ROLLBACK, in
+  write order), or a savepoint around the write rolled back (they run when the
+  savepoint rolls back and the queued `after_commit` of those writes is dropped). It is
+  not run for a guard dropped without `commit`/`rollback`, whose rollback the driver
+  sends on its own.
+- `insert_only` on a hooked model reads the row back (hooks see the stored row).
 - Bulk operations (`insert_many`, `upsert*`, `update_all`, `delete_all`,
-  `insert_select`) run no hooks.
+  `insert_select`) and `touch` run no hooks.
 
 Rails has 19 callback points with halting chains and conditional options; Loco has
-five functions on one trait, because every extra point is a place where a write
+six functions on one trait, because every extra point is a place where a write
 does something its call site does not show.
 
 ---
@@ -1819,14 +1842,27 @@ impl Transaction<'_> {
     pub async fn transaction_as<F, T, Er>(&self, f: F) -> Result<T, Er>
         where F: AsyncFnOnce(&Savepoint<'_>) -> Result<T, Er>, Er: From<Error>;
     pub async fn begin_savepoint(&self) -> Result<Savepoint<'_>>;
+    pub async fn savepoint(&self, name: &'static str) -> Result<Savepoint<'_>>;   // a named savepoint (D85)
     pub fn set_rollback_only(&self);
     pub fn after_commit<F: FnOnce() + Send + 'static>(&self, f: F);
     pub async fn commit(self) -> Result<()>;
     pub async fn rollback(self) -> Result<()>;
 }
 impl Savepoint<'_> {      // the same methods; `commit` is RELEASE, `rollback` is ROLLBACK TO + RELEASE
+    pub async fn rollback_to(&self) -> Result<()>;   // ROLLBACK TO SAVEPOINT; the savepoint stays open
+    pub async fn release(self) -> Result<()>;        // RELEASE SAVEPOINT (= commit); consumes the guard
 }
 ```
+
+A named savepoint (`tx.savepoint("first")`, Rails `create_savepoint`) is the same guard
+under a name the caller chose. The name is a `&'static str` that is a plain identifier
+(letters, digits, `_`, at most 63, not starting with a digit or `loco_sp_`); anything else
+is `Error::Configuration` before any SQL, because the name is written unquoted.
+`rollback_to(&self)` undoes the writes since the savepoint opened and keeps it open, so
+the block can write again and still `release`; the `after_commit` callbacks of the undone
+writes are dropped and their `after_rollback` callbacks run (§6.9). `release(self)` takes
+the guard, so releasing twice, which Rails reports as `StatementInvalid`, does not
+compile (ui probe `w2b_savepoint_released_twice`).
 
 Savepoints nest to any depth; rolling back level *k* discards levels deeper than
 *k*; an `Err` from a savepoint block rolls back that savepoint only and is returned

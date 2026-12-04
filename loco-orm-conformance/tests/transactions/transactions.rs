@@ -236,3 +236,25 @@ async fn transactions__test_many_savepoints() {
     check("L980", &seen.1);
     check("L981", &seen.2);
 }
+
+#[tokio::test]
+async fn transactions__test_using_named_savepoints() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    // `create_savepoint("first")`, `rollback_to_savepoint`, `release_savepoint`: a named
+    // `Savepoint` guard, rolled back to without ending it, then released.
+    let block = tx
+        .transaction(async |sp| {
+            set_approved(sp, topics::FIRST, true).await?;
+            let first = sp.savepoint("first").await?;
+            set_approved(&first, topics::FIRST, false).await?;
+            first.rollback_to().await?;
+            check("L993", &approved(sp, topics::FIRST).await);
+            set_approved(&first, topics::FIRST, false).await?;
+            first.release().await?;
+            check("L998", &approved(sp, topics::FIRST).await.map(|a| !a));
+            Ok(())
+        })
+        .await;
+    block.unwrap();
+}

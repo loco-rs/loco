@@ -1,0 +1,417 @@
+//! W2b: model hooks (halting, rollback on a failed hook, `after_commit` and
+//! `after_rollback` ordering, discard on a savepoint rollback). Behaviour on SQLite
+//! always and on Postgres when `ORM_PG_URL` is set, and the statement log of an aborted
+//! write on both.
+
+#![allow(
+    clippy::panic,
+    clippy::unwrap_used,
+    clippy::expect_used,
+    clippy::too_many_lines,
+    clippy::missing_const_for_fn,
+    clippy::use_self,
+    clippy::unused_async_trait_impl
+)]
+
+use std::sync::{Arc, Mutex};
+
+use loco_orm::prelude::*;
+use loco_orm::{raw, ConnectOptions};
+
+#[model(table = "w2b_notes", hooks)]
+pub struct Note {
+    pub id: Id<Note>,
+    pub title: String,
+}
+
+// guide: hooks
+#[model(table = "guide_subscribers", hooks)]
+pub struct Subscriber {
+    pub id: Id<Subscriber>,
+    pub email: String,
+    pub created_at: Timestamp,
+    pub updated_at: Timestamp,
+}
+
+impl Hooks for Subscriber {
+    // Normalise or reject; `Err` halts the write (Rails `throw :abort`).
+    fn before_create(new: &mut Draft<'_, Self>) -> Result<()> {
+        let Some(email) = new.get(Subscriber::email) else {
+            return Ok(());
+        };
+        if email.trim().is_empty() {
+            return Err(Error::aborted::<Self>(Op::Create));
+        }
+        new.set(Subscriber::email, email.trim().to_lowercase());
+        Ok(())
+    }
+
+    fn after_commit(&self, op: Op) {
+        if matches!(op, Op::Create) {
+            println!("subscriber {} created", self.id);
+        }
+    }
+}
+// end guide
+
+static EVENTS: Mutex<Vec<String>> = Mutex::new(Vec::new());
+
+fn note(event: String) {
+    EVENTS.lock().unwrap().push(event);
+}
+
+fn events() -> Vec<String> {
+    std::mem::take(&mut *EVENTS.lock().unwrap())
+}
+
+impl Hooks for Note {
+    fn before_create(new: &mut Draft<'_, Self>) -> Result<()> {
+        match new.get(Note::title).as_deref() {
+            Some("abort") => Err(Error::aborted::<Self>(Op::Create)),
+            Some("") => {
+                new.set(Note::title, "untitled");
+                Ok(())
+            }
+            _ => Ok(()),
+        }
+    }
+
+    fn before_update(changes: &mut Draft<'_, Self>) -> Result<()> {
+        if changes.get(Note::title).as_deref() == Some("abort") {
+            return Err(Error::aborted::<Self>(Op::Update));
+        }
+        Ok(())
+    }
+
+    fn before_delete(&self) -> Result<()> {
+        if self.title == "keep" {
+            return Err(Error::aborted::<Self>(Op::Delete));
+        }
+        Ok(())
+    }
+
+    async fn after_write<E: Executor>(&self, _op: Op, _db: &E) -> Result<()> {
+        if self.title == "boom" {
+            return Err(Error::RolledBack);
+        }
+        Ok(())
+    }
+
+    fn after_commit(&self, op: Op) {
+        note(format!("commit {} {op:?}", self.title));
+    }
+
+    fn after_rollback(&self, op: Op) {
+        note(format!("rollback {} {op:?}", self.title));
+    }
+}
+
+const SQLITE_DDL: [&str; 1] =
+    ["CREATE TABLE w2b_notes (id INTEGER PRIMARY KEY AUTOINCREMENT, title TEXT NOT NULL)"];
+const POSTGRES_DDL: [&str; 3] = [
+    "DROP TABLE IF EXISTS w2b_notes",
+    "DROP TABLE IF EXISTS guide_subscribers",
+    "CREATE TABLE w2b_notes (id bigserial PRIMARY KEY, title text NOT NULL)",
+];
+
+type Log = Arc<Mutex<Vec<String>>>;
+
+async fn titles(db: &Db) -> Result<Vec<String>> {
+    Note::filter(Note::title.ne(""))
+        .order_by(Note::id)
+        .select(Note::title)
+        .all(db)
+        .await
+}
+
+async fn halting(db: &Db) -> Result<()> {
+    let log: Log = Arc::default();
+    let sink = log.clone();
+    db.on_statement(move |e| sink.lock().unwrap().push(e.sql().to_owned()));
+
+    // A hook that normalises.
+    let blank = db
+        .transaction(async |tx| Note::new().title("").create(tx).await)
+        .await?;
+    assert_eq!(blank.title, "untitled");
+    events();
+
+    // before_create halts: a typed error, no INSERT.
+    log.lock().unwrap().clear();
+    let err = db
+        .transaction(async |tx| Note::new().title("abort").create(tx).await)
+        .await
+        .expect_err("aborted");
+    assert!(
+        matches!(
+            err,
+            Error::Aborted {
+                model: "Note",
+                operation: Op::Create
+            }
+        ),
+        "{err:?}"
+    );
+    assert_eq!(err.label(), "aborted");
+    assert!(
+        !log.lock().unwrap().iter().any(|s| s.starts_with("INSERT")),
+        "no INSERT was sent"
+    );
+
+    // before_update and before_delete halt.
+    let row = db
+        .transaction(async |tx| Note::new().title("keep").create(tx).await)
+        .await?;
+    events();
+    let err = db
+        .transaction(async |tx| row.clone().change().title("abort").update(tx).await)
+        .await
+        .expect_err("update halted");
+    assert_eq!(err.label(), "aborted");
+    let err = db
+        .transaction(async |tx| row.clone().delete(tx).await)
+        .await
+        .expect_err("delete halted");
+    assert!(matches!(
+        err,
+        Error::Aborted {
+            operation: Op::Delete,
+            ..
+        }
+    ));
+    assert_eq!(titles(db).await?, ["untitled", "keep"]);
+    assert_eq!(
+        events(),
+        Vec::<String>::new(),
+        "a halted write runs no callback"
+    );
+    Ok(())
+}
+
+async fn failing_after_write(db: &Db) -> Result<()> {
+    events();
+    // An error in after_write fails the call and rolls the transaction back, the INSERT
+    // with it; after_rollback runs for the earlier write of the same transaction too.
+    let err = db
+        .transaction(async |tx| {
+            Note::new().title("first").create(tx).await?;
+            Note::new().title("boom").create(tx).await?;
+            Ok(())
+        })
+        .await
+        .expect_err("after_write failed");
+    assert!(matches!(err, Error::RolledBack), "{err:?}");
+    assert_eq!(titles(db).await?, ["untitled", "keep"]);
+    assert_eq!(
+        events(),
+        ["rollback first Create", "rollback boom Create"],
+        "both writes were undone, in order"
+    );
+    Ok(())
+}
+
+async fn ordering(db: &Db) -> Result<()> {
+    events();
+    // after_commit runs after COMMIT, in write order, once per write.
+    db.transaction(async |tx| {
+        let a = Note::new().title("a").create(tx).await?;
+        note("body".into());
+        a.change().title("a2").update(tx).await?;
+        Note::new().title("b").create(tx).await?;
+        Ok(())
+    })
+    .await?;
+    assert_eq!(
+        events(),
+        [
+            "body",
+            "commit a Create",
+            "commit a2 Update",
+            "commit b Create"
+        ]
+    );
+
+    // An explicit rollback runs after_rollback, never after_commit.
+    let tx = db.begin().await?;
+    Note::new().title("gone").create(&tx).await?;
+    tx.rollback().await?;
+    assert_eq!(events(), ["rollback gone Create"]);
+
+    // A savepoint that rolls back discards its writes' commit callbacks (they become
+    // rollback callbacks, run at once); the outer writes keep theirs.
+    db.transaction(async |tx| {
+        Note::new().title("outer").create(tx).await?;
+        let sp = tx.begin_savepoint().await?;
+        Note::new().title("inner").create(&sp).await?;
+        sp.rollback().await?;
+        assert_eq!(events(), ["rollback inner Create"]);
+        Ok(())
+    })
+    .await?;
+    assert_eq!(events(), ["commit outer Create"]);
+
+    // A savepoint that commits keeps them.
+    db.transaction(async |tx| {
+        let sp = tx.begin_savepoint().await?;
+        Note::new().title("kept").create(&sp).await?;
+        sp.commit().await?;
+        Ok(())
+    })
+    .await?;
+    assert_eq!(events(), ["commit kept Create"]);
+    assert!(titles(db).await?.contains(&"kept".to_owned()));
+    assert!(!titles(db).await?.contains(&"inner".to_owned()));
+
+    // A delete reports Op::Delete with the deleted row.
+    let victim = Note::filter(Note::title.eq("kept"))
+        .first(db)
+        .await?
+        .unwrap();
+    db.transaction(async |tx| victim.delete(tx).await).await?;
+    assert_eq!(events(), ["commit kept Delete"]);
+    Ok(())
+}
+
+async fn guide_hooks(db: &Db) -> Result<()> {
+    // guide: hooks-run
+    // A model with hooks writes inside a transaction, so that a failing hook can take
+    // the write back.
+    let subscriber = db
+        .transaction(async |tx| {
+            Subscriber::new()
+                .email("  Ann@Example.test ")
+                .create(tx)
+                .await
+        })
+        .await?;
+    assert_eq!(subscriber.email, "ann@example.test");
+    // end guide
+    let blank = db
+        .transaction(async |tx| Subscriber::new().email("  ").create(tx).await)
+        .await;
+    assert_eq!(blank.expect_err("halted").label(), "aborted");
+    Ok(())
+}
+
+fn subscribers_ddl(db: &Db) -> &'static str {
+    match db.dialect() {
+        Dialect::Sqlite => {
+            "CREATE TABLE guide_subscribers (id INTEGER PRIMARY KEY AUTOINCREMENT, \
+             email TEXT NOT NULL, created_at TEXT NOT NULL, updated_at TEXT NOT NULL)"
+        }
+        _ => {
+            "CREATE TABLE guide_subscribers (id bigserial PRIMARY KEY, email text NOT NULL, \
+             created_at timestamptz NOT NULL, updated_at timestamptz NOT NULL)"
+        }
+    }
+}
+
+async fn named_savepoints(db: &Db) -> Result<()> {
+    let log: Log = Arc::default();
+    let sink = log.clone();
+    db.on_statement(move |e| {
+        let sql = e.sql();
+        if ["SAVEPOINT", "ROLLBACK TO", "RELEASE"]
+            .iter()
+            .any(|verb| sql.starts_with(verb))
+        {
+            sink.lock().unwrap().push(sql.to_owned());
+        }
+    });
+    events();
+
+    // guide: savepoints
+    let kept = db
+        .transaction(async |tx| {
+            Note::new().title("one").create(tx).await?;
+            let first = tx.savepoint("first").await?;
+            Note::new().title("two").create(&first).await?;
+            first.rollback_to().await?; // "two" is gone, the savepoint is still open
+            Note::new().title("three").create(&first).await?;
+            first.release().await?; // "three" stays, in the transaction
+            Note::filter(Note::title.ne(""))
+                .order_by(Note::id)
+                .select(Note::title)
+                .all(tx)
+                .await
+        })
+        .await?;
+    // end guide
+    assert!(
+        kept.ends_with(&["one".to_owned(), "three".to_owned()]),
+        "{kept:?}"
+    );
+    assert!(!kept.contains(&"two".to_owned()));
+    assert_eq!(
+        std::mem::take(&mut *log.lock().unwrap()),
+        [
+            "SAVEPOINT first",
+            "ROLLBACK TO SAVEPOINT first",
+            "RELEASE SAVEPOINT first"
+        ]
+    );
+    // The commit callback of "two" was dropped and its rollback callback ran; "one" and
+    // "three" committed in order.
+    assert_eq!(
+        events(),
+        [
+            "rollback two Create",
+            "commit one Create",
+            "commit three Create"
+        ]
+    );
+
+    // A named savepoint nests in another, and the bad names are refused before any SQL.
+    db.transaction(async |tx| {
+        let outer = tx.savepoint("outer_1").await?;
+        let inner = outer.savepoint("inner_1").await?;
+        inner.release().await?;
+        outer.release().await?;
+        for bad in ["", "1st", "a b", "x;DROP TABLE t", "loco_sp_9"] {
+            let refused = tx.savepoint(bad).await.err();
+            assert!(matches!(refused, Some(Error::Configuration(_))), "{bad}");
+        }
+        Ok(())
+    })
+    .await?;
+    assert_eq!(
+        std::mem::take(&mut *log.lock().unwrap()),
+        [
+            "SAVEPOINT outer_1",
+            "SAVEPOINT inner_1",
+            "RELEASE SAVEPOINT inner_1",
+            "RELEASE SAVEPOINT outer_1"
+        ]
+    );
+    events();
+    Ok(())
+}
+
+async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
+    for statement in ddl {
+        raw::execute(statement).run(db).await?;
+    }
+    raw::execute(subscribers_ddl(db)).run(db).await?;
+    guide_hooks(db).await?;
+    halting(db).await?;
+    failing_after_write(db).await?;
+    ordering(db).await?;
+    named_savepoints(db).await
+}
+
+#[tokio::test]
+async fn hooks_on_both_dialects() -> Result<()> {
+    let db = Db::connect_with(ConnectOptions::new("sqlite::memory:")).await?;
+    every_check(&db, &SQLITE_DDL).await?;
+    let Ok(url) = std::env::var("ORM_PG_URL") else {
+        eprintln!("w2b_persistence: ORM_PG_URL is not set; the Postgres run is skipped");
+        return Ok(());
+    };
+    let db = Db::connect_with(ConnectOptions::new(url)).await?;
+    every_check(&db, &POSTGRES_DDL).await?;
+    raw::execute("DROP TABLE w2b_notes").run(&db).await?;
+    raw::execute("DROP TABLE guide_subscribers")
+        .run(&db)
+        .await?;
+    Ok(())
+}

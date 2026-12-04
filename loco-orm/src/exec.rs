@@ -164,6 +164,48 @@ pub trait Executor: sealed::Sealed + Send + Sync {
     /// Run a statement and return the number of affected rows.
     #[doc(hidden)]
     fn __execute(&self, statement: Statement) -> impl Future<Output = Result<u64>> + Send;
+    /// Register what a write wants done once the surrounding transaction ends. With no
+    /// transaction the write has already committed, so it runs at once.
+    #[doc(hidden)]
+    fn __defer(&self, deferred: Deferred) {
+        deferred.committed();
+    }
+}
+
+type Callback = Box<dyn FnOnce() + Send>;
+
+/// Work queued on a transaction by a write: what to run when it commits and what to
+/// run when the write is taken back. Not an API.
+#[doc(hidden)]
+#[derive(Default)]
+pub struct Deferred {
+    on_commit: Option<Callback>,
+    on_rollback: Option<Callback>,
+}
+
+impl Deferred {
+    #[doc(hidden)]
+    pub fn new(
+        on_commit: impl FnOnce() + Send + 'static,
+        on_rollback: impl FnOnce() + Send + 'static,
+    ) -> Self {
+        Self {
+            on_commit: Some(Box::new(on_commit)),
+            on_rollback: Some(Box::new(on_rollback)),
+        }
+    }
+
+    fn committed(self) {
+        if let Some(f) = self.on_commit {
+            f();
+        }
+    }
+
+    fn rolled_back(self) {
+        if let Some(f) = self.on_rollback {
+            f();
+        }
+    }
 }
 
 /// An executor inside a transaction: several statements are one atomic unit. Sealed.
@@ -413,7 +455,7 @@ impl Db {
                 pending: StdMutex::new(Vec::new()),
                 counter: AtomicU64::new(0),
                 rollback_only: AtomicBool::new(false),
-                after_commit: StdMutex::new(Vec::new()),
+                deferred: StdMutex::new(Vec::new()),
                 clock: inner.clock.clone(),
                 dialect: inner.dialect,
                 open: TxOpen {
@@ -586,8 +628,6 @@ impl Executor for Connection {
 }
 impl Primary for Connection {}
 
-type AfterCommit = Box<dyn FnOnce() + Send>;
-
 pub(crate) struct TxCore {
     tx: Mutex<driver::Tx>,
     /// SQL queued by savepoints that were dropped without being finished; it runs
@@ -595,7 +635,7 @@ pub(crate) struct TxCore {
     pending: StdMutex<Vec<String>>,
     counter: AtomicU64,
     rollback_only: AtomicBool,
-    after_commit: StdMutex<Vec<AfterCommit>>,
+    deferred: StdMutex<Vec<Deferred>>,
     clock: Arc<dyn Clock>,
     dialect: Dialect,
     open: TxOpen,
@@ -672,14 +712,35 @@ impl TxCore {
 
     async fn begin_savepoint(&self) -> Result<Savepoint<'_>> {
         let n = self.counter.fetch_add(1, Ordering::Relaxed) + 1;
-        let name = format!("loco_sp_{n}");
+        self.open_savepoint(format!("loco_sp_{n}")).await
+    }
+
+    /// A savepoint under a name the caller chose. The name is a plain identifier, so it
+    /// is written without quoting, and it stays out of the `loco_sp_` names the blocks use.
+    async fn begin_named(&self, name: &'static str) -> Result<Savepoint<'_>> {
+        let mut chars = name.chars();
+        let plain = chars
+            .next()
+            .is_some_and(|c| c.is_ascii_alphabetic() || c == '_')
+            && chars.all(|c| c.is_ascii_alphanumeric() || c == '_')
+            && name.len() <= 63;
+        if !plain || name.starts_with("loco_sp_") {
+            return Err(Error::Configuration(format!(
+                "savepoint name `{name}`: use letters, digits and `_` (at most 63, not starting \
+                 with a digit or `loco_sp_`)"
+            )));
+        }
+        self.open_savepoint(name.to_owned()).await
+    }
+
+    async fn open_savepoint(&self, name: String) -> Result<Savepoint<'_>> {
         self.execute(bare(format!("SAVEPOINT {name}"))).await?;
         Ok(Savepoint {
             core: self,
             name,
             open: true,
             releasing: false,
-            mark: lock(&self.after_commit).len(),
+            mark: lock(&self.deferred).len(),
             rollback_only: AtomicBool::new(false),
         })
     }
@@ -706,8 +767,21 @@ impl TxCore {
         }
     }
 
-    fn after_commit(&self, f: AfterCommit) {
-        lock(&self.after_commit).push(f);
+    fn defer(&self, deferred: Deferred) {
+        lock(&self.deferred).push(deferred);
+    }
+
+    /// Take back what was queued since `mark`: the rollback work runs, the commit work
+    /// is dropped.
+    fn discard_since(&self, mark: usize) {
+        let taken: Vec<Deferred> = {
+            let mut queue = lock(&self.deferred);
+            let at = mark.min(queue.len());
+            queue.split_off(at)
+        };
+        for deferred in taken {
+            deferred.rolled_back();
+        }
     }
 }
 
@@ -724,6 +798,13 @@ impl Transaction<'_> {
         self.core.begin_savepoint().await
     }
 
+    /// Open a savepoint under a name (Rails `create_savepoint("first")`). The guard's
+    /// [`Savepoint::rollback_to`] goes back to it and keeps it open, and
+    /// [`Savepoint::release`] ends it.
+    pub async fn savepoint(&self, name: &'static str) -> Result<Savepoint<'_>> {
+        self.core.begin_named(name).await
+    }
+
     /// Make the transaction block roll back while still returning its `Ok` value.
     pub fn set_rollback_only(&self) {
         self.core.rollback_only.store(true, Ordering::Relaxed);
@@ -731,7 +812,18 @@ impl Transaction<'_> {
 
     /// Run `f` after a successful commit.
     pub fn after_commit<F: FnOnce() + Send + 'static>(&self, f: F) {
-        self.core.after_commit(Box::new(f));
+        self.core.defer(Deferred {
+            on_commit: Some(Box::new(f)),
+            on_rollback: None,
+        });
+    }
+
+    /// Run `f` after the transaction rolled back, or failed to commit.
+    pub fn after_rollback<F: FnOnce() + Send + 'static>(&self, f: F) {
+        self.core.defer(Deferred {
+            on_commit: None,
+            on_rollback: Some(Box::new(f)),
+        });
     }
 
     /// Run `f` in a savepoint of this transaction: a transaction block inside a
@@ -763,7 +855,7 @@ impl Transaction<'_> {
         let TxCore {
             tx,
             pending,
-            after_commit,
+            deferred,
             open,
             dialect,
             ..
@@ -773,26 +865,45 @@ impl Transaction<'_> {
             Ok(queued) => queued,
             Err(poisoned) => poisoned.into_inner(),
         };
+        let deferred = match deferred.into_inner() {
+            Ok(deferred) => deferred,
+            Err(poisoned) => poisoned.into_inner(),
+        };
+        let mut sent = Ok(());
         for sql in queued {
             let statement = bare(sql);
             let traced = open.hooks.start(&statement, dialect);
-            instrument::executed(traced, tx.execute(statement).await)?;
+            if let Err(e) = instrument::executed(traced, tx.execute(statement).await) {
+                sent = Err(e);
+                break;
+            }
         }
-        open.close("COMMIT", tx.commit()).await?;
-        let callbacks = match after_commit.into_inner() {
-            Ok(callbacks) => callbacks,
-            Err(poisoned) => poisoned.into_inner(),
+        let outcome = match sent {
+            Ok(()) => open.close("COMMIT", tx.commit()).await,
+            Err(e) => {
+                open.close("ROLLBACK", tx.rollback()).await.ok();
+                Err(e)
+            }
         };
-        for callback in callbacks {
-            callback();
+        match outcome {
+            Ok(()) => deferred.into_iter().for_each(Deferred::committed),
+            Err(_) => deferred.into_iter().for_each(Deferred::rolled_back),
         }
-        Ok(())
+        outcome
     }
 
-    /// Roll back.
+    /// Roll back. What the writes queued for a rollback runs after the `ROLLBACK`.
     pub async fn rollback(self) -> Result<()> {
-        let TxCore { tx, open, .. } = self.core;
-        open.close("ROLLBACK", tx.into_inner().rollback()).await
+        let TxCore {
+            tx, open, deferred, ..
+        } = self.core;
+        let outcome = open.close("ROLLBACK", tx.into_inner().rollback()).await;
+        let deferred = match deferred.into_inner() {
+            Ok(deferred) => deferred,
+            Err(poisoned) => poisoned.into_inner(),
+        };
+        deferred.into_iter().for_each(Deferred::rolled_back);
+        outcome
     }
 
     /// Commit, or roll back when `set_rollback_only` was called.
@@ -819,6 +930,9 @@ impl Executor for Transaction<'_> {
     fn __execute(&self, statement: Statement) -> impl Future<Output = Result<u64>> + Send {
         async move { self.core.execute(statement).await }
     }
+    fn __defer(&self, deferred: Deferred) {
+        self.core.defer(deferred);
+    }
 }
 impl InTransaction for Transaction<'_> {}
 impl Primary for Transaction<'_> {}
@@ -839,6 +953,29 @@ impl Savepoint<'_> {
     /// Open a nested savepoint and return its guard.
     pub async fn begin_savepoint(&self) -> Result<Savepoint<'_>> {
         self.core.begin_savepoint().await
+    }
+
+    /// Open a nested savepoint under a name, see [`Transaction::savepoint`].
+    pub async fn savepoint(&self, name: &'static str) -> Result<Savepoint<'_>> {
+        self.core.begin_named(name).await
+    }
+
+    /// `ROLLBACK TO SAVEPOINT`: undo what was written since this savepoint opened and
+    /// keep it open (Rails `rollback_to_savepoint`), so the block can try again and
+    /// still `release` it. The `after_commit` callbacks of the undone writes are
+    /// dropped and their `after_rollback` callbacks run.
+    pub async fn rollback_to(&self) -> Result<()> {
+        let back = format!("ROLLBACK TO SAVEPOINT {}", self.name);
+        self.core.execute(bare(back)).await?;
+        self.discard_callbacks();
+        Ok(())
+    }
+
+    /// `RELEASE SAVEPOINT` (Rails `release_savepoint`): what was written since stays,
+    /// as part of the enclosing transaction. The guard is consumed, so releasing twice
+    /// does not compile. The same as [`Savepoint::commit`].
+    pub async fn release(self) -> Result<()> {
+        self.commit().await
     }
 
     /// Make the savepoint block roll back while still returning its `Ok` value.
@@ -867,12 +1004,24 @@ impl Savepoint<'_> {
     /// Run `f` after the enclosing transaction commits. The callback is dropped when
     /// this savepoint, or one around it, rolls back.
     pub fn after_commit<F: FnOnce() + Send + 'static>(&self, f: F) {
-        self.core.after_commit(Box::new(f));
+        self.core.defer(Deferred {
+            on_commit: Some(Box::new(f)),
+            on_rollback: None,
+        });
     }
 
-    /// Forget the callbacks registered since this savepoint opened.
+    /// Run `f` when this savepoint, or the transaction around it, rolls back.
+    pub fn after_rollback<F: FnOnce() + Send + 'static>(&self, f: F) {
+        self.core.defer(Deferred {
+            on_commit: None,
+            on_rollback: Some(Box::new(f)),
+        });
+    }
+
+    /// Take back what was queued since this savepoint opened: the commit callbacks
+    /// are dropped, the rollback callbacks run.
     fn discard_callbacks(&self) {
-        lock(&self.core.after_commit).truncate(self.mark);
+        self.core.discard_since(self.mark);
     }
 
     /// `RELEASE SAVEPOINT`. After `set_rollback_only` this rolls back instead and
@@ -934,6 +1083,9 @@ impl Executor for Savepoint<'_> {
     }
     fn __execute(&self, statement: Statement) -> impl Future<Output = Result<u64>> + Send {
         async move { self.core.execute(statement).await }
+    }
+    fn __defer(&self, deferred: Deferred) {
+        self.core.defer(deferred);
     }
 }
 impl InTransaction for Savepoint<'_> {}

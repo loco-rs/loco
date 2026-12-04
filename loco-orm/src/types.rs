@@ -206,6 +206,9 @@ pub trait SqlType: Clone + Send + Sync + 'static {
     /// Read a value at a column position; `None` for SQL NULL.
     #[doc(hidden)]
     fn decode(row: &Row, index: usize) -> Result<Option<Self>>;
+    /// The value a bind of this type carries; `None` for NULL or another type.
+    #[doc(hidden)]
+    fn from_bind(bind: &Bind) -> Option<Self>;
 }
 
 macro_rules! simple_sql_type {
@@ -217,6 +220,12 @@ macro_rules! simple_sql_type {
             }
             fn decode(row: &Row, index: usize) -> Result<Option<Self>> {
                 row.$getter(index)
+            }
+            fn from_bind(bind: &Bind) -> Option<Self> {
+                match bind {
+                    Bind::$variant(value) => Some(value.clone()),
+                    _ => None,
+                }
             }
         }
     };
@@ -291,6 +300,12 @@ impl<T: ArrayItem> SqlType for Vec<T> {
     fn decode(row: &Row, index: usize) -> Result<Option<Self>> {
         T::decode_array(row, index)
     }
+    fn from_bind(bind: &Bind) -> Option<Self> {
+        match bind {
+            Bind::Array(_, items) => items.iter().map(T::from_bind).collect(),
+            _ => None,
+        }
+    }
 }
 
 impl SqlType for Timestamp {
@@ -300,6 +315,12 @@ impl SqlType for Timestamp {
     }
     fn decode(row: &Row, index: usize) -> Result<Option<Self>> {
         row.get_timestamp(index)
+    }
+    fn from_bind(bind: &Bind) -> Option<Self> {
+        match bind {
+            Bind::Timestamp(value) => Some(*value),
+            _ => None,
+        }
     }
 }
 
@@ -397,6 +418,9 @@ impl<M: 'static, K: SqlType> SqlType for Id<M, K> {
     fn decode(row: &Row, index: usize) -> Result<Option<Self>> {
         Ok(K::decode(row, index)?.map(Self::new))
     }
+    fn from_bind(bind: &Bind) -> Option<Self> {
+        K::from_bind(bind).map(Self::new)
+    }
 }
 
 /// A JSON column holding a typed document.
@@ -420,6 +444,12 @@ where
             Some(value) => serde_json::from_value(value)
                 .map(|v| Some(Self(v)))
                 .map_err(|e| Error::decode(index, e.to_string())),
+        }
+    }
+    fn from_bind(bind: &Bind) -> Option<Self> {
+        match bind {
+            Bind::Json(value) => serde_json::from_value(value.clone()).ok().map(Self),
+            _ => None,
         }
     }
 }
