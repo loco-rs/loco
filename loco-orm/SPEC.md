@@ -1573,7 +1573,13 @@ only: a one-statement write sends no `BEGIN` (D87).
   delete subtracts 1, a change of `post_id` moves 1 — each as
   `SET comments_count = comments_count ± 1` (never read-modify-write). `update_all`,
   `delete_all` and bulk inserts do not maintain it.
-- `touch`: sets the parent's `updated_at` to the same clock reading.
+- `touch` (a bare flag on `belongs_to`): a create, an update that changes a column, or a delete
+  of the child sets the parent's `updated_at` to the clock (and moves its `#[lock_version]`
+  up by one, as `touch` does), in the same transaction as the write. An update that moves the
+  foreign key touches the old parent too. A changeset with no change, a `NULL` key, a parent
+  without `updated_at` and a parent that is gone send nothing and fail nothing. `update_all`,
+  `delete_all`, bulk inserts and `touch` itself do not touch parents (D88). Rails'
+  `no_touching` block has no counterpart: it is ambient state (gap, D88).
 - `dependent = restrict`: `Error::ForeignKeyViolation` before any delete if a
   dependent row exists.
 - `dependent = delete` is one `DELETE … WHERE fk = key` (Rails `:delete_all`): the

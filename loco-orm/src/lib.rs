@@ -105,7 +105,8 @@ pub mod __private {
     };
     pub use crate::upsert::{Bulk, Single, Upsert};
     pub use crate::write::{
-        insert, insert_only, Changes, InsertMany, ManyRows, NewRow, OneRow, Set, Unset,
+        insert, insert_only, touch_parent, Changes, InsertMany, ManyRows, NewRow, OneRow, Set,
+        Unset,
     };
     pub use std::future::Future;
 }

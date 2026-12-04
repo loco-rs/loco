@@ -503,6 +503,29 @@ pub struct Gadget {
 }
 ```
 
+#### Touching the parent
+
+`#[belongs_to(post: Post, touch)]` moves the parent's `updated_at` whenever a comment is
+created, changed or deleted (Rails `belongs_to :post, touch: true`). The comment's write
+becomes more than one statement, so it needs a transaction or the pool, which opens one for
+it; a `Connection` is refused at compile time (see `tests/w2c_touch.rs`):
+
+```rust,ignore
+#[model(table = "w2c_comments")]
+#[belongs_to(post: Post, touch)]
+pub struct Comment {
+    pub id: Id<Comment>,
+    pub post_id: Id<Post>,
+    pub body: String,
+}
+
+let comment = Comment::new().post_id(post.id).body("hi").create(db).await?; // post touched
+comment.delete(db).await?;                                                  // touched again
+```
+
+There is no `no_touching` block, since it would be ambient state: write the child with a
+plain `update_all` when the parent must stay as it is.
+
 #### Upsert
 
 `upsert` inserts a row, or does something else when it collides with a unique key.

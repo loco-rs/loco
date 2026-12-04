@@ -142,8 +142,47 @@ where
     let statement = crate::render::insert(&ast, db.dialect())?;
     let rows = db.__fetch(statement).await?;
     let record = decode_returned::<M>(&rows)?;
+    if M::TOUCHES {
+        record.__touch_parents(None, db).await?;
+    }
     settle::<M, E>(&record, Op::Create, db).await?;
     Ok(record)
+}
+
+/// `UPDATE parent SET updated_at = now WHERE key` for a `belongs_to(.., touch)` (and the
+/// parent's lock version up by one: Rails' `touch` moves it). The parent the record
+/// pointed at before an update is touched too when the key moved. A parent without
+/// `updated_at` or a key of `NULL` sends nothing; a parent that is gone is unexceptional.
+#[doc(hidden)]
+pub async fn touch_parent<P, E>(new: Option<P::Key>, old: Option<P::Key>, db: &E) -> Result<()>
+where
+    P: Keyed,
+    E: Executor,
+{
+    let Some(updated_at) = P::UPDATED_AT else {
+        return Ok(());
+    };
+    let now = db.now();
+    let moved = old.filter(|old| new.as_ref() != Some(old));
+    for key in new.into_iter().chain(moved) {
+        let mut sets = vec![(updated_at, Node::Bind(stamp_bind::<P>(updated_at, now)))];
+        if let Some(lock) = P::LOCK_VERSION {
+            let wide = P::COLUMNS
+                .iter()
+                .any(|c| c.name == lock && c.logical == LogicalType::BigInt);
+            let current = if wide { Bind::I64(0) } else { Bind::I32(0) };
+            sets.push((lock, bumped::<P>(lock, &current)));
+        }
+        let ast = UpdateAst {
+            table: P::TABLE,
+            sets,
+            filter: Some(key_filter::<P>(&key)),
+            returning: Vec::new(),
+        };
+        db.__execute(crate::render::update(&ast, db.dialect())?)
+            .await?;
+    }
+    Ok(())
 }
 
 /// After a write's statement: the model's `after_write`, then what it wants done when the
@@ -502,6 +541,9 @@ impl<M: Keyed + Writable> Changes<M, OneRow> {
             None if M::LOCK_VERSION.is_some() => return Err(stale(&record)),
             _ => decode_returned::<M>(&rows)?,
         };
+        if M::TOUCHES {
+            stored.__touch_parents(Some(&record), db).await?;
+        }
         settle::<M, E>(&stored, Op::Update, db).await?;
         Ok(stored)
     }
@@ -669,7 +711,12 @@ async fn delete_in<M: Keyed, E: Executor>(record: &M, db: &E) -> Result<()> {
     match db.__execute(statement).await? {
         0 if M::LOCK_VERSION.is_some() => Err(stale(record)),
         0 => Err(Error::NotFound { model: M::NAME }),
-        _ => settle::<M, E>(record, Op::Delete, db).await,
+        _ => {
+            if M::TOUCHES {
+                record.__touch_parents(None, db).await?;
+            }
+            settle::<M, E>(record, Op::Delete, db).await
+        }
     }
 }
 

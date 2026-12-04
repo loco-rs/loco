@@ -81,6 +81,22 @@ pub trait Model: Clone + Debug + Send + Sync + Sized + 'static {
     #[doc(hidden)]
     fn __after_rollback(&self, _op: Op) {}
 
+    /// Whether a `belongs_to(.., touch)` relation moves a parent's `updated_at` when this
+    /// model is written (SPEC §6.6).
+    #[doc(hidden)]
+    const TOUCHES: bool = false;
+
+    /// Touch the parents of the `touch` relations: this record's, and `old`'s when it
+    /// pointed elsewhere before an update.
+    #[doc(hidden)]
+    fn __touch_parents<E: Executor>(
+        &self,
+        _old: Option<&Self>,
+        _db: &E,
+    ) -> impl Future<Output = Result<()>> + Send {
+        async { Ok(()) }
+    }
+
     /// The record together with the relations `L` loaded (SPEC §5.3).
     type Loaded<L: LoadSet<Self>>: Clone + Debug + Send + Sync + 'static;
 
