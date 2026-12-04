@@ -97,6 +97,36 @@ pub trait Model: Clone + Debug + Send + Sync + Sized + 'static {
         async { Ok(()) }
     }
 
+    /// Whether a `belongs_to(.., counter_cache = field)` relation keeps a count on a parent
+    /// (SPEC §6.6).
+    #[doc(hidden)]
+    const COUNTS: bool = false;
+
+    /// Move the counters of the parents: `delta` 1 for a create, -1 for a delete, 0 for an
+    /// update (then `old` is the record before it).
+    #[doc(hidden)]
+    fn __count_parents<E: Executor>(
+        &self,
+        _old: Option<&Self>,
+        _delta: i8,
+        _db: &E,
+    ) -> impl Future<Output = Result<()>> + Send {
+        async { Ok(()) }
+    }
+
+    /// Whether a `has_many`/`has_one` relation has a `dependent` option (SPEC §6.6).
+    #[doc(hidden)]
+    const DEPENDENTS: bool = false;
+
+    /// Run the `dependent` options of the relations, before the record's own `DELETE`.
+    #[doc(hidden)]
+    fn __dependents<E: Executor>(
+        &self,
+        _db: &E,
+    ) -> impl Future<Output = Result<()>> + Send {
+        async { Ok(()) }
+    }
+
     /// The record together with the relations `L` loaded (SPEC §5.3).
     type Loaded<L: LoadSet<Self>>: Clone + Debug + Send + Sync + 'static;
 
@@ -474,6 +504,14 @@ pub trait Morph: Copy + Send + Sync + 'static {
     const ID_COLUMN: &'static str;
 }
 
+/// A `#[morph_to]` reference that can point at `T`: the type string it stores for `T`,
+/// and the key it holds when it does.
+#[doc(hidden)]
+pub trait MorphTo<T: Keyed>: Morph {
+    /// The text stored in the type column for `T`.
+    const STORED: &'static str;
+}
+
 /// A row a finder returns: a model, or a model with loaded relations.
 #[doc(hidden)]
 pub trait FoundRow {
@@ -552,13 +590,7 @@ pub trait Record: Keyed {
         R: Relation<Source = Self>,
     {
         match R::source_key(self) {
-            Some(key) => {
-                let query = Query::<R::Target>::new();
-                query.filter_node(
-                    Node::column(<R::Target as Model>::TABLE, R::TARGET_COLUMN)
-                        .binary(crate::ast::BinOp::Eq, Node::Bind(key.to_bind())),
-                )
-            }
+            Some(key) => crate::query::related_query::<R>(&key),
             None => Query::<R::Target>::new().none(),
         }
     }

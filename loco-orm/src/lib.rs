@@ -91,11 +91,12 @@ pub mod __private {
         Comparand, Compare, Cond, Expr, Fragment, IntoExpr, Operand, Present, Value,
     };
     pub use crate::load::{
-        load_by_keys, Cardinality, Here, Include, KeyField, Load, LoadSet, Many, One, OptionalOne,
-        Preload, Relation, SameSet, There, With,
+        check_single, check_through, check_through_morph, counter_column, hops_of, load_by_keys,
+        morph_hop, morph_source_hop, Cardinality, Here, Hop, Include, KeyField, Load, LoadSet,
+        Many, One, OptionalOne, Preload, Relation, SameSet, SingleCard, There, With,
     };
     pub use crate::model::{
-        Column, ColumnInfo, Draft, FoundRow, Hooks, Keyed, Model, Morph, Op, Writable,
+        Column, ColumnInfo, Draft, FoundRow, Hooks, Keyed, Model, Morph, MorphTo, Op, Writable,
     };
     pub use crate::query::Shaped;
     pub use crate::scope::{End, ScopeKey, Within, H, Q0, Q1, Q2, Q3};
@@ -105,7 +106,7 @@ pub mod __private {
     };
     pub use crate::upsert::{Bulk, Single, Upsert};
     pub use crate::write::{
-        insert, insert_only, touch_parent, Changes, InsertMany, ManyRows, NewRow, OneRow, Set,
+        count_parent, insert, insert_only, run_dependent, touch_parent, Changes, Dependent, InsertMany, ManyRows, NewRow, OneRow, Set,
         Unset,
     };
     pub use std::future::Future;

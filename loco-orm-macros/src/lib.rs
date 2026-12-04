@@ -72,6 +72,20 @@ fn snake_case(name: &str) -> String {
 }
 
 /// The fixed inflector of SPEC §2.1, applied to the last word.
+/// The name a `has_many … through` looks for on the join model when `source` is not
+/// written: the relation's name, singular (`tags` reads `tag`).
+fn singular(name: &str) -> String {
+    if let Some(stem) = name.strip_suffix("ies") {
+        format!("{stem}y")
+    } else if let Some(stem) = name.strip_suffix("ses") {
+        format!("{stem}s")
+    } else if let Some(stem) = name.strip_suffix('s') {
+        stem.to_owned()
+    } else {
+        name.to_owned()
+    }
+}
+
 fn pluralize(snake: &str) -> String {
     let (head, last) = snake
         .rfind('_')
@@ -305,6 +319,18 @@ struct RelationDecl {
     foreign_key: Option<Ident>,
     /// `touch`: the parent's `updated_at` moves when this record is written (SPEC §6.6).
     touch: bool,
+    /// `through = relation`: a relation of this model that leads to the join model (§5.1).
+    through: Option<Ident>,
+    /// `source = relation`: the join model's relation that reaches the target.
+    source: Option<Ident>,
+    /// `source_type = Model`: the model a polymorphic `source` is read as.
+    source_type: Option<Type>,
+    /// `as = field`: the target's `#[morph_to]` field that points back here (§5.5).
+    morph_as: Option<Ident>,
+    /// `dependent = delete | delete_all | nullify | restrict` (§6.6).
+    dependent: Option<Ident>,
+    /// `counter_cache = field`: the parent's count column (§6.6).
+    counter_cache: Option<Ident>,
 }
 
 struct RelationBody {
@@ -342,44 +368,140 @@ impl Parse for RelationBody {
     }
 }
 
+fn option_ident(key: &Ident, value: Expr) -> Result<Ident> {
+    match value {
+        Expr::Path(path) if path.path.get_ident().is_some() => {
+            Ok(path.path.get_ident().cloned().unwrap_or_else(|| key.clone()))
+        }
+        other => Err(Error::new(
+            other.span(),
+            format!("`{key}` takes a name: write `{key} = name`"),
+        )),
+    }
+}
+
 fn parse_relation(attr: &Attribute, kind: RelationKind) -> Result<RelationDecl> {
     let body: RelationBody = attr.parse_args()?;
-    let mut foreign_key = None;
-    let mut touch = false;
+    let mut decl = RelationDecl {
+        kind,
+        name: body.name,
+        target: body.target,
+        foreign_key: None,
+        touch: false,
+        through: None,
+        source: None,
+        source_type: None,
+        morph_as: None,
+        dependent: None,
+        counter_cache: None,
+    };
+    let has = kind != RelationKind::BelongsTo;
     for (key, value) in body.options {
-        if key == "touch" && kind == RelationKind::BelongsTo {
-            match value {
+        let name = key.to_string();
+        match name.as_str() {
+            "touch" if kind == RelationKind::BelongsTo => match value {
                 Expr::Lit(syn::ExprLit {
                     lit: syn::Lit::Bool(flag),
                     ..
-                }) => touch = flag.value,
+                }) => decl.touch = flag.value,
                 other => return Err(Error::new(other.span(), "`touch` is a flag: write `touch`")),
-            }
-        } else if key == "foreign_key" {
-            match value {
+            },
+            "foreign_key" => match value {
                 Expr::Path(path) if path.path.get_ident().is_some() => {
-                    foreign_key = path.path.get_ident().cloned();
+                    decl.foreign_key = path.path.get_ident().cloned();
                 }
                 other => {
                     return Err(Error::new(other.span(), "expected a field name"));
                 }
+            },
+            "through" if has => decl.through = Some(option_ident(&key, value)?),
+            "source" if has => decl.source = Some(option_ident(&key, value)?),
+            "source_type" if has => match value {
+                Expr::Path(path) => {
+                    decl.source_type = Some(Type::Path(syn::TypePath {
+                        qself: path.qself,
+                        path: path.path,
+                    }));
+                }
+                other => return Err(Error::new(other.span(), "expected a model type")),
+            },
+            "as" if has => decl.morph_as = Some(option_ident(&key, value)?),
+            "dependent" if has => {
+                let how = option_ident(&key, value)?;
+                if !["delete", "delete_all", "nullify", "restrict"].contains(&how.to_string().as_str()) {
+                    return Err(Error::new(
+                        how.span(),
+                        "`dependent` is `delete` (each row through its own delete), `delete_all` \
+                         (one DELETE), `nullify` or `restrict`",
+                    ));
+                }
+                decl.dependent = Some(how);
             }
-        } else {
-            // TODO(spec §5.1): through, source, source_type, as, dependent, inverse_of,
-            // counter_cache, touch, optional.
-            return Err(Error::new(
-                key.span(),
-                format!("relation option `{key}` is not supported yet"),
-            ));
+            "counter_cache" if kind == RelationKind::BelongsTo => {
+                decl.counter_cache = Some(option_ident(&key, value)?);
+            }
+            "inverse_of" | "inverse" => {
+                return Err(Error::new(
+                    key.span(),
+                    "`inverse_of` has no counterpart: it saves the query a lazy `child.parent` \
+                     would send and shares one in-memory parent, and loco-orm has neither. \
+                     Load the other side with `.with(..)`; it is one statement for all rows",
+                ));
+            }
+            "polymorphic" => {
+                return Err(Error::new(
+                    key.span(),
+                    "a polymorphic reference is a field: write `#[morph_to(A, B)]` on it (§5.5)",
+                ));
+            }
+            _ => {
+                return Err(Error::new(
+                    key.span(),
+                    format!("relation option `{key}` is not supported here (SPEC §5.1)"),
+                ));
+            }
         }
     }
-    Ok(RelationDecl {
-        kind,
-        name: body.name,
-        target: body.target,
-        foreign_key,
-        touch,
-    })
+    if decl.through.is_some() {
+        for (set, what) in [
+            (decl.foreign_key.is_some(), "foreign_key"),
+            (decl.morph_as.is_some(), "as"),
+            (decl.dependent.is_some(), "dependent"),
+        ] {
+            if set {
+                return Err(Error::new(
+                    decl.name.span(),
+                    format!("`{what}` does not combine with `through`: put it on the relation `through` names"),
+                ));
+            }
+        }
+    } else if decl.source.is_some() || decl.source_type.is_some() {
+        return Err(Error::new(
+            decl.name.span(),
+            "`source` and `source_type` go with `through`",
+        ));
+    }
+    if decl.morph_as.is_some() && decl.foreign_key.is_some() {
+        return Err(Error::new(
+            decl.name.span(),
+            "`as` names the polymorphic field, which fixes both columns; drop `foreign_key`",
+        ));
+    }
+    if decl.morph_as.is_some()
+        && decl.dependent.as_ref().is_some_and(|d| d == "nullify")
+    {
+        return Err(Error::new(
+            decl.name.span(),
+            "`dependent = nullify` cannot clear a polymorphic reference (its columns are not nullable)",
+        ));
+    }
+    if decl.through.is_some() && kind == RelationKind::HasOne && decl.source_type.is_some() {
+        return Err(Error::new(
+            decl.name.span(),
+            "`source_type` belongs to `has_many … through`",
+        ));
+    }
+    Ok(decl)
 }
 
 struct MorphTarget {
@@ -1074,7 +1196,90 @@ impl<'a> Generator<'a> {
                 }
             })
             .collect::<Vec<_>>();
-        let write_kind = if self.hooks || !touching.is_empty() {
+        let counting = self
+            .relations
+            .iter()
+            .filter_map(|relation| {
+                let column = relation.counter_cache.as_ref()?;
+                let fk = relation
+                    .foreign_key
+                    .clone()
+                    .unwrap_or_else(|| format_ident!("{}_id", relation.name));
+                let target = &relation.target;
+                Some(quote! {
+                    {
+                        let __column = #p::counter_column::<#target, _>(<#target>::#column);
+                        let __new = #p::KeyField::<<#target as #p::Keyed>::Key>::key_option(&self.#fk);
+                        match (__delta, __old) {
+                            (0, ::core::option::Option::Some(__old)) => {
+                                let __was = #p::KeyField::<<#target as #p::Keyed>::Key>::key_option(&__old.#fk);
+                                if __was != __new {
+                                    #p::count_parent::<#target, _>(__column, __was, -1, db).await?;
+                                    #p::count_parent::<#target, _>(__column, __new, 1, db).await?;
+                                }
+                            }
+                            (0, ::core::option::Option::None) => {}
+                            (__sign, _) => {
+                                #p::count_parent::<#target, _>(__column, __new, i64::from(__sign), db).await?;
+                            }
+                        }
+                    }
+                })
+            })
+            .collect::<Vec<_>>();
+        let dependents = self
+            .relations
+            .iter()
+            .filter_map(|relation| {
+                let how = relation.dependent.as_ref()?;
+                let variant = match how.to_string().as_str() {
+                    "delete" => quote!(Delete),
+                    "delete_all" => quote!(DeleteAll),
+                    "nullify" => quote!(Nullify),
+                    _ => quote!(Restrict),
+                };
+                let module = &self.module;
+                let name = &relation.name;
+                Some(quote! {
+                    #p::run_dependent::<#module::#name, E>(#p::Dependent::#variant, self, db).await?;
+                })
+            })
+            .collect::<Vec<_>>();
+        let counts = (!counting.is_empty()).then(|| {
+            quote! {
+                const COUNTS: bool = true;
+                fn __count_parents<E: #p::Executor>(
+                    &self,
+                    __old: ::core::option::Option<&Self>,
+                    __delta: i8,
+                    db: &E,
+                ) -> impl #p::Future<Output = #p::Result<()>> + ::core::marker::Send {
+                    async move {
+                        #(#counting)*
+                        ::core::result::Result::Ok(())
+                    }
+                }
+            }
+        });
+        let depends = (!dependents.is_empty()).then(|| {
+            quote! {
+                const DEPENDENTS: bool = true;
+                fn __dependents<E: #p::Executor>(
+                    &self,
+                    db: &E,
+                ) -> impl #p::Future<Output = #p::Result<()>> + ::core::marker::Send {
+                    async move {
+                        #(#dependents)*
+                        ::core::result::Result::Ok(())
+                    }
+                }
+            }
+        });
+        let write_kind = if self.hooks
+            || !touching.is_empty()
+            || !counting.is_empty()
+            || !dependents.is_empty()
+        {
             quote!(#p::MultiStatement)
         } else {
             quote!(#p::SingleStatement)
@@ -1155,6 +1360,8 @@ impl<'a> Generator<'a> {
                 type Write = #write_kind;
                 #hooked
                 #touches
+                #counts
+                #depends
                 type Loaded<L: #p::LoadSet<Self>> = #loaded<L>;
                 type Changes<T> = #changes<T>;
 
@@ -1351,12 +1558,58 @@ impl<'a> Generator<'a> {
             }
         }
 
+        let mut checks: Vec<Tokens> = Vec::new();
         for relation in self.relations {
             let name = &relation.name;
             let target = &relation.target;
             let relation_name = name.to_string();
             decoys.push(quote! { pub enum #name {} });
-            let (card, key, source_column, target_column, source_key, target_key) =
+            let (card, key, hops, source_key) = if let Some(through) = &relation.through {
+                let hop_card = if relation.kind == RelationKind::HasMany {
+                    quote!(#p::Many)
+                } else {
+                    quote!(#p::OptionalOne)
+                };
+                let source_name = relation
+                    .source
+                    .clone()
+                    .unwrap_or_else(|| match relation.kind {
+                        RelationKind::HasMany => format_ident!("{}", singular(&name.unraw().to_string())),
+                        _ => name.clone(),
+                    });
+                let through_ty = quote!(<#through as #p::Relation>);
+                let via = quote!(<#through_ty::Target>::#source_name);
+                let (last, check) = if let Some(source_type) = &relation.source_type {
+                    (
+                        quote!(#p::morph_source_hop::<#source_type, _>(#via)),
+                        quote!(#p::check_through_morph::<#target, _, _>(#through, #via);),
+                    )
+                } else {
+                    let single = (relation.kind == RelationKind::HasOne).then(|| {
+                        quote! { #p::check_single(#through); #p::check_single(#via); }
+                    });
+                    (
+                        quote!(#p::hops_of(#via)),
+                        quote!(#p::check_through::<#target, _, _>(#through, #via); #single),
+                    )
+                };
+                let last = if relation.source_type.is_some() {
+                    quote!(__hops.push(#last);)
+                } else {
+                    quote!(__hops.extend(#last);)
+                };
+                checks.push(check);
+                (
+                    hop_card,
+                    quote!(#through_ty::Key),
+                    quote! {
+                        let mut __hops = #through_ty::hops();
+                        #last
+                        __hops
+                    },
+                    quote!(#through_ty::source_key(__source)),
+                )
+            } else {
                 match relation.kind {
                     RelationKind::BelongsTo => {
                         let fk = relation
@@ -1378,34 +1631,54 @@ impl<'a> Generator<'a> {
                         (
                             card,
                             quote!(<#target as #p::Keyed>::Key),
-                            quote!(#column),
-                            quote!(<#target as #p::Keyed>::KEY_COLUMN),
+                            quote! {
+                                ::std::vec![#p::Hop {
+                                    from_table: <#model as #p::Model>::TABLE,
+                                    from_col: #column,
+                                    to_table: <#target as #p::Model>::TABLE,
+                                    to_col: <#target as #p::Keyed>::KEY_COLUMN,
+                                    extra: ::core::option::Option::None,
+                                }]
+                            },
                             quote!(#p::KeyField::<Self::Key>::key_option(&__source.#fk)),
-                            quote!(::core::option::Option::Some(#p::Keyed::key(__target))),
                         )
                     }
                     RelationKind::HasMany | RelationKind::HasOne => {
-                        let fk = relation
-                            .foreign_key
-                            .clone()
-                            .unwrap_or_else(|| format_ident!("{}_id", self.module));
-                        // TODO(spec §2.3): a renamed foreign-key column on the target.
-                        let column = fk.unraw().to_string();
                         let card = if relation.kind == RelationKind::HasMany {
                             quote!(#p::Many)
                         } else {
                             quote!(#p::OptionalOne)
                         };
+                        let hops = if let Some(field) = &relation.morph_as {
+                            quote! {
+                                ::std::vec![#p::morph_hop::<#model, _>(<#target>::#field)]
+                            }
+                        } else {
+                            let fk = relation
+                                .foreign_key
+                                .clone()
+                                .unwrap_or_else(|| format_ident!("{}_id", self.module));
+                            // TODO(spec §2.3): a renamed foreign-key column on the target.
+                            let column = fk.unraw().to_string();
+                            quote! {
+                                ::std::vec![#p::Hop {
+                                    from_table: <#model as #p::Model>::TABLE,
+                                    from_col: <#model as #p::Keyed>::KEY_COLUMN,
+                                    to_table: <#target as #p::Model>::TABLE,
+                                    to_col: #column,
+                                    extra: ::core::option::Option::None,
+                                }]
+                            }
+                        };
                         (
                             card,
                             quote!(<#model as #p::Keyed>::Key),
-                            quote!(<#model as #p::Keyed>::KEY_COLUMN),
-                            quote!(#column),
+                            hops,
                             quote!(::core::option::Option::Some(#p::Keyed::key(__source))),
-                            quote!(#p::KeyField::<Self::Key>::key_option(&__target.#fk)),
                         )
                     }
-                };
+                }
+            };
             items.push(quote! {
                 #[derive(Clone, Copy, Debug)]
                 pub struct #name;
@@ -1415,13 +1688,11 @@ impl<'a> Generator<'a> {
                     type Card = #card;
                     type Key = #key;
                     const NAME: &'static str = #relation_name;
-                    const SOURCE_COLUMN: &'static str = #source_column;
-                    const TARGET_COLUMN: &'static str = #target_column;
+                    fn hops() -> ::std::vec::Vec<#p::Hop> {
+                        #hops
+                    }
                     fn source_key(__source: &#model) -> ::core::option::Option<Self::Key> {
                         #source_key
-                    }
-                    fn target_key(__target: &#target) -> ::core::option::Option<Self::Key> {
-                        #target_key
                     }
                 }
             });
@@ -1451,6 +1722,12 @@ impl<'a> Generator<'a> {
                 }
 
                 #(#items)*
+
+                // `through` and `source` must lead where the declaration says.
+                #[allow(dead_code)]
+                fn __check_relations() {
+                    #(#checks)*
+                }
             }
         })
     }
@@ -1539,6 +1816,14 @@ impl<'a> Generator<'a> {
                 }
             }
         });
+        let morph_to_impls = morph.targets.iter().map(|target| {
+            let ty = &target.ty;
+            quote! {
+                impl #p::MorphTo<#ty> for #ident {
+                    const STORED: &'static str = <#ty as #target_trait>::STORED;
+                }
+            }
+        });
         let eq_arms = morph.targets.iter().map(|target| {
             let variant = &target.variant;
             let stored = &target.stored;
@@ -1595,6 +1880,8 @@ impl<'a> Generator<'a> {
                 const STORED: &'static str;
             }
             #(#target_impls)*
+
+            #(#morph_to_impls)*
 
             impl #p::Morph for #ident {
                 type Model = #model;

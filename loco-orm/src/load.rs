@@ -11,13 +11,13 @@ use std::future::Future;
 use std::hash::Hash;
 use std::marker::PhantomData;
 
-use crate::ast::{BinOp, Node, OrderAst, SelectAst};
+use crate::ast::{BinOp, JoinAst, Node, OrderAst, SelectAst};
 use crate::error::{Error, Result};
 use crate::exec::Executor;
 use crate::expr::{Cond, IntoCond, IntoOrder};
-use crate::model::{Keyed, Model};
+use crate::model::{Keyed, Model, MorphTo};
 use crate::query::{fetch_models, model_columns};
-use crate::types::SqlType;
+use crate::types::{Bind, SqlType};
 
 /// How many target rows a relation reaches from one source row.
 #[doc(hidden)]
@@ -71,6 +71,90 @@ impl Cardinality for Many {
     }
 }
 
+/// One link of a relation: `to_table.to_col = from_table.from_col`, and when `extra` is
+/// set `extra.0.extra.1 = 'extra.2'` too (the type column of a polymorphic link, SPEC §5.5).
+#[doc(hidden)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Hop {
+    /// The table the link starts from.
+    pub from_table: &'static str,
+    /// The column read on it.
+    pub from_col: &'static str,
+    /// The table the link reaches.
+    pub to_table: &'static str,
+    /// The column compared on it.
+    pub to_col: &'static str,
+    /// `(table, type column, stored type)`.
+    pub extra: Option<(&'static str, &'static str, &'static str)>,
+}
+
+impl Hop {
+    /// The `ON` condition joining `to_table` to `from_table`, target column first as Rails
+    /// writes it.
+    pub(crate) fn on(&self) -> Node {
+        let mut on = Node::column(self.to_table, self.to_col)
+            .binary(BinOp::Eq, Node::column(self.from_table, self.from_col));
+        if let Some(extra) = self.extra {
+            on = on.and(extra_node(extra));
+        }
+        on
+    }
+}
+
+fn extra_node((table, column, stored): (&'static str, &'static str, &'static str)) -> Node {
+    Node::column(table, column).binary(BinOp::Eq, Node::Bind(Bind::Text(stored.to_owned())))
+}
+
+/// The `JOIN`s that reach the target of a relation from its source, in order.
+pub(crate) fn forward_joins<R: Relation>(left: bool) -> Vec<JoinAst> {
+    R::hops()
+        .iter()
+        .map(|hop| JoinAst {
+            left,
+            table: hop.to_table,
+            alias: None,
+            on: hop.on(),
+        })
+        .collect()
+}
+
+/// `SELECT <columns> FROM <target> JOIN <the links back to the first table>`, where
+/// the filter holds the polymorphic type tests. The second value is the first link's
+/// column, which the caller correlates with the source.
+pub(crate) fn chain_select<R: Relation>(columns: Vec<Node>) -> (SelectAst, Node) {
+    let hops = R::hops();
+    let table = hops
+        .last()
+        .map_or(<R::Target as Model>::TABLE, |hop| hop.to_table);
+    let mut ast = SelectAst::new(table, columns);
+    for hop in hops.iter().skip(1).rev() {
+        ast.joins.push(JoinAst {
+            left: false,
+            table: hop.from_table,
+            alias: None,
+            on: Node::column(hop.to_table, hop.to_col)
+                .binary(BinOp::Eq, Node::column(hop.from_table, hop.from_col)),
+        });
+    }
+    let mut seen = vec![table];
+    for hop in hops.iter().skip(1) {
+        if seen.contains(&hop.from_table) {
+            ast.pending = Some("a `through` relation that reaches one table twice needs an alias");
+        }
+        seen.push(hop.from_table);
+    }
+    for hop in &hops {
+        if let Some(extra) = hop.extra {
+            ast.and_filter(extra_node(extra));
+        }
+    }
+    let first = hops.first().map_or_else(
+        || Node::column(table, "id"),
+        |hop| Node::column(hop.to_table, hop.to_col),
+    );
+    (ast, first)
+}
+
 /// A relation constant such as `Post::comments`.
 pub trait Relation: Copy + Send + Sync + 'static {
     /// The model the relation is declared on.
@@ -83,14 +167,13 @@ pub trait Relation: Copy + Send + Sync + 'static {
     type Key: SqlType + Eq + Hash;
     /// The relation's name.
     const NAME: &'static str;
-    /// The linking column on the source table.
-    const SOURCE_COLUMN: &'static str;
-    /// The linking column on the target table.
-    const TARGET_COLUMN: &'static str;
+    /// The links from the source table to the target table: one for a plain relation,
+    /// one per join of a `through` chain, in order (SPEC §5.1).
+    #[doc(hidden)]
+    fn hops() -> Vec<Hop>;
+    /// The source's value of the first link's column.
     #[doc(hidden)]
     fn source_key(source: &Self::Source) -> Option<Self::Key>;
-    #[doc(hidden)]
-    fn target_key(target: &Self::Target) -> Option<Self::Key>;
 }
 
 /// One thing loaded next to a list of `M` rows.
@@ -241,13 +324,16 @@ where
                     }
                 }
             }
-            let targets: Vec<R::Target> = if unique.is_empty() {
+            let width = <R::Target as Model>::COLUMNS.len();
+            let rows: Vec<(R::Target, Option<R::Key>)> = if unique.is_empty() {
                 Vec::new()
             } else {
-                let mut ast =
-                    SelectAst::new(<R::Target as Model>::TABLE, model_columns::<R::Target>());
+                let mut columns = model_columns::<R::Target>();
+                let (mut ast, first) = chain_select::<R>(Vec::new());
+                columns.push(first.clone());
+                ast.columns = columns;
                 ast.and_filter(Node::In {
-                    expr: Box::new(Node::column(<R::Target as Model>::TABLE, R::TARGET_COLUMN)),
+                    expr: Box::new(first),
                     list: unique.iter().map(|k| Node::Bind(k.to_bind())).collect(),
                     negated: false,
                 });
@@ -255,12 +341,26 @@ where
                     ast.and_filter(filter.clone());
                 }
                 ast.order = self.order.clone();
-                fetch_models::<R::Target, E>(ast, db).await?
+                if ast.is_empty_set() {
+                    Vec::new()
+                } else {
+                    let statement = crate::render::select(&ast, db.dialect())?;
+                    let fetched = db.__fetch(statement).await?;
+                    let mut out = Vec::with_capacity(fetched.len());
+                    for row in &fetched {
+                        out.push((
+                            <R::Target as Model>::__from_row(row, 0)?,
+                            <R::Key as SqlType>::decode(row, width)?,
+                        ));
+                    }
+                    out
+                }
             };
+            let (targets, owners): (Vec<R::Target>, Vec<Option<R::Key>>) = rows.into_iter().unzip();
             let values = self.nested.load(&targets, db).await?;
             let mut groups: HashMap<R::Key, Vec<N::Output>> = HashMap::new();
-            for (target, value) in targets.into_iter().zip(values) {
-                if let Some(key) = R::target_key(&target) {
+            for ((target, value), owner) in targets.into_iter().zip(values).zip(owners) {
+                if let Some(key) = owner {
                     groups.entry(key).or_default().push(N::wrap(target, value));
                 }
             }
@@ -402,17 +502,88 @@ impl<R: Relation> RelationOps for R {}
 
 fn subquery<R: Relation>(filter: Option<Node>) -> SelectAst {
     // TODO(spec §4.4): a self-referential relation needs an alias here.
-    let mut ast = SelectAst::new(<R::Target as Model>::TABLE, Vec::new());
-    ast.and_filter(
-        Node::column(<R::Target as Model>::TABLE, R::TARGET_COLUMN).binary(
-            BinOp::Eq,
-            Node::column(<R::Source as Model>::TABLE, R::SOURCE_COLUMN),
-        ),
-    );
+    let (mut ast, first) = chain_select::<R>(Vec::new());
+    let source = R::hops().first().map(|hop| Node::column(hop.from_table, hop.from_col));
+    if let Some(source) = source {
+        ast.and_filter(first.binary(BinOp::Eq, source));
+    }
     if let Some(filter) = filter {
         ast.and_filter(filter);
     }
     ast
+}
+
+/// A relation whose every link reaches at most one row.
+#[doc(hidden)]
+pub trait SingleCard: Cardinality {}
+impl SingleCard for One {}
+impl SingleCard for OptionalOne {}
+
+/// The links of a relation value (for the macro, which has the value and not the type).
+#[doc(hidden)]
+pub fn hops_of<R: Relation>(_relation: R) -> Vec<Hop> {
+    R::hops()
+}
+
+/// The link of `#[has_many(.., as = field)]` on `S`: the target's `<field>_id` holds `S`'s
+/// key, and its `<field>_type` holds `S`'s stored name.
+#[doc(hidden)]
+pub fn morph_hop<S: Keyed, P: MorphTo<S>>(_field: P) -> Hop {
+    let table = <P::Model as Model>::TABLE;
+    Hop {
+        from_table: S::TABLE,
+        from_col: S::KEY_COLUMN,
+        to_table: table,
+        to_col: P::ID_COLUMN,
+        extra: Some((table, P::TYPE_COLUMN, P::STORED)),
+    }
+}
+
+/// The link from a `#[morph_to]` field to the model `T` it can point at (the `source`
+/// of a `through` with `source_type = T`).
+#[doc(hidden)]
+pub fn morph_source_hop<T: Keyed, P: MorphTo<T>>(_field: P) -> Hop {
+    let table = <P::Model as Model>::TABLE;
+    Hop {
+        from_table: table,
+        from_col: P::ID_COLUMN,
+        to_table: T::TABLE,
+        to_col: T::KEY_COLUMN,
+        extra: Some((table, P::TYPE_COLUMN, P::STORED)),
+    }
+}
+
+/// Compile-time check that a `through` relation declared to reach `D` does:
+/// `through` reaches the model `source` starts from, and `source` reaches `D`.
+#[doc(hidden)]
+pub fn check_through<D, A, B>(_through: A, _source: B)
+where
+    A: Relation,
+    B: Relation<Source = A::Target, Target = D>,
+{
+}
+
+/// As [`check_through`], with a polymorphic `source`.
+#[doc(hidden)]
+pub fn check_through_morph<D: Keyed, A, P>(_through: A, _source: P)
+where
+    A: Relation<Target = P::Model>,
+    P: MorphTo<D>,
+{
+}
+
+/// `through` and `source` of a `has_one … through` reach one row each.
+#[doc(hidden)]
+pub fn check_single<A: Relation>(_relation: A)
+where
+    A::Card: SingleCard,
+{
+}
+
+/// The column a `counter_cache` names, checked to be a column of `T`.
+#[doc(hidden)]
+pub fn counter_column<T: Model, C: crate::model::Column<Model = T>>(_column: C) -> &'static str {
+    C::NAME
 }
 
 /// A key field as the macro sees it: `K` or `Option<K>`.

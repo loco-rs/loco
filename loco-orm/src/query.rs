@@ -117,6 +117,34 @@ pub(crate) async fn count_rows<E: Executor>(mut ast: SelectAst, db: &E) -> Resul
     }
 }
 
+/// Whether the select returns a row: the select list is not read, the order is dropped
+/// (unless an offset makes it matter), `DISTINCT` with an `OFFSET` keeps the list.
+pub(crate) async fn exists_rows<E: Executor>(
+    mut ast: SelectAst,
+    keep_columns: bool,
+    db: &E,
+) -> Result<bool> {
+    if ast.is_empty_set() {
+        return Ok(false);
+    }
+    if !ast.set_ops.is_empty() {
+        return Ok(count_rows::<E>(ast, db).await? > 0);
+    }
+    // `DISTINCT` with an `OFFSET` counts distinct whole rows, so the select list is
+    // what is skipped over (Rails keeps it too, and drops the order); otherwise the
+    // select list is not read.
+    let distinct_page = ast.distinct && ast.offset.is_some();
+    if !distinct_page && !keep_columns {
+        ast.columns = Vec::new();
+    }
+    if ast.offset.is_none() || distinct_page {
+        ast.order.clear();
+    }
+    ast.cap(1);
+    let statement = crate::render::select(&ast, db.dialect())?;
+    Ok(!db.__fetch(statement).await?.is_empty())
+}
+
 /// A query for `M` rows over scope `S` with the relations `L` loaded.
 pub struct Query<M, S = M, L = ()> {
     ast: SelectAst,
@@ -246,7 +274,7 @@ impl<M: Model, S, L> Query<M, S, L> {
         R::Source: Within<S, I>,
         S: Scope,
     {
-        self.ast.joins.push(relation_join::<R>(false));
+        self.ast.joins.extend(crate::load::forward_joins::<R>(false));
         self.rescope()
     }
 
@@ -257,7 +285,7 @@ impl<M: Model, S, L> Query<M, S, L> {
         R::Source: Within<S, I>,
         S: Scope,
     {
-        self.ast.joins.push(relation_join::<R>(true));
+        self.ast.joins.extend(crate::load::forward_joins::<R>(true));
         self.rescope()
     }
 
@@ -458,23 +486,7 @@ impl<M: Model, S, L> Query<M, S, L> {
 
     /// Whether any row matches.
     pub async fn exists<E: Executor>(self, db: &E) -> Result<bool> {
-        let mut ast = self.ast;
-        if ast.is_empty_set() {
-            return Ok(false);
-        }
-        // `DISTINCT` with an `OFFSET` counts distinct whole rows, so the select list is
-        // what is skipped over (Rails keeps it too, and drops the order); otherwise the
-        // select list is not read.
-        let distinct_page = ast.distinct && ast.offset.is_some();
-        if !distinct_page {
-            ast.columns = Vec::new();
-        }
-        if ast.offset.is_none() || distinct_page {
-            ast.order.clear();
-        }
-        ast.cap(1);
-        let statement = crate::render::select(&ast, db.dialect())?;
-        Ok(!db.__fetch(statement).await?.is_empty())
+        exists_rows::<E>(self.ast, false, db).await
     }
 
     /// One page of rows and the total (two statements). Pages start at 1.
@@ -583,16 +595,19 @@ impl<M: Keyed, S, L> Query<M, S, L> {
     }
 }
 
-fn relation_join<R: Relation>(left: bool) -> JoinAst {
-    JoinAst {
-        left,
-        table: <R::Target as Model>::TABLE,
-        alias: None,
-        // The joined table's column first, as Rails writes it (`"companies"."id" = "accounts"."firm_id"`).
-        on: Node::column(<R::Target as Model>::TABLE, R::TARGET_COLUMN).binary(
-            BinOp::Eq,
-            Node::column(<R::Source as Model>::TABLE, R::SOURCE_COLUMN),
-        ),
+/// The rows a relation reaches from the record with key `key`: the target, joined back
+/// along the links, filtered on the first link's column.
+pub(crate) fn related_query<R: Relation>(key: &R::Key) -> Query<R::Target> {
+    let (chain, first) = crate::load::chain_select::<R>(Vec::new());
+    let mut ast = SelectAst::new(chain.table, model_columns::<R::Target>());
+    ast.joins = chain.joins;
+    ast.pending = chain.pending;
+    ast.filter = chain.filter;
+    ast.and_filter(first.binary(BinOp::Eq, Node::Bind(key.to_bind())));
+    Query {
+        ast,
+        loads: (),
+        _marker: PhantomData,
     }
 }
 
@@ -802,6 +817,13 @@ impl<S, T> Select<S, T> {
     /// The number of rows this select returns.
     pub async fn count<E: Executor>(self, db: &E) -> Result<i64> {
         count_rows::<E>(self.ast, db).await
+    }
+
+    /// Whether this select returns a row (Rails `select(..).group(..).exists?`): the
+    /// select is kept as it is, grouping, `HAVING`, window and offset included, and
+    /// only the first row is asked for.
+    pub async fn exists<E: Executor>(self, db: &E) -> Result<bool> {
+        exists_rows::<E>(self.ast, true, db).await
     }
 
     /// How many of the rows this select returns have a value in its first column
