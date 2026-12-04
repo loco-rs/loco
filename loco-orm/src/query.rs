@@ -672,6 +672,11 @@ impl<S, T> Clone for Select<S, T> {
 }
 
 impl<S, T> Select<S, T> {
+    #[doc(hidden)]
+    pub(crate) fn into_ast(self) -> SelectAst {
+        self.ast
+    }
+
     /// Keep the rows matching a condition.
     pub fn filter<C, I>(mut self, condition: C) -> Self
     where

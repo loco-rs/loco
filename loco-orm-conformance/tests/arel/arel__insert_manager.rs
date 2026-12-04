@@ -60,3 +60,17 @@ async fn arel__insert_manager__test_combo_combines_columns_and_values_list_in_or
     check_sql("L209", &sql);
     clear(&cx).await;
 }
+
+#[tokio::test]
+async fn arel__insert_manager__test_insert_inserts_time() {
+    let cx = Cx::arel().await;
+    clear(&cx).await;
+    // Rails inserts `Time.now` and quotes it; the trace marks the value volatile, so the
+    // oracle skips the SQL comparison and the port still runs the typed statement.
+    // `users.id` has no default in the arel schema, so the database refuses the row
+    // (as in `values_accepts_sql_literals`): the result is not unwrapped.
+    let day = Date::from_ymd_opt(2026, 12, 2).expect("date");
+    let (_n, sql) = capture(User::new().created_at(day).insert(cx.db())).await;
+    check_sql("L106", &sql);
+    clear(&cx).await;
+}

@@ -2,7 +2,7 @@
 //! compares `to_sql`; a port runs the same query on the `FakeRecord` tables and
 //! compares the captured statement.
 
-use loco_orm_conformance::arel::{name_does_not_match, name_matches, User};
+use loco_orm_conformance::arel::{name_does_not_match, name_matches, Product, User};
 use loco_orm_conformance::prelude::*;
 
 #[tokio::test]
@@ -491,4 +491,28 @@ async fn arel__attributes__attribute__test_gt_should_handle_comparing_with_a_sub
     let (rows, sql) = capture(q.all(cx.db())).await;
     rows.expect("query");
     check_sql("L86", &sql);
+}
+
+#[tokio::test]
+async fn arel__attributes__attribute__test_contains_should_generate_in_sql() {
+    if rails_skipped() {
+        return;
+    }
+    let cx = Cx::arel().await;
+    let q = Product::filter(Product::tags.contains(["foo", "bar"])).select(Product::id);
+    let (rows, sql) = capture(q.all(cx.db())).await;
+    rows.expect("query");
+    check_sql("L1095", &sql);
+}
+
+#[tokio::test]
+async fn arel__attributes__attribute__test_overlaps_should_generate_in_sql() {
+    if rails_skipped() {
+        return;
+    }
+    let cx = Cx::arel().await;
+    let q = Product::filter(Product::tags.overlaps(["foo", "bar"])).select(Product::id);
+    let (rows, sql) = capture(q.all(cx.db())).await;
+    rows.expect("query");
+    check_sql("L1109", &sql);
 }

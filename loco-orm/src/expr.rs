@@ -1364,6 +1364,33 @@ where
 
 impl<X: IntoExpr> Array for X where X::Type: ArrayType {}
 
+/// A `Json<T>` type: what [`JsonDoc`] applies to.
+#[doc(hidden)]
+pub trait JsonType: SqlType {}
+
+impl<T> JsonType for Json<T> where Self: SqlType {}
+
+/// Operators of a `Json<T>` expression. PostgreSQL only (`jsonb`): on SQLite the
+/// operator is `Error::Unsupported`.
+pub trait JsonDoc: IntoExpr
+where
+    Self::Type: JsonType,
+{
+    /// `self @> doc`: the stored document contains `doc` (every key and value of
+    /// `doc`, recursively; an array contains the elements of an array). `doc` is a
+    /// `Json<T>` of the column's own `T`, so a `Json<Meta>` column is searched with
+    /// a whole `Meta`; use `Json<serde_json::Value>` for a column searched by a
+    /// fragment.
+    fn contains<V: Operand<Self, Self::Type>>(self, doc: V) -> Cond<V::Out> {
+        Cond::from_node(
+            self.into_node()
+                .binary(BinOp::JsonContains, doc.operand_node().0),
+        )
+    }
+}
+
+impl<X: IntoExpr> JsonDoc for X where X::Type: JsonType {}
+
 /// A key type and the type it is stored as: `Id<M, K>` is stored as `K`.
 #[doc(hidden)]
 pub trait KeyType: SqlType {

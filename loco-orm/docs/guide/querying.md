@@ -1703,3 +1703,65 @@ The statement is `SELECT COUNT(*) FROM "items" WHERE "items"."price" > (SELECT C
 The widening is for comparisons only. `eq` and `ne` do not take it, a `f64` *value*
 (`price.gt(1.5)`) is still a type error, and `update_all().set(..)` and `change()` never
 accept a double for an integer column: a double is compared, never stored.
+
+## 34. Insert from a select
+
+Laravel's `insertUsing` and Rails' `insert_all` from a relation copy rows from one query
+into a table without bringing them into the program. Here it is
+`Model::insert_select(columns, select)`: `columns` is one column of the target model or a
+tuple of up to eight, and `select` is a query projected onto one expression per column.
+The statement is a single `INSERT INTO … (…) SELECT …`.
+
+```rust
+# use loco_orm::prelude::*;
+# #[model(table = "drafts")]
+# pub struct Draft { pub id: Id<Draft>, pub name: String, pub qty: i32 }
+# #[model(table = "items")]
+# pub struct Item { pub id: Id<Item>, pub name: String, pub qty: i32, pub created_at: Timestamp, pub updated_at: Timestamp }
+# async fn guide_insert_select(db: &Db) -> Result<()> {
+// Copy every draft with stock into `items`, in one statement.
+let copied = Item::insert_select(
+    (Item::name, Item::qty),
+    Draft::filter(Draft::qty.gt(0)).select((Draft::name, Draft::qty)),
+)
+.run(db)
+.await?;
+# let _ = copied;
+# Ok(()) }
+```
+
+The selected types must be the columns' types exactly, `Option` for a nullable column; a
+select that does not fit does not compile. An expression is fine when its type fits
+(`upper(Draft::name)`, `Draft::qty + 100`). The managed timestamps the columns do not
+name (`created_at`, `updated_at`) are set to the clock's now, as `create` does; columns the
+statement does not name keep their database defaults. `run` returns the number of rows
+inserted, and a select that can return nothing sends nothing. Hooks and validations do
+not run, as with `insert_many`. There is no `on_conflict_ignore`: SQLite would read
+`ON CONFLICT` after the `SELECT` as part of a join.
+
+## 35. JSON containment (PostgreSQL)
+
+A `Json<T>` column (`jsonb`) answers "does the stored document contain this fragment":
+`contains(Json(doc))` is `@>`. Every key and value of the fragment must be in the
+document, recursively, and an array contains the elements of an array.
+
+```rust
+# use loco_orm::prelude::*;
+# use serde_json::json;
+# #[model(table = "products")]
+# pub struct Product { pub id: Id<Product>, pub name: String, pub metadata: Json<serde_json::Value> }
+# async fn guide_json_contains(db: &Db) -> Result<()> {
+// Products whose metadata says they are organic and carry the "fair" tag.
+let fair = Product::filter(
+    Product::metadata.contains(Json(json!({"organic": true, "tags": ["fair"]}))),
+)
+.select(Product::name)
+.all(db)
+.await?;
+# let _ = fair;
+# Ok(()) }
+```
+
+The fragment is bound as `jsonb`: `"products"."metadata" @> $1`. It is a `Json<T>` of the
+column's own `T`; use `Json<serde_json::Value>` for a column you search by fragments. On
+SQLite the use fails with `Error::Unsupported { feature: "jsonb containment", .. }`.

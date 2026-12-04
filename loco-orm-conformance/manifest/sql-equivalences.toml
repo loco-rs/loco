@@ -1785,3 +1785,38 @@ dialect = "all"
 reason = "star-vs-columns+result-type-cast"
 rails = 'SELECT * FROM "users" WHERE "users"."karma" > (SELECT AVG("users"."karma") FROM "users")'
 loco = 'SELECT "users"."id", "users"."name", "users"."bool", "users"."created_at", "users"."karma", "users"."income", "users"."first_name", "users"."last_name", "users"."age" FROM "users" WHERE "users"."karma" > (SELECT CAST(AVG("users"."karma") AS DOUBLE PRECISION) FROM "users")'
+
+# D83: array and jsonb binds. loco-orm sends an array as its text form under a cast
+# (`CAST($1 AS text[])`); `bind-vs-literal` holds when the elements equal Rails' `'{..}'`.
+
+[[equivalent]]
+test = "arel__attributes__attribute__test_contains_should_generate_in_sql"
+key = "L1095"
+dialect = "postgres"
+reason = "bind-vs-literal"
+rails = "SELECT \"products\".\"id\" FROM \"products\" WHERE \"products\".\"tags\" @> '{foo,bar}'"
+loco = "SELECT \"products\".\"id\" FROM \"products\" WHERE \"products\".\"tags\" @> CAST($1 AS text[])"
+
+[[equivalent]]
+test = "arel__attributes__attribute__test_overlaps_should_generate_in_sql"
+key = "L1109"
+dialect = "postgres"
+reason = "bind-vs-literal"
+rails = "SELECT \"products\".\"id\" FROM \"products\" WHERE \"products\".\"tags\" && '{foo,bar}'"
+loco = "SELECT \"products\".\"id\" FROM \"products\" WHERE \"products\".\"tags\" && CAST($1 AS text[])"
+
+[[equivalent]]
+test = "arel__visitors__postgres__test_nodes_infixoperation_should_handle_overlaps"
+key = "L15"
+dialect = "postgres"
+reason = "bind-vs-literal"
+rails = "\"products\".\"tags\" && '{foo,bar,baz}'"
+loco = "SELECT \"products\".\"id\" FROM \"products\" WHERE \"products\".\"tags\" && CAST($1 AS text[])"
+
+[[equivalent]]
+test = "arel__visitors__postgres__test_nodes_infixoperation_should_handle_contains"
+key = "L15"
+dialect = "postgres"
+reason = "bind-vs-literal"
+rails = "\"products\".\"metadata\" @> '{\"foo\":\"bar\"}'"
+loco = "SELECT \"products\".\"id\" FROM \"products\" WHERE \"products\".\"metadata\" @> $1"

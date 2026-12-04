@@ -29,15 +29,14 @@ crate::ser_model!(User);
 
 /// Arel's `products`.
 ///
-/// `tags` (`TEXT ARRAY`) is in the schema but not here yet: loco-orm has no
-/// array column type (D74.3, unit Q). Until then `Product`'s column list is not
-/// the whole table, so a `*` row on `products` does not match.
+/// `tags` is `TEXT ARRAY` and `metadata` is `JSONB` (PostgreSQL's `jsonb`).
 #[model(table = "products")]
 pub struct Product {
     pub id: Id<Product>,
     #[column(decimal(10, 2))]
     pub price: Option<Decimal>,
     pub tags: Option<Vec<String>>,
+    pub metadata: Option<Json<serde_json::Value>>,
 }
 crate::ser_model!(Product);
 

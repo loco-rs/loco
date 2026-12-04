@@ -2,7 +2,7 @@
 //! Rails ran these on PostgreSQL only; on SQLite the trace has no SQL and the
 //! oracle skips.
 
-use loco_orm_conformance::arel::{name_does_not_match, name_matches, User};
+use loco_orm_conformance::arel::{name_does_not_match, name_matches, Product, User};
 use loco_orm_conformance::prelude::*;
 
 #[tokio::test]
@@ -104,4 +104,29 @@ async fn arel__visitors__postgres__test_nodes_matches_can_handle_subqueries() {
 #[tokio::test]
 async fn arel__visitors__postgres__test_nodes_doesnotmatch_can_handle_subqueries() {
     id_in_users_where(name_does_not_match("foo%")).await;
+}
+
+#[tokio::test]
+async fn arel__visitors__postgres__test_nodes_infixoperation_should_handle_overlaps() {
+    if rails_skipped() {
+        return;
+    }
+    let cx = Cx::arel().await;
+    let q = Product::filter(Product::tags.overlaps(["foo", "bar", "baz"])).select(Product::id);
+    let (rows, sql) = capture(q.all(cx.db())).await;
+    rows.expect("query");
+    check_sql("L15", &sql);
+}
+
+#[tokio::test]
+async fn arel__visitors__postgres__test_nodes_infixoperation_should_handle_contains() {
+    if rails_skipped() {
+        return;
+    }
+    let cx = Cx::arel().await;
+    let doc = Json(serde_json::json!({"foo": "bar"}));
+    let q = Product::filter(Product::metadata.contains(doc)).select(Product::id);
+    let (rows, sql) = capture(q.all(cx.db())).await;
+    rows.expect("query");
+    check_sql("L15", &sql);
 }

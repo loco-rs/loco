@@ -230,6 +230,20 @@ pub(crate) fn key_filter<M: Keyed>(key: &M::Key) -> Node {
 pub trait Writable: Model {
     /// The create shape returned by `Model::new()`.
     type New;
+
+    /// `INSERT INTO table (columns) SELECT …`: copy what a typed select returns into
+    /// this model's table in one statement. `columns` are this model's columns (one,
+    /// or a tuple); the select must return exactly their types (`Option` for nullable
+    /// columns), or it does not compile.
+    fn insert_select<C, S, T>(
+        columns: C,
+        query: crate::query::Select<S, T>,
+    ) -> crate::insert_select::InsertSelect<Self>
+    where
+        C: crate::insert_select::InsertColumns<Self, Row = T>,
+    {
+        crate::insert_select::InsertSelect::new(columns, query)
+    }
 }
 
 /// A typed column constant such as `Post::title`.

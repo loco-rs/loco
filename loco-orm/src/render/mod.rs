@@ -342,6 +342,9 @@ fn expr(node: &Node, dialect: Dialect) -> Result<sq::Expr> {
         {
             return Err(unsupported("array operators", dialect));
         }
+        Node::Binary(_, BinOp::JsonContains, _) if dialect != Dialect::Postgres => {
+            return Err(unsupported("jsonb containment", dialect));
+        }
         Node::Binary(value, BinOp::AnyOf, array) => tpl(
             "? = ANY(?)",
             vec![atom(expr(value, dialect)?, dialect), expr(array, dialect)?],
@@ -369,6 +372,7 @@ fn expr(node: &Node, dialect: Dialect) -> Result<sq::Expr> {
                 BinOp::ShiftRight => sq::BinOper::RShift,
                 BinOp::ArrayContains => sq::BinOper::Custom("@>"),
                 BinOp::ArrayOverlaps => sq::BinOper::Custom("&&"),
+                BinOp::JsonContains => sq::BinOper::Custom("@>"),
                 BinOp::AnyOf => return Err(unsupported("array operators", dialect)),
             };
             binary(expr(left, dialect)?, op, expr(right, dialect)?)
@@ -997,6 +1001,9 @@ pub fn delete(ast: &DeleteAst, dialect: Dialect) -> Result<Statement> {
     }
     build!(st, dialect)
 }
+
+mod insert_select;
+pub use insert_select::insert_select;
 
 #[cfg(test)]
 mod tests {

@@ -60,8 +60,9 @@ area = "arel"
 ruby = "test_insert inserts false"
 class = "Arel::InsertManagerTest"
 kind = "it"
-status = "port"
+status = "na(R17)"
 tags = ["t1e:was:port", "g2:was:na(R12)"]
+decision = "D83"
 
 [[test]]
 id = "arel__insert_manager__test_insert_inserts_null"
@@ -70,7 +71,7 @@ area = "arel"
 ruby = "test_insert inserts null"
 class = "Arel::InsertManagerTest"
 kind = "it"
-status = "port"
+status = "compile-fail"
 tags = ["t1e:was:port", "g2:was:na(R12)"]
 
 [[test]]
@@ -186,6 +187,7 @@ area = "arel"
 ruby = "test_select accepts a select query in place of a VALUES clause"
 class = "Arel::InsertManagerTest"
 kind = "it"
-status = "port"
+status = "na(R12)"
 tags = ["t1e:was:port", "g2:was:na(R12)"]
+decision = "D83"
 

@@ -25,6 +25,7 @@ mod render;
 pub mod error;
 pub mod exec;
 pub mod expr;
+pub mod insert_select;
 pub mod load;
 pub mod migrate;
 pub mod model;
@@ -44,8 +45,10 @@ pub use exec::{
     Replica, Savepoint, StatementEvent, SystemClock, Transact, Transaction,
 };
 pub use expr::{
-    Alias, Array, Bits, Bound, Compare, Cond, Expr, Frame, LikePattern, RawKey, Sort, Text, Window,
+    Alias, Array, Bits, Bound, Compare, Cond, Expr, Frame, JsonDoc, LikePattern, RawKey, Sort,
+    Text, Window,
 };
+pub use insert_select::{InsertColumns, InsertSelect};
 pub use load::{Include, Relation, RelationOps};
 pub use model::{Column, Keyed, Model, Record, Required, Writable};
 pub use query::{
@@ -66,7 +69,7 @@ pub mod prelude {
     pub use crate::expr::{
         aliased, avg, case, case_of, coalesce, concat, count, count_distinct, count_of, dense_rank,
         lag, lead, length, lower, max, min, rank, row_number, sum, upper, val, Alias, Array, Bits,
-        Bound, Compare, Cond, Expr, Frame, LikePattern, RawKey, Text, Window,
+        Bound, Compare, Cond, Expr, Frame, JsonDoc, LikePattern, RawKey, Text, Window,
     };
     pub use crate::load::{Include, RelationOps};
     pub use crate::model::{Column, Keyed, Model, Record, Required, Writable};

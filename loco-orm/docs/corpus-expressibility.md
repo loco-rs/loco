@@ -93,12 +93,12 @@ Classes:
 | analytics.30 | `visitors_by_ids_in_list` | A | `id.in_list(ids)` (empty list renders FALSE; long lists bind once, 13) |
 | analytics.31 | `ingest_batch` | A | `Event::insert_many(rows).run(tx)` chunked by the bind limit |
 | analytics.32 | `visitor_upsert` | A | `Visitor::upsert_many(rows).on_conflict((property_id, anonymous_id)).set(last_seen_at, excluded(last_seen_at)).returning` |
-| analytics.33 | `rollup_rebuild_day` | A | `transaction`: `delete_all`, then `Rollup::insert_into(cols).from(grouped select)` five times |
+| analytics.33 | `rollup_rebuild_day` | A | `transaction`: `delete_all`, then `Rollup::insert_select(cols, grouped select)` five times |
 | analytics.34 | `rollup_incremental_upsert` | A | `upsert(..).on_conflict(key).set(value, value + excluded(value))` |
 | analytics.35 | `concurrent_rollup_upsert` | A | same, eight tasks; upsert is atomic on both dialects |
 | analytics.36 | `close_stale_visits` | G | G2: "last event more than 30 minutes ago" is typed (`max(occurred_at)` subquery vs bound), but `duration_s` = seconds between two timestamps has no typed expression |
 | analytics.37 | `retention_purge` | A | cutoff computed in application; `filter(..).order_by(id).limit(5000).delete_all(db)` in a loop |
-| analytics.38 | `goal_backfill` | A | `GoalConversion::insert_into(cols).from(grouped select with min(..)).on_conflict_ignore()` |
+| analytics.38 | `goal_backfill` | A | `GoalConversion::insert_select(cols, grouped select with min(..)).on_conflict_ignore()` |
 | analytics.39 | `concurrent_goal_backfill` | A | same, two tasks; loser's unique conflict ignored |
 | analytics.40 | `resumable_import` | A | per chunk `transaction`: `insert_many` + cursor `change().update` |
 | analytics.41 | `import_failing_chunk` | A | chunk fails with `Error::ValueOutOfRange` (client-side check, 9.6); transaction rolls back, cursor unchanged |
@@ -346,7 +346,7 @@ Classes:
 | G22 | `allocate_with_remainder` | A | allocation in application (`Decimal`), then G16 |
 | G23 | `reverse_journal` | A | `transaction`: read with entries, mirrored `insert_many` |
 | G24 | `reverse_twice` | A | `Error::Unique { constraint }` on `reverses_id` |
-| G25 | `close_period` | A | `transaction`: `exists`, `Snapshot::insert_into(cols).from(grouped select)`, `change().status(Closed).update` |
+| G25 | `close_period` | A | `transaction`: `exists`, `Snapshot::insert_select(cols, grouped select)`, `change().status(Closed).update` |
 | G26 | `place_hold` | A | `transaction`: `.for_update().find`, hold `create` |
 | G27 | `place_hold_insufficient` | A | as G26; validator error |
 | G28 | `capture_hold` | A | `transaction`: G16 + hold `change().update` |
@@ -447,7 +447,7 @@ Classes:
 | M23 | `mark_read_monotonic` | A | `update_all().set(last_read_seq, least(greatest(last_read_seq, v), conversation max))` |
 | M24 | `bulk_import` | A | `transaction` per chunk: `Message::insert_many(rows).run(tx)`, counters once |
 | M25 | `bulk_upsert_devices` | A | `Device::upsert_many(rows).on_conflict(token).update((user_id, last_seen_at))` |
-| M26 | `bulk_add_members` | A | `Membership::insert_into(cols).from(User::all()..order_by(id).limit(1000).select(..)).on_conflict_ignore()` |
+| M26 | `bulk_add_members` | A | `Membership::insert_select(cols, User::all()..order_by(id).limit(1000).select(..)).on_conflict_ignore()` |
 | M27 | `mark_all_read` | A | `update_all().set(last_read_seq, Conversation scalar subquery correlated on conversation_id)` |
 | M28 | `leave_last_owner` | A | `transaction`: `delete`, `order_by(joined_at).for_update().first`, `change().role(Owner).update` |
 | M29 | `deactivate_user` | A | `transaction`: `change().update`, `delete_all` x2, owner rule as M28 |
@@ -502,7 +502,7 @@ Classes:
 | saas.28 | `concurrent_issue_creation` | A | saas.23 on eight tasks (SQLite: `immediate()`) |
 | saas.29 | `soft_delete_project_cascade` | A | `transaction`: `project.delete(tx)` (soft), issues `update_all().set(deleted_at, now)` |
 | saas.30 | `restore_project_key_conflict` | A | `project.restore(tx)`: `Error::Unique` from the partial index |
-| saas.31 | `bulk_relabel` | A | `IssueLabel::insert_into(cols).from(Issue::all().filter(..).select((id, val(2), val(now)))).on_conflict_ignore()` |
+| saas.31 | `bulk_relabel` | A | `IssueLabel::insert_select(cols, Issue::all().filter(..).select((id, val(2), val(now)))).on_conflict_ignore()` |
 | saas.32 | `remove_member_unassign` | A | `transaction`: `membership.delete`, `update_all().set(assignee_id, None)` |
 | saas.33 | `remove_last_owner_rejected` | A | `count` inside the transaction, validator error |
 | saas.34 | `accept_invitation` | A | `transaction`: `.for_update().first`, checks, `Membership::new()..create`, `change().update` |
@@ -566,7 +566,7 @@ Classes:
 | social.39 | `expire_mutes` | A | `filter(expires_at.le(now)).delete_all` |
 | social.40 | `counter_rebuild` | A | two `update_all()` with three correlated scalar-subquery `set`s each |
 | social.41 | `trim_timelines` | A | `filter((user_id, post_id).in_query(ranked cte filter rn.gt(800))).delete_all` |
-| social.42 | `timeline_backfill_insert_select` | A | `TimelineEntry::insert_into(cols).from(Post join follows select).on_conflict_ignore()` |
+| social.42 | `timeline_backfill_insert_select` | A | `TimelineEntry::insert_select(cols, Post join follows select).on_conflict_ignore()` |
 | social.43 | `edit_post_window` | A | age check in application against the `Clock`; `change().update` |
 | social.44 | `suspend_user` | A | `change().update`, `filter(author_id.eq(4)).delete_all` |
 | social.45 | `timeline_pool_size_1` | A | as social.02 on a pool of one: preloads run sequentially on one checkout at a time |

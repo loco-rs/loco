@@ -340,8 +340,9 @@ pub fn reason_holds(
     };
     let r: Vec<Tok> = rails.iter().filter(keep).cloned().collect();
     let l: Vec<Tok> = loco.iter().filter(keep).cloned().collect();
-    // `first`: how many of `loco`'s placeholders come before `b`.
-    let same = |a: &[Tok], b: &[Tok], first: usize| {
+    // `first`: how many of `loco`'s placeholders come before `b`. `arrays`: the
+    // placeholders (by position among all of `loco`'s) that stand for an array.
+    let same = |a: &[Tok], b: &[Tok], first: usize, arrays: &[usize]| {
         if !bind {
             return a == b;
         }
@@ -353,6 +354,14 @@ pub fn reason_holds(
                     return x == y;
                 }
                 n += 1;
+                if arrays.contains(&(n - 1)) {
+                    // A bound array stands only for a string literal of equal elements.
+                    differs = true;
+                    return match (x, binds.get(n - 1)) {
+                        (Tok::Str(lit), Some(Value::Text(bound))) => arrays_equal(lit, bound),
+                        _ => false,
+                    };
+                }
                 if x == y {
                     return true;
                 }
@@ -361,15 +370,94 @@ pub fn reason_holds(
             })
             && differs
     };
-    Some(if fragment {
-        !r.is_empty()
-            && l.windows(r.len()).enumerate().any(|(at, w)| {
-                let first = l[..at].iter().filter(|t| **t == Tok::Placeholder).count();
-                same(&r, w, first)
-            })
-    } else {
-        same(&r, &l, 0)
-    })
+    let holds = |l: &[Tok], arrays: &[usize]| {
+        if fragment {
+            !r.is_empty()
+                && l.windows(r.len()).enumerate().any(|(at, w)| {
+                    let first = l[..at].iter().filter(|t| **t == Tok::Placeholder).count();
+                    same(&r, w, first, arrays)
+                })
+        } else {
+            same(&r, l, 0, arrays)
+        }
+    };
+    Some(
+        holds(&l, &[])
+            || (bind && {
+                let (collapsed, arrays) = collapse_array_casts(&l);
+                !arrays.is_empty() && holds(&collapsed, &arrays)
+            }),
+    )
+}
+
+/// loco-orm sends an array as its text form under a cast, `CAST(? AS text[])`.
+/// Each such cast becomes one placeholder; the second result is the position of
+/// those placeholders among all of the statement's.
+fn collapse_array_casts(toks: &[Tok]) -> (Vec<Tok>, Vec<usize>) {
+    let word = |t: Option<&Tok>, w: &str| matches!(t, Some(Tok::Word(x)) if x == w);
+    let op = |t: Option<&Tok>, o: &str| matches!(t, Some(Tok::Op(x)) if x == o);
+    let (mut out, mut arrays) = (Vec::new(), Vec::new());
+    let mut placeholders = 0;
+    let mut i = 0;
+    while i < toks.len() {
+        let cast = word(toks.get(i), "CAST")
+            && op(toks.get(i + 1), "(")
+            && toks.get(i + 2) == Some(&Tok::Placeholder)
+            && word(toks.get(i + 3), "AS")
+            && matches!(toks.get(i + 4), Some(Tok::Word(_)))
+            && op(toks.get(i + 5), "[")
+            && op(toks.get(i + 6), "]")
+            && op(toks.get(i + 7), ")");
+        if cast {
+            arrays.push(placeholders);
+            placeholders += 1;
+            out.push(Tok::Placeholder);
+            i += 8;
+            continue;
+        }
+        if toks[i] == Tok::Placeholder {
+            placeholders += 1;
+        }
+        out.push(toks[i].clone());
+        i += 1;
+    }
+    (out, arrays)
+}
+
+/// The elements of a PostgreSQL array literal (`{a,"b c"}`), or `None` if the text
+/// is not one. Quotes and backslash escapes are resolved.
+fn array_elements(text: &str) -> Option<Vec<String>> {
+    let inner = text.trim().strip_prefix('{')?.strip_suffix('}')?;
+    let mut items = Vec::new();
+    let mut current = String::new();
+    let (mut quoted, mut escaped, mut any) = (false, false, false);
+    for ch in inner.chars() {
+        any = true;
+        if escaped {
+            current.push(ch);
+            escaped = false;
+        } else if ch == '\\' {
+            escaped = true;
+        } else if ch == '"' {
+            quoted = !quoted;
+        } else if ch == ',' && !quoted {
+            items.push(std::mem::take(&mut current));
+        } else {
+            current.push(ch);
+        }
+    }
+    if any {
+        items.push(current);
+    }
+    Some(items)
+}
+
+/// Do two array literals hold the same elements, in order?
+fn arrays_equal(rails: &str, bound: &str) -> bool {
+    match (array_elements(rails), array_elements(bound)) {
+        (Some(a), Some(b)) => a == b,
+        _ => false,
+    }
 }
 
 // ---- the harness schema (star-vs-columns, result-type-cast) ---------------------
@@ -1056,6 +1144,60 @@ mod tests {
     }
 
     #[test]
+    fn bind_vs_literal_covers_array_binds() {
+        let r = tokens("SELECT 1 FROM p WHERE p.tags @> '{foo,bar}'");
+        let l = tokens("SELECT 1 FROM p WHERE p.tags @> CAST($1 AS text[])");
+        let holds = |r: &[Tok], l: &[Tok], bound: &str| {
+            reason_holds(
+                "bind-vs-literal",
+                r,
+                l,
+                &[Value::Text(bound.into())],
+                true,
+                S,
+            )
+        };
+        // The same elements, however the bound text quotes them.
+        assert_eq!(holds(&r, &l, "{\"foo\",\"bar\"}"), Some(true));
+        assert_eq!(holds(&r, &l, "{foo,bar}"), Some(true));
+        // A different element, a different order, a missing or extra element.
+        assert_eq!(holds(&r, &l, "{foo,baz}"), Some(false));
+        assert_eq!(holds(&r, &l, "{bar,foo}"), Some(false));
+        assert_eq!(holds(&r, &l, "{foo}"), Some(false));
+        assert_eq!(holds(&r, &l, "{foo,bar,baz}"), Some(false));
+        // Not an array at all.
+        assert_eq!(holds(&r, &l, "foo,bar"), Some(false));
+        assert_eq!(
+            reason_holds("bind-vs-literal", &r, &l, &[Value::I64(1)], true, S),
+            Some(false)
+        );
+        // A number literal is not an array literal.
+        let n = tokens("SELECT 1 FROM p WHERE p.tags @> 5");
+        assert_eq!(holds(&n, &l, "{5}"), Some(false));
+        // Only an array cast gets this: a scalar cast keeps the old rule.
+        let scalar = tokens("SELECT 1 FROM p WHERE p.tags @> CAST($1 AS text)");
+        assert_eq!(holds(&r, &scalar, "{foo,bar}"), Some(false));
+        // Two arrays: each is held to its own bind.
+        let r2 = tokens("SELECT 1 FROM p WHERE a && '{1,2}' AND b && '{3}'");
+        let l2 = tokens(
+            "SELECT 1 FROM p WHERE a && CAST($1 AS integer[]) AND b && CAST($2 AS integer[])",
+        );
+        let two = |a: &str, b: &str| {
+            reason_holds(
+                "bind-vs-literal",
+                &r2,
+                &l2,
+                &[Value::Text(a.into()), Value::Text(b.into())],
+                true,
+                S,
+            )
+        };
+        assert_eq!(two("{1,2}", "{3}"), Some(true));
+        assert_eq!(two("{3}", "{1,2}"), Some(false));
+        assert_eq!(two("{1,2}", "{4}"), Some(false));
+    }
+
+    #[test]
     fn literals_normalise_sensibly() {
         let date = chrono::NaiveDate::from_ymd_opt(1999, 12, 31).unwrap_or_default();
         let at = date.and_hms_opt(12, 0, 0).unwrap_or_default();
@@ -1160,7 +1302,7 @@ mod tests {
                 "age"
             ]
         );
-        assert_eq!(names("products"), ["id", "price", "tags"]);
+        assert_eq!(names("products"), ["id", "price", "tags", "metadata"]);
         assert_eq!(names("comments"), ["id", "parent_id", "author_id"]);
         assert_eq!(names("bar"), ["id", "score"]);
         assert_eq!(names("currency_rates"), ["id", "product_id", "rate"]);

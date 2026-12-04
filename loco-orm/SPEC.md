@@ -303,7 +303,8 @@ pub trait Writable: Model {
     fn insert_many<R>(rows: R) -> InsertMany<Self> where R: IntoIterator<Item = Self::New>;
     fn upsert(row: Self::New) -> Upsert<Self, Single>;
     fn upsert_many<R>(rows: R) -> Upsert<Self, Bulk> where R: IntoIterator<Item = Self::New>;
-    fn insert_into<Cs: ColumnTuple<Self>>(columns: Cs) -> InsertSelect<Self, Cs>;
+    fn insert_select<C, S, T>(columns: C, query: Select<S, T>) -> InsertSelect<Self>
+        where C: InsertColumns<Self, Row = T>;                  // D84
 }
 
 // Instance methods for models that are both; provided by a blanket extension trait.
@@ -528,6 +529,19 @@ raw statement binds it natively. On SQLite the model compiles and every use is
 `Error::Unsupported` (`"array columns"` for a bind, a decode or `check_schema`;
 `"array operators"` for the three operators), decided at run time because one
 binary may serve both dialects (§1.3 rule 8).
+
+JSON containment (`Json<T>` columns, PostgreSQL `jsonb`; D83, D84):
+
+```rust
+pub trait JsonDoc: IntoExpr where Self::Type: JsonType {
+    fn contains<V: Operand<Self, Self::Type>>(self, doc: V) -> Cond<V::Out>;   // self @> doc
+}
+```
+
+`doc` is a `Json<T>` of the column's own `T` (use `Json<serde_json::Value>` to search by a
+fragment). It binds as `jsonb`, never as a literal: `"products"."metadata" @> $1`. On
+SQLite the use is `Error::Unsupported { feature: "jsonb containment", .. }`, decided at
+render (§1.3 rule 8).
 
 ### 3.2 Comparison
 
@@ -1385,10 +1399,9 @@ impl<M: Writable, S: Ready> UpsertOn<M, S, Bulk> {              // needs InTrans
     pub async fn run<E>(self, db: &E) -> Result<u64>;
     pub async fn returning<E>(self, db: &E) -> Result<Vec<M>>;  // skipped rows are absent
 }
-impl<M: Writable, Cs> InsertSelect<M, Cs> {
-    pub fn from<S>(self, rows: Select<S, Cs::Types>) -> Self;           // INSERT INTO … SELECT; types must match
-    pub fn on_conflict_ignore(self) -> Self;
-    pub async fn run<E: Executor>(self, db: &E) -> Result<u64>;
+impl<M: Writable> InsertSelect<M> {
+    pub fn to_sql(&self, dialect: Dialect) -> Result<String>;
+    pub async fn run<E: Executor + Suits<M::Write>>(self, db: &E) -> Result<u64>;   // rows inserted
 }
 ```
 
@@ -1399,7 +1412,7 @@ transaction or savepoint) — the compiler, not a comment, guarantees all-or-not
 **Shipped (D75.8).** `Post::insert_many(rows)` takes any `IntoIterator` whose items
 are `NewRow<Post>` — a create shape with every required column set — and gives
 `InsertMany<Post>` with `on_conflict_ignore`, `run` and `returning`
-(`returning_keys` and `InsertSelect` are not built yet). A row's columns
+(`returning_keys` is not built yet). A row's columns
 are put in the model's column order; consecutive rows with the same column list
 share one multi-row `INSERT`, cut at `floor(limit / columns)` rows, so rows that set
 different optional columns keep their database defaults instead of being padded. A
@@ -1408,7 +1421,7 @@ has `insert(db) -> Result<u64>`: the `create` statement without `RETURNING`, on 
 executor `create` accepts.
 Bulk forms run validations, set managed timestamps, and **skip hooks and counter
 caches** (as Rails `insert_all` does). `insert_many` and `upsert_many` validate every
-row; `insert_into` does not (its values are a query, not in hand) (D68.22). An empty
+row; `insert_select` does not (its values are a query, not in hand) (D68.22). An empty
 `insert_many`/`upsert_many` sends nothing: `run` is `Ok(0)`, `returning` is
 `Ok(vec![])` (Rails `insert_all([])`, D68.21). `upsert` without `update`/`update_all`/
 `set`/`ignore` is a compile error (the state type has no `run`).
@@ -1425,6 +1438,19 @@ the conflict writes changes** (`CASE WHEN stored IS NOT DISTINCT FROM proposed �
 updated_at ELSE now END`, as Rails), unless the rows set `updated_at` themselves. An
 upsert with nothing left to update is `DO NOTHING`. `Single` runs on any executor
 `create` accepts and `returning` gives an `Option`; `Bulk` needs `InTransaction`.
+
+**Shipped (D83, D84).** `Post::insert_select(columns, query)` is `INSERT INTO posts
+(columns) SELECT …` (Laravel's `insertUsing`): `columns` is one column or a tuple of up
+to eight of the model, `query` a `Select` whose row type is exactly the columns' types
+(`Option<T>` for a nullable column), so a select that does not fit does not compile
+(`tests/ui/a4_insert_select_type_mismatch.rs`). One statement is sent, so `run` takes
+any primary executor that `create` takes, not only a transaction. Managed timestamps the
+columns do not name are appended to the select as binds of the executor's clock; columns
+the statement does not name keep their database defaults. A column named twice is
+`Error::Configuration`; a select that can return nothing sends nothing and `run` is
+`Ok(0)`. `to_sql(dialect)` returns the statement. Hooks, validations and counter caches
+are skipped (the values are a query, not in hand). There is no `on_conflict_ignore`:
+SQLite reads `ON CONFLICT` after `SELECT` as part of a join.
 
 ### 6.3 Update
 
@@ -1668,7 +1694,7 @@ pub enum Op { Create, Update, Delete }
   commit, in order; on a pool it runs immediately. It cannot fail the write.
   `tx.after_commit(|| …)` queues an arbitrary closure the same way.
 - Bulk operations (`insert_many`, `upsert*`, `update_all`, `delete_all`,
-  `insert_into`) run no hooks.
+  `insert_select`) run no hooks.
 
 Rails has 19 callback points with halting chains and conditional options; Loco has
 five functions on one trait, because every extra point is a place where a write
@@ -2509,7 +2535,7 @@ Eloquent (and the Rust framework modelled on it, `research/orm-eval/laravel/REPO
 | `find_or_initialize_by`, `first_or_initialize` / `firstOrNew` | not provided | there is no unsaved-record state to initialise |
 | `insert_all` / `insert` | `Post::insert_many(rows).run(&tx)` | chunked under the bind limit |
 | `upsert`, `upsert_all` / `upsert` | `Post::upsert(row).on_conflict(..).update(..)` | |
-| `insert_all` from a relation / `insertUsing` | `Post::insert_into(cols).from(select)` | |
+| `insert_all` from a relation / `insertUsing` | `Post::insert_select(cols, select).run(db)` | |
 | `transaction` / `DB::transaction` | `db.transaction(async \|tx\| …)` | explicit executor |
 | `transaction(requires_new: true)` / nested | `tx.transaction(async \|sp\| …)` (D69.11) | |
 | `transaction(isolation:)` | `db.transaction_with(TxOptions::new().isolation(..), …)` | |
