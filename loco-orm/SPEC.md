@@ -151,14 +151,19 @@ reports drift instead.
 | `#[key]` | this field is the primary key (when it is not called `id`) |
 | `#[key(auto)]` | database-generated key; implied for an integer `Id<Self>` named `id` |
 | `#[key(generate = Uuid::now_v7)]` | key produced by the application at `create` when not set |
-| `#[lock_version]` | optimistic locking counter (§6.5); integer, starts at 0 |
+| `#[lock_version]` | optimistic locking counter (§6.5); non-null `i32`/`i64`, starts at 0, no changeset setter; one per model |
 | `#[soft_delete]` | `Option<Timestamp>` deletion marker (§6.7) |
 | `#[morph_to(Post, Page)]` | polymorphic reference stored in `<field>_type` + `<field>_id` (§5.5) |
 | `#[validate(..)]` | field validations (§6.8) |
 | `#[timestamp(none)]` | a field named `created_at`/`updated_at` that Loco must **not** manage |
+| `#[timestamp(created)]` / `#[timestamp(updated)]` | this field is the create / update timestamp whatever it is called (`created_on`, `legacy_updated_at`); `Timestamp` or `NaiveDateTime`, or an `Option` of one for `created` |
 
 A field named `created_at` or `updated_at` of type `Timestamp` is managed. A model
-with neither has no managed timestamps (legacy tables need no opt-out).
+with neither has no managed timestamps (legacy tables need no opt-out). Other names are
+never guessed: `created_on` is an ordinary column until it says `#[timestamp(created)]`
+(D82). A role is claimed by one field; two claimants are a compile error. A managed
+`NaiveDateTime` field is written as the clock's UTC wall time. The generated
+`Model::CREATED_AT` / `UPDATED_AT` are the column names.
 
 ### 2.4 Field types (complete list)
 
@@ -296,8 +301,8 @@ pub trait Keyed: Model {
 pub trait Writable: Model {
     type New: Send;                               // NewPost<Ready>
     fn insert_many<R>(rows: R) -> InsertMany<Self> where R: IntoIterator<Item = Self::New>;
-    fn upsert(row: Self::New) -> Upsert<Self>;
-    fn upsert_many<R>(rows: R) -> Upsert<Self> where R: IntoIterator<Item = Self::New>;
+    fn upsert(row: Self::New) -> Upsert<Self, Single>;
+    fn upsert_many<R>(rows: R) -> Upsert<Self, Bulk> where R: IntoIterator<Item = Self::New>;
     fn insert_into<Cs: ColumnTuple<Self>>(columns: Cs) -> InsertSelect<Self, Cs>;
 }
 
@@ -306,7 +311,9 @@ pub trait Record: Keyed + Writable {
     fn change(self) -> Self::Changes<OneRow>;            // PostChanges<OneRow> (D69.3)
     fn delete<E>(self, db: &E) -> impl Future<Output = Result<()>> + Send
         where E: Executor + Suits<Self::Write>;
-    fn touch<E: Executor>(&self, db: &E) -> impl Future<Output = Result<Self>> + Send;
+    fn touch<E: Executor + Suits<Self::Write>>(&self, db: &E) -> impl Future<Output = Result<Self>> + Send;
+    fn touch_columns<C: StampColumns<Self>, E: Executor + Suits<Self::Write>>(&self, columns: C, db: &E)
+        -> impl Future<Output = Result<Self>> + Send;
     fn related<R: Relation<Source = Self>>(&self, relation: R) -> Query<R::Target>;
 }
 
@@ -1344,17 +1351,31 @@ impl<M: Writable> InsertMany<M> {
     pub async fn returning<E: InTransaction>(self, db: &E) -> Result<Vec<M>>;   // in input order
     pub async fn returning_keys<E: InTransaction>(self, db: &E) -> Result<Vec<M::Key>> where M: Keyed;
 }
-impl<M: Writable> Upsert<M> {
-    pub fn on_conflict<Cs: ColumnTuple<M>>(self, target: Cs) -> UpsertOn<M>;   // the unique key
+impl<M: Writable, R> Upsert<M, R> {                     // R: Single | Bulk
+    pub fn on_conflict<C: ColumnSet<M>>(self, target: C) -> UpsertOn<M, Pending, R>;  // a column or a tuple of up to 5
 }
-impl<M: Writable> UpsertOn<M> {
-    pub fn update<Cs: ColumnTuple<M>>(self, columns: Cs) -> Self;       // col = excluded.col
-    pub fn update_all_except<Cs: ColumnTuple<M>>(self, columns: Cs) -> Self;
-    pub fn set<C: Column<Model = M>, V: Operand<C, C::Type>>(self, column: C, value: V) -> Self;   // col = expr; may use excluded(col)
-    pub fn ignore(self) -> Self;                                        // DO NOTHING
-    pub fn filter<W, I>(self, cond: W) -> Self where W: IntoCond<M, I>; // DO UPDATE … WHERE
-    pub async fn run<E: InTransaction>(self, db: &E) -> Result<u64>;
-    pub async fn returning<E: InTransaction>(self, db: &E) -> Result<Vec<M>>;
+impl<M: Writable, S, R> UpsertOn<M, S, R> {
+    pub fn target_where<W, I>(self, cond: W) -> Self where W: IntoCond<M, I>;  // partial unique index predicate
+}
+impl<M: Writable, S: CanUpdate, R> UpsertOn<M, S, R> {          // Pending | Updating
+    pub fn update<C: ColumnSet<M>>(self, columns: C) -> UpsertOn<M, Updating, R>;   // col = excluded.col (Rails update_only)
+    pub fn update_all(self) -> UpsertOn<M, Updating, R>;       // every column the rows set, but not the target, key, created_at
+    pub fn set<C: Column<Model = M>, V: Operand<C, C::Type>>(self, column: C, value: V) -> UpsertOn<M, Updating, R>;
+                                                               // col = expr; may use excluded(col); set_nullable for nullable columns
+}
+impl<M: Writable, R> UpsertOn<M, Pending, R> {
+    pub fn ignore(self) -> UpsertOn<M, Ignoring, R>;           // DO NOTHING
+}
+impl<M: Writable, R> UpsertOn<M, Updating, R> {
+    pub fn filter<W, I>(self, cond: W) -> Self where W: IntoCond<M, I>;   // DO UPDATE … WHERE
+}
+impl<M: Writable, S: Ready> UpsertOn<M, S, Single> {            // Updating | Ignoring; any Suits<M::Write> executor
+    pub async fn run<E>(self, db: &E) -> Result<u64>;           // rows inserted or updated
+    pub async fn returning<E>(self, db: &E) -> Result<Option<M>>;   // None when the conflict skipped the row
+}
+impl<M: Writable, S: Ready> UpsertOn<M, S, Bulk> {              // needs InTransaction
+    pub async fn run<E>(self, db: &E) -> Result<u64>;
+    pub async fn returning<E>(self, db: &E) -> Result<Vec<M>>;  // skipped rows are absent
 }
 impl<M: Writable, Cs> InsertSelect<M, Cs> {
     pub fn from<S>(self, rows: Select<S, Cs::Types>) -> Self;           // INSERT INTO … SELECT; types must match
@@ -1370,7 +1391,7 @@ transaction or savepoint) — the compiler, not a comment, guarantees all-or-not
 **Shipped (D75.8).** `Post::insert_many(rows)` takes any `IntoIterator` whose items
 are `NewRow<Post>` — a create shape with every required column set — and gives
 `InsertMany<Post>` with `on_conflict_ignore`, `run` and `returning`
-(`returning_keys`, `Upsert` and `InsertSelect` are not built yet). A row's columns
+(`returning_keys` and `InsertSelect` are not built yet). A row's columns
 are put in the model's column order; consecutive rows with the same column list
 share one multi-row `INSERT`, cut at `floor(limit / columns)` rows, so rows that set
 different optional columns keep their database defaults instead of being padded. A
@@ -1381,8 +1402,21 @@ Bulk forms run validations, set managed timestamps, and **skip hooks and counter
 caches** (as Rails `insert_all` does). `insert_many` and `upsert_many` validate every
 row; `insert_into` does not (its values are a query, not in hand) (D68.22). An empty
 `insert_many`/`upsert_many` sends nothing: `run` is `Ok(0)`, `returning` is
-`Ok(vec![])` (Rails `insert_all([])`, D68.21). `upsert` without `update`/`set`/`ignore` is a
-compile error (the state type has no `run`).
+`Ok(vec![])` (Rails `insert_all([])`, D68.21). `upsert` without `update`/`update_all`/
+`set`/`ignore` is a compile error (the state type has no `run`).
+
+**Shipped (D82).** `Post::upsert(row)` and `Post::upsert_many(rows)` follow Rails'
+`upsert_all`. The conflict target is a typed set of columns, not an index name: the
+columns of the unique index (or the primary key), in any order; a partial index adds
+`.target_where(cond)`. Rails' `unique_by: :index_name` is that index's columns plus its
+predicate. There is no `ON CONSTRAINT` (Postgres only). Rows whose target values are
+equal collapse into the last, since a database refuses to touch one row twice in a
+statement. `update_all` updates every column the rows set except the target, the
+primary key and `created_at`; `updated_at` is set from the clock **only when a value
+the conflict writes changes** (`CASE WHEN stored IS NOT DISTINCT FROM proposed … THEN
+updated_at ELSE now END`, as Rails), unless the rows set `updated_at` themselves. An
+upsert with nothing left to update is `DO NOTHING`. `Single` runs on any executor
+`create` accepts and `returning` gives an `Option`; `Bulk` needs `InTransaction`.
 
 ### 6.3 Update
 
@@ -1456,9 +1490,14 @@ value the insert proposed and the bare column is the stored one:
 
 A model with a `#[lock_version]` field: `update` and `delete` add `AND lock_version =
 <loaded value>` and `update` sets `lock_version = lock_version + 1`. Zero rows
-matched is `Error::Stale { model, key }` whether the row changed or vanished. A
-changeset with no changes sends nothing and does not bump the version. `update_all`
-ignores the lock column unless the caller sets it.
+matched is `Error::Stale { model, key }` whether the row changed or vanished (Rails
+`StaleObjectError`). A changeset with no changes sends nothing and does not bump the
+version. The field has no changeset setter (the database moves it); the create shape
+may set it, as Rails allows. `touch` and `touch_columns` check and bump the version
+as `update` does. `update_all` ignores the lock column (Rails' `update_all` and
+counters do too) unless `.bump_lock_version()` is called on the changeset, which adds
+`lock_version = lock_version + 1` (Rails `update_counters`, `increment_counter`).
+Upserts do not check or bump the lock.
 
 ### 6.6 Delete, dependents, counter caches, touch — and when a transaction is required
 
@@ -1497,7 +1536,14 @@ the type system asks for one exactly when atomicity is at stake.
   (compile-checked) and is maintained on the variant's table. A cached count is read
   as the plain field; `with_count`/`count_for` always run `COUNT` (D68.15).
 
-`record.touch(db)` sets `updated_at` to the clock and returns the row.
+`record.touch(db)` sets `updated_at` to the clock with one `UPDATE` and returns the
+row as stored; on a model with no update timestamp it sends nothing and returns the
+record (Rails: touching a record without timestamps is unexceptional).
+`record.touch_columns(Post::read_at, db)` (or a tuple of up to five) also sets those
+timestamp columns, all to the same clock reading; a column that is not `Timestamp` or
+`NaiveDateTime` is a compile error. Nothing else is written, no validations and no hooks
+run, and a `#[lock_version]` is checked and bumped. The relation `touch` attribute is a
+separate feature (§5.1).
 
 ### 6.7 Soft delete
 
