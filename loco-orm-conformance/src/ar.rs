@@ -533,13 +533,13 @@ pub mod assoc {
 /// `developers` with Rails' `validates_inclusion_of :salary, in: 50000..200000`
 /// (`models/developer.rb`), which `persistence_test` relies on for the failing bulk updates.
 ///
-/// The `#[validate]` field rules are not built (the macro refuses them), so the check is the
-/// hook a rule would be: a `before_update` that fails with `Error::Validation`.
-#[model(table = "developers", hooks)]
+/// `validates_inclusion_of :salary, in: 50000..200000` as `#[validate(range(..))]`.
+#[model(table = "developers")]
 pub struct ValidDeveloper {
     pub id: Id<ValidDeveloper>,
     pub name: Option<String>,
     #[column(default)]
+    #[validate(range(min = 50_000, max = 200_000))]
     pub salary: Option<i32>,
     pub firm_id: Option<i64>,
     pub mentor_id: Option<i32>,
@@ -549,19 +549,6 @@ pub struct ValidDeveloper {
     pub legacy_updated_on: Option<NaiveDateTime>,
 }
 crate::ser_model!(ValidDeveloper);
-
-impl Hooks for ValidDeveloper {
-    fn before_update(changes: &mut Draft<'_, Self>) -> Result<()> {
-        match changes.get(Self::salary) {
-            Some(salary) if !(50_000..=200_000).contains(&salary) => {
-                let mut errors = loco_orm::error::ValidationErrors::new();
-                errors.add(Self::salary, "is not included in the list");
-                Err(Error::Validation(errors))
-            }
-            _ => Ok(()),
-        }
-    }
-}
 
 /// `topics` with the callbacks `persistence_test` hangs on `Topic`.
 ///
@@ -574,6 +561,7 @@ impl Hooks for ValidDeveloper {
 pub struct HookedTopic {
     pub id: Id<HookedTopic>,
     #[column(max_len = 250)]
+    #[validate(presence)]
     pub title: Option<String>,
     pub author_name: Option<String>,
     pub content: Option<String>,
@@ -585,11 +573,6 @@ crate::ser_model!(HookedTopic);
 
 impl Hooks for HookedTopic {
     fn before_update(changes: &mut Draft<'_, Self>) -> Result<()> {
-        if changes.is_set(Self::title) && changes.get(Self::title).is_none() {
-            let mut errors = loco_orm::error::ValidationErrors::new();
-            errors.add(Self::title, "can't be blank");
-            return Err(Error::Validation(errors));
-        }
         match changes.get(Self::important).as_deref() {
             Some("approve") => changes.set(Self::approved, true),
             Some("abort") => return Err(Error::aborted::<Self>(Op::Update)),
@@ -637,3 +620,104 @@ impl Hooks for MutatingDeveloper {
         Ok(())
     }
 }
+
+/// `Book` with `created_at`/`updated_at` managed (`insert_all_test`: Rails' `record_timestamps`
+/// is on). `updated_on` is a date column Rails also stamps; loco-orm manages one pair only.
+#[model(table = "books")]
+pub struct ManagedBook {
+    pub id: Id<ManagedBook, i32>,
+    pub author_id: Option<i64>,
+    pub name: Option<String>,
+    pub published_on: Option<NaiveDateTime>,
+    #[timestamp(created)]
+    pub created_at: Option<NaiveDateTime>,
+    #[timestamp(updated)]
+    pub updated_at: Option<NaiveDateTime>,
+    pub updated_on: Option<Date>,
+}
+crate::ser_model!(ManagedBook);
+
+/// `Ship` with `created_at`/`updated_at` managed; `created_on`/`updated_on` are plain.
+#[model(table = "ships")]
+pub struct ManagedShip {
+    pub id: Id<ManagedShip>,
+    pub name: Option<String>,
+    #[timestamp(created)]
+    pub created_at: Option<NaiveDateTime>,
+    pub created_on: Option<NaiveDateTime>,
+    #[timestamp(updated)]
+    pub updated_at: Option<NaiveDateTime>,
+    pub updated_on: Option<NaiveDateTime>,
+}
+crate::ser_model!(ManagedShip);
+
+/// `WrongReply` (`models/reply.rb`): `validate :errors_on_empty_content`,
+/// `validate :check_empty_title` and `validate :title_is_wrong_create`, over `topics`.
+///
+/// The `on: :create` / `on: :update` / `on: :special_case` variants need validation contexts
+/// (deferred, `validation-contexts`); the rows ported here do not reach them.
+#[model(table = "topics")]
+pub struct WrongReply {
+    pub id: Id<WrongReply>,
+    #[validate(presence(message = "Empty"), custom = not_wrong_create)]
+    pub title: Option<String>,
+    pub author_name: Option<String>,
+    #[validate(presence(message = "Empty"))]
+    pub content: Option<String>,
+    pub parent_id: Option<i32>,
+}
+crate::ser_model!(WrongReply);
+
+/// `title_is_wrong_create`.
+fn not_wrong_create(title: &String) -> std::result::Result<(), String> {
+    if title == "Wrong Create" {
+        Err("is Wrong Create".to_owned())
+    } else {
+        Ok(())
+    }
+}
+
+/// `Boy` (`models/boy.rb`) over `humans`, with `validates_absence_of :name`
+/// (`absence_validation_test`) or `validates_presence_of :name` (`presence_validation_test`).
+#[model(table = "humans")]
+pub struct AbsentNameHuman {
+    pub id: Id<AbsentNameHuman>,
+    #[validate(absence)]
+    pub name: Option<String>,
+}
+crate::ser_model!(AbsentNameHuman);
+
+/// See [`AbsentNameHuman`].
+#[model(table = "humans")]
+pub struct PresentNameHuman {
+    pub id: Id<PresentNameHuman>,
+    #[validate(presence)]
+    pub name: Option<String>,
+}
+crate::ser_model!(PresentNameHuman);
+
+/// `MyClass` of `numericality_validation_test` (`test_on_abstract_class`): `numeric_data` with
+/// `validates :bank_balance, numericality: { equal_to: 10_000_000.12 }`. The value is already a
+/// typed decimal, so the rule is the bound (`range` with both ends equal).
+#[model(table = "numeric_data")]
+pub struct BalancedNumeric {
+    pub id: Id<BalancedNumeric>,
+    #[validate(range(min = balance(), max = balance()))]
+    pub bank_balance: Option<Decimal>,
+}
+crate::ser_model!(BalancedNumeric);
+
+fn balance() -> Decimal {
+    Decimal::new(1_000_000_012, 2)
+}
+
+/// `Interest` with `validates_presence_of :human` (`association_validation_test`): the
+/// belongs_to is present when its key is.
+#[model(table = "interests")]
+pub struct HumanInterest {
+    pub id: Id<HumanInterest>,
+    pub topic: Option<String>,
+    #[validate(presence)]
+    pub human_id: Option<i32>,
+}
+crate::ser_model!(HumanInterest);

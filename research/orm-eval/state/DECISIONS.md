@@ -525,3 +525,26 @@ Owner: do not spend effort on clippy or formatting until a late stage; cut coord
 - `record.sh N "label"` runs verify N, writes KPIs, sets `last_green` on a pass, commits and pushes in one command, so a verify never leaves the tree dirty between coordinator turns.
 - The coordinator merges finished units in batches and runs one verify per batch.
 - The orm scripts resolve the checkout from their own location (worktrees work).
+
+
+## D96 — Unit W2e: validations and persistence builds
+
+Built: `#[validate(..)]` field rules (presence, absence, length, range, inclusion, exclusion,
+format, custom) with typed `ErrorKind` failures; `skip_validation()` and `validate()` on the
+create shape and the one-row changeset; bulk paths validate every row first.
+
+Rulings:
+1. Rules apply to changed columns only on update, to every column on create.
+2. `None` passes every rule except `presence` (Rails `allow_nil`).
+3. Validation runs after before-hooks, before any SQL; a failed write sends nothing.
+4. `skip_validation` rides the create shape as a sentinel value, stripped before the insert.
+5. `validate()` is a pure synchronous check; query rules are not run by it.
+6. Bulk (`insert_many`, `upsert`) run the synchronous rules per row.
+7. Rails mutates validations per test; the conformance models carry one static model per variation.
+8. Validation contexts are deferred (`validation-contexts`).
+
+Ported: validations_test 6 rows, absence 1, association 1, numericality 1, presence 1,
+persistence `save_invalid_record`. Gaps recorded: `validate-unique` (27 uniqueness rows),
+`validation-contexts`, `persistence-unsaved-return`, `timestamp-second-pair`, and the unbuilt
+items `upsert-timestamps` (conformance model only), `persistence-prefetched-pk`, `no-touch`,
+`returning-keys`, `schema-qualified-table`. No gap slug was closed.

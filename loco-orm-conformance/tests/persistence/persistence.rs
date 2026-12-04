@@ -6,7 +6,9 @@
 //! mutates `topic` in place and reads it back, a port keeps the row `update`
 //! returned, or `reload`s.
 
-use loco_orm_conformance::ar::{Account, HookedTopic, Minivan, TouchTopic, ValidDeveloper};
+use loco_orm_conformance::ar::{
+    Account, HookedTopic, Minivan, TouchTopic, ValidDeveloper, WrongReply,
+};
 use loco_orm_conformance::fixtures::{accounts, minimalistics, minivans, topics};
 use loco_orm_conformance::models::{
     AutoIdTest, ChatMessage, ChatMessagesCustomPk, Company, Default, Developer, Minimalistic, Topic,
@@ -612,6 +614,35 @@ async fn persistence__test_raises_error_when_validations_failed() {
     let dev = ValidDeveloper::query().first(&tx).await.unwrap().unwrap();
     let updated = dev.change().salary(1_000_000).update(&tx).await;
     check_err("L280", &updated);
+}
+
+#[tokio::test]
+async fn persistence__test_save_invalid_record() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    // `reply.save!` on a `WrongReply` with a title and no content.
+    let saved = WrongReply::new().title("New reply").create(&tx).await;
+    check_err("L677", &saved);
+    // `error.message`: Rails' "Validation failed: " and the full messages.
+    let message = match &saved {
+        Err(Error::Validation(errors)) => {
+            format!("Validation failed: {}", errors.full_messages().join(", "))
+        }
+        _ => String::new(),
+    };
+    check("L679", &message);
+}
+
+/// `Developer.update(salary: 1_000_000)` answers the developers it could not save as
+/// objects; a changeset has no object to hand back for a write that failed, it answers the
+/// failure (`persistence__test_raises_error_when_validations_failed`).
+#[tokio::test]
+async fn persistence__test_returns_object_even_if_validations_failed() {
+    if known_gap(OracleDialect::Sqlite, "persistence-unsaved-return")
+        || known_gap(OracleDialect::Postgres, "persistence-unsaved-return")
+    {
+        return;
+    }
 }
 
 // ---- batch B: counters, destroy, factories, update_attribute, touch -----------------------

@@ -349,11 +349,12 @@ impl<M: Writable, S: Ready, R> UpsertOn<M, S, R> {
         now: Timestamp,
         limit: usize,
         returning: &[&'static str],
-    ) -> Vec<InsertAst> {
-        let rows = Self::deduplicated(self.rows.clone(), &self.target);
-        plan_statements::<M>(rows, now, limit, returning, &|columns, explicit| {
+    ) -> crate::error::Result<Vec<InsertAst>> {
+        let mut rows = Self::deduplicated(self.rows.clone(), &self.target);
+        crate::write::check_rows::<M>(&mut rows)?;
+        Ok(plan_statements::<M>(rows, now, limit, returning, &|columns, explicit| {
             Some(self.conflict(columns, explicit, now))
-        })
+        }))
     }
 }
 
@@ -370,7 +371,7 @@ impl<M: Writable, S: Ready> UpsertOn<M, S, Bulk> {
     {
         let dialect = db.dialect();
         let mut written = 0;
-        for ast in self.statements(db.now(), bind_limit(dialect), &[]) {
+        for ast in self.statements(db.now(), bind_limit(dialect), &[])? {
             written += db.__execute(crate::render::insert(&ast, dialect)?).await?;
         }
         Ok(written)
@@ -388,7 +389,7 @@ impl<M: Writable, S: Ready> UpsertOn<M, S, Bulk> {
         let dialect = db.dialect();
         let columns = column_names::<M>();
         let mut stored = Vec::new();
-        for ast in self.statements(db.now(), bind_limit(dialect), &columns) {
+        for ast in self.statements(db.now(), bind_limit(dialect), &columns)? {
             for row in db.__fetch(crate::render::insert(&ast, dialect)?).await? {
                 stored.push(M::__from_row(&row, 0)?);
             }
@@ -408,7 +409,7 @@ impl<M: Writable, S: Ready> UpsertOn<M, S, Single> {
     {
         let dialect = db.dialect();
         let mut written = 0;
-        for ast in self.statements(db.now(), bind_limit(dialect), &[]) {
+        for ast in self.statements(db.now(), bind_limit(dialect), &[])? {
             written += db.__execute(crate::render::insert(&ast, dialect)?).await?;
         }
         Ok(written)
@@ -426,7 +427,7 @@ impl<M: Writable, S: Ready> UpsertOn<M, S, Single> {
         let dialect = db.dialect();
         let columns = column_names::<M>();
         let mut stored = None;
-        for ast in self.statements(db.now(), bind_limit(dialect), &columns) {
+        for ast in self.statements(db.now(), bind_limit(dialect), &columns)? {
             if let Some(row) = db
                 .__fetch(crate::render::insert(&ast, dialect)?)
                 .await?
