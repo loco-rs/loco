@@ -1,0 +1,1116 @@
+//! `associations/has_many_associations_test.rb`.
+//!
+//! `firm.clients` is `firm.related(Company::clients)` (a `Query<Client>` on `firm_id`) and
+//! `clients_of_firm` is the same on `client_of`; STI is not provided (R05), so `Client` is a
+//! `companies` row and the `type IN (..)` predicate Rails adds is not compared. Rails'
+//! collection proxy (`loaded?`, `reset`, `load_target`, `size` on a loaded target, `<<`, `=`,
+//! `build`, `delete`, `destroy`) has no counterpart: a relation is a query, and a count or an
+//! existence check is always its own statement (R01, GAPS-PP `collection-proxy`). Association
+//! scopes with a `where("...")` string are typed `.filter(..)` / `.order_by(..)` (D66).
+use crate::common::gap;
+use loco_orm_conformance::ar::assoc::{AsRails, Author, Client, Comment, Company, Post};
+use loco_orm_conformance::prelude::*;
+
+/// `fixtures :accounts, :companies, :categories, :posts, :categorizations, :comments, :tags,
+/// :taggings, :author_addresses, :authors, :owners, :pets, :developers, :projects,
+/// :developers_projects, :people, :readers, :references, :jobs` (`has_many_associations_test.rb:39`).
+const FIXTURES: &[&str] = &[
+    "accounts",
+    "companies",
+    "categories",
+    "posts",
+    "categorizations",
+    "comments",
+    "tags",
+    "taggings",
+    "author_addresses",
+    "authors",
+    "developers",
+    "projects",
+    "developers_projects",
+    "people",
+    "readers",
+    "references",
+    "jobs",
+];
+
+// ---- ports -------------------------------------------------------------------------
+
+/// `Firm.first` (`companies(:first_firm)`): the `Firm`-typed row with the lowest key.
+async fn first_firm(db: &impl Executor) -> Company {
+    Company::query().filter(Company::type_.eq("Firm")).first(db).await.unwrap().unwrap()
+}
+
+/// `Firm#clients`: `Client` rows (`type = 'Client'`, STI is not provided) on `firm_id`.
+fn clients(firm: &Company) -> Query<Client> {
+    firm.related(Company::clients).filter(Client::type_.eq("Client"))
+}
+
+#[tokio::test]
+async fn associations__has_many_associations__test_counting_with_counter_sql() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let firm = first_firm(&tx).await;
+    check("L638", &clients(&firm).count(&tx).await.unwrap());
+}
+
+#[tokio::test]
+async fn associations__has_many_associations__test_counting() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let firm = first_firm(&tx).await;
+    check("L642", &clients(&firm).count(&tx).await.unwrap());
+}
+
+#[tokio::test]
+async fn associations__has_many_associations__test_counting_with_single_hash() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let firm = first_firm(&tx).await;
+    let n = clients(&firm).filter(Client::name.eq("Microsoft")).count(&tx).await;
+    check("L646", &n.unwrap());
+}
+
+#[tokio::test]
+async fn associations__has_many_associations__test_counting_with_column_name_and_hash() {
+    // `count(:name)` counts the non-null names; every client has one.
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let firm = first_firm(&tx).await;
+    let n = clients(&firm).filter(Client::name.is_not_null()).count(&tx).await;
+    check("L650", &n.unwrap());
+}
+
+#[tokio::test]
+async fn associations__has_many_associations__test_counting_with_association_limit() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let firm = Company::find(1, &tx).await.unwrap();
+    let limited = || clients(&firm).order_by(Client::id).limit(1);
+    check("L655", &limited().all(&tx).await.unwrap().len());
+    check("L656", &limited().count(&tx).await.unwrap());
+}
+
+#[tokio::test]
+async fn associations__has_many_associations__test_finding() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let firm = first_firm(&tx).await;
+    check("L660", &clients(&firm).all(&tx).await.unwrap().len());
+}
+
+#[tokio::test]
+async fn associations__has_many_associations__test_find_many_with_merged_options() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let firm = Company::find(1, &tx).await.unwrap();
+    let limited = || clients(&firm).order_by(Client::id).limit(1);
+    check("L668", &limited().count(&tx).await.unwrap());
+    check("L669", &limited().all(&tx).await.unwrap().len());
+    // `.limit(nil)` drops the association's limit: the relation without one.
+    check("L670", &clients(&firm).all(&tx).await.unwrap().len());
+}
+
+#[tokio::test]
+async fn associations__has_many_associations__test_taking_not_found() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let bob = Author::query().filter(Author::name.eq("Bob")).one(&tx).await.unwrap();
+    bob.related(Author::posts).delete_all(&tx).await.unwrap();
+    check_err("L694", &bob.related(Author::posts).limit(1).one(&tx).await);
+    // loaded or not, the finder is the same statement here (R01)
+    check_err("L696", &bob.related(Author::posts).limit(1).one(&tx).await);
+}
+
+#[tokio::test]
+async fn associations__has_many_associations__test_finding_default_orders() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let firm = first_firm(&tx).await;
+    let c = clients(&firm).order_by(Client::id).first(&tx).await.unwrap().unwrap();
+    check("L740", &c.name);
+}
+
+#[tokio::test]
+async fn associations__has_many_associations__test_finding_with_different_class_name_and_order() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let firm = first_firm(&tx).await;
+    let c = clients(&firm).order_by(Client::id.desc()).first(&tx).await.unwrap().unwrap();
+    check("L744", &c.name);
+}
+
+#[tokio::test]
+async fn associations__has_many_associations__test_finding_with_foreign_key() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let firm = first_firm(&tx).await;
+    let c = firm.related(Company::clients_of_firm).order_by(Client::id).first(&tx).await.unwrap().unwrap();
+    check("L748", &c.name);
+}
+
+#[tokio::test]
+async fn associations__has_many_associations__test_finding_with_condition() {
+    // `clients_like_ms`: `-> { where("name = 'Microsoft'").order("id") }`, a typed filter.
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let firm = first_firm(&tx).await;
+    let q = clients(&firm).filter(Client::name.eq("Microsoft")).order_by(Client::id);
+    check("L752", &q.first(&tx).await.unwrap().unwrap().name);
+}
+
+#[tokio::test]
+async fn associations__has_many_associations__test_finding_with_condition_hash() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let firm = first_firm(&tx).await;
+    let q = clients(&firm).filter(Client::name.eq("Microsoft")).order_by(Client::id);
+    check("L756", &q.first(&tx).await.unwrap().unwrap().name);
+}
+
+#[tokio::test]
+async fn associations__has_many_associations__test_find_one_message_on_primary_key() {
+    // `e.id` / `e.primary_key` / `e.model` are the error's fields, `message` is its text.
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let firm = first_firm(&tx).await;
+    check_err("L805", &clients(&firm).find(0, &tx).await);
+}
+
+#[tokio::test]
+async fn associations__has_many_associations__test_find_first() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let firm = first_firm(&tx).await;
+    let by_assoc = clients(&firm).order_by(Client::id).first(&tx).await.unwrap();
+    check("L883", &by_assoc.as_ref().map(AsRails));
+    let by_type = firm
+        .related(Company::clients)
+        .filter(Client::type_.eq("Client"))
+        .order_by(Client::id)
+        .first(&tx)
+        .await
+        .unwrap();
+    check("L884", &by_type.as_ref().map(AsRails));
+}
+
+#[tokio::test]
+async fn associations__has_many_associations__test_find_in_collection() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let firm = Company::find(1, &tx).await.unwrap();
+    let c = clients(&firm).find(2, &tx).await.unwrap();
+    check("L978", &c.name);
+    check_err("L979", &clients(&firm).find(6, &tx).await);
+}
+
+#[tokio::test]
+async fn associations__has_many_associations__test_adding_using_create() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let firm = Company::find(1, &tx).await.unwrap();
+    check("L1037", &clients(&firm).count(&tx).await.unwrap());
+    Client::new().firm_id(firm.id).type_("Client").name("Natural Company").create(&tx).await.unwrap();
+    check("L1039", &clients(&firm).all(&tx).await.unwrap().len());
+    check("L1040", &clients(&firm).count(&tx).await.unwrap());
+}
+
+#[tokio::test]
+async fn associations__has_many_associations__test_create_many() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let firm = Company::find(1, &tx).await.unwrap();
+    for name in ["Another Client", "Another Client II"] {
+        Client::new().client_of(firm.id).type_("Client").name(name).create(&tx).await.unwrap();
+    }
+    check("L1269", &firm.related(Company::clients_of_firm).count(&tx).await.unwrap());
+}
+
+#[tokio::test]
+async fn associations__has_many_associations__test_delete_all() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let firm = Company::find(1, &tx).await.unwrap();
+    Client::new().client_of(firm.id).type_("Client").name("Another Client").create(&tx).await.unwrap();
+    let clients = firm.related(Company::clients_of_firm).all(&tx).await.unwrap();
+    check("L1558", &clients.len());
+    let clients_of_type = || Company::query().filter(Company::type_.eq("Client"));
+    let before = clients_of_type().count(&tx).await.unwrap();
+    firm.related(Company::clients_of_firm).delete_all(&tx).await.unwrap();
+    let after = clients_of_type().count(&tx).await.unwrap();
+    check("L1560", &(after - before));
+}
+
+#[tokio::test]
+async fn associations__has_many_associations__test_included_in_collection() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let firm = Company::find(1, &tx).await.unwrap();
+    let q = clients(&firm).filter(Client::id.eq(Id::<Client>::new(2)));
+    check("L2029", &q.exists(&tx).await.unwrap());
+}
+
+#[tokio::test]
+async fn associations__has_many_associations__test_get_ids() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let firm = Company::find(1, &tx).await.unwrap();
+    let ids = clients(&firm).order_by(Client::id).ids(&tx).await.unwrap();
+    check("L2144", &ids.iter().map(|i| *i.get()).collect::<Vec<_>>());
+}
+
+#[tokio::test]
+async fn associations__has_many_associations__test_get_ids_for_ordered_association() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let firm = Company::find(1, &tx).await.unwrap();
+    let ids = clients(&firm).order_by(Client::id.desc()).ids(&tx).await.unwrap();
+    check("L2188", &ids.iter().map(|i| *i.get()).collect::<Vec<_>>());
+}
+
+#[tokio::test]
+async fn associations__has_many_associations__test_include_checks_if_record_exists_if_target_not_loaded() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let firm = Company::find(1, &tx).await.unwrap();
+    let client = clients(&firm).order_by(Client::id).first(&tx).await.unwrap().unwrap();
+    let (found, sql) = capture(clients(&firm).filter(Client::id.eq(client.id)).exists(&tx)).await;
+    check("L2274", &sql.statements.len());
+    found.unwrap().then_some(()).expect("the client is in firm.clients");
+}
+
+#[tokio::test]
+async fn associations__has_many_associations__test_include_returns_false_for_non_matching_record_to_verify_scoping() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let firm = Company::find(1, &tx).await.unwrap();
+    let other = Client::new().type_("Client").name("Not Associated").create(&tx).await.unwrap();
+    let q = clients(&firm).filter(Client::id.eq(other.id));
+    check("L2285", &q.exists(&tx).await.unwrap());
+}
+
+#[tokio::test]
+async fn associations__has_many_associations__test_calling_many_should_count_instead_of_loading_association() {
+    // `many?` on an unloaded association is one `count`-style statement (the loaded state
+    // asserted on L2383 is a typed fact: nothing is loaded behind the query).
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let firm = Company::find(1, &tx).await.unwrap();
+    let (_, sql) = capture(clients(&firm).limit(2).count(&tx)).await;
+    check("L2380", &sql.statements.len());
+}
+
+#[tokio::test]
+async fn associations__has_many_associations__test_subsequent_calls_to_many_should_use_query() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let firm = Company::find(1, &tx).await.unwrap();
+    let (_, sql) = capture(async {
+        clients(&firm).limit(2).count(&tx).await?;
+        clients(&firm).limit(2).count(&tx).await
+    })
+    .await;
+    check("L2394", &sql.statements.len());
+}
+
+#[tokio::test]
+async fn associations__has_many_associations__test_calling_many_should_return_false_if_none_or_one() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let another = Company::find(15, &tx).await.unwrap();
+    let ms = || clients(&another).filter(Client::name.eq("Microsoft"));
+    check("L2412", &!(ms().count(&tx).await.unwrap() > 1));
+    check("L2413", &ms().count(&tx).await.unwrap());
+    let firm = Company::find(1, &tx).await.unwrap();
+    let limited = || clients(&firm).order_by(Client::id).limit(1);
+    check("L2416", &!(limited().count(&tx).await.unwrap() > 1));
+    check("L2417", &limited().count(&tx).await.unwrap());
+}
+
+#[tokio::test]
+async fn associations__has_many_associations__test_calling_many_should_return_true_if_more_than_one() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let firm = Company::find(1, &tx).await.unwrap();
+    let n = clients(&firm).count(&tx).await.unwrap();
+    check("L2422", &(n > 1));
+    check("L2423", &n);
+}
+
+#[tokio::test]
+async fn associations__has_many_associations__test_calling_none_should_count_instead_of_loading_association() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let firm = Company::find(1, &tx).await.unwrap();
+    let (_, sql) = capture(clients(&firm).exists(&tx)).await;
+    check("L2428", &sql.statements.len());
+}
+
+#[tokio::test]
+async fn associations__has_many_associations__test_calling_none_should_return_true_if_none() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let another = Company::find(15, &tx).await.unwrap();
+    let ms = || clients(&another).filter(Client::name.eq("Microsoft"));
+    check("L2452", &!ms().exists(&tx).await.unwrap());
+    check("L2453", &ms().count(&tx).await.unwrap());
+}
+
+#[tokio::test]
+async fn associations__has_many_associations__test_calling_none_should_return_false_if_any() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let firm = Company::find(1, &tx).await.unwrap();
+    let limited = || clients(&firm).order_by(Client::id).limit(1);
+    check("L2458", &limited().exists(&tx).await.unwrap());
+    check("L2459", &limited().count(&tx).await.unwrap());
+}
+
+#[tokio::test]
+async fn associations__has_many_associations__test_calling_one_should_count_instead_of_loading_association() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let firm = Company::find(1, &tx).await.unwrap();
+    let (_, sql) = capture(clients(&firm).limit(2).count(&tx)).await;
+    check("L2464", &sql.statements.len());
+}
+
+#[tokio::test]
+async fn associations__has_many_associations__test_subsequent_calls_to_one_should_use_query() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let firm = Company::find(1, &tx).await.unwrap();
+    let (_, sql) = capture(async {
+        clients(&firm).limit(2).count(&tx).await?;
+        clients(&firm).limit(2).count(&tx).await
+    })
+    .await;
+    check("L2478", &sql.statements.len());
+}
+
+#[tokio::test]
+async fn associations__has_many_associations__test_calling_one_should_return_false_if_zero() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let another = Company::find(15, &tx).await.unwrap();
+    let ms = || clients(&another).filter(Client::name.eq("Microsoft"));
+    check("L2496", &!(ms().count(&tx).await.unwrap() == 1));
+    check("L2497", &ms().count(&tx).await.unwrap());
+}
+
+#[tokio::test]
+async fn associations__has_many_associations__test_calling_one_should_return_true_if_one() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let firm = Company::find(1, &tx).await.unwrap();
+    let limited = || clients(&firm).order_by(Client::id).limit(1);
+    check("L2502", &(limited().count(&tx).await.unwrap() == 1));
+    check("L2503", &limited().count(&tx).await.unwrap());
+}
+
+#[tokio::test]
+async fn associations__has_many_associations__test_calling_one_should_return_false_if_more_than_one() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let firm = Company::find(1, &tx).await.unwrap();
+    let n = clients(&firm).count(&tx).await.unwrap();
+    check("L2508", &!(n == 1));
+    check("L2509", &n);
+}
+
+#[tokio::test]
+async fn associations__has_many_associations__test_has_many_preloading_with_duplicate_records() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let posts = Post::query()
+        .join(Post::comments)
+        .with(Post::comments.order_by(Comment::id))
+        .order_by(Post::id)
+        .all(&tx)
+        .await
+        .unwrap();
+    let ids: Vec<i64> = posts[0].comments().iter().map(|c| *c.id.get()).collect();
+    check("L3195", &ids);
+}
+
+// ---- known gaps: the port stops on the row of GAPS-PP.md named by the slug ----
+
+#[tokio::test]
+async fn associations__has_many_associations__test_should_generate_valid_sql() {
+    // Rails L53: raw-sql-fragment
+    if gap("raw-sql-fragment") {
+        return;
+    }
+}
+
+#[tokio::test]
+async fn associations__has_many_associations__test_has_many_custom_primary_key() {
+    // Rails L86: assoc-fixture-models
+    if gap("assoc-fixture-models") {
+        return;
+    }
+}
+
+#[tokio::test]
+async fn associations__has_many_associations__test_ids_on_unloaded_association_with_custom_primary_key() {
+    // Rails L91: assoc-fixture-models
+    if gap("assoc-fixture-models") {
+        return;
+    }
+}
+
+#[tokio::test]
+async fn associations__has_many_associations__test_ids_on_loaded_association_with_custom_primary_key() {
+    // Rails L96: assoc-fixture-models
+    if gap("assoc-fixture-models") {
+        return;
+    }
+}
+
+#[tokio::test]
+async fn associations__has_many_associations__test_do_not_call_callbacks_for_delete_all() {
+    // Rails L314: assoc-fixture-models
+    if gap("assoc-fixture-models") {
+        return;
+    }
+}
+
+#[tokio::test]
+async fn associations__has_many_associations__test_delete_all_on_association_is_the_same_as_not_loaded() {
+    // Rails L322: assoc-fixture-models
+    if gap("assoc-fixture-models") {
+        return;
+    }
+}
+
+#[tokio::test]
+async fn associations__has_many_associations__test_delete_all_on_association_with_nil_dependency_is_the_same_as_not_loaded() {
+    // Rails L335: assoc-fixture-models
+    if gap("assoc-fixture-models") {
+        return;
+    }
+}
+
+#[tokio::test]
+async fn associations__has_many_associations__test_delete_all_on_association_clears_scope() {
+    // Rails L348: assoc-fixture-models
+    if gap("assoc-fixture-models") {
+        return;
+    }
+}
+
+#[tokio::test]
+async fn associations__has_many_associations__test_association_enum_works_properly() {
+    // Rails L494: assoc-fixture-models
+    if gap("assoc-fixture-models") {
+        return;
+    }
+}
+
+#[tokio::test]
+async fn associations__has_many_associations__test_create_resets_cached_counters() {
+    // Rails L603: collection-proxy
+    if gap("collection-proxy") {
+        return;
+    }
+}
+
+#[tokio::test]
+async fn associations__has_many_associations__test_update_all_respects_association_scope() {
+    // Rails L621: collection-proxy
+    if gap("collection-proxy") {
+        return;
+    }
+}
+
+#[tokio::test]
+async fn associations__has_many_associations__test_exists_respects_association_scope() {
+    // Rails L629: collection-proxy
+    if gap("collection-proxy") {
+        return;
+    }
+}
+
+#[tokio::test]
+async fn associations__has_many_associations__test_find_should_append_to_association_order() {
+    // Rails L673: sti
+    if gap("sti") {
+        return;
+    }
+}
+
+#[tokio::test]
+async fn associations__has_many_associations__test_taking() {
+    // Rails L683: assoc-fixture-models
+    if gap("assoc-fixture-models") {
+        return;
+    }
+}
+
+#[tokio::test]
+async fn associations__has_many_associations__test_finding_using_primary_key() {
+    // Rails L759: raw-sql-fragment
+    if gap("raw-sql-fragment") {
+        return;
+    }
+}
+
+#[tokio::test]
+async fn associations__has_many_associations__test_find_ids() {
+    // Rails L782: sti
+    if gap("sti") {
+        return;
+    }
+}
+
+#[tokio::test]
+async fn associations__has_many_associations__test_find_each() {
+    // Rails L834: collection-proxy
+    if gap("collection-proxy") {
+        return;
+    }
+}
+
+#[tokio::test]
+async fn associations__has_many_associations__test_find_each_with_conditions() {
+    // Rails L846: collection-proxy
+    if gap("collection-proxy") {
+        return;
+    }
+}
+
+#[tokio::test]
+async fn associations__has_many_associations__test_find_in_batches() {
+    // Rails L859: collection-proxy
+    if gap("collection-proxy") {
+        return;
+    }
+}
+
+#[tokio::test]
+async fn associations__has_many_associations__test_find_all_with_include_and_conditions() {
+    // Rails L971: raw-sql-fragment
+    if gap("raw-sql-fragment") {
+        return;
+    }
+}
+
+#[tokio::test]
+async fn associations__has_many_associations__test_find_grouped() {
+    // Rails L982: raw-sql-fragment
+    if gap("raw-sql-fragment") {
+        return;
+    }
+}
+
+#[tokio::test]
+async fn associations__has_many_associations__test_find_scoped_grouped() {
+    // Rails L989: raw-sql-fragment
+    if gap("raw-sql-fragment") {
+        return;
+    }
+}
+
+#[tokio::test]
+async fn associations__has_many_associations__test_find_scoped_grouped_having() {
+    // Rails L996: collection-proxy
+    if gap("collection-proxy") {
+        return;
+    }
+}
+
+#[tokio::test]
+async fn associations__has_many_associations__test_default_select() {
+    // Rails L1001: partial-select
+    if gap("partial-select") {
+        return;
+    }
+}
+
+#[tokio::test]
+async fn associations__has_many_associations__test_select_query_method() {
+    // Rails L1005: partial-select
+    if gap("partial-select") {
+        return;
+    }
+}
+
+#[tokio::test]
+async fn associations__has_many_associations__test_select_without_foreign_key() {
+    // Rails L1019: partial-select
+    if gap("partial-select") {
+        return;
+    }
+}
+
+#[tokio::test]
+async fn associations__has_many_associations__test_create_with_bang_on_has_many_raises_when_record_not_saved() {
+    // Rails L1063: association-state
+    if gap("association-state") {
+        return;
+    }
+}
+
+#[tokio::test]
+async fn associations__has_many_associations__test_create_without_loading_association() {
+    // Rails L1243: collection-proxy
+    if gap("collection-proxy") {
+        return;
+    }
+}
+
+#[tokio::test]
+async fn associations__has_many_associations__test_create() {
+    // Rails L1256: collection-proxy
+    if gap("collection-proxy") {
+        return;
+    }
+}
+
+#[tokio::test]
+async fn associations__has_many_associations__test_has_many_without_counter_cache_option() {
+    // Rails L1333: assoc-fixture-models
+    if gap("assoc-fixture-models") {
+        return;
+    }
+}
+
+#[tokio::test]
+async fn associations__has_many_associations__test_calling_empty_with_counter_cache() {
+    // Rails L1475: assoc-fixture-models
+    if gap("assoc-fixture-models") {
+        return;
+    }
+}
+
+#[tokio::test]
+async fn associations__has_many_associations__test_calling_update_on_id_changes_the_counter_cache() {
+    // Rails L1490: assoc-fixture-models
+    if gap("assoc-fixture-models") {
+        return;
+    }
+}
+
+#[tokio::test]
+async fn associations__has_many_associations__test_calling_update_changing_ids_changes_the_counter_cache() {
+    // Rails L1503: assoc-fixture-models
+    if gap("assoc-fixture-models") {
+        return;
+    }
+}
+
+#[tokio::test]
+async fn associations__has_many_associations__test_calling_update_changing_ids_of_inversed_association_changes_the_counter_cache() {
+    // Rails L1521: assoc-fixture-models
+    if gap("assoc-fixture-models") {
+        return;
+    }
+}
+
+#[tokio::test]
+async fn associations__has_many_associations__test_delete_all_with_not_yet_loaded_association_collection() {
+    // Rails L1565: assoc-fixture-models
+    if gap("assoc-fixture-models") {
+        return;
+    }
+}
+
+#[tokio::test]
+async fn associations__has_many_associations__test_transaction_when_deleting_persisted() {
+    // Rails L1578: association-state
+    if gap("association-state") {
+        return;
+    }
+}
+
+#[tokio::test]
+async fn associations__has_many_associations__test_delete_all_association_with_primary_key_deletes_correct_records() {
+    // Rails L1732: assoc-fixture-models
+    if gap("assoc-fixture-models") {
+        return;
+    }
+}
+
+#[tokio::test]
+async fn associations__has_many_associations__test_destroying() {
+    // Rails L1804: assoc-fixture-models
+    if gap("assoc-fixture-models") {
+        return;
+    }
+}
+
+#[tokio::test]
+async fn associations__has_many_associations__test_destroying_by_integer_id() {
+    // Rails L1817: assoc-fixture-models
+    if gap("assoc-fixture-models") {
+        return;
+    }
+}
+
+#[tokio::test]
+async fn associations__has_many_associations__test_destroying_a_collection() {
+    // Rails L1843: assoc-fixture-models
+    if gap("assoc-fixture-models") {
+        return;
+    }
+}
+
+#[tokio::test]
+async fn associations__has_many_associations__test_destroy_all() {
+    // Rails L1859: assoc-fixture-models
+    if gap("assoc-fixture-models") {
+        return;
+    }
+}
+
+#[tokio::test]
+async fn associations__has_many_associations__test_destroy_all_on_association_clears_scope() {
+    // Rails L1873: assoc-fixture-models
+    if gap("assoc-fixture-models") {
+        return;
+    }
+}
+
+#[tokio::test]
+async fn associations__has_many_associations__test_destroy_all_on_desynced_counter_cache_association() {
+    // Rails L1881: assoc-fixture-models
+    if gap("assoc-fixture-models") {
+        return;
+    }
+}
+
+#[tokio::test]
+async fn associations__has_many_associations__test_destroy_on_association_clears_scope() {
+    // Rails L1889: assoc-fixture-models
+    if gap("assoc-fixture-models") {
+        return;
+    }
+}
+
+#[tokio::test]
+async fn associations__has_many_associations__test_dependence() {
+    // Rails L1905: assoc-fixture-models
+    if gap("assoc-fixture-models") {
+        return;
+    }
+}
+
+#[tokio::test]
+async fn associations__has_many_associations__test_dependence_for_associations_with_hash_condition() {
+    // Rails L1912: assoc-fixture-models
+    if gap("assoc-fixture-models") {
+        return;
+    }
+}
+
+#[tokio::test]
+async fn associations__has_many_associations__test_three_levels_of_dependence() {
+    // Rails L1929: assoc-fixture-models
+    if gap("assoc-fixture-models") {
+        return;
+    }
+}
+
+#[tokio::test]
+async fn associations__has_many_associations__test_dependence_with_transaction_support_on_failure() {
+    // Rails L1937: assoc-fixture-models
+    if gap("assoc-fixture-models") {
+        return;
+    }
+}
+
+#[tokio::test]
+async fn associations__has_many_associations__test_dependence_on_account() {
+    // Rails L1948: assoc-fixture-models
+    if gap("assoc-fixture-models") {
+        return;
+    }
+}
+
+#[tokio::test]
+async fn associations__has_many_associations__test_depends_and_nullify() {
+    // Rails L1954: assoc-fixture-models
+    if gap("assoc-fixture-models") {
+        return;
+    }
+}
+
+#[tokio::test]
+async fn associations__has_many_associations__test_depends_and_nullify_on_polymorphic_assoc() {
+    // Rails L1968: assoc-fixture-models
+    if gap("assoc-fixture-models") {
+        return;
+    }
+}
+
+#[tokio::test]
+async fn associations__has_many_associations__test_restrict_with_exception() {
+    // Rails L1984: assoc-fixture-models
+    if gap("assoc-fixture-models") {
+        return;
+    }
+}
+
+#[tokio::test]
+async fn associations__has_many_associations__test_included_in_collection_for_composite_keys() {
+    // Rails L2032: assoc-fixture-models
+    if gap("assoc-fixture-models") {
+        return;
+    }
+}
+
+#[tokio::test]
+async fn associations__has_many_associations__test_get_ids_for_loaded_associations() {
+    // Rails L2147: collection-proxy
+    if gap("collection-proxy") {
+        return;
+    }
+}
+
+#[tokio::test]
+async fn associations__has_many_associations__test_get_ids_for_unloaded_associations_does_not_load_them() {
+    // Rails L2156: collection-proxy
+    if gap("collection-proxy") {
+        return;
+    }
+}
+
+#[tokio::test]
+async fn associations__has_many_associations__test_counter_cache_on_unloaded_association() {
+    // Rails L2163: assoc-fixture-models
+    if gap("assoc-fixture-models") {
+        return;
+    }
+}
+
+#[tokio::test]
+async fn associations__has_many_associations__test_get_ids_ignores_include_option() {
+    // Rails L2183: assoc-fixture-models
+    if gap("assoc-fixture-models") {
+        return;
+    }
+}
+
+#[tokio::test]
+async fn associations__has_many_associations__test_get_ids_for_through() {
+    // Rails L2224: assoc-fixture-models
+    if gap("assoc-fixture-models") {
+        return;
+    }
+}
+
+#[tokio::test]
+async fn associations__has_many_associations__test_associations_order_should_be_priority_over_throughs_order() {
+    // Rails L2237: assoc-fixture-models
+    if gap("assoc-fixture-models") {
+        return;
+    }
+}
+
+#[tokio::test]
+async fn associations__has_many_associations__test_has_many_through_respects_hash_conditions() {
+    // Rails L2251: assoc-fixture-models
+    if gap("assoc-fixture-models") {
+        return;
+    }
+}
+
+#[tokio::test]
+async fn associations__has_many_associations__test_include_uses_array_include_after_loaded() {
+    // Rails L2256: collection-proxy
+    if gap("collection-proxy") {
+        return;
+    }
+}
+
+#[tokio::test]
+async fn associations__has_many_associations__test_calling_first_nth_or_last_on_association_should_not_load_association() {
+    // Rails L2288: collection-proxy
+    if gap("collection-proxy") {
+        return;
+    }
+}
+
+#[tokio::test]
+async fn associations__has_many_associations__test_calling_first_or_last_on_loaded_association_should_not_fetch_with_query() {
+    // Rails L2296: collection-proxy
+    if gap("collection-proxy") {
+        return;
+    }
+}
+
+#[tokio::test]
+async fn associations__has_many_associations__test_calling_first_nth_or_last_on_existing_record_with_create_should_not_load_association() {
+    // Rails L2341: collection-proxy
+    if gap("collection-proxy") {
+        return;
+    }
+}
+
+#[tokio::test]
+async fn associations__has_many_associations__test_calling_first_or_last_with_integer_on_association_should_not_load_association() {
+    // Rails L2365: collection-proxy
+    if gap("collection-proxy") {
+        return;
+    }
+}
+
+#[tokio::test]
+async fn associations__has_many_associations__test_calling_many_on_loaded_association_should_not_use_query() {
+    // Rails L2386: collection-proxy
+    if gap("collection-proxy") {
+        return;
+    }
+}
+
+#[tokio::test]
+async fn associations__has_many_associations__test_calling_none_on_loaded_association_should_not_use_query() {
+    // Rails L2434: collection-proxy
+    if gap("collection-proxy") {
+        return;
+    }
+}
+
+#[tokio::test]
+async fn associations__has_many_associations__test_calling_one_on_loaded_association_should_not_use_query() {
+    // Rails L2470: collection-proxy
+    if gap("collection-proxy") {
+        return;
+    }
+}
+
+#[tokio::test]
+async fn associations__has_many_associations__test_creating_using_primary_key() {
+    // Rails L2542: assoc-fixture-models
+    if gap("assoc-fixture-models") {
+        return;
+    }
+}
+
+#[tokio::test]
+async fn associations__has_many_associations__test_with_polymorphic_has_many_with_custom_columns_name() {
+    // Rails L2636: assoc-fixture-models
+    if gap("assoc-fixture-models") {
+        return;
+    }
+}
+
+#[tokio::test]
+async fn associations__has_many_associations__test_joining_through_a_polymorphic_association_with_a_where_clause() {
+    // Rails L2646: assoc-fixture-models
+    if gap("assoc-fixture-models") {
+        return;
+    }
+}
+
+#[tokio::test]
+async fn associations__has_many_associations__test_dont_call_save_callbacks_twice_on_has_many() {
+    // Rails L2669: association-state
+    if gap("association-state") {
+        return;
+    }
+}
+
+#[tokio::test]
+async fn associations__has_many_associations__test_first_or_create_adds_the_record_to_the_association() {
+    // Rails L2750: collection-proxy
+    if gap("collection-proxy") {
+        return;
+    }
+}
+
+#[tokio::test]
+async fn associations__has_many_associations__test_first_or_create_adds_the_record_to_the_association_2() {
+    // Rails L2761: collection-proxy
+    if gap("collection-proxy") {
+        return;
+    }
+}
+
+#[tokio::test]
+async fn associations__has_many_associations__test_does_not_duplicate_associations_when_used_with_natural_primary_keys() {
+    // Rails L2837: assoc-fixture-models
+    if gap("assoc-fixture-models") {
+        return;
+    }
+}
+
+#[tokio::test]
+async fn associations__has_many_associations__test_association_with_instance_dependent_scope() {
+    // Rails L2922: raw-sql-fragment
+    if gap("raw-sql-fragment") {
+        return;
+    }
+}
+
+#[tokio::test]
+async fn associations__has_many_associations__test_calling_size_on_an_association_that_has_not_been_loaded_performs_a_query() {
+    // Rails L3059: collection-proxy
+    if gap("collection-proxy") {
+        return;
+    }
+}
+
+#[tokio::test]
+async fn associations__has_many_associations__test_calling_size_on_an_association_that_has_been_loaded_does_not_perform_query() {
+    // Rails L3074: collection-proxy
+    if gap("collection-proxy") {
+        return;
+    }
+}
+
+#[tokio::test]
+async fn associations__has_many_associations__test_calling_empty_on_an_association_that_has_not_been_loaded_performs_a_query() {
+    // Rails L3091: collection-proxy
+    if gap("collection-proxy") {
+        return;
+    }
+}
+
+#[tokio::test]
+async fn associations__has_many_associations__test_calling_empty_on_an_association_that_has_been_loaded_does_not_performs_query() {
+    // Rails L3106: collection-proxy
+    if gap("collection-proxy") {
+        return;
+    }
+}
+
+#[tokio::test]
+async fn associations__has_many_associations__test_destroy_with_bang_bubbles_errors_from_associations() {
+    // Rails L3145: assoc-fixture-models
+    if gap("assoc-fixture-models") {
+        return;
+    }
+}
+
+#[tokio::test]
+async fn associations__has_many_associations__test_create_children_could_be_rolled_back_by_after_save() {
+    // Rails L3177: association-state
+    if gap("association-state") {
+        return;
+    }
+}
+
+#[tokio::test]
+async fn associations__has_many_associations__test_has_many_with_out_of_range_value() {
+    // Rails L3188: assoc-fixture-models
+    if gap("assoc-fixture-models") {
+        return;
+    }
+}
+
+#[tokio::test]
+async fn associations__has_many_associations__test_has_many_association_with_same_foreign_key_name() {
+    // Rails L3198: sti
+    if gap("sti") {
+        return;
+    }
+}
+
+#[tokio::test]
+async fn associations__has_many_associations__test_ids_reader_on_preloaded_association_with_composite_primary_key() {
+    // Rails L3265: assoc-fixture-models
+    if gap("assoc-fixture-models") {
+        return;
+    }
+}

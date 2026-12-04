@@ -16,11 +16,11 @@ mod associations__bidirectional_destroy_dependencies {}
 /// `associations/callbacks_test.rb`: 18 manifest rows, 0 `port`.
 mod associations__callbacks {}
 /// `associations/cascaded_eager_loading_test.rb`: 27 manifest rows, 20 `port`.
-mod associations__cascaded_eager_loading {}
+mod associations__cascaded_eager_loading;
 /// `associations/deprecation_test.rb`: 21 manifest rows, 0 `port`.
 mod associations__deprecation {}
 /// `associations/eager_test.rb`: 199 manifest rows, 132 `port`.
-mod associations__eager {}
+mod associations__eager;
 /// `associations/eager_load_includes_full_sti_class_test.rb`: 8 manifest rows, 0 `port`.
 mod associations__eager_load_includes_full_sti_class {}
 /// `associations/eager_load_nested_include_test.rb`: 2 manifest rows, 2 `port`.
@@ -32,7 +32,7 @@ mod associations__extension {}
 /// `associations/has_and_belongs_to_many_associations_test.rb`: 96 manifest rows, 0 `port`.
 mod associations__has_and_belongs_to_many_associations {}
 /// `associations/has_many_associations_test.rb`: 321 manifest rows, 122 `port`.
-mod associations__has_many_associations {}
+mod associations__has_many_associations;
 /// `associations/has_many_through_associations_test.rb`: 172 manifest rows, 48 `port`.
 mod associations__has_many_through_associations {}
 /// `associations/has_many_through_disable_joins_associations_test.rb`: 29 manifest rows, 0 `port`.
