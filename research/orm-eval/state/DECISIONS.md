@@ -420,3 +420,13 @@ API choices (D83 items 3):
 - `InsertSelect::run(db) -> Result<u64>` takes `Executor + Suits<M::Write>` (one statement, not `InTransaction`); `to_sql(dialect)` returns the SQL. Managed timestamps not among the columns are appended to the select as binds. A column named twice is `Error::Configuration`. No `on_conflict_ignore` (SQLite parses `ON CONFLICT` after `SELECT` as a join).
 - jsonb containment: trait `JsonDoc` (blanket on `IntoExpr` whose `Type: JsonType`) with `contains(Json<T>) -> Cond`; renders `@> $1`, `Unsupported("jsonb containment")` on SQLite. New `BinOp::JsonContains`.
 - Harness: `bind-vs-literal` takes `CAST(? AS t[])` against a string literal of equal elements (unit-tested to refuse any other difference). The manifest `dialects` field now makes `rails_skipped()` true off those dialects, and a volatile Arel compile skips its SQL comparison unless `ORACLE_PERTURB=1`.
+
+## D86 — Unit Q3: querying pilot (calculations, finder)
+
+Ported 40 of the calculations `port` rows (about 125 remain; `finder_test` not started, GAPS-PP `querying-not-ported`). API choices for review:
+- `sum_distinct(col)` and `avg_distinct(col)` are free functions beside `sum` / `avg` (`SUM(DISTINCT ..)`); `avg_distinct` is `f64` like `avg`.
+- A select of aggregates only (no `group_by`, no set operation) is one row, so `Select::first` / `one` send no `LIMIT` (`SelectAst::cap_rows`); a grouped select is still capped.
+- `Select::count_values(&db) -> i64`: counts the non-NULL values of the select's first column over the window (`order_by`, `limit`, `offset` applied first). It is Rails `limit(n).count(:col)`; `count` still counts rows.
+- `avg` stays `f64`, not Decimal (GAPS-PP `average-decimal`).
+- Harness: `grouped::map` renders a Ruby hash (inspect keys); `check_unordered` compares a collection as a set, for results the database orders freely (`assert_includes c.keys`); `result-type-cast` equivalences added for the SUM/AVG CAST on both dialects.
+- A Rails `assert_match` on SQL text is ported as the statement count (derived-table spelling differs): GAPS-PP `sql-text-match`.
