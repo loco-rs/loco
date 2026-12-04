@@ -363,6 +363,9 @@ pub mod assoc {
     #[has_one(account: Account, foreign_key = firm_id)]
     #[has_many(companies: Company, foreign_key = client_of)]
     #[has_many(contracts: Contract, foreign_key = company_id)]
+    // Unit E2: `Firm#clients` (`firm_id`) and `Firm#clients_of_firm` (`client_of`), as `Client` rows.
+    #[has_many(clients: Client, foreign_key = firm_id)]
+    #[has_many(clients_of_firm: Client, foreign_key = client_of)]
     pub struct Company {
         pub id: Id<Company>,
         #[column(name = "type")]

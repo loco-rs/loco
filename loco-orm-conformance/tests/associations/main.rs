@@ -32,7 +32,7 @@ mod associations__extension {}
 /// `associations/has_and_belongs_to_many_associations_test.rb`: 96 manifest rows, 0 `port`.
 mod associations__has_and_belongs_to_many_associations {}
 /// `associations/has_many_associations_test.rb`: 321 manifest rows, 122 `port`.
-mod associations__has_many_associations {}
+mod associations__has_many_associations;
 /// `associations/has_many_through_associations_test.rb`: 172 manifest rows, 48 `port`.
 mod associations__has_many_through_associations {}
 /// `associations/has_many_through_disable_joins_associations_test.rb`: 29 manifest rows, 0 `port`.
