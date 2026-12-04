@@ -712,9 +712,10 @@ fn lock_clause(ast: &SelectAst, st: &mut sq::SelectStatement, dialect: Dialect) 
     let Some(lock) = ast.lock else {
         return Ok(());
     };
-    // SPEC §13: SQLite has no row locks; its builder would drop the clause silently.
+    // SPEC §4.9: SQLite has no row locks (a write transaction locks the whole database),
+    // so the clause renders as nothing, as in Rails, and `with_lock` stays portable.
     if dialect == Dialect::Sqlite {
-        return Err(unsupported("row lock (FOR UPDATE / FOR SHARE)", dialect));
+        return Ok(());
     }
     if ast.from.is_some() || ast.distinct || !ast.group_by.is_empty() || ast.having.is_some() {
         return Err(unsupported(

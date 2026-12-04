@@ -654,8 +654,9 @@ row-returning terminals `all`, `first`, `one` and `find` (no `count`, no writes)
 With a join the clause is `FOR UPDATE OF books`, locking only the queried table.
 They are methods, not SQL fragments. A lock runs on the primary only: passing a
 `Replica` is a compile error, *`Replica` cannot take row locks*. SQLite has no
-row locks: these return `Error::Unsupported` there, and the equivalent is a
-transaction that takes the write lock up front. `transaction_with`
+row locks: the clause is left out of the SQL there (a write transaction locks the whole
+database), so the same code runs on both; to take the write lock up front, start the
+transaction with `TxOptions::immediate()`. `transaction_with`
 takes the options first and the same block as `transaction`:
 
 > Not yet implemented — planned (deferred: tx-options).

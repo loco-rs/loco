@@ -934,10 +934,11 @@ and the writes are not available on it (a compile error). The terminals require
 with joins it is `FOR UPDATE OF <table>` so only the queried table's rows are
 locked (the nullable side of an outer join cannot be). A lock on a
 `distinct`/grouped/derived select or on a set operation is `Error::Unsupported`.
-SQLite has no row locks: every lock is `Error::Unsupported` there (D20; sea-query's
-SQLite builder would drop the clause silently, `render/PANIC_AUDIT.md`); the SQLite
-form of "lock, then decide" is a transaction begun with `TxOptions::immediate()`
-(§7.3). `nowait` contention is `Error::LockTimeout`.
+SQLite has no row locks, and a write transaction locks the whole database, so the
+clause renders as nothing there, as it does in Rails (D85; it was `Error::Unsupported`,
+D20). The statement runs, `skip_locked` and `nowait` are no-ops, and `with_lock`-style
+code is portable. To take the write lock before reading on SQLite, begin the transaction
+with `TxOptions::immediate()` (§7.3). `nowait` contention is `Error::LockTimeout`.
 
 ### 4.9 Subqueries
 

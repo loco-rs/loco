@@ -277,7 +277,7 @@ fn snapshots() {
     snap(
         "for_update",
         |d| locked_sql(&Book::filter(Book::id.eq(Id::new(1))).for_update(), d),
-        "Unsupported: row lock (FOR UPDATE / FOR SHARE)",
+        r#"SELECT "w1_books"."id", "w1_books"."author_id", "w1_books"."title", "w1_books"."year", "w1_books"."views" FROM "w1_books" WHERE "w1_books"."id" = ?"#,
         r#"SELECT "w1_books"."id", "w1_books"."author_id", "w1_books"."title", "w1_books"."year", "w1_books"."views" FROM "w1_books" WHERE "w1_books"."id" = $1 FOR UPDATE"#,
     );
     snap(
@@ -296,19 +296,19 @@ fn snapshots() {
             let e = locked_sql(&Book::query().for_key_share(), d)?;
             Ok(format!("{a} | {b} | {c} | {e}"))
         },
-        "Unsupported: row lock (FOR UPDATE / FOR SHARE)",
+        r#"SELECT "w1_books"."id", "w1_books"."author_id", "w1_books"."title", "w1_books"."year", "w1_books"."views" FROM "w1_books" ORDER BY "w1_books"."id" ASC LIMIT ? | SELECT "w1_books"."id", "w1_books"."author_id", "w1_books"."title", "w1_books"."year", "w1_books"."views" FROM "w1_books" | SELECT "w1_books"."id", "w1_books"."author_id", "w1_books"."title", "w1_books"."year", "w1_books"."views" FROM "w1_books" | SELECT "w1_books"."id", "w1_books"."author_id", "w1_books"."title", "w1_books"."year", "w1_books"."views" FROM "w1_books""#,
         r#"SELECT "w1_books"."id", "w1_books"."author_id", "w1_books"."title", "w1_books"."year", "w1_books"."views" FROM "w1_books" ORDER BY "w1_books"."id" ASC LIMIT $1 FOR UPDATE SKIP LOCKED | SELECT "w1_books"."id", "w1_books"."author_id", "w1_books"."title", "w1_books"."year", "w1_books"."views" FROM "w1_books" FOR SHARE NOWAIT | SELECT "w1_books"."id", "w1_books"."author_id", "w1_books"."title", "w1_books"."year", "w1_books"."views" FROM "w1_books" FOR NO KEY UPDATE | SELECT "w1_books"."id", "w1_books"."author_id", "w1_books"."title", "w1_books"."year", "w1_books"."views" FROM "w1_books" FOR KEY SHARE"#,
     );
     snap(
         "for_update with a join locks the queried table",
         |d| locked_sql(&Book::query().join(Book::author).for_update(), d),
-        "Unsupported: row lock (FOR UPDATE / FOR SHARE)",
+        r#"SELECT "w1_books"."id", "w1_books"."author_id", "w1_books"."title", "w1_books"."year", "w1_books"."views" FROM "w1_books" INNER JOIN "w1_authors" ON "w1_books"."author_id" = "w1_authors"."id""#,
         r#"SELECT "w1_books"."id", "w1_books"."author_id", "w1_books"."title", "w1_books"."year", "w1_books"."views" FROM "w1_books" INNER JOIN "w1_authors" ON "w1_books"."author_id" = "w1_authors"."id" FOR UPDATE OF "w1_books""#,
     );
     snap(
         "for_update on a distinct select",
         |d| locked_sql(&Book::query().distinct().for_update(), d),
-        "Unsupported: row lock (FOR UPDATE / FOR SHARE)",
+        r#"SELECT DISTINCT "w1_books"."id", "w1_books"."author_id", "w1_books"."title", "w1_books"."year", "w1_books"."views" FROM "w1_books""#,
         "Unsupported: row lock on a derived, distinct or grouped select",
     );
     snap(
@@ -578,17 +578,12 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
                 .await
         })
         .await;
-    match db.dialect() {
-        Dialect::Postgres => assert_eq!(claimed?.map(|b| b.title), Some("Earthsea".into())),
-        _ => assert!(matches!(claimed, Err(Error::Unsupported { .. }))),
-    }
+    // SQLite renders no lock clause (SPEC §4.9), so the statement still runs.
+    assert_eq!(claimed?.map(|b| b.title), Some("Earthsea".into()));
     let shared = db
         .transaction(async |tx| Author::query().for_share().find(authors[1].id, tx).await)
         .await;
-    match db.dialect() {
-        Dialect::Postgres => assert_eq!(shared?, authors[1]),
-        _ => assert!(matches!(shared, Err(Error::Unsupported { .. }))),
-    }
+    assert_eq!(shared?, authors[1]);
     Ok(())
 }
 

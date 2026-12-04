@@ -10,7 +10,6 @@
 
 use loco_orm_conformance::ar::Person;
 use loco_orm_conformance::models::People;
-use loco_orm_conformance::oracle::Dialect as OracleDialect;
 use loco_orm_conformance::prelude::*;
 
 const FIXTURES: &[&str] = &["people"];
@@ -30,11 +29,7 @@ impl From<Error> for Oops {
 
 #[tokio::test]
 async fn locking__test_with_lock_commits_transaction() {
-    // SQLite has no row locks and loco-orm refuses `for_update` there; Rails drops the
-    // clause. PostgreSQL runs the port.
-    if known_gap(OracleDialect::Sqlite, "sqlite-for-update") {
-        return;
-    }
+    // SQLite renders `for_update` as nothing, as Rails does (D85).
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let written = tx
@@ -51,11 +46,7 @@ async fn locking__test_with_lock_commits_transaction() {
 
 #[tokio::test]
 async fn locking__test_with_lock_rolls_back_transaction() {
-    // SQLite has no row locks and loco-orm refuses `for_update` there; Rails drops the
-    // clause. PostgreSQL runs the port.
-    if known_gap(OracleDialect::Sqlite, "sqlite-for-update") {
-        return;
-    }
+    // SQLite renders `for_update` as nothing, as Rails does (D85).
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let block: Result<(), Oops> = tx
