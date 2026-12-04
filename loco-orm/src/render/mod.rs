@@ -1226,14 +1226,11 @@ mod tests {
     #[test]
     fn row_locks_are_a_capability_check() {
         let plain = locked(SelectAst::new("posts", vec![column("posts", "id")]));
-        // sea-query's SQLite builder drops the lock silently; render refuses instead.
-        assert!(matches!(
-            select(&plain, Dialect::Sqlite),
-            Err(Error::Unsupported {
-                dialect: Dialect::Sqlite,
-                ..
-            })
-        ));
+        // SQLite locks the whole database for a write transaction, so the clause renders as nothing (D85).
+        assert_eq!(
+            sql(select(&plain, Dialect::Sqlite)),
+            r#"SELECT "posts"."id" FROM "posts""#
+        );
         assert_eq!(
             sql(select(&plain, Dialect::Postgres)),
             r#"SELECT "posts"."id" FROM "posts" FOR UPDATE SKIP LOCKED"#
