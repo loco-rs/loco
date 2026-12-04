@@ -22,7 +22,7 @@ import sys
 # Real modules of loco-orm/src (D63.6). model, load, write, expr, scope and raw are peers that
 # call each other; `query` builds them and ranks above all. `render` and `driver` sit below `exec`.
 RANK = {"error": 0, "types": 1, "ast": 2, "render": 3, "driver": 4, "exec": 5,
-        "expr": 6, "scope": 6, "write": 6, "raw": 6, "model": 6, "load": 6, "query": 6,
+        "expr": 6, "scope": 6, "write": 6, "upsert": 6, "raw": 6, "model": 6, "load": 6, "query": 6,
         "migrate": 6}  # D64: one API layer; D72: migrate sits beside it
 RESTRICTED = {}  # module -> the only modules it may import (none at present)
 # (module, dep) pairs allowed upward, and only for the symbol named: `types` decodes from the
