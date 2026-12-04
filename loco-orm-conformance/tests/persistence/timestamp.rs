@@ -6,6 +6,7 @@
 //! the setup, and the rows with a stable assertion are ported.
 
 use loco_orm::raw;
+use loco_orm_conformance::models::Car;
 use loco_orm_conformance::oracle::Dialect as OracleDialect;
 use loco_orm_conformance::prelude::*;
 
@@ -42,18 +43,23 @@ async fn timestamp__test_do_not_write_timestamps_on_save_if_they_are_not_attribu
 
 #[tokio::test]
 async fn timestamp__test_touching_a_record_without_timestamps_is_unexceptional() {
-    // `Car.first.touch`: no `touch` verb on a row.
-    if known_gap(OracleDialect::Sqlite, "touch") || known_gap(OracleDialect::Postgres, "touch") {
-        return;
-    }
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    // `Car` manages no timestamp, so `touch` has nothing to write and says so by succeeding.
+    let car = Car::first(&tx).await.unwrap().unwrap();
+    let touched = car.touch(&tx).await;
+    check("L152", &touched.is_ok());
 }
+
+// The two rows below assert on a clock reading (`refute_equal` / `assert_equal` of
+// `updated_at`). The oracle records it as volatile and skips it, so a port would pass under
+// `ORACLE_PERTURB`; both stay gaps. `loco-orm/tests/w2a_persistence.rs` covers the behaviour
+// on `#[timestamp(updated)] legacy_updated_at` (the `alias_attribute` case) on both dialects.
 
 #[tokio::test]
 async fn timestamp__test_saving_a_changed_record_updates_its_timestamp() {
-    // `Developer#updated_at` is `alias_attribute :updated_at, :legacy_updated_at`: only
-    // fields named `updated_at` are managed.
-    if known_gap(OracleDialect::Sqlite, "timestamp-alias-column")
-        || known_gap(OracleDialect::Postgres, "timestamp-alias-column")
+    if known_gap(OracleDialect::Sqlite, "timestamp-volatile")
+        || known_gap(OracleDialect::Postgres, "timestamp-volatile")
     {
         return;
     }
@@ -61,8 +67,8 @@ async fn timestamp__test_saving_a_changed_record_updates_its_timestamp() {
 
 #[tokio::test]
 async fn timestamp__test_saving_a_unchanged_record_doesnt_update_its_timestamp() {
-    if known_gap(OracleDialect::Sqlite, "timestamp-alias-column")
-        || known_gap(OracleDialect::Postgres, "timestamp-alias-column")
+    if known_gap(OracleDialect::Sqlite, "timestamp-volatile")
+        || known_gap(OracleDialect::Postgres, "timestamp-volatile")
     {
         return;
     }

@@ -39,3 +39,22 @@ pub struct Minivan {
     pub color: Option<String>,
 }
 crate::ser_model!(Minivan);
+
+/// `people`, with the optimistic lock and the timestamps managed.
+///
+/// Rails' `Person` locks on `lock_version` and stamps `created_at`/`updated_at`; the skeleton
+/// leaves all three unmanaged. Only the columns the locking ports read are declared.
+#[model(table = "people")]
+pub struct Person {
+    pub id: Id<Person>,
+    pub first_name: String,
+    #[column(max_len = 1)]
+    pub gender: Option<String>,
+    #[lock_version]
+    pub lock_version: i32,
+    #[timestamp(created)]
+    pub created_at: NaiveDateTime,
+    #[timestamp(updated)]
+    pub updated_at: NaiveDateTime,
+}
+crate::ser_model!(Person);
