@@ -312,6 +312,8 @@ impl fmt::Display for ValidationErrors {
 pub enum Error {
     /// A row that had to exist does not.
     NotFound { model: &'static str },
+    /// A deprecated association was used while the mode is `Raise` (SPEC §7.9).
+    DeprecatedAssociation(String),
     /// `one()` matched more than one row.
     MultipleRows { model: &'static str },
     /// Optimistic lock failure.
@@ -458,6 +460,7 @@ impl Error {
             Self::StatementTimeout { .. } => "statement_timeout",
             Self::TransactionAborted => "transaction_aborted",
             Self::ReadOnly => "read_only",
+            Self::DeprecatedAssociation(_) => "deprecated_association",
             Self::RolledBack => "rolled_back",
             Self::ConnectionLost { .. } => "connection_lost",
             Self::PoolTimeout => "pool_timeout",
@@ -527,6 +530,7 @@ impl fmt::Display for Error {
             Self::StatementTimeout { by } => write!(f, "statement timeout ({by:?})"),
             Self::TransactionAborted => f.write_str("transaction is aborted"),
             Self::ReadOnly => f.write_str("connection is read-only"),
+            Self::DeprecatedAssociation(message) => f.write_str(message),
             Self::RolledBack => f.write_str("marked rollback-only: rolled back, not committed"),
             Self::ConnectionLost { phase } => write!(f, "connection lost ({phase:?})"),
             Self::PoolTimeout => f.write_str("timed out waiting for a connection"),

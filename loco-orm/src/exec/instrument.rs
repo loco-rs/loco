@@ -4,19 +4,86 @@
 use std::sync::{Arc, RwLock};
 use std::time::{Duration, Instant};
 
-use crate::ast::Statement;
+use crate::ast::{AssociationUse, Statement, UseContext};
 use crate::error::{Dialect, Error, Result};
 use crate::types::Value;
 
 type Hook = Arc<dyn Fn(&StatementEvent<'_>) + Send + Sync>;
 
 type TxHook = Arc<dyn Fn(&TransactionEvent) + Send + Sync>;
+type DepHook = Arc<dyn Fn(&AssociationUse, &str) + Send + Sync>;
+
+/// What happens when a `deprecated` association is used (Rails
+/// `ActiveRecord.deprecated_associations_options[:mode]`).
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum DeprecationMode {
+    /// Hand the message to the hooks of `Db::on_deprecated_association`, or print it
+    /// to standard error when there are none.
+    #[default]
+    Warn,
+    /// The statement or load that uses the association fails with
+    /// `Error::DeprecatedAssociation`.
+    Raise,
+    /// Hand the typed use to the hooks of `Db::on_deprecated_association` only.
+    Notify,
+}
+
+/// `deprecated_associations_options`: the mode, and whether a report carries the call
+/// site (`backtrace`; kept for the API, see D131).
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct DeprecatedAssociations {
+    /// What a use does.
+    pub mode: DeprecationMode,
+    /// Rails' `backtrace` flag.
+    pub backtrace: bool,
+}
+
+impl DeprecatedAssociations {
+    /// The default (`Warn`, no backtrace) with `mode`.
+    #[must_use]
+    pub fn mode(mode: DeprecationMode) -> Self {
+        Self {
+            mode,
+            ..Self::default()
+        }
+    }
+
+    /// Set the backtrace flag.
+    #[must_use]
+    pub const fn backtrace(mut self, on: bool) -> Self {
+        self.backtrace = on;
+        self
+    }
+}
+
+impl AssociationUse {
+    /// Rails' report message: `The association Car#deprecated_tires is deprecated, ...`.
+    #[must_use]
+    pub fn message(&self) -> String {
+        let why = match self.context {
+            UseContext::Method(m) => format!("the method {m} was invoked"),
+            UseContext::Dependent => ":dependent has a side effect here".to_owned(),
+            UseContext::Touch => ":touch has a side effect here".to_owned(),
+            UseContext::Through { association, model } => {
+                format!("referenced as nested association of the through {model}#{association}")
+            }
+            UseContext::Preload => "referenced in query to preload records".to_owned(),
+            UseContext::Join => "referenced in query to join its table".to_owned(),
+        };
+        format!(
+            "The association {}#{} is deprecated, {why}",
+            self.model, self.association
+        )
+    }
+}
 
 /// The hooks of one `Db`, shared by every executor it hands out.
 #[derive(Default)]
 pub struct Hooks {
     list: RwLock<Vec<Hook>>,
     tx_list: RwLock<Vec<TxHook>>,
+    dep_list: RwLock<Vec<DepHook>>,
+    dep_config: RwLock<DeprecatedAssociations>,
 }
 
 impl Hooks {
@@ -32,6 +99,52 @@ impl Hooks {
             Ok(mut list) => list.push(hook),
             Err(poisoned) => poisoned.into_inner().push(hook),
         }
+    }
+
+    pub fn add_deprecation(&self, hook: DepHook) {
+        match self.dep_list.write() {
+            Ok(mut list) => list.push(hook),
+            Err(poisoned) => poisoned.into_inner().push(hook),
+        }
+    }
+
+    pub fn deprecation_config(&self) -> DeprecatedAssociations {
+        match self.dep_config.read() {
+            Ok(c) => *c,
+            Err(poisoned) => *poisoned.into_inner(),
+        }
+    }
+
+    pub fn set_deprecation_config(&self, config: DeprecatedAssociations) {
+        match self.dep_config.write() {
+            Ok(mut c) => *c = config,
+            Err(poisoned) => *poisoned.into_inner() = config,
+        }
+    }
+
+    /// Report the deprecated associations a statement or load used.
+    pub fn report(&self, uses: &[AssociationUse]) -> Result<()> {
+        if uses.is_empty() {
+            return Ok(());
+        }
+        let mode = self.deprecation_config().mode;
+        let hooks = match self.dep_list.read() {
+            Ok(list) => list.clone(),
+            Err(poisoned) => poisoned.into_inner().clone(),
+        };
+        for used in uses {
+            let message = used.message();
+            match mode {
+                DeprecationMode::Raise => return Err(Error::DeprecatedAssociation(message)),
+                DeprecationMode::Warn if hooks.is_empty() => eprintln!("{message}"),
+                DeprecationMode::Warn | DeprecationMode::Notify => {
+                    for hook in &hooks {
+                        hook(used, &message);
+                    }
+                }
+            }
+        }
+        Ok(())
     }
 
     fn emit_transaction(&self, event: &TransactionEvent) {

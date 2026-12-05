@@ -25,7 +25,7 @@ use instrument::{Hooks, TxEvents};
 pub use cache::{CacheHit, CacheStats, Cached, DEFAULT_CAPACITY};
 #[doc(hidden)]
 pub use cache::Skipping;
-pub use instrument::{StatementEvent, TransactionEvent, TransactionKind, TransactionOutcome};
+pub use instrument::{DeprecatedAssociations, DeprecationMode, StatementEvent, TransactionEvent, TransactionKind, TransactionOutcome};
 
 type StatementHook = Arc<dyn Fn(&StatementEvent<'_>) + Send + Sync>;
 
@@ -180,6 +180,11 @@ pub trait Executor: sealed::Sealed + Send + Sync {
     #[doc(hidden)]
     fn __in_transaction(&self) -> bool {
         false
+    }
+    /// Report the deprecated associations a load used (see [`Db::set_deprecated_associations`]).
+    #[doc(hidden)]
+    fn __report(&self, _uses: &[crate::ast::AssociationUse]) -> Result<()> {
+        Ok(())
     }
     /// The pool, when this executor is one: a hooked model's write on a pool opens its
     /// own transaction (SPEC §6.9).
@@ -468,6 +473,29 @@ impl Db {
         self.on_statement(move |event| registry.finish_event(event));
     }
 
+    /// Call `hook` for every use of a `deprecated` association this pool sees, with
+    /// the typed use and Rails' message. In `DeprecationMode::Notify` (and `Warn`, when
+    /// a hook exists) this is where reports go; see [`Db::set_deprecated_associations`].
+    pub fn on_deprecated_association<F>(&self, hook: F)
+    where
+        F: Fn(&crate::ast::AssociationUse, &str) + Send + Sync + 'static,
+    {
+        self.inner.hooks.add_deprecation(Arc::new(hook));
+    }
+
+    /// What a use of a deprecated association does (Rails
+    /// `ActiveRecord.deprecated_associations_options =`). The default is
+    /// `Warn` without a backtrace.
+    pub fn set_deprecated_associations(&self, config: DeprecatedAssociations) {
+        self.inner.hooks.set_deprecation_config(config);
+    }
+
+    /// The current `deprecated_associations_options`.
+    #[must_use]
+    pub fn deprecated_associations(&self) -> DeprecatedAssociations {
+        self.inner.hooks.deprecation_config()
+    }
+
     /// Call `hook` for the transactions this pool runs: when one materializes (its
     /// first statement) and when it ends, with how it ended. See [`TransactionEvent`].
     /// A block that sent no statement is never reported. The end is reported before
@@ -582,6 +610,7 @@ impl Db {
     /// Check that the database answers.
     pub async fn ping(&self) -> Result<()> {
         let statement = Statement {
+        reports: Vec::new(),
         skip_cache: false,
             sql: "SELECT 1".to_string(),
             binds: Vec::new(),
@@ -613,14 +642,19 @@ impl Executor for Db {
     fn now(&self) -> Timestamp {
         truncate_micros(self.inner.clock.now())
     }
+    fn __report(&self, uses: &[crate::ast::AssociationUse]) -> Result<()> {
+        self.inner.hooks.report(uses)
+    }
     fn __fetch(&self, statement: Statement) -> impl Future<Output = Result<Vec<Row>>> + Send {
         async move {
+            self.inner.hooks.report(&statement.reports)?;
             let traced = self.inner.hooks.start(&statement, self.inner.dialect);
             instrument::fetched(traced, self.inner.pool.fetch(statement).await)
         }
     }
     fn __execute(&self, statement: Statement) -> impl Future<Output = Result<u64>> + Send {
         async move {
+            self.inner.hooks.report(&statement.reports)?;
             let traced = self.inner.hooks.start(&statement, self.inner.dialect);
             instrument::executed(traced, self.inner.pool.execute(statement).await)
         }
@@ -646,9 +680,13 @@ impl Executor for Replica {
     fn now(&self) -> Timestamp {
         self.db.now()
     }
+    fn __report(&self, uses: &[crate::ast::AssociationUse]) -> Result<()> {
+        self.db.inner.hooks.report(uses)
+    }
     fn __fetch(&self, statement: Statement) -> impl Future<Output = Result<Vec<Row>>> + Send {
         async move {
             let inner = &self.db.inner;
+            inner.hooks.report(&statement.reports)?;
             let traced = inner.hooks.start(&statement, inner.dialect);
             let pool = inner.replica.as_ref().unwrap_or(&inner.pool);
             instrument::fetched(traced, pool.fetch(statement).await)
@@ -676,9 +714,13 @@ impl Executor for Connection {
     fn now(&self) -> Timestamp {
         truncate_micros(self.clock.now())
     }
+    fn __report(&self, uses: &[crate::ast::AssociationUse]) -> Result<()> {
+        self.hooks.report(uses)
+    }
     fn __fetch(&self, statement: Statement) -> impl Future<Output = Result<Vec<Row>>> + Send {
         async move {
             let mut conn = self.conn.lock().await;
+            self.hooks.report(&statement.reports)?;
             let traced = self.hooks.start(&statement, self.dialect);
             instrument::fetched(traced, conn.fetch(statement).await)
         }
@@ -686,6 +728,7 @@ impl Executor for Connection {
     fn __execute(&self, statement: Statement) -> impl Future<Output = Result<u64>> + Send {
         async move {
             let mut conn = self.conn.lock().await;
+            self.hooks.report(&statement.reports)?;
             let traced = self.hooks.start(&statement, self.dialect);
             instrument::executed(traced, conn.execute(statement).await)
         }
@@ -736,6 +779,7 @@ impl Drop for TxOpen {
 
 const fn bare(sql: String) -> Statement {
     Statement {
+        reports: Vec::new(),
         skip_cache: false,
         sql,
         binds: Vec::new(),
@@ -766,6 +810,7 @@ impl TxCore {
 
     async fn fetch(&self, statement: Statement) -> Result<Vec<Row>> {
         let mut tx = self.tx.lock().await;
+        self.open.hooks.report(&statement.reports)?;
         self.run_pending(&mut tx).await?;
         self.events.statement(&statement.sql);
         let traced = self.open.hooks.start(&statement, self.dialect);
@@ -774,6 +819,7 @@ impl TxCore {
 
     async fn execute(&self, statement: Statement) -> Result<u64> {
         let mut tx = self.tx.lock().await;
+        self.open.hooks.report(&statement.reports)?;
         self.run_pending(&mut tx).await?;
         self.events.statement(&statement.sql);
         self.traced_execute(&mut tx, statement).await
@@ -1018,6 +1064,9 @@ impl Executor for Transaction<'_> {
     fn now(&self) -> Timestamp {
         truncate_micros(self.core.clock.now())
     }
+    fn __report(&self, uses: &[crate::ast::AssociationUse]) -> Result<()> {
+        self.core.open.hooks.report(uses)
+    }
     fn __fetch(&self, statement: Statement) -> impl Future<Output = Result<Vec<Row>>> + Send {
         async move { self.core.fetch(statement).await }
     }
@@ -1188,6 +1237,9 @@ impl Executor for Savepoint<'_> {
     }
     fn now(&self) -> Timestamp {
         truncate_micros(self.core.clock.now())
+    }
+    fn __report(&self, uses: &[crate::ast::AssociationUse]) -> Result<()> {
+        self.core.open.hooks.report(uses)
     }
     fn __fetch(&self, statement: Statement) -> impl Future<Output = Result<Vec<Row>>> + Send {
         async move { self.core.fetch(statement).await }

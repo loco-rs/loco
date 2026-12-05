@@ -19,6 +19,7 @@
 compile_error!("loco-orm needs at least one of the features `sqlite` and `postgres`");
 
 mod ast;
+pub use ast::{AssociationUse, UseContext};
 mod driver;
 mod render;
 
@@ -43,7 +44,7 @@ pub use loco_orm_macros::{db_enum, migrations, model, sti_enum};
 pub use error::{Error, Result};
 pub use exec::{
     CacheHit, CacheStats, Cached, Clock, ConnectOptions, Connection, Db, Dialect, Executor, FixedClock, InTransaction, Primary,
-    Replica, Savepoint, StatementEvent, SystemClock, TransactionEvent, TransactionKind, TransactionOutcome, ExplainPayload, ExplainRegistry, IGNORED_NAMES, Transact, Transaction,
+    Replica, Savepoint, StatementEvent, SystemClock, DeprecatedAssociations, DeprecationMode, TransactionEvent, TransactionKind, TransactionOutcome, ExplainPayload, ExplainRegistry, IGNORED_NAMES, Transact, Transaction,
 };
 pub use expr::{
     Alias, Array, Bits, Bound, Compare, Cond, Expr, Frame, JsonDoc, LikePattern, RawKey, Sort,
@@ -87,6 +88,7 @@ pub mod prelude {
 /// Support for the code `#[model]` and `#[db_enum]` generate. Not a public API.
 #[doc(hidden)]
 pub mod __private {
+    pub use crate::ast::{AssociationUse, UseContext};
     pub use crate::driver::Row;
     pub use crate::error::{Error, Result};
     pub use crate::exec::{Executor, MultiStatement, SingleStatement, Suits};
@@ -95,7 +97,7 @@ pub mod __private {
         Comparand, Compare, Cond, Expr, Fragment, IntoExpr, Operand, Present, Value,
     };
     pub use crate::load::{
-        check_single, check_through, check_through_morph, counter_column, default_hop_scope, hops_of, load_by_keys,
+        check_single, check_through, check_through_morph, counter_column, default_hop_scope, hops_of, uses_of, load_by_keys,
         morph_hop, morph_source_hop, scope_last, owner_only_last, check_inverse, Inverse, InverseOf, NoInverse, Reached, Seeded, Cardinality, Habtm, Here, Hop, HopScope, Include, KeyField, Load, LoadSet,
         Many, One, OptionalOne, Preload, Relation, SameSet, SingleCard, There, With,
     };

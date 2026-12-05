@@ -504,6 +504,8 @@ pub struct SelectAst {
     pub invalid: Option<String>,
     /// The query cache is bypassed for this select (Rails' `skip_query_cache!`).
     pub skip_cache: bool,
+    /// Deprecated associations the query joins or reads through.
+    pub reports: Vec<AssociationUse>,
 }
 
 impl SelectAst {
@@ -530,6 +532,7 @@ impl SelectAst {
             reordering: false,
             invalid: None,
             skip_cache: false,
+            reports: Vec::new(),
         }
     }
 
@@ -699,11 +702,49 @@ pub struct DeleteAst {
     pub filter: Option<Node>,
 }
 
+/// Why a deprecated association was used (Rails' `context:` of
+/// `ActiveRecord::Associations::Deprecation.report`).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum UseContext {
+    /// The association's own method was called (`car.deprecated_tires`).
+    Method(&'static str),
+    /// `dependent:` has a side effect through it.
+    Dependent,
+    /// `touch:` has a side effect through it.
+    Touch,
+    /// It is a hop of a `through` association: `association` is the `through` one,
+    /// declared on `model`.
+    Through {
+        /// The `through` association whose chain contains the deprecated one.
+        association: &'static str,
+        /// The model it is declared on.
+        model: &'static str,
+    },
+    /// A query preloads records through it.
+    Preload,
+    /// A query joins its table.
+    Join,
+}
+
+/// One use of a deprecated association, reported to the database handle that runs
+/// the statement (or the load) that makes it.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct AssociationUse {
+    /// The model the association is declared on.
+    pub model: &'static str,
+    /// The association's name.
+    pub association: &'static str,
+    /// Why it was reached.
+    pub context: UseContext,
+}
+
 /// Rendered SQL and its binds.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Statement {
     pub sql: String,
     pub binds: Vec<Bind>,
+    /// The deprecated associations this statement was built from.
+    pub reports: Vec<AssociationUse>,
     /// The query cache neither answers nor remembers this read.
     pub skip_cache: bool,
 }

@@ -919,6 +919,7 @@ fn finish(built: (String, sq::Values), dialect: Dialect) -> Result<Statement> {
     Ok(Statement {
         sql,
         binds,
+        reports: Vec::new(),
         skip_cache: false,
     })
 }
@@ -937,6 +938,7 @@ pub fn select(ast: &SelectAst, dialect: Dialect) -> Result<Statement> {
     let st = select_statement(ast, dialect)?;
     let mut statement = build!(st, dialect)?;
     statement.skip_cache = ast.skip_cache;
+    statement.reports.clone_from(&ast.reports);
     Ok(statement)
 }
 
