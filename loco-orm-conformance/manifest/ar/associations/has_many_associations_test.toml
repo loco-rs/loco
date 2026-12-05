@@ -213,8 +213,8 @@ area = "associations"
 ruby = "test_build_from_association_sets_inverse_instance"
 class = "HasManyAssociationsTest"
 kind = "def"
-status = "deferred(inverse-of)"
-decision = "D61"
+status = "na(R17)"
+decision = "D110"
 tags = ["was:na(R18)"]
 
 [[test]]
@@ -596,7 +596,8 @@ area = "associations"
 ruby = "test_taking_with_inverse_of"
 class = "HasManyAssociationsTest"
 kind = "def"
-status = "deferred(inverse-of)"
+status = "na(R17)"
+decision = "D110"
 tags = ["t1e:was:port"]
 
 [[test]]
@@ -729,8 +730,8 @@ area = "associations"
 ruby = "test_find_ids_and_inverse_of"
 class = "HasManyAssociationsTest"
 kind = "def"
-status = "deferred(inverse-of)"
-decision = "D61"
+status = "na(R17)"
+decision = "D110"
 tags = ["was:na(R01)"]
 
 [[test]]
@@ -1066,8 +1067,8 @@ area = "associations"
 ruby = "test_inverse_on_before_validate"
 class = "HasManyAssociationsTest"
 kind = "def"
-status = "deferred(inverse-of)"
-decision = "D61"
+status = "na(R17)"
+decision = "D110"
 tags = ["was:na(R18)"]
 
 [[test]]
@@ -1347,8 +1348,8 @@ area = "associations"
 ruby = "test_counter_cache_updates_in_memory_after_update_with_inverse_of_disabled"
 class = "HasManyAssociationsTest"
 kind = "def"
-status = "deferred(inverse-of)"
-decision = "D61"
+status = "na(R17)"
+decision = "D110"
 tags = ["was:na(R01)"]
 
 [[test]]
@@ -1369,8 +1370,8 @@ area = "associations"
 ruby = "test_counter_cache_updates_in_memory_after_update_with_inverse_of_enabled"
 class = "HasManyAssociationsTest"
 kind = "def"
-status = "deferred(inverse-of)"
-decision = "D61"
+status = "na(R17)"
+decision = "D110"
 tags = ["was:na(R01)"]
 
 [[test]]
@@ -2656,8 +2657,8 @@ area = "associations"
 ruby = "test_build_from_polymorphic_association_sets_inverse_instance"
 class = "HasManyAssociationsTest"
 kind = "def"
-status = "deferred(inverse-of)"
-decision = "D61"
+status = "na(R17)"
+decision = "D110"
 tags = ["was:na(R18)"]
 
 [[test]]
@@ -2741,8 +2742,8 @@ area = "associations"
 ruby = "test_association_with_or_doesnt_set_inverse_instance_key"
 class = "HasManyAssociationsTest"
 kind = "def"
-status = "deferred(inverse-of)"
-decision = "D61"
+status = "na(R17)"
+decision = "D110"
 tags = ["was:na(R18)"]
 
 [[test]]
@@ -2752,8 +2753,8 @@ area = "associations"
 ruby = "test_association_with_rewhere_doesnt_set_inverse_instance_key"
 class = "HasManyAssociationsTest"
 kind = "def"
-status = "deferred(inverse-of)"
-decision = "D61"
+status = "na(R17)"
+decision = "D110"
 tags = ["was:na(R18)"]
 
 [[test]]
@@ -3018,8 +3019,8 @@ area = "associations"
 ruby = "test_in_memory_replacements_sets_inverse_instance"
 class = "HasManyAssociationsTest"
 kind = "test"
-status = "deferred(inverse-of)"
-decision = "D61"
+status = "na(R17)"
+decision = "D110"
 tags = ["was:na(R18)"]
 
 [[test]]
@@ -3029,8 +3030,8 @@ area = "associations"
 ruby = "test_reattach_to_new_objects_replaces_inverse_association_and_foreign_key"
 class = "HasManyAssociationsTest"
 kind = "test"
-status = "deferred(inverse-of)"
-decision = "D61"
+status = "na(R17)"
+decision = "D110"
 tags = ["was:na(R18)"]
 
 [[test]]

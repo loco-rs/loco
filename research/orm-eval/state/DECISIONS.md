@@ -698,3 +698,14 @@ Rulings (D93):
 3. Rows whose chain reaches one table twice (`members`, `member_details`, `sponsors`, `posts`, `people`, `chefs`) are `through-alias` gaps: loco-orm answers `Unsupported` and the join form is ambiguous. Rows through `memberships.type` are `sti`; string-key throughs are `relation-primary-key`; a condition on an intermediate table of a chain (`misc_post_first_blue_tags_2`, `first_blue_tags_2`) is `association-scope`.
 4. `Subscriber.id` is declared `#[column(name = "id")] legacy_id` so `nick` stays the key.
 No loco-orm change was made.
+
+## D110 — Unit I1: inverse_of
+
+I1 built `inverse_of` (D61 had deferred it as `deferred(inverse-of)`: 82 rows in `inverse_associations_test.toml` and 19 elsewhere) and ported those rows.
+
+Rulings:
+1. Rails detects an inverse from the two association names. Here it is declared: `inverse_of = relation` on a `belongs_to`, `has_one` or `has_many`, naming the relation of the target that points back. A macro cannot see another model's declarations, so there is no automatic detection; the pair is checked when the model compiles (`check_inverse`), so a missing or mismatched relation is a compile error (the 7 compile-fail rows).
+2. Rows loaded through a relation (`Query::with(rel)`) carry a copy of the row they were loaded through in the inverse's slot, with no statement. The slot is filled only when the inverse reaches one row (`belongs_to`, `has_one`). A `has_many` inverse is declarative: it is introspectable (`has_inverse`, `inverse_of`) and not filled, as in Rails with `has_many_inversing` off (its default). The `has_many_inversing` rows are `na(R17)`.
+3. `inverse_of` does not combine with `through` or `as`; polymorphic inverses are `known_gap(inverse-of-polymorphic)`. A composite key is `inverse-of-composite-key`; a model in a Ruby module cannot be named in a reflection (`inverse-of-reflection-namespace`).
+4. A loaded row owns its data. A row whose subject is one Ruby object shared between parent and child (`assert_same`, a change through one name read through the other), an unsaved `build`/`new` child, an association callback, assigning or clearing an association, or an in-memory replacement is `na(R17)`: there is no counterpart to port. A row that begins with a comparison the typed form can make (`parent_instance_should_be_shared_with_child_on_find` reads the shared name) ports that assertion and comments the aliasing ones. The slot and a `.with(..)` of the same relation on one query are ambiguous (E0282); ask for one.
+5. Counts: `inverse_associations_test.toml` 35 `port` (18 real, 17 `known_gap`), 7 compile-fail, 40 `na(R17)`, 4 `na(R01)`, 4 `na(R18)`, 2 `na(R05)`, 1 `na(R10)`. Elsewhere: `belongs_to_associations` L390 `known_gap`, 18 rows `na(R17)`.

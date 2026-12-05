@@ -715,3 +715,11 @@ async fn associations__belongs_to_associations__test_destroy_linked_models() {
         return;
     }
 }
+
+#[tokio::test]
+async fn associations__belongs_to_associations__test_belongs_to_with_inverse_association_for_composite_primary_key() {
+    // `belongs_to :car, query_constraints: [..]` over a composite key (GAPS-PP `inverse-of-composite-key`).
+    if gap("inverse-of-composite-key") {
+        return;
+    }
+}

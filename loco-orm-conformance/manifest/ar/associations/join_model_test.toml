@@ -92,8 +92,8 @@ area = "associations"
 ruby = "test_polymorphic_has_many_going_through_join_model_with_find"
 class = "AssociationsJoinModelTest"
 kind = "def"
-status = "deferred(inverse-of)"
-decision = "D61"
+status = "na(R17)"
+decision = "D110"
 tags = ["was:na(R01)", "t1f:was:port"]
 
 [[test]]
