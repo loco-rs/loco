@@ -1,0 +1,210 @@
+//! Single-table inheritance, second pass (unit T3, D126): a subtype's `type IN (..)` reaches
+//! the join and the preload of an association to it (not only `related`), `Query::widen` reads
+//! a subtype's query as its base (Rails `Post.where(..).or(SpecialPost.all)`), and
+//! `Query::create`, `insert_many` and `upsert` write the subtype's discriminator. SQL
+//! snapshots for SQLite and Postgres; the behaviour runs against SQLite always and Postgres
+//! when `ORM_PG_URL` is set. `docs/guide/querying.md` §61 is `guide_sti_associations`.
+
+// Tests fail by panicking.
+#![allow(
+    clippy::panic,
+    clippy::unwrap_used,
+    clippy::expect_used,
+    clippy::too_many_lines,
+    clippy::type_complexity
+)]
+
+use loco_orm::prelude::*;
+use loco_orm::raw;
+
+#[db_enum]
+pub enum Kind {
+    #[stored("Hound")]
+    Hound,
+    #[stored("Mutt")]
+    Mutt,
+}
+
+#[model(table = "t3_beasts", sti(column = kind))]
+pub struct Beast {
+    pub id: Id<Beast>,
+    pub kind: Option<Kind>,
+    pub name: String,
+    pub keeper_id: Option<Id<Keeper>>,
+}
+
+#[model(table = "t3_beasts", sti(column = kind, kinds = [Kind::Hound]))]
+#[belongs_to(keeper: Keeper)]
+pub struct Hound {
+    pub id: Id<Hound>,
+    pub kind: Kind,
+    pub name: String,
+    pub keeper_id: Option<Id<Keeper>>,
+}
+
+#[model(table = "t3_beasts", sti(column = kind, kinds = [Kind::Mutt]))]
+pub struct Mutt {
+    pub id: Id<Mutt>,
+    pub kind: Kind,
+    pub name: String,
+    pub keeper_id: Option<Id<Keeper>>,
+}
+
+#[model(table = "t3_keepers")]
+#[has_many(hounds: Hound, foreign_key = keeper_id)]
+#[has_many(beasts: Beast, foreign_key = keeper_id)]
+pub struct Keeper {
+    pub id: Id<Keeper>,
+    pub name: String,
+}
+
+const SQLITE_DDL: [&str; 2] = [
+    "CREATE TABLE t3_keepers (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL)",
+    "CREATE TABLE t3_beasts (id INTEGER PRIMARY KEY AUTOINCREMENT, kind TEXT, \
+     name TEXT NOT NULL, keeper_id INTEGER)",
+];
+
+const POSTGRES_DDL: [&str; 4] = [
+    "DROP TABLE IF EXISTS t3_beasts",
+    "DROP TABLE IF EXISTS t3_keepers",
+    "CREATE TABLE t3_keepers (id bigserial PRIMARY KEY, name text NOT NULL)",
+    "CREATE TABLE t3_beasts (id bigserial PRIMARY KEY, kind text, name text NOT NULL, \
+     keeper_id bigint)",
+];
+
+fn sql<F>(build: F) -> [String; 2]
+where
+    F: Fn(Dialect) -> Result<String>,
+{
+    [Dialect::Sqlite, Dialect::Postgres].map(|d| match build(d) {
+        Ok(text) => text,
+        Err(other) => format!("error: {other}"),
+    })
+}
+
+#[track_caller]
+fn snap<F>(name: &str, build: F, sqlite: &str, postgres: &str)
+where
+    F: Fn(Dialect) -> Result<String>,
+{
+    let [s, p] = sql(build);
+    assert!(
+        s == sqlite && p == postgres,
+        "{name}\n  sqlite:   {s}\n  postgres: {p}"
+    );
+}
+
+#[test]
+fn a_join_to_a_subtype_carries_its_type_condition() {
+    // Rails: `Keeper.joins(:hounds)` is `INNER JOIN beasts ON .. AND beasts.kind = 'Hound'`.
+    snap(
+        "join",
+        |d| Keeper::query().join(Keeper::hounds).select(Keeper::id).to_sql(d),
+        r#"SELECT "t3_keepers"."id" FROM "t3_keepers" INNER JOIN "t3_beasts" ON "t3_beasts"."keeper_id" = "t3_keepers"."id" AND "t3_beasts"."kind" = ?"#,
+        r#"SELECT "t3_keepers"."id" FROM "t3_keepers" INNER JOIN "t3_beasts" ON "t3_beasts"."keeper_id" = "t3_keepers"."id" AND "t3_beasts"."kind" = $1"#,
+    );
+}
+
+#[test]
+fn widen_reads_a_subtype_query_as_its_base() {
+    // Rails: `Beast.where(id: 1).or(Hound.all)`.
+    snap(
+        "widen",
+        |d| {
+            Beast::query()
+                .filter(Beast::id.eq(Id::<Beast>::new(1)))
+                .or(Hound::query().widen::<Beast>())
+                .select(Beast::id)
+                .to_sql(d)
+        },
+        r#"SELECT "t3_beasts"."id" FROM "t3_beasts" WHERE "t3_beasts"."id" = ? OR "t3_beasts"."kind" = ?"#,
+        r#"SELECT "t3_beasts"."id" FROM "t3_beasts" WHERE "t3_beasts"."id" = $1 OR "t3_beasts"."kind" = $2"#,
+    );
+}
+
+async fn seed(db: &Db, ddl: &[&str]) -> Result<()> {
+    for statement in ddl {
+        raw::execute(statement).run(db).await?;
+    }
+    Ok(())
+}
+
+/// `keeper.hounds` through a join, a preload and `related` all read only the subtype.
+async fn guide_sti_associations(db: &Db) -> Result<()> {
+    let ann = Keeper::new().name("Ann").create(db).await?;
+    let bob = Keeper::new().name("Bob").create(db).await?;
+    Hound::new().name("Rex").keeper_id(ann.id).create(db).await?;
+    Mutt::new().name("Mix").keeper_id(ann.id).create(db).await?;
+    Hound::new().name("Fido").keeper_id(bob.id).create(db).await?;
+
+    // The preload of the subtype association skips the sibling's row.
+    let keepers = Keeper::query().with(Keeper::hounds).order_by(Keeper::id).all(db).await?;
+    assert_eq!(keepers[0].hounds().len(), 1);
+    assert_eq!(keepers[0].hounds()[0].name, "Rex");
+    // The base association still sees both.
+    let keepers = Keeper::query().with(Keeper::beasts).order_by(Keeper::id).all(db).await?;
+    assert_eq!(keepers[0].beasts().len(), 2);
+    // A join counts only the subtype's rows.
+    let joined = Keeper::query().join(Keeper::hounds).count(db).await?;
+    assert_eq!(joined, 2);
+    Ok(())
+}
+
+/// `Query::create`, `insert_many` and `upsert` write the subtype's discriminator; a query
+/// of a subtype read as the base joins the base's query with `or`.
+async fn guide_sti_writes(pool: &Db) -> Result<()> {
+    let tx = pool.begin().await?;
+    let db = &tx;
+    let made = Hound::query().create(Hound::new().name("Via query"), db).await?;
+    assert_eq!(made.kind, Kind::Hound);
+    Mutt::insert_many([Mutt::new().name("Bulk")]).run(db).await?;
+    Hound::upsert(Hound::new().id(Id::new(900)).name("Upserted"))
+        .on_conflict(Hound::id)
+        .update_all()
+        .run(db)
+        .await?;
+    let bulk = Mutt::query().filter(Mutt::name.eq("Bulk")).one(db).await?;
+    assert_eq!(bulk.kind, Kind::Mutt);
+    let upserted = Hound::find(Id::new(900), db).await?;
+    assert_eq!(upserted.kind, Kind::Hound);
+
+    let ids: Vec<i64> = Beast::query()
+        .filter(Beast::id.eq(Id::<Beast>::new(made.id.into_inner())))
+        .or(Mutt::query().widen::<Beast>())
+        .order_by(Beast::id.asc())
+        .all(db)
+        .await?
+        .iter()
+        .map(|b| b.id.into_inner())
+        .collect();
+    // The earlier `Mix` is a `Mutt` too; the id filter adds the hound made through the query.
+    assert_eq!(ids, vec![2, made.id.into_inner(), bulk.id.into_inner()]);
+    tx.commit().await?;
+    Ok(())
+}
+
+async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
+    seed(db, ddl).await?;
+    guide_sti_associations(db).await?;
+    guide_sti_writes(db).await
+}
+
+#[tokio::test]
+async fn sqlite() -> Result<()> {
+    let db = Db::connect("sqlite::memory:").await?;
+    every_check(&db, &SQLITE_DDL).await
+}
+
+#[tokio::test]
+async fn postgres() -> Result<()> {
+    let Ok(url) = std::env::var("ORM_PG_URL") else {
+        eprintln!("t3_features: ORM_PG_URL is not set; the Postgres run is skipped");
+        return Ok(());
+    };
+    let db = Db::connect(&url).await?;
+    every_check(&db, &POSTGRES_DDL).await?;
+    for statement in ["DROP TABLE t3_beasts", "DROP TABLE t3_keepers"] {
+        raw::execute(statement).run(&db).await?;
+    }
+    Ok(())
+}

@@ -72,6 +72,7 @@ Numbered decisions with rationale. Seeded from PLAN.md §0 and §0A; every API c
 
 | D125 | T2 brought inheritance_test.rb into scope: Rails traces recorded on both dialects at v8.1.4.1 and added to oracle/TRACES.sha256 and inscope.tsv; oracle/mappings.toml maps ActiveRecord::SubclassNotFound to Error::Decode (D116). Accepted by the coordinator: in-scope growth follows D61 | see ## D125 |
 | D126 | Batch 6 (cloud, D117): D126 T3 STI ports, D127 A3 autosave rest + callback chains, D128 C2 collection writes + habtm, D129 X1 schema dump + database tasks, D130 L1 async load/in_batches/strict loading/eager_load, D131 Z1 deprecated associations/block scoping/instrumentation; guide sections 61-66; next free D132 | reserved |
+| D126 | Unit T3: STI ports. 91 `deferred(sti)` rows triaged: 39 passing, 15 known gaps, 37 na, STI condition on association links, `Query::widen`, STI discriminator on `Query::create`/`insert_many`/`upsert` | see ## D126 |
 | D117 | Owner-approved scale-out (2026-12-05): 4 local Sonnet worktree units plus 6 Sonnet cloud sessions on their own machines and branches (coord/remote-common.md), merged by the coordinator; >=70% Sonnet kept. Nested-attributes waits for A2 autosave, Y1 dirty-tracking+create_with takes its slot; D118-D123 reserved for R1 Q2 S2 K1 W2 Y1 | see ## D117 |
 | D119 | Query cache: `Cached` is an explicit executor wrapper (block-scoped, keyed by SQL and binds, cleared by any write through it, `uncached`, `skip_query_cache`, counters and a hit hook); 95 rows triaged. | Rails' `cache { }` without the ambient connection (D61: only the ambient connection stays excluded). |
 | D109 | Unit D1: typed default scope, unscoped and unscope; na(R04) unscope-error rows and na(R08) savepoint rows | see ## D109 |
@@ -882,3 +883,19 @@ Rulings (D61, D87, D93):
 
 ## D125 — inheritance_test traces and SubclassNotFound mapping
 Unit T2 (D116) recorded Rails traces for `inheritance_test.rb` on SQLite and Postgres with the pinned oracle, added them to `oracle/TRACES.sha256` and `inscope.tsv`, and mapped `ActiveRecord::SubclassNotFound` to `Error::Decode` in `oracle/mappings.toml`. The checksums verify. Scope grows by 74 rows (KPI 2 denominator), which D61 wants: STI is built, so its tests count.
+
+## D126 — Unit T3: STI ports
+
+Rows: the 91 `deferred(sti)` rows across 22 Rails files. 39 ported and passing on both dialects, 15 ported with a `known_gap` slug, 37 `na` (32 R17, 3 R11, 1 R18, 1 R03). Models in `loco-orm-conformance/src/ar/assoc/t3.rs`: the `Topic`/`Reply`, `Post`/`SpecialPost`/`StiPost`/`SubStiPost`/`ConditionalStiPost`, `Comment`/`SpecialComment`/`VerySpecialComment`, `Category`/`SpecialCategory`, `Project`/`SpecialProject` families, with `Author`, `Developer`, `Tag`, `Tagging`.
+
+Rulings (D93, the unit decides):
+1. **A link to a subtype carries its condition.** `default_hop_scope` (the scope every preload, join, through hop and `related` reads) now includes an STI subtype's `type IN (..)`, so `.with(Post::special_comments)` and `join(Post::special_comments)` no longer read the sibling kinds. T2 only had it on `related`.
+2. **`Query::widen::<N>()`** reads a query of a subtype as a query of a model over the same table (conditions, order and limits kept; another table is `Error::Configuration` at run). It is Rails `Post.where(..).or(SpecialPost.all)`.
+3. **A subtype writes its discriminator everywhere.** `Query::create`, `insert_many` and `upsert` add the subtype's `__sti_default` unless the row set one (T2 did it for `create` only). Rails' mixed `insert_all [{..}, {type: nil}]` is two typed calls, the `nil` row on the base model.
+4. **A fixture that stores the base class name** (`posts.type = 'Post'`, `comments.type = 'Comment'`, `categories.type = 'Category'`) gives the kind enum a variant for it; the base model reads `Some(Kind::Post)`. No `#[sti_enum]` family is declared for these: the family has no variant for a stored base name. A record compared with Rails' `assert_equal` is named by its stored class (`__record: "SpecialComment"`) in the conformance `Ser`; `topics.content` (`serialize :content`) is read as the YAML scalar, and `comments.label` as its enum name.
+5. **Polymorphic owner that is a subtype**: `#[morph_to(Post, SpecialPost = "Post")]` stores the base class, as Rails' `polymorphic_name`.
+6. **`na`**: `build(type: "..")` and `new(type: ..)` rows (15) are `na(R17)`: a runtime discriminator string is `sti-dynamic-new` (T2), and `build` is a draft (R17, D123); `Company.new(..).becomes(Client)` draft rows (R17), `becomes` with virtual attributes, `store_accessor` and `mark_for_destruction` are R11/R17/R18; `store_full_sti_class`, namespaced and abstract classes (`eager_load_includes_full_sti_class` 8 rows, namespaced `joins`, abstract `has_many`) are `na(R17)` (a model is a struct, there is no class registry, `sti-class-reflection`); `Post.instantiate(hash)` is `na(R03)`; `Topic#parent` on a nil key is `na(R17)` (`Option<Id>` never reaches `find`).
+7. **Gaps** (GAPS-PP): `relation-unloaded-sql` (7 rows whose recorded value is a relation's SQL text), `sti-integer-discriminator` (2), `preloader-available-records` (1), `sti-unscoped-block` (1), `polymorphic-where-to-sql` (2), `sti-unique-defining-class` (2).
+
+New loco-orm tests: `loco-orm/tests/t3_features.rs` (SQL snapshots on both dialects, behaviour on SQLite and, with `ORM_PG_URL`, Postgres). SPEC §6.1 line, guide §61.
+
