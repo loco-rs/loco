@@ -53,7 +53,7 @@ macro_rules! topic {
         /// `serialize :content`: Rails reads the YAML scalar (`--- text\n...\n`) as the text.
         impl Ser for $name {
             fn ser(&self) -> Value {
-                let mut v = crate::ser::record(self);
+                let mut v = as_class(self);
                 if let Some(Value::String(text)) = v["attributes"].get_mut("content") {
                     *text = yaml_scalar(text);
                 }
@@ -102,6 +102,16 @@ impl Ser for AnyTopic {
     }
 }
 
+/// A record of a hierarchy, named by its stored class (`SpecialPost`), as Rails' `assert_equal`
+/// records it.
+fn as_class<M: Model>(m: &M) -> Value {
+    let mut v = crate::ser::record(m);
+    if let Some(class) = v["attributes"]["type"].as_str().map(str::to_owned) {
+        v["__record"] = Value::String(class);
+    }
+    v
+}
+
 // ---- authors, posts, comments -----------------------------------------------------------------
 
 /// The class names stored in `posts.type` (`Post` itself is stored by the fixtures).
@@ -134,6 +144,10 @@ pub enum CommentKind {
 #[has_many(special_posts: SpecialPost, foreign_key = author_id)]
 #[has_many(very_special_comments: VerySpecialComment, through = posts, source = very_special_comment)]
 #[has_many(special_post_comments: Comment, through = special_posts, source = comments)]
+#[has_many(special_nonexistent_posts: SpecialPost, foreign_key = author_id,
+    scope = |q| q.filter(SpecialPost::body.eq("nonexistent")))]
+#[has_many(special_nonexistent_post_comments: Comment, through = special_nonexistent_posts, source = comments,
+    scope = |q| q.filter(Comment::post_id.eq(Id::<Post>::new(0))))]
 pub struct Author {
     pub id: Id<Author>,
     pub name: String,
@@ -171,7 +185,11 @@ macro_rules! post {
             pub tags_with_nullify_count: Option<i32>,
             pub deleted_at: Option<NaiveDateTime>,
         }
-        crate::ser_model!($name);
+        impl Ser for $name {
+            fn ser(&self) -> Value {
+                as_class(self)
+            }
+        }
     };
 }
 
@@ -183,6 +201,11 @@ post! {
     #[has_many(comments: Comment, foreign_key = post_id)]
     #[has_many(special_comments: SpecialComment, foreign_key = post_id)]
     #[has_one(very_special_comment: VerySpecialComment, foreign_key = post_id)]
+    #[has_and_belongs_to_many(
+        special_categories: SpecialCategory,
+        join_table = "categories_posts",
+        association_foreign_key = "category_id"
+    )]
     Post, Option<PostKind>
 }
 
@@ -192,6 +215,14 @@ post! {
     #[belongs_to(author: Author)]
     #[has_many(comments: Comment, foreign_key = post_id)]
     SpecialPost, PostKind
+}
+
+post! {
+    /// `StiPost < Post`: `has_one :special_comment`.
+    #[model(table = "posts", sti(column = type_, kinds = [PostKind::StiPost]))]
+    #[belongs_to(author: Author)]
+    #[has_one(special_comment: SpecialComment, foreign_key = post_id)]
+    StiPost, PostKind
 }
 
 macro_rules! comment {
@@ -223,7 +254,19 @@ macro_rules! comment {
             pub comments: Option<i32>,
             pub company: Option<i32>,
         }
-        crate::ser_model!($name);
+        /// `enum :label, [:default, :child]`: Rails reads the name.
+        impl Ser for $name {
+            fn ser(&self) -> Value {
+                let mut v = as_class(self);
+                let label = match v["attributes"]["label"].as_i64() {
+                    Some(0) => json!("default"),
+                    Some(1) => json!("child"),
+                    _ => Value::Null,
+                };
+                v["attributes"]["label"] = label;
+                v
+            }
+        }
     };
 }
 
@@ -249,4 +292,125 @@ comment! {
     #[model(table = "comments", sti(column = type_, kinds = [CommentKind::VerySpecialComment]))]
     #[belongs_to(post: Post)]
     VerySpecialComment, CommentKind
+}
+
+comment! {
+    /// `SpecialComment` with `has_one :author, through: :post` (`comment.rb`).
+    #[model(
+        table = "comments",
+        sti(column = type_, kinds = [CommentKind::SpecialComment, CommentKind::SubSpecialComment])
+    )]
+    #[belongs_to(post: Post)]
+    #[has_one(author: Author, through = post, source = author)]
+    AuthoredSpecialComment, CommentKind
+}
+
+// ---- categories --------------------------------------------------------------------------------
+
+#[db_enum]
+pub enum CategoryKind {
+    #[stored("Category")]
+    Category,
+    #[stored("SpecialCategory")]
+    SpecialCategory,
+}
+
+macro_rules! category {
+    ($(#[$m:meta])* $name:ident, $($kind:tt)+) => {
+        $(#[$m])*
+        pub struct $name {
+            pub id: Id<$name>,
+            pub name: String,
+            #[column(name = "type")]
+            pub type_: $($kind)+,
+            pub categorizations_count: Option<i32>,
+        }
+        impl Ser for $name {
+            fn ser(&self) -> Value {
+                as_class(self)
+            }
+        }
+    };
+}
+
+category! {
+    /// `Category`.
+    #[model(table = "categories", sti(column = type_))]
+    Category, Option<CategoryKind>
+}
+
+category! {
+    /// `SpecialCategory < Category`.
+    #[model(table = "categories", sti(column = type_, kinds = [CategoryKind::SpecialCategory]))]
+    SpecialCategory, CategoryKind
+}
+
+// ---- developers, projects ----------------------------------------------------------------------
+
+#[db_enum]
+pub enum ProjectKind {
+    #[stored("SpecialProject")]
+    SpecialProject,
+}
+
+/// `Developer`: `has_and_belongs_to_many :projects` and `:special_projects`.
+#[model(table = "developers")]
+#[has_and_belongs_to_many(projects: Project, join_table = "developers_projects")]
+#[has_and_belongs_to_many(
+    special_projects: SpecialProject,
+    join_table = "developers_projects",
+    association_foreign_key = "project_id"
+)]
+pub struct Developer {
+    pub id: Id<Developer>,
+    pub name: Option<String>,
+    pub first_name: Option<String>,
+    #[column(default)]
+    pub salary: Option<i32>,
+    pub firm_id: Option<i64>,
+    pub mentor_id: Option<i32>,
+    pub legacy_created_at: Option<NaiveDateTime>,
+    pub legacy_updated_at: Option<NaiveDateTime>,
+    pub legacy_created_on: Option<NaiveDateTime>,
+    pub legacy_updated_on: Option<NaiveDateTime>,
+}
+impl Ser for Developer {
+    fn ser(&self) -> Value {
+        let mut v = crate::ser::record(self);
+        v["attributes"]["last_name"] = Value::Null;
+        v
+    }
+}
+
+macro_rules! project {
+    ($(#[$m:meta])* $name:ident, $($kind:tt)+) => {
+        $(#[$m])*
+        pub struct $name {
+            pub id: Id<$name>,
+            pub name: Option<String>,
+            #[column(name = "type")]
+            pub type_: $($kind)+,
+            pub firm_id: Option<i64>,
+            pub mentor_id: Option<i32>,
+        }
+        impl Ser for $name {
+            fn ser(&self) -> Value {
+                as_class(self)
+            }
+        }
+    };
+}
+
+project! {
+    /// `Project`.
+    #[model(table = "projects", sti(column = type_))]
+    #[has_and_belongs_to_many(developers: Developer, join_table = "developers_projects")]
+    Project, Option<ProjectKind>
+}
+
+project! {
+    /// `SpecialProject < Project`.
+    #[model(table = "projects", sti(column = type_, kinds = [ProjectKind::SpecialProject]))]
+    #[has_and_belongs_to_many(developers: Developer, join_table = "developers_projects")]
+    SpecialProject, ProjectKind
 }
