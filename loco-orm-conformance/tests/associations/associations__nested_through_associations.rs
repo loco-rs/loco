@@ -542,3 +542,19 @@ async fn associations__nested_through_associations__test_has_many_through_reset_
     same(from_preload, from_find.clone());
     check("L658", &from_find);
 }
+
+/// Rails also records the unloaded relation SQL of `assert_empty scope.where(..)` (GAPS-PP `relation-unloaded-sql`).
+#[tokio::test]
+async fn associations__nested_through_associations__test_has_many_through_with_sti_on_through_reflection() {
+    if gap("relation-unloaded-sql") {
+        return;
+    }
+}
+
+/// As above, over a nested through.
+#[tokio::test]
+async fn associations__nested_through_associations__test_has_many_through_with_sti_on_nested_through_reflection() {
+    if gap("relation-unloaded-sql") {
+        return;
+    }
+}

@@ -872,9 +872,9 @@ area = "querying"
 ruby = "test_find_by_sql_with_sti_on_joined_table"
 class = "FinderTest"
 kind = "def"
-status = "deferred(sti)"
-decision = "D61"
-tags = ["was:na(R05)"]
+status = "port"
+decision = "D126"
+tags = ["was:na(R05)", "t3:was:deferred(sti)"]
 
 [[test]]
 id = "finder__test_find_by_association_subquery"

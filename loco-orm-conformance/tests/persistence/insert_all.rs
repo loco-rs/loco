@@ -724,3 +724,48 @@ async fn insert_all__test_upsert_all_implicitly_sets_timestamps_on_update_when_m
     check("L685", &ship.updated_at.map(|t| t.year()));
     check("L686", &ship.updated_on.map(|t| t.year()));
 }
+
+// ---- STI row (unit T3, D126) -------------------------------------------------------------------
+mod sti {
+    use loco_orm_conformance::ar::assoc::t3::{Category, CategoryKind, SpecialCategory};
+    use loco_orm_conformance::prelude::*;
+
+    fn stored(kind: Option<CategoryKind>) -> Option<&'static str> {
+        kind.map(|k| loco_orm::__private::DbEnum::as_db(&k))
+    }
+
+    /// `SpecialCategory.insert_all [{ name: "First" }, { name: "Second", type: nil }]`: the first
+    /// row gets the subtype's `type`, the second says `nil`. Rows of one typed call share a
+    /// model, so the `nil` row is a base `Category` row (a subtype's `type` is never NULL).
+    #[tokio::test]
+    async fn insert_all__test_insert_all_and_upsert_all_with_sti() {
+        let cx = Cx::new(&["categories"]).await;
+        let tx = cx.tx().await;
+        let before = Category::query().count(&tx).await.unwrap();
+        SpecialCategory::insert_many([SpecialCategory::new().name("First")]).run(&tx).await.unwrap();
+        Category::insert_many([Category::new().name("Second").type_(None)]).run(&tx).await.unwrap();
+        let after = Category::query().count(&tx).await.unwrap();
+        check("L375", &(after - before));
+        let mut last = Category::query().order_by(Category::id.desc()).limit(2).all(&tx).await.unwrap();
+        last.reverse();
+        check("L380", &stored(last[0].type_));
+        check("L381", &stored(last[1].type_));
+
+        SpecialCategory::upsert(SpecialCategory::new().id(Id::new(103)).name("First"))
+            .on_conflict(SpecialCategory::id)
+            .update_all()
+            .run(&tx)
+            .await
+            .unwrap();
+        Category::upsert(Category::new().id(Id::new(104)).name("Second").type_(None))
+            .on_conflict(Category::id)
+            .update_all()
+            .run(&tx)
+            .await
+            .unwrap();
+        let third = Category::find(Id::new(103), &tx).await.unwrap();
+        check("L386", &stored(third.type_));
+        let fourth = Category::find(Id::new(104), &tx).await.unwrap();
+        check("L389", &stored(fourth.type_));
+    }
+}

@@ -1119,9 +1119,9 @@ area = "associations"
 ruby = "test_polymorphic_type_condition"
 class = "EagerAssociationTest"
 kind = "def"
-status = "deferred(sti)"
-decision = "D61"
-tags = ["was:na(R05)"]
+status = "port"
+decision = "D126"
+tags = ["was:na(R05)", "t3:was:deferred(sti)"]
 
 [[test]]
 id = "associations__eager__test_eager_with_multiple_associations_with_same_table_has_many_and_habtm"

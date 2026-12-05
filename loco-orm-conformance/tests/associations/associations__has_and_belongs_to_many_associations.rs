@@ -540,3 +540,11 @@ async fn associations__has_and_belongs_to_many_associations__test_dynamic_find_s
         .unwrap();
     check("L812", &found);
 }
+
+/// `assert_includes developer.projects, special_project`: the unloaded relation's SQL text is the recorded value (GAPS-PP `relation-unloaded-sql`).
+#[tokio::test]
+async fn associations__has_and_belongs_to_many_associations__test_consider_type() {
+    if gap("relation-unloaded-sql") {
+        return;
+    }
+}

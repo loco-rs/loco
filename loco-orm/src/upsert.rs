@@ -114,7 +114,14 @@ impl<M: Writable, R> Upsert<M, R> {
         I::Item: NewRow<M>,
     {
         Self {
-            rows: rows.into_iter().map(NewRow::__values).collect(),
+            rows: rows
+                .into_iter()
+                .map(|row| {
+                    let mut values = NewRow::__values(row);
+                    crate::write::sti_default::<M>(&mut values);
+                    values
+                })
+                .collect(),
             _marker: PhantomData,
         }
     }

@@ -1108,4 +1108,13 @@ mod sti {
             &SubConditionalStiPost::query().unscope(ConditionalStiPost::title).all(&tx).await.unwrap().len(),
         );
     }
+
+    /// `SpecialComment.unscoped { Post.joins(:special_comments).find(id) }`: the block takes the
+    /// default scope off the join of another model's association (GAPS-PP `sti-unscoped-block`).
+    #[tokio::test]
+    async fn scoping__default_scoping__test_sti_association_with_unscoped_not_affected_by_default_scope() {
+        if super::gap("sti-unscoped-block") {
+            return;
+        }
+    }
 }

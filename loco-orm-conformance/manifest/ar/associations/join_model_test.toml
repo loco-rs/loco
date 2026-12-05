@@ -20,9 +20,9 @@ area = "associations"
 ruby = "test_has_many_inherited"
 class = "AssociationsJoinModelTest"
 kind = "def"
-status = "deferred(sti)"
-decision = "D61"
-tags = ["was:na(R05)"]
+status = "port"
+decision = "D126"
+tags = ["was:na(R05)", "t3:was:deferred(sti)"]
 
 [[test]]
 id = "associations__join_model__test_inherited_has_many"
@@ -31,9 +31,9 @@ area = "associations"
 ruby = "test_inherited_has_many"
 class = "AssociationsJoinModelTest"
 kind = "def"
-status = "deferred(sti)"
-decision = "D61"
-tags = ["was:na(R05)"]
+status = "port"
+decision = "D126"
+tags = ["was:na(R05)", "t3:was:deferred(sti)"]
 
 [[test]]
 id = "associations__join_model__test_has_many_distinct_through_join_model"
@@ -144,9 +144,9 @@ area = "associations"
 ruby = "test_polymorphic_has_many_create_model_with_inheritance_and_custom_base_class"
 class = "AssociationsJoinModelTest"
 kind = "def"
-status = "deferred(sti)"
-decision = "D61"
-tags = ["was:na(R05)"]
+status = "na(R17)"
+decision = "D126"
+tags = ["was:na(R05)", "t3:was:deferred(sti)"]
 
 [[test]]
 id = "associations__join_model__test_polymorphic_has_many_going_through_join_model_with_inheritance"
@@ -155,9 +155,9 @@ area = "associations"
 ruby = "test_polymorphic_has_many_going_through_join_model_with_inheritance"
 class = "AssociationsJoinModelTest"
 kind = "def"
-status = "deferred(sti)"
-decision = "D61"
-tags = ["was:na(R05)"]
+status = "port"
+decision = "D126"
+tags = ["was:na(R05)", "t3:was:deferred(sti)"]
 
 [[test]]
 id = "associations__join_model__test_polymorphic_has_many_going_through_join_model_with_inheritance_with_custom_class_name"
@@ -166,9 +166,9 @@ area = "associations"
 ruby = "test_polymorphic_has_many_going_through_join_model_with_inheritance_with_custom_class_name"
 class = "AssociationsJoinModelTest"
 kind = "def"
-status = "deferred(sti)"
-decision = "D61"
-tags = ["was:na(R05)"]
+status = "port"
+decision = "D126"
+tags = ["was:na(R05)", "t3:was:deferred(sti)"]
 
 [[test]]
 id = "associations__join_model__test_polymorphic_has_many_create_model_with_inheritance"
@@ -177,9 +177,9 @@ area = "associations"
 ruby = "test_polymorphic_has_many_create_model_with_inheritance"
 class = "AssociationsJoinModelTest"
 kind = "def"
-status = "deferred(sti)"
-decision = "D61"
-tags = ["was:na(R05)"]
+status = "port"
+decision = "D126"
+tags = ["was:na(R05)", "t3:was:deferred(sti)"]
 
 [[test]]
 id = "associations__join_model__test_polymorphic_has_one_create_model_with_inheritance"
@@ -188,9 +188,9 @@ area = "associations"
 ruby = "test_polymorphic_has_one_create_model_with_inheritance"
 class = "AssociationsJoinModelTest"
 kind = "def"
-status = "deferred(sti)"
-decision = "D61"
-tags = ["was:na(R05)"]
+status = "port"
+decision = "D126"
+tags = ["was:na(R05)", "t3:was:deferred(sti)"]
 
 [[test]]
 id = "associations__join_model__test_set_polymorphic_has_many"
@@ -844,9 +844,9 @@ area = "associations"
 ruby = "test_has_many_through_has_many_with_sti"
 class = "AssociationsJoinModelTest"
 kind = "def"
-status = "deferred(sti)"
-decision = "D61"
-tags = ["was:na(R05)"]
+status = "port"
+decision = "D126"
+tags = ["was:na(R05)", "t3:was:deferred(sti)"]
 
 [[test]]
 id = "associations__join_model__test_distinct_has_many_through_should_retain_order"
@@ -972,9 +972,9 @@ area = "associations"
 ruby = "test_has_many_through_goes_through_all_sti_classes"
 class = "AssociationsJoinModelTest"
 kind = "def"
-status = "deferred(sti)"
-decision = "D61"
-tags = ["was:na(R05)"]
+status = "port"
+decision = "D126"
+tags = ["was:na(R05)", "t3:was:deferred(sti)"]
 
 [[test]]
 id = "associations__join_model__test_has_many_with_pluralize_table_names_false"

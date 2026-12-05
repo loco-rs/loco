@@ -1546,3 +1546,28 @@ mod sti {
         check("L1164", &sql.statements.len());
     }
 }
+
+mod sti_taggings {
+    use crate::common::relation;
+    use loco_orm_conformance::ar::assoc::t3::{Post, SpecialPost, Tagging};
+    use loco_orm_conformance::prelude::*;
+
+    const FIXTURES: &[&str] = &[
+        "posts", "comments", "authors", "author_addresses", "categories", "categories_posts",
+        "companies", "accounts", "tags", "taggings", "people", "readers", "categorizations",
+    ];
+
+    /// `Post.includes(:taggings).find(id)` and the same through `SpecialPost`: both find the
+    /// tagging, whose `taggable_type` is the base class.
+    #[tokio::test]
+    async fn associations__eager__test_polymorphic_type_condition() {
+        let cx = Cx::new(FIXTURES).await;
+        let tx = cx.tx().await;
+        let post = Post::query().with(Post::taggings).find(2, &tx).await.unwrap();
+        let rows: Vec<&Tagging> = post.taggings().iter().filter(|t| t.id.into_inner() == 2).collect();
+        check("L1032", &relation("Tagging", &Ok::<_, loco_orm::Error>(rows)));
+        let post = SpecialPost::query().with(SpecialPost::taggings).find(2, &tx).await.unwrap();
+        let rows: Vec<&Tagging> = post.taggings().iter().filter(|t| t.id.into_inner() == 2).collect();
+        check("L1034", &relation("Tagging", &Ok::<_, loco_orm::Error>(rows)));
+    }
+}

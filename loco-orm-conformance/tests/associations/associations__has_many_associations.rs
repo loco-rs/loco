@@ -1620,3 +1620,32 @@ async fn associations__has_many_associations__test_dependent_association_respect
     firm.delete(&tx).await.unwrap();
     check("L1729", &others().count(&tx).await);
 }
+
+// ---- STI rows (unit T3, D126) --------------------------------------------------------------------
+mod sti {
+    use loco_orm_conformance::ar::assoc::t3::{Post, Tag, Tagging};
+    use loco_orm_conformance::prelude::*;
+
+    const FIXTURES: &[&str] = &[
+        "accounts", "companies", "categories", "posts", "categorizations", "comments", "tags",
+        "taggings", "author_addresses", "authors", "developers", "projects", "developers_projects",
+        "people", "readers", "references", "jobs",
+    ];
+
+    /// `Post.tagged_with(tag.id).limit(10).size`: `joins(:taggings).where(taggings: { tag_id: id })`
+    /// counted through a subselect, for a model with STI subclasses.
+    #[tokio::test]
+    async fn associations__has_many_associations__test_sti_subselect_count() {
+        let cx = Cx::new(FIXTURES).await;
+        let tx = cx.tx().await;
+        let tag = Tag::query().first(&tx).await.unwrap().unwrap();
+        let len = Post::query()
+            .join(Post::taggings)
+            .filter(Tagging::tag_id.eq(tag.id))
+            .limit(10)
+            .count(&tx)
+            .await
+            .unwrap();
+        check("L134", &len);
+    }
+}

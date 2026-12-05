@@ -123,6 +123,8 @@ pub enum PostKind {
     SpecialPost,
     #[stored("StiPost")]
     StiPost,
+    #[stored("SubStiPost")]
+    SubStiPost,
     #[stored("ConditionalStiPost")]
     ConditionalStiPost,
     #[stored("SubConditionalStiPost")]
@@ -152,6 +154,10 @@ pub enum CommentKind {
     scope = |q| q.filter(SpecialPost::body.eq("nonexistent")))]
 #[has_many(special_nonexistent_post_comments: Comment, through = special_nonexistent_posts, source = comments,
     scope = |q| q.filter(Comment::post_id.eq(Id::<Post>::new(0))))]
+#[has_many(sti_posts: StiPost, foreign_key = author_id)]
+#[has_many(sti_post_comments: Comment, through = sti_posts, source = comments)]
+#[has_many(categorizations: Categorization, foreign_key = author_id)]
+#[has_many(categories: Category, through = categorizations, source = category)]
 pub struct Author {
     pub id: Id<Author>,
     pub name: String,
@@ -205,6 +211,10 @@ post! {
     #[has_many(comments: Comment, foreign_key = post_id)]
     #[has_many(special_comments: SpecialComment, foreign_key = post_id)]
     #[has_one(very_special_comment: VerySpecialComment, foreign_key = post_id)]
+    #[has_many(taggings: Tagging, as = taggable)]
+    #[has_many(tags: Tag, through = taggings, source = tag)]
+    #[has_many(funky_tags: Tag, through = taggings, source = tag)]
+    #[has_many(super_tags: Tag, through = taggings, source = super_tag)]
     #[has_and_belongs_to_many(
         special_categories: SpecialCategory,
         join_table = "categories_posts",
@@ -218,15 +228,25 @@ post! {
     #[model(table = "posts", sti(column = type_, kinds = [PostKind::SpecialPost]))]
     #[belongs_to(author: Author)]
     #[has_many(comments: Comment, foreign_key = post_id)]
+    #[has_many(taggings: Tagging, as = taggable)]
     SpecialPost, PostKind
 }
 
 post! {
     /// `StiPost < Post`: `has_one :special_comment`.
-    #[model(table = "posts", sti(column = type_, kinds = [PostKind::StiPost]))]
+    #[model(table = "posts", sti(column = type_, kinds = [PostKind::StiPost, PostKind::SubStiPost]))]
     #[belongs_to(author: Author)]
     #[has_one(special_comment: SpecialComment, foreign_key = post_id)]
+    #[has_many(comments: Comment, foreign_key = post_id)]
     StiPost, PostKind
+}
+
+post! {
+    /// `SubStiPost < StiPost`.
+    #[model(table = "posts", sti(column = type_, kinds = [PostKind::SubStiPost]))]
+    #[belongs_to(author: Author)]
+    #[has_many(comments: Comment, foreign_key = post_id)]
+    SubStiPost, PostKind
 }
 
 post! {
@@ -388,8 +408,10 @@ macro_rules! category {
 }
 
 category! {
-    /// `Category`.
+    /// `Category`: `has_many :authors, through: :categorizations`.
     #[model(table = "categories", sti(column = type_))]
+    #[has_many(categorizations: Categorization, foreign_key = category_id)]
+    #[has_many(authors: Author, through = categorizations, source = author)]
     Category, Option<CategoryKind>
 }
 
@@ -407,8 +429,11 @@ pub enum ProjectKind {
     SpecialProject,
 }
 
-/// `Developer`: `has_and_belongs_to_many :projects` and `:special_projects`.
+/// `Developer`: `has_and_belongs_to_many :projects` and `:special_projects`;
+/// `has_many :firms, through: :contracts, source: :firm`.
 #[model(table = "developers")]
+#[has_many(contracts: Contract, foreign_key = developer_id)]
+#[has_many(firms: crate::ar::assoc::t2::Firm, through = contracts, source = firm)]
 #[has_and_belongs_to_many(projects: Project, join_table = "developers_projects")]
 #[has_and_belongs_to_many(
     special_projects: SpecialProject,
@@ -468,3 +493,62 @@ project! {
     #[has_and_belongs_to_many(developers: Developer, join_table = "developers_projects")]
     SpecialProject, ProjectKind
 }
+
+/// `Categorization`: `belongs_to :category`, `:author`.
+#[model(table = "categorizations")]
+#[belongs_to(category: Category)]
+#[belongs_to(author: Author)]
+pub struct Categorization {
+    pub id: Id<Categorization>,
+    pub category_id: Option<Id<Category>>,
+    pub named_category_name: Option<String>,
+    pub post_id: Option<i32>,
+    pub author_id: Option<Id<Author>>,
+    pub special: Option<bool>,
+}
+crate::ser_model!(Categorization);
+
+// ---- tags and taggings -------------------------------------------------------------------------
+
+/// `Tag`: `has_many :taggings`, `has_one :tagging`.
+#[model(table = "tags")]
+#[has_many(taggings: Tagging, foreign_key = tag_id)]
+#[has_one(tagging: Tagging, foreign_key = tag_id)]
+pub struct Tag {
+    pub id: Id<Tag>,
+    pub name: Option<String>,
+    #[column(default)]
+    pub taggings_count: Option<i32>,
+}
+crate::ser_model!(Tag);
+
+/// `Tagging`: `belongs_to :taggable, polymorphic: true`. A `SpecialPost` is stored as its base
+/// class, `Post`, as Rails' `polymorphic_name` writes it.
+#[model(table = "taggings")]
+#[belongs_to(tag: Tag)]
+#[belongs_to(super_tag: Tag, foreign_key = super_tag_id)]
+pub struct Tagging {
+    pub id: Id<Tagging>,
+    pub tag_id: Option<Id<Tag>>,
+    pub super_tag_id: Option<Id<Tag>>,
+    #[morph_to(Post, SpecialPost = "Post")]
+    pub taggable: TaggingTaggable,
+    pub comment: Option<String>,
+    #[column(name = "type")]
+    pub type_: Option<String>,
+}
+crate::ser_model!(Tagging);
+
+/// `Contract`: `belongs_to :firm, foreign_key: "company_id"`, `belongs_to :developer`.
+#[model(table = "contracts")]
+#[belongs_to(firm: crate::ar::assoc::t2::Firm, foreign_key = company_id)]
+#[belongs_to(developer: Developer)]
+pub struct Contract {
+    pub id: Id<Contract>,
+    pub developer_id: Option<Id<Developer>>,
+    pub company_id: Option<Id<crate::ar::assoc::t2::Firm>>,
+    pub metadata: Option<String>,
+    #[column(name = "count")]
+    pub count_: Option<i32>,
+}
+crate::ser_model!(Contract);

@@ -317,9 +317,9 @@ area = "persistence"
 ruby = "test_insert_all_and_upsert_all_with_sti"
 class = "InsertAllTest"
 kind = "def"
-status = "deferred(sti)"
-decision = "D61"
-tags = ["was:na(R05)"]
+status = "port"
+decision = "D126"
+tags = ["was:na(R05)", "t3:was:deferred(sti)"]
 
 [[test]]
 id = "insert_all__test_upsert_logs_message_including_model_name"

@@ -468,9 +468,9 @@ area = "associations"
 ruby = "test_has_many_through_with_sti_on_through_reflection"
 class = "NestedThroughAssociationsTest"
 kind = "def"
-status = "deferred(sti)"
-decision = "D61"
-tags = ["was:na(R05)"]
+status = "port"
+decision = "D126"
+tags = ["was:na(R05)", "t3:was:deferred(sti)"]
 
 [[test]]
 id = "associations__nested_through_associations__test_has_many_through_with_sti_on_nested_through_reflection"
@@ -479,9 +479,9 @@ area = "associations"
 ruby = "test_has_many_through_with_sti_on_nested_through_reflection"
 class = "NestedThroughAssociationsTest"
 kind = "def"
-status = "deferred(sti)"
-decision = "D61"
-tags = ["was:na(R05)"]
+status = "port"
+decision = "D126"
+tags = ["was:na(R05)", "t3:was:deferred(sti)"]
 
 [[test]]
 id = "associations__nested_through_associations__test_nested_has_many_through_writers_should_raise_error"

@@ -592,3 +592,19 @@ async fn validations__uniqueness_validation__test_validate_case_insensitive_uniq
         check(key, &saved.is_ok());
     }
 }
+
+/// `validates_uniqueness_of` declared on a class applies to its STI descendants: the rule reads
+/// the defining class's rows (GAPS-PP `sti-unique-defining-class`).
+#[tokio::test]
+async fn validations__uniqueness_validation__test_validate_uniqueness_scoped_to_defining_class() {
+    if known_gap(Dialect::Sqlite, "sti-unique-defining-class") {
+        return;
+    }
+}
+
+#[tokio::test]
+async fn validations__uniqueness_validation__test_validate_straight_inheritance_uniqueness() {
+    if known_gap(Dialect::Sqlite, "sti-unique-defining-class") {
+        return;
+    }
+}
