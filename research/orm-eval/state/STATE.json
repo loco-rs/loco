@@ -2,7 +2,7 @@
   "phase": "2",
   "wave": null,
   "cycle": 0,
-  "step": "Verify 34 (437ef87) running detached in /home/user/verify-wt. Merged since: A2 R1 Q2 K1 Y1 J1 T2 (-> verify 35). Cloud running: S2 W2 N2 (batch 5), T3 A3 C2 X1 L1 Z1 (batch 6). See HANDOFF.md",
+  "step": "verify 35 running at 2e02eff in /home/user/verify-wt (A2 R1 Q2 K1 Y1 J1 T2 W2 + H1 I1 W1 D1 C1); next free decision D133",
   "units": {
     "J1": {
       "where": "local worktree",
@@ -162,5 +162,6 @@
   "status_artifact": {
     "slug": "becb228a-cc7c-44bd-b3f6-6107e2baf90c",
     "url": "https://claude.ai/artifact/QZUpbosLoFdNLrWmRnLazw"
-  }
+  },
+  "verify_34": "failed: V4 hung 3.5h in associations (Postgres) after has_one test_create failed (pre-known_gap commit 437ef87); killed. Harness hang fix delegated as D132."
 }
