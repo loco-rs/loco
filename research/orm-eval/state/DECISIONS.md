@@ -698,3 +698,15 @@ Rulings (D93):
 3. Rows whose chain reaches one table twice (`members`, `member_details`, `sponsors`, `posts`, `people`, `chefs`) are `through-alias` gaps: loco-orm answers `Unsupported` and the join form is ambiguous. Rows through `memberships.type` are `sti`; string-key throughs are `relation-primary-key`; a condition on an intermediate table of a chain (`misc_post_first_blue_tags_2`, `first_blue_tags_2`) is `association-scope`.
 4. `Subscriber.id` is declared `#[column(name = "id")] legacy_id` so `nick` stays the key.
 No loco-orm change was made.
+
+## D108 — Unit H1: habtm and join-model ports
+
+`has_and_belongs_to_many_associations_test.toml`: 32 rows are `port` over S1's `#[has_and_belongs_to_many]` (D101); the 62 other `deferred(habtm)` rows are re-slugged to the feature each needs (`association-collection-writes` 18, `association-scope` 21, `collection-proxy` 8, `association-writers` 7, `autosave` 2, `readonly-records` 2, and one each of `association-callbacks`, `association-extensions`, `sti`, `unscope`). `marshal_dump` stays `na(R09)`, `adding_type_mismatch` stays `compile-fail`. `join_model_test.toml` was not started (the 57 rows are polymorphic through models over other units' tables).
+
+API rulings (D93):
+1. A Rails `projects << project` is `attach`, `projects.delete/destroy(project)` is `detach` (join rows only, the project stays), `projects.size/count/reload.size` is `related(..).count`, `project_ids` is `related(..).ids`, `projects.clear` is `detach` over the related rows. A read is always from the database, so loaded and unloaded sizes are one statement.
+2. A `build`/`create`/`=`/`ids=` write on a collection, and a collection saved with a new owner, is not an operation: those rows are `association-collection-writes`, `association-writers` and `autosave`.
+3. Where Rails writes a SQL string in a scope (`where("name = 'David'")`, `where "salary > 0"`) the typed filter is declared on the relation.
+4. The Rails `Developer` record carries a `last_name` attribute no stored column backs; the H1 `Developer` serializes it as `nil`.
+5. `test_habtm_distinct_order_preserved` is a gap (`oracle-mixed-timestamp-mask`, GAPS-PP): Rails masked the fixture timestamps of two of three recorded records and not the third.
+No loco-orm change was made.
