@@ -2667,6 +2667,31 @@ tables, since the `CHECK` lists the values. The range (`loco_range_*`) and lengt
 `string`/`char` columns map to `Error::ValueOutOfRange` / `Error::ValueTooLong`
 (D72.5).
 
+### 10.9 The schema dump
+
+`Db::dump_schema(&DumpOptions) -> SchemaDump` reads the live database back: tables in name
+order, each with its columns in table order, its indexes, checks, unique and exclusion
+constraints and foreign keys, plus PostgreSQL extensions and enum types. `SchemaDump::render()`
+writes it as one `pub fn schema(s: &mut Schema)` of migration DSL (columns NOT NULL unless
+`.null()`, `t.id()` for the `id` key, foreign keys last as `s.add_foreign_key(..)`), the same
+text on both dialects for the same schema. `Db::dump_schema_versions()` is the
+`INSERT INTO "schema_migrations" (version) VALUES ..` statement, newest first. The catalog SQL is
+in `render/reflect.rs`. `DumpOptions` has `ignore`, `ignore_where`, `only`, `without_foreign_keys`,
+`table_name(prefix, suffix)` and `fk_ignore_where`. Types the DSL cannot name (`interval`, `oid`)
+are written as a comment (GAPS-PP `schema-dump-pg-types`); `structure.sql` is not produced.
+
+### 10.10 Database tasks
+
+`DatabaseTasks::new(db_dir)` holds what Rails' `db:*` tasks do, with `ENV` as arguments and the
+printed text as the return value: `target_version` / `check_target_version` (`"001_name.rb"` is
+valid, `"1__1"` is `Error::Configuration`), `migrate(db, &migrations, &MigrateOptions { version,
+scope, verbose })` (up or down to the target; a scope selects the `Migrations::add_scoped`
+migrations of that scope, none selects the unscoped ones), `migrate_status`, `truncate_all`,
+`schema_dump_path` / `dump_schema` / `dump_all` (one file written once), and `create` / `drop` /
+`purge` / `create_all` / `drop_all` for a SQLite file or a PostgreSQL database, leaving a database
+on a remote host alone with Rails' warning. `Migrator::verbose(true)` collects the banner lines
+(`messages`, `take_messages`).
+
 ---
 
 ## 11. The verb table

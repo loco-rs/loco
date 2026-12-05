@@ -438,15 +438,19 @@ impl<'a> Migrator<'a> {
                     },
                     None,
                 )),
-                Event::MigrationFinished(applied) => log.push(banner(
-                    applied.version,
-                    &applied.name,
-                    match applied.direction {
-                        Direction::Up => "migrated",
-                        Direction::Down => "reverted",
-                    },
-                    Some(applied.elapsed),
-                )),
+                Event::MigrationFinished(applied) => {
+                    log.push(banner(
+                        applied.version,
+                        &applied.name,
+                        match applied.direction {
+                            Direction::Up => "migrated",
+                            Direction::Down => "reverted",
+                        },
+                        Some(applied.elapsed),
+                    ));
+                    // The blank line Rails writes after each migration.
+                    log.push(String::new());
+                }
                 _ => {}
             }
         }

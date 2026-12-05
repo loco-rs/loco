@@ -725,8 +725,35 @@ fn strip_check(def: &str) -> String {
     while let Some(inner) = unwrap_parens(text) {
         text = inner;
     }
-    // `NOT VALID` and similar trailers stay out of the expression.
-    text.trim().to_owned()
+    // `(0)::numeric` is how PostgreSQL spells a number it cast; it is `0` to the reader.
+    let mut out = String::new();
+    let mut rest = text.trim();
+    while let Some(at) = rest.find('(') {
+        let tail = &rest[at + 1..];
+        let number: String = tail
+            .chars()
+            .take_while(|c| c.is_ascii_digit() || *c == '.' || *c == '-')
+            .collect();
+        let cast = tail[number.len()..].strip_prefix(")::").and_then(|after| {
+            ["numeric", "integer", "bigint", "smallint", "double precision"]
+                .iter()
+                .find(|ty| after.starts_with(**ty))
+                .map(|ty| after.len() - ty.len())
+        });
+        match cast {
+            Some(left) if !number.is_empty() => {
+                out.push_str(&rest[..at]);
+                out.push_str(&number);
+                rest = &tail[tail.len() - left..];
+            }
+            _ => {
+                out.push_str(&rest[..=at]);
+                rest = tail;
+            }
+        }
+    }
+    out.push_str(rest);
+    out.trim().to_owned()
 }
 
 /// `(a)` -> `a` when the first `(` closes at the end.
@@ -931,13 +958,21 @@ fn sqlite_table_text(sql: &str) -> SqliteTableText {
             // A column definition: an inline `CHECK (…)` or `REFERENCES`.
             let (col, rest) = first_word(body);
             let rest_upper = rest.to_ascii_uppercase();
-            if let Some(at) = rest_upper.find("CHECK") {
-                if let Some((expr, _)) = balanced(&rest[at + 5..]) {
+            // A column may carry several `CHECK (…)` clauses; the ones loco-orm writes for a
+            // `varchar(n)` length or an integer's range are the type, not a constraint.
+            let mut from = 0;
+            while let Some(at) = rest_upper[from..].find("CHECK") {
+                let start = from + at + 5;
+                let Some((expr, after)) = balanced(&rest[start..]) else {
+                    break;
+                };
+                if !is_type_check(expr) {
                     out.checks.push(DumpCheck {
                         name: None,
                         sql: expr.to_owned(),
                     });
                 }
+                from = rest.len() - after.len();
             }
             if rest_upper.contains("REFERENCES") {
                 let deferrable =
@@ -949,6 +984,24 @@ fn sqlite_table_text(sql: &str) -> SqliteTableText {
         }
     }
     out
+}
+
+/// `length("name") <= 40`, `"score" BETWEEN -2147483648 AND 2147483647`: the checks that
+/// give a SQLite column the range of its declared type.
+fn is_type_check(expr: &str) -> bool {
+    let e = expr.trim();
+    if let Some(rest) = e.strip_prefix("length(") {
+        return rest
+            .split_once(") <= ")
+            .is_some_and(|(_, n)| !n.is_empty() && n.chars().all(|c| c.is_ascii_digit()));
+    }
+    e.split_once(" BETWEEN ").is_some_and(|(col, range)| {
+        col.starts_with('"')
+            && range.split_once(" AND ").is_some_and(|(lo, hi)| {
+                lo.trim_start_matches('-').chars().all(|c| c.is_ascii_digit())
+                    && hi.chars().all(|c| c.is_ascii_digit())
+            })
+    })
 }
 
 fn sqlite_type(text: &str) -> DumpType {

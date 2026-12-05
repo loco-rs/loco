@@ -564,22 +564,6 @@ async fn schema_dumper__test_schema_dump_with_table_name_prefix_and_ignoring_tab
 }
 
 #[tokio::test]
-async fn schema_dumper__test_schema_dumps_index_visibility() {
-    // MySQL's invisible indexes: no recorded run on SQLite or PostgreSQL.
-    if rails_skipped() {
-        return;
-    }
-}
-
-#[tokio::test]
-async fn schema_dumper__test_schema_dump_expression_indices_escaping() {
-    // MySQL only (`concat_ws` with a charset introducer).
-    if rails_skipped() {
-        return;
-    }
-}
-
-#[tokio::test]
 async fn schema_dumper__test_schema_dump_interval_type() {
     if known_gap(Dialect::Postgres, "schema-dump-pg-types") {
         return;
