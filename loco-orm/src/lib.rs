@@ -108,7 +108,7 @@ pub mod __private {
     pub use crate::upsert::{Bulk, Single, Upsert};
     pub use crate::validate::{ValidationContext, CONTEXT};
     pub use crate::write::{
-        count_parent, insert, insert_only, run_dependent, run_dependent_habtm, run_dependent_through, touch_parent, validate_new, validate_new_with, unique_taken, SKIP_VALIDATION, Changes, Dependent, InsertMany, ManyRows, NewRow, OneRow, Set,
+        Assoc, BelongsToOf, Built, HasManyOf, HasOneOf, Owns, PartialRow, ThroughJoin, ThroughManyOf, ThroughOneOf, count_parent, insert, insert_only, run_dependent, run_dependent_habtm, run_dependent_through, touch_parent, validate_new, validate_new_with, unique_taken, SKIP_VALIDATION, Changes, Dependent, InsertMany, ManyRows, NewRow, OneRow, Set,
         Unset,
     };
     pub use std::future::Future;

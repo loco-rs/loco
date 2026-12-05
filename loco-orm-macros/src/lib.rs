@@ -2169,6 +2169,54 @@ impl<'a> Generator<'a> {
                     }
                 }
             });
+            {
+                let dependent = match relation.dependent.as_ref().map(ToString::to_string).as_deref() {
+                    Some("delete") => quote!(::core::option::Option::Some(#p::Dependent::Delete)),
+                    Some("delete_all") => quote!(::core::option::Option::Some(#p::Dependent::DeleteAll)),
+                    Some("nullify") => quote!(::core::option::Option::Some(#p::Dependent::Nullify)),
+                    Some(_) => quote!(::core::option::Option::Some(#p::Dependent::Restrict)),
+                    None => quote!(::core::option::Option::None),
+                };
+                let proxy = match (&relation.through, relation.kind) {
+                    (Some(through), kind) if kind != RelationKind::Habtm => {
+                        items.push(quote! {
+                            impl #p::ThroughJoin for #name {
+                                type Join = <#through as #p::Relation>::Target;
+                                const DEPENDENT: ::core::option::Option<#p::Dependent> = #dependent;
+                            }
+                        });
+                        Some(if kind == RelationKind::HasMany {
+                            quote!(#p::ThroughManyOf)
+                        } else {
+                            quote!(#p::ThroughOneOf)
+                        })
+                    }
+                    (None, RelationKind::HasMany) | (None, RelationKind::HasOne) => {
+                        items.push(quote! {
+                            impl #p::Owns for #name {
+                                const DEPENDENT: ::core::option::Option<#p::Dependent> = #dependent;
+                            }
+                        });
+                        Some(if relation.kind == RelationKind::HasMany {
+                            quote!(#p::HasManyOf)
+                        } else {
+                            quote!(#p::HasOneOf)
+                        })
+                    }
+                    (None, RelationKind::BelongsTo) => Some(quote!(#p::BelongsToOf)),
+                    _ => None,
+                };
+                if let Some(proxy) = proxy {
+                    items.push(quote! {
+                        impl #p::Assoc for #name {
+                            type Proxy<'__a> = #proxy<'__a, #name>;
+                            fn __proxy(__owner: &#model) -> Self::Proxy<'_> {
+                                #proxy::<'_, #name>::__new(__owner)
+                            }
+                        }
+                    });
+                }
+            }
             items.push(self.has_trait(
                 name,
                 quote!(#p::Include<#name, N>),
@@ -2689,6 +2737,12 @@ impl<'a> Generator<'a> {
                 #(#bounds,)*
             {
                 fn __values(self) -> ::std::vec::Vec<(&'static str, #p::Bind)> {
+                    self.values
+                }
+            }
+
+            impl<State> #p::PartialRow<#model> for #new_shape<State> {
+                fn __partial(self) -> ::std::vec::Vec<(&'static str, #p::Bind)> {
                     self.values
                 }
             }

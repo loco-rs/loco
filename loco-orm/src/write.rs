@@ -1,6 +1,9 @@
 //! Writes (SPEC §6): create, update and delete. Every statement is built from the
 //! model's metadata; values are always binds.
 
+mod assoc;
+pub use assoc::{Assoc, BelongsToOf, Built, HasManyOf, HasOneOf, Owns, PartialRow, ThroughJoin, ThroughManyOf, ThroughOneOf};
+
 use std::marker::PhantomData;
 
 use crate::ast::{BinOp, DeleteAst, Func, InsertAst, Node, SelectAst, UpdateAst};
