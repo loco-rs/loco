@@ -553,6 +553,8 @@ pub struct RelationInfo {
     pub name: &'static str,
     /// The model the relation is declared on.
     pub model: &'static str,
+    /// Declared `deprecated` (Rails `reflection.deprecated?`).
+    pub deprecated: bool,
 }
 
 impl RelationInfo {
@@ -561,6 +563,7 @@ impl RelationInfo {
             kind: R::KIND,
             name: R::NAME,
             model: <R::Source as Model>::NAME,
+            deprecated: R::DEPRECATED,
         }
     }
 
