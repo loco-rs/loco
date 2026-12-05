@@ -2642,7 +2642,8 @@ Eloquent (and the Rust framework modelled on it, `research/orm-eval/laravel/REPO
 | — / `cursor` | `.stream(&db)` | |
 | `page`/`per` (kaminari) / `paginate`, `cursorPaginate` | `.paginate(page, per, &db)`, `.keyset(&ks)` | |
 | `scope`, `default_scope`, `unscoped` / scopes | functions; `.scope(f)`; `#[model(default_scope = f)]`, `unscoped()`, `unscope(..)` (D109) | |
-| `merge`, `unscope`, `only`, `rewhere`, `regroup`, `extending` | not provided | queries are values; build the one you want |
+| `merge`, `rewhere`, `only`, `and`, `or`, `unscope` | `q.merge(other)`, `q.merge_joined(other_model_query)`, `q.rewhere(cond)`, `q.only([Clause::..])`, `q.and(other)`, `q.or(other)`, `unscope(..)` (D118, D109) | a later equality on a column replaces earlier conditions on it, as Rails' `WhereClause#merge`; `and` / `or` take queries that differ only in their conditions, else `Error::Configuration` |
+| `regroup`, `extending` | not provided | queries are values; build the one you want |
 | `find_by_sql`, `select_all` / `DB::select` | `raw::query(..)` | |
 | `explain` | `.explain(&db)` | |
 | `reload` / `refresh`, `fresh` | `post.reload(&db)` | returns a new value |

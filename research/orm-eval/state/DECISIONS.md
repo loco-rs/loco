@@ -70,6 +70,7 @@ Numbered decisions with rationale. Seeded from PLAN.md §0 and §0A; every API c
 
 | D117 | Owner-approved scale-out (2026-12-05): 4 local Sonnet worktree units plus 6 Sonnet cloud sessions on their own machines and branches (coord/remote-common.md), merged by the coordinator; >=70% Sonnet kept. Nested-attributes waits for A2 autosave, Y1 dirty-tracking+create_with takes its slot; D118-D123 reserved for R1 Q2 S2 K1 W2 Y1 | see ## D117 |
 | D109 | Unit D1: typed default scope, unscoped and unscope; na(R04) unscope-error rows and na(R08) savepoint rows | see ## D109 |
+| D118 | Unit R1: `Query::merge`, `merge_joined`, `merge_none`, `rewhere`, `only`, structural `and`/`or`; later equality on a column replaces earlier conditions on it | see ## D118 |
 
 ## D61 — Absent is a gap, not an exclusion (supersedes D60; reopens D47 and SPEC §11/§12 exclusions)
 
@@ -758,3 +759,12 @@ Rulings (D61, D66, D87, D93, D94):
 
 ## D117 — Scale-out to cloud sessions
 The 4-CPU coordinator machine saturates at 4 units. The owner approved 6 extra Sonnet cloud sessions, each on its own machine, one unit each, pushing its own branch; the coordinator fetches and merges them as worktree units. Nested attributes builds on autosave (A2, running), so it is queued until A2 merges; dirty tracking + create_with (Y1) takes the slot. Numbers: D118 R1 relation merge, D119 Q2 query cache, D120 S2 schema reflection, D121 K1 association scopes, D122 W2 singular writers, D123 Y1 dirty tracking/create_with. Guide sections 54-59. Next free after this batch: D124.
+
+## D118 — Unit R1: relation merge
+Rows: the 76 `deferred(relation-merge)` rows (merging_test 32, relation_test 15, where_chain 10, or 4, the rest across has_many, has_many_through, left_outer_join, mutation, select, named_scoping, null_relation, relations_test).
+1. `Query::merge(other: Query<M,..>)` follows Rails' `Merger`: the where and having terms of `self` whose subject the other query also tests are dropped (the subject of a term is its one column, or the left side of `expr = value`; a term mixing columns, such as an `OR` of two columns, has none and stays), then the other query's terms follow, each once. Order adds up, unless the other query was `reorder`ed (new `SelectAst::reordering`); `limit`/`offset` of the other win; joins, groups, CTEs, `distinct` and the lock add up; loaded relations concatenate (`LoadJoin`). The select list is not merged: a `Query` always reads its model's columns.
+2. `merge_joined(other: Query<N,..>)` with `N: Within<S, I>` merges a query of a model the left query joins. The scope type stays `S`: tables that `other` joins are in the statement, not in the type. `merge_none(&other)` carries only the emptiness of another model's `none` (Rails `none! if other.null_relation?`), so a `none` of any model empties the scope without a join.
+3. `rewhere(cond)` is the same replacement on one query. `only([Clause..])` drops every other clause. `except` stays the set operation; Rails' `except(:order)` is `unscope` (D109). `reselect` is `select`, which already replaces. `regroup` and `extending` stay not provided.
+4. `and` / `or` take queries over the model; they check structure as Rails `structurally_incompatible_values_for` (joins, order, group, limit, offset, distinct, lock; a clause set on the left and empty on the right is fine). A violation is recorded in `SelectAst::invalid` and surfaces when the query runs, as `Error::Configuration` with Rails' message (maps to `ArgumentError`). `or` keeps the shared terms outside the `OR`, as `WhereClause#or`.
+5. Rails' hash and proc spellings (`merge where: ..`, `merge(-> { .. })`) are `na(R03)`; `merge(nil | false | true)` is `compile-fail`.
+6. Gaps (GAPS-PP): `merge-function-expr`, `merge-assoc-scope-eager`, `merge-locked-wrapper`, `merge-skip-query-cache`, `merge-from-clause`, `merge-raw-order`, `merge-annotate`, `merge-cte-raw`, `merge-through-proc-scope`, `merge-first-or-create`, `merge-readonly`, `merge-special-comment`, `merge-join-alias`, `merge-through-proxy`, `merge-select`, `merge-foreign-preload`; the existing `scope-to-sql` and `serialized-attribute` cover the rest.

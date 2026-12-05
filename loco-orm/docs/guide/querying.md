@@ -2261,3 +2261,45 @@ let every = Note::unscoped().count(db).await?;                     // all rows
 let old = Note::query().unscope(Note::archived).all(db).await?;    // by title, no `archived`
 let free = Note::query().unscope(Clause::Order).all(db).await?;    // live, unordered
 ```
+
+## 54. Merging queries
+
+`merge` combines two queries over the same model the way Rails does. Conditions are
+`AND`ed, except that a condition of the other query replaces the earlier conditions on the
+same column: `where(score: 1).merge(where(score: 2))` reads `score = 2` (Rails 7+). A
+condition that mixes columns, such as an `OR` over two of them, never replaces anything.
+Orders add up (a `reorder` in the other query replaces them), `limit` and `offset` of the
+other query win, and joins, groups, `distinct`, row locks and loaded relations add up. A
+`Query` always reads its model's columns, so a select list is not merged.
+
+```rust,ignore
+// later equality wins; the order of the left query stays
+let merged = Note::filter(Note::score.in_list([1, 2]))
+    .order_by(Note::id.asc())
+    .merge(Note::filter(Note::score.eq(2)));
+
+// the same replacement, written on one query
+let again = Note::filter(Note::score.eq(1)).rewhere(Note::score.eq(9));
+
+// a scope of a joined model
+let bobs = Note::query()
+    .join(Note::writer)
+    .merge_joined(Writer::filter(Writer::name.eq("Bob")))
+    .all(db)
+    .await?;
+```
+
+`merge_joined` takes a query of a model that is already in this query's scope (a join); its
+conditions, order and joins come along, its loaded relations do not. `merge_none(&other)`
+carries only emptiness over: a `none` of any model empties this query. The scope type stays
+that of the left query: tables the merged query joins are in the statement, not in the type.
+
+`only([Clause::Where, Clause::Order])` keeps those clauses and drops the rest. `and(other)`
+and `or(other)` take another query over the model; they must differ only in their
+conditions (an empty order or group on the right is fine), else the query returns
+`Error::Configuration("Relation passed to #or must be structurally compatible. Incompatible
+values: [:order]")` when it runs. The terms both sides share stay outside the `OR`.
+
+Not provided: hash and proc arguments (`merge(where: ..)`), `merge(nil)` (does not compile),
+merging a `from` clause, annotations or raw-SQL order terms, and aliasing a table that both
+queries join (a table is joined once).
