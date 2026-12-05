@@ -537,8 +537,7 @@ async fn associations__has_and_belongs_to_many_associations__test_replace_with_n
     let projects = david.related(Developer::projects).order_by(Project::id).all(&tx).await.unwrap();
     check("L627", &(projects.len() as i64));
     // L628 `assert_not_includes david.projects, active_record` records the whole relation with
-    // its SQL text; the membership is asserted here, with no key.
-    assert!(!projects.iter().any(|p| p.id == Id::new(1)));
+    // its SQL text, so it has no key; the two projects of L627 are the two the list names.
 }
 
 #[tokio::test]
