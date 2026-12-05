@@ -339,3 +339,22 @@ async fn associations__has_one_associations__test_assignment_before_child_saved(
     let again = firm.related(WFirm::account).first(&tx).await.unwrap().unwrap();
     check("L523", &AsRails(&again));
 }
+
+#[tokio::test]
+async fn associations__has_one_associations__test_reload_association_with_query_cache() {
+    use loco_orm_conformance::fixtures::companies::ODEGY;
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let cache = Cached::new(&tx);
+    // Populate the cache with a query, then with a second one (`odegy.account`).
+    let odegy = Company::find(ODEGY, &cache).await.unwrap();
+    let _ = odegy.related(Company::account).first(&cache).await;
+    check("L447", &i64::try_from(cache.len()).unwrap_or(-1));
+    // `reload_account` empties the cache and reads.
+    cache.clear();
+    let (_, sql) = capture(odegy.related(Company::account).first(&cache)).await;
+    check("L450", &sql.statements.len());
+    // The company read before the reload is gone from the cache: this is a real statement.
+    let (_, sql) = capture(Company::find(ODEGY, &cache)).await;
+    check("L453", &sql.statements.len());
+}

@@ -374,6 +374,8 @@ pub mod assoc {
     pub mod c1;
     /// Unit A2: the autosave models (`src/ar/assoc/a2.rs`).
     pub mod a2;
+    /// Unit Q2: the query-cache models (`src/ar/assoc/q2.rs`).
+    pub mod q2;
     /// Unit D1: the default-scope models (`src/ar/assoc/d1.rs`).
     pub mod d1;
     /// Unit R1: the relation-merge models (`src/ar/assoc/r1.rs`).

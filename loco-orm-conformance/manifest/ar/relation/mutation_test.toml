@@ -189,8 +189,8 @@ area = "querying"
 ruby = "test_skip_query_cache!"
 class = "ActiveRecord::RelationMutationTest"
 kind = "test"
-status = "deferred(query-cache)"
-decision = "D61"
+status = "port"
+decision = "D119"
 tags = ["was:na(R13)"]
 
 [[test]]

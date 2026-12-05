@@ -328,7 +328,8 @@ pub enum RowInner {
 }
 
 /// One result row. Opaque: values are read by position through the typed getters.
-pub struct Row(pub(crate) RowInner);
+#[derive(Clone)]
+pub struct Row(pub(crate) std::sync::Arc<RowInner>);
 
 macro_rules! getters {
     ($($name:ident -> $t:ty;)+) => {
@@ -336,7 +337,7 @@ macro_rules! getters {
             $(
                 #[doc(hidden)]
                 pub fn $name(&self, index: usize) -> Result<Option<$t>> {
-                    match &self.0 {
+                    match &*self.0 {
                         #[cfg(feature = "sqlite")]
                         RowInner::Sqlite(row) => sqlite::$name(row, index),
                         #[cfg(feature = "postgres")]
@@ -377,7 +378,7 @@ impl Row {
     /// Number of columns.
     pub fn len(&self) -> usize {
         use sqlx::Row as _;
-        match &self.0 {
+        match &*self.0 {
             #[cfg(feature = "sqlite")]
             RowInner::Sqlite(row) => row.len(),
             #[cfg(feature = "postgres")]

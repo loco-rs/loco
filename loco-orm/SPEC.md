@@ -2081,6 +2081,44 @@ renders without running, and its pair equals what the hook sees for the same que
 Rails: `ActiveSupport::Notifications` `sql.active_record`, which logs type-cast
 binds; Loco hands typed values to a closure and has no global subscriber.
 
+### 7.9 Query cache (D119)
+
+```rust
+pub struct Cached<'a, E> { /* &'a E, shared cache state, enabled, dirties */ }
+impl Executor { pub fn cached<F, T>(&self, f: F) -> impl Future<Output = T>
+    where F: AsyncFnOnce(&Cached<'_, Self>) -> T }
+impl<'a, E: Executor> Cached<'a, E> {
+    pub fn new(inner: &'a E) -> Self;                       // DEFAULT_CAPACITY = 100
+    pub fn with_capacity(inner: &'a E, capacity: usize) -> Self;
+    pub async fn cached / uncached / uncached_clean<F, T>(&self, f: F) -> T;
+    pub fn clear(&self); pub fn finish(self) -> CacheStats;
+    pub fn stats(&self) -> CacheStats; pub fn len(&self) -> usize; pub fn is_enabled(&self) -> bool;
+    pub fn on_hit<F: Fn(&CacheHit<'_>) + Send + Sync + 'static>(&self, hook: F);
+    pub fn inner(&self) -> &'a E;
+}
+pub struct CacheStats { pub hits: u64, pub misses: u64, pub clears: u64, pub size: usize }
+impl CacheHit<'_> { pub fn sql(&self) -> &str; pub fn binds(&self) -> Vec<Value>; pub fn in_transaction(&self) -> bool }
+impl Query { pub fn skip_query_cache(self) -> Self; pub fn skips_query_cache(&self) -> bool }
+```
+
+`Cached` is an executor over another executor (`Primary`, `InTransaction` and `Transact` when
+the inner one is). A plain read through it (`SELECT`, `WITH`, `VALUES`) is remembered by its
+rendered SQL and binds; a repeat is answered from memory, sends nothing and is reported to
+`on_hit`. Anything else that goes through it (an `INSERT .. RETURNING`, an `UPDATE`, `DELETE`,
+DDL, raw `execute`) empties the cache *before* it is sent, and so does a transaction block
+opened on it that ends in `Err`. A locking read (`FOR UPDATE`, `FOR SHARE`) is neither answered
+from the cache nor stored, and does not empty it. A failed read is not stored; a read that
+began before a clear is not stored. The oldest-unused statement goes when `capacity` is
+exceeded (Rails' LRU `Store`). `uncached` runs a block whose reads are not cached but whose
+writes still empty the cache (`uncached(dirties: true)`); `uncached_clean` leaves it alone
+(`dirties: false`); `cached` inside turns caching back on. `Query::skip_query_cache()` bypasses
+the cache for that query and for the relations it preloads. The cache lives in the `Cached`
+value and its views, never in a thread or task: a statement sent on the inner executor or
+another connection neither reads nor empties it (call `clear`). `Cached<Db>` has no
+multi-statement writes; open `cache.transaction(..)` for them. Rails: `ActiveRecord::Base.cache
+{ }`, `uncached`, `skip_query_cache!`; the middleware, thread-local and per-pool parts are
+the ambient connection (R07) and have no counterpart.
+
 ---
 
 ## 8. Errors

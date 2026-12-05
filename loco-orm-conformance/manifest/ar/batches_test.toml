@@ -938,8 +938,8 @@ area = "querying"
 ruby = "test_.find_each_bypasses_the_query_cache_for_its_own_queries"
 class = "EachTest"
 kind = "test"
-status = "deferred(query-cache)"
-decision = "D61"
+status = "port"
+decision = "D119"
 tags = ["was:na(R13)"]
 
 [[test]]
@@ -949,8 +949,8 @@ area = "querying"
 ruby = "test_.find_each_does_not_disable_the_query_cache_inside_the_given_block"
 class = "EachTest"
 kind = "test"
-status = "deferred(query-cache)"
-decision = "D61"
+status = "port"
+decision = "D119"
 tags = ["was:na(R13)"]
 
 [[test]]
@@ -960,8 +960,8 @@ area = "querying"
 ruby = "test_.find_in_batches_bypasses_the_query_cache_for_its_own_queries"
 class = "EachTest"
 kind = "test"
-status = "deferred(query-cache)"
-decision = "D61"
+status = "port"
+decision = "D119"
 tags = ["was:na(R13)"]
 
 [[test]]
@@ -971,8 +971,8 @@ area = "querying"
 ruby = "test_.find_in_batches_does_not_disable_the_query_cache_inside_the_given_block"
 class = "EachTest"
 kind = "test"
-status = "deferred(query-cache)"
-decision = "D61"
+status = "port"
+decision = "D119"
 tags = ["was:na(R13)"]
 
 [[test]]
@@ -982,8 +982,8 @@ area = "querying"
 ruby = "test_.in_batches_bypasses_the_query_cache_for_its_own_queries"
 class = "EachTest"
 kind = "test"
-status = "deferred(query-cache)"
-decision = "D61"
+status = "port"
+decision = "D119"
 tags = ["was:na(R13)"]
 
 [[test]]
@@ -993,8 +993,8 @@ area = "querying"
 ruby = "test_.in_batches_does_not_disable_the_query_cache_inside_the_given_block"
 class = "EachTest"
 kind = "test"
-status = "deferred(query-cache)"
-decision = "D61"
+status = "port"
+decision = "D119"
 tags = ["was:na(R13)"]
 
 [[test]]

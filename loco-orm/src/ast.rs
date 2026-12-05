@@ -502,6 +502,8 @@ pub struct SelectAst {
     /// The query was built wrongly (`or` over structurally different queries, D118);
     /// rendering reports `Error::Configuration` with this text.
     pub invalid: Option<String>,
+    /// The query cache is bypassed for this select (Rails' `skip_query_cache!`).
+    pub skip_cache: bool,
 }
 
 impl SelectAst {
@@ -527,6 +529,7 @@ impl SelectAst {
             pending: None,
             reordering: false,
             invalid: None,
+            skip_cache: false,
         }
     }
 
@@ -606,6 +609,7 @@ impl SelectAst {
     /// `SELECT <columns> FROM (self) AS <alias>`.
     pub fn wrapped(self, alias: &'static str, columns: Vec<Node>) -> Self {
         let mut outer = Self::new(alias, columns);
+        outer.skip_cache = self.skip_cache;
         outer.from = Some(Box::new(self));
         outer
     }
@@ -700,4 +704,6 @@ pub struct DeleteAst {
 pub struct Statement {
     pub sql: String,
     pub binds: Vec<Bind>,
+    /// The query cache neither answers nor remembers this read.
+    pub skip_cache: bool,
 }

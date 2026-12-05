@@ -86,6 +86,7 @@ impl Db {
         };
         let rows = self
             .__fetch(Statement {
+        skip_cache: false,
                 sql: sql.to_owned(),
                 binds: vec![Bind::Text(M::TABLE.to_owned())],
             })

@@ -2705,8 +2705,8 @@ area = "querying"
 ruby = "test_#skip_query_cache!"
 class = "RelationTest"
 kind = "test"
-status = "deferred(query-cache)"
-decision = "D61"
+status = "port"
+decision = "D119"
 tags = ["was:na(R13)"]
 
 [[test]]
@@ -2716,8 +2716,8 @@ area = "querying"
 ruby = "test_#skip_query_cache!_with_an_eager_load"
 class = "RelationTest"
 kind = "test"
-status = "deferred(query-cache)"
-decision = "D61"
+status = "port"
+decision = "D119"
 tags = ["was:na(R13)"]
 
 [[test]]
@@ -2727,8 +2727,8 @@ area = "querying"
 ruby = "test_#skip_query_cache!_with_a_preload"
 class = "RelationTest"
 kind = "test"
-status = "deferred(query-cache)"
-decision = "D61"
+status = "port"
+decision = "D119"
 tags = ["was:na(R13)"]
 
 [[test]]

@@ -17,8 +17,12 @@ pub use crate::error::Dialect;
 use crate::error::{Error, Result};
 use crate::types::{truncate_micros, Timestamp};
 
+mod cache;
 mod instrument;
 use instrument::Hooks;
+pub use cache::{CacheHit, CacheStats, Cached, DEFAULT_CAPACITY};
+#[doc(hidden)]
+pub use cache::Skipping;
 pub use instrument::StatementEvent;
 
 type StatementHook = Arc<dyn Fn(&StatementEvent<'_>) + Send + Sync>;
@@ -170,11 +174,32 @@ pub trait Executor: sealed::Sealed + Send + Sync {
     fn __defer(&self, deferred: Deferred) {
         deferred.committed();
     }
+    /// Whether statements run inside a transaction or savepoint.
+    #[doc(hidden)]
+    fn __in_transaction(&self) -> bool {
+        false
+    }
     /// The pool, when this executor is one: a hooked model's write on a pool opens its
     /// own transaction (SPEC §6.9).
     #[doc(hidden)]
     fn __pool(&self) -> Option<&Db> {
         None
+    }
+
+    /// Run `f` with a query cache over this executor (SPEC §7.9): repeated reads inside the
+    /// block are answered from memory, and a write through it empties the cache. The
+    /// cache lives only in the handle the block receives.
+    fn cached<F, T>(&self, f: F) -> impl Future<Output = T>
+    where
+        Self: Sized,
+        F: AsyncFnOnce(&Cached<'_, Self>) -> T,
+    {
+        async move {
+            let cache = Cached::new(self);
+            let out = f(&cache).await;
+            cache.clear();
+            out
+        }
     }
 }
 
@@ -536,6 +561,7 @@ impl Db {
     /// Check that the database answers.
     pub async fn ping(&self) -> Result<()> {
         let statement = Statement {
+        skip_cache: false,
             sql: "SELECT 1".to_string(),
             binds: Vec::new(),
         };
@@ -688,6 +714,7 @@ impl Drop for TxOpen {
 
 const fn bare(sql: String) -> Statement {
     Statement {
+        skip_cache: false,
         sql,
         binds: Vec::new(),
     }
@@ -936,6 +963,9 @@ impl Transaction<'_> {
 
 impl sealed::Sealed for Transaction<'_> {}
 impl Executor for Transaction<'_> {
+    fn __in_transaction(&self) -> bool {
+        true
+    }
     fn dialect(&self) -> Dialect {
         self.core.dialect
     }
@@ -1090,6 +1120,9 @@ impl Drop for Savepoint<'_> {
 
 impl sealed::Sealed for Savepoint<'_> {}
 impl Executor for Savepoint<'_> {
+    fn __in_transaction(&self) -> bool {
+        true
+    }
     fn dialect(&self) -> Dialect {
         self.core.dialect
     }

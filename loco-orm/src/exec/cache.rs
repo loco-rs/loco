@@ -1,0 +1,462 @@
+//! The query cache (SPEC §7.9, D119): an explicit, typed counterpart of Rails'
+//! `ActiveRecord::Base.cache { .. }`.
+//!
+//! A [`Cached`] wraps one executor. Reads that go through it are remembered by their
+//! rendered SQL and binds; a repeat is answered from memory and sends nothing. Any write
+//! through it empties the cache first, as does a rolled-back transaction block. Nothing is
+//! ambient: the cache lives in the `Cached` value (and in the views it hands out), so a
+//! statement that does not go through it neither reads nor clears it.
+
+use std::collections::{HashMap, VecDeque};
+use std::future::Future;
+use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::{Arc, Mutex};
+
+use super::{
+    sealed, Db, Deferred, Dialect, Executor, InTransaction, Primary, Savepoint, Transact,
+    Transaction,
+};
+use crate::ast::Statement;
+use crate::driver::Row;
+use crate::error::Result;
+use crate::types::{Bind, Timestamp, Value};
+
+/// How many distinct statements a cache keeps before it drops the least recently used
+/// (Rails' `query_cache` default of 100).
+pub const DEFAULT_CAPACITY: usize = 100;
+
+/// Counters of one cache, shared by every view of it. Read with [`Cached::stats`].
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct CacheStats {
+    /// Reads answered from the cache; no statement was sent.
+    pub hits: u64,
+    /// Cacheable reads that had to go to the database.
+    pub misses: u64,
+    /// Times the cache was emptied (a write, a rolled-back block or [`Cached::clear`]).
+    pub clears: u64,
+    /// Statements held now.
+    pub size: usize,
+}
+
+struct Entries {
+    map: HashMap<String, Vec<Row>>,
+    /// Keys from least to most recently used.
+    order: VecDeque<String>,
+    capacity: usize,
+    /// Bumped by every clear: a read that started before one is not stored.
+    generation: u64,
+}
+
+/// A read answered from the cache, as [`Cached::on_hit`] reports it.
+#[derive(Debug)]
+pub struct CacheHit<'a> {
+    sql: &'a str,
+    binds: &'a [Bind],
+    in_transaction: bool,
+}
+
+impl CacheHit<'_> {
+    /// The SQL text that was not sent.
+    #[must_use]
+    pub const fn sql(&self) -> &str {
+        self.sql
+    }
+
+    /// The bound values, one per placeholder, in order.
+    #[must_use]
+    pub fn binds(&self) -> Vec<Value> {
+        self.binds.iter().filter_map(Bind::to_value).collect()
+    }
+
+    /// Whether the cache sits over a transaction or savepoint (Rails' `payload[:transaction]`).
+    #[must_use]
+    pub const fn in_transaction(&self) -> bool {
+        self.in_transaction
+    }
+}
+
+type HitHook = Arc<dyn Fn(&CacheHit<'_>) + Send + Sync>;
+
+struct State {
+    hooks: Mutex<Vec<HitHook>>,
+    entries: Mutex<Entries>,
+    hits: AtomicU64,
+    misses: AtomicU64,
+    clears: AtomicU64,
+}
+
+impl State {
+    fn entries(&self) -> std::sync::MutexGuard<'_, Entries> {
+        match self.entries.lock() {
+            Ok(guard) => guard,
+            Err(poisoned) => poisoned.into_inner(),
+        }
+    }
+
+    fn clear(&self) {
+        let mut entries = self.entries();
+        entries.map.clear();
+        entries.order.clear();
+        entries.generation += 1;
+        self.clears.fetch_add(1, Ordering::Relaxed);
+    }
+}
+
+/// An executor with a query cache over it. See the [module](self) for the rules.
+///
+/// ```no_run
+/// # use loco_orm::prelude::*;
+/// # async fn run(db: &Db) -> Result<()> {
+/// db.cached(async |db| {
+///     // first read goes to the database, the second is answered from the cache
+///     // let a = Task::find(1).one(db).await?; let b = Task::find(1).one(db).await?;
+///     assert_eq!(db.stats().misses, 0);
+///     Ok(())
+/// }).await
+/// # }
+/// ```
+pub struct Cached<'a, E> {
+    inner: &'a E,
+    state: Arc<State>,
+    /// Reads are cached.
+    enabled: bool,
+    /// Writes empty the cache even while reads are not cached.
+    dirties: bool,
+}
+
+impl<'a, E: Executor> Cached<'a, E> {
+    /// A fresh, empty cache over `inner`, holding up to [`DEFAULT_CAPACITY`] statements.
+    pub fn new(inner: &'a E) -> Self {
+        Self::with_capacity(inner, DEFAULT_CAPACITY)
+    }
+
+    /// A fresh cache that keeps at most `capacity` statements, dropping the least
+    /// recently used one beyond that.
+    pub fn with_capacity(inner: &'a E, capacity: usize) -> Self {
+        Self {
+            inner,
+            state: Arc::new(State {
+                hooks: Mutex::new(Vec::new()),
+                entries: Mutex::new(Entries {
+                    map: HashMap::new(),
+                    order: VecDeque::new(),
+                    capacity,
+                    generation: 0,
+                }),
+                hits: AtomicU64::new(0),
+                misses: AtomicU64::new(0),
+                clears: AtomicU64::new(0),
+            }),
+            enabled: true,
+            dirties: true,
+        }
+    }
+
+    /// The wrapped executor. Statements sent on it directly bypass the cache and do
+    /// not clear it; call [`Cached::clear`] after such a write.
+    #[must_use]
+    pub const fn inner(&self) -> &'a E {
+        self.inner
+    }
+
+    /// Call `hook` for every read this cache answers without sending it, from every view
+    /// of the cache (Rails' `sql.active_record` event with `cached: true`). Hooks run on
+    /// the task that read; keep them cheap.
+    pub fn on_hit<F>(&self, hook: F)
+    where
+        F: Fn(&CacheHit<'_>) + Send + Sync + 'static,
+    {
+        match self.state.hooks.lock() {
+            Ok(mut hooks) => hooks.push(Arc::new(hook)),
+            Err(poisoned) => poisoned.into_inner().push(Arc::new(hook)),
+        }
+    }
+
+    fn report_hit(&self, statement: &Statement) {
+        let hooks = match self.state.hooks.lock() {
+            Ok(hooks) => hooks.clone(),
+            Err(poisoned) => poisoned.into_inner().clone(),
+        };
+        if hooks.is_empty() {
+            return;
+        }
+        let hit = CacheHit {
+            sql: &statement.sql,
+            binds: &statement.binds,
+            in_transaction: self.inner.__in_transaction(),
+        };
+        for hook in hooks {
+            hook(&hit);
+        }
+    }
+
+    /// The counters, as they stand now.
+    #[must_use]
+    pub fn stats(&self) -> CacheStats {
+        CacheStats {
+            hits: self.state.hits.load(Ordering::Relaxed),
+            misses: self.state.misses.load(Ordering::Relaxed),
+            clears: self.state.clears.load(Ordering::Relaxed),
+            size: self.state.entries().map.len(),
+        }
+    }
+
+    /// Number of statements held (Rails' `query_cache.size`).
+    #[must_use]
+    pub fn len(&self) -> usize {
+        self.state.entries().map.len()
+    }
+
+    /// True when nothing is held.
+    #[must_use]
+    pub fn is_empty(&self) -> bool {
+        self.len() == 0
+    }
+
+    /// Whether reads through this view are cached (inside [`uncached`](Self::uncached)
+    /// they are not).
+    #[must_use]
+    pub const fn is_enabled(&self) -> bool {
+        self.enabled
+    }
+
+    /// End the scope: forget everything cached (Rails clears the cache when a `cache` block
+    /// ends) and return the final counters, the clear included.
+    pub fn finish(self) -> CacheStats {
+        self.state.clear();
+        self.stats()
+    }
+
+    /// Forget everything cached.
+    pub fn clear(&self) {
+        self.state.clear();
+    }
+
+    fn view(&self, enabled: bool, dirties: bool) -> Cached<'a, E> {
+        Cached {
+            inner: self.inner,
+            state: Arc::clone(&self.state),
+            enabled,
+            dirties,
+        }
+    }
+
+    /// Run `f` with reads cached again, over the same cache. Rails' nested `cache { .. }`;
+    /// inside [`uncached`](Self::uncached) it turns caching back on and, like Rails, empties
+    /// the cache when it ends. Where caching is already on it changes nothing.
+    pub async fn cached<F, T>(&self, f: F) -> T
+    where
+        F: AsyncFnOnce(&Cached<'a, E>) -> T,
+    {
+        let turned_on = !self.enabled;
+        let out = f(&self.view(true, true)).await;
+        if turned_on {
+            self.state.clear();
+        }
+        out
+    }
+
+    /// Run `f` with caching off: its reads go to the database and are not remembered.
+    /// A write inside still empties the cache (Rails' `uncached(dirties: true)`), so a
+    /// block that changes the data cannot leave stale answers behind.
+    pub async fn uncached<F, T>(&self, f: F) -> T
+    where
+        F: AsyncFnOnce(&Cached<'a, E>) -> T,
+    {
+        f(&self.view(false, true)).await
+    }
+
+    /// [`uncached`](Self::uncached) whose writes leave the cache alone (Rails'
+    /// `uncached(dirties: false)`): for a write the caller knows cannot change any
+    /// cached read.
+    pub async fn uncached_clean<F, T>(&self, f: F) -> T
+    where
+        F: AsyncFnOnce(&Cached<'a, E>) -> T,
+    {
+        f(&self.view(false, false)).await
+    }
+
+    /// A write is about to go out.
+    fn dirty(&self) {
+        if self.enabled || self.dirties {
+            self.state.clear();
+        }
+    }
+
+    fn lookup(&self, key: &str) -> Option<Vec<Row>> {
+        let mut entries = self.state.entries();
+        let rows = entries.map.get(key)?.clone();
+        if let Some(at) = entries.order.iter().position(|k| k == key) {
+            let touched = entries.order.remove(at);
+            entries.order.extend(touched);
+        }
+        Some(rows)
+    }
+
+    fn store(&self, key: String, rows: &[Row], generation: u64) {
+        let mut entries = self.state.entries();
+        if entries.generation != generation || entries.capacity == 0 {
+            return;
+        }
+        if entries.map.insert(key.clone(), rows.to_vec()).is_none() {
+            entries.order.push_back(key);
+            while entries.order.len() > entries.capacity {
+                if let Some(oldest) = entries.order.pop_front() {
+                    entries.map.remove(&oldest);
+                }
+            }
+        }
+    }
+}
+
+/// What a statement is, as far as the cache is concerned.
+#[derive(PartialEq, Eq)]
+enum Kind {
+    /// A plain read: cached.
+    Read,
+    /// A locking read (`FOR UPDATE`, `FOR SHARE`): always sent, never remembered.
+    Locking,
+    /// Anything else, including `INSERT .. RETURNING`: a write.
+    Write,
+}
+
+fn kind_of(sql: &str) -> Kind {
+    let upper = sql.trim_start().to_ascii_uppercase();
+    let reads = upper.starts_with("SELECT") || upper.starts_with("VALUES") || upper.starts_with('(');
+    let with_read = upper.starts_with("WITH")
+        && !(upper.contains(" INSERT ") || upper.contains(" UPDATE ") || upper.contains(" DELETE "));
+    if !(reads || with_read) {
+        return Kind::Write;
+    }
+    if [" FOR UPDATE", " FOR NO KEY UPDATE", " FOR SHARE", " FOR KEY SHARE"]
+        .iter()
+        .any(|lock| upper.contains(lock))
+    {
+        Kind::Locking
+    } else {
+        Kind::Read
+    }
+}
+
+fn key_of(statement: &Statement) -> String {
+    format!("{}\u{0}{:?}", statement.sql, statement.binds)
+}
+
+impl<E: Executor> sealed::Sealed for Cached<'_, E> {}
+
+impl<E: Executor> Executor for Cached<'_, E> {
+    fn dialect(&self) -> Dialect {
+        self.inner.dialect()
+    }
+
+    fn now(&self) -> Timestamp {
+        self.inner.now()
+    }
+
+    fn __fetch(&self, statement: Statement) -> impl Future<Output = Result<Vec<Row>>> + Send {
+        async move {
+            match kind_of(&statement.sql) {
+                Kind::Write => {
+                    self.dirty();
+                    self.inner.__fetch(statement).await
+                }
+                Kind::Locking => self.inner.__fetch(statement).await,
+                Kind::Read if !self.enabled || statement.skip_cache => {
+                    self.inner.__fetch(statement).await
+                }
+                Kind::Read => {
+                    let key = key_of(&statement);
+                    if let Some(rows) = self.lookup(&key) {
+                        self.state.hits.fetch_add(1, Ordering::Relaxed);
+                        self.report_hit(&statement);
+                        return Ok(rows);
+                    }
+                    self.state.misses.fetch_add(1, Ordering::Relaxed);
+                    let generation = self.state.entries().generation;
+                    let rows = self.inner.__fetch(statement).await?;
+                    self.store(key, &rows, generation);
+                    Ok(rows)
+                }
+            }
+        }
+    }
+
+    fn __execute(&self, statement: Statement) -> impl Future<Output = Result<u64>> + Send {
+        async move {
+            self.dirty();
+            self.inner.__execute(statement).await
+        }
+    }
+
+    fn __defer(&self, deferred: Deferred) {
+        self.inner.__defer(deferred);
+    }
+
+    fn __in_transaction(&self) -> bool {
+        self.inner.__in_transaction()
+    }
+}
+
+impl<E: Primary> Primary for Cached<'_, E> {}
+impl<E: InTransaction> InTransaction for Cached<'_, E> {}
+
+/// A transaction block on a cached executor hands the block a cached view of the
+/// transaction over the same cache. A block that fails is rolled back, and the cache is
+/// emptied with it (nothing read inside can be trusted afterwards).
+macro_rules! cached_transact {
+    ($($inner:ty => $tx:ident),+) => {$(
+        impl Transact for Cached<'_, $inner> {
+            type Tx<'t> = Cached<'t, $tx<'t>>;
+
+            fn transaction<F, T>(&self, f: F) -> impl Future<Output = Result<T>>
+            where
+                F: AsyncFnOnce(&Self::Tx<'_>) -> Result<T>,
+            {
+                async move {
+                    let (state, enabled, dirties) =
+                        (Arc::clone(&self.state), self.enabled, self.dirties);
+                    let out = self
+                        .inner
+                        .transaction(async |tx| {
+                            let view = Cached { inner: tx, state, enabled, dirties };
+                            f(&view).await
+                        })
+                        .await;
+                    if out.is_err() {
+                        self.dirty();
+                    }
+                    out
+                }
+            }
+        }
+    )+};
+}
+
+cached_transact!(Db => Transaction, Transaction<'_> => Savepoint, Savepoint<'_> => Savepoint);
+
+
+/// Marks every read it runs as one the query cache must not answer or remember. What
+/// `Query::skip_query_cache` hands the relations it loads. Not an API.
+#[doc(hidden)]
+pub struct Skipping<'a, E>(pub &'a E);
+
+impl<E: Executor> sealed::Sealed for Skipping<'_, E> {}
+
+impl<E: Executor> Executor for Skipping<'_, E> {
+    fn dialect(&self) -> Dialect {
+        self.0.dialect()
+    }
+
+    fn now(&self) -> Timestamp {
+        self.0.now()
+    }
+
+    fn __fetch(&self, mut statement: Statement) -> impl Future<Output = Result<Vec<Row>>> + Send {
+        statement.skip_cache = true;
+        self.0.__fetch(statement)
+    }
+
+    fn __execute(&self, statement: Statement) -> impl Future<Output = Result<u64>> + Send {
+        self.0.__execute(statement)
+    }
+}

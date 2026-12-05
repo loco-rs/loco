@@ -10,7 +10,7 @@ mod annotate {}
 /// `asynchronous_queries_test.rb`: 11 manifest rows, 0 `port`.
 mod asynchronous_queries {}
 /// `batches_test.rb`: 110 manifest rows, 27 `port`.
-mod batches {}
+mod batches;
 /// `bind_parameter_test.rb`: 17 manifest rows, 2 `port`.
 mod bind_parameter {}
 /// `calculations_test.rb`: 236 manifest rows, 168 `port`.
@@ -30,7 +30,7 @@ mod finder_respond_to {}
 /// `null_relation_test.rb`: 14 manifest rows, 7 `port`.
 mod null_relation;
 /// `query_cache_test.rb`: 67 manifest rows, 0 `port`.
-mod query_cache {}
+mod query_cache;
 /// `query_logs_test.rb`: 25 manifest rows, 0 `port`.
 mod query_logs {}
 /// `relation_test.rb`: 59 manifest rows, 7 `port`.

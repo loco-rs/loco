@@ -845,8 +845,8 @@ area = "associations"
 ruby = "test_reload_with_query_cache"
 class = "HasManyAssociationsTest"
 kind = "def"
-status = "deferred(query-cache)"
-decision = "D61"
+status = "port"
+decision = "D119"
 tags = ["was:na(R13)"]
 
 [[test]]
@@ -856,8 +856,8 @@ area = "associations"
 ruby = "test_reloading_unloaded_associations_with_query_cache"
 class = "HasManyAssociationsTest"
 kind = "def"
-status = "deferred(query-cache)"
-decision = "D61"
+status = "port"
+decision = "D119"
 tags = ["was:na(R13)"]
 
 [[test]]
