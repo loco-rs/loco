@@ -1702,7 +1702,7 @@ async fn associations__has_many_associations__test_update_all_on_association_acc
 async fn associations__has_many_associations__test_association_protect_foreign_key() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let invoice = C2Invoice::new().create(&tx).await.unwrap();
+    let invoice = C2Invoice::new().id(Id::new(1)).create(&tx).await.unwrap();
     let items = invoice.assoc(C2Invoice::line_items);
     let key = |item: &C2LineItem| item.invoice_id.map(|i| *i.get());
     let wrong = Some(Id::<C2Invoice>::new(*invoice.id.get() + 1));
