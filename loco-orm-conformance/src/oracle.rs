@@ -385,6 +385,10 @@ pub fn known_gap(dialect: Dialect, gap: &str) -> bool {
         "gap": gap,
         "failed": false,
     }));
+    // A test that stops at a known gap has made its one call: it is not vacuous.
+    if let Some(st) = lock(&STATE).as_mut() {
+        st.tally.skips += 1;
+    }
     true
 }
 
