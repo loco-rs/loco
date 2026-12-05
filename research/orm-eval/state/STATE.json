@@ -2,7 +2,7 @@
   "phase": "2",
   "wave": null,
   "cycle": 0,
-  "step": "verify 35 green; D133 tooling merged; api-audit-1 + w6-plan in coord/; W6-A cloud unit running (D140); L1 fixing Opus review; next free decision D141",
+  "step": "verify 35 green; D145 merged; UPSTREAM U1 ready (awaiting owner); 7 cloud units green, under Opus review + re-merging base 09f1184; next: merge them, then sharded verify 36; next free decision D146",
   "units": {
     "J1": {
       "where": "local worktree",
