@@ -229,6 +229,45 @@ impl Node {
         }
     }
 
+    /// This condition without its top-level `AND` terms that test `table.column` (Rails
+    /// `unscope(where: :column)`, D109): comparisons, `IN`, `BETWEEN`, `IS NULL`, `LIKE`,
+    /// and the negations of those. An `OR` is one term and stays.
+    pub fn without_conditions_on(self, table: &str, column: &str) -> Option<Self> {
+        match self {
+            Self::Binary(left, BinOp::And, right) => {
+                match (
+                    left.without_conditions_on(table, column),
+                    right.without_conditions_on(table, column),
+                ) {
+                    (Some(a), Some(b)) => Some(Self::Binary(Box::new(a), BinOp::And, Box::new(b))),
+                    (a, b) => a.or(b),
+                }
+            }
+            other if other.tests_column(table, column) => None,
+            other => Some(other),
+        }
+    }
+
+    fn tests_column(&self, table: &str, column: &str) -> bool {
+        let is = |node: &Self| matches!(node, Self::Column { table: t, column: c } if *t == table && *c == column);
+        match self {
+            Self::Binary(left, op, right) if !matches!(op, BinOp::And | BinOp::Or) => {
+                is(left) || is(right)
+            }
+            Self::Not(inner) => inner.tests_column(table, column),
+            Self::IsNull(expr)
+            | Self::IsNotNull(expr)
+            | Self::In { expr, .. }
+            | Self::Between { expr, .. }
+            | Self::Like { expr, .. }
+            | Self::StartsWith { expr, .. }
+            | Self::EndsWith { expr, .. }
+            | Self::Contains { expr, .. } => is(expr),
+            Self::Distinct { left, right, .. } => is(left) || is(right),
+            _ => false,
+        }
+    }
+
     /// `a OR b`, folding constants.
     #[must_use]
     pub fn or(self, other: Self) -> Self {

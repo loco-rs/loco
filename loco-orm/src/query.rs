@@ -162,6 +162,71 @@ impl<M, S, L: Clone> Clone for Query<M, S, L> {
     }
 }
 
+/// A clause of a query that [`Query::unscope`] can remove (D109).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Clause {
+    /// Every condition.
+    Where,
+    /// The ordering.
+    Order,
+    /// `LIMIT`.
+    Limit,
+    /// `OFFSET`.
+    Offset,
+    /// `SELECT DISTINCT`.
+    Distinct,
+    /// `FOR UPDATE` and its relatives.
+    Lock,
+    /// `HAVING` (of a grouped query).
+    Having,
+}
+
+/// What [`Query::unscope`] takes: a [`Clause`], or a column (its conditions go), or a
+/// tuple of those.
+pub trait Unscope {
+    #[doc(hidden)]
+    fn apply(self, ast: &mut SelectAst);
+}
+
+impl Unscope for Clause {
+    fn apply(self, ast: &mut SelectAst) {
+        match self {
+            Self::Where => ast.filter = None,
+            Self::Order => ast.order.clear(),
+            Self::Limit => ast.limit = None,
+            Self::Offset => ast.offset = None,
+            Self::Distinct => ast.distinct = false,
+            Self::Lock => ast.lock = None,
+            Self::Having => ast.having = None,
+        }
+    }
+}
+
+impl<C: crate::model::Column> Unscope for C {
+    fn apply(self, ast: &mut SelectAst) {
+        let table = <C::Model as Model>::TABLE;
+        if let Some(filter) = ast.filter.take() {
+            ast.filter = filter.without_conditions_on(table, C::NAME);
+        }
+    }
+}
+
+macro_rules! unscope_tuple {
+    ($($name:ident),+) => {
+        impl<$($name: Unscope),+> Unscope for ($($name,)+) {
+            #[allow(non_snake_case)]
+            fn apply(self, ast: &mut SelectAst) {
+                let ($($name,)+) = self;
+                $($name.apply(ast);)+
+            }
+        }
+    };
+}
+unscope_tuple!(A);
+unscope_tuple!(A, B);
+unscope_tuple!(A, B, C);
+unscope_tuple!(A, B, C, D);
+
 /// One page of rows (SPEC §4.7).
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Page<T> {
@@ -178,9 +243,21 @@ pub struct Page<T> {
 }
 
 impl<M: Model> Query<M, M, ()> {
-    /// A query over every row of `M`.
+    /// A query over every row of `M`, with the model's default scope (D109).
     #[must_use]
     pub fn new() -> Self {
+        let query = Self::raw();
+        if M::SCOPED {
+            M::__default_scope(query)
+        } else {
+            query
+        }
+    }
+
+    /// A query over every row of `M` without the default scope: what `unscoped` returns
+    /// and what a default scope function receives.
+    #[must_use]
+    pub fn raw() -> Self {
         Self {
             ast: SelectAst::new(M::TABLE, model_columns::<M>()),
             loads: (),
@@ -221,6 +298,31 @@ impl<M: Model, S, L> Query<M, S, L> {
     {
         self.ast.and_filter(condition.into_cond_node());
         self
+    }
+
+    /// Remove part of the query: a whole clause (`Clause::Order`) or the conditions on one
+    /// column (`Post::title`). The default scope is part of the query, so it goes too
+    /// (Rails `unscope`, D109). A tuple removes several.
+    pub fn unscope<U: Unscope>(mut self, what: U) -> Self {
+        what.apply(&mut self.ast);
+        self
+    }
+
+    /// Remove every join (Rails `unscope(:joins, :left_outer_joins)`); the scope is the
+    /// model again.
+    pub fn unscope_joins(mut self) -> Query<M, M, L> {
+        self.ast.joins.clear();
+        self.rescope()
+    }
+
+    /// Forget the relations asked for with `with` (Rails `unscope(:preload, :includes,
+    /// :eager_load)`).
+    pub fn unscope_loads(self) -> Query<M, S, ()> {
+        Query {
+            ast: self.ast,
+            loads: (),
+            _marker: PhantomData,
+        }
     }
 
     /// Match nothing; the query then sends no SQL.

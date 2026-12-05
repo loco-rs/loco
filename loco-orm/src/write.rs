@@ -74,7 +74,13 @@ fn stale<M: Keyed>(record: &M) -> Error {
 /// The `WHERE` of a write to one record: its key, and its lock version when the model
 /// has one.
 fn record_filter<M: Keyed>(record: &M) -> Node {
-    let key = key_filter::<M>(&record.key());
+    let mut key = key_filter::<M>(&record.key());
+    // A default scope declared `all_queries` reaches the record's own writes (D109).
+    if M::ALL_QUERIES
+        && let Some(scope) = M::__all_queries_scope(crate::query::Query::<M>::raw()).into_ast().filter
+    {
+        key = key.and(scope);
+    }
     match lock_value(record) {
         // A nullable lock column holding NULL is matched with `IS NULL`: `= NULL` never is.
         Some((column, Bind::Null(_))) => {
@@ -97,17 +103,49 @@ fn decode_returned<M: Model>(rows: &[crate::driver::Row]) -> Result<M> {
 /// `INSERT … RETURNING` one row. Columns that were not given are left to the
 /// database default; `created_at` and `updated_at` are set from the executor's clock.
 #[doc(hidden)]
-pub async fn insert<M, E>(given: Vec<(&'static str, Bind)>, db: &E) -> Result<M>
+pub async fn insert<M, E>(mut given: Vec<(&'static str, Bind)>, db: &E) -> Result<M>
 where
     M: Model,
     E: Executor + Suits<M::Write>,
 {
+    scope_defaults::<M>(&mut given);
     match pool_of::<M, E>(db) {
         Some(pool) => {
             pool.transaction(async |tx| insert_in::<M, _>(given, tx).await)
                 .await
         }
         None => insert_in::<M, E>(given, db).await,
+    }
+}
+
+/// A record created through a default scope starts with the scope's equality conditions
+/// as column values (Rails `scope_attributes`, D109): `where(name: "Jamis")` makes a
+/// new row's name `Jamis` unless the create sets it.
+fn scope_defaults<M: Model>(given: &mut Vec<(&'static str, Bind)>) {
+    if !M::SCOPED {
+        return;
+    }
+    let Some(filter) = M::__default_scope(crate::query::Query::<M>::raw()).into_ast().filter else {
+        return;
+    };
+    let mut terms = vec![filter];
+    while let Some(term) = terms.pop() {
+        match term {
+            Node::Binary(left, BinOp::And, right) => {
+                terms.push(*right);
+                terms.push(*left);
+            }
+            Node::Binary(left, BinOp::Eq, right) => {
+                if let (Node::Column { table, column }, Node::Bind(bind)) = (*left, *right)
+                    && table == M::TABLE
+                    && !given.iter().any(|(name, _)| *name == column)
+                    && M::COLUMNS.iter().any(|c| c.name == column)
+                {
+                    given.push((column, bind));
+                }
+            }
+            _ => {}
+        }
     }
 }
 

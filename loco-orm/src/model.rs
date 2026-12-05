@@ -157,6 +157,29 @@ pub trait Model: Clone + Debug + Send + Sync + Sized + 'static {
         async { Ok(()) }
     }
 
+    /// Whether the model declared `#[model(default_scope = ..)]` (D109).
+    #[doc(hidden)]
+    const SCOPED: bool = false;
+
+    /// Whether the model declared a `default_scope_all_queries` (D109).
+    #[doc(hidden)]
+    const ALL_QUERIES: bool = false;
+
+    /// Every default scope of the model applied to an unscoped query, in the order
+    /// declared (D109).
+    #[doc(hidden)]
+    fn __default_scope(query: Query<Self>) -> Query<Self> {
+        query
+    }
+
+    /// The default scopes declared `all_queries` applied to an unscoped query: the part
+    /// of the default scope that also reaches a record's own `UPDATE`, `DELETE` and
+    /// reload (D109).
+    #[doc(hidden)]
+    fn __all_queries_scope(query: Query<Self>) -> Query<Self> {
+        query
+    }
+
     /// The record together with the relations `L` loaded (SPEC §5.3).
     type Loaded<L: LoadSet<Self>>: Clone + Debug + Send + Sync + 'static;
 
@@ -174,10 +197,16 @@ pub trait Model: Clone + Debug + Send + Sync + Sized + 'static {
     #[doc(hidden)]
     fn __binds(&self) -> Vec<Bind>;
 
-    /// A query over every row.
+    /// A query over every row, with the model's default scope (D109).
     #[must_use]
     fn query() -> Query<Self> {
         Query::new()
+    }
+
+    /// A query over every row without the default scope (Rails `unscoped`, D109).
+    #[must_use]
+    fn unscoped() -> Query<Self> {
+        Query::raw()
     }
 
     /// A query over the rows matching a condition.
@@ -675,7 +704,36 @@ pub trait Record: Keyed {
     /// Read this row again, or `Error::NotFound`.
     fn reload<E: Executor>(&self, db: &E) -> impl Future<Output = Result<Self>> + Send {
         let key = self.key();
-        async move { Self::find(key, db).await }
+        async move {
+            // A default scope reaches a reload only when it is `all_queries` (D109).
+            let mut ast = Query::<Self>::raw().into_ast();
+            if Self::ALL_QUERIES {
+                ast = Self::__all_queries_scope(Query::raw()).into_ast();
+            }
+            ast.and_filter(key_filter::<Self>(&key));
+            ast.limit = Some(1);
+            crate::query::fetch_models::<Self, E>(ast, db)
+                .await?
+                .into_iter()
+                .next()
+                .ok_or(Error::NotFound { model: Self::NAME })
+        }
+    }
+
+    /// Read this row again without any default scope, even an `all_queries` one
+    /// (Rails `reload(unscoped: true)`, D109).
+    fn reload_unscoped<E: Executor>(&self, db: &E) -> impl Future<Output = Result<Self>> + Send {
+        let key = self.key();
+        async move {
+            let mut ast = Query::<Self>::raw().into_ast();
+            ast.and_filter(key_filter::<Self>(&key));
+            ast.limit = Some(1);
+            crate::query::fetch_models::<Self, E>(ast, db)
+                .await?
+                .into_iter()
+                .next()
+                .ok_or(Error::NotFound { model: Self::NAME })
+        }
     }
 
     /// Link this record and `target` through a `has_and_belongs_to_many` relation: one
