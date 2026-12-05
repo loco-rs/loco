@@ -736,6 +736,8 @@ impl<M: Keyed, S, L> Query<M, S, L> {
         let mut base = self.ast;
         base.limit = None;
         base.order.clear();
+        // The walk's own statements are never served from, or kept in, the query cache.
+        base.skip_cache = true;
         let mut after: Option<M::Key> = None;
         let mut batches = 0;
         loop {

@@ -3,6 +3,7 @@
 use loco_orm_conformance::ar::assoc::l1::{
     PostWithDefaultScope, PostWithDestroyCallback, StampedDeveloper,
 };
+use loco_orm_conformance::ar::assoc::q2::Comment;
 use loco_orm_conformance::models::Post;
 use loco_orm_conformance::oracle::Dialect as OracleDialect;
 use loco_orm_conformance::prelude::*;
@@ -51,68 +52,6 @@ fn queries_match(sql: &Sql, count: Option<usize>, matches: impl Fn(&str) -> bool
 fn raised<T>(r: &Result<T>) -> Option<String> {
     r.as_ref().err().map(ToString::to_string)
 }
-
-#[tokio::test]
-async fn batches__test_find_each_bypasses_the_query_cache_for_its_own_queries() {
-    // `Query::batches` is specified (SPEC 4.10) and not built.
-    if known_gap(OracleDialect::Sqlite, "batches-api")
-        || known_gap(OracleDialect::Postgres, "batches-api")
-    {
-        return;
-    }
-}
-
-#[tokio::test]
-async fn batches__test_find_each_does_not_disable_the_query_cache_inside_the_given_block() {
-    // `Query::batches` is specified (SPEC 4.10) and not built.
-    if known_gap(OracleDialect::Sqlite, "batches-api")
-        || known_gap(OracleDialect::Postgres, "batches-api")
-    {
-        return;
-    }
-}
-
-#[tokio::test]
-async fn batches__test_find_in_batches_bypasses_the_query_cache_for_its_own_queries() {
-    // `Query::batches` is specified (SPEC 4.10) and not built.
-    if known_gap(OracleDialect::Sqlite, "batches-api")
-        || known_gap(OracleDialect::Postgres, "batches-api")
-    {
-        return;
-    }
-}
-
-#[tokio::test]
-async fn batches__test_find_in_batches_does_not_disable_the_query_cache_inside_the_given_block() {
-    // `Query::batches` is specified (SPEC 4.10) and not built.
-    if known_gap(OracleDialect::Sqlite, "batches-api")
-        || known_gap(OracleDialect::Postgres, "batches-api")
-    {
-        return;
-    }
-}
-
-#[tokio::test]
-async fn batches__test_in_batches_bypasses_the_query_cache_for_its_own_queries() {
-    // `Query::batches` is specified (SPEC 4.10) and not built.
-    if known_gap(OracleDialect::Sqlite, "batches-api")
-        || known_gap(OracleDialect::Postgres, "batches-api")
-    {
-        return;
-    }
-}
-
-#[tokio::test]
-async fn batches__test_in_batches_does_not_disable_the_query_cache_inside_the_given_block() {
-    // `Query::batches` is specified (SPEC 4.10) and not built.
-    if known_gap(OracleDialect::Sqlite, "batches-api")
-        || known_gap(OracleDialect::Postgres, "batches-api")
-    {
-        return;
-    }
-}
-
-// ---- in_batches (unit L1, D130) ------------------------------------------------------
 
 #[tokio::test]
 async fn batches__test_in_batches_should_error_on_ignore_the_order() {
@@ -658,4 +597,231 @@ async fn batches__test_in_batches_relations_update_all_should_not_affect_matchin
         .unwrap();
     let reloaded = Post::find(person.id, &tx).await.map(|p| p.author_id);
     check("L826", &reloaded);
+}
+
+#[tokio::test]
+async fn batches__test_in_batches_should_not_execute_any_query() {
+    let cx = Cx::new(FIXTURES).await;
+    let _tx = cx.tx().await;
+    // Building the walk is not running it.
+    let (_walk, sql) = capture(async { Post::query().in_batches(2) }).await;
+    check("L314", &sent(&sql));
+}
+
+#[tokio::test]
+async fn batches__test_in_batches_has_attribute_readers() {
+    let cx = Cx::new(FIXTURES).await;
+    let _tx = cx.tx().await;
+    let walk = Post::query().in_batches(2).start(42).finish(84);
+    // L331 compares the relation by its SQL text: a `Query` has no oracle form, so the batched
+    // relation is not asserted; the three readers are.
+    check("L332", &walk.batch_size());
+    check("L333", &walk.start_at().map(|k| *k.get()));
+    check("L334", &walk.finish_at().map(|k| *k.get()));
+}
+
+#[tokio::test]
+async fn batches__test_in_batches_each_record_should_be_ordered_by_id() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let (_, sql) = capture(Post::query().in_batches(2).each_record(&tx, async |_| Ok(()))).await;
+    check("L373", &sent(&sql));
+}
+
+#[tokio::test]
+async fn batches__test_in_batches_delete_all_should_not_delete_records_in_other_batches() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let not_deleted = Post::filter(Post::id.le(Id::new(2))).count(&tx).await.unwrap();
+    Post::filter(Post::id.gt(Id::new(2))).in_batches(2).delete_all(&tx).await.unwrap();
+    check("L414", &Post::filter(Post::id.gt(Id::new(2))).count(&tx).await);
+    let _ = not_deleted;
+    check("L415", &Post::query().count(&tx).await);
+}
+
+#[tokio::test]
+async fn batches__test_in_batches_destroy_all_should_not_destroy_records_in_other_batches() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    Post::filter(Post::id.gt(Id::new(2))).in_batches(2).destroy_all(&tx).await.unwrap();
+    check("L429", &Post::filter(Post::id.gt(Id::new(2))).count(&tx).await);
+    check("L430", &Post::query().count(&tx).await);
+}
+
+#[tokio::test]
+async fn batches__test_in_batches_when_loaded_runs_no_queries_when_batching_over_cpk_model() {
+    // `Cpk::Order` has a composite primary key and `in_batches` walks a single-column key.
+    if known_gap(OracleDialect::Sqlite, "batches-composite-key")
+        || known_gap(OracleDialect::Postgres, "batches-composite-key")
+    {
+        return;
+    }
+}
+
+#[tokio::test]
+async fn batches__test_in_batches_when_loaded_iterates_using_custom_column() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let ordered = Post::query().order_by(Post::id.desc()).all(&tx).await.unwrap();
+    // `cursor: :id` is the key; the unique index on `title` Rails adds only proves the
+    // cursor is unique, which the primary key always is.
+    let (batches, sql) = capture(async {
+        loco_orm::loaded_batches(ordered.clone(), 1, None, None, BatchOrder::Desc)
+    })
+    .await;
+    check("L578", &sent(&sql));
+    let posts: Vec<Post> = batches.into_iter().flatten().collect();
+    check("L584", &posts);
+}
+
+#[tokio::test]
+async fn batches__test_in_batches_should_end_at_the_finish_option() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let post = Post::filter(Post::id.le(Id::new(5))).order_by(Post::id.desc()).first(&tx).await.unwrap();
+    let _ = post;
+    let (last, sql) = capture(async {
+        // `load: true` on the enumerator is ignored by Rails (`reverse_each` goes through
+        // `each`, which loads nothing): the walk is the unloaded range walk.
+        let walk = Post::query().in_batches(1).finish(5).collect(&tx).await?;
+        match walk.into_iter().next_back() {
+            Some(b) => b.relation().last(&tx).await,
+            None => Ok(None),
+        }
+    })
+    .await;
+    last.unwrap();
+    check("L607", &sent(&sql));
+}
+
+#[tokio::test]
+async fn batches__test_in_batches_should_quote_batch_order_with_desc_order() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let (_, sql) = capture(Post::query().in_batches(1).order(BatchOrder::Desc).each(&tx, async |b| {
+        b.relation().first(&tx).await.map(|_| ())
+    }))
+    .await;
+    check("L714", &queries_match(&sql, None, |s| s.contains(&format!("ORDER BY {POST_ID} DESC"))));
+}
+
+#[tokio::test]
+async fn batches__test_in_batches_relations_should_not_overlap_with_each_other() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let mut seen: Vec<Post> = Vec::new();
+    Post::query()
+        .in_batches(2)
+        .load(true)
+        .each(&tx, async |b| {
+            for post in b.rows().unwrap_or_default() {
+                check("L801", &seen.contains(post));
+                seen.push(post.clone());
+            }
+            Ok(())
+        })
+        .await
+        .unwrap();
+}
+
+// ---- the query cache (Q2 stubs, built by L1) ---------------------------------------------------
+
+/// `Task.cache { .. }` is a `Cached` over the test's transaction; a walk's own statements
+/// skip it and the statements inside the block use it.
+#[tokio::test]
+async fn batches__test_find_each_bypasses_the_query_cache_for_its_own_queries() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let cache = Cached::new(&tx);
+    let (_, sql) = capture(async {
+        Post::query().find_each(1000, &cache, async |_| Ok(())).await?;
+        Post::query().find_each(1000, &cache, async |_| Ok(())).await
+    })
+    .await;
+    check("L995", &sent(&sql));
+}
+
+#[tokio::test]
+async fn batches__test_find_each_does_not_disable_the_query_cache_inside_the_given_block() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let cache = Cached::new(&tx);
+    let (_, sql) = capture(async {
+        Post::filter(Post::id.eq(Id::new(1)))
+            .find_each(1000, &cache, async |post| {
+                let comments = || Comment::filter(Comment::post_id.eq(Id::new(*post.id.get()))).count(&cache);
+                comments().await?;
+                comments().await.map(|_| ())
+            })
+            .await
+    })
+    .await;
+    // The walk's own `SELECT` is outside the counted block.
+    check("L1005", &sent(&sql).saturating_sub(1));
+}
+
+#[tokio::test]
+async fn batches__test_find_in_batches_bypasses_the_query_cache_for_its_own_queries() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let cache = Cached::new(&tx);
+    let (_, sql) = capture(async {
+        Post::query().find_in_batches(1000, &cache, async |_| Ok(())).await?;
+        Post::query().find_in_batches(1000, &cache, async |_| Ok(())).await
+    })
+    .await;
+    check("L1015", &sent(&sql));
+}
+
+#[tokio::test]
+async fn batches__test_find_in_batches_does_not_disable_the_query_cache_inside_the_given_block() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let cache = Cached::new(&tx);
+    let (_, sql) = capture(async {
+        Post::filter(Post::id.eq(Id::new(1)))
+            .find_in_batches(1000, &cache, async |batch| {
+                let comments = || Comment::filter(Comment::post_id.eq(Id::new(*batch[0].id.get()))).count(&cache);
+                comments().await?;
+                comments().await.map(|_| ())
+            })
+            .await
+    })
+    .await;
+    check("L1025", &sent(&sql).saturating_sub(1));
+}
+
+#[tokio::test]
+async fn batches__test_in_batches_bypasses_the_query_cache_for_its_own_queries() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let cache = Cached::new(&tx);
+    let (_, sql) = capture(async {
+        Post::query().in_batches(1000).each(&cache, async |_| Ok(())).await?;
+        Post::query().in_batches(1000).each(&cache, async |_| Ok(())).await
+    })
+    .await;
+    check("L1035", &sent(&sql));
+}
+
+#[tokio::test]
+async fn batches__test_in_batches_does_not_disable_the_query_cache_inside_the_given_block() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let cache = Cached::new(&tx);
+    let (_, sql) = capture(async {
+        Post::query()
+            .in_batches(1000)
+            .start(1)
+            .finish(1)
+            .each(&cache, async |relation| {
+                let count = || relation.relation().count(&cache);
+                count().await?;
+                count().await.map(|_| ())
+            })
+            .await
+    })
+    .await;
+    // The walk's own two statements (peek and read-all) are outside the counted block.
+    check("L1045", &sent(&sql).saturating_sub(2));
 }
