@@ -48,7 +48,7 @@ mod associations__inner_join_association {}
 /// `associations/inverse_associations_test.rb`: 93 manifest rows, 35 `port`.
 mod associations__inverse_associations;
 /// `associations/join_model_test.rb`: 102 manifest rows, 57 `port`.
-mod associations__join_model {}
+mod associations__join_model;
 /// `associations/left_outer_join_association_test.rb`: 19 manifest rows, 9 `port`.
 mod associations__left_outer_join_association {}
 /// `associations/nested_error_test.rb`: 4 manifest rows, 0 `port`.

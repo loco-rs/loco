@@ -372,6 +372,7 @@ pub mod assoc {
     pub mod w1;
     /// Unit D1: the default-scope models (`src/ar/assoc/d1.rs`).
     pub mod d1;
+    pub mod j1;
 
     /// `Company` with the associations of `Firm` / `DependentFirm` (`company.rb`).
     ///
