@@ -2377,6 +2377,60 @@ books.delete_all(db, Dependent::Delete).await?;
   `new_record?` owners, `assert_same` on a cached target) and per-proxy caches (`ids` memoised, a
   `has_one` that remembers `nil`). A typed draft is not an unsaved record (D93).
 
+## 60. Nested attributes: saving what a form sends
+
+`accepts_nested_attributes_for` is a relation option plus a serde shape. Declare it where the
+relation is declared, and put `params` on the target so `#[model]` writes `<Model>Params`:
+
+```rust,ignore
+#[model(table = "captains", params)]
+#[has_many(birds: Bird, foreign_key = captain_id,
+           nested(allow_destroy, limit = 10, reject_all_blank, index_errors))]
+#[has_one(ship: Ship, foreign_key = captain_id, nested(update_only))]
+pub struct Captain { pub id: Id<Captain>, pub name: Option<String> }
+
+#[model(table = "birds", params)]
+pub struct Bird { pub id: Id<Bird>, pub name: Option<String>, pub color: String }
+```
+
+`BirdParams` is one nested record as a form or JSON body sends it: `id` (an existing record of
+this owner; `""` counts as none), `_destroy` (`1`, `"1"`, `true`, `"true"` are true, as in
+Rails), and one optional field per column. Unknown keys do not deserialize (Rails'
+`UnknownAttributeError`). A collection arrives as a list, as Rails' `{"0": {..}, "1": {..}}` hash
+(read in the order written), or as one record's attributes. Apply them to a `Graph`:
+
+```rust,ignore
+#[derive(serde::Deserialize)]
+struct Form { birds: NestedMany<BirdParams> }          // what a Loco controller extracts
+let form: Form = serde_json::from_str(body)?;
+Graph::of(&captain)                                     // or Graph::update(captain.change()..)
+    .nested(Captain::birds, form.birds)
+    .save(&db)                                          // one transaction
+    .await?;
+BirdParams::new().name("Polly").color("green");         // the same shape built in Rust
+BirdParams::new().id(bird.id).destroy();                // an existing record, marked for destruction
+```
+
+The rules are Rails' (`assign_nested_attributes_for_*`):
+
+- no `id`: a new record, unless `_destroy` (with `allow_destroy`) or `reject_if` refuses it;
+- an `id`: only the named records are read (`WHERE id IN (..)` within the owner) and updated;
+  an id the owner does not have is `Error::NestedNotFound` ("Couldn't find Bird with ID=7 for
+  Captain with ID=1"); `reject_if` skips an update but not a `_destroy`;
+- `update_only` (`has_one`, `belongs_to`): the current record is updated whatever the `id` says;
+  a new `has_one` replaces the current one (set free, or deleted by `dependent`);
+- `limit = n`: more records is `Error::TooManyRecords`, before anything is written;
+- `reject_if = path` takes a `fn(&BirdParams) -> bool`; `reject_all_blank` and `reject_empty` are
+  Rails' `:all_blank` and `proc(&:empty?)`;
+- `nested` turns `autosave` on; the records are validated first and the failures are filed on the
+  owner as `birds.name` (`birds[1].name` with `index_errors`, the position in the params).
+  Nothing is written when any of them fails, also inside your own transaction (D147);
+  `Graph::validate()` reports the owner and the new records together, an update by id is read
+  at `save`;
+
+Not provided: nested attributes on `has_and_belongs_to_many` (H1), nested attributes of nested
+attributes (`parts_attributes: [{trinkets_attributes: ..}]`), a `limit` that is a method or a
+proc, and `reject_if` that reads the owner (its parameter is the record's params).
 ## 54. Merging queries
 
 `merge` combines two queries over the same model the way Rails does. Conditions are

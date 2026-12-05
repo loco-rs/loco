@@ -464,6 +464,22 @@ pub enum Error {
     Configuration(String),
     /// `delete_all` or `update_all` on a query with no filter, without `.all_rows()`.
     UnfilteredWrite { operation: &'static str },
+    /// Nested attributes named more records than the relation's `limit` allows (Rails
+    /// `NestedAttributes::TooManyRecords`).
+    TooManyRecords {
+        relation: &'static str,
+        limit: usize,
+        given: usize,
+    },
+    /// Nested attributes named an id the owner does not have (Rails `RecordNotFound`:
+    /// "Couldn't find Ship with ID=1 for Pirate with ID=2").
+    NestedNotFound {
+        relation: &'static str,
+        model: &'static str,
+        id: String,
+        owner: &'static str,
+        owner_id: String,
+    },
     /// The dialect cannot do this.
     Unsupported {
         feature: &'static str,
@@ -558,6 +574,8 @@ impl Error {
             Self::PoolClosed => "pool_closed",
             Self::Configuration(_) => "configuration",
             Self::UnfilteredWrite { .. } => "unfiltered_write",
+            Self::TooManyRecords { .. } => "too_many_records",
+            Self::NestedNotFound { .. } => "not_found",
             Self::Unsupported { .. } => "unsupported",
             Self::Irreversible { .. } => "irreversible",
             Self::MigrationLocked => "migration_locked",
@@ -627,6 +645,21 @@ impl fmt::Display for Error {
             Self::PoolTimeout => f.write_str("timed out waiting for a connection"),
             Self::PoolClosed => f.write_str("the pool is closed"),
             Self::Configuration(message) => write!(f, "configuration: {message}"),
+            Self::TooManyRecords {
+                relation,
+                limit,
+                given,
+            } => write!(
+                f,
+                "Maximum {limit} records are allowed in `{relation}`. Got {given} records instead."
+            ),
+            Self::NestedNotFound {
+                model,
+                id,
+                owner,
+                owner_id,
+                ..
+            } => write!(f, "Couldn't find {model} with ID={id} for {owner} with ID={owner_id}"),
             Self::UnfilteredWrite { operation } => write!(
                 f,
                 "{operation} on a query with no filter would write every row; call .all_rows() to mean it"

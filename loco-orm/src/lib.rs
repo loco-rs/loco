@@ -81,7 +81,7 @@ pub mod prelude {
     pub use crate::model::{Column, Draft, Hooks, Keyed, Model, Op, Record, Required, StiWithin, Writable};
     pub use crate::query::{exists, not_exists, select, InQuery, TableAlias};
     pub use crate::query::{Batch, BatchOrder, Clause, Loading, Page, Query};
-    pub use crate::write::{Dependent, Loaded, Destroy, Graph};
+    pub use crate::write::{Dependent, Loaded, Destroy, Graph, NestedMany};
     pub use crate::types::{Date, Decimal, Id, Json, NaiveDateTime, Time, Timestamp, Uuid};
     pub use loco_orm_macros::{db_enum, model, sti_enum};
 }
@@ -119,4 +119,6 @@ pub mod __private {
         Unset,
     };
     pub use std::future::Future;
+    pub use serde;
+    pub use crate::write::{nested_flag, nested_key, nested_nullable, NestedModel, NestedParams, NestedRel};
 }
