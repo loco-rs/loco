@@ -113,6 +113,8 @@ impl Hooks for Note {
             .after_commit(|_, _| log("after_commit:first"))
             .after_commit(|_, _| log("after_commit:second"))
             .after_commit_on(&[Op::Delete], |_, _| log("after_commit_on_destroy"))
+            .before_commit(|_, _| log("before_commit"))
+            .after_commit_prepend(|_, _| log("after_commit:prepended"))
             .after_rollback(|_, _| log("after_rollback"));
     }
 }
@@ -189,8 +191,10 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
             "after_create",
             "around_save:after",
             "after_save",
+            "before_commit",
             "after_commit:second",
             "after_commit:first",
+            "after_commit:prepended",
         ]
     );
     assert_eq!(seen.take().len(), 1);
@@ -212,8 +216,10 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
             "after_update",
             "around_save:after",
             "after_save",
+            "before_commit",
             "after_commit:second",
             "after_commit:first",
+            "after_commit:prepended",
         ]
     );
     seen.take();
@@ -232,9 +238,11 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
             "around_destroy:before",
             "around_destroy:after",
             "after_destroy",
+            "before_commit",
             "after_commit_on_destroy",
             "after_commit:second",
             "after_commit:first",
+            "after_commit:prepended",
         ]
     );
 

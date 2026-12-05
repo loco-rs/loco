@@ -2532,3 +2532,35 @@ let cat: Cat = rex.becomes_as()?;                            // kind = 'Cat' (be
 A discriminator the family does not know is `Error::Decode`, not a panic; `Dog::query()` never
 selects it. The tested version is `guide_sti` in `loco-orm/tests/t2_features.rs`.
 
+## 62. Callback chains
+
+`#[model(hooks)]` plus `impl Hooks for Note` is where the application joins a write. Besides
+the five single-purpose functions, `Hooks::callbacks` registers any number of callbacks per
+point, in Rails' order: `before_validation`, the rules and `validate`, `after_validation`,
+`before_save`, `around_save`, `before_create` / `before_update`, the statement, the after
+halves, `after_create` / `after_update`, `after_save`, and once the transaction commits
+`after_commit` (last registered first; `commit_in_definition_order()` turns that off). A
+callback halts the write by returning `Err` (`Error::aborted::<Note>(Op::Create)` is Rails'
+`throw :abort`). An `around_*` callback is the `yield` split in two: it runs its before half and
+returns the closure that is the after half. `Graph::save` is atomic (a savepoint inside an open
+transaction), so a child that halts takes the parent back out.
+
+```rust,ignore
+impl Hooks for Note {
+    fn callbacks(chain: &mut Chain<Self>) {
+        chain
+            .before_validation(|draft| { audit("validating"); Ok(()) })
+            .before_save(|draft| match draft.get(Self::title).as_deref() {
+                Some("halt") => Err(Error::aborted::<Self>(Op::Create)),
+                _ => Ok(()),
+            })
+            .around_create(|_| {
+                let started = Instant::now();
+                Ok(Box::new(move |note| { audit_took(note.id, started); Ok(()) }))
+            })
+            .after_commit_on(&[Op::Create], |note, _| publish(note.id));
+    }
+}
+```
+
+The tested version is `guide_example` in `loco-orm/tests/a3_features.rs`.
