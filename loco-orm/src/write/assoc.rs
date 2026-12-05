@@ -86,9 +86,95 @@ pub trait Owns: Relation {
 /// A `has_one` / `has_many … through` over one plain link to a join model.
 pub trait ThroughJoin: Relation {
     /// The join model.
-    type Join: Keyed + Writable;
+    type Join: Joined;
     /// The relation's `dependent`, when it has one.
     const DEPENDENT: Option<Dependent>;
+}
+
+/// A model that can be the join of a `has_many … through`: keyed (its rows go one by one,
+/// with hooks) or keyless (its rows go by their column values). Emitted by `#[model]`.
+pub trait Joined: Model + Writable {
+    /// Take `rows` out of the join the way `how` says.
+    #[doc(hidden)]
+    fn __remove<E: Executor>(
+        rows: &[Self],
+        column: &'static str,
+        how: Option<Dependent>,
+        db: &E,
+    ) -> impl std::future::Future<Output = Result<()>> + Send;
+
+    /// Point `row` at another target: set `column`.
+    #[doc(hidden)]
+    fn __retarget<E: Executor>(
+        row: &Self,
+        column: &'static str,
+        value: Bind,
+        db: &E,
+    ) -> impl std::future::Future<Output = Result<Self>> + Send;
+}
+
+/// [`Joined::__retarget`] for a keyed join: one `UPDATE` of the row.
+#[doc(hidden)]
+pub async fn retarget_keyed_row<M: Keyed + Writable, E: Executor>(
+    row: &M,
+    column: &'static str,
+    value: Bind,
+    db: &E,
+) -> Result<M> {
+    write_columns::<M, E>(row, vec![(column, value)], false, db).await
+}
+
+/// [`Joined::__retarget`] for a keyless join: the row goes and its replacement comes.
+#[doc(hidden)]
+pub async fn retarget_unkeyed_row<M: Model + Writable, E: Executor>(
+    row: &M,
+    column: &'static str,
+    value: Bind,
+    db: &E,
+) -> Result<M> {
+    remove_unkeyed_rows::<M, E>(std::slice::from_ref(row), column, None, db).await?;
+    let mut values: Vec<(&'static str, Bind)> = M::COLUMNS
+        .iter()
+        .map(|c| c.name)
+        .zip(row.__binds())
+        .collect();
+    for (name, bind) in &mut values {
+        if *name == column {
+            *bind = value.clone();
+        }
+    }
+    insert_in::<M, E>(values, db).await
+}
+
+/// [`Joined::__remove`] for a keyless join: each row is deleted by its column values.
+#[doc(hidden)]
+pub async fn remove_unkeyed_rows<M: Model + Writable, E: Executor>(
+    rows: &[M],
+    _column: &'static str,
+    _how: Option<Dependent>,
+    db: &E,
+) -> Result<()> {
+    for row in rows {
+        let mut filter: Option<Node> = None;
+        for (info, bind) in M::COLUMNS.iter().zip(row.__binds()) {
+            let column = Node::column(M::TABLE, info.name);
+            let condition = if matches!(bind, Bind::Null(_)) {
+                Node::IsNull(Box::new(column))
+            } else {
+                column.binary(BinOp::Eq, Node::Bind(bind))
+            };
+            filter = Some(match filter {
+                Some(previous) => previous.and(condition),
+                None => condition,
+            });
+        }
+        let ast = DeleteAst {
+            table: M::TABLE,
+            filter,
+        };
+        db.__execute(crate::render::delete(&ast, db.dialect())?).await?;
+    }
+    Ok(())
 }
 
 // ---- shared helpers ---------------------------------------------------------------------------
@@ -657,7 +743,18 @@ where
     fetch_models::<R::Join, E>(ast, db).await
 }
 
-async fn remove_join_rows<J: Keyed + Writable, E: Executor>(
+async fn remove_join_rows<J: Joined, E: Executor>(
+    rows: &[J],
+    column: &'static str,
+    how: Option<Dependent>,
+    db: &E,
+) -> Result<()> {
+    J::__remove(rows, column, how, db).await
+}
+
+/// [`Joined::__remove`] for a keyed join.
+#[doc(hidden)]
+pub async fn remove_keyed_rows<J: Keyed + Writable, E: Executor>(
     rows: &[J],
     column: &'static str,
     how: Option<Dependent>,
@@ -907,8 +1004,7 @@ where
             let rows = join_rows::<R, E>(&hops.0, &hops.1, owner, None, db).await?;
             match rows.first() {
                 Some(row) => {
-                    write_columns::<R::Join, E>(row, vec![(hops.1.from_col, target)], false, db)
-                        .await
+                    <R::Join as Joined>::__retarget(row, hops.1.from_col, target, db).await
                 }
                 None => {
                     let join = join_values::<R>(&hops.0, &hops.1, owner, target);

@@ -2,7 +2,7 @@
 //! model's metadata; values are always binds.
 
 mod assoc;
-pub use assoc::{Assoc, BelongsToOf, Built, HasManyOf, HasOneOf, Owns, PartialRow, ThroughJoin, ThroughManyOf, ThroughOneOf};
+pub use assoc::{retarget_keyed_row, retarget_unkeyed_row, remove_keyed_rows, remove_unkeyed_rows, Assoc, BelongsToOf, Built, HasManyOf, HasOneOf, Joined, Owns, PartialRow, ThroughJoin, ThroughManyOf, ThroughOneOf};
 
 use std::marker::PhantomData;
 

@@ -1740,10 +1740,40 @@ impl<'a> Generator<'a> {
             .map(|_| quote!(#p::Unset))
             .collect::<Vec<_>>();
         let state = quote!((#(#state,)*));
+        let remove = if self.key.is_some() {
+            quote!(#p::remove_keyed_rows::<Self, E>(rows, column, how, db))
+        } else {
+            quote!(#p::remove_unkeyed_rows::<Self, E>(rows, column, how, db))
+        };
+        let retarget = if self.key.is_some() {
+            quote!(#p::retarget_keyed_row::<Self, E>(row, column, value, db))
+        } else {
+            quote!(#p::retarget_unkeyed_row::<Self, E>(row, column, value, db))
+        };
         let writable = self.writable.then(|| {
             quote! {
                 impl #p::Writable for #model {
                     type New = #new_shape<#state>;
+                }
+
+                impl #p::Joined for #model {
+                    fn __remove<E: #p::Executor>(
+                        rows: &[Self],
+                        column: &'static str,
+                        how: ::core::option::Option<#p::Dependent>,
+                        db: &E,
+                    ) -> impl #p::Future<Output = #p::Result<()>> + ::core::marker::Send {
+                        #remove
+                    }
+
+                    fn __retarget<E: #p::Executor>(
+                        row: &Self,
+                        column: &'static str,
+                        value: #p::Bind,
+                        db: &E,
+                    ) -> impl #p::Future<Output = #p::Result<Self>> + ::core::marker::Send {
+                        #retarget
+                    }
                 }
             }
         });
