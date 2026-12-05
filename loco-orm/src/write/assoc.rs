@@ -837,6 +837,51 @@ where
         super::insert::<R::Join, E>(join, db).await
     }
 
+    /// [`push`](Self::push) with attributes on the join row
+    /// (`post.people.where(readers: { skimmer: true }).create(..)` writes `skimmer` on the
+    /// join): `join` is the join model's shape, completed with the two keys.
+    pub async fn push_with<E, N>(&self, db: &E, target: &R::Target, join: N) -> Result<R::Join>
+    where
+        E: Executor + Suits<<R::Join as Model>::Write>,
+        N: PartialRow<R::Join>,
+    {
+        let (to_join, to_target) = through_hops::<R>(db.dialect())?;
+        let mut values = join.__partial();
+        values.extend(join_values::<R>(&to_join, &to_target, &self.key(), target.key().to_bind()));
+        super::insert::<R::Join, E>(values, db).await
+    }
+
+    /// [`create`](Self::create) with attributes on the join row.
+    pub async fn create_with<E, N, J>(&self, db: &E, new: N, join: J) -> Result<R::Target>
+    where
+        E: Executor + Suits<<R::Target as Model>::Write> + Suits<<R::Join as Model>::Write>,
+        N: NewRow<R::Target>,
+        J: PartialRow<R::Join>,
+    {
+        let (to_join, to_target) = through_hops::<R>(db.dialect())?;
+        async fn run<R, E>(
+            hops: &(Hop, Hop),
+            owner: &R::Key,
+            values: Vec<(&'static str, Bind)>,
+            mut join: Vec<(&'static str, Bind)>,
+            db: &E,
+        ) -> Result<R::Target>
+        where
+            R: ThroughJoin,
+            R::Target: Keyed + Writable,
+            E: Executor,
+        {
+            let target = insert_in::<R::Target, E>(values, db).await?;
+            join.extend(join_values::<R>(&hops.0, &hops.1, owner, target.key().to_bind()));
+            insert_in::<R::Join, E>(join, db).await?;
+            Ok(target)
+        }
+        let hops = (to_join, to_target);
+        let key = self.key();
+        let (values, join) = (new.__values(), join.__partial());
+        in_tx!(db, run::<R, _>; &hops, &key, values, join)
+    }
+
     /// Unlink `target` (`post.tags.delete(tag)`): the join rows between the two are taken
     /// out as `dependent` says: `delete` destroys each, `nullify` clears the target key on
     /// them, otherwise they are deleted. The target row stays. Answers how many join rows.
@@ -866,6 +911,15 @@ where
             _ => Some(Dependent::DeleteAll),
         };
         self.unlink(db, None, how).await
+    }
+
+    /// Unlink every target, destroying each join row through its own delete
+    /// (`collection.destroy_all`).
+    pub async fn destroy_all<E>(&self, db: &E) -> Result<u64>
+    where
+        E: Executor + Suits<<R::Join as Model>::Write>,
+    {
+        self.unlink(db, None, Some(Dependent::Delete)).await
     }
 
     async fn unlink<E: Executor>(

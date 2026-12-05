@@ -1,0 +1,120 @@
+//! Unit C2 models (D128): collection writes over `has_many :through`. Each struct is the Rails
+//! class restricted to what a port writes through, over the table of the generated skeleton.
+//! `dependent: :destroy` is `dependent = delete` (each join row through its own delete).
+#![allow(missing_docs)]
+
+use super::h1::Developer;
+use loco_orm::prelude::*;
+
+/// `Company`: `has_many :contracts`, `has_many :developers, through: :contracts`.
+#[model(table = "companies")]
+#[has_many(contracts: CContract, foreign_key = company_id)]
+#[has_many(developers: Developer, through = contracts, source = developer)]
+pub struct CCompany {
+    pub id: Id<CCompany>,
+    #[column(name = "type")]
+    pub type_: Option<String>,
+    pub name: Option<String>,
+}
+crate::ser_model!(CCompany);
+
+/// `Contract`: the join of a company and a developer.
+#[model(table = "contracts")]
+#[belongs_to(developer: Developer)]
+#[belongs_to(company: CCompany)]
+pub struct CContract {
+    pub id: Id<CContract>,
+    pub developer_id: Option<Id<Developer>>,
+    pub company_id: Option<Id<CCompany>>,
+    pub metadata: Option<String>,
+    #[column(name = "count", default)]
+    pub count_: Option<i32>,
+}
+crate::ser_model!(CContract);
+
+/// A `jobs` row.
+#[model(table = "jobs")]
+pub struct CJob {
+    pub id: Id<CJob>,
+    pub ideal_reference_id: Option<i32>,
+}
+crate::ser_model!(CJob);
+
+/// `Reference`: `belongs_to :person`, `belongs_to :job`.
+#[model(table = "references")]
+#[belongs_to(job: CJob, foreign_key = job_id)]
+pub struct CReference {
+    pub id: Id<CReference>,
+    pub person_id: Option<i32>,
+    pub job_id: Option<Id<CJob>>,
+    pub favorite: Option<bool>,
+    #[column(default)]
+    pub lock_version: Option<i32>,
+}
+crate::ser_model!(CReference);
+
+/// `Person` with the three `jobs_with_dependent_*` through relations and the plain `jobs`.
+#[model(table = "people")]
+#[has_many(references: CReference, foreign_key = person_id)]
+#[has_many(jobs: CJob, through = references, source = job)]
+#[has_many(jobs_with_dependent_destroy: CJob, through = references, source = job, dependent = delete)]
+#[has_many(jobs_with_dependent_delete_all: CJob, through = references, source = job, dependent = delete_all)]
+#[has_many(jobs_with_dependent_nullify: CJob, through = references, source = job, dependent = nullify)]
+pub struct CPerson {
+    pub id: Id<CPerson>,
+    pub first_name: String,
+    pub comments: Option<String>,
+    #[column(default)]
+    pub lock_version: i32,
+    #[column(default)]
+    pub insures: i32,
+    #[timestamp(created)]
+    pub created_at: NaiveDateTime,
+    #[timestamp(updated)]
+    pub updated_at: NaiveDateTime,
+}
+crate::ser_model!(CPerson);
+
+/// `PersonWithDependentNullifyJobs` (`person.rb:63`): `has_many :jobs, through: :references,
+/// dependent: :nullify`.
+#[model(table = "people")]
+#[has_many(references: CReference, foreign_key = person_id)]
+#[has_many(jobs: CJob, through = references, source = job, dependent = nullify)]
+pub struct CPersonNullify {
+    pub id: Id<CPersonNullify>,
+    pub first_name: String,
+    #[column(default)]
+    pub lock_version: i32,
+    #[column(default)]
+    pub insures: i32,
+    #[timestamp(created)]
+    pub created_at: NaiveDateTime,
+    #[timestamp(updated)]
+    pub updated_at: NaiveDateTime,
+}
+crate::ser_model!(CPersonNullify);
+
+use super::t1::hmt::Person as FullPerson;
+
+/// `Post` with `has_many :people, through: :readers` reaching the whole `Person` row.
+#[model(table = "posts")]
+#[has_many(readers: CReader, foreign_key = post_id)]
+#[has_many(people: FullPerson, through = readers, source = person)]
+pub struct CPost {
+    pub id: Id<CPost>,
+    pub title: String,
+    pub body: String,
+}
+crate::ser_model!(CPost);
+
+#[model(table = "readers")]
+#[belongs_to(post: CPost)]
+#[belongs_to(person: FullPerson)]
+pub struct CReader {
+    pub id: Id<CReader>,
+    pub post_id: Id<CPost>,
+    pub person_id: Id<FullPerson>,
+    #[column(default)]
+    pub skimmer: Option<bool>,
+}
+crate::ser_model!(CReader);

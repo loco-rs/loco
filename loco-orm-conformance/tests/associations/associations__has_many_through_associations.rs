@@ -21,6 +21,10 @@ use loco_orm_conformance::ar::assoc::s1::{
 use loco_orm_conformance::ar::assoc::t1::hmt::Person as HmtPerson;
 use loco_orm_conformance::ar::assoc::k1 as k;
 use loco_orm_conformance::ar::assoc::w1::*;
+use loco_orm_conformance::ar::assoc::c2::{
+    CCompany, CPerson, CPersonNullify, CPost, CReference,
+};
+use loco_orm_conformance::ar::assoc::h1::Developer as HDeveloper;
 use loco_orm_conformance::prelude::*;
 
 /// `fixtures :posts, :readers, :people, :comments, :authors, :categories, :taggings, :tags,
@@ -680,5 +684,201 @@ async fn associations__has_many_through_associations__test_merge_join_associatio
     // `author.comments.ratings.to_sql`: a relation chained off a through proxy.
     if gap("merge-through-proxy") {
         return;
+    }
+}
+
+// ---- unit C2 (D128): collection writes -------------------------------------------------------
+
+#[tokio::test]
+async fn associations__has_many_through_associations__test_destroy_all_on_association_clears_scope() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let post = WPost::new().title("Rails 6").body("").create(&tx).await.unwrap();
+    post.assoc(WPost::people).create(&tx, WPerson::new().first_name("Jeb")).await.unwrap();
+    post.assoc(WPost::people).destroy_all(&tx).await.unwrap();
+    let first = post.related(WPost::people).first(&tx).await.unwrap();
+    check("L483", &first.map(|p| *p.id.get()));
+}
+
+#[tokio::test]
+async fn associations__has_many_through_associations__test_destroy_on_association_clears_scope() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let post = WPost::new().title("Rails 6").body("").create(&tx).await.unwrap();
+    let person = post.assoc(WPost::people).create(&tx, WPerson::new().first_name("Jeb")).await.unwrap();
+    post.assoc(WPost::people).destroy(&tx, &person).await.unwrap();
+    let first = post.related(WPost::people).first(&tx).await.unwrap();
+    check("L491", &first.map(|p| *p.id.get()));
+}
+
+#[tokio::test]
+async fn associations__has_many_through_associations__test_delete_on_association_clears_scope() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let post = WPost::new().title("Rails 6").body("").create(&tx).await.unwrap();
+    let person = post.assoc(WPost::people).create(&tx, WPerson::new().first_name("Jeb")).await.unwrap();
+    post.assoc(WPost::people).delete(&tx, &person).await.unwrap();
+    let first = post.related(WPost::people).first(&tx).await.unwrap();
+    check("L499", &first.map(|p| *p.id.get()));
+}
+
+#[tokio::test]
+async fn associations__has_many_through_associations__test_associate_existing() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let post = CPost::find(2, &tx).await.unwrap();
+    let person = HmtPerson::find(2, &tx).await.unwrap();
+    // `assert_queries_count(3) { post.people << person }` counts a savepoint and its release,
+    // which loco-orm leaves out of a plain insert: not checked.
+    post.assoc(CPost::people).push(&tx, &person).await.unwrap();
+    let (_, sql) = capture(post.assoc(CPost::people).contains(&tx, &person)).await;
+    check("L236", &sql.statements.len());
+    let people = post.related(CPost::people).all(&tx).await;
+    check("L240", &relation("Person", &people));
+}
+
+#[tokio::test]
+async fn associations__has_many_through_associations__test_delete_all_for_with_dependent_option_destroy() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let person = CPerson::find(2, &tx).await.unwrap();
+    let n = person.assoc(CPerson::jobs_with_dependent_destroy).clear(&tx).await.unwrap();
+    check("L245", &n);
+}
+
+#[tokio::test]
+async fn associations__has_many_through_associations__test_delete_all_for_with_dependent_option_nullify() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let person = CPerson::find(2, &tx).await.unwrap();
+    let n = person.assoc(CPerson::jobs_with_dependent_nullify).clear(&tx).await.unwrap();
+    check("L256", &n);
+}
+
+#[tokio::test]
+async fn associations__has_many_through_associations__test_delete_all_for_with_dependent_option_delete_all() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let person = CPerson::find(2, &tx).await.unwrap();
+    let n = person.assoc(CPerson::jobs_with_dependent_delete_all).clear(&tx).await.unwrap();
+    check("L267", &n);
+}
+
+#[tokio::test]
+async fn associations__has_many_through_associations__test_collection_singular_ids_setter() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let company = CCompany::query().filter(CCompany::name.eq("RailsCore")).first(&tx).await.unwrap().unwrap();
+    let dev = HDeveloper::query().order_by(HDeveloper::id).first(&tx).await.unwrap().unwrap();
+    company.assoc(CCompany::developers).set_ids(&tx, [dev.id]).await.unwrap();
+    let developers = company.related(CCompany::developers).all(&tx).await;
+    check("L1035", &relation("Developer", &developers));
+}
+
+#[tokio::test]
+async fn associations__has_many_through_associations__test_collection_singular_ids_setter_raises_exception_when_invalid_ids_set() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let company = CCompany::query().filter(CCompany::name.eq("RailsCore")).first(&tx).await.unwrap().unwrap();
+    let dev = HDeveloper::query().order_by(HDeveloper::id).first(&tx).await.unwrap().unwrap();
+    let r = company.assoc(CCompany::developers).set_ids(&tx, [dev.id, Id::new(-9999)]).await;
+    check_err("L1060", &r);
+}
+
+#[tokio::test]
+async fn associations__has_many_through_associations__test_size_of_through_association_should_increase_correctly_when_has_many_association_is_added() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let post = WPost::find(2, &tx).await.unwrap();
+    let michael = WPerson::find(1, &tx).await.unwrap();
+    post.assoc(WPost::people).push(&tx, &michael).await.unwrap();
+    check("L1176", &post.related(WPost::readers).count(&tx).await.unwrap());
+}
+
+#[tokio::test]
+async fn associations__has_many_through_associations__test_through_record_is_built_when_created_with_where() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let post = WPost::find(2, &tx).await.unwrap();
+    // `people.where(readers: { skimmer: true }).create(..)`: the condition is written on the
+    // join row, as `create_with` takes it.
+    post.assoc(WPost::people)
+        .create_with(&tx, WPerson::new().first_name("Jeb"), WReader::new().skimmer(true))
+        .await
+        .unwrap();
+    let reader = post.related(WPost::readers).order_by(WReader::id.desc()).first(&tx).await.unwrap().unwrap();
+    check("L741", &(reader.skimmer == Some(true)));
+}
+
+#[tokio::test]
+async fn associations__has_many_through_associations__test_associate_with_create_exclamation_and_no_options() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let post = WPost::find(2, &tx).await.unwrap();
+    post.assoc(WPost::people).create(&tx, WPerson::new().first_name("foo")).await.unwrap();
+    check("L759", &post.related(WPost::people).count(&tx).await.unwrap());
+}
+
+#[tokio::test]
+async fn associations__has_many_through_associations__test_associate_with_create() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let (post, sql) = capture(WPost::find(2, &tx)).await;
+    check("L720", &sql.statements.len());
+    let post = post.unwrap();
+    // `assert_queries_count(4)` of the create counts the savepoint: not checked.
+    post.assoc(WPost::people).create(&tx, WPerson::new().first_name("Jeb")).await.unwrap();
+    let (people, sql) = capture(post.related(WPost::people).all(&tx)).await;
+    check("L729", &sql.statements.len());
+    let names: Vec<String> = people.unwrap().into_iter().map(|p| p.first_name).collect();
+    check("L733", &names);
+}
+
+#[tokio::test]
+async fn associations__has_many_through_associations__test_replace_association() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let post = CPost::find(1, &tx).await.unwrap();
+    let david = HmtPerson::find(2, &tx).await.unwrap();
+    post.assoc(CPost::people).replace(&tx, &[david]).await.unwrap();
+    let people = post.related(CPost::people).all(&tx).await;
+    check("L683", &relation("Person", &people));
+    check("L684", &relation("Person", &people));
+}
+
+#[tokio::test]
+async fn associations__has_many_through_associations__test_delete_through_belongs_to_with_dependent_nullify() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let person = CPerson::find(1, &tx).await.unwrap();
+    let job = person.related(CPerson::jobs).order_by(loco_orm_conformance::ar::assoc::c2::CJob::id).first(&tx).await.unwrap().unwrap();
+    let reference = person.related(CPerson::references).filter(CReference::job_id.eq(job.id)).first(&tx).await.unwrap().unwrap();
+    person.assoc(CPerson::jobs_with_dependent_nullify).delete(&tx, &job).await.unwrap();
+    let reference = reference.reload(&tx).await.unwrap();
+    check("L521", &reference.job_id.map(|j| *j.get()));
+}
+
+#[tokio::test]
+async fn associations__has_many_through_associations__test_delete_through_belongs_to_with_dependent_delete_all() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let person = CPerson::find(1, &tx).await.unwrap();
+    let job = person.related(CPerson::jobs).order_by(loco_orm_conformance::ar::assoc::c2::CJob::id).first(&tx).await.unwrap().unwrap();
+    check("L533", &(person.related(CPerson::jobs).count(&tx).await.unwrap() >= 2));
+    person.assoc(CPerson::jobs_with_dependent_delete_all).delete(&tx, &job).await.unwrap();
+    let person = person.reload(&tx).await.unwrap();
+    check("L542", &person.comments);
+}
+
+#[tokio::test]
+async fn associations__has_many_through_associations__test_belongs_to_with_dependent_nullify() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let person = CPersonNullify::find(1, &tx).await.unwrap();
+    let references = CReference::query().filter(CReference::person_id.eq(1)).order_by(CReference::id).all(&tx).await.unwrap();
+    person.delete(&tx).await.unwrap();
+    for reference in references {
+        let reloaded = reference.reload(&tx).await.unwrap();
+        check("L604", &reloaded.job_id.map(|j| *j.get()));
     }
 }

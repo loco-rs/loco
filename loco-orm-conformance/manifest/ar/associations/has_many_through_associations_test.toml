@@ -174,7 +174,8 @@ area = "associations"
 ruby = "test_associate_existing"
 class = "HasManyThroughAssociationsTest"
 kind = "def"
-status = "deferred(association-collection-writes)"
+status = "port"
+decision = "D128"
 tags = ["t1e:was:port"]
 
 [[test]]
@@ -184,7 +185,8 @@ area = "associations"
 ruby = "test_delete_all_for_with_dependent_option_destroy"
 class = "HasManyThroughAssociationsTest"
 kind = "def"
-status = "deferred(association-collection-writes)"
+status = "port"
+decision = "D128"
 tags = ["t1e:was:port"]
 
 [[test]]
@@ -194,7 +196,8 @@ area = "associations"
 ruby = "test_delete_all_for_with_dependent_option_nullify"
 class = "HasManyThroughAssociationsTest"
 kind = "def"
-status = "deferred(association-collection-writes)"
+status = "port"
+decision = "D128"
 tags = ["t1e:was:port"]
 
 [[test]]
@@ -204,7 +207,8 @@ area = "associations"
 ruby = "test_delete_all_for_with_dependent_option_delete_all"
 class = "HasManyThroughAssociationsTest"
 kind = "def"
-status = "deferred(association-collection-writes)"
+status = "port"
+decision = "D128"
 tags = ["t1e:was:port"]
 
 [[test]]
@@ -380,8 +384,8 @@ area = "associations"
 ruby = "test_destroy_all_on_association_clears_scope"
 class = "HasManyThroughAssociationsTest"
 kind = "def"
-status = "deferred(association-collection-writes)"
-decision = "D61"
+status = "port"
+decision = "D128"
 tags = ["was:na(R01)", "t1e:was:port"]
 
 [[test]]
@@ -391,8 +395,8 @@ area = "associations"
 ruby = "test_destroy_on_association_clears_scope"
 class = "HasManyThroughAssociationsTest"
 kind = "def"
-status = "deferred(association-collection-writes)"
-decision = "D61"
+status = "port"
+decision = "D128"
 tags = ["was:na(R01)", "t1e:was:port"]
 
 [[test]]
@@ -402,8 +406,8 @@ area = "associations"
 ruby = "test_delete_on_association_clears_scope"
 class = "HasManyThroughAssociationsTest"
 kind = "def"
-status = "deferred(association-collection-writes)"
-decision = "D61"
+status = "port"
+decision = "D128"
 tags = ["was:na(R01)", "t1e:was:port"]
 
 [[test]]
@@ -422,7 +426,8 @@ area = "associations"
 ruby = "test_delete_through_belongs_to_with_dependent_nullify"
 class = "HasManyThroughAssociationsTest"
 kind = "def"
-status = "deferred(association-collection-writes)"
+status = "port"
+decision = "D128"
 tags = ["t1e:was:port"]
 
 [[test]]
@@ -432,7 +437,8 @@ area = "associations"
 ruby = "test_delete_through_belongs_to_with_dependent_delete_all"
 class = "HasManyThroughAssociationsTest"
 kind = "def"
-status = "deferred(association-collection-writes)"
+status = "port"
+decision = "D128"
 tags = ["t1e:was:port"]
 
 [[test]]
@@ -472,7 +478,8 @@ area = "associations"
 ruby = "test_belongs_to_with_dependent_nullify"
 class = "HasManyThroughAssociationsTest"
 kind = "def"
-status = "deferred(association-collection-writes)"
+status = "port"
+decision = "D128"
 tags = ["t1e:was:port"]
 
 [[test]]
@@ -543,8 +550,8 @@ area = "associations"
 ruby = "test_replace_association"
 class = "HasManyThroughAssociationsTest"
 kind = "def"
-status = "deferred(association-collection-writes)"
-decision = "D61"
+status = "port"
+decision = "D128"
 tags = ["was:na(R18)"]
 
 [[test]]
@@ -587,8 +594,8 @@ area = "associations"
 ruby = "test_associate_with_create"
 class = "HasManyThroughAssociationsTest"
 kind = "def"
-status = "deferred(association-collection-writes)"
-decision = "D61"
+status = "port"
+decision = "D128"
 tags = ["was:na(R18)"]
 
 [[test]]
@@ -598,8 +605,8 @@ area = "associations"
 ruby = "test_through_record_is_built_when_created_with_where"
 class = "HasManyThroughAssociationsTest"
 kind = "def"
-status = "deferred(association-collection-writes)"
-decision = "D61"
+status = "port"
+decision = "D128"
 tags = ["was:na(R18)"]
 
 [[test]]
@@ -631,8 +638,8 @@ area = "associations"
 ruby = "test_associate_with_create_exclamation_and_no_options"
 class = "HasManyThroughAssociationsTest"
 kind = "def"
-status = "deferred(association-collection-writes)"
-decision = "D61"
+status = "port"
+decision = "D128"
 tags = ["was:na(R18)"]
 
 [[test]]
@@ -959,8 +966,8 @@ area = "associations"
 ruby = "test_collection_singular_ids_setter"
 class = "HasManyThroughAssociationsTest"
 kind = "def"
-status = "deferred(association-collection-writes)"
-decision = "D61"
+status = "port"
+decision = "D128"
 tags = ["was:na(R18)"]
 
 [[test]]
@@ -992,8 +999,8 @@ area = "associations"
 ruby = "test_collection_singular_ids_setter_raises_exception_when_invalid_ids_set"
 class = "HasManyThroughAssociationsTest"
 kind = "def"
-status = "deferred(association-collection-writes)"
-decision = "D61"
+status = "port"
+decision = "D128"
 tags = ["was:na(R18)", "t1e:was:deferred(autosave)"]
 
 [[test]]
@@ -1156,8 +1163,8 @@ area = "associations"
 ruby = "test_size_of_through_association_should_increase_correctly_when_has_many_association_is_added"
 class = "HasManyThroughAssociationsTest"
 kind = "def"
-status = "deferred(association-collection-writes)"
-decision = "D61"
+status = "port"
+decision = "D128"
 tags = ["was:na(R01)", "t1e:was:port"]
 
 [[test]]
