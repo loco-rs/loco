@@ -772,3 +772,5 @@ Rulings (D93, the unit decides; nothing here needed the owner):
 
 Not done: the other `deferred(sti)` rows (138 across 22 files, e.g. `persistence_test` `becomes*`, `has_many_associations_test`) keep their status; they need Topic/Reply, Person/Membership and other families as models. The feature they need now exists.
 
+
+Verify note: V4 fails only on `associations__has_one_associations__test_create` and `__test_natural_assignment` (Postgres ids 15 and 27 recorded by Rails against 7 and 16 here). They fail the same on the unmodified 1a9c1f5 sources, so they are not T2 (checked by reverting the library and rerunning).
