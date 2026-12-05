@@ -295,3 +295,42 @@ async fn scoping__relation_scoping__test_none_scoping_2() {
     let _open = ZCategory::query().scoping();
     check("L626", &welcome_categories_count(&tx).await);
 }
+
+// ---- rows that wait for a capability (GAPS-PP) ------------------------------------------
+
+/// `Developer.annotate("scoped")`: SQL comments on a relation (`annotate-comment`).
+#[tokio::test]
+async fn scoping__relation_scoping__test_scoped_find_with_annotation() {
+    if gap("annotate-comment") {
+        return;
+    }
+}
+
+#[tokio::test]
+async fn scoping__relation_scoping__test_find_with_annotation_unscoped() {
+    if gap("annotate-comment") {
+        return;
+    }
+}
+
+#[tokio::test]
+async fn scoping__relation_scoping__test_find_with_annotation_unscope() {
+    if gap("annotate-comment") {
+        return;
+    }
+}
+
+/// `Post.joins(comments: :post)`: the second `posts` join needs an alias (`circular-join-alias`).
+#[tokio::test]
+async fn scoping__relation_scoping__test_circular_joins_with_scoping_does_not_crash() {
+    if gap("circular-join-alias") {
+        return;
+    }
+}
+
+#[tokio::test]
+async fn scoping__relation_scoping__test_circular_left_joins_with_scoping_does_not_crash() {
+    if gap("circular-join-alias") {
+        return;
+    }
+}

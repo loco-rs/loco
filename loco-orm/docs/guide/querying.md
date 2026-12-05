@@ -2532,3 +2532,41 @@ let cat: Cat = rex.becomes_as()?;                            // kind = 'Cat' (be
 A discriminator the family does not know is `Error::Decode`, not a panic; `Dog::query()` never
 selects it. The tested version is `guide_sti` in `loco-orm/tests/t2_features.rs`.
 
+## 66. Deprecated associations, scoping blocks and events
+
+`deprecated` on a relation reports every use, in one of three modes per `Db`; `scoping` is a value, not
+a block; transactions and explainable statements are events you subscribe to. The tested version is
+`guide_section_66` in `loco-orm/tests/z1_features.rs`.
+
+```rust,ignore
+#[model(table = "shops")]
+#[has_many(items: Item)]
+#[has_many(old_items: Item, foreign_key = shop_id, deprecated)]
+pub struct Shop { pub id: Id<Shop>, pub name: String }
+
+// What a use does: `Warn` (hooks, else stderr), `Notify` (hooks only), `Raise` (an error).
+db.set_deprecated_associations(DeprecatedAssociations::mode(DeprecationMode::Notify));
+db.on_deprecated_association(|used, message| log::warn!("{message} ({:?})", used.context));
+shop.related(Shop::old_items).all(db).await?;          // Method("old_items")
+Shop::query().join(Shop::old_items).count(db).await?;   // Join
+Shop::query().with(Shop::old_items).all(db).await?;     // Preload
+
+// `Shop.where(name: "North").scoping { .. }`: the scope is a value you pass on.
+let scope = Shop::filter(Shop::name.eq("North")).scoping();
+let north = scope.all().first(db).await?;                // Shop.first inside the block
+let nested = scope.scoping(Shop::query().limit(1));      // inner scope wins
+let everyone = scope.unscoped().count(db).await?;        // Shop.unscoped { Shop.count }
+
+// Transactions report once a statement ran in them, and how they ended.
+db.on_transaction(|e| match e {
+    TransactionEvent::Started { id, .. } => println!("tx {id} started"),
+    TransactionEvent::Finished { id, outcome, .. } => println!("tx {id}: {outcome:?}"),
+});
+
+// Explainable statements, collected from `start()` on.
+let registry = ExplainRegistry::new();
+db.collect_explainable(&registry);
+registry.start();
+Shop::find(id, db).await?;
+for (sql, binds) in registry.queries() { /* EXPLAIN it */ }
+```

@@ -2103,6 +2103,16 @@ renders without running, and its pair equals what the hook sees for the same que
 Rails: `ActiveSupport::Notifications` `sql.active_record`, which logs type-cast
 binds; Loco hands typed values to a closure and has no global subscriber.
 
+**Transaction, explain and deprecation events (Z1, D131).** `Db::on_transaction(Fn(&TransactionEvent))`
+reports `Started { id, kind }` when a transaction or savepoint materializes (its first statement) and
+`Finished { id, kind, outcome: Commit | Rollback | Restart | Incomplete }` when it ends, before its
+`after_commit` / `after_rollback` callbacks; a block that sent nothing reports nothing.
+`ExplainRegistry` (`Db::collect_explainable`) keeps the `(sql, binds)` of explainable statements while
+started. `#[has_many(.., deprecated)]` (any relation kind) reports each use as an `AssociationUse` to
+`Db::on_deprecated_association`, or fails it with `Error::DeprecatedAssociation`, per
+`Db::set_deprecated_associations(DeprecatedAssociations { mode: Warn | Raise | Notify, backtrace })`.
+`Query::scoping() -> Scoped` is `relation.scoping { }` as a value: `all()`, `unscoped()`, `scoping(inner)`.
+
 ### 7.9 Query cache (D119)
 
 ```rust

@@ -2842,8 +2842,8 @@ area = "querying"
 ruby = "test_includes_reports_deprecated_associations"
 class = "DeprecatedAssociationsRelationSimpleTest"
 kind = "test"
-status = "deferred(deprecated-associations)"
-decision = "D61"
+status = "port"
+decision = "D131"
 tags = ["was:na(R13)"]
 
 [[test]]
@@ -2853,8 +2853,8 @@ area = "querying"
 ruby = "test_eager_load_reports_deprecated_associations"
 class = "DeprecatedAssociationsRelationSimpleTest"
 kind = "test"
-status = "deferred(deprecated-associations)"
-decision = "D61"
+status = "port"
+decision = "D131"
 tags = ["was:na(R13)"]
 
 [[test]]
@@ -2864,8 +2864,8 @@ area = "querying"
 ruby = "test_preload_reports_deprecated_associations"
 class = "DeprecatedAssociationsRelationSimpleTest"
 kind = "test"
-status = "deferred(deprecated-associations)"
-decision = "D61"
+status = "port"
+decision = "D131"
 tags = ["was:na(R13)"]
 
 [[test]]
@@ -2875,8 +2875,8 @@ area = "querying"
 ruby = "test_extract_associated_reports_deprecated_associations"
 class = "DeprecatedAssociationsRelationSimpleTest"
 kind = "test"
-status = "deferred(deprecated-associations)"
-decision = "D61"
+status = "port"
+decision = "D131"
 tags = ["was:na(R13)"]
 
 [[test]]
@@ -2886,8 +2886,8 @@ area = "querying"
 ruby = "test_joins_reports_deprecated_associations"
 class = "DeprecatedAssociationsRelationSimpleTest"
 kind = "test"
-status = "deferred(deprecated-associations)"
-decision = "D61"
+status = "port"
+decision = "D131"
 tags = ["was:na(R13)"]
 
 [[test]]
@@ -2897,8 +2897,8 @@ area = "querying"
 ruby = "test_left_outer_joins_reports_deprecated_associations"
 class = "DeprecatedAssociationsRelationSimpleTest"
 kind = "test"
-status = "deferred(deprecated-associations)"
-decision = "D61"
+status = "port"
+decision = "D131"
 tags = ["was:na(R13)"]
 
 [[test]]
@@ -2908,8 +2908,8 @@ area = "querying"
 ruby = "test_left_joins_reports_deprecated_associations"
 class = "DeprecatedAssociationsRelationSimpleTest"
 kind = "test"
-status = "deferred(deprecated-associations)"
-decision = "D61"
+status = "port"
+decision = "D131"
 tags = ["was:na(R13)"]
 
 [[test]]
@@ -2919,8 +2919,8 @@ area = "querying"
 ruby = "test_associated_reports_deprecated_associations"
 class = "DeprecatedAssociationsRelationSimpleTest"
 kind = "test"
-status = "deferred(deprecated-associations)"
-decision = "D61"
+status = "port"
+decision = "D131"
 tags = ["was:na(R13)"]
 
 [[test]]
@@ -2930,8 +2930,8 @@ area = "querying"
 ruby = "test_missing_reports_deprecated_associations"
 class = "DeprecatedAssociationsRelationSimpleTest"
 kind = "test"
-status = "deferred(deprecated-associations)"
-decision = "D61"
+status = "port"
+decision = "D131"
 tags = ["was:na(R13)"]
 
 [[test]]
@@ -2941,8 +2941,8 @@ area = "querying"
 ruby = "test_includes_reports_deprecated_associations"
 class = "DeprecatedAssociationsRelationComplexTest"
 kind = "test"
-status = "deferred(deprecated-associations)"
-decision = "D61"
+status = "port"
+decision = "D131"
 tags = ["was:na(R13)"]
 
 [[test]]
@@ -2952,8 +2952,8 @@ area = "querying"
 ruby = "test_eager_load_reports_deprecated_associations"
 class = "DeprecatedAssociationsRelationComplexTest"
 kind = "test"
-status = "deferred(deprecated-associations)"
-decision = "D61"
+status = "port"
+decision = "D131"
 tags = ["was:na(R13)"]
 
 [[test]]
@@ -2963,8 +2963,8 @@ area = "querying"
 ruby = "test_preload_reports_deprecated_associations"
 class = "DeprecatedAssociationsRelationComplexTest"
 kind = "test"
-status = "deferred(deprecated-associations)"
-decision = "D61"
+status = "port"
+decision = "D131"
 tags = ["was:na(R13)"]
 
 [[test]]
@@ -2974,8 +2974,8 @@ area = "querying"
 ruby = "test_joins_reports_deprecated_associations"
 class = "DeprecatedAssociationsRelationComplexTest"
 kind = "test"
-status = "deferred(deprecated-associations)"
-decision = "D61"
+status = "port"
+decision = "D131"
 tags = ["was:na(R13)"]
 
 [[test]]
@@ -2985,8 +2985,8 @@ area = "querying"
 ruby = "test_left_outer_joins_reports_deprecated_associations"
 class = "DeprecatedAssociationsRelationComplexTest"
 kind = "test"
-status = "deferred(deprecated-associations)"
-decision = "D61"
+status = "port"
+decision = "D131"
 tags = ["was:na(R13)"]
 
 [[test]]
@@ -2996,8 +2996,8 @@ area = "querying"
 ruby = "test_left_joins_reports_deprecated_associations"
 class = "DeprecatedAssociationsRelationComplexTest"
 kind = "test"
-status = "deferred(deprecated-associations)"
-decision = "D61"
+status = "port"
+decision = "D131"
 tags = ["was:na(R13)"]
 
 [[test]]
@@ -3007,8 +3007,8 @@ area = "querying"
 ruby = "test_associated_reports_deprecated_associations"
 class = "DeprecatedAssociationsRelationComplexTest"
 kind = "test"
-status = "deferred(deprecated-associations)"
-decision = "D61"
+status = "port"
+decision = "D131"
 tags = ["was:na(R13)"]
 
 [[test]]
@@ -3018,7 +3018,7 @@ area = "querying"
 ruby = "test_missing_reports_deprecated_associations"
 class = "DeprecatedAssociationsRelationComplexTest"
 kind = "test"
-status = "deferred(deprecated-associations)"
-decision = "D61"
+status = "port"
+decision = "D131"
 tags = ["was:na(R13)"]
 

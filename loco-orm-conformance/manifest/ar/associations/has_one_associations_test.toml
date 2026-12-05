@@ -1003,8 +1003,8 @@ area = "associations"
 ruby = "test_<association>"
 class = "DeprecatedHasOneAssociationsTest"
 kind = "test"
-status = "deferred(deprecated-associations)"
-decision = "D61"
+status = "port"
+decision = "D131"
 tags = ["was:na(R01)", "t1e:was:port"]
 
 [[test]]
@@ -1014,8 +1014,8 @@ area = "associations"
 ruby = "test_<association>="
 class = "DeprecatedHasOneAssociationsTest"
 kind = "test"
-status = "deferred(deprecated-associations)"
-decision = "D61"
+status = "port"
+decision = "D131"
 tags = ["was:na(R01)", "t1e:was:deferred(association-writers)"]
 
 [[test]]
@@ -1025,8 +1025,8 @@ area = "associations"
 ruby = "test_reload_<association>"
 class = "DeprecatedHasOneAssociationsTest"
 kind = "test"
-status = "deferred(deprecated-associations)"
-decision = "D61"
+status = "na(R17)"
+decision = "D131"
 tags = ["was:na(R01)", "t1e:was:port"]
 
 [[test]]
@@ -1036,8 +1036,8 @@ area = "associations"
 ruby = "test_reset_<association>"
 class = "DeprecatedHasOneAssociationsTest"
 kind = "test"
-status = "deferred(deprecated-associations)"
-decision = "D61"
+status = "na(R17)"
+decision = "D131"
 tags = ["was:na(R01)", "t1e:was:port"]
 
 [[test]]
@@ -1047,8 +1047,8 @@ area = "associations"
 ruby = "test_build_<association>"
 class = "DeprecatedHasOneAssociationsTest"
 kind = "test"
-status = "deferred(deprecated-associations)"
-decision = "D61"
+status = "port"
+decision = "D131"
 tags = ["was:na(R18)", "t1e:was:deferred(association-writers)"]
 
 [[test]]
@@ -1058,7 +1058,8 @@ area = "associations"
 ruby = "test_create_<association>"
 class = "DeprecatedHasOneAssociationsTest"
 kind = "test"
-status = "deferred(deprecated-associations)"
+status = "port"
+decision = "D131"
 tags = ["t1e:was:port"]
 
 [[test]]
@@ -1068,7 +1069,8 @@ area = "associations"
 ruby = "test_create_<association>!"
 class = "DeprecatedHasOneAssociationsTest"
 kind = "test"
-status = "deferred(deprecated-associations)"
+status = "port"
+decision = "D131"
 tags = ["t1e:was:port"]
 
 [[test]]
@@ -1078,7 +1080,8 @@ area = "associations"
 ruby = "test_parent_destroy_(not_deprecated)"
 class = "DeprecatedHasOneAssociationsTest"
 kind = "test"
-status = "deferred(deprecated-associations)"
+status = "port"
+decision = "D131"
 tags = ["t1e:was:na(R16)"]
 
 [[test]]
@@ -1088,5 +1091,6 @@ area = "associations"
 ruby = "test_parent_destroy_(deprecated)"
 class = "DeprecatedHasOneAssociationsTest"
 kind = "test"
-status = "deferred(deprecated-associations)"
+status = "port"
+decision = "D131"
 tags = ["t1e:was:na(R16)"]
