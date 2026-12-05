@@ -1,6 +1,6 @@
 You work in your own git worktree (cwd), branch cut from claude/zen-cerf-rrf4oa. Small commits; do not push; the coordinator merges. Commit trailers:
 Co-Authored-By: Claude Sonnet 5.5 <noreply@anthropic.com>
-Claude-Session: https://claude.ai/code/session_01KLubvf2ea29H72Fk7x2zFd
+Claude-Session: https://claude.ai/code/session_01GMTETfbX3DV4sLLRahSWXw
 
 Checks: follow research/orm-eval/state/UNIT-CHECKS.md exactly (read it first). rustfmt/clippy are NOT required: spend no tokens on lint cleanups. Before handing back, `scripts/orm/verify.sh unit --through V4` must be green with KPI 4 at "0 of N still pass"; quote both lines in your report.
 
