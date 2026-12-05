@@ -10,7 +10,7 @@ mod active_record_schema;
 /// `column_definition_test.rb`: 3 manifest rows, 0 `port`.
 mod column_definition {}
 /// `comment_test.rb`: 17 manifest rows, 0 `port`.
-mod comment {}
+mod comment;
 /// `invertible_migration_test.rb`: 28 manifest rows, 23 `port`.
 mod invertible_migration;
 /// `migration_test.rb`: 92 manifest rows, 22 `port`.

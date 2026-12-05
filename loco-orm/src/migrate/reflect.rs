@@ -265,7 +265,7 @@ impl<E: Executor> SchemaReader<'_, E> {
                     r.get_i64(2)?.unwrap_or(0) == 0,
                     default.as_deref(),
                 );
-                c.comment = r.get_string(4)?.filter(|s| !s.is_empty());
+                c.comment = r.get_string(4)?.filter(|s| !s.trim().is_empty());
                 c.primary_key = key.contains(&name);
                 c.auto_increment = !identity.is_empty()
                     || c.default_expression().is_some_and(|e| e.starts_with("nextval("));

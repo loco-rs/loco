@@ -105,3 +105,20 @@ pub async fn foreign_key_exists(db: &impl Executor, table: &str, want: &FkWant<'
             && want.name.is_none_or(|n| k.name.as_deref() == Some(n))
     })
 }
+
+/// Rails' `Model.content_columns`: the columns that are not keys, the inheritance column or
+/// counters.
+pub async fn content_columns(db: &impl Executor, table: &str) -> Vec<String> {
+    let schema = db.schema();
+    let key = schema.primary_key(table).await.unwrap_or_else(|e| panic!("reflect: {e}"));
+    schema
+        .columns(table)
+        .await
+        .unwrap_or_else(|e| panic!("reflect: {e}"))
+        .into_iter()
+        .map(|c| c.name)
+        .filter(|n| {
+            !key.contains(n) && n != "type" && !n.ends_with("_id") && !n.ends_with("_count")
+        })
+        .collect()
+}

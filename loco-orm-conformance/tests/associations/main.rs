@@ -68,6 +68,6 @@ mod habtm_destroy_order {}
 /// `nested_attributes_test.rb`: 130 manifest rows, 0 `port`.
 mod nested_attributes {}
 /// `reflection_test.rb`: 77 manifest rows, 3 `port`.
-mod reflection {}
+mod reflection;
 /// `strict_loading_test.rb`: 57 manifest rows, 6 `port`.
 mod strict_loading {}
