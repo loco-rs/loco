@@ -727,10 +727,10 @@ async fn insert_all__test_upsert_all_implicitly_sets_timestamps_on_update_when_m
 
 // ---- STI row (unit T3, D126) -------------------------------------------------------------------
 mod sti {
-    use loco_orm_conformance::ar::assoc::t3::{Category, CategoryKind, SpecialCategory};
+    use loco_orm_conformance::ar::assoc::t3::{Category, WhichCategory, SpecialCategory};
     use loco_orm_conformance::prelude::*;
 
-    fn stored(kind: Option<CategoryKind>) -> Option<&'static str> {
+    fn stored(kind: Option<WhichCategory>) -> Option<&'static str> {
         kind.map(|k| loco_orm::__private::DbEnum::as_db(&k))
     }
 

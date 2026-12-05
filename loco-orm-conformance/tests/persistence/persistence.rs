@@ -1270,7 +1270,7 @@ async fn persistence__test_update_does_not_run_sql_if_record_has_not_changed() {
 // discriminator.
 mod sti {
     use super::*;
-    use loco_orm_conformance::ar::assoc::t3::{AnyTopic, Reply, Topic as StiTopic, TopicKind};
+    use loco_orm_conformance::ar::assoc::t3::{AnyTopic, Reply, Topic as StiTopic, WhichTopic};
     use loco_orm_conformance::models::Aircraft;
     use serde_json::{json, Value};
 
@@ -1286,7 +1286,7 @@ mod sti {
         if n == 0 { json!({}) } else { json!({ "pending": n }) }
     }
 
-    fn stored(k: Option<TopicKind>) -> Option<&'static str> {
+    fn stored(k: Option<WhichTopic>) -> Option<&'static str> {
         k.map(|k| loco_orm::__private::DbEnum::as_db(&k))
     }
 
@@ -1372,7 +1372,7 @@ mod sti {
         let reply: Reply = first.becomes_as().unwrap();
         check("L820", &class(&Ok::<_, Error>(reply.clone())));
         // `reply.save!` writes the changed `type`: the changeset of the row as it was read.
-        first.change().type_(Some(TopicKind::Reply)).update(&tx).await.unwrap();
+        first.change().type_(Some(WhichTopic::Reply)).update(&tx).await.unwrap();
         check("L822", &class(&Reply::find(Id::new(reply.id.into_inner()), &tx).await));
     }
 

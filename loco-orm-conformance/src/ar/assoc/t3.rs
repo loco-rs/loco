@@ -13,7 +13,7 @@ use serde_json::{json, Value};
 // ---- topics ----------------------------------------------------------------------------------
 
 #[db_enum]
-pub enum TopicKind {
+pub enum WhichTopic {
     #[stored("Reply")]
     Reply,
 }
@@ -76,17 +76,17 @@ topic! {
     /// `Topic`: the base class; `has_many :replies, foreign_key: "parent_id"`.
     #[model(table = "topics", sti(column = type_))]
     #[has_many(replies: Reply, foreign_key = parent_id)]
-    Topic, Option<TopicKind>
+    Topic, Option<WhichTopic>
 }
 
 topic! {
     /// `Reply < Topic`: `belongs_to :topic, foreign_key: "parent_id", counter_cache: true`.
-    #[model(table = "topics", sti(column = type_, kinds = [TopicKind::Reply]))]
+    #[model(table = "topics", sti(column = type_, kinds = [WhichTopic::Reply]))]
     #[belongs_to(topic: Topic, foreign_key = parent_id, counter_cache = replies_count)]
-    Reply, TopicKind
+    Reply, WhichTopic
 }
 
-#[sti_enum(base = Topic, kind = TopicKind, column = type_)]
+#[sti_enum(base = Topic, kind = WhichTopic, column = type_)]
 pub enum AnyTopic {
     #[base]
     Topic(Topic),
@@ -116,7 +116,7 @@ fn as_class<M: Model>(m: &M) -> Value {
 
 /// The class names stored in `posts.type` (`Post` itself is stored by the fixtures).
 #[db_enum]
-pub enum PostKind {
+pub enum WhichPost {
     #[stored("Post")]
     Post,
     #[stored("SpecialPost")]
@@ -133,7 +133,7 @@ pub enum PostKind {
 
 /// The class names stored in `comments.type` (`Comment` itself is stored by the fixtures).
 #[db_enum]
-pub enum CommentKind {
+pub enum WhichComment {
     #[stored("Comment")]
     Comment,
     #[stored("SpecialComment")]
@@ -220,33 +220,33 @@ post! {
         join_table = "categories_posts",
         association_foreign_key = "category_id"
     )]
-    Post, Option<PostKind>
+    Post, Option<WhichPost>
 }
 
 post! {
     /// `SpecialPost < Post`.
-    #[model(table = "posts", sti(column = type_, kinds = [PostKind::SpecialPost]))]
+    #[model(table = "posts", sti(column = type_, kinds = [WhichPost::SpecialPost]))]
     #[belongs_to(author: Author)]
     #[has_many(comments: Comment, foreign_key = post_id)]
     #[has_many(taggings: Tagging, as = taggable)]
-    SpecialPost, PostKind
+    SpecialPost, WhichPost
 }
 
 post! {
     /// `StiPost < Post`: `has_one :special_comment`.
-    #[model(table = "posts", sti(column = type_, kinds = [PostKind::StiPost, PostKind::SubStiPost]))]
+    #[model(table = "posts", sti(column = type_, kinds = [WhichPost::StiPost, WhichPost::SubStiPost]))]
     #[belongs_to(author: Author)]
     #[has_one(special_comment: SpecialComment, foreign_key = post_id)]
     #[has_many(comments: Comment, foreign_key = post_id)]
-    StiPost, PostKind
+    StiPost, WhichPost
 }
 
 post! {
     /// `SubStiPost < StiPost`.
-    #[model(table = "posts", sti(column = type_, kinds = [PostKind::SubStiPost]))]
+    #[model(table = "posts", sti(column = type_, kinds = [WhichPost::SubStiPost]))]
     #[belongs_to(author: Author)]
     #[has_many(comments: Comment, foreign_key = post_id)]
-    SubStiPost, PostKind
+    SubStiPost, WhichPost
 }
 
 post! {
@@ -254,9 +254,9 @@ post! {
     #[model(
         table = "posts",
         default_scope = untitled,
-        sti(column = type_, kinds = [PostKind::ConditionalStiPost, PostKind::SubConditionalStiPost])
+        sti(column = type_, kinds = [WhichPost::ConditionalStiPost, WhichPost::SubConditionalStiPost])
     )]
-    ConditionalStiPost, PostKind
+    ConditionalStiPost, WhichPost
 }
 
 fn untitled(q: Query<ConditionalStiPost>) -> Query<ConditionalStiPost> {
@@ -268,9 +268,9 @@ post! {
     #[model(
         table = "posts",
         default_scope = sub_untitled,
-        sti(column = type_, kinds = [PostKind::SubConditionalStiPost])
+        sti(column = type_, kinds = [WhichPost::SubConditionalStiPost])
     )]
-    SubConditionalStiPost, PostKind
+    SubConditionalStiPost, WhichPost
 }
 
 fn sub_untitled(q: Query<SubConditionalStiPost>) -> Query<SubConditionalStiPost> {
@@ -342,7 +342,7 @@ comment! {
     /// `Comment`: `belongs_to :post`.
     #[model(table = "comments", sti(column = type_))]
     #[belongs_to(post: Post)]
-    Comment, Option<CommentKind>
+    Comment, Option<WhichComment>
 }
 
 comment! {
@@ -350,10 +350,10 @@ comment! {
     #[model(
         table = "comments",
         default_scope = not_deleted,
-        sti(column = type_, kinds = [CommentKind::SpecialComment, CommentKind::SubSpecialComment])
+        sti(column = type_, kinds = [WhichComment::SpecialComment, WhichComment::SubSpecialComment])
     )]
     #[belongs_to(post: Post)]
-    SpecialComment, CommentKind
+    SpecialComment, WhichComment
 }
 
 /// `default_scope { where(deleted_at: nil) }`.
@@ -363,26 +363,26 @@ fn not_deleted(q: Query<SpecialComment>) -> Query<SpecialComment> {
 
 comment! {
     /// `VerySpecialComment < Comment`.
-    #[model(table = "comments", sti(column = type_, kinds = [CommentKind::VerySpecialComment]))]
+    #[model(table = "comments", sti(column = type_, kinds = [WhichComment::VerySpecialComment]))]
     #[belongs_to(post: Post)]
-    VerySpecialComment, CommentKind
+    VerySpecialComment, WhichComment
 }
 
 comment! {
     /// `SpecialComment` with `has_one :author, through: :post` (`comment.rb`).
     #[model(
         table = "comments",
-        sti(column = type_, kinds = [CommentKind::SpecialComment, CommentKind::SubSpecialComment])
+        sti(column = type_, kinds = [WhichComment::SpecialComment, WhichComment::SubSpecialComment])
     )]
     #[belongs_to(post: Post)]
     #[has_one(author: Author, through = post, source = author)]
-    AuthoredSpecialComment, CommentKind
+    AuthoredSpecialComment, WhichComment
 }
 
 // ---- categories --------------------------------------------------------------------------------
 
 #[db_enum]
-pub enum CategoryKind {
+pub enum WhichCategory {
     #[stored("Category")]
     Category,
     #[stored("SpecialCategory")]
@@ -412,19 +412,19 @@ category! {
     #[model(table = "categories", sti(column = type_))]
     #[has_many(categorizations: Categorization, foreign_key = category_id)]
     #[has_many(authors: Author, through = categorizations, source = author)]
-    Category, Option<CategoryKind>
+    Category, Option<WhichCategory>
 }
 
 category! {
     /// `SpecialCategory < Category`.
-    #[model(table = "categories", sti(column = type_, kinds = [CategoryKind::SpecialCategory]))]
-    SpecialCategory, CategoryKind
+    #[model(table = "categories", sti(column = type_, kinds = [WhichCategory::SpecialCategory]))]
+    SpecialCategory, WhichCategory
 }
 
 // ---- developers, projects ----------------------------------------------------------------------
 
 #[db_enum]
-pub enum ProjectKind {
+pub enum WhichProject {
     #[stored("SpecialProject")]
     SpecialProject,
 }
@@ -484,14 +484,14 @@ project! {
     /// `Project`.
     #[model(table = "projects", sti(column = type_))]
     #[has_and_belongs_to_many(developers: Developer, join_table = "developers_projects")]
-    Project, Option<ProjectKind>
+    Project, Option<WhichProject>
 }
 
 project! {
     /// `SpecialProject < Project`.
-    #[model(table = "projects", sti(column = type_, kinds = [ProjectKind::SpecialProject]))]
+    #[model(table = "projects", sti(column = type_, kinds = [WhichProject::SpecialProject]))]
     #[has_and_belongs_to_many(developers: Developer, join_table = "developers_projects")]
-    SpecialProject, ProjectKind
+    SpecialProject, WhichProject
 }
 
 /// `Categorization`: `belongs_to :category`, `:author`.

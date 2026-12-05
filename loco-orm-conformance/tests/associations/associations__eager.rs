@@ -1513,8 +1513,8 @@ mod sti {
             .unwrap();
         // The closed association returns `SpecialComment` values: each is one by type.
         for comment in post.special_comments() {
-            check("L838", &(comment.type_ == loco_orm_conformance::ar::assoc::t3::CommentKind::SpecialComment
-                || comment.type_ == loco_orm_conformance::ar::assoc::t3::CommentKind::SubSpecialComment));
+            check("L838", &(comment.type_ == loco_orm_conformance::ar::assoc::t3::WhichComment::SpecialComment
+                || comment.type_ == loco_orm_conformance::ar::assoc::t3::WhichComment::SubSpecialComment));
         }
     }
 
