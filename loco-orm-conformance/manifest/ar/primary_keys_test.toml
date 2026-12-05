@@ -415,9 +415,9 @@ area = "persistence"
 ruby = "test_schema_typed_primary_key_column"
 class = "PrimaryKeyAnyTypeTest"
 kind = "test"
-status = "port"
+status = "deferred(schema-reflection)"
 decision = "D61"
-tags = ["was:na(R10)", "s2:was:deferred(schema-reflection)"]
+tags = ["was:na(R10)"]
 
 [[test]]
 id = "primary_keys__test_composite_primary_key"

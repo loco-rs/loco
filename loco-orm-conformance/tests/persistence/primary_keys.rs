@@ -156,14 +156,6 @@ async fn primary_keys__test_reconfiguring_primary_key_resets_composite_primary_k
 }
 
 #[tokio::test]
-async fn primary_keys__test_schema_typed_primary_key_column() {
-    // MySQL only (`id: :timestamp`); Rails does not run it on SQLite or PostgreSQL.
-    if rails_skipped() {
-        return;
-    }
-}
-
-#[tokio::test]
 async fn primary_keys__test_primary_key_column_type_with_serial_integer() {
     if rails_skipped() {
         return;
