@@ -3,6 +3,7 @@
 
 mod alias;
 mod compose;
+mod merge;
 
 pub use alias::TableAlias;
 pub use compose::{exists, not_exists, select, Correlated, InQuery, Locked};
@@ -19,8 +20,8 @@ use crate::expr::{ByExpr, Cond, IntoCond, IntoExpr, IntoOrder};
 use crate::load::{LoadSet, Preload, Relation};
 use crate::model::{Keyed, Model, Writable};
 use crate::scope::{Opt, Scope, Within};
-use crate::types::{Nullability, SqlType};
-use crate::write::{Changes, ManyRows};
+use crate::types::{Bind, Nullability, SqlType};
+use crate::write::{Changes, ManyRows, PartialRow};
 
 /// The model's columns as select expressions, in `COLUMNS` order.
 pub(crate) fn model_columns<M: Model>() -> Vec<Node> {
@@ -149,6 +150,7 @@ pub(crate) async fn exists_rows<E: Executor>(
 pub struct Query<M, S = M, L = ()> {
     ast: SelectAst,
     loads: L,
+    create_with: Vec<(&'static str, Bind)>,
     _marker: PhantomData<fn() -> (M, S)>,
 }
 
@@ -157,6 +159,7 @@ impl<M, S, L: Clone> Clone for Query<M, S, L> {
         Self {
             ast: self.ast.clone(),
             loads: self.loads.clone(),
+            create_with: self.create_with.clone(),
             _marker: PhantomData,
         }
     }
@@ -258,10 +261,17 @@ impl<M: Model> Query<M, M, ()> {
     /// and what a default scope function receives.
     #[must_use]
     pub fn raw() -> Self {
-        Self {
+        let query = Self {
             ast: SelectAst::new(M::TABLE, model_columns::<M>()),
             loads: (),
+            create_with: Vec::new(),
             _marker: PhantomData,
+        };
+        // A single-table-inheritance subtype keeps its `type` condition even unscoped (D116).
+        if M::STI {
+            M::__sti_scope(query)
+        } else {
+            query
         }
     }
 }
@@ -269,6 +279,19 @@ impl<M: Model> Query<M, M, ()> {
 impl<M: Model> Default for Query<M, M, ()> {
     fn default() -> Self {
         Self::new()
+    }
+}
+
+/// A scope's result as a query over `M` again: a relation scope may join (K1, D121), which
+/// widens its scope type; the owner-only read keeps the rows of `M`.
+#[doc(hidden)]
+#[must_use]
+pub fn requery<M, S>(query: Query<M, S>) -> Query<M> {
+    Query {
+        ast: query.ast,
+        loads: (),
+        create_with: query.create_with,
+        _marker: PhantomData,
     }
 }
 
@@ -286,6 +309,7 @@ impl<M: Model, S, L> Query<M, S, L> {
         Query {
             ast: self.ast,
             loads: self.loads,
+            create_with: self.create_with,
             _marker: PhantomData,
         }
     }
@@ -321,6 +345,7 @@ impl<M: Model, S, L> Query<M, S, L> {
         Query {
             ast: self.ast,
             loads: (),
+            create_with: self.create_with,
             _marker: PhantomData,
         }
     }
@@ -346,6 +371,7 @@ impl<M: Model, S, L> Query<M, S, L> {
         O: IntoOrder<S, I>,
     {
         self.ast.order.clear();
+        self.ast.reordering = true;
         order.into_orders(&mut self.ast.order);
         self
     }
@@ -431,6 +457,7 @@ impl<M: Model, S, L> Query<M, S, L> {
         Query {
             ast: self.ast,
             loads: (preload.into_load(), self.loads),
+            create_with: self.create_with,
             _marker: PhantomData,
         }
     }
@@ -468,13 +495,32 @@ impl<M: Model, S, L> Query<M, S, L> {
         }
     }
 
+    /// Do not answer this query, or the relations it loads, from a query cache, and do not
+    /// remember them (Rails' `skip_query_cache!`). Without a cache it changes nothing.
+    pub fn skip_query_cache(mut self) -> Self {
+        self.ast.skip_cache = true;
+        self
+    }
+
+    /// Whether [`skip_query_cache`](Self::skip_query_cache) was applied (Rails'
+    /// `skip_query_cache_value`).
+    #[must_use]
+    pub const fn skips_query_cache(&self) -> bool {
+        self.ast.skip_cache
+    }
+
     /// The matching rows.
     pub async fn all<E: Executor>(self, db: &E) -> Result<Vec<L::Output>>
     where
         L: LoadSet<M>,
     {
+        let skip = self.ast.skip_cache;
         let models = fetch_models::<M, E>(self.ast, db).await?;
-        let values = self.loads.load(&models, db).await?;
+        let values = if skip {
+            self.loads.load(&models, &crate::exec::Skipping(db)).await?
+        } else {
+            self.loads.load(&models, db).await?
+        };
         Ok(models
             .into_iter()
             .zip(values)
@@ -787,8 +833,20 @@ pub(crate) fn related_query<R: Relation>(key: &R::Key) -> Query<R::Target> {
     Query {
         ast,
         loads: (),
+        create_with: Vec::new(),
         _marker: PhantomData,
     }
+}
+
+/// [`related_query`] for a record in hand: the owner-only parts of the relation's scopes
+/// (limit, offset, group, a scope that takes the owner) apply (K1, D121).
+pub(crate) fn related_query_of<R: Relation>(owner: &R::Source, key: &R::Key) -> Query<R::Target> {
+    let mut query = related_query::<R>(key);
+    if query.ast.pending == Some(crate::load::OWNER_ONLY) {
+        query.ast.pending = None;
+    }
+    crate::load::apply_owner_shape(&mut query.ast, &R::hops());
+    R::owner_scope(query, owner)
 }
 
 /// Something that can be selected: an expression or a tuple of expressions. The
@@ -1030,6 +1088,114 @@ impl<S, T> Select<S, T> {
             0 => Err(Error::NotFound { model: "row" }),
             1 => rows.pop().ok_or(Error::NotFound { model: "row" }),
             _ => Err(Error::MultipleRows { model: "row" }),
+        }
+    }
+}
+
+/// The column values a new row of a query starts with (Rails `scope_for_create`): the
+/// query's equality conditions, then its `create_with` values over them.
+pub struct ScopeForCreate<M> {
+    values: Vec<(&'static str, Bind)>,
+    _model: PhantomData<fn() -> M>,
+}
+
+impl<M: Model> ScopeForCreate<M> {
+    /// Whether the scope pins the column, to NULL or a value.
+    #[must_use]
+    pub fn has<C: crate::model::Column<Model = M>>(&self, _column: C) -> bool {
+        self.values.iter().any(|(name, _)| *name == C::NAME)
+    }
+
+    /// The value the scope gives the column; `None` when it gives none, or NULL.
+    #[must_use]
+    pub fn get<C: crate::model::Column<Model = M>>(&self, _column: C) -> Option<C::Type> {
+        self.values
+            .iter()
+            .find(|(name, _)| *name == C::NAME)
+            .and_then(|(_, bind)| <C::Type as SqlType>::from_bind(bind))
+    }
+
+    /// How many columns the scope pins.
+    #[must_use]
+    pub fn len(&self) -> usize {
+        self.values.len()
+    }
+
+    /// Whether the scope pins nothing.
+    #[must_use]
+    pub fn is_empty(&self) -> bool {
+        self.values.is_empty()
+    }
+}
+
+impl<M: Writable, S> Query<M, S, ()> {
+    /// Values a row created through this query starts with (Rails `create_with`). Calls
+    /// accumulate and a later value for a column replaces an earlier one; they take
+    /// precedence over the query's equality conditions and lose to the values given to
+    /// `create`.
+    #[must_use]
+    pub fn create_with<N: PartialRow<M>>(mut self, defaults: N) -> Self {
+        for (column, bind) in defaults.__partial() {
+            self.create_with.retain(|(name, _)| *name != column);
+            self.create_with.push((column, bind));
+        }
+        self
+    }
+
+    /// Forget every `create_with` value (Rails `create_with(nil)`).
+    #[must_use]
+    pub fn without_create_with(mut self) -> Self {
+        self.create_with.clear();
+        self
+    }
+
+    /// The values a new row of this query starts with (Rails `scope_for_create`).
+    #[must_use]
+    pub fn scope_for_create(&self) -> ScopeForCreate<M> {
+        let mut values = self
+            .ast
+            .filter
+            .clone()
+            .map(crate::write::equalities::<M>)
+            .unwrap_or_default();
+        for (column, bind) in &self.create_with {
+            values.retain(|(name, _)| name != column);
+            values.push((column, bind.clone()));
+        }
+        ScopeForCreate {
+            values,
+            _model: PhantomData,
+        }
+    }
+
+    /// Insert a row: `new`'s values, over the `create_with` values, over the query's
+    /// equality conditions (Rails `relation.create`). Validations and callbacks run.
+    pub async fn create<E, N>(self, new: N, db: &E) -> Result<M>
+    where
+        E: Executor + Suits<M::Write>,
+        N: PartialRow<M>,
+    {
+        let mut given = new.__partial();
+        for (column, bind) in self.scope_for_create().values {
+            if !given.iter().any(|(name, _)| *name == column) {
+                given.push((column, bind));
+            }
+        }
+        crate::write::insert_given::<M, E>(given, db).await
+    }
+}
+
+impl<M: Writable + Keyed, S> Query<M, S, ()> {
+    /// The first matching row, or the row `new` creates through this query; `true` when
+    /// it was created (Rails `first_or_create`, `find_or_create_by`).
+    pub async fn first_or_create<E, N>(self, new: N, db: &E) -> Result<(M, bool)>
+    where
+        E: Executor + Suits<M::Write>,
+        N: PartialRow<M>,
+    {
+        match self.clone().first(db).await? {
+            Some(found) => Ok((found, false)),
+            None => self.create(new, db).await.map(|made| (made, true)),
         }
     }
 }

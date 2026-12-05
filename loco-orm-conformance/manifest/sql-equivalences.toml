@@ -2365,3 +2365,29 @@ reason = "star-vs-columns"
 rails = "SELECT \"authors\" . * FROM \"authors\" WHERE \"authors\" . \"name\" IN ( SELECT \"authors\" . \"name\" FROM \"authors\" WHERE \"authors\" . \"id\" = ? )"
 loco = "SELECT \"authors\" . \"id\" , \"authors\" . \"name\" , \"authors\" . \"author_address_id\" , \"authors\" . \"author_address_extra_id\" , \"authors\" . \"organization_id\" , \"authors\" . \"owned_essay_id\" , \"authors\" . \"published_author_id\" FROM \"authors\" WHERE \"authors\" . \"name\" IN ( SELECT \"authors\" . \"name\" FROM \"authors\" WHERE \"authors\" . \"id\" = ? )"
 
+
+# D118 (R1): relation merging
+
+[[equivalent]]
+test = "relation__merging__test_merge_doesnt_duplicate_same_clauses"
+key = "L142"
+dialect = "all"
+reason = "star-vs-columns"
+rails = 'SELECT "authors" . * FROM "authors" WHERE "authors" . "id" NOT IN ( ? , ? )'
+loco = 'SELECT "authors" . "id" , "authors" . "name" , "authors" . "author_address_id" , "authors" . "author_address_extra_id" , "authors" . "organization_id" , "authors" . "owned_essay_id" , "authors" . "published_author_id" FROM "authors" WHERE "authors" . "id" NOT IN ( ? , ? )'
+
+[[equivalent]]
+test = "relation__merging__test_merge_doesnt_duplicate_same_clauses"
+key = "L142"
+dialect = "all"
+reason = "star-vs-columns"
+rails = 'SELECT "authors" . * FROM "authors" WHERE "authors" . "id" = ? LIMIT ?'
+loco = 'SELECT "authors" . "id" , "authors" . "name" , "authors" . "author_address_id" , "authors" . "author_address_extra_id" , "authors" . "organization_id" , "authors" . "owned_essay_id" , "authors" . "published_author_id" FROM "authors" WHERE "authors" . "id" = ? LIMIT ?'
+
+[[equivalent]]
+test = "relation__merging__test_merge_doesnt_duplicate_same_clauses"
+key = "L160"
+dialect = "all"
+reason = "redundant-parentheses+star-vs-columns"
+rails = 'SELECT "authors" . * FROM "authors" WHERE ( "authors" . "id" IN ( ? ) )'
+loco = 'SELECT "authors" . "id" , "authors" . "name" , "authors" . "author_address_id" , "authors" . "author_address_extra_id" , "authors" . "organization_id" , "authors" . "owned_essay_id" , "authors" . "published_author_id" FROM "authors" WHERE "authors" . "id" IN ( ? )'

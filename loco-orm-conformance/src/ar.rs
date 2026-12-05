@@ -358,6 +358,7 @@ pub mod assoc {
     /// Unit F1: the association fixture models (`src/ar/assoc/f1.rs`).
     pub mod f1;
     pub mod s1;
+    pub mod k1;
     pub mod n1;
     pub mod n2;
 
@@ -371,12 +372,21 @@ pub mod assoc {
     /// Unit I1: the `inverse_of` models (`src/ar/assoc/i1.rs`).
     pub mod i1;
     pub mod w1;
+    pub mod w2;
     /// Unit C1: the collection-proxy models (`src/ar/assoc/c1.rs`).
     pub mod c1;
     /// Unit A2: the autosave models (`src/ar/assoc/a2.rs`).
     pub mod a2;
+    /// Unit Q2: the query-cache models (`src/ar/assoc/q2.rs`).
+    pub mod q2;
+    pub mod y1;
     /// Unit D1: the default-scope models (`src/ar/assoc/d1.rs`).
     pub mod d1;
+    /// Unit R1: the relation-merge models (`src/ar/assoc/r1.rs`).
+    pub mod r1;
+    pub mod j1;
+    /// Unit T2: the single-table-inheritance models (`src/ar/assoc/t2.rs`).
+    pub mod t2;
 
     /// `Company` with the associations of `Firm` / `DependentFirm` (`company.rb`).
     ///

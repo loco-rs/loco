@@ -121,7 +121,7 @@ where
         .map_err(|e| translate(e, Dialect::Postgres))?;
     Ok(rows
         .into_iter()
-        .map(|row| Row(RowInner::Postgres(row)))
+        .map(|row| Row(std::sync::Arc::new(RowInner::Postgres(row))))
         .collect())
 }
 

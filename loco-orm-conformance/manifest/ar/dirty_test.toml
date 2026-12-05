@@ -11,7 +11,8 @@ area = "persistence"
 ruby = "test_attribute_changes"
 class = "DirtyTest"
 kind = "def"
-status = "deferred(dirty-tracking)"
+status = "port"
+decision = "D123"
 tags = ["spec-gap:12.8"]
 
 [[test]]
@@ -76,7 +77,8 @@ area = "persistence"
 ruby = "test_restore_attribute!"
 class = "DirtyTest"
 kind = "def"
-status = "deferred(dirty-tracking)"
+status = "port"
+decision = "D123"
 tags = ["spec-gap:12.8"]
 
 [[test]]
@@ -146,7 +148,8 @@ area = "persistence"
 ruby = "test_integer_zero_to_integer_zero_not_marked_as_changed"
 class = "DirtyTest"
 kind = "def"
-status = "deferred(dirty-tracking)"
+status = "port"
+decision = "D123"
 tags = ["t1e:was:port"]
 
 [[test]]
@@ -176,7 +179,8 @@ area = "persistence"
 ruby = "test_object_should_be_changed_if_any_attribute_is_changed"
 class = "DirtyTest"
 kind = "def"
-status = "deferred(dirty-tracking)"
+status = "port"
+decision = "D123"
 tags = ["t1e:was:port"]
 
 [[test]]
@@ -270,7 +274,8 @@ area = "persistence"
 ruby = "test_reload_should_clear_changed_attributes"
 class = "DirtyTest"
 kind = "def"
-status = "deferred(dirty-tracking)"
+status = "port"
+decision = "D123"
 tags = ["spec-gap:12.8"]
 
 [[test]]
@@ -528,7 +533,8 @@ area = "persistence"
 ruby = "test_saved_change_to_attribute?_returns_whether_a_change_occurred_in_the_last_save"
 class = "DirtyTest"
 kind = "test"
-status = "deferred(dirty-tracking)"
+status = "port"
+decision = "D123"
 tags = ["spec-gap:12.8"]
 
 [[test]]
@@ -538,7 +544,8 @@ area = "persistence"
 ruby = "test_saved_change_to_attribute_returns_the_change_that_occurred_in_the_last_save"
 class = "DirtyTest"
 kind = "test"
-status = "deferred(dirty-tracking)"
+status = "port"
+decision = "D123"
 tags = ["spec-gap:12.8"]
 
 [[test]]
@@ -548,7 +555,8 @@ area = "persistence"
 ruby = "test_attribute_before_last_save_returns_the_original_value_before_saving"
 class = "DirtyTest"
 kind = "test"
-status = "deferred(dirty-tracking)"
+status = "port"
+decision = "D123"
 tags = ["spec-gap:12.8"]
 
 [[test]]
@@ -558,7 +566,8 @@ area = "persistence"
 ruby = "test_saved_changes?_returns_whether_the_last_call_to_save_changed_anything"
 class = "DirtyTest"
 kind = "test"
-status = "deferred(dirty-tracking)"
+status = "port"
+decision = "D123"
 tags = ["spec-gap:12.8"]
 
 [[test]]
@@ -568,7 +577,8 @@ area = "persistence"
 ruby = "test_saved_changes_returns_a_hash_of_all_the_changes_that_occurred"
 class = "DirtyTest"
 kind = "test"
-status = "deferred(dirty-tracking)"
+status = "port"
+decision = "D123"
 tags = ["spec-gap:12.8"]
 
 [[test]]

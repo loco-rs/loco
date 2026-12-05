@@ -239,7 +239,7 @@ area = "querying"
 ruby = "test_missing_merged_with_scope_on_association"
 class = "ActiveRecord::WhereChainTest"
 kind = "def"
-status = "deferred(relation-merge)"
+status = "port"
 tags = ["t1e:was:port"]
 
 [[test]]
@@ -249,7 +249,7 @@ area = "querying"
 ruby = "test_missing_unscoped_merged_with_scope_on_association"
 class = "ActiveRecord::WhereChainTest"
 kind = "def"
-status = "deferred(relation-merge)"
+status = "port"
 tags = ["t1e:was:port"]
 
 [[test]]
@@ -259,7 +259,7 @@ area = "querying"
 ruby = "test_missing_unscoped_merged_joined_with_scope_on_association"
 class = "ActiveRecord::WhereChainTest"
 kind = "def"
-status = "deferred(relation-merge)"
+status = "port"
 tags = ["t1e:was:port"]
 
 [[test]]
@@ -269,7 +269,7 @@ area = "querying"
 ruby = "test_missing_ordered_merged_with_scope_on_association"
 class = "ActiveRecord::WhereChainTest"
 kind = "def"
-status = "deferred(relation-merge)"
+status = "port"
 tags = ["t1e:was:port"]
 
 [[test]]
@@ -279,7 +279,7 @@ area = "querying"
 ruby = "test_missing_ordered_merged_joined_with_scope_on_association"
 class = "ActiveRecord::WhereChainTest"
 kind = "def"
-status = "deferred(relation-merge)"
+status = "port"
 tags = ["t1e:was:port"]
 
 [[test]]

@@ -2,6 +2,7 @@
 
 use loco_orm_conformance::ar::{assoc, Account, Minivan};
 use loco_orm_conformance::models::{Book, Company, NumericData, Post, Topic};
+use loco_orm_conformance::oracle::Dialect as OracleDialect;
 use loco_orm_conformance::prelude::*;
 
 /// `fixtures :companies, :accounts, ...` (`calculations_test.rb:32`).
@@ -1221,4 +1222,120 @@ async fn calculations__test_should_perform_joined_include_when_referencing_inclu
     let (n, sql) = capture(q.select(count_distinct(assoc::Account::id)).one(&tx)).await;
     check("L652", &n);
     check_sql("L652", &sql);
+}
+
+// `skip_query_cache!` (D119): `Account.cache { .. }` is a `Cached` over the transaction and
+// `skip_query_cache!` is `Query::skip_query_cache()`; the statement count is what `capture` saw.
+
+#[tokio::test]
+async fn calculations__test_pluck_with_type_cast_does_not_corrupt_the_query_cache() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let cache = Cached::new(&tx);
+    let written = || {
+        Topic::filter(Topic::id.eq(Id::new(1)))
+            .select(Topic::written_on)
+            .all(&cache)
+    };
+    // `select(:written_on).load`, `pluck(:written_on)`, `select(:written_on).load`: one statement.
+    let (_, sql) = capture(async {
+        let _ = written().await;
+        let _ = written().await;
+        written().await
+    })
+    .await;
+    check("L987", &sql.statements.len());
+}
+
+#[tokio::test]
+async fn calculations__test_calculation_with_query_cache() {
+    // `async_count` runs on a background thread; loco-orm has no deferred load.
+    if known_gap(OracleDialect::Sqlite, "query-cache-async")
+        || known_gap(OracleDialect::Postgres, "query-cache-async")
+    {
+        return;
+    }
+}
+
+#[tokio::test]
+async fn calculations__test_skip_query_cache_for_pluck() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let cache = Cached::new(&tx);
+    let (_, sql) = capture(async {
+        let _ = Account::query().select(Account::credit_limit).all(&cache).await;
+        Account::query().select(Account::credit_limit).all(&cache).await
+    })
+    .await;
+    check("L1725", &sql.statements.len());
+    let skipping = || Account::query().skip_query_cache().select(Account::credit_limit).all(&cache);
+    let (_, sql) = capture(async {
+        let _ = skipping().await;
+        skipping().await
+    })
+    .await;
+    check("L1730", &sql.statements.len());
+}
+
+#[tokio::test]
+async fn calculations__test_skip_query_cache_for_ids() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let cache = Cached::new(&tx);
+    let (_, sql) = capture(async {
+        let _ = Account::query().ids(&cache).await;
+        Account::query().ids(&cache).await
+    })
+    .await;
+    check("L1739", &sql.statements.len());
+    let (_, sql) = capture(async {
+        let _ = Account::query().skip_query_cache().ids(&cache).await;
+        Account::query().skip_query_cache().ids(&cache).await
+    })
+    .await;
+    check("L1744", &sql.statements.len());
+}
+
+#[tokio::test]
+async fn calculations__test_skip_query_cache_for_a_simple_calculation() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let cache = Cached::new(&tx);
+    let (_, sql) = capture(async {
+        let _ = Account::query().select(sum(Account::credit_limit)).all(&cache).await;
+        Account::query().select(sum(Account::credit_limit)).all(&cache).await
+    })
+    .await;
+    check("L1753", &sql.statements.len());
+    let skipping = || Account::query().skip_query_cache().select(sum(Account::credit_limit)).all(&cache);
+    let (_, sql) = capture(async {
+        let _ = skipping().await;
+        skipping().await
+    })
+    .await;
+    check("L1758", &sql.statements.len());
+}
+
+#[tokio::test]
+async fn calculations__test_skip_query_cache_for_a_grouped_calculation() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let cache = Cached::new(&tx);
+    let grouped = |q: Query<Account>| {
+        q.group_by(Account::firm_id)
+            .select((Account::firm_id, sum(Account::credit_limit)))
+            .all(&cache)
+    };
+    let (_, sql) = capture(async {
+        let _ = grouped(Account::query()).await;
+        grouped(Account::query()).await
+    })
+    .await;
+    check("L1767", &sql.statements.len());
+    let (_, sql) = capture(async {
+        let _ = grouped(Account::query().skip_query_cache()).await;
+        grouped(Account::query().skip_query_cache()).await
+    })
+    .await;
+    check("L1772", &sql.statements.len());
 }

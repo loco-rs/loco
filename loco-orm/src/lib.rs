@@ -38,11 +38,11 @@ pub mod upsert;
 pub mod validate;
 pub mod write;
 
-pub use loco_orm_macros::{db_enum, migrations, model};
+pub use loco_orm_macros::{db_enum, migrations, model, sti_enum};
 
 pub use error::{Error, Result};
 pub use exec::{
-    Clock, ConnectOptions, Connection, Db, Dialect, Executor, FixedClock, InTransaction, Primary,
+    CacheHit, CacheStats, Cached, Clock, ConnectOptions, Connection, Db, Dialect, Executor, FixedClock, InTransaction, Primary,
     Replica, Savepoint, StatementEvent, SystemClock, Transact, Transaction,
 };
 pub use expr::{
@@ -53,11 +53,12 @@ pub use insert_select::{InsertColumns, InsertSelect};
 pub use load::{has_inverse, inverse_of, Include, Relation, RelationInfo, RelationOps};
 pub use model::{Column, Draft, Hooks, Keyed, Model, Op, Record, Required, Writable};
 pub use query::{
-    exists, not_exists, select, Clause, Correlated, Grouped, InQuery, Locked, Page, Query, Select,
+    exists, not_exists, select, Clause, Correlated, Grouped, InQuery, Locked, Page, Query, ScopeForCreate, Select,
     Unscope,
 };
 pub use types::{Date, Decimal, Id, Json, NaiveDateTime, Time, Timestamp, Uuid, Value};
 pub use upsert::{excluded, Bulk, Single, Upsert, UpsertOn};
+pub use write::dirty::{AttributeChange, ColumnRef, Saved};
 pub use write::{InsertMany, ManyRows, NewRow, OneRow};
 
 /// Everything application code normally needs.
@@ -65,7 +66,7 @@ pub mod prelude {
     pub use crate::alias;
     pub use crate::error::{Error, Result};
     pub use crate::exec::{
-        Connection, Db, Dialect, Executor, InTransaction, Primary, Replica, Savepoint, Transact,
+        CacheHit, CacheStats, Cached, Connection, Db, Dialect, Executor, InTransaction, Primary, Replica, Savepoint, Transact,
         Transaction,
     };
     pub use crate::expr::{
@@ -80,7 +81,7 @@ pub mod prelude {
     pub use crate::query::{Clause, Page, Query};
     pub use crate::write::{Dependent, Loaded, Destroy, Graph, NestedMany};
     pub use crate::types::{Date, Decimal, Id, Json, NaiveDateTime, Time, Timestamp, Uuid};
-    pub use loco_orm_macros::{db_enum, model};
+    pub use loco_orm_macros::{db_enum, model, sti_enum};
 }
 
 /// Support for the code `#[model]` and `#[db_enum]` generate. Not a public API.
@@ -95,22 +96,22 @@ pub mod __private {
     };
     pub use crate::load::{
         check_single, check_through, check_through_morph, counter_column, default_hop_scope, hops_of, load_by_keys,
-        morph_hop, morph_source_hop, scope_last, check_inverse, Inverse, InverseOf, NoInverse, Reached, Seeded, Cardinality, Habtm, Here, Hop, HopScope, Include, KeyField, Load, LoadSet,
+        morph_hop, morph_source_hop, scope_last, owner_only_last, check_inverse, Inverse, InverseOf, NoInverse, Reached, Seeded, Cardinality, Habtm, Here, Hop, HopScope, Include, KeyField, Load, LoadSet,
         Many, One, OptionalOne, Preload, Relation, SameSet, SingleCard, There, With,
     };
     pub use crate::model::{
         Column, ColumnInfo, Draft, FoundRow, Hooks, Keyed, Model, Morph, MorphTo, Op, Writable,
     };
-    pub use crate::query::{Query, Shaped};
+    pub use crate::query::{requery, Query, Shaped};
     pub use crate::scope::{End, ScopeKey, Within, H, Q0, Q1, Q2, Q3};
     pub use crate::types::{
-        decode_nullable, decode_required, Bind, DbEnum, LogicalType, NotNull, Nullability,
+        decode_nullable, decode_required, named_nullable, named_required, Bind, DbEnum, LogicalType, NotNull, Nullability,
         Nullable, SqlType,
     };
     pub use crate::upsert::{Bulk, Single, Upsert};
     pub use crate::validate::{ValidationContext, CONTEXT};
     pub use crate::write::{
-        Assoc, Belongs, BelongsToOf, Built, Destroy, Graph, Has, IntoChild, Kid, Kids, Parent, Pending, HasManyOf, HasOneOf, Joined, Owns, PartialRow, remove_keyed_rows, remove_unkeyed_rows, retarget_keyed_row, retarget_unkeyed_row, ThroughJoin, ThroughManyOf, ThroughOneOf, count_parent, insert, insert_only, run_dependent, run_dependent_habtm, run_dependent_through, touch_parent, validate_new, validate_new_with, unique_taken, SKIP_VALIDATION, Changes, Dependent, InsertMany, ManyRows, NewRow, OneRow, Set, Loaded,
+        Assoc, Belongs, BelongsToOf, Built, Destroy, Graph, Has, IntoChild, Kid, Kids, Parent, Pending, HasManyOf, HasOneOf, Joined, Owns, PartialRow, remove_keyed_rows, remove_unkeyed_rows, retarget_keyed_row, retarget_unkeyed_row, ThroughJoin, ThroughManyOf, ThroughOneOf, count_parent, insert, insert_only, run_dependent, run_dependent_habtm, run_dependent_through, touch_parent, validate_new, validate_new_with, unique_taken, SKIP_VALIDATION, Changes, Dependent, InsertMany, ManyRows, NewRow, OneRow, Set, Loaded, insert_saved,
         Unset,
     };
     pub use std::future::Future;

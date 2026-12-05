@@ -47,6 +47,7 @@ querying	test/cases/explain_test.rb
 querying	test/cases/finder_respond_to_test.rb
 querying	test/cases/finder_test.rb
 associations	test/cases/habtm_destroy_order_test.rb
+persistence	test/cases/inheritance_test.rb
 persistence	test/cases/insert_all_test.rb
 migrations	test/cases/invertible_migration_test.rb
 persistence	test/cases/locking_test.rb

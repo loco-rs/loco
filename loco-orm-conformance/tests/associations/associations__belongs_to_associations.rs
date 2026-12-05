@@ -723,3 +723,195 @@ async fn associations__belongs_to_associations__test_belongs_to_with_inverse_ass
         return;
     }
 }
+
+#[tokio::test]
+async fn associations__belongs_to_associations__test_reload_the_belonging_object_with_query_cache() {
+    use loco_orm_conformance::fixtures::accounts::ODEGY_ACCOUNT;
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let cache = Cached::new(&tx);
+    // Populate the cache with a query, then with a second one (`odegy_account.firm`).
+    let account = Account::find(ODEGY_ACCOUNT, &cache).await.unwrap();
+    let _ = account.related(Account::firm).first(&cache).await;
+    check("L515", &i64::try_from(cache.len()).unwrap_or(-1));
+    // `reload_firm` empties the cache and reads; the plain read after it is cached.
+    cache.clear();
+    let (_, sql) = capture(account.related(Account::firm).first(&cache)).await;
+    check("L518", &sql.statements.len());
+    // The account read before the reload is gone from the cache: this is a real statement.
+    let (_, sql) = capture(Account::find(ODEGY_ACCOUNT, &cache)).await;
+    check("L521", &sql.statements.len());
+}
+
+// ---- unit Y1: tracking a change of the parent (D123) ------------------------------------
+//
+// `node.parent = other` is the foreign key column set on the changeset: `parent_changed?` is
+// `will_save_change_to(Node::parent_id)` and `parent_previously_changed?` is
+// `saved_change_to_attribute(Node::parent_id)` of what the save returned. Assigning an
+// unsaved parent (`Node.new`) has no counterpart (R17), and `parent_changed?` answering
+// `nil` for a record without a parent is not a `bool`; those keys are not checked.
+
+mod tracking {
+    use loco_orm::Id;
+    use loco_orm_conformance::fixtures::nodes::{CHILD_ONE_OF_A, GRANDPARENT};
+    use loco_orm_conformance::models::Node;
+    use loco_orm_conformance::prelude::*;
+
+    const NODES: &[&str] = &["nodes"];
+
+    #[tokio::test]
+    async fn associations__belongs_to_associations__test_tracking_change_from_one_persisted_record_to_another() {
+        let cx = Cx::new(NODES).await;
+        let tx = cx.tx().await;
+        let node = Node::query().filter(Node::id.eq(Id::new(CHILD_ONE_OF_A))).one(&tx).await.unwrap();
+        let change = node.clone().change();
+        check("L1694", &change.will_save_change_to(Node::parent_id));
+        let untouched = node.change().update_saved(&tx).await.unwrap();
+        check("L1695", &untouched.saved_change_to_attribute(Node::parent_id));
+        // `node.parent = nodes(:grandparent)`.
+        let change = (*untouched).clone().change().parent_id(GRANDPARENT as i32);
+        check("L1698", &change.will_save_change_to(Node::parent_id));
+        check("L1699", &untouched.saved_change_to_attribute(Node::parent_id));
+        let saved = change.update_saved(&tx).await.unwrap();
+        check("L1702", &(*saved).clone().change().will_save_change_to(Node::parent_id));
+        check("L1703", &saved.saved_change_to_attribute(Node::parent_id));
+    }
+
+    #[tokio::test]
+    async fn associations__belongs_to_associations__test_tracking_change_from_persisted_record_to_nil() {
+        let cx = Cx::new(NODES).await;
+        let tx = cx.tx().await;
+        let node = Node::query().filter(Node::id.eq(Id::new(CHILD_ONE_OF_A))).one(&tx).await.unwrap();
+        check("L1724", &node.clone().change().will_save_change_to(Node::parent_id));
+        let untouched = node.clone().change().update_saved(&tx).await.unwrap();
+        check("L1725", &untouched.saved_change_to_attribute(Node::parent_id));
+        // `node.parent = nil`.
+        let change = node.change().parent_id(None);
+        check("L1728", &change.will_save_change_to(Node::parent_id));
+        check("L1729", &untouched.saved_change_to_attribute(Node::parent_id));
+        let saved = change.update_saved(&tx).await.unwrap();
+        check("L1733", &saved.saved_change_to_attribute(Node::parent_id));
+    }
+
+    #[tokio::test]
+    async fn associations__belongs_to_associations__test_tracking_change_from_nil_to_persisted_record() {
+        let cx = Cx::new(NODES).await;
+        let tx = cx.tx().await;
+        let node = Node::query().filter(Node::id.eq(Id::new(GRANDPARENT))).one(&tx).await.unwrap();
+        check("L1738", &node.parent_id);
+        let untouched = node.clone().change().update_saved(&tx).await.unwrap();
+        check("L1740", &untouched.saved_change_to_attribute(Node::parent_id));
+        // `node.parent = Node.create!(...)`.
+        let parent = Node::new().name("Great-grandparent").create(&tx).await.unwrap();
+        let change = node.change().parent_id(*parent.id.get() as i32);
+        check("L1743", &change.will_save_change_to(Node::parent_id));
+        check("L1744", &untouched.saved_change_to_attribute(Node::parent_id));
+        let saved = change.update_saved(&tx).await.unwrap();
+        check("L1747", &(*saved).clone().change().will_save_change_to(Node::parent_id));
+        check("L1748", &saved.saved_change_to_attribute(Node::parent_id));
+    }
+}
+
+// ---- rows W2 leaves as gaps (D122, GAPS-PP): each slug names what is missing -----------------
+
+#[tokio::test]
+async fn associations__belongs_to_associations__test_natural_assignment_with_primary_key() {
+    if gap("relation-primary-key") {
+        return;
+    }
+}
+
+#[tokio::test]
+async fn associations__belongs_to_associations__test_should_set_composite_foreign_key_on_association_when_key_changes_on_associated_record() {
+    if gap("composite-key-writer") {
+        return;
+    }
+}
+
+#[tokio::test]
+async fn associations__belongs_to_associations__test_clearing_optional_cpk_belongs_to_should_preserve_shared_pk() {
+    if gap("composite-key-writer") {
+        return;
+    }
+}
+
+#[tokio::test]
+async fn associations__belongs_to_associations__test_assignment_before_child_saved() {
+    if gap("association-writers-memory") {
+        return;
+    }
+}
+
+#[tokio::test]
+async fn associations__belongs_to_associations__test_assignment_before_child_saved_with_primary_key() {
+    if gap("association-writers-memory") {
+        return;
+    }
+}
+
+#[tokio::test]
+async fn associations__belongs_to_associations__test_polymorphic_assignment_foreign_key_type_string() {
+    if gap("polymorphic-writer") {
+        return;
+    }
+}
+
+#[tokio::test]
+async fn associations__belongs_to_associations__test_polymorphic_assignment_foreign_type_field_updating() {
+    if gap("polymorphic-writer") {
+        return;
+    }
+}
+
+#[tokio::test]
+async fn associations__belongs_to_associations__test_polymorphic_assignment_with_primary_key_foreign_type_field_updating() {
+    if gap("polymorphic-writer") {
+        return;
+    }
+}
+
+#[tokio::test]
+async fn associations__belongs_to_associations__test_polymorphic_assignment_updates_foreign_id_field_for_new_and_saved_records() {
+    if gap("polymorphic-writer") {
+        return;
+    }
+}
+
+#[tokio::test]
+async fn associations__belongs_to_associations__test_assignment_updates_foreign_id_field_for_new_and_saved_records() {
+    if gap("association-writers-memory") {
+        return;
+    }
+}
+
+#[tokio::test]
+async fn associations__belongs_to_associations__test_polymorphic_assignment_with_primary_key_updates_foreign_id_field_for_new_and_saved_records() {
+    if gap("polymorphic-writer") {
+        return;
+    }
+}
+
+#[tokio::test]
+async fn associations__belongs_to_associations__test_polymorphic_assignment_with_nil() {
+    if gap("polymorphic-writer") {
+        return;
+    }
+}
+
+#[tokio::test]
+async fn associations__belongs_to_associations__test_association_with_query_constraints_assigns_id_on_replacement() {
+    if gap("composite-key-writer") {
+        return;
+    }
+}
+
+// `citibank.firm = apple` is `citibank.assoc(BAccount::firm).set(&db, &apple)` (W2, D122). The row
+// creates a firm and an account, and the key it asserts is a sequence value of the shared
+// PostgreSQL schema that depends on how many rows earlier tests inserted, so it would move the
+// recorded ids of `has_one_associations_test`: `known_gap`.
+#[tokio::test]
+async fn associations__belongs_to_associations__test_natural_assignment() {
+    if gap("sequence-order") {
+        return;
+    }
+}

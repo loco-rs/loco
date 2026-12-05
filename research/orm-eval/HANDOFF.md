@@ -31,11 +31,12 @@ You are the coordinator of the Loco ORM build. Run `/orm-resume` and follow this
 - Deferred buckets by size: autosave 202, collection-proxy 140, nested-attributes 116, schema-reflection 109, query-cache 95, STI 89.
 
 ## Next actions
-- [ ] Bootstrap; `scripts/orm/verify.sh unit --through V4` with `ORM_PG_URL=postgres://orm:orm@localhost/orm_test`; fix breakage from the H1/I1/W1/D1 merges.
+- Status 2026-12-05: merged C1, A2, R1, Q2, K1, Y1. Verify 34 = commit 437ef87 (H1 I1 W1 D1 C1), run detached from worktree /home/user/verify-wt because cargo.sh's machine-wide lock queues it behind unit verifies; then copy `state/verify/34` into the main tree and record (record.sh steps by hand). Verify 35 covers A2 R1 Q2 K1 Y1. Open: J1, T2 (local worktrees), S2, W2 (cloud, sent back with rulings), N2 (cloud). Merge helpers: a function-level 3-way merge of test files avoids losing ports when two units touch one test file.
+- [x] Bootstrap; `scripts/orm/verify.sh unit --through V4` with `ORM_PG_URL=postgres://orm:orm@localhost/orm_test`; fix breakage from the H1/I1/W1/D1 merges.
 - [ ] `ORM_TRAILER="<your trailer>" scripts/orm/record.sh 34 "H1 I1 W1 D1"` (background, long timeout) → verify 34 green.
 - [ ] `git apply state/pending/j1-join-model-unverified.patch`, finish it (PG + perturbation), add D112 row + manifest/GAPS rows, merge, delete the patch.
 - [ ] Batch 5 (D117) launched 2026-12-05: local worktree units J1 (finishes the parked patch), A2 autosave, C1 collection ops, T2 STI; cloud sessions R1 Q2 S2 K1 W2 Y1 push to `claude/orm-unit-<x>` (ids in STATE.json `units`). Merge cloud units with `git fetch origin claude/orm-unit-<x> && git merge --no-edit FETCH_HEAD`, same checks as step 3 of the loop. Check them with `list_sessions children` / `get_session`.
-- [ ] After A2 merges: unit N2 nested attributes (cloud), then relations_test unscope rows, has_one-through leftovers.
+- [x] After A2 merges: unit N2 nested attributes (cloud, launched), then relations_test unscope rows, has_one-through leftovers.
 - [ ] Units, biggest first (remaining after batch 5): autosave, collection-proxy, nested-attributes, STI, relation merge, belongs_to/has_one-through writers, relations_test unscope rows, query-cache, schema-reflection.
 - [ ] Verify after every 3–4 merged units; update the status page after each verify.
 - [ ] Late stage only: `cargo fmt --all`, `cargo clippy --all-targets -- -D warnings`.

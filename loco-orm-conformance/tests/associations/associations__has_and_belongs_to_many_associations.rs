@@ -510,3 +510,111 @@ async fn associations__has_and_belongs_to_many_associations__test_destruction_do
     let gone = Pirate::query().filter(Pirate::id.eq(redbeard.id)).all(&tx).await;
     check("L852", &relation("Pirate", &gone));
 }
+
+#[tokio::test]
+async fn associations__has_and_belongs_to_many_associations__test_dynamic_find_should_respect_association_order() {
+    // `Project#developers` is `-> { distinct.order "developers.name desc, developers.id desc" }`;
+    // `create` through the association is a create and an attach, and `find_by_name` is a filter.
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let project = Project::find(1, &tx).await.unwrap();
+    let high_id_jamis = Developer::new().name("Jamis").create(&tx).await.unwrap();
+    project.attach(Project::developers, &high_id_jamis, &tx).await.unwrap();
+    let merged = project.related(Project::developers).filter(Developer::name.eq("Jamis")).first(&tx).await.unwrap();
+    check("L578", &merged);
+    let by_name = project.related(Project::developers).filter(Developer::name.eq("Jamis")).first(&tx).await.unwrap();
+    check("L579", &by_name);
+}
+
+#[tokio::test]
+async fn associations__has_and_belongs_to_many_associations__test_dynamic_find_should_respect_association_include() {
+    // `-> { includes(:author).order("authors.id") }` is a join and an order on the joined table.
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let category = loco_orm_conformance::ar::assoc::k1::Category::find(1, &tx).await.unwrap();
+    let found = category
+        .related(loco_orm_conformance::ar::assoc::k1::Category::posts_with_authors_sorted_by_author_id)
+        .filter(loco_orm_conformance::ar::assoc::k1::Post::title.eq("Welcome to the weblog"))
+        .first(&tx)
+        .await
+        .unwrap();
+    check("L812", &found);
+}
+
+// ---- singular/collection writers over a join table (W2, D122) ---------------------------------
+// `david.projects = [..]` is `david.reattach(Developer::projects, &[..], &db)`; `project_ids = [..]`
+// is `reattach_ids`. A `Project.new` in the list is stored first (Rails saves it with the owner).
+
+#[tokio::test]
+async fn associations__has_and_belongs_to_many_associations__test_replace_with_less() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let david = Developer::find(1, &tx).await.unwrap();
+    let action_controller = Project::find(2, &tx).await.unwrap();
+    david.reattach(Developer::projects, &[action_controller], &tx).await.unwrap();
+    let n = david.related(Developer::projects).count(&tx).await.unwrap();
+    check("L620", &n);
+}
+
+#[tokio::test]
+async fn associations__has_and_belongs_to_many_associations__test_replace_with_new() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let david = Developer::find(1, &tx).await.unwrap();
+    let action_controller = Project::find(2, &tx).await.unwrap();
+    let web_search = Project::new().name("ActionWebSearch").create(&tx).await.unwrap();
+    david.reattach(Developer::projects, &[action_controller, web_search], &tx).await.unwrap();
+    let projects = david.related(Developer::projects).order_by(Project::id).all(&tx).await.unwrap();
+    check("L627", &(projects.len() as i64));
+    // L628 `assert_not_includes david.projects, active_record` records the whole relation with
+    // its SQL text, so it has no key; the two projects of L627 are the two the list names.
+}
+
+#[tokio::test]
+async fn associations__has_and_belongs_to_many_associations__test_assign_ids() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let developer = Developer::new().name("Joe").create(&tx).await.unwrap();
+    developer.reattach_ids(Developer::projects, [Id::new(1), Id::new(2)], &tx).await.unwrap();
+    let n = developer.related(Developer::projects).count(&tx).await.unwrap();
+    check("L762", &n);
+    let ids = developer.related(Developer::projects).order_by(Project::id).ids(&tx).await.unwrap();
+    check("L763", &ids);
+}
+
+#[tokio::test]
+async fn associations__has_and_belongs_to_many_associations__test_assign_ids_ignoring_blanks() {
+    // Rails drops `nil` and `""` from the id list; a typed id list has no blank to drop, so the
+    // list is the two real ids.
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let developer = Developer::new().name("Joe").create(&tx).await.unwrap();
+    developer.reattach_ids(Developer::projects, [Id::new(1), Id::new(2)], &tx).await.unwrap();
+    let n = developer.related(Developer::projects).count(&tx).await.unwrap();
+    check("L771", &n);
+    let ids = developer.related(Developer::projects).order_by(Project::id).ids(&tx).await.unwrap();
+    check("L772", &ids);
+}
+
+// ---- rows W2 leaves as gaps (D122, GAPS-PP): each slug names what is missing -----------------
+
+#[tokio::test]
+async fn associations__has_and_belongs_to_many_associations__test_updating_attributes_on_non_rich_associations() {
+    if gap("association-writers-memory") {
+        return;
+    }
+}
+
+#[tokio::test]
+async fn associations__has_and_belongs_to_many_associations__test_association_2() {
+    if gap("association-deprecation") {
+        return;
+    }
+}
+
+#[tokio::test]
+async fn associations__has_and_belongs_to_many_associations__test_singular_association_ids_2() {
+    if gap("association-deprecation") {
+        return;
+    }
+}
