@@ -12,7 +12,7 @@ mod asynchronous_queries {}
 /// `batches_test.rb`: 110 manifest rows, 27 `port`.
 mod batches;
 /// `bind_parameter_test.rb`: 17 manifest rows, 2 `port`.
-mod bind_parameter {}
+mod bind_parameter;
 /// `calculations_test.rb`: 236 manifest rows, 168 `port`.
 mod calculations;
 /// `column_alias_test.rb`: 1 manifest rows, 0 `port`.
@@ -22,7 +22,7 @@ mod excluding {}
 /// `explain_test.rb`: 14 manifest rows, 11 `port`.
 mod explain {}
 /// `explain_subscriber_test.rb`: 8 manifest rows, 0 `port`.
-mod explain_subscriber {}
+mod explain_subscriber;
 /// `finder_test.rb`: 278 manifest rows, 166 `port`.
 mod finder;
 /// `finder_respond_to_test.rb`: 9 manifest rows, 0 `port`.

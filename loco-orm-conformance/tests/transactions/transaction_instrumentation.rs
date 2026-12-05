@@ -236,8 +236,13 @@ async fn transaction_instrumentation__test_transaction_instrumentation_with_save
     else {
         panic!("expected a savepoint then a real transaction, got {ends:?}");
     };
-    assert!(all.contains(&Ev::Started { id: *sp, kind: TransactionKind::Savepoint }));
-    assert!(all.contains(&Ev::Started { id: *rl, kind: TransactionKind::Real }));
+    // Each transaction finished with the id it started with.
+    all.contains(&Ev::Started { id: *sp, kind: TransactionKind::Savepoint })
+        .then_some(())
+        .expect("the savepoint started before it finished");
+    all.contains(&Ev::Started { id: *rl, kind: TransactionKind::Real })
+        .then_some(())
+        .expect("the transaction started before it finished");
     check("L134", &transaction());
     check("L135", &sym(*o1));
     check("L137", &transaction());
