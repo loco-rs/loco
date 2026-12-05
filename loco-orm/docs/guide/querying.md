@@ -2532,3 +2532,30 @@ let cat: Cat = rex.becomes_as()?;                            // kind = 'Cat' (be
 A discriminator the family does not know is `Error::Decode`, not a panic; `Dog::query()` never
 selects it. The tested version is `guide_sti` in `loco-orm/tests/t2_features.rs`.
 
+## 63. Collection writes and many-to-many
+
+`has_and_belongs_to_many` has no join model, so its writer proxy writes the join table by column.
+`dev.assoc(Dev::projects)` is the same proxy shape as `has_many … through`:
+
+```rust,ignore
+let projects = dev.assoc(Dev::projects);
+projects.push(db, &a).await?;                         // dev.projects << a
+projects.create(db, Project::new().name("c")).await?; // the target, then its join row
+projects.replace(db, &[b.clone()]).await?;            // dev.projects = [b]
+projects.set_ids(db, [a.id, b.id]).await?;            // dev.project_ids = [..]
+projects.clear(db).await?;                            // join rows go, the projects stay
+```
+
+A through link's scope is written on the join row (`club.assoc(Club::favorites).push(db, &m)`
+inserts `favorite = true` when `favorites` goes through `-> { where(favorite: true) }`), and
+`create_with` / `push_with` take the join row's other attributes explicitly:
+
+```rust,ignore
+club.assoc(Club::members)
+    .create_with(db, Member::new().name("Cy"), Membership::new().note("founder"))
+    .await?;
+```
+
+`replace` links a target listed twice twice and adds only the missing links. `clear` and
+`delete_all` on a `has_many` whose child keeps a counter cache move the owner's counter. The
+tested version is `guide_example` in `loco-orm/tests/c2_features.rs`.

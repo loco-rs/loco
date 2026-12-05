@@ -31,13 +31,76 @@ pub struct Project {
     pub name: String,
 }
 
-const SQLITE_DDL: [&str; 3] = [
+#[model(table = "c2f_clubs")]
+#[has_many(memberships: Membership, foreign_key = club_id)]
+#[has_many(
+    favorite_memberships: Membership,
+    foreign_key = club_id,
+    scope = |q| q.filter(Membership::favorite.eq(true))
+)]
+#[has_many(favorites: Member, through = favorite_memberships, source = member)]
+#[has_many(members: Member, through = memberships, source = member)]
+pub struct Club {
+    pub id: Id<Club>,
+    pub name: String,
+}
+
+#[model(table = "c2f_members")]
+pub struct Member {
+    pub id: Id<Member>,
+    pub name: String,
+}
+
+#[model(table = "c2f_memberships")]
+#[belongs_to(club: Club)]
+#[belongs_to(member: Member)]
+pub struct Membership {
+    pub id: Id<Membership>,
+    pub club_id: Id<Club>,
+    pub member_id: Id<Member>,
+    #[column(default)]
+    pub favorite: bool,
+    #[column(default)]
+    pub note: Option<String>,
+}
+
+#[model(table = "c2f_topics")]
+#[has_many(replies: Reply, foreign_key = topic_id)]
+pub struct Topic {
+    pub id: Id<Topic>,
+    #[column(default)]
+    pub replies_count: i32,
+}
+
+#[model(table = "c2f_replies")]
+#[belongs_to(topic: Topic, counter_cache = replies_count)]
+pub struct Reply {
+    pub id: Id<Reply>,
+    pub topic_id: Option<Id<Topic>>,
+}
+
+const SQLITE_DDL: [&str; 8] = [
+    "CREATE TABLE c2f_clubs (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL)",
+    "CREATE TABLE c2f_members (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL)",
+    "CREATE TABLE c2f_memberships (id INTEGER PRIMARY KEY AUTOINCREMENT, club_id INTEGER NOT NULL, member_id INTEGER NOT NULL, favorite BOOLEAN NOT NULL DEFAULT 0, note TEXT)",
+    "CREATE TABLE c2f_topics (id INTEGER PRIMARY KEY AUTOINCREMENT, replies_count INTEGER NOT NULL DEFAULT 0)",
+    "CREATE TABLE c2f_replies (id INTEGER PRIMARY KEY AUTOINCREMENT, topic_id INTEGER)",
     "CREATE TABLE c2f_devs (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL)",
     "CREATE TABLE c2f_projects (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL)",
     "CREATE TABLE c2f_devs_projects (dev_id INTEGER NOT NULL, project_id INTEGER NOT NULL)",
 ];
 
-const POSTGRES_DDL: [&str; 6] = [
+const POSTGRES_DDL: [&str; 16] = [
+    "DROP TABLE IF EXISTS c2f_replies",
+    "DROP TABLE IF EXISTS c2f_topics",
+    "DROP TABLE IF EXISTS c2f_memberships",
+    "DROP TABLE IF EXISTS c2f_members",
+    "DROP TABLE IF EXISTS c2f_clubs",
+    "CREATE TABLE c2f_clubs (id bigserial PRIMARY KEY, name text NOT NULL)",
+    "CREATE TABLE c2f_members (id bigserial PRIMARY KEY, name text NOT NULL)",
+    "CREATE TABLE c2f_memberships (id bigserial PRIMARY KEY, club_id bigint NOT NULL, member_id bigint NOT NULL, favorite boolean NOT NULL DEFAULT false, note text)",
+    "CREATE TABLE c2f_topics (id bigserial PRIMARY KEY, replies_count integer NOT NULL DEFAULT 0)",
+    "CREATE TABLE c2f_replies (id bigserial PRIMARY KEY, topic_id bigint)",
     "DROP TABLE IF EXISTS c2f_devs_projects",
     "DROP TABLE IF EXISTS c2f_projects",
     "DROP TABLE IF EXISTS c2f_devs",
@@ -150,7 +213,58 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
     assert_eq!(bob.assoc(Dev::projects).count(db).await?, 1);
     assert_eq!(Project::query().count(db).await?, 4);
     assert_eq!(bob.assoc(Dev::projects).destroy_all(db).await?, 1);
+    through_and_counters(db).await?;
     guide_example(db).await
+}
+
+async fn through_and_counters(db: &Db) -> Result<()> {
+    let seen = Seen::on(db);
+    let club = Club::new().name("Rails").create(db).await?;
+    let (ann, bob) = (
+        Member::new().name("Ann").create(db).await?,
+        Member::new().name("Bob").create(db).await?,
+    );
+
+    // A through link's scope (`favorite: true`) is written on the join row it creates.
+    seen.take();
+    club.assoc(Club::favorites).push(db, &ann).await?;
+    assert_eq!(
+        seen.take(),
+        ["INSERT INTO \"c2f_memberships\" (\"club_id\", \"member_id\", \"favorite\") VALUES (?, ?, ?)"]
+    );
+    assert!(club.related(Club::favorites).exists(db).await?);
+    // `create_with` / `push_with` write attributes of the join row explicitly.
+    let made = club
+        .assoc(Club::members)
+        .create_with(db, Member::new().name("Cy"), Membership::new().note("founder"))
+        .await?;
+    let join = club.related(Club::memberships).order_by(Membership::id.desc()).first(db).await?.unwrap();
+    assert_eq!((join.member_id, join.note.as_deref()), (made.id, Some("founder")));
+    club.assoc(Club::members).push_with(db, &bob, Membership::new().note("guest")).await?;
+    assert_eq!(club.related(Club::members).count(db).await?, 3);
+
+    // A target listed twice is linked twice; `replace` adds only the missing links.
+    let members = club.assoc(Club::members);
+    members.clear(db).await?;
+    members.replace(db, &[ann.clone()]).await?;
+    members.replace(db, &[ann.clone(), ann.clone()]).await?;
+    assert_eq!(members.count(db).await?, 2);
+    members.replace(db, &[bob.clone()]).await?;
+    assert_eq!(members.ids(db).await?, vec![bob.id]);
+    members.destroy_all(db).await?;
+    assert!(members.is_empty(db).await?);
+
+    // `clear` / `delete_all` keep the owner's counter cache.
+    let topic = Topic::new().create(db).await?;
+    let replies = topic.assoc(Topic::replies);
+    for _ in 0..3 {
+        replies.create(db, Reply::new()).await?;
+    }
+    assert_eq!(topic.reload(db).await?.replies_count, 3);
+    assert_eq!(replies.clear(db).await?, 3);
+    assert_eq!(topic.reload(db).await?.replies_count, 0);
+    assert_eq!(Reply::query().count(db).await?, 3, "an unmarked has_many nullifies the key");
+    Ok(())
 }
 
 async fn guide_example(db: &Db) -> Result<()> {

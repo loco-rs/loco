@@ -1240,6 +1240,19 @@ The `has_many` and `has_many … through` proxies (`HasManyOf`, `ThroughManyOf`)
 `remove`); no proxy holds or fills one. `Query::find_each` / `find_in_batches` walk the key
 in batches. `Dependent` is in the prelude.
 
+### 5.2.4 Collection writes and `has_and_belongs_to_many` (D128)
+
+`record.assoc(Rel)` on a `has_and_belongs_to_many` answers `HabtmOf` (reads as the other proxies):
+`push`, `push_all` (`<<`, `concat`), `create` (the target, then its join row; the relation's
+equality scope fills columns the shape leaves out), `delete`, `destroy`, `delete_all_of`,
+`clear` / `destroy_all` (join rows only, never the targets), `replace`, `set_ids`
+(`NotFound` when an id is missing), `first_or_create`. `replace` links a target listed twice
+twice and adds only the missing links. The through proxy gains `push_with` / `create_with`
+(attributes of the join row, `people.where(readers: { skimmer: true }).create`) and
+`destroy_all`; a through link's scope equalities (`favorite_memberships: -> { where(favorite:
+true) }`) are written on every join row it creates. `has_many` `clear` / `delete_all` move the
+owner's counter cache (`COUNTS` children go one row at a time).
+
 ### 5.3 Preloading and typed loaded state
 
 `with(relation)` loads a relation for every row of the result with **one extra
