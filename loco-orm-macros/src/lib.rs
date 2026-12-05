@@ -3235,6 +3235,12 @@ impl<'a> Generator<'a> {
         }
         let update_all = self.writable.then(|| {
             quote! {
+                impl ::core::convert::From<#changes<#p::ManyRows>> for #p::Changes<#model, #p::ManyRows> {
+                    fn from(changes: #changes<#p::ManyRows>) -> Self {
+                        changes.0
+                    }
+                }
+
                 impl #changes<#p::ManyRows> {
                     /// One `UPDATE … WHERE`; returns the number of rows written.
                     pub async fn update_all<E>(self, db: &E) -> #p::Result<u64>

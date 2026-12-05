@@ -768,6 +768,93 @@ where
     db.__execute(statement).await
 }
 
+/// Make `keys` exactly the targets linked to `source` through a habtm relation: the join rows
+/// of the targets that left are deleted in one statement, one row is inserted per new target.
+pub(crate) async fn reattach_join<R, E>(
+    source: &R::Source,
+    keys: Vec<<R::Target as Keyed>::Key>,
+    db: &E,
+) -> Result<()>
+where
+    R: crate::load::Habtm,
+    R::Source: Keyed,
+    R::Target: Keyed,
+    E: Executor,
+{
+    async fn run<R, E>(
+        source: &R::Source,
+        keys: &[<R::Target as Keyed>::Key],
+        db: &E,
+    ) -> Result<()>
+    where
+        R: crate::load::Habtm,
+        R::Source: Keyed,
+        R::Target: Keyed,
+        E: Executor,
+    {
+        let hops = R::hops();
+        let [to_join, to_target] = hops.as_slice() else {
+            return Err(Error::Unsupported {
+                feature: "`reattach` on a relation that is not `has_and_belongs_to_many`",
+                dialect: db.dialect(),
+            });
+        };
+        let Some(owner) = R::source_key(source) else {
+            return Ok(());
+        };
+        let linked = crate::query::related_query::<R>(&owner).ids(db).await?;
+        let gone: Vec<Node> = linked
+            .iter()
+            .filter(|k| !keys.contains(k))
+            .map(|k| Node::Bind(k.to_bind()))
+            .collect();
+        if !gone.is_empty() {
+            let filter = Node::column(to_join.to_table, to_join.to_col)
+                .binary(BinOp::Eq, Node::Bind(owner.to_bind()))
+                .and(Node::In {
+                    expr: Box::new(Node::column(to_join.to_table, to_target.from_col)),
+                    list: gone,
+                    negated: false,
+                });
+            let statement = crate::render::delete(
+                &DeleteAst {
+                    table: to_join.to_table,
+                    filter: Some(filter),
+                },
+                db.dialect(),
+            )?;
+            db.__execute(statement).await?;
+        }
+        let mut added: Vec<&<R::Target as Keyed>::Key> = Vec::new();
+        for key in keys {
+            if !linked.contains(key) && !added.contains(&key) {
+                added.push(key);
+            }
+        }
+        for key in added {
+            let statement = crate::render::insert(
+                &InsertAst {
+                    table: to_join.to_table,
+                    columns: vec![to_join.to_col, to_target.from_col],
+                    rows: vec![vec![owner.to_bind(), key.to_bind()]],
+                    conflict: None,
+                    returning: Vec::new(),
+                },
+                db.dialect(),
+            )?;
+            db.__execute(statement).await?;
+        }
+        Ok(())
+    }
+    match db.__pool() {
+        Some(pool) => {
+            pool.transaction(async |tx| run::<R, _>(source, &keys, tx).await)
+                .await
+        }
+        None => run::<R, E>(source, &keys, db).await,
+    }
+}
+
 /// After a write's statement: the model's `after_write`, then what it wants done when the
 /// transaction ends. A model without hooks does nothing here.
 async fn settle<M: Model, E: Executor>(record: &M, op: Op, db: &E) -> Result<()> {
@@ -1377,6 +1464,23 @@ impl<M: Writable> Changes<M, ManyRows> {
     where
         E: Executor + Suits<M::Write>,
     {
+        self.update_all_at(None, false, db).await
+    }
+
+    /// `touch_all` (Rails `Relation#touch_all`): set the timestamp columns of every matching
+    /// row, to `time` or the clock, in one `UPDATE … WHERE`. Returns the number of rows
+    /// written; a model with no `updated_at` writes nothing.
+    pub async fn touch_all<E>(self, time: Option<Timestamp>, db: &E) -> Result<u64>
+    where
+        E: Executor + Suits<M::Write>,
+    {
+        self.update_all_at(time, true, db).await
+    }
+
+    async fn update_all_at<E>(self, time: Option<Timestamp>, touch_only: bool, db: &E) -> Result<u64>
+    where
+        E: Executor + Suits<M::Write>,
+    {
         let Self {
             mut sets,
             target,
@@ -1391,7 +1495,7 @@ impl<M: Writable> Changes<M, ManyRows> {
         };
         let never = query.filter.as_ref().and_then(Node::truth) == Some(false);
         let filter = bulk_filter::<M>(*query, "update_all", db.dialect())?;
-        if sets.is_empty() || never {
+        if (sets.is_empty() && !touch_only) || never {
             return Ok(0);
         }
         if !no_touch {
@@ -1399,10 +1503,13 @@ impl<M: Writable> Changes<M, ManyRows> {
                 if !sets.iter().any(|(name, _)| *name == updated_at) {
                     sets.push((
                         updated_at,
-                        Node::Bind(stamp_bind::<M>(updated_at, db.now())),
+                        Node::Bind(stamp_bind::<M>(updated_at, time.unwrap_or_else(|| db.now()))),
                     ));
                 }
             }
+        }
+        if sets.is_empty() {
+            return Ok(0);
         }
         if bump_lock
             && let Some(column) = M::LOCK_VERSION

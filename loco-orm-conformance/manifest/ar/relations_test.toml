@@ -878,7 +878,8 @@ area = "querying"
 ruby = "test_to_sql_on_eager_join"
 class = "RelationTest"
 kind = "def"
-status = "deferred(eager-load-join)"
+status = "na(R17)"
+decision = "D130"
 tags = ["spec-gap:12.5"]
 
 [[test]]
@@ -2019,7 +2020,8 @@ area = "querying"
 ruby = "test_references_triggers_eager_loading"
 class = "RelationTest"
 kind = "def"
-status = "deferred(eager-load-join)"
+status = "na(R03)"
+decision = "D130"
 tags = ["spec-gap:12.5"]
 
 [[test]]
@@ -2029,7 +2031,8 @@ area = "querying"
 ruby = "test_references_doesnt_trigger_eager_loading_if_reference_not_included"
 class = "RelationTest"
 kind = "def"
-status = "deferred(eager-load-join)"
+status = "na(R03)"
+decision = "D130"
 tags = ["spec-gap:12.5"]
 
 [[test]]
@@ -2039,7 +2042,8 @@ area = "querying"
 ruby = "test_order_triggers_eager_loading"
 class = "RelationTest"
 kind = "def"
-status = "deferred(eager-load-join)"
+status = "na(R03)"
+decision = "D130"
 tags = ["spec-gap:12.5"]
 
 [[test]]
@@ -2049,7 +2053,8 @@ area = "querying"
 ruby = "test_order_doesnt_trigger_eager_loading_when_ordering_using_the_owner_table"
 class = "RelationTest"
 kind = "def"
-status = "deferred(eager-load-join)"
+status = "na(R03)"
+decision = "D130"
 tags = ["spec-gap:12.5"]
 
 [[test]]
@@ -2059,7 +2064,8 @@ area = "querying"
 ruby = "test_order_triggers_eager_loading_when_ordering_using_symbols"
 class = "RelationTest"
 kind = "def"
-status = "deferred(eager-load-join)"
+status = "na(R03)"
+decision = "D130"
 tags = ["spec-gap:12.5"]
 
 [[test]]
@@ -2069,7 +2075,8 @@ area = "querying"
 ruby = "test_order_doesnt_trigger_eager_loading_when_ordering_using_owner_table_and_symbols"
 class = "RelationTest"
 kind = "def"
-status = "deferred(eager-load-join)"
+status = "na(R03)"
+decision = "D130"
 tags = ["spec-gap:12.5"]
 
 [[test]]
@@ -2079,7 +2086,8 @@ area = "querying"
 ruby = "test_order_triggers_eager_loading_when_ordering_using_hash_syntax"
 class = "RelationTest"
 kind = "def"
-status = "deferred(eager-load-join)"
+status = "na(R03)"
+decision = "D130"
 tags = ["spec-gap:12.5"]
 
 [[test]]
@@ -2099,7 +2107,8 @@ area = "querying"
 ruby = "test_automatically_added_where_references"
 class = "RelationTest"
 kind = "def"
-status = "deferred(eager-load-join)"
+status = "na(R03)"
+decision = "D130"
 tags = ["spec-gap:12.5"]
 
 [[test]]
@@ -2109,7 +2118,8 @@ area = "querying"
 ruby = "test_automatically_added_where_not_references"
 class = "RelationTest"
 kind = "def"
-status = "deferred(eager-load-join)"
+status = "na(R03)"
+decision = "D130"
 tags = ["spec-gap:12.5"]
 
 [[test]]
@@ -2119,7 +2129,8 @@ area = "querying"
 ruby = "test_automatically_added_having_references"
 class = "RelationTest"
 kind = "def"
-status = "deferred(eager-load-join)"
+status = "na(R03)"
+decision = "D130"
 tags = ["spec-gap:12.5"]
 
 [[test]]
@@ -2139,7 +2150,8 @@ area = "querying"
 ruby = "test_automatically_added_reorder_references"
 class = "RelationTest"
 kind = "def"
-status = "deferred(eager-load-join)"
+status = "na(R03)"
+decision = "D130"
 tags = ["spec-gap:12.5"]
 
 [[test]]

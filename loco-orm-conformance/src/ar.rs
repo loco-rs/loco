@@ -371,6 +371,7 @@ pub mod assoc {
     /// Unit I1: the `inverse_of` models (`src/ar/assoc/i1.rs`).
     pub mod i1;
     pub mod w1;
+    pub mod w2;
     /// Unit C1: the collection-proxy models (`src/ar/assoc/c1.rs`).
     pub mod c1;
     /// Unit A2: the autosave models (`src/ar/assoc/a2.rs`).
@@ -387,6 +388,8 @@ pub mod assoc {
     pub mod j1;
     /// Unit T2: the single-table-inheritance models (`src/ar/assoc/t2.rs`).
     pub mod t2;
+    /// Unit L1: the batches, async-load and strict-loading models (`src/ar/assoc/l1.rs`).
+    pub mod l1;
 
     /// `Company` with the associations of `Firm` / `DependentFirm` (`company.rb`).
     ///

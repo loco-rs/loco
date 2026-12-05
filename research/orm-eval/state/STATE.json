@@ -2,7 +2,7 @@
   "phase": "2",
   "wave": null,
   "cycle": 0,
-  "step": "Verify 34 (H1 I1 W1 D1 C1 at 437ef87) running detached in /home/user/verify-wt (log /home/user/verify-wt.log); after it, merged A2 R1 Q2 K1 Y1 (unverified, compile ok) -> verify 35. Running: J1 T2 (local), S2 W2 N2 (cloud). See HANDOFF.md",
+  "step": "verify 35 green; D133 tooling merged; api-audit-1 + w6-plan in coord/; W6-A cloud unit running (D140); L1 fixing Opus review; next free decision D141",
   "units": {
     "J1": {
       "where": "local worktree",
@@ -58,7 +58,8 @@
       "branch": "claude/orm-unit-w2",
       "session": "session_01GMTETgvL9vff1THBRjrVNJ",
       "decision": "D122",
-      "guide": 58
+      "guide": 58,
+      "merged": true
     },
     "Y1": {
       "branch": "claude/orm-unit-y1",
@@ -76,37 +77,50 @@
     "T3": {
       "branch": "claude/orm-unit-t3",
       "decision": "D126",
-      "guide": 61
+      "guide": 61,
+      "session": "session_01GMTETjuzduRyij1W8UFQdQ"
     },
     "A3": {
       "branch": "claude/orm-unit-a3",
       "decision": "D127",
-      "guide": 62
+      "guide": 62,
+      "session": "session_01GMTETirex2Cm1wMAGg2ok6"
     },
     "C2": {
       "branch": "claude/orm-unit-c2",
       "decision": "D128",
-      "guide": 63
+      "guide": 63,
+      "session": "session_01GMTETihiBksgfHraJ7dh5L"
     },
     "X1": {
       "branch": "claude/orm-unit-x1",
       "decision": "D129",
-      "guide": 64
+      "guide": 64,
+      "session": "session_01GMTEThoMES2eTePq5MhFbK"
     },
     "L1": {
       "branch": "claude/orm-unit-l1",
       "decision": "D130",
-      "guide": 65
+      "guide": 65,
+      "session": "session_01GMTETfVGVK6m4wn1e5gE1t",
+      "merged": true
     },
     "Z1": {
       "branch": "claude/orm-unit-z1",
       "decision": "D131",
-      "guide": 66
+      "guide": 66,
+      "session": "session_01GMTEThfSURRdwetTcr5bc9"
+    },
+    "W6A": {
+      "branch": "claude/orm-unit-w6a",
+      "session": "session_01GMTETix39taDZ6jE9RGgb9",
+      "decision": "D140",
+      "merged": false
     }
   },
   "parked": false,
   "fix_rounds": {},
-  "last_green": 33,
+  "last_green": 35,
   "batch_size": 1000,
   "open_decisions": [],
   "probes": {
@@ -151,5 +165,10 @@
       6
     ]
   },
-  "gate": "G1"
+  "gate": "G1",
+  "status_artifact": {
+    "slug": "becb228a-cc7c-44bd-b3f6-6107e2baf90c",
+    "url": "https://claude.ai/artifact/QZUpbosLoFdNLrWmRnLazw"
+  },
+  "verify_34": "failed: V4 hung 3.5h in associations (Postgres) after has_one test_create failed (pre-known_gap commit 437ef87); killed. Harness hang fix delegated as D132."
 }

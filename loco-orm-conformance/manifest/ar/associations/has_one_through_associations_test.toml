@@ -29,8 +29,8 @@ area = "associations"
 ruby = "test_creating_association_creates_through_record"
 class = "HasOneThroughAssociationsTest"
 kind = "def"
-status = "deferred(association-writers)"
-decision = "D61"
+status = "port"
+decision = "D122"
 tags = ["was:na(R18)"]
 
 [[test]]
@@ -40,8 +40,8 @@ area = "associations"
 ruby = "test_association_create_constructor_creates_through_record"
 class = "HasOneThroughAssociationsTest"
 kind = "def"
-status = "deferred(association-writers)"
-decision = "D61"
+status = "port"
+decision = "D122"
 tags = ["was:na(R18)"]
 
 [[test]]
@@ -73,8 +73,8 @@ area = "associations"
 ruby = "test_creating_association_builds_through_record_for_new"
 class = "HasOneThroughAssociationsTest"
 kind = "def"
-status = "deferred(association-writers)"
-decision = "D61"
+status = "port"
+decision = "D122"
 tags = ["was:na(R18)"]
 
 [[test]]
@@ -84,8 +84,8 @@ area = "associations"
 ruby = "test_building_multiple_associations_builds_through_record"
 class = "HasOneThroughAssociationsTest"
 kind = "def"
-status = "deferred(association-writers)"
-decision = "D61"
+status = "port"
+decision = "D122"
 tags = ["was:na(R18)"]
 
 [[test]]
@@ -106,8 +106,8 @@ area = "associations"
 ruby = "test_creating_multiple_associations_creates_through_record"
 class = "HasOneThroughAssociationsTest"
 kind = "def"
-status = "deferred(association-writers)"
-decision = "D61"
+status = "port"
+decision = "D122"
 tags = ["was:na(R18)"]
 
 [[test]]
@@ -117,8 +117,8 @@ area = "associations"
 ruby = "test_creating_association_sets_both_parent_ids_for_new"
 class = "HasOneThroughAssociationsTest"
 kind = "def"
-status = "deferred(association-writers)"
-decision = "D61"
+status = "port"
+decision = "D122"
 tags = ["was:na(R18)"]
 
 [[test]]
@@ -128,8 +128,8 @@ area = "associations"
 ruby = "test_replace_target_record"
 class = "HasOneThroughAssociationsTest"
 kind = "def"
-status = "deferred(association-writers)"
-decision = "D61"
+status = "port"
+decision = "D122"
 tags = ["was:na(R18)"]
 
 [[test]]
@@ -139,8 +139,8 @@ area = "associations"
 ruby = "test_replacing_target_record_deletes_old_association"
 class = "HasOneThroughAssociationsTest"
 kind = "def"
-status = "deferred(association-writers)"
-decision = "D61"
+status = "port"
+decision = "D122"
 tags = ["was:na(R18)"]
 
 [[test]]
@@ -150,8 +150,8 @@ area = "associations"
 ruby = "test_set_record_to_nil_should_delete_association"
 class = "HasOneThroughAssociationsTest"
 kind = "def"
-status = "deferred(association-writers)"
-decision = "D61"
+status = "port"
+decision = "D122"
 tags = ["was:na(R18)"]
 
 [[test]]
@@ -161,8 +161,8 @@ area = "associations"
 ruby = "test_set_record_after_delete_association"
 class = "HasOneThroughAssociationsTest"
 kind = "def"
-status = "deferred(association-writers)"
-decision = "D61"
+status = "port"
+decision = "D122"
 tags = ["was:na(R18)"]
 
 [[test]]
@@ -268,8 +268,8 @@ area = "associations"
 ruby = "test_assigning_association_correctly_assigns_target"
 class = "HasOneThroughAssociationsTest"
 kind = "def"
-status = "deferred(association-writers)"
-decision = "D61"
+status = "port"
+decision = "D122"
 tags = ["was:na(R18)"]
 
 [[test]]
@@ -297,8 +297,8 @@ area = "associations"
 ruby = "test_assigning_to_has_one_through_preserves_decorated_join_record"
 class = "HasOneThroughAssociationsTest"
 kind = "def"
-status = "deferred(association-writers)"
-decision = "D61"
+status = "port"
+decision = "D122"
 tags = ["was:na(R18)"]
 
 [[test]]
@@ -308,8 +308,8 @@ area = "associations"
 ruby = "test_reassigning_has_one_through"
 class = "HasOneThroughAssociationsTest"
 kind = "def"
-status = "deferred(association-writers)"
-decision = "D61"
+status = "port"
+decision = "D122"
 tags = ["was:na(R18)"]
 
 [[test]]
@@ -429,8 +429,8 @@ area = "associations"
 ruby = "test_assigning_has_one_through_belongs_to_with_new_record_owner"
 class = "HasOneThroughAssociationsTest"
 kind = "def"
-status = "deferred(association-writers)"
-decision = "D61"
+status = "port"
+decision = "D122"
 tags = ["was:na(R18)"]
 
 [[test]]

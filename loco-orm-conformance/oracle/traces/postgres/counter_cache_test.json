@@ -48,9 +48,9 @@
               "sql": "INSERT INTO \"cars\" (\"wheels_owned_at\", \"created_at\", \"updated_at\", \"lock_version\") VALUES ($1, $2, $3, $4) RETURNING \"id\"",
               "name": "Car Create",
               "binds": [
-                "2026-12-02 17:07:42.764200",
-                "2026-12-02 17:07:42.764135",
-                "2026-12-02 17:07:42.764135",
+                "2026-12-05 15:54:34.792954",
+                "2026-12-05 15:54:34.792888",
+                "2026-12-05 15:54:34.792888",
                 0
               ]
             },
@@ -58,7 +58,7 @@
               "sql": "INSERT INTO \"tires\" (\"car_id\") VALUES ($1) RETURNING \"id\"",
               "name": "Tire Create",
               "binds": [
-                6
+                3
               ]
             },
             {
@@ -67,14 +67,14 @@
               "binds": [
                 1,
                 1,
-                6
+                3
               ]
             },
             {
               "sql": "INSERT INTO \"tires\" (\"car_id\") VALUES ($1) RETURNING \"id\"",
               "name": "Tire Create",
               "binds": [
-                6
+                3
               ]
             },
             {
@@ -83,7 +83,7 @@
               "binds": [
                 1,
                 1,
-                6
+                3
               ]
             },
             {
@@ -163,12 +163,11 @@
               "sql": "SELECT \"cars\".* FROM \"cars\" WHERE \"cars\".\"id\" = $1 LIMIT $2",
               "name": "Car Load",
               "binds": [
-                6,
+                3,
                 1
               ]
             }
-          ],
-          "statements_volatile": true
+          ]
         },
         {
           "line": 509,
@@ -208,11 +207,10 @@
               "sql": "SELECT COUNT(*) FROM \"tires\" WHERE \"tires\".\"car_id\" = $1",
               "name": "Tire Count",
               "binds": [
-                6
+                3
               ]
             }
-          ],
-          "statements_volatile": true
+          ]
         }
       ],
       "trailing_statements": 2,
@@ -315,9 +313,9 @@
               "sql": "INSERT INTO \"cars\" (\"wheels_owned_at\", \"created_at\", \"updated_at\", \"lock_version\") VALUES ($1, $2, $3, $4) RETURNING \"id\"",
               "name": "Car Create",
               "binds": [
-                "2026-12-02 17:07:42.167996",
-                "2026-12-02 17:07:42.167834",
-                "2026-12-02 17:07:42.167834",
+                "2026-12-05 15:54:31.424522",
+                "2026-12-05 15:54:31.424388",
+                "2026-12-05 15:54:31.424388",
                 0
               ]
             },
@@ -382,8 +380,7 @@
                 1
               ]
             }
-          ],
-          "statements_volatile": true
+          ]
         }
       ],
       "trailing_statements": 2,
@@ -435,9 +432,9 @@
               "name": "Car Create",
               "binds": [
                 0,
-                "2026-12-02 17:07:42.304721",
-                "2026-12-02 17:07:42.304611",
-                "2026-12-02 17:07:42.304611",
+                "2026-12-05 15:54:32.292561",
+                "2026-12-05 15:54:32.292477",
+                "2026-12-05 15:54:32.292477",
                 0
               ]
             },
@@ -445,7 +442,7 @@
               "sql": "INSERT INTO \"engines\" (\"car_id\") VALUES ($1) RETURNING \"id\"",
               "name": "Engine Create",
               "binds": [
-                4
+                3
               ]
             },
             {
@@ -454,14 +451,14 @@
               "binds": [
                 1,
                 1,
-                4
+                3
               ]
             },
             {
               "sql": "INSERT INTO \"engines\" (\"car_id\") VALUES ($1) RETURNING \"id\"",
               "name": "Engine Create",
               "binds": [
-                4
+                3
               ]
             },
             {
@@ -470,7 +467,7 @@
               "binds": [
                 1,
                 1,
-                4
+                3
               ]
             },
             {
@@ -498,12 +495,11 @@
               "sql": "SELECT \"cars\".* FROM \"cars\" WHERE \"cars\".\"id\" = $1 LIMIT $2",
               "name": "Car Load",
               "binds": [
-                4,
+                3,
                 1
               ]
             }
-          ],
-          "statements_volatile": true
+          ]
         }
       ],
       "trailing_statements": 2,
@@ -773,12 +769,12 @@
           "occurrence": 0,
           "kind": "assert_operator",
           "at": 467,
-          "value": "2026-12-02T17:02:42.738870Z",
+          "value": "2026-12-05T15:49:34.588490Z",
           "expected": [
             {
               "__sym": "<"
             },
-            "2026-12-02T17:07:42.739807Z"
+            "2026-12-05T15:54:34.589691Z"
           ],
           "inner": [
             {
@@ -812,8 +808,8 @@
               "sql": "UPDATE \"topics\" SET \"updated_at\" = $1, \"written_on\" = $2 WHERE \"topics\".\"id\" = $3",
               "name": "Topic Update",
               "binds": [
-                "2026-12-02 17:02:42.738870",
-                "2026-12-02 17:02:42.738870",
+                "2026-12-05 15:49:34.588490",
+                "2026-12-05 15:49:34.588490",
                 1
               ]
             },
@@ -822,8 +818,8 @@
               "name": "Topic Update All",
               "binds": [
                 1,
-                "2026-12-02 17:07:42.739807",
-                "2026-12-02 17:07:42.739807",
+                "2026-12-05 15:54:34.589691",
+                "2026-12-05 15:54:34.589691",
                 1
               ]
             },
@@ -848,12 +844,12 @@
           "occurrence": 1,
           "kind": "assert_operator",
           "at": 467,
-          "value": "2026-12-02T17:02:42.738870Z",
+          "value": "2026-12-05T15:49:34.588490Z",
           "expected": [
             {
               "__sym": "<"
             },
-            "2026-12-02T17:07:42.739807Z"
+            "2026-12-05T15:54:34.589691Z"
           ],
           "inner": [
             {
@@ -898,12 +894,12 @@
           "occurrence": 0,
           "kind": "assert_operator",
           "at": 430,
-          "value": "2026-12-02T17:02:42.795484Z",
+          "value": "2026-12-05T15:49:35.125190Z",
           "expected": [
             {
               "__sym": "<"
             },
-            "2026-12-02T17:07:42.796350Z"
+            "2026-12-05T15:54:35.126089Z"
           ],
           "inner": [
             {
@@ -937,8 +933,8 @@
               "sql": "UPDATE \"topics\" SET \"updated_at\" = $1, \"written_on\" = $2 WHERE \"topics\".\"id\" = $3",
               "name": "Topic Update",
               "binds": [
-                "2026-12-02 17:02:42.795484",
-                "2026-12-02 17:02:42.795484",
+                "2026-12-05 15:49:35.125190",
+                "2026-12-05 15:49:35.125190",
                 1
               ]
             },
@@ -947,8 +943,8 @@
               "name": "Topic Update All",
               "binds": [
                 1,
-                "2026-12-02 17:07:42.796350",
-                "2026-12-02 17:07:42.796350",
+                "2026-12-05 15:54:35.126089",
+                "2026-12-05 15:54:35.126089",
                 1
               ]
             },
@@ -973,12 +969,12 @@
           "occurrence": 1,
           "kind": "assert_operator",
           "at": 430,
-          "value": "2026-12-02T17:02:42.795484Z",
+          "value": "2026-12-05T15:49:35.125190Z",
           "expected": [
             {
               "__sym": "<"
             },
-            "2026-12-02T17:07:42.796350Z"
+            "2026-12-05T15:54:35.126089Z"
           ],
           "inner": [
             {
@@ -1023,12 +1019,12 @@
           "occurrence": 0,
           "kind": "assert_operator",
           "at": 393,
-          "value": "2026-12-02T17:02:42.790377Z",
+          "value": "2026-12-05T15:49:35.081224Z",
           "expected": [
             {
               "__sym": "<"
             },
-            "2026-12-02T17:07:42.791143Z"
+            "2026-12-05T15:54:35.082106Z"
           ],
           "inner": [
             {
@@ -1062,7 +1058,7 @@
               "sql": "UPDATE \"topics\" SET \"updated_at\" = $1 WHERE \"topics\".\"id\" = $2",
               "name": "Topic Update",
               "binds": [
-                "2026-12-02 17:02:42.790377",
+                "2026-12-05 15:49:35.081224",
                 1
               ]
             },
@@ -1071,7 +1067,7 @@
               "name": "Topic Update All",
               "binds": [
                 1,
-                "2026-12-02 17:07:42.791143",
+                "2026-12-05 15:54:35.082106",
                 1
               ]
             },
@@ -1140,9 +1136,9 @@
               "sql": "INSERT INTO \"cars\" (\"wheels_owned_at\", \"created_at\", \"updated_at\", \"lock_version\") VALUES ($1, $2, $3, $4) RETURNING \"id\"",
               "name": "Car Create",
               "binds": [
-                "2026-12-02 17:07:42.390347",
-                "2026-12-02 17:07:42.390278",
-                "2026-12-02 17:07:42.390278",
+                "2026-12-05 15:54:32.601432",
+                "2026-12-05 15:54:32.601368",
+                "2026-12-05 15:54:32.601368",
                 0
               ]
             },
@@ -1150,7 +1146,7 @@
               "sql": "INSERT INTO \"bulbs\" (\"car_id\", \"name\") VALUES ($1, $2) RETURNING \"ID\"",
               "name": "Bulb Create",
               "binds": [
-                5,
+                3,
                 "defaulty"
               ]
             },
@@ -1160,22 +1156,22 @@
               "binds": [
                 1,
                 1,
-                "2026-12-02 17:07:42.393248",
-                5
+                "2026-12-05 15:54:32.604226",
+                3
               ]
             },
             {
               "sql": "SELECT COUNT(*) FROM \"bulbs\" WHERE \"bulbs\".\"car_id\" = $1",
               "name": "Bulb Count",
               "binds": [
-                5
+                3
               ]
             },
             {
               "sql": "INSERT INTO \"bulbs\" (\"car_id\", \"name\") VALUES ($1, $2) RETURNING \"ID\"",
               "name": "Bulb Create",
               "binds": [
-                5,
+                3,
                 "defaulty"
               ]
             },
@@ -1185,15 +1181,15 @@
               "binds": [
                 1,
                 1,
-                "2026-12-02 17:07:42.396498",
-                5
+                "2026-12-05 15:54:32.607092",
+                3
               ]
             },
             {
               "sql": "SELECT COUNT(*) FROM \"bulbs\" WHERE \"bulbs\".\"car_id\" = $1",
               "name": "Bulb Count",
               "binds": [
-                5
+                3
               ]
             },
             {
@@ -1281,7 +1277,7 @@
               "sql": "SELECT \"cars\".* FROM \"cars\" WHERE \"cars\".\"id\" = $1 LIMIT $2",
               "name": "Car Load",
               "binds": [
-                5,
+                3,
                 1
               ]
             },
@@ -1290,7 +1286,7 @@
               "name": "Bulb Count",
               "binds": [
                 "defaulty",
-                5
+                3
               ]
             },
             {
@@ -1298,7 +1294,7 @@
               "name": "Bulb Count",
               "binds": [
                 "defaulty",
-                5
+                3
               ]
             },
             {
@@ -1306,7 +1302,7 @@
               "name": "Bulb Exists?",
               "binds": [
                 "defaulty",
-                5,
+                3,
                 1
               ]
             },
@@ -1315,7 +1311,7 @@
               "name": "Bulb Exists?",
               "binds": [
                 "defaulty",
-                5,
+                3,
                 1
               ]
             },
@@ -1324,12 +1320,11 @@
               "name": "Bulb Exists?",
               "binds": [
                 "defaulty",
-                5,
+                3,
                 1
               ]
             }
-          ],
-          "statements_volatile": true
+          ]
         }
       ],
       "trailing_statements": 2,
@@ -1725,12 +1720,12 @@
           "occurrence": 0,
           "kind": "assert_operator",
           "at": 461,
-          "value": "2026-12-02T17:02:42.774077Z",
+          "value": "2026-12-05T15:49:34.890459Z",
           "expected": [
             {
               "__sym": "<"
             },
-            "2026-12-02T17:07:42.775170Z"
+            "2026-12-05T15:54:34.893426Z"
           ],
           "inner": [
             {
@@ -1764,8 +1759,8 @@
               "sql": "UPDATE \"topics\" SET \"updated_at\" = $1, \"written_on\" = $2 WHERE \"topics\".\"id\" = $3",
               "name": "Topic Update",
               "binds": [
-                "2026-12-02 17:02:42.774077",
-                "2026-12-02 17:02:42.774077",
+                "2026-12-05 15:49:34.890459",
+                "2026-12-05 15:49:34.890459",
                 1
               ]
             },
@@ -1774,8 +1769,8 @@
               "name": "Topic Update All",
               "binds": [
                 1,
-                "2026-12-02 17:07:42.775170",
-                "2026-12-02 17:07:42.775170",
+                "2026-12-05 15:54:34.893426",
+                "2026-12-05 15:54:34.893426",
                 1
               ]
             },
@@ -1800,12 +1795,12 @@
           "occurrence": 1,
           "kind": "assert_operator",
           "at": 461,
-          "value": "2026-12-02T17:02:42.774077Z",
+          "value": "2026-12-05T15:49:34.890459Z",
           "expected": [
             {
               "__sym": "<"
             },
-            "2026-12-02T17:07:42.775170Z"
+            "2026-12-05T15:54:34.893426Z"
           ],
           "inner": [
             {
@@ -1850,12 +1845,12 @@
           "occurrence": 0,
           "kind": "assert_operator",
           "at": 424,
-          "value": "2026-12-02T17:02:42.753573Z",
+          "value": "2026-12-05T15:49:34.741164Z",
           "expected": [
             {
               "__sym": "<"
             },
-            "2026-12-02T17:07:42.754477Z"
+            "2026-12-05T15:54:34.742126Z"
           ],
           "inner": [
             {
@@ -1889,8 +1884,8 @@
               "sql": "UPDATE \"topics\" SET \"updated_at\" = $1, \"written_on\" = $2 WHERE \"topics\".\"id\" = $3",
               "name": "Topic Update",
               "binds": [
-                "2026-12-02 17:02:42.753573",
-                "2026-12-02 17:02:42.753573",
+                "2026-12-05 15:49:34.741164",
+                "2026-12-05 15:49:34.741164",
                 1
               ]
             },
@@ -1899,8 +1894,8 @@
               "name": "Topic Update All",
               "binds": [
                 1,
-                "2026-12-02 17:07:42.754477",
-                "2026-12-02 17:07:42.754477",
+                "2026-12-05 15:54:34.742126",
+                "2026-12-05 15:54:34.742126",
                 1
               ]
             },
@@ -1925,12 +1920,12 @@
           "occurrence": 1,
           "kind": "assert_operator",
           "at": 424,
-          "value": "2026-12-02T17:02:42.753573Z",
+          "value": "2026-12-05T15:49:34.741164Z",
           "expected": [
             {
               "__sym": "<"
             },
-            "2026-12-02T17:07:42.754477Z"
+            "2026-12-05T15:54:34.742126Z"
           ],
           "inner": [
             {
@@ -1975,12 +1970,12 @@
           "occurrence": 0,
           "kind": "assert_operator",
           "at": 387,
-          "value": "2026-12-02T17:02:42.598993Z",
+          "value": "2026-12-05T15:49:33.754803Z",
           "expected": [
             {
               "__sym": "<"
             },
-            "2026-12-02T17:07:42.599822Z"
+            "2026-12-05T15:54:33.755911Z"
           ],
           "inner": [
             {
@@ -2014,7 +2009,7 @@
               "sql": "UPDATE \"topics\" SET \"updated_at\" = $1 WHERE \"topics\".\"id\" = $2",
               "name": "Topic Update",
               "binds": [
-                "2026-12-02 17:02:42.598993",
+                "2026-12-05 15:49:33.754803",
                 1
               ]
             },
@@ -2023,7 +2018,7 @@
               "name": "Topic Update All",
               "binds": [
                 1,
-                "2026-12-02 17:07:42.599822",
+                "2026-12-05 15:54:33.755911",
                 1
               ]
             },
@@ -2399,7 +2394,7 @@
               "name": "Topic Update All",
               "binds": [
                 1,
-                "2026-12-02 17:07:42.717408",
+                "2026-12-05 15:54:34.407572",
                 1
               ]
             }
@@ -2673,10 +2668,10 @@
               "binds": [
                 "Special",
                 "test@test.com",
-                "2026-12-02 17:07:42.620171",
+                "2026-12-05 15:54:33.912986",
                 "SpecialTopic",
-                "2026-12-02 17:07:42.620118",
-                "2026-12-02 17:07:42.620118"
+                "2026-12-05 15:54:33.912931",
+                "2026-12-05 15:54:33.912931"
               ]
             },
             {
@@ -3387,10 +3382,10 @@
               "binds": [
                 "Special",
                 "test@test.com",
-                "2026-12-02 17:07:42.641679",
+                "2026-12-05 15:54:34.066299",
                 "SpecialTopic",
-                "2026-12-02 17:07:42.641657",
-                "2026-12-02 17:07:42.641657"
+                "2026-12-05 15:54:34.066274",
+                "2026-12-05 15:54:34.066274"
               ]
             },
             {
@@ -3403,7 +3398,7 @@
               "binds": [
                 1,
                 "SpecialTopic",
-                7
+                6
               ]
             },
             {
@@ -3411,7 +3406,7 @@
               "name": "SpecialTopic Load",
               "binds": [
                 "SpecialTopic",
-                7,
+                6,
                 1
               ]
             },
@@ -3421,7 +3416,7 @@
               "binds": [
                 "SpecialReply",
                 "SpecialTopic",
-                7
+                6
               ]
             },
             {
@@ -3430,7 +3425,7 @@
               "binds": [
                 0,
                 "SpecialTopic",
-                7
+                6
               ]
             },
             {
@@ -3438,7 +3433,7 @@
               "name": "SpecialTopic Load",
               "binds": [
                 "SpecialTopic",
-                7,
+                6,
                 1
               ]
             }
@@ -3670,12 +3665,12 @@
           "occurrence": 0,
           "kind": "assert_operator",
           "at": 448,
-          "value": "2026-12-02T17:02:42.591276Z",
+          "value": "2026-12-05T15:49:33.701981Z",
           "expected": [
             {
               "__sym": "<"
             },
-            "2026-12-02T17:07:42.593197Z"
+            "2026-12-05T15:54:33.704288Z"
           ],
           "inner": [
             {
@@ -3709,8 +3704,8 @@
               "sql": "UPDATE \"topics\" SET \"updated_at\" = $1, \"written_on\" = $2 WHERE \"topics\".\"id\" = $3",
               "name": "Topic Update",
               "binds": [
-                "2026-12-02 17:02:42.591276",
-                "2026-12-02 17:02:42.591276",
+                "2026-12-05 15:49:33.701981",
+                "2026-12-05 15:49:33.701981",
                 1
               ]
             },
@@ -3731,8 +3726,8 @@
               "name": "Topic Update All",
               "binds": [
                 1,
-                "2026-12-02 17:07:42.593197",
-                "2026-12-02 17:07:42.593197",
+                "2026-12-05 15:54:33.704288",
+                "2026-12-05 15:54:33.704288",
                 1
               ]
             },
@@ -3757,12 +3752,12 @@
           "occurrence": 1,
           "kind": "assert_operator",
           "at": 448,
-          "value": "2026-12-02T17:02:42.591276Z",
+          "value": "2026-12-05T15:49:33.701981Z",
           "expected": [
             {
               "__sym": "<"
             },
-            "2026-12-02T17:07:42.593197Z"
+            "2026-12-05T15:54:33.704288Z"
           ],
           "inner": [
             {
@@ -3807,12 +3802,12 @@
           "occurrence": 0,
           "kind": "assert_operator",
           "at": 411,
-          "value": "2026-12-02T17:02:42.608854Z",
+          "value": "2026-12-05T15:49:33.863720Z",
           "expected": [
             {
               "__sym": "<"
             },
-            "2026-12-02T17:07:42.610972Z"
+            "2026-12-05T15:54:33.865603Z"
           ],
           "inner": [
             {
@@ -3846,8 +3841,8 @@
               "sql": "UPDATE \"topics\" SET \"updated_at\" = $1, \"written_on\" = $2 WHERE \"topics\".\"id\" = $3",
               "name": "Topic Update",
               "binds": [
-                "2026-12-02 17:02:42.608854",
-                "2026-12-02 17:02:42.608854",
+                "2026-12-05 15:49:33.863720",
+                "2026-12-05 15:49:33.863720",
                 1
               ]
             },
@@ -3868,8 +3863,8 @@
               "name": "Topic Update All",
               "binds": [
                 1,
-                "2026-12-02 17:07:42.610972",
-                "2026-12-02 17:07:42.610972",
+                "2026-12-05 15:54:33.865603",
+                "2026-12-05 15:54:33.865603",
                 1
               ]
             },
@@ -3894,12 +3889,12 @@
           "occurrence": 1,
           "kind": "assert_operator",
           "at": 411,
-          "value": "2026-12-02T17:02:42.608854Z",
+          "value": "2026-12-05T15:49:33.863720Z",
           "expected": [
             {
               "__sym": "<"
             },
-            "2026-12-02T17:07:42.610972Z"
+            "2026-12-05T15:54:33.865603Z"
           ],
           "inner": [
             {
@@ -3944,12 +3939,12 @@
           "occurrence": 0,
           "kind": "assert_operator",
           "at": 374,
-          "value": "2026-12-02T17:02:42.238517Z",
+          "value": "2026-12-05T15:49:31.842076Z",
           "expected": [
             {
               "__sym": "<"
             },
-            "2026-12-02T17:07:42.241989Z"
+            "2026-12-05T15:54:31.845965Z"
           ],
           "inner": [
             {
@@ -3983,7 +3978,7 @@
               "sql": "UPDATE \"topics\" SET \"updated_at\" = $1 WHERE \"topics\".\"id\" = $2",
               "name": "Topic Update",
               "binds": [
-                "2026-12-02 17:02:42.238517",
+                "2026-12-05 15:49:31.842076",
                 1
               ]
             },
@@ -4004,7 +3999,7 @@
               "name": "Topic Update All",
               "binds": [
                 1,
-                "2026-12-02 17:07:42.241989",
+                "2026-12-05 15:54:31.845965",
                 1
               ]
             },
@@ -4178,12 +4173,12 @@
           "occurrence": 0,
           "kind": "assert_operator",
           "at": 454,
-          "value": "2026-12-02T17:02:42.316049Z",
+          "value": "2026-12-05T15:49:32.347924Z",
           "expected": [
             {
               "__sym": "<"
             },
-            "2026-12-02T17:07:42.321558Z"
+            "2026-12-05T15:54:32.351875Z"
           ],
           "inner": [
             {
@@ -4217,8 +4212,8 @@
               "sql": "UPDATE \"topics\" SET \"updated_at\" = $1, \"written_on\" = $2 WHERE \"topics\".\"id\" = $3",
               "name": "Topic Update",
               "binds": [
-                "2026-12-02 17:02:42.316049",
-                "2026-12-02 17:02:42.316049",
+                "2026-12-05 15:49:32.347924",
+                "2026-12-05 15:49:32.347924",
                 1
               ]
             },
@@ -4258,8 +4253,8 @@
               "binds": [
                 1,
                 0,
-                "2026-12-02 17:07:42.321558",
-                "2026-12-02 17:07:42.321558",
+                "2026-12-05 15:54:32.351875",
+                "2026-12-05 15:54:32.351875",
                 1
               ]
             },
@@ -4284,12 +4279,12 @@
           "occurrence": 1,
           "kind": "assert_operator",
           "at": 454,
-          "value": "2026-12-02T17:02:42.316049Z",
+          "value": "2026-12-05T15:49:32.347924Z",
           "expected": [
             {
               "__sym": "<"
             },
-            "2026-12-02T17:07:42.321558Z"
+            "2026-12-05T15:54:32.351875Z"
           ],
           "inner": [
             {
@@ -4334,12 +4329,12 @@
           "occurrence": 0,
           "kind": "assert_operator",
           "at": 417,
-          "value": "2026-12-02T17:02:42.810509Z",
+          "value": "2026-12-05T15:49:35.257288Z",
           "expected": [
             {
               "__sym": "<"
             },
-            "2026-12-02T17:07:42.816416Z"
+            "2026-12-05T15:54:35.260891Z"
           ],
           "inner": [
             {
@@ -4373,8 +4368,8 @@
               "sql": "UPDATE \"topics\" SET \"updated_at\" = $1, \"written_on\" = $2 WHERE \"topics\".\"id\" = $3",
               "name": "Topic Update",
               "binds": [
-                "2026-12-02 17:02:42.810509",
-                "2026-12-02 17:02:42.810509",
+                "2026-12-05 15:49:35.257288",
+                "2026-12-05 15:49:35.257288",
                 1
               ]
             },
@@ -4414,8 +4409,8 @@
               "binds": [
                 1,
                 0,
-                "2026-12-02 17:07:42.816416",
-                "2026-12-02 17:07:42.816416",
+                "2026-12-05 15:54:35.260891",
+                "2026-12-05 15:54:35.260891",
                 1
               ]
             },
@@ -4440,12 +4435,12 @@
           "occurrence": 1,
           "kind": "assert_operator",
           "at": 417,
-          "value": "2026-12-02T17:02:42.810509Z",
+          "value": "2026-12-05T15:49:35.257288Z",
           "expected": [
             {
               "__sym": "<"
             },
-            "2026-12-02T17:07:42.816416Z"
+            "2026-12-05T15:54:35.260891Z"
           ],
           "inner": [
             {
@@ -4490,12 +4485,12 @@
           "occurrence": 0,
           "kind": "assert_operator",
           "at": 380,
-          "value": "2026-12-02T17:02:42.248440Z",
+          "value": "2026-12-05T15:49:31.957490Z",
           "expected": [
             {
               "__sym": "<"
             },
-            "2026-12-02T17:07:42.250339Z"
+            "2026-12-05T15:54:31.959482Z"
           ],
           "inner": [
             {
@@ -4529,7 +4524,7 @@
               "sql": "UPDATE \"topics\" SET \"updated_at\" = $1 WHERE \"topics\".\"id\" = $2",
               "name": "Topic Update",
               "binds": [
-                "2026-12-02 17:02:42.248440",
+                "2026-12-05 15:49:31.957490",
                 1
               ]
             },
@@ -4569,7 +4564,7 @@
               "binds": [
                 1,
                 0,
-                "2026-12-02 17:07:42.250339",
+                "2026-12-05 15:54:31.959482",
                 1
               ]
             },
@@ -5200,8 +5195,8 @@
           "line": 339,
           "occurrence": 0,
           "kind": "assert_equal",
-          "expected": "2026-12-02T17:02:42.551275Z",
-          "value": "2026-12-02T17:02:42.551275Z",
+          "expected": "2026-12-05T15:49:33.218172Z",
+          "value": "2026-12-05T15:49:33.218172Z",
           "inner": [
             {
               "kind": "assert",
@@ -5230,7 +5225,7 @@
               "sql": "UPDATE \"topics\" SET \"updated_at\" = $1 WHERE \"topics\".\"id\" = $2",
               "name": "Topic Update",
               "binds": [
-                "2026-12-02 17:02:42.551275",
+                "2026-12-05 15:49:33.218172",
                 1
               ]
             },
@@ -5265,8 +5260,8 @@
           "line": 348,
           "occurrence": 0,
           "kind": "assert_equal",
-          "expected": "2026-12-02T17:02:42.198189Z",
-          "value": "2026-12-02T17:02:42.198189Z",
+          "expected": "2026-12-05T15:49:31.634744Z",
+          "value": "2026-12-05T15:49:31.634744Z",
           "inner": [
             {
               "kind": "assert",
@@ -5295,7 +5290,7 @@
               "sql": "UPDATE \"topics\" SET \"updated_at\" = $1 WHERE \"topics\".\"id\" = $2",
               "name": "Topic Update",
               "binds": [
-                "2026-12-02 17:02:42.198189",
+                "2026-12-05 15:49:31.634744",
                 1
               ]
             },
@@ -5304,7 +5299,7 @@
               "name": "Topic Update All",
               "binds": [
                 1,
-                "2026-12-02 17:07:42.199532",
+                "2026-12-05 15:54:31.636792",
                 1
               ]
             }
@@ -5419,7 +5414,7 @@
               "name": "Aircraft Update All",
               "binds": [
                 1,
-                "2026-12-02 17:07:42.531142",
+                "2026-12-05 15:54:33.036892",
                 1
               ]
             },
@@ -5498,7 +5493,7 @@
               "name": "Aircraft Update All",
               "binds": [
                 1,
-                "2026-12-02 17:07:42.537969",
+                "2026-12-05 15:54:33.042373",
                 1
               ]
             },
@@ -5571,11 +5566,11 @@
               "name": "TRANSACTION"
             },
             {
-              "sql": "ALTER TABLE \"1_need_quoting\" DISABLE TRIGGER ALL;ALTER TABLE \"accounts\" DISABLE TRIGGER ALL;ALTER TABLE \"admin_accounts\" DISABLE TRIGGER ALL;ALTER TABLE \"admin_users\" DISABLE TRIGGER ALL;ALTER TABLE \"admin_user_jsons\" DISABLE TRIGGER ALL;ALTER TABLE \"aircraft\" DISABLE TRIGGER ALL;ALTER TABLE \"articles\" DISABLE TRIGGER ALL;ALTER TABLE \"articles_magazines\" DISABLE TRIGGER ALL;ALTER TABLE \"articles_tags\" DISABLE TRIGGER ALL;ALTER TABLE \"attachments\" DISABLE TRIGGER ALL;ALTER TABLE \"audit_logs\" DISABLE TRIGGER ALL;ALTER TABLE \"author_addresses\" DISABLE TRIGGER ALL;ALTER TABLE \"authors\" DISABLE TRIGGER ALL;ALTER TABLE \"author_favorites\" DISABLE TRIGGER ALL;ALTER TABLE \"auto_id_tests\" DISABLE TRIGGER ALL;ALTER TABLE \"binaries\" DISABLE TRIGGER ALL;ALTER TABLE \"birds\" DISABLE TRIGGER ALL;ALTER TABLE \"books\" DISABLE TRIGGER ALL;ALTER TABLE \"book_identifiers\" DISABLE TRIGGER ALL;ALTER TABLE \"encrypted_books\" DISABLE TRIGGER ALL;ALTER TABLE \"cars\" DISABLE TRIGGER ALL;ALTER TABLE \"old_cars\" DISABLE TRIGGER ALL;ALTER TABLE \"hardbacks\" DISABLE TRIGGER ALL;ALTER TABLE \"booleans\" DISABLE TRIGGER ALL;ALTER TABLE \"branches\" DISABLE TRIGGER ALL;ALTER TABLE \"bulbs\" DISABLE TRIGGER ALL;ALTER TABLE \"CamelCase\" DISABLE TRIGGER ALL;ALTER TABLE \"carriers\" DISABLE TRIGGER ALL;ALTER TABLE \"carts\" DISABLE TRIGGER ALL;ALTER TABLE \"categories\" DISABLE TRIGGER ALL;ALTER TABLE \"categories_posts\" DISABLE TRIGGER ALL;ALTER TABLE \"categorizations\" DISABLE TRIGGER ALL;ALTER TABLE \"citations\" DISABLE TRIGGER ALL;ALTER TABLE \"cpk_books\" DISABLE TRIGGER ALL;ALTER TABLE \"cpk_chapters\" DISABLE TRIGGER ALL;ALTER TABLE \"cpk_authors\" DISABLE TRIGGER ALL;ALTER TABLE \"cpk_posts\" DISABLE TRIGGER ALL;ALTER TABLE \"cpk_posts_tags\" DISABLE TRIGGER ALL;ALTER TABLE \"cpk_comments\" DISABLE TRIGGER ALL;ALTER TABLE \"cpk_reviews\" DISABLE TRIGGER ALL;ALTER TABLE \"cpk_orders\" DISABLE TRIGGER ALL;ALTER TABLE \"cpk_order_tags\" DISABLE TRIGGER ALL;ALTER TABLE \"cpk_tags\" DISABLE TRIGGER ALL;ALTER TABLE \"cpk_order_agreements\" DISABLE TRIGGER ALL;ALTER TABLE \"cpk_cars\" DISABLE TRIGGER ALL;ALTER TABLE \"cpk_car_reviews\" DISABLE TRIGGER ALL;ALTER TABLE \"paragraphs\" DISABLE TRIGGER ALL;ALTER TABLE \"clothing_items\" DISABLE TRIGGER ALL;ALTER TABLE \"sharded_blogs\" DISABLE TRIGGER ALL;ALTER TABLE \"sharded_blog_posts\" DISABLE TRIGGER ALL;ALTER TABLE \"sharded_comments\" DISABLE TRIGGER ALL;ALTER TABLE \"sharded_tags\" DISABLE TRIGGER ALL;ALTER TABLE \"sharded_blog_posts_tags\" DISABLE TRIGGER ALL;ALTER TABLE \"clubs\" DISABLE TRIGGER ALL;ALTER TABLE \"collections\" DISABLE TRIGGER ALL;ALTER TABLE \"colnametests\" DISABLE TRIGGER ALL;ALTER TABLE \"columns\" DISABLE TRIGGER ALL;ALTER TABLE \"comments\" DISABLE TRIGGER ALL;ALTER TABLE \"comment_overlapping_counter_caches\" DISABLE TRIGGER ALL;ALTER TABLE \"companies\" DISABLE TRIGGER ALL;ALTER TABLE \"content\" DISABLE TRIGGER ALL;ALTER TABLE \"content_positions\" DISABLE TRIGGER ALL;ALTER TABLE \"vegetables\" DISABLE TRIGGER ALL;ALTER TABLE \"computers\" DISABLE TRIGGER ALL;ALTER TABLE \"computers_developers\" DISABLE TRIGGER ALL;ALTER TABLE \"contracts\" DISABLE TRIGGER ALL;ALTER TABLE \"customers\" DISABLE TRIGGER ALL;ALTER TABLE \"customer_carriers\" DISABLE TRIGGER ALL;ALTER TABLE \"dashboards\" DISABLE TRIGGER ALL;ALTER TABLE \"destroy_async_parents\" DISABLE TRIGGER ALL;ALTER TABLE \"destroy_async_parent_soft_deletes\" DISABLE TRIGGER ALL;ALTER TABLE \"discounts\" DISABLE TRIGGER ALL;ALTER TABLE \"dl_keyed_belongs_tos\" DISABLE TRIGGER ALL;ALTER TABLE \"dl_keyed_belongs_to_soft_deletes\" DISABLE TRIGGER ALL;ALTER TABLE \"dl_keyed_has_ones\" DISABLE TRIGGER ALL;ALTER TABLE \"dl_keyed_has_manies\" DISABLE TRIGGER ALL;ALTER TABLE \"dl_keyed_has_many_throughs\" DISABLE TRIGGER ALL;ALTER TABLE \"dl_keyed_joins\" DISABLE TRIGGER ALL;ALTER TABLE \"developers\" DISABLE TRIGGER ALL;ALTER TABLE \"developers_projects\" DISABLE TRIGGER ALL;ALTER TABLE \"dog_lovers\" DISABLE TRIGGER ALL;ALTER TABLE \"dogs\" DISABLE TRIGGER ALL;ALTER TABLE \"doubloons\" DISABLE TRIGGER ALL;ALTER TABLE \"edges\" DISABLE TRIGGER ALL;ALTER TABLE \"editorships\" DISABLE TRIGGER ALL;ALTER TABLE \"editors\" DISABLE TRIGGER ALL;ALTER TABLE \"engines\" DISABLE TRIGGER ALL;ALTER TABLE \"enrollments\" DISABLE TRIGGER ALL;ALTER TABLE \"entrants\" DISABLE TRIGGER ALL;ALTER TABLE \"entries\" DISABLE TRIGGER ALL;ALTER TABLE \"essays\" DISABLE TRIGGER ALL;ALTER TABLE \"events\" DISABLE TRIGGER ALL;ALTER TABLE \"eyes\" DISABLE TRIGGER ALL;ALTER TABLE \"families\" DISABLE TRIGGER ALL;ALTER TABLE \"family_trees\" DISABLE TRIGGER ALL;ALTER TABLE \"frogs\" DISABLE TRIGGER ALL;ALTER TABLE \"funny_jokes\" DISABLE TRIGGER ALL;ALTER TABLE \"cold_jokes\" DISABLE TRIGGER ALL;ALTER TABLE \"friendships\" DISABLE TRIGGER ALL;ALTER TABLE \"goofy_string_id\" DISABLE TRIGGER ALL;ALTER TABLE \"having\" DISABLE TRIGGER ALL;ALTER TABLE \"guids\" DISABLE TRIGGER ALL;ALTER TABLE \"guitars\" DISABLE TRIGGER ALL;ALTER TABLE \"inept_wizards\" DISABLE TRIGGER ALL;ALTER TABLE \"integer_limits\" DISABLE TRIGGER ALL;ALTER TABLE \"invoices\" DISABLE TRIGGER ALL;ALTER TABLE \"iris\" DISABLE TRIGGER ALL;ALTER TABLE \"items\" DISABLE TRIGGER ALL;ALTER TABLE \"jobs\" DISABLE TRIGGER ALL;ALTER TABLE \"jobs_pool\" DISABLE TRIGGER ALL;ALTER TABLE \"keyboards\" DISABLE TRIGGER ALL;ALTER TABLE \"kitchens\" DISABLE TRIGGER ALL;ALTER TABLE \"legacy_things\" DISABLE TRIGGER ALL;ALTER TABLE \"lessons\" DISABLE TRIGGER ALL;ALTER TABLE \"students\" DISABLE TRIGGER ALL;ALTER TABLE \"lessons_students\" DISABLE TRIGGER ALL;ALTER TABLE \"lint_models\" DISABLE TRIGGER ALL;ALTER TABLE \"line_items\" DISABLE TRIGGER ALL;ALTER TABLE \"line_item_discount_applications\" DISABLE TRIGGER ALL;ALTER TABLE \"lions\" DISABLE TRIGGER ALL;ALTER TABLE \"lock_without_defaults\" DISABLE TRIGGER ALL;ALTER TABLE \"lock_without_defaults_cust\" DISABLE TRIGGER ALL;ALTER TABLE \"magazines\" DISABLE TRIGGER ALL;ALTER TABLE \"mateys\" DISABLE TRIGGER ALL;ALTER TABLE \"members\" DISABLE TRIGGER ALL;ALTER TABLE \"member_details\" DISABLE TRIGGER ALL;ALTER TABLE \"member_friends\" DISABLE TRIGGER ALL;ALTER TABLE \"memberships\" DISABLE TRIGGER ALL;ALTER TABLE \"member_types\" DISABLE TRIGGER ALL;ALTER TABLE \"mentors\" DISABLE TRIGGER ALL;ALTER TABLE \"messages\" DISABLE TRIGGER ALL;ALTER TABLE \"minivans\" DISABLE TRIGGER ALL;ALTER TABLE \"minimalistics\" DISABLE TRIGGER ALL;ALTER TABLE \"mixed_case_monkeys\" DISABLE TRIGGER ALL;ALTER TABLE \"mixins\" DISABLE TRIGGER ALL;ALTER TABLE \"mice\" DISABLE TRIGGER ALL;ALTER TABLE \"movies\" DISABLE TRIGGER ALL;ALTER TABLE \"notifications\" DISABLE TRIGGER ALL;ALTER TABLE \"numeric_data\" DISABLE TRIGGER ALL;ALTER TABLE \"orders\" DISABLE TRIGGER ALL;ALTER TABLE \"organizations\" DISABLE TRIGGER ALL;ALTER TABLE \"owners\" DISABLE TRIGGER ALL;ALTER TABLE \"paint_colors\" DISABLE TRIGGER ALL;ALTER TABLE \"paint_textures\" DISABLE TRIGGER ALL;ALTER TABLE \"parrots\" DISABLE TRIGGER ALL;ALTER TABLE \"parrots_pirates\" DISABLE TRIGGER ALL;ALTER TABLE \"pirates\" DISABLE TRIGGER ALL;ALTER TABLE \"parrots_treasures\" DISABLE TRIGGER ALL;ALTER TABLE \"treasures\" DISABLE TRIGGER ALL;ALTER TABLE \"parrot_treasures\" DISABLE TRIGGER ALL;ALTER TABLE \"people\" DISABLE TRIGGER ALL;ALTER TABLE \"peoples_treasures\" DISABLE TRIGGER ALL;ALTER TABLE \"personal_legacy_things\" DISABLE TRIGGER ALL;ALTER TABLE \"pets\" DISABLE TRIGGER ALL;ALTER TABLE \"pets_treasures\" DISABLE TRIGGER ALL;ALTER TABLE \"posts\" DISABLE TRIGGER ALL;ALTER TABLE \"postesques\" DISABLE TRIGGER ALL;ALTER TABLE \"post_comments_counts\" DISABLE TRIGGER ALL;ALTER TABLE \"serialized_posts\" DISABLE TRIGGER ALL;ALTER TABLE \"images\" DISABLE TRIGGER ALL;ALTER TABLE \"price_estimates\" DISABLE TRIGGER ALL;ALTER TABLE \"program_offerings\" DISABLE TRIGGER ALL;ALTER TABLE \"programs\" DISABLE TRIGGER ALL;ALTER TABLE \"products\" DISABLE TRIGGER ALL;ALTER TABLE \"product_types\" DISABLE TRIGGER ALL;ALTER TABLE \"projects\" DISABLE TRIGGER ALL;ALTER TABLE \"publications\" DISABLE TRIGGER ALL;ALTER TABLE \"randomly_named_table1\" DISABLE TRIGGER ALL;ALTER TABLE \"randomly_named_table2\" DISABLE TRIGGER ALL;ALTER TABLE \"randomly_named_table3\" DISABLE TRIGGER ALL;ALTER TABLE \"ratings\" DISABLE TRIGGER ALL;ALTER TABLE \"readers\" DISABLE TRIGGER ALL;ALTER TABLE \"references\" DISABLE TRIGGER ALL;ALTER TABLE \"rooms\" DISABLE TRIGGER ALL;ALTER TABLE \"seminars\" DISABLE TRIGGER ALL;ALTER TABLE \"squeaks\" DISABLE TRIGGER ALL;ALTER TABLE \"sessions\" DISABLE TRIGGER ALL;ALTER TABLE \"sections\" DISABLE TRIGGER ALL;ALTER TABLE \"shape_expressions\" DISABLE TRIGGER ALL;ALTER TABLE \"shipping_lines\" DISABLE TRIGGER ALL;ALTER TABLE \"shipping_line_discount_applications\" DISABLE TRIGGER ALL;ALTER TABLE \"ships\" DISABLE TRIGGER ALL;ALTER TABLE \"ship_parts\" DISABLE TRIGGER ALL;ALTER TABLE \"prisoners\" DISABLE TRIGGER ALL;ALTER TABLE \"sinks\" DISABLE TRIGGER ALL;ALTER TABLE \"shop_accounts\" DISABLE TRIGGER ALL;ALTER TABLE \"speedometers\" DISABLE TRIGGER ALL;ALTER TABLE \"sponsors\" DISABLE TRIGGER ALL;ALTER TABLE \"string_key_objects\" DISABLE TRIGGER ALL;ALTER TABLE \"subscribers\" DISABLE TRIGGER ALL;ALTER TABLE \"subscriptions\" DISABLE TRIGGER ALL;ALTER TABLE \"tags\" DISABLE TRIGGER ALL;ALTER TABLE \"taggings\" DISABLE TRIGGER ALL;ALTER TABLE \"tasks\" DISABLE TRIGGER ALL;ALTER TABLE \"topics\" DISABLE TRIGGER ALL;ALTER TABLE \"toys\" DISABLE TRIGGER ALL;ALTER TABLE \"traffic_lights\" DISABLE TRIGGER ALL;ALTER TABLE \"translations\" DISABLE TRIGGER ALL;ALTER TABLE \"tuning_pegs\" DISABLE TRIGGER ALL;ALTER TABLE \"tires\" DISABLE TRIGGER ALL;ALTER TABLE \"unused_destroy_asyncs\" DISABLE TRIGGER ALL;ALTER TABLE \"unused_belongs_to\" DISABLE TRIGGER ALL;ALTER TABLE \"variants\" DISABLE TRIGGER ALL;ALTER TABLE \"vertices\" DISABLE TRIGGER ALL;ALTER TABLE \"warehouse-things\" DISABLE TRIGGER ALL;ALTER TABLE \"circles\" DISABLE TRIGGER ALL;ALTER TABLE \"squares\" DISABLE TRIGGER ALL;ALTER TABLE \"triangles\" DISABLE TRIGGER ALL;ALTER TABLE \"non_poly_ones\" DISABLE TRIGGER ALL;ALTER TABLE \"non_poly_twos\" DISABLE TRIGGER ALL;ALTER TABLE \"humans\" DISABLE TRIGGER ALL;ALTER TABLE \"faces\" DISABLE TRIGGER ALL;ALTER TABLE \"interests\" DISABLE TRIGGER ALL;ALTER TABLE \"zines\" DISABLE TRIGGER ALL;ALTER TABLE \"strict_zines\" DISABLE TRIGGER ALL;ALTER TABLE \"wheels\" DISABLE TRIGGER ALL;ALTER TABLE \"countries\" DISABLE TRIGGER ALL;ALTER TABLE \"treaties\" DISABLE TRIGGER ALL;ALTER TABLE \"countries_treaties\" DISABLE TRIGGER ALL;ALTER TABLE \"liquid\" DISABLE TRIGGER ALL;ALTER TABLE \"molecules\" DISABLE TRIGGER ALL;ALTER TABLE \"electrons\" DISABLE TRIGGER ALL;ALTER TABLE \"weirds\" DISABLE TRIGGER ALL;ALTER TABLE \"nodes\" DISABLE TRIGGER ALL;ALTER TABLE \"trees\" DISABLE TRIGGER ALL;ALTER TABLE \"hotels\" DISABLE TRIGGER ALL;ALTER TABLE \"departments\" DISABLE TRIGGER ALL;ALTER TABLE \"cake_designers\" DISABLE TRIGGER ALL;ALTER TABLE \"drink_designers\" DISABLE TRIGGER ALL;ALTER TABLE \"chefs\" DISABLE TRIGGER ALL;ALTER TABLE \"recipes\" DISABLE TRIGGER ALL;ALTER TABLE \"recipients\" DISABLE TRIGGER ALL;ALTER TABLE \"records\" DISABLE TRIGGER ALL;ALTER TABLE \"fk_test_has_pk\" DISABLE TRIGGER ALL;ALTER TABLE \"fk_test_has_fk\" DISABLE TRIGGER ALL;ALTER TABLE \"fk_object_to_point_tos\" DISABLE TRIGGER ALL;ALTER TABLE \"fk_pointing_to_non_existent_objects\" DISABLE TRIGGER ALL;ALTER TABLE \"overloaded_types\" DISABLE TRIGGER ALL;ALTER TABLE \"users\" DISABLE TRIGGER ALL;ALTER TABLE \"user_comments_counts\" DISABLE TRIGGER ALL;ALTER TABLE \"test_with_keyword_column_name\" DISABLE TRIGGER ALL;ALTER TABLE \"non_primary_keys\" DISABLE TRIGGER ALL;ALTER TABLE \"toooooooooooooooooooooooooooooooooo_long_table_names\" DISABLE TRIGGER ALL;ALTER TABLE \"schema_migrations\" DISABLE TRIGGER ALL;ALTER TABLE \"ar_internal_metadata\" DISABLE TRIGGER ALL;ALTER TABLE \"chat_messages\" DISABLE TRIGGER ALL;ALTER TABLE \"chat_messages_custom_pk\" DISABLE TRIGGER ALL;ALTER TABLE \"uuid_parents\" DISABLE TRIGGER ALL;ALTER TABLE \"uuid_children\" DISABLE TRIGGER ALL;ALTER TABLE \"defaults\" DISABLE TRIGGER ALL;ALTER TABLE \"postgresql_identity_table\" DISABLE TRIGGER ALL;ALTER TABLE \"cpk_postgresql_identity_table\" DISABLE TRIGGER ALL;ALTER TABLE \"postgresql_times\" DISABLE TRIGGER ALL;ALTER TABLE \"postgresql_oids\" DISABLE TRIGGER ALL;ALTER TABLE \"postgresql_timestamp_with_zones\" DISABLE TRIGGER ALL;ALTER TABLE \"postgresql_partitioned_table\" DISABLE TRIGGER ALL;ALTER TABLE \"postgresql_partitioned_table_parent\" DISABLE TRIGGER ALL;ALTER TABLE \"limitless_fields\" DISABLE TRIGGER ALL;ALTER TABLE \"bigint_array\" DISABLE TRIGGER ALL;ALTER TABLE \"uuid_comments\" DISABLE TRIGGER ALL;ALTER TABLE \"uuid_entries\" DISABLE TRIGGER ALL;ALTER TABLE \"uuid_items\" DISABLE TRIGGER ALL;ALTER TABLE \"uuid_messages\" DISABLE TRIGGER ALL;ALTER TABLE \"test_exclusion_constraints\" DISABLE TRIGGER ALL;ALTER TABLE \"test_unique_constraints\" DISABLE TRIGGER ALL;ALTER TABLE \"measurements\" DISABLE TRIGGER ALL;ALTER TABLE \"measurements_toronto\" DISABLE TRIGGER ALL;ALTER TABLE \"measurements_concepcion\" DISABLE TRIGGER ALL;ALTER TABLE \"pk_autopopulated_by_a_trigger_records\" DISABLE TRIGGER ALL",
+              "sql": "ALTER TABLE \"1_need_quoting\" DISABLE TRIGGER ALL;ALTER TABLE \"accounts\" DISABLE TRIGGER ALL;ALTER TABLE \"admin_accounts\" DISABLE TRIGGER ALL;ALTER TABLE \"admin_users\" DISABLE TRIGGER ALL;ALTER TABLE \"admin_user_jsons\" DISABLE TRIGGER ALL;ALTER TABLE \"aircraft\" DISABLE TRIGGER ALL;ALTER TABLE \"articles\" DISABLE TRIGGER ALL;ALTER TABLE \"articles_magazines\" DISABLE TRIGGER ALL;ALTER TABLE \"articles_tags\" DISABLE TRIGGER ALL;ALTER TABLE \"attachments\" DISABLE TRIGGER ALL;ALTER TABLE \"audit_logs\" DISABLE TRIGGER ALL;ALTER TABLE \"author_addresses\" DISABLE TRIGGER ALL;ALTER TABLE \"authors\" DISABLE TRIGGER ALL;ALTER TABLE \"author_favorites\" DISABLE TRIGGER ALL;ALTER TABLE \"auto_id_tests\" DISABLE TRIGGER ALL;ALTER TABLE \"binaries\" DISABLE TRIGGER ALL;ALTER TABLE \"birds\" DISABLE TRIGGER ALL;ALTER TABLE \"books\" DISABLE TRIGGER ALL;ALTER TABLE \"book_identifiers\" DISABLE TRIGGER ALL;ALTER TABLE \"encrypted_books\" DISABLE TRIGGER ALL;ALTER TABLE \"hardbacks\" DISABLE TRIGGER ALL;ALTER TABLE \"booleans\" DISABLE TRIGGER ALL;ALTER TABLE \"branches\" DISABLE TRIGGER ALL;ALTER TABLE \"bulbs\" DISABLE TRIGGER ALL;ALTER TABLE \"CamelCase\" DISABLE TRIGGER ALL;ALTER TABLE \"cars\" DISABLE TRIGGER ALL;ALTER TABLE \"old_cars\" DISABLE TRIGGER ALL;ALTER TABLE \"carriers\" DISABLE TRIGGER ALL;ALTER TABLE \"carts\" DISABLE TRIGGER ALL;ALTER TABLE \"categories\" DISABLE TRIGGER ALL;ALTER TABLE \"categories_posts\" DISABLE TRIGGER ALL;ALTER TABLE \"categorizations\" DISABLE TRIGGER ALL;ALTER TABLE \"citations\" DISABLE TRIGGER ALL;ALTER TABLE \"cpk_books\" DISABLE TRIGGER ALL;ALTER TABLE \"cpk_chapters\" DISABLE TRIGGER ALL;ALTER TABLE \"cpk_authors\" DISABLE TRIGGER ALL;ALTER TABLE \"cpk_posts\" DISABLE TRIGGER ALL;ALTER TABLE \"cpk_posts_tags\" DISABLE TRIGGER ALL;ALTER TABLE \"cpk_comments\" DISABLE TRIGGER ALL;ALTER TABLE \"cpk_reviews\" DISABLE TRIGGER ALL;ALTER TABLE \"cpk_orders\" DISABLE TRIGGER ALL;ALTER TABLE \"cpk_order_tags\" DISABLE TRIGGER ALL;ALTER TABLE \"cpk_tags\" DISABLE TRIGGER ALL;ALTER TABLE \"cpk_order_agreements\" DISABLE TRIGGER ALL;ALTER TABLE \"cpk_cars\" DISABLE TRIGGER ALL;ALTER TABLE \"cpk_car_reviews\" DISABLE TRIGGER ALL;ALTER TABLE \"paragraphs\" DISABLE TRIGGER ALL;ALTER TABLE \"clothing_items\" DISABLE TRIGGER ALL;ALTER TABLE \"sharded_blogs\" DISABLE TRIGGER ALL;ALTER TABLE \"sharded_blog_posts\" DISABLE TRIGGER ALL;ALTER TABLE \"sharded_comments\" DISABLE TRIGGER ALL;ALTER TABLE \"sharded_tags\" DISABLE TRIGGER ALL;ALTER TABLE \"sharded_blog_posts_tags\" DISABLE TRIGGER ALL;ALTER TABLE \"clubs\" DISABLE TRIGGER ALL;ALTER TABLE \"collections\" DISABLE TRIGGER ALL;ALTER TABLE \"colnametests\" DISABLE TRIGGER ALL;ALTER TABLE \"columns\" DISABLE TRIGGER ALL;ALTER TABLE \"comments\" DISABLE TRIGGER ALL;ALTER TABLE \"comment_overlapping_counter_caches\" DISABLE TRIGGER ALL;ALTER TABLE \"companies\" DISABLE TRIGGER ALL;ALTER TABLE \"content\" DISABLE TRIGGER ALL;ALTER TABLE \"content_positions\" DISABLE TRIGGER ALL;ALTER TABLE \"vegetables\" DISABLE TRIGGER ALL;ALTER TABLE \"computers\" DISABLE TRIGGER ALL;ALTER TABLE \"computers_developers\" DISABLE TRIGGER ALL;ALTER TABLE \"contracts\" DISABLE TRIGGER ALL;ALTER TABLE \"customers\" DISABLE TRIGGER ALL;ALTER TABLE \"customer_carriers\" DISABLE TRIGGER ALL;ALTER TABLE \"dashboards\" DISABLE TRIGGER ALL;ALTER TABLE \"destroy_async_parents\" DISABLE TRIGGER ALL;ALTER TABLE \"destroy_async_parent_soft_deletes\" DISABLE TRIGGER ALL;ALTER TABLE \"discounts\" DISABLE TRIGGER ALL;ALTER TABLE \"dl_keyed_belongs_tos\" DISABLE TRIGGER ALL;ALTER TABLE \"dl_keyed_belongs_to_soft_deletes\" DISABLE TRIGGER ALL;ALTER TABLE \"dl_keyed_has_ones\" DISABLE TRIGGER ALL;ALTER TABLE \"dl_keyed_has_manies\" DISABLE TRIGGER ALL;ALTER TABLE \"dl_keyed_has_many_throughs\" DISABLE TRIGGER ALL;ALTER TABLE \"dl_keyed_joins\" DISABLE TRIGGER ALL;ALTER TABLE \"developers\" DISABLE TRIGGER ALL;ALTER TABLE \"developers_projects\" DISABLE TRIGGER ALL;ALTER TABLE \"dog_lovers\" DISABLE TRIGGER ALL;ALTER TABLE \"dogs\" DISABLE TRIGGER ALL;ALTER TABLE \"doubloons\" DISABLE TRIGGER ALL;ALTER TABLE \"edges\" DISABLE TRIGGER ALL;ALTER TABLE \"editorships\" DISABLE TRIGGER ALL;ALTER TABLE \"editors\" DISABLE TRIGGER ALL;ALTER TABLE \"engines\" DISABLE TRIGGER ALL;ALTER TABLE \"enrollments\" DISABLE TRIGGER ALL;ALTER TABLE \"entrants\" DISABLE TRIGGER ALL;ALTER TABLE \"entries\" DISABLE TRIGGER ALL;ALTER TABLE \"essays\" DISABLE TRIGGER ALL;ALTER TABLE \"events\" DISABLE TRIGGER ALL;ALTER TABLE \"eyes\" DISABLE TRIGGER ALL;ALTER TABLE \"families\" DISABLE TRIGGER ALL;ALTER TABLE \"family_trees\" DISABLE TRIGGER ALL;ALTER TABLE \"frogs\" DISABLE TRIGGER ALL;ALTER TABLE \"funny_jokes\" DISABLE TRIGGER ALL;ALTER TABLE \"cold_jokes\" DISABLE TRIGGER ALL;ALTER TABLE \"friendships\" DISABLE TRIGGER ALL;ALTER TABLE \"goofy_string_id\" DISABLE TRIGGER ALL;ALTER TABLE \"having\" DISABLE TRIGGER ALL;ALTER TABLE \"guids\" DISABLE TRIGGER ALL;ALTER TABLE \"guitars\" DISABLE TRIGGER ALL;ALTER TABLE \"inept_wizards\" DISABLE TRIGGER ALL;ALTER TABLE \"integer_limits\" DISABLE TRIGGER ALL;ALTER TABLE \"invoices\" DISABLE TRIGGER ALL;ALTER TABLE \"iris\" DISABLE TRIGGER ALL;ALTER TABLE \"items\" DISABLE TRIGGER ALL;ALTER TABLE \"jobs\" DISABLE TRIGGER ALL;ALTER TABLE \"jobs_pool\" DISABLE TRIGGER ALL;ALTER TABLE \"keyboards\" DISABLE TRIGGER ALL;ALTER TABLE \"kitchens\" DISABLE TRIGGER ALL;ALTER TABLE \"legacy_things\" DISABLE TRIGGER ALL;ALTER TABLE \"lessons\" DISABLE TRIGGER ALL;ALTER TABLE \"students\" DISABLE TRIGGER ALL;ALTER TABLE \"lessons_students\" DISABLE TRIGGER ALL;ALTER TABLE \"lint_models\" DISABLE TRIGGER ALL;ALTER TABLE \"line_items\" DISABLE TRIGGER ALL;ALTER TABLE \"line_item_discount_applications\" DISABLE TRIGGER ALL;ALTER TABLE \"lions\" DISABLE TRIGGER ALL;ALTER TABLE \"lock_without_defaults\" DISABLE TRIGGER ALL;ALTER TABLE \"lock_without_defaults_cust\" DISABLE TRIGGER ALL;ALTER TABLE \"magazines\" DISABLE TRIGGER ALL;ALTER TABLE \"mateys\" DISABLE TRIGGER ALL;ALTER TABLE \"members\" DISABLE TRIGGER ALL;ALTER TABLE \"member_details\" DISABLE TRIGGER ALL;ALTER TABLE \"member_friends\" DISABLE TRIGGER ALL;ALTER TABLE \"memberships\" DISABLE TRIGGER ALL;ALTER TABLE \"member_types\" DISABLE TRIGGER ALL;ALTER TABLE \"mentors\" DISABLE TRIGGER ALL;ALTER TABLE \"messages\" DISABLE TRIGGER ALL;ALTER TABLE \"minivans\" DISABLE TRIGGER ALL;ALTER TABLE \"minimalistics\" DISABLE TRIGGER ALL;ALTER TABLE \"mixed_case_monkeys\" DISABLE TRIGGER ALL;ALTER TABLE \"mixins\" DISABLE TRIGGER ALL;ALTER TABLE \"mice\" DISABLE TRIGGER ALL;ALTER TABLE \"movies\" DISABLE TRIGGER ALL;ALTER TABLE \"notifications\" DISABLE TRIGGER ALL;ALTER TABLE \"numeric_data\" DISABLE TRIGGER ALL;ALTER TABLE \"orders\" DISABLE TRIGGER ALL;ALTER TABLE \"organizations\" DISABLE TRIGGER ALL;ALTER TABLE \"owners\" DISABLE TRIGGER ALL;ALTER TABLE \"paint_colors\" DISABLE TRIGGER ALL;ALTER TABLE \"paint_textures\" DISABLE TRIGGER ALL;ALTER TABLE \"parrots\" DISABLE TRIGGER ALL;ALTER TABLE \"parrots_pirates\" DISABLE TRIGGER ALL;ALTER TABLE \"pirates\" DISABLE TRIGGER ALL;ALTER TABLE \"parrots_treasures\" DISABLE TRIGGER ALL;ALTER TABLE \"treasures\" DISABLE TRIGGER ALL;ALTER TABLE \"parrot_treasures\" DISABLE TRIGGER ALL;ALTER TABLE \"people\" DISABLE TRIGGER ALL;ALTER TABLE \"peoples_treasures\" DISABLE TRIGGER ALL;ALTER TABLE \"personal_legacy_things\" DISABLE TRIGGER ALL;ALTER TABLE \"pets\" DISABLE TRIGGER ALL;ALTER TABLE \"pets_treasures\" DISABLE TRIGGER ALL;ALTER TABLE \"posts\" DISABLE TRIGGER ALL;ALTER TABLE \"postesques\" DISABLE TRIGGER ALL;ALTER TABLE \"post_comments_counts\" DISABLE TRIGGER ALL;ALTER TABLE \"serialized_posts\" DISABLE TRIGGER ALL;ALTER TABLE \"images\" DISABLE TRIGGER ALL;ALTER TABLE \"price_estimates\" DISABLE TRIGGER ALL;ALTER TABLE \"products\" DISABLE TRIGGER ALL;ALTER TABLE \"program_offerings\" DISABLE TRIGGER ALL;ALTER TABLE \"programs\" DISABLE TRIGGER ALL;ALTER TABLE \"product_types\" DISABLE TRIGGER ALL;ALTER TABLE \"projects\" DISABLE TRIGGER ALL;ALTER TABLE \"publications\" DISABLE TRIGGER ALL;ALTER TABLE \"randomly_named_table1\" DISABLE TRIGGER ALL;ALTER TABLE \"randomly_named_table2\" DISABLE TRIGGER ALL;ALTER TABLE \"randomly_named_table3\" DISABLE TRIGGER ALL;ALTER TABLE \"ratings\" DISABLE TRIGGER ALL;ALTER TABLE \"readers\" DISABLE TRIGGER ALL;ALTER TABLE \"references\" DISABLE TRIGGER ALL;ALTER TABLE \"rooms\" DISABLE TRIGGER ALL;ALTER TABLE \"sessions\" DISABLE TRIGGER ALL;ALTER TABLE \"sections\" DISABLE TRIGGER ALL;ALTER TABLE \"seminars\" DISABLE TRIGGER ALL;ALTER TABLE \"shape_expressions\" DISABLE TRIGGER ALL;ALTER TABLE \"shipping_lines\" DISABLE TRIGGER ALL;ALTER TABLE \"shipping_line_discount_applications\" DISABLE TRIGGER ALL;ALTER TABLE \"ships\" DISABLE TRIGGER ALL;ALTER TABLE \"ship_parts\" DISABLE TRIGGER ALL;ALTER TABLE \"squeaks\" DISABLE TRIGGER ALL;ALTER TABLE \"prisoners\" DISABLE TRIGGER ALL;ALTER TABLE \"sinks\" DISABLE TRIGGER ALL;ALTER TABLE \"shop_accounts\" DISABLE TRIGGER ALL;ALTER TABLE \"speedometers\" DISABLE TRIGGER ALL;ALTER TABLE \"sponsors\" DISABLE TRIGGER ALL;ALTER TABLE \"string_key_objects\" DISABLE TRIGGER ALL;ALTER TABLE \"subscribers\" DISABLE TRIGGER ALL;ALTER TABLE \"subscriptions\" DISABLE TRIGGER ALL;ALTER TABLE \"tags\" DISABLE TRIGGER ALL;ALTER TABLE \"taggings\" DISABLE TRIGGER ALL;ALTER TABLE \"tasks\" DISABLE TRIGGER ALL;ALTER TABLE \"topics\" DISABLE TRIGGER ALL;ALTER TABLE \"toys\" DISABLE TRIGGER ALL;ALTER TABLE \"traffic_lights\" DISABLE TRIGGER ALL;ALTER TABLE \"translations\" DISABLE TRIGGER ALL;ALTER TABLE \"tuning_pegs\" DISABLE TRIGGER ALL;ALTER TABLE \"tires\" DISABLE TRIGGER ALL;ALTER TABLE \"unused_destroy_asyncs\" DISABLE TRIGGER ALL;ALTER TABLE \"unused_belongs_to\" DISABLE TRIGGER ALL;ALTER TABLE \"variants\" DISABLE TRIGGER ALL;ALTER TABLE \"vertices\" DISABLE TRIGGER ALL;ALTER TABLE \"warehouse-things\" DISABLE TRIGGER ALL;ALTER TABLE \"circles\" DISABLE TRIGGER ALL;ALTER TABLE \"squares\" DISABLE TRIGGER ALL;ALTER TABLE \"triangles\" DISABLE TRIGGER ALL;ALTER TABLE \"non_poly_ones\" DISABLE TRIGGER ALL;ALTER TABLE \"non_poly_twos\" DISABLE TRIGGER ALL;ALTER TABLE \"humans\" DISABLE TRIGGER ALL;ALTER TABLE \"faces\" DISABLE TRIGGER ALL;ALTER TABLE \"interests\" DISABLE TRIGGER ALL;ALTER TABLE \"zines\" DISABLE TRIGGER ALL;ALTER TABLE \"strict_zines\" DISABLE TRIGGER ALL;ALTER TABLE \"wheels\" DISABLE TRIGGER ALL;ALTER TABLE \"countries\" DISABLE TRIGGER ALL;ALTER TABLE \"treaties\" DISABLE TRIGGER ALL;ALTER TABLE \"countries_treaties\" DISABLE TRIGGER ALL;ALTER TABLE \"liquid\" DISABLE TRIGGER ALL;ALTER TABLE \"molecules\" DISABLE TRIGGER ALL;ALTER TABLE \"electrons\" DISABLE TRIGGER ALL;ALTER TABLE \"weirds\" DISABLE TRIGGER ALL;ALTER TABLE \"nodes\" DISABLE TRIGGER ALL;ALTER TABLE \"trees\" DISABLE TRIGGER ALL;ALTER TABLE \"hotels\" DISABLE TRIGGER ALL;ALTER TABLE \"departments\" DISABLE TRIGGER ALL;ALTER TABLE \"cake_designers\" DISABLE TRIGGER ALL;ALTER TABLE \"drink_designers\" DISABLE TRIGGER ALL;ALTER TABLE \"chefs\" DISABLE TRIGGER ALL;ALTER TABLE \"recipes\" DISABLE TRIGGER ALL;ALTER TABLE \"recipients\" DISABLE TRIGGER ALL;ALTER TABLE \"records\" DISABLE TRIGGER ALL;ALTER TABLE \"fk_test_has_pk\" DISABLE TRIGGER ALL;ALTER TABLE \"fk_test_has_fk\" DISABLE TRIGGER ALL;ALTER TABLE \"fk_object_to_point_tos\" DISABLE TRIGGER ALL;ALTER TABLE \"fk_pointing_to_non_existent_objects\" DISABLE TRIGGER ALL;ALTER TABLE \"overloaded_types\" DISABLE TRIGGER ALL;ALTER TABLE \"users\" DISABLE TRIGGER ALL;ALTER TABLE \"user_comments_counts\" DISABLE TRIGGER ALL;ALTER TABLE \"test_with_keyword_column_name\" DISABLE TRIGGER ALL;ALTER TABLE \"non_primary_keys\" DISABLE TRIGGER ALL;ALTER TABLE \"toooooooooooooooooooooooooooooooooo_long_table_names\" DISABLE TRIGGER ALL;ALTER TABLE \"schema_migrations\" DISABLE TRIGGER ALL;ALTER TABLE \"ar_internal_metadata\" DISABLE TRIGGER ALL;ALTER TABLE \"chat_messages\" DISABLE TRIGGER ALL;ALTER TABLE \"chat_messages_custom_pk\" DISABLE TRIGGER ALL;ALTER TABLE \"uuid_parents\" DISABLE TRIGGER ALL;ALTER TABLE \"uuid_children\" DISABLE TRIGGER ALL;ALTER TABLE \"defaults\" DISABLE TRIGGER ALL;ALTER TABLE \"postgresql_identity_table\" DISABLE TRIGGER ALL;ALTER TABLE \"cpk_postgresql_identity_table\" DISABLE TRIGGER ALL;ALTER TABLE \"postgresql_times\" DISABLE TRIGGER ALL;ALTER TABLE \"postgresql_oids\" DISABLE TRIGGER ALL;ALTER TABLE \"postgresql_timestamp_with_zones\" DISABLE TRIGGER ALL;ALTER TABLE \"postgresql_partitioned_table\" DISABLE TRIGGER ALL;ALTER TABLE \"postgresql_partitioned_table_parent\" DISABLE TRIGGER ALL;ALTER TABLE \"limitless_fields\" DISABLE TRIGGER ALL;ALTER TABLE \"bigint_array\" DISABLE TRIGGER ALL;ALTER TABLE \"uuid_comments\" DISABLE TRIGGER ALL;ALTER TABLE \"uuid_entries\" DISABLE TRIGGER ALL;ALTER TABLE \"uuid_items\" DISABLE TRIGGER ALL;ALTER TABLE \"uuid_messages\" DISABLE TRIGGER ALL;ALTER TABLE \"test_exclusion_constraints\" DISABLE TRIGGER ALL;ALTER TABLE \"test_unique_constraints\" DISABLE TRIGGER ALL;ALTER TABLE \"measurements\" DISABLE TRIGGER ALL;ALTER TABLE \"measurements_toronto\" DISABLE TRIGGER ALL;ALTER TABLE \"measurements_concepcion\" DISABLE TRIGGER ALL;ALTER TABLE \"pk_autopopulated_by_a_trigger_records\" DISABLE TRIGGER ALL",
               "name": null
             },
             {
-              "sql": "DELETE FROM \"books\";\nDELETE FROM \"cars\";\nDELETE FROM \"categories\";\nDELETE FROM \"categorizations\";\nDELETE FROM \"cpk_books\";\nDELETE FROM \"cpk_orders\";\nDELETE FROM \"dog_lovers\";\nDELETE FROM \"dogs\";\nDELETE FROM \"friendships\";\nDELETE FROM \"people\";\nDELETE FROM \"subscribers\";\nDELETE FROM \"subscriptions\";\nDELETE FROM \"topics\";\nINSERT INTO \"books\" (\"id\", \"author_id\", \"format\", \"format_record_id\", \"format_record_type\", \"name\", \"status\", \"last_read\", \"nullable_status\", \"language\", \"author_visibility\", \"illustrator_visibility\", \"font_size\", \"difficulty\", \"rating\", \"cover\", \"symbol_status\", \"isbn\", \"external_id\", \"original_name\", \"published_on\", \"boolean_status\", \"tags_count\", \"created_at\", \"updated_at\", \"updated_on\") VALUES (1, 1, 'paperback', DEFAULT, DEFAULT, 'Agile Web Development with Rails', 2, 3, DEFAULT, 0, 0, 0, 1, 1, DEFAULT, 'soft', DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, TRUE, DEFAULT, '2026-12-02 17:07:41.975377', '2026-12-02 17:07:41.975377', '2026-12-02'), (2, 1, 'ebook', DEFAULT, DEFAULT, 'Ruby for Rails', 0, 2, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, '2026-12-02 17:07:41.975377', '2026-12-02 17:07:41.975377', '2026-12-02'), (3, 1, 'hardcover', DEFAULT, DEFAULT, 'Domain-Driven Design', 2, NULL, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, '2026-12-02 17:07:41.975377', '2026-12-02 17:07:41.975377', '2026-12-02'), (4, 1, DEFAULT, DEFAULT, DEFAULT, 'Thoughtleadering', DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, '2026-12-02 17:07:41.975377', '2026-12-02 17:07:41.975377', '2026-12-02');\nINSERT INTO \"cars\" (\"id\", \"person_id\", \"name\", \"engines_count\", \"wheels_count\", \"wheels_owned_at\", \"bulbs_count\", \"custom_tires_count\", \"lock_version\", \"created_at\", \"updated_at\") VALUES (1, 1, 'honda', 0, DEFAULT, DEFAULT, 0, 0, DEFAULT, '2026-12-02 17:07:41.983420', '2026-12-02 17:07:41.983420'), (2, 2, 'zyke', 0, DEFAULT, DEFAULT, 0, 0, DEFAULT, '2026-12-02 17:07:41.983420', '2026-12-02 17:07:41.983420');\nINSERT INTO \"categories\" (\"id\", \"name\", \"type\", \"categorizations_count\") VALUES (1, 'General', 'Category', DEFAULT), (2, 'Technology', 'Category', DEFAULT), (3, 'Special category', 'SpecialCategory', DEFAULT), (4, 'Cooking', 'Category', DEFAULT), (100, 'A special category in a subdir file', 'SpecialCategory', DEFAULT), (101, 'Another special category', 'SpecialCategory', DEFAULT), (102, 'A special category in an arbitrarily named subsubdir file', 'SpecialCategory', DEFAULT);\nINSERT INTO \"categorizations\" (\"id\", \"category_id\", \"named_category_name\", \"post_id\", \"author_id\", \"special\") VALUES (1, 1, DEFAULT, 1, 1, DEFAULT), (2, 3, DEFAULT, 2, 2, DEFAULT), (3, 1, DEFAULT, 2, 2, DEFAULT), (4, 2, DEFAULT, 8, 3, DEFAULT);\nINSERT INTO \"cpk_books\" (\"author_id\", \"id\", \"title\", \"revision\", \"order_id\", \"shop_id\") VALUES (550090038, 342015473, 'The first book', 1, DEFAULT, DEFAULT), (550090038, 385957113, 'The second book', 1, DEFAULT, DEFAULT), (1022722978, 720976425, 'Ruby on Rails', 1, 75294940, 37647470), (737290635, 400839447, 'Generated author''s book', 1, DEFAULT, DEFAULT);\nINSERT INTO \"cpk_orders\" (\"id\", \"shop_id\", \"status\", \"books_count\", \"created_at\", \"updated_at\") VALUES (885633525, 979687674, 'paid', DEFAULT, '2026-12-02 17:07:41.996097', '2026-12-02 17:07:41.996097'), (115020421, 594381122, 'paid', DEFAULT, '2026-12-02 17:07:41.996097', '2026-12-02 17:07:41.996097'), (962980236, 481490118, 'cancelled', DEFAULT, '2026-12-02 17:07:41.996097', '2026-12-02 17:07:41.996097'), (75294940, 37647470, 'paid', 1, '2026-12-02 17:07:41.996097', '2026-12-02 17:07:41.996097');\nINSERT INTO \"dog_lovers\" (\"id\", \"trained_dogs_count\", \"bred_dogs_count\", \"dogs_count\") VALUES (1, 1, 0, DEFAULT), (2, DEFAULT, DEFAULT, 1);\nINSERT INTO \"dogs\" (\"id\", \"trainer_id\", \"dog_lover_id\") VALUES (1, 1, 2);\nINSERT INTO \"friendships\" (\"id\", \"friend_id\", \"follower_id\") VALUES (1, 1, 2);\nINSERT INTO \"people\" (\"id\", \"first_name\", \"primary_contact_id\", \"gender\", \"number1_fan_id\", \"lock_version\", \"comments\", \"followers_count\", \"friends_too_count\", \"best_friend_id\", \"best_friend_of_id\", \"insures\", \"born_at\", \"cars_count\", \"created_at\", \"updated_at\") VALUES (1, 'Michael', 2, 'M', 3, DEFAULT, DEFAULT, 1, 1, DEFAULT, DEFAULT, DEFAULT, DEFAULT, 1, '2026-12-02 17:07:42.006677', '2026-12-02 17:07:42.006677'), (2, 'David', 3, 'M', 1, DEFAULT, DEFAULT, 1, 1, DEFAULT, DEFAULT, DEFAULT, DEFAULT, 1, '2026-12-02 17:07:42.006677', '2026-12-02 17:07:42.006677'), (3, 'Susan', 2, 'F', 1, DEFAULT, DEFAULT, 1, 1, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, '2026-12-02 17:07:42.006677', '2026-12-02 17:07:42.006677');\nINSERT INTO \"subscribers\" (\"nick\", \"name\", \"id\", \"books_count\", \"update_count\") VALUES ('alterself', 'Luke Holden', DEFAULT, DEFAULT, DEFAULT), ('webster132', 'David Heinemeier Hansson', DEFAULT, DEFAULT, DEFAULT), ('swistak', 'Marcin Raczkowski', DEFAULT, DEFAULT, DEFAULT);\nINSERT INTO \"subscriptions\" (\"id\", \"subscriber_id\", \"book_id\") VALUES (1, 'webster132', 1), (2, 'webster132', 2), (3, 'alterself', 1);\nINSERT INTO \"topics\" (\"id\", \"title\", \"author_name\", \"author_email_address\", \"written_on\", \"bonus_time\", \"last_read\", \"content\", \"important\", \"binary_content\", \"approved\", \"replies_count\", \"unique_replies_count\", \"parent_id\", \"parent_title\", \"type\", \"group\", \"created_at\", \"updated_at\") VALUES (1, 'The First Topic', 'David', 'david@loudthinking.com', '2003-07-16 14:28:11.223300', '14:28:00', '2004-04-15', '--- Have a nice day\n...\n', DEFAULT, DEFAULT, FALSE, 1, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, '2026-12-02 17:07:42.014051', '2026-12-02 17:07:42.014051'), (2, 'The Second Topic of the day', 'Mary', DEFAULT, '2004-07-15 14:28:00.009900', DEFAULT, DEFAULT, '--- Have a nice day\n...\n', DEFAULT, DEFAULT, TRUE, 0, DEFAULT, 1, DEFAULT, 'Reply', DEFAULT, '2026-12-02 17:07:42.014051', '2026-12-02 17:07:42.014051'), (3, 'The Third Topic of the day', 'Carl', DEFAULT, '2012-08-12 20:24:22.129346', DEFAULT, DEFAULT, '--- I''m a troll\n...\n', DEFAULT, DEFAULT, TRUE, 1, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, '2026-12-02 17:07:42.014051', '2026-12-02 17:07:42.014051'), (4, 'The Fourth Topic of the day', 'Carl', DEFAULT, '2006-07-15 14:28:00.009900', DEFAULT, DEFAULT, '--- Why not?\n...\n', DEFAULT, DEFAULT, TRUE, DEFAULT, DEFAULT, 3, DEFAULT, 'Reply', DEFAULT, '2026-12-02 17:07:42.014051', '2026-12-02 17:07:42.014051'), (5, 'The Fifth Topic of the day', 'Jason', DEFAULT, '2013-07-13 11:11:00.009900', DEFAULT, DEFAULT, '--- Omakase\n...\n', DEFAULT, DEFAULT, TRUE, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, '2026-12-02 17:07:42.014051', '2026-12-02 17:07:42.014051')",
+              "sql": "DELETE FROM \"books\";\nDELETE FROM \"cars\";\nDELETE FROM \"categories\";\nDELETE FROM \"categorizations\";\nDELETE FROM \"cpk_books\";\nDELETE FROM \"cpk_orders\";\nDELETE FROM \"dog_lovers\";\nDELETE FROM \"dogs\";\nDELETE FROM \"friendships\";\nDELETE FROM \"people\";\nDELETE FROM \"subscribers\";\nDELETE FROM \"subscriptions\";\nDELETE FROM \"topics\";\nINSERT INTO \"books\" (\"id\", \"author_id\", \"format\", \"format_record_id\", \"format_record_type\", \"name\", \"status\", \"last_read\", \"nullable_status\", \"language\", \"author_visibility\", \"illustrator_visibility\", \"font_size\", \"difficulty\", \"rating\", \"cover\", \"symbol_status\", \"isbn\", \"external_id\", \"original_name\", \"published_on\", \"boolean_status\", \"tags_count\", \"created_at\", \"updated_at\", \"updated_on\") VALUES (1, 1, 'paperback', DEFAULT, DEFAULT, 'Agile Web Development with Rails', 2, 3, DEFAULT, 0, 0, 0, 1, 1, DEFAULT, 'soft', DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, TRUE, DEFAULT, '2026-12-05 15:54:31.035179', '2026-12-05 15:54:31.035179', '2026-12-05'), (2, 1, 'ebook', DEFAULT, DEFAULT, 'Ruby for Rails', 0, 2, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, '2026-12-05 15:54:31.035179', '2026-12-05 15:54:31.035179', '2026-12-05'), (3, 1, 'hardcover', DEFAULT, DEFAULT, 'Domain-Driven Design', 2, NULL, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, '2026-12-05 15:54:31.035179', '2026-12-05 15:54:31.035179', '2026-12-05'), (4, 1, DEFAULT, DEFAULT, DEFAULT, 'Thoughtleadering', DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, '2026-12-05 15:54:31.035179', '2026-12-05 15:54:31.035179', '2026-12-05');\nINSERT INTO \"cars\" (\"id\", \"person_id\", \"name\", \"engines_count\", \"wheels_count\", \"wheels_owned_at\", \"bulbs_count\", \"custom_tires_count\", \"lock_version\", \"created_at\", \"updated_at\") VALUES (1, 1, 'honda', 0, DEFAULT, DEFAULT, 0, 0, DEFAULT, '2026-12-05 15:54:31.052397', '2026-12-05 15:54:31.052397'), (2, 2, 'zyke', 0, DEFAULT, DEFAULT, 0, 0, DEFAULT, '2026-12-05 15:54:31.052397', '2026-12-05 15:54:31.052397');\nINSERT INTO \"categories\" (\"id\", \"name\", \"type\", \"categorizations_count\") VALUES (1, 'General', 'Category', DEFAULT), (2, 'Technology', 'Category', DEFAULT), (3, 'Special category', 'SpecialCategory', DEFAULT), (4, 'Cooking', 'Category', DEFAULT), (100, 'A special category in a subdir file', 'SpecialCategory', DEFAULT), (101, 'Another special category', 'SpecialCategory', DEFAULT), (102, 'A special category in an arbitrarily named subsubdir file', 'SpecialCategory', DEFAULT);\nINSERT INTO \"categorizations\" (\"id\", \"category_id\", \"named_category_name\", \"post_id\", \"author_id\", \"special\") VALUES (1, 1, DEFAULT, 1, 1, DEFAULT), (2, 3, DEFAULT, 2, 2, DEFAULT), (3, 1, DEFAULT, 2, 2, DEFAULT), (4, 2, DEFAULT, 8, 3, DEFAULT);\nINSERT INTO \"cpk_books\" (\"author_id\", \"id\", \"title\", \"revision\", \"order_id\", \"shop_id\") VALUES (550090038, 342015473, 'The first book', 1, DEFAULT, DEFAULT), (550090038, 385957113, 'The second book', 1, DEFAULT, DEFAULT), (1022722978, 720976425, 'Ruby on Rails', 1, 75294940, 37647470), (737290635, 400839447, 'Generated author''s book', 1, DEFAULT, DEFAULT);\nINSERT INTO \"cpk_orders\" (\"id\", \"shop_id\", \"status\", \"books_count\", \"created_at\", \"updated_at\") VALUES (885633525, 979687674, 'paid', DEFAULT, '2026-12-05 15:54:31.065294', '2026-12-05 15:54:31.065294'), (115020421, 594381122, 'paid', DEFAULT, '2026-12-05 15:54:31.065294', '2026-12-05 15:54:31.065294'), (962980236, 481490118, 'cancelled', DEFAULT, '2026-12-05 15:54:31.065294', '2026-12-05 15:54:31.065294'), (75294940, 37647470, 'paid', 1, '2026-12-05 15:54:31.065294', '2026-12-05 15:54:31.065294');\nINSERT INTO \"dog_lovers\" (\"id\", \"trained_dogs_count\", \"bred_dogs_count\", \"dogs_count\") VALUES (1, 1, 0, DEFAULT), (2, DEFAULT, DEFAULT, 1);\nINSERT INTO \"dogs\" (\"id\", \"trainer_id\", \"dog_lover_id\") VALUES (1, 1, 2);\nINSERT INTO \"friendships\" (\"id\", \"friend_id\", \"follower_id\") VALUES (1, 1, 2);\nINSERT INTO \"people\" (\"id\", \"first_name\", \"primary_contact_id\", \"gender\", \"number1_fan_id\", \"lock_version\", \"comments\", \"followers_count\", \"friends_too_count\", \"best_friend_id\", \"best_friend_of_id\", \"insures\", \"born_at\", \"cars_count\", \"created_at\", \"updated_at\") VALUES (1, 'Michael', 2, 'M', 3, DEFAULT, DEFAULT, 1, 1, DEFAULT, DEFAULT, DEFAULT, DEFAULT, 1, '2026-12-05 15:54:31.073116', '2026-12-05 15:54:31.073116'), (2, 'David', 3, 'M', 1, DEFAULT, DEFAULT, 1, 1, DEFAULT, DEFAULT, DEFAULT, DEFAULT, 1, '2026-12-05 15:54:31.073116', '2026-12-05 15:54:31.073116'), (3, 'Susan', 2, 'F', 1, DEFAULT, DEFAULT, 1, 1, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, '2026-12-05 15:54:31.073116', '2026-12-05 15:54:31.073116');\nINSERT INTO \"subscribers\" (\"nick\", \"name\", \"id\", \"books_count\", \"update_count\") VALUES ('alterself', 'Luke Holden', DEFAULT, DEFAULT, DEFAULT), ('webster132', 'David Heinemeier Hansson', DEFAULT, DEFAULT, DEFAULT), ('swistak', 'Marcin Raczkowski', DEFAULT, DEFAULT, DEFAULT);\nINSERT INTO \"subscriptions\" (\"id\", \"subscriber_id\", \"book_id\") VALUES (1, 'webster132', 1), (2, 'webster132', 2), (3, 'alterself', 1);\nINSERT INTO \"topics\" (\"id\", \"title\", \"author_name\", \"author_email_address\", \"written_on\", \"bonus_time\", \"last_read\", \"content\", \"important\", \"binary_content\", \"approved\", \"replies_count\", \"unique_replies_count\", \"parent_id\", \"parent_title\", \"type\", \"group\", \"created_at\", \"updated_at\") VALUES (1, 'The First Topic', 'David', 'david@loudthinking.com', '2003-07-16 14:28:11.223300', '14:28:00', '2004-04-15', '--- Have a nice day\n...\n', DEFAULT, DEFAULT, FALSE, 1, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, '2026-12-05 15:54:31.079395', '2026-12-05 15:54:31.079395'), (2, 'The Second Topic of the day', 'Mary', DEFAULT, '2004-07-15 14:28:00.009900', DEFAULT, DEFAULT, '--- Have a nice day\n...\n', DEFAULT, DEFAULT, TRUE, 0, DEFAULT, 1, DEFAULT, 'Reply', DEFAULT, '2026-12-05 15:54:31.079395', '2026-12-05 15:54:31.079395'), (3, 'The Third Topic of the day', 'Carl', DEFAULT, '2012-08-12 20:24:22.129346', DEFAULT, DEFAULT, '--- I''m a troll\n...\n', DEFAULT, DEFAULT, TRUE, 1, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, '2026-12-05 15:54:31.079395', '2026-12-05 15:54:31.079395'), (4, 'The Fourth Topic of the day', 'Carl', DEFAULT, '2006-07-15 14:28:00.009900', DEFAULT, DEFAULT, '--- Why not?\n...\n', DEFAULT, DEFAULT, TRUE, DEFAULT, DEFAULT, 3, DEFAULT, 'Reply', DEFAULT, '2026-12-05 15:54:31.079395', '2026-12-05 15:54:31.079395'), (5, 'The Fifth Topic of the day', 'Jason', DEFAULT, '2013-07-13 11:11:00.009900', DEFAULT, DEFAULT, '--- Omakase\n...\n', DEFAULT, DEFAULT, TRUE, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, '2026-12-05 15:54:31.079395', '2026-12-05 15:54:31.079395')",
               "name": "Fixtures Load"
             },
             {
@@ -5583,7 +5578,7 @@
               "name": "TRANSACTION"
             },
             {
-              "sql": "ALTER TABLE \"1_need_quoting\" ENABLE TRIGGER ALL;ALTER TABLE \"accounts\" ENABLE TRIGGER ALL;ALTER TABLE \"admin_accounts\" ENABLE TRIGGER ALL;ALTER TABLE \"admin_users\" ENABLE TRIGGER ALL;ALTER TABLE \"admin_user_jsons\" ENABLE TRIGGER ALL;ALTER TABLE \"aircraft\" ENABLE TRIGGER ALL;ALTER TABLE \"articles\" ENABLE TRIGGER ALL;ALTER TABLE \"articles_magazines\" ENABLE TRIGGER ALL;ALTER TABLE \"articles_tags\" ENABLE TRIGGER ALL;ALTER TABLE \"attachments\" ENABLE TRIGGER ALL;ALTER TABLE \"audit_logs\" ENABLE TRIGGER ALL;ALTER TABLE \"author_addresses\" ENABLE TRIGGER ALL;ALTER TABLE \"authors\" ENABLE TRIGGER ALL;ALTER TABLE \"author_favorites\" ENABLE TRIGGER ALL;ALTER TABLE \"auto_id_tests\" ENABLE TRIGGER ALL;ALTER TABLE \"binaries\" ENABLE TRIGGER ALL;ALTER TABLE \"birds\" ENABLE TRIGGER ALL;ALTER TABLE \"books\" ENABLE TRIGGER ALL;ALTER TABLE \"book_identifiers\" ENABLE TRIGGER ALL;ALTER TABLE \"encrypted_books\" ENABLE TRIGGER ALL;ALTER TABLE \"cars\" ENABLE TRIGGER ALL;ALTER TABLE \"old_cars\" ENABLE TRIGGER ALL;ALTER TABLE \"hardbacks\" ENABLE TRIGGER ALL;ALTER TABLE \"booleans\" ENABLE TRIGGER ALL;ALTER TABLE \"branches\" ENABLE TRIGGER ALL;ALTER TABLE \"bulbs\" ENABLE TRIGGER ALL;ALTER TABLE \"CamelCase\" ENABLE TRIGGER ALL;ALTER TABLE \"carriers\" ENABLE TRIGGER ALL;ALTER TABLE \"carts\" ENABLE TRIGGER ALL;ALTER TABLE \"categories\" ENABLE TRIGGER ALL;ALTER TABLE \"categories_posts\" ENABLE TRIGGER ALL;ALTER TABLE \"categorizations\" ENABLE TRIGGER ALL;ALTER TABLE \"citations\" ENABLE TRIGGER ALL;ALTER TABLE \"cpk_books\" ENABLE TRIGGER ALL;ALTER TABLE \"cpk_chapters\" ENABLE TRIGGER ALL;ALTER TABLE \"cpk_authors\" ENABLE TRIGGER ALL;ALTER TABLE \"cpk_posts\" ENABLE TRIGGER ALL;ALTER TABLE \"cpk_posts_tags\" ENABLE TRIGGER ALL;ALTER TABLE \"cpk_comments\" ENABLE TRIGGER ALL;ALTER TABLE \"cpk_reviews\" ENABLE TRIGGER ALL;ALTER TABLE \"cpk_orders\" ENABLE TRIGGER ALL;ALTER TABLE \"cpk_order_tags\" ENABLE TRIGGER ALL;ALTER TABLE \"cpk_tags\" ENABLE TRIGGER ALL;ALTER TABLE \"cpk_order_agreements\" ENABLE TRIGGER ALL;ALTER TABLE \"cpk_cars\" ENABLE TRIGGER ALL;ALTER TABLE \"cpk_car_reviews\" ENABLE TRIGGER ALL;ALTER TABLE \"paragraphs\" ENABLE TRIGGER ALL;ALTER TABLE \"clothing_items\" ENABLE TRIGGER ALL;ALTER TABLE \"sharded_blogs\" ENABLE TRIGGER ALL;ALTER TABLE \"sharded_blog_posts\" ENABLE TRIGGER ALL;ALTER TABLE \"sharded_comments\" ENABLE TRIGGER ALL;ALTER TABLE \"sharded_tags\" ENABLE TRIGGER ALL;ALTER TABLE \"sharded_blog_posts_tags\" ENABLE TRIGGER ALL;ALTER TABLE \"clubs\" ENABLE TRIGGER ALL;ALTER TABLE \"collections\" ENABLE TRIGGER ALL;ALTER TABLE \"colnametests\" ENABLE TRIGGER ALL;ALTER TABLE \"columns\" ENABLE TRIGGER ALL;ALTER TABLE \"comments\" ENABLE TRIGGER ALL;ALTER TABLE \"comment_overlapping_counter_caches\" ENABLE TRIGGER ALL;ALTER TABLE \"companies\" ENABLE TRIGGER ALL;ALTER TABLE \"content\" ENABLE TRIGGER ALL;ALTER TABLE \"content_positions\" ENABLE TRIGGER ALL;ALTER TABLE \"vegetables\" ENABLE TRIGGER ALL;ALTER TABLE \"computers\" ENABLE TRIGGER ALL;ALTER TABLE \"computers_developers\" ENABLE TRIGGER ALL;ALTER TABLE \"contracts\" ENABLE TRIGGER ALL;ALTER TABLE \"customers\" ENABLE TRIGGER ALL;ALTER TABLE \"customer_carriers\" ENABLE TRIGGER ALL;ALTER TABLE \"dashboards\" ENABLE TRIGGER ALL;ALTER TABLE \"destroy_async_parents\" ENABLE TRIGGER ALL;ALTER TABLE \"destroy_async_parent_soft_deletes\" ENABLE TRIGGER ALL;ALTER TABLE \"discounts\" ENABLE TRIGGER ALL;ALTER TABLE \"dl_keyed_belongs_tos\" ENABLE TRIGGER ALL;ALTER TABLE \"dl_keyed_belongs_to_soft_deletes\" ENABLE TRIGGER ALL;ALTER TABLE \"dl_keyed_has_ones\" ENABLE TRIGGER ALL;ALTER TABLE \"dl_keyed_has_manies\" ENABLE TRIGGER ALL;ALTER TABLE \"dl_keyed_has_many_throughs\" ENABLE TRIGGER ALL;ALTER TABLE \"dl_keyed_joins\" ENABLE TRIGGER ALL;ALTER TABLE \"developers\" ENABLE TRIGGER ALL;ALTER TABLE \"developers_projects\" ENABLE TRIGGER ALL;ALTER TABLE \"dog_lovers\" ENABLE TRIGGER ALL;ALTER TABLE \"dogs\" ENABLE TRIGGER ALL;ALTER TABLE \"doubloons\" ENABLE TRIGGER ALL;ALTER TABLE \"edges\" ENABLE TRIGGER ALL;ALTER TABLE \"editorships\" ENABLE TRIGGER ALL;ALTER TABLE \"editors\" ENABLE TRIGGER ALL;ALTER TABLE \"engines\" ENABLE TRIGGER ALL;ALTER TABLE \"enrollments\" ENABLE TRIGGER ALL;ALTER TABLE \"entrants\" ENABLE TRIGGER ALL;ALTER TABLE \"entries\" ENABLE TRIGGER ALL;ALTER TABLE \"essays\" ENABLE TRIGGER ALL;ALTER TABLE \"events\" ENABLE TRIGGER ALL;ALTER TABLE \"eyes\" ENABLE TRIGGER ALL;ALTER TABLE \"families\" ENABLE TRIGGER ALL;ALTER TABLE \"family_trees\" ENABLE TRIGGER ALL;ALTER TABLE \"frogs\" ENABLE TRIGGER ALL;ALTER TABLE \"funny_jokes\" ENABLE TRIGGER ALL;ALTER TABLE \"cold_jokes\" ENABLE TRIGGER ALL;ALTER TABLE \"friendships\" ENABLE TRIGGER ALL;ALTER TABLE \"goofy_string_id\" ENABLE TRIGGER ALL;ALTER TABLE \"having\" ENABLE TRIGGER ALL;ALTER TABLE \"guids\" ENABLE TRIGGER ALL;ALTER TABLE \"guitars\" ENABLE TRIGGER ALL;ALTER TABLE \"inept_wizards\" ENABLE TRIGGER ALL;ALTER TABLE \"integer_limits\" ENABLE TRIGGER ALL;ALTER TABLE \"invoices\" ENABLE TRIGGER ALL;ALTER TABLE \"iris\" ENABLE TRIGGER ALL;ALTER TABLE \"items\" ENABLE TRIGGER ALL;ALTER TABLE \"jobs\" ENABLE TRIGGER ALL;ALTER TABLE \"jobs_pool\" ENABLE TRIGGER ALL;ALTER TABLE \"keyboards\" ENABLE TRIGGER ALL;ALTER TABLE \"kitchens\" ENABLE TRIGGER ALL;ALTER TABLE \"legacy_things\" ENABLE TRIGGER ALL;ALTER TABLE \"lessons\" ENABLE TRIGGER ALL;ALTER TABLE \"students\" ENABLE TRIGGER ALL;ALTER TABLE \"lessons_students\" ENABLE TRIGGER ALL;ALTER TABLE \"lint_models\" ENABLE TRIGGER ALL;ALTER TABLE \"line_items\" ENABLE TRIGGER ALL;ALTER TABLE \"line_item_discount_applications\" ENABLE TRIGGER ALL;ALTER TABLE \"lions\" ENABLE TRIGGER ALL;ALTER TABLE \"lock_without_defaults\" ENABLE TRIGGER ALL;ALTER TABLE \"lock_without_defaults_cust\" ENABLE TRIGGER ALL;ALTER TABLE \"magazines\" ENABLE TRIGGER ALL;ALTER TABLE \"mateys\" ENABLE TRIGGER ALL;ALTER TABLE \"members\" ENABLE TRIGGER ALL;ALTER TABLE \"member_details\" ENABLE TRIGGER ALL;ALTER TABLE \"member_friends\" ENABLE TRIGGER ALL;ALTER TABLE \"memberships\" ENABLE TRIGGER ALL;ALTER TABLE \"member_types\" ENABLE TRIGGER ALL;ALTER TABLE \"mentors\" ENABLE TRIGGER ALL;ALTER TABLE \"messages\" ENABLE TRIGGER ALL;ALTER TABLE \"minivans\" ENABLE TRIGGER ALL;ALTER TABLE \"minimalistics\" ENABLE TRIGGER ALL;ALTER TABLE \"mixed_case_monkeys\" ENABLE TRIGGER ALL;ALTER TABLE \"mixins\" ENABLE TRIGGER ALL;ALTER TABLE \"mice\" ENABLE TRIGGER ALL;ALTER TABLE \"movies\" ENABLE TRIGGER ALL;ALTER TABLE \"notifications\" ENABLE TRIGGER ALL;ALTER TABLE \"numeric_data\" ENABLE TRIGGER ALL;ALTER TABLE \"orders\" ENABLE TRIGGER ALL;ALTER TABLE \"organizations\" ENABLE TRIGGER ALL;ALTER TABLE \"owners\" ENABLE TRIGGER ALL;ALTER TABLE \"paint_colors\" ENABLE TRIGGER ALL;ALTER TABLE \"paint_textures\" ENABLE TRIGGER ALL;ALTER TABLE \"parrots\" ENABLE TRIGGER ALL;ALTER TABLE \"parrots_pirates\" ENABLE TRIGGER ALL;ALTER TABLE \"pirates\" ENABLE TRIGGER ALL;ALTER TABLE \"parrots_treasures\" ENABLE TRIGGER ALL;ALTER TABLE \"treasures\" ENABLE TRIGGER ALL;ALTER TABLE \"parrot_treasures\" ENABLE TRIGGER ALL;ALTER TABLE \"people\" ENABLE TRIGGER ALL;ALTER TABLE \"peoples_treasures\" ENABLE TRIGGER ALL;ALTER TABLE \"personal_legacy_things\" ENABLE TRIGGER ALL;ALTER TABLE \"pets\" ENABLE TRIGGER ALL;ALTER TABLE \"pets_treasures\" ENABLE TRIGGER ALL;ALTER TABLE \"posts\" ENABLE TRIGGER ALL;ALTER TABLE \"postesques\" ENABLE TRIGGER ALL;ALTER TABLE \"post_comments_counts\" ENABLE TRIGGER ALL;ALTER TABLE \"serialized_posts\" ENABLE TRIGGER ALL;ALTER TABLE \"images\" ENABLE TRIGGER ALL;ALTER TABLE \"price_estimates\" ENABLE TRIGGER ALL;ALTER TABLE \"program_offerings\" ENABLE TRIGGER ALL;ALTER TABLE \"programs\" ENABLE TRIGGER ALL;ALTER TABLE \"products\" ENABLE TRIGGER ALL;ALTER TABLE \"product_types\" ENABLE TRIGGER ALL;ALTER TABLE \"projects\" ENABLE TRIGGER ALL;ALTER TABLE \"publications\" ENABLE TRIGGER ALL;ALTER TABLE \"randomly_named_table1\" ENABLE TRIGGER ALL;ALTER TABLE \"randomly_named_table2\" ENABLE TRIGGER ALL;ALTER TABLE \"randomly_named_table3\" ENABLE TRIGGER ALL;ALTER TABLE \"ratings\" ENABLE TRIGGER ALL;ALTER TABLE \"readers\" ENABLE TRIGGER ALL;ALTER TABLE \"references\" ENABLE TRIGGER ALL;ALTER TABLE \"rooms\" ENABLE TRIGGER ALL;ALTER TABLE \"seminars\" ENABLE TRIGGER ALL;ALTER TABLE \"squeaks\" ENABLE TRIGGER ALL;ALTER TABLE \"sessions\" ENABLE TRIGGER ALL;ALTER TABLE \"sections\" ENABLE TRIGGER ALL;ALTER TABLE \"shape_expressions\" ENABLE TRIGGER ALL;ALTER TABLE \"shipping_lines\" ENABLE TRIGGER ALL;ALTER TABLE \"shipping_line_discount_applications\" ENABLE TRIGGER ALL;ALTER TABLE \"ships\" ENABLE TRIGGER ALL;ALTER TABLE \"ship_parts\" ENABLE TRIGGER ALL;ALTER TABLE \"prisoners\" ENABLE TRIGGER ALL;ALTER TABLE \"sinks\" ENABLE TRIGGER ALL;ALTER TABLE \"shop_accounts\" ENABLE TRIGGER ALL;ALTER TABLE \"speedometers\" ENABLE TRIGGER ALL;ALTER TABLE \"sponsors\" ENABLE TRIGGER ALL;ALTER TABLE \"string_key_objects\" ENABLE TRIGGER ALL;ALTER TABLE \"subscribers\" ENABLE TRIGGER ALL;ALTER TABLE \"subscriptions\" ENABLE TRIGGER ALL;ALTER TABLE \"tags\" ENABLE TRIGGER ALL;ALTER TABLE \"taggings\" ENABLE TRIGGER ALL;ALTER TABLE \"tasks\" ENABLE TRIGGER ALL;ALTER TABLE \"topics\" ENABLE TRIGGER ALL;ALTER TABLE \"toys\" ENABLE TRIGGER ALL;ALTER TABLE \"traffic_lights\" ENABLE TRIGGER ALL;ALTER TABLE \"translations\" ENABLE TRIGGER ALL;ALTER TABLE \"tuning_pegs\" ENABLE TRIGGER ALL;ALTER TABLE \"tires\" ENABLE TRIGGER ALL;ALTER TABLE \"unused_destroy_asyncs\" ENABLE TRIGGER ALL;ALTER TABLE \"unused_belongs_to\" ENABLE TRIGGER ALL;ALTER TABLE \"variants\" ENABLE TRIGGER ALL;ALTER TABLE \"vertices\" ENABLE TRIGGER ALL;ALTER TABLE \"warehouse-things\" ENABLE TRIGGER ALL;ALTER TABLE \"circles\" ENABLE TRIGGER ALL;ALTER TABLE \"squares\" ENABLE TRIGGER ALL;ALTER TABLE \"triangles\" ENABLE TRIGGER ALL;ALTER TABLE \"non_poly_ones\" ENABLE TRIGGER ALL;ALTER TABLE \"non_poly_twos\" ENABLE TRIGGER ALL;ALTER TABLE \"humans\" ENABLE TRIGGER ALL;ALTER TABLE \"faces\" ENABLE TRIGGER ALL;ALTER TABLE \"interests\" ENABLE TRIGGER ALL;ALTER TABLE \"zines\" ENABLE TRIGGER ALL;ALTER TABLE \"strict_zines\" ENABLE TRIGGER ALL;ALTER TABLE \"wheels\" ENABLE TRIGGER ALL;ALTER TABLE \"countries\" ENABLE TRIGGER ALL;ALTER TABLE \"treaties\" ENABLE TRIGGER ALL;ALTER TABLE \"countries_treaties\" ENABLE TRIGGER ALL;ALTER TABLE \"liquid\" ENABLE TRIGGER ALL;ALTER TABLE \"molecules\" ENABLE TRIGGER ALL;ALTER TABLE \"electrons\" ENABLE TRIGGER ALL;ALTER TABLE \"weirds\" ENABLE TRIGGER ALL;ALTER TABLE \"nodes\" ENABLE TRIGGER ALL;ALTER TABLE \"trees\" ENABLE TRIGGER ALL;ALTER TABLE \"hotels\" ENABLE TRIGGER ALL;ALTER TABLE \"departments\" ENABLE TRIGGER ALL;ALTER TABLE \"cake_designers\" ENABLE TRIGGER ALL;ALTER TABLE \"drink_designers\" ENABLE TRIGGER ALL;ALTER TABLE \"chefs\" ENABLE TRIGGER ALL;ALTER TABLE \"recipes\" ENABLE TRIGGER ALL;ALTER TABLE \"recipients\" ENABLE TRIGGER ALL;ALTER TABLE \"records\" ENABLE TRIGGER ALL;ALTER TABLE \"fk_test_has_pk\" ENABLE TRIGGER ALL;ALTER TABLE \"fk_test_has_fk\" ENABLE TRIGGER ALL;ALTER TABLE \"fk_object_to_point_tos\" ENABLE TRIGGER ALL;ALTER TABLE \"fk_pointing_to_non_existent_objects\" ENABLE TRIGGER ALL;ALTER TABLE \"overloaded_types\" ENABLE TRIGGER ALL;ALTER TABLE \"users\" ENABLE TRIGGER ALL;ALTER TABLE \"user_comments_counts\" ENABLE TRIGGER ALL;ALTER TABLE \"test_with_keyword_column_name\" ENABLE TRIGGER ALL;ALTER TABLE \"non_primary_keys\" ENABLE TRIGGER ALL;ALTER TABLE \"toooooooooooooooooooooooooooooooooo_long_table_names\" ENABLE TRIGGER ALL;ALTER TABLE \"schema_migrations\" ENABLE TRIGGER ALL;ALTER TABLE \"ar_internal_metadata\" ENABLE TRIGGER ALL;ALTER TABLE \"chat_messages\" ENABLE TRIGGER ALL;ALTER TABLE \"chat_messages_custom_pk\" ENABLE TRIGGER ALL;ALTER TABLE \"uuid_parents\" ENABLE TRIGGER ALL;ALTER TABLE \"uuid_children\" ENABLE TRIGGER ALL;ALTER TABLE \"defaults\" ENABLE TRIGGER ALL;ALTER TABLE \"postgresql_identity_table\" ENABLE TRIGGER ALL;ALTER TABLE \"cpk_postgresql_identity_table\" ENABLE TRIGGER ALL;ALTER TABLE \"postgresql_times\" ENABLE TRIGGER ALL;ALTER TABLE \"postgresql_oids\" ENABLE TRIGGER ALL;ALTER TABLE \"postgresql_timestamp_with_zones\" ENABLE TRIGGER ALL;ALTER TABLE \"postgresql_partitioned_table\" ENABLE TRIGGER ALL;ALTER TABLE \"postgresql_partitioned_table_parent\" ENABLE TRIGGER ALL;ALTER TABLE \"limitless_fields\" ENABLE TRIGGER ALL;ALTER TABLE \"bigint_array\" ENABLE TRIGGER ALL;ALTER TABLE \"uuid_comments\" ENABLE TRIGGER ALL;ALTER TABLE \"uuid_entries\" ENABLE TRIGGER ALL;ALTER TABLE \"uuid_items\" ENABLE TRIGGER ALL;ALTER TABLE \"uuid_messages\" ENABLE TRIGGER ALL;ALTER TABLE \"test_exclusion_constraints\" ENABLE TRIGGER ALL;ALTER TABLE \"test_unique_constraints\" ENABLE TRIGGER ALL;ALTER TABLE \"measurements\" ENABLE TRIGGER ALL;ALTER TABLE \"measurements_toronto\" ENABLE TRIGGER ALL;ALTER TABLE \"measurements_concepcion\" ENABLE TRIGGER ALL;ALTER TABLE \"pk_autopopulated_by_a_trigger_records\" ENABLE TRIGGER ALL",
+              "sql": "ALTER TABLE \"1_need_quoting\" ENABLE TRIGGER ALL;ALTER TABLE \"accounts\" ENABLE TRIGGER ALL;ALTER TABLE \"admin_accounts\" ENABLE TRIGGER ALL;ALTER TABLE \"admin_users\" ENABLE TRIGGER ALL;ALTER TABLE \"admin_user_jsons\" ENABLE TRIGGER ALL;ALTER TABLE \"aircraft\" ENABLE TRIGGER ALL;ALTER TABLE \"articles\" ENABLE TRIGGER ALL;ALTER TABLE \"articles_magazines\" ENABLE TRIGGER ALL;ALTER TABLE \"articles_tags\" ENABLE TRIGGER ALL;ALTER TABLE \"attachments\" ENABLE TRIGGER ALL;ALTER TABLE \"audit_logs\" ENABLE TRIGGER ALL;ALTER TABLE \"author_addresses\" ENABLE TRIGGER ALL;ALTER TABLE \"authors\" ENABLE TRIGGER ALL;ALTER TABLE \"author_favorites\" ENABLE TRIGGER ALL;ALTER TABLE \"auto_id_tests\" ENABLE TRIGGER ALL;ALTER TABLE \"binaries\" ENABLE TRIGGER ALL;ALTER TABLE \"birds\" ENABLE TRIGGER ALL;ALTER TABLE \"books\" ENABLE TRIGGER ALL;ALTER TABLE \"book_identifiers\" ENABLE TRIGGER ALL;ALTER TABLE \"encrypted_books\" ENABLE TRIGGER ALL;ALTER TABLE \"hardbacks\" ENABLE TRIGGER ALL;ALTER TABLE \"booleans\" ENABLE TRIGGER ALL;ALTER TABLE \"branches\" ENABLE TRIGGER ALL;ALTER TABLE \"bulbs\" ENABLE TRIGGER ALL;ALTER TABLE \"CamelCase\" ENABLE TRIGGER ALL;ALTER TABLE \"cars\" ENABLE TRIGGER ALL;ALTER TABLE \"old_cars\" ENABLE TRIGGER ALL;ALTER TABLE \"carriers\" ENABLE TRIGGER ALL;ALTER TABLE \"carts\" ENABLE TRIGGER ALL;ALTER TABLE \"categories\" ENABLE TRIGGER ALL;ALTER TABLE \"categories_posts\" ENABLE TRIGGER ALL;ALTER TABLE \"categorizations\" ENABLE TRIGGER ALL;ALTER TABLE \"citations\" ENABLE TRIGGER ALL;ALTER TABLE \"cpk_books\" ENABLE TRIGGER ALL;ALTER TABLE \"cpk_chapters\" ENABLE TRIGGER ALL;ALTER TABLE \"cpk_authors\" ENABLE TRIGGER ALL;ALTER TABLE \"cpk_posts\" ENABLE TRIGGER ALL;ALTER TABLE \"cpk_posts_tags\" ENABLE TRIGGER ALL;ALTER TABLE \"cpk_comments\" ENABLE TRIGGER ALL;ALTER TABLE \"cpk_reviews\" ENABLE TRIGGER ALL;ALTER TABLE \"cpk_orders\" ENABLE TRIGGER ALL;ALTER TABLE \"cpk_order_tags\" ENABLE TRIGGER ALL;ALTER TABLE \"cpk_tags\" ENABLE TRIGGER ALL;ALTER TABLE \"cpk_order_agreements\" ENABLE TRIGGER ALL;ALTER TABLE \"cpk_cars\" ENABLE TRIGGER ALL;ALTER TABLE \"cpk_car_reviews\" ENABLE TRIGGER ALL;ALTER TABLE \"paragraphs\" ENABLE TRIGGER ALL;ALTER TABLE \"clothing_items\" ENABLE TRIGGER ALL;ALTER TABLE \"sharded_blogs\" ENABLE TRIGGER ALL;ALTER TABLE \"sharded_blog_posts\" ENABLE TRIGGER ALL;ALTER TABLE \"sharded_comments\" ENABLE TRIGGER ALL;ALTER TABLE \"sharded_tags\" ENABLE TRIGGER ALL;ALTER TABLE \"sharded_blog_posts_tags\" ENABLE TRIGGER ALL;ALTER TABLE \"clubs\" ENABLE TRIGGER ALL;ALTER TABLE \"collections\" ENABLE TRIGGER ALL;ALTER TABLE \"colnametests\" ENABLE TRIGGER ALL;ALTER TABLE \"columns\" ENABLE TRIGGER ALL;ALTER TABLE \"comments\" ENABLE TRIGGER ALL;ALTER TABLE \"comment_overlapping_counter_caches\" ENABLE TRIGGER ALL;ALTER TABLE \"companies\" ENABLE TRIGGER ALL;ALTER TABLE \"content\" ENABLE TRIGGER ALL;ALTER TABLE \"content_positions\" ENABLE TRIGGER ALL;ALTER TABLE \"vegetables\" ENABLE TRIGGER ALL;ALTER TABLE \"computers\" ENABLE TRIGGER ALL;ALTER TABLE \"computers_developers\" ENABLE TRIGGER ALL;ALTER TABLE \"contracts\" ENABLE TRIGGER ALL;ALTER TABLE \"customers\" ENABLE TRIGGER ALL;ALTER TABLE \"customer_carriers\" ENABLE TRIGGER ALL;ALTER TABLE \"dashboards\" ENABLE TRIGGER ALL;ALTER TABLE \"destroy_async_parents\" ENABLE TRIGGER ALL;ALTER TABLE \"destroy_async_parent_soft_deletes\" ENABLE TRIGGER ALL;ALTER TABLE \"discounts\" ENABLE TRIGGER ALL;ALTER TABLE \"dl_keyed_belongs_tos\" ENABLE TRIGGER ALL;ALTER TABLE \"dl_keyed_belongs_to_soft_deletes\" ENABLE TRIGGER ALL;ALTER TABLE \"dl_keyed_has_ones\" ENABLE TRIGGER ALL;ALTER TABLE \"dl_keyed_has_manies\" ENABLE TRIGGER ALL;ALTER TABLE \"dl_keyed_has_many_throughs\" ENABLE TRIGGER ALL;ALTER TABLE \"dl_keyed_joins\" ENABLE TRIGGER ALL;ALTER TABLE \"developers\" ENABLE TRIGGER ALL;ALTER TABLE \"developers_projects\" ENABLE TRIGGER ALL;ALTER TABLE \"dog_lovers\" ENABLE TRIGGER ALL;ALTER TABLE \"dogs\" ENABLE TRIGGER ALL;ALTER TABLE \"doubloons\" ENABLE TRIGGER ALL;ALTER TABLE \"edges\" ENABLE TRIGGER ALL;ALTER TABLE \"editorships\" ENABLE TRIGGER ALL;ALTER TABLE \"editors\" ENABLE TRIGGER ALL;ALTER TABLE \"engines\" ENABLE TRIGGER ALL;ALTER TABLE \"enrollments\" ENABLE TRIGGER ALL;ALTER TABLE \"entrants\" ENABLE TRIGGER ALL;ALTER TABLE \"entries\" ENABLE TRIGGER ALL;ALTER TABLE \"essays\" ENABLE TRIGGER ALL;ALTER TABLE \"events\" ENABLE TRIGGER ALL;ALTER TABLE \"eyes\" ENABLE TRIGGER ALL;ALTER TABLE \"families\" ENABLE TRIGGER ALL;ALTER TABLE \"family_trees\" ENABLE TRIGGER ALL;ALTER TABLE \"frogs\" ENABLE TRIGGER ALL;ALTER TABLE \"funny_jokes\" ENABLE TRIGGER ALL;ALTER TABLE \"cold_jokes\" ENABLE TRIGGER ALL;ALTER TABLE \"friendships\" ENABLE TRIGGER ALL;ALTER TABLE \"goofy_string_id\" ENABLE TRIGGER ALL;ALTER TABLE \"having\" ENABLE TRIGGER ALL;ALTER TABLE \"guids\" ENABLE TRIGGER ALL;ALTER TABLE \"guitars\" ENABLE TRIGGER ALL;ALTER TABLE \"inept_wizards\" ENABLE TRIGGER ALL;ALTER TABLE \"integer_limits\" ENABLE TRIGGER ALL;ALTER TABLE \"invoices\" ENABLE TRIGGER ALL;ALTER TABLE \"iris\" ENABLE TRIGGER ALL;ALTER TABLE \"items\" ENABLE TRIGGER ALL;ALTER TABLE \"jobs\" ENABLE TRIGGER ALL;ALTER TABLE \"jobs_pool\" ENABLE TRIGGER ALL;ALTER TABLE \"keyboards\" ENABLE TRIGGER ALL;ALTER TABLE \"kitchens\" ENABLE TRIGGER ALL;ALTER TABLE \"legacy_things\" ENABLE TRIGGER ALL;ALTER TABLE \"lessons\" ENABLE TRIGGER ALL;ALTER TABLE \"students\" ENABLE TRIGGER ALL;ALTER TABLE \"lessons_students\" ENABLE TRIGGER ALL;ALTER TABLE \"lint_models\" ENABLE TRIGGER ALL;ALTER TABLE \"line_items\" ENABLE TRIGGER ALL;ALTER TABLE \"line_item_discount_applications\" ENABLE TRIGGER ALL;ALTER TABLE \"lions\" ENABLE TRIGGER ALL;ALTER TABLE \"lock_without_defaults\" ENABLE TRIGGER ALL;ALTER TABLE \"lock_without_defaults_cust\" ENABLE TRIGGER ALL;ALTER TABLE \"magazines\" ENABLE TRIGGER ALL;ALTER TABLE \"mateys\" ENABLE TRIGGER ALL;ALTER TABLE \"members\" ENABLE TRIGGER ALL;ALTER TABLE \"member_details\" ENABLE TRIGGER ALL;ALTER TABLE \"member_friends\" ENABLE TRIGGER ALL;ALTER TABLE \"memberships\" ENABLE TRIGGER ALL;ALTER TABLE \"member_types\" ENABLE TRIGGER ALL;ALTER TABLE \"mentors\" ENABLE TRIGGER ALL;ALTER TABLE \"messages\" ENABLE TRIGGER ALL;ALTER TABLE \"minivans\" ENABLE TRIGGER ALL;ALTER TABLE \"minimalistics\" ENABLE TRIGGER ALL;ALTER TABLE \"mixed_case_monkeys\" ENABLE TRIGGER ALL;ALTER TABLE \"mixins\" ENABLE TRIGGER ALL;ALTER TABLE \"mice\" ENABLE TRIGGER ALL;ALTER TABLE \"movies\" ENABLE TRIGGER ALL;ALTER TABLE \"notifications\" ENABLE TRIGGER ALL;ALTER TABLE \"numeric_data\" ENABLE TRIGGER ALL;ALTER TABLE \"orders\" ENABLE TRIGGER ALL;ALTER TABLE \"organizations\" ENABLE TRIGGER ALL;ALTER TABLE \"owners\" ENABLE TRIGGER ALL;ALTER TABLE \"paint_colors\" ENABLE TRIGGER ALL;ALTER TABLE \"paint_textures\" ENABLE TRIGGER ALL;ALTER TABLE \"parrots\" ENABLE TRIGGER ALL;ALTER TABLE \"parrots_pirates\" ENABLE TRIGGER ALL;ALTER TABLE \"pirates\" ENABLE TRIGGER ALL;ALTER TABLE \"parrots_treasures\" ENABLE TRIGGER ALL;ALTER TABLE \"treasures\" ENABLE TRIGGER ALL;ALTER TABLE \"parrot_treasures\" ENABLE TRIGGER ALL;ALTER TABLE \"people\" ENABLE TRIGGER ALL;ALTER TABLE \"peoples_treasures\" ENABLE TRIGGER ALL;ALTER TABLE \"personal_legacy_things\" ENABLE TRIGGER ALL;ALTER TABLE \"pets\" ENABLE TRIGGER ALL;ALTER TABLE \"pets_treasures\" ENABLE TRIGGER ALL;ALTER TABLE \"posts\" ENABLE TRIGGER ALL;ALTER TABLE \"postesques\" ENABLE TRIGGER ALL;ALTER TABLE \"post_comments_counts\" ENABLE TRIGGER ALL;ALTER TABLE \"serialized_posts\" ENABLE TRIGGER ALL;ALTER TABLE \"images\" ENABLE TRIGGER ALL;ALTER TABLE \"price_estimates\" ENABLE TRIGGER ALL;ALTER TABLE \"products\" ENABLE TRIGGER ALL;ALTER TABLE \"program_offerings\" ENABLE TRIGGER ALL;ALTER TABLE \"programs\" ENABLE TRIGGER ALL;ALTER TABLE \"product_types\" ENABLE TRIGGER ALL;ALTER TABLE \"projects\" ENABLE TRIGGER ALL;ALTER TABLE \"publications\" ENABLE TRIGGER ALL;ALTER TABLE \"randomly_named_table1\" ENABLE TRIGGER ALL;ALTER TABLE \"randomly_named_table2\" ENABLE TRIGGER ALL;ALTER TABLE \"randomly_named_table3\" ENABLE TRIGGER ALL;ALTER TABLE \"ratings\" ENABLE TRIGGER ALL;ALTER TABLE \"readers\" ENABLE TRIGGER ALL;ALTER TABLE \"references\" ENABLE TRIGGER ALL;ALTER TABLE \"rooms\" ENABLE TRIGGER ALL;ALTER TABLE \"sessions\" ENABLE TRIGGER ALL;ALTER TABLE \"sections\" ENABLE TRIGGER ALL;ALTER TABLE \"seminars\" ENABLE TRIGGER ALL;ALTER TABLE \"shape_expressions\" ENABLE TRIGGER ALL;ALTER TABLE \"shipping_lines\" ENABLE TRIGGER ALL;ALTER TABLE \"shipping_line_discount_applications\" ENABLE TRIGGER ALL;ALTER TABLE \"ships\" ENABLE TRIGGER ALL;ALTER TABLE \"ship_parts\" ENABLE TRIGGER ALL;ALTER TABLE \"squeaks\" ENABLE TRIGGER ALL;ALTER TABLE \"prisoners\" ENABLE TRIGGER ALL;ALTER TABLE \"sinks\" ENABLE TRIGGER ALL;ALTER TABLE \"shop_accounts\" ENABLE TRIGGER ALL;ALTER TABLE \"speedometers\" ENABLE TRIGGER ALL;ALTER TABLE \"sponsors\" ENABLE TRIGGER ALL;ALTER TABLE \"string_key_objects\" ENABLE TRIGGER ALL;ALTER TABLE \"subscribers\" ENABLE TRIGGER ALL;ALTER TABLE \"subscriptions\" ENABLE TRIGGER ALL;ALTER TABLE \"tags\" ENABLE TRIGGER ALL;ALTER TABLE \"taggings\" ENABLE TRIGGER ALL;ALTER TABLE \"tasks\" ENABLE TRIGGER ALL;ALTER TABLE \"topics\" ENABLE TRIGGER ALL;ALTER TABLE \"toys\" ENABLE TRIGGER ALL;ALTER TABLE \"traffic_lights\" ENABLE TRIGGER ALL;ALTER TABLE \"translations\" ENABLE TRIGGER ALL;ALTER TABLE \"tuning_pegs\" ENABLE TRIGGER ALL;ALTER TABLE \"tires\" ENABLE TRIGGER ALL;ALTER TABLE \"unused_destroy_asyncs\" ENABLE TRIGGER ALL;ALTER TABLE \"unused_belongs_to\" ENABLE TRIGGER ALL;ALTER TABLE \"variants\" ENABLE TRIGGER ALL;ALTER TABLE \"vertices\" ENABLE TRIGGER ALL;ALTER TABLE \"warehouse-things\" ENABLE TRIGGER ALL;ALTER TABLE \"circles\" ENABLE TRIGGER ALL;ALTER TABLE \"squares\" ENABLE TRIGGER ALL;ALTER TABLE \"triangles\" ENABLE TRIGGER ALL;ALTER TABLE \"non_poly_ones\" ENABLE TRIGGER ALL;ALTER TABLE \"non_poly_twos\" ENABLE TRIGGER ALL;ALTER TABLE \"humans\" ENABLE TRIGGER ALL;ALTER TABLE \"faces\" ENABLE TRIGGER ALL;ALTER TABLE \"interests\" ENABLE TRIGGER ALL;ALTER TABLE \"zines\" ENABLE TRIGGER ALL;ALTER TABLE \"strict_zines\" ENABLE TRIGGER ALL;ALTER TABLE \"wheels\" ENABLE TRIGGER ALL;ALTER TABLE \"countries\" ENABLE TRIGGER ALL;ALTER TABLE \"treaties\" ENABLE TRIGGER ALL;ALTER TABLE \"countries_treaties\" ENABLE TRIGGER ALL;ALTER TABLE \"liquid\" ENABLE TRIGGER ALL;ALTER TABLE \"molecules\" ENABLE TRIGGER ALL;ALTER TABLE \"electrons\" ENABLE TRIGGER ALL;ALTER TABLE \"weirds\" ENABLE TRIGGER ALL;ALTER TABLE \"nodes\" ENABLE TRIGGER ALL;ALTER TABLE \"trees\" ENABLE TRIGGER ALL;ALTER TABLE \"hotels\" ENABLE TRIGGER ALL;ALTER TABLE \"departments\" ENABLE TRIGGER ALL;ALTER TABLE \"cake_designers\" ENABLE TRIGGER ALL;ALTER TABLE \"drink_designers\" ENABLE TRIGGER ALL;ALTER TABLE \"chefs\" ENABLE TRIGGER ALL;ALTER TABLE \"recipes\" ENABLE TRIGGER ALL;ALTER TABLE \"recipients\" ENABLE TRIGGER ALL;ALTER TABLE \"records\" ENABLE TRIGGER ALL;ALTER TABLE \"fk_test_has_pk\" ENABLE TRIGGER ALL;ALTER TABLE \"fk_test_has_fk\" ENABLE TRIGGER ALL;ALTER TABLE \"fk_object_to_point_tos\" ENABLE TRIGGER ALL;ALTER TABLE \"fk_pointing_to_non_existent_objects\" ENABLE TRIGGER ALL;ALTER TABLE \"overloaded_types\" ENABLE TRIGGER ALL;ALTER TABLE \"users\" ENABLE TRIGGER ALL;ALTER TABLE \"user_comments_counts\" ENABLE TRIGGER ALL;ALTER TABLE \"test_with_keyword_column_name\" ENABLE TRIGGER ALL;ALTER TABLE \"non_primary_keys\" ENABLE TRIGGER ALL;ALTER TABLE \"toooooooooooooooooooooooooooooooooo_long_table_names\" ENABLE TRIGGER ALL;ALTER TABLE \"schema_migrations\" ENABLE TRIGGER ALL;ALTER TABLE \"ar_internal_metadata\" ENABLE TRIGGER ALL;ALTER TABLE \"chat_messages\" ENABLE TRIGGER ALL;ALTER TABLE \"chat_messages_custom_pk\" ENABLE TRIGGER ALL;ALTER TABLE \"uuid_parents\" ENABLE TRIGGER ALL;ALTER TABLE \"uuid_children\" ENABLE TRIGGER ALL;ALTER TABLE \"defaults\" ENABLE TRIGGER ALL;ALTER TABLE \"postgresql_identity_table\" ENABLE TRIGGER ALL;ALTER TABLE \"cpk_postgresql_identity_table\" ENABLE TRIGGER ALL;ALTER TABLE \"postgresql_times\" ENABLE TRIGGER ALL;ALTER TABLE \"postgresql_oids\" ENABLE TRIGGER ALL;ALTER TABLE \"postgresql_timestamp_with_zones\" ENABLE TRIGGER ALL;ALTER TABLE \"postgresql_partitioned_table\" ENABLE TRIGGER ALL;ALTER TABLE \"postgresql_partitioned_table_parent\" ENABLE TRIGGER ALL;ALTER TABLE \"limitless_fields\" ENABLE TRIGGER ALL;ALTER TABLE \"bigint_array\" ENABLE TRIGGER ALL;ALTER TABLE \"uuid_comments\" ENABLE TRIGGER ALL;ALTER TABLE \"uuid_entries\" ENABLE TRIGGER ALL;ALTER TABLE \"uuid_items\" ENABLE TRIGGER ALL;ALTER TABLE \"uuid_messages\" ENABLE TRIGGER ALL;ALTER TABLE \"test_exclusion_constraints\" ENABLE TRIGGER ALL;ALTER TABLE \"test_unique_constraints\" ENABLE TRIGGER ALL;ALTER TABLE \"measurements\" ENABLE TRIGGER ALL;ALTER TABLE \"measurements_toronto\" ENABLE TRIGGER ALL;ALTER TABLE \"measurements_concepcion\" ENABLE TRIGGER ALL;ALTER TABLE \"pk_autopopulated_by_a_trigger_records\" ENABLE TRIGGER ALL",
               "name": null
             },
             {
@@ -5766,7 +5761,7 @@
               "sql": "UPDATE \"topics\" SET \"updated_at\" = $1 WHERE \"topics\".\"id\" = $2",
               "name": "Topic Update",
               "binds": [
-                "2026-12-02 17:02:42.582816",
+                "2026-12-05 15:49:33.647860",
                 1
               ]
             },
@@ -5796,7 +5791,7 @@
               "name": "Topic Update All",
               "binds": [
                 2,
-                "2026-12-02 17:07:42.585421",
+                "2026-12-05 15:54:33.650075",
                 1,
                 2
               ]
@@ -5830,12 +5825,12 @@
           "occurrence": 0,
           "kind": "assert_operator",
           "at": 360,
-          "value": "2026-12-02T17:02:42.582816Z",
+          "value": "2026-12-05T15:49:33.647860Z",
           "expected": [
             {
               "__sym": "<"
             },
-            "2026-12-02T17:07:42.585421Z"
+            "2026-12-05T15:54:33.650075Z"
           ],
           "inner": [
             {
@@ -5880,12 +5875,12 @@
           "occurrence": 0,
           "kind": "assert_operator",
           "at": 436,
-          "value": "2026-12-02T17:02:42.409750Z",
+          "value": "2026-12-05T15:49:32.663477Z",
           "expected": [
             {
               "__sym": "<"
             },
-            "2026-12-02T17:07:42.410752Z"
+            "2026-12-05T15:54:32.664693Z"
           ],
           "inner": [
             {
@@ -5919,8 +5914,8 @@
               "sql": "UPDATE \"topics\" SET \"updated_at\" = $1, \"written_on\" = $2 WHERE \"topics\".\"id\" = $3",
               "name": "Topic Update",
               "binds": [
-                "2026-12-02 17:02:42.409750",
-                "2026-12-02 17:02:42.409750",
+                "2026-12-05 15:49:32.663477",
+                "2026-12-05 15:49:32.663477",
                 1
               ]
             },
@@ -5929,8 +5924,8 @@
               "name": "Topic Update All",
               "binds": [
                 1,
-                "2026-12-02 17:07:42.410752",
-                "2026-12-02 17:07:42.410752",
+                "2026-12-05 15:54:32.664693",
+                "2026-12-05 15:54:32.664693",
                 1
               ]
             },
@@ -5955,12 +5950,12 @@
           "occurrence": 1,
           "kind": "assert_operator",
           "at": 436,
-          "value": "2026-12-02T17:02:42.409750Z",
+          "value": "2026-12-05T15:49:32.663477Z",
           "expected": [
             {
               "__sym": "<"
             },
-            "2026-12-02T17:07:42.410752Z"
+            "2026-12-05T15:54:32.664693Z"
           ],
           "inner": [
             {
@@ -6005,12 +6000,12 @@
           "occurrence": 0,
           "kind": "assert_operator",
           "at": 399,
-          "value": "2026-12-02T17:02:42.285316Z",
+          "value": "2026-12-05T15:49:32.176145Z",
           "expected": [
             {
               "__sym": "<"
             },
-            "2026-12-02T17:07:42.286431Z"
+            "2026-12-05T15:54:32.177257Z"
           ],
           "inner": [
             {
@@ -6044,8 +6039,8 @@
               "sql": "UPDATE \"topics\" SET \"updated_at\" = $1, \"written_on\" = $2 WHERE \"topics\".\"id\" = $3",
               "name": "Topic Update",
               "binds": [
-                "2026-12-02 17:02:42.285316",
-                "2026-12-02 17:02:42.285316",
+                "2026-12-05 15:49:32.176145",
+                "2026-12-05 15:49:32.176145",
                 1
               ]
             },
@@ -6054,8 +6049,8 @@
               "name": "Topic Update All",
               "binds": [
                 1,
-                "2026-12-02 17:07:42.286431",
-                "2026-12-02 17:07:42.286431",
+                "2026-12-05 15:54:32.177257",
+                "2026-12-05 15:54:32.177257",
                 1
               ]
             },
@@ -6080,12 +6075,12 @@
           "occurrence": 1,
           "kind": "assert_operator",
           "at": 399,
-          "value": "2026-12-02T17:02:42.285316Z",
+          "value": "2026-12-05T15:49:32.176145Z",
           "expected": [
             {
               "__sym": "<"
             },
-            "2026-12-02T17:07:42.286431Z"
+            "2026-12-05T15:54:32.177257Z"
           ],
           "inner": [
             {
@@ -6130,12 +6125,12 @@
           "occurrence": 0,
           "kind": "assert_operator",
           "at": 352,
-          "value": "2026-12-02T17:02:42.662644Z",
+          "value": "2026-12-05T15:49:34.182473Z",
           "expected": [
             {
               "__sym": "<"
             },
-            "2026-12-02T17:07:42.663647Z"
+            "2026-12-05T15:54:34.183391Z"
           ],
           "inner": [
             {
@@ -6169,7 +6164,7 @@
               "sql": "UPDATE \"topics\" SET \"updated_at\" = $1 WHERE \"topics\".\"id\" = $2",
               "name": "Topic Update",
               "binds": [
-                "2026-12-02 17:02:42.662644",
+                "2026-12-05 15:49:34.182473",
                 1
               ]
             },
@@ -6178,7 +6173,7 @@
               "name": "Topic Update All",
               "binds": [
                 1,
-                "2026-12-02 17:07:42.663647",
+                "2026-12-05 15:54:34.183391",
                 1
               ]
             },
@@ -6322,12 +6317,12 @@
           "occurrence": 0,
           "kind": "assert_operator",
           "at": 442,
-          "value": "2026-12-02T17:02:42.490580Z",
+          "value": "2026-12-05T15:49:32.787955Z",
           "expected": [
             {
               "__sym": "<"
             },
-            "2026-12-02T17:07:42.492851Z"
+            "2026-12-05T15:54:32.789211Z"
           ],
           "inner": [
             {
@@ -6361,8 +6356,8 @@
               "sql": "UPDATE \"topics\" SET \"updated_at\" = $1, \"written_on\" = $2 WHERE \"topics\".\"id\" = $3",
               "name": "Topic Update",
               "binds": [
-                "2026-12-02 17:02:42.490580",
-                "2026-12-02 17:02:42.490580",
+                "2026-12-05 15:49:32.787955",
+                "2026-12-05 15:49:32.787955",
                 1
               ]
             },
@@ -6372,8 +6367,8 @@
               "binds": [
                 2,
                 2,
-                "2026-12-02 17:07:42.492851",
-                "2026-12-02 17:07:42.492851",
+                "2026-12-05 15:54:32.789211",
+                "2026-12-05 15:54:32.789211",
                 1
               ]
             },
@@ -6398,12 +6393,12 @@
           "occurrence": 1,
           "kind": "assert_operator",
           "at": 442,
-          "value": "2026-12-02T17:02:42.490580Z",
+          "value": "2026-12-05T15:49:32.787955Z",
           "expected": [
             {
               "__sym": "<"
             },
-            "2026-12-02T17:07:42.492851Z"
+            "2026-12-05T15:54:32.789211Z"
           ],
           "inner": [
             {
@@ -6448,12 +6443,12 @@
           "occurrence": 0,
           "kind": "assert_operator",
           "at": 405,
-          "value": "2026-12-02T17:02:42.744239Z",
+          "value": "2026-12-05T15:49:34.647886Z",
           "expected": [
             {
               "__sym": "<"
             },
-            "2026-12-02T17:07:42.745098Z"
+            "2026-12-05T15:54:34.648889Z"
           ],
           "inner": [
             {
@@ -6487,8 +6482,8 @@
               "sql": "UPDATE \"topics\" SET \"updated_at\" = $1, \"written_on\" = $2 WHERE \"topics\".\"id\" = $3",
               "name": "Topic Update",
               "binds": [
-                "2026-12-02 17:02:42.744239",
-                "2026-12-02 17:02:42.744239",
+                "2026-12-05 15:49:34.647886",
+                "2026-12-05 15:49:34.647886",
                 1
               ]
             },
@@ -6498,8 +6493,8 @@
               "binds": [
                 2,
                 2,
-                "2026-12-02 17:07:42.745098",
-                "2026-12-02 17:07:42.745098",
+                "2026-12-05 15:54:34.648889",
+                "2026-12-05 15:54:34.648889",
                 1
               ]
             },
@@ -6524,12 +6519,12 @@
           "occurrence": 1,
           "kind": "assert_operator",
           "at": 405,
-          "value": "2026-12-02T17:02:42.744239Z",
+          "value": "2026-12-05T15:49:34.647886Z",
           "expected": [
             {
               "__sym": "<"
             },
-            "2026-12-02T17:07:42.745098Z"
+            "2026-12-05T15:54:34.648889Z"
           ],
           "inner": [
             {
@@ -6574,12 +6569,12 @@
           "occurrence": 0,
           "kind": "assert_operator",
           "at": 368,
-          "value": "2026-12-02T17:02:42.557137Z",
+          "value": "2026-12-05T15:49:33.302168Z",
           "expected": [
             {
               "__sym": "<"
             },
-            "2026-12-02T17:07:42.557896Z"
+            "2026-12-05T15:54:33.303345Z"
           ],
           "inner": [
             {
@@ -6613,7 +6608,7 @@
               "sql": "UPDATE \"topics\" SET \"updated_at\" = $1 WHERE \"topics\".\"id\" = $2",
               "name": "Topic Update",
               "binds": [
-                "2026-12-02 17:02:42.557137",
+                "2026-12-05 15:49:33.302168",
                 1
               ]
             },
@@ -6623,7 +6618,7 @@
               "binds": [
                 2,
                 2,
-                "2026-12-02 17:07:42.557896",
+                "2026-12-05 15:54:33.303345",
                 1
               ]
             },

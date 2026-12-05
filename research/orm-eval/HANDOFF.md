@@ -31,15 +31,14 @@ You are the coordinator of the Loco ORM build. Run `/orm-resume` and follow this
 - Deferred buckets by size: autosave 202, collection-proxy 140, nested-attributes 116, schema-reflection 109, query-cache 95, STI 89.
 
 ## Next actions
-- Status 2026-12-05: merged C1, A2, R1, Q2, K1, Y1. Verify 34 = commit 437ef87 (H1 I1 W1 D1 C1), run detached from worktree /home/user/verify-wt because cargo.sh's machine-wide lock queues it behind unit verifies; then copy `state/verify/34` into the main tree and record (record.sh steps by hand). Verify 35 covers A2 R1 Q2 K1 Y1. Open: J1, T2 (local worktrees), S2, W2 (cloud, sent back with rulings), N2 (cloud). Merge helpers: a function-level 3-way merge of test files avoids losing ports when two units touch one test file.
-- [x] Bootstrap; `scripts/orm/verify.sh unit --through V4` with `ORM_PG_URL=postgres://orm:orm@localhost/orm_test`; fix breakage from the H1/I1/W1/D1 merges.
-- [ ] `ORM_TRAILER="<your trailer>" scripts/orm/record.sh 34 "H1 I1 W1 D1"` (background, long timeout) → verify 34 green.
-- [ ] `git apply state/pending/j1-join-model-unverified.patch`, finish it (PG + perturbation), add D112 row + manifest/GAPS rows, merge, delete the patch.
-- [ ] Batch 5 (D117) launched 2026-12-05: local worktree units J1 (finishes the parked patch), A2 autosave, C1 collection ops, T2 STI; cloud sessions R1 Q2 S2 K1 W2 Y1 push to `claude/orm-unit-<x>` (ids in STATE.json `units`). Merge cloud units with `git fetch origin claude/orm-unit-<x> && git merge --no-edit FETCH_HEAD`, same checks as step 3 of the loop. Check them with `list_sessions children` / `get_session`.
-- [x] After A2 merges: unit N2 nested attributes (cloud, launched), then relations_test unscope rows, has_one-through leftovers.
-- [ ] Units, biggest first (remaining after batch 5): autosave, collection-proxy, nested-attributes, STI, relation merge, belongs_to/has_one-through writers, relations_test unscope rows, query-cache, schema-reflection.
-- [ ] Verify after every 3–4 merged units; update the status page after each verify.
-- [ ] Late stage only: `cargo fmt --all`, `cargo clippy --all-targets -- -D warnings`.
+- Status 2026-12-05 15:30: verify 35 GREEN at 1d311ab (A2 R1 Q2 K1 Y1 J1 T2 W2 + H1 I1 W1 D1 C1): KPI 2 1223/2786 sqlite, 1238/2822 pg (43.9%); KPI 4 0 of 1904. Verify 34 failed (harness hang, fixed by D132). Status artifact: https://claude.ai/artifact/QZUpbosLoFdNLrWmRnLazw (slug in STATE.json) — republish after each verify. Next free decision: D146 (D145: one driver, sqlx, used efficiently; supersedes D143-D144).
+- Owner approved process changes D133-D138 (verify sharding + per-test timeout, code-owned units with own guide page and decision file, Opus architect + Opus reviewer per unit (coord/review.md), benchmark KPI, early W6, cargo fmt now + periodic clippy).
+- [ ] In flight (local worktree agents): D133 verify sharding/timeout (Sonnet), D136 loco-orm-bench (Sonnet), API audit 1 + W6 plan (Opus: coord/api-audit-1.md, coord/w6-plan.md). Review and merge each.
+- [ ] Cloud units batch 5/6 told to re-merge base >= 1d311ab and re-verify: S2 N2 T3 A3 C2 X1 L1 Z1. For each green one: Opus review (coord/review.md) -> fixes -> merge (fn3way.py for shared test files, merge_resolve.py for docs) -> mcheck.sh -> commit.
+- [ ] Batch boundary (after batch 6 merges): cargo fmt the ORM crates (D138); split docs/guide/querying.md into per-topic pages and move long DECISIONS sections into state/decisions/ (D134); renumber guide sections.
+- [ ] Batch 7: Opus architect writes signatures per cluster (API-audit fix groups, W6 units, remaining association areas); ~6 code-owned Sonnet units; full verify as cloud shards (D133); clippy pass every ~5 verifies.
+- [ ] Perf unit P2 (batch 7, driver owner): bench KPI 17 merged (loco-orm-bench, D136). SQLite: loco-orm ~90us find-by-key vs Diesel 1.6us (sqlx's worker-thread hop) and sqlx 60us. Hot spots: per-row Arc<RowInner> (driver/sqlite.rs:87), SQL re-rendered per call (add rendered-SQL cache), no `synchronous`/pragma config (sqlite.rs:20). Re-run the bench on an idle cloud machine first and set targets.
+- [x] (D139) Fix Rails recorder: reset integer-id sequences before each test, re-record Postgres, drop pg-recorded-serial known_gaps.
 
 ## The loop
 1. **Pick** a deferred bucket (`python3 scripts/orm/manifest.py` / `kpi.py` show counts). Write `coord/unit-<x>.md` (scope, Rails test files, manifest rows, API sketch, decision number to claim). Concatenate with `batch-common.md` + `unit-common.md`.

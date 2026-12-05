@@ -51,10 +51,10 @@
               "binds": [
                 "I'm unique!",
                 "test@test.com",
-                "2026-12-02 17:12:21.782920",
+                "2026-12-05 16:02:21.570529",
                 2,
-                "2026-12-02 17:12:21.782886",
-                "2026-12-02 17:12:21.782886"
+                "2026-12-05 16:02:21.570492",
+                "2026-12-05 16:02:21.570492"
               ]
             },
             {
@@ -80,7 +80,7 @@
               "name": "Topic Exists?",
               "binds": [
                 "I'm unique!",
-                49,
+                6,
                 1
               ]
             },
@@ -89,7 +89,7 @@
               "name": "Topic Exists?",
               "binds": [
                 2,
-                49,
+                6,
                 1
               ]
             },
@@ -98,8 +98,8 @@
               "name": "Topic Update",
               "binds": [
                 "--- Remaining unique\n",
-                "2026-12-02 17:12:21.788328",
-                49
+                "2026-12-05 16:02:21.574549",
+                6
               ]
             },
             {
@@ -388,10 +388,10 @@
               "binds": [
                 "I'm truly UNIQUE!",
                 "test@test.com",
-                "2026-12-02 17:12:21.805262",
+                "2026-12-05 16:02:21.596063",
                 4,
-                "2026-12-02 17:12:21.805235",
-                "2026-12-02 17:12:21.805235"
+                "2026-12-05 16:02:21.596035",
+                "2026-12-05 16:02:21.596035"
               ]
             },
             {
@@ -439,8 +439,8 @@
               "binds": [
                 null,
                 null,
-                "2026-12-02 17:12:21.807356",
-                50
+                "2026-12-05 16:02:21.597686",
+                7
               ]
             },
             {
@@ -475,9 +475,9 @@
               "binds": [
                 "Я тоже уникальный!",
                 "test@test.com",
-                "2026-12-02 17:12:21.811048",
-                "2026-12-02 17:12:21.811019",
-                "2026-12-02 17:12:21.811019"
+                "2026-12-05 16:02:21.600495",
+                "2026-12-05 16:02:21.600471",
+                "2026-12-05 16:02:21.600471"
               ]
             },
             {
@@ -504,7 +504,7 @@
               "sql": "SELECT LOWER(title) AS title FROM \"topics\" WHERE \"topics\".\"id\" = $1 LIMIT $2",
               "name": "Topic Load",
               "binds": [
-                51,
+                8,
                 1
               ]
             },
@@ -516,8 +516,7 @@
                 1
               ]
             }
-          ],
-          "statements_volatile": true
+          ]
         },
         {
           "line": 333,
@@ -594,9 +593,9 @@
               "binds": [
                 "I'm unique!",
                 "test@test.com",
-                "2026-12-02 17:12:21.745672",
-                "2026-12-02 17:12:21.745637",
-                "2026-12-02 17:12:21.745637"
+                "2026-12-05 16:02:21.428469",
+                "2026-12-05 16:02:21.428430",
+                "2026-12-05 16:02:21.428430"
               ]
             },
             {
@@ -631,9 +630,9 @@
               "binds": [
                 "I'm %",
                 "test@test.com",
-                "2026-12-02 17:12:21.750693",
-                "2026-12-02 17:12:21.750664",
-                "2026-12-02 17:12:21.750664"
+                "2026-12-05 16:02:21.430705",
+                "2026-12-05 16:02:21.430684",
+                "2026-12-05 16:02:21.430684"
               ]
             },
             {
@@ -668,9 +667,9 @@
               "binds": [
                 "I'm uniqu_!",
                 "test@test.com",
-                "2026-12-02 17:12:21.754675",
-                "2026-12-02 17:12:21.754646",
-                "2026-12-02 17:12:21.754646"
+                "2026-12-05 16:02:21.432184",
+                "2026-12-05 16:02:21.432167",
+                "2026-12-05 16:02:21.432167"
               ]
             },
             {
@@ -707,7 +706,7 @@
               "name": null
             },
             {
-              "sql": "DELETE FROM \"topics\";\nDELETE FROM \"warehouse-things\";\nINSERT INTO \"topics\" (\"id\", \"title\", \"author_name\", \"author_email_address\", \"written_on\", \"bonus_time\", \"last_read\", \"content\", \"important\", \"binary_content\", \"approved\", \"replies_count\", \"unique_replies_count\", \"parent_id\", \"parent_title\", \"type\", \"group\", \"created_at\", \"updated_at\") VALUES (1, 'The First Topic', 'David', 'david@loudthinking.com', '2003-07-16 14:28:11.223300', '14:28:00', '2004-04-15', '--- Have a nice day\n...\n', DEFAULT, DEFAULT, FALSE, 1, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, '2026-12-02 17:12:21.201267', '2026-12-02 17:12:21.201267'), (2, 'The Second Topic of the day', 'Mary', DEFAULT, '2004-07-15 14:28:00.009900', DEFAULT, DEFAULT, '--- Have a nice day\n...\n', DEFAULT, DEFAULT, TRUE, 0, DEFAULT, 1, DEFAULT, 'Reply', DEFAULT, '2026-12-02 17:12:21.201267', '2026-12-02 17:12:21.201267'), (3, 'The Third Topic of the day', 'Carl', DEFAULT, '2012-08-12 20:24:22.129346', DEFAULT, DEFAULT, '--- I''m a troll\n...\n', DEFAULT, DEFAULT, TRUE, 1, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, '2026-12-02 17:12:21.201267', '2026-12-02 17:12:21.201267'), (4, 'The Fourth Topic of the day', 'Carl', DEFAULT, '2006-07-15 14:28:00.009900', DEFAULT, DEFAULT, '--- Why not?\n...\n', DEFAULT, DEFAULT, TRUE, DEFAULT, DEFAULT, 3, DEFAULT, 'Reply', DEFAULT, '2026-12-02 17:12:21.201267', '2026-12-02 17:12:21.201267'), (5, 'The Fifth Topic of the day', 'Jason', DEFAULT, '2013-07-13 11:11:00.009900', DEFAULT, DEFAULT, '--- Omakase\n...\n', DEFAULT, DEFAULT, TRUE, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, '2026-12-02 17:12:21.201267', '2026-12-02 17:12:21.201267');\nINSERT INTO \"warehouse-things\" (\"id\", \"value\") VALUES (1, 1000)",
+              "sql": "DELETE FROM \"topics\";\nDELETE FROM \"warehouse-things\";\nINSERT INTO \"topics\" (\"id\", \"title\", \"author_name\", \"author_email_address\", \"written_on\", \"bonus_time\", \"last_read\", \"content\", \"important\", \"binary_content\", \"approved\", \"replies_count\", \"unique_replies_count\", \"parent_id\", \"parent_title\", \"type\", \"group\", \"created_at\", \"updated_at\") VALUES (1, 'The First Topic', 'David', 'david@loudthinking.com', '2003-07-16 14:28:11.223300', '14:28:00', '2004-04-15', '--- Have a nice day\n...\n', DEFAULT, DEFAULT, FALSE, 1, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, '2026-12-05 16:02:18.868099', '2026-12-05 16:02:18.868099'), (2, 'The Second Topic of the day', 'Mary', DEFAULT, '2004-07-15 14:28:00.009900', DEFAULT, DEFAULT, '--- Have a nice day\n...\n', DEFAULT, DEFAULT, TRUE, 0, DEFAULT, 1, DEFAULT, 'Reply', DEFAULT, '2026-12-05 16:02:18.868099', '2026-12-05 16:02:18.868099'), (3, 'The Third Topic of the day', 'Carl', DEFAULT, '2012-08-12 20:24:22.129346', DEFAULT, DEFAULT, '--- I''m a troll\n...\n', DEFAULT, DEFAULT, TRUE, 1, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, '2026-12-05 16:02:18.868099', '2026-12-05 16:02:18.868099'), (4, 'The Fourth Topic of the day', 'Carl', DEFAULT, '2006-07-15 14:28:00.009900', DEFAULT, DEFAULT, '--- Why not?\n...\n', DEFAULT, DEFAULT, TRUE, DEFAULT, DEFAULT, 3, DEFAULT, 'Reply', DEFAULT, '2026-12-05 16:02:18.868099', '2026-12-05 16:02:18.868099'), (5, 'The Fifth Topic of the day', 'Jason', DEFAULT, '2013-07-13 11:11:00.009900', DEFAULT, DEFAULT, '--- Omakase\n...\n', DEFAULT, DEFAULT, TRUE, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, '2026-12-05 16:02:18.868099', '2026-12-05 16:02:18.868099');\nINSERT INTO \"warehouse-things\" (\"id\", \"value\") VALUES (1, 1000)",
               "name": "Fixtures Load"
             },
             {
@@ -752,9 +751,9 @@
               "binds": [
                 "I'm unique!",
                 "test@test.com",
-                "2026-12-02 17:12:21.245086",
-                "2026-12-02 17:12:21.245046",
-                "2026-12-02 17:12:21.245046"
+                "2026-12-05 16:02:18.939102",
+                "2026-12-05 16:02:18.939063",
+                "2026-12-05 16:02:18.939063"
               ]
             },
             {
@@ -789,7 +788,7 @@
               "name": "Topic Update",
               "binds": [
                 "--- Remaining unique\n",
-                "2026-12-02 17:12:21.249166",
+                "2026-12-05 16:02:18.942533",
                 6
               ]
             },
@@ -853,9 +852,9 @@
               "binds": [
                 "I'M UNIQUE!",
                 "test@test.com",
-                "2026-12-02 17:12:21.253899",
-                "2026-12-02 17:12:21.253875",
-                "2026-12-02 17:12:21.253875"
+                "2026-12-05 16:02:18.946708",
+                "2026-12-05 16:02:18.946682",
+                "2026-12-05 16:02:18.946682"
               ]
             },
             {
@@ -987,9 +986,9 @@
               "binds": [
                 "I'M uNiQUe!",
                 "test@test.com",
-                "2026-12-02 17:12:21.258859",
-                "2026-12-02 17:12:21.258831",
-                "2026-12-02 17:12:21.258831"
+                "2026-12-05 16:02:18.949586",
+                "2026-12-05 16:02:18.949564",
+                "2026-12-05 16:02:18.949564"
               ]
             },
             {
@@ -1127,9 +1126,9 @@
               "binds": [
                 "101",
                 "test@test.com",
-                "2026-12-02 17:12:21.301187",
-                "2026-12-02 17:12:21.301160",
-                "2026-12-02 17:12:21.301160"
+                "2026-12-05 16:02:19.097126",
+                "2026-12-05 16:02:19.097090",
+                "2026-12-05 16:02:19.097090"
               ]
             },
             {
@@ -1203,9 +1202,9 @@
               "binds": [
                 "I'm unique!",
                 "test@test.com",
-                "2026-12-02 17:12:21.531467",
-                "2026-12-02 17:12:21.531434",
-                "2026-12-02 17:12:21.531434"
+                "2026-12-05 16:02:20.402528",
+                "2026-12-05 16:02:20.402493",
+                "2026-12-05 16:02:20.402493"
               ]
             },
             {
@@ -1240,9 +1239,9 @@
               "binds": [
                 "I'm %",
                 "test@test.com",
-                "2026-12-02 17:12:21.535026",
-                "2026-12-02 17:12:21.535000",
-                "2026-12-02 17:12:21.535000"
+                "2026-12-05 16:02:20.404503",
+                "2026-12-05 16:02:20.404485",
+                "2026-12-05 16:02:20.404485"
               ]
             },
             {
@@ -1277,9 +1276,9 @@
               "binds": [
                 "I'm uniqu_!",
                 "test@test.com",
-                "2026-12-02 17:12:21.538289",
-                "2026-12-02 17:12:21.538261",
-                "2026-12-02 17:12:21.538261"
+                "2026-12-05 16:02:20.407193",
+                "2026-12-05 16:02:20.407176",
+                "2026-12-05 16:02:20.407176"
               ]
             },
             {
@@ -1785,9 +1784,9 @@
               "binds": [
                 "I'm uniqué!",
                 "test@test.com",
-                "2026-12-02 17:12:21.636797",
-                "2026-12-02 17:12:21.636759",
-                "2026-12-02 17:12:21.636759"
+                "2026-12-05 16:02:21.207054",
+                "2026-12-05 16:02:21.207021",
+                "2026-12-05 16:02:21.207021"
               ]
             },
             {
@@ -1813,7 +1812,7 @@
               "name": "Topic Exists?",
               "binds": [
                 "I'm uniqué!",
-                39,
+                6,
                 1
               ]
             },
@@ -1822,8 +1821,8 @@
               "name": "Topic Update",
               "binds": [
                 "--- Remaining unique\n",
-                "2026-12-02 17:12:21.640467",
-                39
+                "2026-12-05 16:02:21.209110",
+                6
               ]
             },
             {
@@ -1933,9 +1932,9 @@
               "binds": [
                 "Now I am really also unique",
                 "test@test.com",
-                "2026-12-02 17:12:21.647051",
-                "2026-12-02 17:12:21.647021",
-                "2026-12-02 17:12:21.647021"
+                "2026-12-05 16:02:21.212246",
+                "2026-12-05 16:02:21.212230",
+                "2026-12-05 16:02:21.212230"
               ]
             },
             {
@@ -2093,9 +2092,9 @@
               "name": "Topic Create",
               "binds": [
                 "David@loudthinking.com",
-                "2026-12-02 17:12:21.714827",
-                "2026-12-02 17:12:21.714786",
-                "2026-12-02 17:12:21.714786"
+                "2026-12-05 16:02:21.324874",
+                "2026-12-05 16:02:21.324847",
+                "2026-12-05 16:02:21.324847"
               ]
             },
             {
@@ -2195,9 +2194,9 @@
               "binds": [
                 "This is a unique title",
                 "test@test.com",
-                "2026-12-02 17:12:21.901859",
-                "2026-12-02 17:12:21.901833",
-                "2026-12-02 17:12:21.901833"
+                "2026-12-05 16:02:22.076669",
+                "2026-12-05 16:02:22.076623",
+                "2026-12-05 16:02:22.076623"
               ]
             },
             {
@@ -2230,12 +2229,11 @@
               "name": "Topic Exists?",
               "binds": [
                 "This is a unique title",
-                53,
+                6,
                 1
               ]
             }
-          ],
-          "statements_volatile": true
+          ]
         },
         {
           "line": 612,
@@ -2253,7 +2251,7 @@
               "name": "Topic Exists?",
               "binds": [
                 "This is a unique title",
-                53,
+                6,
                 1
               ]
             },
@@ -2261,9 +2259,9 @@
               "sql": "UPDATE \"topics\" SET \"id\" = $1, \"updated_at\" = $2 WHERE \"topics\".\"id\" = $3",
               "name": "Topic Update",
               "binds": [
-                54,
-                "2026-12-02 17:12:21.905673",
-                53
+                7,
+                "2026-12-05 16:02:22.080122",
+                6
               ]
             },
             {
@@ -2328,7 +2326,7 @@
             },
             {
               "sql": "INSERT INTO \"keyboards\" (\"key_number\") VALUES ($1) RETURNING \"key_number\"",
-              "name": "#<Class:0x00007ff031819ce0> Create",
+              "name": "#<Class:0x00007f4d192f6af8> Create",
               "binds": [
                 10
               ]
@@ -2351,7 +2349,7 @@
             },
             {
               "sql": "INSERT INTO \"keyboards\" (\"key_number\") VALUES ($1) RETURNING \"key_number\"",
-              "name": "#<Class:0x00007ff031819ce0> Create",
+              "name": "#<Class:0x00007f4d192f6af8> Create",
               "binds": [
                 11
               ]
@@ -2484,7 +2482,7 @@
               "name": "TopicWithUniqEvent Exists?",
               "binds": [
                 "TopicWithUniqEvent",
-                3,
+                1,
                 1
               ]
             },
@@ -2493,11 +2491,11 @@
               "name": "TopicWithUniqEvent Create",
               "binds": [
                 "test@test.com",
-                "2026-12-02 17:12:21.877612",
-                3,
+                "2026-12-05 16:02:21.925697",
+                1,
                 "TopicWithUniqEvent",
-                "2026-12-02 17:12:21.877494",
-                "2026-12-02 17:12:21.877494"
+                "2026-12-05 16:02:21.925617",
+                "2026-12-05 16:02:21.925617"
               ]
             },
             {
@@ -2509,8 +2507,8 @@
               "name": "TopicWithUniqEvent Exists?",
               "binds": [
                 "TopicWithUniqEvent",
-                3,
-                52,
+                1,
+                6,
                 1
               ]
             }
@@ -2544,7 +2542,7 @@
               "name": "TopicWithUniqEvent Exists?",
               "binds": [
                 "TopicWithUniqEvent",
-                3,
+                1,
                 1
               ]
             }
@@ -2628,10 +2626,10 @@
               "binds": [
                 "MyItem",
                 "test@test.com",
-                "2026-12-02 17:12:21.930814",
+                "2026-12-05 16:02:22.145382",
                 "CoolTopic",
-                "2026-12-02 17:12:21.930688",
-                "2026-12-02 17:12:21.930688"
+                "2026-12-05 16:02:22.145296",
+                "2026-12-05 16:02:22.145296"
               ]
             },
             {
@@ -2668,12 +2666,11 @@
               "name": "CoolTopic Exists?",
               "binds": [
                 "CoolTopic",
-                54,
+                6,
                 1
               ]
             }
-          ],
-          "statements_volatile": true
+          ]
         },
         {
           "line": 643,
@@ -2743,9 +2740,9 @@
               "binds": [
                 "What, me worry?",
                 "test@test.com",
-                "2026-12-02 17:12:21.651748",
-                "2026-12-02 17:12:21.651684",
-                "2026-12-02 17:12:21.651684"
+                "2026-12-05 16:02:21.257441",
+                "2026-12-05 16:02:21.257420",
+                "2026-12-05 16:02:21.257420"
               ]
             },
             {
@@ -2763,7 +2760,7 @@
                 "UniqueReply",
                 "SillyUniqueReply",
                 "--- a barrel of fun\n",
-                41,
+                6,
                 1
               ]
             },
@@ -2773,12 +2770,12 @@
               "binds": [
                 "r1",
                 "test@test.com",
-                "2026-12-02 17:12:21.662967",
+                "2026-12-05 16:02:21.264313",
                 "--- a barrel of fun\n",
-                41,
+                6,
                 "UniqueReply",
-                "2026-12-02 17:12:21.662888",
-                "2026-12-02 17:12:21.662888"
+                "2026-12-05 16:02:21.264257",
+                "2026-12-05 16:02:21.264257"
               ]
             },
             {
@@ -2786,7 +2783,7 @@
               "name": "Topic Update All",
               "binds": [
                 1,
-                41
+                6
               ]
             },
             {
@@ -2800,8 +2797,8 @@
                 "UniqueReply",
                 "SillyUniqueReply",
                 "--- a barrel of fun\n",
-                42,
-                41,
+                7,
+                6,
                 1
               ]
             }
@@ -2832,7 +2829,7 @@
                 "UniqueReply",
                 "SillyUniqueReply",
                 "--- a barrel of fun\n",
-                41,
+                6,
                 1
               ]
             },
@@ -2856,7 +2853,7 @@
                 "UniqueReply",
                 "SillyUniqueReply",
                 "--- a barrel of fun\n",
-                41,
+                6,
                 1
               ]
             },
@@ -2869,8 +2866,7 @@
                 1
               ]
             }
-          ],
-          "statements_volatile": true
+          ]
         },
         {
           "line": 269,
@@ -2900,12 +2896,12 @@
               "binds": [
                 "r2",
                 "test@test.com",
-                "2026-12-02 17:12:21.682553",
+                "2026-12-05 16:02:21.275382",
                 "--- a barrel of fun\n",
-                41,
+                6,
                 "Reply",
-                "2026-12-02 17:12:21.682525",
-                "2026-12-02 17:12:21.682525"
+                "2026-12-05 16:02:21.275360",
+                "2026-12-05 16:02:21.275360"
               ]
             },
             {
@@ -2913,7 +2909,7 @@
               "name": "Topic Update All",
               "binds": [
                 1,
-                41
+                6
               ]
             },
             {
@@ -2970,7 +2966,7 @@
               "sql": "INSERT INTO \"uuid_items\" (\"uuid\", \"title\") VALUES ($1, $2) RETURNING \"uuid\"",
               "name": "UuidItem Create",
               "binds": [
-                "1212b1d0-a5c5-42ec-bd29-f0c7cd5a44dc",
+                "6ed71c97-db5a-433e-9652-89e14a69216c",
                 "item1"
               ]
             },
@@ -2987,7 +2983,7 @@
               "name": "UuidItem Update",
               "binds": [
                 "item1-title2",
-                "1212b1d0-a5c5-42ec-bd29-f0c7cd5a44dc"
+                "6ed71c97-db5a-433e-9652-89e14a69216c"
               ]
             },
             {
@@ -3025,7 +3021,7 @@
               "sql": "SELECT 1 AS one FROM \"uuid_items\" WHERE \"uuid_items\".\"uuid\" = $1 LIMIT $2",
               "name": "UuidValidatingItem Exists?",
               "binds": [
-                "dc85063d-2cc9-4273-897e-cd5914945a17",
+                "4c8401cb-230c-4938-9213-db3b7e9ccc5a",
                 1
               ]
             },
@@ -3033,7 +3029,7 @@
               "sql": "INSERT INTO \"uuid_items\" (\"uuid\", \"title\") VALUES ($1, $2) RETURNING \"uuid\"",
               "name": "UuidValidatingItem Create",
               "binds": [
-                "dc85063d-2cc9-4273-897e-cd5914945a17",
+                "4c8401cb-230c-4938-9213-db3b7e9ccc5a",
                 "item2"
               ]
             },
@@ -3049,8 +3045,8 @@
               "sql": "SELECT 1 AS one FROM \"uuid_items\" WHERE \"uuid_items\".\"uuid\" = $1 AND \"uuid_items\".\"uuid\" != $2 LIMIT $3",
               "name": "UuidValidatingItem Exists?",
               "binds": [
-                "dc85063d-2cc9-4273-897e-cd5914945a17",
-                "dc85063d-2cc9-4273-897e-cd5914945a17",
+                "4c8401cb-230c-4938-9213-db3b7e9ccc5a",
+                "4c8401cb-230c-4938-9213-db3b7e9ccc5a",
                 1
               ]
             },
@@ -3059,7 +3055,7 @@
               "name": "UuidValidatingItem Update",
               "binds": [
                 "item2-title2",
-                "dc85063d-2cc9-4273-897e-cd5914945a17"
+                "4c8401cb-230c-4938-9213-db3b7e9ccc5a"
               ]
             },
             {
@@ -3192,10 +3188,10 @@
               "binds": [
                 "Title1",
                 "test@test.com",
-                "2026-12-02 17:12:21.444002",
+                "2026-12-05 16:02:19.883059",
                 "TopicWithAfterCreate",
-                "2026-12-02 17:12:21.443924",
-                "2026-12-02 17:12:21.443924"
+                "2026-12-05 16:02:19.882952",
+                "2026-12-05 16:02:19.882952"
               ]
             },
             {
@@ -3204,7 +3200,7 @@
               "binds": [
                 "TopicWithAfterCreate",
                 "Title1",
-                30,
+                6,
                 1
               ]
             },
@@ -3212,9 +3208,9 @@
               "sql": "UPDATE \"topics\" SET \"author_name\" = $1, \"updated_at\" = $2 WHERE \"topics\".\"id\" = $3",
               "name": "TopicWithAfterCreate Update",
               "binds": [
-                "Title1 30",
-                "2026-12-02 17:12:21.446624",
-                30
+                "Title1 6",
+                "2026-12-05 16:02:19.886496",
+                6
               ]
             },
             {
@@ -3372,9 +3368,9 @@
               "binds": [
                 "I'm unique!",
                 "test@test.com",
-                "2026-12-02 17:12:21.361639",
-                "2026-12-02 17:12:21.361623",
-                "2026-12-02 17:12:21.361623"
+                "2026-12-05 16:02:19.606224",
+                "2026-12-05 16:02:19.606192",
+                "2026-12-05 16:02:19.606192"
               ]
             },
             {
@@ -3395,7 +3391,7 @@
                 "UniqueReply",
                 "SillyUniqueReply",
                 "--- hello world\n",
-                21,
+                6,
                 1
               ]
             },
@@ -3405,12 +3401,12 @@
               "binds": [
                 "r1",
                 "test@test.com",
-                "2026-12-02 17:12:21.365993",
+                "2026-12-05 16:02:19.610830",
                 "--- hello world\n",
-                21,
+                6,
                 "Reply",
-                "2026-12-02 17:12:21.365955",
-                "2026-12-02 17:12:21.365955"
+                "2026-12-05 16:02:19.610787",
+                "2026-12-05 16:02:19.610787"
               ]
             },
             {
@@ -3418,7 +3414,7 @@
               "name": "Topic Update All",
               "binds": [
                 1,
-                21
+                6
               ]
             },
             {
@@ -3435,8 +3431,8 @@
                 "UniqueReply",
                 "SillyUniqueReply",
                 "--- hello world\n",
-                22,
-                21,
+                7,
+                6,
                 1
               ]
             }
@@ -3479,7 +3475,7 @@
                 "UniqueReply",
                 "SillyUniqueReply",
                 "--- hello world\n",
-                21,
+                6,
                 1
               ]
             },
@@ -3497,12 +3493,11 @@
                 "UniqueReply",
                 "SillyUniqueReply",
                 "--- hello world\n",
-                21,
+                6,
                 1
               ]
             }
-          ],
-          "statements_volatile": true
+          ]
         },
         {
           "line": 196,
@@ -3525,7 +3520,7 @@
                 "UniqueReply",
                 "SillyUniqueReply",
                 "--- something else\n",
-                21,
+                6,
                 1
               ]
             },
@@ -3535,12 +3530,12 @@
               "binds": [
                 "r2",
                 "test@test.com",
-                "2026-12-02 17:12:21.375334",
+                "2026-12-05 16:02:19.621675",
                 "--- something else\n",
-                21,
+                6,
                 "Reply",
-                "2026-12-02 17:12:21.375313",
-                "2026-12-02 17:12:21.375313"
+                "2026-12-05 16:02:19.621646",
+                "2026-12-05 16:02:19.621646"
               ]
             },
             {
@@ -3548,7 +3543,7 @@
               "name": "Topic Update All",
               "binds": [
                 1,
-                21
+                6
               ]
             },
             {
@@ -3586,9 +3581,9 @@
               "binds": [
                 "I'm unique too!",
                 "test@test.com",
-                "2026-12-02 17:12:21.378356",
-                "2026-12-02 17:12:21.378340",
-                "2026-12-02 17:12:21.378340"
+                "2026-12-05 16:02:19.624571",
+                "2026-12-05 16:02:19.624551",
+                "2026-12-05 16:02:19.624551"
               ]
             },
             {
@@ -3609,7 +3604,7 @@
                 "UniqueReply",
                 "SillyUniqueReply",
                 "--- hello world\n",
-                24,
+                9,
                 1
               ]
             },
@@ -3619,12 +3614,12 @@
               "binds": [
                 "r3",
                 "test@test.com",
-                "2026-12-02 17:12:21.381776",
+                "2026-12-05 16:02:19.627979",
                 "--- hello world\n",
-                24,
+                9,
                 "Reply",
-                "2026-12-02 17:12:21.381752",
-                "2026-12-02 17:12:21.381752"
+                "2026-12-05 16:02:19.627945",
+                "2026-12-05 16:02:19.627945"
               ]
             },
             {
@@ -3632,7 +3627,7 @@
               "name": "Topic Update All",
               "binds": [
                 1,
-                24
+                9
               ]
             },
             {
@@ -3649,8 +3644,8 @@
                 "UniqueReply",
                 "SillyUniqueReply",
                 "--- hello world\n",
-                25,
-                24,
+                10,
+                9,
                 1
               ]
             }
@@ -3762,11 +3757,11 @@
               "binds": [
                 "r1",
                 "test@test.com",
-                "2026-12-02 17:12:21.311626",
+                "2026-12-05 16:02:19.152256",
                 "--- hello world\n",
                 "ReplyWithTitleObject",
-                "2026-12-02 17:12:21.311570",
-                "2026-12-02 17:12:21.311570"
+                "2026-12-05 16:02:19.152176",
+                "2026-12-05 16:02:19.152176"
               ]
             },
             {
@@ -3779,7 +3774,7 @@
               "binds": [
                 "ReplyWithTitleObject",
                 "--- hello world\n",
-                15,
+                6,
                 "r1",
                 1
               ]
@@ -3881,9 +3876,9 @@
               "binds": [
                 "I'm a topic",
                 "test@test.com",
-                "2026-12-02 17:12:21.348198",
-                "2026-12-02 17:12:21.348173",
-                "2026-12-02 17:12:21.348173"
+                "2026-12-05 16:02:19.474042",
+                "2026-12-05 16:02:19.473996",
+                "2026-12-05 16:02:19.473996"
               ]
             },
             {
@@ -3909,10 +3904,10 @@
               "binds": [
                 "I'm an unapproved topic",
                 "test@test.com",
-                "2026-12-02 17:12:21.350632",
+                "2026-12-05 16:02:19.476782",
                 false,
-                "2026-12-02 17:12:21.350612",
-                "2026-12-02 17:12:21.350612"
+                "2026-12-05 16:02:19.476701",
+                "2026-12-05 16:02:19.476701"
               ]
             },
             {
@@ -3995,8 +3990,8 @@
               "name": "Topic Exists?",
               "binds": [
                 "Highlights of the Day",
-                "2026-12-02 00:00:00",
-                "2026-12-02 23:59:59.999999",
+                "2026-12-05 00:00:00",
+                "2026-12-05 23:59:59.999999",
                 1
               ]
             },
@@ -4006,9 +4001,9 @@
               "binds": [
                 "Highlights of the Day",
                 "test@test.com",
-                "2026-12-02 12:00:00",
-                "2026-12-02 17:12:21.596955",
-                "2026-12-02 17:12:21.596955"
+                "2026-12-05 12:00:00",
+                "2026-12-05 16:02:20.783811",
+                "2026-12-05 16:02:20.783811"
               ]
             },
             {
@@ -4041,8 +4036,8 @@
               "name": "Topic Exists?",
               "binds": [
                 "Highlights of the Day",
-                "2026-12-02 00:00:00",
-                "2026-12-02 23:59:59.999999",
+                "2026-12-05 00:00:00",
+                "2026-12-05 23:59:59.999999",
                 1
               ]
             }
@@ -4071,8 +4066,8 @@
               "name": "Topic Exists?",
               "binds": [
                 "Highlights of the Day",
-                "2026-12-03 00:00:00",
-                "2026-12-03 23:59:59.999999",
+                "2026-12-06 00:00:00",
+                "2026-12-06 23:59:59.999999",
                 1
               ]
             }
@@ -4236,7 +4231,7 @@
           },
           "value": {
             "__exception": "ArgumentError",
-            "message": "#<Topic::ActiveRecord_Relation:0x00007ff015edee20> was passed as :conditions but is not callable. Pass a callable instead: `conditions: -> { where(approved: true) }`"
+            "message": "#<Topic::ActiveRecord_Relation:0x00007f4d192a0f18> was passed as :conditions but is not callable. Pass a callable instead: `conditions: -> { where(approved: true) }`"
           },
           "inner": [
             {
@@ -4387,9 +4382,9 @@
               "binds": [
                 "I'm unique!",
                 "test@test.com",
-                "2026-12-02 17:12:21.510428",
-                "2026-12-02 17:12:21.510404",
-                "2026-12-02 17:12:21.510404"
+                "2026-12-05 16:02:20.232536",
+                "2026-12-05 16:02:20.232502",
+                "2026-12-05 16:02:20.232502"
               ]
             },
             {
@@ -4409,7 +4404,7 @@
                 "WrongReply",
                 "UniqueReply",
                 "SillyUniqueReply",
-                32,
+                6,
                 1
               ]
             },
@@ -4419,12 +4414,12 @@
               "binds": [
                 "r1",
                 "test@test.com",
-                "2026-12-02 17:12:21.515837",
+                "2026-12-05 16:02:20.240378",
                 "--- hello world\n",
-                32,
+                6,
                 "Reply",
-                "2026-12-02 17:12:21.515799",
-                "2026-12-02 17:12:21.515799"
+                "2026-12-05 16:02:20.240331",
+                "2026-12-05 16:02:20.240331"
               ]
             },
             {
@@ -4432,7 +4427,7 @@
               "name": "Topic Update All",
               "binds": [
                 1,
-                32
+                6
               ]
             },
             {
@@ -4448,8 +4443,8 @@
                 "WrongReply",
                 "UniqueReply",
                 "SillyUniqueReply",
-                32,
-                33,
+                6,
+                7,
                 1
               ]
             }
@@ -4482,7 +4477,7 @@
                 "WrongReply",
                 "UniqueReply",
                 "SillyUniqueReply",
-                32,
+                6,
                 1
               ]
             },
@@ -4499,12 +4494,11 @@
                 "WrongReply",
                 "UniqueReply",
                 "SillyUniqueReply",
-                32,
+                6,
                 1
               ]
             }
-          ],
-          "statements_volatile": true
+          ]
         }
       ],
       "trailing_statements": 2,
@@ -4553,9 +4547,9 @@
               "binds": [
                 "I'm unique!",
                 "test@test.com",
-                "2026-12-02 17:12:21.328883",
-                "2026-12-02 17:12:21.328862",
-                "2026-12-02 17:12:21.328862"
+                "2026-12-05 16:02:19.399426",
+                "2026-12-05 16:02:19.399390",
+                "2026-12-05 16:02:19.399390"
               ]
             },
             {
@@ -4576,7 +4570,7 @@
                 "UniqueReply",
                 "SillyUniqueReply",
                 "--- hello world\n",
-                16,
+                6,
                 1
               ]
             },
@@ -4586,12 +4580,12 @@
               "binds": [
                 "r1",
                 "test@test.com",
-                "2026-12-02 17:12:21.333897",
+                "2026-12-05 16:02:19.405990",
                 "--- hello world\n",
-                16,
+                6,
                 "Reply",
-                "2026-12-02 17:12:21.333865",
-                "2026-12-02 17:12:21.333865"
+                "2026-12-05 16:02:19.405947",
+                "2026-12-05 16:02:19.405947"
               ]
             },
             {
@@ -4599,7 +4593,7 @@
               "name": "Topic Update All",
               "binds": [
                 1,
-                16
+                6
               ]
             },
             {
@@ -4616,8 +4610,8 @@
                 "UniqueReply",
                 "SillyUniqueReply",
                 "--- hello world\n",
-                17,
-                16,
+                7,
+                6,
                 1
               ]
             }
@@ -4651,7 +4645,7 @@
                 "UniqueReply",
                 "SillyUniqueReply",
                 "--- hello world\n",
-                16,
+                6,
                 1
               ]
             },
@@ -4669,12 +4663,11 @@
                 "UniqueReply",
                 "SillyUniqueReply",
                 "--- hello world\n",
-                16,
+                6,
                 1
               ]
             }
-          ],
-          "statements_volatile": true
+          ]
         }
       ],
       "trailing_statements": 2,
@@ -4738,8 +4731,8 @@
               "name": "Person Create",
               "binds": [
                 "Sergey",
-                "2026-12-02 17:12:21.471335",
-                "2026-12-02 17:12:21.471335",
+                "2026-12-05 16:02:19.965305",
+                "2026-12-05 16:02:19.965305",
                 0
               ]
             },
@@ -4889,9 +4882,9 @@
               "binds": [
                 "I'm unique!",
                 "test@test.com",
-                "2026-12-02 17:12:21.263639",
-                "2026-12-02 17:12:21.263621",
-                "2026-12-02 17:12:21.263621"
+                "2026-12-05 16:02:19.009099",
+                "2026-12-05 16:02:19.009073",
+                "2026-12-05 16:02:19.009073"
               ]
             },
             {
@@ -4912,7 +4905,7 @@
                 "UniqueReply",
                 "SillyUniqueReply",
                 "--- hello world\n",
-                9,
+                6,
                 1
               ]
             },
@@ -4922,12 +4915,12 @@
               "binds": [
                 "r1",
                 "test@test.com",
-                "2026-12-02 17:12:21.276020",
+                "2026-12-05 16:02:19.020843",
                 "--- hello world\n",
-                9,
+                6,
                 "Reply",
-                "2026-12-02 17:12:21.275958",
-                "2026-12-02 17:12:21.275958"
+                "2026-12-05 16:02:19.020774",
+                "2026-12-05 16:02:19.020774"
               ]
             },
             {
@@ -4935,7 +4928,7 @@
               "name": "Topic Update All",
               "binds": [
                 1,
-                9
+                6
               ]
             },
             {
@@ -4952,8 +4945,8 @@
                 "UniqueReply",
                 "SillyUniqueReply",
                 "--- hello world\n",
-                10,
-                9,
+                7,
+                6,
                 1
               ]
             }
@@ -4987,7 +4980,7 @@
                 "UniqueReply",
                 "SillyUniqueReply",
                 "--- hello world\n",
-                9,
+                6,
                 1
               ]
             },
@@ -5005,12 +4998,11 @@
                 "UniqueReply",
                 "SillyUniqueReply",
                 "--- hello world\n",
-                9,
+                6,
                 1
               ]
             }
-          ],
-          "statements_volatile": true
+          ]
         },
         {
           "line": 177,
@@ -5033,7 +5025,7 @@
                 "UniqueReply",
                 "SillyUniqueReply",
                 "--- something else\n",
-                9,
+                6,
                 1
               ]
             },
@@ -5043,12 +5035,12 @@
               "binds": [
                 "r2",
                 "test@test.com",
-                "2026-12-02 17:12:21.286175",
+                "2026-12-05 16:02:19.029550",
                 "--- something else\n",
-                9,
+                6,
                 "Reply",
-                "2026-12-02 17:12:21.286152",
-                "2026-12-02 17:12:21.286152"
+                "2026-12-05 16:02:19.029527",
+                "2026-12-05 16:02:19.029527"
               ]
             },
             {
@@ -5056,7 +5048,7 @@
               "name": "Topic Update All",
               "binds": [
                 1,
-                9
+                6
               ]
             },
             {
@@ -5094,9 +5086,9 @@
               "binds": [
                 "I'm unique too!",
                 "test@test.com",
-                "2026-12-02 17:12:21.289072",
-                "2026-12-02 17:12:21.289056",
-                "2026-12-02 17:12:21.289056"
+                "2026-12-05 16:02:19.031836",
+                "2026-12-05 16:02:19.031816",
+                "2026-12-05 16:02:19.031816"
               ]
             },
             {
@@ -5117,7 +5109,7 @@
                 "UniqueReply",
                 "SillyUniqueReply",
                 "--- hello world\n",
-                12,
+                9,
                 1
               ]
             },
@@ -5127,12 +5119,12 @@
               "binds": [
                 "r3",
                 "test@test.com",
-                "2026-12-02 17:12:21.293212",
+                "2026-12-05 16:02:19.038945",
                 "--- hello world\n",
-                12,
+                9,
                 "Reply",
-                "2026-12-02 17:12:21.293187",
-                "2026-12-02 17:12:21.293187"
+                "2026-12-05 16:02:19.038920",
+                "2026-12-05 16:02:19.038920"
               ]
             },
             {
@@ -5140,7 +5132,7 @@
               "name": "Topic Update All",
               "binds": [
                 1,
-                12
+                9
               ]
             },
             {
@@ -5157,8 +5149,8 @@
                 "UniqueReply",
                 "SillyUniqueReply",
                 "--- hello world\n",
-                13,
-                12,
+                10,
+                9,
                 1
               ]
             }
@@ -5212,9 +5204,9 @@
               "binds": [
                 "The earth is actually flat!",
                 "test@test.com",
-                "2026-12-02 17:12:21.390225",
-                "2026-12-02 17:12:21.390208",
-                "2026-12-02 17:12:21.390208"
+                "2026-12-05 16:02:19.753338",
+                "2026-12-05 16:02:19.753305",
+                "2026-12-05 16:02:19.753305"
               ]
             },
             {
@@ -5236,7 +5228,7 @@
                 "SillyUniqueReply",
                 "jeremy",
                 "jeremy@rubyonrails.com",
-                26,
+                6,
                 1
               ]
             },
@@ -5247,12 +5239,12 @@
                 "You're joking!",
                 "jeremy",
                 "jeremy@rubyonrails.com",
-                "2026-12-02 17:12:21.393654",
+                "2026-12-05 16:02:19.758072",
                 "--- Silly reply\n",
-                26,
+                6,
                 "Reply",
-                "2026-12-02 17:12:21.393632",
-                "2026-12-02 17:12:21.393632"
+                "2026-12-05 16:02:19.758035",
+                "2026-12-05 16:02:19.758035"
               ]
             },
             {
@@ -5260,7 +5252,7 @@
               "name": "Topic Update All",
               "binds": [
                 1,
-                26
+                6
               ]
             },
             {
@@ -5277,9 +5269,9 @@
                 "UniqueReply",
                 "SillyUniqueReply",
                 "jeremy",
-                27,
+                7,
                 "jeremy@rubyonrails.com",
-                26,
+                6,
                 1
               ]
             }
@@ -5314,7 +5306,7 @@
                 "SillyUniqueReply",
                 "jeremy",
                 "jeremy@rubyonrails.com",
-                26,
+                6,
                 1
               ]
             },
@@ -5333,12 +5325,11 @@
                 "SillyUniqueReply",
                 "jeremy",
                 "jeremy@rubyonrails.com",
-                26,
+                6,
                 1
               ]
             }
-          ],
-          "statements_volatile": true
+          ]
         },
         {
           "line": 284,
@@ -5362,7 +5353,7 @@
                 "SillyUniqueReply",
                 "jeremy",
                 "jeremy_alt_email@rubyonrails.com",
-                26,
+                6,
                 1
               ]
             },
@@ -5373,12 +5364,12 @@
                 "You're joking!",
                 "jeremy",
                 "jeremy_alt_email@rubyonrails.com",
-                "2026-12-02 17:12:21.420117",
+                "2026-12-05 16:02:19.766919",
                 "--- Silly reply again...\n",
-                26,
+                6,
                 "Reply",
-                "2026-12-02 17:12:21.420096",
-                "2026-12-02 17:12:21.420096"
+                "2026-12-05 16:02:19.766891",
+                "2026-12-05 16:02:19.766891"
               ]
             },
             {
@@ -5386,7 +5377,7 @@
               "name": "Topic Update All",
               "binds": [
                 1,
-                26
+                6
               ]
             },
             {
@@ -5424,7 +5415,7 @@
                 "SillyUniqueReply",
                 "jeremy",
                 "jeremy_alt_email@rubyonrails.com",
-                26,
+                6,
                 1
               ]
             },
@@ -5443,12 +5434,11 @@
                 "SillyUniqueReply",
                 "jeremy",
                 "jeremy_alt_email@rubyonrails.com",
-                26,
+                6,
                 1
               ]
             }
-          ],
-          "statements_volatile": true
+          ]
         },
         {
           "line": 290,
@@ -5472,7 +5462,7 @@
                 "SillyUniqueReply",
                 "jj",
                 "jeremy_alt_email@rubyonrails.com",
-                26,
+                6,
                 1
               ]
             },
@@ -5483,12 +5473,12 @@
                 "You're wrong",
                 "jj",
                 "jeremy_alt_email@rubyonrails.com",
-                "2026-12-02 17:12:21.429619",
+                "2026-12-05 16:02:19.773896",
                 "--- It's cubic\n",
-                26,
+                6,
                 "Reply",
-                "2026-12-02 17:12:21.429598",
-                "2026-12-02 17:12:21.429598"
+                "2026-12-05 16:02:19.773870",
+                "2026-12-05 16:02:19.773870"
               ]
             },
             {
@@ -5496,7 +5486,7 @@
               "name": "Topic Update All",
               "binds": [
                 1,
-                26
+                6
               ]
             },
             {
@@ -5533,9 +5523,9 @@
                 "UniqueReply",
                 "SillyUniqueReply",
                 "jeremy",
-                29,
+                9,
                 "jeremy_alt_email@rubyonrails.com",
-                26,
+                6,
                 1
               ]
             },
@@ -5543,8 +5533,7 @@
               "sql": "ROLLBACK TO SAVEPOINT active_record_1",
               "name": "TRANSACTION"
             }
-          ],
-          "statements_volatile": true
+          ]
         }
       ],
       "trailing_statements": 2,
@@ -5664,9 +5653,9 @@
               "binds": [
                 "abc",
                 "test@test.com",
-                "2026-12-02 17:12:21.610140",
-                "2026-12-02 17:12:21.610115",
-                "2026-12-02 17:12:21.610115"
+                "2026-12-05 16:02:20.945833",
+                "2026-12-05 16:02:20.945804",
+                "2026-12-05 16:02:20.945804"
               ]
             },
             {
@@ -5756,7 +5745,7 @@
             },
             {
               "sql": "INSERT INTO \"dashboards\" (\"dashboard_id\") VALUES ($1)",
-              "name": "#<Class:0x00007ff00f37e7e8> Create",
+              "name": "#<Class:0x00007f4d1be142f8> Create",
               "binds": [
                 "abc"
               ]
@@ -5821,7 +5810,7 @@
           },
           "value": {
             "__exception": "ActiveRecord::UnknownPrimaryKey",
-            "message": "Unknown primary key for table dashboards in model #<Class:0x00007ff00f37e7e8>.\nCannot validate uniqueness for persisted record without primary key."
+            "message": "Unknown primary key for table dashboards in model #<Class:0x00007f4d1be142f8>.\nCannot validate uniqueness for persisted record without primary key."
           },
           "inner": [
             {
@@ -5845,7 +5834,7 @@
           "expected": {
             "__regexp": "\\AUnknown primary key for table dashboards in model"
           },
-          "value": "Unknown primary key for table dashboards in model #<Class:0x00007ff00f37e7e8>.\nCannot validate uniqueness for persisted record without primary key.",
+          "value": "Unknown primary key for table dashboards in model #<Class:0x00007f4d1be142f8>.\nCannot validate uniqueness for persisted record without primary key.",
           "inner": [
             {
               "kind": "assert",
@@ -5872,7 +5861,7 @@
           "expected": {
             "__regexp": "Cannot validate uniqueness for persisted record without primary key.\\z"
           },
-          "value": "Unknown primary key for table dashboards in model #<Class:0x00007ff00f37e7e8>.\nCannot validate uniqueness for persisted record without primary key.",
+          "value": "Unknown primary key for table dashboards in model #<Class:0x00007f4d1be142f8>.\nCannot validate uniqueness for persisted record without primary key.",
           "inner": [
             {
               "kind": "assert",
@@ -5938,9 +5927,9 @@
                 "I'm unique!",
                 "Mary",
                 "test@test.com",
-                "2026-12-02 17:12:21.500375",
-                "2026-12-02 17:12:21.500345",
-                "2026-12-02 17:12:21.500345"
+                "2026-12-05 16:02:20.047996",
+                "2026-12-05 16:02:20.047953",
+                "2026-12-05 16:02:20.047953"
               ]
             },
             {
@@ -6027,9 +6016,9 @@
               "binds": [
                 "new\nline",
                 "test@test.com",
-                "2026-12-02 17:12:21.942374",
-                "2026-12-02 17:12:21.942335",
-                "2026-12-02 17:12:21.942335"
+                "2026-12-05 16:02:22.215340",
+                "2026-12-05 16:02:22.215301",
+                "2026-12-05 16:02:22.215301"
               ]
             },
             {
@@ -6081,9 +6070,9 @@
               "name": "Topic Create",
               "binds": [
                 "test@test.com",
-                "2026-12-02 17:12:21.728127",
-                "2026-12-02 17:12:21.728098",
-                "2026-12-02 17:12:21.728098"
+                "2026-12-05 16:02:21.376415",
+                "2026-12-05 16:02:21.376385",
+                "2026-12-05 16:02:21.376385"
               ]
             },
             {
@@ -6225,9 +6214,9 @@
               "binds": [
                 "abc",
                 "test@test.com",
-                "2026-12-02 17:12:21.357226",
-                "2026-12-02 17:12:21.357204",
-                "2026-12-02 17:12:21.357204"
+                "2026-12-05 16:02:19.537409",
+                "2026-12-05 16:02:19.537366",
+                "2026-12-05 16:02:19.537366"
               ]
             },
             {
@@ -6324,9 +6313,9 @@
               "binds": [
                 "abc",
                 "test@test.com",
-                "2026-12-02 17:12:21.046321",
-                "2026-12-02 17:12:21.046290",
-                "2026-12-02 17:12:21.046290"
+                "2026-12-05 16:02:17.732579",
+                "2026-12-05 16:02:17.732529",
+                "2026-12-05 16:02:17.732529"
               ]
             },
             {
@@ -6338,7 +6327,7 @@
               "name": "Topic Exists?",
               "binds": [
                 "abc v2",
-                108,
+                1,
                 1
               ]
             }
@@ -6412,9 +6401,9 @@
               "binds": [
                 "abc",
                 "test@test.com",
-                "2026-12-02 17:12:20.999243",
-                "2026-12-02 17:12:20.999213",
-                "2026-12-02 17:12:20.999213"
+                "2026-12-05 16:02:17.331996",
+                "2026-12-05 16:02:17.331958",
+                "2026-12-05 16:02:17.331958"
               ]
             },
             {
@@ -6476,9 +6465,9 @@
               "name": "Topic Create",
               "binds": [
                 "test@test.com",
-                "2026-12-02 17:12:20.927805",
-                "2026-12-02 17:12:20.927765",
-                "2026-12-02 17:12:20.927765"
+                "2026-12-05 16:02:16.870197",
+                "2026-12-05 16:02:16.870164",
+                "2026-12-05 16:02:16.870164"
               ]
             },
             {
@@ -6518,7 +6507,7 @@
               "sql": "SELECT 1 AS one FROM \"topics\" WHERE \"topics\".\"title\" IS NULL AND \"topics\".\"id\" != $1 LIMIT $2",
               "name": "Topic Exists?",
               "binds": [
-                104,
+                4,
                 1
               ]
             }
@@ -6592,9 +6581,9 @@
               "binds": [
                 "abc",
                 "test@test.com",
-                "2026-12-02 17:12:20.831878",
-                "2026-12-02 17:12:20.831793",
-                "2026-12-02 17:12:20.831793"
+                "2026-12-05 16:02:16.293904",
+                "2026-12-05 16:02:16.293806",
+                "2026-12-05 16:02:16.293806"
               ]
             },
             {
@@ -6606,7 +6595,7 @@
               "name": "Topic Exists?",
               "binds": [
                 "abc v2",
-                101,
+                1,
                 1
               ]
             }
@@ -6680,9 +6669,9 @@
               "binds": [
                 "abc",
                 "test@test.com",
-                "2026-12-02 17:12:20.985959",
-                "2026-12-02 17:12:20.985930",
-                "2026-12-02 17:12:20.985930"
+                "2026-12-05 16:02:17.188030",
+                "2026-12-05 16:02:17.187984",
+                "2026-12-05 16:02:17.187984"
               ]
             },
             {
@@ -6694,7 +6683,7 @@
               "name": "Topic Exists?",
               "binds": [
                 "abc v2",
-                106,
+                6,
                 1
               ]
             }
@@ -6769,9 +6758,9 @@
                 "abc",
                 "John",
                 "test@test.com",
-                "2026-12-02 17:12:21.148057",
-                "2026-12-02 17:12:21.148027",
-                "2026-12-02 17:12:21.148027"
+                "2026-12-05 16:02:18.731949",
+                "2026-12-05 16:02:18.731908",
+                "2026-12-05 16:02:18.731908"
               ]
             },
             {
@@ -6783,7 +6772,7 @@
               "name": "Topic Exists?",
               "binds": [
                 "abc",
-                112,
+                2,
                 1
               ]
             }
@@ -6858,9 +6847,9 @@
                 "abc",
                 "John",
                 "test@test.com",
-                "2026-12-02 17:12:20.887617",
-                "2026-12-02 17:12:20.887580",
-                "2026-12-02 17:12:20.887580"
+                "2026-12-05 16:02:16.675231",
+                "2026-12-05 16:02:16.675195",
+                "2026-12-05 16:02:16.675195"
               ]
             },
             {
@@ -6872,7 +6861,7 @@
               "name": "Topic Exists?",
               "binds": [
                 "abc",
-                103,
+                3,
                 1
               ]
             }
@@ -6948,9 +6937,9 @@
                 "abc",
                 "John",
                 "test@test.com",
-                "2026-12-02 17:12:20.858748",
-                "2026-12-02 17:12:20.858684",
-                "2026-12-02 17:12:20.858684"
+                "2026-12-05 16:02:16.478892",
+                "2026-12-05 16:02:16.478860",
+                "2026-12-05 16:02:16.478860"
               ]
             },
             {
@@ -6991,7 +6980,7 @@
               "name": "Topic Exists?",
               "binds": [
                 "abc",
-                102,
+                2,
                 "Amy",
                 1
               ]
@@ -7125,9 +7114,9 @@
               "binds": [
                 "abc",
                 "test@test.com",
-                "2026-12-02 17:12:21.106653",
-                "2026-12-02 17:12:21.106615",
-                "2026-12-02 17:12:21.106615"
+                "2026-12-05 16:02:18.021207",
+                "2026-12-05 16:02:18.021164",
+                "2026-12-05 16:02:18.021164"
               ]
             },
             {
@@ -7139,7 +7128,7 @@
               "name": "Topic Exists?",
               "binds": [
                 "abc",
-                110,
+                3,
                 1
               ]
             }
@@ -7213,9 +7202,9 @@
               "binds": [
                 "abc",
                 "test@test.com",
-                "2026-12-02 17:12:20.968595",
-                "2026-12-02 17:12:20.968554",
-                "2026-12-02 17:12:20.968554"
+                "2026-12-05 16:02:17.068162",
+                "2026-12-05 16:02:17.068121",
+                "2026-12-05 16:02:17.068121"
               ]
             },
             {
@@ -7227,7 +7216,7 @@
               "name": "Topic Exists?",
               "binds": [
                 "abc",
-                105,
+                5,
                 1
               ]
             }
@@ -7303,9 +7292,9 @@
                 "abc",
                 "John",
                 "test@test.com",
-                "2026-12-02 17:12:21.134117",
-                "2026-12-02 17:12:21.134085",
-                "2026-12-02 17:12:21.134085"
+                "2026-12-05 16:02:18.486754",
+                "2026-12-05 16:02:18.486681",
+                "2026-12-05 16:02:18.486681"
               ]
             },
             {
@@ -7346,13 +7335,12 @@
               "name": "Topic Exists?",
               "binds": [
                 "abc",
-                111,
+                1,
                 "Amy",
                 1
               ]
             }
-          ],
-          "statements_volatile": true
+          ]
         }
       ],
       "trailing_statements": 1,
@@ -7593,11 +7581,11 @@
               "name": "TopicWithEvent Create",
               "binds": [
                 "test@test.com",
-                "2026-12-02 17:12:21.086278",
+                "2026-12-05 16:02:17.882953",
                 1,
                 "TopicWithEvent",
-                "2026-12-02 17:12:21.084678",
-                "2026-12-02 17:12:21.084678"
+                "2026-12-05 16:02:17.882899",
+                "2026-12-05 16:02:17.882899"
               ]
             },
             {
@@ -7639,7 +7627,7 @@
               "binds": [
                 "TopicWithEvent",
                 2,
-                109,
+                2,
                 1
               ]
             }

@@ -2293,6 +2293,30 @@ Graph::of(&hook)
     .has_many(Captain::birds, Destroy(polly))
     .save(db)
     .await?;
+
+## 58. Singular writers: reload, build and habtm assignment
+
+The writers of §49 are the way to change a `has_one`, a `belongs_to` or a
+`has_one … through`. Two reads and one build complete them: `reload` answers the
+current target from the database (`firm.reload_account`), and `build` on a `belongs_to`
+is a create shape for the target that writes nothing.
+
+```rust,ignore
+let captain = team.assoc(Team::captain).create(&db, Player::new().name("Cy")).await?;
+let fresh = team.assoc(Team::captain).reload(&db).await?;          // Option<Player>
+let green = player.assoc(Player::team).build(Team::new().name("Greens")).create(&db).await?;
+let player = player.assoc(Player::team).set(&db, &green).await?;   // store the key
+```
+
+`developer.projects = [..]` and `developer.project_ids = [..]` over a
+`has_and_belongs_to_many` are `reattach` and `reattach_ids` on the record: afterwards
+exactly those targets are linked. The join rows of the targets that left go in one
+`DELETE`, one `INSERT` per new target, and the target rows are not touched. A key with no
+row is `NotFound` and nothing changes.
+
+```rust,ignore
+team.reattach(Team::tags, &[a, b], &db).await?;
+team.reattach_ids(Team::tags, [a.id], &db).await?;
 ```
 
 ## 52. Collection operations: reading, batching, a loaded collection
@@ -2570,3 +2594,36 @@ registry.start();
 Shop::find(id, db).await?;
 for (sql, binds) in registry.queries() { /* EXPLAIN it */ }
 ```
+
+## 65. Batches as relations, and queries that load in the background
+
+`in_batches(of)` walks a query in key order and hands each batch over as a *relation*, so a
+bulk write runs once per batch without loading the rows. `load_async` starts a query and
+returns a handle that is read later. Neither has an ambient connection: the executor is always
+an argument.
+
+```rust,ignore
+// One DELETE per batch; an unconstrained query batches by range (`id > 2 AND id <= 4`),
+// a constrained one by `id IN (..)`.
+let deleted = Post::filter(Post::id.gt(Id::new(2))).in_batches(1000).delete_all(db).await?;
+let written = Post::query().in_batches(1000).update_all(db, |c| c.title("archived")).await?;
+
+// Each batch is a `Batch`: its relation is a query, `load(true)` carries the rows too.
+Post::query().in_batches(2).order(BatchOrder::Desc).start(4).finish(2).load(true)
+    .each(db, async |batch| { let rows = batch.rows(); Ok(()) }).await?;
+
+// Rows already in memory are sliced with no statement (Rails: a loaded relation).
+let slices = loco_orm::loaded_batches(rows, 2, None, None, BatchOrder::Desc);
+
+// Two queries in flight together, read together; `scheduled?` is `is_scheduled()`.
+let mut posts = Post::filter(Post::author_id.eq(1)).load_async(db);
+let mut count = Post::query().count_async(db);
+let (rows, count) = tokio::join!(posts.get(), count.get());
+```
+
+On a pool that can run statements concurrently `load_async` spawns the query at once. A
+transaction holds its one connection, so there the query runs when the handle is first read;
+`load_now(db)` loads at the call, which is Rails' null executor. Strict loading needs no
+option: an association can only be read through `with(..)`, and reading one that was not asked
+for does not compile. The tested versions are `guide_in_batches` and `guide_load_async` in
+`loco-orm/tests/l1_features.rs`.

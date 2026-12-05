@@ -11,8 +11,8 @@ area = "querying"
 ruby = "test_scheduled?"
 class = "ActiveRecord::LoadAsyncTest"
 kind = "def"
-status = "deferred(async-load)"
-decision = "D61"
+status = "port"
+decision = "D130"
 tags = ["was:na(R13)"]
 
 [[test]]
@@ -22,8 +22,8 @@ area = "querying"
 ruby = "test_null_scheduled?"
 class = "ActiveRecord::LoadAsyncTest"
 kind = "def"
-status = "deferred(async-load)"
-decision = "D61"
+status = "port"
+decision = "D130"
 tags = ["was:na(R13)"]
 
 [[test]]
@@ -33,8 +33,8 @@ area = "querying"
 ruby = "test_reset"
 class = "ActiveRecord::LoadAsyncTest"
 kind = "def"
-status = "deferred(async-load)"
-decision = "D61"
+status = "port"
+decision = "D130"
 tags = ["was:na(R13)"]
 
 [[test]]
@@ -44,8 +44,8 @@ area = "querying"
 ruby = "test_load_async_has_many_association"
 class = "ActiveRecord::LoadAsyncTest"
 kind = "def"
-status = "deferred(async-load)"
-decision = "D61"
+status = "port"
+decision = "D130"
 tags = ["was:na(R13)"]
 
 [[test]]
@@ -55,8 +55,8 @@ area = "querying"
 ruby = "test_load_async_has_many_through_association"
 class = "ActiveRecord::LoadAsyncTest"
 kind = "def"
-status = "deferred(async-load)"
-decision = "D61"
+status = "port"
+decision = "D130"
 tags = ["was:na(R13)"]
 
 [[test]]
@@ -77,8 +77,8 @@ area = "querying"
 ruby = "test_simple_query"
 class = "ActiveRecord::LoadAsyncTest"
 kind = "def"
-status = "deferred(async-load)"
-decision = "D61"
+status = "port"
+decision = "D130"
 tags = ["was:na(R13)"]
 
 [[test]]
@@ -88,8 +88,8 @@ area = "querying"
 ruby = "test_load_async_from_transaction"
 class = "ActiveRecord::LoadAsyncTest"
 kind = "def"
-status = "deferred(async-load)"
-decision = "D61"
+status = "port"
+decision = "D130"
 tags = ["was:na(R13)"]
 
 [[test]]
@@ -121,8 +121,8 @@ area = "querying"
 ruby = "test_eager_loading_query"
 class = "ActiveRecord::LoadAsyncTest"
 kind = "def"
-status = "deferred(async-load)"
-decision = "D61"
+status = "port"
+decision = "D130"
 tags = ["was:na(R13)"]
 
 [[test]]
@@ -132,8 +132,8 @@ area = "querying"
 ruby = "test_contradiction"
 class = "ActiveRecord::LoadAsyncTest"
 kind = "def"
-status = "deferred(async-load)"
-decision = "D61"
+status = "port"
+decision = "D130"
 tags = ["was:na(R13)"]
 
 [[test]]
@@ -143,8 +143,8 @@ area = "querying"
 ruby = "test_pluck"
 class = "ActiveRecord::LoadAsyncTest"
 kind = "def"
-status = "deferred(async-load)"
-decision = "D61"
+status = "port"
+decision = "D130"
 tags = ["was:na(R13)"]
 
 [[test]]
@@ -154,8 +154,8 @@ area = "querying"
 ruby = "test_count"
 class = "ActiveRecord::LoadAsyncTest"
 kind = "def"
-status = "deferred(async-load)"
-decision = "D61"
+status = "port"
+decision = "D130"
 tags = ["was:na(R13)"]
 
 [[test]]
@@ -165,8 +165,8 @@ area = "querying"
 ruby = "test_size"
 class = "ActiveRecord::LoadAsyncTest"
 kind = "def"
-status = "deferred(async-load)"
-decision = "D61"
+status = "port"
+decision = "D130"
 tags = ["was:na(R13)"]
 
 [[test]]
@@ -176,8 +176,8 @@ area = "querying"
 ruby = "test_empty?"
 class = "ActiveRecord::LoadAsyncTest"
 kind = "def"
-status = "deferred(async-load)"
-decision = "D61"
+status = "port"
+decision = "D130"
 tags = ["was:na(R13)"]
 
 [[test]]
@@ -187,8 +187,8 @@ area = "querying"
 ruby = "test_load_async_pluck_with_query_cache"
 class = "ActiveRecord::LoadAsyncTest"
 kind = "def"
-status = "deferred(async-load)"
-decision = "D61"
+status = "port"
+decision = "D130"
 tags = ["was:na(R13)"]
 
 [[test]]
@@ -198,8 +198,8 @@ area = "querying"
 ruby = "test_load_async_count_with_query_cache"
 class = "ActiveRecord::LoadAsyncTest"
 kind = "def"
-status = "deferred(async-load)"
-decision = "D61"
+status = "port"
+decision = "D130"
 tags = ["was:na(R13)"]
 
 [[test]]
@@ -209,8 +209,8 @@ area = "querying"
 ruby = "test_scheduled?"
 class = "ActiveRecord::LoadAsyncNullExecutorTest"
 kind = "def"
-status = "deferred(async-load)"
-decision = "D61"
+status = "port"
+decision = "D130"
 tags = ["was:na(R13)"]
 
 [[test]]
@@ -220,8 +220,8 @@ area = "querying"
 ruby = "test_reset"
 class = "ActiveRecord::LoadAsyncNullExecutorTest"
 kind = "def"
-status = "deferred(async-load)"
-decision = "D61"
+status = "port"
+decision = "D130"
 tags = ["was:na(R13)"]
 
 [[test]]
@@ -231,8 +231,8 @@ area = "querying"
 ruby = "test_simple_query"
 class = "ActiveRecord::LoadAsyncNullExecutorTest"
 kind = "def"
-status = "deferred(async-load)"
-decision = "D61"
+status = "port"
+decision = "D130"
 tags = ["was:na(R13)"]
 
 [[test]]
@@ -242,8 +242,8 @@ area = "querying"
 ruby = "test_load_async_from_transaction"
 class = "ActiveRecord::LoadAsyncNullExecutorTest"
 kind = "def"
-status = "deferred(async-load)"
-decision = "D61"
+status = "port"
+decision = "D130"
 tags = ["was:na(R13)"]
 
 [[test]]
@@ -253,8 +253,8 @@ area = "querying"
 ruby = "test_eager_loading_query"
 class = "ActiveRecord::LoadAsyncNullExecutorTest"
 kind = "def"
-status = "deferred(async-load)"
-decision = "D61"
+status = "port"
+decision = "D130"
 tags = ["was:na(R13)"]
 
 [[test]]
@@ -264,8 +264,8 @@ area = "querying"
 ruby = "test_contradiction"
 class = "ActiveRecord::LoadAsyncNullExecutorTest"
 kind = "def"
-status = "deferred(async-load)"
-decision = "D61"
+status = "port"
+decision = "D130"
 tags = ["was:na(R13)"]
 
 [[test]]
@@ -275,8 +275,8 @@ area = "querying"
 ruby = "test_pluck"
 class = "ActiveRecord::LoadAsyncNullExecutorTest"
 kind = "def"
-status = "deferred(async-load)"
-decision = "D61"
+status = "port"
+decision = "D130"
 tags = ["was:na(R13)"]
 
 [[test]]
@@ -286,8 +286,8 @@ area = "querying"
 ruby = "test_size"
 class = "ActiveRecord::LoadAsyncNullExecutorTest"
 kind = "def"
-status = "deferred(async-load)"
-decision = "D61"
+status = "port"
+decision = "D130"
 tags = ["was:na(R13)"]
 
 [[test]]
@@ -297,8 +297,8 @@ area = "querying"
 ruby = "test_empty?"
 class = "ActiveRecord::LoadAsyncNullExecutorTest"
 kind = "def"
-status = "deferred(async-load)"
-decision = "D61"
+status = "port"
+decision = "D130"
 tags = ["was:na(R13)"]
 
 [[test]]
@@ -308,8 +308,8 @@ area = "querying"
 ruby = "test_async_query_executor_and_configuration"
 class = "ActiveRecord::LoadAsyncMultiThreadPoolExecutorTest"
 kind = "def"
-status = "deferred(async-load)"
-decision = "D61"
+status = "na(R13)"
+decision = "D130"
 tags = ["was:na(R13)"]
 
 [[test]]
@@ -319,8 +319,8 @@ area = "querying"
 ruby = "test_scheduled?"
 class = "ActiveRecord::LoadAsyncMultiThreadPoolExecutorTest"
 kind = "def"
-status = "deferred(async-load)"
-decision = "D61"
+status = "port"
+decision = "D130"
 tags = ["was:na(R13)"]
 
 [[test]]
@@ -330,8 +330,8 @@ area = "querying"
 ruby = "test_reset"
 class = "ActiveRecord::LoadAsyncMultiThreadPoolExecutorTest"
 kind = "def"
-status = "deferred(async-load)"
-decision = "D61"
+status = "port"
+decision = "D130"
 tags = ["was:na(R13)"]
 
 [[test]]
@@ -341,8 +341,8 @@ area = "querying"
 ruby = "test_simple_query"
 class = "ActiveRecord::LoadAsyncMultiThreadPoolExecutorTest"
 kind = "def"
-status = "deferred(async-load)"
-decision = "D61"
+status = "port"
+decision = "D130"
 tags = ["was:na(R13)"]
 
 [[test]]
@@ -352,8 +352,8 @@ area = "querying"
 ruby = "test_load_async_from_transaction"
 class = "ActiveRecord::LoadAsyncMultiThreadPoolExecutorTest"
 kind = "def"
-status = "deferred(async-load)"
-decision = "D61"
+status = "port"
+decision = "D130"
 tags = ["was:na(R13)"]
 
 [[test]]
@@ -363,8 +363,8 @@ area = "querying"
 ruby = "test_eager_loading_query"
 class = "ActiveRecord::LoadAsyncMultiThreadPoolExecutorTest"
 kind = "def"
-status = "deferred(async-load)"
-decision = "D61"
+status = "port"
+decision = "D130"
 tags = ["was:na(R13)"]
 
 [[test]]
@@ -374,8 +374,8 @@ area = "querying"
 ruby = "test_contradiction"
 class = "ActiveRecord::LoadAsyncMultiThreadPoolExecutorTest"
 kind = "def"
-status = "deferred(async-load)"
-decision = "D61"
+status = "port"
+decision = "D130"
 tags = ["was:na(R13)"]
 
 [[test]]
@@ -385,8 +385,8 @@ area = "querying"
 ruby = "test_pluck"
 class = "ActiveRecord::LoadAsyncMultiThreadPoolExecutorTest"
 kind = "def"
-status = "deferred(async-load)"
-decision = "D61"
+status = "port"
+decision = "D130"
 tags = ["was:na(R13)"]
 
 [[test]]
@@ -396,8 +396,8 @@ area = "querying"
 ruby = "test_size"
 class = "ActiveRecord::LoadAsyncMultiThreadPoolExecutorTest"
 kind = "def"
-status = "deferred(async-load)"
-decision = "D61"
+status = "port"
+decision = "D130"
 tags = ["was:na(R13)"]
 
 [[test]]
@@ -407,8 +407,8 @@ area = "querying"
 ruby = "test_empty?"
 class = "ActiveRecord::LoadAsyncMultiThreadPoolExecutorTest"
 kind = "def"
-status = "deferred(async-load)"
-decision = "D61"
+status = "port"
+decision = "D130"
 tags = ["was:na(R13)"]
 
 [[test]]
@@ -418,8 +418,8 @@ area = "querying"
 ruby = "test_scheduled?"
 class = "ActiveRecord::LoadAsyncMixedThreadPoolExecutorTest"
 kind = "def"
-status = "deferred(async-load)"
-decision = "D61"
+status = "port"
+decision = "D130"
 tags = ["was:na(R13)"]
 
 [[test]]
@@ -429,6 +429,6 @@ area = "querying"
 ruby = "test_simple_query"
 class = "ActiveRecord::LoadAsyncMixedThreadPoolExecutorTest"
 kind = "def"
-status = "deferred(async-load)"
-decision = "D61"
+status = "port"
+decision = "D130"
 tags = ["was:na(R13)"]
