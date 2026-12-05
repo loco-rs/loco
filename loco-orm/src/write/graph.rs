@@ -25,7 +25,7 @@ use std::future::Future;
 use std::marker::PhantomData;
 
 use super::assoc::{link_values, null_bind, one_hop, Owns, PartialRow};
-use super::{delete_record, insert_in, validate_new, Changes, OneRow, Writable, SKIP_VALIDATION};
+use super::{delete_record, insert_in, validate_new_rules, Changes, OneRow, Writable, SKIP_VALIDATION};
 use crate::ast::Node;
 use crate::error::{Error, ErrorKey, ErrorKind, Result, ValidationErrors};
 use crate::exec::{Executor, MultiStatement, Suits};
@@ -270,11 +270,11 @@ impl<M: Keyed + Writable, K: Kids<M>> Graph<M, K> {
     pub fn validate(&self) -> Result<(), ValidationErrors> {
         let mut errors = ValidationErrors::new();
         if let Root::New(values) = &self.root {
-            if let Err(own) = validate_new::<M>(values) {
+            if let Err(own) = validate_new_rules::<M>(values) {
                 errors.nest_flat(&own);
             }
         } else if let Root::Existing(changes) = &self.root {
-            if let Err(own) = changes.validate() {
+            if let Err(own) = changes.validate_rules() {
                 errors.nest_flat(&own);
             }
         }

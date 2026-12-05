@@ -558,3 +558,32 @@ impl Hooks for UndestroyableBook {
         chain.before_destroy(|_| Err(Error::aborted::<Self>(Op::Delete)));
     }
 }
+
+/// `people` with `around_create :check_around`: after the yield the row is the stored one
+/// (`changed?` is false, `id_in_database` is set).
+#[model(table = "people", hooks)]
+pub struct AroundPerson {
+    pub id: Id<AroundPerson>,
+    pub first_name: String,
+    #[lock_version]
+    pub lock_version: i32,
+    #[timestamp(created)]
+    pub created_at: NaiveDateTime,
+    #[timestamp(updated)]
+    pub updated_at: NaiveDateTime,
+}
+crate::ser_model!(AroundPerson);
+
+impl Hooks for AroundPerson {
+    fn callbacks(chain: &mut Chain<Self>) {
+        chain.around_create(|_| {
+            Ok(Box::new(|stored: &AroundPerson| {
+                // `raise "id_in_database should not be nil"`: the stored row is the written one.
+                if stored.first_name.is_empty() {
+                    return Err(Error::aborted::<AroundPerson>(Op::Create));
+                }
+                Ok(())
+            }))
+        });
+    }
+}

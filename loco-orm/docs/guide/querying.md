@@ -2587,7 +2587,7 @@ impl Hooks for Note {
 }
 ```
 
-The tested version is `guide_example` in `loco-orm/tests/a3_features.rs`.
+The tested version is `guide_example` in `loco-orm/tests/callbacks_chain.rs`.
 
 ## 66. Deprecated associations, scoping blocks and events
 

@@ -26,7 +26,7 @@ pub type Before<M> = Box<dyn Fn(&mut Draft<'_, M>) -> Result<()> + Send + Sync>;
 /// A callback that sees the stored row.
 pub type After<M> = Box<dyn Fn(&M) -> Result<()> + Send + Sync>;
 /// A callback that sees a row loaded by a query (it cannot fail the load).
-pub type Loaded<M> = Box<dyn Fn(&M) + Send + Sync>;
+pub type Fetched<M> = Box<dyn Fn(&M) + Send + Sync>;
 /// `after_initialize`: `None` for a new record, the row for a loaded one.
 pub type Initialized<M> = Box<dyn Fn(Option<&M>) + Send + Sync>;
 /// A `validate` callback: it adds to the errors.
@@ -45,7 +45,7 @@ pub type Settled<M> = Box<dyn Fn(&M, Op) + Send + Sync>;
 /// The callbacks of one model, built once by [`Hooks::callbacks`](crate::model::Hooks::callbacks).
 pub struct Chain<M: Model> {
     after_initialize: Vec<Initialized<M>>,
-    after_find: Vec<Loaded<M>>,
+    after_find: Vec<Fetched<M>>,
     before_validation: Vec<(Option<Op>, Before<M>)>,
     validate: Vec<(Option<Op>, Check<M>)>,
     after_validation: Vec<(Option<Op>, Before<M>)>,
@@ -299,12 +299,12 @@ fn applies(on: Option<Op>, op: Op) -> bool {
 }
 
 /// The after halves of the around callbacks of one write, innermost first at the end.
-pub(crate) struct Pending<M: Model> {
+pub(crate) struct Staged<M: Model> {
     save: Vec<Finish<M>>,
     write: Vec<Finish<M>>,
 }
 
-impl<M: Model> Pending<M> {
+impl<M: Model> Staged<M> {
     pub(crate) const fn none() -> Self {
         Self {
             save: Vec::new(),
@@ -321,7 +321,8 @@ impl<M: Model> Chain<M> {
         }
     }
 
-    pub(crate) fn found(&self, row: &M) {
+    #[doc(hidden)]
+    pub fn __found(&self, row: &M) {
         for callback in &self.after_find {
             callback(row);
         }
@@ -355,8 +356,8 @@ impl<M: Model> Chain<M> {
     }
 
     /// `before_save`, `around_save`, `before_create|update`, `around_create|update`.
-    pub(crate) fn begin(&self, draft: &mut Draft<'_, M>, op: Op) -> Result<Pending<M>> {
-        let mut pending = Pending::none();
+    pub(crate) fn begin(&self, draft: &mut Draft<'_, M>, op: Op) -> Result<Staged<M>> {
+        let mut pending = Staged::none();
         for callback in &self.before_save {
             callback(draft)?;
         }
@@ -377,8 +378,8 @@ impl<M: Model> Chain<M> {
     }
 
     /// The after half of a write.
-    pub(crate) fn finish(&self, row: &M, op: Op, pending: Pending<M>) -> Result<()> {
-        let Pending { save, write } = pending;
+    pub(crate) fn finish(&self, row: &M, op: Op, pending: Staged<M>) -> Result<()> {
+        let Staged { save, write } = pending;
         for finish in write.into_iter().rev() {
             finish(row)?;
         }
@@ -398,6 +399,10 @@ impl<M: Model> Chain<M> {
         Ok(())
     }
 
+    pub(crate) fn has_before_commit(&self) -> bool {
+        !self.before_commit.is_empty()
+    }
+
     #[doc(hidden)]
     pub fn __touched(&self, row: &M) -> Result<()> {
         for callback in &self.after_touch {
@@ -407,8 +412,8 @@ impl<M: Model> Chain<M> {
     }
 
     /// `before_destroy` and `around_destroy` before the statement.
-    pub(crate) fn begin_destroy(&self, row: &M) -> Result<Pending<M>> {
-        let mut pending = Pending::none();
+    pub(crate) fn begin_destroy(&self, row: &M) -> Result<Staged<M>> {
+        let mut pending = Staged::none();
         for callback in &self.before_destroy {
             callback(row)?;
         }
@@ -418,7 +423,7 @@ impl<M: Model> Chain<M> {
         Ok(pending)
     }
 
-    pub(crate) fn finish_destroy(&self, row: &M, pending: Pending<M>) -> Result<()> {
+    pub(crate) fn finish_destroy(&self, row: &M, pending: Staged<M>) -> Result<()> {
         for finish in pending.write.into_iter().rev() {
             finish(row)?;
         }

@@ -768,7 +768,7 @@ where
                     let mut out = Vec::with_capacity(fetched.len());
                     for row in &fetched {
                         out.push((
-                            <R::Target as Model>::__from_row(row, 0)?,
+                            <R::Target as Model>::__found(row, 0)?,
                             <R::Key as SqlType>::decode(row, width)?,
                         ));
                     }

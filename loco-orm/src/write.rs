@@ -273,6 +273,15 @@ fn take_marks(given: &mut Vec<(&'static str, Bind)>) -> (bool, u64) {
 pub fn validate_new<M: Model>(given: &[(&'static str, Bind)]) -> Result<(), crate::error::ValidationErrors> {
     let mut values = given.to_vec();
     let (_, contexts) = take_marks(&mut values);
+    rules_phase::<M>(&mut Draft::creating(&mut values).in_contexts(contexts))
+}
+
+/// [`validate_new`] without the chain's validation callbacks: a graph checks its records up
+/// front with this, and the callbacks run once, when each record is written.
+#[doc(hidden)]
+pub fn validate_new_rules<M: Model>(given: &[(&'static str, Bind)]) -> Result<(), crate::error::ValidationErrors> {
+    let mut values = given.to_vec();
+    let (_, contexts) = take_marks(&mut values);
     match check_rules::<M>(&Draft::creating(&mut values).in_contexts(contexts)) {
         Err(Error::Validation(errors)) => Err(errors),
         _ => Ok(()),
@@ -290,18 +299,46 @@ pub async fn validate_new_with<M: Model, E: Executor>(
     validation_phase::<M, E>(&mut Draft::creating(&mut values).in_contexts(contexts), db).await
 }
 
-/// Run a model's `#[validate]` rules over what a write sets (those that need no query).
+/// Run a model's `#[validate]` rules (and its chain's `validate` callbacks) over what a write
+/// sets: those that need no query.
 fn check_rules<M: Model>(draft: &Draft<'_, M>) -> Result<()> {
-    if !M::VALIDATED {
+    let chain = if M::HOOKED { M::__chain() } else { None };
+    if !M::VALIDATED && chain.is_none() {
         return Ok(());
     }
     let mut errors = crate::error::ValidationErrors::new();
-    M::__validate(draft, &mut errors);
+    if M::VALIDATED {
+        M::__validate(draft, &mut errors);
+    }
+    if let Some(chain) = chain {
+        let op = if draft.record().is_none() { Op::Create } else { Op::Update };
+        chain.validate_all(draft, op, &mut errors);
+    }
     if errors.is_empty() {
         Ok(())
     } else {
         Err(Error::Validation(errors))
     }
+}
+
+/// [`check_rules`] between the chain's `before_validation` and `after_validation`: `valid?`
+/// without a query. A callback's own `Err` (an abort) is reported as a validation failure.
+fn rules_phase<M: Model>(draft: &mut Draft<'_, M>) -> Result<(), crate::error::ValidationErrors> {
+    let op = if draft.record().is_none() { Op::Create } else { Op::Update };
+    let chain = if M::HOOKED { M::__chain() } else { None };
+    if let Some(chain) = chain {
+        if chain.run_before_validation(draft, op).is_err() {
+            return Err(crate::error::ValidationErrors::new());
+        }
+    }
+    let outcome = match check_rules::<M>(draft) {
+        Err(Error::Validation(errors)) => Err(errors),
+        _ => Ok(()),
+    };
+    if let (Some(chain), Ok(())) = (chain, &outcome) {
+        let _ = chain.run_after_validation(draft, op);
+    }
+    outcome
 }
 
 /// `before_validation`, every rule, `after_validation`: Rails' `valid?`. The callbacks
@@ -479,14 +516,10 @@ where
         // A touched parent hears about it: its commit callbacks run, as for an update.
         for row in db.__fetch(statement).await? {
             let parent = P::__from_row(&row, 0)?;
-            let (committed, undone, before) = (parent.clone(), parent.clone(), parent);
-            db.__defer(
-                Deferred::new(
-                    move || committed.__after_commit(Op::Update),
-                    move || undone.__after_rollback(Op::Update),
-                )
-                .before(move || before.__before_commit(Op::Update)),
-            );
+            defer_settled::<P, E>(&parent, Op::Update, db);
+            if let Some(chain) = P::__chain() {
+                chain.__touched(&parent)?;
+            }
         }
     }
     Ok(())
@@ -898,19 +931,14 @@ async fn settle<M: Model, E: Executor>(
     record: &M,
     op: Op,
     db: &E,
-    pending: callbacks::Pending<M>,
+    pending: callbacks::Staged<M>,
 ) -> Result<()> {
     if !M::HOOKED {
         return Ok(());
     }
     // Queued first: the statement has run, so a failing `after_write` still has the
     // write undone with the transaction and `after_rollback` reports it.
-    let (committed, undone, before) = (record.clone(), record.clone(), record.clone());
-    db.__defer(Deferred::new(
-        move || committed.__after_commit(op),
-        move || undone.__after_rollback(op),
-    )
-    .before(move || before.__before_commit(op)));
+    defer_settled::<M, E>(record, op, db);
     if let Some(chain) = M::__chain() {
         match op {
             Op::Delete => chain.finish_destroy(record, pending)?,
@@ -920,14 +948,29 @@ async fn settle<M: Model, E: Executor>(
     record.__after_write(op, db).await
 }
 
+/// Queue what a write wants done when its transaction ends: one shared copy of the row for
+/// the commit and rollback callbacks, and a `before_commit` closure only when the chain has one.
+fn defer_settled<M: Model, E: Executor>(record: &M, op: Op, db: &E) {
+    let shared = std::sync::Arc::new(record.clone());
+    let (committed, undone) = (shared.clone(), shared.clone());
+    let mut deferred = Deferred::new(
+        move || committed.__after_commit(op),
+        move || undone.__after_rollback(op),
+    );
+    if M::__chain().is_some_and(callbacks::Chain::has_before_commit) {
+        deferred = deferred.before(move || shared.__before_commit(op));
+    }
+    db.__defer(deferred);
+}
+
 /// `before_save`, `around_save`, `before_create|update`, `around_create|update`.
 fn begin_write<M: Model>(
     given: &mut Vec<(&'static str, Bind)>,
     op: Op,
-) -> Result<callbacks::Pending<M>> {
+) -> Result<callbacks::Staged<M>> {
     match if M::HOOKED { M::__chain() } else { None } {
         Some(chain) => chain.begin(&mut Draft::creating(given), op),
-        None => Ok(callbacks::Pending::none()),
+        None => Ok(callbacks::Staged::none()),
     }
 }
 
@@ -1269,6 +1312,15 @@ impl<M: Keyed + Writable> Changes<M, OneRow> {
             return Ok(());
         };
         let mut sets = self.sets.clone();
+        rules_phase::<M>(&mut Draft::updating(record, &mut sets).in_contexts(self.contexts))
+    }
+
+    /// [`validate`](Self::validate) without the chain's validation callbacks (a graph's check).
+    pub(crate) fn validate_rules(&self) -> Result<(), crate::error::ValidationErrors> {
+        let Target::Record(record) = &self.target else {
+            return Ok(());
+        };
+        let mut sets = self.sets.clone();
         match check_rules::<M>(&Draft::updating(record, &mut sets).in_contexts(self.contexts)) {
             Err(Error::Validation(errors)) => Err(errors),
             _ => Ok(()),
@@ -1426,7 +1478,7 @@ impl<M: Keyed + Writable> Changes<M, OneRow> {
         }
         let pending = match if M::HOOKED { M::__chain() } else { None } {
             Some(chain) => chain.begin(&mut Draft::updating(&record, &mut sets), Op::Update)?,
-            None => callbacks::Pending::none(),
+            None => callbacks::Staged::none(),
         };
         let current = record.__binds();
         let mut sets: Vec<(&'static str, Node)> = sets
@@ -1670,7 +1722,7 @@ pub(crate) async fn delete_record<M: Keyed, E: Executor>(record: &M, db: &E) -> 
 }
 
 async fn delete_in<M: Keyed, E: Executor>(record: &M, db: &E) -> Result<()> {
-    let mut pending = callbacks::Pending::none();
+    let mut pending = callbacks::Staged::none();
     if M::HOOKED {
         record.__before_delete()?;
         if let Some(chain) = M::__chain() {
@@ -1777,14 +1829,7 @@ where
     };
     if M::HOOKED {
         // `touch` runs no save callbacks, but the commit ones (as an update) and `after_touch`.
-        let (committed, undone, before) = (stored.clone(), stored.clone(), stored.clone());
-        db.__defer(
-            Deferred::new(
-                move || committed.__after_commit(Op::Update),
-                move || undone.__after_rollback(Op::Update),
-            )
-            .before(move || before.__before_commit(Op::Update)),
-        );
+        defer_settled::<M, E>(&stored, Op::Update, db);
         if let Some(chain) = M::__chain() {
             chain.__touched(&stored)?;
         }

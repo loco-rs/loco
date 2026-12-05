@@ -11,10 +11,11 @@
 //!
 //! Not ported, with the reason: the rows that register callbacks on a particular instance
 //! and expect only that instance to hear them (`..._for_new_record_if_create_succeeds_
-//! creating_through_association`, `..._and_doesnt_leaky`), `touch` rows (`touch` runs no
-//! hooks), the savepoint rows with per-instance counters, `before_commit` rows (no such
-//! hook), and the `TopicWithTitleHistory` rows, which expect Rails to run the commit
-//! callbacks once per instance rather than once per write.
+//! creating_through_association`, `..._and_doesnt_leaky`), the savepoint rows with
+//! per-instance counters, and the `TopicWithTitleHistory` rows, which expect Rails to run the
+//! commit callbacks once per instance rather than once per write. `touch` runs the commit
+//! callbacks and `after_touch`, and `before_commit` exists (unit A3, D127): the ports of those
+//! are at the end of the file, on `ar::assoc::a3`'s chain models.
 
 use loco_orm_conformance::ar::{
     take_events, PersonWithCallbacks, TopicOnActionAndCondition, TopicOnDestroyOrUpdate,
