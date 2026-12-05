@@ -788,3 +788,4 @@ Built `loco_orm::reflect` (`migrate/reflect.rs`; catalog SQL in `render/reflect.
 8. `layers.py` is not edited (brief): the module sits under `migrate/`, rank 6.
 9. `DbColumnType` variants avoid type names (`Varchar`, `Numeric`, `Day`, `Guid`, ..): an enum variant named `String` makes rustc print `std::string::String` in every compile-fail snapshot (31 `p1_*` / arel ui files), so no snapshot was refreshed.
 10. `primary_keys__test_schema_typed_primary_key_column` stays `deferred(schema-reflection)` (so 108 rows ported, not 109): Rails runs it on MySQL only, so a port has nothing to assert on SQLite or PostgreSQL and would pass under perturbation.
+11. The two `pg-recorded-serial` `known_gap` calls in `associations__has_one_associations` moved ahead of `Cx::new`: after it, the Postgres run panicked with "made no oracle call" and left a transaction open, hanging the rest of the suite (V4). Introduced on the base by 9f6da77, not by S2.
