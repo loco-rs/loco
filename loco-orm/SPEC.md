@@ -1156,9 +1156,14 @@ link; a nested `through` with `dependent` is `Unsupported`. `through` takes no `
 (put those on the relation it names),
 and `source` defaults to the singular of the relation's name for `has_many` (`tags` reads
 `tag` on the join model), the relation's own name for `has_one`; write `source = tags` when
-the join model's relation is plural. `inverse_of` does not exist (D95): it saves the query
-of a lazy `child.parent` and shares one in-memory parent, and this ORM has neither, so the
-attribute has no typed meaning; `.with(Book::author)` is one statement for every row.
+the join model's relation is plural. `inverse_of = relation` (D110) names the target's relation that points back: rows loaded
+through the relation carry a copy of the row they were loaded through in that relation's slot,
+so `comment.post()` after `Post::query().with(Post::comments)` reads from memory, with no
+statement and no lazy load. The slot is filled when the inverse reaches one row (a `belongs_to`
+or `has_one`); a `has_many` inverse is declarative only (Rails' `has_many_inversing` is off
+by default). It does not combine with `through` or `as`. The other model's relation is named
+explicitly, since a macro cannot see another model's declarations: there is no automatic
+detection. `has_inverse(Post::comments)` and `inverse_of(Post::comments)` introspect it.
 A polymorphic reference is `#[morph_to]`, not a `polymorphic` option; a polymorphic `as`
 relation filters the type column in `join`, `with`, `related`, `any`/`exists`/`missing`
 and in `dependent`. A relation over a composite key
@@ -2688,7 +2693,7 @@ Eloquent (and the Rust framework modelled on it, `research/orm-eval/laravel/REPO
 | `counter_cache:` / — | `counter_cache = field` | needs a transaction (type-checked) |
 | `touch: true` / `$touches` | `touch` | |
 | `dependent:` | `dependent = delete \| nullify \| restrict` | or database `ON DELETE` |
-| `inverse_of`, `class_name`, `foreign_key`, `primary_key` | `inverse`, the type, `foreign_key`, `primary_key` | checked at compile time |
+| `inverse_of`, `class_name`, `foreign_key`, `primary_key` | `inverse_of = relation`, the type, `foreign_key`, `primary_key` | checked at compile time |
 | STI, `delegated_type` | not provided | an enum column plus `match` |
 | association extensions, `strict_loading`, `scope` lambdas on associations | `order_by =`; refinements at the call site (`rel.filter(..)`) | |
 
