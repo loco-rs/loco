@@ -225,8 +225,8 @@ area = "associations"
 ruby = "test_natural_assignment"
 class = "BelongsToAssociationsTest"
 kind = "def"
-status = "deferred(association-writers)"
-decision = "D61"
+status = "port"
+decision = "D122"
 tags = ["was:na(R18)", "t1e:was:port"]
 
 [[test]]
@@ -246,8 +246,8 @@ area = "associations"
 ruby = "test_natural_assignment_with_primary_key"
 class = "BelongsToAssociationsTest"
 kind = "def"
-status = "deferred(association-writers)"
-decision = "D61"
+status = "port"
+decision = "D122"
 tags = ["was:na(R18)", "t1e:was:port"]
 
 [[test]]
@@ -353,7 +353,7 @@ area = "associations"
 ruby = "test_should_set_composite_foreign_key_on_association_when_key_changes_on_associated_record"
 class = "BelongsToAssociationsTest"
 kind = "def"
-status = "deferred(association-writers)"
+status = "port"
 tags = ["t1e:was:port"]
 
 [[test]]
@@ -363,7 +363,7 @@ area = "associations"
 ruby = "test_clearing_optional_cpk_belongs_to_should_preserve_shared_pk"
 class = "BelongsToAssociationsTest"
 kind = "def"
-status = "deferred(association-writers)"
+status = "port"
 tags = ["t1e:was:port"]
 
 [[test]]
@@ -792,8 +792,8 @@ area = "associations"
 ruby = "test_assignment_before_child_saved"
 class = "BelongsToAssociationsTest"
 kind = "def"
-status = "deferred(association-writers)"
-decision = "D61"
+status = "port"
+decision = "D122"
 tags = ["was:na(R18)", "t1e:was:deferred(autosave)"]
 
 [[test]]
@@ -803,8 +803,8 @@ area = "associations"
 ruby = "test_assignment_before_child_saved_with_primary_key"
 class = "BelongsToAssociationsTest"
 kind = "def"
-status = "deferred(association-writers)"
-decision = "D61"
+status = "port"
+decision = "D122"
 tags = ["was:na(R18)", "t1e:was:deferred(autosave)"]
 
 [[test]]
@@ -946,7 +946,7 @@ area = "associations"
 ruby = "test_polymorphic_assignment_foreign_key_type_string"
 class = "BelongsToAssociationsTest"
 kind = "def"
-status = "deferred(association-writers)"
+status = "port"
 tags = ["t1e:was:port"]
 
 [[test]]
@@ -956,7 +956,7 @@ area = "associations"
 ruby = "test_polymorphic_assignment_foreign_type_field_updating"
 class = "BelongsToAssociationsTest"
 kind = "def"
-status = "deferred(association-writers)"
+status = "port"
 tags = ["t1e:was:port"]
 
 [[test]]
@@ -966,7 +966,7 @@ area = "associations"
 ruby = "test_polymorphic_assignment_with_primary_key_foreign_type_field_updating"
 class = "BelongsToAssociationsTest"
 kind = "def"
-status = "deferred(association-writers)"
+status = "port"
 tags = ["t1e:was:port"]
 
 [[test]]
@@ -976,7 +976,7 @@ area = "associations"
 ruby = "test_polymorphic_assignment_updates_foreign_id_field_for_new_and_saved_records"
 class = "BelongsToAssociationsTest"
 kind = "def"
-status = "deferred(association-writers)"
+status = "port"
 tags = ["t1e:was:port"]
 
 [[test]]
@@ -986,7 +986,7 @@ area = "associations"
 ruby = "test_assignment_updates_foreign_id_field_for_new_and_saved_records"
 class = "BelongsToAssociationsTest"
 kind = "def"
-status = "deferred(association-writers)"
+status = "port"
 tags = ["t1e:was:port"]
 
 [[test]]
@@ -996,7 +996,7 @@ area = "associations"
 ruby = "test_polymorphic_assignment_with_primary_key_updates_foreign_id_field_for_new_and_saved_records"
 class = "BelongsToAssociationsTest"
 kind = "def"
-status = "deferred(association-writers)"
+status = "port"
 tags = ["t1e:was:port"]
 
 [[test]]
@@ -1006,7 +1006,7 @@ area = "associations"
 ruby = "test_polymorphic_assignment_with_nil"
 class = "BelongsToAssociationsTest"
 kind = "def"
-status = "deferred(association-writers)"
+status = "port"
 tags = ["t1e:was:port"]
 
 [[test]]
@@ -1629,7 +1629,7 @@ area = "associations"
 ruby = "test_association_with_query_constraints_assigns_id_on_replacement"
 class = "BelongsToAssociationsTest"
 kind = "test"
-status = "deferred(association-writers)"
+status = "port"
 tags = ["t1e:was:port"]
 
 [[test]]
