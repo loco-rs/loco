@@ -722,3 +722,18 @@ Rulings:
 3. `inverse_of` does not combine with `through` or `as`; polymorphic inverses are `known_gap(inverse-of-polymorphic)`. A composite key is `inverse-of-composite-key`; a model in a Ruby module cannot be named in a reflection (`inverse-of-reflection-namespace`).
 4. A loaded row owns its data. A row whose subject is one Ruby object shared between parent and child (`assert_same`, a change through one name read through the other), an unsaved `build`/`new` child, an association callback, assigning or clearing an association, or an in-memory replacement is `na(R17)`: there is no counterpart to port. A row that begins with a comparison the typed form can make (`parent_instance_should_be_shared_with_child_on_find` reads the shared name) ports that assertion and comments the aliasing ones. The slot and a `.with(..)` of the same relation on one query are ambiguous (E0282); ask for one.
 5. Counts: `inverse_associations_test.toml` 35 `port` (18 real, 17 `known_gap`), 7 compile-fail, 40 `na(R17)`, 4 `na(R01)`, 4 `na(R18)`, 2 `na(R05)`, 1 `na(R10)`. Elsewhere: `belongs_to_associations` L390 `known_gap`, 18 rows `na(R17)`.
+
+## D111 — Unit W1: association writers
+
+W1 added typed association writers (`loco-orm/src/write/assoc.rs`, macro wiring, `Record::assoc`) and ported the writer rows of `has_one_associations_test` (9), `has_many_associations_test` (10 flipped, 4 more already ported) and `has_many_through_associations_test` (10). Models: `ar/assoc/w1.rs`. Tests: `loco-orm/tests/w1_features.rs` (both dialects), guide §48, SPEC §5.2.1.
+
+Rulings (D61, D66, D87, D93, D94):
+1. Entry point is `record.assoc(Post::comments)`, a GAT proxy picked by relation kind (`HasManyOf`, `HasOneOf`, `BelongsToOf`, `ThroughManyOf`, `ThroughOneOf`); this avoids the const/method name clash of `post.comments()`.
+2. A new child is a `PartialRow`: the owner's key is injected at run time; any other required column left unset is the database's `NotNullViolation`, not a type error.
+3. `clear` is Rails `delete_all`: a `delete` / `delete_all` relation deletes, any other nullifies. `delete` follows `dependent`; `destroy` always runs the typed destroy with hooks.
+4. has_one `create` inserts first, then removes the old row per `dependent`; `set` removes the old row first (SELECT, DELETE or UPDATE old, UPDATE new).
+5. has_one-through `set` updates the join row (keyed: UPDATE; keyless: delete plus insert, via the `Joined` trait); has_many-through `delete` removes the join rows per the relation's `dependent` (default delete_all).
+6. Keyed and keyless join models both work through `Joined` (emitted by `#[model]`).
+7. habtm writers belong to H1; `join_model_test` rows are left to H1.
+8. Rows needing in-memory state are not ported: `loaded?`, `build` without save on an unsaved owner, autosave, STI `type`, composite keys, `destroyed_ids` callbacks and exact query counts.
+9. Rows whose only recorded keys are `assert_difference` / `assert_queries_count` stay deferred: with no checkable key they cannot fail under ORACLE_PERTURB.

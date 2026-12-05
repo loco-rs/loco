@@ -1253,7 +1253,7 @@ area = "associations"
 ruby = "test_deleting"
 class = "HasManyAssociationsTest"
 kind = "def"
-status = "deferred(association-collection-writes)"
+status = "port"
 decision = "D61"
 tags = ["was:na(R01)", "t1e:was:port"]
 
@@ -1305,7 +1305,7 @@ area = "associations"
 ruby = "test_deleting_updates_counter_cache"
 class = "HasManyAssociationsTest"
 kind = "def"
-status = "deferred(association-collection-writes)"
+status = "port"
 tags = ["t1e:was:port"]
 
 [[test]]
@@ -1470,7 +1470,7 @@ area = "associations"
 ruby = "test_deleting_a_collection"
 class = "HasManyAssociationsTest"
 kind = "def"
-status = "deferred(association-collection-writes)"
+status = "port"
 decision = "D61"
 tags = ["was:na(R01)", "t1e:was:port"]
 
@@ -1524,7 +1524,7 @@ area = "associations"
 ruby = "test_clearing_an_association_collection"
 class = "HasManyAssociationsTest"
 kind = "def"
-status = "deferred(association-collection-writes)"
+status = "port"
 tags = ["t1e:was:port"]
 
 [[test]]
@@ -1554,7 +1554,7 @@ area = "associations"
 ruby = "test_clearing_a_dependent_association_collection"
 class = "HasManyAssociationsTest"
 kind = "def"
-status = "deferred(association-collection-writes)"
+status = "port"
 tags = ["t1e:was:port"]
 
 [[test]]
@@ -1564,7 +1564,7 @@ area = "associations"
 ruby = "test_delete_all_with_option_delete_all"
 class = "HasManyAssociationsTest"
 kind = "def"
-status = "deferred(association-collection-writes)"
+status = "port"
 tags = ["t1e:was:port"]
 
 [[test]]
@@ -1574,7 +1574,7 @@ area = "associations"
 ruby = "test_delete_all_with_option_nullify"
 class = "HasManyAssociationsTest"
 kind = "def"
-status = "deferred(association-collection-writes)"
+status = "port"
 tags = ["t1e:was:port"]
 
 [[test]]
@@ -1593,7 +1593,7 @@ area = "associations"
 ruby = "test_clearing_an_exclusively_dependent_association_collection"
 class = "HasManyAssociationsTest"
 kind = "def"
-status = "deferred(association-collection-writes)"
+status = "port"
 tags = ["t1e:was:port"]
 
 [[test]]
@@ -1654,7 +1654,7 @@ area = "associations"
 ruby = "test_clearing_without_initial_access"
 class = "HasManyAssociationsTest"
 kind = "def"
-status = "deferred(association-collection-writes)"
+status = "port"
 tags = ["t1e:was:port"]
 
 [[test]]
@@ -1664,7 +1664,7 @@ area = "associations"
 ruby = "test_deleting_a_item_which_is_not_in_the_collection"
 class = "HasManyAssociationsTest"
 kind = "def"
-status = "deferred(association-collection-writes)"
+status = "port"
 decision = "D61"
 tags = ["was:na(R01)", "t1e:was:port"]
 

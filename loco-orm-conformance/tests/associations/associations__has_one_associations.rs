@@ -4,6 +4,7 @@
 //! A whole `Account` record is compared through `AsRails` (its 64-character column).
 use crate::common::gap;
 use loco_orm_conformance::ar::assoc::{Account, AsRails, Company};
+use loco_orm_conformance::ar::assoc::w1::*;
 use loco_orm_conformance::prelude::*;
 
 /// `fixtures :accounts, :companies, ... :authors, ...` (`has_one_associations_test.rb:40`).
@@ -217,4 +218,117 @@ async fn associations__has_one_associations__test_association_enum_works_properl
     if gap("nested-join") {
         return;
     }
+}
+
+// ---- unit W1 (D111): the has_one writers -------------------------------------------------------
+//
+// `firm.account = account` is `firm.assoc(Firm::account).set(..)`/`.create(..)`; `= nil` is
+// `.clear(..)`. A new record assigned to a saved owner is saved by Rails, which is `create` here.
+
+#[tokio::test]
+async fn associations__has_one_associations__test_natural_assignment() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let apple = WFirm::new().name("Apple").create(&tx).await.unwrap();
+    let citibank = WAccount::new().credit_limit(10).create(&tx).await.unwrap();
+    let citibank = apple.assoc(WFirm::account).set(&tx, &citibank).await.unwrap();
+    check("L116", &citibank.firm_id);
+}
+
+#[tokio::test]
+async fn associations__has_one_associations__test_natural_assignment_to_nil() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let firm = WFirm::find(1, &tx).await.unwrap();
+    let old = firm.related(WFirm::account).first(&tx).await.unwrap().unwrap();
+    firm.assoc(WFirm::account).clear(&tx).await.unwrap();
+    let account = firm.related(WFirm::account).first(&tx).await.unwrap();
+    check("L123", &account.as_ref().map(AsRails));
+    let found = WAccount::find(old.id, &tx).await;
+    check_err("L125", &found);
+}
+
+#[tokio::test]
+async fn associations__has_one_associations__test_nullification_on_association_change() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let firm = WDependentFirm::find(6, &tx).await.unwrap();
+    let old = firm.related(WDependentFirm::account).first(&tx).await.unwrap().unwrap();
+    firm.assoc(WDependentFirm::account).create(&tx, WAccount::new().credit_limit(5)).await.unwrap();
+    let old = WAccount::find(old.id, &tx).await.unwrap();
+    check("L133", &old.firm_id);
+}
+
+#[tokio::test]
+async fn associations__has_one_associations__test_natural_assignment_to_nil_after_destroy() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let firm = WDependentFirm::find(6, &tx).await.unwrap();
+    let old = firm.related(WDependentFirm::account).first(&tx).await.unwrap().unwrap();
+    let old_id = old.id;
+    old.delete(&tx).await.unwrap();
+    firm.assoc(WDependentFirm::account).clear(&tx).await.unwrap();
+    let account = firm.related(WDependentFirm::account).first(&tx).await.unwrap();
+    check("L212", &account.as_ref().map(AsRails));
+    let found = WAccount::find(old_id, &tx).await;
+    check_err("L213", &found);
+}
+
+#[tokio::test]
+async fn associations__has_one_associations__test_natural_assignment_to_already_associated_record() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let company = WFirm::find(1, &tx).await.unwrap();
+    let account = WAccount::find(1, &tx).await.unwrap();
+    let current = company.related(WFirm::account).first(&tx).await.unwrap().unwrap();
+    check("L229", &AsRails(&current));
+    company.assoc(WFirm::account).set(&tx, &account).await.unwrap();
+    let current = company.related(WFirm::account).first(&tx).await.unwrap().unwrap();
+    check("L233", &AsRails(&current));
+}
+
+#[tokio::test]
+async fn associations__has_one_associations__test_build() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let firm = WFirm::new().name("GlobalMegaCorp").create(&tx).await.unwrap();
+    let account = firm.assoc(WFirm::account).create(&tx, WAccount::new().credit_limit(1000)).await.unwrap();
+    check("L476", &AsRails(&account));
+    let same = firm.related(WFirm::account).first(&tx).await.unwrap().map(|x| x.id == account.id);
+    check("L477", &same.unwrap_or(false));
+    let current = firm.related(WFirm::account).first(&tx).await.unwrap().unwrap();
+    check("L478", &AsRails(&current));
+}
+
+#[tokio::test]
+async fn associations__has_one_associations__test_create() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let firm = WFirm::new().name("GlobalMegaCorp").create(&tx).await.unwrap();
+    let account = firm.assoc(WFirm::account).create(&tx, WAccount::new().credit_limit(1000)).await.unwrap();
+    check("L485", &AsRails(&account));
+}
+
+#[tokio::test]
+async fn associations__has_one_associations__test_create_before_save() {
+    // The firm is not saved, so the account is created on its own (its key stays null).
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let account = WAccount::new().credit_limit(1000).create(&tx).await.unwrap();
+    check("L491", &AsRails(&account));
+}
+
+#[tokio::test]
+async fn associations__has_one_associations__test_assignment_before_child_saved() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let firm = WFirm::find(1, &tx).await.unwrap();
+    let a = firm.assoc(WFirm::account).create(&tx, WAccount::new().credit_limit(1000)).await.unwrap();
+    let stored = firm.related(WFirm::account).first(&tx).await.unwrap().map(|x| x.id == a.id);
+    check("L519", &stored.unwrap_or(false));
+    let current = firm.related(WFirm::account).first(&tx).await.unwrap().unwrap();
+    check("L520", &AsRails(&current));
+    check("L521", &AsRails(&a));
+    let again = firm.related(WFirm::account).first(&tx).await.unwrap().unwrap();
+    check("L523", &AsRails(&again));
 }

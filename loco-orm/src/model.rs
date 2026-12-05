@@ -631,6 +631,14 @@ impl<M: FoundRow> Required<M> for Result<Option<M>> {
 
 /// Operations on one stored record.
 pub trait Record: Keyed {
+    /// The writer proxy of an association (`post.assoc(Post::comments).create(&db, new)`).
+    fn assoc<R: crate::write::Assoc<Source = Self>>(&self, _relation: R) -> R::Proxy<'_>
+    where
+        Self: Sized,
+    {
+        R::__proxy(self)
+    }
+
     /// Start a changeset for this record.
     fn change(self) -> Self::Changes<OneRow>
     where
@@ -723,3 +731,11 @@ pub trait Record: Keyed {
 }
 
 impl<M: Keyed> Record for M {}
+
+/// The stored value of the column named `name` in a record (`None` for an unknown name).
+#[doc(hidden)]
+#[must_use]
+pub fn bind_of<M: Model>(row: &M, name: &str) -> Option<Bind> {
+    let at = M::COLUMNS.iter().position(|c| c.name == name)?;
+    row.__binds().into_iter().nth(at)
+}

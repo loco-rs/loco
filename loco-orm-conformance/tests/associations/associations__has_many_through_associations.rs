@@ -19,6 +19,7 @@ use loco_orm_conformance::ar::assoc::s1::{
     Reference as S1Reference, Treasure as S1Treasure,
 };
 use loco_orm_conformance::ar::assoc::t1::hmt::Person as HmtPerson;
+use loco_orm_conformance::ar::assoc::w1::*;
 use loco_orm_conformance::prelude::*;
 
 /// `fixtures :posts, :readers, :people, :comments, :authors, :categories, :taggings, :tags,
@@ -500,4 +501,138 @@ async fn associations__has_many_through_associations__test_tags_has_manu_posts_t
     if gap("persistence-composite-key") {
         return;
     }
+}
+
+// ---- unit W1 (D111): the has_many :through writers ---------------------------------------------
+//
+// `post.people << person` is `post.assoc(WPost::people).push(..)` (one join row per call: Rails
+// adds it twice too); `delete` removes the join rows of the target, `destroy` runs each through
+// its own delete, `clear`/`replace`/`set_ids` are the collection writers.
+
+#[tokio::test]
+async fn associations__has_many_through_associations__test_concat() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let post = WPost::find(2, &tx).await.unwrap();
+    let person = WPerson::find(2, &tx).await.unwrap();
+    post.assoc(WPost::people).push(&tx, &person).await.unwrap();
+    check("L288", &post.related(WPost::people).count(&tx).await.unwrap());
+    check("L289", &post.related(WPost::people).count(&tx).await.unwrap());
+}
+
+#[tokio::test]
+async fn associations__has_many_through_associations__test_add_two_instance_and_then_deleting() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let post = WPost::find(2, &tx).await.unwrap();
+    let person = WPerson::find(2, &tx).await.unwrap();
+    post.assoc(WPost::people).push(&tx, &person).await.unwrap();
+    post.assoc(WPost::people).push(&tx, &person).await.unwrap();
+    post.assoc(WPost::people).delete(&tx, &person).await.unwrap();
+    let people = post.related(WPost::people).all(&tx).await;
+    check("L325", &relation("Person", &people));
+}
+
+#[tokio::test]
+async fn associations__has_many_through_associations__test_delete_association() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let post = WPost::find(1, &tx).await.unwrap();
+    let michael = WPerson::find(1, &tx).await.unwrap();
+    post.assoc(WPost::people).delete(&tx, &michael).await.unwrap();
+    let people = post.related(WPost::people).all(&tx).await;
+    check("L428", &relation("Person", &people));
+}
+
+#[tokio::test]
+async fn associations__has_many_through_associations__test_destroy_association() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let post = WPost::find(1, &tx).await.unwrap();
+    let michael = WPerson::find(1, &tx).await.unwrap();
+    post.assoc(WPost::people).destroy(&tx, &michael).await.unwrap();
+    let people = post.related(WPost::people).all(&tx).await;
+    check("L439", &relation("Person", &people));
+}
+
+#[tokio::test]
+async fn associations__has_many_through_associations__test_destroy_all() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let post = WPost::find(1, &tx).await.unwrap();
+    for person in post.related(WPost::people).all(&tx).await.unwrap() {
+        post.assoc(WPost::people).destroy(&tx, &person).await.unwrap();
+    }
+    let people = post.related(WPost::people).all(&tx).await;
+    check("L450", &relation("Person", &people));
+}
+
+#[tokio::test]
+async fn associations__has_many_through_associations__test_clear_associations() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let post = WPost::find(1, &tx).await.unwrap();
+    post.assoc(WPost::people).clear(&tx).await.unwrap();
+    let people = post.related(WPost::people).all(&tx).await;
+    check("L825", &relation("Person", &people));
+}
+
+#[tokio::test]
+async fn associations__has_many_through_associations__test_delete_all_on_association_clears_scope() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let post = WPost::new().title("Rails 6").body("").create(&tx).await.unwrap();
+    post.assoc(WPost::people).create(&tx, WPerson::new().first_name("Jeb")).await.unwrap();
+    post.assoc(WPost::people).clear(&tx).await.unwrap();
+    let first = post.related(WPost::people).first(&tx).await.unwrap();
+    check("L281", &first.map(|p| *p.id.get()));
+}
+
+#[tokio::test]
+async fn associations__has_many_through_associations__test_associate_with_create_and_no_options() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let post = WPost::find(2, &tx).await.unwrap();
+    let peeps = post.related(WPost::people).count(&tx).await.unwrap();
+    post.assoc(WPost::people).create(&tx, WPerson::new().first_name("foo")).await.unwrap();
+    check("L747", &(post.related(WPost::people).count(&tx).await.unwrap() - peeps));
+}
+
+async fn reader_people(post: &WPost, tx: &impl Executor) -> Vec<i64> {
+    post.related(WPost::readers)
+        .order_by(WReader::id)
+        .all(tx)
+        .await
+        .unwrap()
+        .iter()
+        .map(|r| *r.person_id.get())
+        .collect()
+}
+
+#[tokio::test]
+async fn associations__has_many_through_associations__test_replace_order_is_preserved() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let post = WPost::find(1, &tx).await.unwrap();
+    let david = WPerson::find(2, &tx).await.unwrap();
+    let michael = WPerson::find(1, &tx).await.unwrap();
+    post.assoc(WPost::people).clear(&tx).await.unwrap();
+    post.assoc(WPost::people).replace(&tx, &[david.clone(), michael.clone()]).await.unwrap();
+    check("L700", &reader_people(&post, &tx).await);
+    post.assoc(WPost::people).clear(&tx).await.unwrap();
+    post.assoc(WPost::people).replace(&tx, &[michael, david]).await.unwrap();
+    check("L705", &reader_people(&post, &tx).await);
+}
+
+#[tokio::test]
+async fn associations__has_many_through_associations__test_replace_by_id_order_is_preserved() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let post = WPost::find(1, &tx).await.unwrap();
+    post.assoc(WPost::people).clear(&tx).await.unwrap();
+    post.assoc(WPost::people).set_ids(&tx, [Id::new(2), Id::new(1)]).await.unwrap();
+    check("L711", &reader_people(&post, &tx).await);
+    post.assoc(WPost::people).clear(&tx).await.unwrap();
+    post.assoc(WPost::people).set_ids(&tx, [Id::new(1), Id::new(2)]).await.unwrap();
+    check("L716", &reader_people(&post, &tx).await);
 }

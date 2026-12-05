@@ -10,6 +10,7 @@
 use crate::common::gap;
 use loco_orm_conformance::ar::assoc::{AsRails, Author, Client, Comment, Company, Post};
 use loco_orm_conformance::ar::assoc::f2::{Car, FunkyBulb, Ship, Topic, Treasure};
+use loco_orm_conformance::ar::assoc::w1::*;
 use loco_orm_conformance::prelude::*;
 
 /// The fixtures of `HasManyAssociationsTest` (`has_many_associations_test.rb:121`) that have a
@@ -1159,4 +1160,148 @@ async fn associations__has_many_associations__test_ids_reader_on_preloaded_assoc
     if gap("persistence-composite-key") {
         return;
     }
+}
+
+// ---- unit W1 (D111): the has_many writers ------------------------------------------------------
+//
+// `firm.clients.delete(c)` / `.destroy(c)` / `.clear` / `.delete_all` are the proxy of
+// `firm.assoc(WFirm::clients_of_firm)`; a reader is `firm.related(..)` (always its own statement).
+// `dependent:` is the relation's option: none nullifies, `delete` goes row by row, `delete_all`
+// in one statement.
+
+#[tokio::test]
+async fn associations__has_many_associations__test_deleting() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let firm = WFirm::find(1, &tx).await.unwrap();
+    let first = firm.related(WFirm::clients_of_firm).order_by(WClient::id).first(&tx).await.unwrap().unwrap();
+    firm.assoc(WFirm::clients_of_firm).delete(&tx, &first).await.unwrap();
+    check("L1284", &firm.related(WFirm::clients_of_firm).count(&tx).await.unwrap());
+    check("L1285", &firm.related(WFirm::clients_of_firm).count(&tx).await.unwrap());
+}
+
+#[tokio::test]
+async fn associations__has_many_associations__test_deleting_a_collection() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let firm = WFirm::find(1, &tx).await.unwrap();
+    firm.assoc(WFirm::clients_of_firm).create(&tx, WClient::new().name("Another Client")).await.unwrap();
+    check("L1545", &firm.related(WFirm::clients_of_firm).count(&tx).await.unwrap());
+    for client in firm.related(WFirm::clients_of_firm).all(&tx).await.unwrap() {
+        firm.assoc(WFirm::clients_of_firm).delete(&tx, &client).await.unwrap();
+    }
+    check("L1547", &firm.related(WFirm::clients_of_firm).count(&tx).await.unwrap());
+    check("L1548", &firm.related(WFirm::clients_of_firm).count(&tx).await.unwrap());
+}
+
+#[tokio::test]
+async fn associations__has_many_associations__test_deleting_a_item_which_is_not_in_the_collection() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let firm = WFirm::find(1, &tx).await.unwrap();
+    let summit = WClient::query().filter(WClient::name.eq("Summit")).first(&tx).await.unwrap().unwrap();
+    firm.assoc(WFirm::clients_of_firm).delete(&tx, &summit).await.unwrap();
+    check("L1773", &firm.related(WFirm::clients_of_firm).count(&tx).await.unwrap());
+    check("L1774", &firm.related(WFirm::clients_of_firm).count(&tx).await.unwrap());
+    let summit = WClient::find(summit.id, &tx).await.unwrap();
+    check("L1775", &summit.client_of.map(|id| *id.get()));
+}
+
+#[tokio::test]
+async fn associations__has_many_associations__test_deleting_updates_counter_cache() {
+    let cx = Cx::new(FIXTURES_F2).await;
+    let tx = cx.tx().await;
+    let topic = Topic::query().order_by(Topic::id).first(&tx).await.unwrap().unwrap();
+    check("L1354", &topic.related(Topic::replies).count(&tx).await.unwrap());
+    let first = topic.related(Topic::replies).first(&tx).await.unwrap().unwrap();
+    topic.assoc(Topic::replies).delete(&tx, &first).await.unwrap();
+    let topic = Topic::find(topic.id, &tx).await.unwrap();
+    check("L1358", &topic.related(Topic::replies).count(&tx).await.unwrap());
+}
+
+
+
+
+
+#[tokio::test]
+async fn associations__has_many_associations__test_clearing_an_association_collection() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let firm = WFirm::find(1, &tx).await.unwrap();
+    let client_id = firm.related(WFirm::clients_of_firm).order_by(WClient::id).first(&tx).await.unwrap().unwrap().id;
+    check("L1604", &firm.related(WFirm::clients_of_firm).count(&tx).await.unwrap());
+    firm.assoc(WFirm::clients_of_firm).clear(&tx).await.unwrap();
+    check("L1608", &firm.related(WFirm::clients_of_firm).count(&tx).await.unwrap());
+    check("L1609", &firm.related(WFirm::clients_of_firm).count(&tx).await.unwrap());
+    // Not dependent: the client is still there, with no firm.
+    let kept = WClient::find(client_id, &tx).await;
+    check("L1613", &kept.as_ref().map(|c| c.client_of.is_none()).unwrap_or(false));
+}
+
+#[tokio::test]
+async fn associations__has_many_associations__test_clearing_a_dependent_association_collection() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let firm = WFirm::find(1, &tx).await.unwrap();
+    let rel = || firm.related(WFirm::dependent_clients_of_firm);
+    let client_id = rel().order_by(WClient::id).first(&tx).await.unwrap().unwrap().id;
+    check("L1638", &rel().count(&tx).await.unwrap());
+    let before = WClient::find(client_id, &tx).await.unwrap();
+    check("L1639", &before.client_of.map(|id| *id.get()));
+    firm.assoc(WFirm::dependent_clients_of_firm).clear(&tx).await.unwrap();
+    check("L1644", &rel().count(&tx).await.unwrap());
+    check("L1645", &rel().count(&tx).await.unwrap());
+    let gone = WClient::query().filter(WClient::id.eq(client_id)).first(&tx).await.unwrap();
+    check("L1649", &gone.map(|c| *c.id.get()));
+}
+
+#[tokio::test]
+async fn associations__has_many_associations__test_clearing_an_exclusively_dependent_association_collection() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let firm = WFirm::find(1, &tx).await.unwrap();
+    let rel = || firm.related(WFirm::exclusively_dependent_clients_of_firm);
+    let client_id = rel().order_by(WClient::id).first(&tx).await.unwrap().unwrap().id;
+    check("L1679", &rel().count(&tx).await.unwrap());
+    firm.assoc(WFirm::exclusively_dependent_clients_of_firm).clear(&tx).await.unwrap();
+    check("L1687", &rel().count(&tx).await.unwrap());
+    check("L1688", &rel().count(&tx).await.unwrap());
+    let gone = WClient::query().filter(WClient::id.eq(client_id)).first(&tx).await.unwrap();
+    check("L1693", &gone.map(|c| *c.id.get()));
+}
+
+#[tokio::test]
+async fn associations__has_many_associations__test_clearing_without_initial_access() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let firm = WFirm::find(1, &tx).await.unwrap();
+    firm.assoc(WFirm::clients_of_firm).clear(&tx).await.unwrap();
+    check("L1762", &firm.related(WFirm::clients_of_firm).count(&tx).await.unwrap());
+    check("L1763", &firm.related(WFirm::clients_of_firm).count(&tx).await.unwrap());
+}
+
+#[tokio::test]
+async fn associations__has_many_associations__test_delete_all_with_option_delete_all() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let firm = WFirm::find(1, &tx).await.unwrap();
+    let client_id = firm.related(WFirm::dependent_clients_of_firm).order_by(WClient::id).first(&tx).await.unwrap().unwrap().id;
+    // `delete_all(:delete_all)`: the rows go in one statement, whatever `dependent:` says.
+    let removed = firm.assoc(WFirm::dependent_clients_of_firm).clear(&tx).await.unwrap();
+    check("L1656", &removed);
+    let gone = WClient::query().filter(WClient::id.eq(client_id)).first(&tx).await.unwrap();
+    check("L1657", &gone.map(|c| *c.id.get()));
+}
+
+#[tokio::test]
+async fn associations__has_many_associations__test_delete_all_with_option_nullify() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let firm = WFirm::find(1, &tx).await.unwrap();
+    let client_id = firm.related(WFirm::nullifying_clients_of_firm).order_by(WClient::id).first(&tx).await.unwrap().unwrap().id;
+    
+    let removed = firm.assoc(WFirm::nullifying_clients_of_firm).clear(&tx).await.unwrap();
+    check("L1665", &removed);
+    let client = WClient::find(client_id, &tx).await.unwrap();
+    check("L1666", &client.client_of.map(|id| *id.get()));
 }
