@@ -463,6 +463,8 @@ fn served(id: &str, dialect: Dialect) -> (bool, Value, PathBuf) {
                         .collect();
                     json!({ "line": row.line, "compiles": compiles })
                 }
+                // A `define_method("test_…_#{fmt}")` template: the first expansion serves the row.
+                [] if !arel && row.ruby.contains("#{") => (*many[0]).clone(),
                 // An inherited test (`ForeignKeyChangeColumnWithPrefixTest <
                 // ForeignKeyChangeColumnTest`) is recorded once per class on the
                 // declaring line: the base class, recorded first, serves the row.

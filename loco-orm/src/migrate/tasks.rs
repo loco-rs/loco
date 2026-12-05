@@ -1,0 +1,572 @@
+//! Database tasks (SPEC §10.10): what Rails' `db:*` tasks do, as typed calls. Nothing
+//! reads the environment: Rails' `ENV["VERSION"]`, `ENV["SCOPE"]`, `ENV["VERBOSE"]` and
+//! `ENV["SCHEMA"]` are arguments here, and the output a task would print is returned.
+
+use std::path::{Component, Path, PathBuf};
+
+use super::{Direction, DumpOptions, Migrations, Migrator};
+use crate::error::{Dialect, Error, Result};
+use crate::exec::{Db, Executor};
+use crate::migrate::runner::Applied;
+
+/// Where a database's schema is dumped (Rails `schema_dump:` in `database.yml`).
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub enum SchemaFile {
+    /// `schema.rs`, or `<name>_schema.rs` for a database that is not `primary`.
+    #[default]
+    Default,
+    /// `schema_dump: false`.
+    Disabled,
+    /// A file name under the database directory, or a path that already includes it.
+    Named(String),
+}
+
+/// What a schema file holds.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum SchemaFormat {
+    /// Loco migration source, `schema.rs` (Rails `:ruby`, `schema.rb`).
+    Source,
+    /// The database's own DDL, `structure.sql`. Dumping it needs the database's client
+    /// tools, which loco-orm does not drive: the path is named, the dump is `Unsupported`.
+    Sql,
+}
+
+/// One configured database.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct DbConfig {
+    /// `primary`, or the name of another database.
+    pub name: String,
+    /// `sqlite://…` or `postgres://…`.
+    pub url: String,
+    pub schema_dump: SchemaFile,
+}
+
+impl DbConfig {
+    /// The primary database at `url`.
+    #[must_use]
+    pub fn primary(url: &str) -> Self {
+        Self::named("primary", url)
+    }
+
+    /// A database called `name` at `url`.
+    #[must_use]
+    pub fn named(name: &str, url: &str) -> Self {
+        Self {
+            name: name.to_owned(),
+            url: url.to_owned(),
+            schema_dump: SchemaFile::Default,
+        }
+    }
+
+    /// Where the dump goes.
+    #[must_use]
+    pub fn schema_file(mut self, file: SchemaFile) -> Self {
+        self.schema_dump = file;
+        self
+    }
+
+    /// The host of a `postgres://` URL; `None` for SQLite and for a URL without one.
+    #[must_use]
+    pub fn host(&self) -> Option<String> {
+        let rest = self.url.split_once("://")?.1;
+        if self.url.starts_with("sqlite") {
+            return None;
+        }
+        let authority = rest.split(['/', '?']).next()?;
+        let host = authority.rsplit_once('@').map_or(authority, |(_, h)| h);
+        let host = host.strip_prefix('[').map_or_else(
+            || host.split(':').next().unwrap_or(host),
+            |h| h.split(']').next().unwrap_or(h),
+        );
+        (!host.is_empty()).then(|| host.to_owned())
+    }
+
+    /// The database's name: the last path segment of a `postgres://` URL, the file of a
+    /// `sqlite://` one.
+    #[must_use]
+    pub fn database(&self) -> String {
+        let rest = self.url.split_once("://").map_or(self.url.as_str(), |s| s.1);
+        let rest = rest.split('?').next().unwrap_or(rest);
+        if self.url.starts_with("sqlite") {
+            return rest.to_owned();
+        }
+        rest.rsplit('/').next().unwrap_or(rest).to_owned()
+    }
+
+    /// The task may change it: SQLite files and servers on this machine.
+    #[must_use]
+    pub fn is_local(&self) -> bool {
+        self.host().is_none_or(|h| {
+            matches!(h.as_str(), "localhost" | "127.0.0.1" | "::1" | "0.0.0.0") || h.starts_with('/')
+        })
+    }
+}
+
+/// What `migrate` runs and prints.
+#[derive(Clone, Debug, Default)]
+pub struct MigrateOptions {
+    /// Rails `VERSION`: the number, or the file name (`1_001`, `001_name.rb`).
+    pub version: Option<String>,
+    /// Rails `SCOPE`: only migrations of this scope; empty or `None`, the unscoped ones.
+    pub scope: Option<String>,
+    /// Rails `VERBOSE`: collect the progress lines.
+    pub verbose: bool,
+}
+
+/// What `migrate` did.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct MigrateOutcome {
+    pub applied: Vec<Applied>,
+    /// The text Rails would have printed: empty unless `verbose`.
+    pub output: String,
+}
+
+/// What `create_all` / `drop_all` did.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct CreateReport {
+    /// Databases that were created or dropped, by name.
+    pub done: Vec<String>,
+    /// What Rails writes to stderr for a database on a remote host.
+    pub warnings: Vec<String>,
+}
+
+/// The database tasks of one app: its `db` directory, and the calls that use it.
+#[derive(Clone, Debug)]
+pub struct DatabaseTasks {
+    db_dir: PathBuf,
+}
+
+/// `(\d)(_?\d)*`, optionally followed by `_name.rb`.
+fn valid_version_format(text: &str) -> bool {
+    let stem = match text.strip_suffix(".rb") {
+        Some(without) => {
+            // `001_name.rb`: a name after the number.
+            let mut at = None;
+            for (i, c) in without.char_indices() {
+                if c == '_' && without[i + 1..].starts_with(|n: char| n.is_ascii_alphabetic()) {
+                    at = Some(i);
+                    break;
+                }
+            }
+            match at {
+                Some(i) => &without[..i],
+                None => return false,
+            }
+        }
+        None => text,
+    };
+    let mut prev_underscore = true;
+    if stem.is_empty() {
+        return false;
+    }
+    for c in stem.chars() {
+        match c {
+            '0'..='9' => prev_underscore = false,
+            '_' if !prev_underscore => prev_underscore = true,
+            _ => return false,
+        }
+    }
+    !prev_underscore
+}
+
+impl DatabaseTasks {
+    /// Tasks whose files live in `db_dir` (Rails `db/`).
+    #[must_use]
+    pub fn new(db_dir: impl Into<PathBuf>) -> Self {
+        Self {
+            db_dir: db_dir.into(),
+        }
+    }
+
+    /// The database directory.
+    #[must_use]
+    pub fn db_dir(&self) -> &Path {
+        &self.db_dir
+    }
+
+    /// Rails `target_version`: `VERSION` as a number (`042` is 42, `2000_01_01_000042`
+    /// is 20000101000042); `None` when it is unset or empty.
+    #[must_use]
+    pub fn target_version(version: Option<&str>) -> Option<i64> {
+        let text = version.filter(|v| !v.is_empty())?;
+        let digits: String = text
+            .chars()
+            .take_while(|c| c.is_ascii_digit() || *c == '_')
+            .filter(char::is_ascii_digit)
+            .collect();
+        Some(digits.parse().unwrap_or(0))
+    }
+
+    /// Rails `check_target_version`: a `VERSION` that is not a number or a migration
+    /// file name is `Error::Configuration`.
+    pub fn check_target_version(version: Option<&str>) -> Result<()> {
+        match version.filter(|v| !v.is_empty()) {
+            Some(v) if !valid_version_format(v) => Err(Error::Configuration(format!(
+                "Invalid format of target version: `VERSION={v}`"
+            ))),
+            _ => Ok(()),
+        }
+    }
+
+    /// Rails `schema_dump_path`: where `config`'s schema is dumped; `schema_override`
+    /// (Rails `ENV["SCHEMA"]`) wins and is used as given. `None` when the dump is off.
+    #[must_use]
+    pub fn schema_dump_path(
+        &self,
+        config: &DbConfig,
+        format: SchemaFormat,
+        schema_override: Option<&str>,
+    ) -> Option<PathBuf> {
+        if let Some(path) = schema_override.filter(|p| !p.is_empty()) {
+            return Some(PathBuf::from(path));
+        }
+        let file = match &config.schema_dump {
+            SchemaFile::Disabled => return None,
+            SchemaFile::Named(name) => {
+                let path = Path::new(name);
+                return Some(if path.is_absolute() || path.starts_with(&self.db_dir) {
+                    path.to_path_buf()
+                } else {
+                    self.db_dir.join(path)
+                });
+            }
+            SchemaFile::Default => {
+                let stem = match format {
+                    SchemaFormat::Source => "schema.rs",
+                    SchemaFormat::Sql => "structure.sql",
+                };
+                if config.name == "primary" {
+                    stem.to_owned()
+                } else {
+                    format!("{}_{stem}", config.name)
+                }
+            }
+        };
+        Some(self.db_dir.join(file))
+    }
+
+    /// Rails `dump_schema`: write `db`'s schema to its file, creating the directory.
+    /// `None` when `config` has the dump turned off.
+    pub async fn dump_schema(
+        &self,
+        db: &Db,
+        config: &DbConfig,
+        format: SchemaFormat,
+        options: &DumpOptions,
+    ) -> Result<Option<PathBuf>> {
+        let Some(path) = self.schema_dump_path(config, format, None) else {
+            return Ok(None);
+        };
+        if format == SchemaFormat::Sql {
+            return Err(Error::Unsupported {
+                feature: "structure.sql dump",
+                dialect: db.dialect(),
+            });
+        }
+        let text = db.dump_schema(options).await?.render();
+        if let Some(dir) = path.parent() {
+            std::fs::create_dir_all(dir).map_err(|e| Error::Configuration(e.to_string()))?;
+        }
+        std::fs::write(&path, text).map_err(|e| Error::Configuration(e.to_string()))?;
+        Ok(Some(path))
+    }
+
+    /// Rails `dump_all`: dump every database, writing a file that two databases share once.
+    pub async fn dump_all(
+        &self,
+        targets: &[(&Db, &DbConfig)],
+        format: SchemaFormat,
+    ) -> Result<Vec<PathBuf>> {
+        let mut written: Vec<PathBuf> = Vec::new();
+        for (db, config) in targets {
+            let Some(path) = self.schema_dump_path(config, format, None) else {
+                continue;
+            };
+            let path = normalize(&path);
+            if written.contains(&path) {
+                continue;
+            }
+            if self
+                .dump_schema(db, config, format, &DumpOptions::new())
+                .await?
+                .is_some()
+            {
+                written.push(path);
+            }
+        }
+        Ok(written)
+    }
+
+    /// Rails `migrate`: migrate to `options.version` (down when it is below the current
+    /// version, up otherwise), or to the latest. A scope selects the migrations of that
+    /// scope; an unscoped run skips the scoped ones. With `verbose`, the output has the
+    /// progress lines, and `No migrations ran. (using <scope> scope)` when a scope found nothing.
+    pub async fn migrate(
+        &self,
+        db: &Db,
+        migrations: &Migrations,
+        options: &MigrateOptions,
+    ) -> Result<MigrateOutcome> {
+        Self::check_target_version(options.version.as_deref())?;
+        let scope = options.scope.as_deref().filter(|s| !s.is_empty());
+        let runnable = migrations.in_scope(scope);
+        let migrator = Migrator::new(db, runnable.clone()).verbose(options.verbose);
+        let target = Self::target_version(options.version.as_deref());
+        let current = migrator.current_version().await?.unwrap_or(0);
+        let applied = match target {
+            Some(target) if target < current => {
+                // The highest migration at or below the target stays applied.
+                let keep = runnable
+                    .list()
+                    .into_iter()
+                    .map(|m| m.0)
+                    .filter(|v| *v <= target)
+                    .max()
+                    .unwrap_or(0);
+                migrator.down_to(keep).await?
+            }
+            Some(target) => match runnable.list().into_iter().map(|m| m.0).filter(|v| *v <= target).max() {
+                Some(upto) => migrator.up_to(upto).await?,
+                None => Vec::new(),
+            },
+            None => migrator.up().await?,
+        };
+        let mut lines = migrator.take_messages();
+        if options.verbose && applied.is_empty() {
+            if let Some(scope) = scope {
+                lines.push(format!("No migrations ran. (using {scope} scope)"));
+            }
+        }
+        let output = if lines.is_empty() {
+            String::new()
+        } else {
+            format!("{}\n", lines.join("\n"))
+        };
+        Ok(MigrateOutcome { applied, output })
+    }
+
+    /// Rails `migrate_status`: the table `db:migrate:status` prints.
+    pub async fn migrate_status(db: &Db, migrations: &Migrations) -> Result<String> {
+        let status = Migrator::new(db, migrations.clone()).status().await?;
+        let database = match db.dialect() {
+            Dialect::Postgres => {
+                let rows = db
+                    .__fetch(crate::ast::Statement {
+                        sql: "SELECT current_database()::text".to_owned(),
+                        binds: vec![],
+                        skip_cache: true,
+                    })
+                    .await?;
+                rows.first()
+                    .and_then(|r| r.get_string(0).ok().flatten())
+                    .unwrap_or_default()
+            }
+            _ => {
+                let rows = db
+                    .__fetch(crate::ast::Statement {
+                        sql: "PRAGMA database_list".to_owned(),
+                        binds: vec![],
+                        skip_cache: true,
+                    })
+                    .await?;
+                let main = rows
+                    .iter()
+                    .find(|r| r.get_string(1).ok().flatten().as_deref() == Some("main"));
+                match main.and_then(|r| r.get_string(2).ok().flatten()) {
+                    Some(file) if !file.is_empty() => file,
+                    _ => ":memory:".to_owned(),
+                }
+            }
+        };
+        let mut out = format!("\ndatabase: {database}\n\n");
+        out.push_str(" Status   Migration ID    Migration Name\n");
+        out.push_str(&"-".repeat(50));
+        out.push('\n');
+        for s in status {
+            let state = match s.state {
+                super::State::Applied => "up",
+                super::State::Pending => "down",
+                super::State::Missing => "up",
+                super::State::Dirty => "dirty",
+            };
+            let name = if matches!(s.state, super::State::Missing) {
+                "********** NO FILE **********".to_owned()
+            } else {
+                humanize(&s.name)
+            };
+            out.push_str(&format!(
+                "{}  {}  {name}\n",
+                center(state, 8),
+                format!("{:03}", s.version).chars().chain(std::iter::repeat(' ')).take(14).collect::<String>()
+            ));
+        }
+        out.push('\n');
+        Ok(out)
+    }
+
+    /// Rails `truncate_all`: empty every table except `schema_migrations`. The names of
+    /// the tables emptied, in name order.
+    pub async fn truncate_all(db: &Db) -> Result<Vec<String>> {
+        let dump = db.dump_schema(&DumpOptions::new()).await?;
+        let names: Vec<String> = dump.tables.iter().map(|t| t.name.clone()).collect();
+        for name in &names {
+            let quoted = format!("\"{}\"", name.replace('"', "\"\""));
+            let sql = match db.dialect() {
+                Dialect::Postgres => format!("TRUNCATE TABLE {quoted} RESTART IDENTITY CASCADE"),
+                _ => format!("DELETE FROM {quoted}"),
+            };
+            db.__execute(crate::ast::Statement {
+                sql,
+                binds: vec![],
+                skip_cache: true,
+            })
+            .await?;
+        }
+        Ok(names)
+    }
+
+    /// Rails `create_all`: create each local database; one on a remote host is left
+    /// alone and named in a warning.
+    pub async fn create_all(configs: &[DbConfig]) -> Result<CreateReport> {
+        Self::each_local(configs, true).await
+    }
+
+    /// Rails `drop_all`: drop each local database; one on a remote host is left alone
+    /// and named in a warning.
+    pub async fn drop_all(configs: &[DbConfig]) -> Result<CreateReport> {
+        Self::each_local(configs, false).await
+    }
+
+    async fn each_local(configs: &[DbConfig], create: bool) -> Result<CreateReport> {
+        let mut report = CreateReport::default();
+        for config in configs {
+            if config.is_local() {
+                if create {
+                    Self::create(config).await?;
+                } else {
+                    Self::drop(config).await?;
+                }
+                report.done.push(config.name.clone());
+            } else {
+                report.warnings.push(format!(
+                    "This task only modifies local databases. {} is on a remote host.",
+                    config.database()
+                ));
+            }
+        }
+        Ok(report)
+    }
+
+    /// Rails `create`: a SQLite file, or a PostgreSQL database made through the server's
+    /// `postgres` database. An existing database is `Error::Configuration`.
+    pub async fn create(config: &DbConfig) -> Result<()> {
+        Self::admin(config, true).await
+    }
+
+    /// Rails `drop`: remove the SQLite file, or drop the PostgreSQL database.
+    pub async fn drop(config: &DbConfig) -> Result<()> {
+        Self::admin(config, false).await
+    }
+
+    /// Rails `purge`: drop, then create, an empty database.
+    pub async fn purge(config: &DbConfig) -> Result<()> {
+        Self::admin(config, false).await?;
+        Self::admin(config, true).await
+    }
+
+    async fn admin(config: &DbConfig, create: bool) -> Result<()> {
+        let url = &config.url;
+        if url.starts_with("sqlite:") {
+            let file = config.database();
+            if file == ":memory:" || file.is_empty() {
+                return Ok(());
+            }
+            let path = Path::new(&file);
+            return if create {
+                if path.exists() {
+                    return Err(Error::Configuration(format!(
+                        "Database '{file}' already exists"
+                    )));
+                }
+                if let Some(dir) = path.parent().filter(|d| !d.as_os_str().is_empty()) {
+                    std::fs::create_dir_all(dir)
+                        .map_err(|e| Error::Configuration(e.to_string()))?;
+                }
+                std::fs::File::create(path)
+                    .map(drop)
+                    .map_err(|e| Error::Configuration(e.to_string()))
+            } else {
+                for suffix in ["", "-wal", "-shm", "-journal"] {
+                    let _ = std::fs::remove_file(format!("{file}{suffix}"));
+                }
+                Ok(())
+            };
+        }
+        let name = config.database();
+        let admin_url = match url.rsplit_once('/') {
+            Some((head, tail)) => {
+                let query = tail.split_once('?').map_or(String::new(), |(_, q)| format!("?{q}"));
+                format!("{head}/postgres{query}")
+            }
+            None => return Err(Error::Configuration(format!("bad database URL: {url}"))),
+        };
+        let admin = Db::connect_with(crate::exec::ConnectOptions::new(admin_url).max_connections(1)).await?;
+        let quoted = format!("\"{}\"", name.replace('"', "\"\""));
+        let sql = if create {
+            format!("CREATE DATABASE {quoted}")
+        } else {
+            format!("DROP DATABASE IF EXISTS {quoted}")
+        };
+        let r = admin
+            .__execute(crate::ast::Statement {
+                sql,
+                binds: vec![],
+                skip_cache: true,
+            })
+            .await;
+        admin.close().await;
+        r.map(drop)
+    }
+
+    /// The direction a migrate to `target` goes from `current`.
+    #[must_use]
+    pub const fn direction(current: i64, target: i64) -> Direction {
+        if target < current {
+            Direction::Down
+        } else {
+            Direction::Up
+        }
+    }
+}
+
+fn center(text: &str, width: usize) -> String {
+    let total = width.saturating_sub(text.chars().count());
+    let left = total / 2;
+    format!("{}{text}{}", " ".repeat(left), " ".repeat(total - left))
+}
+
+fn humanize(name: &str) -> String {
+    let spaced = name.replace('_', " ");
+    let mut chars = spaced.chars();
+    chars
+        .next()
+        .map(|f| f.to_uppercase().collect::<String>() + chars.as_str())
+        .unwrap_or_default()
+}
+
+/// A path without `.` components and `a/..` pairs, to compare two spellings of one file.
+fn normalize(path: &Path) -> PathBuf {
+    let mut out = PathBuf::new();
+    for c in path.components() {
+        match c {
+            Component::CurDir => {}
+            Component::ParentDir => {
+                if !out.pop() {
+                    out.push("..");
+                }
+            }
+            other => out.push(other.as_os_str()),
+        }
+    }
+    out
+}
