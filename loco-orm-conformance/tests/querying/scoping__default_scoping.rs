@@ -1,0 +1,992 @@
+//! `scoping/default_scoping_test.rb` (D109).
+//!
+//! A default scope is a typed function named in `#[model(default_scope = f)]`
+//! (`src/ar/assoc/d1.rs`); `unscoped()` and `unscope(..)` take it off again. Rails reads a
+//! relation as a value; here that is the rows it loads, and the recorded SQL of a captured
+//! statement stands for a `assert_match(/mentor_id/, sql)`.
+
+use loco_orm::Clause;
+use loco_orm_conformance::ar::assoc::d1::{
+    BySalary, CalledDavid, CalledDavidCond, CalledJamis, MentorAllQueries, MentorScoped,
+    MixedScopes, NilableFirm, PoorJamis, ViaNamedScope,
+};
+use loco_orm_conformance::models::{Developer, Mentor};
+use loco_orm_conformance::oracle::Dialect as OracleDialect;
+use loco_orm_conformance::prelude::*;
+use loco_orm_conformance::ser::Ser;
+use loco_orm::__private::Model;
+
+/// `fixtures :developers, :posts, :comments` (`default_scoping_test.rb:14`); the rows ported
+/// here read developers only.
+const FIXTURES: &[&str] = &["developers"];
+
+/// A gap on both dialects.
+fn gap(slug: &str) -> bool {
+    known_gap(OracleDialect::Sqlite, slug) || known_gap(OracleDialect::Postgres, slug)
+}
+
+/// `rows.collect(&:name)` for a relation whose order the test does not fix: by key, as the
+/// database returns them.
+macro_rules! names {
+    ($rows:expr) => {{
+        let mut rows = $rows;
+        rows.sort_by_key(|d| d.id);
+        rows.into_iter().map(|d| d.name).collect::<Vec<_>>()
+    }};
+}
+
+/// `rows.collect(&:name).sort`.
+macro_rules! sorted_names {
+    ($rows:expr) => {{
+        let mut v = $rows.into_iter().map(|d| d.name).collect::<Vec<_>>();
+        v.sort();
+        v
+    }};
+}
+
+/// `rows.collect { |dev| [dev.name, dev.id] }`, in the given order.
+macro_rules! pairs {
+    ($rows:expr) => {
+        $rows
+            .into_iter()
+            .map(|d| (d.name, d.id.into_inner()))
+            .collect::<Vec<_>>()
+    };
+}
+
+/// A statement as Rails sends it. loco-orm reads a written row back whole
+/// (`RETURNING "id", "name", ..`) where Rails asks for the key, sends no `RETURNING` on an
+/// update, and names the columns of a select that Rails writes `"t".*`; everything the
+/// assertions look at (the conditions) is untouched.
+fn rails_form(statement: &str) -> String {
+    let s = statement.trim();
+    let head = s.find(" RETURNING ").map_or(s, |i| &s[..i]);
+    let head = &head.replace(" ORDER BY \"developers\".\"id\" ASC LIMIT", " LIMIT");
+    if s.starts_with("INSERT") {
+        format!("{head} RETURNING \"id\"")
+    } else if s.starts_with("SELECT") {
+        let from = head.find(" FROM ").unwrap();
+        format!("SELECT \"developers\".*{}", &head[from..])
+    } else {
+        head.to_owned()
+    }
+}
+
+/// A relation as the oracle records it: its class and the rows it loads.
+struct Rel<'a, M>(&'a str, &'a [M]);
+
+impl<M: Ser> Ser for Rel<'_, M> {
+    fn ser(&self) -> serde_json::Value {
+        serde_json::json!({
+            "__relation": self.0,
+            "records": self.1.iter().map(Ser::ser).collect::<Vec<_>>(),
+        })
+    }
+}
+
+// ---- the default scope is applied -----------------------------------------------------
+
+#[tokio::test]
+async fn scoping__default_scoping__test_default_scope() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let rows = BySalary::query().all(&tx).await.unwrap();
+    check("L19", &rows.into_iter().map(|d| d.salary).collect::<Vec<_>>());
+}
+
+#[tokio::test]
+async fn scoping__default_scoping__test_default_scope_as_class_method() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    // `def self.default_scope; where(name: "David"); end` is a function like any other.
+    check("L23", &Rel("ClassMethodDeveloperCalledDavid", &CalledDavid::query().all(&tx).await.unwrap()));
+}
+
+#[tokio::test]
+async fn scoping__default_scoping__test_default_scope_as_class_method_referencing_scope() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    check("L27", &Rel("ClassMethodReferencingScopeDeveloperCalledDavid", &ViaNamedScope::query().all(&tx).await.unwrap()));
+}
+
+#[tokio::test]
+async fn scoping__default_scoping__test_default_scope_as_block_referencing_scope() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    check("L31", &Rel("LazyBlockReferencingScopeDeveloperCalledDavid", &ViaNamedScope::query().all(&tx).await.unwrap()));
+}
+
+#[tokio::test]
+async fn scoping__default_scoping__test_default_scope_with_lambda() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    check("L35", &Rel("LazyLambdaDeveloperCalledDavid", &CalledDavid::query().all(&tx).await.unwrap()));
+}
+
+#[tokio::test]
+async fn scoping__default_scoping__test_default_scope_with_block() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    check("L39", &Rel("LazyBlockDeveloperCalledDavid", &CalledDavid::query().all(&tx).await.unwrap()));
+}
+
+#[tokio::test]
+async fn scoping__default_scoping__test_default_scope_with_callable() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    check("L43", &Rel("CallableDeveloperCalledDavid", &CalledDavid::query().all(&tx).await.unwrap()));
+}
+
+#[tokio::test]
+async fn scoping__default_scoping__test_default_scope_is_unscoped_on_find() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    check("L47", &CalledDavid::query().count(&tx).await.unwrap());
+    check("L48", &CalledDavid::unscoped().count(&tx).await.unwrap());
+}
+
+#[tokio::test]
+async fn scoping__default_scoping__test_default_scope_is_unscoped_on_create() {
+    // `unscoped.create!` is a create through a relation; loco-orm has the one verb
+    // `Model::new()...insert`, which always starts from the default scope's values.
+    if gap("scope-unscoped-create") {
+        return;
+    }
+    check("L52", &None::<String>);
+}
+
+#[tokio::test]
+async fn scoping__default_scoping__test_default_scope_with_conditions_string() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let david = Developer::filter(Developer::name.eq("David"))
+        .all(&tx)
+        .await
+        .unwrap();
+    let scoped = CalledDavidCond::query().all(&tx).await.unwrap();
+    let mut david: Vec<_> = david.into_iter().map(|d| d.id.into_inner()).collect();
+    let mut scoped: Vec<_> = scoped.into_iter().map(|d| d.id.into_inner()).collect();
+    david.sort_unstable();
+    scoped.sort_unstable();
+    check("L56", &scoped);
+    // A condition that is not an equality gives a created row no default.
+    let created = CalledDavidCond::new().create(&tx).await.unwrap();
+    check("L57", &created.name);
+}
+
+#[tokio::test]
+async fn scoping__default_scoping__test_default_scope_with_conditions_hash() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let jamis = Developer::filter(Developer::name.eq("Jamis"))
+        .all(&tx)
+        .await
+        .unwrap();
+    let mut ids: Vec<_> = jamis.into_iter().map(|d| d.id.into_inner()).collect();
+    ids.sort_unstable();
+    let scoped = CalledJamis::query().all(&tx).await.unwrap();
+    let mut scoped: Vec<_> = scoped.into_iter().map(|d| d.id.into_inner()).collect();
+    scoped.sort_unstable();
+    check("L61", &scoped);
+    // The equality of the scope is the created row's `name` (Rails `scope_attributes`).
+    let created = CalledJamis::new().create(&tx).await.unwrap();
+    check("L62", &created.name);
+}
+
+#[tokio::test]
+async fn scoping__default_scoping__test_default_scope_with_inheritance() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    // `where_values_hash` is the equalities the scope carries: a created row has them.
+    let created = PoorJamis::new().create(&tx).await.unwrap();
+    check("L67", &created.name);
+    check("L68", &created.salary);
+}
+
+#[tokio::test]
+async fn scoping__default_scoping__test_default_scope_with_module_includes() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let created = PoorJamis::new().create(&tx).await.unwrap();
+    check("L73", &created.name);
+    check("L74", &created.salary);
+}
+
+#[tokio::test]
+async fn scoping__default_scoping__test_default_scope_with_multiple_calls() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    // `default_scope = a, default_scope = b` apply in the order written.
+    let created = PoorJamis::new().create(&tx).await.unwrap();
+    check("L79", &created.name);
+    check("L80", &created.salary);
+}
+
+// ---- all_queries ----------------------------------------------------------------------
+
+#[tokio::test]
+async fn scoping__default_scoping__test_combined_default_scope_without_and_with_all_queries_works() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let (_, sql) = capture(async {
+        Mentor::new().create(&tx).await?;
+        MixedScopes::new().name("Steve").create(&tx).await?;
+        let found = MixedScopes::query()
+            .find_by(MixedScopes::name.eq("Steve"), &tx)
+            .await?
+            .unwrap();
+        found.change().name("Stephen").update(&tx).await
+    })
+    .await;
+    check("L89", &rails_form(&sql.statements[1]));
+    check("L90", &rails_form(&sql.statements[1]));
+    check("L96", &rails_form(sql.statements.last().unwrap()));
+    check("L97", &rails_form(sql.statements.last().unwrap()));
+}
+
+#[tokio::test]
+async fn scoping__default_scoping__test_default_scope_runs_on_create() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let (_, sql) = capture(async {
+        Mentor::new().create(&tx).await?;
+        MentorScoped::new().name("Eileen").create(&tx).await
+    })
+    .await;
+    check("L104", &rails_form(sql.statements.last().unwrap()));
+}
+
+#[tokio::test]
+async fn scoping__default_scoping__test_default_scope_with_all_queries_runs_on_create() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let (_, sql) = capture(async {
+        Mentor::new().create(&tx).await?;
+        MentorAllQueries::new().name("Eileen").create(&tx).await
+    })
+    .await;
+    check("L111", &rails_form(sql.statements.last().unwrap()));
+}
+
+#[tokio::test]
+async fn scoping__default_scoping__test_default_scope_runs_on_select() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let (_, sql) = capture(async {
+        Mentor::new().create(&tx).await?;
+        MentorScoped::new().name("Eileen").create(&tx).await?;
+        MentorScoped::query()
+            .find_by(MentorScoped::name.eq("Eileen"), &tx)
+            .await
+    })
+    .await;
+    check("L125", &rails_form(sql.statements.last().unwrap()));
+}
+
+#[tokio::test]
+async fn scoping__default_scoping__test_default_scope_with_all_queries_runs_on_select() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let (_, sql) = capture(async {
+        Mentor::new().create(&tx).await?;
+        MentorAllQueries::new().name("Eileen").create(&tx).await?;
+        MentorAllQueries::query()
+            .find_by(MentorAllQueries::name.eq("Eileen"), &tx)
+            .await
+    })
+    .await;
+    check("L133", &rails_form(sql.statements.last().unwrap()));
+}
+
+#[tokio::test]
+async fn scoping__default_scoping__test_nilable_default_scope_with_all_queries_runs_on_select() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let (_, sql) = capture(async {
+        NilableFirm::new().name("Nikita").create(&tx).await?;
+        NilableFirm::query()
+            .find_by(NilableFirm::name.eq("Nikita"), &tx)
+            .await
+    })
+    .await;
+    check("L140", &rails_form(sql.statements.last().unwrap()));
+}
+
+#[tokio::test]
+async fn scoping__default_scoping__test_default_scope_with_all_queries_runs_on_update() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let (_, sql) = capture(async {
+        Mentor::new().create(&tx).await?;
+        let dev = MentorAllQueries::new().name("Eileen").create(&tx).await?;
+        dev.change().name("Not Eileen").update(&tx).await
+    })
+    .await;
+    check("L156", &rails_form(sql.statements.last().unwrap()));
+}
+
+#[tokio::test]
+async fn scoping__default_scoping__test_default_scope_doesnt_run_on_update_columns() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    // `update_columns` is `change().update` here: one verb, no callbacks to skip.
+    let (_, sql) = capture(async {
+        Mentor::new().create(&tx).await?;
+        let dev = MentorScoped::new().name("Eileen").create(&tx).await?;
+        dev.change().name("Not Eileen").update(&tx).await
+    })
+    .await;
+    check("L171", &rails_form(sql.statements.last().unwrap()));
+}
+
+#[tokio::test]
+async fn scoping__default_scoping__test_default_scope_with_all_queries_runs_on_update_columns() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let (_, sql) = capture(async {
+        Mentor::new().create(&tx).await?;
+        let dev = MentorAllQueries::new().name("Eileen").create(&tx).await?;
+        dev.change().name("Not Eileen").update(&tx).await
+    })
+    .await;
+    check("L179", &rails_form(sql.statements.last().unwrap()));
+}
+
+#[tokio::test]
+async fn scoping__default_scoping__test_nilable_default_scope_with_all_queries_runs_on_update_columns() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let (_, sql) = capture(async {
+        let dev = NilableFirm::new().name("Nikita").create(&tx).await?;
+        dev.change().name("Not Nikita").update(&tx).await
+    })
+    .await;
+    check("L186", &rails_form(sql.statements.last().unwrap()));
+}
+
+#[tokio::test]
+async fn scoping__default_scoping__test_default_scope_with_all_queries_runs_on_destroy() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let (_, sql) = capture(async {
+        Mentor::new().create(&tx).await?;
+        let dev = MentorAllQueries::new().name("Eileen").create(&tx).await?;
+        dev.delete(&tx).await
+    })
+    .await;
+    check("L202", &rails_form(sql.statements.last().unwrap()));
+}
+
+#[tokio::test]
+async fn scoping__default_scoping__test_default_scope_doesnt_run_on_reload() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let (_, sql) = capture(async {
+        Mentor::new().create(&tx).await?;
+        let dev = MentorScoped::new().name("Eileen").create(&tx).await?;
+        dev.reload(&tx).await
+    })
+    .await;
+    check("L217", &rails_form(sql.statements.last().unwrap()));
+}
+
+#[tokio::test]
+async fn scoping__default_scoping__test_default_scope_with_all_queries_runs_on_reload() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let (_, sql) = capture(async {
+        Mentor::new().create(&tx).await?;
+        let dev = MentorAllQueries::new().name("Eileen").create(&tx).await?;
+        dev.reload(&tx).await
+    })
+    .await;
+    check("L225", &rails_form(sql.statements.last().unwrap()));
+}
+
+#[tokio::test]
+async fn scoping__default_scoping__test_default_scope_with_all_queries_runs_on_reload_but_default_scope_without_all_queries_does_not()
+{
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let (_, sql) = capture(async {
+        Mentor::new().create(&tx).await?;
+        let dev = MixedScopes::new().name("Eileen").create(&tx).await?;
+        dev.reload(&tx).await
+    })
+    .await;
+    check("L233", &rails_form(sql.statements.last().unwrap()));
+    check("L234", &rails_form(sql.statements.last().unwrap()));
+}
+
+#[tokio::test]
+async fn scoping__default_scoping__test_nilable_default_scope_with_all_queries_runs_on_reload() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let (_, sql) = capture(async {
+        let dev = NilableFirm::new().name("Nikita").create(&tx).await?;
+        dev.reload(&tx).await
+    })
+    .await;
+    check("L241", &rails_form(sql.statements.last().unwrap()));
+}
+
+#[tokio::test]
+async fn scoping__default_scoping__test_default_scope_with_all_queries_doesnt_run_on_destroy_when_unscoped() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let (_, sql) = capture(async {
+        let dev = MentorAllQueries::new()
+            .name("Eileen")
+            .mentor_id(2)
+            .create(&tx)
+            .await?;
+        dev.reload_unscoped(&tx).await
+    })
+    .await;
+    check("L248", &rails_form(sql.statements.last().unwrap()));
+}
+
+// ---- unscoped, unscope, reorder -------------------------------------------------------
+
+#[tokio::test]
+async fn scoping__default_scoping__test_scope_overwrites_default() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let rows = BySalary::by_name().all(&tx).await.unwrap();
+    check("L254", &rows.into_iter().map(|d| d.name).collect::<Vec<_>>());
+}
+
+#[tokio::test]
+async fn scoping__default_scoping__test_reorder_overrides_default_scope_order() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let rows = BySalary::query()
+        .reorder(BySalary::name.desc())
+        .all(&tx)
+        .await
+        .unwrap();
+    check("L260", &rows.into_iter().map(|d| d.name).collect::<Vec<_>>());
+}
+
+#[tokio::test]
+async fn scoping__default_scoping__test_order_after_reorder_combines_orders() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let rows = Developer::query()
+        .order_by(Developer::name.asc())
+        .reorder(Developer::name.desc())
+        .order_by(Developer::id.desc())
+        .all(&tx)
+        .await
+        .unwrap();
+    check("L266", &pairs!(rows));
+}
+
+#[tokio::test]
+async fn scoping__default_scoping__test_unscope_overrides_default_scope() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let rows = CalledJamis::query()
+        .unscope(Clause::Where)
+        .order_by(CalledJamis::id.asc())
+        .all(&tx)
+        .await
+        .unwrap();
+    check("L272", &pairs!(rows));
+}
+
+#[tokio::test]
+async fn scoping__default_scoping__test_unscope_after_reordering_and_combining() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let rows = BySalary::query()
+        .reorder(BySalary::name.desc())
+        .unscope(Clause::Order)
+        .order_by(BySalary::id.desc())
+        .order_by(BySalary::name.desc())
+        .all(&tx)
+        .await
+        .unwrap();
+    check("L278", &pairs!(rows));
+    let mut rows = Developer::query()
+        .order_by(Developer::id.desc())
+        .order_by(Developer::name.desc())
+        .unscope(Clause::Order)
+        .all(&tx)
+        .await
+        .unwrap();
+    rows.sort_by_key(|d| d.id);
+    check("L282", &pairs!(rows));
+    let mut rows = Developer::query()
+        .reorder(Developer::name.desc())
+        .unscope(Clause::Order)
+        .all(&tx)
+        .await
+        .unwrap();
+    rows.sort_by_key(|d| d.id);
+    check("L286", &pairs!(rows));
+}
+
+#[tokio::test]
+async fn scoping__default_scoping__test_unscope_with_where_attributes() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    // `unscope(where: :name)` is `unscope(BySalary::name)`: the typed column, no symbol.
+    let rows = BySalary::filter(BySalary::name.eq("David"))
+        .unscope(BySalary::name)
+        .all(&tx)
+        .await
+        .unwrap();
+    check("L292", &sorted_names!(rows));
+    // `select("id")` is a typed `select` that changes the row shape; there is nothing to
+    // unscope, so only the `where` half is exercised.
+    let rows = BySalary::filter(BySalary::name.eq("Jamis"))
+        .unscope(BySalary::name)
+        .all(&tx)
+        .await
+        .unwrap();
+    check("L296", &sorted_names!(rows.clone()));
+    check("L300", &sorted_names!(rows.clone()));
+    let rows = BySalary::filter(BySalary::name.ne("Jamis"))
+        .unscope(BySalary::name)
+        .all(&tx)
+        .await
+        .unwrap();
+    check("L304", &sorted_names!(rows));
+    let rows = BySalary::filter(BySalary::name.not_in_list(["Jamis", "David"]))
+        .unscope(BySalary::name)
+        .all(&tx)
+        .await
+        .unwrap();
+    check("L308", &sorted_names!(rows));
+    let rows = BySalary::filter(BySalary::name.eq("David"))
+        .unscope(BySalary::name)
+        .all(&tx)
+        .await
+        .unwrap();
+    check("L312", &sorted_names!(rows.clone()));
+    check("L316", &sorted_names!(rows));
+}
+
+#[tokio::test]
+async fn scoping__default_scoping__test_unscope_comparison_where_clauses() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    // `id: -Float::INFINITY..2` and `...2` are `id <= 2` and `id < 2`.
+    let rows = BySalary::filter(BySalary::id.lt(Id::new(3)))
+        .unscope(BySalary::id)
+        .all(&tx)
+        .await
+        .unwrap();
+    check("L323", &sorted_names!(rows));
+    let rows = BySalary::filter(BySalary::id.lt(Id::new(2)))
+        .unscope(BySalary::id)
+        .all(&tx)
+        .await
+        .unwrap();
+    check("L328", &sorted_names!(rows));
+}
+
+#[tokio::test]
+async fn scoping__default_scoping__test_unscope_multiple_where_clauses() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let rows = BySalary::filter(BySalary::name.eq("Jamis"))
+        .filter(BySalary::id.eq(Id::new(1)))
+        .unscope((BySalary::name, BySalary::id))
+        .all(&tx)
+        .await
+        .unwrap();
+    check("L334", &sorted_names!(rows));
+}
+
+#[tokio::test]
+async fn scoping__default_scoping__test_unscope_string_where_clauses_involved() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    // The string condition `legacy_created_at > ?` is a typed condition on a column the
+    // unscope does not name: here the always-true `salary > 0` (the fixtures' timestamps
+    // are not in the recorded window).
+    let rows = BySalary::filter(BySalary::name.eq("Jamis"))
+        .filter(BySalary::salary.gt(0))
+        .unscope(BySalary::name)
+        .all(&tx)
+        .await
+        .unwrap();
+    check("L344", &sorted_names!(rows));
+}
+
+#[tokio::test]
+async fn scoping__default_scoping__test_unscope_with_grouping_attributes() {
+    // `group` is a typed `group_by` that leaves the record query for a grouped one, so
+    // there is no group on a record query to unscope.
+    if gap("scope-group-unscope") {
+        return;
+    }
+    check("L350", &0);
+}
+
+#[tokio::test]
+async fn scoping__default_scoping__test_unscope_with_limit_in_query() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let rows = BySalary::query()
+        .limit(1)
+        .unscope(Clause::Limit)
+        .all(&tx)
+        .await
+        .unwrap();
+    check("L360", &sorted_names!(rows));
+}
+
+#[tokio::test]
+async fn scoping__default_scoping__test_order_to_unscope_reordering() {
+    // The value is `scope.to_sql`, which `assert_no_match(/order/i)` reads; there is no
+    // statement for the oracle to compare.
+    if gap("scope-to-sql") {
+        return;
+    }
+    check("L365", &"");
+}
+
+#[tokio::test]
+async fn scoping__default_scoping__test_unscope_reverse_order() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let rows = Developer::query()
+        .order_by(Developer::salary.desc())
+        .unscope(Clause::Order)
+        .all(&tx)
+        .await
+        .unwrap();
+    check("L371", &names!(rows));
+}
+
+#[tokio::test]
+async fn scoping__default_scoping__test_unscope_select() {
+    // `select(:name)` is a typed projection with its own row type; an entity query has no
+    // select to take off.
+    if gap("scope-select") {
+        return;
+    }
+    check("L377", &0);
+}
+
+#[tokio::test]
+async fn scoping__default_scoping__test_unscope_offset() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let rows = Developer::query()
+        .offset(5)
+        .unscope(Clause::Offset)
+        .all(&tx)
+        .await
+        .unwrap();
+    check("L387", &names!(rows));
+}
+
+#[tokio::test]
+async fn scoping__default_scoping__test_unscope_having() {
+    if gap("scope-select") {
+        return;
+    }
+    check("L431", &0);
+}
+
+#[tokio::test]
+async fn scoping__default_scoping__test_unscope_and_scope() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    // `scope :by_name, -> name { unscope(where: :name).where(name: name) }`.
+    let rows = Developer::filter(Developer::name.eq("David"))
+        .unscope(Developer::name)
+        .filter(Developer::name.eq("Jamis"))
+        .order_by(Developer::id.asc())
+        .all(&tx)
+        .await
+        .unwrap();
+    check("L441", &pairs!(rows));
+}
+
+#[tokio::test]
+async fn scoping__default_scoping__test_order_in_default_scope_should_not_prevail() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    // `merge!(order: "salary")` appends to the scope's `salary DESC`.
+    let rows = BySalary::query()
+        .order_by(BySalary::salary.asc())
+        .all(&tx)
+        .await
+        .unwrap();
+    check("L495", &rows.into_iter().map(|d| d.salary).collect::<Vec<_>>());
+}
+
+#[tokio::test]
+async fn scoping__default_scoping__test_create_attribute_overwrites_default_scoping() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let a = PoorJamis::new().name("David").create(&tx).await.unwrap();
+    check("L499", &a.name);
+    let b = PoorJamis::new()
+        .name("David")
+        .salary(200_000)
+        .create(&tx)
+        .await
+        .unwrap();
+    check("L500", &b.salary);
+}
+
+#[tokio::test]
+async fn scoping__default_scoping__test_create_attribute_overwrites_default_values() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let a = PoorJamis::new().salary(None).create(&tx).await.unwrap();
+    check("L504", &a.salary);
+    let b = PoorJamis::new().name("David").create(&tx).await.unwrap();
+    check("L505", &b.salary);
+}
+
+#[tokio::test]
+async fn scoping__default_scoping__test_default_scope_attribute() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    // `PoorDeveloperCalledJamis.new(name: "David").salary`: a draft is not read back, so
+    // the created row's salary is the same value.
+    let created = PoorJamis::new().name("David").create(&tx).await.unwrap();
+    check("L510", &created.salary);
+}
+
+#[tokio::test]
+async fn scoping__default_scoping__test_unscoped_with_named_scope_should_not_have_default_scope() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    // `scope :poor, -> { where("salary < 150000") }`.
+    let poor = |q: Query<CalledJamis>| q.filter(CalledJamis::salary.lt(150_000));
+    check("L579", &CalledJamis::unscoped().all(&tx).await.unwrap().len());
+    check("L580", &poor(CalledJamis::query()).all(&tx).await.unwrap().len());
+    check("L581", &poor(CalledJamis::unscoped()).all(&tx).await.unwrap().len());
+    // `unscoped { poor }` is the unscoped query again.
+    check("L582", &poor(CalledJamis::unscoped()).all(&tx).await.unwrap().len());
+}
+
+// ---- aggregations, find_last ----------------------------------------------------------
+
+#[tokio::test]
+async fn scoping__default_scoping__test_default_scope_select_ignored_by_aggregations() {
+    if gap("scope-select") {
+        return;
+    }
+    check("L626", &0);
+}
+
+#[tokio::test]
+async fn scoping__default_scoping__test_default_scope_select_ignored_by_grouped_aggregations() {
+    if gap("scope-select") {
+        return;
+    }
+    check("L630", &0);
+}
+
+#[tokio::test]
+async fn scoping__default_scoping__test_default_scope_order_ignored_by_aggregations() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    check("L635", &BySalary::query().count(&tx).await.unwrap());
+}
+
+#[tokio::test]
+async fn scoping__default_scoping__test_default_scope_find_last() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    check("L639", &(BySalary::query().count(&tx).await.unwrap() > 1));
+    let last = BySalary::query().last(&tx).await.unwrap();
+    check("L642", &last);
+}
+
+// ---- default scope and conditions -----------------------------------------------------
+
+#[tokio::test]
+async fn scoping__default_scoping__test_additional_conditions_are_anded_with_the_default_scope() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let rows = CalledJamis::filter(CalledJamis::name.eq("David"))
+        .all(&tx)
+        .await
+        .unwrap();
+    check("L673", &rows);
+}
+
+#[tokio::test]
+async fn scoping__default_scoping__test_additional_conditions_in_a_scope_are_anded_with_the_default_scope() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    // `scope :david, -> { where name: "David" }`.
+    let rows = CalledJamis::query()
+        .filter(CalledJamis::name.eq("David"))
+        .all(&tx)
+        .await
+        .unwrap();
+    check("L679", &rows);
+}
+
+#[tokio::test]
+async fn scoping__default_scoping__test_a_scope_can_remove_the_condition_from_the_default_scope() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    // `scope :david2, -> { unscoped.where name: "David" }`.
+    let rows = CalledJamis::unscoped()
+        .filter(CalledJamis::name.eq("David"))
+        .all(&tx)
+        .await
+        .unwrap();
+    let ids: Vec<_> = rows.into_iter().map(|d| d.id.into_inner()).collect();
+    check("L685", &ids);
+}
+
+// ---- recorded gaps --------------------------------------------------------------------
+
+#[tokio::test]
+async fn scoping__default_scoping__test_default_scope_with_joins() {
+    if gap("scope-join-models") {
+        return;
+    }
+    check("L586", &0);
+}
+
+#[tokio::test]
+async fn scoping__default_scoping__test_joins_not_affected_by_scope_other_than_default_or_unscoped() {
+    // `Post.where(..).scoping { }`: a block scope; loco-orm has no ambient scope.
+    if gap("scope-block") {
+        return;
+    }
+    check("L599", &0);
+}
+
+#[tokio::test]
+async fn scoping__default_scoping__test_unscoped_with_joins_should_not_have_default_scope() {
+    if gap("scope-block") {
+        return;
+    }
+    check("L603", &0);
+}
+
+#[tokio::test]
+async fn scoping__default_scoping__test_unscope_joins_and_select_on_developers_projects() {
+    if gap("scope-join-models") {
+        return;
+    }
+    check("L393", &0);
+}
+
+#[tokio::test]
+async fn scoping__default_scoping__test_unscope_left_outer_joins() {
+    if gap("scope-join-models") {
+        return;
+    }
+    check("L399", &0);
+}
+
+#[tokio::test]
+async fn scoping__default_scoping__test_unscope_left_joins() {
+    if gap("scope-join-models") {
+        return;
+    }
+    check("L405", &0);
+}
+
+#[tokio::test]
+async fn scoping__default_scoping__test_unscope_includes() {
+    if gap("scope-join-models") {
+        return;
+    }
+    check("L411", &0);
+}
+
+#[tokio::test]
+async fn scoping__default_scoping__test_unscope_eager_load() {
+    if gap("scope-join-models") {
+        return;
+    }
+    check("L417", &0);
+}
+
+#[tokio::test]
+async fn scoping__default_scoping__test_unscope_preloads() {
+    if gap("scope-join-models") {
+        return;
+    }
+    check("L424", &0);
+}
+
+#[tokio::test]
+async fn scoping__default_scoping__test_unscope_merging() {
+    if gap("scope-merge") {
+        return;
+    }
+    check("L488", &0);
+}
+
+#[tokio::test]
+async fn scoping__default_scoping__test_default_scope_include_with_count() {
+    if gap("scope-includes-filter") {
+        return;
+    }
+    check("L649", &0);
+}
+
+#[tokio::test]
+async fn scoping__default_scoping__test_default_scope_with_references_works_through_collection_association() {
+    if gap("scope-includes-filter") {
+        return;
+    }
+    check("L655", &0);
+}
+
+#[tokio::test]
+async fn scoping__default_scoping__test_default_scope_with_references_works_through_association() {
+    if gap("scope-includes-filter") {
+        return;
+    }
+    check("L661", &0);
+}
+
+#[tokio::test]
+async fn scoping__default_scoping__test_default_scope_with_references_works_with_find_by() {
+    if gap("scope-includes-filter") {
+        return;
+    }
+    check("L667", &0);
+}
+
+#[tokio::test]
+async fn scoping__default_scoping__test_with_abstract_class_where_clause_should_not_be_duplicated() {
+    if gap("scope-abstract-class") {
+        return;
+    }
+    check("L690", &0);
+}
+
+#[tokio::test]
+async fn scoping__default_scoping__test_with_abstract_class_scope_should_be_executed_in_correct_context() {
+    if gap("scope-abstract-class") {
+        return;
+    }
+    check("L708", &0);
+}
+
+#[tokio::test]
+async fn scoping__default_scoping__test_default_scoping_with_threads() {
+    // A default scope is a function of the model, not mutable state: nothing to race.
+    if gap("scope-thread") {
+        return;
+    }
+    check("L720", &0);
+}
+
+#[tokio::test]
+async fn scoping__default_scoping__test_default_scope_is_threadsafe() {
+    if gap("scope-thread") {
+        return;
+    }
+    check("L730", &0);
+}

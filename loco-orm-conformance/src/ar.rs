@@ -366,6 +366,8 @@ pub mod assoc {
     /// Unit F3: the eager-load fixture models (`src/ar/assoc/f3.rs`).
     pub mod f3;
     pub mod p1;
+    /// Unit D1: the default-scope models (`src/ar/assoc/d1.rs`).
+    pub mod d1;
 
     /// `Company` with the associations of `Firm` / `DependentFirm` (`company.rb`).
     ///

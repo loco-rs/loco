@@ -76,7 +76,7 @@ mod result {}
 /// `sanitize_test.rb`: 22 manifest rows, 1 `port`.
 mod sanitize {}
 /// `scoping/default_scoping_test.rb`: 96 manifest rows, 1 `port`.
-mod scoping__default_scoping {}
+mod scoping__default_scoping;
 /// `scoping/named_scoping_test.rb`: 73 manifest rows, 43 `port`.
 mod scoping__named_scoping {}
 /// `scoping/relation_scoping_test.rb`: 64 manifest rows, 7 `port`.
