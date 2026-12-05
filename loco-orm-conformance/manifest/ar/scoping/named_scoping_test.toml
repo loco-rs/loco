@@ -377,8 +377,8 @@ area = "querying"
 ruby = "test_should_build_on_top_of_scope"
 class = "NamedScopingTest"
 kind = "def"
-status = "deferred(create-with)"
-decision = "D61"
+status = "port"
+decision = "D123"
 tags = ["was:na(R11)"]
 
 [[test]]
@@ -388,8 +388,8 @@ area = "querying"
 ruby = "test_should_build_new_on_top_of_scope"
 class = "NamedScopingTest"
 kind = "def"
-status = "deferred(create-with)"
-decision = "D61"
+status = "port"
+decision = "D123"
 tags = ["was:na(R11)"]
 
 [[test]]
@@ -399,8 +399,8 @@ area = "querying"
 ruby = "test_should_create_on_top_of_scope"
 class = "NamedScopingTest"
 kind = "def"
-status = "deferred(create-with)"
-decision = "D61"
+status = "port"
+decision = "D123"
 tags = ["was:na(R11)"]
 
 [[test]]
@@ -410,7 +410,8 @@ area = "querying"
 ruby = "test_should_create_with_bang_on_top_of_scope"
 class = "NamedScopingTest"
 kind = "def"
-status = "deferred(create-with)"
+status = "port"
+decision = "D123"
 tags = ["spec-gap:12.7"]
 
 [[test]]
@@ -420,8 +421,8 @@ area = "querying"
 ruby = "test_should_build_on_top_of_chained_scopes"
 class = "NamedScopingTest"
 kind = "def"
-status = "deferred(create-with)"
-decision = "D61"
+status = "port"
+decision = "D123"
 tags = ["was:na(R11)"]
 
 [[test]]
@@ -518,8 +519,8 @@ area = "querying"
 ruby = "test_chaining_applies_last_conditions_when_creating"
 class = "NamedScopingTest"
 kind = "def"
-status = "deferred(create-with)"
-decision = "D61"
+status = "port"
+decision = "D123"
 tags = ["was:na(R11)"]
 
 [[test]]

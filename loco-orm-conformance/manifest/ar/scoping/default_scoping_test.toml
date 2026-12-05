@@ -715,8 +715,8 @@ area = "querying"
 ruby = "test_where_attribute"
 class = "DefaultScopingTest"
 kind = "def"
-status = "deferred(create-with)"
-decision = "D61"
+status = "port"
+decision = "D123"
 tags = ["was:na(R11)", "t1e:was:deferred(default-scope)"]
 
 [[test]]
@@ -726,7 +726,8 @@ area = "querying"
 ruby = "test_where_attribute_merge"
 class = "DefaultScopingTest"
 kind = "def"
-status = "deferred(create-with)"
+status = "port"
+decision = "D123"
 tags = ["spec-gap:12.7"]
 
 [[test]]
@@ -746,7 +747,8 @@ area = "querying"
 ruby = "test_create_with_merge"
 class = "DefaultScopingTest"
 kind = "def"
-status = "deferred(create-with)"
+status = "port"
+decision = "D123"
 tags = ["spec-gap:12.7"]
 
 [[test]]
@@ -756,7 +758,8 @@ area = "querying"
 ruby = "test_create_with_using_both_string_and_symbol"
 class = "DefaultScopingTest"
 kind = "def"
-status = "deferred(create-with)"
+status = "port"
+decision = "D123"
 tags = ["spec-gap:12.7"]
 
 [[test]]
@@ -766,7 +769,8 @@ area = "querying"
 ruby = "test_create_with_reset"
 class = "DefaultScopingTest"
 kind = "def"
-status = "deferred(create-with)"
+status = "port"
+decision = "D123"
 tags = ["spec-gap:12.7"]
 
 [[test]]
@@ -776,7 +780,8 @@ area = "querying"
 ruby = "test_create_with_takes_precedence_over_where"
 class = "DefaultScopingTest"
 kind = "def"
-status = "deferred(create-with)"
+status = "port"
+decision = "D123"
 tags = ["spec-gap:12.7"]
 
 [[test]]
@@ -797,7 +802,8 @@ area = "querying"
 ruby = "test_create_with_empty_hash_will_not_reset"
 class = "DefaultScopingTest"
 kind = "def"
-status = "deferred(create-with)"
+status = "port"
+decision = "D123"
 tags = ["spec-gap:12.7"]
 
 [[test]]
