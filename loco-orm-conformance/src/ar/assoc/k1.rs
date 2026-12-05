@@ -225,3 +225,30 @@ pub struct Toy {
     pub updated_at: NaiveDateTime,
 }
 crate::ser_model!(Toy);
+
+/// `OrderedTag` (`tag.rb`): `has_many :ordered_taggings, -> { order("taggings.id DESC") }`,
+/// `has_many :tagged_posts, through: :ordered_taggings, source: :taggable, source_type: "Post"`.
+#[model(table = "tags")]
+#[has_many(ordered_taggings: PostTagging, foreign_key = tag_id, scope = |q| q.order_by(PostTagging::id.desc()))]
+#[has_many(tagged_posts: Post, through = ordered_taggings, source = taggable, source_type = Post)]
+pub struct OrderedTag {
+    pub id: Id<OrderedTag>,
+    pub name: Option<String>,
+    #[column(default)]
+    pub taggings_count: Option<i32>,
+}
+crate::ser_model!(OrderedTag);
+
+/// `Tagging` seen from a `Post`: `belongs_to :taggable, polymorphic: true` closed over `Post`.
+#[model(table = "taggings")]
+pub struct PostTagging {
+    pub id: Id<PostTagging>,
+    pub tag_id: Option<Id<OrderedTag>>,
+    pub super_tag_id: Option<i32>,
+    #[morph_to(Post)]
+    pub taggable: PostTaggable,
+    pub comment: Option<String>,
+    #[column(name = "type")]
+    pub type_: Option<String>,
+}
+crate::ser_model!(PostTagging);

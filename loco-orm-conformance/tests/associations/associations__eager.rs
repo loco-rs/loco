@@ -6,10 +6,12 @@
 //! `.filter(..)`. STI is not provided (R05), so rows over `SpecialPost` / `StiPost` / `Client`
 //! compare plain `posts` / `companies` rows. Rails' `loaded?` and `association(:x)` have no
 //! counterpart: a loaded accessor is a compile-time guarantee (R01).
-use crate::common::gap;
+use crate::common::{gap, relation};
 use loco_orm_conformance::ar::assoc::f3::{
     AddressedAuthor, AuthorAddress, AuthorFavorite, Citation, Client as F3Client, Person as F3Person,
 };
+use loco_orm_conformance::ar::assoc::h1 as h;
+use loco_orm_conformance::ar::assoc::k1 as k;
 use loco_orm_conformance::ar::assoc::t1::hmt::Pet;
 use loco_orm_conformance::ar::assoc::{Author, Client, Comment, Company, Post};
 use loco_orm_conformance::prelude::*;
@@ -797,10 +799,10 @@ async fn associations__eager__test_eager_count_performed_on_a_has_many_associati
 
 #[tokio::test]
 async fn associations__eager__test_eager_count_performed_on_a_has_many_through_association_with_multi_table_conditional() {
-    // Rails L746: association-scope
-    if gap("association-scope") {
-        return;
-    }
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let michael = k::Person::find(1, &tx).await.unwrap();
+    check("L749", &michael.related(k::Person::posts_with_no_comments).count(&tx).await);
 }
 
 #[tokio::test]
@@ -829,26 +831,57 @@ async fn associations__eager__test_eager_with_has_one_dependent_does_not_destroy
 
 #[tokio::test]
 async fn associations__eager__test_eager_with_multi_table_conditional_properly_counts_the_records_when_using_size() {
-    // Rails L858: association-scope
-    if gap("association-scope") {
-        return;
+    // `has_many :posts_with_no_comments, -> { where("comments.id" => nil).includes(:comments) }`.
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let david = k::Author::find(1, &tx).await.unwrap();
+    check("L861", &david.related(k::Author::posts_with_no_comments).count(&tx).await);
+    let mut rows = david.related(k::Author::posts_with_no_comments).all(&tx).await;
+    if let Ok(rows) = rows.as_mut() {
+        rows.sort_by_key(|p| p.id);
     }
+    check("L862", &relation("Post", &rows));
 }
 
 #[tokio::test]
 async fn associations__eager__test_eager_has_many_through_with_order() {
-    // Rails L894: association-scope
-    if gap("association-scope") {
-        return;
+    // `OrderedTag`: `ordered_taggings` is `-> { order("taggings.id DESC") }`; the posts read
+    // through it come in that order, preloaded or not.
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let tag = k::OrderedTag::new().name("Foo").create(&tx).await.unwrap();
+    let post1 = k::Post::new().title("Beaches").body("I like beaches!").create(&tx).await.unwrap();
+    let post2 = k::Post::new().title("Pools").body("I like pools!").create(&tx).await.unwrap();
+    for post in [&post1, &post2] {
+        k::PostTagging::new().tag_id(tag.id).taggable(k::PostTaggable::Post(post.id)).create(&tx).await.unwrap();
     }
+    let with = k::OrderedTag::query().with(k::OrderedTag::tagged_posts).filter(k::OrderedTag::id.eq(tag.id)).first(&tx).await.unwrap().unwrap();
+    let titles: Vec<&str> = with.tagged_posts().iter().map(|p| p.title.as_str()).collect();
+    check("L903", &titles);
 }
 
 #[tokio::test]
 async fn associations__eager__test_eager_has_many_through_multiple_with_order() {
-    // Rails L906: association-scope
-    if gap("association-scope") {
-        return;
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let tag1 = k::OrderedTag::new().name("Bar").create(&tx).await.unwrap();
+    let tag2 = k::OrderedTag::new().name("Foo").create(&tx).await.unwrap();
+    let post1 = k::Post::new().title("Beaches").body("I like beaches!").create(&tx).await.unwrap();
+    let post2 = k::Post::new().title("Pools").body("I like pools!").create(&tx).await.unwrap();
+    for (tag, post) in [(&tag1, &post1), (&tag1, &post2), (&tag2, &post2), (&tag2, &post1)] {
+        k::PostTagging::new().tag_id(tag.id).taggable(k::PostTaggable::Post(post.id)).create(&tx).await.unwrap();
     }
+    let tags = k::OrderedTag::query()
+        .with(k::OrderedTag::tagged_posts)
+        .filter(k::OrderedTag::id.in_list([tag1.id, tag2.id]))
+        .order_by(k::OrderedTag::id)
+        .all(&tx)
+        .await
+        .unwrap();
+    let first: Vec<&str> = tags[0].tagged_posts().iter().map(|p| p.title.as_str()).collect();
+    let last: Vec<&str> = tags[1].tagged_posts().iter().map(|p| p.title.as_str()).collect();
+    check("L922", &first);
+    check("L923", &last);
 }
 
 #[tokio::test]
@@ -935,10 +968,19 @@ async fn associations__eager__test_preconfigured_includes_with_has_many() {
 
 #[tokio::test]
 async fn associations__eager__test_count_with_include() {
-    // Rails L1143: association-scope
-    if gap("association-scope") {
-        return;
-    }
+    // `posts_with_comments.where("length(comments.body) > 15").references(:comments).count`: the
+    // posts of the author joined to their comments, counted once each.
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let david = k::Author::find(1, &tx).await.unwrap();
+    let n = david
+        .related(k::Author::posts)
+        .join(k::Post::comments)
+        .filter(length(k::Comment::body).gt(15))
+        .distinct()
+        .count(&tx)
+        .await;
+    check("L1144", &n);
 }
 
 #[tokio::test]
@@ -1093,10 +1135,13 @@ async fn associations__eager__test_preloading_through_empty_belongs_to() {
 
 #[tokio::test]
 async fn associations__eager__test_preloading_has_many_through_with_distinct() {
-    // Rails L1323: association-scope
-    if gap("association-scope") {
-        return;
-    }
+    // `has_many :unique_categorized_posts, -> { distinct }, through: :categorizations`.
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let mary = k::Author::query().with(k::Author::unique_categorized_posts).filter(k::Author::id.eq(Id::new(2))).first(&tx).await.unwrap().unwrap();
+    check("L1325", &mary.unique_categorized_posts().len());
+    let ids: Vec<_> = mary.unique_categorized_posts().iter().map(|p| p.id).collect();
+    check("L1326", &ids.len());
 }
 
 #[tokio::test]
@@ -1125,10 +1170,13 @@ async fn associations__eager__test_eager_load_multiple_associations_with_referen
 
 #[tokio::test]
 async fn associations__eager__test_preloading_has_many_through_with_custom_scope() {
-    // Rails L1392: association-scope
-    if gap("association-scope") {
-        return;
-    }
+    // `has_and_belongs_to_many :developers_named_david_with_hash_conditions, -> { where(name:
+    // "David").distinct }` (the scope of H1's `developers_named_david`).
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let project = h::Project::query().with(h::Project::developers_named_david).filter(h::Project::id.eq(Id::new(1))).first(&tx).await.unwrap().unwrap();
+    let rows: loco_orm::Result<Vec<h::Developer>> = Ok(project.developers_named_david().to_vec());
+    check("L1394", &relation("Developer", &rows));
 }
 
 #[tokio::test]
