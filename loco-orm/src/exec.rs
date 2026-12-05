@@ -210,6 +210,7 @@ type Callback = Box<dyn FnOnce() + Send>;
 #[doc(hidden)]
 #[derive(Default)]
 pub struct Deferred {
+    before_commit: Option<Callback>,
     on_commit: Option<Callback>,
     on_rollback: Option<Callback>,
 }
@@ -221,8 +222,23 @@ impl Deferred {
         on_rollback: impl FnOnce() + Send + 'static,
     ) -> Self {
         Self {
+            before_commit: None,
             on_commit: Some(Box::new(on_commit)),
             on_rollback: Some(Box::new(on_rollback)),
+        }
+    }
+
+    /// What runs just before the `COMMIT` statement.
+    #[doc(hidden)]
+    #[must_use]
+    pub fn before(mut self, before_commit: impl FnOnce() + Send + 'static) -> Self {
+        self.before_commit = Some(Box::new(before_commit));
+        self
+    }
+
+    fn before_committing(&mut self) {
+        if let Some(f) = self.before_commit.take() {
+            f();
         }
     }
 
@@ -858,6 +874,7 @@ impl Transaction<'_> {
     /// Run `f` after a successful commit.
     pub fn after_commit<F: FnOnce() + Send + 'static>(&self, f: F) {
         self.core.defer(Deferred {
+            before_commit: None,
             on_commit: Some(Box::new(f)),
             on_rollback: None,
         });
@@ -866,6 +883,7 @@ impl Transaction<'_> {
     /// Run `f` after the transaction rolled back, or failed to commit.
     pub fn after_rollback<F: FnOnce() + Send + 'static>(&self, f: F) {
         self.core.defer(Deferred {
+            before_commit: None,
             on_commit: None,
             on_rollback: Some(Box::new(f)),
         });
@@ -910,7 +928,7 @@ impl Transaction<'_> {
             Ok(queued) => queued,
             Err(poisoned) => poisoned.into_inner(),
         };
-        let deferred = match deferred.into_inner() {
+        let mut deferred = match deferred.into_inner() {
             Ok(deferred) => deferred,
             Err(poisoned) => poisoned.into_inner(),
         };
@@ -922,6 +940,9 @@ impl Transaction<'_> {
                 sent = Err(e);
                 break;
             }
+        }
+        if sent.is_ok() {
+            deferred.iter_mut().for_each(Deferred::before_committing);
         }
         let outcome = match sent {
             Ok(()) => open.close("COMMIT", tx.commit()).await,
@@ -1053,6 +1074,7 @@ impl Savepoint<'_> {
     /// this savepoint, or one around it, rolls back.
     pub fn after_commit<F: FnOnce() + Send + 'static>(&self, f: F) {
         self.core.defer(Deferred {
+            before_commit: None,
             on_commit: Some(Box::new(f)),
             on_rollback: None,
         });
@@ -1061,6 +1083,7 @@ impl Savepoint<'_> {
     /// Run `f` when this savepoint, or the transaction around it, rolls back.
     pub fn after_rollback<F: FnOnce() + Send + 'static>(&self, f: F) {
         self.core.defer(Deferred {
+            before_commit: None,
             on_commit: None,
             on_rollback: Some(Box::new(f)),
         });

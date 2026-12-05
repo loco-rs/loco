@@ -469,10 +469,25 @@ where
             table: P::TABLE,
             sets,
             filter: Some(key_filter::<P>(&key)),
-            returning: Vec::new(),
+            returning: if P::HOOKED { column_names::<P>() } else { Vec::new() },
         };
-        db.__execute(crate::render::update(&ast, db.dialect())?)
-            .await?;
+        let statement = crate::render::update(&ast, db.dialect())?;
+        if !P::HOOKED {
+            db.__execute(statement).await?;
+            continue;
+        }
+        // A touched parent hears about it: its commit callbacks run, as for an update.
+        for row in db.__fetch(statement).await? {
+            let parent = P::__from_row(&row, 0)?;
+            let (committed, undone, before) = (parent.clone(), parent.clone(), parent);
+            db.__defer(
+                Deferred::new(
+                    move || committed.__after_commit(Op::Update),
+                    move || undone.__after_rollback(Op::Update),
+                )
+                .before(move || before.__before_commit(Op::Update)),
+            );
+        }
     }
     Ok(())
 }
@@ -803,11 +818,12 @@ async fn settle<M: Model, E: Executor>(
     }
     // Queued first: the statement has run, so a failing `after_write` still has the
     // write undone with the transaction and `after_rollback` reports it.
-    let (committed, undone) = (record.clone(), record.clone());
+    let (committed, undone, before) = (record.clone(), record.clone(), record.clone());
     db.__defer(Deferred::new(
         move || committed.__after_commit(op),
         move || undone.__after_rollback(op),
-    ));
+    )
+    .before(move || before.__before_commit(op)));
     if let Some(chain) = M::__chain() {
         match op {
             Op::Delete => chain.finish_destroy(record, pending)?,
@@ -1647,10 +1663,25 @@ where
     let rows = db
         .__fetch(crate::render::update(&ast, db.dialect())?)
         .await?;
-    match rows.first() {
-        None if M::LOCK_VERSION.is_some() => Err(stale(record)),
-        _ => decode_returned::<M>(&rows),
+    let stored = match rows.first() {
+        None if M::LOCK_VERSION.is_some() => return Err(stale(record)),
+        _ => decode_returned::<M>(&rows)?,
+    };
+    if M::HOOKED {
+        // `touch` runs no save callbacks, but the commit ones (as an update) and `after_touch`.
+        let (committed, undone, before) = (stored.clone(), stored.clone(), stored.clone());
+        db.__defer(
+            Deferred::new(
+                move || committed.__after_commit(Op::Update),
+                move || undone.__after_rollback(Op::Update),
+            )
+            .before(move || before.__before_commit(Op::Update)),
+        );
+        if let Some(chain) = M::__chain() {
+            chain.__touched(&stored)?;
+        }
     }
+    Ok(stored)
 }
 
 pub(crate) async fn delete_matching<M: Model, E: Executor>(

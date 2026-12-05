@@ -251,3 +251,115 @@ impl Hooks for ChildDeveloper {
         parent_callbacks(chain);
     }
 }
+
+static ORDER: Mutex<Vec<serde_json::Value>> = Mutex::new(Vec::new());
+
+fn order(event: impl Into<serde_json::Value>) {
+    ORDER
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner)
+        .push(event.into());
+}
+
+/// `CallbackOrderTest` history: numbers and strings, as the Ruby array holds them.
+pub fn take_order() -> Vec<serde_json::Value> {
+    std::mem::take(&mut *ORDER.lock().unwrap_or_else(std::sync::PoisonError::into_inner))
+}
+
+/// `CallbackOrderTest::Behavior`.
+fn order_callbacks<M: Model>(chain: &mut Chain<M>, in_order: bool) {
+    if in_order {
+        chain.commit_in_definition_order();
+    }
+    chain.after_commit(|_, _| order(3));
+    chain.after_commit(|_, _| order(4));
+    chain.after_commit_prepend(|_, _| order("prepend 1"));
+    chain.after_commit_prepend(|_, _| order("prepend 2"));
+    chain.after_commit_on(&[Op::Create, Op::Update], |_, _| order("save"));
+    chain.after_commit_on(&[Op::Create], |_, _| order("create"));
+    chain.after_commit_on(&[Op::Update], |_, _| order("update"));
+    chain.after_commit_on(&[Op::Delete], |_, _| order("destroy"));
+    chain.after_rollback(|_, _| order("rollback1"));
+    chain.after_rollback(|_, _| order("rollback2"));
+    chain.before_commit(|_, _| order(1));
+    chain.before_commit(|_, _| order(2));
+}
+
+macro_rules! ordered_topic {
+    ($name:ident, $in_order:literal) => {
+        #[model(table = "topics", hooks)]
+        pub struct $name {
+            pub id: Id<$name>,
+            #[column(max_len = 250)]
+            pub title: Option<String>,
+            #[column(default)]
+            pub approved: Option<bool>,
+        }
+        crate::ser_model!($name);
+
+        impl Hooks for $name {
+            fn callbacks(chain: &mut Chain<Self>) {
+                order_callbacks(chain, $in_order);
+            }
+        }
+    };
+}
+
+ordered_topic!(OrderedTopic, true);
+ordered_topic!(ReversedTopic, false);
+
+/// Whether a `TouchedOwner` heard its commit (`owner.on_after_commit { flag = true }`).
+pub static OWNER_COMMITTED: AtomicBool = AtomicBool::new(false);
+
+/// `Owner` with an `after_commit` callback.
+#[model(table = "owners", hooks)]
+pub struct TouchedOwner {
+    #[key]
+    pub owner_id: Id<TouchedOwner>,
+    pub name: Option<String>,
+    #[timestamp(updated)]
+    pub updated_at: Option<NaiveDateTime>,
+}
+crate::ser_model!(TouchedOwner);
+
+impl Hooks for TouchedOwner {
+    fn callbacks(chain: &mut Chain<Self>) {
+        chain.after_commit(|_, _| OWNER_COMMITTED.store(true, Ordering::SeqCst));
+    }
+}
+
+/// `Pet`: `belongs_to :owner, touch: true`.
+#[model(table = "pets")]
+#[belongs_to(owner: TouchedOwner, foreign_key = owner_id, touch)]
+pub struct TouchingPet {
+    #[key]
+    pub pet_id: Id<TouchingPet>,
+    pub name: Option<String>,
+    pub owner_id: Option<Id<TouchedOwner>>,
+    #[timestamp(created)]
+    pub created_at: NaiveDateTime,
+    #[timestamp(updated)]
+    pub updated_at: NaiveDateTime,
+}
+crate::ser_model!(TouchingPet);
+
+/// `topics` with `updated_at` managed, so `touch` writes, and the commit callbacks of
+/// `add_transaction_execution_blocks` registered by action.
+#[model(table = "topics", hooks)]
+pub struct TouchedTopic {
+    pub id: Id<TouchedTopic>,
+    #[column(max_len = 250)]
+    pub title: Option<String>,
+    #[timestamp(updated)]
+    pub updated_at: Option<NaiveDateTime>,
+}
+crate::ser_model!(TouchedTopic);
+
+impl Hooks for TouchedTopic {
+    fn callbacks(chain: &mut Chain<Self>) {
+        chain.after_commit_on(&[Op::Create], |_, _| log("commit_on_create"));
+        chain.after_commit_on(&[Op::Update], |_, _| log("commit_on_update"));
+        chain.after_commit_on(&[Op::Delete], |_, _| log("commit_on_destroy"));
+        chain.after_rollback_on(&[Op::Update], |_, _| log("rollback_on_update"));
+    }
+}

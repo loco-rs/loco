@@ -112,7 +112,7 @@ impl Hooks for Note {
             })
             .after_commit(|_, _| log("after_commit:first"))
             .after_commit(|_, _| log("after_commit:second"))
-            .after_commit_on(Op::Delete, |_, _| log("after_commit_on_destroy"))
+            .after_commit_on(&[Op::Delete], |_, _| log("after_commit_on_destroy"))
             .after_rollback(|_, _| log("after_rollback"));
     }
 }

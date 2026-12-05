@@ -112,6 +112,8 @@ pub trait Model: Clone + Debug + Send + Sync + Sized + 'static {
         async { Ok(()) }
     }
     #[doc(hidden)]
+    fn __before_commit(&self, _op: Op) {}
+    #[doc(hidden)]
     fn __after_commit(&self, _op: Op) {}
     #[doc(hidden)]
     fn __after_rollback(&self, _op: Op) {}

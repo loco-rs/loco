@@ -1902,6 +1902,11 @@ impl<'a> Generator<'a> {
                 ) -> impl #p::Future<Output = #p::Result<()>> + ::core::marker::Send {
                     <Self as #p::Hooks>::after_write(self, op, db)
                 }
+                fn __before_commit(&self, op: #p::Op) {
+                    if let ::core::option::Option::Some(chain) = <Self as #p::Model>::__chain() {
+                        chain.__before_committed(self, op);
+                    }
+                }
                 fn __after_commit(&self, op: #p::Op) {
                     if let ::core::option::Option::Some(chain) = <Self as #p::Model>::__chain() {
                         chain.__committed(self, op);

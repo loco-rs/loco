@@ -58,11 +58,13 @@ pub struct Chain<M: Model> {
     around_update: Vec<AroundWrite<M>>,
     after_update: Vec<After<M>>,
     after_save: Vec<After<M>>,
+    after_touch: Vec<After<M>>,
     before_destroy: Vec<Gate<M>>,
     around_destroy: Vec<AroundDestroy<M>>,
     after_destroy: Vec<After<M>>,
-    after_commit: Vec<(Option<Op>, Settled<M>)>,
-    after_rollback: Vec<(Option<Op>, Settled<M>)>,
+    before_commit: Vec<(Vec<Op>, Settled<M>)>,
+    after_commit: Vec<(Vec<Op>, Settled<M>)>,
+    after_rollback: Vec<(Vec<Op>, Settled<M>)>,
     commit_in_order: bool,
 }
 
@@ -83,9 +85,11 @@ impl<M: Model> Default for Chain<M> {
             around_update: Vec::new(),
             after_update: Vec::new(),
             after_save: Vec::new(),
+            after_touch: Vec::new(),
             before_destroy: Vec::new(),
             around_destroy: Vec::new(),
             after_destroy: Vec::new(),
+            before_commit: Vec::new(),
             after_commit: Vec::new(),
             after_rollback: Vec::new(),
             commit_in_order: false,
@@ -195,6 +199,8 @@ impl<M: Model> Chain<M> {
         after_update: after_update, &M;
         /// `after_save`: after `after_create` / `after_update`.
         after_save: after_save, &M;
+        /// `after_touch`: after `touch` wrote the timestamps.
+        after_touch: after_touch, &M;
         /// `before_destroy`.
         before_destroy: before_destroy, &M;
         /// `after_destroy`: the row that was deleted.
@@ -237,27 +243,46 @@ impl<M: Model> Chain<M> {
         self
     }
 
-    /// `after_commit`, for every write: the order is the reverse of the registration.
-    pub fn after_commit(&mut self, callback: impl Fn(&M, Op) + Send + Sync + 'static) -> &mut Self {
-        self.after_commit.push((None, Box::new(callback)));
+    /// `before_commit`: just before the transaction's `COMMIT`, in registration order.
+    pub fn before_commit(&mut self, callback: impl Fn(&M, Op) + Send + Sync + 'static) -> &mut Self {
+        self.before_commit.push((Vec::new(), Box::new(callback)));
         self
     }
 
-    /// `after_commit(on: op)` (`on: :destroy` is `Op::Delete`).
-    pub fn after_commit_on(&mut self, op: Op, callback: impl Fn(&M, Op) + Send + Sync + 'static) -> &mut Self {
-        self.after_commit.push((Some(op), Box::new(callback)));
+    /// `before_commit(on: [..])`.
+    pub fn before_commit_on(&mut self, on: &[Op], callback: impl Fn(&M, Op) + Send + Sync + 'static) -> &mut Self {
+        self.before_commit.push((on.to_vec(), Box::new(callback)));
+        self
+    }
+
+    /// `after_commit`, for every write: the order is the reverse of the registration.
+    pub fn after_commit(&mut self, callback: impl Fn(&M, Op) + Send + Sync + 'static) -> &mut Self {
+        self.after_commit.push((Vec::new(), Box::new(callback)));
+        self
+    }
+
+    /// `after_commit(on: [..])` (`on: :destroy` is `Op::Delete`; `after_save_commit` is
+    /// `[Op::Create, Op::Update]`).
+    pub fn after_commit_on(&mut self, on: &[Op], callback: impl Fn(&M, Op) + Send + Sync + 'static) -> &mut Self {
+        self.after_commit.push((on.to_vec(), Box::new(callback)));
+        self
+    }
+
+    /// `after_commit(prepend: true)`: first in the list, ahead of everything registered so far.
+    pub fn after_commit_prepend(&mut self, callback: impl Fn(&M, Op) + Send + Sync + 'static) -> &mut Self {
+        self.after_commit.insert(0, (Vec::new(), Box::new(callback)));
         self
     }
 
     /// `after_rollback`, for every write.
     pub fn after_rollback(&mut self, callback: impl Fn(&M, Op) + Send + Sync + 'static) -> &mut Self {
-        self.after_rollback.push((None, Box::new(callback)));
+        self.after_rollback.push((Vec::new(), Box::new(callback)));
         self
     }
 
-    /// `after_rollback(on: op)`.
-    pub fn after_rollback_on(&mut self, op: Op, callback: impl Fn(&M, Op) + Send + Sync + 'static) -> &mut Self {
-        self.after_rollback.push((Some(op), Box::new(callback)));
+    /// `after_rollback(on: [..])`.
+    pub fn after_rollback_on(&mut self, on: &[Op], callback: impl Fn(&M, Op) + Send + Sync + 'static) -> &mut Self {
+        self.after_rollback.push((on.to_vec(), Box::new(callback)));
         self
     }
 
@@ -373,6 +398,14 @@ impl<M: Model> Chain<M> {
         Ok(())
     }
 
+    #[doc(hidden)]
+    pub fn __touched(&self, row: &M) -> Result<()> {
+        for callback in &self.after_touch {
+            callback(row)?;
+        }
+        Ok(())
+    }
+
     /// `before_destroy` and `around_destroy` before the statement.
     pub(crate) fn begin_destroy(&self, row: &M) -> Result<Pending<M>> {
         let mut pending = Pending::none();
@@ -405,9 +438,18 @@ impl<M: Model> Chain<M> {
         self.settled(&self.after_rollback, row, op);
     }
 
-    fn settled(&self, list: &[(Option<Op>, Settled<M>)], row: &M, op: Op) {
-        let run = |(on, callback): &(Option<Op>, Settled<M>)| {
-            if applies(*on, op) {
+    #[doc(hidden)]
+    pub fn __before_committed(&self, row: &M, op: Op) {
+        for (on, callback) in &self.before_commit {
+            if on.is_empty() || on.contains(&op) {
+                callback(row, op);
+            }
+        }
+    }
+
+    fn settled(&self, list: &[(Vec<Op>, Settled<M>)], row: &M, op: Op) {
+        let run = |(on, callback): &(Vec<Op>, Settled<M>)| {
+            if on.is_empty() || on.contains(&op) {
                 callback(row, op);
             }
         };
