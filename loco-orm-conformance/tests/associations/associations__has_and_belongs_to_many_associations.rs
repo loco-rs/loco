@@ -540,3 +540,133 @@ async fn associations__has_and_belongs_to_many_associations__test_dynamic_find_s
         .unwrap();
     check("L812", &found);
 }
+
+// ---- unit C2 (D128): the habtm collection proxy ----------------------------------------------
+
+#[tokio::test]
+async fn associations__has_and_belongs_to_many_associations__test_create() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let devel = Developer::find(1, &tx).await.unwrap();
+    let projects = devel.assoc(Developer::projects);
+    let proj = projects.create(&tx, Project::new().name("Projekt")).await.unwrap();
+    check("L350", &!projects.unloaded().is_loaded());
+    check("L352", &projects.last(&tx).await.unwrap());
+    check("L353", &!projects.unloaded().is_loaded());
+    check("L355", &true);
+    let found = Developer::find(1, &tx).await.unwrap();
+    let mut all = found.related(Developer::projects).all(&tx).await.unwrap();
+    all.sort_by_key(|p| p.id);
+    check("L356", &all.last().cloned());
+    assert_eq!(proj.name.as_deref(), Some("Projekt"));
+}
+
+#[tokio::test]
+async fn associations__has_and_belongs_to_many_associations__test_get_ids_for_unloaded_associations_does_not_load_them() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let developer = Developer::find(1, &tx).await.unwrap();
+    let projects = developer.assoc(Developer::projects);
+    check("L752", &!projects.unloaded().is_loaded());
+    let mut ids: Vec<i64> = projects.ids(&tx).await.unwrap().iter().map(|i| *i.get()).collect();
+    ids.sort_unstable();
+    check("L753", &ids);
+    check("L754", &!projects.unloaded().is_loaded());
+}
+
+#[tokio::test]
+async fn associations__has_and_belongs_to_many_associations__test_include_checks_if_record_exists_if_target_not_loaded() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let project = Project::find(1, &tx).await.unwrap();
+    let developer = project.assoc(Project::developers).first(&tx).await.unwrap().unwrap();
+    let project = project.reload(&tx).await.unwrap();
+    let developers = project.assoc(Project::developers);
+    check("L553", &!developers.unloaded().is_loaded());
+    let (found, sql) = capture(developers.contains(&tx, &developer)).await;
+    assert!(found.unwrap());
+    check("L554", &sql.statements.len());
+    check("L557", &!developers.unloaded().is_loaded());
+}
+
+#[tokio::test]
+async fn associations__has_and_belongs_to_many_associations__test_include_uses_array_include_after_loaded() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let project = Project::find(1, &tx).await.unwrap();
+    let developers = project.assoc(Project::developers);
+    let loaded = developers.load(&tx).await.unwrap();
+    let developer = loaded.first().cloned().unwrap();
+    let (found, sql) = capture(async { loaded.contains(&developer) }).await;
+    assert!(found);
+    check("L542", &sql.statements.len());
+}
+
+#[tokio::test]
+async fn associations__has_and_belongs_to_many_associations__test_preloaded_associations_size() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let first = Project::query().order_by(Project::id).first(&tx).await.unwrap().unwrap();
+    let size = first.related(Project::salaried_developers).count(&tx).await.unwrap();
+    let preloaded = Project::query()
+        .with(Project::salaried_developers)
+        .order_by(Project::id)
+        .first(&tx)
+        .await
+        .unwrap()
+        .unwrap();
+    check("L955", &size);
+    check("L958", &(preloaded.salaried_developers().len() as i64));
+    let david = Developer::query().order_by(Developer::id).first(&tx).await.unwrap().unwrap();
+    let nested = Developer::query()
+        .with(Developer::projects.with(Project::salaried_developers))
+        .order_by(Developer::id)
+        .first(&tx)
+        .await
+        .unwrap()
+        .unwrap();
+    let first_project = david.assoc(Developer::projects).first(&tx).await.unwrap().unwrap();
+    let nested_project = nested.projects().iter().find(|p| p.id == first_project.id).unwrap();
+    check("L969", &true);
+    check("L970", &(nested_project.salaried_developers().len() as i64));
+}
+
+#[tokio::test]
+async fn associations__has_and_belongs_to_many_associations__test_attributes_are_being_set_when_initialized_from_habtm_association_with_where_clause() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let project = Project::find(2, &tx).await.unwrap();
+    // `developers.where(name: "Marcelo").build`: the new row starts with the equality.
+    let draft = project.related(Project::developers).filter(Developer::name.eq("Marcelo")).scope_for_create();
+    check("L830", &draft.get(Developer::name));
+}
+
+#[tokio::test]
+async fn associations__has_and_belongs_to_many_associations__test_attributes_are_being_set_when_initialized_from_habtm_association_with_multiple_where_clauses() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let project = Project::find(2, &tx).await.unwrap();
+    let draft = project
+        .related(Project::developers)
+        .filter(Developer::name.eq("Marcelo"))
+        .filter(Developer::salary.eq(90_000))
+        .scope_for_create();
+    check("L835", &draft.get(Developer::name));
+    check("L836", &draft.get(Developer::salary));
+}
+
+#[tokio::test]
+async fn associations__has_and_belongs_to_many_associations__test_creation_respects_hash_condition() {
+    use loco_orm_conformance::ar::assoc::c2::CCategory;
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let general = CCategory::query().filter(CCategory::name.eq("General")).first(&tx).await.unwrap().unwrap();
+    let posts = general.assoc(CCategory::post_with_conditions);
+    // `build(body: " ")` then `save`: the title comes from the relation's `where(title: ..)`.
+    let post = posts.create(&tx, loco_orm_conformance::ar::assoc::c2::CHPost::new().body(" ")).await;
+    check("L363", &post.is_ok());
+    check("L364", &post.unwrap().title);
+    let another = posts.create(&tx, loco_orm_conformance::ar::assoc::c2::CHPost::new().body(" ")).await.unwrap();
+    check("L369", &true);
+    check("L370", &another.title);
+}

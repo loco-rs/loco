@@ -118,3 +118,31 @@ pub struct CReader {
     pub skimmer: Option<bool>,
 }
 crate::ser_model!(CReader);
+
+/// `Category`: `has_and_belongs_to_many :post_with_conditions, -> { where(title: "Yet Another
+/// Testing Title") }, class_name: "Post"`.
+#[model(table = "categories")]
+#[has_and_belongs_to_many(
+    post_with_conditions: CHPost,
+    join_table = "categories_posts",
+    foreign_key = "category_id",
+    association_foreign_key = "post_id",
+    scope = |q| q.filter(CHPost::title.eq("Yet Another Testing Title"))
+)]
+pub struct CCategory {
+    pub id: Id<CCategory>,
+    pub name: String,
+    #[column(name = "type")]
+    pub type_: Option<String>,
+    pub categorizations_count: Option<i32>,
+}
+crate::ser_model!(CCategory);
+
+/// A `posts` row reached through a habtm.
+#[model(table = "posts")]
+pub struct CHPost {
+    pub id: Id<CHPost>,
+    pub title: String,
+    pub body: String,
+}
+crate::ser_model!(CHPost);

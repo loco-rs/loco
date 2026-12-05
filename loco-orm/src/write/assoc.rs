@@ -1540,30 +1540,38 @@ where
     }
 
     /// Insert the target (`developer.projects.create(..)`) and the join row that links it.
+    /// The relation's scope conditions that are equalities (`-> { where(title: "x") }`) fill
+    /// the columns `new` leaves out, as Rails' `build` does.
     pub async fn create<E, N>(&self, db: &E, new: N) -> Result<R::Target>
     where
         E: Executor + Suits<<R::Target as Model>::Write>,
-        N: NewRow<R::Target>,
+        N: PartialRow<R::Target>,
     {
         let hops = habtm_hops::<R>(db.dialect())?;
-        async fn run<R, E>(
+        async fn run<R, E, N>(
             hops: &(Hop, Hop),
-            owner: &Bind,
-            values: Vec<(&'static str, Bind)>,
+            key: &R::Key,
+            new: N,
             db: &E,
         ) -> Result<R::Target>
         where
             R: Relation,
             R::Target: Keyed + Writable,
             E: Executor,
+            N: PartialRow<R::Target>,
         {
+            let mut values = new.__partial();
+            for (column, bind) in related_query::<R>(key).scope_for_create().into_values() {
+                if !values.iter().any(|(name, _)| *name == column) {
+                    values.push((column, bind));
+                }
+            }
             let target = insert_in::<R::Target, E>(values, db).await?;
-            habtm_link(hops, owner, vec![target.key().to_bind()], db).await?;
+            habtm_link(hops, &key.to_bind(), vec![target.key().to_bind()], db).await?;
             Ok(target)
         }
-        let owner = self.key().to_bind();
-        let values = new.__values();
-        in_tx!(db, run::<R, _>; &hops, &owner, values)
+        let key = self.key();
+        in_tx!(db, run::<R, _, N>; &hops, &key, new)
     }
 
     /// Link `target` (`developer.projects << project`): one join row, as many times as asked.
@@ -1675,7 +1683,7 @@ where
     pub async fn first_or_create<E, N>(&self, db: &E, new: N) -> Result<R::Target>
     where
         E: Executor + Suits<<R::Target as Model>::Write>,
-        N: NewRow<R::Target>,
+        N: PartialRow<R::Target>,
     {
         match self.query().first(db).await? {
             Some(found) => Ok(found),

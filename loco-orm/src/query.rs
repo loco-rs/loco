@@ -1100,6 +1100,11 @@ pub struct ScopeForCreate<M> {
 }
 
 impl<M: Model> ScopeForCreate<M> {
+    /// The pinned columns and their values.
+    pub(crate) fn into_values(self) -> Vec<(&'static str, Bind)> {
+        self.values
+    }
+
     /// Whether the scope pins the column, to NULL or a value.
     #[must_use]
     pub fn has<C: crate::model::Column<Model = M>>(&self, _column: C) -> bool {
