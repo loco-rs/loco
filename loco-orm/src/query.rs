@@ -273,6 +273,18 @@ impl<M: Model> Default for Query<M, M, ()> {
     }
 }
 
+/// A scope's result as a query over `M` again: a relation scope may join (K1, D121), which
+/// widens its scope type; the owner-only read keeps the rows of `M`.
+#[doc(hidden)]
+#[must_use]
+pub fn requery<M, S>(query: Query<M, S>) -> Query<M> {
+    Query {
+        ast: query.ast,
+        loads: (),
+        _marker: PhantomData,
+    }
+}
+
 impl<M: Model, S, L> Query<M, S, L> {
     pub(crate) fn into_ast(self) -> SelectAst {
         self.ast
@@ -810,6 +822,17 @@ pub(crate) fn related_query<R: Relation>(key: &R::Key) -> Query<R::Target> {
         loads: (),
         _marker: PhantomData,
     }
+}
+
+/// [`related_query`] for a record in hand: the owner-only parts of the relation's scopes
+/// (limit, offset, group, a scope that takes the owner) apply (K1, D121).
+pub(crate) fn related_query_of<R: Relation>(owner: &R::Source, key: &R::Key) -> Query<R::Target> {
+    let mut query = related_query::<R>(key);
+    if query.ast.pending == Some(crate::load::OWNER_ONLY) {
+        query.ast.pending = None;
+    }
+    crate::load::apply_owner_shape(&mut query.ast, &R::hops());
+    R::owner_scope(query, owner)
 }
 
 /// Something that can be selected: an expression or a tuple of expressions. The

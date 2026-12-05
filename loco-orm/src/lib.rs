@@ -95,13 +95,13 @@ pub mod __private {
     };
     pub use crate::load::{
         check_single, check_through, check_through_morph, counter_column, default_hop_scope, hops_of, load_by_keys,
-        morph_hop, morph_source_hop, scope_last, check_inverse, Inverse, InverseOf, NoInverse, Reached, Seeded, Cardinality, Habtm, Here, Hop, HopScope, Include, KeyField, Load, LoadSet,
+        morph_hop, morph_source_hop, scope_last, owner_only_last, check_inverse, Inverse, InverseOf, NoInverse, Reached, Seeded, Cardinality, Habtm, Here, Hop, HopScope, Include, KeyField, Load, LoadSet,
         Many, One, OptionalOne, Preload, Relation, SameSet, SingleCard, There, With,
     };
     pub use crate::model::{
         Column, ColumnInfo, Draft, FoundRow, Hooks, Keyed, Model, Morph, MorphTo, Op, Writable,
     };
-    pub use crate::query::{Query, Shaped};
+    pub use crate::query::{requery, Query, Shaped};
     pub use crate::scope::{End, ScopeKey, Within, H, Q0, Q1, Q2, Q3};
     pub use crate::types::{
         decode_nullable, decode_required, Bind, DbEnum, LogicalType, NotNull, Nullability,

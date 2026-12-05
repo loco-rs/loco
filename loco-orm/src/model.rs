@@ -782,7 +782,7 @@ pub trait Record: Keyed {
         R: Relation<Source = Self>,
     {
         match R::source_key(self) {
-            Some(key) => crate::query::related_query::<R>(&key),
+            Some(key) => crate::query::related_query_of::<R>(self, &key),
             None => Query::<R::Target>::new().none(),
         }
     }

@@ -1124,7 +1124,8 @@ marker and constant (`Post::comments`) — never a field.
 | `#[has_many(tags: Tag, through = taggings)]` | via relation `taggings` on self, then the join model's `tag` relation | many |
 | `#[has_one(account_history: AccountHistory, through = account)]` | via a `has_one`/`belongs_to` | optional one |
 | `#[has_many(courses: Course, join_table = "courses_students")]` as `#[has_and_belongs_to_many(..)]` | the join table, named by a string; columns `<this model>_id` and `<target>_id` | many |
-| `#[has_many(live: Post, scope = Post::only_live)]` | a typed scope on the rows the relation reaches (D101) | as the relation |
+| `#[has_many(live: Post, scope = Post::only_live)]` | a typed scope on the rows the relation reaches (D101); `limit`, `offset` and joins read one owner (D121) | as the relation |
+| `#[has_many(mine: Post, scope_with = |q, owner| ..)]` | a scope that reads the owner record (D121); read through `record.related` | as the relation |
 | `#[has_many(comments: Comment, as = commentable)]` | the target's `#[morph_to]` field (§5.5) | many |
 | `#[has_one(image: Picture, as = imageable)]` | same | optional one |
 
@@ -1143,7 +1144,11 @@ not the primary key), `source = relation` and `source_type = Model` (for `throug
 `scope = <fn(Query<Target>) -> Query<Target>>` (D101) is a closure or a named function:
 `filter`, `order_by` and `distinct` are kept; `limit`, `offset`, joins and the like are `Unsupported`.
 It applies to the rows the link reaches in every consumer: `join` (in the `ON`, where order is
-ignored, as Rails), `with`, `related`, `exists`/`any`/`missing` and `dependent`. On a `through`
+ignored, as Rails), `with`, `related`, `exists`/`any`/`missing` and `dependent`. A scope may also `limit`, `offset` and `join` / `left_join` (D121): those read one owner's
+rows, so they apply to `record.related(..)` only and `join`, `with` and `exists` over such a relation are
+`Unsupported`. `scope_with = |q, owner| ..` (Rails `->(owner) { .. }`) also receives the owner
+record and is read through `record.related(..)` only; scope functions may return a query over a wider
+scope (a join), which `related` hands back as the target's rows. On a `through`
 chain the scope of each named relation applies to its own link. An aliased join along a scoped
 relation is `Unsupported`. `has_and_belongs_to_many` takes `join_table = "<table>"` (the one string
 name, there is no join model), optional `foreign_key = ".."` / `association_foreign_key = ".."`;

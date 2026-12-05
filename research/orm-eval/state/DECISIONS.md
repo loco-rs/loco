@@ -76,6 +76,8 @@ Numbered decisions with rationale. Seeded from PLAN.md §0 and §0A; every API c
 
 | D118 | Unit R1: `Query::merge`, `merge_joined`, `merge_none`, `rewhere`, `only`, structural `and`/`or`; later equality on a column replaces earlier conditions on it | see ## D118 |
 
+| D121 | Unit K1 (association scopes): a relation scope may `limit`, `offset` and `join` for one owner's rows (`record.related`), `scope_with = \|q, owner\| ..` reads the owner; scope fns may return a wider-scope query; 27 rows ported | see ## D121 |
+
 ## D61 — Absent is a gap, not an exclusion (supersedes D60; reopens D47 and SPEC §11/§12 exclusions)
 
 Owner correction, 2026-12-02. The owner's mandate excludes only: *implicit* lazy loading (Deref or an ambient load on attribute access), dynamic finders, an ambient connection, `dyn Any`, and string column names. Every other "not provided" item in SPEC §11/§12, plus D47 (no HABTM), was a choice made by the coordinator or F1. Several of them copied limits of today's Sea-ORM-based Loco. Those items are **capability gaps**, not exclusions.
@@ -816,3 +818,14 @@ Rulings (D61, D66, D87, D93, D94):
 8. Association `reload` is `cache.clear()` then the read (Rails' `reload` clears the query cache itself); the reload rows are ported that way.
 9. Triage: 74 `port` (53 pass on both dialects without a gap; 21 carry a `known_gap` or an early return: `query-cache-event-payload`, `query-cache-exec-query`, `query-cache-models`, `query-cache-async`, `query-cache-merge`, `batches-api`, `serialized-attribute`, `sqlite-row-lock` on SQLite only), 19 `na(R07)` (middleware, threads, fork, pools, `database.yml` config, not-connected connections) and 2 `na(R09)` (SQL-string and bind mutation). 66 of them are in `query_cache_test.rb`; the rest are `skip_query_cache!` rows of `calculations`, `finder`, `relations`, `relation/mutation`, `relation/merging`, the reload rows of `persistence`, `has_many`, `has_one`, `belongs_to`, `named_scoping`, and six `batches` rows.
 10. Guide section 55; next free decision after this unit: D124 (D120-D123 belong to S2, K1, W2, Y1).
+
+## D121 — Unit K1: association scopes
+D101 gave a relation `scope = |q| ..` over `filter`, `order_by` and `distinct`. K1 extends it and ports the rows that were stubbed `association-scope`.
+
+1. **One-owner shape.** A scope may `limit`, `offset` and `join` / `left_join`. These describe the rows one owner reaches, so `record.related(..)` applies them and `join`, `with`, `exists` and the write paths that take only a key refuse them with `Unsupported` (one marker, `OWNER_ONLY`, on the link's scope). A per-owner limit on a preload would need a window function; not built (GAPS-PP `association-scope-limit` stays for `with`).
+2. **`scope_with = |q, owner| ..`** is Rails' `->(owner) { .. }`: `fn(Query<Target>, &Source) -> Query<Target, _>`, applied by `record.related(..)`; every other consumer refuses it, as Rails does for `eager_load`. Preloading an instance-dependent scope (Rails runs one query per owner) is not provided.
+3. **Scope functions return any scope type.** A scope that joins widens its query's scope type (`Query<Item, (Item, Shop)>`), so the function is `fn(Query<M>) -> Query<M, S>` for any `S`; `scope_last` and `requery` hand the rows back as `M`.
+4. **`group` / `having` / `select` in a scope are not typed.** `group_by` returns `Grouped`, not `Query`; Rails' `-> { group("title").select("title") }` is written at the call site (GAPS-PP `association-scope-group`).
+5. **`includes` / `preload` in a scope lambda is not declared** (loading is explicit, `with`). A condition Rails writes on a joined table (`where("comments.id" => nil).includes(:comments)`) is the typed `left_join(..).filter(.. is_null())` in the scope. A condition on a *through* table (`where "memberships.favorite = ?"` on the target) is the scope of the link it belongs to (`favorite_membership`).
+6. **Ported (27 rows):** has_many 7 (the 3 `dependent_*_conditions` rows were `deferred`, now `port`; 3 limit rows moved to the declared limit); has_many_through 6; eager 12; habtm 2 (both `deferred`, now `port`). Re-slugged: the 31 stubs still gapped in those files now carry `association-scope-joins` (a scope with a join read by `with` / `join` / an aliased join), `association-scope-includes` (a default preload), `association-scope-through-column` (an order on the through table's column), `integer-enum`, `relation-to-sql-value`, `association-scope-reorder` or `preloader-spy`.
+7. Checks that only count statements (`assert_no_queries` blocks) are `check(key, &sql.statements.len())` over a read of the loaded accessor; the loaded sizes are not oracle-visible.
