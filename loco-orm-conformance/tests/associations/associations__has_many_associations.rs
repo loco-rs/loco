@@ -1305,3 +1305,40 @@ async fn associations__has_many_associations__test_delete_all_with_option_nullif
     let client = WClient::find(client_id, &tx).await.unwrap();
     check("L1666", &client.client_of.map(|id| *id.get()));
 }
+
+#[tokio::test]
+async fn associations__has_many_associations__test_reload_with_query_cache() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let cache = Cached::new(&tx);
+    // Populate the cache with a query, then with a second one (`firm.clients.load`).
+    let firm = first_firm(&cache).await;
+    let _ = clients(&firm).all(&cache).await;
+    check("L939", &i64::try_from(cache.len()).unwrap_or(-1));
+    // `reload` empties the cache and reads again; the next `load` is the cached read.
+    cache.clear();
+    let (_, sql) = capture(clients(&firm).all(&cache)).await;
+    check("L942", &sql.statements.len());
+    let (_, sql) = capture(clients(&firm).all(&cache)).await;
+    check("L944", &sql.statements.len());
+    check("L946", &i64::try_from(cache.len()).unwrap_or(-1));
+}
+
+#[tokio::test]
+async fn associations__has_many_associations__test_reloading_unloaded_associations_with_query_cache() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let cache = Cached::new(&tx);
+    let firm = Company::new().type_("Firm").name("firm name").create(&cache).await.unwrap();
+    let client = Client::new().firm_id(firm.id).type_("Client").name("client name").create(&cache).await.unwrap();
+    let _ = clients(&firm).all(&cache).await;
+    cache
+        .uncached(async |c| client.change().name("new client name").update(c).await)
+        .await
+        .unwrap();
+    let firm = Company::query().find(firm.id, &cache).await.unwrap();
+    // `reload`: the cache is emptied first.
+    cache.clear();
+    let names = clients(&firm).all(&cache).await.map(|v| v.into_iter().map(|c| c.name).collect::<Vec<_>>());
+    check("L966", &names);
+}

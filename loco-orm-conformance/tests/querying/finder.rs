@@ -328,3 +328,73 @@ async fn finder__test_find_on_association_proxy_conditions() {
     check("L1426", &ids);
     check_sql("L1426", &sql);
 }
+
+#[tokio::test]
+async fn finder__test_skip_query_cache_for_exists() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let cache = Cached::new(&tx);
+    let (_, sql) = capture(async {
+        let _ = Topic::query().exists(&cache).await;
+        Topic::query().exists(&cache).await
+    })
+    .await;
+    check("L2020", &sql.statements.len());
+    let (_, sql) = capture(async {
+        let _ = Topic::query().skip_query_cache().exists(&cache).await;
+        Topic::query().skip_query_cache().exists(&cache).await
+    })
+    .await;
+    check("L2025", &sql.statements.len());
+}
+
+#[tokio::test]
+async fn finder__test_skip_query_cache_for_exists_with_a_limited_eager_load() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let cache = Cached::new(&tx);
+    // `eager_load(:replies).limit(1)` joins the children and limits the parents. `replies` is
+    // a join of the table with itself, which needs an alias; `posts` / `comments` is the same shape.
+    let eager = || assoc::q2::Post::query().left_join(assoc::q2::Post::comments).limit(1);
+    let (_, sql) = capture(async {
+        let _ = eager().exists(&cache).await;
+        eager().exists(&cache).await
+    })
+    .await;
+    check("L2034", &sql.statements.len());
+    let (_, sql) = capture(async {
+        let _ = eager().skip_query_cache().exists(&cache).await;
+        eager().skip_query_cache().exists(&cache).await
+    })
+    .await;
+    check("L2039", &sql.statements.len());
+}
+
+#[tokio::test]
+async fn finder__test_find_by_with_composite_primary_key_and_query_caching() {
+    // `Cpk::Review`/`Cpk::Book` have no typed model with a composite key yet.
+    if known_gap(OracleDialect::Sqlite, "query-cache-models")
+        || known_gap(OracleDialect::Postgres, "query-cache-models")
+    {
+        return;
+    }
+}
+
+#[tokio::test]
+async fn finder__test_find_on_a_scope_does_not_perform_statement_caching() {
+    // `Car#tires` with a class-method `custom_find` scope: no `Car`/`Tire` relation models.
+    if known_gap(OracleDialect::Sqlite, "query-cache-models")
+        || known_gap(OracleDialect::Postgres, "query-cache-models")
+    {
+        return;
+    }
+}
+
+#[tokio::test]
+async fn finder__test_find_by_on_a_scope_does_not_perform_statement_caching() {
+    if known_gap(OracleDialect::Sqlite, "query-cache-models")
+        || known_gap(OracleDialect::Postgres, "query-cache-models")
+    {
+        return;
+    }
+}

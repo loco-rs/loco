@@ -1214,3 +1214,27 @@ async fn persistence__test_update_2() {
         .await;
     check_err("L1482", &blank);
 }
+
+#[tokio::test]
+async fn persistence__test_reload_via_querycache() {
+    use loco_orm_conformance::models::Parrot;
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let cache = Cached::new(&tx);
+    check("L1624", &cache.is_enabled());
+    let parrot = Parrot::new().name("Shane").create(&cache).await.unwrap();
+    // Populate the cache with the SELECT result.
+    let found = Parrot::query().find(parrot.id, &cache).await.unwrap();
+    check("L1629", &found.id);
+    check("L1632", &i64::try_from(cache.len()).unwrap_or(-1));
+    // The write goes through `uncached`, which still empties the cache, so the read after it
+    // is the database's.
+    cache
+        .uncached(async |c| found.change().name("Mary").update(c).await)
+        .await
+        .unwrap();
+    let reloaded = Parrot::query().find(parrot.id, &cache).await.unwrap();
+    check("L1640", &reloaded.name.as_deref());
+    let again = Parrot::query().find(parrot.id, &cache).await.unwrap();
+    check("L1643", &again.name.as_deref());
+}

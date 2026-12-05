@@ -4,10 +4,11 @@
 //! is the handle, not the thread. `assert_queries_count(n) { .. }` is the number of
 //! statements `capture` saw: a cache hit sends none.
 
-use loco_orm_conformance::models::{Post, Task, Topic};
+use loco_orm_conformance::models::{CategoriesPost, Post, Task, Topic};
 use loco_orm_conformance::oracle::Dialect as OracleDialect;
 use loco_orm_conformance::prelude::*;
 use loco_orm::raw;
+use loco_orm_conformance::ar::assoc::q2;
 
 /// `fixtures :tasks, :topics, :categories, :posts, :categories_posts` (`query_cache_test.rb:10`).
 const FIXTURES: &[&str] = &["tasks", "topics", "categories", "posts", "categories_posts"];
@@ -539,4 +540,133 @@ async fn query_cache__test_query_cache_lru_eviction() {
     check("L1123", &queries(&sql));
     let (_, sql) = capture(select(2)).await;
     check("L1127", &queries(&sql));
+}
+
+#[tokio::test]
+async fn query_cache__test_cache_is_expired_by_habtm_update() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let cache = Cached::new(&tx);
+    let n = clears_during(&cache, async {
+        let c = q2::Category::query().first(&cache).await?.expect("a category");
+        let p = q2::Post::query().first(&cache).await?.expect("a post");
+        p.attach(q2::Post::categories, &c, &cache).await
+    })
+    .await;
+    check("L1086", &n);
+}
+
+#[tokio::test]
+async fn query_cache__test_cache_is_expired_by_habtm_delete() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let cache = Cached::new(&tx);
+    let p = q2::Post::query().find(1, &cache).await.unwrap();
+    check("L1098", &p.related(q2::Post::categories).exists(&cache).await);
+    // `p.categories.delete_all` is one DELETE on the join table.
+    let join = CategoriesPost::query().filter(CategoriesPost::post_id.eq(1));
+    let n = clears_during(&cache, join.delete_all(&cache)).await;
+    check("L1096", &n);
+}
+
+#[tokio::test]
+async fn query_cache__test_cache_passing_a_relation() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let cache = Cached::new(&tx);
+    // `post.categories.select(:post_id)` through the cache.
+    let post = q2::Post::query().first(&cache).await.unwrap().unwrap();
+    let read = cache
+        .cached(async |c| post.related(q2::Post::categories).select(q2::Category::id).all(c).await)
+        .await;
+    check("L380", &read.is_ok());
+}
+
+#[tokio::test]
+async fn query_cache__test_cache_gets_cleared_after_migration() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let cache = Cached::new(&tx);
+    // Warm the cache, change the schema through the cache's executor (DDL is a write, so it
+    // empties the cache), read again.
+    let _ = Post::query().find(1, &cache).await;
+    let _ = raw::execute("CREATE INDEX q2_posts_title ON posts (title)").run(&cache).await;
+    assert!(cache.is_empty());
+    let again = Post::query().find(1, &cache).await;
+    check("L984", &again);
+}
+
+#[tokio::test]
+async fn query_cache__test_payload_without_open_transaction() {
+    let cx = Cx::new(FIXTURES).await;
+    // `Task.cache { 2.times { Task.count } }` on the pool: a hit is reported, outside a transaction.
+    let seen = std::sync::Arc::new(std::sync::Mutex::new(Vec::<bool>::new()));
+    let cache = Cached::new(cx.db());
+    let sink = std::sync::Arc::clone(&seen);
+    cache.on_hit(move |hit| sink.lock().unwrap().push(hit.in_transaction()));
+    for _ in 0..2 {
+        let _ = Task::query().count(&cache).await;
+    }
+    let hits = seen.lock().unwrap().clone();
+    check("L1158", &hits.first().copied().filter(|&open| open));
+    check("L1166", &!hits.is_empty());
+}
+
+#[tokio::test]
+async fn query_cache__test_payload_with_open_transaction() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let seen = std::sync::Arc::new(std::sync::Mutex::new(Vec::<bool>::new()));
+    let cache = Cached::new(&tx);
+    let sink = std::sync::Arc::clone(&seen);
+    cache.on_hit(move |hit| sink.lock().unwrap().push(hit.in_transaction()));
+    for _ in 0..2 {
+        let _ = Task::query().count(&cache).await;
+    }
+    let hits = seen.lock().unwrap().clone();
+    // `assert_same expected_transaction, payload[:transaction]`: the event came from the cache
+    // over the open transaction.
+    check("L1177", &hits.iter().all(|&open| open));
+    check("L1190", &!hits.is_empty());
+}
+
+#[tokio::test]
+async fn query_cache__test_cache_notifications_can_be_overridden() {
+    // A hit's event is `CacheHit` (sql, binds, in_transaction); an application cannot add keys
+    // to its payload.
+    if known_gap(OracleDialect::Sqlite, "query-cache-event-payload")
+        || known_gap(OracleDialect::Postgres, "query-cache-event-payload")
+    {
+        return;
+    }
+}
+
+#[tokio::test]
+async fn query_cache__test_exec_query_clear_cache() {
+    // `exec_query("SELECT 1")` is a write as far as the cache goes; `raw::query` is a typed
+    // read and is cached like any other read.
+    if known_gap(OracleDialect::Sqlite, "query-cache-exec-query")
+        || known_gap(OracleDialect::Postgres, "query-cache-exec-query")
+    {
+        return;
+    }
+}
+
+#[tokio::test]
+async fn query_cache__test_query_serialized_active_record() {
+    // `serialize :topic, coder: YAML` (a model in a YAML column) has no typed counterpart.
+    if known_gap(OracleDialect::Sqlite, "serialized-attribute")
+        || known_gap(OracleDialect::Postgres, "serialized-attribute")
+    {
+        return;
+    }
+}
+
+#[tokio::test]
+async fn query_cache__test_query_serialized_string() {
+    if known_gap(OracleDialect::Sqlite, "serialized-attribute")
+        || known_gap(OracleDialect::Postgres, "serialized-attribute")
+    {
+        return;
+    }
 }

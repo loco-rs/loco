@@ -10,7 +10,7 @@ mod annotate {}
 /// `asynchronous_queries_test.rb`: 11 manifest rows, 0 `port`.
 mod asynchronous_queries {}
 /// `batches_test.rb`: 110 manifest rows, 27 `port`.
-mod batches {}
+mod batches;
 /// `bind_parameter_test.rb`: 17 manifest rows, 2 `port`.
 mod bind_parameter {}
 /// `calculations_test.rb`: 236 manifest rows, 168 `port`.
@@ -46,9 +46,9 @@ mod relation__field_ordered_values {}
 /// `relation/load_async_test.rb`: 39 manifest rows, 0 `port`.
 mod relation__load_async {}
 /// `relation/merging_test.rb`: 34 manifest rows, 2 `port`.
-mod relation__merging {}
+mod relation__merging;
 /// `relation/mutation_test.rb`: 22 manifest rows, 0 `port`.
-mod relation__mutation {}
+mod relation__mutation;
 /// `relation/or_test.rb`: 27 manifest rows, 16 `port`.
 mod relation__or {}
 /// `relation/order_test.rb`: 4 manifest rows, 4 `port`.
@@ -78,7 +78,7 @@ mod sanitize {}
 /// `scoping/default_scoping_test.rb`: 96 manifest rows, 1 `port`.
 mod scoping__default_scoping;
 /// `scoping/named_scoping_test.rb`: 73 manifest rows, 43 `port`.
-mod scoping__named_scoping {}
+mod scoping__named_scoping;
 /// `scoping/relation_scoping_test.rb`: 64 manifest rows, 7 `port`.
 mod scoping__relation_scoping {}
 /// `statement_cache_test.rb`: 13 manifest rows, 2 `port`.

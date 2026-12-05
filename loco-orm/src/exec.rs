@@ -20,7 +20,7 @@ use crate::types::{truncate_micros, Timestamp};
 mod cache;
 mod instrument;
 use instrument::Hooks;
-pub use cache::{CacheStats, Cached, DEFAULT_CAPACITY};
+pub use cache::{CacheHit, CacheStats, Cached, DEFAULT_CAPACITY};
 #[doc(hidden)]
 pub use cache::Skipping;
 pub use instrument::StatementEvent;
@@ -173,6 +173,11 @@ pub trait Executor: sealed::Sealed + Send + Sync {
     #[doc(hidden)]
     fn __defer(&self, deferred: Deferred) {
         deferred.committed();
+    }
+    /// Whether statements run inside a transaction or savepoint.
+    #[doc(hidden)]
+    fn __in_transaction(&self) -> bool {
+        false
     }
     /// The pool, when this executor is one: a hooked model's write on a pool opens its
     /// own transaction (SPEC §6.9).
@@ -958,6 +963,9 @@ impl Transaction<'_> {
 
 impl sealed::Sealed for Transaction<'_> {}
 impl Executor for Transaction<'_> {
+    fn __in_transaction(&self) -> bool {
+        true
+    }
     fn dialect(&self) -> Dialect {
         self.core.dialect
     }
@@ -1112,6 +1120,9 @@ impl Drop for Savepoint<'_> {
 
 impl sealed::Sealed for Savepoint<'_> {}
 impl Executor for Savepoint<'_> {
+    fn __in_transaction(&self) -> bool {
+        true
+    }
     fn dialect(&self) -> Dialect {
         self.core.dialect
     }

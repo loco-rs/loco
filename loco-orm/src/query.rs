@@ -475,6 +475,13 @@ impl<M: Model, S, L> Query<M, S, L> {
         self
     }
 
+    /// Whether [`skip_query_cache`](Self::skip_query_cache) was applied (Rails'
+    /// `skip_query_cache_value`).
+    #[must_use]
+    pub const fn skips_query_cache(&self) -> bool {
+        self.ast.skip_cache
+    }
+
     /// The matching rows.
     pub async fn all<E: Executor>(self, db: &E) -> Result<Vec<L::Output>>
     where

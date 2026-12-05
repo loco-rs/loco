@@ -19,7 +19,7 @@ use super::{
 use crate::ast::Statement;
 use crate::driver::Row;
 use crate::error::Result;
-use crate::types::Timestamp;
+use crate::types::{Bind, Timestamp, Value};
 
 /// How many distinct statements a cache keeps before it drops the least recently used
 /// (Rails' `query_cache` default of 100).
@@ -47,7 +47,38 @@ struct Entries {
     generation: u64,
 }
 
+/// A read answered from the cache, as [`Cached::on_hit`] reports it.
+#[derive(Debug)]
+pub struct CacheHit<'a> {
+    sql: &'a str,
+    binds: &'a [Bind],
+    in_transaction: bool,
+}
+
+impl CacheHit<'_> {
+    /// The SQL text that was not sent.
+    #[must_use]
+    pub const fn sql(&self) -> &str {
+        self.sql
+    }
+
+    /// The bound values, one per placeholder, in order.
+    #[must_use]
+    pub fn binds(&self) -> Vec<Value> {
+        self.binds.iter().filter_map(Bind::to_value).collect()
+    }
+
+    /// Whether the cache sits over a transaction or savepoint (Rails' `payload[:transaction]`).
+    #[must_use]
+    pub const fn in_transaction(&self) -> bool {
+        self.in_transaction
+    }
+}
+
+type HitHook = Arc<dyn Fn(&CacheHit<'_>) + Send + Sync>;
+
 struct State {
+    hooks: Mutex<Vec<HitHook>>,
     entries: Mutex<Entries>,
     hits: AtomicU64,
     misses: AtomicU64,
@@ -105,6 +136,7 @@ impl<'a, E: Executor> Cached<'a, E> {
         Self {
             inner,
             state: Arc::new(State {
+                hooks: Mutex::new(Vec::new()),
                 entries: Mutex::new(Entries {
                     map: HashMap::new(),
                     order: VecDeque::new(),
@@ -125,6 +157,37 @@ impl<'a, E: Executor> Cached<'a, E> {
     #[must_use]
     pub const fn inner(&self) -> &'a E {
         self.inner
+    }
+
+    /// Call `hook` for every read this cache answers without sending it, from every view
+    /// of the cache (Rails' `sql.active_record` event with `cached: true`). Hooks run on
+    /// the task that read; keep them cheap.
+    pub fn on_hit<F>(&self, hook: F)
+    where
+        F: Fn(&CacheHit<'_>) + Send + Sync + 'static,
+    {
+        match self.state.hooks.lock() {
+            Ok(mut hooks) => hooks.push(Arc::new(hook)),
+            Err(poisoned) => poisoned.into_inner().push(Arc::new(hook)),
+        }
+    }
+
+    fn report_hit(&self, statement: &Statement) {
+        let hooks = match self.state.hooks.lock() {
+            Ok(hooks) => hooks.clone(),
+            Err(poisoned) => poisoned.into_inner().clone(),
+        };
+        if hooks.is_empty() {
+            return;
+        }
+        let hit = CacheHit {
+            sql: &statement.sql,
+            binds: &statement.binds,
+            in_transaction: self.inner.__in_transaction(),
+        };
+        for hook in hooks {
+            hook(&hit);
+        }
     }
 
     /// The counters, as they stand now.
@@ -305,6 +368,7 @@ impl<E: Executor> Executor for Cached<'_, E> {
                     let key = key_of(&statement);
                     if let Some(rows) = self.lookup(&key) {
                         self.state.hits.fetch_add(1, Ordering::Relaxed);
+                        self.report_hit(&statement);
                         return Ok(rows);
                     }
                     self.state.misses.fetch_add(1, Ordering::Relaxed);
@@ -326,6 +390,10 @@ impl<E: Executor> Executor for Cached<'_, E> {
 
     fn __defer(&self, deferred: Deferred) {
         self.inner.__defer(deferred);
+    }
+
+    fn __in_transaction(&self) -> bool {
+        self.inner.__in_transaction()
     }
 }
 

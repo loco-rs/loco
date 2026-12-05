@@ -723,3 +723,22 @@ async fn associations__belongs_to_associations__test_belongs_to_with_inverse_ass
         return;
     }
 }
+
+#[tokio::test]
+async fn associations__belongs_to_associations__test_reload_the_belonging_object_with_query_cache() {
+    use loco_orm_conformance::fixtures::accounts::ODEGY_ACCOUNT;
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let cache = Cached::new(&tx);
+    // Populate the cache with a query, then with a second one (`odegy_account.firm`).
+    let account = Account::find(ODEGY_ACCOUNT, &cache).await.unwrap();
+    let _ = account.related(Account::firm).first(&cache).await;
+    check("L515", &i64::try_from(cache.len()).unwrap_or(-1));
+    // `reload_firm` empties the cache and reads; the plain read after it is cached.
+    cache.clear();
+    let (_, sql) = capture(account.related(Account::firm).first(&cache)).await;
+    check("L518", &sql.statements.len());
+    // The account read before the reload is gone from the cache: this is a real statement.
+    let (_, sql) = capture(Account::find(ODEGY_ACCOUNT, &cache)).await;
+    check("L521", &sql.statements.len());
+}
