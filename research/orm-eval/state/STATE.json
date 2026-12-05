@@ -2,7 +2,7 @@
   "phase": "2",
   "wave": null,
   "cycle": 0,
-  "step": "verify 35 green at 1d311ab; merge cloud units as they come back green (S2 N2 T3 A3 C2 X1 L1 Z1); next free decision D133",
+  "step": "verify 35 green; D133 tooling merged; api-audit-1 + w6-plan in coord/; W6-A cloud unit running (D140); L1 fixing Opus review; next free decision D141",
   "units": {
     "J1": {
       "where": "local worktree",
@@ -109,6 +109,12 @@
       "decision": "D131",
       "guide": 66,
       "session": "session_01GMTEThfSURRdwetTcr5bc9"
+    },
+    "W6A": {
+      "branch": "claude/orm-unit-w6a",
+      "session": "session_01GMTETix39taDZ6jE9RGgb9",
+      "decision": "D140",
+      "merged": false
     }
   },
   "parked": false,
