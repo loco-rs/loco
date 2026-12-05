@@ -7,6 +7,7 @@ pub use assoc::{retarget_keyed_row, retarget_unkeyed_row, remove_keyed_rows, rem
 use std::marker::PhantomData;
 
 use crate::ast::{BinOp, DeleteAst, Func, InsertAst, Node, SelectAst, UpdateAst};
+use crate::dirty::{Change, ColumnRef, Saved};
 use crate::error::Dialect;
 use crate::error::{Error, Result};
 use crate::exec::{Deferred, Executor, InTransaction, Suits};
@@ -112,6 +113,16 @@ where
     E: Executor + Suits<M::Write>,
 {
     scope_defaults::<M>(&mut given);
+    insert_given::<M, E>(given, db).await
+}
+
+/// [`insert`] without the default scope's values: the caller has settled every column
+/// (`Query::create`, whose own filter already holds the scope).
+pub(crate) async fn insert_given<M, E>(given: Vec<(&'static str, Bind)>, db: &E) -> Result<M>
+where
+    M: Model,
+    E: Executor + Suits<M::Write>,
+{
     match pool_of::<M, E>(db) {
         Some(pool) => {
             pool.transaction(async |tx| insert_in::<M, _>(given, tx).await)
@@ -131,25 +142,55 @@ fn scope_defaults<M: Model>(given: &mut Vec<(&'static str, Bind)>) {
     let Some(filter) = M::__default_scope(crate::query::Query::<M>::raw()).into_ast().filter else {
         return;
     };
+    for (column, bind) in equalities::<M>(filter) {
+        if !given.iter().any(|(name, _)| *name == column) {
+            given.push((column, bind));
+        }
+    }
+}
+
+/// The column values a filter pins down (Rails `where_values_hash`): every top-level
+/// `AND`ed `column = value` and `column IS NULL` on `M`'s own table. Where a column is
+/// pinned twice the later condition wins. `IN`, ranges and `OR` pin nothing.
+pub(crate) fn equalities<M: Model>(filter: Node) -> Vec<(&'static str, Bind)> {
+    let mut out: Vec<(&'static str, Bind)> = Vec::new();
     let mut terms = vec![filter];
+    let mut flat = Vec::new();
     while let Some(term) = terms.pop() {
         match term {
             Node::Binary(left, BinOp::And, right) => {
                 terms.push(*right);
                 terms.push(*left);
             }
-            Node::Binary(left, BinOp::Eq, right) => {
-                if let (Node::Column { table, column }, Node::Bind(bind)) = (*left, *right)
-                    && table == M::TABLE
-                    && !given.iter().any(|(name, _)| *name == column)
-                    && M::COLUMNS.iter().any(|c| c.name == column)
-                {
-                    given.push((column, bind));
-                }
-            }
-            _ => {}
+            other => flat.push(other),
         }
     }
+    for term in flat {
+        let (column, bind) = match term {
+            Node::Binary(left, BinOp::Eq, right) => match (*left, *right) {
+                (Node::Column { table, column }, Node::Bind(bind)) if table == M::TABLE => {
+                    (column, bind)
+                }
+                _ => continue,
+            },
+            Node::IsNull(inner) => match *inner {
+                Node::Column { table, column } if table == M::TABLE => {
+                    match M::COLUMNS.iter().find(|c| c.name == column) {
+                        Some(info) => (column, Bind::Null(info.logical)),
+                        None => continue,
+                    }
+                }
+                _ => continue,
+            },
+            _ => continue,
+        };
+        let Some(info) = M::COLUMNS.iter().find(|c| c.name == column) else {
+            continue;
+        };
+        out.retain(|(name, _)| *name != info.name);
+        out.push((info.name, bind));
+    }
+    out
 }
 
 /// The pool to open a transaction on: a multi-statement write on a pool (D87). A write
@@ -1079,13 +1120,108 @@ impl<M: Keyed + Writable> Changes<M, OneRow> {
     where
         E: Executor + Suits<M::Write>,
     {
-        match pool_of::<M, E>(db) {
-            Some(pool) => pool.transaction(async |tx| self.update_in(tx).await).await,
-            None => self.update_in(db).await,
+        self.update_saved(db).await.map(Saved::into_record)
+    }
+
+    /// Like [`update`](Self::update), and the result also says what the write changed
+    /// (Rails `saved_changes`, `saved_change_to_attribute`, `attribute_before_last_save`).
+    pub async fn update_saved<E>(self, db: &E) -> Result<Saved<M>>
+    where
+        E: Executor + Suits<M::Write>,
+    {
+        let (record, changes) = match pool_of::<M, E>(db) {
+            Some(pool) => pool.transaction(async |tx| self.update_in(tx).await).await?,
+            None => self.update_in(db).await?,
+        };
+        Ok(Saved::new(record, changes))
+    }
+
+    /// The columns this changeset would change (Rails `changed`): those set to a value that
+    /// differs from the stored one, or to an expression.
+    #[must_use]
+    pub fn changed(&self) -> Vec<ColumnRef<M>> {
+        self.changes().iter().map(Change::column).collect()
+    }
+
+    /// Whether the changeset would change anything (Rails `changed?`).
+    #[must_use]
+    pub fn is_changed(&self) -> bool {
+        !self.changes().is_empty()
+    }
+
+    /// Every change, with the stored value and the one to write (Rails `changes`).
+    #[must_use]
+    pub fn changes(&self) -> Vec<Change<M>> {
+        let Target::Record(record) = &self.target else {
+            return Vec::new();
+        };
+        crate::dirty::diff::<M>(
+            &record.__binds(),
+            self.sets.iter().map(|(name, node)| {
+                (
+                    *name,
+                    match node {
+                        Node::Bind(bind) => Some(bind.clone()),
+                        _ => None,
+                    },
+                )
+            }),
+        )
+    }
+
+    /// Whether the changeset changes the column (Rails `will_save_change_to_attribute?`).
+    #[must_use]
+    pub fn will_save_change_to<C: Column<Model = M>>(&self, column: C) -> bool {
+        self.changes().iter().any(|c| c.column().is(column))
+    }
+
+    /// The stored value and the one to write, for a column the changeset changes (Rails
+    /// `attribute_change_to_be_saved`); `None` when it does not change it.
+    #[must_use]
+    pub fn attribute_change<C: Column<Model = M>>(
+        &self,
+        _column: C,
+    ) -> Option<(Option<C::Type>, Option<C::Type>)> {
+        crate::dirty::change_to::<M, C>(&self.changes())
+    }
+
+    /// The value the record holds now, before this changeset (Rails `attribute_was`,
+    /// `attribute_in_database`); `None` for NULL.
+    #[must_use]
+    pub fn attribute_was<C: Column<Model = M>>(&self, column: C) -> Option<C::Type> {
+        match &self.target {
+            Target::Record(record) => crate::dirty::attribute::<M, C>(record, column),
+            Target::Query(_) => None,
         }
     }
 
-    async fn update_in<E: Executor>(self, db: &E) -> Result<M> {
+    /// The value the column holds once the changeset is written (Rails reading the
+    /// attribute after assigning it): the one set, else the stored one. `None` for NULL
+    /// or an expression.
+    #[must_use]
+    pub fn attribute<C: Column<Model = M>>(&self, column: C) -> Option<C::Type> {
+        match self.sets.iter().find(|(name, _)| *name == C::NAME) {
+            Some((_, Node::Bind(bind))) => <C::Type as SqlType>::from_bind(bind),
+            Some(_) => None,
+            None => self.attribute_was(column),
+        }
+    }
+
+    /// Drop the pending change of a column (Rails `restore_attribute!`).
+    #[must_use]
+    pub fn restore<C: Column<Model = M>>(mut self, _column: C) -> Self {
+        self.sets.retain(|(name, _)| *name != C::NAME);
+        self
+    }
+
+    /// Drop every pending change (Rails `restore_attributes`).
+    #[must_use]
+    pub fn restore_all(mut self) -> Self {
+        self.sets.clear();
+        self
+    }
+
+    async fn update_in<E: Executor>(self, db: &E) -> Result<(M, Vec<Change<M>>)> {
         let Self {
             mut sets,
             target,
@@ -1121,7 +1257,7 @@ impl<M: Keyed + Writable> Changes<M, OneRow> {
             // Nothing differs: no statement, but the write still happened as far as
             // the hooks are concerned (Rails runs the save callbacks too).
             settle::<M, E>(&record, Op::Update, db).await?;
-            return Ok(record);
+            return Ok((record, Vec::new()));
         }
         if !no_touch {
             for updated_at in M::UPDATED_AT.iter().copied() {
@@ -1156,7 +1292,14 @@ impl<M: Keyed + Writable> Changes<M, OneRow> {
             stored.__count_parents(Some(&record), 0, db).await?;
         }
         settle::<M, E>(&stored, Op::Update, db).await?;
-        Ok(stored)
+        let changes = crate::dirty::diff::<M>(
+            &record.__binds(),
+            M::COLUMNS
+                .iter()
+                .map(|c| c.name)
+                .zip(stored.__binds().into_iter().map(Some)),
+        );
+        Ok((stored, changes))
     }
 }
 

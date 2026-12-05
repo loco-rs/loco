@@ -22,6 +22,7 @@ mod ast;
 mod driver;
 mod render;
 
+pub mod dirty;
 pub mod error;
 pub mod exec;
 pub mod expr;
@@ -40,6 +41,7 @@ pub mod write;
 
 pub use loco_orm_macros::{db_enum, migrations, model};
 
+pub use dirty::{Change, ColumnRef, Saved};
 pub use error::{Error, Result};
 pub use exec::{
     Clock, ConnectOptions, Connection, Db, Dialect, Executor, FixedClock, InTransaction, Primary,
@@ -53,7 +55,7 @@ pub use insert_select::{InsertColumns, InsertSelect};
 pub use load::{has_inverse, inverse_of, Include, Relation, RelationInfo, RelationOps};
 pub use model::{Column, Draft, Hooks, Keyed, Model, Op, Record, Required, Writable};
 pub use query::{
-    exists, not_exists, select, Clause, Correlated, Grouped, InQuery, Locked, Page, Query, Select,
+    exists, not_exists, select, Clause, Correlated, Grouped, InQuery, Locked, Page, Query, ScopeForCreate, Select,
     Unscope,
 };
 pub use types::{Date, Decimal, Id, Json, NaiveDateTime, Time, Timestamp, Uuid, Value};

@@ -3024,6 +3024,27 @@ impl<'a> Generator<'a> {
                         self.0.update(db).await
                     }
 
+                    /// Like `update`, and the result also holds what the write changed
+                    /// (`saved_changes`).
+                    pub async fn update_saved<E>(self, db: &E) -> #p::Result<::loco_orm::Saved<#model>>
+                    where
+                        E: #p::Executor + #p::Suits<<#model as #p::Model>::Write>,
+                    {
+                        self.0.update_saved(db).await
+                    }
+
+                    /// Drop the pending change of a column (`restore_attribute!`).
+                    #[must_use]
+                    pub fn restore<C: #p::Column<Model = #model>>(self, column: C) -> Self {
+                        Self(self.0.restore(column))
+                    }
+
+                    /// Drop every pending change (`restore_attributes`).
+                    #[must_use]
+                    pub fn restore_all(self) -> Self {
+                        Self(self.0.restore_all())
+                    }
+
                     /// Skip the `#[validate]` rules for this update (`save(validate: false)`).
                     #[must_use]
                     pub fn skip_validation(self) -> Self {
@@ -3047,6 +3068,13 @@ impl<'a> Generator<'a> {
             impl<T> ::core::convert::From<#p::Changes<#model, T>> for #changes<T> {
                 fn from(changes: #p::Changes<#model, T>) -> Self {
                     Self(changes)
+                }
+            }
+
+            impl<T> ::core::ops::Deref for #changes<T> {
+                type Target = #p::Changes<#model, T>;
+                fn deref(&self) -> &Self::Target {
+                    &self.0
                 }
             }
 

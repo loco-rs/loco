@@ -117,6 +117,7 @@ impl<M: Model, S, L> Query<M, S, L> {
         Query {
             ast: combined.wrapped(M::TABLE, model_columns::<M>()),
             loads: self.loads,
+            create_with: self.create_with,
             _marker: PhantomData,
         }
     }
