@@ -220,9 +220,9 @@ area = "migrations"
 ruby = "test_foreign_key_exists"
 class = "ActiveRecord::Migration::ForeignKeyTest"
 kind = "def"
-status = "deferred(schema-reflection)"
+status = "port"
 decision = "D61"
-tags = ["was:na(R10)"]
+tags = ["was:na(R10)", "s2:was:deferred(schema-reflection)"]
 
 [[test]]
 id = "migration__foreign_key__test_foreign_key_exists_referencing_table_having_keyword_as_name"
@@ -231,9 +231,9 @@ area = "migrations"
 ruby = "test_foreign_key_exists_referencing_table_having_keyword_as_name"
 class = "ActiveRecord::Migration::ForeignKeyTest"
 kind = "def"
-status = "deferred(schema-reflection)"
+status = "port"
 decision = "D61"
-tags = ["was:na(R10)"]
+tags = ["was:na(R10)", "s2:was:deferred(schema-reflection)"]
 
 [[test]]
 id = "migration__foreign_key__test_foreign_key_exists_by_column"
@@ -242,9 +242,9 @@ area = "migrations"
 ruby = "test_foreign_key_exists_by_column"
 class = "ActiveRecord::Migration::ForeignKeyTest"
 kind = "def"
-status = "deferred(schema-reflection)"
+status = "port"
 decision = "D61"
-tags = ["was:na(R10)"]
+tags = ["was:na(R10)", "s2:was:deferred(schema-reflection)"]
 
 [[test]]
 id = "migration__foreign_key__test_foreign_key_exists_by_name"
@@ -253,9 +253,9 @@ area = "migrations"
 ruby = "test_foreign_key_exists_by_name"
 class = "ActiveRecord::Migration::ForeignKeyTest"
 kind = "def"
-status = "deferred(schema-reflection)"
+status = "port"
 decision = "D61"
-tags = ["was:na(R10)"]
+tags = ["was:na(R10)", "s2:was:deferred(schema-reflection)"]
 
 [[test]]
 id = "migration__foreign_key__test_foreign_key_exists_in_change_table"
@@ -264,8 +264,8 @@ area = "migrations"
 ruby = "test_foreign_key_exists_in_change_table"
 class = "ActiveRecord::Migration::ForeignKeyTest"
 kind = "def"
-status = "deferred(schema-reflection)"
-tags = ["g2:was:deferred(change-table)"]
+status = "port"
+tags = ["g2:was:deferred(change-table)", "s2:was:deferred(schema-reflection)"]
 
 [[test]]
 id = "migration__foreign_key__test_remove_constraint"
@@ -426,8 +426,8 @@ area = "migrations"
 ruby = "test_schema_dumping_with_validate_false"
 class = "ActiveRecord::Migration::ForeignKeyTest"
 kind = "def"
-status = "deferred(schema-dump)"
-decision = "D61"
+status = "port"
+decision = "D129"
 tags = ["was:na(R10)"]
 
 [[test]]
@@ -437,8 +437,8 @@ area = "migrations"
 ruby = "test_schema_dumping_with_validate_true"
 class = "ActiveRecord::Migration::ForeignKeyTest"
 kind = "def"
-status = "deferred(schema-dump)"
-decision = "D61"
+status = "port"
+decision = "D129"
 tags = ["was:na(R10)"]
 
 [[test]]
@@ -497,8 +497,8 @@ area = "migrations"
 ruby = "test_schema_dumping_with_defferable"
 class = "ActiveRecord::Migration::ForeignKeyTest"
 kind = "def"
-status = "deferred(schema-dump)"
-decision = "D61"
+status = "port"
+decision = "D129"
 tags = ["was:na(R10)"]
 
 [[test]]
@@ -508,8 +508,8 @@ area = "migrations"
 ruby = "test_schema_dumping_with_disabled_defferable"
 class = "ActiveRecord::Migration::ForeignKeyTest"
 kind = "def"
-status = "deferred(schema-dump)"
-decision = "D61"
+status = "port"
+decision = "D129"
 tags = ["was:na(R10)"]
 
 [[test]]
@@ -519,8 +519,8 @@ area = "migrations"
 ruby = "test_schema_dumping_with_defferable_initially_deferred"
 class = "ActiveRecord::Migration::ForeignKeyTest"
 kind = "def"
-status = "deferred(schema-dump)"
-decision = "D61"
+status = "port"
+decision = "D129"
 tags = ["was:na(R10)"]
 
 [[test]]
@@ -530,8 +530,8 @@ area = "migrations"
 ruby = "test_schema_dumping_with_defferable_initially_immediate"
 class = "ActiveRecord::Migration::ForeignKeyTest"
 kind = "def"
-status = "deferred(schema-dump)"
-decision = "D61"
+status = "port"
+decision = "D129"
 tags = ["was:na(R10)"]
 
 [[test]]
@@ -541,8 +541,8 @@ area = "migrations"
 ruby = "test_schema_dumping_with_special_chars_deferrable"
 class = "ActiveRecord::Migration::ForeignKeyTest"
 kind = "def"
-status = "deferred(schema-dump)"
-decision = "D61"
+status = "port"
+decision = "D129"
 tags = ["was:na(R10)"]
 
 [[test]]
@@ -572,8 +572,8 @@ area = "migrations"
 ruby = "test_schema_dumping"
 class = "ActiveRecord::Migration::ForeignKeyTest"
 kind = "def"
-status = "deferred(schema-dump)"
-decision = "D61"
+status = "port"
+decision = "D129"
 tags = ["was:na(R10)"]
 
 [[test]]
@@ -583,8 +583,8 @@ area = "migrations"
 ruby = "test_schema_dumping_with_options"
 class = "ActiveRecord::Migration::ForeignKeyTest"
 kind = "def"
-status = "deferred(schema-dump)"
-decision = "D61"
+status = "port"
+decision = "D129"
 tags = ["was:na(R10)"]
 
 [[test]]
@@ -594,8 +594,8 @@ area = "migrations"
 ruby = "test_schema_dumping_with_custom_fk_ignore_pattern"
 class = "ActiveRecord::Migration::ForeignKeyTest"
 kind = "def"
-status = "deferred(schema-dump)"
-decision = "D61"
+status = "port"
+decision = "D129"
 tags = ["was:na(R10)"]
 
 [[test]]
@@ -605,8 +605,8 @@ area = "migrations"
 ruby = "test_schema_dumping_on_delete_and_on_update_options"
 class = "ActiveRecord::Migration::ForeignKeyTest"
 kind = "def"
-status = "deferred(schema-dump)"
-decision = "D61"
+status = "port"
+decision = "D129"
 tags = ["was:na(R10)"]
 
 [[test]]
@@ -626,7 +626,8 @@ area = "migrations"
 ruby = "test_foreign_key_constraint_is_not_cached_incorrectly"
 class = "ActiveRecord::Migration::ForeignKeyTest"
 kind = "def"
-status = "deferred(schema-dump)"
+status = "port"
+decision = "D129"
 tags = ["t1e:was:port"]
 
 [[test]]
@@ -750,9 +751,9 @@ area = "migrations"
 ruby = "test_foreign_key_exists"
 class = "ActiveRecord::Migration::CompositeForeignKeyTest"
 kind = "def"
-status = "deferred(schema-reflection)"
+status = "port"
 decision = "D61"
-tags = ["was:na(R10)"]
+tags = ["was:na(R10)", "s2:was:deferred(schema-reflection)"]
 
 [[test]]
 id = "migration__foreign_key__test_foreign_key_exists_by_options"
@@ -761,9 +762,9 @@ area = "migrations"
 ruby = "test_foreign_key_exists_by_options"
 class = "ActiveRecord::Migration::CompositeForeignKeyTest"
 kind = "def"
-status = "deferred(schema-reflection)"
+status = "port"
 decision = "D61"
-tags = ["was:na(R10)"]
+tags = ["was:na(R10)", "s2:was:deferred(schema-reflection)"]
 
 [[test]]
 id = "migration__foreign_key__test_remove_foreign_key"
@@ -782,6 +783,6 @@ area = "migrations"
 ruby = "test_schema_dumping"
 class = "ActiveRecord::Migration::CompositeForeignKeyTest"
 kind = "def"
-status = "deferred(schema-dump)"
-decision = "D61"
+status = "port"
+decision = "D129"
 tags = ["was:na(R10)"]

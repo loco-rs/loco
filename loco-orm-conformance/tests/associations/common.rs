@@ -17,3 +17,4 @@ pub fn relation<T: loco_orm_conformance::ser::Ser>(
     use loco_orm_conformance::ser::Ser;
     serde_json::json!({ "__relation": class, "records": rows.ser() })
 }
+

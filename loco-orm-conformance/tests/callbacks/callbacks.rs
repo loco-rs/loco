@@ -101,3 +101,183 @@ async fn callbacks__test_before_destroy_throwing_abort() {
         &HALTED_AFTER_CALLED.load(Ordering::SeqCst).then_some(true),
     );
 }
+
+// ---- the callback chain (unit A3, D127) --------------------------------------------------------
+//
+// `CallbackDeveloper` registers four callbacks (`:method`, `:proc`, `:object`, `:block`) at every
+// point (`ar::assoc::a3`); Rails' per-instance `history` is the process-wide log, taken with
+// `take_history()` after the Rails line that builds the instance. `after_commit` needs a commit
+// that really happens, so those rows run on `Cx::isolated` and write through `cx.db()`.
+
+use loco_orm_conformance::ar::assoc::a3::{
+    take_history, take_log, CallbackDeveloper, ChildDeveloper, ContextualDeveloper,
+    HaltedValidationDeveloper, OnCallbacksDeveloper, ParentDeveloper, PARENT_CALLED,
+};
+
+#[tokio::test]
+async fn callbacks__test_initialize() {
+    let cx = Cx::new(FIXTURES).await;
+    let _tx = cx.tx().await;
+    take_history();
+    let _david = CallbackDeveloper::new();
+    check("L154", &take_history());
+}
+
+#[tokio::test]
+async fn callbacks__test_find() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    take_history();
+    let _david = CallbackDeveloper::find(Id::new(1), &tx).await.unwrap();
+    check("L164", &take_history());
+}
+
+#[tokio::test]
+async fn callbacks__test_new_valid() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    take_history();
+    let david = CallbackDeveloper::new();
+    david.validate_with(&tx).await.unwrap();
+    check("L179", &take_history());
+}
+
+#[tokio::test]
+async fn callbacks__test_existing_valid() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    take_history();
+    let david = CallbackDeveloper::find(Id::new(1), &tx).await.unwrap();
+    david.change().validate_with(&tx).await.unwrap();
+    check("L198", &take_history());
+}
+
+#[tokio::test]
+async fn callbacks__test_create() {
+    let cx = Cx::isolated(FIXTURES).await;
+    take_history();
+    CallbackDeveloper::new()
+        .name("David")
+        .salary(1_000_000)
+        .create(cx.db())
+        .await
+        .unwrap();
+    check("L220", &take_history());
+}
+
+#[tokio::test]
+async fn callbacks__test_validate_on_create() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    take_log();
+    OnCallbacksDeveloper::new()
+        .name("David")
+        .salary(1_000_000)
+        .create(&tx)
+        .await
+        .unwrap();
+    check("L258", &take_log());
+}
+
+#[tokio::test]
+async fn callbacks__test_validate_on_contextual_create() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    take_log();
+    ContextualDeveloper::new()
+        .name("David")
+        .salary(1_000_000)
+        .create(&tx)
+        .await
+        .unwrap();
+    check("L269", &take_log());
+}
+
+#[tokio::test]
+async fn callbacks__test_update() {
+    let cx = Cx::isolated(FIXTURES).await;
+    take_history();
+    // `david = CallbackDeveloper.find(1); david.save`: nothing changed, the callbacks still run.
+    let david = CallbackDeveloper::find(Id::new(1), cx.db()).await.unwrap();
+    david.change().update(cx.db()).await.unwrap();
+    check("L281", &take_history());
+}
+
+#[tokio::test]
+async fn callbacks__test_validate_on_update() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let david = OnCallbacksDeveloper::find(Id::new(1), &tx).await.unwrap();
+    take_log();
+    david.change().update(&tx).await.unwrap();
+    check("L324", &take_log());
+}
+
+#[tokio::test]
+async fn callbacks__test_validate_on_contextual_update() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let david = ContextualDeveloper::find(Id::new(1), &tx).await.unwrap();
+    take_log();
+    david.change().update(&tx).await.unwrap();
+    check("L336", &take_log());
+}
+
+#[tokio::test]
+async fn callbacks__test_destroy() {
+    let cx = Cx::isolated(FIXTURES).await;
+    take_history();
+    let david = CallbackDeveloper::find(Id::new(1), cx.db()).await.unwrap();
+    david.delete(cx.db()).await.unwrap();
+    check("L348", &take_history());
+}
+
+#[tokio::test]
+async fn callbacks__test_delete() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    take_history();
+    let david = CallbackDeveloper::find(Id::new(1), &tx).await.unwrap();
+    // `CallbackDeveloper.delete(david.id)`: no callbacks.
+    CallbackDeveloper::filter(CallbackDeveloper::id.eq(david.id))
+        .delete_all(&tx)
+        .await
+        .unwrap();
+    check("L375", &take_history());
+}
+
+#[tokio::test]
+async fn callbacks__test_callback_throwing_abort() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    take_history();
+    let david = HaltedValidationDeveloper::find(Id::new(1), &tx).await.unwrap();
+    let _ = david.change().update(&tx).await;
+    check("L447", &take_history());
+}
+
+#[tokio::test]
+async fn callbacks__test_inheritance_of_callbacks() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    PARENT_CALLED.store(false, Ordering::SeqCst);
+    // `assert_not parent.after_save_called` (nil before the save).
+    check("L466", &PARENT_CALLED.load(Ordering::SeqCst).then_some(true));
+    ParentDeveloper::new().create(&tx).await.unwrap();
+    check("L468", &PARENT_CALLED.load(Ordering::SeqCst));
+    PARENT_CALLED.store(false, Ordering::SeqCst);
+    check("L471", &PARENT_CALLED.load(Ordering::SeqCst).then_some(true));
+    ChildDeveloper::new().create(&tx).await.unwrap();
+    check("L473", &PARENT_CALLED.load(Ordering::SeqCst));
+}
+
+/// `dirty_test.rb:922`: after the `yield` of an `around_create` the row is the stored one, so
+/// `changed?` is false and `id_in_database` is set: the after half sees the stored row.
+#[tokio::test]
+async fn dirty__test_changed_in_around_callbacks_after_yield_returns_false() {
+    use loco_orm_conformance::ar::assoc::a3::AroundPerson;
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let person = AroundPerson::new().first_name("Sean").create(&tx).await;
+    check("L938", &person.is_ok());
+}

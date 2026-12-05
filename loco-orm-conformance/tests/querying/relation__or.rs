@@ -68,3 +68,24 @@ async fn relation__or__test_structurally_incompatible_values() {
         return;
     }
 }
+
+// ---- STI row (unit T3, D126) -------------------------------------------------------------------
+mod sti {
+    use loco_orm_conformance::ar::assoc::t3::{Post, SpecialPost};
+    use loco_orm_conformance::prelude::*;
+
+    /// `Post.where(id: 1).or(SpecialPost.all)`: a subtype's relation read as the base.
+    #[tokio::test]
+    async fn relation__or__test_or_with_sti_relation() {
+        let cx = Cx::new(&["posts", "authors", "author_addresses"]).await;
+        let tx = cx.tx().await;
+        let mut rows = Post::query()
+            .filter(Post::id.eq(Id::<Post>::new(1)))
+            .or(SpecialPost::query().widen::<Post>())
+            .all(&tx)
+            .await
+            .unwrap();
+        rows.sort_by_key(|p| p.id.into_inner());
+        check("L125", &rows);
+    }
+}

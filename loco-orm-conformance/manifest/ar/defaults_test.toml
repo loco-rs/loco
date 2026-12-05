@@ -11,9 +11,9 @@ area = "persistence"
 ruby = "test_nil_defaults_for_not_null_columns"
 class = "DefaultTest"
 kind = "def"
-status = "deferred(schema-reflection)"
+status = "port"
 decision = "D61"
-tags = ["was:na(R10)"]
+tags = ["was:na(R10)", "s2:was:deferred(schema-reflection)"]
 
 [[test]]
 id = "defaults__test_multiline_default_text"
@@ -22,9 +22,9 @@ area = "persistence"
 ruby = "test_multiline_default_text"
 class = "DefaultTest"
 kind = "def"
-status = "deferred(schema-reflection)"
+status = "port"
 decision = "D61"
-tags = ["was:na(R10)"]
+tags = ["was:na(R10)", "s2:was:deferred(schema-reflection)"]
 
 [[test]]
 id = "defaults__test_default_positive_integer"
@@ -44,9 +44,9 @@ area = "persistence"
 ruby = "test_default_negative_integer"
 class = "DefaultNumbersTest"
 kind = "def"
-status = "deferred(schema-reflection)"
+status = "port"
 decision = "D61"
-tags = ["was:na(R10)"]
+tags = ["was:na(R10)", "s2:was:deferred(schema-reflection)"]
 
 [[test]]
 id = "defaults__test_default_decimal_number"
@@ -55,9 +55,9 @@ area = "persistence"
 ruby = "test_default_decimal_number"
 class = "DefaultNumbersTest"
 kind = "def"
-status = "deferred(schema-reflection)"
+status = "port"
 decision = "D61"
-tags = ["was:na(R10)"]
+tags = ["was:na(R10)", "s2:was:deferred(schema-reflection)"]
 
 [[test]]
 id = "defaults__test_default_strings"
@@ -66,9 +66,9 @@ area = "persistence"
 ruby = "test_default_strings"
 class = "DefaultStringsTest"
 kind = "def"
-status = "deferred(schema-reflection)"
+status = "port"
 decision = "D61"
-tags = ["was:na(R10)"]
+tags = ["was:na(R10)", "s2:was:deferred(schema-reflection)"]
 
 [[test]]
 id = "defaults__test_default_strings_containing_single_quotes"
@@ -77,9 +77,9 @@ area = "persistence"
 ruby = "test_default_strings_containing_single_quotes"
 class = "DefaultStringsTest"
 kind = "def"
-status = "deferred(schema-reflection)"
+status = "port"
 decision = "D61"
-tags = ["was:na(R10)"]
+tags = ["was:na(R10)", "s2:was:deferred(schema-reflection)"]
 
 [[test]]
 id = "defaults__test_default_varbinary_string"
@@ -110,9 +110,9 @@ area = "persistence"
 ruby = "test_default_varbinary_string_that_looks_like_hex"
 class = "DefaultBinaryTest"
 kind = "def"
-status = "deferred(schema-reflection)"
+status = "port"
 decision = "D61"
-tags = ["was:na(R10)"]
+tags = ["was:na(R10)", "s2:was:deferred(schema-reflection)"]
 
 [[test]]
 id = "defaults__test_default_texts"
@@ -121,9 +121,9 @@ area = "persistence"
 ruby = "test_default_texts"
 class = "DefaultTextTest"
 kind = "def"
-status = "deferred(schema-reflection)"
+status = "port"
 decision = "D61"
-tags = ["was:na(R10)"]
+tags = ["was:na(R10)", "s2:was:deferred(schema-reflection)"]
 
 [[test]]
 id = "defaults__test_default_texts_containing_single_quotes"
@@ -132,9 +132,9 @@ area = "persistence"
 ruby = "test_default_texts_containing_single_quotes"
 class = "DefaultTextTest"
 kind = "def"
-status = "deferred(schema-reflection)"
+status = "port"
 decision = "D61"
-tags = ["was:na(R10)"]
+tags = ["was:na(R10)", "s2:was:deferred(schema-reflection)"]
 
 [[test]]
 id = "defaults__test_schema_dump_includes_default_expression"

@@ -2262,6 +2262,44 @@ let old = Note::query().unscope(Note::archived).all(db).await?;    // by title, 
 let free = Note::query().unscope(Clause::Order).all(db).await?;    // live, unordered
 ```
 
+## 56. Looking at the schema: `db.schema()`
+
+`db.schema()` (any executor: a pool, a transaction, a connection; the `Reflect` trait is in
+the prelude) reads what the database says about a table: Rails' `connection.columns`,
+`indexes`, `foreign_keys`, `table_exists?` and friends, returned as typed values. It is for
+migrations, tests and tooling that look at a table the program did not declare; a model's
+structure still comes from its `#[model]` struct, and table and column names are plain
+strings in the `&str` forms because such a table is, by definition, not in the program; for a
+table you declared, `columns_of::<Post>()`, `indexes_of::<Post>()`, `column_exists_of(Post::title)`
+and the other `*_of` forms take the model and typed columns.
+
+```rust,ignore
+let schema = db.schema();
+if schema.table_exists("authors").await? {
+    let name = schema.column("authors", "name").await?.unwrap();
+    assert_eq!(name.ty, DbColumnType::String);      // varchar / character varying
+    assert_eq!(name.limit, Some(40));
+    assert!(!name.null);
+    assert_eq!(name.default_text(), Some("anon"));  // the literal, no quotes or cast
+    assert_eq!(schema.primary_key("authors").await?, ["id"]);
+}
+let books = schema.indexes("books").await?;        // name, columns, unique, where_clause
+let keys = schema.foreign_keys("books").await?;    // columns, primary_keys, on_delete, deferrable
+let checks = schema.check_constraints("books").await?;
+```
+
+`columns` returns `DbColumn { name, sql_type, ty, null, default, limit, precision, scale,
+primary_key, auto_increment, comment, .. }` in table order. A default is a
+`DbDefault::Literal` (`'hello'`, `7`, `true`) or a `DbDefault::Expression` (`now()`,
+`nextval(..)`). `tables`, `views`, `view_exists`, `data_source_exists`, `column_exists`,
+`index_exists(table, &[cols])`, `index_named`, `foreign_key_exists`,
+`foreign_key_exists_on(table, column)`, `foreign_key_name_exists`, `check_constraint_name_exists` and
+`unique_constraints` (PostgreSQL) answer the `..exists?` questions. SQLite has no catalog for
+unique constraints (they are indexes) and reports a foreign key's name only when the table was
+created with one. `unique_constraints` also reports `nulls_not_distinct` (PostgreSQL 15+) and a
+check's `validated`; a check added with `add_check_not_valid` is validated later by
+`validate_check` (PostgreSQL). A binary column's default reads back as the bytes' text.
+
 ## 51. Autosave: saving a record with what it owns
 
 Rails' `post.comments.build(..); post.save` has no counterpart that hides state in the
@@ -2377,6 +2415,60 @@ books.delete_all(db, Dependent::Delete).await?;
   `new_record?` owners, `assert_same` on a cached target) and per-proxy caches (`ids` memoised, a
   `has_one` that remembers `nil`). A typed draft is not an unsaved record (D93).
 
+## 60. Nested attributes: saving what a form sends
+
+`accepts_nested_attributes_for` is a relation option plus a serde shape. Declare it where the
+relation is declared, and put `params` on the target so `#[model]` writes `<Model>Params`:
+
+```rust,ignore
+#[model(table = "captains", params)]
+#[has_many(birds: Bird, foreign_key = captain_id,
+           nested(allow_destroy, limit = 10, reject_all_blank, index_errors))]
+#[has_one(ship: Ship, foreign_key = captain_id, nested(update_only))]
+pub struct Captain { pub id: Id<Captain>, pub name: Option<String> }
+
+#[model(table = "birds", params)]
+pub struct Bird { pub id: Id<Bird>, pub name: Option<String>, pub color: String }
+```
+
+`BirdParams` is one nested record as a form or JSON body sends it: `id` (an existing record of
+this owner; `""` counts as none), `_destroy` (`1`, `"1"`, `true`, `"true"` are true, as in
+Rails), and one optional field per column. Unknown keys do not deserialize (Rails'
+`UnknownAttributeError`). A collection arrives as a list, as Rails' `{"0": {..}, "1": {..}}` hash
+(read in the order written), or as one record's attributes. Apply them to a `Graph`:
+
+```rust,ignore
+#[derive(serde::Deserialize)]
+struct Form { birds: NestedMany<BirdParams> }          // what a Loco controller extracts
+let form: Form = serde_json::from_str(body)?;
+Graph::of(&captain)                                     // or Graph::update(captain.change()..)
+    .nested(Captain::birds, form.birds)
+    .save(&db)                                          // one transaction
+    .await?;
+BirdParams::new().name("Polly").color("green");         // the same shape built in Rust
+BirdParams::new().id(bird.id).destroy();                // an existing record, marked for destruction
+```
+
+The rules are Rails' (`assign_nested_attributes_for_*`):
+
+- no `id`: a new record, unless `_destroy` (with `allow_destroy`) or `reject_if` refuses it;
+- an `id`: only the named records are read (`WHERE id IN (..)` within the owner) and updated;
+  an id the owner does not have is `Error::NestedNotFound` ("Couldn't find Bird with ID=7 for
+  Captain with ID=1"); `reject_if` skips an update but not a `_destroy`;
+- `update_only` (`has_one`, `belongs_to`): the current record is updated whatever the `id` says;
+  a new `has_one` replaces the current one (set free, or deleted by `dependent`);
+- `limit = n`: more records is `Error::TooManyRecords`, before anything is written;
+- `reject_if = path` takes a `fn(&BirdParams) -> bool`; `reject_all_blank` and `reject_empty` are
+  Rails' `:all_blank` and `proc(&:empty?)`;
+- `nested` turns `autosave` on; the records are validated first and the failures are filed on the
+  owner as `birds.name` (`birds[1].name` with `index_errors`, the position in the params).
+  Nothing is written when any of them fails, also inside your own transaction (D147);
+  `Graph::validate()` reports the owner and the new records together, an update by id is read
+  at `save`;
+
+Not provided: nested attributes on `has_and_belongs_to_many` (H1), nested attributes of nested
+attributes (`parts_attributes: [{trinkets_attributes: ..}]`), a `limit` that is a method or a
+proc, and `reject_if` that reads the owner (its parameter is the record's params).
 ## 54. Merging queries
 
 `merge` combines two queries over the same model the way Rails does. Conditions are
@@ -2555,6 +2647,89 @@ let cat: Cat = rex.becomes_as()?;                            // kind = 'Cat' (be
 
 A discriminator the family does not know is `Error::Decode`, not a panic; `Dog::query()` never
 selects it. The tested version is `guide_sti` in `loco-orm/tests/t2_features.rs`.
+
+## 64. Schema dump and database tasks
+
+`Db::dump_schema` reads the database back as migration source. The same call works on SQLite
+and PostgreSQL, and the text is the same for the same schema, so it can be committed and diffed:
+
+```rust
+let dump = db.dump_schema(&DumpOptions::new().ignore("audit_log")).await?;
+std::fs::write("db/schema.rs", dump.render())?;     // pub fn schema(s: &mut Schema) { s.create_table(..) .. }
+
+let one = db.dump_schema(&DumpOptions::new().only(&["authors"])).await?;   // Rails' dump_table_schema
+let no_fk = DumpOptions::new().without_foreign_keys();
+let versions = db.dump_schema_versions().await?;    // INSERT INTO "schema_migrations" (version) VALUES ..
+```
+
+`DatabaseTasks` is Rails' `db:*` without the environment: what a task would read from `ENV` is an
+argument, and what it would print is returned.
+
+```rust
+let tasks = DatabaseTasks::new("db");
+DatabaseTasks::check_target_version(Some("20240101_01"))?;           // Err for "1__1"
+let outcome = tasks
+    .migrate(&db, &migrations, &MigrateOptions { version: Some("2".into()), verbose: true, ..Default::default() })
+    .await?;                                            // goes down when 2 is below the current version
+print!("{}", outcome.output);                           // == 2 AddIndex: migrating ====
+print!("{}", DatabaseTasks::migrate_status(&db, &migrations).await?);
+DatabaseTasks::create(&DbConfig::primary("sqlite://db/dev.sqlite3?mode=rwc")).await?;
+```
+
+The tested version is `guide_dump` and `tasks` in `loco-orm/tests/x1_features.rs`.
+## 61. Single-table inheritance, second pass: associations, `widen`, bulk writes
+
+A subtype's `type IN (..)` is part of every link that reaches it: `Keeper::hounds` as a join, a
+preload or a through hop reads only hounds, not just `keeper.related(Keeper::hounds)`. A query of
+a subtype can be read as a query of its base (`widen`), which is Rails' `Post.where(..).or(SpecialPost.all)`,
+and `Query::create`, `insert_many` and `upsert` write the subtype's own discriminator.
+
+```rust,ignore
+let keepers = Keeper::query().with(Keeper::hounds).all(db).await?;      // hounds only
+let joined = Keeper::query().join(Keeper::hounds).count(db).await?;     // ON .. AND kind = 'Hound'
+let rows = Beast::query()
+    .filter(Beast::id.eq(Id::<Beast>::new(1)))
+    .or(Hound::query().widen::<Beast>())                                // id = 1 OR kind = 'Hound'
+    .all(db)
+    .await?;
+Hound::query().create(Hound::new().name("Rex"), db).await?;            // kind = 'Hound'
+Mutt::insert_many([Mutt::new().name("Bulk")]).run(&tx).await?;          // kind = 'Mutt'
+```
+
+`widen` to a model over another table is `Error::Configuration` when the query runs. The tested
+version is `guide_sti_associations` in `loco-orm/tests/t3_features.rs`.
+## 62. Callback chains
+
+`#[model(hooks)]` plus `impl Hooks for Note` is where the application joins a write. Besides
+the five single-purpose functions, `Hooks::callbacks` registers any number of callbacks per
+point, in Rails' order: `before_validation`, the rules and `validate`, `after_validation`,
+`before_save`, `around_save`, `before_create` / `before_update`, the statement, the after
+halves, `after_create` / `after_update`, `after_save`, and once the transaction commits
+`after_commit` (last registered first; `commit_in_definition_order()` turns that off). A
+callback halts the write by returning `Err` (`Error::aborted::<Note>(Op::Create)` is Rails'
+`throw :abort`). An `around_*` callback is the `yield` split in two: it runs its before half and
+returns the closure that is the after half. `Graph::save` is atomic (a savepoint inside an open
+transaction), so a child that halts takes the parent back out.
+
+```rust,ignore
+impl Hooks for Note {
+    fn callbacks(chain: &mut Chain<Self>) {
+        chain
+            .before_validation(|draft| { audit("validating"); Ok(()) })
+            .before_save(|draft| match draft.get(Self::title).as_deref() {
+                Some("halt") => Err(Error::aborted::<Self>(Op::Create)),
+                _ => Ok(()),
+            })
+            .around_create(|_| {
+                let started = Instant::now();
+                Ok(Box::new(move |note| { audit_took(note.id, started); Ok(()) }))
+            })
+            .after_commit_on(&[Op::Create], |note, _| publish(note.id));
+    }
+}
+```
+
+The tested version is `guide_example` in `loco-orm/tests/callbacks_chain.rs`.
 
 ## 66. Deprecated associations, scoping blocks and events
 

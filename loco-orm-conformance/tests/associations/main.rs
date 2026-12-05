@@ -5,6 +5,7 @@
 //! (`tests/associations/<module>.rs`) when porting its first test.
 #![allow(non_snake_case)]
 
+
 mod common;
 
 /// `associations_test.rb`: 136 manifest rows, 32 `port`.
@@ -46,7 +47,7 @@ mod associations__has_one_through_associations;
 /// `associations/has_one_through_disable_joins_associations_test.rb`: 5 manifest rows, 0 `port`.
 mod associations__has_one_through_disable_joins_associations {}
 /// `associations/inner_join_association_test.rb`: 31 manifest rows, 15 `port`.
-mod associations__inner_join_association {}
+mod associations__inner_join_association;
 /// `associations/inverse_associations_test.rb`: 93 manifest rows, 35 `port`.
 mod associations__inverse_associations;
 /// `associations/join_model_test.rb`: 102 manifest rows, 57 `port`.
@@ -59,6 +60,7 @@ mod associations__nested_error {}
 mod associations__nested_through_associations;
 /// `associations/required_test.rb`: 7 manifest rows, 2 `port`.
 mod associations__required {}
+mod a3_gaps;
 /// `autosave_association_test.rb`: 183 manifest rows, 2 `port`.
 mod autosave_association;
 /// `counter_cache_test.rb`: 58 manifest rows, 22 `port`.
@@ -68,8 +70,10 @@ mod delegated_type {}
 /// `habtm_destroy_order_test.rb`: 4 manifest rows, 0 `port`.
 mod habtm_destroy_order {}
 /// `nested_attributes_test.rb`: 130 manifest rows, 0 `port`.
-mod nested_attributes {}
+mod nested_attributes;
 /// `reflection_test.rb`: 77 manifest rows, 3 `port`.
 mod reflection;
+/// `reflection_test.rb`, the schema-reflection rows (unit S2, D120).
+mod schema_reflection;
 /// `strict_loading_test.rb`: 57 manifest rows, 6 `port`.
 mod strict_loading;

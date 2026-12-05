@@ -236,3 +236,32 @@ async fn timestamp__test_changing_cpk_parent_touches_both_new_and_old_parent_whe
         return;
     }
 }
+
+// ---- `timestamp_attributes_*_in_model` (D120): the model's declared stamp columns -----------
+
+use loco_orm_conformance::ar::assoc::s2::StampedToy;
+
+#[tokio::test]
+async fn timestamp__test_timestamp_attributes_for_create_in_model() {
+    let _cx = Cx::new(&["toys"]).await;
+    let names: Vec<&str> = StampedToy::CREATED_AT.to_vec();
+    check("L561", &names);
+}
+
+#[tokio::test]
+async fn timestamp__test_timestamp_attributes_for_update_in_model() {
+    let _cx = Cx::new(&["toys"]).await;
+    let names: Vec<&str> = StampedToy::UPDATED_AT.to_vec();
+    check("L566", &names);
+}
+
+#[tokio::test]
+async fn timestamp__test_all_timestamp_attributes_in_model() {
+    let _cx = Cx::new(&["toys"]).await;
+    let all: Vec<&str> = StampedToy::CREATED_AT
+        .iter()
+        .chain(StampedToy::UPDATED_AT)
+        .copied()
+        .collect();
+    check("L571", &all);
+}

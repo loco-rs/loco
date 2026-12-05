@@ -226,8 +226,12 @@ pub fn scope_last<M: Model, S>(hops: &mut [Hop], f: fn(Query<M>) -> Query<M, S>)
 #[doc(hidden)]
 #[must_use]
 pub fn default_hop_scope<M: Model>() -> HopScope {
+    // A single-table-inheritance subtype's `type IN (..)` is part of `raw()`, so a link to it
+    // reads the same condition in a preload, a join and a through hop (D126).
     if M::SCOPED {
         hop_scope_of(M::__default_scope(Query::<M>::raw()).into_ast())
+    } else if M::STI {
+        hop_scope_of(Query::<M>::raw().into_ast())
     } else {
         HopScope::default()
     }
@@ -768,7 +772,7 @@ where
                     let mut out = Vec::with_capacity(fetched.len());
                     for row in &fetched {
                         out.push((
-                            <R::Target as Model>::__from_row(row, 0)?,
+                            <R::Target as Model>::__found(row, 0)?,
                             <R::Key as SqlType>::decode(row, width)?,
                         ));
                     }

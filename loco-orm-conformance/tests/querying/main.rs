@@ -5,6 +5,8 @@
 //! (`tests/querying/<module>.rs`) when porting its first test.
 #![allow(non_snake_case)]
 
+mod s2_gaps;
+
 /// `annotate_test.rb`: 2 manifest rows, 0 `port`.
 mod annotate {}
 /// `asynchronous_queries_test.rb`: 11 manifest rows, 0 `port`.
@@ -62,7 +64,7 @@ mod relation__structural_compatibility {}
 /// `relation/update_all_test.rb`: 40 manifest rows, 11 `port`.
 mod relation__update_all {}
 /// `relation/where_test.rb`: 64 manifest rows, 38 `port`.
-mod relation__where {}
+mod relation__where;
 /// `relation/where_chain_test.rb`: 54 manifest rows, 22 `port`.
 mod relation__where_chain;
 /// `relation/where_clause_test.rb`: 22 manifest rows, 0 `port`.

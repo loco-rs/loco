@@ -178,3 +178,98 @@ async fn view__test_update_record_to_fail_view_conditions() {
         .unwrap_or_else(|e| panic!("save!: {e}"));
     check_err("L204", &book.reload(&tx).await);
 }
+
+// ---- reflection rows (D120): `db.schema()` over a view ---------------------------------
+
+use loco_orm::reflect::Reflect;
+use loco_orm_conformance::ar::assoc::s2::rails_type;
+use loco_orm_conformance::mig::Sym;
+
+async fn column_types(db: &loco_orm::Transaction<'_>, view: &str) -> Vec<(String, Sym)> {
+    db.schema()
+        .columns(view)
+        .await
+        .unwrap_or_else(|e| panic!("columns: {e}"))
+        .into_iter()
+        .map(|c| (c.name, Sym::new(rails_type(c.ty))))
+        .collect()
+}
+
+#[tokio::test]
+async fn view__test_views() {
+    let cx = Cx::new(&["books"]).await;
+    let tx = cx.tx().await;
+    view(&tx, EBOOKS).await;
+    let views = tx.schema().views().await.unwrap_or_else(|e| panic!("views: {e}"));
+    check("L40", &views);
+}
+
+#[tokio::test]
+async fn view__test_view_exists() {
+    let cx = Cx::new(&["books"]).await;
+    let tx = cx.tx().await;
+    view(&tx, EBOOKS).await;
+    let exists = tx.schema().view_exists("ebooks'").await.unwrap_or(false);
+    check("L45", &exists);
+}
+
+#[tokio::test]
+async fn view__test_table_exists() {
+    let cx = Cx::new(&["books"]).await;
+    let tx = cx.tx().await;
+    view(&tx, EBOOKS).await;
+    let exists = tx.schema().table_exists("ebooks'").await.unwrap_or(true);
+    check("L50", &exists);
+}
+
+#[tokio::test]
+async fn view__test_views_ara_valid_data_sources() {
+    let cx = Cx::new(&["books"]).await;
+    let tx = cx.tx().await;
+    view(&tx, EBOOKS).await;
+    let exists = tx.schema().data_source_exists("ebooks'").await.unwrap_or(false);
+    check("L55", &exists);
+}
+
+#[tokio::test]
+async fn view__test_column_definitions() {
+    let cx = Cx::new(&["books"]).await;
+    let tx = cx.tx().await;
+    view(&tx, EBOOKS).await;
+    check("L59", &column_types(&tx, "ebooks'").await);
+}
+
+#[tokio::test]
+async fn view__test_views_2() {
+    let cx = Cx::new(&["books"]).await;
+    let tx = cx.tx().await;
+    view(&tx, PAPERBACKS).await;
+    let views = tx.schema().views().await.unwrap_or_else(|e| panic!("views: {e}"));
+    check("L123", &views);
+}
+
+#[tokio::test]
+async fn view__test_view_exists_2() {
+    let cx = Cx::new(&["books"]).await;
+    let tx = cx.tx().await;
+    view(&tx, PAPERBACKS).await;
+    let exists = tx.schema().view_exists("paperbacks").await.unwrap_or(false);
+    check("L128", &exists);
+}
+
+#[tokio::test]
+async fn view__test_table_exists_2() {
+    let cx = Cx::new(&["books"]).await;
+    let tx = cx.tx().await;
+    view(&tx, PAPERBACKS).await;
+    let exists = tx.schema().table_exists("paperbacks").await.unwrap_or(true);
+    check("L133", &exists);
+}
+
+#[tokio::test]
+async fn view__test_column_definitions_2() {
+    let cx = Cx::new(&["books"]).await;
+    let tx = cx.tx().await;
+    view(&tx, PAPERBACKS).await;
+    check("L137", &column_types(&tx, "paperbacks").await);
+}

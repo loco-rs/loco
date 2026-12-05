@@ -289,9 +289,9 @@ area = "persistence"
 ruby = "test_auto_detect_primary_key_from_schema"
 class = "PrimaryKeysTest"
 kind = "def"
-status = "deferred(schema-reflection)"
+status = "port"
 decision = "D61"
-tags = ["was:na(R10)"]
+tags = ["was:na(R10)", "s2:was:deferred(schema-reflection)"]
 
 [[test]]
 id = "primary_keys__test_primary_key_update_with_custom_key_name"
@@ -309,9 +309,9 @@ area = "persistence"
 ruby = "test_create_without_primary_key_no_extra_query"
 class = "PrimaryKeysTest"
 kind = "def"
-status = "deferred(schema-reflection)"
+status = "port"
 decision = "D61"
-tags = ["was:na(R13)"]
+tags = ["was:na(R13)", "s2:was:deferred(schema-reflection)"]
 
 [[test]]
 id = "primary_keys__test_assign_id_raises_error_if_primary_key_doesnt_exist"
@@ -329,9 +329,9 @@ area = "persistence"
 ruby = "test_reconfiguring_primary_key_resets_composite_primary_key"
 class = "PrimaryKeysTest"
 kind = "def"
-status = "deferred(schema-reflection)"
-decision = "D61"
-tags = ["was:na(R10)", "t1e:was:port"]
+status = "na(R17)"
+decision = "D151"
+tags = ["was:na(R10)", "t1e:was:port", "s2:was:deferred(schema-reflection)", "s2:was:known_gap(runtime-primary-key-reconfig)"]
 
 [[test]]
 id = "primary_keys__test_primary_key_values_present"
@@ -351,9 +351,9 @@ area = "persistence"
 ruby = "test_serial_with_quoted_sequence_name"
 class = "PrimaryKeysTest"
 kind = "def"
-status = "deferred(schema-reflection)"
+status = "port"
 decision = "D61"
-tags = ["was:na(R10)"]
+tags = ["was:na(R10)", "s2:was:deferred(schema-reflection)"]
 dialects = ["postgres"]
 
 [[test]]
@@ -363,9 +363,9 @@ area = "persistence"
 ruby = "test_serial_with_unquoted_sequence_name"
 class = "PrimaryKeysTest"
 kind = "def"
-status = "deferred(schema-reflection)"
+status = "port"
 decision = "D61"
-tags = ["was:na(R10)"]
+tags = ["was:na(R10)", "s2:was:deferred(schema-reflection)"]
 dialects = ["postgres"]
 
 [[test]]
@@ -393,9 +393,9 @@ area = "persistence"
 ruby = "test_any_type_primary_key"
 class = "PrimaryKeyAnyTypeTest"
 kind = "def"
-status = "deferred(schema-reflection)"
+status = "port"
 decision = "D61"
-tags = ["was:na(R10)"]
+tags = ["was:na(R10)", "s2:was:deferred(schema-reflection)"]
 
 [[test]]
 id = "primary_keys__test_schema_dump_primary_key_includes_type_and_options"
@@ -426,9 +426,9 @@ area = "persistence"
 ruby = "test_composite_primary_key"
 class = "CompositePrimaryKeyTest"
 kind = "def"
-status = "deferred(schema-reflection)"
+status = "port"
 decision = "D61"
-tags = ["was:na(R10)"]
+tags = ["was:na(R10)", "s2:was:deferred(schema-reflection)"]
 
 [[test]]
 id = "primary_keys__test_composite_primary_key_with_reserved_words"
@@ -437,9 +437,9 @@ area = "persistence"
 ruby = "test_composite_primary_key_with_reserved_words"
 class = "CompositePrimaryKeyTest"
 kind = "def"
-status = "deferred(schema-reflection)"
+status = "port"
 decision = "D61"
-tags = ["was:na(R10)"]
+tags = ["was:na(R10)", "s2:was:deferred(schema-reflection)"]
 
 [[test]]
 id = "primary_keys__test_composite_primary_key_out_of_order"
@@ -448,9 +448,9 @@ area = "persistence"
 ruby = "test_composite_primary_key_out_of_order"
 class = "CompositePrimaryKeyTest"
 kind = "def"
-status = "deferred(schema-reflection)"
+status = "port"
 decision = "D61"
-tags = ["was:na(R10)"]
+tags = ["was:na(R10)", "s2:was:deferred(schema-reflection)"]
 
 [[test]]
 id = "primary_keys__test_assigning_a_composite_primary_key"
@@ -508,9 +508,9 @@ area = "persistence"
 ruby = "test_derives_composite_primary_key"
 class = "CompositePrimaryKeyTest"
 kind = "def"
-status = "deferred(schema-reflection)"
+status = "port"
 decision = "D61"
-tags = ["was:na(R10)"]
+tags = ["was:na(R10)", "s2:was:deferred(schema-reflection)"]
 
 [[test]]
 id = "primary_keys__test_collectly_dump_composite_primary_key"
@@ -541,9 +541,9 @@ area = "persistence"
 ruby = "test_model_with_a_composite_primary_key"
 class = "CompositePrimaryKeyTest"
 kind = "def"
-status = "deferred(schema-reflection)"
+status = "port"
 decision = "D61"
-tags = ["was:na(R10)"]
+tags = ["was:na(R10)", "s2:was:deferred(schema-reflection)"]
 
 [[test]]
 id = "primary_keys__test_primary_key_values_present_for_a_composite_pk_model"
@@ -585,9 +585,9 @@ area = "persistence"
 ruby = "test_primary_key_column_type_with_serial/integer"
 class = "PrimaryKeyIntegerTest"
 kind = "test"
-status = "deferred(schema-reflection)"
+status = "port"
 decision = "D61"
-tags = ["was:na(R10)"]
+tags = ["was:na(R10)", "s2:was:deferred(schema-reflection)"]
 
 [[test]]
 id = "primary_keys__test_primary_key_with_serial_integer_are_automatically_numbered"

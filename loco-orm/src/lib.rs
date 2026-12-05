@@ -32,6 +32,7 @@ pub mod migrate;
 pub mod model;
 pub mod query;
 pub mod raw;
+
 #[doc(hidden)]
 pub mod scope;
 pub mod types;
@@ -52,8 +53,11 @@ pub use expr::{
     Text, Window,
 };
 pub use insert_select::{InsertColumns, InsertSelect};
+pub use migrate::reflect;
+pub use migrate::reflect::Reflect;
 pub use load::{has_inverse, inverse_of, Include, Relation, RelationInfo, RelationOps};
-pub use model::{Column, Draft, Hooks, Keyed, Model, Op, Record, Required, Writable};
+pub use model::{Column, Draft, Hooks, Keyed, Model, Op, Record, Required, StiWithin, Writable};
+pub use write::callbacks::Chain;
 pub use query::{
     exists, not_exists, select, loaded_batches, Batch, BatchOrder, Clause, Correlated, Loading, Grouped, InQuery, Locked, Page, Query, ScopeForCreate, Scoped, Select,
     Unscope,
@@ -66,6 +70,7 @@ pub use write::{InsertMany, ManyRows, NewRow, OneRow};
 /// Everything application code normally needs.
 pub mod prelude {
     pub use crate::alias;
+    pub use crate::migrate::reflect::Reflect;
     pub use crate::error::{Error, Result};
     pub use crate::exec::{
         CacheHit, CacheStats, Cached, Connection, Db, Dialect, Executor, InTransaction, Primary, Replica, Savepoint, Transact,
@@ -78,10 +83,11 @@ pub mod prelude {
         JsonDoc, LikePattern, RawKey, Text, Window,
     };
     pub use crate::load::{has_inverse, inverse_of, Include, RelationInfo, RelationOps};
-    pub use crate::model::{Column, Draft, Hooks, Keyed, Model, Op, Record, Required, Writable};
+    pub use crate::model::{Column, Draft, Hooks, Keyed, Model, Op, Record, Required, StiWithin, Writable};
+    pub use crate::write::callbacks::Chain;
     pub use crate::query::{exists, not_exists, select, InQuery, TableAlias};
     pub use crate::query::{Batch, BatchOrder, Clause, Loading, Page, Query};
-    pub use crate::write::{Dependent, Loaded, Destroy, Graph};
+    pub use crate::write::{Dependent, Loaded, Destroy, Graph, NestedMany};
     pub use crate::types::{Date, Decimal, Id, Json, NaiveDateTime, Time, Timestamp, Uuid};
     pub use loco_orm_macros::{db_enum, model, sti_enum};
 }
@@ -89,6 +95,7 @@ pub mod prelude {
 /// Support for the code `#[model]` and `#[db_enum]` generate. Not a public API.
 #[doc(hidden)]
 pub mod __private {
+    pub use crate::model::StiWithin;
     pub use crate::ast::{AssociationUse, UseContext};
     pub use crate::driver::Row;
     pub use crate::error::{Error, Result};
@@ -106,6 +113,7 @@ pub mod __private {
         Column, ColumnInfo, Draft, FoundRow, Hooks, Keyed, Model, Morph, MorphTo, Op, Writable,
     };
     pub use crate::query::{requery, Query, Shaped};
+    pub use crate::write::callbacks::Chain;
     pub use crate::scope::{End, ScopeKey, Within, H, Q0, Q1, Q2, Q3};
     pub use crate::types::{
         decode_nullable, decode_required, named_nullable, named_required, Bind, DbEnum, LogicalType, NotNull, Nullability,
@@ -118,4 +126,6 @@ pub mod __private {
         Unset,
     };
     pub use std::future::Future;
+    pub use serde;
+    pub use crate::write::{nested_flag, nested_key, nested_nullable, NestedModel, NestedParams, NestedRel};
 }

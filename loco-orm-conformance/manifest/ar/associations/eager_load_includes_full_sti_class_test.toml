@@ -11,9 +11,9 @@ area = "associations"
 ruby = "test_class_names"
 class = "FullStiClassNamesSharedTest"
 kind = "def"
-status = "deferred(sti)"
-decision = "D61"
-tags = ["was:na(R05)"]
+status = "na(R17)"
+decision = "D126"
+tags = ["was:na(R05)", "t3:was:deferred(sti)"]
 
 [[test]]
 id = "associations__eager_load_includes_full_sti_class__test_class_names_with_includes"
@@ -22,9 +22,9 @@ area = "associations"
 ruby = "test_class_names_with_includes"
 class = "FullStiClassNamesSharedTest"
 kind = "def"
-status = "deferred(sti)"
-decision = "D61"
-tags = ["was:na(R05)"]
+status = "na(R17)"
+decision = "D126"
+tags = ["was:na(R05)", "t3:was:deferred(sti)"]
 
 [[test]]
 id = "associations__eager_load_includes_full_sti_class__test_class_names_with_eager_load"
@@ -33,9 +33,9 @@ area = "associations"
 ruby = "test_class_names_with_eager_load"
 class = "FullStiClassNamesSharedTest"
 kind = "def"
-status = "deferred(sti)"
-decision = "D61"
-tags = ["was:na(R05)"]
+status = "na(R17)"
+decision = "D126"
+tags = ["was:na(R05)", "t3:was:deferred(sti)"]
 
 [[test]]
 id = "associations__eager_load_includes_full_sti_class__test_class_names_with_find_by"
@@ -44,9 +44,9 @@ area = "associations"
 ruby = "test_class_names_with_find_by"
 class = "FullStiClassNamesSharedTest"
 kind = "def"
-status = "deferred(sti)"
-decision = "D61"
-tags = ["was:na(R05)"]
+status = "na(R17)"
+decision = "D126"
+tags = ["was:na(R05)", "t3:was:deferred(sti)"]
 
 [[test]]
 id = "associations__eager_load_includes_full_sti_class__test_class_names_2"
@@ -55,9 +55,9 @@ area = "associations"
 ruby = "test_class_names"
 class = "PolymorphicFullClassNamesSharedTest"
 kind = "def"
-status = "deferred(sti)"
-decision = "D61"
-tags = ["was:na(R17)"]
+status = "na(R17)"
+decision = "D126"
+tags = ["was:na(R17)", "t3:was:deferred(sti)"]
 
 [[test]]
 id = "associations__eager_load_includes_full_sti_class__test_class_names_with_includes_2"
@@ -66,9 +66,9 @@ area = "associations"
 ruby = "test_class_names_with_includes"
 class = "PolymorphicFullClassNamesSharedTest"
 kind = "def"
-status = "deferred(sti)"
-decision = "D61"
-tags = ["was:na(R17)"]
+status = "na(R17)"
+decision = "D126"
+tags = ["was:na(R17)", "t3:was:deferred(sti)"]
 
 [[test]]
 id = "associations__eager_load_includes_full_sti_class__test_class_names_with_eager_load_2"
@@ -77,9 +77,9 @@ area = "associations"
 ruby = "test_class_names_with_eager_load"
 class = "PolymorphicFullClassNamesSharedTest"
 kind = "def"
-status = "deferred(sti)"
-decision = "D61"
-tags = ["was:na(R17)"]
+status = "na(R17)"
+decision = "D126"
+tags = ["was:na(R17)", "t3:was:deferred(sti)"]
 
 [[test]]
 id = "associations__eager_load_includes_full_sti_class__test_class_names_with_find_by_2"
@@ -88,6 +88,6 @@ area = "associations"
 ruby = "test_class_names_with_find_by"
 class = "PolymorphicFullClassNamesSharedTest"
 kind = "def"
-status = "deferred(sti)"
-decision = "D61"
-tags = ["was:na(R17)"]
+status = "na(R17)"
+decision = "D126"
+tags = ["was:na(R17)", "t3:was:deferred(sti)"]

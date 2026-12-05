@@ -137,7 +137,8 @@ area = "persistence"
 ruby = "test_dup_after_initialize_callbacks"
 class = "ActiveRecord::DupTest"
 kind = "def"
-status = "deferred(callback-chain)"
+status = "na(R09)"
+decision = "D148"
 tags = ["t1f:was:na(R09)"]
 
 [[test]]

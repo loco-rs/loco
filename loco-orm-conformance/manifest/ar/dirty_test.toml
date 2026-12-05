@@ -598,7 +598,7 @@ area = "persistence"
 ruby = "test_changed?_in_around_callbacks_after_yield_returns_false"
 class = "DirtyTest"
 kind = "test"
-status = "deferred(callback-chain)"
+status = "port"
 tags = ["spec-gap:12.8", "t1e:was:deferred(dirty-tracking)"]
 
 [[test]]

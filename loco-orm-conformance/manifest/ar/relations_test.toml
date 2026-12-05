@@ -778,9 +778,9 @@ area = "querying"
 ruby = "test_eager_association_loading_of_stis_with_multiple_references"
 class = "RelationTest"
 kind = "def"
-status = "deferred(sti)"
-decision = "D61"
-tags = ["was:na(R05)"]
+status = "port"
+decision = "D126"
+tags = ["was:na(R05)", "t3:was:deferred(sti)"]
 
 [[test]]
 id = "relations__test_find_with_preloaded_associations"
@@ -1852,8 +1852,8 @@ area = "querying"
 ruby = "test_create_with_nested_attributes"
 class = "RelationTest"
 kind = "def"
-status = "deferred(nested-attributes)"
-decision = "D61"
+status = "deferred(create-with)"
+decision = "D124"
 tags = ["was:na(R18)"]
 
 [[test]]

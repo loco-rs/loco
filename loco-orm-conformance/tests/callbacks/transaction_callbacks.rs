@@ -11,10 +11,11 @@
 //!
 //! Not ported, with the reason: the rows that register callbacks on a particular instance
 //! and expect only that instance to hear them (`..._for_new_record_if_create_succeeds_
-//! creating_through_association`, `..._and_doesnt_leaky`), `touch` rows (`touch` runs no
-//! hooks), the savepoint rows with per-instance counters, `before_commit` rows (no such
-//! hook), and the `TopicWithTitleHistory` rows, which expect Rails to run the commit
-//! callbacks once per instance rather than once per write.
+//! creating_through_association`, `..._and_doesnt_leaky`), the savepoint rows with
+//! per-instance counters, and the `TopicWithTitleHistory` rows, which expect Rails to run the
+//! commit callbacks once per instance rather than once per write. `touch` runs the commit
+//! callbacks and `after_touch`, and `before_commit` exists (unit A3, D127): the ports of those
+//! are at the end of the file, on `ar::assoc::a3`'s chain models.
 
 use loco_orm_conformance::ar::{
     take_events, PersonWithCallbacks, TopicOnActionAndCondition, TopicOnDestroyOrUpdate,
@@ -22,6 +23,7 @@ use loco_orm_conformance::ar::{
 };
 use loco_orm_conformance::fixtures::topics;
 use loco_orm_conformance::mig::Sym;
+use loco_orm_conformance::oracle::Dialect as OracleDialect;
 use loco_orm_conformance::prelude::*;
 
 /// `fixtures :topics, :owners, :pets` (`transaction_callbacks_test.rb:7`).
@@ -319,4 +321,89 @@ async fn transaction_callbacks__test_callback_on_action_with_condition() {
     check("L891", &names(take_events()));
     topic.delete(cx.db()).await.unwrap();
     check("L895", &names(take_events()));
+}
+
+// ---- `CallbackOrderTest` (unit A3, D127) -------------------------------------------------------
+//
+// `before_commit`, `after_commit(prepend: true)`, `after_save_commit` and
+// `run_after_transaction_callbacks_in_order_defined` are the typed chain's (`ar::assoc::a3`).
+
+use loco_orm_conformance::ar::assoc::a3::{take_order, OrderedTopic, ReversedTopic};
+
+macro_rules! callback_order {
+    ($name:ident, $model:ident, $lines:expr) => {
+        #[tokio::test]
+        async fn $name() {
+            let cx = Cx::isolated(&[]).await;
+            let db = cx.db();
+            take_order();
+            let topic = $model::new().create(db).await.unwrap();
+            check($lines[0], &take_order());
+
+            let topic = topic.change().approved(true).update(db).await.unwrap();
+            check($lines[1], &take_order());
+
+            db.transaction(async |tx| {
+                topic.clone().change().approved(false).update(tx).await?;
+                tx.set_rollback_only();
+                Ok(())
+            })
+            .await
+            .unwrap();
+            let topic = $model::query().first(db).await.unwrap().unwrap();
+            check($lines[2], &take_order());
+
+            topic.delete(db).await.unwrap();
+            check($lines[3], &take_order());
+        }
+    };
+}
+
+callback_order!(
+    transaction_callbacks__test_callbacks_run_in_order_defined_in_model_if_using_run_after_transaction_callbacks_in_order_defined,
+    OrderedTopic,
+    ["L698", "L703", "L711", "L715"]
+);
+callback_order!(
+    transaction_callbacks__test_callbacks_run_in_reverse_order_defined_in_model_if_not_using_run_after_transaction_callbacks_in_order_defined,
+    ReversedTopic,
+    ["L721", "L726", "L734", "L738"]
+);
+
+// ---- touch runs the commit callbacks (unit A3, D127) ------------------------------------------
+
+#[tokio::test]
+async fn transaction_callbacks__test_only_call_after_commit_on_update_after_transaction_commits_for_existing_record_on_touch() {
+    let cx = Cx::isolated(FIXTURES).await;
+    use loco_orm_conformance::ar::assoc::a3::{take_log, TouchedTopic};
+    // `add_transaction_execution_blocks @first`: the model's own `after_commit(on: ..)` callbacks.
+    let first = TouchedTopic::find(Id::new(topics::FIRST), cx.db()).await.unwrap();
+    take_log();
+    first.touch(cx.db()).await.unwrap();
+    check("L238", &take_log());
+}
+
+#[tokio::test]
+async fn transaction_callbacks__test_saving_a_record_with_a_belongs_to_that_specifies_touching_the_parent_should_call_callbacks_on_the_parent_object(
+) {
+    use loco_orm_conformance::ar::assoc::a3::{TouchingPet, OWNER_COMMITTED};
+    use std::sync::atomic::Ordering;
+    let cx = Cx::isolated(FIXTURES).await;
+    let db = cx.db();
+    let pet = TouchingPet::query().first(db).await.unwrap().unwrap();
+    OWNER_COMMITTED.store(false, Ordering::SeqCst);
+    pet.change().name("Fluffy the Third").update(db).await.unwrap();
+    check("L501", &OWNER_COMMITTED.load(Ordering::SeqCst));
+}
+
+/// `skip_callback` / `set_callback` at run time rewrite the class's callback list; a chain is
+/// built once from `Hooks::callbacks` and never changes (`callback-chain-mutation`).
+#[tokio::test]
+async fn transaction_callbacks__test_set_callback_with_on() {
+    if known_gap(OracleDialect::Sqlite, "callback-chain-mutation")
+        || known_gap(OracleDialect::Postgres, "callback-chain-mutation")
+    {
+        return;
+    }
+    unreachable!("no run-time callback mutation");
 }

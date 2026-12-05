@@ -682,3 +682,46 @@ async fn associations__has_many_through_associations__test_merge_join_associatio
         return;
     }
 }
+
+// ---- STI rows (unit T3, D126) --------------------------------------------------------------------
+mod sti {
+    use crate::common::gap;
+    use loco_orm_conformance::ar::assoc::t3::Developer;
+    use loco_orm_conformance::prelude::*;
+
+    const FIXTURES: &[&str] = &[
+        "posts", "readers", "people", "comments", "authors", "author_addresses", "owners", "pets",
+        "toys", "companies", "accounts", "categories", "categorizations", "essays", "categories_posts",
+        "developers", "projects", "developers_projects", "clubs", "members", "memberships",
+    ];
+
+    /// `Developer.includes(:firms)`: the right-hand class is an STI subtype; every accessor
+    /// reads memory.
+    #[tokio::test]
+    async fn associations__has_many_through_associations__test_preload_sti_rhs_class() {
+        let cx = Cx::new(FIXTURES).await;
+        let tx = cx.tx().await;
+        let developers = Developer::query().with(Developer::firms).all(&tx).await.unwrap();
+        let (_, sql) = capture(async {
+            developers.iter().map(|d| d.firms().len()).sum::<usize>()
+        })
+        .await;
+        check("L102", &sql.statements.len());
+    }
+
+    /// `Membership` stores an integer enum in `type` (`SuperMembership`, `CurrentMembership`):
+    /// a discriminator is a text `#[db_enum]` (GAPS-PP `sti-integer-discriminator`).
+    #[tokio::test]
+    async fn associations__has_many_through_associations__test_preload_sti_middle_relation() {
+        if gap("sti-integer-discriminator") {
+            return;
+        }
+    }
+
+    #[tokio::test]
+    async fn associations__has_many_through_associations__test_has_many_through_add_with_sti_middle_relation() {
+        if gap("sti-integer-discriminator") {
+            return;
+        }
+    }
+}

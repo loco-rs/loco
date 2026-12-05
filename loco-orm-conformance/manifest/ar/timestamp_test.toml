@@ -337,9 +337,9 @@ area = "persistence"
 ruby = "test_timestamp_attributes_for_create_in_model"
 class = "TimestampTest"
 kind = "def"
-status = "deferred(schema-reflection)"
+status = "port"
 decision = "D61"
-tags = ["was:na(R10)"]
+tags = ["was:na(R10)", "s2:was:deferred(schema-reflection)"]
 
 [[test]]
 id = "timestamp__test_timestamp_attributes_for_update_in_model"
@@ -348,9 +348,9 @@ area = "persistence"
 ruby = "test_timestamp_attributes_for_update_in_model"
 class = "TimestampTest"
 kind = "def"
-status = "deferred(schema-reflection)"
+status = "port"
 decision = "D61"
-tags = ["was:na(R10)"]
+tags = ["was:na(R10)", "s2:was:deferred(schema-reflection)"]
 
 [[test]]
 id = "timestamp__test_all_timestamp_attributes_in_model"
@@ -359,9 +359,9 @@ area = "persistence"
 ruby = "test_all_timestamp_attributes_in_model"
 class = "TimestampTest"
 kind = "def"
-status = "deferred(schema-reflection)"
+status = "port"
 decision = "D61"
-tags = ["was:na(R10)"]
+tags = ["was:na(R10)", "s2:was:deferred(schema-reflection)"]
 
 [[test]]
 id = "timestamp__test_saving_cpk_record_with_touching_should_touch_parent"

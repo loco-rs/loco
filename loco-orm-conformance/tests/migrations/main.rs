@@ -5,12 +5,14 @@
 //! (`tests/migrations/<module>.rs`) when porting its first test.
 #![allow(non_snake_case)]
 
+mod s2_gaps;
+
 /// `active_record_schema_test.rb`: 15 manifest rows, 6 `port`.
 mod active_record_schema;
 /// `column_definition_test.rb`: 3 manifest rows, 0 `port`.
 mod column_definition {}
 /// `comment_test.rb`: 17 manifest rows, 0 `port`.
-mod comment {}
+mod comment;
 /// `invertible_migration_test.rb`: 28 manifest rows, 23 `port`.
 mod invertible_migration;
 /// `migration_test.rb`: 92 manifest rows, 22 `port`.
@@ -56,17 +58,17 @@ mod migration__rename_table;
 /// `migration/schema_definitions_test.rb`: 8 manifest rows, 0 `port`.
 mod migration__schema_definitions {}
 /// `migration/unique_constraint_test.rb`: 15 manifest rows, 0 `port`.
-mod migration__unique_constraint {}
+mod migration__unique_constraint;
 /// `migrator_test.rb`: 35 manifest rows, 21 `port`.
 mod migrator;
 /// `multi_db_migrator_test.rb`: 8 manifest rows, 6 `port`.
 mod multi_db_migrator;
 /// `schema_dumper_test.rb`: 68 manifest rows, 0 `port`.
-mod schema_dumper {}
+mod schema_dumper;
 /// `schema_loading_test.rb`: 4 manifest rows, 0 `port`.
 mod schema_loading {}
 /// `tasks/database_tasks_test.rb`: 89 manifest rows, 0 `port`.
-mod tasks__database_tasks {}
+mod tasks__database_tasks;
 /// Raw catalog reads shared by the ports (foreign-key actions, checks, views).
 mod catx;
 /// `view_test.rb`: 21 manifest rows, 8 `port`.
