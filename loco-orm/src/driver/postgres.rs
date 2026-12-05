@@ -21,6 +21,17 @@ pub(super) async fn connect(config: &PoolConfig) -> Result<sqlx::PgPool> {
     PgPoolOptions::new()
         .acquire_timeout(config.acquire_timeout)
         .test_before_acquire(config.test_before_acquire)
+        .before_acquire(|conn, meta| {
+            Box::pin(async move {
+                use sqlx::Connection as _;
+                // A connection idle for a while is pinged (Rails' `verify!`); a dead one is
+                // dropped and the pool opens another. A busy pool pays nothing.
+                if meta.idle_for < super::VERIFY_AFTER_IDLE {
+                    return Ok(true);
+                }
+                Ok(conn.ping().await.is_ok())
+            })
+        })
         .max_connections(config.max_connections)
         .min_connections(config.min_connections)
         .idle_timeout(config.idle_timeout)
@@ -116,61 +127,70 @@ pub(super) async fn fetch<'c, X>(executor: X, statement: Statement) -> Result<Ve
 where
     X: sqlx::Executor<'c, Database = sqlx::Postgres>,
 {
+    let read = super::is_read(&statement.sql);
     let query = prepare(statement)?;
     let rows = query
         .fetch_all(executor)
         .await
-        .map_err(|e| translate(e, Dialect::Postgres))?;
+        .map_err(|e| super::translate_for(e, Dialect::Postgres, read))?;
     Ok(rows
         .into_iter()
         .map(|row| Row::new(RowInner::Postgres(row)))
         .collect())
 }
 
-/// Somewhere a `COPY … FROM STDIN` can run: the pool, or one connection.
-pub(super) trait CopyTarget {
-    async fn copy_in(self, command: &str, data: Vec<u8>) -> sqlx::Result<u64>;
-}
-
-impl CopyTarget for &sqlx::PgPool {
-    async fn copy_in(self, command: &str, data: Vec<u8>) -> sqlx::Result<u64> {
-        use sqlx::postgres::PgPoolCopyExt as _;
-        let mut copy = self.copy_in_raw(command).await?;
-        copy.send(data).await?;
-        copy.finish().await
-    }
-}
-
-impl CopyTarget for &mut sqlx::PgConnection {
-    async fn copy_in(self, command: &str, data: Vec<u8>) -> sqlx::Result<u64> {
-        let mut copy = self.copy_in_raw(command).await?;
-        copy.send(data).await?;
-        copy.finish().await
-    }
-}
-
-/// Run a statement. A plain multi-row `INSERT` of at least `copy_at` rows goes through
-/// `COPY` instead (see `copy.rs`); the row count it answers is the same.
-pub(super) async fn execute<'c, X>(
-    executor: X,
-    statement: Statement,
+/// The copy `statement` should be sent as, when it is a plain multi-row `INSERT` of at
+/// least `copy_at` rows (see `copy.rs`).
+pub(super) fn copy_plan(
+    statement: &Statement,
     copy_at: Option<usize>,
-) -> Result<u64>
-where
-    X: sqlx::Executor<'c, Database = sqlx::Postgres> + CopyTarget,
-{
-    if let Some(threshold) = copy_at {
-        if let Some(plan) = super::copy::plan(&statement.sql, &statement.binds, threshold) {
-            if let Some(data) = super::copy::encode(&statement.binds, plan.width) {
-                let copied = executor
-                    .copy_in(&plan.command, data)
-                    .await
-                    .map_err(|e| translate(e, Dialect::Postgres))?;
-                debug_assert_eq!(copied, plan.rows as u64);
-                return Ok(copied);
-            }
+) -> Option<super::copy::Plan> {
+    super::copy::plan(&statement.sql, &statement.binds, copy_at?)
+}
+
+/// Run `statement` as the copy `plan` describes when every bind matches its column's type,
+/// else run the `INSERT` itself. The row count is what the server reports, as for the
+/// `INSERT` (a trigger can skip rows). Callers run this on a task of its own (see
+/// `detached` in `mod.rs`): dropping a `COPY` half way leaves the connection out of step.
+pub(super) async fn copy_or_run(
+    conn: &mut sqlx::PgConnection,
+    plan: super::copy::Plan,
+    statement: Statement,
+) -> Result<u64> {
+    let fail = |e| translate(e, Dialect::Postgres);
+    let types: Vec<(String, String)> = sqlx::query_as(
+        "SELECT a.attname::text, a.atttypid::regtype::text FROM pg_attribute a \
+         WHERE a.attrelid = $1::text::regclass AND a.attnum > 0 AND NOT a.attisdropped",
+    )
+    .bind(&plan.table)
+    .fetch_all(&mut *conn)
+    .await
+    .map_err(fail)?;
+    let matches = statement.binds.iter().enumerate().all(|(i, bind)| {
+        let column = &plan.columns[i % plan.width];
+        types
+            .iter()
+            .find(|(name, _)| name == column)
+            .is_some_and(|(_, ty)| super::copy::accepts(bind, ty))
+    });
+    if matches {
+        if let Some(data) = super::copy::encode(&statement.binds, plan.width) {
+            let mut copy = conn.copy_in_raw(&plan.command).await.map_err(fail)?;
+            copy.send(data).await.map_err(fail)?;
+            return copy.finish().await.map_err(fail);
         }
     }
+    let done = prepare(statement)?
+        .execute(&mut *conn)
+        .await
+        .map_err(fail)?;
+    Ok(done.rows_affected())
+}
+
+pub(super) async fn execute<'c, X>(executor: X, statement: Statement) -> Result<u64>
+where
+    X: sqlx::Executor<'c, Database = sqlx::Postgres>,
+{
     let query = prepare(statement)?;
     let done = query
         .execute(executor)

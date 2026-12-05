@@ -105,8 +105,7 @@ async fn pool_options_are_accepted() {
     let options = ConnectOptions::new(&url)
         .test_before_acquire(true)
         .statement_cache_capacity(8)
-        .row_buffer_size(4)
-        .copy_threshold(None);
+        .row_buffer_size(4);
     let db = Db::connect_with(options).await.unwrap();
     raw::execute("CREATE TABLE t (n INTEGER)")
         .run(&db)
@@ -290,4 +289,353 @@ async fn concurrent_migrators_serialise() {
     assert_eq!(applied, 1, "exactly one of the two ran the migration");
     first.close().await;
     second.close().await;
+}
+
+// ---------------------------------------------------------------------------
+// Review fixes: COPY only when types match, every type, the pool path, a dropped copy,
+// connection loss, options of the other dialect.
+
+const ALL_COLUMNS: [&str; 23] = [
+    "id", "b", "s2", "i4", "i8", "f4", "f8", "tx", "by", "ts", "nts", "d", "tm", "u", "dc", "a_b",
+    "a_i2", "a_i4", "a_i8", "a_f8", "a_tx", "a_u", "nul",
+];
+
+const ALL_DDL: &str = "(id bigint PRIMARY KEY, b boolean, s2 smallint, i4 integer, i8 bigint, \
+    f4 real, f8 double precision, tx text, by bytea, ts timestamptz, nts timestamp, d date, \
+    tm time, u uuid, dc numeric, a_b boolean[], a_i2 smallint[], a_i4 integer[], \
+    a_i8 bigint[], a_f8 double precision[], a_tx text[], a_u uuid[], nul text)";
+
+/// `rows` rows holding every logical type, in one plain multi-row INSERT.
+fn all_types_insert(table: &str, rows: usize) -> loco_orm::raw::RawExecute {
+    let width = ALL_COLUMNS.len();
+    let cols = ALL_COLUMNS.join(", ");
+    let values: Vec<String> = (0..rows)
+        .map(|r| {
+            let marks: Vec<String> = (1..=width).map(|c| format!("${}", r * width + c)).collect();
+            format!("({})", marks.join(", "))
+        })
+        .collect();
+    let mut q = raw::execute(&format!(
+        "INSERT INTO {table} ({cols}) VALUES {}",
+        values.join(", ")
+    ));
+    for r in 0..rows {
+        let i = i64::try_from(r).unwrap();
+        let at = chrono::DateTime::from_timestamp(1_700_000_000 + i * 977, 123_456_000).unwrap();
+        let uuid = loco_orm::Uuid::from_u128(u128::try_from(r).unwrap() + 1);
+        q = q
+            .bind(i)
+            .bind(r % 2 == 0)
+            .bind(i16::try_from(r % 3000).unwrap() - 7)
+            .bind(i32::try_from(r).unwrap() * 3 - 9)
+            .bind(i * 1_000_000_007 - 5)
+            .bind(r as f32 / 3.0)
+            .bind(r as f64 / 7.0)
+            .bind(format!(
+                "tab\there\nnew\\line \"q\" {{x}} \\N {r} \u{e9}\u{1f980}"
+            ))
+            .bind(vec![u8::try_from(r % 256).unwrap(), 0, 255, b'\\', b'\t'])
+            .bind(at)
+            .bind(at.naive_utc())
+            .bind(at.date_naive())
+            .bind(at.time())
+            .bind(uuid)
+            .bind(loco_orm::Decimal::new(i * 12_345 - 100, 3))
+            .bind(vec![true, false])
+            .bind(vec![1i16, -2])
+            .bind(vec![i32::try_from(r).unwrap(), 5])
+            .bind(vec![i, -i])
+            .bind(vec![0.5f64, -1.25, r as f64])
+            .bind(vec![
+                "a b".to_owned(),
+                "q\"uo\\te, {x}".to_owned(),
+                "NULL".to_owned(),
+            ])
+            .bind(vec![uuid]);
+        q = if r % 2 == 0 {
+            q.bind_null::<String>()
+        } else {
+            q.bind("set".to_owned())
+        };
+    }
+    q
+}
+
+async fn dump(db: &Db, table: &str) -> Vec<String> {
+    let rows: Vec<(String,)> = raw::query(&format!(
+        "SELECT to_jsonb(t)::text FROM {table} t ORDER BY id"
+    ))
+    .all(db)
+    .await
+    .unwrap();
+    rows.into_iter().map(|(t,)| t).collect()
+}
+
+/// Every logical type, through the pool (`&PgPool`) and through a transaction. A rule that
+/// swallows INSERTs shows COPY ran: COPY ignores rules.
+#[tokio::test]
+async fn copy_carries_every_logical_type() {
+    let Some(db) = pg("d145_alltypes").await else {
+        return;
+    };
+    let url = format!(
+        "{}?options=-c%20search_path%3Dd145_alltypes",
+        std::env::var("ORM_PG_URL").unwrap()
+    );
+    let inserting = Db::connect_with(ConnectOptions::new(url).copy_threshold(None))
+        .await
+        .unwrap();
+    for table in ["t_pool", "t_tx", "t_plain"] {
+        raw::execute(&format!("DROP TABLE IF EXISTS {table}"))
+            .run(&db)
+            .await
+            .unwrap();
+        raw::execute(&format!("CREATE TABLE {table} {ALL_DDL}"))
+            .run(&db)
+            .await
+            .unwrap();
+        if table != "t_plain" {
+            raw::execute(&format!(
+                "CREATE RULE swallow AS ON INSERT TO {table} DO INSTEAD NOTHING"
+            ))
+            .run(&db)
+            .await
+            .unwrap();
+        }
+    }
+
+    // The pool path.
+    assert_eq!(
+        all_types_insert("t_pool", 1100).run(&db).await.unwrap(),
+        1100
+    );
+    // A transaction.
+    let n = db
+        .transaction(async |tx| all_types_insert("t_tx", 1100).run(tx).await)
+        .await
+        .unwrap();
+    assert_eq!(n, 1100);
+    // The INSERT path, same rows.
+    assert_eq!(
+        all_types_insert("t_plain", 1100)
+            .run(&inserting)
+            .await
+            .unwrap(),
+        1100
+    );
+
+    let expected = dump(&db, "t_plain").await;
+    assert_eq!(expected.len(), 1100);
+    assert_eq!(dump(&db, "t_pool").await, expected);
+    assert_eq!(dump(&db, "t_tx").await, expected);
+    db.close().await;
+    inserting.close().await;
+}
+
+/// COPY parses text, INSERT binds typed values: where they differ the INSERT must run
+/// (the rule swallows it, so 0 rows prove it did).
+#[tokio::test]
+async fn copy_declines_when_a_bind_does_not_match_its_column() {
+    let Some(db) = pg("d145_mismatch").await else {
+        return;
+    };
+    for (case, (column, kind)) in [
+        ("numeric", "float"),
+        ("integer", "float"),
+        ("json", "json"),
+        ("jsonb", "json"),
+        ("bigint", "float"),
+    ]
+    .into_iter()
+    .enumerate()
+    {
+        // A table of its own: the pool caches prepared statements by SQL text.
+        let table = format!("m{case}");
+        let sql = format!(
+            "INSERT INTO {table} (v) VALUES {}",
+            (1..=1200)
+                .map(|n| format!("(${n})"))
+                .collect::<Vec<_>>()
+                .join(", ")
+        );
+        raw::execute(&format!("DROP TABLE IF EXISTS {table}"))
+            .run(&db)
+            .await
+            .unwrap();
+        raw::execute(&format!(
+            "CREATE TABLE {table} (id bigserial PRIMARY KEY, v {column} NOT NULL)"
+        ))
+        .run(&db)
+        .await
+        .unwrap();
+        raw::execute(&format!(
+            "CREATE RULE swallow AS ON INSERT TO {table} DO INSTEAD NOTHING"
+        ))
+        .run(&db)
+        .await
+        .unwrap();
+        let mut q = raw::execute(&sql);
+        for r in 0..1200 {
+            q = if kind == "json" {
+                q.bind(serde_json::json!({ "b": 1, "a": r }))
+            } else {
+                q.bind(r as f64 + 0.123_456_789_012_345_67)
+            };
+        }
+        let n = q.run(&db).await;
+        // A `json` column refuses INSERT's jsonb bind itself (22P03); either way the INSERT ran, not COPY.
+        assert!(
+            matches!(n, Ok(0)) || (kind == "json" && n.is_err()),
+            "{column}: COPY ran or failed: {n:?}"
+        );
+    }
+    db.close().await;
+}
+
+#[model(table = "d145_mix")]
+pub struct Mix {
+    pub id: Id<Mix>,
+    pub n: f64,
+    pub k: f64,
+}
+
+/// An `f64` into numeric and into integer columns: stored as INSERT stores it.
+#[tokio::test]
+async fn float_binds_into_numeric_and_integer_columns_store_as_insert_does() {
+    let Some(url) = std::env::var("ORM_PG_URL").ok() else {
+        return;
+    };
+    let copying = pg("d145_floats").await.unwrap();
+    let inserting = Db::connect_with(
+        ConnectOptions::new(format!("{url}?options=-c%20search_path%3Dd145_floats"))
+            .copy_threshold(None),
+    )
+    .await
+    .unwrap();
+    let mut seen = Vec::new();
+    for db in [&copying, &inserting] {
+        raw::execute("DROP TABLE IF EXISTS d145_mix")
+            .run(db)
+            .await
+            .unwrap();
+        raw::execute(
+            "CREATE TABLE d145_mix (id bigserial PRIMARY KEY, n numeric NOT NULL, k integer NOT NULL)",
+        )
+        .run(db)
+        .await
+        .unwrap();
+        let rows = (0..1200).map(|i| Mix::new().n(f64::from(i) / 3.0).k(f64::from(i) + 0.5));
+        let n = db
+            .transaction(async |tx| Mix::insert_many(rows).run(tx).await)
+            .await
+            .unwrap();
+        assert_eq!(n, 1200);
+        let stored: Vec<(String, String)> =
+            raw::query("SELECT n::text, k::text FROM d145_mix ORDER BY id")
+                .all(db)
+                .await
+                .unwrap();
+        seen.push(stored);
+    }
+    assert_eq!(seen[0], seen[1]);
+    copying.close().await;
+    inserting.close().await;
+}
+
+/// A COPY future dropped in the middle of a transaction: the copy finishes on its own task,
+/// the connection goes back to the pool in step, and the transaction is gone (not committed).
+#[tokio::test]
+async fn a_dropped_copy_leaves_the_pool_usable() {
+    let Some(db) = pg("d145_dropped").await else {
+        return;
+    };
+    items_table(&db).await;
+    for micros in [0u64, 200, 2000, 5000] {
+        let tx = db.begin().await.unwrap();
+        let timed_out = tokio::time::timeout(
+            std::time::Duration::from_micros(micros),
+            Item::insert_many(items!(20_000)).run(&tx),
+        )
+        .await
+        .is_err();
+        // Only a copy that finished in time can still commit; a cancelled one lost it.
+        let ended = tx.rollback().await;
+        assert!(ended.is_ok() || timed_out, "{ended:?}");
+        for _ in 0..20 {
+            db.begin().await.unwrap().rollback().await.unwrap();
+            db.ping().await.unwrap();
+            assert_eq!(stored(&db).await.len(), 0);
+        }
+    }
+    db.close().await;
+}
+
+#[tokio::test]
+async fn a_terminated_backend_is_replaced_not_fatal() {
+    let Some(url) = std::env::var("ORM_PG_URL").ok() else {
+        return;
+    };
+    let db = Db::connect_with(ConnectOptions::new(&url).max_connections(1))
+        .await
+        .unwrap();
+    let admin = Db::connect(&url).await.unwrap();
+    for idle in [0, 1300] {
+        let (pid,): (i32,) = raw::query("SELECT pg_backend_pid()")
+            .one(&db)
+            .await
+            .unwrap();
+        let (gone,): (bool,) = raw::query("SELECT pg_terminate_backend($1)")
+            .bind(pid)
+            .one(&admin)
+            .await
+            .unwrap();
+        assert!(gone);
+        tokio::time::sleep(std::time::Duration::from_millis(idle)).await;
+        // Idle long enough, the pool pings and replaces the connection; otherwise the first
+        // use fails as a lost connection with nothing applied.
+        match db.ping().await {
+            Ok(()) => {}
+            Err(e) => {
+                assert!(idle == 0, "a verified connection failed: {e:?}");
+                assert!(
+                    matches!(
+                        e,
+                        Error::ConnectionLost {
+                            phase: loco_orm::error::Phase::BeforeSend
+                        }
+                    ),
+                    "{e:?}"
+                );
+            }
+        }
+        db.ping().await.unwrap();
+    }
+    db.close().await;
+    admin.close().await;
+}
+
+#[tokio::test]
+async fn options_of_the_other_dialect_are_unsupported() {
+    let sqlite =
+        Db::connect_with(ConnectOptions::new("sqlite::memory:").copy_threshold(Some(5))).await;
+    assert!(matches!(
+        sqlite,
+        Err(Error::Unsupported {
+            feature: "copy_threshold",
+            ..
+        })
+    ));
+    if let Ok(url) = std::env::var("ORM_PG_URL") {
+        for options in [
+            ConnectOptions::new(&url).journal_mode(JournalMode::Wal),
+            ConnectOptions::new(&url).synchronous(Synchronous::Full),
+            ConnectOptions::new(&url).pragma("cache_size", "1"),
+            ConnectOptions::new(&url).row_buffer_size(10),
+        ] {
+            assert!(matches!(
+                Db::connect_with(options).await,
+                Err(Error::Unsupported { .. })
+            ));
+        }
+    }
 }

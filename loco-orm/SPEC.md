@@ -1954,7 +1954,9 @@ pub trait Clock: Send + Sync + 'static { fn now(&self) -> Timestamp; }
 
 A SQLite file database also gets Rails 8's other pragmas (`mmap_size = 134217728`,
 `journal_size_limit = 67108864`, `cache_size = 2000`); `pragma` overrides any of them.
-`db.close()` closes the pool and the replica's. Migrations on PostgreSQL hold a session
+A pooled connection idle for over one second is pinged before use (`test_before_acquire(true)` pings every
+acquire). An option of the other dialect is `Error::Unsupported` at connect. WAL is unsafe on
+network filesystems; `-wal`/`-shm` travel with the database file. `db.close()` closes the pool and the replica's. Migrations on PostgreSQL hold a session
 advisory lock (§10.4), so two instances migrating at once serialise.
 
 Set on every new connection, not configurable off: PostgreSQL `TimeZone = 'UTC'`,

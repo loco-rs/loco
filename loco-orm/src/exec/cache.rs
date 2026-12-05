@@ -17,7 +17,7 @@ use super::{
     Transaction,
 };
 use crate::ast::Statement;
-use crate::driver::Row;
+use crate::driver::{Row, RowInner};
 use crate::error::Result;
 use crate::types::{Bind, Timestamp, Value};
 
@@ -39,7 +39,7 @@ pub struct CacheStats {
 }
 
 struct Entries {
-    map: HashMap<String, Vec<Row>>,
+    map: HashMap<String, Vec<Arc<RowInner>>>,
     /// Keys from least to most recently used.
     order: VecDeque<String>,
     capacity: usize,
@@ -289,7 +289,7 @@ impl<'a, E: Executor> Cached<'a, E> {
             .map
             .get(key)?
             .iter()
-            .filter_map(Row::clone_shared)
+            .map(|inner| Row::from_shared(Arc::clone(inner)))
             .collect();
         if let Some(at) = entries.order.iter().position(|k| k == key) {
             let touched = entries.order.remove(at);
@@ -306,8 +306,11 @@ impl<'a, E: Executor> Cached<'a, E> {
         if entries.generation != generation || entries.capacity == 0 {
             return rows;
         }
-        let rows: Vec<Row> = rows.into_iter().map(Row::into_shared).collect();
-        let kept: Vec<Row> = rows.iter().filter_map(Row::clone_shared).collect();
+        let kept: Vec<Arc<RowInner>> = rows.into_iter().map(Row::into_shared).collect();
+        let rows: Vec<Row> = kept
+            .iter()
+            .map(|inner| Row::from_shared(Arc::clone(inner)))
+            .collect();
         if entries.map.insert(key.clone(), kept).is_none() {
             entries.order.push_back(key);
             while entries.order.len() > entries.capacity {

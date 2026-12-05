@@ -2646,17 +2646,23 @@ db.close().await;                             // waits for borrowed connections,
 ```
 
 - **`test_before_acquire` (default `false`).** sqlx pings a pooled connection before every
-  acquire, one extra round trip per query on a pool; loco-orm turns that off (a find by key
-  is about 30% faster on PostgreSQL and SQLite). The trade-off: a connection that broke while
-  idle (server restart, a firewall dropping it silently) is handed out anyway and the first
-  statement on it fails with `Error::ConnectionLost`. `idle_timeout` (10 minutes) and
-  `max_lifetime` (30 minutes) bound how long a dead connection can sit in the pool; set
-  `test_before_acquire(true)` if the network between app and database drops idle connections.
+  acquire, one extra round trip per query on a pool (a find by key is about 30% faster
+  without it on PostgreSQL and SQLite). loco-orm instead pings only a connection that sat
+  idle for more than a second (Rails' `verify!`), so a busy pool pays nothing and a
+  connection that died while the app was quiet is replaced before use. What remains: a
+  connection that dies within that second of idleness, or mid-use, fails its statement with
+  `Error::ConnectionLost` (`BeforeSend`, safe to retry, for a read or a server shutdown;
+  `AutocommitWrite` for a write whose outcome is unknown). `idle_timeout` (10 minutes) and
+  `max_lifetime` (30 minutes) bound how long a dead connection can sit in the pool. Set
+  `test_before_acquire(true)` to ping on every acquire.
 - **SQLite file databases** follow Rails 8: `journal_mode = WAL`, `synchronous = NORMAL`
   (with WAL a power loss can lose the last commits but never corrupts the file; a crash of the
   process loses nothing), `busy_timeout = lock_timeout` (5 s), `mmap_size`, `journal_size_limit`
   and `cache_size`. WAL leaves `-wal` and `-shm` files beside the database. In-memory databases
-  keep SQLite's own defaults. Single-row writes are about 3 to 5 times faster than with
+  keep SQLite's own defaults. **WAL is unsafe on a network filesystem** (it needs shared
+  memory between processes on one host); and the `-wal` and `-shm` files are part of the
+  database: copy or move them with the `.sqlite3` file, or run `PRAGMA wal_checkpoint(TRUNCATE)`
+  first. Single-row writes are about 3 to 5 times faster than with
   `synchronous = FULL`.
 - **`statement_cache_capacity` (default 100)** is per connection. Every statement is prepared
   once and reused; a query shape that varies (an `IN` list of changing length) takes a slot per
@@ -2668,4 +2674,10 @@ db.close().await;                             // waits for borrowed connections,
   rows, with no `RETURNING` and no `on_conflict_ignore`, is sent with `COPY FROM STDIN`: 1.4 to
   1.7 times faster and the same stored rows, row count and constraint errors. `COPY` is refused
   by tables with row-level security and does not run `INSERT` rules; pass `None` for such tables.
+  It is used only when every value's type matches its column's (an `f64` into a `numeric` or
+  `integer` column, a `json` value, anything the server would cast, falls back to `INSERT`),
+  and it runs to its end even if the calling future is dropped, so the connection is never
+  left half way through a `COPY`.
+- **Options of the other dialect** (`journal_mode`, `synchronous`, `pragma`, `row_buffer_size`
+  on PostgreSQL; `copy_threshold` on SQLite) are `Error::Unsupported` at connect time.
 

@@ -18,8 +18,55 @@ use crate::types::{Bind, Element};
 pub(super) struct Plan {
     /// `COPY "t" ("a", "b") FROM STDIN`.
     pub command: String,
-    pub rows: usize,
+    /// The table as written (`"t"`), for the catalog lookup.
+    pub table: String,
+    /// The unquoted column names, in order.
+    pub columns: Vec<String>,
     pub width: usize,
+}
+
+fn unquote(name: &str) -> String {
+    let name = name.trim();
+    name.strip_prefix('"')
+        .and_then(|n| n.strip_suffix('"'))
+        .map_or_else(|| name.to_owned(), |n| n.replace("\"\"", "\""))
+}
+
+/// Whether COPY's text parsing stores exactly what binding `bind` would store in a column
+/// of PostgreSQL type `ty` (`regtype` text). INSERT binds typed values and lets the server
+/// cast them; COPY parses text with the column's input function, which differs for floats
+/// into numeric or integer columns, for `json` (INSERT binds `jsonb`), and for anything the
+/// server would cast. Only exact matches and lossless integer widening pass.
+pub(super) fn accepts(bind: &Bind, ty: &str) -> bool {
+    match bind {
+        Bind::Null(_) => true,
+        Bind::Bool(_) => ty == "boolean",
+        Bind::I16(_) => matches!(ty, "smallint" | "integer" | "bigint"),
+        Bind::I32(_) => matches!(ty, "integer" | "bigint"),
+        Bind::I64(_) => ty == "bigint",
+        Bind::F32(_) => matches!(ty, "real" | "double precision"),
+        Bind::F64(_) => ty == "double precision",
+        Bind::Text(_) => matches!(ty, "text" | "character varying" | "character"),
+        Bind::Bytes(_) => ty == "bytea",
+        Bind::Timestamp(_) => ty == "timestamp with time zone",
+        Bind::NaiveDateTime(_) => ty == "timestamp without time zone",
+        Bind::Date(_) => ty == "date",
+        Bind::Time(_) => ty == "time without time zone",
+        Bind::Uuid(_) => ty == "uuid",
+        Bind::Decimal(_) => ty == "numeric",
+        Bind::Json(_) | Bind::Unencodable(_) => false,
+        Bind::Array(element, _) => {
+            ty == match element {
+                Element::Bool => "boolean[]",
+                Element::SmallInt => "smallint[]",
+                Element::Integer => "integer[]",
+                Element::BigInt => "bigint[]",
+                Element::Double => "double precision[]",
+                Element::Text => "text[]",
+                Element::Uuid => "uuid[]",
+            }
+        }
+    }
 }
 
 /// Whether `sql` with `binds` is a plain multi-row insert of at least `threshold` rows.
@@ -61,7 +108,8 @@ pub(super) fn plan(sql: &str, binds: &[Bind], threshold: usize) -> Option<Plan> 
     }
     Some(Plan {
         command: format!("COPY {target} FROM STDIN"),
-        rows,
+        table: target[..open].to_owned(),
+        columns: columns.split(',').map(unquote).collect(),
         width,
     })
 }
@@ -154,13 +202,9 @@ fn field(out: &mut String, bind: &Bind) -> Option<()> {
         Bind::Time(v) => write!(out, "{}", v.format("%H:%M:%S%.6f")).ok()?,
         Bind::Uuid(v) => write!(out, "{}", v.hyphenated()).ok()?,
         Bind::Decimal(v) => write!(out, "{v}").ok()?,
-        Bind::Json(v) => {
-            let text = serde_json::to_string(v).ok()?;
-            if text.contains("\\u0000") {
-                return None;
-            }
-            escape(out, &text);
-        }
+        // `INSERT` binds `jsonb`, whose text form is normalised; COPY would store the
+        // text as is in a `json` column. Declined (see `accepts`).
+        Bind::Json(_) => return None,
         Bind::Array(element, items) => {
             let mut literal = String::from("{");
             for (i, item) in items.iter().enumerate() {

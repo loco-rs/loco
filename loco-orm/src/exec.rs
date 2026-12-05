@@ -70,8 +70,8 @@ pub struct ConnectOptions {
     synchronous: Option<Synchronous>,
     pragmas: Vec<(String, String)>,
     statement_cache_capacity: usize,
-    row_buffer_size: usize,
-    copy_threshold: Option<usize>,
+    row_buffer_size: Option<usize>,
+    copy_threshold: Option<Option<usize>>,
     replica_url: Option<String>,
     clock: Arc<dyn Clock>,
     hooks: Vec<StatementHook>,
@@ -93,12 +93,36 @@ impl ConnectOptions {
             synchronous: None,
             pragmas: Vec::new(),
             statement_cache_capacity: 100,
-            row_buffer_size: 50,
-            copy_threshold: Some(1000),
+            row_buffer_size: None,
+            copy_threshold: None,
             replica_url: None,
             clock: Arc::new(SystemClock),
             hooks: Vec::new(),
         }
+    }
+
+    /// An option that belongs to the other dialect is an error, not silently ignored
+    /// (SPEC §7.1: `Error::Unsupported`).
+    fn check_dialect(&self, dialect: Dialect) -> Result<()> {
+        let wrong = match dialect {
+            Dialect::Postgres => {
+                if self.journal_mode.is_some() {
+                    Some("journal_mode")
+                } else if self.synchronous.is_some() {
+                    Some("synchronous")
+                } else if !self.pragmas.is_empty() {
+                    Some("pragma")
+                } else if self.row_buffer_size.is_some() {
+                    Some("row_buffer_size")
+                } else {
+                    None
+                }
+            }
+            Dialect::Sqlite => self.copy_threshold.is_some().then_some("copy_threshold"),
+        };
+        wrong.map_or(Ok(()), |feature| {
+            Err(Error::Unsupported { feature, dialect })
+        })
     }
 
     /// Largest number of pooled connections.
@@ -157,7 +181,9 @@ impl ConnectOptions {
     }
 
     /// SQLite `journal_mode`. File databases default to WAL (Rails 8); in-memory databases
-    /// are left alone. Ignored by PostgreSQL.
+    /// are left alone. `Error::Unsupported` on PostgreSQL. WAL is unsafe on a network
+    /// filesystem (it needs shared memory), and the `-wal` / `-shm` files are part of the
+    /// database: copy or move them with the database file, or checkpoint first.
     #[must_use]
     pub const fn journal_mode(mut self, mode: JournalMode) -> Self {
         self.journal_mode = Some(mode);
@@ -166,7 +192,7 @@ impl ConnectOptions {
 
     /// SQLite `synchronous`. File databases default to `Normal` (Rails 8; safe with WAL,
     /// the last commits can be lost on power failure, not on a crash of the process). Use
-    /// `Full` for durability of every commit. Ignored by PostgreSQL.
+    /// `Full` for durability of every commit. `Error::Unsupported` on PostgreSQL.
     #[must_use]
     pub const fn synchronous(mut self, mode: Synchronous) -> Self {
         self.synchronous = Some(mode);
@@ -174,8 +200,8 @@ impl ConnectOptions {
     }
 
     /// An extra SQLite pragma, run on every new connection after the defaults
-    /// (`.pragma("mmap_size", "0")`). Names and values are plain words. Ignored by
-    /// PostgreSQL.
+    /// (`.pragma("mmap_size", "0")`). Names and values are plain words.
+    /// `Error::Unsupported` on PostgreSQL.
     #[must_use]
     pub fn pragma(mut self, name: impl Into<String>, value: impl Into<String>) -> Self {
         self.pragmas.push((name.into(), value.into()));
@@ -194,11 +220,11 @@ impl ConnectOptions {
 
     /// SQLite: how many rows a connection's worker thread may run ahead of the caller
     /// (default 50, sqlx's own; 512 measured no faster). Each row crosses a bounded channel, so a larger buffer means fewer
-    /// wake-ups on a wide result at the cost of memory held per in-flight query. Ignored
-    /// by PostgreSQL.
+    /// wake-ups on a wide result at the cost of memory held per in-flight query. `Error::Unsupported`
+    /// on PostgreSQL.
     #[must_use]
     pub const fn row_buffer_size(mut self, n: usize) -> Self {
-        self.row_buffer_size = n;
+        self.row_buffer_size = Some(n);
         self
     }
 
@@ -207,10 +233,10 @@ impl ConnectOptions {
     /// 1000; `None` never). The stored rows, the row count and the constraint errors are
     /// the same; the statement event still reports the `INSERT`. `COPY` is refused by
     /// tables under row-level security, and PostgreSQL rules on `INSERT` do not run:
-    /// turn it off for such tables. Ignored by SQLite.
+    /// turn it off for such tables. `Error::Unsupported` on SQLite.
     #[must_use]
     pub const fn copy_threshold(mut self, rows: Option<usize>) -> Self {
-        self.copy_threshold = rows;
+        self.copy_threshold = Some(rows);
         self
     }
 
@@ -489,6 +515,7 @@ impl Db {
     /// Open a pool.
     pub async fn connect_with(options: ConnectOptions) -> Result<Self> {
         let dialect = driver::dialect_of(&options.url)?;
+        options.check_dialect(dialect)?;
         let mut config = PoolConfig {
             url: options.url,
             max_connections: options.max_connections,
@@ -502,8 +529,8 @@ impl Db {
             synchronous: options.synchronous,
             pragmas: options.pragmas,
             statement_cache_capacity: options.statement_cache_capacity,
-            row_buffer_size: options.row_buffer_size,
-            copy_threshold: options.copy_threshold,
+            row_buffer_size: options.row_buffer_size.unwrap_or(50),
+            copy_threshold: options.copy_threshold.unwrap_or(Some(1000)),
         };
         let concurrent = config.max_connections > 1 && !driver::is_in_memory(&config.url);
         let pool = driver::Pool::connect(&config).await?;

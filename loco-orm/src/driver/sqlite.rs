@@ -63,7 +63,16 @@ pub(super) async fn connect(config: &PoolConfig) -> Result<sqlx::SqlitePool> {
     }
     let mut pool = SqlitePoolOptions::new()
         .acquire_timeout(config.acquire_timeout)
-        .test_before_acquire(config.test_before_acquire);
+        .test_before_acquire(config.test_before_acquire)
+        .before_acquire(|conn, meta| {
+            Box::pin(async move {
+                use sqlx::Connection as _;
+                if meta.idle_for < super::VERIFY_AFTER_IDLE {
+                    return Ok(true);
+                }
+                Ok(conn.ping().await.is_ok())
+            })
+        });
     if in_memory {
         // Every connection to `:memory:` is its own database: keep exactly one and
         // never retire it.
@@ -117,11 +126,12 @@ pub(super) async fn fetch<'c, X>(executor: X, statement: Statement) -> Result<Ve
 where
     X: sqlx::Executor<'c, Database = sqlx::Sqlite>,
 {
+    let read = super::is_read(&statement.sql);
     let query = prepare(statement)?;
     let rows = query
         .fetch_all(executor)
         .await
-        .map_err(|e| translate(e, Dialect::Sqlite))?;
+        .map_err(|e| super::translate_for(e, Dialect::Sqlite, read))?;
     Ok(rows
         .into_iter()
         .map(|row| Row::new(RowInner::Sqlite(row)))

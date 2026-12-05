@@ -127,7 +127,10 @@ pub enum Conn {
     #[cfg(feature = "sqlite")]
     Sqlite(sqlx::pool::PoolConnection<sqlx::Sqlite>),
     #[cfg(feature = "postgres")]
-    Postgres(sqlx::pool::PoolConnection<sqlx::Postgres>, Option<usize>),
+    Postgres(
+        Option<sqlx::pool::PoolConnection<sqlx::Postgres>>,
+        Option<usize>,
+    ),
 }
 
 /// An open transaction. Dropping it rolls back.
@@ -135,7 +138,10 @@ pub enum Tx {
     #[cfg(feature = "sqlite")]
     Sqlite(sqlx::Transaction<'static, sqlx::Sqlite>),
     #[cfg(feature = "postgres")]
-    Postgres(sqlx::Transaction<'static, sqlx::Postgres>, Option<usize>),
+    Postgres(
+        Option<sqlx::Transaction<'static, sqlx::Postgres>>,
+        Option<usize>,
+    ),
 }
 
 impl Pool {
@@ -169,7 +175,20 @@ impl Pool {
             #[cfg(feature = "sqlite")]
             Self::Sqlite(pool) => sqlite::execute(pool, statement).await,
             #[cfg(feature = "postgres")]
-            Self::Postgres(pool, copy_at) => postgres::execute(pool, statement, *copy_at).await,
+            Self::Postgres(pool, copy_at) => match postgres::copy_plan(&statement, *copy_at) {
+                Some(plan) => {
+                    let pool = pool.clone();
+                    detached(async move {
+                        let mut conn = pool
+                            .acquire()
+                            .await
+                            .map_err(|e| translate(e, Dialect::Postgres))?;
+                        postgres::copy_or_run(&mut conn, plan, statement).await
+                    })
+                    .await?
+                }
+                None => postgres::execute(pool, statement).await,
+            },
         }
     }
 
@@ -183,9 +202,11 @@ impl Pool {
             )),
             #[cfg(feature = "postgres")]
             Self::Postgres(pool, copy_at) => Ok(Conn::Postgres(
-                pool.acquire()
-                    .await
-                    .map_err(|e| translate(e, Dialect::Postgres))?,
+                Some(
+                    pool.acquire()
+                        .await
+                        .map_err(|e| translate(e, Dialect::Postgres))?,
+                ),
                 *copy_at,
             )),
         }
@@ -201,9 +222,11 @@ impl Pool {
             )),
             #[cfg(feature = "postgres")]
             Self::Postgres(pool, copy_at) => Ok(Tx::Postgres(
-                pool.begin()
-                    .await
-                    .map_err(|e| translate(e, Dialect::Postgres))?,
+                Some(
+                    pool.begin()
+                        .await
+                        .map_err(|e| translate(e, Dialect::Postgres))?,
+                ),
                 *copy_at,
             )),
         }
@@ -235,7 +258,7 @@ impl Conn {
             #[cfg(feature = "sqlite")]
             Self::Sqlite(conn) => sqlite::fetch(&mut **conn, statement).await,
             #[cfg(feature = "postgres")]
-            Self::Postgres(conn, _) => postgres::fetch(&mut **conn, statement).await,
+            Self::Postgres(conn, _) => postgres::fetch(&mut **live(conn)?, statement).await,
         }
     }
 
@@ -244,9 +267,19 @@ impl Conn {
             #[cfg(feature = "sqlite")]
             Self::Sqlite(conn) => sqlite::execute(&mut **conn, statement).await,
             #[cfg(feature = "postgres")]
-            Self::Postgres(conn, copy_at) => {
-                postgres::execute(&mut **conn, statement, *copy_at).await
-            }
+            Self::Postgres(slot, copy_at) => match postgres::copy_plan(&statement, *copy_at) {
+                Some(plan) => {
+                    let mut conn = slot.take().ok_or_else(gone)?;
+                    let (conn, result) = detached(async move {
+                        let result = postgres::copy_or_run(&mut conn, plan, statement).await;
+                        (conn, result)
+                    })
+                    .await?;
+                    *slot = Some(conn);
+                    result
+                }
+                None => postgres::execute(&mut **live(slot)?, statement).await,
+            },
         }
     }
 }
@@ -257,7 +290,7 @@ impl Tx {
             #[cfg(feature = "sqlite")]
             Self::Sqlite(tx) => sqlite::fetch(&mut **tx, statement).await,
             #[cfg(feature = "postgres")]
-            Self::Postgres(tx, _) => postgres::fetch(&mut **tx, statement).await,
+            Self::Postgres(tx, _) => postgres::fetch(&mut **live(tx)?, statement).await,
         }
     }
 
@@ -266,7 +299,19 @@ impl Tx {
             #[cfg(feature = "sqlite")]
             Self::Sqlite(tx) => sqlite::execute(&mut **tx, statement).await,
             #[cfg(feature = "postgres")]
-            Self::Postgres(tx, copy_at) => postgres::execute(&mut **tx, statement, *copy_at).await,
+            Self::Postgres(slot, copy_at) => match postgres::copy_plan(&statement, *copy_at) {
+                Some(plan) => {
+                    let mut tx = slot.take().ok_or_else(gone)?;
+                    let (tx, result) = detached(async move {
+                        let result = postgres::copy_or_run(&mut tx, plan, statement).await;
+                        (tx, result)
+                    })
+                    .await?;
+                    *slot = Some(tx);
+                    result
+                }
+                None => postgres::execute(&mut **live(slot)?, statement).await,
+            },
         }
     }
 
@@ -279,6 +324,7 @@ impl Tx {
                 .map_err(|e| commit_error(e, Dialect::Sqlite)),
             #[cfg(feature = "postgres")]
             Self::Postgres(tx, _) => tx
+                .ok_or_else(gone)?
                 .commit()
                 .await
                 .map_err(|e| commit_error(e, Dialect::Postgres)),
@@ -294,11 +340,45 @@ impl Tx {
                 .map_err(|e| translate(e, Dialect::Sqlite)),
             #[cfg(feature = "postgres")]
             Self::Postgres(tx, _) => tx
+                .ok_or_else(gone)?
                 .rollback()
                 .await
                 .map_err(|e| translate(e, Dialect::Postgres)),
         }
     }
+}
+
+/// The connection or transaction a cancelled `COPY` left on its task (see [`detached`]).
+#[cfg(feature = "postgres")]
+fn gone() -> Error {
+    Error::ConnectionLost {
+        phase: Phase::InTransaction,
+    }
+}
+
+#[cfg(feature = "postgres")]
+fn live<T>(slot: &mut Option<T>) -> Result<&mut T> {
+    slot.as_mut().ok_or_else(gone)
+}
+
+/// Run `work` on a task of its own and wait for it. If the caller is dropped while waiting
+/// the work still runs to its end, then returns its connection to the pool: sqlx leaves a
+/// connection out of step when a `COPY` is dropped half way, so a copy must not be
+/// cancellable. The caller's handle is then `gone` (a cancelled write inside a transaction
+/// loses the transaction, as a lost connection would).
+#[cfg(feature = "postgres")]
+async fn detached<T, F>(work: F) -> Result<T>
+where
+    T: Send + 'static,
+    F: std::future::Future<Output = T> + Send + 'static,
+{
+    tokio::spawn(work).await.map_err(|e| {
+        Error::Database(DatabaseError {
+            code: None,
+            message: format!("copy task failed: {e}"),
+            dialect: Dialect::Postgres,
+        })
+    })
 }
 
 fn commit_error(error: sqlx::Error, dialect: Dialect) -> Error {
@@ -310,8 +390,25 @@ fn commit_error(error: sqlx::Error, dialect: Dialect) -> Error {
     }
 }
 
+/// A pooled connection idle longer than this is pinged before it is handed out
+/// (`test_before_acquire` pings every one).
+pub(crate) const VERIFY_AFTER_IDLE: Duration = Duration::from_secs(1);
+
+/// Whether a statement is a plain read: a lost connection then cannot have applied it.
+pub(crate) fn is_read(sql: &str) -> bool {
+    let head = sql.trim_start();
+    head.get(..6)
+        .is_some_and(|w| w.eq_ignore_ascii_case("select"))
+}
+
 /// Map a driver error to the one error type (SPEC §8).
 pub fn translate(error: sqlx::Error, dialect: Dialect) -> Error {
+    translate_for(error, dialect, false)
+}
+
+/// [`translate`], knowing whether the statement only read: a connection lost under a read
+/// is `BeforeSend` (nothing was applied, retrying is safe).
+pub(crate) fn translate_for(error: sqlx::Error, dialect: Dialect, read: bool) -> Error {
     match error {
         sqlx::Error::Database(db) => {
             let code = db.code().map(std::borrow::Cow::into_owned);
@@ -354,7 +451,11 @@ pub fn translate(error: sqlx::Error, dialect: Dialect) -> Error {
         // TODO(spec §8): the phase is not tracked per call site yet; the conservative
         // answer for a lost connection is "the write may have been applied".
         sqlx::Error::Io(_) => Error::ConnectionLost {
-            phase: Phase::AutocommitWrite,
+            phase: if read {
+                Phase::BeforeSend
+            } else {
+                Phase::AutocommitWrite
+            },
         },
         sqlx::Error::Configuration(e) => Error::Configuration(e.to_string()),
         other => Error::Database(DatabaseError {
@@ -369,6 +470,14 @@ pub fn translate(error: sqlx::Error, dialect: Dialect) -> Error {
 #[allow(clippy::match_same_arms)]
 fn by_code(code: Option<String>, message: String, dialect: Dialect) -> Error {
     let known = match (dialect, code.as_deref()) {
+        // The server went away (admin shutdown, crash, `pg_terminate_backend`) or the
+        // connection failed: nothing of this statement was applied.
+        (Dialect::Postgres, Some("57P01" | "57P02" | "57P03")) => Some(Error::ConnectionLost {
+            phase: Phase::BeforeSend,
+        }),
+        (Dialect::Postgres, Some(c)) if c.starts_with("08") => Some(Error::ConnectionLost {
+            phase: Phase::BeforeSend,
+        }),
         (Dialect::Postgres, Some("40P01")) => Some(Error::Deadlock),
         (Dialect::Postgres, Some("40001")) => Some(Error::SerializationFailure),
         (Dialect::Postgres, Some("55P03")) => Some(Error::LockTimeout),
@@ -426,20 +535,17 @@ impl Row {
         }
     }
 
-    /// The same row, shareable: `clone_shared` then works on it.
-    pub(crate) fn into_shared(self) -> Self {
+    /// The row's inner value, shareable (what the query cache keeps).
+    pub(crate) fn into_shared(self) -> std::sync::Arc<RowInner> {
         match self.0 {
-            Repr::Owned(inner) => Self(Repr::Shared(std::sync::Arc::new(inner))),
-            Repr::Shared(_) => self,
+            Repr::Owned(inner) => std::sync::Arc::new(inner),
+            Repr::Shared(inner) => inner,
         }
     }
 
-    /// A second handle on a shared row; `None` for an owned one.
-    pub(crate) fn clone_shared(&self) -> Option<Self> {
-        match &self.0 {
-            Repr::Shared(inner) => Some(Self(Repr::Shared(inner.clone()))),
-            Repr::Owned(_) => None,
-        }
+    /// A row over a shared inner value.
+    pub(crate) const fn from_shared(inner: std::sync::Arc<RowInner>) -> Self {
+        Self(Repr::Shared(inner))
     }
 }
 
