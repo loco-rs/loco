@@ -386,16 +386,26 @@ async fn associations__has_one_associations__test_has_one_for_new_record_owner_w
 
 #[tokio::test]
 async fn associations__has_one_associations__test_association_change_calls_delete() {
-    if gap("association-writers-memory") {
-        return;
-    }
+    use loco_orm_conformance::ar::assoc::w2::{HAccount, HFirm, DESTROYED_ACCOUNT_IDS};
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let firm = HFirm::find(1, &tx).await.unwrap();
+    DESTROYED_ACCOUNT_IDS.lock().unwrap().clear();
+    firm.assoc(HFirm::deletable_account).create(&tx, HAccount::new().credit_limit(5)).await.unwrap();
+    let ids: Vec<i64> = DESTROYED_ACCOUNT_IDS.lock().unwrap().iter().filter(|(f, _)| *f == 1).map(|(_, a)| *a).collect();
+    check("L218", &ids);
 }
 
 #[tokio::test]
 async fn associations__has_one_associations__test_association_change_calls_destroy() {
-    if gap("association-writers-memory") {
-        return;
-    }
+    use loco_orm_conformance::ar::assoc::w2::{HAccount, HFirm, DESTROYED_ACCOUNT_IDS};
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let firm = HFirm::find(1, &tx).await.unwrap();
+    DESTROYED_ACCOUNT_IDS.lock().unwrap().clear();
+    firm.assoc(HFirm::account).create(&tx, HAccount::new().credit_limit(5)).await.unwrap();
+    let ids: Vec<i64> = DESTROYED_ACCOUNT_IDS.lock().unwrap().iter().filter(|(f, _)| *f == 1).map(|(_, a)| *a).collect();
+    check("L223", &ids);
 }
 
 #[tokio::test]
@@ -435,23 +445,33 @@ async fn associations__has_one_associations__test_replacement_failure_due_to_new
 
 #[tokio::test]
 async fn associations__has_one_associations__test_build_with_block() {
-    if gap("attribute-writer-override") {
-        return;
-    }
+    use loco_orm_conformance::ar::assoc::w2::{Bulb, WCar};
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let car = WCar::new().name("honda").create(&tx).await.unwrap();
+    // `build` answers a create shape that cannot be read: it is stored, then read back.
+    let bulb = car.assoc(WCar::bulb).build(Bulb::new().color("Red")).create(&tx).await.unwrap();
+    check("L692", &bulb.color);
 }
 
 #[tokio::test]
 async fn associations__has_one_associations__test_create_with_block() {
-    if gap("attribute-writer-override") {
-        return;
-    }
+    use loco_orm_conformance::ar::assoc::w2::{Bulb, WCar};
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let car = WCar::new().name("honda").create(&tx).await.unwrap();
+    let bulb = car.assoc(WCar::bulb).create(&tx, Bulb::new().color("Red")).await.unwrap();
+    check("L699", &bulb.color);
 }
 
 #[tokio::test]
 async fn associations__has_one_associations__test_create_bang_with_block() {
-    if gap("attribute-writer-override") {
-        return;
-    }
+    use loco_orm_conformance::ar::assoc::w2::{Bulb, WCar};
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let car = WCar::new().name("honda").create(&tx).await.unwrap();
+    let bulb = car.assoc(WCar::bulb).create(&tx, Bulb::new().color("Red")).await.unwrap();
+    check("L706", &bulb.color);
 }
 
 #[tokio::test]

@@ -46,3 +46,73 @@ pub struct OrgRow {
     pub name: Option<String>,
 }
 crate::ser_model!(OrgRow);
+
+/// `Car` for `has_one :bulb` (`car.rb`).
+#[model(table = "cars")]
+#[has_one(bulb: Bulb, foreign_key = car_id)]
+pub struct WCar {
+    pub id: Id<WCar>,
+    pub name: Option<String>,
+    #[timestamp(created)]
+    pub created_at: NaiveDateTime,
+    #[timestamp(updated)]
+    pub updated_at: NaiveDateTime,
+}
+crate::ser_model!(WCar);
+
+/// `Bulb` (`bulb.rb`): `def color=(color); self[:color] = color.upcase + "!"; end`. The writer
+/// override is a `before_create` hook over the value being stored. The table's key column is `ID`.
+#[model(table = "bulbs", hooks)]
+#[belongs_to(car: WCar)]
+pub struct Bulb {
+    #[column(name = "ID")]
+    pub id: Id<Bulb>,
+    pub car_id: Option<Id<WCar>>,
+    pub name: Option<String>,
+    pub color: Option<String>,
+}
+crate::ser_model!(Bulb);
+
+impl Hooks for Bulb {
+    fn before_create(new: &mut Draft<'_, Self>) -> Result<()> {
+        if let Some(color) = new.get(Self::color) {
+            new.set(Self::color, format!("{}!", color.to_uppercase()));
+        }
+        Ok(())
+    }
+}
+
+use std::sync::Mutex;
+
+/// `Account.destroyed_account_ids`: `(firm id, account id)` for each account `before_destroy`
+/// saw. Tests hold the per-test lock, so one test reads what it wrote.
+pub static DESTROYED_ACCOUNT_IDS: Mutex<Vec<(i64, i64)>> = Mutex::new(Vec::new());
+
+/// `Firm` with `has_one :account, dependent: :destroy` and `has_one :deletable_account,
+/// dependent: :delete` (`company.rb`).
+#[model(table = "companies")]
+#[has_one(account: HAccount, foreign_key = firm_id, dependent = delete)]
+#[has_one(deletable_account: HAccount, foreign_key = firm_id, dependent = delete_all)]
+pub struct HFirm {
+    pub id: Id<HFirm>,
+    pub name: Option<String>,
+}
+crate::ser_model!(HFirm);
+
+/// `Account` with `before_destroy { destroyed_account_ids[firm.id] << id }`.
+#[model(table = "accounts", hooks)]
+pub struct HAccount {
+    pub id: Id<HAccount>,
+    pub firm_id: Option<i64>,
+    pub credit_limit: Option<i32>,
+}
+crate::ser_model!(HAccount);
+
+impl Hooks for HAccount {
+    fn before_delete(&self) -> Result<()> {
+        if let Some(firm) = self.firm_id {
+            DESTROYED_ACCOUNT_IDS.lock().unwrap().push((firm, *self.id.get()));
+        }
+        Ok(())
+    }
+}
