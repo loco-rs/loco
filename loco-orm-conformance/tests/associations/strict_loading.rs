@@ -109,7 +109,7 @@ async fn strict_loading__test_does_not_raise_on_eager_loading_a_strict_loading_h
     let tx = cx.tx().await;
     logged(&tx).await;
     let developer = StrictDeveloper::query()
-        .with(StrictDeveloper::audit_logs)
+        .with(StrictDeveloper::audit_logs.order_by(AuditLog::id))
         .order_by(StrictDeveloper::id)
         .first(&tx)
         .await
@@ -128,7 +128,7 @@ async fn strict_loading__test_does_not_raise_on_eager_loading_a_has_many_relatio
     let tx = cx.tx().await;
     logged(&tx).await;
     let developer = StrictDeveloper::query()
-        .with(StrictDeveloper::audit_logs)
+        .with(StrictDeveloper::audit_logs.order_by(AuditLog::id))
         .order_by(StrictDeveloper::id)
         .first(&tx)
         .await
