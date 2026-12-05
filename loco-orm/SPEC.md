@@ -1226,6 +1226,11 @@ is injected into a `PartialRow`; `delete` follows `dependent`, `destroy` runs th
 destroy, `clear` is `delete_all`. Each call is one transaction.
 
 
+`reload(db)` on `HasOneOf`, `BelongsToOf` and `ThroughOneOf` reads the current target
+again (`Option<Target>`); `BelongsToOf::build` is a create shape for the target (nothing is
+written). `Record::reattach(Rel, &[targets], db)` and `reattach_ids` make exactly those
+targets linked through a `has_and_belongs_to_many` (D122).
+
 ### 5.2.2 Autosave graphs (D114)
 
 `Graph::create(shape)` / `Graph::update(changes)` / `Graph::of(&record)` plus `.has_many(rel, x)`, `.has_one(rel, x)`, `.belongs_to(rel, x)` (`x`: a create shape, a nested `Graph`, or `Destroy(record)`) and `.save(db)`: one transaction, `belongs_to` targets, the record, then children with its key. `#[has_many(.., autosave | autosave = false | validate = false)]` select what is saved and validated; failures are filed under `rel.col` (`on_assoc`) or `rel` (`on_relation`). Nothing is loaded implicitly.
