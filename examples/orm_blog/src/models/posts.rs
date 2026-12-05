@@ -139,7 +139,7 @@ impl Post {
         // Drafts are visible to their author only.
         let visible = match viewer {
             Some(user) => Self::status.eq(PostStatus::Published) | Self::author_id.eq(user.id),
-            None => Self::status.eq(PostStatus::Published).into(),
+            None => Self::status.eq(PostStatus::Published),
         };
         Self::filter(Self::slug.eq(slug))
             .filter(visible)

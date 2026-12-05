@@ -22,7 +22,8 @@ impl Task for SeedBlog {
     }
 }
 
-/// Also `Hooks::seed`: `db::seed` needs ORM gap G4, so the fixtures are code.
+/// Sample data as code: `loco_rs::db::seed` (yaml fixtures) is an `Err` until ORM gap G4.
+/// `Hooks::seed` calls this and ignores its fixtures path. Safe to run twice.
 pub async fn seed(ctx: &AppContext) -> Result<()> {
     let db = &ctx.db;
     for (name, email) in [("Ada", "ada@example.com"), ("Grace", "grace@example.com")] {

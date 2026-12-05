@@ -1,11 +1,8 @@
 use loco_rs::{model::ModelError, prelude::*};
-use orm_blog::{
-    app::App,
-    models::{
-        comments::Comment,
-        posts::{slugify, CreateParams, Listing, Post, PostStatus, UpdateParams},
-        tags::Tag,
-    },
+use orm_blog::models::{
+    comments::Comment,
+    posts::{slugify, CreateParams, Listing, Post, PostStatus, UpdateParams},
+    tags::Tag,
 };
 use serial_test::serial;
 
@@ -52,10 +49,9 @@ async fn create_draft_rolls_back_as_a_whole() {
     let boot = crate::support::boot().await;
     let db = &boot.app_context.db;
     let ada = user(db, "Ada").await;
-    // "Go" slugs to "go", but a tag with the slug "go" and another name exists, so
-    // the post is inserted and then the tag insert hits the unique name... Here the tag
-    // `Go` has the slug "golang": `find_or_create_all` finds no slug "go", inserts a tag
-    // named "Go" and the unique index on `name` refuses it after the post row exists.
+    // A tag named "Go" exists under the slug "golang". `find_or_create_all` finds no slug
+    // "go" and inserts a second "Go": the unique name refuses it after the post row was
+    // written, so the transaction really rolls back.
     Tag::new()
         .name("Go")
         .slug("golang")

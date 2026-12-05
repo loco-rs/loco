@@ -1,5 +1,3 @@
-use loco_rs::testing::prelude::*;
-use orm_blog::app::App;
 use serde_json::Value;
 use serial_test::serial;
 

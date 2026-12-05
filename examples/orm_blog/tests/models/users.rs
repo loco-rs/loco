@@ -1,8 +1,5 @@
-use loco_rs::{model::ModelError, prelude::*};
-use orm_blog::{
-    app::App,
-    models::users::{RegisterParams, User},
-};
+use loco_rs::model::ModelError;
+use orm_blog::models::users::{RegisterParams, User};
 use serial_test::serial;
 
 use crate::support::{draft, published, user};

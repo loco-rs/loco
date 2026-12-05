@@ -1,8 +1,5 @@
 use loco_rs::prelude::*;
-use orm_blog::{
-    app::App,
-    models::{comments::Comment, posts::Post},
-};
+use orm_blog::models::{comments::Comment, posts::Post};
 use serial_test::serial;
 
 use crate::support::{published, user};

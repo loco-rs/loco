@@ -3,7 +3,6 @@ mod support;
 
 use loco_rs::prelude::*;
 use orm_blog::{
-    app::App,
     models::posts::Post,
     workers::reading_time::{PostArgs, ReadingTimeWorker},
 };
