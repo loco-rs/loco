@@ -6,7 +6,8 @@
   "units": {
     "J1": {
       "where": "local worktree",
-      "decision": "D112"
+      "decision": "D112",
+      "merged": true
     },
     "A2": {
       "where": "local worktree",
@@ -23,7 +24,8 @@
     "T2": {
       "where": "local worktree",
       "decision": "D116",
-      "guide": 53
+      "guide": 53,
+      "merged": true
     },
     "R1": {
       "branch": "claude/orm-unit-r1",
@@ -70,6 +72,36 @@
       "session": "session_01GMTEThdBYfCivdK3kQdDPY",
       "decision": "D124",
       "guide": 60
+    },
+    "T3": {
+      "branch": "claude/orm-unit-t3",
+      "decision": "D126",
+      "guide": 61
+    },
+    "A3": {
+      "branch": "claude/orm-unit-a3",
+      "decision": "D127",
+      "guide": 62
+    },
+    "C2": {
+      "branch": "claude/orm-unit-c2",
+      "decision": "D128",
+      "guide": 63
+    },
+    "X1": {
+      "branch": "claude/orm-unit-x1",
+      "decision": "D129",
+      "guide": 64
+    },
+    "L1": {
+      "branch": "claude/orm-unit-l1",
+      "decision": "D130",
+      "guide": 65
+    },
+    "Z1": {
+      "branch": "claude/orm-unit-z1",
+      "decision": "D131",
+      "guide": 66
     }
   },
   "parked": false,
