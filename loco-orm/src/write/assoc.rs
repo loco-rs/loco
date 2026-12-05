@@ -286,6 +286,9 @@ where
             Some(Dependent::Delete) => delete_record::<R::Target, E>(child, db).await?,
             Some(Dependent::DeleteAll) => {
                 delete_row::<R::Target, E>(child, db).await?;
+                if <R::Target as Model>::COUNTS {
+                    child.__count_parents(None, -1, db).await?;
+                }
             }
             _ => {
                 let sets = vec![(hop.to_col, null_bind::<R::Target>(hop.to_col))];
@@ -407,6 +410,10 @@ where
             Some(Dependent::Delete | Dependent::DeleteAll) => Dependent::DeleteAll,
             _ => Dependent::Nullify,
         };
+        if <R::Target as Model>::COUNTS {
+            // A child that keeps a counter cache on its owner moves it: one row at a time.
+            return self.delete_all(db, how).await;
+        }
         let key = self.key();
         let count = related_query::<R>(&key).count(db).await?;
         crate::write::run_dependent::<R, E>(how, self.owner, db).await?;
@@ -703,7 +710,18 @@ fn through_hops<R: Relation>(dialect: crate::error::Dialect) -> Result<(Hop, Hop
     }
 }
 
-fn join_values<R: Relation>(
+/// Append the `extra` columns that `values` does not set yet.
+fn extend_missing(values: &mut Vec<(&'static str, Bind)>, extra: Vec<(&'static str, Bind)>) {
+    for (column, bind) in extra {
+        if !values.iter().any(|(name, _)| *name == column) {
+            values.push((column, bind));
+        }
+    }
+}
+
+/// The join row of one link: the two keys, then the equality conditions of the through link's
+/// scope (`-> { where(favorite: true) }`) for the columns still unset, as Rails writes them.
+fn join_values<R: ThroughJoin>(
     to_join: &Hop,
     to_target: &Hop,
     owner: &R::Key,
@@ -711,6 +729,13 @@ fn join_values<R: Relation>(
 ) -> Vec<(&'static str, Bind)> {
     let mut values = link_values::<R>(to_join, owner);
     values.push((to_target.from_col, target));
+    if let Some(filter) = to_join.scope.filter.clone() {
+        for (column, bind) in super::equalities::<R::Join>(filter) {
+            if !values.iter().any(|(name, _)| *name == column) {
+                values.push((column, bind));
+            }
+        }
+    }
     values
 }
 
@@ -847,7 +872,7 @@ where
     {
         let (to_join, to_target) = through_hops::<R>(db.dialect())?;
         let mut values = join.__partial();
-        values.extend(join_values::<R>(&to_join, &to_target, &self.key(), target.key().to_bind()));
+        extend_missing(&mut values, join_values::<R>(&to_join, &to_target, &self.key(), target.key().to_bind()));
         super::insert::<R::Join, E>(values, db).await
     }
 
@@ -872,7 +897,7 @@ where
             E: Executor,
         {
             let target = insert_in::<R::Target, E>(values, db).await?;
-            join.extend(join_values::<R>(&hops.0, &hops.1, owner, target.key().to_bind()));
+            extend_missing(&mut join, join_values::<R>(&hops.0, &hops.1, owner, target.key().to_bind()));
             insert_in::<R::Join, E>(join, db).await?;
             Ok(target)
         }
@@ -971,13 +996,18 @@ where
         {
             let current = join_rows::<R, E>(&hops.0, &hops.1, owner, None, db).await?;
             let wanted: Vec<Bind> = targets.iter().map(|t| t.key().to_bind()).collect();
-            let mut linked: Vec<Bind> = Vec::new();
+            // A target listed twice is linked twice (Rails' `post.people = [a, a]`): only the
+            // missing links are added, the existing ones stay.
+            let mut have: Vec<(Bind, usize)> = Vec::new();
             let mut leaving = Vec::new();
             for row in current {
                 let column = crate::model::bind_of::<R::Join>(&row, hops.1.from_col);
                 match column {
-                    Some(bind) if wanted.contains(&bind) && !linked.contains(&bind) => {
-                        linked.push(bind);
+                    Some(bind) if wanted.contains(&bind) => {
+                        match have.iter_mut().find(|(b, _)| *b == bind) {
+                            Some((_, n)) => *n += 1,
+                            None => have.push((bind, 1)),
+                        }
                     }
                     _ => leaving.push(row),
                 }
@@ -985,14 +1015,24 @@ where
             remove_join_rows::<R::Join, E>(&leaving, hops.1.from_col, <R as ThroughJoin>::DEPENDENT, db)
                 .await?;
             let mut added = 0;
+            let mut seen: Vec<(Bind, usize)> = Vec::new();
             for bind in wanted {
-                if linked.contains(&bind) {
-                    continue;
+                let want = match seen.iter_mut().find(|(b, _)| *b == bind) {
+                    Some((_, n)) => {
+                        *n += 1;
+                        *n
+                    }
+                    None => {
+                        seen.push((bind.clone(), 1));
+                        1
+                    }
+                };
+                let had = have.iter().find(|(b, _)| *b == bind).map_or(0, |(_, n)| *n);
+                if want > had {
+                    let join = join_values::<R>(&hops.0, &hops.1, owner, bind);
+                    insert_in::<R::Join, E>(join, db).await?;
+                    added += 1;
                 }
-                linked.push(bind.clone());
-                let join = join_values::<R>(&hops.0, &hops.1, owner, bind);
-                insert_in::<R::Join, E>(join, db).await?;
-                added += 1;
             }
             Ok(added)
         }
@@ -1654,10 +1694,13 @@ where
                 }
             }
             habtm_unlink(hops, &owner, Some(leaving), db).await?;
+            // A target listed twice is linked twice; only the missing links are added.
             let mut added = Vec::new();
-            for bind in wanted {
-                if !current.contains(&bind) {
-                    added.push(bind);
+            for (i, bind) in wanted.iter().enumerate() {
+                let want = wanted[..=i].iter().filter(|b| *b == bind).count();
+                let had = current.iter().filter(|b| *b == bind).count();
+                if want > had {
+                    added.push(bind.clone());
                 }
             }
             let n = added.len() as u64;

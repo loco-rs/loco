@@ -198,3 +198,99 @@ pub struct C2LineItem {
     pub amount: Option<i32>,
 }
 crate::ser_model!(C2LineItem);
+
+// ---- clubs, members, memberships: a through link with a scope -----------------------------------
+
+/// `Club`: `has_many :favorites, -> { where(memberships: { favorite: true }) }, through:
+/// :memberships` is a through over `favorite_memberships`, the link that carries the condition.
+#[model(table = "clubs")]
+#[has_many(memberships: CMembership, foreign_key = club_id)]
+#[has_many(
+    favorite_memberships: CMembership,
+    foreign_key = club_id,
+    scope = |q| q.filter(CMembership::favorite.eq(true))
+)]
+#[has_many(favorites: CMember, through = favorite_memberships, source = member)]
+#[has_many(
+    custom_memberships: CMembership,
+    foreign_key = club_id,
+    scope = |q| q.filter(CMembership::favorite.eq(true))
+)]
+#[has_many(custom_favorites: CMember, through = custom_memberships, source = member)]
+#[has_one(membership: CMembership, foreign_key = club_id)]
+pub struct CClub {
+    pub id: Id<CClub>,
+    pub name: Option<String>,
+    pub category_id: Option<i32>,
+}
+crate::ser_model!(CClub);
+
+/// `Member`: `has_many :favorite_memberships, -> { where(favorite: true) }`, `has_many :clubs,
+/// through: :favorite_memberships`.
+#[model(table = "members")]
+#[has_many(
+    favorite_memberships: CMembership,
+    foreign_key = member_id,
+    scope = |q| q.filter(CMembership::favorite.eq(true))
+)]
+#[has_many(clubs: CClub, through = favorite_memberships, source = club)]
+pub struct CMember {
+    pub id: Id<CMember>,
+    pub name: Option<String>,
+    pub member_type_id: Option<i64>,
+    pub admittable_type: Option<String>,
+    pub admittable_id: Option<i64>,
+}
+crate::ser_model!(CMember);
+
+/// `Membership`: `belongs_to :club`, `belongs_to :member`.
+#[model(table = "memberships")]
+#[belongs_to(club: CClub)]
+#[belongs_to(member: CMember)]
+pub struct CMembership {
+    pub id: Id<CMembership>,
+    pub joined_on: Option<NaiveDateTime>,
+    pub club_id: Option<Id<CClub>>,
+    pub member_id: Option<Id<CMember>>,
+    #[column(default)]
+    pub favorite: Option<bool>,
+    #[column(name = "type")]
+    pub type_: Option<i32>,
+    #[timestamp(none)]
+    pub created_at: Option<NaiveDateTime>,
+    #[timestamp(none)]
+    pub updated_at: Option<NaiveDateTime>,
+}
+crate::ser_model!(CMembership);
+
+// ---- topics and replies with a counter cache --------------------------------------------------
+
+/// `Topic`: `has_many :replies, dependent: :destroy`, `has_many :approved_replies, -> { approved },
+/// class_name: "Reply", counter_cache: "replies_count"`.
+#[model(table = "topics")]
+#[has_many(replies: CReply, foreign_key = parent_id, dependent = delete)]
+#[has_many(
+    approved_replies: CReply,
+    foreign_key = parent_id,
+    scope = |q| q.filter(CReply::approved.eq(true))
+)]
+pub struct CTopic {
+    pub id: Id<CTopic>,
+    pub title: Option<String>,
+    #[column(default)]
+    pub replies_count: Option<i32>,
+}
+crate::ser_model!(CTopic);
+
+/// `Reply < Topic`: `belongs_to :topic, foreign_key: "parent_id", counter_cache: true`.
+#[model(table = "topics")]
+#[belongs_to(topic: CTopic, foreign_key = parent_id, counter_cache = replies_count)]
+pub struct CReply {
+    pub id: Id<CReply>,
+    pub title: Option<String>,
+    pub approved: Option<bool>,
+    pub parent_id: Option<Id<CTopic>>,
+    #[column(name = "type")]
+    pub type_: Option<String>,
+}
+crate::ser_model!(CReply);

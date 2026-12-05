@@ -670,3 +670,32 @@ async fn associations__has_and_belongs_to_many_associations__test_creation_respe
     check("L369", &true);
     check("L370", &another.title);
 }
+
+#[tokio::test]
+async fn associations__has_and_belongs_to_many_associations__test_get_ids_for_loaded_associations() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let developer = Developer::find(1, &tx).await.unwrap();
+    let loaded = developer.assoc(Developer::projects).load(&tx).await.unwrap();
+    // `project_ids` on a loaded collection reads memory.
+    let (_, sql) = capture(async {
+        let _ = loaded.ids();
+        loaded.ids()
+    })
+    .await;
+    check("L744", &sql.statements.len());
+}
+
+#[tokio::test]
+async fn associations__has_and_belongs_to_many_associations__test_has_and_belongs_to_many_is_usable_with_belongs_to_required_by_default() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let project = Project::query().order_by(Project::id).first(&tx).await.unwrap().unwrap();
+    let before = project.assoc(Project::developers).count(&tx).await.unwrap();
+    project
+        .assoc(Project::developers)
+        .create(&tx, Developer::new().name("Sean").salary(50000))
+        .await
+        .unwrap();
+    check("L974", &(project.assoc(Project::developers).count(&tx).await.unwrap() - before));
+}

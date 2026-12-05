@@ -623,8 +623,8 @@ area = "associations"
 ruby = "test_get_ids_for_loaded_associations"
 class = "HasAndBelongsToManyAssociationsTest"
 kind = "def"
-status = "deferred(collection-proxy)"
-decision = "D61"
+status = "port"
+decision = "D128"
 
 [[test]]
 id = "associations__has_and_belongs_to_many_associations__test_get_ids_for_unloaded_associations_does_not_load_them"
@@ -893,8 +893,8 @@ area = "associations"
 ruby = "test_has_and_belongs_to_many_is_usable_with_belongs_to_required_by_default"
 class = "HasAndBelongsToManyAssociationsTest"
 kind = "def"
-status = "deferred(association-collection-writes)"
-decision = "D61"
+status = "port"
+decision = "D128"
 
 [[test]]
 id = "associations__has_and_belongs_to_many_associations__test_association_name_is_the_same_as_join_table_name"

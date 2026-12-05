@@ -239,7 +239,8 @@ area = "associations"
 ruby = "test_associate_existing_record_twice_should_add_to_target_twice"
 class = "HasManyThroughAssociationsTest"
 kind = "def"
-status = "deferred(association-collection-writes)"
+status = "port"
+decision = "D128"
 tags = ["t1e:was:port"]
 
 [[test]]
@@ -249,7 +250,8 @@ area = "associations"
 ruby = "test_associate_existing_record_twice_should_add_records_twice"
 class = "HasManyThroughAssociationsTest"
 kind = "def"
-status = "deferred(association-collection-writes)"
+status = "port"
+decision = "D128"
 tags = ["t1e:was:port"]
 
 [[test]]
@@ -561,8 +563,8 @@ area = "associations"
 ruby = "test_replace_association_with_duplicates"
 class = "HasManyThroughAssociationsTest"
 kind = "def"
-status = "deferred(association-collection-writes)"
-decision = "D61"
+status = "port"
+decision = "D128"
 tags = ["was:na(R18)"]
 
 [[test]]
@@ -669,8 +671,8 @@ area = "associations"
 ruby = "test_associate_with_create_and_valid_options"
 class = "HasManyThroughAssociationsTest"
 kind = "def"
-status = "deferred(association-collection-writes)"
-decision = "D61"
+status = "port"
+decision = "D128"
 tags = ["was:na(R18)"]
 
 [[test]]
@@ -691,8 +693,8 @@ area = "associations"
 ruby = "test_associate_with_create_bang_and_valid_options"
 class = "HasManyThroughAssociationsTest"
 kind = "def"
-status = "deferred(association-collection-writes)"
-decision = "D61"
+status = "port"
+decision = "D128"
 tags = ["was:na(R18)"]
 
 [[test]]
@@ -1264,8 +1266,8 @@ area = "associations"
 ruby = "test_create_with_conditions_hash_on_through_association"
 class = "HasManyThroughAssociationsTest"
 kind = "def"
-status = "deferred(association-collection-writes)"
-decision = "D61"
+status = "port"
+decision = "D128"
 tags = ["was:na(R18)"]
 
 [[test]]
@@ -1449,8 +1451,8 @@ area = "associations"
 ruby = "test_insert_records_via_has_many_through_association_with_scope"
 class = "HasManyThroughAssociationsTest"
 kind = "def"
-status = "deferred(association-collection-writes)"
-decision = "D61"
+status = "port"
+decision = "D128"
 tags = ["was:na(R18)"]
 
 [[test]]
@@ -1460,8 +1462,8 @@ area = "associations"
 ruby = "test_insert_records_via_has_many_through_association_with_scope_and_association_name_different_from_the_joining_table_name"
 class = "HasManyThroughAssociationsTest"
 kind = "def"
-status = "deferred(association-collection-writes)"
-decision = "D61"
+status = "port"
+decision = "D128"
 tags = ["was:na(R18)"]
 
 [[test]]

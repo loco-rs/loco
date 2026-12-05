@@ -1382,7 +1382,8 @@ area = "associations"
 ruby = "test_pushing_association_updates_counter_cache"
 class = "HasManyAssociationsTest"
 kind = "def"
-status = "deferred(association-collection-writes)"
+status = "port"
+decision = "D128"
 tags = ["t1e:was:port"]
 
 [[test]]
@@ -1433,7 +1434,8 @@ area = "associations"
 ruby = "test_custom_named_counter_cache"
 class = "HasManyAssociationsTest"
 kind = "def"
-status = "deferred(association-collection-writes)"
+status = "port"
+decision = "D128"
 tags = ["t1e:was:port"]
 
 [[test]]
@@ -1535,7 +1537,8 @@ area = "associations"
 ruby = "test_clearing_updates_counter_cache"
 class = "HasManyAssociationsTest"
 kind = "def"
-status = "deferred(association-collection-writes)"
+status = "port"
+decision = "D128"
 tags = ["t1e:was:port"]
 
 [[test]]
@@ -1545,7 +1548,8 @@ area = "associations"
 ruby = "test_clearing_updates_counter_cache_when_inverse_counter_cache_is_a_symbol_with_dependent_destroy"
 class = "HasManyAssociationsTest"
 kind = "def"
-status = "deferred(association-collection-writes)"
+status = "port"
+decision = "D128"
 tags = ["t1e:was:port"]
 
 [[test]]

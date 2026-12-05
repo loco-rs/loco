@@ -22,7 +22,7 @@ use loco_orm_conformance::ar::assoc::t1::hmt::Person as HmtPerson;
 use loco_orm_conformance::ar::assoc::k1 as k;
 use loco_orm_conformance::ar::assoc::w1::*;
 use loco_orm_conformance::ar::assoc::c2::{
-    CCompany, CPerson, CPersonNullify, CPost, CReference,
+    CClub, CCompany, CMember, CMembership, CPerson, CPersonNullify, CPost, CReference,
 };
 use loco_orm_conformance::ar::assoc::h1::Developer as HDeveloper;
 use loco_orm_conformance::prelude::*;
@@ -881,4 +881,108 @@ async fn associations__has_many_through_associations__test_belongs_to_with_depen
         let reloaded = reference.reload(&tx).await.unwrap();
         check("L604", &reloaded.job_id.map(|j| *j.get()));
     }
+}
+
+#[tokio::test]
+async fn associations__has_many_through_associations__test_insert_records_via_has_many_through_association_with_scope() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let club = CClub::new().create(&tx).await.unwrap();
+    let member = CMember::new().create(&tx).await.unwrap();
+    CMembership::new().club_id(Some(club.id)).member_id(Some(member.id)).create(&tx).await.unwrap();
+    // The through link's scope (`favorite: true`) is written on the new join row.
+    club.assoc(CClub::favorites).push(&tx, &member).await.unwrap();
+    let favorites = club.related(CClub::favorites).all(&tx).await;
+    check("L1402", &relation("Member", &favorites));
+    let club = club.reload(&tx).await.unwrap();
+    let favorites = club.related(CClub::favorites).all(&tx).await;
+    check("L1405", &relation("Member", &favorites));
+}
+
+#[tokio::test]
+async fn associations__has_many_through_associations__test_insert_records_via_has_many_through_association_with_scope_and_association_name_different_from_the_joining_table_name() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let club = CClub::new().create(&tx).await.unwrap();
+    let member = CMember::new().create(&tx).await.unwrap();
+    CMembership::new().club_id(Some(club.id)).member_id(Some(member.id)).create(&tx).await.unwrap();
+    club.assoc(CClub::custom_favorites).push(&tx, &member).await.unwrap();
+    let favorites = club.related(CClub::custom_favorites).all(&tx).await;
+    check("L1414", &relation("Member", &favorites));
+    let club = club.reload(&tx).await.unwrap();
+    let favorites = club.related(CClub::custom_favorites).all(&tx).await;
+    check("L1417", &relation("Member", &favorites));
+}
+
+#[tokio::test]
+async fn associations__has_many_through_associations__test_create_with_conditions_hash_on_through_association() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let member = CMember::query().filter(CMember::name.eq("Groucho Marx")).first(&tx).await.unwrap().unwrap();
+    let club = member.assoc(CMember::clubs).create(&tx, CClub::new()).await.unwrap();
+    let club = club.reload(&tx).await.unwrap();
+    let membership = club.related(CClub::memberships).first(&tx).await.unwrap().unwrap();
+    check("L1239", &(membership.favorite == Some(true)));
+}
+
+#[tokio::test]
+async fn associations__has_many_through_associations__test_associate_existing_record_twice_should_add_to_target_twice() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let post = WPost::find(2, &tx).await.unwrap();
+    let person = WPerson::find(2, &tx).await.unwrap();
+    let before = post.related(WPost::people).all(&tx).await.unwrap().len() as i64;
+    post.assoc(WPost::people).push(&tx, &person).await.unwrap();
+    post.assoc(WPost::people).push(&tx, &person).await.unwrap();
+    check("L297", &(post.related(WPost::people).all(&tx).await.unwrap().len() as i64 - before));
+}
+
+#[tokio::test]
+async fn associations__has_many_through_associations__test_associate_existing_record_twice_should_add_records_twice() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let post = WPost::find(2, &tx).await.unwrap();
+    let person = WPerson::find(2, &tx).await.unwrap();
+    let before = post.related(WPost::people).count(&tx).await.unwrap();
+    post.assoc(WPost::people).push(&tx, &person).await.unwrap();
+    post.assoc(WPost::people).push(&tx, &person).await.unwrap();
+    check("L307", &(post.related(WPost::people).count(&tx).await.unwrap() - before));
+}
+
+#[tokio::test]
+async fn associations__has_many_through_associations__test_replace_association_with_duplicates() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let post = WPost::find(2, &tx).await.unwrap();
+    let person = WPerson::find(2, &tx).await.unwrap();
+    let before = post.related(WPost::people).count(&tx).await.unwrap();
+    post.assoc(WPost::people).replace(&tx, &[person.clone()]).await.unwrap();
+    post.assoc(WPost::people).replace(&tx, &[person.clone(), person]).await.unwrap();
+    check("L691", &(post.related(WPost::people).count(&tx).await.unwrap() - before));
+}
+
+#[tokio::test]
+async fn associations__has_many_through_associations__test_associate_with_create_and_valid_options() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let firm = CCompany::query().filter(CCompany::name.eq("RailsCore")).first(&tx).await.unwrap().unwrap();
+    let before = firm.related(CCompany::developers).count(&tx).await.unwrap();
+    firm.assoc(CCompany::developers)
+        .create(&tx, HDeveloper::new().name("dev").salary(1000))
+        .await
+        .unwrap();
+    check("L779", &(firm.related(CCompany::developers).count(&tx).await.unwrap() - before));
+}
+
+#[tokio::test]
+async fn associations__has_many_through_associations__test_associate_with_create_bang_and_valid_options() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let firm = CCompany::query().filter(CCompany::name.eq("RailsCore")).first(&tx).await.unwrap().unwrap();
+    let before = firm.related(CCompany::developers).count(&tx).await.unwrap();
+    firm.assoc(CCompany::developers)
+        .create(&tx, HDeveloper::new().name("dev").salary(1000))
+        .await
+        .unwrap();
+    check("L789", &(firm.related(CCompany::developers).count(&tx).await.unwrap() - before));
 }

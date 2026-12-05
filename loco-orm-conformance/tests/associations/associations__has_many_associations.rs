@@ -1624,7 +1624,8 @@ async fn associations__has_many_associations__test_dependent_association_respect
 // ---- unit C2 (D128): collection writes ---------------------------------------------------------
 
 use loco_orm_conformance::ar::assoc::c1::{CClient, CFirm};
-use loco_orm_conformance::ar::assoc::c2::{C2Client, C2Firm, C2Invoice, C2LineItem};
+use loco_orm_conformance::ar::assoc::c2::{C2Client, C2Firm, C2Invoice, C2LineItem, CReply, CTopic};
+use loco_orm_conformance::ar::assoc::f2::Engine;
 use loco_orm_conformance::ar::assoc::h1::{Developer as HDeveloper, Project as HProject};
 
 #[tokio::test]
@@ -1712,4 +1713,50 @@ async fn associations__has_many_associations__test_association_protect_foreign_k
     check("L473", &key(&items.build(C2LineItem::new().invoice_id(wrong)).create(&tx).await.unwrap()));
     check("L476", &key(&items.create(&tx, C2LineItem::new()).await.unwrap()));
     check("L479", &key(&items.create(&tx, C2LineItem::new().invoice_id(wrong)).await.unwrap()));
+}
+
+async fn replies_count(topic: &CTopic, tx: &impl Executor) -> i64 {
+    i64::from(topic.reload(tx).await.unwrap().replies_count.unwrap_or(0))
+}
+
+#[tokio::test]
+async fn associations__has_many_associations__test_pushing_association_updates_counter_cache() {
+    let cx = Cx::new(FIXTURES_F2).await;
+    let tx = cx.tx().await;
+    let topic = CTopic::query().order_by(CTopic::id).first(&tx).await.unwrap().unwrap();
+    let reply = CReply::new().create(&tx).await.unwrap();
+    let before = replies_count(&topic, &tx).await;
+    topic.assoc(CTopic::replies).push(&tx, &reply).await.unwrap();
+    check("L1444", &(replies_count(&topic, &tx).await - before));
+}
+
+#[tokio::test]
+async fn associations__has_many_associations__test_clearing_updates_counter_cache() {
+    let cx = Cx::new(FIXTURES_F2).await;
+    let tx = cx.tx().await;
+    let topic = CTopic::query().order_by(CTopic::id).first(&tx).await.unwrap().unwrap();
+    let before = replies_count(&topic, &tx).await;
+    topic.assoc(CTopic::replies).clear(&tx).await.unwrap();
+    check("L1621", &(replies_count(&topic, &tx).await - before));
+}
+
+#[tokio::test]
+async fn associations__has_many_associations__test_custom_named_counter_cache() {
+    let cx = Cx::new(FIXTURES_F2).await;
+    let tx = cx.tx().await;
+    let topic = CTopic::find(1, &tx).await.unwrap();
+    let before = replies_count(&topic, &tx).await;
+    topic.assoc(CTopic::approved_replies).clear(&tx).await.unwrap();
+    check("L1485", &(replies_count(&topic, &tx).await - before));
+}
+
+#[tokio::test]
+async fn associations__has_many_associations__test_clearing_updates_counter_cache_when_inverse_counter_cache_is_a_symbol_with_dependent_destroy() {
+    let cx = Cx::new(FIXTURES_F2).await;
+    let tx = cx.tx().await;
+    let car = Car::query().order_by(Car::id).first(&tx).await.unwrap().unwrap();
+    car.assoc(Car::engines).create(&tx, Engine::new()).await.unwrap();
+    let before = i64::from(car.reload(&tx).await.unwrap().engines_count.unwrap_or(0));
+    car.assoc(Car::engines).clear(&tx).await.unwrap();
+    check("L1630", &(i64::from(car.reload(&tx).await.unwrap().engines_count.unwrap_or(0)) - before));
 }
