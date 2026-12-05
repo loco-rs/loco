@@ -1882,7 +1882,7 @@ impl<'a> Generator<'a> {
                     static CHAIN: ::std::sync::OnceLock<#p::Chain<#model>> = ::std::sync::OnceLock::new();
                     ::core::option::Option::Some(CHAIN.get_or_init(|| {
                         let mut chain = #p::Chain::new();
-                        <#model as #p::Hooks>::callbacks(&mut chain);
+                        <Self as #p::Hooks>::callbacks(&mut chain);
                         chain
                     }))
                 }
