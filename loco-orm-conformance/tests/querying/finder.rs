@@ -439,6 +439,6 @@ mod sti {
         check_err("L1355", &parent);
         let second = Reply::find(Id::new(2), &tx).await.unwrap();
         let topic = second.related(Reply::topic).first(&tx).await;
-        assert!(topic.is_ok());
+        topic.unwrap();
     }
 }
