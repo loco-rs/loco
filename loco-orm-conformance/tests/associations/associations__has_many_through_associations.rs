@@ -19,6 +19,7 @@ use loco_orm_conformance::ar::assoc::s1::{
     Reference as S1Reference, Treasure as S1Treasure,
 };
 use loco_orm_conformance::ar::assoc::t1::hmt::Person as HmtPerson;
+use loco_orm_conformance::ar::assoc::k1 as k;
 use loco_orm_conformance::ar::assoc::w1::*;
 use loco_orm_conformance::prelude::*;
 
@@ -85,10 +86,13 @@ async fn associations__has_many_through_associations__test_preload_multiple_inst
 
 #[tokio::test]
 async fn associations__has_many_through_associations__test_ordered_has_many_through() {
-    // `has_many :posts, -> { order("posts.id DESC") }, through: :readers`.
-    if gap("association-scope") {
-        return;
-    }
+    // `has_many :posts, -> { order("posts.id DESC") }, through: :readers`, preloaded.
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let person = k::Person::query().with(k::Person::posts_desc).order_by(k::Person::id).first(&tx).await.unwrap().unwrap();
+    let posts = person.posts_desc();
+    check("L138", &posts.len());
+    check("L140", &posts[0].id);
 }
 
 #[tokio::test]
@@ -242,10 +246,13 @@ async fn associations__has_many_through_associations__test_has_many_association_
 
 #[tokio::test]
 async fn associations__has_many_through_associations__test_find_on_has_many_association_collection_with_include_and_conditions() {
-    // `posts_with_no_comments`: `includes(:comments).where("comments.id is null")`.
-    if gap("association-scope") {
-        return;
-    }
+    // `-> { where("comments.id" => nil).includes(:comments) }` is a left join and `is_null`;
+    // value only (Rails' setup writes a dummy `Person`/`Reader` and loads by two statements).
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let michael = k::Person::find(1, &tx).await.unwrap();
+    let post = michael.related(k::Person::posts_with_no_comments).order_by(k::Post::id).first(&tx).await.unwrap();
+    check("L967", &post);
 }
 
 #[tokio::test]
@@ -359,10 +366,19 @@ async fn associations__has_many_through_associations__test_has_many_through_with
 
 #[tokio::test]
 async fn associations__has_many_through_associations__test_joining_has_many_through_with_distinct() {
-    // `has_many :unique_categorized_posts, -> { distinct }, through: :categorizations`.
-    if gap("association-scope") {
-        return;
-    }
+    // `-> { distinct }` on the association: a join keeps the rows once per join row (Rails
+    // ignores it), reading the association distinct gives one.
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let mary = k::Author::query()
+        .join(k::Author::unique_categorized_posts)
+        .filter(k::Author::id.eq(Id::new(2)))
+        .first(&tx)
+        .await
+        .unwrap()
+        .unwrap();
+    check("L1190", &mary.related(k::Author::unique_categorized_posts).all(&tx).await.unwrap().len());
+    check("L1191", &mary.related(k::Author::unique_categorized_posts).ids(&tx).await.unwrap().len());
 }
 
 #[tokio::test]
@@ -381,17 +397,18 @@ async fn associations__has_many_through_associations__test_joining_has_many_thro
 
 #[tokio::test]
 async fn associations__has_many_through_associations__test_get_has_many_through_belongs_to_ids_with_conditions() {
-    // `categories_like_general`: `-> { where(name: "General") }`.
-    if gap("association-scope") {
-        return;
-    }
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let mary = k::Author::find(2, &tx).await.unwrap();
+    check("L1207", &mary.related(k::Author::categories_like_general).ids(&tx).await);
 }
 
 #[tokio::test]
 async fn associations__has_many_through_associations__test_get_collection_singular_ids_on_has_many_through_with_conditions_and_include() {
-    if gap("association-scope") {
-        return;
-    }
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let person = k::Person::query().order_by(k::Person::id).first(&tx).await.unwrap().unwrap();
+    check("L1212", &person.related(k::Person::posts_with_no_comments).ids(&tx).await);
 }
 
 #[tokio::test]
@@ -443,10 +460,13 @@ async fn associations__has_many_through_associations__test_explicitly_joining_jo
 
 #[tokio::test]
 async fn associations__has_many_through_associations__test_has_many_through_obeys_order_on_through_association() {
-    // `has_many :pets, -> { order "pets.name desc" }` is the scope of the through link.
-    if gap("association-scope") {
-        return;
-    }
+    // `has_many :pets, -> { order "pets.name desc" }` orders the toys read through it.
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let owner = k::Owner::find(1, &tx).await.unwrap();
+    let toys = owner.related(k::Owner::toys).with(k::Toy::pet).all(&tx).await.unwrap();
+    let names: Vec<Option<String>> = toys.iter().map(|t| t.pet().and_then(|p| p.name.clone())).collect();
+    check("L1343", &names);
 }
 
 #[tokio::test]

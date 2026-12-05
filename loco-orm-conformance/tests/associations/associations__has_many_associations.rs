@@ -10,6 +10,7 @@
 use crate::common::gap;
 use loco_orm_conformance::ar::assoc::{AsRails, Author, Client, Comment, Company, Post};
 use loco_orm_conformance::ar::assoc::f2::{Car, FunkyBulb, Ship, Topic, Treasure};
+use loco_orm_conformance::ar::assoc::k1 as k;
 use loco_orm_conformance::ar::assoc::w1::*;
 use loco_orm_conformance::prelude::*;
 
@@ -843,10 +844,15 @@ async fn associations__has_many_associations__test_dependence() {
 
 #[tokio::test]
 async fn associations__has_many_associations__test_dependence_for_associations_with_hash_condition() {
-    // Rails L1912: association-scope
-    if gap("association-scope") {
-        return;
-    }
+    // `has_many :thinking_posts, -> { where(title: "So I was thinking") }, dependent: :delete_all`:
+    // destroying the author deletes only the rows the scope reaches.
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let david = k::Author::find(1, &tx).await.unwrap();
+    let before = k::Post::query().count(&tx).await.unwrap();
+    david.delete(&tx).await.unwrap();
+    let after = k::Post::query().count(&tx).await.unwrap();
+    check("L1914", &(after as i64 - before as i64));
 }
 
 #[tokio::test]
@@ -948,18 +954,33 @@ async fn associations__has_many_associations__test_get_ids_for_through() {
 
 #[tokio::test]
 async fn associations__has_many_associations__test_associations_order_should_be_priority_over_throughs_order() {
-    // Rails L2237: association-scope
-    if gap("association-scope") {
-        return;
-    }
+    // `comments_desc`: `-> { order("comments.id DESC") }` through `posts_sorted_by_id`.
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let david = k::Author::find(1, &tx).await.unwrap();
+    let ids = |rows: Vec<k::Comment>| rows.into_iter().map(|c| *c.id.get()).collect::<Vec<_>>();
+    check("L2240", &ids(david.related(k::Author::comments_desc).all(&tx).await.unwrap()));
+    let first = david.related(k::Author::posts_sorted_by_id).first(&tx).await.unwrap().unwrap();
+    let comments = first.related(k::Post::comments).order_by(k::Comment::id).all(&tx).await.unwrap();
+    check("L2243", &ids(comments));
 }
 
 #[tokio::test]
 async fn associations__has_many_associations__test_has_many_through_respects_hash_conditions() {
-    // Rails L2251: association-scope
-    if gap("association-scope") {
-        return;
-    }
+    // `hello_posts` (`where "posts.body = 'hello'"`) and `hello_posts_with_hash_conditions`
+    // (`where(body: "hello")`) are one typed scope.
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let david = k::Author::find(1, &tx).await.unwrap();
+    let mut a = david.related(k::Author::hello_posts).all(&tx).await.unwrap();
+    a.sort_by_key(|p| p.id);
+    let mut b = david.related(k::Author::hello_posts_with_hash_conditions).all(&tx).await.unwrap();
+    b.sort_by_key(|p| p.id);
+    check("L2252", &a);
+    assert_eq!(a, b);
+    // L2253 compares whole `VerySpecialComment` rows (STI `type`, an integer enum `label`):
+    // GAPS-PP `sti`, `integer-enum`; only the post half is checked.
+
 }
 
 #[tokio::test]
