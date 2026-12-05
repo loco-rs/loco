@@ -385,10 +385,6 @@ pub fn known_gap(dialect: Dialect, gap: &str) -> bool {
         "gap": gap,
         "failed": false,
     }));
-    // A test that stops at a known gap has made its one call: it is not vacuous.
-    if let Some(st) = lock(&STATE).as_mut() {
-        st.tally.skips += 1;
-    }
     true
 }
 
@@ -957,9 +953,9 @@ pub fn check_match(key: &str, text: &str, pattern: &str) {
     assert!(
         matches!(
             kind.as_str(),
-            "assert_match" | "refute_match" | "assert_equal" | "assert_includes" | "refute_includes" | "assert"
+            "assert_match" | "refute_match" | "assert_includes" | "refute_includes"
         ),
-        "oracle: `{}`: {key} is a {kind} in Rails, not a text assertion",
+        "oracle: `{}`: {key} is a {kind} in Rails, not a match assertion",
         st.id
     );
     if a["passed"] == Value::Bool(false) || a["opaque"] == Value::Bool(true) {

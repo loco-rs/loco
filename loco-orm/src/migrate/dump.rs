@@ -10,7 +10,7 @@ use std::collections::BTreeMap;
 use std::fmt::Write as _;
 
 use crate::ast::Statement;
-use crate::error::{Dialect, Error, Result};
+use crate::error::{Dialect, Result};
 use crate::exec::{Db, Executor};
 use crate::render::reflect::{self, Reflect};
 use crate::types::Bind;
@@ -318,6 +318,15 @@ impl Db {
             .collect()
     }
 
+    /// Every table name, in order (what `Reflect::Tables` lists).
+    pub(super) async fn table_names(&self) -> Result<Vec<String>> {
+        self.reflect(Reflect::Tables)
+            .await?
+            .iter()
+            .map(|r| s(r, 0))
+            .collect()
+    }
+
     async fn reflect(&self, what: Reflect) -> Result<Vec<crate::driver::Row>> {
         let Some(sql) = reflect::statement(self.dialect(), what) else {
             return Ok(Vec::new());
@@ -400,7 +409,7 @@ async fn read_postgres(db: &Db, options: &DumpOptions) -> Result<SchemaDump> {
             },
         );
     }
-    let mut keys = pg_primary_keys(db).await?;
+    let keys = pg_primary_keys(db).await?;
     for row in db.reflect(Reflect::Columns).await? {
         let table = s(&row, 0)?;
         let Some(t) = tables.get_mut(&table) else {
@@ -436,7 +445,6 @@ async fn read_postgres(db: &Db, options: &DumpOptions) -> Result<SchemaDump> {
             ty,
         });
     }
-    keys.clear();
     for row in db.reflect(Reflect::Indexes).await? {
         let table = s(&row, 0)?;
         let Some(t) = tables.get_mut(&table) else {
@@ -556,23 +564,8 @@ async fn read_postgres(db: &Db, options: &DumpOptions) -> Result<SchemaDump> {
 }
 
 async fn pg_primary_keys(db: &Db) -> Result<BTreeMap<String, Vec<String>>> {
-    let sql = "SELECT t.relname::text, \
-                      array(SELECT a.attname::text FROM unnest(con.conkey) WITH ORDINALITY k(attnum, ord) \
-                            JOIN pg_attribute a ON a.attrelid = con.conrelid AND a.attnum = k.attnum \
-                            ORDER BY k.ord) \
-               FROM pg_constraint con JOIN pg_class t ON t.oid = con.conrelid \
-               JOIN pg_namespace n ON n.oid = t.relnamespace \
-               WHERE con.contype = 'p' AND n.nspname = current_schema()";
-    let rows = db
-        .__fetch(Statement {
-            sql: sql.to_owned(),
-            binds: vec![],
-            skip_cache: true,
-                reports: Vec::new(),
-        })
-        .await?;
     let mut out = BTreeMap::new();
-    for row in rows {
+    for row in db.reflect(Reflect::PrimaryKeys).await? {
         out.insert(s(&row, 0)?, row.get_array_string(1)?.unwrap_or_default());
     }
     Ok(out)
@@ -592,7 +585,13 @@ fn params(text: &str) -> Option<&str> {
 
 fn pg_type(text: &str, enums: &[String]) -> DumpType {
     if let Some(inner) = text.strip_suffix("[]") {
-        return DumpType::Array(Box::new(pg_type(inner, enums)));
+        // An array of a type the DSL has no element for stays the type it is.
+        return match pg_type(inner, enums) {
+            DumpType::Char(_) | DumpType::Enum(_) | DumpType::Other(_) | DumpType::Array(_) => {
+                DumpType::Other(text.to_owned())
+            }
+            element => DumpType::Array(Box::new(element)),
+        };
     }
     let base = text.split('(').next().unwrap_or(text).trim();
     let digits = params(text).and_then(|p| p.trim().parse::<u32>().ok());
@@ -1112,41 +1111,63 @@ async fn read_sqlite(db: &Db, options: &DumpOptions) -> Result<SchemaDump> {
             ty,
         });
     }
+    // One row per key column; group them by index, keeping the key order.
+    struct Found {
+        table: String,
+        name: String,
+        unique: bool,
+        partial: bool,
+        columns: Vec<String>,
+        desc: Vec<String>,
+        expression: bool,
+    }
+    let mut found: Vec<Found> = Vec::new();
     for row in db.reflect(Reflect::Indexes).await? {
         let table = s(&row, 0)?;
         let name = s(&row, 1)?;
-        let origin = s(&row, 4)?;
-        if origin == "pk" || name.starts_with("sqlite_autoindex") {
+        if s(&row, 4)? == "pk" || name.starts_with("sqlite_autoindex") {
             continue;
         }
+        if found.last().is_none_or(|f| f.table != table || f.name != name) {
+            found.push(Found {
+                table,
+                name,
+                unique: flag(&row, 2)?,
+                partial: flag(&row, 3)?,
+                columns: Vec::new(),
+                desc: Vec::new(),
+                expression: false,
+            });
+        }
+        let Some(last) = found.last_mut() else {
+            continue;
+        };
+        match row.get_string(5)? {
+            Some(c) => {
+                if row.get_i64(6)?.unwrap_or(0) == 1 {
+                    last.desc.push(c.clone());
+                }
+                last.columns.push(c);
+            }
+            None => last.expression = true,
+        }
+    }
+    for Found {
+        table,
+        name,
+        unique,
+        partial,
+        columns,
+        desc,
+        expression,
+    } in found
+    {
         let Some(t) = tables.get_mut(&table) else {
             continue;
         };
-        let parts = db
-            .__fetch(Statement {
-                sql: reflect::SQLITE_INDEX_COLUMNS.to_owned(),
-                binds: vec![Bind::Text(name.clone())],
-                skip_cache: true,
-                reports: Vec::new(),
-            })
-            .await?;
-        let mut columns = Vec::new();
-        let mut desc = Vec::new();
-        let mut expression = false;
-        for part in &parts {
-            match part.get_string(1)? {
-                Some(c) => {
-                    if part.get_i64(2)?.unwrap_or(0) == 1 {
-                        desc.push(c.clone());
-                    }
-                    columns.push(c);
-                }
-                None => expression = true,
-            }
-        }
         let sql = index_sql.get(&name).cloned().unwrap_or_default();
         let upper = sql.to_ascii_uppercase();
-        let where_ = if flag(&row, 3)? {
+        let where_ = if partial {
             upper.rfind(" WHERE ").map(|at| sql[at + 7..].trim().to_owned())
         } else {
             None
@@ -1168,7 +1189,7 @@ async fn read_sqlite(db: &Db, options: &DumpOptions) -> Result<SchemaDump> {
             name,
             columns: if expression { Vec::new() } else { columns },
             expression: expr,
-            unique: flag(&row, 2)?,
+            unique,
             where_,
             using: None,
             desc: if expression { Vec::new() } else { desc },
@@ -1240,7 +1261,7 @@ fn action(a: &str) -> String {
 
 impl DumpColumn {
     /// `t.string("name").limit(10).null().default("x");`
-    fn render(&self, table: &DumpTable, sole_key: bool, dialect: Dialect) -> String {
+    fn render(&self, sole_key: bool, dialect: Dialect) -> String {
         let n = rust_str(&self.name);
         let mut tail = String::new();
         let mut call = match &self.ty {
@@ -1325,11 +1346,9 @@ impl DumpColumn {
                 };
                 format!("t.array({n}, |e| {{ e.{element}(); }})")
             }
-            DumpType::Other(sql) => {
-                return format!("// t.column({n}, {}) // no migration type", rust_str(sql));
-            }
+            // Written after the table, as an `ALTER TABLE .. ADD COLUMN`.
+            DumpType::Other(_) => return String::new(),
         };
-        let _ = table;
         if call == "t.id()" {
             return format!("{call};");
         }
@@ -1476,8 +1495,10 @@ impl SchemaDump {
         let sole = key.len() == 1;
         let _ = writeln!(out, "    s.create_table({}, |t| {{", rust_str(&table.name));
         for column in &table.columns {
-            let line = column.render(table, sole, self.dialect);
-            let _ = writeln!(out, "        {line}");
+            let line = column.render(sole, self.dialect);
+            if !line.is_empty() {
+                let _ = writeln!(out, "        {line}");
+            }
         }
         if key.len() > 1 {
             let keys: Vec<String> = key.iter().map(|k| (*k).to_owned()).collect();
@@ -1500,6 +1521,21 @@ impl SchemaDump {
             );
         }
         out.push_str("    });\n");
+        for column in &table.columns {
+            if let DumpType::Other(ty) = &column.ty {
+                let mut sql = format!(
+                    "ALTER TABLE \"{}\" ADD COLUMN \"{}\" {ty}",
+                    table.name, column.name
+                );
+                if !column.null {
+                    sql.push_str(" NOT NULL");
+                }
+                if let Some(DumpDefault::Sql(d) | DumpDefault::Literal(d)) = &column.default {
+                    let _ = write!(sql, " DEFAULT {d}");
+                }
+                let _ = writeln!(out, "    s.execute({});", rust_str(&sql));
+            }
+        }
         for u in &table.uniques {
             let cols: Vec<String> = u.columns.iter().map(|c| format!("\"{c}\"")).collect();
             let mut sql = format!(
@@ -1547,14 +1583,5 @@ fn list_array(items: &[String]) -> String {
 impl std::fmt::Display for SchemaDump {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         f.write_str(&self.render())
-    }
-}
-
-/// An error for an unsupported dialect.
-#[allow(dead_code)]
-fn unsupported(dialect: Dialect) -> Error {
-    Error::Unsupported {
-        feature: "schema dump",
-        dialect,
     }
 }

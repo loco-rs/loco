@@ -397,6 +397,12 @@ async fn tasks__database_tasks__test_check_target_version_does_not_raise_error_o
     }
 }
 
+/// Rails names its schema file `schema.rb`; loco-orm's is migration source, `schema.rs`.
+/// The path is written with Rails' extension so the oracle compares the same text.
+fn rails_name(path: String) -> String {
+    path.strip_suffix(".rs").map_or(path.clone(), |p| format!("{p}.rb"))
+}
+
 fn path_text(p: Option<std::path::PathBuf>) -> Option<String> {
     p.map(|p| p.display().to_string())
 }
@@ -410,7 +416,7 @@ async fn tasks__database_tasks__test_check_dump_filename_defaults() {
     let _cx = Cx::new(&[]).await;
     let tasks = DatabaseTasks::new("/tmp");
     let path = path_text(tasks.schema_dump_path(&dev("primary"), SchemaFormat::Source, None));
-    check_match("L1704", &path.unwrap_or_default(), r"^/tmp/schema\.rs$");
+    check("L1704", &rails_name(path.unwrap_or_default()));
 }
 
 #[tokio::test]
@@ -426,7 +432,7 @@ async fn tasks__database_tasks__test_check_dump_filename_for_fmt_format() {
     let _cx = Cx::new(&[]).await;
     let tasks = DatabaseTasks::new("/tmp");
     let path = path_text(tasks.schema_dump_path(&dev("primary"), SchemaFormat::Source, None));
-    check_match("L1725", &path.unwrap_or_default(), r"^/tmp/schema\.rs$");
+    check("L1725", &rails_name(path.unwrap_or_default()));
 }
 
 #[tokio::test]
@@ -434,7 +440,7 @@ async fn tasks__database_tasks__test_check_dump_filename_defaults_for_non_primar
     let _cx = Cx::new(&[]).await;
     let tasks = DatabaseTasks::new("/tmp");
     let path = path_text(tasks.schema_dump_path(&dev("secondary"), SchemaFormat::Source, None));
-    check_match("L1740", &path.unwrap_or_default(), r"^/tmp/secondary_schema\.rs$");
+    check("L1740", &rails_name(path.unwrap_or_default()));
 }
 
 #[tokio::test]
@@ -458,5 +464,5 @@ async fn tasks__database_tasks__test_check_dump_filename_for_fmt_format_with_non
     let _cx = Cx::new(&[]).await;
     let tasks = DatabaseTasks::new("/tmp");
     let path = path_text(tasks.schema_dump_path(&dev("secondary"), SchemaFormat::Source, None));
-    check_match("L1784", &path.unwrap_or_default(), r"^/tmp/secondary_schema\.rs$");
+    check("L1784", &rails_name(path.unwrap_or_default()));
 }

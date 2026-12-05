@@ -2723,8 +2723,9 @@ writes it as one `pub fn schema(s: &mut Schema)` of migration DSL (columns NOT N
 text on both dialects for the same schema. `Db::dump_schema_versions()` is the
 `INSERT INTO "schema_migrations" (version) VALUES ..` statement, newest first. The catalog SQL is
 in `render/reflect.rs`. `DumpOptions` has `ignore`, `ignore_where`, `only`, `without_foreign_keys`,
-`table_name(prefix, suffix)` and `fk_ignore_where`. Types the DSL cannot name (`interval`, `oid`)
-are written as a comment (GAPS-PP `schema-dump-pg-types`); `structure.sql` is not produced.
+`table_name(prefix, suffix)` and `fk_ignore_where`. A column whose type the DSL cannot name (`interval`, `oid`, an array of `char` or enum) is
+never dropped: it is added after its table by `s.execute("ALTER TABLE .. ADD COLUMN ..")`, as
+unique and exclusion constraints are. `structure.sql` is not produced.
 
 ### 10.10 Database tasks
 
@@ -2733,7 +2734,9 @@ printed text as the return value: `target_version` / `check_target_version` (`"0
 valid, `"1__1"` is `Error::Configuration`), `migrate(db, &migrations, &MigrateOptions { version,
 scope, verbose })` (up or down to the target; a scope selects the `Migrations::add_scoped`
 migrations of that scope, none selects the unscoped ones), `migrate_status`, `truncate_all`,
-`schema_dump_path` / `dump_schema` / `dump_all` (one file written once), and `create` / `drop` /
+a `VERSION` too large for a version is `Error::Configuration`; `truncate_all` (SQLite with
+foreign keys off and `sqlite_sequence` cleared, PostgreSQL one `TRUNCATE .. RESTART IDENTITY
+CASCADE`); `schema_dump_path` / `dump_schema` / `dump_all` (one file written once), and `create` / `drop` /
 `purge` / `create_all` / `drop_all` for a SQLite file or a PostgreSQL database, leaving a database
 on a remote host alone with Rails' warning. `Migrator::verbose(true)` collects the banner lines
 (`messages`, `take_messages`).

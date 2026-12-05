@@ -17,12 +17,15 @@ pub enum Reflect {
     /// PostgreSQL only: `(type, labels[])`.
     Enums,
     /// PostgreSQL: `(table, name, unique, method, predicate, parts[], options, nulls_not_distinct)`.
-    /// SQLite: `(table, name, unique, partial, origin)`.
+    /// SQLite: `(table, name, unique, partial, origin, column, desc)` with one row per key
+    /// column in key order; `column` is `NULL` for an expression.
     Indexes,
     /// PostgreSQL: `(table, name, ref_table, on_update, on_delete, deferrable, deferred,
     /// validated, columns[], ref_columns[])`.
     /// SQLite: `(table, id, seq, ref_table, from, to, on_update, on_delete)`.
     ForeignKeys,
+    /// PostgreSQL only: `(table, columns[])` of each primary key.
+    PrimaryKeys,
     /// PostgreSQL only: `(table, name, definition)` of `CHECK` constraints.
     Checks,
     /// PostgreSQL only: `(table, name, deferrable, deferred, nulls_not_distinct, columns[])`.
@@ -138,6 +141,15 @@ const fn postgres(what: Reflect) -> Option<&'static str> {
              WHERE con.contype = 'x' AND n.nspname = current_schema() \
              ORDER BY t.relname, con.conname"
         }
+        Reflect::PrimaryKeys => {
+            "SELECT t.relname::text, \
+                    array(SELECT a.attname::text FROM unnest(con.conkey) WITH ORDINALITY k(attnum, ord) \
+                          JOIN pg_attribute a ON a.attrelid = con.conrelid AND a.attnum = k.attnum \
+                          ORDER BY k.ord) \
+             FROM pg_constraint con JOIN pg_class t ON t.oid = con.conrelid \
+             JOIN pg_namespace n ON n.oid = t.relnamespace \
+             WHERE con.contype = 'p' AND n.nspname = current_schema()"
+        }
         Reflect::TableSql | Reflect::IndexSql => return None,
     })
 }
@@ -155,10 +167,10 @@ const fn sqlite(what: Reflect) -> Option<&'static str> {
              ORDER BY m.name, p.cid"
         }
         Reflect::Indexes => {
-            "SELECT m.name, l.name, l.\"unique\", l.partial, l.origin \
-             FROM sqlite_master m, pragma_index_list(m.name) l \
-             WHERE m.type = 'table' AND m.name NOT LIKE 'sqlite\\_%' ESCAPE '\\' \
-             ORDER BY m.name, l.name"
+            "SELECT m.name, l.name, l.\"unique\", l.partial, l.origin, x.name, x.\"desc\" \
+             FROM sqlite_master m, pragma_index_list(m.name) l, pragma_index_xinfo(l.name) x \
+             WHERE m.type = 'table' AND m.name NOT LIKE 'sqlite\\_%' ESCAPE '\\' AND x.key = 1 \
+             ORDER BY m.name, l.name, x.seqno"
         }
         Reflect::ForeignKeys => {
             "SELECT m.name, f.id, f.seq, f.\"table\", f.\"from\", f.\"to\", f.on_update, f.on_delete \
@@ -174,7 +186,8 @@ const fn sqlite(what: Reflect) -> Option<&'static str> {
             "SELECT name, sql FROM sqlite_master WHERE type = 'index' AND sql IS NOT NULL \
              ORDER BY name"
         }
-        Reflect::Extensions
+        Reflect::PrimaryKeys
+        | Reflect::Extensions
         | Reflect::Enums
         | Reflect::Checks
         | Reflect::UniqueConstraints
@@ -187,7 +200,3 @@ const fn sqlite(what: Reflect) -> Option<&'static str> {
 pub const fn versions() -> &'static str {
     "SELECT CAST(version AS text) FROM schema_migrations ORDER BY version DESC"
 }
-
-/// The columns of one index (SQLite): `(seqno, name, desc)` for the key columns, in order.
-pub const SQLITE_INDEX_COLUMNS: &str =
-    "SELECT seqno, name, \"desc\" FROM pragma_index_xinfo(?) WHERE key = 1 ORDER BY seqno";

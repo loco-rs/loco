@@ -4,7 +4,7 @@
 
 use std::path::{Component, Path, PathBuf};
 
-use super::{Direction, DumpOptions, Migrations, Migrator};
+use super::{DumpOptions, Migrations, Migrator};
 use crate::error::{Dialect, Error, Result};
 use crate::exec::{Db, Executor};
 use crate::migrate::runner::Applied;
@@ -185,7 +185,8 @@ impl DatabaseTasks {
     }
 
     /// Rails `target_version`: `VERSION` as a number (`042` is 42, `2000_01_01_000042`
-    /// is 20000101000042); `None` when it is unset or empty.
+    /// is 20000101000042); `None` when it is unset, empty, or too large for a version
+    /// (`check_target_version` rejects that).
     #[must_use]
     pub fn target_version(version: Option<&str>) -> Option<i64> {
         let text = version.filter(|v| !v.is_empty())?;
@@ -194,16 +195,18 @@ impl DatabaseTasks {
             .take_while(|c| c.is_ascii_digit() || *c == '_')
             .filter(char::is_ascii_digit)
             .collect();
-        Some(digits.parse().unwrap_or(0))
+        digits.parse().ok()
     }
 
     /// Rails `check_target_version`: a `VERSION` that is not a number or a migration
     /// file name is `Error::Configuration`.
     pub fn check_target_version(version: Option<&str>) -> Result<()> {
         match version.filter(|v| !v.is_empty()) {
-            Some(v) if !valid_version_format(v) => Err(Error::Configuration(format!(
-                "Invalid format of target version: `VERSION={v}`"
-            ))),
+            Some(v) if !valid_version_format(v) || Self::target_version(Some(v)).is_none() => {
+                Err(Error::Configuration(format!(
+                    "Invalid format of target version: `VERSION={v}`"
+                )))
+            }
             _ => Ok(()),
         }
     }
@@ -407,23 +410,56 @@ impl DatabaseTasks {
     }
 
     /// Rails `truncate_all`: empty every table except `schema_migrations`. The names of
-    /// the tables emptied, in name order.
+    /// the tables emptied, in name order. SQLite runs with foreign keys off for the run
+    /// and resets its `AUTOINCREMENT` counters; PostgreSQL does it in one
+    /// `TRUNCATE .. RESTART IDENTITY CASCADE`.
     pub async fn truncate_all(db: &Db) -> Result<Vec<String>> {
-        let dump = db.dump_schema(&DumpOptions::new()).await?;
-        let names: Vec<String> = dump.tables.iter().map(|t| t.name.clone()).collect();
-        for name in &names {
-            let quoted = format!("\"{}\"", name.replace('"', "\"\""));
-            let sql = match db.dialect() {
-                Dialect::Postgres => format!("TRUNCATE TABLE {quoted} RESTART IDENTITY CASCADE"),
-                _ => format!("DELETE FROM {quoted}"),
-            };
-            db.__execute(crate::ast::Statement {
-                sql,
-                binds: vec![],
-                skip_cache: true,
-                reports: Vec::new(),
-            })
-            .await?;
+        let names: Vec<String> = db
+            .table_names()
+            .await?
+            .into_iter()
+            .filter(|n| n != "schema_migrations" && n != "ar_internal_metadata")
+            .collect();
+        if names.is_empty() {
+            return Ok(names);
+        }
+        let quote = |n: &String| format!("\"{}\"", n.replace('"', "\"\""));
+        let run = |sql: String| crate::ast::Statement {
+            sql,
+            binds: vec![],
+            skip_cache: true,
+            reports: Vec::new(),
+        };
+        match db.dialect() {
+            Dialect::Postgres => {
+                let all: Vec<String> = names.iter().map(quote).collect();
+                db.__execute(run(format!(
+                    "TRUNCATE TABLE {} RESTART IDENTITY CASCADE",
+                    all.join(", ")
+                )))
+                .await?;
+            }
+            _ => {
+                // The pragma belongs to one connection, so the whole run uses one.
+                let conn = db.acquire().await?;
+                conn.__execute(run("PRAGMA foreign_keys = OFF".to_owned())).await?;
+                let mut result = Ok(());
+                for name in &names {
+                    result = conn
+                        .__execute(run(format!("DELETE FROM {}", quote(name))))
+                        .await
+                        .map(drop);
+                    if result.is_err() {
+                        break;
+                    }
+                }
+                if result.is_ok() {
+                    // No `AUTOINCREMENT` table, no `sqlite_sequence`.
+                    let _ = conn.__execute(run("DELETE FROM sqlite_sequence".to_owned())).await;
+                }
+                conn.__execute(run("PRAGMA foreign_keys = ON".to_owned())).await?;
+                result?;
+            }
         }
         Ok(names)
     }
@@ -530,16 +566,6 @@ impl DatabaseTasks {
             .await;
         admin.close().await;
         r.map(drop)
-    }
-
-    /// The direction a migrate to `target` goes from `current`.
-    #[must_use]
-    pub const fn direction(current: i64, target: i64) -> Direction {
-        if target < current {
-            Direction::Down
-        } else {
-            Direction::Up
-        }
     }
 }
 
