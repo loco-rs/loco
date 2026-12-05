@@ -360,6 +360,11 @@ pub enum RecordedOp {
         name: String,
         sql: String,
     },
+    /// `validate_check`: no inverse.
+    ValidateCheck {
+        table: String,
+        name: String,
+    },
     CreateEnum {
         name: String,
         values: Vec<String>,
@@ -432,6 +437,7 @@ impl RecordedOp {
             Self::RemoveMorph(_) => "remove_morph",
             Self::AddCheck { .. } => "add_check",
             Self::RemoveCheck { .. } => "remove_check",
+            Self::ValidateCheck { .. } => "validate_check",
             Self::CreateEnum { .. } => "create_enum",
             Self::DropEnum { .. } => "drop_enum",
             Self::AddEnumValue { .. } => "add_enum_value",

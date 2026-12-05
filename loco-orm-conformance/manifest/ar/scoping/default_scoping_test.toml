@@ -791,8 +791,8 @@ area = "querying"
 ruby = "test_create_with_nested_attributes"
 class = "DefaultScopingTest"
 kind = "def"
-status = "deferred(nested-attributes)"
-decision = "D61"
+status = "deferred(create-with)"
+decision = "D124"
 tags = ["was:na(R18)"]
 
 [[test]]
@@ -857,9 +857,9 @@ area = "querying"
 ruby = "test_sti_association_with_unscoped_not_affected_by_default_scope"
 class = "DefaultScopingTest"
 kind = "def"
-status = "deferred(sti)"
-decision = "D61"
-tags = ["was:na(R05)"]
+status = "port"
+decision = "D126"
+tags = ["was:na(R05)", "t3:was:deferred(sti)"]
 
 [[test]]
 id = "scoping__default_scoping__test_default_scope_select_ignored_by_aggregations"
@@ -1000,9 +1000,9 @@ area = "querying"
 ruby = "test_sti_conditions_are_not_carried_in_default_scope"
 class = "DefaultScopingTest"
 kind = "def"
-status = "deferred(sti)"
-decision = "D61"
-tags = ["was:na(R05)"]
+status = "port"
+decision = "D126"
+tags = ["was:na(R05)", "t3:was:deferred(sti)"]
 
 [[test]]
 id = "scoping__default_scoping__test_with_abstract_class_scope_should_be_executed_in_correct_context"

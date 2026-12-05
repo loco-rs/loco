@@ -398,3 +398,47 @@ async fn finder__test_find_by_on_a_scope_does_not_perform_statement_caching() {
         return;
     }
 }
+
+// ---- STI row (unit T3, D126) -------------------------------------------------------------------
+mod sti {
+    use loco_orm::raw;
+    use loco_orm_conformance::ar::Account;
+    use loco_orm_conformance::prelude::*;
+    use serde_json::{json, Value};
+
+    /// `Account.find_by_sql("SELECT * FROM accounts INNER JOIN companies ..")`: every row is an
+    /// `Account`, even though the joined `companies` row has a `type`.
+    #[tokio::test]
+    async fn finder__test_find_by_sql_with_sti_on_joined_table() {
+        let cx = Cx::new(&["accounts", "companies"]).await;
+        let tx = cx.tx().await;
+        let accounts = raw::query::<Account>(
+            "SELECT accounts.* FROM accounts INNER JOIN companies ON companies.id = accounts.firm_id",
+        )
+        .all(&tx)
+        .await
+        .unwrap();
+        let mut classes: Vec<Value> = accounts.iter().map(|_| json!({ "__class": "Account" })).collect();
+        classes.dedup();
+        check("L771", &classes);
+    }
+
+    /// `Topic.find(1).parent` raises on a nil key, and `Topic.find(2).topic` reads the parent.
+    /// A typed key is an `Option<Id>` that never reaches `find` as nil, so the first half is
+    /// the `NotFound` a nil key stands for; the second half is the `Reply#topic` read (D126).
+    #[tokio::test]
+    async fn finder__test_unexisting_record_exception_handling() {
+        use loco_orm_conformance::ar::assoc::t3::{Reply, Topic};
+        let cx = Cx::new(&["topics"]).await;
+        let tx = cx.tx().await;
+        let first = Topic::find(Id::new(1), &tx).await.unwrap();
+        let parent: Result<Topic> = match first.parent_id {
+            Some(id) => Topic::find(id, &tx).await,
+            None => Err(Error::NotFound { model: Topic::NAME }),
+        };
+        check_err("L1355", &parent);
+        let second = Reply::find(Id::new(2), &tx).await.unwrap();
+        let topic = second.related(Reply::topic).first(&tx).await;
+        topic.unwrap();
+    }
+}

@@ -289,6 +289,8 @@ struct Tally {
     identical: u32,
     fragment: u32,
     equivalent: u32,
+    /// `known_gap` stopped the test: its report line is written, and no check is owed.
+    gapped: bool,
 }
 
 struct State {
@@ -385,6 +387,9 @@ pub fn known_gap(dialect: Dialect, gap: &str) -> bool {
         "gap": gap,
         "failed": false,
     }));
+    if let Some(st) = lock(&STATE).as_mut() {
+        st.tally.gapped = true;
+    }
     true
 }
 
@@ -463,6 +468,8 @@ fn served(id: &str, dialect: Dialect) -> (bool, Value, PathBuf) {
                         .collect();
                     json!({ "line": row.line, "compiles": compiles })
                 }
+                // A `define_method("test_…_#{fmt}")` template: the first expansion serves the row.
+                [] if !arel && row.ruby.contains("#{") => (*many[0]).clone(),
                 // An inherited test (`ForeignKeyChangeColumnWithPrefixTest <
                 // ForeignKeyChangeColumnTest`) is recorded once per class on the
                 // declaring line: the base class, recorded first, serves the row.
@@ -501,6 +508,9 @@ pub fn end() {
     };
     let t = &st.tally;
     let panicking = std::thread::panicking();
+    if t.gapped && !panicking {
+        return;
+    }
     {
         {
             let line = json!({
@@ -927,6 +937,56 @@ pub fn check_in_delta(
         drop(guard);
         panic!(
             "oracle: instants differ in `{id}` at {key}: expected {expected} within {delta_secs}s of {actual}"
+        );
+    }
+}
+
+/// A text assertion (`assert_match` / `assert_no_match`): Rails' own text is in Rails'
+/// dialect (`t.string "x", default: "y"`), loco-orm's dump is in the migration DSL, so
+/// the port states what the Rails regexp means for loco-orm's text as `pattern` (a
+/// `regex` crate expression). The oracle supplies the polarity and whether Rails'
+/// assertion held: `assert_match` wants the dump to match, `refute_match` wants it not
+/// to. Perturbed, the polarity flips, so a pattern that proves nothing fails.
+///
+/// # Panics
+/// When the recorded assertion is not a match assertion, or the dump disagrees.
+#[track_caller]
+pub fn check_match(key: &str, text: &str, pattern: &str) {
+    let mut guard = lock(&STATE);
+    let st = guard
+        .as_mut()
+        .unwrap_or_else(|| panic!("oracle: no test in progress; create a `Cx` first"));
+    let a = lookup(st, key, false);
+    let kind = a["kind"].as_str().unwrap_or("").to_owned();
+    assert!(
+        matches!(
+            kind.as_str(),
+            "assert_match" | "refute_match" | "assert_includes" | "refute_includes"
+        ),
+        "oracle: `{}`: {key} is a {kind} in Rails, not a match assertion",
+        st.id
+    );
+    if a["passed"] == Value::Bool(false) || a["opaque"] == Value::Bool(true) {
+        return skip(st, key, "the Rails assertion itself failed");
+    }
+    let re = regex::RegexBuilder::new(pattern)
+        .multi_line(true)
+        .build()
+        .unwrap_or_else(|e| panic!("oracle: bad pattern {pattern:?}: {e}"));
+    let mut want = !kind.starts_with("refute");
+    if perturb_on() {
+        want = !want;
+    }
+    let got = re.is_match(text);
+    if got == want {
+        st.tally.checks += 1;
+    } else {
+        let id = st.id.clone();
+        drop(guard);
+        panic!(
+            "oracle: match mismatch in `{id}` at {key} ({kind}): Rails recorded a {kind}, \
+             but /{pattern}/ {} the dump:\n{text}",
+            if got { "matches" } else { "does not match" }
         );
     }
 }

@@ -175,3 +175,46 @@ async fn relations__test_skip_query_cache_with_a_preload() {
     .await;
     check("L2490", &sql.statements.len());
 }
+
+// ---- STI row (unit T3, D126) -------------------------------------------------------------------
+mod sti {
+    use loco_orm_conformance::ar::assoc::t3::{Author, Post, SpecialComment};
+    use loco_orm_conformance::prelude::*;
+
+    const FIXTURES: &[&str] = &[
+        "authors", "author_addresses", "topics", "entrants", "developers", "people", "companies",
+        "developers_projects", "accounts", "categories", "categorizations", "categories_posts",
+        "posts", "comments", "tags", "taggings", "cars", "minivans",
+    ];
+
+    /// `Author.eager_load(posts: { special_comments: { post: [..] } })`: the preload reaches
+    /// the STI associations, as in the cascaded port.
+    #[tokio::test]
+    async fn relations__test_eager_association_loading_of_stis_with_multiple_references() {
+        let cx = Cx::new(FIXTURES).await;
+        let tx = cx.tx().await;
+        let authors = Author::query()
+            .with(
+                Author::posts.with(
+                    Post::special_comments.with(
+                        SpecialComment::post
+                            .with(Post::special_comments)
+                            .with(Post::very_special_comment),
+                    ),
+                ),
+            )
+            .filter(Author::id.eq(Id::<Author>::new(1)))
+            .all(&tx)
+            .await
+            .unwrap();
+        let plain: Vec<&Author> = authors.iter().map(|a| &**a).collect();
+        check("L626", &plain);
+        let post = authors[0].posts().iter().find(|p| p.id.into_inner() == 4).unwrap();
+        let (_, sql) = capture(async {
+            let back = post.special_comments()[0].post();
+            (back.special_comments().len(), back.very_special_comment().is_some())
+        })
+        .await;
+        check("L627", &sql.statements.len());
+    }
+}

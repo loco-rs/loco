@@ -77,8 +77,8 @@ area = "migrations"
 ruby = "test_unregistered_task"
 class = "ActiveRecord::DatabaseTasksRegisterTask"
 kind = "def"
-status = "deferred(database-tasks)"
-decision = "D61"
+status = "port"
+decision = "D129"
 tags = ["was:na(R14)"]
 
 [[test]]
@@ -99,9 +99,9 @@ area = "migrations"
 ruby = "test_dump_schema_cache"
 class = "ActiveRecord::DatabaseTasksDumpSchemaCacheTest"
 kind = "def"
-status = "deferred(schema-reflection)"
+status = "port"
 decision = "D61"
-tags = ["was:na(R10)"]
+tags = ["was:na(R10)", "s2:was:deferred(schema-reflection)"]
 
 [[test]]
 id = "tasks__database_tasks__test_clear_schema_cache"
@@ -110,9 +110,9 @@ area = "migrations"
 ruby = "test_clear_schema_cache"
 class = "ActiveRecord::DatabaseTasksDumpSchemaCacheTest"
 kind = "def"
-status = "deferred(schema-reflection)"
+status = "port"
 decision = "D61"
-tags = ["was:na(R10)"]
+tags = ["was:na(R10)", "s2:was:deferred(schema-reflection)"]
 
 [[test]]
 id = "tasks__database_tasks__test_cache_dump_default_filename"
@@ -121,9 +121,9 @@ area = "migrations"
 ruby = "test_cache_dump_default_filename"
 class = "ActiveRecord::DatabaseTasksDumpSchemaCacheTest"
 kind = "def"
-status = "deferred(schema-reflection)"
+status = "port"
 decision = "D61"
-tags = ["was:na(R10)"]
+tags = ["was:na(R10)", "s2:was:deferred(schema-reflection)"]
 
 [[test]]
 id = "tasks__database_tasks__test_cache_dump_default_filename_with_custom_db_dir"
@@ -132,9 +132,9 @@ area = "migrations"
 ruby = "test_cache_dump_default_filename_with_custom_db_dir"
 class = "ActiveRecord::DatabaseTasksDumpSchemaCacheTest"
 kind = "def"
-status = "deferred(schema-reflection)"
+status = "port"
 decision = "D61"
-tags = ["was:na(R10)"]
+tags = ["was:na(R10)", "s2:was:deferred(schema-reflection)"]
 
 [[test]]
 id = "tasks__database_tasks__test_cache_dump_alternate_filename"
@@ -143,9 +143,9 @@ area = "migrations"
 ruby = "test_cache_dump_alternate_filename"
 class = "ActiveRecord::DatabaseTasksDumpSchemaCacheTest"
 kind = "def"
-status = "deferred(schema-reflection)"
+status = "port"
 decision = "D61"
-tags = ["was:na(R10)"]
+tags = ["was:na(R10)", "s2:was:deferred(schema-reflection)"]
 
 [[test]]
 id = "tasks__database_tasks__test_cache_dump_filename_with_path_from_db_config"
@@ -154,9 +154,9 @@ area = "migrations"
 ruby = "test_cache_dump_filename_with_path_from_db_config"
 class = "ActiveRecord::DatabaseTasksDumpSchemaCacheTest"
 kind = "def"
-status = "deferred(schema-reflection)"
+status = "port"
 decision = "D61"
-tags = ["was:na(R10)"]
+tags = ["was:na(R10)", "s2:was:deferred(schema-reflection)"]
 
 [[test]]
 id = "tasks__database_tasks__test_cache_dump_filename_with_path_from_the_argument_has_precedence"
@@ -165,9 +165,9 @@ area = "migrations"
 ruby = "test_cache_dump_filename_with_path_from_the_argument_has_precedence"
 class = "ActiveRecord::DatabaseTasksDumpSchemaCacheTest"
 kind = "def"
-status = "deferred(schema-reflection)"
+status = "port"
 decision = "D61"
-tags = ["was:na(R10)"]
+tags = ["was:na(R10)", "s2:was:deferred(schema-reflection)"]
 
 [[test]]
 id = "tasks__database_tasks__test_ensure_db_dir"
@@ -176,7 +176,8 @@ area = "migrations"
 ruby = "test_ensure_db_dir"
 class = "ActiveRecord::DatabaseTasksDumpSchemaTest"
 kind = "def"
-status = "deferred(schema-dump)"
+status = "port"
+decision = "D129"
 tags = ["spec-gap:12.24"]
 
 [[test]]
@@ -186,7 +187,8 @@ area = "migrations"
 ruby = "test_db_dir_ignored_if_included_in_schema_dump"
 class = "ActiveRecord::DatabaseTasksDumpSchemaTest"
 kind = "def"
-status = "deferred(schema-dump)"
+status = "port"
+decision = "D129"
 tags = ["spec-gap:12.24"]
 
 [[test]]
@@ -196,7 +198,8 @@ area = "migrations"
 ruby = "test_dump_all_only_dumps_same_schema_once"
 class = "ActiveRecord::DatabaseTasksDumpSchemaTest"
 kind = "def"
-status = "deferred(schema-dump)"
+status = "port"
+decision = "D129"
 tags = ["spec-gap:12.24"]
 
 [[test]]
@@ -206,7 +209,8 @@ area = "migrations"
 ruby = "test_dump_all_handles_path_normalization_for_deduplication"
 class = "ActiveRecord::DatabaseTasksDumpSchemaTest"
 kind = "def"
-status = "deferred(schema-dump)"
+status = "port"
+decision = "D129"
 tags = ["spec-gap:12.24"]
 
 [[test]]
@@ -238,8 +242,8 @@ area = "migrations"
 ruby = "test_warning_for_remote_databases"
 class = "ActiveRecord::DatabaseTasksCreateAllTest"
 kind = "def"
-status = "deferred(database-tasks)"
-decision = "D61"
+status = "port"
+decision = "D129"
 tags = ["was:na(R14)"]
 
 [[test]]
@@ -436,8 +440,8 @@ area = "migrations"
 ruby = "test_warning_for_remote_databases"
 class = "ActiveRecord::DatabaseTasksDropAllTest"
 kind = "def"
-status = "deferred(database-tasks)"
-decision = "D61"
+status = "port"
+decision = "D129"
 tags = ["was:na(R14)"]
 
 [[test]]
@@ -568,8 +572,8 @@ area = "migrations"
 ruby = "test_migrate_set_and_unset_empty_values_for_verbose_and_version_env_vars"
 class = "ActiveRecord::DatabaseTasksMigrateTest"
 kind = "def"
-status = "deferred(database-tasks)"
-decision = "D61"
+status = "port"
+decision = "D129"
 tags = ["was:na(R14)"]
 
 [[test]]
@@ -579,8 +583,8 @@ area = "migrations"
 ruby = "test_migrate_set_and_unset_nonsense_values_for_verbose_and_version_env_vars"
 class = "ActiveRecord::DatabaseTasksMigrateTest"
 kind = "def"
-status = "deferred(database-tasks)"
-decision = "D61"
+status = "port"
+decision = "D129"
 tags = ["was:na(R14)"]
 
 [[test]]
@@ -590,8 +594,8 @@ area = "migrations"
 ruby = "test_migrate_using_scope_and_verbose_mode"
 class = "ActiveRecord::DatabaseTasksMigrateScopeTest"
 kind = "def"
-status = "deferred(database-tasks)"
-decision = "D61"
+status = "port"
+decision = "D129"
 tags = ["was:na(R14)"]
 
 [[test]]
@@ -601,8 +605,8 @@ area = "migrations"
 ruby = "test_migrate_using_scope_and_non_verbose_mode"
 class = "ActiveRecord::DatabaseTasksMigrateScopeTest"
 kind = "def"
-status = "deferred(database-tasks)"
-decision = "D61"
+status = "port"
+decision = "D129"
 tags = ["was:na(R14)"]
 
 [[test]]
@@ -612,8 +616,8 @@ area = "migrations"
 ruby = "test_migrate_using_empty_scope_and_verbose_mode"
 class = "ActiveRecord::DatabaseTasksMigrateScopeTest"
 kind = "def"
-status = "deferred(database-tasks)"
-decision = "D61"
+status = "port"
+decision = "D129"
 tags = ["was:na(R14)"]
 
 [[test]]
@@ -623,8 +627,8 @@ area = "migrations"
 ruby = "test_migrate_status_table"
 class = "ActiveRecord::DatabaseTasksMigrateStatusTest"
 kind = "def"
-status = "deferred(database-tasks)"
-decision = "D61"
+status = "port"
+decision = "D129"
 tags = ["was:na(R14)"]
 
 [[test]]
@@ -634,8 +638,8 @@ area = "migrations"
 ruby = "test_migrate_raise_error_on_invalid_version_format"
 class = "ActiveRecord::DatabaseTasksMigrateErrorTest"
 kind = "def"
-status = "deferred(database-tasks)"
-decision = "D61"
+status = "port"
+decision = "D129"
 tags = ["was:na(R14)"]
 
 [[test]]
@@ -645,8 +649,8 @@ area = "migrations"
 ruby = "test_migrate_raise_error_on_failed_check_target_version"
 class = "ActiveRecord::DatabaseTasksMigrateErrorTest"
 kind = "def"
-status = "deferred(database-tasks)"
-decision = "D61"
+status = "na(R09)"
+decision = "D129"
 tags = ["was:na(R14)"]
 
 [[test]]
@@ -700,8 +704,8 @@ area = "migrations"
 ruby = "test_truncate_tables"
 class = "ActiveRecord::DatabaseTasksTruncateAllTest"
 kind = "def"
-status = "deferred(database-tasks)"
-decision = "D61"
+status = "port"
+decision = "D129"
 tags = ["was:na(R14)"]
 
 [[test]]
@@ -799,8 +803,8 @@ area = "migrations"
 ruby = "test_target_version_returns_nil_if_version_does_not_exist"
 class = "ActiveRecord::DatabaseTaskTargetVersionTest"
 kind = "def"
-status = "deferred(database-tasks)"
-decision = "D61"
+status = "port"
+decision = "D129"
 tags = ["was:na(R14)"]
 
 [[test]]
@@ -810,8 +814,8 @@ area = "migrations"
 ruby = "test_target_version_returns_nil_if_version_is_empty"
 class = "ActiveRecord::DatabaseTaskTargetVersionTest"
 kind = "def"
-status = "deferred(database-tasks)"
-decision = "D61"
+status = "port"
+decision = "D129"
 tags = ["was:na(R14)"]
 
 [[test]]
@@ -821,8 +825,8 @@ area = "migrations"
 ruby = "test_target_version_returns_converted_to_integer_env_version_if_version_exists"
 class = "ActiveRecord::DatabaseTaskTargetVersionTest"
 kind = "def"
-status = "deferred(database-tasks)"
-decision = "D61"
+status = "port"
+decision = "D129"
 tags = ["was:na(R14)"]
 
 [[test]]
@@ -832,8 +836,8 @@ area = "migrations"
 ruby = "test_check_target_version_does_not_raise_error_on_empty_version"
 class = "ActiveRecord::DatabaseTaskCheckTargetVersionTest"
 kind = "def"
-status = "deferred(database-tasks)"
-decision = "D61"
+status = "port"
+decision = "D129"
 tags = ["was:na(R14)"]
 
 [[test]]
@@ -843,8 +847,8 @@ area = "migrations"
 ruby = "test_check_target_version_does_not_raise_error_if_version_is_not_set"
 class = "ActiveRecord::DatabaseTaskCheckTargetVersionTest"
 kind = "def"
-status = "deferred(database-tasks)"
-decision = "D61"
+status = "port"
+decision = "D129"
 tags = ["was:na(R14)"]
 
 [[test]]
@@ -854,8 +858,8 @@ area = "migrations"
 ruby = "test_check_target_version_raises_error_on_invalid_version_format"
 class = "ActiveRecord::DatabaseTaskCheckTargetVersionTest"
 kind = "def"
-status = "deferred(database-tasks)"
-decision = "D61"
+status = "port"
+decision = "D129"
 tags = ["was:na(R14)"]
 
 [[test]]
@@ -865,8 +869,8 @@ area = "migrations"
 ruby = "test_check_target_version_does_not_raise_error_on_valid_version_format"
 class = "ActiveRecord::DatabaseTaskCheckTargetVersionTest"
 kind = "def"
-status = "deferred(database-tasks)"
-decision = "D61"
+status = "port"
+decision = "D129"
 tags = ["was:na(R14)"]
 
 [[test]]
@@ -906,7 +910,8 @@ area = "migrations"
 ruby = "test_check_dump_filename_defaults"
 class = "ActiveRecord::DatabaseTasksCheckSchemaFileMethods"
 kind = "def"
-status = "deferred(schema-dump)"
+status = "port"
+decision = "D129"
 tags = ["spec-gap:12.24"]
 
 [[test]]
@@ -916,7 +921,8 @@ area = "migrations"
 ruby = "test_check_dump_filename_with_schema_env"
 class = "ActiveRecord::DatabaseTasksCheckSchemaFileMethods"
 kind = "def"
-status = "deferred(schema-dump)"
+status = "port"
+decision = "D129"
 tags = ["spec-gap:12.24"]
 
 [[test]]
@@ -926,7 +932,8 @@ area = "migrations"
 ruby = "test_check_dump_filename_for_#{fmt}_format"
 class = "ActiveRecord::DatabaseTasksCheckSchemaFileMethods"
 kind = "define_method"
-status = "deferred(schema-dump)"
+status = "port"
+decision = "D129"
 tags = ["spec-gap:12.24"]
 
 [[test]]
@@ -936,7 +943,8 @@ area = "migrations"
 ruby = "test_check_dump_filename_defaults_for_non_primary_databases"
 class = "ActiveRecord::DatabaseTasksCheckSchemaFileMethods"
 kind = "def"
-status = "deferred(schema-dump)"
+status = "port"
+decision = "D129"
 tags = ["spec-gap:12.24"]
 
 [[test]]
@@ -946,7 +954,8 @@ area = "migrations"
 ruby = "test_setting_schema_dump_to_nil"
 class = "ActiveRecord::DatabaseTasksCheckSchemaFileMethods"
 kind = "def"
-status = "deferred(schema-dump)"
+status = "port"
+decision = "D129"
 tags = ["spec-gap:12.24"]
 
 [[test]]
@@ -956,7 +965,8 @@ area = "migrations"
 ruby = "test_check_dump_filename_with_schema_env_with_non_primary_databases"
 class = "ActiveRecord::DatabaseTasksCheckSchemaFileMethods"
 kind = "def"
-status = "deferred(schema-dump)"
+status = "port"
+decision = "D129"
 tags = ["spec-gap:12.24"]
 
 [[test]]
@@ -966,5 +976,6 @@ area = "migrations"
 ruby = "test_check_dump_filename_for_#{fmt}_format_with_non_primary_databases"
 class = "ActiveRecord::DatabaseTasksCheckSchemaFileMethods"
 kind = "define_method"
-status = "deferred(schema-dump)"
+status = "port"
+decision = "D129"
 tags = ["spec-gap:12.24"]

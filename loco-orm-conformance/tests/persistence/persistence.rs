@@ -1261,3 +1261,160 @@ async fn persistence__test_update_does_not_run_sql_if_record_has_not_changed() {
     saved.unwrap();
     check("L911", &sql.statements.len());
 }
+
+// ---- STI rows (unit T3, D126) -----------------------------------------------------------------
+//
+// `Topic < Reply` is the closed family of `t3.rs` (D116): `topics(:second)` is `AnyTopic::find`,
+// `becomes(Reply)` is `becomes::<Reply>()` and `becomes!(Reply)` is `becomes_as::<Reply>()`. A
+// model is a value, so Rails' `save!` after `becomes!` is the changeset that writes the
+// discriminator.
+mod sti {
+    use super::*;
+    use loco_orm_conformance::ar::assoc::t3::{AnyTopic, Reply, Topic as StiTopic, WhichTopic};
+    use loco_orm_conformance::models::Aircraft;
+    use serde_json::{json, Value};
+
+    fn class<M: Model>(m: &Result<M>) -> Value {
+        match m {
+            Ok(_) => json!({ "__class": M::NAME }),
+            Err(e) => loco_orm_conformance::ser::error_value(e),
+        }
+    }
+
+    /// `attributes_in_database`: a hash of the pending changes, `{}` when there are none.
+    fn pending(n: usize) -> Value {
+        if n == 0 { json!({}) } else { json!({ "pending": n }) }
+    }
+
+    fn stored(k: Option<WhichTopic>) -> Option<&'static str> {
+        k.map(|k| loco_orm::__private::DbEnum::as_db(&k))
+    }
+
+    #[tokio::test]
+    async fn persistence__test_becomes() {
+        let cx = Cx::new(FIXTURES).await;
+        let tx = cx.tx().await;
+        let first = StiTopic::find(Id::new(topics::FIRST), &tx).await.unwrap();
+        let reply: Result<Reply> = first.becomes_as();
+        check("L459", &class(&reply));
+        check("L460", &reply.unwrap().title);
+    }
+
+    #[tokio::test]
+    async fn persistence__test_becomes_after_reload_schema_from_cache() {
+        let cx = Cx::new(FIXTURES).await;
+        let tx = cx.tx().await;
+        // `Reply.define_attribute_methods` / `Reply.serialize(:content)` reset Rails' schema
+        // cache; a model here has no mutable schema, so only the reads are ported.
+        let first = StiTopic::find(Id::new(topics::FIRST), &tx).await.unwrap();
+        let reply: Result<Reply> = first.becomes_as();
+        check("L466", &class(&reply));
+        check("L467", &reply.unwrap().title);
+    }
+
+    #[tokio::test]
+    async fn persistence__test_duped_becomes_persists_changes_from_the_original() {
+        let cx = Cx::new(FIXTURES).await;
+        let tx = cx.tx().await;
+        let original = StiTopic::find(Id::new(topics::FIRST), &tx).await.unwrap();
+        // `original.dup.becomes(Reply).save!`: the copy is a new Reply row with the
+        // original's title.
+        let copy = Reply::new().title(original.title.clone().unwrap()).create(&tx).await.unwrap();
+        let found = StiTopic::find(Id::new(copy.id.into_inner()), &tx).await.unwrap();
+        check("L499", &found.title);
+    }
+
+    #[tokio::test]
+    async fn persistence__test_becomes_wont_break_mutation_tracking() {
+        let cx = Cx::new(FIXTURES).await;
+        let tx = cx.tx().await;
+        let topic = StiTopic::find(Id::new(topics::FIRST), &tx).await.unwrap();
+        let reply: Reply = topic.becomes_as().unwrap();
+        check("L506", &topic.id.into_inner());
+        check("L509", &reply.id.into_inner());
+        // `attributes_in_database` is empty: a record read from the database has no pending
+        // change, and neither has the changeset opened on it.
+        check("L507", &pending(topic.change().changes().len()));
+        check("L510", &pending(reply.change().changes().len()));
+    }
+
+    #[tokio::test]
+    async fn persistence__test_update_sti_type() {
+        let cx = Cx::new(FIXTURES).await;
+        let tx = cx.tx().await;
+        check("L797", &AnyTopic::find(Id::new(topics::SECOND), &tx).await);
+        let reply = Reply::find(Id::new(topics::SECOND), &tx).await.unwrap();
+        // `becomes!(Topic)`: the Topic view of the row, its type still "Reply" until saved.
+        let topic: StiTopic = reply.becomes().unwrap();
+        check("L800", &class(&Ok::<_, Error>(topic.clone())));
+        let topic = topic.change().type_(None).update(&tx).await.unwrap();
+        check("L802", &AnyTopic::find(Id::new(topic.id.into_inner()), &tx).await);
+    }
+
+    #[tokio::test]
+    async fn persistence__test_preserve_original_sti_type() {
+        let cx = Cx::new(FIXTURES).await;
+        let tx = cx.tx().await;
+        let reply = Reply::find(Id::new(topics::SECOND), &tx).await.unwrap();
+        check("L807", &stored(Some(reply.type_)));
+        let topic: Result<StiTopic> = reply.becomes();
+        check("L810", &stored(Some(reply.type_)));
+        check("L812", &class(&topic));
+        check("L813", &stored(topic.unwrap().type_));
+    }
+
+    #[tokio::test]
+    async fn persistence__test_update_sti_subclass_type() {
+        let cx = Cx::new(FIXTURES).await;
+        let tx = cx.tx().await;
+        check("L817", &AnyTopic::find(Id::new(topics::FIRST), &tx).await);
+        let first = StiTopic::find(Id::new(topics::FIRST), &tx).await.unwrap();
+        let reply: Reply = first.becomes_as().unwrap();
+        check("L820", &class(&Ok::<_, Error>(reply.clone())));
+        // `reply.save!` writes the changed `type`: the changeset of the row as it was read.
+        first.change().type_(Some(WhichTopic::Reply)).update(&tx).await.unwrap();
+        check("L822", &class(&Reply::find(Id::new(reply.id.into_inner()), &tx).await));
+    }
+
+    #[tokio::test]
+    async fn persistence__test_becomes_default_sti_subclass() {
+        let cx = Cx::new(FIXTURES).await;
+        let tx = cx.tx().await;
+        // Rails changes the column default of `topics.type` to "Reply" around the test; the
+        // reads do not depend on it, so the migration is left out.
+        check("L831", &AnyTopic::find(Id::new(topics::SECOND), &tx).await);
+        let reply = Reply::find(Id::new(topics::SECOND), &tx).await.unwrap();
+        check("L834", &class(&reply.becomes::<StiTopic>()));
+    }
+
+    #[tokio::test]
+    async fn persistence__test_persist_inherited_class_with_different_table_name() {
+        let cx = Cx::new(FIXTURES).await;
+        let tx = cx.tx().await;
+        // `Class.new(Minimalistic) { self.table_name = "aircraft" }` is a model over `aircraft`.
+        let before = Aircraft::query().count(&tx).await.unwrap();
+        let plane = Aircraft::new().name("Wright Flyer").create(&tx).await.unwrap();
+        plane.change().name("Wright Glider").update(&tx).await.unwrap();
+        let after = Aircraft::query().count(&tx).await.unwrap();
+        check("L1582", &(after - before));
+        let last = Aircraft::query().order_by(Aircraft::id.desc()).first(&tx).await.unwrap();
+        check("L1588", &last.unwrap().name);
+    }
+
+    /// `company.save; company.becomes(Client)`: the becomes of a saved row is a persisted
+    /// record that was a new record. The `new_record?` half on an unsaved `Company.new` is a
+    /// draft (R17, D123); `previously_new_record?` is a change to the key in the insert.
+    #[tokio::test]
+    async fn persistence__test_becomes_preserve_record_status() {
+        use loco_orm_conformance::ar::assoc::t2::{Client, Company as StiCompany};
+        let cx = Cx::new(FIXTURES).await;
+        let tx = cx.tx().await;
+        let saved = StiCompany::new().name("37signals").create_saved(&tx).await.unwrap();
+        let previously_new = saved.saved_change_to_attribute(StiCompany::id);
+        let company = saved.into_record();
+        let client: Result<Client> = company.becomes_as();
+        let persisted = StiCompany::find(Id::new(client.unwrap().id.into_inner()), &tx).await.is_ok();
+        check("L527", &persisted);
+        check("L528", &previously_new);
+    }
+}

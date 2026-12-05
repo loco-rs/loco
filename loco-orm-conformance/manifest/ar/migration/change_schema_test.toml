@@ -217,8 +217,8 @@ area = "migrations"
 ruby = "test_add_column_with_datetime_in_timestamptz_mode"
 class = "ActiveRecord::Migration::ChangeSchemaTest"
 kind = "def"
-status = "deferred(schema-reflection)"
-tags = ["t1e:was:port"]
+status = "port"
+tags = ["t1e:was:port", "s2:was:deferred(schema-reflection)"]
 dialects = ["postgres"]
 
 [[test]]
@@ -267,9 +267,9 @@ area = "migrations"
 ruby = "test_column_exists"
 class = "ActiveRecord::Migration::ChangeSchemaTest"
 kind = "def"
-status = "deferred(schema-reflection)"
+status = "port"
 decision = "D61"
-tags = ["was:na(R10)"]
+tags = ["was:na(R10)", "s2:was:deferred(schema-reflection)"]
 
 [[test]]
 id = "migration__change_schema__test_column_exists_with_type"
@@ -278,9 +278,9 @@ area = "migrations"
 ruby = "test_column_exists_with_type"
 class = "ActiveRecord::Migration::ChangeSchemaTest"
 kind = "def"
-status = "deferred(schema-reflection)"
+status = "port"
 decision = "D61"
-tags = ["was:na(R10)"]
+tags = ["was:na(R10)", "s2:was:deferred(schema-reflection)"]
 
 [[test]]
 id = "migration__change_schema__test_column_exists_with_definition"
@@ -289,9 +289,9 @@ area = "migrations"
 ruby = "test_column_exists_with_definition"
 class = "ActiveRecord::Migration::ChangeSchemaTest"
 kind = "def"
-status = "deferred(schema-reflection)"
+status = "port"
 decision = "D61"
-tags = ["was:na(R10)"]
+tags = ["was:na(R10)", "s2:was:deferred(schema-reflection)"]
 
 [[test]]
 id = "migration__change_schema__test_column_exists_on_table_with_no_options_parameter_supplied"
@@ -300,9 +300,9 @@ area = "migrations"
 ruby = "test_column_exists_on_table_with_no_options_parameter_supplied"
 class = "ActiveRecord::Migration::ChangeSchemaTest"
 kind = "def"
-status = "deferred(schema-reflection)"
+status = "port"
 decision = "D61"
-tags = ["was:na(R10)"]
+tags = ["was:na(R10)", "s2:was:deferred(schema-reflection)"]
 
 [[test]]
 id = "migration__change_schema__test_drop_table_if_exists"
