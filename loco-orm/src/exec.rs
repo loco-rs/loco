@@ -156,6 +156,12 @@ pub(crate) mod sealed {
     pub trait Sealed {}
 }
 
+/// An owned handle to the pool behind `db` when statements can run on it in the background
+/// (`load_async`): a pool that can open more than one connection at a time.
+pub(crate) fn background_pool(db: &impl Executor) -> Option<impl Executor + Clone + 'static> {
+    db.__pool().filter(|pool| pool.supports_concurrent_connections()).cloned()
+}
+
 /// Something statements can be run on. Sealed.
 pub trait Executor: sealed::Sealed + Send + Sync {
     /// The dialect.

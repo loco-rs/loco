@@ -133,11 +133,6 @@ impl<T: Send + 'static> Loading<'_, Vec<T>> {
     }
 }
 
-/// The pool to run on in the background, when `db` is one that can.
-fn background(db: &impl Executor) -> Option<crate::Db> {
-    db.__pool().filter(|pool| pool.supports_concurrent_connections()).cloned()
-}
-
 impl<M: Model, S, L> Query<M, S, L> {
     /// Start loading the rows in the background (Rails `load_async`); read them with
     /// [`Loading::get`]. See the [module](self) for how this maps to Rails' promise.
@@ -147,7 +142,7 @@ impl<M: Model, S, L> Query<M, S, L> {
         L::Output: Send + 'static,
         Self: Send + 'static,
     {
-        match background(db) {
+        match crate::exec::background_pool(db) {
             Some(pool) => Loading {
                 state: State::Running(tokio::spawn(async move { self.all(&pool).await })),
                 foreground: false,
@@ -176,7 +171,7 @@ impl<M: Model, S, L> Query<M, S, L> {
     where
         Self: Send + 'static,
     {
-        match background(db) {
+        match crate::exec::background_pool(db) {
             Some(pool) => Loading {
                 state: State::Running(tokio::spawn(async move { self.count(&pool).await })),
                 foreground: false,
@@ -193,7 +188,7 @@ impl<M: Model, S, L> Query<M, S, L> {
     where
         Self: Send + 'static,
     {
-        match background(db) {
+        match crate::exec::background_pool(db) {
             Some(pool) => Loading {
                 state: State::Running(tokio::spawn(async move { self.exists(&pool).await })),
                 foreground: false,
