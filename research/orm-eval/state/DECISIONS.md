@@ -66,6 +66,7 @@ Numbered decisions with rationale. Seeded from PLAN.md §0 and §0A; every API c
 | D60 | Basis for na(R17) rows that are not HABTM: the divergence must be listed in SPEC §12 (a numbered row) or marked "not provided" in the SPEC §11 verb table. Such a row cites `decision = "D60"` plus a tag `spec:12.<n>` or `spec:11:<verb>`. A Rails feature the SPEC is silent on is never R17; it is `deferred(<feature>)`, or `port` if the SPEC can already express it. D53 is not a valid R17 basis; T1 used it as a placeholder on 366 rows, which the T1c pass re-judges. |
 | D106 | oracle_lint.py lints the checkout it lives in (was hard-wired to the main checkout); see ## D106 |
 | D110 | inverse_of: declared, compile-checked, fills one-row inverse slots; rows about one shared Ruby object, unsaved builds or in-memory reassignment are na(R17); see ## D110 |
+| D112 | Unit J1: `join_model_test.toml` ported (57 `port` rows on `src/ar/assoc/j1.rs`; 12 are named gaps); no loco-orm change | The polymorphic through models over F1/H1/S1 fixtures were all expressible; the rest need gaps recorded in GAPS-PP. |
 | D113 | handoff: Rails oracle path is $ORM_EXT/rails-8.1.4.1 (default /home/user/orm-ext); bootstrap.sh clones v8.1.4.1; manifest.py and guide_cov.py read it; coord assets live in research/orm-eval/coord/ |
 | D114 | Unit A2: typed autosave graphs (`Graph`, `Destroy`, relation `autosave`/`validate`); 43 autosave rows ported, 40 re-triaged | see ## D114 |
 
@@ -764,6 +765,17 @@ Rulings (D61, D66, D87, D93, D94):
 7. habtm writers belong to H1; `join_model_test` rows are left to H1.
 8. Rows needing in-memory state are not ported: `loaded?`, `build` without save on an unsaved owner, autosave, STI `type`, composite keys, `destroyed_ids` callbacks and exact query counts.
 9. Rows whose only recorded keys are `assert_difference` / `assert_queries_count` stay deferred: with no checkable key they cannot fail under ORACLE_PERTURB.
+
+## D112 — Unit J1: join_model ports
+
+J1 finished the parked `join_model_test.toml` port (`tests/associations/associations__join_model.rs`, models in `src/ar/assoc/j1.rs`): 57 `port` rows, 7 `compile-fail`, the rest `deferred(..)` or `na(..)` as triaged. All 57 pass on SQLite and PostgreSQL; 45 fail under `ORACLE_PERTURB=1`, the other 12 are `known_gap` early returns. No loco-orm change.
+
+Rulings (D93):
+1. Same mapping as D107/D108: `size`/`reload.size` is `related(..).count`, `refute_predicate loaded?` is "building the relation sends no statement", `assert_no_queries` on an eager-loaded accessor is `capture(accessor)` with 0 statements, polymorphic joins are created through the plain join-model type.
+2. An `assert_includes` on an unloaded relation records the relation's SQL, not rows; where another assertion in the test carries a key, membership is asserted by `exists` without one. A test whose only key is that probe (`test_has_many`) is a gap, `exists-probe-alias` (Rails `SELECT 1 AS "one" ..` against loco-orm's `SELECT 1 ..`; no closed equivalence).
+3. `attributes["tag_id"]` of a Tag (a column the model does not have) is read from the model's serialised attributes, so the nil is computed, not written.
+4. New gaps (GAPS-PP): `keyless-insert-returning` (a keyless create sends `RETURNING`, Rails does not), `exists-probe-alias`, `oracle-sequence-id` (PostgreSQL recording of a new author id taken after earlier inserts; gated on PostgreSQL only). `integer-enum` (Comment `label`), `morph-to-optional`, `relation-primary-key`, `counter-cache-morph`, `collection-proxy`, `partial-select` and `raw-sql-fragment` are existing slugs.
+5. Manifest statuses are unchanged: a ported row with a `known_gap` stays `port` (the KPIs count it as not passing).
 
 ## D114 — Unit A2: autosave
 

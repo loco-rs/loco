@@ -382,6 +382,7 @@ pub mod assoc {
     pub mod d1;
     /// Unit R1: the relation-merge models (`src/ar/assoc/r1.rs`).
     pub mod r1;
+    pub mod j1;
 
     /// `Company` with the associations of `Firm` / `DependentFirm` (`company.rb`).
     ///
