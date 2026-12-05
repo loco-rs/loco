@@ -85,6 +85,7 @@ Numbered decisions with rationale. Seeded from PLAN.md §0 and §0A; every API c
 | D123 | Unit Y1: dirty tracking is the changeset's (`changes`, `will_save_change_to`, `restore`, `update_saved`/`create_saved` -> `Saved`), and `Query::create_with` / `create` / `first_or_create` start rows from the query's equality conditions. | A record is a value, so dirty state cannot live on it; Rails' `new` draft is R17. |
 
 | D116 | Single-table inheritance is typed: a `#[db_enum]` of class names, one model per subtype over the base table (`sti(column, kinds)`), a closed `#[sti_enum]` family, `becomes` / `becomes_as`. | Owner override of the §1.1 exclusion (D61); no strings, no `dyn Any`, an unknown discriminator is `Error::Decode`. |
+| D132 | Harness hang fix: `Cx::drop` hands the process-wide test permit back through a drop guard, so a panic in `oracle::end` (e.g. a `known_gap` test that made no check) can no longer leak it; the test-lock wait and `Cx::tx`'s BEGIN time out after 60 s with a clear panic. | A leaked `SERIAL` permit made the next test wait forever at 0% CPU (verify 34, 3.5 h); a timeout turns any future leak into a failure. Test-harness only. |
 
 ## D61 — Absent is a gap, not an exclusion (supersedes D60; reopens D47 and SPEC §11/§12 exclusions)
 
@@ -896,3 +897,12 @@ Rulings (D61, D87, D93):
 
 ## D125 — inheritance_test traces and SubclassNotFound mapping
 Unit T2 (D116) recorded Rails traces for `inheritance_test.rb` on SQLite and Postgres with the pinned oracle, added them to `oracle/TRACES.sha256` and `inscope.tsv`, and mapped `ActiveRecord::SubclassNotFound` to `Error::Decode` in `oracle/mappings.toml`. The checksums verify. Scope grows by 74 rows (KPI 2 denominator), which D61 wants: STI is built, so its tests count.
+
+## D132 — Test-harness hang after a failed test
+Verify 34 hung for 3.5 hours: `associations` printed `test_create ... FAILED` and then `test_create_association ...` and sat at 0% CPU with no Postgres connection open.
+
+Cause: `Cx::drop` (loco-orm-conformance/src/db.rs) ran `oracle::end()` and only then `SERIAL.add_permits(1)`. `oracle::end()` panics when a test made no oracle call and is not already panicking, which is what a `known_gap` early return produces (`test_create` on Postgres). That panic skipped `add_permits`, so the one permit of the process-wide `SERIAL` semaphore was never returned and the next test waited on `SERIAL.acquire()` forever. No pool, connection, runtime or loco-orm driver was involved (hence no sockets).
+
+Fix: `Cx::drop` creates the `Release` guard first, so the permit goes back on every path, including a panic in `oracle::end` or `drop_private`. As a safety net the `SERIAL` wait in `Cx::open_with` and the BEGIN in `Cx::tx` are wrapped in a 60 s `tokio::time::timeout` that panics with a message naming the cause; tokio's `time` feature is enabled for the crate.
+
+Evidence: before, `--test associations -- --test-threads=1 has_one_associations__test_create` on Postgres hung after `test_create ... FAILED`; after, the 7 following tests pass. With a temporary assertion failure after `cx.tx().await` in `test_create`, the following 7 tests pass on SQLite and on Postgres (temporary panic removed).
