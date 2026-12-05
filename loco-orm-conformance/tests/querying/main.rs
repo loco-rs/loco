@@ -5,6 +5,8 @@
 //! (`tests/querying/<module>.rs`) when porting its first test.
 #![allow(non_snake_case)]
 
+mod s2_gaps;
+
 /// `annotate_test.rb`: 2 manifest rows, 0 `port`.
 mod annotate {}
 /// `asynchronous_queries_test.rb`: 11 manifest rows, 0 `port`.

@@ -656,9 +656,9 @@ area = "querying"
 ruby = "test_scoped_are_lazy_loaded_if_table_still_does_not_exist"
 class = "NamedScopingTest"
 kind = "def"
-status = "deferred(schema-reflection)"
+status = "port"
 decision = "D61"
-tags = ["was:na(R10)"]
+tags = ["was:na(R10)", "s2:was:deferred(schema-reflection)"]
 
 [[test]]
 id = "scoping__named_scoping__test_eager_default_scope_relations_are_remove"

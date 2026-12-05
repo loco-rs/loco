@@ -16,6 +16,7 @@ use crate::types::{Bind, Element, LogicalType};
 
 pub mod ddl;
 pub mod reflect;
+pub mod reflect_table;
 
 const fn unsupported(feature: &'static str, dialect: Dialect) -> Error {
     Error::Unsupported { feature, dialect }

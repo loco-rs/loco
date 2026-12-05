@@ -25,6 +25,7 @@ mod recorded;
 mod recorder;
 mod runner;
 mod schema;
+pub mod reflect;
 
 use std::sync::Arc;
 

@@ -5,12 +5,14 @@
 //! (`tests/persistence/<module>.rs`) when porting its first test.
 #![allow(non_snake_case)]
 
+mod s2_gaps;
+
 /// `clone_test.rb`: 4 manifest rows, 0 `port`.
 mod clone {}
 /// `custom_locking_test.rb`: 1 manifest rows, 0 `port`.
 mod custom_locking {}
 /// `defaults_test.rb`: 25 manifest rows, 2 `port`.
-mod defaults {}
+mod defaults;
 /// `dirty_test.rb`: 62 manifest rows, 4 `port`.
 mod dirty;
 /// `dup_test.rb`: 19 manifest rows, 0 `port`.
@@ -28,7 +30,7 @@ mod persistence;
 /// `persistence/reload_association_cache_test.rb`: 1 manifest rows, 0 `port`.
 mod persistence__reload_association_cache {}
 /// `primary_keys_test.rb`: 61 manifest rows, 23 `port`.
-mod primary_keys {}
+mod primary_keys;
 /// `readonly_test.rb`: 14 manifest rows, 0 `port`.
 mod readonly {}
 /// `secure_token_test.rb`: 9 manifest rows, 0 `port`.

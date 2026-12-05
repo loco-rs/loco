@@ -1311,6 +1311,7 @@ impl TableBuilder {
                     sql: sql.clone(),
                     if_exists: false,
                     undo: false,
+                    validate: true,
                 }),
                 TableItem::Timestamps(i) => {
                     def.columns
@@ -1396,7 +1397,7 @@ impl TableBuilder {
                 TableItem::RemoveForeignKey(i) => {
                     fk_op(self.foreign_keys[*i].finish(errors), false)
                 }
-                TableItem::RemoveCheck(name, sql) => check_op(table, name, sql, false, false),
+                TableItem::RemoveCheck(name, sql) => check_op(table, name, sql, false, false, true),
                 TableItem::Column(i) => {
                     let (column, index) = self.columns[*i].finish(table, errors);
                     add_column_op(table, column, index)
@@ -1409,7 +1410,7 @@ impl TableBuilder {
                 TableItem::Index(i) => index_op(self.indexes[*i].finish(errors), true),
                 TableItem::RemoveIndex(i) => index_op(self.indexes[*i].finish(errors), false),
                 TableItem::ForeignKey(i) => fk_op(self.foreign_keys[*i].finish(errors), true),
-                TableItem::Check(name, sql) => check_op(table, name, sql, true, false),
+                TableItem::Check(name, sql) => check_op(table, name, sql, true, false, true),
                 TableItem::Remove(name) => remove_column_op(table, name),
                 TableItem::Rename(from, to) => rename_column_op(table, from, to),
                 TableItem::Change(i) => self.changes[*i].op(errors),
@@ -1571,12 +1572,13 @@ fn fk_op(def: ForeignKeyDef, add: bool) -> Op {
     Op::new(this.0, target, this.1, Some(inverse))
 }
 
-fn check_op(table: &str, name: &str, sql: &str, add: bool, if_exists: bool) -> Op {
+fn check_op(table: &str, name: &str, sql: &str, add: bool, if_exists: bool, validate: bool) -> Op {
     let check = CheckDef {
         name: check_name(table, name),
         sql: sql.to_owned(),
         if_exists,
         undo: false,
+        validate,
     };
     let target = format!("{table}.{}", check.name);
     let added = (
@@ -1610,6 +1612,23 @@ fn check_op(table: &str, name: &str, sql: &str, add: bool, if_exists: bool) -> O
         (removed, added)
     };
     Op::new(this.0, target, this.1, Some(inverse))
+}
+
+fn validate_check_op(table: &str, name: &str) -> Op {
+    let name = check_name(table, name);
+    let target = format!("{table}.{name}");
+    Op::new(
+        RecordedOp::ValidateCheck {
+            table: table.to_owned(),
+            name: name.clone(),
+        },
+        target,
+        vec![DdlOp::ValidateCheck {
+            table: table.to_owned(),
+            name,
+        }],
+        None,
+    )
 }
 
 fn rename_column_op(table: &str, from: &str, to: &str) -> Op {
@@ -2130,19 +2149,33 @@ impl Schema {
 
     /// A named check (`ck_<table>_<name>`); inverse `remove_check`.
     pub fn add_check(&mut self, table: &str, name: &str, sql: &str) {
-        self.push(check_op(table, name, sql, true, false));
+        self.push(check_op(table, name, sql, true, false, true));
+    }
+
+    /// `add_check` with `validate: false`: PostgreSQL adds it `NOT VALID` (existing rows
+    /// are not checked until `validate_check`); SQLite has no such thing and adds it
+    /// validated. Inverse `remove_check`.
+    pub fn add_check_not_valid(&mut self, table: &str, name: &str, sql: &str) {
+        self.push(check_op(table, name, sql, true, false, false));
+    }
+
+    /// Rails' `validate_check_constraint`: validate a check added `NOT VALID`
+    /// (PostgreSQL). A check the table does not have is `Error::Configuration`; it has no
+    /// inverse.
+    pub fn validate_check(&mut self, table: &str, name: &str) {
+        self.push(validate_check_op(table, name));
     }
 
     /// Remove a named check (give its SQL); inverse `add_check`. One the table does
     /// not have is `Error::Configuration`.
     pub fn remove_check(&mut self, table: &str, name: &str, sql: &str) {
-        self.push(check_op(table, name, sql, false, false));
+        self.push(check_op(table, name, sql, false, false, true));
     }
 
     /// `remove_check`, or nothing when the table has no such check (Rails
     /// `if_exists: true`).
     pub fn remove_check_if_exists(&mut self, table: &str, name: &str, sql: &str) {
-        self.push(check_op(table, name, sql, false, true));
+        self.push(check_op(table, name, sql, false, true, true));
     }
 
     /// A PostgreSQL enum type (nothing on SQLite); inverse `drop_enum`.
@@ -2465,6 +2498,10 @@ pub(super) fn validate(step: &DdlOp, limit: usize, errors: &mut Vec<String>) {
         DdlOp::AddCheck { table, check } | DdlOp::RemoveCheck { table, check } => {
             check_ident(table, errors);
             check_ident(&check.name, errors);
+        }
+        DdlOp::ValidateCheck { table, name } => {
+            check_ident(table, errors);
+            check_ident(name, errors);
         }
         DdlOp::Execute(_) => {}
     }

@@ -2748,6 +2748,10 @@ on a remote host alone with Rails' warning. `Migrator::verbose(true)` collects t
 
 ---
 
+### 10.7 Schema reflection
+
+`db.schema()` (trait `Reflect`, implemented for every `Executor`) reads the live catalog as typed values (D120): `tables`, `views`, `table_exists`, `view_exists`, `data_source_exists`, `columns` / `column` / `column_exists` (`DbColumn`: `ty`, `sql_type`, `null`, `default` as `Literal` or `Expression`, `limit`, `precision`, `scale`, `primary_key`, `auto_increment`, `comment`), `primary_key` (key order), `indexes` / `index_named` / `index_exists`, `foreign_keys` / `foreign_key_exists*`, `check_constraints` (`validated`) and `unique_constraints` (PostgreSQL; `deferrable`, `initially_deferred`, `nulls_not_distinct`). `foreign_key_name_exists` and `check_constraint_name_exists` answer a name question with a `bool`; `index_named` returns the `DbIndex`. `table_exists`, `column` and `index_exists` run one targeted catalog query each. The catalog SQL is `render::reflect`, the rows come back through the executor. It never defines a model; table and column names are strings.
+
 ## 11. The verb table
 
 Closed list. A public method not in this table is a bug in the implementation or in
@@ -2877,7 +2881,8 @@ Eloquent (and the Rust framework modelled on it, `research/orm-eval/laravel/REPO
 | `add_column`, `remove_column`, `rename_column`, `change_column`, `change_column_null`, `change_column_default` | `add_column`, `remove_column`, `rename_column`, `change_column`, `change_null`, `change_default` |
 | `add_index`, `remove_index` | same |
 | `add_reference`, `remove_reference`, `add_foreign_key`, `remove_foreign_key` | same; `polymorphic: true` is `add_morph` / `remove_morph` |
-| `add_check_constraint`, `remove_check_constraint` | `add_check`, `remove_check` |
+| `add_check_constraint` (`validate: false`), `remove_check_constraint`, `validate_check_constraint` | `add_check` (`add_check_not_valid`), `remove_check`, `validate_check` (PostgreSQL) |
+| `columns`, `column_exists?`, `table_exists?`, `view_exists?`, `data_source_exists?`, `data_sources`, `primary_keys`, `indexes`, `index_exists?`, `index_name_exists?`, `foreign_keys`, `foreign_key_exists?`, `check_constraints`, `check_constraint_exists?`, `unique_constraints` | `db.schema()` (§10.7): `columns` / `column` / `column_exists`, `table_exists`, `view_exists`, `data_source_exists`, `data_sources`, `primary_key`, `indexes` / `index_named`, `index_exists`, `index_name_exists`, `foreign_keys`, `foreign_key_exists` / `foreign_key_exists_on` / `foreign_key_name_exists`, `check_constraints`, `check_constraint_name_exists`, `unique_constraints`; typed forms `columns_of::<M>()`, `column_of(M::col)` and friends |
 | `create_enum`, `drop_enum`, `add_enum_value` | same |
 | `execute`, `reversible`, `up_only`, `revert`, `revert SomeMigration` | `execute`, `execute_with_down`, `reversible`, `up_only`, `revert`, `revert_migration(&SomeMigration)` |
 | `db:migrate`, `db:rollback`, `db:migrate:status`, `db:migrate:redo`, `db:reset` | `Migrator::up`, `down`, `status`, `redo`, `reset` |

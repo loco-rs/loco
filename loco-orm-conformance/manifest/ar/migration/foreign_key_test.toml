@@ -220,9 +220,9 @@ area = "migrations"
 ruby = "test_foreign_key_exists"
 class = "ActiveRecord::Migration::ForeignKeyTest"
 kind = "def"
-status = "deferred(schema-reflection)"
+status = "port"
 decision = "D61"
-tags = ["was:na(R10)"]
+tags = ["was:na(R10)", "s2:was:deferred(schema-reflection)"]
 
 [[test]]
 id = "migration__foreign_key__test_foreign_key_exists_referencing_table_having_keyword_as_name"
@@ -231,9 +231,9 @@ area = "migrations"
 ruby = "test_foreign_key_exists_referencing_table_having_keyword_as_name"
 class = "ActiveRecord::Migration::ForeignKeyTest"
 kind = "def"
-status = "deferred(schema-reflection)"
+status = "port"
 decision = "D61"
-tags = ["was:na(R10)"]
+tags = ["was:na(R10)", "s2:was:deferred(schema-reflection)"]
 
 [[test]]
 id = "migration__foreign_key__test_foreign_key_exists_by_column"
@@ -242,9 +242,9 @@ area = "migrations"
 ruby = "test_foreign_key_exists_by_column"
 class = "ActiveRecord::Migration::ForeignKeyTest"
 kind = "def"
-status = "deferred(schema-reflection)"
+status = "port"
 decision = "D61"
-tags = ["was:na(R10)"]
+tags = ["was:na(R10)", "s2:was:deferred(schema-reflection)"]
 
 [[test]]
 id = "migration__foreign_key__test_foreign_key_exists_by_name"
@@ -253,9 +253,9 @@ area = "migrations"
 ruby = "test_foreign_key_exists_by_name"
 class = "ActiveRecord::Migration::ForeignKeyTest"
 kind = "def"
-status = "deferred(schema-reflection)"
+status = "port"
 decision = "D61"
-tags = ["was:na(R10)"]
+tags = ["was:na(R10)", "s2:was:deferred(schema-reflection)"]
 
 [[test]]
 id = "migration__foreign_key__test_foreign_key_exists_in_change_table"
@@ -264,8 +264,8 @@ area = "migrations"
 ruby = "test_foreign_key_exists_in_change_table"
 class = "ActiveRecord::Migration::ForeignKeyTest"
 kind = "def"
-status = "deferred(schema-reflection)"
-tags = ["g2:was:deferred(change-table)"]
+status = "port"
+tags = ["g2:was:deferred(change-table)", "s2:was:deferred(schema-reflection)"]
 
 [[test]]
 id = "migration__foreign_key__test_remove_constraint"
@@ -751,9 +751,9 @@ area = "migrations"
 ruby = "test_foreign_key_exists"
 class = "ActiveRecord::Migration::CompositeForeignKeyTest"
 kind = "def"
-status = "deferred(schema-reflection)"
+status = "port"
 decision = "D61"
-tags = ["was:na(R10)"]
+tags = ["was:na(R10)", "s2:was:deferred(schema-reflection)"]
 
 [[test]]
 id = "migration__foreign_key__test_foreign_key_exists_by_options"
@@ -762,9 +762,9 @@ area = "migrations"
 ruby = "test_foreign_key_exists_by_options"
 class = "ActiveRecord::Migration::CompositeForeignKeyTest"
 kind = "def"
-status = "deferred(schema-reflection)"
+status = "port"
 decision = "D61"
-tags = ["was:na(R10)"]
+tags = ["was:na(R10)", "s2:was:deferred(schema-reflection)"]
 
 [[test]]
 id = "migration__foreign_key__test_remove_foreign_key"

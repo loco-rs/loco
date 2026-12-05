@@ -5,6 +5,7 @@
 //! (`tests/associations/<module>.rs`) when porting its first test.
 #![allow(non_snake_case)]
 
+
 mod common;
 
 /// `associations_test.rb`: 136 manifest rows, 32 `port`.
@@ -71,5 +72,7 @@ mod habtm_destroy_order {}
 mod nested_attributes;
 /// `reflection_test.rb`: 77 manifest rows, 3 `port`.
 mod reflection;
+/// `reflection_test.rb`, the schema-reflection rows (unit S2, D120).
+mod schema_reflection;
 /// `strict_loading_test.rb`: 57 manifest rows, 6 `port`.
 mod strict_loading;

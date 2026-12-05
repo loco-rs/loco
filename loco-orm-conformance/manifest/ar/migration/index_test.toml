@@ -150,9 +150,9 @@ area = "migrations"
 ruby = "test_index_exists"
 class = "ActiveRecord::Migration::IndexTest"
 kind = "def"
-status = "deferred(schema-reflection)"
+status = "port"
 decision = "D61"
-tags = ["was:na(R10)"]
+tags = ["was:na(R10)", "s2:was:deferred(schema-reflection)"]
 
 [[test]]
 id = "migration__index__test_index_exists_on_multiple_columns"
@@ -161,9 +161,9 @@ area = "migrations"
 ruby = "test_index_exists_on_multiple_columns"
 class = "ActiveRecord::Migration::IndexTest"
 kind = "def"
-status = "deferred(schema-reflection)"
+status = "port"
 decision = "D61"
-tags = ["was:na(R10)"]
+tags = ["was:na(R10)", "s2:was:deferred(schema-reflection)"]
 
 [[test]]
 id = "migration__index__test_index_exists_with_custom_name_checks_columns"
@@ -172,9 +172,9 @@ area = "migrations"
 ruby = "test_index_exists_with_custom_name_checks_columns"
 class = "ActiveRecord::Migration::IndexTest"
 kind = "def"
-status = "deferred(schema-reflection)"
+status = "port"
 decision = "D61"
-tags = ["was:na(R10)"]
+tags = ["was:na(R10)", "s2:was:deferred(schema-reflection)"]
 
 [[test]]
 id = "migration__index__test_valid_index_options"
@@ -192,9 +192,9 @@ area = "migrations"
 ruby = "test_unique_index_exists"
 class = "ActiveRecord::Migration::IndexTest"
 kind = "def"
-status = "deferred(schema-reflection)"
+status = "port"
 decision = "D61"
-tags = ["was:na(R10)"]
+tags = ["was:na(R10)", "s2:was:deferred(schema-reflection)"]
 
 [[test]]
 id = "migration__index__test_named_index_exists"
@@ -203,9 +203,9 @@ area = "migrations"
 ruby = "test_named_index_exists"
 class = "ActiveRecord::Migration::IndexTest"
 kind = "def"
-status = "deferred(schema-reflection)"
+status = "port"
 decision = "D61"
-tags = ["was:na(R10)"]
+tags = ["was:na(R10)", "s2:was:deferred(schema-reflection)"]
 
 [[test]]
 id = "migration__index__test_remove_named_index"

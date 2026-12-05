@@ -99,9 +99,9 @@ area = "migrations"
 ruby = "test_dump_schema_cache"
 class = "ActiveRecord::DatabaseTasksDumpSchemaCacheTest"
 kind = "def"
-status = "deferred(schema-reflection)"
+status = "port"
 decision = "D61"
-tags = ["was:na(R10)"]
+tags = ["was:na(R10)", "s2:was:deferred(schema-reflection)"]
 
 [[test]]
 id = "tasks__database_tasks__test_clear_schema_cache"
@@ -110,9 +110,9 @@ area = "migrations"
 ruby = "test_clear_schema_cache"
 class = "ActiveRecord::DatabaseTasksDumpSchemaCacheTest"
 kind = "def"
-status = "deferred(schema-reflection)"
+status = "port"
 decision = "D61"
-tags = ["was:na(R10)"]
+tags = ["was:na(R10)", "s2:was:deferred(schema-reflection)"]
 
 [[test]]
 id = "tasks__database_tasks__test_cache_dump_default_filename"
@@ -121,9 +121,9 @@ area = "migrations"
 ruby = "test_cache_dump_default_filename"
 class = "ActiveRecord::DatabaseTasksDumpSchemaCacheTest"
 kind = "def"
-status = "deferred(schema-reflection)"
+status = "port"
 decision = "D61"
-tags = ["was:na(R10)"]
+tags = ["was:na(R10)", "s2:was:deferred(schema-reflection)"]
 
 [[test]]
 id = "tasks__database_tasks__test_cache_dump_default_filename_with_custom_db_dir"
@@ -132,9 +132,9 @@ area = "migrations"
 ruby = "test_cache_dump_default_filename_with_custom_db_dir"
 class = "ActiveRecord::DatabaseTasksDumpSchemaCacheTest"
 kind = "def"
-status = "deferred(schema-reflection)"
+status = "port"
 decision = "D61"
-tags = ["was:na(R10)"]
+tags = ["was:na(R10)", "s2:was:deferred(schema-reflection)"]
 
 [[test]]
 id = "tasks__database_tasks__test_cache_dump_alternate_filename"
@@ -143,9 +143,9 @@ area = "migrations"
 ruby = "test_cache_dump_alternate_filename"
 class = "ActiveRecord::DatabaseTasksDumpSchemaCacheTest"
 kind = "def"
-status = "deferred(schema-reflection)"
+status = "port"
 decision = "D61"
-tags = ["was:na(R10)"]
+tags = ["was:na(R10)", "s2:was:deferred(schema-reflection)"]
 
 [[test]]
 id = "tasks__database_tasks__test_cache_dump_filename_with_path_from_db_config"
@@ -154,9 +154,9 @@ area = "migrations"
 ruby = "test_cache_dump_filename_with_path_from_db_config"
 class = "ActiveRecord::DatabaseTasksDumpSchemaCacheTest"
 kind = "def"
-status = "deferred(schema-reflection)"
+status = "port"
 decision = "D61"
-tags = ["was:na(R10)"]
+tags = ["was:na(R10)", "s2:was:deferred(schema-reflection)"]
 
 [[test]]
 id = "tasks__database_tasks__test_cache_dump_filename_with_path_from_the_argument_has_precedence"
@@ -165,9 +165,9 @@ area = "migrations"
 ruby = "test_cache_dump_filename_with_path_from_the_argument_has_precedence"
 class = "ActiveRecord::DatabaseTasksDumpSchemaCacheTest"
 kind = "def"
-status = "deferred(schema-reflection)"
+status = "port"
 decision = "D61"
-tags = ["was:na(R10)"]
+tags = ["was:na(R10)", "s2:was:deferred(schema-reflection)"]
 
 [[test]]
 id = "tasks__database_tasks__test_ensure_db_dir"
