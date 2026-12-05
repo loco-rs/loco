@@ -1,4 +1,4 @@
-//! Runtime schema reflection (SPEC §10.12): what the database says a table looks like,
+//! Runtime schema reflection (SPEC §10.7): what the database says a table looks like,
 //! as typed values. `db.schema().columns("posts")` is Rails' `connection.columns`.
 //!
 //! This is for migrations, tests and tooling that look at a table the program did not
@@ -171,6 +171,8 @@ pub struct DbUnique {
     pub columns: Vec<String>,
     pub deferrable: bool,
     pub initially_deferred: bool,
+    /// `UNIQUE NULLS NOT DISTINCT` (PostgreSQL 15+): a null is equal to another null.
+    pub nulls_not_distinct: bool,
 }
 
 /// The reader behind `db.schema()`.
@@ -193,7 +195,7 @@ fn text(s: &str) -> Bind {
 }
 
 impl<E: Executor> SchemaReader<'_, E> {
-    async fn rows(&self, read: Read, table: Option<&str>) -> Result<Vec<crate::driver::Row>> {
+    async fn rows(&self, read: Read, binds: &[&str]) -> Result<Vec<crate::driver::Row>> {
         let dialect = self.exec.dialect();
         let Some(text_sql) = sql(dialect, read) else {
             return Err(Error::Unsupported {
@@ -204,7 +206,7 @@ impl<E: Executor> SchemaReader<'_, E> {
         self.exec
             .__fetch(Statement {
                 sql: text_sql.to_owned(),
-                binds: table.map(text).into_iter().collect(),
+                binds: binds.iter().map(|b| text(b)).collect(),
                 // The catalog is read live: a cached answer would hide a migration.
                 skip_cache: true,
                 reports: Vec::new(),
@@ -223,7 +225,7 @@ impl<E: Executor> SchemaReader<'_, E> {
     }
 
     async fn names(&self, read: Read) -> Result<Vec<String>> {
-        self.rows(read, None)
+        self.rows(read, &[])
             .await?
             .iter()
             .map(|r| Ok(r.get_string(0)?.unwrap_or_default()))
@@ -232,12 +234,12 @@ impl<E: Executor> SchemaReader<'_, E> {
 
     /// Rails' `table_exists?`.
     pub async fn table_exists(&self, table: &str) -> Result<bool> {
-        Ok(self.tables().await?.iter().any(|t| t == table))
+        Ok(!self.rows(Read::HasTable, &[table]).await?.is_empty())
     }
 
     /// Rails' `view_exists?`.
     pub async fn view_exists(&self, view: &str) -> Result<bool> {
-        Ok(self.views().await?.iter().any(|t| t == view))
+        Ok(!self.rows(Read::HasView, &[view]).await?.is_empty())
     }
 
     /// Rails' `data_source_exists?`: a table or a view.
@@ -254,23 +256,24 @@ impl<E: Executor> SchemaReader<'_, E> {
 
     /// Rails' `connection.columns(table)`, in table order. Empty for an unknown table.
     pub async fn columns(&self, table: &str) -> Result<Vec<DbColumn>> {
-        let dialect = self.exec.dialect();
-        let rows = self.rows(Read::Columns, Some(table)).await?;
+        let rows = self.rows(Read::Columns, &[table]).await?;
+        self.decode_columns(&rows)
+    }
+
+    fn decode_columns(&self, rows: &[crate::driver::Row]) -> Result<Vec<DbColumn>> {
         let mut out = Vec::with_capacity(rows.len());
-        if dialect == Dialect::Postgres {
-            let key = self.primary_key(table).await?;
-            for r in &rows {
-                let name = r.get_string(0)?.unwrap_or_default();
+        if self.exec.dialect() == Dialect::Postgres {
+            for r in rows {
                 let identity = r.get_string(5)?.unwrap_or_default();
                 let default = r.get_string(3)?;
                 let mut c = column_of(
-                    name.clone(),
+                    r.get_string(0)?.unwrap_or_default(),
                     &r.get_string(1)?.unwrap_or_default(),
                     r.get_i64(2)?.unwrap_or(0) == 0,
                     default.as_deref(),
                 );
                 c.comment = r.get_string(4)?.filter(|s| !s.trim().is_empty());
-                c.primary_key = key.contains(&name);
+                c.primary_key = r.get_bool(7)?.unwrap_or(false);
                 c.auto_increment = !identity.is_empty()
                     || c.default_expression().is_some_and(|e| e.starts_with("nextval("));
                 c.generated = !r.get_string(6)?.unwrap_or_default().is_empty();
@@ -280,11 +283,7 @@ impl<E: Executor> SchemaReader<'_, E> {
                 out.push(c);
             }
         } else {
-            let pk_count = rows
-                .iter()
-                .filter(|r| r.get_i64(4).ok().flatten().unwrap_or(0) > 0)
-                .count();
-            for r in &rows {
+            for r in rows {
                 if r.get_i64(5)?.unwrap_or(0) == 1 {
                     continue; // a hidden column of a virtual table
                 }
@@ -296,7 +295,7 @@ impl<E: Executor> SchemaReader<'_, E> {
                 );
                 c.primary_key = r.get_i64(4)?.unwrap_or(0) > 0;
                 c.auto_increment = c.primary_key
-                    && pk_count == 1
+                    && r.get_i64(6)?.unwrap_or(0) == 1
                     && c.sql_type.eq_ignore_ascii_case("integer");
                 c.generated = r.get_i64(5)?.unwrap_or(0) >= 2;
                 out.push(c);
@@ -305,9 +304,10 @@ impl<E: Executor> SchemaReader<'_, E> {
         Ok(out)
     }
 
-    /// One column of a table.
+    /// One column of a table (one targeted query).
     pub async fn column(&self, table: &str, name: &str) -> Result<Option<DbColumn>> {
-        Ok(self.columns(table).await?.into_iter().find(|c| c.name == name))
+        let rows = self.rows(Read::OneColumn, &[table, name]).await?;
+        Ok(self.decode_columns(&rows)?.into_iter().next())
     }
 
     /// Rails' `column_exists?(table, column)`.
@@ -321,7 +321,7 @@ impl<E: Executor> SchemaReader<'_, E> {
     }
 
     async fn names_for(&self, read: Read, table: &str) -> Result<Vec<String>> {
-        self.rows(read, Some(table))
+        self.rows(read, &[table])
             .await?
             .iter()
             .map(|r| Ok(r.get_string(0)?.unwrap_or_default()))
@@ -332,7 +332,7 @@ impl<E: Executor> SchemaReader<'_, E> {
     pub async fn indexes(&self, table: &str) -> Result<Vec<DbIndex>> {
         let postgres = self.exec.dialect() == Dialect::Postgres;
         let mut out: Vec<DbIndex> = Vec::new();
-        for r in self.rows(Read::Indexes, Some(table)).await? {
+        for r in self.rows(Read::Indexes, &[table]).await? {
             let name = r.get_string(0)?.unwrap_or_default();
             if out.last().is_none_or(|i| i.name != name) {
                 let (unique, where_clause, comment) = if postgres {
@@ -361,16 +361,13 @@ impl<E: Executor> SchemaReader<'_, E> {
                     comment,
                 });
             }
-            let key = if postgres { r.get_string(3)? } else { r.get_string(3)? };
-            if let (Some(key), Some(last)) = (key, out.last_mut()) {
-                let plain = !key.contains(['(', ' ']);
-                if plain {
-                    last.columns.push(key.trim_matches('"').to_owned());
-                } else {
+            // SQLite names no column for an expression key, so there is nothing to list.
+            if let (Some(key), Some(last)) = (r.get_string(3)?, out.last_mut()) {
+                if key.contains(['(', ' ']) {
                     last.expressions.push(key);
+                } else {
+                    last.columns.push(key.trim_matches('"').to_owned());
                 }
-            } else if let Some(last) = out.last_mut() {
-                last.expressions.push(String::new()); // SQLite: an expression key has no name
             }
         }
         Ok(out)
@@ -383,16 +380,13 @@ impl<E: Executor> SchemaReader<'_, E> {
 
     /// Rails' `index_exists?(table, columns)`: an index on exactly these columns.
     pub async fn index_exists(&self, table: &str, columns: &[&str]) -> Result<bool> {
-        Ok(self
-            .indexes(table)
-            .await?
-            .iter()
-            .any(|i| i.columns.iter().map(String::as_str).eq(columns.iter().copied())))
+        let keys = columns.join(",");
+        Ok(!self.rows(Read::HasIndexOn, &[table, &keys]).await?.is_empty())
     }
 
     /// Rails' `index_name_exists?`.
     pub async fn index_name_exists(&self, table: &str, name: &str) -> Result<bool> {
-        Ok(self.index_named(table, name).await?.is_some())
+        Ok(!self.rows(Read::HasIndex, &[table, name]).await?.is_empty())
     }
 
     /// Rails' `foreign_keys(table)`: one entry per key, in name order (PostgreSQL) or
@@ -403,7 +397,7 @@ impl<E: Executor> SchemaReader<'_, E> {
         let ddl = if postgres {
             String::new()
         } else {
-            self.rows(Read::TableSql, Some(table))
+            self.rows(Read::TableSql, &[table])
                 .await?
                 .first()
                 .map(|r| r.get_string(0))
@@ -412,7 +406,7 @@ impl<E: Executor> SchemaReader<'_, E> {
                 .unwrap_or_default()
         };
         let mut last_id = None;
-        for r in self.rows(Read::ForeignKeys, Some(table)).await? {
+        for r in self.rows(Read::ForeignKeys, &[table]).await? {
             if postgres {
                 let name = r.get_string(0)?.unwrap_or_default();
                 let (from, to) = (
@@ -487,7 +481,7 @@ impl<E: Executor> SchemaReader<'_, E> {
     }
 
     /// Rails' `foreign_key_exists?(from, name: ..)`.
-    pub async fn foreign_key_named(&self, table: &str, name: &str) -> Result<bool> {
+    pub async fn foreign_key_name_exists(&self, table: &str, name: &str) -> Result<bool> {
         Ok(self
             .foreign_keys(table)
             .await?
@@ -555,7 +549,7 @@ impl<E: Executor> SchemaReader<'_, E> {
     pub async fn check_constraints(&self, table: &str) -> Result<Vec<DbCheck>> {
         if self.exec.dialect() != Dialect::Postgres {
             let ddl = self
-                .rows(Read::TableSql, Some(table))
+                .rows(Read::TableSql, &[table])
                 .await?
                 .first()
                 .map(|r| r.get_string(0))
@@ -565,7 +559,7 @@ impl<E: Executor> SchemaReader<'_, E> {
             return Ok(sqlite_checks(&ddl, table));
         }
         let mut out = Vec::new();
-        for r in self.rows(Read::Checks, Some(table)).await? {
+        for r in self.rows(Read::Checks, &[table]).await? {
             let def = r.get_string(1)?.unwrap_or_default();
             let body = def.strip_prefix("CHECK ").unwrap_or(&def);
             let body = body.split(" NOT VALID").next().unwrap_or(body);
@@ -580,7 +574,7 @@ impl<E: Executor> SchemaReader<'_, E> {
     }
 
     /// Rails' `check_constraint_exists?(table, name:)`.
-    pub async fn check_constraint_named(&self, table: &str, name: &str) -> Result<bool> {
+    pub async fn check_constraint_name_exists(&self, table: &str, name: &str) -> Result<bool> {
         Ok(self
             .check_constraints(table)
             .await?
@@ -591,7 +585,7 @@ impl<E: Executor> SchemaReader<'_, E> {
     /// Rails' `unique_constraints(table)` (PostgreSQL).
     pub async fn unique_constraints(&self, table: &str) -> Result<Vec<DbUnique>> {
         let mut out: Vec<DbUnique> = Vec::new();
-        for r in self.rows(Read::Uniques, Some(table)).await? {
+        for r in self.rows(Read::Uniques, &[table]).await? {
             let name = r.get_string(0)?.unwrap_or_default();
             let column = r.get_string(1)?.unwrap_or_default();
             if let Some(u) = out.last_mut().filter(|u| u.name == name) {
@@ -604,6 +598,7 @@ impl<E: Executor> SchemaReader<'_, E> {
                 columns: vec![column],
                 deferrable: r.get_bool(2)?.unwrap_or(false),
                 initially_deferred: r.get_bool(3)?.unwrap_or(false),
+                nulls_not_distinct: r.get_bool(4)?.unwrap_or(false),
             });
         }
         Ok(out)
@@ -678,9 +673,19 @@ fn sqlite_checks(ddl: &str, table: &str) -> Vec<DbCheck> {
     let upper = ddl.to_ascii_uppercase();
     let mut out = Vec::new();
     let mut from = 0;
-    while let Some(rel) = upper[from..].find("CHECK (") {
+    while let Some(rel) = upper[from..].find("CHECK") {
         let at = from + rel;
-        let open = at + 6;
+        let after = &upper[at + 5..];
+        let gap = after.len() - after.trim_start().len();
+        let word_start = upper[..at]
+            .chars()
+            .next_back()
+            .is_none_or(|c| !(c.is_ascii_alphanumeric() || c == '_'));
+        if !word_start || !after[gap..].starts_with('(') {
+            from = at + 5;
+            continue; // `CHECK` inside a name or a string, not a constraint
+        }
+        let open = at + 5 + gap;
         let mut depth = 0i32;
         let mut quoted = false;
         let mut close = None;
@@ -764,7 +769,7 @@ fn column_of(name: String, sql_type: &str, null: bool, default: Option<&str>) ->
         ty,
         array,
         null,
-        default: default.and_then(parse_default),
+        default: default.and_then(|d| parse_default(d, ty == DbColumnType::Blob)),
         limit,
         precision,
         scale,
@@ -775,8 +780,23 @@ fn column_of(name: String, sql_type: &str, null: bool, default: Option<&str>) ->
     }
 }
 
-/// Rails' `column.default`: the literal without quotes or a cast.
-fn parse_default(raw: &str) -> Option<DbDefault> {
+/// The bytes of a hex string, read as text (a binary default is a string in Rails too).
+fn hex_text(h: &str) -> Option<String> {
+    if h.is_empty() || h.len() % 2 != 0 || !h.bytes().all(|b| b.is_ascii_hexdigit()) {
+        return None;
+    }
+    let bytes: Vec<u8> = (0..h.len())
+        .step_by(2)
+        .map(|i| u8::from_str_radix(&h[i..i + 2], 16))
+        .collect::<std::result::Result<_, _>>()
+        .ok()?;
+    Some(String::from_utf8_lossy(&bytes).into_owned())
+}
+
+/// Rails' `column.default`: the literal without quotes or a cast. A `binary` column's
+/// default is printed as hex (`x'..'` on SQLite, `'\x..'::bytea` on PostgreSQL); it reads
+/// back as the bytes' text.
+fn parse_default(raw: &str, binary: bool) -> Option<DbDefault> {
     let mut s = raw.trim();
     while let Some(inner) = s.strip_prefix('(').and_then(|x| x.strip_suffix(')')) {
         if !balanced(inner) {
@@ -795,6 +815,16 @@ fn parse_default(raw: &str) -> Option<DbDefault> {
     let s = cast_free.trim();
     if s.eq_ignore_ascii_case("null") {
         return None;
+    }
+    if binary {
+        let hex = s
+            .strip_prefix("x'")
+            .or_else(|| s.strip_prefix("X'"))
+            .or_else(|| s.strip_prefix("'\\x"))
+            .and_then(|x| x.strip_suffix('\''));
+        if let Some(text) = hex.and_then(hex_text) {
+            return Some(DbDefault::Literal(text));
+        }
     }
     if let Some(q) = s.strip_prefix('\'').and_then(|x| x.strip_suffix('\'')) {
         return Some(DbDefault::Literal(q.replace("''", "'")));

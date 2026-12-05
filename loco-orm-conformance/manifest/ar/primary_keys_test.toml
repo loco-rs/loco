@@ -329,9 +329,9 @@ area = "persistence"
 ruby = "test_reconfiguring_primary_key_resets_composite_primary_key"
 class = "PrimaryKeysTest"
 kind = "def"
-status = "port"
-decision = "D61"
-tags = ["was:na(R10)", "t1e:was:port", "s2:was:deferred(schema-reflection)"]
+status = "na(R17)"
+decision = "D151"
+tags = ["was:na(R10)", "t1e:was:port", "s2:was:deferred(schema-reflection)", "s2:was:known_gap(runtime-primary-key-reconfig)"]
 
 [[test]]
 id = "primary_keys__test_primary_key_values_present"

@@ -167,9 +167,9 @@ area = "migrations"
 ruby = "test_check_constraint_exists_ensures_required_options"
 class = "ActiveRecord::Migration::CheckConstraintTest"
 kind = "def"
-status = "port"
-decision = "D61"
-tags = ["was:na(R10)", "s2:was:deferred(schema-reflection)"]
+status = "na(R17)"
+decision = "D151"
+tags = ["was:na(R10)", "s2:was:deferred(schema-reflection)", "s2:was:known_gap(check-exists-option-validation)"]
 
 [[test]]
 id = "migration__check_constraint__test_remove_constraint"

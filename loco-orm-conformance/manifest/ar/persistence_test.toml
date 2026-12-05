@@ -702,9 +702,9 @@ area = "persistence"
 ruby = "test_create_columns_not_equal_attributes"
 class = "PersistenceTest"
 kind = "def"
-status = "port"
-decision = "D61"
-tags = ["was:na(R10)", "s2:was:deferred(schema-reflection)"]
+status = "na(R11)"
+decision = "D151"
+tags = ["was:na(R10)", "s2:was:deferred(schema-reflection)", "s2:was:known_gap(instantiate-unknown-attribute)"]
 
 [[test]]
 id = "persistence__test_create_through_factory_with_block"
@@ -740,9 +740,9 @@ area = "persistence"
 ruby = "test_update_columns_not_equal_attributes"
 class = "PersistenceTest"
 kind = "def"
-status = "port"
-decision = "D61"
-tags = ["was:na(R10)", "s2:was:deferred(schema-reflection)"]
+status = "na(R11)"
+decision = "D151"
+tags = ["was:na(R10)", "s2:was:deferred(schema-reflection)", "s2:was:known_gap(instantiate-unknown-attribute)"]
 
 [[test]]
 id = "persistence__test_update_for_record_with_only_primary_key"
@@ -1497,9 +1497,9 @@ area = "persistence"
 ruby = "test_reset_column_information_resets_children"
 class = "PersistenceTest"
 kind = "def"
-status = "port"
-decision = "D61"
-tags = ["was:na(R10)", "s2:was:deferred(schema-reflection)"]
+status = "na(R10)"
+decision = "D151"
+tags = ["was:na(R10)", "s2:was:deferred(schema-reflection)", "s2:was:known_gap(runtime-column-information)"]
 
 [[test]]
 id = "persistence__test_update_uses_query_constraints_config"

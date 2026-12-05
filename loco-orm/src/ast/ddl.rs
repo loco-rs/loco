@@ -177,6 +177,9 @@ pub struct CheckDef {
     /// Set on the inverse of a conditional operation: it does nothing when the
     /// operation it reverses did nothing.
     pub undo: bool,
+    /// `false` is PostgreSQL's `NOT VALID` (Rails `validate: false`); SQLite has no
+    /// unvalidated constraints and ignores it.
+    pub validate: bool,
 }
 
 /// A table definition.
@@ -268,6 +271,11 @@ pub enum DdlOp {
     RemoveCheck {
         table: String,
         check: CheckDef,
+    },
+    /// `VALIDATE CONSTRAINT` of a check added `NOT VALID`; PostgreSQL only.
+    ValidateCheck {
+        table: String,
+        name: String,
     },
     CreateEnum {
         name: String,

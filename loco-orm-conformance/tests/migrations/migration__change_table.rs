@@ -507,7 +507,7 @@ async fn migration__change_table__test_index_creates_index() {
 //
 // Rails' `Table#index_exists?` forwards to the connection, which the mock records. loco-orm's
 // `TableBuilder` records DDL operations only; the question is asked of `db.schema()`
-// (`index_exists`, `check_constraint_named`, ported in migration__index / migration__check_constraint).
+// (`index_exists`, `check_constraint_name_exists`, ported in migration__index / migration__check_constraint).
 
 #[tokio::test]
 async fn migration__change_table__test_index_exists() {

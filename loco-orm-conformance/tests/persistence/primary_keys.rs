@@ -1,8 +1,7 @@
 //! `primary_keys_test.rb`, the schema-reflection rows (D120): `Model.primary_key` is
 //! `db.schema().primary_key(table)`, `connection.primary_keys(table)` the same call. Reconfiguring
-//! a model's key at runtime, the schema-cache query count and `serial` integer keys have no
-//! counterpart (gaps).
-use loco_orm::reflect::Reflect;
+//! a model's key at runtime and the schema-cache query count have no counterpart (gaps).
+use loco_orm::reflect::{DbColumnType, Reflect};
 use loco_orm_conformance::ar::assoc::s2::rails_type;
 use loco_orm_conformance::mig::{Mig, Sym};
 use loco_orm_conformance::oracle::Dialect;
@@ -146,21 +145,23 @@ async fn primary_keys__test_create_without_primary_key_no_extra_query() {
 }
 
 #[tokio::test]
-async fn primary_keys__test_reconfiguring_primary_key_resets_composite_primary_key() {
-    if known_gap(Dialect::Sqlite, "runtime-primary-key-reconfig") {
-        return;
-    }
-    if known_gap(Dialect::Postgres, "runtime-primary-key-reconfig") {
-        return;
-    }
-}
-
-#[tokio::test]
 async fn primary_keys__test_primary_key_column_type_with_serial_integer() {
+    // PostgreSQL's `serial` (or MySQL's `integer`) key; loco-orm's `t.id()` is a bigint key,
+    // so the table is raw DDL.
     if rails_skipped() {
         return;
     }
-    if known_gap(Dialect::Postgres, "serial-integer-pk") {
-        return;
-    }
+    let m = Mig::new().await;
+    m.execute("CREATE TABLE widgets (id serial NOT NULL PRIMARY KEY)")
+        .await
+        .unwrap_or_else(|e| panic!("create_table: {e}"));
+    let id = m
+        .db()
+        .schema()
+        .column("widgets", "id")
+        .await
+        .unwrap_or_else(|e| panic!("column: {e}"));
+    check("L560", &id.as_ref().map(|c| Sym::new(rails_type(c.ty))));
+    // `refute_predicate :bigint?` records the negation.
+    check("L561", &id.map(|c| c.ty != DbColumnType::BigInt));
 }

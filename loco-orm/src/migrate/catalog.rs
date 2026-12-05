@@ -499,6 +499,13 @@ impl Catalog {
                     t.def.checks.retain(|c| c.name != check.name);
                 }
             }
+            DdlOp::ValidateCheck { table, name } => {
+                if let Some(t) = self.table_mut(table) {
+                    for c in t.def.checks.iter_mut().filter(|c| &c.name == name) {
+                        c.validate = true;
+                    }
+                }
+            }
             DdlOp::CreateEnum { name, values } => {
                 self.enums.insert(name.clone(), values.clone());
             }
@@ -645,6 +652,16 @@ impl Catalog {
                     return missing(
                         check.if_exists,
                         format!("Table '{table}' has no check constraint for {}", check.name),
+                    );
+                }
+            }
+            DdlOp::ValidateCheck { table, name } => {
+                if let Some(t) = self.replayed(table)
+                    && !t.def.checks.iter().any(|c| &c.name == name)
+                {
+                    return missing(
+                        false,
+                        format!("Table '{table}' has no check constraint for {name}"),
                     );
                 }
             }

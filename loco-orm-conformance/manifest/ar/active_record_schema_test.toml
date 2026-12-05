@@ -81,9 +81,9 @@ area = "migrations"
 ruby = "test_normalize_version"
 class = "ActiveRecordSchemaTest"
 kind = "def"
-status = "port"
-decision = "D61"
-tags = ["was:na(R10)", "s2:was:deferred(schema-reflection)"]
+status = "na(R04)"
+decision = "D151"
+tags = ["was:na(R10)", "s2:was:deferred(schema-reflection)", "s2:was:known_gap(normalize-migration-number)"]
 
 [[test]]
 id = "active_record_schema__test_schema_load_with_multiple_indexes_for_column_of_different_names"

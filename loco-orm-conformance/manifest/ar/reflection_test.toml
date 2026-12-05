@@ -121,9 +121,9 @@ area = "associations"
 ruby = "test_non_existent_columns_return_null_object"
 class = "ReflectionTest"
 kind = "def"
-status = "port"
-decision = "D61"
-tags = ["was:na(R10)", "s2:was:deferred(schema-reflection)"]
+status = "na(R17)"
+decision = "D151"
+tags = ["was:na(R10)", "s2:was:deferred(schema-reflection)", "s2:was:known_gap(null-column-object)"]
 
 [[test]]
 id = "reflection__test_non_existent_types_are_identity_types"
@@ -132,9 +132,9 @@ area = "associations"
 ruby = "test_non_existent_types_are_identity_types"
 class = "ReflectionTest"
 kind = "def"
-status = "port"
-decision = "D61"
-tags = ["was:na(R10)", "s2:was:deferred(schema-reflection)"]
+status = "na(R17)"
+decision = "D151"
+tags = ["was:na(R10)", "s2:was:deferred(schema-reflection)", "s2:was:known_gap(null-column-object)"]
 
 [[test]]
 id = "reflection__test_reflection_klass_for_nested_class_name"

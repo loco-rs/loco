@@ -4,19 +4,6 @@ use loco_orm_conformance::oracle::Dialect;
 use loco_orm_conformance::prelude::*;
 
 #[tokio::test]
-async fn active_record_schema__test_normalize_version() {
-    if rails_skipped() {
-        return;
-    }
-    if known_gap(Dialect::Sqlite, "normalize-migration-number") {
-        return;
-    }
-    if known_gap(Dialect::Postgres, "normalize-migration-number") {
-        return;
-    }
-}
-
-#[tokio::test]
 async fn schema_loading__test_basic_model_is_loaded_once() {
     if rails_skipped() {
         return;

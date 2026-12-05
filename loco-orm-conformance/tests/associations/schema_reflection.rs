@@ -115,26 +115,6 @@ async fn reflection__test_integer_columns() {
 }
 
 #[tokio::test]
-async fn reflection__test_non_existent_columns_return_null_object() {
-    if known_gap(Dialect::Sqlite, "null-column-object") {
-        return;
-    }
-    if known_gap(Dialect::Postgres, "null-column-object") {
-        return;
-    }
-}
-
-#[tokio::test]
-async fn reflection__test_non_existent_types_are_identity_types() {
-    if known_gap(Dialect::Sqlite, "null-column-object") {
-        return;
-    }
-    if known_gap(Dialect::Postgres, "null-column-object") {
-        return;
-    }
-}
-
-#[tokio::test]
 async fn reflection__test_content_columns_excludes_all_composite_primary_key_components() {
     // The generated schema keys `cpk_books` by `id`, so the table is built with Rails' key.
     let mut m = loco_orm_conformance::mig::Mig::new().await;

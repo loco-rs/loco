@@ -2293,10 +2293,13 @@ primary_key, auto_increment, comment, .. }` in table order. A default is a
 `DbDefault::Literal` (`'hello'`, `7`, `true`) or a `DbDefault::Expression` (`now()`,
 `nextval(..)`). `tables`, `views`, `view_exists`, `data_source_exists`, `column_exists`,
 `index_exists(table, &[cols])`, `index_named`, `foreign_key_exists`,
-`foreign_key_exists_on(table, column)`, `foreign_key_named`, `check_constraint_named` and
+`foreign_key_exists_on(table, column)`, `foreign_key_name_exists`, `check_constraint_name_exists` and
 `unique_constraints` (PostgreSQL) answer the `..exists?` questions. SQLite has no catalog for
 unique constraints (they are indexes) and reports a foreign key's name only when the table was
-created with one.
+created with one. `unique_constraints` also reports `nulls_not_distinct` (PostgreSQL 15+) and a
+check's `validated`; a check added with `add_check_not_valid` is validated later by
+`validate_check` (PostgreSQL). A binary column's default reads back as the bytes' text.
+
 ## 51. Autosave: saving a record with what it owns
 
 Rails' `post.comments.build(..); post.save` has no counterpart that hides state in the

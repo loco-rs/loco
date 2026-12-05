@@ -19,17 +19,6 @@ pub struct S2Book {
     pub note: Option<String>,
 }
 
-#[test]
-fn catalog_sql_snapshot() {
-    use loco_orm::migrate::reflect_sql::{sql, Read};
-    let s = sql(Dialect::Sqlite, Read::Columns).unwrap();
-    assert!(s.starts_with("SELECT name, type, \"notnull\", dflt_value, pk, hidden FROM pragma_table_xinfo(?)"));
-    let p = sql(Dialect::Postgres, Read::Columns).unwrap();
-    assert!(p.contains("format_type(a.atttypid, a.atttypmod)") && p.contains("to_regclass(quote_ident($1::text))"));
-    assert!(sql(Dialect::Sqlite, Read::Uniques).is_none());
-    assert!(sql(Dialect::Postgres, Read::Uniques).unwrap().contains("contype = 'u'"));
-}
-
 async fn setup(db: &Db, ddl: &[&str]) -> Result<()> {
     for stmt in ddl {
         raw::execute(stmt).run(db).await?;

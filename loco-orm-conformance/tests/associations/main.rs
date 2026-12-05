@@ -5,7 +5,6 @@
 //! (`tests/associations/<module>.rs`) when porting its first test.
 #![allow(non_snake_case)]
 
-mod s2_gaps;
 
 mod common;
 

@@ -241,9 +241,9 @@ async fn migration__check_constraint__test_check_constraint_exists() {
     let db = m.db();
     let exists = |table: &'static str, name: &'static str| async move {
         db.schema()
-            .check_constraint_named(table, &format!("ck_{table}_{name}"))
+            .check_constraint_name_exists(table, &format!("ck_{table}_{name}"))
             .await
-            .unwrap_or_else(|e| panic!("check_constraint_named: {e}"))
+            .unwrap_or_else(|e| panic!("check_constraint_name_exists: {e}"))
     };
     check("L225", &exists("trades", "quantity_check").await);
     check("L226", &exists("non_trades", "quantity_check").await);
@@ -252,12 +252,19 @@ async fn migration__check_constraint__test_check_constraint_exists() {
 
 #[tokio::test]
 async fn migration__check_constraint__test_check_constraints() {
-    if known_gap(Dialect::Sqlite, "check-constraint-fixture-products") {
-        return;
-    }
-    if known_gap(Dialect::Postgres, "check-constraint-fixture-products") {
-        return;
-    }
+    // The fixture `products` table declares `products_price_check` itself.
+    let cx = Cx::new(&[]).await;
+    let tx = cx.tx().await;
+    let found = tx
+        .schema()
+        .check_constraints("products")
+        .await
+        .unwrap_or_else(|e| panic!("check_constraints: {e}"));
+    check("L45", &found.len());
+    let first = found.first();
+    check("L48", &first.map(|c| c.table.clone()));
+    check("L49", &first.and_then(|c| c.name.clone()));
+    check("L54", &first.map(|c| c.expression.clone()));
 }
 
 #[tokio::test]
@@ -278,12 +285,16 @@ async fn migration__check_constraint__test_validate_check_constraint_by_name() {
     if rails_skipped() {
         return;
     }
-    if known_gap(Dialect::Sqlite, "check-constraint-validate") {
-        return;
-    }
-    if known_gap(Dialect::Postgres, "check-constraint-validate") {
-        return;
-    }
+    let mut m = setup().await;
+    m.apply(|s| s.add_check_not_valid("trades", "quantity_check", "quantity > 0"))
+        .await
+        .unwrap_or_else(|e| panic!("add_check_not_valid: {e}"));
+    // `refute_predicate` records the negation of `validated?`.
+    check("L174", &reflected(&m, "trades").await.first().map(|c| !c.validated));
+    m.apply(|s| s.validate_check("trades", "quantity_check"))
+        .await
+        .unwrap_or_else(|e| panic!("validate_check: {e}"));
+    check("L177", &reflected(&m, "trades").await.first().map(|c| c.validated));
 }
 
 #[tokio::test]
@@ -291,20 +302,21 @@ async fn migration__check_constraint__test_validated_check_constraint_exists() {
     if rails_skipped() {
         return;
     }
-    if known_gap(Dialect::Sqlite, "check-constraint-validate") {
-        return;
+    // `check_constraint_exists?(.., name:, validate: true)`.
+    async fn validated_exists(m: &Mig) -> bool {
+        reflected(m, "trades")
+            .await
+            .iter()
+            .any(|c| c.name.as_deref().map(|n| rails_name("trades", n)).as_deref() == Some("quantity_check") && c.validated)
     }
-    if known_gap(Dialect::Postgres, "check-constraint-validate") {
-        return;
-    }
+    let mut m = setup().await;
+    m.apply(|s| s.add_check_not_valid("trades", "quantity_check", "quantity > 0"))
+        .await
+        .unwrap_or_else(|e| panic!("add_check_not_valid: {e}"));
+    check("L182", &validated_exists(&m).await);
+    m.apply(|s| s.validate_check("trades", "quantity_check"))
+        .await
+        .unwrap_or_else(|e| panic!("validate_check: {e}"));
+    check("L185", &validated_exists(&m).await);
 }
 
-#[tokio::test]
-async fn migration__check_constraint__test_check_constraint_exists_ensures_required_options() {
-    if known_gap(Dialect::Sqlite, "check-exists-option-validation") {
-        return;
-    }
-    if known_gap(Dialect::Postgres, "check-exists-option-validation") {
-        return;
-    }
-}

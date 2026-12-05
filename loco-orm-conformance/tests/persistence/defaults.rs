@@ -37,12 +37,21 @@ async fn defaults__test_nil_defaults_for_not_null_columns() {
 
 #[tokio::test]
 async fn defaults__test_multiline_default_text() {
-    if known_gap(Dialect::Sqlite, "serialized-attribute") {
-        return;
-    }
-    if known_gap(Dialect::Postgres, "serialized-attribute") {
-        return;
-    }
+    // `multiline_default` is a plain text column whose default holds two newlines (the YAML
+    // `[]` of a Ruby serialized column); here it is read as the text it is.
+    let cx = Cx::new(&[]).await;
+    let tx = cx.tx().await;
+    let default = tx
+        .schema()
+        .column("defaults", "multiline_default")
+        .await
+        .unwrap_or_else(|e| panic!("column: {e}"))
+        .and_then(|c| c.default_text().map(str::to_owned));
+    // Older PostgreSQL printed the newlines as `\012`.
+    check(
+        "L21",
+        &(default.as_deref() == Some("--- []\n\n") || default.as_deref() == Some("--- []\\012\\012")),
+    );
 }
 
 async fn numbers() -> Mig {
@@ -121,23 +130,40 @@ async fn defaults__test_default_texts_containing_single_quotes() {
 
 #[tokio::test]
 async fn defaults__test_default_binary_string() {
+    // MySQL only: Rails runs it on neither SQLite nor PostgreSQL.
     if rails_skipped() {
-        return;
-    }
-    if known_gap(Dialect::Sqlite, "binary-default-reflection") {
-        return;
-    }
-    if known_gap(Dialect::Postgres, "binary-default-reflection") {
         return;
     }
 }
 
+/// `default_binaries` with a `varbinary_col` and a hex-looking one, as Rails creates it
+/// (`default:` on a binary column is printed in hex by the database).
+async fn binaries() -> Mig {
+    let m = Mig::new().await;
+    let ddl = match Dialect::current() {
+        Dialect::Postgres => {
+            "CREATE TABLE default_binaries (id bigserial primary key, \
+             varbinary_col bytea DEFAULT '\\x76617262696e6172795f64656661756c74' NOT NULL, \
+             varbinary_col_hex_looking bytea DEFAULT '\\x30784445414442454546' NOT NULL)"
+        }
+        _ => {
+            "CREATE TABLE default_binaries (id integer PRIMARY KEY AUTOINCREMENT NOT NULL, \
+             varbinary_col blob(64) DEFAULT x'76617262696e6172795f64656661756c74' NOT NULL, \
+             varbinary_col_hex_looking blob(64) DEFAULT x'30784445414442454546' NOT NULL)"
+        }
+    };
+    m.execute(ddl).await.unwrap_or_else(|e| panic!("create_table: {e}"));
+    m
+}
+
+#[tokio::test]
+async fn defaults__test_default_varbinary_string() {
+    let m = binaries().await;
+    check("L100", &default_of(&m, "default_binaries", "varbinary_col").await);
+}
+
 #[tokio::test]
 async fn defaults__test_default_varbinary_string_that_looks_like_hex() {
-    if known_gap(Dialect::Sqlite, "binary-default-reflection") {
-        return;
-    }
-    if known_gap(Dialect::Postgres, "binary-default-reflection") {
-        return;
-    }
+    let m = binaries().await;
+    check("L110", &default_of(&m, "default_binaries", "varbinary_col_hex_looking").await);
 }
