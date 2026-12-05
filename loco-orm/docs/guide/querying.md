@@ -2295,3 +2295,60 @@ primary_key, auto_increment, comment, .. }` in table order. A default is a
 `unique_constraints` (PostgreSQL) answer the `..exists?` questions. SQLite has no catalog for
 unique constraints (they are indexes) and reports a foreign key's name only when the table was
 created with one.
+## 52. Collection operations: reading, batching, a loaded collection
+
+`record.assoc(Rel)` is also where Rails' collection reads live (`post.comments.size`, `include?`,
+`comment_ids`, `find_each`, `first_or_create`, `delete_all(:destroy)`). Everything takes the
+connection and runs one statement; **nothing is loaded, cached or counted behind your back**.
+When you want the rows in memory, say so: `load(&db)` answers a `Loaded<R>` value.
+
+```rust
+# #[model(table = "c1g_authors")]
+# #[has_many(books: Book, foreign_key = author_id, dependent = nullify)]
+# pub struct Author { pub id: Id<Author>, pub name: String }
+# #[model(table = "c1g_books")]
+# #[belongs_to(author: Author)]
+# pub struct Book { pub id: Id<Book>, pub author_id: Option<Id<Author>>, pub title: String }
+# async fn guide_collection(db: &Db) -> Result<()> {
+let author = Author::new().name("Guide").create(db).await?;
+let books = author.assoc(Author::books);
+books.create(db, Book::new().title("One")).await?;
+
+let n = books.count(db).await?;                // `size` of an unloaded collection: a COUNT
+let any = books.exists(db).await?;             // `any?` / `exists?`
+let ids = books.ids(db).await?;                // `book_ids`
+let first = books.first_or_create(db, Book::new().title("Fallback")).await?;
+let made = books.find_or_create_by(db, Book::title.eq("Two"), Book::new().title("Two")).await?;
+let inside = books.contains(db, &made).await?; // `include?`: one SELECT by key within the owner
+
+// A loaded collection is a value, a snapshot: it never refreshes itself.
+let mut loaded = books.load(db).await?;        // `load_target`
+loaded.append(books.create(db, Book::new().title("Three")).await?);
+let size = loaded.size(db).await?;             // from memory: no statement
+loaded.reset();                                // `reset`: forget the rows
+let again = loaded.reload(db).await?.len();    // `reload`: read them again
+
+// Batches walk the primary key, `batch_size` rows per statement.
+books.find_each(100, db, async |book: Book| { let _ = book.title; Ok(()) }).await?;
+books.find_in_batches(100, db, async |rows: Vec<Book>| { let _ = rows.len(); Ok(()) }).await?;
+
+// `delete_all(:destroy)`: the strategy is an argument, whatever `dependent` says.
+books.delete_all(db, Dependent::Delete).await?;
+# let _ = (n, any, ids, first, inside, size, again); Ok(()) }
+```
+
+- **Reads** on `has_many` and `has_many … through` proxies: `query()` (the relation as a `Query`,
+  the same as `record.related(Rel)`), `load`, `unloaded`, `count`, `exists`, `is_empty`, `many`,
+  `one`, `contains`, `ids`, `first`, `last`, `first_n`, `last_n`, `find_each`,
+  `find_in_batches`. `Query::find_each` / `find_in_batches` exist on every keyed query: key
+  order, `WHERE key > last LIMIT n` per batch, the query's own order ignored (Rails does the same).
+- **`Loaded<R>`**: `is_loaded`, `len`, `is_empty`, `iter`, `first`, `last`, `contains`, `ids`,
+  `size(db)` (memory when loaded, a `COUNT` otherwise), `load(db)`, `reload(db)`, `reset`,
+  `append` and `remove` (keep the snapshot in step with a write you just made), `into_vec`.
+  `proxy.unloaded()` is a `Loaded` with nothing read, which is what Rails' `loaded?` asks about.
+- **Writes added**: `first_or_create(db, new)`, `find_or_create_by(db, condition, new)` (the
+  condition is a typed filter, the shape is separate), `delete_all(db, Dependent::..)`. The
+  through proxy has `first_or_create` and `delete_all` over the join rows.
+- **Not provided**: Rails' unsaved-record state (`build` on an unsaved owner, a "dirty target",
+  `new_record?` owners, `assert_same` on a cached target) and per-proxy caches (`ids` memoised, a
+  `has_one` that remembers `nil`). A typed draft is not an unsaved record (D93).

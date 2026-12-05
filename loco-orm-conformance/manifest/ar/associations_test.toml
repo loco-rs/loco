@@ -102,7 +102,7 @@ area = "associations"
 ruby = "test_force_reload"
 class = "AssociationsTest"
 kind = "def"
-status = "deferred(collection-proxy)"
+status = "port"
 decision = "D61"
 tags = ["was:na(R01)", "t1e:was:port"]
 
@@ -433,7 +433,7 @@ area = "associations"
 ruby = "test_push_does_not_load_target"
 class = "AssociationProxyTest"
 kind = "def"
-status = "deferred(collection-proxy)"
+status = "port"
 decision = "D61"
 tags = ["was:na(R01)"]
 
@@ -444,7 +444,7 @@ area = "associations"
 ruby = "test_push_has_many_through_does_not_load_target"
 class = "AssociationProxyTest"
 kind = "def"
-status = "deferred(collection-proxy)"
+status = "port"
 decision = "D61"
 tags = ["was:na(R01)"]
 
@@ -455,7 +455,7 @@ area = "associations"
 ruby = "test_push_followed_by_save_does_not_load_target"
 class = "AssociationProxyTest"
 kind = "def"
-status = "deferred(collection-proxy)"
+status = "port"
 decision = "D61"
 tags = ["was:na(R01)"]
 
@@ -466,8 +466,8 @@ area = "associations"
 ruby = "test_push_does_not_lose_additions_to_new_record"
 class = "AssociationProxyTest"
 kind = "def"
-status = "deferred(collection-proxy)"
-decision = "D61"
+status = "na(R09)"
+decision = "D115"
 tags = ["was:na(R18)"]
 
 [[test]]
@@ -477,8 +477,8 @@ area = "associations"
 ruby = "test_append_behaves_like_push"
 class = "AssociationProxyTest"
 kind = "def"
-status = "deferred(collection-proxy)"
-decision = "D61"
+status = "na(R09)"
+decision = "D115"
 tags = ["was:na(R18)"]
 
 [[test]]
@@ -497,7 +497,7 @@ area = "associations"
 ruby = "test_save_on_parent_does_not_load_target"
 class = "AssociationProxyTest"
 kind = "def"
-status = "deferred(collection-proxy)"
+status = "port"
 decision = "D61"
 tags = ["was:na(R01)", "t1e:was:port"]
 
@@ -508,7 +508,7 @@ area = "associations"
 ruby = "test_load_does_load_target"
 class = "AssociationProxyTest"
 kind = "def"
-status = "deferred(collection-proxy)"
+status = "port"
 decision = "D61"
 tags = ["was:na(R01)", "t1e:was:port"]
 
@@ -566,8 +566,8 @@ area = "associations"
 ruby = "test_reload_returns_association"
 class = "AssociationProxyTest"
 kind = "def"
-status = "deferred(collection-proxy)"
-decision = "D61"
+status = "na(R17)"
+decision = "D115"
 tags = ["was:na(R01)", "t1e:was:port"]
 
 [[test]]
@@ -595,7 +595,8 @@ area = "associations"
 ruby = "test_getting_a_scope_from_an_association"
 class = "AssociationProxyTest"
 kind = "test"
-status = "deferred(collection-proxy)"
+status = "na(R17)"
+decision = "D115"
 tags = ["t1e:was:port"]
 
 [[test]]
@@ -667,7 +668,7 @@ area = "associations"
 ruby = "test_reset_unloads_target"
 class = "AssociationProxyTest"
 kind = "def"
-status = "deferred(collection-proxy)"
+status = "port"
 decision = "D61"
 tags = ["was:na(R01)", "t1e:was:port"]
 
@@ -678,8 +679,8 @@ area = "associations"
 ruby = "test_target_merging_ignores_persisted_in_memory_records"
 class = "AssociationProxyTest"
 kind = "def"
-status = "deferred(collection-proxy)"
-decision = "D61"
+status = "na(R17)"
+decision = "D115"
 tags = ["was:na(R01)"]
 
 [[test]]
@@ -689,8 +690,8 @@ area = "associations"
 ruby = "test_target_merging_ignores_persisted_in_memory_records_when_loaded_records_are_empty"
 class = "AssociationProxyTest"
 kind = "def"
-status = "deferred(collection-proxy)"
-decision = "D61"
+status = "na(R17)"
+decision = "D115"
 tags = ["was:na(R01)"]
 
 [[test]]
@@ -700,8 +701,8 @@ area = "associations"
 ruby = "test_target_merging_recognizes_updated_in_memory_records"
 class = "AssociationProxyTest"
 kind = "def"
-status = "deferred(collection-proxy)"
-decision = "D61"
+status = "na(R17)"
+decision = "D115"
 tags = ["was:na(R01)"]
 
 [[test]]
@@ -711,8 +712,8 @@ area = "associations"
 ruby = "test_size_differentiates_between_new_and_persisted_in_memory_records_when_loaded_records_are_empty"
 class = "AssociationProxyTest"
 kind = "def"
-status = "deferred(collection-proxy)"
-decision = "D61"
+status = "na(R17)"
+decision = "D115"
 tags = ["was:na(R01)", "t1e:was:port"]
 
 [[test]]
@@ -1141,8 +1142,8 @@ area = "associations"
 ruby = "test_preload_with_unpersisted_records_no_ops"
 class = "PreloaderTest"
 kind = "def"
-status = "deferred(collection-proxy)"
-decision = "D61"
+status = "na(R09)"
+decision = "D115"
 tags = ["was:na(R18)"]
 
 [[test]]
@@ -1231,8 +1232,8 @@ area = "associations"
 ruby = "test_preload_keeps_built_has_many_records_no_ops"
 class = "PreloaderTest"
 kind = "def"
-status = "deferred(collection-proxy)"
-decision = "D61"
+status = "na(R17)"
+decision = "D115"
 tags = ["was:na(R18)"]
 
 [[test]]
@@ -1253,8 +1254,8 @@ area = "associations"
 ruby = "test_preload_keeps_built_has_many_records_after_query"
 class = "PreloaderTest"
 kind = "def"
-status = "deferred(collection-proxy)"
-decision = "D61"
+status = "na(R17)"
+decision = "D115"
 tags = ["was:na(R18)"]
 
 [[test]]
@@ -1264,8 +1265,8 @@ area = "associations"
 ruby = "test_preload_keeps_built_belongs_to_records_no_ops"
 class = "PreloaderTest"
 kind = "def"
-status = "deferred(collection-proxy)"
-decision = "D61"
+status = "na(R17)"
+decision = "D115"
 tags = ["was:na(R18)"]
 
 [[test]]
@@ -1275,8 +1276,8 @@ area = "associations"
 ruby = "test_preload_keeps_built_belongs_to_records_after_query"
 class = "PreloaderTest"
 kind = "def"
-status = "deferred(collection-proxy)"
-decision = "D61"
+status = "na(R17)"
+decision = "D115"
 tags = ["was:na(R18)"]
 
 [[test]]

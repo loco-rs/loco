@@ -34,7 +34,9 @@ You are the coordinator of the Loco ORM build. Run `/orm-resume` and follow this
 - [ ] Bootstrap; `scripts/orm/verify.sh unit --through V4` with `ORM_PG_URL=postgres://orm:orm@localhost/orm_test`; fix breakage from the H1/I1/W1/D1 merges.
 - [ ] `ORM_TRAILER="<your trailer>" scripts/orm/record.sh 34 "H1 I1 W1 D1"` (background, long timeout) → verify 34 green.
 - [ ] `git apply state/pending/j1-join-model-unverified.patch`, finish it (PG + perturbation), add D112 row + manifest/GAPS rows, merge, delete the patch.
-- [ ] Units, biggest first: autosave, collection-proxy, nested-attributes, STI, relation merge, belongs_to/has_one-through writers, relations_test unscope rows, query-cache, schema-reflection.
+- [ ] Batch 5 (D117) launched 2026-12-05: local worktree units J1 (finishes the parked patch), A2 autosave, C1 collection ops, T2 STI; cloud sessions R1 Q2 S2 K1 W2 Y1 push to `claude/orm-unit-<x>` (ids in STATE.json `units`). Merge cloud units with `git fetch origin claude/orm-unit-<x> && git merge --no-edit FETCH_HEAD`, same checks as step 3 of the loop. Check them with `list_sessions children` / `get_session`.
+- [ ] After A2 merges: unit N2 nested attributes (cloud), then relations_test unscope rows, has_one-through leftovers.
+- [ ] Units, biggest first (remaining after batch 5): autosave, collection-proxy, nested-attributes, STI, relation merge, belongs_to/has_one-through writers, relations_test unscope rows, query-cache, schema-reflection.
 - [ ] Verify after every 3–4 merged units; update the status page after each verify.
 - [ ] Late stage only: `cargo fmt --all`, `cargo clippy --all-targets -- -D warnings`.
 
@@ -49,7 +51,7 @@ You are the coordinator of the Loco ORM build. Run `/orm-resume` and follow this
 ## Ratchet rules (they bite)
 - Editing any `scripts/orm/*.py|sh|rb` needs a new DECISIONS **table row** naming the file.
 - A manifest row moving to `na` from port/deferred/compile-fail needs `decision = "D<n>"` **and** a `| D<n> |` table row (a `## D<n>` heading alone does not count).
-- Next free decision number: **D114** (D112 reserved for J1).
+- Next free decision number: **D124** (D112, D114-D123 claimed by batch 5).
 
 ## Branching
 Start from `claude/zen-cerf-rrf4oa`. Your session develops on its own `claude/...` branch; merge `claude/zen-cerf-rrf4oa` in at start if it moved. Commit + push before every stop.

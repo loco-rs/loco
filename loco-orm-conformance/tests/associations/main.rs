@@ -10,7 +10,7 @@ mod s2_gaps;
 mod common;
 
 /// `associations_test.rb`: 136 manifest rows, 32 `port`.
-mod associations {}
+mod associations;
 /// `associations/belongs_to_associations_test.rb`: 177 manifest rows, 73 `port`.
 mod associations__belongs_to_associations;
 /// `associations/bidirectional_destroy_dependencies_test.rb`: 3 manifest rows, 2 `port`.
