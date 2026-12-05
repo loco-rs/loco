@@ -2,7 +2,7 @@
   "phase": "2",
   "wave": null,
   "cycle": 0,
-  "step": "W6-A merged (a9e5f6a); W6-B/W6-C launched; 6 units (X1 C2 A3 T3 N2 S2) fixing Opus findings; next: merge them, then sharded verify 36; next free decision D155",
+  "step": "W6-A, X1 merged; build-speed unit (D155) + Forge timing trial running; W6-B/C running; C2 A3 T3 N2 S2 fixing review; then sharded verify 36; next free decision D156",
   "units": {
     "J1": {
       "where": "local worktree",
@@ -96,7 +96,8 @@
       "branch": "claude/orm-unit-x1",
       "decision": "D129",
       "guide": 64,
-      "session": "session_01GMTEThoMES2eTePq5MhFbK"
+      "session": "session_01GMTEThoMES2eTePq5MhFbK",
+      "status": "merged 78adb75"
     },
     "L1": {
       "branch": "claude/orm-unit-l1",
@@ -130,6 +131,17 @@
       "branch": "claude/orm-unit-w6c",
       "decision": "D154",
       "status": "running"
+    },
+    "BS": {
+      "session": "session_01GMTETgfdrV1MKVug6Us3XU",
+      "branch": "claude/orm-unit-buildspeed",
+      "decision": "D155",
+      "status": "running"
+    },
+    "FORGE": {
+      "session": "session_01GMTETinPUGm3b8eQfdoJMY",
+      "branch": "claude/orm-forge-trial",
+      "status": "running, throwaway timing trial (owner-approved)"
     }
   },
   "parked": false,
