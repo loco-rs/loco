@@ -2,7 +2,7 @@
   "phase": "2",
   "wave": null,
   "cycle": 0,
-  "step": "7 cloud units fixing Opus review findings (D146-D152 claimed); next: merge each, then sharded verify 36; next free decision D153",
+  "step": "W6-A merged (a9e5f6a); W6-B/W6-C launched; 6 units (X1 C2 A3 T3 N2 S2) fixing Opus findings; next: merge them, then sharded verify 36; next free decision D155",
   "units": {
     "J1": {
       "where": "local worktree",
@@ -116,7 +116,20 @@
       "branch": "claude/orm-unit-w6a",
       "session": "session_01GMTETix39taDZ6jE9RGgb9",
       "decision": "D140",
-      "merged": false
+      "merged": false,
+      "status": "merged a9e5f6a"
+    },
+    "W6B": {
+      "session": "session_01GMTETjuLTUcsg1TXhFD4TH",
+      "branch": "claude/orm-unit-w6b",
+      "decision": "D153",
+      "status": "running"
+    },
+    "W6C": {
+      "session": "session_01GMTETfzo14T2bMZW51Mcgh",
+      "branch": "claude/orm-unit-w6c",
+      "decision": "D154",
+      "status": "running"
     }
   },
   "parked": false,
