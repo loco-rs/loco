@@ -214,7 +214,7 @@ area = "associations"
 ruby = "test_delete_all_on_association_clears_scope"
 class = "HasManyThroughAssociationsTest"
 kind = "def"
-status = "deferred(association-collection-writes)"
+status = "port"
 decision = "D61"
 tags = ["was:na(R01)", "t1e:was:port"]
 
@@ -225,7 +225,7 @@ area = "associations"
 ruby = "test_concat"
 class = "HasManyThroughAssociationsTest"
 kind = "def"
-status = "deferred(association-collection-writes)"
+status = "port"
 tags = ["t1e:was:port"]
 
 [[test]]
@@ -255,7 +255,7 @@ area = "associations"
 ruby = "test_add_two_instance_and_then_deleting"
 class = "HasManyThroughAssociationsTest"
 kind = "def"
-status = "deferred(association-collection-writes)"
+status = "port"
 tags = ["t1e:was:port"]
 
 [[test]]
@@ -331,7 +331,7 @@ area = "associations"
 ruby = "test_delete_association"
 class = "HasManyThroughAssociationsTest"
 kind = "def"
-status = "deferred(association-collection-writes)"
+status = "port"
 tags = ["t1e:was:port"]
 
 [[test]]
@@ -341,7 +341,7 @@ area = "associations"
 ruby = "test_destroy_association"
 class = "HasManyThroughAssociationsTest"
 kind = "def"
-status = "deferred(association-collection-writes)"
+status = "port"
 tags = ["t1e:was:port"]
 
 [[test]]
@@ -351,7 +351,7 @@ area = "associations"
 ruby = "test_destroy_all"
 class = "HasManyThroughAssociationsTest"
 kind = "def"
-status = "deferred(association-collection-writes)"
+status = "port"
 tags = ["t1e:was:port"]
 
 [[test]]
@@ -565,7 +565,7 @@ area = "associations"
 ruby = "test_replace_order_is_preserved"
 class = "HasManyThroughAssociationsTest"
 kind = "def"
-status = "deferred(association-collection-writes)"
+status = "port"
 decision = "D61"
 tags = ["was:na(R18)"]
 
@@ -576,7 +576,7 @@ area = "associations"
 ruby = "test_replace_by_id_order_is_preserved"
 class = "HasManyThroughAssociationsTest"
 kind = "def"
-status = "deferred(association-collection-writes)"
+status = "port"
 decision = "D61"
 tags = ["was:na(R18)"]
 
@@ -609,7 +609,7 @@ area = "associations"
 ruby = "test_associate_with_create_and_no_options"
 class = "HasManyThroughAssociationsTest"
 kind = "def"
-status = "deferred(association-collection-writes)"
+status = "port"
 decision = "D61"
 tags = ["was:na(R18)"]
 
@@ -717,7 +717,7 @@ area = "associations"
 ruby = "test_clear_associations"
 class = "HasManyThroughAssociationsTest"
 kind = "def"
-status = "deferred(association-collection-writes)"
+status = "port"
 tags = ["t1e:was:port"]
 
 [[test]]
