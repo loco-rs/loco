@@ -3,7 +3,7 @@
 //! A record is a value and never mutates, so "dirty" belongs to the changeset
 //! (`record.change().title("x")`), and "saved changes" to what `update_saved` returns.
 //! Columns are named by the typed column constant, never by a string: [`ColumnRef`]
-//! identifies one without exposing its name, and `Change::was(Post::title)` reads a value
+//! identifies one without exposing its name, and `AttributeChange::was(Post::title)` reads a value
 //! at its Rust type.
 
 use std::marker::PhantomData;
@@ -60,15 +60,15 @@ impl<M: Model> ColumnRef<M> {
 }
 
 /// One column that differs: the value it held and the value it holds (or will hold).
-/// `now` is unknown (`None` from [`Change::now`] with `known() == false`) when the write
+/// `now` is unknown (`None` from [`AttributeChange::now`] with `known() == false`) when the write
 /// sets an expression such as `col + 1`.
-pub struct Change<M> {
+pub struct AttributeChange<M> {
     column: ColumnRef<M>,
     was: Bind,
     now: Option<Bind>,
 }
 
-impl<M> Clone for Change<M> {
+impl<M> Clone for AttributeChange<M> {
     fn clone(&self) -> Self {
         Self {
             column: self.column,
@@ -77,13 +77,13 @@ impl<M> Clone for Change<M> {
         }
     }
 }
-impl<M> std::fmt::Debug for Change<M> {
+impl<M> std::fmt::Debug for AttributeChange<M> {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         write!(f, "{:?}: {:?} -> {:?}", self.column, self.was, self.now)
     }
 }
 
-impl<M: Model> Change<M> {
+impl<M: Model> AttributeChange<M> {
     pub(crate) const fn new(name: &'static str, was: Bind, now: Option<Bind>) -> Self {
         Self {
             column: ColumnRef::named(name),
@@ -127,8 +127,8 @@ impl<M: Model> Change<M> {
 pub(crate) fn diff<M: Model>(
     stored: &[Bind],
     pairs: impl IntoIterator<Item = (&'static str, Option<Bind>)>,
-) -> Vec<Change<M>> {
-    let mut out: Vec<Change<M>> = Vec::new();
+) -> Vec<AttributeChange<M>> {
+    let mut out: Vec<AttributeChange<M>> = Vec::new();
     for (name, now) in pairs {
         let Some(at) = M::COLUMNS.iter().position(|c| c.name == name) else {
             continue;
@@ -141,7 +141,7 @@ pub(crate) fn diff<M: Model>(
         };
         if !same {
             out.retain(|c| c.column.name != name);
-            out.push(Change::new(name, was.clone(), now));
+            out.push(AttributeChange::new(name, was.clone(), now));
         }
     }
     out
@@ -150,7 +150,7 @@ pub(crate) fn diff<M: Model>(
 /// What a column of `changes` list holds, as the typed readers of a changeset and of a
 /// save share them.
 pub(crate) fn change_to<M: Model, C: Column<Model = M>>(
-    changes: &[Change<M>],
+    changes: &[AttributeChange<M>],
 ) -> Option<(Option<C::Type>, Option<C::Type>)> {
     changes.iter().find(|c| c.column.name == C::NAME).map(|c| {
         (
@@ -164,11 +164,11 @@ pub(crate) fn change_to<M: Model, C: Column<Model = M>>(
 /// what that write changed (Rails `saved_changes`). It dereferences to the record.
 pub struct Saved<M: Model> {
     record: M,
-    changes: Vec<Change<M>>,
+    changes: Vec<AttributeChange<M>>,
 }
 
 impl<M: Model> Saved<M> {
-    pub(crate) const fn new(record: M, changes: Vec<Change<M>>) -> Self {
+    pub(crate) const fn new(record: M, changes: Vec<AttributeChange<M>>) -> Self {
         Self { record, changes }
     }
 
@@ -186,7 +186,7 @@ impl<M: Model> Saved<M> {
 
     /// Every column the write changed, with its old and new value (Rails `saved_changes`).
     #[must_use]
-    pub fn saved_changes(&self) -> &[Change<M>] {
+    pub fn saved_changes(&self) -> &[AttributeChange<M>] {
         &self.changes
     }
 

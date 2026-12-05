@@ -1572,7 +1572,7 @@ query is dropped from the subquery.
 `increment` and `decrement` are `change().col(Col + n)`; there is no separate verb.
 
 - Dirty tracking (D123): a record is a value, so "dirty" is the changeset's. On
-  `post.change().title("x")`: `changed()` (`Vec<ColumnRef>`), `changes()` (`Vec<Change>` with
+  `post.change().title("x")`: `changed()` (`Vec<ColumnRef>`), `changes()` (`Vec<AttributeChange>` with
   typed `was(col)` / `now(col)`), `is_changed()`, `will_save_change_to(col)`,
   `attribute_was(col)`, `attribute(col)`, `attribute_change(col)`, `restore(col)` and
   `restore_all()`. `update_saved(db)` and a create shape's `create_saved(db)` return

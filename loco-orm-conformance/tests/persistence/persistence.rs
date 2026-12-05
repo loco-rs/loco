@@ -1224,7 +1224,7 @@ async fn persistence__test_update_attribute_does_not_run_sql_if_attribute_is_not
     let topic = Topic::new().title("Another New Topic").create(&tx).await.unwrap();
     // `update_attribute(:title, same)`: the changeset has nothing to write.
     let (saved, sql) = capture(topic.change().title("Another New Topic").update(&tx)).await;
-    assert!(saved.is_ok());
+    saved.unwrap();
     check("L904", &sql.statements.len());
 }
 
@@ -1234,6 +1234,6 @@ async fn persistence__test_update_does_not_run_sql_if_record_has_not_changed() {
     let tx = cx.tx().await;
     let topic = Topic::new().title("Another New Topic").create(&tx).await.unwrap();
     let (saved, sql) = capture(topic.change().title("Another New Topic").update(&tx)).await;
-    assert!(saved.is_ok());
+    saved.unwrap();
     check("L911", &sql.statements.len());
 }

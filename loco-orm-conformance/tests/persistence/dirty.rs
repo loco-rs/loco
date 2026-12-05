@@ -8,6 +8,7 @@
 //! `Pirate.new` reads the same answers from a stored row that has not been touched.
 
 use loco_orm_conformance::grouped;
+use loco_orm::AttributeChange;
 use loco_orm_conformance::models::Pirate;
 use loco_orm_conformance::ar::Person;
 use loco_orm_conformance::prelude::*;
@@ -16,8 +17,8 @@ use loco_orm_conformance::prelude::*;
 const FIXTURES: &[&str] = &["pirates", "parrots", "people"];
 
 /// `changes` as Ruby's `{ "catchphrase" => [was, now] }` for the one column.
-fn catchphrase_changes(c: &impl std::ops::Deref<Target = loco_orm::write::Changes<Pirate, loco_orm::OneRow>>) -> serde_json::Value {
-    grouped::map(c.changes().iter().map(|ch| {
+fn catchphrase_changes(changes: &[AttributeChange<Pirate>]) -> serde_json::Value {
+    grouped::map(changes.iter().map(|ch| {
         (
             ch.column().name().to_owned(),
             (ch.was(Pirate::catchphrase), ch.now(Pirate::catchphrase)),
@@ -61,7 +62,7 @@ async fn dirty__test_restore_attribute() {
     let change = change.restore(Pirate::catchphrase);
     check("L162", &change.attribute_change(Pirate::catchphrase));
     check("L163", &change.attribute(Pirate::catchphrase));
-    check("L164", &catchphrase_changes(&change));
+    check("L164", &catchphrase_changes(&change.changes()));
     check("L165", &!change.will_save_change_to(Pirate::catchphrase));
 }
 
@@ -84,16 +85,16 @@ async fn dirty__test_object_should_be_changed_if_any_attribute_is_changed() {
     let change = pirate.clone().change();
     check("L298", &!change.is_changed());
     check("L299", &change.changed().iter().map(|c| c.name()).collect::<Vec<_>>());
-    check("L300", &catchphrase_changes(&change));
+    check("L300", &catchphrase_changes(&change.changes()));
     let change = pirate.change().catchphrase("arrr");
     check("L303", &change.is_changed());
     check("L304", &change.attribute_was(Pirate::catchphrase));
     check("L305", &change.changed().iter().map(|c| c.name()).collect::<Vec<_>>());
-    check("L306", &catchphrase_changes(&change));
+    check("L306", &catchphrase_changes(&change.changes()));
     let saved = change.update(&tx).await.unwrap().change();
     check("L309", &!saved.is_changed());
     check("L310", &saved.changed().iter().map(|c| c.name()).collect::<Vec<_>>());
-    check("L311", &catchphrase_changes(&saved));
+    check("L311", &catchphrase_changes(&saved.changes()));
 }
 
 #[tokio::test]

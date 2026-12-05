@@ -3043,6 +3043,53 @@ impl<'a> Generator<'a> {
                         self.0.update_saved(db).await
                     }
 
+                    /// The columns this changeset would change (`changed`).
+                    pub fn changed(&self) -> ::std::vec::Vec<::loco_orm::ColumnRef<#model>> {
+                        self.0.changed()
+                    }
+
+                    /// Whether it would change anything (`changed?`).
+                    pub fn is_changed(&self) -> bool {
+                        self.0.is_changed()
+                    }
+
+                    /// Every change with the stored value and the one to write (`changes`).
+                    pub fn changes(&self) -> ::std::vec::Vec<::loco_orm::AttributeChange<#model>> {
+                        self.0.changes()
+                    }
+
+                    /// Whether it changes the column (`will_save_change_to_attribute?`).
+                    pub fn will_save_change_to<C: #p::Column<Model = #model>>(&self, column: C) -> bool {
+                        self.0.will_save_change_to(column)
+                    }
+
+                    /// The stored value and the one to write for a changed column.
+                    pub fn attribute_change<C: #p::Column<Model = #model>>(
+                        &self,
+                        column: C,
+                    ) -> ::core::option::Option<(
+                        ::core::option::Option<C::Type>,
+                        ::core::option::Option<C::Type>,
+                    )> {
+                        self.0.attribute_change(column)
+                    }
+
+                    /// The value the record holds now (`attribute_was`).
+                    pub fn attribute_was<C: #p::Column<Model = #model>>(
+                        &self,
+                        column: C,
+                    ) -> ::core::option::Option<C::Type> {
+                        self.0.attribute_was(column)
+                    }
+
+                    /// The value the column holds once written (the one set, else stored).
+                    pub fn attribute<C: #p::Column<Model = #model>>(
+                        &self,
+                        column: C,
+                    ) -> ::core::option::Option<C::Type> {
+                        self.0.attribute(column)
+                    }
+
                     /// Drop the pending change of a column (`restore_attribute!`).
                     #[must_use]
                     pub fn restore<C: #p::Column<Model = #model>>(self, column: C) -> Self {
@@ -3078,13 +3125,6 @@ impl<'a> Generator<'a> {
             impl<T> ::core::convert::From<#p::Changes<#model, T>> for #changes<T> {
                 fn from(changes: #p::Changes<#model, T>) -> Self {
                     Self(changes)
-                }
-            }
-
-            impl<T> ::core::ops::Deref for #changes<T> {
-                type Target = #p::Changes<#model, T>;
-                fn deref(&self) -> &Self::Target {
-                    &self.0
                 }
             }
 

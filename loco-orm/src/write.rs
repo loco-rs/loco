@@ -2,12 +2,13 @@
 //! model's metadata; values are always binds.
 
 mod assoc;
+pub mod dirty;
 pub use assoc::{retarget_keyed_row, retarget_unkeyed_row, remove_keyed_rows, remove_unkeyed_rows, Assoc, BelongsToOf, Built, HasManyOf, HasOneOf, Joined, Owns, PartialRow, ThroughJoin, ThroughManyOf, ThroughOneOf};
 
 use std::marker::PhantomData;
 
 use crate::ast::{BinOp, DeleteAst, Func, InsertAst, Node, SelectAst, UpdateAst};
-use crate::dirty::{Change, ColumnRef, Saved};
+use dirty::{AttributeChange, ColumnRef, Saved};
 use crate::error::Dialect;
 use crate::error::{Error, Result};
 use crate::exec::{Deferred, Executor, InTransaction, Suits};
@@ -129,7 +130,7 @@ where
     let stored = insert::<M, E>(given, db).await?;
     let nulls: Vec<Bind> = M::COLUMNS.iter().map(|c| Bind::Null(c.logical)).collect();
     let now = stored.__binds();
-    let changes = crate::dirty::diff::<M>(
+    let changes = dirty::diff::<M>(
         &nulls,
         M::COLUMNS
             .iter()
@@ -1169,7 +1170,7 @@ impl<M: Keyed + Writable> Changes<M, OneRow> {
     /// differs from the stored one, or to an expression.
     #[must_use]
     pub fn changed(&self) -> Vec<ColumnRef<M>> {
-        self.changes().iter().map(Change::column).collect()
+        self.changes().iter().map(AttributeChange::column).collect()
     }
 
     /// Whether the changeset would change anything (Rails `changed?`).
@@ -1180,11 +1181,11 @@ impl<M: Keyed + Writable> Changes<M, OneRow> {
 
     /// Every change, with the stored value and the one to write (Rails `changes`).
     #[must_use]
-    pub fn changes(&self) -> Vec<Change<M>> {
+    pub fn changes(&self) -> Vec<AttributeChange<M>> {
         let Target::Record(record) = &self.target else {
             return Vec::new();
         };
-        crate::dirty::diff::<M>(
+        dirty::diff::<M>(
             &record.__binds(),
             self.sets.iter().map(|(name, node)| {
                 (
@@ -1211,7 +1212,7 @@ impl<M: Keyed + Writable> Changes<M, OneRow> {
         &self,
         _column: C,
     ) -> Option<(Option<C::Type>, Option<C::Type>)> {
-        crate::dirty::change_to::<M, C>(&self.changes())
+        dirty::change_to::<M, C>(&self.changes())
     }
 
     /// The value the record holds now, before this changeset (Rails `attribute_was`,
@@ -1219,7 +1220,7 @@ impl<M: Keyed + Writable> Changes<M, OneRow> {
     #[must_use]
     pub fn attribute_was<C: Column<Model = M>>(&self, column: C) -> Option<C::Type> {
         match &self.target {
-            Target::Record(record) => crate::dirty::attribute::<M, C>(record, column),
+            Target::Record(record) => dirty::attribute::<M, C>(record, column),
             Target::Query(_) => None,
         }
     }
@@ -1250,7 +1251,7 @@ impl<M: Keyed + Writable> Changes<M, OneRow> {
         self
     }
 
-    async fn update_in<E: Executor>(self, db: &E) -> Result<(M, Vec<Change<M>>)> {
+    async fn update_in<E: Executor>(self, db: &E) -> Result<(M, Vec<AttributeChange<M>>)> {
         let Self {
             mut sets,
             target,
@@ -1321,7 +1322,7 @@ impl<M: Keyed + Writable> Changes<M, OneRow> {
             stored.__count_parents(Some(&record), 0, db).await?;
         }
         settle::<M, E>(&stored, Op::Update, db).await?;
-        let changes = crate::dirty::diff::<M>(
+        let changes = dirty::diff::<M>(
             &record.__binds(),
             M::COLUMNS
                 .iter()

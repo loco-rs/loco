@@ -22,7 +22,6 @@ mod ast;
 mod driver;
 mod render;
 
-pub mod dirty;
 pub mod error;
 pub mod exec;
 pub mod expr;
@@ -41,7 +40,6 @@ pub mod write;
 
 pub use loco_orm_macros::{db_enum, migrations, model};
 
-pub use dirty::{Change, ColumnRef, Saved};
 pub use error::{Error, Result};
 pub use exec::{
     Clock, ConnectOptions, Connection, Db, Dialect, Executor, FixedClock, InTransaction, Primary,
@@ -60,6 +58,7 @@ pub use query::{
 };
 pub use types::{Date, Decimal, Id, Json, NaiveDateTime, Time, Timestamp, Uuid, Value};
 pub use upsert::{excluded, Bulk, Single, Upsert, UpsertOn};
+pub use write::dirty::{AttributeChange, ColumnRef, Saved};
 pub use write::{InsertMany, ManyRows, NewRow, OneRow};
 
 /// Everything application code normally needs.
