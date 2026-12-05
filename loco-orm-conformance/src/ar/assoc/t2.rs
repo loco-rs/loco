@@ -8,6 +8,8 @@
 //! Rulings: Rails' abstract class and namespaced classes have no counterpart; a subtype's id
 //! type is its own (`Id<Firm>`), so a foreign key to a firm is an `Option<i64>` read with
 //! `.raw()` where a port compares it.
+//! The enum is named `WhichCompany` on purpose: a `#[db_enum]` named like `CompanyKind` sorts into
+//! the trait-impl list a trybuild snapshot prints.
 #![allow(missing_docs)]
 
 use crate::ser::Ser;
@@ -18,7 +20,7 @@ use serde_json::{json, Value};
 
 /// The class names stored in `companies.type`.
 #[db_enum]
-pub enum CompanyKind {
+pub enum WhichCompany {
     #[stored("Firm")]
     Firm,
     #[stored("DependentFirm")]
@@ -36,7 +38,7 @@ pub enum CompanyKind {
 pub struct Company {
     pub id: Id<Company>,
     #[column(name = "type")]
-    pub type_: Option<CompanyKind>,
+    pub type_: Option<WhichCompany>,
     pub firm_id: Option<i64>,
     pub firm_name: Option<String>,
     pub name: Option<String>,
@@ -52,12 +54,12 @@ pub struct Company {
 crate::ser_model!(Company);
 
 /// `Firm < Company`, with `has_many :clients`.
-#[model(table = "companies", sti(column = type_, kinds = [CompanyKind::Firm]))]
+#[model(table = "companies", sti(column = type_, kinds = [WhichCompany::Firm]))]
 #[has_many(clients: Client, foreign_key = firm_id)]
 pub struct Firm {
     pub id: Id<Firm>,
     #[column(name = "type")]
-    pub type_: CompanyKind,
+    pub type_: WhichCompany,
     pub firm_id: Option<i64>,
     pub firm_name: Option<String>,
     pub name: Option<String>,
@@ -76,13 +78,13 @@ crate::ser_model!(Firm);
 /// `belongs_to :firm`.
 #[model(
     table = "companies",
-    sti(column = type_, kinds = [CompanyKind::Client, CompanyKind::VerySpecialClient])
+    sti(column = type_, kinds = [WhichCompany::Client, WhichCompany::VerySpecialClient])
 )]
 #[belongs_to(firm: Firm, foreign_key = firm_id)]
 pub struct Client {
     pub id: Id<Client>,
     #[column(name = "type")]
-    pub type_: CompanyKind,
+    pub type_: WhichCompany,
     pub firm_id: Option<Id<Firm>>,
     pub firm_name: Option<String>,
     pub name: Option<String>,
@@ -98,11 +100,11 @@ pub struct Client {
 crate::ser_model!(Client);
 
 /// `VerySpecialClient < SpecialClient < Client`.
-#[model(table = "companies", sti(column = type_, kinds = [CompanyKind::VerySpecialClient]))]
+#[model(table = "companies", sti(column = type_, kinds = [WhichCompany::VerySpecialClient]))]
 pub struct VerySpecialClient {
     pub id: Id<VerySpecialClient>,
     #[column(name = "type")]
-    pub type_: CompanyKind,
+    pub type_: WhichCompany,
     pub firm_id: Option<i64>,
     pub firm_name: Option<String>,
     pub name: Option<String>,
@@ -118,11 +120,11 @@ pub struct VerySpecialClient {
 crate::ser_model!(VerySpecialClient);
 
 /// `DependentFirm < Company`.
-#[model(table = "companies", sti(column = type_, kinds = [CompanyKind::DependentFirm]))]
+#[model(table = "companies", sti(column = type_, kinds = [WhichCompany::DependentFirm]))]
 pub struct DependentFirm {
     pub id: Id<DependentFirm>,
     #[column(name = "type")]
-    pub type_: CompanyKind,
+    pub type_: WhichCompany,
     pub firm_id: Option<i64>,
     pub firm_name: Option<String>,
     pub name: Option<String>,
@@ -140,12 +142,12 @@ crate::ser_model!(DependentFirm);
 /// `ExclusivelyDependentFirm < Company`.
 #[model(
     table = "companies",
-    sti(column = type_, kinds = [CompanyKind::ExclusivelyDependentFirm])
+    sti(column = type_, kinds = [WhichCompany::ExclusivelyDependentFirm])
 )]
 pub struct ExclusivelyDependentFirm {
     pub id: Id<ExclusivelyDependentFirm>,
     #[column(name = "type")]
-    pub type_: CompanyKind,
+    pub type_: WhichCompany,
     pub firm_id: Option<i64>,
     pub firm_name: Option<String>,
     pub name: Option<String>,
@@ -161,7 +163,7 @@ pub struct ExclusivelyDependentFirm {
 crate::ser_model!(ExclusivelyDependentFirm);
 
 /// What a `companies` row is, as Rails' `Company.find` answers.
-#[sti_enum(base = Company, kind = CompanyKind, column = type_)]
+#[sti_enum(base = Company, kind = WhichCompany, column = type_)]
 pub enum AnyCompany {
     #[base]
     Company(Company),
