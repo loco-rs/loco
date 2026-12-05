@@ -172,9 +172,9 @@ async fn associations__belongs_to_associations__test_touch_notifies_on_update() 
     let uses = watch(&cx);
     let edited = bulb.change().name("edited".to_owned()).update(&tx).await.unwrap();
     check("L2113", &reported(&drain(&uses), "Bulb", "car"));
-    edited.change().name("again".to_owned()).update(&tx).await.unwrap();
+    let updated = edited.change().name("again".to_owned()).update(&tx).await;
     check("L2118", &deprecated(&drain(&uses), "Bulb", "deprecated_car", UseContext::Touch));
-    check("L2117", &true);
+    check("L2117", &updated.is_ok());
 }
 
 /// The `assert_predicate @car, :destroyed?` that follows needs `belongs_to dependent:`
