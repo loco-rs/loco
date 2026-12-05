@@ -4,7 +4,7 @@
 mod assoc;
 mod graph;
 pub use graph::{Destroy, Graph, IntoChild, Kid, Kids, Parent, Pending, Has, Belongs};
-pub use assoc::{retarget_keyed_row, retarget_unkeyed_row, remove_keyed_rows, remove_unkeyed_rows, Assoc, BelongsToOf, Built, HasManyOf, Loaded, HasOneOf, Joined, Owns, PartialRow, ThroughJoin, ThroughManyOf, ThroughOneOf};
+pub use assoc::{HabtmOf, retarget_keyed_row, retarget_unkeyed_row, remove_keyed_rows, remove_unkeyed_rows, Assoc, BelongsToOf, Built, HasManyOf, Loaded, HasOneOf, Joined, Owns, PartialRow, ThroughJoin, ThroughManyOf, ThroughOneOf};
 pub mod dirty;
 
 use std::marker::PhantomData;

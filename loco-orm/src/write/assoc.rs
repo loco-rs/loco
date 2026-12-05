@@ -1407,3 +1407,225 @@ where
         self.unlink(db, None, Some(how)).await
     }
 }
+
+// ---- has_and_belongs_to_many (D128) -------------------------------------------------------------
+
+/// What `record.assoc(Rel)` answers for a `has_and_belongs_to_many`: a collection whose join
+/// table has no model, so its rows are written by column.
+pub struct HabtmOf<'a, R: Relation> {
+    owner: &'a R::Source,
+}
+
+impl<'a, R: Relation> HabtmOf<'a, R> {
+    #[doc(hidden)]
+    pub const fn __new(owner: &'a R::Source) -> Self {
+        Self { owner }
+    }
+}
+
+collection_reads!(HabtmOf);
+
+fn habtm_hops<R: Relation>(dialect: crate::error::Dialect) -> Result<(Hop, Hop)> {
+    through_hops::<R>(dialect)
+}
+
+/// One join row per target.
+async fn habtm_link<E: Executor>(
+    hops: &(Hop, Hop),
+    owner: &Bind,
+    targets: Vec<Bind>,
+    db: &E,
+) -> Result<()> {
+    if targets.is_empty() {
+        return Ok(());
+    }
+    let ast = crate::ast::InsertAst {
+        table: hops.0.to_table,
+        columns: vec![hops.0.to_col, hops.1.from_col],
+        rows: targets.into_iter().map(|t| vec![owner.clone(), t]).collect(),
+        conflict: None,
+        returning: Vec::new(),
+    };
+    db.__execute(crate::render::insert(&ast, db.dialect())?).await?;
+    Ok(())
+}
+
+/// Delete the join rows of `owner`, only those of `targets` when given.
+async fn habtm_unlink<E: Executor>(
+    hops: &(Hop, Hop),
+    owner: &Bind,
+    targets: Option<Vec<Bind>>,
+    db: &E,
+) -> Result<u64> {
+    let mut filter = Node::column(hops.0.to_table, hops.0.to_col)
+        .binary(BinOp::Eq, Node::Bind(owner.clone()));
+    if let Some(targets) = targets {
+        if targets.is_empty() {
+            return Ok(0);
+        }
+        filter = filter.and(Node::In {
+            expr: Box::new(Node::column(hops.0.to_table, hops.1.from_col)),
+            list: targets.into_iter().map(Node::Bind).collect(),
+            negated: false,
+        });
+    }
+    let ast = DeleteAst {
+        table: hops.0.to_table,
+        filter: Some(filter),
+    };
+    db.__execute(crate::render::delete(&ast, db.dialect())?).await
+}
+
+impl<R> HabtmOf<'_, R>
+where
+    R: crate::load::Habtm,
+    R::Target: Keyed + Writable,
+{
+    fn key(&self) -> R::Key {
+        R::source_key(self.owner).expect("an owner has a key")
+    }
+
+    /// Insert the target (`developer.projects.create(..)`) and the join row that links it.
+    pub async fn create<E, N>(&self, db: &E, new: N) -> Result<R::Target>
+    where
+        E: Executor + Suits<<R::Target as Model>::Write>,
+        N: NewRow<R::Target>,
+    {
+        let hops = habtm_hops::<R>(db.dialect())?;
+        async fn run<R, E>(
+            hops: &(Hop, Hop),
+            owner: &Bind,
+            values: Vec<(&'static str, Bind)>,
+            db: &E,
+        ) -> Result<R::Target>
+        where
+            R: Relation,
+            R::Target: Keyed + Writable,
+            E: Executor,
+        {
+            let target = insert_in::<R::Target, E>(values, db).await?;
+            habtm_link(hops, owner, vec![target.key().to_bind()], db).await?;
+            Ok(target)
+        }
+        let owner = self.key().to_bind();
+        let values = new.__values();
+        in_tx!(db, run::<R, _>; &hops, &owner, values)
+    }
+
+    /// Link `target` (`developer.projects << project`): one join row, as many times as asked.
+    pub async fn push<E: Executor>(&self, db: &E, target: &R::Target) -> Result<()> {
+        self.push_all(db, std::slice::from_ref(target)).await
+    }
+
+    /// Link every target (`developer.projects.concat(a, b)`): one join row each, one statement.
+    pub async fn push_all<E: Executor>(&self, db: &E, targets: &[R::Target]) -> Result<()> {
+        let hops = habtm_hops::<R>(db.dialect())?;
+        habtm_link(
+            &hops,
+            &self.key().to_bind(),
+            targets.iter().map(|t| t.key().to_bind()).collect(),
+            db,
+        )
+        .await
+    }
+
+    /// Unlink `target` (`collection.delete`): its join rows go, the row stays. Answers how many.
+    pub async fn delete<E: Executor>(&self, db: &E, target: &R::Target) -> Result<u64> {
+        self.delete_all_of(db, std::slice::from_ref(target)).await
+    }
+
+    /// Unlink every target in the list.
+    pub async fn delete_all_of<E: Executor>(&self, db: &E, targets: &[R::Target]) -> Result<u64> {
+        let hops = habtm_hops::<R>(db.dialect())?;
+        habtm_unlink(
+            &hops,
+            &self.key().to_bind(),
+            Some(targets.iter().map(|t| t.key().to_bind()).collect()),
+            db,
+        )
+        .await
+    }
+
+    /// Unlink `target` (`collection.destroy`): a habtm destroys its join rows, never the target.
+    pub async fn destroy<E: Executor>(&self, db: &E, target: &R::Target) -> Result<u64> {
+        self.delete(db, target).await
+    }
+
+    /// Unlink every target (`collection.clear`, `delete_all`, `destroy_all`). Answers how many
+    /// join rows there were.
+    pub async fn clear<E: Executor>(&self, db: &E) -> Result<u64> {
+        let hops = habtm_hops::<R>(db.dialect())?;
+        habtm_unlink(&hops, &self.key().to_bind(), None, db).await
+    }
+
+    /// `collection.destroy_all`: the same as [`clear`](Self::clear).
+    pub async fn destroy_all<E: Executor>(&self, db: &E) -> Result<u64> {
+        self.clear(db).await
+    }
+
+    /// Make the collection exactly `targets` (`developer.projects = [..]`): join rows of the
+    /// others go, missing ones are inserted. Answers how many join rows were added.
+    pub async fn replace<E: Executor>(&self, db: &E, targets: &[R::Target]) -> Result<u64> {
+        let hops = habtm_hops::<R>(db.dialect())?;
+        async fn run<R, E>(
+            hops: &(Hop, Hop),
+            key: &R::Key,
+            targets: &[R::Target],
+            db: &E,
+        ) -> Result<u64>
+        where
+            R: Relation,
+            R::Target: Keyed + Writable,
+            E: Executor,
+        {
+            let owner = key.to_bind();
+            let current: Vec<Bind> = members::<R, E>(key, None, db)
+                .await?
+                .iter()
+                .map(|t| t.key().to_bind())
+                .collect();
+            let wanted: Vec<Bind> = targets.iter().map(|t| t.key().to_bind()).collect();
+            let mut leaving = Vec::new();
+            for bind in &current {
+                if !wanted.contains(bind) && !leaving.contains(bind) {
+                    leaving.push(bind.clone());
+                }
+            }
+            habtm_unlink(hops, &owner, Some(leaving), db).await?;
+            let mut added = Vec::new();
+            for bind in wanted {
+                if !current.contains(&bind) {
+                    added.push(bind);
+                }
+            }
+            let n = added.len() as u64;
+            habtm_link(hops, &owner, added, db).await?;
+            Ok(n)
+        }
+        let key = self.key();
+        in_tx!(db, run::<R, _>; &hops, &key, targets)
+    }
+
+    /// `developer.project_ids = [..]`: find the rows (`NotFound` when one is missing) and
+    /// [`replace`](Self::replace) the collection with them.
+    pub async fn set_ids<E: Executor>(
+        &self,
+        db: &E,
+        ids: impl IntoIterator<Item = <R::Target as Keyed>::Key>,
+    ) -> Result<u64> {
+        let rows = <R::Target as Keyed>::find_many(ids, db).await?;
+        self.replace(db, &rows).await
+    }
+
+    /// The first target, or a new one made from `new` with its join row.
+    pub async fn first_or_create<E, N>(&self, db: &E, new: N) -> Result<R::Target>
+    where
+        E: Executor + Suits<<R::Target as Model>::Write>,
+        N: NewRow<R::Target>,
+    {
+        match self.query().first(db).await? {
+            Some(found) => Ok(found),
+            None => self.create(db, new).await,
+        }
+    }
+}
