@@ -77,7 +77,7 @@ pub use route_table::{path, PathArgs, PathParams, RouteEntry, RouteTable};
 pub use routes::Routes;
 use serde::Serialize;
 
-#[cfg(feature = "with-db")]
+#[cfg(loco_any_db)]
 use crate::model::ModelError;
 use crate::{config::ValidationResponse, errors::Error, Result};
 
@@ -267,6 +267,40 @@ fn validation_error_response(
     }
 }
 
+/// The response for a loco-orm error (SPEC §8): the rows the caller asked for that
+/// are not there are `404`, a unique violation or a stale write `409`, a refused
+/// write or a failed validation `422` (validation follows `errors.validation_response`,
+/// like every other validation failure), and anything else a generic `500`.
+#[cfg(loco_orm_db)]
+fn orm_error_response(err: &loco_orm::Error) -> (StatusCode, ErrorDetail) {
+    use loco_orm::Error as E;
+    match err {
+        E::NotFound { .. } => (
+            StatusCode::NOT_FOUND,
+            ErrorDetail::new("not_found", "Resource was not found"),
+        ),
+        E::Validation(errors) => {
+            validation_error_response(&crate::validation::ModelValidationErrors::from(errors))
+        }
+        E::UniqueViolation(_) => (
+            StatusCode::CONFLICT,
+            ErrorDetail::new("conflict", "Resource already exists"),
+        ),
+        E::Stale { .. } => (
+            StatusCode::CONFLICT,
+            ErrorDetail::new("stale", "Resource was changed by someone else"),
+        ),
+        E::Aborted { .. } => (
+            StatusCode::UNPROCESSABLE_ENTITY,
+            ErrorDetail::new("aborted", "The change was refused"),
+        ),
+        _ => (
+            StatusCode::INTERNAL_SERVER_ERROR,
+            ErrorDetail::new("internal_server_error", "Internal Server Error"),
+        ),
+    }
+}
+
 /// The `Display` of every `source()` below `err`, outermost first, joined
 /// with `": "`; `None` when it has no source.
 fn source_chain(err: &dyn std::error::Error) -> Option<String> {
@@ -365,12 +399,12 @@ impl IntoResponse for Error {
 
             Self::Validation(ref errors) => validation_error_response(errors),
 
-            #[cfg(feature = "with-db")]
+            #[cfg(loco_any_db)]
             Self::Model(ModelError::EntityNotFound) => (
                 StatusCode::NOT_FOUND,
                 ErrorDetail::new("not_found", "Resource was not found"),
             ),
-            #[cfg(feature = "with-db")]
+            #[cfg(loco_any_db)]
             Self::Model(ModelError::EntityAlreadyExists) => (
                 StatusCode::CONFLICT,
                 ErrorDetail::new("conflict", "Resource already exists"),
@@ -380,7 +414,7 @@ impl IntoResponse for Error {
                 StatusCode::BAD_REQUEST,
                 ErrorDetail::new("tenant_mismatch", "Model belongs to a different tenant"),
             ),
-            #[cfg(feature = "with-db")]
+            #[cfg(loco_any_db)]
             Self::Model(ModelError::Validation(ref errors)) => validation_error_response(errors),
 
             // --- Internal / infrastructure errors: deliberately no `_` arm.
@@ -430,6 +464,11 @@ impl IntoResponse for Error {
                 ErrorDetail::new("internal_server_error", "Internal Server Error"),
             ),
 
+            #[cfg(loco_orm_db)]
+            Self::Orm(ref err) => orm_error_response(err),
+            #[cfg(loco_orm_db)]
+            Self::Model(ModelError::Orm(ref err)) => orm_error_response(err),
+
             // Other `ModelError` variants are internal/infrastructure errors
             // (DB, generic `Any`, free-form `Message`, and, when `auth`
             // is enabled, `Jwt`) and are collapsed to 500 like their
@@ -439,7 +478,12 @@ impl IntoResponse for Error {
                 StatusCode::INTERNAL_SERVER_ERROR,
                 ErrorDetail::new("internal_server_error", "Internal Server Error"),
             ),
-            #[cfg(all(feature = "with-db", feature = "auth"))]
+            #[cfg(loco_orm_db)]
+            Self::Model(ModelError::Any(_) | ModelError::Message(_)) => (
+                StatusCode::INTERNAL_SERVER_ERROR,
+                ErrorDetail::new("internal_server_error", "Internal Server Error"),
+            ),
+            #[cfg(all(loco_any_db, feature = "auth"))]
             Self::Model(ModelError::Jwt(_)) => (
                 StatusCode::INTERNAL_SERVER_ERROR,
                 ErrorDetail::new("internal_server_error", "Internal Server Error"),
@@ -489,7 +533,7 @@ mod tests {
         (status, json)
     }
 
-    #[cfg(feature = "with-db")]
+    #[cfg(loco_any_db)]
     #[tokio::test]
     async fn model_entity_not_found_maps_to_404() {
         let (status, json) = response_json(Error::Model(ModelError::EntityNotFound)).await;

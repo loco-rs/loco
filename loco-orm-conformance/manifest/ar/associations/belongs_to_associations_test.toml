@@ -225,8 +225,8 @@ area = "associations"
 ruby = "test_natural_assignment"
 class = "BelongsToAssociationsTest"
 kind = "def"
-status = "deferred(association-writers)"
-decision = "D61"
+status = "port"
+decision = "D122"
 tags = ["was:na(R18)", "t1e:was:port"]
 
 [[test]]
@@ -246,8 +246,8 @@ area = "associations"
 ruby = "test_natural_assignment_with_primary_key"
 class = "BelongsToAssociationsTest"
 kind = "def"
-status = "deferred(association-writers)"
-decision = "D61"
+status = "port"
+decision = "D122"
 tags = ["was:na(R18)", "t1e:was:port"]
 
 [[test]]
@@ -353,7 +353,7 @@ area = "associations"
 ruby = "test_should_set_composite_foreign_key_on_association_when_key_changes_on_associated_record"
 class = "BelongsToAssociationsTest"
 kind = "def"
-status = "deferred(association-writers)"
+status = "port"
 tags = ["t1e:was:port"]
 
 [[test]]
@@ -363,7 +363,7 @@ area = "associations"
 ruby = "test_clearing_optional_cpk_belongs_to_should_preserve_shared_pk"
 class = "BelongsToAssociationsTest"
 kind = "def"
-status = "deferred(association-writers)"
+status = "port"
 tags = ["t1e:was:port"]
 
 [[test]]
@@ -383,9 +383,9 @@ area = "associations"
 ruby = "test_building_the_belonging_object_with_implicit_sti_base_class"
 class = "BelongsToAssociationsTest"
 kind = "def"
-status = "deferred(sti)"
-decision = "D61"
-tags = ["was:na(R05)"]
+status = "na(R17)"
+decision = "D126"
+tags = ["was:na(R05)", "t3:was:deferred(sti)"]
 
 [[test]]
 id = "associations__belongs_to_associations__test_building_the_belonging_object_with_explicit_sti_base_class"
@@ -394,9 +394,9 @@ area = "associations"
 ruby = "test_building_the_belonging_object_with_explicit_sti_base_class"
 class = "BelongsToAssociationsTest"
 kind = "def"
-status = "deferred(sti)"
-decision = "D61"
-tags = ["was:na(R05)"]
+status = "na(R17)"
+decision = "D126"
+tags = ["was:na(R05)", "t3:was:deferred(sti)"]
 
 [[test]]
 id = "associations__belongs_to_associations__test_building_the_belonging_object_with_sti_subclass"
@@ -405,9 +405,9 @@ area = "associations"
 ruby = "test_building_the_belonging_object_with_sti_subclass"
 class = "BelongsToAssociationsTest"
 kind = "def"
-status = "deferred(sti)"
-decision = "D61"
-tags = ["was:na(R05)"]
+status = "na(R17)"
+decision = "D126"
+tags = ["was:na(R05)", "t3:was:deferred(sti)"]
 
 [[test]]
 id = "associations__belongs_to_associations__test_building_the_belonging_object_with_an_invalid_type"
@@ -416,9 +416,9 @@ area = "associations"
 ruby = "test_building_the_belonging_object_with_an_invalid_type"
 class = "BelongsToAssociationsTest"
 kind = "def"
-status = "deferred(sti)"
-decision = "D61"
-tags = ["was:na(R05)"]
+status = "na(R17)"
+decision = "D126"
+tags = ["was:na(R05)", "t3:was:deferred(sti)"]
 
 [[test]]
 id = "associations__belongs_to_associations__test_building_the_belonging_object_with_an_unrelated_type"
@@ -427,9 +427,9 @@ area = "associations"
 ruby = "test_building_the_belonging_object_with_an_unrelated_type"
 class = "BelongsToAssociationsTest"
 kind = "def"
-status = "deferred(sti)"
-decision = "D61"
-tags = ["was:na(R05)"]
+status = "na(R17)"
+decision = "D126"
+tags = ["was:na(R05)", "t3:was:deferred(sti)"]
 
 [[test]]
 id = "associations__belongs_to_associations__test_building_the_belonging_object_with_primary_key"
@@ -662,7 +662,7 @@ area = "associations"
 ruby = "test_belongs_to_counter_after_touch"
 class = "BelongsToAssociationsTest"
 kind = "def"
-status = "deferred(callback-chain)"
+status = "port"
 tags = ["t1e:was:port"]
 
 [[test]]
@@ -792,8 +792,8 @@ area = "associations"
 ruby = "test_assignment_before_child_saved"
 class = "BelongsToAssociationsTest"
 kind = "def"
-status = "deferred(association-writers)"
-decision = "D61"
+status = "port"
+decision = "D122"
 tags = ["was:na(R18)", "t1e:was:deferred(autosave)"]
 
 [[test]]
@@ -803,8 +803,8 @@ area = "associations"
 ruby = "test_assignment_before_child_saved_with_primary_key"
 class = "BelongsToAssociationsTest"
 kind = "def"
-status = "deferred(association-writers)"
-decision = "D61"
+status = "port"
+decision = "D122"
 tags = ["was:na(R18)", "t1e:was:deferred(autosave)"]
 
 [[test]]
@@ -946,7 +946,7 @@ area = "associations"
 ruby = "test_polymorphic_assignment_foreign_key_type_string"
 class = "BelongsToAssociationsTest"
 kind = "def"
-status = "deferred(association-writers)"
+status = "port"
 tags = ["t1e:was:port"]
 
 [[test]]
@@ -956,7 +956,7 @@ area = "associations"
 ruby = "test_polymorphic_assignment_foreign_type_field_updating"
 class = "BelongsToAssociationsTest"
 kind = "def"
-status = "deferred(association-writers)"
+status = "port"
 tags = ["t1e:was:port"]
 
 [[test]]
@@ -966,7 +966,7 @@ area = "associations"
 ruby = "test_polymorphic_assignment_with_primary_key_foreign_type_field_updating"
 class = "BelongsToAssociationsTest"
 kind = "def"
-status = "deferred(association-writers)"
+status = "port"
 tags = ["t1e:was:port"]
 
 [[test]]
@@ -976,7 +976,7 @@ area = "associations"
 ruby = "test_polymorphic_assignment_updates_foreign_id_field_for_new_and_saved_records"
 class = "BelongsToAssociationsTest"
 kind = "def"
-status = "deferred(association-writers)"
+status = "port"
 tags = ["t1e:was:port"]
 
 [[test]]
@@ -986,7 +986,7 @@ area = "associations"
 ruby = "test_assignment_updates_foreign_id_field_for_new_and_saved_records"
 class = "BelongsToAssociationsTest"
 kind = "def"
-status = "deferred(association-writers)"
+status = "port"
 tags = ["t1e:was:port"]
 
 [[test]]
@@ -996,7 +996,7 @@ area = "associations"
 ruby = "test_polymorphic_assignment_with_primary_key_updates_foreign_id_field_for_new_and_saved_records"
 class = "BelongsToAssociationsTest"
 kind = "def"
-status = "deferred(association-writers)"
+status = "port"
 tags = ["t1e:was:port"]
 
 [[test]]
@@ -1006,7 +1006,7 @@ area = "associations"
 ruby = "test_polymorphic_assignment_with_nil"
 class = "BelongsToAssociationsTest"
 kind = "def"
-status = "deferred(association-writers)"
+status = "port"
 tags = ["t1e:was:port"]
 
 [[test]]
@@ -1063,7 +1063,7 @@ area = "associations"
 ruby = "test_dependency_should_halt_parent_destruction"
 class = "BelongsToAssociationsTest"
 kind = "def"
-status = "deferred(callback-chain)"
+status = "port"
 tags = ["t1e:was:port"]
 
 [[test]]
@@ -1073,7 +1073,7 @@ area = "associations"
 ruby = "test_dependency_should_halt_parent_destruction_with_cascaded_three_levels"
 class = "BelongsToAssociationsTest"
 kind = "def"
-status = "deferred(callback-chain)"
+status = "port"
 tags = ["t1e:was:port"]
 
 [[test]]
@@ -1629,7 +1629,7 @@ area = "associations"
 ruby = "test_association_with_query_constraints_assigns_id_on_replacement"
 class = "BelongsToAssociationsTest"
 kind = "test"
-status = "deferred(association-writers)"
+status = "port"
 tags = ["t1e:was:port"]
 
 [[test]]
@@ -1659,8 +1659,8 @@ area = "associations"
 ruby = "test_<association>"
 class = "DeprecatedBelongsToAssociationsTest"
 kind = "test"
-status = "deferred(deprecated-associations)"
-decision = "D61"
+status = "port"
+decision = "D131"
 tags = ["was:na(R01)", "t1e:was:port"]
 
 [[test]]
@@ -1670,8 +1670,8 @@ area = "associations"
 ruby = "test_<association>="
 class = "DeprecatedBelongsToAssociationsTest"
 kind = "test"
-status = "deferred(deprecated-associations)"
-decision = "D61"
+status = "port"
+decision = "D131"
 tags = ["was:na(R01)", "t1e:was:port"]
 
 [[test]]
@@ -1681,8 +1681,8 @@ area = "associations"
 ruby = "test_reload_<association>"
 class = "DeprecatedBelongsToAssociationsTest"
 kind = "test"
-status = "deferred(deprecated-associations)"
-decision = "D61"
+status = "na(R17)"
+decision = "D131"
 tags = ["was:na(R01)", "t1e:was:port"]
 
 [[test]]
@@ -1692,8 +1692,8 @@ area = "associations"
 ruby = "test_reset_<association>"
 class = "DeprecatedBelongsToAssociationsTest"
 kind = "test"
-status = "deferred(deprecated-associations)"
-decision = "D61"
+status = "na(R17)"
+decision = "D131"
 tags = ["was:na(R01)", "t1e:was:port"]
 
 [[test]]
@@ -1703,8 +1703,8 @@ area = "associations"
 ruby = "test_build_<association>"
 class = "DeprecatedBelongsToAssociationsTest"
 kind = "test"
-status = "deferred(deprecated-associations)"
-decision = "D61"
+status = "port"
+decision = "D131"
 tags = ["was:na(R18)", "t1e:was:port"]
 
 [[test]]
@@ -1714,8 +1714,8 @@ area = "associations"
 ruby = "test_create_<association>"
 class = "DeprecatedBelongsToAssociationsTest"
 kind = "test"
-status = "deferred(deprecated-associations)"
-decision = "D61"
+status = "port"
+decision = "D131"
 tags = ["was:na(R18)", "t1e:was:port"]
 
 [[test]]
@@ -1725,8 +1725,8 @@ area = "associations"
 ruby = "test_create_<association>!"
 class = "DeprecatedBelongsToAssociationsTest"
 kind = "test"
-status = "deferred(deprecated-associations)"
-decision = "D61"
+status = "port"
+decision = "D131"
 tags = ["was:na(R18)", "t1e:was:port"]
 
 [[test]]
@@ -1736,8 +1736,8 @@ area = "associations"
 ruby = "test_<association>_changed?"
 class = "DeprecatedBelongsToAssociationsTest"
 kind = "test"
-status = "deferred(deprecated-associations)"
-decision = "D61"
+status = "na(R17)"
+decision = "D131"
 tags = ["was:na(R18)", "t1e:was:deferred(dirty-tracking)"]
 
 [[test]]
@@ -1747,8 +1747,8 @@ area = "associations"
 ruby = "test_<association>_previously_changed?"
 class = "DeprecatedBelongsToAssociationsTest"
 kind = "test"
-status = "deferred(deprecated-associations)"
-decision = "D61"
+status = "na(R17)"
+decision = "D131"
 tags = ["was:na(R18)", "t1e:was:deferred(dirty-tracking)"]
 
 [[test]]
@@ -1758,7 +1758,8 @@ area = "associations"
 ruby = "test_parent_destroy_(not_deprecated)"
 class = "DeprecatedBelongsToAssociationsTest"
 kind = "test"
-status = "deferred(deprecated-associations)"
+status = "port"
+decision = "D131"
 tags = ["t1e:was:na(R16)"]
 
 [[test]]
@@ -1768,7 +1769,8 @@ area = "associations"
 ruby = "test_parent_destroy_(deprecated)"
 class = "DeprecatedBelongsToAssociationsTest"
 kind = "test"
-status = "deferred(deprecated-associations)"
+status = "port"
+decision = "D131"
 tags = ["t1e:was:na(R16)"]
 
 [[test]]
@@ -1778,7 +1780,8 @@ area = "associations"
 ruby = "test_touch_notifies_on_creation_(not_deprecated)"
 class = "DeprecatedBelongsToAssociationsTest"
 kind = "test"
-status = "deferred(deprecated-associations)"
+status = "port"
+decision = "D131"
 tags = ["t1e:was:na(R16)"]
 
 [[test]]
@@ -1788,7 +1791,8 @@ area = "associations"
 ruby = "test_touch_notifies_on_creation_(deprecated)"
 class = "DeprecatedBelongsToAssociationsTest"
 kind = "test"
-status = "deferred(deprecated-associations)"
+status = "port"
+decision = "D131"
 tags = ["t1e:was:na(R16)"]
 
 [[test]]
@@ -1798,8 +1802,8 @@ area = "associations"
 ruby = "test_touch_notifies_on_update"
 class = "DeprecatedBelongsToAssociationsTest"
 kind = "test"
-status = "deferred(deprecated-associations)"
-decision = "D61"
+status = "port"
+decision = "D131"
 tags = ["was:na(R13)", "t1e:was:deferred(instrumentation)"]
 
 [[test]]
@@ -1809,7 +1813,8 @@ area = "associations"
 ruby = "test_touch_notifies_on_destroy_(not_deprecated)"
 class = "DeprecatedBelongsToAssociationsTest"
 kind = "test"
-status = "deferred(deprecated-associations)"
+status = "port"
+decision = "D131"
 tags = ["t1e:was:na(R16)"]
 
 [[test]]
@@ -1819,5 +1824,6 @@ area = "associations"
 ruby = "test_touch_notifies_on_destroy_(deprecated)"
 class = "DeprecatedBelongsToAssociationsTest"
 kind = "test"
-status = "deferred(deprecated-associations)"
+status = "port"
+decision = "D131"
 tags = ["t1e:was:na(R16)"]

@@ -1,0 +1,14 @@
+# Upstream ledger — bugs and gaps found in open-source dependencies
+
+Every defect we hit in a dependency gets a row here, with a minimal reproduction, so it can be
+contributed back. Nothing is filed or opened upstream without the owner's say-so; this ledger
+is what we would submit.
+
+Status: `suspected` (seen in our tests, not yet reduced) → `confirmed` (minimal repro against
+the released version) → `checked-upstream` (searched upstream issues/PRs and main; still open)
+→ `ready` (repro + patch + test prepared here) → `submitted` (owner approved; link) → `fixed`.
+
+| # | Project / version | What happens | Where | Our workaround | Status | Repro / patch |
+|---|---|---|---|---|---|---|
+| U1 | sqlx-postgres 0.9.1 (latest; main identical) | Dropping a `PgCopyIn` without `finish`/`abort` (also after a cancelled `send`) desyncs the connection protocol: `Drop` (src/copy.rs:308) queues `CopyFail` but does not increment `pending_ready_for_query_count`, so the next use does not drain the server's ErrorResponse + ReadyForQuery. On one connection: next query gets the CopyFail error, the one after a wrong "no rows returned"; after a dropped transaction, "expected ParseComplete, got CommandComplete". Through a pool it is drained on release (no defect). Partial `CopyData` frames are cancel-safe (not a bug). | loco-orm D145 review | `driver/mod.rs` `detached`: COPY runs on its own task | ready | research/orm-eval/upstream/u1-sqlx-copy-drop/ (FINDINGS.md with draft issue, tests/copy.rs, fix.diff: one line in Drop, verified with a [patch.crates-io] override) |
+| U2 | sea-query 1.0.2 | The SQLite query builder silently drops `FOR UPDATE` / `FOR SHARE` instead of rejecting it. | render/PANIC_AUDIT.md | `lock_clause` returns `Unsupported` on SQLite | suspected | — |

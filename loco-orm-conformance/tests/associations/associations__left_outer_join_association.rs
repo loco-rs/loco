@@ -49,3 +49,11 @@ async fn associations__left_outer_join_association__test_merging_left_joins_shou
 fn unused(_: Rating) {
     let _ = gap;
 }
+
+/// `assert_empty scope.where("comments.type" => "Comment")` (GAPS-PP `relation-unloaded-sql`).
+#[tokio::test]
+async fn associations__left_outer_join_association__test_find_with_sti_join() {
+    if gap("relation-unloaded-sql") {
+        return;
+    }
+}

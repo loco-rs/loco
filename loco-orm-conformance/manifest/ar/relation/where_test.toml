@@ -284,9 +284,9 @@ area = "querying"
 ruby = "test_polymorphic_sti_shallow_where"
 class = "ActiveRecord::WhereTest"
 kind = "def"
-status = "deferred(sti)"
-decision = "D61"
-tags = ["was:na(R05)"]
+status = "port"
+decision = "D126"
+tags = ["was:na(R05)", "t3:was:deferred(sti)"]
 
 [[test]]
 id = "relation__where__test_polymorphic_nested_where"
@@ -304,9 +304,9 @@ area = "querying"
 ruby = "test_polymorphic_sti_nested_where"
 class = "ActiveRecord::WhereTest"
 kind = "def"
-status = "deferred(sti)"
-decision = "D61"
-tags = ["was:na(R05)"]
+status = "port"
+decision = "D126"
+tags = ["was:na(R05)", "t3:was:deferred(sti)"]
 
 [[test]]
 id = "relation__where__test_decorated_polymorphic_where"

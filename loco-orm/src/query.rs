@@ -2,8 +2,15 @@
 //! scope `S`, and loads the relations `L`.
 
 mod alias;
+mod batches;
 mod compose;
+mod load_async;
 mod merge;
+mod scoping;
+pub use scoping::Scoped;
+
+pub use batches::{loaded_batches, Batch, BatchOrder, InBatches};
+pub use load_async::Loading;
 
 pub use alias::TableAlias;
 pub use compose::{exists, not_exists, select, Correlated, InQuery, Locked};
@@ -85,7 +92,7 @@ pub(crate) async fn fetch_models<M: Model, E: Executor>(ast: SelectAst, db: &E) 
     let rows = db.__fetch(statement).await?;
     let mut out = Vec::with_capacity(rows.len());
     for row in &rows {
-        out.push(M::__from_row(row, 0)?);
+        out.push(M::__found(row, 0)?);
     }
     Ok(out)
 }
@@ -246,6 +253,16 @@ pub struct Page<T> {
 }
 
 impl<M: Model> Query<M, M, ()> {
+    /// A query from a finished select (the batch relations of `in_batches`).
+    pub(crate) fn from_ast(ast: SelectAst) -> Self {
+        Self {
+            ast,
+            loads: (),
+            create_with: Vec::new(),
+            _marker: PhantomData,
+        }
+    }
+
     /// A query over every row of `M`, with the model's default scope (D109).
     #[must_use]
     pub fn new() -> Self {
@@ -272,6 +289,46 @@ impl<M: Model> Query<M, M, ()> {
             M::__sti_scope(query)
         } else {
             query
+        }
+    }
+}
+
+impl<M: Model> Query<M, M, ()> {
+    /// This query read as another model over the same table, conditions, order and limits
+    /// kept (Rails `Post.where(..).or(SpecialPost.all)`: a subtype's relation joins its
+    /// base's). The subtype's `type IN (..)` condition travels with it, so
+    /// `Post::filter(..).or(SpecialPost::query().widen())` is `id = 1 OR type = 'SpecialPost'`.
+    /// `N` must be this model or an ancestor it declares (`sti(.., within = [Base])`), so
+    /// `Hound::query().widen::<Mutt>()` does not compile. `N`'s default scope applies too.
+    /// A `StiWithin` implemented by hand for a model over another table is
+    /// `Error::Configuration` when the query runs (D126).
+    #[must_use]
+    pub fn widen<N: Model>(self) -> Query<N, N, ()>
+    where
+        M: crate::model::StiWithin<N>,
+    {
+        let mut ast = self.ast;
+        ast.columns = model_columns::<N>();
+        if N::SCOPED && N::TABLE == M::TABLE {
+            if let Some(scope) = N::__default_scope(Query::<N>::raw()).into_ast().filter {
+                ast.filter = Some(match ast.filter.take() {
+                    Some(filter) => filter.and(scope),
+                    None => scope,
+                });
+            }
+        }
+        if N::TABLE != M::TABLE {
+            ast.invalid = Some(format!(
+                "`widen` reads a query of `{}` as `{}`, which is over another table",
+                M::NAME,
+                N::NAME
+            ));
+        }
+        Query {
+            ast,
+            loads: (),
+            create_with: self.create_with,
+            _marker: PhantomData,
         }
     }
 }
@@ -721,6 +778,8 @@ impl<M: Keyed, S, L> Query<M, S, L> {
         let mut base = self.ast;
         base.limit = None;
         base.order.clear();
+        // The walk's own statements are never served from, or kept in, the query cache.
+        base.skip_cache = true;
         let mut after: Option<M::Key> = None;
         let mut batches = 0;
         loop {
@@ -846,6 +905,10 @@ pub(crate) fn related_query_of<R: Relation>(owner: &R::Source, key: &R::Key) -> 
         query.ast.pending = None;
     }
     crate::load::apply_owner_shape(&mut query.ast, &R::hops());
+    query
+        .ast
+        .reports
+        .extend(crate::load::uses_of_type::<R>(crate::ast::UseContext::Method(crate::ast::MethodKind::Read)));
     R::owner_scope(query, owner)
 }
 
@@ -1186,6 +1249,8 @@ impl<M: Writable, S> Query<M, S, ()> {
                 given.push((column, bind));
             }
         }
+        // A subtype writes its own discriminator unless the row or the query set one (D126).
+        crate::write::sti_default::<M>(&mut given);
         crate::write::insert_given::<M, E>(given, db).await
     }
 }

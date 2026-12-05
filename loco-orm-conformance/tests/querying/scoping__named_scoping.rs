@@ -131,3 +131,29 @@ async fn scoping__named_scoping__test_chaining_applies_last_conditions_when_crea
     let post = approved(rejected(approved(Topic::query()))).create(Topic::new(), &tx).await.unwrap();
     check("L465", &post.approved.is_some_and(|a| a));
 }
+
+// ---- STI rows (unit T3, D126) ----------------------------------------------------------------
+mod sti {
+    use loco_orm_conformance::ar::assoc::t3::{Post, SpecialComment, SpecialPost};
+    use loco_orm_conformance::prelude::*;
+
+    const FIXTURES: &[&str] = &["posts", "authors", "topics", "comments", "author_addresses"];
+
+    /// A scope is a function on the model; the subtype inherits it and keeps its `type`.
+    #[tokio::test]
+    async fn scoping__named_scoping__test_scope_with_sti() {
+        let cx = Cx::new(FIXTURES).await;
+        let tx = cx.tx().await;
+        check("L156", &Post::containing_the_letter_a().count(&tx).await.unwrap());
+        check("L157", &SpecialPost::containing_the_letter_a().count(&tx).await.unwrap());
+    }
+
+    /// `SpecialComment.where(body: "go wild").created.count`: `created` is `all`.
+    #[tokio::test]
+    async fn scoping__named_scoping__test_subclass_merges_scopes_properly() {
+        let cx = Cx::new(FIXTURES).await;
+        let tx = cx.tx().await;
+        let n = SpecialComment::query().filter(SpecialComment::body.eq("go wild")).count(&tx).await;
+        check("L596", &n.unwrap());
+    }
+}

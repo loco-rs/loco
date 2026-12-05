@@ -406,3 +406,42 @@ async fn migrator__test_migrator_with_missing_version_numbers() {
         check_err(key, &migrator.up_to(target).await);
     }
 }
+
+#[tokio::test]
+async fn migrator__test_migrator_verbosity() {
+    let m = Mig::new().await;
+    // `Migration.verbose = true`; `message_count` is the lines the migrator wrote.
+    let migrator = Migrator::new(m.db(), sensors(3)).verbose(true);
+    migrator.up_to(1).await.unwrap_or_else(|e| panic!("up: {e}"));
+    check("L370", &migrator.take_messages().len());
+    migrator.down_to(0).await.unwrap_or_else(|e| panic!("down: {e}"));
+    check("L375", &migrator.take_messages().len());
+}
+
+#[tokio::test]
+async fn migrator__test_migrator_verbosity_off() {
+    let m = Mig::new().await;
+    let migrator = Migrator::new(m.db(), sensors(3)).verbose(false);
+    migrator.up_to(1).await.unwrap_or_else(|e| panic!("up: {e}"));
+    check("L383", &migrator.messages().len());
+    migrator.down_to(0).await.unwrap_or_else(|e| panic!("down: {e}"));
+    check("L385", &migrator.messages().len());
+}
+
+#[tokio::test]
+async fn migrator__test_migrator_output_when_running_multiple_migrations() {
+    let m = Mig::new().await;
+    let migrator = Migrator::new(m.db(), sensors(3));
+    check("L429", &migrator.up().await.map(|a| a.len()).unwrap_or(0));
+    // Nothing migrated from a duplicate run.
+    check("L433", &migrator.up().await.map(|a| a.len()).unwrap_or(0));
+    check("L436", &migrator.down(1).await.map(|a| a.len()).unwrap_or(0));
+}
+
+#[tokio::test]
+async fn migrator__test_migrator_output_when_running_single_migration() {
+    let m = Mig::new().await;
+    let migrator = Migrator::new(m.db(), sensors(1));
+    let result = migrator.run(1, Direction::Up).await;
+    check("L446", &result.ok().flatten().map(|a| a.version.to_string()));
+}

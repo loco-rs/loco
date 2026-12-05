@@ -2016,10 +2016,10 @@ let cooking = Author::query().join(Author::tags).filter(Tag::name.eq("cooking"))
 # #[has_and_belongs_to_many(students: Student, join_table = "g43_courses_students")]
 # pub struct Course { pub id: Id<Course>, pub title: String }
 # async fn guide_habtm(db: &Db, ann: &Student, math: &Course) -> Result<()> {
-ann.attach(Student::courses, math, db).await?;
+ann.assoc(Student::courses).push(db, math).await?;
 let courses = ann.related(Student::courses).all(db).await?;
 let taking: Vec<String> = Student::query().join(Student::courses).select(Course::title).all(db).await?;
-ann.detach(Student::courses, math, db).await?;
+ann.assoc(Student::courses).delete(db, math).await?;
 # let _ = (courses, taking);
 # Ok(()) }
 ```
@@ -2262,6 +2262,44 @@ let old = Note::query().unscope(Note::archived).all(db).await?;    // by title, 
 let free = Note::query().unscope(Clause::Order).all(db).await?;    // live, unordered
 ```
 
+## 56. Looking at the schema: `db.schema()`
+
+`db.schema()` (any executor: a pool, a transaction, a connection; the `Reflect` trait is in
+the prelude) reads what the database says about a table: Rails' `connection.columns`,
+`indexes`, `foreign_keys`, `table_exists?` and friends, returned as typed values. It is for
+migrations, tests and tooling that look at a table the program did not declare; a model's
+structure still comes from its `#[model]` struct, and table and column names are plain
+strings in the `&str` forms because such a table is, by definition, not in the program; for a
+table you declared, `columns_of::<Post>()`, `indexes_of::<Post>()`, `column_exists_of(Post::title)`
+and the other `*_of` forms take the model and typed columns.
+
+```rust,ignore
+let schema = db.schema();
+if schema.table_exists("authors").await? {
+    let name = schema.column("authors", "name").await?.unwrap();
+    assert_eq!(name.ty, DbColumnType::String);      // varchar / character varying
+    assert_eq!(name.limit, Some(40));
+    assert!(!name.null);
+    assert_eq!(name.default_text(), Some("anon"));  // the literal, no quotes or cast
+    assert_eq!(schema.primary_key("authors").await?, ["id"]);
+}
+let books = schema.indexes("books").await?;        // name, columns, unique, where_clause
+let keys = schema.foreign_keys("books").await?;    // columns, primary_keys, on_delete, deferrable
+let checks = schema.check_constraints("books").await?;
+```
+
+`columns` returns `DbColumn { name, sql_type, ty, null, default, limit, precision, scale,
+primary_key, auto_increment, comment, .. }` in table order. A default is a
+`DbDefault::Literal` (`'hello'`, `7`, `true`) or a `DbDefault::Expression` (`now()`,
+`nextval(..)`). `tables`, `views`, `view_exists`, `data_source_exists`, `column_exists`,
+`index_exists(table, &[cols])`, `index_named`, `foreign_key_exists`,
+`foreign_key_exists_on(table, column)`, `foreign_key_name_exists`, `check_constraint_name_exists` and
+`unique_constraints` (PostgreSQL) answer the `..exists?` questions. SQLite has no catalog for
+unique constraints (they are indexes) and reports a foreign key's name only when the table was
+created with one. `unique_constraints` also reports `nulls_not_distinct` (PostgreSQL 15+) and a
+check's `validated`; a check added with `add_check_not_valid` is validated later by
+`validate_check` (PostgreSQL). A binary column's default reads back as the bytes' text.
+
 ## 51. Autosave: saving a record with what it owns
 
 Rails' `post.comments.build(..); post.save` has no counterpart that hides state in the
@@ -2293,6 +2331,30 @@ Graph::of(&hook)
     .has_many(Captain::birds, Destroy(polly))
     .save(db)
     .await?;
+
+## 58. Singular writers: reload, build and habtm assignment
+
+The writers of §49 are the way to change a `has_one`, a `belongs_to` or a
+`has_one … through`. Two reads and one build complete them: `reload` answers the
+current target from the database (`firm.reload_account`), and `build` on a `belongs_to`
+is a create shape for the target that writes nothing.
+
+```rust,ignore
+let captain = team.assoc(Team::captain).create(&db, Player::new().name("Cy")).await?;
+let fresh = team.assoc(Team::captain).reload(&db).await?;          // Option<Player>
+let green = player.assoc(Player::team).build(Team::new().name("Greens")).create(&db).await?;
+let player = player.assoc(Player::team).set(&db, &green).await?;   // store the key
+```
+
+`developer.projects = [..]` and `developer.project_ids = [..]` over a
+`has_and_belongs_to_many` are `reattach` and `reattach_ids` on the record: afterwards
+exactly those targets are linked. The join rows of the targets that left go in one
+`DELETE`, one `INSERT` per new target, and the target rows are not touched. A key with no
+row is `NotFound` and nothing changes.
+
+```rust,ignore
+team.assoc(Team::tags).replace(&db, &[a, b]).await?;
+team.assoc(Team::tags).set_ids(&db, [a.id]).await?;
 ```
 
 ## 52. Collection operations: reading, batching, a loaded collection
@@ -2353,6 +2415,60 @@ books.delete_all(db, Dependent::Delete).await?;
   `new_record?` owners, `assert_same` on a cached target) and per-proxy caches (`ids` memoised, a
   `has_one` that remembers `nil`). A typed draft is not an unsaved record (D93).
 
+## 60. Nested attributes: saving what a form sends
+
+`accepts_nested_attributes_for` is a relation option plus a serde shape. Declare it where the
+relation is declared, and put `params` on the target so `#[model]` writes `<Model>Params`:
+
+```rust,ignore
+#[model(table = "captains", params)]
+#[has_many(birds: Bird, foreign_key = captain_id,
+           nested(allow_destroy, limit = 10, reject_all_blank, index_errors))]
+#[has_one(ship: Ship, foreign_key = captain_id, nested(update_only))]
+pub struct Captain { pub id: Id<Captain>, pub name: Option<String> }
+
+#[model(table = "birds", params)]
+pub struct Bird { pub id: Id<Bird>, pub name: Option<String>, pub color: String }
+```
+
+`BirdParams` is one nested record as a form or JSON body sends it: `id` (an existing record of
+this owner; `""` counts as none), `_destroy` (`1`, `"1"`, `true`, `"true"` are true, as in
+Rails), and one optional field per column. Unknown keys do not deserialize (Rails'
+`UnknownAttributeError`). A collection arrives as a list, as Rails' `{"0": {..}, "1": {..}}` hash
+(read in the order written), or as one record's attributes. Apply them to a `Graph`:
+
+```rust,ignore
+#[derive(serde::Deserialize)]
+struct Form { birds: NestedMany<BirdParams> }          // what a Loco controller extracts
+let form: Form = serde_json::from_str(body)?;
+Graph::of(&captain)                                     // or Graph::update(captain.change()..)
+    .nested(Captain::birds, form.birds)
+    .save(&db)                                          // one transaction
+    .await?;
+BirdParams::new().name("Polly").color("green");         // the same shape built in Rust
+BirdParams::new().id(bird.id).destroy();                // an existing record, marked for destruction
+```
+
+The rules are Rails' (`assign_nested_attributes_for_*`):
+
+- no `id`: a new record, unless `_destroy` (with `allow_destroy`) or `reject_if` refuses it;
+- an `id`: only the named records are read (`WHERE id IN (..)` within the owner) and updated;
+  an id the owner does not have is `Error::NestedNotFound` ("Couldn't find Bird with ID=7 for
+  Captain with ID=1"); `reject_if` skips an update but not a `_destroy`;
+- `update_only` (`has_one`, `belongs_to`): the current record is updated whatever the `id` says;
+  a new `has_one` replaces the current one (set free, or deleted by `dependent`);
+- `limit = n`: more records is `Error::TooManyRecords`, before anything is written;
+- `reject_if = path` takes a `fn(&BirdParams) -> bool`; `reject_all_blank` and `reject_empty` are
+  Rails' `:all_blank` and `proc(&:empty?)`;
+- `nested` turns `autosave` on; the records are validated first and the failures are filed on the
+  owner as `birds.name` (`birds[1].name` with `index_errors`, the position in the params).
+  Nothing is written when any of them fails, also inside your own transaction (D147);
+  `Graph::validate()` reports the owner and the new records together, an update by id is read
+  at `save`;
+
+Not provided: nested attributes on `has_and_belongs_to_many` (H1), nested attributes of nested
+attributes (`parts_attributes: [{trinkets_attributes: ..}]`), a `limit` that is a method or a
+proc, and `reject_if` that reads the owner (its parameter is the record's params).
 ## 54. Merging queries
 
 `merge` combines two queries over the same model the way Rails does. Conditions are
@@ -2556,6 +2672,214 @@ club.assoc(Club::members)
     .await?;
 ```
 
-`replace` links a target listed twice twice and adds only the missing links. `clear` and
+On a `has_many … through`, `replace` links a target listed twice twice and adds only the missing links; on a habtm it links it once. `clear` and
 `delete_all` on a `has_many` whose child keeps a counter cache move the owner's counter. The
 tested version is `guide_example` in `loco-orm/tests/c2_features.rs`.
+## 64. Schema dump and database tasks
+
+`Db::dump_schema` reads the database back as migration source. The same call works on SQLite
+and PostgreSQL, and the text is the same for the same schema, so it can be committed and diffed:
+
+```rust
+let dump = db.dump_schema(&DumpOptions::new().ignore("audit_log")).await?;
+std::fs::write("db/schema.rs", dump.render())?;     // pub fn schema(s: &mut Schema) { s.create_table(..) .. }
+
+let one = db.dump_schema(&DumpOptions::new().only(&["authors"])).await?;   // Rails' dump_table_schema
+let no_fk = DumpOptions::new().without_foreign_keys();
+let versions = db.dump_schema_versions().await?;    // INSERT INTO "schema_migrations" (version) VALUES ..
+```
+
+`DatabaseTasks` is Rails' `db:*` without the environment: what a task would read from `ENV` is an
+argument, and what it would print is returned.
+
+```rust
+let tasks = DatabaseTasks::new("db");
+DatabaseTasks::check_target_version(Some("20240101_01"))?;           // Err for "1__1"
+let outcome = tasks
+    .migrate(&db, &migrations, &MigrateOptions { version: Some("2".into()), verbose: true, ..Default::default() })
+    .await?;                                            // goes down when 2 is below the current version
+print!("{}", outcome.output);                           // == 2 AddIndex: migrating ====
+print!("{}", DatabaseTasks::migrate_status(&db, &migrations).await?);
+DatabaseTasks::create(&DbConfig::primary("sqlite://db/dev.sqlite3?mode=rwc")).await?;
+```
+
+The tested version is `guide_dump` and `tasks` in `loco-orm/tests/x1_features.rs`.
+## 61. Single-table inheritance, second pass: associations, `widen`, bulk writes
+
+A subtype's `type IN (..)` is part of every link that reaches it: `Keeper::hounds` as a join, a
+preload or a through hop reads only hounds, not just `keeper.related(Keeper::hounds)`. A query of
+a subtype can be read as a query of its base (`widen`), which is Rails' `Post.where(..).or(SpecialPost.all)`,
+and `Query::create`, `insert_many` and `upsert` write the subtype's own discriminator.
+
+```rust,ignore
+let keepers = Keeper::query().with(Keeper::hounds).all(db).await?;      // hounds only
+let joined = Keeper::query().join(Keeper::hounds).count(db).await?;     // ON .. AND kind = 'Hound'
+let rows = Beast::query()
+    .filter(Beast::id.eq(Id::<Beast>::new(1)))
+    .or(Hound::query().widen::<Beast>())                                // id = 1 OR kind = 'Hound'
+    .all(db)
+    .await?;
+Hound::query().create(Hound::new().name("Rex"), db).await?;            // kind = 'Hound'
+Mutt::insert_many([Mutt::new().name("Bulk")]).run(&tx).await?;          // kind = 'Mutt'
+```
+
+`widen` to a model over another table is `Error::Configuration` when the query runs. The tested
+version is `guide_sti_associations` in `loco-orm/tests/t3_features.rs`.
+## 62. Callback chains
+
+`#[model(hooks)]` plus `impl Hooks for Note` is where the application joins a write. Besides
+the five single-purpose functions, `Hooks::callbacks` registers any number of callbacks per
+point, in Rails' order: `before_validation`, the rules and `validate`, `after_validation`,
+`before_save`, `around_save`, `before_create` / `before_update`, the statement, the after
+halves, `after_create` / `after_update`, `after_save`, and once the transaction commits
+`after_commit` (last registered first; `commit_in_definition_order()` turns that off). A
+callback halts the write by returning `Err` (`Error::aborted::<Note>(Op::Create)` is Rails'
+`throw :abort`). An `around_*` callback is the `yield` split in two: it runs its before half and
+returns the closure that is the after half. `Graph::save` is atomic (a savepoint inside an open
+transaction), so a child that halts takes the parent back out.
+
+```rust,ignore
+impl Hooks for Note {
+    fn callbacks(chain: &mut Chain<Self>) {
+        chain
+            .before_validation(|draft| { audit("validating"); Ok(()) })
+            .before_save(|draft| match draft.get(Self::title).as_deref() {
+                Some("halt") => Err(Error::aborted::<Self>(Op::Create)),
+                _ => Ok(()),
+            })
+            .around_create(|_| {
+                let started = Instant::now();
+                Ok(Box::new(move |note| { audit_took(note.id, started); Ok(()) }))
+            })
+            .after_commit_on(&[Op::Create], |note, _| publish(note.id));
+    }
+}
+```
+
+The tested version is `guide_example` in `loco-orm/tests/callbacks_chain.rs`.
+
+## 66. Deprecated associations, scoping blocks and events
+
+`deprecated` on a relation reports every use, in one of three modes per `Db`; `scoping` is a value, not
+a block; transactions and explainable statements are events you subscribe to. The tested version is
+`guide_section_66` in `loco-orm/tests/z1_features.rs`.
+
+```rust,ignore
+#[model(table = "shops")]
+#[has_many(items: Item)]
+#[has_many(old_items: Item, foreign_key = shop_id, deprecated)]
+pub struct Shop { pub id: Id<Shop>, pub name: String }
+
+// What a use does: `Warn` (hooks, else stderr), `Notify` (hooks only), `Raise` (an error).
+db.set_deprecated_associations(DeprecatedAssociations::mode(DeprecationMode::Notify));
+db.on_deprecated_association(|used, message| log::warn!("{message} ({:?})", used.context));
+shop.related(Shop::old_items).all(db).await?;          // Method("old_items")
+Shop::query().join(Shop::old_items).count(db).await?;   // Join
+Shop::query().with(Shop::old_items).all(db).await?;     // Preload
+
+// `Shop.where(name: "North").scoping { .. }`: the scope is a value you pass on.
+let scope = Shop::filter(Shop::name.eq("North")).scoping();
+let north = scope.all().first(db).await?;                // Shop.first inside the block
+let nested = scope.scoping(Shop::query().limit(1));      // inner scope wins
+let everyone = scope.unscoped().count(db).await?;        // Shop.unscoped { Shop.count }
+
+// Transactions report once a statement ran in them, and how they ended.
+db.on_transaction(|e| match e {
+    TransactionEvent::Started { id, .. } => println!("tx {id} started"),
+    TransactionEvent::Finished { id, outcome, .. } => println!("tx {id}: {outcome:?}"),
+});
+
+// Explainable statements, collected from `start()` on.
+let registry = Arc::new(ExplainRegistry::new());
+db.collect_explainable(&registry);
+registry.set_collect(true);
+Shop::find(id, db).await?;
+for (sql, binds) in registry.queries() { /* EXPLAIN it */ }
+```
+
+## 65. Batches as relations, and queries that load in the background
+
+`in_batches(of)` walks a query in key order and hands each batch over as a *relation*, so a
+bulk write runs once per batch without loading the rows. `load_async` starts a query and
+returns a handle that is read later. Neither has an ambient connection: the executor is always
+an argument.
+
+```rust,ignore
+// One DELETE per batch; an unconstrained query batches by range (`id > 2 AND id <= 4`),
+// a constrained one by `id IN (..)`.
+let deleted = Post::filter(Post::id.gt(Id::new(2))).in_batches(1000).delete_all(db).await?;
+let written = Post::query().in_batches(1000).update_all(db, |c| c.title("archived")).await?;
+
+// Each batch is a `Batch`: its relation is a query, `load(true)` carries the rows too.
+Post::query().in_batches(2).order(BatchOrder::Desc).start(4).finish(2).load(true)
+    .each(db, async |batch| { let rows = batch.rows(); Ok(()) }).await?;
+
+// Rows already in memory are sliced with no statement (Rails: a loaded relation).
+let slices = loco_orm::loaded_batches(rows, 2, None, None, BatchOrder::Desc);
+
+// Two queries in flight together, read together; `scheduled?` is `is_scheduled()`.
+let mut posts = Post::filter(Post::author_id.eq(1)).load_async(db);
+let mut count = Post::query().count_async(db);
+let (rows, count) = tokio::join!(posts.get(), count.get());
+```
+
+On a pool that can run statements concurrently `load_async` spawns the query at once. A
+transaction holds its one connection, so there the query runs when the handle is first read;
+`load_now(db)` loads at the call, which is Rails' null executor. Strict loading needs no
+option: an association can only be read through `with(..)`, and reading one that was not asked
+for does not compile. The tested versions are `guide_in_batches` and `guide_load_async` in
+`loco-orm/tests/l1_features.rs`.
+
+## Connection and driver settings
+
+`ConnectOptions` carries the pool and driver settings. The defaults suit most apps; these
+are the ones worth knowing.
+
+```rust,ignore
+let db = Db::connect_with(
+    ConnectOptions::new("sqlite://db/app.sqlite3")
+        .synchronous(Synchronous::Full)       // durability of every commit, not just the WAL's
+        .pragma("cache_size", "10000")        // any other pragma, run last on every connection
+        .test_before_acquire(true)            // see below
+        .statement_cache_capacity(200),
+).await?;
+// ... on shutdown:
+db.close().await;                             // waits for borrowed connections, then closes the pool
+```
+
+- **`test_before_acquire` (default `false`).** sqlx pings a pooled connection before every
+  acquire, one extra round trip per query on a pool (a find by key is about 30% faster
+  without it on PostgreSQL and SQLite). loco-orm instead pings only a connection that sat
+  idle for more than a second (Rails' `verify!`), so a busy pool pays nothing and a
+  connection that died while the app was quiet is replaced before use. What remains: a
+  connection that dies within that second of idleness, or mid-use, fails its statement with
+  `Error::ConnectionLost` (`BeforeSend`, safe to retry, for a read or a server shutdown;
+  `AutocommitWrite` for a write whose outcome is unknown). `idle_timeout` (10 minutes) and
+  `max_lifetime` (30 minutes) bound how long a dead connection can sit in the pool. Set
+  `test_before_acquire(true)` to ping on every acquire.
+- **SQLite file databases** follow Rails 8: `journal_mode = WAL`, `synchronous = NORMAL`
+  (with WAL a power loss can lose the last commits but never corrupts the file; a crash of the
+  process loses nothing), `busy_timeout = lock_timeout` (5 s), `mmap_size`, `journal_size_limit`
+  and `cache_size`. WAL leaves `-wal` and `-shm` files beside the database. In-memory databases
+  keep SQLite's own defaults. **WAL is unsafe on a network filesystem** (it needs shared
+  memory between processes on one host); and the `-wal` and `-shm` files are part of the
+  database: copy or move them with the `.sqlite3` file, or run `PRAGMA wal_checkpoint(TRUNCATE)`
+  first. Single-row writes are about 3 to 5 times faster than with
+  `synchronous = FULL`.
+- **`statement_cache_capacity` (default 100)** is per connection. Every statement is prepared
+  once and reused; a query shape that varies (an `IN` list of changing length) takes a slot per
+  shape, so raise it if the app has more distinct statements than that.
+- **`row_buffer_size`** (SQLite, default 50) is how many rows a connection's worker thread may
+  run ahead of the caller. A larger buffer measured no faster, so there is little reason to
+  change it.
+- **`copy_threshold`** (PostgreSQL, default 1000 rows). `insert_many(..).run(tx)` of that many
+  rows, with no `RETURNING` and no `on_conflict_ignore`, is sent with `COPY FROM STDIN`: 1.4 to
+  1.7 times faster and the same stored rows, row count and constraint errors. `COPY` is refused
+  by tables with row-level security and does not run `INSERT` rules; pass `None` for such tables.
+  It is used only when every value's type matches its column's (an `f64` into a `numeric` or
+  `integer` column, a `json` value, anything the server would cast, falls back to `INSERT`),
+  and it runs to its end even if the calling future is dropped, so the connection is never
+  left half way through a `COPY`.
+- **Options of the other dialect** (`journal_mode`, `synchronous`, `pragma`, `row_buffer_size`
+  on PostgreSQL; `copy_threshold` on SQLite) are `Error::Unsupported` at connect time.
+

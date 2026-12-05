@@ -2,7 +2,7 @@
   "phase": "2",
   "wave": null,
   "cycle": 0,
-  "step": "Verify 34 (H1 I1 W1 D1 C1 at 437ef87) running detached in /home/user/verify-wt (log /home/user/verify-wt.log); after it, merged A2 R1 Q2 K1 Y1 (unverified, compile ok) -> verify 35. Running: J1 T2 (local), S2 W2 N2 (cloud). See HANDOFF.md",
+  "step": "verify 36 running on be2e323 (W6-A X1 T3 N2 S2 A3 W6-B W6-C merged); C2b, build-speed BS running; Forge trial blocked on owner approval; next free decision D156",
   "units": {
     "J1": {
       "where": "local worktree",
@@ -45,7 +45,8 @@
       "branch": "claude/orm-unit-s2",
       "session": "session_01GMTETk7LmoccN5JTfMCzon",
       "decision": "D120",
-      "guide": 56
+      "guide": 56,
+      "status": "merged acfac9f"
     },
     "K1": {
       "branch": "claude/orm-unit-k1",
@@ -58,7 +59,8 @@
       "branch": "claude/orm-unit-w2",
       "session": "session_01GMTETgvL9vff1THBRjrVNJ",
       "decision": "D122",
-      "guide": 58
+      "guide": 58,
+      "merged": true
     },
     "Y1": {
       "branch": "claude/orm-unit-y1",
@@ -71,42 +73,91 @@
       "branch": "claude/orm-unit-n2",
       "session": "session_01GMTEThdBYfCivdK3kQdDPY",
       "decision": "D124",
-      "guide": 60
+      "guide": 60,
+      "status": "merged 3f093ed"
     },
     "T3": {
       "branch": "claude/orm-unit-t3",
       "decision": "D126",
-      "guide": 61
+      "guide": 61,
+      "session": "session_01GMTETjuzduRyij1W8UFQdQ",
+      "status": "merged f451d8a"
     },
     "A3": {
       "branch": "claude/orm-unit-a3",
       "decision": "D127",
-      "guide": 62
+      "guide": 62,
+      "session": "session_01GMTETirex2Cm1wMAGg2ok6",
+      "status": "merged 78f8fba"
     },
     "C2": {
       "branch": "claude/orm-unit-c2",
       "decision": "D128",
-      "guide": 63
+      "guide": 63,
+      "session": "session_01GMTETihiBksgfHraJ7dh5L",
+      "status": "superseded by C2b (session refused peer-message fixes)"
     },
     "X1": {
       "branch": "claude/orm-unit-x1",
       "decision": "D129",
-      "guide": 64
+      "guide": 64,
+      "session": "session_01GMTEThoMES2eTePq5MhFbK",
+      "status": "merged 78adb75"
     },
     "L1": {
       "branch": "claude/orm-unit-l1",
       "decision": "D130",
-      "guide": 65
+      "guide": 65,
+      "session": "session_01GMTETfVGVK6m4wn1e5gE1t",
+      "merged": true
     },
     "Z1": {
       "branch": "claude/orm-unit-z1",
       "decision": "D131",
-      "guide": 66
+      "guide": 66,
+      "session": "session_01GMTEThfSURRdwetTcr5bc9",
+      "merged": true
+    },
+    "W6A": {
+      "branch": "claude/orm-unit-w6a",
+      "session": "session_01GMTETix39taDZ6jE9RGgb9",
+      "decision": "D140",
+      "merged": false,
+      "status": "merged a9e5f6a"
+    },
+    "W6B": {
+      "session": "session_01GMTETjuLTUcsg1TXhFD4TH",
+      "branch": "claude/orm-unit-w6b",
+      "decision": "D153",
+      "status": "merged d680b51"
+    },
+    "W6C": {
+      "session": "session_01GMTETfzo14T2bMZW51Mcgh",
+      "branch": "claude/orm-unit-w6c",
+      "decision": "D154",
+      "status": "merged be2e323"
+    },
+    "BS": {
+      "session": "session_01GMTETgfdrV1MKVug6Us3XU",
+      "branch": "claude/orm-unit-buildspeed",
+      "decision": "D155",
+      "status": "running"
+    },
+    "FORGE": {
+      "session": "session_01GMTETinPUGm3b8eQfdoJMY",
+      "branch": "claude/orm-forge-trial",
+      "status": "blocked: installer needs owner approval in that session"
+    },
+    "C2B": {
+      "session": "session_01GMTETfvzp72KQwrVXL5mwL",
+      "branch": "claude/orm-unit-c2b",
+      "decision": "D146",
+      "status": "running: base merge + review fixes"
     }
   },
   "parked": false,
   "fix_rounds": {},
-  "last_green": 33,
+  "last_green": 35,
   "batch_size": 1000,
   "open_decisions": [],
   "probes": {
@@ -151,5 +202,10 @@
       6
     ]
   },
-  "gate": "G1"
+  "gate": "G1",
+  "status_artifact": {
+    "slug": "becb228a-cc7c-44bd-b3f6-6107e2baf90c",
+    "url": "https://claude.ai/artifact/QZUpbosLoFdNLrWmRnLazw"
+  },
+  "verify_34": "failed: V4 hung 3.5h in associations (Postgres) after has_one test_create failed (pre-known_gap commit 437ef87); killed. Harness hang fix delegated as D132."
 }

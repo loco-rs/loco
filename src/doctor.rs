@@ -210,12 +210,12 @@ pub async fn run_all<H: crate::app::Hooks>(
     production: bool,
 ) -> Result<BTreeMap<Resource, Check>> {
     let mut checks = BTreeMap::from(
-        #[cfg(feature = "with-db")]
+        #[cfg(loco_any_db)]
         [(
             Resource::Database,
             check_db(&app_context.config.database).await,
         )],
-        #[cfg(not(feature = "with-db"))]
+        #[cfg(not(loco_any_db))]
         [],
     );
 
@@ -328,7 +328,7 @@ pub fn check_production_safety(config: &Config) -> Check {
         );
     }
 
-    #[cfg(feature = "with-db")]
+    #[cfg(loco_any_db)]
     {
         if config.database.dangerously_truncate {
             problems
@@ -514,6 +514,29 @@ pub async fn check_db(config: &crate::config::Database) -> Check {
                 message: db_connection_failed.to_string(),
                 description: Some(err.to_string()),
             },
+        },
+        Err(err) => Check {
+            status: CheckStatus::NotOk,
+            message: db_connection_failed.to_string(),
+            description: Some(err.to_string()),
+        },
+    }
+}
+
+/// Checks the database connection.
+#[cfg(loco_orm_db)]
+pub async fn check_db(config: &crate::config::Database) -> Check {
+    let db_connection_failed = "DB connection: fails";
+    let db_connection_success = "DB connection: success";
+    let outcome = match crate::db::connect(config, &crate::clock::Clock::system()).await {
+        Ok(db) => db.ping().await.map_err(crate::Error::from),
+        Err(err) => Err(err),
+    };
+    match outcome {
+        Ok(()) => Check {
+            status: CheckStatus::Ok,
+            message: db_connection_success.to_string(),
+            description: None,
         },
         Err(err) => Check {
             status: CheckStatus::NotOk,

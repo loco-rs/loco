@@ -5,7 +5,7 @@ use std::str::FromStr;
 use sqlx::sqlite::{SqliteConnectOptions, SqlitePoolOptions, SqliteRow};
 use sqlx::Row as _;
 
-use super::{translate, PoolConfig, Row, RowInner};
+use super::{translate, JournalMode, PoolConfig, Row, RowInner, Synchronous};
 use crate::ast::Statement;
 use crate::error::Dialect;
 use crate::error::{Error, Result};
@@ -15,19 +15,64 @@ const TIMESTAMP_FORMAT: &str = "%Y-%m-%d %H:%M:%S%.6f";
 const DATE_FORMAT: &str = "%Y-%m-%d";
 const TIME_FORMAT: &str = "%H:%M:%S%.6f";
 
+/// An in-memory SQLite database lives in one connection, so the pool is capped at one.
+pub(super) fn is_in_memory(url: &str) -> bool {
+    url.contains(":memory:") || url.contains("mode=memory")
+}
+
 pub(super) async fn connect(config: &PoolConfig) -> Result<sqlx::SqlitePool> {
-    let in_memory = config.url.contains(":memory:") || config.url.contains("mode=memory");
+    let in_memory = is_in_memory(&config.url);
     let mut options = SqliteConnectOptions::from_str(&config.url)
         .map_err(|e| Error::Configuration(e.to_string()))?
         .foreign_keys(true)
+        .statement_cache_capacity(config.statement_cache_capacity)
+        .row_buffer_size(config.row_buffer_size)
         .pragma("case_sensitive_like", "ON");
     if let Some(timeout) = config.lock_timeout {
         options = options.busy_timeout(timeout);
     }
     if !in_memory {
         options = options.create_if_missing(true);
+        // Rails 8's defaults for a file database (activerecord sqlite3_adapter.rb
+        // DEFAULT_PRAGMAS); the explicit options and `pragmas` below override them.
+        options = options
+            .pragma("journal_mode", JournalMode::Wal.as_str())
+            .pragma("synchronous", Synchronous::Normal.as_str())
+            .pragma("mmap_size", "134217728")
+            .pragma("journal_size_limit", "67108864")
+            .pragma("cache_size", "2000");
     }
-    let mut pool = SqlitePoolOptions::new().acquire_timeout(config.acquire_timeout);
+    if let Some(mode) = config.journal_mode {
+        options = options.pragma("journal_mode", mode.as_str());
+    }
+    if let Some(sync) = config.synchronous {
+        options = options.pragma("synchronous", sync.as_str());
+    }
+    for (name, value) in &config.pragmas {
+        let word = |t: &str| {
+            !t.is_empty()
+                && t.chars()
+                    .all(|c| c.is_ascii_alphanumeric() || matches!(c, '_' | '.' | '-' | '+'))
+        };
+        if !word(name) || !word(value) {
+            return Err(Error::Configuration(format!(
+                "invalid SQLite pragma `{name} = {value}`: use plain words"
+            )));
+        }
+        options = options.pragma(name.clone(), value.clone());
+    }
+    let mut pool = SqlitePoolOptions::new()
+        .acquire_timeout(config.acquire_timeout)
+        .test_before_acquire(config.test_before_acquire)
+        .before_acquire(|conn, meta| {
+            Box::pin(async move {
+                use sqlx::Connection as _;
+                if meta.idle_for < super::VERIFY_AFTER_IDLE {
+                    return Ok(true);
+                }
+                Ok(conn.ping().await.is_ok())
+            })
+        });
     if in_memory {
         // Every connection to `:memory:` is its own database: keep exactly one and
         // never retire it.
@@ -81,14 +126,15 @@ pub(super) async fn fetch<'c, X>(executor: X, statement: Statement) -> Result<Ve
 where
     X: sqlx::Executor<'c, Database = sqlx::Sqlite>,
 {
+    let read = super::is_read(&statement.sql);
     let query = prepare(statement)?;
     let rows = query
         .fetch_all(executor)
         .await
-        .map_err(|e| translate(e, Dialect::Sqlite))?;
+        .map_err(|e| super::translate_for(e, Dialect::Sqlite, read))?;
     Ok(rows
         .into_iter()
-        .map(|row| Row(std::sync::Arc::new(RowInner::Sqlite(row))))
+        .map(|row| Row::new(RowInner::Sqlite(row)))
         .collect())
 }
 

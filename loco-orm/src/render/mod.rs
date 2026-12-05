@@ -15,6 +15,8 @@ use crate::error::{Error, Result};
 use crate::types::{Bind, Element, LogicalType};
 
 pub mod ddl;
+pub mod reflect;
+pub mod reflect_table;
 
 const fn unsupported(feature: &'static str, dialect: Dialect) -> Error {
     Error::Unsupported { feature, dialect }
@@ -919,6 +921,7 @@ fn finish(built: (String, sq::Values), dialect: Dialect) -> Result<Statement> {
     Ok(Statement {
         sql,
         binds,
+        reports: Vec::new(),
         skip_cache: false,
     })
 }
@@ -937,6 +940,7 @@ pub fn select(ast: &SelectAst, dialect: Dialect) -> Result<Statement> {
     let st = select_statement(ast, dialect)?;
     let mut statement = build!(st, dialect)?;
     statement.skip_cache = ast.skip_cache;
+    statement.reports.clone_from(&ast.reports);
     Ok(statement)
 }
 

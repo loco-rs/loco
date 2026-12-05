@@ -23,6 +23,10 @@ pub async fn get_app_context() -> AppContext {
         environment: Environment::Test,
         #[cfg(feature = "with-db")]
         db: super::db::dummy_connection().await,
+        #[cfg(loco_orm_db)]
+        db: loco_orm::Db::connect("sqlite::memory:")
+            .await
+            .expect("in-memory SQLite"),
         queue_provider: None,
         config: test_config(),
         #[cfg(feature = "mailer")]

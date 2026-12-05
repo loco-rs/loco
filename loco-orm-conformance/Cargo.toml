@@ -10,7 +10,7 @@ default = []
 
 [dependencies]
 loco-orm = { path = "../loco-orm", features = ["sqlite", "postgres"] }
-tokio = { version = "1.54.1", features = ["macros", "rt", "rt-multi-thread", "sync"] }
+tokio = { version = "1.54.1", features = ["macros", "rt", "rt-multi-thread", "sync", "time"] }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1.0.154"
 toml = "1.2.3"
@@ -19,6 +19,7 @@ sqlx = { version = "0.9.1", default-features = false, features = ["runtime-tokio
 chrono = "0.4.45"
 rust_decimal = "1.43"
 base64 = "0.22"
+regex = "1"
 
 [dev-dependencies]
 # Compile-fail rows (tests/ui.rs).

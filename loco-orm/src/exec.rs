@@ -12,18 +12,20 @@ use std::time::Duration;
 use tokio::sync::Mutex;
 
 use crate::ast::Statement;
-use crate::driver::{self, PoolConfig, Row};
+use crate::driver::{self, JournalMode, PoolConfig, Row, Synchronous};
 pub use crate::error::Dialect;
 use crate::error::{Error, Result};
 use crate::types::{truncate_micros, Timestamp};
 
 mod cache;
+mod explain;
+pub use explain::{explainable, ExplainPayload, ExplainRegistry, IGNORED_NAMES};
 mod instrument;
-use instrument::Hooks;
+use instrument::{Hooks, TxEvents};
 pub use cache::{CacheHit, CacheStats, Cached, DEFAULT_CAPACITY};
 #[doc(hidden)]
 pub use cache::Skipping;
-pub use instrument::StatementEvent;
+pub use instrument::{DeprecatedAssociations, DeprecationMode, StatementEvent, TransactionEvent, TransactionKind, TransactionOutcome};
 
 type StatementHook = Arc<dyn Fn(&StatementEvent<'_>) + Send + Sync>;
 
@@ -63,6 +65,13 @@ pub struct ConnectOptions {
     idle_timeout: Option<Duration>,
     max_lifetime: Option<Duration>,
     lock_timeout: Option<Duration>,
+    test_before_acquire: bool,
+    journal_mode: Option<JournalMode>,
+    synchronous: Option<Synchronous>,
+    pragmas: Vec<(String, String)>,
+    statement_cache_capacity: usize,
+    row_buffer_size: Option<usize>,
+    copy_threshold: Option<Option<usize>>,
     replica_url: Option<String>,
     clock: Arc<dyn Clock>,
     hooks: Vec<StatementHook>,
@@ -79,10 +88,41 @@ impl ConnectOptions {
             idle_timeout: Some(Duration::from_secs(600)),
             max_lifetime: Some(Duration::from_mins(30)),
             lock_timeout: Some(Duration::from_secs(5)),
+            test_before_acquire: false,
+            journal_mode: None,
+            synchronous: None,
+            pragmas: Vec::new(),
+            statement_cache_capacity: 100,
+            row_buffer_size: None,
+            copy_threshold: None,
             replica_url: None,
             clock: Arc::new(SystemClock),
             hooks: Vec::new(),
         }
+    }
+
+    /// An option that belongs to the other dialect is an error, not silently ignored
+    /// (SPEC §7.1: `Error::Unsupported`).
+    fn check_dialect(&self, dialect: Dialect) -> Result<()> {
+        let wrong = match dialect {
+            Dialect::Postgres => {
+                if self.journal_mode.is_some() {
+                    Some("journal_mode")
+                } else if self.synchronous.is_some() {
+                    Some("synchronous")
+                } else if !self.pragmas.is_empty() {
+                    Some("pragma")
+                } else if self.row_buffer_size.is_some() {
+                    Some("row_buffer_size")
+                } else {
+                    None
+                }
+            }
+            Dialect::Sqlite => self.copy_threshold.is_some().then_some("copy_threshold"),
+        };
+        wrong.map_or(Ok(()), |feature| {
+            Err(Error::Unsupported { feature, dialect })
+        })
     }
 
     /// Largest number of pooled connections.
@@ -128,6 +168,78 @@ impl ConnectOptions {
         self
     }
 
+    /// Ping a pooled connection before handing it out (default `false`). sqlx pings by
+    /// default, which costs one extra round trip on every acquire; with `false` a connection
+    /// that broke while idle (server restart, network drop, `idle_in_transaction` kill)
+    /// surfaces as an `Error::ConnectionLost` on its first use instead. `idle_timeout` and
+    /// `max_lifetime` bound how long a connection can sit broken. Turn it on when the
+    /// network between app and database drops idle connections silently.
+    #[must_use]
+    pub const fn test_before_acquire(mut self, on: bool) -> Self {
+        self.test_before_acquire = on;
+        self
+    }
+
+    /// SQLite `journal_mode`. File databases default to WAL (Rails 8); in-memory databases
+    /// are left alone. `Error::Unsupported` on PostgreSQL. WAL is unsafe on a network
+    /// filesystem (it needs shared memory), and the `-wal` / `-shm` files are part of the
+    /// database: copy or move them with the database file, or checkpoint first.
+    #[must_use]
+    pub const fn journal_mode(mut self, mode: JournalMode) -> Self {
+        self.journal_mode = Some(mode);
+        self
+    }
+
+    /// SQLite `synchronous`. File databases default to `Normal` (Rails 8; safe with WAL,
+    /// the last commits can be lost on power failure, not on a crash of the process). Use
+    /// `Full` for durability of every commit. `Error::Unsupported` on PostgreSQL.
+    #[must_use]
+    pub const fn synchronous(mut self, mode: Synchronous) -> Self {
+        self.synchronous = Some(mode);
+        self
+    }
+
+    /// An extra SQLite pragma, run on every new connection after the defaults
+    /// (`.pragma("mmap_size", "0")`). Names and values are plain words.
+    /// `Error::Unsupported` on PostgreSQL.
+    #[must_use]
+    pub fn pragma(mut self, name: impl Into<String>, value: impl Into<String>) -> Self {
+        self.pragmas.push((name.into(), value.into()));
+        self
+    }
+
+    /// Prepared statements each connection keeps (least recently used out; default 100).
+    /// Every statement the ORM sends is prepared once per connection and reused, so the
+    /// cache should hold the app's distinct statements: a smaller one re-prepares on every
+    /// miss. `0` disables caching.
+    #[must_use]
+    pub const fn statement_cache_capacity(mut self, n: usize) -> Self {
+        self.statement_cache_capacity = n;
+        self
+    }
+
+    /// SQLite: how many rows a connection's worker thread may run ahead of the caller
+    /// (default 50, sqlx's own; 512 measured no faster). Each row crosses a bounded channel, so a larger buffer means fewer
+    /// wake-ups on a wide result at the cost of memory held per in-flight query. `Error::Unsupported`
+    /// on PostgreSQL.
+    #[must_use]
+    pub const fn row_buffer_size(mut self, n: usize) -> Self {
+        self.row_buffer_size = Some(n);
+        self
+    }
+
+    /// PostgreSQL: send a plain multi-row `INSERT` (`insert_many(..).run`, no `RETURNING`,
+    /// no `ON CONFLICT`) of at least this many rows through `COPY FROM STDIN` (default
+    /// 1000; `None` never). The stored rows, the row count and the constraint errors are
+    /// the same; the statement event still reports the `INSERT`. `COPY` is refused by
+    /// tables under row-level security, and PostgreSQL rules on `INSERT` do not run:
+    /// turn it off for such tables. `Error::Unsupported` on SQLite.
+    #[must_use]
+    pub const fn copy_threshold(mut self, rows: Option<usize>) -> Self {
+        self.copy_threshold = Some(rows);
+        self
+    }
+
     /// Read `db.replica()` from this URL. Without it the replica reads the primary.
     #[must_use]
     pub fn replica_url(mut self, url: impl Into<String>) -> Self {
@@ -156,6 +268,14 @@ pub(crate) mod sealed {
     pub trait Sealed {}
 }
 
+/// An owned handle to the pool behind `db` when statements can run on it in the background
+/// (`load_async`): a pool that can open more than one connection at a time.
+pub(crate) fn background_pool(db: &impl Executor) -> Option<impl Executor + Clone + 'static> {
+    db.__pool()
+        .filter(|pool| pool.supports_concurrent_connections())
+        .cloned()
+}
+
 /// Something statements can be run on. Sealed.
 pub trait Executor: sealed::Sealed + Send + Sync {
     /// The dialect.
@@ -178,6 +298,11 @@ pub trait Executor: sealed::Sealed + Send + Sync {
     #[doc(hidden)]
     fn __in_transaction(&self) -> bool {
         false
+    }
+    /// Report the deprecated associations a load used (see [`Db::set_deprecated_associations`]).
+    #[doc(hidden)]
+    fn __report(&self, _uses: &[crate::ast::AssociationUse]) -> Result<()> {
+        Ok(())
     }
     /// The pool, when this executor is one: a hooked model's write on a pool opens its
     /// own transaction (SPEC §6.9).
@@ -210,6 +335,7 @@ type Callback = Box<dyn FnOnce() + Send>;
 #[doc(hidden)]
 #[derive(Default)]
 pub struct Deferred {
+    before_commit: Option<Callback>,
     on_commit: Option<Callback>,
     on_rollback: Option<Callback>,
 }
@@ -221,8 +347,23 @@ impl Deferred {
         on_rollback: impl FnOnce() + Send + 'static,
     ) -> Self {
         Self {
+            before_commit: None,
             on_commit: Some(Box::new(on_commit)),
             on_rollback: Some(Box::new(on_rollback)),
+        }
+    }
+
+    /// What runs just before the `COMMIT` statement.
+    #[doc(hidden)]
+    #[must_use]
+    pub fn before(mut self, before_commit: impl FnOnce() + Send + 'static) -> Self {
+        self.before_commit = Some(Box::new(before_commit));
+        self
+    }
+
+    fn before_committing(&mut self) {
+        if let Some(f) = self.before_commit.take() {
+            f();
         }
     }
 
@@ -357,6 +498,9 @@ struct DbInner {
     clock: Arc<dyn Clock>,
     dialect: Dialect,
     hooks: Arc<Hooks>,
+    /// More than one connection can be open at once (not an in-memory SQLite database,
+    /// not a pool of one): `load_async` can run in the background.
+    concurrent: bool,
 }
 
 /// A cloneable handle to a connection pool.
@@ -387,6 +531,7 @@ impl Db {
     /// Open a pool.
     pub async fn connect_with(options: ConnectOptions) -> Result<Self> {
         let dialect = driver::dialect_of(&options.url)?;
+        options.check_dialect(dialect)?;
         let mut config = PoolConfig {
             url: options.url,
             max_connections: options.max_connections,
@@ -395,7 +540,15 @@ impl Db {
             idle_timeout: options.idle_timeout,
             max_lifetime: options.max_lifetime,
             lock_timeout: options.lock_timeout,
+            test_before_acquire: options.test_before_acquire,
+            journal_mode: options.journal_mode,
+            synchronous: options.synchronous,
+            pragmas: options.pragmas,
+            statement_cache_capacity: options.statement_cache_capacity,
+            row_buffer_size: options.row_buffer_size.unwrap_or(50),
+            copy_threshold: options.copy_threshold.unwrap_or(Some(1000)),
         };
+        let concurrent = config.max_connections > 1 && !driver::is_in_memory(&config.url);
         let pool = driver::Pool::connect(&config).await?;
         let replica = match options.replica_url {
             Some(url) => {
@@ -420,8 +573,17 @@ impl Db {
                 clock: options.clock,
                 dialect,
                 hooks,
+                concurrent,
             }),
         })
+    }
+
+    /// Whether statements can run on more than one connection at once (Rails
+    /// `supports_concurrent_connections?`): a pool of one, or an in-memory SQLite database,
+    /// cannot, and [`Query::load_async`](crate::Query::load_async) then loads on first use.
+    #[must_use]
+    pub fn supports_concurrent_connections(&self) -> bool {
+        self.inner.concurrent
     }
 
     /// The dialect.
@@ -457,6 +619,47 @@ impl Db {
         F: Fn(&StatementEvent<'_>) + Send + Sync + 'static,
     {
         self.inner.hooks.add(Arc::new(hook));
+    }
+
+    /// Feed `registry` every statement this pool runs; the registry keeps those it is
+    /// collecting (see [`ExplainRegistry`]).
+    pub fn collect_explainable(&self, registry: &Arc<ExplainRegistry>) {
+        let registry = Arc::clone(registry);
+        self.on_statement(move |event| registry.finish_event(event));
+    }
+
+    /// Call `hook` for every use of a `deprecated` association this pool sees, with
+    /// the typed use and Rails' message. In `DeprecationMode::Notify` (and `Warn`, when
+    /// a hook exists) this is where reports go; see [`Db::set_deprecated_associations`].
+    pub fn on_deprecated_association<F>(&self, hook: F)
+    where
+        F: Fn(&crate::ast::AssociationUse, &str) + Send + Sync + 'static,
+    {
+        self.inner.hooks.add_deprecation(Arc::new(hook));
+    }
+
+    /// What a use of a deprecated association does (Rails
+    /// `ActiveRecord.deprecated_associations_options =`). The default is
+    /// `Warn` without a backtrace.
+    pub fn set_deprecated_associations(&self, config: DeprecatedAssociations) {
+        self.inner.hooks.set_deprecation_config(config);
+    }
+
+    /// The current `deprecated_associations_options`.
+    #[must_use]
+    pub fn deprecated_associations(&self) -> DeprecatedAssociations {
+        self.inner.hooks.deprecation_config()
+    }
+
+    /// Call `hook` for the transactions this pool runs: when one materializes (its
+    /// first statement) and when it ends, with how it ended. See [`TransactionEvent`].
+    /// A block that sent no statement is never reported. The end is reported before
+    /// the transaction's `after_commit` and `after_rollback` callbacks run.
+    pub fn on_transaction<F>(&self, hook: F)
+    where
+        F: Fn(&TransactionEvent) + Send + Sync + 'static,
+    {
+        self.inner.hooks.add_transaction(Arc::new(hook));
     }
 
     /// The clock, truncated to microseconds.
@@ -496,6 +699,7 @@ impl Db {
                 counter: AtomicU64::new(0),
                 rollback_only: AtomicBool::new(false),
                 deferred: StdMutex::new(Vec::new()),
+                events: TxEvents::new(inner.hooks.clone()),
                 clock: inner.clock.clone(),
                 dialect: inner.dialect,
                 open: TxOpen {
@@ -561,7 +765,8 @@ impl Db {
     /// Check that the database answers.
     pub async fn ping(&self) -> Result<()> {
         let statement = Statement {
-        skip_cache: false,
+            reports: Vec::new(),
+            skip_cache: false,
             sql: "SELECT 1".to_string(),
             binds: Vec::new(),
         };
@@ -592,14 +797,19 @@ impl Executor for Db {
     fn now(&self) -> Timestamp {
         truncate_micros(self.inner.clock.now())
     }
+    fn __report(&self, uses: &[crate::ast::AssociationUse]) -> Result<()> {
+        self.inner.hooks.report(uses)
+    }
     fn __fetch(&self, statement: Statement) -> impl Future<Output = Result<Vec<Row>>> + Send {
         async move {
+            self.inner.hooks.report(&statement.reports)?;
             let traced = self.inner.hooks.start(&statement, self.inner.dialect);
             instrument::fetched(traced, self.inner.pool.fetch(statement).await)
         }
     }
     fn __execute(&self, statement: Statement) -> impl Future<Output = Result<u64>> + Send {
         async move {
+            self.inner.hooks.report(&statement.reports)?;
             let traced = self.inner.hooks.start(&statement, self.inner.dialect);
             instrument::executed(traced, self.inner.pool.execute(statement).await)
         }
@@ -625,9 +835,13 @@ impl Executor for Replica {
     fn now(&self) -> Timestamp {
         self.db.now()
     }
+    fn __report(&self, uses: &[crate::ast::AssociationUse]) -> Result<()> {
+        self.db.inner.hooks.report(uses)
+    }
     fn __fetch(&self, statement: Statement) -> impl Future<Output = Result<Vec<Row>>> + Send {
         async move {
             let inner = &self.db.inner;
+            inner.hooks.report(&statement.reports)?;
             let traced = inner.hooks.start(&statement, inner.dialect);
             let pool = inner.replica.as_ref().unwrap_or(&inner.pool);
             instrument::fetched(traced, pool.fetch(statement).await)
@@ -655,9 +869,13 @@ impl Executor for Connection {
     fn now(&self) -> Timestamp {
         truncate_micros(self.clock.now())
     }
+    fn __report(&self, uses: &[crate::ast::AssociationUse]) -> Result<()> {
+        self.hooks.report(uses)
+    }
     fn __fetch(&self, statement: Statement) -> impl Future<Output = Result<Vec<Row>>> + Send {
         async move {
             let mut conn = self.conn.lock().await;
+            self.hooks.report(&statement.reports)?;
             let traced = self.hooks.start(&statement, self.dialect);
             instrument::fetched(traced, conn.fetch(statement).await)
         }
@@ -665,6 +883,7 @@ impl Executor for Connection {
     fn __execute(&self, statement: Statement) -> impl Future<Output = Result<u64>> + Send {
         async move {
             let mut conn = self.conn.lock().await;
+            self.hooks.report(&statement.reports)?;
             let traced = self.hooks.start(&statement, self.dialect);
             instrument::executed(traced, conn.execute(statement).await)
         }
@@ -680,6 +899,7 @@ pub(crate) struct TxCore {
     counter: AtomicU64,
     rollback_only: AtomicBool,
     deferred: StdMutex<Vec<Deferred>>,
+    events: TxEvents,
     clock: Arc<dyn Clock>,
     dialect: Dialect,
     open: TxOpen,
@@ -714,6 +934,7 @@ impl Drop for TxOpen {
 
 const fn bare(sql: String) -> Statement {
     Statement {
+        reports: Vec::new(),
         skip_cache: false,
         sql,
         binds: Vec::new(),
@@ -744,14 +965,18 @@ impl TxCore {
 
     async fn fetch(&self, statement: Statement) -> Result<Vec<Row>> {
         let mut tx = self.tx.lock().await;
+        self.open.hooks.report(&statement.reports)?;
         self.run_pending(&mut tx).await?;
+        self.events.statement(&statement.sql);
         let traced = self.open.hooks.start(&statement, self.dialect);
         instrument::fetched(traced, tx.fetch(statement).await)
     }
 
     async fn execute(&self, statement: Statement) -> Result<u64> {
         let mut tx = self.tx.lock().await;
+        self.open.hooks.report(&statement.reports)?;
         self.run_pending(&mut tx).await?;
+        self.events.statement(&statement.sql);
         self.traced_execute(&mut tx, statement).await
     }
 
@@ -781,6 +1006,7 @@ impl TxCore {
     async fn open_savepoint(&self, name: String) -> Result<Savepoint<'_>> {
         self.execute(bare(format!("SAVEPOINT {name}"))).await?;
         Ok(Savepoint {
+            frame: self.events.open_savepoint(),
             core: self,
             name,
             open: true,
@@ -858,6 +1084,7 @@ impl Transaction<'_> {
     /// Run `f` after a successful commit.
     pub fn after_commit<F: FnOnce() + Send + 'static>(&self, f: F) {
         self.core.defer(Deferred {
+            before_commit: None,
             on_commit: Some(Box::new(f)),
             on_rollback: None,
         });
@@ -866,6 +1093,7 @@ impl Transaction<'_> {
     /// Run `f` after the transaction rolled back, or failed to commit.
     pub fn after_rollback<F: FnOnce() + Send + 'static>(&self, f: F) {
         self.core.defer(Deferred {
+            before_commit: None,
             on_commit: None,
             on_rollback: Some(Box::new(f)),
         });
@@ -902,6 +1130,7 @@ impl Transaction<'_> {
             pending,
             deferred,
             open,
+            events,
             dialect,
             ..
         } = self.core;
@@ -910,7 +1139,7 @@ impl Transaction<'_> {
             Ok(queued) => queued,
             Err(poisoned) => poisoned.into_inner(),
         };
-        let deferred = match deferred.into_inner() {
+        let mut deferred = match deferred.into_inner() {
             Ok(deferred) => deferred,
             Err(poisoned) => poisoned.into_inner(),
         };
@@ -923,6 +1152,9 @@ impl Transaction<'_> {
                 break;
             }
         }
+        if sent.is_ok() {
+            deferred.iter_mut().for_each(Deferred::before_committing);
+        }
         let outcome = match sent {
             Ok(()) => open.close("COMMIT", tx.commit()).await,
             Err(e) => {
@@ -930,6 +1162,14 @@ impl Transaction<'_> {
                 Err(e)
             }
         };
+        events.close(
+            0,
+            if outcome.is_ok() {
+                TransactionOutcome::Commit
+            } else {
+                TransactionOutcome::Incomplete
+            },
+        );
         match outcome {
             Ok(()) => deferred.into_iter().for_each(Deferred::committed),
             Err(_) => deferred.into_iter().for_each(Deferred::rolled_back),
@@ -940,9 +1180,21 @@ impl Transaction<'_> {
     /// Roll back. What the writes queued for a rollback runs after the `ROLLBACK`.
     pub async fn rollback(self) -> Result<()> {
         let TxCore {
-            tx, open, deferred, ..
+            tx,
+            open,
+            deferred,
+            events,
+            ..
         } = self.core;
         let outcome = open.close("ROLLBACK", tx.into_inner().rollback()).await;
+        events.close(
+            0,
+            if outcome.is_ok() {
+                TransactionOutcome::Rollback
+            } else {
+                TransactionOutcome::Incomplete
+            },
+        );
         let deferred = match deferred.into_inner() {
             Ok(deferred) => deferred,
             Err(poisoned) => poisoned.into_inner(),
@@ -972,6 +1224,9 @@ impl Executor for Transaction<'_> {
     fn now(&self) -> Timestamp {
         truncate_micros(self.core.clock.now())
     }
+    fn __report(&self, uses: &[crate::ast::AssociationUse]) -> Result<()> {
+        self.core.open.hooks.report(uses)
+    }
     fn __fetch(&self, statement: Statement) -> impl Future<Output = Result<Vec<Row>>> + Send {
         async move { self.core.fetch(statement).await }
     }
@@ -988,6 +1243,8 @@ impl Primary for Transaction<'_> {}
 /// An open savepoint inside a transaction. Savepoints nest to any depth.
 pub struct Savepoint<'a> {
     core: &'a TxCore,
+    /// The id this savepoint's block has in the transaction events.
+    frame: u64,
     name: String,
     open: bool,
     /// A `RELEASE` was sent and its outcome is not known yet.
@@ -1053,6 +1310,7 @@ impl Savepoint<'_> {
     /// this savepoint, or one around it, rolls back.
     pub fn after_commit<F: FnOnce() + Send + 'static>(&self, f: F) {
         self.core.defer(Deferred {
+            before_commit: None,
             on_commit: Some(Box::new(f)),
             on_rollback: None,
         });
@@ -1061,6 +1319,7 @@ impl Savepoint<'_> {
     /// Run `f` when this savepoint, or the transaction around it, rolls back.
     pub fn after_rollback<F: FnOnce() + Send + 'static>(&self, f: F) {
         self.core.defer(Deferred {
+            before_commit: None,
             on_commit: None,
             on_rollback: Some(Box::new(f)),
         });
@@ -1087,6 +1346,7 @@ impl Savepoint<'_> {
         self.releasing = true;
         self.core.execute(bare(sql)).await?;
         self.open = false;
+        self.core.events.close(self.frame, TransactionOutcome::Commit);
         Ok(())
     }
 
@@ -1098,6 +1358,9 @@ impl Savepoint<'_> {
         self.core.execute(bare(back)).await?;
         self.discard_callbacks();
         self.open = false;
+        self.core
+            .events
+            .close(self.frame, TransactionOutcome::Rollback);
         Ok(())
     }
 }
@@ -1108,6 +1371,14 @@ impl Drop for Savepoint<'_> {
             return;
         }
         self.discard_callbacks();
+        self.core.events.close(
+            self.frame,
+            if self.releasing {
+                TransactionOutcome::Incomplete
+            } else {
+                TransactionOutcome::Rollback
+            },
+        );
         if self.releasing {
             // The release may or may not have run; `ROLLBACK TO` a released
             // savepoint is an error, so nothing is queued and nothing commits.
@@ -1128,6 +1399,9 @@ impl Executor for Savepoint<'_> {
     }
     fn now(&self) -> Timestamp {
         truncate_micros(self.core.clock.now())
+    }
+    fn __report(&self, uses: &[crate::ast::AssociationUse]) -> Result<()> {
+        self.core.open.hooks.report(uses)
     }
     fn __fetch(&self, statement: Statement) -> impl Future<Output = Result<Vec<Row>>> + Send {
         async move { self.core.fetch(statement).await }

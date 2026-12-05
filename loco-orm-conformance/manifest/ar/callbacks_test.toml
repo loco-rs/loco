@@ -11,7 +11,7 @@ area = "callbacks"
 ruby = "test_initialize"
 class = "CallbacksTest"
 kind = "def"
-status = "deferred(callback-chain)"
+status = "port"
 tags = ["spec-gap:12.16"]
 
 [[test]]
@@ -21,7 +21,7 @@ area = "callbacks"
 ruby = "test_find"
 class = "CallbacksTest"
 kind = "def"
-status = "deferred(callback-chain)"
+status = "port"
 tags = ["spec-gap:12.16"]
 
 [[test]]
@@ -31,7 +31,7 @@ area = "callbacks"
 ruby = "test_new_valid?"
 class = "CallbacksTest"
 kind = "def"
-status = "deferred(callback-chain)"
+status = "port"
 tags = ["spec-gap:12.16"]
 
 [[test]]
@@ -41,7 +41,7 @@ area = "callbacks"
 ruby = "test_existing_valid?"
 class = "CallbacksTest"
 kind = "def"
-status = "deferred(callback-chain)"
+status = "port"
 tags = ["spec-gap:12.16"]
 
 [[test]]
@@ -51,7 +51,7 @@ area = "callbacks"
 ruby = "test_create"
 class = "CallbacksTest"
 kind = "def"
-status = "deferred(callback-chain)"
+status = "port"
 tags = ["spec-gap:12.16"]
 
 [[test]]
@@ -61,7 +61,7 @@ area = "callbacks"
 ruby = "test_validate_on_create"
 class = "CallbacksTest"
 kind = "def"
-status = "deferred(callback-chain)"
+status = "port"
 tags = ["spec-gap:12.16"]
 
 [[test]]
@@ -71,7 +71,7 @@ area = "callbacks"
 ruby = "test_validate_on_contextual_create"
 class = "CallbacksTest"
 kind = "def"
-status = "deferred(callback-chain)"
+status = "port"
 tags = ["spec-gap:12.16"]
 
 [[test]]
@@ -81,7 +81,7 @@ area = "callbacks"
 ruby = "test_update"
 class = "CallbacksTest"
 kind = "def"
-status = "deferred(callback-chain)"
+status = "port"
 tags = ["spec-gap:12.16"]
 
 [[test]]
@@ -91,7 +91,7 @@ area = "callbacks"
 ruby = "test_validate_on_update"
 class = "CallbacksTest"
 kind = "def"
-status = "deferred(callback-chain)"
+status = "port"
 tags = ["spec-gap:12.16"]
 
 [[test]]
@@ -101,7 +101,7 @@ area = "callbacks"
 ruby = "test_validate_on_contextual_update"
 class = "CallbacksTest"
 kind = "def"
-status = "deferred(callback-chain)"
+status = "port"
 tags = ["spec-gap:12.16"]
 
 [[test]]
@@ -111,7 +111,7 @@ area = "callbacks"
 ruby = "test_destroy"
 class = "CallbacksTest"
 kind = "def"
-status = "deferred(callback-chain)"
+status = "port"
 tags = ["spec-gap:12.16"]
 
 [[test]]
@@ -121,7 +121,7 @@ area = "callbacks"
 ruby = "test_delete"
 class = "CallbacksTest"
 kind = "def"
-status = "deferred(callback-chain)"
+status = "port"
 tags = ["spec-gap:12.16"]
 
 [[test]]
@@ -168,7 +168,7 @@ area = "callbacks"
 ruby = "test_callback_throwing_abort"
 class = "CallbacksTest"
 kind = "def"
-status = "deferred(callback-chain)"
+status = "port"
 tags = ["spec-gap:12.16"]
 
 [[test]]
@@ -178,7 +178,7 @@ area = "callbacks"
 ruby = "test_inheritance_of_callbacks"
 class = "CallbacksTest"
 kind = "def"
-status = "deferred(callback-chain)"
+status = "port"
 tags = ["spec-gap:12.16"]
 
 [[test]]

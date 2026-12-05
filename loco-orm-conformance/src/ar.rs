@@ -360,6 +360,8 @@ pub mod assoc {
     pub mod s1;
     pub mod k1;
     pub mod n1;
+    pub mod n2;
+    pub mod a3;
 
     /// Unit F2: the has_many fixture models (`src/ar/assoc/f2.rs`).
     pub mod f2;
@@ -367,10 +369,13 @@ pub mod assoc {
     /// Unit F3: the eager-load fixture models (`src/ar/assoc/f3.rs`).
     pub mod f3;
     pub mod p1;
+    /// Unit S2: schema-reflection helpers (`src/ar/assoc/s2.rs`).
+    pub mod s2;
     pub mod h1;
     /// Unit I1: the `inverse_of` models (`src/ar/assoc/i1.rs`).
     pub mod i1;
     pub mod w1;
+    pub mod w2;
     /// Unit C1: the collection-proxy models (`src/ar/assoc/c1.rs`).
     pub mod c1;
     /// Unit A2: the autosave models (`src/ar/assoc/a2.rs`).
@@ -382,11 +387,18 @@ pub mod assoc {
     pub mod d1;
     /// Unit R1: the relation-merge models (`src/ar/assoc/r1.rs`).
     pub mod r1;
+    /// Unit Z1: the deprecated-association (`DATS`) models (`src/ar/assoc/z1.rs`).
+    pub mod z1;
     pub mod j1;
     /// Unit T2: the single-table-inheritance models (`src/ar/assoc/t2.rs`).
     pub mod t2;
     /// Unit C2: the collection-write models (`src/ar/assoc/c2.rs`).
     pub mod c2;
+    /// Unit T3: the STI families of the deferred `sti` rows (`src/ar/assoc/t3.rs`).
+    pub mod t3;
+
+    /// Unit L1: the batches, async-load and strict-loading models (`src/ar/assoc/l1.rs`).
+    pub mod l1;
 
     /// `Company` with the associations of `Firm` / `DependentFirm` (`company.rb`).
     ///

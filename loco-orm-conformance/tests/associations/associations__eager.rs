@@ -1375,3 +1375,199 @@ async fn associations__eager__test_preloading_has_one_with_cpk() {
         return;
     }
 }
+
+// ---- STI rows (unit T3, D126) -------------------------------------------------------------------
+mod sti {
+    use crate::common::relation;
+    use loco_orm_conformance::ar::assoc::t3::{
+        Author, AuthoredSpecialComment, Comment, Post, SpecialComment, SpecialPost, StiPost,
+    };
+    use loco_orm_conformance::prelude::*;
+
+    /// `eager_test.rb:52`, with `categories_posts`.
+    const FIXTURES: &[&str] = &[
+        "posts", "comments", "authors", "author_addresses", "categories", "categories_posts",
+        "companies", "accounts", "tags", "taggings", "people", "readers", "categorizations",
+        "owners", "pets", "jobs", "references", "developers", "projects", "developers_projects",
+        "members", "memberships", "clubs",
+    ];
+
+    /// `Author.includes(:special_post_comments).order("authors.id").first`.
+    #[tokio::test]
+    async fn associations__eager__test_eager_with_has_many_through_an_sti_join_model() {
+        let cx = Cx::new(FIXTURES).await;
+        let tx = cx.tx().await;
+        let author = Author::query()
+            .with(Author::special_post_comments)
+            .order_by(Author::id)
+            .first(&tx)
+            .await
+            .unwrap()
+            .unwrap();
+        let (comments, sql) = capture(async { author.special_post_comments().to_vec() }).await;
+        check("L622", &sql.statements.len());
+        let plain: Vec<&Comment> = comments.iter().collect();
+        check("L622#1", &relation("Comment", &Ok::<_, loco_orm::Error>(plain)));
+    }
+
+    /// `SpecialComment.where(id: [..]).includes(:author)`: every comment reaches its post's
+    /// author, whether the post is an `StiPost` or a `SpecialPost`.
+    #[tokio::test]
+    async fn associations__eager__test_preloading_with_has_one_through_an_sti_with_after_initialize() {
+        let cx = Cx::new(FIXTURES).await;
+        let tx = cx.tx().await;
+        let author_a = Author::new().name("A").create(&tx).await.unwrap();
+        let author_b = Author::new().name("B").create(&tx).await.unwrap();
+        let post_a = StiPost::new().author_id(author_a.id).title("TITLE").body("BODY").create(&tx).await.unwrap();
+        let post_b = SpecialPost::new().author_id(author_b.id).title("TITLE").body("BODY").create(&tx).await.unwrap();
+        let comment_a = SpecialComment::new().post_id(Id::new(post_a.id.into_inner())).body("TEST").create(&tx).await.unwrap();
+        let comment_b = SpecialComment::new().post_id(Id::new(post_b.id.into_inner())).body("TEST").create(&tx).await.unwrap();
+        // `reset_callbacks(StiPost, :initialize) { StiPost.after_initialize { author } }` is a
+        // hook with no counterpart; the preload is the row.
+        let comments = AuthoredSpecialComment::query()
+            .filter(AuthoredSpecialComment::id.in_list([
+                Id::new(comment_a.id.into_inner()),
+                Id::new(comment_b.id.into_inner()),
+            ]))
+            .with(AuthoredSpecialComment::author)
+            .order_by(AuthoredSpecialComment::id)
+            .all(&tx)
+            .await
+            .unwrap();
+        for comment in &comments {
+            check("L635", &comment.author());
+        }
+    }
+
+    /// `Author.includes(:very_special_comments)` sorted by id.
+    #[tokio::test]
+    async fn associations__eager__test_preloading_has_many_through_with_implicit_source() {
+        let cx = Cx::new(FIXTURES).await;
+        let tx = cx.tx().await;
+        let mut authors =
+            Author::query().with(Author::very_special_comments).all(&tx).await.unwrap();
+        authors.sort_by_key(|a| a.id.into_inner());
+        let (sizes, sql) = capture(async {
+            authors
+                .iter()
+                .map(|a| (a.name.clone(), a.very_special_comments().len()))
+                .collect::<Vec<_>>()
+        })
+        .await;
+        let expected = [("David", 1), ("Mary", 0), ("Bob", 0)].map(|(n, c)| (n.to_owned(), c));
+        check("L642", &(sql.statements.len() + usize::from(sizes != expected)));
+    }
+
+    #[tokio::test]
+    async fn associations__eager__test_eager_with_has_many_through_an_sti_join_model_with_conditions_on_both() {
+        let cx = Cx::new(FIXTURES).await;
+        let tx = cx.tx().await;
+        let author = Author::query()
+            .with(Author::special_nonexistent_post_comments)
+            .order_by(Author::id)
+            .first(&tx)
+            .await
+            .unwrap()
+            .unwrap();
+        let plain: Vec<&Comment> =
+            author.special_nonexistent_post_comments().iter().collect();
+        check("L650", &relation("Comment", &Ok::<_, loco_orm::Error>(plain)));
+    }
+
+    /// `SpecialPost.includes(:comments)`: one special post.
+    #[tokio::test]
+    async fn associations__eager__test_eager_with_inheritance() {
+        let cx = Cx::new(FIXTURES).await;
+        let tx = cx.tx().await;
+        let posts = SpecialPost::query().with(SpecialPost::comments).all(&tx).await.unwrap();
+        check("L827", &posts.len());
+    }
+
+    /// `Post.includes(:very_special_comment).find(4)`: the comment is a `VerySpecialComment`.
+    #[tokio::test]
+    async fn associations__eager__test_eager_has_one_with_association_inheritance() {
+        let cx = Cx::new(FIXTURES).await;
+        let tx = cx.tx().await;
+        let post = Post::query()
+            .with(Post::very_special_comment)
+            .filter(Post::id.eq(Id::<Post>::new(4)))
+            .first(&tx)
+            .await
+            .unwrap()
+            .unwrap();
+        let class = post.very_special_comment().map(|c| loco_orm::__private::DbEnum::as_db(&c.type_));
+        check("L832", &class);
+    }
+
+    /// `Post.includes(:special_comments).find(4)`: every comment `is_a?(SpecialComment)`.
+    #[tokio::test]
+    async fn associations__eager__test_eager_has_many_with_association_inheritance() {
+        let cx = Cx::new(FIXTURES).await;
+        let tx = cx.tx().await;
+        let post = Post::query()
+            .with(Post::special_comments)
+            .filter(Post::id.eq(Id::<Post>::new(4)))
+            .first(&tx)
+            .await
+            .unwrap()
+            .unwrap();
+        // The closed association returns `SpecialComment` values: each is one by type.
+        for comment in post.special_comments() {
+            check("L838", &(comment.type_ == loco_orm_conformance::ar::assoc::t3::WhichComment::SpecialComment
+                || comment.type_ == loco_orm_conformance::ar::assoc::t3::WhichComment::SubSpecialComment));
+        }
+    }
+
+    /// `Post.includes(:special_categories).find(6)`: habtm to a `SpecialCategory`.
+    #[tokio::test]
+    async fn associations__eager__test_eager_habtm_with_association_inheritance() {
+        let cx = Cx::new(FIXTURES).await;
+        let tx = cx.tx().await;
+        let post = Post::query()
+            .with(Post::special_categories)
+            .filter(Post::id.eq(Id::<Post>::new(6)))
+            .first(&tx)
+            .await
+            .unwrap()
+            .unwrap();
+        check("L844", &post.special_categories().len());
+        for category in post.special_categories() {
+            check("L846", &loco_orm::__private::DbEnum::as_db(&category.type_));
+        }
+    }
+
+    /// `Comment.includes(:post)`: two statements, not one per subclass.
+    #[tokio::test]
+    async fn associations__eager__test_load_with_sti_sharing_association() {
+        let cx = Cx::new(FIXTURES).await;
+        let tx = cx.tx().await;
+        let (comments, sql) = capture(Comment::query().with(Comment::post).all(&tx)).await;
+        comments.unwrap();
+        check("L1164", &sql.statements.len());
+    }
+}
+
+mod sti_taggings {
+    use crate::common::relation;
+    use loco_orm_conformance::ar::assoc::t3::{Post, SpecialPost, Tagging};
+    use loco_orm_conformance::prelude::*;
+
+    const FIXTURES: &[&str] = &[
+        "posts", "comments", "authors", "author_addresses", "categories", "categories_posts",
+        "companies", "accounts", "tags", "taggings", "people", "readers", "categorizations",
+    ];
+
+    /// `Post.includes(:taggings).find(id)` and the same through `SpecialPost`: both find the
+    /// tagging, whose `taggable_type` is the base class.
+    #[tokio::test]
+    async fn associations__eager__test_polymorphic_type_condition() {
+        let cx = Cx::new(FIXTURES).await;
+        let tx = cx.tx().await;
+        let post = Post::query().with(Post::taggings).find(2, &tx).await.unwrap();
+        let rows: Vec<&Tagging> = post.taggings().iter().filter(|t| t.id.into_inner() == 2).collect();
+        check("L1032", &relation("Tagging", &Ok::<_, loco_orm::Error>(rows)));
+        let post = SpecialPost::query().with(SpecialPost::taggings).find(2, &tx).await.unwrap();
+        let rows: Vec<&Tagging> = post.taggings().iter().filter(|t| t.id.into_inner() == 2).collect();
+        check("L1034", &relation("Tagging", &Ok::<_, loco_orm::Error>(rows)));
+    }
+}

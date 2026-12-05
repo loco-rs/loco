@@ -3,6 +3,9 @@ pub mod config;
 pub mod controllers;
 #[cfg(feature = "with-db")]
 pub mod db;
+#[cfg(loco_orm_db)]
+#[path = "orm_db.rs"]
+pub mod db;
 #[cfg(test)]
 pub mod postgres;
 #[cfg(feature = "worker")]

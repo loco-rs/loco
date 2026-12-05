@@ -1073,3 +1073,48 @@ async fn scoping__default_scoping__test_create_with_empty_hash_will_not_reset() 
         .unwrap();
     check("L571", &jamis.name);
 }
+
+// ---- STI rows (unit T3, D126) ----------------------------------------------------------------
+mod sti {
+    use loco_orm_conformance::ar::assoc::t3::{ConditionalStiPost, SubConditionalStiPost};
+    use loco_orm_conformance::prelude::*;
+
+    /// `fixtures :developers, :posts, :comments` (`default_scoping_test.rb:14`).
+    const FIXTURES: &[&str] = &["developers", "posts", "comments"];
+
+    /// A default scope's `where(title: "Untitled")` is not the subtype's `type` condition:
+    /// `unscope(where: :title)` leaves the `type IN (..)` one.
+    #[tokio::test]
+    async fn scoping__default_scoping__test_sti_conditions_are_not_carried_in_default_scope() {
+        let cx = Cx::new(FIXTURES).await;
+        let tx = cx.tx().await;
+        let q = ConditionalStiPost::query();
+        q.clone().create(ConditionalStiPost::new().body(""), &tx).await.unwrap();
+        SubConditionalStiPost::query().create(SubConditionalStiPost::new().body(""), &tx).await.unwrap();
+        SubConditionalStiPost::query()
+            .create(SubConditionalStiPost::new().title("Hello world").body(""), &tx)
+            .await
+            .unwrap();
+        check("L698", &ConditionalStiPost::query().count(&tx).await.unwrap());
+        check("L699", &ConditionalStiPost::query().all(&tx).await.unwrap().len());
+        check(
+            "L700",
+            &ConditionalStiPost::query().unscope(ConditionalStiPost::title).all(&tx).await.unwrap().len(),
+        );
+        check("L702", &SubConditionalStiPost::query().count(&tx).await.unwrap());
+        check("L703", &SubConditionalStiPost::query().all(&tx).await.unwrap().len());
+        check(
+            "L704",
+            &SubConditionalStiPost::query().unscope(ConditionalStiPost::title).all(&tx).await.unwrap().len(),
+        );
+    }
+
+    /// `SpecialComment.unscoped { Post.joins(:special_comments).find(id) }`: the block takes the
+    /// default scope off the join of another model's association (GAPS-PP `sti-unscoped-block`).
+    #[tokio::test]
+    async fn scoping__default_scoping__test_sti_association_with_unscoped_not_affected_by_default_scope() {
+        if super::gap("sti-unscoped-block") {
+            return;
+        }
+    }
+}

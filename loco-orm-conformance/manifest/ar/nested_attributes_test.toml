@@ -11,8 +11,8 @@ area = "associations"
 ruby = "test_base_should_have_an_empty_nested_attributes_options"
 class = "TestNestedAttributesInGeneral"
 kind = "def"
-status = "deferred(nested-attributes)"
-decision = "D61"
+status = "na(R09)"
+decision = "D124"
 tags = ["was:na(R18)"]
 
 [[test]]
@@ -22,8 +22,8 @@ area = "associations"
 ruby = "test_should_add_a_proc_to_nested_attributes_options"
 class = "TestNestedAttributesInGeneral"
 kind = "def"
-status = "deferred(nested-attributes)"
-decision = "D61"
+status = "na(R09)"
+decision = "D124"
 tags = ["was:na(R18)"]
 
 [[test]]
@@ -33,8 +33,8 @@ area = "associations"
 ruby = "test_should_not_build_a_new_record_using_reject_all_even_if_destroy_is_given"
 class = "TestNestedAttributesInGeneral"
 kind = "def"
-status = "deferred(nested-attributes)"
-decision = "D61"
+status = "port"
+decision = "D124"
 tags = ["was:na(R18)"]
 
 [[test]]
@@ -44,8 +44,8 @@ area = "associations"
 ruby = "test_should_not_build_a_new_record_if_reject_all_blank_returns_false"
 class = "TestNestedAttributesInGeneral"
 kind = "def"
-status = "deferred(nested-attributes)"
-decision = "D61"
+status = "port"
+decision = "D124"
 tags = ["was:na(R18)"]
 
 [[test]]
@@ -55,8 +55,8 @@ area = "associations"
 ruby = "test_should_build_a_new_record_if_reject_all_blank_does_not_return_false"
 class = "TestNestedAttributesInGeneral"
 kind = "def"
-status = "deferred(nested-attributes)"
-decision = "D61"
+status = "port"
+decision = "D124"
 tags = ["was:na(R18)"]
 
 [[test]]
@@ -66,8 +66,8 @@ area = "associations"
 ruby = "test_should_raise_an_ArgumentError_for_non_existing_associations"
 class = "TestNestedAttributesInGeneral"
 kind = "def"
-status = "deferred(nested-attributes)"
-decision = "D61"
+status = "na(R17)"
+decision = "D124"
 tags = ["was:na(R18)"]
 
 [[test]]
@@ -77,8 +77,8 @@ area = "associations"
 ruby = "test_should_raise_an_UnknownAttributeError_for_non_existing_nested_attributes"
 class = "TestNestedAttributesInGeneral"
 kind = "def"
-status = "deferred(nested-attributes)"
-decision = "D61"
+status = "na(R17)"
+decision = "D124"
 tags = ["was:na(R18)"]
 
 [[test]]
@@ -88,8 +88,8 @@ area = "associations"
 ruby = "test_should_disable_allow_destroy_by_default"
 class = "TestNestedAttributesInGeneral"
 kind = "def"
-status = "deferred(nested-attributes)"
-decision = "D61"
+status = "port"
+decision = "D124"
 tags = ["was:na(R18)"]
 
 [[test]]
@@ -99,8 +99,8 @@ area = "associations"
 ruby = "test_a_model_should_respond_to_underscore_destroy_and_return_if_it_is_marked_for_destruction"
 class = "TestNestedAttributesInGeneral"
 kind = "def"
-status = "deferred(nested-attributes)"
-decision = "D61"
+status = "na(R09)"
+decision = "D124"
 tags = ["was:na(R18)"]
 
 [[test]]
@@ -110,8 +110,8 @@ area = "associations"
 ruby = "test_reject_if_method_without_arguments"
 class = "TestNestedAttributesInGeneral"
 kind = "def"
-status = "deferred(nested-attributes)"
-decision = "D61"
+status = "na(R17)"
+decision = "D124"
 tags = ["was:na(R18)"]
 
 [[test]]
@@ -121,8 +121,8 @@ area = "associations"
 ruby = "test_reject_if_method_with_arguments"
 class = "TestNestedAttributesInGeneral"
 kind = "def"
-status = "deferred(nested-attributes)"
-decision = "D61"
+status = "na(R17)"
+decision = "D124"
 tags = ["was:na(R18)"]
 
 [[test]]
@@ -132,8 +132,8 @@ area = "associations"
 ruby = "test_reject_if_with_indifferent_keys"
 class = "TestNestedAttributesInGeneral"
 kind = "def"
-status = "deferred(nested-attributes)"
-decision = "D61"
+status = "port"
+decision = "D124"
 tags = ["was:na(R18)", "t1e:was:deferred(nested-attributes)", "t1f:was:na(R04)"]
 
 [[test]]
@@ -143,8 +143,8 @@ area = "associations"
 ruby = "test_reject_if_with_a_proc_which_returns_true_always_for_has_one"
 class = "TestNestedAttributesInGeneral"
 kind = "def"
-status = "deferred(nested-attributes)"
-decision = "D61"
+status = "port"
+decision = "D124"
 tags = ["was:na(R18)"]
 
 [[test]]
@@ -154,8 +154,8 @@ area = "associations"
 ruby = "test_reuse_already_built_new_record"
 class = "TestNestedAttributesInGeneral"
 kind = "def"
-status = "deferred(nested-attributes)"
-decision = "D61"
+status = "na(R09)"
+decision = "D124"
 tags = ["was:na(R18)"]
 
 [[test]]
@@ -165,8 +165,8 @@ area = "associations"
 ruby = "test_do_not_allow_assigning_foreign_key_when_reusing_existing_new_record"
 class = "TestNestedAttributesInGeneral"
 kind = "def"
-status = "deferred(nested-attributes)"
-decision = "D61"
+status = "na(R09)"
+decision = "D124"
 tags = ["was:na(R18)"]
 
 [[test]]
@@ -176,8 +176,8 @@ area = "associations"
 ruby = "test_reject_if_with_a_proc_which_returns_true_always_for_has_many"
 class = "TestNestedAttributesInGeneral"
 kind = "def"
-status = "deferred(nested-attributes)"
-decision = "D61"
+status = "port"
+decision = "D124"
 tags = ["was:na(R18)"]
 
 [[test]]
@@ -187,8 +187,8 @@ area = "associations"
 ruby = "test_destroy_works_independent_of_reject_if"
 class = "TestNestedAttributesInGeneral"
 kind = "def"
-status = "deferred(nested-attributes)"
-decision = "D61"
+status = "port"
+decision = "D124"
 tags = ["was:na(R18)"]
 
 [[test]]
@@ -198,8 +198,8 @@ area = "associations"
 ruby = "test_reject_if_is_not_short_circuited_if_allow_destroy_is_false"
 class = "TestNestedAttributesInGeneral"
 kind = "def"
-status = "deferred(nested-attributes)"
-decision = "D61"
+status = "port"
+decision = "D124"
 tags = ["was:na(R18)"]
 
 [[test]]
@@ -209,8 +209,8 @@ area = "associations"
 ruby = "test_has_many_association_updating_a_single_record"
 class = "TestNestedAttributesInGeneral"
 kind = "def"
-status = "deferred(nested-attributes)"
-decision = "D61"
+status = "port"
+decision = "D124"
 tags = ["was:na(R18)"]
 
 [[test]]
@@ -220,8 +220,8 @@ area = "associations"
 ruby = "test_reject_if_with_blank_nested_attributes_id"
 class = "TestNestedAttributesInGeneral"
 kind = "def"
-status = "deferred(nested-attributes)"
-decision = "D61"
+status = "port"
+decision = "D124"
 tags = ["was:na(R18)"]
 
 [[test]]
@@ -231,8 +231,8 @@ area = "associations"
 ruby = "test_first_and_array_index_zero_methods_return_the_same_value_when_nested_attributes_are_set_to_update_existing_record"
 class = "TestNestedAttributesInGeneral"
 kind = "def"
-status = "deferred(nested-attributes)"
-decision = "D61"
+status = "port"
+decision = "D124"
 tags = ["was:na(R18)"]
 
 [[test]]
@@ -242,8 +242,8 @@ area = "associations"
 ruby = "test_allows_class_to_override_setter_and_call_super"
 class = "TestNestedAttributesInGeneral"
 kind = "def"
-status = "deferred(nested-attributes)"
-decision = "D61"
+status = "na(R09)"
+decision = "D124"
 tags = ["was:na(R18)"]
 
 [[test]]
@@ -253,8 +253,8 @@ area = "associations"
 ruby = "test_accepts_nested_attributes_for_can_be_overridden_in_subclasses"
 class = "TestNestedAttributesInGeneral"
 kind = "def"
-status = "deferred(nested-attributes)"
-decision = "D61"
+status = "na(R09)"
+decision = "D124"
 tags = ["was:na(R18)"]
 
 [[test]]
@@ -264,8 +264,8 @@ area = "associations"
 ruby = "test_should_not_create_duplicates_with_create_with"
 class = "TestNestedAttributesInGeneral"
 kind = "def"
-status = "deferred(nested-attributes)"
-decision = "D61"
+status = "deferred(create-with)"
+decision = "D124"
 tags = ["was:na(R18)"]
 
 [[test]]
@@ -275,8 +275,8 @@ area = "associations"
 ruby = "test_updating_models_with_cpk_provided_as_strings"
 class = "TestNestedAttributesInGeneral"
 kind = "def"
-status = "deferred(nested-attributes)"
-decision = "D61"
+status = "deferred(composite-keys)"
+decision = "D124"
 tags = ["was:na(R18)"]
 
 [[test]]
@@ -286,8 +286,8 @@ area = "associations"
 ruby = "test_should_raise_argument_error_if_trying_to_build_polymorphic_belongs_to"
 class = "TestNestedAttributesOnAHasOneAssociation"
 kind = "def"
-status = "deferred(nested-attributes)"
-decision = "D61"
+status = "na(R17)"
+decision = "D124"
 tags = ["was:na(R18)"]
 
 [[test]]
@@ -297,8 +297,8 @@ area = "associations"
 ruby = "test_should_define_an_attribute_writer_method_for_the_association"
 class = "TestNestedAttributesOnAHasOneAssociation"
 kind = "def"
-status = "deferred(nested-attributes)"
-decision = "D61"
+status = "na(R09)"
+decision = "D124"
 tags = ["was:na(R18)", "t1e:was:deferred(nested-attributes)", "t1f:was:na(R09)"]
 
 [[test]]
@@ -308,8 +308,8 @@ area = "associations"
 ruby = "test_should_build_a_new_record_if_there_is_no_id"
 class = "TestNestedAttributesOnAHasOneAssociation"
 kind = "def"
-status = "deferred(nested-attributes)"
-decision = "D61"
+status = "port"
+decision = "D124"
 tags = ["was:na(R18)"]
 
 [[test]]
@@ -319,8 +319,8 @@ area = "associations"
 ruby = "test_should_not_build_a_new_record_if_there_is_no_id_and_destroy_is_truthy"
 class = "TestNestedAttributesOnAHasOneAssociation"
 kind = "def"
-status = "deferred(nested-attributes)"
-decision = "D61"
+status = "port"
+decision = "D124"
 tags = ["was:na(R18)"]
 
 [[test]]
@@ -330,8 +330,8 @@ area = "associations"
 ruby = "test_should_not_build_a_new_record_if_a_reject_if_proc_returns_false"
 class = "TestNestedAttributesOnAHasOneAssociation"
 kind = "def"
-status = "deferred(nested-attributes)"
-decision = "D61"
+status = "port"
+decision = "D124"
 tags = ["was:na(R18)"]
 
 [[test]]
@@ -341,8 +341,8 @@ area = "associations"
 ruby = "test_should_replace_an_existing_record_if_there_is_no_id"
 class = "TestNestedAttributesOnAHasOneAssociation"
 kind = "def"
-status = "deferred(nested-attributes)"
-decision = "D61"
+status = "port"
+decision = "D124"
 tags = ["was:na(R18)"]
 
 [[test]]
@@ -352,8 +352,8 @@ area = "associations"
 ruby = "test_should_not_replace_an_existing_record_if_there_is_no_id_and_destroy_is_truthy"
 class = "TestNestedAttributesOnAHasOneAssociation"
 kind = "def"
-status = "deferred(nested-attributes)"
-decision = "D61"
+status = "port"
+decision = "D124"
 tags = ["was:na(R18)"]
 
 [[test]]
@@ -363,8 +363,8 @@ area = "associations"
 ruby = "test_should_modify_an_existing_record_if_there_is_a_matching_id"
 class = "TestNestedAttributesOnAHasOneAssociation"
 kind = "def"
-status = "deferred(nested-attributes)"
-decision = "D61"
+status = "port"
+decision = "D124"
 tags = ["was:na(R18)"]
 
 [[test]]
@@ -374,8 +374,8 @@ area = "associations"
 ruby = "test_should_raise_RecordNotFound_if_an_id_is_given_but_doesnt_return_a_record"
 class = "TestNestedAttributesOnAHasOneAssociation"
 kind = "def"
-status = "deferred(nested-attributes)"
-decision = "D61"
+status = "port"
+decision = "D124"
 tags = ["was:na(R18)"]
 
 [[test]]
@@ -385,8 +385,8 @@ area = "associations"
 ruby = "test_should_take_a_hash_with_string_keys_and_update_the_associated_model"
 class = "TestNestedAttributesOnAHasOneAssociation"
 kind = "def"
-status = "deferred(nested-attributes)"
-decision = "D61"
+status = "port"
+decision = "D124"
 tags = ["was:na(R18)", "t1e:was:deferred(nested-attributes)", "t1f:was:na(R04)"]
 
 [[test]]
@@ -396,8 +396,8 @@ area = "associations"
 ruby = "test_should_modify_an_existing_record_if_there_is_a_matching_composite_id"
 class = "TestNestedAttributesOnAHasOneAssociation"
 kind = "def"
-status = "deferred(nested-attributes)"
-decision = "D61"
+status = "na(R09)"
+decision = "D124"
 tags = ["was:na(R18)", "t1e:was:deferred(nested-attributes)", "recon:was:na(R09)"]
 
 [[test]]
@@ -407,8 +407,8 @@ area = "associations"
 ruby = "test_should_destroy_an_existing_record_if_there_is_a_matching_id_and_destroy_is_truthy"
 class = "TestNestedAttributesOnAHasOneAssociation"
 kind = "def"
-status = "deferred(nested-attributes)"
-decision = "D61"
+status = "port"
+decision = "D124"
 tags = ["was:na(R18)", "t1e:was:deferred(nested-attributes)", "recon:was:na(R04)"]
 
 [[test]]
@@ -418,8 +418,8 @@ area = "associations"
 ruby = "test_should_not_destroy_an_existing_record_if_destroy_is_not_truthy"
 class = "TestNestedAttributesOnAHasOneAssociation"
 kind = "def"
-status = "deferred(nested-attributes)"
-decision = "D61"
+status = "port"
+decision = "D124"
 tags = ["was:na(R18)", "t1e:was:deferred(nested-attributes)", "recon:was:na(R04)"]
 
 [[test]]
@@ -429,8 +429,8 @@ area = "associations"
 ruby = "test_should_not_destroy_an_existing_record_if_allow_destroy_is_false"
 class = "TestNestedAttributesOnAHasOneAssociation"
 kind = "def"
-status = "deferred(nested-attributes)"
-decision = "D61"
+status = "port"
+decision = "D124"
 tags = ["was:na(R18)"]
 
 [[test]]
@@ -440,8 +440,8 @@ area = "associations"
 ruby = "test_should_also_work_with_a_HashWithIndifferentAccess"
 class = "TestNestedAttributesOnAHasOneAssociation"
 kind = "def"
-status = "deferred(nested-attributes)"
-decision = "D61"
+status = "na(R09)"
+decision = "D124"
 tags = ["was:na(R18)", "t1e:was:deferred(nested-attributes)", "t1f:was:na(R04)"]
 
 [[test]]
@@ -451,8 +451,8 @@ area = "associations"
 ruby = "test_should_work_with_update_as_well"
 class = "TestNestedAttributesOnAHasOneAssociation"
 kind = "def"
-status = "deferred(nested-attributes)"
-decision = "D61"
+status = "port"
+decision = "D124"
 tags = ["was:na(R18)"]
 
 [[test]]
@@ -462,8 +462,8 @@ area = "associations"
 ruby = "test_should_defer_updating_nested_associations_until_after_base_attributes_are_set"
 class = "TestNestedAttributesOnAHasOneAssociation"
 kind = "def"
-status = "deferred(nested-attributes)"
-decision = "D61"
+status = "na(R09)"
+decision = "D124"
 tags = ["was:na(R18)"]
 
 [[test]]
@@ -473,8 +473,8 @@ area = "associations"
 ruby = "test_should_not_destroy_the_associated_model_until_the_parent_is_saved"
 class = "TestNestedAttributesOnAHasOneAssociation"
 kind = "def"
-status = "deferred(nested-attributes)"
-decision = "D61"
+status = "port"
+decision = "D124"
 tags = ["was:na(R18)"]
 
 [[test]]
@@ -495,8 +495,8 @@ area = "associations"
 ruby = "test_should_accept_update_only_option"
 class = "TestNestedAttributesOnAHasOneAssociation"
 kind = "def"
-status = "deferred(nested-attributes)"
-decision = "D61"
+status = "port"
+decision = "D124"
 tags = ["was:na(R18)"]
 
 [[test]]
@@ -506,8 +506,8 @@ area = "associations"
 ruby = "test_should_create_new_model_when_nothing_is_there_and_update_only_is_true"
 class = "TestNestedAttributesOnAHasOneAssociation"
 kind = "def"
-status = "deferred(nested-attributes)"
-decision = "D61"
+status = "port"
+decision = "D124"
 tags = ["was:na(R18)"]
 
 [[test]]
@@ -517,8 +517,8 @@ area = "associations"
 ruby = "test_should_update_existing_when_update_only_is_true_and_no_id_is_given"
 class = "TestNestedAttributesOnAHasOneAssociation"
 kind = "def"
-status = "deferred(nested-attributes)"
-decision = "D61"
+status = "port"
+decision = "D124"
 tags = ["was:na(R18)"]
 
 [[test]]
@@ -528,8 +528,8 @@ area = "associations"
 ruby = "test_should_update_existing_when_update_only_is_true_and_id_is_given"
 class = "TestNestedAttributesOnAHasOneAssociation"
 kind = "def"
-status = "deferred(nested-attributes)"
-decision = "D61"
+status = "port"
+decision = "D124"
 tags = ["was:na(R18)"]
 
 [[test]]
@@ -539,8 +539,8 @@ area = "associations"
 ruby = "test_should_destroy_existing_when_update_only_is_true_and_id_is_given_and_is_marked_for_destruction"
 class = "TestNestedAttributesOnAHasOneAssociation"
 kind = "def"
-status = "deferred(nested-attributes)"
-decision = "D61"
+status = "port"
+decision = "D124"
 tags = ["was:na(R18)"]
 
 [[test]]
@@ -551,7 +551,7 @@ ruby = "test_should_raise_an_argument_error_if_something_other_than_a_hash_is_pa
 class = "TestNestedAttributesOnAHasOneAssociation"
 kind = "def"
 status = "compile-fail"
-decision = "D61"
+decision = "D124"
 tags = ["was:na(R18)", "t1e:was:deferred(nested-attributes)", "recon:was:na(R04)"]
 
 [[test]]
@@ -561,8 +561,8 @@ area = "associations"
 ruby = "test_should_define_an_attribute_writer_method_for_the_association"
 class = "TestNestedAttributesOnABelongsToAssociation"
 kind = "def"
-status = "deferred(nested-attributes)"
-decision = "D61"
+status = "na(R09)"
+decision = "D124"
 tags = ["was:na(R18)", "t1e:was:deferred(nested-attributes)", "t1f:was:na(R09)"]
 
 [[test]]
@@ -572,8 +572,8 @@ area = "associations"
 ruby = "test_should_build_a_new_record_if_there_is_no_id"
 class = "TestNestedAttributesOnABelongsToAssociation"
 kind = "def"
-status = "deferred(nested-attributes)"
-decision = "D61"
+status = "port"
+decision = "D124"
 tags = ["was:na(R18)"]
 
 [[test]]
@@ -583,8 +583,8 @@ area = "associations"
 ruby = "test_should_not_build_a_new_record_if_there_is_no_id_and_destroy_is_truthy"
 class = "TestNestedAttributesOnABelongsToAssociation"
 kind = "def"
-status = "deferred(nested-attributes)"
-decision = "D61"
+status = "port"
+decision = "D124"
 tags = ["was:na(R18)"]
 
 [[test]]
@@ -594,8 +594,8 @@ area = "associations"
 ruby = "test_should_not_build_a_new_record_if_a_reject_if_proc_returns_false"
 class = "TestNestedAttributesOnABelongsToAssociation"
 kind = "def"
-status = "deferred(nested-attributes)"
-decision = "D61"
+status = "port"
+decision = "D124"
 tags = ["was:na(R18)"]
 
 [[test]]
@@ -605,8 +605,8 @@ area = "associations"
 ruby = "test_should_replace_an_existing_record_if_there_is_no_id"
 class = "TestNestedAttributesOnABelongsToAssociation"
 kind = "def"
-status = "deferred(nested-attributes)"
-decision = "D61"
+status = "port"
+decision = "D124"
 tags = ["was:na(R18)"]
 
 [[test]]
@@ -616,8 +616,8 @@ area = "associations"
 ruby = "test_should_not_replace_an_existing_record_if_there_is_no_id_and_destroy_is_truthy"
 class = "TestNestedAttributesOnABelongsToAssociation"
 kind = "def"
-status = "deferred(nested-attributes)"
-decision = "D61"
+status = "port"
+decision = "D124"
 tags = ["was:na(R18)"]
 
 [[test]]
@@ -627,8 +627,8 @@ area = "associations"
 ruby = "test_should_modify_an_existing_record_if_there_is_a_matching_id"
 class = "TestNestedAttributesOnABelongsToAssociation"
 kind = "def"
-status = "deferred(nested-attributes)"
-decision = "D61"
+status = "port"
+decision = "D124"
 tags = ["was:na(R18)"]
 
 [[test]]
@@ -638,8 +638,8 @@ area = "associations"
 ruby = "test_should_raise_RecordNotFound_if_an_id_is_given_but_doesnt_return_a_record"
 class = "TestNestedAttributesOnABelongsToAssociation"
 kind = "def"
-status = "deferred(nested-attributes)"
-decision = "D61"
+status = "port"
+decision = "D124"
 tags = ["was:na(R18)"]
 
 [[test]]
@@ -649,8 +649,8 @@ area = "associations"
 ruby = "test_should_take_a_hash_with_string_keys_and_update_the_associated_model"
 class = "TestNestedAttributesOnABelongsToAssociation"
 kind = "def"
-status = "deferred(nested-attributes)"
-decision = "D61"
+status = "port"
+decision = "D124"
 tags = ["was:na(R18)", "t1e:was:deferred(nested-attributes)", "t1f:was:na(R04)"]
 
 [[test]]
@@ -660,8 +660,8 @@ area = "associations"
 ruby = "test_should_modify_an_existing_record_if_there_is_a_matching_composite_id"
 class = "TestNestedAttributesOnABelongsToAssociation"
 kind = "def"
-status = "deferred(nested-attributes)"
-decision = "D61"
+status = "na(R09)"
+decision = "D124"
 tags = ["was:na(R18)", "t1e:was:deferred(nested-attributes)", "recon:was:na(R09)"]
 
 [[test]]
@@ -671,8 +671,8 @@ area = "associations"
 ruby = "test_should_destroy_an_existing_record_if_there_is_a_matching_id_and_destroy_is_truthy"
 class = "TestNestedAttributesOnABelongsToAssociation"
 kind = "def"
-status = "deferred(nested-attributes)"
-decision = "D61"
+status = "port"
+decision = "D124"
 tags = ["was:na(R18)", "t1e:was:deferred(nested-attributes)", "recon:was:na(R04)"]
 
 [[test]]
@@ -682,8 +682,8 @@ area = "associations"
 ruby = "test_should_unset_association_when_an_existing_record_is_destroyed"
 class = "TestNestedAttributesOnABelongsToAssociation"
 kind = "def"
-status = "deferred(nested-attributes)"
-decision = "D61"
+status = "port"
+decision = "D124"
 tags = ["was:na(R18)"]
 
 [[test]]
@@ -693,8 +693,8 @@ area = "associations"
 ruby = "test_should_not_destroy_an_existing_record_if_destroy_is_not_truthy"
 class = "TestNestedAttributesOnABelongsToAssociation"
 kind = "def"
-status = "deferred(nested-attributes)"
-decision = "D61"
+status = "port"
+decision = "D124"
 tags = ["was:na(R18)", "t1e:was:deferred(nested-attributes)", "recon:was:na(R04)"]
 
 [[test]]
@@ -704,8 +704,8 @@ area = "associations"
 ruby = "test_should_not_destroy_an_existing_record_if_allow_destroy_is_false"
 class = "TestNestedAttributesOnABelongsToAssociation"
 kind = "def"
-status = "deferred(nested-attributes)"
-decision = "D61"
+status = "port"
+decision = "D124"
 tags = ["was:na(R18)"]
 
 [[test]]
@@ -715,8 +715,8 @@ area = "associations"
 ruby = "test_should_work_with_update_as_well"
 class = "TestNestedAttributesOnABelongsToAssociation"
 kind = "def"
-status = "deferred(nested-attributes)"
-decision = "D61"
+status = "port"
+decision = "D124"
 tags = ["was:na(R18)"]
 
 [[test]]
@@ -726,8 +726,8 @@ area = "associations"
 ruby = "test_should_not_destroy_the_associated_model_until_the_parent_is_saved"
 class = "TestNestedAttributesOnABelongsToAssociation"
 kind = "def"
-status = "deferred(nested-attributes)"
-decision = "D61"
+status = "port"
+decision = "D124"
 tags = ["was:na(R18)"]
 
 [[test]]
@@ -748,8 +748,8 @@ area = "associations"
 ruby = "test_should_create_new_model_when_nothing_is_there_and_update_only_is_true"
 class = "TestNestedAttributesOnABelongsToAssociation"
 kind = "def"
-status = "deferred(nested-attributes)"
-decision = "D61"
+status = "port"
+decision = "D124"
 tags = ["was:na(R18)"]
 
 [[test]]
@@ -759,8 +759,8 @@ area = "associations"
 ruby = "test_should_update_existing_when_update_only_is_true_and_no_id_is_given"
 class = "TestNestedAttributesOnABelongsToAssociation"
 kind = "def"
-status = "deferred(nested-attributes)"
-decision = "D61"
+status = "port"
+decision = "D124"
 tags = ["was:na(R18)"]
 
 [[test]]
@@ -770,8 +770,8 @@ area = "associations"
 ruby = "test_should_update_existing_when_update_only_is_true_and_id_is_given"
 class = "TestNestedAttributesOnABelongsToAssociation"
 kind = "def"
-status = "deferred(nested-attributes)"
-decision = "D61"
+status = "port"
+decision = "D124"
 tags = ["was:na(R18)"]
 
 [[test]]
@@ -781,8 +781,8 @@ area = "associations"
 ruby = "test_should_destroy_existing_when_update_only_is_true_and_id_is_given_and_is_marked_for_destruction"
 class = "TestNestedAttributesOnABelongsToAssociation"
 kind = "def"
-status = "deferred(nested-attributes)"
-decision = "D61"
+status = "port"
+decision = "D124"
 tags = ["was:na(R18)"]
 
 [[test]]
@@ -793,7 +793,7 @@ ruby = "test_should_raise_an_argument_error_if_something_other_than_a_hash_is_pa
 class = "TestNestedAttributesOnABelongsToAssociation"
 kind = "def"
 status = "compile-fail"
-decision = "D61"
+decision = "D124"
 tags = ["was:na(R18)", "t1e:was:deferred(nested-attributes)", "recon:was:na(R04)"]
 
 [[test]]
@@ -803,8 +803,8 @@ area = "associations"
 ruby = "test_should_define_an_attribute_writer_method_for_the_association"
 class = "NestedAttributesOnACollectionAssociationTests"
 kind = "def"
-status = "deferred(nested-attributes)"
-decision = "D61"
+status = "na(R09)"
+decision = "D124"
 tags = ["was:na(R18)", "t1e:was:deferred(nested-attributes)", "t1f:was:na(R09)"]
 
 [[test]]
@@ -814,8 +814,8 @@ area = "associations"
 ruby = "test_should_raise_an_UnknownAttributeError_for_non_existing_nested_attributes_for_has_many"
 class = "NestedAttributesOnACollectionAssociationTests"
 kind = "def"
-status = "deferred(nested-attributes)"
-decision = "D61"
+status = "na(R17)"
+decision = "D124"
 tags = ["was:na(R18)"]
 
 [[test]]
@@ -825,8 +825,8 @@ area = "associations"
 ruby = "test_should_save_only_one_association_on_create"
 class = "NestedAttributesOnACollectionAssociationTests"
 kind = "def"
-status = "deferred(nested-attributes)"
-decision = "D61"
+status = "port"
+decision = "D124"
 tags = ["was:na(R18)"]
 
 [[test]]
@@ -836,8 +836,8 @@ area = "associations"
 ruby = "test_should_take_a_hash_with_string_keys_and_assign_the_attributes_to_the_associated_models"
 class = "NestedAttributesOnACollectionAssociationTests"
 kind = "def"
-status = "deferred(nested-attributes)"
-decision = "D61"
+status = "port"
+decision = "D124"
 tags = ["was:na(R18)", "t1e:was:deferred(nested-attributes)", "t1f:was:na(R04)"]
 
 [[test]]
@@ -847,8 +847,8 @@ area = "associations"
 ruby = "test_should_take_an_array_and_assign_the_attributes_to_the_associated_models"
 class = "NestedAttributesOnACollectionAssociationTests"
 kind = "def"
-status = "deferred(nested-attributes)"
-decision = "D61"
+status = "port"
+decision = "D124"
 tags = ["was:na(R18)"]
 
 [[test]]
@@ -858,8 +858,8 @@ area = "associations"
 ruby = "test_should_also_work_with_a_HashWithIndifferentAccess"
 class = "NestedAttributesOnACollectionAssociationTests"
 kind = "def"
-status = "deferred(nested-attributes)"
-decision = "D61"
+status = "port"
+decision = "D124"
 tags = ["was:na(R18)", "t1e:was:deferred(nested-attributes)", "t1f:was:na(R04)"]
 
 [[test]]
@@ -869,8 +869,8 @@ area = "associations"
 ruby = "test_should_take_a_hash_and_assign_the_attributes_to_the_associated_models"
 class = "NestedAttributesOnACollectionAssociationTests"
 kind = "def"
-status = "deferred(nested-attributes)"
-decision = "D61"
+status = "port"
+decision = "D124"
 tags = ["was:na(R18)"]
 
 [[test]]
@@ -880,8 +880,8 @@ area = "associations"
 ruby = "test_should_not_load_association_when_updating_existing_records"
 class = "NestedAttributesOnACollectionAssociationTests"
 kind = "def"
-status = "deferred(nested-attributes)"
-decision = "D61"
+status = "port"
+decision = "D124"
 tags = ["was:na(R18)"]
 
 [[test]]
@@ -891,8 +891,8 @@ area = "associations"
 ruby = "test_should_not_overwrite_unsaved_updates_when_loading_association"
 class = "NestedAttributesOnACollectionAssociationTests"
 kind = "def"
-status = "deferred(nested-attributes)"
-decision = "D61"
+status = "na(R09)"
+decision = "D124"
 tags = ["was:na(R18)"]
 
 [[test]]
@@ -902,8 +902,8 @@ area = "associations"
 ruby = "test_should_preserve_order_when_not_overwriting_unsaved_updates"
 class = "NestedAttributesOnACollectionAssociationTests"
 kind = "def"
-status = "deferred(nested-attributes)"
-decision = "D61"
+status = "na(R09)"
+decision = "D124"
 tags = ["was:na(R18)"]
 
 [[test]]
@@ -913,8 +913,8 @@ area = "associations"
 ruby = "test_should_refresh_saved_records_when_not_overwriting_unsaved_updates"
 class = "NestedAttributesOnACollectionAssociationTests"
 kind = "def"
-status = "deferred(nested-attributes)"
-decision = "D61"
+status = "na(R09)"
+decision = "D124"
 tags = ["was:na(R18)"]
 
 [[test]]
@@ -924,8 +924,8 @@ area = "associations"
 ruby = "test_should_not_remove_scheduled_destroys_when_loading_association"
 class = "NestedAttributesOnACollectionAssociationTests"
 kind = "def"
-status = "deferred(nested-attributes)"
-decision = "D61"
+status = "na(R09)"
+decision = "D124"
 tags = ["was:na(R18)"]
 
 [[test]]
@@ -935,8 +935,8 @@ area = "associations"
 ruby = "test_should_take_a_hash_with_composite_id_keys_and_assign_the_attributes_to_the_associated_models"
 class = "NestedAttributesOnACollectionAssociationTests"
 kind = "def"
-status = "deferred(nested-attributes)"
-decision = "D61"
+status = "na(R09)"
+decision = "D124"
 tags = ["was:na(R18)", "t1e:was:deferred(nested-attributes)", "recon:was:na(R09)"]
 
 [[test]]
@@ -946,8 +946,8 @@ area = "associations"
 ruby = "test_should_raise_RecordNotFound_if_an_id_is_given_but_doesnt_return_a_record"
 class = "NestedAttributesOnACollectionAssociationTests"
 kind = "def"
-status = "deferred(nested-attributes)"
-decision = "D61"
+status = "port"
+decision = "D124"
 tags = ["was:na(R18)"]
 
 [[test]]
@@ -957,8 +957,8 @@ area = "associations"
 ruby = "test_should_raise_RecordNotFound_if_an_id_belonging_to_a_different_record_is_given"
 class = "NestedAttributesOnACollectionAssociationTests"
 kind = "def"
-status = "deferred(nested-attributes)"
-decision = "D61"
+status = "port"
+decision = "D124"
 tags = ["was:na(R18)"]
 
 [[test]]
@@ -968,8 +968,8 @@ area = "associations"
 ruby = "test_should_automatically_build_new_associated_models_for_each_entry_in_a_hash_where_the_id_is_missing"
 class = "NestedAttributesOnACollectionAssociationTests"
 kind = "def"
-status = "deferred(nested-attributes)"
-decision = "D61"
+status = "port"
+decision = "D124"
 tags = ["was:na(R18)"]
 
 [[test]]
@@ -979,8 +979,8 @@ area = "associations"
 ruby = "test_should_not_assign_destroy_key_to_a_record"
 class = "NestedAttributesOnACollectionAssociationTests"
 kind = "def"
-status = "deferred(nested-attributes)"
-decision = "D61"
+status = "na(R09)"
+decision = "D124"
 tags = ["was:na(R18)"]
 
 [[test]]
@@ -990,8 +990,8 @@ area = "associations"
 ruby = "test_should_ignore_new_associated_records_with_truthy_destroy_attribute"
 class = "NestedAttributesOnACollectionAssociationTests"
 kind = "def"
-status = "deferred(nested-attributes)"
-decision = "D61"
+status = "port"
+decision = "D124"
 tags = ["was:na(R18)"]
 
 [[test]]
@@ -1001,8 +1001,8 @@ area = "associations"
 ruby = "test_should_ignore_new_associated_records_if_a_reject_if_proc_returns_false"
 class = "NestedAttributesOnACollectionAssociationTests"
 kind = "def"
-status = "deferred(nested-attributes)"
-decision = "D61"
+status = "port"
+decision = "D124"
 tags = ["was:na(R18)"]
 
 [[test]]
@@ -1012,8 +1012,8 @@ area = "associations"
 ruby = "test_should_sort_the_hash_by_the_keys_before_building_new_associated_models"
 class = "NestedAttributesOnACollectionAssociationTests"
 kind = "def"
-status = "deferred(nested-attributes)"
-decision = "D61"
+status = "port"
+decision = "D124"
 tags = ["was:na(R18)"]
 
 [[test]]
@@ -1024,7 +1024,7 @@ ruby = "test_should_raise_an_argument_error_if_something_else_than_a_hash_is_pas
 class = "NestedAttributesOnACollectionAssociationTests"
 kind = "def"
 status = "compile-fail"
-decision = "D61"
+decision = "D124"
 tags = ["was:na(R18)", "t1e:was:deferred(nested-attributes)", "recon:was:na(R04)"]
 
 [[test]]
@@ -1034,8 +1034,8 @@ area = "associations"
 ruby = "test_should_work_with_update_as_well"
 class = "NestedAttributesOnACollectionAssociationTests"
 kind = "def"
-status = "deferred(nested-attributes)"
-decision = "D61"
+status = "port"
+decision = "D124"
 tags = ["was:na(R18)"]
 
 [[test]]
@@ -1045,8 +1045,8 @@ area = "associations"
 ruby = "test_should_update_existing_records_and_add_new_ones_that_have_no_id"
 class = "NestedAttributesOnACollectionAssociationTests"
 kind = "def"
-status = "deferred(nested-attributes)"
-decision = "D61"
+status = "port"
+decision = "D124"
 tags = ["was:na(R18)"]
 
 [[test]]
@@ -1056,8 +1056,8 @@ area = "associations"
 ruby = "test_should_be_possible_to_destroy_a_record"
 class = "NestedAttributesOnACollectionAssociationTests"
 kind = "def"
-status = "deferred(nested-attributes)"
-decision = "D61"
+status = "port"
+decision = "D124"
 tags = ["was:na(R18)", "t1e:was:deferred(nested-attributes)", "recon:was:na(R04)"]
 
 [[test]]
@@ -1067,8 +1067,8 @@ area = "associations"
 ruby = "test_should_not_destroy_the_associated_model_with_a_non_truthy_argument"
 class = "NestedAttributesOnACollectionAssociationTests"
 kind = "def"
-status = "deferred(nested-attributes)"
-decision = "D61"
+status = "port"
+decision = "D124"
 tags = ["was:na(R18)", "t1e:was:deferred(nested-attributes)", "recon:was:na(R04)"]
 
 [[test]]
@@ -1078,8 +1078,8 @@ area = "associations"
 ruby = "test_should_not_destroy_the_associated_model_until_the_parent_is_saved"
 class = "NestedAttributesOnACollectionAssociationTests"
 kind = "def"
-status = "deferred(nested-attributes)"
-decision = "D61"
+status = "port"
+decision = "D124"
 tags = ["was:na(R18)"]
 
 [[test]]
@@ -1111,8 +1111,8 @@ area = "associations"
 ruby = "test_can_use_symbols_as_object_identifier"
 class = "NestedAttributesOnACollectionAssociationTests"
 kind = "def"
-status = "deferred(nested-attributes)"
-decision = "D61"
+status = "deferred(habtm)"
+decision = "D124"
 tags = ["was:na(R18)"]
 
 [[test]]
@@ -1122,8 +1122,8 @@ area = "associations"
 ruby = "test_numeric_column_changes_from_zero_to_no_empty_string"
 class = "NestedAttributesOnACollectionAssociationTests"
 kind = "def"
-status = "deferred(nested-attributes)"
-decision = "D61"
+status = "deferred(nested-validate)"
+decision = "D124"
 tags = ["was:na(R18)"]
 
 [[test]]
@@ -1133,8 +1133,8 @@ area = "associations"
 ruby = "test_assigning_nested_attributes_target"
 class = "NestedAttributesOnACollectionAssociationTests"
 kind = "def"
-status = "deferred(nested-attributes)"
-decision = "D61"
+status = "na(R09)"
+decision = "D124"
 tags = ["was:na(R18)"]
 
 [[test]]
@@ -1144,8 +1144,8 @@ area = "associations"
 ruby = "test_assigning_nested_attributes_target_with_nil_placeholder_for_rejected_item"
 class = "NestedAttributesOnACollectionAssociationTests"
 kind = "def"
-status = "deferred(nested-attributes)"
-decision = "D61"
+status = "na(R09)"
+decision = "D124"
 tags = ["was:na(R18)"]
 
 [[test]]
@@ -1155,8 +1155,8 @@ area = "associations"
 ruby = "test_limit_with_less_records"
 class = "NestedAttributesLimitTests"
 kind = "def"
-status = "deferred(nested-attributes)"
-decision = "D61"
+status = "deferred(habtm)"
+decision = "D124"
 tags = ["was:na(R18)"]
 
 [[test]]
@@ -1166,8 +1166,8 @@ area = "associations"
 ruby = "test_limit_with_number_exact_records"
 class = "NestedAttributesLimitTests"
 kind = "def"
-status = "deferred(nested-attributes)"
-decision = "D61"
+status = "deferred(habtm)"
+decision = "D124"
 tags = ["was:na(R18)"]
 
 [[test]]
@@ -1177,8 +1177,8 @@ area = "associations"
 ruby = "test_limit_with_exceeding_records"
 class = "NestedAttributesLimitTests"
 kind = "def"
-status = "deferred(nested-attributes)"
-decision = "D61"
+status = "deferred(habtm)"
+decision = "D124"
 tags = ["was:na(R18)"]
 
 [[test]]
@@ -1188,8 +1188,8 @@ area = "associations"
 ruby = "test_limit_does_not_count_the_attributes_of_a_single_record_hash"
 class = "NestedAttributesLimitTests"
 kind = "def"
-status = "deferred(nested-attributes)"
-decision = "D61"
+status = "deferred(habtm)"
+decision = "D124"
 tags = ["was:na(R18)"]
 
 [[test]]
@@ -1199,8 +1199,8 @@ area = "associations"
 ruby = "test_should_update_existing_records_with_non_standard_primary_key"
 class = "TestNestedAttributesWithNonStandardPrimaryKeys"
 kind = "def"
-status = "deferred(nested-attributes)"
-decision = "D61"
+status = "deferred(non-standard-key)"
+decision = "D124"
 tags = ["was:na(R18)"]
 
 [[test]]
@@ -1210,8 +1210,8 @@ area = "associations"
 ruby = "test_attr_accessor_of_child_should_be_value_provided_during_update"
 class = "TestNestedAttributesWithNonStandardPrimaryKeys"
 kind = "def"
-status = "deferred(nested-attributes)"
-decision = "D61"
+status = "na(R09)"
+decision = "D124"
 tags = ["was:na(R18)"]
 
 [[test]]
@@ -1364,8 +1364,8 @@ area = "associations"
 ruby = "test_nested_singular_associations_are_validated"
 class = "TestHasManyAutosaveAssociationWhichItselfHasAutosaveAssociations"
 kind = "test"
-status = "deferred(nested-attributes)"
-decision = "D61"
+status = "deferred(nested-validate)"
+decision = "D124"
 tags = ["was:na(R18)"]
 
 [[test]]
@@ -1375,8 +1375,8 @@ area = "associations"
 ruby = "test_index_in_nested_attributes_order_order"
 class = "TestIndexErrorsWithNestedAttributesOnlyMode"
 kind = "test"
-status = "deferred(nested-attributes)"
-decision = "D61"
+status = "deferred(nested-index-errors)"
+decision = "D124"
 tags = ["was:na(R18)"]
 
 [[test]]
@@ -1386,8 +1386,8 @@ area = "associations"
 ruby = "test_index_unaffected_by_reject_if"
 class = "TestIndexErrorsWithNestedAttributesOnlyMode"
 kind = "test"
-status = "deferred(nested-attributes)"
-decision = "D61"
+status = "deferred(nested-index-errors)"
+decision = "D124"
 tags = ["was:na(R18)"]
 
 [[test]]
@@ -1419,7 +1419,8 @@ area = "associations"
 ruby = "test_has_many"
 class = "NestedAttributesForDeprecatedAssociationsTest"
 kind = "test"
-status = "deferred(deprecated-associations)"
+status = "na(R18)"
+decision = "D131"
 tags = ["t1e:was:na(R16)"]
 
 [[test]]
@@ -1429,5 +1430,6 @@ area = "associations"
 ruby = "test_has_one"
 class = "NestedAttributesForDeprecatedAssociationsTest"
 kind = "test"
-status = "deferred(deprecated-associations)"
+status = "na(R18)"
+decision = "D131"
 tags = ["t1e:was:na(R16)"]

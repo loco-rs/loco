@@ -1,0 +1,99 @@
+//! `bind_parameter_test.rb` (unit Z1, D131): the rows that observe statements and their binds.
+//!
+//! The `sql.active_record` subscriber (`LogListener`) is `Db::on_statement`: its
+//! [`StatementEvent`] carries the SQL and the typed bound values, so `payload[:binds]`
+//! is `event.binds()`. Rails' `QueryAttribute` is an opaque Ruby object in the trace.
+//!
+//! Not ported, with the reason (D131):
+//! - `test_logs_binds_after_type_cast`, `test_logs_unnamed_binds`,
+//!   `test_binds_with_filtered_attributes` assert the text of Rails' `LogSubscriber`
+//!   line and `filter_attributes`; loco-orm has no log formatter (R14), the binds are
+//!   typed values on the event instead.
+//! - `test_bind_params_to_sql_with_unprepared_statements` and
+//!   `test_nested_unprepared_statements`: `unprepared_statement` switches the adapter to
+//!   inline literals; loco-orm always sends bound parameters (R17).
+
+use std::sync::{Arc, Mutex};
+
+use loco_orm::Value;
+use loco_orm_conformance::fixtures::topics;
+use loco_orm_conformance::models::{Author, Topic};
+use loco_orm_conformance::oracle::Dialect;
+use loco_orm_conformance::prelude::*;
+use serde_json::{json, Value as Json};
+
+const FIXTURES: &[&str] = &["topics", "authors", "author_addresses", "posts"];
+
+/// A recorded `{"__opaque": class}`.
+struct Opaque(&'static str);
+
+impl Ser for Opaque {
+    fn ser(&self) -> Json {
+        json!({ "__opaque": self.0 })
+    }
+}
+
+type Seen = Arc<Mutex<Vec<(String, Vec<Value>)>>>;
+
+/// `ActiveSupport::Notifications.subscribe("sql.active_record", LogListener.new)`.
+fn listen(cx: &Cx) -> Seen {
+    let seen = Seen::default();
+    let sink = Arc::clone(&seen);
+    cx.db().on_statement(move |e| {
+        sink.lock()
+            .unwrap()
+            .push((e.sql().to_owned(), e.binds().to_vec()));
+    });
+    seen
+}
+
+#[tokio::test]
+async fn bind_parameter__test_binds_are_logged() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let seen = listen(&cx);
+    let marker = match cx.dialect() {
+        Dialect::Sqlite => "?",
+        Dialect::Postgres => "$1",
+    };
+    let sql = format!("select id from topics where id = {marker}");
+    let _ = loco_orm::raw::query::<(i64,)>(&sql)
+        .bind(1_i64)
+        .all(&tx)
+        .await
+        .unwrap();
+    let binds: Vec<Opaque> = seen
+        .lock()
+        .unwrap()
+        .iter()
+        .find(|(s, _)| *s == sql)
+        .map(|(_, b)| b.iter().map(|_| Opaque("ActiveRecord::Relation::QueryAttribute")).collect())
+        .unwrap_or_default();
+    check("L145", &binds);
+}
+
+#[tokio::test]
+async fn bind_parameter__test_find_one_uses_binds() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let (found, sql) = capture(Topic::find(Id::new(topics::FIRST), &tx)).await;
+    found.unwrap();
+    check_sql("L151", &sql);
+    // `message = calls.find { |args| args[4][:binds].any? { |attr| attr.value == 1 } }`:
+    // `check_sql` compares the statement together with its binds ([1, 1]).
+}
+
+/// Only the `IN (?, ?, ?)` shape (`L230`, `L231`) is ported. `id IS NULL` (`L216`, `L217`)
+/// cannot be written on a NOT NULL `Id` column, an id beyond a bigint (`9223372036854775808`)
+/// is not an `i64`, and the raw `Arel.sql("... IN (?)", [1, 2, 3])` (`L250`) has no
+/// loco-orm counterpart (raw SQL takes no array bind).
+#[tokio::test]
+async fn bind_parameter__test_bind_params_to_sql_with_prepared_statements() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let ids = [1_i64, 2, 3].map(Id::<Author>::new);
+    let authors = Author::filter(Author::id.in_list(ids));
+    let (rows, sql) = capture(authors.all(&tx)).await;
+    check_sql("L231", &sql);
+    rows.unwrap();
+}

@@ -11,7 +11,7 @@ area = "associations"
 ruby = "test_autosave_works_even_when_other_callbacks_update_the_parent_model"
 class = "TestAutosaveAssociationsInGeneral"
 kind = "def"
-status = "deferred(callback-chain)"
+status = "port"
 decision = "D61"
 tags = ["was:na(R18)"]
 
@@ -33,8 +33,8 @@ area = "associations"
 ruby = "test_autosave_collection_association_callbacks_get_called_once"
 class = "TestAutosaveAssociationsInGeneral"
 kind = "def"
-status = "deferred(callback-chain)"
-decision = "D61"
+status = "na(R09)"
+decision = "D127"
 tags = ["was:na(R18)"]
 
 [[test]]
@@ -44,8 +44,8 @@ area = "associations"
 ruby = "test_autosave_has_one_association_callbacks_get_called_once"
 class = "TestAutosaveAssociationsInGeneral"
 kind = "def"
-status = "deferred(callback-chain)"
-decision = "D61"
+status = "na(R09)"
+decision = "D127"
 tags = ["was:na(R18)"]
 
 [[test]]
@@ -55,8 +55,8 @@ area = "associations"
 ruby = "test_autosave_belongs_to_association_callbacks_get_called_once"
 class = "TestAutosaveAssociationsInGeneral"
 kind = "def"
-status = "deferred(callback-chain)"
-decision = "D61"
+status = "na(R09)"
+decision = "D127"
 tags = ["was:na(R18)"]
 
 [[test]]
@@ -66,8 +66,8 @@ area = "associations"
 ruby = "test_should_not_add_the_same_callbacks_multiple_times_for_has_one"
 class = "TestAutosaveAssociationsInGeneral"
 kind = "def"
-status = "deferred(callback-chain)"
-decision = "D61"
+status = "na(R09)"
+decision = "D127"
 tags = ["was:na(R18)"]
 
 [[test]]
@@ -77,8 +77,8 @@ area = "associations"
 ruby = "test_should_not_add_the_same_callbacks_multiple_times_for_belongs_to"
 class = "TestAutosaveAssociationsInGeneral"
 kind = "def"
-status = "deferred(callback-chain)"
-decision = "D61"
+status = "na(R09)"
+decision = "D127"
 tags = ["was:na(R18)"]
 
 [[test]]
@@ -88,8 +88,8 @@ area = "associations"
 ruby = "test_should_not_add_the_same_callbacks_multiple_times_for_has_many"
 class = "TestAutosaveAssociationsInGeneral"
 kind = "def"
-status = "deferred(callback-chain)"
-decision = "D61"
+status = "na(R09)"
+decision = "D127"
 tags = ["was:na(R18)"]
 
 [[test]]
@@ -208,7 +208,7 @@ area = "associations"
 ruby = "test_should_not_load_the_associated_model"
 class = "TestDefaultAutosaveAssociationOnAHasOneAssociation"
 kind = "def"
-status = "deferred(autosave)"
+status = "port"
 decision = "D61"
 tags = ["was:na(R01)", "t1e:was:port"]
 
@@ -219,7 +219,7 @@ area = "associations"
 ruby = "test_callbacks_firing_order_on_create"
 class = "TestDefaultAutosaveAssociationOnAHasOneAssociation"
 kind = "def"
-status = "deferred(callback-chain)"
+status = "port"
 decision = "D61"
 tags = ["was:na(R18)"]
 
@@ -230,7 +230,7 @@ area = "associations"
 ruby = "test_callbacks_firing_order_on_update"
 class = "TestDefaultAutosaveAssociationOnAHasOneAssociation"
 kind = "def"
-status = "deferred(callback-chain)"
+status = "port"
 decision = "D61"
 tags = ["was:na(R18)"]
 
@@ -241,7 +241,7 @@ area = "associations"
 ruby = "test_callbacks_firing_order_on_save"
 class = "TestDefaultAutosaveAssociationOnAHasOneAssociation"
 kind = "def"
-status = "deferred(callback-chain)"
+status = "port"
 decision = "D61"
 tags = ["was:na(R18)"]
 
@@ -252,7 +252,7 @@ area = "associations"
 ruby = "test_callbacks_on_child_when_parent_autosaves_child"
 class = "TestDefaultAutosaveAssociationOnAHasOneAssociation"
 kind = "def"
-status = "deferred(callback-chain)"
+status = "port"
 decision = "D61"
 tags = ["was:na(R18)"]
 
@@ -263,7 +263,7 @@ area = "associations"
 ruby = "test_callbacks_on_child_when_parent_autosaves_child_twice"
 class = "TestDefaultAutosaveAssociationOnAHasOneAssociation"
 kind = "def"
-status = "deferred(callback-chain)"
+status = "port"
 decision = "D61"
 tags = ["was:na(R18)"]
 
@@ -274,7 +274,7 @@ area = "associations"
 ruby = "test_callbacks_on_child_when_parent_autosaves_polymorphic_child_with_inverse_of"
 class = "TestDefaultAutosaveAssociationOnAHasOneAssociation"
 kind = "def"
-status = "deferred(callback-chain)"
+status = "port"
 decision = "D61"
 tags = ["was:na(R18)"]
 
@@ -285,7 +285,7 @@ area = "associations"
 ruby = "test_callbacks_on_child_when_child_autosaves_parent"
 class = "TestDefaultAutosaveAssociationOnAHasOneAssociation"
 kind = "def"
-status = "deferred(callback-chain)"
+status = "port"
 decision = "D61"
 tags = ["was:na(R18)"]
 
@@ -296,7 +296,7 @@ area = "associations"
 ruby = "test_callbacks_on_child_when_child_autosaves_parent_twice"
 class = "TestDefaultAutosaveAssociationOnAHasOneAssociation"
 kind = "def"
-status = "deferred(callback-chain)"
+status = "port"
 decision = "D61"
 tags = ["was:na(R18)"]
 
@@ -307,7 +307,7 @@ area = "associations"
 ruby = "test_callbacks_on_child_when_polymorphic_child_with_inverse_of_autosaves_parent"
 class = "TestDefaultAutosaveAssociationOnAHasOneAssociation"
 kind = "def"
-status = "deferred(callback-chain)"
+status = "port"
 decision = "D61"
 tags = ["was:na(R18)"]
 
@@ -670,7 +670,7 @@ area = "associations"
 ruby = "test_parent_should_save_children_record_with_foreign_key_validation_set_in_before_save_callback"
 class = "TestDefaultAutosaveAssociationOnAHasManyAssociation"
 kind = "def"
-status = "deferred(callback-chain)"
+status = "port"
 decision = "D61"
 tags = ["was:na(R18)"]
 
@@ -835,7 +835,7 @@ area = "associations"
 ruby = "test_should_not_load_the_associated_model"
 class = "TestDefaultAutosaveAssociationOnAHasManyAssociation"
 kind = "def"
-status = "deferred(autosave)"
+status = "port"
 decision = "D61"
 tags = ["was:na(R01)", "t1e:was:port"]
 
@@ -879,7 +879,7 @@ area = "associations"
 ruby = "test_autosave_new_record_with_after_create_callback"
 class = "TestDefaultAutosaveAssociationOnNewRecord"
 kind = "def"
-status = "deferred(callback-chain)"
+status = "port"
 decision = "D61"
 tags = ["was:na(R18)"]
 
@@ -1384,7 +1384,7 @@ area = "associations"
 ruby = "test_should_not_save_and_return_false_if_a_callback_cancelled_saving"
 class = "TestAutosaveAssociationOnAHasOneAssociation"
 kind = "def"
-status = "deferred(callback-chain)"
+status = "port"
 decision = "D61"
 tags = ["was:na(R18)"]
 
@@ -1428,9 +1428,9 @@ area = "associations"
 ruby = "test_should_not_saved_for_unchanged_sti_type_on_polymorphic_association"
 class = "TestAutosaveAssociationOnAHasOneAssociation"
 kind = "def"
-status = "deferred(sti)"
-decision = "D61"
-tags = ["was:na(R18)"]
+status = "na(R17)"
+decision = "D126"
+tags = ["was:na(R18)", "t3:was:deferred(sti)"]
 
 [[test]]
 id = "autosave_association__test_recognizes_inverse_polymorphic_association_changes_with_same_foreign_key"
@@ -1549,7 +1549,7 @@ area = "associations"
 ruby = "test_should_not_save_and_return_false_if_a_callback_cancelled_saving"
 class = "TestAutosaveAssociationOnABelongsToAssociation"
 kind = "def"
-status = "deferred(callback-chain)"
+status = "port"
 decision = "D61"
 tags = ["was:na(R18)"]
 
@@ -1725,7 +1725,7 @@ area = "associations"
 ruby = "test_should_not_save_and_return_false_if_a_callback_cancelled_saving_in_either_create_or_update"
 class = "AutosaveAssociationOnACollectionAssociationTests"
 kind = "def"
-status = "deferred(callback-chain)"
+status = "port"
 decision = "D61"
 tags = ["was:na(R18)"]
 
@@ -1966,7 +1966,7 @@ area = "associations"
 ruby = "test_after_save_callback_with_autosave"
 class = "TestAutosaveAssociationOnAHasManyAssociationWithInverse"
 kind = "def"
-status = "deferred(callback-chain)"
+status = "port"
 decision = "D61"
 tags = ["was:na(R18)"]
 

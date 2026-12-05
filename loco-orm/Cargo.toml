@@ -13,6 +13,7 @@ sqlite = ["sqlx/sqlite"]
 postgres = ["sqlx/postgres"]
 
 [dependencies]
+tracing = { workspace = true }
 loco-orm-macros = { path = "../loco-orm-macros", version = "0.1.0" }
 sea-query = { version = "1.0.2", default-features = false, features = [
     "backend-sqlite",
@@ -29,10 +30,10 @@ sqlx = { version = "0.9.1", default-features = false, features = [
     "rust_decimal",
     "json",
 ] }
-tokio = { version = "1.54.1", features = ["sync", "time"] }
-chrono = { version = "0.4.45", default-features = false, features = ["clock", "std"] }
-rust_decimal = { version = "1.43.0", default-features = false, features = ["std"] }
-uuid = { version = "1.29.3" }
+tokio = { version = "1.54.1", features = ["rt", "sync", "time"] }
+chrono = { version = "0.4.45", default-features = false, features = ["clock", "std", "serde"] }
+rust_decimal = { version = "1.43.0", default-features = false, features = ["std", "serde"] }
+uuid = { version = "1.29.3", features = ["serde"] }
 serde = { version = "1" }
 serde_json = { version = "1.0.154" }
 

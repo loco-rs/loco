@@ -520,7 +520,7 @@ fn add_check(table: &str, check: &CheckDef) -> String {
         quote_table(table),
         quote(&check.name),
         check.sql
-    )
+    ) + if check.validate { "" } else { " NOT VALID" }
 }
 
 fn drop_constraint(table: &str, name: &str) -> String {
@@ -717,6 +717,14 @@ pub fn render(op: &DdlOp, dialect: Dialect) -> Result<Vec<String>> {
             pg_only("remove_check without a rebuild", dialect)?;
             vec![drop_constraint(table, &check.name)]
         }
+        DdlOp::ValidateCheck { table, name } => {
+            pg_only("validate_check", dialect)?;
+            vec![format!(
+                "ALTER TABLE {} VALIDATE CONSTRAINT {}",
+                quote_table(table),
+                quote(name)
+            )]
+        }
         DdlOp::CreateEnum { name, values } if pg => {
             let list: Vec<String> = values.iter().map(|v| text_literal(v)).collect();
             vec![format!(
@@ -780,6 +788,7 @@ mod tests {
             primary_key: Vec::new(),
             foreign_keys: vec![fk(fk_name)],
             checks: vec![CheckDef {
+                validate: true,
                 name: "posts_ck".to_owned(),
                 sql: "user_id > 0".to_owned(),
                 if_exists: false,

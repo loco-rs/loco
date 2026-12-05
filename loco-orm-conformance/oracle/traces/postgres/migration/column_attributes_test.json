@@ -453,8 +453,8 @@
               "sql": "INSERT INTO \"test_models\" (\"created_at\", \"updated_at\", \"wealth\") VALUES ($1, $2, $3) RETURNING \"id\"",
               "name": "ActiveRecord::Migration::TestHelper::TestModel Create",
               "binds": [
-                "2026-12-02 17:08:32.080898",
-                "2026-12-02 17:08:32.080898",
+                "2026-12-05 15:55:54.072387",
+                "2026-12-05 15:55:54.072387",
                 "12345678901234567890.0123456789"
               ]
             },
@@ -570,16 +570,16 @@
               "sql": "INSERT INTO \"test_models\" (\"created_at\", \"updated_at\", \"first_name\", \"last_name\", \"bio\", \"age\", \"height\", \"wealth\", \"birthday\", \"favorite_day\", \"moment_of_truth\", \"male\") VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12) RETURNING \"id\"",
               "name": "ActiveRecord::Migration::TestHelper::TestModel Create",
               "binds": [
-                "2026-12-02 17:08:31.918928",
-                "2026-12-02 17:08:31.918928",
+                "2026-12-05 15:55:52.715592",
+                "2026-12-05 15:55:52.715592",
                 "bob",
                 "bobsen",
                 "I was born ....",
                 18,
                 1.78,
                 "12345678901234567890.0123456789",
-                "2008-12-02 17:08:31.908172",
-                "2026-11-22",
+                "2008-12-05 15:55:52.702857",
+                "2026-11-25",
                 "1782-10-10 21:40:18",
                 true
               ]

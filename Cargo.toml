@@ -1,5 +1,5 @@
 [workspace]
-members = ["xtask", "loco-gen", "loco-macros", "loco-orm", "loco-orm-macros", "loco-orm-conformance"]
+members = ["xtask", "loco-gen", "loco-macros", "loco-orm", "loco-orm-macros", "loco-orm-conformance", "loco-orm-bench", "loco-orm-bench/models"]
 exclude = ["starters", "examples", "tests/golden"]
 
 [workspace.package]
@@ -98,6 +98,7 @@ db-sqlite = [
     "sea-orm?/sqlx-sqlite",
     "sea-orm-migration?/sqlx-sqlite",
     "sqlx?/sqlite",
+    "loco-orm?/sqlite",
 ]
 # Postgres SeaORM/sqlx drivers and the Postgres queue worker. Leave it out with
 # `default-features = false` for SQLite-only apps, which then skip
@@ -106,6 +107,7 @@ db-postgres = [
     "sea-orm?/sqlx-postgres",
     "sea-orm-migration?/sqlx-postgres",
     "sqlx?/postgres",
+    "loco-orm?/postgres",
 ]
 # `cargo loco generate` (debug builds only). Pulls `loco-gen` and, through
 # `rrgen`, a second (Tera 1) template engine; release builds never use it.
@@ -116,6 +118,11 @@ generators = ["dep:loco-gen"]
 # rest of tower-http.
 compression = ["tower-http/compression-gzip"]
 compression-full = ["compression", "tower-http/compression-full"]
+# Loco on `loco-orm` instead of Sea-ORM (early W6 seam, D140). With `with-db` off
+# this puts `loco_orm::Db` in `AppContext`; `build.rs` emits the `loco_orm_db` cfg.
+# With `with-db` also on (`--all-features`) loco-rs stays the Sea-ORM build plus the
+# `loco_rs::orm` re-export.
+orm = ["dep:loco-orm", "dep:sqlx"]
 # Explicit tenant scoping for Sea-ORM models and queries.
 multi-tenancy = ["with-db"]
 # Storage features
@@ -167,6 +174,7 @@ macros = ["dep:loco-macros"]
 [dependencies]
 loco-gen = { version = "1.4.0", path = "./loco-gen", optional = true }
 loco-macros = { version = "1.4.0", path = "./loco-macros", optional = true }
+loco-orm = { path = "loco-orm", version = "0.1.0", default-features = false, optional = true }
 backtrace_printer = { version = "1.3.0" }
 
 # cli
@@ -344,7 +352,7 @@ features = [
 features = ["testing", "multi-tenancy", "auth_oauth", "auth_session_encrypted"]
 
 [dev-dependencies]
-loco-rs = { path = ".", features = ["testing"] }
+loco-rs = { path = ".", default-features = false, features = ["testing"] }
 tokio = { version = "1.45", default-features = false, features = ["test-util"] }
 rstest = "0.26.1"
 trybuild = "1"

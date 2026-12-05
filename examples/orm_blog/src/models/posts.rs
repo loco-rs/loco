@@ -1,0 +1,275 @@
+use loco_rs::prelude::*;
+use serde::Deserialize;
+
+use super::{
+    comments::{comment, Comment},
+    tags::Tag,
+    users::User,
+};
+
+#[db_enum(text)]
+pub enum PostStatus {
+    Draft,
+    Published,
+}
+
+#[model]
+#[belongs_to(author: User)]
+#[has_many(comments: Comment, dependent = delete)]
+#[has_and_belongs_to_many(tags: Tag, join_table = "posts_tags")]
+pub struct Post {
+    pub id: Id<Post>,
+    pub author_id: Id<User>,
+    #[validate(length(min = 1, max = 200))]
+    pub title: String,
+    #[validate(unique)]
+    pub slug: String,
+    pub body: String,
+    #[column(default)]
+    pub status: PostStatus,
+    pub published_at: Option<Timestamp>,
+    #[column(default)]
+    pub comments_count: i32,
+    pub reading_minutes: Option<i32>,
+    pub created_at: Timestamp,
+    pub updated_at: Timestamp,
+}
+
+/// `POST /api/posts`.
+#[derive(Debug, Deserialize)]
+pub struct CreateParams {
+    pub title: String,
+    pub body: String,
+    #[serde(default)]
+    pub tags: Vec<String>,
+}
+
+/// `PATCH /api/posts/{id}`: every field optional.
+#[derive(Debug, Default, Deserialize)]
+pub struct UpdateParams {
+    pub title: Option<String>,
+    pub body: Option<String>,
+    pub tags: Option<Vec<String>>,
+}
+
+/// The filters of `GET /api/posts` and `GET /api/tags/{slug}/posts`.
+#[derive(Debug, Default, Deserialize)]
+pub struct Listing {
+    pub tag: Option<String>,
+    pub author: Option<i64>,
+}
+
+/// `Post::query().with(author).with(tags)`: what the index renders.
+pub type Listed = post::With<(post::author, post::tags)>;
+
+/// The show page: author, tags and the approved comments with their authors.
+pub type Detail = post::With<(
+    post::author,
+    post::tags,
+    Include<post::comments, (Include<comment::author>, ())>,
+)>;
+
+/// Lowercase letters, digits and dashes.
+#[must_use]
+pub fn slugify(text: &str) -> String {
+    let mut slug = String::new();
+    for c in text.chars() {
+        if c.is_ascii_alphanumeric() {
+            slug.push(c.to_ascii_lowercase());
+        } else if !slug.ends_with('-') && !slug.is_empty() {
+            slug.push('-');
+        }
+    }
+    slug.trim_end_matches('-').to_string()
+}
+
+/// The caller is not the post's author: 403.
+#[derive(Debug)]
+pub struct NotAuthor;
+
+impl std::fmt::Display for NotAuthor {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str("only the author can do that")
+    }
+}
+
+impl std::error::Error for NotAuthor {}
+
+impl loco_rs::errors::HttpError for NotAuthor {
+    fn status(&self) -> StatusCode {
+        StatusCode::FORBIDDEN
+    }
+}
+
+impl Post {
+    pub fn ensure_author(&self, user: &User) -> std::result::Result<(), NotAuthor> {
+        if self.author_id == user.id {
+            Ok(())
+        } else {
+            Err(NotAuthor)
+        }
+    }
+
+    /// The post `id`, when `user` wrote it (404 / 403 otherwise).
+    pub async fn find_owned(id: i64, user: &User, db: &Db) -> Result<Post> {
+        let post = Self::find(Id::new(id), db).await?;
+        post.ensure_author(user)?;
+        Ok(post)
+    }
+
+    pub async fn find_by_slug(slug: &str, db: &Db) -> orm::Result<Option<Post>> {
+        Self::find_by(Self::slug.eq(slug), db).await
+    }
+
+    pub async fn find_listed(id: Id<Post>, db: &Db) -> orm::Result<Listed> {
+        Self::filter(Self::id.eq(id))
+            .with(Self::author)
+            .with(Self::tags)
+            .first(db)
+            .await
+            .required()
+    }
+
+    /// `GET /api/posts/{slug}`.
+    pub async fn find_detail(
+        slug: &str,
+        viewer: Option<&User>,
+        db: &Db,
+    ) -> orm::Result<Option<Detail>> {
+        // Drafts are visible to their author only.
+        let visible = match viewer {
+            Some(user) => Self::status.eq(PostStatus::Published) | Self::author_id.eq(user.id),
+            None => Self::status.eq(PostStatus::Published),
+        };
+        Self::filter(Self::slug.eq(slug))
+            .filter(visible)
+            .with(Self::author)
+            .with(Self::tags)
+            .with(
+                Self::comments
+                    .filter(Comment::approved.eq(true))
+                    .order_by(Comment::id)
+                    .with(Comment::author),
+            )
+            .first(db)
+            .await
+    }
+
+    /// A slug from `title` that no post has yet: `my-post`, `my-post-2`, ...
+    async fn free_slug<E: orm::Executor>(title: &str, db: &E) -> orm::Result<String> {
+        let base = slugify(title);
+        let base = if base.is_empty() {
+            "post".to_string()
+        } else {
+            base
+        };
+        let mut slug = base.clone();
+        let mut n = 1;
+        while Self::find_by(Self::slug.eq(&slug), db).await?.is_some() {
+            n += 1;
+            slug = format!("{base}-{n}");
+        }
+        Ok(slug)
+    }
+
+    /// A draft of `author`, with its tags, in one transaction.
+    pub async fn create_draft(author: &User, params: &CreateParams, db: &Db) -> ModelResult<Post> {
+        let post = db
+            .transaction(async |tx| {
+                let slug = Self::free_slug(&params.title, tx).await?;
+                let post = Post::new()
+                    .author_id(author.id)
+                    .title(&params.title)
+                    .slug(slug)
+                    .body(&params.body)
+                    .create(tx)
+                    .await?;
+                let tags = Tag::find_or_create_all(&params.tags, tx).await?;
+                post.assoc(Post::tags).replace(tx, &tags).await?;
+                Ok(post)
+            })
+            .await?;
+        Ok(post)
+    }
+
+    /// Applies the fields that are present; `tags` replaces the whole set.
+    pub async fn update_with(self, params: &UpdateParams, db: &Db) -> ModelResult<Post> {
+        let post = db
+            .transaction(async |tx| {
+                let mut changes = self.change();
+                if let Some(title) = &params.title {
+                    changes = changes.title(title);
+                }
+                if let Some(body) = &params.body {
+                    changes = changes.body(body);
+                }
+                let post = changes.update(tx).await?;
+                if let Some(names) = &params.tags {
+                    let tags = Tag::find_or_create_all(names, tx).await?;
+                    post.assoc(Post::tags).replace(tx, &tags).await?;
+                }
+                Ok(post)
+            })
+            .await?;
+        Ok(post)
+    }
+
+    /// `status = published`, `published_at = now` (the app's clock).
+    pub async fn publish(self, db: &Db) -> orm::Result<Post> {
+        self.change()
+            .status(PostStatus::Published)
+            .published_at(Some(db.now()))
+            .update(db)
+            .await
+    }
+
+    #[must_use]
+    pub fn is_published(&self) -> bool {
+        matches!(self.status, PostStatus::Published)
+    }
+
+    /// Words of the body at 200 words a minute, at least one minute (the worker's job).
+    pub async fn set_reading_time(self, db: &Db) -> orm::Result<Post> {
+        let words = self.body.split_whitespace().count();
+        let minutes = i32::try_from(words.div_ceil(200).max(1)).unwrap_or(i32::MAX);
+        self.change()
+            .reading_minutes(Some(minutes))
+            .update(db)
+            .await
+    }
+
+    /// Deletes the drafts last touched more than `days` days ago; the number deleted.
+    pub async fn prune_drafts(days: i64, db: &Db) -> orm::Result<u64> {
+        let cutoff = db.now() - chrono::Duration::days(days);
+        Self::filter(Self::status.eq(PostStatus::Draft) & Self::updated_at.lt(cutoff))
+            .delete_all(db)
+            .await
+    }
+
+    /// Published posts, newest first, filtered by the optional tag and author.
+    pub async fn published_page(
+        listing: &Listing,
+        page: u64,
+        page_size: u64,
+        db: &Db,
+    ) -> orm::Result<Page<Listed>> {
+        Self::filter(Self::status.eq(PostStatus::Published))
+            .filter(
+                listing
+                    .tag
+                    .as_deref()
+                    .map(|tag| Self::tags.any(Tag::slug.eq(tag))),
+            )
+            .filter(
+                listing
+                    .author
+                    .map(|author| Self::author_id.eq(Id::<User>::new(author))),
+            )
+            .order_by(Self::published_at.desc())
+            .order_by(Self::id.desc())
+            .with(Self::author)
+            .with(Self::tags)
+            .paginate(page, page_size, db)
+            .await
+    }
+}

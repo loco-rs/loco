@@ -86,6 +86,23 @@ pub trait Model: Clone + Debug + Send + Sync + Sized + 'static {
         None
     }
 
+    /// The callback chain of a `#[model(hooks)]` model (`None` for the others).
+    #[doc(hidden)]
+    fn __chain() -> Option<&'static crate::write::callbacks::Chain<Self>> {
+        None
+    }
+    /// Decode a row a query loaded and run the chain's `after_find` / `after_initialize`:
+    /// the one place a loaded row is built (eager loads and raw rows go through it too).
+    #[doc(hidden)]
+    fn __found(row: &Row, start: usize) -> Result<Self> {
+        let model = Self::__from_row(row, start)?;
+        if Self::HOOKED
+            && let Some(chain) = Self::__chain()
+        {
+            chain.__found(&model);
+        }
+        Ok(model)
+    }
     #[doc(hidden)]
     fn __before_create(_new: &mut Draft<'_, Self>) -> Result<()> {
         Ok(())
@@ -106,6 +123,8 @@ pub trait Model: Clone + Debug + Send + Sync + Sized + 'static {
     ) -> impl Future<Output = Result<()>> + Send {
         async { Ok(()) }
     }
+    #[doc(hidden)]
+    fn __before_commit(&self, _op: Op) {}
     #[doc(hidden)]
     fn __after_commit(&self, _op: Op) {}
     #[doc(hidden)]
@@ -347,6 +366,10 @@ pub trait Model: Clone + Debug + Send + Sync + Sized + 'static {
 /// transaction (its `Write` is `MultiStatement`): `after_write` can fail a write whose
 /// statement has already run, and only a transaction can take that statement back.
 pub trait Hooks: Record {
+    /// Register callbacks: any number per point (`before_validation`, `before_save`,
+    /// `around_save`, `after_commit`, ..), in Rails' order. See [`crate::write::callbacks`].
+    fn callbacks(_chain: &mut crate::write::callbacks::Chain<Self>) {}
+
     /// Normalise or reject a row about to be inserted. `Err` halts the write: no
     /// statement is sent and the call returns the error unchanged; `Error::Aborted` is
     /// the Rails `throw :abort`, see [`Error::aborted`].
@@ -802,38 +825,6 @@ pub trait Record: Keyed {
         }
     }
 
-    /// Link this record and `target` through a `has_and_belongs_to_many` relation: one
-    /// `INSERT` into the join table (`post.attach(Post::categories, &category, &db)`).
-    fn attach<R, E>(
-        &self,
-        _relation: R,
-        target: &R::Target,
-        db: &E,
-    ) -> impl Future<Output = Result<()>> + Send
-    where
-        R: crate::load::Habtm<Source = Self>,
-        R::Target: Keyed,
-        E: Executor,
-    {
-        async move { crate::write::attach_join::<R, E>(self, target, db).await }
-    }
-
-    /// Remove the link between this record and `target` (every join row of the pair);
-    /// returns how many rows went.
-    fn detach<R, E>(
-        &self,
-        _relation: R,
-        target: &R::Target,
-        db: &E,
-    ) -> impl Future<Output = Result<u64>> + Send
-    where
-        R: crate::load::Habtm<Source = Self>,
-        R::Target: Keyed,
-        E: Executor,
-    {
-        async move { crate::write::detach_join::<R, E>(self, target, db).await }
-    }
-
     /// A query over the rows a relation reaches from this record.
     fn related<R>(&self, _relation: R) -> Query<R::Target>
     where
@@ -855,3 +846,10 @@ pub fn bind_of<M: Model>(row: &M, name: &str) -> Option<Bind> {
     let at = M::COLUMNS.iter().position(|c| c.name == name)?;
     row.__binds().into_iter().nth(at)
 }
+
+/// `Self` is a single-table-inheritance model whose query may be read as a query of `N`: `N`
+/// is `Self` or one of its ancestors up to the base, declared by `sti(.., within = [Base])`
+/// (D126). It is what makes `Hound::query().widen::<Mutt>()` a compile error.
+pub trait StiWithin<N> {}
+
+impl<M: Model> StiWithin<M> for M {}

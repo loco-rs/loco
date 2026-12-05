@@ -1,7 +1,9 @@
 //! This module contains the core components and traits for building a web
 //! server application.
 #[cfg(feature = "with-db")]
-use {sea_orm::DatabaseConnection, std::path::Path};
+use sea_orm::DatabaseConnection;
+#[cfg(loco_any_db)]
+use std::path::Path;
 
 use std::{
     any::{Any, TypeId},
@@ -264,6 +266,10 @@ pub struct AppContext {
     #[cfg(feature = "with-db")]
     /// A database connection used by the application.
     pub db: DatabaseConnection,
+    /// The database handle (loco-orm): a cloneable pool, also available to
+    /// handlers as `State<Db>`.
+    #[cfg(loco_orm_db)]
+    pub db: loco_orm::Db,
     /// Queue provider
     pub queue_provider: Option<Arc<bgworker::Queue>>,
     /// Configuration settings for the application
@@ -301,6 +307,8 @@ pub struct AppContextBuilder {
     environment: Environment,
     #[cfg(feature = "with-db")]
     db: DatabaseConnection,
+    #[cfg(loco_orm_db)]
+    db: loco_orm::Db,
     config: Config,
     queue_provider: Option<Arc<bgworker::Queue>>,
     #[cfg(feature = "mailer")]
@@ -335,8 +343,30 @@ impl AppContext {
         }
     }
 
+    /// Start building an [`AppContext`]. (loco-orm)
+    #[cfg(loco_orm_db)]
+    pub fn builder(
+        environment: Environment,
+        db: loco_orm::Db,
+        config: Config,
+    ) -> AppContextBuilder {
+        AppContextBuilder {
+            environment,
+            db,
+            config,
+            queue_provider: None,
+            #[cfg(feature = "mailer")]
+            mailer: None,
+            storage: None,
+            cache: None,
+            shared_store: None,
+            clock: None,
+            routes: None,
+        }
+    }
+
     /// Start building an [`AppContext`]. (no-db)
-    #[cfg(not(feature = "with-db"))]
+    #[cfg(not(loco_any_db))]
     pub fn builder(environment: Environment, config: Config) -> AppContextBuilder {
         AppContextBuilder {
             environment,
@@ -375,7 +405,7 @@ impl AppContext {
     pub fn into_builder(self) -> AppContextBuilder {
         AppContextBuilder {
             environment: self.environment,
-            #[cfg(feature = "with-db")]
+            #[cfg(loco_any_db)]
             db: self.db,
             config: self.config,
             queue_provider: self.queue_provider,
@@ -547,7 +577,7 @@ impl AppContextBuilder {
     pub fn build(self) -> AppContext {
         AppContext {
             environment: self.environment,
-            #[cfg(feature = "with-db")]
+            #[cfg(loco_any_db)]
             db: self.db,
             queue_provider: self.queue_provider,
             config: self.config,
@@ -722,16 +752,21 @@ pub trait Hooks: Send {
     /// Registers custom tasks with the provided [`Tasks`] object.
     fn register_tasks(tasks: &mut Tasks);
 
+    /// The app's migrations, in order: `crate::migrations::all()` (built with
+    /// `loco_orm::migrations!`). Required, so a missing list is a compile error.
+    #[cfg(loco_orm_db)]
+    fn migrations() -> loco_orm::migrate::Migrations;
+
     /// Truncates the database as required. Users should implement this
     /// function. The truncate controlled from the [`crate::config::Database`]
     /// by changing `dangerously_truncate` to true (default false).
     /// Truncate can be useful when you want to truncate the database before any
     /// test.
-    #[cfg(feature = "with-db")]
+    #[cfg(loco_any_db)]
     async fn truncate(_ctx: &AppContext) -> Result<()>;
 
     /// Seeds the database with initial data.
-    #[cfg(feature = "with-db")]
+    #[cfg(loco_any_db)]
     async fn seed(_ctx: &AppContext, path: &Path) -> Result<()>;
 
     /// Dumps database tables to YAML fixtures under `base`, the counterpart to
@@ -751,6 +786,16 @@ pub trait Hooks: Send {
     #[cfg(feature = "with-db")]
     async fn dump(ctx: &AppContext, base: &Path) -> Result<()> {
         crate::db::dump_tables(&ctx.db, base, None).await
+    }
+
+    /// Dumps database tables to YAML fixtures under `base`, the counterpart to
+    /// [`Hooks::seed`] used by `cargo loco db seed --dump`. Not available by
+    /// default under loco-orm.
+    #[cfg(loco_orm_db)]
+    async fn dump(_ctx: &AppContext, _base: &Path) -> Result<()> {
+        Err(crate::Error::string(
+            "`db seed --dump` needs G4; override Hooks::dump",
+        ))
     }
 
     /// Called when the application is shutting down.

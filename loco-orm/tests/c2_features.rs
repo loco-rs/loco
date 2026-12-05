@@ -206,13 +206,13 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
     projects.set_ids(db, [p2.id]).await?;
     assert_eq!(projects.ids(db).await?, vec![p2.id]);
 
-    // The other owner is untouched; `clear` / `destroy_all` take the links and keep the rows.
+    // The other owner is untouched; `clear` takes the links and keep the rows.
     bob.assoc(Dev::projects).push(db, &p1).await?;
     assert_eq!(projects.clear(db).await?, 1);
     assert!(projects.is_empty(db).await?);
     assert_eq!(bob.assoc(Dev::projects).count(db).await?, 1);
     assert_eq!(Project::query().count(db).await?, 4);
-    assert_eq!(bob.assoc(Dev::projects).destroy_all(db).await?, 1);
+    assert_eq!(bob.assoc(Dev::projects).clear(db).await?, 1);
     through_and_counters(db).await?;
     guide_example(db).await
 }
@@ -251,7 +251,7 @@ async fn through_and_counters(db: &Db) -> Result<()> {
     assert_eq!(members.count(db).await?, 2);
     members.replace(db, &[bob.clone()]).await?;
     assert_eq!(members.ids(db).await?, vec![bob.id]);
-    members.destroy_all(db).await?;
+    members.clear(db).await?;
     assert!(members.is_empty(db).await?);
 
     // `clear` / `delete_all` keep the owner's counter cache.

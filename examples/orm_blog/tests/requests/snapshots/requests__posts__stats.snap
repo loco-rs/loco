@@ -1,0 +1,13 @@
+---
+source: tests/requests/posts.rs
+expression: body
+---
+{
+  "author": {
+    "id": "[id]",
+    "name": "Ada"
+  },
+  "comments_received": 1,
+  "drafts": 1,
+  "published": 2
+}

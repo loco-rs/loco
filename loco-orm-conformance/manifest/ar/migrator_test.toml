@@ -228,8 +228,8 @@ area = "migrations"
 ruby = "test_migrator_verbosity"
 class = "MigratorTest"
 kind = "def"
-status = "deferred(database-tasks)"
-decision = "D61"
+status = "port"
+decision = "D129"
 tags = ["was:na(R13)"]
 
 [[test]]
@@ -239,8 +239,8 @@ area = "migrations"
 ruby = "test_migrator_verbosity_off"
 class = "MigratorTest"
 kind = "def"
-status = "deferred(database-tasks)"
-decision = "D61"
+status = "port"
+decision = "D129"
 tags = ["was:na(R13)"]
 
 [[test]]
@@ -268,8 +268,8 @@ area = "migrations"
 ruby = "test_migrator_output_when_running_multiple_migrations"
 class = "MigratorTest"
 kind = "def"
-status = "deferred(database-tasks)"
-decision = "D61"
+status = "port"
+decision = "D129"
 tags = ["was:na(R13)"]
 
 [[test]]
@@ -279,8 +279,8 @@ area = "migrations"
 ruby = "test_migrator_output_when_running_single_migration"
 class = "MigratorTest"
 kind = "def"
-status = "deferred(database-tasks)"
-decision = "D61"
+status = "port"
+decision = "D129"
 tags = ["was:na(R13)"]
 
 [[test]]

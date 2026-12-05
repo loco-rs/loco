@@ -63,8 +63,8 @@
               "sql": "INSERT INTO \"lessons_students\" (\"lesson_id\", \"student_id\") VALUES ($1, $2)",
               "name": "Lesson::HABTM_Students Create",
               "binds": [
-                3,
-                3
+                1,
+                1
               ]
             },
             {
@@ -75,8 +75,7 @@
               "sql": "SELECT COUNT(*) FROM \"lessons\"",
               "name": "Lesson Count"
             }
-          ],
-          "statements_volatile": true
+          ]
         },
         {
           "line": 18,
@@ -167,16 +166,15 @@
               "sql": "INSERT INTO \"lessons_students\" (\"lesson_id\", \"student_id\") VALUES ($1, $2)",
               "name": "Lesson::HABTM_Students Create",
               "binds": [
-                4,
-                4
+                1,
+                1
               ]
             },
             {
               "sql": "RELEASE SAVEPOINT active_record_1",
               "name": "TRANSACTION"
             }
-          ],
-          "statements_volatile": true
+          ]
         },
         {
           "line": 59,
@@ -184,7 +182,7 @@
           "kind": "refute_empty",
           "value": {
             "__relation": "Student",
-            "unloaded_sql": "SELECT \"students\".* FROM \"students\" INNER JOIN \"lessons_students\" ON \"students\".\"id\" = \"lessons_students\".\"student_id\" WHERE \"lessons_students\".\"lesson_id\" = 4"
+            "unloaded_sql": "SELECT \"students\".* FROM \"students\" INNER JOIN \"lessons_students\" ON \"students\".\"id\" = \"lessons_students\".\"student_id\" WHERE \"lessons_students\".\"lesson_id\" = 1"
           },
           "inner": [
             {
@@ -206,7 +204,7 @@
               "sql": "SELECT \"lessons\".* FROM \"lessons\" WHERE \"lessons\".\"id\" = $1 LIMIT $2",
               "name": "Lesson Load",
               "binds": [
-                4,
+                1,
                 1
               ]
             },
@@ -214,16 +212,11 @@
               "sql": "SELECT 1 AS one FROM \"students\" INNER JOIN \"lessons_students\" ON \"students\".\"id\" = \"lessons_students\".\"student_id\" WHERE \"lessons_students\".\"lesson_id\" = $1 LIMIT $2",
               "name": "Student Exists?",
               "binds": [
-                4,
+                1,
                 1
               ]
             }
-          ],
-          "volatile": true,
-          "volatile_paths": [
-            "value.unloaded_sql"
-          ],
-          "statements_volatile": true
+          ]
         }
       ],
       "trailing_statements": 2,
@@ -242,7 +235,7 @@
           "kind": "refute_empty",
           "value": {
             "__relation": "Lesson",
-            "unloaded_sql": "SELECT \"lessons\".* FROM \"lessons\" INNER JOIN \"lessons_students\" ON \"lessons\".\"id\" = \"lessons_students\".\"lesson_id\" WHERE \"lessons_students\".\"student_id\" = 2"
+            "unloaded_sql": "SELECT \"lessons\".* FROM \"lessons\" INNER JOIN \"lessons_students\" ON \"lessons\".\"id\" = \"lessons_students\".\"lesson_id\" WHERE \"lessons_students\".\"student_id\" = 1"
           },
           "inner": [
             {
@@ -290,8 +283,8 @@
               "sql": "INSERT INTO \"lessons_students\" (\"lesson_id\", \"student_id\") VALUES ($1, $2)",
               "name": "Student::HABTM_Lessons Create",
               "binds": [
-                2,
-                2
+                1,
+                1
               ]
             },
             {
@@ -302,7 +295,7 @@
               "sql": "SELECT \"students\".* FROM \"students\" WHERE \"students\".\"id\" = $1 LIMIT $2",
               "name": "Student Load",
               "binds": [
-                2,
+                1,
                 1
               ]
             },
@@ -310,16 +303,11 @@
               "sql": "SELECT 1 AS one FROM \"lessons\" INNER JOIN \"lessons_students\" ON \"lessons\".\"id\" = \"lessons_students\".\"lesson_id\" WHERE \"lessons_students\".\"student_id\" = $1 LIMIT $2",
               "name": "Lesson Exists?",
               "binds": [
-                2,
+                1,
                 1
               ]
             }
-          ],
-          "volatile": true,
-          "volatile_paths": [
-            "value.unloaded_sql"
-          ],
-          "statements_volatile": true
+          ]
         }
       ],
       "trailing_statements": 2,
@@ -418,12 +406,7 @@
               "sql": "RELEASE SAVEPOINT active_record_1",
               "name": "TRANSACTION"
             }
-          ],
-          "volatile": true,
-          "volatile_paths": [
-            "value.attributes.id"
-          ],
-          "statements_volatile": true
+          ]
         }
       ],
       "trailing_statements": 2,

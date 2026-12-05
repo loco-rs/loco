@@ -11,8 +11,8 @@ area = "associations"
 ruby = "test_index_in_association_order"
 class = "AssociationsNestedErrorInAssociationOrderTest"
 kind = "test"
-status = "deferred(nested-attributes)"
-decision = "D61"
+status = "deferred(nested-validate)"
+decision = "D124"
 tags = ["was:na(R18)"]
 
 [[test]]
@@ -22,8 +22,8 @@ area = "associations"
 ruby = "test_index_in_nested_attributes_order"
 class = "AssociationsNestedErrorInNestedAttributesOrderTest"
 kind = "test"
-status = "deferred(nested-attributes)"
-decision = "D61"
+status = "deferred(nested-validate)"
+decision = "D124"
 tags = ["was:na(R18)"]
 
 [[test]]
@@ -33,8 +33,8 @@ area = "associations"
 ruby = "test_index_unaffected_by_reject_if"
 class = "AssociationsNestedErrorInNestedAttributesOrderTest"
 kind = "test"
-status = "deferred(nested-attributes)"
-decision = "D61"
+status = "deferred(nested-validate)"
+decision = "D124"
 tags = ["was:na(R18)"]
 
 [[test]]
@@ -44,6 +44,6 @@ area = "associations"
 ruby = "test_no_index_when_singular_association"
 class = "AssociationsNestedErrorInNestedAttributesOrderTest::AssociationsNestedErrorWithSingularAssociationTest"
 kind = "test"
-status = "deferred(nested-attributes)"
-decision = "D61"
+status = "deferred(nested-validate)"
+decision = "D124"
 tags = ["was:na(R18)"]

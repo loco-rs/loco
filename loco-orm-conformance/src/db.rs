@@ -34,6 +34,8 @@ pub struct Cx {
     id: String,
     /// The throwaway database of an isolated PostgreSQL test.
     private: Option<String>,
+    /// Dropping this (with the `Cx`) disarms the watchdog thread of [`watchdog`].
+    _watchdog: std::sync::mpsc::Sender<()>,
 }
 
 impl std::fmt::Debug for Cx {
@@ -49,6 +51,52 @@ impl std::fmt::Debug for Cx {
 /// are process-wide.
 static SERIAL: tokio::sync::Semaphore = tokio::sync::Semaphore::const_new(1);
 
+/// How long the harness waits for the test lock or a database connection before it
+/// panics with a message instead of hanging the whole run (D132).
+const ACQUIRE_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(60);
+
+/// Per-test time limit in seconds (env `ORM_TEST_TIMEOUT_SECS`, default 300, 0 = none).
+fn test_timeout() -> Option<std::time::Duration> {
+    let secs = match std::env::var("ORM_TEST_TIMEOUT_SECS") {
+        Ok(v) => v.trim().parse::<u64>().unwrap_or_else(|_| {
+            panic!("oracle: ORM_TEST_TIMEOUT_SECS must be a whole number of seconds, got {v:?}")
+        }),
+        Err(_) => 300,
+    };
+    (secs > 0).then(|| std::time::Duration::from_secs(secs))
+}
+
+/// libtest has no per-test timeout, so a test that hangs would stall the whole run. A watchdog
+/// thread aborts the process, naming the test, if the returned sender is not dropped (the `Cx`
+/// dropped) within the limit (D133). It writes straight to stderr: libtest's capture would
+/// swallow `eprintln!` from a thread spawned by a test.
+fn watchdog(id: &str) -> std::sync::mpsc::Sender<()> {
+    use std::io::Write as _;
+    let (tx, rx) = std::sync::mpsc::channel::<()>();
+    if let Some(limit) = test_timeout() {
+        let id = id.to_owned();
+        let spawned = std::thread::Builder::new()
+            .name("orm-watchdog".into())
+            .spawn(move || {
+                if let Err(std::sync::mpsc::RecvTimeoutError::Timeout) = rx.recv_timeout(limit) {
+                    let msg = format!(
+                        "\nORM_TEST_TIMEOUT: test `{id}` ran longer than {}s \
+                         (ORM_TEST_TIMEOUT_SECS); aborting the process\n",
+                        limit.as_secs()
+                    );
+                    let _ = std::io::stderr().write_all(msg.as_bytes());
+                    let _ = std::io::stdout().write_all(msg.as_bytes());
+                    std::process::abort();
+                }
+            });
+        assert!(
+            spawned.is_ok(),
+            "oracle: cannot start the test watchdog thread"
+        );
+    }
+    tx
+}
+
 pub(crate) fn test_id() -> String {
     let t = std::thread::current();
     let name = t.name().unwrap_or("");
@@ -59,6 +107,22 @@ pub(crate) fn test_id() -> String {
     );
     id.to_owned()
 }
+
+/// Sets every integer-id sequence of the current schema to `MAX(id) + 1` of its table.
+const RESET_SEQUENCES: &str = r#"DO $$
+DECLARE r record;
+BEGIN
+  FOR r IN
+    SELECT c.relname FROM pg_class c JOIN pg_attribute a ON a.attrelid = c.oid
+    WHERE c.relkind IN ('r', 'p') AND c.relnamespace = current_schema()::regnamespace
+      AND a.attname = 'id' AND a.attnum > 0 AND NOT a.attisdropped
+      AND a.atttypid IN ('int2'::regtype, 'int4'::regtype, 'int8'::regtype)
+  LOOP
+    EXECUTE format(
+      'SELECT setval(pg_get_serial_sequence(%L, ''id''), (SELECT COALESCE(MAX(id), 0) + 1 FROM %I), false)',
+      quote_ident(r.relname), r.relname);
+  END LOOP;
+END $$"#;
 
 impl Cx {
     /// An ActiveRecord-area test with the Rails fixture sets it declares
@@ -105,14 +169,21 @@ impl Cx {
     async fn open_with(fixtures: &[&str], arel: bool, isolated: bool) -> Self {
         // The permit is handed back by `Drop for Cx` (a guard field would make every
         // test trip clippy's significant-drop lint).
-        SERIAL
-            .acquire()
+        tokio::time::timeout(ACQUIRE_TIMEOUT, SERIAL.acquire())
             .await
+            .unwrap_or_else(|_| {
+                panic!(
+                    "oracle: waited {}s for the test lock: an earlier test in this process \
+                     never handed it back (see D132)",
+                    ACQUIRE_TIMEOUT.as_secs()
+                )
+            })
             .unwrap_or_else(|_| panic!("oracle: the test lock is closed"))
             .forget();
         // Until `Self` exists, a panic while opening must still hand it back.
         let opening = Release;
         let id = test_id();
+        let watchdog = watchdog(&id);
         let dialect = Dialect::current();
         oracle::begin(&id, dialect);
         let fixtures: Vec<Fixture> = fixtures.iter().filter_map(|s| load_fixture(s)).collect();
@@ -134,6 +205,7 @@ impl Cx {
             fixtures,
             id,
             private,
+            _watchdog: watchdog,
         }
     }
 
@@ -163,33 +235,34 @@ impl Cx {
     /// # Panics
     /// When the transaction cannot start or the fixtures cannot be loaded.
     pub async fn tx(&self) -> Transaction<'_> {
-        let tx = self
-            .db
-            .begin()
+        let tx = tokio::time::timeout(ACQUIRE_TIMEOUT, self.db.begin())
             .await
+            .unwrap_or_else(|_| {
+                panic!(
+                    "oracle: no connection for BEGIN after {}s (test {}): is another \
+                     transaction of this test still open?",
+                    ACQUIRE_TIMEOUT.as_secs(),
+                    self.id
+                )
+            })
             .unwrap_or_else(|e| panic!("oracle: BEGIN failed: {e}"));
-        if self.dialect == Dialect::Postgres && !self.fixtures.is_empty() {
-            run(&tx, "SET LOCAL session_replication_role = replica").await;
-            for f in &self.fixtures {
-                for t in &f.tables {
-                    if let Some(sql) = insert_sql(t, Dialect::Postgres) {
-                        run(&tx, &sql).await;
+        if self.dialect == Dialect::Postgres {
+            if !self.fixtures.is_empty() {
+                run(&tx, "SET LOCAL session_replication_role = replica").await;
+                for f in &self.fixtures {
+                    for t in &f.tables {
+                        if let Some(sql) = insert_sql(t, Dialect::Postgres) {
+                            run(&tx, &sql).await;
+                        }
                     }
                 }
+                run(&tx, "SET LOCAL session_replication_role = origin").await;
             }
-            run(&tx, "SET LOCAL session_replication_role = origin").await;
-            for f in &self.fixtures {
-                for t in &f.tables {
-                    if t.integer_id {
-                        let q = format!(
-                            "SELECT setval(pg_get_serial_sequence('{0}', 'id'), \
-                             (SELECT COALESCE(MAX(\"id\"), 0) + 1 FROM {0}), false)",
-                            quote_ident(&t.table)
-                        );
-                        run(&tx, &q).await;
-                    }
-                }
-            }
+            // Sequences are not rolled back with the transaction. Rewind every
+            // integer-id sequence, as the Rails recorder does before each test
+            // (`oracle/lib/ar_recorder.rb`, D139), so the id of a created row does not
+            // depend on which tests ran before in this database.
+            run(&tx, RESET_SEQUENCES).await;
         }
         tx
     }
@@ -197,11 +270,14 @@ impl Cx {
 
 impl Drop for Cx {
     fn drop(&mut self) {
+        // `oracle::end` panics when a test made no oracle call (and `drop_private` may
+        // too); the permit must go back on that path as well, or every later test in
+        // the process waits for it forever (D132). Locals drop during unwinding.
+        let _release = Release;
         if let Some(name) = self.private.take() {
             drop_private(&name);
         }
         oracle::end();
-        SERIAL.add_permits(1);
     }
 }
 
@@ -518,7 +594,6 @@ pub struct FixtureTable {
     table: String,
     columns: Vec<(String, String)>,
     rows: Vec<serde_json::Map<String, Value>>,
-    integer_id: bool,
 }
 
 fn load_fixture(set: &str) -> Option<Fixture> {
@@ -564,9 +639,6 @@ fn load_fixture(set: &str) -> Option<Fixture> {
                     )
                 })
                 .collect();
-            let integer_id = columns
-                .iter()
-                .any(|(n, ty)| n == "id" && ty.contains("int"));
             FixtureTable {
                 table: table_name(&t["table"]),
                 columns,
@@ -576,7 +648,6 @@ fn load_fixture(set: &str) -> Option<Fixture> {
                     .flatten()
                     .filter_map(|r| r.as_object().cloned())
                     .collect(),
-                integer_id,
             }
         })
         .collect();

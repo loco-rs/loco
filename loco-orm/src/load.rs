@@ -226,8 +226,12 @@ pub fn scope_last<M: Model, S>(hops: &mut [Hop], f: fn(Query<M>) -> Query<M, S>)
 #[doc(hidden)]
 #[must_use]
 pub fn default_hop_scope<M: Model>() -> HopScope {
+    // A single-table-inheritance subtype's `type IN (..)` is part of `raw()`, so a link to it
+    // reads the same condition in a preload, a join and a through hop (D126).
     if M::SCOPED {
         hop_scope_of(M::__default_scope(Query::<M>::raw()).into_ast())
+    } else if M::STI {
+        hop_scope_of(Query::<M>::raw().into_ast())
     } else {
         HopScope::default()
     }
@@ -296,7 +300,47 @@ fn extra_node((table, column, stored): (&'static str, &'static str, &'static str
 }
 
 /// The `JOIN`s that reach the target of a relation from its source, in order.
+/// The deprecated associations using `relation` reaches: itself, when declared
+/// `deprecated`, with `context`, and the ones its `through` chain passes over.
+#[doc(hidden)]
+#[must_use]
+pub fn uses_of<R: Relation>(_relation: R, context: crate::ast::UseContext) -> Vec<crate::ast::AssociationUse> {
+    uses_of_type::<R>(context)
+}
+
+/// [`uses_of`] with the relation named by its type.
+#[doc(hidden)]
+pub fn uses_of_type<R: Relation>(context: crate::ast::UseContext) -> Vec<crate::ast::AssociationUse> {
+    let mut uses = Vec::new();
+    own_use::<R>(&mut uses, context);
+    uses.extend(R::nested_uses(None));
+    uses
+}
+
+/// [`uses_of`] for a hop of a `through` chain: what it reports carries the context of
+/// the outermost `through` association.
+#[doc(hidden)]
+#[must_use]
+pub fn uses_inside<R: Relation>(_relation: R, outer: crate::ast::UseContext) -> Vec<crate::ast::AssociationUse> {
+    let mut uses = Vec::new();
+    own_use::<R>(&mut uses, outer);
+    uses.extend(R::nested_uses(Some(outer)));
+    uses
+}
+
+fn own_use<R: Relation>(uses: &mut Vec<crate::ast::AssociationUse>, context: crate::ast::UseContext) {
+    if R::DEPRECATED {
+        uses.push(crate::ast::AssociationUse {
+            model: <R::Source as Model>::NAME,
+            association: R::NAME,
+            context,
+        });
+    }
+}
+
 pub(crate) fn push_forward_joins<R: Relation>(ast: &mut SelectAst, left: bool) {
+    ast.reports
+        .extend(uses_of_type::<R>(crate::ast::UseContext::Join));
     for hop in R::hops() {
         if let Some(why) = hop.scope.pending {
             ast.pending = Some(why);
@@ -392,6 +436,14 @@ pub trait Relation: Copy + Send + Sync + 'static {
     /// `belongs_to`, `has_one`, `has_many` or `has_and_belongs_to_many`.
     #[doc(hidden)]
     const KIND: &'static str;
+    /// `deprecated` on the declaration: every use of the relation is reported (D131).
+    #[doc(hidden)]
+    const DEPRECATED: bool = false;
+    /// The deprecated relations a `through` chain passes over (D131).
+    #[doc(hidden)]
+    fn nested_uses(_outer: Option<crate::ast::UseContext>) -> Vec<crate::ast::AssociationUse> {
+        Vec::new()
+    }
     /// `autosave` / `autosave = false` on the declaration (D114); `None` when not written.
     #[doc(hidden)]
     const AUTOSAVE: Option<bool> = None;
@@ -505,6 +557,8 @@ pub struct RelationInfo {
     pub name: &'static str,
     /// The model the relation is declared on.
     pub model: &'static str,
+    /// Declared `deprecated` (Rails `reflection.deprecated?`).
+    pub deprecated: bool,
 }
 
 impl RelationInfo {
@@ -513,6 +567,7 @@ impl RelationInfo {
             kind: R::KIND,
             name: R::NAME,
             model: <R::Source as Model>::NAME,
+            deprecated: R::DEPRECATED,
         }
     }
 
@@ -680,6 +735,7 @@ where
         db: &E,
     ) -> impl Future<Output = Result<Vec<Self::Value>>> + Send {
         async move {
+            db.__report(&uses_of_type::<R>(crate::ast::UseContext::Preload))?;
             let keys: Vec<Option<R::Key>> = parents.iter().map(R::source_key).collect();
             let mut unique: Vec<R::Key> = Vec::new();
             {
@@ -716,7 +772,7 @@ where
                     let mut out = Vec::with_capacity(fetched.len());
                     for row in &fetched {
                         out.push((
-                            <R::Target as Model>::__from_row(row, 0)?,
+                            <R::Target as Model>::__found(row, 0)?,
                             <R::Key as SqlType>::decode(row, width)?,
                         ));
                     }

@@ -42,6 +42,16 @@ pub async fn seed<H: Hooks>(ctx: &AppContext) -> Result<()> {
     H::seed(ctx, path).await
 }
 
+/// Applies the app's migrations to the context's database, for tests that boot with
+/// `auto_migrate: false`.
+///
+/// # Errors
+/// When a migration fails.
+#[cfg(loco_orm_db)]
+pub async fn migrate<H: Hooks>(ctx: &AppContext) -> Result<()> {
+    db::migrate::<H>(&ctx.db).await
+}
+
 /// Initializes a test database connection.
 ///
 /// # Errors
@@ -243,8 +253,10 @@ impl TestSupport for Any {
 mod tests {
 
     use super::*;
+    #[cfg(feature = "db-postgres")]
     use sqlx::Row;
 
+    #[cfg(feature = "db-postgres")]
     async fn schema_exists(pool: &sqlx::PgPool, schema_name: &str) -> bool {
         let row =
             sqlx::query("SELECT EXISTS (SELECT 1 FROM pg_catalog.pg_database  WHERE datname = $1)")
@@ -269,6 +281,7 @@ mod tests {
         assert!(!sqlite.db_folder.exists());
     }
 
+    #[cfg(feature = "db-postgres")]
     #[tokio::test]
     async fn postgres_test_support() {
         let (conn, _container) = crate::tests_cfg::postgres::setup_postgres_container().await;
@@ -289,6 +302,7 @@ mod tests {
         assert!(!schema_exists(&pool, &pg.schema_name).await);
     }
 
+    #[cfg(feature = "db-postgres")]
     #[test]
     fn postgres_test_new_does_not_corrupt_host_or_user_when_db_name_is_substring() {
         // The db name "loco" is also a substring of the user ("loco") and the

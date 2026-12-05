@@ -71,9 +71,9 @@ area = "associations"
 ruby = "test_preload_sti_rhs_class"
 class = "HasManyThroughAssociationsTest"
 kind = "def"
-status = "deferred(sti)"
-decision = "D61"
-tags = ["was:na(R05)"]
+status = "port"
+decision = "D126"
+tags = ["was:na(R05)", "t3:was:deferred(sti)"]
 
 [[test]]
 id = "associations__has_many_through_associations__test_preload_sti_middle_relation"
@@ -82,9 +82,9 @@ area = "associations"
 ruby = "test_preload_sti_middle_relation"
 class = "HasManyThroughAssociationsTest"
 kind = "def"
-status = "deferred(sti)"
-decision = "D61"
-tags = ["was:na(R05)"]
+status = "port"
+decision = "D126"
+tags = ["was:na(R05)", "t3:was:deferred(sti)"]
 
 [[test]]
 id = "associations__has_many_through_associations__test_preload_multiple_instances_of_the_same_record"
@@ -1504,9 +1504,9 @@ area = "associations"
 ruby = "test_has_many_through_add_with_sti_middle_relation"
 class = "HasManyThroughAssociationsTest"
 kind = "def"
-status = "deferred(sti)"
-decision = "D61"
-tags = ["was:na(R05)"]
+status = "port"
+decision = "D126"
+tags = ["was:na(R05)", "t3:was:deferred(sti)"]
 
 [[test]]
 id = "associations__has_many_through_associations__test_build_for_has_many_through_association"
@@ -1744,7 +1744,8 @@ area = "associations"
 ruby = "test_the_has_many_itself_is_deprecated"
 class = "DeprecatedHasManyThroughAssociationsTest"
 kind = "test"
-status = "deferred(deprecated-associations)"
+status = "port"
+decision = "D131"
 tags = ["t1e:was:na(R16)"]
 
 [[test]]
@@ -1754,7 +1755,8 @@ area = "associations"
 ruby = "test_the_through_association_is_deprecated"
 class = "DeprecatedHasManyThroughAssociationsTest"
 kind = "test"
-status = "deferred(deprecated-associations)"
+status = "port"
+decision = "D131"
 tags = ["t1e:was:na(R16)"]
 
 [[test]]
@@ -1764,7 +1766,8 @@ area = "associations"
 ruby = "test_the_source_association_is_deprecated"
 class = "DeprecatedHasManyThroughAssociationsTest"
 kind = "test"
-status = "deferred(deprecated-associations)"
+status = "port"
+decision = "D131"
 tags = ["t1e:was:na(R16)"]
 
 [[test]]
@@ -1774,7 +1777,8 @@ area = "associations"
 ruby = "test_all_deprecated"
 class = "DeprecatedHasManyThroughAssociationsTest"
 kind = "test"
-status = "deferred(deprecated-associations)"
+status = "port"
+decision = "D131"
 tags = ["t1e:was:na(R16)"]
 
 [[test]]
@@ -1784,5 +1788,6 @@ area = "associations"
 ruby = "test_deprecated_nested_association"
 class = "DeprecatedHasManyThroughAssociationsTest"
 kind = "test"
-status = "deferred(deprecated-associations)"
+status = "port"
+decision = "D131"
 tags = ["t1e:was:na(R16)"]

@@ -289,6 +289,8 @@ struct ModelArgs {
     /// `#[model(default_scope = f)]` and `default_scope_all_queries = f`, in the order
     /// written; the flag is `all_queries` (D109).
     scopes: Vec<(syn::Path, bool)>,
+    /// `#[model(params)]`: generate `<Model>Params`, the serde shape nested attributes take (D124).
+    params: bool,
     /// `#[model(sti(column = field, kinds = [E::A, E::B]))]`: a single-table-inheritance
     /// subtype (D116).
     sti: Option<StiArgs>,
@@ -299,14 +301,28 @@ struct ModelArgs {
 struct StiArgs {
     column: Ident,
     kinds: Vec<Expr>,
+    /// `within = [Base, Parent]`: the models a query of this subtype may be `widen`ed to.
+    within: Vec<syn::Path>,
 }
 
 fn parse_sti(list: &syn::MetaList) -> Result<StiArgs> {
     let metas = list.parse_args_with(Punctuated::<Meta, Token![,]>::parse_terminated)?;
     let mut column = None;
     let mut kinds = Vec::new();
+    let mut within = Vec::new();
     for meta in metas {
         match &meta {
+            Meta::NameValue(pair) if pair.path.is_ident("within") => {
+                let Expr::Array(array) = &pair.value else {
+                    return Err(Error::new(pair.value.span(), "`within = [Base, Parent]`"));
+                };
+                for elem in &array.elems {
+                    let Expr::Path(path) = elem else {
+                        return Err(Error::new(elem.span(), "`within` lists model types"));
+                    };
+                    within.push(path.path.clone());
+                }
+            }
             Meta::NameValue(pair) if pair.path.is_ident("column") => {
                 let Expr::Path(path) = &pair.value else {
                     return Err(Error::new(pair.value.span(), "`column` names the discriminator field"));
@@ -329,8 +345,21 @@ fn parse_sti(list: &syn::MetaList) -> Result<StiArgs> {
     }
     // No `kinds`: the base model of the hierarchy, whose `becomes_as` clears the column.
     match column {
-        Some(column) => Ok(StiArgs { column, kinds }),
+        Some(column) => Ok(StiArgs { column, kinds, within }),
         None => Err(Error::new(list.span(), "`sti(..)` needs `column = field`")),
+    }
+}
+
+/// `dependent: ..` as an `Option<Dependent>`; any other word than `delete`, `delete_all` and
+/// `nullify` is `other`.
+fn dependent_tokens(p: &Tokens, dependent: Option<&Ident>, other: &str) -> Tokens {
+    let other = Ident::new(other, Span::call_site());
+    match dependent.map(ToString::to_string).as_deref() {
+        Some("delete") => quote!(::core::option::Option::Some(#p::Dependent::Delete)),
+        Some("delete_all") => quote!(::core::option::Option::Some(#p::Dependent::DeleteAll)),
+        Some("nullify") => quote!(::core::option::Option::Some(#p::Dependent::Nullify)),
+        Some(_) => quote!(::core::option::Option::Some(#p::Dependent::#other)),
+        None => quote!(::core::option::Option::None),
     }
 }
 
@@ -351,6 +380,7 @@ fn parse_model_args(args: Tokens) -> Result<ModelArgs> {
         keyless: false,
         hooks: false,
         scopes: Vec::new(),
+        params: false,
         sti: None,
     };
     if args.is_empty() {
@@ -368,6 +398,7 @@ fn parse_model_args(args: Tokens) -> Result<ModelArgs> {
             ("view", Meta::Path(_)) => out.view = true,
             ("sti", Meta::List(list)) => out.sti = Some(parse_sti(list)?),
             ("hooks", Meta::Path(_)) => out.hooks = true,
+            ("params", Meta::Path(_)) => out.params = true,
             ("default_scope" | "default_scope_all_queries", Meta::NameValue(pair)) => {
                 let Expr::Path(path) = &pair.value else {
                     return Err(Error::new(
@@ -423,6 +454,8 @@ struct RelationDecl {
     foreign_key: Option<Ident>,
     /// `touch`: the parent's `updated_at` moves when this record is written (SPEC §6.6).
     touch: bool,
+    /// `deprecated`: using the association is reported (D131).
+    deprecated: bool,
     /// `through = relation`: a relation of this model that leads to the join model (§5.1).
     through: Option<Ident>,
     /// `source = relation`: the join model's relation that reaches the target.
@@ -439,6 +472,8 @@ struct RelationDecl {
     autosave: Option<bool>,
     /// `validate` / `validate = false`: whether the graph validates the associated records (D114).
     validate: Option<bool>,
+    /// `nested(allow_destroy, limit = n, reject_if = f, update_only, index_errors)` (D124).
+    nested: Option<NestedDecl>,
     /// `counter_cache = field`: the parent's count column (§6.6).
     counter_cache: Option<Ident>,
     /// `scope = |q| ..` or `scope = Model::named_scope`: a typed `fn(Query<Target>) -> Query<Target>`
@@ -453,6 +488,22 @@ struct RelationDecl {
     habtm_self: Option<syn::LitStr>,
     /// `association_foreign_key = ".."`: the join table's column for the target (habtm).
     habtm_other: Option<syn::LitStr>,
+}
+
+#[derive(Default)]
+struct NestedDecl {
+    allow_destroy: bool,
+    update_only: bool,
+    index_errors: bool,
+    limit: Option<Expr>,
+    /// `reject_if = path`, `reject_all_blank` or `reject_empty`.
+    reject: Option<NestedReject>,
+}
+
+enum NestedReject {
+    AllBlank,
+    Empty,
+    With(Expr),
 }
 
 struct RelationBody {
@@ -477,6 +528,14 @@ impl Parse for RelationBody {
             let value: Expr = if input.peek(Token![=]) {
                 input.parse::<Token![=]>()?;
                 input.parse()?
+            } else if input.peek(syn::token::Paren) {
+                let inner;
+                let paren = syn::parenthesized!(inner in input);
+                Expr::Tuple(syn::ExprTuple {
+                    attrs: Vec::new(),
+                    paren_token: paren,
+                    elems: Punctuated::<Expr, Token![,]>::parse_terminated(&inner)?,
+                })
             } else {
                 syn::parse_quote!(true)
             };
@@ -510,6 +569,7 @@ fn parse_relation(attr: &Attribute, kind: RelationKind) -> Result<RelationDecl> 
         target: body.target,
         foreign_key: None,
         touch: false,
+        deprecated: false,
         through: None,
         source: None,
         source_type: None,
@@ -518,6 +578,7 @@ fn parse_relation(attr: &Attribute, kind: RelationKind) -> Result<RelationDecl> 
         dependent: None,
         autosave: None,
         validate: None,
+        nested: None,
         counter_cache: None,
         scope: None,
         scope_with: None,
@@ -541,6 +602,18 @@ fn parse_relation(attr: &Attribute, kind: RelationKind) -> Result<RelationDecl> 
             "association_foreign_key" if kind == RelationKind::Habtm => {
                 decl.habtm_other = Some(literal(&value)?);
             }
+            "deprecated" => match value {
+                Expr::Lit(syn::ExprLit {
+                    lit: syn::Lit::Bool(flag),
+                    ..
+                }) => decl.deprecated = flag.value,
+                other => {
+                    return Err(Error::new(
+                        other.span(),
+                        "`deprecated` is a flag: write `deprecated`",
+                    ))
+                }
+            },
             "touch" if kind == RelationKind::BelongsTo => match value {
                 Expr::Lit(syn::ExprLit {
                     lit: syn::Lit::Bool(flag),
@@ -599,6 +672,60 @@ fn parse_relation(attr: &Attribute, kind: RelationKind) -> Result<RelationDecl> 
                 } else {
                     decl.validate = Some(flag);
                 }
+            }
+            "nested" if kind != RelationKind::Habtm => {
+                let bare = matches!(&value, Expr::Lit(ExprLit { lit: Lit::Bool(flag), .. }) if flag.value);
+                let elems = match &value {
+                    Expr::Tuple(args) => args.elems.clone(),
+                    _ if bare => Punctuated::new(),
+                    other => {
+                        return Err(Error::new(
+                            other.span(),
+                            "write `nested` or `nested(allow_destroy, limit = n, reject_if = f, update_only, index_errors)`",
+                        ));
+                    }
+                };
+                let mut nested = NestedDecl::default();
+                for arg in &elems {
+                    match arg {
+                        Expr::Path(path) if path.path.is_ident("allow_destroy") => nested.allow_destroy = true,
+                        Expr::Path(path) if path.path.is_ident("update_only") => nested.update_only = true,
+                        Expr::Path(path) if path.path.is_ident("index_errors") => nested.index_errors = true,
+                        Expr::Path(path) if path.path.is_ident("reject_all_blank") => {
+                            nested.reject = Some(NestedReject::AllBlank);
+                        }
+                        Expr::Path(path) if path.path.is_ident("reject_empty") => {
+                            nested.reject = Some(NestedReject::Empty);
+                        }
+                        Expr::Assign(assign) => match &*assign.left {
+                            Expr::Path(left) if left.path.is_ident("limit") => {
+                                nested.limit = Some((*assign.right).clone());
+                            }
+                            Expr::Path(left) if left.path.is_ident("reject_if") => {
+                                nested.reject = Some(NestedReject::With((*assign.right).clone()));
+                            }
+                            other => {
+                                return Err(Error::new(
+                                    other.span(),
+                                    "`nested` takes `limit = n` and `reject_if = path`",
+                                ))
+                            }
+                        },
+                        other => {
+                            return Err(Error::new(
+                                other.span(),
+                                "`nested` options: allow_destroy, update_only, index_errors, reject_all_blank, limit = n, reject_if = path",
+                            ))
+                        }
+                    }
+                }
+                if nested.update_only && decl.kind == RelationKind::HasMany {
+                    return Err(Error::new(key.span(), "`update_only` is for a `has_one` or `belongs_to`"));
+                }
+                if decl.autosave.is_none() {
+                    decl.autosave = Some(true);
+                }
+                decl.nested = Some(nested);
             }
             "counter_cache" if kind == RelationKind::BelongsTo => {
                 decl.counter_cache = Some(option_ident(&key, value)?);
@@ -1308,7 +1435,9 @@ struct Generator<'a> {
     /// `#[model(hooks)]`: writes run the application's `Hooks` and need a transaction.
     hooks: bool,
     scopes: Vec<(syn::Path, bool)>,
+    params: bool,
     sti: Option<(&'a Ident, &'a [Expr])>,
+    sti_within: Vec<syn::Path>,
 }
 
 impl<'a> Generator<'a> {
@@ -1339,7 +1468,9 @@ impl<'a> Generator<'a> {
             writable: !args.view,
             hooks: args.hooks,
             scopes: args.scopes.clone(),
+            params: args.params,
             sti,
+            sti_within: args.sti.as_ref().map(|s| s.within.clone()).unwrap_or_default(),
         }
     }
 
@@ -1352,6 +1483,7 @@ impl<'a> Generator<'a> {
         let loaded = self.loaded();
         let morphs = self.morph_enums();
         let context_enum = self.context_enum();
+        let params = (self.params && self.writable && self.key.is_some()).then(|| self.params_struct());
         let scope_key = self.scope_key();
         Ok(quote! {
             #model_impl
@@ -1363,6 +1495,7 @@ impl<'a> Generator<'a> {
             #loaded
             #morphs
             #context_enum
+            #params
         })
     }
 
@@ -1492,6 +1625,7 @@ impl<'a> Generator<'a> {
         let loaded = &self.loaded;
         let changes = &self.changes_trait;
         let new_shape = &self.new_shape;
+        let within = &self.sti_within;
 
         let mut infos = Vec::new();
         let mut decodes = Vec::new();
@@ -1672,7 +1806,9 @@ impl<'a> Generator<'a> {
                     .clone()
                     .unwrap_or_else(|| format_ident!("{}_id", relation.name));
                 let target = &relation.target;
+                let (module, rname) = (&self.module, &relation.name);
                 quote! {
+                    db.__report(&#p::uses_of_type::<#module::#rname>(#p::UseContext::Touch))?;
                     #p::touch_parent::<#target, _>(
                         #p::KeyField::<<#target as #p::Keyed>::Key>::key_option(&self.#fk),
                         __old.and_then(|old| {
@@ -1722,6 +1858,7 @@ impl<'a> Generator<'a> {
                 if relation.kind == RelationKind::Habtm {
                     let (module, name) = (&self.module, &relation.name);
                     return Some(quote! {
+                        db.__report(&#p::uses_of_type::<#module::#name>(#p::UseContext::Dependent))?;
                         #p::run_dependent_habtm::<#module::#name, E>(self, db).await?;
                     });
                 }
@@ -1736,9 +1873,11 @@ impl<'a> Generator<'a> {
                 let name = &relation.name;
                 Some(match &relation.through {
                     Some(through) => quote! {
+                        db.__report(&#p::uses_of_type::<#module::#name>(#p::UseContext::Dependent))?;
                         #p::run_dependent_through::<#module::#name, #module::#through, E>(#p::Dependent::#variant, self, db).await?;
                     },
                     None => quote! {
+                        db.__report(&#p::uses_of_type::<#module::#name>(#p::UseContext::Dependent))?;
                         #p::run_dependent::<#module::#name, E>(#p::Dependent::#variant, self, db).await?;
                     },
                 })
@@ -1874,9 +2013,18 @@ impl<'a> Generator<'a> {
                 }
             }
         });
+        let model = self.model;
         let hooked = self.hooks.then(|| {
             quote! {
                 const HOOKED: bool = true;
+                fn __chain() -> ::core::option::Option<&'static #p::Chain<Self>> {
+                    static CHAIN: ::std::sync::OnceLock<#p::Chain<#model>> = ::std::sync::OnceLock::new();
+                    ::core::option::Option::Some(CHAIN.get_or_init(|| {
+                        let mut chain = #p::Chain::new();
+                        <Self as #p::Hooks>::callbacks(&mut chain);
+                        chain
+                    }))
+                }
                 fn __before_create(new: &mut #p::Draft<'_, Self>) -> #p::Result<()> {
                     <Self as #p::Hooks>::before_create(new)
                 }
@@ -1893,10 +2041,21 @@ impl<'a> Generator<'a> {
                 ) -> impl #p::Future<Output = #p::Result<()>> + ::core::marker::Send {
                     <Self as #p::Hooks>::after_write(self, op, db)
                 }
+                fn __before_commit(&self, op: #p::Op) {
+                    if let ::core::option::Option::Some(chain) = <Self as #p::Model>::__chain() {
+                        chain.__before_committed(self, op);
+                    }
+                }
                 fn __after_commit(&self, op: #p::Op) {
+                    if let ::core::option::Option::Some(chain) = <Self as #p::Model>::__chain() {
+                        chain.__committed(self, op);
+                    }
                     <Self as #p::Hooks>::after_commit(self, op);
                 }
                 fn __after_rollback(&self, op: #p::Op) {
+                    if let ::core::option::Option::Some(chain) = <Self as #p::Model>::__chain() {
+                        chain.__rolled_back(self, op);
+                    }
                     <Self as #p::Hooks>::after_rollback(self, op);
                 }
             }
@@ -2060,6 +2219,8 @@ impl<'a> Generator<'a> {
             #keyed
 
             #writable
+
+            #( impl #p::StiWithin<#within> for #model {} )*
         }
     }
 
@@ -2243,6 +2404,7 @@ impl<'a> Generator<'a> {
             let target = &relation.target;
             let relation_name = name.to_string();
             decoys.push(quote! { pub enum #name {} });
+            let mut nested = quote!();
             let (card, key, hops, source_key) = if let Some(through) = &relation.through {
                 let hop_card = if relation.kind == RelationKind::HasMany {
                     quote!(#p::Many)
@@ -2275,6 +2437,33 @@ impl<'a> Generator<'a> {
                         quote!(#p::hops_of(#via)),
                         quote!(#p::check_through::<#target, _, _>(#through, #via); #single),
                     )
+                };
+                nested = if relation.source_type.is_some() {
+                    quote! {
+                        fn nested_uses(
+                            __outer: ::core::option::Option<#p::UseContext>,
+                        ) -> ::std::vec::Vec<#p::AssociationUse> {
+                            let __context = __outer.unwrap_or(#p::UseContext::Through {
+                                association: #relation_name,
+                                model: <#model as #p::Model>::NAME,
+                            });
+                            #p::uses_inside(#through, __context)
+                        }
+                    }
+                } else {
+                    quote! {
+                        fn nested_uses(
+                            __outer: ::core::option::Option<#p::UseContext>,
+                        ) -> ::std::vec::Vec<#p::AssociationUse> {
+                            let __context = __outer.unwrap_or(#p::UseContext::Through {
+                                association: #relation_name,
+                                model: <#model as #p::Model>::NAME,
+                            });
+                            let mut __uses = #p::uses_inside(#through, __context);
+                            __uses.extend(#p::uses_inside(#via, __context));
+                            __uses
+                        }
+                    }
                 };
                 let last = if relation.source_type.is_some() {
                     quote!(__hops.push(#last);)
@@ -2474,6 +2663,7 @@ impl<'a> Generator<'a> {
                 Some(flag) => quote!(::core::option::Option::Some(#flag)),
                 None => quote!(::core::option::Option::None),
             };
+            let deprecated = relation.deprecated;
             let autosave_opt = opt(relation.autosave);
             let validate_opt = opt(relation.validate);
             items.push(quote! {
@@ -2487,6 +2677,7 @@ impl<'a> Generator<'a> {
                     type Inv = #inv;
                     const NAME: &'static str = #relation_name;
                     const KIND: &'static str = #kind_name;
+                    const DEPRECATED: bool = #deprecated;
                     const AUTOSAVE: ::core::option::Option<bool> = #autosave_opt;
                     const VALIDATE: ::core::option::Option<bool> = #validate_opt;
                     fn hops() -> ::std::vec::Vec<#p::Hop> {
@@ -2496,16 +2687,43 @@ impl<'a> Generator<'a> {
                         #source_key
                     }
                     #owner_scope
+                    #nested
                 }
             });
-            {
-                let dependent = match relation.dependent.as_ref().map(ToString::to_string).as_deref() {
-                    Some("delete") => quote!(::core::option::Option::Some(#p::Dependent::Delete)),
-                    Some("delete_all") => quote!(::core::option::Option::Some(#p::Dependent::DeleteAll)),
-                    Some("nullify") => quote!(::core::option::Option::Some(#p::Dependent::Nullify)),
-                    Some(_) => quote!(::core::option::Option::Some(#p::Dependent::Restrict)),
+            if let Some(nested) = &relation.nested {
+                let allow = nested.allow_destroy;
+                let only = nested.update_only;
+                let index = nested.index_errors;
+                let limit = match &nested.limit {
+                    Some(n) => quote!(::core::option::Option::Some((#n) as usize)),
                     None => quote!(::core::option::Option::None),
                 };
+                let params = quote!(<#target as #p::NestedModel>::Params);
+                let reject = match &nested.reject {
+                    None => quote!(::core::option::Option::None),
+                    Some(NestedReject::AllBlank) => {
+                        quote!(::core::option::Option::Some(<#params as #p::NestedParams>::__blank as fn(&#params) -> bool))
+                    }
+                    Some(NestedReject::Empty) => {
+                        quote!(::core::option::Option::Some(<#params as #p::NestedParams>::__empty as fn(&#params) -> bool))
+                    }
+                    Some(NestedReject::With(f)) => quote!(::core::option::Option::Some(#f as fn(&#params) -> bool)),
+                };
+                // A new `has_one` replaces the old: `restrict` cannot apply, the old one is set free.
+                let replace = dependent_tokens(&p, relation.dependent.as_ref(), "Nullify");
+                items.push(quote! {
+                    impl #p::NestedRel for #name {
+                        const REPLACE: ::core::option::Option<#p::Dependent> = #replace;
+                        const ALLOW_DESTROY: bool = #allow;
+                        const UPDATE_ONLY: bool = #only;
+                        const INDEX_ERRORS: bool = #index;
+                        const LIMIT: ::core::option::Option<usize> = #limit;
+                        const REJECT: ::core::option::Option<fn(&#params) -> bool> = #reject;
+                    }
+                });
+            }
+            {
+                let dependent = dependent_tokens(&p, relation.dependent.as_ref(), "Restrict");
                 let proxy = match (&relation.through, relation.kind) {
                     (Some(through), kind) if kind != RelationKind::Habtm => {
                         items.push(quote! {
@@ -2843,10 +3061,18 @@ impl<'a> Generator<'a> {
             .iter()
             .map(|_| quote!(#p::Unset))
             .collect::<Vec<_>>();
+        let init = self.hooks.then(|| {
+            quote! {
+                if let ::core::option::Option::Some(chain) = <#model as #p::Model>::__chain() {
+                    chain.__initialized(::core::option::Option::None);
+                }
+            }
+        });
         let create = self.writable.then(|| {
             quote! {
                 /// The create shape with nothing set.
                 pub fn new() -> #new_shape<(#(#state,)*)> {
+                    #init
                     #new_shape { values: ::std::vec::Vec::new(), state: ::core::marker::PhantomData }
                 }
 
@@ -3028,7 +3254,7 @@ impl<'a> Generator<'a> {
                 }
             }
         });
-        let validate_with_new = self.has_rules().then(|| {
+        let validate_with_new = (self.has_rules() || self.hooks).then(|| {
             quote! {
                 /// Like `validate`, and also the rules that query the database
                 /// (`unique`), on `db`.
@@ -3120,6 +3346,125 @@ impl<'a> Generator<'a> {
         }
     }
 
+    // -- PostParams ------------------------------------------------------------
+
+    /// `<Model>Params`: the serde shape one nested record arrives in (D124).
+    fn params_struct(&self) -> Tokens {
+        let p = quote!(::loco_orm::__private);
+        let vis = self.vis;
+        let model = self.model;
+        let name = format_ident!("{}Params", self.model_name);
+        let key_ty = quote!(<#model as #p::Keyed>::Key);
+        let mut fields = Vec::new();
+        let mut setters = Vec::new();
+        let mut values = Vec::new();
+        for field in self.fields.iter().filter(|f| {
+            !f.key && !f.managed && !f.lock_version && matches!(f.kind, FieldKind::Plain)
+        }) {
+            let ident = &field.ident;
+            let ty = &field.ty;
+            let column = &field.column;
+            if field.nullable {
+                fields.push(quote! {
+                    #[serde(default, deserialize_with = "::loco_orm::__private::nested_nullable")]
+                    pub #ident: ::core::option::Option<::core::option::Option<#ty>>,
+                });
+                setters.push(quote! {
+                    #[must_use]
+                    pub fn #ident(mut self, value: impl ::core::convert::Into<#ty>) -> Self {
+                        self.#ident = ::core::option::Option::Some(::core::option::Option::Some(value.into()));
+                        self
+                    }
+                });
+                values.push(quote! {
+                    match &self.#ident {
+                        ::core::option::Option::Some(::core::option::Option::Some(v)) => {
+                            out.push((#column, #p::SqlType::to_bind(v)));
+                        }
+                        ::core::option::Option::Some(::core::option::Option::None) => {
+                            out.push((#column, #p::Bind::Null(<#ty as #p::SqlType>::LOGICAL)));
+                        }
+                        ::core::option::Option::None => {}
+                    }
+                });
+            } else {
+                fields.push(quote! {
+                    #[serde(default)]
+                    pub #ident: ::core::option::Option<#ty>,
+                });
+                setters.push(quote! {
+                    #[must_use]
+                    pub fn #ident(mut self, value: impl ::core::convert::Into<#ty>) -> Self {
+                        self.#ident = ::core::option::Option::Some(value.into());
+                        self
+                    }
+                });
+                values.push(quote! {
+                    if let ::core::option::Option::Some(v) = &self.#ident {
+                        out.push((#column, #p::SqlType::to_bind(v)));
+                    }
+                });
+            }
+        }
+        quote! {
+            /// One nested record as it arrives from a form or JSON: its `id` (an existing
+            /// record), `_destroy`, and the columns to set. Unknown keys are an error.
+            #[derive(::core::clone::Clone, ::core::fmt::Debug, ::core::default::Default, ::core::cmp::PartialEq, #p::serde::Deserialize)]
+            #[serde(crate = "::loco_orm::__private::serde", deny_unknown_fields)]
+            #vis struct #name {
+                #[serde(default, deserialize_with = "::loco_orm::__private::nested_key")]
+                pub id: ::core::option::Option<#key_ty>,
+                #[serde(default, rename = "_destroy", deserialize_with = "::loco_orm::__private::nested_flag")]
+                pub destroy: ::core::option::Option<bool>,
+                #(#fields)*
+            }
+
+            impl #name {
+                /// An empty record: `new()` adds a record, `.id(..)` names an existing one.
+                #[must_use]
+                pub fn new() -> Self {
+                    ::core::default::Default::default()
+                }
+
+                /// The existing record these attributes are for.
+                #[must_use]
+                pub fn id(mut self, id: impl ::core::convert::Into<#key_ty>) -> Self {
+                    self.id = ::core::option::Option::Some(id.into());
+                    self
+                }
+
+                /// Mark the record for destruction (`_destroy`).
+                #[must_use]
+                pub fn destroy(mut self) -> Self {
+                    self.destroy = ::core::option::Option::Some(true);
+                    self
+                }
+
+                #(#setters)*
+            }
+
+            impl #p::NestedParams for #name {
+                fn __id(&self) -> ::core::option::Option<#p::Bind> {
+                    self.id.as_ref().map(#p::SqlType::to_bind)
+                }
+
+                fn __destroy(&self) -> bool {
+                    self.destroy.unwrap_or(false)
+                }
+
+                fn __values(&self) -> ::std::vec::Vec<(&'static str, #p::Bind)> {
+                    let mut out = ::std::vec::Vec::new();
+                    #(#values)*
+                    out
+                }
+            }
+
+            impl #p::NestedModel for #model {
+                type Params = #name;
+            }
+        }
+    }
+
     // -- PostChanges -----------------------------------------------------------
 
     fn changes(&self) -> Tokens {
@@ -3185,6 +3530,12 @@ impl<'a> Generator<'a> {
         }
         let update_all = self.writable.then(|| {
             quote! {
+                impl ::core::convert::From<#changes<#p::ManyRows>> for #p::Changes<#model, #p::ManyRows> {
+                    fn from(changes: #changes<#p::ManyRows>) -> Self {
+                        changes.0
+                    }
+                }
+
                 impl #changes<#p::ManyRows> {
                     /// One `UPDATE … WHERE`; returns the number of rows written.
                     pub async fn update_all<E>(self, db: &E) -> #p::Result<u64>
@@ -3210,13 +3561,18 @@ impl<'a> Generator<'a> {
             }
         });
         let ctx_enum = self.context_enum_name();
-        let update_extra = self.has_rules().then(|| {
+        let context_fn = self.has_rules().then(|| {
             quote! {
                 /// Run the rules of this context as well (Rails `save(context: :name)`).
                 #[must_use]
                 pub fn context(self, context: #ctx_enum) -> Self {
                     Self(self.0.__context(#p::ValidationContext::mask(context)))
                 }
+            }
+        });
+        let update_extra = (self.has_rules() || self.hooks).then(|| {
+            quote! {
+                #context_fn
 
                 /// Like `validate`, and also the rules that query the database
                 /// (`unique`), on `db`.

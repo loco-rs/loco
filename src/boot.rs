@@ -13,7 +13,7 @@ use sea_orm_migration::MigratorTrait;
 use tokio::{select, signal, task::JoinHandle};
 use tracing::{debug, error, info, warn};
 
-#[cfg(feature = "with-db")]
+#[cfg(loco_any_db)]
 use crate::db;
 use crate::{
     app::{AppContext, Hooks, Initializer},
@@ -293,11 +293,15 @@ pub enum RunDbCommand {
     Migrate,
     /// Run one or more down migrations.
     Down(u32),
+    /// Roll back the last `n` migrations and apply them again.
+    #[cfg(loco_orm_db)]
+    Redo(u32),
     /// Drop all tables, then reapply all migrations.
     Reset,
     /// Check the status of all migrations.
     Status,
     /// Generate entity.
+    #[cfg(feature = "with-db")]
     Entities,
     /// Truncate tables, by executing the implementation in [`Hooks::seed`]
     /// (without dropping).
@@ -310,7 +314,67 @@ pub enum RunDbCommand {
         dump_tables: Option<Vec<String>>,
     },
     /// Dump database schema
+    #[cfg(feature = "with-db")]
     Schema,
+}
+
+#[cfg(loco_orm_db)]
+/// Handles database commands.
+///
+/// # Errors
+///
+/// Return an error when the given command fails.
+#[allow(clippy::cognitive_complexity)]
+pub async fn run_db<H: Hooks>(app_context: &AppContext, cmd: RunDbCommand) -> Result<()> {
+    match cmd {
+        RunDbCommand::Migrate => {
+            tracing::warn!("migrate:");
+            db::migrate::<H>(&app_context.db).await?;
+        }
+        RunDbCommand::Down(steps) => {
+            tracing::warn!("down:");
+            db::down::<H>(&app_context.db, steps).await?;
+        }
+        RunDbCommand::Redo(steps) => {
+            tracing::warn!("redo:");
+            db::redo::<H>(&app_context.db, steps).await?;
+        }
+        RunDbCommand::Reset => {
+            tracing::warn!("reset:");
+            db::reset::<H>(&app_context.db).await?;
+        }
+        RunDbCommand::Status => {
+            tracing::warn!("status:");
+            let rows = db::status::<H>(&app_context.db).await?;
+            println!("{}", db::format_status(&rows));
+        }
+        RunDbCommand::Truncate => {
+            tracing::warn!("truncate:");
+            H::truncate(app_context).await?;
+        }
+        RunDbCommand::Seed {
+            reset,
+            from,
+            dump,
+            dump_tables,
+        } => {
+            tracing::warn!(reset = reset, from = %from.display(), "seed:");
+
+            if dump_tables.is_some() {
+                return Err(Error::string(
+                    "`db seed --dump-tables` is not available under loco-orm; override `Hooks::dump`",
+                ));
+            } else if dump {
+                H::dump(app_context, &from).await?;
+            } else {
+                if reset {
+                    db::reset::<H>(&app_context.db).await?;
+                }
+                H::seed(app_context, &from).await?;
+            }
+        }
+    }
+    Ok(())
 }
 
 #[cfg(feature = "with-db")]
@@ -400,8 +464,13 @@ pub async fn create_context<H: Hooks>(
              for production. disable with `logger.pretty_backtrace` in your config yaml)"
         );
     }
+    // Built before the database (and the cache) so every one of them reads the
+    // app's clock.
+    let clock = crate::clock::Clock::system();
     #[cfg(feature = "with-db")]
     let db = db::connect(&config.database).await?;
+    #[cfg(loco_orm_db)]
+    let db = db::connect(&config.database, &clock).await?;
 
     #[cfg(feature = "mailer")]
     let mailer = if let Some(cfg) = config.mailer.as_ref() {
@@ -422,8 +491,6 @@ pub async fn create_context<H: Hooks>(
     }
 
     let queue_provider = bgworker::create_queue_provider(&config).await?;
-    // Built before the cache so the cache drivers expire entries on it.
-    let clock = crate::clock::Clock::system();
     #[cfg(feature = "with-db")]
     let cache = cache::create_cache_provider_with_clock(&config, &db, &clock).await?;
     #[cfg(not(feature = "with-db"))]
@@ -431,7 +498,7 @@ pub async fn create_context<H: Hooks>(
     let storage = storage::create_storage_provider(&config)?;
     let ctx = AppContext {
         environment: environment.clone(),
-        #[cfg(feature = "with-db")]
+        #[cfg(loco_any_db)]
         db,
         queue_provider,
         storage: storage.into(),
@@ -482,7 +549,28 @@ pub async fn create_app<H: Hooks, M: MigratorTrait>(
     run_app::<H>(&mode, app_context).await
 }
 
-#[cfg(not(feature = "with-db"))]
+#[cfg(loco_orm_db)]
+/// Creates an application based on the specified mode and environment.
+///
+/// # Errors
+///
+/// When could not create the application
+pub async fn create_app<H: Hooks>(
+    mode: StartMode,
+    environment: &Environment,
+    config: Config,
+) -> Result<BootResult> {
+    let app_context = create_context::<H>(environment, config).await?;
+    db::converge::<H>(&app_context, &app_context.config.database).await?;
+
+    if let (Some(queue), Some(config)) = (&app_context.queue_provider, &app_context.config.queue) {
+        bgworker::converge(queue, config).await?;
+    }
+
+    run_app::<H>(&mode, app_context).await
+}
+
+#[cfg(not(loco_any_db))]
 pub async fn create_app<H: Hooks>(
     mode: StartMode,
     environment: &Environment,
@@ -723,6 +811,11 @@ mod tests {
             "shutdown_flag_hooks_test"
         }
 
+        #[cfg(loco_orm_db)]
+        fn migrations() -> loco_orm::migrate::Migrations {
+            loco_orm::migrate::Migrations::new()
+        }
+
         async fn boot(
             _mode: StartMode,
             _environment: &Environment,
@@ -788,12 +881,17 @@ mod tests {
             unreachable!("not exercised by this test")
         }
 
-        #[cfg(feature = "with-db")]
+        #[cfg(loco_orm_db)]
+        fn migrations() -> loco_orm::migrate::Migrations {
+            loco_orm::migrate::Migrations::new()
+        }
+
+        #[cfg(loco_any_db)]
         async fn truncate(_ctx: &AppContext) -> Result<()> {
             unreachable!("not exercised by this test")
         }
 
-        #[cfg(feature = "with-db")]
+        #[cfg(loco_any_db)]
         async fn seed(_ctx: &AppContext, _path: &Path) -> Result<()> {
             unreachable!("not exercised by this test")
         }

@@ -88,7 +88,7 @@ pub enum Error {
     #[error(transparent)]
     Validation(#[from] ModelValidationErrors),
 
-    #[cfg(feature = "with-db")]
+    #[cfg(loco_any_db)]
     // Model
     #[error(transparent)]
     Model(#[from] crate::model::ModelError),
@@ -163,6 +163,12 @@ pub enum Error {
     #[cfg(feature = "with-db")]
     #[error(transparent)]
     DB(#[from] sea_orm::DbErr),
+
+    /// A loco-orm error. Maps to a status in the response (`NotFound` 404,
+    /// `UniqueViolation` 409, ...); see `controller::orm_error_response`.
+    #[cfg(loco_orm_db)]
+    #[error(transparent)]
+    Orm(#[from] loco_orm::Error),
 
     #[cfg(feature = "mailer")]
     #[error(transparent)]

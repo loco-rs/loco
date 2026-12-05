@@ -18,6 +18,18 @@ pub use sea_orm::{
     DatabaseConnection, DbErr, EntityTrait, IntoActiveModel, ModelTrait, Order, PaginatorTrait,
     QueryFilter, QueryOrder, QuerySelect, Set, TransactionTrait,
 };
+// The loco-orm names: `model`, `Db`, `Id`, `Timestamp`, `Uuid`, `Decimal`, `Cond`, ... The
+// prelude's own explicit `Error`, `Result`, `Json` and `Query` (axum) below shadow the
+// ORM's names of the same spelling (an explicit import beats a glob); the ORM ones stay
+// reachable as `orm::Error`, `orm::Result`, `orm::Json` and `orm::Query`.
+#[cfg(loco_orm_db)]
+pub use crate::orm;
+#[cfg(loco_orm_db)]
+pub use loco_orm::prelude::*;
+// `select` is also the HTML selector helper of `testing-html` (`loco_rs::testing::select`):
+// under loco-orm the query builder's `select` is the one the prelude means.
+#[cfg(loco_orm_db)]
+pub use loco_orm::prelude::select;
 // `Expr` is a type, so importing it is inert. `ExprTrait` is deliberately NOT
 // here, and the tests at the bottom of this file exist to keep it out.
 //
@@ -63,6 +75,8 @@ pub use crate::controller::extractor::validate::{JsonValidate, JsonValidateWithM
 pub use crate::controller::middleware::forgery_protection::CsrfToken;
 #[cfg(feature = "with-db")]
 pub use crate::model::{query, Authenticable, ModelError, ModelResult};
+#[cfg(loco_orm_db)]
+pub use crate::model::{Authenticable, ModelError, ModelResult};
 #[cfg(feature = "multi-tenancy")]
 pub use crate::model::{TenantActiveModelExt, TenantEntity, TenantQueryExt};
 pub use crate::{
@@ -101,8 +115,8 @@ pub use crate::notifications::{self, Notifier};
 // Gated to match the module it re-exports: `views::pagination` is `with-db`,
 // and exporting it unconditionally broke every DB-less app at E0432. A gate on
 // the definition is not a gate on the re-export.
-#[cfg(feature = "with-db")]
-pub use crate::controller::views::pagination::{Pager, PagerMeta};
+#[cfg(loco_any_db)]
+pub use crate::controller::views::pagination::{Pager, PagerMeta, PaginationQuery};
 pub use validator::Validate;
 #[cfg(feature = "with-db")]
 pub mod model {
@@ -169,3 +183,29 @@ mod tests {
         assert_eq!(6_u64.div(2), 3);
     }
 }
+
+/// Guard for audit F5 (E0659): one file imports the whole prelude and uses a loco-orm
+/// model next to axum's `Query`, loco's `Json` and `Result`. If an ORM name ever stops
+/// being shadowed by the prelude's own explicit import, this stops compiling.
+///
+/// ```
+/// use loco_rs::prelude::*;
+///
+/// #[model]
+/// pub struct X {
+///     pub id: Id<X>,
+/// }
+///
+/// async fn handler(
+///     Query(page): Query<PaginationQuery>,
+///     Json(body): Json<serde_json::Value>,
+/// ) -> Result<Response> {
+///     let _ = (page.page, body);
+///     Ok(().into_response())
+/// }
+///
+/// fn main() {}
+/// ```
+#[cfg(loco_orm_db)]
+#[doc(hidden)]
+pub mod orm_prelude_guard {}

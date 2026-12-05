@@ -27,6 +27,17 @@ pub mod doctor;
 pub mod db;
 #[cfg(feature = "with-db")]
 pub mod model;
+// Under `orm` the database modules keep their paths (`loco_rs::db`, `loco_rs::model`), so the
+// final switch renames nothing in apps.
+#[cfg(loco_orm_db)]
+#[path = "orm/db.rs"]
+pub mod db;
+#[cfg(loco_orm_db)]
+#[path = "orm/model.rs"]
+pub mod model;
+/// loco-orm, re-exported: `loco_rs::orm::Db`, `loco_rs::orm::Error`.
+#[cfg(feature = "orm")]
+pub use loco_orm as orm;
 #[cfg(feature = "with-db")]
 pub mod schema;
 #[cfg(all(feature = "db-sqlite", any(feature = "with-db", feature = "worker")))]

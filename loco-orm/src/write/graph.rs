@@ -25,7 +25,7 @@ use std::future::Future;
 use std::marker::PhantomData;
 
 use super::assoc::{link_values, null_bind, one_hop, Owns, PartialRow};
-use super::{delete_record, insert_in, validate_new, Changes, OneRow, Writable, SKIP_VALIDATION};
+use super::{delete_record, insert_in, validate_new_rules, Changes, OneRow, Writable, SKIP_VALIDATION};
 use crate::ast::Node;
 use crate::error::{Error, ErrorKey, ErrorKind, Result, ValidationErrors};
 use crate::exec::{Executor, MultiStatement, Suits};
@@ -227,7 +227,7 @@ impl<M: Keyed + Writable, K> Graph<M, K> {
         R::Target: Keyed + Writable,
         G: IntoChild<R::Target, I>,
     {
-        self.push(Has::new(child.__into_child()))
+        self.__push(Has::new(child.__into_child()))
     }
 
     /// Attach a record to a `has_one`.
@@ -237,7 +237,7 @@ impl<M: Keyed + Writable, K> Graph<M, K> {
         R::Target: Keyed + Writable,
         G: IntoChild<R::Target, I>,
     {
-        self.push(Has::new(child.__into_child()))
+        self.__push(Has::new(child.__into_child()))
     }
 
     /// Attach the record a `belongs_to` points at: it is saved first and its key becomes the
@@ -248,10 +248,11 @@ impl<M: Keyed + Writable, K> Graph<M, K> {
         R::Target: Keyed + Writable,
         G: IntoChild<R::Target, I>,
     {
-        self.push(Belongs::new(parent.__into_child()))
+        self.__push(Belongs::new(parent.__into_child()))
     }
 
-    fn push<H>(self, kid: H) -> Graph<M, (H, K)> {
+    #[doc(hidden)]
+    pub(super) fn __push<H>(self, kid: H) -> Graph<M, (H, K)> {
         Graph {
             root: self.root,
             kids: (kid, self.kids),
@@ -270,11 +271,11 @@ impl<M: Keyed + Writable, K: Kids<M>> Graph<M, K> {
     pub fn validate(&self) -> Result<(), ValidationErrors> {
         let mut errors = ValidationErrors::new();
         if let Root::New(values) = &self.root {
-            if let Err(own) = validate_new::<M>(values) {
+            if let Err(own) = validate_new_rules::<M>(values) {
                 errors.nest_flat(&own);
             }
         } else if let Root::Existing(changes) = &self.root {
-            if let Err(own) = changes.validate() {
+            if let Err(own) = changes.validate_rules() {
                 errors.nest_flat(&own);
             }
         }
@@ -286,29 +287,44 @@ impl<M: Keyed + Writable, K: Kids<M>> Graph<M, K> {
         }
     }
 
-    /// Save the record and what is attached, in one transaction (on a pool one is opened).
+    /// Save the record and what is attached, atomically: a transaction on a pool, a savepoint
+    /// inside an open transaction.
     ///
     /// # Errors
     /// `Error::Validation` when a rule fails (nothing is written), or the first failure of a
     /// write, which rolls everything back.
     pub async fn save<E>(self, db: &E) -> Result<M>
     where
-        E: Executor + Suits<MultiStatement>,
+        E: Executor + Suits<MultiStatement> + crate::exec::Transact,
     {
-        if !self.skip {
+        self.kids.__precheck()?;
+        if !self.skip && !self.kids.__reads() {
+            // Nothing to read: a failure is known before a transaction is opened.
             self.validate().map_err(Error::Validation)?;
         }
-        match db.__pool() {
-            Some(pool) => {
-                let skip = self.skip;
-                pool.transaction(async move |tx| self.persist_with(Vec::new(), skip, tx).await)
-                    .await
-            }
-            None => {
-                let skip = self.skip;
-                self.persist_with(Vec::new(), skip, db).await
-            }
+        // A transaction on a pool, a savepoint inside one: a failing child takes the parent
+        // back out either way (Rails' `save` is atomic; the fixture transaction is not joinable).
+        // Inside it, every rule (owner and attached, with their reads) runs before any write.
+        db.transaction(async move |tx| self.checked(tx).await).await
+    }
+
+    /// Validate the owner and what is attached (reading what the attached records need), then
+    /// write. Nothing is written before every failure is known.
+    async fn checked<E: Executor>(mut self, db: &E) -> Result<M> {
+        let skip = self.skip;
+        let mut errors = match self.validate() {
+            Err(errors) if !skip => errors,
+            _ => ValidationErrors::new(),
+        };
+        let (current, fresh) = match &self.root {
+            Root::Existing(changes) => (changes.__record().cloned(), false),
+            Root::New(_) => (None, true),
+        };
+        self.kids.__resolve(current.as_ref(), fresh, &mut errors, db).await?;
+        if !skip && !errors.is_empty() {
+            return Err(Error::Validation(errors));
         }
+        self.persist_with(Vec::new(), skip, db).await
     }
 
     async fn persist_with<E: Executor>(
@@ -322,7 +338,11 @@ impl<M: Keyed + Writable, K: Kids<M>> Graph<M, K> {
         } = self;
         let skip = skip || own;
         let mut extra = inject;
-        kids.__before(&mut extra, skip, db).await?;
+        let current = match &root {
+            Root::Existing(changes) => changes.__record(),
+            Root::New(_) => None,
+        };
+        kids.__before(current, &mut extra, skip, db).await?;
         let record = match root {
             Root::New(mut values) => {
                 values.extend(extra);
@@ -424,11 +444,33 @@ impl ValidationErrors {
 
 /// The cons list of what is attached to a graph.
 pub trait Kids<M: Keyed + Writable>: Send {
+    /// Checks that need no query and run before anything is written (a `limit`).
+    #[doc(hidden)]
+    fn __precheck(&self) -> Result<()> {
+        Ok(())
+    }
     #[doc(hidden)]
     fn __validate(&self, errors: &mut ValidationErrors, indexed: bool, seen: &mut Vec<(&'static str, usize)>);
+    /// Whether `__resolve` reads the database (then validation happens inside the transaction).
+    #[doc(hidden)]
+    fn __reads(&self) -> bool {
+        false
+    }
+    /// Reads what the attached records need and files their failures, before the first write.
+    #[doc(hidden)]
+    fn __resolve<E: Executor>(
+        &mut self,
+        _current: Option<&M>,
+        _fresh: bool,
+        _errors: &mut ValidationErrors,
+        _db: &E,
+    ) -> impl Future<Output = Result<()>> + Send {
+        async { Ok(()) }
+    }
     #[doc(hidden)]
     fn __before<E: Executor>(
         &mut self,
+        current: Option<&M>,
         values: &mut Vec<(&'static str, Bind)>,
         skip: bool,
         db: &E,
@@ -446,6 +488,7 @@ impl<M: Keyed + Writable> Kids<M> for () {
     fn __validate(&self, _: &mut ValidationErrors, _: bool, _: &mut Vec<(&'static str, usize)>) {}
     async fn __before<E: Executor>(
         &mut self,
+        _: Option<&M>,
         _: &mut Vec<(&'static str, Bind)>,
         _: bool,
         _: &E,
@@ -470,12 +513,30 @@ where
     }
     async fn __before<E: Executor>(
         &mut self,
+        current: Option<&M>,
         values: &mut Vec<(&'static str, Bind)>,
         skip: bool,
         db: &E,
     ) -> Result<()> {
-        self.1.__before(values, skip, db).await?;
-        self.0.__before(values, skip, db).await
+        self.1.__before(current, values, skip, db).await?;
+        self.0.__before(current, values, skip, db).await
+    }
+    fn __reads(&self) -> bool {
+        self.0.__reads() || self.1.__reads()
+    }
+    fn __precheck(&self) -> Result<()> {
+        self.1.__precheck()?;
+        self.0.__precheck()
+    }
+    async fn __resolve<E: Executor>(
+        &mut self,
+        current: Option<&M>,
+        fresh: bool,
+        errors: &mut ValidationErrors,
+        db: &E,
+    ) -> Result<()> {
+        self.1.__resolve(current, fresh, errors, db).await?;
+        self.0.__resolve(current, fresh, errors, db).await
     }
     async fn __after<E: Executor>(&mut self, record: &M, skip: bool, db: &E) -> Result<()> {
         self.1.__after(record, skip, db).await?;
@@ -486,10 +547,31 @@ where
 /// One attachment.
 pub trait Kid<M: Keyed + Writable>: Send {
     #[doc(hidden)]
+    fn __precheck(&self) -> Result<()> {
+        Ok(())
+    }
+    #[doc(hidden)]
     fn __validate(&self, errors: &mut ValidationErrors, indexed: bool, seen: &mut Vec<(&'static str, usize)>);
+    /// Whether `__resolve` reads the database (then validation happens inside the transaction).
+    #[doc(hidden)]
+    fn __reads(&self) -> bool {
+        false
+    }
+    /// Reads what the attached records need and files their failures, before the first write.
+    #[doc(hidden)]
+    fn __resolve<E: Executor>(
+        &mut self,
+        _current: Option<&M>,
+        _fresh: bool,
+        _errors: &mut ValidationErrors,
+        _db: &E,
+    ) -> impl Future<Output = Result<()>> + Send {
+        async { Ok(()) }
+    }
     #[doc(hidden)]
     fn __before<E: Executor>(
         &mut self,
+        current: Option<&M>,
         values: &mut Vec<(&'static str, Bind)>,
         skip: bool,
         db: &E,
@@ -562,7 +644,13 @@ where
         check_validity::<R, R::Target, G>(child, errors, (indexed && R::KIND == "has_many").then_some(index));
     }
 
-    async fn __before<E: Executor>(&mut self, _: &mut Vec<(&'static str, Bind)>, _: bool, _: &E) -> Result<()> {
+    async fn __before<E: Executor>(
+        &mut self,
+        _: Option<&M>,
+        _: &mut Vec<(&'static str, Bind)>,
+        _: bool,
+        _: &E,
+    ) -> Result<()> {
         Ok(())
     }
 
@@ -619,6 +707,7 @@ where
 
     async fn __before<E: Executor>(
         &mut self,
+        _: Option<&M>,
         values: &mut Vec<(&'static str, Bind)>,
         skip: bool,
         db: &E,

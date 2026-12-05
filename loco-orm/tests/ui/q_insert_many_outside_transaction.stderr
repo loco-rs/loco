@@ -14,7 +14,7 @@ help: the following other types implement trait `loco_orm::InTransaction`
   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ `Transaction<'_>`
 ...
   | impl InTransaction for Savepoint<'_> {}
-  | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ `Savepoint<'_>`
+  | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ `loco_orm::Savepoint<'_>`
   |
  ::: src/exec/cache.rs
   |
@@ -43,7 +43,7 @@ help: the following other types implement trait `loco_orm::InTransaction`
   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ `Transaction<'_>`
 ...
   | impl InTransaction for Savepoint<'_> {}
-  | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ `Savepoint<'_>`
+  | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ `loco_orm::Savepoint<'_>`
   |
  ::: src/exec/cache.rs
   |
@@ -72,7 +72,7 @@ help: the following other types implement trait `loco_orm::InTransaction`
   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ `Transaction<'_>`
 ...
   | impl InTransaction for Savepoint<'_> {}
-  | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ `Savepoint<'_>`
+  | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ `loco_orm::Savepoint<'_>`
   |
  ::: src/exec/cache.rs
   |

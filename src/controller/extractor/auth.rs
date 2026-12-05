@@ -32,7 +32,7 @@ use tracing;
 
 use crate::{app::AppContext, auth, config::JWT as JWTConfig, errors::Error, Result as LocoResult};
 
-#[cfg(feature = "with-db")]
+#[cfg(loco_any_db)]
 use crate::model::{Authenticable, ModelError};
 
 // ---------------------------------------
@@ -47,7 +47,7 @@ const AUTH_HEADER: &str = "authorization";
 
 // Define a struct to represent user authentication information serialized
 // to/from JSON
-#[cfg(feature = "with-db")]
+#[cfg(loco_any_db)]
 #[derive(Debug, Deserialize, Serialize)]
 pub struct JWTWithUser<T: Authenticable> {
     pub claims: auth::jwt::UserClaims,
@@ -55,7 +55,7 @@ pub struct JWTWithUser<T: Authenticable> {
 }
 
 // Implement the FromRequestParts trait for the Auth struct
-#[cfg(feature = "with-db")]
+#[cfg(loco_any_db)]
 impl<S, T> FromRequestParts<S> for JWTWithUser<T>
 where
     AppContext: FromRef<S>,
@@ -69,7 +69,12 @@ where
 
         let claims = validate_jwt(&ctx, parts)?;
 
+        #[cfg(feature = "with-db")]
         let user = T::find_by_claims_key(&ctx.db, &claims.pid)
+            .await
+            .map_err(|e| map_auth_model_error(e, "jwt"))?;
+        #[cfg(loco_orm_db)]
+        let user = T::find_by_claims_key(&claims.pid, &ctx.db)
             .await
             .map_err(|e| map_auth_model_error(e, "jwt"))?;
 
@@ -80,11 +85,17 @@ where
 /// Maps a model-lookup error from an auth extractor into an HTTP [`Error`]:
 /// not-found → 401, DB failure → 500, anything else → 401. `context` labels the
 /// auth path in the error log.
-#[cfg(feature = "with-db")]
+#[cfg(loco_any_db)]
 fn map_auth_model_error(err: ModelError, context: &str) -> Error {
     match err {
         ModelError::EntityNotFound => Error::Unauthorized("not found".to_string()),
+        #[cfg(feature = "with-db")]
         ModelError::DbErr(db_err) => {
+            tracing::error!(context, error = %db_err, "database error during authentication");
+            Error::InternalServerError
+        }
+        #[cfg(loco_orm_db)]
+        ModelError::Orm(db_err) => {
             tracing::error!(context, error = %db_err, "database error during authentication");
             Error::InternalServerError
         }
@@ -285,7 +296,7 @@ pub fn extract_token_from_query(name: &str, parts: &Parts) -> LocoResult<String>
 // API Token Auth / Extractor
 //
 // ---------------------------------------
-#[cfg(feature = "with-db")]
+#[cfg(loco_any_db)]
 #[derive(Debug, Deserialize, Serialize)]
 // Represents the data structure for the API token.
 pub struct ApiToken<T: Authenticable> {
@@ -294,7 +305,7 @@ pub struct ApiToken<T: Authenticable> {
 
 // Implementing the `FromRequestParts` trait for `ApiToken` to enable extracting
 // it from the request.
-#[cfg(feature = "with-db")]
+#[cfg(loco_any_db)]
 impl<S, T> FromRequestParts<S> for ApiToken<T>
 where
     AppContext: FromRef<S>,
@@ -312,7 +323,12 @@ where
         let state: AppContext = AppContext::from_ref(state);
 
         // Retrieve user information based on the API key from the database.
+        #[cfg(feature = "with-db")]
         let user = T::find_by_api_key(&state.db, &api_key)
+            .await
+            .map_err(|e| map_auth_model_error(e, "api_key"))?;
+        #[cfg(loco_orm_db)]
+        let user = T::find_by_api_key(&api_key, &state.db)
             .await
             .map_err(|e| map_auth_model_error(e, "api_key"))?;
 

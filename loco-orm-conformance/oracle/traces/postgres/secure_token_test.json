@@ -38,11 +38,11 @@
             },
             {
               "sql": "INSERT INTO \"users\" (\"token\", \"created_at\", \"updated_at\") VALUES ($1, $2, $3) RETURNING \"id\"",
-              "name": "#<Class:0x00007fd41df7f0a0> Create",
+              "name": "#<Class:0x00007f58178a7818> Create",
               "binds": [
                 "abc123",
-                "2026-12-02 17:11:20.291194",
-                "2026-12-02 17:11:20.291194"
+                "2026-12-05 16:00:20.763642",
+                "2026-12-05 16:00:20.763642"
               ]
             },
             {
@@ -70,12 +70,11 @@
               "sql": "SELECT \"users\".* FROM \"users\" WHERE \"users\".\"id\" = $1 LIMIT $2",
               "name": " Load",
               "binds": [
-                5,
+                1,
                 1
               ]
             }
-          ],
-          "statements_volatile": true
+          ]
         },
         {
           "line": 31,
@@ -95,12 +94,11 @@
               "sql": "SELECT \"users\".* FROM \"users\" WHERE \"users\".\"id\" = $1 LIMIT $2",
               "name": " Load",
               "binds": [
-                5,
+                1,
                 1
               ]
             }
-          ],
-          "statements_volatile": true
+          ]
         }
       ],
       "trailing_statements": 2,
@@ -141,11 +139,11 @@
             },
             {
               "sql": "INSERT INTO \"users\" (\"token\", \"created_at\", \"updated_at\") VALUES ($1, $2, $3) RETURNING \"id\"",
-              "name": "#<Class:0x00007fd41da1cb30> Create",
+              "name": "#<Class:0x00007f58178a7bd8> Create",
               "binds": [
                 "    ",
-                "2026-12-02 17:11:20.258170",
-                "2026-12-02 17:11:20.258170"
+                "2026-12-05 16:00:20.712461",
+                "2026-12-05 16:00:20.712461"
               ]
             },
             {
@@ -173,12 +171,11 @@
               "sql": "SELECT \"users\".* FROM \"users\" WHERE \"users\".\"id\" = $1 LIMIT $2",
               "name": " Load",
               "binds": [
-                4,
+                1,
                 1
               ]
             }
-          ],
-          "statements_volatile": true
+          ]
         },
         {
           "line": 47,
@@ -198,12 +195,11 @@
               "sql": "SELECT \"users\".* FROM \"users\" WHERE \"users\".\"id\" = $1 LIMIT $2",
               "name": " Load",
               "binds": [
-                4,
+                1,
                 1
               ]
             }
-          ],
-          "statements_volatile": true
+          ]
         }
       ],
       "trailing_statements": 2,
@@ -228,7 +224,7 @@
           "value": {
             "__record": null,
             "attributes": {
-              "id": 2
+              "id": 1
             }
           },
           "inner": [
@@ -253,11 +249,11 @@
             },
             {
               "sql": "INSERT INTO \"users\" (\"token\", \"created_at\", \"updated_at\") VALUES ($1, $2, $3) RETURNING \"id\"",
-              "name": "#<Class:0x00007fd41e1cd8e8> Create",
+              "name": "#<Class:0x00007f5817aa89a0> Create",
               "binds": [
-                "xMyh5L3ubHA8fof7asKdqWDR",
-                "2026-12-02 17:11:20.223582",
-                "2026-12-02 17:11:20.223582"
+                "qe4b4m7uvXG39o7qVpN6fM95",
+                "2026-12-05 16:00:20.549642",
+                "2026-12-05 16:00:20.549642"
               ]
             },
             {
@@ -289,8 +285,8 @@
           "line": 69,
           "occurrence": 0,
           "kind": "refute_equal",
-          "expected": "QUQ8Hfu6mzC63SgpYY6w8t5Q",
-          "value": "P4cLnRJhLfgfBQQQ9zTXY5j5",
+          "expected": "vdAqVqJedfJpSPLLhnbJSQkV",
+          "value": "Xs6DKb7roVj4dpEgUoTd9BzS",
           "inner": [
             {
               "kind": "refute",
@@ -319,10 +315,10 @@
               "sql": "INSERT INTO \"users\" (\"token\", \"auth_token\", \"created_at\", \"updated_at\") VALUES ($1, $2, $3, $4) RETURNING \"id\"",
               "name": "User Create",
               "binds": [
-                "P4cLnRJhLfgfBQQQ9zTXY5j5",
-                "KGSbmy2GChZvrcDL7HjrV9qSp8rYAqwkXBdU",
-                "2026-12-02 17:11:20.301644",
-                "2026-12-02 17:11:20.301644"
+                "Xs6DKb7roVj4dpEgUoTd9BzS",
+                "ocShM3U8B2GzKGkhrZsH6BbbErXmQ3qZXuC8",
+                "2026-12-05 16:00:20.891511",
+                "2026-12-05 16:00:20.891511"
               ]
             },
             {
@@ -337,9 +333,9 @@
               "sql": "UPDATE \"users\" SET \"token\" = $1, \"updated_at\" = $2 WHERE \"users\".\"id\" = $3",
               "name": "User Update",
               "binds": [
-                "QUQ8Hfu6mzC63SgpYY6w8t5Q",
-                "2026-12-02 17:11:20.303474",
-                6
+                "vdAqVqJedfJpSPLLhnbJSQkV",
+                "2026-12-05 16:00:20.893506",
+                1
               ]
             },
             {
@@ -354,9 +350,9 @@
               "sql": "UPDATE \"users\" SET \"auth_token\" = $1, \"updated_at\" = $2 WHERE \"users\".\"id\" = $3",
               "name": "User Update",
               "binds": [
-                "czhNrL8JqsJm11XvdsZSZku6RP8cq1fRKT6u",
-                "2026-12-02 17:11:20.305420",
-                6
+                "YXxjEgeRCJaqiXu5aDw6zEcdM5FDWCNbQaE7",
+                "2026-12-05 16:00:20.895002",
+                1
               ]
             },
             {
@@ -375,8 +371,8 @@
           "line": 70,
           "occurrence": 0,
           "kind": "refute_equal",
-          "expected": "czhNrL8JqsJm11XvdsZSZku6RP8cq1fRKT6u",
-          "value": "KGSbmy2GChZvrcDL7HjrV9qSp8rYAqwkXBdU",
+          "expected": "YXxjEgeRCJaqiXu5aDw6zEcdM5FDWCNbQaE7",
+          "value": "ocShM3U8B2GzKGkhrZsH6BbbErXmQ3qZXuC8",
           "inner": [
             {
               "kind": "refute",
@@ -446,8 +442,8 @@
           "line": 117,
           "occurrence": 0,
           "kind": "assert_equal",
-          "expected": "DRUHhRU9FuoQ3KLbjph4MnVG_modified",
-          "value": "DRUHhRU9FuoQ3KLbjph4MnVG_modified",
+          "expected": "cNrbNYnv1fBjyDn4PEgdspzN_modified",
+          "value": "cNrbNYnv1fBjyDn4PEgdspzN_modified",
           "inner": [
             {
               "kind": "assert",
@@ -596,9 +592,9 @@
               "name": "User Create",
               "binds": [
                 "custom-secure-token",
-                "J5FrJ3d3DD7yEJZzBnyZNtNqfQTTDkjSzumV",
-                "2026-12-02 17:11:20.237336",
-                "2026-12-02 17:11:20.237336"
+                "DgKUAQSb4hLEX94KkerGzmJkj9XH3mMHa3kr",
+                "2026-12-05 16:00:20.662304",
+                "2026-12-05 16:00:20.662304"
               ]
             },
             {
@@ -623,7 +619,7 @@
           "line": 13,
           "occurrence": 0,
           "kind": "refute_nil",
-          "value": "Lx1Mv2MKWmAweuGV2BMoQga4",
+          "value": "SnvhGFqeqhKzp1MT5YdM1Grw",
           "inner": [
             {
               "kind": "refute",
@@ -652,10 +648,10 @@
               "sql": "INSERT INTO \"users\" (\"token\", \"auth_token\", \"created_at\", \"updated_at\") VALUES ($1, $2, $3, $4) RETURNING \"id\"",
               "name": "User Create",
               "binds": [
-                "Lx1Mv2MKWmAweuGV2BMoQga4",
-                "jNUvAvuowScUqbs7sbByTjS51rhRP2bjLTZr",
-                "2026-12-02 17:11:20.212207",
-                "2026-12-02 17:11:20.212207"
+                "SnvhGFqeqhKzp1MT5YdM1Grw",
+                "mGFE4pwtXraden98jD1iPMsBrnhKgpjmbuf3",
+                "2026-12-05 16:00:20.489555",
+                "2026-12-05 16:00:20.489555"
               ]
             },
             {
@@ -673,7 +669,7 @@
           "line": 14,
           "occurrence": 0,
           "kind": "refute_nil",
-          "value": "jNUvAvuowScUqbs7sbByTjS51rhRP2bjLTZr",
+          "value": "mGFE4pwtXraden98jD1iPMsBrnhKgpjmbuf3",
           "inner": [
             {
               "kind": "refute",

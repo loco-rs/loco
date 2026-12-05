@@ -1,4 +1,4 @@
-#[cfg(feature = "with-db")]
+#[cfg(loco_any_db)]
 pub use crate::testing::db::*;
 #[cfg(feature = "testing-html")]
 pub use crate::testing::selector::*;

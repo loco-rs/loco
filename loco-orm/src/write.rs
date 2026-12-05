@@ -3,8 +3,11 @@
 
 mod assoc;
 mod graph;
+mod nested;
+pub use nested::{nested_flag, nested_key, nested_nullable, IntoEntries, Nested, NestedMany, NestedModel, NestedParams, NestedRel};
 pub use graph::{Destroy, Graph, IntoChild, Kid, Kids, Parent, Pending, Has, Belongs};
 pub use assoc::{HabtmOf, retarget_keyed_row, retarget_unkeyed_row, remove_keyed_rows, remove_unkeyed_rows, Assoc, BelongsToOf, Built, HasManyOf, Loaded, HasOneOf, Joined, Owns, PartialRow, ThroughJoin, ThroughManyOf, ThroughOneOf};
+pub mod callbacks;
 pub mod dirty;
 
 use std::marker::PhantomData;
@@ -164,16 +167,21 @@ where
     }
 }
 
+/// A row of a single-table-inheritance subtype writes its own discriminator unless the row
+/// set one (D116, D126).
+pub(crate) fn sti_default<M: Model>(row: &mut Vec<(&'static str, Bind)>) {
+    if let Some((column, bind)) = M::__sti_default()
+        && !row.iter().any(|(name, _)| *name == column)
+    {
+        row.push((column, bind));
+    }
+}
+
 /// A record created through a default scope starts with the scope's equality conditions
 /// as column values (Rails `scope_attributes`, D109): `where(name: "Jamis")` makes a
 /// new row's name `Jamis` unless the create sets it.
 fn scope_defaults<M: Model>(given: &mut Vec<(&'static str, Bind)>) {
-    // A single-table-inheritance subtype writes its own discriminator (D116).
-    if let Some((column, bind)) = M::__sti_default()
-        && !given.iter().any(|(name, _)| *name == column)
-    {
-        given.push((column, bind));
-    }
+    sti_default::<M>(given);
     if !M::SCOPED {
         return;
     }
@@ -272,6 +280,15 @@ fn take_marks(given: &mut Vec<(&'static str, Bind)>) -> (bool, u64) {
 pub fn validate_new<M: Model>(given: &[(&'static str, Bind)]) -> Result<(), crate::error::ValidationErrors> {
     let mut values = given.to_vec();
     let (_, contexts) = take_marks(&mut values);
+    rules_phase::<M>(&mut Draft::creating(&mut values).in_contexts(contexts))
+}
+
+/// [`validate_new`] without the chain's validation callbacks: a graph checks its records up
+/// front with this, and the callbacks run once, when each record is written.
+#[doc(hidden)]
+pub fn validate_new_rules<M: Model>(given: &[(&'static str, Bind)]) -> Result<(), crate::error::ValidationErrors> {
+    let mut values = given.to_vec();
+    let (_, contexts) = take_marks(&mut values);
     match check_rules::<M>(&Draft::creating(&mut values).in_contexts(contexts)) {
         Err(Error::Validation(errors)) => Err(errors),
         _ => Ok(()),
@@ -286,16 +303,24 @@ pub async fn validate_new_with<M: Model, E: Executor>(
 ) -> Result<()> {
     let mut values = given.to_vec();
     let (_, contexts) = take_marks(&mut values);
-    check_all::<M, E>(&Draft::creating(&mut values).in_contexts(contexts), db).await
+    validation_phase::<M, E>(&mut Draft::creating(&mut values).in_contexts(contexts), db).await
 }
 
-/// Run a model's `#[validate]` rules over what a write sets (those that need no query).
+/// Run a model's `#[validate]` rules (and its chain's `validate` callbacks) over what a write
+/// sets: those that need no query.
 fn check_rules<M: Model>(draft: &Draft<'_, M>) -> Result<()> {
-    if !M::VALIDATED {
+    let chain = if M::HOOKED { M::__chain() } else { None };
+    if !M::VALIDATED && chain.is_none() {
         return Ok(());
     }
     let mut errors = crate::error::ValidationErrors::new();
-    M::__validate(draft, &mut errors);
+    if M::VALIDATED {
+        M::__validate(draft, &mut errors);
+    }
+    if let Some(chain) = chain {
+        let op = if draft.record().is_none() { Op::Create } else { Op::Update };
+        chain.validate_all(draft, op, &mut errors);
+    }
     if errors.is_empty() {
         Ok(())
     } else {
@@ -303,12 +328,52 @@ fn check_rules<M: Model>(draft: &Draft<'_, M>) -> Result<()> {
     }
 }
 
+/// [`check_rules`] between the chain's `before_validation` and `after_validation`: `valid?`
+/// without a query. A callback's own `Err` (an abort) is reported as a validation failure.
+fn rules_phase<M: Model>(draft: &mut Draft<'_, M>) -> Result<(), crate::error::ValidationErrors> {
+    let op = if draft.record().is_none() { Op::Create } else { Op::Update };
+    let chain = if M::HOOKED { M::__chain() } else { None };
+    if let Some(chain) = chain {
+        if chain.run_before_validation(draft, op).is_err() {
+            return Err(crate::error::ValidationErrors::new());
+        }
+    }
+    let outcome = match check_rules::<M>(draft) {
+        Err(Error::Validation(errors)) => Err(errors),
+        _ => Ok(()),
+    };
+    if let (Some(chain), Ok(())) = (chain, &outcome) {
+        let _ = chain.run_after_validation(draft, op);
+    }
+    outcome
+}
+
+/// `before_validation`, every rule, `after_validation`: Rails' `valid?`. The callbacks
+/// are the model's chain (none for a model without hooks).
+async fn validation_phase<M: Model, E: Executor>(draft: &mut Draft<'_, M>, db: &E) -> Result<()> {
+    let op = if draft.record().is_none() { Op::Create } else { Op::Update };
+    let chain = if M::HOOKED { M::__chain() } else { None };
+    if let Some(chain) = chain {
+        chain.run_before_validation(draft, op)?;
+    }
+    check_all::<M, E>(draft, db).await?;
+    if let Some(chain) = chain {
+        chain.run_after_validation(draft, op)?;
+    }
+    Ok(())
+}
+
 /// Every rule, the `unique` ones on `db` (the write's own executor, so inside its transaction).
 async fn check_all<M: Model, E: Executor>(draft: &Draft<'_, M>, db: &E) -> Result<()> {
-    if !M::VALIDATED && !M::QUERY_RULES {
+    let chain = if M::HOOKED { M::__chain() } else { None };
+    if !M::VALIDATED && !M::QUERY_RULES && chain.is_none() {
         return Ok(());
     }
     let mut errors = crate::error::ValidationErrors::new();
+    if let Some(chain) = chain {
+        let op = if draft.record().is_none() { Op::Create } else { Op::Update };
+        chain.validate_all(draft, op, &mut errors);
+    }
     if M::VALIDATED {
         M::__validate(draft, &mut errors);
     }
@@ -393,8 +458,9 @@ where
         M::__before_create(&mut Draft::creating(&mut given))?;
     }
     if !skip {
-        check_all::<M, E>(&Draft::creating(&mut given).in_contexts(contexts), db).await?;
+        validation_phase::<M, E>(&mut Draft::creating(&mut given).in_contexts(contexts), db).await?;
     }
+    let pending = begin_write::<M>(&mut given, Op::Create)?;
     let (columns, binds) = stored_row::<M>(given, db.now());
     let ast = InsertAst {
         table: M::TABLE,
@@ -412,7 +478,7 @@ where
     if M::COUNTS {
         record.__count_parents(None, 1, db).await?;
     }
-    settle::<M, E>(&record, Op::Create, db).await?;
+    settle::<M, E>(&record, Op::Create, db, pending).await?;
     Ok(record)
 }
 
@@ -447,10 +513,21 @@ where
             table: P::TABLE,
             sets,
             filter: Some(key_filter::<P>(&key)),
-            returning: Vec::new(),
+            returning: if P::HOOKED { column_names::<P>() } else { Vec::new() },
         };
-        db.__execute(crate::render::update(&ast, db.dialect())?)
-            .await?;
+        let statement = crate::render::update(&ast, db.dialect())?;
+        if !P::HOOKED {
+            db.__execute(statement).await?;
+            continue;
+        }
+        // A touched parent hears about it: its commit callbacks run, as for an update.
+        for row in db.__fetch(statement).await? {
+            let parent = P::__from_row(&row, 0)?;
+            defer_settled::<P, E>(&parent, Op::Update, db);
+            if let Some(chain) = P::__chain() {
+                chain.__touched(&parent)?;
+            }
+        }
     }
     Ok(())
 }
@@ -708,80 +785,53 @@ where
     Ok(())
 }
 
-/// Insert the join row that links `source` and `target` through a habtm relation.
-pub(crate) async fn attach_join<R, E>(source: &R::Source, target: &R::Target, db: &E) -> Result<()>
-where
-    R: crate::load::Habtm,
-    R::Source: Keyed,
-    R::Target: Keyed,
-    E: Executor,
-{
-    let hops = R::hops();
-    let [to_join, to_target] = hops.as_slice() else {
-        return Err(Error::Unsupported {
-            feature: "`attach` on a relation that is not `has_and_belongs_to_many`",
-            dialect: db.dialect(),
-        });
-    };
-    let statement = crate::render::insert(
-        &InsertAst {
-            table: to_join.to_table,
-            columns: vec![to_join.to_col, to_target.from_col],
-            rows: vec![vec![source.key().to_bind(), target.key().to_bind()]],
-            conflict: None,
-            returning: Vec::new(),
-        },
-        db.dialect(),
-    )?;
-    db.__execute(statement).await?;
-    Ok(())
-}
-
-/// Delete the join rows that link `source` and `target` through a habtm relation.
-pub(crate) async fn detach_join<R, E>(source: &R::Source, target: &R::Target, db: &E) -> Result<u64>
-where
-    R: crate::load::Habtm,
-    R::Source: Keyed,
-    R::Target: Keyed,
-    E: Executor,
-{
-    let hops = R::hops();
-    let [to_join, to_target] = hops.as_slice() else {
-        return Err(Error::Unsupported {
-            feature: "`detach` on a relation that is not `has_and_belongs_to_many`",
-            dialect: db.dialect(),
-        });
-    };
-    let filter = Node::column(to_join.to_table, to_join.to_col)
-        .binary(BinOp::Eq, Node::Bind(source.key().to_bind()))
-        .and(
-            Node::column(to_join.to_table, to_target.from_col)
-                .binary(BinOp::Eq, Node::Bind(target.key().to_bind())),
-        );
-    let statement = crate::render::delete(
-        &DeleteAst {
-            table: to_join.to_table,
-            filter: Some(filter),
-        },
-        db.dialect(),
-    )?;
-    db.__execute(statement).await
-}
-
 /// After a write's statement: the model's `after_write`, then what it wants done when the
 /// transaction ends. A model without hooks does nothing here.
-async fn settle<M: Model, E: Executor>(record: &M, op: Op, db: &E) -> Result<()> {
+async fn settle<M: Model, E: Executor>(
+    record: &M,
+    op: Op,
+    db: &E,
+    pending: callbacks::Staged<M>,
+) -> Result<()> {
     if !M::HOOKED {
         return Ok(());
     }
     // Queued first: the statement has run, so a failing `after_write` still has the
     // write undone with the transaction and `after_rollback` reports it.
-    let (committed, undone) = (record.clone(), record.clone());
-    db.__defer(Deferred::new(
+    defer_settled::<M, E>(record, op, db);
+    if let Some(chain) = M::__chain() {
+        match op {
+            Op::Delete => chain.finish_destroy(record, pending)?,
+            _ => chain.finish(record, op, pending)?,
+        }
+    }
+    record.__after_write(op, db).await
+}
+
+/// Queue what a write wants done when its transaction ends: one shared copy of the row for
+/// the commit and rollback callbacks, and a `before_commit` closure only when the chain has one.
+fn defer_settled<M: Model, E: Executor>(record: &M, op: Op, db: &E) {
+    let shared = std::sync::Arc::new(record.clone());
+    let (committed, undone) = (shared.clone(), shared.clone());
+    let mut deferred = Deferred::new(
         move || committed.__after_commit(op),
         move || undone.__after_rollback(op),
-    ));
-    record.__after_write(op, db).await
+    );
+    if M::__chain().is_some_and(callbacks::Chain::has_before_commit) {
+        deferred = deferred.before(move || shared.__before_commit(op));
+    }
+    db.__defer(deferred);
+}
+
+/// `before_save`, `around_save`, `before_create|update`, `around_create|update`.
+fn begin_write<M: Model>(
+    given: &mut Vec<(&'static str, Bind)>,
+    op: Op,
+) -> Result<callbacks::Staged<M>> {
+    match if M::HOOKED { M::__chain() } else { None } {
+        Some(chain) => chain.begin(&mut Draft::creating(given), op),
+        None => Ok(callbacks::Staged::none()),
+    }
 }
 
 /// `INSERT` one row without `RETURNING`: the number of rows inserted.
@@ -929,7 +979,14 @@ impl<M: Writable> InsertMany<M> {
         R::Item: NewRow<M>,
     {
         Self {
-            rows: rows.into_iter().map(NewRow::__values).collect(),
+            rows: rows
+                .into_iter()
+                .map(|row| {
+                    let mut values = NewRow::__values(row);
+                    sti_default::<M>(&mut values);
+                    values
+                })
+                .collect(),
             ignore_conflicts: false,
             _model: PhantomData,
         }
@@ -1094,6 +1151,14 @@ impl<M: Model, T> Changes<M, T> {
 }
 
 impl<M: Keyed + Writable> Changes<M, OneRow> {
+    /// The stored record this changeset is for.
+    pub(crate) fn __record(&self) -> Option<&M> {
+        match &self.target {
+            Target::Record(record) => Some(record),
+            Target::Query(_) => None,
+        }
+    }
+
     pub(crate) fn for_record(record: M) -> Self {
         Self {
             sets: Vec::new(),
@@ -1122,6 +1187,15 @@ impl<M: Keyed + Writable> Changes<M, OneRow> {
             return Ok(());
         };
         let mut sets = self.sets.clone();
+        rules_phase::<M>(&mut Draft::updating(record, &mut sets).in_contexts(self.contexts))
+    }
+
+    /// [`validate`](Self::validate) without the chain's validation callbacks (a graph's check).
+    pub(crate) fn validate_rules(&self) -> Result<(), crate::error::ValidationErrors> {
+        let Target::Record(record) = &self.target else {
+            return Ok(());
+        };
+        let mut sets = self.sets.clone();
         match check_rules::<M>(&Draft::updating(record, &mut sets).in_contexts(self.contexts)) {
             Err(Error::Validation(errors)) => Err(errors),
             _ => Ok(()),
@@ -1137,7 +1211,7 @@ impl<M: Keyed + Writable> Changes<M, OneRow> {
             return Ok(());
         };
         let mut sets = self.sets.clone();
-        check_all::<M, E>(&Draft::updating(record, &mut sets).in_contexts(self.contexts), db).await
+        validation_phase::<M, E>(&mut Draft::updating(record, &mut sets).in_contexts(self.contexts), db).await
     }
 
     /// Check the rules of this context as well (Rails `save(context:)`): the first call
@@ -1275,8 +1349,12 @@ impl<M: Keyed + Writable> Changes<M, OneRow> {
             M::__before_update(&mut Draft::updating(&record, &mut sets))?;
         }
         if !skip_validation {
-            check_all::<M, E>(&Draft::updating(&record, &mut sets).in_contexts(contexts), db).await?;
+            validation_phase::<M, E>(&mut Draft::updating(&record, &mut sets).in_contexts(contexts), db).await?;
         }
+        let pending = match if M::HOOKED { M::__chain() } else { None } {
+            Some(chain) => chain.begin(&mut Draft::updating(&record, &mut sets), Op::Update)?,
+            None => callbacks::Staged::none(),
+        };
         let current = record.__binds();
         let mut sets: Vec<(&'static str, Node)> = sets
             .into_iter()
@@ -1294,7 +1372,7 @@ impl<M: Keyed + Writable> Changes<M, OneRow> {
         if sets.is_empty() {
             // Nothing differs: no statement, but the write still happened as far as
             // the hooks are concerned (Rails runs the save callbacks too).
-            settle::<M, E>(&record, Op::Update, db).await?;
+            settle::<M, E>(&record, Op::Update, db, pending).await?;
             return Ok((record, Vec::new()));
         }
         if !no_touch {
@@ -1329,7 +1407,7 @@ impl<M: Keyed + Writable> Changes<M, OneRow> {
         if M::COUNTS {
             stored.__count_parents(Some(&record), 0, db).await?;
         }
-        settle::<M, E>(&stored, Op::Update, db).await?;
+        settle::<M, E>(&stored, Op::Update, db, pending).await?;
         let changes = dirty::diff::<M>(
             &record.__binds(),
             M::COLUMNS
@@ -1377,6 +1455,23 @@ impl<M: Writable> Changes<M, ManyRows> {
     where
         E: Executor + Suits<M::Write>,
     {
+        self.update_all_at(None, false, db).await
+    }
+
+    /// `touch_all` (Rails `Relation#touch_all`): set the timestamp columns of every matching
+    /// row, to `time` or the clock, in one `UPDATE … WHERE`. Returns the number of rows
+    /// written; a model with no `updated_at` writes nothing.
+    pub async fn touch_all<E>(self, time: Option<Timestamp>, db: &E) -> Result<u64>
+    where
+        E: Executor + Suits<M::Write>,
+    {
+        self.update_all_at(time, true, db).await
+    }
+
+    async fn update_all_at<E>(self, time: Option<Timestamp>, touch_only: bool, db: &E) -> Result<u64>
+    where
+        E: Executor + Suits<M::Write>,
+    {
         let Self {
             mut sets,
             target,
@@ -1389,9 +1484,10 @@ impl<M: Writable> Changes<M, ManyRows> {
                 operation: "update_all",
             });
         };
+        db.__report(&query.reports)?;
         let never = query.filter.as_ref().and_then(Node::truth) == Some(false);
         let filter = bulk_filter::<M>(*query, "update_all", db.dialect())?;
-        if sets.is_empty() || never {
+        if (sets.is_empty() && !touch_only) || never {
             return Ok(0);
         }
         if !no_touch {
@@ -1399,10 +1495,13 @@ impl<M: Writable> Changes<M, ManyRows> {
                 if !sets.iter().any(|(name, _)| *name == updated_at) {
                     sets.push((
                         updated_at,
-                        Node::Bind(stamp_bind::<M>(updated_at, db.now())),
+                        Node::Bind(stamp_bind::<M>(updated_at, time.unwrap_or_else(|| db.now()))),
                     ));
                 }
             }
+        }
+        if sets.is_empty() {
+            return Ok(0);
         }
         if bump_lock
             && let Some(column) = M::LOCK_VERSION
@@ -1498,8 +1597,12 @@ pub(crate) async fn delete_record<M: Keyed, E: Executor>(record: &M, db: &E) -> 
 }
 
 async fn delete_in<M: Keyed, E: Executor>(record: &M, db: &E) -> Result<()> {
+    let mut pending = callbacks::Staged::none();
     if M::HOOKED {
         record.__before_delete()?;
+        if let Some(chain) = M::__chain() {
+            pending = chain.begin_destroy(record)?;
+        }
     }
     if M::DEPENDENTS {
         record.__dependents(db).await?;
@@ -1519,7 +1622,7 @@ async fn delete_in<M: Keyed, E: Executor>(record: &M, db: &E) -> Result<()> {
             if M::COUNTS {
                 record.__count_parents(None, -1, db).await?;
             }
-            settle::<M, E>(record, Op::Delete, db).await
+            settle::<M, E>(record, Op::Delete, db, pending).await
         }
     }
 }
@@ -1595,16 +1698,25 @@ where
     let rows = db
         .__fetch(crate::render::update(&ast, db.dialect())?)
         .await?;
-    match rows.first() {
-        None if M::LOCK_VERSION.is_some() => Err(stale(record)),
-        _ => decode_returned::<M>(&rows),
+    let stored = match rows.first() {
+        None if M::LOCK_VERSION.is_some() => return Err(stale(record)),
+        _ => decode_returned::<M>(&rows)?,
+    };
+    if M::HOOKED {
+        // `touch` runs no save callbacks, but the commit ones (as an update) and `after_touch`.
+        defer_settled::<M, E>(&stored, Op::Update, db);
+        if let Some(chain) = M::__chain() {
+            chain.__touched(&stored)?;
+        }
     }
+    Ok(stored)
 }
 
 pub(crate) async fn delete_matching<M: Model, E: Executor>(
     query: SelectAst,
     db: &E,
 ) -> Result<u64> {
+    db.__report(&query.reports)?;
     let never = query.filter.as_ref().and_then(Node::truth) == Some(false);
     let filter = bulk_filter::<M>(query, "delete_all", db.dialect())?;
     if never {
