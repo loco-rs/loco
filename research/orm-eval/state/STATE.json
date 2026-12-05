@@ -109,7 +109,8 @@
       "branch": "claude/orm-unit-z1",
       "decision": "D131",
       "guide": 66,
-      "session": "session_01GMTEThfSURRdwetTcr5bc9"
+      "session": "session_01GMTEThfSURRdwetTcr5bc9",
+      "merged": true
     },
     "W6A": {
       "branch": "claude/orm-unit-w6a",
