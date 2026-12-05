@@ -15,7 +15,12 @@ async fn tags_and_their_posts() {
         draft(&ctx.db, &ada, "Three", &["rust"]).await;
 
         let body: Value = server.get("/api/tags").await.json();
-        let names: Vec<&str> = body.as_array().unwrap().iter().map(|t| t["name"].as_str().unwrap()).collect();
+        let names: Vec<&str> = body
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|t| t["name"].as_str().unwrap())
+            .collect();
         assert_eq!(names, ["orm", "rust"]);
 
         let body: Value = server.get("/api/tags/rust/posts").await.json();

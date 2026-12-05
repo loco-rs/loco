@@ -1,7 +1,11 @@
 use loco_rs::prelude::*;
 use serde::Deserialize;
 
-use super::{comments::{comment, Comment}, tags::Tag, users::User};
+use super::{
+    comments::{comment, Comment},
+    tags::Tag,
+    users::User,
+};
 
 #[db_enum(text)]
 pub enum PostStatus {
@@ -111,7 +115,11 @@ impl Post {
     /// A slug from `title` that no post has yet: `my-post`, `my-post-2`, ...
     async fn free_slug<E: orm::Executor>(title: &str, db: &E) -> orm::Result<String> {
         let base = slugify(title);
-        let base = if base.is_empty() { "post".to_string() } else { base };
+        let base = if base.is_empty() {
+            "post".to_string()
+        } else {
+            base
+        };
         let mut slug = base.clone();
         let mut n = 1;
         while Self::find_by(Self::slug.eq(&slug), db).await?.is_some() {
@@ -181,7 +189,10 @@ impl Post {
     pub async fn set_reading_time(self, db: &Db) -> orm::Result<Post> {
         let words = self.body.split_whitespace().count();
         let minutes = i32::try_from(words.div_ceil(200).max(1)).unwrap_or(i32::MAX);
-        self.change().reading_minutes(Some(minutes)).update(db).await
+        self.change()
+            .reading_minutes(Some(minutes))
+            .update(db)
+            .await
     }
 
     /// Deletes the drafts last touched more than `days` days ago; the number deleted.
@@ -199,14 +210,18 @@ impl Post {
         page_size: u64,
         db: &Db,
     ) -> orm::Result<Page<Listed>> {
-        let mut cond = Self::status.eq(PostStatus::Published);
-        if let Some(tag) = &listing.tag {
-            cond = cond & Self::tags.any(Tag::slug.eq(tag.as_str()));
-        }
-        if let Some(author) = listing.author {
-            cond = cond & Self::author_id.eq(Id::<User>::new(author));
-        }
-        Self::filter(cond)
+        Self::filter(Self::status.eq(PostStatus::Published))
+            .filter(
+                listing
+                    .tag
+                    .as_deref()
+                    .map(|tag| Self::tags.any(Tag::slug.eq(tag))),
+            )
+            .filter(
+                listing
+                    .author
+                    .map(|author| Self::author_id.eq(Id::<User>::new(author))),
+            )
             .order_by(Self::published_at.desc())
             .order_by(Self::id.desc())
             .with(Self::author)

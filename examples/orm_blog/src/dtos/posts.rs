@@ -46,7 +46,12 @@ impl PostDto {
             id: post.id.into_inner(),
             slug: post.slug.clone(),
             title: post.title.clone(),
-            status: if post.is_published() { "published" } else { "draft" }.to_string(),
+            status: if post.is_published() {
+                "published"
+            } else {
+                "draft"
+            }
+            .to_string(),
             published_at: post.published_at,
             comments_count: post.comments_count,
             reading_minutes: post.reading_minutes,

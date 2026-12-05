@@ -68,7 +68,13 @@ async fn publish(
 ) -> Result<Response> {
     let post = own_post(id, &auth.user, &ctx.db).await?;
     let post = post.publish(&ctx.db).await?;
-    ReadingTimeWorker::perform_later(&ctx, PostArgs { id: post.id.into_inner() }).await?;
+    ReadingTimeWorker::perform_later(
+        &ctx,
+        PostArgs {
+            id: post.id.into_inner(),
+        },
+    )
+    .await?;
     format::json(PostDto::from(Post::find_listed(post.id, &ctx.db).await?))
 }
 
@@ -78,7 +84,10 @@ async fn remove(
     State(ctx): State<AppContext>,
     Path(id): Path<i64>,
 ) -> Result<Response> {
-    own_post(id, &auth.user, &ctx.db).await?.delete(&ctx.db).await?;
+    own_post(id, &auth.user, &ctx.db)
+        .await?
+        .delete(&ctx.db)
+        .await?;
     format::empty()
 }
 

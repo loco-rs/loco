@@ -3,7 +3,10 @@ use loco_rs::{auth::jwt, hash, prelude::*};
 use serde::{Deserialize, Serialize};
 use serde_json::Map;
 
-use super::{comments::Comment, posts::{Post, PostStatus}};
+use super::{
+    comments::Comment,
+    posts::{Post, PostStatus},
+};
 
 #[derive(Debug, Deserialize, Serialize)]
 pub struct LoginParams {

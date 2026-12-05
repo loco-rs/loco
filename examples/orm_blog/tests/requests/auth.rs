@@ -25,7 +25,10 @@ async fn register_login_and_current() {
         let token = res.json::<Value>()["token"].as_str().unwrap().to_string();
 
         let (name, value) = bearer(&token);
-        let res = server.get("/api/auth/current").add_header(name, value).await;
+        let res = server
+            .get("/api/auth/current")
+            .add_header(name, value)
+            .await;
         assert_eq!(res.status_code(), 200);
         assert_eq!(res.json::<Value>()["email"], "ada@example.com");
 
@@ -57,7 +60,10 @@ async fn short_name_is_unprocessable() {
 async fn writes_need_a_token() {
     request::<App, _, _>(|server, ctx| async move {
         let ada = user(&ctx.db, "Ada").await;
-        let res = server.post("/api/posts").json(&json!({"title": "x", "body": "y"})).await;
+        let res = server
+            .post("/api/posts")
+            .json(&json!({"title": "x", "body": "y"}))
+            .await;
         assert_eq!(res.status_code(), 401);
 
         let (name, value) = bearer(&token(&ctx, &ada));

@@ -2,10 +2,7 @@ use loco_rs::prelude::*;
 use serde::Deserialize;
 
 use crate::{
-    dtos::{
-        posts::CommentDto,
-        users::AuthorDto,
-    },
+    dtos::{posts::CommentDto, users::AuthorDto},
     models::{comments::Comment, posts::Post, users::User},
 };
 

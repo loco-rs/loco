@@ -37,7 +37,10 @@ async fn comment_then_approve() {
             .await;
         assert_eq!(res.status_code(), 401);
         let (an, av) = bearer(&token(&ctx, &ada));
-        let res = server.post(&format!("/api/comments/{cid}/approve")).add_header(an, av).await;
+        let res = server
+            .post(&format!("/api/comments/{cid}/approve"))
+            .add_header(an, av)
+            .await;
         assert_eq!(res.status_code(), 200);
         let shown: Value = server.get("/api/posts/moderation").await.json();
         assert_eq!(shown["comments"][0]["body"], "first!");
