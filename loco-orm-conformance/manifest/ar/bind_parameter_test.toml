@@ -105,8 +105,8 @@ area = "querying"
 ruby = "test_binds_are_logged"
 class = "ActiveRecord::BindParameterTest"
 kind = "def"
-status = "deferred(instrumentation)"
-decision = "D61"
+status = "port"
+decision = "D131"
 tags = ["was:na(R13)"]
 
 [[test]]
@@ -116,8 +116,8 @@ area = "querying"
 ruby = "test_find_one_uses_binds"
 class = "ActiveRecord::BindParameterTest"
 kind = "def"
-status = "deferred(instrumentation)"
-decision = "D61"
+status = "port"
+decision = "D131"
 tags = ["was:na(R13)"]
 
 [[test]]
@@ -127,8 +127,8 @@ area = "querying"
 ruby = "test_logs_binds_after_type_cast"
 class = "ActiveRecord::BindParameterTest"
 kind = "def"
-status = "deferred(instrumentation)"
-decision = "D61"
+status = "na(R14)"
+decision = "D131"
 tags = ["was:na(R13)"]
 
 [[test]]
@@ -138,8 +138,8 @@ area = "querying"
 ruby = "test_logs_unnamed_binds"
 class = "ActiveRecord::BindParameterTest"
 kind = "def"
-status = "deferred(instrumentation)"
-decision = "D61"
+status = "na(R14)"
+decision = "D131"
 tags = ["was:na(R13)"]
 
 [[test]]
@@ -149,8 +149,8 @@ area = "querying"
 ruby = "test_bind_params_to_sql_with_prepared_statements"
 class = "ActiveRecord::BindParameterTest"
 kind = "def"
-status = "deferred(instrumentation)"
-decision = "D61"
+status = "port"
+decision = "D131"
 tags = ["was:na(R13)"]
 
 [[test]]
@@ -160,8 +160,8 @@ area = "querying"
 ruby = "test_bind_params_to_sql_with_unprepared_statements"
 class = "ActiveRecord::BindParameterTest"
 kind = "def"
-status = "deferred(instrumentation)"
-decision = "D61"
+status = "na(R17)"
+decision = "D131"
 tags = ["was:na(R13)"]
 
 [[test]]
@@ -171,8 +171,8 @@ area = "querying"
 ruby = "test_nested_unprepared_statements"
 class = "ActiveRecord::BindParameterTest"
 kind = "def"
-status = "deferred(instrumentation)"
-decision = "D61"
+status = "na(R17)"
+decision = "D131"
 tags = ["was:na(R13)"]
 
 [[test]]
@@ -182,6 +182,6 @@ area = "querying"
 ruby = "test_binds_with_filtered_attributes"
 class = "ActiveRecord::BindParameterTest"
 kind = "def"
-status = "deferred(instrumentation)"
-decision = "D61"
+status = "na(R14)"
+decision = "D131"
 tags = ["was:na(R13)"]

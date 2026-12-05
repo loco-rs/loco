@@ -11,8 +11,8 @@ area = "querying"
 ruby = "test_collects_nothing_if_the_payload_has_an_exception"
 class = "ExplainSubscriberTest"
 kind = "def"
-status = "deferred(instrumentation)"
-decision = "D61"
+status = "port"
+decision = "D131"
 tags = ["was:na(R13)", "t1e:was:deferred(explain)"]
 
 [[test]]
@@ -22,8 +22,8 @@ area = "querying"
 ruby = "test_collects_nothing_for_ignored_payloads"
 class = "ExplainSubscriberTest"
 kind = "def"
-status = "deferred(instrumentation)"
-decision = "D61"
+status = "port"
+decision = "D131"
 tags = ["was:na(R13)", "t1e:was:deferred(explain)"]
 
 [[test]]
@@ -33,8 +33,8 @@ area = "querying"
 ruby = "test_collects_nothing_if_collect_is_false"
 class = "ExplainSubscriberTest"
 kind = "def"
-status = "deferred(instrumentation)"
-decision = "D61"
+status = "port"
+decision = "D131"
 tags = ["was:na(R13)", "t1e:was:deferred(explain)"]
 
 [[test]]
@@ -44,8 +44,8 @@ area = "querying"
 ruby = "test_collects_pairs_of_queries_and_binds"
 class = "ExplainSubscriberTest"
 kind = "def"
-status = "deferred(instrumentation)"
-decision = "D61"
+status = "port"
+decision = "D131"
 tags = ["was:na(R13)", "t1e:was:deferred(explain)"]
 
 [[test]]
@@ -55,8 +55,8 @@ area = "querying"
 ruby = "test_collects_nothing_if_the_statement_is_not_explainable"
 class = "ExplainSubscriberTest"
 kind = "def"
-status = "deferred(instrumentation)"
-decision = "D61"
+status = "port"
+decision = "D131"
 tags = ["was:na(R13)", "t1e:was:deferred(explain)"]
 
 [[test]]
@@ -66,8 +66,8 @@ area = "querying"
 ruby = "test_collects_nothing_if_the_statement_is_only_partially_matched"
 class = "ExplainSubscriberTest"
 kind = "def"
-status = "deferred(instrumentation)"
-decision = "D61"
+status = "port"
+decision = "D131"
 tags = ["was:na(R13)", "t1e:was:deferred(explain)"]
 
 [[test]]
@@ -77,8 +77,8 @@ area = "querying"
 ruby = "test_collects_cte_queries"
 class = "ExplainSubscriberTest"
 kind = "def"
-status = "deferred(instrumentation)"
-decision = "D61"
+status = "port"
+decision = "D131"
 tags = ["was:na(R13)", "t1e:was:deferred(explain)"]
 
 [[test]]
@@ -88,7 +88,7 @@ area = "querying"
 ruby = "test_collects_queries_starting_with_comment"
 class = "ExplainSubscriberTest"
 kind = "def"
-status = "deferred(instrumentation)"
-decision = "D61"
+status = "port"
+decision = "D131"
 tags = ["was:na(R13)", "t1e:was:deferred(explain)"]
 

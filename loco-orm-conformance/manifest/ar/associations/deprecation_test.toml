@@ -11,8 +11,8 @@ area = "associations"
 ruby = "test_valid_options,_mode_only"
 class = "AssociationDeprecationTest::OptionsTest"
 kind = "test"
-status = "deferred(deprecated-associations)"
-decision = "D61"
+status = "port"
+decision = "D131"
 tags = ["was:na(R14)"]
 
 [[test]]
@@ -22,8 +22,8 @@ area = "associations"
 ruby = "test_valid_options,_backtrace_only"
 class = "AssociationDeprecationTest::OptionsTest"
 kind = "test"
-status = "deferred(deprecated-associations)"
-decision = "D61"
+status = "port"
+decision = "D131"
 tags = ["was:na(R14)"]
 
 [[test]]
@@ -33,8 +33,8 @@ area = "associations"
 ruby = "test_valid_options,_both"
 class = "AssociationDeprecationTest::OptionsTest"
 kind = "test"
-status = "deferred(deprecated-associations)"
-decision = "D61"
+status = "port"
+decision = "D131"
 tags = ["was:na(R14)"]
 
 [[test]]
@@ -44,8 +44,8 @@ area = "associations"
 ruby = "test_not_a_hash"
 class = "AssociationDeprecationTest::OptionsTest"
 kind = "test"
-status = "deferred(deprecated-associations)"
-decision = "D61"
+status = "na(R04)"
+decision = "D131"
 tags = ["was:na(R14)"]
 
 [[test]]
@@ -55,8 +55,8 @@ area = "associations"
 ruby = "test_invalid_keys"
 class = "AssociationDeprecationTest::OptionsTest"
 kind = "test"
-status = "deferred(deprecated-associations)"
-decision = "D61"
+status = "na(R04)"
+decision = "D131"
 tags = ["was:na(R14)"]
 
 [[test]]
@@ -66,8 +66,8 @@ area = "associations"
 ruby = "test_invalid_mode"
 class = "AssociationDeprecationTest::OptionsTest"
 kind = "test"
-status = "deferred(deprecated-associations)"
-decision = "D61"
+status = "na(R04)"
+decision = "D131"
 tags = ["was:na(R14)"]
 
 [[test]]
@@ -77,8 +77,8 @@ area = "associations"
 ruby = "test_valid_values"
 class = "AssociationDeprecationTest::ModeWriterTest"
 kind = "test"
-status = "deferred(deprecated-associations)"
-decision = "D61"
+status = "port"
+decision = "D131"
 tags = ["was:na(R14)"]
 
 [[test]]
@@ -88,8 +88,8 @@ area = "associations"
 ruby = "test_invalid_values"
 class = "AssociationDeprecationTest::ModeWriterTest"
 kind = "test"
-status = "deferred(deprecated-associations)"
-decision = "D61"
+status = "na(R04)"
+decision = "D131"
 tags = ["was:na(R14)"]
 
 [[test]]
@@ -99,8 +99,8 @@ area = "associations"
 ruby = "test_the_backtrace_flag_becomes_a_true/false_singleton"
 class = "AssociationDeprecationTest::ModeWriterTest"
 kind = "test"
-status = "deferred(deprecated-associations)"
-decision = "D61"
+status = "na(R04)"
+decision = "D131"
 tags = ["was:na(R14)"]
 
 [[test]]
@@ -110,8 +110,8 @@ area = "associations"
 ruby = "test_report_warns_in_:warn_mode"
 class = "AssociationDeprecationTest::WarnModeTest"
 kind = "test"
-status = "deferred(deprecated-associations)"
-decision = "D61"
+status = "port"
+decision = "D131"
 tags = ["was:na(R13)"]
 
 [[test]]
@@ -121,8 +121,8 @@ area = "associations"
 ruby = "test_report_warns_in_:warn_mode"
 class = "AssociationDeprecationTest::WarnBacktraceModeTest"
 kind = "test"
-status = "deferred(deprecated-associations)"
-decision = "D61"
+status = "port"
+decision = "D131"
 tags = ["was:na(R13)"]
 
 [[test]]
@@ -132,8 +132,8 @@ area = "associations"
 ruby = "test_report_does_not_assume_the_logger_is_present"
 class = "AssociationDeprecationTest::WarnModeNoLoggerTest"
 kind = "test"
-status = "deferred(deprecated-associations)"
-decision = "D61"
+status = "port"
+decision = "D131"
 tags = ["was:na(R13)"]
 
 [[test]]
@@ -143,8 +143,8 @@ area = "associations"
 ruby = "test_report_raises_an_error_in_:raise_mode"
 class = "AssociationDeprecationTest::RaiseModeTest"
 kind = "test"
-status = "deferred(deprecated-associations)"
-decision = "D61"
+status = "port"
+decision = "D131"
 tags = ["was:na(R13)"]
 
 [[test]]
@@ -154,8 +154,8 @@ area = "associations"
 ruby = "test_report_raises_an_error_in_:raise_mode"
 class = "AssociationDeprecationTest::RaiseBacktraceModeTest"
 kind = "test"
-status = "deferred(deprecated-associations)"
-decision = "D61"
+status = "port"
+decision = "D131"
 tags = ["was:na(R13)"]
 
 [[test]]
@@ -165,8 +165,8 @@ area = "associations"
 ruby = "test_report_publishes_an_Active_Support_notification_in_:notify_mode"
 class = "AssociationDeprecationTest::NotifyModeTest"
 kind = "test"
-status = "deferred(deprecated-associations)"
-decision = "D61"
+status = "port"
+decision = "D131"
 tags = ["was:na(R13)"]
 
 [[test]]
@@ -176,8 +176,8 @@ area = "associations"
 ruby = "test_has_many_receives_the_user-facing_reflection_in_the_payload"
 class = "AssociationDeprecationTest::NotifyModeTest"
 kind = "test"
-status = "deferred(deprecated-associations)"
-decision = "D61"
+status = "port"
+decision = "D131"
 tags = ["was:na(R13)"]
 
 [[test]]
@@ -187,8 +187,8 @@ area = "associations"
 ruby = "test_has_one_receives_the_user-facing_reflection_in_the_payload"
 class = "AssociationDeprecationTest::NotifyModeTest"
 kind = "test"
-status = "deferred(deprecated-associations)"
-decision = "D61"
+status = "port"
+decision = "D131"
 tags = ["was:na(R13)"]
 
 [[test]]
@@ -198,8 +198,8 @@ area = "associations"
 ruby = "test_belongs_to_receives_the_user-facing_reflection_in_the_payload"
 class = "AssociationDeprecationTest::NotifyModeTest"
 kind = "test"
-status = "deferred(deprecated-associations)"
-decision = "D61"
+status = "port"
+decision = "D131"
 tags = ["was:na(R13)"]
 
 [[test]]
@@ -209,8 +209,8 @@ area = "associations"
 ruby = "test_has_many_:through_receives_the_user-facing_reflection_in_the_payload"
 class = "AssociationDeprecationTest::NotifyModeTest"
 kind = "test"
-status = "deferred(deprecated-associations)"
-decision = "D61"
+status = "port"
+decision = "D131"
 tags = ["was:na(R13)"]
 
 [[test]]
@@ -220,8 +220,8 @@ area = "associations"
 ruby = "test_has_one_:through_receives_the_user-facing_reflection_in_the_payload"
 class = "AssociationDeprecationTest::NotifyModeTest"
 kind = "test"
-status = "deferred(deprecated-associations)"
-decision = "D61"
+status = "port"
+decision = "D131"
 tags = ["was:na(R13)"]
 
 [[test]]
@@ -231,6 +231,6 @@ area = "associations"
 ruby = "test_HABTM_receives_the_user-facing_reflection_in_the_payload"
 class = "AssociationDeprecationTest::NotifyModeTest"
 kind = "test"
-status = "deferred(deprecated-associations)"
-decision = "D61"
+status = "port"
+decision = "D131"
 tags = ["was:na(R13)"]

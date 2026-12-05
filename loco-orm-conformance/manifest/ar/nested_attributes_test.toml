@@ -1419,7 +1419,8 @@ area = "associations"
 ruby = "test_has_many"
 class = "NestedAttributesForDeprecatedAssociationsTest"
 kind = "test"
-status = "deferred(deprecated-associations)"
+status = "na(R18)"
+decision = "D131"
 tags = ["t1e:was:na(R16)"]
 
 [[test]]
@@ -1429,5 +1430,6 @@ area = "associations"
 ruby = "test_has_one"
 class = "NestedAttributesForDeprecatedAssociationsTest"
 kind = "test"
-status = "deferred(deprecated-associations)"
+status = "na(R18)"
+decision = "D131"
 tags = ["t1e:was:na(R16)"]

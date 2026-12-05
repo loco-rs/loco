@@ -40,6 +40,12 @@ Every number is computed by a script from test output. Terms used below:
 | 15 | Faults and concurrency are handled | Scripted failures: dropped connections, deadlocks, serialization failures, timeouts, an exhausted connection pool, cancelled operations, concurrent writers | 100% of scenarios: no panic, no hang, no wrong data, a typed error, and the pool recovers | every round |
 | 16 | Maturity curve | New distinct bugs found per round, logged with cause and fix | Stop when 3 rounds in a row find 0 serious bugs and at most 1 minor one, each round includes new material, and the estimated number of bugs still hidden is below 1 | every round |
 
+## Performance
+
+| # | KPI | How it is measured | Target | Checked |
+|---|---|---|---|---|
+| 17 | Speed against raw sqlx | `loco-orm-bench` (D136) runs five operations on loco-orm, raw sqlx, Sea-ORM and Diesel: find by key x10,000, list 100 ordered x1,000, insert one x5,000, update one column x5,000, eager load 100 users with 1,000 posts x200. Fresh seeded database per contender (SQLite always, Postgres when `ORM_PG_URL` is set), release build, median of 5 runs, microseconds per op. `loco-orm-bench/compile_time.py` adds the clean build time of a crate with 30 `#[model]` structs and relations. The KPI is loco-orm's time divided by raw sqlx's, per operation. | none yet: measured and ratcheted by eye; a target is set once there are two measurements | every verify (`bench.json` in the verify dir) |
+
 **One request beyond the KPIs.** At G1 you get a one-page "API card" with at most three either/or style choices. Nothing waits on your answer.
 
 **Honest limit.** A flat curve shows the tests have stopped finding bugs, not that none remain. Three things guard against that:
