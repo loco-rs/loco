@@ -297,20 +297,29 @@ impl<M: Keyed + Writable, K: Kids<M>> Graph<M, K> {
         E: Executor + Suits<MultiStatement>,
     {
         self.kids.__precheck()?;
-        if !self.skip {
-            self.validate().map_err(Error::Validation)?;
-        }
         match db.__pool() {
-            Some(pool) => {
-                let skip = self.skip;
-                pool.transaction(async move |tx| self.persist_with(Vec::new(), skip, tx).await)
-                    .await
-            }
-            None => {
-                let skip = self.skip;
-                self.persist_with(Vec::new(), skip, db).await
-            }
+            Some(pool) => pool.transaction(async move |tx| self.checked(tx).await).await,
+            None => self.checked(db).await,
         }
+    }
+
+    /// Validate the owner and what is attached (reading what the attached records need), then
+    /// write. Nothing is written before every failure is known.
+    async fn checked<E: Executor>(mut self, db: &E) -> Result<M> {
+        let skip = self.skip;
+        let mut errors = match self.validate() {
+            Err(errors) if !skip => errors,
+            _ => ValidationErrors::new(),
+        };
+        let (current, fresh) = match &self.root {
+            Root::Existing(changes) => (changes.__record().cloned(), false),
+            Root::New(_) => (None, true),
+        };
+        self.kids.__resolve(current.as_ref(), fresh, &mut errors, db).await?;
+        if !skip && !errors.is_empty() {
+            return Err(Error::Validation(errors));
+        }
+        self.persist_with(Vec::new(), skip, db).await
     }
 
     async fn persist_with<E: Executor>(
@@ -437,6 +446,17 @@ pub trait Kids<M: Keyed + Writable>: Send {
     }
     #[doc(hidden)]
     fn __validate(&self, errors: &mut ValidationErrors, indexed: bool, seen: &mut Vec<(&'static str, usize)>);
+    /// Reads what the attached records need and files their failures, before the first write.
+    #[doc(hidden)]
+    fn __resolve<E: Executor>(
+        &mut self,
+        _current: Option<&M>,
+        _fresh: bool,
+        _errors: &mut ValidationErrors,
+        _db: &E,
+    ) -> impl Future<Output = Result<()>> + Send {
+        async { Ok(()) }
+    }
     #[doc(hidden)]
     fn __before<E: Executor>(
         &mut self,
@@ -495,6 +515,16 @@ where
         self.1.__precheck()?;
         self.0.__precheck()
     }
+    async fn __resolve<E: Executor>(
+        &mut self,
+        current: Option<&M>,
+        fresh: bool,
+        errors: &mut ValidationErrors,
+        db: &E,
+    ) -> Result<()> {
+        self.1.__resolve(current, fresh, errors, db).await?;
+        self.0.__resolve(current, fresh, errors, db).await
+    }
     async fn __after<E: Executor>(&mut self, record: &M, skip: bool, db: &E) -> Result<()> {
         self.1.__after(record, skip, db).await?;
         self.0.__after(record, skip, db).await
@@ -509,6 +539,17 @@ pub trait Kid<M: Keyed + Writable>: Send {
     }
     #[doc(hidden)]
     fn __validate(&self, errors: &mut ValidationErrors, indexed: bool, seen: &mut Vec<(&'static str, usize)>);
+    /// Reads what the attached records need and files their failures, before the first write.
+    #[doc(hidden)]
+    fn __resolve<E: Executor>(
+        &mut self,
+        _current: Option<&M>,
+        _fresh: bool,
+        _errors: &mut ValidationErrors,
+        _db: &E,
+    ) -> impl Future<Output = Result<()>> + Send {
+        async { Ok(()) }
+    }
     #[doc(hidden)]
     fn __before<E: Executor>(
         &mut self,

@@ -336,6 +336,19 @@ fn parse_sti(list: &syn::MetaList) -> Result<StiArgs> {
     }
 }
 
+/// `dependent: ..` as an `Option<Dependent>`; any other word than `delete`, `delete_all` and
+/// `nullify` is `other`.
+fn dependent_tokens(p: &Tokens, dependent: Option<&Ident>, other: &str) -> Tokens {
+    let other = Ident::new(other, Span::call_site());
+    match dependent.map(ToString::to_string).as_deref() {
+        Some("delete") => quote!(::core::option::Option::Some(#p::Dependent::Delete)),
+        Some("delete_all") => quote!(::core::option::Option::Some(#p::Dependent::DeleteAll)),
+        Some("nullify") => quote!(::core::option::Option::Some(#p::Dependent::Nullify)),
+        Some(_) => quote!(::core::option::Option::Some(#p::Dependent::#other)),
+        None => quote!(::core::option::Option::None),
+    }
+}
+
 fn string_value(expr: &Expr) -> Result<String> {
     match expr {
         Expr::Lit(ExprLit {
@@ -469,8 +482,14 @@ struct NestedDecl {
     update_only: bool,
     index_errors: bool,
     limit: Option<Expr>,
-    /// `reject_if = path` or `reject_all_blank`.
-    reject: Option<Expr>,
+    /// `reject_if = path`, `reject_all_blank` or `reject_empty`.
+    reject: Option<NestedReject>,
+}
+
+enum NestedReject {
+    AllBlank,
+    Empty,
+    With(Expr),
 }
 
 struct RelationBody {
@@ -658,17 +677,18 @@ fn parse_relation(attr: &Attribute, kind: RelationKind) -> Result<RelationDecl> 
                         Expr::Path(path) if path.path.is_ident("allow_destroy") => nested.allow_destroy = true,
                         Expr::Path(path) if path.path.is_ident("update_only") => nested.update_only = true,
                         Expr::Path(path) if path.path.is_ident("index_errors") => nested.index_errors = true,
-                        Expr::Path(path)
-                            if path.path.is_ident("reject_all_blank") || path.path.is_ident("reject_empty") =>
-                        {
-                            nested.reject = Some(arg.clone());
+                        Expr::Path(path) if path.path.is_ident("reject_all_blank") => {
+                            nested.reject = Some(NestedReject::AllBlank);
+                        }
+                        Expr::Path(path) if path.path.is_ident("reject_empty") => {
+                            nested.reject = Some(NestedReject::Empty);
                         }
                         Expr::Assign(assign) => match &*assign.left {
                             Expr::Path(left) if left.path.is_ident("limit") => {
                                 nested.limit = Some((*assign.right).clone());
                             }
                             Expr::Path(left) if left.path.is_ident("reject_if") => {
-                                nested.reject = Some((*assign.right).clone());
+                                nested.reject = Some(NestedReject::With((*assign.right).clone()));
                             }
                             other => {
                                 return Err(Error::new(
@@ -2642,20 +2662,16 @@ impl<'a> Generator<'a> {
                 let params = quote!(<#target as #p::NestedModel>::Params);
                 let reject = match &nested.reject {
                     None => quote!(::core::option::Option::None),
-                    Some(Expr::Path(path)) if path.path.is_ident("reject_all_blank") => {
+                    Some(NestedReject::AllBlank) => {
                         quote!(::core::option::Option::Some(<#params as #p::NestedParams>::__blank as fn(&#params) -> bool))
                     }
-                    Some(Expr::Path(path)) if path.path.is_ident("reject_empty") => {
+                    Some(NestedReject::Empty) => {
                         quote!(::core::option::Option::Some(<#params as #p::NestedParams>::__empty as fn(&#params) -> bool))
                     }
-                    Some(f) => quote!(::core::option::Option::Some(#f as fn(&#params) -> bool)),
+                    Some(NestedReject::With(f)) => quote!(::core::option::Option::Some(#f as fn(&#params) -> bool)),
                 };
-                let replace = match relation.dependent.as_ref().map(ToString::to_string).as_deref() {
-                    Some("delete") => quote!(::core::option::Option::Some(#p::Dependent::Delete)),
-                    Some("delete_all") => quote!(::core::option::Option::Some(#p::Dependent::DeleteAll)),
-                    Some(_) => quote!(::core::option::Option::Some(#p::Dependent::Nullify)),
-                    None => quote!(::core::option::Option::None),
-                };
+                // A new `has_one` replaces the old: `restrict` cannot apply, the old one is set free.
+                let replace = dependent_tokens(&p, relation.dependent.as_ref(), "Nullify");
                 items.push(quote! {
                     impl #p::NestedRel for #name {
                         const REPLACE: ::core::option::Option<#p::Dependent> = #replace;
@@ -2668,13 +2684,7 @@ impl<'a> Generator<'a> {
                 });
             }
             {
-                let dependent = match relation.dependent.as_ref().map(ToString::to_string).as_deref() {
-                    Some("delete") => quote!(::core::option::Option::Some(#p::Dependent::Delete)),
-                    Some("delete_all") => quote!(::core::option::Option::Some(#p::Dependent::DeleteAll)),
-                    Some("nullify") => quote!(::core::option::Option::Some(#p::Dependent::Nullify)),
-                    Some(_) => quote!(::core::option::Option::Some(#p::Dependent::Restrict)),
-                    None => quote!(::core::option::Option::None),
-                };
+                let dependent = dependent_tokens(&p, relation.dependent.as_ref(), "Restrict");
                 let proxy = match (&relation.through, relation.kind) {
                     (Some(through), kind) if kind != RelationKind::Habtm => {
                         items.push(quote! {

@@ -21,7 +21,7 @@ fn no_blank_name(bird: &BirdParams) -> bool {
 }
 
 #[model(table = "n2f_captains", params)]
-#[has_one(ship: Ship, foreign_key = captain_id, nested(allow_destroy, reject_if = reject_all_blank))]
+#[has_one(ship: Ship, foreign_key = captain_id, nested(allow_destroy, reject_all_blank))]
 #[has_one(solo_ship: Ship, foreign_key = captain_id, nested(update_only))]
 #[has_many(birds: Bird, foreign_key = captain_id, nested(allow_destroy, limit = 2, reject_if = no_blank_name, index_errors))]
 pub struct Captain {
@@ -244,12 +244,17 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
         Some("Adventure")
     );
     assert_eq!(Ship::find(revenge.id, db).await?.captain_id, None);
-    seen.take();
+    let ships = Ship::query().count(db).await?;
     Graph::of(&other)
         .nested(Captain::ship, ShipParams::new())
         .save(db)
-        .await
-        .ok();
+        .await?;
+    // `reject_all_blank` with `_destroy` and no id builds nothing either.
+    Graph::of(&other)
+        .nested(Captain::ship, ShipParams::new().name("").destroy())
+        .save(db)
+        .await?;
+    assert_eq!(Ship::query().count(db).await?, ships);
 
     // `update_only` updates the current record whatever the id says.
     Graph::of(&other)
@@ -288,6 +293,35 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
     let teach = Captain::find(created.captain_id.unwrap(), db).await?;
     assert_eq!(teach.name.as_deref(), Some("Teach"));
     let _ = ErrorKind::Blank;
+
+    // Nothing is written when a nested entry is invalid, even inside the caller's own
+    // transaction (where `save` opens none): the owner's change is not kept.
+    let captain = Captain::new().name("Flint").create(db).await?;
+    let outcome = db
+        .transaction(async |tx| {
+            let attempt = Graph::update(captain.clone().change().name("Billy Bones"))
+                .nested(Captain::birds, BirdParams::new().name(""))
+                .save(tx)
+                .await;
+            assert!(matches!(attempt, Err(Error::Validation(_))));
+            Captain::find(captain.id, tx).await
+        })
+        .await?;
+    assert_eq!(outcome.name.as_deref(), Some("Flint"));
+    assert_eq!(Captain::find(captain.id, db).await?.name.as_deref(), Some("Flint"));
+
+    // `validate()` reports the owner and the new nested records together; an update by id
+    // is read at `save`.
+    let errors = Graph::create(Captain::new().name(""))
+        .nested(
+            Captain::birds,
+            vec![BirdParams::new().name("ok"), BirdParams::new().name("")],
+        )
+        .validate()
+        .unwrap_err();
+    assert_eq!(errors.on(Captain::name).count(), 1);
+    assert_eq!(errors.on_assoc_at(Captain::birds, 1, Bird::name).count(), 1);
+    assert_eq!(errors.on_assoc_at(Captain::birds, 0, Bird::name).count(), 0);
     Ok(())
 }
 

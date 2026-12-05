@@ -79,6 +79,7 @@ Numbered decisions with rationale. Seeded from PLAN.md §0 and §0A; every API c
 | D122 | Unit W2: singular association writers. `reload` on `HasOneOf`/`BelongsToOf`/`ThroughOneOf`, `BelongsToOf::build`, `Record::reattach` / `reattach_ids` for habtm; 11 rows ported, 50 recorded gaps. | The has_one/belongs_to/through writers of D111 were already in place; what remained were reads, a build and the habtm list assignment. |
 | D115 | C1 collection operations: Loaded<R> value, proxy reads (count/exists/contains/ids/first_or_create/delete_all(how)), Query::find_each/find_in_batches; in-memory/unsaved/identity rows na(R17)/na(R09); see ## D115 |
 | D124 | Unit N2: typed nested attributes (`nested(..)` relation option, generated `<Model>Params`, `Graph::nested`, `Error::NestedNotFound` / `TooManyRecords`); 68 nested_attributes rows ported, rest re-triaged | see ## D124 |
+| D147 | N2 review fixes: nested records are resolved and validated before the first write (a `Kid::__resolve` phase), `Graph::validate` reports owner and new nested records together; serde stays always on for chrono, uuid and rust_decimal | see D147 |
 
 | D118 | Unit R1: `Query::merge`, `merge_joined`, `merge_none`, `rewhere`, `only`, structural `and`/`or`; later equality on a column replaces earlier conditions on it | see ## D118 |
 
@@ -992,3 +993,15 @@ Per change:
 8. `Db::close()` already existed (closes the pool and the replica's pool, waits for borrowed connections). Added a test (a later call fails with `PoolClosed`, size 0) and the guide note.
 
 Tests before and after (`scripts/orm/cargo.sh`): `loco-orm` all targets 289 pass / 4 ignored, then 297 pass (the 8 new) / 4 ignored; conformance `persistence`, `associations` and `querying` (which holds `relation`), `--test-threads=1`: 1388 pass on SQLite and 1388 on Postgres, before and after, none failing. No conformance row observed the WAL/NORMAL defaults: the harness uses in-memory SQLite and Postgres. The visible effects of the defaults are the `-wal` / `-shm` files beside a file database and WAL semantics for other readers. No conformance row inserts 1,000 or more rows in one `insert_all`, so none runs through `COPY`; only `d145_driver.rs` does. `loco-orm-bench` already supported Postgres; the report text now names the SQLite settings per contender and `ORM_BENCH_ROW_BUFFER` overrides the row buffer.
+
+## D147 — N2 review fixes: validate before writing; serde always on
+
+Coordinator review of N2 (D124). Rulings:
+
+1. **Nothing is written before every failure is known.** `Graph::save` used to validate a nested entry in `Kid::__after`, after the owner's row was written; inside a caller's own transaction (where `save` opens none) the owner's change survived the failure. `save` now runs one phase, inside the graph's transaction on a pool: the owner's rules and the attached records' own (`__validate`), then `Kid::__resolve` for every kid (the reads nested entries need: the owner's rows by id, the `has_one` / `belongs_to` current record; unknown ids and a `has_*` owner without its link key fail here), and only then `__before`, the root write and `__after`. The failures are merged into one `Error::Validation`. No savepoint is added. A write by query (`Target::Query`, no record yet) cannot resolve early and still resolves in `__after`. Test: `n2_features`, the owner row is unchanged after a failed `save(&tx)`.
+2. **`Graph::validate()` sees new nested records.** An entry with no `id`, not rejected, on a relation that is not `update_only` is validated with `validate_new` in `__validate`, so `validate()` reports the owner and the new records together (`rel[i].col` with `index_errors`). Updates by id, `update_only` and unknown ids need the read and stay in `save` (the gap `nested-validate` is now only those).
+3. `nested` on a `has_one` that is replaced uses the same `dependent` mapping as the relation itself (`dependent_tokens`); `restrict` cannot apply to a replaced record and means `nullify` there.
+4. `reject_all_blank` and `reject_empty` are bare flags only; `reject_if = reject_all_blank` is a user function of that name, no longer replaced silently.
+5. Hidden costs: the loaded record is no longer cloned per entry in `resolve_one`, and `rejected` runs once per entry.
+6. A `has_*` owner whose link key is `None` at `save` is an `Error::Configuration`, not entries dropped silently.
+7. **Serde is always on for `chrono`, `uuid` and `rust_decimal`** in `loco-orm`: nested attributes deserialize these column types, so a feature flag would only move the failure to the user's build. 

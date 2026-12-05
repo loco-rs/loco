@@ -138,7 +138,11 @@ async fn nested_attributes__test_should_disable_allow_destroy_by_default() {
     let tx = cx.tx().await;
     let (pirate, ship_) = pirate_with_ship(&tx).await;
     let params = ship(format!(r#"{{"_destroy": true, "id": {}}}"#, ship_.id.get()));
-    Graph::of(&pirate).nested(Pirate::ship_plain, params).save(&tx).await.ok();
+    Graph::of(&pirate)
+        .nested(Pirate::ship_plain, params)
+        .save(&tx)
+        .await
+        .unwrap();
     check("L88", &Ship::find(ship_.id, &tx).await.unwrap());
 }
 

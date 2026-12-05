@@ -249,6 +249,9 @@ enum Op<T> {
     Destroy(T),
 }
 
+/// Operations by entry position, and the `has_one` record a new one replaces.
+type Prepared<T> = (Vec<(usize, Op<T>)>, Option<T>);
+
 /// The nested attributes of one relation, attached to a graph.
 pub struct Nested<R: NestedRel>
 where
@@ -257,6 +260,8 @@ where
     entries: Vec<<R::Target as NestedModel>::Params>,
     /// A `belongs_to` target queued for destruction after the owner is written.
     doomed: Option<R::Target>,
+    /// The operations the entries turned into, read before anything is written.
+    prepared: Option<Prepared<R::Target>>,
     _relation: PhantomData<fn() -> R>,
 }
 
@@ -272,6 +277,7 @@ impl<M: Keyed + Writable, K> Graph<M, K> {
         self.__push(Nested {
             entries: params.into_entries(),
             doomed: None,
+            prepared: None,
             _relation: PhantomData,
         })
     }
@@ -344,7 +350,8 @@ where
         let mut loaded: Option<Option<R::Target>> = None;
         for (index, params) in self.entries.iter().enumerate() {
             let id = params.__id().filter(|b| !bind_blank(b));
-            let needs = R::UPDATE_ONLY || id.is_some() || !Self::rejected(params);
+            let rejected = Self::rejected(params);
+            let needs = R::UPDATE_ONLY || id.is_some() || !rejected;
             if needs && loaded.is_none() {
                 loaded = Some(match current() {
                     Some(mut ast) => {
@@ -354,32 +361,35 @@ where
                     None => None,
                 });
             }
-            let existing = if needs { loaded.clone().flatten() } else { None };
-            let matching = existing.clone().filter(|record| {
+            let existing = if needs { loaded.as_ref().and_then(Option::as_ref) } else { None };
+            let matching = existing.filter(|record| {
                 R::UPDATE_ONLY || id.as_ref().is_some_and(|id| &record.key().to_bind() == id)
             });
             if let (true, Some(record)) = (R::UPDATE_ONLY || id.is_some(), matching) {
                 if Self::will_destroy(params) {
-                    ops.push((index, Op::Destroy(record)));
+                    ops.push((index, Op::Destroy(record.clone())));
                 } else if !self.ignored(params) {
-                    ops.push((index, Op::Update(record, params.__values())));
+                    ops.push((index, Op::Update(record.clone(), params.__values())));
                 }
             } else if let Some(id) = id {
                 return Err(Self::not_found(owner_key, &id));
-            } else if !Self::rejected(params) {
+            } else if !rejected {
                 ops.push((index, Op::Create(params.__values())));
-                replaced = existing;
+                replaced = existing.cloned();
             }
         }
         Ok((ops, replaced))
     }
 
     /// The failures of every operation, filed on the owner.
-    fn validate_ops(&self, ops: &[(usize, Op<R::Target>)]) -> ValidationErrors {
-        let mut errors = ValidationErrors::new();
+    ///
+    /// Creates are validated by `Graph::validate` already (when they need no read, see
+    /// `__validate`); `creates` is true for the ones that were not.
+    fn validate_ops(&self, ops: &[(usize, Op<R::Target>)], creates: bool, errors: &mut ValidationErrors) {
         for (index, op) in ops {
             let own = match op {
-                Op::Create(values) => validate_new::<R::Target>(values),
+                Op::Create(values) if creates => validate_new::<R::Target>(values),
+                Op::Create(_) => continue,
                 Op::Update(record, values) => {
                     let mut changes = super::Changes::<R::Target, super::OneRow>::for_record(record.clone());
                     for (column, bind) in values {
@@ -394,7 +404,78 @@ where
                 errors.nest(R::NAME, at, &own);
             }
         }
-        errors
+    }
+
+    /// The operations of a `has_one` / `has_many` relation of the owner stored under `key`
+    /// (`None`: the owner is new, so nothing is stored yet).
+    async fn resolve_has<E: Executor>(
+        &self,
+        key: Option<&R::Key>,
+        owner_key: &str,
+        db: &E,
+    ) -> Result<Prepared<R::Target>> {
+        if R::KIND != "has_many" {
+            let base = || key.map(|key| related_query::<R>(key).into_ast());
+            return self.resolve_one(owner_key, base, db).await;
+        }
+        let ids: Vec<Bind> = self
+            .entries
+            .iter()
+            .filter_map(|p| p.__id())
+            .filter(|b| !bind_blank(b))
+            .collect();
+        let existing = match key {
+            Some(key) => Self::among(related_query::<R>(key).into_ast(), &ids, db).await?,
+            None => Vec::new(),
+        };
+        let mut ops = Vec::new();
+        for (index, params) in self.entries.iter().enumerate() {
+            let id = params.__id().filter(|b| !bind_blank(b));
+            match id {
+                None if !Self::rejected(params) => ops.push((index, Op::Create(params.__values()))),
+                None => {}
+                Some(id) => match existing.iter().find(|r| r.key().to_bind() == id) {
+                    Some(found) if Self::will_destroy(params) => ops.push((index, Op::Destroy(found.clone()))),
+                    Some(found) => {
+                        if !self.ignored(params) {
+                            ops.push((index, Op::Update(found.clone(), params.__values())));
+                        }
+                    }
+                    None => return Err(Self::not_found(owner_key, &id)),
+                },
+            }
+        }
+        // A record named twice is one record: a destroy wins over its updates.
+        let doomed: Vec<Bind> = ops
+            .iter()
+            .filter_map(|(_, op)| match op {
+                Op::Destroy(r) => Some(r.key().to_bind()),
+                _ => None,
+            })
+            .collect();
+        ops.retain(|(_, op)| !matches!(op, Op::Update(r, _) if doomed.contains(&r.key().to_bind())));
+        Ok((ops, None))
+    }
+
+    /// The `belongs_to` target of the stored owner, if it has one.
+    async fn resolve_parent<E: Executor>(
+        &self,
+        owner_key: &str,
+        current: Option<&R::Source>,
+        db: &E,
+    ) -> Result<Prepared<R::Target>> {
+        let fk = current.and_then(|record| R::source_key(record));
+        let parent_ast = || {
+            fk.as_ref().map(|key| {
+                let mut ast = crate::query::Query::<R::Target>::new().into_ast();
+                ast.and_filter(Node::column(<R::Target as Model>::TABLE, <R::Target as Keyed>::KEY_COLUMN).binary(
+                    crate::ast::BinOp::Eq,
+                    Node::Bind(key.to_bind()),
+                ));
+                ast
+            })
+        };
+        self.resolve_one(owner_key, parent_ast, db).await
     }
 
     async fn write_has<E: Executor>(
@@ -441,7 +522,55 @@ where
         self.check_limit()
     }
 
-    fn __validate(&self, _: &mut ValidationErrors, _: bool, _: &mut Vec<(&'static str, usize)>) {}
+    /// The entries that become a new record without a read are validated with the owner, so
+    /// `validate()` reports both. An update, a `update_only` relation and a unknown id wait for
+    /// `__resolve`.
+    fn __validate(&self, errors: &mut ValidationErrors, _: bool, _: &mut Vec<(&'static str, usize)>) {
+        if R::UPDATE_ONLY {
+            return;
+        }
+        for (index, params) in self.entries.iter().enumerate() {
+            let blank_id = params.__id().is_none_or(|b| bind_blank(&b));
+            if !blank_id || Self::rejected(params) {
+                continue;
+            }
+            if let Err(own) = validate_new::<R::Target>(&params.__values()) {
+                let at = (R::INDEX_ERRORS && R::KIND == "has_many").then_some(index);
+                errors.nest(R::NAME, at, &own);
+            }
+        }
+    }
+
+    async fn __resolve<E: Executor>(
+        &mut self,
+        current: Option<&M>,
+        fresh: bool,
+        errors: &mut ValidationErrors,
+        db: &E,
+    ) -> Result<()> {
+        let prepared = if R::KIND == "belongs_to" {
+            self.resolve_parent(&current.map(|r| bind_text(&r.key().to_bind())).unwrap_or_default(), current, db).await?
+        } else if let Some(record) = current {
+            let Some(key) = R::source_key(record) else {
+                return Err(Error::Configuration(format!(
+                    "cannot save nested `{}` attributes: `{}` has no value for the key `{}` links to",
+                    R::NAME,
+                    <M as Model>::NAME,
+                    R::NAME
+                )));
+            };
+            let owner_key = bind_text(&record.key().to_bind());
+            self.resolve_has(Some(&key), &owner_key, db).await?
+        } else if fresh {
+            self.resolve_has(None, "", db).await?
+        } else {
+            // A write by query: the record is known only once written (`__after`).
+            return Ok(());
+        };
+        self.validate_ops(&prepared.0, R::UPDATE_ONLY, errors);
+        self.prepared = Some(prepared);
+        Ok(())
+    }
 
     async fn __before<E: Executor>(
         &mut self,
@@ -454,23 +583,18 @@ where
             return Ok(());
         }
         let hop = one_hop::<R>();
-        let owner_key = current.map(|r| bind_text(&r.key().to_bind())).unwrap_or_default();
-        let fk = current.and_then(|record| R::source_key(record));
-        let parent_ast = || {
-            fk.as_ref().map(|key| {
-                let mut ast = crate::query::Query::<R::Target>::new().into_ast();
-                ast.and_filter(Node::column(<R::Target as Model>::TABLE, <R::Target as Keyed>::KEY_COLUMN).binary(
-                    crate::ast::BinOp::Eq,
-                    Node::Bind(key.to_bind()),
-                ));
-                ast
-            })
+        let (ops, _) = match self.prepared.take() {
+            Some(prepared) => prepared,
+            None => {
+                let prepared = self.resolve_parent(&current.map(|r| bind_text(&r.key().to_bind())).unwrap_or_default(), current, db).await?;
+                let mut errors = ValidationErrors::new();
+                self.validate_ops(&prepared.0, true, &mut errors);
+                if !skip && !errors.is_empty() {
+                    return Err(Error::Validation(errors));
+                }
+                prepared
+            }
         };
-        let (ops, _) = self.resolve_one(&owner_key, parent_ast, db).await?;
-        let errors = self.validate_ops(&ops);
-        if !skip && !errors.is_empty() {
-            return Err(Error::Validation(errors));
-        }
         for (_, op) in ops {
             match op {
                 Op::Create(mut vals) => {
@@ -501,54 +625,28 @@ where
             return Ok(());
         }
         let Some(key) = R::source_key(record) else {
-            return Ok(());
+            return Err(Error::Configuration(format!(
+                "cannot save nested `{}` attributes: `{}` has no value for the key `{}` links to",
+                R::NAME,
+                <M as Model>::NAME,
+                R::NAME
+            )));
         };
-        let owner_key = bind_text(&record.key().to_bind());
         let hop = one_hop::<R>();
         let inject = link_values::<R>(&hop, &key);
-        let (ops, replaced) = if R::KIND == "has_many" {
-            let ids: Vec<Bind> = self
-                .entries
-                .iter()
-                .filter_map(|p| p.__id())
-                .filter(|b| !bind_blank(b))
-                .collect();
-            let existing = Self::among(related_query::<R>(&key).into_ast(), &ids, db).await?;
-            let mut ops = Vec::new();
-            for (index, params) in self.entries.iter().enumerate() {
-                let id = params.__id().filter(|b| !bind_blank(b));
-                match id {
-                    None if !Self::rejected(params) => ops.push((index, Op::Create(params.__values()))),
-                    None => {}
-                    Some(id) => match existing.iter().find(|r| r.key().to_bind() == id) {
-                        Some(found) if Self::will_destroy(params) => ops.push((index, Op::Destroy(found.clone()))),
-                        Some(found) => {
-                            if !self.ignored(params) {
-                                ops.push((index, Op::Update(found.clone(), params.__values())));
-                            }
-                        }
-                        None => return Err(Self::not_found(&owner_key, &id)),
-                    },
+        let (ops, replaced) = match self.prepared.take() {
+            Some(prepared) => prepared,
+            None => {
+                let owner_key = bind_text(&record.key().to_bind());
+                let prepared = self.resolve_has(Some(&key), &owner_key, db).await?;
+                let mut errors = ValidationErrors::new();
+                self.validate_ops(&prepared.0, true, &mut errors);
+                if !skip && !errors.is_empty() {
+                    return Err(Error::Validation(errors));
                 }
+                prepared
             }
-            // A record named twice is one record: a destroy wins over its updates.
-            let doomed: Vec<Bind> = ops
-                .iter()
-                .filter_map(|(_, op)| match op {
-                    Op::Destroy(r) => Some(r.key().to_bind()),
-                    _ => None,
-                })
-                .collect();
-            ops.retain(|(_, op)| !matches!(op, Op::Update(r, _) if doomed.contains(&r.key().to_bind())));
-            (ops, None)
-        } else {
-            let base = || Some(related_query::<R>(&key).into_ast());
-            self.resolve_one(&owner_key, base, db).await?
         };
-        let errors = self.validate_ops(&ops);
-        if !skip && !errors.is_empty() {
-            return Err(Error::Validation(errors));
-        }
         if let Some(old) = replaced {
             // A new `has_one` replaces the current one: it is deleted or set free.
             match R::REPLACE {
@@ -562,4 +660,3 @@ where
         self.write_has(ops, &inject, skip, db).await
     }
 }
-

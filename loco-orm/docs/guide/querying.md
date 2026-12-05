@@ -2385,7 +2385,7 @@ relation is declared, and put `params` on the target so `#[model]` writes `<Mode
 ```rust,ignore
 #[model(table = "captains", params)]
 #[has_many(birds: Bird, foreign_key = captain_id,
-           nested(allow_destroy, limit = 10, reject_if = reject_all_blank, index_errors))]
+           nested(allow_destroy, limit = 10, reject_all_blank, index_errors))]
 #[has_one(ship: Ship, foreign_key = captain_id, nested(update_only))]
 pub struct Captain { pub id: Id<Captain>, pub name: Option<String> }
 
@@ -2424,6 +2424,9 @@ The rules are Rails' (`assign_nested_attributes_for_*`):
   Rails' `:all_blank` and `proc(&:empty?)`;
 - `nested` turns `autosave` on; the records are validated first and the failures are filed on the
   owner as `birds.name` (`birds[1].name` with `index_errors`, the position in the params).
+  Nothing is written when any of them fails, also inside your own transaction (D147);
+  `Graph::validate()` reports the owner and the new records together, an update by id is read
+  at `save`;
 
 Not provided: nested attributes on `has_and_belongs_to_many` (H1), nested attributes of nested
 attributes (`parts_attributes: [{trinkets_attributes: ..}]`), a `limit` that is a method or a
