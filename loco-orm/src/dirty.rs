@@ -45,6 +45,13 @@ impl<M: Model> ColumnRef<M> {
         }
     }
 
+    /// The column's name in the database, for reports and logs. A column is chosen with its
+    /// typed constant ([`is`](Self::is)), never with this text.
+    #[must_use]
+    pub const fn name(&self) -> &'static str {
+        self.name
+    }
+
     /// Whether this is the column `C`.
     #[must_use]
     pub fn is<C: Column<Model = M>>(&self, _column: C) -> bool {

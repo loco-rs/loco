@@ -116,6 +116,35 @@ where
     insert_given::<M, E>(given, db).await
 }
 
+/// [`insert`], and what the insert changed (Rails `saved_changes` after `create`): the
+/// columns the row was given, its key and its managed timestamps, from NULL to the stored
+/// value. A column the database defaulted and the row did not set is not a change.
+#[doc(hidden)]
+pub async fn insert_saved<M, E>(given: Vec<(&'static str, Bind)>, db: &E) -> Result<Saved<M>>
+where
+    M: Model,
+    E: Executor + Suits<M::Write>,
+{
+    let names: Vec<&'static str> = given.iter().map(|(name, _)| *name).collect();
+    let stored = insert::<M, E>(given, db).await?;
+    let nulls: Vec<Bind> = M::COLUMNS.iter().map(|c| Bind::Null(c.logical)).collect();
+    let now = stored.__binds();
+    let changes = crate::dirty::diff::<M>(
+        &nulls,
+        M::COLUMNS
+            .iter()
+            .zip(now)
+            .filter(|(c, _)| {
+                c.primary_key
+                    || names.contains(&c.name)
+                    || M::CREATED_AT.contains(&c.name)
+                    || M::UPDATED_AT.contains(&c.name)
+            })
+            .map(|(c, bind)| (c.name, Some(bind))),
+    );
+    Ok(Saved::new(stored, changes))
+}
+
 /// [`insert`] without the default scope's values: the caller has settled every column
 /// (`Query::create`, whose own filter already holds the scope).
 pub(crate) async fn insert_given<M, E>(given: Vec<(&'static str, Bind)>, db: &E) -> Result<M>

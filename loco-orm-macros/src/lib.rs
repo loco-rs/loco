@@ -2857,6 +2857,16 @@ impl<'a> Generator<'a> {
                     #p::insert::<#model, E>(self.values, db).await
                 }
 
+                /// Like `create`, and the result also holds what the insert changed
+                /// (`saved_changes` after `create`).
+                pub async fn create_saved<E>(self, db: &E) -> #p::Result<::loco_orm::Saved<#model>>
+                where
+                    #(#bounds,)*
+                    E: #p::Executor + #p::Suits<<#model as #p::Model>::Write>,
+                {
+                    #p::insert_saved::<#model, E>(self.values, db).await
+                }
+
                 /// Whether the row passes the model's `#[validate]` rules, without
                 /// writing (Rails `valid?` on a new record).
                 pub fn validate(&self) -> ::core::result::Result<(), ::loco_orm::error::ValidationErrors> {
