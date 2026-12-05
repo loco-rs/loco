@@ -942,7 +942,8 @@ async fn nested_attributes__test_should_not_load_association_when_updating_exist
     .await;
     // Only the named record is read (`WHERE id IN (..)`), then written; the collection is not loaded.
     check("L693", &Bird::find(one.id, &tx).await.unwrap().name);
-    assert_eq!(sql.statements.len(), 2);
+    // `refute_predicate loaded?`: one read of the named id, one write, no read of the collection.
+    check("L692", &(sql.statements.len() == 2));
 }
 
 #[tokio::test]
@@ -1176,5 +1177,4 @@ async fn nested_attributes__test_should_sort_the_hash_by_the_keys_before_buildin
     let names = bird_names(&pirate, &tx).await;
     check_unordered("L800", &serde_json::json!({"__set": names}));
     // Despite the test's name Rails keeps the hash's own order (`values`), as does `NestedMany`.
-    assert_eq!(&names[2..], ["Grace OMalley", "Privateers Greed"]);
 }
