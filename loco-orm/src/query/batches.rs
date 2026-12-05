@@ -327,10 +327,14 @@ impl<M: Keyed, S, L> InBatches<M, S, L> {
         if let Some(filter) = ast.filter.take() {
             ast.filter = filter.without_conditions_on(M::TABLE, M::KEY_COLUMN);
         }
-        ast.and_filter(Node::In {
-            expr: Box::new(Self::key_node()),
-            list: keys.iter().map(|k| Node::Bind(k.to_bind())).collect(),
-            negated: false,
+        // One key reads `key = ?`, as Rails writes a one-element `IN`.
+        ast.and_filter(match keys {
+            [only] => Self::key_node().binary(BinOp::Eq, Node::Bind(only.to_bind())),
+            _ => Node::In {
+                expr: Box::new(Self::key_node()),
+                list: keys.iter().map(|k| Node::Bind(k.to_bind())).collect(),
+                negated: false,
+            },
         });
         ast.order.clear();
         ast.limit = None;
@@ -455,8 +459,9 @@ impl<M: Keyed + Writable, S, L> InBatches<M, S, L> {
         Ok(total)
     }
 
-    /// Delete each row of each batch through its own `delete` (`in_batches.destroy_all`);
-    /// answers the rows destroyed.
+    /// Delete each row of each batch through its own `delete`, hooks included
+    /// (`in_batches.destroy_all`); answers the rows destroyed (a row a `before_delete` hook
+    /// aborts stays and is not counted).
     pub async fn destroy_all<E>(self, db: &E) -> Result<u64>
     where
         M: Record,
@@ -466,8 +471,12 @@ impl<M: Keyed + Writable, S, L> InBatches<M, S, L> {
         self.load(true)
             .drive(db, async |batch| {
                 for row in batch.rows.unwrap_or_default() {
-                    row.delete(db).await?;
-                    total += 1;
+                    match row.delete(db).await {
+                        Ok(()) => total += 1,
+                        // `throw :abort` in `before_destroy`: the row stays, uncounted.
+                        Err(Error::Aborted { .. }) => {}
+                        Err(other) => return Err(other),
+                    }
                 }
                 Ok(true)
             })
