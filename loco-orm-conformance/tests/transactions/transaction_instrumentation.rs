@@ -483,7 +483,7 @@ async fn transaction_instrumentation__test_transaction_instrumentation_on_failed
             Ok(())
         })
         .await;
-    assert!(committed.is_err());
+    committed.is_err().then_some(()).expect("the COMMIT must fail");
     let notified = events(&log).iter().any(|e| {
         matches!(e, Ev::Finished { outcome: Out::Incomplete, .. })
     });
