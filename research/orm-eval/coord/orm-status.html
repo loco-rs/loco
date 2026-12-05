@@ -68,12 +68,12 @@ ol.next li{margin-bottom:8px}
   <div class="wrap">
     <div class="top">
       <div>
-        <h1>Associations are now the main front: thirteen units are building them in parallel</h1>
-        <p class="lede">The Rust ORM now passes 1,223 of Rails' ActiveRecord behaviour tests on SQLite and 1,238 on Postgres, up from 787 and 804 at verify 33. Every passing test is checked against Rails' own recorded results, and none of them pass when those recordings are corrupted.</p>
+        <h1>Half of ActiveRecord’s behaviour tests now pass, and Loco itself runs on the new ORM</h1>
+        <p class="lede">The Rust ORM now passes 1,699 of Rails' ActiveRecord behaviour tests on SQLite and 1,743 on Postgres, up from 1,223 and 1,238 at verify 35. Two example Loco apps (the SaaS starter and a blog) now run on it. Every passing test is checked against Rails' own recorded results, and none of them pass when those recordings are corrupted.</p>
       </div>
       <div>
-        <div class="key"><b>~31%</b><span>of the whole project done (estimate: Rails tests passing are 44%; the Loco switch-over and maturity rounds have not started). Eight more units are in review.</span></div>
-        <p class="asof">As of 5 December 2026. Verify 35 (thirteen units merged) passed every tier. Verify 34 hung on a test-harness bug, since fixed (D132). Branch claude/zen-cerf-rrf4oa.</p>
+        <div class="key"><b>~37%</b><span>of the whole project done (estimate: Rails tests passing are 51%; the Loco switch-over has started; the maturity rounds have not). One more unit is in review.</span></div>
+        <p class="asof">As of 5 December 2026. Verify 36 (eight units merged, each read by an Opus reviewer first) passed every tier. Branch claude/zen-cerf-rrf4oa.</p>
       </div>
     </div>
     <div class="route" aria-label="Phase route"><div class="stops" id="stops"></div></div>
@@ -84,7 +84,7 @@ ol.next li{margin-bottom:8px}
   <div class="wrap cols">
     <div>
       <h2>ActiveRecord tests passing, by verify</h2>
-      <p class="lede" style="font-size:15px">KPI 2: Rails behaviour tests ported and passing. Target is ≥98% of about 2,300 per database.</p>
+      <p class="lede" style="font-size:15px">KPI 2: Rails behaviour tests ported and passing. Target is ≥98% of about 3,400 per database.</p>
       <div class="chart" id="chart"></div>
       <div class="legend"><span><i style="background:var(--now)"></i>SQLite</span><span><i style="background:var(--go)"></i>Postgres</span></div>
     </div>
@@ -98,17 +98,17 @@ ol.next li{margin-bottom:8px}
 <section class="band soft">
   <div class="wrap cols">
     <div>
-      <h2>KPIs at verify 35</h2>
+      <h2>KPIs at verify 36</h2>
       <div class="scroll"><table><thead><tr><th>#</th><th>KPI</th><th>Now</th><th></th></tr></thead><tbody id="kpis"></tbody></table></div>
     </div>
     <div>
       <h2>What happens next</h2>
       <ol class="next">
-        <li>Shorten verify (hours today on one 4-CPU machine) by splitting it across cloud sessions.</li>
-        <li>Merge batch 5 and 6 as their checks go green: S2 schema reflection, N2 nested attributes, T3 inheritance ports, A3 autosave and callbacks, C2 collection writes, X1 schema dump, L1 batches and async load, Z1 deprecations and scoping.</li>
-        <li>Fix the Postgres id-sequence recording gap (two has_one tests) in the Rails recorder.</li>
+        <li>Merge C2b (collection writes; one way to write many-to-many links, D146).</li>
+        <li>Cut build and verify time: a build-speed unit (debug info, linker, shared cache, fewer test binaries) and a throwaway Forge timing trial.</li>
+        <li>Batch 7: our own SQL writer replacing sea-query (D142), API audit fixes, and ORM fixes from the two example apps’ friction logs.</li>
       </ol>
-      <p class="asof" style="margin-top:14px">Work now fans out to about ten Sonnet cloud sessions on their own machines and branches (D117), merged here; Sonnet floor 70% of output tokens. Lint and formatting are deferred until late (D94).</p>
+      <p class="asof" style="margin-top:14px">Work now fans out to about ten Sonnet cloud sessions on their own machines and branches (D117), merged here; Sonnet floor 70% of output tokens. Every unit is read by an Opus reviewer before merge (D135).</p>
     </div>
   </div>
 </section>
@@ -136,38 +136,38 @@ ol.next li{margin-bottom:8px}
     ["W2","Saving, updating, deleting","now"],
     ["W3","Associations and preloading","now"],
     ["W5","Querying breadth","now"],
-    ["W6 / G4","Loco switches over; Sea-ORM removed"],
+    ["W6 / G4","Loco switches over; Sea-ORM removed","now"],
     ["G-M, G5","Maturity rounds, then all KPIs"]
   ];
   document.getElementById("stops").innerHTML=stops.map(s=>`<div class="stop ${s[2]||""}"><i></i><b>${s[0]}</b><span>${s[1]}</span></div>`).join("");
 
-  const hist=[[16,258,277],[17,274,302],[18,350,368],[20,400,419],[21,443,460],[22,464,481],[23,508,525],[24,532,549],[25,581,null],[27,582,599],[29,614,629],[30,673,688],[31,692,707],[32,703,718],[33,787,804],[35,1223,1238]];
-  const W=560,H=240,pl=40,pr=12,pt=12,pb=28,maxY=1250;
-  const x=v=>pl+(v-16)/(35-16)*(W-pl-pr), y=v=>pt+(1-v/maxY)*(H-pt-pb);
-  let g=`<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="KPI 2 passing tests per verify, rising from 258 at verify 16 to 1,223 SQLite and 1,238 Postgres at verify 35">`;
-  for(const t of [0,250,500,750,1000,1250]) g+=`<line x1="${pl}" x2="${W-pr}" y1="${y(t)}" y2="${y(t)}" stroke="var(--rule)"/><text x="${pl-6}" y="${y(t)+4}" text-anchor="end">${t}</text>`;
-  for(const v of [16,19,22,25,28,31,35]) g+=`<text x="${x(v)}" y="${H-8}" text-anchor="middle">v${v}</text>`;
+  const hist=[[16,258,277],[17,274,302],[18,350,368],[20,400,419],[21,443,460],[22,464,481],[23,508,525],[24,532,549],[25,581,null],[27,582,599],[29,614,629],[30,673,688],[31,692,707],[32,703,718],[33,787,804],[35,1223,1238],[36,1699,1743]];
+  const W=560,H=240,pl=40,pr=12,pt=12,pb=28,maxY=2000;
+  const x=v=>pl+(v-16)/(36-16)*(W-pl-pr), y=v=>pt+(1-v/maxY)*(H-pt-pb);
+  let g=`<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="KPI 2 passing tests per verify, rising from 258 at verify 16 to 1,699 SQLite and 1,743 Postgres at verify 36">`;
+  for(const t of [0,500,1000,1500,2000]) g+=`<line x1="${pl}" x2="${W-pr}" y1="${y(t)}" y2="${y(t)}" stroke="var(--rule)"/><text x="${pl-6}" y="${y(t)+4}" text-anchor="end">${t}</text>`;
+  for(const v of [16,20,24,28,32,36]) g+=`<text x="${x(v)}" y="${H-8}" text-anchor="middle">v${v}</text>`;
   const line=(i,c)=>`<polyline fill="none" stroke="${c}" stroke-width="2.5" points="${hist.filter(h=>h[i]!=null).map(h=>x(h[0])+","+y(h[i])).join(" ")}"/>`;
   g+=line(1,"var(--now)")+line(2,"var(--go)");
-  g+=`<text x="${x(35)-4}" y="${y(1238)-8}" text-anchor="end" style="fill:var(--ink);font-weight:700">1,238 / 1,223</text></svg>`;
+  g+=`<text x="${x(36)-4}" y="${y(1743)-8}" text-anchor="end" style="fill:var(--ink);font-weight:700">1,743 / 1,699</text></svg>`;
   document.getElementById("chart").innerHTML=g;
 
   const areas=[
     ["Arel (SQL building)","Near done","146/158 SQLite, 153/162 Postgres",93],
-    ["Migrations","Ported","~340 tests pass on both databases; included in KPI 2",90],
-    ["Persistence and transactions","In progress","Plus dirty tracking, create_with, autosave graphs, single-table inheritance",70],
-    ["Querying (finders, calculations, relations)","In progress","Plus relation merge, query cache, default scope and unscope",50],
-    ["Associations","In progress","Plus association scopes, collection operations, singular writers; nested attributes and collection writes in review",15],
-    ["Loco switch-over (W6)","Not started","Replace Sea-ORM in Loco itself",0],
+    ["Migrations","Ported","Plus schema dump, db tasks and schema reflection; 454 / 494 pass",92],
+    ["Persistence and transactions","In progress","Plus nested attributes, callbacks, autosave atomic inside transactions, single-table inheritance",78],
+    ["Querying (finders, calculations, relations)","In progress","Plus batches, async load, strict loading, deprecations; 407 / 408 pass",62],
+    ["Associations","In progress","557 / 554 pass; collection writes and many-to-many in review (C2b)",35],
+    ["Loco switch-over (W6)","In progress","orm feature seam merged; SaaS starter and blog apps run on loco-orm; generators next",25],
     ["Maturity rounds (G-M, G5)","Not started","Test apps, random queries, faults",0]
   ];
   document.getElementById("areas").innerHTML=areas.map(a=>`<tr><td><b>${a[0]}</b><div style="font-size:14px;color:var(--mute)">${a[2]}</div></td><td style="white-space:nowrap">${a[1]}</td><td><div class="bar"><div style="width:${a[3]}%"></div></div></td></tr>`).join("");
 
   const kpis=[
     [1,"SQL matches Arel","SQLite 92.4%, Postgres 94.4%","not"],
-    [2,"Behaviour matches ActiveRecord","SQLite 1,223/2,786 (43.9%), Postgres 1,238/2,822 (43.9%)","not"],
+    [2,"Behaviour matches ActiveRecord","SQLite 1,699/3,359 (50.6%), Postgres 1,743/3,398 (51.3%)","not"],
     [3,"“Not applicable” is honest","7/167 disagree (4.2%), target ≤5%","met"],
-    [4,"No hollow tests","0 of 1,904 pass on corrupted recordings","met"],
+    [4,"No hollow tests","0 of 2,492 pass on corrupted recordings","met"],
     [5,"Mistakes are compile errors","137/137 rejected","met"],
     [10,"Stable and ratcheted","Ratchet ok: baseline set at verify 31, every guard change has a decision","met"],
     ["6–9, 11–16","Ruby idioms, guide, mutation, newcomer, end state, maturity","Measured at later gates","nm"]
@@ -176,6 +176,11 @@ ol.next li{margin-bottom:8px}
   document.getElementById("kpis").innerHTML=kpis.map(k=>`<tr><td class="n">${k[0]}</td><td>${k[1]}<div style="font-size:14px;color:var(--mute)">${k[2]}</div></td><td></td><td><span class="st ${k[3]}">${lab[k[3]]}</span></td></tr>`).join("");
 
   const units=[
+    ["W6-A — Loco seam","An <code>orm</code> feature: Loco boots, migrates, serves and tests on loco-orm; Page→Pager, auth extractors, <code>ctx.clock</code> drives timestamps.","merged"],
+    ["W6-B, W6-C — example apps","examples/orm_saas (starter, 31 tests, 15/16 snapshots identical) and examples/orm_blog (29 tests, both databases) with a friction log for the API audit.","merged"],
+    ["X1, S2 — schema","Schema dump as migration source, Rails db tasks, typed <code>db.schema()</code> reflection.","merged"],
+    ["N2, A3, T3 — writes","Nested attributes validated before any write, callbacks on preloaded rows, STI <code>widen</code> as a compile-time check.","merged"],
+    ["L1, Z1, D145","Batches, async load, strict loading; deprecations and scoping; sqlx used efficiently (insert 3×, update 6× faster on SQLite).","merged"],
     ["W2 — singular writers","reload on has_one/belongs_to proxies, <code>BelongsToOf::build</code>, habtm <code>reattach</code>.","11 rows"],
     ["T2 — single-table inheritance","Typed STI over a type column; Rails' inheritance tests brought into scope (D125).","merged"],
     ["Y1 — dirty tracking","Per-attribute changes from <code>update</code>; <code>create_with</code> on queries.","merged"],
@@ -201,6 +206,7 @@ ol.next li{margin-bottom:8px}
   document.getElementById("units").innerHTML=units.map(u=>`<div class="unit"><h3>${u[0]}</h3><span class="st met">${u[2]}</span><p>${u[1]}</p></div>`).join("");
 
   const log=[
+    ["verify 36","Green. W6-A, X1, T3, N2, S2, A3, W6-B, W6-C merged after Opus review. KPI 2: 1,699 / 1,743 (50.6% / 51.3%). KPI 4: 0 of 2,492 hollow."],
     ["verify 35","Green. Thirteen units merged since verify 33. KPI 2: 1,223 / 1,238 (43.9%). KPI 4: 0 of 1,904 hollow."],
     ["verify 34","Failed: hung 3½ h after a known Postgres failure; the harness leaked its test slot (fixed, D132)."],
     ["5 Dec","Moved to cloud fan-out (D117). Merged C1, A2, R1, Q2, K1, Y1, J1, T2, W2. Launched S2, N2, T3, A3, C2, X1, L1, Z1. KPI 2: 915 / 930 (37%). KPI 4: 0 of 1,530 hollow."],
