@@ -258,10 +258,16 @@ impl<M: Model> Query<M, M, ()> {
     /// and what a default scope function receives.
     #[must_use]
     pub fn raw() -> Self {
-        Self {
+        let query = Self {
             ast: SelectAst::new(M::TABLE, model_columns::<M>()),
             loads: (),
             _marker: PhantomData,
+        };
+        // A single-table-inheritance subtype keeps its `type` condition even unscoped (D116).
+        if M::STI {
+            M::__sti_scope(query)
+        } else {
+            query
         }
     }
 }

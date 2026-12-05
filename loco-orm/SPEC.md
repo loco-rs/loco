@@ -827,6 +827,8 @@ method at run time; a Rust associated function already is one.
 
 A default scope is typed and named on the model: `#[model(default_scope = f)]`, `f: fn(Query<M>) -> Query<M>`; `default_scope_all_queries = f` also scopes a record's own update, delete and reload (Rails `all_queries: true`). It applies to `Query::new`/`query()`, count, `update_all`, `delete_all` and association load and preload, and its equality conditions are the default values of a new row. `Model::unscoped()` and `.unscope(Clause | column | tuple)`, `unscope_joins()`, `unscope_loads()` take it off (D109). Soft delete is built in (§6.7).
 
+Single-table inheritance is typed (D116): a `#[db_enum]` of class names (`#[stored("Firm")]`), a base model with `#[model(sti(column = type_))]`, one model per subtype with `sti(column = type_, kinds = [Own, Descendants..])` and a closed `#[sti_enum(base = B, kind = Kind, column = f)]` family. A subtype's queries carry `WHERE type IN (..)` (also `unscoped()`), its create writes its own kind, `becomes::<T>()` / `becomes_as::<T>()` read a row as a sibling, and an unknown discriminator is `Error::Decode`.
+
 ### 4.6 Projections and grouping
 
 ```rust

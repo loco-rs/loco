@@ -2261,3 +2261,38 @@ let every = Note::unscoped().count(db).await?;                     // all rows
 let old = Note::query().unscope(Note::archived).all(db).await?;    // by title, no `archived`
 let free = Note::query().unscope(Clause::Order).all(db).await?;    // live, unordered
 ```
+
+## 53. Single-table inheritance
+
+Several models can share one table. The class names Rails stores in `type` are a closed
+`#[db_enum]`; the base model keeps the column as an `Option` of it, and each subtype is a model
+over the same table that names its own kind and its descendants'. A subtype's every query,
+`unscoped()` and association load included, adds `WHERE kind IN (..)`; its create writes its own
+kind. `becomes` reads a row as a sibling, and a `#[sti_enum]` family says what a base row is.
+
+```rust,ignore
+#[db_enum]
+pub enum Kind { #[stored("Dog")] Dog, #[stored("Puppy")] Puppy, #[stored("Cat")] Cat }
+
+#[model(table = "animals", sti(column = kind))]
+pub struct Animal { pub id: Id<Animal>, pub kind: Option<Kind>, pub name: String }
+
+#[model(table = "animals", sti(column = kind, kinds = [Kind::Dog, Kind::Puppy]))]
+pub struct Dog { pub id: Id<Dog>, pub kind: Kind, pub name: String }
+
+#[model(table = "animals", sti(column = kind, kinds = [Kind::Cat]))]
+pub struct Cat { pub id: Id<Cat>, pub kind: Kind, pub name: String }
+
+#[sti_enum(base = Animal, kind = Kind, column = kind)]
+pub enum AnyAnimal { #[base] Animal(Animal), Dog(Dog), Puppy(Puppy), Cat(Cat) }
+
+let rex = Dog::new().name("Rex").create(db).await?;          // kind = 'Dog'
+let dogs = Dog::query().count(db).await?;                    // WHERE kind IN ('Dog', 'Puppy')
+let all = AnyAnimal::all(Animal::query(), db).await?;        // each row as its subtype
+let cat: Cat = rex.becomes()?;                               // keeps kind = 'Dog' (Rails becomes)
+let cat: Cat = rex.becomes_as()?;                            // kind = 'Cat' (becomes!)
+```
+
+A discriminator the family does not know is `Error::Decode`, not a panic; `Dog::query()` never
+selects it. The tested version is `guide_sti` in `loco-orm/tests/t2_features.rs`.
+

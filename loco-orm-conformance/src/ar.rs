@@ -372,6 +372,8 @@ pub mod assoc {
     pub mod w1;
     /// Unit D1: the default-scope models (`src/ar/assoc/d1.rs`).
     pub mod d1;
+    /// Unit T2: the single-table-inheritance models (`src/ar/assoc/t2.rs`).
+    pub mod t2;
 
     /// `Company` with the associations of `Firm` / `DependentFirm` (`company.rb`).
     ///

@@ -38,7 +38,7 @@ pub mod upsert;
 pub mod validate;
 pub mod write;
 
-pub use loco_orm_macros::{db_enum, migrations, model};
+pub use loco_orm_macros::{db_enum, migrations, model, sti_enum};
 
 pub use error::{Error, Result};
 pub use exec::{
@@ -79,7 +79,7 @@ pub mod prelude {
     pub use crate::query::{exists, not_exists, select, InQuery, TableAlias};
     pub use crate::query::{Clause, Page, Query};
     pub use crate::types::{Date, Decimal, Id, Json, NaiveDateTime, Time, Timestamp, Uuid};
-    pub use loco_orm_macros::{db_enum, model};
+    pub use loco_orm_macros::{db_enum, model, sti_enum};
 }
 
 /// Support for the code `#[model]` and `#[db_enum]` generate. Not a public API.
@@ -103,7 +103,7 @@ pub mod __private {
     pub use crate::query::{Query, Shaped};
     pub use crate::scope::{End, ScopeKey, Within, H, Q0, Q1, Q2, Q3};
     pub use crate::types::{
-        decode_nullable, decode_required, Bind, DbEnum, LogicalType, NotNull, Nullability,
+        decode_nullable, decode_required, named_nullable, named_required, Bind, DbEnum, LogicalType, NotNull, Nullability,
         Nullable, SqlType,
     };
     pub use crate::upsert::{Bulk, Single, Upsert};

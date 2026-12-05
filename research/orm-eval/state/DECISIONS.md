@@ -69,6 +69,7 @@ Numbered decisions with rationale. Seeded from PLAN.md §0 and §0A; every API c
 | D113 | handoff: Rails oracle path is $ORM_EXT/rails-8.1.4.1 (default /home/user/orm-ext); bootstrap.sh clones v8.1.4.1; manifest.py and guide_cov.py read it; coord assets live in research/orm-eval/coord/ |
 
 | D109 | Unit D1: typed default scope, unscoped and unscope; na(R04) unscope-error rows and na(R08) savepoint rows | see ## D109 |
+| D116 | Single-table inheritance is typed: a `#[db_enum]` of class names, one model per subtype over the base table (`sti(column, kinds)`), a closed `#[sti_enum]` family, `becomes` / `becomes_as`. | Owner override of the §1.1 exclusion (D61); no strings, no `dyn Any`, an unknown discriminator is `Error::Decode`. |
 
 ## D61 — Absent is a gap, not an exclusion (supersedes D60; reopens D47 and SPEC §11/§12 exclusions)
 
@@ -754,3 +755,20 @@ Rulings (D61, D66, D87, D93, D94):
 7. habtm writers belong to H1; `join_model_test` rows are left to H1.
 8. Rows needing in-memory state are not ported: `loaded?`, `build` without save on an unsaved owner, autosave, STI `type`, composite keys, `destroyed_ids` callbacks and exact query counts.
 9. Rows whose only recorded keys are `assert_difference` / `assert_queries_count` stay deferred: with no checkable key they cannot fail under ORACLE_PERTURB.
+
+## D116 — Unit T2: single-table inheritance
+
+Rulings (D93, the unit decides; nothing here needed the owner):
+
+1. **Shape.** The discriminator values are a `#[db_enum]` whose variants carry the Rails class name (`#[stored("Firm")]`, new). The base model keeps the column as `Option<Kind>` and declares `#[model(.., sti(column = f))]`. Each subtype is its own struct over the same table with `sti(column = f, kinds = [Own, Descendants..])`; its column field is a plain `Kind`. A closed family is `#[sti_enum(base = B, kind = Kind, column = f)]`: one variant per subtype named like the `Kind` variant (`Firm(Firm)` is `Kind::Firm`), `#[base]` for NULL.
+2. **Type condition.** A subtype's `kinds` become `WHERE f = ?` (one kind) or `f IN (..)` (several), as Rails. It lives in `Query::raw()` through `Model::__sti_scope`, so `unscoped()`, association loads, `update_all`, `delete_all` and `reload` all carry it, like Rails (`Cat.unscoped` keeps the type condition). It is not a default scope: `unscope(..)` of a default scope does not remove it.
+3. **Create.** A subtype's create writes its first kind (`Model::__sti_default`); the field is optional in the builder. The base writes NULL. Setting the field explicitly wins.
+4. **`becomes::<T>()` / `becomes_as::<T>()`.** Rails `becomes` / `becomes!`: the row read as another model over the table by column name (a runtime match on `Model::COLUMNS`, never a string in user code), every attribute kept; `becomes_as` writes the target's own kind, and into the base clears it. A column the target needs and the source lacks is `Error::Decode`. Models with a `#[morph_to]` field cannot be a target.
+5. **Closed set.** `Family::from_base(row)`, `::all(query, db)`, `::find(key, db)`. A kind with no variant, or NULL without a `#[base]` variant, is `Error::Decode` (Rails `SubclassNotFound`, mapped in `oracle/mappings.toml`). Never a panic.
+6. **Descendants are listed, not discovered.** Rails builds `IN (..)` from the classes loaded; here each subtype lists its kinds, so `Firm::query()` returns `Firm` structs for descendants' rows (the family enum returns the precise variant). Rails' SQL `IN` lists are therefore not compared.
+7. **Associations** to a subtype need nothing new: `Client belongs_to Firm` and `Firm has_many Client` read through the subtype's condition.
+
+`inheritance_test.rb` was out of scope (no trace, area `misc`). It is now `persistence`/`in` (inscope.tsv, both dialect traces recorded with the pinned Rails, TRACES.sha256 extended). 74 rows: 19 ported (`tests/persistence/inheritance.rs`), 27 `sti-dynamic-new`, 17 `sti-class-reflection`, 11 `sti-unported`. counts.toml was not regenerated (coordinator). `ActiveRecord::SubclassNotFound` maps to `Error::Decode`.
+
+Not done: the other `deferred(sti)` rows (138 across 22 files, e.g. `persistence_test` `becomes*`, `has_many_associations_test`) keep their status; they need Topic/Reply, Person/Membership and other families as models. The feature they need now exists.
+
