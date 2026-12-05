@@ -102,6 +102,7 @@ crate::ser_model!(Comment);
 #[has_one(comment: Comment, foreign_key = post_id)]
 #[has_one(deprecated_comment: Comment, foreign_key = post_id, deprecated)]
 #[has_one(author_favorite: AuthorFavorite, through = author, source = deprecated_author_favorite)]
+#[has_and_belongs_to_many(categories: Category, join_table = "categories_posts")]
 pub struct Post {
     pub id: Id<Post>,
     pub author_id: Option<Id<Author>>,

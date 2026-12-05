@@ -4,6 +4,8 @@
 mod alias;
 mod compose;
 mod merge;
+mod scoping;
+pub use scoping::Scoped;
 
 pub use alias::TableAlias;
 pub use compose::{exists, not_exists, select, Correlated, InQuery, Locked};

@@ -54,7 +54,7 @@ pub use insert_select::{InsertColumns, InsertSelect};
 pub use load::{has_inverse, inverse_of, Include, Relation, RelationInfo, RelationOps};
 pub use model::{Column, Draft, Hooks, Keyed, Model, Op, Record, Required, Writable};
 pub use query::{
-    exists, not_exists, select, Clause, Correlated, Grouped, InQuery, Locked, Page, Query, ScopeForCreate, Select,
+    exists, not_exists, select, Clause, Correlated, Grouped, InQuery, Locked, Page, Query, ScopeForCreate, Scoped, Select,
     Unscope,
 };
 pub use types::{Date, Decimal, Id, Json, NaiveDateTime, Time, Timestamp, Uuid, Value};
