@@ -86,6 +86,11 @@ pub trait Model: Clone + Debug + Send + Sync + Sized + 'static {
         None
     }
 
+    /// The callback chain of a `#[model(hooks)]` model (`None` for the others).
+    #[doc(hidden)]
+    fn __chain() -> Option<&'static crate::write::callbacks::Chain<Self>> {
+        None
+    }
     #[doc(hidden)]
     fn __before_create(_new: &mut Draft<'_, Self>) -> Result<()> {
         Ok(())
@@ -347,6 +352,10 @@ pub trait Model: Clone + Debug + Send + Sync + Sized + 'static {
 /// transaction (its `Write` is `MultiStatement`): `after_write` can fail a write whose
 /// statement has already run, and only a transaction can take that statement back.
 pub trait Hooks: Record {
+    /// Register callbacks: any number per point (`before_validation`, `before_save`,
+    /// `around_save`, `after_commit`, ..), in Rails' order. See [`crate::callbacks`].
+    fn callbacks(_chain: &mut crate::write::callbacks::Chain<Self>) {}
+
     /// Normalise or reject a row about to be inserted. `Err` halts the write: no
     /// statement is sent and the call returns the error unchanged; `Error::Aborted` is
     /// the Rails `throw :abort`, see [`Error::aborted`].

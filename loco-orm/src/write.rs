@@ -5,6 +5,7 @@ mod assoc;
 mod graph;
 pub use graph::{Destroy, Graph, IntoChild, Kid, Kids, Parent, Pending, Has, Belongs};
 pub use assoc::{retarget_keyed_row, retarget_unkeyed_row, remove_keyed_rows, remove_unkeyed_rows, Assoc, BelongsToOf, Built, HasManyOf, Loaded, HasOneOf, Joined, Owns, PartialRow, ThroughJoin, ThroughManyOf, ThroughOneOf};
+pub mod callbacks;
 pub mod dirty;
 
 use std::marker::PhantomData;
@@ -286,7 +287,7 @@ pub async fn validate_new_with<M: Model, E: Executor>(
 ) -> Result<()> {
     let mut values = given.to_vec();
     let (_, contexts) = take_marks(&mut values);
-    check_all::<M, E>(&Draft::creating(&mut values).in_contexts(contexts), db).await
+    validation_phase::<M, E>(&mut Draft::creating(&mut values).in_contexts(contexts), db).await
 }
 
 /// Run a model's `#[validate]` rules over what a write sets (those that need no query).
@@ -303,12 +304,32 @@ fn check_rules<M: Model>(draft: &Draft<'_, M>) -> Result<()> {
     }
 }
 
+/// `before_validation`, every rule, `after_validation`: Rails' `valid?`. The callbacks
+/// are the model's chain (none for a model without hooks).
+async fn validation_phase<M: Model, E: Executor>(draft: &mut Draft<'_, M>, db: &E) -> Result<()> {
+    let op = if draft.record().is_none() { Op::Create } else { Op::Update };
+    let chain = if M::HOOKED { M::__chain() } else { None };
+    if let Some(chain) = chain {
+        chain.run_before_validation(draft, op)?;
+    }
+    check_all::<M, E>(draft, db).await?;
+    if let Some(chain) = chain {
+        chain.run_after_validation(draft, op)?;
+    }
+    Ok(())
+}
+
 /// Every rule, the `unique` ones on `db` (the write's own executor, so inside its transaction).
 async fn check_all<M: Model, E: Executor>(draft: &Draft<'_, M>, db: &E) -> Result<()> {
-    if !M::VALIDATED && !M::QUERY_RULES {
+    let chain = if M::HOOKED { M::__chain() } else { None };
+    if !M::VALIDATED && !M::QUERY_RULES && chain.is_none() {
         return Ok(());
     }
     let mut errors = crate::error::ValidationErrors::new();
+    if let Some(chain) = chain {
+        let op = if draft.record().is_none() { Op::Create } else { Op::Update };
+        chain.validate_all(draft, op, &mut errors);
+    }
     if M::VALIDATED {
         M::__validate(draft, &mut errors);
     }
@@ -393,8 +414,9 @@ where
         M::__before_create(&mut Draft::creating(&mut given))?;
     }
     if !skip {
-        check_all::<M, E>(&Draft::creating(&mut given).in_contexts(contexts), db).await?;
+        validation_phase::<M, E>(&mut Draft::creating(&mut given).in_contexts(contexts), db).await?;
     }
+    let pending = begin_write::<M>(&mut given, Op::Create)?;
     let (columns, binds) = stored_row::<M>(given, db.now());
     let ast = InsertAst {
         table: M::TABLE,
@@ -412,7 +434,7 @@ where
     if M::COUNTS {
         record.__count_parents(None, 1, db).await?;
     }
-    settle::<M, E>(&record, Op::Create, db).await?;
+    settle::<M, E>(&record, Op::Create, db, pending).await?;
     Ok(record)
 }
 
@@ -770,7 +792,12 @@ where
 
 /// After a write's statement: the model's `after_write`, then what it wants done when the
 /// transaction ends. A model without hooks does nothing here.
-async fn settle<M: Model, E: Executor>(record: &M, op: Op, db: &E) -> Result<()> {
+async fn settle<M: Model, E: Executor>(
+    record: &M,
+    op: Op,
+    db: &E,
+    pending: callbacks::Pending<M>,
+) -> Result<()> {
     if !M::HOOKED {
         return Ok(());
     }
@@ -781,7 +808,24 @@ async fn settle<M: Model, E: Executor>(record: &M, op: Op, db: &E) -> Result<()>
         move || committed.__after_commit(op),
         move || undone.__after_rollback(op),
     ));
+    if let Some(chain) = M::__chain() {
+        match op {
+            Op::Delete => chain.finish_destroy(record, pending)?,
+            _ => chain.finish(record, op, pending)?,
+        }
+    }
     record.__after_write(op, db).await
+}
+
+/// `before_save`, `around_save`, `before_create|update`, `around_create|update`.
+fn begin_write<M: Model>(
+    given: &mut Vec<(&'static str, Bind)>,
+    op: Op,
+) -> Result<callbacks::Pending<M>> {
+    match if M::HOOKED { M::__chain() } else { None } {
+        Some(chain) => chain.begin(&mut Draft::creating(given), op),
+        None => Ok(callbacks::Pending::none()),
+    }
 }
 
 /// `INSERT` one row without `RETURNING`: the number of rows inserted.
@@ -1137,7 +1181,7 @@ impl<M: Keyed + Writable> Changes<M, OneRow> {
             return Ok(());
         };
         let mut sets = self.sets.clone();
-        check_all::<M, E>(&Draft::updating(record, &mut sets).in_contexts(self.contexts), db).await
+        validation_phase::<M, E>(&mut Draft::updating(record, &mut sets).in_contexts(self.contexts), db).await
     }
 
     /// Check the rules of this context as well (Rails `save(context:)`): the first call
@@ -1275,8 +1319,12 @@ impl<M: Keyed + Writable> Changes<M, OneRow> {
             M::__before_update(&mut Draft::updating(&record, &mut sets))?;
         }
         if !skip_validation {
-            check_all::<M, E>(&Draft::updating(&record, &mut sets).in_contexts(contexts), db).await?;
+            validation_phase::<M, E>(&mut Draft::updating(&record, &mut sets).in_contexts(contexts), db).await?;
         }
+        let pending = match if M::HOOKED { M::__chain() } else { None } {
+            Some(chain) => chain.begin(&mut Draft::updating(&record, &mut sets), Op::Update)?,
+            None => callbacks::Pending::none(),
+        };
         let current = record.__binds();
         let mut sets: Vec<(&'static str, Node)> = sets
             .into_iter()
@@ -1294,7 +1342,7 @@ impl<M: Keyed + Writable> Changes<M, OneRow> {
         if sets.is_empty() {
             // Nothing differs: no statement, but the write still happened as far as
             // the hooks are concerned (Rails runs the save callbacks too).
-            settle::<M, E>(&record, Op::Update, db).await?;
+            settle::<M, E>(&record, Op::Update, db, pending).await?;
             return Ok((record, Vec::new()));
         }
         if !no_touch {
@@ -1329,7 +1377,7 @@ impl<M: Keyed + Writable> Changes<M, OneRow> {
         if M::COUNTS {
             stored.__count_parents(Some(&record), 0, db).await?;
         }
-        settle::<M, E>(&stored, Op::Update, db).await?;
+        settle::<M, E>(&stored, Op::Update, db, pending).await?;
         let changes = dirty::diff::<M>(
             &record.__binds(),
             M::COLUMNS
@@ -1498,8 +1546,12 @@ pub(crate) async fn delete_record<M: Keyed, E: Executor>(record: &M, db: &E) -> 
 }
 
 async fn delete_in<M: Keyed, E: Executor>(record: &M, db: &E) -> Result<()> {
+    let mut pending = callbacks::Pending::none();
     if M::HOOKED {
         record.__before_delete()?;
+        if let Some(chain) = M::__chain() {
+            pending = chain.begin_destroy(record)?;
+        }
     }
     if M::DEPENDENTS {
         record.__dependents(db).await?;
@@ -1519,7 +1571,7 @@ async fn delete_in<M: Keyed, E: Executor>(record: &M, db: &E) -> Result<()> {
             if M::COUNTS {
                 record.__count_parents(None, -1, db).await?;
             }
-            settle::<M, E>(record, Op::Delete, db).await
+            settle::<M, E>(record, Op::Delete, db, pending).await
         }
     }
 }

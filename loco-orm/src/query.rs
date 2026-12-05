@@ -85,7 +85,13 @@ pub(crate) async fn fetch_models<M: Model, E: Executor>(ast: SelectAst, db: &E) 
     let rows = db.__fetch(statement).await?;
     let mut out = Vec::with_capacity(rows.len());
     for row in &rows {
-        out.push(M::__from_row(row, 0)?);
+        let model = M::__from_row(row, 0)?;
+        if M::HOOKED
+            && let Some(chain) = M::__chain()
+        {
+            chain.found(&model);
+        }
+        out.push(model);
     }
     Ok(out)
 }

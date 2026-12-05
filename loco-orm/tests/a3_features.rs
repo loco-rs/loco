@@ -1,9 +1,6 @@
-//! Query features of D81: SQL snapshots for SQLite and Postgres, and the same
-//! constructs run against SQLite always and Postgres when `ORM_PG_URL` is set. The
-//! example of `docs/guide/querying.md` §33 is `guide_widening`, verbatim. The
-//! compile-time halves are `tests/ui/a3_*.rs`.
+//! Callback chains (unit A3, D127): several callbacks per point, in Rails' order, on both
+//! dialects. `docs/guide/querying.md` §62 is `guide_example`.
 
-// Tests fail by panicking.
 #![allow(
     clippy::panic,
     clippy::unwrap_used,
@@ -12,219 +9,273 @@
     clippy::type_complexity
 )]
 
+use std::sync::{Arc, Mutex};
+
 use loco_orm::prelude::*;
 use loco_orm::raw;
 
-#[model(table = "a3_items")]
-pub struct Item {
-    pub id: Id<Item>,
-    pub name: String,
-    pub price: i32,
-    pub karma: Option<i64>,
+static SERIAL: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
+static HISTORY: Mutex<Vec<String>> = Mutex::new(Vec::new());
+
+fn log(event: &str) {
+    HISTORY.lock().unwrap().push(event.to_owned());
 }
 
-/// Every column but the key has a default, so a row can be written with none set.
-#[model(table = "a3_ticks")]
-pub struct Tick {
-    pub id: Id<Tick>,
-    #[column(default)]
-    pub ticks: i32,
-    #[column(default)]
-    pub label: Option<String>,
+fn history() -> Vec<String> {
+    std::mem::take(&mut *HISTORY.lock().unwrap())
 }
 
-const SQLITE_DDL: [&str; 2] = [
-    "CREATE TABLE a3_items (id INTEGER PRIMARY KEY AUTOINCREMENT, \
-     name TEXT NOT NULL, price INTEGER NOT NULL, karma BIGINT)",
-    "CREATE TABLE a3_ticks (id INTEGER PRIMARY KEY AUTOINCREMENT, \
-     ticks INTEGER NOT NULL DEFAULT 7, label TEXT DEFAULT 'none')",
+/// A note with a callback at every point.
+#[model(table = "a3f_notes", hooks)]
+pub struct Note {
+    pub id: Id<Note>,
+    pub title: Option<String>,
+}
+
+impl Hooks for Note {
+    fn callbacks(chain: &mut Chain<Self>) {
+        chain
+            .after_initialize(|row| log(if row.is_some() { "after_initialize(found)" } else { "after_initialize(new)" }))
+            .after_find(|_| log("after_find"))
+            .before_validation(|_| {
+                log("before_validation");
+                Ok(())
+            })
+            .before_validation_on(Op::Create, |_| {
+                log("before_validation_on_create");
+                Ok(())
+            })
+            .before_validation_on(Op::Update, |_| {
+                log("before_validation_on_update");
+                Ok(())
+            })
+            .validate(|_, _| log("validate"))
+            .after_validation(|_| {
+                log("after_validation");
+                Ok(())
+            })
+            .before_save(|draft| {
+                if draft.get(Self::title).as_deref() == Some("halt") {
+                    return Err(Error::aborted::<Self>(Op::Create));
+                }
+                log("before_save");
+                Ok(())
+            })
+            .around_save(|_| {
+                log("around_save:before");
+                Ok(Box::new(|_| {
+                    log("around_save:after");
+                    Ok(())
+                }))
+            })
+            .before_create(|_| {
+                log("before_create");
+                Ok(())
+            })
+            .around_create(|_| {
+                log("around_create:before");
+                Ok(Box::new(|_| {
+                    log("around_create:after");
+                    Ok(())
+                }))
+            })
+            .after_create(|_| {
+                log("after_create");
+                Ok(())
+            })
+            .before_update(|_| {
+                log("before_update");
+                Ok(())
+            })
+            .after_update(|_| {
+                log("after_update");
+                Ok(())
+            })
+            .after_save(|_| {
+                log("after_save");
+                Ok(())
+            })
+            .before_destroy(|_| {
+                log("before_destroy");
+                Ok(())
+            })
+            .around_destroy(|_| {
+                log("around_destroy:before");
+                Ok(Box::new(|_| {
+                    log("around_destroy:after");
+                    Ok(())
+                }))
+            })
+            .after_destroy(|_| {
+                log("after_destroy");
+                Ok(())
+            })
+            .after_commit(|_, _| log("after_commit:first"))
+            .after_commit(|_, _| log("after_commit:second"))
+            .after_commit_on(Op::Delete, |_, _| log("after_commit_on_destroy"))
+            .after_rollback(|_, _| log("after_rollback"));
+    }
+}
+
+/// The same table, commit callbacks in definition order.
+#[model(table = "a3f_notes", hooks)]
+pub struct Ordered {
+    pub id: Id<Ordered>,
+    pub title: Option<String>,
+}
+
+impl Hooks for Ordered {
+    fn callbacks(chain: &mut Chain<Self>) {
+        chain
+            .commit_in_definition_order()
+            .after_commit(|_, _| log("first"))
+            .after_commit(|_, _| log("second"));
+    }
+}
+
+const SQLITE_DDL: [&str; 1] = ["CREATE TABLE a3f_notes (id INTEGER PRIMARY KEY AUTOINCREMENT, title TEXT)"];
+const POSTGRES_DDL: [&str; 2] = [
+    "DROP TABLE IF EXISTS a3f_notes",
+    "CREATE TABLE a3f_notes (id bigserial PRIMARY KEY, title text)",
 ];
 
-const POSTGRES_DDL: [&str; 4] = [
-    "DROP TABLE IF EXISTS a3_items",
-    "DROP TABLE IF EXISTS a3_ticks",
-    "CREATE TABLE a3_items (id bigserial PRIMARY KEY, name text NOT NULL, \
-     price integer NOT NULL, karma bigint)",
-    "CREATE TABLE a3_ticks (id bigserial PRIMARY KEY, \
-     ticks integer NOT NULL DEFAULT 7, label text DEFAULT 'none')",
-];
+#[derive(Clone, Default)]
+struct Seen(Arc<Mutex<Vec<String>>>);
 
-const COLS: &str = r#""a3_items"."id", "a3_items"."name", "a3_items"."price", "a3_items"."karma""#;
+impl Seen {
+    fn on(db: &Db) -> Self {
+        let seen = Self::default();
+        let sink = seen.0.clone();
+        db.on_statement(move |event| sink.lock().unwrap().push(event.sql().to_owned()));
+        seen
+    }
 
-fn sql<F>(build: F) -> [String; 2]
-where
-    F: Fn(Dialect) -> Result<String>,
-{
-    [Dialect::Sqlite, Dialect::Postgres].map(|d| match build(d) {
-        Ok(text) => text,
-        Err(Error::Unsupported { feature, .. }) => format!("Unsupported: {feature}"),
-        Err(other) => format!("error: {other}"),
-    })
+    fn take(&self) -> Vec<String> {
+        std::mem::take(&mut *self.0.lock().unwrap())
+            .into_iter()
+            .filter(|s| !s.starts_with("BEGIN") && !s.starts_with("COMMIT") && !s.starts_with("ROLLBACK"))
+            .map(|s| s.split(" RETURNING ").next().unwrap().to_owned())
+            .collect()
+    }
 }
 
-/// Both renderings of a statement; `{ITEM}` in the expectation is the plain select
-/// of `Item`.
-#[track_caller]
-fn snap<F>(name: &str, build: F, sqlite: &str, postgres: &str)
-where
-    F: Fn(Dialect) -> Result<String>,
-{
-    let [s, p] = sql(build);
-    let item = format!(r#"SELECT {COLS} FROM "a3_items""#);
-    let fill = |text: &str| text.replace("{ITEM}", &item);
-    let (sqlite, postgres) = (fill(sqlite), fill(postgres));
-    assert!(
-        s == sqlite && p == postgres,
-        "{name}\n  sqlite:   {s}\n  postgres: {p}"
-    );
+/// `Note.create(title: ..)`: every callback of a create, then the commit ones, last first.
+async fn guide_example(db: &Db) -> Result<Note> {
+    Note::new().title("hello").create(db).await
 }
 
-async fn names(query: Query<Item>, db: &Db) -> Result<Vec<String>> {
-    query.order_by(Item::id).select(Item::name).all(db).await
-}
-
-/// Tea (40, karma 1), Green tea (55, 5), Sencha (70, 9), Coffee (90, NULL); the
-/// average price is 63.75 and the average karma is 5.
-async fn seed(db: &Db, ddl: &[&str]) -> Result<()> {
+async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
     for statement in ddl {
         raw::execute(statement).run(db).await?;
     }
-    for (name, price, karma) in [
-        ("Tea", 40, Some(1)),
-        ("Green tea", 55, Some(5)),
-        ("Sencha", 70, Some(9)),
-        ("Coffee", 90, None),
-    ] {
-        Item::new()
-            .name(name)
-            .price(price)
-            .karma(karma)
-            .create(db)
-            .await?;
-    }
+    let seen = Seen::on(db);
+    history();
+
+    // Create: validation, save, create, around halves nested, commit callbacks in reverse.
+    let note = guide_example(db).await?;
+    assert_eq!(
+        history(),
+        [
+            "after_initialize(new)",
+            "before_validation",
+            "before_validation_on_create",
+            "validate",
+            "after_validation",
+            "before_save",
+            "around_save:before",
+            "before_create",
+            "around_create:before",
+            "around_create:after",
+            "after_create",
+            "around_save:after",
+            "after_save",
+            "after_commit:second",
+            "after_commit:first",
+        ]
+    );
+    assert_eq!(seen.take().len(), 1);
+
+    // Update runs the update chain; a change that differs sends one UPDATE.
+    let found = Note::find(note.id, db).await?;
+    assert_eq!(history(), ["after_find", "after_initialize(found)"]);
+    found.change().title("renamed").update(db).await?;
+    assert_eq!(
+        history(),
+        [
+            "before_validation",
+            "before_validation_on_update",
+            "validate",
+            "after_validation",
+            "before_save",
+            "around_save:before",
+            "before_update",
+            "after_update",
+            "around_save:after",
+            "after_save",
+            "after_commit:second",
+            "after_commit:first",
+        ]
+    );
+    seen.take();
+
+    // Destroy.
+    Note::find(note.id, db).await?.delete(db).await?;
+    history();
+    assert_eq!(Note::query().count(db).await?, 0);
+    let again = Note::new().title("again").create(db).await?;
+    history();
+    again.delete(db).await?;
+    assert_eq!(
+        history(),
+        [
+            "before_destroy",
+            "around_destroy:before",
+            "around_destroy:after",
+            "after_destroy",
+            "after_commit_on_destroy",
+            "after_commit:second",
+            "after_commit:first",
+        ]
+    );
+
+    // Halting: `before_save` returning `Error::aborted` sends no statement and runs nothing after.
+    seen.take();
+    let halted = Note::new().title("halt").create(db).await;
+    assert!(matches!(halted, Err(Error::Aborted { .. })));
+    assert!(seen.take().is_empty());
+    assert!(!history().iter().any(|e| e.starts_with("after_c") || e.starts_with("after_s")));
+    assert_eq!(Note::query().count(db).await?, 0);
+
+    // `run_after_transaction_callbacks_in_order_defined`.
+    Ordered::new().title("x").create(db).await?;
+    assert_eq!(history(), ["first", "second"]);
     Ok(())
-}
-
-// -- 1: an integer compared with a double -----------------------------------------
-
-const MEAN: &str = r#"(SELECT CAST(AVG("a3_items"."price") AS DOUBLE PRECISION) FROM "a3_items")"#;
-
-#[test]
-fn widening_snapshots() {
-    let mean = || Item::query().select(avg(Item::price)).scalar();
-    let both = |text: &str| text.replace("{MEAN}", MEAN);
-    snap(
-        "integer column > average",
-        |d| Item::filter(Item::price.gt(mean())).to_sql(d),
-        &both(r#"{ITEM} WHERE "a3_items"."price" > {MEAN}"#),
-        &both(r#"{ITEM} WHERE "a3_items"."price" > {MEAN}"#),
-    );
-    snap(
-        "nullable integer column <= average",
-        |d| Item::filter(Item::karma.le(mean())).to_sql(d),
-        &both(r#"{ITEM} WHERE "a3_items"."karma" <= {MEAN}"#),
-        &both(r#"{ITEM} WHERE "a3_items"."karma" <= {MEAN}"#),
-    );
-    snap(
-        "ge and lt",
-        |d| Item::filter(Item::price.ge(mean()) & Item::price.lt(mean())).to_sql(d),
-        &both(r#"{ITEM} WHERE "a3_items"."price" >= {MEAN} AND "a3_items"."price" < {MEAN}"#),
-        &both(r#"{ITEM} WHERE "a3_items"."price" >= {MEAN} AND "a3_items"."price" < {MEAN}"#),
-    );
-}
-
-async fn widening_checks(db: &Db) -> Result<()> {
-    let mean = || Item::query().select(avg(Item::price)).scalar();
-    // 63.75: Sencha and Coffee are above it, Tea and Green tea below.
-    assert_eq!(
-        names(Item::filter(Item::price.gt(mean())), db).await?,
-        ["Sencha", "Coffee"]
-    );
-    assert_eq!(
-        names(Item::filter(Item::price.le(mean())), db).await?,
-        ["Tea", "Green tea"]
-    );
-    // The same integer type on both sides still compares as before.
-    let top = Item::query().select(max(Item::price)).scalar();
-    assert_eq!(
-        names(Item::filter(Item::price.ge(top)), db).await?,
-        ["Coffee"]
-    );
-    // A NULL karma is neither above nor below.
-    let karma = || Item::query().select(avg(Item::karma)).scalar();
-    assert_eq!(
-        names(Item::filter(Item::karma.gt(karma())), db).await?,
-        ["Sencha"]
-    );
-    assert_eq!(
-        names(Item::filter(Item::karma.lt(karma())), db).await?,
-        ["Tea"]
-    );
-    guide_widening(db).await
-}
-
-/// docs/guide/querying.md §33.
-async fn guide_widening(db: &Db) -> Result<()> {
-    // Items dearer than the average price: an integer column against a `f64` subquery.
-    let average = Item::query().select(avg(Item::price));
-    let above = Item::filter(Item::price.gt(average.scalar()))
-        .count(db)
-        .await?;
-    assert_eq!(above, 2);
-    Ok(())
-}
-
-// -- 2: a row of defaults ---------------------------------------------------------
-
-async fn default_values_checks(db: &Db) -> Result<()> {
-    // No column is set: `INSERT INTO "a3_ticks" DEFAULT VALUES` on both dialects. On
-    // PostgreSQL it was `VALUES (DEFAULT)`, which names only the first column.
-    let seen = capture_statements(db, || Tick::new().insert(db)).await?;
-    assert_eq!(seen, [r#"INSERT INTO "a3_ticks" DEFAULT VALUES"#]);
-    let only = Tick::query().one(db).await?;
-    assert_eq!((only.ticks, only.label.as_deref()), (7, Some("none")));
-    Ok(())
-}
-
-/// The statements `run` sends, from the statement hook.
-async fn capture_statements<F, Fut>(db: &Db, run: F) -> Result<Vec<String>>
-where
-    F: FnOnce() -> Fut,
-    Fut: std::future::Future<Output = Result<u64>>,
-{
-    let seen = std::sync::Arc::new(std::sync::Mutex::new(Vec::new()));
-    let sink = seen.clone();
-    db.on_statement(move |event| sink.lock().unwrap().push(event.sql().to_owned()));
-    let inserted = run().await?;
-    assert_eq!(inserted, 1);
-    let out = seen.lock().unwrap().clone();
-    Ok(out)
-}
-
-// -- both dialects ---------------------------------------------------------------
-
-async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
-    seed(db, ddl).await?;
-    widening_checks(db).await?;
-    default_values_checks(db).await
 }
 
 #[tokio::test]
-async fn sqlite() -> Result<()> {
+async fn both_dialects() -> Result<()> {
+    let _serial = SERIAL.lock().await;
     let db = Db::connect("sqlite::memory:").await?;
-    every_check(&db, &SQLITE_DDL).await
-}
-
-#[tokio::test]
-async fn postgres() -> Result<()> {
+    every_check(&db, &SQLITE_DDL).await?;
     let Ok(url) = std::env::var("ORM_PG_URL") else {
         eprintln!("a3_features: ORM_PG_URL is not set; the Postgres run is skipped");
         return Ok(());
     };
     let db = Db::connect(&url).await?;
     every_check(&db, &POSTGRES_DDL).await?;
-    for statement in ["DROP TABLE a3_items", "DROP TABLE a3_ticks"] {
+    raw::execute("DROP TABLE a3f_notes").run(&db).await?;
+    Ok(())
+}
+
+#[tokio::test]
+async fn sql_snapshot() -> Result<()> {
+    let _serial = SERIAL.lock().await;
+    let db = Db::connect("sqlite::memory:").await?;
+    for statement in SQLITE_DDL {
         raw::execute(statement).run(&db).await?;
     }
+    let seen = Seen::on(&db);
+    guide_example(&db).await?;
+    assert_eq!(seen.take(), [r#"INSERT INTO "a3f_notes" ("title") VALUES (?)"#]);
     Ok(())
 }

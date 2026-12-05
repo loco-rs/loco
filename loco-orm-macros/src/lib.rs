@@ -1874,9 +1874,18 @@ impl<'a> Generator<'a> {
                 }
             }
         });
+        let model = self.model;
         let hooked = self.hooks.then(|| {
             quote! {
                 const HOOKED: bool = true;
+                fn __chain() -> ::core::option::Option<&'static #p::Chain<Self>> {
+                    static CHAIN: ::std::sync::OnceLock<#p::Chain<#model>> = ::std::sync::OnceLock::new();
+                    ::core::option::Option::Some(CHAIN.get_or_init(|| {
+                        let mut chain = #p::Chain::new();
+                        <#model as #p::Hooks>::callbacks(&mut chain);
+                        chain
+                    }))
+                }
                 fn __before_create(new: &mut #p::Draft<'_, Self>) -> #p::Result<()> {
                     <Self as #p::Hooks>::before_create(new)
                 }
@@ -1894,9 +1903,15 @@ impl<'a> Generator<'a> {
                     <Self as #p::Hooks>::after_write(self, op, db)
                 }
                 fn __after_commit(&self, op: #p::Op) {
+                    if let ::core::option::Option::Some(chain) = <Self as #p::Model>::__chain() {
+                        chain.__committed(self, op);
+                    }
                     <Self as #p::Hooks>::after_commit(self, op);
                 }
                 fn __after_rollback(&self, op: #p::Op) {
+                    if let ::core::option::Option::Some(chain) = <Self as #p::Model>::__chain() {
+                        chain.__rolled_back(self, op);
+                    }
                     <Self as #p::Hooks>::after_rollback(self, op);
                 }
             }
@@ -2842,10 +2857,18 @@ impl<'a> Generator<'a> {
             .iter()
             .map(|_| quote!(#p::Unset))
             .collect::<Vec<_>>();
+        let init = self.hooks.then(|| {
+            quote! {
+                if let ::core::option::Option::Some(chain) = <#model as #p::Model>::__chain() {
+                    chain.__initialized(::core::option::Option::None);
+                }
+            }
+        });
         let create = self.writable.then(|| {
             quote! {
                 /// The create shape with nothing set.
                 pub fn new() -> #new_shape<(#(#state,)*)> {
+                    #init
                     #new_shape { values: ::std::vec::Vec::new(), state: ::core::marker::PhantomData }
                 }
 
