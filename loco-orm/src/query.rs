@@ -2,8 +2,11 @@
 //! scope `S`, and loads the relations `L`.
 
 mod alias;
+mod batches;
 mod compose;
 mod merge;
+
+pub use batches::{loaded_batches, Batch, BatchOrder, InBatches};
 
 pub use alias::TableAlias;
 pub use compose::{exists, not_exists, select, Correlated, InQuery, Locked};
@@ -246,6 +249,16 @@ pub struct Page<T> {
 }
 
 impl<M: Model> Query<M, M, ()> {
+    /// A query from a finished select (the batch relations of `in_batches`).
+    pub(crate) fn from_ast(ast: SelectAst) -> Self {
+        Self {
+            ast,
+            loads: (),
+            create_with: Vec::new(),
+            _marker: PhantomData,
+        }
+    }
+
     /// A query over every row of `M`, with the model's default scope (D109).
     #[must_use]
     pub fn new() -> Self {
