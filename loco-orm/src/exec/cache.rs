@@ -285,7 +285,12 @@ impl<'a, E: Executor> Cached<'a, E> {
 
     fn lookup(&self, key: &str) -> Option<Vec<Row>> {
         let mut entries = self.state.entries();
-        let rows = entries.map.get(key)?.clone();
+        let rows: Vec<Row> = entries
+            .map
+            .get(key)?
+            .iter()
+            .filter_map(Row::clone_shared)
+            .collect();
         if let Some(at) = entries.order.iter().position(|k| k == key) {
             let touched = entries.order.remove(at);
             entries.order.extend(touched);
@@ -293,12 +298,17 @@ impl<'a, E: Executor> Cached<'a, E> {
         Some(rows)
     }
 
-    fn store(&self, key: String, rows: &[Row], generation: u64) {
+    /// Keep `rows` under `key` and hand them back (as shared rows, so a later hit can clone
+    /// them). Nothing is stored, and the rows come back as they are, when a clear happened
+    /// since the read started or the cache holds nothing.
+    fn store(&self, key: String, rows: Vec<Row>, generation: u64) -> Vec<Row> {
         let mut entries = self.state.entries();
         if entries.generation != generation || entries.capacity == 0 {
-            return;
+            return rows;
         }
-        if entries.map.insert(key.clone(), rows.to_vec()).is_none() {
+        let rows: Vec<Row> = rows.into_iter().map(Row::into_shared).collect();
+        let kept: Vec<Row> = rows.iter().filter_map(Row::clone_shared).collect();
+        if entries.map.insert(key.clone(), kept).is_none() {
             entries.order.push_back(key);
             while entries.order.len() > entries.capacity {
                 if let Some(oldest) = entries.order.pop_front() {
@@ -306,6 +316,7 @@ impl<'a, E: Executor> Cached<'a, E> {
                 }
             }
         }
+        rows
     }
 }
 
@@ -322,15 +333,23 @@ enum Kind {
 
 fn kind_of(sql: &str) -> Kind {
     let upper = sql.trim_start().to_ascii_uppercase();
-    let reads = upper.starts_with("SELECT") || upper.starts_with("VALUES") || upper.starts_with('(');
+    let reads =
+        upper.starts_with("SELECT") || upper.starts_with("VALUES") || upper.starts_with('(');
     let with_read = upper.starts_with("WITH")
-        && !(upper.contains(" INSERT ") || upper.contains(" UPDATE ") || upper.contains(" DELETE "));
+        && !(upper.contains(" INSERT ")
+            || upper.contains(" UPDATE ")
+            || upper.contains(" DELETE "));
     if !(reads || with_read) {
         return Kind::Write;
     }
-    if [" FOR UPDATE", " FOR NO KEY UPDATE", " FOR SHARE", " FOR KEY SHARE"]
-        .iter()
-        .any(|lock| upper.contains(lock))
+    if [
+        " FOR UPDATE",
+        " FOR NO KEY UPDATE",
+        " FOR SHARE",
+        " FOR KEY SHARE",
+    ]
+    .iter()
+    .any(|lock| upper.contains(lock))
     {
         Kind::Locking
     } else {
@@ -378,8 +397,7 @@ impl<E: Executor> Executor for Cached<'_, E> {
                     self.state.misses.fetch_add(1, Ordering::Relaxed);
                     let generation = self.state.entries().generation;
                     let rows = self.inner.__fetch(statement).await?;
-                    self.store(key, &rows, generation);
-                    Ok(rows)
+                    Ok(self.store(key, rows, generation))
                 }
             }
         }
@@ -437,7 +455,6 @@ macro_rules! cached_transact {
 }
 
 cached_transact!(Db => Transaction, Transaction<'_> => Savepoint, Savepoint<'_> => Savepoint);
-
 
 /// Marks every read it runs as one the query cache must not answer or remember. What
 /// `Query::skip_query_cache` hands the relations it loads. Not an API.

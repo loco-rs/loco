@@ -41,6 +41,7 @@ pub mod write;
 
 pub use loco_orm_macros::{db_enum, migrations, model, sti_enum};
 
+pub use driver::{JournalMode, Synchronous};
 pub use error::{Error, Result};
 pub use exec::{
     CacheHit, CacheStats, Cached, Clock, ConnectOptions, Connection, Db, Dialect, Executor, FixedClock, InTransaction, Primary,

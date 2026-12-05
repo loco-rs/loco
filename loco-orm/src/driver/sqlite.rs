@@ -5,7 +5,7 @@ use std::str::FromStr;
 use sqlx::sqlite::{SqliteConnectOptions, SqlitePoolOptions, SqliteRow};
 use sqlx::Row as _;
 
-use super::{translate, PoolConfig, Row, RowInner};
+use super::{translate, JournalMode, PoolConfig, Row, RowInner, Synchronous};
 use crate::ast::Statement;
 use crate::error::Dialect;
 use crate::error::{Error, Result};
@@ -25,14 +25,45 @@ pub(super) async fn connect(config: &PoolConfig) -> Result<sqlx::SqlitePool> {
     let mut options = SqliteConnectOptions::from_str(&config.url)
         .map_err(|e| Error::Configuration(e.to_string()))?
         .foreign_keys(true)
+        .statement_cache_capacity(config.statement_cache_capacity)
+        .row_buffer_size(config.row_buffer_size)
         .pragma("case_sensitive_like", "ON");
     if let Some(timeout) = config.lock_timeout {
         options = options.busy_timeout(timeout);
     }
     if !in_memory {
         options = options.create_if_missing(true);
+        // Rails 8's defaults for a file database (activerecord sqlite3_adapter.rb
+        // DEFAULT_PRAGMAS); the explicit options and `pragmas` below override them.
+        options = options
+            .pragma("journal_mode", JournalMode::Wal.as_str())
+            .pragma("synchronous", Synchronous::Normal.as_str())
+            .pragma("mmap_size", "134217728")
+            .pragma("journal_size_limit", "67108864")
+            .pragma("cache_size", "2000");
     }
-    let mut pool = SqlitePoolOptions::new().acquire_timeout(config.acquire_timeout);
+    if let Some(mode) = config.journal_mode {
+        options = options.pragma("journal_mode", mode.as_str());
+    }
+    if let Some(sync) = config.synchronous {
+        options = options.pragma("synchronous", sync.as_str());
+    }
+    for (name, value) in &config.pragmas {
+        let word = |t: &str| {
+            !t.is_empty()
+                && t.chars()
+                    .all(|c| c.is_ascii_alphanumeric() || matches!(c, '_' | '.' | '-' | '+'))
+        };
+        if !word(name) || !word(value) {
+            return Err(Error::Configuration(format!(
+                "invalid SQLite pragma `{name} = {value}`: use plain words"
+            )));
+        }
+        options = options.pragma(name.clone(), value.clone());
+    }
+    let mut pool = SqlitePoolOptions::new()
+        .acquire_timeout(config.acquire_timeout)
+        .test_before_acquire(config.test_before_acquire);
     if in_memory {
         // Every connection to `:memory:` is its own database: keep exactly one and
         // never retire it.
@@ -93,7 +124,7 @@ where
         .map_err(|e| translate(e, Dialect::Sqlite))?;
     Ok(rows
         .into_iter()
-        .map(|row| Row(std::sync::Arc::new(RowInner::Sqlite(row))))
+        .map(|row| Row::new(RowInner::Sqlite(row)))
         .collect())
 }
 

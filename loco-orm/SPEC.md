@@ -1939,13 +1939,23 @@ impl ConnectOptions {
     pub fn max_lifetime(self, d: Option<Duration>) -> Self;
     pub fn statement_timeout(self, d: Option<Duration>) -> Self;   // §7.5; default 30 s
     pub fn lock_timeout(self, d: Option<Duration>) -> Self;        // §7.5; default 5 s
-    pub fn statement_cache(self, capacity: usize) -> Self;    // per connection; default 100
+    pub fn statement_cache_capacity(self, n: usize) -> Self;  // per connection, LRU; default 100; 0 = off (D145)
+    pub fn row_buffer_size(self, n: usize) -> Self;           // SQLite: rows a worker thread may run ahead; default 50 (D145)
+    pub fn test_before_acquire(self, on: bool) -> Self;       // ping a pooled connection before handing it out; default false (D145)
+    pub fn copy_threshold(self, rows: Option<usize>) -> Self; // PostgreSQL: plain multi-row INSERT of >= rows goes through COPY; default Some(1000) (D145)
     pub fn search_path(self, schema: impl Into<String>) -> Self;   // PostgreSQL; SQLite: Unsupported at connect
-    pub fn sqlite_wal(self, on: bool) -> Self;                // default true for file databases
+    pub fn journal_mode(self, mode: JournalMode) -> Self;     // SQLite; default Wal for file databases, untouched in memory (D145)
+    pub fn synchronous(self, mode: Synchronous) -> Self;      // SQLite; default Normal for file databases, untouched in memory (D145)
+    pub fn pragma(self, name: impl Into<String>, value: impl Into<String>) -> Self; // SQLite; run last on every connection (D145)
     pub fn clock(self, clock: impl Clock) -> Self;
 }
 pub trait Clock: Send + Sync + 'static { fn now(&self) -> Timestamp; }
 ```
+
+A SQLite file database also gets Rails 8's other pragmas (`mmap_size = 134217728`,
+`journal_size_limit = 67108864`, `cache_size = 2000`); `pragma` overrides any of them.
+`db.close()` closes the pool and the replica's. Migrations on PostgreSQL hold a session
+advisory lock (§10.4), so two instances migrating at once serialise.
 
 Set on every new connection, not configurable off: PostgreSQL `TimeZone = 'UTC'`,
 `standard_conforming_strings = on`; SQLite `PRAGMA foreign_keys = ON`,

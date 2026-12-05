@@ -2627,3 +2627,45 @@ transaction holds its one connection, so there the query runs when the handle is
 option: an association can only be read through `with(..)`, and reading one that was not asked
 for does not compile. The tested versions are `guide_in_batches` and `guide_load_async` in
 `loco-orm/tests/l1_features.rs`.
+
+## Connection and driver settings
+
+`ConnectOptions` carries the pool and driver settings. The defaults suit most apps; these
+are the ones worth knowing.
+
+```rust,ignore
+let db = Db::connect_with(
+    ConnectOptions::new("sqlite://db/app.sqlite3")
+        .synchronous(Synchronous::Full)       // durability of every commit, not just the WAL's
+        .pragma("cache_size", "10000")        // any other pragma, run last on every connection
+        .test_before_acquire(true)            // see below
+        .statement_cache_capacity(200),
+).await?;
+// ... on shutdown:
+db.close().await;                             // waits for borrowed connections, then closes the pool
+```
+
+- **`test_before_acquire` (default `false`).** sqlx pings a pooled connection before every
+  acquire, one extra round trip per query on a pool; loco-orm turns that off (a find by key
+  is about 30% faster on PostgreSQL and SQLite). The trade-off: a connection that broke while
+  idle (server restart, a firewall dropping it silently) is handed out anyway and the first
+  statement on it fails with `Error::ConnectionLost`. `idle_timeout` (10 minutes) and
+  `max_lifetime` (30 minutes) bound how long a dead connection can sit in the pool; set
+  `test_before_acquire(true)` if the network between app and database drops idle connections.
+- **SQLite file databases** follow Rails 8: `journal_mode = WAL`, `synchronous = NORMAL`
+  (with WAL a power loss can lose the last commits but never corrupts the file; a crash of the
+  process loses nothing), `busy_timeout = lock_timeout` (5 s), `mmap_size`, `journal_size_limit`
+  and `cache_size`. WAL leaves `-wal` and `-shm` files beside the database. In-memory databases
+  keep SQLite's own defaults. Single-row writes are about 3 to 5 times faster than with
+  `synchronous = FULL`.
+- **`statement_cache_capacity` (default 100)** is per connection. Every statement is prepared
+  once and reused; a query shape that varies (an `IN` list of changing length) takes a slot per
+  shape, so raise it if the app has more distinct statements than that.
+- **`row_buffer_size`** (SQLite, default 50) is how many rows a connection's worker thread may
+  run ahead of the caller. A larger buffer measured no faster, so there is little reason to
+  change it.
+- **`copy_threshold`** (PostgreSQL, default 1000 rows). `insert_many(..).run(tx)` of that many
+  rows, with no `RETURNING` and no `on_conflict_ignore`, is sent with `COPY FROM STDIN`: 1.4 to
+  1.7 times faster and the same stored rows, row count and constraint errors. `COPY` is refused
+  by tables with row-level security and does not run `INSERT` rules; pass `None` for such tables.
+

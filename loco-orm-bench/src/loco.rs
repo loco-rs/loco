@@ -33,7 +33,15 @@ pub struct Bench {
 
 impl Bench {
     pub async fn connect(t: &Target) -> Result<Self, String> {
-        let db = Db::connect(&t.url).await.map_err(|e| e.to_string())?;
+        // ORM_BENCH_ROW_BUFFER=n overrides the SQLite row buffer (D145 step 3).
+        let mut options = ConnectOptions::new(t.url.clone());
+        if let Some(n) = std::env::var("ORM_BENCH_ROW_BUFFER")
+            .ok()
+            .and_then(|v| v.parse().ok())
+        {
+            options = options.row_buffer_size(n);
+        }
+        let db = Db::connect_with(options).await.map_err(|e| e.to_string())?;
         let post = Post::find(Id::<Post>::new(1), &db)
             .await
             .map_err(|e| e.to_string())?;

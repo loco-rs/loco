@@ -16,9 +16,11 @@ use crate::types::{
 pub(super) async fn connect(config: &PoolConfig) -> Result<sqlx::PgPool> {
     let options = PgConnectOptions::from_str(&config.url)
         .map_err(|e| Error::Configuration(e.to_string()))?
+        .statement_cache_capacity(config.statement_cache_capacity)
         .options([("TimeZone", "UTC"), ("standard_conforming_strings", "on")]);
     PgPoolOptions::new()
         .acquire_timeout(config.acquire_timeout)
+        .test_before_acquire(config.test_before_acquire)
         .max_connections(config.max_connections)
         .min_connections(config.min_connections)
         .idle_timeout(config.idle_timeout)
@@ -121,14 +123,54 @@ where
         .map_err(|e| translate(e, Dialect::Postgres))?;
     Ok(rows
         .into_iter()
-        .map(|row| Row(std::sync::Arc::new(RowInner::Postgres(row))))
+        .map(|row| Row::new(RowInner::Postgres(row)))
         .collect())
 }
 
-pub(super) async fn execute<'c, X>(executor: X, statement: Statement) -> Result<u64>
+/// Somewhere a `COPY … FROM STDIN` can run: the pool, or one connection.
+pub(super) trait CopyTarget {
+    async fn copy_in(self, command: &str, data: Vec<u8>) -> sqlx::Result<u64>;
+}
+
+impl CopyTarget for &sqlx::PgPool {
+    async fn copy_in(self, command: &str, data: Vec<u8>) -> sqlx::Result<u64> {
+        use sqlx::postgres::PgPoolCopyExt as _;
+        let mut copy = self.copy_in_raw(command).await?;
+        copy.send(data).await?;
+        copy.finish().await
+    }
+}
+
+impl CopyTarget for &mut sqlx::PgConnection {
+    async fn copy_in(self, command: &str, data: Vec<u8>) -> sqlx::Result<u64> {
+        let mut copy = self.copy_in_raw(command).await?;
+        copy.send(data).await?;
+        copy.finish().await
+    }
+}
+
+/// Run a statement. A plain multi-row `INSERT` of at least `copy_at` rows goes through
+/// `COPY` instead (see `copy.rs`); the row count it answers is the same.
+pub(super) async fn execute<'c, X>(
+    executor: X,
+    statement: Statement,
+    copy_at: Option<usize>,
+) -> Result<u64>
 where
-    X: sqlx::Executor<'c, Database = sqlx::Postgres>,
+    X: sqlx::Executor<'c, Database = sqlx::Postgres> + CopyTarget,
 {
+    if let Some(threshold) = copy_at {
+        if let Some(plan) = super::copy::plan(&statement.sql, &statement.binds, threshold) {
+            if let Some(data) = super::copy::encode(&statement.binds, plan.width) {
+                let copied = executor
+                    .copy_in(&plan.command, data)
+                    .await
+                    .map_err(|e| translate(e, Dialect::Postgres))?;
+                debug_assert_eq!(copied, plan.rows as u64);
+                return Ok(copied);
+            }
+        }
+    }
     let query = prepare(statement)?;
     let done = query
         .execute(executor)

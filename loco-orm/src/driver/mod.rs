@@ -9,6 +9,8 @@ use crate::error::{DatabaseError, Error, Phase, Result, TimeoutSource, Violation
 use crate::types::{Date, Decimal, NaiveDateTime, Time, Timestamp, Uuid};
 
 #[cfg(feature = "postgres")]
+mod copy;
+#[cfg(feature = "postgres")]
 mod postgres;
 #[cfg(feature = "sqlite")]
 mod sqlite;
@@ -28,6 +30,68 @@ pub struct PoolConfig {
     pub idle_timeout: Option<Duration>,
     pub max_lifetime: Option<Duration>,
     pub lock_timeout: Option<Duration>,
+    /// Ping a pooled connection before handing it out (sqlx `test_before_acquire`).
+    pub test_before_acquire: bool,
+    /// SQLite `journal_mode`; `None` is WAL for file databases.
+    pub journal_mode: Option<JournalMode>,
+    /// SQLite `synchronous`; `None` is NORMAL for file databases.
+    pub synchronous: Option<Synchronous>,
+    /// Extra SQLite pragmas `(name, value)`, applied last on every new connection.
+    pub pragmas: Vec<(String, String)>,
+    /// Prepared statements cached per connection (LRU).
+    pub statement_cache_capacity: usize,
+    /// PostgreSQL: a plain multi-row `INSERT` of at least this many rows is sent as `COPY`.
+    pub copy_threshold: Option<usize>,
+    /// SQLite: rows buffered between a connection's worker thread and the caller.
+    pub row_buffer_size: usize,
+}
+
+/// SQLite `journal_mode`.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum JournalMode {
+    Delete,
+    Truncate,
+    Persist,
+    Memory,
+    /// Write-ahead log: readers do not block the writer (the default for file databases).
+    Wal,
+    Off,
+}
+
+impl JournalMode {
+    pub(crate) const fn as_str(self) -> &'static str {
+        match self {
+            Self::Delete => "DELETE",
+            Self::Truncate => "TRUNCATE",
+            Self::Persist => "PERSIST",
+            Self::Memory => "MEMORY",
+            Self::Wal => "WAL",
+            Self::Off => "OFF",
+        }
+    }
+}
+
+/// SQLite `synchronous`.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Synchronous {
+    Off,
+    /// With WAL, a power loss can lose the last commits but never corrupts (the default for
+    /// file databases, as in Rails 8).
+    Normal,
+    /// SQLite's own default.
+    Full,
+    Extra,
+}
+
+impl Synchronous {
+    pub(crate) const fn as_str(self) -> &'static str {
+        match self {
+            Self::Off => "OFF",
+            Self::Normal => "NORMAL",
+            Self::Full => "FULL",
+            Self::Extra => "EXTRA",
+        }
+    }
 }
 
 /// The dialect a URL names.
@@ -55,7 +119,7 @@ pub enum Pool {
     #[cfg(feature = "sqlite")]
     Sqlite(sqlx::SqlitePool),
     #[cfg(feature = "postgres")]
-    Postgres(sqlx::PgPool),
+    Postgres(sqlx::PgPool, Option<usize>),
 }
 
 /// One pooled connection.
@@ -63,7 +127,7 @@ pub enum Conn {
     #[cfg(feature = "sqlite")]
     Sqlite(sqlx::pool::PoolConnection<sqlx::Sqlite>),
     #[cfg(feature = "postgres")]
-    Postgres(sqlx::pool::PoolConnection<sqlx::Postgres>),
+    Postgres(sqlx::pool::PoolConnection<sqlx::Postgres>, Option<usize>),
 }
 
 /// An open transaction. Dropping it rolls back.
@@ -71,7 +135,7 @@ pub enum Tx {
     #[cfg(feature = "sqlite")]
     Sqlite(sqlx::Transaction<'static, sqlx::Sqlite>),
     #[cfg(feature = "postgres")]
-    Postgres(sqlx::Transaction<'static, sqlx::Postgres>),
+    Postgres(sqlx::Transaction<'static, sqlx::Postgres>, Option<usize>),
 }
 
 impl Pool {
@@ -82,7 +146,10 @@ impl Pool {
             #[cfg(not(feature = "sqlite"))]
             Dialect::Sqlite => Err(disabled("sqlite")),
             #[cfg(feature = "postgres")]
-            Dialect::Postgres => Ok(Self::Postgres(postgres::connect(config).await?)),
+            Dialect::Postgres => Ok(Self::Postgres(
+                postgres::connect(config).await?,
+                config.copy_threshold,
+            )),
             #[cfg(not(feature = "postgres"))]
             Dialect::Postgres => Err(disabled("postgres")),
         }
@@ -93,7 +160,7 @@ impl Pool {
             #[cfg(feature = "sqlite")]
             Self::Sqlite(pool) => sqlite::fetch(pool, statement).await,
             #[cfg(feature = "postgres")]
-            Self::Postgres(pool) => postgres::fetch(pool, statement).await,
+            Self::Postgres(pool, _) => postgres::fetch(pool, statement).await,
         }
     }
 
@@ -102,7 +169,7 @@ impl Pool {
             #[cfg(feature = "sqlite")]
             Self::Sqlite(pool) => sqlite::execute(pool, statement).await,
             #[cfg(feature = "postgres")]
-            Self::Postgres(pool) => postgres::execute(pool, statement).await,
+            Self::Postgres(pool, copy_at) => postgres::execute(pool, statement, *copy_at).await,
         }
     }
 
@@ -115,10 +182,11 @@ impl Pool {
                     .map_err(|e| translate(e, Dialect::Sqlite))?,
             )),
             #[cfg(feature = "postgres")]
-            Self::Postgres(pool) => Ok(Conn::Postgres(
+            Self::Postgres(pool, copy_at) => Ok(Conn::Postgres(
                 pool.acquire()
                     .await
                     .map_err(|e| translate(e, Dialect::Postgres))?,
+                *copy_at,
             )),
         }
     }
@@ -132,10 +200,11 @@ impl Pool {
                     .map_err(|e| translate(e, Dialect::Sqlite))?,
             )),
             #[cfg(feature = "postgres")]
-            Self::Postgres(pool) => Ok(Tx::Postgres(
+            Self::Postgres(pool, copy_at) => Ok(Tx::Postgres(
                 pool.begin()
                     .await
                     .map_err(|e| translate(e, Dialect::Postgres))?,
+                *copy_at,
             )),
         }
     }
@@ -145,7 +214,7 @@ impl Pool {
             #[cfg(feature = "sqlite")]
             Self::Sqlite(pool) => pool.close().await,
             #[cfg(feature = "postgres")]
-            Self::Postgres(pool) => pool.close().await,
+            Self::Postgres(pool, _) => pool.close().await,
         }
     }
 
@@ -155,7 +224,7 @@ impl Pool {
             #[cfg(feature = "sqlite")]
             Self::Sqlite(pool) => (pool.size(), pool.num_idle()),
             #[cfg(feature = "postgres")]
-            Self::Postgres(pool) => (pool.size(), pool.num_idle()),
+            Self::Postgres(pool, _) => (pool.size(), pool.num_idle()),
         }
     }
 }
@@ -166,7 +235,7 @@ impl Conn {
             #[cfg(feature = "sqlite")]
             Self::Sqlite(conn) => sqlite::fetch(&mut **conn, statement).await,
             #[cfg(feature = "postgres")]
-            Self::Postgres(conn) => postgres::fetch(&mut **conn, statement).await,
+            Self::Postgres(conn, _) => postgres::fetch(&mut **conn, statement).await,
         }
     }
 
@@ -175,7 +244,9 @@ impl Conn {
             #[cfg(feature = "sqlite")]
             Self::Sqlite(conn) => sqlite::execute(&mut **conn, statement).await,
             #[cfg(feature = "postgres")]
-            Self::Postgres(conn) => postgres::execute(&mut **conn, statement).await,
+            Self::Postgres(conn, copy_at) => {
+                postgres::execute(&mut **conn, statement, *copy_at).await
+            }
         }
     }
 }
@@ -186,7 +257,7 @@ impl Tx {
             #[cfg(feature = "sqlite")]
             Self::Sqlite(tx) => sqlite::fetch(&mut **tx, statement).await,
             #[cfg(feature = "postgres")]
-            Self::Postgres(tx) => postgres::fetch(&mut **tx, statement).await,
+            Self::Postgres(tx, _) => postgres::fetch(&mut **tx, statement).await,
         }
     }
 
@@ -195,7 +266,7 @@ impl Tx {
             #[cfg(feature = "sqlite")]
             Self::Sqlite(tx) => sqlite::execute(&mut **tx, statement).await,
             #[cfg(feature = "postgres")]
-            Self::Postgres(tx) => postgres::execute(&mut **tx, statement).await,
+            Self::Postgres(tx, copy_at) => postgres::execute(&mut **tx, statement, *copy_at).await,
         }
     }
 
@@ -207,7 +278,7 @@ impl Tx {
                 .await
                 .map_err(|e| commit_error(e, Dialect::Sqlite)),
             #[cfg(feature = "postgres")]
-            Self::Postgres(tx) => tx
+            Self::Postgres(tx, _) => tx
                 .commit()
                 .await
                 .map_err(|e| commit_error(e, Dialect::Postgres)),
@@ -222,7 +293,7 @@ impl Tx {
                 .await
                 .map_err(|e| translate(e, Dialect::Sqlite)),
             #[cfg(feature = "postgres")]
-            Self::Postgres(tx) => tx
+            Self::Postgres(tx, _) => tx
                 .rollback()
                 .await
                 .map_err(|e| translate(e, Dialect::Postgres)),
@@ -333,8 +404,44 @@ pub enum RowInner {
 }
 
 /// One result row. Opaque: values are read by position through the typed getters.
-#[derive(Clone)]
-pub struct Row(pub(crate) std::sync::Arc<RowInner>);
+///
+/// A row straight from the driver is owned (no allocation beyond the driver's own); the
+/// query cache turns the rows it keeps into shared ones, the only place a row is cloned.
+pub struct Row(Repr);
+
+enum Repr {
+    Owned(RowInner),
+    Shared(std::sync::Arc<RowInner>),
+}
+
+impl Row {
+    pub(crate) const fn new(inner: RowInner) -> Self {
+        Self(Repr::Owned(inner))
+    }
+
+    fn inner(&self) -> &RowInner {
+        match &self.0 {
+            Repr::Owned(inner) => inner,
+            Repr::Shared(inner) => inner,
+        }
+    }
+
+    /// The same row, shareable: `clone_shared` then works on it.
+    pub(crate) fn into_shared(self) -> Self {
+        match self.0 {
+            Repr::Owned(inner) => Self(Repr::Shared(std::sync::Arc::new(inner))),
+            Repr::Shared(_) => self,
+        }
+    }
+
+    /// A second handle on a shared row; `None` for an owned one.
+    pub(crate) fn clone_shared(&self) -> Option<Self> {
+        match &self.0 {
+            Repr::Shared(inner) => Some(Self(Repr::Shared(inner.clone()))),
+            Repr::Owned(_) => None,
+        }
+    }
+}
 
 macro_rules! getters {
     ($($name:ident -> $t:ty;)+) => {
@@ -342,7 +449,7 @@ macro_rules! getters {
             $(
                 #[doc(hidden)]
                 pub fn $name(&self, index: usize) -> Result<Option<$t>> {
-                    match &*self.0 {
+                    match self.inner() {
                         #[cfg(feature = "sqlite")]
                         RowInner::Sqlite(row) => sqlite::$name(row, index),
                         #[cfg(feature = "postgres")]
@@ -383,7 +490,7 @@ impl Row {
     /// Number of columns.
     pub fn len(&self) -> usize {
         use sqlx::Row as _;
-        match &*self.0 {
+        match self.inner() {
             #[cfg(feature = "sqlite")]
             RowInner::Sqlite(row) => row.len(),
             #[cfg(feature = "postgres")]

@@ -256,7 +256,7 @@ async fn main() -> ExitCode {
         "unit": format!("microseconds per op, median of {} runs", common::RUNS),
         "operations": OPS.iter().map(|(k, label, iters)| json!({ "key": k, "label": label, "iterations": iters })).collect::<Vec<_>>(),
         "seed": { "users": common::USERS, "posts_per_user": common::POSTS_PER_USER },
-        "sqlite": "fresh file per contender, WAL, synchronous=FULL (sqlx default; loco-orm has no pragma option)",
+        "sqlite": "fresh file per contender; sqlx contender: sqlx defaults (journal_mode as created, synchronous=FULL); loco-orm: its D145 file-database defaults (WAL, synchronous=NORMAL)",
         "results": Value::Object(by_backend),
         "skipped": skipped,
         "debug_build": cfg!(debug_assertions),

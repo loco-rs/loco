@@ -12,7 +12,7 @@ use std::time::Duration;
 use tokio::sync::Mutex;
 
 use crate::ast::Statement;
-use crate::driver::{self, PoolConfig, Row};
+use crate::driver::{self, JournalMode, PoolConfig, Row, Synchronous};
 pub use crate::error::Dialect;
 use crate::error::{Error, Result};
 use crate::types::{truncate_micros, Timestamp};
@@ -65,6 +65,13 @@ pub struct ConnectOptions {
     idle_timeout: Option<Duration>,
     max_lifetime: Option<Duration>,
     lock_timeout: Option<Duration>,
+    test_before_acquire: bool,
+    journal_mode: Option<JournalMode>,
+    synchronous: Option<Synchronous>,
+    pragmas: Vec<(String, String)>,
+    statement_cache_capacity: usize,
+    row_buffer_size: usize,
+    copy_threshold: Option<usize>,
     replica_url: Option<String>,
     clock: Arc<dyn Clock>,
     hooks: Vec<StatementHook>,
@@ -81,6 +88,13 @@ impl ConnectOptions {
             idle_timeout: Some(Duration::from_secs(600)),
             max_lifetime: Some(Duration::from_mins(30)),
             lock_timeout: Some(Duration::from_secs(5)),
+            test_before_acquire: false,
+            journal_mode: None,
+            synchronous: None,
+            pragmas: Vec::new(),
+            statement_cache_capacity: 100,
+            row_buffer_size: 50,
+            copy_threshold: Some(1000),
             replica_url: None,
             clock: Arc::new(SystemClock),
             hooks: Vec::new(),
@@ -130,6 +144,76 @@ impl ConnectOptions {
         self
     }
 
+    /// Ping a pooled connection before handing it out (default `false`). sqlx pings by
+    /// default, which costs one extra round trip on every acquire; with `false` a connection
+    /// that broke while idle (server restart, network drop, `idle_in_transaction` kill)
+    /// surfaces as an `Error::ConnectionLost` on its first use instead. `idle_timeout` and
+    /// `max_lifetime` bound how long a connection can sit broken. Turn it on when the
+    /// network between app and database drops idle connections silently.
+    #[must_use]
+    pub const fn test_before_acquire(mut self, on: bool) -> Self {
+        self.test_before_acquire = on;
+        self
+    }
+
+    /// SQLite `journal_mode`. File databases default to WAL (Rails 8); in-memory databases
+    /// are left alone. Ignored by PostgreSQL.
+    #[must_use]
+    pub const fn journal_mode(mut self, mode: JournalMode) -> Self {
+        self.journal_mode = Some(mode);
+        self
+    }
+
+    /// SQLite `synchronous`. File databases default to `Normal` (Rails 8; safe with WAL,
+    /// the last commits can be lost on power failure, not on a crash of the process). Use
+    /// `Full` for durability of every commit. Ignored by PostgreSQL.
+    #[must_use]
+    pub const fn synchronous(mut self, mode: Synchronous) -> Self {
+        self.synchronous = Some(mode);
+        self
+    }
+
+    /// An extra SQLite pragma, run on every new connection after the defaults
+    /// (`.pragma("mmap_size", "0")`). Names and values are plain words. Ignored by
+    /// PostgreSQL.
+    #[must_use]
+    pub fn pragma(mut self, name: impl Into<String>, value: impl Into<String>) -> Self {
+        self.pragmas.push((name.into(), value.into()));
+        self
+    }
+
+    /// Prepared statements each connection keeps (least recently used out; default 100).
+    /// Every statement the ORM sends is prepared once per connection and reused, so the
+    /// cache should hold the app's distinct statements: a smaller one re-prepares on every
+    /// miss. `0` disables caching.
+    #[must_use]
+    pub const fn statement_cache_capacity(mut self, n: usize) -> Self {
+        self.statement_cache_capacity = n;
+        self
+    }
+
+    /// SQLite: how many rows a connection's worker thread may run ahead of the caller
+    /// (default 50, sqlx's own; 512 measured no faster). Each row crosses a bounded channel, so a larger buffer means fewer
+    /// wake-ups on a wide result at the cost of memory held per in-flight query. Ignored
+    /// by PostgreSQL.
+    #[must_use]
+    pub const fn row_buffer_size(mut self, n: usize) -> Self {
+        self.row_buffer_size = n;
+        self
+    }
+
+    /// PostgreSQL: send a plain multi-row `INSERT` (`insert_many(..).run`, no `RETURNING`,
+    /// no `ON CONFLICT`) of at least this many rows through `COPY FROM STDIN` (default
+    /// 1000; `None` never). The stored rows, the row count and the constraint errors are
+    /// the same; the statement event still reports the `INSERT`. `COPY` is refused by
+    /// tables under row-level security, and PostgreSQL rules on `INSERT` do not run:
+    /// turn it off for such tables. Ignored by SQLite.
+    #[must_use]
+    pub const fn copy_threshold(mut self, rows: Option<usize>) -> Self {
+        self.copy_threshold = rows;
+        self
+    }
+
     /// Read `db.replica()` from this URL. Without it the replica reads the primary.
     #[must_use]
     pub fn replica_url(mut self, url: impl Into<String>) -> Self {
@@ -161,7 +245,9 @@ pub(crate) mod sealed {
 /// An owned handle to the pool behind `db` when statements can run on it in the background
 /// (`load_async`): a pool that can open more than one connection at a time.
 pub(crate) fn background_pool(db: &impl Executor) -> Option<impl Executor + Clone + 'static> {
-    db.__pool().filter(|pool| pool.supports_concurrent_connections()).cloned()
+    db.__pool()
+        .filter(|pool| pool.supports_concurrent_connections())
+        .cloned()
 }
 
 /// Something statements can be run on. Sealed.
@@ -411,6 +497,13 @@ impl Db {
             idle_timeout: options.idle_timeout,
             max_lifetime: options.max_lifetime,
             lock_timeout: options.lock_timeout,
+            test_before_acquire: options.test_before_acquire,
+            journal_mode: options.journal_mode,
+            synchronous: options.synchronous,
+            pragmas: options.pragmas,
+            statement_cache_capacity: options.statement_cache_capacity,
+            row_buffer_size: options.row_buffer_size,
+            copy_threshold: options.copy_threshold,
         };
         let concurrent = config.max_connections > 1 && !driver::is_in_memory(&config.url);
         let pool = driver::Pool::connect(&config).await?;
@@ -629,8 +722,8 @@ impl Db {
     /// Check that the database answers.
     pub async fn ping(&self) -> Result<()> {
         let statement = Statement {
-        reports: Vec::new(),
-        skip_cache: false,
+            reports: Vec::new(),
+            skip_cache: false,
             sql: "SELECT 1".to_string(),
             binds: Vec::new(),
         };
