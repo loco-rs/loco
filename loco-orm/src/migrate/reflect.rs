@@ -205,6 +205,8 @@ impl<E: Executor> SchemaReader<'_, E> {
             .__fetch(Statement {
                 sql: text_sql.to_owned(),
                 binds: table.map(text).into_iter().collect(),
+                // The catalog is read live: a cached answer would hide a migration.
+                skip_cache: true,
             })
             .await
     }
