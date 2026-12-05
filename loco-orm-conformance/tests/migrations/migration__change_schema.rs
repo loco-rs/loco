@@ -666,3 +666,20 @@ async fn migration__change_schema__test_column_exists_on_table_with_no_options_p
     check("L458", &column_exists(m.db(), "testings", "foo", &Want::default()).await);
     check("L459", &column_exists(m.db(), "testings", "bar", &Want::default()).await);
 }
+
+#[tokio::test]
+async fn migration__change_schema__test_add_column_with_datetime_in_timestamptz_mode() {
+    if rails_skipped() {
+        return;
+    }
+    // `with_postgresql_datetime_type(:timestamptz)`: loco-orm's `timestamp` is the zoned type.
+    let m = testings(|t| {
+        t.id();
+        t.timestamp("foo").null();
+    })
+    .await;
+    use loco_orm::reflect::Reflect;
+    let col = m.db().schema().column("testings", "foo").await.unwrap_or_else(|e| panic!("column: {e}"));
+    check("L312", &col.as_ref().map(|c| loco_orm_conformance::mig::Sym::new(loco_orm_conformance::ar::assoc::s2::rails_type(c.ty))));
+    check("L313", &col.map(|c| c.sql_type));
+}

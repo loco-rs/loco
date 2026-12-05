@@ -7,6 +7,7 @@
 //! `mig::Mock::expect` names the operation each Rails expectation corresponds to,
 //! and `verify` compares it with what `change_table` recorded.
 use loco_orm_conformance::mig::{self, Mock};
+use loco_orm_conformance::oracle::Dialect;
 use loco_orm_conformance::prelude::*;
 
 #[tokio::test]
@@ -500,4 +501,40 @@ async fn migration__change_table__test_index_creates_index() {
         t.index("bar");
     });
     check("L13", &mock.verify(&ops));
+}
+
+// ---- `index_exists?` / `check_constraint_exists?` inside `change_table` (D120) -----------
+//
+// Rails' `Table#index_exists?` forwards to the connection, which the mock records. loco-orm's
+// `TableBuilder` records DDL operations only; the question is asked of `db.schema()`
+// (`index_exists`, `check_constraint_named`, ported in migration__index / migration__check_constraint).
+
+#[tokio::test]
+async fn migration__change_table__test_index_exists() {
+    if known_gap(Dialect::Sqlite, "change-table-exists-queries") {
+        return;
+    }
+    if known_gap(Dialect::Postgres, "change-table-exists-queries") {
+        return;
+    }
+}
+
+#[tokio::test]
+async fn migration__change_table__test_index_exists_with_options() {
+    if known_gap(Dialect::Sqlite, "change-table-exists-queries") {
+        return;
+    }
+    if known_gap(Dialect::Postgres, "change-table-exists-queries") {
+        return;
+    }
+}
+
+#[tokio::test]
+async fn migration__change_table__test_check_constraint_exists() {
+    if known_gap(Dialect::Sqlite, "change-table-exists-queries") {
+        return;
+    }
+    if known_gap(Dialect::Postgres, "change-table-exists-queries") {
+        return;
+    }
 }

@@ -56,7 +56,7 @@ mod migration__rename_table;
 /// `migration/schema_definitions_test.rb`: 8 manifest rows, 0 `port`.
 mod migration__schema_definitions {}
 /// `migration/unique_constraint_test.rb`: 15 manifest rows, 0 `port`.
-mod migration__unique_constraint {}
+mod migration__unique_constraint;
 /// `migrator_test.rb`: 35 manifest rows, 21 `port`.
 mod migrator;
 /// `multi_db_migrator_test.rb`: 8 manifest rows, 6 `port`.
