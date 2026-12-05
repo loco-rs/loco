@@ -22,7 +22,7 @@ area = "associations"
 ruby = "test_should_property_quote_string_primary_keys"
 class = "HasAndBelongsToManyAssociationsTest"
 kind = "def"
-status = "deferred(habtm)"
+status = "port"
 decision = "D61"
 
 [[test]]
@@ -32,7 +32,7 @@ area = "associations"
 ruby = "test_proper_usage_of_primary_keys_and_join_table"
 class = "HasAndBelongsToManyAssociationsTest"
 kind = "def"
-status = "deferred(habtm)"
+status = "port"
 decision = "D61"
 
 [[test]]
@@ -42,7 +42,7 @@ area = "associations"
 ruby = "test_has_and_belongs_to_many"
 class = "HasAndBelongsToManyAssociationsTest"
 kind = "def"
-status = "deferred(habtm)"
+status = "port"
 decision = "D61"
 
 [[test]]
@@ -52,7 +52,7 @@ area = "associations"
 ruby = "test_adding_single"
 class = "HasAndBelongsToManyAssociationsTest"
 kind = "def"
-status = "deferred(habtm)"
+status = "port"
 decision = "D61"
 
 [[test]]
@@ -73,7 +73,7 @@ area = "associations"
 ruby = "test_adding_from_the_project"
 class = "HasAndBelongsToManyAssociationsTest"
 kind = "def"
-status = "deferred(habtm)"
+status = "port"
 decision = "D61"
 
 [[test]]
@@ -83,7 +83,7 @@ area = "associations"
 ruby = "test_adding_from_the_project_fixed_timestamp"
 class = "HasAndBelongsToManyAssociationsTest"
 kind = "def"
-status = "deferred(habtm)"
+status = "port"
 decision = "D61"
 
 [[test]]
@@ -93,7 +93,7 @@ area = "associations"
 ruby = "test_adding_multiple"
 class = "HasAndBelongsToManyAssociationsTest"
 kind = "def"
-status = "deferred(habtm)"
+status = "port"
 decision = "D61"
 
 [[test]]
@@ -103,7 +103,7 @@ area = "associations"
 ruby = "test_adding_a_collection"
 class = "HasAndBelongsToManyAssociationsTest"
 kind = "def"
-status = "deferred(habtm)"
+status = "port"
 decision = "D61"
 
 [[test]]
@@ -113,7 +113,7 @@ area = "associations"
 ruby = "test_habtm_adding_before_save"
 class = "HasAndBelongsToManyAssociationsTest"
 kind = "def"
-status = "deferred(habtm)"
+status = "deferred(association-collection-writes)"
 decision = "D61"
 
 [[test]]
@@ -123,7 +123,7 @@ area = "associations"
 ruby = "test_habtm_saving_multiple_relationships"
 class = "HasAndBelongsToManyAssociationsTest"
 kind = "def"
-status = "deferred(habtm)"
+status = "deferred(association-collection-writes)"
 decision = "D61"
 
 [[test]]
@@ -133,7 +133,7 @@ area = "associations"
 ruby = "test_habtm_distinct_order_preserved"
 class = "HasAndBelongsToManyAssociationsTest"
 kind = "def"
-status = "deferred(habtm)"
+status = "port"
 decision = "D61"
 
 [[test]]
@@ -143,7 +143,7 @@ area = "associations"
 ruby = "test_habtm_collection_size_from_build"
 class = "HasAndBelongsToManyAssociationsTest"
 kind = "def"
-status = "deferred(habtm)"
+status = "deferred(association-collection-writes)"
 decision = "D61"
 
 [[test]]
@@ -153,7 +153,7 @@ area = "associations"
 ruby = "test_habtm_collection_size_from_params"
 class = "HasAndBelongsToManyAssociationsTest"
 kind = "def"
-status = "deferred(habtm)"
+status = "deferred(association-collection-writes)"
 decision = "D61"
 
 [[test]]
@@ -163,7 +163,7 @@ area = "associations"
 ruby = "test_build"
 class = "HasAndBelongsToManyAssociationsTest"
 kind = "def"
-status = "deferred(habtm)"
+status = "deferred(association-collection-writes)"
 decision = "D61"
 
 [[test]]
@@ -173,7 +173,7 @@ area = "associations"
 ruby = "test_new_aliased_to_build"
 class = "HasAndBelongsToManyAssociationsTest"
 kind = "def"
-status = "deferred(habtm)"
+status = "deferred(association-collection-writes)"
 decision = "D61"
 
 [[test]]
@@ -183,7 +183,7 @@ area = "associations"
 ruby = "test_build_by_new_record"
 class = "HasAndBelongsToManyAssociationsTest"
 kind = "def"
-status = "deferred(habtm)"
+status = "deferred(association-collection-writes)"
 decision = "D61"
 
 [[test]]
@@ -193,7 +193,7 @@ area = "associations"
 ruby = "test_create"
 class = "HasAndBelongsToManyAssociationsTest"
 kind = "def"
-status = "deferred(habtm)"
+status = "deferred(association-collection-writes)"
 decision = "D61"
 
 [[test]]
@@ -203,7 +203,7 @@ area = "associations"
 ruby = "test_creation_respects_hash_condition"
 class = "HasAndBelongsToManyAssociationsTest"
 kind = "def"
-status = "deferred(habtm)"
+status = "deferred(association-collection-writes)"
 decision = "D61"
 
 [[test]]
@@ -213,7 +213,7 @@ area = "associations"
 ruby = "test_distinct_after_the_fact"
 class = "HasAndBelongsToManyAssociationsTest"
 kind = "def"
-status = "deferred(habtm)"
+status = "port"
 decision = "D61"
 
 [[test]]
@@ -223,7 +223,7 @@ area = "associations"
 ruby = "test_distinct_before_the_fact"
 class = "HasAndBelongsToManyAssociationsTest"
 kind = "def"
-status = "deferred(habtm)"
+status = "port"
 decision = "D61"
 
 [[test]]
@@ -233,7 +233,7 @@ area = "associations"
 ruby = "test_distinct_option_prevents_duplicate_push"
 class = "HasAndBelongsToManyAssociationsTest"
 kind = "def"
-status = "deferred(habtm)"
+status = "port"
 decision = "D61"
 
 [[test]]
@@ -243,7 +243,7 @@ area = "associations"
 ruby = "test_distinct_when_association_already_loaded"
 class = "HasAndBelongsToManyAssociationsTest"
 kind = "def"
-status = "deferred(habtm)"
+status = "port"
 decision = "D61"
 
 [[test]]
@@ -253,7 +253,7 @@ area = "associations"
 ruby = "test_deleting"
 class = "HasAndBelongsToManyAssociationsTest"
 kind = "def"
-status = "deferred(habtm)"
+status = "port"
 decision = "D61"
 
 [[test]]
@@ -263,7 +263,7 @@ area = "associations"
 ruby = "test_deleting_array"
 class = "HasAndBelongsToManyAssociationsTest"
 kind = "def"
-status = "deferred(habtm)"
+status = "port"
 decision = "D61"
 
 [[test]]
@@ -273,7 +273,7 @@ area = "associations"
 ruby = "test_deleting_all"
 class = "HasAndBelongsToManyAssociationsTest"
 kind = "def"
-status = "deferred(habtm)"
+status = "port"
 decision = "D61"
 
 [[test]]
@@ -283,7 +283,7 @@ area = "associations"
 ruby = "test_removing_associations_on_destroy"
 class = "HasAndBelongsToManyAssociationsTest"
 kind = "def"
-status = "deferred(habtm)"
+status = "port"
 decision = "D61"
 
 [[test]]
@@ -293,7 +293,7 @@ area = "associations"
 ruby = "test_destroying"
 class = "HasAndBelongsToManyAssociationsTest"
 kind = "def"
-status = "deferred(habtm)"
+status = "port"
 decision = "D61"
 
 [[test]]
@@ -303,7 +303,7 @@ area = "associations"
 ruby = "test_destroying_many"
 class = "HasAndBelongsToManyAssociationsTest"
 kind = "def"
-status = "deferred(habtm)"
+status = "port"
 decision = "D61"
 
 [[test]]
@@ -313,7 +313,7 @@ area = "associations"
 ruby = "test_destroy_all"
 class = "HasAndBelongsToManyAssociationsTest"
 kind = "def"
-status = "deferred(habtm)"
+status = "port"
 decision = "D61"
 
 [[test]]
@@ -323,7 +323,7 @@ area = "associations"
 ruby = "test_destroy_associations_destroys_multiple_associations"
 class = "HasAndBelongsToManyAssociationsTest"
 kind = "def"
-status = "deferred(habtm)"
+status = "deferred(association-callbacks)"
 decision = "D61"
 
 [[test]]
@@ -333,7 +333,7 @@ area = "associations"
 ruby = "test_associations_with_conditions"
 class = "HasAndBelongsToManyAssociationsTest"
 kind = "def"
-status = "deferred(habtm)"
+status = "port"
 decision = "D61"
 
 [[test]]
@@ -343,7 +343,7 @@ area = "associations"
 ruby = "test_find_in_association"
 class = "HasAndBelongsToManyAssociationsTest"
 kind = "def"
-status = "deferred(habtm)"
+status = "port"
 decision = "D61"
 
 [[test]]
@@ -353,7 +353,7 @@ area = "associations"
 ruby = "test_include_uses_array_include_after_loaded"
 class = "HasAndBelongsToManyAssociationsTest"
 kind = "def"
-status = "deferred(habtm)"
+status = "deferred(collection-proxy)"
 decision = "D61"
 
 [[test]]
@@ -363,7 +363,7 @@ area = "associations"
 ruby = "test_include_checks_if_record_exists_if_target_not_loaded"
 class = "HasAndBelongsToManyAssociationsTest"
 kind = "def"
-status = "deferred(habtm)"
+status = "deferred(collection-proxy)"
 decision = "D61"
 
 [[test]]
@@ -373,7 +373,7 @@ area = "associations"
 ruby = "test_include_returns_false_for_non_matching_record_to_verify_scoping"
 class = "HasAndBelongsToManyAssociationsTest"
 kind = "def"
-status = "deferred(habtm)"
+status = "port"
 decision = "D61"
 
 [[test]]
@@ -383,7 +383,7 @@ area = "associations"
 ruby = "test_find_with_merged_options"
 class = "HasAndBelongsToManyAssociationsTest"
 kind = "def"
-status = "deferred(habtm)"
+status = "port"
 decision = "D61"
 
 [[test]]
@@ -393,7 +393,7 @@ area = "associations"
 ruby = "test_dynamic_find_should_respect_association_order"
 class = "HasAndBelongsToManyAssociationsTest"
 kind = "def"
-status = "deferred(habtm)"
+status = "deferred(association-scope)"
 decision = "D61"
 
 [[test]]
@@ -403,7 +403,7 @@ area = "associations"
 ruby = "test_find_should_append_to_association_order"
 class = "HasAndBelongsToManyAssociationsTest"
 kind = "def"
-status = "deferred(habtm)"
+status = "deferred(association-scope)"
 decision = "D61"
 
 [[test]]
@@ -413,7 +413,7 @@ area = "associations"
 ruby = "test_dynamic_find_all_should_respect_readonly_access"
 class = "HasAndBelongsToManyAssociationsTest"
 kind = "def"
-status = "deferred(habtm)"
+status = "deferred(readonly-records)"
 decision = "D61"
 
 [[test]]
@@ -423,7 +423,7 @@ area = "associations"
 ruby = "test_new_with_values_in_collection"
 class = "HasAndBelongsToManyAssociationsTest"
 kind = "def"
-status = "deferred(habtm)"
+status = "deferred(association-collection-writes)"
 decision = "D61"
 
 [[test]]
@@ -433,7 +433,7 @@ area = "associations"
 ruby = "test_find_in_association_with_options"
 class = "HasAndBelongsToManyAssociationsTest"
 kind = "def"
-status = "deferred(habtm)"
+status = "port"
 decision = "D61"
 
 [[test]]
@@ -443,7 +443,7 @@ area = "associations"
 ruby = "test_association_with_extend_option"
 class = "HasAndBelongsToManyAssociationsTest"
 kind = "def"
-status = "deferred(habtm)"
+status = "deferred(association-extensions)"
 decision = "D61"
 
 [[test]]
@@ -453,7 +453,7 @@ area = "associations"
 ruby = "test_replace_with_less"
 class = "HasAndBelongsToManyAssociationsTest"
 kind = "def"
-status = "deferred(habtm)"
+status = "deferred(association-writers)"
 decision = "D61"
 
 [[test]]
@@ -463,7 +463,7 @@ area = "associations"
 ruby = "test_replace_with_new"
 class = "HasAndBelongsToManyAssociationsTest"
 kind = "def"
-status = "deferred(habtm)"
+status = "deferred(association-writers)"
 decision = "D61"
 
 [[test]]
@@ -473,7 +473,7 @@ area = "associations"
 ruby = "test_replace_on_new_object"
 class = "HasAndBelongsToManyAssociationsTest"
 kind = "def"
-status = "deferred(habtm)"
+status = "deferred(association-collection-writes)"
 decision = "D61"
 
 [[test]]
@@ -483,7 +483,7 @@ area = "associations"
 ruby = "test_consider_type"
 class = "HasAndBelongsToManyAssociationsTest"
 kind = "def"
-status = "deferred(habtm)"
+status = "deferred(sti)"
 decision = "D61"
 
 [[test]]
@@ -493,7 +493,7 @@ area = "associations"
 ruby = "test_symbol_join_table"
 class = "HasAndBelongsToManyAssociationsTest"
 kind = "def"
-status = "deferred(habtm)"
+status = "deferred(association-scope)"
 decision = "D61"
 
 [[test]]
@@ -503,7 +503,7 @@ area = "associations"
 ruby = "test_update_columns_after_push_without_duplicate_join_table_rows"
 class = "HasAndBelongsToManyAssociationsTest"
 kind = "def"
-status = "deferred(habtm)"
+status = "port"
 decision = "D61"
 
 [[test]]
@@ -513,7 +513,7 @@ area = "associations"
 ruby = "test_updating_attributes_on_non_rich_associations"
 class = "HasAndBelongsToManyAssociationsTest"
 kind = "def"
-status = "deferred(habtm)"
+status = "deferred(association-writers)"
 decision = "D61"
 
 [[test]]
@@ -523,7 +523,7 @@ area = "associations"
 ruby = "test_habtm_respects_select"
 class = "HasAndBelongsToManyAssociationsTest"
 kind = "def"
-status = "deferred(habtm)"
+status = "deferred(association-scope)"
 decision = "D61"
 
 [[test]]
@@ -533,7 +533,7 @@ area = "associations"
 ruby = "test_habtm_selects_all_columns_by_default"
 class = "HasAndBelongsToManyAssociationsTest"
 kind = "def"
-status = "deferred(habtm)"
+status = "port"
 decision = "D61"
 
 [[test]]
@@ -543,7 +543,7 @@ area = "associations"
 ruby = "test_habtm_respects_select_query_method"
 class = "HasAndBelongsToManyAssociationsTest"
 kind = "def"
-status = "deferred(habtm)"
+status = "port"
 decision = "D61"
 
 [[test]]
@@ -553,7 +553,7 @@ area = "associations"
 ruby = "test_join_middle_table_alias"
 class = "HasAndBelongsToManyAssociationsTest"
 kind = "def"
-status = "deferred(habtm)"
+status = "deferred(association-scope)"
 decision = "D61"
 
 [[test]]
@@ -563,7 +563,7 @@ area = "associations"
 ruby = "test_join_table_alias"
 class = "HasAndBelongsToManyAssociationsTest"
 kind = "def"
-status = "deferred(habtm)"
+status = "deferred(association-scope)"
 decision = "D61"
 
 [[test]]
@@ -573,7 +573,7 @@ area = "associations"
 ruby = "test_join_with_group"
 class = "HasAndBelongsToManyAssociationsTest"
 kind = "def"
-status = "deferred(habtm)"
+status = "deferred(association-scope)"
 decision = "D61"
 
 [[test]]
@@ -583,7 +583,7 @@ area = "associations"
 ruby = "test_find_grouped"
 class = "HasAndBelongsToManyAssociationsTest"
 kind = "def"
-status = "deferred(habtm)"
+status = "deferred(association-scope)"
 decision = "D61"
 
 [[test]]
@@ -593,7 +593,7 @@ area = "associations"
 ruby = "test_find_scoped_grouped"
 class = "HasAndBelongsToManyAssociationsTest"
 kind = "def"
-status = "deferred(habtm)"
+status = "deferred(association-scope)"
 decision = "D61"
 
 [[test]]
@@ -603,7 +603,7 @@ area = "associations"
 ruby = "test_find_scoped_grouped_having"
 class = "HasAndBelongsToManyAssociationsTest"
 kind = "def"
-status = "deferred(habtm)"
+status = "deferred(association-scope)"
 decision = "D61"
 
 [[test]]
@@ -613,7 +613,7 @@ area = "associations"
 ruby = "test_get_ids"
 class = "HasAndBelongsToManyAssociationsTest"
 kind = "def"
-status = "deferred(habtm)"
+status = "port"
 decision = "D61"
 
 [[test]]
@@ -623,7 +623,7 @@ area = "associations"
 ruby = "test_get_ids_for_loaded_associations"
 class = "HasAndBelongsToManyAssociationsTest"
 kind = "def"
-status = "deferred(habtm)"
+status = "deferred(collection-proxy)"
 decision = "D61"
 
 [[test]]
@@ -633,7 +633,7 @@ area = "associations"
 ruby = "test_get_ids_for_unloaded_associations_does_not_load_them"
 class = "HasAndBelongsToManyAssociationsTest"
 kind = "def"
-status = "deferred(habtm)"
+status = "deferred(collection-proxy)"
 decision = "D61"
 
 [[test]]
@@ -643,7 +643,7 @@ area = "associations"
 ruby = "test_assign_ids"
 class = "HasAndBelongsToManyAssociationsTest"
 kind = "def"
-status = "deferred(habtm)"
+status = "deferred(association-writers)"
 decision = "D61"
 
 [[test]]
@@ -653,7 +653,7 @@ area = "associations"
 ruby = "test_assign_ids_ignoring_blanks"
 class = "HasAndBelongsToManyAssociationsTest"
 kind = "def"
-status = "deferred(habtm)"
+status = "deferred(association-writers)"
 decision = "D61"
 
 [[test]]
@@ -663,7 +663,7 @@ area = "associations"
 ruby = "test_singular_ids_are_reloaded_after_collection_concat"
 class = "HasAndBelongsToManyAssociationsTest"
 kind = "def"
-status = "deferred(habtm)"
+status = "port"
 decision = "D61"
 
 [[test]]
@@ -673,7 +673,7 @@ area = "associations"
 ruby = "test_scoped_find_on_through_association_doesnt_return_read_only_records"
 class = "HasAndBelongsToManyAssociationsTest"
 kind = "def"
-status = "deferred(habtm)"
+status = "deferred(readonly-records)"
 decision = "D61"
 
 [[test]]
@@ -683,7 +683,7 @@ area = "associations"
 ruby = "test_has_many_through_polymorphic_has_manys_works"
 class = "HasAndBelongsToManyAssociationsTest"
 kind = "def"
-status = "deferred(habtm)"
+status = "deferred(association-scope)"
 decision = "D61"
 
 [[test]]
@@ -693,7 +693,7 @@ area = "associations"
 ruby = "test_symbols_as_keys"
 class = "HasAndBelongsToManyAssociationsTest"
 kind = "def"
-status = "deferred(habtm)"
+status = "deferred(association-scope)"
 decision = "D61"
 
 [[test]]
@@ -703,7 +703,7 @@ area = "associations"
 ruby = "test_dynamic_find_should_respect_association_include"
 class = "HasAndBelongsToManyAssociationsTest"
 kind = "def"
-status = "deferred(habtm)"
+status = "deferred(association-scope)"
 decision = "D61"
 
 [[test]]
@@ -713,7 +713,7 @@ area = "associations"
 ruby = "test_count"
 class = "HasAndBelongsToManyAssociationsTest"
 kind = "def"
-status = "deferred(habtm)"
+status = "port"
 decision = "D61"
 
 [[test]]
@@ -723,7 +723,7 @@ area = "associations"
 ruby = "test_association_proxy_transaction_method_starts_transaction_in_association_class"
 class = "HasAndBelongsToManyAssociationsTest"
 kind = "def"
-status = "deferred(habtm)"
+status = "deferred(collection-proxy)"
 decision = "D61"
 
 [[test]]
@@ -733,7 +733,7 @@ area = "associations"
 ruby = "test_attributes_are_being_set_when_initialized_from_habtm_association_with_where_clause"
 class = "HasAndBelongsToManyAssociationsTest"
 kind = "def"
-status = "deferred(habtm)"
+status = "deferred(association-collection-writes)"
 decision = "D61"
 
 [[test]]
@@ -743,7 +743,7 @@ area = "associations"
 ruby = "test_attributes_are_being_set_when_initialized_from_habtm_association_with_multiple_where_clauses"
 class = "HasAndBelongsToManyAssociationsTest"
 kind = "def"
-status = "deferred(habtm)"
+status = "deferred(association-collection-writes)"
 decision = "D61"
 
 [[test]]
@@ -753,7 +753,7 @@ area = "associations"
 ruby = "test_include_method_in_has_and_belongs_to_many_association_should_return_true_for_instance_added_with_build"
 class = "HasAndBelongsToManyAssociationsTest"
 kind = "def"
-status = "deferred(habtm)"
+status = "deferred(association-collection-writes)"
 decision = "D61"
 
 [[test]]
@@ -763,7 +763,7 @@ area = "associations"
 ruby = "test_destruction_does_not_error_without_primary_key"
 class = "HasAndBelongsToManyAssociationsTest"
 kind = "def"
-status = "deferred(habtm)"
+status = "port"
 decision = "D61"
 
 [[test]]
@@ -773,7 +773,7 @@ area = "associations"
 ruby = "test_has_and_belongs_to_many_associations_on_new_records_use_null_relations"
 class = "HasAndBelongsToManyAssociationsTest"
 kind = "def"
-status = "deferred(habtm)"
+status = "deferred(association-collection-writes)"
 decision = "D61"
 
 [[test]]
@@ -783,7 +783,7 @@ area = "associations"
 ruby = "test_association_with_validate_false_does_not_run_associated_validation_callbacks_on_create"
 class = "HasAndBelongsToManyAssociationsTest"
 kind = "def"
-status = "deferred(habtm)"
+status = "deferred(autosave)"
 decision = "D61"
 
 [[test]]
@@ -793,7 +793,7 @@ area = "associations"
 ruby = "test_association_with_validate_false_does_not_run_associated_validation_callbacks_on_update"
 class = "HasAndBelongsToManyAssociationsTest"
 kind = "def"
-status = "deferred(habtm)"
+status = "deferred(autosave)"
 decision = "D61"
 
 [[test]]
@@ -803,7 +803,7 @@ area = "associations"
 ruby = "test_custom_join_table"
 class = "HasAndBelongsToManyAssociationsTest"
 kind = "def"
-status = "deferred(habtm)"
+status = "deferred(association-scope)"
 decision = "D61"
 
 [[test]]
@@ -813,7 +813,7 @@ area = "associations"
 ruby = "test_has_and_belongs_to_many_in_a_namespaced_model_pointing_to_a_namespaced_model"
 class = "HasAndBelongsToManyAssociationsTest"
 kind = "def"
-status = "deferred(habtm)"
+status = "deferred(association-scope)"
 decision = "D61"
 
 [[test]]
@@ -823,7 +823,7 @@ area = "associations"
 ruby = "test_has_and_belongs_to_many_in_a_namespaced_model_pointing_to_a_non_namespaced_model"
 class = "HasAndBelongsToManyAssociationsTest"
 kind = "def"
-status = "deferred(habtm)"
+status = "deferred(association-scope)"
 decision = "D61"
 
 [[test]]
@@ -833,7 +833,7 @@ area = "associations"
 ruby = "test_redefine_habtm"
 class = "HasAndBelongsToManyAssociationsTest"
 kind = "def"
-status = "deferred(habtm)"
+status = "deferred(association-scope)"
 decision = "D61"
 
 [[test]]
@@ -843,7 +843,7 @@ area = "associations"
 ruby = "test_habtm_with_reflection_using_class_name_and_fixtures"
 class = "HasAndBelongsToManyAssociationsTest"
 kind = "def"
-status = "deferred(habtm)"
+status = "deferred(association-scope)"
 decision = "D61"
 
 [[test]]
@@ -853,7 +853,7 @@ area = "associations"
 ruby = "test_with_symbol_class_name"
 class = "HasAndBelongsToManyAssociationsTest"
 kind = "def"
-status = "deferred(habtm)"
+status = "deferred(association-scope)"
 decision = "D61"
 
 [[test]]
@@ -863,7 +863,7 @@ area = "associations"
 ruby = "test_alternate_database"
 class = "HasAndBelongsToManyAssociationsTest"
 kind = "def"
-status = "deferred(habtm)"
+status = "deferred(association-scope)"
 decision = "D61"
 
 [[test]]
@@ -873,7 +873,7 @@ area = "associations"
 ruby = "test_habtm_scope_can_unscope"
 class = "HasAndBelongsToManyAssociationsTest"
 kind = "def"
-status = "deferred(habtm)"
+status = "deferred(unscope)"
 decision = "D61"
 
 [[test]]
@@ -883,7 +883,7 @@ area = "associations"
 ruby = "test_preloaded_associations_size"
 class = "HasAndBelongsToManyAssociationsTest"
 kind = "def"
-status = "deferred(habtm)"
+status = "deferred(collection-proxy)"
 decision = "D61"
 
 [[test]]
@@ -893,7 +893,7 @@ area = "associations"
 ruby = "test_has_and_belongs_to_many_is_usable_with_belongs_to_required_by_default"
 class = "HasAndBelongsToManyAssociationsTest"
 kind = "def"
-status = "deferred(habtm)"
+status = "deferred(association-collection-writes)"
 decision = "D61"
 
 [[test]]
@@ -903,7 +903,7 @@ area = "associations"
 ruby = "test_association_name_is_the_same_as_join_table_name"
 class = "HasAndBelongsToManyAssociationsTest"
 kind = "def"
-status = "deferred(habtm)"
+status = "deferred(association-scope)"
 decision = "D61"
 
 [[test]]
@@ -913,7 +913,7 @@ area = "associations"
 ruby = "test_has_and_belongs_to_many_while_partial_inserts_false"
 class = "HasAndBelongsToManyAssociationsTest"
 kind = "def"
-status = "deferred(habtm)"
+status = "deferred(association-collection-writes)"
 decision = "D61"
 
 [[test]]
@@ -923,7 +923,7 @@ area = "associations"
 ruby = "test_has_and_belongs_to_many_with_belongs_to"
 class = "HasAndBelongsToManyAssociationsTest"
 kind = "def"
-status = "deferred(habtm)"
+status = "deferred(association-collection-writes)"
 decision = "D61"
 
 [[test]]
@@ -933,7 +933,7 @@ area = "associations"
 ruby = "test_<association>"
 class = "DeprecatedHasAndBelongsToManyAssociationsTest"
 kind = "test"
-status = "deferred(habtm)"
+status = "deferred(collection-proxy)"
 decision = "D61"
 
 [[test]]
@@ -943,7 +943,7 @@ area = "associations"
 ruby = "test_<association>="
 class = "DeprecatedHasAndBelongsToManyAssociationsTest"
 kind = "test"
-status = "deferred(habtm)"
+status = "deferred(association-writers)"
 decision = "D61"
 
 [[test]]
@@ -953,7 +953,7 @@ area = "associations"
 ruby = "test_<singular_association>_ids"
 class = "DeprecatedHasAndBelongsToManyAssociationsTest"
 kind = "test"
-status = "deferred(habtm)"
+status = "deferred(collection-proxy)"
 decision = "D61"
 
 [[test]]
@@ -963,6 +963,6 @@ area = "associations"
 ruby = "test_<singular_association>_ids="
 class = "DeprecatedHasAndBelongsToManyAssociationsTest"
 kind = "test"
-status = "deferred(habtm)"
+status = "deferred(association-writers)"
 decision = "D61"
 
