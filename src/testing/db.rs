@@ -42,6 +42,16 @@ pub async fn seed<H: Hooks>(ctx: &AppContext) -> Result<()> {
     H::seed(ctx, path).await
 }
 
+/// Applies the app's migrations to the context's database, for tests that boot with
+/// `auto_migrate: false`.
+///
+/// # Errors
+/// When a migration fails.
+#[cfg(loco_orm_db)]
+pub async fn migrate<H: Hooks>(ctx: &AppContext) -> Result<()> {
+    db::migrate::<H>(&ctx.db).await
+}
+
 /// Initializes a test database connection.
 ///
 /// # Errors

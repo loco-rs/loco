@@ -2,6 +2,19 @@
 use std::{env, path::Path};
 
 fn main() {
+    // `loco_orm_db`: loco-rs runs on loco-orm (feature `orm` without `with-db`).
+    // `loco_any_db`: there is a database, whichever ORM.
+    println!("cargo::rustc-check-cfg=cfg(loco_orm_db)");
+    println!("cargo::rustc-check-cfg=cfg(loco_any_db)");
+    let orm = std::env::var_os("CARGO_FEATURE_ORM").is_some();
+    let sea = std::env::var_os("CARGO_FEATURE_WITH_DB").is_some();
+    if orm && !sea {
+        println!("cargo::rustc-cfg=loco_orm_db");
+    }
+    if orm || sea {
+        println!("cargo::rustc-cfg=loco_any_db");
+    }
+
     #[cfg(feature = "embedded_assets")]
     embedded_assets_main();
 

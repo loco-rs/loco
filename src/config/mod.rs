@@ -72,7 +72,7 @@ fn get_default_folder() -> &'static PathBuf {
 pub struct Config {
     pub logger: Logger,
     pub server: Server,
-    #[cfg(feature = "with-db")]
+    #[cfg(loco_any_db)]
     pub database: Database,
     #[serde(default)]
     pub cache: CacheConfig,

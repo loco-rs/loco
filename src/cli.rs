@@ -15,7 +15,9 @@
 //! }
 //! ```
 #[cfg(feature = "with-db")]
-use {crate::boot::run_db, crate::db, sea_orm_migration::MigratorTrait};
+use sea_orm_migration::MigratorTrait;
+#[cfg(loco_any_db)]
+use {crate::boot::run_db, crate::db};
 
 mod tree;
 
@@ -93,7 +95,7 @@ enum Commands {
         #[arg(short, long, action = ArgAction::SetTrue)]
         no_banner: bool,
     },
-    #[cfg(feature = "with-db")]
+    #[cfg(loco_any_db)]
     /// Perform DB operations
     Db {
         #[command(subcommand)]
@@ -537,12 +539,19 @@ enum DbCommands {
         #[arg(default_value_t = 1)]
         steps: u32,
     },
+    /// Roll back the last migrations and apply them again
+    #[cfg(loco_orm_db)]
+    Redo {
+        /// The number of migrations to redo
+        #[arg(default_value_t = 1)]
+        steps: u32,
+    },
     /// Drop all tables, then reapply all migrations
     Reset,
     /// Migration status
     Status,
     /// Generate entity .rs files from database schema
-    #[cfg(debug_assertions)]
+    #[cfg(all(debug_assertions, feature = "with-db"))]
     Entities,
     /// Truncate data in tables (without dropping)
     Truncate,
@@ -563,6 +572,7 @@ enum DbCommands {
         from: PathBuf,
     },
     /// Dump database schema
+    #[cfg(feature = "with-db")]
     Schema,
 }
 
@@ -571,9 +581,11 @@ impl From<DbCommands> for RunDbCommand {
         match value {
             DbCommands::Migrate => Self::Migrate,
             DbCommands::Down { steps } => Self::Down(steps),
+            #[cfg(loco_orm_db)]
+            DbCommands::Redo { steps } => Self::Redo(steps),
             DbCommands::Reset => Self::Reset,
             DbCommands::Status => Self::Status,
-            #[cfg(debug_assertions)]
+            #[cfg(all(debug_assertions, feature = "with-db"))]
             DbCommands::Entities => Self::Entities,
             DbCommands::Truncate => Self::Truncate,
             DbCommands::Seed {
@@ -590,6 +602,7 @@ impl From<DbCommands> for RunDbCommand {
             DbCommands::Create => {
                 unreachable!("Create db should't handled in the global db commands")
             }
+            #[cfg(feature = "with-db")]
             DbCommands::Schema => Self::Schema,
         }
     }
@@ -620,7 +633,7 @@ impl DeploymentKind {
                 port: config.server.port,
             },
             Self::Lambda => loco_gen::DeploymentKind::Lambda {
-                db: cfg!(feature = "with-db"),
+                db: cfg!(loco_any_db),
                 include_paths: Self::runtime_asset_paths(config),
             },
         };
@@ -745,7 +758,7 @@ where
     Ok((s[..pos].parse()?, s[pos + 1..].parse()?))
 }
 
-#[cfg(feature = "with-db")]
+#[cfg(loco_any_db)]
 /// run playgroup code
 ///
 /// # Errors
@@ -848,12 +861,91 @@ pub async fn main<H: Hooks, M: MigratorTrait>() -> crate::Result<()> {
             };
             start::<H>(boot_result, serve_params, no_banner).await?;
         }
-        #[cfg(feature = "with-db")]
+        #[cfg(loco_any_db)]
         Commands::Db { command } => {
             if matches!(command, DbCommands::Create) {
                 db::create(&app_context.config.database.uri).await?;
             } else {
                 run_db::<H, M>(&app_context, command.into()).await?;
+            }
+        }
+        command => dispatch_common::<H>(command, &environment, app_context).await?,
+    }
+    Ok(())
+}
+
+/// The CLI entry point under loco-orm: the same commands as the Sea-ORM `main`, with
+/// the app's migrations taken from [`Hooks::migrations`] (so there is no migrator type
+/// argument).
+///
+/// # Errors
+///
+/// Returns an any error indicating success or failure during the CLI execution.
+#[cfg(loco_orm_db)]
+pub async fn main<H: Hooks>() -> crate::Result<()> {
+    let cli: Cli = Cli::parse();
+    let environment: Environment = cli.environment.unwrap_or_else(resolve_from_env).into();
+
+    // `doctor --production` used to be a filter over which checks ran, while the
+    // config it checked stayed whatever the ambient environment resolved to —
+    // `development` unless LOCO_ENV said otherwise. On a server that had not set
+    // LOCO_ENV, it reported a clean bill of health for the development database
+    // and never opened the production config at all. Resolve it here, before
+    // anything is loaded, so the flag selects the environment it names.
+    let environment = match cli.command {
+        Commands::Doctor {
+            production: true, ..
+        } if environment != Environment::Production => {
+            eprintln!(
+                "`doctor --production` is deprecated; use `--environment production` (or set \
+                 LOCO_ENV). Checking the production environment."
+            );
+            Environment::Production
+        }
+        _ => environment,
+    };
+
+    let config = H::load_config(&environment).await?;
+    let app_context = create_context::<H>(&environment, config).await?;
+
+    if !H::init_logger(&app_context)? {
+        logger::init::<H>(&app_context.config.logger)?;
+    }
+
+    let task_span = create_root_span(&environment);
+    let _guard = task_span.enter();
+
+    match cli.command {
+        Commands::Start {
+            worker,
+            server_and_worker,
+            all,
+            scheduler,
+            binding,
+            port,
+            no_banner,
+        } => {
+            let start_mode = start_mode_from_flags(all, server_and_worker, worker, scheduler);
+
+            let boot_result = Box::pin(create_app::<H>(
+                start_mode,
+                &environment,
+                app_context.config,
+            ))
+            .await?;
+            let serve_params = ServeParams {
+                port: port.unwrap_or(boot_result.app_context.config.server.port),
+                binding: binding
+                    .unwrap_or_else(|| boot_result.app_context.config.server.binding.clone()),
+            };
+            start::<H>(boot_result, serve_params, no_banner).await?;
+        }
+        #[cfg(loco_any_db)]
+        Commands::Db { command } => {
+            if matches!(command, DbCommands::Create) {
+                db::create(&app_context.config.database.uri).await?;
+            } else {
+                run_db::<H>(&app_context, command.into()).await?;
             }
         }
         command => dispatch_common::<H>(command, &environment, app_context).await?,
@@ -991,7 +1083,7 @@ async fn dispatch_common<H: Hooks>(
                  `dispatch_common`",
             ));
         }
-        #[cfg(feature = "with-db")]
+        #[cfg(loco_any_db)]
         Commands::Db { .. } => {
             return Err(Error::string(
                 "internal error: `Db` command must be handled by the caller, not \
@@ -1002,7 +1094,7 @@ async fn dispatch_common<H: Hooks>(
     Ok(())
 }
 
-#[cfg(not(feature = "with-db"))]
+#[cfg(not(loco_any_db))]
 pub async fn main<H: Hooks>() -> crate::Result<()> {
     let cli = Cli::parse();
     let environment: Environment = cli.environment.unwrap_or_else(resolve_from_env).into();

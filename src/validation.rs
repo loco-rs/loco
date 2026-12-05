@@ -99,6 +99,59 @@ impl From<ValidationErrors> for ModelValidationErrors {
     }
 }
 
+/// loco-orm's validation failures as the response body's shape: per field, one entry per
+/// failure with a `code` (Rails' error type, `blank`, `taken`, `too_short`, ...) and its
+/// `message`.
+#[cfg(loco_orm_db)]
+impl From<&loco_orm::error::ValidationErrors> for ModelValidationErrors {
+    fn from(value: &loco_orm::error::ValidationErrors) -> Self {
+        let mut map: BTreeMap<String, Vec<ValidationError>> = BTreeMap::new();
+        for (field, message) in value.iter() {
+            map.entry(field.to_string())
+                .or_default()
+                .push(ValidationError {
+                    code: orm_error_code(message).to_string(),
+                    message: Some(message.to_string()),
+                    params: HashMap::new(),
+                });
+        }
+        Self { errors: map }
+    }
+}
+
+#[cfg(loco_orm_db)]
+impl From<loco_orm::error::ValidationErrors> for ModelValidationErrors {
+    fn from(value: loco_orm::error::ValidationErrors) -> Self {
+        Self::from(&value)
+    }
+}
+
+/// The Rails error type behind one of loco-orm's default messages. The ORM keeps the
+/// kind private (friction W6A-1), so it is read back from the message; a message of the
+/// app's own is `invalid`.
+#[cfg(loco_orm_db)]
+fn orm_error_code(message: &str) -> &'static str {
+    const KINDS: [(&str, &str); 10] = [
+        ("can't be blank", "blank"),
+        ("must be blank", "present"),
+        ("has already been taken", "taken"),
+        ("is too short", "too_short"),
+        ("is too long", "too_long"),
+        ("is the wrong length", "wrong_length"),
+        (
+            "must be greater than or equal to",
+            "greater_than_or_equal_to",
+        ),
+        ("must be less than or equal to", "less_than_or_equal_to"),
+        ("is not included in the list", "inclusion"),
+        ("is reserved", "exclusion"),
+    ];
+    KINDS
+        .iter()
+        .find(|(prefix, _)| message.starts_with(prefix))
+        .map_or("invalid", |(_, code)| code)
+}
+
 /// The key the `validator` crate files struct-level (`#[validate(schema(..))]`)
 /// errors under.
 const STRUCT_LEVEL_KEY: &str = "__all__";

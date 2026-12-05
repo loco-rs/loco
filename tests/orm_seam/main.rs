@@ -1,0 +1,639 @@
+//! The loco-orm seam (D140): a minimal app with one model and one migration booted
+//! through `create_app`, then driven through HTTP handlers.
+//!
+//! Runs on SQLite always and on PostgreSQL when `ORM_PG_URL` is set (a database of its
+//! own is created for each test and dropped after it). Built only for
+//! `--no-default-features --features orm,..`; under `--all-features` the Sea-ORM path
+//! is the one compiled and this file is empty.
+#![cfg(all(feature = "orm", not(feature = "with-db")))]
+#![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
+
+use std::path::Path as FsPath;
+use std::sync::atomic::{AtomicU32, Ordering};
+
+use async_trait::async_trait;
+use axum::http::StatusCode;
+use axum::response::IntoResponse;
+use loco_orm::error::{Op, Violation};
+use loco_orm::migrate::{Change, Migrations, Schema, State as MigrationState};
+use loco_rs::{
+    app::{AppContext, Hooks, Initializer},
+    bgworker::Queue,
+    boot::{create_app, BootResult, StartMode},
+    config::{Config, ValidationResponse},
+    controller::AppRoutes,
+    db,
+    environment::Environment,
+    prelude::*,
+    task::Tasks,
+    tests_cfg::config::test_config,
+    TestServer,
+};
+use serde::{Deserialize, Serialize};
+
+// ---------------------------------------------------------------- the app
+
+#[model(table = "seam_notes")]
+pub struct Note {
+    pub id: Id<Note>,
+    pub slug: String,
+    #[validate(length(min = 2))]
+    pub title: String,
+    pub created_at: Timestamp,
+    pub updated_at: Timestamp,
+}
+
+pub struct CreateNotes;
+impl Change for CreateNotes {
+    fn change(&self, s: &mut Schema) {
+        s.create_table("seam_notes", |t| {
+            t.id();
+            t.string("slug").unique();
+            t.string("title");
+            t.timestamps();
+        });
+    }
+}
+
+#[derive(Debug, Deserialize, Serialize)]
+struct NoteParams {
+    slug: String,
+    title: String,
+}
+
+#[derive(Debug, Serialize)]
+struct NoteView {
+    id: i64,
+    slug: String,
+    title: String,
+}
+
+impl From<Note> for NoteView {
+    fn from(note: Note) -> Self {
+        Self {
+            id: note.id.into_inner(),
+            slug: note.slug,
+            title: note.title,
+        }
+    }
+}
+
+async fn create(State(ctx): State<AppContext>, Json(p): Json<NoteParams>) -> Result<Response> {
+    let note = Note::new()
+        .slug(p.slug)
+        .title(p.title)
+        .create(&ctx.db)
+        .await?;
+    Ok((StatusCode::CREATED, Json(NoteView::from(note))).into_response())
+}
+
+async fn show(State(ctx): State<AppContext>, Path(id): Path<i64>) -> Result<Response> {
+    // `?` turns `orm::Error::NotFound` into the 404 response.
+    let note = Note::find(id, &ctx.db).await?;
+    Ok(Json(NoteView::from(note)).into_response())
+}
+
+// A handler that goes through the model error type, as the starter's `User` finders do.
+async fn show_model(State(ctx): State<AppContext>, Path(id): Path<i64>) -> Result<Response> {
+    let note: ModelResult<Note> = Note::find(id, &ctx.db).await.map_err(ModelError::from);
+    Ok(Json(NoteView::from(note?)).into_response())
+}
+
+// The `Db` is also a plain axum state.
+async fn count(State(db): State<Db>) -> Result<Response> {
+    let n = Note::query().count(&db).await?;
+    Ok(Json(serde_json::json!({ "count": n })).into_response())
+}
+
+pub struct SeamApp;
+
+#[async_trait]
+impl Hooks for SeamApp {
+    fn app_name() -> &'static str {
+        "orm_seam"
+    }
+
+    async fn boot(
+        mode: StartMode,
+        environment: &Environment,
+        config: Config,
+    ) -> Result<BootResult> {
+        create_app::<Self>(mode, environment, config).await
+    }
+
+    async fn initializers(_ctx: &AppContext) -> Result<Vec<Box<dyn Initializer>>> {
+        Ok(vec![])
+    }
+
+    fn routes(_ctx: &AppContext) -> AppRoutes {
+        AppRoutes::empty().add_route(
+            Routes::new()
+                .prefix("notes")
+                .add("/", post(create))
+                .add("/count", get(count))
+                .add("/{id}", get(show))
+                .add("/{id}/model", get(show_model)),
+        )
+    }
+
+    async fn connect_workers(_ctx: &AppContext, _queue: &Queue) -> Result<()> {
+        Ok(())
+    }
+
+    fn register_tasks(_tasks: &mut Tasks) {}
+
+    fn migrations() -> loco_orm::migrate::Migrations {
+        Migrations::new().add(20240101_000001, "create_notes", CreateNotes)
+    }
+
+    async fn truncate(ctx: &AppContext) -> Result<()> {
+        db::truncate::<Note>(&ctx.db).await?;
+        Ok(())
+    }
+
+    async fn seed(_ctx: &AppContext, _path: &FsPath) -> Result<()> {
+        Ok(())
+    }
+}
+
+// ---------------------------------------------------------------- harness
+
+#[derive(Clone, Copy, Debug)]
+enum Dialect {
+    Sqlite,
+    Postgres,
+}
+
+/// One database for one test, dropped (a file removed, a database dropped) at the end.
+struct TestDb {
+    uri: String,
+    cleanup: Cleanup,
+}
+
+enum Cleanup {
+    File(std::path::PathBuf),
+    Postgres { admin_uri: String, name: String },
+}
+
+static COUNTER: AtomicU32 = AtomicU32::new(0);
+
+impl TestDb {
+    async fn new(dialect: Dialect) -> Option<Self> {
+        let n = COUNTER.fetch_add(1, Ordering::SeqCst);
+        let unique = format!("orm_seam_{}_{n}", std::process::id());
+        match dialect {
+            Dialect::Sqlite => {
+                let path = std::env::temp_dir().join(format!("{unique}.db"));
+                Some(Self {
+                    uri: format!("sqlite://{}?mode=rwc", path.display()),
+                    cleanup: Cleanup::File(path),
+                })
+            }
+            Dialect::Postgres => {
+                let base = std::env::var("ORM_PG_URL").ok()?;
+                let (prefix, _) = base.rsplit_once('/').expect("ORM_PG_URL has a database");
+                let uri = format!("{prefix}/{unique}");
+                db::create(&uri).await.expect("create the seam database");
+                Some(Self {
+                    uri,
+                    cleanup: Cleanup::Postgres {
+                        admin_uri: format!("{prefix}/postgres"),
+                        name: unique,
+                    },
+                })
+            }
+        }
+    }
+
+    fn config(&self) -> Config {
+        let mut config = test_config();
+        config.database.uri = self.uri.clone();
+        config.database.min_connections = 1;
+        config.database.max_connections = 4;
+        config.database.connect_timeout = 5000;
+        config.database.auto_migrate = true;
+        config.errors.validation_response = ValidationResponse::UnprocessableEntity;
+        config
+    }
+
+    async fn drop_db(self) {
+        match self.cleanup {
+            Cleanup::File(path) => {
+                let _ = std::fs::remove_file(&path);
+                let _ = std::fs::remove_file(format!("{}-wal", path.display()));
+                let _ = std::fs::remove_file(format!("{}-shm", path.display()));
+            }
+            Cleanup::Postgres { admin_uri, name } => {
+                let admin = Db::connect(&admin_uri).await.expect("admin connection");
+                let sql = format!("DROP DATABASE IF EXISTS \"{name}\" WITH (FORCE)");
+                loco_orm::raw::execute(&sql)
+                    .run(&admin)
+                    .await
+                    .expect("drop");
+                admin.close().await;
+            }
+        }
+    }
+}
+
+/// Boots the app (auto-migrating) and gives a test server over its router.
+async fn boot(db: &TestDb) -> (AppContext, TestServer) {
+    let boot = SeamApp::boot(StartMode::ServerOnly, &Environment::Test, db.config())
+        .await
+        .expect("boot");
+    let server = TestServer::new(boot.router.expect("a router")).expect("test server");
+    (boot.app_context, server)
+}
+
+/// Runs `body` on every dialect that is available; the PostgreSQL leg needs `ORM_PG_URL`.
+async fn on_each_dialect<F, Fut>(body: F)
+where
+    F: Fn(TestDb) -> Fut,
+    Fut: std::future::Future<Output = ()>,
+{
+    for dialect in [Dialect::Sqlite, Dialect::Postgres] {
+        match TestDb::new(dialect).await {
+            Some(db) => body(db).await,
+            None => eprintln!("skipping {dialect:?}: ORM_PG_URL is not set"),
+        }
+    }
+}
+
+// ---------------------------------------------------------------- tests
+
+#[tokio::test]
+async fn boot_migrates_and_serves_a_request() {
+    on_each_dialect(|test_db| async move {
+        let (ctx, server) = boot(&test_db).await;
+
+        // The boot ran `Hooks::migrations()` because `auto_migrate` is on.
+        let rows = db::status::<SeamApp>(&ctx.db).await.unwrap();
+        assert_eq!(rows.len(), 1);
+        assert_eq!(rows[0].state, MigrationState::Applied);
+        assert_eq!(rows[0].name, "create_notes");
+
+        // CRUD through handlers.
+        let created = server
+            .post("/notes")
+            .json(&serde_json::json!({"slug": "hello", "title": "Hello"}))
+            .await;
+        assert_eq!(created.status_code(), StatusCode::CREATED);
+        let body: serde_json::Value = created.json();
+        let id = body["id"].as_i64().unwrap();
+        assert_eq!(body["slug"], "hello");
+
+        let shown = server.get(&format!("/notes/{id}")).await;
+        assert_eq!(shown.status_code(), StatusCode::OK);
+        assert_eq!(shown.json::<serde_json::Value>()["title"], "Hello");
+
+        // `State<Db>` works through `FromRef`.
+        let counted: serde_json::Value = server.get("/notes/count").await.json();
+        assert_eq!(counted["count"], 1);
+
+        // A second `up` is a no-op, `redo` replays the migration on an empty table.
+        db::migrate::<SeamApp>(&ctx.db).await.unwrap();
+        db::redo::<SeamApp>(&ctx.db, 1).await.unwrap();
+        assert_eq!(Note::query().count(&ctx.db).await.unwrap(), 0);
+
+        ctx.db.close().await;
+        test_db.drop_db().await;
+    })
+    .await;
+}
+
+#[tokio::test]
+async fn orm_errors_answer_with_their_status() {
+    on_each_dialect(|test_db| async move {
+        let (ctx, server) = boot(&test_db).await;
+
+        // NotFound → 404, directly and through ModelError.
+        for path in ["/notes/999", "/notes/999/model"] {
+            let res = server.get(path).await;
+            assert_eq!(res.status_code(), StatusCode::NOT_FOUND, "{path}");
+            assert_eq!(res.json::<serde_json::Value>()["error"], "not_found");
+        }
+
+        // Validation → 422 (`errors.validation_response: unprocessable_entity`), with the
+        // field and a code.
+        let res = server
+            .post("/notes")
+            .json(&serde_json::json!({"slug": "short", "title": "x"}))
+            .await;
+        assert_eq!(res.status_code(), StatusCode::UNPROCESSABLE_ENTITY);
+        let body: serde_json::Value = res.json();
+        assert_eq!(body["error"], "unprocessable_entity");
+        assert!(body["errors"]["title"][0]
+            .as_str()
+            .unwrap()
+            .contains("too short"));
+
+        // UniqueViolation (a unique index, no `#[validate(unique)]`) → 409.
+        let params = serde_json::json!({"slug": "dup", "title": "First"});
+        assert_eq!(
+            server.post("/notes").json(&params).await.status_code(),
+            StatusCode::CREATED
+        );
+        let res = server.post("/notes").json(&params).await;
+        assert_eq!(res.status_code(), StatusCode::CONFLICT);
+        assert_eq!(res.json::<serde_json::Value>()["error"], "conflict");
+
+        ctx.db.close().await;
+        test_db.drop_db().await;
+    })
+    .await;
+}
+
+async fn status_of(err: impl Into<loco_rs::Error>) -> (StatusCode, serde_json::Value) {
+    let response = err.into().into_response();
+    let status = response.status();
+    let body = axum::body::to_bytes(response.into_body(), usize::MAX)
+        .await
+        .unwrap();
+    (status, serde_json::from_slice(&body).unwrap_or_default())
+}
+
+#[tokio::test]
+async fn every_orm_error_maps_to_a_status() {
+    use loco_orm::Error as E;
+
+    let table: Vec<(E, StatusCode, &str)> = vec![
+        (
+            E::NotFound { model: "Note" },
+            StatusCode::NOT_FOUND,
+            "not_found",
+        ),
+        (
+            E::UniqueViolation(Violation::default()),
+            StatusCode::CONFLICT,
+            "conflict",
+        ),
+        (
+            E::Stale {
+                model: "Note",
+                key: "1".into(),
+            },
+            StatusCode::CONFLICT,
+            "stale",
+        ),
+        (
+            E::Aborted {
+                model: "Note",
+                operation: Op::Create,
+            },
+            StatusCode::UNPROCESSABLE_ENTITY,
+            "aborted",
+        ),
+        (
+            E::Deadlock,
+            StatusCode::INTERNAL_SERVER_ERROR,
+            "internal_server_error",
+        ),
+        (
+            E::PoolTimeout,
+            StatusCode::INTERNAL_SERVER_ERROR,
+            "internal_server_error",
+        ),
+        (
+            E::Configuration("x".into()),
+            StatusCode::INTERNAL_SERVER_ERROR,
+            "internal_server_error",
+        ),
+    ];
+    for (err, status, code) in table {
+        let label = format!("{err:?}");
+        // Straight from the ORM, and wrapped in the model error type.
+        let (got, body) = status_of(loco_orm::Error::from(clone(&err))).await;
+        assert_eq!(
+            (got, body["error"].as_str().unwrap_or("")),
+            (status, code),
+            "{label}"
+        );
+        let (got, body) = status_of(ModelError::from(clone(&err))).await;
+        // `ModelError` files NotFound and UniqueViolation under its own variants, which
+        // answer with the same status; the body code of those two is the model error's.
+        assert_eq!(got, status, "ModelError::from({label})");
+        assert!(body["error"].is_string(), "{label}");
+    }
+
+    // Validation: 400 by default (`errors.validation_response: legacy`, like every other
+    // validation failure), 422 when the app asks for it.
+    let mut errors = loco_orm::error::ValidationErrors::new();
+    errors.add_base("title", "is too short (minimum is 2 characters)");
+    let (status, _) = status_of(E::Validation(errors)).await;
+    assert_eq!(status, StatusCode::BAD_REQUEST);
+}
+
+/// `loco_orm::Error` is not `Clone`; rebuild the few shapes the table uses.
+fn clone(err: &loco_orm::Error) -> loco_orm::Error {
+    use loco_orm::Error as E;
+    match err {
+        E::NotFound { model } => E::NotFound { model },
+        E::UniqueViolation(v) => E::UniqueViolation(v.clone()),
+        E::Stale { model, key } => E::Stale {
+            model,
+            key: key.clone(),
+        },
+        E::Aborted { model, operation } => E::Aborted {
+            model,
+            operation: *operation,
+        },
+        E::Deadlock => E::Deadlock,
+        E::PoolTimeout => E::PoolTimeout,
+        E::Configuration(m) => E::Configuration(m.clone()),
+        other => panic!("not in the table: {other:?}"),
+    }
+}
+
+#[tokio::test]
+async fn model_error_files_orm_errors_under_its_own_variants() {
+    use loco_orm::Error as E;
+    assert!(matches!(
+        ModelError::from(E::NotFound { model: "Note" }),
+        ModelError::EntityNotFound
+    ));
+    assert!(matches!(
+        ModelError::from(E::UniqueViolation(Violation::default())),
+        ModelError::EntityAlreadyExists
+    ));
+    let mut errors = loco_orm::error::ValidationErrors::new();
+    errors.add_base("title", "can't be blank");
+    match ModelError::from(E::Validation(errors)) {
+        ModelError::Validation(v) => {
+            assert_eq!(v.errors["title"][0].code, "blank");
+            assert_eq!(
+                v.errors["title"][0].message.as_deref(),
+                Some("can't be blank")
+            );
+        }
+        other => panic!("{other:?}"),
+    }
+    assert!(matches!(
+        ModelError::from(E::Deadlock),
+        ModelError::Orm(E::Deadlock)
+    ));
+}
+
+#[tokio::test]
+async fn ctx_clock_moves_orm_timestamps() {
+    on_each_dialect(|test_db| async move {
+        let (ctx, _server) = boot(&test_db).await;
+
+        let note = Note::new()
+            .slug("clock")
+            .title("Clock")
+            .create(&ctx.db)
+            .await
+            .unwrap();
+        assert_eq!(note.created_at, note.updated_at);
+
+        ctx.clock.travel(chrono::Duration::hours(1));
+        let note = note.change().title("Later").update(&ctx.db).await.unwrap();
+        // The clock ran on the wall until it travelled, so the gap is the hour plus the
+        // few milliseconds between the two writes.
+        let gap = note.updated_at - note.created_at;
+        assert!(
+            gap >= chrono::Duration::hours(1)
+                && gap < chrono::Duration::hours(1) + chrono::Duration::seconds(5),
+            "{gap}"
+        );
+        assert_eq!(ctx.db.now(), ctx.clock.now().duration_trunc_micros());
+
+        ctx.db.close().await;
+        test_db.drop_db().await;
+    })
+    .await;
+}
+
+trait TruncateMicros {
+    fn duration_trunc_micros(self) -> Self;
+}
+impl TruncateMicros for chrono::DateTime<chrono::Utc> {
+    fn duration_trunc_micros(self) -> Self {
+        use chrono::DurationRound;
+        self.duration_trunc(chrono::Duration::microseconds(1))
+            .unwrap()
+    }
+}
+
+#[tokio::test]
+async fn truncate_status_and_reset() {
+    on_each_dialect(|test_db| async move {
+        let (ctx, _server) = boot(&test_db).await;
+        for slug in ["a1", "a2", "a3"] {
+            Note::new()
+                .slug(slug)
+                .title("Title")
+                .create(&ctx.db)
+                .await
+                .unwrap();
+        }
+        assert_eq!(db::truncate::<Note>(&ctx.db).await.unwrap(), 3);
+        assert_eq!(Note::query().count(&ctx.db).await.unwrap(), 0);
+
+        // `RunDbCommand::Truncate` goes through `Hooks::truncate`.
+        Note::new()
+            .slug("b1")
+            .title("Title")
+            .create(&ctx.db)
+            .await
+            .unwrap();
+        loco_rs::boot::run_db::<SeamApp>(&ctx, loco_rs::boot::RunDbCommand::Truncate)
+            .await
+            .unwrap();
+        assert_eq!(Note::query().count(&ctx.db).await.unwrap(), 0);
+
+        // `down` drops the table, `status` says pending, `reset` brings it back.
+        db::down::<SeamApp>(&ctx.db, 1).await.unwrap();
+        let rows = db::status::<SeamApp>(&ctx.db).await.unwrap();
+        assert_eq!(rows[0].state, MigrationState::Pending);
+        assert!(db::format_status(&rows).contains("create_notes"));
+        db::reset::<SeamApp>(&ctx.db).await.unwrap();
+        assert_eq!(Note::query().count(&ctx.db).await.unwrap(), 0);
+
+        // The documented `Err`s until the ORM gaps land.
+        let seed = db::seed::<Serialized>(&ctx.db, FsPath::new("x")).await;
+        assert!(seed.unwrap_err().to_string().contains("G4"));
+        let dump = SeamApp::dump(&ctx, FsPath::new("x")).await;
+        assert!(dump.is_err());
+
+        ctx.db.close().await;
+        test_db.drop_db().await;
+    })
+    .await;
+}
+
+#[tokio::test]
+async fn sqlite_pragmas_are_refused_until_the_orm_has_them() {
+    let test_db = TestDb::new(Dialect::Sqlite).await.unwrap();
+    let mut config = test_db.config().database;
+    config
+        .sqlite
+        .pragmas
+        .insert("synchronous".into(), "FULL".into());
+    match db::connect(&config, &loco_rs::clock::Clock::system()).await {
+        Err(err) => assert!(err.to_string().contains("G3"), "{err}"),
+        Ok(_) => panic!("pragmas should be refused"),
+    }
+    test_db.drop_db().await;
+}
+
+#[tokio::test]
+async fn converge_follows_the_config_switches() {
+    let test_db = TestDb::new(Dialect::Sqlite).await.unwrap();
+    // `auto_migrate: false` leaves the schema alone; the test migrates itself.
+    let mut config = test_db.config();
+    config.database.auto_migrate = false;
+    let boot = SeamApp::boot(StartMode::ServerOnly, &Environment::Test, config)
+        .await
+        .unwrap();
+    let ctx = boot.app_context;
+    let rows = db::status::<SeamApp>(&ctx.db).await.unwrap();
+    assert_eq!(rows[0].state, MigrationState::Pending);
+    loco_rs::testing::db::migrate::<SeamApp>(&ctx)
+        .await
+        .unwrap();
+    let rows = db::status::<SeamApp>(&ctx.db).await.unwrap();
+    assert_eq!(rows[0].state, MigrationState::Applied);
+
+    // `dangerously_recreate` resets, `dangerously_truncate` empties the tables.
+    Note::new()
+        .slug("keep")
+        .title("Keep")
+        .create(&ctx.db)
+        .await
+        .unwrap();
+    let mut database = ctx.config.database.clone();
+    database.dangerously_truncate = true;
+    db::converge::<SeamApp>(&ctx, &database).await.unwrap();
+    assert_eq!(Note::query().count(&ctx.db).await.unwrap(), 0);
+
+    Note::new()
+        .slug("gone")
+        .title("Gone")
+        .create(&ctx.db)
+        .await
+        .unwrap();
+    database.dangerously_truncate = false;
+    database.dangerously_recreate = true;
+    db::converge::<SeamApp>(&ctx, &database).await.unwrap();
+    assert_eq!(Note::query().count(&ctx.db).await.unwrap(), 0);
+
+    ctx.db.close().await;
+    test_db.drop_db().await;
+}
+
+// ---------------------------------------------------------------- G13
+
+#[model(table = "seam_serialized")]
+#[derive(Serialize, Deserialize)]
+pub struct Serialized {
+    pub id: Id<Serialized>,
+    pub name: String,
+}
+
+#[test]
+fn a_model_can_derive_serialize() {
+    // G13: `#[model]` with `#[derive(Serialize)]` compiles; that is the assertion.
+    fn assert_serialize<T: Serialize>() {}
+    assert_serialize::<Serialized>();
+}

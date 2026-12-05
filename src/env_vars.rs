@@ -21,7 +21,7 @@ use std::{
     sync::OnceLock,
 };
 
-#[cfg(feature = "with-db")]
+#[cfg(loco_any_db)]
 /// The key for `PostgreSQL` database options environment variable.
 pub const POSTGRES_DB_OPTIONS: &str = "LOCO_POSTGRES_DB_OPTIONS";
 /// The key for the application's environment (e.g., development, production).
