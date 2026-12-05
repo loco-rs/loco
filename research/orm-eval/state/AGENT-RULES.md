@@ -11,5 +11,5 @@ You are one unit of the Loco ORM build. The plan is `research/orm-eval/PLAN.md` 
 7. **Final report:** ≤60 lines: files written, what is done, what is not, proposed decisions, and open problems. Do not paste file contents into the report.
 8. If a file write is refused by the harness, stop and say so in your report; do not work around it.
 
-Paths: repo `/home/user/loco`; scratch clones `/tmp/claude-0/-home-user-loco/69229850-1641-5808-a6b1-0555f9c79887/scratchpad/ext` (Rails 8.1.4.1 pinned checkout: `ext/rails-8.1.4.1`; Laravel-Rust: `ext/rust-framework`); crate sources `~/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/`.
+Paths: repo `/home/user/loco`; scratch clones `/home/user/orm-ext` (Rails 8.1.4.1 pinned checkout: `ext/rails-8.1.4.1`; Laravel-Rust: `ext/rust-framework`); crate sources `~/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/`.
 Databases (for Ruby-side work only): `ORM_PG_URL=postgres://orm:orm@localhost/orm_test`. Ruby 3.3.6; the `pg` gem is installed; use a Bundler path `vendor/bundle` inside your own directory for other gems.

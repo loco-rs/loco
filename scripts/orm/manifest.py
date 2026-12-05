@@ -25,7 +25,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import ormlib as O  # noqa: E402
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-RAILS = "/tmp/claude-0/-home-user-loco/69229850-1641-5808-a6b1-0555f9c79887/scratchpad/ext/rails-8.1.4.1"
+RAILS = os.path.join(os.environ.get("ORM_EXT", "/home/user/orm-ext"), "rails-8.1.4.1")
 CASES = "activerecord/test/cases"
 SOURCE_FIELDS = ("id", "src", "area", "ruby", "class", "kind")
 

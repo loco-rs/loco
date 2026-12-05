@@ -66,6 +66,7 @@ Numbered decisions with rationale. Seeded from PLAN.md §0 and §0A; every API c
 | D60 | Basis for na(R17) rows that are not HABTM: the divergence must be listed in SPEC §12 (a numbered row) or marked "not provided" in the SPEC §11 verb table. Such a row cites `decision = "D60"` plus a tag `spec:12.<n>` or `spec:11:<verb>`. A Rails feature the SPEC is silent on is never R17; it is `deferred(<feature>)`, or `port` if the SPEC can already express it. D53 is not a valid R17 basis; T1 used it as a placeholder on 366 rows, which the T1c pass re-judges. |
 | D106 | oracle_lint.py lints the checkout it lives in (was hard-wired to the main checkout); see ## D106 |
 | D110 | inverse_of: declared, compile-checked, fills one-row inverse slots; rows about one shared Ruby object, unsaved builds or in-memory reassignment are na(R17); see ## D110 |
+| D113 | handoff: Rails oracle path is $ORM_EXT/rails-8.1.4.1 (default /home/user/orm-ext); bootstrap.sh clones v8.1.4.1; manifest.py and guide_cov.py read it; coord assets live in research/orm-eval/coord/ |
 
 | D109 | Unit D1: typed default scope, unscoped and unscope; na(R04) unscope-error rows and na(R08) savepoint rows | see ## D109 |
 

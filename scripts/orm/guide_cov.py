@@ -29,7 +29,7 @@ GUIDES = ["active_record_basics", "active_record_migrations", "active_record_val
           "active_record_composite_primary_keys", "active_record_multiple_databases"]
 COVERAGE = f"{O.L}/loco-orm/docs/guide-coverage.toml"
 GUIDE_DIR = f"{O.L}/loco-orm/docs/guide"
-RAILS_GUIDES = "/tmp/claude-0/-home-user-loco/69229850-1641-5808-a6b1-0555f9c79887/scratchpad/ext/rails-8.1.4.1/guides/source"
+RAILS_GUIDES = os.path.join(os.environ.get("ORM_EXT", "/home/user/orm-ext"), "rails-8.1.4.1", "guides", "source")
 
 
 def headings(md):

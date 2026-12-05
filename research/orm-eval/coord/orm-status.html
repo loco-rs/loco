@@ -1,0 +1,212 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Loco ORM Status</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;700;800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light;--bg:#ffffff;--ink:#101418;--mute:#5b6670;--rule:#dde2e7;--soft:#f4f6f8;--hi:#ffd84a;--hiInk:#101418;--go:#1f7a4d;--now:#b07800;--bad:#b3261e}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){color-scheme:dark;--bg:#101418;--ink:#eef1f4;--mute:#9aa6b1;--rule:#2a323a;--soft:#171d23;--go:#5fd39a;--now:#ffd84a;--bad:#ff8a80}}
+:root[data-theme="dark"]{color-scheme:dark;--bg:#101418;--ink:#eef1f4;--mute:#9aa6b1;--rule:#2a323a;--soft:#171d23;--go:#5fd39a;--now:#ffd84a;--bad:#ff8a80}
+*{box-sizing:border-box;min-width:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.55 Manrope,system-ui,sans-serif;margin:0;overflow-x:clip}
+.band{padding:clamp(24px,3.5vw,48px) max(5vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+h1{font-weight:800;font-size:clamp(30px,4.2vw,46px);line-height:1.08;letter-spacing:-.02em;margin:0 0 12px;max-width:22ch}
+h2{font-weight:800;font-size:22px;margin:0 0 14px;line-height:1.2}
+p{margin:0 0 10px;max-width:68ch}
+.top{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);gap:32px;align-items:end}
+.lede{color:var(--mute);font-size:17px}
+.key{background:var(--hi);color:var(--hiInk);padding:22px 24px;border-radius:6px}
+.key b{display:block;font-size:clamp(44px,6vw,64px);font-weight:800;line-height:1;letter-spacing:-.02em}
+.key span{font-size:15px;font-weight:500}
+.asof{font-size:14px;color:var(--mute);margin-top:10px}
+.route{margin-top:28px;border-top:1px solid var(--rule);padding-top:20px}
+.stops{display:grid;grid-template-columns:repeat(9,minmax(0,1fr));position:relative}
+.stops::before{content:"";position:absolute;left:0;right:0;top:11px;height:4px;background:var(--rule);border-radius:2px}
+.stops::after{content:"";position:absolute;left:0;width:calc(100%*5/9);top:11px;height:4px;background:var(--now);border-radius:2px}
+.stop{position:relative;padding-top:34px;padding-right:8px}
+.stop i{position:absolute;top:4px;left:0;width:18px;height:18px;border-radius:50%;background:var(--bg);border:3px solid var(--rule)}
+.stop.done i{border-color:var(--go);background:var(--go)}
+.stop.now i{border-color:var(--now);background:var(--now);box-shadow:0 0 0 5px color-mix(in srgb,var(--now) 25%,transparent)}
+.stop b{display:block;font-size:15px;font-weight:800}
+.stop span{display:block;font-size:13px;color:var(--mute);line-height:1.35}
+.stop.now span{color:var(--ink)}
+.cols{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:40px}
+.soft{background:var(--soft)}
+.scroll{overflow-x:auto}
+table{width:100%;border-collapse:collapse;font-size:15px}
+th{text-align:left;font-weight:700;font-size:13px;color:var(--mute);border-bottom:1px solid var(--ink);padding:6px 8px 6px 0}
+td{border-bottom:1px solid var(--rule);padding:8px 8px 8px 0;vertical-align:top}
+td.n{font-variant-numeric:tabular-nums;color:var(--mute);width:2.2em}
+td.num{font-variant-numeric:tabular-nums;white-space:nowrap}
+.st{font-size:13px;font-weight:700;white-space:nowrap;padding:2px 9px;border-radius:99px}
+.met{background:color-mix(in srgb,var(--go) 20%,transparent)}
+.not{background:color-mix(in srgb,var(--now) 22%,transparent)}
+.nm{background:var(--soft);color:var(--mute)}
+.fail{background:color-mix(in srgb,var(--bad) 18%,transparent)}
+.bar{height:8px;background:var(--rule);border-radius:4px;overflow:hidden;margin-top:6px;min-width:80px}
+.bar div{height:100%;background:var(--now)}
+.chart svg{width:100%;height:auto;display:block}
+.chart text{font:12px Manrope,system-ui,sans-serif;fill:var(--mute)}
+.legend{display:flex;gap:18px;font-size:14px;color:var(--mute);margin:6px 0 0}
+.legend i{display:inline-block;width:14px;height:3px;vertical-align:middle;margin-right:6px}
+.unit{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 16px;padding:14px 0;border-top:1px solid var(--rule)}
+.unit h3{margin:0;font-size:16px;font-weight:700}
+.unit p{grid-column:1/-1;margin:0;font-size:15px;color:var(--mute)}
+.unit b{color:var(--ink)}
+ol.next{margin:0;padding-left:20px}
+ol.next li{margin-bottom:8px}
+.log{font-size:15px}
+.log div{display:grid;grid-template-columns:6.5em minmax(0,1fr);gap:12px;padding:8px 0;border-top:1px solid var(--rule)}
+.log code{font-size:13px;color:var(--mute)}
+@media(max-width:860px){.top,.cols{grid-template-columns:minmax(0,1fr)}.cols{gap:28px}}
+@media(max-width:700px){.stops{grid-template-columns:minmax(0,1fr)}.stops::before{left:7px;right:auto;top:0;bottom:0;width:4px;height:auto}.stops::after{left:7px;top:0;width:4px;height:56%}.stop{padding:0 0 14px 34px}.stop i{top:2px}}
+</style></head>
+<body>
+
+<section class="band">
+  <div class="wrap">
+    <div class="top">
+      <div>
+        <h1>Arel is almost done, saving and querying are well under way, and associations have started</h1>
+        <p class="lede">The Rust ORM now passes 787 of Rails' ActiveRecord behaviour tests on SQLite and 804 on Postgres, more than double the count at verify 18. Every passing test is checked against Rails' own recorded results, and none of them pass when those recordings are corrupted.</p>
+      </div>
+      <div>
+        <div class="key"><b>~24%</b><span>of the whole project done. Associations (about 2,100 tests) are the largest block still ahead.</span></div>
+        <p class="asof">As of 4 December 2026, 16:40 UTC. Verify 33 (seven batch-3 units merged) passed. Branch claude/zen-cerf-rrf4oa.</p>
+      </div>
+    </div>
+    <div class="route" aria-label="Phase route"><div class="stops" id="stops"></div></div>
+  </div>
+</section>
+
+<section class="band">
+  <div class="wrap cols">
+    <div>
+      <h2>ActiveRecord tests passing, by verify</h2>
+      <p class="lede" style="font-size:15px">KPI 2: Rails behaviour tests ported and passing. Target is ≥98% of about 2,300 per database.</p>
+      <div class="chart" id="chart"></div>
+      <div class="legend"><span><i style="background:var(--now)"></i>SQLite</span><span><i style="background:var(--go)"></i>Postgres</span></div>
+    </div>
+    <div>
+      <h2>Progress by area</h2>
+      <div class="scroll"><table><thead><tr><th>Area</th><th>State</th><th>Progress</th></tr></thead><tbody id="areas"></tbody></table></div>
+    </div>
+  </div>
+</section>
+
+<section class="band soft">
+  <div class="wrap cols">
+    <div>
+      <h2>KPIs at verify 33</h2>
+      <div class="scroll"><table><thead><tr><th>#</th><th>KPI</th><th>Now</th><th></th></tr></thead><tbody id="kpis"></tbody></table></div>
+    </div>
+    <div>
+      <h2>What happens next</h2>
+      <ol class="next">
+        <li>Port join-model (57 tests) and autosave association tests.</li>
+        <li>Keep un-stubbing has_many and eager tests: re-slugged rows now name the exact missing feature (polymorphic options, STI, integer enums, through aliases).</li>
+        <li>Close the open persistence gaps that need a typed design: unsaved-return and touch on a relation.</li>
+      </ol>
+      <p class="asof" style="margin-top:14px">Work runs in parallel units on Sonnet (96.2% of output tokens in the last two hours, floor 70%). Lint and formatting are deferred until late (D94).</p>
+    </div>
+  </div>
+</section>
+
+<section class="band">
+  <div class="wrap cols">
+    <div>
+      <h2>Units since verify 18</h2>
+      <div id="units"></div>
+    </div>
+    <div>
+      <h2>Log</h2>
+      <div class="log" id="log"></div>
+    </div>
+  </div>
+</section>
+
+<script>
+{
+  const stops=[
+    ["Phase 0","Recordings, scripts, app specs","done"],
+    ["G1","Spec, core, type proofs, API card","done"],
+    ["W1 + W4","Queries and SQL; migrations","done"],
+    ["G2","SQL matches all Arel tests","now"],
+    ["W2","Saving, updating, deleting","now"],
+    ["W3","Associations and preloading","now"],
+    ["W5","Querying breadth","now"],
+    ["W6 / G4","Loco switches over; Sea-ORM removed"],
+    ["G-M, G5","Maturity rounds, then all KPIs"]
+  ];
+  document.getElementById("stops").innerHTML=stops.map(s=>`<div class="stop ${s[2]||""}"><i></i><b>${s[0]}</b><span>${s[1]}</span></div>`).join("");
+
+  const hist=[[16,258,277],[17,274,302],[18,350,368],[20,400,419],[21,443,460],[22,464,481],[23,508,525],[24,532,549],[25,581,null],[27,582,599],[29,614,629],[30,673,688],[31,692,707],[32,703,718],[33,787,804]];
+  const W=560,H=240,pl=40,pr=12,pt=12,pb=28,maxY=800;
+  const x=v=>pl+(v-16)/(33-16)*(W-pl-pr), y=v=>pt+(1-v/maxY)*(H-pt-pb);
+  let g=`<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="KPI 2 passing tests per verify, rising from 258 at verify 16 to 787 SQLite and 804 Postgres at verify 33">`;
+  for(const t of [0,200,400,600,800]) g+=`<line x1="${pl}" x2="${W-pr}" y1="${y(t)}" y2="${y(t)}" stroke="var(--rule)"/><text x="${pl-6}" y="${y(t)+4}" text-anchor="end">${t}</text>`;
+  for(const v of [16,18,20,22,24,26,28,30,32]) g+=`<text x="${x(v)}" y="${H-8}" text-anchor="middle">v${v}</text>`;
+  const line=(i,c)=>`<polyline fill="none" stroke="${c}" stroke-width="2.5" points="${hist.filter(h=>h[i]!=null).map(h=>x(h[0])+","+y(h[i])).join(" ")}"/>`;
+  g+=line(1,"var(--now)")+line(2,"var(--go)");
+  g+=`<text x="${x(33)-4}" y="${y(804)-8}" text-anchor="end" style="fill:var(--ink);font-weight:700">804 / 787</text></svg>`;
+  document.getElementById("chart").innerHTML=g;
+
+  const areas=[
+    ["Arel (SQL building)","Near done","146/158 SQLite, 153/162 Postgres",93],
+    ["Migrations","Ported","~340 tests pass on both databases; included in KPI 2",90],
+    ["Persistence and transactions","In progress","Saving, upsert stamps, no-touch, returned keys, schema tables, uniqueness and validation contexts ported",62],
+    ["Querying (finders, calculations, relations)","In progress","Q2–Q5 ported finders, calculations and the start of relations",40],
+    ["Associations","Started","belongs_to, has_one, has_many, eager, through, nested through, habtm: ~170 of ~2,100 ported",8],
+    ["Loco switch-over (W6)","Not started","Replace Sea-ORM in Loco itself",0],
+    ["Maturity rounds (G-M, G5)","Not started","Test apps, random queries, faults",0]
+  ];
+  document.getElementById("areas").innerHTML=areas.map(a=>`<tr><td><b>${a[0]}</b><div style="font-size:14px;color:var(--mute)">${a[2]}</div></td><td style="white-space:nowrap">${a[1]}</td><td><div class="bar"><div style="width:${a[3]}%"></div></div></td></tr>`).join("");
+
+  const kpis=[
+    [1,"SQL matches Arel","SQLite 92.4%, Postgres 94.4%","not"],
+    [2,"Behaviour matches ActiveRecord","SQLite 787/2,306 (34.1%), Postgres 804/2,342 (34.3%)","not"],
+    [3,"“Not applicable” is honest","7/167 disagree (4.2%), target ≤5%","met"],
+    [4,"No hollow tests","0 of 1,356 pass on corrupted recordings","met"],
+    [5,"Mistakes are compile errors","137/137 rejected","met"],
+    [10,"Stable and ratcheted","Ratchet ok: baseline set at verify 31, every guard change has a decision","met"],
+    ["6–9, 11–16","Ruby idioms, guide, mutation, newcomer, end state, maturity","Measured at later gates","nm"]
+  ];
+  const lab={met:"Met",not:"Not yet",fail:"Failing",nm:"Later"};
+  document.getElementById("kpis").innerHTML=kpis.map(k=>`<tr><td class="n">${k[0]}</td><td>${k[1]}<div style="font-size:14px;color:var(--mute)">${k[2]}</div></td><td></td><td><span class="st ${k[3]}">${lab[k[3]]}</span></td></tr>`).join("");
+
+  const units=[
+    ["N1 — nested through","All 44 nested_through_associations tests ported, green on both databases.","44 rows"],
+    ["V1 — uniqueness and contexts","<code>#[validate(unique)]</code> with scope, case-insensitive, allow-null; contexts <code>on = create|update|name</code>.","37 rows"],
+    ["P1 — persistence gaps","Upsert stamps, <code>.no_touch()</code>, <code>returning_keys</code>, keys set in before_create, schema-qualified tables.","12 rows"],
+    ["F1, F2, F3 — fixture models","Rails fixture models for cascaded, has_many and eager tests; stubs re-slugged to the exact missing feature.","23 rows"],
+    ["S1 — association scopes","Association scopes, has_and_belongs_to_many, dependent through, nested through joins.","4 rows"],
+    ["T1 — through associations","has_one through 6 and has_many through 13 ported; <code>source_type</code> on has_one through. Nested through not started.","19 rows"],
+    ["E2 — has_many and eager loading","has_many 37, eager 19, cascaded 3 ported. About 200 more wait on missing fixture models.","59 rows"],
+    ["W2e — validations","<code>#[validate(presence, length, range, inclusion, format, custom, …)]</code>, typed errors, <code>skip_validation()</code>; bulk writes check every row.","11 rows"],
+    ["A1 — association options","through with source/source_type, polymorphic, dependent, counter_cache, aliased and nested joins, <code>Select::exists</code>.","features"],
+    ["E1 — belongs_to and has_one","Rails association models and the first association ports.","21 rows"],
+    ["W2b–W2d — persistence","Save, update, delete, upsert, callbacks, transactions, touch; bulk ports.","merged"],
+    ["Q2–Q5 — querying","Arel query gaps closed (Arel 65% → 92%), finders, calculations, association-backed counts.","merged"]
+  ];
+  document.getElementById("units").innerHTML=units.map(u=>`<div class="unit"><h3>${u[0]}</h3><span class="st met">${u[2]}</span><p>${u[1]}</p></div>`).join("");
+
+  const log=[
+    ["verify 33","F2, V1, F3, P1, N1 merged. KPI 2: 787 / 804 (34%). KPI 4: 0 of 1,356 hollow. Ratchet ok."],
+    ["verify 32","F1 and S1 merged. KPI 2: 703 / 718. Ratchet baseline set; oracle lint now checks each unit's own checkout (D106)."],
+    ["verify 31","T1 merged. KPI 2: 692 / 707. KPI 4: 0 of 1,273 hollow."],
+    ["verify 30","E2 merged. KPI 2: 673 SQLite, 688 Postgres. KPI 4: 0 of 1,212 hollow."],
+    ["verify 29","A1 and W2e merged. KPI 2: 614 / 629."],
+    ["verify 28","Failed: Postgres was down after a container restart. Restarted; coordination made cheaper (D94: one-command verify and record, lint deferred)."],
+    ["verify 27","W2d merged. KPI 2: 582 / 599."],
+    ["verify 23–24","Q4 and Q5 merged: finders, calculations. KPI 2: 532 / 549."],
+    ["verify 21–22","W2b, W2c, Q3 merged: persistence and calculations. KPI 2: 464 / 481."],
+    ["verify 19–20","Q2 merged: Arel at 85%, then 92% after the last query gaps. KPI 5: 133/133."],
+    ["verify 18","Schema DSL and migrator merged. KPI 2 at 15–16%."],
+    ["G1","Spec, core and API card done; gate passed."],
+    ["Phase 0","Rails recordings: 31,259 asserted values on SQLite and Postgres."]
+  ];
+  document.getElementById("log").innerHTML=log.map(l=>`<div><code>${l[0]}</code><span>${l[1]}</span></div>`).join("");
+}
+</script>
+</body></html>

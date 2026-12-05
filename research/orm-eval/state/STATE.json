@@ -2,7 +2,7 @@
   "phase": "2",
   "wave": null,
   "cycle": 0,
-  "step": "phase 2 cycle 2: arel bulk ports merged, verify 14 green; units Q (query gaps), M (migration gaps), H (harness reasons D74) running; next: merge them, re-port unblocked rows, migrations bulk ports",
+  "step": "HANDOFF: verify 33 green; H1/I1/W1/D1 merged after it (unverified); J1 parked as state/pending/j1-join-model-unverified.patch. Next: run verify 34. See research/orm-eval/HANDOFF.md",
   "units": {},
   "parked": false,
   "fix_rounds": {},

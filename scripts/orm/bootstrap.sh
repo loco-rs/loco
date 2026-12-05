@@ -28,3 +28,10 @@ fi
 [ -f /usr/include/postgresql/libpq-fe.h ] || { apt-get update -q >/dev/null 2>&1; apt-get install -y -q libpq-dev >/dev/null 2>&1; }
 gem list pg | grep -q '^pg ' || gem install pg --no-document >/dev/null 2>&1
 bash "$L/scripts/orm/disk.sh"
+
+# Rails oracle source (D113): manifest.py and guide_cov.py read $ORM_EXT/rails-8.1.4.1
+ORM_EXT="${ORM_EXT:-/home/user/orm-ext}"
+if [ ! -d "$ORM_EXT/rails-8.1.4.1/activerecord" ]; then
+  mkdir -p "$ORM_EXT"
+  git clone -q --depth 1 --branch v8.1.4.1 https://github.com/rails/rails "$ORM_EXT/rails-8.1.4.1"
+fi
