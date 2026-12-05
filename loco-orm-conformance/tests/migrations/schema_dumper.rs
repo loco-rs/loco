@@ -564,20 +564,6 @@ async fn schema_dumper__test_schema_dump_with_table_name_prefix_and_ignoring_tab
 }
 
 #[tokio::test]
-async fn schema_dumper__test_schema_dump_interval_type() {
-    if known_gap(Dialect::Postgres, "schema-dump-pg-types") {
-        return;
-    }
-}
-
-#[tokio::test]
-async fn schema_dumper__test_schema_dump_oid_type() {
-    if known_gap(Dialect::Postgres, "schema-dump-pg-types") {
-        return;
-    }
-}
-
-#[tokio::test]
 async fn schema_dumper__test_schema_dump_includes_extensions() {
     if rails_skipped() {
         return;

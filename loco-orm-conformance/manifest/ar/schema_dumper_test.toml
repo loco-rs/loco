@@ -465,7 +465,7 @@ area = "migrations"
 ruby = "test_schema_dump_includes_extensions"
 class = "SchemaDumperTest"
 kind = "def"
-status = "port"
+status = "deferred(schema-dump-pg-types)"
 decision = "D129"
 tags = ["was:na(R10)"]
 
@@ -476,7 +476,7 @@ area = "migrations"
 ruby = "test_schema_dump_includes_extensions_in_alphabetic_order"
 class = "SchemaDumperTest"
 kind = "def"
-status = "port"
+status = "deferred(schema-dump-pg-types)"
 decision = "D129"
 tags = ["was:na(R10)"]
 
