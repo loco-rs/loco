@@ -510,3 +510,33 @@ async fn associations__has_and_belongs_to_many_associations__test_destruction_do
     let gone = Pirate::query().filter(Pirate::id.eq(redbeard.id)).all(&tx).await;
     check("L852", &relation("Pirate", &gone));
 }
+
+#[tokio::test]
+async fn associations__has_and_belongs_to_many_associations__test_dynamic_find_should_respect_association_order() {
+    // `Project#developers` is `-> { distinct.order "developers.name desc, developers.id desc" }`;
+    // `create` through the association is a create and an attach, and `find_by_name` is a filter.
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let project = Project::find(1, &tx).await.unwrap();
+    let high_id_jamis = Developer::new().name("Jamis").create(&tx).await.unwrap();
+    project.attach(Project::developers, &high_id_jamis, &tx).await.unwrap();
+    let merged = project.related(Project::developers).filter(Developer::name.eq("Jamis")).first(&tx).await.unwrap();
+    check("L578", &merged);
+    let by_name = project.related(Project::developers).filter(Developer::name.eq("Jamis")).first(&tx).await.unwrap();
+    check("L579", &by_name);
+}
+
+#[tokio::test]
+async fn associations__has_and_belongs_to_many_associations__test_dynamic_find_should_respect_association_include() {
+    // `-> { includes(:author).order("authors.id") }` is a join and an order on the joined table.
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let category = loco_orm_conformance::ar::assoc::k1::Category::find(1, &tx).await.unwrap();
+    let found = category
+        .related(loco_orm_conformance::ar::assoc::k1::Category::posts_with_authors_sorted_by_author_id)
+        .filter(loco_orm_conformance::ar::assoc::k1::Post::title.eq("Welcome to the weblog"))
+        .first(&tx)
+        .await
+        .unwrap();
+    check("L812", &found);
+}

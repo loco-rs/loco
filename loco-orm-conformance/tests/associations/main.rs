@@ -29,9 +29,9 @@ mod associations__eager_load_nested_include {}
 mod associations__eager_singularization {}
 /// `associations/extension_test.rb`: 12 manifest rows, 0 `port`.
 mod associations__extension {}
-/// `associations/has_and_belongs_to_many_associations_test.rb`: 96 manifest rows, 32 `port`.
+/// `associations/has_and_belongs_to_many_associations_test.rb`: 96 manifest rows, 34 `port`.
 mod associations__has_and_belongs_to_many_associations;
-/// `associations/has_many_associations_test.rb`: 321 manifest rows, 122 `port`.
+/// `associations/has_many_associations_test.rb`: 321 manifest rows, 125 `port`.
 mod associations__has_many_associations;
 /// `associations/has_many_through_associations_test.rb`: 172 manifest rows, 48 `port`.
 mod associations__has_many_through_associations;

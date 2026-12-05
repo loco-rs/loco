@@ -1603,7 +1603,7 @@ area = "associations"
 ruby = "test_dependent_association_respects_optional_conditions_on_delete"
 class = "HasManyAssociationsTest"
 kind = "def"
-status = "deferred(association-scope)"
+status = "port"
 tags = ["t1e:was:port"]
 
 [[test]]
@@ -1613,7 +1613,7 @@ area = "associations"
 ruby = "test_dependent_association_respects_optional_sanitized_conditions_on_delete"
 class = "HasManyAssociationsTest"
 kind = "def"
-status = "deferred(association-scope)"
+status = "port"
 tags = ["t1e:was:port"]
 
 [[test]]
@@ -1623,7 +1623,7 @@ area = "associations"
 ruby = "test_dependent_association_respects_optional_hash_conditions_on_delete"
 class = "HasManyAssociationsTest"
 kind = "def"
-status = "deferred(association-scope)"
+status = "port"
 tags = ["t1e:was:port"]
 
 [[test]]

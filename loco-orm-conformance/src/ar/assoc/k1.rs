@@ -9,6 +9,7 @@
 //!   scope, since that is what makes `includes` read the table.
 #![allow(missing_docs)]
 
+use super::w1::WAccount;
 use loco_orm::prelude::*;
 
 /// `Author` (`author.rb`).
@@ -108,8 +109,15 @@ pub struct Comment {
 }
 crate::ser_model!(Comment);
 
-/// `Category` (`category.rb`).
+/// `Category` (`category.rb`): `has_and_belongs_to_many :posts_with_authors_sorted_by_author_id,
+/// -> { includes(:author).order("authors.id") }, class_name: "Post"` (`includes` plus an order
+/// on its table is a `LEFT OUTER JOIN`).
 #[model(table = "categories")]
+#[has_and_belongs_to_many(
+    posts_with_authors_sorted_by_author_id: Post,
+    join_table = "categories_posts",
+    scope = |q| q.left_join(Post::author).order_by(Author::id)
+)]
 pub struct Category {
     pub id: Id<Category>,
     pub name: String,
@@ -252,3 +260,78 @@ pub struct PostTagging {
     pub type_: Option<String>,
 }
 crate::ser_model!(PostTagging);
+
+/// `ExclusivelyDependentFirm` (`company.rb`): `has_one :account, dependent: :delete` and the three
+/// `dependent_*_conditional_clients_of_firm`, each `-> { order("id").where(name: "BigShot Inc.") }`
+/// with `dependent: :delete_all` (a string, a sanitized and a hash condition are one typed filter).
+#[model(table = "companies")]
+#[has_one(account: WAccount, foreign_key = firm_id, dependent = delete)]
+#[has_many(limited_clients: Client, foreign_key = client_of, scope = |q| q.order_by(Client::id).limit(1))]
+#[has_many(dependent_conditional_clients_of_firm: Client, foreign_key = client_of, dependent = delete_all,
+    scope = |q| q.order_by(Client::id).filter(Client::name.eq("BigShot Inc.")))]
+#[has_many(dependent_sanitized_conditional_clients_of_firm: Client, foreign_key = client_of, dependent = delete_all,
+    scope = |q| q.order_by(Client::id).filter(Client::name.eq("BigShot Inc.")))]
+#[has_many(dependent_hash_conditional_clients_of_firm: Client, foreign_key = client_of, dependent = delete_all,
+    scope = |q| q.order_by(Client::id).filter(Client::name.eq("BigShot Inc.")))]
+pub struct Firm {
+    pub id: Id<Firm>,
+    #[column(name = "type")]
+    pub type_: Option<String>,
+    pub name: Option<String>,
+}
+crate::ser_model!(Firm);
+
+/// `Client` (`company.rb`).
+#[model(table = "companies")]
+#[belongs_to(firm: Firm, foreign_key = client_of)]
+pub struct Client {
+    pub id: Id<Client>,
+    #[column(name = "type")]
+    pub type_: Option<String>,
+    pub name: Option<String>,
+    pub client_of: Option<Id<Firm>>,
+}
+crate::ser_model!(Client);
+
+/// `Member` (`member.rb`): `has_one :favorite_club, -> { where "memberships.favorite = ?", true },
+/// through: :membership, source: :club`. The condition is on the `memberships` table, so it is
+/// the scope of the link it belongs to: `favorite_membership`.
+#[model(table = "members")]
+#[has_one(favorite_membership: Membership, foreign_key = member_id, scope = |q| q.filter(Membership::favorite.eq(true)))]
+#[has_one(favorite_club: Club, through = favorite_membership, source = club)]
+pub struct Member {
+    pub id: Id<Member>,
+    pub name: Option<String>,
+    pub member_type_id: Option<i64>,
+    pub admittable_type: Option<String>,
+    pub admittable_id: Option<i64>,
+}
+crate::ser_model!(Member);
+
+/// `Membership` (`membership.rb`).
+#[model(table = "memberships")]
+#[belongs_to(club: Club)]
+pub struct Membership {
+    pub id: Id<Membership>,
+    pub joined_on: Option<NaiveDateTime>,
+    pub club_id: Option<Id<Club>>,
+    pub member_id: Option<Id<Member>>,
+    #[column(default)]
+    pub favorite: Option<bool>,
+    #[column(name = "type")]
+    pub type_: Option<i32>,
+    #[timestamp(none)]
+    pub created_at: Option<NaiveDateTime>,
+    #[timestamp(none)]
+    pub updated_at: Option<NaiveDateTime>,
+}
+crate::ser_model!(Membership);
+
+/// `Club` (`club.rb`).
+#[model(table = "clubs")]
+pub struct Club {
+    pub id: Id<Club>,
+    pub name: Option<String>,
+    pub category_id: Option<i32>,
+}
+crate::ser_model!(Club);

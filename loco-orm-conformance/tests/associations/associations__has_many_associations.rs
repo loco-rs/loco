@@ -96,8 +96,9 @@ async fn associations__has_many_associations__test_counting_with_column_name_and
 async fn associations__has_many_associations__test_counting_with_association_limit() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let firm = Company::find(1, &tx).await.unwrap();
-    let limited = || clients(&firm).order_by(Client::id).limit(1);
+    // `has_many :limited_clients, -> { limit 1 }`: the limit is the association's.
+    let firm = k::Firm::find(1, &tx).await.unwrap();
+    let limited = || firm.related(k::Firm::limited_clients);
     check("L655", &limited().all(&tx).await.unwrap().len());
     check("L656", &limited().count(&tx).await.unwrap());
 }
@@ -371,8 +372,8 @@ async fn associations__has_many_associations__test_calling_none_should_return_tr
 async fn associations__has_many_associations__test_calling_none_should_return_false_if_any() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let firm = Company::find(1, &tx).await.unwrap();
-    let limited = || clients(&firm).order_by(Client::id).limit(1);
+    let firm = k::Firm::find(1, &tx).await.unwrap();
+    let limited = || firm.related(k::Firm::limited_clients);
     check("L2458", &limited().exists(&tx).await.unwrap());
     check("L2459", &limited().count(&tx).await.unwrap());
 }
@@ -413,8 +414,8 @@ async fn associations__has_many_associations__test_calling_one_should_return_fal
 async fn associations__has_many_associations__test_calling_one_should_return_true_if_one() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let firm = Company::find(1, &tx).await.unwrap();
-    let limited = || clients(&firm).order_by(Client::id).limit(1);
+    let firm = k::Firm::find(1, &tx).await.unwrap();
+    let limited = || firm.related(k::Firm::limited_clients);
     check("L2502", &(limited().count(&tx).await.unwrap() == 1));
     check("L2503", &limited().count(&tx).await.unwrap());
 }
@@ -1105,10 +1106,22 @@ async fn associations__has_many_associations__test_does_not_duplicate_associatio
 
 #[tokio::test]
 async fn associations__has_many_associations__test_association_with_instance_dependent_scope() {
-    // Rails L2922: raw-sql-fragment
-    if gap("raw-sql-fragment") {
-        return;
+    // `has_many :posts_with_signature, ->(record) { where("posts.title LIKE ?", "%by #{record.name.downcase}%") }`:
+    // `scope_with = |q, author| ..` reads the owner (D121).
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let bob = k::Author::find(3, &tx).await.unwrap();
+    for title in ["signed post by bob", "anonymous post"] {
+        k::Post::new().title(title).body("stuff").author_id(bob.id).create(&tx).await.unwrap();
     }
+    let mut titles: Vec<String> =
+        bob.related(k::Author::posts_with_signature).all(&tx).await.unwrap().into_iter().map(|p| p.title).collect();
+    titles.sort();
+    check("L2926", &titles);
+    let david = k::Author::find(1, &tx).await.unwrap();
+    let titles: Vec<String> =
+        david.related(k::Author::posts_with_signature).all(&tx).await.unwrap().into_iter().map(|p| p.title).collect();
+    check("L2929", &titles);
 }
 
 #[tokio::test]
@@ -1325,4 +1338,55 @@ async fn associations__has_many_associations__test_delete_all_with_option_nullif
     check("L1665", &removed);
     let client = WClient::find(client_id, &tx).await.unwrap();
     check("L1666", &client.client_of.map(|id| *id.get()));
+}
+
+#[tokio::test]
+async fn associations__has_many_associations__test_dependent_association_respects_optional_conditions_on_delete() {
+    // `dependent: :delete_all` on a scoped association deletes only the rows the scope reaches.
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let firm = k::Firm::find(9, &tx).await.unwrap();
+    for name in ["BigShot Inc.", "SmallTime Inc."] {
+        k::Client::new().type_("Client").name(name).client_of(firm.id).create(&tx).await.unwrap();
+    }
+    let firm_id = firm.id;
+    let others = || k::Client::query().filter(k::Client::client_of.eq(firm_id));
+    check("L1701", &others().count(&tx).await);
+    check("L1702", &firm.related(k::Firm::dependent_conditional_clients_of_firm).count(&tx).await);
+    firm.delete(&tx).await.unwrap();
+    check("L1705", &others().count(&tx).await);
+}
+
+#[tokio::test]
+async fn associations__has_many_associations__test_dependent_association_respects_optional_sanitized_conditions_on_delete() {
+    // `dependent: :delete_all` on a scoped association deletes only the rows the scope reaches.
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let firm = k::Firm::find(9, &tx).await.unwrap();
+    for name in ["BigShot Inc.", "SmallTime Inc."] {
+        k::Client::new().type_("Client").name(name).client_of(firm.id).create(&tx).await.unwrap();
+    }
+    let firm_id = firm.id;
+    let others = || k::Client::query().filter(k::Client::client_of.eq(firm_id));
+    check("L1713", &others().count(&tx).await);
+    check("L1714", &firm.related(k::Firm::dependent_sanitized_conditional_clients_of_firm).count(&tx).await);
+    firm.delete(&tx).await.unwrap();
+    check("L1717", &others().count(&tx).await);
+}
+
+#[tokio::test]
+async fn associations__has_many_associations__test_dependent_association_respects_optional_hash_conditions_on_delete() {
+    // `dependent: :delete_all` on a scoped association deletes only the rows the scope reaches.
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let firm = k::Firm::find(9, &tx).await.unwrap();
+    for name in ["BigShot Inc.", "SmallTime Inc."] {
+        k::Client::new().type_("Client").name(name).client_of(firm.id).create(&tx).await.unwrap();
+    }
+    let firm_id = firm.id;
+    let others = || k::Client::query().filter(k::Client::client_of.eq(firm_id));
+    check("L1725", &others().count(&tx).await);
+    check("L1726", &firm.related(k::Firm::dependent_hash_conditional_clients_of_firm).count(&tx).await);
+    firm.delete(&tx).await.unwrap();
+    check("L1729", &others().count(&tx).await);
 }

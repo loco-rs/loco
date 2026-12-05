@@ -393,7 +393,7 @@ area = "associations"
 ruby = "test_dynamic_find_should_respect_association_order"
 class = "HasAndBelongsToManyAssociationsTest"
 kind = "def"
-status = "deferred(association-scope)"
+status = "port"
 decision = "D61"
 
 [[test]]
@@ -703,7 +703,7 @@ area = "associations"
 ruby = "test_dynamic_find_should_respect_association_include"
 class = "HasAndBelongsToManyAssociationsTest"
 kind = "def"
-status = "deferred(association-scope)"
+status = "port"
 decision = "D61"
 
 [[test]]

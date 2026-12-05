@@ -39,6 +39,9 @@ const FIXTURES: &[&str] = &[
     "developers",
     "projects",
     "developers_projects",
+    "members",
+    "memberships",
+    "clubs",
 ];
 
 #[tokio::test]
@@ -333,10 +336,12 @@ async fn associations__eager__test_eager_loading_too_many_ids() {
 
 #[tokio::test]
 async fn associations__eager__test_eager_with_has_one_through_join_model_with_conditions_on_the_through() {
-    // Rails L59: association-scope
-    if gap("association-scope") {
-        return;
-    }
+    // `has_one :favorite_club, -> { where "memberships.favorite = ?", true }, through: :membership`:
+    // the condition is the scope of the `favorite_membership` link.
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let member = k::Member::query().with(k::Member::favorite_club).filter(k::Member::id.eq(Id::new(2))).first(&tx).await.unwrap().unwrap();
+    check("L61", &member.favorite_club().cloned());
 }
 
 #[tokio::test]
