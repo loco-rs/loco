@@ -126,7 +126,7 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
     let seen = Seen::on(db);
     let hook = Captain::new().name("Hook").create(db).await?;
 
-    // New records from a JSON list, a Rails-style hash keyed by position, sorted by key.
+    // New records from a JSON list, a Rails-style hash keyed by position (kept in the order written).
     seen.take();
     guide_example(
         db,
@@ -144,7 +144,7 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
     let birds = hook.related(Captain::birds).order_by(Bird::id).all(db).await?;
     assert_eq!(
         birds.iter().map(|b| b.name.as_deref().unwrap()).collect::<Vec<_>>(),
-        ["Polly", "Kiwi"]
+        ["Kiwi", "Polly"]
     );
 
     // An id updates only that record of this owner (only the named ids are read);

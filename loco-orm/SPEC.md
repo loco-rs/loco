@@ -1223,6 +1223,10 @@ destroy, `clear` is `delete_all`. Each call is one transaction.
 
 `Graph::create(shape)` / `Graph::update(changes)` / `Graph::of(&record)` plus `.has_many(rel, x)`, `.has_one(rel, x)`, `.belongs_to(rel, x)` (`x`: a create shape, a nested `Graph`, or `Destroy(record)`) and `.save(db)`: one transaction, `belongs_to` targets, the record, then children with its key. `#[has_many(.., autosave | autosave = false | validate = false)]` select what is saved and validated; failures are filed under `rel.col` (`on_assoc`) or `rel` (`on_relation`). Nothing is loaded implicitly.
 
+### 5.2.4 Nested attributes (D124)
+
+`#[has_many(.., nested(allow_destroy, limit = n, reject_if = path | reject_all_blank | reject_empty, update_only, index_errors))]` (also `has_one`, `belongs_to`; a bare `nested` is the defaults) turns `autosave` on and makes the relation take `<Target>Params`, the serde shape `#[model(.., params)]` generates (`id`, `_destroy`, one optional field per column; unknown keys are an error). `Graph::..nested(Rel, params)` takes one record, a list, or `NestedMany<P>` (a list, Rails' position hash in the order written, or one record) and applies Rails' rules at `save`, in the graph's transaction; `Error::NestedNotFound` and `Error::TooManyRecords` are the typed failures. Failures are filed on the owner as `rel.col` (`rel[i].col` with `index_errors`).
+
 ### 5.2.3 Collection operations (D115)
 
 The `has_many` and `has_many … through` proxies (`HasManyOf`, `ThroughManyOf`) also read:
@@ -2694,7 +2698,7 @@ Eloquent (and the Rust framework modelled on it, `research/orm-eval/laravel/REPO
 | `lock_version` / — | `#[lock_version]`, `Error::Stale` | |
 | `changed?`, `changes`, `previous_changes` / `isDirty` | `changes.is_empty()`, `changes.changed(col)` | on the changeset, not the model |
 | `attributes=`, `assign_attributes` | not provided | no mass assignment from untyped maps |
-| `accepts_nested_attributes_for`, `autosave` | not provided | write the children in the transaction |
+| `accepts_nested_attributes_for`, `autosave` | `#[has_many(.., nested(..))]`, `Graph::nested`, `<Model>Params` (§5.2.4) | typed, serde-deserializable; no `attributes=` from untyped maps |
 | `serialize`, `store`, `store_accessor` | `Json<T>` | |
 | `connection.execute` / `DB::statement` | `raw::execute(..)` | |
 

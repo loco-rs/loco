@@ -103,7 +103,7 @@ where
 }
 
 /// The records of a `has_many` as they arrive: a list, or Rails' hash keyed by position
-/// (`{"0": {..}, "1": {..}}`, sorted by key), or a single record's attributes.
+/// (`{"0": {..}, "1": {..}}`, in the order written), or a single record's attributes.
 #[derive(Clone, Debug, PartialEq)]
 pub struct NestedMany<P>(pub Vec<P>);
 
@@ -115,20 +115,41 @@ impl<P> From<Vec<P>> for NestedMany<P> {
 
 impl<'de, P: Deserialize<'de>> Deserialize<'de> for NestedMany<P> {
     fn deserialize<D: Deserializer<'de>>(deserializer: D) -> std::result::Result<Self, D::Error> {
+        /// A JSON object read in the order it was written (Rails' hash order).
+        struct Ordered<P>(Vec<(String, P)>);
+        impl<'de, P: Deserialize<'de>> Deserialize<'de> for Ordered<P> {
+            fn deserialize<D: Deserializer<'de>>(deserializer: D) -> std::result::Result<Self, D::Error> {
+                struct Walk<P>(PhantomData<P>);
+                impl<'de, P: Deserialize<'de>> serde::de::Visitor<'de> for Walk<P> {
+                    type Value = Ordered<P>;
+                    fn expecting(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+                        f.write_str("a map of positions to nested attributes")
+                    }
+                    fn visit_map<A: serde::de::MapAccess<'de>>(self, mut map: A) -> std::result::Result<Ordered<P>, A::Error> {
+                        let mut entries = Vec::new();
+                        while let Some(entry) = map.next_entry::<String, P>()? {
+                            entries.push(entry);
+                        }
+                        Ok(Ordered(entries))
+                    }
+                }
+                deserializer.deserialize_map(Walk(PhantomData))
+            }
+        }
         #[derive(Deserialize)]
         #[serde(untagged)]
         enum Shape<P> {
             List(Vec<P>),
-            Map(std::collections::BTreeMap<String, P>),
+            Map(Ordered<P>),
             One(P),
         }
         Ok(Self(match Shape::<P>::deserialize(deserializer)? {
             Shape::List(list) => list,
             Shape::One(one) => vec![one],
             Shape::Map(map) => {
-                let mut entries: Vec<_> = map.into_iter().collect();
-                entries.sort_by_key(|(key, _)| key.trim().parse::<i64>().unwrap_or(0));
-                entries.into_iter().map(|(_, p)| p).collect()
+                // Rails (`attributes_collection.values`) keeps the hash's order; the keys are
+                // only labels.
+                map.0.into_iter().map(|(_, p)| p).collect()
             }
         }))
     }

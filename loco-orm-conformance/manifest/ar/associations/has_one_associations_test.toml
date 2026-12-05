@@ -831,7 +831,7 @@ area = "associations"
 ruby = "test_has_one_with_touch_option_on_create"
 class = "HasOneAssociationsTest"
 kind = "def"
-status = "deferred(nested-attributes)"
+status = "deferred(touch-later)"
 tags = ["t1e:was:port"]
 
 [[test]]

@@ -1100,3 +1100,81 @@ async fn nested_attributes__test_should_automatically_enable_autosave_on_the_ass
     check("L858", &(autosave(Pirate::birds) == Some(true)));
 }
 
+
+#[tokio::test]
+async fn nested_attributes__test_should_destroy_existing_when_update_only_is_true_and_id_is_given_and_is_marked_for_destruction() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let (pirate, ship_) = pirate_with_ship(&tx).await;
+    ship_.delete(&tx).await.unwrap();
+    let made = pirate
+        .assoc(Pirate::update_only_ship_destroy)
+        .create(&tx, Ship::new().name("Nights Dirty Lightning"))
+        .await
+        .unwrap();
+    Graph::of(&pirate)
+        .nested(
+            Pirate::update_only_ship_destroy,
+            ship(format!(r#"{{"name": "Mayflower", "id": {}, "_destroy": true}}"#, made.id.get())),
+        )
+        .save(&tx)
+        .await
+        .unwrap();
+    check("L445", &ship_of(&pirate, &tx).await.map(|s| s.id));
+    check_err("L446", &Ship::find(made.id, &tx).await);
+}
+
+#[tokio::test]
+async fn nested_attributes__test_should_take_a_hash_and_assign_the_attributes_to_the_associated_models() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let (pirate, one, two) = pirate_with_birds(&tx).await;
+    Graph::of(&pirate)
+        .nested(Pirate::birds, birds(alternate(&one, &two)))
+        .save(&tx)
+        .await
+        .unwrap();
+    let names = bird_names(&pirate, &tx).await;
+    check("L682", &names[0]);
+    check("L683", &names[1]);
+}
+
+#[tokio::test]
+async fn nested_attributes__test_should_automatically_build_new_associated_models_for_each_entry_in_a_hash_where_the_id_is_missing(
+) {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let (pirate, one, two) = pirate_with_birds(&tx).await;
+    one.delete(&tx).await.unwrap();
+    two.delete(&tx).await.unwrap();
+    let graph = Graph::of(&pirate).nested(
+        Pirate::birds,
+        birds(r#"{"foo": {"name": "Grace OMalley"}, "bar": {"name": "Privateers Greed"}}"#),
+    );
+    // Nothing is stored before the parent is saved.
+    check("L761", &(bird_count(&pirate, &tx).await == 0));
+    check("L764", &(bird_count(&pirate, &tx).await == 0));
+    graph.save(&tx).await.unwrap();
+    let names = bird_names(&pirate, &tx).await;
+    check("L762", &names[0]);
+    check("L765", &names[1]);
+}
+
+#[tokio::test]
+async fn nested_attributes__test_should_sort_the_hash_by_the_keys_before_building_new_associated_models() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let (pirate, _, _) = pirate_with_birds(&tx).await;
+    Graph::of(&pirate)
+        .nested(
+            Pirate::birds,
+            birds(r#"{"123726353": {"name": "Grace OMalley"}, "2": {"name": "Privateers Greed"}}"#),
+        )
+        .save(&tx)
+        .await
+        .unwrap();
+    let names = bird_names(&pirate, &tx).await;
+    check_unordered("L800", &serde_json::json!({"__set": names}));
+    // Despite the test's name Rails keeps the hash's own order (`values`), as does `NestedMany`.
+    assert_eq!(&names[2..], ["Grace OMalley", "Privateers Greed"]);
+}

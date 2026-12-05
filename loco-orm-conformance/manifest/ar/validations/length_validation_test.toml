@@ -44,8 +44,8 @@ area = "validations"
 ruby = "test_validates_size_of_respects_records_marked_for_destruction"
 class = "LengthValidationTest"
 kind = "def"
-status = "deferred(nested-attributes)"
-decision = "D61"
+status = "deferred(nested-validate)"
+decision = "D124"
 tags = ["was:na(R18)"]
 
 [[test]]

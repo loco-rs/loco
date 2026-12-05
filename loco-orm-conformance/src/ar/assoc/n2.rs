@@ -31,6 +31,7 @@ pub fn idless_ship(ship: &ShipParams) -> bool {
 #[model(table = "pirates", params)]
 #[has_one(ship: Ship, foreign_key = pirate_id, nested(allow_destroy, reject_empty))]
 #[has_one(update_only_ship: Ship, foreign_key = pirate_id, nested(update_only))]
+#[has_one(update_only_ship_destroy: Ship, foreign_key = pirate_id, nested(update_only, allow_destroy))]
 #[has_one(ship_keep: Ship, foreign_key = pirate_id, nested(reject_empty))]
 #[has_one(ship_plain: Ship, foreign_key = pirate_id, nested)]
 #[has_one(ship_rejected: Ship, foreign_key = pirate_id, nested(reject_if = always))]
