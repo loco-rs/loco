@@ -228,11 +228,11 @@ async fn associations__has_one_associations__test_association_enum_works_properl
 
 #[tokio::test]
 async fn associations__has_one_associations__test_natural_assignment() {
-    let cx = Cx::new(FIXTURES).await;
-    let tx = cx.tx().await;
     if known_gap(OracleDialect::Postgres, "pg-recorded-serial") {
         return;
     }
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
     let apple = WFirm::new().name("Apple").create(&tx).await.unwrap();
     let citibank = WAccount::new().credit_limit(10).create(&tx).await.unwrap();
     let citibank = apple.assoc(WFirm::account).set(&tx, &citibank).await.unwrap();
@@ -306,11 +306,11 @@ async fn associations__has_one_associations__test_build() {
 
 #[tokio::test]
 async fn associations__has_one_associations__test_create() {
-    let cx = Cx::new(FIXTURES).await;
-    let tx = cx.tx().await;
     if known_gap(OracleDialect::Postgres, "pg-recorded-serial") {
         return;
     }
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
     let firm = WFirm::new().name("GlobalMegaCorp").create(&tx).await.unwrap();
     let account = firm.assoc(WFirm::account).create(&tx, WAccount::new().credit_limit(1000)).await.unwrap();
     check("L485", &AsRails(&account));
