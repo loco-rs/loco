@@ -2,7 +2,7 @@
   "phase": "2",
   "wave": null,
   "cycle": 0,
-  "step": "W6-A, X1 merged; build-speed unit (D155) + Forge timing trial running; W6-B/C running; C2 A3 T3 N2 S2 fixing review; then sharded verify 36; next free decision D156",
+  "step": "merged W6-A X1 T3 N2 S2 (all scoped-verify green); waiting on C2 A3 review fixes, W6-B/C, build-speed BS (D155), Forge trial; then sharded verify 36; next free decision D156",
   "units": {
     "J1": {
       "where": "local worktree",
@@ -45,7 +45,8 @@
       "branch": "claude/orm-unit-s2",
       "session": "session_01GMTETk7LmoccN5JTfMCzon",
       "decision": "D120",
-      "guide": 56
+      "guide": 56,
+      "status": "merged acfac9f"
     },
     "K1": {
       "branch": "claude/orm-unit-k1",
@@ -72,13 +73,15 @@
       "branch": "claude/orm-unit-n2",
       "session": "session_01GMTEThdBYfCivdK3kQdDPY",
       "decision": "D124",
-      "guide": 60
+      "guide": 60,
+      "status": "merged 3f093ed"
     },
     "T3": {
       "branch": "claude/orm-unit-t3",
       "decision": "D126",
       "guide": 61,
-      "session": "session_01GMTETjuzduRyij1W8UFQdQ"
+      "session": "session_01GMTETjuzduRyij1W8UFQdQ",
+      "status": "merged f451d8a"
     },
     "A3": {
       "branch": "claude/orm-unit-a3",
