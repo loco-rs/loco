@@ -207,6 +207,7 @@ impl<E: Executor> SchemaReader<'_, E> {
                 binds: table.map(text).into_iter().collect(),
                 // The catalog is read live: a cached answer would hide a migration.
                 skip_cache: true,
+                reports: Vec::new(),
             })
             .await
     }
