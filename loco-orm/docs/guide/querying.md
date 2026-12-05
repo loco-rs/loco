@@ -2261,3 +2261,49 @@ let every = Note::unscoped().count(db).await?;                     // all rows
 let old = Note::query().unscope(Note::archived).all(db).await?;    // by title, no `archived`
 let free = Note::query().unscope(Clause::Order).all(db).await?;    // live, unordered
 ```
+
+## 59. Dirty tracking and `create_with`
+
+A record never changes in place, so "dirty" lives on the changeset that would change it.
+`record.change().title("x")` knows what differs from the stored row; nothing is sent until
+`update`. Columns are the typed constants; a setter that gives a column the value it
+already has is not a change.
+
+```rust,ignore
+let change = bird.clone().change().name("cock").legs(2);   // legs already 2
+change.is_changed();                          // true
+change.changed();                             // [name] (typed ColumnRef, `.is(Bird::name)`)
+change.will_save_change_to(Bird::name);       // true
+change.attribute_was(Bird::name);             // Some("hen")
+change.attribute_change(Bird::name);          // Some((Some("hen"), Some("cock")))
+let change = change.restore(Bird::name);      // take it back: nothing left to write
+
+let saved = bird.change().name("cock").color("grey").update_saved(db).await?;
+saved.has_saved_changes();                    // true
+saved.saved_change_to(Bird::color);           // Some((None, Some("grey")))
+saved.attribute_before_last_save(Bird::name); // Some("hen")
+saved.name;                                   // the record, as stored
+```
+
+`update_saved` and a create shape's `create_saved` answer a `Saved<M>`, which dereferences
+to the record. After a create the saved changes are the columns the row was given, its key
+and its managed timestamps.
+
+A query is also where a new row starts. Its equality conditions are the row's first values,
+`create_with` goes over them (a later call replaces earlier ones per column), and what
+`create` is given goes over both:
+
+```rust,ignore
+let green = Bird::query().filter(Bird::color.eq("green"));
+let parrot = green.clone().create(Bird::new().name("parrot"), db).await?;   // color green
+let scope = green.create_with(Bird::new().color("red"));
+scope.scope_for_create().get(Bird::color);                // Some("red")
+let (bird, created) = Bird::query()
+    .filter(Bird::name.eq("bob"))
+    .create_with(Bird::new().color("teal"))
+    .first_or_create(Bird::new(), db)                     // find bob, else create him teal
+    .await?;
+```
+
+`record.related(Post::comments).filter(Comment::body.eq("hi")).create(..)` creates a child
+with the owner's key and the condition's values. Run examples: `loco-orm/tests/y1_features.rs`.

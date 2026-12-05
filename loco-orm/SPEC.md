@@ -1571,6 +1571,21 @@ query is dropped from the subquery.
 
 `increment` and `decrement` are `change().col(Col + n)`; there is no separate verb.
 
+- Dirty tracking (D123): a record is a value, so "dirty" is the changeset's. On
+  `post.change().title("x")`: `changed()` (`Vec<ColumnRef>`), `changes()` (`Vec<Change>` with
+  typed `was(col)` / `now(col)`), `is_changed()`, `will_save_change_to(col)`,
+  `attribute_was(col)`, `attribute(col)`, `attribute_change(col)`, `restore(col)` and
+  `restore_all()`. `update_saved(db)` and a create shape's `create_saved(db)` return
+  `Saved<M>` (dereferences to the record): `saved_changes()`, `has_saved_changes()`,
+  `saved_change_to(col)`, `saved_change_to_attribute(col)`, `attribute_before_last_save(col)`.
+  A column is a typed constant; `ColumnRef::name()` only reports. In-place mutation,
+  `will_change!`, `clear_*_change` and unsaved records have no counterpart (R17).
+- `create_with` (D123): `Query::create_with(shape)` (later calls replace per column),
+  `without_create_with()`, `scope_for_create()` (typed `get(col)`), `create(new, db)` and
+  `first_or_create(new, db) -> (M, bool)` start a row from `new`, over `create_with`, over
+  the query's equality conditions (the later `where` of a column wins; `IN`, ranges, `OR`
+  pin nothing).
+
 ### 6.4 `excluded`
 
 Inside `UpsertOn::set` and `UpsertOn::filter`, `excluded(Counter::value)` is the

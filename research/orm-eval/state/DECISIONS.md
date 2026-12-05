@@ -70,6 +70,7 @@ Numbered decisions with rationale. Seeded from PLAN.md §0 and §0A; every API c
 
 | D117 | Owner-approved scale-out (2026-12-05): 4 local Sonnet worktree units plus 6 Sonnet cloud sessions on their own machines and branches (coord/remote-common.md), merged by the coordinator; >=70% Sonnet kept. Nested-attributes waits for A2 autosave, Y1 dirty-tracking+create_with takes its slot; D118-D123 reserved for R1 Q2 S2 K1 W2 Y1 | see ## D117 |
 | D109 | Unit D1: typed default scope, unscoped and unscope; na(R04) unscope-error rows and na(R08) savepoint rows | see ## D109 |
+| D123 | Unit Y1: dirty tracking is the changeset's (`changes`, `will_save_change_to`, `restore`, `update_saved`/`create_saved` -> `Saved`), and `Query::create_with` / `create` / `first_or_create` start rows from the query's equality conditions. | A record is a value, so dirty state cannot live on it; Rails' `new` draft is R17. |
 
 ## D61 — Absent is a gap, not an exclusion (supersedes D60; reopens D47 and SPEC §11/§12 exclusions)
 
@@ -758,3 +759,16 @@ Rulings (D61, D66, D87, D93, D94):
 
 ## D117 — Scale-out to cloud sessions
 The 4-CPU coordinator machine saturates at 4 units. The owner approved 6 extra Sonnet cloud sessions, each on its own machine, one unit each, pushing its own branch; the coordinator fetches and merges them as worktree units. Nested attributes builds on autosave (A2, running), so it is queued until A2 merges; dirty tracking + create_with (Y1) takes the slot. Numbers: D118 R1 relation merge, D119 Q2 query cache, D120 S2 schema reflection, D121 K1 association scopes, D122 W2 singular writers, D123 Y1 dirty tracking/create_with. Guide sections 54-59. Next free after this batch: D124.
+
+## D123 — Unit Y1: dirty tracking and create_with
+
+Built in `loco-orm/src/dirty.rs`, `write.rs` (changeset methods, `update_saved`, `insert_saved`), `query.rs` (`create_with`, `scope_for_create`, `create`, `first_or_create`) and the macro (`Deref` of the changeset to the core `Changes`, `restore`, `update_saved`, `create_saved`). Tests: `loco-orm/tests/y1_features.rs` (both dialects), guide §59, SPEC §6.3 lines. Models: `ar/assoc/y1.rs`.
+
+Rulings (D61, D87, D93):
+1. Dirty state belongs to the changeset (`record.change().col(v)`); saved changes belong to the `Saved<M>` a write returns. No in-place mutation, `will_change!`, `clear_*_change`, `previous_changes` on a record, or unsaved-record dirty state (R17).
+2. No generated enum: a column is the typed constant; `ColumnRef<M>` is an opaque handle (`is(col)`, `name()` for reports) and `Change<M>` reads values at their type (`was(col)`, `now(col)`). Simpler than a macro enum and keeps names out of inputs.
+3. `changes()` counts a column whose set value differs from the stored one, or an expression; `saved_changes` of an update is the diff of the stored row before and after (so lock version and `updated_at` are in it), of a create the given columns, key and managed timestamps from NULL (a defaulted column that was not set is not a change).
+4. `create_with(shape)` takes any create shape (`PartialRow`); later calls replace per column; `without_create_with()` is `create_with(nil)`; `create_with({})` is a no-op. Precedence: explicit values > `create_with` > the query's equality conditions (the later `where` of a column wins; `IS NULL` pins NULL; `IN`, ranges, `OR` pin nothing). The default scope is part of the query, so it is the lowest.
+5. `Query::create(new, db)` and `first_or_create(new, db) -> (M, bool)`; `scope_for_create()` answers typed `get(col)`. Rails' `relation.new` draft is read through `scope_for_create` or the created row. A relation's key condition is an equality, so `record.related(rel).filter(..).create(..)` creates a child.
+6. Not ported (left `deferred`): relation_scoping rows (`scoping {}` block, ambient; `assert_includes` of a relation); `create_with_value` rows naming a non-column; `new`/`build` array rows (unsaved drafts); nested attributes; key-changing writes (`id=` then save/delete: locking, primary_keys); `clear_*_change`, `will_change!`, partial-write toggles, `reload` of a dirty record, `previous_changes` (volatile timestamps), belongs_to rows that assign an unsaved parent or read `nil` for `parent_changed?`, composite and polymorphic tracking, callbacks that read dirty state (`persistence`, `transactions`, `timestamp`).
+7. Counts: 43 rows flipped to `port` (default_scoping 7, named_scoping 6, relations 7, relation 2, dirty_test 10, persistence 2, belongs_to 3, has_many 3, has_one 3). No `known_gap` rows were added, so GAPS-PP.md is unchanged.
