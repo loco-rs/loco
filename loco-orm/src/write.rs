@@ -2,7 +2,7 @@
 //! model's metadata; values are always binds.
 
 mod assoc;
-pub use assoc::{retarget_keyed_row, retarget_unkeyed_row, remove_keyed_rows, remove_unkeyed_rows, Assoc, BelongsToOf, Built, HasManyOf, HasOneOf, Joined, Owns, PartialRow, ThroughJoin, ThroughManyOf, ThroughOneOf};
+pub use assoc::{retarget_keyed_row, retarget_unkeyed_row, remove_keyed_rows, remove_unkeyed_rows, Assoc, BelongsToOf, Built, HasManyOf, Loaded, HasOneOf, Joined, Owns, PartialRow, ThroughJoin, ThroughManyOf, ThroughOneOf};
 
 use std::marker::PhantomData;
 
@@ -418,8 +418,8 @@ where
     Ok(())
 }
 
-/// What a `dependent` option does to the rows that depend on a deleted record.
-#[doc(hidden)]
+/// What a `dependent` option does to the rows that depend on a deleted record. Also the
+/// argument of `collection.delete_all(db, how)`.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Dependent {
     /// Delete each row through the typed delete path (hooks and their dependents run).
