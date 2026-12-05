@@ -188,9 +188,9 @@ area = "querying"
 ruby = "test_or_with_sti_relation"
 class = "ActiveRecord::OrTest"
 kind = "def"
-status = "deferred(sti)"
-decision = "D61"
-tags = ["was:na(R05)"]
+status = "port"
+decision = "D126"
+tags = ["was:na(R05)", "t3:was:deferred(sti)"]
 
 [[test]]
 id = "relation__or__test_or_on_loaded_relation"

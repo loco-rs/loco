@@ -406,9 +406,9 @@ area = "querying"
 ruby = "test_scoping_respects_sti_constraint"
 class = "RelationScopingTest"
 kind = "def"
-status = "deferred(sti)"
-decision = "D61"
-tags = ["was:na(R06)"]
+status = "port"
+decision = "D126"
+tags = ["was:na(R06)", "t3:was:deferred(sti)"]
 
 [[test]]
 id = "scoping__relation_scoping__test_scoping_with_klass_method_works_in_the_scope_block"

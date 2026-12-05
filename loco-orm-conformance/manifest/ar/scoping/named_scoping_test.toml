@@ -180,8 +180,9 @@ area = "querying"
 ruby = "test_scope_with_STI"
 class = "NamedScopingTest"
 kind = "def"
-status = "deferred(sti)"
-tags = ["t1e:was:port"]
+status = "port"
+decision = "D126"
+tags = ["t1e:was:port", "t3:was:deferred(sti)"]
 
 [[test]]
 id = "scoping__named_scoping__test_has_many_through_associations_have_access_to_scopes"
@@ -677,9 +678,9 @@ area = "querying"
 ruby = "test_subclass_merges_scopes_properly"
 class = "NamedScopingTest"
 kind = "def"
-status = "deferred(sti)"
-decision = "D61"
-tags = ["was:na(R05)"]
+status = "port"
+decision = "D126"
+tags = ["was:na(R05)", "t3:was:deferred(sti)"]
 
 [[test]]
 id = "scoping__named_scoping__test_model_class_should_respond_to_extending"

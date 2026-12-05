@@ -123,6 +123,10 @@ pub enum PostKind {
     SpecialPost,
     #[stored("StiPost")]
     StiPost,
+    #[stored("ConditionalStiPost")]
+    ConditionalStiPost,
+    #[stored("SubConditionalStiPost")]
+    SubConditionalStiPost,
 }
 
 /// The class names stored in `comments.type` (`Comment` itself is stored by the fixtures).
@@ -225,6 +229,50 @@ post! {
     StiPost, PostKind
 }
 
+post! {
+    /// `ConditionalStiPost < Post`: `default_scope { where(title: "Untitled") }`.
+    #[model(
+        table = "posts",
+        default_scope = untitled,
+        sti(column = type_, kinds = [PostKind::ConditionalStiPost, PostKind::SubConditionalStiPost])
+    )]
+    ConditionalStiPost, PostKind
+}
+
+fn untitled(q: Query<ConditionalStiPost>) -> Query<ConditionalStiPost> {
+    q.filter(ConditionalStiPost::title.eq("Untitled"))
+}
+
+post! {
+    /// `SubConditionalStiPost < ConditionalStiPost`: the same default scope.
+    #[model(
+        table = "posts",
+        default_scope = sub_untitled,
+        sti(column = type_, kinds = [PostKind::SubConditionalStiPost])
+    )]
+    SubConditionalStiPost, PostKind
+}
+
+fn sub_untitled(q: Query<SubConditionalStiPost>) -> Query<SubConditionalStiPost> {
+    q.filter(SubConditionalStiPost::title.eq("Untitled"))
+}
+
+impl Post {
+    /// `scope :containing_the_letter_a, -> { where("body LIKE '%a%'") }`.
+    #[must_use]
+    pub fn containing_the_letter_a() -> Query<Self> {
+        Self::query().filter(Self::body.contains("a"))
+    }
+}
+
+impl SpecialPost {
+    /// `scope :containing_the_letter_a`, inherited.
+    #[must_use]
+    pub fn containing_the_letter_a() -> Query<Self> {
+        Self::query().filter(Self::body.contains("a"))
+    }
+}
+
 macro_rules! comment {
     ($(#[$m:meta])* $name:ident, $($kind:tt)+) => {
         $(#[$m])*
@@ -281,10 +329,16 @@ comment! {
     /// `SpecialComment < Comment` (`SubSpecialComment < SpecialComment` is a descendant).
     #[model(
         table = "comments",
+        default_scope = not_deleted,
         sti(column = type_, kinds = [CommentKind::SpecialComment, CommentKind::SubSpecialComment])
     )]
     #[belongs_to(post: Post)]
     SpecialComment, CommentKind
+}
+
+/// `default_scope { where(deleted_at: nil) }`.
+fn not_deleted(q: Query<SpecialComment>) -> Query<SpecialComment> {
+    q.filter(SpecialComment::deleted_at.is_null())
 }
 
 comment! {

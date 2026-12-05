@@ -1522,9 +1522,9 @@ area = "querying"
 ruby = "test_unexisting_record_exception_handling"
 class = "FinderTest"
 kind = "def"
-status = "deferred(sti)"
-decision = "D61"
-tags = ["was:na(R01)"]
+status = "na(R17)"
+decision = "D126"
+tags = ["was:na(R01)", "t3:was:deferred(sti)"]
 
 [[test]]
 id = "finder__test_find_only_some_columns"

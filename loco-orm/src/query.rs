@@ -276,6 +276,32 @@ impl<M: Model> Query<M, M, ()> {
     }
 }
 
+impl<M: Model> Query<M, M, ()> {
+    /// This query read as another model over the same table, conditions, order and limits
+    /// kept (Rails `Post.where(..).or(SpecialPost.all)`: a subtype's relation joins its
+    /// base's). The subtype's `type IN (..)` condition travels with it, so
+    /// `Post::filter(..).or(SpecialPost::query().widen())` is `id = 1 OR type = 'SpecialPost'`.
+    /// A model over another table is `Error::Configuration` when the query runs (D126).
+    #[must_use]
+    pub fn widen<N: Model>(self) -> Query<N, N, ()> {
+        let mut ast = self.ast;
+        ast.columns = model_columns::<N>();
+        if N::TABLE != M::TABLE {
+            ast.invalid = Some(format!(
+                "`widen` reads a query of `{}` as `{}`, which is over another table",
+                M::NAME,
+                N::NAME
+            ));
+        }
+        Query {
+            ast,
+            loads: (),
+            create_with: self.create_with,
+            _marker: PhantomData,
+        }
+    }
+}
+
 impl<M: Model> Default for Query<M, M, ()> {
     fn default() -> Self {
         Self::new()
@@ -1180,6 +1206,12 @@ impl<M: Writable, S> Query<M, S, ()> {
             if !given.iter().any(|(name, _)| *name == column) {
                 given.push((column, bind));
             }
+        }
+        // A subtype writes its own discriminator unless the row or the query set one (D126).
+        if let Some((column, bind)) = M::__sti_default()
+            && !given.iter().any(|(name, _)| *name == column)
+        {
+            given.push((column, bind));
         }
         crate::write::insert_given::<M, E>(given, db).await
     }

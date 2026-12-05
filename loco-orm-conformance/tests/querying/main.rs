@@ -81,7 +81,7 @@ mod scoping__default_scoping;
 /// `scoping/named_scoping_test.rb`: 73 manifest rows, 43 `port`.
 mod scoping__named_scoping;
 /// `scoping/relation_scoping_test.rb`: 64 manifest rows, 7 `port`.
-mod scoping__relation_scoping {}
+mod scoping__relation_scoping;
 /// `statement_cache_test.rb`: 13 manifest rows, 2 `port`.
 mod statement_cache {}
 /// `table_metadata_test.rb`: 1 manifest rows, 0 `port`.
