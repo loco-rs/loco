@@ -18,12 +18,14 @@ use crate::error::{Error, Result};
 use crate::types::{truncate_micros, Timestamp};
 
 mod cache;
+mod explain;
+pub use explain::{explainable, ExplainPayload, ExplainRegistry, IGNORED_NAMES};
 mod instrument;
-use instrument::Hooks;
+use instrument::{Hooks, TxEvents};
 pub use cache::{CacheHit, CacheStats, Cached, DEFAULT_CAPACITY};
 #[doc(hidden)]
 pub use cache::Skipping;
-pub use instrument::StatementEvent;
+pub use instrument::{StatementEvent, TransactionEvent, TransactionKind, TransactionOutcome};
 
 type StatementHook = Arc<dyn Fn(&StatementEvent<'_>) + Send + Sync>;
 
@@ -459,6 +461,24 @@ impl Db {
         self.inner.hooks.add(Arc::new(hook));
     }
 
+    /// Feed `registry` every statement this pool runs; the registry keeps those it is
+    /// collecting (see [`ExplainRegistry`]).
+    pub fn collect_explainable(&self, registry: &Arc<ExplainRegistry>) {
+        let registry = Arc::clone(registry);
+        self.on_statement(move |event| registry.finish_event(event));
+    }
+
+    /// Call `hook` for the transactions this pool runs: when one materializes (its
+    /// first statement) and when it ends, with how it ended. See [`TransactionEvent`].
+    /// A block that sent no statement is never reported. The end is reported before
+    /// the transaction's `after_commit` and `after_rollback` callbacks run.
+    pub fn on_transaction<F>(&self, hook: F)
+    where
+        F: Fn(&TransactionEvent) + Send + Sync + 'static,
+    {
+        self.inner.hooks.add_transaction(Arc::new(hook));
+    }
+
     /// The clock, truncated to microseconds.
     #[must_use]
     pub fn now(&self) -> Timestamp {
@@ -496,6 +516,7 @@ impl Db {
                 counter: AtomicU64::new(0),
                 rollback_only: AtomicBool::new(false),
                 deferred: StdMutex::new(Vec::new()),
+                events: TxEvents::new(inner.hooks.clone()),
                 clock: inner.clock.clone(),
                 dialect: inner.dialect,
                 open: TxOpen {
@@ -680,6 +701,7 @@ pub(crate) struct TxCore {
     counter: AtomicU64,
     rollback_only: AtomicBool,
     deferred: StdMutex<Vec<Deferred>>,
+    events: TxEvents,
     clock: Arc<dyn Clock>,
     dialect: Dialect,
     open: TxOpen,
@@ -745,6 +767,7 @@ impl TxCore {
     async fn fetch(&self, statement: Statement) -> Result<Vec<Row>> {
         let mut tx = self.tx.lock().await;
         self.run_pending(&mut tx).await?;
+        self.events.statement(&statement.sql);
         let traced = self.open.hooks.start(&statement, self.dialect);
         instrument::fetched(traced, tx.fetch(statement).await)
     }
@@ -752,6 +775,7 @@ impl TxCore {
     async fn execute(&self, statement: Statement) -> Result<u64> {
         let mut tx = self.tx.lock().await;
         self.run_pending(&mut tx).await?;
+        self.events.statement(&statement.sql);
         self.traced_execute(&mut tx, statement).await
     }
 
@@ -781,6 +805,7 @@ impl TxCore {
     async fn open_savepoint(&self, name: String) -> Result<Savepoint<'_>> {
         self.execute(bare(format!("SAVEPOINT {name}"))).await?;
         Ok(Savepoint {
+            frame: self.events.open_savepoint(),
             core: self,
             name,
             open: true,
@@ -902,6 +927,7 @@ impl Transaction<'_> {
             pending,
             deferred,
             open,
+            events,
             dialect,
             ..
         } = self.core;
@@ -930,6 +956,14 @@ impl Transaction<'_> {
                 Err(e)
             }
         };
+        events.close(
+            0,
+            if outcome.is_ok() {
+                TransactionOutcome::Commit
+            } else {
+                TransactionOutcome::Incomplete
+            },
+        );
         match outcome {
             Ok(()) => deferred.into_iter().for_each(Deferred::committed),
             Err(_) => deferred.into_iter().for_each(Deferred::rolled_back),
@@ -940,9 +974,21 @@ impl Transaction<'_> {
     /// Roll back. What the writes queued for a rollback runs after the `ROLLBACK`.
     pub async fn rollback(self) -> Result<()> {
         let TxCore {
-            tx, open, deferred, ..
+            tx,
+            open,
+            deferred,
+            events,
+            ..
         } = self.core;
         let outcome = open.close("ROLLBACK", tx.into_inner().rollback()).await;
+        events.close(
+            0,
+            if outcome.is_ok() {
+                TransactionOutcome::Rollback
+            } else {
+                TransactionOutcome::Incomplete
+            },
+        );
         let deferred = match deferred.into_inner() {
             Ok(deferred) => deferred,
             Err(poisoned) => poisoned.into_inner(),
@@ -988,6 +1034,8 @@ impl Primary for Transaction<'_> {}
 /// An open savepoint inside a transaction. Savepoints nest to any depth.
 pub struct Savepoint<'a> {
     core: &'a TxCore,
+    /// The id this savepoint's block has in the transaction events.
+    frame: u64,
     name: String,
     open: bool,
     /// A `RELEASE` was sent and its outcome is not known yet.
@@ -1087,6 +1135,7 @@ impl Savepoint<'_> {
         self.releasing = true;
         self.core.execute(bare(sql)).await?;
         self.open = false;
+        self.core.events.close(self.frame, TransactionOutcome::Commit);
         Ok(())
     }
 
@@ -1098,6 +1147,9 @@ impl Savepoint<'_> {
         self.core.execute(bare(back)).await?;
         self.discard_callbacks();
         self.open = false;
+        self.core
+            .events
+            .close(self.frame, TransactionOutcome::Rollback);
         Ok(())
     }
 }
@@ -1108,6 +1160,14 @@ impl Drop for Savepoint<'_> {
             return;
         }
         self.discard_callbacks();
+        self.core.events.close(
+            self.frame,
+            if self.releasing {
+                TransactionOutcome::Incomplete
+            } else {
+                TransactionOutcome::Rollback
+            },
+        );
         if self.releasing {
             // The release may or may not have run; `ROLLBACK TO` a released
             // savepoint is an error, so nothing is queued and nothing commits.

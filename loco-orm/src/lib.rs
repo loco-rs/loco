@@ -43,7 +43,7 @@ pub use loco_orm_macros::{db_enum, migrations, model, sti_enum};
 pub use error::{Error, Result};
 pub use exec::{
     CacheHit, CacheStats, Cached, Clock, ConnectOptions, Connection, Db, Dialect, Executor, FixedClock, InTransaction, Primary,
-    Replica, Savepoint, StatementEvent, SystemClock, Transact, Transaction,
+    Replica, Savepoint, StatementEvent, SystemClock, TransactionEvent, TransactionKind, TransactionOutcome, ExplainPayload, ExplainRegistry, Transact, Transaction,
 };
 pub use expr::{
     Alias, Array, Bits, Bound, Compare, Cond, Expr, Frame, JsonDoc, LikePattern, RawKey, Sort,
