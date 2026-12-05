@@ -455,8 +455,12 @@ async fn batches__test_in_batches_shouldnt_execute_query_unless_needed() {
 async fn batches__test_in_batches_should_unscope_cursor_after_pluck() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let all_ids = vec![Id::<Post>::new(1), Id::new(3)];
-    // `Post.limit(2).pluck(:id)` is the first two rows of the table, fixtures 1 and 3.
+    let all_ids = match tx.dialect() {
+        // `Post.limit(2).pluck(:id)` is the first two rows of the table: SQLite stores
+        // fixtures 1 and 3 first, PostgreSQL 1 and 2.
+        Dialect::Sqlite => vec![Id::<Post>::new(1), Id::new(3)],
+        _ => vec![Id::<Post>::new(1), Id::new(2)],
+    };
     let mut found: Vec<Option<Id<Post>>> = Vec::new();
     // Only a single clause on id (not `id IN (..) AND id = ?`, but only `id = ?`).
     let (_, sql) = capture(async {
@@ -482,8 +486,12 @@ async fn batches__test_in_batches_should_unscope_cursor_after_pluck() {
 async fn batches__test_in_batches_loaded_should_unscope_cursor_after_pluck() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let all_ids = vec![Id::<Post>::new(1), Id::new(3)];
-    // `Post.limit(2).pluck(:id)` is the first two rows of the table, fixtures 1 and 3.
+    let all_ids = match tx.dialect() {
+        // `Post.limit(2).pluck(:id)` is the first two rows of the table: SQLite stores
+        // fixtures 1 and 3 first, PostgreSQL 1 and 2.
+        Dialect::Sqlite => vec![Id::<Post>::new(1), Id::new(3)],
+        _ => vec![Id::<Post>::new(1), Id::new(2)],
+    };
     let (_, sql) = capture(async {
         Post::filter(Post::id.in_list(all_ids.clone()))
             .in_batches(1)
