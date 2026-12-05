@@ -289,6 +289,8 @@ struct Tally {
     identical: u32,
     fragment: u32,
     equivalent: u32,
+    /// `known_gap` stopped the test: its report line is written, and no check is owed.
+    gapped: bool,
 }
 
 struct State {
@@ -385,6 +387,9 @@ pub fn known_gap(dialect: Dialect, gap: &str) -> bool {
         "gap": gap,
         "failed": false,
     }));
+    if let Some(st) = lock(&STATE).as_mut() {
+        st.tally.gapped = true;
+    }
     true
 }
 
@@ -503,6 +508,9 @@ pub fn end() {
     };
     let t = &st.tally;
     let panicking = std::thread::panicking();
+    if t.gapped && !panicking {
+        return;
+    }
     {
         {
             let line = json!({

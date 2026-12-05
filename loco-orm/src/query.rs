@@ -92,7 +92,7 @@ pub(crate) async fn fetch_models<M: Model, E: Executor>(ast: SelectAst, db: &E) 
     let rows = db.__fetch(statement).await?;
     let mut out = Vec::with_capacity(rows.len());
     for row in &rows {
-        out.push(M::__from_row(row, 0)?);
+        out.push(M::__found(row, 0)?);
     }
     Ok(out)
 }

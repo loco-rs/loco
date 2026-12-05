@@ -2013,9 +2013,18 @@ impl<'a> Generator<'a> {
                 }
             }
         });
+        let model = self.model;
         let hooked = self.hooks.then(|| {
             quote! {
                 const HOOKED: bool = true;
+                fn __chain() -> ::core::option::Option<&'static #p::Chain<Self>> {
+                    static CHAIN: ::std::sync::OnceLock<#p::Chain<#model>> = ::std::sync::OnceLock::new();
+                    ::core::option::Option::Some(CHAIN.get_or_init(|| {
+                        let mut chain = #p::Chain::new();
+                        <Self as #p::Hooks>::callbacks(&mut chain);
+                        chain
+                    }))
+                }
                 fn __before_create(new: &mut #p::Draft<'_, Self>) -> #p::Result<()> {
                     <Self as #p::Hooks>::before_create(new)
                 }
@@ -2032,10 +2041,21 @@ impl<'a> Generator<'a> {
                 ) -> impl #p::Future<Output = #p::Result<()>> + ::core::marker::Send {
                     <Self as #p::Hooks>::after_write(self, op, db)
                 }
+                fn __before_commit(&self, op: #p::Op) {
+                    if let ::core::option::Option::Some(chain) = <Self as #p::Model>::__chain() {
+                        chain.__before_committed(self, op);
+                    }
+                }
                 fn __after_commit(&self, op: #p::Op) {
+                    if let ::core::option::Option::Some(chain) = <Self as #p::Model>::__chain() {
+                        chain.__committed(self, op);
+                    }
                     <Self as #p::Hooks>::after_commit(self, op);
                 }
                 fn __after_rollback(&self, op: #p::Op) {
+                    if let ::core::option::Option::Some(chain) = <Self as #p::Model>::__chain() {
+                        chain.__rolled_back(self, op);
+                    }
                     <Self as #p::Hooks>::after_rollback(self, op);
                 }
             }
@@ -3040,10 +3060,18 @@ impl<'a> Generator<'a> {
             .iter()
             .map(|_| quote!(#p::Unset))
             .collect::<Vec<_>>();
+        let init = self.hooks.then(|| {
+            quote! {
+                if let ::core::option::Option::Some(chain) = <#model as #p::Model>::__chain() {
+                    chain.__initialized(::core::option::Option::None);
+                }
+            }
+        });
         let create = self.writable.then(|| {
             quote! {
                 /// The create shape with nothing set.
                 pub fn new() -> #new_shape<(#(#state,)*)> {
+                    #init
                     #new_shape { values: ::std::vec::Vec::new(), state: ::core::marker::PhantomData }
                 }
 
@@ -3225,7 +3253,7 @@ impl<'a> Generator<'a> {
                 }
             }
         });
-        let validate_with_new = self.has_rules().then(|| {
+        let validate_with_new = (self.has_rules() || self.hooks).then(|| {
             quote! {
                 /// Like `validate`, and also the rules that query the database
                 /// (`unique`), on `db`.
@@ -3532,13 +3560,18 @@ impl<'a> Generator<'a> {
             }
         });
         let ctx_enum = self.context_enum_name();
-        let update_extra = self.has_rules().then(|| {
+        let context_fn = self.has_rules().then(|| {
             quote! {
                 /// Run the rules of this context as well (Rails `save(context: :name)`).
                 #[must_use]
                 pub fn context(self, context: #ctx_enum) -> Self {
                     Self(self.0.__context(#p::ValidationContext::mask(context)))
                 }
+            }
+        });
+        let update_extra = (self.has_rules() || self.hooks).then(|| {
+            quote! {
+                #context_fn
 
                 /// Like `validate`, and also the rules that query the database
                 /// (`unique`), on `db`.

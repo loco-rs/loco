@@ -57,6 +57,7 @@ pub use migrate::reflect;
 pub use migrate::reflect::Reflect;
 pub use load::{has_inverse, inverse_of, Include, Relation, RelationInfo, RelationOps};
 pub use model::{Column, Draft, Hooks, Keyed, Model, Op, Record, Required, StiWithin, Writable};
+pub use write::callbacks::Chain;
 pub use query::{
     exists, not_exists, select, loaded_batches, Batch, BatchOrder, Clause, Correlated, Loading, Grouped, InQuery, Locked, Page, Query, ScopeForCreate, Scoped, Select,
     Unscope,
@@ -83,6 +84,7 @@ pub mod prelude {
     };
     pub use crate::load::{has_inverse, inverse_of, Include, RelationInfo, RelationOps};
     pub use crate::model::{Column, Draft, Hooks, Keyed, Model, Op, Record, Required, StiWithin, Writable};
+    pub use crate::write::callbacks::Chain;
     pub use crate::query::{exists, not_exists, select, InQuery, TableAlias};
     pub use crate::query::{Batch, BatchOrder, Clause, Loading, Page, Query};
     pub use crate::write::{Dependent, Loaded, Destroy, Graph, NestedMany};
@@ -111,6 +113,7 @@ pub mod __private {
         Column, ColumnInfo, Draft, FoundRow, Hooks, Keyed, Model, Morph, MorphTo, Op, Writable,
     };
     pub use crate::query::{requery, Query, Shaped};
+    pub use crate::write::callbacks::Chain;
     pub use crate::scope::{End, ScopeKey, Within, H, Q0, Q1, Q2, Q3};
     pub use crate::types::{
         decode_nullable, decode_required, named_nullable, named_required, Bind, DbEnum, LogicalType, NotNull, Nullability,

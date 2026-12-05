@@ -3156,8 +3156,8 @@ area = "associations"
 ruby = "test_loading_association_in_validate_callback_doesnt_affect_persistence"
 class = "HasManyAssociationsTest"
 kind = "def"
-status = "deferred(callback-chain)"
-decision = "D61"
+status = "na(R01)"
+decision = "D127"
 tags = ["was:na(R01)", "t1e:was:port"]
 
 [[test]]

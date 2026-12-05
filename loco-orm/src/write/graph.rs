@@ -25,7 +25,7 @@ use std::future::Future;
 use std::marker::PhantomData;
 
 use super::assoc::{link_values, null_bind, one_hop, Owns, PartialRow};
-use super::{delete_record, insert_in, validate_new, Changes, OneRow, Writable, SKIP_VALIDATION};
+use super::{delete_record, insert_in, validate_new_rules, Changes, OneRow, Writable, SKIP_VALIDATION};
 use crate::ast::Node;
 use crate::error::{Error, ErrorKey, ErrorKind, Result, ValidationErrors};
 use crate::exec::{Executor, MultiStatement, Suits};
@@ -271,11 +271,11 @@ impl<M: Keyed + Writable, K: Kids<M>> Graph<M, K> {
     pub fn validate(&self) -> Result<(), ValidationErrors> {
         let mut errors = ValidationErrors::new();
         if let Root::New(values) = &self.root {
-            if let Err(own) = validate_new::<M>(values) {
+            if let Err(own) = validate_new_rules::<M>(values) {
                 errors.nest_flat(&own);
             }
         } else if let Root::Existing(changes) = &self.root {
-            if let Err(own) = changes.validate() {
+            if let Err(own) = changes.validate_rules() {
                 errors.nest_flat(&own);
             }
         }
@@ -287,24 +287,25 @@ impl<M: Keyed + Writable, K: Kids<M>> Graph<M, K> {
         }
     }
 
-    /// Save the record and what is attached, in one transaction (on a pool one is opened).
+    /// Save the record and what is attached, atomically: a transaction on a pool, a savepoint
+    /// inside an open transaction.
     ///
     /// # Errors
     /// `Error::Validation` when a rule fails (nothing is written), or the first failure of a
     /// write, which rolls everything back.
     pub async fn save<E>(self, db: &E) -> Result<M>
     where
-        E: Executor + Suits<MultiStatement>,
+        E: Executor + Suits<MultiStatement> + crate::exec::Transact,
     {
         self.kids.__precheck()?;
         if !self.skip && !self.kids.__reads() {
             // Nothing to read: a failure is known before a transaction is opened.
             self.validate().map_err(Error::Validation)?;
         }
-        match db.__pool() {
-            Some(pool) => pool.transaction(async move |tx| self.checked(tx).await).await,
-            None => self.checked(db).await,
-        }
+        // A transaction on a pool, a savepoint inside one: a failing child takes the parent
+        // back out either way (Rails' `save` is atomic; the fixture transaction is not joinable).
+        // Inside it, every rule (owner and attached, with their reads) runs before any write.
+        db.transaction(async move |tx| self.checked(tx).await).await
     }
 
     /// Validate the owner and what is attached (reading what the attached records need), then

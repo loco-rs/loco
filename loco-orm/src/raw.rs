@@ -73,7 +73,7 @@ pub trait FromRow: Sized {
 impl<M: Model> FromRow for M {
     const NAME: &'static str = M::NAME;
     fn __from_raw(row: &Row) -> Result<Self> {
-        M::__from_row(row, 0)
+        M::__found(row, 0)
     }
 }
 

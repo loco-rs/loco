@@ -1852,6 +1852,13 @@ impl<M: Model> Draft<'_, M> {
 impl Error { pub const fn aborted<M: Model>(op: Op) -> Error; }   // Error::Aborted { model, operation }, label "aborted"
 ```
 
+- Callback chain (D127): `Hooks::callbacks(chain: &mut Chain<Self>)` registers any number of
+  callbacks per point (`before|around|after_save|create|update|destroy`, `before_validation`,
+  `validate`, `after_validation`, `after_initialize`, `after_find`, `after_touch`,
+  `before_commit`, `after_commit`, `after_rollback`; `_on(op)` / `_on(&[Op])` for the ones Rails gives
+  `on:`), in Rails' order; `after_commit` / `after_rollback` in reverse registration order
+  unless `commit_in_definition_order()`. A callback halts by returning `Err`; an `around_*`
+  callback returns the closure that is its after half. The five functions above run first.
 - `#[model(hooks)]` requires `impl Hooks for M` (a missing impl is a compile error)
   and makes the model's `Write` `MultiStatement`: a hooked model's write runs in a
   transaction, so that an `after_write` error can take the statement back. On a
@@ -2841,7 +2848,7 @@ Eloquent (and the Rust framework modelled on it, `research/orm-eval/laravel/REPO
 | `raise ActiveRecord::Rollback` | `tx.set_rollback_only()` or return `Err` | |
 | `with_lock`, `lock!` | `Post::filter(..).for_update().one(tx)` | |
 | `validates …`, `valid?`, `errors` / — | `#[validate(..)]`, `new.validate()`, `Error::Validation` | |
-| `before_save` … `after_commit` / model events | `Hooks` (5 functions) | |
+| `before_save` … `after_commit` / model events | `Hooks` (5 functions) and `Hooks::callbacks` (the chain, D127) | |
 | `enum` / casts | `#[db_enum]` | closed Rust enum |
 | `discard`/paranoia gems / `SoftDeletes` | `#[soft_delete]`, `restore`, `force_delete`, `with_deleted`, `only_deleted` | built in |
 | `lock_version` / — | `#[lock_version]`, `Error::Stale` | |

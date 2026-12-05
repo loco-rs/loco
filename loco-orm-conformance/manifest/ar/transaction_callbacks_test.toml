@@ -140,7 +140,7 @@ area = "callbacks"
 ruby = "test_only_call_after_commit_on_update_after_transaction_commits_for_existing_record_on_touch"
 class = "TransactionCallbacksTest"
 kind = "def"
-status = "deferred(callback-chain)"
+status = "port"
 tags = ["t1e:was:port"]
 
 [[test]]
@@ -319,7 +319,7 @@ area = "callbacks"
 ruby = "test_saving_a_record_with_a_belongs_to_that_specifies_touching_the_parent_should_call_callbacks_on_the_parent_object"
 class = "TransactionCallbacksTest"
 kind = "def"
-status = "deferred(callback-chain)"
+status = "port"
 tags = ["t1e:was:port"]
 
 [[test]]
@@ -395,7 +395,7 @@ area = "callbacks"
 ruby = "test_callbacks_run_in_order_defined_in_model_if_using_run_after_transaction_callbacks_in_order_defined"
 class = "CallbackOrderTest"
 kind = "def"
-status = "deferred(callback-chain)"
+status = "port"
 tags = ["t1e:was:na(R16)"]
 
 [[test]]
@@ -405,7 +405,7 @@ area = "callbacks"
 ruby = "test_callbacks_run_in_reverse_order_defined_in_model_if_not_using_run_after_transaction_callbacks_in_order_defined"
 class = "CallbackOrderTest"
 kind = "def"
-status = "deferred(callback-chain)"
+status = "port"
 tags = ["t1f:was:na(R16)"]
 
 [[test]]
@@ -547,5 +547,5 @@ area = "callbacks"
 ruby = "test_set_callback_with_on"
 class = "SetCallbackTest"
 kind = "def"
-status = "deferred(callback-chain)"
+status = "port"
 tags = ["spec-gap:12.16", "t1e:was:deferred(transaction-callbacks)"]
