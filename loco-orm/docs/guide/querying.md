@@ -28,7 +28,7 @@ an executor, and can be cloned, stored, passed to functions, or used as a subque
 | `to_sql` | `to_sql(dialect)` (§18) |
 | `none` | `Book::none()` |
 | `find_each`, `in_batches` | `batches` (planned, deferred: batches-stream) |
-| `unscope`, `only`, `rewhere`, `regroup` | not yet implemented — planned (deferred: unscope); today see §9 |
+| `unscope` | `unscope(Clause::Where)`, `unscope(Note::archived)` (§48); `only`, `rewhere`, `regroup`: not yet implemented, today see §9 |
 | `readonly` | not yet implemented — planned (deferred: readonly-records); today see §11 |
 | `extending` | not yet implemented — planned (deferred: relation-extending); today a function that takes and returns a `Query` (§15) |
 | dynamic finders (`find_by_name`) | not provided (see §16) |
@@ -904,13 +904,7 @@ Condition scopes compose with `&` and `|` (Rails `merge` and `or`), take argumen
 like any function, and work inside relation conditions:
 `Author::books.any(Book::in_print())`.
 
-`default_scope` and `unscoped`: Not yet implemented — planned (deferred:
-default-scope), as an explicit, typed scope declared on the model. The one
-widespread use, hiding soft-deleted rows, is planned on its own (deferred:
-soft-delete): a model with a `#[soft_delete]` field will be filtered everywhere, and
-`with_deleted()` / `only_deleted()` will lift the filter. Today's workaround for
-both: write the scope as a function and start from it,
-`Book::filter(Book::in_print())`.
+`default_scope` and `unscoped`: see §48.
 
 ## 16. Dynamic finders
 
@@ -2161,4 +2155,31 @@ let keys = Gadget::insert_many([Gadget::new().name("a"), Gadget::new().name("b")
 let ledgers = Ledger::query().all(tx).await?;
 # let _ = (quiet, keys, ledgers);
 # Ok(()) }
+```
+
+## 48. Default scope, `unscoped` and `unscope`
+
+A model names its default scope, a plain function from query to query, in `#[model(..)]`.
+Every select, `count`, `update_all`, `delete_all`, association load and preload starts from
+it; several `default_scope = f` apply in the order written. `default_scope_all_queries = f`
+(Rails `all_queries: true`) also scopes a record's own update, delete and `reload`. The
+equality conditions of a scope are the default values of a new row, as in Rails.
+
+`Model::unscoped()` is a query without the scope. `.unscope(..)` removes part of what the
+query holds, the scope's included: a `Clause` (`Where`, `Order`, `Limit`, `Offset`,
+`Distinct`, `Lock`, `Having`), a column (every condition on it), or a tuple of up to four
+of these. `unscope_joins()` and `unscope_loads()` drop the joins and the preloads.
+`Query::raw()` is the query the scope never touches.
+
+```rust,ignore
+#[model(table = "notes", default_scope = live, default_scope = by_title)]
+pub struct Note { /* .. */ }
+
+fn live(q: Query<Note>) -> Query<Note> { q.filter(Note::archived.eq(false)) }
+fn by_title(q: Query<Note>) -> Query<Note> { q.order_by(Note::title.asc()) }
+
+let shown = Note::query().all(db).await?;                          // live, by title
+let every = Note::unscoped().count(db).await?;                     // all rows
+let old = Note::query().unscope(Note::archived).all(db).await?;    // by title, no `archived`
+let free = Note::query().unscope(Clause::Order).all(db).await?;    // live, unordered
 ```

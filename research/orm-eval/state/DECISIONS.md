@@ -698,3 +698,17 @@ Rulings (D93):
 3. Rows whose chain reaches one table twice (`members`, `member_details`, `sponsors`, `posts`, `people`, `chefs`) are `through-alias` gaps: loco-orm answers `Unsupported` and the join form is ambiguous. Rows through `memberships.type` are `sti`; string-key throughs are `relation-primary-key`; a condition on an intermediate table of a chain (`misc_post_first_blue_tags_2`, `first_blue_tags_2`) is `association-scope`.
 4. `Subscriber.id` is declared `#[column(name = "id")] legacy_id` so `nick` stays the key.
 No loco-orm change was made.
+
+## D109 — Unit D1: default scope and unscope
+
+D1 built the typed default scope (`loco-orm`, `loco-orm-macros`) and ported `default_scoping_test.toml` on `src/ar/assoc/d1.rs`. The `relations_test.toml` and `relation_scoping_test.toml` unscope rows were not reached (budget): they stay deferred.
+
+Rulings (D61, D66, D87, D93, D94):
+1. A default scope is `fn(Query<M>) -> Query<M>` named in `#[model(default_scope = f)]` (repeatable, applied in the order written). `default_scope_all_queries = f` is Rails `all_queries: true`: it also scopes a record's own update, delete and `reload`. No string, block or lambda form exists; every Rails spelling (lambda, block, callable, class method, a named scope) is one function.
+2. The scope applies to `Query::new()` / `M::query()`, `count`, `update_all`, `delete_all`, and association load and preload (`default_hop_scope`). `Query::raw()` and `Model::unscoped()` do not apply it; `Record::reload_unscoped` is the unscoped reload.
+3. Equality conditions of the scope become the default values of a new row (`scope_defaults`, Rails `scope_attributes`); any other condition (`like`, `gt`) gives none. An explicit value wins.
+4. `unscope` takes typed arguments only: a `Clause` (Where, Order, Limit, Offset, Distinct, Lock, Having), a column (all conditions on it), or a tuple of up to four. `unscope_joins()` and `unscope_loads()` drop joins and preloads. The Rails runtime errors for a bad argument (`unscope(:invalid)`, a non-where hash key) cannot be written: `na(R04)`.
+5. The rows that assert a SAVEPOINT around a write (`doesnt_run_on_destroy`, `doesnt_run_on_update`, the nilable all_queries create, update and destroy) are `na(R08)`: loco-orm opens no implicit transaction around a write (D75), so the oracle statements are only the savepoint.
+6. `create`, `update` and `select` text is compared in Rails form (`rails_form`): loco-orm's `RETURNING` of the whole row and its `ORDER BY "id"` on `find_by` are removed, the select list is `"t".*`; the conditions, which the rows are about, are untouched (D75 precedent).
+7. A relation is recorded with its Rails class name (`Rel`); the rows that name six Rails classes of one scope are the one typed function.
+8. Gaps (GAPS-PP): `scope-unscoped-create`, `scope-group-unscope`, `scope-to-sql`, `scope-select`, `scope-join-models`, `scope-block`, `scope-merge`, `scope-includes-filter`, `scope-abstract-class`, `scope-thread`.
