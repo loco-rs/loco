@@ -166,6 +166,7 @@ pub struct DumpEnum {
 #[derive(Default)]
 pub struct DumpOptions {
     ignore: Vec<Box<dyn Fn(&str) -> bool + Send + Sync>>,
+    fk_unnamed: Option<Box<dyn Fn(&str) -> bool + Send + Sync>>,
     no_foreign_keys: bool,
     prefix: String,
     suffix: String,
@@ -209,6 +210,15 @@ impl DumpOptions {
     pub fn only(self, tables: &[&str]) -> Self {
         let keep: Vec<String> = tables.iter().map(|t| (*t).to_owned()).collect();
         self.ignore_where(move |name| !keep.iter().any(|k| k == name))
+    }
+
+    /// Dump a foreign key without its name when `unnamed` answers `true` for the name
+    /// (Rails `SchemaDumper.fk_ignore_pattern`). A name loco-orm derives
+    /// (`fk_<table>_<columns>`) is never dumped.
+    #[must_use]
+    pub fn fk_ignore_where(mut self, unnamed: impl Fn(&str) -> bool + Send + Sync + 'static) -> Self {
+        self.fk_unnamed = Some(Box::new(unnamed));
+        self
     }
 
     /// Do not dump foreign keys (Rails `foreign_keys: false`).
@@ -267,6 +277,11 @@ impl Db {
         for table in &mut dump.tables {
             table.name = options.strip(&table.name).to_owned();
             for fk in &mut table.foreign_keys {
+                if let (Some(name), Some(unnamed)) = (&fk.name, &options.fk_unnamed) {
+                    if unnamed(name) {
+                        fk.name = None;
+                    }
+                }
                 fk.table = options.strip(&fk.table).to_owned();
                 fk.ref_table = options.strip(&fk.ref_table).to_owned();
             }
@@ -1323,7 +1338,12 @@ impl DumpForeignKey {
             rust_str(&self.ref_table),
             list(&self.ref_columns)
         );
-        if let Some(n) = self.name.as_deref().filter(|n| !n.starts_with("fk_rails_")) {
+        let derived = format!("fk_{}_{}", self.table, self.columns.join("_"));
+        if let Some(n) = self
+            .name
+            .as_deref()
+            .filter(|n| !n.starts_with("fk_rails_") && **n != derived)
+        {
             let _ = write!(out, ".name({})", rust_str(n));
         }
         if let Some(a) = self.on_delete {
