@@ -465,8 +465,8 @@ async fn associations__join_model__test_has_many_polymorphic_associations_merges
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let general = Tag::find(GENERAL_TAG, &tx).await.unwrap();
-    check("L378", &relation("Post", &general.related(Tag::null_tagged_posts).all(&tx).await));
-    check("L379", &relation("Post", &general.related(Tag::tagged_posts).all(&tx).await));
+    check("L378", &relation("Post", &general.related(Tag::null_tagged_posts).order_by(Post::id).all(&tx).await));
+    check("L379", &relation("Post", &general.related(Tag::tagged_posts).order_by(Post::id).all(&tx).await));
 }
 
 #[tokio::test]
