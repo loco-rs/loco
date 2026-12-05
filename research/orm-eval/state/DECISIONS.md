@@ -886,7 +886,7 @@ Unit T2 (D116) recorded Rails traces for `inheritance_test.rb` on SQLite and Pos
 
 ## D128 — Unit C2: collection writes and habtm
 
-C2 built the missing collection writes and ported 52 rows (has_many_through 25, has_many 15, habtm 12). Tests: `loco-orm/tests/c2_features.rs` (both dialects, statement snapshots), guide §63, SPEC §5.2.4. Models: `ar/assoc/c2.rs`. Ports: `tests/associations/associations__{has_many_through,has_many,has_and_belongs_to_many}_associations.rs`.
+C2 built the missing collection writes and ported 46 rows (has_many_through 25, has_many 11, habtm 10). Tests: `loco-orm/tests/c2_features.rs` (both dialects, statement snapshots), guide §63, SPEC §5.2.4. Models: `ar/assoc/c2.rs`. Ports: `tests/associations/associations__{has_many_through,has_many,has_and_belongs_to_many}_associations.rs`.
 
 Rulings (D61, D93, D111, D115):
 1. **habtm proxy.** `record.assoc(Rel)` on a `has_and_belongs_to_many` is `HabtmOf` (`push`, `push_all`, `create`, `delete`, `destroy`, `delete_all_of`, `clear`, `destroy_all`, `replace`, `set_ids`, `first_or_create`, and the C1 reads). It writes the join table by column (`foreign_key` / `association_foreign_key` name them). `destroy` removes join rows only, as Rails. `attach` / `detach` stay.
