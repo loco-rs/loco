@@ -16,6 +16,11 @@ help: the following other types implement trait `loco_orm::InTransaction`
 ...
    | impl InTransaction for Savepoint<'_> {}
    | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ `Savepoint<'_>`
+   |
+  ::: src/exec/cache.rs
+   |
+   | impl<E: InTransaction> InTransaction for Cached<'_, E> {}
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ `Cached<'_, E>`
    = note: required for `loco_orm::Connection` to implement `loco_orm::exec::Suits<loco_orm::exec::MultiStatement>`
 note: required by a bound in `NewComment::<(S0,)>::create`
   --> tests/ui/w2c_touch_on_connection.rs:9:1
@@ -39,6 +44,11 @@ help: the following other types implement trait `loco_orm::InTransaction`
 ...
    | impl InTransaction for Savepoint<'_> {}
    | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ `Savepoint<'_>`
+   |
+  ::: src/exec/cache.rs
+   |
+   | impl<E: InTransaction> InTransaction for Cached<'_, E> {}
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ `Cached<'_, E>`
    = note: required for `loco_orm::Connection` to implement `loco_orm::exec::Suits<loco_orm::exec::MultiStatement>`
 note: required by a bound in `NewComment::<(S0,)>::create`
   --> tests/ui/w2c_touch_on_connection.rs:9:1
@@ -62,6 +72,11 @@ help: the following other types implement trait `loco_orm::InTransaction`
 ...
    | impl InTransaction for Savepoint<'_> {}
    | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ `Savepoint<'_>`
+   |
+  ::: src/exec/cache.rs
+   |
+   | impl<E: InTransaction> InTransaction for Cached<'_, E> {}
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ `Cached<'_, E>`
    = note: required for `loco_orm::Connection` to implement `loco_orm::exec::Suits<loco_orm::exec::MultiStatement>`
 note: required by a bound in `NewComment::<(S0,)>::create`
   --> tests/ui/w2c_touch_on_connection.rs:9:1
