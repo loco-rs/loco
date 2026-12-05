@@ -208,7 +208,7 @@ area = "associations"
 ruby = "test_should_not_load_the_associated_model"
 class = "TestDefaultAutosaveAssociationOnAHasOneAssociation"
 kind = "def"
-status = "deferred(autosave)"
+status = "port"
 decision = "D61"
 tags = ["was:na(R01)", "t1e:was:port"]
 
@@ -835,7 +835,7 @@ area = "associations"
 ruby = "test_should_not_load_the_associated_model"
 class = "TestDefaultAutosaveAssociationOnAHasManyAssociation"
 kind = "def"
-status = "deferred(autosave)"
+status = "port"
 decision = "D61"
 tags = ["was:na(R01)", "t1e:was:port"]
 

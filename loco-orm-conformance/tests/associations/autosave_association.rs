@@ -859,3 +859,26 @@ async fn autosave_association__test_after_save_callback_with_autosave() {
     check("L2413", &post.related(CountedPost::comments).count(&tx).await.unwrap());
     check("L2414", &POST_COMMENTS_COUNT.load(Ordering::SeqCst));
 }
+
+// ---- nothing attached, nothing sent (unit A3) ---------------------------------------------------
+
+/// `assert_no_queries { firm.save! }` after the association was reset: a graph with nothing
+/// attached and nothing changed sends no statement, and nothing is loaded to find out.
+async fn saving_an_untouched_firm_sends_nothing(key: &str) {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let firm = Firm::find(1, &tx).await.unwrap();
+    let (saved, sql) = capture(Graph::of(&firm).save(&tx)).await;
+    assert!(saved.is_ok());
+    check(key, &sql.statements.len());
+}
+
+#[tokio::test]
+async fn autosave_association__test_should_not_load_the_associated_model() {
+    saving_an_untouched_firm_sends_nothing("L294").await;
+}
+
+#[tokio::test]
+async fn autosave_association__test_should_not_load_the_associated_model_3() {
+    saving_an_untouched_firm_sends_nothing("L1099").await;
+}
