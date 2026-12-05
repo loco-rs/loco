@@ -13,7 +13,6 @@ use loco_rs::{
 use std::path::Path;
 
 use crate::settings::AppSettings;
-#[allow(unused_imports)]
 use crate::{controllers, models::users::User, tasks, workers::downloader::DownloadWorker};
 
 pub struct App;

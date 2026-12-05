@@ -23,7 +23,7 @@ macro_rules! configure_insta {
 async fn test_can_validate_model() {
     configure_insta!();
 
-    let boot = boot_test::<App>()
+    let _boot = boot_test::<App>()
         .await
         .expect("Failed to boot test application");
 
@@ -33,7 +33,6 @@ async fn test_can_validate_model() {
     // `Error::Validation` carries a typed `ValidationErrors`; snapshot its `(field, message)` pairs.
     let errors = res.expect_err("the name and the email are invalid");
     assert_debug_snapshot!(errors.iter().collect::<Vec<_>>());
-    let _ = &boot;
 }
 
 #[tokio::test]

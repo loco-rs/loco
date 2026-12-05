@@ -22,7 +22,7 @@ pub struct RegisterParams {
     pub name: String,
 }
 
-// `#[validate(format = f)]` wants `fn(&String) -> bool` for a `String` column (friction B5).
+// `#[validate(format = f)]` wants `fn(&String) -> bool` for a `String` column (friction B3).
 #[allow(clippy::ptr_arg)]
 fn is_email(email: &String) -> bool {
     let Some((local, domain)) = email.split_once('@') else {
@@ -170,27 +170,29 @@ impl User {
     pub async fn create_with_password(params: &RegisterParams, db: &Db) -> ModelResult<Self> {
         let password_hash =
             hash::hash_password(&params.password).map_err(|e| ModelError::Any(e.into()))?;
-        // The transaction block answers `orm::Error` only, so "already taken" travels as `None`.
-        let created = db
-            .transaction(async |tx| {
-                if Self::find_by(Self::email.eq(params.email.as_str()), tx)
-                    .await?
-                    .is_some()
-                {
-                    return Ok(None);
-                }
-                Self::new()
-                    .pid(Uuid::new_v4())
-                    .email(params.email.as_str())
-                    .password(password_hash)
-                    .api_key(format!("lo-{}", Uuid::new_v4()))
-                    .name(params.name.as_str())
-                    .create(tx)
-                    .await
-                    .map(Some)
-            })
-            .await?;
-        created.ok_or(ModelError::EntityAlreadyExists)
+        // `#[validate(unique)]` on `email` is the existence check; its `Taken` is the starter's
+        // `EntityAlreadyExists`. `transaction_as` lets the block fail with `ModelError`.
+        db.transaction_as(async |tx| {
+            Self::new()
+                .pid(Uuid::new_v4())
+                .email(params.email.as_str())
+                .password(password_hash)
+                .api_key(format!("lo-{}", Uuid::new_v4()))
+                .name(params.name.as_str())
+                .create(tx)
+                .await
+                .map_err(|err| match err {
+                    orm::Error::Validation(ref errors)
+                        if errors
+                            .kinds_on(Self::email)
+                            .any(|kind| matches!(kind, orm::error::ErrorKind::Taken)) =>
+                    {
+                        ModelError::EntityAlreadyExists
+                    }
+                    err => ModelError::from(err),
+                })
+        })
+        .await
     }
 
     /// Sets the email verification information for the user and
