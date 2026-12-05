@@ -825,7 +825,7 @@ scopes are `fn recent(q: Query<Post>) -> Query<Post>` applied with `.scope(recen
 There is no registry and no macro. Rails: `scope :published, -> { … }` adds a class
 method at run time; a Rust associated function already is one.
 
-There is no `default_scope`. Soft delete, its only legitimate use, is built in (§6.7).
+A default scope is typed and named on the model: `#[model(default_scope = f)]`, `f: fn(Query<M>) -> Query<M>`; `default_scope_all_queries = f` also scopes a record's own update, delete and reload (Rails `all_queries: true`). It applies to `Query::new`/`query()`, count, `update_all`, `delete_all` and association load and preload, and its equality conditions are the default values of a new row. `Model::unscoped()` and `.unscope(Clause | column | tuple)`, `unscope_joins()`, `unscope_loads()` take it off (D109). Soft delete is built in (§6.7).
 
 ### 4.6 Projections and grouping
 
@@ -1684,8 +1684,7 @@ A model with `#[soft_delete] pub deleted_at: Option<Timestamp>` implements `Soft
 - unique keys that must ignore deleted rows are partial indexes (§10.3).
 
 Rails has no soft delete and people reach for `default_scope`, which then leaks into
-every association and `unscoped` call. Loco builds in the one case and has no general
-default scope.
+every association and `unscoped` call. Loco builds in the one case and makes any other default scope an explicit, typed function named on the model (§4.5, D109), so `unscope` and `unscoped` are visible at the call site.
 
 ### 6.8 Validation
 
@@ -2642,7 +2641,7 @@ Eloquent (and the Rust framework modelled on it, `research/orm-eval/laravel/REPO
 | `find_each`, `find_in_batches`, `in_batches` / `chunk`, `chunkById`, `lazy` | `.batches(n, &db)` | keyset on the key |
 | — / `cursor` | `.stream(&db)` | |
 | `page`/`per` (kaminari) / `paginate`, `cursorPaginate` | `.paginate(page, per, &db)`, `.keyset(&ks)` | |
-| `scope`, `default_scope`, `unscoped` / scopes | functions; `.scope(f)`; no default scope | |
+| `scope`, `default_scope`, `unscoped` / scopes | functions; `.scope(f)`; `#[model(default_scope = f)]`, `unscoped()`, `unscope(..)` (D109) | |
 | `merge`, `unscope`, `only`, `rewhere`, `regroup`, `extending` | not provided | queries are values; build the one you want |
 | `find_by_sql`, `select_all` / `DB::select` | `raw::query(..)` | |
 | `explain` | `.explain(&db)` | |
@@ -2738,7 +2737,7 @@ Eloquent (and the Rust framework modelled on it, `research/orm-eval/laravel/REPO
 | 10 | implicit transaction around every save | only a multi-statement write (hooks, touch) opens one on the pool; a one-statement write sends no `BEGIN` | no hidden round trips for plain writes (D87) |
 | 11 | the connection is ambient (thread-local) | `&impl Executor` argument | no task-locals; which connection runs a query is visible |
 | 12 | `connected_to` switches roles for a block | `db.replica()` is a value; writes on it do not compile | same reason |
-| 13 | `default_scope` | none; soft delete built in | default scopes leak; the one good use is a feature |
+| 13 | `default_scope` | typed `#[model(default_scope = f)]` (D109); soft delete built in | default scopes leak; the one good use is a feature |
 | 14 | polymorphic type is any class name | closed enum | exhaustive `match`, no run-time constant lookup |
 | 15 | HABTM | join model + `through` | the join table always grows a column |
 | 16 | 19 callbacks | 5 hooks, none on bulk paths | a write should do what its call site shows |

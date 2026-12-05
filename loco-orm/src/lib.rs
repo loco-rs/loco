@@ -53,7 +53,8 @@ pub use insert_select::{InsertColumns, InsertSelect};
 pub use load::{has_inverse, inverse_of, Include, Relation, RelationInfo, RelationOps};
 pub use model::{Column, Draft, Hooks, Keyed, Model, Op, Record, Required, Writable};
 pub use query::{
-    exists, not_exists, select, Correlated, Grouped, InQuery, Locked, Page, Query, Select,
+    exists, not_exists, select, Clause, Correlated, Grouped, InQuery, Locked, Page, Query, Select,
+    Unscope,
 };
 pub use types::{Date, Decimal, Id, Json, NaiveDateTime, Time, Timestamp, Uuid, Value};
 pub use upsert::{excluded, Bulk, Single, Upsert, UpsertOn};
@@ -76,7 +77,7 @@ pub mod prelude {
     pub use crate::load::{has_inverse, inverse_of, Include, RelationInfo, RelationOps};
     pub use crate::model::{Column, Draft, Hooks, Keyed, Model, Op, Record, Required, Writable};
     pub use crate::query::{exists, not_exists, select, InQuery, TableAlias};
-    pub use crate::query::{Page, Query};
+    pub use crate::query::{Clause, Page, Query};
     pub use crate::types::{Date, Decimal, Id, Json, NaiveDateTime, Time, Timestamp, Uuid};
     pub use loco_orm_macros::{db_enum, model};
 }
@@ -92,14 +93,14 @@ pub mod __private {
         Comparand, Compare, Cond, Expr, Fragment, IntoExpr, Operand, Present, Value,
     };
     pub use crate::load::{
-        check_single, check_through, check_through_morph, counter_column, hops_of, load_by_keys,
+        check_single, check_through, check_through_morph, counter_column, default_hop_scope, hops_of, load_by_keys,
         morph_hop, morph_source_hop, scope_last, check_inverse, Inverse, InverseOf, NoInverse, Reached, Seeded, Cardinality, Habtm, Here, Hop, HopScope, Include, KeyField, Load, LoadSet,
         Many, One, OptionalOne, Preload, Relation, SameSet, SingleCard, There, With,
     };
     pub use crate::model::{
         Column, ColumnInfo, Draft, FoundRow, Hooks, Keyed, Model, Morph, MorphTo, Op, Writable,
     };
-    pub use crate::query::Shaped;
+    pub use crate::query::{Query, Shaped};
     pub use crate::scope::{End, ScopeKey, Within, H, Q0, Q1, Q2, Q3};
     pub use crate::types::{
         decode_nullable, decode_required, Bind, DbEnum, LogicalType, NotNull, Nullability,

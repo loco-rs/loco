@@ -174,7 +174,26 @@ impl HopScope {
 /// Give the last link of `hops` the scope `f` builds on a fresh query of the target.
 #[doc(hidden)]
 pub fn scope_last<M: Model>(hops: &mut [Hop], f: fn(Query<M>) -> Query<M>) {
-    let ast = f(Query::<M>::new()).into_ast();
+    // The default scope is already on the link (`default_hop_scope`).
+    let scope = hop_scope_of(f(Query::<M>::raw()).into_ast());
+    if let Some(last) = hops.last_mut() {
+        last.scope.merge(scope);
+    }
+}
+
+/// The default scope of `M` as the scope of the link that reaches it (D109): every
+/// consumer of a relation (preload, join, `related`, `exists`, `dependent`) reads it.
+#[doc(hidden)]
+#[must_use]
+pub fn default_hop_scope<M: Model>() -> HopScope {
+    if M::SCOPED {
+        hop_scope_of(M::__default_scope(Query::<M>::raw()).into_ast())
+    } else {
+        HopScope::default()
+    }
+}
+
+fn hop_scope_of(ast: SelectAst) -> HopScope {
     let pending = ast.pending.or_else(|| {
         (!ast.joins.is_empty()
             || ast.limit.is_some()
@@ -187,13 +206,11 @@ pub fn scope_last<M: Model>(hops: &mut [Hop], f: fn(Query<M>) -> Query<M>) {
             || ast.from.is_some())
         .then_some("a relation scope may filter, order and use distinct only")
     });
-    if let Some(last) = hops.last_mut() {
-        last.scope.merge(HopScope {
-            filter: ast.filter,
-            order: ast.order,
-            distinct: ast.distinct,
-            pending,
-        });
+    HopScope {
+        filter: ast.filter,
+        order: ast.order,
+        distinct: ast.distinct,
+        pending,
     }
 }
 
@@ -850,7 +867,7 @@ pub fn morph_hop<S: Keyed, P: MorphTo<S>>(_field: P) -> Hop {
         to_table: table,
         to_col: P::ID_COLUMN,
         extra: Some((table, P::TYPE_COLUMN, P::STORED)),
-        scope: HopScope::default(),
+        scope: default_hop_scope::<P::Model>(),
     }
 }
 
@@ -865,7 +882,7 @@ pub fn morph_source_hop<T: Keyed, P: MorphTo<T>>(_field: P) -> Hop {
         to_table: T::TABLE,
         to_col: T::KEY_COLUMN,
         extra: Some((table, P::TYPE_COLUMN, P::STORED)),
-        scope: HopScope::default(),
+        scope: default_hop_scope::<T>(),
     }
 }
 
@@ -946,7 +963,7 @@ pub async fn load_by_keys<M: Keyed, E: Executor>(
     if unique.is_empty() {
         return Ok(out);
     }
-    let mut ast = SelectAst::new(M::TABLE, model_columns::<M>());
+    let mut ast = Query::<M>::new().into_ast();
     ast.and_filter(Node::In {
         expr: Box::new(Node::column(M::TABLE, M::KEY_COLUMN)),
         list: unique.iter().map(|k| Node::Bind(k.to_bind())).collect(),

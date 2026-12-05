@@ -67,6 +67,8 @@ Numbered decisions with rationale. Seeded from PLAN.md §0 and §0A; every API c
 | D106 | oracle_lint.py lints the checkout it lives in (was hard-wired to the main checkout); see ## D106 |
 | D110 | inverse_of: declared, compile-checked, fills one-row inverse slots; rows about one shared Ruby object, unsaved builds or in-memory reassignment are na(R17); see ## D110 |
 
+| D109 | Unit D1: typed default scope, unscoped and unscope; na(R04) unscope-error rows and na(R08) savepoint rows | see ## D109 |
+
 ## D61 — Absent is a gap, not an exclusion (supersedes D60; reopens D47 and SPEC §11/§12 exclusions)
 
 Owner correction, 2026-12-02. The owner's mandate excludes only: *implicit* lazy loading (Deref or an ambient load on attribute access), dynamic finders, an ambient connection, `dyn Any`, and string column names. Every other "not provided" item in SPEC §11/§12, plus D47 (no HABTM), was a choice made by the coordinator or F1. Several of them copied limits of today's Sea-ORM-based Loco. Those items are **capability gaps**, not exclusions.
@@ -711,6 +713,20 @@ API rulings (D93):
 4. The Rails `Developer` record carries a `last_name` attribute no stored column backs; the H1 `Developer` serializes it as `nil`.
 5. `test_habtm_distinct_order_preserved` is a gap (`oracle-mixed-timestamp-mask`, GAPS-PP): Rails masked the fixture timestamps of two of three recorded records and not the third.
 No loco-orm change was made.
+
+## D109 — Unit D1: default scope and unscope
+
+D1 built the typed default scope (`loco-orm`, `loco-orm-macros`) and ported `default_scoping_test.toml` on `src/ar/assoc/d1.rs`. The `relations_test.toml` and `relation_scoping_test.toml` unscope rows were not reached (budget): they stay deferred.
+
+Rulings (D61, D66, D87, D93, D94):
+1. A default scope is `fn(Query<M>) -> Query<M>` named in `#[model(default_scope = f)]` (repeatable, applied in the order written). `default_scope_all_queries = f` is Rails `all_queries: true`: it also scopes a record's own update, delete and `reload`. No string, block or lambda form exists; every Rails spelling (lambda, block, callable, class method, a named scope) is one function.
+2. The scope applies to `Query::new()` / `M::query()`, `count`, `update_all`, `delete_all`, and association load and preload (`default_hop_scope`). `Query::raw()` and `Model::unscoped()` do not apply it; `Record::reload_unscoped` is the unscoped reload.
+3. Equality conditions of the scope become the default values of a new row (`scope_defaults`, Rails `scope_attributes`); any other condition (`like`, `gt`) gives none. An explicit value wins.
+4. `unscope` takes typed arguments only: a `Clause` (Where, Order, Limit, Offset, Distinct, Lock, Having), a column (all conditions on it), or a tuple of up to four. `unscope_joins()` and `unscope_loads()` drop joins and preloads. The Rails runtime errors for a bad argument (`unscope(:invalid)`, a non-where hash key) cannot be written: `na(R04)`.
+5. The rows that assert a SAVEPOINT around a write (`doesnt_run_on_destroy`, `doesnt_run_on_update`, the nilable all_queries create, update and destroy) are `na(R08)`: loco-orm opens no implicit transaction around a write (D75), so the oracle statements are only the savepoint.
+6. `create`, `update` and `select` text is compared in Rails form (`rails_form`): loco-orm's `RETURNING` of the whole row and its `ORDER BY "id"` on `find_by` are removed, the select list is `"t".*`; the conditions, which the rows are about, are untouched (D75 precedent).
+7. A relation is recorded with its Rails class name (`Rel`); the rows that name six Rails classes of one scope are the one typed function.
+8. Gaps (GAPS-PP): `scope-unscoped-create`, `scope-group-unscope`, `scope-to-sql`, `scope-select`, `scope-join-models`, `scope-block`, `scope-merge`, `scope-includes-filter`, `scope-abstract-class`, `scope-thread`.
 
 ## D110 — Unit I1: inverse_of
 

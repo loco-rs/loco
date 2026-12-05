@@ -274,6 +274,9 @@ struct ModelArgs {
     keyless: bool,
     /// `#[model(hooks)]`: the application provides `impl Hooks for Model` (SPEC §6.9).
     hooks: bool,
+    /// `#[model(default_scope = f)]` and `default_scope_all_queries = f`, in the order
+    /// written; the flag is `all_queries` (D109).
+    scopes: Vec<(syn::Path, bool)>,
 }
 
 fn string_value(expr: &Expr) -> Result<String> {
@@ -292,6 +295,7 @@ fn parse_model_args(args: Tokens) -> Result<ModelArgs> {
         view: false,
         keyless: false,
         hooks: false,
+        scopes: Vec::new(),
     };
     if args.is_empty() {
         return Ok(out);
@@ -307,6 +311,16 @@ fn parse_model_args(args: Tokens) -> Result<ModelArgs> {
             ("table", Meta::NameValue(pair)) => out.table = Some(string_value(&pair.value)?),
             ("view", Meta::Path(_)) => out.view = true,
             ("hooks", Meta::Path(_)) => out.hooks = true,
+            ("default_scope" | "default_scope_all_queries", Meta::NameValue(pair)) => {
+                let Expr::Path(path) = &pair.value else {
+                    return Err(Error::new(
+                        pair.value.span(),
+                        "`default_scope` takes the path of a `fn(Query<Self>) -> Query<Self>`",
+                    ));
+                };
+                out.scopes
+                    .push((path.path.clone(), name == "default_scope_all_queries"));
+            }
             ("key", Meta::NameValue(pair)) if matches!(&pair.value, Expr::Path(path) if path.path.is_ident("none")) =>
             {
                 out.keyless = true;
@@ -328,7 +342,7 @@ fn parse_model_args(args: Tokens) -> Result<ModelArgs> {
             _ => {
                 return Err(Error::new(
                     meta.span(),
-                    "unknown `#[model]` option; expected `table = \"..\"`, `view` or `key = none`",
+                    "unknown `#[model]` option; expected `table = \"..\"`, `view`, `hooks`, `default_scope = f` or `key = none`",
                 ));
             }
         }
@@ -1187,6 +1201,7 @@ struct Generator<'a> {
     writable: bool,
     /// `#[model(hooks)]`: writes run the application's `Hooks` and need a transaction.
     hooks: bool,
+    scopes: Vec<(syn::Path, bool)>,
 }
 
 impl<'a> Generator<'a> {
@@ -1215,6 +1230,7 @@ impl<'a> Generator<'a> {
             key,
             writable: !args.view,
             hooks: args.hooks,
+            scopes: args.scopes.clone(),
         }
     }
 
@@ -1755,6 +1771,27 @@ impl<'a> Generator<'a> {
                 }
             }
         });
+        let scoped = (!self.scopes.is_empty()).then(|| {
+            let all = self.scopes.iter().map(|(path, _)| quote!(let __q = #path(__q);));
+            let some = self
+                .scopes
+                .iter()
+                .filter(|(_, all_queries)| *all_queries)
+                .map(|(path, _)| quote!(let __q = #path(__q);));
+            let has_all = self.scopes.iter().any(|(_, all_queries)| *all_queries);
+            quote! {
+                const SCOPED: bool = true;
+                const ALL_QUERIES: bool = #has_all;
+                fn __default_scope(__q: #p::Query<Self>) -> #p::Query<Self> {
+                    #(#all)*
+                    __q
+                }
+                fn __all_queries_scope(__q: #p::Query<Self>) -> #p::Query<Self> {
+                    #(#some)*
+                    __q
+                }
+            }
+        });
         let state = self
             .required()
             .iter()
@@ -1817,6 +1854,7 @@ impl<'a> Generator<'a> {
                 const LOCK_VERSION: ::core::option::Option<&'static str> = #lock_version;
 
                 type Write = #write_kind;
+                #scoped
                 #hooked
                 #validated
                 #key_bind
@@ -2103,7 +2141,7 @@ impl<'a> Generator<'a> {
                                     to_table: <#target as #p::Model>::TABLE,
                                     to_col: <#target as #p::Keyed>::KEY_COLUMN,
                                     extra: ::core::option::Option::None,
-                                    scope: #p::HopScope::default(),
+                                    scope: #p::default_hop_scope::<#target>(),
                                 }]
                             },
                             quote!(#p::KeyField::<Self::Key>::key_option(&__source.#fk)),
@@ -2149,7 +2187,7 @@ impl<'a> Generator<'a> {
                                         to_table: <#target as #p::Model>::TABLE,
                                         to_col: <#target as #p::Keyed>::KEY_COLUMN,
                                         extra: ::core::option::Option::None,
-                                        scope: #p::HopScope::default(),
+                                        scope: #p::default_hop_scope::<#target>(),
                                     },
                                 ]
                             },
@@ -2180,7 +2218,7 @@ impl<'a> Generator<'a> {
                                     to_table: <#target as #p::Model>::TABLE,
                                     to_col: #column,
                                     extra: ::core::option::Option::None,
-                                    scope: #p::HopScope::default(),
+                                    scope: #p::default_hop_scope::<#target>(),
                                 }]
                             }
                         };

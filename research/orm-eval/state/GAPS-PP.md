@@ -67,3 +67,14 @@ Rows left unported (or ported around a workaround) because loco-orm lacks a capa
 
 
 | associations | `association-writers-memory` (W1, D111): writer rows whose recorded keys are only `assert_difference`, `assert_queries_count` or in-memory state (`loaded?`, unsaved owner `build`/`<<`, `destroyed_ids`, autosave, STI, composite keys, `before_add`/`after_remove` callbacks); `belongs_to` and `has_one_through` writer rows beyond the library tests | a relation is a query, a writer is one explicit call | an oracle key per statement count | §5.2.1 |
+
+| scoping | `scope-unscoped-create`: `unscoped.create!` is a create through a relation; loco-orm has one `new()..create` that always starts from the default scope's values (`default_scoping_test.rb` L52) | no relation-create verb | an `unscoped_new()` that skips scope defaults | §5.1 |
+| scoping | `scope-group-unscope`: `unscope(:group)` / `unscope(:having)` rows over grouped relations (`default_scoping_test.rb`) | `Clause::Group` is not a typed clause | add `Clause::Group` once `group` is typed | §5.1 |
+| scoping | `scope-to-sql`: rows whose value is `scope.to_sql` read by a regexp (`assert_no_match(/order/i)`); the oracle has no statement to compare | an oracle value that is only text | compare through `check_sql` once a row carries it | §5.1 |
+| scoping | `scope-select`: default scopes with `select(..)` and the aggregation rows over them (`default_scope_select_ignored_by_*`, `unscope_select`) | a default scope cannot narrow the select list | a typed select in the scope | §5.1 |
+| scoping | `scope-join-models`: the `joins`, `left_joins`, `includes`, `preload` and `eager_load` unscope rows over `Developer` with its join-model chain | not ported in D1 (budget); `unscope_joins` and `unscope_loads` exist | port with `assoc::Developer` | §5.1 |
+| scoping | `scope-block`: `unscope` with a block or a hash of conditions (`unscope(where: :name)` over a merged relation) | only typed column arguments | none, Rails-only spelling | §5.1 |
+| scoping | `scope-merge`: `unscope` after `merge` of a scoped relation | `merge` of two queries is not typed | a typed `merge` | §5.1 |
+| scoping | `scope-includes-filter`: `default_scope` with `includes` and `references` used in a where on the included table | a default scope cannot add a preload that filters | typed `eager_load` in a scope | §5.1 |
+| scoping | `scope-abstract-class`: abstract base class default scopes (`with_abstract_class_*`) | no abstract class | a shared scope function | §5.1 |
+| scoping | `scope-thread`: default scope under threads (`default_scoping_with_threads`, `default_scope_is_threadsafe`) | a scope is a function, there is no shared mutable state to race | none, not a gap in behaviour | §5.1 |
