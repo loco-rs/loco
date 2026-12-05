@@ -84,9 +84,14 @@ impl<T> Loading<'_, T> {
     pub async fn get(&mut self) -> Result<&T> {
         match std::mem::replace(&mut self.state, State::Reset) {
             State::Running(handle) => {
-                let result = handle
-                    .await
-                    .map_err(|e| Error::Configuration(format!("load_async: the query task failed: {e}")))?;
+                let result = match handle.await {
+                    Ok(result) => result,
+                    // A panic in the query task is the caller's panic, as with a foreground load.
+                    Err(e) if e.is_panic() => std::panic::resume_unwind(e.into_panic()),
+                    Err(e) => {
+                        return Err(Error::Configuration(format!("load_async: the query task was cancelled: {e}")));
+                    }
+                };
                 self.state = State::Ready(result?);
             }
             State::Lazy(query) => self.state = State::Ready(query.await?),
@@ -133,6 +138,31 @@ impl<T: Send + 'static> Loading<'_, Vec<T>> {
     }
 }
 
+/// Spawn `$body` against an owned pool in the background when `$db` is one that can run
+/// statements concurrently and a Tokio runtime is running; otherwise run it against `$db` on
+/// first read. `$body` is written once, over the executor named `$ex`.
+macro_rules! spawn_or_lazy {
+    ($db:expr, |$ex:ident| $body:expr) => {{
+        let db = $db;
+        match crate::exec::background_pool(db).filter(|_| tokio::runtime::Handle::try_current().is_ok()) {
+            Some($ex) => Loading {
+                state: State::Running(tokio::spawn(async move {
+                    let $ex = &$ex;
+                    $body
+                })),
+                foreground: false,
+            },
+            None => Loading {
+                state: State::Lazy(Box::pin(async move {
+                    let $ex = db;
+                    $body
+                })),
+                foreground: false,
+            },
+        }
+    }};
+}
+
 impl<M: Model, S, L> Query<M, S, L> {
     /// Start loading the rows in the background (Rails `load_async`); read them with
     /// [`Loading::get`]. See the [module](self) for how this maps to Rails' promise.
@@ -142,16 +172,7 @@ impl<M: Model, S, L> Query<M, S, L> {
         L::Output: Send + 'static,
         Self: Send + 'static,
     {
-        match crate::exec::background_pool(db) {
-            Some(pool) => Loading {
-                state: State::Running(tokio::spawn(async move { self.all(&pool).await })),
-                foreground: false,
-            },
-            None => Loading {
-                state: State::Lazy(Box::pin(async move { self.all(db).await })),
-                foreground: false,
-            },
-        }
+        spawn_or_lazy!(db, |ex| self.all(ex).await)
     }
 
     /// Load the rows now and return them as a handle that is not scheduled: what `load_async`
@@ -171,16 +192,7 @@ impl<M: Model, S, L> Query<M, S, L> {
     where
         Self: Send + 'static,
     {
-        match crate::exec::background_pool(db) {
-            Some(pool) => Loading {
-                state: State::Running(tokio::spawn(async move { self.count(&pool).await })),
-                foreground: false,
-            },
-            None => Loading {
-                state: State::Lazy(Box::pin(async move { self.count(db).await })),
-                foreground: false,
-            },
-        }
+        spawn_or_lazy!(db, |ex| self.count(ex).await)
     }
 
     /// Start asking whether any row matches in the background (Rails `async_exists?`).
@@ -188,15 +200,6 @@ impl<M: Model, S, L> Query<M, S, L> {
     where
         Self: Send + 'static,
     {
-        match crate::exec::background_pool(db) {
-            Some(pool) => Loading {
-                state: State::Running(tokio::spawn(async move { self.exists(&pool).await })),
-                foreground: false,
-            },
-            None => Loading {
-                state: State::Lazy(Box::pin(async move { self.exists(db).await })),
-                foreground: false,
-            },
-        }
+        spawn_or_lazy!(db, |ex| self.exists(ex).await)
     }
 }

@@ -85,7 +85,7 @@ async fn batches__test_in_batches_should_be_enumerable_if_no_block_given() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     // `each` on the enumerator is `collect` here: the batches, then a walk over them.
-    let (_, sql) = capture(Post::query().in_batches(2).collect(&tx)).await;
+    let (_, sql) = capture(Post::query().in_batches(2).all(&tx)).await;
     check("L346", &sent(&sql));
 }
 
@@ -340,7 +340,7 @@ const POST_ID: &str = r#""posts"."id""#;
 async fn batches__test_in_batches_executes_range_queries_when_unconstrained() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let (relations, sql) = capture(Post::query().in_batches(2).collect(&tx)).await;
+    let (relations, sql) = capture(Post::query().in_batches(2).all(&tx)).await;
     let peeks = queries_match(&sql, Some(6), |s| {
         s.ends_with(&format!("ORDER BY {POST_ID} ASC LIMIT ? OFFSET ?"))
     });
@@ -367,7 +367,7 @@ async fn batches__test_in_batches_executes_range_queries_when_unconstrained() {
 async fn batches__test_in_batches_executes_in_queries_when_unconstrained_and_opted_out_of_ranges() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let (relations, sql) = capture(Post::query().in_batches(2).use_ranges(false).collect(&tx)).await;
+    let (relations, sql) = capture(Post::query().in_batches(2).use_ranges(false).all(&tx)).await;
     check(
         "L630",
         &queries_match(&sql, Some(6), |s| s.ends_with(&format!("ORDER BY {POST_ID} ASC LIMIT ?"))),
@@ -386,7 +386,7 @@ async fn batches__test_in_batches_executes_in_queries_when_unconstrained_and_opt
 async fn batches__test_in_batches_executes_in_queries_when_constrained() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let (relations, sql) = capture(before_five().in_batches(2).collect(&tx)).await;
+    let (relations, sql) = capture(before_five().in_batches(2).all(&tx)).await;
     check(
         "L642",
         &queries_match(&sql, Some(3), |s| s.ends_with(&format!("ORDER BY {POST_ID} ASC LIMIT ?"))),
@@ -405,7 +405,7 @@ async fn batches__test_in_batches_executes_in_queries_when_constrained() {
 async fn batches__test_in_batches_executes_range_queries_when_constrained_and_opted_in_into_ranges() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let (relations, sql) = capture(before_five().in_batches(2).use_ranges(true).collect(&tx)).await;
+    let (relations, sql) = capture(before_five().in_batches(2).use_ranges(true).all(&tx)).await;
     let peeks = queries_match(&sql, Some(3), |s| {
         s.ends_with(&format!("ORDER BY {POST_ID} ASC LIMIT ? OFFSET ?"))
     });
@@ -693,7 +693,7 @@ async fn batches__test_in_batches_should_end_at_the_finish_option() {
     let (last, sql) = capture(async {
         // `load: true` on the enumerator is ignored by Rails (`reverse_each` goes through
         // `each`, which loads nothing): the walk is the unloaded range walk.
-        let walk = Post::query().in_batches(1).finish(5).collect(&tx).await?;
+        let walk = Post::query().in_batches(1).finish(5).all(&tx).await?;
         match walk.into_iter().next_back() {
             Some(b) => b.relation().last(&tx).await,
             None => Ok(None),

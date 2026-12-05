@@ -115,6 +115,7 @@ sti_post! {
     /// The root of the family: `posts` as a table. Rails stores `Post` in `type` for a plain
     /// post, so a row is never the root itself; queries start here.
     #[model(table = "posts", sti(column = type_))]
+    #[has_many(comments: PostComment, foreign_key = post_id)]
     PostBase, Option<WhichPost>
 }
 sti_post! {
@@ -228,3 +229,12 @@ pub struct StrictDeveloper {
     pub legacy_updated_on: Option<NaiveDateTime>,
 }
 crate::ser_model!(StrictDeveloper);
+
+/// `Comment` (`comment.rb`), the `comments` of a post (`belongs_to :post`).
+#[model(table = "comments")]
+pub struct PostComment {
+    pub id: Id<PostComment>,
+    pub post_id: Id<PostBase>,
+    pub body: String,
+}
+crate::ser_model!(PostComment);

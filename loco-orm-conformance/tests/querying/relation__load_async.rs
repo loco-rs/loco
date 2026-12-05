@@ -8,6 +8,7 @@
 //! the foreground load Rails does when the executor is `nil`.
 #![allow(clippy::too_many_lines)]
 
+use loco_orm_conformance::ar::assoc::q2;
 use loco_orm_conformance::ar::assoc::l1::{AnyPost, PostBase as Post};
 use loco_orm_conformance::oracle::Dialect as OracleDialect;
 use loco_orm_conformance::prelude::*;
@@ -75,22 +76,26 @@ async fn relation__load_async__test_reset() {
 
 #[tokio::test]
 async fn relation__load_async__test_load_async_has_many_association() {
-    // The rows assert the instrumentation event `["Comment Load", true]`: the SQL event
-    // carries the statement, not a Rails event name.
-    if known_gap(OracleDialect::Sqlite, "async-event-names")
-        || known_gap(OracleDialect::Postgres, "async-event-names")
-    {
-        return;
-    }
+    // The recorded `["Comment Load", true]` is Rails' instrumentation event name (gap
+    // `async-event-names`); the scheduling of the association load is what is checked.
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let post = q2::Post::query().order_by(q2::Post::id).first(&tx).await.unwrap().unwrap();
+    let mut deferred = post.related(q2::Post::comments).load_async(&tx);
+    check("L56", &deferred.is_scheduled());
+    deferred.get().await.unwrap();
 }
 
 #[tokio::test]
 async fn relation__load_async__test_load_async_has_many_through_association() {
-    if known_gap(OracleDialect::Sqlite, "async-event-names")
-        || known_gap(OracleDialect::Postgres, "async-event-names")
-    {
-        return;
-    }
+    // The recorded `["Category Load", true]` is Rails' instrumentation event name (gap
+    // `async-event-names`); the scheduling of the association load is what is checked.
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let post = q2::Post::query().order_by(q2::Post::id).first(&tx).await.unwrap().unwrap();
+    let mut deferred = post.related(q2::Post::categories).load_async(&tx);
+    check("L76", &deferred.is_scheduled());
+    deferred.get().await.unwrap();
 }
 
 #[tokio::test]
@@ -140,13 +145,23 @@ async fn relation__load_async__test_load_async_from_transaction() {
 
 #[tokio::test]
 async fn relation__load_async__test_eager_loading_query() {
-    // `eager_load(:comments)` is a single `LEFT OUTER JOIN` statement that fills the
-    // association (SPEC: `eager_load` is built in `eager-load-join`, not on the async path).
-    if known_gap(OracleDialect::Sqlite, "eager-load-join")
-        || known_gap(OracleDialect::Postgres, "eager-load-join")
-    {
-        return;
-    }
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    // `eager_load(:comments)` is `with(Post::comments)` here (D68.11): the comments come in
+    // the same read, so reading them afterwards sends nothing.
+    let mut posts = by_author().with(Post::comments).load_async(&tx);
+    check("L248", &posts.is_scheduled());
+    let rows = posts.get().await.unwrap();
+    let loaded = rows.iter().map(|p| AnyPost::from_base((**p).clone()).unwrap()).collect::<Vec<_>>();
+    check("L251", &loaded);
+    let (_, sql) = capture(async {
+        for post in rows {
+            let _ = post.comments();
+        }
+    })
+    .await;
+    check("L252", &sql.statements.len());
+    check("L255", &posts.is_async());
 }
 
 #[tokio::test]
@@ -203,8 +218,13 @@ async fn relation__load_async__test_empty() {
 async fn relation__load_async__test_load_async_pluck_with_query_cache() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let mut posts = by_author().load_async(&tx);
-    let titles: Vec<String> = posts.get().await.unwrap().iter().map(|p| p.title.clone()).collect();
+    // `Post.cache { .. }`: the handle reads through the cache wrapper.
+    let titles = tx
+        .cached(async |cache| {
+            let mut posts = by_author().load_async(cache);
+            posts.get().await.map(|rows| rows.iter().map(|p| p.title.clone()).collect::<Vec<String>>())
+        })
+        .await;
     check("L297", &titles);
 }
 
@@ -212,7 +232,7 @@ async fn relation__load_async__test_load_async_pluck_with_query_cache() {
 async fn relation__load_async__test_load_async_count_with_query_cache() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let count = by_author().count_async(&tx).wait().await;
+    let count = tx.cached(async |cache| by_author().count_async(cache).wait().await).await;
     check("L304", &count);
 }
 
@@ -398,11 +418,23 @@ async fn relation__load_async__test_load_async_from_transaction_3() {
 
 #[tokio::test]
 async fn relation__load_async__test_eager_loading_query_3() {
-    if known_gap(OracleDialect::Sqlite, "eager-load-join")
-        || known_gap(OracleDialect::Postgres, "eager-load-join")
-    {
-        return;
-    }
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    // `eager_load(:comments)` is `with(Post::comments)` here (D68.11): the comments come in
+    // the same read, so reading them afterwards sends nothing.
+    let mut posts = by_author().with(Post::comments).load_async(&tx);
+    check("L529", &posts.is_scheduled());
+    let rows = posts.get().await.unwrap();
+    let loaded = rows.iter().map(|p| AnyPost::from_base((**p).clone()).unwrap()).collect::<Vec<_>>();
+    check("L531", &loaded);
+    let (_, sql) = capture(async {
+        for post in rows {
+            let _ = post.comments();
+        }
+    })
+    .await;
+    check("L532", &sql.statements.len());
+    check("L535", &posts.is_async());
 }
 
 #[tokio::test]

@@ -212,6 +212,9 @@ impl<M: Keyed, S, L> InBatches<M, S, L> {
             None => empty_scope,
         };
         let mut remaining = original.limit;
+        if remaining == Some(0) {
+            return Ok(0);
+        }
         let mut batch_limit = self.of.max(1);
         if let Some(r) = remaining {
             batch_limit = batch_limit.min(r);
@@ -357,7 +360,7 @@ impl<M: Keyed, S, L> InBatches<M, S, L> {
     }
 
     /// Every batch, collected (`in_batches.to_a`).
-    pub async fn collect<E: Executor>(self, db: &E) -> Result<Vec<Batch<M>>> {
+    pub async fn all<E: Executor>(self, db: &E) -> Result<Vec<Batch<M>>> {
         let mut out = Vec::new();
         self.drive(db, async |batch| {
             out.push(batch);
@@ -369,11 +372,11 @@ impl<M: Keyed, S, L> InBatches<M, S, L> {
 
     /// The first batch, and no further statement (`in_batches.first`).
     pub async fn first<E: Executor>(self, db: &E) -> Result<Option<Batch<M>>> {
-        Ok(self.take(1, db).await?.into_iter().next())
+        Ok(self.first_n(1, db).await?.into_iter().next())
     }
 
     /// The first `n` batches (`in_batches.first(n)`).
-    pub async fn take<E: Executor>(self, n: u64, db: &E) -> Result<Vec<Batch<M>>> {
+    pub async fn first_n<E: Executor>(self, n: u64, db: &E) -> Result<Vec<Batch<M>>> {
         let mut out = Vec::new();
         if n == 0 {
             return Ok(out);

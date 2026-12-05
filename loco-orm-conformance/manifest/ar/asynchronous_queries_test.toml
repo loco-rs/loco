@@ -11,7 +11,7 @@ area = "querying"
 ruby = "test_async_select_failure"
 class = "AsynchronousQueriesSharedTests"
 kind = "def"
-status = "na(R07)"
+status = "na(R09)"
 decision = "D130"
 tags = ["was:na(R13)"]
 
@@ -22,7 +22,7 @@ area = "querying"
 ruby = "test_async_query_from_transaction"
 class = "AsynchronousQueriesSharedTests"
 kind = "def"
-status = "na(R07)"
+status = "na(R17)"
 decision = "D130"
 tags = ["was:na(R13)"]
 
@@ -33,7 +33,7 @@ area = "querying"
 ruby = "test_async_query_cache"
 class = "AsynchronousQueriesSharedTests"
 kind = "def"
-status = "na(R07)"
+status = "na(R09)"
 decision = "D130"
 tags = ["was:na(R13)"]
 
@@ -44,7 +44,7 @@ area = "querying"
 ruby = "test_async_query_foreground_fallback"
 class = "AsynchronousQueriesSharedTests"
 kind = "def"
-status = "na(R07)"
+status = "na(R09)"
 decision = "D130"
 tags = ["was:na(R13)"]
 
@@ -55,7 +55,7 @@ area = "querying"
 ruby = "test_async_select_all"
 class = "AsynchronousQueriesTest"
 kind = "def"
-status = "na(R07)"
+status = "na(R09)"
 decision = "D130"
 tags = ["was:na(R13)"]
 

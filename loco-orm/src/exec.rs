@@ -405,7 +405,7 @@ impl Db {
             max_lifetime: options.max_lifetime,
             lock_timeout: options.lock_timeout,
         };
-        let concurrent = config.max_connections > 1 && !config.url.contains(":memory:");
+        let concurrent = config.max_connections > 1 && !driver::is_in_memory(&config.url);
         let pool = driver::Pool::connect(&config).await?;
         let replica = match options.replica_url {
             Some(url) => {
