@@ -383,6 +383,8 @@ pub mod assoc {
     /// Unit R1: the relation-merge models (`src/ar/assoc/r1.rs`).
     pub mod r1;
     pub mod j1;
+    /// Unit T2: the single-table-inheritance models (`src/ar/assoc/t2.rs`).
+    pub mod t2;
 
     /// `Company` with the associations of `Firm` / `DependentFirm` (`company.rb`).
     ///

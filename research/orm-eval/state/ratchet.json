@@ -1,4 +1,7 @@
 {
- "ok": true,
- "failures": []
+ "ok": false,
+ "failures": [
+  "loco-orm-conformance/oracle/TRACES.sha256 changed without a new decision mentioning `TRACES.sha256`",
+  "loco-orm-conformance/oracle/mappings.toml changed without a new decision mentioning `mappings.toml`"
+ ]
 }

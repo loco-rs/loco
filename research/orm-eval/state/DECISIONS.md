@@ -70,6 +70,7 @@ Numbered decisions with rationale. Seeded from PLAN.md §0 and §0A; every API c
 | D113 | handoff: Rails oracle path is $ORM_EXT/rails-8.1.4.1 (default /home/user/orm-ext); bootstrap.sh clones v8.1.4.1; manifest.py and guide_cov.py read it; coord assets live in research/orm-eval/coord/ |
 | D114 | Unit A2: typed autosave graphs (`Graph`, `Destroy`, relation `autosave`/`validate`); 43 autosave rows ported, 40 re-triaged | see ## D114 |
 
+| D125 | T2 brought inheritance_test.rb into scope: Rails traces recorded on both dialects at v8.1.4.1 and added to oracle/TRACES.sha256 and inscope.tsv; oracle/mappings.toml maps ActiveRecord::SubclassNotFound to Error::Decode (D116). Accepted by the coordinator: in-scope growth follows D61 | see ## D125 |
 | D117 | Owner-approved scale-out (2026-12-05): 4 local Sonnet worktree units plus 6 Sonnet cloud sessions on their own machines and branches (coord/remote-common.md), merged by the coordinator; >=70% Sonnet kept. Nested-attributes waits for A2 autosave, Y1 dirty-tracking+create_with takes its slot; D118-D123 reserved for R1 Q2 S2 K1 W2 Y1 | see ## D117 |
 | D119 | Query cache: `Cached` is an explicit executor wrapper (block-scoped, keyed by SQL and binds, cleared by any write through it, `uncached`, `skip_query_cache`, counters and a hit hook); 95 rows triaged. | Rails' `cache { }` without the ambient connection (D61: only the ambient connection stays excluded). |
 | D109 | Unit D1: typed default scope, unscoped and unscope; na(R04) unscope-error rows and na(R08) savepoint rows | see ## D109 |
@@ -80,6 +81,8 @@ Numbered decisions with rationale. Seeded from PLAN.md §0 and §0A; every API c
 | D121 | Unit K1 (association scopes): a relation scope may `limit`, `offset` and `join` for one owner's rows (`record.related`), `scope_with = \|q, owner\| ..` reads the owner; scope fns may return a wider-scope query; 27 rows ported | see ## D121 |
 
 | D123 | Unit Y1: dirty tracking is the changeset's (`changes`, `will_save_change_to`, `restore`, `update_saved`/`create_saved` -> `Saved`), and `Query::create_with` / `create` / `first_or_create` start rows from the query's equality conditions. | A record is a value, so dirty state cannot live on it; Rails' `new` draft is R17. |
+
+| D116 | Single-table inheritance is typed: a `#[db_enum]` of class names, one model per subtype over the base table (`sti(column, kinds)`), a closed `#[sti_enum]` family, `becomes` / `becomes_as`. | Owner override of the §1.1 exclusion (D61); no strings, no `dyn Any`, an unknown discriminator is `Error::Decode`. |
 
 ## D61 — Absent is a gap, not an exclusion (supersedes D60; reopens D47 and SPEC §11/§12 exclusions)
 
@@ -805,6 +808,25 @@ Rulings (D61, D66, D93, D111):
 
 Counts: 148 `deferred(collection-proxy)` rows at the start. 95 left the deferred status: 13 `port` (the others of the 26 ported tests were already `port` rows with a `collection-proxy` placeholder), 65 `na(R17)`, 17 `na(R09)`. 53 stay deferred: habtm proxies (8, H1), composite-key owners and ids (5), the `Bulb` replace/destroy rows (`replace`, `replace_returns_target`, `replace_failure`, `RecordNotDestroyed`; they compare `Bulb` records whose key column is `ID`), `create` with an array (2), has_one_through/belongs_to counter-cache and `reload` rows (7), and the remaining `associations_test` preload and loaded-target rows (13). Where a `known_gap("collection-proxy")` placeholder remains it keeps the existing GAPS-PP row.
 
+## D116 — Unit T2: single-table inheritance
+
+Rulings (D93, the unit decides; nothing here needed the owner):
+
+1. **Shape.** The discriminator values are a `#[db_enum]` whose variants carry the Rails class name (`#[stored("Firm")]`, new). The base model keeps the column as `Option<Kind>` and declares `#[model(.., sti(column = f))]`. Each subtype is its own struct over the same table with `sti(column = f, kinds = [Own, Descendants..])`; its column field is a plain `Kind`. A closed family is `#[sti_enum(base = B, kind = Kind, column = f)]`: one variant per subtype named like the `Kind` variant (`Firm(Firm)` is `Kind::Firm`), `#[base]` for NULL.
+2. **Type condition.** A subtype's `kinds` become `WHERE f = ?` (one kind) or `f IN (..)` (several), as Rails. It lives in `Query::raw()` through `Model::__sti_scope`, so `unscoped()`, association loads, `update_all`, `delete_all` and `reload` all carry it, like Rails (`Cat.unscoped` keeps the type condition). It is not a default scope: `unscope(..)` of a default scope does not remove it.
+3. **Create.** A subtype's create writes its first kind (`Model::__sti_default`); the field is optional in the builder. The base writes NULL. Setting the field explicitly wins.
+4. **`becomes::<T>()` / `becomes_as::<T>()`.** Rails `becomes` / `becomes!`: the row read as another model over the table by column name (a runtime match on `Model::COLUMNS`, never a string in user code), every attribute kept; `becomes_as` writes the target's own kind, and into the base clears it. A column the target needs and the source lacks is `Error::Decode`. A target must declare `sti(..)` (it is a hierarchy member) and have no `#[morph_to]` field.
+5. **Closed set.** `Family::from_base(row)`, `::all(query, db)`, `::find(key, db)`. A kind with no variant, or NULL without a `#[base]` variant, is `Error::Decode` (Rails `SubclassNotFound`, mapped in `oracle/mappings.toml`). Never a panic.
+6. **Descendants are listed, not discovered.** Rails builds `IN (..)` from the classes loaded; here each subtype lists its kinds, so `Firm::query()` returns `Firm` structs for descendants' rows (the family enum returns the precise variant). Rails' SQL `IN` lists are therefore not compared.
+7. **Associations** to a subtype need nothing new: `Client belongs_to Firm` and `Firm has_many Client` read through the subtype's condition.
+
+`inheritance_test.rb` was out of scope (no trace, area `misc`). It is now `persistence`/`in` (inscope.tsv, both dialect traces recorded with the pinned Rails, TRACES.sha256 extended). 74 rows: 19 ported (`tests/persistence/inheritance.rs`), 27 `sti-dynamic-new`, 17 `sti-class-reflection`, 11 `sti-unported`. counts.toml was not regenerated (coordinator). `ActiveRecord::SubclassNotFound` maps to `Error::Decode`.
+
+Not done: the other `deferred(sti)` rows (138 across 22 files, e.g. `persistence_test` `becomes*`, `has_many_associations_test`) keep their status; they need Topic/Reply, Person/Membership and other families as models. The feature they need now exists.
+
+
+Verify note: V4 fails only on `associations__has_one_associations__test_create` and `__test_natural_assignment` (Postgres ids 15 and 27 recorded by Rails against 7 and 16 here). They fail the same on the unmodified 1a9c1f5 sources, so they are not T2 (checked by reverting the library and rerunning).
+
 ## D117 — Scale-out to cloud sessions
 The 4-CPU coordinator machine saturates at 4 units. The owner approved 6 extra Sonnet cloud sessions, each on its own machine, one unit each, pushing its own branch; the coordinator fetches and merges them as worktree units. Nested attributes builds on autosave (A2, running), so it is queued until A2 merges; dirty tracking + create_with (Y1) takes the slot. Numbers: D118 R1 relation merge, D119 Q2 query cache, D120 S2 schema reflection, D121 K1 association scopes, D122 W2 singular writers, D123 Y1 dirty tracking/create_with. Guide sections 54-59. Next free after this batch: D124.
 
@@ -856,3 +878,6 @@ Rulings (D61, D87, D93):
 5. `Query::create(new, db)` and `first_or_create(new, db) -> (M, bool)`; `scope_for_create()` answers typed `get(col)`. Rails' `relation.new` draft is read through `scope_for_create` or the created row. A relation's key condition is an equality, so `record.related(rel).filter(..).create(..)` creates a child.
 6. Not ported (left `deferred`): relation_scoping rows (`scoping {}` block, ambient; `assert_includes` of a relation); `create_with_value` rows naming a non-column; `new`/`build` array rows (unsaved drafts); nested attributes; key-changing writes (`id=` then save/delete: locking, primary_keys); `clear_*_change`, `will_change!`, partial-write toggles, `reload` of a dirty record, `previous_changes` (volatile timestamps), belongs_to rows that assign an unsaved parent or read `nil` for `parent_changed?`, composite and polymorphic tracking, callbacks that read dirty state (`persistence`, `transactions`, `timestamp`).
 7. Counts: 43 rows flipped to `port` (default_scoping 7, named_scoping 6, relations 7, relation 2, dirty_test 10, persistence 2, belongs_to 3, has_many 3, has_one 3). No `known_gap` rows were added, so GAPS-PP.md is unchanged.
+
+## D125 — inheritance_test traces and SubclassNotFound mapping
+Unit T2 (D116) recorded Rails traces for `inheritance_test.rb` on SQLite and Postgres with the pinned oracle, added them to `oracle/TRACES.sha256` and `inscope.tsv`, and mapped `ActiveRecord::SubclassNotFound` to `Error::Decode` in `oracle/mappings.toml`. The checksums verify. Scope grows by 74 rows (KPI 2 denominator), which D61 wants: STI is built, so its tests count.

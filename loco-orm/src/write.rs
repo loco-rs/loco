@@ -168,6 +168,12 @@ where
 /// as column values (Rails `scope_attributes`, D109): `where(name: "Jamis")` makes a
 /// new row's name `Jamis` unless the create sets it.
 fn scope_defaults<M: Model>(given: &mut Vec<(&'static str, Bind)>) {
+    // A single-table-inheritance subtype writes its own discriminator (D116).
+    if let Some((column, bind)) = M::__sti_default()
+        && !given.iter().any(|(name, _)| *name == column)
+    {
+        given.push((column, bind));
+    }
     if !M::SCOPED {
         return;
     }

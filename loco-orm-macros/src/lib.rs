@@ -41,6 +41,18 @@ pub fn db_enum(args: TokenStream, input: TokenStream) -> TokenStream {
     }
 }
 
+/// The closed family of a single-table-inheritance hierarchy: one variant per subtype,
+/// each holding the subtype's model, named like the variant of the discriminator enum it
+/// stands for (`Firm(Firm)` is `Kind::Firm`). `#[sti_enum(base = Company, kind = Kind,
+/// column = kind)]`; a variant marked `#[base]` takes the rows whose discriminator is NULL.
+#[proc_macro_attribute]
+pub fn sti_enum(args: TokenStream, input: TokenStream) -> TokenStream {
+    match sti_enum_impl(args.into(), input.into()) {
+        Ok(tokens) => tokens.into(),
+        Err(error) => error.to_compile_error().into(),
+    }
+}
+
 /// Declare the migration modules of a directory and `pub fn all() -> Migrations`; the
 /// version is parsed from each module name, and a repeated version does not compile.
 #[proc_macro]
@@ -277,6 +289,49 @@ struct ModelArgs {
     /// `#[model(default_scope = f)]` and `default_scope_all_queries = f`, in the order
     /// written; the flag is `all_queries` (D109).
     scopes: Vec<(syn::Path, bool)>,
+    /// `#[model(sti(column = field, kinds = [E::A, E::B]))]`: a single-table-inheritance
+    /// subtype (D116).
+    sti: Option<StiArgs>,
+}
+
+/// A subtype's discriminator field and the kinds it covers: its own (the first) and its
+/// descendants'.
+struct StiArgs {
+    column: Ident,
+    kinds: Vec<Expr>,
+}
+
+fn parse_sti(list: &syn::MetaList) -> Result<StiArgs> {
+    let metas = list.parse_args_with(Punctuated::<Meta, Token![,]>::parse_terminated)?;
+    let mut column = None;
+    let mut kinds = Vec::new();
+    for meta in metas {
+        match &meta {
+            Meta::NameValue(pair) if pair.path.is_ident("column") => {
+                let Expr::Path(path) = &pair.value else {
+                    return Err(Error::new(pair.value.span(), "`column` names the discriminator field"));
+                };
+                column = path.path.get_ident().cloned();
+            }
+            Meta::NameValue(pair) if pair.path.is_ident("kinds") => {
+                let Expr::Array(array) = &pair.value else {
+                    return Err(Error::new(pair.value.span(), "`kinds = [Kind::A, Kind::B]`"));
+                };
+                kinds = array.elems.iter().cloned().collect();
+            }
+            _ => {
+                return Err(Error::new(
+                    meta.span(),
+                    "expected `column = field` or `kinds = [Kind::A, ..]`",
+                ));
+            }
+        }
+    }
+    // No `kinds`: the base model of the hierarchy, whose `becomes_as` clears the column.
+    match column {
+        Some(column) => Ok(StiArgs { column, kinds }),
+        None => Err(Error::new(list.span(), "`sti(..)` needs `column = field`")),
+    }
 }
 
 fn string_value(expr: &Expr) -> Result<String> {
@@ -296,6 +351,7 @@ fn parse_model_args(args: Tokens) -> Result<ModelArgs> {
         keyless: false,
         hooks: false,
         scopes: Vec::new(),
+        sti: None,
     };
     if args.is_empty() {
         return Ok(out);
@@ -310,6 +366,7 @@ fn parse_model_args(args: Tokens) -> Result<ModelArgs> {
         match (name.as_str(), &meta) {
             ("table", Meta::NameValue(pair)) => out.table = Some(string_value(&pair.value)?),
             ("view", Meta::Path(_)) => out.view = true,
+            ("sti", Meta::List(list)) => out.sti = Some(parse_sti(list)?),
             ("hooks", Meta::Path(_)) => out.hooks = true,
             ("default_scope" | "default_scope_all_queries", Meta::NameValue(pair)) => {
                 let Expr::Path(path) = &pair.value else {
@@ -1142,6 +1199,18 @@ fn model_impl(args: Tokens, input: Tokens) -> Result<Tokens> {
     for field in &mut named.named {
         fields.push(parse_field(field)?);
     }
+    if let Some(sti) = &args.sti {
+        match fields.iter_mut().find(|f| f.ident == sti.column) {
+            // The subtype writes its own kind on create: the field is optional there.
+            Some(field) => field.has_default = true,
+            None => {
+                return Err(Error::new(
+                    sti.column.span(),
+                    "`sti(column = ..)` names a field of this struct",
+                ));
+            }
+        }
+    }
     if fields.iter().filter(|f| f.lock_version).count() > 1 {
         return Err(Error::new(
             item.ident.span(),
@@ -1205,7 +1274,14 @@ fn model_impl(args: Tokens, input: Tokens) -> Result<Tokens> {
         }
     }
 
-    let generator = Generator::new(&item, &args, &fields, &relations, key);
+    let generator = Generator::new(
+        &item,
+        &args,
+        &fields,
+        &relations,
+        key,
+        args.sti.as_ref().map(|s| (&s.column, s.kinds.as_slice())),
+    );
     let generated = generator.generate()?;
     Ok(quote! {
         #[allow(clippy::use_self, clippy::derive_partial_eq_without_eq)]
@@ -1232,6 +1308,7 @@ struct Generator<'a> {
     /// `#[model(hooks)]`: writes run the application's `Hooks` and need a transaction.
     hooks: bool,
     scopes: Vec<(syn::Path, bool)>,
+    sti: Option<(&'a Ident, &'a [Expr])>,
 }
 
 impl<'a> Generator<'a> {
@@ -1241,6 +1318,7 @@ impl<'a> Generator<'a> {
         fields: &'a [FieldInfo],
         relations: &'a [RelationDecl],
         key: Option<&'a FieldInfo>,
+        sti: Option<(&'a Ident, &'a [Expr])>,
     ) -> Self {
         let model = &item.ident;
         let model_name = model.to_string();
@@ -1261,6 +1339,7 @@ impl<'a> Generator<'a> {
             writable: !args.view,
             hooks: args.hooks,
             scopes: args.scopes.clone(),
+            sti,
         }
     }
 
@@ -1416,6 +1495,7 @@ impl<'a> Generator<'a> {
 
         let mut infos = Vec::new();
         let mut decodes = Vec::new();
+        let mut named = Vec::new();
         let mut binds = Vec::new();
         let mut offset = 0usize;
         for field in self.fields {
@@ -1437,6 +1517,11 @@ impl<'a> Generator<'a> {
                             has_default: #has_default,
                             primary_key: #is_key,
                         }
+                    });
+                    named.push(if nullable {
+                        quote! { #ident: #p::named_nullable::<#ty>(__get, #model_name, #column)? }
+                    } else {
+                        quote! { #ident: #p::named_required::<#ty>(__get, #model_name, #column)? }
                     });
                     if nullable {
                         decodes.push(quote! {
@@ -1530,6 +1615,21 @@ impl<'a> Generator<'a> {
             offset += field.width();
         }
 
+        let has_morph = self
+            .fields
+            .iter()
+            .any(|f| matches!(f.kind, FieldKind::Morph(_)));
+        // Only a hierarchy member is a `becomes` target: other models keep the default, which
+        // adds no further bound check to an unsupported column type.
+        let from_named = (!has_morph && self.sti.is_some()).then(|| {
+            quote! {
+                fn __from_named(
+                    __get: &dyn ::core::ops::Fn(&str) -> ::core::option::Option<#p::Bind>,
+                ) -> #p::Result<Self> {
+                    ::core::result::Result::Ok(Self { #(#named,)* })
+                }
+            }
+        });
         let managed = |which: Stamp| {
             let columns = self
                 .fields
@@ -1822,6 +1922,53 @@ impl<'a> Generator<'a> {
                 }
             }
         });
+        let sti_items = self.sti.map(|(column, kinds)| {
+            if kinds.is_empty() {
+                // The base of the hierarchy: no condition, and `becomes_as` into it
+                // clears the discriminator.
+                let ty = self
+                    .fields
+                    .iter()
+                    .find(|f| f.ident == *column)
+                    .map(|f| f.ty.clone());
+                let column_name = self
+                    .fields
+                    .iter()
+                    .find(|f| f.ident == *column)
+                    .map(|f| f.column.clone())
+                    .unwrap_or_default();
+                return quote! {
+                    fn __sti_default() -> ::core::option::Option<(&'static str, #p::Bind)> {
+                        ::core::option::Option::Some((
+                            #column_name,
+                            #p::Bind::Null(<#ty as #p::SqlType>::LOGICAL),
+                        ))
+                    }
+                };
+            }
+            let own = &kinds[0];
+            let column_name = self
+                .fields
+                .iter()
+                .find(|f| f.ident == *column)
+                .map(|f| f.column.clone())
+                .unwrap_or_default();
+            // Rails writes one kind as `= ?` and several as `IN (?, ..)`.
+            let condition = if kinds.len() == 1 {
+                quote!(Self::#column.eq(#own))
+            } else {
+                quote!(Self::#column.in_list([#(#kinds),*]))
+            };
+            quote! {
+                const STI: bool = true;
+                fn __sti_scope(__q: #p::Query<Self>) -> #p::Query<Self> {
+                    __q.filter(#condition)
+                }
+                fn __sti_default() -> ::core::option::Option<(&'static str, #p::Bind)> {
+                    ::core::option::Option::Some((#column_name, #p::SqlType::to_bind(&#own)))
+                }
+            }
+        });
         let state = self
             .required()
             .iter()
@@ -1885,6 +2032,7 @@ impl<'a> Generator<'a> {
 
                 type Write = #write_kind;
                 #scoped
+                #sti_items
                 #hooked
                 #validated
                 #key_bind
@@ -1901,6 +2049,8 @@ impl<'a> Generator<'a> {
                 fn __from_row(row: &#p::Row, start: usize) -> #p::Result<Self> {
                     ::core::result::Result::Ok(Self { #(#decodes,)* })
                 }
+
+                #from_named
 
                 fn __binds(&self) -> ::std::vec::Vec<#p::Bind> {
                     ::std::vec![#(#binds,)*]
@@ -3395,21 +3545,35 @@ fn db_enum_impl(args: Tokens, input: Tokens) -> Result<Tokens> {
             "only `#[db_enum(text)]` is supported yet",
         ));
     }
-    let item: ItemEnum = syn::parse2(input)?;
+    let mut item: ItemEnum = syn::parse2(input)?;
     let p = quote!(::loco_orm::__private);
-    let name = &item.ident;
+    let name = item.ident.clone();
+    let name = &name;
     let name_text = name.to_string();
     let mut variants = Vec::new();
     let mut stored = Vec::new();
-    for variant in &item.variants {
+    for variant in &mut item.variants {
         if !matches!(variant.fields, Fields::Unit) {
             return Err(Error::new(
                 variant.span(),
                 "`#[db_enum]` variants cannot hold data",
             ));
         }
-        variants.push(&variant.ident);
-        stored.push(snake_case(&variant.ident.to_string()));
+        // `#[stored("Firm")]` names the text of a variant that is not its `snake_case`
+        // name: a Rails STI class name, say (D116).
+        let mut text = None;
+        let mut kept = Vec::new();
+        for attr in std::mem::take(&mut variant.attrs) {
+            if attr.path().is_ident("stored") {
+                let lit: syn::LitStr = attr.parse_args()?;
+                text = Some(lit.value());
+            } else {
+                kept.push(attr);
+            }
+        }
+        variant.attrs = kept;
+        variants.push(variant.ident.clone());
+        stored.push(text.unwrap_or_else(|| snake_case(&variant.ident.to_string())));
     }
     Ok(quote! {
         #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
@@ -3478,6 +3642,132 @@ fn db_enum_impl(args: Tokens, input: Tokens) -> Result<Tokens> {
         impl<X> #p::Value<X, #name> for #name {
             fn into_bind(self) -> #p::Bind {
                 #p::SqlType::to_bind(&self)
+            }
+        }
+    })
+}
+
+fn sti_enum_impl(args: Tokens, input: Tokens) -> Result<Tokens> {
+    let metas = syn::parse::Parser::parse2(Punctuated::<Meta, Token![,]>::parse_terminated, args)?;
+    let (mut base, mut kind, mut column) = (None, None, None);
+    for meta in &metas {
+        if let Meta::NameValue(pair) = meta
+            && let Expr::Path(path) = &pair.value
+        {
+            if pair.path.is_ident("base") {
+                base = Some(path.path.clone());
+                continue;
+            } else if pair.path.is_ident("kind") {
+                kind = Some(path.path.clone());
+                continue;
+            } else if pair.path.is_ident("column") {
+                column = path.path.get_ident().cloned();
+                continue;
+            }
+        }
+        return Err(Error::new(
+            meta.span(),
+            "expected `base = Model`, `kind = KindEnum`, `column = field`",
+        ));
+    }
+    let (Some(base), Some(kind), Some(column)) = (base, kind, column) else {
+        return Err(Error::new(
+            Span::call_site(),
+            "`#[sti_enum(base = Model, kind = KindEnum, column = field)]`",
+        ));
+    };
+    let mut item: ItemEnum = syn::parse2(input)?;
+    let p = quote!(::loco_orm::__private);
+    let name = item.ident.clone();
+    let name_text = name.to_string();
+    let mut arms = Vec::new();
+    let mut kinds = Vec::new();
+    let mut base_arm = None;
+    for variant in &mut item.variants {
+        let Fields::Unnamed(fields) = &variant.fields else {
+            return Err(Error::new(variant.span(), "each variant holds one model: `Firm(Firm)`"));
+        };
+        if fields.unnamed.len() != 1 {
+            return Err(Error::new(variant.span(), "each variant holds one model: `Firm(Firm)`"));
+        }
+        let model = fields.unnamed[0].ty.clone();
+        let v = variant.ident.clone();
+        let is_base = variant.attrs.iter().any(|a| a.path().is_ident("base"));
+        variant.attrs.retain(|a| !a.path().is_ident("base"));
+        if is_base {
+            base_arm = Some(quote! {
+                ::core::option::Option::None => ::core::result::Result::Ok(#name::#v(__row)),
+            });
+            kinds.push(quote! { #name::#v(_) => ::core::option::Option::None });
+        } else {
+            arms.push(quote! {
+                ::core::option::Option::Some(#kind::#v) => {
+                    ::core::result::Result::Ok(#name::#v(#p::Model::becomes::<#model>(&__row)?))
+                }
+            });
+            kinds.push(quote! { #name::#v(_) => ::core::option::Option::Some(#kind::#v) });
+        }
+    }
+    let base_arm = base_arm.unwrap_or_else(|| {
+        quote! {
+            ::core::option::Option::None => ::core::result::Result::Err(#p::Error::Decode {
+                model: <#base as #p::Model>::NAME,
+                column: ::std::string::String::from(::core::stringify!(#column)),
+                message: ::std::string::String::from(
+                    "NULL where a subtype of the family is required",
+                ),
+            }),
+        }
+    });
+    Ok(quote! {
+        #[derive(Clone, Debug)]
+        #item
+
+        impl #name {
+            /// The family member a base row is: its subtype's model, by the discriminator.
+            pub fn from_base(__row: #base) -> #p::Result<Self> {
+                match __row.#column {
+                    #base_arm
+                    #(#arms)*
+                    #[allow(unreachable_patterns)]
+                    ::core::option::Option::Some(__other) => ::core::result::Result::Err(#p::Error::Decode {
+                        model: #name_text,
+                        column: ::std::string::String::from(::core::stringify!(#column)),
+                        message: ::std::format!(
+                            "`{}` has no variant in `{}`",
+                            #p::DbEnum::as_db(&__other),
+                            #name_text
+                        ),
+                    }),
+                }
+            }
+
+            /// The discriminator value of this member (`None` for the base variant).
+            pub const fn kind(&self) -> ::core::option::Option<#kind> {
+                match self {
+                    #(#kinds,)*
+                }
+            }
+
+            /// Every row of the query, each as its subtype. An unknown discriminator is
+            /// `Error::Decode`.
+            pub async fn all<E: #p::Executor>(
+                __query: #p::Query<#base>,
+                __db: &E,
+            ) -> #p::Result<::std::vec::Vec<Self>> {
+                let mut __out = ::std::vec::Vec::new();
+                for __row in __query.all(__db).await? {
+                    __out.push(Self::from_base(__row)?);
+                }
+                ::core::result::Result::Ok(__out)
+            }
+
+            /// The row with this key, as its subtype.
+            pub async fn find<E: #p::Executor>(
+                __key: impl ::core::convert::Into<<#base as #p::Keyed>::Key>,
+                __db: &E,
+            ) -> #p::Result<Self> {
+                Self::from_base(#p::Query::<#base>::new().find(__key, __db).await?)
             }
         }
     })

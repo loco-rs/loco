@@ -15,6 +15,8 @@ mod defaults {}
 mod dirty;
 /// `dup_test.rb`: 19 manifest rows, 0 `port`.
 mod dup {}
+/// `inheritance_test.rb`: 74 manifest rows (D116).
+mod inheritance;
 /// `insert_all_test.rb`: 93 manifest rows, 38 `port`.
 mod insert_all;
 /// `locking_test.rb`: 69 manifest rows, 40 `port`.
