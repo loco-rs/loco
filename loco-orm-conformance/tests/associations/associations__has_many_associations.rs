@@ -1755,7 +1755,7 @@ async fn associations__has_many_associations__test_clearing_updates_counter_cach
     let cx = Cx::new(FIXTURES_F2).await;
     let tx = cx.tx().await;
     let car = Car::query().order_by(Car::id).first(&tx).await.unwrap().unwrap();
-    car.assoc(Car::engines).create(&tx, Engine::new()).await.unwrap();
+    car.assoc(Car::engines).create(&tx, Engine::new().id(Id::new(5000))).await.unwrap();
     let before = i64::from(car.reload(&tx).await.unwrap().engines_count.unwrap_or(0));
     car.assoc(Car::engines).clear(&tx).await.unwrap();
     check("L1630", &(i64::from(car.reload(&tx).await.unwrap().engines_count.unwrap_or(0)) - before));
