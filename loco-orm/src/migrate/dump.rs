@@ -26,7 +26,7 @@ pub enum DumpType {
     Float,
     Double,
     Decimal(Option<(u32, u32)>),
-    String(Option<u32>),
+    Varchar(Option<u32>),
     Char(u32),
     Text,
     Binary,
@@ -608,7 +608,7 @@ fn pg_type(text: &str, enums: &[String]) -> DumpType {
             let scale = it.next().map_or(Some(0), |v| v.trim().parse().ok())?;
             Some((precision, scale))
         })),
-        "character varying" => DumpType::String(digits),
+        "character varying" => DumpType::Varchar(digits),
         "character" => DumpType::Char(digits.unwrap_or(1)),
         "text" => DumpType::Text,
         "bytea" => DumpType::Binary,
@@ -693,7 +693,7 @@ fn literal(text: &str, quoted: Option<String>, ty: &DumpType) -> DumpDefault {
                 DumpDefault::Sql(text.to_owned())
             }
         }
-        (DumpType::String(_) | DumpType::Char(_) | DumpType::Text, Some(body)) => {
+        (DumpType::Varchar(_) | DumpType::Char(_) | DumpType::Text, Some(body)) => {
             DumpDefault::Literal(rust_str(&body))
         }
         (_, Some(body)) => DumpDefault::Sql(format!("'{}'", body.replace('\'', "''"))),
@@ -1021,7 +1021,7 @@ fn sqlite_type(text: &str) -> DumpType {
         "decimal" | "numeric" => DumpType::Decimal(
             first.map(|p| (p, numbers.get(1).copied().unwrap_or(0))),
         ),
-        "varchar" | "character varying" | "nvarchar" => DumpType::String(first),
+        "varchar" | "character varying" | "nvarchar" => DumpType::Varchar(first),
         "char" | "character" => DumpType::Char(first.unwrap_or(1)),
         "text" | "clob" => DumpType::Text,
         "blob" | "binary" | "varbinary" => DumpType::Binary,
@@ -1268,7 +1268,7 @@ impl DumpColumn {
             DumpType::Double => format!("t.double({n})"),
             DumpType::Decimal(Some((p, sc))) => format!("t.decimal({n}, {p}, {sc})"),
             DumpType::Decimal(None) => format!("t.decimal_unbounded({n})"),
-            DumpType::String(limit) => {
+            DumpType::Varchar(limit) => {
                 if let Some(l) = limit {
                     tail.push_str(&format!(".limit({l})"));
                 }
@@ -1308,7 +1308,7 @@ impl DumpColumn {
                     DumpType::Float => "float",
                     DumpType::Double => "double",
                     DumpType::Decimal(_) => "decimal_unbounded",
-                    DumpType::String(_) => "string",
+                    DumpType::Varchar(_) => "string",
                     DumpType::Text => "text",
                     DumpType::Binary => "binary",
                     DumpType::Date => "date",
