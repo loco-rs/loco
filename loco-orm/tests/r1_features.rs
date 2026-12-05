@@ -239,3 +239,31 @@ async fn postgres() -> Result<()> {
     }
     Ok(())
 }
+
+/// A scope is a function that merges another: Rails `scope :s, -> { merge(Note.high) }`.
+#[test]
+fn merged_scope_function() {
+    fn high() -> Query<Note> {
+        Note::filter(Note::score.gt(1))
+    }
+    fn calling_merge_at_first() -> Query<Note> {
+        Note::query().merge(high())
+    }
+    snap_q(
+        "scope function",
+        |d| calling_merge_at_first().to_sql(d),
+        r#" WHERE "r1_notes"."score" > ?"#,
+    );
+}
+
+/// Merging a query of another model that matches nothing empties this one.
+#[test]
+fn merge_none_empties() {
+    let query = Note::query().merge_none(&Writer::query().none());
+    snap(
+        "merge_none",
+        |d| query.clone().to_sql(d),
+        &format!("{HEAD} WHERE FALSE"),
+        &format!("{HEAD} WHERE FALSE"),
+    );
+}

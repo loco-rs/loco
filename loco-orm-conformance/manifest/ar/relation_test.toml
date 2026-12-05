@@ -194,7 +194,8 @@ area = "querying"
 ruby = "test_merging_a_hash_into_a_relation"
 class = "ActiveRecord::RelationTest"
 kind = "test"
-status = "deferred(relation-merge)"
+status = "na(R03)"
+decision = "D118"
 tags = ["spec-gap:11:merge"]
 
 [[test]]
@@ -204,7 +205,8 @@ area = "querying"
 ruby = "test_merging_an_empty_hash_into_a_relation"
 class = "ActiveRecord::RelationTest"
 kind = "test"
-status = "deferred(relation-merge)"
+status = "na(R03)"
+decision = "D118"
 tags = ["spec-gap:11:merge"]
 
 [[test]]
@@ -214,7 +216,8 @@ area = "querying"
 ruby = "test_merging_a_hash_with_unknown_keys_raises"
 class = "ActiveRecord::RelationTest"
 kind = "test"
-status = "deferred(relation-merge)"
+status = "na(R03)"
+decision = "D118"
 tags = ["spec-gap:11:merge"]
 
 [[test]]
@@ -224,7 +227,8 @@ area = "querying"
 ruby = "test_merging_nil_or_false_raises"
 class = "ActiveRecord::RelationTest"
 kind = "test"
-status = "deferred(relation-merge)"
+status = "compile-fail"
+decision = "D118"
 tags = ["spec-gap:11:merge"]
 
 [[test]]
@@ -252,7 +256,8 @@ area = "querying"
 ruby = "test_merging_a_hash_interpolates_conditions"
 class = "ActiveRecord::RelationTest"
 kind = "test"
-status = "deferred(relation-merge)"
+status = "na(R03)"
+decision = "D118"
 tags = ["spec-gap:11:merge"]
 
 [[test]]
@@ -262,7 +267,7 @@ area = "querying"
 ruby = "test_merging_readonly_false"
 class = "ActiveRecord::RelationTest"
 kind = "def"
-status = "deferred(relation-merge)"
+status = "port"
 tags = ["spec-gap:11:merge"]
 
 [[test]]
@@ -272,7 +277,7 @@ area = "querying"
 ruby = "test_relation_merging_with_merged_joins_as_symbols"
 class = "ActiveRecord::RelationTest"
 kind = "def"
-status = "deferred(relation-merge)"
+status = "port"
 tags = ["spec-gap:11:merge"]
 
 [[test]]
@@ -282,7 +287,7 @@ area = "querying"
 ruby = "test_relation_merging_with_merged_symbol_joins_keeps_inner_joins"
 class = "ActiveRecord::RelationTest"
 kind = "def"
-status = "deferred(relation-merge)"
+status = "port"
 tags = ["spec-gap:11:merge"]
 
 [[test]]
@@ -292,7 +297,7 @@ area = "querying"
 ruby = "test_relation_merging_with_merged_symbol_joins_has_correct_size_and_count"
 class = "ActiveRecord::RelationTest"
 kind = "def"
-status = "deferred(relation-merge)"
+status = "port"
 tags = ["spec-gap:11:merge"]
 
 [[test]]
@@ -302,7 +307,7 @@ area = "querying"
 ruby = "test_relation_merging_with_merged_symbol_joins_is_aliased"
 class = "ActiveRecord::RelationTest"
 kind = "def"
-status = "deferred(relation-merge)"
+status = "port"
 tags = ["spec-gap:11:merge"]
 
 [[test]]
@@ -312,7 +317,7 @@ area = "querying"
 ruby = "test_relation_with_merged_joins_aliased_works"
 class = "ActiveRecord::RelationTest"
 kind = "def"
-status = "deferred(relation-merge)"
+status = "port"
 tags = ["spec-gap:11:merge"]
 
 [[test]]
@@ -322,7 +327,7 @@ area = "querying"
 ruby = "test_relation_merging_with_joins_as_join_dependency_pick_proper_parent"
 class = "ActiveRecord::RelationTest"
 kind = "def"
-status = "deferred(relation-merge)"
+status = "port"
 tags = ["spec-gap:11:merge"]
 
 [[test]]
@@ -332,7 +337,8 @@ area = "querying"
 ruby = "test_merge_raises_with_invalid_argument"
 class = "ActiveRecord::RelationTest"
 kind = "def"
-status = "deferred(relation-merge)"
+status = "compile-fail"
+decision = "D118"
 tags = ["spec-gap:11:merge"]
 
 [[test]]
@@ -383,7 +389,7 @@ area = "querying"
 ruby = "test_relation_merging_keeps_joining_order"
 class = "ActiveRecord::RelationTest"
 kind = "def"
-status = "deferred(relation-merge)"
+status = "port"
 tags = ["spec-gap:11:merge"]
 
 [[test]]

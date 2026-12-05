@@ -192,6 +192,16 @@ impl<M: Model, S, L> Query<M, S, L> {
         self
     }
 
+    /// Merge only the emptiness of a query over any model: when `other` matches nothing
+    /// (`none`), so does this one (Rails: `relation.none! if other.null_relation?`).
+    #[must_use]
+    pub fn merge_none<N, S2, L2>(mut self, other: &Query<N, S2, L2>) -> Self {
+        if other.ast.filter.as_ref().is_some_and(|f| f.clone().terms().contains(&Node::Const(false))) {
+            self = self.none();
+        }
+        self
+    }
+
     /// Replace the conditions on the columns this condition tests, then add it: `where`
     /// after `unscope(where: column)` (Rails `rewhere`).
     pub fn rewhere<C, I>(mut self, condition: C) -> Self
