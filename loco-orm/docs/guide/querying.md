@@ -2556,6 +2556,44 @@ let cat: Cat = rex.becomes_as()?;                            // kind = 'Cat' (be
 A discriminator the family does not know is `Error::Decode`, not a panic; `Dog::query()` never
 selects it. The tested version is `guide_sti` in `loco-orm/tests/t2_features.rs`.
 
+## 66. Deprecated associations, scoping blocks and events
+
+`deprecated` on a relation reports every use, in one of three modes per `Db`; `scoping` is a value, not
+a block; transactions and explainable statements are events you subscribe to. The tested version is
+`guide_section_66` in `loco-orm/tests/z1_features.rs`.
+
+```rust,ignore
+#[model(table = "shops")]
+#[has_many(items: Item)]
+#[has_many(old_items: Item, foreign_key = shop_id, deprecated)]
+pub struct Shop { pub id: Id<Shop>, pub name: String }
+
+// What a use does: `Warn` (hooks, else stderr), `Notify` (hooks only), `Raise` (an error).
+db.set_deprecated_associations(DeprecatedAssociations::mode(DeprecationMode::Notify));
+db.on_deprecated_association(|used, message| log::warn!("{message} ({:?})", used.context));
+shop.related(Shop::old_items).all(db).await?;          // Method("old_items")
+Shop::query().join(Shop::old_items).count(db).await?;   // Join
+Shop::query().with(Shop::old_items).all(db).await?;     // Preload
+
+// `Shop.where(name: "North").scoping { .. }`: the scope is a value you pass on.
+let scope = Shop::filter(Shop::name.eq("North")).scoping();
+let north = scope.all().first(db).await?;                // Shop.first inside the block
+let nested = scope.scoping(Shop::query().limit(1));      // inner scope wins
+let everyone = scope.unscoped().count(db).await?;        // Shop.unscoped { Shop.count }
+
+// Transactions report once a statement ran in them, and how they ended.
+db.on_transaction(|e| match e {
+    TransactionEvent::Started { id, .. } => println!("tx {id} started"),
+    TransactionEvent::Finished { id, outcome, .. } => println!("tx {id}: {outcome:?}"),
+});
+
+// Explainable statements, collected from `start()` on.
+let registry = Arc::new(ExplainRegistry::new());
+db.collect_explainable(&registry);
+registry.set_collect(true);
+Shop::find(id, db).await?;
+for (sql, binds) in registry.queries() { /* EXPLAIN it */ }
+```
 
 ## 65. Batches as relations, and queries that load in the background
 
@@ -2589,3 +2627,57 @@ transaction holds its one connection, so there the query runs when the handle is
 option: an association can only be read through `with(..)`, and reading one that was not asked
 for does not compile. The tested versions are `guide_in_batches` and `guide_load_async` in
 `loco-orm/tests/l1_features.rs`.
+
+## Connection and driver settings
+
+`ConnectOptions` carries the pool and driver settings. The defaults suit most apps; these
+are the ones worth knowing.
+
+```rust,ignore
+let db = Db::connect_with(
+    ConnectOptions::new("sqlite://db/app.sqlite3")
+        .synchronous(Synchronous::Full)       // durability of every commit, not just the WAL's
+        .pragma("cache_size", "10000")        // any other pragma, run last on every connection
+        .test_before_acquire(true)            // see below
+        .statement_cache_capacity(200),
+).await?;
+// ... on shutdown:
+db.close().await;                             // waits for borrowed connections, then closes the pool
+```
+
+- **`test_before_acquire` (default `false`).** sqlx pings a pooled connection before every
+  acquire, one extra round trip per query on a pool (a find by key is about 30% faster
+  without it on PostgreSQL and SQLite). loco-orm instead pings only a connection that sat
+  idle for more than a second (Rails' `verify!`), so a busy pool pays nothing and a
+  connection that died while the app was quiet is replaced before use. What remains: a
+  connection that dies within that second of idleness, or mid-use, fails its statement with
+  `Error::ConnectionLost` (`BeforeSend`, safe to retry, for a read or a server shutdown;
+  `AutocommitWrite` for a write whose outcome is unknown). `idle_timeout` (10 minutes) and
+  `max_lifetime` (30 minutes) bound how long a dead connection can sit in the pool. Set
+  `test_before_acquire(true)` to ping on every acquire.
+- **SQLite file databases** follow Rails 8: `journal_mode = WAL`, `synchronous = NORMAL`
+  (with WAL a power loss can lose the last commits but never corrupts the file; a crash of the
+  process loses nothing), `busy_timeout = lock_timeout` (5 s), `mmap_size`, `journal_size_limit`
+  and `cache_size`. WAL leaves `-wal` and `-shm` files beside the database. In-memory databases
+  keep SQLite's own defaults. **WAL is unsafe on a network filesystem** (it needs shared
+  memory between processes on one host); and the `-wal` and `-shm` files are part of the
+  database: copy or move them with the `.sqlite3` file, or run `PRAGMA wal_checkpoint(TRUNCATE)`
+  first. Single-row writes are about 3 to 5 times faster than with
+  `synchronous = FULL`.
+- **`statement_cache_capacity` (default 100)** is per connection. Every statement is prepared
+  once and reused; a query shape that varies (an `IN` list of changing length) takes a slot per
+  shape, so raise it if the app has more distinct statements than that.
+- **`row_buffer_size`** (SQLite, default 50) is how many rows a connection's worker thread may
+  run ahead of the caller. A larger buffer measured no faster, so there is little reason to
+  change it.
+- **`copy_threshold`** (PostgreSQL, default 1000 rows). `insert_many(..).run(tx)` of that many
+  rows, with no `RETURNING` and no `on_conflict_ignore`, is sent with `COPY FROM STDIN`: 1.4 to
+  1.7 times faster and the same stored rows, row count and constraint errors. `COPY` is refused
+  by tables with row-level security and does not run `INSERT` rules; pass `None` for such tables.
+  It is used only when every value's type matches its column's (an `f64` into a `numeric` or
+  `integer` column, a `json` value, anything the server would cast, falls back to `INSERT`),
+  and it runs to its end even if the calling future is dropped, so the connection is never
+  left half way through a `COPY`.
+- **Options of the other dialect** (`journal_mode`, `synchronous`, `pragma`, `row_buffer_size`
+  on PostgreSQL; `copy_threshold` on SQLite) are `Error::Unsupported` at connect time.
+

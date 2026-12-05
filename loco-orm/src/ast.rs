@@ -504,6 +504,8 @@ pub struct SelectAst {
     pub invalid: Option<String>,
     /// The query cache is bypassed for this select (Rails' `skip_query_cache!`).
     pub skip_cache: bool,
+    /// Deprecated associations the query joins or reads through.
+    pub reports: Vec<AssociationUse>,
 }
 
 impl SelectAst {
@@ -530,6 +532,7 @@ impl SelectAst {
             reordering: false,
             invalid: None,
             skip_cache: false,
+            reports: Vec::new(),
         }
     }
 
@@ -699,11 +702,15 @@ pub struct DeleteAst {
     pub filter: Option<Node>,
 }
 
+pub use crate::error::{AssociationUse, MethodKind, UseContext};
+
 /// Rendered SQL and its binds.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Statement {
     pub sql: String,
     pub binds: Vec<Bind>,
+    /// The deprecated associations this statement was built from.
+    pub reports: Vec<AssociationUse>,
     /// The query cache neither answers nor remembers this read.
     pub skip_cache: bool,
 }

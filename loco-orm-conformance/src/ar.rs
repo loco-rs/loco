@@ -383,6 +383,8 @@ pub mod assoc {
     pub mod d1;
     /// Unit R1: the relation-merge models (`src/ar/assoc/r1.rs`).
     pub mod r1;
+    /// Unit Z1: the deprecated-association (`DATS`) models (`src/ar/assoc/z1.rs`).
+    pub mod z1;
     pub mod j1;
     /// Unit T2: the single-table-inheritance models (`src/ar/assoc/t2.rs`).
     pub mod t2;

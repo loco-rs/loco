@@ -1939,13 +1939,25 @@ impl ConnectOptions {
     pub fn max_lifetime(self, d: Option<Duration>) -> Self;
     pub fn statement_timeout(self, d: Option<Duration>) -> Self;   // §7.5; default 30 s
     pub fn lock_timeout(self, d: Option<Duration>) -> Self;        // §7.5; default 5 s
-    pub fn statement_cache(self, capacity: usize) -> Self;    // per connection; default 100
+    pub fn statement_cache_capacity(self, n: usize) -> Self;  // per connection, LRU; default 100; 0 = off (D145)
+    pub fn row_buffer_size(self, n: usize) -> Self;           // SQLite: rows a worker thread may run ahead; default 50 (D145)
+    pub fn test_before_acquire(self, on: bool) -> Self;       // ping a pooled connection before handing it out; default false (D145)
+    pub fn copy_threshold(self, rows: Option<usize>) -> Self; // PostgreSQL: plain multi-row INSERT of >= rows goes through COPY; default Some(1000) (D145)
     pub fn search_path(self, schema: impl Into<String>) -> Self;   // PostgreSQL; SQLite: Unsupported at connect
-    pub fn sqlite_wal(self, on: bool) -> Self;                // default true for file databases
+    pub fn journal_mode(self, mode: JournalMode) -> Self;     // SQLite; default Wal for file databases, untouched in memory (D145)
+    pub fn synchronous(self, mode: Synchronous) -> Self;      // SQLite; default Normal for file databases, untouched in memory (D145)
+    pub fn pragma(self, name: impl Into<String>, value: impl Into<String>) -> Self; // SQLite; run last on every connection (D145)
     pub fn clock(self, clock: impl Clock) -> Self;
 }
 pub trait Clock: Send + Sync + 'static { fn now(&self) -> Timestamp; }
 ```
+
+A SQLite file database also gets Rails 8's other pragmas (`mmap_size = 134217728`,
+`journal_size_limit = 67108864`, `cache_size = 2000`); `pragma` overrides any of them.
+A pooled connection idle for over one second is pinged before use (`test_before_acquire(true)` pings every
+acquire). An option of the other dialect is `Error::Unsupported` at connect. WAL is unsafe on
+network filesystems; `-wal`/`-shm` travel with the database file. `db.close()` closes the pool and the replica's. Migrations on PostgreSQL hold a session
+advisory lock (§10.4), so two instances migrating at once serialise.
 
 Set on every new connection, not configurable off: PostgreSQL `TimeZone = 'UTC'`,
 `standard_conforming_strings = on`; SQLite `PRAGMA foreign_keys = ON`,
@@ -2126,6 +2138,16 @@ cannot be encoded is refused before it is sent and not reported. `to_sql_with_bi
 renders without running, and its pair equals what the hook sees for the same query.
 Rails: `ActiveSupport::Notifications` `sql.active_record`, which logs type-cast
 binds; Loco hands typed values to a closure and has no global subscriber.
+
+**Transaction, explain and deprecation events (Z1, D131).** `Db::on_transaction(Fn(&TransactionEvent))`
+reports `Started { id, kind }` when a transaction or savepoint materializes (its first statement) and
+`Finished { id, kind, outcome: Commit | Rollback | Restart | Incomplete }` when it ends, before its
+`after_commit` / `after_rollback` callbacks; a block that sent nothing reports nothing.
+`ExplainRegistry` (`Db::collect_explainable`) keeps the `(sql, binds)` of explainable statements while
+started. `#[has_many(.., deprecated)]` (any relation kind) reports each use as an `AssociationUse` to
+`Db::on_deprecated_association`, or fails it with `Error::DeprecatedAssociation`, per
+`Db::set_deprecated_associations(DeprecatedAssociations { mode: Warn | Raise | Notify, backtrace })`.
+`Query::scoping() -> Scoped` is `relation.scoping { }` as a value: `all()`, `unscoped()`, `scoping(inner)`.
 
 ### 7.9 Query cache (D119)
 
@@ -2745,6 +2767,10 @@ Eloquent (and the Rust framework modelled on it, `research/orm-eval/laravel/REPO
 | `in_batches` on a loaded relation | `loaded_batches(rows, of, start, finish, order)` | slices a `Vec` in memory, no statement (D130) |
 | — / `cursor` | `.stream(&db)` | |
 | `page`/`per` (kaminari) / `paginate`, `cursorPaginate` | `.paginate(page, per, &db)`, `.keyset(&ks)` | |
+| `relation.scoping { .. }`, `Model.unscoped { .. }`, `current_scope` | `q.scoping()` -> `Scoped`: `.all()`, `.unscoped()`, `.scoping(inner)` | a value you hold, no ambient scope; `unscoped()` also drops the default scope (D131) |
+| `ActiveSupport::Notifications` `transaction.active_record` / `start_transaction.active_record` | `db.on_transaction(\|e\| ..)` -> `TransactionEvent::{Started, Finished}` | typed id, kind and outcome (commit, rollback, restart, incomplete); tracked only if a hook exists at `BEGIN` (D131) |
+| `has_many .., deprecated: true`, `ActiveRecord.deprecated_associations_options` | `#[has_many(.., deprecated)]`, `db.on_deprecated_association(\|use, msg\| ..)`, `db.set_deprecated_associations(..)` | warn (log), raise `Error::DeprecatedAssociation`, or notify; per `Db` (D131) |
+| `sql.active_record` explain subscriber, `collecting_queries_for_explain` | `db.collect_explainable(&registry)`, `ExplainRegistry::{set_collect, queries, reset}` | Rails' ignore rules for `SCHEMA`, `SHOW`, … (D131) |
 | `scope`, `default_scope`, `unscoped` / scopes | functions; `.scope(f)`; `#[model(default_scope = f)]`, `unscoped()`, `unscope(..)` (D109) | |
 | `merge`, `rewhere`, `only`, `and`, `or`, `unscope` | `q.merge(other)`, `q.merge_joined(other_model_query)`, `q.rewhere(cond)`, `q.only([Clause::..])`, `q.and(other)`, `q.or(other)`, `unscope(..)` (D118, D109) | a later equality on a column replaces earlier conditions on it, as Rails' `WhereClause#merge`; `and` / `or` take queries that differ only in their conditions, else `Error::Configuration` |
 | `regroup`, `extending` | not provided | queries are values; build the one you want |

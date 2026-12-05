@@ -24,3 +24,4 @@ Process rules from batch 7 (D133-D138, owner-approved 5 Dec):
 - Re-merge the base (`git fetch origin claude/zen-cerf-rrf4oa && git merge --no-edit FETCH_HEAD`) at each checkpoint and before the final check.
 - Scoped check (D133): `scripts/orm/verify.sh unit --through V4` runs only the test binaries you touched when given `--only <bins>`; the coordinator runs the full verify. Run `cargo fmt` on the files you touched (D138).
 - An Opus reviewer reads your diff before merge (coord/review.md); fix what it returns.
+- Upstream ledger: if you hit a bug or silent mis-behaviour in a dependency (sqlx, sea-query, tokio, serde, ...), add a row to research/orm-eval/state/UPSTREAM.md (status `suspected`) with file:line and your workaround. Never file upstream yourself.

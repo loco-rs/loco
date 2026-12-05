@@ -108,6 +108,22 @@ pub(crate) fn test_id() -> String {
     id.to_owned()
 }
 
+/// Sets every integer-id sequence of the current schema to `MAX(id) + 1` of its table.
+const RESET_SEQUENCES: &str = r#"DO $$
+DECLARE r record;
+BEGIN
+  FOR r IN
+    SELECT c.relname FROM pg_class c JOIN pg_attribute a ON a.attrelid = c.oid
+    WHERE c.relkind IN ('r', 'p') AND c.relnamespace = current_schema()::regnamespace
+      AND a.attname = 'id' AND a.attnum > 0 AND NOT a.attisdropped
+      AND a.atttypid IN ('int2'::regtype, 'int4'::regtype, 'int8'::regtype)
+  LOOP
+    EXECUTE format(
+      'SELECT setval(pg_get_serial_sequence(%L, ''id''), (SELECT COALESCE(MAX(id), 0) + 1 FROM %I), false)',
+      quote_ident(r.relname), r.relname);
+  END LOOP;
+END $$"#;
+
 impl Cx {
     /// An ActiveRecord-area test with the Rails fixture sets it declares
     /// (`fixtures :accounts, :companies` -> `&["accounts", "companies"]`).
@@ -230,28 +246,23 @@ impl Cx {
                 )
             })
             .unwrap_or_else(|e| panic!("oracle: BEGIN failed: {e}"));
-        if self.dialect == Dialect::Postgres && !self.fixtures.is_empty() {
-            run(&tx, "SET LOCAL session_replication_role = replica").await;
-            for f in &self.fixtures {
-                for t in &f.tables {
-                    if let Some(sql) = insert_sql(t, Dialect::Postgres) {
-                        run(&tx, &sql).await;
+        if self.dialect == Dialect::Postgres {
+            if !self.fixtures.is_empty() {
+                run(&tx, "SET LOCAL session_replication_role = replica").await;
+                for f in &self.fixtures {
+                    for t in &f.tables {
+                        if let Some(sql) = insert_sql(t, Dialect::Postgres) {
+                            run(&tx, &sql).await;
+                        }
                     }
                 }
+                run(&tx, "SET LOCAL session_replication_role = origin").await;
             }
-            run(&tx, "SET LOCAL session_replication_role = origin").await;
-            for f in &self.fixtures {
-                for t in &f.tables {
-                    if t.integer_id {
-                        let q = format!(
-                            "SELECT setval(pg_get_serial_sequence('{0}', 'id'), \
-                             (SELECT COALESCE(MAX(\"id\"), 0) + 1 FROM {0}), false)",
-                            quote_ident(&t.table)
-                        );
-                        run(&tx, &q).await;
-                    }
-                }
-            }
+            // Sequences are not rolled back with the transaction. Rewind every
+            // integer-id sequence, as the Rails recorder does before each test
+            // (`oracle/lib/ar_recorder.rb`, D139), so the id of a created row does not
+            // depend on which tests ran before in this database.
+            run(&tx, RESET_SEQUENCES).await;
         }
         tx
     }
@@ -583,7 +594,6 @@ pub struct FixtureTable {
     table: String,
     columns: Vec<(String, String)>,
     rows: Vec<serde_json::Map<String, Value>>,
-    integer_id: bool,
 }
 
 fn load_fixture(set: &str) -> Option<Fixture> {
@@ -629,9 +639,6 @@ fn load_fixture(set: &str) -> Option<Fixture> {
                     )
                 })
                 .collect();
-            let integer_id = columns
-                .iter()
-                .any(|(n, ty)| n == "id" && ty.contains("int"));
             FixtureTable {
                 table: table_name(&t["table"]),
                 columns,
@@ -641,7 +648,6 @@ fn load_fixture(set: &str) -> Option<Fixture> {
                     .flatten()
                     .filter_map(|r| r.as_object().cloned())
                     .collect(),
-                integer_id,
             }
         })
         .collect();

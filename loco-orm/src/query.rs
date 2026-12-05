@@ -6,6 +6,8 @@ mod batches;
 mod compose;
 mod load_async;
 mod merge;
+mod scoping;
+pub use scoping::Scoped;
 
 pub use batches::{loaded_batches, Batch, BatchOrder, InBatches};
 pub use load_async::Loading;
@@ -863,6 +865,10 @@ pub(crate) fn related_query_of<R: Relation>(owner: &R::Source, key: &R::Key) -> 
         query.ast.pending = None;
     }
     crate::load::apply_owner_shape(&mut query.ast, &R::hops());
+    query
+        .ast
+        .reports
+        .extend(crate::load::uses_of_type::<R>(crate::ast::UseContext::Method(crate::ast::MethodKind::Read)));
     R::owner_scope(query, owner)
 }
 

@@ -1493,6 +1493,7 @@ impl<M: Writable> Changes<M, ManyRows> {
                 operation: "update_all",
             });
         };
+        db.__report(&query.reports)?;
         let never = query.filter.as_ref().and_then(Node::truth) == Some(false);
         let filter = bulk_filter::<M>(*query, "update_all", db.dialect())?;
         if (sets.is_empty() && !touch_only) || never {
@@ -1712,6 +1713,7 @@ pub(crate) async fn delete_matching<M: Model, E: Executor>(
     query: SelectAst,
     db: &E,
 ) -> Result<u64> {
+    db.__report(&query.reports)?;
     let never = query.filter.as_ref().and_then(Node::truth) == Some(false);
     let filter = bulk_filter::<M>(query, "delete_all", db.dialect())?;
     if never {

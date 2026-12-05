@@ -12,7 +12,7 @@ mod asynchronous_queries {}
 /// `batches_test.rb`: 110 manifest rows, 27 `port`.
 mod batches;
 /// `bind_parameter_test.rb`: 17 manifest rows, 2 `port`.
-mod bind_parameter {}
+mod bind_parameter;
 /// `calculations_test.rb`: 236 manifest rows, 168 `port`.
 mod calculations;
 /// `column_alias_test.rb`: 1 manifest rows, 0 `port`.
@@ -22,7 +22,7 @@ mod excluding {}
 /// `explain_test.rb`: 14 manifest rows, 11 `port`.
 mod explain {}
 /// `explain_subscriber_test.rb`: 8 manifest rows, 0 `port`.
-mod explain_subscriber {}
+mod explain_subscriber;
 /// `finder_test.rb`: 278 manifest rows, 166 `port`.
 mod finder;
 /// `finder_respond_to_test.rb`: 9 manifest rows, 0 `port`.
@@ -72,6 +72,7 @@ mod relation__with {}
 /// `relations_test.rb`: 310 manifest rows, 111 `port`.
 mod relations;
 mod relations_y1;
+mod relations_z1;
 /// `result_test.rb`: 15 manifest rows, 0 `port`.
 mod result {}
 /// `sanitize_test.rb`: 22 manifest rows, 1 `port`.
@@ -81,7 +82,7 @@ mod scoping__default_scoping;
 /// `scoping/named_scoping_test.rb`: 73 manifest rows, 43 `port`.
 mod scoping__named_scoping;
 /// `scoping/relation_scoping_test.rb`: 64 manifest rows, 7 `port`.
-mod scoping__relation_scoping {}
+mod scoping__relation_scoping;
 /// `statement_cache_test.rb`: 13 manifest rows, 2 `port`.
 mod statement_cache {}
 /// `table_metadata_test.rb`: 1 manifest rows, 0 `port`.
