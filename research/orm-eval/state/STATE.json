@@ -2,7 +2,7 @@
   "phase": "2",
   "wave": null,
   "cycle": 0,
-  "step": "verify 35 running at 2e02eff in /home/user/verify-wt (A2 R1 Q2 K1 Y1 J1 T2 W2 + H1 I1 W1 D1 C1); next free decision D133",
+  "step": "verify 35 green at 1d311ab; merge cloud units as they come back green (S2 N2 T3 A3 C2 X1 L1 Z1); next free decision D133",
   "units": {
     "J1": {
       "where": "local worktree",
@@ -113,7 +113,7 @@
   },
   "parked": false,
   "fix_rounds": {},
-  "last_green": 33,
+  "last_green": 35,
   "batch_size": 1000,
   "open_decisions": [],
   "probes": {
