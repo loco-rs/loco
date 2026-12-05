@@ -1,0 +1,11 @@
+[package]
+name = "loco-orm-bench-models"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.94"
+description = "Model-heavy crate whose clean build time is the compile-time KPI of D136"
+license = "Apache-2.0"
+publish = false
+
+[dependencies]
+loco-orm = { path = "../../loco-orm" }

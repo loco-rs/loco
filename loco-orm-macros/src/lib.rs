@@ -423,6 +423,8 @@ struct RelationDecl {
     foreign_key: Option<Ident>,
     /// `touch`: the parent's `updated_at` moves when this record is written (SPEC §6.6).
     touch: bool,
+    /// `deprecated`: using the association is reported (D131).
+    deprecated: bool,
     /// `through = relation`: a relation of this model that leads to the join model (§5.1).
     through: Option<Ident>,
     /// `source = relation`: the join model's relation that reaches the target.
@@ -510,6 +512,7 @@ fn parse_relation(attr: &Attribute, kind: RelationKind) -> Result<RelationDecl> 
         target: body.target,
         foreign_key: None,
         touch: false,
+        deprecated: false,
         through: None,
         source: None,
         source_type: None,
@@ -541,6 +544,18 @@ fn parse_relation(attr: &Attribute, kind: RelationKind) -> Result<RelationDecl> 
             "association_foreign_key" if kind == RelationKind::Habtm => {
                 decl.habtm_other = Some(literal(&value)?);
             }
+            "deprecated" => match value {
+                Expr::Lit(syn::ExprLit {
+                    lit: syn::Lit::Bool(flag),
+                    ..
+                }) => decl.deprecated = flag.value,
+                other => {
+                    return Err(Error::new(
+                        other.span(),
+                        "`deprecated` is a flag: write `deprecated`",
+                    ))
+                }
+            },
             "touch" if kind == RelationKind::BelongsTo => match value {
                 Expr::Lit(syn::ExprLit {
                     lit: syn::Lit::Bool(flag),
@@ -1672,7 +1687,9 @@ impl<'a> Generator<'a> {
                     .clone()
                     .unwrap_or_else(|| format_ident!("{}_id", relation.name));
                 let target = &relation.target;
+                let (module, rname) = (&self.module, &relation.name);
                 quote! {
+                    db.__report(&#p::uses_of_type::<#module::#rname>(#p::UseContext::Touch))?;
                     #p::touch_parent::<#target, _>(
                         #p::KeyField::<<#target as #p::Keyed>::Key>::key_option(&self.#fk),
                         __old.and_then(|old| {
@@ -1722,6 +1739,7 @@ impl<'a> Generator<'a> {
                 if relation.kind == RelationKind::Habtm {
                     let (module, name) = (&self.module, &relation.name);
                     return Some(quote! {
+                        db.__report(&#p::uses_of_type::<#module::#name>(#p::UseContext::Dependent))?;
                         #p::run_dependent_habtm::<#module::#name, E>(self, db).await?;
                     });
                 }
@@ -1736,9 +1754,11 @@ impl<'a> Generator<'a> {
                 let name = &relation.name;
                 Some(match &relation.through {
                     Some(through) => quote! {
+                        db.__report(&#p::uses_of_type::<#module::#name>(#p::UseContext::Dependent))?;
                         #p::run_dependent_through::<#module::#name, #module::#through, E>(#p::Dependent::#variant, self, db).await?;
                     },
                     None => quote! {
+                        db.__report(&#p::uses_of_type::<#module::#name>(#p::UseContext::Dependent))?;
                         #p::run_dependent::<#module::#name, E>(#p::Dependent::#variant, self, db).await?;
                     },
                 })
@@ -2263,6 +2283,7 @@ impl<'a> Generator<'a> {
             let target = &relation.target;
             let relation_name = name.to_string();
             decoys.push(quote! { pub enum #name {} });
+            let mut nested = quote!();
             let (card, key, hops, source_key) = if let Some(through) = &relation.through {
                 let hop_card = if relation.kind == RelationKind::HasMany {
                     quote!(#p::Many)
@@ -2295,6 +2316,33 @@ impl<'a> Generator<'a> {
                         quote!(#p::hops_of(#via)),
                         quote!(#p::check_through::<#target, _, _>(#through, #via); #single),
                     )
+                };
+                nested = if relation.source_type.is_some() {
+                    quote! {
+                        fn nested_uses(
+                            __outer: ::core::option::Option<#p::UseContext>,
+                        ) -> ::std::vec::Vec<#p::AssociationUse> {
+                            let __context = __outer.unwrap_or(#p::UseContext::Through {
+                                association: #relation_name,
+                                model: <#model as #p::Model>::NAME,
+                            });
+                            #p::uses_inside(#through, __context)
+                        }
+                    }
+                } else {
+                    quote! {
+                        fn nested_uses(
+                            __outer: ::core::option::Option<#p::UseContext>,
+                        ) -> ::std::vec::Vec<#p::AssociationUse> {
+                            let __context = __outer.unwrap_or(#p::UseContext::Through {
+                                association: #relation_name,
+                                model: <#model as #p::Model>::NAME,
+                            });
+                            let mut __uses = #p::uses_inside(#through, __context);
+                            __uses.extend(#p::uses_inside(#via, __context));
+                            __uses
+                        }
+                    }
                 };
                 let last = if relation.source_type.is_some() {
                     quote!(__hops.push(#last);)
@@ -2494,6 +2542,7 @@ impl<'a> Generator<'a> {
                 Some(flag) => quote!(::core::option::Option::Some(#flag)),
                 None => quote!(::core::option::Option::None),
             };
+            let deprecated = relation.deprecated;
             let autosave_opt = opt(relation.autosave);
             let validate_opt = opt(relation.validate);
             items.push(quote! {
@@ -2507,6 +2556,7 @@ impl<'a> Generator<'a> {
                     type Inv = #inv;
                     const NAME: &'static str = #relation_name;
                     const KIND: &'static str = #kind_name;
+                    const DEPRECATED: bool = #deprecated;
                     const AUTOSAVE: ::core::option::Option<bool> = #autosave_opt;
                     const VALIDATE: ::core::option::Option<bool> = #validate_opt;
                     fn hops() -> ::std::vec::Vec<#p::Hop> {
@@ -2516,6 +2566,7 @@ impl<'a> Generator<'a> {
                         #source_key
                     }
                     #owner_scope
+                    #nested
                 }
             });
             {
@@ -3212,6 +3263,12 @@ impl<'a> Generator<'a> {
         }
         let update_all = self.writable.then(|| {
             quote! {
+                impl ::core::convert::From<#changes<#p::ManyRows>> for #p::Changes<#model, #p::ManyRows> {
+                    fn from(changes: #changes<#p::ManyRows>) -> Self {
+                        changes.0
+                    }
+                }
+
                 impl #changes<#p::ManyRows> {
                     /// One `UPDATE … WHERE`; returns the number of rows written.
                     pub async fn update_all<E>(self, db: &E) -> #p::Result<u64>

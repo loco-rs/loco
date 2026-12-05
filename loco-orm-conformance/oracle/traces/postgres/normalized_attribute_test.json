@@ -227,7 +227,7 @@
             },
             {
               "sql": "INSERT INTO \"aircraft\" (\"name\") VALUES ($1) RETURNING \"id\", \"manufactured_at\"",
-              "name": "#<Class:0x00007fc0774b4da0> Create",
+              "name": "#<Class:0x00007f2da76ec4f0> Create",
               "binds": [
                 "1"
               ]

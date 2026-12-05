@@ -6,7 +6,7 @@
 #![allow(non_snake_case)]
 
 /// `transaction_instrumentation_test.rb`: 21 manifest rows, 0 `port`.
-mod transaction_instrumentation {}
+mod transaction_instrumentation;
 /// `transaction_isolation_test.rb`: 26 manifest rows, 8 `port`.
 mod transaction_isolation {}
 /// `transactions_test.rb`: 100 manifest rows, 28 `port`.

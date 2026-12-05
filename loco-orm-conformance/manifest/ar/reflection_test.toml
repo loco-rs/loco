@@ -784,7 +784,8 @@ area = "associations"
 ruby = "test_has_many"
 class = "DeprecatedReflectionsTest"
 kind = "test"
-status = "deferred(deprecated-associations)"
+status = "port"
+decision = "D131"
 tags = ["t1e:was:na(R16)"]
 
 [[test]]
@@ -794,7 +795,8 @@ area = "associations"
 ruby = "test_has_one"
 class = "DeprecatedReflectionsTest"
 kind = "test"
-status = "deferred(deprecated-associations)"
+status = "port"
+decision = "D131"
 tags = ["t1e:was:na(R16)"]
 
 [[test]]
@@ -804,7 +806,8 @@ area = "associations"
 ruby = "test_has_many_:through"
 class = "DeprecatedReflectionsTest"
 kind = "test"
-status = "deferred(deprecated-associations)"
+status = "port"
+decision = "D131"
 tags = ["t1e:was:na(R16)"]
 
 [[test]]
@@ -814,7 +817,8 @@ area = "associations"
 ruby = "test_has_one_:through"
 class = "DeprecatedReflectionsTest"
 kind = "test"
-status = "deferred(deprecated-associations)"
+status = "port"
+decision = "D131"
 tags = ["t1e:was:na(R16)"]
 
 [[test]]
@@ -824,7 +828,8 @@ area = "associations"
 ruby = "test_belongs_to"
 class = "DeprecatedReflectionsTest"
 kind = "test"
-status = "deferred(deprecated-associations)"
+status = "port"
+decision = "D131"
 tags = ["t1e:was:na(R16)"]
 
 [[test]]
@@ -834,5 +839,6 @@ area = "associations"
 ruby = "test_has_and_belongs_to_many"
 class = "DeprecatedReflectionsTest"
 kind = "test"
-status = "deferred(deprecated-associations)"
+status = "port"
+decision = "D131"
 tags = ["t1e:was:na(R16)"]

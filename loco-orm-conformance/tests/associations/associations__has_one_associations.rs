@@ -6,7 +6,6 @@ use crate::common::gap;
 use loco_orm_conformance::ar::assoc::{Account, AsRails, Company};
 use loco_orm_conformance::ar::assoc::w1::*;
 use loco_orm_conformance::prelude::*;
-use loco_orm_conformance::oracle::Dialect as OracleDialect;
 
 /// `fixtures :accounts, :companies, ... :authors, ...` (`has_one_associations_test.rb:40`).
 const FIXTURES: &[&str] = &[
@@ -228,9 +227,6 @@ async fn associations__has_one_associations__test_association_enum_works_properl
 
 #[tokio::test]
 async fn associations__has_one_associations__test_natural_assignment() {
-    if known_gap(OracleDialect::Postgres, "pg-recorded-serial") {
-        return;
-    }
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let apple = WFirm::new().name("Apple").create(&tx).await.unwrap();
@@ -306,9 +302,6 @@ async fn associations__has_one_associations__test_build() {
 
 #[tokio::test]
 async fn associations__has_one_associations__test_create() {
-    if known_gap(OracleDialect::Postgres, "pg-recorded-serial") {
-        return;
-    }
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let firm = WFirm::new().name("GlobalMegaCorp").create(&tx).await.unwrap();

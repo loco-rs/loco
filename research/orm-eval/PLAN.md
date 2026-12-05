@@ -417,7 +417,7 @@ Closed reason list (`manifest/reasons.toml`):
 | R10 | runtime schema reflection |
 | R11 | dynamic attribute API / serialized coders / store |
 | R12 | Arel node internals |
-| R13 | instrumentation, explain, query cache, async load |
+| R13 | instrumentation, explain, query cache, Rails' async thread-pool configuration |
 | R14 | Rails framework coupling (I18n, GlobalID, signed ids, encryption) |
 | R15 | adapter feature outside the supported set |
 | R16 | deprecated Rails behaviour |

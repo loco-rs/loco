@@ -17,14 +17,14 @@
           "expected": {
             "__record": "Liquid",
             "attributes": {
-              "id": 3,
+              "id": 1,
               "name": "salty"
             }
           },
           "value": {
             "__record": "Liquid",
             "attributes": {
-              "id": 3,
+              "id": 1,
               "name": "salty"
             }
           },
@@ -67,7 +67,7 @@
               "sql": "INSERT INTO \"molecules\" (\"liquid_id\", \"name\") VALUES ($1, $2) RETURNING \"id\"",
               "name": "Molecule Create",
               "binds": [
-                3,
+                1,
                 "dioxane"
               ]
             },
@@ -79,17 +79,11 @@
               "sql": "SELECT \"liquid\".* FROM \"liquid\" WHERE \"liquid\".\"id\" = $1 LIMIT $2",
               "name": "Liquid Load",
               "binds": [
-                3,
+                1,
                 1
               ]
             }
-          ],
-          "volatile": true,
-          "volatile_paths": [
-            "expected.attributes.id",
-            "value.attributes.id"
-          ],
-          "statements_volatile": true
+          ]
         },
         {
           "line": 172,
@@ -108,12 +102,11 @@
               "sql": "SELECT \"birds\".* FROM \"birds\" WHERE \"birds\".\"id\" = $1 LIMIT $2",
               "name": "Liquid Load",
               "binds": [
-                3,
+                1,
                 1
               ]
             }
-          ],
-          "statements_volatile": true
+          ]
         }
       ],
       "trailing_statements": 2,
@@ -253,12 +246,7 @@
                 1
               ]
             }
-          ],
-          "volatile": true,
-          "volatile_paths": [
-            "value.message"
-          ],
-          "statements_volatile": true
+          ]
         }
       ],
       "trailing_statements": 2,
@@ -302,9 +290,9 @@
               "name": "Book Create",
               "binds": [
                 "my book",
-                "2026-12-02 17:11:23.419192",
-                "2026-12-02 17:11:23.419192",
-                "2026-12-02"
+                "2026-12-05 16:00:32.038416",
+                "2026-12-05 16:00:32.038416",
+                "2026-12-05"
               ]
             },
             {
@@ -336,9 +324,9 @@
               "name": "Book Create",
               "binds": [
                 "my other book",
-                "2026-12-02 17:11:23.426149",
-                "2026-12-02 17:11:23.426149",
-                "2026-12-02"
+                "2026-12-05 16:00:32.043074",
+                "2026-12-05 16:00:32.043074",
+                "2026-12-05"
               ]
             },
             {
@@ -495,9 +483,9 @@
               "name": "Book Create",
               "binds": [
                 "my book",
-                "2026-12-02 17:11:23.458361",
-                "2026-12-02 17:11:23.458361",
-                "2026-12-02"
+                "2026-12-05 16:00:32.413398",
+                "2026-12-05 16:00:32.413398",
+                "2026-12-05"
               ]
             },
             {
@@ -513,9 +501,9 @@
               "name": "Book Create",
               "binds": [
                 "my other book",
-                "2026-12-02 17:11:23.460626",
-                "2026-12-02 17:11:23.460626",
-                "2026-12-02"
+                "2026-12-05 16:00:32.416240",
+                "2026-12-05 16:00:32.416240",
+                "2026-12-05"
               ]
             },
             {
@@ -597,9 +585,9 @@
               "name": "Book Create",
               "binds": [
                 "my book",
-                "2026-12-02 17:11:23.501731",
-                "2026-12-02 17:11:23.501731",
-                "2026-12-02"
+                "2026-12-05 16:00:32.708948",
+                "2026-12-05 16:00:32.708948",
+                "2026-12-05"
               ]
             },
             {
@@ -615,9 +603,9 @@
               "name": "Book Create",
               "binds": [
                 "my other book",
-                "2026-12-02 17:11:23.506853",
-                "2026-12-02 17:11:23.506853",
-                "2026-12-02"
+                "2026-12-05 16:00:32.711090",
+                "2026-12-05 16:00:32.711090",
+                "2026-12-05"
               ]
             },
             {
@@ -628,7 +616,7 @@
               "sql": "SELECT \"books\".* FROM \"books\" WHERE \"books\".\"id\" = $1",
               "name": "Book Load",
               "binds": [
-                6
+                1
               ]
             }
           ],
@@ -652,11 +640,10 @@
               "sql": "SELECT \"books\".* FROM \"books\" WHERE \"books\".\"id\" = $1",
               "name": "Book Load",
               "binds": [
-                7
+                2
               ]
             }
-          ],
-          "statements_volatile": true
+          ]
         }
       ],
       "trailing_statements": 2,
@@ -677,7 +664,7 @@
             {
               "__record": "Book",
               "attributes": {
-                "id": 10,
+                "id": 1,
                 "author_id": null,
                 "format": null,
                 "format_record_id": null,
@@ -700,15 +687,15 @@
                 "published_on": null,
                 "boolean_status": null,
                 "tags_count": 0,
-                "created_at": "2026-12-02T17:11:23.537046Z",
-                "updated_at": "2026-12-02T17:11:23.537046Z",
-                "updated_on": "2026-12-02"
+                "created_at": "2026-12-05T16:00:33.123197Z",
+                "updated_at": "2026-12-05T16:00:33.123197Z",
+                "updated_on": "2026-12-05"
               }
             },
             {
               "__record": "Book",
               "attributes": {
-                "id": 11,
+                "id": 2,
                 "author_id": null,
                 "format": null,
                 "format_record_id": null,
@@ -731,15 +718,15 @@
                 "published_on": null,
                 "boolean_status": null,
                 "tags_count": 0,
-                "created_at": "2026-12-02T17:11:23.538971Z",
-                "updated_at": "2026-12-02T17:11:23.538971Z",
-                "updated_on": "2026-12-02"
+                "created_at": "2026-12-05T16:00:33.125429Z",
+                "updated_at": "2026-12-05T16:00:33.125429Z",
+                "updated_on": "2026-12-05"
               }
             },
             {
               "__record": "Book",
               "attributes": {
-                "id": 12,
+                "id": 3,
                 "author_id": null,
                 "format": null,
                 "format_record_id": null,
@@ -762,9 +749,9 @@
                 "published_on": null,
                 "boolean_status": null,
                 "tags_count": 0,
-                "created_at": "2026-12-02T17:11:23.540477Z",
-                "updated_at": "2026-12-02T17:11:23.540477Z",
-                "updated_on": "2026-12-02"
+                "created_at": "2026-12-05T16:00:33.127021Z",
+                "updated_at": "2026-12-05T16:00:33.127021Z",
+                "updated_on": "2026-12-05"
               }
             }
           ],
@@ -772,7 +759,7 @@
             {
               "__record": "Book",
               "attributes": {
-                "id": 10,
+                "id": 1,
                 "author_id": null,
                 "format": null,
                 "format_record_id": null,
@@ -795,15 +782,15 @@
                 "published_on": null,
                 "boolean_status": null,
                 "tags_count": 0,
-                "created_at": "2026-12-02T17:11:23.537046Z",
-                "updated_at": "2026-12-02T17:11:23.537046Z",
-                "updated_on": "2026-12-02"
+                "created_at": "2026-12-05T16:00:33.123197Z",
+                "updated_at": "2026-12-05T16:00:33.123197Z",
+                "updated_on": "2026-12-05"
               }
             },
             {
               "__record": "Book",
               "attributes": {
-                "id": 11,
+                "id": 2,
                 "author_id": null,
                 "format": null,
                 "format_record_id": null,
@@ -826,15 +813,15 @@
                 "published_on": null,
                 "boolean_status": null,
                 "tags_count": 0,
-                "created_at": "2026-12-02T17:11:23.538971Z",
-                "updated_at": "2026-12-02T17:11:23.538971Z",
-                "updated_on": "2026-12-02"
+                "created_at": "2026-12-05T16:00:33.125429Z",
+                "updated_at": "2026-12-05T16:00:33.125429Z",
+                "updated_on": "2026-12-05"
               }
             },
             {
               "__record": "Book",
               "attributes": {
-                "id": 12,
+                "id": 3,
                 "author_id": null,
                 "format": null,
                 "format_record_id": null,
@@ -857,15 +844,15 @@
                 "published_on": null,
                 "boolean_status": null,
                 "tags_count": 0,
-                "created_at": "2026-12-02T17:11:23.540477Z",
-                "updated_at": "2026-12-02T17:11:23.540477Z",
-                "updated_on": "2026-12-02"
+                "created_at": "2026-12-05T16:00:33.127021Z",
+                "updated_at": "2026-12-05T16:00:33.127021Z",
+                "updated_on": "2026-12-05"
               }
             },
             {
               "__record": "Book",
               "attributes": {
-                "id": 13,
+                "id": 4,
                 "author_id": null,
                 "format": null,
                 "format_record_id": null,
@@ -888,15 +875,15 @@
                 "published_on": null,
                 "boolean_status": null,
                 "tags_count": 0,
-                "created_at": "2026-12-02T17:11:23.542468Z",
-                "updated_at": "2026-12-02T17:11:23.542468Z",
-                "updated_on": "2026-12-02"
+                "created_at": "2026-12-05T16:00:33.129437Z",
+                "updated_at": "2026-12-05T16:00:33.129437Z",
+                "updated_on": "2026-12-05"
               }
             },
             {
               "__record": "Book",
               "attributes": {
-                "id": 14,
+                "id": 5,
                 "author_id": null,
                 "format": null,
                 "format_record_id": null,
@@ -919,15 +906,15 @@
                 "published_on": null,
                 "boolean_status": null,
                 "tags_count": 0,
-                "created_at": "2026-12-02T17:11:23.543795Z",
-                "updated_at": "2026-12-02T17:11:23.543795Z",
-                "updated_on": "2026-12-02"
+                "created_at": "2026-12-05T16:00:33.130816Z",
+                "updated_at": "2026-12-05T16:00:33.130816Z",
+                "updated_on": "2026-12-05"
               }
             },
             {
               "__record": "Book",
               "attributes": {
-                "id": 15,
+                "id": 6,
                 "author_id": null,
                 "format": null,
                 "format_record_id": null,
@@ -950,9 +937,9 @@
                 "published_on": null,
                 "boolean_status": null,
                 "tags_count": 0,
-                "created_at": "2026-12-02T17:11:23.545100Z",
-                "updated_at": "2026-12-02T17:11:23.545100Z",
-                "updated_on": "2026-12-02"
+                "created_at": "2026-12-05T16:00:33.132461Z",
+                "updated_at": "2026-12-05T16:00:33.132461Z",
+                "updated_on": "2026-12-05"
               }
             }
           ],
@@ -985,9 +972,9 @@
               "name": "Book Create",
               "binds": [
                 "my book",
-                "2026-12-02 17:11:23.537046",
-                "2026-12-02 17:11:23.537046",
-                "2026-12-02"
+                "2026-12-05 16:00:33.123197",
+                "2026-12-05 16:00:33.123197",
+                "2026-12-05"
               ]
             },
             {
@@ -1003,9 +990,9 @@
               "name": "Book Create",
               "binds": [
                 "my book",
-                "2026-12-02 17:11:23.538971",
-                "2026-12-02 17:11:23.538971",
-                "2026-12-02"
+                "2026-12-05 16:00:33.125429",
+                "2026-12-05 16:00:33.125429",
+                "2026-12-05"
               ]
             },
             {
@@ -1021,9 +1008,9 @@
               "name": "Book Create",
               "binds": [
                 "my book",
-                "2026-12-02 17:11:23.540477",
-                "2026-12-02 17:11:23.540477",
-                "2026-12-02"
+                "2026-12-05 16:00:33.127021",
+                "2026-12-05 16:00:33.127021",
+                "2026-12-05"
               ]
             },
             {
@@ -1046,9 +1033,9 @@
               "name": "Book Create",
               "binds": [
                 "my book",
-                "2026-12-02 17:11:23.542468",
-                "2026-12-02 17:11:23.542468",
-                "2026-12-02"
+                "2026-12-05 16:00:33.129437",
+                "2026-12-05 16:00:33.129437",
+                "2026-12-05"
               ]
             },
             {
@@ -1064,9 +1051,9 @@
               "name": "Book Create",
               "binds": [
                 "my book",
-                "2026-12-02 17:11:23.543795",
-                "2026-12-02 17:11:23.543795",
-                "2026-12-02"
+                "2026-12-05 16:00:33.130816",
+                "2026-12-05 16:00:33.130816",
+                "2026-12-05"
               ]
             },
             {
@@ -1082,9 +1069,9 @@
               "name": "Book Create",
               "binds": [
                 "my book",
-                "2026-12-02 17:11:23.545100",
-                "2026-12-02 17:11:23.545100",
-                "2026-12-02"
+                "2026-12-05 16:00:33.132461",
+                "2026-12-05 16:00:33.132461",
+                "2026-12-05"
               ]
             },
             {
@@ -1178,7 +1165,7 @@
               "sql": "INSERT INTO \"molecules\" (\"liquid_id\", \"name\") VALUES ($1, $2) RETURNING \"id\"",
               "name": "Molecule Create",
               "binds": [
-                4,
+                1,
                 "dioxane"
               ]
             },
@@ -1194,7 +1181,7 @@
               "sql": "INSERT INTO \"electrons\" (\"molecule_id\", \"name\") VALUES ($1, $2) RETURNING \"id\"",
               "name": "Electron Create",
               "binds": [
-                2,
+                1,
                 "lepton"
               ]
             },
@@ -1210,8 +1197,7 @@
                 "lepton"
               ]
             }
-          ],
-          "statements_volatile": true
+          ]
         }
       ],
       "trailing_statements": 2,
@@ -1256,9 +1242,9 @@
               "binds": [
                 4,
                 "my book",
-                "2026-12-02 17:11:23.436094",
-                "2026-12-02 17:11:23.436094",
-                "2026-12-02"
+                "2026-12-05 16:00:32.200249",
+                "2026-12-05 16:00:32.200249",
+                "2026-12-05"
               ]
             },
             {
@@ -1389,7 +1375,7 @@
           "expected": {
             "__record": "Book",
             "attributes": {
-              "id": 8,
+              "id": 1,
               "author_id": null,
               "format": null,
               "format_record_id": null,
@@ -1412,15 +1398,15 @@
               "published_on": null,
               "boolean_status": null,
               "tags_count": 0,
-              "created_at": "2026-12-02T17:11:23.513324Z",
-              "updated_at": "2026-12-02T17:11:23.513324Z",
-              "updated_on": "2026-12-02"
+              "created_at": "2026-12-05T16:00:32.862616Z",
+              "updated_at": "2026-12-05T16:00:32.862616Z",
+              "updated_on": "2026-12-05"
             }
           },
           "value": {
             "__record": "Book",
             "attributes": {
-              "id": 9,
+              "id": 2,
               "author_id": null,
               "format": null,
               "format_record_id": null,
@@ -1443,9 +1429,9 @@
               "published_on": null,
               "boolean_status": null,
               "tags_count": 0,
-              "created_at": "2026-12-02T17:11:23.514696Z",
-              "updated_at": "2026-12-02T17:11:23.514696Z",
-              "updated_on": "2026-12-02"
+              "created_at": "2026-12-05T16:00:32.865735Z",
+              "updated_at": "2026-12-05T16:00:32.865735Z",
+              "updated_on": "2026-12-05"
             }
           },
           "inner": [
@@ -1477,9 +1463,9 @@
               "name": "Book Create",
               "binds": [
                 "my book",
-                "2026-12-02 17:11:23.513324",
-                "2026-12-02 17:11:23.513324",
-                "2026-12-02"
+                "2026-12-05 16:00:32.862616",
+                "2026-12-05 16:00:32.862616",
+                "2026-12-05"
               ]
             },
             {
@@ -1495,9 +1481,9 @@
               "name": "Book Create",
               "binds": [
                 "my other book",
-                "2026-12-02 17:11:23.514696",
-                "2026-12-02 17:11:23.514696",
-                "2026-12-02"
+                "2026-12-05 16:00:32.865735",
+                "2026-12-05 16:00:32.865735",
+                "2026-12-05"
               ]
             },
             {
