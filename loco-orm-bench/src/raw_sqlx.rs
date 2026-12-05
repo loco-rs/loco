@@ -1,0 +1,196 @@
+//! The floor: hand-written SQL, `sqlx::FromRow`, one pool. Same statements an ORM has to send
+//! (`INSERT .. RETURNING *`, `UPDATE .. RETURNING *`, one `IN` query for the eager load) and the
+//! same result shapes, with nothing in between.
+
+use std::collections::HashMap;
+
+use crate::common::{Backend, Target, POSTS_PER_USER, SEEDED_POSTS, USERS};
+use crate::timed;
+
+#[derive(Clone, Debug)]
+#[allow(dead_code)]
+struct User {
+    id: i64,
+    name: String,
+    email: String,
+}
+
+#[derive(Clone, Debug)]
+#[allow(dead_code)]
+struct Post {
+    id: i64,
+    user_id: i64,
+    title: String,
+    body: Option<String>,
+    votes: i32,
+}
+
+/// `FromRow` by hand, decoding by column position: what the floor costs when nothing looks up a
+/// column by name. (`#[derive(FromRow)]` decodes by name, which is measurably slower.)
+macro_rules! from_row {
+    ($row:ty) => {
+        impl<'r> sqlx::FromRow<'r, $row> for User {
+            fn from_row(row: &'r $row) -> Result<Self, sqlx::Error> {
+                use sqlx::Row as _;
+                Ok(User {
+                    id: row.try_get(0)?,
+                    name: row.try_get(1)?,
+                    email: row.try_get(2)?,
+                })
+            }
+        }
+        impl<'r> sqlx::FromRow<'r, $row> for Post {
+            fn from_row(row: &'r $row) -> Result<Self, sqlx::Error> {
+                use sqlx::Row as _;
+                Ok(Post {
+                    id: row.try_get(0)?,
+                    user_id: row.try_get(1)?,
+                    title: row.try_get(2)?,
+                    body: row.try_get(3)?,
+                    votes: row.try_get(4)?,
+                })
+            }
+        }
+    };
+}
+from_row!(sqlx::sqlite::SqliteRow);
+from_row!(sqlx::postgres::PgRow);
+
+/// The two dialects differ only in placeholders and in how the `IN` list is bound; the macro
+/// stamps the same benchmark body out for each pool type.
+macro_rules! contender {
+    ($name:ident, $pool:ty, $connect:ident, $find:literal, $insert:literal, $update:literal, $in_list:ident) => {
+        pub struct $name {
+            pool: $pool,
+            n: u64,
+        }
+
+        impl $name {
+            async fn connect(t: &Target) -> Result<Self, String> {
+                Ok($name { pool: $connect(t).await.map_err(|e| e.to_string())?, n: 0 })
+            }
+
+            async fn pass(&mut self, op: usize, iters: usize) -> Result<f64, String> {
+                let e = |e: sqlx::Error| e.to_string();
+                let pool = &self.pool;
+                let sink = USERS as i64 + 1;
+                Ok(match op {
+                    0 => timed!(iters, |i| {
+                        let id = (i % SEEDED_POSTS as usize) as i64 + 1;
+                        let post: Post = sqlx::query_as($find).bind(id).fetch_one(pool).await.map_err(e)?;
+                        assert_eq!(post.id, id);
+                        std::hint::black_box(post)
+                    }),
+                    1 => timed!(iters, |_i| {
+                        let posts: Vec<Post> = sqlx::query_as("SELECT id, user_id, title, body, votes FROM bench_posts ORDER BY id LIMIT 100")
+                            .fetch_all(pool)
+                            .await
+                            .map_err(e)?;
+                        assert_eq!(posts.len(), 100);
+                        assert_eq!(posts[0].id, 1);
+                        std::hint::black_box(posts)
+                    }),
+                    2 => timed!(iters, |i| {
+                        let post: Post = sqlx::query_as($insert).bind(sink).bind(format!("new {i}")).fetch_one(pool).await.map_err(e)?;
+                        assert!(post.id > SEEDED_POSTS);
+                        std::hint::black_box(post)
+                    }),
+                    3 => timed!(iters, |_i| {
+                        self.n += 1;
+                        let title = format!("t{}", self.n);
+                        let post: Post = sqlx::query_as($update).bind(&title).bind(1_i64).fetch_one(pool).await.map_err(e)?;
+                        assert_eq!(post.title, title);
+                        std::hint::black_box(post)
+                    }),
+                    _ => timed!(iters, |_i| {
+                        let users: Vec<User> = sqlx::query_as("SELECT id, name, email FROM bench_users ORDER BY id LIMIT 100")
+                            .fetch_all(pool)
+                            .await
+                            .map_err(e)?;
+                        let ids: Vec<i64> = users.iter().map(|u| u.id).collect();
+                        let posts: Vec<Post> = $in_list(pool, &ids).await.map_err(e)?;
+                        let mut by_user: HashMap<i64, Vec<Post>> = HashMap::new();
+                        for post in posts {
+                            by_user.entry(post.user_id).or_default().push(post);
+                        }
+                        let loaded: Vec<(User, Vec<Post>)> = users
+                            .into_iter()
+                            .map(|u| {
+                                let p = by_user.remove(&u.id).unwrap_or_default();
+                                (u, p)
+                            })
+                            .collect();
+                        assert_eq!(loaded.len(), USERS);
+                        assert_eq!(loaded.iter().map(|(_, p)| p.len()).sum::<usize>(), USERS * POSTS_PER_USER);
+                        std::hint::black_box(loaded)
+                    }),
+                })
+            }
+        }
+    };
+}
+
+async fn sqlite_pool(t: &Target) -> Result<sqlx::SqlitePool, sqlx::Error> {
+    sqlx::SqlitePool::connect(&t.url).await
+}
+
+async fn postgres_pool(t: &Target) -> Result<sqlx::PgPool, sqlx::Error> {
+    sqlx::PgPool::connect(&t.url).await
+}
+
+async fn sqlite_in(pool: &sqlx::SqlitePool, ids: &[i64]) -> Result<Vec<Post>, sqlx::Error> {
+    let marks = vec!["?"; ids.len()].join(",");
+    let sql = format!("SELECT id, user_id, title, body, votes FROM bench_posts WHERE user_id IN ({marks}) ORDER BY id");
+    let mut q = sqlx::query_as(sqlx::AssertSqlSafe(sql));
+    for id in ids {
+        q = q.bind(*id);
+    }
+    q.fetch_all(pool).await
+}
+
+async fn postgres_in(pool: &sqlx::PgPool, ids: &[i64]) -> Result<Vec<Post>, sqlx::Error> {
+    sqlx::query_as("SELECT id, user_id, title, body, votes FROM bench_posts WHERE user_id = ANY($1) ORDER BY id")
+        .bind(ids)
+        .fetch_all(pool)
+        .await
+}
+
+contender!(
+    SqliteBench,
+    sqlx::SqlitePool,
+    sqlite_pool,
+    "SELECT id, user_id, title, body, votes FROM bench_posts WHERE id = ?1",
+    "INSERT INTO bench_posts (user_id, title) VALUES (?1, ?2) RETURNING id, user_id, title, body, votes",
+    "UPDATE bench_posts SET title = ?1 WHERE id = ?2 RETURNING id, user_id, title, body, votes",
+    sqlite_in
+);
+contender!(
+    PostgresBench,
+    sqlx::PgPool,
+    postgres_pool,
+    "SELECT id, user_id, title, body, votes FROM bench_posts WHERE id = $1",
+    "INSERT INTO bench_posts (user_id, title) VALUES ($1, $2) RETURNING id, user_id, title, body, votes",
+    "UPDATE bench_posts SET title = $1 WHERE id = $2 RETURNING id, user_id, title, body, votes",
+    postgres_in
+);
+
+pub enum Bench {
+    Sqlite(SqliteBench),
+    Postgres(PostgresBench),
+}
+
+impl Bench {
+    pub async fn connect(t: &Target) -> Result<Self, String> {
+        Ok(match t.backend {
+            Backend::Sqlite => Bench::Sqlite(SqliteBench::connect(t).await?),
+            Backend::Postgres => Bench::Postgres(PostgresBench::connect(t).await?),
+        })
+    }
+
+    pub async fn pass(&mut self, op: usize, iters: usize) -> Result<f64, String> {
+        match self {
+            Bench::Sqlite(b) => b.pass(op, iters).await,
+            Bench::Postgres(b) => b.pass(op, iters).await,
+        }
+    }
+}

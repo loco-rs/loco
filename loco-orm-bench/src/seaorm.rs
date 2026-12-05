@@ -1,0 +1,151 @@
+//! Sea-ORM (the version in the Loco workspace): `find_by_id`, `order_by_asc().limit()`,
+//! `ActiveModel::insert`, `ActiveModel::update`, and `load_many` for the eager load.
+
+use sea_orm::entity::prelude::*;
+use sea_orm::{
+    ActiveValue::Set, Database, DatabaseConnection, IntoActiveModel, LoaderTrait, QueryOrder,
+    QuerySelect,
+};
+
+use crate::common::{Target, POSTS_PER_USER, SEEDED_POSTS, USERS};
+use crate::timed;
+
+mod user {
+    use sea_orm::entity::prelude::*;
+
+    #[derive(Clone, Debug, PartialEq, DeriveEntityModel)]
+    #[sea_orm(table_name = "bench_users")]
+    pub struct Model {
+        #[sea_orm(primary_key)]
+        pub id: i64,
+        pub name: String,
+        pub email: String,
+    }
+
+    #[derive(Copy, Clone, Debug, EnumIter, DeriveRelation)]
+    pub enum Relation {
+        #[sea_orm(has_many = "super::post::Entity")]
+        Posts,
+    }
+
+    impl Related<super::post::Entity> for Entity {
+        fn to() -> RelationDef {
+            Relation::Posts.def()
+        }
+    }
+
+    impl ActiveModelBehavior for ActiveModel {}
+}
+
+mod post {
+    use sea_orm::entity::prelude::*;
+
+    #[derive(Clone, Debug, PartialEq, DeriveEntityModel)]
+    #[sea_orm(table_name = "bench_posts")]
+    pub struct Model {
+        #[sea_orm(primary_key)]
+        pub id: i64,
+        pub user_id: i64,
+        pub title: String,
+        pub body: Option<String>,
+        pub votes: i32,
+    }
+
+    #[derive(Copy, Clone, Debug, EnumIter, DeriveRelation)]
+    pub enum Relation {
+        #[sea_orm(
+            belongs_to = "super::user::Entity",
+            from = "Column::UserId",
+            to = "super::user::Column::Id"
+        )]
+        User,
+    }
+
+    impl Related<super::user::Entity> for Entity {
+        fn to() -> RelationDef {
+            Relation::User.def()
+        }
+    }
+
+    impl ActiveModelBehavior for ActiveModel {}
+}
+
+pub struct Bench {
+    db: DatabaseConnection,
+    post: post::Model,
+    n: u64,
+}
+
+impl Bench {
+    pub async fn connect(t: &Target) -> Result<Self, String> {
+        let db = Database::connect(&t.url).await.map_err(|e| e.to_string())?;
+        let post = post::Entity::find_by_id(1)
+            .one(&db)
+            .await
+            .map_err(|e| e.to_string())?
+            .ok_or("row 1 missing")?;
+        Ok(Bench { db, post, n: 0 })
+    }
+
+    pub async fn pass(&mut self, op: usize, iters: usize) -> Result<f64, String> {
+        let e = |e: DbErr| e.to_string();
+        let db = &self.db;
+        let sink = USERS as i64 + 1;
+        Ok(match op {
+            0 => timed!(iters, |i| {
+                let id = (i % SEEDED_POSTS as usize) as i64 + 1;
+                let post = post::Entity::find_by_id(id)
+                    .one(db)
+                    .await
+                    .map_err(e)?
+                    .ok_or("b1: row missing")?;
+                assert_eq!(post.id, id);
+                std::hint::black_box(post)
+            }),
+            1 => timed!(iters, |_i| {
+                let posts = post::Entity::find()
+                    .order_by_asc(post::Column::Id)
+                    .limit(100)
+                    .all(db)
+                    .await
+                    .map_err(e)?;
+                assert_eq!(posts.len(), 100);
+                assert_eq!(posts[0].id, 1);
+                std::hint::black_box(posts)
+            }),
+            2 => timed!(iters, |i| {
+                let new = post::ActiveModel {
+                    user_id: Set(sink),
+                    title: Set(format!("new {i}")),
+                    ..Default::default()
+                };
+                let post = new.insert(db).await.map_err(e)?;
+                assert!(post.id > SEEDED_POSTS);
+                std::hint::black_box(post)
+            }),
+            3 => timed!(iters, |_i| {
+                self.n += 1;
+                let title = format!("t{}", self.n);
+                let mut am = self.post.clone().into_active_model();
+                am.title = Set(title.clone());
+                self.post = am.update(db).await.map_err(e)?;
+                assert_eq!(self.post.title, title);
+            }),
+            _ => timed!(iters, |_i| {
+                let users = user::Entity::find()
+                    .order_by_asc(user::Column::Id)
+                    .limit(USERS as u64)
+                    .all(db)
+                    .await
+                    .map_err(e)?;
+                let posts = users.load_many(post::Entity, db).await.map_err(e)?;
+                assert_eq!(users.len(), USERS);
+                assert_eq!(
+                    posts.iter().map(Vec::len).sum::<usize>(),
+                    USERS * POSTS_PER_USER
+                );
+                std::hint::black_box((users, posts))
+            }),
+        })
+    }
+}

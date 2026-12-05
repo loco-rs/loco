@@ -269,6 +269,45 @@ module Oracle
   end
 end
 
+# Postgres sequences are not rolled back with the test transaction, so the id a
+# freshly created row gets depends on which tests ran before. The Rust harness
+# starts every test from fresh fixtures with each fixture table's sequence at
+# MAX(id)+1 (loco-orm-conformance/src/db.rs, Cx::tx). Rewind every integer-id
+# sequence the same way after Rails has loaded the fixtures (D139).
+module Oracle
+  module SequenceReset
+    def before_setup
+      super
+      Oracle.reset_sequences
+    end
+  end
+
+  class << self
+    def reset_sequences
+      Thread.current[:oracle_quiet] = true
+      ActiveRecord::Base.with_connection { |conn| reset_sequences_on(conn) }
+    ensure
+      Thread.current[:oracle_quiet] = false
+    end
+
+    def reset_sequences_on(conn)
+      return unless conn.adapter_name == "PostgreSQL"
+      conn.select_rows(<<~SQL).each do |(t)|
+        SELECT c.relname FROM pg_class c JOIN pg_attribute a ON a.attrelid = c.oid
+        WHERE c.relkind IN ('r', 'p') AND c.relnamespace = current_schema()::regnamespace
+          AND a.attname = 'id' AND a.attnum > 0 AND NOT a.attisdropped
+          AND a.atttypid IN ('int2'::regtype, 'int4'::regtype, 'int8'::regtype)
+        ORDER BY c.relname
+      SQL
+        q = conn.quote_table_name(t)
+        conn.execute("SELECT setval(pg_get_serial_sequence(#{conn.quote(q)}, 'id'), " \
+                     "(SELECT COALESCE(MAX(\"id\"), 0) + 1 FROM #{q}), false)")
+      end
+    end
+  end
+end
+ActiveSupport::TestCase.prepend(Oracle::SequenceReset)
+
 ActiveSupport::Notifications.subscribe("sql.active_record") do |*, payload|
   Oracle.on_sql(payload)
 end

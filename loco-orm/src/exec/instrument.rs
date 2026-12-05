@@ -4,16 +4,66 @@
 use std::sync::{Arc, RwLock};
 use std::time::{Duration, Instant};
 
-use crate::ast::Statement;
+use crate::ast::{AssociationUse, Statement};
 use crate::error::{Dialect, Error, Result};
 use crate::types::Value;
 
 type Hook = Arc<dyn Fn(&StatementEvent<'_>) + Send + Sync>;
 
+type TxHook = Arc<dyn Fn(&TransactionEvent) + Send + Sync>;
+type DepHook = Arc<dyn Fn(&AssociationUse, &str) + Send + Sync>;
+
+/// What happens when a `deprecated` association is used (Rails
+/// `ActiveRecord.deprecated_associations_options[:mode]`).
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum DeprecationMode {
+    /// Hand the message to the hooks of `Db::on_deprecated_association`, or print it
+    /// to standard error when there are none.
+    #[default]
+    Warn,
+    /// The statement or load that uses the association fails with
+    /// `Error::DeprecatedAssociation`.
+    Raise,
+    /// Hand the typed use to the hooks of `Db::on_deprecated_association` only.
+    Notify,
+}
+
+/// `deprecated_associations_options`: the mode, and whether a report carries the call
+/// site (`backtrace`; kept for the API, see D131).
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct DeprecatedAssociations {
+    /// What a use does.
+    pub mode: DeprecationMode,
+    /// Rails' `backtrace` flag.
+    pub backtrace: bool,
+}
+
+impl DeprecatedAssociations {
+    /// The default (`Warn`, no backtrace) with `mode`.
+    #[must_use]
+    pub fn mode(mode: DeprecationMode) -> Self {
+        Self {
+            mode,
+            ..Self::default()
+        }
+    }
+
+    /// Set the backtrace flag.
+    #[must_use]
+    pub const fn backtrace(mut self, on: bool) -> Self {
+        self.backtrace = on;
+        self
+    }
+}
+
+
 /// The hooks of one `Db`, shared by every executor it hands out.
 #[derive(Default)]
 pub struct Hooks {
     list: RwLock<Vec<Hook>>,
+    tx_list: RwLock<Vec<TxHook>>,
+    dep_list: RwLock<Vec<DepHook>>,
+    dep_config: RwLock<DeprecatedAssociations>,
 }
 
 impl Hooks {
@@ -21,6 +71,76 @@ impl Hooks {
         match self.list.write() {
             Ok(mut list) => list.push(hook),
             Err(poisoned) => poisoned.into_inner().push(hook),
+        }
+    }
+
+    pub fn add_transaction(&self, hook: TxHook) {
+        match self.tx_list.write() {
+            Ok(mut list) => list.push(hook),
+            Err(poisoned) => poisoned.into_inner().push(hook),
+        }
+    }
+
+    pub fn has_transaction_hooks(&self) -> bool {
+        match self.tx_list.read() {
+            Ok(list) => !list.is_empty(),
+            Err(poisoned) => !poisoned.into_inner().is_empty(),
+        }
+    }
+
+    pub fn add_deprecation(&self, hook: DepHook) {
+        match self.dep_list.write() {
+            Ok(mut list) => list.push(hook),
+            Err(poisoned) => poisoned.into_inner().push(hook),
+        }
+    }
+
+    pub fn deprecation_config(&self) -> DeprecatedAssociations {
+        match self.dep_config.read() {
+            Ok(c) => *c,
+            Err(poisoned) => *poisoned.into_inner(),
+        }
+    }
+
+    pub fn set_deprecation_config(&self, config: DeprecatedAssociations) {
+        match self.dep_config.write() {
+            Ok(mut c) => *c = config,
+            Err(poisoned) => *poisoned.into_inner() = config,
+        }
+    }
+
+    /// Report the deprecated associations a statement or load used.
+    pub fn report(&self, uses: &[AssociationUse]) -> Result<()> {
+        if uses.is_empty() {
+            return Ok(());
+        }
+        let mode = self.deprecation_config().mode;
+        let hooks = match self.dep_list.read() {
+            Ok(list) => list.clone(),
+            Err(poisoned) => poisoned.into_inner().clone(),
+        };
+        for used in uses {
+            let message = used.message();
+            match mode {
+                DeprecationMode::Raise => return Err(Error::DeprecatedAssociation(*used)),
+                DeprecationMode::Warn if hooks.is_empty() => tracing::warn!(target: "loco_orm::deprecation", "{message}"),
+                DeprecationMode::Warn | DeprecationMode::Notify => {
+                    for hook in &hooks {
+                        hook(used, &message);
+                    }
+                }
+            }
+        }
+        Ok(())
+    }
+
+    fn emit_transaction(&self, event: &TransactionEvent) {
+        let hooks = match self.tx_list.read() {
+            Ok(list) => list.clone(),
+            Err(poisoned) => poisoned.into_inner().clone(),
+        };
+        for hook in hooks {
+            hook(event);
         }
     }
 
@@ -239,5 +359,249 @@ impl StatementEvent<'_> {
         ["BEGIN", "COMMIT", "ROLLBACK", "SAVEPOINT", "RELEASE", "END"]
             .iter()
             .any(|k| first.eq_ignore_ascii_case(k))
+    }
+}
+
+/// Whether a transaction event is a real transaction or a savepoint.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum TransactionKind {
+    /// The `BEGIN` .. `COMMIT` transaction.
+    Real,
+    /// A `SAVEPOINT` inside it.
+    Savepoint,
+}
+
+/// How a transaction ended (Rails' `transaction.active_record` `:outcome`).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum TransactionOutcome {
+    /// It committed (a savepoint was released).
+    Commit,
+    /// It rolled back.
+    Rollback,
+    /// A nested block that restarts its parent rolled back: the parent's work so far
+    /// was undone and the parent continues as a new event.
+    Restart,
+    /// The end could not be completed (the `COMMIT` or `ROLLBACK` failed, or the
+    /// handle was dropped half way).
+    Incomplete,
+}
+
+/// A typed transaction event (SPEC §7.8), delivered to the hooks of
+/// `Db::on_transaction`. A transaction is reported once it is *materialized*: when
+/// the first statement runs inside it (or inside a block nested in it). A block that
+/// sent nothing is never reported, as in Rails' lazy transactions.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum TransactionEvent {
+    /// The transaction materialized (Rails `start_transaction.active_record`).
+    Started {
+        /// Identifies the transaction within its `Db`; a [`Started`](Self::Started)
+        /// and the [`Finished`](Self::Finished) that ends it carry the same id.
+        id: u64,
+        /// Real transaction or savepoint.
+        kind: TransactionKind,
+    },
+    /// The transaction ended (Rails `transaction.active_record`). It is delivered
+    /// before the transaction's `after_commit` / `after_rollback` callbacks run.
+    Finished {
+        /// See [`Started`](Self::Started).
+        id: u64,
+        /// Real transaction or savepoint.
+        kind: TransactionKind,
+        /// How it ended.
+        outcome: TransactionOutcome,
+    },
+}
+
+#[derive(Debug)]
+struct Frame {
+    id: u64,
+    kind: TransactionKind,
+    /// A nested block opened while its parent had written nothing: it shares the
+    /// parent's event instead of having its own.
+    restart_of: Option<usize>,
+    materialized: bool,
+    dirty: bool,
+}
+
+#[derive(Debug, Default)]
+struct Frames {
+    stack: Vec<Frame>,
+    next: u64,
+}
+
+/// The event-level view of one open transaction: which blocks are materialized.
+///
+/// Tracking exists only when an `on_transaction` hook was registered as the transaction began;
+/// without one, a statement costs nothing here.
+pub struct TxEvents {
+    track: Option<Tracked>,
+}
+
+struct Tracked {
+    hooks: Arc<Hooks>,
+    frames: std::sync::Mutex<Frames>,
+}
+
+fn first_word(sql: &str) -> &str {
+    sql.split_whitespace().next().unwrap_or("")
+}
+
+fn is_one_of(word: &str, names: &[&str]) -> bool {
+    names.iter().any(|name| word.eq_ignore_ascii_case(name))
+}
+
+impl TxEvents {
+    /// The real transaction (frame 0).
+    pub fn new(hooks: Arc<Hooks>) -> Self {
+        if !hooks.has_transaction_hooks() {
+            return Self { track: None };
+        }
+        let frames = Frames {
+            stack: vec![Frame {
+                id: 0,
+                kind: TransactionKind::Real,
+                restart_of: None,
+                materialized: false,
+                dirty: false,
+            }],
+            next: 1,
+        };
+        Self {
+            track: Some(Tracked {
+                hooks,
+                frames: std::sync::Mutex::new(frames),
+            }),
+        }
+    }
+
+    fn with<R: Default>(&self, f: impl FnOnce(&mut Frames, &mut Vec<TransactionEvent>) -> R) -> R {
+        let Some(track) = &self.track else {
+            return R::default();
+        };
+        let mut out = Vec::new();
+        let result = {
+            let mut guard = match track.frames.lock() {
+                Ok(g) => g,
+                Err(p) => p.into_inner(),
+            };
+            f(&mut guard, &mut out)
+        };
+        for event in out {
+            track.hooks.emit_transaction(&event);
+        }
+        result
+    }
+
+    /// A statement is about to run: materialize every open block, and note a write.
+    pub fn statement(&self, sql: &str) {
+        if self.track.is_none() {
+            return;
+        }
+        let word = first_word(sql);
+        if is_one_of(word, &["BEGIN", "COMMIT", "ROLLBACK", "SAVEPOINT", "RELEASE", "END", "SET"]) {
+            return;
+        }
+        let write = is_one_of(word, &["INSERT", "UPDATE", "DELETE", "REPLACE"]);
+        self.with(|f, out| {
+            for frame in &mut f.stack {
+                if frame.restart_of.is_none() && !frame.materialized {
+                    frame.materialized = true;
+                    out.push(TransactionEvent::Started {
+                        id: frame.id,
+                        kind: frame.kind,
+                    });
+                }
+            }
+            if write && let Some(top) = f.stack.last_mut() {
+                top.dirty = true;
+            }
+        });
+    }
+
+    /// A savepoint opened. Rails does not create a second one when the block it nests
+    /// in has written nothing yet: the nested block restarts the parent instead.
+    pub fn open_savepoint(&self) -> u64 {
+        self.with(|f, _| {
+            let id = f.next;
+            f.next += 1;
+            let restart_of = match f.stack.last() {
+                Some(parent) if !parent.dirty => Some(f.stack.len() - 1),
+                _ => None,
+            };
+            f.stack.push(Frame {
+                id,
+                kind: TransactionKind::Savepoint,
+                restart_of,
+                materialized: false,
+                dirty: false,
+            });
+            id
+        })
+    }
+
+    /// A block ended. `frame` is its id (`0` for the real transaction).
+    pub fn close(&self, frame: u64, outcome: TransactionOutcome) {
+        self.with(|f, out| {
+            let Some(at) = f.stack.iter().position(|x| x.id == frame) else {
+                return;
+            };
+            // Anything still open above it is abandoned.
+            let mut closing = f.stack.split_off(at);
+            let mine = closing.remove(0);
+            while let Some(inner) = closing.pop() {
+                if inner.restart_of.is_none() && inner.materialized {
+                    out.push(TransactionEvent::Finished {
+                        id: inner.id,
+                        kind: inner.kind,
+                        outcome: TransactionOutcome::Incomplete,
+                    });
+                }
+            }
+            match mine.restart_of {
+                Some(parent) => {
+                    if outcome == TransactionOutcome::Rollback {
+                        if let Some(p) = f.stack.get_mut(parent)
+                            && p.materialized
+                        {
+                            out.push(TransactionEvent::Finished {
+                                id: p.id,
+                                kind: p.kind,
+                                outcome: TransactionOutcome::Restart,
+                            });
+                            out.push(TransactionEvent::Started {
+                                id: p.id,
+                                kind: p.kind,
+                            });
+                        }
+                    } else if mine.dirty
+                        && let Some(p) = f.stack.get_mut(parent)
+                    {
+                        p.dirty = true;
+                    }
+                }
+                None => {
+                    if mine.materialized {
+                        out.push(TransactionEvent::Finished {
+                            id: mine.id,
+                            kind: mine.kind,
+                            outcome,
+                        });
+                    }
+                    if outcome == TransactionOutcome::Commit
+                        && mine.dirty
+                        && let Some(p) = f.stack.last_mut()
+                    {
+                        p.dirty = true;
+                    }
+                }
+            }
+        });
+    }
+}
+
+impl Drop for TxEvents {
+    /// A transaction handle dropped open rolls back.
+    fn drop(&mut self) {
+        self.close(0, TransactionOutcome::Rollback);
     }
 }

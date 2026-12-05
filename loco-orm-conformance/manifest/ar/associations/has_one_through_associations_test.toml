@@ -493,7 +493,8 @@ area = "associations"
 ruby = "test_the_has_one_itself_is_deprecated"
 class = "DeprecatedHasOneThroughAssociationsTest"
 kind = "test"
-status = "deferred(deprecated-associations)"
+status = "port"
+decision = "D131"
 tags = ["t1e:was:na(R16)"]
 
 [[test]]
@@ -503,7 +504,8 @@ area = "associations"
 ruby = "test_the_through_association_is_deprecated"
 class = "DeprecatedHasOneThroughAssociationsTest"
 kind = "test"
-status = "deferred(deprecated-associations)"
+status = "port"
+decision = "D131"
 tags = ["t1e:was:na(R16)"]
 
 [[test]]
@@ -513,7 +515,8 @@ area = "associations"
 ruby = "test_the_source_association_is_deprecated"
 class = "DeprecatedHasOneThroughAssociationsTest"
 kind = "test"
-status = "deferred(deprecated-associations)"
+status = "port"
+decision = "D131"
 tags = ["t1e:was:na(R16)"]
 
 [[test]]
@@ -523,7 +526,8 @@ area = "associations"
 ruby = "test_all_deprecated"
 class = "DeprecatedHasOneThroughAssociationsTest"
 kind = "test"
-status = "deferred(deprecated-associations)"
+status = "port"
+decision = "D131"
 tags = ["t1e:was:na(R16)"]
 
 [[test]]
@@ -533,5 +537,6 @@ area = "associations"
 ruby = "test_deprecated_nested_association"
 class = "DeprecatedHasOneThroughAssociationsTest"
 kind = "test"
-status = "deferred(deprecated-associations)"
+status = "port"
+decision = "D131"
 tags = ["t1e:was:na(R16)"]

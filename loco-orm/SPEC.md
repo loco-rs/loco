@@ -1032,6 +1032,25 @@ a compile error (the stream borrows the transaction mutably).
 Rails `find_each` and `in_batches` are both `batches`; iterate the `Vec` for the
 former.
 
+`in_batches(of)` (D130) is the walk that hands each batch over as a *relation*: a [`Batch`]
+whose `relation()` is `key IN (..)` or the range `key > previous AND key <= last`, so
+`batch.delete_all(db)` or `batch.relation().change()..update_all(db)` is one statement per
+batch. Builder: `start`, `finish`, `order(BatchOrder::Desc)`, `load(bool)`, `use_ranges(bool)`,
+`error_on_ignore(bool)`; terminals: `each`, `all`, `first`, `first_n(n, db)`, `each_record`,
+`update_all(db, |c| c.title("x"))`, `delete_all`, `destroy_all`, `touch_all(time, db)`. An
+unconstrained query batches by range (`SELECT key .. LIMIT 1 OFFSET of-1` finds each end), a
+constrained one by `IN`, as Rails does. Rows already in memory (a Rails `loaded?` relation) are
+sliced with `loaded_batches(rows, of, start, finish, order)`, no statement. The cursor is the
+model's key; a multi-column cursor and composite keys are not provided.
+
+`load_async(db)` (D130) is Rails' `load_async`: it returns a `Loading` that is read with
+`get().await` / `wait().await`, with `is_scheduled()` (`scheduled?`), `is_loaded()`,
+`is_async()`, `reset()`; `count_async` and `exists_async` are `async_count` / `async_exists?`.
+On a pool that can run statements concurrently the query is spawned at once; on a transaction,
+a savepoint, a connection, or a pool of one it runs when first read; `load_now(db)` loads at
+the call (Rails' null executor). The executor is an argument, so there is no ambient connection
+to borrow from the Ruby thread pool.
+
 ### 4.11 CTEs and derived tables
 
 Implemented (D71.7): a `#[model]` whose table does not exist is a CTE shape.
@@ -1924,13 +1943,25 @@ impl ConnectOptions {
     pub fn max_lifetime(self, d: Option<Duration>) -> Self;
     pub fn statement_timeout(self, d: Option<Duration>) -> Self;   // §7.5; default 30 s
     pub fn lock_timeout(self, d: Option<Duration>) -> Self;        // §7.5; default 5 s
-    pub fn statement_cache(self, capacity: usize) -> Self;    // per connection; default 100
+    pub fn statement_cache_capacity(self, n: usize) -> Self;  // per connection, LRU; default 100; 0 = off (D145)
+    pub fn row_buffer_size(self, n: usize) -> Self;           // SQLite: rows a worker thread may run ahead; default 50 (D145)
+    pub fn test_before_acquire(self, on: bool) -> Self;       // ping a pooled connection before handing it out; default false (D145)
+    pub fn copy_threshold(self, rows: Option<usize>) -> Self; // PostgreSQL: plain multi-row INSERT of >= rows goes through COPY; default Some(1000) (D145)
     pub fn search_path(self, schema: impl Into<String>) -> Self;   // PostgreSQL; SQLite: Unsupported at connect
-    pub fn sqlite_wal(self, on: bool) -> Self;                // default true for file databases
+    pub fn journal_mode(self, mode: JournalMode) -> Self;     // SQLite; default Wal for file databases, untouched in memory (D145)
+    pub fn synchronous(self, mode: Synchronous) -> Self;      // SQLite; default Normal for file databases, untouched in memory (D145)
+    pub fn pragma(self, name: impl Into<String>, value: impl Into<String>) -> Self; // SQLite; run last on every connection (D145)
     pub fn clock(self, clock: impl Clock) -> Self;
 }
 pub trait Clock: Send + Sync + 'static { fn now(&self) -> Timestamp; }
 ```
+
+A SQLite file database also gets Rails 8's other pragmas (`mmap_size = 134217728`,
+`journal_size_limit = 67108864`, `cache_size = 2000`); `pragma` overrides any of them.
+A pooled connection idle for over one second is pinged before use (`test_before_acquire(true)` pings every
+acquire). An option of the other dialect is `Error::Unsupported` at connect. WAL is unsafe on
+network filesystems; `-wal`/`-shm` travel with the database file. `db.close()` closes the pool and the replica's. Migrations on PostgreSQL hold a session
+advisory lock (§10.4), so two instances migrating at once serialise.
 
 Set on every new connection, not configurable off: PostgreSQL `TimeZone = 'UTC'`,
 `standard_conforming_strings = on`; SQLite `PRAGMA foreign_keys = ON`,
@@ -2111,6 +2142,16 @@ cannot be encoded is refused before it is sent and not reported. `to_sql_with_bi
 renders without running, and its pair equals what the hook sees for the same query.
 Rails: `ActiveSupport::Notifications` `sql.active_record`, which logs type-cast
 binds; Loco hands typed values to a closure and has no global subscriber.
+
+**Transaction, explain and deprecation events (Z1, D131).** `Db::on_transaction(Fn(&TransactionEvent))`
+reports `Started { id, kind }` when a transaction or savepoint materializes (its first statement) and
+`Finished { id, kind, outcome: Commit | Rollback | Restart | Incomplete }` when it ends, before its
+`after_commit` / `after_rollback` callbacks; a block that sent nothing reports nothing.
+`ExplainRegistry` (`Db::collect_explainable`) keeps the `(sql, binds)` of explainable statements while
+started. `#[has_many(.., deprecated)]` (any relation kind) reports each use as an `AssociationUse` to
+`Db::on_deprecated_association`, or fails it with `Error::DeprecatedAssociation`, per
+`Db::set_deprecated_associations(DeprecatedAssociations { mode: Warn | Raise | Notify, backtrace })`.
+`Query::scoping() -> Scoped` is `relation.scoping { }` as a value: `all()`, `unscoped()`, `scoping(inner)`.
 
 ### 7.9 Query cache (D119)
 
@@ -2722,9 +2763,18 @@ Eloquent (and the Rust framework modelled on it, `research/orm-eval/laravel/REPO
 | `none` | `Post::none()` | |
 | `readonly` | not provided | a model is plain data; nothing to freeze |
 | `lock`, `lock("FOR UPDATE SKIP LOCKED")` / `lockForUpdate`, `sharedLock` | `.for_update()`, `.for_share()`, `.skip_locked()`, `.nowait()` | typed |
-| `find_each`, `find_in_batches`, `in_batches` / `chunk`, `chunkById`, `lazy` | `.batches(n, &db)` | keyset on the key |
+| `find_each`, `find_in_batches`, `in_batches` / `chunk`, `chunkById`, `lazy` | `.batches(n, &db)`, `.find_each(n, &db, ..)`, `.in_batches(n)` | keyset on the key; `in_batches` yields batch relations (D130) |
+| `load_async`, `async_count`, `async_exists?` | `.load_async(&db)`, `.count_async(&db)`, `.exists_async(&db)` -> `Loading`, read with `get().await` / `wait().await` | spawned on a pool that `supports_concurrent_connections()`, else run on first read (D130) |
+| `supports_concurrent_connections?` | `db.supports_concurrent_connections()` | more than one connection, not in-memory SQLite (either spelling) (D130) |
+| `async_query_executor = nil` | `.load_now(&db).await` | loads at the call, `is_scheduled()` false (D130) |
+| `touch_all` | `.in_batches(n).touch_all(time, &db)`, `Changes::touch_all` | one `UPDATE` of the managed `updated_at` columns (D130) |
+| `in_batches` on a loaded relation | `loaded_batches(rows, of, start, finish, order)` | slices a `Vec` in memory, no statement (D130) |
 | — / `cursor` | `.stream(&db)` | |
 | `page`/`per` (kaminari) / `paginate`, `cursorPaginate` | `.paginate(page, per, &db)`, `.keyset(&ks)` | |
+| `relation.scoping { .. }`, `Model.unscoped { .. }`, `current_scope` | `q.scoping()` -> `Scoped`: `.all()`, `.unscoped()`, `.scoping(inner)` | a value you hold, no ambient scope; `unscoped()` also drops the default scope (D131) |
+| `ActiveSupport::Notifications` `transaction.active_record` / `start_transaction.active_record` | `db.on_transaction(\|e\| ..)` -> `TransactionEvent::{Started, Finished}` | typed id, kind and outcome (commit, rollback, restart, incomplete); tracked only if a hook exists at `BEGIN` (D131) |
+| `has_many .., deprecated: true`, `ActiveRecord.deprecated_associations_options` | `#[has_many(.., deprecated)]`, `db.on_deprecated_association(\|use, msg\| ..)`, `db.set_deprecated_associations(..)` | warn (log), raise `Error::DeprecatedAssociation`, or notify; per `Db` (D131) |
+| `sql.active_record` explain subscriber, `collecting_queries_for_explain` | `db.collect_explainable(&registry)`, `ExplainRegistry::{set_collect, queries, reset}` | Rails' ignore rules for `SCHEMA`, `SHOW`, … (D131) |
 | `scope`, `default_scope`, `unscoped` / scopes | functions; `.scope(f)`; `#[model(default_scope = f)]`, `unscoped()`, `unscope(..)` (D109) | |
 | `merge`, `rewhere`, `only`, `and`, `or`, `unscope` | `q.merge(other)`, `q.merge_joined(other_model_query)`, `q.rewhere(cond)`, `q.only([Clause::..])`, `q.and(other)`, `q.or(other)`, `unscope(..)` (D118, D109) | a later equality on a column replaces earlier conditions on it, as Rails' `WhereClause#merge`; `and` / `or` take queries that differ only in their conditions, else `Error::Configuration` |
 | `regroup`, `extending` | not provided | queries are values; build the one you want |
@@ -2732,7 +2782,7 @@ Eloquent (and the Rust framework modelled on it, `research/orm-eval/laravel/REPO
 | `explain` | `.explain(&db)` | |
 | `reload` / `refresh`, `fresh` | `post.reload(&db)` | returns a new value |
 | `with` (CTE), `with_recursive` | `#[cte]`, `X::from`, `X::recursive`; `rel.ancestors`, `rel.descendants` | |
-| `annotate`, `optimizer_hints`, `strict_loading` | not provided | no lazy loading to be strict about |
+| `annotate`, `optimizer_hints`, `strict_loading` | not provided | no lazy loading to be strict about: an association is read through the accessor of a record loaded with `with(..)`, which exists only for the relations asked for (D130) |
 
 ### 11.2 Writing
 
