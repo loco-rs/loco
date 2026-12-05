@@ -62,11 +62,11 @@ mod migrator;
 /// `multi_db_migrator_test.rb`: 8 manifest rows, 6 `port`.
 mod multi_db_migrator;
 /// `schema_dumper_test.rb`: 68 manifest rows, 0 `port`.
-mod schema_dumper {}
+mod schema_dumper;
 /// `schema_loading_test.rb`: 4 manifest rows, 0 `port`.
 mod schema_loading {}
 /// `tasks/database_tasks_test.rb`: 89 manifest rows, 0 `port`.
-mod tasks__database_tasks {}
+mod tasks__database_tasks;
 /// Raw catalog reads shared by the ports (foreign-key actions, checks, views).
 mod catx;
 /// `view_test.rb`: 21 manifest rows, 8 `port`.

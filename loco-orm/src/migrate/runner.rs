@@ -56,6 +56,29 @@ pub struct Applied {
     pub elapsed: Duration,
 }
 
+/// `== 20240101 CreatePosts: migrating ===========`, as Rails prints it.
+fn banner(version: i64, name: &str, verb: &str, elapsed: Option<Duration>) -> String {
+    let camel: String = name
+        .split('_')
+        .filter(|w| !w.is_empty())
+        .map(|w| {
+            let mut c = w.chars();
+            c.next()
+                .map(|f| f.to_uppercase().collect::<String>() + c.as_str())
+                .unwrap_or_default()
+        })
+        .collect();
+    let mut text = format!("== {version} {camel}: {verb}");
+    if let Some(e) = elapsed {
+        text.push_str(&format!(" ({:.1}s)", e.as_secs_f64()));
+    }
+    text.push(' ');
+    while text.chars().count() < 79 {
+        text.push('=');
+    }
+    text
+}
+
 /// Progress reported to `on_event` listeners.
 #[derive(Clone, Debug, PartialEq, Eq)]
 #[non_exhaustive]
@@ -90,6 +113,9 @@ pub struct Migrator<'a> {
     migrations: Migrations,
     lock_timeout: Duration,
     listeners: Vec<Listener>,
+    /// Rails' `Migration.verbose`: write the progress lines to `messages`.
+    verbose: bool,
+    messages: Arc<std::sync::Mutex<Vec<String>>>,
 }
 
 impl std::fmt::Debug for Migrator<'_> {
@@ -342,7 +368,38 @@ impl<'a> Migrator<'a> {
             migrations,
             lock_timeout: Duration::from_secs(60),
             listeners: Vec::new(),
+            verbose: false,
+            messages: Arc::new(std::sync::Mutex::new(Vec::new())),
         }
+    }
+
+    /// Write Rails' progress lines (`== 1 Name: migrating ====`, `== 1 Name: migrated
+    /// (0.0s) ====`) to [`messages`](Self::messages) while migrations run. Off by default.
+    #[must_use]
+    pub const fn verbose(mut self, verbose: bool) -> Self {
+        self.verbose = verbose;
+        self
+    }
+
+    /// The progress lines written so far, oldest first; they stay until
+    /// [`take_messages`](Self::take_messages).
+    #[must_use]
+    pub fn messages(&self) -> Vec<String> {
+        self.messages
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .clone()
+    }
+
+    /// The progress lines written so far, which are then forgotten (Rails resets
+    /// `Migration.message_count`).
+    pub fn take_messages(&self) -> Vec<String> {
+        std::mem::take(
+            &mut *self
+                .messages
+                .lock()
+                .unwrap_or_else(std::sync::PoisonError::into_inner),
+        )
     }
 
     /// How long to wait for another runner; then `Error::MigrationLocked`.
@@ -363,6 +420,41 @@ impl<'a> Migrator<'a> {
     }
 
     fn emit(&self, event: &Event) {
+        if self.verbose {
+            let mut log = self
+                .messages
+                .lock()
+                .unwrap_or_else(std::sync::PoisonError::into_inner);
+            match event {
+                Event::MigrationStarted {
+                    version,
+                    name,
+                    direction,
+                } => log.push(banner(
+                    *version,
+                    name,
+                    match direction {
+                        Direction::Up => "migrating",
+                        Direction::Down => "reverting",
+                    },
+                    None,
+                )),
+                Event::MigrationFinished(applied) => {
+                    log.push(banner(
+                        applied.version,
+                        &applied.name,
+                        match applied.direction {
+                            Direction::Up => "migrated",
+                            Direction::Down => "reverted",
+                        },
+                        Some(applied.elapsed),
+                    ));
+                    // The blank line Rails writes after each migration.
+                    log.push(String::new());
+                }
+                _ => {}
+            }
+        }
         for listener in &self.listeners {
             listener(event);
         }

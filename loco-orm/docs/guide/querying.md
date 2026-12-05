@@ -2556,6 +2556,35 @@ let cat: Cat = rex.becomes_as()?;                            // kind = 'Cat' (be
 A discriminator the family does not know is `Error::Decode`, not a panic; `Dog::query()` never
 selects it. The tested version is `guide_sti` in `loco-orm/tests/t2_features.rs`.
 
+## 64. Schema dump and database tasks
+
+`Db::dump_schema` reads the database back as migration source. The same call works on SQLite
+and PostgreSQL, and the text is the same for the same schema, so it can be committed and diffed:
+
+```rust
+let dump = db.dump_schema(&DumpOptions::new().ignore("audit_log")).await?;
+std::fs::write("db/schema.rs", dump.render())?;     // pub fn schema(s: &mut Schema) { s.create_table(..) .. }
+
+let one = db.dump_schema(&DumpOptions::new().only(&["authors"])).await?;   // Rails' dump_table_schema
+let no_fk = DumpOptions::new().without_foreign_keys();
+let versions = db.dump_schema_versions().await?;    // INSERT INTO "schema_migrations" (version) VALUES ..
+```
+
+`DatabaseTasks` is Rails' `db:*` without the environment: what a task would read from `ENV` is an
+argument, and what it would print is returned.
+
+```rust
+let tasks = DatabaseTasks::new("db");
+DatabaseTasks::check_target_version(Some("20240101_01"))?;           // Err for "1__1"
+let outcome = tasks
+    .migrate(&db, &migrations, &MigrateOptions { version: Some("2".into()), verbose: true, ..Default::default() })
+    .await?;                                            // goes down when 2 is below the current version
+print!("{}", outcome.output);                           // == 2 AddIndex: migrating ====
+print!("{}", DatabaseTasks::migrate_status(&db, &migrations).await?);
+DatabaseTasks::create(&DbConfig::primary("sqlite://db/dev.sqlite3?mode=rwc")).await?;
+```
+
+The tested version is `guide_dump` and `tasks` in `loco-orm/tests/x1_features.rs`.
 ## 66. Deprecated associations, scoping blocks and events
 
 `deprecated` on a relation reports every use, in one of three modes per `Db`; `scoping` is a value, not

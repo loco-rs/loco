@@ -19,6 +19,8 @@
 mod blocks;
 mod catalog;
 mod drift;
+mod dump;
+mod tasks;
 mod recorded;
 mod recorder;
 mod runner;
@@ -32,6 +34,13 @@ use crate::error::{Dialect, Error, Result};
 pub use blocks::Reversible;
 pub use catalog::{identifier_limit, index_name};
 pub use drift::{Drift, DriftKind};
+pub use tasks::{
+    CreateReport, DatabaseTasks, DbConfig, MigrateOptions, MigrateOutcome, SchemaFile, SchemaFormat,
+};
+pub use dump::{
+    DumpCheck, DumpColumn, DumpDefault, DumpEnum, DumpExclusion, DumpForeignKey, DumpIndex,
+    DumpOptions, DumpTable, DumpType, DumpUnique, SchemaDump,
+};
 pub use recorded::{
     CheckSpec, ColumnSpec, ColumnType, ForeignKeySpec, IndexSpec, JoinTableSpec, MorphSpec,
     RecordedOp, ReferenceSpec, TableSpec, TimestampsSpec,
@@ -94,6 +103,9 @@ pub trait Change: Send + Sync + 'static {
 struct Entry {
     version: i64,
     name: String,
+    /// A migration that only runs when its scope is asked for (Rails
+    /// `20240101_name.mysql.rb`).
+    scope: Option<String>,
     migration: Arc<dyn Change>,
 }
 
@@ -167,9 +179,53 @@ impl Migrations {
         self.entries.push(Entry {
             version,
             name: name.to_owned(),
+            scope: None,
             migration: Arc::new(migration),
         });
         self
+    }
+
+    /// [`add`](Self::add) for a migration in a scope: `DatabaseTasks::migrate` runs it
+    /// only when that scope is given, and an unscoped run skips it.
+    pub fn add_scoped(
+        mut self,
+        version: i64,
+        name: &str,
+        scope: &str,
+        migration: impl Change,
+    ) -> Self {
+        self.entries.push(Entry {
+            version,
+            name: name.to_owned(),
+            scope: Some(scope.to_owned()),
+            migration: Arc::new(migration),
+        });
+        self
+    }
+
+    /// The migrations of one scope (`None`: the unscoped ones), in the order they were added.
+    #[must_use]
+    pub fn in_scope(&self, scope: Option<&str>) -> Self {
+        Self {
+            entries: self
+                .entries
+                .iter()
+                .filter(|e| e.scope.as_deref() == scope)
+                .cloned()
+                .collect(),
+        }
+    }
+
+    /// `(version, name)` of every migration, in version order.
+    #[must_use]
+    pub fn list(&self) -> Vec<(i64, String)> {
+        let mut all: Vec<(i64, String)> = self
+            .entries
+            .iter()
+            .map(|e| (e.version, e.name.clone()))
+            .collect();
+        all.sort_by_key(|e| e.0);
+        all
     }
 
     /// Number of migrations.
