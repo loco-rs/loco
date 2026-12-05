@@ -19,6 +19,7 @@
 mod blocks;
 mod catalog;
 mod drift;
+mod dump;
 mod recorded;
 mod recorder;
 mod runner;
@@ -32,6 +33,10 @@ use crate::error::{Dialect, Error, Result};
 pub use blocks::Reversible;
 pub use catalog::{identifier_limit, index_name};
 pub use drift::{Drift, DriftKind};
+pub use dump::{
+    DumpCheck, DumpColumn, DumpDefault, DumpEnum, DumpExclusion, DumpForeignKey, DumpIndex,
+    DumpOptions, DumpTable, DumpType, DumpUnique, SchemaDump,
+};
 pub use recorded::{
     CheckSpec, ColumnSpec, ColumnType, ForeignKeySpec, IndexSpec, JoinTableSpec, MorphSpec,
     RecordedOp, ReferenceSpec, TableSpec, TimestampsSpec,

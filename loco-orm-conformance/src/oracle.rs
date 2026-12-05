@@ -931,6 +931,56 @@ pub fn check_in_delta(
     }
 }
 
+/// A text assertion (`assert_match` / `assert_no_match`): Rails' own text is in Rails'
+/// dialect (`t.string "x", default: "y"`), loco-orm's dump is in the migration DSL, so
+/// the port states what the Rails regexp means for loco-orm's text as `pattern` (a
+/// `regex` crate expression). The oracle supplies the polarity and whether Rails'
+/// assertion held: `assert_match` wants the dump to match, `refute_match` wants it not
+/// to. Perturbed, the polarity flips, so a pattern that proves nothing fails.
+///
+/// # Panics
+/// When the recorded assertion is not a match assertion, or the dump disagrees.
+#[track_caller]
+pub fn check_match(key: &str, text: &str, pattern: &str) {
+    let mut guard = lock(&STATE);
+    let st = guard
+        .as_mut()
+        .unwrap_or_else(|| panic!("oracle: no test in progress; create a `Cx` first"));
+    let a = lookup(st, key, false);
+    let kind = a["kind"].as_str().unwrap_or("").to_owned();
+    assert!(
+        matches!(
+            kind.as_str(),
+            "assert_match" | "refute_match" | "assert_equal" | "assert_includes" | "refute_includes" | "assert"
+        ),
+        "oracle: `{}`: {key} is a {kind} in Rails, not a text assertion",
+        st.id
+    );
+    if a["passed"] == Value::Bool(false) || a["opaque"] == Value::Bool(true) {
+        return skip(st, key, "the Rails assertion itself failed");
+    }
+    let re = regex::RegexBuilder::new(pattern)
+        .multi_line(true)
+        .build()
+        .unwrap_or_else(|e| panic!("oracle: bad pattern {pattern:?}: {e}"));
+    let mut want = !kind.starts_with("refute");
+    if perturb_on() {
+        want = !want;
+    }
+    let got = re.is_match(text);
+    if got == want {
+        st.tally.checks += 1;
+    } else {
+        let id = st.id.clone();
+        drop(guard);
+        panic!(
+            "oracle: match mismatch in `{id}` at {key} ({kind}): Rails recorded a {kind}, \
+             but /{pattern}/ {} the dump:\n{text}",
+            if got { "matches" } else { "does not match" }
+        );
+    }
+}
+
 /// `value` must equal what Rails recorded at `key`.
 ///
 /// # Panics
