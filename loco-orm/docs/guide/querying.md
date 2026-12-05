@@ -2261,3 +2261,31 @@ let every = Note::unscoped().count(db).await?;                     // all rows
 let old = Note::query().unscope(Note::archived).all(db).await?;    // by title, no `archived`
 let free = Note::query().unscope(Clause::Order).all(db).await?;    // live, unordered
 ```
+
+## 55. The query cache
+
+`db.cached(async |db| { .. })` runs a block with a cache over the executor (Rails'
+`Model.cache { }`). A read repeated inside the block is answered from memory and sends no
+statement; any write through the same handle empties the cache first; a transaction block
+that fails empties it too. The cache is the handle the block receives, not a thread or task:
+a statement sent on `db` itself, or on another connection, is invisible to it.
+
+```rust,ignore
+db.cached(async |db| {
+    let first = Note::query().filter(Note::title.eq("a")).all(db).await?;
+    let again = Note::query().filter(Note::title.eq("a")).all(db).await?; // no statement
+    assert_eq!(db.stats(), CacheStats { hits: 1, misses: 1, clears: 0, size: 1 });
+    Note::new().title("b").create(db).await?;                             // empties it
+    Ok::<_, Error>(())
+}).await?;
+```
+
+For a cache that outlives one block (a request, a test) make it with `Cached::new(&db)` (or
+`Cached::with_capacity(&db, n)`; the default keeps 100 statements and drops the least recently
+used) and end it with `cache.finish()`. `cache.uncached(..)` reads past the cache while writes
+still empty it; `cache.uncached_clean(..)` leaves it alone; `cache.cached(..)` inside turns it
+back on. `Query::skip_query_cache()` bypasses the cache for one query and what it preloads. A
+`FOR UPDATE` read is never cached. `cache.stats()` counts hits, misses and clears, and
+`cache.on_hit(|hit| ..)` sees each read that was answered from memory. A multi-statement write
+needs a transaction: `cache.transaction(async |tx| ..)` hands the block a cached view of it.
+

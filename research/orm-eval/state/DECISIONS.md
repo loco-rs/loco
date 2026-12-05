@@ -69,6 +69,7 @@ Numbered decisions with rationale. Seeded from PLAN.md §0 and §0A; every API c
 | D113 | handoff: Rails oracle path is $ORM_EXT/rails-8.1.4.1 (default /home/user/orm-ext); bootstrap.sh clones v8.1.4.1; manifest.py and guide_cov.py read it; coord assets live in research/orm-eval/coord/ |
 
 | D117 | Owner-approved scale-out (2026-12-05): 4 local Sonnet worktree units plus 6 Sonnet cloud sessions on their own machines and branches (coord/remote-common.md), merged by the coordinator; >=70% Sonnet kept. Nested-attributes waits for A2 autosave, Y1 dirty-tracking+create_with takes its slot; D118-D123 reserved for R1 Q2 S2 K1 W2 Y1 | see ## D117 |
+| D119 | Query cache: `Cached` is an explicit executor wrapper (block-scoped, keyed by SQL and binds, cleared by any write through it, `uncached`, `skip_query_cache`, counters and a hit hook); 95 rows triaged. | Rails' `cache { }` without the ambient connection (D61: only the ambient connection stays excluded). |
 | D109 | Unit D1: typed default scope, unscoped and unscope; na(R04) unscope-error rows and na(R08) savepoint rows | see ## D109 |
 
 ## D61 — Absent is a gap, not an exclusion (supersedes D60; reopens D47 and SPEC §11/§12 exclusions)
@@ -758,3 +759,20 @@ Rulings (D61, D66, D87, D93, D94):
 
 ## D117 — Scale-out to cloud sessions
 The 4-CPU coordinator machine saturates at 4 units. The owner approved 6 extra Sonnet cloud sessions, each on its own machine, one unit each, pushing its own branch; the coordinator fetches and merges them as worktree units. Nested attributes builds on autosave (A2, running), so it is queued until A2 merges; dirty tracking + create_with (Y1) takes the slot. Numbers: D118 R1 relation merge, D119 Q2 query cache, D120 S2 schema reflection, D121 K1 association scopes, D122 W2 singular writers, D123 Y1 dirty tracking/create_with. Guide sections 54-59. Next free after this batch: D124.
+
+## D119 — Unit Q2: query cache
+
+Q2 built an explicit query cache (`loco-orm/src/exec/cache.rs`, SPEC §7.9, guide §55) and triaged the 95 `deferred(query-cache)` rows.
+
+Rulings (D61, D66, D87, D93, D94):
+1. The cache is a value, not ambient state: `Cached<'a, E>` wraps one executor and is itself an `Executor` (`Primary`, `InTransaction` and `Transact` when `E` is). `db.cached(async |c| ..)` is the block form, `Cached::new(&db)` the long-lived one, and `finish()` ends the scope (Rails' clear on `cache` exit). Nothing is thread- or task-local.
+2. Key: rendered SQL plus the debug text of the binds. Only `SELECT`, `VALUES` and read-only `WITH` are cached; every other statement through the handle (`INSERT .. RETURNING`, `UPDATE`, DDL, raw `execute`) empties the cache before it is sent. `FOR UPDATE`/`FOR SHARE` reads are never cached and never clear. Failed reads and reads that began before a clear are not stored. LRU capacity 100, as Rails.
+3. `uncached` clears on writes (Rails `dirties: true`), `uncached_clean` does not, `cached` inside it re-enables and clears at its end. A transaction block on a cached executor shares the cache and empties it when the block returns `Err` (rollback).
+4. Observability is typed: `stats()` (hits, misses, clears, size) and `on_hit` with `CacheHit { sql, binds, in_transaction }`. `Executor::__in_transaction` is the hidden flag behind the last field.
+5. `Query::skip_query_cache()` sets `SelectAst::skip_cache`, copied to `Statement::skip_cache`; preloads of such a query run through `exec::Skipping`. `skips_query_cache()` is the reader.
+6. `Row` is now `Arc`-backed so cached rows can be handed out again (`Row: Clone`).
+7. A write sent on the inner executor, or on another connection, is not seen; `clear()` is the remedy. A multi-statement write on `Cached<Db>` is refused at compile time: use `cache.transaction`.
+8. Association `reload` is `cache.clear()` then the read (Rails' `reload` clears the query cache itself); the reload rows are ported that way.
+9. Triage: 74 `port` (53 pass on both dialects without a gap; 21 carry a `known_gap` or an early return: `query-cache-event-payload`, `query-cache-exec-query`, `query-cache-models`, `query-cache-async`, `query-cache-merge`, `batches-api`, `serialized-attribute`, `sqlite-row-lock` on SQLite only), 19 `na(R07)` (middleware, threads, fork, pools, `database.yml` config, not-connected connections) and 2 `na(R09)` (SQL-string and bind mutation). 66 of them are in `query_cache_test.rb`; the rest are `skip_query_cache!` rows of `calculations`, `finder`, `relations`, `relation/mutation`, `relation/merging`, the reload rows of `persistence`, `has_many`, `has_one`, `belongs_to`, `named_scoping`, and six `batches` rows.
+10. Guide section 55; next free decision after this unit: D124 (D120-D123 belong to S2, K1, W2, Y1).
+

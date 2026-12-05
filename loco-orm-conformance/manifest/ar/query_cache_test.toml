@@ -11,8 +11,8 @@ area = "querying"
 ruby = "test_execute_clear_cache"
 class = "QueryCacheTest"
 kind = "def"
-status = "deferred(query-cache)"
-decision = "D61"
+status = "port"
+decision = "D119"
 tags = ["was:na(R13)"]
 
 [[test]]
@@ -22,8 +22,8 @@ area = "querying"
 ruby = "test_exec_query_clear_cache"
 class = "QueryCacheTest"
 kind = "def"
-status = "deferred(query-cache)"
-decision = "D61"
+status = "port"
+decision = "D119"
 tags = ["was:na(R13)"]
 
 [[test]]
@@ -33,8 +33,8 @@ area = "querying"
 ruby = "test_writes_should_always_clear_cache"
 class = "QueryCacheTest"
 kind = "def"
-status = "deferred(query-cache)"
-decision = "D61"
+status = "port"
+decision = "D119"
 tags = ["was:na(R13)"]
 
 [[test]]
@@ -44,8 +44,8 @@ area = "querying"
 ruby = "test_reads_dont_clear_disabled_cache"
 class = "QueryCacheTest"
 kind = "def"
-status = "deferred(query-cache)"
-decision = "D61"
+status = "port"
+decision = "D119"
 tags = ["was:na(R13)"]
 
 [[test]]
@@ -55,8 +55,8 @@ area = "querying"
 ruby = "test_exceptional_middleware_clears_and_disables_cache_on_error"
 class = "QueryCacheTest"
 kind = "def"
-status = "deferred(query-cache)"
-decision = "D61"
+status = "na(R07)"
+decision = "D119"
 tags = ["was:na(R13)"]
 
 [[test]]
@@ -66,8 +66,9 @@ area = "querying"
 ruby = "test_query_cache_is_applied_to_all_connections"
 class = "QueryCacheTest"
 kind = "def"
-status = "deferred(query-cache)"
+status = "na(R07)"
 tags = ["t1f:was:na(R07)"]
+decision = "D119"
 
 [[test]]
 id = "query_cache__test_cache_is_not_applied_when_config_is_false"
@@ -76,8 +77,9 @@ area = "querying"
 ruby = "test_cache_is_not_applied_when_config_is_false"
 class = "QueryCacheTest"
 kind = "def"
-status = "deferred(query-cache)"
+status = "na(R07)"
 tags = ["t1f:was:na(R07)"]
+decision = "D119"
 
 [[test]]
 id = "query_cache__test_cache_is_applied_when_config_is_string"
@@ -86,8 +88,9 @@ area = "querying"
 ruby = "test_cache_is_applied_when_config_is_string"
 class = "QueryCacheTest"
 kind = "def"
-status = "deferred(query-cache)"
+status = "na(R07)"
 tags = ["t1f:was:na(R07)"]
+decision = "D119"
 
 [[test]]
 id = "query_cache__test_cache_is_applied_when_config_is_integer"
@@ -96,8 +99,9 @@ area = "querying"
 ruby = "test_cache_is_applied_when_config_is_integer"
 class = "QueryCacheTest"
 kind = "def"
-status = "deferred(query-cache)"
+status = "na(R07)"
 tags = ["t1f:was:na(R07)"]
+decision = "D119"
 
 [[test]]
 id = "query_cache__test_cache_is_applied_when_config_is_nil"
@@ -106,8 +110,9 @@ area = "querying"
 ruby = "test_cache_is_applied_when_config_is_nil"
 class = "QueryCacheTest"
 kind = "def"
-status = "deferred(query-cache)"
+status = "na(R07)"
 tags = ["t1f:was:na(R07)"]
+decision = "D119"
 
 [[test]]
 id = "query_cache__test_query_cache_with_forked_processes"
@@ -116,8 +121,9 @@ area = "querying"
 ruby = "test_query_cache_with_forked_processes"
 class = "QueryCacheTest"
 kind = "def"
-status = "deferred(query-cache)"
+status = "na(R07)"
 tags = ["t1f:was:na(R07)"]
+decision = "D119"
 
 [[test]]
 id = "query_cache__test_query_cache_across_threads"
@@ -126,8 +132,9 @@ area = "querying"
 ruby = "test_query_cache_across_threads"
 class = "QueryCacheTest"
 kind = "def"
-status = "deferred(query-cache)"
+status = "na(R07)"
 tags = ["t1f:was:na(R07)"]
+decision = "D119"
 
 [[test]]
 id = "query_cache__test_middleware_delegates"
@@ -136,8 +143,8 @@ area = "querying"
 ruby = "test_middleware_delegates"
 class = "QueryCacheTest"
 kind = "def"
-status = "deferred(query-cache)"
-decision = "D61"
+status = "na(R07)"
+decision = "D119"
 tags = ["was:na(R13)"]
 
 [[test]]
@@ -147,8 +154,8 @@ area = "querying"
 ruby = "test_middleware_caches"
 class = "QueryCacheTest"
 kind = "def"
-status = "deferred(query-cache)"
-decision = "D61"
+status = "na(R07)"
+decision = "D119"
 tags = ["was:na(R13)"]
 
 [[test]]
@@ -158,8 +165,8 @@ area = "querying"
 ruby = "test_cache_enabled_during_call"
 class = "QueryCacheTest"
 kind = "def"
-status = "deferred(query-cache)"
-decision = "D61"
+status = "na(R07)"
+decision = "D119"
 tags = ["was:na(R13)"]
 
 [[test]]
@@ -169,8 +176,8 @@ area = "querying"
 ruby = "test_cache_passing_a_relation"
 class = "QueryCacheTest"
 kind = "def"
-status = "deferred(query-cache)"
-decision = "D61"
+status = "port"
+decision = "D119"
 tags = ["was:na(R13)"]
 
 [[test]]
@@ -180,8 +187,8 @@ area = "querying"
 ruby = "test_find_queries"
 class = "QueryCacheTest"
 kind = "def"
-status = "deferred(query-cache)"
-decision = "D61"
+status = "port"
+decision = "D119"
 tags = ["was:na(R13)"]
 
 [[test]]
@@ -191,8 +198,8 @@ area = "querying"
 ruby = "test_find_queries_with_cache"
 class = "QueryCacheTest"
 kind = "def"
-status = "deferred(query-cache)"
-decision = "D61"
+status = "port"
+decision = "D119"
 tags = ["was:na(R13)"]
 
 [[test]]
@@ -202,8 +209,8 @@ area = "querying"
 ruby = "test_find_queries_with_cache_multi_record"
 class = "QueryCacheTest"
 kind = "def"
-status = "deferred(query-cache)"
-decision = "D61"
+status = "port"
+decision = "D119"
 tags = ["was:na(R13)"]
 
 [[test]]
@@ -213,8 +220,8 @@ area = "querying"
 ruby = "test_find_queries_with_multi_cache_blocks"
 class = "QueryCacheTest"
 kind = "def"
-status = "deferred(query-cache)"
-decision = "D61"
+status = "port"
+decision = "D119"
 tags = ["was:na(R13)"]
 
 [[test]]
@@ -224,8 +231,8 @@ area = "querying"
 ruby = "test_count_queries_with_cache"
 class = "QueryCacheTest"
 kind = "def"
-status = "deferred(query-cache)"
-decision = "D61"
+status = "port"
+decision = "D119"
 tags = ["was:na(R13)"]
 
 [[test]]
@@ -235,8 +242,8 @@ area = "querying"
 ruby = "test_exists_queries_with_cache"
 class = "QueryCacheTest"
 kind = "def"
-status = "deferred(query-cache)"
-decision = "D61"
+status = "port"
+decision = "D119"
 tags = ["was:na(R13)"]
 
 [[test]]
@@ -246,8 +253,8 @@ area = "querying"
 ruby = "test_select_all_with_cache"
 class = "QueryCacheTest"
 kind = "def"
-status = "deferred(query-cache)"
-decision = "D61"
+status = "port"
+decision = "D119"
 tags = ["was:na(R13)"]
 
 [[test]]
@@ -257,8 +264,8 @@ area = "querying"
 ruby = "test_select_one_with_cache"
 class = "QueryCacheTest"
 kind = "def"
-status = "deferred(query-cache)"
-decision = "D61"
+status = "port"
+decision = "D119"
 tags = ["was:na(R13)"]
 
 [[test]]
@@ -268,8 +275,8 @@ area = "querying"
 ruby = "test_select_value_with_cache"
 class = "QueryCacheTest"
 kind = "def"
-status = "deferred(query-cache)"
-decision = "D61"
+status = "port"
+decision = "D119"
 tags = ["was:na(R13)"]
 
 [[test]]
@@ -279,8 +286,8 @@ area = "querying"
 ruby = "test_select_values_with_cache"
 class = "QueryCacheTest"
 kind = "def"
-status = "deferred(query-cache)"
-decision = "D61"
+status = "port"
+decision = "D119"
 tags = ["was:na(R13)"]
 
 [[test]]
@@ -290,8 +297,8 @@ area = "querying"
 ruby = "test_select_rows_with_cache"
 class = "QueryCacheTest"
 kind = "def"
-status = "deferred(query-cache)"
-decision = "D61"
+status = "port"
+decision = "D119"
 tags = ["was:na(R13)"]
 
 [[test]]
@@ -301,8 +308,8 @@ area = "querying"
 ruby = "test_query_cache_dups_results_correctly"
 class = "QueryCacheTest"
 kind = "def"
-status = "deferred(query-cache)"
-decision = "D61"
+status = "port"
+decision = "D119"
 tags = ["was:na(R13)"]
 
 [[test]]
@@ -312,8 +319,8 @@ area = "querying"
 ruby = "test_cache_notifications_can_be_overridden"
 class = "QueryCacheTest"
 kind = "def"
-status = "deferred(query-cache)"
-decision = "D61"
+status = "port"
+decision = "D119"
 tags = ["was:na(R13)"]
 
 [[test]]
@@ -323,8 +330,8 @@ area = "querying"
 ruby = "test_cache_does_not_raise_exceptions"
 class = "QueryCacheTest"
 kind = "def"
-status = "deferred(query-cache)"
-decision = "D61"
+status = "port"
+decision = "D119"
 tags = ["was:na(R13)"]
 
 [[test]]
@@ -334,8 +341,8 @@ area = "querying"
 ruby = "test_query_cache_does_not_allow_sql_key_mutation"
 class = "QueryCacheTest"
 kind = "def"
-status = "deferred(query-cache)"
-decision = "D61"
+status = "na(R09)"
+decision = "D119"
 tags = ["was:na(R13)"]
 
 [[test]]
@@ -345,8 +352,8 @@ area = "querying"
 ruby = "test_cache_is_flat"
 class = "QueryCacheTest"
 kind = "def"
-status = "deferred(query-cache)"
-decision = "D61"
+status = "port"
+decision = "D119"
 tags = ["was:na(R13)"]
 
 [[test]]
@@ -356,8 +363,8 @@ area = "querying"
 ruby = "test_cache_does_not_wrap_results_in_arrays"
 class = "QueryCacheTest"
 kind = "def"
-status = "deferred(query-cache)"
-decision = "D61"
+status = "port"
+decision = "D119"
 tags = ["was:na(R13)"]
 
 [[test]]
@@ -367,8 +374,8 @@ area = "querying"
 ruby = "test_cache_is_ignored_for_locked_relations"
 class = "QueryCacheTest"
 kind = "def"
-status = "deferred(query-cache)"
-decision = "D61"
+status = "port"
+decision = "D119"
 tags = ["was:na(R13)"]
 
 [[test]]
@@ -378,8 +385,9 @@ area = "querying"
 ruby = "test_cache_is_available_when_connection_is_connected"
 class = "QueryCacheTest"
 kind = "def"
-status = "deferred(query-cache)"
+status = "port"
 tags = ["t1f:was:na(R07)"]
+decision = "D119"
 
 [[test]]
 id = "query_cache__test_cache_is_available_when_using_a_not_connected_connection"
@@ -388,8 +396,9 @@ area = "querying"
 ruby = "test_cache_is_available_when_using_a_not_connected_connection"
 class = "QueryCacheTest"
 kind = "def"
-status = "deferred(query-cache)"
+status = "na(R07)"
 tags = ["t1f:was:na(R07)"]
+decision = "D119"
 
 [[test]]
 id = "query_cache__test_query_cache_executes_new_queries_within_block"
@@ -398,8 +407,8 @@ area = "querying"
 ruby = "test_query_cache_executes_new_queries_within_block"
 class = "QueryCacheTest"
 kind = "def"
-status = "deferred(query-cache)"
-decision = "D61"
+status = "port"
+decision = "D119"
 tags = ["was:na(R13)"]
 
 [[test]]
@@ -409,8 +418,8 @@ area = "querying"
 ruby = "test_query_cache_doesnt_leak_cached_results_of_rolled_back_queries"
 class = "QueryCacheTest"
 kind = "def"
-status = "deferred(query-cache)"
-decision = "D61"
+status = "port"
+decision = "D119"
 tags = ["was:na(R13)"]
 
 [[test]]
@@ -420,8 +429,8 @@ area = "querying"
 ruby = "test_query_cached_even_when_types_are_reset"
 class = "QueryCacheTest"
 kind = "def"
-status = "deferred(query-cache)"
-decision = "D61"
+status = "port"
+decision = "D119"
 tags = ["was:na(R13)"]
 
 [[test]]
@@ -431,8 +440,9 @@ area = "querying"
 ruby = "test_query_cache_does_not_establish_connection_if_unconnected"
 class = "QueryCacheTest"
 kind = "def"
-status = "deferred(query-cache)"
+status = "na(R07)"
 tags = ["t1f:was:na(R07)"]
+decision = "D119"
 
 [[test]]
 id = "query_cache__test_query_cache_is_enabled_on_connections_established_after_middleware_runs"
@@ -441,8 +451,9 @@ area = "querying"
 ruby = "test_query_cache_is_enabled_on_connections_established_after_middleware_runs"
 class = "QueryCacheTest"
 kind = "def"
-status = "deferred(query-cache)"
+status = "na(R07)"
 tags = ["t1f:was:na(R07)"]
+decision = "D119"
 
 [[test]]
 id = "query_cache__test_query_caching_is_local_to_the_current_thread"
@@ -451,8 +462,9 @@ area = "querying"
 ruby = "test_query_caching_is_local_to_the_current_thread"
 class = "QueryCacheTest"
 kind = "def"
-status = "deferred(query-cache)"
+status = "na(R07)"
 tags = ["t1f:was:na(R07)"]
+decision = "D119"
 
 [[test]]
 id = "query_cache__test_query_cache_is_enabled_on_all_connection_pools"
@@ -461,8 +473,9 @@ area = "querying"
 ruby = "test_query_cache_is_enabled_on_all_connection_pools"
 class = "QueryCacheTest"
 kind = "def"
-status = "deferred(query-cache)"
+status = "na(R07)"
 tags = ["t1f:was:na(R07)"]
+decision = "D119"
 
 [[test]]
 id = "query_cache__test_clear_query_cache_is_called_on_all_connections"
@@ -471,8 +484,9 @@ area = "querying"
 ruby = "test_clear_query_cache_is_called_on_all_connections"
 class = "QueryCacheTest"
 kind = "def"
-status = "deferred(query-cache)"
+status = "na(R07)"
 tags = ["t1f:was:na(R07)"]
+decision = "D119"
 
 [[test]]
 id = "query_cache__test_query_cache_is_enabled_in_threads_with_shared_connection"
@@ -481,8 +495,9 @@ area = "querying"
 ruby = "test_query_cache_is_enabled_in_threads_with_shared_connection"
 class = "QueryCacheTest"
 kind = "test"
-status = "deferred(query-cache)"
+status = "na(R07)"
 tags = ["t1f:was:na(R07)"]
+decision = "D119"
 
 [[test]]
 id = "query_cache__test_query_cache_is_cleared_for_all_thread_when_a_connection_is_shared"
@@ -491,8 +506,9 @@ area = "querying"
 ruby = "test_query_cache_is_cleared_for_all_thread_when_a_connection_is_shared"
 class = "QueryCacheTest"
 kind = "test"
-status = "deferred(query-cache)"
+status = "na(R07)"
 tags = ["t1f:was:na(R07)"]
+decision = "D119"
 
 [[test]]
 id = "query_cache__test_query_cache_uncached_dirties"
@@ -501,8 +517,8 @@ area = "querying"
 ruby = "test_query_cache_uncached_dirties"
 class = "QueryCacheTest"
 kind = "def"
-status = "deferred(query-cache)"
-decision = "D61"
+status = "port"
+decision = "D119"
 tags = ["was:na(R13)"]
 
 [[test]]
@@ -512,8 +528,8 @@ area = "querying"
 ruby = "test_query_cache_connection_uncached_dirties"
 class = "QueryCacheTest"
 kind = "def"
-status = "deferred(query-cache)"
-decision = "D61"
+status = "port"
+decision = "D119"
 tags = ["was:na(R13)"]
 
 [[test]]
@@ -523,8 +539,8 @@ area = "querying"
 ruby = "test_query_cache_uncached_dirties_disabled_with_nested_cache"
 class = "QueryCacheTest"
 kind = "def"
-status = "deferred(query-cache)"
-decision = "D61"
+status = "port"
+decision = "D119"
 tags = ["was:na(R13)"]
 
 [[test]]
@@ -534,8 +550,8 @@ area = "querying"
 ruby = "test_query_cache_handles_mutated_binds"
 class = "QueryCacheMutableParamTest"
 kind = "def"
-status = "deferred(query-cache)"
-decision = "D61"
+status = "na(R09)"
+decision = "D119"
 tags = ["was:na(R13)"]
 
 [[test]]
@@ -545,8 +561,8 @@ area = "querying"
 ruby = "test_query_serialized_active_record"
 class = "QuerySerializedParamTest"
 kind = "def"
-status = "deferred(query-cache)"
-decision = "D61"
+status = "port"
+decision = "D119"
 tags = ["was:na(R13)"]
 
 [[test]]
@@ -556,8 +572,8 @@ area = "querying"
 ruby = "test_query_serialized_string"
 class = "QuerySerializedParamTest"
 kind = "def"
-status = "deferred(query-cache)"
-decision = "D61"
+status = "port"
+decision = "D119"
 tags = ["was:na(R13)"]
 
 [[test]]
@@ -567,8 +583,8 @@ area = "querying"
 ruby = "test_cache_gets_cleared_after_migration"
 class = "QueryCacheExpiryTest"
 kind = "def"
-status = "deferred(query-cache)"
-decision = "D61"
+status = "port"
+decision = "D119"
 tags = ["was:na(R13)"]
 
 [[test]]
@@ -578,8 +594,8 @@ area = "querying"
 ruby = "test_find"
 class = "QueryCacheExpiryTest"
 kind = "def"
-status = "deferred(query-cache)"
-decision = "D61"
+status = "port"
+decision = "D119"
 tags = ["was:na(R13)"]
 
 [[test]]
@@ -589,8 +605,8 @@ area = "querying"
 ruby = "test_enable_disable"
 class = "QueryCacheExpiryTest"
 kind = "def"
-status = "deferred(query-cache)"
-decision = "D61"
+status = "port"
+decision = "D119"
 tags = ["was:na(R13)"]
 
 [[test]]
@@ -600,8 +616,8 @@ area = "querying"
 ruby = "test_update"
 class = "QueryCacheExpiryTest"
 kind = "def"
-status = "deferred(query-cache)"
-decision = "D61"
+status = "port"
+decision = "D119"
 tags = ["was:na(R13)"]
 
 [[test]]
@@ -611,8 +627,8 @@ area = "querying"
 ruby = "test_destroy"
 class = "QueryCacheExpiryTest"
 kind = "def"
-status = "deferred(query-cache)"
-decision = "D61"
+status = "port"
+decision = "D119"
 tags = ["was:na(R13)"]
 
 [[test]]
@@ -622,8 +638,8 @@ area = "querying"
 ruby = "test_insert"
 class = "QueryCacheExpiryTest"
 kind = "def"
-status = "deferred(query-cache)"
-decision = "D61"
+status = "port"
+decision = "D119"
 tags = ["was:na(R13)"]
 
 [[test]]
@@ -633,8 +649,8 @@ area = "querying"
 ruby = "test_insert_all"
 class = "QueryCacheExpiryTest"
 kind = "def"
-status = "deferred(query-cache)"
-decision = "D61"
+status = "port"
+decision = "D119"
 tags = ["was:na(R13)"]
 
 [[test]]
@@ -644,8 +660,8 @@ area = "querying"
 ruby = "test_insert_all_bang"
 class = "QueryCacheExpiryTest"
 kind = "def"
-status = "deferred(query-cache)"
-decision = "D61"
+status = "port"
+decision = "D119"
 tags = ["was:na(R13)"]
 
 [[test]]
@@ -655,8 +671,8 @@ area = "querying"
 ruby = "test_upsert_all"
 class = "QueryCacheExpiryTest"
 kind = "def"
-status = "deferred(query-cache)"
-decision = "D61"
+status = "port"
+decision = "D119"
 tags = ["was:na(R13)"]
 
 [[test]]
@@ -666,8 +682,8 @@ area = "querying"
 ruby = "test_cache_is_expired_by_habtm_update"
 class = "QueryCacheExpiryTest"
 kind = "def"
-status = "deferred(query-cache)"
-decision = "D61"
+status = "port"
+decision = "D119"
 tags = ["was:na(R13)"]
 
 [[test]]
@@ -677,8 +693,8 @@ area = "querying"
 ruby = "test_cache_is_expired_by_habtm_delete"
 class = "QueryCacheExpiryTest"
 kind = "def"
-status = "deferred(query-cache)"
-decision = "D61"
+status = "port"
+decision = "D119"
 tags = ["was:na(R13)"]
 
 [[test]]
@@ -688,8 +704,8 @@ area = "querying"
 ruby = "test_query_cache_lru_eviction"
 class = "QueryCacheExpiryTest"
 kind = "def"
-status = "deferred(query-cache)"
-decision = "D61"
+status = "port"
+decision = "D119"
 tags = ["was:na(R13)"]
 
 [[test]]
@@ -708,8 +724,8 @@ area = "querying"
 ruby = "test_payload_without_open_transaction"
 class = "TransactionInCachedSqlActiveRecordPayloadTest"
 kind = "def"
-status = "deferred(query-cache)"
-decision = "D61"
+status = "port"
+decision = "D119"
 tags = ["was:na(R13)"]
 
 [[test]]
@@ -719,6 +735,6 @@ area = "querying"
 ruby = "test_payload_with_open_transaction"
 class = "TransactionInCachedSqlActiveRecordPayloadTest"
 kind = "def"
-status = "deferred(query-cache)"
-decision = "D61"
+status = "port"
+decision = "D119"
 tags = ["was:na(R13)"]

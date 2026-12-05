@@ -612,8 +612,8 @@ area = "querying"
 ruby = "test_scopes_are_cached_on_associations"
 class = "NamedScopingTest"
 kind = "def"
-status = "deferred(query-cache)"
-decision = "D61"
+status = "port"
+decision = "D119"
 tags = ["was:na(R13)"]
 
 [[test]]
@@ -623,8 +623,8 @@ area = "querying"
 ruby = "test_scopes_with_arguments_are_cached_on_associations"
 class = "NamedScopingTest"
 kind = "def"
-status = "deferred(query-cache)"
-decision = "D61"
+status = "port"
+decision = "D119"
 tags = ["was:na(R13)"]
 
 [[test]]
