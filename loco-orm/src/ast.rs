@@ -416,6 +416,8 @@ pub struct SelectAst {
     /// A construct the builder accepted but cannot express; rendering reports it as
     /// `Error::Unsupported` (e.g. `reverse_order` with no order and no key).
     pub pending: Option<&'static str>,
+    /// The query cache is bypassed for this select (Rails' `skip_query_cache!`).
+    pub skip_cache: bool,
 }
 
 impl SelectAst {
@@ -439,6 +441,7 @@ impl SelectAst {
             ctes: Vec::new(),
             tableless: false,
             pending: None,
+            skip_cache: false,
         }
     }
 
@@ -518,6 +521,7 @@ impl SelectAst {
     /// `SELECT <columns> FROM (self) AS <alias>`.
     pub fn wrapped(self, alias: &'static str, columns: Vec<Node>) -> Self {
         let mut outer = Self::new(alias, columns);
+        outer.skip_cache = self.skip_cache;
         outer.from = Some(Box::new(self));
         outer
     }
@@ -612,4 +616,6 @@ pub struct DeleteAst {
 pub struct Statement {
     pub sql: String,
     pub binds: Vec<Bind>,
+    /// The query cache neither answers nor remembers this read.
+    pub skip_cache: bool,
 }

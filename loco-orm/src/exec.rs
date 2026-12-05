@@ -21,6 +21,8 @@ mod cache;
 mod instrument;
 use instrument::Hooks;
 pub use cache::{CacheStats, Cached, DEFAULT_CAPACITY};
+#[doc(hidden)]
+pub use cache::Skipping;
 pub use instrument::StatementEvent;
 
 type StatementHook = Arc<dyn Fn(&StatementEvent<'_>) + Send + Sync>;
@@ -187,7 +189,12 @@ pub trait Executor: sealed::Sealed + Send + Sync {
         Self: Sized,
         F: AsyncFnOnce(&Cached<'_, Self>) -> T,
     {
-        async move { f(&Cached::new(self)).await }
+        async move {
+            let cache = Cached::new(self);
+            let out = f(&cache).await;
+            cache.clear();
+            out
+        }
     }
 }
 
@@ -549,6 +556,7 @@ impl Db {
     /// Check that the database answers.
     pub async fn ping(&self) -> Result<()> {
         let statement = Statement {
+        skip_cache: false,
             sql: "SELECT 1".to_string(),
             binds: Vec::new(),
         };
@@ -701,6 +709,7 @@ impl Drop for TxOpen {
 
 const fn bare(sql: String) -> Statement {
     Statement {
+        skip_cache: false,
         sql,
         binds: Vec::new(),
     }

@@ -157,6 +157,13 @@ impl<'a, E: Executor> Cached<'a, E> {
         self.enabled
     }
 
+    /// End the scope: forget everything cached (Rails clears the cache when a `cache` block
+    /// ends) and return the final counters, the clear included.
+    pub fn finish(self) -> CacheStats {
+        self.state.clear();
+        self.stats()
+    }
+
     /// Forget everything cached.
     pub fn clear(&self) {
         self.state.clear();
@@ -172,12 +179,18 @@ impl<'a, E: Executor> Cached<'a, E> {
     }
 
     /// Run `f` with reads cached again, over the same cache. Rails' nested `cache { .. }`;
-    /// inside [`uncached`](Self::uncached) it turns caching back on.
+    /// inside [`uncached`](Self::uncached) it turns caching back on and, like Rails, empties
+    /// the cache when it ends. Where caching is already on it changes nothing.
     pub async fn cached<F, T>(&self, f: F) -> T
     where
         F: AsyncFnOnce(&Cached<'a, E>) -> T,
     {
-        f(&self.view(true, true)).await
+        let turned_on = !self.enabled;
+        let out = f(&self.view(true, true)).await;
+        if turned_on {
+            self.state.clear();
+        }
+        out
     }
 
     /// Run `f` with caching off: its reads go to the database and are not remembered.
@@ -285,7 +298,9 @@ impl<E: Executor> Executor for Cached<'_, E> {
                     self.inner.__fetch(statement).await
                 }
                 Kind::Locking => self.inner.__fetch(statement).await,
-                Kind::Read if !self.enabled => self.inner.__fetch(statement).await,
+                Kind::Read if !self.enabled || statement.skip_cache => {
+                    self.inner.__fetch(statement).await
+                }
                 Kind::Read => {
                     let key = key_of(&statement);
                     if let Some(rows) = self.lookup(&key) {
@@ -351,3 +366,29 @@ macro_rules! cached_transact {
 
 cached_transact!(Db => Transaction, Transaction<'_> => Savepoint, Savepoint<'_> => Savepoint);
 
+
+/// Marks every read it runs as one the query cache must not answer or remember. What
+/// `Query::skip_query_cache` hands the relations it loads. Not an API.
+#[doc(hidden)]
+pub struct Skipping<'a, E>(pub &'a E);
+
+impl<E: Executor> sealed::Sealed for Skipping<'_, E> {}
+
+impl<E: Executor> Executor for Skipping<'_, E> {
+    fn dialect(&self) -> Dialect {
+        self.0.dialect()
+    }
+
+    fn now(&self) -> Timestamp {
+        self.0.now()
+    }
+
+    fn __fetch(&self, mut statement: Statement) -> impl Future<Output = Result<Vec<Row>>> + Send {
+        statement.skip_cache = true;
+        self.0.__fetch(statement)
+    }
+
+    fn __execute(&self, statement: Statement) -> impl Future<Output = Result<u64>> + Send {
+        self.0.__execute(statement)
+    }
+}

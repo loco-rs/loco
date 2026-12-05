@@ -468,13 +468,25 @@ impl<M: Model, S, L> Query<M, S, L> {
         }
     }
 
+    /// Do not answer this query, or the relations it loads, from a query cache, and do not
+    /// remember them (Rails' `skip_query_cache!`). Without a cache it changes nothing.
+    pub fn skip_query_cache(mut self) -> Self {
+        self.ast.skip_cache = true;
+        self
+    }
+
     /// The matching rows.
     pub async fn all<E: Executor>(self, db: &E) -> Result<Vec<L::Output>>
     where
         L: LoadSet<M>,
     {
+        let skip = self.ast.skip_cache;
         let models = fetch_models::<M, E>(self.ast, db).await?;
-        let values = self.loads.load(&models, db).await?;
+        let values = if skip {
+            self.loads.load(&models, &crate::exec::Skipping(db)).await?
+        } else {
+            self.loads.load(&models, db).await?
+        };
         Ok(models
             .into_iter()
             .zip(values)

@@ -913,7 +913,11 @@ fn finish(built: (String, sq::Values), dialect: Dialect) -> Result<Statement> {
     for value in values.0 {
         binds.push(value_to_bind(value, dialect)?);
     }
-    Ok(Statement { sql, binds })
+    Ok(Statement {
+        sql,
+        binds,
+        skip_cache: false,
+    })
 }
 
 macro_rules! build {
@@ -928,7 +932,9 @@ macro_rules! build {
 /// Render a `SELECT`.
 pub fn select(ast: &SelectAst, dialect: Dialect) -> Result<Statement> {
     let st = select_statement(ast, dialect)?;
-    build!(st, dialect)
+    let mut statement = build!(st, dialect)?;
+    statement.skip_cache = ast.skip_cache;
+    Ok(statement)
 }
 
 fn returning(columns: &[&'static str]) -> sq::ReturningClause {

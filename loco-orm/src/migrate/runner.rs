@@ -120,6 +120,7 @@ struct Session {
 
 fn stmt(sql: impl Into<String>, binds: Vec<Bind>) -> Statement {
     Statement {
+        skip_cache: false,
         sql: sql.into(),
         binds,
     }

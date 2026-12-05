@@ -30,7 +30,7 @@ mod finder_respond_to {}
 /// `null_relation_test.rb`: 14 manifest rows, 7 `port`.
 mod null_relation {}
 /// `query_cache_test.rb`: 67 manifest rows, 0 `port`.
-mod query_cache {}
+mod query_cache;
 /// `query_logs_test.rb`: 25 manifest rows, 0 `port`.
 mod query_logs {}
 /// `relation_test.rb`: 59 manifest rows, 7 `port`.

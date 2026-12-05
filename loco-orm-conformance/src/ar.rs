@@ -370,6 +370,8 @@ pub mod assoc {
     /// Unit I1: the `inverse_of` models (`src/ar/assoc/i1.rs`).
     pub mod i1;
     pub mod w1;
+    /// Unit Q2: the query-cache models (`src/ar/assoc/q2.rs`).
+    pub mod q2;
     /// Unit D1: the default-scope models (`src/ar/assoc/d1.rs`).
     pub mod d1;
 
