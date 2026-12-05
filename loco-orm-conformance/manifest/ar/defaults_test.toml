@@ -99,9 +99,9 @@ area = "persistence"
 ruby = "test_default_binary_string"
 class = "DefaultBinaryTest"
 kind = "def"
-status = "port"
+status = "deferred(schema-reflection)"
 decision = "D61"
-tags = ["was:na(R10)", "s2:was:deferred(schema-reflection)"]
+tags = ["was:na(R10)"]
 
 [[test]]
 id = "defaults__test_default_varbinary_string_that_looks_like_hex"

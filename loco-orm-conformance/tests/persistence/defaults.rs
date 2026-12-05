@@ -128,14 +128,6 @@ async fn defaults__test_default_texts_containing_single_quotes() {
     check("L137", &default_of(&m, "default_texts", "text_col_with_quotes").await);
 }
 
-#[tokio::test]
-async fn defaults__test_default_binary_string() {
-    // MySQL only: Rails runs it on neither SQLite nor PostgreSQL.
-    if rails_skipped() {
-        return;
-    }
-}
-
 /// `default_binaries` with a `varbinary_col` and a hex-looking one, as Rails creates it
 /// (`default:` on a binary column is printed in hex by the database).
 async fn binaries() -> Mig {
