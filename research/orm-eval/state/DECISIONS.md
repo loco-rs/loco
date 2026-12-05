@@ -67,7 +67,7 @@ Numbered decisions with rationale. Seeded from PLAN.md §0 and §0A; every API c
 | D106 | oracle_lint.py lints the checkout it lives in (was hard-wired to the main checkout); see ## D106 |
 | D110 | inverse_of: declared, compile-checked, fills one-row inverse slots; rows about one shared Ruby object, unsaved builds or in-memory reassignment are na(R17); see ## D110 |
 | D113 | handoff: Rails oracle path is $ORM_EXT/rails-8.1.4.1 (default /home/user/orm-ext); bootstrap.sh clones v8.1.4.1; manifest.py and guide_cov.py read it; coord assets live in research/orm-eval/coord/ |
-| D114 | Unit A2: typed autosave graphs (`Graph`, `Destroy`, relation `autosave`/`validate`); 45 autosave rows ported, 40 re-triaged | see ## D114 |
+| D114 | Unit A2: typed autosave graphs (`Graph`, `Destroy`, relation `autosave`/`validate`); 43 autosave rows ported, 40 re-triaged | see ## D114 |
 
 | D109 | Unit D1: typed default scope, unscoped and unscope; na(R04) unscope-error rows and na(R08) savepoint rows | see ## D109 |
 
@@ -758,7 +758,7 @@ Rulings (D61, D66, D87, D93, D94):
 
 ## D114 — Unit A2: autosave
 
-Built typed autosave (`loco-orm/src/write/graph.rs`, SPEC 5.2.2, guide section 51, `tests/a2_features.rs` on both dialects with statement snapshots). Models: `ar/assoc/a2.rs`. Ported 45 rows of `autosave_association_test` (the has_one, belongs_to and has_many autosave, destroy-on-save, validation and `validate: false` groups); all fail under `ORACLE_PERTURB`.
+Built typed autosave (`loco-orm/src/write/graph.rs`, SPEC 5.2.2, guide section 51, `tests/a2_features.rs` on both dialects with statement snapshots). Models: `ar/assoc/a2.rs`. Ported 43 rows of `autosave_association_test` (the has_one, belongs_to and has_many autosave, destroy-on-save, validation and `validate: false` groups); all fail under `ORACLE_PERTURB`.
 
 Rulings (D61, D93):
 1. The caller builds the graph: `Graph::create(shape)` / `Graph::update(changes)` / `Graph::of(&record)` plus `.has_many/.has_one/.belongs_to(Rel, x)` and `.save(db)`; `x` is a create shape, a nested `Graph` or `Destroy(record)` (Rails `mark_for_destruction`). Only attached records are saved; nothing is loaded. Kind is checked by type (`Owns` + `Card`, new `Parent` marker for `belongs_to`).
