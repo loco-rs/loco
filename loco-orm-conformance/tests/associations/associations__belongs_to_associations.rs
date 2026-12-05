@@ -723,3 +723,72 @@ async fn associations__belongs_to_associations__test_belongs_to_with_inverse_ass
         return;
     }
 }
+
+// ---- unit Y1: tracking a change of the parent (D123) ------------------------------------
+//
+// `node.parent = other` is the foreign key column set on the changeset: `parent_changed?` is
+// `will_save_change_to(Node::parent_id)` and `parent_previously_changed?` is
+// `saved_change_to_attribute(Node::parent_id)` of what the save returned. Assigning an
+// unsaved parent (`Node.new`) has no counterpart (R17), and `parent_changed?` answering
+// `nil` for a record without a parent is not a `bool`; those keys are not checked.
+
+mod tracking {
+    use loco_orm::Id;
+    use loco_orm_conformance::fixtures::nodes::{CHILD_ONE_OF_A, GRANDPARENT};
+    use loco_orm_conformance::models::Node;
+    use loco_orm_conformance::prelude::*;
+
+    const NODES: &[&str] = &["nodes"];
+
+    #[tokio::test]
+    async fn associations__belongs_to_associations__test_tracking_change_from_one_persisted_record_to_another() {
+        let cx = Cx::new(NODES).await;
+        let tx = cx.tx().await;
+        let node = Node::query().filter(Node::id.eq(Id::new(CHILD_ONE_OF_A))).one(&tx).await.unwrap();
+        let change = node.clone().change();
+        check("L1694", &change.will_save_change_to(Node::parent_id));
+        let untouched = node.change().update_saved(&tx).await.unwrap();
+        check("L1695", &untouched.saved_change_to_attribute(Node::parent_id));
+        // `node.parent = nodes(:grandparent)`.
+        let change = (*untouched).clone().change().parent_id(GRANDPARENT as i32);
+        check("L1698", &change.will_save_change_to(Node::parent_id));
+        check("L1699", &untouched.saved_change_to_attribute(Node::parent_id));
+        let saved = change.update_saved(&tx).await.unwrap();
+        check("L1702", &(*saved).clone().change().will_save_change_to(Node::parent_id));
+        check("L1703", &saved.saved_change_to_attribute(Node::parent_id));
+    }
+
+    #[tokio::test]
+    async fn associations__belongs_to_associations__test_tracking_change_from_persisted_record_to_nil() {
+        let cx = Cx::new(NODES).await;
+        let tx = cx.tx().await;
+        let node = Node::query().filter(Node::id.eq(Id::new(CHILD_ONE_OF_A))).one(&tx).await.unwrap();
+        check("L1724", &node.clone().change().will_save_change_to(Node::parent_id));
+        let untouched = node.clone().change().update_saved(&tx).await.unwrap();
+        check("L1725", &untouched.saved_change_to_attribute(Node::parent_id));
+        // `node.parent = nil`.
+        let change = node.change().parent_id(None);
+        check("L1728", &change.will_save_change_to(Node::parent_id));
+        check("L1729", &untouched.saved_change_to_attribute(Node::parent_id));
+        let saved = change.update_saved(&tx).await.unwrap();
+        check("L1733", &saved.saved_change_to_attribute(Node::parent_id));
+    }
+
+    #[tokio::test]
+    async fn associations__belongs_to_associations__test_tracking_change_from_nil_to_persisted_record() {
+        let cx = Cx::new(NODES).await;
+        let tx = cx.tx().await;
+        let node = Node::query().filter(Node::id.eq(Id::new(GRANDPARENT))).one(&tx).await.unwrap();
+        check("L1738", &node.parent_id);
+        let untouched = node.clone().change().update_saved(&tx).await.unwrap();
+        check("L1740", &untouched.saved_change_to_attribute(Node::parent_id));
+        // `node.parent = Node.create!(...)`.
+        let parent = Node::new().name("Great-grandparent").create(&tx).await.unwrap();
+        let change = node.change().parent_id(*parent.id.get() as i32);
+        check("L1743", &change.will_save_change_to(Node::parent_id));
+        check("L1744", &untouched.saved_change_to_attribute(Node::parent_id));
+        let saved = change.update_saved(&tx).await.unwrap();
+        check("L1747", &(*saved).clone().change().will_save_change_to(Node::parent_id));
+        check("L1748", &saved.saved_change_to_attribute(Node::parent_id));
+    }
+}
