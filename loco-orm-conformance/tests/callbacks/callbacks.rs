@@ -270,3 +270,15 @@ async fn callbacks__test_inheritance_of_callbacks() {
     ChildDeveloper::new().create(&tx).await.unwrap();
     check("L473", &PARENT_CALLED.load(Ordering::SeqCst));
 }
+
+/// `dirty_test.rb:922`: `changed?` inside an `around_save` after the `yield`; the chain's
+/// around callback is a before half returning the after half, which sees the stored row and
+/// not the pending changes (`around-callback-dirty`).
+#[tokio::test]
+async fn dirty__test_changed_in_around_callbacks_after_yield_returns_false() {
+    use loco_orm_conformance::oracle::{known_gap, Dialect};
+    if known_gap(Dialect::Sqlite, "around-callback-dirty") || known_gap(Dialect::Postgres, "around-callback-dirty") {
+        return;
+    }
+    unreachable!("known gap: around-callback-dirty");
+}

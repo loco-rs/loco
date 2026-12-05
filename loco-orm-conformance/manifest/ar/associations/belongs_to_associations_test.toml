@@ -662,7 +662,7 @@ area = "associations"
 ruby = "test_belongs_to_counter_after_touch"
 class = "BelongsToAssociationsTest"
 kind = "def"
-status = "deferred(callback-chain)"
+status = "port"
 tags = ["t1e:was:port"]
 
 [[test]]
@@ -1063,7 +1063,7 @@ area = "associations"
 ruby = "test_dependency_should_halt_parent_destruction"
 class = "BelongsToAssociationsTest"
 kind = "def"
-status = "deferred(callback-chain)"
+status = "port"
 tags = ["t1e:was:port"]
 
 [[test]]
@@ -1073,7 +1073,7 @@ area = "associations"
 ruby = "test_dependency_should_halt_parent_destruction_with_cascaded_three_levels"
 class = "BelongsToAssociationsTest"
 kind = "def"
-status = "deferred(callback-chain)"
+status = "port"
 tags = ["t1e:was:port"]
 
 [[test]]

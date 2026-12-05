@@ -363,3 +363,198 @@ impl Hooks for TouchedTopic {
         chain.after_rollback_on(&[Op::Update], |_, _| log("rollback_on_update"));
     }
 }
+
+// ---- autosave with callbacks (autosave_association_test.rb) ----------------------------------
+
+/// Rails' `cancel_save_from_callback = true` is instance state; a chain callback is a function
+/// of the write, so the flag is the value `"cancel"` in the record's `name` / `catchphrase`.
+pub const CANCEL: &str = "cancel";
+
+/// `Pirate`: `has_one :ship` and `has_many :birds` (autosave), `before_save` cancelled by a flag.
+#[model(table = "pirates", hooks)]
+#[has_one(ship: CancelShip, foreign_key = pirate_id, autosave)]
+#[has_many(birds: CancelBird, foreign_key = pirate_id, autosave)]
+pub struct CancelPirate {
+    pub id: Id<CancelPirate>,
+    #[validate(presence)]
+    pub catchphrase: Option<String>,
+}
+crate::ser_model!(CancelPirate);
+
+impl Hooks for CancelPirate {
+    fn callbacks(chain: &mut Chain<Self>) {
+        chain.before_save(|draft| {
+            if draft.get(Self::catchphrase).as_deref() == Some(CANCEL) {
+                return Err(Error::aborted::<Self>(Op::Create));
+            }
+            Ok(())
+        });
+    }
+}
+
+/// `Ship`: `belongs_to :pirate` (autosave).
+#[model(table = "ships", hooks)]
+#[belongs_to(pirate: CancelPirate, foreign_key = pirate_id, autosave)]
+pub struct CancelShip {
+    pub id: Id<CancelShip>,
+    #[validate(presence)]
+    pub name: Option<String>,
+    pub pirate_id: Option<Id<CancelPirate>>,
+}
+crate::ser_model!(CancelShip);
+
+impl Hooks for CancelShip {
+    fn callbacks(chain: &mut Chain<Self>) {
+        chain.before_save(|draft| {
+            if draft.get(Self::name).as_deref() == Some(CANCEL) {
+                return Err(Error::aborted::<Self>(Op::Create));
+            }
+            Ok(())
+        });
+    }
+}
+
+/// `Bird`: `belongs_to :pirate`.
+#[model(table = "birds", hooks)]
+pub struct CancelBird {
+    pub id: Id<CancelBird>,
+    #[validate(presence)]
+    pub name: Option<String>,
+    pub pirate_id: Option<Id<CancelPirate>>,
+}
+crate::ser_model!(CancelBird);
+
+impl Hooks for CancelBird {
+    fn callbacks(chain: &mut Chain<Self>) {
+        chain.before_save(|draft| {
+            if draft.get(Self::name).as_deref() == Some(CANCEL) {
+                return Err(Error::aborted::<Self>(Op::Create));
+            }
+            Ok(())
+        });
+    }
+}
+
+use std::sync::atomic::AtomicU32;
+
+/// `Iris`'s `*_callbacks_counter` readers, in the order of `callbacks_test` lines 318..323.
+pub static IRIS: [AtomicU32; 6] = [
+    AtomicU32::new(0),
+    AtomicU32::new(0),
+    AtomicU32::new(0),
+    AtomicU32::new(0),
+    AtomicU32::new(0),
+    AtomicU32::new(0),
+];
+
+/// Take and reset the six counters: before_validation, before_create, before_save,
+/// after_validation, after_create, after_save.
+pub fn take_iris() -> [u32; 6] {
+    std::array::from_fn(|i| IRIS[i].swap(0, Ordering::SeqCst))
+}
+
+fn bump(i: usize) {
+    IRIS[i].fetch_add(1, Ordering::SeqCst);
+}
+
+/// `Eye`: `has_one :iris` (autosave through nested attributes).
+#[model(table = "eyes")]
+#[has_one(iris: Iris, foreign_key = eye_id, autosave)]
+pub struct Eye {
+    pub id: Id<Eye>,
+}
+crate::ser_model!(Eye);
+
+/// `Iris`: `belongs_to :eye` (autosave), with a counter for every callback.
+#[model(table = "iris", hooks)]
+#[belongs_to(eye: Eye, foreign_key = eye_id, autosave)]
+pub struct Iris {
+    pub id: Id<Iris>,
+    pub eye_id: Option<Id<Eye>>,
+    pub color: Option<String>,
+}
+crate::ser_model!(Iris);
+
+impl Hooks for Iris {
+    fn callbacks(chain: &mut Chain<Self>) {
+        chain
+            .before_validation(|_| {
+                bump(0);
+                Ok(())
+            })
+            .before_create(|_| {
+                bump(1);
+                Ok(())
+            })
+            .before_save(|_| {
+                bump(2);
+                Ok(())
+            })
+            .after_validation(|_| {
+                bump(3);
+                Ok(())
+            })
+            .after_create(|_| {
+                bump(4);
+                Ok(())
+            })
+            .after_save(|_| {
+                bump(5);
+                Ok(())
+            });
+    }
+}
+
+/// `Comment` counting its siblings in `after_save` (`post_comments_count`).
+pub static POST_COMMENTS_COUNT: std::sync::atomic::AtomicI64 = std::sync::atomic::AtomicI64::new(-1);
+
+#[model(table = "posts")]
+#[has_many(comments: CountedComment, foreign_key = post_id)]
+pub struct CountedPost {
+    pub id: Id<CountedPost>,
+    pub title: String,
+    pub body: String,
+}
+crate::ser_model!(CountedPost);
+
+#[model(table = "comments", hooks)]
+pub struct CountedComment {
+    pub id: Id<CountedComment>,
+    pub post_id: Id<CountedPost>,
+    pub body: String,
+}
+crate::ser_model!(CountedComment);
+
+impl Hooks for CountedComment {
+    async fn after_write<E: Executor>(&self, _op: Op, db: &E) -> Result<()> {
+        // `after_save { self.post_comments_count = post.comments.count }`
+        let count = CountedComment::filter(CountedComment::post_id.eq(self.post_id))
+            .count(db)
+            .await?;
+        POST_COMMENTS_COUNT.store(count, Ordering::SeqCst);
+        Ok(())
+    }
+}
+
+/// `DestroyableAuthor`: `has_one :book, dependent: :destroy` over a book whose destroy halts.
+#[model(table = "authors")]
+#[has_one(book: UndestroyableBook, foreign_key = author_id, dependent = delete)]
+pub struct DestroyableAuthor {
+    pub id: Id<DestroyableAuthor>,
+    pub name: String,
+}
+crate::ser_model!(DestroyableAuthor);
+
+/// `UndestroyableBook`: `before_destroy :dont` (`throw :abort`).
+#[model(table = "books", hooks)]
+pub struct UndestroyableBook {
+    pub id: Id<UndestroyableBook, i32>,
+    pub author_id: Option<Id<DestroyableAuthor>>,
+}
+crate::ser_model!(UndestroyableBook);
+
+impl Hooks for UndestroyableBook {
+    fn callbacks(chain: &mut Chain<Self>) {
+        chain.before_destroy(|_| Err(Error::aborted::<Self>(Op::Delete)));
+    }
+}

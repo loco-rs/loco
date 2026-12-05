@@ -702,3 +702,160 @@ async fn autosave_association__test_should_allow_to_bypass_validations_on_associ
     }
     check("L1756", &values);
 }
+
+// ---- callbacks on the graph (unit A3, D127) ----------------------------------------------------
+//
+// A chain callback on a child runs as the graph saves it; a halt (`throw :abort`, an `Err`) fails
+// the whole graph, which is one transaction. `cancel_save_from_callback = true` is the value
+// `"cancel"` in the record's name (`ar::assoc::a3::CANCEL`).
+
+use loco_orm_conformance::ar::assoc::a3::{
+    take_iris, CancelBird, CancelPirate, CancelShip, Eye, Iris, CANCEL,
+};
+
+#[tokio::test]
+async fn autosave_association__test_should_not_save_and_return_false_if_a_callback_cancelled_saving() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let before = (CancelPirate::query().count(&tx).await.unwrap(), CancelShip::query().count(&tx).await.unwrap());
+    let saved = Graph::create(CancelPirate::new().catchphrase("Arr"))
+        .has_one(CancelPirate::ship, CancelShip::new().name(CANCEL))
+        .save(&tx)
+        .await;
+    assert!(saved.is_err());
+    let after = (CancelPirate::query().count(&tx).await.unwrap(), CancelShip::query().count(&tx).await.unwrap());
+    check("L1771", &(after.0 - before.0 + after.1 - before.1));
+}
+
+#[tokio::test]
+async fn autosave_association__test_should_not_save_and_return_false_if_a_callback_cancelled_saving_2() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let before = (CancelPirate::query().count(&tx).await.unwrap(), CancelShip::query().count(&tx).await.unwrap());
+    let saved = Graph::create(CancelShip::new().name("The Vile Serpent"))
+        .belongs_to(CancelShip::pirate, CancelPirate::new().catchphrase(CANCEL))
+        .save(&tx)
+        .await;
+    assert!(saved.is_err());
+    let after = (CancelPirate::query().count(&tx).await.unwrap(), CancelShip::query().count(&tx).await.unwrap());
+    check("L1973", &(after.0 - before.0 + after.1 - before.1));
+}
+
+#[tokio::test]
+async fn autosave_association__test_should_not_save_and_return_false_if_a_callback_cancelled_saving_in_either_create_or_update() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let pirate = CancelPirate::new().catchphrase(CATCH).create(&tx).await.unwrap();
+    let child = pirate
+        .assoc(CancelPirate::birds)
+        .create(&tx, CancelBird::new().name("Posideons Killer"))
+        .await
+        .unwrap();
+    let saved = Graph::update(pirate.clone().change().catchphrase("Changed"))
+        .has_many(CancelPirate::birds, Graph::update(child.clone().change().name(CANCEL)))
+        .save(&tx)
+        .await;
+    check("L2122", &saved.is_ok());
+    check("L2123", &CancelPirate::find(pirate.id, &tx).await.unwrap().catchphrase);
+    check("L2124", &CancelBird::find(child.id, &tx).await.unwrap().name);
+
+    let before = (CancelPirate::query().count(&tx).await.unwrap(), CancelBird::query().count(&tx).await.unwrap());
+    let saved = Graph::create(CancelPirate::new().catchphrase("Arr"))
+        .has_many(CancelPirate::birds, CancelBird::new().name(CANCEL))
+        .save(&tx)
+        .await;
+    assert!(saved.is_err());
+    let after = (CancelPirate::query().count(&tx).await.unwrap(), CancelBird::query().count(&tx).await.unwrap());
+    check("L2130", &(after.0 - before.0 + after.1 - before.1));
+}
+
+#[tokio::test]
+async fn autosave_association__test_callbacks_on_child_when_parent_autosaves_child() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    take_iris();
+    Graph::create(Eye::new())
+        .has_one(Eye::iris, Iris::new())
+        .save(&tx)
+        .await
+        .unwrap();
+    let counters = take_iris();
+    for (line, n) in ["L318", "L319", "L320", "L321", "L322", "L323"].into_iter().zip(counters) {
+        check(line, &n);
+    }
+}
+
+#[tokio::test]
+async fn autosave_association__test_callbacks_on_child_when_parent_autosaves_child_twice() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let eye = Graph::create(Eye::new())
+        .has_one(Eye::iris, Iris::new())
+        .save(&tx)
+        .await
+        .unwrap();
+    take_iris();
+    // `eye.update!(iris: Iris.new)`: the new iris is the one `eye.iris` returns.
+    Graph::of(&eye).has_one(Eye::iris, Iris::new()).save(&tx).await.unwrap();
+    let counters = take_iris();
+    for (line, n) in ["L329", "L330", "L331", "L332", "L333", "L334"].into_iter().zip(counters) {
+        check(line, &n);
+    }
+}
+
+#[tokio::test]
+async fn autosave_association__test_callbacks_on_child_when_child_autosaves_parent() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    take_iris();
+    Graph::create(Iris::new())
+        .belongs_to(Iris::eye, Eye::new())
+        .save(&tx)
+        .await
+        .unwrap();
+    let counters = take_iris();
+    for (line, n) in ["L349", "L350", "L351", "L352", "L353", "L354"].into_iter().zip(counters) {
+        check(line, &n);
+    }
+}
+
+#[tokio::test]
+async fn autosave_association__test_callbacks_on_child_when_child_autosaves_parent_twice() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    take_iris();
+    let iris = Graph::create(Iris::new())
+        .belongs_to(Iris::eye, Eye::new())
+        .save(&tx)
+        .await
+        .unwrap();
+    // The counters live on the instance in Rails: both saves add to the same six.
+    let created = take_iris();
+    Graph::update(iris.clone().change())
+        .belongs_to(Iris::eye, Eye::new())
+        .save(&tx)
+        .await
+        .unwrap();
+    let updated = take_iris();
+    let counters: Vec<u32> = created.iter().zip(updated).map(|(a, b)| a + b).collect();
+    for (line, n) in ["L360", "L361", "L362", "L363", "L364", "L365"].into_iter().zip(counters) {
+        check(line, &n);
+    }
+}
+
+#[tokio::test]
+async fn autosave_association__test_after_save_callback_with_autosave() {
+    use loco_orm_conformance::ar::assoc::a3::{CountedComment, CountedPost, POST_COMMENTS_COUNT};
+    use std::sync::atomic::Ordering;
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    CountedComment::query().all_rows().delete_all(&tx).await.unwrap();
+    POST_COMMENTS_COUNT.store(-1, Ordering::SeqCst);
+    let post = Graph::create(CountedPost::new().title("Test").body("..."))
+        .has_many(CountedPost::comments, CountedComment::new().body("..."))
+        .save(&tx)
+        .await
+        .unwrap();
+    check("L2413", &post.related(CountedPost::comments).count(&tx).await.unwrap());
+    check("L2414", &POST_COMMENTS_COUNT.load(Ordering::SeqCst));
+}

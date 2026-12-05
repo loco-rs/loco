@@ -358,3 +358,19 @@ async fn associations__has_one_associations__test_reload_association_with_query_
     let (_, sql) = capture(Company::find(ODEGY, &cache)).await;
     check("L453", &sql.statements.len());
 }
+
+#[tokio::test]
+async fn associations__has_one_associations__test_dependency_should_halt_parent_destruction() {
+    use loco_orm_conformance::ar::assoc::a3::{DestroyableAuthor, UndestroyableBook};
+    let cx = Cx::new(&[]).await;
+    let tx = cx.tx().await;
+    let author = DestroyableAuthor::new().name("Test").create(&tx).await.unwrap();
+    UndestroyableBook::new().author_id(author.id).create(&tx).await.unwrap();
+    let count = async || {
+        DestroyableAuthor::query().count(&tx).await.unwrap() + UndestroyableBook::query().count(&tx).await.unwrap()
+    };
+    let before = count().await;
+    // `assert_not author.destroy`: the book's `before_destroy` halts, the author stays.
+    assert!(author.delete(&tx).await.is_err());
+    check("L972", &(count().await - before));
+}

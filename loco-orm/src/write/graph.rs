@@ -286,29 +286,24 @@ impl<M: Keyed + Writable, K: Kids<M>> Graph<M, K> {
         }
     }
 
-    /// Save the record and what is attached, in one transaction (on a pool one is opened).
+    /// Save the record and what is attached, atomically: a transaction on a pool, a savepoint
+    /// inside an open transaction.
     ///
     /// # Errors
     /// `Error::Validation` when a rule fails (nothing is written), or the first failure of a
     /// write, which rolls everything back.
     pub async fn save<E>(self, db: &E) -> Result<M>
     where
-        E: Executor + Suits<MultiStatement>,
+        E: Executor + Suits<MultiStatement> + crate::exec::Transact,
     {
         if !self.skip {
             self.validate().map_err(Error::Validation)?;
         }
-        match db.__pool() {
-            Some(pool) => {
-                let skip = self.skip;
-                pool.transaction(async move |tx| self.persist_with(Vec::new(), skip, tx).await)
-                    .await
-            }
-            None => {
-                let skip = self.skip;
-                self.persist_with(Vec::new(), skip, db).await
-            }
-        }
+        // A transaction on a pool, a savepoint inside one: a failing child takes the parent
+        // back out either way (Rails' `save` is atomic; the fixture transaction is not joinable).
+        let skip = self.skip;
+        db.transaction(async move |tx| self.persist_with(Vec::new(), skip, tx).await)
+            .await
     }
 
     async fn persist_with<E: Executor>(
