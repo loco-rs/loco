@@ -778,7 +778,7 @@ The 4-CPU coordinator machine saturates at 4 units. The owner approved 6 extra S
 
 ## D120 — Unit S2: schema reflection
 Built `loco_orm::reflect` (`migrate/reflect.rs`; catalog SQL in `render/reflect.rs`, no driver change: rows come back through `Executor::__fetch`): `db.schema()` via the `Reflect` trait on every executor. Rulings:
-1. Names are `&str`: a reflected table is by definition not a declared model, so this is not the string-column-name smell of D61; models never read their shape from it.
+1. Inputs have a typed form (coordinator ruling): `columns_of::<M>()`, `indexes_of`, `foreign_keys_of`, `check_constraints_of`, `primary_key_of`, `table_exists_of`, and `column_of(M::col)`, `column_exists_of`, `index_exists_of`, `foreign_key_exists_of` take a model and typed column. The `&str` forms exist only for tables that only a migration knows (a scratch or joined table with no model), so they are not the string-column-name smell of D61. Results are plain data.
 2. A default is `DbDefault::Literal` (Rails' `column.default`: no quotes, no cast) or `Expression`; `default_text()` / `default_expression()` / `default_bool()`.
 3. `DbColumn::ty` is a closed enum (`DbColumnType`); `sql_type` keeps the database's spelling; Rails' `column.type` symbols are the conformance helper `rails_type`.
 4. Blank column comments read as none (Rails stores none).

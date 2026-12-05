@@ -10,6 +10,7 @@
 use crate::ast::Statement;
 use crate::error::{Dialect, Error, Result};
 use crate::exec::Executor;
+use crate::model::{Column, Model};
 use crate::render::reflect::{sql, Read};
 use crate::types::Bind;
 
@@ -489,6 +490,62 @@ impl<E: Executor> SchemaReader<'_, E> {
             .await?
             .iter()
             .any(|k| k.name.as_deref() == Some(name)))
+    }
+
+    // ---- typed forms: the table is a model, the column a typed column constant ----------
+    //
+    // The `&str` forms above are for tables only a migration knows; for a table the program
+    // declares, name the model and column and the compiler checks the spelling.
+
+    /// `columns(M::TABLE)`.
+    pub async fn columns_of<M: Model>(&self) -> Result<Vec<DbColumn>> {
+        self.columns(M::TABLE).await
+    }
+
+    /// `indexes(M::TABLE)`.
+    pub async fn indexes_of<M: Model>(&self) -> Result<Vec<DbIndex>> {
+        self.indexes(M::TABLE).await
+    }
+
+    /// `foreign_keys(M::TABLE)`.
+    pub async fn foreign_keys_of<M: Model>(&self) -> Result<Vec<DbForeignKey>> {
+        self.foreign_keys(M::TABLE).await
+    }
+
+    /// `check_constraints(M::TABLE)`.
+    pub async fn check_constraints_of<M: Model>(&self) -> Result<Vec<DbCheck>> {
+        self.check_constraints(M::TABLE).await
+    }
+
+    /// `primary_key(M::TABLE)`.
+    pub async fn primary_key_of<M: Model>(&self) -> Result<Vec<String>> {
+        self.primary_key(M::TABLE).await
+    }
+
+    /// `table_exists(M::TABLE)`.
+    pub async fn table_exists_of<M: Model>(&self) -> Result<bool> {
+        self.table_exists(M::TABLE).await
+    }
+
+    /// The live column behind a typed column: `schema.column_of(Post::title)`.
+    pub async fn column_of<C: Column>(&self, _column: C) -> Result<Option<DbColumn>> {
+        self.column(<C::Model as Model>::TABLE, C::NAME).await
+    }
+
+    /// `column_exists?(M.table, col)`.
+    pub async fn column_exists_of<C: Column>(&self, column: C) -> Result<bool> {
+        Ok(self.column_of(column).await?.is_some())
+    }
+
+    /// An index on exactly this one column.
+    pub async fn index_exists_of<C: Column>(&self, _column: C) -> Result<bool> {
+        self.index_exists(<C::Model as Model>::TABLE, &[C::NAME]).await
+    }
+
+    /// A foreign key on this one column.
+    pub async fn foreign_key_exists_of<C: Column>(&self, _column: C) -> Result<bool> {
+        self.foreign_key_exists_on(<C::Model as Model>::TABLE, C::NAME)
+            .await
     }
 
     /// Rails' `check_constraints(table)`.

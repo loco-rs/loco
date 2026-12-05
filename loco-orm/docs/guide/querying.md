@@ -2269,7 +2269,9 @@ the prelude) reads what the database says about a table: Rails' `connection.colu
 `indexes`, `foreign_keys`, `table_exists?` and friends, returned as typed values. It is for
 migrations, tests and tooling that look at a table the program did not declare; a model's
 structure still comes from its `#[model]` struct, and table and column names are plain
-strings here because the table is, by definition, not in the program.
+strings in the `&str` forms because such a table is, by definition, not in the program; for a
+table you declared, `columns_of::<Post>()`, `indexes_of::<Post>()`, `column_exists_of(Post::title)`
+and the other `*_of` forms take the model and typed columns.
 
 ```rust,ignore
 let schema = db.schema();

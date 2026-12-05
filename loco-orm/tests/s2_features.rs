@@ -9,6 +9,16 @@ use loco_orm::prelude::*;
 use loco_orm::raw;
 use loco_orm::reflect::{DbAction, DbColumnType, DbDefault};
 
+#[model(table = "s2_books")]
+pub struct S2Book {
+    pub id: Id<S2Book>,
+    pub author_id: i64,
+    pub title: String,
+    pub price: Decimal,
+    pub flag: bool,
+    pub note: Option<String>,
+}
+
 #[test]
 fn catalog_sql_snapshot() {
     use loco_orm::migrate::reflect_sql::{sql, Read};
@@ -75,6 +85,20 @@ async fn every_check(db: &Db) -> Result<()> {
     assert!(schema.foreign_key_exists("s2_books", "s2_authors").await?);
     assert!(schema.foreign_key_exists_on("s2_books", "author_id").await?);
     assert!(!schema.foreign_key_exists_on("s2_books", "title").await?);
+
+    // the typed forms: a model and typed columns, no strings
+    assert_eq!(schema.columns_of::<S2Book>().await?.len(), 6);
+    assert_eq!(schema.indexes_of::<S2Book>().await?.len(), 2);
+    assert_eq!(schema.foreign_keys_of::<S2Book>().await?.len(), 1);
+    assert_eq!(schema.primary_key_of::<S2Book>().await?, ["id"]);
+    assert!(schema.table_exists_of::<S2Book>().await?);
+    assert!(schema.column_exists_of(S2Book::title).await?);
+    assert_eq!(schema.column_of(S2Book::price).await?.unwrap().scale, Some(2));
+    assert!(schema.index_exists_of(S2Book::title).await?);
+    assert!(!schema.index_exists_of(S2Book::note).await?);
+    assert!(schema.foreign_key_exists_of(S2Book::author_id).await?);
+    assert!(!schema.foreign_key_exists_of(S2Book::title).await?);
+    assert_eq!(schema.check_constraints_of::<S2Book>().await?.len(), 1);
 
     let checks = schema.check_constraints("s2_books").await?;
     assert_eq!(checks.len(), 1);
