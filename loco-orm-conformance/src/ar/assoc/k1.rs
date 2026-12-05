@@ -53,6 +53,8 @@ crate::ser_model!(Author);
 #[belongs_to(author: Author)]
 #[has_many(comments: Comment, foreign_key = post_id)]
 #[has_many(readers: Reader, foreign_key = post_id)]
+#[has_many(taggings: PostTagging, as = taggable)]
+#[has_many(misc_tags: OrderedTag, through = taggings, source = tag, scope = |q| q.filter(OrderedTag::name.eq("Misc")))]
 pub struct Post {
     pub id: Id<Post>,
     pub author_id: Option<Id<Author>>,
@@ -249,6 +251,7 @@ crate::ser_model!(OrderedTag);
 
 /// `Tagging` seen from a `Post`: `belongs_to :taggable, polymorphic: true` closed over `Post`.
 #[model(table = "taggings")]
+#[belongs_to(tag: OrderedTag)]
 pub struct PostTagging {
     pub id: Id<PostTagging>,
     pub tag_id: Option<Id<OrderedTag>>,
@@ -299,6 +302,8 @@ crate::ser_model!(Client);
 #[model(table = "members")]
 #[has_one(favorite_membership: Membership, foreign_key = member_id, scope = |q| q.filter(Membership::favorite.eq(true)))]
 #[has_one(favorite_club: Club, through = favorite_membership, source = club)]
+#[has_one(current_membership: Membership, foreign_key = member_id, scope = |q| q.filter(Membership::type_.eq(1)))]
+#[has_one(club: Club, through = current_membership, source = club)]
 pub struct Member {
     pub id: Id<Member>,
     pub name: Option<String>,

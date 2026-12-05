@@ -2261,3 +2261,33 @@ let every = Note::unscoped().count(db).await?;                     // all rows
 let old = Note::query().unscope(Note::archived).all(db).await?;    // by title, no `archived`
 let free = Note::query().unscope(Clause::Order).all(db).await?;    // live, unordered
 ```
+
+## 57. Association scopes: limits, joins and the owner
+
+A relation's `scope = |q| ..` (Rails `has_many :x, -> { .. }`) is a typed function from the
+target's query to a query. `filter`, `order_by` and `distinct` apply wherever the relation is
+read: `related`, `join`, `with`, `exists` and `dependent`. A scope may also `limit`, `offset`
+and `join` / `left_join`; those shape the rows **one owner** reaches, so they apply to
+`record.related(..)` and are refused (`Unsupported`) by `join`, `with` and `exists`, which
+read every owner at once.
+
+`scope_with = |q, owner| ..` is Rails' `->(owner) { .. }`: the function also receives the
+owner record. It is read through `record.related(..)` only.
+
+```rust
+# use loco_orm::prelude::*;
+# #[model(table = "shops")]
+# #[has_many(items: Item, foreign_key = shop_id)]
+# #[has_many(top_item: Item, foreign_key = shop_id, scope = |q| q.order_by(Item::name).limit(1))]
+# #[has_many(own_items: Item, foreign_key = shop_id,
+#     scope_with = |q, shop| q.filter(Item::name.like(format!("{}%", shop.name))))]
+# pub struct Shop { pub id: Id<Shop>, pub name: String }
+# #[model(table = "items")]
+# #[belongs_to(shop: Shop)]
+# pub struct Item { pub id: Id<Item>, pub shop_id: Id<Shop>, pub name: String }
+# async fn guide_scopes(db: &Db, shop: &Shop) -> Result<()> {
+let first: Vec<Item> = shop.related(Shop::top_item).all(db).await?;      // LIMIT 1
+let mine: i64 = shop.related(Shop::own_items).count(db).await?;           // name LIKE '<shop>%'
+# let _ = (first, mine);
+# Ok(()) }
+```

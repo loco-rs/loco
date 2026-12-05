@@ -70,7 +70,7 @@ async fn associations__has_many_through_associations__test_through_association_w
 #[tokio::test]
 async fn associations__has_many_through_associations__test_preload_with_nested_association() {
     // `author_favorites_with_scope`: a class on the relation and a scope lambda.
-    if gap("association-scope") {
+    if gap("association-scope-includes") {
         return;
     }
 }
@@ -185,7 +185,7 @@ async fn associations__has_many_through_associations__test_get_ids() {
 #[tokio::test]
 async fn associations__has_many_through_associations__test_get_ids_for_has_many_through_with_conditions_should_not_preload() {
     // `misc_tag_ids` over `has_many :misc_tags, -> { where tags: { name: "Misc" } }`.
-    if gap("association-scope") {
+    if gap("preloader-spy") {
         return;
     }
 }
@@ -316,28 +316,28 @@ async fn associations__has_many_through_associations__test_can_update_through_as
 #[tokio::test]
 async fn associations__has_many_through_associations__test_has_many_through_with_source_scope() {
     // `source: :lazy_reader` with a scope lambda on the source and `becomes(LazyReader)`.
-    if gap("association-scope") {
+    if gap("association-scope-joins") {
         return;
     }
 }
 
 #[tokio::test]
 async fn associations__has_many_through_associations__test_has_many_through_with_through_scope_with_includes() {
-    if gap("association-scope") {
+    if gap("association-scope-includes") {
         return;
     }
 }
 
 #[tokio::test]
 async fn associations__has_many_through_associations__test_has_many_through_with_through_scope_with_joins() {
-    if gap("association-scope") {
+    if gap("association-scope-joins") {
         return;
     }
 }
 
 #[tokio::test]
 async fn associations__has_many_through_associations__test_duplicated_has_many_through_with_through_scope_with_joins() {
-    if gap("association-scope") {
+    if gap("association-scope-joins") {
         return;
     }
 }
@@ -345,7 +345,7 @@ async fn associations__has_many_through_associations__test_duplicated_has_many_t
 #[tokio::test]
 async fn associations__has_many_through_associations__test_has_many_through_polymorphic_with_rewhere() {
     // `has_many :tags, -> { rewhere(..) }, through: :taggings` on an STI `TaggedPost`.
-    if gap("association-scope") {
+    if gap("association-scope-joins") {
         return;
     }
 }
@@ -479,14 +479,14 @@ async fn associations__has_many_through_associations__test_has_many_through_asso
 
 #[tokio::test]
 async fn associations__has_many_through_associations__test_has_many_through_with_includes_in_through_association_scope() {
-    if gap("association-scope") {
+    if gap("association-scope-includes") {
         return;
     }
 }
 
 #[tokio::test]
 async fn associations__has_many_through_associations__test_has_many_through_with_scope_that_has_joined_same_table_with_parent_relation() {
-    if gap("association-scope") {
+    if gap("association-scope-joins") {
         return;
     }
 }
@@ -504,7 +504,7 @@ async fn associations__has_many_through_associations__test_has_many_through_with
 async fn associations__has_many_through_associations__test_has_many_through_with_scope_should_respect_table_alias() {
     // `has_many :family_members, -> { where(token: nil) }, through: :family_trees` over `users`
     // twice.
-    if gap("association-scope") {
+    if gap("association-scope-joins") {
         return;
     }
 }

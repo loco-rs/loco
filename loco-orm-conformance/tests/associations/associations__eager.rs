@@ -362,32 +362,32 @@ async fn associations__eager__test_loading_conditions_with_or() {
 
 #[tokio::test]
 async fn associations__eager__test_loading_polymorphic_association_with_mixed_table_conditions() {
-    // Rails L100: association-scope
-    if gap("association-scope") {
+    // Rails L100: association-scope-joins
+    if gap("association-scope-joins") {
         return;
     }
 }
 
 #[tokio::test]
 async fn associations__eager__test_loading_with_scope_including_joins() {
-    // Rails L122: association-scope
-    if gap("association-scope") {
+    // Rails L122: association-scope-joins
+    if gap("association-scope-joins") {
         return;
     }
 }
 
 #[tokio::test]
 async fn associations__eager__test_loading_association_with_same_table_joins() {
-    // Rails L136: association-scope
-    if gap("association-scope") {
+    // Rails L136: association-scope-joins
+    if gap("association-scope-joins") {
         return;
     }
 }
 
 #[tokio::test]
 async fn associations__eager__test_loading_association_with_intersection_joins() {
-    // Rails L152: association-scope
-    if gap("association-scope") {
+    // Rails L152: association-scope-joins
+    if gap("association-scope-joins") {
         return;
     }
 }
@@ -404,8 +404,8 @@ async fn associations__eager__test_with_ordering() {
 
 #[tokio::test]
 async fn associations__eager__test_has_many_through_with_order() {
-    // Rails L196: association-scope
-    if gap("association-scope") {
+    // Rails L196: association-scope-through-column
+    if gap("association-scope-through-column") {
         return;
     }
 }
@@ -484,32 +484,32 @@ async fn associations__eager__test_associations_loaded_for_all_records() {
 
 #[tokio::test]
 async fn associations__eager__test_finding_with_includes_on_has_many_association_with_same_include_includes_only_once() {
-    // Rails L305: association-scope
-    if gap("association-scope") {
+    // Rails L305: association-scope-includes
+    if gap("association-scope-includes") {
         return;
     }
 }
 
 #[tokio::test]
 async fn associations__eager__test_finding_with_includes_on_has_one_association_with_same_include_includes_only_once() {
-    // Rails L314: association-scope
-    if gap("association-scope") {
+    // Rails L314: association-scope-includes
+    if gap("association-scope-includes") {
         return;
     }
 }
 
 #[tokio::test]
 async fn associations__eager__test_finding_with_includes_on_belongs_to_association_with_same_include_includes_only_once() {
-    // Rails L325: association-scope
-    if gap("association-scope") {
+    // Rails L325: association-scope-includes
+    if gap("association-scope-includes") {
         return;
     }
 }
 
 #[tokio::test]
 async fn associations__eager__test_finding_with_includes_on_null_belongs_to_association_with_same_include_includes_only_once() {
-    // Rails L336: association-scope
-    if gap("association-scope") {
+    // Rails L336: association-scope-includes
+    if gap("association-scope-includes") {
         return;
     }
 }
@@ -540,8 +540,8 @@ async fn associations__eager__test_finding_with_includes_on_empty_polymorphic_ty
 
 #[tokio::test]
 async fn associations__eager__test_loading_from_an_association_that_has_a_hash_of_conditions() {
-    // Rails L380: association-scope
-    if gap("association-scope") {
+    // Rails L380: relation-to-sql-value
+    if gap("relation-to-sql-value") {
         return;
     }
 }
@@ -748,34 +748,38 @@ async fn associations__eager__test_eager_with_has_many_through_a_belongs_to_asso
 
 #[tokio::test]
 async fn associations__eager__test_eager_with_has_many_through_join_model_with_conditions() {
-    // Rails L653: association-scope
-    if gap("association-scope") {
+    // Rails L653: integer-enum
+    if gap("integer-enum") {
         return;
     }
 }
 
 #[tokio::test]
 async fn associations__eager__test_eager_with_has_many_through_join_model_with_conditions_on_top_level() {
-    // Rails L659: association-scope
-    if gap("association-scope") {
+    // Rails L659: integer-enum
+    if gap("integer-enum") {
         return;
     }
 }
 
 #[tokio::test]
 async fn associations__eager__test_eager_with_has_many_through_join_model_with_include() {
-    // Rails L663: association-scope
-    if gap("association-scope") {
+    // Rails L663: association-scope-includes
+    if gap("association-scope-includes") {
         return;
     }
 }
 
 #[tokio::test]
 async fn associations__eager__test_eager_with_has_many_through_with_conditions_join_model_with_include() {
-    // Rails L670: association-scope
-    if gap("association-scope") {
-        return;
-    }
+    // `has_many :misc_tags, -> { where tags: { name: "Misc" } }, through: :taggings, source: :tag`.
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let post = k::Post::find(1, &tx).await.unwrap();
+    let plain = post.related(k::Post::misc_tags).all(&tx).await;
+    let eager = k::Post::query().with(k::Post::misc_tags).filter(k::Post::id.eq(Id::new(1))).first(&tx).await.unwrap().unwrap();
+    let _ = plain;
+    check("L673", &relation("Tag", &Ok::<_, loco_orm::Error>(eager.misc_tags().to_vec())));
 }
 
 #[tokio::test]
@@ -941,32 +945,32 @@ async fn associations__eager__test_eager_with_valid_association_as_string_not_sy
 
 #[tokio::test]
 async fn associations__eager__test_preconfigured_includes_with_belongs_to() {
-    // Rails L1099: association-scope
-    if gap("association-scope") {
+    // Rails L1099: association-scope-includes
+    if gap("association-scope-includes") {
         return;
     }
 }
 
 #[tokio::test]
 async fn associations__eager__test_preconfigured_includes_with_has_one() {
-    // Rails L1104: association-scope
-    if gap("association-scope") {
+    // Rails L1104: association-scope-includes
+    if gap("association-scope-includes") {
         return;
     }
 }
 
 #[tokio::test]
 async fn associations__eager__test_eager_association_with_scope_with_joins() {
-    // Rails L1109: association-scope
-    if gap("association-scope") {
+    // Rails L1109: association-scope-includes
+    if gap("association-scope-includes") {
         return;
     }
 }
 
 #[tokio::test]
 async fn associations__eager__test_preconfigured_includes_with_has_many() {
-    // Rails L1115: association-scope
-    if gap("association-scope") {
+    // Rails L1115: association-scope-includes
+    if gap("association-scope-includes") {
         return;
     }
 }
@@ -1151,8 +1155,8 @@ async fn associations__eager__test_preloading_has_many_through_with_distinct() {
 
 #[tokio::test]
 async fn associations__eager__test_preloading_has_one_using_reorder() {
-    // Rails L1329: association-scope
-    if gap("association-scope") {
+    // Rails L1329: association-scope-reorder
+    if gap("association-scope-reorder") {
         return;
     }
 }
@@ -1186,18 +1190,43 @@ async fn associations__eager__test_preloading_has_many_through_with_custom_scope
 
 #[tokio::test]
 async fn associations__eager__test_preloading_does_not_cache_has_many_association_subset_when_preloaded_with_a_through_association() {
-    // Rails L1434: association-scope
-    if gap("association-scope") {
-        return;
-    }
+    // `includes(:comments_with_order_and_conditions, :posts)`: the scoped subset and the whole
+    // association are separate loads, and reading either afterwards sends nothing.
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let author = k::Author::query()
+        .with(k::Author::comments_with_order_and_conditions)
+        .with(k::Author::posts)
+        .order_by(k::Author::id)
+        .first(&tx)
+        .await
+        .unwrap()
+        .unwrap();
+    let (n, sql) = capture(async { author.comments_with_order_and_conditions().len() }).await;
+    check("L1436", &sql.statements.len());
+    let _ = n;
+    let (n, sql) = capture(async { author.posts().len() }).await;
+    check("L1437", &sql.statements.len());
+    let _ = n;
 }
 
 #[tokio::test]
 async fn associations__eager__test_preloading_a_through_association_twice_does_not_reset_it() {
-    // Rails L1440: association-scope
-    if gap("association-scope") {
-        return;
-    }
+    // `has_one :current_membership` is the `type` = CurrentMembership rows; `club` is through it.
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let members = k::Member::query()
+        .with(k::Member::current_membership.with(k::Membership::club))
+        .with(k::Member::club)
+        .all(&tx)
+        .await
+        .unwrap();
+    let (n, sql) = capture(async {
+        members.iter().filter_map(|m| m.current_membership()).filter_map(|c| c.club()).count()
+    })
+    .await;
+    check("L1442", &sql.statements.len());
+    let _ = n;
 }
 
 #[tokio::test]
@@ -1218,10 +1247,21 @@ async fn associations__eager__test_preloading_with_a_polymorphic_association_and
 
 #[tokio::test]
 async fn associations__eager__test_preloading_the_same_association_twice_works() {
-    // Rails L1463: association-scope
-    if gap("association-scope") {
-        return;
-    }
+    // The second `includes` merges into the first in Rails; here the nested load is written once.
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    k::Member::new().create(&tx).await.unwrap();
+    let members = k::Member::query()
+        .with(k::Member::current_membership.with(k::Membership::club))
+        .all(&tx)
+        .await
+        .unwrap();
+    let (n, sql) = capture(async {
+        members.iter().filter_map(|m| m.current_membership()).filter_map(|c| c.club()).count()
+    })
+    .await;
+    check("L1466", &sql.statements.len());
+    let _ = n;
 }
 
 #[tokio::test]

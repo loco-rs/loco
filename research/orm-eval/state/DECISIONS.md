@@ -70,6 +70,7 @@ Numbered decisions with rationale. Seeded from PLAN.md §0 and §0A; every API c
 
 | D117 | Owner-approved scale-out (2026-12-05): 4 local Sonnet worktree units plus 6 Sonnet cloud sessions on their own machines and branches (coord/remote-common.md), merged by the coordinator; >=70% Sonnet kept. Nested-attributes waits for A2 autosave, Y1 dirty-tracking+create_with takes its slot; D118-D123 reserved for R1 Q2 S2 K1 W2 Y1 | see ## D117 |
 | D109 | Unit D1: typed default scope, unscoped and unscope; na(R04) unscope-error rows and na(R08) savepoint rows | see ## D109 |
+| D121 | Unit K1 (association scopes): a relation scope may `limit`, `offset` and `join` for one owner's rows (`record.related`), `scope_with = \|q, owner\| ..` reads the owner; scope fns may return a wider-scope query; 27 rows ported | see ## D121 |
 
 ## D61 — Absent is a gap, not an exclusion (supersedes D60; reopens D47 and SPEC §11/§12 exclusions)
 
@@ -758,3 +759,14 @@ Rulings (D61, D66, D87, D93, D94):
 
 ## D117 — Scale-out to cloud sessions
 The 4-CPU coordinator machine saturates at 4 units. The owner approved 6 extra Sonnet cloud sessions, each on its own machine, one unit each, pushing its own branch; the coordinator fetches and merges them as worktree units. Nested attributes builds on autosave (A2, running), so it is queued until A2 merges; dirty tracking + create_with (Y1) takes the slot. Numbers: D118 R1 relation merge, D119 Q2 query cache, D120 S2 schema reflection, D121 K1 association scopes, D122 W2 singular writers, D123 Y1 dirty tracking/create_with. Guide sections 54-59. Next free after this batch: D124.
+
+## D121 — Unit K1: association scopes
+D101 gave a relation `scope = |q| ..` over `filter`, `order_by` and `distinct`. K1 extends it and ports the rows that were stubbed `association-scope`.
+
+1. **One-owner shape.** A scope may `limit`, `offset` and `join` / `left_join`. These describe the rows one owner reaches, so `record.related(..)` applies them and `join`, `with`, `exists` and the write paths that take only a key refuse them with `Unsupported` (one marker, `OWNER_ONLY`, on the link's scope). A per-owner limit on a preload would need a window function; not built (GAPS-PP `association-scope-limit` stays for `with`).
+2. **`scope_with = |q, owner| ..`** is Rails' `->(owner) { .. }`: `fn(Query<Target>, &Source) -> Query<Target, _>`, applied by `record.related(..)`; every other consumer refuses it, as Rails does for `eager_load`. Preloading an instance-dependent scope (Rails runs one query per owner) is not provided.
+3. **Scope functions return any scope type.** A scope that joins widens its query's scope type (`Query<Item, (Item, Shop)>`), so the function is `fn(Query<M>) -> Query<M, S>` for any `S`; `scope_last` and `requery` hand the rows back as `M`.
+4. **`group` / `having` / `select` in a scope are not typed.** `group_by` returns `Grouped`, not `Query`; Rails' `-> { group("title").select("title") }` is written at the call site (GAPS-PP `association-scope-group`).
+5. **`includes` / `preload` in a scope lambda is not declared** (loading is explicit, `with`). A condition Rails writes on a joined table (`where("comments.id" => nil).includes(:comments)`) is the typed `left_join(..).filter(.. is_null())` in the scope. A condition on a *through* table (`where "memberships.favorite = ?"` on the target) is the scope of the link it belongs to (`favorite_membership`).
+6. **Ported (27 rows):** has_many 7 (the 3 `dependent_*_conditions` rows were `deferred`, now `port`; 3 limit rows moved to the declared limit); has_many_through 6; eager 12; habtm 2 (both `deferred`, now `port`). Re-slugged: the 31 stubs still gapped in those files now carry `association-scope-joins` (a scope with a join read by `with` / `join` / an aliased join), `association-scope-includes` (a default preload), `association-scope-through-column` (an order on the through table's column), `integer-enum`, `relation-to-sql-value`, `association-scope-reorder` or `preloader-spy`.
+7. Checks that only count statements (`assert_no_queries` blocks) are `check(key, &sql.statements.len())` over a read of the loaded accessor; the loaded sizes are not oracle-visible.
