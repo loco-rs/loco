@@ -94,7 +94,7 @@ pub mod __private {
     };
     pub use crate::load::{
         check_single, check_through, check_through_morph, counter_column, default_hop_scope, hops_of, load_by_keys,
-        morph_hop, morph_source_hop, scope_last, check_inverse, Inverse, InverseOf, NoInverse, Reached, Seeded, Cardinality, Habtm, Here, Hop, HopScope, Include, KeyField, Load, LoadSet,
+        morph_hop, morph_source_hop, scope_last, owner_only_last, check_inverse, Inverse, InverseOf, NoInverse, Reached, Seeded, Cardinality, Habtm, Here, Hop, HopScope, Include, KeyField, Load, LoadSet,
         Many, One, OptionalOne, Preload, Relation, SameSet, SingleCard, There, With,
     };
     pub use crate::model::{

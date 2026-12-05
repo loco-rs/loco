@@ -714,6 +714,17 @@ pub(crate) fn related_query<R: Relation>(key: &R::Key) -> Query<R::Target> {
     }
 }
 
+/// [`related_query`] for a record in hand: the owner-only parts of the relation's scopes
+/// (limit, offset, group, a scope that takes the owner) apply (K1, D121).
+pub(crate) fn related_query_of<R: Relation>(owner: &R::Source, key: &R::Key) -> Query<R::Target> {
+    let mut query = related_query::<R>(key);
+    if query.ast.pending == Some(crate::load::OWNER_ONLY) {
+        query.ast.pending = None;
+    }
+    crate::load::apply_owner_shape(&mut query.ast, &R::hops());
+    R::owner_scope(query, owner)
+}
+
 /// Something that can be selected: an expression or a tuple of expressions. The
 /// output is the Rust type of the row: `T`, `Option<T>` where the expression can be
 /// NULL (a nullable column, or a column of a left-joined table), or a tuple of those.

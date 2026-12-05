@@ -1,0 +1,145 @@
+//! Association scopes of unit K1 (D121): a relation scope may `limit` and `offset` the rows
+//! one owner reaches, and `scope_with = |q, owner| ..` reads the owner (Rails
+//! `has_many :x, -> { limit(1) }` and `->(owner) { .. }`). Both are read through
+//! `record.related(..)`; a join, `with` or `exists` over such a relation is `Unsupported`.
+//! SQL snapshots for SQLite and Postgres; the behaviour runs on SQLite always and Postgres
+//! when `ORM_PG_URL` is set. `docs/guide/querying.md` §57 is `guide_scopes`.
+
+// Tests fail by panicking.
+#![allow(clippy::panic, clippy::unwrap_used, clippy::expect_used, clippy::too_many_lines)]
+
+use loco_orm::prelude::*;
+use loco_orm::raw;
+
+#[model(table = "k1_shops")]
+#[has_many(items: Item, foreign_key = shop_id)]
+#[has_many(top_item: Item, foreign_key = shop_id, scope = |q| q.order_by(Item::name).limit(1))]
+#[has_many(second_item: Item, foreign_key = shop_id, scope = |q| q.order_by(Item::name).limit(1).offset(1))]
+#[has_many(own_items: Item, foreign_key = shop_id,
+    scope_with = |q, shop| q.filter(Item::name.like(format!("{}%", shop.name))))]
+pub struct Shop {
+    pub id: Id<Shop>,
+    pub name: String,
+}
+
+#[model(table = "k1_items")]
+#[belongs_to(shop: Shop)]
+pub struct Item {
+    pub id: Id<Item>,
+    pub shop_id: Id<Shop>,
+    pub name: String,
+}
+
+const SQLITE_DDL: [&str; 2] = [
+    "CREATE TABLE k1_shops (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL)",
+    "CREATE TABLE k1_items (id INTEGER PRIMARY KEY AUTOINCREMENT, \
+     shop_id INTEGER NOT NULL REFERENCES k1_shops(id), name TEXT NOT NULL)",
+];
+
+const POSTGRES_DDL: [&str; 4] = [
+    "DROP TABLE IF EXISTS k1_items",
+    "DROP TABLE IF EXISTS k1_shops",
+    "CREATE TABLE k1_shops (id bigserial PRIMARY KEY, name text NOT NULL)",
+    "CREATE TABLE k1_items (id bigserial PRIMARY KEY, \
+     shop_id bigint NOT NULL REFERENCES k1_shops(id), name text NOT NULL)",
+];
+
+fn shop(id: i64) -> Shop {
+    Shop { id: Id::new(id), name: "North".to_owned() }
+}
+
+#[track_caller]
+fn snap(name: &str, build: impl Fn(Dialect) -> Result<String>, sqlite: &str, postgres: &str) {
+    let [s, p] = [Dialect::Sqlite, Dialect::Postgres].map(|d| match build(d) {
+        Ok(text) => text,
+        Err(other) => format!("error: {other}"),
+    });
+    assert!(s == sqlite && p == postgres, "{name}\n  sqlite:   {s}\n  postgres: {p}");
+}
+
+#[test]
+fn limit_and_owner_scope_sql() {
+    let north = shop(1);
+    snap(
+        "limit",
+        |d| north.related(Shop::top_item).to_sql(d),
+        r#"SELECT "k1_items"."id", "k1_items"."shop_id", "k1_items"."name" FROM "k1_items" WHERE "k1_items"."shop_id" = ? ORDER BY "k1_items"."name" ASC LIMIT ?"#,
+        r#"SELECT "k1_items"."id", "k1_items"."shop_id", "k1_items"."name" FROM "k1_items" WHERE "k1_items"."shop_id" = $1 ORDER BY "k1_items"."name" ASC LIMIT $2"#,
+    );
+    snap(
+        "offset",
+        |d| north.related(Shop::second_item).to_sql(d),
+        r#"SELECT "k1_items"."id", "k1_items"."shop_id", "k1_items"."name" FROM "k1_items" WHERE "k1_items"."shop_id" = ? ORDER BY "k1_items"."name" ASC LIMIT ? OFFSET ?"#,
+        r#"SELECT "k1_items"."id", "k1_items"."shop_id", "k1_items"."name" FROM "k1_items" WHERE "k1_items"."shop_id" = $1 ORDER BY "k1_items"."name" ASC LIMIT $2 OFFSET $3"#,
+    );
+    snap(
+        "owner scope",
+        |d| north.related(Shop::own_items).to_sql(d),
+        r#"SELECT "k1_items"."id", "k1_items"."shop_id", "k1_items"."name" FROM "k1_items" WHERE "k1_items"."shop_id" = ? AND "k1_items"."name" LIKE ?"#,
+        r#"SELECT "k1_items"."id", "k1_items"."shop_id", "k1_items"."name" FROM "k1_items" WHERE "k1_items"."shop_id" = $1 AND "k1_items"."name" LIKE $2"#,
+    );
+}
+
+#[test]
+fn owner_only_relations_refuse_join_and_exists() {
+    for d in [Dialect::Sqlite, Dialect::Postgres] {
+        for text in [
+            Shop::query().join(Shop::top_item).select(Shop::id).to_sql(d),
+            Shop::query().join(Shop::own_items).select(Shop::id).to_sql(d),
+            Shop::query().filter(Shop::own_items.exists()).select(Shop::id).to_sql(d),
+        ] {
+            assert!(text.is_err(), "{text:?}");
+        }
+    }
+}
+
+async fn seed(db: &Db, ddl: &[&str]) -> Result<()> {
+    for statement in ddl {
+        raw::execute(statement).run(db).await?;
+    }
+    let north = Shop::new().name("North").create(db).await?;
+    let south = Shop::new().name("South").create(db).await?;
+    for (shop, name) in [(north.id, "North Tea"), (north.id, "Coffee"), (north.id, "Biscuit"), (south.id, "South Mug")] {
+        Item::new().shop_id(shop).name(name).create(db).await?;
+    }
+    Ok(())
+}
+
+/// Rails `firm.limited_clients` and `->(author) { where(.. author.name ..) }`.
+async fn guide_scopes(db: &Db) -> Result<()> {
+    let north = Shop::query().order_by(Shop::id).first(db).await?.unwrap();
+    let top = north.related(Shop::top_item).all(db).await?;
+    assert_eq!(top.iter().map(|i| i.name.as_str()).collect::<Vec<_>>(), ["Biscuit"]);
+    assert_eq!(north.related(Shop::top_item).count(db).await?, 1);
+    let second = north.related(Shop::second_item).all(db).await?;
+    assert_eq!(second.iter().map(|i| i.name.as_str()).collect::<Vec<_>>(), ["Coffee"]);
+    // The limit is the relation's; the call site may replace it, as `limit(nil)`.
+    assert_eq!(north.related(Shop::items).count(db).await?, 3);
+    let own = north.related(Shop::own_items).all(db).await?;
+    assert_eq!(own.iter().map(|i| i.name.as_str()).collect::<Vec<_>>(), ["North Tea"]);
+    let south = Shop::query().filter(Shop::name.eq("South")).first(db).await?.unwrap();
+    assert_eq!(south.related(Shop::own_items).count(db).await?, 1);
+    Ok(())
+}
+
+#[tokio::test]
+async fn sqlite() -> Result<()> {
+    let db = Db::connect("sqlite::memory:").await?;
+    seed(&db, &SQLITE_DDL).await?;
+    guide_scopes(&db).await
+}
+
+#[tokio::test]
+async fn postgres() -> Result<()> {
+    let Ok(url) = std::env::var("ORM_PG_URL") else {
+        eprintln!("k1_features: ORM_PG_URL is not set; the Postgres run is skipped");
+        return Ok(());
+    };
+    let db = Db::connect(&url).await?;
+    seed(&db, &POSTGRES_DDL).await?;
+    guide_scopes(&db).await?;
+    for statement in ["DROP TABLE k1_items", "DROP TABLE k1_shops"] {
+        raw::execute(statement).run(&db).await?;
+    }
+    Ok(())
+}

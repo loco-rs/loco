@@ -383,6 +383,9 @@ struct RelationDecl {
     /// `scope = |q| ..` or `scope = Model::named_scope`: a typed `fn(Query<Target>) -> Query<Target>`
     /// applied wherever the relation is read (D101).
     scope: Option<Expr>,
+    /// `scope_with = |q, owner| ..`: a scope that reads the owner, `fn(Query<Target>, &Source)
+    /// -> Query<Target>` (Rails `->(owner) { .. }`, K1). Applied by `record.related(..)` only.
+    scope_with: Option<Expr>,
     /// `join_table = "name"`: the table of a `has_and_belongs_to_many`.
     join_table: Option<syn::LitStr>,
     /// `foreign_key = ".."`: the join table's column for this model (habtm).
@@ -454,6 +457,7 @@ fn parse_relation(attr: &Attribute, kind: RelationKind) -> Result<RelationDecl> 
         dependent: None,
         counter_cache: None,
         scope: None,
+        scope_with: None,
         join_table: None,
         habtm_self: None,
         habtm_other: None,
@@ -490,6 +494,7 @@ fn parse_relation(attr: &Attribute, kind: RelationKind) -> Result<RelationDecl> 
                 }
             },
             "scope" => decl.scope = Some(value),
+            "scope_with" => decl.scope_with = Some(value),
             "through" if has => decl.through = Some(option_ident(&key, value)?),
             "source" if has => decl.source = Some(option_ident(&key, value)?),
             "source_type" if has => match value {
@@ -2241,6 +2246,28 @@ impl<'a> Generator<'a> {
                 },
                 None => hops,
             };
+            let hops = if relation.scope_with.is_some() {
+                quote! {
+                    {
+                        let mut __hops: ::std::vec::Vec<#p::Hop> = { #hops };
+                        #p::owner_only_last(&mut __hops);
+                        __hops
+                    }
+                }
+            } else {
+                hops
+            };
+            let owner_scope = relation.scope_with.as_ref().map(|scope| {
+                quote! {
+                    fn owner_scope(
+                        __query: #p::Query<#target>,
+                        __owner: &#model,
+                    ) -> #p::Query<#target> {
+                        let __scope: fn(#p::Query<#target>, &#model) -> #p::Query<#target> = #scope;
+                        __scope(__query, __owner)
+                    }
+                }
+            });
             let kind_name = match (relation.kind, relation.through.is_some()) {
                 (RelationKind::BelongsTo, _) => "belongs_to",
                 (RelationKind::HasOne, _) => "has_one",
@@ -2285,6 +2312,7 @@ impl<'a> Generator<'a> {
                     fn source_key(__source: &#model) -> ::core::option::Option<Self::Key> {
                         #source_key
                     }
+                    #owner_scope
                 }
             });
             {

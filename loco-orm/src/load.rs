@@ -150,14 +150,30 @@ pub struct HopScope {
     pub order: Vec<OrderAst>,
     /// `SELECT DISTINCT` of loaded rows.
     pub distinct: bool,
-    /// A construct a relation scope cannot hold (`limit`, a join, ..).
+    /// A construct a relation scope cannot hold (a join, ..).
     pub pending: Option<&'static str>,
+    /// `limit` of the rows the relation reaches from one owner (K1, D121): read through
+    /// `related` only.
+    pub limit: Option<u64>,
+    /// `offset`, as `limit`.
+    pub offset: Option<u64>,
 }
+
+/// Why a relation whose scope reads one owner (`limit`, `offset`, an instance
+/// scope) cannot be joined, preloaded or used in `exists` (K1, D121).
+#[doc(hidden)]
+pub const OWNER_ONLY: &str =
+    "a relation scope with limit, offset or an owner argument reads one owner: use `record.related(..)`";
 
 impl HopScope {
     /// Whether the scope changes nothing.
     pub fn is_empty(&self) -> bool {
-        self.filter.is_none() && self.order.is_empty() && !self.distinct && self.pending.is_none()
+        self.filter.is_none()
+            && self.order.is_empty()
+            && !self.distinct
+            && self.pending.is_none()
+            && self.limit.is_none()
+            && self.offset.is_none()
     }
 
     fn merge(&mut self, other: Self) {
@@ -168,6 +184,25 @@ impl HopScope {
         self.order.extend(other.order);
         self.distinct |= other.distinct;
         self.pending = self.pending.or(other.pending);
+        self.limit = other.limit.or(self.limit);
+        self.offset = other.offset.or(self.offset);
+    }
+}
+
+/// Mark the last link of `hops` as readable from one owner only (an instance scope).
+#[doc(hidden)]
+pub fn owner_only_last(hops: &mut [Hop]) {
+    if let Some(last) = hops.last_mut() {
+        last.scope.pending = last.scope.pending.or(Some(OWNER_ONLY));
+    }
+}
+
+/// `limit` and `offset` of the scopes along `hops`, for a read of one
+/// owner's rows (`related`).
+pub(crate) fn apply_owner_shape(ast: &mut SelectAst, hops: &[Hop]) {
+    for hop in hops {
+        ast.limit = hop.scope.limit.or(ast.limit);
+        ast.offset = hop.scope.offset.or(ast.offset);
     }
 }
 
@@ -194,23 +229,22 @@ pub fn default_hop_scope<M: Model>() -> HopScope {
 }
 
 fn hop_scope_of(ast: SelectAst) -> HopScope {
+    let owner_shaped = ast.limit.is_some() || ast.offset.is_some();
     let pending = ast.pending.or_else(|| {
         (!ast.joins.is_empty()
-            || ast.limit.is_some()
-            || ast.offset.is_some()
-            || !ast.group_by.is_empty()
-            || ast.having.is_some()
             || ast.lock.is_some()
             || !ast.set_ops.is_empty()
             || !ast.ctes.is_empty()
             || ast.from.is_some())
-        .then_some("a relation scope may filter, order and use distinct only")
+        .then_some("a relation scope may filter, order, use distinct, limit and offset only")
     });
     HopScope {
         filter: ast.filter,
         order: ast.order,
         distinct: ast.distinct,
-        pending,
+        pending: pending.or(owner_shaped.then_some(OWNER_ONLY)),
+        limit: ast.limit,
+        offset: ast.offset,
     }
 }
 
@@ -363,6 +397,11 @@ pub trait Relation: Copy + Send + Sync + 'static {
     /// The source's value of the first link's column.
     #[doc(hidden)]
     fn source_key(source: &Self::Source) -> Option<Self::Key>;
+    /// A scope that takes the owner (`->(author) { .. }`, K1, D121): applied by `related`.
+    #[doc(hidden)]
+    fn owner_scope(query: Query<Self::Target>, _owner: &Self::Source) -> Query<Self::Target> {
+        query
+    }
 }
 
 /// The other side of a relation, as `inverse_of = other` declared it (D110). The loaders
