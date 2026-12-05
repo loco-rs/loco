@@ -378,6 +378,10 @@ struct RelationDecl {
     inverse_of: Option<Ident>,
     /// `dependent = delete | delete_all | nullify | restrict` (§6.6).
     dependent: Option<Ident>,
+    /// `autosave` / `autosave = false` (D114).
+    autosave: Option<bool>,
+    /// `validate` / `validate = false`: whether the graph validates the associated records (D114).
+    validate: Option<bool>,
     /// `counter_cache = field`: the parent's count column (§6.6).
     counter_cache: Option<Ident>,
     /// `scope = |q| ..` or `scope = Model::named_scope`: a typed `fn(Query<Target>) -> Query<Target>`
@@ -452,6 +456,8 @@ fn parse_relation(attr: &Attribute, kind: RelationKind) -> Result<RelationDecl> 
         morph_as: None,
         inverse_of: None,
         dependent: None,
+        autosave: None,
+        validate: None,
         counter_cache: None,
         scope: None,
         join_table: None,
@@ -512,6 +518,25 @@ fn parse_relation(attr: &Attribute, kind: RelationKind) -> Result<RelationDecl> 
                     ));
                 }
                 decl.dependent = Some(how);
+            }
+            "autosave" | "validate" => {
+                let flag = match &value {
+                    Expr::Lit(syn::ExprLit {
+                        lit: syn::Lit::Bool(flag),
+                        ..
+                    }) => flag.value,
+                    other => {
+                        return Err(Error::new(
+                            other.span(),
+                            format!("`{name}` is a flag: write `{name}` or `{name} = false`"),
+                        ))
+                    }
+                };
+                if name == "autosave" {
+                    decl.autosave = Some(flag);
+                } else {
+                    decl.validate = Some(flag);
+                }
             }
             "counter_cache" if kind == RelationKind::BelongsTo => {
                 decl.counter_cache = Some(option_ident(&key, value)?);
@@ -2268,6 +2293,12 @@ impl<'a> Generator<'a> {
             } else {
                 quote!(#p::NoInverse)
             };
+            let opt = |flag: Option<bool>| match flag {
+                Some(flag) => quote!(::core::option::Option::Some(#flag)),
+                None => quote!(::core::option::Option::None),
+            };
+            let autosave_opt = opt(relation.autosave);
+            let validate_opt = opt(relation.validate);
             items.push(quote! {
                 #[derive(Clone, Copy, Debug)]
                 pub struct #name;
@@ -2279,6 +2310,8 @@ impl<'a> Generator<'a> {
                     type Inv = #inv;
                     const NAME: &'static str = #relation_name;
                     const KIND: &'static str = #kind_name;
+                    const AUTOSAVE: ::core::option::Option<bool> = #autosave_opt;
+                    const VALIDATE: ::core::option::Option<bool> = #validate_opt;
                     fn hops() -> ::std::vec::Vec<#p::Hop> {
                         #hops
                     }
@@ -2321,7 +2354,12 @@ impl<'a> Generator<'a> {
                             quote!(#p::HasOneOf)
                         })
                     }
-                    (None, RelationKind::BelongsTo) => Some(quote!(#p::BelongsToOf)),
+                    (None, RelationKind::BelongsTo) => {
+                        items.push(quote! {
+                            impl #p::Parent for #name {}
+                        });
+                        Some(quote!(#p::BelongsToOf))
+                    }
                     _ => None,
                 };
                 if let Some(proxy) = proxy {
@@ -3015,6 +3053,12 @@ impl<'a> Generator<'a> {
         });
         let update = (self.writable && self.key.is_some()).then(|| {
             quote! {
+                impl ::core::convert::From<#changes<#p::OneRow>> for #p::Changes<#model, #p::OneRow> {
+                    fn from(changes: #changes<#p::OneRow>) -> Self {
+                        changes.0
+                    }
+                }
+
                 impl #changes<#p::OneRow> {
                     /// Write the columns whose value differs and return the stored row.
                     pub async fn update<E>(self, db: &E) -> #p::Result<#model>

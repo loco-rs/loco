@@ -1218,6 +1218,11 @@ pub trait Attach: Record {
 is injected into a `PartialRow`; `delete` follows `dependent`, `destroy` runs the typed
 destroy, `clear` is `delete_all`. Each call is one transaction.
 
+
+### 5.2.2 Autosave graphs (D114)
+
+`Graph::create(shape)` / `Graph::update(changes)` / `Graph::of(&record)` plus `.has_many(rel, x)`, `.has_one(rel, x)`, `.belongs_to(rel, x)` (`x`: a create shape, a nested `Graph`, or `Destroy(record)`) and `.save(db)`: one transaction, `belongs_to` targets, the record, then children with its key. `#[has_many(.., autosave | autosave = false | validate = false)]` select what is saved and validated; failures are filed under `rel.col` (`on_assoc`) or `rel` (`on_relation`). Nothing is loaded implicitly.
+
 ### 5.3 Preloading and typed loaded state
 
 `with(relation)` loads a relation for every row of the result with **one extra

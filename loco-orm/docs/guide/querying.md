@@ -2261,3 +2261,36 @@ let every = Note::unscoped().count(db).await?;                     // all rows
 let old = Note::query().unscope(Note::archived).all(db).await?;    // by title, no `archived`
 let free = Note::query().unscope(Clause::Order).all(db).await?;    // live, unordered
 ```
+
+## 51. Autosave: saving a record with what it owns
+
+Rails' `post.comments.build(..); post.save` has no counterpart that hides state in the
+parent. Here the caller attaches what is to be saved to a `Graph`: `has_one`, `has_many` and
+`belongs_to` are checked against the relation's kind. A save runs in one transaction (a pool
+opens it): the `belongs_to` targets first, their key going into the record's write, then the
+record, then the children with its key. Only what was attached is touched; nothing is loaded.
+
+A relation's `autosave` says how much of an attachment is saved: written without it, only new
+records (a create shape or a nested `Graph`); `autosave`, also the changes of a stored record
+(`Graph::update(..)`) and a `Destroy(record)`; `autosave = false`, nothing. `validate` /
+`validate = false` decide whether the attached records' rules count (default: a `has_many`, or
+any relation with `autosave`).
+
+`graph.validate()` (and the start of `save`) checks the rules before any statement. A failure
+is filed on the record: `errors.on_assoc(Captain::ship, Ship::name)` with `autosave`
+(`on_assoc_at(rel, i, col)` after `.index_errors()`), `errors.on_relation(rel)` (`is invalid`)
+without it. A record queued with `Destroy` is not validated. `.skip_validation()` is
+`save(validate: false)`.
+
+```rust,ignore
+let hook = Graph::create(Captain::new().name("Hook"))
+    .has_one(Captain::ship, Ship::new().name("Jolly Roger"))
+    .has_many(Captain::birds, Bird::new().name("Polly").color("green"))
+    .save(db)
+    .await?;
+Graph::of(&hook)
+    .has_one(Captain::ship, Graph::update(ship.change().name("Black Pearl")))
+    .has_many(Captain::birds, Destroy(polly))
+    .save(db)
+    .await?;
+```

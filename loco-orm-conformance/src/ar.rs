@@ -370,6 +370,8 @@ pub mod assoc {
     /// Unit I1: the `inverse_of` models (`src/ar/assoc/i1.rs`).
     pub mod i1;
     pub mod w1;
+    /// Unit A2: the autosave models (`src/ar/assoc/a2.rs`).
+    pub mod a2;
     /// Unit D1: the default-scope models (`src/ar/assoc/d1.rs`).
     pub mod d1;
 
