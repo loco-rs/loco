@@ -760,6 +760,44 @@ pub trait Record: Keyed {
         async move { crate::write::attach_join::<R, E>(self, target, db).await }
     }
 
+    /// `developer.projects = [..]` over a `has_and_belongs_to_many`: afterwards exactly
+    /// `targets` are linked. Join rows of the targets that left go in one `DELETE`, one
+    /// `INSERT` per new target; the target rows themselves are not touched.
+    fn reattach<R, E>(
+        &self,
+        _relation: R,
+        targets: &[R::Target],
+        db: &E,
+    ) -> impl Future<Output = Result<()>> + Send
+    where
+        R: crate::load::Habtm<Source = Self>,
+        R::Target: Keyed,
+        E: Executor,
+    {
+        let keys: Vec<<R::Target as Keyed>::Key> = targets.iter().map(Keyed::key).collect();
+        async move { crate::write::reattach_join::<R, E>(self, keys, db).await }
+    }
+
+    /// `developer.project_ids = [..]`: [`reattach`](Self::reattach) by key. A key with no row
+    /// is `Error::NotFound` and nothing changes.
+    fn reattach_ids<R, E>(
+        &self,
+        relation: R,
+        ids: impl IntoIterator<Item = <R::Target as Keyed>::Key> + Send,
+        db: &E,
+    ) -> impl Future<Output = Result<()>> + Send
+    where
+        R: crate::load::Habtm<Source = Self>,
+        R::Target: Keyed,
+        E: Executor,
+    {
+        let ids: Vec<_> = ids.into_iter().collect();
+        async move {
+            let targets = <R::Target as Keyed>::find_many(ids, db).await?;
+            self.reattach(relation, &targets, db).await
+        }
+    }
+
     /// Remove the link between this record and `target` (every join row of the pair);
     /// returns how many rows went.
     fn detach<R, E>(

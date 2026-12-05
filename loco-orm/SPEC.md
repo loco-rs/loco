@@ -1218,6 +1218,11 @@ pub trait Attach: Record {
 is injected into a `PartialRow`; `delete` follows `dependent`, `destroy` runs the typed
 destroy, `clear` is `delete_all`. Each call is one transaction.
 
+`reload(db)` on `HasOneOf`, `BelongsToOf` and `ThroughOneOf` reads the current target
+again (`Option<Target>`); `BelongsToOf::build` is a create shape for the target (nothing is
+written). `Record::reattach(Rel, &[targets], db)` and `reattach_ids` make exactly those
+targets linked through a `has_and_belongs_to_many` (D122).
+
 ### 5.3 Preloading and typed loaded state
 
 `with(relation)` loads a relation for every row of the result with **one extra

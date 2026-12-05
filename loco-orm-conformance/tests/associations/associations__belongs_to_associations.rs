@@ -723,3 +723,110 @@ async fn associations__belongs_to_associations__test_belongs_to_with_inverse_ass
         return;
     }
 }
+
+// ---- rows W2 leaves as gaps (D122, GAPS-PP): each slug names what is missing -----------------
+
+#[tokio::test]
+async fn associations__belongs_to_associations__test_natural_assignment_with_primary_key() {
+    if gap("relation-primary-key") {
+        return;
+    }
+}
+
+#[tokio::test]
+async fn associations__belongs_to_associations__test_should_set_composite_foreign_key_on_association_when_key_changes_on_associated_record() {
+    if gap("composite-key-writer") {
+        return;
+    }
+}
+
+#[tokio::test]
+async fn associations__belongs_to_associations__test_clearing_optional_cpk_belongs_to_should_preserve_shared_pk() {
+    if gap("composite-key-writer") {
+        return;
+    }
+}
+
+#[tokio::test]
+async fn associations__belongs_to_associations__test_assignment_before_child_saved() {
+    if gap("association-writers-memory") {
+        return;
+    }
+}
+
+#[tokio::test]
+async fn associations__belongs_to_associations__test_assignment_before_child_saved_with_primary_key() {
+    if gap("association-writers-memory") {
+        return;
+    }
+}
+
+#[tokio::test]
+async fn associations__belongs_to_associations__test_polymorphic_assignment_foreign_key_type_string() {
+    if gap("polymorphic-writer") {
+        return;
+    }
+}
+
+#[tokio::test]
+async fn associations__belongs_to_associations__test_polymorphic_assignment_foreign_type_field_updating() {
+    if gap("polymorphic-writer") {
+        return;
+    }
+}
+
+#[tokio::test]
+async fn associations__belongs_to_associations__test_polymorphic_assignment_with_primary_key_foreign_type_field_updating() {
+    if gap("polymorphic-writer") {
+        return;
+    }
+}
+
+#[tokio::test]
+async fn associations__belongs_to_associations__test_polymorphic_assignment_updates_foreign_id_field_for_new_and_saved_records() {
+    if gap("polymorphic-writer") {
+        return;
+    }
+}
+
+#[tokio::test]
+async fn associations__belongs_to_associations__test_assignment_updates_foreign_id_field_for_new_and_saved_records() {
+    if gap("association-writers-memory") {
+        return;
+    }
+}
+
+#[tokio::test]
+async fn associations__belongs_to_associations__test_polymorphic_assignment_with_primary_key_updates_foreign_id_field_for_new_and_saved_records() {
+    if gap("polymorphic-writer") {
+        return;
+    }
+}
+
+#[tokio::test]
+async fn associations__belongs_to_associations__test_polymorphic_assignment_with_nil() {
+    if gap("polymorphic-writer") {
+        return;
+    }
+}
+
+#[tokio::test]
+async fn associations__belongs_to_associations__test_association_with_query_constraints_assigns_id_on_replacement() {
+    if gap("composite-key-writer") {
+        return;
+    }
+}
+
+// `citibank.firm = apple` is `citibank.assoc(BAccount::firm).set(&db, &apple)`: it stores the key
+// and answers the owner as stored (W2, D122).
+#[tokio::test]
+async fn associations__belongs_to_associations__test_natural_assignment() {
+    use loco_orm_conformance::ar::assoc::w1::WFirm;
+    use loco_orm_conformance::ar::assoc::w2::BAccount;
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let apple = WFirm::new().name("Apple").create(&tx).await.unwrap();
+    let citibank = BAccount::new().credit_limit(10).create(&tx).await.unwrap();
+    let citibank = citibank.assoc(BAccount::firm).set(&tx, &apple).await.unwrap();
+    check("L304", &citibank.firm_id);
+}

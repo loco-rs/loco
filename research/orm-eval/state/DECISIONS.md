@@ -70,6 +70,7 @@ Numbered decisions with rationale. Seeded from PLAN.md §0 and §0A; every API c
 
 | D117 | Owner-approved scale-out (2026-12-05): 4 local Sonnet worktree units plus 6 Sonnet cloud sessions on their own machines and branches (coord/remote-common.md), merged by the coordinator; >=70% Sonnet kept. Nested-attributes waits for A2 autosave, Y1 dirty-tracking+create_with takes its slot; D118-D123 reserved for R1 Q2 S2 K1 W2 Y1 | see ## D117 |
 | D109 | Unit D1: typed default scope, unscoped and unscope; na(R04) unscope-error rows and na(R08) savepoint rows | see ## D109 |
+| D122 | Unit W2: singular association writers. `reload` on `HasOneOf`/`BelongsToOf`/`ThroughOneOf`, `BelongsToOf::build`, `Record::reattach` / `reattach_ids` for habtm; 7 rows ported, 54 recorded gaps. | The has_one/belongs_to/through writers of D111 were already in place; what remained were reads, a build and the habtm list assignment. |
 
 ## D61 — Absent is a gap, not an exclusion (supersedes D60; reopens D47 and SPEC §11/§12 exclusions)
 
@@ -758,3 +759,14 @@ Rulings (D61, D66, D87, D93, D94):
 
 ## D117 — Scale-out to cloud sessions
 The 4-CPU coordinator machine saturates at 4 units. The owner approved 6 extra Sonnet cloud sessions, each on its own machine, one unit each, pushing its own branch; the coordinator fetches and merges them as worktree units. Nested attributes builds on autosave (A2, running), so it is queued until A2 merges; dirty tracking + create_with (Y1) takes the slot. Numbers: D118 R1 relation merge, D119 Q2 query cache, D120 S2 schema reflection, D121 K1 association scopes, D122 W2 singular writers, D123 Y1 dirty tracking/create_with. Guide sections 54-59. Next free after this batch: D124.
+
+## D122 — Unit W2: singular association writers
+
+W2 completed the singular writers on top of D111 (`create`, `set`, `clear` already existed for `has_one`, `belongs_to` and `has_one … through`) and ported the writer rows of the four singular files. Added: `reload(db)` on `HasOneOf`, `BelongsToOf` and `ThroughOneOf`; `BelongsToOf::build`; `Record::reattach(Rel, &[targets], db)` and `reattach_ids` for `has_and_belongs_to_many`. Models: `ar/assoc/w2.rs`. Tests: `loco-orm/tests/w2_features.rs` (both dialects), guide §58, SPEC §5.2.1.
+
+Rulings (D61, D87, D93, D94):
+1. habtm assignment is a `Record` method, not `assoc(..)`: a habtm has no join model, so it is not a `Joined` proxy, and C1 owns the has_many collection proxies. `reattach` is Rails' `projects = [..]`; `reattach_ids` is `project_ids = [..]` (an unknown key is `NotFound`, nothing changes). One `DELETE … IN (..)` for the targets that left, one `INSERT` per new target, none when the list is unchanged; one transaction.
+2. `Project.new` in the list is stored first by the caller; a typed list holds saved records. A blank id in `project_ids` has no typed form, so the "ignoring blanks" row runs the two real ids.
+3. `reload` is the relation's `first` (Rails orders by key): `Option<Target>`, not an error for an absent one.
+4. `BelongsToOf::build` does not point the owner at the built target; `set` does, after `.create(db)`.
+5. Rows that need an unsaved record held in memory, a statement count, or an STI join row stay gaps with a slug each in GAPS-PP (`association-writers-memory`, `polymorphic-optional-morph`, `polymorphic-writer`, `polymorphic-foreign-type`, `composite-key-writer`, `attribute-writer-override`, `sti-join-row`, `association-deprecation`; `relation-primary-key` was already recorded). The 61 rows moved from `deferred(association-writers)` to `port`: 7 ported (has_one_through 2, habtm 4, belongs_to 1), 54 gaps.

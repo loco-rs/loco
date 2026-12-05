@@ -332,3 +332,145 @@ async fn associations__has_one_associations__test_assignment_before_child_saved(
     let again = firm.related(WFirm::account).first(&tx).await.unwrap().unwrap();
     check("L523", &AsRails(&again));
 }
+
+// ---- rows W2 leaves as gaps (D122, GAPS-PP): each slug names what is missing -----------------
+
+#[tokio::test]
+async fn associations__has_one_associations__test_nullify_on_polymorphic_association() {
+    if gap("polymorphic-optional-morph") {
+        return;
+    }
+}
+
+#[tokio::test]
+async fn associations__has_one_associations__test_replacing_a_polymorphic_has_one_nullifies_the_type_column() {
+    if gap("polymorphic-optional-morph") {
+        return;
+    }
+}
+
+#[tokio::test]
+async fn associations__has_one_associations__test_nullification_on_destroyed_association() {
+    if gap("association-writers-memory") {
+        return;
+    }
+}
+
+#[tokio::test]
+async fn associations__has_one_associations__test_nullification_on_cpk_association() {
+    if gap("composite-key-writer") {
+        return;
+    }
+}
+
+#[tokio::test]
+async fn associations__has_one_associations__test_has_one_for_new_record_owner_with_composite_primary_key_present() {
+    if gap("composite-key-writer") {
+        return;
+    }
+}
+
+#[tokio::test]
+async fn associations__has_one_associations__test_has_one_for_new_record_owner_with_composite_primary_key_missing() {
+    if gap("composite-key-writer") {
+        return;
+    }
+}
+
+#[tokio::test]
+async fn associations__has_one_associations__test_association_change_calls_delete() {
+    if gap("association-writers-memory") {
+        return;
+    }
+}
+
+#[tokio::test]
+async fn associations__has_one_associations__test_association_change_calls_destroy() {
+    if gap("association-writers-memory") {
+        return;
+    }
+}
+
+#[tokio::test]
+async fn associations__has_one_associations__test_create_association_with_bang_failing() {
+    if gap("association-writers-memory") {
+        return;
+    }
+}
+
+#[tokio::test]
+async fn associations__has_one_associations__test_creation_failure_replaces_existing_without_dependent_option() {
+    if gap("association-writers-memory") {
+        return;
+    }
+}
+
+#[tokio::test]
+async fn associations__has_one_associations__test_creation_failure_due_to_new_record_should_raise_error() {
+    if gap("association-writers-memory") {
+        return;
+    }
+}
+
+#[tokio::test]
+async fn associations__has_one_associations__test_replacement_failure_due_to_existing_record_should_raise_error() {
+    if gap("association-writers-memory") {
+        return;
+    }
+}
+
+#[tokio::test]
+async fn associations__has_one_associations__test_replacement_failure_due_to_new_record_should_raise_error() {
+    if gap("association-writers-memory") {
+        return;
+    }
+}
+
+#[tokio::test]
+async fn associations__has_one_associations__test_build_with_block() {
+    if gap("attribute-writer-override") {
+        return;
+    }
+}
+
+#[tokio::test]
+async fn associations__has_one_associations__test_create_with_block() {
+    if gap("attribute-writer-override") {
+        return;
+    }
+}
+
+#[tokio::test]
+async fn associations__has_one_associations__test_create_bang_with_block() {
+    if gap("attribute-writer-override") {
+        return;
+    }
+}
+
+#[tokio::test]
+async fn associations__has_one_associations__test_has_one_transaction() {
+    if gap("association-writers-memory") {
+        return;
+    }
+}
+
+#[tokio::test]
+async fn associations__has_one_associations__test_has_one_assignment_dont_trigger_save_on_change_of_same_object() {
+    if gap("association-writers-memory") {
+        return;
+    }
+}
+
+#[tokio::test]
+async fn associations__has_one_associations__test_has_one_assignment_triggers_save_on_change_on_replacing_object() {
+    if gap("association-writers-memory") {
+        return;
+    }
+}
+
+#[tokio::test]
+async fn associations__has_one_associations__test_with_polymorphic_has_one_with_custom_columns_name() {
+    if gap("polymorphic-foreign-type") {
+        return;
+    }
+}
