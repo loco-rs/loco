@@ -355,6 +355,7 @@ impl DatabaseTasks {
                         sql: "SELECT current_database()::text".to_owned(),
                         binds: vec![],
                         skip_cache: true,
+                reports: Vec::new(),
                     })
                     .await?;
                 rows.first()
@@ -367,6 +368,7 @@ impl DatabaseTasks {
                         sql: "PRAGMA database_list".to_owned(),
                         binds: vec![],
                         skip_cache: true,
+                reports: Vec::new(),
                     })
                     .await?;
                 let main = rows
@@ -419,6 +421,7 @@ impl DatabaseTasks {
                 sql,
                 binds: vec![],
                 skip_cache: true,
+                reports: Vec::new(),
             })
             .await?;
         }
@@ -522,6 +525,7 @@ impl DatabaseTasks {
                 sql,
                 binds: vec![],
                 skip_cache: true,
+                reports: Vec::new(),
             })
             .await;
         admin.close().await;

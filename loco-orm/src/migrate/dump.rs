@@ -310,6 +310,7 @@ impl Db {
                 sql: sql.to_owned(),
                 binds,
                 skip_cache: true,
+                reports: Vec::new(),
             })
             .await?;
         rows.into_iter()
@@ -325,6 +326,7 @@ impl Db {
             sql: sql.to_owned(),
             binds: vec![],
             skip_cache: true,
+                reports: Vec::new(),
         })
         .await
     }
@@ -566,6 +568,7 @@ async fn pg_primary_keys(db: &Db) -> Result<BTreeMap<String, Vec<String>>> {
             sql: sql.to_owned(),
             binds: vec![],
             skip_cache: true,
+                reports: Vec::new(),
         })
         .await?;
     let mut out = BTreeMap::new();
@@ -1124,6 +1127,7 @@ async fn read_sqlite(db: &Db, options: &DumpOptions) -> Result<SchemaDump> {
                 sql: reflect::SQLITE_INDEX_COLUMNS.to_owned(),
                 binds: vec![Bind::Text(name.clone())],
                 skip_cache: true,
+                reports: Vec::new(),
             })
             .await?;
         let mut columns = Vec::new();
