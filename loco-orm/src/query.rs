@@ -4,9 +4,11 @@
 mod alias;
 mod batches;
 mod compose;
+mod load_async;
 mod merge;
 
 pub use batches::{loaded_batches, Batch, BatchOrder, InBatches};
+pub use load_async::Loading;
 
 pub use alias::TableAlias;
 pub use compose::{exists, not_exists, select, Correlated, InQuery, Locked};

@@ -357,6 +357,9 @@ struct DbInner {
     clock: Arc<dyn Clock>,
     dialect: Dialect,
     hooks: Arc<Hooks>,
+    /// More than one connection can be open at once (not an in-memory SQLite database,
+    /// not a pool of one): `load_async` can run in the background.
+    concurrent: bool,
 }
 
 /// A cloneable handle to a connection pool.
@@ -396,6 +399,7 @@ impl Db {
             max_lifetime: options.max_lifetime,
             lock_timeout: options.lock_timeout,
         };
+        let concurrent = config.max_connections > 1 && !config.url.contains(":memory:");
         let pool = driver::Pool::connect(&config).await?;
         let replica = match options.replica_url {
             Some(url) => {
@@ -420,8 +424,17 @@ impl Db {
                 clock: options.clock,
                 dialect,
                 hooks,
+                concurrent,
             }),
         })
+    }
+
+    /// Whether statements can run on more than one connection at once (Rails
+    /// `supports_concurrent_connections?`): a pool of one, or an in-memory SQLite database,
+    /// cannot, and [`Query::load_async`](crate::Query::load_async) then loads on first use.
+    #[must_use]
+    pub fn supports_concurrent_connections(&self) -> bool {
+        self.inner.concurrent
     }
 
     /// The dialect.

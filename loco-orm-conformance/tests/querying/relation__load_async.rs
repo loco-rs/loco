@@ -1,0 +1,467 @@
+//! `relation/load_async_test.rb` (unit L1, D130): `Query::load_async` and `Loading`.
+//!
+//! `Post.where(author_id: 1).load_async` is `Post::filter(..).load_async(&tx)`: the handle
+//! reads with `get().await` (Rails `to_a`). `scheduled?` is `is_scheduled()` (true until the
+//! rows are read), `loaded?` is `is_loaded()`, and the `async:` flag of the SQL event is
+//! `is_async()`. The fixture transaction holds the only connection, so the query runs on
+//! first read (`Loading` in `load_async.rs`); `LoadAsyncNullExecutorTest` is `load_now`,
+//! the foreground load Rails does when the executor is `nil`.
+#![allow(clippy::too_many_lines)]
+
+use loco_orm_conformance::ar::assoc::l1::{AnyPost, PostBase as Post};
+use loco_orm_conformance::oracle::Dialect as OracleDialect;
+use loco_orm_conformance::prelude::*;
+use serde_json::{json, Value};
+
+/// `fixtures :posts, :comments, :categories, :categories_posts` (`load_async_test.rb:12`).
+const FIXTURES: &[&str] = &["posts", "comments", "categories", "categories_posts"];
+
+/// `Post.where(author_id: 1)`.
+///
+/// Rails reads in the table's order; PostgreSQL gives no order without `ORDER BY`, so the
+/// port asks for the key order Rails' rows came back in.
+fn by_author() -> Query<Post> {
+    Post::filter(Post::author_id.eq(1)).order_by(Post::id)
+}
+
+/// Rows as the whole records Rails compares (`Post`, `SpecialPost`, ..).
+fn records(rows: &[Post]) -> Vec<AnyPost> {
+    rows.iter().cloned().map(|p| AnyPost::from_base(p).unwrap()).collect()
+}
+
+/// A relation as `refute_nil relation` records it.
+struct Rel(Vec<AnyPost>);
+impl Ser for Rel {
+    fn ser(&self) -> Value {
+        json!({ "__relation": "Post", "records": self.0.ser() })
+    }
+}
+
+const TITLES: &str = "Welcome to the weblog";
+
+// ---- LoadAsyncTest -------------------------------------------------------------------------
+
+#[tokio::test]
+async fn relation__load_async__test_scheduled() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let mut posts = by_author().load_async(&tx);
+    check("L21", &posts.is_scheduled());
+    check("L23", &posts.is_loaded());
+    posts.get().await.unwrap();
+    check("L25", &!posts.is_scheduled());
+}
+
+#[tokio::test]
+async fn relation__load_async__test_null_scheduled() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let mut posts = Post::query().none().load_async(&tx);
+    check("L33", &posts.is_scheduled());
+    check("L35", &posts.is_loaded());
+    posts.get().await.unwrap();
+    check("L37", &!posts.is_scheduled());
+}
+
+#[tokio::test]
+async fn relation__load_async__test_reset() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let mut posts = by_author().load_async(&tx);
+    check("L45", &posts.is_scheduled());
+    posts.reset();
+    check("L48", &!posts.is_scheduled());
+}
+
+#[tokio::test]
+async fn relation__load_async__test_load_async_has_many_association() {
+    // The rows assert the instrumentation event `["Comment Load", true]`: the SQL event
+    // carries the statement, not a Rails event name.
+    if known_gap(OracleDialect::Sqlite, "async-event-names")
+        || known_gap(OracleDialect::Postgres, "async-event-names")
+    {
+        return;
+    }
+}
+
+#[tokio::test]
+async fn relation__load_async__test_load_async_has_many_through_association() {
+    if known_gap(OracleDialect::Sqlite, "async-event-names")
+        || known_gap(OracleDialect::Postgres, "async-event-names")
+    {
+        return;
+    }
+}
+
+#[tokio::test]
+async fn relation__load_async__test_simple_query() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let mut posts = by_author().load_async(&tx);
+    let rows = records(posts.get().await.unwrap());
+    check("L137", &rows);
+    check("L138", &posts.is_async());
+}
+
+#[tokio::test]
+async fn relation__load_async__test_load_async_from_transaction() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    // The block reads the handle before it rolls back: Rails runs the query on the open
+    // transaction as soon as it is scheduled, here it runs on first read.
+    let (scheduled, loaded, posts) = tx
+        .transaction(async |sp| {
+            by_author().change().title("In Transaction").update_all(sp).await?;
+            let posts = by_author().load_async(sp);
+            let scheduled = posts.is_scheduled();
+            let loaded = posts.is_loaded();
+            let rows = posts.wait().await?;
+            sp.set_rollback_only();
+            Ok((scheduled, loaded, rows))
+        })
+        .await
+        .unwrap();
+    check("L151", &scheduled);
+    check("L153", &loaded);
+    let rows = records(posts.as_slice());
+    let mut titles: Vec<String> = rows
+        .iter()
+        .map(|p| match p {
+            AnyPost::Base(p) => p.title.clone(),
+            AnyPost::Post(p) => p.title.clone(),
+            AnyPost::SpecialPost(p) => p.title.clone(),
+            AnyPost::StiPost(p) => p.title.clone(),
+        })
+        .collect();
+    titles.dedup();
+    check("L157", &Rel(rows));
+    check("L158", &titles);
+}
+
+#[tokio::test]
+async fn relation__load_async__test_eager_loading_query() {
+    // `eager_load(:comments)` is a single `LEFT OUTER JOIN` statement that fills the
+    // association (SPEC: `eager_load` is built in `eager-load-join`, not on the async path).
+    if known_gap(OracleDialect::Sqlite, "eager-load-join")
+        || known_gap(OracleDialect::Postgres, "eager-load-join")
+    {
+        return;
+    }
+}
+
+#[tokio::test]
+async fn relation__load_async__test_contradiction() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let (rows, sql) = capture(async {
+        let none: [Id<Post>; 0] = [];
+        Post::filter(Post::id.in_list(none)).load_async(&tx).wait().await
+    })
+    .await;
+    check("L261", &sql.statements.len());
+    rows.unwrap();
+    let mut none = Post::filter(Post::id.in_list([] as [Id<Post>; 0])).load_async(&tx);
+    none.reset();
+}
+
+#[tokio::test]
+async fn relation__load_async__test_pluck() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let mut posts = by_author().load_async(&tx);
+    let titles: Vec<String> = posts.get().await.unwrap().iter().map(|p| p.title.clone()).collect();
+    check("L270", &titles);
+}
+
+#[tokio::test]
+async fn relation__load_async__test_count() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let count = by_author().count_async(&tx).wait().await;
+    check("L275", &count);
+}
+
+#[tokio::test]
+async fn relation__load_async__test_size() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let mut posts = by_author().load_async(&tx);
+    check("L283", &posts.size().await);
+    check("L284", &posts.is_loaded());
+}
+
+#[tokio::test]
+async fn relation__load_async__test_empty() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let mut posts = by_author().load_async(&tx);
+    check("L290", &posts.is_empty().await);
+    check("L291", &posts.is_loaded());
+}
+
+#[tokio::test]
+async fn relation__load_async__test_load_async_pluck_with_query_cache() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let mut posts = by_author().load_async(&tx);
+    let titles: Vec<String> = posts.get().await.unwrap().iter().map(|p| p.title.clone()).collect();
+    check("L297", &titles);
+}
+
+#[tokio::test]
+async fn relation__load_async__test_load_async_count_with_query_cache() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let count = by_author().count_async(&tx).wait().await;
+    check("L304", &count);
+}
+
+// ---- LoadAsyncNullExecutorTest: `load_now` --------------------------------------------------
+
+#[tokio::test]
+async fn relation__load_async__test_scheduled_2() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let mut posts = by_author().load_now(&tx).await.unwrap();
+    check("L324", &!posts.is_scheduled());
+    check("L325", &posts.is_loaded());
+    posts.get().await.unwrap();
+    check("L327", &!posts.is_scheduled());
+}
+
+#[tokio::test]
+async fn relation__load_async__test_reset_2() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let mut posts = by_author().load_now(&tx).await.unwrap();
+    check("L332", &!posts.is_scheduled());
+    posts.reset();
+    check("L334", &!posts.is_scheduled());
+}
+
+#[tokio::test]
+async fn relation__load_async__test_simple_query_2() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let mut posts = by_author().load_now(&tx).await.unwrap();
+    let rows = records(posts.get().await.unwrap());
+    check("L351", &rows);
+    check("L352", &posts.is_async());
+}
+
+#[tokio::test]
+async fn relation__load_async__test_load_async_from_transaction_2() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let (scheduled, loaded, posts) = tx
+        .transaction(async |sp| {
+            by_author().change().title("In Transaction").update_all(sp).await?;
+            let posts = by_author().load_now(sp).await?;
+            let scheduled = posts.is_scheduled();
+            let loaded = posts.is_loaded();
+            sp.set_rollback_only();
+            Ok((scheduled, loaded, posts))
+        })
+        .await
+        .unwrap();
+    check("L362", &!scheduled);
+    check("L363", &loaded);
+    let rows = records(posts.wait().await.unwrap().as_slice());
+    let mut titles: Vec<String> = rows
+        .iter()
+        .map(|p| match p {
+            AnyPost::Base(p) => p.title.clone(),
+            AnyPost::Post(p) => p.title.clone(),
+            AnyPost::SpecialPost(p) => p.title.clone(),
+            AnyPost::StiPost(p) => p.title.clone(),
+        })
+        .collect();
+    titles.dedup();
+    check("L367", &Rel(rows));
+    check("L368", &titles);
+}
+
+#[tokio::test]
+async fn relation__load_async__test_eager_loading_query_2() {
+    if known_gap(OracleDialect::Sqlite, "eager-load-join")
+        || known_gap(OracleDialect::Postgres, "eager-load-join")
+    {
+        return;
+    }
+}
+
+#[tokio::test]
+async fn relation__load_async__test_contradiction_2() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let (rows, sql) = capture(async {
+        let none: [Id<Post>; 0] = [];
+        Post::filter(Post::id.in_list(none)).load_now(&tx).await
+    })
+    .await;
+    check("L399", &sql.statements.len());
+    rows.unwrap();
+}
+
+#[tokio::test]
+async fn relation__load_async__test_pluck_2() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let mut posts = by_author().load_now(&tx).await.unwrap();
+    let titles: Vec<String> = posts.get().await.unwrap().iter().map(|p| p.title.clone()).collect();
+    check("L408", &titles);
+}
+
+#[tokio::test]
+async fn relation__load_async__test_size_2() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let mut posts = by_author().load_now(&tx).await.unwrap();
+    check("L416", &posts.size().await);
+    check("L417", &posts.is_loaded());
+}
+
+#[tokio::test]
+async fn relation__load_async__test_empty_2() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let mut posts = by_author().load_now(&tx).await.unwrap();
+    check("L423", &posts.is_empty().await);
+    check("L424", &posts.is_loaded());
+}
+
+// ---- LoadAsyncMultiThreadPoolExecutorTest ----------------------------------------------------
+
+#[tokio::test]
+async fn relation__load_async__test_scheduled_3() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let mut posts = by_author().load_async(&tx);
+    check("L468", &posts.is_scheduled());
+    check("L469", &posts.is_loaded());
+    posts.get().await.unwrap();
+    check("L471", &!posts.is_scheduled());
+}
+
+#[tokio::test]
+async fn relation__load_async__test_reset_3() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let mut posts = by_author().load_async(&tx);
+    check("L476", &posts.is_scheduled());
+    posts.reset();
+    check("L478", &!posts.is_scheduled());
+}
+
+#[tokio::test]
+async fn relation__load_async__test_simple_query_3() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let mut posts = by_author().load_async(&tx);
+    let rows = records(posts.get().await.unwrap());
+    check("L495", &rows);
+    check("L496", &posts.is_async());
+}
+
+#[tokio::test]
+async fn relation__load_async__test_load_async_from_transaction_3() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let (scheduled, loaded, posts) = tx
+        .transaction(async |sp| {
+            by_author().change().title("In Transaction").update_all(sp).await?;
+            let posts = by_author().load_async(sp);
+            let scheduled = posts.is_scheduled();
+            let loaded = posts.is_loaded();
+            let rows = posts.wait().await?;
+            sp.set_rollback_only();
+            Ok((scheduled, loaded, rows))
+        })
+        .await
+        .unwrap();
+    check("L506", &scheduled);
+    check("L507", &loaded);
+    let rows = records(posts.as_slice());
+    let mut titles: Vec<String> = rows
+        .iter()
+        .map(|p| match p {
+            AnyPost::Base(p) => p.title.clone(),
+            AnyPost::Post(p) => p.title.clone(),
+            AnyPost::SpecialPost(p) => p.title.clone(),
+            AnyPost::StiPost(p) => p.title.clone(),
+        })
+        .collect();
+    titles.dedup();
+    check("L511", &Rel(rows));
+    check("L512", &titles);
+}
+
+#[tokio::test]
+async fn relation__load_async__test_eager_loading_query_3() {
+    if known_gap(OracleDialect::Sqlite, "eager-load-join")
+        || known_gap(OracleDialect::Postgres, "eager-load-join")
+    {
+        return;
+    }
+}
+
+#[tokio::test]
+async fn relation__load_async__test_contradiction_3() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let (rows, sql) = capture(async {
+        let none: [Id<Post>; 0] = [];
+        Post::filter(Post::id.in_list(none)).load_async(&tx).wait().await
+    })
+    .await;
+    check("L541", &sql.statements.len());
+    rows.unwrap();
+}
+
+#[tokio::test]
+async fn relation__load_async__test_pluck_3() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let mut posts = by_author().load_async(&tx);
+    let titles: Vec<String> = posts.get().await.unwrap().iter().map(|p| p.title.clone()).collect();
+    check("L550", &titles);
+}
+
+#[tokio::test]
+async fn relation__load_async__test_size_3() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let mut posts = by_author().load_async(&tx);
+    check("L558", &posts.size().await);
+    check("L559", &posts.is_loaded());
+}
+
+#[tokio::test]
+async fn relation__load_async__test_empty_3() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let mut posts = by_author().load_async(&tx);
+    check("L565", &posts.is_empty().await);
+    check("L566", &posts.is_loaded());
+}
+
+// ---- LoadAsyncMixedThreadPoolExecutorTest: two databases -------------------------------------
+
+#[tokio::test]
+async fn relation__load_async__test_scheduled_4() {
+    // The test loads from a second database with `max_threads: 0` next to the primary.
+    if known_gap(OracleDialect::Sqlite, "async-multi-db")
+        || known_gap(OracleDialect::Postgres, "async-multi-db")
+    {
+        return;
+    }
+}
+
+#[tokio::test]
+async fn relation__load_async__test_simple_query_4() {
+    if known_gap(OracleDialect::Sqlite, "async-multi-db")
+        || known_gap(OracleDialect::Postgres, "async-multi-db")
+    {
+        return;
+    }
+}
