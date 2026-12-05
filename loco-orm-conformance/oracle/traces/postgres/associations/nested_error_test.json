@@ -56,7 +56,7 @@
               "sql": "INSERT INTO \"tuning_pegs\" (\"guitar_id\", \"pitch\") VALUES ($1, $2) RETURNING \"id\"",
               "name": "TuningPeg Create",
               "binds": [
-                3,
+                1,
                 1.0
               ]
             },
@@ -72,7 +72,7 @@
               "sql": "INSERT INTO \"tuning_pegs\" (\"guitar_id\", \"pitch\") VALUES ($1, $2) RETURNING \"id\"",
               "name": "TuningPeg Create",
               "binds": [
-                3,
+                1,
                 2.0
               ]
             },
@@ -170,14 +170,14 @@
           "expected": {
             "__record": "Guitar",
             "attributes": {
-              "id": 3,
+              "id": 1,
               "color": null
             }
           },
           "value": {
             "__record": "Guitar",
             "attributes": {
-              "id": 3,
+              "id": 1,
               "color": null
             }
           },
@@ -235,7 +235,7 @@
             },
             {
               "sql": "INSERT INTO \"guitars\" DEFAULT VALUES RETURNING \"id\"",
-              "name": "#<Class:0x00007f0abad4c440> Create"
+              "name": "#<Class:0x00007fe079af0008> Create"
             },
             {
               "sql": "RELEASE SAVEPOINT active_record_1",
@@ -247,7 +247,7 @@
             },
             {
               "sql": "INSERT INTO \"tuning_pegs\" (\"guitar_id\", \"pitch\") VALUES ($1, $2) RETURNING \"id\"",
-              "name": "#<Class:0x00007f0abad4f000> Create",
+              "name": "#<Class:0x00007fe079af3168> Create",
               "binds": [
                 1,
                 1.0
@@ -263,7 +263,7 @@
             },
             {
               "sql": "INSERT INTO \"tuning_pegs\" (\"guitar_id\", \"pitch\") VALUES ($1, $2) RETURNING \"id\"",
-              "name": "#<Class:0x00007f0abad4f000> Create",
+              "name": "#<Class:0x00007fe079af3168> Create",
               "binds": [
                 1,
                 2.0
@@ -400,11 +400,6 @@
           "passed": true,
           "statements": [
 
-          ],
-          "volatile": true,
-          "volatile_paths": [
-            "expected.attributes.id",
-            "value.attributes.id"
           ]
         }
       ],
@@ -450,7 +445,7 @@
             },
             {
               "sql": "INSERT INTO \"guitars\" DEFAULT VALUES RETURNING \"id\"",
-              "name": "#<Class:0x00007f0aba768498> Create"
+              "name": "#<Class:0x00007fe0799c7dc0> Create"
             },
             {
               "sql": "RELEASE SAVEPOINT active_record_1",
@@ -525,14 +520,14 @@
           "expected": {
             "__record": "Guitar",
             "attributes": {
-              "id": 2,
+              "id": 1,
               "color": null
             }
           },
           "value": {
             "__record": "Guitar",
             "attributes": {
-              "id": 2,
+              "id": 1,
               "color": null
             }
           },
@@ -545,11 +540,6 @@
           "passed": true,
           "statements": [
 
-          ],
-          "volatile": true,
-          "volatile_paths": [
-            "expected.attributes.id",
-            "value.attributes.id"
           ]
         }
       ],
