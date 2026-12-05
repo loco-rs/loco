@@ -825,3 +825,39 @@ async fn batches__test_in_batches_does_not_disable_the_query_cache_inside_the_gi
     // The walk's own two statements (peek and read-all) are outside the counted block.
     check("L1045", &sent(&sql).saturating_sub(2));
 }
+
+#[tokio::test]
+async fn batches__test_in_batches_should_not_ignore_default_scope_without_order_statements() {
+    use loco_orm_conformance::ar::assoc::l1::SpecialPostWithDefaultScope as Special;
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let mut seen: Vec<Id<Special>> = Vec::new();
+    Special::query()
+        .in_batches(1000)
+        .each(&tx, async |batch| {
+            seen.extend(batch.relation().select(Special::id).all(&tx).await?);
+            Ok(())
+        })
+        .await
+        .unwrap();
+    seen.sort();
+    check("L760", &seen);
+}
+
+#[tokio::test]
+async fn batches__test_in_batches_iterating_using_custom_columns() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    // `cursor: :id, order: :desc`: the key, walked downwards.
+    let mut posts: Vec<Post> = Vec::new();
+    Post::query()
+        .in_batches(1)
+        .order(BatchOrder::Desc)
+        .each_record(&tx, async |post| {
+            posts.push(post);
+            Ok(())
+        })
+        .await
+        .unwrap();
+    check("L897", &posts);
+}
