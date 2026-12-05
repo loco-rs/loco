@@ -2,7 +2,7 @@
   "phase": "2",
   "wave": null,
   "cycle": 0,
-  "step": "verify 36 running on be2e323 (W6-A X1 T3 N2 S2 A3 W6-B W6-C merged); C2b, build-speed BS running; Forge trial blocked on owner approval; next free decision D156",
+  "step": "verify 36 GREEN at be2e323: KPI 2 sqlite 1699/3359 (50.6%), pg 1743/3398 (51.3%) vs 36.4% at verify 35 like-for-like; KPI 4 0 of 2492; C2b + build-speed running; Forge trial blocked on owner approval; next free decision D156",
   "units": {
     "J1": {
       "where": "local worktree",
@@ -157,7 +157,7 @@
   },
   "parked": false,
   "fix_rounds": {},
-  "last_green": 35,
+  "last_green": 36,
   "batch_size": 1000,
   "open_decisions": [],
   "probes": {
