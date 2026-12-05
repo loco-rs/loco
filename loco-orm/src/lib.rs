@@ -53,7 +53,7 @@ pub use insert_select::{InsertColumns, InsertSelect};
 pub use load::{has_inverse, inverse_of, Include, Relation, RelationInfo, RelationOps};
 pub use model::{Column, Draft, Hooks, Keyed, Model, Op, Record, Required, Writable};
 pub use query::{
-    exists, not_exists, select, Clause, Correlated, Grouped, InQuery, Locked, Page, Query, ScopeForCreate, Select,
+    exists, not_exists, select, loaded_batches, Batch, BatchOrder, Clause, Correlated, Loading, Grouped, InQuery, Locked, Page, Query, ScopeForCreate, Select,
     Unscope,
 };
 pub use types::{Date, Decimal, Id, Json, NaiveDateTime, Time, Timestamp, Uuid, Value};
@@ -78,7 +78,7 @@ pub mod prelude {
     pub use crate::load::{has_inverse, inverse_of, Include, RelationInfo, RelationOps};
     pub use crate::model::{Column, Draft, Hooks, Keyed, Model, Op, Record, Required, Writable};
     pub use crate::query::{exists, not_exists, select, InQuery, TableAlias};
-    pub use crate::query::{Clause, Page, Query};
+    pub use crate::query::{Batch, BatchOrder, Clause, Loading, Page, Query};
     pub use crate::write::{Dependent, Loaded, Destroy, Graph};
     pub use crate::types::{Date, Decimal, Id, Json, NaiveDateTime, Time, Timestamp, Uuid};
     pub use loco_orm_macros::{db_enum, model, sti_enum};

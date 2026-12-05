@@ -44,7 +44,7 @@ mod relation__delete_all {}
 /// `relation/field_ordered_values_test.rb`: 15 manifest rows, 12 `port`.
 mod relation__field_ordered_values {}
 /// `relation/load_async_test.rb`: 39 manifest rows, 0 `port`.
-mod relation__load_async {}
+mod relation__load_async;
 /// `relation/merging_test.rb`: 34 manifest rows, 2 `port`.
 mod relation__merging;
 /// `relation/mutation_test.rb`: 22 manifest rows, 0 `port`.
