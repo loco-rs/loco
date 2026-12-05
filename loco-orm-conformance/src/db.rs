@@ -34,6 +34,8 @@ pub struct Cx {
     id: String,
     /// The throwaway database of an isolated PostgreSQL test.
     private: Option<String>,
+    /// Dropping this (with the `Cx`) disarms the watchdog thread of [`watchdog`].
+    _watchdog: std::sync::mpsc::Sender<()>,
 }
 
 impl std::fmt::Debug for Cx {
@@ -52,6 +54,48 @@ static SERIAL: tokio::sync::Semaphore = tokio::sync::Semaphore::const_new(1);
 /// How long the harness waits for the test lock or a database connection before it
 /// panics with a message instead of hanging the whole run (D132).
 const ACQUIRE_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(60);
+
+/// Per-test time limit in seconds (env `ORM_TEST_TIMEOUT_SECS`, default 300, 0 = none).
+fn test_timeout() -> Option<std::time::Duration> {
+    let secs = match std::env::var("ORM_TEST_TIMEOUT_SECS") {
+        Ok(v) => v.trim().parse::<u64>().unwrap_or_else(|_| {
+            panic!("oracle: ORM_TEST_TIMEOUT_SECS must be a whole number of seconds, got {v:?}")
+        }),
+        Err(_) => 300,
+    };
+    (secs > 0).then(|| std::time::Duration::from_secs(secs))
+}
+
+/// libtest has no per-test timeout, so a test that hangs would stall the whole run. A watchdog
+/// thread aborts the process, naming the test, if the returned sender is not dropped (the `Cx`
+/// dropped) within the limit (D133). It writes straight to stderr: libtest's capture would
+/// swallow `eprintln!` from a thread spawned by a test.
+fn watchdog(id: &str) -> std::sync::mpsc::Sender<()> {
+    use std::io::Write as _;
+    let (tx, rx) = std::sync::mpsc::channel::<()>();
+    if let Some(limit) = test_timeout() {
+        let id = id.to_owned();
+        let spawned = std::thread::Builder::new()
+            .name("orm-watchdog".into())
+            .spawn(move || {
+                if let Err(std::sync::mpsc::RecvTimeoutError::Timeout) = rx.recv_timeout(limit) {
+                    let msg = format!(
+                        "\nORM_TEST_TIMEOUT: test `{id}` ran longer than {}s \
+                         (ORM_TEST_TIMEOUT_SECS); aborting the process\n",
+                        limit.as_secs()
+                    );
+                    let _ = std::io::stderr().write_all(msg.as_bytes());
+                    let _ = std::io::stdout().write_all(msg.as_bytes());
+                    std::process::abort();
+                }
+            });
+        assert!(
+            spawned.is_ok(),
+            "oracle: cannot start the test watchdog thread"
+        );
+    }
+    tx
+}
 
 pub(crate) fn test_id() -> String {
     let t = std::thread::current();
@@ -123,6 +167,7 @@ impl Cx {
         // Until `Self` exists, a panic while opening must still hand it back.
         let opening = Release;
         let id = test_id();
+        let watchdog = watchdog(&id);
         let dialect = Dialect::current();
         oracle::begin(&id, dialect);
         let fixtures: Vec<Fixture> = fixtures.iter().filter_map(|s| load_fixture(s)).collect();
@@ -144,6 +189,7 @@ impl Cx {
             fixtures,
             id,
             private,
+            _watchdog: watchdog,
         }
     }
 
