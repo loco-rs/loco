@@ -2,7 +2,7 @@
   "phase": "2",
   "wave": null,
   "cycle": 0,
-  "step": "verify 35 green; D145 merged; UPSTREAM U1 ready (awaiting owner); 7 cloud units green, under Opus review + re-merging base 09f1184; next: merge them, then sharded verify 36; next free decision D146",
+  "step": "7 cloud units fixing Opus review findings (D146-D152 claimed); next: merge each, then sharded verify 36; next free decision D153",
   "units": {
     "J1": {
       "where": "local worktree",
