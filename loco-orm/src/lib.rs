@@ -31,6 +31,7 @@ pub mod migrate;
 pub mod model;
 pub mod query;
 pub mod raw;
+
 #[doc(hidden)]
 pub mod scope;
 pub mod types;
@@ -50,6 +51,8 @@ pub use expr::{
     Text, Window,
 };
 pub use insert_select::{InsertColumns, InsertSelect};
+pub use migrate::reflect;
+pub use migrate::reflect::Reflect;
 pub use load::{has_inverse, inverse_of, Include, Relation, RelationInfo, RelationOps};
 pub use model::{Column, Draft, Hooks, Keyed, Model, Op, Record, Required, Writable};
 pub use query::{
@@ -63,6 +66,7 @@ pub use write::{InsertMany, ManyRows, NewRow, OneRow};
 /// Everything application code normally needs.
 pub mod prelude {
     pub use crate::alias;
+    pub use crate::migrate::reflect::Reflect;
     pub use crate::error::{Error, Result};
     pub use crate::exec::{
         Connection, Db, Dialect, Executor, InTransaction, Primary, Replica, Savepoint, Transact,

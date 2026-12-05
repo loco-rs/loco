@@ -23,6 +23,8 @@ mod recorded;
 mod recorder;
 mod runner;
 mod schema;
+pub mod reflect;
+pub use crate::render::reflect as reflect_sql;
 
 use std::sync::Arc;
 
