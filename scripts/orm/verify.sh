@@ -316,13 +316,56 @@ v3() {  # proofs proof_pa..pg, brief and the trybuild `ui` target are all test t
   return $rc
 }
 
+# D155: the Postgres conformance run is the longest single process of a verify, so it is split into
+# ORM_VERIFY_PG_SPLIT (default 3) processes by test binary (weights = test-file counts, longest first);
+# their outputs and ORACLE_REPORT files are concatenated into the usual single files afterwards.
+conformance_pg() {
+  local n="${ORM_VERIFY_PG_SPLIT:-3}" k out rep pids=() rc=0
+  if [ $FILTER -ne 0 ] || [ "$JOBS_MAX" -le 1 ] || [ "$n" -le 1 ]; then conformance postgres; return; fi
+  have_conf >&2; k=$?; [ $k -eq 1 ] && return 0; [ $k -eq 2 ] && return 1
+  local plan
+  plan="$($PY - "$L/$CONF" "$n" <<'PYEOF'
+import os, sys
+base, n = sys.argv[1], int(sys.argv[2])
+u = {"lib": 1, "doc": 1}
+t = os.path.join(base, "tests")
+for e in sorted(os.listdir(t)):
+    p = os.path.join(t, e)
+    if e.endswith(".rs") and os.path.isfile(p):
+        u[e[:-3]] = 1
+    elif os.path.isfile(os.path.join(p, "main.rs")):
+        u[e] = max(sum(f.endswith(".rs") for _, _, fs in os.walk(p) for f in fs), 1)
+load, mine = [0] * n, [[] for _ in range(n)]
+for b in sorted(u, key=lambda b: (-u[b], b)):
+    j = min(range(n), key=lambda j: (load[j], j))
+    load[j] += u[b]; mine[j].append("loco-orm-conformance/" + b)
+for j in range(n):
+    print(j + 1, " ".join(sorted(mine[j])))
+PYEOF
+)" || return 1
+  while read -r k units; do
+    [ -n "$units" ] || continue
+    out="$D/tests-conformance-postgres.part$k.txt"; rep="$D/oracle-conformance-postgres.part$k.jsonl"
+    ( FILTER=1; PLAN="$units"
+      ORACLE_REPORT="$rep" ORM_DIALECT=postgres \
+        run_pkg loco-orm-conformance "$out" "" --all-features --no-fail-fast -- --test-threads=1 ) &
+    pids+=($!)
+  done <<<"$plan"
+  for k in "${pids[@]}"; do wait "$k" || rc=1; done
+  cat "$D"/tests-conformance-postgres.part*.txt >"$D/tests-conformance-postgres.txt"
+  cat "$D"/oracle-conformance-postgres.part*.jsonl >"$D/oracle-conformance-postgres.jsonl" 2>/dev/null
+  rm -f "$D"/tests-conformance-postgres.part*.txt "$D"/oracle-conformance-postgres.part*.jsonl
+  note_timeouts "$D/tests-conformance-postgres.txt"
+  return $rc
+}
+
 v4() {  # the same tests against Postgres; `brief` switches to it when ORM_PG_URL is set
   [ -n "${ORM_PG_URL:-}" ] || { echo "  ORM_PG_URL is not set"; return 1; }
   local rc=0
   prebuild v4 || return 1
   export ORM_CARGO_NOLOCK=1
   bg unit_tests postgres -postgres
-  if conf_or_skip; then bg conformance postgres; fi
+  if conf_or_skip; then bg conformance_pg; fi
   [ $FAILED -eq 0 ] || rc=1
   waitall || rc=1
   unset ORM_CARGO_NOLOCK
