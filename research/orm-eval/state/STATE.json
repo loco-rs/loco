@@ -2,7 +2,7 @@
   "phase": "2",
   "wave": null,
   "cycle": 0,
-  "step": "merged W6-A X1 T3 N2 S2 A3; waiting on C2 fixes; W6-B/C under Opus review; BS running; Forge trial blocked on owner approval; then sharded verify 36; next free decision D156",
+  "step": "verify 36 running on be2e323 (W6-A X1 T3 N2 S2 A3 W6-B W6-C merged); C2b, build-speed BS running; Forge trial blocked on owner approval; next free decision D156",
   "units": {
     "J1": {
       "where": "local worktree",
@@ -94,7 +94,8 @@
       "branch": "claude/orm-unit-c2",
       "decision": "D128",
       "guide": 63,
-      "session": "session_01GMTETihiBksgfHraJ7dh5L"
+      "session": "session_01GMTETihiBksgfHraJ7dh5L",
+      "status": "superseded by C2b (session refused peer-message fixes)"
     },
     "X1": {
       "branch": "claude/orm-unit-x1",
@@ -128,13 +129,13 @@
       "session": "session_01GMTETjuLTUcsg1TXhFD4TH",
       "branch": "claude/orm-unit-w6b",
       "decision": "D153",
-      "status": "done d33de7d, under Opus review"
+      "status": "merged d680b51"
     },
     "W6C": {
       "session": "session_01GMTETfzo14T2bMZW51Mcgh",
       "branch": "claude/orm-unit-w6c",
       "decision": "D154",
-      "status": "done e0633e5, under Opus review"
+      "status": "merged be2e323"
     },
     "BS": {
       "session": "session_01GMTETgfdrV1MKVug6Us3XU",
@@ -146,6 +147,12 @@
       "session": "session_01GMTETinPUGm3b8eQfdoJMY",
       "branch": "claude/orm-forge-trial",
       "status": "blocked: installer needs owner approval in that session"
+    },
+    "C2B": {
+      "session": "session_01GMTETfvzp72KQwrVXL5mwL",
+      "branch": "claude/orm-unit-c2b",
+      "decision": "D146",
+      "status": "running: base merge + review fixes"
     }
   },
   "parked": false,
