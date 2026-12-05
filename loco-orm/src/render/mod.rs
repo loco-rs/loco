@@ -809,6 +809,9 @@ fn with_clause(ast: &SelectAst, st: &mut sq::SelectStatement, dialect: Dialect) 
 }
 
 fn select_statement(ast: &SelectAst, dialect: Dialect) -> Result<sq::SelectStatement> {
+    if let Some(message) = &ast.invalid {
+        return Err(crate::error::Error::Configuration(message.clone()));
+    }
     if let Some(feature) = ast.pending {
         return Err(unsupported(feature, dialect));
     }

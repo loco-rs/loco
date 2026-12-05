@@ -847,7 +847,7 @@ area = "querying"
 ruby = "test_preloading_with_associations_and_merges"
 class = "RelationTest"
 kind = "def"
-status = "deferred(relation-merge)"
+status = "port"
 tags = ["spec-gap:11:merge"]
 
 [[test]]

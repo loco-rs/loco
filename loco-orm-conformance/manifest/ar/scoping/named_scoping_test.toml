@@ -52,7 +52,7 @@ area = "querying"
 ruby = "test_calling_merge_at_first_in_scope"
 class = "NamedScopingTest"
 kind = "def"
-status = "deferred(relation-merge)"
+status = "port"
 tags = ["t1e:was:port"]
 
 [[test]]

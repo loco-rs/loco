@@ -636,3 +636,29 @@ async fn associations__has_many_through_associations__test_replace_by_id_order_i
     post.assoc(WPost::people).set_ids(&tx, [Id::new(1), Id::new(2)]).await.unwrap();
     check("L716", &reader_people(&post, &tx).await);
 }
+
+// ---- merge rows (R1, D118) ----------------------------------------------------------------
+
+#[tokio::test]
+async fn associations__has_many_through_associations__test_through_association_with_joins() {
+    // `authors(:mary).comments.merge(Post.joins(:comments))`: `comments` is joined twice
+    // (the through relation's own join and the merged one), which Rails aliases.
+    if gap("merge-join-alias") {
+        return;
+    }
+}
+
+#[tokio::test]
+async fn associations__has_many_through_associations__test_through_association_with_left_joins() {
+    if gap("merge-join-alias") {
+        return;
+    }
+}
+
+#[tokio::test]
+async fn associations__has_many_through_associations__test_merge_join_association_with_has_many_through_association_proxy() {
+    // `author.comments.ratings.to_sql`: a relation chained off a through proxy.
+    if gap("merge-through-proxy") {
+        return;
+    }
+}

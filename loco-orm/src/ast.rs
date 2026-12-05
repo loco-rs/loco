@@ -268,6 +268,87 @@ impl Node {
         }
     }
 
+    /// The top-level `AND` terms of a condition (a condition that is not an `AND` is one term).
+    #[must_use]
+    pub fn terms(self) -> Vec<Self> {
+        match self {
+            Self::Binary(left, BinOp::And, right) => {
+                let mut all = left.terms();
+                all.extend(right.terms());
+                all
+            }
+            other => vec![other],
+        }
+    }
+
+    /// The terms joined by `AND`; `None` for no term.
+    #[must_use]
+    pub fn from_terms(terms: Vec<Self>) -> Option<Self> {
+        terms.into_iter().reduce(Self::and)
+    }
+
+    /// What a term is about, the way Rails' `WhereClause#extract_attributes` reads it (D118):
+    /// the one column every part of the term tests, or, for `expr = value`, the expression.
+    /// `None` when the term mixes columns (`a.x = b.y`) or reads none.
+    #[must_use]
+    pub fn subject(&self) -> Option<Self> {
+        if let Self::Binary(left, BinOp::Eq, right) = self {
+            if right.columns_of().is_empty() && !left.columns_of().is_empty() {
+                return Some((**left).clone());
+            }
+        }
+        let mut seen = self.columns_of();
+        seen.dedup();
+        match seen.as_slice() {
+            [only] => Some(only.clone()),
+            _ => None,
+        }
+    }
+
+    /// Every column reference inside this node, in order, without descending into subqueries.
+    fn columns_of(&self) -> Vec<Self> {
+        let mut out = Vec::new();
+        self.collect_columns(&mut out);
+        out
+    }
+
+    fn collect_columns(&self, out: &mut Vec<Self>) {
+        match self {
+            Self::Column { .. } => out.push(self.clone()),
+            Self::Binary(a, _, b) => {
+                a.collect_columns(out);
+                b.collect_columns(out);
+            }
+            Self::Not(a) | Self::BitNot(a) | Self::IsNull(a) | Self::IsNotNull(a) => {
+                a.collect_columns(out);
+            }
+            Self::In { expr, list, .. } => {
+                expr.collect_columns(out);
+                list.iter().for_each(|n| n.collect_columns(out));
+            }
+            Self::Between { expr, low, high } => {
+                expr.collect_columns(out);
+                low.collect_columns(out);
+                high.collect_columns(out);
+            }
+            Self::Like { expr, pattern, .. } => {
+                expr.collect_columns(out);
+                pattern.collect_columns(out);
+            }
+            Self::StartsWith { expr, .. }
+            | Self::EndsWith { expr, .. }
+            | Self::Contains { expr, .. } => expr.collect_columns(out),
+            Self::Distinct { left, right, .. } => {
+                left.collect_columns(out);
+                right.collect_columns(out);
+            }
+            Self::Func(_, args) => args.iter().for_each(|n| n.collect_columns(out)),
+            Self::Cast(a, _) | Self::Aliased(a, _) => a.collect_columns(out),
+            Self::InQuery { expr, .. } => expr.collect_columns(out),
+            _ => {}
+        }
+    }
+
     /// `a OR b`, folding constants.
     #[must_use]
     pub fn or(self, other: Self) -> Self {
@@ -416,6 +497,11 @@ pub struct SelectAst {
     /// A construct the builder accepted but cannot express; rendering reports it as
     /// `Error::Unsupported` (e.g. `reverse_order` with no order and no key).
     pub pending: Option<&'static str>,
+    /// `reorder` was called: a merge replaces the order instead of extending it (D118).
+    pub reordering: bool,
+    /// The query was built wrongly (`or` over structurally different queries, D118);
+    /// rendering reports `Error::Configuration` with this text.
+    pub invalid: Option<String>,
 }
 
 impl SelectAst {
@@ -439,6 +525,8 @@ impl SelectAst {
             ctes: Vec::new(),
             tableless: false,
             pending: None,
+            reordering: false,
+            invalid: None,
         }
     }
 

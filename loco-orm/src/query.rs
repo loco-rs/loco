@@ -3,6 +3,7 @@
 
 mod alias;
 mod compose;
+mod merge;
 
 pub use alias::TableAlias;
 pub use compose::{exists, not_exists, select, Correlated, InQuery, Locked};
@@ -346,6 +347,7 @@ impl<M: Model, S, L> Query<M, S, L> {
         O: IntoOrder<S, I>,
     {
         self.ast.order.clear();
+        self.ast.reordering = true;
         order.into_orders(&mut self.ast.order);
         self
     }

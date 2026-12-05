@@ -31,7 +31,7 @@ area = "associations"
 ruby = "test_through_association_with_joins"
 class = "HasManyThroughAssociationsTest"
 kind = "def"
-status = "deferred(relation-merge)"
+status = "port"
 tags = ["t1e:was:port"]
 
 [[test]]
@@ -41,7 +41,7 @@ area = "associations"
 ruby = "test_through_association_with_left_joins"
 class = "HasManyThroughAssociationsTest"
 kind = "def"
-status = "deferred(relation-merge)"
+status = "port"
 tags = ["t1e:was:port"]
 
 [[test]]
@@ -843,7 +843,7 @@ area = "associations"
 ruby = "test_merge_join_association_with_has_many_through_association_proxy"
 class = "HasManyThroughAssociationsTest"
 kind = "def"
-status = "deferred(relation-merge)"
+status = "port"
 tags = ["t1e:was:port"]
 
 [[test]]

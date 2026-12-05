@@ -376,6 +376,8 @@ pub mod assoc {
     pub mod a2;
     /// Unit D1: the default-scope models (`src/ar/assoc/d1.rs`).
     pub mod d1;
+    /// Unit R1: the relation-merge models (`src/ar/assoc/r1.rs`).
+    pub mod r1;
 
     /// `Company` with the associations of `Firm` / `DependentFirm` (`company.rb`).
     ///
