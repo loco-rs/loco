@@ -37,6 +37,7 @@ You are the coordinator of the Loco ORM build. Run `/orm-resume` and follow this
 - [ ] Cloud units batch 5/6 told to re-merge base >= 1d311ab and re-verify: S2 N2 T3 A3 C2 X1 L1 Z1. For each green one: Opus review (coord/review.md) -> fixes -> merge (fn3way.py for shared test files, merge_resolve.py for docs) -> mcheck.sh -> commit.
 - [ ] Batch boundary (after batch 6 merges): cargo fmt the ORM crates (D138); split docs/guide/querying.md into per-topic pages and move long DECISIONS sections into state/decisions/ (D134); renumber guide sections.
 - [ ] Batch 7: Opus architect writes signatures per cluster (API-audit fix groups, W6 units, remaining association areas); ~6 code-owned Sonnet units; full verify as cloud shards (D133); clippy pass every ~5 verifies.
+- [ ] Perf unit P2 (batch 7, driver owner): bench KPI 17 merged (loco-orm-bench, D136). SQLite: loco-orm ~90us find-by-key vs Diesel 1.6us (sqlx's worker-thread hop) and sqlx 60us. Hot spots: per-row Arc<RowInner> (driver/sqlite.rs:87), SQL re-rendered per call (add rendered-SQL cache), no `synchronous`/pragma config (sqlite.rs:20). Re-run the bench on an idle cloud machine first and set targets.
 - [ ] Fix Rails recorder: reset integer-id sequences before each test, re-record Postgres, drop pg-recorded-serial known_gaps.
 
 ## The loop
