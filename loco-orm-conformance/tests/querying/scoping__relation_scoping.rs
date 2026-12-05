@@ -334,3 +334,23 @@ async fn scoping__relation_scoping__test_circular_left_joins_with_scoping_does_n
         return;
     }
 }
+
+// ---- STI row (unit T3, D126) -------------------------------------------------------------------
+mod sti {
+    use loco_orm_conformance::ar::assoc::t3::{Comment, SpecialComment};
+    use loco_orm_conformance::prelude::*;
+
+    /// `Comment.unscoped { .. }` is a query that is not scoped; a subtype's `type IN (..)` stays
+    /// on it (D116), so `SpecialComment.find(1)` of a plain comment is `RecordNotFound`.
+    #[tokio::test]
+    async fn scoping__relation_scoping__test_scoping_respects_sti_constraint() {
+        let cx = Cx::new(&[
+            "authors", "author_addresses", "developers", "projects", "comments", "posts",
+            "developers_projects",
+        ])
+        .await;
+        let tx = cx.tx().await;
+        check("L333", &Comment::unscoped().find(1, &tx).await);
+        check_err("L334", &SpecialComment::unscoped().find(1, &tx).await);
+    }
+}

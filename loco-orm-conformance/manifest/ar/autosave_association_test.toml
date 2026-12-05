@@ -1428,9 +1428,9 @@ area = "associations"
 ruby = "test_should_not_saved_for_unchanged_sti_type_on_polymorphic_association"
 class = "TestAutosaveAssociationOnAHasOneAssociation"
 kind = "def"
-status = "deferred(sti)"
-decision = "D61"
-tags = ["was:na(R18)"]
+status = "na(R17)"
+decision = "D126"
+tags = ["was:na(R18)", "t3:was:deferred(sti)"]
 
 [[test]]
 id = "autosave_association__test_recognizes_inverse_polymorphic_association_changes_with_same_foreign_key"

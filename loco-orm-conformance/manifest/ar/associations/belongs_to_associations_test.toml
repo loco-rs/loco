@@ -383,9 +383,9 @@ area = "associations"
 ruby = "test_building_the_belonging_object_with_implicit_sti_base_class"
 class = "BelongsToAssociationsTest"
 kind = "def"
-status = "deferred(sti)"
-decision = "D61"
-tags = ["was:na(R05)"]
+status = "na(R17)"
+decision = "D126"
+tags = ["was:na(R05)", "t3:was:deferred(sti)"]
 
 [[test]]
 id = "associations__belongs_to_associations__test_building_the_belonging_object_with_explicit_sti_base_class"
@@ -394,9 +394,9 @@ area = "associations"
 ruby = "test_building_the_belonging_object_with_explicit_sti_base_class"
 class = "BelongsToAssociationsTest"
 kind = "def"
-status = "deferred(sti)"
-decision = "D61"
-tags = ["was:na(R05)"]
+status = "na(R17)"
+decision = "D126"
+tags = ["was:na(R05)", "t3:was:deferred(sti)"]
 
 [[test]]
 id = "associations__belongs_to_associations__test_building_the_belonging_object_with_sti_subclass"
@@ -405,9 +405,9 @@ area = "associations"
 ruby = "test_building_the_belonging_object_with_sti_subclass"
 class = "BelongsToAssociationsTest"
 kind = "def"
-status = "deferred(sti)"
-decision = "D61"
-tags = ["was:na(R05)"]
+status = "na(R17)"
+decision = "D126"
+tags = ["was:na(R05)", "t3:was:deferred(sti)"]
 
 [[test]]
 id = "associations__belongs_to_associations__test_building_the_belonging_object_with_an_invalid_type"
@@ -416,9 +416,9 @@ area = "associations"
 ruby = "test_building_the_belonging_object_with_an_invalid_type"
 class = "BelongsToAssociationsTest"
 kind = "def"
-status = "deferred(sti)"
-decision = "D61"
-tags = ["was:na(R05)"]
+status = "na(R17)"
+decision = "D126"
+tags = ["was:na(R05)", "t3:was:deferred(sti)"]
 
 [[test]]
 id = "associations__belongs_to_associations__test_building_the_belonging_object_with_an_unrelated_type"
@@ -427,9 +427,9 @@ area = "associations"
 ruby = "test_building_the_belonging_object_with_an_unrelated_type"
 class = "BelongsToAssociationsTest"
 kind = "def"
-status = "deferred(sti)"
-decision = "D61"
-tags = ["was:na(R05)"]
+status = "na(R17)"
+decision = "D126"
+tags = ["was:na(R05)", "t3:was:deferred(sti)"]
 
 [[test]]
 id = "associations__belongs_to_associations__test_building_the_belonging_object_with_primary_key"

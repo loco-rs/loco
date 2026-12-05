@@ -2585,6 +2585,28 @@ DatabaseTasks::create(&DbConfig::primary("sqlite://db/dev.sqlite3?mode=rwc")).aw
 ```
 
 The tested version is `guide_dump` and `tasks` in `loco-orm/tests/x1_features.rs`.
+## 61. Single-table inheritance, second pass: associations, `widen`, bulk writes
+
+A subtype's `type IN (..)` is part of every link that reaches it: `Keeper::hounds` as a join, a
+preload or a through hop reads only hounds, not just `keeper.related(Keeper::hounds)`. A query of
+a subtype can be read as a query of its base (`widen`), which is Rails' `Post.where(..).or(SpecialPost.all)`,
+and `Query::create`, `insert_many` and `upsert` write the subtype's own discriminator.
+
+```rust,ignore
+let keepers = Keeper::query().with(Keeper::hounds).all(db).await?;      // hounds only
+let joined = Keeper::query().join(Keeper::hounds).count(db).await?;     // ON .. AND kind = 'Hound'
+let rows = Beast::query()
+    .filter(Beast::id.eq(Id::<Beast>::new(1)))
+    .or(Hound::query().widen::<Beast>())                                // id = 1 OR kind = 'Hound'
+    .all(db)
+    .await?;
+Hound::query().create(Hound::new().name("Rex"), db).await?;            // kind = 'Hound'
+Mutt::insert_many([Mutt::new().name("Bulk")]).run(&tx).await?;          // kind = 'Mutt'
+```
+
+`widen` to a model over another table is `Error::Configuration` when the query runs. The tested
+version is `guide_sti_associations` in `loco-orm/tests/t3_features.rs`.
+
 ## 66. Deprecated associations, scoping blocks and events
 
 `deprecated` on a relation reports every use, in one of three modes per `Db`; `scoping` is a value, not

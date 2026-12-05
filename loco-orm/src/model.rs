@@ -893,3 +893,10 @@ pub fn bind_of<M: Model>(row: &M, name: &str) -> Option<Bind> {
     let at = M::COLUMNS.iter().position(|c| c.name == name)?;
     row.__binds().into_iter().nth(at)
 }
+
+/// `Self` is a single-table-inheritance model whose query may be read as a query of `N`: `N`
+/// is `Self` or one of its ancestors up to the base, declared by `sti(.., within = [Base])`
+/// (D126). It is what makes `Hound::query().widen::<Mutt>()` a compile error.
+pub trait StiWithin<N> {}
+
+impl<M: Model> StiWithin<M> for M {}

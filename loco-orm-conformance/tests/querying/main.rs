@@ -62,7 +62,7 @@ mod relation__structural_compatibility {}
 /// `relation/update_all_test.rb`: 40 manifest rows, 11 `port`.
 mod relation__update_all {}
 /// `relation/where_test.rb`: 64 manifest rows, 38 `port`.
-mod relation__where {}
+mod relation__where;
 /// `relation/where_chain_test.rb`: 54 manifest rows, 22 `port`.
 mod relation__where_chain;
 /// `relation/where_clause_test.rb`: 22 manifest rows, 0 `port`.

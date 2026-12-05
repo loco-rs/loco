@@ -164,16 +164,21 @@ where
     }
 }
 
+/// A row of a single-table-inheritance subtype writes its own discriminator unless the row
+/// set one (D116, D126).
+pub(crate) fn sti_default<M: Model>(row: &mut Vec<(&'static str, Bind)>) {
+    if let Some((column, bind)) = M::__sti_default()
+        && !row.iter().any(|(name, _)| *name == column)
+    {
+        row.push((column, bind));
+    }
+}
+
 /// A record created through a default scope starts with the scope's equality conditions
 /// as column values (Rails `scope_attributes`, D109): `where(name: "Jamis")` makes a
 /// new row's name `Jamis` unless the create sets it.
 fn scope_defaults<M: Model>(given: &mut Vec<(&'static str, Bind)>) {
-    // A single-table-inheritance subtype writes its own discriminator (D116).
-    if let Some((column, bind)) = M::__sti_default()
-        && !given.iter().any(|(name, _)| *name == column)
-    {
-        given.push((column, bind));
-    }
+    sti_default::<M>(given);
     if !M::SCOPED {
         return;
     }
@@ -1016,7 +1021,14 @@ impl<M: Writable> InsertMany<M> {
         R::Item: NewRow<M>,
     {
         Self {
-            rows: rows.into_iter().map(NewRow::__values).collect(),
+            rows: rows
+                .into_iter()
+                .map(|row| {
+                    let mut values = NewRow::__values(row);
+                    sti_default::<M>(&mut values);
+                    values
+                })
+                .collect(),
             ignore_conflicts: false,
             _model: PhantomData,
         }

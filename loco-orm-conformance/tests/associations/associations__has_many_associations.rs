@@ -1620,3 +1620,69 @@ async fn associations__has_many_associations__test_dependent_association_respect
     firm.delete(&tx).await.unwrap();
     check("L1729", &others().count(&tx).await);
 }
+
+// ---- STI rows (unit T3, D126) --------------------------------------------------------------------
+mod sti {
+    use loco_orm_conformance::ar::assoc::t3::{Post, Tag, Tagging};
+    use loco_orm_conformance::prelude::*;
+
+    const FIXTURES: &[&str] = &[
+        "accounts", "companies", "categories", "posts", "categorizations", "comments", "tags",
+        "taggings", "author_addresses", "authors", "developers", "projects", "developers_projects",
+        "people", "readers", "references", "jobs",
+    ];
+
+    /// `Post.tagged_with(tag.id).limit(10).size`: `joins(:taggings).where(taggings: { tag_id: id })`
+    /// counted through a subselect, for a model with STI subclasses.
+    #[tokio::test]
+    async fn associations__has_many_associations__test_sti_subselect_count() {
+        let cx = Cx::new(FIXTURES).await;
+        let tx = cx.tx().await;
+        let tag = Tag::query().first(&tx).await.unwrap().unwrap();
+        let len = Post::query()
+            .join(Post::taggings)
+            .filter(Tagging::tag_id.eq(tag.id))
+            .limit(10)
+            .count(&tx)
+            .await
+            .unwrap();
+        check("L134", &len);
+    }
+
+    /// `SubStiPost` is under an abstract class; its taggings store the base class `Post`.
+    #[tokio::test]
+    async fn associations__has_many_associations__test_abstract_class_with_polymorphic_has_many() {
+        use crate::common::relation;
+        use loco_orm_conformance::ar::assoc::t3::{SubStiPost, TaggingTaggable};
+        let cx = Cx::new(FIXTURES).await;
+        let tx = cx.tx().await;
+        let post = SubStiPost::new().title("fooo").body("baa").create(&tx).await.unwrap();
+        Tagging::new().taggable(TaggingTaggable::SubStiPost(post.id)).create(&tx).await.unwrap();
+        let rows = post.related(SubStiPost::taggings).all(&tx).await;
+        check("L2633", &relation("Tagging", &rows));
+    }
+
+    /// `Namespaced::Firm.joins(:clients).group(..).select(.. COUNT(clients.id) AS num_clients)`;
+    /// the stored class is `Namespaced::Firm` (`store_full_sti_class`).
+    #[tokio::test]
+    async fn associations__has_many_associations__test_joins_with_namespaced_model_should_use_correct_type() {
+        use loco_orm_conformance::ar::assoc::t3::{ClientsCompanies, NamespacedClient, NamespacedFirm, WhichNamespaced};
+        use loco_orm::prelude::TableAlias;
+        let cx = Cx::new(FIXTURES).await;
+        let tx = cx.tx().await;
+        let firm = NamespacedFirm::new().name("Some Company").create(&tx).await.unwrap();
+        NamespacedClient::new().name("Some Client").firm_id(firm.id).create(&tx).await.unwrap();
+        let stats = NamespacedFirm::query()
+            .join_as::<ClientsCompanies, _, _>(
+                NamespacedFirm::id.eq(ClientsCompanies::col(NamespacedClient::firm_id)),
+            )
+            .filter(ClientsCompanies::col(NamespacedClient::type_).eq(WhichNamespaced::Client))
+            .filter(NamespacedFirm::id.eq(firm.id))
+            .group_by(NamespacedFirm::id)
+            .select((NamespacedFirm::id, count_of(ClientsCompanies::col(NamespacedClient::id))))
+            .all(&tx)
+            .await
+            .unwrap();
+        check("L2524", &stats.first().map(|row| row.1));
+    }
+}

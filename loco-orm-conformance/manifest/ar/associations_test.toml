@@ -1043,9 +1043,9 @@ area = "associations"
 ruby = "test_preload_with_available_records_sti"
 class = "PreloaderTest"
 kind = "def"
-status = "deferred(sti)"
-decision = "D61"
-tags = ["was:na(R05)"]
+status = "port"
+decision = "D126"
+tags = ["was:na(R05)", "t3:was:deferred(sti)"]
 
 [[test]]
 id = "associations__test_preload_with_only_some_records_available"

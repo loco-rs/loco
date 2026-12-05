@@ -282,3 +282,114 @@ async fn associations__cascaded_eager_loading__test_preloading_across_has_one_th
         return;
     }
 }
+
+// ---- STI rows (unit T3, D126): `Topic` / `Reply` and `Post` / `SpecialComment` -------------------
+mod sti {
+    use super::*;
+    /// `FIXTURES` and `:topics` (`cascaded_eager_loading_test.rb:17`).
+    const FIXTURES: &[&str] = &[
+        "authors", "author_addresses", "posts", "categories", "categorizations", "comments",
+        "companies", "accounts", "tags", "taggings", "people", "readers", "vertices", "edges",
+        "topics",
+    ];
+    use loco_orm_conformance::ar::assoc::t3::{
+        Author, Post, Reply, SpecialComment, Topic, VerySpecialComment,
+    };
+
+    /// `Topic.includes(:replies).order("topics.id")`.
+    #[tokio::test]
+    async fn associations__cascaded_eager_loading__test_eager_association_loading_with_has_many_sti() {
+        let cx = Cx::new(FIXTURES).await;
+        let tx = cx.tx().await;
+        let topics = Topic::query().with(Topic::replies).order_by(Topic::id).all(&tx).await.unwrap();
+        // `assert_queries_count(0)`: the loaded accessors read memory. The sizes Rails compares
+        // are those of `topics(:first).replies`, a query of its own.
+        let first = Topic::find(Id::new(1), &tx).await.unwrap().related(Topic::replies).count(&tx).await.unwrap();
+        let second = Topic::find(Id::new(2), &tx).await.unwrap().related(Topic::replies).count(&tx).await.unwrap();
+        let (sizes, sql) = capture(async {
+            (topics[0].replies().len() as i64 == first, topics[1].replies().len() as i64 == second)
+        })
+        .await;
+        // The sizes are compared inside the block: a mismatch counts as a statement.
+        check("L124", &(sql.statements.len() + usize::from(!(sizes.0 && sizes.1))));
+    }
+
+    #[tokio::test]
+    async fn associations__cascaded_eager_loading__test_eager_association_loading_with_has_many_sti_and_subclasses() {
+        let cx = Cx::new(FIXTURES).await;
+        let tx = cx.tx().await;
+        let saved = Reply::new()
+            .title("gaga")
+            .content("boo-boo")
+            .parent_id(Id::<Topic>::new(1))
+            .create(&tx)
+            .await;
+        check("L132", &saved.is_ok());
+        let topics = Topic::query().with(Topic::replies).order_by(Topic::id).all(&tx).await.unwrap();
+        let (sizes, sql) =
+            capture(async { (topics[0].replies().len(), topics[1].replies().len()) }).await;
+        check("L135", &(sql.statements.len() + usize::from(sizes != (2, 0))));
+    }
+
+    #[tokio::test]
+    async fn associations__cascaded_eager_loading__test_eager_association_loading_with_belongs_to_sti() {
+        let cx = Cx::new(FIXTURES).await;
+        let tx = cx.tx().await;
+        let replies =
+            Reply::query().with(Reply::topic).order_by(Reply::parent_id).all(&tx).await.unwrap();
+        let plain: Vec<&Reply> = replies.iter().map(|r| &**r).collect();
+        check("L143", &plain);
+        let (_, sql) = capture(async { replies[0].topic().is_some() }).await;
+        check("L145", &sql.statements.len());
+    }
+
+    /// `includes: { posts: [:special_comments, :very_special_comment] }` for `posts.id = 4`.
+    #[tokio::test]
+    async fn associations__cascaded_eager_loading__test_eager_association_loading_with_multiple_stis_and_order() {
+        let cx = Cx::new(FIXTURES).await;
+        let tx = cx.tx().await;
+        let author = Author::query()
+            .with(Author::posts.with(Post::special_comments).with(Post::very_special_comment))
+            .filter(Author::id.eq(Id::<Author>::new(1)))
+            .first(&tx)
+            .await
+            .unwrap()
+            .unwrap();
+        check("L150", &*author);
+        let post = author.posts().iter().find(|p| p.id.into_inner() == 4).unwrap();
+        let (_, sql) = capture(async {
+            (post.special_comments().len(), post.very_special_comment().is_some())
+        })
+        .await;
+        check("L151", &sql.statements.len());
+    }
+
+    #[tokio::test]
+    async fn associations__cascaded_eager_loading__test_eager_association_loading_of_stis_with_multiple_references() {
+        let cx = Cx::new(FIXTURES).await;
+        let tx = cx.tx().await;
+        let authors = Author::query()
+            .with(
+                Author::posts.with(
+                    Post::special_comments.with(
+                        SpecialComment::post
+                            .with(Post::special_comments)
+                            .with(Post::very_special_comment),
+                    ),
+                ),
+            )
+            .filter(Author::id.eq(Id::<Author>::new(1)))
+            .all(&tx)
+            .await
+            .unwrap();
+        let plain: Vec<&Author> = authors.iter().map(|a| &**a).collect();
+        check("L159", &plain);
+        let post = authors[0].posts().iter().find(|p| p.id.into_inner() == 4).unwrap();
+        let (_, sql) = capture(async {
+            let back = post.special_comments()[0].post();
+            (back.special_comments().len(), back.very_special_comment().is_some())
+        })
+        .await;
+        check("L160", &sql.statements.len());
+    }
+}

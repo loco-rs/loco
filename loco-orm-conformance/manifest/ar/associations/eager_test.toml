@@ -674,9 +674,9 @@ area = "associations"
 ruby = "test_eager_with_has_many_through_an_sti_join_model"
 class = "EagerAssociationTest"
 kind = "def"
-status = "deferred(sti)"
-decision = "D61"
-tags = ["was:na(R05)"]
+status = "port"
+decision = "D126"
+tags = ["was:na(R05)", "t3:was:deferred(sti)"]
 
 [[test]]
 id = "associations__eager__test_preloading_with_has_one_through_an_sti_with_after_initialize"
@@ -685,9 +685,9 @@ area = "associations"
 ruby = "test_preloading_with_has_one_through_an_sti_with_after_initialize"
 class = "EagerAssociationTest"
 kind = "def"
-status = "deferred(sti)"
-decision = "D61"
-tags = ["was:na(R05)"]
+status = "port"
+decision = "D126"
+tags = ["was:na(R05)", "t3:was:deferred(sti)"]
 
 [[test]]
 id = "associations__eager__test_preloading_has_many_through_with_implicit_source"
@@ -696,9 +696,9 @@ area = "associations"
 ruby = "test_preloading_has_many_through_with_implicit_source"
 class = "EagerAssociationTest"
 kind = "def"
-status = "deferred(sti)"
-decision = "D61"
-tags = ["was:na(R05)"]
+status = "port"
+decision = "D126"
+tags = ["was:na(R05)", "t3:was:deferred(sti)"]
 
 [[test]]
 id = "associations__eager__test_eager_with_has_many_through_an_sti_join_model_with_conditions_on_both"
@@ -707,9 +707,9 @@ area = "associations"
 ruby = "test_eager_with_has_many_through_an_sti_join_model_with_conditions_on_both"
 class = "EagerAssociationTest"
 kind = "def"
-status = "deferred(sti)"
-decision = "D61"
-tags = ["was:na(R05)"]
+status = "port"
+decision = "D126"
+tags = ["was:na(R05)", "t3:was:deferred(sti)"]
 
 [[test]]
 id = "associations__eager__test_eager_with_has_many_through_join_model_with_conditions"
@@ -915,9 +915,9 @@ area = "associations"
 ruby = "test_eager_with_inheritance"
 class = "EagerAssociationTest"
 kind = "def"
-status = "deferred(sti)"
-decision = "D61"
-tags = ["was:na(R05)"]
+status = "port"
+decision = "D126"
+tags = ["was:na(R05)", "t3:was:deferred(sti)"]
 
 [[test]]
 id = "associations__eager__test_eager_has_one_with_association_inheritance"
@@ -926,9 +926,9 @@ area = "associations"
 ruby = "test_eager_has_one_with_association_inheritance"
 class = "EagerAssociationTest"
 kind = "def"
-status = "deferred(sti)"
-decision = "D61"
-tags = ["was:na(R05)"]
+status = "port"
+decision = "D126"
+tags = ["was:na(R05)", "t3:was:deferred(sti)"]
 
 [[test]]
 id = "associations__eager__test_eager_has_many_with_association_inheritance"
@@ -937,9 +937,9 @@ area = "associations"
 ruby = "test_eager_has_many_with_association_inheritance"
 class = "EagerAssociationTest"
 kind = "def"
-status = "deferred(sti)"
-decision = "D61"
-tags = ["was:na(R05)"]
+status = "port"
+decision = "D126"
+tags = ["was:na(R05)", "t3:was:deferred(sti)"]
 
 [[test]]
 id = "associations__eager__test_eager_habtm_with_association_inheritance"
@@ -948,9 +948,9 @@ area = "associations"
 ruby = "test_eager_habtm_with_association_inheritance"
 class = "EagerAssociationTest"
 kind = "def"
-status = "deferred(sti)"
-decision = "D61"
-tags = ["was:na(R05)"]
+status = "port"
+decision = "D126"
+tags = ["was:na(R05)", "t3:was:deferred(sti)"]
 
 [[test]]
 id = "associations__eager__test_eager_with_has_one_dependent_does_not_destroy_dependent"
@@ -1119,9 +1119,9 @@ area = "associations"
 ruby = "test_polymorphic_type_condition"
 class = "EagerAssociationTest"
 kind = "def"
-status = "deferred(sti)"
-decision = "D61"
-tags = ["was:na(R05)"]
+status = "port"
+decision = "D126"
+tags = ["was:na(R05)", "t3:was:deferred(sti)"]
 
 [[test]]
 id = "associations__eager__test_eager_with_multiple_associations_with_same_table_has_many_and_habtm"
@@ -1270,9 +1270,9 @@ area = "associations"
 ruby = "test_load_with_sti_sharing_association"
 class = "EagerAssociationTest"
 kind = "def"
-status = "deferred(sti)"
-decision = "D61"
-tags = ["was:na(R05)"]
+status = "port"
+decision = "D126"
+tags = ["was:na(R05)", "t3:was:deferred(sti)"]
 
 [[test]]
 id = "associations__eager__test_conditions_on_join_table_with_include_and_limit"

@@ -381,9 +381,9 @@ area = "persistence"
 ruby = "test_becomes"
 class = "PersistenceTest"
 kind = "def"
-status = "deferred(sti)"
-decision = "D61"
-tags = ["was:na(R05)"]
+status = "port"
+decision = "D126"
+tags = ["was:na(R05)", "t3:was:deferred(sti)"]
 
 [[test]]
 id = "persistence__test_becomes_after_reload_schema_from_cache"
@@ -392,9 +392,9 @@ area = "persistence"
 ruby = "test_becomes_after_reload_schema_from_cache"
 class = "PersistenceTest"
 kind = "def"
-status = "deferred(sti)"
-decision = "D61"
-tags = ["was:na(R05)"]
+status = "port"
+decision = "D126"
+tags = ["was:na(R05)", "t3:was:deferred(sti)"]
 
 [[test]]
 id = "persistence__test_becomes_includes_errors"
@@ -403,9 +403,9 @@ area = "persistence"
 ruby = "test_becomes_includes_errors"
 class = "PersistenceTest"
 kind = "def"
-status = "deferred(sti)"
-decision = "D61"
-tags = ["was:na(R05)"]
+status = "na(R17)"
+decision = "D126"
+tags = ["was:na(R05)", "t3:was:deferred(sti)"]
 
 [[test]]
 id = "persistence__test_becomes_errors_base"
@@ -414,9 +414,9 @@ area = "persistence"
 ruby = "test_becomes_errors_base"
 class = "PersistenceTest"
 kind = "def"
-status = "deferred(sti)"
-decision = "D61"
-tags = ["was:na(R05)"]
+status = "na(R11)"
+decision = "D126"
+tags = ["was:na(R05)", "t3:was:deferred(sti)"]
 
 [[test]]
 id = "persistence__test_duped_becomes_persists_changes_from_the_original"
@@ -425,9 +425,9 @@ area = "persistence"
 ruby = "test_duped_becomes_persists_changes_from_the_original"
 class = "PersistenceTest"
 kind = "def"
-status = "deferred(sti)"
-decision = "D61"
-tags = ["was:na(R05)"]
+status = "port"
+decision = "D126"
+tags = ["was:na(R05)", "t3:was:deferred(sti)"]
 
 [[test]]
 id = "persistence__test_becomes_wont_break_mutation_tracking"
@@ -436,9 +436,9 @@ area = "persistence"
 ruby = "test_becomes_wont_break_mutation_tracking"
 class = "PersistenceTest"
 kind = "def"
-status = "deferred(sti)"
-decision = "D61"
-tags = ["was:na(R05)"]
+status = "port"
+decision = "D126"
+tags = ["was:na(R05)", "t3:was:deferred(sti)"]
 
 [[test]]
 id = "persistence__test_becomes_includes_changed_attributes"
@@ -447,9 +447,9 @@ area = "persistence"
 ruby = "test_becomes_includes_changed_attributes"
 class = "PersistenceTest"
 kind = "def"
-status = "deferred(sti)"
-decision = "D61"
-tags = ["was:na(R05)"]
+status = "na(R17)"
+decision = "D126"
+tags = ["was:na(R05)", "t3:was:deferred(sti)"]
 
 [[test]]
 id = "persistence__test_becomes_preserve_record_status"
@@ -458,9 +458,9 @@ area = "persistence"
 ruby = "test_becomes_preserve_record_status"
 class = "PersistenceTest"
 kind = "def"
-status = "deferred(sti)"
-decision = "D61"
-tags = ["was:na(R05)"]
+status = "port"
+decision = "D126"
+tags = ["was:na(R05)", "t3:was:deferred(sti)"]
 
 [[test]]
 id = "persistence__test_becomes_preserve_mark_for_destruction"
@@ -469,9 +469,9 @@ area = "persistence"
 ruby = "test_becomes_preserve_mark_for_destruction"
 class = "PersistenceTest"
 kind = "def"
-status = "deferred(sti)"
-decision = "D61"
-tags = ["was:na(R05)"]
+status = "na(R18)"
+decision = "D126"
+tags = ["was:na(R05)", "t3:was:deferred(sti)"]
 
 [[test]]
 id = "persistence__test_becomes_initializes_missing_attributes"
@@ -480,9 +480,9 @@ area = "persistence"
 ruby = "test_becomes_initializes_missing_attributes"
 class = "PersistenceTest"
 kind = "def"
-status = "deferred(sti)"
-decision = "D61"
-tags = ["was:na(R05)"]
+status = "na(R11)"
+decision = "D126"
+tags = ["was:na(R05)", "t3:was:deferred(sti)"]
 
 [[test]]
 id = "persistence__test_becomes_keeps_extra_attributes"
@@ -491,9 +491,9 @@ area = "persistence"
 ruby = "test_becomes_keeps_extra_attributes"
 class = "PersistenceTest"
 kind = "def"
-status = "deferred(sti)"
-decision = "D61"
-tags = ["was:na(R05)"]
+status = "na(R11)"
+decision = "D126"
+tags = ["was:na(R05)", "t3:was:deferred(sti)"]
 
 [[test]]
 id = "persistence__test_delete_many"
@@ -760,9 +760,9 @@ area = "persistence"
 ruby = "test_update_sti_type"
 class = "PersistenceTest"
 kind = "def"
-status = "deferred(sti)"
-decision = "D61"
-tags = ["was:na(R05)"]
+status = "port"
+decision = "D126"
+tags = ["was:na(R05)", "t3:was:deferred(sti)"]
 
 [[test]]
 id = "persistence__test_preserve_original_sti_type"
@@ -771,9 +771,9 @@ area = "persistence"
 ruby = "test_preserve_original_sti_type"
 class = "PersistenceTest"
 kind = "def"
-status = "deferred(sti)"
-decision = "D61"
-tags = ["was:na(R05)"]
+status = "port"
+decision = "D126"
+tags = ["was:na(R05)", "t3:was:deferred(sti)"]
 
 [[test]]
 id = "persistence__test_update_sti_subclass_type"
@@ -782,9 +782,9 @@ area = "persistence"
 ruby = "test_update_sti_subclass_type"
 class = "PersistenceTest"
 kind = "def"
-status = "deferred(sti)"
-decision = "D61"
-tags = ["was:na(R05)"]
+status = "port"
+decision = "D126"
+tags = ["was:na(R05)", "t3:was:deferred(sti)"]
 
 [[test]]
 id = "persistence__test_becomes_default_sti_subclass"
@@ -793,9 +793,9 @@ area = "persistence"
 ruby = "test_becomes_default_sti_subclass"
 class = "PersistenceTest"
 kind = "def"
-status = "deferred(sti)"
-decision = "D61"
-tags = ["was:na(R05)"]
+status = "port"
+decision = "D126"
+tags = ["was:na(R05)", "t3:was:deferred(sti)"]
 
 [[test]]
 id = "persistence__test_update_after_create"
@@ -1446,9 +1446,9 @@ area = "persistence"
 ruby = "test_instantiate_creates_a_new_instance"
 class = "PersistenceTest"
 kind = "def"
-status = "deferred(sti)"
-decision = "D61"
-tags = ["was:na(R05)"]
+status = "na(R03)"
+decision = "D126"
+tags = ["was:na(R05)", "t3:was:deferred(sti)"]
 
 [[test]]
 id = "persistence__test_reload_removes_custom_selects"

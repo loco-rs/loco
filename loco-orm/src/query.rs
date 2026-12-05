@@ -293,6 +293,46 @@ impl<M: Model> Query<M, M, ()> {
     }
 }
 
+impl<M: Model> Query<M, M, ()> {
+    /// This query read as another model over the same table, conditions, order and limits
+    /// kept (Rails `Post.where(..).or(SpecialPost.all)`: a subtype's relation joins its
+    /// base's). The subtype's `type IN (..)` condition travels with it, so
+    /// `Post::filter(..).or(SpecialPost::query().widen())` is `id = 1 OR type = 'SpecialPost'`.
+    /// `N` must be this model or an ancestor it declares (`sti(.., within = [Base])`), so
+    /// `Hound::query().widen::<Mutt>()` does not compile. `N`'s default scope applies too.
+    /// A `StiWithin` implemented by hand for a model over another table is
+    /// `Error::Configuration` when the query runs (D126).
+    #[must_use]
+    pub fn widen<N: Model>(self) -> Query<N, N, ()>
+    where
+        M: crate::model::StiWithin<N>,
+    {
+        let mut ast = self.ast;
+        ast.columns = model_columns::<N>();
+        if N::SCOPED && N::TABLE == M::TABLE {
+            if let Some(scope) = N::__default_scope(Query::<N>::raw()).into_ast().filter {
+                ast.filter = Some(match ast.filter.take() {
+                    Some(filter) => filter.and(scope),
+                    None => scope,
+                });
+            }
+        }
+        if N::TABLE != M::TABLE {
+            ast.invalid = Some(format!(
+                "`widen` reads a query of `{}` as `{}`, which is over another table",
+                M::NAME,
+                N::NAME
+            ));
+        }
+        Query {
+            ast,
+            loads: (),
+            create_with: self.create_with,
+            _marker: PhantomData,
+        }
+    }
+}
+
 impl<M: Model> Default for Query<M, M, ()> {
     fn default() -> Self {
         Self::new()
@@ -1204,6 +1244,8 @@ impl<M: Writable, S> Query<M, S, ()> {
                 given.push((column, bind));
             }
         }
+        // A subtype writes its own discriminator unless the row or the query set one (D126).
+        crate::write::sti_default::<M>(&mut given);
         crate::write::insert_given::<M, E>(given, db).await
     }
 }

@@ -541,6 +541,14 @@ async fn associations__has_and_belongs_to_many_associations__test_dynamic_find_s
     check("L812", &found);
 }
 
+/// `assert_includes developer.projects, special_project`: the unloaded relation's SQL text is the recorded value (GAPS-PP `relation-unloaded-sql`).
+#[tokio::test]
+async fn associations__has_and_belongs_to_many_associations__test_consider_type() {
+    if gap("relation-unloaded-sql") {
+        return;
+    }
+}
+
 // ---- singular/collection writers over a join table (W2, D122) ---------------------------------
 // `david.projects = [..]` is `david.reattach(Developer::projects, &[..], &db)`; `project_ids = [..]`
 // is `reattach_ids`. A `Project.new` in the list is stored first (Rails saves it with the owner).

@@ -783,3 +783,155 @@ async fn associations__join_model__test_has_many_with_pluralize_table_names_fals
     same(engines[0].id, engine.id);
     let _ = EAGER_OTHER;
 }
+
+// ---- STI rows (unit T3, D126) --------------------------------------------------------------------
+mod sti {
+    use crate::common::{gap, relation};
+    use loco_orm_conformance::ar::assoc::t3::{
+        Author, Post, SpecialPost, SubStiPost, Tag, Tagging, TaggingTaggable,
+    };
+    use loco_orm_conformance::prelude::*;
+    use loco_orm_conformance::ser::Ser;
+
+    /// `join_model_test.rb:24`.
+    const FIXTURES: &[&str] = &[
+        "posts", "authors", "author_addresses", "categories", "categorizations", "comments",
+        "tags", "taggings", "author_favorites", "vertices", "items", "books",
+    ];
+
+    /// `assert_includes authors(:mary).categories, categories(:sti_test)`: Rails records the
+    /// unloaded relation's SQL text, which has no counterpart (GAPS-PP `relation-unloaded-sql`).
+    #[tokio::test]
+    async fn associations__join_model__test_has_many_inherited() {
+        if gap("relation-unloaded-sql") {
+            return;
+        }
+    }
+
+    #[tokio::test]
+    async fn associations__join_model__test_inherited_has_many() {
+        if gap("relation-unloaded-sql") {
+            return;
+        }
+    }
+
+    /// `abstract_class` (`SubAbstractStiPost`) has no counterpart.
+    /// `posts(:thinking).tags.first`: the tag through a post that is a `SpecialPost`.
+    #[tokio::test]
+    async fn associations__join_model__test_polymorphic_has_many_going_through_join_model_with_inheritance() {
+        let cx = Cx::new(FIXTURES).await;
+        let tx = cx.tx().await;
+        let thinking = Post::find(Id::new(2), &tx).await.unwrap();
+        let tag = thinking.related(Post::tags).first(&tx).await.unwrap();
+        check("L110", &tag);
+    }
+
+    #[tokio::test]
+    async fn associations__join_model__test_polymorphic_has_many_going_through_join_model_with_inheritance_with_custom_class_name() {
+        let cx = Cx::new(FIXTURES).await;
+        let tx = cx.tx().await;
+        let thinking = Post::find(Id::new(2), &tx).await.unwrap();
+        let tag = thinking.related(Post::funky_tags).first(&tx).await.unwrap();
+        check("L114", &tag);
+    }
+
+    /// `tags(:misc).taggings.create(taggable: posts(:thinking))`: the tagging stores the base
+    /// class, `Post`, for a `SpecialPost`.
+    #[tokio::test]
+    async fn associations__join_model__test_polymorphic_has_many_create_model_with_inheritance() {
+        let cx = Cx::new(FIXTURES).await;
+        let tx = cx.tx().await;
+        let thinking = SpecialPost::find(Id::new(2), &tx).await.unwrap();
+        check("L119", &serde_json::json!({ "__class": SpecialPost::NAME }));
+        let misc = Tag::find(Id::new(2), &tx).await.unwrap();
+        let tagging = Tagging::new()
+            .tag_id(misc.id)
+            .taggable(TaggingTaggable::SpecialPost(thinking.id))
+            .create(&tx)
+            .await
+            .unwrap();
+        check("L122", &tagging.ser()["attributes"]["taggable_type"]);
+    }
+
+    #[tokio::test]
+    async fn associations__join_model__test_polymorphic_has_one_create_model_with_inheritance() {
+        let cx = Cx::new(FIXTURES).await;
+        let tx = cx.tx().await;
+        let thinking = SpecialPost::find(Id::new(2), &tx).await.unwrap();
+        let misc = Tag::find(Id::new(2), &tx).await.unwrap();
+        // `create_tagging(taggable: ..)`: a has_one create is a tagging row of this tag.
+        let tagging = Tagging::new()
+            .tag_id(misc.id)
+            .taggable(TaggingTaggable::SpecialPost(thinking.id))
+            .create(&tx)
+            .await
+            .unwrap();
+        check("L127", &tagging.ser()["attributes"]["taggable_type"]);
+    }
+
+    /// `authors(:david).special_post_comments`.
+    #[tokio::test]
+    async fn associations__join_model__test_has_many_through_has_many_with_sti() {
+        let cx = Cx::new(FIXTURES).await;
+        let tx = cx.tx().await;
+        let david = Author::find(Id::new(1), &tx).await.unwrap();
+        let rows = david.related(Author::special_post_comments).all(&tx).await;
+        check("L642", &relation("Comment", &rows));
+    }
+
+    /// `authors(:david).sti_post_comments`: the comments of every `StiPost` descendant.
+    #[tokio::test]
+    async fn associations__join_model__test_has_many_through_goes_through_all_sti_classes() {
+        let cx = Cx::new(FIXTURES).await;
+        let tx = cx.tx().await;
+        let sub = SubStiPost::new()
+            .title("test")
+            .body("test")
+            .author_id(Id::new(1))
+            .create(&tx)
+            .await
+            .unwrap();
+        let comment = loco_orm_conformance::ar::assoc::t3::Comment::new()
+            .post_id(Id::new(sub.id.into_inner()))
+            .body("test")
+            .create(&tx)
+            .await
+            .unwrap();
+        let _ = comment;
+        let david = Author::find(Id::new(1), &tx).await.unwrap();
+        let mut ids: Vec<i64> = david
+            .related(Author::sti_post_comments)
+            .all(&tx)
+            .await
+            .unwrap()
+            .iter()
+            .map(|c| c.id.into_inner())
+            .collect();
+        ids.sort_unstable();
+        check("L749", &ids);
+    }
+
+    /// `tags(:misc).taggings.create(taggable: SubAbstractStiPost)`: the abstract base class
+    /// stores its own name.
+    #[tokio::test]
+    async fn associations__join_model__test_polymorphic_has_many_create_model_with_inheritance_and_custom_base_class() {
+        use loco_orm_conformance::ar::assoc::t3::SubAbstractStiPost;
+        let cx = Cx::new(FIXTURES).await;
+        let tx = cx.tx().await;
+        let post = SubAbstractStiPost::new()
+            .title("SubAbstractStiPost")
+            .body("SubAbstractStiPost body")
+            .create(&tx)
+            .await;
+        check("L103", &serde_json::json!({ "__class": SubAbstractStiPost::NAME }));
+        let post = post.unwrap();
+        let misc = Tag::find(Id::new(2), &tx).await.unwrap();
+        let tagging = Tagging::new()
+            .tag_id(misc.id)
+            .taggable(TaggingTaggable::SubAbstractStiPost(post.id))
+            .create(&tx)
+            .await
+            .unwrap();
+        check("L106", &tagging.ser()["attributes"]["taggable_type"]);
+    }
+}

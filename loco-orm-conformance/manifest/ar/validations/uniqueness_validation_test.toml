@@ -154,8 +154,9 @@ area = "validations"
 ruby = "test_validate_uniqueness_scoped_to_defining_class"
 class = "UniquenessValidationTest"
 kind = "def"
-status = "deferred(sti)"
-tags = ["t1e:was:port"]
+status = "port"
+decision = "D126"
+tags = ["t1e:was:port", "t3:was:deferred(sti)"]
 
 [[test]]
 id = "validations__uniqueness_validation__test_validate_uniqueness_with_scope_array"
@@ -275,8 +276,9 @@ area = "validations"
 ruby = "test_validate_straight_inheritance_uniqueness"
 class = "UniquenessValidationTest"
 kind = "def"
-status = "deferred(sti)"
-tags = ["t1e:was:port"]
+status = "port"
+decision = "D126"
+tags = ["t1e:was:port", "t3:was:deferred(sti)"]
 
 [[test]]
 id = "validations__uniqueness_validation__test_validate_uniqueness_with_conditions"
