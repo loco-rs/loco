@@ -146,3 +146,55 @@ pub struct CHPost {
     pub body: String,
 }
 crate::ser_model!(CHPost);
+
+/// `Firm` with `has_many :clients, dependent: :destroy` (`dependent = delete`).
+#[model(table = "companies")]
+#[has_many(
+    clients: C2Client,
+    foreign_key = firm_id,
+    dependent = delete,
+    scope = |q| q.filter(C2Client::type_.eq("Client")).order_by(C2Client::id)
+)]
+pub struct C2Firm {
+    pub id: Id<C2Firm>,
+    #[column(name = "type")]
+    pub type_: Option<String>,
+    pub name: Option<String>,
+}
+crate::ser_model!(C2Firm);
+
+/// A `Client` row.
+#[model(table = "companies")]
+#[belongs_to(firm: C2Firm)]
+pub struct C2Client {
+    pub id: Id<C2Client>,
+    #[column(name = "type")]
+    pub type_: Option<String>,
+    pub firm_id: Option<Id<C2Firm>>,
+    pub name: Option<String>,
+    #[column(default)]
+    pub description: Option<String>,
+}
+crate::ser_model!(C2Client);
+
+/// `Invoice` with `has_many :line_items`.
+#[model(table = "invoices")]
+#[has_many(line_items: C2LineItem, foreign_key = invoice_id)]
+pub struct C2Invoice {
+    pub id: Id<C2Invoice>,
+    #[column(default)]
+    pub balance: Option<i32>,
+    #[timestamp(updated)]
+    pub updated_at: Option<NaiveDateTime>,
+}
+crate::ser_model!(C2Invoice);
+
+/// `LineItem`: `belongs_to :invoice`.
+#[model(table = "line_items")]
+#[belongs_to(invoice: C2Invoice)]
+pub struct C2LineItem {
+    pub id: Id<C2LineItem>,
+    pub invoice_id: Option<Id<C2Invoice>>,
+    pub amount: Option<i32>,
+}
+crate::ser_model!(C2LineItem);

@@ -1620,3 +1620,96 @@ async fn associations__has_many_associations__test_dependent_association_respect
     firm.delete(&tx).await.unwrap();
     check("L1729", &others().count(&tx).await);
 }
+
+// ---- unit C2 (D128): collection writes ---------------------------------------------------------
+
+use loco_orm_conformance::ar::assoc::c1::{CClient, CFirm};
+use loco_orm_conformance::ar::assoc::c2::{C2Client, C2Firm, C2Invoice, C2LineItem};
+use loco_orm_conformance::ar::assoc::h1::{Developer as HDeveloper, Project as HProject};
+
+#[tokio::test]
+async fn associations__has_many_associations__test_ids_reader_cache_should_be_cleared_when_collection_is_deleted() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let firm = CFirm::find(1, &tx).await.unwrap();
+    let ids = |v: Vec<Id<CClient>>| v.iter().map(|i| *i.get()).collect::<Vec<i64>>();
+    check("L2177", &ids(firm.assoc(CFirm::clients).ids(&tx).await.unwrap()));
+    let client = firm.assoc(CFirm::clients).first(&tx).await.unwrap().unwrap();
+    firm.assoc(CFirm::clients).delete(&tx, &client).await.unwrap();
+    check("L2180", &ids(firm.assoc(CFirm::clients).ids(&tx).await.unwrap()));
+}
+
+#[tokio::test]
+async fn associations__has_many_associations__test_destroy_dependent_when_deleted_from_association() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let firm = C2Firm::query().filter(C2Firm::type_.eq("Firm")).order_by(C2Firm::id).first(&tx).await.unwrap().unwrap();
+    check("L1919", &firm.related(C2Firm::clients).count(&tx).await.unwrap());
+    let client = firm.related(C2Firm::clients).first(&tx).await.unwrap().unwrap();
+    firm.assoc(C2Firm::clients).delete(&tx, &client).await.unwrap();
+    check_err("L1924", &C2Client::find(*client.id.get(), &tx).await);
+    check_err("L1925", &firm.related(C2Firm::clients).find(client.id, &tx).await);
+    check("L1926", &firm.related(C2Firm::clients).count(&tx).await.unwrap());
+}
+
+#[tokio::test]
+async fn associations__has_many_associations__test_deleting_by_integer_id() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let david = HDeveloper::find(1, &tx).await.unwrap();
+    let project = HProject::find(1, &tx).await.unwrap();
+    // `assert_difference "david.projects.count", -1` records no value; the size below does.
+    david.assoc(HDeveloper::projects).delete(&tx, &project).await.unwrap();
+    check("L1785", &david.assoc(HDeveloper::projects).count(&tx).await.unwrap());
+}
+
+#[tokio::test]
+async fn associations__has_many_associations__test_replace_with_same_content() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let firm = CFirm::query().filter(CFirm::type_.eq("Firm")).order_by(CFirm::id).first(&tx).await.unwrap().unwrap();
+    firm.assoc(CFirm::clients).replace(&tx, &[]).await.unwrap();
+    // `assert_no_queries { firm.clients = [] }` needs a loaded target; a collection here
+    // is read each time, so only the returned value is asserted.
+    let out = firm.assoc(CFirm::clients).replace(&tx, &[]).await.unwrap();
+    check("L2119", &out);
+}
+
+#[tokio::test]
+async fn associations__has_many_associations__test_delete_on_association_clears_scope() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let author = Author::new().name("Gannon").create(&tx).await.unwrap();
+    let post = author.assoc(Author::posts).create(&tx, Post::new().title("test").body("body")).await.unwrap();
+    author.assoc(Author::posts).delete(&tx, &post).await.unwrap();
+    let first = author.related(Author::posts).first(&tx).await.unwrap();
+    check("L1902", &first.map(|p| *p.id.get()));
+}
+
+#[tokio::test]
+async fn associations__has_many_associations__test_update_all_on_association_accessed_before_save_with_explicit_foreign_key() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let first = C2Client::query().filter(C2Client::type_.eq("Client")).order_by(C2Client::id).first(&tx).await.unwrap().unwrap();
+    let firm = C2Firm::new().id(Id::new(100)).name("Firm").create(&tx).await.unwrap();
+    firm.assoc(C2Firm::clients).push(&tx, &first).await.unwrap();
+    let updated = firm.related(C2Firm::clients).change().description("Great!").update_all(&tx).await.unwrap();
+    check("L774", &(updated as i64));
+}
+
+#[tokio::test]
+async fn associations__has_many_associations__test_association_protect_foreign_key() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let invoice = C2Invoice::new().create(&tx).await.unwrap();
+    let items = invoice.assoc(C2Invoice::line_items);
+    let key = |item: &C2LineItem| item.invoice_id.map(|i| *i.get());
+    let wrong = Some(Id::<C2Invoice>::new(*invoice.id.get() + 1));
+    // `new` / `build` are typed drafts: the draft is written to read its key back.
+    check("L464", &key(&items.build(C2LineItem::new()).create(&tx).await.unwrap()));
+    check("L467", &key(&items.build(C2LineItem::new().invoice_id(wrong)).create(&tx).await.unwrap()));
+    check("L470", &key(&items.build(C2LineItem::new()).create(&tx).await.unwrap()));
+    check("L473", &key(&items.build(C2LineItem::new().invoice_id(wrong)).create(&tx).await.unwrap()));
+    check("L476", &key(&items.create(&tx, C2LineItem::new()).await.unwrap()));
+    check("L479", &key(&items.create(&tx, C2LineItem::new().invoice_id(wrong)).await.unwrap()));
+}
