@@ -910,4 +910,28 @@ mod sti {
         ids.sort_unstable();
         check("L749", &ids);
     }
+
+    /// `tags(:misc).taggings.create(taggable: SubAbstractStiPost)`: the abstract base class
+    /// stores its own name.
+    #[tokio::test]
+    async fn associations__join_model__test_polymorphic_has_many_create_model_with_inheritance_and_custom_base_class() {
+        use loco_orm_conformance::ar::assoc::t3::SubAbstractStiPost;
+        let cx = Cx::new(FIXTURES).await;
+        let tx = cx.tx().await;
+        let post = SubAbstractStiPost::new()
+            .title("SubAbstractStiPost")
+            .body("SubAbstractStiPost body")
+            .create(&tx)
+            .await;
+        check("L103", &serde_json::json!({ "__class": SubAbstractStiPost::NAME }));
+        let post = post.unwrap();
+        let misc = Tag::find(Id::new(2), &tx).await.unwrap();
+        let tagging = Tagging::new()
+            .tag_id(misc.id)
+            .taggable(TaggingTaggable::SubAbstractStiPost(post.id))
+            .create(&tx)
+            .await
+            .unwrap();
+        check("L106", &tagging.ser()["attributes"]["taggable_type"]);
+    }
 }

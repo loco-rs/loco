@@ -299,14 +299,28 @@ struct ModelArgs {
 struct StiArgs {
     column: Ident,
     kinds: Vec<Expr>,
+    /// `within = [Base, Parent]`: the models a query of this subtype may be `widen`ed to.
+    within: Vec<syn::Path>,
 }
 
 fn parse_sti(list: &syn::MetaList) -> Result<StiArgs> {
     let metas = list.parse_args_with(Punctuated::<Meta, Token![,]>::parse_terminated)?;
     let mut column = None;
     let mut kinds = Vec::new();
+    let mut within = Vec::new();
     for meta in metas {
         match &meta {
+            Meta::NameValue(pair) if pair.path.is_ident("within") => {
+                let Expr::Array(array) = &pair.value else {
+                    return Err(Error::new(pair.value.span(), "`within = [Base, Parent]`"));
+                };
+                for elem in &array.elems {
+                    let Expr::Path(path) = elem else {
+                        return Err(Error::new(elem.span(), "`within` lists model types"));
+                    };
+                    within.push(path.path.clone());
+                }
+            }
             Meta::NameValue(pair) if pair.path.is_ident("column") => {
                 let Expr::Path(path) = &pair.value else {
                     return Err(Error::new(pair.value.span(), "`column` names the discriminator field"));
@@ -329,7 +343,7 @@ fn parse_sti(list: &syn::MetaList) -> Result<StiArgs> {
     }
     // No `kinds`: the base model of the hierarchy, whose `becomes_as` clears the column.
     match column {
-        Some(column) => Ok(StiArgs { column, kinds }),
+        Some(column) => Ok(StiArgs { column, kinds, within }),
         None => Err(Error::new(list.span(), "`sti(..)` needs `column = field`")),
     }
 }
@@ -1324,6 +1338,7 @@ struct Generator<'a> {
     hooks: bool,
     scopes: Vec<(syn::Path, bool)>,
     sti: Option<(&'a Ident, &'a [Expr])>,
+    sti_within: Vec<syn::Path>,
 }
 
 impl<'a> Generator<'a> {
@@ -1355,6 +1370,7 @@ impl<'a> Generator<'a> {
             hooks: args.hooks,
             scopes: args.scopes.clone(),
             sti,
+            sti_within: args.sti.as_ref().map(|s| s.within.clone()).unwrap_or_default(),
         }
     }
 
@@ -1507,6 +1523,7 @@ impl<'a> Generator<'a> {
         let loaded = &self.loaded;
         let changes = &self.changes_trait;
         let new_shape = &self.new_shape;
+        let within = &self.sti_within;
 
         let mut infos = Vec::new();
         let mut decodes = Vec::new();
@@ -2080,6 +2097,8 @@ impl<'a> Generator<'a> {
             #keyed
 
             #writable
+
+            #( impl #p::StiWithin<#within> for #model {} )*
         }
     }
 

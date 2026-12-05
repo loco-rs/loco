@@ -422,4 +422,23 @@ mod sti {
         classes.dedup();
         check("L771", &classes);
     }
+
+    /// `Topic.find(1).parent` raises on a nil key, and `Topic.find(2).topic` reads the parent.
+    /// A typed key is an `Option<Id>` that never reaches `find` as nil, so the first half is
+    /// the `NotFound` a nil key stands for; the second half is the `Reply#topic` read (D126).
+    #[tokio::test]
+    async fn finder__test_unexisting_record_exception_handling() {
+        use loco_orm_conformance::ar::assoc::t3::{Reply, Topic};
+        let cx = Cx::new(&["topics"]).await;
+        let tx = cx.tx().await;
+        let first = Topic::find(Id::new(1), &tx).await.unwrap();
+        let parent: Result<Topic> = match first.parent_id {
+            Some(id) => Topic::find(id, &tx).await,
+            None => Err(Error::NotFound { model: Topic::NAME }),
+        };
+        check_err("L1355", &parent);
+        let second = Reply::find(Id::new(2), &tx).await.unwrap();
+        let topic = second.related(Reply::topic).first(&tx).await;
+        assert!(topic.is_ok());
+    }
 }

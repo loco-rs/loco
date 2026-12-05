@@ -513,3 +513,23 @@ async fn associations__has_one_associations__test_with_polymorphic_has_one_with_
         return;
     }
 }
+
+/// `pirate.becomes(DestructivePirate).create_dependent_ship` fails validation, and the existing
+/// ship is destroyed all the same (`dependent: :destroy` runs before the failure is known).
+#[tokio::test]
+async fn associations__has_one_associations__test_creation_failure_replaces_existing_with_dependent_option() {
+    use loco_orm_conformance::ar::assoc::t3::{DependentShip, DestructivePirate};
+    let cx = Cx::new(&["pirates", "ships", "parrots"]).await;
+    let tx = cx.tx().await;
+    let pirate = DestructivePirate::find(Id::new(loco_orm_conformance::fixtures::pirates::BLACKBEARD), &tx)
+        .await
+        .unwrap();
+    let original = pirate.related(DestructivePirate::dependent_ship).first(&tx).await.unwrap().unwrap();
+    let created = pirate
+        .assoc(DestructivePirate::dependent_ship)
+        .create(&tx, DependentShip::new())
+        .await;
+    check("L605", &created.is_err());
+    check("L606", &matches!(created, Err(loco_orm::Error::Validation(_))));
+    check("L607", &DependentShip::find(original.id, &tx).await.is_err());
+}

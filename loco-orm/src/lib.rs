@@ -53,7 +53,7 @@ pub use expr::{
 };
 pub use insert_select::{InsertColumns, InsertSelect};
 pub use load::{has_inverse, inverse_of, Include, Relation, RelationInfo, RelationOps};
-pub use model::{Column, Draft, Hooks, Keyed, Model, Op, Record, Required, Writable};
+pub use model::{Column, Draft, Hooks, Keyed, Model, Op, Record, Required, StiWithin, Writable};
 pub use query::{
     exists, not_exists, select, loaded_batches, Batch, BatchOrder, Clause, Correlated, Loading, Grouped, InQuery, Locked, Page, Query, ScopeForCreate, Scoped, Select,
     Unscope,
@@ -78,7 +78,7 @@ pub mod prelude {
         JsonDoc, LikePattern, RawKey, Text, Window,
     };
     pub use crate::load::{has_inverse, inverse_of, Include, RelationInfo, RelationOps};
-    pub use crate::model::{Column, Draft, Hooks, Keyed, Model, Op, Record, Required, Writable};
+    pub use crate::model::{Column, Draft, Hooks, Keyed, Model, Op, Record, Required, StiWithin, Writable};
     pub use crate::query::{exists, not_exists, select, InQuery, TableAlias};
     pub use crate::query::{Batch, BatchOrder, Clause, Loading, Page, Query};
     pub use crate::write::{Dependent, Loaded, Destroy, Graph};
@@ -89,6 +89,7 @@ pub mod prelude {
 /// Support for the code `#[model]` and `#[db_enum]` generate. Not a public API.
 #[doc(hidden)]
 pub mod __private {
+    pub use crate::model::StiWithin;
     pub use crate::ast::{AssociationUse, UseContext};
     pub use crate::driver::Row;
     pub use crate::error::{Error, Result};

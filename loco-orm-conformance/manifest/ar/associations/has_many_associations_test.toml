@@ -2496,7 +2496,7 @@ area = "associations"
 ruby = "test_joins_with_namespaced_model_should_use_correct_type"
 class = "HasManyAssociationsTest"
 kind = "def"
-status = "na(R17)"
+status = "port"
 decision = "D126"
 tags = ["was:na(R05)", "t3:was:deferred(sti)"]
 
@@ -2617,7 +2617,7 @@ area = "associations"
 ruby = "test_abstract_class_with_polymorphic_has_many"
 class = "HasManyAssociationsTest"
 kind = "def"
-status = "na(R17)"
+status = "port"
 decision = "D126"
 tags = ["was:na(R05)", "t3:was:deferred(sti)"]
 

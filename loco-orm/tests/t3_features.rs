@@ -33,7 +33,7 @@ pub struct Beast {
     pub keeper_id: Option<Id<Keeper>>,
 }
 
-#[model(table = "t3_beasts", sti(column = kind, kinds = [Kind::Hound]))]
+#[model(table = "t3_beasts", sti(column = kind, kinds = [Kind::Hound], within = [Beast, Loud]))]
 #[belongs_to(keeper: Keeper)]
 pub struct Hound {
     pub id: Id<Hound>,
@@ -42,13 +42,30 @@ pub struct Hound {
     pub keeper_id: Option<Id<Keeper>>,
 }
 
-#[model(table = "t3_beasts", sti(column = kind, kinds = [Kind::Mutt]))]
+#[model(table = "t3_beasts", sti(column = kind, kinds = [Kind::Mutt], within = [Beast]))]
 pub struct Mutt {
     pub id: Id<Mutt>,
     pub kind: Kind,
     pub name: String,
     pub keeper_id: Option<Id<Keeper>>,
 }
+
+/// A base with a default scope: `widen::<Loud>()` keeps it.
+#[model(table = "t3_beasts", default_scope = not_quiet, sti(column = kind))]
+pub struct Loud {
+    pub id: Id<Loud>,
+    pub kind: Option<Kind>,
+    pub name: String,
+    pub keeper_id: Option<Id<Keeper>>,
+}
+
+fn not_quiet(q: Query<Loud>) -> Query<Loud> {
+    q.filter(Loud::name.ne("Quiet"))
+}
+
+// A hand-written `StiWithin` to a model over another table is the one way to reach the
+// run-time check.
+impl loco_orm::StiWithin<Keeper> for Mutt {}
 
 #[model(table = "t3_keepers")]
 #[has_many(hounds: Hound, foreign_key = keeper_id)]
@@ -122,6 +139,15 @@ fn widen_reads_a_subtype_query_as_its_base() {
     );
 }
 
+#[tokio::test]
+async fn widen_to_another_table_is_a_configuration_error() -> Result<()> {
+    let db = Db::connect("sqlite::memory:").await?;
+    seed(&db, &SQLITE_DDL).await?;
+    let outcome = Mutt::query().widen::<Keeper>().all(&db).await;
+    assert!(matches!(outcome, Err(Error::Configuration(_))), "{outcome:?}");
+    Ok(())
+}
+
 async fn seed(db: &Db, ddl: &[&str]) -> Result<()> {
     for statement in ddl {
         raw::execute(statement).run(db).await?;
@@ -167,6 +193,12 @@ async fn guide_sti_writes(pool: &Db) -> Result<()> {
     assert_eq!(bulk.kind, Kind::Mutt);
     let upserted = Hound::find(Id::new(900), db).await?;
     assert_eq!(upserted.kind, Kind::Hound);
+
+    // `widen` keeps the target's default scope: `Loud` hides the hound named "Quiet".
+    Hound::new().name("Quiet").create(db).await?;
+    assert_eq!(Hound::query().filter(Hound::name.eq("Quiet")).count(db).await?, 1);
+    let loud = Hound::query().widen::<Loud>().all(db).await?;
+    assert!(loud.iter().all(|b| b.name != "Quiet"));
 
     let ids: Vec<i64> = Beast::query()
         .filter(Beast::id.eq(Id::<Beast>::new(made.id.into_inner())))

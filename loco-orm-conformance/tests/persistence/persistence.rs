@@ -1400,4 +1400,21 @@ mod sti {
         let last = Aircraft::query().order_by(Aircraft::id.desc()).first(&tx).await.unwrap();
         check("L1588", &last.unwrap().name);
     }
+
+    /// `company.save; company.becomes(Client)`: the becomes of a saved row is a persisted
+    /// record that was a new record. The `new_record?` half on an unsaved `Company.new` is a
+    /// draft (R17, D123); `previously_new_record?` is a change to the key in the insert.
+    #[tokio::test]
+    async fn persistence__test_becomes_preserve_record_status() {
+        use loco_orm_conformance::ar::assoc::t2::{Client, Company as StiCompany};
+        let cx = Cx::new(FIXTURES).await;
+        let tx = cx.tx().await;
+        let saved = StiCompany::new().name("37signals").create_saved(&tx).await.unwrap();
+        let previously_new = saved.saved_change_to_attribute(StiCompany::id);
+        let company = saved.into_record();
+        let client: Result<Client> = company.becomes_as();
+        let persisted = StiCompany::find(Id::new(client.unwrap().id.into_inner()), &tx).await.is_ok();
+        check("L527", &persisted);
+        check("L528", &previously_new);
+    }
 }
