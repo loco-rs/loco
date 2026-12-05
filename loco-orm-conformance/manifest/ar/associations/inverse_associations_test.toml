@@ -11,8 +11,8 @@ area = "associations"
 ruby = "test_has_one_and_belongs_to_should_find_inverse_automatically_on_multiple_word_name"
 class = "AutomaticInverseFindingTests"
 kind = "def"
-status = "deferred(inverse-of)"
-decision = "D61"
+status = "port"
+decision = "D110"
 tags = ["was:na(R10)"]
 
 [[test]]
@@ -22,8 +22,8 @@ area = "associations"
 ruby = "test_has_many_and_belongs_to_should_find_inverse_automatically_for_model_in_module"
 class = "AutomaticInverseFindingTests"
 kind = "def"
-status = "deferred(inverse-of)"
-decision = "D61"
+status = "port"
+decision = "D110"
 tags = ["was:na(R10)"]
 
 [[test]]
@@ -33,8 +33,8 @@ area = "associations"
 ruby = "test_has_one_and_belongs_to_should_find_inverse_automatically"
 class = "AutomaticInverseFindingTests"
 kind = "def"
-status = "deferred(inverse-of)"
-decision = "D61"
+status = "port"
+decision = "D110"
 tags = ["was:na(R10)"]
 
 [[test]]
@@ -44,8 +44,8 @@ area = "associations"
 ruby = "test_has_many_and_belongs_to_should_find_inverse_automatically"
 class = "AutomaticInverseFindingTests"
 kind = "def"
-status = "deferred(inverse-of)"
-decision = "D61"
+status = "port"
+decision = "D110"
 tags = ["was:na(R10)"]
 
 [[test]]
@@ -55,8 +55,8 @@ area = "associations"
 ruby = "test_has_many_and_belongs_to_should_find_inverse_automatically_for_extension_block"
 class = "AutomaticInverseFindingTests"
 kind = "def"
-status = "deferred(inverse-of)"
-decision = "D61"
+status = "port"
+decision = "D110"
 tags = ["was:na(R10)"]
 
 [[test]]
@@ -66,8 +66,8 @@ area = "associations"
 ruby = "test_has_many_and_belongs_to_should_find_inverse_automatically_for_sti"
 class = "AutomaticInverseFindingTests"
 kind = "def"
-status = "deferred(inverse-of)"
-decision = "D61"
+status = "na(R05)"
+decision = "D110"
 tags = ["was:na(R10)"]
 
 [[test]]
@@ -78,6 +78,7 @@ ruby = "test_has_one_and_belongs_to_with_non_default_foreign_key_should_not_find
 class = "AutomaticInverseFindingTests"
 kind = "def"
 status = "port"
+decision = "D110"
 
 [[test]]
 id = "associations__inverse_associations__test_has_one_and_belongs_to_with_custom_association_name_should_not_find_wrong_inverse_automatically"
@@ -86,8 +87,8 @@ area = "associations"
 ruby = "test_has_one_and_belongs_to_with_custom_association_name_should_not_find_wrong_inverse_automatically"
 class = "AutomaticInverseFindingTests"
 kind = "def"
-status = "deferred(inverse-of)"
-decision = "D61"
+status = "port"
+decision = "D110"
 tags = ["was:na(R10)"]
 
 [[test]]
@@ -97,8 +98,8 @@ area = "associations"
 ruby = "test_has_many_and_belongs_to_with_a_scope_and_automatic_scope_inversing_should_find_inverse_automatically"
 class = "AutomaticInverseFindingTests"
 kind = "def"
-status = "deferred(inverse-of)"
-decision = "D61"
+status = "port"
+decision = "D110"
 tags = ["was:na(R10)"]
 
 [[test]]
@@ -108,8 +109,8 @@ area = "associations"
 ruby = "test_has_one_and_belongs_to_with_a_scope_and_automatic_scope_inversing_should_find_inverse_automatically"
 class = "AutomaticInverseFindingTests"
 kind = "def"
-status = "deferred(inverse-of)"
-decision = "D61"
+status = "port"
+decision = "D110"
 tags = ["was:na(R10)"]
 
 [[test]]
@@ -119,8 +120,8 @@ area = "associations"
 ruby = "test_has_many_with_scoped_belongs_to_does_not_find_inverse_automatically"
 class = "AutomaticInverseFindingTests"
 kind = "def"
-status = "deferred(inverse-of)"
-decision = "D61"
+status = "port"
+decision = "D110"
 tags = ["was:na(R01)"]
 
 [[test]]
@@ -130,8 +131,8 @@ area = "associations"
 ruby = "test_has_one_and_belongs_to_automatic_inverse_shares_objects"
 class = "AutomaticInverseFindingTests"
 kind = "def"
-status = "deferred(inverse-of)"
-decision = "D61"
+status = "na(R17)"
+decision = "D110"
 tags = ["was:na(R01)"]
 
 [[test]]
@@ -141,8 +142,8 @@ area = "associations"
 ruby = "test_has_many_and_belongs_to_automatic_inverse_shares_objects_on_rating"
 class = "AutomaticInverseFindingTests"
 kind = "def"
-status = "deferred(inverse-of)"
-decision = "D61"
+status = "na(R17)"
+decision = "D110"
 tags = ["was:na(R01)"]
 
 [[test]]
@@ -152,8 +153,8 @@ area = "associations"
 ruby = "test_has_many_and_belongs_to_automatic_inverse_shares_objects_on_comment"
 class = "AutomaticInverseFindingTests"
 kind = "def"
-status = "deferred(inverse-of)"
-decision = "D61"
+status = "na(R17)"
+decision = "D110"
 tags = ["was:na(R01)"]
 
 [[test]]
@@ -163,8 +164,8 @@ area = "associations"
 ruby = "test_belongs_to_should_find_inverse_has_many_automatically"
 class = "AutomaticInverseFindingTests"
 kind = "def"
-status = "deferred(inverse-of)"
-decision = "D61"
+status = "na(R17)"
+decision = "D110"
 tags = ["was:na(R01)"]
 
 [[test]]
@@ -174,8 +175,8 @@ area = "associations"
 ruby = "test_polymorphic_and_has_many_through_relationships_should_not_have_inverses"
 class = "AutomaticInverseFindingTests"
 kind = "def"
-status = "deferred(inverse-of)"
-decision = "D61"
+status = "port"
+decision = "D110"
 tags = ["was:na(R10)"]
 
 [[test]]
@@ -185,8 +186,8 @@ area = "associations"
 ruby = "test_polymorphic_has_one_should_find_inverse_automatically"
 class = "AutomaticInverseFindingTests"
 kind = "def"
-status = "deferred(inverse-of)"
-decision = "D61"
+status = "port"
+decision = "D110"
 tags = ["was:na(R10)"]
 
 [[test]]
@@ -196,8 +197,8 @@ area = "associations"
 ruby = "test_has_many_inverse_of_derived_automatically_despite_of_composite_foreign_key"
 class = "AutomaticInverseFindingTests"
 kind = "def"
-status = "deferred(inverse-of)"
-decision = "D61"
+status = "port"
+decision = "D110"
 tags = ["was:na(R10)"]
 
 [[test]]
@@ -207,8 +208,8 @@ area = "associations"
 ruby = "test_belongs_to_inverse_of_derived_automatically_despite_of_composite_foreign_key"
 class = "AutomaticInverseFindingTests"
 kind = "def"
-status = "deferred(inverse-of)"
-decision = "D61"
+status = "port"
+decision = "D110"
 tags = ["was:na(R10)"]
 
 [[test]]
@@ -219,6 +220,7 @@ ruby = "test_should_allow_for_inverse_of_options_in_associations"
 class = "InverseAssociationTests"
 kind = "def"
 status = "port"
+decision = "D110"
 
 [[test]]
 id = "associations__inverse_associations__test_should_be_able_to_ask_a_reflection_if_it_has_an_inverse"
@@ -227,8 +229,8 @@ area = "associations"
 ruby = "test_should_be_able_to_ask_a_reflection_if_it_has_an_inverse"
 class = "InverseAssociationTests"
 kind = "def"
-status = "deferred(inverse-of)"
-decision = "D61"
+status = "port"
+decision = "D110"
 tags = ["was:na(R10)"]
 
 [[test]]
@@ -238,8 +240,8 @@ area = "associations"
 ruby = "test_inverse_of_method_should_supply_the_actual_reflection_instance_it_is_the_inverse_of"
 class = "InverseAssociationTests"
 kind = "def"
-status = "deferred(inverse-of)"
-decision = "D61"
+status = "port"
+decision = "D110"
 tags = ["was:na(R10)"]
 
 [[test]]
@@ -249,8 +251,8 @@ area = "associations"
 ruby = "test_associations_with_no_inverse_of_should_return_nil"
 class = "InverseAssociationTests"
 kind = "def"
-status = "deferred(inverse-of)"
-decision = "D61"
+status = "port"
+decision = "D110"
 tags = ["was:na(R10)"]
 
 [[test]]
@@ -260,8 +262,8 @@ area = "associations"
 ruby = "test_polymorphic_associations_dont_attempt_to_find_inverse_of"
 class = "InverseAssociationTests"
 kind = "def"
-status = "deferred(inverse-of)"
-decision = "D61"
+status = "na(R10)"
+decision = "D110"
 tags = ["was:na(R10)"]
 
 [[test]]
@@ -271,8 +273,8 @@ area = "associations"
 ruby = "test_this_inverse_stuff"
 class = "InverseAssociationTests"
 kind = "def"
-status = "deferred(inverse-of)"
-decision = "D61"
+status = "port"
+decision = "D110"
 tags = ["was:na(R10)"]
 
 [[test]]
@@ -282,8 +284,8 @@ area = "associations"
 ruby = "test_parent_instance_should_be_shared_with_child_on_find"
 class = "InverseHasOneTests"
 kind = "def"
-status = "deferred(inverse-of)"
-decision = "D61"
+status = "port"
+decision = "D110"
 tags = ["was:na(R01)"]
 
 [[test]]
@@ -293,8 +295,8 @@ area = "associations"
 ruby = "test_parent_instance_should_be_shared_with_eager_loaded_child_on_find"
 class = "InverseHasOneTests"
 kind = "def"
-status = "deferred(inverse-of)"
-decision = "D61"
+status = "port"
+decision = "D110"
 tags = ["was:na(R01)"]
 
 [[test]]
@@ -304,8 +306,8 @@ area = "associations"
 ruby = "test_parent_instance_should_be_shared_with_newly_built_child"
 class = "InverseHasOneTests"
 kind = "def"
-status = "deferred(inverse-of)"
-decision = "D61"
+status = "na(R17)"
+decision = "D110"
 tags = ["was:na(R01)"]
 
 [[test]]
@@ -315,8 +317,8 @@ area = "associations"
 ruby = "test_parent_instance_should_be_shared_with_newly_created_child"
 class = "InverseHasOneTests"
 kind = "def"
-status = "deferred(inverse-of)"
-decision = "D61"
+status = "na(R17)"
+decision = "D110"
 tags = ["was:na(R01)"]
 
 [[test]]
@@ -326,8 +328,8 @@ area = "associations"
 ruby = "test_parent_instance_should_be_shared_with_newly_created_child_via_bang_method"
 class = "InverseHasOneTests"
 kind = "def"
-status = "deferred(inverse-of)"
-decision = "D61"
+status = "na(R17)"
+decision = "D110"
 tags = ["was:na(R01)"]
 
 [[test]]
@@ -337,8 +339,8 @@ area = "associations"
 ruby = "test_parent_instance_should_be_shared_with_replaced_via_accessor_child"
 class = "InverseHasOneTests"
 kind = "def"
-status = "deferred(inverse-of)"
-decision = "D61"
+status = "na(R17)"
+decision = "D110"
 tags = ["was:na(R01)"]
 
 [[test]]
@@ -348,8 +350,8 @@ area = "associations"
 ruby = "test_child_instance_should_be_shared_with_replaced_via_accessor_parent"
 class = "InverseHasOneTests"
 kind = "def"
-status = "deferred(inverse-of)"
-decision = "D61"
+status = "na(R17)"
+decision = "D110"
 tags = ["was:na(R01)"]
 
 [[test]]
@@ -377,8 +379,8 @@ area = "associations"
 ruby = "test_parent_instance_should_be_shared_with_every_child_on_find"
 class = "InverseHasManyTests"
 kind = "def"
-status = "deferred(inverse-of)"
-decision = "D61"
+status = "port"
+decision = "D110"
 tags = ["was:na(R01)"]
 
 [[test]]
@@ -388,8 +390,8 @@ area = "associations"
 ruby = "test_parent_instance_should_be_shared_with_every_child_on_find_for_sti"
 class = "InverseHasManyTests"
 kind = "def"
-status = "deferred(inverse-of)"
-decision = "D61"
+status = "na(R05)"
+decision = "D110"
 tags = ["was:na(R01)"]
 
 [[test]]
@@ -399,8 +401,8 @@ area = "associations"
 ruby = "test_parent_instance_should_be_shared_with_eager_loaded_children"
 class = "InverseHasManyTests"
 kind = "def"
-status = "deferred(inverse-of)"
-decision = "D61"
+status = "port"
+decision = "D110"
 tags = ["was:na(R01)"]
 
 [[test]]
@@ -410,8 +412,8 @@ area = "associations"
 ruby = "test_parent_instance_should_be_shared_with_newly_block_style_built_child"
 class = "InverseHasManyTests"
 kind = "def"
-status = "deferred(inverse-of)"
-decision = "D61"
+status = "na(R17)"
+decision = "D110"
 tags = ["was:na(R01)"]
 
 [[test]]
@@ -421,8 +423,8 @@ area = "associations"
 ruby = "test_parent_instance_should_be_shared_with_newly_created_via_bang_method_child"
 class = "InverseHasManyTests"
 kind = "def"
-status = "deferred(inverse-of)"
-decision = "D61"
+status = "na(R17)"
+decision = "D110"
 tags = ["was:na(R01)"]
 
 [[test]]
@@ -432,8 +434,8 @@ area = "associations"
 ruby = "test_parent_instance_should_be_shared_with_newly_block_style_created_child"
 class = "InverseHasManyTests"
 kind = "def"
-status = "deferred(inverse-of)"
-decision = "D61"
+status = "na(R17)"
+decision = "D110"
 tags = ["was:na(R01)"]
 
 [[test]]
@@ -443,8 +445,8 @@ area = "associations"
 ruby = "test_parent_instance_should_be_shared_within_create_block_of_new_child"
 class = "InverseHasManyTests"
 kind = "def"
-status = "deferred(inverse-of)"
-decision = "D61"
+status = "na(R17)"
+decision = "D110"
 tags = ["was:na(R01)"]
 
 [[test]]
@@ -454,8 +456,8 @@ area = "associations"
 ruby = "test_parent_instance_should_be_shared_within_build_block_of_new_child"
 class = "InverseHasManyTests"
 kind = "def"
-status = "deferred(inverse-of)"
-decision = "D61"
+status = "na(R17)"
+decision = "D110"
 tags = ["was:na(R01)"]
 
 [[test]]
@@ -465,8 +467,8 @@ area = "associations"
 ruby = "test_parent_instance_should_be_shared_with_poked_in_child"
 class = "InverseHasManyTests"
 kind = "def"
-status = "deferred(inverse-of)"
-decision = "D61"
+status = "na(R17)"
+decision = "D110"
 tags = ["was:na(R01)"]
 
 [[test]]
@@ -476,8 +478,8 @@ area = "associations"
 ruby = "test_parent_instance_should_be_shared_with_replaced_via_accessor_children"
 class = "InverseHasManyTests"
 kind = "def"
-status = "deferred(inverse-of)"
-decision = "D61"
+status = "na(R17)"
+decision = "D110"
 tags = ["was:na(R01)"]
 
 [[test]]
@@ -487,8 +489,8 @@ area = "associations"
 ruby = "test_parent_instance_should_be_shared_with_first_and_last_child"
 class = "InverseHasManyTests"
 kind = "def"
-status = "deferred(inverse-of)"
-decision = "D61"
+status = "na(R17)"
+decision = "D110"
 tags = ["was:na(R01)"]
 
 [[test]]
@@ -498,8 +500,8 @@ area = "associations"
 ruby = "test_parent_instance_should_be_shared_with_first_n_and_last_n_children"
 class = "InverseHasManyTests"
 kind = "def"
-status = "deferred(inverse-of)"
-decision = "D61"
+status = "na(R17)"
+decision = "D110"
 tags = ["was:na(R01)"]
 
 [[test]]
@@ -509,8 +511,8 @@ area = "associations"
 ruby = "test_parent_instance_should_find_child_instance_using_child_instance_id"
 class = "InverseHasManyTests"
 kind = "def"
-status = "deferred(inverse-of)"
-decision = "D61"
+status = "na(R17)"
+decision = "D110"
 tags = ["was:na(R01)"]
 
 [[test]]
@@ -520,8 +522,8 @@ area = "associations"
 ruby = "test_parent_instance_should_find_child_instance_using_child_instance_id_when_created"
 class = "InverseHasManyTests"
 kind = "def"
-status = "deferred(inverse-of)"
-decision = "D61"
+status = "na(R17)"
+decision = "D110"
 tags = ["was:na(R01)"]
 
 [[test]]
@@ -531,8 +533,8 @@ area = "associations"
 ruby = "test_find_on_child_instance_with_id_should_not_load_all_child_records"
 class = "InverseHasManyTests"
 kind = "def"
-status = "deferred(inverse-of)"
-decision = "D61"
+status = "na(R01)"
+decision = "D110"
 tags = ["was:na(R01)"]
 
 [[test]]
@@ -542,8 +544,8 @@ area = "associations"
 ruby = "test_find_on_child_instance_with_id_should_set_inverse_instances"
 class = "InverseHasManyTests"
 kind = "def"
-status = "deferred(inverse-of)"
-decision = "D61"
+status = "na(R01)"
+decision = "D110"
 tags = ["was:na(R01)"]
 
 [[test]]
@@ -553,8 +555,8 @@ area = "associations"
 ruby = "test_find_on_child_instances_with_ids_should_set_inverse_instances"
 class = "InverseHasManyTests"
 kind = "def"
-status = "deferred(inverse-of)"
-decision = "D61"
+status = "na(R01)"
+decision = "D110"
 tags = ["was:na(R01)"]
 
 [[test]]
@@ -564,8 +566,8 @@ area = "associations"
 ruby = "test_inverse_should_be_set_on_composite_primary_key_child"
 class = "InverseHasManyTests"
 kind = "def"
-status = "deferred(inverse-of)"
-decision = "D61"
+status = "port"
+decision = "D110"
 tags = ["was:na(R01)"]
 
 [[test]]
@@ -576,6 +578,7 @@ ruby = "test_raise_record_not_found_error_when_invalid_ids_are_passed"
 class = "InverseHasManyTests"
 kind = "def"
 status = "port"
+decision = "D110"
 
 [[test]]
 id = "associations__inverse_associations__test_raise_record_not_found_error_when_no_ids_are_passed"
@@ -585,6 +588,7 @@ ruby = "test_raise_record_not_found_error_when_no_ids_are_passed"
 class = "InverseHasManyTests"
 kind = "def"
 status = "port"
+decision = "D110"
 
 [[test]]
 id = "associations__inverse_associations__test_trying_to_use_inverses_that_dont_exist_should_raise_an_error_2"
@@ -602,8 +606,8 @@ area = "associations"
 ruby = "test_child_instance_should_point_to_parent_without_saving"
 class = "InverseHasManyTests"
 kind = "def"
-status = "deferred(inverse-of)"
-decision = "D61"
+status = "na(R17)"
+decision = "D110"
 tags = ["was:na(R01)"]
 
 [[test]]
@@ -613,8 +617,8 @@ area = "associations"
 ruby = "test_inverse_instance_should_be_set_before_find_callbacks_are_run"
 class = "InverseHasManyTests"
 kind = "def"
-status = "deferred(inverse-of)"
-decision = "D61"
+status = "na(R17)"
+decision = "D110"
 tags = ["was:na(R01)"]
 
 [[test]]
@@ -624,8 +628,8 @@ area = "associations"
 ruby = "test_inverse_instance_should_be_set_before_initialize_callbacks_are_run"
 class = "InverseHasManyTests"
 kind = "def"
-status = "deferred(inverse-of)"
-decision = "D61"
+status = "na(R17)"
+decision = "D110"
 tags = ["was:na(R01)"]
 
 [[test]]
@@ -635,8 +639,8 @@ area = "associations"
 ruby = "test_inverse_works_when_the_association_self_references_the_same_object"
 class = "InverseHasManyTests"
 kind = "def"
-status = "deferred(inverse-of)"
-decision = "D61"
+status = "na(R17)"
+decision = "D110"
 tags = ["was:na(R01)"]
 
 [[test]]
@@ -646,8 +650,8 @@ area = "associations"
 ruby = "test_changing_the_association_id_makes_the_inversed_association_target_stale"
 class = "InverseHasManyTests"
 kind = "def"
-status = "deferred(inverse-of)"
-decision = "D61"
+status = "na(R17)"
+decision = "D110"
 tags = ["was:na(R01)"]
 
 [[test]]
@@ -657,8 +661,8 @@ area = "associations"
 ruby = "test_child_instance_should_be_shared_with_parent_on_find"
 class = "InverseBelongsToTests"
 kind = "def"
-status = "deferred(inverse-of)"
-decision = "D61"
+status = "port"
+decision = "D110"
 tags = ["was:na(R01)"]
 
 [[test]]
@@ -668,8 +672,8 @@ area = "associations"
 ruby = "test_eager_loaded_child_instance_should_be_shared_with_parent_on_find"
 class = "InverseBelongsToTests"
 kind = "def"
-status = "deferred(inverse-of)"
-decision = "D61"
+status = "port"
+decision = "D110"
 tags = ["was:na(R01)"]
 
 [[test]]
@@ -679,8 +683,8 @@ area = "associations"
 ruby = "test_child_instance_should_be_shared_with_newly_built_parent"
 class = "InverseBelongsToTests"
 kind = "def"
-status = "deferred(inverse-of)"
-decision = "D61"
+status = "na(R17)"
+decision = "D110"
 tags = ["was:na(R01)"]
 
 [[test]]
@@ -690,8 +694,8 @@ area = "associations"
 ruby = "test_child_instance_should_be_shared_with_newly_created_parent"
 class = "InverseBelongsToTests"
 kind = "def"
-status = "deferred(inverse-of)"
-decision = "D61"
+status = "na(R17)"
+decision = "D110"
 tags = ["was:na(R01)"]
 
 [[test]]
@@ -701,8 +705,8 @@ area = "associations"
 ruby = "test_should_not_try_to_set_inverse_instances_when_the_inverse_is_a_has_many"
 class = "InverseBelongsToTests"
 kind = "def"
-status = "deferred(inverse-of)"
-decision = "D61"
+status = "na(R17)"
+decision = "D110"
 tags = ["was:na(R01)"]
 
 [[test]]
@@ -712,8 +716,8 @@ area = "associations"
 ruby = "test_with_has_many_inversing_should_try_to_set_inverse_instances_when_the_inverse_is_a_has_many"
 class = "InverseBelongsToTests"
 kind = "def"
-status = "deferred(inverse-of)"
-decision = "D61"
+status = "na(R17)"
+decision = "D110"
 tags = ["was:na(R01)"]
 
 [[test]]
@@ -723,8 +727,8 @@ area = "associations"
 ruby = "test_with_has_many_inversing_should_have_single_record_when_setting_record_through_attribute_in_build_method"
 class = "InverseBelongsToTests"
 kind = "def"
-status = "deferred(inverse-of)"
-decision = "D61"
+status = "na(R17)"
+decision = "D110"
 tags = ["was:na(R01)"]
 
 [[test]]
@@ -734,8 +738,8 @@ area = "associations"
 ruby = "test_with_has_many_inversing_does_not_trigger_association_callbacks_on_set_when_the_inverse_is_a_has_many"
 class = "InverseBelongsToTests"
 kind = "def"
-status = "deferred(inverse-of)"
-decision = "D61"
+status = "na(R17)"
+decision = "D110"
 tags = ["was:na(R01)"]
 
 [[test]]
@@ -745,8 +749,8 @@ area = "associations"
 ruby = "test_with_has_many_inversing_does_not_add_duplicate_associated_objects"
 class = "InverseBelongsToTests"
 kind = "def"
-status = "deferred(inverse-of)"
-decision = "D61"
+status = "na(R17)"
+decision = "D110"
 tags = ["was:na(R01)"]
 
 [[test]]
@@ -756,8 +760,8 @@ area = "associations"
 ruby = "test_with_has_many_inversing_does_not_add_unsaved_duplicate_records_when_collection_is_loaded"
 class = "InverseBelongsToTests"
 kind = "def"
-status = "deferred(inverse-of)"
-decision = "D61"
+status = "na(R17)"
+decision = "D110"
 tags = ["was:na(R01)"]
 
 [[test]]
@@ -767,8 +771,8 @@ area = "associations"
 ruby = "test_with_has_many_inversing_does_not_add_saved_duplicate_records_when_collection_is_loaded"
 class = "InverseBelongsToTests"
 kind = "def"
-status = "deferred(inverse-of)"
-decision = "D61"
+status = "na(R17)"
+decision = "D110"
 tags = ["was:na(R01)"]
 
 [[test]]
@@ -778,8 +782,8 @@ area = "associations"
 ruby = "test_recursive_model_has_many_inversing"
 class = "InverseBelongsToTests"
 kind = "def"
-status = "deferred(inverse-of)"
-decision = "D61"
+status = "na(R17)"
+decision = "D110"
 tags = ["was:na(R01)"]
 
 [[test]]
@@ -789,8 +793,8 @@ area = "associations"
 ruby = "test_recursive_inverse_on_recursive_model_has_many_inversing"
 class = "InverseBelongsToTests"
 kind = "def"
-status = "deferred(inverse-of)"
-decision = "D61"
+status = "na(R17)"
+decision = "D110"
 tags = ["was:na(R01)"]
 
 [[test]]
@@ -800,8 +804,8 @@ area = "associations"
 ruby = "test_unscope_does_not_set_inverse_when_incorrect"
 class = "InverseBelongsToTests"
 kind = "def"
-status = "deferred(inverse-of)"
-decision = "D61"
+status = "na(R17)"
+decision = "D110"
 tags = ["was:na(R01)"]
 
 [[test]]
@@ -811,8 +815,8 @@ area = "associations"
 ruby = "test_or_does_not_set_inverse_when_incorrect"
 class = "InverseBelongsToTests"
 kind = "def"
-status = "deferred(inverse-of)"
-decision = "D61"
+status = "na(R17)"
+decision = "D110"
 tags = ["was:na(R01)"]
 
 [[test]]
@@ -822,8 +826,8 @@ area = "associations"
 ruby = "test_child_instance_should_be_shared_with_replaced_via_accessor_parent"
 class = "InverseBelongsToTests"
 kind = "def"
-status = "deferred(inverse-of)"
-decision = "D61"
+status = "na(R17)"
+decision = "D110"
 tags = ["was:na(R01)"]
 
 [[test]]
@@ -851,8 +855,8 @@ area = "associations"
 ruby = "test_building_has_many_parent_association_inverses_one_record"
 class = "InverseBelongsToTests"
 kind = "def"
-status = "deferred(inverse-of)"
-decision = "D61"
+status = "na(R17)"
+decision = "D110"
 tags = ["was:na(R01)"]
 
 [[test]]
@@ -862,8 +866,8 @@ area = "associations"
 ruby = "test_child_instance_should_be_shared_with_parent_on_find"
 class = "InversePolymorphicBelongsToTests"
 kind = "def"
-status = "deferred(inverse-of)"
-decision = "D61"
+status = "port"
+decision = "D110"
 tags = ["was:na(R01)"]
 
 [[test]]
@@ -873,8 +877,8 @@ area = "associations"
 ruby = "test_eager_loaded_child_instance_should_be_shared_with_parent_on_find"
 class = "InversePolymorphicBelongsToTests"
 kind = "def"
-status = "deferred(inverse-of)"
-decision = "D61"
+status = "port"
+decision = "D110"
 tags = ["was:na(R01)"]
 
 [[test]]
@@ -884,8 +888,8 @@ area = "associations"
 ruby = "test_child_instance_should_be_shared_with_replaced_via_accessor_parent"
 class = "InversePolymorphicBelongsToTests"
 kind = "def"
-status = "deferred(inverse-of)"
-decision = "D61"
+status = "port"
+decision = "D110"
 tags = ["was:na(R01)"]
 
 [[test]]
@@ -895,8 +899,8 @@ area = "associations"
 ruby = "test_inversed_instance_should_not_be_reloaded_after_stale_state_changed"
 class = "InversePolymorphicBelongsToTests"
 kind = "def"
-status = "deferred(inverse-of)"
-decision = "D61"
+status = "na(R18)"
+decision = "D110"
 tags = ["was:na(R01)"]
 
 [[test]]
@@ -906,8 +910,8 @@ area = "associations"
 ruby = "test_inversed_instance_should_not_be_reloaded_after_stale_state_changed_with_validation"
 class = "InversePolymorphicBelongsToTests"
 kind = "def"
-status = "deferred(inverse-of)"
-decision = "D61"
+status = "na(R18)"
+decision = "D110"
 tags = ["was:na(R01)"]
 
 [[test]]
@@ -917,8 +921,8 @@ area = "associations"
 ruby = "test_inversed_instance_should_load_after_autosave_if_it_is_not_already_loaded"
 class = "InversePolymorphicBelongsToTests"
 kind = "def"
-status = "deferred(inverse-of)"
-decision = "D61"
+status = "na(R18)"
+decision = "D110"
 tags = ["was:na(R01)"]
 
 [[test]]
@@ -928,8 +932,8 @@ area = "associations"
 ruby = "test_should_not_try_to_set_inverse_instances_when_the_inverse_is_a_has_many"
 class = "InversePolymorphicBelongsToTests"
 kind = "def"
-status = "deferred(inverse-of)"
-decision = "D61"
+status = "port"
+decision = "D110"
 tags = ["was:na(R01)"]
 
 [[test]]
@@ -939,8 +943,8 @@ area = "associations"
 ruby = "test_with_has_many_inversing_should_try_to_set_inverse_instances_when_the_inverse_is_a_has_many"
 class = "InversePolymorphicBelongsToTests"
 kind = "def"
-status = "deferred(inverse-of)"
-decision = "D61"
+status = "port"
+decision = "D110"
 tags = ["was:na(R01)"]
 
 [[test]]
@@ -950,8 +954,8 @@ area = "associations"
 ruby = "test_with_has_many_inversing_does_not_trigger_association_callbacks_on_set_when_the_inverse_is_a_has_many"
 class = "InversePolymorphicBelongsToTests"
 kind = "def"
-status = "deferred(inverse-of)"
-decision = "D61"
+status = "port"
+decision = "D110"
 tags = ["was:na(R01)"]
 
 [[test]]
@@ -961,8 +965,8 @@ area = "associations"
 ruby = "test_trying_to_access_inverses_that_dont_exist_shouldnt_raise_an_error"
 class = "InversePolymorphicBelongsToTests"
 kind = "def"
-status = "deferred(inverse-of)"
-decision = "D61"
+status = "port"
+decision = "D110"
 tags = ["was:na(R10)"]
 
 [[test]]
@@ -990,8 +994,8 @@ area = "associations"
 ruby = "test_that_we_can_load_associations_that_have_the_same_reciprocal_name_from_different_models"
 class = "InverseMultipleHasManyInversesForSameModel"
 kind = "def"
-status = "deferred(inverse-of)"
-decision = "D61"
+status = "na(R01)"
+decision = "D110"
 tags = ["was:na(R01)"]
 
 [[test]]
@@ -1001,7 +1005,7 @@ area = "associations"
 ruby = "test_that_we_can_create_associations_that_have_the_same_reciprocal_name_from_different_models"
 class = "InverseMultipleHasManyInversesForSameModel"
 kind = "def"
-status = "deferred(inverse-of)"
-decision = "D61"
+status = "na(R18)"
+decision = "D110"
 tags = ["was:na(R18)"]
 
