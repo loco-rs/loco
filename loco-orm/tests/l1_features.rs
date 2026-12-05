@@ -46,27 +46,45 @@ fn ids(batch: &Batch<Post>) -> Vec<i64> {
     batch.rows().unwrap().iter().map(|p| *p.id.get()).collect()
 }
 
-async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
-    seed(db, ddl).await?;
-    // Unconstrained: range batches, nothing loaded.
+/// SQL snapshots: the relation of a range batch (`key > previous AND key <= last`) and of an
+/// `IN` batch, on both dialects. The batches are those of a walk over keys 1..=5.
+fn snapshots(range: &Batch<Post>, second: &Batch<Post>, constrained: &Batch<Post>) {
+    let sql = |batch: &Batch<Post>, d| batch.relation().select(Post::id).to_sql(d).unwrap();
+    assert_eq!(
+        sql(range, Dialect::Sqlite),
+        r#"SELECT "l1_posts"."id" FROM "l1_posts" WHERE "l1_posts"."id" <= ?"#
+    );
+    assert_eq!(
+        sql(second, Dialect::Sqlite),
+        r#"SELECT "l1_posts"."id" FROM "l1_posts" WHERE "l1_posts"."id" > ? AND "l1_posts"."id" <= ?"#
+    );
+    assert_eq!(
+        sql(second, Dialect::Postgres),
+        r#"SELECT "l1_posts"."id" FROM "l1_posts" WHERE "l1_posts"."id" > $1 AND "l1_posts"."id" <= $2"#
+    );
+    assert_eq!(
+        sql(constrained, Dialect::Sqlite),
+        r#"SELECT "l1_posts"."id" FROM "l1_posts" WHERE "l1_posts"."author_id" = ? AND "l1_posts"."id" IN (?, ?)"#
+    );
+    assert_eq!(
+        sql(constrained, Dialect::Postgres),
+        r#"SELECT "l1_posts"."id" FROM "l1_posts" WHERE "l1_posts"."author_id" = $1 AND "l1_posts"."id" IN ($2, $3)"#
+    );
+}
+
+/// `Post.in_batches(of: 2)`: each batch is a relation; `update_all` / `delete_all` run per batch.
+async fn guide_in_batches(db: &Db) -> Result<()> {
     let batches = Post::query().in_batches(2).collect(db).await?;
-    assert_eq!(batches.len(), 3);
-    assert!(batches.iter().all(|b| !b.is_loaded()));
     assert_eq!(batches.iter().map(Batch::len).collect::<Vec<_>>(), [2, 2, 1]);
-    let sql = |d, b: &Batch<Post>| b.relation().select(Post::id).to_sql(d).unwrap();
-    for d in [Dialect::Sqlite, Dialect::Postgres] {
-        assert!(sql(d, &batches[0]).ends_with(r#"WHERE "l1_posts"."id" <= ?"#) || sql(d, &batches[0]).contains("<= "), "{}", sql(d, &batches[0]));
-        println!("{}", sql(d, &batches[1]));
-    }
-    // Constrained: `IN` batches.
-    let batches = Post::filter(Post::author_id.eq(1)).in_batches(2).collect(db).await?;
-    assert_eq!(batches.len(), 2);
-    println!("{}", batches[0].relation().select(Post::id).to_sql(Dialect::Sqlite)?);
+    assert!(batches.iter().all(|b| !b.is_loaded()));
+    let constrained = Post::filter(Post::author_id.eq(1)).in_batches(2).collect(db).await?;
+    assert_eq!(constrained.len(), 2);
+    snapshots(&batches[0], &batches[1], &constrained[0]);
     // Loaded batches carry their rows.
-    let batches = Post::query().in_batches(2).load(true).collect(db).await?;
-    assert_eq!(batches.iter().map(ids).collect::<Vec<_>>(), vec![vec![1, 2], vec![3, 4], vec![5]]);
-    // Descending, bounded.
-    let batches = Post::query()
+    let loaded = Post::query().in_batches(2).load(true).collect(db).await?;
+    assert_eq!(loaded.iter().map(ids).collect::<Vec<_>>(), vec![vec![1, 2], vec![3, 4], vec![5]]);
+    // Descending, bounded by `start` and `finish`.
+    let walked = Post::query()
         .in_batches(2)
         .order(BatchOrder::Desc)
         .start(4)
@@ -74,7 +92,49 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
         .load(true)
         .collect(db)
         .await?;
-    assert_eq!(batches.iter().map(ids).collect::<Vec<_>>(), vec![vec![4, 3], vec![2]]);
+    assert_eq!(walked.iter().map(ids).collect::<Vec<_>>(), vec![vec![4, 3], vec![2]]);
+    // `first` stops the walk after one batch.
+    assert_eq!(Post::query().in_batches(2).first(db).await?.map(|b| b.len()), Some(2));
+    // A query with an order of its own can refuse to drop it.
+    let refused = Post::query().order_by(Post::title).in_batches(2).error_on_ignore(true);
+    assert!(matches!(refused.each(db, async |_| Ok(())).await, Err(Error::Configuration(_))));
+    // Rows already in memory are sliced with no statement.
+    let rows = Post::query().all(db).await?;
+    let slices = loco_orm::loaded_batches(rows, 2, None, None, BatchOrder::Desc);
+    assert_eq!(slices.iter().map(Vec::len).collect::<Vec<_>>(), [2, 2, 1]);
+    Ok(())
+}
+
+/// `Post.where(..).load_async`: a handle that is read later.
+async fn guide_load_async(db: &Db) -> Result<()> {
+    let mut posts = Post::filter(Post::author_id.eq(1)).order_by(Post::id).load_async(db);
+    assert!(posts.is_scheduled() && posts.is_loaded() && posts.is_async());
+    // Two queries in flight together, read together.
+    let mut count = Post::query().count_async(db);
+    let (rows, count) = tokio::join!(posts.get(), count.get());
+    assert_eq!((rows?.len(), *count?), (3, 5));
+    assert!(!posts.is_scheduled());
+    // Under a null executor the load happens at the call.
+    let now = Post::query().load_now(db).await?;
+    assert!(!now.is_scheduled() && !now.is_async());
+    // A transaction holds its connection: the query runs when the handle is read.
+    db.transaction(async |tx| {
+        let mut posts = Post::query().load_async(tx);
+        assert!(posts.is_scheduled() && !posts.is_background());
+        assert_eq!(posts.size().await?, 5);
+        Ok(())
+    })
+    .await?;
+    let mut reset = Post::query().load_async(db);
+    reset.reset();
+    assert!(!reset.is_scheduled() && !reset.is_loaded());
+    Ok(())
+}
+
+async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
+    seed(db, ddl).await?;
+    guide_in_batches(db).await?;
+    guide_load_async(db).await?;
     // Bulk writes per batch.
     let n = Post::query().in_batches(2).update_all(db, |c| c.title("x")).await?;
     assert_eq!(n, 5);
@@ -82,6 +142,8 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
     let n = Post::filter(Post::id.gt(Id::new(2))).in_batches(2).delete_all(db).await?;
     assert_eq!(n, 3);
     assert_eq!(Post::query().count(db).await?, 2);
+    // A model with no `updated_at` has nothing to touch.
+    assert_eq!(Post::query().in_batches(2).touch_all(None, db).await?, 0);
     assert_eq!(Post::query().in_batches(2).delete_all(db).await?, 2);
     assert_eq!(Post::query().in_batches(2).delete_all(db).await?, 0);
     Ok(())
