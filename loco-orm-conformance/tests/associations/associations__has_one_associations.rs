@@ -358,3 +358,165 @@ async fn associations__has_one_associations__test_reload_association_with_query_
     let (_, sql) = capture(Company::find(ODEGY, &cache)).await;
     check("L453", &sql.statements.len());
 }
+
+// ---- rows W2 leaves as gaps (D122, GAPS-PP): each slug names what is missing -----------------
+
+#[tokio::test]
+async fn associations__has_one_associations__test_nullify_on_polymorphic_association() {
+    if gap("polymorphic-optional-morph") {
+        return;
+    }
+}
+
+#[tokio::test]
+async fn associations__has_one_associations__test_replacing_a_polymorphic_has_one_nullifies_the_type_column() {
+    if gap("polymorphic-optional-morph") {
+        return;
+    }
+}
+
+#[tokio::test]
+async fn associations__has_one_associations__test_nullification_on_destroyed_association() {
+    if gap("association-writers-memory") {
+        return;
+    }
+}
+
+#[tokio::test]
+async fn associations__has_one_associations__test_nullification_on_cpk_association() {
+    if gap("composite-key-writer") {
+        return;
+    }
+}
+
+#[tokio::test]
+async fn associations__has_one_associations__test_has_one_for_new_record_owner_with_composite_primary_key_present() {
+    if gap("composite-key-writer") {
+        return;
+    }
+}
+
+#[tokio::test]
+async fn associations__has_one_associations__test_has_one_for_new_record_owner_with_composite_primary_key_missing() {
+    if gap("composite-key-writer") {
+        return;
+    }
+}
+
+#[tokio::test]
+async fn associations__has_one_associations__test_association_change_calls_delete() {
+    use loco_orm_conformance::ar::assoc::w2::{HAccount, HFirm, DESTROYED_ACCOUNT_IDS};
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let firm = HFirm::find(1, &tx).await.unwrap();
+    DESTROYED_ACCOUNT_IDS.lock().unwrap().clear();
+    firm.assoc(HFirm::deletable_account).create(&tx, HAccount::new().credit_limit(5)).await.unwrap();
+    let ids: Vec<i64> = DESTROYED_ACCOUNT_IDS.lock().unwrap().iter().filter(|(f, _)| *f == 1).map(|(_, a)| *a).collect();
+    check("L218", &ids);
+}
+
+#[tokio::test]
+async fn associations__has_one_associations__test_association_change_calls_destroy() {
+    use loco_orm_conformance::ar::assoc::w2::{HAccount, HFirm, DESTROYED_ACCOUNT_IDS};
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let firm = HFirm::find(1, &tx).await.unwrap();
+    DESTROYED_ACCOUNT_IDS.lock().unwrap().clear();
+    firm.assoc(HFirm::account).create(&tx, HAccount::new().credit_limit(5)).await.unwrap();
+    let ids: Vec<i64> = DESTROYED_ACCOUNT_IDS.lock().unwrap().iter().filter(|(f, _)| *f == 1).map(|(_, a)| *a).collect();
+    check("L223", &ids);
+}
+
+#[tokio::test]
+async fn associations__has_one_associations__test_create_association_with_bang_failing() {
+    if gap("association-writers-memory") {
+        return;
+    }
+}
+
+#[tokio::test]
+async fn associations__has_one_associations__test_creation_failure_replaces_existing_without_dependent_option() {
+    if gap("association-writers-memory") {
+        return;
+    }
+}
+
+#[tokio::test]
+async fn associations__has_one_associations__test_creation_failure_due_to_new_record_should_raise_error() {
+    if gap("association-writers-memory") {
+        return;
+    }
+}
+
+#[tokio::test]
+async fn associations__has_one_associations__test_replacement_failure_due_to_existing_record_should_raise_error() {
+    if gap("association-writers-memory") {
+        return;
+    }
+}
+
+#[tokio::test]
+async fn associations__has_one_associations__test_replacement_failure_due_to_new_record_should_raise_error() {
+    if gap("association-writers-memory") {
+        return;
+    }
+}
+
+#[tokio::test]
+async fn associations__has_one_associations__test_build_with_block() {
+    use loco_orm_conformance::ar::assoc::w2::{Bulb, WCar};
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let car = WCar::new().name("honda").create(&tx).await.unwrap();
+    // `build` answers a create shape that cannot be read: it is stored, then read back.
+    let bulb = car.assoc(WCar::bulb).build(Bulb::new().color("Red")).create(&tx).await.unwrap();
+    check("L692", &bulb.color);
+}
+
+#[tokio::test]
+async fn associations__has_one_associations__test_create_with_block() {
+    use loco_orm_conformance::ar::assoc::w2::{Bulb, WCar};
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let car = WCar::new().name("honda").create(&tx).await.unwrap();
+    let bulb = car.assoc(WCar::bulb).create(&tx, Bulb::new().color("Red")).await.unwrap();
+    check("L699", &bulb.color);
+}
+
+#[tokio::test]
+async fn associations__has_one_associations__test_create_bang_with_block() {
+    use loco_orm_conformance::ar::assoc::w2::{Bulb, WCar};
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let car = WCar::new().name("honda").create(&tx).await.unwrap();
+    let bulb = car.assoc(WCar::bulb).create(&tx, Bulb::new().color("Red")).await.unwrap();
+    check("L706", &bulb.color);
+}
+
+#[tokio::test]
+async fn associations__has_one_associations__test_has_one_transaction() {
+    if gap("association-writers-memory") {
+        return;
+    }
+}
+
+#[tokio::test]
+async fn associations__has_one_associations__test_has_one_assignment_dont_trigger_save_on_change_of_same_object() {
+    if gap("association-writers-memory") {
+        return;
+    }
+}
+
+#[tokio::test]
+async fn associations__has_one_associations__test_has_one_assignment_triggers_save_on_change_on_replacing_object() {
+    if gap("association-writers-memory") {
+        return;
+    }
+}
+
+#[tokio::test]
+async fn associations__has_one_associations__test_with_polymorphic_has_one_with_custom_columns_name() {
+    if gap("polymorphic-foreign-type") {
+        return;
+    }
+}
