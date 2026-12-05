@@ -157,13 +157,15 @@ pub struct HopScope {
     pub limit: Option<u64>,
     /// `offset`, as `limit`.
     pub offset: Option<u64>,
+    /// Joins the scope adds (`-> { left_joins(:comments).where(..) }`), as `limit`.
+    pub joins: Vec<crate::ast::JoinAst>,
 }
 
-/// Why a relation whose scope reads one owner (`limit`, `offset`, an instance
+/// Why a relation whose scope reads one owner (`limit`, `offset`, a join, an instance
 /// scope) cannot be joined, preloaded or used in `exists` (K1, D121).
 #[doc(hidden)]
 pub const OWNER_ONLY: &str =
-    "a relation scope with limit, offset or an owner argument reads one owner: use `record.related(..)`";
+    "a relation scope with limit, offset, a join or an owner argument reads one owner: use `record.related(..)`";
 
 impl HopScope {
     /// Whether the scope changes nothing.
@@ -174,6 +176,7 @@ impl HopScope {
             && self.pending.is_none()
             && self.limit.is_none()
             && self.offset.is_none()
+            && self.joins.is_empty()
     }
 
     fn merge(&mut self, other: Self) {
@@ -186,6 +189,7 @@ impl HopScope {
         self.pending = self.pending.or(other.pending);
         self.limit = other.limit.or(self.limit);
         self.offset = other.offset.or(self.offset);
+        self.joins.extend(other.joins);
     }
 }
 
@@ -203,12 +207,13 @@ pub(crate) fn apply_owner_shape(ast: &mut SelectAst, hops: &[Hop]) {
     for hop in hops {
         ast.limit = hop.scope.limit.or(ast.limit);
         ast.offset = hop.scope.offset.or(ast.offset);
+        ast.joins.extend(hop.scope.joins.iter().cloned());
     }
 }
 
 /// Give the last link of `hops` the scope `f` builds on a fresh query of the target.
 #[doc(hidden)]
-pub fn scope_last<M: Model>(hops: &mut [Hop], f: fn(Query<M>) -> Query<M>) {
+pub fn scope_last<M: Model, S>(hops: &mut [Hop], f: fn(Query<M>) -> Query<M, S>) {
     // The default scope is already on the link (`default_hop_scope`).
     let scope = hop_scope_of(f(Query::<M>::raw()).into_ast());
     if let Some(last) = hops.last_mut() {
@@ -229,14 +234,13 @@ pub fn default_hop_scope<M: Model>() -> HopScope {
 }
 
 fn hop_scope_of(ast: SelectAst) -> HopScope {
-    let owner_shaped = ast.limit.is_some() || ast.offset.is_some();
+    let owner_shaped = ast.limit.is_some() || ast.offset.is_some() || !ast.joins.is_empty();
     let pending = ast.pending.or_else(|| {
-        (!ast.joins.is_empty()
-            || ast.lock.is_some()
+        (ast.lock.is_some()
             || !ast.set_ops.is_empty()
             || !ast.ctes.is_empty()
             || ast.from.is_some())
-        .then_some("a relation scope may filter, order, use distinct, limit and offset only")
+        .then_some("a relation scope may filter, order, use distinct, limit, offset and joins only")
     });
     HopScope {
         filter: ast.filter,
@@ -245,6 +249,7 @@ fn hop_scope_of(ast: SelectAst) -> HopScope {
         pending: pending.or(owner_shaped.then_some(OWNER_ONLY)),
         limit: ast.limit,
         offset: ast.offset,
+        joins: ast.joins,
     }
 }
 

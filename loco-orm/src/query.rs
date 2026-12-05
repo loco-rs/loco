@@ -272,6 +272,18 @@ impl<M: Model> Default for Query<M, M, ()> {
     }
 }
 
+/// A scope's result as a query over `M` again: a relation scope may join (K1, D121), which
+/// widens its scope type; the owner-only read keeps the rows of `M`.
+#[doc(hidden)]
+#[must_use]
+pub fn requery<M, S>(query: Query<M, S>) -> Query<M> {
+    Query {
+        ast: query.ast,
+        loads: (),
+        _marker: PhantomData,
+    }
+}
+
 impl<M: Model, S, L> Query<M, S, L> {
     pub(crate) fn into_ast(self) -> SelectAst {
         self.ast

@@ -15,6 +15,7 @@ use loco_orm::raw;
 #[has_many(items: Item, foreign_key = shop_id)]
 #[has_many(top_item: Item, foreign_key = shop_id, scope = |q| q.order_by(Item::name).limit(1))]
 #[has_many(second_item: Item, foreign_key = shop_id, scope = |q| q.order_by(Item::name).limit(1).offset(1))]
+#[has_many(north_items: Item, foreign_key = shop_id, scope = |q| q.join(Item::shop).filter(Shop::name.eq("North")))]
 #[has_many(own_items: Item, foreign_key = shop_id,
     scope_with = |q, shop| q.filter(Item::name.like(format!("{}%", shop.name))))]
 pub struct Shop {
@@ -81,9 +82,20 @@ fn limit_and_owner_scope_sql() {
 }
 
 #[test]
+fn join_scope_sql() {
+    snap(
+        "join scope",
+        |d| shop(1).related(Shop::north_items).to_sql(d),
+        r#"SELECT "k1_items"."id", "k1_items"."shop_id", "k1_items"."name" FROM "k1_items" INNER JOIN "k1_shops" ON "k1_shops"."id" = "k1_items"."shop_id" WHERE "k1_shops"."name" = ? AND "k1_items"."shop_id" = ?"#,
+        r#"SELECT "k1_items"."id", "k1_items"."shop_id", "k1_items"."name" FROM "k1_items" INNER JOIN "k1_shops" ON "k1_shops"."id" = "k1_items"."shop_id" WHERE "k1_shops"."name" = $1 AND "k1_items"."shop_id" = $2"#,
+    );
+}
+
+#[test]
 fn owner_only_relations_refuse_join_and_exists() {
     for d in [Dialect::Sqlite, Dialect::Postgres] {
         for text in [
+            Shop::query().join(Shop::north_items).select(Shop::id).to_sql(d),
             Shop::query().join(Shop::top_item).select(Shop::id).to_sql(d),
             Shop::query().join(Shop::own_items).select(Shop::id).to_sql(d),
             Shop::query().filter(Shop::own_items.exists()).select(Shop::id).to_sql(d),
@@ -117,8 +129,11 @@ async fn guide_scopes(db: &Db) -> Result<()> {
     assert_eq!(north.related(Shop::items).count(db).await?, 3);
     let own = north.related(Shop::own_items).all(db).await?;
     assert_eq!(own.iter().map(|i| i.name.as_str()).collect::<Vec<_>>(), ["North Tea"]);
+    // A scope that joins (Rails `-> { joins(:shop).where(..) }`) is read the same way.
+    assert_eq!(north.related(Shop::north_items).count(db).await?, 3);
     let south = Shop::query().filter(Shop::name.eq("South")).first(db).await?.unwrap();
     assert_eq!(south.related(Shop::own_items).count(db).await?, 1);
+    assert_eq!(south.related(Shop::north_items).count(db).await?, 0);
     Ok(())
 }
 

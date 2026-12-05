@@ -100,7 +100,7 @@ pub mod __private {
     pub use crate::model::{
         Column, ColumnInfo, Draft, FoundRow, Hooks, Keyed, Model, Morph, MorphTo, Op, Writable,
     };
-    pub use crate::query::{Query, Shaped};
+    pub use crate::query::{requery, Query, Shaped};
     pub use crate::scope::{End, ScopeKey, Within, H, Q0, Q1, Q2, Q3};
     pub use crate::types::{
         decode_nullable, decode_required, Bind, DbEnum, LogicalType, NotNull, Nullability,

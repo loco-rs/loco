@@ -2240,7 +2240,7 @@ impl<'a> Generator<'a> {
                 Some(scope) => quote! {
                     {
                         let mut __hops: ::std::vec::Vec<#p::Hop> = { #hops };
-                        #p::scope_last::<#target>(&mut __hops, #scope);
+                        #p::scope_last::<#target, _>(&mut __hops, #scope);
                         __hops
                     }
                 },
@@ -2263,8 +2263,8 @@ impl<'a> Generator<'a> {
                         __query: #p::Query<#target>,
                         __owner: &#model,
                     ) -> #p::Query<#target> {
-                        let __scope: fn(#p::Query<#target>, &#model) -> #p::Query<#target> = #scope;
-                        __scope(__query, __owner)
+                        let __scope: fn(#p::Query<#target>, &#model) -> #p::Query<#target, _> = #scope;
+                        #p::requery(__scope(__query, __owner))
                     }
                 }
             });
