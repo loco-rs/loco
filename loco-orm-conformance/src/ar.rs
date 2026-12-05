@@ -372,6 +372,7 @@ pub mod assoc {
     /// Unit I1: the `inverse_of` models (`src/ar/assoc/i1.rs`).
     pub mod i1;
     pub mod w1;
+    pub mod w2;
     /// Unit C1: the collection-proxy models (`src/ar/assoc/c1.rs`).
     pub mod c1;
     /// Unit A2: the autosave models (`src/ar/assoc/a2.rs`).
